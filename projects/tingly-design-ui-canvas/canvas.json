@@ -222,6 +222,13 @@
       "w": 1720,
       "h": 980,
       "title": "Linked pages: the item"
+    },
+    "Search.dc.html": {
+      "x": 7400,
+      "y": 6300,
+      "w": 1720,
+      "h": 1040,
+      "title": "Search and commands"
     }
   },
   "order": [
@@ -255,7 +262,8 @@
     "ChatPane.dc.html",
     "ChatLeft.dc.html",
     "LinkedInsert.dc.html",
-    "LinkedItem.dc.html"
+    "LinkedItem.dc.html",
+    "Search.dc.html"
   ],
   "notes": {
     "t0": {

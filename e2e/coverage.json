@@ -7,6 +7,14 @@
     "docs": ["search"],
     "motion": ["search"]
   },
+  "命令面板": {
+    "design": ["palette"],
+    "slides": ["palette"],
+    "design-system": ["palette"],
+    "dashboard": ["palette"],
+    "docs": ["palette"],
+    "motion": ["palette"]
+  },
   "快速 AI": {
     "design": [
       "fast"
