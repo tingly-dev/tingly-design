@@ -14,7 +14,7 @@ import { INDEX_FILE } from '@dc/core';
 const run = promisify(execFile);
 
 /** What the server keeps beside a project's files for this machine only: the change log, dashboard runs, rendered videos. Never committed. */
-const LOCAL = ['.journal.jsonl', '.runs.json', '.claude-session.json', '.transcript.jsonl', '.image.json', '.references.json', 'renders/', '.history/'];
+const LOCAL = ['.journal.jsonl', '.runs.json', '.claude-session.json', '.claude-skills.json', '.transcript.jsonl', '.image.json', '.references.json', 'renders/', '.history/'];
 const PATHS = ['.', ...LOCAL.map((f) => `:(exclude)${f.replace(/\/$/, '')}`)];
 const INDEX_FILES = Object.values(INDEX_FILE);
 

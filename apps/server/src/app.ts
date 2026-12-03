@@ -25,6 +25,7 @@ import { registerDashboards } from './routes/dashboards';
 import { registerRuns } from './routes/runs';
 import { registerAi } from './routes/ai';
 import { registerDelegate } from './routes/delegate';
+import { registerSkills } from './routes/skills';
 import { registerExport } from './routes/export';
 import { registerHistory } from './routes/history';
 import { registerGit } from './routes/git';
@@ -358,6 +359,7 @@ registerRuns(app);
 registerHistory(app);
 registerAi(app);
 registerDelegate(app);
+registerSkills(app);
 registerExport(app);
 registerGit(app);
 
