@@ -215,7 +215,9 @@ function checkBoard(
   }
 
   // a diagram is absolutely positioned boxes with small <svg> arrows; one <svg> that
-  // is the whole board is picked as a single block
+  // is the whole board is picked as a single block. An SVG import that was converted
+  // into elements marks its root; the small vectors it keeps are meant to be there.
+  const imported = attrOf(root.tag, 'data-dc-import') !== undefined;
   const bw = w ?? entry?.w;
   const bh = h ?? entry?.h;
   const whole = (s: Tag) => {
@@ -224,5 +226,5 @@ function checkBoard(
     const sh = px(attrOf(s, 'height') ?? decl(st, 'height'));
     return bw && bh && sw !== null && sh !== null && sw >= bw * 0.9 && sh >= bh * 0.9;
   };
-  if (svgDirect && (rootKids === 1 || whole(svgDirect))) add(file, lineAt((svgDirect as Tag).offset), 'whole-svg', 'error');
+  if (!imported && svgDirect && (rootKids === 1 || whole(svgDirect))) add(file, lineAt((svgDirect as Tag).offset), 'whole-svg', 'error');
 }

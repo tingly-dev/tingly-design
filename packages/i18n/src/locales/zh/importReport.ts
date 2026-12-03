@@ -10,6 +10,7 @@ export default {
     allSvg: '图形完整带过来了',
     allHtml: '页面的内容和样式都带过来了',
     nextSvg: '图形保持为 SVG：选中形状可以改颜色、描边和位置，文字（如果还是文字）可以直接改。想把它变成普通的布局元素（flex、可改的文字），选中画板让 AI 重建。',
+    nextSvgConverted: '图形已经拆成一个个元素：点中任意一个可以移动、改颜色和大小，文字可以直接改。CSS 表达不了的路径和效果按形状保留成小矢量图。',
     nextHtml: '每个元素的样式都写在它自己的 style 里，可以直接选中修改。想要更干净的结构（flex 布局、少一些嵌套），选中画板让 AI 整理。',
   },
   line: {
@@ -30,6 +31,10 @@ export default {
     remoteUrls_other: '{{count}} 个资源仍是外链，没有复制进项目',
     outlinedText: '没有可改的文字：文字在导出时多半被转成了路径。Figma 导出 SVG 时取消勾选 "Outline text"，文字就能保留下来',
     bitmaps_other: '{{count}} 张嵌入的位图（截图、照片）作为图片导入，里面的内容不能编辑',
+    svgConverted: '{{shapes}} 个形状、{{text}} 段文字变成了可编辑元素；{{vectors}} 条路径保留为矢量',
+    svgUnsupported: 'CSS 表达不了、保留为矢量：{{list}}',
+    svgFonts: '用到的字体：{{list}}。文字用本机已安装的最接近字体显示。',
+    svgFallback: '这张图没法拆成元素（{{list}}），所以按一整块 SVG 导入',
   },
   listSep: '、',
   error: {

@@ -29,6 +29,26 @@ export interface XText {
 
 export type XNode = XElement | XText;
 
+/**
+ * What an SVG import turned into. `converted` means the drawing came over as
+ * separate elements (divs and small inline <svg> paths) instead of one block.
+ */
+export interface SvgConversion {
+  converted: boolean;
+  /** rect / circle / ellipse / line / polyline / polygon / path turned into elements */
+  shapes: number;
+  /** <text> turned into editable text */
+  text: number;
+  /** <image> turned into <img> */
+  images: number;
+  /** shapes kept as an inline <svg> path (still selected one at a time) */
+  vectors: number;
+  /** features that could not be represented, by name, and how often */
+  unsupported: Record<string, number>;
+  /** font families the drawing asks for */
+  fonts: string[];
+}
+
 export interface ExtractReport {
   elements: number;
   /** rules that only apply on :hover, :focus, :active… (not carried over) */
@@ -52,6 +72,8 @@ export interface ExtractReport {
   outlinedText?: boolean;
   /** SVG: embedded bitmaps, imported as images whose content can't be edited */
   bitmaps?: number;
+  /** SVG: how the drawing was turned into elements (see sources/svg/convert.ts) */
+  svg?: SvgConversion;
   /** other findings a caller adds, already in the language it shows */
   notes?: string[];
 }

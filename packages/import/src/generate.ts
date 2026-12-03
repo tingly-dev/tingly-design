@@ -386,7 +386,7 @@ export function toCanvas(x: Extracted, opts: GenerateOptions = {}): Generated {
         '',
         ...(lines.length ? lines.map((l) => `· ${l}`) : [`· ${t(svg ? 'importReport.note.allSvg' : 'importReport.note.allHtml')}`]),
         '',
-        t(svg ? 'importReport.note.nextSvg' : 'importReport.note.nextHtml'),
+        t(svg ? (x.report.svg?.converted ? 'importReport.note.nextSvgConverted' : 'importReport.note.nextSvg') : 'importReport.note.nextHtml'),
       ].join('\n'),
     };
   }
@@ -502,6 +502,16 @@ export function describeReport(r: ImportReport, t: TFunction = translator()): st
   }
   if (r.outlinedText) lines.push(t('importReport.line.outlinedText'));
   if (r.bitmaps) lines.push(t('importReport.line.bitmaps', { count: r.bitmaps }));
+  if (r.svg) {
+    const unsupported = Object.entries(r.svg.unsupported).map(([k, v]) => `${k} ×${v}`).join(sep);
+    if (r.svg.converted) {
+      lines.push(t('importReport.line.svgConverted', { shapes: r.svg.shapes, text: r.svg.text, vectors: r.svg.vectors }));
+      if (unsupported) lines.push(t('importReport.line.svgUnsupported', { list: unsupported }));
+      if (r.svg.fonts.length) lines.push(t('importReport.line.svgFonts', { list: r.svg.fonts.slice(0, 6).join(sep) }));
+    } else {
+      lines.push(t('importReport.line.svgFallback', { list: unsupported || 'SVG' }));
+    }
+  }
   for (const n of r.notes ?? []) lines.push(n);
   if (r.remoteUrls.length) lines.push(t('importReport.line.remoteUrls', { count: r.remoteUrls.length }));
   return lines;

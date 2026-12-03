@@ -256,15 +256,17 @@ HTML 导入做成了独立的包 `packages/import`（`@dc/import`），编辑器
 
 模块按"来源 → 页面模型 → 生成器"分三层：`src/sources/<来源>` 只负责把一种素材读成 `model.ts` 里的页面模型；生成画板、导入报告、资源搬运、像素比对都是共用的。加一种来源（Figma、HTML 幻灯片）就是在 `sources/` 下加一个目录，不碰其他来源。
 
-SVG 是第二个来源（`sources/svg/read.ts`）：
-- **不排版、不拍平**：SVG 本身就是带坐标的图形树，原样作为内联 SVG 放进一个画板，尺寸取自它的 width/height 或 viewBox。文字保持为 `<text>`，颜色和描边保持为属性；属性面板对 SVG 形状改的就是 `fill`、`stroke`、`stroke-width`、`opacity` 这几个属性，回写只动一处。
+SVG 是第二个来源（`sources/svg/read.ts`，转换在 `sources/svg/convert.ts`）：
+- **转成画布元素**：形状、分组、文字、图片、`use`、渐变和矩形 `clipPath` 被转换成绝对定位的 `div`、CSS 渐变、可编辑文本和逐形状的小内联 `<svg>`（路径与 CSS 表达不了的滤镜/遮罩）。每个形状都能单独选中、移动、改样式；完整映射与回退见 [svg-to-html.md](./svg-to-html.md)。只有整份都转换不了时才退回原来的“一整块内联 SVG”，那种画板仍被 `whole-svg` 检查报出。
 - **去掉画布接不住的**：脚本、`<foreignObject>`、Inkscape/Illustrator 的私有命名空间和 metadata，计数写进报告。
 - **嵌入的位图搬出来**：Figma 导出的 SVG 会把截图以 base64 嵌在里面，超过 2 KB 的 `data:` 文件都存成 `assets/` 下的文件（HTML 也一样）。原文件本身放 `uploads/`，见 §12。
-- **入口**：编辑器里"导入 HTML 或 SVG"可以选文件、拖文件，或者直接 ⌘V 粘贴从 Figma "复制为 SVG"得到的代码；终端是 `dc-import svg`。
+- **入口**：编辑器里“导入 HTML 或 SVG”可以选文件、拖文件，或者直接 ⌘V 粘贴从 Figma "复制为 SVG"得到的代码；终端是 `dc-import svg`。
 
-用 YZ 给的一份 Figma 复制的 SVG（830×400，2.1 MB）实测：
+用 YZ 给的一份 Figma 复制的 SVG（830×400，2.1 MB）实测（转换之前）：
 - 像素差异 0.00%，画板文件 45 KB，两张截图搬进 `assets/`。
 - **Figma 复制或导出的 SVG 默认把文字转成了路径**，所以导入后能改颜色和位置，但改不了字。报告会提示：导出时取消勾选 "Outline text" 就能保留文字。要拿到 Frame、自动布局、文字样式这些真正的结构，还是要走 Figma 的 API（§0 之后讨论的 Figma 导入）。
+
+> 说明：上面这组数字来自“整块 SVG”时期，转换后仍作为保真的历史基线；新路径的单元与 e2e 覆盖见 [svg-to-html.md](./svg-to-html.md)。
 
 ## 12. 导入的原文件放哪：统一进 `uploads/`
 

@@ -9,6 +9,8 @@ export default {
     allHtml: "The page's content and styles came over",
     nextSvg:
       'The drawing stays SVG: select a shape to change its colour, stroke and position, and edit text directly (if it is still text). To turn it into ordinary layout elements (flex, editable text), select the artboard and have AI rebuild it.',
+    nextSvgConverted:
+      'The drawing came over as separate elements: click one to move it or change its colour and size, and retype text directly. Paths and effects CSS cannot hold stayed small vectors, one per shape.',
     nextHtml:
       'Every element keeps its styles in its own style attribute, so you can select and change it directly. For a cleaner structure (flex layout, less nesting), select the artboard and have AI tidy it up.',
   },
@@ -47,6 +49,10 @@ export default {
       'No editable text: the text was probably turned into paths on export. Untick "Outline text" when exporting SVG from Figma to keep it',
     bitmaps_one: "{{count}} embedded bitmap (a screenshot or photo) was imported as an image; its content can't be edited",
     bitmaps_other: "{{count}} embedded bitmaps (screenshots, photos) were imported as images; their content can't be edited",
+    svgConverted: '{{shapes}} shapes and {{text}} text blocks came over as editable elements; {{vectors}} paths stayed as vectors',
+    svgUnsupported: 'Kept as a vector because CSS cannot hold it: {{list}}',
+    svgFonts: 'Fonts used: {{list}}. Text is drawn with the closest font installed on this machine.',
+    svgFallback: 'Could not turn this drawing into elements ({{list}}), so it came in as a single SVG',
   },
   /** between the items of a short list in a line */
   listSep: ', ',

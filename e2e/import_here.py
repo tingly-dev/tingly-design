@@ -31,6 +31,7 @@ PAGE = '''<!doctype html><html><head><title>Spring launch</title><link rel="styl
 <body><header class="hero"><h1>Spring launch</h1><p>Everything new this season.</p><img src="img/dot.png" alt="dot"></header></body></html>'''
 CSS = '.hero { padding: 48px; background: #f4efe6; font-family: Georgia, serif; } .hero h1 { color: #b4441c; font-size: 48px; margin: 0; } .hero img { width: 64px; height: 64px; }'
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120"><rect width="240" height="120" fill="#2f6fed"/><text x="20" y="70" font-size="32" fill="#fff">Badge</text></svg>'
+MASKED = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><defs><mask id="m"><rect width="240" height="120" fill="#fff"/></mask></defs><rect width="240" height="120" fill="#0f9" mask="url(#m)"/></svg>'
 NOTES = '# Field notes\n\nWhat we saw on the visit.\n\n![the site](img/dot.png)\n'
 CSV = 'region,signups\nNorth,120\nSouth,95\nEast,143\n'
 
@@ -162,6 +163,24 @@ async def main():
             await pg.keyboard.press('ControlOrMeta+V')
             ok = await wait_for(lambda: any('Stamp' in read('tingly-box-console-canvas', f) for f in json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards'] if f not in boards))
             check('canvas: ⌘V with SVG on the clipboard adds an artboard', ok)
+
+            # the pasted drawing is separate canvas elements, not one SVG block
+            now = json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards']
+            stamp = next((f for f in now if f not in boards and 'Stamp' in read('tingly-box-console-canvas', f)), None)
+            src = read('tingly-box-console-canvas', stamp) if stamp else ''
+            check('canvas: a pasted SVG becomes separate elements',
+                  bool(stamp) and 'data-dc-import="svg"' in src and src.count('<div') >= 2 and 'font-size:32px' in src and '<svg' not in src, src[:300])
+
+            # a mask is reported and that element stays a vector, one element of its own
+            await paste_text(pg, MASKED)
+            ok = await wait_for(lambda: any('mask="url(#m)"' in read('tingly-box-console-canvas', f)
+                                           for f in json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards'] if f not in now))
+            check('canvas: a masked SVG keeps a vector element and reports it', ok)
+            masked = next((f for f in json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards'] if f not in now), None)
+            msrc = read('tingly-box-console-canvas', masked) if masked else ''
+            canvas_notes = json.loads(read('tingly-box-console-canvas', 'canvas.json'))['notes']
+            note = next((n.get('text', '') for n in canvas_notes.values() if isinstance(n, dict) and 'mask' in n.get('text', '')), '')
+            check('…with one <svg> for the masked shape, and the mask named in the note', '<svg' in msrc and 'mask' in note, note)
 
             # a file dragged over an artboard is not swallowed by its frame
             frame = await pg.evaluate("() => { const r = document.querySelector('iframe')?.getBoundingClientRect(); return r ? [r.x + r.width / 2, r.y + Math.min(r.height / 2, 200)] : null; }")
