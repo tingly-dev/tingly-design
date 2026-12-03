@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
 import { elementSource, roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type ToRuntime } from '@dc/core';
 import { canvasOf, display, edit, editElement, parsed, retypeText, toast, useStore } from '../../store';
-import { focusBoard, onPage } from './view';
+import { currentView, flushView, focusBoard, onPage } from './view';
 import { insertHtml, updateBoard } from '../../actions';
 import { handleWheel } from './Canvas';
 import { handleKey, leaveField } from '../../shortcuts';
@@ -287,7 +287,6 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const mode = useStore((s) => s.mode);
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
-  const zoom = useStore((s) => s.view.zoom);
   const selected = useStore((s) => (s.selection?.kind === 'el' && s.selection.file === file ? s.selection.tid : null));
   const boardSelected = useStore((s) => s.selection?.kind === 'board' && s.selection.file === file);
   const hover = useStore((s) => (s.layerHover?.file === file ? s.layerHover.tid : null));
@@ -367,6 +366,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           useStore.setState((st) => ({ counts: { ...st.counts, [file]: m.counts } }));
           break;
         case 'contextmenu': {
+          flushView();
           const r = frame.current.getBoundingClientRect();
           const z = useStore.getState().view.zoom;
           useStore.setState({ menu: { x: r.left + m.x * z, y: r.top + m.y * z } });
@@ -414,10 +414,12 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           snapshots.delete(m.id);
           break;
         case 'wheel': {
-          const r = frame.current.getBoundingClientRect();
-          const canvasRect = document.querySelector('.canvas')!.getBoundingClientRect();
-          const z = useStore.getState().view.zoom;
-          handleWheel(m.dx, m.dy, m.ctrl, r.left - canvasRect.left + m.x * z, r.top - canvasRect.top + m.y * z);
+          // the frame's point on the canvas, from the view and the artboard's place in it: reading the
+          // frame's or the canvas's box here would force a layout on every wheel event
+          const v = currentView();
+          const left = v.x + entry.x * v.zoom;
+          const top = v.y + entry.y * v.zoom;
+          handleWheel(m.dx, m.dy, m.ctrl, left + m.x * v.zoom, top + m.y * v.zoom);
           break;
         }
         case 'key':
@@ -468,15 +470,47 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
     if (ready) post(file, { dc: 'hover', tid: hover });
   }, [ready, hover, file]);
 
-  // review mode and the remarks' pins; `unit` keeps a pin the same size on screen at any zoom
+  // review mode and the remarks' pins; `unit` keeps a pin the same size on screen at any zoom. The
+  // effect posts on its own inputs and then follows zoom changes through the store, so a canvas of
+  // 60 artboards does not re-render or message every frame while the zoom gesture runs.
   useEffect(() => {
-    if (ready) post(file, { dc: 'review', on: reviewing && mode === 'edit', pins: reviewing ? pins : [], unit: Math.min(6, 1 / zoom) });
-  }, [ready, reviewing, mode, pins, zoom, file]);
+    if (!ready) return;
+    const send = () => post(file, { dc: 'review', on: reviewing && mode === 'edit', pins: reviewing ? pins : [], unit: Math.min(6, 1 / useStore.getState().view.zoom) });
+    send();
+    if (!reviewing) return;
+    let raf = 0;
+    const unsub = useStore.subscribe((s, prev) => {
+      if (s.view.zoom === prev.view.zoom || raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        send();
+      });
+    });
+    return () => {
+      unsub();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [ready, reviewing, mode, pins, file]);
 
   // who else is changing this artboard, and where (live pointers); sized like the pins
   useEffect(() => {
-    if (ready) post(file, { dc: 'pointers', pointers, unit: Math.min(6, 1 / zoom) });
-  }, [ready, pointers, zoom, file]);
+    if (!ready) return;
+    const send = () => post(file, { dc: 'pointers', pointers, unit: Math.min(6, 1 / useStore.getState().view.zoom) });
+    send();
+    if (!pointers.length) return;
+    let raf = 0;
+    const unsub = useStore.subscribe((s, prev) => {
+      if (s.view.zoom === prev.view.zoom || raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        send();
+      });
+    });
+    return () => {
+      unsub();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [ready, pointers, file]);
 
   const startDrag = (e: React.PointerEvent, kind: 'move' | Corner | Edge) => {
     if (e.button !== 0 || mode === 'play' || useStore.getState().pane === 'review') return;
@@ -542,17 +576,19 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const y = entry.y + (drag?.y ?? 0);
   const w = Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.w + (drag?.w ?? 0)));
   const h = Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.h + (drag?.h ?? 0)));
-  const inv = 1 / zoom;
+  // screen-constant sizes read `--z`, which `Canvas` keeps current on the DOM instead of re-rendering
+  // every artboard and note on each wheel event; this initial value covers the first render
+  const z = useStore.getState().view.zoom;
   const title = entry.title || file.replace(/\.dc\.html$/, '');
 
   return (
     <div
       ref={viewRef}
       className={`board ${boardSelected ? 'selected' : ''} ${drafting ? 'drafting' : ''} ${entry.locked && mode === 'edit' ? 'locked' : ''}`}
-      style={{ left: x, top: y, width: w, height: h, ['--ow' as string]: `${1.5 * inv}px` }}
+      style={{ left: x, top: y, width: w, height: h, ['--z' as string]: String(z), ['--ow' as string]: 'calc(1.5px / var(--z, 1))' }}
       data-board={file}
     >
-      <div className="strip" style={{ transform: `scale(${inv})`, width: w * zoom }}>
+      <div className="strip" style={{ transform: 'scale(calc(1 / var(--z, 1)))', width: `calc(${w}px * var(--z, 1))` }}>
         {renaming ? (
           <InlineRename allowEmpty value={entry.title ?? ''} label={t('canvas.board.nameLabel')} onCommit={(v) => updateBoard(file, { title: v || undefined }, 'renamed')} onDone={() => setRenaming(false)} />
         ) : (
@@ -591,7 +627,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
       </div>
       {boardSelected && <div className="outline" />}
       {drag && (drag.w !== 0 || drag.h !== 0) && (
-        <div className="size-badge" style={{ transform: `scale(${inv})`, marginBottom: 34 * inv }}>
+        <div className="size-badge" style={{ transform: 'scale(calc(1 / var(--z, 1)))', marginBottom: 'calc(34px / var(--z, 1))' }}>
           {Math.round(w)} × {Math.round(h)}
         </div>
       )}
@@ -603,8 +639,8 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
             key={c}
             className={`edge ${c}`}
             style={{
-              [c === 'n' || c === 's' ? 'height' : 'width']: 10 * inv,
-              [c === 'n' ? 'top' : c === 's' ? 'bottom' : c === 'w' ? 'left' : 'right']: -5 * inv,
+              [c === 'n' || c === 's' ? 'height' : 'width']: 'calc(10px / var(--z, 1))',
+              [c === 'n' ? 'top' : c === 's' ? 'bottom' : c === 'w' ? 'left' : 'right']: 'calc(-5px / var(--z, 1))',
               cursor: c === 'n' || c === 's' ? 'ns-resize' : 'ew-resize',
             }}
             onPointerDown={(e) => startDrag(e, c)}
@@ -618,13 +654,13 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
             key={c}
             className="handle"
             style={{
-              left: c.includes('w') ? -4 * inv : undefined,
-              right: c.includes('e') ? -4 * inv : undefined,
-              top: c.includes('n') ? -4 * inv : undefined,
-              bottom: c.includes('s') ? -4 * inv : undefined,
-              width: 8 * inv,
-              height: 8 * inv,
-              borderWidth: 1.5 * inv,
+              left: c.includes('w') ? 'calc(-4px / var(--z, 1))' : undefined,
+              right: c.includes('e') ? 'calc(-4px / var(--z, 1))' : undefined,
+              top: c.includes('n') ? 'calc(-4px / var(--z, 1))' : undefined,
+              bottom: c.includes('s') ? 'calc(-4px / var(--z, 1))' : undefined,
+              width: 'calc(8px / var(--z, 1))',
+              height: 'calc(8px / var(--z, 1))',
+              borderWidth: 'calc(1.5px / var(--z, 1))',
               cursor: c === 'nw' || c === 'se' ? 'nwse-resize' : 'nesw-resize',
             }}
             onPointerDown={(e) => startDrag(e, c)}

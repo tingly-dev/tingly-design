@@ -3,15 +3,95 @@ import { canvasOf, useStore, type State } from '../../store';
 
 /** Where the canvas is looking: pan and zoom, fitting things in view, screen to canvas points. */
 
-export function setView(v: Partial<State['view']>): void {
+type View = State['view'];
+
+// A wheel or drag gesture draws the new view on the DOM at once and tells the store when it stops
+// (`.design/performance.md`): a store write inside the gesture makes React schedule work besides the
+// transform, and on a page of sandboxed iframes that costs far more than the transform itself. The
+// live value is the truth for the gesture's own arithmetic; the store catches up on idle or before a
+// pointer or key interaction, so hit-testing, overlays and the zoom label never read a stale view.
+const IDLE_MS = 140;
+let live: View | null = null;
+let writer: ((v: View) => void) | null = null;
+let endWriter: (() => void) | null = null;
+let check = 0;
+let lastWrite = 0;
+
+/** The view as the gesture has it right now (a store reader would miss a wheel gesture's last frames). */
+export function currentView(): View {
+  return live ?? useStore.getState().view;
+}
+
+/**
+ * The canvas registers how a live view is drawn (the layer transform) and how the gesture ends (the
+ * compositor hint is taken back). The end is found from animation frames, not a timer: any extra task
+ * after the frame's transform write is enough to miss the next frame on a big page.
+ */
+export function setViewWriter(draw: ((v: View) => void) | null, end: (() => void) | null = null): void {
+  writer = draw;
+  endWriter = end;
+}
+
+function onIdleCheck(): void {
+  check = 0;
+  if (!live) return;
+  if (performance.now() - lastWrite >= IDLE_MS) flushView();
+  else scheduleIdleCheck();
+}
+
+function scheduleIdleCheck(): void {
+  if (!check) check = requestAnimationFrame(onIdleCheck);
+}
+
+/** A gesture frame: draw at once, and let the store know once the gesture has stopped. */
+export function liveView(v: View): void {
+  live = v;
+  lastWrite = performance.now();
+  writer?.(v);
+  scheduleIdleCheck();
+}
+
+/** Write the gesture's last view to the store now (a pointer or key press, the gesture's end). */
+export function flushView(): void {
+  if (check) cancelAnimationFrame(check);
+  check = 0;
+  const v = live;
+  live = null;
+  if (v && v !== useStore.getState().view) useStore.setState({ view: v });
+  if (v) endWriter?.();
+}
+
+/** A view written outside a gesture wins; a pending live value is dropped. */
+export function dropLiveView(): void {
+  if (!live) return;
+  live = null;
+  if (check) cancelAnimationFrame(check);
+  check = 0;
+  endWriter?.();
+}
+
+if (typeof window !== 'undefined') {
+  // anything that acts on the view (a click, a key) must see the gesture's end state, not the last commit
+  window.addEventListener('pointerdown', flushView, { capture: true });
+  window.addEventListener('keydown', flushView, { capture: true });
+}
+
+export function setView(v: Partial<View>): void {
+  dropLiveView();
   useStore.setState((s) => ({ view: { ...s.view, ...v } }));
 }
 
 export function zoomAt(factor: number, sx: number, sy: number): void {
-  const { view } = useStore.getState();
+  const view = currentView();
   const zoom = Math.min(4, Math.max(0.05, view.zoom * factor));
   const k = zoom / view.zoom;
-  setView({ zoom, x: sx - (sx - view.x) * k, y: sy - (sy - view.y) * k });
+  liveView({ zoom, x: sx - (sx - view.x) * k, y: sy - (sy - view.y) * k });
+}
+
+/** A pan frame of a wheel gesture. */
+export function panBy(dx: number, dy: number): void {
+  const view = currentView();
+  liveView({ ...view, x: view.x - dx, y: view.y - dy });
 }
 
 export function fitTo(rect: { x: number; y: number; w: number; h: number }, pad = 64): void {
@@ -65,7 +145,8 @@ export function zoomToSelection(): void {
 export function visibleBoards(): string[] {
   const s = useStore.getState();
   const c = canvasOf(s);
-  const { view, viewport } = s;
+  const view = currentView();
+  const { viewport } = s;
   const x0 = -view.x / view.zoom;
   const y0 = -view.y / view.zoom;
   const x1 = x0 + viewport.w / view.zoom;
@@ -78,6 +159,6 @@ export function visibleBoards(): string[] {
 
 /** Screen point → canvas point. */
 export function toCanvas(sx: number, sy: number): { x: number; y: number } {
-  const { view } = useStore.getState();
+  const view = currentView();
   return { x: (sx - view.x) / view.zoom, y: (sy - view.y) / view.zoom };
 }

@@ -87,7 +87,6 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const { t } = useTranslation();
   const selected = useStore((s) => s.selection?.kind === 'note' && s.selection.id === id);
   const editing = useStore((s) => s.editingNote === id);
-  const zoom = useStore((s) => s.view.zoom);
   const mode = useStore((s) => s.mode);
   const tool = useStore((s) => s.tool);
   const project = useStore((s) => s.project);
@@ -98,7 +97,6 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const line = n.kind === 'line' || n.kind === 'arrow';
   const shape = isShape(n);
   const title = n.kind === 'title1';
-  const inv = 1 / zoom;
 
   /** Move or resize with the pointer; commits one edit on release. */
   const drag = (e: React.PointerEvent, handle: Handle | 'move') => {
@@ -109,6 +107,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
     if (editing || note.locked) return;
     const sx = e.clientX;
     const sy = e.clientY;
+    const zoom = useStore.getState().view.zoom;
     const base = structuredClone(note);
     let cur: NoteEntry = base;
     let moved = false;
@@ -180,22 +179,25 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   };
 
   const handles: Handle[] = line ? ['p1', 'p2'] : shape ? ['nw', 'ne', 'sw', 'se'] : title ? [] : ['e'];
+  // screen-constant sizes read `--z`; the canvas writes it on this note when it is selected, so a
+  // zoom gesture does not re-render every note (`.design/performance.md`)
   const handleAt = (h: Handle): CSSProperties => {
-    const s = 8 * inv;
+    const s = 'calc(8px / var(--z, 1))';
+    const bw = 'calc(1.5px / var(--z, 1))';
     if (h === 'p1' || h === 'p2') {
       const px = h === 'p1' ? n.x : (n.x2 ?? n.x);
       const py = h === 'p1' ? n.y : (n.y2 ?? n.y);
-      return { left: px - n.x - s / 2, top: py - n.y - s / 2, width: s, height: s, borderWidth: 1.5 * inv, borderRadius: '50%', cursor: 'move' };
+      return { left: `calc(${px - n.x}px - 4px / var(--z, 1))`, top: `calc(${py - n.y}px - 4px / var(--z, 1))`, width: s, height: s, borderWidth: bw, borderRadius: '50%', cursor: 'move' };
     }
-    if (h === 'e') return { right: -s / 2 - 3 * inv, top: `calc(50% - ${s}px)`, width: s, height: s * 2, borderWidth: 1.5 * inv, cursor: 'ew-resize' };
+    if (h === 'e') return { right: 'calc(-7px / var(--z, 1))', top: 'calc(50% - 8px / var(--z, 1))', width: s, height: 'calc(16px / var(--z, 1))', borderWidth: bw, cursor: 'ew-resize' };
     return {
-      left: h.includes('w') ? -s / 2 : undefined,
-      right: h.includes('e') ? -s / 2 : undefined,
-      top: h.includes('n') ? -s / 2 : undefined,
-      bottom: h.includes('s') ? -s / 2 : undefined,
+      left: h.includes('w') ? 'calc(-4px / var(--z, 1))' : undefined,
+      right: h.includes('e') ? 'calc(-4px / var(--z, 1))' : undefined,
+      top: h.includes('n') ? 'calc(-4px / var(--z, 1))' : undefined,
+      bottom: h.includes('s') ? 'calc(-4px / var(--z, 1))' : undefined,
       width: s,
       height: s,
-      borderWidth: 1.5 * inv,
+      borderWidth: bw,
       cursor: h === 'nw' || h === 'se' ? 'nwse-resize' : 'nesw-resize',
     };
   };
@@ -203,6 +205,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const size = sizeOf(n);
   let body: React.ReactNode;
   let style: CSSProperties = { left: n.x, top: n.y };
+  const z = useStore.getState().view.zoom;
   let cls = 'item';
   if (line) {
     body = <ArrowSvg n={n} />;
@@ -266,7 +269,11 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   return (
     <div
       className={cls}
-      style={{ ...style, ['--ow' as string]: `${1.5 * inv}px`, cursor: tool === 'select' && mode === 'edit' ? 'default' : undefined }}
+      style={{
+        ...style,
+        ...(selected ? { ['--ow' as string]: 'calc(1.5px / var(--z, 1))', ['--z' as string]: String(z) } : {}),
+        cursor: tool === 'select' && mode === 'edit' ? 'default' : undefined,
+      }}
       data-item={id}
       onPointerDown={(e) => drag(e, 'move')}
       onDoubleClick={(e) => {
@@ -280,7 +287,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
         handles.map((h) => <div key={h} className="handle" style={handleAt(h)} onPointerDown={(e) => drag(e, h)} />)}
       {selected && line && (
         <svg style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }} width="1" height="1">
-          <line x1={0} y1={0} x2={(n.x2 ?? n.x) - n.x} y2={(n.y2 ?? n.y) - n.y} style={{ stroke: 'var(--accent)' }} strokeWidth={1.5 * inv} />
+          <line x1={0} y1={0} x2={(n.x2 ?? n.x) - n.x} y2={(n.y2 ?? n.y) - n.y} style={{ stroke: 'var(--accent)', strokeWidth: 'calc(1.5px / var(--z, 1))' }} />
         </svg>
       )}
     </div>

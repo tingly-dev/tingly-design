@@ -53,8 +53,11 @@ THRESHOLDS = {
     'flip_p95': 150,
     'search_build_max': 1200,
     'search_query_max': 100,
-    'canvas_pan_p95': 120,
-    'canvas_zoom_p95': 260,
+    'canvas_pan_p95': 80,
+    'canvas_pan_fps': 12,
+    'canvas_zoom_p95': 80,
+    'canvas_zoom_fps': 12,
+    'canvas_zoom_dropped': 0.5,
     'dropped_share': 0.8,
 }
 
@@ -383,7 +386,10 @@ async def main():
         canvas = await measure_canvas(page)
         report['canvas'] = canvas
         report['metrics']['canvas_pan_p95'] = canvas['pan']['p95']
+        report['metrics']['canvas_pan_fps'] = canvas['pan']['fps']
         report['metrics']['canvas_zoom_p95'] = canvas['zoom']['p95']
+        report['metrics']['canvas_zoom_fps'] = canvas['zoom']['fps']
+        report['metrics']['canvas_zoom_dropped'] = canvas['zoom']['dropped']
         report['metrics']['dropped_share'] = canvas['pan']['dropped']
         say(f'canvas pan  {canvas["pan"]["fps"]} fps  p95 {canvas["pan"]["p95"]} ms  dropped {canvas["pan"]["dropped"] * 100:.0f}%')
         say(f'canvas zoom {canvas["zoom"]["fps"]} fps  p95 {canvas["zoom"]["p95"]} ms  dropped {canvas["zoom"]["dropped"] * 100:.0f}%')
@@ -413,7 +419,10 @@ async def main():
         check('search index build within threshold', max(builds) <= t['search_build_max'], f"{max(builds)} > {t['search_build_max']} ms")
         check('search query within threshold', max(queries) <= t['search_query_max'], f"{max(queries)} > {t['search_query_max']} ms")
     check('canvas pan p95 within threshold', m.get('canvas_pan_p95', 1e9) <= t['canvas_pan_p95'], f"{m.get('canvas_pan_p95')} > {t['canvas_pan_p95']} ms")
+    check('canvas pan fps within threshold', m.get('canvas_pan_fps', -1) >= t['canvas_pan_fps'], f"{m.get('canvas_pan_fps')} < {t['canvas_pan_fps']} fps")
     check('canvas zoom p95 within threshold', m.get('canvas_zoom_p95', 1e9) <= t['canvas_zoom_p95'], f"{m.get('canvas_zoom_p95')} > {t['canvas_zoom_p95']} ms")
+    check('canvas zoom fps within threshold', m.get('canvas_zoom_fps', -1) >= t['canvas_zoom_fps'], f"{m.get('canvas_zoom_fps')} < {t['canvas_zoom_fps']} fps")
+    check('canvas zoom dropped-frame share within threshold', m.get('canvas_zoom_dropped', 1) <= t['canvas_zoom_dropped'], f"{m.get('canvas_zoom_dropped')} > {t['canvas_zoom_dropped']}")
     check('canvas dropped-frame share within threshold', m.get('dropped_share', 1) <= t['dropped_share'], f"{m.get('dropped_share')} > {t['dropped_share']}")
     check('no page errors', not report['errors'], '; '.join(report['errors'][:3]))
 
@@ -444,7 +453,10 @@ def write_markdown(r):
         f"| Kind switch, warm browser | {fmt(m.get('switch_max'), 0)} ms | ≤ {t['switch_max']} ms |",
         f"| Slide flip p50 / p95 | {fmt(m.get('flip_p50'), 0)} / {fmt(m.get('flip_p95'), 0)} ms | p95 ≤ {t['flip_p95']} ms |",
         f"| Canvas pan p95 | {fmt(m.get('canvas_pan_p95'))} ms | ≤ {t['canvas_pan_p95']} ms |",
+        f"| Canvas pan fps | {fmt(m.get('canvas_pan_fps'))} | ≥ {t['canvas_pan_fps']} |",
         f"| Canvas zoom p95 | {fmt(m.get('canvas_zoom_p95'))} ms | ≤ {t['canvas_zoom_p95']} ms |",
+        f"| Canvas zoom fps | {fmt(m.get('canvas_zoom_fps'))} | ≥ {t['canvas_zoom_fps']} |",
+        f"| Canvas zoom dropped frames | {fmt((m.get('canvas_zoom_dropped') or 0) * 100, 0)}% | ≤ {t['canvas_zoom_dropped'] * 100:.0f}% |",
         f"| Canvas dropped frames | {fmt((m.get('dropped_share') or 0) * 100, 0)}% | ≤ {t['dropped_share'] * 100:.0f}% |",
         f"| Doc tab switch | {fmt(m.get('doc_tab_ms'), 0)} ms | — |",
         f"| Search index build | {fmt(max(m.get('search_build_' + k, 0) for k in ('docs', 'slides', 'design')), 0)} ms | ≤ {t['search_build_max']} ms |",
