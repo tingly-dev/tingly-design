@@ -47,7 +47,6 @@ export default {
     selectFirst: 'Select an element or artboard first, then paste.',
   },
   board: {
-    lastBoard: 'A canvas needs at least one artboard.',
     rootDelete: 'This is the artboard\'s root element; to delete the whole artboard, select the artboard and delete it.',
     rootWrap: 'The artboard\'s root element can\'t be wrapped.',
     rootUnwrap: 'The artboard\'s root element can\'t be unwrapped.',

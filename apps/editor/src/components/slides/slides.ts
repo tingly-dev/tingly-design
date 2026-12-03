@@ -30,10 +30,16 @@ import { offerUndo, putFiles } from '../../undoRemove';
 const get = useStore.getState;
 const set = useStore.setState;
 
+/** Show a slide, or clear the stage when there is none left (`null`). */
 export function goToSlide(id: string | null): void {
-  if (!id) return;
-  set({ slide: id, selection: { kind: 'board', file: slideFile(id) }, menu: null });
   const url = new URL(location.href);
+  if (!id) {
+    set({ slide: null, selection: null, menu: null });
+    url.searchParams.delete('s');
+    replaceUrl(url);
+    return;
+  }
+  set({ slide: id, selection: { kind: 'board', file: slideFile(id) }, menu: null });
   url.searchParams.set('s', id);
   replaceUrl(url);
 }
@@ -94,7 +100,6 @@ export function duplicateSlide(id: string): string | null {
 export async function deleteSlide(id: string, offerBack = true): Promise<void> {
   const s = get();
   const ids = slideIds(s);
-  if (ids.length <= 1) return toast(t('slides.toast.lastSlide'));
   const i = ids.indexOf(id);
   const next = ids[i + 1] ?? ids[i - 1] ?? null;
   const source = display(s, slideFile(id));

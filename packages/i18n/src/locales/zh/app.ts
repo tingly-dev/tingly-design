@@ -46,7 +46,6 @@ export default {
     selectFirst: '先选中一个元素或画板，再粘贴。',
   },
   board: {
-    lastBoard: '画布至少要有一个画板。',
     rootDelete: '这是画板的根元素；要删除整个画板，请选中画板再删除。',
     rootWrap: '画板的根元素不能再包一层。',
     rootUnwrap: '画板的根元素不能拆开。',

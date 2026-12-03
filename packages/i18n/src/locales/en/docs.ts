@@ -11,6 +11,7 @@ export default {
     journal: 'History',
     tabs: 'Tabs',
     addTab: '+ Tab',
+    empty: 'No pages yet. Click “+ Tab” to start one.',
     askPlaceholder: 'Hand to Claude Code: write a section, apply the comments, add a table, tidy the whole doc…',
   },
   versions: {
@@ -39,7 +40,6 @@ export default {
     copyTitle: '{{title}} copy',
     newTitle: 'New tab',
     newSubTitle: 'New subtab',
-    needOne: 'A doc needs at least one tab.',
   },
   outline: {
     label: 'Outline',

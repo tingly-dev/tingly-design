@@ -400,6 +400,14 @@
 }
 
 
+/* a doc with no pages left: the tab column's “+ Tab” is the way out */
+.docempty {
+  max-width: 805px;
+  margin: 96px auto 0;
+  text-align: center;
+}
+
+
 .app.docs .dsask {
   position: absolute;
   left: 50%;

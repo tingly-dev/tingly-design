@@ -459,10 +459,14 @@ export function DocsApp() {
       <main className="docmain">
         <Toolbar />
         <div className="docscroll">
-          <div className="docpage" style={{ ...(worn ? (docLookVars(look) as CSSProperties) : {}), '--doc-page-max': column === null ? 'none' : `${column + 128}px` } as CSSProperties}>
-            {worn && <style>{docDecorCss(look, '.app.docs[data-wears] .docpage .docbody')}</style>}
-            {tab && <DocEditor key={tab} tab={tab} />}
-          </div>
+          {tab ? (
+            <div className="docpage" style={{ ...(worn ? (docLookVars(look) as CSSProperties) : {}), '--doc-page-max': column === null ? 'none' : `${column + 128}px` } as CSSProperties}>
+              {worn && <style>{docDecorCss(look, '.app.docs[data-wears] .docpage .docbody')}</style>}
+              <DocEditor key={tab} tab={tab} />
+            </div>
+          ) : (
+            <div className="empty docempty">{t('docs.app.empty')}</div>
+          )}
         </div>
         <BlockBar />
         <AskClaude
