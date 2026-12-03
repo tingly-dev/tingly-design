@@ -205,6 +205,7 @@ export const Picture = tabler(IconPhoto);
 export const CopyPicture = tabler(IconCopy);
 export const Clip = tabler(IconPaperclip);
 export const FileText = tabler(IconFileText, 14);
+export const Search = tabler(IconSearch, 16);
 export const ImportI = tabler(IconFileImport);
 export const Transfer = tabler(IconArrowsExchange);
 export const Film = tabler(IconMovie, 14);

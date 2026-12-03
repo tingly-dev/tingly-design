@@ -39,6 +39,7 @@ export default {
     undo: 'Undo',
     redo: 'Redo',
     help: 'Show this list',
+    search: 'Search the whole project',
     pane: 'Show or hide the properties panel',
     tools: 'Tool: select, hand, text, artboard, note, pen, rectangle, oval, line',
     zoomFit: 'Fit everything',

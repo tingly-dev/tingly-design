@@ -21,6 +21,7 @@ import cli from './cli';
 import claudeDesign from './claudeDesign';
 import review from './review';
 import linked from './linked';
+import search from './search';
 import type en from '../en';
 import type { Locale } from '../../types';
 
@@ -48,4 +49,5 @@ export default {
   claudeDesign,
   review,
   linked,
+  search,
 } satisfies Locale<typeof en>;

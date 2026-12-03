@@ -74,6 +74,29 @@ export function hasTab(id: string): boolean {
   return parseDoc(display(useStore.getState(), DOC_INDEX)).tabs.some((x) => x.id === id);
 }
 
+/** The document editor's focus function, set while one is mounted (the search dialog sends focus back after a jump). */
+export const docFocus: { current: (() => void) | null } = { current: null };
+
+/**
+ * A request to show words in a tab: the editor selects them and scrolls to them once the tab is
+ * loaded (project-wide search). Held until the tab that asked is the one showing, so opening a
+ * tab and asking in the same tick works.
+ */
+let pendingReveal: { tab: string; needle: string } | null = null;
+
+export function requestDocReveal(tab: string, needle: string): void {
+  if (!needle.trim()) return;
+  pendingReveal = { tab, needle };
+  window.dispatchEvent(new CustomEvent('dc-doc-reveal'));
+}
+
+export function takeDocReveal(tab: string): string | null {
+  if (!pendingReveal || pendingReveal.tab !== tab) return null;
+  const { needle } = pendingReveal;
+  pendingReveal = null;
+  return needle;
+}
+
 export function openTab(id: string): void {
   useDocs.setState({ tab: id, thread: null, draft: null });
   const url = new URL(location.href);

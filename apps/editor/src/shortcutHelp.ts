@@ -10,6 +10,7 @@ export const SHORTCUT_IDS = [
   'undo',
   'redo',
   'help',
+  'search',
   'pane',
   'tools',
   'zoomFit',
@@ -55,6 +56,7 @@ export interface Shortcut {
 export const COMMON_SHORTCUTS: Shortcut[] = [
   { id: 'undo', keys: '⌘Z' },
   { id: 'redo', keys: '⇧⌘Z' },
+  { id: 'search', keys: '⌘K / Ctrl K', top: true },
   { id: 'help', keys: '?' },
 ];
 

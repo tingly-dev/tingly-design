@@ -1,0 +1,201 @@
+/* Project-wide search (.design/search.md): one field, results grouped by type, each saying where it lives. */
+
+.ldialog.searchdlg {
+  width: min(680px, 100%);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.searchdlg > header {
+  padding: 14px 16px 0;
+}
+
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.searchbar svg {
+  flex: none;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.search-input::placeholder {
+  color: var(--faint);
+}
+
+.searchlist {
+  max-height: min(58vh, 460px);
+  overflow: auto;
+  padding: 6px 8px 10px;
+  scroll-behavior: smooth;
+}
+
+.search-head {
+  margin: 8px 10px 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.sgroup h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 10px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sgroup h3 .sicon {
+  color: var(--tone, var(--muted));
+}
+
+.scount {
+  margin-left: auto;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--faint);
+}
+
+.srow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.srow .sicon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--muted);
+}
+
+.srow.on {
+  background: var(--hover);
+}
+
+.srow.on .sicon,
+.srow.on .stitle {
+  color: var(--ink);
+}
+
+.sbody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stitle {
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ssub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ssnip {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.searchdlg mark {
+  border-radius: 3px;
+  background: var(--accent-soft, color-mix(in srgb, var(--accent) 22%, transparent));
+  color: inherit;
+  padding: 0 1px;
+}
+
+.search-empty {
+  padding: 26px 16px;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.search-empty p {
+  margin: 0 0 6px;
+}
+
+.search-empty ul {
+  display: inline-block;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.search-empty li::before {
+  content: '·';
+  margin-right: 6px;
+  color: var(--faint);
+}
+
+.searchfoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-2, var(--panel));
+}
+
+.searchfoot .hint {
+  margin: 0;
+}
+
+/* files opened from the search reuse the files pane's preview box */
+.files-preview .fp-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.files-preview .fp-foot .grow {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .searchlist {
+    scroll-behavior: auto;
+  }
+}

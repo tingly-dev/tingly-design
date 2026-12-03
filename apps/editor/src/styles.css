@@ -20,5 +20,6 @@
 @import './styles/import.css';
 @import './styles/motion.css';
 @import './styles/dialogs.css';
+@import './styles/search.css';
 @import './styles/references.css';
 @import './styles/agent-dock.css';

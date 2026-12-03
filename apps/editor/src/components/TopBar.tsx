@@ -1,8 +1,9 @@
 import { useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ISSUES_URL, REPO_URL } from '../links';
-import { Bug, Caret, Check, External, Keyboard, More, Star } from './icons';
+import { Bug, Caret, Check, External, Keyboard, More, Search as SearchIcon, Star } from './icons';
 import { useStore } from '../store';
+import { openSearch } from '../search';
 import { Menu, MenuItem } from './Menu';
 import { THEME_MODES, currentTheme, onTheme, pickTheme } from '../theme';
 import { SUPPORTED_LANGUAGES, chooseLanguage, currentLanguage } from '../i18n';
@@ -126,6 +127,7 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
       {title}
       <div className="grow" />
       {children}
+      {kind && <BarButton icon={<SearchIcon />} label={t('search.open')} title={t('search.title')} onClick={openSearch} data-search="" />}
       {kind && <PaneToggles kind={kind} />}
       <SyncStatus />
       <span className="tsep" />

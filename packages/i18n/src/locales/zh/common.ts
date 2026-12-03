@@ -41,6 +41,7 @@ export default {
     undo: '撤销',
     redo: '重做',
     help: '显示这份列表',
+    search: '搜索整个项目',
     pane: '显示或隐藏属性面板',
     tools: '工具：选择、抓手、文字、画板、便签、画笔、矩形、椭圆、直线',
     zoomFit: '适应全部',
