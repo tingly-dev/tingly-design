@@ -102,6 +102,7 @@ export default {
     label: 'Pages',
     nameLabel: 'Page name',
     add: 'New page',
+    remove: 'Delete “{{name}}”',
     button: '{{name}}, pages',
   },
   importTarget: 'canvas',

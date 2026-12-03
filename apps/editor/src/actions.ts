@@ -16,7 +16,8 @@ import {
   type NoteEntry,
   type Where,
 } from '@dc/core';
-import { canvasOf, deleteBoard, display, edit, editCanvas, editElement, parsed, slideIds, toast, useStore } from './store';
+import { canvasOf, deleteBoard, deleteFile, display, edit, editCanvas, editElement, parsed, slideIds, toast, useStore } from './store';
+import { offerUndo, putFiles } from './undoRemove';
 import { focusBoard } from './components/canvas/view';
 import { getClip, setClip } from './clipboard';
 import { deleteSlide, duplicateSlide, moveSlide } from './components/slides/slides';
@@ -412,4 +413,67 @@ export function renamePage(id: string, name: string): void {
     const p = c.pages.find((x) => x.id === id);
     if (p && name.trim()) p.name = name.trim().slice(0, 80);
   }, `page ${id} renamed`);
+}
+
+/**
+ * Delete a page and everything on it: its artboards (and their files), its notes, shapes and titles.
+ * The toast's Undo writes the files and the index back. The last page can go too; the canvas is then
+ * empty and its empty state says how to start again.
+ */
+export async function deletePage(id: string): Promise<void> {
+  const st = get();
+  const c0 = canvasOf(st);
+  const first = c0.pages[0]?.id ?? '';
+  const page = c0.pages.find((p) => p.id === id);
+  // the built-in first page has no entry until a second page is added; items without a `page` sit on it
+  const target = page?.id ?? first;
+  const onTarget = (p: string | undefined) => (p ? p === target : target === first);
+  const gone = c0.order.filter((f) => c0.boards[f] && onTarget(c0.boards[f].page));
+  const noteIds = Object.keys(c0.notes).filter((n) => onTarget(c0.notes[n].page));
+  if (!page && !gone.length && !noteIds.length) return; // an empty built-in page: nothing to remove
+  const sources = Object.fromEntries(gone.map((f) => [f, display(st, f)] as const).filter((e): e is [string, string] => e[1] !== undefined));
+  const entries = Object.fromEntries(gone.map((f) => [f, structuredClone(c0.boards[f])] as const));
+  const notes = Object.fromEntries(noteIds.map((n) => [n, structuredClone(c0.notes[n])] as const));
+  const at = page ? c0.pages.findIndex((p) => p.id === target) : -1;
+  const name = page?.name ?? t('app.page.name', { n: 1 });
+  const current = st.page || first;
+  const launch = structuredClone(c0.launch);
+
+  editCanvas((c) => {
+    if (page) c.pages = c.pages.filter((p) => p.id !== target);
+    for (const f of gone) delete c.boards[f];
+    c.order = c.order.filter((f) => !gone.includes(f));
+    for (const n of noteIds) delete c.notes[n];
+    // a launch that pointed at this page or one of its artboards starts on the canvas again
+    if (c.launch.page === target) delete c.launch.page;
+    if (c.launch.file && gone.includes(c.launch.file)) {
+      delete c.launch.file;
+      c.launch.view = 'canvas';
+    }
+  }, `page ${target} removed`, false);
+
+  // the page on screen was the one deleted: show the page that takes its place, or the empty canvas
+  const rest = c0.pages.filter((p) => p.id !== target);
+  set({ page: current === target ? (rest[Math.min(at, rest.length - 1)]?.id ?? '') : st.page, selection: null });
+
+  await Promise.all(gone.map((f) => deleteFile(f)));
+
+  offerUndo(name, async () => {
+    await putFiles(sources);
+    editCanvas((c) => {
+      if (page) c.pages.splice(Math.max(0, Math.min(at, c.pages.length)), 0, page);
+      for (const f of gone) if (!c.boards[f] && entries[f]) c.boards[f] = structuredClone(entries[f]);
+      // the artboards go back where they were, in their old order
+      for (const f of gone) {
+        if (c.order.includes(f) || !c.boards[f]) continue;
+        const i = c0.order.indexOf(f);
+        let k = 0;
+        for (const g of c.order) if (c0.order.indexOf(g) >= 0 && c0.order.indexOf(g) < i) k++;
+        c.order.splice(Math.min(k, c.order.length), 0, f);
+      }
+      for (const n of noteIds) if (!c.notes[n] && notes[n]) c.notes[n] = structuredClone(notes[n]);
+      c.launch = launch;
+    }, `page ${target} restored`, false);
+    if (page) set({ page: page.id });
+  });
 }

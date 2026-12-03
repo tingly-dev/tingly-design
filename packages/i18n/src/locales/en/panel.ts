@@ -50,7 +50,7 @@ export default {
     expand: 'Expand',
     count_one: '{{count}} item',
     count_other: '{{count}} items',
-    empty: 'This page is empty. Drag out an artboard with the artboard tool (A) at the top left.',
+    empty: 'This page is empty. Drag out an artboard with the artboard tool (A) at the top left, or add a page from the Pages menu.',
   },
   role: {
     column: 'Column',

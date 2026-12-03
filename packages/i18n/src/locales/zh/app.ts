@@ -100,6 +100,7 @@ export default {
     label: '页面',
     nameLabel: '页面名称',
     add: '新建页面',
+    remove: '删除“{{name}}”',
     button: '{{name}}，页面',
   },
   importTarget: '画布',

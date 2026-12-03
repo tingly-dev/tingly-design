@@ -51,7 +51,7 @@ export default {
     collapse: '收起',
     expand: '展开',
     count_other: '{{count}} 项',
-    empty: '这一页还是空的。用左上角的画板工具（A）拖出一块画板。',
+    empty: '这一页还是空的。用左上角的画板工具（A）拖出一块画板，或从页面菜单新建一页。',
   },
   role: {
     column: '纵向',
