@@ -23,6 +23,7 @@ import review from './review';
 import linked from './linked';
 import search from './search';
 import templates from './templates';
+import palette from './palette';
 
 export default {
   common,
@@ -50,4 +51,5 @@ export default {
   linked,
   search,
   templates,
+  palette,
 };

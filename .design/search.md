@@ -22,7 +22,8 @@
 **交互取舍**：
 
 - Cmd/Ctrl+K 是用户熟悉的手势；但 Chrome 在 Windows 上把 Ctrl+K 留给地址栏，网页拦不住。因此同一个动作也放在顶栏的搜索按钮里（`TopBar` 的通用部件），并在快捷键帮助里列出两种入口。弹窗用 `Dialog`（body 上的 portal、焦点陷阱、Esc、焦点归还），与引用弹窗、斜杠菜单同一套键盘契约。
-- 输入即搜，120 ms 防抖；↑/↓ 在扁平的结果序列里移动（跳过组标题），Enter 跳转，Esc 关闭。
+- 输入即搜，不防抖：过滤只在内存里做，一次按键的结果不会比按键晚。↑/↓ 在扁平的结果序列里移动（先命令、后内容，跳过组标题），Enter 打开或执行，Esc 关闭。
+- 同一个弹窗也是命令面板：[command-palette.md](./command-palette.md) 在内容命中之外加了一类可执行命令，输入后命令排在内容前面并标为动作；空查询仍然只显示最近项，所以直接回车不会误触命令。
 - 空查询显示"最近打开 / 最近编辑"：本机 `dc.search.recent.<project>` 记录最近跳转（最多 8 条），不足时用 journal 里最近改过的文件补位。它们都属于当前项目，不跨项目。
 - 无结果时说清楚"查了哪些地方"并给可执行建议（换关键词、检查拼写、用文件名）；索引或文件列表失败时显示错误行和重试，不静默。
 - 命中片段高亮：标题里的词和片段里的词都标 `<mark>`，片段按命中位置截上下文。
@@ -47,9 +48,9 @@
 
 - `packages/core/src/search.ts`：`SearchGroup`（docs / slides / canvas / motion / design-system / dashboard / files）、`SearchEntry`（索引条目）、`SearchHit`（命中，含 `file`、`page`、`tid`、`note`、`line`、`snippet`、`ranges`）、`buildSearchIndex`、`searchIndex`、`highlightRanges`。
 - 文本抽取：文档读 Markdown 原文按行；幻灯片、画板、场景用 `parseDc` 取元素文本（跳过 `style`/`script`/`helmet`/`title`），每条文本带元素 `tid`；画布便签读 `canvas.json` 的 `notes`，画板读 `title` 和其 `.dc.html`；设计系统读 `tokens.json` 的颜色 / 字体族和 `components/*.html`；看板读标题、数据集标题和页面文件；文件名来自 `entries`，与受管文件按路径去重。
-- 编辑器 `apps/editor/src/search.ts` 持有索引缓存、最近记录和 `jumpTo`；`components/Search.tsx` 是弹窗（`SearchHost` 常驻，`searchOpen` 打开）；快捷键在 `shortcuts.ts`（输入框里也响应，`[role=dialog]` 已开时不抢）。
+- 编辑器 `apps/editor/src/search.ts` 持有索引缓存、最近记录和 `jumpTo`；`components/Search.tsx` 是弹窗（`SearchHost` 常驻，`searchOpen` 打开）；快捷键在 `shortcuts.ts`（输入框里也响应，`[role=dialog]` 已开时不抢）。同一弹窗里的命令见 [command-palette.md](./command-palette.md)（core `palette.ts`、编辑器 `palette.ts`）。
 - 词条在 i18n 的 `search` 区（en / zh 成对）；样式 `styles/search.css`，在 `dialogs.css` 之后。
-- e2e 套件 `search`：各类型命中、分组与高亮、跳转、键盘、无结果、Esc、最近项、性能指标（`data-index-ms`）。
+- e2e 套件 `search`：各类型命中、分组与高亮、跳转、键盘、无结果、Esc、最近项、性能指标（`data-index-ms`）；命令面板在 `palette`。
 
 ## 实测
 

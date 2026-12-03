@@ -106,6 +106,48 @@
   color: var(--ink);
 }
 
+/* commands sit above content and say they run: a pill, and the group under the title */
+.sgroup-cmd {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+
+.sgroup-cmd h3 .sicon {
+  color: var(--accent);
+}
+
+.srow.cmd .stitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scmd {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--line-2, var(--line));
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.srow.off {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.srow.off.on {
+  background: var(--hover);
+}
+
+.srow.off .ssub {
+  color: var(--muted);
+}
+
+
 .sbody {
   display: flex;
   min-width: 0;

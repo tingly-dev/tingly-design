@@ -1,0 +1,172 @@
+import type { TFunction } from 'i18next';
+import { commandsFor, type CommandRow, type ProjectCard, type ProjectKind } from '@dc/core';
+import { addBoard, addPage } from './actions';
+import { at } from './base';
+import { addTab } from './components/docs/docs';
+import { open } from './components/launcher/recent';
+import { startPresent } from './components/slides/Present';
+import { addSlide } from './components/slides/slides';
+import { offeredExportItems, type HeadlessItem } from './headless';
+import { MAIN_PANE, chatFits, type PaneId } from './panes';
+import { saveProjectArchive } from './projectArchive';
+import { toast, toggleChat, togglePane, useStore } from './store';
+
+/**
+ * The editor's half of the command palette (.design/command-palette.md): which command the open
+ * kind can actually run now, the wording that changes with the state ("Show"/"Hide"), the export
+ * items `FileMenu` is offering, the other projects to jump to, and what each command does. Core's
+ * `palette.ts` holds the registry and the matching; this file only knows the editor.
+ */
+
+/** The export command each `FileMenu` item id answers to. Motion's PNG item is its frame (`frame`). */
+const EXPORT_ITEM: Record<string, string[]> = {
+  'export.pdf': ['pdf'],
+  'export.pptx': ['pptx'],
+  'export.png': ['png', 'frame'],
+};
+
+/** The words for a right pane, from the same keys the top bar uses. */
+const PANE_KEY = {
+  inspector: 'common.pane.inspector',
+  files: 'common.pane.files',
+  review: 'review.pane.label',
+  sources: 'dash.sources.label',
+  code: 'dash.bar.code',
+  comments: 'docs.app.comments',
+} as const satisfies Record<PaneId, string>;
+
+export interface CommandContext {
+  kind: ProjectKind;
+  pane: PaneId | null;
+  chatOpen: boolean;
+  /** the window width, for whether the conversation column fits */
+  width: number;
+  /** the other projects, already ordered the way the launcher orders them */
+  projects: ProjectCard[];
+  /** the open project's name */
+  current: string;
+  t: TFunction;
+}
+
+function offered(ids: string[]): HeadlessItem | undefined {
+  const items = offeredExportItems();
+  return items.find((item) => ids.includes(item.id));
+}
+
+/**
+ * Every command as a row for the open kind: the title in the current language, and whether it can
+ * run now. "Show"/"Hide" follows the state; an export is enabled only when the kind's own
+ * `FileMenu` is offering it (so the list is the same one the menu shows), and says why not when it
+ * is not.
+ */
+export function commandRows(ctx: CommandContext): CommandRow[] {
+  const { kind, pane, chatOpen, width, projects, current, t } = ctx;
+  const rows = commandsFor(kind, (id) => t(`palette.cmd.${id}`)).map((row): CommandRow => {
+    if (row.id === 'view.chat') {
+      const fits = chatOpen || chatFits(kind, pane, width);
+      return { ...row, title: t(chatOpen ? 'palette.hideChat' : 'palette.showChat'), enabled: fits, ...(fits ? {} : { reason: 'narrow' as const }) };
+    }
+    if (row.id === 'view.pane') {
+      const main = MAIN_PANE[kind];
+      if (!main) return { ...row, enabled: false, reason: 'kind' };
+      const name = t(PANE_KEY[main]);
+      return { ...row, title: t(pane === main ? 'palette.hidePane' : 'palette.showPane', { pane: name }) };
+    }
+    if (EXPORT_ITEM[row.id]) {
+      const item = offered(EXPORT_ITEM[row.id]);
+      if (!item) return { ...row, enabled: false, reason: row.enabled ? 'no-target' : 'kind' };
+      return {
+        ...row,
+        title: t('palette.exportAs', { format: item.label }),
+        keywords: [...row.keywords, item.label],
+        enabled: !item.disabled,
+        ...(item.disabled ? { reason: 'no-target' as const } : {}),
+      };
+    }
+    return row;
+  });
+  // the other projects, each one a way to switch; the list loads after the dialog opens
+  const others = projects.filter((p) => p.name !== current).slice(0, 8);
+  for (const p of others) {
+    rows.push({
+      id: `project:${p.name}`,
+      group: 'navigate',
+      title: t('palette.openProject', { project: p.title || p.name }),
+      keywords: [p.name, p.kind, 'open', 'switch', 'project'],
+      enabled: true,
+    });
+  }
+  return rows;
+}
+
+/** What a command publishes as soon as it runs; a thrown error (or a rejected promise) becomes a toast. */
+export function executeCommand(id: string, t: TFunction): void | Promise<void> {
+  switch (id) {
+    case 'new.tab':
+      addTab(t('docs.tab.newTitle'));
+      return;
+    case 'new.slide':
+      addSlide();
+      return;
+    case 'new.artboard':
+      addBoard();
+      return;
+    case 'new.page':
+      addPage();
+      return;
+    case 'view.chat':
+      toggleChat();
+      return;
+    case 'view.pane': {
+      const kind = useStore.getState().kind;
+      const main = kind ? MAIN_PANE[kind] : null;
+      if (main) togglePane(main);
+      return;
+    }
+    case 'present.start':
+      startPresent(0);
+      return;
+    case 'export.project': {
+      const project = useStore.getState().project;
+      if (!project) throw new Error(t('palette.reason.noTarget'));
+      return saveProjectArchive(project, true);
+    }
+    case 'app.settings':
+      useStore.setState({ aiSettingsOpen: true });
+      return;
+    case 'app.shortcuts':
+      useStore.setState({ shortcutsOpen: true });
+      return;
+    case 'project.switch':
+      location.href = at('');
+      return;
+    default:
+      break;
+  }
+  if (EXPORT_ITEM[id]) {
+    const item = offered(EXPORT_ITEM[id]);
+    if (!item) throw new Error(t('palette.reason.noTarget'));
+    return item.run();
+  }
+  if (id.startsWith('project:')) {
+    open(id.slice('project:'.length));
+    return;
+  }
+}
+
+/** Whether the palette should hand focus back to the editor after a command (a dialog takes its own). */
+export function commandReturnsToEditor(id: string): boolean {
+  return id.startsWith('new.') || id.startsWith('view.');
+}
+
+/** Run a command after the dialog has closed; anything it throws reaches the screen as a toast. */
+export function runCommand(id: string, t: TFunction): void {
+  try {
+    const result = executeCommand(id, t);
+    if (result && typeof result.then === 'function') {
+      void result.catch((e: unknown) => toast((e as Error).message, 'error'));
+    }
+  } catch (e) {
+    toast((e as Error).message, 'error');
+  }
+}

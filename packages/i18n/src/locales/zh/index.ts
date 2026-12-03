@@ -23,6 +23,7 @@ import review from './review';
 import linked from './linked';
 import search from './search';
 import templates from './templates';
+import palette from './palette';
 import type en from '../en';
 import type { Locale } from '../../types';
 
@@ -52,4 +53,5 @@ export default {
   linked,
   search,
   templates,
+  palette,
 } satisfies Locale<typeof en>;

@@ -44,9 +44,18 @@ export function offerExports(items: Items, pick?: Pick): () => void {
   };
 }
 
+/** The items the open kind's FileMenu is offering now, so the command palette lists the same exports. */
+export function offeredExportItems(): HeadlessItem[] {
+  if (!offered) return [];
+  try {
+    return typeof offered.items === 'function' ? offered.items() : offered.items;
+  } catch {
+    return [];
+  }
+}
+
 /** Called by `PromptBar`: fast AI can take a request here, about `file()` unless the caller names one. */
-export function offerPrompt(file: () => string | undefined): () => void {
-  const mine = { file };
+export function offerPrompt(file: () => string | undefined): () => void {  const mine = { file };
   prompting = mine;
   for (const fn of waiting.splice(0)) fn();
   return () => {

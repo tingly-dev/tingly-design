@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search and commands</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
+</style>
+</helmet>
+<div style="width:1720px;height:1040px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:20px;background:#f7f7f4">
+<div style="display:flex;flex-direction:column;gap:6px"><h2 style="margin:0;font-size:22px">Search and commands</h2><div style="font-size:14px;color:#4a4f5a;line-height:1.5;max-width:1200px">One Cmd/Ctrl+K dialog, two kinds of result: the project's content, and actions that run. Typed commands come first and wear an Action pill; a command the open kind cannot run still says why. The empty query keeps the recent list, so Enter cannot fire an action by accident. See .design/search.md and .design/command-palette.md.</div></div>
+<div style="display:flex;gap:32px;align-items:flex-start">
+
+<div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;color:#6b7080;max-width:520px">A · Empty query: recent content only</div>
+<div style="position:relative;width:520px;height:600px;flex:none;display:flex;flex-direction:column;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,0.10)">
+<div style="padding:16px 18px 0"><div style="font-size:15px;font-weight:600;margin-bottom:12px">Search this project</div></div>
+<div style="display:flex;align-items:center;gap:10px;padding:0 18px 14px;border-bottom:1px solid #e2e8f0;color:#94a3b8"><span>⌕</span><span style="font-size:15px;color:#94a3b8">Search this project, or type a command</span></div>
+<div style="padding:8px 10px 10px">
+<div style="margin:8px 10px 4px;font-size:11.5px;color:#94a3b8">Recently opened or edited</div>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:8px;background:#f6f6f7"><span style="color:#64748b">▤</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13.5px;font-weight:500">Plans</span><span style="font-size:11.5px;color:#94a3b8">2/2 · Docs</span><span style="font-size:12.5px;color:#4a4f5a">The migration plan is approved.</span></span></div>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:8px"><span style="color:#64748b">▤</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13.5px;font-weight:500">Overview</span><span style="font-size:11.5px;color:#94a3b8">1/2 · Docs</span></span></div>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:8px"><span style="color:#64748b">◫</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13.5px;font-weight:500">Home board</span><span style="font-size:11.5px;color:#94a3b8">Artboard 1</span></span></div>
+</div>
+<div style="margin-top:auto;display:flex;align-items:center;padding:9px 18px;border-top:1px solid #e2e8f0;background:#fbfbfa;font-size:11.5px;color:#94a3b8">↑↓ choose · Enter open or run · Esc close</div>
+</div>
+<div style="font-size:12px;color:#6b7080;max-width:520px">No Commands section: nothing runs until a word is typed.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;color:#6b7080;max-width:700px">B · Typing “page”: commands first, marked; content below</div>
+<div style="position:relative;width:700px;height:600px;flex:none;display:flex;flex-direction:column;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,0.10)">
+<div style="padding:16px 18px 0"><div style="font-size:15px;font-weight:600;margin-bottom:12px">Search this project</div></div>
+<div style="display:flex;align-items:center;gap:10px;padding:0 18px 14px;border-bottom:1px solid #e2e8f0;color:#94a3b8"><span>⌕</span><span style="font-size:15px;color:#16181d">page</span><span style="margin-left:auto;color:#cbd5e1">✕</span></div>
+<div style="padding:6px 8px 10px">
+<div style="display:flex;align-items:center;gap:6px;margin:10px 10px 2px;font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#94a3b8"><span style="color:#3b82f6">⌘</span>Commands<span style="margin-left:auto;font-weight:500;letter-spacing:0;color:#cbd5e1">2</span></div>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:8px;background:#f6f6f7"><span style="color:#64748b">+</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13.5px;font-weight:500">New tab <span style="display:inline-block;margin-left:6px;padding:0 5px;border:1px solid #e2e8f0;border-radius:4px;font-size:10px;font-weight:600;letter-spacing:0.03em;color:#64748b">ACTION</span></span><span style="font-size:11.5px;color:#94a3b8">Create</span></span></div>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:8px;opacity:0.55"><span style="color:#64748b">+</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13.5px;font-weight:500">New <mark style="background:#dbeafe;border-radius:3px;padding:0 1px">page</mark> <span style="display:inline-block;margin-left:6px;padding:0 5px;border:1px solid #e2e8f0;border-radius:4px;font-size:10px;font-weight:600;letter-spacing:0.03em;color:#64748b">ACTION</span></span><span style="font-size:11.5px;color:#94a3b8">Not available in a Doc.</span></span></div>
+<div style="height:1px;background:#e2e8f0;margin:4px 8px"></div>
+<div style="display:flex;align-items:center;gap:6px;margin:10px 10px 2px;font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#94a3b8"><span>▤</span>Docs<span style="margin-left:auto;font-weight:500;letter-spacing:0;color:#cbd5e1">1</span></div>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:8px"><span style="color:#64748b">▤</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13.5px;font-weight:500">Plans</span><span style="font-size:11.5px;color:#94a3b8">2/2</span><span style="font-size:12.5px;color:#4a4f5a"><mark style="background:#dbeafe;border-radius:3px;padding:0 1px">page</mark> follows it.</span></span></div>
+</div>
+<div style="margin-top:auto;display:flex;align-items:center;padding:9px 18px;border-top:1px solid #e2e8f0;background:#fbfbfa;font-size:11.5px;color:#94a3b8">↑↓ choose · Enter open or run · Esc close</div>
+</div>
+<div style="font-size:12px;color:#6b7080;max-width:700px">The disabled command still explains itself; Enter on it shows the reason instead of doing nothing. “New” alone would show only the available New tab.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;width:300px;flex:none">
+<div style="font-size:12px;color:#6b7080">C · What a command does</div>
+<div style="padding:14px 16px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;font-size:12.5px;line-height:1.6;color:#4a4f5a">
+<div><b style="color:#16181d">New tab</b> opens a tab and focuses the editor.</div>
+<div><b style="color:#16181d">Show conversation</b> / <b style="color:#16181d">Hide</b> follows its state.</div>
+<div><b style="color:#16181d">Start presenting</b>, <b style="color:#16181d">Export as PDF / PowerPoint / PNG</b>, <b style="color:#16181d">AI settings</b>, <b style="color:#16181d">Keyboard shortcuts</b>, <b style="color:#16181d">Open another project…</b>.</div>
+<div style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0">Exports are the same items the Import / Export menu offers; the list is never a second copy.</div>
+<div style="margin-top:8px">A failure shows a toast. The first batch has no destructive command; one would ask first.</div>
+</div>
+<div style="padding:12px 14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;font-size:12px;line-height:1.55;color:#9a3412">Cmd/Ctrl+K opens the same dialog in every kind; the top bar's search button is the pointer path when the browser keeps Ctrl+K for its address bar.</div>
+</div>
+
+</div>
+<div style="font-size:11.5px;color:#94a3b8">Empty query = recent content · commands only after a word · commands above content, each an Action · disabled commands name the kind or the missing target · the e2e suite is `palette`.</div>
+</div>
+</x-dc>
+</body>
+</html>

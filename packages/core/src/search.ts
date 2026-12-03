@@ -256,7 +256,7 @@ export function buildSearchIndex(kind: ProjectKind | null, files: Record<string,
 }
 
 /** Every place the query (or any of its words) shows in `value`, lowercased. */
-function findRanges(value: string, terms: string[]): [number, number][] {
+export function findRanges(value: string, terms: string[]): [number, number][] {
   const lower = value.toLowerCase();
   const out: [number, number][] = [];
   for (const term of terms) {

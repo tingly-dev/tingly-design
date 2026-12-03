@@ -62,12 +62,13 @@ export const useSearchFiles = create<{ project: string | null; files: SearchFile
   },
 }));
 
-/** Build (or reuse) the index for the open project. Measured once: `ms` is the first screen's cost. */
-export function projectIndex(): { index: SearchEntry[]; ms: number; failed: boolean } {
+/** Build (or reuse) the index for the open project. `ms` is the build's cost; `built` says it happened now. */
+export function projectIndex(): { index: SearchEntry[]; ms: number; failed: boolean; built: boolean } {
   const s = useStore.getState();
-  if (!s.project) return { index: [], ms: 0, failed: false };
+  if (!s.project) return { index: [], ms: 0, failed: false, built: false };
   const disk = useSearchFiles.getState().project === s.project ? useSearchFiles.getState().files : [];
-  if (cache && cache.project === s.project && cache.files === s.files && cache.drafts === s.drafts && cache.disk === disk) return cache;
+  if (cache && cache.project === s.project && cache.files === s.files && cache.drafts === s.drafts && cache.disk === disk)
+    return { index: cache.index, ms: cache.ms, failed: cache.failed, built: false };
   const t0 = performance.now();
   const texts: Record<string, string> = {};
   try {
@@ -80,7 +81,7 @@ export function projectIndex(): { index: SearchEntry[]; ms: number; failed: bool
   } catch {
     cache = { project: s.project, files: s.files, drafts: s.drafts, disk, index: [], ms: performance.now() - t0, failed: true };
   }
-  return cache;
+  return { index: cache.index, ms: cache.ms, failed: cache.failed, built: true };
 }
 
 /** Forget the index (the Retry button after a failure, or a project changed under it). */
