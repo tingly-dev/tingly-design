@@ -25,7 +25,7 @@ export interface SkillInfo {
 }
 
 /** A skill's id is its folder's name (no separators, so it stays a name and never a path). */
-export const isSkillId = (s: unknown): s is string => typeof s === 'string' && /^[\w.-]+$/.test(s);
+export const isSkillId = (s: unknown): s is string => typeof s === 'string' && /^[\w.-]+$/.test(s) && s !== '.' && s !== '..';
 
 /** The chosen skills a request may actually use, in the order chosen, without duplicates or unknown names. */
 export function chosenSkills(all: SkillInfo[], ids: unknown): SkillInfo[] {

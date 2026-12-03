@@ -9,6 +9,8 @@ describe('isSkillId', () => {
     expect(isSkillId('dc-canvas')).toBe(true);
     expect(isSkillId('../etc/passwd')).toBe(false);
     expect(isSkillId('a/b')).toBe(false);
+    expect(isSkillId('.')).toBe(false);
+    expect(isSkillId('..')).toBe(false);
     expect(isSkillId('')).toBe(false);
     expect(isSkillId(3)).toBe(false);
   });

@@ -57,7 +57,7 @@ The person chose these skills for this request. Read each one's SKILL.md before 
 
 ## 5. 人看到的
 
-- **请求栏的选项排**：`SkillsChip`（`components/Skills.tsx`），画布 / 幻灯片 / 动效用 `PromptBar`，设计系统 / 看板 / 文档用 `AskClaude`，两处都是同一颗 chip：没选时“技能”，选了“技能 · N”，选中状态用强调色。点开是 `SkillsDialog`：一句说明、搜索框（id、名字、描述）、按项目 / 内置 / 你自己的分组、每行一个头像、名字和描述（`title` 里有完整描述和路径）、勾选即保存、底部 Done。类型自己的格式说明勾上并禁用。
+- **请求栏的选项排**：`SkillsChip`（`components/Skills.tsx`），画布 / 幻灯片 / 动效用 `PromptBar`，设计系统 / 看板 / 文档用 `AskClaude`，两处都是同一颗 chip：没选时“技能”，选了“技能 · N”，选中状态用强调色。点开是 `SkillsDialog`：一句说明、搜索框（id、名字、描述）、按项目 / 内置 / 你自己的分组、每行一个头像、名字和描述（`title` 里有完整描述和路径）、勾选即保存、底部 Done。类型自己的格式说明勾上并禁用。每次打开选择框都会重新向服务端读一次，所以打开项目后又加进项目的技能、或在命令行里改过的选择，下次打开就能看到。
 - **运行卡片**：`RunFeed` 的 `SkillChips` 在请求下方列一行“技能”和本次读到的技能名（读不到时退回 id），标签的 `title` 是描述或路径。对话列里 `Transcript` 的同一行用同一个部件。
 - **对话记录**：服务端 `transcript` 的每一轮带 `skills`，所以底部栏的历史列表、左侧对话列、刷新之后都能看到。
 - 文案在 `@dc/i18n` 的 `prompt.skills`（中英两份），样式在 `apps/editor/src/styles/skills.css`（放在 `references.css` 之后、`agent-dock.css` 之前）。
