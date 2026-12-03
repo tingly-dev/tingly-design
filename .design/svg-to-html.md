@@ -1,6 +1,6 @@
 # SVG 导入：把图形转换成可编辑的 HTML/CSS 元素
 
-状态：**第一阶段已实施**（`packages/import/src/sources/svg/convert.ts`）；第二阶段（逐元素滤镜/遮罩回退、栅格化）是方案。
+状态：**第一、二阶段已实施**（`packages/import/src/sources/svg/convert.ts`、`raster.ts`）；第三阶段（逐字定位、渐变描边、更完整的文字度量）仍是方案。
 
 ## 0. 问题
 
@@ -39,11 +39,14 @@ SVG 导入的模块边界也早就留好了：`sources/<来源>` 只负责把素
 | `<text>` | 绝对定位 `div` | 文本字面量，可双击改字；`fill`→`color`，`stroke`→`-webkit-text-stroke` |
 | `<tspan>` | 同一 `div` 内的 `<span>`，或按 y 分成多行 `div` | 同 y 的 tspan 合并在一个文本块里 |
 | `<image>` | `<img>` | `href`/`xlink:href` → `src`；data: 图片由现有 `embeddedAssets` 搬进 `assets/` |
-| `<use>` | 被引用元素展开后转换 | 应用 `x`/`y`（与 `<symbol>` 的 viewBox 映射）；递归上限 |
+| `<use>` | 被引用元素展开后转换 | 应用 `x`/`y`（与 `<symbol>` 的 viewBox 映射）；递归与循环检测；`currentColor` 用继承的 `color` 解析 |
 | `<defs>` `<symbol>` `<clipPath>` `<linearGradient>` 等 | 不直接绘制 | 被引用时才读取 |
 | `linearGradient` `radialGradient` | 基础形状上为 CSS `linear-gradient` / `radial-gradient`；路径上放进该形状自己的 `<svg><defs>` | 支持 `stop-color`、`stop-opacity`、`gradientUnits`、`gradientTransform`（近似） |
-| `clipPath`（单个 `<rect>`） | 包裹层 `div` 上的 `overflow:hidden` + 尺寸/圆角 | Figma 最常见的 frame 裁剪 |
-| 其它 `clipPath`、`mask`、`filter`、`pattern`、`textPath`、`marker-*` | 该元素（及其子树）回退为一个内联 `<svg>` | 精确复现，位置/尺寸取变换后的包围盒；计入报告 |
+| `clipPath`（rect / circle / ellipse / polygon / 简单 path，最多 8 个形状） | 元素或包裹层上的 CSS `clip-path:path("…")` | 形状按元素的局部坐标换算；`objectBoundingBox` 用元素的用户坐标包围盒；非相似变换下的任意 path 回退 |
+| `mask`（单个覆盖元素的 rect，纯色 / 亮度渐变 / `<image>`） | CSS `-webkit-mask-image` + `mask-image`（`mask-size:100% 100%`） | 亮度按 `mask-type` 折成 alpha（默认 luminance，`alpha` 直取）；纯白等于不动、纯黑等于透明；盖不满元素或多形状回退 |
+| `filter`（`feGaussianBlur`、`feDropShadow`） | CSS `filter:blur()` / `drop-shadow()` | `stdDeviation` 两值不同、或出现其他 primitive（turbulence、colormatrix…）回退 |
+| `pattern`（单 tile、无 `patternTransform`） | 元素的 CSS `background-image:url("data:image/svg+xml,…")` + `repeat` / `size` / `position` | tile 内容连同 `<style>` 与引用到的 defs 一起序列化成独立 SVG；超过 120 KB 或复杂变换回退 |
+| 其它 `clipPath`、`mask`、`filter`、`pattern`、`textPath`、`marker-*`、渐变描边 | 该元素（及其子树）回退为一个内联 `<svg>`；**元素数 ≥ 80 或绘制内容 ≥ 24 KB 时改为一张 PNG**（见 §5.1） | 精确复现；栅格化后位置/尺寸不变，但不能再拆开编辑 |
 | 未知元素 | 回退为一个内联 `<svg>` | 计入报告 |
 
 ### 样式来源与优先级
@@ -80,7 +83,7 @@ SVG 导入的模块边界也早就留好了：`sources/<来源>` 只负责把素
 ## 4. 与 `whole-svg` 检查的关系
 
 - 转换成功（至少有一个可转换元素）：画板根的直接子元素是 `div` / `<svg>` 形状，`whole-svg` 自然不触发。根上写 `data-dc-import="svg"`，`canvasCheck` 对带这个标记的根不再报 `whole-svg`——导入器的回退矢量（可能铺满画板）是正常的，不是人画的一整块。
-- 整份无法转换：产物仍是原来的单个内联 `<svg>`（没有标记），`whole-svg` 继续报 error，和现在一致。
+- 整份无法转换：产物仍是原来的单个内联 `<svg>`（没有标记），`whole-svg` 继续报 error，和现在一致；如果整份很大而被栅格化成图片，产物是一张 `<img>`，不再触发 `whole-svg`。
 - 只转换出零个元素（例如整份是 `<defs>`）：同样退回整块 SVG。
 
 ## 5. 导入报告
@@ -94,15 +97,27 @@ interface SvgConversion {
   text: number;     // 转成可编辑文本的 <text> 个数
   images: number;
   vectors: number;  // 保留为内联 <svg> 路径的形状数
-  unsupported: Record<string, number>; // clipPath/mask/filter/pattern/textPath/selector/…
+  unsupported: Record<string, number>; // clipPath/mask/filter/pattern/textPath/use/marker/paint/selector/…
+  unsupportedItems?: string[];         // 最多 12 个回退元素的名字（#id / aria-label / 标签），方便在画布上找到
+  mapped: Record<string, number>;      // 用 CSS 等价实现的 clipPath/mask/filter/pattern
+  rasterized?: number;                 // 过大、画成图片的回退数
+  rasterNames?: string[];              // 这些图片在 assets/ 下的路径
   fonts: string[];
 }
 ```
 
 报告便签：
 
-- 转换成功：`N 个形状、M 段文字变成了可编辑元素，K 条路径保留为矢量`；字体列表；每类回退特性一行。
-- 整份回退：说清是什么特性导致（如 `mask` / `filter`），并给出现有“仍是 SVG”的提示。
+- 转换成功：`N 个形状、M 段文字变成了可编辑元素，K 条路径保留为矢量`；`用 CSS 等价实现了：…`；字体列表；每类回退特性一行，并列出最多 6 个具体元素名（`#id` / `aria-label` / 标签），让人能直接在画布上找到它们。
+- 栅格化：`X 处过大的图形转成了图片（assets/…）：可以整块移动、改样式，但不能拆分编辑`，并列出文件名，方便在文件面板里找到。
+- 整份回退：说清是什么特性导致（如 `mask` / `filter`），并给出现有“仍是 SVG”的提示；如果整份被栅格化，同样说明。
+
+### 5.1 栅格化回退：只在“整块很大”时用图片
+
+- **小回退保持矢量**：一条路径、一个带滤镜的小图标仍然是一个可选中、可改色、可缩放的内联 `<svg>`。把每个路径都画成 PNG 会为了性能丢掉编辑能力，得不偿失。
+- **大回退画成一张图**：一个滤镜/蒙版下面有上百个节点时，内联 SVG 会让选择、重绘、回写都变慢。这种整块内容在导入时画一次 PNG，放进 `assets/`，文件名为 `<来源名>-<原因>-<序号>-<哈希>.png`（例如 `brand-logo-filter-1-a1b2c3d4.png`），报告明确说“是图片，不能拆分”。
+- **谁来画**：编辑器用导入所在浏览器（`<img>` 载入独立 SVG 再 `canvas.drawImage`，2× 上限 4096 px）；CLI 用导出 PNG 同一个 Chrome。含外链图片的 SVG 会污染 canvas，此时保留矢量而不是失败。
+- **判定是数据**：`packages/import/src/sources/svg/raster.ts` 的 `collectRasterTargets`（阈值 `RASTER_MIN_ELEMENTS = 80`、`RASTER_MIN_BYTES = 24_000`，只数绘制节点，不数 `<style>`/`<defs>`）决定目标，`replaceRaster` 把节点换成 `<img>`。编辑器与 CLI 共用这一份判断。
 
 英文、中文两份词条都放在 `packages/i18n/src/locales/{en,zh}/importReport.ts`。核心不产生文案。
 
@@ -118,29 +133,35 @@ interface SvgConversion {
 | 转换 | `sources/svg/convert.ts` | SVG DOM → `XElement[]`（HTML + 内联 SVG），纯函数，可用 happy-dom 测试 |
 | 生成 | `generate.ts`（不改） | 页面模型 → `canvas.json` + `.dc.html` |
 
-## 8. 第一阶段覆盖范围与未覆盖
+## 8. 两阶段覆盖范围与未覆盖
 
-**覆盖**：rect、circle、ellipse、line、polyline、polygon、path；g 的变换与透明度；text/tspan（同基线合并、多行拆分）；image；use（简单）；线性/径向渐变；矩形 clipPath；viewBox 与 preserveAspectRatio；嵌套 transform；常见 CSS 类样式；安全清洗；报告与回退。
+**第一阶段覆盖**：rect、circle、ellipse、line、polyline、polygon、path；g 的变换与透明度；text/tspan（同基线合并、多行拆分）；image；use（简单）；线性/径向渐变；矩形 clipPath；viewBox 与 preserveAspectRatio；嵌套 transform；常见 CSS 类样式；安全清洗；报告与回退。
+
+**第二阶段新增覆盖**：非矩形 clipPath（rect 圆角、circle/ellipse、polygon、相似变换下的 path）；单 rect 蒙版（纯色、亮度渐变、图片）；`feGaussianBlur` / `feDropShadow`；单 tile pattern；`use` 循环保护与 `currentColor`；大回退的浏览器/Chrome 栅格化。
 
 **未覆盖（走回退或报告）**：
 
-- 非矩形 `clipPath`、`mask`、`filter`、`pattern`：逐元素保留为内联 `<svg>`。
-- `<use>` 引用 `<symbol>` 的复杂 viewBox、跨文档引用：可能回退。
+- 多形状蒙版、带 `maskUnits` 区域的蒙版、`mask-type="alpha"` 以外更复杂的合成；复杂 `clipPath`（非相似变换的任意 path、超过 8 个形状）。
+- 其他滤镜 primitive（`feTurbulence`、`feColorMatrix`、`feOffset`+`feMerge` 组合等）、双值 `stdDeviation`。
+- 带 `patternTransform`、多个内容层、外链引用复杂的 pattern。
+- 渐变描边（`stroke: url(#…)`）、marker、`textPath`。
 - CSS 复杂选择器、CSS 动画、SMIL、媒体查询。
 - 文字自动换行、`textLength`、逐字定位：近似。
 - 某些形状的包围盒用解析估算（二次/三次贝塞尔取控制点），可能略大；内联 `<svg>` 用 `overflow:visible` 兜底。
-- 栅格化回退需要真实渲染器，留到第二阶段。
+- 栅格化后的图片不能再拆开编辑（有意为之）；含跨域图片的回退保留矢量。
 - 转换后不保证 `adaptSize` 跟着缩放（内联 SVG 坐标与 CSS px 的换算），和现阶段一致，另开。
 
 ## 9. 验证
 
-- 单元测试（`packages/import/test/svg.test.ts`）：每种映射、变换展平、渐变、回退、报告、安全、`whole-svg` 标记。
-- e2e（`import_here` 扩展或新套件）：导入多形状 SVG 后逐个点选、拖动、改颜色；带 mask/filter 的稿走回退并能选中整块；导出 PNG 与原图对比。
+- 单元测试（`packages/import/test/svg.test.ts`）：每种映射、变换展平、渐变、clipPath（矩形/圆/多边形）、蒙版（不透明/渐变/盖不满）、滤镜（blur/drop-shadow/不支持）、pattern、use 循环、currentColor、栅格化目标与替换、报告计数、安全、`whole-svg` 标记。
+- e2e（`e2e/import_here.py`）：粘贴一份非矩形裁剪、模糊、渐变蒙版、图案、复杂蒙版、大回退的 SVG，检查生成的 HTML/CSS、`assets/` 下的 PNG 和便签措辞。
+- 语料与指标（`scripts/svg-import-eval.mjs`，可复现）：简单图标、多形状插图、渐变、裁剪、蒙版、滤镜、图案、Figma 风格导出、约 1 MB / 上千节点大图；每份记录导入耗时、生成元素数、回退数、栅格化数和 `dc-import svg --check` 的像素差异。阈值：视觉差异 ≤ 1%（图标 ≤ 0.2%）；大图导入 ≤ 30 秒；不得因超时/异常卡死。
 - `pnpm test`、`pnpm typecheck`。
 
 ## 10. 开放问题
 
-1. 逐元素回退的 `<svg>` 包围盒是否需要更精确（第二期用浏览器 `getBBox`）。
-2. 是否允许用户选择“保留整块 SVG”（一个开关），还是始终尝试转换；目前始终尝试，失败才回退。
-3. 转换后的板是否应在 `canvas.json` 的 `imported` 里记录 `converted`，供以后重导入/对照；倾向记录。
+1. 逐元素回退的 `<svg>` 包围盒是否需要更精确（后续用浏览器 `getBBox`）。
+2. 是否允许用户选择“保留整块 SVG / 栅格化”的偏好；目前按大小自动决定，失败才回退。
+3. 转换后的板是否应在 `canvas.json` 的 `imported` 里记录 `converted` / `rasterized`，供以后重导入/对照；倾向记录。
 4. 文字缺失字体时是否要做 Google Fonts 替换（HTML 导入有 `fontLinks`，SVG 目前没有等价信息）。
+5. 栅格化阈值（80 节点 / 24 KB）是否需要按真实语料再调；语料指标脚本会记录回退数，便于复查。

@@ -10,7 +10,7 @@ export default {
     nextSvg:
       'The drawing stays SVG: select a shape to change its colour, stroke and position, and edit text directly (if it is still text). To turn it into ordinary layout elements (flex, editable text), select the artboard and have AI rebuild it.',
     nextSvgConverted:
-      'The drawing came over as separate elements: click one to move it or change its colour and size, and retype text directly. Paths and effects CSS cannot hold stayed small vectors, one per shape.',
+      'The drawing came over as separate elements: click one to move it or change its colour and size, and retype text directly. Paths and effects CSS cannot hold stayed small vectors, one per shape; a very large one became a picture instead.',
     nextHtml:
       'Every element keeps its styles in its own style attribute, so you can select and change it directly. For a cleaner structure (flex layout, less nesting), select the artboard and have AI tidy it up.',
   },
@@ -50,9 +50,24 @@ export default {
     bitmaps_one: "{{count}} embedded bitmap (a screenshot or photo) was imported as an image; its content can't be edited",
     bitmaps_other: "{{count}} embedded bitmaps (screenshots, photos) were imported as images; their content can't be edited",
     svgConverted: '{{shapes}} shapes and {{text}} text blocks came over as editable elements; {{vectors}} paths stayed as vectors',
-    svgUnsupported: 'Kept as a vector because CSS cannot hold it: {{list}}',
+    svgMapped: 'Held back by CSS equivalents: {{list}}',
+    svgRasterized_one: '{{count}} large drawing was turned into a picture ({{list}}): it can be moved and restyled as one, but not taken apart',
+    svgRasterized_other: '{{count}} large drawings were turned into pictures ({{list}}): they can be moved and restyled as one, but not taken apart',
+    svgUnsupported: 'Kept as a vector or a picture because CSS cannot hold it: {{list}}',
+    svgUnsupportedItems: 'Find them on the canvas: {{list}}',
     svgFonts: 'Fonts used: {{list}}. Text is drawn with the closest font installed on this machine.',
     svgFallback: 'Could not turn this drawing into elements ({{list}}), so it came in as a single SVG',
+  },
+  /** the SVG features phase two maps to CSS, named for the report */
+  svgFeature: {
+    clipPath_one: '{{count}} clip path',
+    clipPath_other: '{{count}} clip paths',
+    mask_one: '{{count}} mask',
+    mask_other: '{{count}} masks',
+    filter_one: '{{count}} filter',
+    filter_other: '{{count}} filters',
+    pattern_one: '{{count}} pattern',
+    pattern_other: '{{count}} patterns',
   },
   /** between the items of a short list in a line */
   listSep: ', ',

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <mask id="fadeMask"><rect width="240" height="120" fill="url(#fade)"/></mask>
+  </defs>
+  <rect width="240" height="120" fill="#2f6fed"/>
+  <g mask="url(#fadeMask)">
+    <circle cx="60" cy="60" r="36" fill="#ff7a18"/>
+    <rect x="120" y="30" width="90" height="60" rx="12" fill="#ffffff"/>
+  </g>
+</svg>

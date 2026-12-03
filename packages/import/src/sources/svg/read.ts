@@ -144,7 +144,7 @@ export function readSvg(doc: Document, opts: SvgOptions = {}): Extracted {
       converted = null;
     }
   }
-  report.svg = converted?.report ?? { converted: false, shapes: 0, text: 0, images: 0, vectors: 0, unsupported: {}, fonts: [] };
+  report.svg = converted?.report ?? { converted: false, shapes: 0, text: 0, images: 0, vectors: 0, unsupported: {}, mapped: {}, fonts: [] };
   const root: XElement = converted
     ? {
         kind: 'el',
@@ -164,6 +164,8 @@ export function readSvg(doc: Document, opts: SvgOptions = {}): Extracted {
         children: [drawing],
         box: box(h, 'block'),
       };
+  // the whole drawing kept as one <svg> is a fallback too: a big one may be drawn as a picture
+  if (!converted) drawing.svgFallback = { reason: Object.keys(report.svg.unsupported)[0] ?? 'drawing', width: w, height: h };
   // design tools turn text into outlines on export unless told not to; say so, since it decides what can be edited
   const texts = svg.getElementsByTagNameNS(SVG_NS, 'text').length;
   const paths = svg.getElementsByTagNameNS(SVG_NS, 'path').length;

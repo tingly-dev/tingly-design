@@ -1,4 +1,4 @@
-import { embeddedAssets, packPage, parseSvg, readSvg, toCanvas, type Extracted, type Generated, type InFile, type ImportReport } from '@dc/import';
+import { collectRasterTargets, embeddedAssets, packPage, parseSvg, readSvg, replaceRaster, toCanvas, type Extracted, type Generated, type InFile, type ImportReport } from '@dc/import';
 import { extractPage } from '@dc/import/extract';
 import { isKeptPath } from '@dc/core';
 import { unzipSync } from 'fflate';
@@ -122,6 +122,59 @@ async function layOut(html: string): Promise<{ frame: HTMLIFrameElement; win: Wi
   return { frame, win };
 }
 
+/**
+ * Draw a large fallback as a PNG in this browser. The standalone markup is
+ * self-contained (its own defs and styles), so this needs no network; an
+ * SVG with remote images taints the canvas, and we keep the vector instead.
+ */
+async function rasterizeSvg(markup: string, width: number, height: number): Promise<Blob | null> {
+  try {
+    const img = new Image();
+    const loaded = new Promise<void>((ok, no) => {
+      img.onload = () => ok();
+      img.onerror = () => no(new Error('cannot draw'));
+    });
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+    await loaded;
+    if (!img.naturalWidth) return null;
+    // 2× for retina and zoom, capped so a wall-sized drawing cannot exhaust memory
+    const scale = Math.min(2, 4096 / Math.max(width, height, 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    g.scale(scale, scale);
+    g.drawImage(img, 0, 0, width, height);
+    return await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
+  } catch {
+    return null;
+  }
+}
+
+/** Very large fallbacks become pictures in assets/, named after the drawing and what held it back. */
+async function rasterizeFallbacks(project: string, picked: Picked, extracted: Extracted): Promise<void> {
+  if (extracted.from !== 'svg') return;
+  const stem = picked.entry.replace(/\.[a-z]+$/i, '').split('/').pop() || 'drawing';
+  const targets = collectRasterTargets(extracted.root, slugOf(stem) || 'drawing');
+  if (!targets.length) return;
+  const names: string[] = [];
+  for (const target of targets) {
+    const png = await rasterizeSvg(target.markup, target.width, target.height);
+    if (!png) continue;
+    const up = await api.upload(project, new File([png], `${target.name}.png`, { type: 'image/png' }), 'assets');
+    replaceRaster(extracted.root, target, up.path, target.name);
+    names.push(up.path);
+  }
+  if (names.length && extracted.report.svg) {
+    const svg = extracted.report.svg;
+    svg.rasterized = names.length;
+    svg.rasterNames = names;
+    // those vectors are now pictures, not vectors
+    if (svg.converted) svg.vectors = Math.max(0, svg.vectors - names.length);
+  }
+}
+
 /** A short name for a set of files (crypto.subtle is missing on plain-http hosts, and this needs no secrecy). */
 function fnv1a(files: InFile[]): string {
   let h = 0x811c9dc5;
@@ -217,6 +270,8 @@ export async function writePage(
   if (skipped.length) (extracted.report.notes ??= []).push(
       t(skipped.length > 3 ? 'importer.skippedMore' : 'importer.skipped', { count: skipped.length, files: skipped.slice(0, 3).join(t('importer.listSeparator')) }),
     );
+  // a drawing too large to keep as inline vectors is drawn once, as a picture
+  await rasterizeFallbacks(project, picked, extracted);
   const source = picked.entry === 'pasted.svg' && picked.files.length === 1 ? undefined : picked.entry;
   return toCanvas(extracted, { title: title || extracted.title || undefined, source, mapUrl: (u) => local.get(u), missing: packed.missing, kept: at.get(picked.entry), t });
 }

@@ -20,6 +20,11 @@ export interface XElement {
   box: { top: number; height: number; marginTop: number; marginBottom: number; display: string; whiteSpace: string };
   /** made from a ::before / ::after box */
   pseudo?: 'before' | 'after';
+  /**
+   * SVG only: this element is an inline <svg> kept because CSS cannot hold it.
+   * A large one may be drawn as a picture instead (see sources/svg/raster.ts).
+   */
+  svgFallback?: { reason: string; width: number; height: number };
 }
 
 export interface XText {
@@ -45,6 +50,14 @@ export interface SvgConversion {
   vectors: number;
   /** features that could not be represented, by name, and how often */
   unsupported: Record<string, number>;
+  /** up to a dozen of the elements behind those fallbacks, named (#id, aria-label or tag) */
+  unsupportedItems?: string[];
+  /** SVG features replaced by CSS (clipPath, mask, filter, pattern), by name, and how often */
+  mapped: Record<string, number>;
+  /** large fallbacks drawn as pictures instead of inline SVG, and how many */
+  rasterized?: number;
+  /** the files those pictures were kept as, named so the Files pane can show them */
+  rasterNames?: string[];
   /** font families the drawing asks for */
   fonts: string[];
 }
