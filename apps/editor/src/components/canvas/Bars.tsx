@@ -2,10 +2,10 @@ import type React from 'react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BOARD_GROUPS, BOARD_SIZES, type Size } from '@dc/core';
-import { addBoardOfSize, addPage, renamePage } from '../../actions';
+import { addBoardOfSize, addPage, deletePage, renamePage } from '../../actions';
 import { editCanvas, useCanvas, useStore, type Tool } from '../../store';
 import { readSizes } from '../motion/motionSizes';
-import { fitAll, zoomAt, zoomToSelection, setView } from './view';
+import { fitAll, zoomAt, zoomToSelection, setView, onPage } from './view';
 import { Menu, MenuItem } from '../Menu';
 import {
   ArrowI,
@@ -71,6 +71,9 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
   const current = page || canvas.pages[0]?.id || '';
   const [renaming, setRenaming] = useState<string | null>(null);
   const pages = canvas.pages.length ? canvas.pages : [{ id: '', name: t('app.page.name', { n: 1 }) }];
+  const pageName = pages.find((p) => p.id === current)?.name ?? t('app.page.name', { n: 1 });
+  // deleting drops this page's artboards (and their files) and notes; an empty built-in page has nothing to drop
+  const deletable = canvas.pages.some((p) => p.id === current) || canvas.order.some((f) => canvas.boards[f] && onPage(canvas, canvas.boards[f].page, current)) || Object.values(canvas.notes).some((n) => onPage(canvas, n.page, current));
   return (
     <Menu x={x} y={y} onClose={onClose} label={t('app.pages.label')}>
       <div className="head">{canvas.title}</div>
@@ -103,6 +106,16 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
           onClose();
         }}
       />
+      {deletable && (
+        <MenuItem
+          label={t('app.pages.remove', { name: pageName })}
+          danger
+          onSelect={() => {
+            onClose();
+            void deletePage(current);
+          }}
+        />
+      )}
     </Menu>
   );
 }

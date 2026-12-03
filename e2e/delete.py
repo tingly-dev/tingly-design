@@ -11,7 +11,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')
 PROJECTS = os.path.join(REPO, 'projects')
 TRASH = os.path.join(PROJECTS, '.trash')
-MADE = ['zz-del-slides', 'zz-del-ds', 'zz-del-dash', 'zz-del-a', 'zz-del-a-2', 'zz-del-b', 'zz-del-canvas', 'zz-del-doc', 'zz-del-motion']
+MADE = ['zz-del-slides', 'zz-del-ds', 'zz-del-dash', 'zz-del-a', 'zz-del-a-2', 'zz-del-b', 'zz-del-canvas', 'zz-del-pages', 'zz-del-doc', 'zz-del-motion']
 
 def sweep():
     for n in MADE: subprocess.run(['rm', '-rf', os.path.join(PROJECTS, n)])
@@ -52,7 +52,7 @@ def check(name, ok, extra=''):
 async def main():
     os.makedirs(OUT, exist_ok=True)
     sweep()
-    for n, k in (('zz-del-a', 'design'), ('zz-del-b', 'docs'), ('zz-del-canvas', 'design'), ('zz-del-doc', 'docs'), ('zz-del-motion', 'motion')): make(n, k)
+    for n, k in (('zz-del-a', 'design'), ('zz-del-b', 'docs'), ('zz-del-canvas', 'design'), ('zz-del-pages', 'design'), ('zz-del-doc', 'docs'), ('zz-del-motion', 'motion')): make(n, k)
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}))
         ctx = await b.new_context(locale='en-US', viewport={'width': 1440, 'height': 900})
@@ -158,6 +158,93 @@ async def main():
         await expect(pg.locator('.stage .empty')).to_contain_text('No slides')
         await pg.locator('.toast', has_text='Deleted').last.locator('.toast-act').click()
         check('Undo brings the last slide back', await wait_for(lambda: readj('zz-del-slides', 'deck.json')['order'] == [sid] and exists('zz-del-slides', f'slides/{sid}.html')))
+
+        # canvas: a page goes from the page menu with its artboards (and their files) and its notes; Undo
+        # brings it back; the last page can go too, leaving the canvas saying how to draw a new artboard
+        PAGES = os.path.join(PROJECTS, 'zz-del-pages')
+        BOARD = '''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div style="width:400px;height:300px;box-sizing:border-box;padding:24px;background:#ffffff">
+  <h1 style="margin:0;font-size:24px">{title}</h1>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
+'''
+        for one in ('One', 'Two'):
+            open(os.path.join(PAGES, one + '.dc.html'), 'w', encoding='utf-8').write(BOARD.replace('{title}', one))
+        with open(os.path.join(PAGES, 'canvas.json'), 'w', encoding='utf-8') as f:
+            json.dump({'v': 3, 'title': 'zz-del-pages',
+                       'boards': {'One.dc.html': {'x': 0, 'y': 0, 'w': 400, 'h': 300, 'title': 'One', 'page': 'p1'},
+                                  'Two.dc.html': {'x': 0, 'y': 0, 'w': 400, 'h': 300, 'title': 'Two', 'page': 'p2'}},
+                       'order': ['One.dc.html', 'Two.dc.html'],
+                       'notes': {'n1': {'x': 20, 'y': 20, 'text': 'left', 'page': 'p1'},
+                                 'n2': {'x': 20, 'y': 20, 'text': 'right', 'page': 'p2'}},
+                       'pages': [{'id': 'p1', 'name': 'Page 1'}, {'id': 'p2', 'name': 'Page 2'}],
+                       'launch': {'view': 'canvas'}, 'designSystems': []}, f)
+        async def select_page(name):
+            if name not in await pg.locator('.bar.left .tb.text').inner_text():
+                await pg.locator('.bar.left .tb.text').click()
+                await pg.locator('.menu .mi', has_text=name).click()
+        async def delete_page():
+            await pg.locator('.bar.left .tb.text').click()
+            await pg.locator('.menu .mi.danger').click()
+        await pg.goto(BASE + '/?p=zz-del-pages')
+        await pg.locator('[data-board="One.dc.html"]').wait_for()
+        await select_page('Page 2')
+        await pg.locator('[data-board="Two.dc.html"]').wait_for()
+        check('each page shows only its own artboard', await pg.locator('[data-board="One.dc.html"]').count() == 0)
+        await pg.locator('.bar.left .tb.text').click()
+        check('the page menu offers Delete for a page', await pg.locator('.menu .mi.danger').count() == 1, 'the page menu has no Delete item')
+        await pg.screenshot(path=OUT + 'delete-page-menu.png')
+        await pg.locator('.menu .mi.danger').click()
+        ok = await wait_for(lambda: [p['id'] for p in readj('zz-del-pages', 'canvas.json')['pages']] == ['p1']
+                            and 'Two.dc.html' not in readj('zz-del-pages', 'canvas.json')['boards']
+                            and 'Two.dc.html' not in readj('zz-del-pages', 'canvas.json')['order']
+                            and 'n2' not in readj('zz-del-pages', 'canvas.json')['notes']
+                            and not exists('zz-del-pages', 'Two.dc.html'))
+        check('deleting a page removes it, its artboard file and its note', ok)
+        check('the other page keeps its artboard and note', exists('zz-del-pages', 'One.dc.html') and 'One.dc.html' in readj('zz-del-pages', 'canvas.json')['boards'] and 'n1' in readj('zz-del-pages', 'canvas.json')['notes'])
+        await pg.locator('.toast', has_text='Deleted “Page 2”').locator('.toast-act').click()
+        ok = await wait_for(lambda: [p['id'] for p in readj('zz-del-pages', 'canvas.json')['pages']] == ['p1', 'p2']
+                            and 'Two.dc.html' in readj('zz-del-pages', 'canvas.json')['boards']
+                            and 'n2' in readj('zz-del-pages', 'canvas.json')['notes']
+                            and exists('zz-del-pages', 'Two.dc.html'))
+        check('Undo brings the page, its artboard file and its note back', ok)
+
+        # down to one page, then the last one goes too and the canvas shows its empty state
+        await select_page('Page 2')
+        await delete_page()
+        check('a page can be deleted down to one', await wait_for(lambda: [p['id'] for p in readj('zz-del-pages', 'canvas.json')['pages']] == ['p1']))
+        await delete_page()
+        ok = await wait_for(lambda: readj('zz-del-pages', 'canvas.json')['pages'] == []
+                            and readj('zz-del-pages', 'canvas.json')['boards'] == {}
+                            and readj('zz-del-pages', 'canvas.json')['notes'] == {}
+                            and not exists('zz-del-pages', 'One.dc.html'))
+        check('the last page can be deleted too, leaving an empty canvas', ok)
+        await expect(pg.locator('.layers .empty')).to_be_visible()
+        await pg.screenshot(path=OUT + 'delete-page-empty.png')
+        await pg.locator('.bar.left .tb.text').click()
+        check('the empty canvas still offers New page', await pg.locator('.menu .mi', has_text='New page').count() == 1)
+        await pg.keyboard.press('Escape')
+        await pg.locator('.toast', has_text='Deleted “Page 1”').locator('.toast-act').click()
+        ok = await wait_for(lambda: [p['id'] for p in readj('zz-del-pages', 'canvas.json')['pages']] == ['p1']
+                            and 'One.dc.html' in readj('zz-del-pages', 'canvas.json')['boards']
+                            and 'n1' in readj('zz-del-pages', 'canvas.json')['notes']
+                            and exists('zz-del-pages', 'One.dc.html'))
+        check('Undo brings the last page back', ok)
 
         # docs: a page's subpages stay when it is deleted; the last page can go and “+ Tab” starts again
         await pg.goto(BASE + '/?p=zz-del-doc')
