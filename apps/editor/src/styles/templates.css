@@ -1,0 +1,239 @@
+/* The New dialog's template gallery: Blank beside the kind's real rendered previews. */
+
+/* the chooser needs room for previews, so the dialog widens only when a kind has templates */
+.ldialog.tpl-wide {
+  width: min(900px, 100%);
+}
+
+
+.tpl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: -2px;
+}
+
+
+.tplhead {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+
+.tplgrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+
+@media (max-width: 720px) {
+  .tplgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+.tplcard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+
+.tplcard:hover {
+  border-color: var(--line-3, var(--line-2));
+  background: var(--panel-2);
+}
+
+
+.tplcard[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+
+.tplcard:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+
+.tplprev,
+.tplblankart {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+
+.tplblankart {
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+}
+
+
+/* the launcher's own preview, filling the card instead of sitting in a project tile */
+.tplprev .lpreview {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+
+.tplname {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+
+.tpldesc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+
+.tplcount {
+  font-size: 10.5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* a doc template's first tab, really rendered, shrunk to a page */
+.tpl-docpage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 8px 9px;
+  background: #ffffff;
+  color: #1d1d1b;
+  font-size: 7px;
+  line-height: 1.45;
+}
+
+
+.tpl-docpage h1 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+
+.tpl-docpage h2 {
+  margin: 6px 0 2px;
+  font-size: 9px;
+  line-height: 1.25;
+}
+
+
+.tpl-docpage h3 {
+  margin: 5px 0 2px;
+  font-size: 8px;
+  line-height: 1.25;
+}
+
+
+.tpl-docpage p {
+  margin: 0 0 2px;
+}
+
+
+.tpl-docpage ul,
+.tpl-docpage ol {
+  margin: 0 0 2px;
+  padding-left: 10px;
+}
+
+
+.tpl-docpage blockquote {
+  margin: 0 0 2px;
+  padding-left: 5px;
+  border-left: 1.5px solid #cccccc;
+  color: #666666;
+}
+
+
+.tpl-docpage table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 6px;
+}
+
+
+.tpl-docpage th,
+.tpl-docpage td {
+  padding: 1px 2px;
+  border-bottom: 1px solid #dddddd;
+  text-align: left;
+}
+
+
+.tpl-docpage .md-code,
+.tpl-docpage .md-image {
+  display: none;
+}
+
+
+.tpl-skel {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, var(--panel-2) 30%, var(--panel) 50%, var(--panel-2) 70%);
+  background-size: 200% 100%;
+  animation: tpl-shimmer 1.1s linear infinite;
+}
+
+
+.tpl-skel.fail {
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  color: var(--faint);
+  background: var(--panel-2);
+  animation: none;
+  text-align: center;
+  padding: 8px;
+}
+
+
+@keyframes tpl-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .tpl-skel {
+    animation: none;
+  }
+
+  .tplcard,
+  .lframe {
+    transition: none;
+  }
+}

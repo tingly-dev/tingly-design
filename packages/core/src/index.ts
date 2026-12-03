@@ -28,6 +28,7 @@ export * from './dash';
 export * from './drawnCheck';
 export * from './docs';
 export * from './launcher';
+export * from './templates';
 export * from './attachments';
 export * from './motion';
 export * from './gif';

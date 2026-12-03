@@ -5,6 +5,8 @@ export default {
   badProjectName: '项目名只能用字母、数字、- 和 _',
   lookOnlyDs: '只有设计系统可以从一个风格开始',
   badLook: '没有叫 {{look}} 的风格',
+  badTemplate: '没有叫 {{template}} 的模板',
+  templateKind: '模板 {{template}} 不适用于这个项目类型',
   badSize: '尺寸是宽和高两个像素值，各在 1 到 7680 之间',
   notProjectFile: '不是项目里的文件：{{path}}',
   notAssetPath: '不是素材路径：{{path}}',

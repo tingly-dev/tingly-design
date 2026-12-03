@@ -22,6 +22,7 @@ import claudeDesign from './claudeDesign';
 import review from './review';
 import linked from './linked';
 import search from './search';
+import templates from './templates';
 import type en from '../en';
 import type { Locale } from '../../types';
 
@@ -50,4 +51,5 @@ export default {
   review,
   linked,
   search,
+  templates,
 } satisfies Locale<typeof en>;
