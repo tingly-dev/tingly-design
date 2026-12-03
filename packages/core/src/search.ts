@@ -256,8 +256,7 @@ export function buildSearchIndex(kind: ProjectKind | null, files: Record<string,
 }
 
 /** Every place the query (or any of its words) shows in `value`, lowercased. */
-export function findRanges(value: string, terms: string[]): [number, number][] {
-  const lower = value.toLowerCase();
+export function findRanges(value: string, terms: string[], lower = value.toLowerCase()): [number, number][] {
   const out: [number, number][] = [];
   for (const term of terms) {
     if (!term) continue;
@@ -326,8 +325,8 @@ export function searchIndex(index: SearchEntry[], query: string, opts: { limit?:
   for (const entry of index) {
     const title = entry.title ?? '';
     const body = entry.text ?? '';
-    const tl = title.toLowerCase();
-    const bl = body.toLowerCase();
+    // a keystroke re-scans the same entries: lowercasing is kept per entry, not done again for every key
+    const { tl, bl } = lowered(entry, title, body);
     if (!terms.every((t) => tl.includes(t) || bl.includes(t))) continue;
     let score = 0;
     for (const t of terms) {
@@ -338,7 +337,7 @@ export function searchIndex(index: SearchEntry[], query: string, opts: { limit?:
     if (bl.includes(q)) score += 12;
     if (tl === q) score += 30;
     const { snippet, ranges } = snippetAround(body, terms);
-    const titleRanges = findRanges(title, terms);
+    const titleRanges = findRanges(title, terms, tl);
     let matchLine = entry.line;
     if (entry.file && entry.line && snippet) {
       const at = bl.indexOf(terms.find((t) => bl.includes(t)) ?? q);
@@ -346,7 +345,9 @@ export function searchIndex(index: SearchEntry[], query: string, opts: { limit?:
     }
     hits.push({ group: entry.group, entry, snippet, ranges, titleRanges, matchLine, score });
   }
-  hits.sort((a, b) => b.score - a.score || BY_GROUP[a.group] - BY_GROUP[b.group] || a.entry.title.localeCompare(b.entry.title));
+  // `localeCompare` on hundreds of hits on every keystroke is slower than the result needs to be
+  const byTitle = (a: SearchHit, b: SearchHit) => (a.entry.title < b.entry.title ? -1 : a.entry.title > b.entry.title ? 1 : 0);
+  hits.sort((a, b) => b.score - a.score || BY_GROUP[a.group] - BY_GROUP[b.group] || byTitle(a, b));
   const per = new Map<SearchGroup, number>();
   const out: SearchHit[] = [];
   for (const hit of hits) {
@@ -357,6 +358,17 @@ export function searchIndex(index: SearchEntry[], query: string, opts: { limit?:
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/** Lowercased title and body, remembered per index entry (the index is rebuilt only when the files change). */
+const lowerCache = new WeakMap<SearchEntry, { tl: string; bl: string }>();
+function lowered(entry: SearchEntry, title: string, body: string): { tl: string; bl: string } {
+  let l = lowerCache.get(entry);
+  if (!l) {
+    l = { tl: title.toLowerCase(), bl: body.toLowerCase() };
+    lowerCache.set(entry, l);
+  }
+  return l;
 }
 
 /** The hits as groups, in the dialog's order, leaving out the empty ones. */

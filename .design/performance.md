@@ -41,6 +41,7 @@ Each is a number on the editor's own timeline (or the server's), not a stopwatch
 | `api_files_*` | `GET /api/projects/<p>/files`, measured in Python with no browser |
 | `flip_p50/p95` | keydown on `ArrowRight` → the next slide's strip row is current |
 | `canvas_pan/zoom_*` | rAF frame intervals while dispatching wheel events (pan, and ctrl+wheel zoom), after settling |
+| `search_build_*`, `search_query_*` | the project-search index build (core `buildSearchIndex` through `apps/editor/src/search.ts`) and one `runSearch('gateway')`, per project |
 | `longtask_*` | PerformanceObserver `longtask` buffered before the first interactive screen |
 | `heap_mb`, `iframes`, `dom` | after the screen is up |
 
@@ -66,6 +67,14 @@ React development build), 1440×900, DC_E2E_OFFSET=1700.
 | Doc tab switch | 185 ms | 111 ms |
 | `GET /files` docs / slides / canvas | 45 / 110 / 18 ms | 39 / 14 / 13 ms |
 
+Search arrived on main after this work started, so it has no "before" from the original baseline; the
+same fixtures measured on both sides of a small change (below):
+
+| Search (docs / slides / canvas) | First measured | After |
+|---|---|---|
+| Index build | 1 / 80 / 25 ms (82 / 1692 / 1396 entries) | 1 / 75 / 25 ms |
+| One query (`gateway`) | 12 / 69 / 30 ms | 2 / 60 / 29 ms |
+
 Two numbers need their context: `open_*` stops when the structure is interactive, not when every
 iframe has painted; `open_design_settled` says the second. The pan/zoom numbers were taken right after
 the screen was up and steady frames returned; the idle frame interval is 16.7 ms (60 fps) both before
@@ -85,9 +94,12 @@ and after, so the drop is the canvas work, not a throttled page.
    around it is not.
 4. **The server read a project's files one round trip after another.** 80 slide files took 110 ms
    sequentially; reading them 32 at a time takes ~14 ms.
-5. There is no search index in this repository to measure. The closest index-like work is the tab
-   list + one parsed tab on a tab switch (185 → 143 ms) and the launcher's `/api/projects`
-   (16 ms for these three projects).
+5. Project search builds its own index in the page from the files the editor already holds
+   (`apps/editor/src/search.ts`, core's `buildSearchIndex`): 1 / 75 / 25 ms for the doc / deck /
+   canvas here (82 / 1692 / 1396 entries), and a query over it scans every entry. It is under the
+   200 ms first-screen budget the search suite keeps, but its query is visibly slower than a
+   keystroke should be on a dense deck (60 ms), so lowercasing moved into a per-entry cache and the
+   tie-break sort stopped calling `localeCompare` on every hit.
 
 ## 5. What was changed
 
@@ -107,6 +119,9 @@ and after, so the drop is the canvas work, not a throttled page.
   layer was tried and made panning *slower* on a page of sandboxed iframes, so it is not used.
 - `apps/server/src/store.ts`: `readFolder` reads tracked files with at most 32 reads in flight,
   keeping the original file order; `listAssets` stats a folder's files side by side.
+- `packages/core/src/search.ts`: lowercased title/body are remembered per index entry (a keystroke
+  re-scans the same entries), and the tie-break sort compares strings directly instead of calling
+  `localeCompare` on every hit.
 
 No prompt, format or write-back code was touched; the files a person gets are the same.
 

@@ -50,7 +50,9 @@ THRESHOLDS = {
     'open_canvas_settled': 18000,
     'switch_max': 5000,
     'api_files_max': 1500,
-    'flip_p95': 200,
+    'flip_p95': 150,
+    'search_build_max': 1200,
+    'search_query_max': 100,
     'canvas_pan_p95': 120,
     'canvas_zoom_p95': 260,
     'dropped_share': 0.8,
@@ -202,6 +204,21 @@ FRAME_PROBE = """async (frames) => {
   return iv.reduce((a, b) => a + b, 0) / iv.length;
 }"""
 
+# The editor builds project search's index from the files it already holds (apps/editor/src/search.ts,
+# core's buildSearchIndex). Its build cost is exposed on the cached result; re-import the module and
+# force one build, then time a query over the same index.
+SEARCH_PROBE = """async (word) => {
+  const m = await import('/src/search.ts');
+  m.resetSearchIndex();
+  const t0 = performance.now();
+  const r = m.projectIndex();
+  const build = performance.now() - t0;
+  const t1 = performance.now();
+  const hits = m.runSearch(word).hits.length;
+  const query = performance.now() - t1;
+  return { build: +build.toFixed(1), query: +query.toFixed(1), entries: r.index.length, hits, failed: r.failed };
+}"""
+
 
 async def settle(page, timeout=25):
     """Wait until the page's animation frames are steady (iframes loading and drawing a big canvas
@@ -320,13 +337,22 @@ async def main():
         await open_project(page, *KINDS[0][:4], wait=120000)
         warm = await page.evaluate('() => performance.getEntriesByType("navigation")[0]?.loadEventEnd || 0')
 
-        opens = {}
+        opens, search = {}, {}
         for project, kind, selector, ready in KINDS:
             m = await open_project(page, project, kind, selector, ready)
             opens[kind] = m
             report['metrics'][f'open_{kind}'] = m['wallMs']
             say(f'open {kind:7} {m["wallMs"]:7.0f} ms  ready {m["ready"]:5.0f}  files {m["filesMs"] or 0:5.0f} ms  long {m["longMs"]} ms/{m["longCount"]}  heap {m["heapMb"]} MB  {m["iframes"]} iframes  {m["dom"]} nodes')
+            try:
+                sm = await page.evaluate(SEARCH_PROBE, 'gateway')
+                search[kind] = sm
+                report['metrics'][f'search_build_{kind}'] = sm['build']
+                report['metrics'][f'search_query_{kind}'] = sm['query']
+                say(f'search {kind:7} build {sm["build"]:6.1f} ms ({sm["entries"]} entries)  query {sm["query"]:5.1f} ms  {sm["hits"]} hits')
+            except Exception as e:  # a built (not Vite-dev) editor has no /src/search.ts to import
+                search[kind] = {'error': str(e)[:120]}
         report['opens'] = opens
+        report['search'] = search
         report['warmLoadMs'] = round(warm, 1)
 
         # a switch in a warm browser: docs is open, now open the deck and then the canvas again
@@ -381,6 +407,11 @@ async def main():
     check('server files read within threshold', max(v['ms'] for k, v in api.items() if k != 'launcher') <= t['api_files_max'],
           f"{max(v['ms'] for k, v in api.items() if k != 'launcher')} > {t['api_files_max']} ms")
     check('slide flip p95 within threshold', m.get('flip_p95', 1e9) <= t['flip_p95'], f"{m.get('flip_p95')} > {t['flip_p95']} ms")
+    builds = [v['build'] for v in report['search'].values() if isinstance(v, dict) and 'build' in v]
+    queries = [v['query'] for v in report['search'].values() if isinstance(v, dict) and 'query' in v]
+    if builds:
+        check('search index build within threshold', max(builds) <= t['search_build_max'], f"{max(builds)} > {t['search_build_max']} ms")
+        check('search query within threshold', max(queries) <= t['search_query_max'], f"{max(queries)} > {t['search_query_max']} ms")
     check('canvas pan p95 within threshold', m.get('canvas_pan_p95', 1e9) <= t['canvas_pan_p95'], f"{m.get('canvas_pan_p95')} > {t['canvas_pan_p95']} ms")
     check('canvas zoom p95 within threshold', m.get('canvas_zoom_p95', 1e9) <= t['canvas_zoom_p95'], f"{m.get('canvas_zoom_p95')} > {t['canvas_zoom_p95']} ms")
     check('canvas dropped-frame share within threshold', m.get('dropped_share', 1) <= t['dropped_share'], f"{m.get('dropped_share')} > {t['dropped_share']}")
@@ -416,6 +447,18 @@ def write_markdown(r):
         f"| Canvas zoom p95 | {fmt(m.get('canvas_zoom_p95'))} ms | ≤ {t['canvas_zoom_p95']} ms |",
         f"| Canvas dropped frames | {fmt((m.get('dropped_share') or 0) * 100, 0)}% | ≤ {t['dropped_share'] * 100:.0f}% |",
         f"| Doc tab switch | {fmt(m.get('doc_tab_ms'), 0)} ms | — |",
+        f"| Search index build | {fmt(max(m.get('search_build_' + k, 0) for k in ('docs', 'slides', 'design')), 0)} ms | ≤ {t['search_build_max']} ms |",
+        f"| Search query | {fmt(max(m.get('search_query_' + k, 0) for k in ('docs', 'slides', 'design')), 1)} ms | ≤ {t['search_query_max']} ms |",
+        '',
+        '## Search index (per project)',
+        '',
+        '| Project | Build | Entries | Query | Hits |',
+        '|---|---|---|---|---|',
+    ]
+    for kind, sm in r.get('search', {}).items():
+        if isinstance(sm, dict) and 'build' in sm:
+            lines.append(f"| {kind} | {sm['build']:.1f} ms | {sm['entries']} | {sm['query']:.1f} ms | {sm['hits']} |")
+    lines += [
         '',
         '## Server reads (no browser)',
         '',
