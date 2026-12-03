@@ -13,6 +13,7 @@ export default {
     journal: '记录',
     tabs: '标签页',
     addTab: '＋ 标签页',
+    empty: '还没有标签页。点“＋ 标签页”开始一页。',
     askPlaceholder: '交给 Claude Code：写一节、按评论改、加一张表、整理全文…',
   },
   versions: {
@@ -41,7 +42,6 @@ export default {
     copyTitle: '{{title}} 副本',
     newTitle: '新的标签页',
     newSubTitle: '新的子页',
-    needOne: '一个文档至少要有一个标签页。',
   },
   outline: {
     label: '大纲',

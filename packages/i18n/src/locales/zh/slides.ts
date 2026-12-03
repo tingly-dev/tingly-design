@@ -172,7 +172,6 @@ export default {
     tableRow2: '第二行',
   },
   toast: {
-    lastSlide: '一套幻灯片至少要有一页。',
   },
   import: {
     what: '图片和 SVG 放到当前这张幻灯片上，PowerPoint（.pptx）会作为新的幻灯片追加到牌组末尾；原文件留在项目的 uploads/ 里。',

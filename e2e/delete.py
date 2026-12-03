@@ -1,6 +1,7 @@
 """End-to-end checks for deleting: a whole project (the launcher's trash, Undo, Restore, Delete forever) and a page
-inside one (a canvas artboard, a doc tab, a motion scene, a slide: the Delete key, Undo, the last one stays).
-Uses only projects this suite makes (zz-del-*). Run with `pnpm dev` up: python3 e2e/delete.py"""
+inside one (a canvas artboard, a doc tab, a motion scene, a slide: the Delete key, Undo, and the last one going too,
+the kind showing how to start again). Uses only projects this suite makes (zz-del-*). Run with `pnpm dev` up:
+python3 e2e/delete.py"""
 import os, json, time, asyncio, subprocess, urllib.request
 from playwright.async_api import async_playwright, expect
 
@@ -133,18 +134,32 @@ async def main():
             check(f'a {kind} project goes to the trash and comes back whole', moved and status == 200 and back.get('name') == name and exists(name, index), f'{moved} {status}')
 
         # --- a page inside a project ---------------------------------------------------------------------
-        # canvas: the last artboard stays
+        # canvas: the last artboard can go too, and the page says how to start again
         await pg.goto(BASE + '/?p=zz-del-canvas')
         await pg.locator('.layers .lr').first.wait_for()
         boards = list(readj('zz-del-canvas', 'canvas.json')['boards'])
         check('a new canvas starts with one artboard', len(boards) == 1, str(boards))
         await pg.locator(f'.layers .lr[data-key="{boards[0]}"]').click()
         await pg.keyboard.press('Delete')
-        await expect(pg.locator('.toast')).to_contain_text('A canvas needs at least one artboard')
-        await pg.wait_for_timeout(600)
-        check('the last artboard cannot be deleted (Delete key)', exists('zz-del-canvas', boards[0]) and list(readj('zz-del-canvas', 'canvas.json')['boards']) == boards)
+        ok = await wait_for(lambda: readj('zz-del-canvas', 'canvas.json')['boards'] == {} and not exists('zz-del-canvas', boards[0]))
+        check('the last artboard can be deleted (Delete key)', ok)
+        await expect(pg.locator('.layers .empty')).to_be_visible()
+        await pg.locator('.toast', has_text='Deleted').last.locator('.toast-act').click()
+        check('Undo brings the last artboard back', await wait_for(lambda: exists('zz-del-canvas', boards[0]) and boards[0] in readj('zz-del-canvas', 'canvas.json')['boards']))
 
-        # docs: Delete on a focused tab, Undo, the last tab stays
+        # slides: the last slide
+        await pg.goto(BASE + '/?p=zz-del-slides')
+        await pg.locator('.thumb').first.wait_for()
+        sid = readj('zz-del-slides', 'deck.json')['order'][0]
+        await pg.locator('.thumb').first.click(button='right')
+        await pg.get_by_role('menuitem', name='Delete').click()
+        ok = await wait_for(lambda: readj('zz-del-slides', 'deck.json')['order'] == [] and not exists('zz-del-slides', f'slides/{sid}.html'))
+        check('the last slide can be deleted, leaving a deck that says how to start again', ok)
+        await expect(pg.locator('.stage .empty')).to_contain_text('No slides')
+        await pg.locator('.toast', has_text='Deleted').last.locator('.toast-act').click()
+        check('Undo brings the last slide back', await wait_for(lambda: readj('zz-del-slides', 'deck.json')['order'] == [sid] and exists('zz-del-slides', f'slides/{sid}.html')))
+
+        # docs: a page's subpages stay when it is deleted; the last page can go and “+ Tab” starts again
         await pg.goto(BASE + '/?p=zz-del-doc')
         await pg.locator('.tabrow').first.wait_for()
         await pg.locator('.addtab').click()
@@ -157,18 +172,48 @@ async def main():
         await expect(pg.locator('.tabrow')).to_have_count(1)
         ok = await wait_for(lambda: len(readj('zz-del-doc', 'doc.json')['tabs']) == 1)
         check('Delete on a focused tab deletes it, asking nothing', ok)
-        await pg.locator('.toast-act').click()
+        await pg.locator('.toast').last.locator('.toast-act').click()
         await expect(pg.locator('.tabrow')).to_have_count(2)
         check('Undo brings the tab back', await wait_for(lambda: len(readj('zz-del-doc', 'doc.json')['tabs']) == 2))
         await pg.locator('.tabrow').nth(1).locator('.tabname').focus()
         await pg.keyboard.press('Backspace')
         await expect(pg.locator('.tabrow')).to_have_count(1)
-        await pg.locator('.tabrow').first.locator('.tabname').focus()
-        await pg.keyboard.press('Delete')
-        await expect(pg.locator('.toast', has_text='at least one tab')).to_be_visible()
-        check('the last tab stays', await pg.locator('.tabrow').count() == 1)
 
-        # motion: a selected scene
+        # a root with a subpage: deleting it keeps the subpage, as a page of its own
+        root = readj('zz-del-doc', 'doc.json')['tabs'][0]['id']
+        await pg.locator('.tabrow .more').first.click()
+        await pg.locator('.menu .mi', has_text='Add subtab').click()
+        await expect(pg.locator('.tabrow')).to_have_count(2)
+        child = [t['id'] for t in readj('zz-del-doc', 'doc.json')['tabs'] if t.get('parent') == root][0]
+        await pg.locator('.tabrow:not(.sub) .tabname').first.focus()
+        await pg.keyboard.press('Delete')
+        ok = await wait_for(lambda: len(readj('zz-del-doc', 'doc.json')['tabs']) == 1)
+        left = readj('zz-del-doc', 'doc.json')['tabs']
+        check('deleting a page keeps its subpage, which becomes a page of its own', ok and left[0]['id'] == child and 'parent' not in left[0], str(left))
+        check('the page file is gone and the subpage file stays', not exists('zz-del-doc', f'tabs/{root}.md') and exists('zz-del-doc', f'tabs/{child}.md'))
+        await pg.locator('.toast', has_text='Deleted').last.locator('.toast-act').click()
+        back = await wait_for(lambda: len(readj('zz-del-doc', 'doc.json')['tabs']) == 2)
+        rows = readj('zz-del-doc', 'doc.json')['tabs']
+        check('Undo puts the page back and its subpage under it', back and next(t for t in rows if t['id'] == child).get('parent') == root and exists('zz-del-doc', f'tabs/{root}.md'), str(rows))
+
+        # the last page can be deleted; the empty doc names the way to start again
+        await pg.locator('.tabrow:not(.sub) .tabname').first.focus()
+        await pg.keyboard.press('Delete')
+        await wait_for(lambda: len(readj('zz-del-doc', 'doc.json')['tabs']) == 1)
+        await pg.locator('.tabrow .tabname').first.focus()
+        await pg.keyboard.press('Delete')
+        ok = await wait_for(lambda: readj('zz-del-doc', 'doc.json')['tabs'] == [])
+        check('the last tab can be deleted', ok)
+        await expect(pg.locator('.docempty')).to_contain_text('No pages yet')
+        await pg.locator('.toast', has_text='Deleted').last.locator('.toast-act').click()
+        check('Undo brings the last tab back', await wait_for(lambda: len(readj('zz-del-doc', 'doc.json')['tabs']) == 1))
+        await pg.locator('.tabrow .tabname').first.focus()
+        await pg.keyboard.press('Delete')
+        await wait_for(lambda: readj('zz-del-doc', 'doc.json')['tabs'] == [])
+        await pg.locator('.addtab').click()
+        check('“+ Tab” starts a page in the empty doc', await wait_for(lambda: len(readj('zz-del-doc', 'doc.json')['tabs']) == 1))
+
+        # motion: a selected scene; the last one can go too
         await pg.goto(BASE + '/?p=zz-del-motion')
         await pg.locator('.mscene').first.wait_for()
         n0 = len(readj('zz-del-motion', 'motion.json')['order'])
@@ -180,9 +225,18 @@ async def main():
         await expect(pg.locator('.mscene')).to_have_count(n0)
         ok = await wait_for(lambda: len(readj('zz-del-motion', 'motion.json')['order']) == n0)
         check('Delete on a focused scene deletes it', ok)
-        await pg.locator('.toast-act').click()
+        await pg.locator('.toast').last.locator('.toast-act').click()
         await expect(pg.locator('.mscene')).to_have_count(n0 + 1)
         check('Undo brings the scene back', await wait_for(lambda: len(readj('zz-del-motion', 'motion.json')['order']) == n0 + 1))
+        while await pg.locator('.mscene').count():
+            await pg.locator('.mscene').first.click(button='right')
+            await pg.get_by_role('menuitem', name='Delete').click()
+            await pg.wait_for_timeout(300)
+        ok = await wait_for(lambda: readj('zz-del-motion', 'motion.json')['order'] == [])
+        check('the last scene can be deleted, leaving a piece that says how to start again', ok)
+        await expect(pg.locator('.lhint')).to_contain_text('no scenes')
+        await pg.locator('.toast', has_text='Deleted').last.locator('.toast-act').click()
+        check('Undo brings the last scene back', await wait_for(lambda: len(readj('zz-del-motion', 'motion.json')['order']) == 1))
 
         check('no page errors', not errs, '; '.join(errs[:3]))
         await b.close()

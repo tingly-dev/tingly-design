@@ -175,7 +175,6 @@ export default {
     tableRow2: 'Row two',
   },
   toast: {
-    lastSlide: 'A deck needs at least one slide.',
   },
   import: {
     what: 'Pictures and SVGs go onto the current slide, a PowerPoint (.pptx) joins the deck as slides at the end; the original files stay in the project’s uploads/.',

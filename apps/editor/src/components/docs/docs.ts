@@ -62,14 +62,6 @@ export function useComments(): DocComments {
   return useMemo(() => parseComments(text), [text]);
 }
 
-export function currentTab(): string | null {
-  const s = useStore.getState();
-  const d = parseDoc(display(s, DOC_INDEX));
-  const want = useDocs.getState().tab;
-  const order = tabOrder(d);
-  return want && order.some((t) => t.id === want) ? want : (order[0]?.id ?? null);
-}
-
 export function useCurrentTab(): string | null {
   const d = useDocIndex();
   const want = useDocs((s) => s.tab);
@@ -161,23 +153,29 @@ export function renameTab(id: string, title: string): void {
 export async function deleteTab(id: string): Promise<void> {
   const st = useStore.getState();
   const d = parseDoc(display(st, DOC_INDEX));
-  if (d.tabs.filter((t) => !t.parent).length <= 1 && !d.tabs.find((t) => t.id === id)?.parent) return void toast(t('docs.tab.needOne'), 'error');
+  const target = d.tabs.find((t) => t.id === id);
+  if (!target) return;
+  // the page and its subpages as they sat: what Undo and the tabs panel put back
   const entries: DocTab[] = d.tabs.filter((t) => t.id === id || t.parent === id);
-  const gone = entries.map((t) => t.id);
   const at = d.tabs.findIndex((t) => t.id === id);
-  const sources = Object.fromEntries(gone.map((g) => [tabFile(g), display(st, tabFile(g))] as const));
-  const title = entries[0]?.title ?? id;
+  const source = display(st, tabFile(id));
+  const title = target.title || id;
   const project = st.project!;
-  // the text each tab had is kept before its file goes, so the tabs panel can still bring it back later
-  await Promise.all(gone.filter((g) => sources[tabFile(g)]?.trim()).map((g) => api.keepVersion(project, tabFile(g)).catch(() => undefined)));
+  // the text it had is kept before its file goes, so the tabs panel can still bring it back later
+  if (source?.trim()) await api.keepVersion(project, tabFile(id)).catch(() => undefined);
   editDoc((x) => {
-    x.tabs = x.tabs.filter((t) => !gone.includes(t.id));
+    x.tabs = x.tabs.filter((t) => t.id !== id);
+    // its subpages stay, as pages of their own: a root's subpages top out, a subpage's move up a level
+    for (const t of x.tabs) {
+      if (t.parent !== id) continue;
+      if (target.parent) t.parent = target.parent;
+      else delete t.parent;
+    }
   }, `tab ${id} removed`);
-  if (gone.includes(currentTab() ?? '')) useDocs.setState({ tab: null });
-  const removed = await Promise.all(gone.map((g) => deleteFile(tabFile(g))));
-  const files = Object.fromEntries(Object.entries(sources).filter((e): e is [string, string] => e[1] !== undefined));
-  if (removed.includes(false) || !Object.keys(files).length) return;
-  // what the index held is remembered too, so the tabs panel lists the tab with its name and its place
+  // the page on screen was the one deleted: show the first page that took its place
+  if (useDocs.getState().tab === id) useDocs.setState({ tab: entries.find((e) => e.id !== id)?.id ?? null });
+  if (!(await deleteFile(tabFile(id)))) return;
+  // what the index held (the page and its subpages) is remembered too, so the tabs panel lists it with its name and its place
   await api.markTabDeleted(project, tabFile(id), { index: at, tabs: entries }).catch(() => undefined);
   offerUndo(title, async () => {
     await restoreTabGroup(entries, at);
@@ -187,18 +185,22 @@ export async function deleteTab(id: string): Promise<void> {
 }
 
 /**
- * Put a deleted tab group back: each tab's newest kept snapshot becomes its file again (an empty tab
- * comes back empty), and the entries take their old place. The toast's Undo and the tabs panel's
- * “Deleted tabs” menu both come through here.
+ * Put a deleted page back: each page whose file is gone gets its newest kept snapshot as its file again
+ * (an empty page comes back empty), the pages take their old place, and subpages that stayed live when a
+ * page was deleted go back under it. The toast's Undo and the tabs panel's “Deleted tabs” menu both come
+ * through here.
  */
 async function restoreTabGroup(entries: DocTab[], at: number): Promise<void> {
   const project = useStore.getState().project!;
-  // a parent that is gone itself does not come back as a dangling parent: its subtab tops out
+  // a parent that is gone itself does not come back as a dangling parent: its subpage tops out
   const ids = new Set(entries.map((e) => e.id));
   const have = parseDoc(display(useStore.getState(), DOC_INDEX));
   const back = entries.map((e) => (!e.parent || ids.has(e.parent) || have.tabs.some((t) => t.id === e.parent) ? e : { id: e.id, title: e.title }));
+  // subpages a delete kept are still live: they only go back under their page; the rest come back from their kept text
+  const live = new Set(have.tabs.map((t) => t.id));
+  const missing = back.filter((e) => !live.has(e.id));
   const files: Record<string, string> = {};
-  for (const e of back) {
+  for (const e of missing) {
     let text = '';
     try {
       const snaps = await api.history(project, tabFile(e.id));
@@ -210,9 +212,16 @@ async function restoreTabGroup(entries: DocTab[], at: number): Promise<void> {
   }
   await putFiles(files);
   editDoc((x) => {
-    const rest = x.tabs.filter((t) => !ids.has(t.id));
+    for (const e of back) {
+      const tab = x.tabs.find((t) => t.id === e.id);
+      if (!tab) continue;
+      if (e.parent) tab.parent = e.parent;
+      else delete tab.parent;
+    }
+    const gone = new Set(missing.map((m) => m.id));
+    const rest = x.tabs.filter((t) => !gone.has(t.id));
     const k = Math.max(0, Math.min(at, rest.length));
-    x.tabs = [...rest.slice(0, k), ...back, ...rest.slice(k)];
+    x.tabs = [...rest.slice(0, k), ...missing, ...rest.slice(k)];
   }, `tab ${entries[0].id} restored`);
   openTab(entries[0].id);
 }

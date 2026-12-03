@@ -312,10 +312,9 @@ export function duplicateScene(id: string): string | null {
   return copy;
 }
 
-/** Take a scene out of the piece and delete its file; Undo brings it back. The last one stays. */
+/** Take a scene out of the piece and delete its file; Undo brings it back. */
 export async function deleteScene(id: string): Promise<void> {
   const ids = orderIds();
-  if (ids.length <= 1) return void toast(t('motion.toast.lastScene'));
   const source = display(get(), sceneFile(id));
   const at = ids.indexOf(id);
   let wasCover = false;
@@ -324,6 +323,8 @@ export async function deleteScene(id: string): Promise<void> {
     raw.order = ids.filter((x) => x !== id);
     if (raw.cover === id) delete raw.cover;
   }, t('motion.journal.sceneRemoved', { id }));
+  // nothing is on stage once the last scene is gone
+  if (!orderIds().length) useStore.setState({ selection: null });
   if (!(await deleteFile(sceneFile(id))) || source === undefined) return;
   offerUndo(id, async () => {
     await putFiles({ [sceneFile(id)]: source });

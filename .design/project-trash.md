@@ -19,14 +19,14 @@
 | 唯一要问的一步 | "彻底删除"（单项和清空）用 `askConfirm`；这是整个流程里唯一撤销不回来的 | 同 §4.3：只有无法恢复的才问 |
 | 不删什么 | 从别处添加的项目（有 `path`）仍然只是"从列表移除"，文件夹不动；打开成分组的文件夹里的成员也一样（服务端 `notInProjects` 409）；Claude Code 正在这个项目上跑时拒绝（`projectBusy` 409） | 外面的文件夹不是 Tingly Design 的，不能替用户挪；运行中的进程还在往里写 |
 | 页面：Delete 键 | 文档标签页上按 Delete / Backspace（焦点在标签名上）、动效时间轴里的场景块上按 Delete / Backspace，走原来的 `deleteTab` / `deleteScene`（toast 的撤销、文档标签页的"已删除的标签页"），键事件 `stopPropagation`，不会连带删掉舞台上选着的元素 | 画布和幻灯片本来就有；这两处只有"⋯"和右键菜单，键盘够不着 |
-| 页面：最后一页留下 | 画布与幻灯片、文档、动效一致：最后一块画板不能删，toast 说明（`app.board.lastBoard`） | 一张没有画板的画布没法再选中任何东西，只能靠撤销或终端救回来 |
+| 页面：最后一页也能删 | 画布、幻灯片、文档、动效一致：最后一块画板 / 一页 / 一个标签页 / 一个场景也能删，删完进入该类型的空状态（画布的"画板工具"提示、幻灯片的"左下角新建"、文档的"点＋标签页开始"、动效的"还没有场景"），空状态里的新建入口照常可用；文档删一个根标签页时，它的子页留下，成为顶层标签页 | 只剩一页时用户仍可能想删掉重来；删完有明确的下一步比"不能删"更接近用户的意图。文档的子页是独立的页，不该跟着父页消失 |
 | 动效删场景的提示 | 删掉旧的"场景的新建、复制和删除还没有放进编辑器"提示（早就过时了：右键菜单能删） | 提示说谎 |
 
 ## 3. 实现位置
 
 - 服务端：`apps/server/src/trash.ts`（`trashProject`、`listTrash`、`restoreTrash`、`purgeTrash`）；`app.ts` 的 `DELETE /api/projects/:p`、`GET /api/trash`、`POST /api/trash/:id/restore`、`DELETE /api/trash/:id`、`DELETE /api/trash`。
 - 编辑器：`launcher/ProjectCards.tsx` 的 `ProjectActions`、`launcher/Launcher.tsx` 的 `remove`、`launcher/TrashDialog.tsx`；`api.ts` 的 `trashProject` / `trash` / `restoreTrashed` / `purgeTrashed`。
-- 页面：`editEngine.ts` 的 `deleteBoard`（最后一块画板）、`DocsApp.tsx` 的 `TabRow`、`motion/Timeline.tsx` 的场景块。
+- 页面：`editEngine.ts` 的 `deleteBoard`、`DocsApp.tsx` 的 `TabRow`（`docs.ts` 的 `deleteTab` / `restoreTabGroup`）、`motion/Timeline.tsx` 的场景块（`motion.ts` 的 `deleteScene`）、`slides/Strip.tsx` 的缩略图（`slides.ts` 的 `deleteSlide`）。
 - `core` 里的 `TrashedProject` 是卡片加 `id`、`deletedAt`。
 
 ## 4. 没做的
