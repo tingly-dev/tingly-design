@@ -425,6 +425,13 @@ export function setSkillChoice(ids: string[]): void {
   );
 }
 
+/** Re-read what this machine offers and this chat chose: a skill added to the project, or a choice the command line made, shows when the picker next opens. */
+export function refreshSkills(): void {
+  const project = get().project;
+  if (!project) return;
+  void api.skills(project).then((r) => set({ skills: r.skills, skillChoice: r.chosen }), () => {});
+}
+
 const endTurn = (turn: Turn): void => set((s) => endTurnPatch(s, turn));
 
 // a fast-model request is one store value; when it ends it becomes a turn, kept here and by the server

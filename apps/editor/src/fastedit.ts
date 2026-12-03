@@ -230,7 +230,9 @@ export async function delegateToClaude(
       file,
       pointed: file ? pointedInfo(file, tid) : null,
       journal,
-      ...(get().skillChoice.length ? { skills: get().skillChoice } : {}),
+      // the request carries this chat's choice even when it is empty: an explicit [] reads no extra skill, so a
+      // send right after unticking the last one does not race the save and fall back to a stale stored choice
+      skills: get().skillChoice,
       ...(attachments.length ? { attachments: attachments.filter((a) => a.path).map((a) => ({ name: a.name, path: a.path })) } : {}),
     });
     // only what this request told Claude Code: a change made while it was being sent waits for the next one

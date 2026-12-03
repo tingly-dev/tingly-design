@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { KIND_SKILL, type SkillInfo, type SkillScope } from '@dc/core';
-import { setSkillChoice, useStore } from '../store';
+import { setSkillChoice, refreshSkills, useStore } from '../store';
 import { Dialog } from './Dialog';
 import { SkillI } from './icons';
 
@@ -80,18 +79,18 @@ export function SkillsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The request bar's way in: what this chat reads, beside the request's other options. The dialog is drawn
- * on the body: the bar is shifted by a transform, which would otherwise hold a fixed backdrop inside it. */
+/** The request bar's way in: what this chat reads, beside the request's other options. The `Dialog` draws
+ * itself on the body, so the bar's transform does not clip it. */
 export function SkillsChip() {
   const { t } = useTranslation();
   const count = useStore((s) => s.skillChoice.length);
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className={`ctx-chip action skillchip${count ? ' on' : ''}`} title={t('prompt.skills.hint')} onClick={() => setOpen(true)}>
+      <button className={`ctx-chip action skillchip${count ? ' on' : ''}`} title={t('prompt.skills.hint')} onClick={() => { refreshSkills(); setOpen(true); }}>
         <SkillI /> {count ? t('prompt.skills.chipCount', { count }) : t('prompt.skills.chip')}
       </button>
-      {open && createPortal(<SkillsDialog onClose={() => setOpen(false)} />, document.body)}
+      {open && <SkillsDialog onClose={() => setOpen(false)} />}
     </>
   );
 }
