@@ -837,15 +837,25 @@ export async function readProject(name: string): Promise<Record<string, FileStat
   return readFolder(dir);
 }
 
+/** Run `fn` over `items` with at most `limit` in flight, keeping the results in the items' order. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    for (let i = next++; i < items.length; i = next++) out[i] = await fn(items[i], i);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 /** A project folder's tracked files, wherever it is (the CLI reads a folder it was given without linking it). */
 export async function readFolder(dir: string): Promise<Record<string, FileState>> {
   const files: string[] = [];
   await walk(dir, dir, files);
+  // a big project has hundreds of files: read them side by side rather than one round trip after another
+  const contents = await mapLimit(files, 32, (f) => readFile(join(dir, f), 'utf8'));
   const out: Record<string, FileState> = {};
-  for (const f of files) {
-    const content = await readFile(join(dir, f), 'utf8');
-    out[f] = { content, version: versionOf(content) };
-  }
+  for (const [i, f] of files.entries()) out[f] = { content: contents[i], version: versionOf(contents[i]) };
   return out;
 }
 
@@ -980,20 +990,22 @@ export async function listAssets(name: string): Promise<{ path: string; size: nu
     } catch {
       return;
     }
+    const pending: Promise<{ path: string; size: number } | null>[] = [];
     for (const e of entries) {
-      if (e.name.startsWith('.')) continue;
+      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
       const p = join(d, e.name);
       if (e.isDirectory()) await visit(p);
       else {
         const rel = relative(dir, p).split(sep).join('/');
         try {
           assetRel(rel);
-          out.push({ path: rel, size: (await stat(p)).size });
+          pending.push(stat(p).then((st) => ({ path: rel, size: st.size }), () => null));
         } catch {
           // a text file or something else
         }
       }
     }
+    for (const item of await Promise.all(pending)) if (item) out.push(item);
   };
   for (const top of ['assets', 'fonts', 'ds', 'data']) await visit(join(dir, top));
   return out.sort((a, b) => a.path.localeCompare(b.path));

@@ -13,14 +13,32 @@ const THUMB_W = 176;
 
 function Thumb({ id, index, last }: { id: string; index: number; last: boolean }) {
   const width = useStore((s) => deckSize(deckOf(s))[0]);
+  const height = useStore((s) => deckSize(deckOf(s))[1]);
   const current = useStore((s) => s.slide === id);
   const source = useStore((s) => display(s, slideFile(id)));
-  const hidden = useMemo(() => (source ? isHidden(id) : false), [source, id]);
-  const errors = useMemo(() => (source ? checkSlide(parsed(source), id).filter((i) => i.level === 'error').length : 0), [source, id]);
+  // A thumbnail is drawn the first time it comes near the strip, not all at once: a long deck would
+  // otherwise create every slide's frame in one commit (`.design/performance.md`). Off screen, a
+  // plain box of the slide's size stands in until it is scrolled to.
+  const [live, setLive] = useState(false);
+  const hidden = useMemo(() => (live && source ? isHidden(id) : false), [live, source, id]);
+  const errors = useMemo(() => (live && source ? checkSlide(parsed(source), id).filter((i) => i.level === 'error').length : 0), [live, source, id]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [over, setOver] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
+  useEffect(() => {
+    if (live) return;
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') return setLive(true);
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      setLive(true);
+      io.disconnect();
+    }, { root: el.closest('.slist'), rootMargin: '600px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [live]);
   useEffect(() => {
     if (current) ref.current?.scrollIntoView({ block: 'nearest' });
   }, [current]);
@@ -57,7 +75,11 @@ function Thumb({ id, index, last }: { id: string; index: number; last: boolean }
     >
       <span className="num">{index + 1}</span>
       <div className="tframe">
-        <SlideFrame id={id} scale={THUMB_W / width} use="thumb" />
+        {live ? (
+          <SlideFrame id={id} scale={THUMB_W / width} use="thumb" />
+        ) : (
+          <div className="tph" style={{ width: THUMB_W, height: Math.round((THUMB_W * height) / width) }} aria-hidden="true" />
+        )}
         {hidden && <span className="tag">{t('slides.strip.skipped')}</span>}
         {errors > 0 && (
           <span className="tag err" title={t('slides.strip.errors', { count: errors })}>

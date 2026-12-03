@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addBoard, addNote } from '../../actions';
 import { useCanvas, useStore } from '../../store';
@@ -23,13 +23,28 @@ const CREATE = new Set(['frame', 'rect', 'oval', 'line', 'arrow', 'draw', 'note'
 export function Canvas() {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const canvas = useCanvas();
-  const view = useStore((s) => s.view);
+  // panning changes only the layer's transform: it is written to the DOM by the subscription below,
+  // so a 300-artboard page is not reconciled on every pointer move (`.design/performance.md`)
+  const zoom = useStore((s) => s.view.zoom);
   const tool = useStore((s) => s.tool);
   const page = useStore((s) => s.page);
   const [panning, setPanning] = useState(false);
   const [space, setSpace] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+
+  const applyView = () => {
+    const v = useStore.getState().view;
+    if (layer.current) layer.current.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.zoom})`;
+  };
+
+  useLayoutEffect(() => {
+    applyView();
+    return useStore.subscribe((s, prev) => {
+      if (s.view !== prev.view) applyView();
+    });
+  }, []);
 
   useEffect(() => {
     const el = ref.current!;
@@ -70,7 +85,7 @@ export function Canvas() {
   };
 
   const pan = (e: React.PointerEvent, clearOnClick: boolean) => {
-    const start = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    const start = { x: e.clientX, y: e.clientY, vx: useStore.getState().view.x, vy: useStore.getState().view.y };
     let moved = false;
     setPanning(true);
     document.querySelector('.app')?.classList.add('dragging');
@@ -200,13 +215,14 @@ export function Canvas() {
     }
   };
 
-  const z = view.zoom;
+  const z = zoom;
+  const startView = useStore.getState().view;
   const cls = ['canvas', tool === 'hand' || space ? 't-hand' : '', panning ? 'panning' : '', tool === 'text' ? 't-text' : '', CREATE.has(tool) && tool !== 'text' ? 't-create' : '']
     .filter(Boolean)
     .join(' ');
   return (
     <div ref={ref} className={cls} onPointerDown={onPointerDown} aria-label={t('canvas.surface.label')}>
-      <div className="layer" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${z})` }}>
+      <div ref={layer} className="layer" style={{ transform: `translate(${startView.x}px, ${startView.y}px) scale(${z})` }}>
         {canvas.order
           .filter((f) => canvas.boards[f] && !canvas.boards[f].hidden && onPage(canvas, canvas.boards[f].page, page))
           .map((f) => (

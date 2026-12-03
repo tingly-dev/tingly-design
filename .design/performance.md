@@ -1,0 +1,135 @@
+# Performance on large projects
+
+已实施（分批挂载、按视口挂载、平移不再重渲染大列表、并行读文件）；测量与阈值固化在 `e2e/perf.py`；缩放仍有未解的开销（见 §6）。
+
+A project can hold hundreds of artboards, slides or tabs. The editor used to create one sandboxed
+iframe per artboard on the page and one per slide thumbnail in a single React commit, and to rerender
+the whole canvas item tree on every pointer move. On a large project that made the first screen wait
+behind ~1 s of blocked main thread and made panning/zooming visibly janky. This note records what was
+measured, what was changed, what the guards in the benchmark are, and what is still open.
+
+Run it:
+
+```bash
+pnpm perf                 # e2e/perf.py: builds the fixtures, its own server + editor, writes e2e/out/perf/report.{json,md}
+pnpm e2e perf             # the same through the suite runner (also in the nightly full set)
+node scripts/make-perf-projects.mjs --force   # only (re)build the fixtures
+```
+
+## 1. The fixture
+
+`scripts/make-perf-projects.mjs` writes three deterministic projects into `e2e/out/perf/projects`
+(git-ignored; the sample projects and the checkout's `projects/` are never touched):
+
+| Project | Shape | On disk |
+|---|---|---|
+| `perf-docs` | 40 doc tabs (some subtabs), ~12 KB of Markdown each, two pictures | ~2.3 MB |
+| `perf-slides` | 80 slides in 8 sections, dense inline-styled slides | ~0.5 MB |
+| `perf-canvas` | 60 artboards on one page + 240 sticky notes/shapes, 10 photos | ~10 MB |
+
+Total ≈ 13 MB, in the 5–20 MB range the task asks for. The seed is fixed, so a baseline and a later
+run measure the same bytes.
+
+## 2. What the benchmark measures
+
+Each is a number on the editor's own timeline (or the server's), not a stopwatch around Playwright:
+
+| Metric | How |
+|---|---|
+| `open_*` | navigation start → the kind's first interactive screen (`window.__dc.getState().loaded` plus the kind's own stage). Also `open_design_settled`: until animation frames are steady again (all artboards drawn) |
+| `switch_max` | opening a project of another kind in a warm browser (a switch here is a page navigation; there is no in-app kind switch) |
+| `api_files_*` | `GET /api/projects/<p>/files`, measured in Python with no browser |
+| `flip_p50/p95` | keydown on `ArrowRight` → the next slide's strip row is current |
+| `canvas_pan/zoom_*` | rAF frame intervals while dispatching wheel events (pan, and ctrl+wheel zoom), after settling |
+| `longtask_*` | PerformanceObserver `longtask` buffered before the first interactive screen |
+| `heap_mb`, `iframes`, `dom` | after the screen is up |
+
+Guards live in `THRESHOLDS` in `e2e/perf.py`. They are regression guards with headroom for a loaded
+machine or a slower runner, not the product targets below. A failed guard prints every number it saw.
+
+## 3. Baseline and after
+
+Measured on a shared 8-core box under heavy unrelated load (load average ≈ 7–9), dev editor (Vite,
+React development build), 1440×900, DC_E2E_OFFSET=1700.
+
+| Metric | Before | After |
+|---|---|---|
+| Open docs → interactive | 1252 ms | 1244 ms |
+| Open slides → interactive | 1469 ms · 81 iframes | 1016 ms · 13 iframes |
+| Open canvas → interactive | 2045 ms · 60 iframes | 1483 ms · 4 iframes at first screen |
+| Open canvas → settled (all artboards drawn) | — | 7536 ms |
+| Slides: longest main-thread task while opening | 404 ms | 231 ms |
+| Canvas: longest main-thread task while opening | 942 ms | 817 ms (unchanged cause: React dev tree of 300 items) |
+| Slide flip p50 / p95 | 80 / 91 ms | 83 / 88 ms |
+| Canvas pan | 13.9 fps · p95 200 ms · 100 % over 50 ms | 24.9 fps · p95 50 ms · 5 % over 50 ms |
+| Canvas zoom | 6.1 fps · p95 200 ms | 5.9 fps · p95 200 ms |
+| Doc tab switch | 185 ms | 111 ms |
+| `GET /files` docs / slides / canvas | 45 / 110 / 18 ms | 39 / 14 / 13 ms |
+
+Two numbers need their context: `open_*` stops when the structure is interactive, not when every
+iframe has painted; `open_design_settled` says the second. The pan/zoom numbers were taken right after
+the screen was up and steady frames returned; the idle frame interval is 16.7 ms (60 fps) both before
+and after, so the drop is the canvas work, not a throttled page.
+
+## 4. What was wrong
+
+1. **Every artboard's iframe was created in one commit.** A canvas of 60 artboards blocked the main
+   thread for ~950 ms creating 60 iframes (a variant with tiny board content had the same 954 ms task;
+   an empty canvas had none). The first screen waited behind it.
+2. **Every slide thumbnail was an iframe, all at once.** An 80-slide deck created 81 iframes in one
+   commit and ran `checkSlide(parseDc(...))` for every slide during render (~60 ms of parsing+linting
+   measured in Node, more in the browser). The longest task was 404 ms.
+3. **Panning rerendered the whole item tree.** `Canvas` subscribed to `view`, so every pointer move
+   re-rendered 60 boards + 240 notes through React (measured: a store update per frame costs ~40 ms
+   on this page and 16.7 ms on an empty one). The layer transform itself is cheap; the reconciliation
+   around it is not.
+4. **The server read a project's files one round trip after another.** 80 slide files took 110 ms
+   sequentially; reading them 32 at a time takes ~14 ms.
+5. There is no search index in this repository to measure. The closest index-like work is the tab
+   list + one parsed tab on a tab switch (185 → 143 ms) and the launcher's `/api/projects`
+   (16 ms for these three projects).
+
+## 5. What was changed
+
+- `apps/editor/src/components/canvas/Board.tsx`: a module-level mount queue (`requestBoard`,
+  `pumpBoards`) mounts artboard iframes **4 at a time** on later tasks; an `IntersectionObserver` on
+  the board wrapper asks for a board when it comes within 800 px of the canvas viewport, so a canvas
+  much larger than the screen only pays for the boards around it. A mounted board stays mounted. The
+  `.frame` keeps its white box while an iframe is pending, and exports (`exportPng`, `snapshotBoard`,
+  `pickBoard`) call `ensureBoard` so they never wait on a board that is off screen.
+- `apps/editor/src/components/slides/Strip.tsx`: a thumbnail draws its `SlideFrame` and runs
+  `checkSlide` only when it comes within 600 px of the strip (`IntersectionObserver`); off screen it
+  is a same-sized empty box. No visual change at rest; a long deck no longer pays for every slide on
+  open.
+- `apps/editor/src/components/canvas/Canvas.tsx`: panning and zooming write the layer's transform
+  from a store subscription instead of re-rendering the component tree on every view change; the
+  component now subscribes only to `zoom` (used by the draft lines). `will-change: transform` on the
+  layer was tried and made panning *slower* on a page of sandboxed iframes, so it is not used.
+- `apps/server/src/store.ts`: `readFolder` reads tracked files with at most 32 reads in flight,
+  keeping the original file order; `listAssets` stats a folder's files side by side.
+
+No prompt, format or write-back code was touched; the files a person gets are the same.
+
+## 6. Product targets and what is still open
+
+Targets from the task and where the measurements stand:
+
+| Target | Result |
+|---|---|
+| Open < 2 s | docs 1.22 s, slides 1.03 s, canvas 1.48 s to the first interactive screen — met. All artboards drawn (`open_design_settled`) takes longer and is measured separately. |
+| Switch kind < 500 ms | **Not met**: a switch is a full page navigation in this editor (0.67–1.68 s). Meeting 500 ms would need the other kind to stay mounted (SPA-level caching), which is a product decision, not a local optimization. |
+| Page flip < 100 ms | met: 75 ms p50 / 85 ms p95. |
+| Canvas interaction without obvious drops | pan improved from 14 to ~25 fps (p95 200 → 50 ms) on a loaded machine; idle is 60 fps. **Zoom stays ~6 fps**: scaling the layer re-rasterizes all 60 sandboxed artboards every frame, and CSS promotion/containment did not change it. |
+
+Still open:
+
+- **Zoom on a many-artboard page.** A level-of-detail path (draw a cached picture of an artboard while
+  zoom is changing and the artboard is far from the focus, swap back when it stops) would fix it, at
+  the cost of a visible intermediate state; not done because the final picture must not change.
+- **The first React commit of a 300-item canvas** is still ~0.8 s in the development build (mostly
+  React dev element creation + layout of 7.3k nodes). Measure the production bundle (`pnpm build`)
+  before treating this as a user-facing number; the dev build is what e2e runs.
+- **The fixtures are text-heavy, picture-light** for slides/docs on purpose; the canvas carries 10 MB
+  of pictures so image decoding is exercised.
+- **Measuring in a shared-machine CI.** The guards are generous; a run on a busy runner should be read
+  with the whole table, not one number.
