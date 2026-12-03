@@ -380,6 +380,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: none;
 }
 
 
@@ -389,6 +390,7 @@
   align-items: center;
   justify-content: center;
   inset: 0;
+  z-index: 1;
 }
 
 
@@ -426,6 +428,134 @@
 
 .pslide.out.t-none {
   display: none;
+}
+
+
+/* the audience area: a click on the left third goes back, the rest goes on */
+.pzone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+
+.pz-back {
+  left: 0;
+  width: 30%;
+}
+
+
+.pz-next {
+  right: 0;
+  width: 70%;
+}
+
+
+.pzone:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.55);
+  outline-offset: -4px;
+}
+
+
+/* black screen while the speaker talks over it */
+.pblack {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  background: #000;
+  cursor: pointer;
+}
+
+
+/* the keys, reachable with ? and from the bar */
+.phelp {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 32px;
+  background: rgba(12, 12, 14, 0.94);
+  color: #e9e7e1;
+  overflow: auto;
+}
+
+
+.phelp h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+
+.phelp dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px 24px;
+  margin: 0;
+  max-width: 720px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+
+.phelp dt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: right;
+  color: #fff;
+  white-space: nowrap;
+}
+
+
+.phelp dd {
+  margin: 0;
+  color: #cfcdc6;
+}
+
+
+.phelp .tb {
+  color: #ddd;
+}
+
+
+.phelp .tb:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+
+/* a page number being typed */
+.pgoto {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(20, 20, 22, 0.9);
+  color: #fff;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+
+/* fewer transitions when the system asks for them: no slide is left behind */
+@media (prefers-reduced-motion: reduce) {
+  .pslide.in,
+  .pslide.out {
+    animation: none !important;
+  }
 }
 
 
@@ -503,12 +633,23 @@
   color: #ddd;
   font-size: 13px;
   opacity: 0;
-  transition: opacity 0.2s;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s, visibility 0.25s;
 }
 
 
-.present:hover .pbar {
+.pbar.show {
   opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+
+.pcount {
+  min-width: 46px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 
