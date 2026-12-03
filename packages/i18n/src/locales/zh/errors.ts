@@ -43,6 +43,8 @@ export default {
   badNamespace: '不是有效的命名空间',
   notCanvasOrDeck: '不是画布、幻灯片或文档',
   pptxIntoSlides: 'PowerPoint 只能追加到幻灯片',
+  motionFromSlides: '只能把幻灯片转换成动效',
+  motionNoSlides: '这份幻灯片没有可转换的页面',
   linkSelf: '项目不能链接自己的页面',
   linkNotTaken: '{{into}}不能放进{{from}}的页面',
   linkNoPage: '{{name}} 里没有页面 {{page}}',

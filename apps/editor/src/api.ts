@@ -352,6 +352,10 @@ export const api = {
       body: bytes as Uint8Array<ArrayBuffer>,
     }).then((r) => json<PptxAppendPlan>(r)),
 
+  /** Turn the open deck into a new motion project (the deck is only read); the new name, counts and Markdown report come back. */
+  convertMotion: (p: string, name?: string) =>
+    post(`api/projects/${enc(p)}/convert-motion`, name ? { name } : {}).then((r) => json<{ name: string; scenes: number; skipped: number; report: string }>(r)),
+
   uninstallDs: (p: string, namespace: string) =>
     call(at(`api/projects/${enc(p)}/design-systems?namespace=${enc(namespace)}`), { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
 

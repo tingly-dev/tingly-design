@@ -86,6 +86,12 @@ export function isProjectName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name);
 }
 
+/** Is this name already a project (a folder in the projects folder, a linked folder, or a group member)? */
+export function projectNameTaken(name: string): boolean {
+  if (!isProjectName(name)) return true;
+  return links.has(name) || memberNames.has(name) || existsSync(join(PROJECTS_DIR, name));
+}
+
 export function projectDir(name: string): string {
   if (!isProjectName(name)) throw new HttpError(400, 'badProjectName');
   const known = links.get(name);

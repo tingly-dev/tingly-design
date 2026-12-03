@@ -20,6 +20,7 @@ import { BASE_PATH, BUNDLED, EDITOR_DIST, PROJECTS_DIR, PROTOCOL, SANDBOX_DIST, 
 import { registerDesignSystems } from './routes/designSystems';
 import { registerLinkPage } from './routes/linkPage';
 import { registerPptxSlides } from './routes/pptxSlides';
+import { registerDeckMotion } from './routes/deckMotion';
 import { registerAssets } from './routes/assets';
 import { registerDashboards } from './routes/dashboards';
 import { registerRuns } from './routes/runs';
@@ -359,6 +360,7 @@ app.delete('/api/projects/:p/file', async (c) => {
 registerDesignSystems(app);
 registerLinkPage(app);
 registerPptxSlides(app);
+registerDeckMotion(app);
 registerAssets(app);
 registerDashboards(app);
 registerRuns(app);

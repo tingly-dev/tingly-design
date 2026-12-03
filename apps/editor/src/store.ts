@@ -324,6 +324,16 @@ export async function openProject(name: string): Promise<void> {
     set({ slide: want && ids.includes(want) ? want : ids[0] ?? null });
   }
   stopEvents = api.events(name, onEvent, (st) => set({ connected: st === 'open' }));
+  // a deck just converted into this piece leaves its summary for this first look (the page reloads on open)
+  try {
+    const converted = sessionStorage.getItem('dc.convertToast');
+    if (converted) {
+      sessionStorage.removeItem('dc.convertToast');
+      toast(converted);
+    }
+  } catch {
+    // private mode: nothing was remembered
+  }
 }
 
 let assetTimer: ReturnType<typeof setTimeout> | undefined;
