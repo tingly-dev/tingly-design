@@ -98,6 +98,12 @@ export interface Present {
   /** the slide being left, while a transition plays */
   leaving: { index: number; dir: 1 | -1 } | null;
   notes: boolean;
+  /** the screen is black while the speaker talks over it (B) */
+  blank: boolean;
+  /** the key-help overlay (?) */
+  help: boolean;
+  /** digits typed so far for "go to slide", shown while they are entered */
+  typed: string;
 }
 
 export interface State extends AgentState, ReviewState {

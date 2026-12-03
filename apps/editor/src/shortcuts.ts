@@ -15,7 +15,7 @@ import { expandSelection } from './expand';
 import { redo, togglePane, undo, useStore, type Tool } from './store';
 import { fitAll, zoomAt, zoomToSelection } from './components/canvas/view';
 import { addSlide, stepSlide } from './components/slides/slides';
-import { presentStep, startPresent, stopPresent } from './components/slides/Present';
+import { presentClearTyped, presentDigit, presentErase, presentFirst, presentJump, presentLast, presentStep, startPresent, stopPresent, toggleBlank, toggleHelp, toggleNotes, unblank } from './components/slides/Present';
 import { closeSearch, openSearch } from './search';
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -118,11 +118,26 @@ function toggleFullscreen(): void {
 function slideKey(key: string, meta: boolean, shift: boolean): boolean {
   const s = useStore.getState();
   if (s.present) {
-    if (key === 'Escape') stopPresent();
-    else if (/^(ArrowRight|ArrowDown|PageDown| |Enter)$/.test(key)) presentStep(1);
-    else if (/^(ArrowLeft|ArrowUp|PageUp|Backspace)$/.test(key)) presentStep(-1);
-    else if (key === 'f' || key === 'F') toggleFullscreen();
-    else if (key === 'n' || key === 'N') useStore.setState({ present: { ...s.present, notes: !s.present.notes } });
+    const p = s.present;
+    const lower = key.toLowerCase();
+    if (key === 'Escape') {
+      if (p.help) toggleHelp();
+      else if (p.typed) presentClearTyped();
+      else stopPresent();
+    } else if (p.blank && lower !== 'b' && key !== '?') {
+      // a black screen is a pause: the first input brings the slide back without moving on
+      unblank();
+    } else if (/^[0-9]$/.test(key)) presentDigit(key);
+    else if (key === 'Enter') presentJump();
+    else if (key === 'Backspace') presentErase();
+    else if (key === 'Home') presentFirst();
+    else if (key === 'End') presentLast();
+    else if (/^(ArrowRight|ArrowDown|PageDown| )$/.test(key)) presentStep(1);
+    else if (/^(ArrowLeft|ArrowUp|PageUp)$/.test(key)) presentStep(-1);
+    else if (lower === 'b') toggleBlank();
+    else if (lower === 'n' || lower === 's') toggleNotes();
+    else if (lower === 'f') toggleFullscreen();
+    else if (key === '?') toggleHelp();
     return true;
   }
   if (key === 'F5' || (meta && key === 'Enter')) {

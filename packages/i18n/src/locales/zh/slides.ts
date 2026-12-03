@@ -161,6 +161,10 @@ export default {
     next: '下一页',
     toggleNotes: '备注',
     exit: '退出',
+    goTo: '跳到第 {{n}} 页',
+    resume: '回到幻灯片',
+    help: '按键',
+    helpTitle: '放映按键',
   },
   docTitle: '{{title}} · 幻灯片',
   insert: {

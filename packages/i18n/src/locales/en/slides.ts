@@ -163,6 +163,10 @@ export default {
     next: 'Next slide',
     toggleNotes: 'Notes',
     exit: 'Exit',
+    goTo: 'Go to slide {{n}}',
+    resume: 'Show the slide',
+    help: 'Keys',
+    helpTitle: 'Presenting keys',
   },
   docTitle: '{{title}} · Slides',
   /** copy written into a slide by the insert buttons */
