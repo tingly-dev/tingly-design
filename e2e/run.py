@@ -43,15 +43,17 @@ SUITES = {
     'check_snapshots': 'build',
     'embed': 'bundle',
     'delegate': 'real',
+    # a self-contained large-project benchmark: its own fixtures, server and editor (scripts/make-perf-projects.mjs)
+    'perf': 'perf',
 }
 # The per-PR subset: open, edit and save in every kind, plus the request bar's run feed.
 SMOKE = ['e2e', 'slides', 'present', 'ds', 'dash', 'docs', 'motion', 'run_feed']
 # Rough seconds per suite from a full run, to balance the slices (an unlisted suite counts WEIGHT_DEFAULT).
 WEIGHTS = {'baseline': 162, 'run_feed': 40, 'chat_panel': 36, 'chat_copy': 30, 'external_edit': 32, 'copy_png': 29, 'import_here': 23, 'import_board': 19, 'linked_page': 90,
            'side_resize': 17, 'attach': 13, 'ai_settings': 9, 'check_snapshots': 8, 'fast': 6, 'fast_slides': 6, 'fast_motion': 6,
-           'templates': 25, 'embed': 6, 'conversation': 3, 'slide_to_motion': 12}
+           'templates': 25, 'embed': 6, 'conversation': 3, 'slide_to_motion': 12, 'perf': 100}
 WEIGHT_DEFAULT = 20
-GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'real']
+GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'real', 'perf']
 
 
 def say(msg): print(msg, flush=True)

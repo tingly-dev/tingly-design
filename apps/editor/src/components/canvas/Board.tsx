@@ -39,7 +39,65 @@ export function post(file: string, msg: ToRuntime): void {
   frames.get(file)?.contentWindow?.postMessage(msg, '*');
 }
 
-export function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
+// An artboard's iframe is created a few at a time instead of all in one commit: a large canvas
+// (hundreds of artboards) otherwise blocks the main thread for about a second while React mounts
+// every frame, and the first screen waits behind it (`.design/performance.md`). A board that has
+// mounted stays mounted, so panning back to it shows its content at once.
+const MOUNT_BATCH = 4;
+const boardLive = new Set<string>();
+const boardWaiting = new Set<string>();
+const boardListeners = new Map<string, Set<() => void>>();
+let boardPump = false;
+
+function mountNow(file: string): void {
+  if (boardLive.has(file)) return;
+  boardLive.add(file);
+  boardWaiting.delete(file);
+  for (const fn of [...(boardListeners.get(file) ?? [])]) fn();
+}
+
+function pumpBoards(): void {
+  boardPump = false;
+  for (const file of [...boardWaiting].slice(0, MOUNT_BATCH)) mountNow(file);
+  if (boardWaiting.size) {
+    boardPump = true;
+    setTimeout(pumpBoards, 0);
+  }
+}
+
+function requestBoard(file: string): void {
+  if (boardLive.has(file) || boardWaiting.has(file)) return;
+  boardWaiting.add(file);
+  if (!boardPump) {
+    boardPump = true;
+    setTimeout(pumpBoards, 0);
+  }
+}
+
+/** Mount a board's iframe now (an export needs it whether or not it is on screen). */
+function ensureBoard(file: string): void {
+  boardLive.add(file);
+  boardWaiting.delete(file);
+  for (const fn of [...(boardListeners.get(file) ?? [])]) fn();
+}
+
+function isBoardLive(file: string): boolean {
+  return boardLive.has(file);
+}
+
+function listenBoard(file: string, fn: () => void): () => void {
+  let set = boardListeners.get(file);
+  if (!set) boardListeners.set(file, (set = new Set()));
+  set.add(fn);
+  return () => {
+    set!.delete(fn);
+    if (!set!.size && boardListeners.get(file) === set) boardListeners.delete(file);
+  };
+}
+
+export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
+  ensureBoard(file);
+  await frameReady(file);
   const id = Math.random().toString(36).slice(2);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => (exports.delete(id), reject(new Error(tr('canvas.export.timeout')))), 20000);
@@ -59,6 +117,7 @@ async function frameReady(file: string): Promise<void> {
 
 /** An artboard as it is drawn now: a standalone page and its size. */
 async function snapshotBoard(file: string): Promise<{ html: string; size: [number, number] }> {
+  ensureBoard(file);
   await frameReady(file);
   const id = Math.random().toString(36).slice(2);
   return new Promise((resolve, reject) => {
@@ -193,6 +252,7 @@ export async function pickBoard(what: string): Promise<boolean> {
   // a hidden board is not drawn, so there is no picture of it to take
   if (!file || c.boards[file].hidden) return false;
   focusBoard(file);
+  ensureBoard(file);
   useStore.setState({ selection: { kind: 'board', file } });
   for (const until = Date.now() + 20_000; !readyFrames.has(file) && Date.now() < until; ) await new Promise((ok) => setTimeout(ok, 50));
   return true;
@@ -213,7 +273,10 @@ const EDGES: Edge[] = ['n', 'e', 's', 'w'];
 export const BoardView = memo(function BoardView({ file, entry }: { file: string; entry: BoardEntry }) {
   const { t } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
+  // the iframe is mounted a few at a time (see `requestBoard`); the frame's own white box shows meanwhile
+  const [live, setLive] = useState(() => isBoardLive(file));
   const [ready, setReady] = useState(false);
+  const viewRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [exportMenu, setExportMenu] = useState<{ x: number; y: number } | null>(null);
@@ -242,13 +305,34 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   );
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
 
+  // join the queue that mounts the page's iframes a few at a time; ask for it once the board is in
+  // (or near) view, so a very large canvas only pays for the artboards around the one being edited
+  useEffect(() => {
+    if (live) return;
+    return listenBoard(file, () => setLive(true));
+  }, [file, live]);
+
+  useEffect(() => {
+    if (live) return;
+    const el = viewRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') return requestBoard(file);
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      requestBoard(file);
+    }, { root: el.closest('.canvas'), rootMargin: '800px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [file, live]);
+
   useEffect(() => {
     const el = frame.current;
     if (el) frames.set(file, el);
     return () => {
       if (frames.get(file) === el) frames.delete(file), readyFrames.delete(file);
     };
-  }, [file]);
+  }, [file, live]);
 
   // messages from this frame
   useEffect(() => {
@@ -463,6 +547,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
 
   return (
     <div
+      ref={viewRef}
       className={`board ${boardSelected ? 'selected' : ''} ${drafting ? 'drafting' : ''} ${entry.locked && mode === 'edit' ? 'locked' : ''}`}
       style={{ left: x, top: y, width: w, height: h, ['--ow' as string]: `${1.5 * inv}px` }}
       data-board={file}
@@ -502,7 +587,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         </button>
       </div>
       <div className="frame" style={{ borderRadius: entry.radius ?? 0 }}>
-        <iframe ref={frame} title={title} sandbox="allow-scripts allow-popups" srcDoc={srcdoc} />
+        {live && <iframe ref={frame} title={title} sandbox="allow-scripts allow-popups" srcDoc={srcdoc} />}
       </div>
       {boardSelected && <div className="outline" />}
       {drag && (drag.w !== 0 || drag.h !== 0) && (
