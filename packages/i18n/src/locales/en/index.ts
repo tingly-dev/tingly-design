@@ -22,6 +22,7 @@ import claudeDesign from './claudeDesign';
 import review from './review';
 import linked from './linked';
 import search from './search';
+import templates from './templates';
 
 export default {
   common,
@@ -48,4 +49,5 @@ export default {
   review,
   linked,
   search,
+  templates,
 };

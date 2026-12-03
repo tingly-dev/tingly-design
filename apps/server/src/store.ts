@@ -63,6 +63,8 @@ import {
   projectCard,
   type ProjectCard,
   type ProjectKind,
+  templateFiles,
+  templateOf,
 } from '@dc/core';
 import { PROJECTS_DIR, SAMPLES_DIR } from './layout';
 import { logInfo, logWarn } from './log';
@@ -1038,9 +1040,16 @@ interface Starter {
   title: string;
   lang: Language;
   t: TFunction;
-  opts: { size?: [number, number]; look?: string };
+  opts: { size?: [number, number]; look?: string; template?: string };
   /** A design system's chosen look, checked before anything is written. */
   look?: ReturnType<typeof lookOf>;
+}
+
+/** The files a template writes, through the same `writeAtomic` as every other file. */
+async function writeTemplateFiles(s: Starter, id: string): Promise<void> {
+  const files = templateFiles(id, { title: s.title, lang: s.lang, t: s.t });
+  if (!files) throw new HttpError(400, 'badTemplate', { template: id });
+  for (const [rel, text] of Object.entries(files)) await writeAtomic(s.name, rel, text);
 }
 
 /** The first files of a new project, per kind: one entry per kind, so a kind added later fails to compile until it can be created. */
@@ -1056,7 +1065,8 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
     await regenTokensCss(name);
     await writeAtomic(name, DS_INDEX, stringifyDsIndex(newDsIndex(title, ns)));
   },
-  async docs({ name, title, t }) {
+  async docs({ name, title, lang, t, opts }) {
+    if (opts.template) return writeTemplateFiles({ name, title, lang, t, opts }, opts.template);
     await writeAtomic(name, tabFile('main'), newDocTab(title));
     await writeAtomic(name, DOC_INDEX, stringifyDoc(parseDoc(JSON.stringify({ title, tabs: [{ id: 'main', title: t('starter.docTab') }] }))));
   },
@@ -1069,7 +1079,8 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
     await writeAtomic(name, DASH_PAGE, DASH_STARTER_PAGE.replace('TITLE', title.replace(/[<&>]/g, '')).replace('HINT', t('starter.dashEmpty')));
     await writeAtomic(name, DASH_INDEX, stringifyDash(newDash(title)));
   },
-  async slides({ name, title, opts }) {
+  async slides({ name, title, lang, t, opts }) {
+    if (opts.template) return writeTemplateFiles({ name, title, lang, t, opts }, opts.template);
     const deck = parseDeck(JSON.stringify({
       v: 4,
       ...(opts.size ? { size: opts.size } : {}),
@@ -1091,6 +1102,7 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
     await writeAtomic(name, DECK_FILE, stringifyDeck(deck));
   },
   async design({ name, title, lang, t, opts }) {
+    if (opts.template) return writeTemplateFiles({ name, title, lang, t, opts }, opts.template);
     const [boardW, boardH] = opts.size ?? [1200, 760];
     const canvas = parseCanvas(JSON.stringify({
       v: 3,
@@ -1105,15 +1117,40 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
 };
 
 /** A new project, its starter copy in `lang`: the language of whoever created it. */
-export async function createProject(name: string, title: string, kind: ProjectKind = 'design', lang: Language = 'en', opts: { size?: [number, number]; look?: string } = {}): Promise<void> {
+export async function createProject(name: string, title: string, kind: ProjectKind = 'design', lang: Language = 'en', opts: { size?: [number, number]; look?: string; template?: string } = {}): Promise<void> {
   const t: TFunction = translator(lang);
   const dir = projectDir(name);
   if (await kindOf(dir)) throw new HttpError(409, 'projectExists', { name });
   // a look is checked before anything is written, so a bad one leaves no folder behind
   const look = opts.look ? lookOf(opts.look) : undefined;
   if (opts.look && !look) throw new HttpError(400, 'badLook', { look: opts.look });
+  // a template, too: it must exist and belong to this kind, checked before mkdir
+  if (opts.template) {
+    const template = templateOf(opts.template);
+    if (!template) throw new HttpError(400, 'badTemplate', { template: opts.template });
+    if (template.kind !== kind) throw new HttpError(400, 'templateKind', { template: opts.template });
+  }
+  const existed = existsSync(dir);
+  const before: string[] = [];
+  if (existed) await walk(dir, dir, before);
   await mkdir(dir, { recursive: true });
-  await STARTER[kind]({ name, title, lang, t, opts, look });
+  try {
+    await STARTER[kind]({ name, title, lang, t, opts, look });
+  } catch (e) {
+    // a failure leaves no half-made project: a folder made here goes whole; one that was
+    // already there keeps only what it had (the files this create wrote are removed)
+    try {
+      if (!existed) await rm(dir, { recursive: true, force: true });
+      else {
+        const now: string[] = [];
+        await walk(dir, dir, now);
+        for (const rel of now) if (!before.includes(rel)) await rm(join(dir, rel), { force: true });
+      }
+    } catch {
+      // the original error is the one worth reporting
+    }
+    throw e;
+  }
 }
 
 /**
@@ -1121,7 +1158,7 @@ export async function createProject(name: string, title: string, kind: ProjectKi
  * the New dialog's) and linked like a project made at that path by hand. What Claude Code reaches through
  * `scripts/new-project.mjs`; like the dialog's Location it needs links, so a host with `DC_LINKS=0` refuses it.
  */
-export async function createProjectIn(parent: string, leaf: string, title: string, kind: ProjectKind, lang: Language, opts: { size?: [number, number]; look?: string } = {}): Promise<{ name: string; dir: string }> {
+export async function createProjectIn(parent: string, leaf: string, title: string, kind: ProjectKind, lang: Language, opts: { size?: [number, number]; look?: string; template?: string } = {}): Promise<{ name: string; dir: string }> {
   const parentDir = projectDir(resolveKey(parent));
   if (!(await kindOf(parentDir))) throw new HttpError(404, 'noProject', { name: parent });
   if (!isProjectName(leaf)) throw new HttpError(400, 'badProjectName');

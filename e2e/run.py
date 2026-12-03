@@ -33,7 +33,7 @@ IMAGES_PORT = MOCK_PORT + 1  # the OpenAI-style images mock (image_gen)
 # suite -> group. A group is what has to be running before the suite starts.
 SUITES = {
     'e2e': 'dev', 'slides': 'dev', 'present': 'dev', 'ds': 'dev', 'dash': 'dev', 'docs': 'dev', 'motion': 'dev', 'layers': 'dev', 'expand': 'dev', 'tweak_text': 'dev', 'template_values': 'dev', 'theme_switch': 'dev', 'files': 'dev', 'gif': 'dev',
-    'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev',
+    'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev',
     'export_menu': 'dev', 'wechat': 'dev', 'doc_theme': 'dev', 'export_image': 'dev', 'export': 'dev', 'pptx': 'dev', 'pptx_edit': 'dev', 'archive': 'dev', 'claude_design': 'dev', 'copy_png': 'dev', 'block_bar': 'dev',
     'fast': 'dev', 'fast_slides': 'dev', 'fast_motion': 'dev', 'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
     'ai_settings': 'dev-bare', 'image_gen': 'dev-bare',
@@ -48,7 +48,7 @@ SMOKE = ['e2e', 'slides', 'present', 'ds', 'dash', 'docs', 'motion', 'run_feed']
 # Rough seconds per suite from a full run, to balance the slices (an unlisted suite counts WEIGHT_DEFAULT).
 WEIGHTS = {'baseline': 162, 'run_feed': 40, 'chat_panel': 36, 'chat_copy': 30, 'external_edit': 32, 'copy_png': 29, 'import_here': 23, 'import_board': 19, 'linked_page': 90,
            'side_resize': 17, 'attach': 13, 'ai_settings': 9, 'check_snapshots': 8, 'fast': 6, 'fast_slides': 6, 'fast_motion': 6,
-           'embed': 6, 'conversation': 3}
+           'templates': 25, 'embed': 6, 'conversation': 3}
 WEIGHT_DEFAULT = 20
 GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'real']
 

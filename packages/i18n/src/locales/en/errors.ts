@@ -3,6 +3,8 @@ export default {
   badProjectName: 'A project name can only use letters, digits, - and _',
   lookOnlyDs: 'Only a design system starts from a look',
   badLook: 'No look called {{look}}',
+  badTemplate: 'No template called {{template}}',
+  templateKind: 'The template {{template}} is not for this kind of project',
   badSize: 'A size is a width and a height in pixels, each from 1 to 7680',
   notProjectFile: 'Not a project file: {{path}}',
   notAssetPath: 'Not an asset path: {{path}}',

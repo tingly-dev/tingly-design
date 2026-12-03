@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { DS_TOKENS, cleanParticipant, fastReady, type Actor, validSize, INDEX_FILE, cleanGroup, retitle, lookOf } from '@dc/core';
+import { DS_TOKENS, cleanParticipant, fastReady, type Actor, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
 import { HttpError, LINKS_ON, folderGroups, openFolderGroup, closeFolderGroup, readRefs, writeRefs, createProject, createProjectIn, inspectFolder, browseFolder, showPath, linkFolder, unlinkProject, isProjectName, kindOf, listProjects, readGroups, resolveKey, setGroup, projectDir, readOne, readProject, removeFile, safeRel, withLock, writeAtomic } from './store';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash';
 import { lineDiffSummary, publish, record } from './hub';
@@ -93,21 +93,28 @@ app.get('/api/resolve/:p', (c) => c.json({ name: resolveKey(c.req.param('p')) })
 const PROJECT_KINDS = ['design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'] as const;
 type NewKind = (typeof PROJECT_KINDS)[number];
 
-/** What a new project's starter takes (a size, a look), checked against its kind; `kind` of anything unknown is a canvas. */
-function startOptions(kind: string | undefined, size: unknown, look: unknown): { kind: NewKind; opts: { size?: [number, number]; look?: string } } {
+/** What a new project's starter takes (a size, a look, a template), checked against its kind; `kind` of anything unknown is a canvas. */
+function startOptions(kind: string | undefined, size: unknown, look: unknown, template: unknown): { kind: NewKind; opts: { size?: [number, number]; look?: string; template?: string } } {
   if (size !== undefined && !validSize(size)) throw new HttpError(400, 'badSize');
   if (look !== undefined && kind !== 'design-system') throw new HttpError(400, 'lookOnlyDs');
   if (look !== undefined && !lookOf(String(look))) throw new HttpError(400, 'badLook', { look: String(look) });
+  if (template !== undefined && (typeof template !== 'string' || !template.trim())) throw new HttpError(400, 'badTemplate', { template: String(template) });
   const k: NewKind = PROJECT_KINDS.find((x) => x === kind) ?? 'design';
-  return { kind: k, opts: { ...((k === 'motion' || k === 'slides' || k === 'design') && size !== undefined ? { size: validSize(size)! } : {}), ...(look ? { look: String(look) } : {}) } };
+  // a template is checked here too, before a sub-project's folder is linked, so a bad one leaves nothing
+  if (template) {
+    const tpl = templateOf(String(template));
+    if (!tpl) throw new HttpError(400, 'badTemplate', { template: String(template) });
+    if (tpl.kind !== k) throw new HttpError(400, 'templateKind', { template: String(template) });
+  }
+  return { kind: k, opts: { ...((k === 'motion' || k === 'slides' || k === 'design') && size !== undefined ? { size: validSize(size)! } : {}), ...(look ? { look: String(look) } : {}), ...(template ? { template: String(template) } : {}) } };
 }
 
 /** A new project: `name` is a folder in the projects folder, or `path` is a missing or empty folder anywhere, linked under a name of its own. */
 app.post('/api/projects', async (c) => {
-  const body = await c.req.json<{ name?: string; path?: string; title?: string; kind?: string; size?: unknown; look?: string; git?: boolean }>();
+  const body = await c.req.json<{ name?: string; path?: string; title?: string; kind?: string; size?: unknown; look?: string; template?: string; git?: boolean }>();
   const { title } = body;
   if (body.path === undefined && !isProjectName(body.name ?? '')) throw new HttpError(400, 'badProjectName');
-  const { kind, opts } = startOptions(body.kind, body.size, body.look);
+  const { kind, opts } = startOptions(body.kind, body.size, body.look, body.template);
   const name = body.path !== undefined ? await linkFolder(String(body.path), true) : body.name!;
   await createProject(name, title || name, kind, langOf(c), opts).catch(async (e) => {
     if (body.path !== undefined) await unlinkProject(name).catch(() => {});
@@ -134,9 +141,9 @@ app.post('/api/projects', async (c) => {
  */
 app.post('/api/projects/:p/new-project', async (c) => {
   const p = c.req.param('p');
-  const body = await c.req.json<{ name?: string; title?: string; kind?: string; size?: unknown; look?: string }>();
+  const body = await c.req.json<{ name?: string; title?: string; kind?: string; size?: unknown; look?: string; template?: string }>();
   if (!PROJECT_KINDS.some((k) => k === body.kind)) throw new HttpError(400, 'badKind', { kind: String(body.kind ?? '') });
-  const { kind, opts } = startOptions(body.kind, body.size, body.look);
+  const { kind, opts } = startOptions(body.kind, body.size, body.look, body.template);
   const made = await createProjectIn(p, String(body.name ?? ''), body.title?.trim() || String(body.name), kind, langOf(c), opts);
   logInfo('project.created.in', { project: p, created: made.name, kind });
   return c.json({ ok: true, name: made.name, folder: fromRoot(made.dir) });

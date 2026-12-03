@@ -271,6 +271,17 @@
       "launcher"
     ]
   },
+  "新建时选模板": {
+    "design": [
+      "templates"
+    ],
+    "slides": [
+      "templates"
+    ],
+    "docs": [
+      "templates"
+    ]
+  },
   "新建时选尺寸": {
     "design": [
       "launcher"

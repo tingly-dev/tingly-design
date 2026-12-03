@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DEFAULT_BOARD_SIZE, type ProjectKind } from '@dc/core';
+import { DEFAULT_BOARD_SIZE, templateOf, templatesOf, type ProjectKind } from '@dc/core';
 import { api, type DesignSystemChoice, type FolderInfo } from '../../api';
 import { toast, useStore } from '../../store';
 import { NAME_RE, freeName, slugOf } from '../../projectName';
@@ -9,6 +9,7 @@ import { applyNewOptions } from '../../newProject';
 import { Dialog } from '../Dialog';
 import { KINDS, KindIcon } from './kinds';
 import { KIND_NEW, type NewState } from './newKinds';
+import { TemplatePicker } from './TemplatePicker';
 import { open } from './recent';
 import { FolderPicker, showEnd, useShowEnd } from './FolderPicker';
 
@@ -64,6 +65,8 @@ export function NewDialog({ initial, taken, onClose, at, under }: { initial: Pro
   const projectsPath = useStore((s) => s.health?.projectsPath ?? '');
   const [git, setGit] = useState(false);
   const [kind, setKind] = useState<ProjectKind>(initial);
+  // '' is Blank; a template id starts the project from that template's files
+  const [template, setTemplate] = useState('');
   const [title, setTitle] = useState('');
   // where the project goes and what its folder is called are two fields: the location starts at the projects
   // folder, the name follows the title; a full path written in the name field stands for both
@@ -103,7 +106,27 @@ export function NewDialog({ initial, taken, onClose, at, under }: { initial: Pro
   const info = useFolderInfo(path);
   const state: NewState = { size, setSize, board, setBoard, slideSize, setSlideSize, look, setLook, designSystem, setDesignSystem, systems, dataFile, setDataFile, dataError, setDataError };
   const here = KIND_NEW[kind];
-  const sizeBad = here.bad(state);
+  const hasTemplates = templatesOf(kind).length > 0;
+  const sizeBad = template ? false : here.bad(state);
+  // a title a template filled in is the template's, not the person's: leaving the template clears it
+  const sampleTitles = (k: ProjectKind) => new Set(templatesOf(k).map((d) => t(`templates.${d.root}.sampleTitle`)));
+  // picking a template fills the title with its name until the person types their own
+  const pickTemplate = (id: string) => {
+    setTemplate(id);
+    if (!id) {
+      if (sampleTitles(kind).has(title)) setTitle('');
+      return;
+    }
+    const def = templateOf(id);
+    if (def) setTitle(t(`templates.${def.root}.sampleTitle`));
+  };
+  // a template belongs to one kind: switching kind starts over at Blank
+  const pickKind = (k: ProjectKind) => {
+    if (k === kind) return;
+    if (sampleTitles(kind).has(title)) setTitle('');
+    setKind(k);
+    setTemplate('');
+  };
   const problem = !name
     ? ''
     : path
@@ -138,12 +161,12 @@ export function NewDialog({ initial, taken, onClose, at, under }: { initial: Pro
         path ? { path } : name,
         title.trim() || (path ? path.split(/[\\/]/).filter(Boolean).pop() || kind : name),
         kind,
-        here.size(state),
-        { git: offerGit && git, look: here.look(state) },
+        template ? undefined : here.size(state),
+        { git: offerGit && git, look: template ? undefined : here.look(state), template: template || undefined },
       );
       if (gitError) toast(t('launcher.new.gitFailed', { error: gitError }), 'error');
       here.remember?.(state);
-      for (const m of await applyNewOptions(made, here.after(state))) toast(m, 'error');
+      for (const m of await applyNewOptions(made, template ? {} : here.after(state))) toast(m, 'error');
       open(made);
     } catch (err) {
       setBusy(false);
@@ -152,27 +175,28 @@ export function NewDialog({ initial, taken, onClose, at, under }: { initial: Pro
   };
   return (
     <>
-      <Dialog label={t('launcher.new.title')} onClose={onClose} onSubmit={() => void submit()}>
+      <Dialog label={t('launcher.new.title')} className={hasTemplates ? 'tpl-wide' : undefined} onClose={onClose} onSubmit={() => void submit()}>
         <div className="kinds" role="radiogroup" aria-label={t('launcher.new.kind')}>
           {KINDS.map((k) => (
-            <button type="button" key={k.kind} role="radio" aria-checked={kind === k.kind} data-kind={k.kind} className={`kopt t-${k.tone}`} onClick={() => setKind(k.kind)}>
+            <button type="button" key={k.kind} role="radio" aria-checked={kind === k.kind} data-kind={k.kind} className={`kopt t-${k.tone}`} onClick={() => pickKind(k.kind)}>
               <KindIcon kind={k.kind} size={16} />
               <span className="name">{t(`launcher.kind.${k.kind}.name`)}</span>
             </button>
           ))}
         </div>
         <p className="kblurb">{t(`launcher.kind.${kind}.blurb`)}</p>
+        <TemplatePicker kind={kind} value={template} onChange={pickTemplate} />
         {under && (
           <p className="kblurb" data-under={under.name}>
             {t('launcher.sub.newUnder', { parent: under.title })}
           </p>
         )}
         <input ref={titleRef} className="input" placeholder={t(`launcher.kind.${kind}.example`)} aria-label={t('launcher.new.titleField')} value={title} onChange={(e) => setTitle(e.target.value)} />
-        {here.Fields && <here.Fields key={kind} s={state} />}
-        {(here.Options || offerGit) && (
+        {!template && here.Fields && <here.Fields key={kind} s={state} />}
+        {((!template && here.Options) || offerGit) && (
           <div className="nopts" data-options={kind}>
             <span className="nopt-h">{t('launcher.new.options')}</span>
-            {here.Options && <here.Options s={state} />}
+            {!template && here.Options && <here.Options s={state} />}
             {offerGit && (
               <label className="nopt nopt-check" data-git="">
                 <input type="checkbox" checked={git} onChange={(e) => setGit(e.target.checked)} />

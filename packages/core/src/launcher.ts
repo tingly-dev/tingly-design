@@ -220,7 +220,7 @@ const CARD: Record<ProjectKind, (c: CardCtx) => Promise<CardBody>> = {
 };
 
 /** The same preview as on the launcher, scoped to the selected slide or doc tab. */
-export async function projectPagePreview(kind: ProjectKind, page: string, files: Record<string, string>): Promise<ProjectPreview> {
+export async function projectPagePreview(kind: ProjectKind, page: string | undefined, files: Record<string, string>): Promise<ProjectPreview> {
   const read = async (rel: string) => files[rel];
   const small = async (rel: string) => (files[rel]?.length <= MAX_PREVIEW_SOURCE ? files[rel] : undefined);
   return (await CARD[kind]({ page, files: Object.keys(files), read, small })).preview;
