@@ -101,6 +101,7 @@
 | [attachments.md](./attachments.md) | 给 AI 的附件，存进 `uploads/` | 已实施；§5 是没做的 |
 | [server-log.md](./server-log.md) | 服务端结构化日志（快速 AI、Claude Code 委托）和改动记录弹层里对撤销 / 记录 / 提交的说明 | 已实施；末尾是没做的 |
 | [import-external-material.md](./import-external-material.md) | 导入 HTML、SVG、Markdown、PPTX；历史评估与现行路径分开 | HTML、SVG → 画布已实施；新项目 PPTX 导入已实施、聚焦产品 e2e 已通过（当前契约与验证范围见 slides-pptx）；旧 PPT 评估不作支持声明 |
+| [svg-to-html.md](./svg-to-html.md) | SVG 导入转成可编辑的 HTML/CSS 画布元素：逐元素映射表、坐标与变换展平、渐变/文字/图片、回退到矢量或整块 SVG、导入报告与 `whole-svg` 的关系 | 第一阶段已实施；逐元素滤镜/遮罩精确回退、栅格化是方案 |
 | [import-into-project.md](./import-into-project.md) | 往打开的项目里导入：一个入口，各类型收什么、放哪 | 已实施 |
 | [import-from-project.md](./import-from-project.md) | 从项目导入：把画布的画板复制进幻灯片和动效、嵌入、记来源、可更新；会动的画板（`$time`）就是特效 | 第一期已实施（画布 → 幻灯片、动效）；§5 是没做的 |
 | [cross-kind-embedding.md](./cross-kind-embedding.md) | 跨类型嵌入：把另一个项目的一页当作一个元素放进当前作品（文档用画布的页当图、幻灯片放看板……）：副本 + 可更新的链接记录（不是活引用）、图片和活的元素两种形态、来源 × 去处的支持表、选择器与面板、与子项目的关系、分期 | 第 1 期已实施（#53、#480）；第 2 期是方案 |

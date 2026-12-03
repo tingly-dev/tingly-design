@@ -77,6 +77,9 @@ describe('checkCanvas', () => {
     expect(run(canvas(), { 'Main.dc.html': board(big) })).toEqual(['Main.dc.html:12 whole-svg']);
     const arrows = `<div style="position:relative;width:400px;height:300px"><div>box</div><svg width="40" height="8"><path d="M0 4h40"/></svg></div>`;
     expect(run(canvas(), { 'Main.dc.html': board(arrows) })).toEqual([]);
+    // an SVG import that became elements may keep full-board vectors of its own
+    const imported = `<div data-dc-import="svg" style="position:relative;width:400px;height:300px"><div>a</div><svg style="position:absolute;left:0;top:0;width:400px;height:300px"><path d="M0 0h1"/></svg></div>`;
+    expect(run(canvas(), { 'Main.dc.html': board(imported) })).toEqual([]);
   });
 
   it('finds unquoted attributes, unclosed and stray tags with their lines', () => {

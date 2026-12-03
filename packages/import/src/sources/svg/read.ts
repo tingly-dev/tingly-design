@@ -1,16 +1,14 @@
 import type { ExtractReport, Extracted, XElement, XNode } from '../../model';
+import { convertSvg } from './convert';
 
 /**
- * An SVG document → the page model, as one artboard holding the drawing.
+ * An SVG document → the page model.
  *
- * An SVG is already a scene graph with its own coordinates, so nothing is
- * laid out or flattened: the drawing goes onto the artboard as inline SVG,
- * sized to its own width and height. Text stays <text> and colours stay
- * attributes, which is what the canvas lets people change. What the editor
- * cannot keep (scripts, <foreignObject>, editor-private namespaces such as
- * Inkscape's) is left out and counted.
- *
- * Needs only a parsed Document (DOMParser in a browser, any DOM in tests).
+ * The drawing is converted into ordinary canvas elements (see convert.ts):
+ * shapes become positioned divs, text stays editable, images become <img>,
+ * and paths or effects CSS cannot hold stay small inline <svg>s of their own.
+ * When nothing can be converted the drawing is kept whole, as one inline
+ * <svg> on the artboard, and `whole-svg` still spots it.
  */
 
 /**
@@ -33,6 +31,8 @@ const notSvg = () => new ImportError('notSvg', 'This is not a valid SVG file');
 export interface SvgOptions {
   /** stop after this many elements (default 6000) */
   maxElements?: number;
+  /** turn the drawing into canvas elements (default true); false keeps it as one inline <svg> */
+  convert?: boolean;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -134,19 +134,41 @@ export function readSvg(doc: Document, opts: SvgOptions = {}): Extracted {
   drawing.attrs = [['width', String(w)], ['height', String(h)], ...keep];
   drawing.box = box(h, 'block');
   drawing.style = [drawing.style.replace(/;?\s*$/, ''), 'display: block'].filter(Boolean).join('; ') + ';';
-  const root: XElement = {
-    kind: 'el',
-    tag: 'div',
-    ns: 'html',
-    attrs: [],
-    style: `position: relative; width: ${w}px; height: ${h}px; margin: 0px;`,
-    children: [drawing],
-    box: box(h, 'block'),
-  };
+
+  // Turn the drawing into separate elements where it can be; keep it whole otherwise.
+  let converted: ReturnType<typeof convertSvg> = null;
+  if (opts.convert !== false) {
+    try {
+      converted = convertSvg(svg, { width: w, height: h, maxElements: max });
+    } catch {
+      converted = null;
+    }
+  }
+  report.svg = converted?.report ?? { converted: false, shapes: 0, text: 0, images: 0, vectors: 0, unsupported: {}, fonts: [] };
+  const root: XElement = converted
+    ? {
+        kind: 'el',
+        tag: 'div',
+        ns: 'html',
+        attrs: [['data-dc-import', 'svg']],
+        style: `position: relative; width: ${w}px; height: ${h}px; margin: 0px; overflow: hidden;`,
+        children: converted.children,
+        box: box(h, 'block'),
+      }
+    : {
+        kind: 'el',
+        tag: 'div',
+        ns: 'html',
+        attrs: [],
+        style: `position: relative; width: ${w}px; height: ${h}px; margin: 0px;`,
+        children: [drawing],
+        box: box(h, 'block'),
+      };
   // design tools turn text into outlines on export unless told not to; say so, since it decides what can be edited
   const texts = svg.getElementsByTagNameNS(SVG_NS, 'text').length;
   const paths = svg.getElementsByTagNameNS(SVG_NS, 'path').length;
   if (!texts && paths >= 3) report.outlinedText = true;
+  if (report.outlinedText && converted?.report.text) report.outlinedText = false;
   const images = svg.getElementsByTagNameNS(SVG_NS, 'image').length;
   if (images) report.bitmaps = images;
   const title = Array.from(svg.children).find((c) => c.localName === 'title')?.textContent?.trim() ?? '';
