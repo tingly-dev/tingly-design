@@ -190,6 +190,79 @@ async def main():
         check('the edit stage is back on the slide and the selection it had', True)
         await pg.screenshot(path=OUT + 'p2-editor.png')
 
+        # --- two-screen presenter view -----------------------------------------------
+        async with pg.context.expect_page() as info:
+            await pg.keyboard.press('F6')
+        console = await info.value
+        await console.wait_for_load_state()
+        errs2 = []
+        console.on('pageerror', lambda e: errs2.append(str(e)))
+        await expect(console.locator('.presenter')).to_be_visible(timeout=20000)
+        check('the presenter view opens a second window for the speaker', True)
+        # this window is the clean audience screen
+        await expect(pg.locator('.present.audience')).to_be_visible()
+        check('the editor window becomes the clean audience screen', True)
+        # the console shows the current slide's page count and the next slide
+        await expect(console.locator('.pc-count')).to_contain_text('/ 8', timeout=8000)
+        on = await console.locator('.pc-count').text_content()
+        check('the console shows the page count', '/ 8' in on, on)
+        check('the console previews the next slide', await console.locator('.pc-next .sframe').count() == 1)
+        check('the console lists the current and next slide', await console.locator('.pc-thumblabel').count() >= 2)
+
+        # notes of the current slide (team, from the slide <aside>)
+        await expect(console.locator('.pc-notesbody')).to_contain_text('Team mode is the same gateway')
+        check('the console shows the speaker notes', True)
+
+        # the timer counts, pauses and resets
+        t1 = (await console.locator('.pc-clock').text_content()).strip()
+        await console.wait_for_timeout(1400)
+        t2 = (await console.locator('.pc-clock').text_content()).strip()
+        check('the timer counts', t1 != t2, f'{t1} -> {t2}')
+        await console.locator('.pc-timer button').nth(0).click()  # pause
+        await console.wait_for_timeout(300)
+        p1 = (await console.locator('.pc-clock').text_content()).strip()
+        await console.wait_for_timeout(900)
+        p2 = (await console.locator('.pc-clock').text_content()).strip()
+        check('the timer pauses', p1 == p2, f'{p1} -> {p2}')
+        await console.locator('.pc-timer button').nth(1).click()  # reset
+        await expect(console.locator('.pc-clock')).to_have_text('00:00')
+
+        # paging in the audience window moves the console, and back
+        before = (await console.locator('.pc-count').text_content()).strip()
+        t0 = time.perf_counter()
+        await pg.keyboard.press('ArrowRight')
+        await expect(console.locator('.pc-count')).not_to_have_text(before, timeout=3000)
+        print(f'PERF present-sync-ms {(time.perf_counter() - t0) * 1000:.0f} ms')
+        check('paging in the audience window moves the console', True)
+        after = (await console.locator('.pc-count').text_content()).strip()
+        await console.keyboard.press('ArrowLeft')
+        await expect(console.locator('.pc-count')).to_have_text(before, timeout=3000)
+        check('paging in the console moves the audience window', True, after)
+
+        # closing the presenter window falls back to one screen, still presenting
+        await console.close()
+        await expect(pg.locator('.present.audience')).to_have_count(0, timeout=4000)
+        check('closing the presenter window falls back to one screen', await pg.locator('.present').count() == 1)
+        check('and says the presenter window closed', await pg.locator('.toast', has_text='讲者窗口已关闭').count() > 0)
+        check('nothing went wrong in the console', not errs2, '\n'.join(errs2[:5]))
+        await pg.keyboard.press('Escape')
+        await expect(pg.locator('.present')).to_have_count(0)
+        check('Esc leaves the presentation after the fallback', True)
+
+        # --- a blocked second window presents on one screen --------------------------
+        ctx2 = await b.new_context(locale='zh-CN', viewport={'width': 1440, 'height': 900})
+        await ctx2.add_init_script("window.open = () => null;")
+        pg2 = await ctx2.new_page()
+        await pg2.goto(BASE + '/?p=tingly-design-intro-slides&s=team')
+        await stage_ready(pg2, 'team')
+        await pg2.keyboard.press('F6')
+        await expect(pg2.locator('.present')).to_be_visible()
+        check('a blocked second window presents on one screen', await pg2.locator('.present.audience').count() == 0)
+        check('and says the second window was blocked', await pg2.locator('.toast', has_text='第二个窗口').count() > 0)
+        await pg2.keyboard.press('Escape')
+        await expect(pg2.locator('.present')).to_have_count(0)
+        await ctx2.close()
+
         # --- reduced motion: no transition and no slide left behind ------------------
         await pg.emulate_media(reduced_motion='reduce')
         await pg.keyboard.press('F5')

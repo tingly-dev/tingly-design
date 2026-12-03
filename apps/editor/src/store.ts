@@ -104,6 +104,11 @@ export interface Present {
   help: boolean;
   /** digits typed so far for "go to slide", shown while they are entered */
   typed: string;
+  /**
+   * a second window is the presenter console (notes, next slide, timer) and this
+   * one is the clean audience screen; single-screen presenting leaves it undefined.
+   */
+  dual?: boolean;
 }
 
 export interface State extends AgentState, ReviewState {

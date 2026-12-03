@@ -10,7 +10,7 @@ import { Caret, Picture, Presentation, Shapes, TextT } from '../icons';
 import { slidesExportItems } from './exportDeck';
 import { FileMenu } from '../FileMenu';
 import { useDirectPdf } from '../../pdfExport';
-import { startPresent } from './Present';
+import { startPresent, startPresenter } from './Present';
 import { PptxExportDialog } from './PptxExportDialog';
 
 const SHAPES = ['rect', 'rounded', 'ellipse', 'diamond', 'arrow-right', 'arrow-left', 'arrow-up', 'arrow-down', 'line'] as const;
@@ -107,6 +107,8 @@ export function SlidesTopBar() {
           <MenuItem label={t('slides.toolbar.presentFromStart')} onSelect={() => (setMenu(null), startPresent(0))} />
           <MenuItem label={t('slides.toolbar.presentFromCurrent')} onSelect={() => (setMenu(null), startPresent(null))} />
           <MenuItem label={t('slides.toolbar.presentWithNotes')} onSelect={() => (setMenu(null), startPresent(null, true))} />
+          <hr />
+          <MenuItem label={t('slides.toolbar.presentPresenter')} onSelect={() => (setMenu(null), startPresenter(null))} />
         </Menu>
       )}
     </TopBar>
