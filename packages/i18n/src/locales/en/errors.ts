@@ -41,6 +41,8 @@ export default {
   badNamespace: 'Not a valid namespace',
   notCanvasOrDeck: 'Not a canvas, a slide deck or a doc',
   pptxIntoSlides: 'A PowerPoint appends only to a slide deck',
+  motionFromSlides: 'A motion piece can be made only from a slide deck',
+  motionNoSlides: 'This deck has no slides to convert',
   linkSelf: 'A project cannot link a page of itself',
   linkNotTaken: 'A {{into}} cannot take a page from a {{from}}',
   linkNoPage: '{{name}} has no page {{page}}',

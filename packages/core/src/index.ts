@@ -56,3 +56,4 @@ export * from './linkedPage';
 export * from './dashBundle';
 export * from './search';
 export * from './palette';
+export * from './deckToMotion';

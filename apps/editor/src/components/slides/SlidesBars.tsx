@@ -6,12 +6,13 @@ import { editDeck, useDeck } from '../../store';
 import { INSERTS, insertOnSlide, uploadImage, slidesImport } from './slides';
 import { Menu, MenuItem } from '../Menu';
 import { TopBar, ProjectTitle, BarButton } from '../TopBar';
-import { Caret, Picture, Presentation, Shapes, TextT } from '../icons';
+import { Caret, Film, Picture, Presentation, Shapes, TextT } from '../icons';
 import { slidesExportItems } from './exportDeck';
 import { FileMenu } from '../FileMenu';
 import { useDirectPdf } from '../../pdfExport';
 import { startPresent, startPresenter } from './Present';
 import { PptxExportDialog } from './PptxExportDialog';
+import { ConvertToMotionDialog } from './ConvertToMotion';
 
 const SHAPES = ['rect', 'rounded', 'ellipse', 'diamond', 'arrow-right', 'arrow-left', 'arrow-up', 'arrow-down', 'line'] as const;
 
@@ -82,13 +83,14 @@ export function SlidesTopBar() {
   const deck = useDeck();
   const direct = useDirectPdf();
   const [menu, setMenu] = useState<null | 'play'>(null);
+  const [converting, setConverting] = useState(false);
   const playBtn = useRef<HTMLButtonElement>(null);
   const { t } = useTranslation();
   const at = (b: HTMLElement | null) => {
     const r = b?.getBoundingClientRect();
     return { x: r?.right ?? 0, y: (r?.bottom ?? 0) + 8, align: 'right' as const };
   };
-  return (
+  const bar = (
     <TopBar
       title={
         <ProjectTitle
@@ -100,6 +102,7 @@ export function SlidesTopBar() {
       }
     >
       <BarButton btnRef={playBtn} icon={<Presentation />} label={t('slides.toolbar.present')} menu on={menu === 'play'} onClick={() => setMenu('play')} />
+      <BarButton icon={<Film />} label={t('slides.convert.button')} title={t('slides.convert.buttonHint')} onClick={() => setConverting(true)} data-convert-motion="" />
       <FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={slidesExportItems(direct)} />
       <PptxExportDialog />
       {menu === 'play' && (
@@ -112,5 +115,12 @@ export function SlidesTopBar() {
         </Menu>
       )}
     </TopBar>
+  );
+  // the dialog is drawn on the body, so it goes beside the bar rather than inside it
+  return (
+    <>
+      {bar}
+      {converting && <ConvertToMotionDialog onClose={() => setConverting(false)} />}
+    </>
   );
 }
