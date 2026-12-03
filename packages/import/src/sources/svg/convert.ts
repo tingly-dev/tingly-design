@@ -1,4 +1,5 @@
 import type { SvgConversion, XElement, XNode } from '../../model';
+import { xMarkup } from './serialize';
 
 /**
  * An SVG drawing → canvas elements: absolute-positioned divs and small inline
@@ -278,20 +279,89 @@ function byId(doc: Document, id: string): Element | null {
   return doc.getElementById(id) ?? Array.from(doc.getElementsByTagName('*')).find((e) => e.getAttribute('id') === id) ?? null;
 }
 
-function stopsOf(grad: Element, depth = 0): string[] {
+function stopElements(grad: Element, depth = 0): Element[] {
   const own = Array.from(grad.children).filter((c) => c.localName === 'stop');
   if (!own.length && depth < 4) {
     const href = (attr(grad, 'href') ?? hrefOf(grad))?.replace(/^#/, '');
     const base = href ? grad.ownerDocument?.getElementById(href) : null;
-    if (base) return stopsOf(base, depth + 1);
+    if (base) return stopElements(base, depth + 1);
   }
-  return own.map((s) => {
+  return own;
+}
+
+function stopsOf(grad: Element, depth = 0): string[] {
+  const spec = stopSpecs(grad, depth);
+  if (!spec) return plainStops(grad, depth);
+  return linearStops(spec) ?? spec.map((s) => `${withOpacity(`#${s.rgb.map(hex2of).join('')}`, s.a)} ${num(s.p * 100)}%`);
+}
+
+function plainStops(grad: Element, depth = 0): string[] {
+  return stopElements(grad, depth).map((s) => {
     const off = (attr(s, 'offset') ?? '0').trim();
     const p = off.endsWith('%') ? parseFloat(off) / 100 : parseFloat(off);
     const color = attr(s, 'stop-color') ?? 'black';
-    const op = opacityOf(attr(s, 'stop-opacity') ?? undefined);
-    return `${withOpacity(color, op)} ${num(Math.min(1, Math.max(0, p)) * 100)}%`;
+    return `${withOpacity(color, opacityOf(attr(s, 'stop-opacity') ?? undefined))} ${num(Math.min(1, Math.max(0, p)) * 100)}%`;
   });
+}
+
+interface StopSpec {
+  p: number;
+  rgb: [number, number, number];
+  a: number;
+}
+
+const hex2of = (n: number): string => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, '0');
+
+function stopSpecs(grad: Element, depth = 0): StopSpec[] | null {
+  const out: StopSpec[] = [];
+  for (const s of stopElements(grad, depth)) {
+    const off = (attr(s, 'offset') ?? '0').trim();
+    const p = off.endsWith('%') ? parseFloat(off) / 100 : parseFloat(off);
+    const color = attr(s, 'stop-color') ?? 'black';
+    const rgb = parseColor(color);
+    if (!rgb) return null; // a named colour we do not parse: use the stops as written
+    const a = colorAlpha(color) * opacityOf(attr(s, 'stop-opacity') ?? undefined);
+    out.push({ p: Math.min(1, Math.max(0, Number.isFinite(p) ? p : 0)), rgb, a: Math.min(1, Math.max(0, a)) });
+  }
+  return out;
+}
+
+const toLinear = (v: number): number => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const fromLinear = (v: number): number => {
+  const c = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055;
+  return c * 255;
+};
+
+/**
+ * SVG gradients interpolate in linearRGB by default; CSS interpolates in
+ * sRGB. Sampling the linear ramp at its midpoints and writing those as sRGB
+ * stops makes the CSS gradient follow the SVG one closely.
+ */
+function linearStops(spec: StopSpec[]): string[] | null {
+  if (spec.length < 2) return null;
+  const sorted = [...spec].sort((a, b) => a.p - b.p);
+  const out: string[] = [];
+  const push = (p: number, rgb: [number, number, number], a: number) => {
+    const color = a >= 0.999 ? `#${rgb.map(hex2of).join('')}` : `rgba(${rgb.map((n) => Math.round(n)).join(',')},${num(a)})`;
+    const at = `${num(Math.min(1, Math.max(0, p)) * 100)}%`;
+    if (out.length && out[out.length - 1].endsWith(` ${at}`)) out[out.length - 1] = `${color} ${at}`;
+    else out.push(`${color} ${at}`);
+  };
+  for (let i = 0; i < sorted.length; i++) {
+    const a = sorted[i];
+    push(a.p, a.rgb, a.a);
+    const b = sorted[i + 1];
+    if (!b) break;
+    const linA = a.rgb.map(toLinear), linB = b.rgb.map(toLinear);
+    for (const t of [0.25, 0.5, 0.75]) {
+      const rgb = linA.map((v, k) => fromLinear(v + (linB[k] - v) * t)) as [number, number, number];
+      push(a.p + (b.p - a.p) * t, rgb, a.a + (b.a - a.a) * t);
+    }
+  }
+  return out;
 }
 const hrefOf = (el: Element): string | null => el.getAttributeNS?.(XLINK_NS, 'href') ?? el.getAttribute('xlink:href') ?? null;
 
@@ -311,6 +381,11 @@ function gradientCss(url: string, box: Box | null, doc: Document): string | null
   const g = byId(doc, id);
   if (!g || (g.localName !== 'linearGradient' && g.localName !== 'radialGradient')) return null;
   const stops = stopsOf(g);
+  return stops.length ? gradientFromStops(g, box, stops) : null;
+}
+
+/** A linear/radial gradient for a box from stop strings already in CSS form. */
+function gradientFromStops(g: Element, box: Box | null, stops: string[]): string | null {
   if (!stops.length) return null;
   const units = attr(g, 'gradientUnits') ?? 'objectBoundingBox';
   const rel = (v: string | null, origin: number, size: number, def: number): number => {
@@ -321,7 +396,18 @@ function gradientCss(url: string, box: Box | null, doc: Document): string | null
   if (g.localName === 'radialGradient') {
     const cx = rel(attr(g, 'cx'), box?.x ?? 0, box?.w ?? 1, 0.5);
     const cy = rel(attr(g, 'cy'), box?.y ?? 0, box?.h ?? 1, 0.5);
-    return `radial-gradient(circle at ${num(cx * 100)}% ${num(cy * 100)}%, ${stops.join(', ')})`;
+    // SVG's circle in a normalised box maps to an ellipse in px; CSS percentages are per axis
+    let rx = 50, ry = 50;
+    if (units === 'userSpaceOnUse' && box) {
+      const r = frac(attr(g, 'r'), 0.5 * Math.min(box.w, box.h));
+      rx = (r / (box.w || 1)) * 100;
+      ry = (r / (box.h || 1)) * 100;
+    } else {
+      const r = frac(attr(g, 'r'), 0.5) * 100;
+      rx = r;
+      ry = r;
+    }
+    return `radial-gradient(ellipse ${num(rx)}% ${num(ry)}% at ${num(cx * 100)}% ${num(cy * 100)}%, ${stops.join(', ')})`;
   }
   const x1 = rel(attr(g, 'x1'), box?.x ?? 0, box?.w ?? 1, 0);
   const y1 = rel(attr(g, 'y1'), box?.y ?? 0, box?.h ?? 1, 0);
@@ -333,18 +419,398 @@ function gradientCss(url: string, box: Box | null, doc: Document): string | null
   return `linear-gradient(${num(angle)}deg, ${stops.join(', ')})`;
 }
 
-function paint(value: string | undefined, opacity: string | undefined, box: Box | null, doc: Document): string {
-  const v = value?.trim() || '#000000';
+/** A paint value with `currentColor` resolved against the inherited `color`. */
+function resolvePaint(v: string | undefined, st: Style): string | undefined {
+  if (v && v.trim().toLowerCase() === 'currentcolor') return st.color?.trim() || '#000000';
+  return v;
+}
+
+function paint(value: string | undefined, opacity: string | undefined, box: Box | null, doc: Document, st?: Style): string {
+  const v = (st ? resolvePaint(value, st) : value)?.trim() || '#000000';
   if (v === 'none' || v === 'transparent') return 'transparent';
   if (v.startsWith('url(')) return gradientCss(v, box, doc) ?? 'transparent';
   return withOpacity(v, opacityOf(opacity));
 }
 
 function strokePaint(st: Style): string | null {
-  const v = st.stroke?.trim();
+  const v = resolvePaint(st.stroke, st)?.trim();
   if (isNone(v)) return null;
   if (v!.startsWith('url(')) return null; // gradient strokes stay in the vector fallback
   return withOpacity(v!, opacityOf(st['stroke-opacity']));
+}
+
+// ---------------------------------------------------------------- css feature mapping
+
+/** The uniform scale (and rotation) of a matrix, or null when it also skews / scales unevenly. */
+function similarity(m: Mat): { s: number; angle: number } | null {
+  const l1 = Math.hypot(m.a, m.b), l2 = Math.hypot(m.c, m.d);
+  if (Math.abs(l1 - l2) > 1e-6 * Math.max(1, l1)) return null;
+  if (Math.abs(m.a * m.c + m.b * m.d) > 1e-6 * Math.max(1, l1 * l1)) return null;
+  return { s: l1, angle: (Math.atan2(m.b, m.a) * 180) / Math.PI };
+}
+
+const KAPPA = 0.5522847498307936;
+
+function rectPath(b: Box, rx: number, ry: number): string {
+  const { x, y, w, h } = b;
+  if (rx <= 0 && ry <= 0) return `M ${num(x)} ${num(y)} H ${num(x + w)} V ${num(y + h)} H ${num(x)} Z`;
+  const ax = Math.min(rx, w / 2), ay = Math.min(ry, h / 2), kx = KAPPA * ax, ky = KAPPA * ay;
+  return (
+    `M ${num(x + ax)} ${num(y)} H ${num(x + w - ax)} C ${num(x + w - ax + kx)} ${num(y)} ${num(x + w)} ${num(y + ay - ky)} ${num(x + w)} ${num(y + ay)}` +
+    ` V ${num(y + h - ay)} C ${num(x + w)} ${num(y + h - ay + ky)} ${num(x + w - ax + kx)} ${num(y + h)} ${num(x + w - ax)} ${num(y + h)}` +
+    ` H ${num(x + ax)} C ${num(x + ax - kx)} ${num(y + h)} ${num(x)} ${num(y + h - ay + ky)} ${num(x)} ${num(y + h - ay)}` +
+    ` V ${num(y + ay)} C ${num(x)} ${num(y + ay - ky)} ${num(x + ax - kx)} ${num(y)} ${num(x + ax)} ${num(y)} Z`
+  );
+}
+
+function ellipsePath(b: Box): string {
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, rx = b.w / 2, ry = b.h / 2;
+  const kx = KAPPA * rx, ky = KAPPA * ry;
+  return (
+    `M ${num(cx)} ${num(cy - ry)}` +
+    ` C ${num(cx + kx)} ${num(cy - ry)} ${num(cx + rx)} ${num(cy - ky)} ${num(cx + rx)} ${num(cy)}` +
+    ` C ${num(cx + rx)} ${num(cy + ky)} ${num(cx + kx)} ${num(cy + ry)} ${num(cx)} ${num(cy + ry)}` +
+    ` C ${num(cx - kx)} ${num(cy + ry)} ${num(cx - rx)} ${num(cy + ky)} ${num(cx - rx)} ${num(cy)}` +
+    ` C ${num(cx - rx)} ${num(cy - ky)} ${num(cx - kx)} ${num(cy - ry)} ${num(cx)} ${num(cy - ry)} Z`
+  );
+}
+
+function pointsPath(points: number[], close: boolean): string | null {
+  if (points.length < 4) return null;
+  let d = `M ${num(points[0])} ${num(points[1])}`;
+  for (let i = 2; i + 1 < points.length; i += 2) d += ` L ${num(points[i])} ${num(points[i + 1])}`;
+  return close ? `${d} Z` : d;
+}
+
+/** A clip-path shape as path data in its own user coordinates, or null when it is not one we read. */
+function shapePathData(el: Element): string | null {
+  const tag = el.localName;
+  if (tag === 'rect') {
+    const b = { x: numAttr(el, 'x'), y: numAttr(el, 'y'), w: numAttr(el, 'width'), h: numAttr(el, 'height') };
+    if (b.w <= 0 || b.h <= 0) return null;
+    const rx = numAttr(el, 'rx', 0, numAttr(el, 'ry')), ry = numAttr(el, 'ry', 0, rx);
+    return rectPath(b, rx, ry);
+  }
+  if (tag === 'circle' || tag === 'ellipse') {
+    const b = userBox(el);
+    return b && b.w > 0 && b.h > 0 ? ellipsePath(b) : null;
+  }
+  if (tag === 'polygon' || tag === 'polyline') {
+    const n = (attr(el, 'points') ?? '').trim().split(/[\s,]+/).map(Number).filter(Number.isFinite);
+    return pointsPath(n, tag === 'polygon');
+  }
+  if (tag === 'path') return (attr(el, 'd') ?? '').trim() || null;
+  return null;
+}
+
+/**
+ * Path data under an affine transform. Commands that name points are traced in
+ * their own coordinates and each absolute point is mapped; arcs keep their
+ * radii and rotation only under a similarity (scale + rotate + translate).
+ */
+function transformPath(d: string, m: Mat): string | null {
+  const tokens = d.match(/[a-zA-Z]|-?[0-9.]+(?:e[-+]?\d+)?/g) ?? [];
+  if (!tokens.length) return null;
+  const sim = similarity(m);
+  const out: string[] = [];
+  let i = 0, cmd = '', x = 0, y = 0, sx = 0, sy = 0;
+  const read = (): number => {
+    const v = Number(tokens[i++]);
+    return Number.isFinite(v) ? v : NaN;
+  };
+  const at = (px: number, py: number): [number, number] => [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f];
+  while (i < tokens.length) {
+    if (/^[a-zA-Z]$/.test(tokens[i])) cmd = tokens[i++];
+    else if (!cmd) return null;
+    const c = cmd, C = c.toUpperCase(), rel = C !== 'Z' && c === c.toLowerCase();
+    if (C === 'Z') {
+      out.push(c);
+      x = sx;
+      y = sy;
+      cmd = '';
+      continue;
+    }
+    if (C === 'M' || C === 'L' || C === 'T') {
+      const nx = read(), ny = read();
+      if (!Number.isFinite(nx) || !Number.isFinite(ny)) return null;
+      const px = rel ? x + nx : nx, py = rel ? y + ny : ny;
+      const [tx, ty] = at(px, py);
+      out.push(`${c} ${num(tx)} ${num(ty)}`);
+      x = px;
+      y = py;
+      if (C === 'M') {
+        sx = x;
+        sy = y;
+        cmd = rel ? 'l' : 'L';
+      }
+    } else if (C === 'H' || C === 'V') {
+      const v = read();
+      if (!Number.isFinite(v)) return null;
+      const px = C === 'H' ? (rel ? x + v : v) : x, py = C === 'V' ? (rel ? y + v : v) : y;
+      const [tx, ty] = at(px, py);
+      out.push(`L ${num(tx)} ${num(ty)}`);
+      x = px;
+      y = py;
+    } else if (C === 'C') {
+      const p: number[] = [];
+      for (let k = 0; k < 6; k++) p.push(read());
+      if (p.some((n) => !Number.isFinite(n))) return null;
+      const pts = [0, 2, 4].map((k) => at(rel ? x + p[k] : p[k], rel ? y + p[k + 1] : p[k + 1]));
+      out.push(`${c} ${pts.map(([tx, ty]) => `${num(tx)} ${num(ty)}`).join(' ')}`);
+      x = rel ? x + p[4] : p[4];
+      y = rel ? y + p[5] : p[5];
+    } else if (C === 'S' || C === 'Q') {
+      const p: number[] = [];
+      for (let k = 0; k < 4; k++) p.push(read());
+      if (p.some((n) => !Number.isFinite(n))) return null;
+      const pts = [0, 2].map((k) => at(rel ? x + p[k] : p[k], rel ? y + p[k + 1] : p[k + 1]));
+      out.push(`${c} ${pts.map(([tx, ty]) => `${num(tx)} ${num(ty)}`).join(' ')}`);
+      x = rel ? x + p[2] : p[2];
+      y = rel ? y + p[3] : p[3];
+    } else if (C === 'A') {
+      if (!sim) return null;
+      const rx = read(), ry = read(), rot = read(), laf = read(), sf = read(), ex0 = read(), ey0 = read();
+      if ([rx, ry, rot, laf, sf, ex0, ey0].some((n) => !Number.isFinite(n))) return null;
+      const px = rel ? x + ex0 : ex0, py = rel ? y + ey0 : ey0;
+      const [tx, ty] = at(px, py);
+      out.push(`${c} ${num(rx * sim.s)} ${num(ry * sim.s)} ${num(rot + sim.angle)} ${laf} ${sf} ${num(tx)} ${num(ty)}`);
+      x = px;
+      y = py;
+    } else return null;
+  }
+  return out.join(' ');
+}
+
+interface ClipCss {
+  /** `clip-path: …;`, absent when the element has no clip */
+  css?: string;
+  bad?: boolean;
+}
+
+/**
+ * A clip path as a CSS `path()` in the element's own local px: `toLocal`
+ * maps the clipped shape's user coordinates to that box, and `unitBox` is
+ * the element's user-space box for `clipPathUnits="objectBoundingBox"`.
+ */
+function clipPathCss(el: Element, st: Style, ctx: Ctx, toLocal: Mat, unitBox: Box | null): ClipCss {
+  const raw = st['clip-path'];
+  if (!raw || raw.trim() === 'none') return {};
+  const id = /^url\(\s*['"]?#([^'")\s]+)['"]?\s*\)$/.exec(raw.trim())?.[1];
+  if (!id) return { bad: true };
+  const cp = byId(ctx.doc, id);
+  if (!cp || cp.localName !== 'clipPath') return { bad: true };
+  const shapes = Array.from(cp.children).filter((c) => c.localName !== 'title' && c.localName !== 'desc');
+  if (!shapes.length || shapes.length > 8) return { bad: true };
+  const units = attr(cp, 'clipPathUnits') ?? 'userSpaceOnUse';
+  const cpT = parseTransform(attr(cp, 'transform'));
+  const parts: string[] = [];
+  for (const shape of shapes) {
+    const d = shapePathData(shape);
+    if (!d) return { bad: true };
+    const shapeT = mul(cpT, parseTransform(attr(shape, 'transform')));
+    let mm: Mat;
+    if (units === 'objectBoundingBox') {
+      if (!unitBox || unitBox.w <= 0 || unitBox.h <= 0) return { bad: true };
+      mm = mul(toLocal, mul(shapeT, { a: unitBox.w, b: 0, c: 0, d: unitBox.h, e: unitBox.x, f: unitBox.y }));
+    } else mm = mul(toLocal, shapeT);
+    const t = transformPath(d, mm);
+    if (!t) return { bad: true };
+    parts.push(t);
+  }
+  ctx.mapped.clipPath = (ctx.mapped.clipPath ?? 0) + 1;
+  return { css: `clip-path:path("${parts.join(' ')}")` };
+}
+
+interface MaskCss {
+  css?: string[];
+  /** the mask paints the element fully visible, so it can be dropped */
+  none?: boolean;
+  bad?: boolean;
+}
+
+const MASK_EPS = 0.5;
+const covers = (b: Box, u: Box) => b.x <= u.x + MASK_EPS && b.y <= u.y + MASK_EPS && b.x + b.w >= u.x + u.w - MASK_EPS && b.y + b.h >= u.y + u.h - MASK_EPS;
+
+/** A colour's alpha, from rgba()/#rrggbbaa; 1 when it says nothing. */
+function colorAlpha(c: string): number {
+  const s = c.trim();
+  const rgba = /^rgba\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*([\d.]+)\s*\)$/i.exec(s);
+  if (rgba) return Math.min(1, Math.max(0, parseFloat(rgba[1])));
+  const hex = /^#([0-9a-f]{4}|[0-9a-f]{8})$/i.exec(s);
+  if (hex) return parseInt(hex[1].length === 4 ? hex[1].slice(3) + hex[1].slice(3) : hex[1].slice(6, 8), 16) / 255;
+  return 1;
+}
+
+const luminance = (c: string): number => {
+  const rgb = parseColor(c);
+  if (!rgb) return 1; // a named or unsupported colour: assume white, the common mask background
+  return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+};
+
+/** A mask's coverage (0–1) from a colour: luminance by default, alpha for mask-type="alpha". */
+function maskCoverage(color: string, opacity: number, type: string): number {
+  const a = colorAlpha(color) * opacity;
+  return Math.min(1, Math.max(0, (type === 'alpha' ? 1 : luminance(color)) * a));
+}
+
+function maskCss(st: Style, ctx: Ctx, unitBox: Box | null): MaskCss {
+  const raw = st.mask;
+  if (!raw || raw.trim() === 'none') return {};
+  const id = /^url\(\s*['"]?#([^'")\s]+)['"]?\s*\)$/.exec(raw.trim())?.[1];
+  if (!id) return { bad: true };
+  const mask = byId(ctx.doc, id);
+  if (!mask || mask.localName !== 'mask') return { bad: true };
+  const type = (attr(mask, 'mask-type') ?? 'luminance').toLowerCase();
+  const contentUnits = attr(mask, 'maskContentUnits') ?? 'userSpaceOnUse';
+  const kids = Array.from(mask.children).filter((c) => c.localName !== 'title' && c.localName !== 'desc');
+  if (kids.length !== 1) return { bad: true };
+  const cover = kids[0];
+  const cst = styleOf(cover, {}, ctx.rules);
+  let userCover: Box | null = null;
+  if (cover.localName === 'rect' || cover.localName === 'image') {
+    const b = userBox(cover);
+    if (b) {
+      if (contentUnits === 'objectBoundingBox' && unitBox) userCover = { x: unitBox.x + b.x * unitBox.w, y: unitBox.y + b.y * unitBox.h, w: b.w * unitBox.w, h: b.h * unitBox.h };
+      else userCover = b;
+      if (unitBox && !covers(userCover, unitBox)) return { bad: true };
+    }
+  } else return { bad: true };
+
+  if (cover.localName === 'image') {
+    const href = (attr(cover, 'href') ?? hrefOf(cover))?.trim();
+    if (!href) return { bad: true };
+    const image = `url("${href}")`;
+    return { css: [`-webkit-mask-image:${image}`, `mask-image:${image}`, 'mask-size:100% 100%', '-webkit-mask-size:100% 100%', 'mask-repeat:no-repeat', '-webkit-mask-repeat:no-repeat'] };
+  }
+  const fill = cst.fill?.trim();
+  if (!fill) return { bad: true };
+  if (fill.startsWith('url(')) {
+    const g = byId(ctx.doc, /^url\(\s*['"]?#([^'")\s]+)/.exec(fill)?.[1] ?? '');
+    if (!g || (g.localName !== 'linearGradient' && g.localName !== 'radialGradient')) return { bad: true };
+    const op = opacityOf(cst['fill-opacity']);
+    const stops = stopElements(g).map((s) => {
+      const off = (attr(s, 'offset') ?? '0').trim();
+      const p = off.endsWith('%') ? parseFloat(off) / 100 : parseFloat(off);
+      const color = attr(s, 'stop-color') ?? 'black';
+      const a = maskCoverage(color, opacityOf(attr(s, 'stop-opacity') ?? undefined) * op, type);
+      return `rgba(0,0,0,${num(a)}) ${num(Math.min(1, Math.max(0, p)) * 100)}%`;
+    });
+    if (!stops.length) return { bad: true };
+    const grad = gradientFromStops(g, unitBox, stops);
+    if (!grad) return { bad: true };
+    return { css: [`-webkit-mask-image:${grad}`, `mask-image:${grad}`, 'mask-size:100% 100%', '-webkit-mask-size:100% 100%', 'mask-repeat:no-repeat', '-webkit-mask-repeat:no-repeat'] };
+  }
+  const a = maskCoverage(fill, opacityOf(cst['fill-opacity']), type);
+  if (a >= 0.999) return { none: true };
+  const grad = `linear-gradient(rgba(0,0,0,${num(a)}), rgba(0,0,0,${num(a)}))`;
+  return { css: [`-webkit-mask-image:${grad}`, `mask-image:${grad}`, 'mask-size:100% 100%', '-webkit-mask-size:100% 100%', 'mask-repeat:no-repeat', '-webkit-mask-repeat:no-repeat'] };
+}
+
+interface FilterCss {
+  css?: string;
+  bad?: boolean;
+}
+
+function filterCss(st: Style, ctx: Ctx, scale: number): FilterCss {
+  const raw = st.filter;
+  if (!raw || raw.trim() === 'none') return {};
+  const id = /^url\(\s*['"]?#([^'")\s]+)['"]?\s*\)$/.exec(raw.trim())?.[1];
+  if (!id) return { bad: true };
+  const filter = byId(ctx.doc, id);
+  if (!filter || filter.localName !== 'filter') return { bad: true };
+  const prims = Array.from(filter.children).filter((c) => c.localName !== 'title' && c.localName !== 'desc');
+  const out: string[] = [];
+  for (const p of prims) {
+    if (p.localName === 'feGaussianBlur') {
+      const sd = (attr(p, 'stdDeviation') ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+      if (!sd.length || sd.some((n) => !Number.isFinite(n) || n < 0)) return { bad: true };
+      if (sd.length > 1 && Math.abs(sd[0] - sd[1]) > 1e-6) return { bad: true };
+      if (sd[0] > 0) out.push(`blur(${num(sd[0] * scale)}px)`);
+    } else if (p.localName === 'feDropShadow') {
+      const dx = numAttr(p, 'dx') * scale, dy = numAttr(p, 'dy') * scale, blur = numAttr(p, 'stdDeviation') * scale;
+      const color = withOpacity(attr(p, 'flood-color') ?? '#000000', opacityOf(attr(p, 'flood-opacity') ?? undefined));
+      out.push(`drop-shadow(${num(dx)}px ${num(dy)}px ${num(blur)}px ${color})`);
+    } else return { bad: true };
+  }
+  return out.length ? { css: `filter:${out.join(' ')}` } : {};
+}
+
+interface PatternCss {
+  image?: string;
+  size?: string;
+  position?: string;
+  bad?: boolean;
+}
+
+function patternCss(url: string, ctx: Ctx, unitBox: Box | null, scale: number): PatternCss {
+  const id = /^url\(\s*['"]?#([^'")\s]+)/.exec(url.trim())?.[1];
+  if (!id) return { bad: true };
+  const pattern = byId(ctx.doc, id);
+  if (!pattern || pattern.localName !== 'pattern') return { bad: true };
+  if (attr(pattern, 'patternTransform')) return { bad: true }; // a skewed tile cannot be a CSS background
+  let source = pattern;
+  if (!Array.from(source.children).some((c) => c.localName !== 'title' && c.localName !== 'desc')) {
+    const href = (attr(pattern, 'href') ?? hrefOf(pattern))?.replace(/^#/, '');
+    const base = href ? byId(ctx.doc, href) : null;
+    if (base && base.localName === 'pattern' && !attr(base, 'patternTransform')) source = base;
+  }
+  const units = attr(source, 'patternUnits') ?? 'objectBoundingBox';
+  const contentUnits = attr(source, 'patternContentUnits') ?? 'userSpaceOnUse';
+  const rawW = numAttr(source, 'width'), rawH = numAttr(source, 'height');
+  const tw = units === 'objectBoundingBox' && unitBox ? rawW * unitBox.w : rawW;
+  const th = units === 'objectBoundingBox' && unitBox ? rawH * unitBox.h : rawH;
+  if (!(tw > 0) || !(th > 0) || tw > 10000 || th > 10000) return { bad: true };
+  const ox = units === 'objectBoundingBox' && unitBox ? unitBox.x + numAttr(source, 'x') * unitBox.w : numAttr(source, 'x');
+  const oy = units === 'objectBoundingBox' && unitBox ? unitBox.y + numAttr(source, 'y') * unitBox.h : numAttr(source, 'y');
+  const kids = Array.from(source.children).filter((c) => !['title', 'desc', 'style'].includes(c.localName));
+  if (!kids.length) return { bad: true };
+  const styles = Array.from(ctx.doc.getElementsByTagNameNS(SVG_NS, 'style')).map((s) => xMarkup({ kind: 'el', tag: 'style', ns: 'svg', attrs: [], style: '', children: [{ kind: 'text', text: s.textContent ?? '' }], box: boxOf(0) }));
+  const defs = referencedDefs(source, ctx.doc).map((d) => copyDom(d)).filter((x): x is XElement => !!x).map(xMarkup);
+  const vw = contentUnits === 'objectBoundingBox' ? 1 : tw, vh = contentUnits === 'objectBoundingBox' ? 1 : th;
+  const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="${num(tw)}" height="${num(th)}" viewBox="0 0 ${num(vw)} ${num(vh)}">${styles.join('')}${defs.length ? `<defs>${defs.join('')}</defs>` : ''}${kids.map((k) => xMarkup(copyDom(k) as XElement)).join('')}</svg>`;
+  if (tile.length > 120_000) return { bad: true };
+  const dx = unitBox ? (ox - unitBox.x) * scale : 0, dy = unitBox ? (oy - unitBox.y) * scale : 0;
+  return { image: `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(tile)}")`, size: `${num(tw * scale)}px ${num(th * scale)}px`, position: `${num(dx)}px ${num(dy)}px` };
+}
+
+interface Features {
+  css: string[];
+  unsupported?: string;
+}
+
+/**
+ * The CSS properties that replace an SVG feature on a div: a filter, a mask
+ * and (for a box) a pattern fill. Anything CSS cannot hold is named.
+ * `fillMode` says what a pattern fill means here: a box paints it as its
+ * background, text cannot hold one, and a group leaves it to its children.
+ */
+function features(st: Style, ctx: Ctx, unitBox: Box | null, scale: number, fillMode: 'background' | 'flag' | 'ignore'): Features {
+  const css: string[] = [];
+  if (st['marker-start'] || st['marker-mid'] || st['marker-end']) return { css, unsupported: 'marker' };
+  const stroke = resolvePaint(st.stroke, st)?.trim();
+  if (stroke?.startsWith('url(')) return { css, unsupported: 'paint' };
+  const filter = filterCss(st, ctx, scale);
+  if (filter.bad) return { css, unsupported: 'filter' };
+  if (filter.css) { css.push(filter.css); ctx.mapped.filter = (ctx.mapped.filter ?? 0) + 1; }
+  const mask = maskCss(st, ctx, unitBox);
+  if (mask.bad) return { css, unsupported: 'mask' };
+  if (mask.css) { css.push(...mask.css); ctx.mapped.mask = (ctx.mapped.mask ?? 0) + 1; }
+  const fill = resolvePaint(st.fill, st)?.trim();
+  if (fill?.startsWith('url(') && patternFill(fill, ctx)) {
+    if (fillMode === 'flag') return { css, unsupported: 'pattern' };
+    if (fillMode === 'background') {
+      const pat = patternCss(fill, ctx, unitBox, scale);
+      if (pat.bad) return { css, unsupported: 'pattern' };
+      css.push(`background-image:${pat.image}`, 'background-repeat:repeat', `background-size:${pat.size}`, `background-position:${pat.position}`);
+      ctx.mapped.pattern = (ctx.mapped.pattern ?? 0) + 1;
+    }
+  }
+  return { css, unsupported: undefined };
+}
+
+function patternFill(url: string, ctx: Ctx): boolean {
+  const id = /^url\(\s*['"]?#([^'")\s]+)/.exec(url.trim())?.[1];
+  return !!id && byId(ctx.doc, id)?.localName === 'pattern';
 }
 
 // ---------------------------------------------------------------- geometry
@@ -511,13 +977,28 @@ interface Ctx {
   images: number;
   vectors: number;
   unsupported: Map<string, number>;
+  /** a few fallback elements named for the report, so people can find them on the canvas */
+  items: string[];
+  /** SVG features replaced by CSS, by name, and how often */
+  mapped: Record<string, number>;
+  /** elements being expanded by <use>, so a cycle stops */
+  uses: Set<Element>;
   fonts: Set<string>;
   rules: CssRule[];
   doc: Document;
 }
 
-function bad(ctx: Ctx, reason: string): void {
+function bad(ctx: Ctx, reason: string, el?: Element): void {
   ctx.unsupported.set(reason, (ctx.unsupported.get(reason) ?? 0) + 1);
+  if (el && ctx.items.length < 12) {
+    const id = el.getAttribute('id');
+    const label = el.getAttribute('aria-label') || el.getAttribute('data-name');
+    // a group usually has no name: its place on the drawing is what finds it
+    const at = !id && !label && (el.localName === 'g' || el.localName === 'svg') ? bbox(el, IDENT) : null;
+    const fallback = at ? `${el.localName} at ${Math.round(at.x)},${Math.round(at.y)}` : el.localName;
+    const line = `${reason}: ${id ? `#${id}` : label || fallback}`;
+    if (!ctx.items.includes(line)) ctx.items.push(line);
+  }
 }
 
 const SKIP = new Set(['title', 'desc', 'metadata', 'defs', 'symbol', 'clipPath', 'mask', 'pattern', 'linearGradient', 'radialGradient', 'filter', 'stop', 'style', 'script', 'foreignObject']);
@@ -539,10 +1020,10 @@ function convertNode(el: Element, base: Mat, inherited: Style, ctx: Ctx, depth =
   if (tag === 'rect' || tag === 'circle' || tag === 'ellipse' || tag === 'line') return boxShape(el, m, st, ctx);
   if (tag === 'polyline' || tag === 'polygon' || tag === 'path') {
     ctx.count++; ctx.shapes++; ctx.vectors++;
-    return [vector(el, m, st, ctx)];
+    return [vector(el, m, st, ctx, 'path')];
   }
-  bad(ctx, tag);
-  return [vector(el, m, st, ctx)];
+  bad(ctx, tag, el);
+  return [vector(el, m, st, ctx, tag)];
 }
 
 function convertNodeChildren(el: Element, base: Mat, st: Style, ctx: Ctx, depth: number): XNode[] {
@@ -551,86 +1032,49 @@ function convertNodeChildren(el: Element, base: Mat, st: Style, ctx: Ctx, depth:
   return out;
 }
 
-function unsupportedForDiv(st: Style, ctx: Ctx): string | null {
-  if (st.filter && st.filter.trim() !== 'none') return 'filter';
-  if (st.mask && st.mask.trim() !== 'none') return 'mask';
-  if (st['marker-start'] || st['marker-mid'] || st['marker-end']) return 'marker';
-  if (st.stroke?.trim().startsWith('url(')) return 'paint';
-  if (patternFill(st.fill, ctx) || patternFill(st.stroke, ctx)) return 'pattern';
-  return null;
-}
-
-function patternFill(url: string | undefined, ctx: Ctx): boolean {
-  const id = url ? /^url\(\s*['"]?#([^'")\s]+)/.exec(url.trim())?.[1] : undefined;
-  return !!id && byId(ctx.doc, id)?.localName === 'pattern';
-}
-
 function group(el: Element, m: Mat, st: Style, ctx: Ctx, depth: number): XNode[] {
-  const unsupported = unsupportedForDiv(st, ctx);
-  if (unsupported) { ctx.vectors++; bad(ctx, unsupported); return [vector(el, m, st, ctx)]; }
-  const clip = clipRect(el, st, m, ctx);
-  if (clip === 'bad') { ctx.vectors++; bad(ctx, 'clipPath'); return [vector(el, m, st, ctx)]; }
-  const opacity = opacityOf(st.opacity);
-  const wrap = opacity < 1 || clip !== null;
-  if (!wrap) return convertNodeChildren(el, m, st, ctx, depth);
+  const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
+  const unit = bbox(el, IDENT);
+  const feat = features(st, ctx, unit, scale, 'ignore');
+  if (feat.unsupported) { ctx.vectors++; bad(ctx, feat.unsupported, el); return [vector(el, m, st, ctx, feat.unsupported)]; }
   const box = bbox(el, m) ?? { x: 0, y: 0, w: ctx.width, h: ctx.height };
+  const clip = clipPathCss(el, st, ctx, mul(tr(-box.x, -box.y), m), unit);
+  if (clip.bad) { ctx.vectors++; bad(ctx, 'clipPath', el); return [vector(el, m, st, ctx, 'clipPath')]; }
+  const opacity = opacityOf(st.opacity);
+  if (opacity >= 1 && !clip.css && !feat.css.length) return convertNodeChildren(el, m, st, ctx, depth);
   const css = [`position:absolute`, `left:${num(box.x)}px`, `top:${num(box.y)}px`, `width:${num(Math.max(0.01, box.w))}px`, `height:${num(Math.max(0.01, box.h))}px`];
   if (opacity < 1) css.push(`opacity:${num(opacity)}`);
-  if (clip) {
-    const inset = insetOf(box, clip, 1);
-    css.push(inset ? `clip-path:inset(${inset})` : 'overflow:hidden');
-  }
+  if (clip.css) css.push(clip.css);
+  css.push(...feat.css);
   const children = convertNodeChildren(el, mul(tr(-box.x, -box.y), m), st, ctx, depth);
   ctx.count++;
   return [{ kind: 'el', tag: 'div', ns: 'html', attrs: [], style: css.join(';') + ';', children, box: boxOf(0, 'block') }];
 }
 
-/** The clip rect in the current container's coordinates; null when the group has no clip. */
-function clipRect(el: Element, st: Style, m: Mat, ctx: Ctx): Box | 'bad' | null {
-  const raw = st['clip-path'];
-  if (!raw || raw.trim() === 'none') return null;
-  const id = /^url\(\s*['"]?#([^'")\s]+)/.exec(raw.trim())?.[1];
-  if (!id) return 'bad';
-  const cp = byId(ctx.doc, id);
-  if (!cp || cp.localName !== 'clipPath') return 'bad';
-  const shapes = Array.from(cp.children).filter((c) => c.localName !== 'title' && c.localName !== 'desc');
-  if (shapes.length !== 1 || shapes[0].localName !== 'rect') return 'bad';
-  const r = shapes[0];
-  const rm = mul(m, parseTransform(attr(r, 'transform')));
-  const box = { x: numAttr(r, 'x'), y: numAttr(r, 'y'), w: numAttr(r, 'width'), h: numAttr(r, 'height') };
-  const corners = [point(rm, box.x, box.y), point(rm, box.x + box.w, box.y), point(rm, box.x, box.y + box.h), point(rm, box.x + box.w, box.y + box.h)];
-  return bounds(corners.map((p) => p[0]), corners.map((p) => p[1]));
-}
-
-function insetOf(box: Box, clip: Box, scale: number): string | null {
-  const top = clip.y - box.y, left = clip.x - box.x;
-  const right = box.x + box.w - (clip.x + clip.w), bottom = box.y + box.h - (clip.y + clip.h);
-  if (clip.w <= 0 || clip.h <= 0) return '0 0 100% 100%';
-  const parts = [Math.max(0, top), Math.max(0, right), Math.max(0, bottom), Math.max(0, left)].map((v) => `${num(v * scale)}px`);
-  return parts.join(' ');
-}
-
 function boxShape(el: Element, m: Mat, st: Style, ctx: Ctx): XNode[] {
-  const unsupported = unsupportedForDiv(st, ctx);
-  if (unsupported) { ctx.shapes++; ctx.vectors++; bad(ctx, unsupported); return [vector(el, m, st, ctx)]; }
-  const clip = clipRect(el, st, m, ctx);
-  if (clip === 'bad') { ctx.shapes++; ctx.vectors++; bad(ctx, 'clipPath'); return [vector(el, m, st, ctx)]; }
   const own = userBox(el);
   if (!own) return [];
-  ctx.shapes++;
   const placed = place(own, m);
+  const scale = placed.axis ? placed.scale : 1;
+  const feat = features(st, ctx, own, scale, 'background');
+  if (feat.unsupported) { ctx.shapes++; ctx.vectors++; bad(ctx, feat.unsupported, el); return [vector(el, m, st, ctx, feat.unsupported)]; }
+  // axis placement: the div is already in px at the transformed position; otherwise its local space is the user's
+  const toLocal = placed.axis ? mul(m, tr(-own.x, -own.y)) : tr(-own.x, -own.y);
+  const clip = clipPathCss(el, st, ctx, toLocal, own);
+  if (clip.bad) { ctx.shapes++; ctx.vectors++; bad(ctx, 'clipPath', el); return [vector(el, m, st, ctx, 'clipPath')]; }
+  ctx.shapes++;
   const box = placed.box;
   const css = [placed.css];
-  const scale = placed.scale;
   const sw = numAttr(el, 'stroke-width', 0, 1);
   const stroke = strokePaint(st);
-  const bg = paint(st.fill, st['fill-opacity'], own, ctx.doc);
-  css.push(`background:${bg}`);
+  const fill = resolvePaint(st.fill, st)?.trim();
+  const pattern = !!fill && fill.startsWith('url(') && patternFill(fill, ctx);
+  css.push(pattern ? 'background-color:transparent' : `background:${paint(st.fill, st['fill-opacity'], own, ctx.doc, st)}`);
   const opacity = opacityOf(st.opacity);
   if (opacity < 1) css.push(`opacity:${num(opacity)}`);
 
   if (stroke && sw > 0) {
-    const width = sw * (placed.axis ? scale : 1);
+    const width = sw * scale;
     const dash = dashStyle(st['stroke-dasharray'], sw);
     css.push(`border:${num(width)}px ${dash} ${stroke}`);
     css.push('box-sizing:border-box');
@@ -642,8 +1086,10 @@ function boxShape(el: Element, m: Mat, st: Style, ctx: Ctx): XNode[] {
   if (el.localName === 'circle' || el.localName === 'ellipse') css.push('border-radius:50%');
   else if (el.localName === 'rect') {
     const rx = numAttr(el, 'rx', 0, numAttr(el, 'ry'));
-    if (rx > 0) css.push(`border-radius:${num(rx * (placed.axis ? scale : 1))}px`);
+    if (rx > 0) css.push(`border-radius:${num(rx * scale)}px`);
   }
+  if (clip.css) css.push(clip.css);
+  css.push(...feat.css);
   if (el.localName === 'line') {
     // a line is a thin rotated bar between its two transformed ends
     const x1 = numAttr(el, 'x1'), y1 = numAttr(el, 'y1'), x2 = numAttr(el, 'x2'), y2 = numAttr(el, 'y2');
@@ -656,10 +1102,6 @@ function boxShape(el: Element, m: Mat, st: Style, ctx: Ctx): XNode[] {
     kept.push(`background:${stroke ?? 'transparent'}`);
     kept.push(`transform:rotate(${num(angle)}deg)`, 'transform-origin:0 50%');
     return [div(kept, ctx)];
-  }
-  if (clip) {
-    const inset = insetOf(placed.box, clip, 1);
-    if (inset) css.push(`clip-path:inset(${inset})`);
   }
   return [div(css, ctx)];
 }
@@ -710,9 +1152,10 @@ function fontScaleOf(st: Style): number {
 }
 
 function text(el: Element, m: Mat, st: Style, ctx: Ctx, depth: number): XNode[] {
-  if (Array.from(el.getElementsByTagNameNS(SVG_NS, 'textPath')).length) { ctx.vectors++; bad(ctx, 'textPath'); return [vector(el, m, st, ctx)]; }
-  const unsupported = unsupportedForDiv(st, ctx);
-  if (unsupported) { ctx.vectors++; bad(ctx, unsupported); return [vector(el, m, st, ctx)]; }
+  if (Array.from(el.getElementsByTagNameNS(SVG_NS, 'textPath')).length) { ctx.vectors++; bad(ctx, 'textPath', el); return [vector(el, m, st, ctx, 'textPath')]; }
+  const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
+  const feat = features(st, ctx, null, scale, 'flag');
+  if (feat.unsupported) { ctx.vectors++; bad(ctx, feat.unsupported, el); return [vector(el, m, st, ctx, feat.unsupported)]; }
   const baseX = numAttr(el, 'x'), baseY = numAttr(el, 'y');
   const runs: Run[] = [];
   textRuns(el, st, baseX, baseY, ctx, runs);
@@ -733,12 +1176,12 @@ function text(el: Element, m: Mat, st: Style, ctx: Ctx, depth: number): XNode[] 
   const out: XNode[] = [];
   for (const [y, list] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
     const x = list[0]?.x ?? baseX;
-    out.push(textRow(el, m, st, ctx, x, y, size, list, depth));
+    out.push(textRow(el, m, st, ctx, x, y, size, list, depth, feat.css));
   }
   return out;
 }
 
-function textRow(el: Element, m: Mat, st: Style, ctx: Ctx, x: number, y: number, size: number, runs: Run[], _depth: number): XElement {
+function textRow(el: Element, m: Mat, st: Style, ctx: Ctx, x: number, y: number, size: number, runs: Run[], _depth: number, featureCss: string[]): XElement {
   const anchor = st['text-anchor'] ?? 'start';
   const dominant = st['dominant-baseline'] ?? '';
   const baseline = /middle|central/.test(dominant) ? 0.5 : /hanging/.test(dominant) ? 0 : 0.8;
@@ -757,7 +1200,7 @@ function textRow(el: Element, m: Mat, st: Style, ctx: Ctx, x: number, y: number,
     css.push('left:0px', 'top:0px', 'width:auto', 'height:auto', `font-size:${num(size)}px`);
     css.push(`transform:matrix(${mat}) translate(${num(x)}px, ${num(top)}px)${anchorShift}`, 'transform-origin:0 0');
   }
-  css.push('line-height:1', 'white-space:pre', `color:${gradient ? 'transparent' : paint(st.fill, st['fill-opacity'], own, ctx.doc)}`);
+  css.push('line-height:1', 'white-space:pre', `color:${gradient ? 'transparent' : paint(st.fill, st['fill-opacity'], own, ctx.doc, st)}`);
   if (st['font-family']) css.push(`font-family:${st['font-family']}`);
   if (st['font-weight']) css.push(`font-weight:${st['font-weight']}`);
   if (st['font-style']) css.push(`font-style:${st['font-style']}`);
@@ -771,8 +1214,7 @@ function textRow(el: Element, m: Mat, st: Style, ctx: Ctx, x: number, y: number,
   if (gradient) css.push(`background:${gradient}`, 'background-clip:text', '-webkit-background-clip:text');
   const opacity = opacityOf(st.opacity);
   if (opacity < 1) css.push(`opacity:${num(opacity)}`);
-
-  // runs: plain text, or a span when a tspan changes something
+  css.push(...featureCss);
   const baseSize = size;
   const children: XNode[] = runs.map((r) => {
     const diff = runStyleDiff(r.style, st, baseSize, scale);
@@ -784,7 +1226,9 @@ function textRow(el: Element, m: Mat, st: Style, ctx: Ctx, x: number, y: number,
 
 function runStyleDiff(run: Style, base: Style, baseSize: number, scale = 1): string | null {
   const css: string[] = [];
-  if (run.fill !== base.fill) css.push(`color:${run.fill === 'none' ? 'transparent' : withOpacity(run.fill ?? '#000', opacityOf(run['fill-opacity']))}`);
+  const runFill = resolvePaint(run.fill, run);
+  const baseFill = resolvePaint(base.fill, base);
+  if (runFill !== baseFill) css.push(`color:${runFill === 'none' ? 'transparent' : withOpacity(runFill ?? '#000', opacityOf(run['fill-opacity']))}`);
   if (run['font-weight'] !== base['font-weight'] && run['font-weight']) css.push(`font-weight:${run['font-weight']}`);
   if (run['font-style'] !== base['font-style'] && run['font-style']) css.push(`font-style:${run['font-style']}`);
   const rs = fontScaleOf(run);
@@ -799,11 +1243,15 @@ function runStyleDiff(run: Style, base: Style, baseSize: number, scale = 1): str
 function image(el: Element, m: Mat, st: Style, ctx: Ctx): XNode[] {
   const href = (attr(el, 'href') ?? hrefOf(el))?.trim();
   if (!href) return [];
-  const unsupported = unsupportedForDiv(st, ctx);
-  if (unsupported) { ctx.vectors++; bad(ctx, unsupported); return [vector(el, m, st, ctx)]; }
   const own = userBox(el);
   if (!own) return [];
   const placed = place(own, m);
+  const scale = placed.axis ? placed.scale : 1;
+  const feat = features(st, ctx, own, scale, 'ignore');
+  if (feat.unsupported) { ctx.vectors++; bad(ctx, feat.unsupported, el); return [vector(el, m, st, ctx, feat.unsupported)]; }
+  const toLocal = placed.axis ? mul(m, tr(-own.x, -own.y)) : tr(-own.x, -own.y);
+  const clip = clipPathCss(el, st, ctx, toLocal, own);
+  if (clip.bad) { ctx.vectors++; bad(ctx, 'clipPath', el); return [vector(el, m, st, ctx, 'clipPath')]; }
   const par = attr(el, 'preserveAspectRatio') ?? 'xMidYMid meet';
   const fit = /\bnone\b/.test(par) ? 'fill' : /\bslice\b/.test(par) ? 'cover' : 'contain';
   const pos = /\bxMin/.test(par) ? 'left' : /\bxMax/.test(par) ? 'right' : 'center';
@@ -811,6 +1259,8 @@ function image(el: Element, m: Mat, st: Style, ctx: Ctx): XNode[] {
   const css = [placed.css, `object-fit:${fit}`, `object-position:${pos} ${vpos}`];
   const opacity = opacityOf(st.opacity);
   if (opacity < 1) css.push(`opacity:${num(opacity)}`);
+  if (clip.css) css.push(clip.css);
+  css.push(...feat.css);
   ctx.count++; ctx.images++;
   return [{
     kind: 'el', tag: 'img', ns: 'html',
@@ -823,19 +1273,25 @@ function image(el: Element, m: Mat, st: Style, ctx: Ctx): XNode[] {
 
 function use(el: Element, m: Mat, st: Style, ctx: Ctx, depth: number): XNode[] {
   const raw = (attr(el, 'href') ?? hrefOf(el))?.trim();
-  if (!raw || !raw.startsWith('#')) { ctx.vectors++; bad(ctx, 'use'); return [vector(el, m, st, ctx)]; }
+  if (!raw || !raw.startsWith('#')) { ctx.vectors++; bad(ctx, 'use', el); return [vector(el, m, st, ctx, 'use')]; }
   const target = byId(ctx.doc, raw.slice(1));
-  if (!target) { ctx.vectors++; bad(ctx, 'use'); return [vector(el, m, st, ctx)]; }
+  if (!target) { ctx.vectors++; bad(ctx, 'use', el); return [vector(el, m, st, ctx, 'use')]; }
+  if (ctx.uses.has(target) || ctx.uses.size > 20) { bad(ctx, 'use', el); return []; } // a cycle: stop, do not loop
   const x = numAttr(el, 'x'), y = numAttr(el, 'y');
   let base = mul(m, tr(x, y));
-  if (target.localName === 'symbol') {
-    const vb = parseViewBox(attr(target, 'viewBox'));
-    const w = numAttr(el, 'width', 0, vb ? vb[2] : 0);
-    const h = numAttr(el, 'height', 0, vb ? vb[3] : 0);
-    if (vb && w && h) base = mul(base, mul(tr(-vb[0], -vb[1]), sc(w / vb[2], h / vb[3])));
-    return convertNodeChildren(target, base, st, ctx, depth + 1);
+  ctx.uses.add(target);
+  try {
+    if (target.localName === 'symbol') {
+      const vb = parseViewBox(attr(target, 'viewBox'));
+      const w = numAttr(el, 'width', 0, vb ? vb[2] : 0);
+      const h = numAttr(el, 'height', 0, vb ? vb[3] : 0);
+      if (vb && w && h) base = mul(base, mul(tr(-vb[0], -vb[1]), sc(w / vb[2], h / vb[3])));
+      return convertNodeChildren(target, base, st, ctx, depth + 1);
+    }
+    return convertNode(target, base, st, ctx, depth + 1);
+  } finally {
+    ctx.uses.delete(target);
   }
-  return convertNode(target, base, st, ctx, depth + 1);
 }
 
 // ---------------------------------------------------------------- vector fallback
@@ -896,7 +1352,7 @@ function referencedDefs(el: Element, doc: Document): Element[] {
   return out;
 }
 
-function vector(el: Element, m: Mat, st: Style, ctx: Ctx): XElement {
+function vector(el: Element, m: Mat, st: Style, ctx: Ctx, reason = 'vector'): XElement {
   ctx.count++;
   const box = bbox(el, m) ?? { x: 0, y: 0, w: ctx.width, h: ctx.height };
   const w = Math.max(0.01, box.w), h = Math.max(0.01, box.h);
@@ -916,11 +1372,12 @@ function vector(el: Element, m: Mat, st: Style, ctx: Ctx): XElement {
   const copied = copyDom(el, true);
   if (copied) {
     // its own styles as attributes, so it renders without the document's cascade
-    const fill = st.fill?.trim();
+    const fill = resolvePaint(st.fill, st)?.trim();
+    const strokeValue = resolvePaint(st.stroke, st)?.trim();
     if (fill) addAttr(copied, 'fill', fill);
     if (st['fill-opacity']) addAttr(copied, 'fill-opacity', st['fill-opacity']);
     if (st['fill-rule']) addAttr(copied, 'fill-rule', st['fill-rule']);
-    if (st.stroke) addAttr(copied, 'stroke', st.stroke.trim());
+    if (strokeValue) addAttr(copied, 'stroke', strokeValue);
     if (st['stroke-width']) addAttr(copied, 'stroke-width', st['stroke-width']);
     if (st['stroke-opacity']) addAttr(copied, 'stroke-opacity', st['stroke-opacity']);
     if (st['stroke-dasharray']) addAttr(copied, 'stroke-dasharray', st['stroke-dasharray']);
@@ -936,6 +1393,7 @@ function vector(el: Element, m: Mat, st: Style, ctx: Ctx): XElement {
     attrs: [['viewBox', `0 0 ${num(w)} ${num(h)}`], ['preserveAspectRatio', 'none']],
     style: `position:absolute;left:${num(box.x)}px;top:${num(box.y)}px;width:${num(w)}px;height:${num(h)}px;overflow:visible;`,
     children, box: boxOf(0, 'inline-block'),
+    svgFallback: { reason, width: w, height: h },
   };
 }
 
@@ -963,6 +1421,9 @@ export function convertSvg(svg: Element, opts: SvgConvertOptions): SvgConverted 
     images: 0,
     vectors: 0,
     unsupported: new Map(),
+    items: [],
+    mapped: {},
+    uses: new Set(),
     fonts: new Set(),
     rules,
     doc,
@@ -985,6 +1446,8 @@ export function convertSvg(svg: Element, opts: SvgConvertOptions): SvgConverted 
       images: ctx.images,
       vectors: ctx.vectors,
       unsupported: Object.fromEntries(ctx.unsupported),
+      unsupportedItems: ctx.items,
+      mapped: ctx.mapped,
       fonts: [...ctx.fonts],
     },
   };

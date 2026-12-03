@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">
+  <rect width="320" height="200" fill="#dff1ff"/>
+  <circle cx="250" cy="52" r="30" fill="#ffce3a"/>
+  <path d="M0 150 L70 92 L128 138 L196 78 L260 126 L320 96 L320 200 L0 200 Z" fill="#3cba92"/>
+  <path d="M0 176 L60 142 L120 170 L190 138 L250 168 L320 146 L320 200 L0 200 Z" fill="#1d8f6b"/>
+  <g transform="translate(46 76)">
+    <rect x="0" y="0" width="34" height="34" fill="#ffffff" stroke="#1f2a44" stroke-width="2"/>
+    <path d="M0 0 L34 34 M34 0 L0 34" stroke="#1f2a44" stroke-width="2"/>
+  </g>
+  <text x="150" y="180" font-family="Georgia, serif" font-size="14" fill="#0b3d2e">Hills at noon</text>
+</svg>

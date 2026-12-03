@@ -258,9 +258,11 @@ HTML 导入做成了独立的包 `packages/import`（`@dc/import`），编辑器
 
 SVG 是第二个来源（`sources/svg/read.ts`，转换在 `sources/svg/convert.ts`）：
 - **转成画布元素**：形状、分组、文字、图片、`use`、渐变和矩形 `clipPath` 被转换成绝对定位的 `div`、CSS 渐变、可编辑文本和逐形状的小内联 `<svg>`（路径与 CSS 表达不了的滤镜/遮罩）。每个形状都能单独选中、移动、改样式；完整映射与回退见 [svg-to-html.md](./svg-to-html.md)。只有整份都转换不了时才退回原来的“一整块内联 SVG”，那种画板仍被 `whole-svg` 检查报出。
+- **第二阶段**：非矩形 `clipPath` → `clip-path:path()`；单 rect 亮度/透明度蒙版 → `mask-image`；`feGaussianBlur`/`feDropShadow` → CSS `filter`；简单 `pattern` → 背景 tile；`use` 循环保护与 `currentColor`。仍转不了的整块内容在元素数 ≥ 80 或绘制内容 ≥ 24 KB 时，由导入所在浏览器 / CLI 的 Chrome 画成 `assets/` 下的一张 PNG（`sources/svg/raster.ts`），报告说明“是图片，不能拆分编辑”；较小回退保持矢量，保住编辑能力。
 - **去掉画布接不住的**：脚本、`<foreignObject>`、Inkscape/Illustrator 的私有命名空间和 metadata，计数写进报告。
 - **嵌入的位图搬出来**：Figma 导出的 SVG 会把截图以 base64 嵌在里面，超过 2 KB 的 `data:` 文件都存成 `assets/` 下的文件（HTML 也一样）。原文件本身放 `uploads/`，见 §12。
 - **入口**：编辑器里“导入 HTML 或 SVG”可以选文件、拖文件，或者直接 ⌘V 粘贴从 Figma "复制为 SVG"得到的代码；终端是 `dc-import svg`。
+- **指标**：`scripts/svg-import-eval.mjs` 对一小组稿件（图标、插图、渐变、裁剪、蒙版、滤镜、图案、Figma 风格、约 1 MB 大图）记录导入耗时、元素数、回退数、栅格化数和像素差异。
 
 用 YZ 给的一份 Figma 复制的 SVG（830×400，2.1 MB）实测（转换之前）：
 - 像素差异 0.00%，画板文件 45 KB，两张截图搬进 `assets/`。

@@ -56,6 +56,8 @@ export interface ImportReport extends ExtractReport {
   styleBytes: number;
   /** files the page names that were not given to the import */
   missing: string[];
+  /** `--check`: how each artboard compares with the original (filled by the CLI) */
+  check?: { file: string; mismatch: number }[];
 }
 
 export interface Generated {
@@ -506,10 +508,23 @@ export function describeReport(r: ImportReport, t: TFunction = translator()): st
     const unsupported = Object.entries(r.svg.unsupported).map(([k, v]) => `${k} ×${v}`).join(sep);
     if (r.svg.converted) {
       lines.push(t('importReport.line.svgConverted', { shapes: r.svg.shapes, text: r.svg.text, vectors: r.svg.vectors }));
+      const mv = r.svg.mapped ?? {};
+      const mapped = [
+        mv.clipPath ? t('importReport.svgFeature.clipPath', { count: mv.clipPath }) : '',
+        mv.mask ? t('importReport.svgFeature.mask', { count: mv.mask }) : '',
+        mv.filter ? t('importReport.svgFeature.filter', { count: mv.filter }) : '',
+        mv.pattern ? t('importReport.svgFeature.pattern', { count: mv.pattern }) : '',
+      ]
+        .filter(Boolean)
+        .join(sep);
+      if (mapped) lines.push(t('importReport.line.svgMapped', { list: mapped }));
+      if (r.svg.rasterized) lines.push(t('importReport.line.svgRasterized', { count: r.svg.rasterized, list: (r.svg.rasterNames ?? []).join(sep) }));
       if (unsupported) lines.push(t('importReport.line.svgUnsupported', { list: unsupported }));
+      if (r.svg.unsupportedItems?.length) lines.push(t('importReport.line.svgUnsupportedItems', { list: r.svg.unsupportedItems.slice(0, 6).join(sep) }));
       if (r.svg.fonts.length) lines.push(t('importReport.line.svgFonts', { list: r.svg.fonts.slice(0, 6).join(sep) }));
     } else {
       lines.push(t('importReport.line.svgFallback', { list: unsupported || 'SVG' }));
+      if (r.svg.rasterized) lines.push(t('importReport.line.svgRasterized', { count: r.svg.rasterized, list: (r.svg.rasterNames ?? []).join(sep) }));
     }
   }
   for (const n of r.notes ?? []) lines.push(n);

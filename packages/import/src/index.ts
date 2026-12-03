@@ -20,3 +20,4 @@ export * from './generate';
 export * from './assets';
 export * from './sources/pack';
 export * from './sources/svg/read';
+export * from './sources/svg/raster';

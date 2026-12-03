@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Window } from 'happy-dom';
 import { translator } from '@dc/i18n';
-import { ImportError, decodeDataUrl, embeddedAssets, importErrorText, parseSvg, readSvg, svgLength, svgSize, toCanvas, type XElement } from '../src';
+import { ImportError, collectRasterTargets, decodeDataUrl, embeddedAssets, importErrorText, parseSvg, readSvg, replaceRaster, svgLength, svgSize, toCanvas, type XElement } from '../src';
 
 const parser = new new Window().DOMParser() as unknown as DOMParser;
 const read = (text: string) => readSvg(parseSvg(text, parser));
@@ -116,8 +116,8 @@ describe('svg → HTML/CSS elements', () => {
   it('turns a linear gradient into a CSS background', () => {
     const x = read(svg(`<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient></defs><rect width="100" height="50" fill="url(#g)"/>`));
     expect(styleOf(x, 0)).toContain('linear-gradient(90deg');
-    expect(styleOf(x, 0)).toContain('#fff 0%');
-    expect(styleOf(x, 0)).toContain('#000 100%');
+    expect(styleOf(x, 0)).toContain('#ffffff 0%');
+    expect(styleOf(x, 0)).toContain('#000000 100%');
   });
 
   it('keeps text editable, with tspans as spans and baselines as top', () => {
@@ -150,20 +150,87 @@ describe('svg → HTML/CSS elements', () => {
     expect(styleOf(c, 0)).toContain('background:#0f0');
   });
 
-  it('clips a group with a rectangular clipPath', () => {
+  it('clips a group with a rectangular clipPath as a CSS path', () => {
     const x = read(svg(`<defs><clipPath id="c"><rect width="50" height="50"/></clipPath></defs><g clip-path="url(#c)"><rect x="20" y="20" width="100" height="100" fill="#000"/></g>`));
-    expect(kids(x)[0].style).toContain('clip-path:inset(');
+    expect(kids(x)[0].style).toContain('clip-path:path(');
+    expect(kids(x)[0].style).toContain('M -20 -20');
     expect(kids(x)[0].children.length).toBe(1);
+    expect(x.report.svg?.mapped.clipPath).toBe(1);
   });
 
-  it('falls back to a small vector for a filter or mask, and counts it', () => {
-    const m = read(svg(`<defs><mask id="m"><rect width="10" height="10"/></mask></defs><rect width="20" height="20" fill="#000" mask="url(#m)"/>`));
+  it('puts a clip path in the element’s own px when the artboard scales the viewBox', () => {
+    const x = read(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 200 100"><defs><clipPath id="c"><circle cx="50" cy="50" r="40"/></clipPath></defs><rect x="10" y="10" width="100" height="80" fill="#000" clip-path="url(#c)"/></svg>`);
+    // the artboard doubles everything: the circle is r=80 around (80,80) in the div's local px
+    expect(kids(x)[0].style).toContain('clip-path:path("M 80 0');
+    expect(kids(x)[0].style).toContain('C 124.18 0');
+  });
+
+  it('maps a circle clip path and a polygon clip path to CSS', () => {
+    const c = read(svg(`<defs><clipPath id="c"><circle cx="50" cy="50" r="40"/></clipPath></defs><rect width="100" height="100" fill="#000" clip-path="url(#c)"/>`));
+    expect(styleOf(c, 0)).toContain('clip-path:path(');
+    expect(styleOf(c, 0)).toContain('C ');
+    const p = read(svg(`<defs><clipPath id="p"><polygon points="10,10 90,10 50,90"/></clipPath></defs><g clip-path="url(#p)"><rect width="100" height="100" fill="#000"/></g>`));
+    expect(kids(p)[0].style).toContain('clip-path:path("M');
+    expect(kids(p)[0].style).toContain('L 90 10');
+  });
+
+  it('does not loop on a use cycle', () => {
+    const x = read(svg(`<defs><g id="a"><rect width="5" height="5"/><use href="#b"/></g><g id="b"><use href="#a"/></g></defs><use href="#a"/>`));
+    expect(x.report.svg?.unsupported.use).toBe(1);
+  });
+
+  it('resolves currentColor for fills', () => {
+    const x = read(svg(`<rect width="10" height="10" fill="currentColor" color="#123456"/>`));
+    expect(styleOf(x, 0)).toContain('background:#123456');
+  });
+
+  it('maps a white mask to a plain editable element', () => {
+    const m = read(svg(`<defs><mask id="m"><rect width="20" height="20" fill="#fff"/></mask></defs><rect width="20" height="20" fill="#000" mask="url(#m)"/>`));
+    expect(kids(m)[0].tag).toBe('div');
+    expect(kids(m)[0].style).not.toContain('mask-image');
+    expect(m.report.svg?.unsupported.mask).toBeUndefined();
+  });
+
+  it('turns a gradient mask into a CSS mask image', () => {
+    const m = read(svg(`<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="m"><rect width="100" height="100" fill="url(#g)"/></mask></defs><rect width="100" height="100" fill="#0f0" mask="url(#m)"/>`));
+    expect(styleOf(m, 0)).toContain('mask-image:linear-gradient');
+    expect(styleOf(m, 0)).toContain('rgba(0,0,0,1)');
+    expect(styleOf(m, 0)).toContain('rgba(0,0,0,0)');
+    expect(m.report.svg?.mapped.mask).toBe(1);
+  });
+
+  it('notes a mask whose shape does not cover the element as unsupported', () => {
+    const m = read(svg(`<defs><mask id="m"><rect width="5" height="5" fill="#fff"/></mask></defs><rect width="100" height="100" fill="#000" mask="url(#m)"/>`));
     expect(kids(m)[0].tag).toBe('svg');
     expect(m.report.svg?.unsupported.mask).toBe(1);
-    expect(m.report.svg?.vectors).toBe(1);
+  });
+
+  it('maps blur and drop-shadow filters to CSS', () => {
+    const b = read(svg(`<defs><filter id="f"><feGaussianBlur stdDeviation="4"/></filter></defs><g filter="url(#f)"><rect width="20" height="20" fill="#000"/></g>`));
+    expect(kids(b)[0].tag).toBe('div');
+    expect(kids(b)[0].style).toContain('filter:blur(4px)');
+    expect(b.report.svg?.mapped.filter).toBe(1);
+    const d = read(svg(`<defs><filter id="f"><feDropShadow dx="2" dy="3" stdDeviation="1" flood-color="#f00"/></filter></defs><rect width="20" height="20" fill="#000" filter="url(#f)"/>`));
+    expect(styleOf(d, 0)).toContain('filter:drop-shadow(2px 3px 1px #f00)');
+  });
+
+  it('keeps a filter CSS cannot express as a vector', () => {
     const f = read(svg(`<defs><filter id="f"><feBlur/></filter></defs><g filter="url(#f)"><rect width="20" height="20" fill="#000"/></g>`));
     expect(kids(f)[0].tag).toBe('svg');
     expect(f.report.svg?.unsupported.filter).toBe(1);
+  });
+
+  it('turns a simple pattern into a CSS background tile', () => {
+    const p = read(svg(`<defs><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#f00"/></pattern></defs><rect width="100" height="100" fill="url(#p)"/>`));
+    expect(styleOf(p, 0)).toContain('background-image:url("data:image/svg+xml');
+    expect(styleOf(p, 0)).toContain('background-repeat:repeat');
+    expect(styleOf(p, 0)).toContain('background-size:10px 10px');
+    expect(p.report.svg?.mapped.pattern).toBe(1);
+  });
+
+  it('names the elements that stayed vectors, so the report points at them', () => {
+    const m = read(svg(`<defs><mask id="m"><rect width="5" height="5" fill="#fff"/><rect width="5" height="5" fill="#fff"/></mask></defs><rect id="hero" width="100" height="100" fill="#000" mask="url(#m)"/>`));
+    expect(m.report.svg?.unsupportedItems).toContain('mask: #hero');
   });
 
   it('keeps the drawing whole when nothing can be converted', () => {
@@ -177,6 +244,25 @@ describe('svg → HTML/CSS elements', () => {
     const x = readSvg(parseSvg(svg(`<rect width="10" height="10"/>`), parser), { convert: false });
     expect(x.report.svg?.converted).toBe(false);
     expect(x.root.children[0].kind === 'el' && x.root.children[0].tag).toBe('svg');
+  });
+
+  it('draws a large fallback as one picture instead of inline SVG', () => {
+    const many = Array.from({ length: 120 }, (_, i) => `<rect x="${i * 2}" y="0" width="2" height="2" fill="#000"/>`).join('');
+    const x = read(svg(`<defs><filter id="f"><feTurbulence/></filter></defs><g filter="url(#f)">${many}</g>`));
+    expect(kids(x)[0].tag).toBe('svg');
+    const targets = collectRasterTargets(x.root, 'big');
+    expect(targets).toHaveLength(1);
+    expect(targets[0].markup).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
+    expect(targets[0].elements).toBeGreaterThanOrEqual(120);
+    expect(targets[0].name).toBe('big-filter-1');
+    expect(replaceRaster(x.root, targets[0], 'assets/big-filter-1.png', 'big-filter-1')).toBe(true);
+    const img = x.root.children.find((c) => c.kind === 'el' && c.tag === 'img');
+    expect(img && img.kind === 'el' ? img.attrs : []).toContainEqual(['src', 'assets/big-filter-1.png']);
+  });
+
+  it('leaves a small fallback as an editable vector', () => {
+    const x = read(svg(`<defs><filter id="f"><feTurbulence/></filter></defs><g filter="url(#f)"><rect width="20" height="20" fill="#000"/></g>`));
+    expect(collectRasterTargets(x.root, 'small')).toEqual([]);
   });
 });
 

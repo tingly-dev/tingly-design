@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { networkInterfaces } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,6 +14,7 @@ import type { Extracted } from './model';
 import { pickLanguage, translator } from '@dc/i18n';
 import { describeReport, toCanvas, type BoardOut } from './generate';
 import { embeddedAssets } from './assets';
+import { collectRasterTargets, replaceRaster } from './sources/svg/raster';
 
 // the report and the note on the canvas follow DC_LANG (as the server does), else the locale, else English
 const t = translator(pickLanguage([process.env.DC_LANG, process.env.LC_ALL, process.env.LC_MESSAGES, process.env.LANG]) ?? undefined);
@@ -70,11 +71,23 @@ function parseArgs(argv: string[]): Args {
 
 function chromePath(): string | undefined {
   if (process.env.DC_CHROME) return process.env.DC_CHROME;
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH ?? '/opt/pw-browsers';
-  if (!existsSync(root)) return undefined;
-  for (const d of readdirSync(root).filter((n) => /^chromium-\d+$/.test(n)).sort().reverse()) {
-    const p = join(root, d, 'chrome-linux', 'chrome');
-    if (existsSync(p)) return p;
+  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/pw-browsers', join(homedir(), '.cache/ms-playwright')].filter((r): r is string => !!r);
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+    // the headless shell first (Playwright's own default for a headless run), then the full browser; layouts changed between releases
+    const shells = readdirSync(root)
+      .filter((n) => /^chromium_headless_shell-\d+$/.test(n))
+      .sort((a, b) => Number(b.split('-').pop()) - Number(a.split('-').pop()));
+    for (const d of shells) {
+      const p = join(root, d, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+      if (existsSync(p)) return p;
+    }
+    const dirs = readdirSync(root)
+      .filter((n) => /^chromium-\d+$/.test(n))
+      .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
+    for (const d of dirs) {
+      for (const p of [join(root, d, 'chrome-linux64', 'chrome'), join(root, d, 'chrome-linux', 'chrome')]) if (existsSync(p)) return p;
+    }
   }
   return undefined;
 }
@@ -365,6 +378,22 @@ async function shootOriginal(context: BrowserContext, input: string, width: numb
   return PNG.sync.read(png);
 }
 
+/** One standalone fallback SVG drawn to PNG by the same Chrome that draws every export. */
+async function rasterSvg(context: BrowserContext, markup: string, w: number, h: number): Promise<Buffer | null> {
+  const page = await context.newPage();
+  try {
+    await page.setViewportSize({ width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
+    const src = `data:image/svg+xml;base64,${Buffer.from(markup).toString('base64')}`;
+    await page.setContent(`<body style="margin:0;background:transparent"><img src="${src}" width="${w}" height="${h}" style="display:block"></body>`);
+    await page.waitForFunction(() => document.images[0]?.complete);
+    return await page.screenshot({ omitBackground: true });
+  } catch {
+    return null;
+  } finally {
+    await page.close();
+  }
+}
+
 /** The original drawing as the browser paints an SVG image, at the size the import gave it. */
 async function shootSvg(context: BrowserContext, text: string, x: Extracted, out?: string): Promise<PNG> {
   const w = Math.ceil(x.width);
@@ -462,7 +491,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       if (args.check) {
         const shotDir = typeof args.out === 'string' ? args.out : undefined;
         const original = await shootOriginal(context, input, width, shotDir);
-        printCheck(await checkProject(context, dir, original, out.report.boards, shotDir), out.report.boards);
+        const results = await checkProject(context, dir, original, out.report.boards, shotDir);
+        printCheck(results, out.report.boards);
+        out.report.check = results;
       }
       if (args.json) writeFileSync(String(args.json), JSON.stringify(out.report, null, 2));
     } finally {
@@ -491,6 +522,22 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       mkdirSync(join(dir, UPLOADS_DIR), { recursive: true });
       writeFileSync(join(dir, original), text);
       const assets = await copyAssets(context, x.urls, dir);
+      // a fallback too large to stay editable inline is drawn once, as a picture
+      const rastered: string[] = [];
+      for (const target of collectRasterTargets(x.root, stem.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_-]+/g, '-') || 'drawing')) {
+        const png = await rasterSvg(context, target.markup, target.width, target.height);
+        if (!png) continue;
+        const rel = `assets/${target.name}-${createHash('sha256').update(png).digest('hex').slice(0, 8)}.png`;
+        mkdirSync(join(dir, 'assets'), { recursive: true });
+        writeFileSync(join(dir, rel), png);
+        replaceRaster(x.root, target, rel, target.name);
+        rastered.push(rel);
+      }
+      if (rastered.length && x.report.svg) {
+        x.report.svg.rasterized = rastered.length;
+        x.report.svg.rasterNames = rastered;
+        if (x.report.svg.converted) x.report.svg.vectors = Math.max(0, x.report.svg.vectors - rastered.length);
+      }
       const out = toCanvas(x, { title: typeof args.title === 'string' ? args.title : undefined, source: input, mapUrl: (u) => assets.get(u), kept: original, t });
       for (const [rel, file] of Object.entries(out.files)) writeFileSync(join(dir, rel), file);
       console.log(`imported ${input} → ${dir} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
@@ -499,7 +546,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       if (args.check) {
         const shotDir = typeof args.out === 'string' ? args.out : undefined;
         const original = await shootSvg(context, text, x, shotDir);
-        printCheck(await checkProject(context, dir, original, out.report.boards, shotDir), out.report.boards);
+        const results = await checkProject(context, dir, original, out.report.boards, shotDir);
+        printCheck(results, out.report.boards);
+        out.report.check = results;
       }
       if (args.json) writeFileSync(String(args.json), JSON.stringify(out.report, null, 2));
     } finally {

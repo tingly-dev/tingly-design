@@ -4,7 +4,7 @@ canvas or the open slide, Markdown becomes doc tabs, a CSV a dashboard dataset, 
 design system's own; pictures onto the motion scene under the playhead. Originals a person brings in are kept in uploads/.
 Run after `pnpm build`: python3 e2e/import_here.py  (DC_CHROME=/path/to/chrome to use another Chromium)
 Starts its own server (production mode, PORT=0) on a fresh copy of the sample projects."""
-import os, sys, asyncio, json, shutil, subprocess, tempfile, threading, time, zipfile
+import os, sys, asyncio, json, re, shutil, subprocess, tempfile, threading, time, zipfile
 from playwright.async_api import async_playwright, expect
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,6 +32,13 @@ PAGE = '''<!doctype html><html><head><title>Spring launch</title><link rel="styl
 CSS = '.hero { padding: 48px; background: #f4efe6; font-family: Georgia, serif; } .hero h1 { color: #b4441c; font-size: 48px; margin: 0; } .hero img { width: 64px; height: 64px; }'
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120"><rect width="240" height="120" fill="#2f6fed"/><text x="20" y="70" font-size="32" fill="#fff">Badge</text></svg>'
 MASKED = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><defs><mask id="m"><rect width="240" height="120" fill="#fff"/></mask></defs><rect width="240" height="120" fill="#0f9" mask="url(#m)"/></svg>'
+CLIPPED = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><defs><clipPath id="c"><circle cx="60" cy="60" r="50"/></clipPath></defs><rect width="240" height="120" fill="#0af" clip-path="url(#c)"/></svg>'
+BLURRED = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><defs><filter id="f"><feGaussianBlur stdDeviation="4"/></filter></defs><g filter="url(#f)"><rect x="40" y="30" width="160" height="60" rx="12" fill="#f90"/></g></svg>'
+GRADMASK = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="m"><rect width="240" height="120" fill="url(#g)"/></mask></defs><rect width="240" height="120" fill="#09f" mask="url(#m)"/></svg>'
+PATTERN = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><defs><pattern id="p" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#c33"/></pattern></defs><rect width="240" height="120" fill="url(#p)"/></svg>'
+COMPLEXMASK = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><defs><mask id="m"><rect width="120" height="120" fill="#fff"/><rect x="140" width="100" height="120" fill="#fff"/></mask></defs><rect width="240" height="120" fill="#963" mask="url(#m)"/></svg>'
+BIGFALLBACK = ('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><defs><filter id="t"><feTurbulence/></filter></defs>'
+               '<g filter="url(#t)">' + ''.join(f'<rect x="{i % 120 * 2}" y="{i // 120 * 2}" width="2" height="2" fill="#246"/>' for i in range(140)) + '</g></svg>')
 NOTES = '# Field notes\n\nWhat we saw on the visit.\n\n![the site](img/dot.png)\n'
 CSV = 'region,signups\nNorth,120\nSouth,95\nEast,143\n'
 
@@ -171,16 +178,48 @@ async def main():
             check('canvas: a pasted SVG becomes separate elements',
                   bool(stamp) and 'data-dc-import="svg"' in src and src.count('<div') >= 2 and 'font-size:32px' in src and '<svg' not in src, src[:300])
 
-            # a mask is reported and that element stays a vector, one element of its own
-            await paste_text(pg, MASKED)
-            ok = await wait_for(lambda: any('mask="url(#m)"' in read('tingly-box-console-canvas', f)
-                                           for f in json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards'] if f not in now))
-            check('canvas: a masked SVG keeps a vector element and reports it', ok)
-            masked = next((f for f in json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards'] if f not in now), None)
-            msrc = read('tingly-box-console-canvas', masked) if masked else ''
-            canvas_notes = json.loads(read('tingly-box-console-canvas', 'canvas.json'))['notes']
-            note = next((n.get('text', '') for n in canvas_notes.values() if isinstance(n, dict) and 'mask' in n.get('text', '')), '')
-            check('…with one <svg> for the masked shape, and the mask named in the note', '<svg' in msrc and 'mask' in note, note)
+            # phase two: SVG features CSS can hold become ordinary editable elements
+            async def paste_board(markup):
+                seen = set(json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards'])
+                await paste_text(pg, markup)
+                await wait_for(lambda: any(f not in seen for f in json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards']))
+                boards_now = json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards']
+                name = next((f for f in boards_now if f not in seen), None)
+                return name, (read('tingly-box-console-canvas', name) if name else '')
+
+            def notes_at():
+                return [n.get('text', '') for n in json.loads(read('tingly-box-console-canvas', 'canvas.json'))['notes'].values() if isinstance(n, dict)]
+
+            name, src = await paste_board(MASKED)
+            check('canvas: an opaque mask drops away, leaving an editable element',
+                  bool(name) and 'mask-image' not in src and '<svg' not in src and 'background:#0f9' in src, src[:220])
+
+            name, src = await paste_board(CLIPPED)
+            check('canvas: a non-rect clip path becomes CSS clip-path',
+                  bool(name) and 'clip-path:path(' in src and '<svg' not in src, src[:220])
+
+            name, src = await paste_board(BLURRED)
+            check('canvas: a blur filter becomes CSS filter', bool(name) and 'filter:blur(' in src, src[:220])
+
+            name, src = await paste_board(GRADMASK)
+            check('canvas: a gradient mask becomes CSS mask-image', bool(name) and 'mask-image:linear-gradient' in src, src[:220])
+
+            name, src = await paste_board(PATTERN)
+            check('canvas: a pattern becomes a CSS background tile',
+                  bool(name) and 'background-image:url(' in src and 'data:image/svg+xml' in src and 'background-repeat:repeat' in src, src[:220])
+
+            name, src = await paste_board(COMPLEXMASK)
+            check('canvas: a mask CSS cannot hold stays a vector, and is named in the note',
+                  bool(name) and '<svg' in src and 'mask="url(#m)"' in src and any('mask' in n for n in notes_at()), src[:220])
+
+            name, src = await paste_board(BIGFALLBACK)
+            raster = re.search(r'src="(assets/[^"]+\.png)"', src)
+            check('canvas: a large fallback becomes one picture',
+                  bool(name) and bool(raster) and '<svg' not in src, src[:220])
+            check('…kept in assets/ named after the drawing and what held it back',
+                  bool(raster) and 'filter' in raster.group(1), raster.group(1) if raster else '')
+            check('…and the note says it is a picture that cannot be taken apart',
+                  any('转成了图片' in n or 'turned into a picture' in n for n in notes_at()))
 
             # a file dragged over an artboard is not swallowed by its frame
             frame = await pg.evaluate("() => { const r = document.querySelector('iframe')?.getBoundingClientRect(); return r ? [r.x + r.width / 2, r.y + Math.min(r.height / 2, 200)] : null; }")
