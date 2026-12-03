@@ -14,7 +14,7 @@ import { Markdown } from '@tiptap/markdown';
 import { DOC_COLOR_NAMES, docsUserMessage, quoteAt, tabFile } from '@dc/core';
 import { api } from '../../api';
 import { display, openPane, toast, useStore } from '../../store';
-import { dateLocale, saveTab, useComments, useDocs, threadsOf } from './docs';
+import { dateLocale, saveTab, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
 import { useTranslation } from 'react-i18next';
 import { t as tModule } from '../../i18n';
 import { CommentMarks, commentsKey, docText } from './docText';
@@ -420,6 +420,49 @@ const SPARKS = [
   ['formal', 'Make it more formal.'],
 ] as const;
 
+/** Select the words a search asked for and bring them into view; a phrase the Markdown split is tried one shorter word at a time. */
+function revealInEditor(e: Editor, needle: string): void {
+  if (e.isDestroyed) return;
+  const find = (n: string): number => {
+    let found = -1;
+    e.state.doc.descendants((node, pos) => {
+      if (found >= 0) return false;
+      if (node.isText) {
+        const i = node.text!.toLowerCase().indexOf(n);
+        if (i >= 0) {
+          found = pos + i;
+          return false;
+        }
+      }
+      return true;
+    });
+    return found;
+  };
+  const lower = needle.trim().toLowerCase();
+  if (!lower) return;
+  let found = find(lower);
+  let len = lower.length;
+  if (found < 0) {
+    const first = lower.split(/\s+/)[0];
+    if (first.length >= 3) {
+      found = find(first);
+      len = first.length;
+    }
+  }
+  if (found < 0) return;
+  e.commands.setTextSelection({ from: found, to: found + len });
+  e.commands.focus();
+  requestAnimationFrame(() => {
+    try {
+      const node = e.view.domAtPos(found + 1).node;
+      const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement);
+      el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    } catch {
+      // the text moved between the search and the jump: the selection is enough
+    }
+  });
+}
+
 export function DocEditor({ tab }: { tab: string }) {
   const { t } = useTranslation();
   const file = tabFile(tab);
@@ -608,6 +651,9 @@ export function DocEditor({ tab }: { tab: string }) {
     }
     // comments may need placing again
     e.view.dispatch(e.state.tr.setMeta(commentsKey, { threads, active: thread }).setMeta('addToHistory', false));
+    // a search asked for words in this tab: now that its text is in, select and show them
+    const wanted = takeDocReveal(tab);
+    if (wanted) requestAnimationFrame(() => revealInEditor(e, wanted));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, source]);
 
@@ -619,12 +665,24 @@ export function DocEditor({ tab }: { tab: string }) {
 
   useEffect(() => {
     docEditor.current = editor;
+    docFocus.current = () => editor?.commands.focus();
     return () => {
       if (timer.current) flush(editor);
       if (docEditor.current === editor) docEditor.current = null;
+      if (docFocus.current) docFocus.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
+
+  // a search asked for words in the tab already showing: select and show them without waiting for a reload
+  useEffect(() => {
+    const show = () => {
+      const wanted = takeDocReveal(tab);
+      if (wanted && editor) requestAnimationFrame(() => revealInEditor(editor, wanted));
+    };
+    window.addEventListener('dc-doc-reveal', show);
+    return () => window.removeEventListener('dc-doc-reveal', show);
+  }, [editor, tab]);
 
   // the lit thread scrolls into view
   useEffect(() => {

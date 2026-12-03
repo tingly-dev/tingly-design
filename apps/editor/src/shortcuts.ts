@@ -16,6 +16,7 @@ import { redo, togglePane, undo, useStore, type Tool } from './store';
 import { fitAll, zoomAt, zoomToSelection } from './components/canvas/view';
 import { addSlide, stepSlide } from './components/slides/slides';
 import { presentStep, startPresent, stopPresent } from './components/slides/Present';
+import { closeSearch, openSearch } from './search';
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select',
@@ -170,6 +171,16 @@ export function installShortcuts(): () => void {
   // a ⌘V waiting for its paste event; browsers that send none for a page with no text field get the in-app paste anyway
   let waiting = 0;
   const onKey = (e: KeyboardEvent) => {
+    // Cmd/Ctrl+K belongs to search even while typing in the editor; with the dialog open it closes it
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+      const s = useStore.getState();
+      if (s.kind && !s.present) {
+        e.preventDefault();
+        if (s.searchOpen) closeSearch();
+        else openSearch();
+        return;
+      }
+    }
     if (typingIn(e.target)) return;
     // the browser copies selected text; only with none selected is ⌘C (or ⌘X) the selected element's, which the frames' keys reach through handleKey
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && /^[cx]$/i.test(e.key) && textSelected()) return;

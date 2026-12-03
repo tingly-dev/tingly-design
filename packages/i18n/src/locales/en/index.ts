@@ -21,6 +21,7 @@ import cli from './cli';
 import claudeDesign from './claudeDesign';
 import review from './review';
 import linked from './linked';
+import search from './search';
 
 export default {
   common,
@@ -46,4 +47,5 @@ export default {
   claudeDesign,
   review,
   linked,
+  search,
 };

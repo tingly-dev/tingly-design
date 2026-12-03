@@ -21,6 +21,7 @@ import { ChatPane, ChatSlotsProvider } from './components/ChatPane';
 import { serverDefault } from './theme';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { ShortcutsHost } from './components/Shortcuts';
+import { SearchHost } from './components/Search';
 import { announceReady } from './host';
 import { serverLanguage, t } from './i18n';
 
@@ -57,6 +58,7 @@ export function App() {
   return (
     <ChatSlotsProvider>
       <Project />
+      <SearchHost />
     </ChatSlotsProvider>
   );
 }

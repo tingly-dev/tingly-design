@@ -1,4 +1,12 @@
 {
+  "项目级搜索": {
+    "design": ["search"],
+    "slides": ["search"],
+    "design-system": ["search"],
+    "dashboard": ["search"],
+    "docs": ["search"],
+    "motion": ["search"]
+  },
   "快速 AI": {
     "design": [
       "fast"
