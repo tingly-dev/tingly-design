@@ -58,6 +58,7 @@ export default {
     slideNew: '新建幻灯片',
     present: '从第一页放映',
     presentHere: '从当前页放映',
+    presentPresenter: '在第二块屏幕上显示讲者视图',
     presentNext: '下一步或下一页',
     presentBack: '上一步或上一页',
     presentFirst: '首页 / 末页',

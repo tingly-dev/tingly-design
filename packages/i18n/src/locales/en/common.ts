@@ -56,6 +56,7 @@ export default {
     slideNew: 'New slide',
     present: 'Present from the first slide',
     presentHere: 'Present from this slide',
+    presentPresenter: 'Presenter view on a second screen',
     presentNext: 'Next step or slide',
     presentBack: 'Previous step or slide',
     presentFirst: 'First / last slide',

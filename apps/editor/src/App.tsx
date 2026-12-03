@@ -12,6 +12,7 @@ import { PromptBar } from './components/PromptBar';
 import { ContextMenu, FocusView, JournalPopover, NoteFormatBar } from './components/Overlays';
 import { ExpandPanel } from './components/ContentForm';
 import { SlidesApp } from './components/slides/SlidesApp';
+import { PresenterConsole } from './components/slides/PresenterConsole';
 import { DsApp } from './components/ds/DsApp';
 import { DashApp } from './components/dash/DashApp';
 import { DocsApp } from './components/docs/DocsApp';
@@ -64,7 +65,10 @@ export function App() {
 }
 
 function Project() {
-  const project = new URLSearchParams(location.search).get('p');
+  const params = new URLSearchParams(location.search);
+  const project = params.get('p');
+  // a second window opened for a two-screen presentation: it is the speaker's console
+  const presenter = params.get('presenter') === '1';
   const loaded = useStore((s) => s.loaded);
   const kind = useStore((s) => s.kind);
   const [failed, setFailed] = useState<string | null>(null);
@@ -75,11 +79,11 @@ function Project() {
         useStore.setState({ health });
         serverDefault(health.theme);
         serverLanguage(health.lang);
-        announceReady(health);
+        if (!presenter) announceReady(health);
       },
       () => {
         toast(t('errors.serverUnreachable'), 'error');
-        announceReady(null);
+        if (!presenter) announceReady(null);
       },
     );
     if (!project) return;
@@ -96,8 +100,9 @@ function Project() {
       })
       // before the files arrive there is no editor to show a toast over: the page says it instead
       .catch((e) => (useStore.getState().loaded ? toast((e as Error).message, 'error') : setFailed((e as Error).message)));
-    return installShortcuts();
-  }, [project]);
+    // the presenter console handles its own keys and must not answer the editor's shortcuts
+    return presenter ? undefined : installShortcuts();
+  }, [project, presenter]);
 
   if (!project)
     return (
@@ -131,6 +136,7 @@ function Project() {
         <Toasts />
       </>
     );
+  if (presenter) return <PresenterConsole />;
   const KindApp = KIND_APP[kind ?? 'design'];
   return <KindApp />;
 }

@@ -7,22 +7,57 @@ import { display, parsed, slideIds, toast, useStore, type Selection } from '../.
 import { isHidden, notesOf } from './slides';
 import { SlideFrame } from './SlideFrame';
 import { useFit } from './Stage';
+import { isPresentMsg, presentChannel, type PresentCmd } from './presenterBus';
 
 /** What the person had on the edit stage before presenting, put back when the presentation ends. */
 let resume: { selection: Selection } | null = null;
+
+/** The presenter console window while a two-screen presentation runs (this window is the audience). */
+let consoleWin: Window | null = null;
+/** The channel the audience window and the presenter console share. */
+let bus: BroadcastChannel | null = null;
 
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const visibleIds = () => slideIds(useStore.getState()).filter((id) => !isHidden(id));
 
+/** Start presenting on this one screen, with the speaker aids on it (N/S, the bar). */
 export function startPresent(from: number | null, notes = false): void {
+  begin(from, notes, false);
+}
+
+/**
+ * Present on two windows: this one becomes the clean audience screen, a second window is the
+ * presenter console (notes, next slide, timer). Falls back to the single screen when the browser
+ * refuses to open the window (an embedded frame without popups, a popup blocker), with a hint.
+ */
+export function startPresenter(from: number | null, notes = false): void {
+  if (!visibleIds().length) return toast(t('slides.present.nothing'));
+  let win: Window | null = null;
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('presenter', '1');
+    win = window.open(url.toString(), 'dc-presenter', 'popup=yes,width=1120,height=820');
+  } catch {
+    win = null;
+  }
+  if (!win) {
+    toast(t('slides.present.secondWindowBlocked'));
+    return startPresent(from, notes);
+  }
+  consoleWin = win;
+  begin(from, notes, true);
+  void placeConsole(win);
+}
+
+function begin(from: number | null, notes: boolean, dual: boolean): void {
   const s = useStore.getState();
   const ids = visibleIds();
   if (!ids.length) return toast(t('slides.present.nothing'));
   const i = from ?? Math.max(0, ids.indexOf(s.slide ?? ''));
   resume = { selection: s.selection };
   useStore.setState({
-    present: { index: Math.min(Math.max(0, i), ids.length - 1), step: 0, total: 0, leaving: null, notes, blank: false, help: false, typed: '' },
+    present: { index: Math.min(Math.max(0, i), ids.length - 1), step: 0, total: 0, leaving: null, notes, blank: false, help: false, typed: '', dual },
     mode: 'play',
     selection: null,
     menu: null,
@@ -30,12 +65,94 @@ export function startPresent(from: number | null, notes = false): void {
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
 }
 
+/** A screen the browser reports through the Window Management API (only the parts we use). */
+interface ScreenLike {
+  availLeft?: number;
+  availTop?: number;
+  availWidth?: number;
+  availHeight?: number;
+}
+interface ScreenDetailsLike {
+  currentScreen: ScreenLike;
+  screens: ScreenLike[];
+}
+
+/**
+ * Put the presenter console on a second display when the Window Management API says there is one.
+ * Everything here is best-effort and silent: the console shows its own hint when it could not be
+ * placed, so nothing of this appears on the audience screen.
+ */
+async function placeConsole(win: Window): Promise<void> {
+  const anyWin = window as unknown as { getScreenDetails?: () => Promise<ScreenDetailsLike> };
+  const extended = (window.screen as unknown as { isExtended?: boolean }).isExtended;
+  try {
+    if (typeof anyWin.getScreenDetails !== 'function' || extended === false) return;
+    const details = await anyWin.getScreenDetails();
+    const other = details.screens.find((s) => s !== details.currentScreen);
+    if (!other) return;
+    try {
+      win.moveTo(other.availLeft ?? 0, other.availTop ?? 0);
+      win.resizeTo(Math.min(other.availWidth ?? 1120, 1280), Math.min(other.availHeight ?? 820, 960));
+    } catch {
+      // browsers may refuse moveTo on a popup: it still opens and syncs where it is
+    }
+  } catch {
+    // permission refused or the API threw: the console still opens and says how to move it
+  }
+}
+
 export function stopPresent(): void {
   const s = useStore.getState();
   const back = resume;
   resume = null;
+  const win = consoleWin;
+  consoleWin = null;
+  if (bus) {
+    try {
+      bus.postMessage({ dc: 'present', type: 'exit' });
+    } catch {
+      /* the channel may already be gone */
+    }
+  }
+  try {
+    win?.close();
+  } catch {
+    /* a window the browser no longer owns */
+  }
   useStore.setState({ present: null, mode: 'edit', selection: back ? back.selection : s.selection });
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+
+/** Tell the presenter console which slide the audience shows. */
+function pushState(): void {
+  const p = useStore.getState().present;
+  if (!bus || !p) return;
+  try {
+    bus.postMessage({ dc: 'present', type: 'state', index: p.index, step: p.step, total: p.total, blank: p.blank });
+  } catch {
+    /* the console window closed between renders */
+  }
+}
+
+/** A console button or key, applied here: this window is the source of truth. */
+function runCmd(cmd: PresentCmd, n?: number): void {
+  switch (cmd) {
+    case 'next':
+      return presentStep(1);
+    case 'prev':
+      return presentStep(-1);
+    case 'first':
+      return presentFirst();
+    case 'last':
+      return presentLast();
+    case 'blank':
+      return toggleBlank();
+    case 'exit':
+      return stopPresent();
+    case 'goto':
+      if (n) goTo(n - 1);
+      return;
+  }
 }
 
 /** Next build, else next slide. Returns false at the end. */
@@ -149,6 +266,7 @@ const HINT_MS = 2600;
 export function Present() {
   const p = useStore((s) => s.present)!;
   const ids = useStore((s) => slideIds(s)).filter((id) => !isHidden(id));
+  const project = useStore((s) => s.project);
   const box = useRef<HTMLDivElement>(null);
   const k = useFit(box, 0, 0);
   const id = ids[p.index];
@@ -162,6 +280,43 @@ export function Present() {
   }, [p.leaving]);
   const source = useStore((s) => (id ? display(s, slideFile(id)) : undefined));
   const { t } = useTranslation();
+  const dual = !!p.dual;
+
+  // two windows: keep the presenter console in step, and let it drive this window (the audience)
+  useEffect(() => {
+    if (!dual || !project) return;
+    const ch = new BroadcastChannel(presentChannel(project));
+    bus = ch;
+    ch.onmessage = (ev: MessageEvent) => {
+      const m = ev.data;
+      if (!isPresentMsg(m)) return;
+      if (m.type === 'hello') pushState();
+      else if (m.type === 'cmd') runCmd(m.cmd, m.n);
+      else if (m.type === 'exit') stopPresent();
+    };
+    pushState();
+    return () => {
+      ch.close();
+      if (bus === ch) bus = null;
+    };
+  }, [dual, project]);
+
+  useEffect(() => {
+    if (dual) pushState();
+  }, [dual, p.index, p.step, p.total, p.blank]);
+
+  // the presenter console can be closed by its own title bar: fall back to the single screen
+  useEffect(() => {
+    if (!dual) return;
+    const timer = window.setInterval(() => {
+      if (consoleWin && consoleWin.closed) {
+        consoleWin = null;
+        useStore.setState((s) => (s.present ? { present: { ...s.present, dual: false } } : {}));
+        toast(t('slides.present.presenterClosed'));
+      }
+    }, 600);
+    return () => window.clearInterval(timer);
+  }, [dual, t]);
 
   // the controls and the page count appear on movement and fade after a few seconds
   const [hint, setHint] = useState(true);
@@ -203,9 +358,9 @@ export function Present() {
     presentStep(dir);
   };
 
-  const showBar = hint && !p.blank && !p.help;
+  const showBar = hint && !p.blank && !p.help && !dual;
   return (
-    <div className={`present ${p.notes ? 'withnotes' : ''}`} role="dialog" aria-label={t('slides.present.label')} onPointerMove={kick}>
+    <div className={`present ${p.notes && !dual ? 'withnotes' : ''} ${dual ? 'audience' : ''}`} role="dialog" aria-label={t('slides.present.label')} onPointerMove={kick}>
       <div className="pstage" ref={box} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {leaving && p.leaving && (
           <div key={'out' + leaving} className={`pslide out t-${tr} d${p.leaving.dir > 0 ? 'f' : 'b'}`}>
@@ -230,7 +385,7 @@ export function Present() {
           </>
         )}
         {p.blank && <button className="pblack" tabIndex={-1} aria-label={t('slides.present.resume')} onClick={unblank} />}
-        {p.help && (
+        {p.help && !dual && (
           <div className="phelp" role="dialog" aria-label={t('slides.present.helpTitle')}>
             <h2>{t('slides.present.helpTitle')}</h2>
             <dl>
@@ -257,13 +412,13 @@ export function Present() {
           </div>
         )}
       </div>
-      {p.notes && (
+      {p.notes && !dual && (
         <aside className="pnotes" aria-label={t('slides.present.notes')}>
           <div className="pn-h">{t('slides.present.notesHead', { n: p.index + 1, total: ids.length })}</div>
           <div className="pn-b">{notesOf(source) || t('slides.present.noNotes')}</div>
         </aside>
       )}
-      {p.typed && <div className="pgoto">{t('slides.present.goTo', { n: p.typed })}</div>}
+      {p.typed && !dual && <div className="pgoto">{t('slides.present.goTo', { n: p.typed })}</div>}
       <div className={`pbar ${showBar ? 'show' : ''}`}>
         <button className="tb" tabIndex={-1} onClick={() => zone(-1)} aria-label={t('slides.present.previous')}>
           ‹

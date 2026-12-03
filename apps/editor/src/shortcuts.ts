@@ -15,7 +15,7 @@ import { expandSelection } from './expand';
 import { redo, togglePane, undo, useStore, type Tool } from './store';
 import { fitAll, zoomAt, zoomToSelection } from './components/canvas/view';
 import { addSlide, stepSlide } from './components/slides/slides';
-import { presentClearTyped, presentDigit, presentErase, presentFirst, presentJump, presentLast, presentStep, startPresent, stopPresent, toggleBlank, toggleHelp, toggleNotes, unblank } from './components/slides/Present';
+import { presentClearTyped, presentDigit, presentErase, presentFirst, presentJump, presentLast, presentStep, startPresent, startPresenter, stopPresent, toggleBlank, toggleHelp, toggleNotes, unblank } from './components/slides/Present';
 import { closeSearch, openSearch } from './search';
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -142,6 +142,10 @@ function slideKey(key: string, meta: boolean, shift: boolean): boolean {
   }
   if (key === 'F5' || (meta && key === 'Enter')) {
     startPresent(shift ? null : 0);
+    return true;
+  }
+  if (key === 'F6') {
+    startPresenter(null);
     return true;
   }
   if (meta && shift && (key === 'n' || key === 'N')) {
