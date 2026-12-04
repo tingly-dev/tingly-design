@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { describeTool, isSessionId, parseConversation, resumeLost, sessionFor, type Conversation, type ProjectKind, type ProjectSettings } from '@dc/core';
@@ -10,7 +10,7 @@ import { linkedProjects, projectDir, readRefs, projectsIn, subsIn, type Referenc
 import { publish } from './hub';
 import { logDebug, logInfo, logWarn } from './log';
 import { aiResolved, claudeLaunch } from './aiconfig';
-import { claudeCommand } from './claudeBin';
+import { spawnClaude, claudeCommand } from './claudeBin';
 import { TurnWriter } from './transcript';
 
 /**
@@ -99,7 +99,7 @@ const PUNCTUATION = `Text people read (on the page, in notes, titles and descrip
 const STEPWISE = `When a change is large, prefer landing it in several writes that each leave the work complete and showing — a section, a card, a part of the page at a time — so the person watching the editor sees it build up as you work, instead of one whole rewrite at the end. Parts that only make sense together (a rename, a restructure that would be broken halfway) stay in one write.`;
 
 /** Running Claude Code processes by run id, stopped with the server. */
-const children = new Map<string, { project: string; child: ReturnType<typeof spawn>; stop: () => void }>();
+const children = new Map<string, { project: string; child: ReturnType<typeof spawnClaude>; stop: () => void }>();
 export function stopDelegates(): void {
   for (const c of children.values()) c.child.kill('SIGTERM');
 }
@@ -236,9 +236,23 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     `Request: ${req.prompt}`,
   ].filter(Boolean);
 
+  // On Windows cmd.exe cannot carry the multi-line prompt or system prompt in an argument: the prompt goes on
+  // stdin and the system prompt in a file (.design/claude-locate.md §3.1). Elsewhere the argv form is unchanged.
+  const winText = process.platform === 'win32';
+  const promptText = lines.join('\n\n');
+  const systemText = `${profile.system}${images ? '\n' + imageNote(project) : ''}\n${PUNCTUATION}\n${STEPWISE}`;
+  let systemFile: string | null = null;
+  if (winText) {
+    try {
+      systemFile = join(tmpdir(), `dc-claude-system-${randomUUID()}.txt`);
+      writeFileSync(systemFile, systemText, 'utf8');
+    } catch {
+      systemFile = null;
+    }
+  }
   const args = [
     '-p',
-    lines.join('\n\n'),
+    ...(winText ? [] : [promptText]),
     '--output-format',
     'stream-json',
     '--verbose',
@@ -246,8 +260,8 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     'acceptEdits',
     '--allowedTools',
     ['Read,Edit,Write,Glob,Grep', ...profile.tools, 'Bash(node scripts/new-project.mjs:*)', images ? 'Bash(node scripts/image-gen.mjs:*)' : ''].filter(Boolean).join(','),
-    '--append-system-prompt',
-    `${profile.system}${images ? '\n' + imageNote(project) : ''}\n${PUNCTUATION}\n${STEPWISE}`,
+    systemFile ? '--append-system-prompt-file' : '--append-system-prompt',
+    systemFile ?? systemText,
   ];
   if (refs.deny.length) args.push('--disallowedTools', refs.deny.join(','));
   for (const d of refs.dirs) args.push('--add-dir', d);
@@ -289,6 +303,13 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     if (finished) return;
     finished = true;
     clearTimeout(timer);
+    if (systemFile) {
+      try {
+        rmSync(systemFile, { force: true });
+      } catch {
+        // a leftover file in the system temp folder is harmless
+      }
+    }
     // Keep this run counted until the watcher has credited its last writes. A new run may
     // start during the grace period, so decrement the current count, not a captured one.
     setTimeout(() => {
@@ -306,7 +327,21 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
 
   // one attempt; a resume Claude Code no longer has is retried once as a new conversation
   const attempt = (resumeId: string | undefined) => {
-    const child = spawn(claudeCommand().path ?? 'claude', resumeId ? [...args, '--resume', resumeId] : args, { cwd: ROOT, env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !launch.unset.includes(k))), ...launch.env, DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let child: ReturnType<typeof spawnClaude>;
+    try {
+      child = spawnClaude(claudeCommand().path ?? 'claude', resumeId ? [...args, '--resume', resumeId] : args, {
+        cwd: ROOT,
+        env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !launch.unset.includes(k))), ...launch.env, DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' },
+        stdio: [winText ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      });
+    } catch (e) {
+      return finish(false, (e as Error).message);
+    }
+    if (winText) {
+      // `claude -p` without a prompt argument reads the prompt from stdin; a stopped run may close it first.
+      child.stdin?.on('error', () => {});
+      child.stdin?.end(promptText);
+    }
     children.set(id, {
       project,
       child,
@@ -322,8 +357,8 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     let final = '';
     let stderr = '';
     let session = '';
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
+    child.stdout!.setEncoding('utf8');
+    child.stdout!.on('data', (chunk: string) => {
       buf += chunk;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
@@ -363,8 +398,8 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
         }
       }
     });
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (c: string) => {
+    child.stderr!.setEncoding('utf8');
+    child.stderr!.on('data', (c: string) => {
       stderr += c;
     });
     child.on('error', (e) => finish(false, e.message));

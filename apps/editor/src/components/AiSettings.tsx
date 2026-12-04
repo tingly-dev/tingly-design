@@ -8,6 +8,7 @@ import { Dialog } from './Dialog';
 import { Segmented } from './Segmented';
 
 const BOX_REPO = 'https://github.com/tingly-dev/tingly-box';
+const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
 type FastPreset = 'tingly-box' | 'anthropic' | 'custom';
 type ImagePreset = 'tingly-box' | 'custom';
 
@@ -191,7 +192,9 @@ function AiSettings() {
     };
   }, [cfg, command, commandLocked]);
   if (!cfg) return null;
-  const claudeFound = commandLocked ? { ok: cfg.claudeCli, path: cfg.claudeFound.path, version: cfg.claudeFound.version } : (commandCheck ?? { ok: cfg.claudeCli, path: cfg.claudeFound.path, version: cfg.claudeFound.version });
+  const claudeFound: ClaudeCommandCheck = commandCheck ?? cfg.claudeFound;
+  const automatic = claudeFound.source === 'path' || claudeFound.source === 'common';
+  const checkCommand = () => api.checkClaudeCommand(commandLocked ? cfg.claude.command.value : command.trim()).then(setCommandCheck, () => {});
 
   // ---- fast AI
   const fastUrlLocked = cfg.fast.baseUrl.source === 'env';
@@ -418,11 +421,30 @@ function AiSettings() {
         </label>
         <p className={`status ${claudeFound.ok ? 'ok' : 'bad'}`} data-command-status={claudeFound.ok ? 'found' : 'missing'}>
           {claudeFound.ok
-            ? t('aiSettings.commandFound', { path: claudeFound.path, version: claudeFound.version })
+            ? t(automatic ? 'aiSettings.commandFoundAuto' : 'aiSettings.commandFound', { path: claudeFound.path, version: claudeFound.version })
             : (commandLocked ? cfg.claude.command.value : command.trim())
               ? t('aiSettings.commandBad', { path: commandLocked ? cfg.claude.command.value : command.trim() })
               : t('aiSettings.commandMissing')}
         </p>
+        {claudeFound.ok && claudeFound.stale && (
+          <p className="status bad" data-command-stale="true">
+            {t('aiSettings.commandStale', { configured: claudeFound.stale, path: claudeFound.path })}
+          </p>
+        )}
+        {!claudeFound.ok && (
+          <p className="status">
+            {t('aiSettings.commandHelp')}{' '}
+            <a href={CLAUDE_DOCS} target="_blank" rel="noopener noreferrer">
+              {t('aiSettings.commandInstall')}
+              <External />
+            </a>
+          </p>
+        )}
+        <div className="testrow">
+          <button type="button" className="btn sm" data-command-test onClick={checkCommand}>
+            {t('aiSettings.test')}
+          </button>
+        </div>
       </Card>
 
       <Card id="image" title={t('aiSettings.image')} note={t('aiSettings.imageNote')} state={imageState}>
