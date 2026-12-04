@@ -13,6 +13,7 @@ import { useRuntimePointers } from '../../pointers';
 import { SERVER } from '../../base';
 import { htmlLang, t as tr } from '../../i18n';
 import { useBoardFiles } from '../../boards';
+import { presentGoto } from './Present';
 
 export type FrameUse = 'stage' | 'thumb' | 'present';
 
@@ -44,6 +45,7 @@ export const SlideFrame = memo(function SlideFrame({
   use,
   step = 0,
   onSteps,
+  onActivity,
   scene,
 }: {
   id: string;
@@ -55,6 +57,8 @@ export const SlideFrame = memo(function SlideFrame({
   use: FrameUse;
   step?: number;
   onSteps?: (total: number) => void;
+  /** presenting: the pointer moved over the slide (the host shows its controls again) */
+  onActivity?: () => void;
   scene?: SceneStage;
 }) {
   const file = scene?.file ?? fileProp ?? slideFile(id);
@@ -107,7 +111,12 @@ export const SlideFrame = memo(function SlideFrame({
       if (!m || typeof m !== 'object' || !('dc' in m)) return;
       if (m.dc === 'ready') return setReady((n) => n + 1);
       if (m.dc === 'steps') return stepsCb.current?.(m.total);
+      if (m.dc === 'activity') return onActivity?.();
       if (m.dc === 'key') return void handleKey(m.key, m.meta, m.shift, m.alt);
+      if (m.dc === 'goto') {
+        if (use === 'present') presentGoto(m.target);
+        return;
+      }
       if (use !== 'stage') return;
       const s = useStore.getState();
       switch (m.dc) {

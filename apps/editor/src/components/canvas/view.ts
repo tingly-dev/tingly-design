@@ -1,5 +1,6 @@
-import { noteBox, type CanvasJson } from '@dc/core';
-import { canvasOf, useStore, type State } from '../../store';
+import { classifyLink, noteBox, type CanvasJson } from '@dc/core';
+import { canvasOf, toast, useStore, type State } from '../../store';
+import { t } from '../../i18n';
 
 /** Where the canvas is looking: pan and zoom, fitting things in view, screen to canvas points. */
 
@@ -128,6 +129,24 @@ export function focusBoard(file: string): void {
   if (!b) return;
   if (b.page && b.page !== useStore.getState().page) useStore.setState({ page: b.page });
   fitTo({ x: b.x, y: b.y - 40, w: b.w, h: b.h + 40 }, 80);
+}
+
+/**
+ * Play mode: a hotspot (or a hand-written `<a href>`) was clicked. A page of
+ * this canvas is focused (or, full window, switched to); an http(s)/mailto URL
+ * opens in a new tab; a target that no longer exists says so.
+ */
+export function gotoBoard(target: string, fromFile?: string): void {
+  const c = canvasOf(useStore.getState());
+  const link = classifyLink(target, Object.keys(c.boards), 'design', fromFile);
+  if (!link) return;
+  if (link.kind === 'url') {
+    window.open(link.url, '_blank', 'noopener');
+    return;
+  }
+  if (link.kind === 'invalid') return toast(t(link.reason === 'scheme' ? 'prototype.invalidScheme' : 'prototype.invalidMissing'));
+  if (useStore.getState().focused) useStore.setState({ focused: link.page });
+  else focusBoard(link.page);
 }
 
 /** Zoom to whatever is selected (Shift+2). */

@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
 import { elementSource, roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, edit, editElement, parsed, retypeText, toast, useStore } from '../../store';
-import { currentView, flushView, focusBoard, onPage } from './view';
+import { currentView, flushView, focusBoard, gotoBoard, onPage } from './view';
 import { insertHtml, scaleBoard, scaleSelection, updateBoard } from '../../actions';
 import { boardAt, landOnBoard } from '../../canvasMove';
 import { applyMarquee, applySelect, applyStyleSets } from '../../selection';
@@ -507,12 +507,9 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         case 'error':
           useStore.setState((st) => (st.runtimeErrors[file] === m.message ? {} : { runtimeErrors: { ...st.runtimeErrors, [file]: m.message } }));
           break;
+        case 'goto':
         case 'navigate': {
-          const dir = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '';
-          const href = m.href.split('#')[0];
-          const target = href.startsWith('/') ? href.slice(1) : dir + href;
-          if (useStore.getState().focused) useStore.setState({ focused: target });
-          else focusBoard(target);
+          gotoBoard((m.dc === 'goto' ? m.target : m.href).split('#')[0], file);
           break;
         }
       }

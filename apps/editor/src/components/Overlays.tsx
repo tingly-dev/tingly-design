@@ -20,6 +20,7 @@ import {
 import { api, type GitState, type Stage, type StagePlan } from '../api';
 import { canvasOf, display, toast, useCanvas, useStore } from '../store';
 import { moveSelectionToBoard, moveTargets } from '../canvasMove';
+import { gotoBoard } from './canvas/view';
 import { restoreStage } from '../stageRestore';
 import { getClip } from '../clipboard';
 import { lockOf } from '../layerFlags';
@@ -246,10 +247,8 @@ export function FocusView() {
       if (e.source !== frame.current?.contentWindow) return;
       const m = e.data as FromRuntime;
       if (m?.dc === 'ready') setReady(true);
-      if (m?.dc === 'navigate') {
-        const href = m.href.split('#')[0].replace(/^\//, '');
-        if (canvasOf(useStore.getState()).boards[href]) useStore.setState({ focused: href });
-      }
+      if (m?.dc === 'goto') gotoBoard(m.target, file);
+      if (m?.dc === 'navigate') gotoBoard(m.href, file);
       if (m?.dc === 'key' && m.key === 'Escape') useStore.setState({ focused: null });
     };
     window.addEventListener('message', onMsg);

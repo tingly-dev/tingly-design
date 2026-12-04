@@ -29,6 +29,8 @@ projects/<name>/
 
 Rendering follows the original's rules: a `<div>` with no `display` is a flex column; children paint in source order, with all flow content painted as one layer where the first flow child sits (so a full-bleed backdrop written first stays behind the text); `<x-embed>` runs in its own sandboxed page with no network and a different origin.
 
+**Prototype links.** Select an element and choose **Link to** in Properties: another slide of the deck, or **External link…** for an `http`, `https` or `mailto` address. The element carries a small chain mark while you edit. Presenting, a click on it jumps to that slide (or opens the URL in a new tab and stays), while a click elsewhere still plays the builds and turns the page; Backspace, or the **Back** button that appears after a jump, returns to the slide you came from. A link is an ordinary `data-goto` attribute in the slide file (an `<a>` keeps its `href`), so it survives the single-file HTML export, where it jumps too. A target that was deleted shows as broken in the panel and can be replaced; anything other than `http`, `https` or `mailto` is refused before it is written.
+
 **Review.** Remarks on the elements of a slide, sent to Claude Code together: see [Review in the canvas guide](canvas.md#review-remarks-on-the-page-sent-all-at-once).
 
 ## PowerPoint (.pptx)

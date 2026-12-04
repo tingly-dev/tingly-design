@@ -145,6 +145,8 @@ export interface Present {
   /** the slide being left, while a transition plays */
   leaving: { index: number; dir: 1 | -1 } | null;
   notes: boolean;
+  /** slide indexes a prototype link jumped from, so Backspace can return to them */
+  history: number[];
   /** the screen is black while the speaker talks over it (B) */
   blank: boolean;
   /** the key-help overlay (?) */

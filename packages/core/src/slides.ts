@@ -3,6 +3,7 @@ import { parseStyle } from './style';
 import { isBoardEmbedPath } from './boardEmbed';
 import { isDashBundlePath } from './dashBundle';
 import { fxIssues } from './motionFx';
+import { isSafeLinkUrl } from './prototype';
 
 /**
  * The slide subset (the original Slides type's `format.md`), as a checker.
@@ -151,6 +152,16 @@ export function checkSlide(doc: DcDoc, id?: string): SlideIssue[] {
       const n = a.name.toLowerCase();
       if (/^on/.test(n)) add(el, 'error', `${a.name}= never runs on a slide; scripts live only inside <x-embed>.`);
       else if (n === 'class') add(el, 'warning', 'class is ignored: every style is inline.');
+      else if (n === 'data-goto') {
+        const v = a.value.trim();
+        if (!v) add(el, 'error', 'data-goto is empty: give a slide id or an http(s) / mailto URL, or remove it.');
+        else if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(v)) {
+          if (!isSafeLinkUrl(v)) add(el, 'error', `data-goto "${v}" is not allowed: only http, https or mailto links open.`);
+        } else {
+          const id = v.replace(/^\.?\//, '').replace(/^slides\//, '').replace(/\.html$/, '');
+          if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) add(el, 'error', `data-goto "${v}" is not a slide id.`);
+        }
+      }
     }
     if (tag !== 'svg') checkStyle(el, add);
 
