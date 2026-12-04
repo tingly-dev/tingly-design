@@ -1,6 +1,7 @@
 import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { dirname } from 'node:path';
 import { locateClaude, windowsCmdLine, type ClaudeLocation } from '@dc/core';
 import { aiResolved } from './aiconfig';
 import { logInfo, logWarn } from './log';
@@ -26,6 +27,18 @@ export const isPowerShellFile = (p: string): boolean => /\.ps1$/i.test(p);
 
 const verbose = { timeout: 5000, encoding: 'utf8' as const, windowsHide: true };
 
+/**
+ * npm's `claude.cmd` shim runs `node`, and a GUI-started server may have a PATH without it.
+ * The node running this server is known: put its folder first for the child.
+ */
+function nodePathEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const key = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'Path';
+  const dir = dirname(process.execPath);
+  const path = env[key] ?? '';
+  if (path.toLowerCase().split(';').includes(dir.toLowerCase())) return env;
+  return { ...env, [key]: path ? `${dir};${path}` : dir };
+}
+
 /** `cmd.exe /d /s /c "<escaped>"`, as one CreateProcess argument. */
 const cmdShell = (path: string, args: string[]): { file: string; args: string[]; windowsVerbatimArguments: true } => ({
   file: comspec(),
@@ -40,15 +53,16 @@ function runPowerShell(path: string, args: string[]) {
 /** Whether this command runs and says its version (through the same launcher the delegate uses). */
 export function probeClaude(path: string): string | null {
   try {
+    const opts = win() ? { ...verbose, env: nodePathEnv(process.env) } : verbose;
     let r;
     if (win() && isBatchFile(path)) {
       const shell = cmdShell(path, ['--version']);
-      r = spawnSync(shell.file, shell.args, { ...verbose, windowsVerbatimArguments: true });
+      r = spawnSync(shell.file, shell.args, { ...opts, windowsVerbatimArguments: true });
     } else if (win() && isPowerShellFile(path)) {
       const [file, args] = runPowerShell(path, ['--version']);
-      r = spawnSync(file, args, verbose);
+      r = spawnSync(file, args, opts);
     } else {
-      r = spawnSync(path, ['--version'], verbose);
+      r = spawnSync(path, ['--version'], opts);
     }
     if (r.status !== 0) return null;
     const out = r.stdout ?? '';
@@ -60,15 +74,16 @@ export function probeClaude(path: string): string | null {
 
 /** Start the command the way Windows lets it start, the same way on every call. */
 export function spawnClaude(path: string, args: string[], options: SpawnOptions): ChildProcess {
+  const env = win() ? nodePathEnv((options.env ?? process.env) as NodeJS.ProcessEnv) : options.env;
   if (win() && isBatchFile(path)) {
     const shell = cmdShell(path, args);
-    return spawn(shell.file, shell.args, { ...options, windowsVerbatimArguments: true, windowsHide: true });
+    return spawn(shell.file, shell.args, { ...options, env, windowsVerbatimArguments: true, windowsHide: true });
   }
   if (win() && isPowerShellFile(path)) {
     const [file, shellArgs] = runPowerShell(path, args);
-    return spawn(file, shellArgs, { ...options, windowsHide: true });
+    return spawn(file, shellArgs, { ...options, env, windowsHide: true });
   }
-  return spawn(path, args, win() ? { ...options, windowsHide: true } : options);
+  return spawn(path, args, win() ? { ...options, env, windowsHide: true } : options);
 }
 
 /** What answers for this setting (a path or a name; empty means find `claude` on the PATH and in the usual folders). */

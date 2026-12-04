@@ -81,7 +81,7 @@ Linux / macOS：`~/.local/bin`、`~/.claude/local`、`~/.claude/bin`、`~/.bun/b
 - **非 Windows，或 `.exe` / 无扩展名的命令**：直接 `spawn(path, args)`，和原来一样。
 - **`.cmd` / `.bat`**：`cmd.exe /d /s /c "<命令行>"`，`windowsVerbatimArguments: true`。命令行由 core 的 `windowsCmdLine()` 生成，转义算法与 cross-spawn / qntm.org/cmd 一致（`^` 转义元字符，参数整体按反斜杠 + 引号规则处理）。路径含空格、`&`、`|`、`%` 等都能安全通过。
 - **`.ps1`**：`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <path> ...`，参数走 `CreateProcess` 的数组形式，不拼 shell。
-- 所有 Windows 启动都带 `windowsHide: true`，不弹控制台窗口。
+- 所有 Windows 启动都带 `windowsHide: true`，不弹控制台窗口；子进程的 PATH 前面补上当前 node 所在目录，npm 的 `.cmd` shim 调用 `node` 时不依赖桌面进程的 PATH。
 
 ### 3.1 多行参数不过 `cmd.exe`
 
