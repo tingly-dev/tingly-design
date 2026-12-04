@@ -143,6 +143,25 @@ async def main():
                     "e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height, innerWidth]; }"
                 )
 
+            async def wait_for_frame(sel, w, h, timeout=8.0):
+                """Wait until the board itself draws the element at `w`×`h`, not only the saved file.
+
+                A write reaches the file and the board on separate paths: after an Undo the file can
+                already show the new size while the board still draws the old one for a frame or two.
+                A measurement or a scale that follows reads what the board draws, so the baseline has
+                to come from that same settled state rather than from the file alone.
+                """
+                end = time.time() + timeout
+                while time.time() < end:
+                    try:
+                        r = await inner_rect(sel)
+                    except Exception:
+                        r = None
+                    if r and abs(r[2] - w) < 0.5 and abs(r[3] - h) < 0.5:
+                        return True
+                    await asyncio.sleep(0.05)
+                return False
+
             async def page_pt(x, y, inner_w):
                 box = await pg.locator(IFRAME).bounding_box()
                 k = box['width'] / inner_w
@@ -237,6 +256,7 @@ async def main():
             await pg.evaluate("document.activeElement && document.activeElement.blur()")
             await pg.keyboard.press('Control+z')
             await wait_for(lambda: 'width:400px;height:200px' in src())
+            await wait_for_frame('#card', 400, 200)
 
             # 5) an edge scales one axis only; type keeps its size
             await scale_tool()
@@ -248,6 +268,7 @@ async def main():
             await pg.evaluate("document.activeElement && document.activeElement.blur()")
             await pg.keyboard.press('Control+z')
             await wait_for(lambda: 'width:400px;height:200px' in src())
+            await wait_for_frame('#card', 400, 200)
 
             # 6) after scaling, text is still text and can be retyped in place
             r = await inner_rect('#card')
@@ -264,6 +285,9 @@ async def main():
             await wait_for(lambda: 'Hello scale' in src())
             await pg.keyboard.press('Control+z')  # the scale
             await wait_for(lambda: 'width:400px;height:200px' in src())
+            # the artboard scale acts on the board and the baseline below comes from the same card,
+            # so both have to show the undone size before the size is read
+            await wait_for_frame('#card', 400, 200)
 
             # 7) a whole artboard scales its frame and page together, one Undo for both
             before_wh = card_wh()
