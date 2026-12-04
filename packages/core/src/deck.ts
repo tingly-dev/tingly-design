@@ -23,6 +23,11 @@ export interface DeckFace {
   src?: string;
 }
 
+/** A deck-level template a page is built from (`.design/slide-layouts.md`): the name lives here, the page skeleton in `layouts/<id>.html`. */
+export interface DeckLayout {
+  name: string;
+}
+
 export interface DeckJson {
   v: number;
   title: string;
@@ -33,6 +38,10 @@ export interface DeckJson {
   cover?: string;
   faces: Record<string, DeckFace>;
   designSystems: unknown[];
+  /** Layouts saved in this deck, by id; the skeleton is `layouts/<id>.html`. */
+  layouts?: Record<string, DeckLayout>;
+  /** The layout the new-slide picker starts on, when the deck has one. */
+  defaultLayout?: string;
   [k: string]: unknown;
 }
 
@@ -54,6 +63,27 @@ export function isSlideFile(path: string): boolean {
 
 export function slideIdOf(path: string): string | null {
   const m = /^slides\/([A-Za-z0-9_-]{1,64})\.html$/.exec(path);
+  return m ? m[1] : null;
+}
+
+/** A deck layout's page skeleton: one `<section id="<id>">`, the same closed subset as a slide. */
+export const LAYOUT_DIR = 'layouts';
+export const LAYOUT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function isLayoutId(id: string): boolean {
+  return LAYOUT_ID_RE.test(id);
+}
+
+export function layoutFile(id: string): string {
+  return `${LAYOUT_DIR}/${id}.html`;
+}
+
+export function isLayoutFile(path: string): boolean {
+  return /^layouts\/[A-Za-z0-9_-]{1,64}\.html$/.test(path);
+}
+
+export function layoutIdOf(path: string): string | null {
+  const m = /^layouts\/([A-Za-z0-9_-]{1,64})\.html$/.exec(path);
   return m ? m[1] : null;
 }
 
@@ -93,7 +123,15 @@ export function parseDeck(text: string | undefined): DeckJson {
       if (f && typeof f === 'object' && typeof f.family === 'string') faces[k] = f;
     }
   }
-  return {
+  const layouts: Record<string, DeckLayout> = {};
+  if (raw.layouts && typeof raw.layouts === 'object' && !Array.isArray(raw.layouts)) {
+    for (const [k, v] of Object.entries(raw.layouts)) {
+      if (!isLayoutId(k) || !v || typeof v !== 'object') continue;
+      const name = typeof (v as DeckLayout).name === 'string' ? (v as DeckLayout).name.trim() : '';
+      if (name) layouts[k] = { name: name.slice(0, 200) };
+    }
+  }
+  const out: DeckJson = {
     ...raw,
     size: validSize(raw.size) ?? undefined,
     v: raw.v ?? 4,
@@ -103,6 +141,11 @@ export function parseDeck(text: string | undefined): DeckJson {
     faces,
     designSystems: Array.isArray(raw.designSystems) ? raw.designSystems : [],
   };
+  if (Object.keys(layouts).length) out.layouts = layouts;
+  else delete out.layouts;
+  if (typeof raw.defaultLayout === 'string' && isLayoutId(raw.defaultLayout)) out.defaultLayout = raw.defaultLayout;
+  else delete out.defaultLayout;
+  return out;
 }
 
 /** Every slide in a deck uses this size; existing decks retain their original dimensions. */

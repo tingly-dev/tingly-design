@@ -13,6 +13,7 @@ export * from './protocol';
 export * from './rebase';
 export * from './layers';
 export * from './deck';
+export * from './slideLayouts';
 export * from './slides';
 export * from './slidesMarkdown';
 export * from './docMarkdown';

@@ -879,3 +879,228 @@
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* ------------------------------------------------------------- layouts */
+/* A layout is a deck-level page skeleton; the banner says one is open, and the picker shows the page a choice makes. */
+
+.thumb .tag.layout {
+  left: 4px;
+  right: auto;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--accent);
+  color: var(--panel);
+}
+
+.slides .layoutbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: 12.5px;
+}
+
+.layoutbar .lt {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.layoutbar .grow {
+  flex: 1;
+}
+
+.slides .scol.editing-layout .sframe.f-stage {
+  box-shadow: 0 0 0 2px var(--accent), var(--float-shadow);
+}
+
+.layoutrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.layoutrow .lname {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layoutrow .lname:hover {
+  color: var(--accent);
+}
+
+.layoutrow .lacts {
+  display: flex;
+  gap: 2px;
+}
+
+.layoutrow .ib.on {
+  color: var(--accent);
+}
+
+.layoutrow .ib.danger:hover {
+  color: var(--danger);
+}
+
+.layouts > .btn {
+  margin-top: 4px;
+}
+
+.ldialog.layoutpick {
+  width: min(900px, 100%);
+}
+
+.lp-body {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 16px;
+  min-height: 0;
+}
+
+.lp-list {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 58vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.lp-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 8px 10px;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.lp-item:hover {
+  border-color: var(--accent);
+}
+
+.lp-item.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--hover);
+}
+
+.lp-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lp-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.lp-badge {
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.lp-thumb.blank {
+  display: block;
+  height: 44px;
+  border: 1px dashed var(--line);
+  border-radius: 5px;
+  background: var(--panel-2, var(--panel));
+}
+
+.lp-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lp-preview .sframe {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.lp-empty {
+  pointer-events: none;
+  padding: 40px 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.lp-plan {
+  align-self: stretch;
+  max-height: 28vh;
+  overflow: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.lp-plan ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.lp-plan li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.lp-plan li b {
+  min-width: 88px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.lp-plan li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.ldialog.layoutpick footer,
+.ldialog.savelayout footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.ldialog.savelayout .input {
+  width: 100%;
+}

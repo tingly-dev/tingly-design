@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deckOf, useSlideIds, useStore } from '../../store';
+import { layoutFile } from '@dc/core';
+import { deckOf, display, useSlideIds, useStore } from '../../store';
 import { goToSlide } from './slides';
 import { RightPanel } from '../panel/RightPanel';
 import { ChatPane } from '../ChatPane';
@@ -20,14 +21,19 @@ export function SlidesApp() {
   const panelOpen = pane === 'inspector' || pane === 'review';
   const present = useStore((s) => !!s.present);
   const slide = useStore((s) => s.slide);
+  const layout = useStore((s) => s.layout);
   const ids = useSlideIds();
   const { t } = useTranslation();
 
-  // keep the stage on a slide that exists (another editor may delete it)
+  // keep the stage on a slide (or layout) that exists (another editor may delete it)
   useEffect(() => {
     if (!loaded) return;
+    if (layout) {
+      if (display(useStore.getState(), layoutFile(layout)) === undefined) useStore.setState({ layout: null });
+      return;
+    }
     if (!slide || !ids.includes(slide)) goToSlide(ids[0] ?? null);
-  }, [loaded, slide, ids]);
+  }, [loaded, slide, ids, layout]);
 
   // while Claude Code works on the deck, what it drew is looked at and reported back to it (.runs.json)
   useEffect(() => watchSlides(), []);

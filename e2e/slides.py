@@ -165,10 +165,13 @@ async def main():
 
         # --- adding, duplicating, reordering and removing slides -----------------------
         await pg.locator('.addslide').click()
+        await expect(pg.locator('.ldialog.layoutpick')).to_be_visible()
+        await pg.locator('.ldialog.layoutpick .lp-item').first.click()  # Blank page
+        await pg.locator('.ldialog.layoutpick footer .btn.primary').click()
         ok = await wait_for(lambda: 'slide-9' in deck()['order'] and os.path.exists(os.path.join(DECK, 'slides/slide-9.html')))
         check('new slide: file written and placed after the current one', ok and deck()['order'].index('slide-9') == deck()['order'].index('box') + 1)
         new_src = src('slides/slide-9.html')
-        check('new slide copies its neighbour\'s look', 'background:#F7F7F4' in new_src, new_src[:200])
+        check('a blank page starts from the deck default look, not its neighbour', 'background:#fbfbf8' in new_src, new_src[:200])
         await stage_ready(pg, 'slide-9')
         await pg.locator('.bar.left [aria-label="插入文字"]').click()
         ok = await wait_for(lambda: '新的文字' in src('slides/slide-9.html'))
