@@ -72,6 +72,10 @@ export type KeyFrom = Partial<Record<AiCard, AiCard>>;
 export interface AiEnv {
   baseUrl?: string;
   key?: string;
+  /** a Claude Code endpoint of its own (`DC_CLAUDE_BASE_URL`): ahead of the shared gateway and Box's default */
+  claudeBaseUrl?: string;
+  /** its key (`DC_CLAUDE_API_KEY` or `DC_CLAUDE_AUTH_TOKEN`) */
+  claudeKey?: string;
   fastModel?: string;
   claudeModel?: string;
   /** the `claude` command (a path, or a name on the PATH) */
@@ -100,7 +104,7 @@ export interface AiResolved {
   };
   claude: {
     mode: AiField<ClaudeMode>;
-    box: { key: AiKey; model: AiField<string>; profile: AiField<string> };
+    box: { key: AiKey; model: AiField<string>; profile: AiField<string>; root: AiField<string> };
     custom: { baseUrl: AiField<string>; key: AiKey; model: AiField<string> };
     /** the model `claude` is given: the active mode's; empty is Claude Code's own default */
     model: AiField<string>;
@@ -147,6 +151,42 @@ export function boxClaudeUrl(baseUrl: string, profile: string): string {
   return `${root}${CLAUDE_CODE_PATH}${profile ? ':' + profile : ''}`;
 }
 
+/**
+ * The origin of a Tingly Box that is answering as a gateway, for `<origin>/tingly/claude_code`; null for
+ * another address. A host sets its gateway as `<box>/tingly/anthropic` (or any path under `/tingly/`), and
+ * Box itself is `http://localhost:12580`; `127.0.0.1` is the same Box as `localhost`.
+ */
+export function boxGatewayRoot(baseUrl: string): string | null {
+  const u = cleanUrl(baseUrl);
+  if (!u) return null;
+  try {
+    const url = new URL(u);
+    const origin = url.origin.replace(/^http:\/\/127\.0\.0\.1(?=:|$)/, 'http://localhost');
+    const path = url.pathname.replace(/\/+$/, '');
+    if (path === '/tingly/anthropic' || path.startsWith('/tingly/')) return origin;
+    if ((path === '' || path === '/') && origin === TINGLY_BOX_URL) return origin;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether an address is Box's Claude Code routing (where the model defaults to the `cc` slot). */
+function onBoxClaudeRoute(u: string): boolean {
+  if (!boxGatewayRoot(u)) return false;
+  try {
+    return new URL(u).pathname.replace(/\/+$/, '').startsWith(CLAUDE_CODE_PATH);
+  } catch {
+    return false;
+  }
+}
+
+/** A key counts for an address only when it was given for it: another host's key is never sent to a new address. */
+function envKeyFor(envUrl: string, endpoint: string, key: string): string {
+  if (!key) return '';
+  return !envUrl || !endpoint || sameOrigin(envUrl, endpoint) ? key : '';
+}
+
 export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
   const pick = (e: string, s: string, d: string): AiField<string> =>
     e ? { value: e, source: 'env' } : s ? { value: s, source: 'saved' } : { value: d, source: 'default' };
@@ -165,22 +205,54 @@ export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
     ready: fastKey.set,
   };
 
-  // Claude Code: an address the host fixed is a custom one, left as the host set it
+  // Claude Code. An explicit choice saved in the dialog wins over the host's environment; with nothing saved, a
+  // host gateway that is Tingly Box means Box's Claude Code routing, not the fast AI gateway it also serves.
   const envUrl = cleanUrl(env.baseUrl);
-  const mode: AiField<ClaudeMode> = envUrl
-    ? { value: 'custom', source: 'env' }
-    : saved.claudeMode === 'local' || saved.claudeMode === 'box' || saved.claudeMode === 'custom'
-      ? { value: saved.claudeMode, source: 'saved' }
-      : { value: envKey ? 'custom' : 'local', source: 'default' };
+  const envClaudeUrl = cleanUrl(env.claudeBaseUrl);
   const envModel = clean(env.claudeModel);
+  const hostKey = clean(env.key);
+  const claudeEnvKey = clean(env.claudeKey);
+  const boxRoot = boxGatewayRoot(envUrl);
+  const savedMode = saved.claudeMode;
+  const mode: AiField<ClaudeMode> = savedMode
+    ? { value: savedMode, source: 'saved' }
+    : envClaudeUrl
+      ? { value: 'custom', source: 'env' }
+      : boxRoot && (claudeEnvKey || hostKey)
+        ? { value: 'box', source: 'default' }
+        : boxRoot || envUrl
+          ? envUrl && !boxRoot
+            ? { value: 'custom', source: 'env' }
+            : { value: 'local', source: 'default' }
+          : claudeEnvKey || hostKey
+            ? { value: 'custom', source: 'default' }
+            : { value: 'local', source: 'default' };
+
   const profile = pick('', validProfile(clean(saved.claudeProfile)) ? clean(saved.claudeProfile) : '', '');
-  const box = { key: keyOf('', clean(saved.claudeBoxKey)), model: pick(envModel, clean(saved.claudeBoxModel), TINGLY_BOX_CLAUDE_MODEL), profile };
-  const customUrl = pick(envUrl, cleanUrl(saved.claudeBaseUrl), '');
-  const custom = {
-    baseUrl: customUrl,
-    key: keyOf(envKey, clean(saved.claudeKey)),
-    model: pick(envModel, clean(saved.claudeModel), presetOf(customUrl.value) === 'tingly-box' ? TINGLY_BOX_MODEL : ''),
-  };
+  /** Box's root: the host's gateway origin when there is one, else the default port. */
+  const boxRootField: AiField<string> = boxRoot ? { value: boxRoot, source: 'env' } : { value: TINGLY_BOX_URL, source: 'default' };
+  const boxKey = keyOf('', clean(saved.claudeBoxKey));
+  // Box's token the host passes for its own gateway also opens its Claude Code routing
+  if (!boxKey.set && boxRoot && hostKey) Object.assign(boxKey, { set: true, source: 'env' });
+  const box = { key: boxKey, model: pick(envModel, clean(saved.claudeBoxModel), TINGLY_BOX_CLAUDE_MODEL), profile, root: boxRootField };
+
+  // the custom tab: an explicit saved address is left exactly as saved (empty is Anthropic's own), else the environment's
+  const savedCustomUrl = cleanUrl(saved.claudeBaseUrl);
+  const customUrl: AiField<string> = savedMode === 'custom'
+    ? savedCustomUrl
+      ? { value: savedCustomUrl, source: 'saved' }
+      : { value: '', source: 'default' }
+    : envClaudeUrl
+      ? { value: envClaudeUrl, source: 'env' }
+      : envUrl && !boxRoot
+        ? { value: envUrl, source: 'env' }
+        : { value: '', source: 'default' };
+  const customKey: AiKey = savedMode === 'custom'
+    ? keyOf('', clean(saved.claudeKey))
+    : keyOf(claudeEnvKey || envKeyFor(envUrl, customUrl.value, hostKey), clean(saved.claudeKey));
+  const customModelDefault = onBoxClaudeRoute(customUrl.value) ? TINGLY_BOX_CLAUDE_MODEL : presetOf(customUrl.value) === 'tingly-box' ? TINGLY_BOX_MODEL : '';
+  const custom = { baseUrl: customUrl, key: customKey, model: pick(envModel, clean(saved.claudeModel), customModelDefault) };
+
   const active = mode.value === 'box' ? box : mode.value === 'custom' ? custom : null;
   const claude: AiResolved['claude'] = {
     mode,
@@ -188,13 +260,13 @@ export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
     custom,
     model: active ? active.model : envModel ? { value: envModel, source: 'env' } : { value: '', source: 'default' },
     command: pick(clean(env.claudeCommand), clean(saved.claudeCommand), ''),
-    launchUrl: mode.value === 'box' ? boxClaudeUrl(TINGLY_BOX_URL, profile.value) : mode.value === 'custom' ? customUrl.value : '',
+    launchUrl: mode.value === 'box' ? boxClaudeUrl(boxRootField.value, profile.value) : mode.value === 'custom' ? customUrl.value : '',
     ready: active ? active.key.set : true,
   };
 
   // image generation. A host that fixed its gateway as Tingly Box (`ANTHROPIC_BASE_URL`, one token) gets Box's image address
   // with that token, as it always did; every other address and key is the card's own.
-  const hostBox = presetOf(envUrl) === 'tingly-box' && Boolean(envKey);
+  const hostBox = presetOf(envUrl) === 'tingly-box' && Boolean(hostKey);
   const imgUrl = pick(cleanUrl(env.imageBaseUrl), cleanUrl(saved.imageBaseUrl), hostBox ? TINGLY_BOX_IMAGEGEN : '');
   const imgBox = presetOfImage(imgUrl.value) === 'tingly-box';
   const imgModel = pick(clean(env.imageModel), clean(saved.imageModel), imgBox ? TINGLY_BOX_MODEL : OPENAI_IMAGE_MODEL);
@@ -284,12 +356,12 @@ export function migrateSaved(input: unknown): AiSaved {
   return out;
 }
 
-/** A base URL the SDKs can use: http(s) only. */
+/** A base URL the SDKs can use: http(s) only, and never a user name or password carried in the address. */
 export const validBaseUrl = (s: string): boolean => {
   if (!s) return true;
   try {
     const u = new URL(s);
-    return u.protocol === 'http:' || u.protocol === 'https:';
+    return (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password;
   } catch {
     return false;
   }

@@ -117,10 +117,11 @@ pnpm dev            # 编辑器 http://localhost:5173 ，服务端 :8787
 
 | 环境变量 | 作用 |
 |---|---|
-| `ANTHROPIC_API_KEY` | 开启快速 AI（服务端用 Anthropic SDK 调模型）。也支持 `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`。不设变量也可以在编辑器里配置：启动页或项目菜单里的 **AI 模型设置**（推荐 Tingly Box）；环境变量优先于这里保存的值。 |
+| `ANTHROPIC_API_KEY` | 开启快速 AI（服务端用 Anthropic SDK 调模型）。也支持 `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`。不设变量也可以在编辑器里配置：启动页或项目菜单里的 **AI 模型设置**（推荐 Tingly Box）。快速 AI 和 ImageGen 是环境变量优先；Claude Code 的 endpoint 相反（保存的选择优先），而且当网关是 Tingly Box 时 Claude Code 默认走 Box 的 `claude_code` 路由。 |
 | `DC_FAST_MODEL` | 快速 AI 用的模型，默认 `claude-haiku-5-5`。 |
 | `DC_LOG_LEVEL` | 服务端日志级别（输出到 stderr）：`error`、`warn`、`info`（默认）、`debug`、`silent`；见[开发](docs/zh/development.md#服务端日志)。 |
 | `DC_DELEGATE_MODEL` | 交给 Claude Code 时用的模型（不设则用 CLI 默认）。 |
+| `DC_CLAUDE_BASE_URL`、`DC_CLAUDE_API_KEY` | 给 Claude Code 单独指定 endpoint（也接受 `DC_CLAUDE_AUTH_TOKEN`）：优先于下面的共用网关和 Tingly Box 默认值，但低于 **AI 模型设置** 里显式保存的选择。都不设就跟随共用网关。 |
 | `DC_CLAUDE_COMMAND` | 要运行的 `claude` 命令（路径，或 PATH 上的名字）。不设就依次在服务器 PATH（Windows 按 `PATHEXT`，npm 装的 `claude.cmd` 也能找到）和常见安装目录里找；没有时在 **AI 模型设置** 里手填路径。`DC_CLAUDE_BIN` 是别名。 |
 | `DC_IMAGE_BASE_URL`、`DC_IMAGE_MODEL`、`DC_IMAGE_API_KEY`、`DC_IMAGE_ENABLED` | 图像生成走 OpenAI 风格的 `…/v1/images/generations` 地址（请求需要图片时由 Claude Code 生成）。不设也可以在编辑器的「AI 模型设置」里填 ImageGen：Tingly Box 自带地址，Anthropic 没有。只有 Tingly Box 或与连接同一主机时才借用连接的密钥，否则需单独填。 `DC_IMAGE_ENABLED=0` 全部关闭；每个项目在请求栏里也有自己的开关。|
 | `DC_CONFIG` | AI 模型设置的保存文件（含 key，仅所有者可读），默认在项目目录旁的 `.tingly-design/ai.json`。 |

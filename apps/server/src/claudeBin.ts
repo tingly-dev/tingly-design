@@ -2,7 +2,7 @@ import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from 'node:chi
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
-import { locateClaude, windowsCmdLine, type ClaudeLocation } from '@dc/core';
+import { locateClaude, validBaseUrl, windowsCmdLine, type AiSaved, type ClaudeLocation } from '@dc/core';
 import { aiResolved } from './aiconfig';
 import { logInfo, logWarn } from './log';
 
@@ -128,4 +128,40 @@ function logFound(found: ClaudeCommand): void {
   logged = sig;
   if (found.path) logInfo('claude.locate', { path: found.path.replace(homedir(), '~'), source: found.source ?? 'path', version: found.version ?? '', ...(found.stale ? { stale: true } : {}) });
   else logWarn('claude.locate', { source: 'none', searched: 'PATH and usual install folders', ...(found.stale ? { stale: true } : {}) });
+}
+
+export interface ClaudeEndpointTest {
+  ok: boolean;
+  ms: number;
+  /** the local sign-in was tested (the command answers), so there is no URL */
+  local?: boolean;
+  /** the address that was tried (never the token) */
+  url?: string;
+  /** what it answered, when it answered */
+  status?: number;
+  error?: 'noCli' | 'badUrl' | 'unreachable' | 'timeout';
+}
+
+/**
+ * Whether the Claude Code connection this dialog would save answers, without spending a completion: the local
+ * sign-in runs `claude --version`, an address gets one GET. Any HTTP answer means it is reachable; the status is
+ * returned, so a 404 says the address is wrong rather than that the machine is offline.
+ */
+export async function testClaudeEndpoint(draft?: AiSaved): Promise<ClaudeEndpointTest> {
+  const c = aiResolved(draft).claude;
+  const t0 = Date.now();
+  if (c.mode.value === 'local') {
+    const found = findClaude(c.command.value);
+    return found.path ? { ok: true, ms: Date.now() - t0, local: true } : { ok: false, ms: Date.now() - t0, error: 'noCli' };
+  }
+  const url = c.launchUrl || 'https://api.anthropic.com';
+  if (!validBaseUrl(url)) return { ok: false, ms: 0, url, error: 'badUrl' };
+  try {
+    const res = await fetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    // any HTTP answer means the address is reachable; the status tells a wrong path from a live gateway
+    return { ok: true, ms: Date.now() - t0, url, status: res.status };
+  } catch (e) {
+    const timeout = (e as Error).name === 'TimeoutError' || (e as Error).name === 'AbortError';
+    return { ok: false, ms: Date.now() - t0, url, error: timeout ? 'timeout' : 'unreachable' };
+  }
 }

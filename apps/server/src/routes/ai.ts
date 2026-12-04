@@ -4,8 +4,8 @@ import { type ProjectKind, FAST_EDIT_SYSTEM, FAST_EDIT_SYSTEM_CANVAS, FAST_EDIT_
 import { HttpError, projectDir } from '../store';
 import { publish } from '../hub';
 import { logError, logInfo, logWarn } from '../log';
-import { claudeCommand, findClaude } from '../claudeBin';
-import { aiResolved, boxReachable, fastClient, saveAi, testFast, withKeyFrom } from '../aiconfig';
+import { claudeCommand, findClaude, testClaudeEndpoint } from '../claudeBin';
+import { aiResolved, boxReachable, fastClient, resetClaude, saveAi, testFast, withKeyFrom } from '../aiconfig';
 import { generateImage, imageState, setProjectImageOn } from '../imagegen';
 import { langOf, replyLanguage, trOf } from '../i18n';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -110,6 +110,19 @@ export function registerAi(app: Hono): void {
     const b = await c.req.json<Record<string, unknown>>();
     await saveAi(aiDraft(b), { reset: b.reset === true, keyFrom: keyFromOf(b) });
     return c.json({ ok: true });
+  });
+
+  /** Forget the Claude Code connection; the endpoint resolves again from the environment (or its default). */
+  app.delete('/api/ai-config/claude', async (c) => {
+    await resetClaude();
+    return c.json({ ok: true });
+  });
+
+  /** Tries the Claude Code connection with what is in the dialog, saved or not: `claude --version` or one GET. */
+  app.post('/api/ai-config/test-claude', async (c) => {
+    const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+    const draft = withKeyFrom(aiDraft(b), keyFromOf(b));
+    return c.json(await testClaudeEndpoint(draft));
   });
 
   /** Tries the fast model with what is in the dialog, saved or not. */
