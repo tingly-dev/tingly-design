@@ -229,6 +229,13 @@
       "w": 1720,
       "h": 1040,
       "title": "Search and commands"
+    },
+    "Versions.dc.html": {
+      "x": 14400,
+      "y": 4140,
+      "w": 1720,
+      "h": 900,
+      "title": "Project version history"
     }
   },
   "order": [
@@ -256,6 +263,7 @@
     "AgentBar.dc.html",
     "Composer.dc.html",
     "Expand.dc.html",
+    "Versions.dc.html",
     "Review.dc.html",
     "LivePointers.dc.html",
     "ChatSide.dc.html",

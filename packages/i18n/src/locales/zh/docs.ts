@@ -17,8 +17,8 @@ export default {
     askPlaceholder: '交给 Claude Code：写一节、按评论改、加一张表、整理全文…',
   },
   versions: {
-    button: '历史版本',
-    title: '这个标签页的历史版本',
+    button: '早先版本',
+    title: '这个标签页的早先版本',
     empty: '这个标签页还没有历史版本。每次编辑覆盖的旧文本会留下，一分钟最多一份。',
     restore: '恢复这个版本',
     text: '版本原文',

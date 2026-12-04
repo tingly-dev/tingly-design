@@ -7,6 +7,8 @@ interface Ask {
   label: string;
   /** what the button says; the delete wording by default */
   action?: string;
+  /** the sentence under the title; the "cannot be undone" line by default */
+  body?: string;
   resolve: (ok: boolean) => void;
 }
 
@@ -18,9 +20,9 @@ const useAsk = create<{ ask: Ask | null }>(() => ({ ask: null }));
  * (`undoRemove.ts`), so this is rare. Resolves true when confirmed; the window's `confirm()` is
  * not used, so the question has the editor's look, its keyboard and the language.
  */
-export function askConfirm(label: string, action?: string): Promise<boolean> {
+export function askConfirm(label: string, action?: string, body?: string): Promise<boolean> {
   useAsk.getState().ask?.resolve(false);
-  return new Promise((resolve) => useAsk.setState({ ask: { label, action, resolve } }));
+  return new Promise((resolve) => useAsk.setState({ ask: { label, action, body, resolve } }));
 }
 
 /** The one place a question from `askConfirm` is drawn; mounted once, next to the toasts. */
@@ -34,7 +36,7 @@ export function ConfirmHost() {
   };
   return (
     <Dialog label={ask.label} className="confirmdlg" onClose={() => done(false)} onSubmit={() => done(true)}>
-      <p>{t('common.item.cannotUndo')}</p>
+      <p>{ask.body ?? t('common.item.cannotUndo')}</p>
       <footer>
         <button type="button" className="btn outline" onClick={() => done(false)}>
           {t('common.cancel')}

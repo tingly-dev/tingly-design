@@ -880,6 +880,12 @@ export function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
 /** Versions this server wrote, so the file watcher can tell our writes from outside edits. */
 export const ownWrites = new Map<string, string>();
 
+/** Told after a project file is written or removed, so the project-level version store can snapshot it. */
+let projectWritten: ((name: string) => void) | null = null;
+export function onProjectWrite(fn: (name: string) => void): void {
+  projectWritten = fn;
+}
+
 export async function writeAtomic(name: string, rel: string, content: string): Promise<string> {
   const path = join(projectDir(name), safeRel(rel));
   await keepReplaced(name, rel, path, content);
@@ -890,6 +896,7 @@ export async function writeAtomic(name: string, rel: string, content: string): P
   const v = versionOf(content);
   ownWrites.set(`${name}/${rel}`, v);
   await rename(tmp, path);
+  projectWritten?.(name);
   return v;
 }
 
@@ -1051,6 +1058,7 @@ export async function listProjectEntries(name: string): Promise<{ path: string; 
 export async function removeFile(name: string, rel: string): Promise<void> {
   ownWrites.set(`${name}/${rel}`, 'deleted');
   await rm(join(projectDir(name), safeRel(rel)), { force: true });
+  projectWritten?.(name);
 }
 
 interface Starter {

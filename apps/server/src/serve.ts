@@ -17,6 +17,7 @@ import { BASE_PATH, BUNDLED, PROJECTS_DIR, PROTOCOL, VERSION } from './layout';
 import { logError, logInfo } from './log';
 import { announce, retire, serving } from './running';
 import { assetRel, inNestedProject, isProjectName, isTracked, linkedProjects, onLinksChange, ownWrites, renameSamples, seedSamples, versionOf } from './store';
+import { noteProjectWrite } from './versions';
 
 export interface ServerOptions {
   port: number;
@@ -187,18 +188,25 @@ function watchProjects() {
     const key = `${at.project}/${at.rel}`;
     // a file the editor does not track: only the files pane lists it, so a bare re-list is enough
     if (!isTracked(at.rel) && !isAsset(at.rel)) {
-      if (!initial && isPlainEntry(at.rel) && (event === 'add' || event === 'change' || event === 'unlink')) publish(at.project, { type: 'entries' });
+      if (!initial && isPlainEntry(at.rel) && (event === 'add' || event === 'change' || event === 'unlink')) {
+        publish(at.project, { type: 'entries' });
+        noteProjectWrite(at.project);
+      }
       return;
     }
     // a dashboard's data file, or a picture or font, changed: pages re-read them
     if (!isTracked(at.rel)) {
-      if (!initial && (event === 'add' || event === 'change' || event === 'unlink')) publish(at.project, { type: 'assets', path: at.rel });
+      if (!initial && (event === 'add' || event === 'change' || event === 'unlink')) {
+        publish(at.project, { type: 'assets', path: at.rel });
+        noteProjectWrite(at.project);
+      }
       return;
     }
     if (event === 'unlink') {
       if (ownWrites.get(key) === 'deleted') return;
       seen.delete(key);
       publish(at.project, { type: 'delete', path: at.rel, actor: 'external' });
+      noteProjectWrite(at.project);
       return;
     }
     if (event !== 'add' && event !== 'change') return;
@@ -217,6 +225,7 @@ function watchProjects() {
     const actor: Actor = activeDelegates.has(at.project) ? 'claude' : 'external';
     publish(at.project, { type: 'file', path: at.rel, content, version, actor });
     await record(at.project, { actor, file: at.rel, summary: lineDiffSummary(before, content), version });
+    noteProjectWrite(at.project);
     if (at.rel === DS_TOKENS) await afterTokens(at.project, actor);
   }
   // one failed event (a file gone mid-read, a race on tokens.css) must not take the server down

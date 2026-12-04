@@ -24,6 +24,7 @@ import linked from './linked';
 import search from './search';
 import templates from './templates';
 import palette from './palette';
+import versions from './versions';
 
 export default {
   common,
@@ -52,4 +53,5 @@ export default {
   search,
   templates,
   palette,
+  versions,
 };

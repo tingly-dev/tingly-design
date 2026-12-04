@@ -76,6 +76,7 @@ export default {
     dashSave: 'Save the page (in the Code pane)',
     dsApply: 'Apply the value in a token field',
     dsRevert: 'Put the old value back',
+    versions: 'Open the version history',
   },
   preview: {
     as: 'Preview as',

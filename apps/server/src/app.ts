@@ -29,6 +29,7 @@ import { registerDelegate } from './routes/delegate';
 import { registerExport } from './routes/export';
 import { registerHistory } from './routes/history';
 import { registerGit } from './routes/git';
+import { registerVersions } from './routes/versions';
 import { afterTokens, claudeCliReady } from './routes/shared';
 
 const ACTORS: Actor[] = ['human', 'jquery', 'fast-edit', 'claude', 'external', 'undo'];
@@ -369,6 +370,7 @@ registerAi(app);
 registerDelegate(app);
 registerExport(app);
 registerGit(app);
+registerVersions(app);
 
 // ---------------------------------------------------------------- MCP
 

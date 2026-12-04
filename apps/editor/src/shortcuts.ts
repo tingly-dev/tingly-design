@@ -65,6 +65,7 @@ export function handleKey(key: string, meta: boolean, shift: boolean, _alt = fal
     else if (k === '-') zoomAt(0.8, s.viewport.w / 2, s.viewport.h / 2);
     else if (k === '0') useStore.setState({ view: { ...s.view, zoom: 1 } });
     else if (k === '\\') togglePane('inspector');
+    else if (k === 'h' && shift) useStore.setState({ versionsOpen: true });
     else return false;
     return true;
   }

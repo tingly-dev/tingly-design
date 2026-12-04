@@ -78,6 +78,7 @@ export default {
     dashSave: '保存页面（在代码面板里）',
     dsApply: '应用令牌输入框里的值',
     dsRevert: '恢复原来的值',
+    versions: '打开版本历史',
   },
   preview: {
     as: '预览为',
