@@ -6,17 +6,26 @@ import { randomUUID } from 'crypto';
 import { execSync } from 'child_process';
 const args = process.argv.slice(2);
 if (args[0] === '--version') { console.log('0.0.0-fake'); process.exit(0); }
+// Windows delegates pass the prompt on stdin, with `-p` and no value (cmd.exe cannot carry its newlines).
+const pi = args.indexOf('-p');
+const next = pi >= 0 ? args[pi + 1] : undefined;
+let prompt = next && !next.startsWith('-') ? next : undefined;
+if (prompt === undefined) {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  prompt = Buffer.concat(chunks).toString('utf8');
+}
 const i = args.indexOf('--resume');
 const resume = i >= 0 ? args[i + 1] : null;
 const log = (o) => fs.appendFileSync(process.env.FAKE_CLAUDE_LOG || '/tmp/fake-claude.log', JSON.stringify(o) + '\n');
-log({ ev: 'start', resume, prompt: args[args.indexOf('-p') + 1], args });
+log({ ev: 'start', resume, prompt, args });
 if (resume === '00000000-0000-4000-8000-000000000000') {
   process.stderr.write(`No conversation found with session ID: ${resume}\n`);
   log({ ev: 'end', code: 1 });
   process.exit(1);
 }
 // `FAKE_RUN: <command>` in the request: what a model would do, a command of its own, but only one its --allowedTools allows
-const asked = /FAKE_RUN: (.+)/.exec(args[args.indexOf('-p') + 1] ?? '');
+const asked = /FAKE_RUN: (.+)/.exec(prompt ?? '');
 if (asked) {
   const cmd = asked[1].trim();
   const allowed = (args[args.indexOf('--allowedTools') + 1] ?? '').split(',').some((t) => {
@@ -34,7 +43,6 @@ if (asked) {
 }
 // `FAKE_WRITE: <path>` … `FAKE_END`: write a file as the Edit tool would (path from the working directory);
 // `FAKE_WAIT: <path>`: then, like a model told to, wait until that file is newer than the writes and log what it says
-const prompt = args[args.indexOf('-p') + 1] ?? '';
 let wrote = 0;
 for (const m of prompt.matchAll(/FAKE_WRITE: (\S+)\n([\s\S]*?)\nFAKE_END/g)) {
   fs.mkdirSync(m[1].replace(/\/[^/]*$/, ''), { recursive: true });

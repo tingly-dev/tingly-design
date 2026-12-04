@@ -17,6 +17,28 @@ permissions:
   contents: read
 
 jobs:
+  windows-claude-lookup:
+    name: Claude lookup on Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The platform-dependent parts of finding `claude` (.design/claude-locate.md): PATH + PATHEXT,
+      # the installers' folders, and the cmd.exe escaping. Run on Windows itself, not only simulated.
+      - name: Lookup and cmd.exe escaping
+        run: pnpm --filter @dc/core exec vitest run test/claudeLocate.test.ts test/winCmd.test.ts
+
   check:
     name: Test, typecheck, bundle
     runs-on: ubuntu-latest

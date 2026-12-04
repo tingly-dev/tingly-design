@@ -166,15 +166,19 @@ export interface Health {
   lang?: string;
 }
 
-/** GET /api/ai-config: what is in force and where each value came from (the keys themselves stay on the server). */
-export type AiConfig = AiResolved & { claudeCli: boolean; claudeFound: { path: string | null; version: string }; box: { reachable: boolean } };
-
-/** POST /api/ai-config/claude-command: whether that `claude` command (or, left empty, one found by looking around) runs. */
+/** Where the claude command was found: an explicit setting, the PATH, or a usual install folder (.design/claude-locate.md). */
+export type ClaudeFoundSource = 'env' | 'saved' | 'path' | 'common';
+/** A `claude` command that answered, or did not; `stale` is a saved setting that stopped answering and was replaced by the fallback. */
 export interface ClaudeCommandCheck {
   ok: boolean;
   path: string | null;
   version: string;
+  source?: ClaudeFoundSource;
+  stale?: string;
 }
+
+/** GET /api/ai-config: what is in force and where each value came from (the keys themselves stay on the server). */
+export type AiConfig = AiResolved & { claudeCli: boolean; claudeFound: ClaudeCommandCheck; box: { reachable: boolean } };
 
 /** What the dialog saves: a blank field falls back to its default; a key left out is kept as saved. */
 export interface AiDraft extends AiSaved {

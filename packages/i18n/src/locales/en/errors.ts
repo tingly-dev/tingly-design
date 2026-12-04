@@ -85,7 +85,7 @@ export default {
   pdfFailed: 'The PDF could not be made: {{detail}}',
   noRenderer: 'This machine has no Chrome or Edge together with ffmpeg, so it cannot draw this video exactly.',
   renderFailed: 'The video could not be rendered: {{detail}}',
-  noClaudeCli: 'There is no claude CLI on this machine, so the work cannot be handed to Claude Code.',
+  noClaudeCli: 'There is no claude CLI on this machine, so the work cannot be handed to Claude Code. Open AI model settings to set its path.',
   nothingToCommit: 'There are no changes to commit.',
   notGitRepo: 'The folder {{dir}} is not in a git repository, so there is nowhere to commit.',
   badStage: 'That stage is not a commit of this project.',

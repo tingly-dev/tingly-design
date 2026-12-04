@@ -104,7 +104,7 @@ export interface AiResolved {
     custom: { baseUrl: AiField<string>; key: AiKey; model: AiField<string> };
     /** the model `claude` is given: the active mode's; empty is Claude Code's own default */
     model: AiField<string>;
-    /** the command that starts Claude Code; empty means `claude` on the server's PATH */
+    /** the command that starts Claude Code; empty means find `claude` on the PATH and in the usual install folders */
     command: AiField<string>;
     /** where `claude` is pointed; empty for the sign-in of this machine, or Anthropic's own address */
     launchUrl: string;

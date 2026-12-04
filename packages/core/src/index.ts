@@ -42,6 +42,8 @@ export * from './looks';
 export * from './newWizard';
 export * from './activity';
 export * from './aiConfig';
+export * from './claudeLocate';
+export * from './winCmd';
 export * from './boardEmbed';
 export * from './textRetype';
 export * from './expand';

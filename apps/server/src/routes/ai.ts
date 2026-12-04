@@ -1,5 +1,4 @@
 import type { Hono } from 'hono';
-import { claudeCliReady } from './shared';
 import { stream } from 'hono/streaming';
 import { type ProjectKind, FAST_EDIT_SYSTEM, FAST_EDIT_SYSTEM_CANVAS, FAST_EDIT_SLIDES, FAST_EDIT_MOTION, FAST_EDIT_DOCS, sanitizeSaved, validBaseUrl, type AiCard, type KeyFrom, checkMessages, type ModelMessage } from '@dc/core';
 import { HttpError, projectDir } from '../store';
@@ -92,14 +91,19 @@ export function registerAi(app: Hono): void {
   app.get('/api/ai-config', async (c) => {
     const boxUp = await boxReachable();
     const found = claudeCommand();
-    return c.json({ ...aiResolved(), claudeCli: claudeCliReady(), claudeFound: { path: found.path, version: found.version ?? '' }, box: { reachable: boxUp } });
+    return c.json({
+      ...aiResolved(),
+      claudeCli: found.path !== null,
+      claudeFound: { ok: found.path !== null, path: found.path, version: found.version ?? '', source: found.source, stale: found.stale },
+      box: { reachable: boxUp },
+    });
   });
 
-  /** Whether a `claude` command (a path, or a name; empty means `claude` on the PATH) runs: the dialog asks before it saves. */
+  /** Whether a `claude` command (a path, or a name; empty means let the editor look for one) runs: the dialog asks before it saves. */
   app.post('/api/ai-config/claude-command', async (c) => {
     const b = await c.req.json<{ command?: unknown }>().catch(() => ({}) as { command?: unknown });
-    const found = findClaude(typeof b.command === 'string' ? b.command : '');
-    return c.json({ ok: found.path !== null, path: found.path, version: found.version ?? '' });
+    const found = findClaude(typeof b.command === 'string' ? b.command : '', 'saved');
+    return c.json({ ok: found.path !== null, path: found.path, version: found.version ?? '', source: found.source, stale: found.stale });
   });
 
   app.put('/api/ai-config', async (c) => {

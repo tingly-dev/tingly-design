@@ -17,7 +17,7 @@ const env = (): AiEnv => ({
   key: process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY,
   fastModel: process.env.DC_FAST_MODEL,
   claudeModel: process.env.DC_DELEGATE_MODEL,
-  claudeCommand: process.env.DC_CLAUDE_COMMAND,
+  claudeCommand: process.env.DC_CLAUDE_COMMAND || process.env.DC_CLAUDE_BIN,
   imageBaseUrl: process.env.DC_IMAGE_BASE_URL,
   imageKey: process.env.DC_IMAGE_API_KEY,
   imageModel: process.env.DC_IMAGE_MODEL,

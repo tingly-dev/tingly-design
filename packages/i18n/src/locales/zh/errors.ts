@@ -87,7 +87,7 @@ export default {
   pdfFailed: 'PDF 没能生成：{{detail}}',
   noRenderer: '本机没有 Chrome 或 Edge 加 ffmpeg，没法精确地渲染这条视频。',
   renderFailed: '视频没能渲染：{{detail}}',
-  noClaudeCli: '本机没有可用的 claude CLI，无法委托。',
+  noClaudeCli: '本机没有可用的 claude CLI，无法交给 Claude Code。请在 AI 模型设置里填写它的路径。',
   nothingToCommit: '没有需要提交的改动。',
   notGitRepo: '文件夹 {{dir}} 不在 git 仓库里，没有可提交的地方。',
   badStage: '那个阶段不是这个项目的提交。',
