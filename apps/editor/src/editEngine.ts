@@ -19,6 +19,12 @@ import {
   CANVAS_FILE,
   DECK_FILE,
   slideFile,
+  isLayoutFile,
+  layoutIdOf,
+  reflowSlide,
+  slideLayout,
+  attr,
+  rootElement,
   type Actor,
   type CanvasJson,
   type HumanOp,
@@ -28,7 +34,7 @@ import {
 import { pointChange } from './pointers';
 import { api } from './api';
 import { t } from './i18n';
-import { canvasOf, display, editDeck, parsed, toast, useStore, type FileEntry, type Pending, type State } from './store';
+import { canvasOf, deckOf, display, editDeck, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type State } from './store';
 
 // the store and this file import each other: nothing here may touch `useStore` while the modules load
 const get = () => useStore.getState();
@@ -165,7 +171,43 @@ export function inertDocument(): Document {
   return inert;
 }
 
-export function editElement(file: string, ops: HumanOp[], actor: Actor = 'human'): boolean {
+/**
+ * A page's edits to an element that came from its layout keep the page's own
+ * look: a style change records `data-ov="style"` on a slot (and on the
+ * `<section>`), `all` on a decoration. The layout's next change passes such an
+ * element by; "reset to layout" takes the marker off (`.design/slide-layouts.md`).
+ */
+function layoutOverrides(cur: string, ops: HumanOp[]): HumanOp[] {
+  const doc = parsed(cur);
+  if (!doc.slide) return ops;
+  const root = rootElement(doc);
+  if (!root || !attr(root, 'data-layout')) return ops;
+  const marks = new Map<number, string>();
+  for (const op of ops) {
+    if (!('tid' in op)) continue;
+    // an attribute such as data-transition, hidden or data-build-in belongs to the page, not its look
+    if (op.kind === 'attr') continue;
+    const el = doc.elements[op.tid];
+    if (!el) continue;
+    const slot = attr(el, 'data-slot');
+    const lid = attr(el, 'data-lid');
+    const isRoot = el.tid === root.tid;
+    if (!slot && !lid && !isRoot) continue; // the person's own element
+    const styleish = op.kind === 'style' || op.kind === 'styles' || op.kind === 'moveTo' || op.kind === 'order' || op.kind === 'wrap' || op.kind === 'unwrap' || op.kind === 'move';
+    const contentish = op.kind === 'text' || op.kind === 'textRun' || op.kind === 'styleText' || op.kind === 'duplicate';
+    if (!styleish && !contentish) continue;
+    // a slot's words are simply kept; its look (or a decoration's whole self) is what needs a marker
+    if (slot && !styleish) continue;
+    const add = slot || isRoot ? 'style' : 'all';
+    const before = (attr(el, 'data-ov') ?? '').split(/\s+/).filter(Boolean);
+    if (before.includes(add)) continue;
+    marks.set(el.tid, [...before, add].join(' '));
+  }
+  if (!marks.size) return ops;
+  return [...ops, ...[...marks].map(([tid, value]) => ({ kind: 'attr' as const, tid, name: 'data-ov', value }))];
+}
+
+export function editElement(file: string, ops: HumanOp[], actor: Actor = 'human', group?: number): boolean {
   const cur = display(get(), file);
   if (cur === undefined) return false;
   const view = get().motionView;
@@ -175,6 +217,7 @@ export function editElement(file: string, ops: HumanOp[], actor: Actor = 'human'
     ops = keysForEdits(ops, parsed(cur), view.landed ? 0 : view.at, halfFrameMs(fps));
     if (view.format !== view.primary) ops = editsForFormat(ops, parsed(cur), view.format);
   }
+  if (!view || !sceneIdOf(file)) ops = layoutOverrides(cur, ops);
   let first: ReturnType<typeof applyHumanOps>;
   try {
     first = applyHumanOps(cur, ops, inertDocument());
@@ -183,9 +226,31 @@ export function editElement(file: string, ops: HumanOp[], actor: Actor = 'human'
     return false;
   }
   if (!first.changed) return false;
-  return enqueueResult(file, cur, first.source, (src) => applyHumanOps(src, ops, inertDocument()).source, {
+  // one change to a layout is one undo step, including the pages it updates
+  const undoGroup = isLayoutFile(file) ? newUndoGroup() : group;
+  const ok = enqueueResult(file, cur, first.source, (src) => applyHumanOps(src, ops, inertDocument()).source, {
     actor,
     summary: first.summary,
+    ...(undoGroup !== undefined ? { group: undoGroup } : {}),
+  });
+  if (ok && isLayoutFile(file) && undoGroup !== undefined) syncSlidesUsingLayout(file, undoGroup);
+  return ok;
+}
+
+/** Every page built from `file` follows a change to it, in the same undo step. */
+function syncSlidesUsingLayout(file: string, group: number): void {
+  const id = layoutIdOf(file);
+  if (!id) return;
+  const layout = display(get(), file);
+  if (layout === undefined) return;
+  const deck = deckOf(get());
+  const name = deck.layouts?.[id]?.name ?? id;
+  const summary = t('slides.journal.layoutApplied', { name });
+  slideIds(get()).forEach((sid, i) => {
+    const src = display(get(), slideFile(sid));
+    if (!src || slideLayout(src) !== id) return;
+    const next = reflowSlide(layout, id, src, i + 1);
+    if (next !== src) edit(slideFile(sid), () => next, { actor: 'human', summary, group });
   });
 }
 

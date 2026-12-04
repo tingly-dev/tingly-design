@@ -117,6 +117,8 @@ export interface State extends AgentState, ReviewState {
   kind: ProjectKind | null;
   /** slides: the slide on the stage */
   slide: string | null;
+  /** slides: a layout opened for editing on the stage (`layouts/<id>.html`), instead of a slide */
+  layout: string | null;
   /**
    * motion: the format the stage shows. Style edits in any format but the
    * primary one go to that format's `data-<format>` override.
@@ -181,6 +183,7 @@ export const useStore = create<State>(() => ({
   project: null,
   kind: null,
   slide: null,
+  layout: null,
   motionView: null,
   present: null,
   health: null,
@@ -278,7 +281,7 @@ export function useSlideIds(): string[] {
   return useStore((s) => slideIds(s));
 }
 
-export function editDeck(mutate: (d: DeckJson) => void, summary: string, undoable = true, batch?: { ids: string[]; sources: Record<string, string> }): boolean {
+export function editDeck(mutate: (d: DeckJson) => void, summary: string, undoable = true, batch?: { ids: string[]; sources: Record<string, string> }, group?: number): boolean {
   return edit(
     DECK_FILE,
     (src) => {
@@ -286,7 +289,7 @@ export function editDeck(mutate: (d: DeckJson) => void, summary: string, undoabl
       mutate(d);
       return stringifyDeck(d);
     },
-    { actor: 'human', summary, undoable, batch },
+    { actor: 'human', summary, undoable, batch, ...(group !== undefined ? { group } : {}) },
   );
 }
 
@@ -320,7 +323,7 @@ export async function openProject(name: string): Promise<void> {
     history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`);
   }, () => {});
   clearPointers();
-  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, lastScale: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, present: null, motionView: null });
+  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, lastScale: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
   const entries: Record<string, FileEntry> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };
@@ -330,7 +333,10 @@ export async function openProject(name: string): Promise<void> {
   if (kind === 'slides') {
     const ids = slideIds(get());
     const want = new URLSearchParams(location.search).get('s');
-    set({ slide: want && ids.includes(want) ? want : ids[0] ?? null });
+    const wantLayout = new URLSearchParams(location.search).get('l');
+    const deck = deckOf(get());
+    const layout = wantLayout && deck.layouts?.[wantLayout] && Object.keys(files).includes(`layouts/${wantLayout}.html`) ? wantLayout : null;
+    set({ slide: want && ids.includes(want) ? want : ids[0] ?? null, layout });
   }
   stopEvents = api.events(name, onEvent, (st) => set({ connected: st === 'open' }));
   // a deck just converted into this piece leaves its summary for this first look (the page reloads on open)

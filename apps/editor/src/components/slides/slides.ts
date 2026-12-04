@@ -5,7 +5,9 @@ import {
   newSlideSource,
   parseDc,
   rootElement,
+  setPageNumber,
   slideFile,
+  layoutFile,
   uniqueSectionKey,
   uniqueSlideId,
   withSlideId,
@@ -13,7 +15,7 @@ import {
 } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../actions';
-import { deleteFile, deckOf, display, edit, editDeck, editElement, parsed, slideIds, toast, useStore } from '../../store';
+import { deleteFile, deckOf, display, edit, editDeck, editElement, newUndoGroup, parsed, slideIds, toast, useStore } from '../../store';
 import { replaceUrl } from '../../host';
 import { filesOf, importFilesLabel, type ImportTarget } from '../ImportHere';
 import { appendPptx } from './pptxAppend';
@@ -34,14 +36,27 @@ const set = useStore.setState;
 export function goToSlide(id: string | null): void {
   const url = new URL(location.href);
   if (!id) {
-    set({ slide: null, selection: null, menu: null });
+    set({ slide: null, layout: null, selection: null, menu: null });
     url.searchParams.delete('s');
+    url.searchParams.delete('l');
     replaceUrl(url);
     return;
   }
-  set({ slide: id, selection: { kind: 'board', file: slideFile(id) }, menu: null });
+  set({ slide: id, layout: null, selection: { kind: 'board', file: slideFile(id) }, menu: null });
   url.searchParams.set('s', id);
+  url.searchParams.delete('l');
   replaceUrl(url);
+}
+
+/** Keep every page's `data-slot="page"` number in step with the deck order. */
+export function renumberSlides(group?: number): void {
+  slideIds(get()).forEach((id, i) => {
+    const file = slideFile(id);
+    const src = display(get(), file);
+    if (src === undefined) return;
+    const next = setPageNumber(src, i + 1);
+    if (next !== src) edit(file, () => next, { actor: 'human', summary: t('slides.journal.pageNumber', { id, n: i + 1 }), ...(group !== undefined ? { group } : {}) });
+  });
 }
 
 export function stepSlide(dir: 1 | -1): void {
@@ -64,10 +79,12 @@ export function addSlide(after: string | null = get().slide): string {
   const s = get();
   const ids = slideIds(s);
   const id = uniqueSlideId(ids, 'slide-' + (ids.length + 1));
+  const group = newUndoGroup();
   edit(slideFile(id), () => newSlideSource(id, { size: deckSize(deckOf(s)), like: sectionStyle(after ?? ids.at(-1) ?? null), title: t('starter.slideTitle'), body: t('starter.slideHint') }), {
     actor: 'human',
     summary: t('slides.journal.slideCreated'),
     undoable: false,
+    group,
   });
   editDeck((d) => {
     const order = d.order.filter((x) => ids.includes(x));
@@ -75,7 +92,8 @@ export function addSlide(after: string | null = get().slide): string {
     const at = after ? order.indexOf(after) + 1 : order.length;
     order.splice(at > 0 ? at : order.length, 0, id);
     d.order = order;
-  }, t('slides.journal.slideAdded', { id }));
+  }, t('slides.journal.slideAdded', { id }), true, undefined, group);
+  renumberSlides(group);
   goToSlide(id);
   return id;
 }
@@ -86,13 +104,15 @@ export function duplicateSlide(id: string): string | null {
   if (src === undefined) return null;
   const ids = slideIds(s);
   const copy = uniqueSlideId(ids, id + '-copy');
-  edit(slideFile(copy), () => withSlideId(src, copy), { actor: 'human', summary: t('slides.journal.slideDuplicated', { id }), undoable: false });
+  const group = newUndoGroup();
+  edit(slideFile(copy), () => withSlideId(src, copy), { actor: 'human', summary: t('slides.journal.slideDuplicated', { id }), undoable: false, group });
   editDeck((d) => {
     const order = d.order.filter((x) => ids.includes(x));
     for (const x of ids) if (!order.includes(x)) order.push(x);
     order.splice(order.indexOf(id) + 1, 0, copy);
     d.order = order;
-  }, t('slides.journal.slideAdded', { id: copy }));
+  }, t('slides.journal.slideAdded', { id: copy }), true, undefined, group);
+  renumberSlides(group);
   goToSlide(copy);
   return copy;
 }
@@ -105,6 +125,7 @@ export async function deleteSlide(id: string, offerBack = true): Promise<void> {
   const source = display(s, slideFile(id));
   const was = deckOf(s);
   const starts = Object.entries(was.sections).filter(([, sec]) => sec.start === id);
+  const group = newUndoGroup();
   editDeck((d) => {
     d.order = d.order.filter((x) => x !== id);
     if (d.cover === id) d.cover = next ?? undefined;
@@ -115,7 +136,8 @@ export async function deleteSlide(id: string, offerBack = true): Promise<void> {
       if (seen.has(sec.start) || sec.start === id) delete d.sections[k];
       else seen.add(sec.start);
     }
-  }, t('slides.journal.slideRemoved', { id }), false);
+  }, t('slides.journal.slideRemoved', { id }), false, undefined, group);
+  renumberSlides(group);
   goToSlide(next);
   if (!(await deleteFile(slideFile(id))) || source === undefined || !offerBack) return;
   offerUndo(slideTitle(source, id), async () => {
@@ -133,6 +155,7 @@ export async function deleteSlide(id: string, offerBack = true): Promise<void> {
 export function moveSlide(id: string, before: string | null): void {
   const ids = slideIds(get());
   if (id === before) return;
+  const group = newUndoGroup();
   editDeck((d) => {
     const order = ids.filter((x) => x !== id);
     const at = before ? order.indexOf(before) : order.length;
@@ -141,7 +164,8 @@ export function moveSlide(id: string, before: string | null): void {
     const old = ids.indexOf(id);
     for (const sec of Object.values(d.sections)) if (sec.start === id && ids[old + 1]) sec.start = ids[old + 1];
     d.order = order;
-  }, t('slides.journal.slideMoved', { id }));
+  }, t('slides.journal.slideMoved', { id }), true, undefined, group);
+  renumberSlides(group);
 }
 
 /** Move a slide one place earlier (-1) or later (1); the first cannot go earlier, the last not later. */
@@ -235,11 +259,11 @@ export function setNotesIn(file: string, text: string): void {
 
 // ---------------------------------------------------------------- inserting
 
-/** Insert markup into the current slide: after the selected element, or pinned on the slide. */
+/** Insert markup into the current slide (or the layout being edited): after the selected element, or pinned. */
 export function insertOnSlide(html: string, pinned: boolean): number | null {
   const s = get();
-  if (!s.slide) return null;
-  const file = slideFile(s.slide);
+  const file = s.layout ? layoutFile(s.layout) : s.slide ? slideFile(s.slide) : null;
+  if (!file) return null;
   const src = display(s, file);
   if (!src) return null;
   const doc = parsed(src);
@@ -363,8 +387,8 @@ export const slidesImport: ImportTarget = {
 /** Put markup first on the open slide, behind everything else on it (an effect is a backdrop). */
 function insertBehind(html: string): number | null {
   const s = get();
-  if (!s.slide) return null;
-  const file = slideFile(s.slide);
+  const file = s.layout ? layoutFile(s.layout) : s.slide ? slideFile(s.slide) : null;
+  if (!file) return null;
   const src = display(s, file);
   const root = src ? rootElement(parsed(src)) : null;
   if (!root) return null;

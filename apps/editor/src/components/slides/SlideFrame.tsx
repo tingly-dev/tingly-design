@@ -35,6 +35,8 @@ export interface SceneStage {
  */
 export const SlideFrame = memo(function SlideFrame({
   id,
+  file: fileProp,
+  source: sourceProp,
   scale,
   use,
   step = 0,
@@ -42,17 +44,21 @@ export const SlideFrame = memo(function SlideFrame({
   scene,
 }: {
   id: string;
+  /** the file to draw (a layout's `layouts/<id>.html`); a slide's own file by default */
+  file?: string;
+  /** a source to draw instead of the store's (a picker's preview) */
+  source?: string;
   scale: number;
   use: FrameUse;
   step?: number;
   onSteps?: (total: number) => void;
   scene?: SceneStage;
 }) {
-  const file = scene?.file ?? slideFile(id);
+  const file = scene?.file ?? fileProp ?? slideFile(id);
   const frame = useRef<HTMLIFrameElement>(null);
   // counts the runtime's `ready` messages: a frame that loads again (moved in the DOM, reloaded) must be drawn again
   const [ready, setReady] = useState(0);
-  const source = useStore((s) => display(s, file));
+  const source = useStore((s) => (sourceProp !== undefined ? sourceProp : display(s, file)));
   const boards = useBoardFiles([file]);
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);

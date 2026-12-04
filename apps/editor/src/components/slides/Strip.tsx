@@ -2,20 +2,38 @@ import { SideResizer } from '../SideResizer';
 import { InlineRename } from '../InlineRename';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deckSize, checkSlide, sectionsOf, slideFile } from '@dc/core';
+import { deckSize, checkSlide, sectionsOf, slideFile, slideLayout } from '@dc/core';
 import { deckOf, display, parsed, useDeck, useSlideIds, useStore } from '../../store';
-import { addSection, addSlide, deleteSlide, duplicateSlide, goToSlide, isHidden, moveSlide, removeSection, renameSection, shiftSlide, slideTitle, toggleHidden } from './slides';
+import { addSection, deleteSlide, duplicateSlide, goToSlide, isHidden, moveSlide, removeSection, renameSection, shiftSlide, slideTitle, toggleHidden } from './slides';
+import { layoutName } from './layouts';
+import { LayoutPicker, SaveLayoutDialog } from './LayoutPicker';
 import { SlideFrame } from './SlideFrame';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
 
 const THUMB_W = 176;
 
-function Thumb({ id, index, last }: { id: string; index: number; last: boolean }) {
+function Thumb({
+  id,
+  index,
+  last,
+  onPickNew,
+  onApply,
+  onSave,
+}: {
+  id: string;
+  index: number;
+  last: boolean;
+  onPickNew: (after: string) => void;
+  onApply: (slideId: string) => void;
+  onSave: (slideId: string) => void;
+}) {
   const width = useStore((s) => deckSize(deckOf(s))[0]);
   const height = useStore((s) => deckSize(deckOf(s))[1]);
-  const current = useStore((s) => s.slide === id);
+  const current = useStore((s) => s.slide === id && !s.layout);
   const source = useStore((s) => display(s, slideFile(id)));
+  const layout = useStore((s) => (source ? slideLayout(source) : null));
+  const layoutLabel = useStore((s) => (layout ? layoutName(deckOf(s), layout) : ''));
   // A thumbnail is drawn the first time it comes near the strip, not all at once: a long deck would
   // otherwise create every slide's frame in one commit (`.design/performance.md`). Off screen, a
   // plain box of the slide's size stands in until it is scrolled to.
@@ -86,17 +104,20 @@ function Thumb({ id, index, last }: { id: string; index: number; last: boolean }
             {errors}
           </span>
         )}
+        {layout && <span className="tag layout" title={t('slides.layout.onLayout', { name: layoutLabel })}>{layoutLabel}</span>}
       </div>
       {menu && (
         <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)} label={t('slides.strip.menu.label')}>
           <ItemMenuItems
             close={() => setMenu(null)}
-            onAdd={() => addSlide(id)}
+            onAdd={() => onPickNew(id)}
             onDuplicate={() => duplicateSlide(id)}
             onEarlier={index > 0 ? () => shiftSlide(id, -1) : null}
             onLater={last ? null : () => shiftSlide(id, 1)}
             extra={
               <>
+                <MenuItem label={t('slides.strip.menu.applyLayout')} onSelect={() => (setMenu(null), onApply(id))} />
+                <MenuItem label={t('slides.strip.menu.saveLayout')} onSelect={() => (setMenu(null), onSave(id))} />
                 <MenuItem label={hidden ? t('slides.strip.menu.unskip') : t('slides.strip.menu.skip')} onSelect={() => (setMenu(null), toggleHidden(id))} />
                 <MenuItem label={t('slides.strip.menu.startSection')} onSelect={() => (setMenu(null), addSection(id))} />
               </>
@@ -132,8 +153,12 @@ function SectionHead({ k, description }: { k: string; description: string }) {
 export function Strip() {
   const deck = useDeck();
   const ids = useSlideIds();
+  const slide = useStore((s) => s.slide);
   const groups = useMemo(() => sectionsOf(deck, ids), [deck, ids]);
+  const [picker, setPicker] = useState<{ mode: 'new' | 'apply'; slideId?: string; after?: string | null } | null>(null);
+  const [saveFor, setSaveFor] = useState<string | null>(null);
   const { t } = useTranslation();
+  const saveSource = useStore((s) => (saveFor ? display(s, slideFile(saveFor)) : undefined));
   let n = 0;
   return (
     <aside className="strip" aria-label={t('slides.strip.label')}>
@@ -144,7 +169,17 @@ export function Strip() {
             <SectionHead k={g.key} description={g.description} />
             {g.ids.map((id) => {
               const index = n++;
-              return <Thumb key={id} id={id} index={index} last={index === ids.length - 1} />;
+              return (
+                <Thumb
+                  key={id}
+                  id={id}
+                  index={index}
+                  last={index === ids.length - 1}
+                  onPickNew={(after) => setPicker({ mode: 'new', after })}
+                  onApply={(slideId) => setPicker({ mode: 'apply', slideId })}
+                  onSave={(slideId) => setSaveFor(slideId)}
+                />
+              );
             })}
           </div>
         ))}
@@ -157,9 +192,13 @@ export function Strip() {
           }}
         />
       </div>
-      <button className="btn outline addslide" onClick={() => addSlide()}>
+      <button className="btn outline addslide" onClick={() => setPicker({ mode: 'new', after: slide })}>
         {t('slides.strip.addSlide')}
       </button>
+      {picker && <LayoutPicker mode={picker.mode} slideId={picker.slideId} after={picker.after} close={() => setPicker(null)} />}
+      {saveFor && saveSource !== undefined && (
+        <SaveLayoutDialog slideId={saveFor} defaultName={slideTitle(saveSource, saveFor)} close={() => setSaveFor(null)} />
+      )}
     </aside>
   );
 }

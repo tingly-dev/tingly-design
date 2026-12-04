@@ -884,5 +884,10 @@
     "motion": [
       "agent_project"
     ]
+  },
+  "幻灯片版式": {
+    "slides": [
+      "slide_layouts"
+    ]
   }
 }

@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
+import { IconCopy, IconPencil, IconRefresh, IconStar, IconStarFilled, IconTrash } from '@tabler/icons-react';
 import { ShortcutLine } from '../Shortcuts';
 import { useTranslation } from 'react-i18next';
-import { BUILDS, deckSize, TRANSITIONS, attr, checkSlide, getStyle, googleFace, layerTree, rootElement, slideFile, type Layer } from '@dc/core';
-import { display, editDeck, editElement, parsed, useDeck, useStore } from '../../store';
+import { BUILDS, deckSize, TRANSITIONS, attr, checkSlide, getStyle, googleFace, isLayoutFile, layerTree, layoutIdOf, rootElement, slideFile, slideIdOf, slideLayout, type Layer } from '@dc/core';
+import { deckOf, display, editDeck, editElement, parsed, useDeck, useStore } from '../../store';
 import { isHidden, resizeDeck, setSectionAttr, slideTitle, toggleHidden } from './slides';
+import { deleteLayout, duplicateLayout, layoutName, layoutUsage, openLayout, renameLayout, resetSlideToLayout, setDefaultLayout, updateSlidesUsingLayout } from './layouts';
+import { SaveLayoutDialog } from './LayoutPicker';
+import { InlineRename } from '../InlineRename';
 import { ColorField, Field, Row, Select } from '../panel/fields';
 import { Chevron, RoleIcon } from '../icons';
 import { DsInstall } from '../panel/DsInstall';
@@ -13,20 +17,24 @@ const ROLES = ['Slide', 'Column', 'Row', 'Grid', 'Text', 'Image', 'Vector', 'Lin
 type KnownRole = (typeof ROLES)[number];
 const isKnownRole = (r: string): r is KnownRole => (ROLES as readonly string[]).includes(r);
 
-/** A whole slide selected: its id, look, transition, skipping, and the subset check. */
+/** A whole slide (or the layout being edited) selected: its id, look, and — on a slide — its transition, skipping and layout. */
 export function SlideProps({ file }: { file: string }) {
-  const id = file.replace(/^slides\/|\.html$/g, '');
+  const isLayout = isLayoutFile(file);
+  const id = slideIdOf(file) ?? layoutIdOf(file) ?? file.replace(/^slides\/|\.html$/g, '');
   const source = useStore((s) => display(s, file));
   const doc = source ? parsed(source) : null;
   const root = doc ? rootElement(doc) : undefined;
   const issues = useMemo(() => (doc ? checkSlide(doc, id) : []), [doc, id]);
+  const deck = useDeck();
+  const layoutId = source ? slideLayout(source) : null;
+  const used = useStore((s) => (s.layout ? layoutUsage(s)[s.layout] ?? 0 : 0));
   const { t } = useTranslation();
   if (!root) return <div className="empty">{t('slides.slideProps.empty')}</div>;
   const style = attr(root, 'style') ?? '';
   const set = (prop: string, value: string | null) => editElement(file, [{ kind: 'style', tid: root.tid, prop, value }]);
   return (
     <div className="sec">
-      <h3>{t('slides.slideProps.heading')}</h3>
+      <h3>{isLayout ? t('slides.layout.heading') : t('slides.slideProps.heading')}</h3>
       <Row label={t('slides.slideProps.title')}>
         <span className="hint" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {slideTitle(source, id)}
@@ -35,6 +43,37 @@ export function SlideProps({ file }: { file: string }) {
       <Row label={t('slides.slideProps.id')}>
         <code className="hint">{id}</code>
       </Row>
+      {isLayout ? (
+        <Row label={t('slides.layout.pages')}>
+          <span className="hint">{t('slides.layout.usedBy', { count: used })}</span>
+        </Row>
+      ) : (
+        <>
+          {layoutId && (
+            <Row label={t('slides.layout.layout')}>
+              <span className="hint" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {layoutName(deck, layoutId)}
+              </span>
+              <button className="btn sm outline" onClick={() => layoutId && resetSlideToLayout(id)}>
+                {t('slides.layout.reset')}
+              </button>
+            </Row>
+          )}
+          <Row label={t('slides.slideProps.transition')}>
+            <Select
+              value={attr(root, 'data-transition') ?? ''}
+              options={[{ value: '', label: t('slides.transition.none') }, ...TRANSITIONS.map((x) => ({ value: x, label: t(`slides.transition.${x}`) }))]}
+              onChange={(v) => setSectionAttr(id, 'data-transition', v || null)}
+              label={t('slides.slideProps.transitionLabel')}
+            />
+          </Row>
+          <Row label={t('slides.slideProps.present')}>
+            <label className="chk">
+              <input type="checkbox" checked={isHidden(id)} onChange={() => toggleHidden(id)} /> {t('slides.slideProps.skip')}
+            </label>
+          </Row>
+        </>
+      )}
       <Row label={t('slides.slideProps.background')}>
         <ColorField value={getStyle(style, 'background') ?? ''} onCommit={(v) => set('background', v || null)} label={t('slides.slideProps.background')} allowNone={false} />
       </Row>
@@ -43,19 +82,6 @@ export function SlideProps({ file }: { file: string }) {
       </Row>
       <Row label={t('slides.slideProps.padding')}>
         <Field value={getStyle(style, 'padding') ?? ''} placeholder="128px" onCommit={(v) => set('padding', v.trim() || null)} label={t('slides.slideProps.padding')} numeric={false} />
-      </Row>
-      <Row label={t('slides.slideProps.transition')}>
-        <Select
-          value={attr(root, 'data-transition') ?? ''}
-          options={[{ value: '', label: t('slides.transition.none') }, ...TRANSITIONS.map((x) => ({ value: x, label: t(`slides.transition.${x}`) }))]}
-          onChange={(v) => setSectionAttr(id, 'data-transition', v || null)}
-          label={t('slides.slideProps.transitionLabel')}
-        />
-      </Row>
-      <Row label={t('slides.slideProps.present')}>
-        <label className="chk">
-          <input type="checkbox" checked={isHidden(id)} onChange={() => toggleHidden(id)} /> {t('slides.slideProps.skip')}
-        </label>
       </Row>
       <h3>{t('slides.slideProps.check')}</h3>
       {issues.length ? (
@@ -114,6 +140,79 @@ export function BuildRow({ file, tid }: { file: string; tid: number }) {
   );
 }
 
+function LayoutRow({ id, name, used, isDefault }: { id: string; name: string; used: number; isDefault: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const { t } = useTranslation();
+  return (
+    <div className="layoutrow">
+      {editing ? (
+        <InlineRename value={name} label={t('slides.layout.nameLabel')} onCommit={(v) => renameLayout(id, v)} onDone={() => setEditing(false)} />
+      ) : (
+        <button className="lname" title={t('slides.layout.edit')} onClick={() => openLayout(id)}>
+          {name}
+        </button>
+      )}
+      <span className="hint">{used ? t('slides.layout.usedBy', { count: used }) : t('slides.layout.unused')}</span>
+      <span className="lacts">
+        <button className="ib sm" aria-label={t('slides.layout.rename')} title={t('slides.layout.rename')} onClick={() => setEditing(true)}>
+          <IconPencil size={14} stroke={1.6} aria-hidden="true" />
+        </button>
+        <button className="ib sm" aria-label={t('slides.layout.update')} title={t('slides.layout.update', { count: used })} disabled={!used} onClick={() => updateSlidesUsingLayout(id)}>
+          <IconRefresh size={14} stroke={1.6} aria-hidden="true" />
+        </button>
+        <button className="ib sm" aria-label={t('slides.layout.duplicate')} title={t('slides.layout.duplicate')} onClick={() => duplicateLayout(id)}>
+          <IconCopy size={14} stroke={1.6} aria-hidden="true" />
+        </button>
+        <button
+          className={`ib sm${isDefault ? ' on' : ''}`}
+          aria-label={t('slides.layout.setDefault')}
+          aria-pressed={isDefault}
+          title={isDefault ? t('slides.layout.isDefault') : t('slides.layout.setDefault')}
+          onClick={() => setDefaultLayout(isDefault ? null : id)}
+        >
+          {isDefault ? <IconStarFilled size={14} aria-hidden="true" /> : <IconStar size={14} stroke={1.6} aria-hidden="true" />}
+        </button>
+        <button className="ib sm danger" aria-label={t('slides.layout.delete')} title={t('slides.layout.delete')} onClick={() => void deleteLayout(id)}>
+          <IconTrash size={14} stroke={1.6} aria-hidden="true" />
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** The deck's saved layouts: open one to change it, or manage it. */
+export function LayoutsSection() {
+  // the whole snapshot: a freshly built usage object on every render trips zustand's cached-snapshot rule
+  const state = useStore();
+  const deck = deckOf(state);
+  const usage = layoutUsage(state);
+  const slide = state.slide;
+  const source = slide ? display(state, slideFile(slide)) : undefined;
+  const [saving, setSaving] = useState(false);
+  const { t } = useTranslation();
+  const layouts = Object.entries(deck.layouts ?? {});
+  return (
+    <div className="sec layouts">
+      <h3>{t('slides.layout.heading')}</h3>
+      {layouts.length ? (
+        layouts.map(([id, x]) => <LayoutRow key={id} id={id} name={x.name} used={usage[id] ?? 0} isDefault={deck.defaultLayout === id} />)
+      ) : (
+        <p className="hint" style={{ margin: 0 }}>
+          {t('slides.layout.none')}
+        </p>
+      )}
+      <p className="hint" style={{ margin: 0 }}>
+        {t('slides.layout.hint')}
+      </p>
+      {slide && source !== undefined && (
+        <button className="btn sm outline" onClick={() => setSaving(true)}>
+          {t('slides.layout.saveCurrent')}
+        </button>
+      )}
+      {saving && slide && <SaveLayoutDialog slideId={slide} defaultName={slideTitle(source, slide)} close={() => setSaving(false)} />}    </div>
+  );
+}
+
 /** Nothing selected: the deck itself — its name and typefaces. */
 export function DeckProps() {
   const deck = useDeck();
@@ -139,6 +238,7 @@ export function DeckProps() {
         size={deckSize(deck)}
         onResize={resizeDeck}
       />
+      <LayoutsSection />
       <h3>{t('slides.deckProps.fonts')}</h3>
       {faces.length ? (
         faces.map(([k, f]) => (

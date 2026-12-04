@@ -2,7 +2,7 @@ import { SideResizer } from '../SideResizer';
 import { ShortcutLine } from '../Shortcuts';
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
-import { attr, isLinkedPicture } from '@dc/core';
+import { attr, isLinkedPicture, layoutFile } from '@dc/core';
 import { display, parsed, useCanvas, useStore } from '../../store';
 import { Close } from '../icons';
 import { CodeTab } from './CodeTab';
@@ -30,13 +30,20 @@ function Inspector() {
   const sel = useStore((s) => s.selection);
   const canvas = useCanvas();
   const slides = useStore((s) => s.kind === 'slides');
+  const layoutOpen = useStore((s) => s.layout);
   const motion = useStore((s) => s.kind === 'motion');
   const isCanvas = useStore((s) => s.kind === 'design');
   // the Theme tab is the canvas's and the deck's; a motion piece opened after one falls back to Properties
   const tab = rawTab === 'theme' && !(slides || isCanvas) ? 'props' : rawTab;
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
   const onStage = useStore((s) =>
-    s.kind === 'slides' && s.slide ? `slides/${s.slide}.html` : s.kind === 'motion' && s.motionView?.scene ? `scenes/${s.motionView.scene}.html` : null,
+    s.kind === 'slides' && s.layout
+      ? layoutFile(s.layout)
+      : s.kind === 'slides' && s.slide
+        ? `slides/${s.slide}.html`
+        : s.kind === 'motion' && s.motionView?.scene
+          ? `scenes/${s.motionView.scene}.html`
+          : null,
   );
   const file = sel?.kind === 'el' || sel?.kind === 'board' ? sel.file : !sel && tab === 'code' ? onStage : null;
   const source = useStore((s) => (file ? display(s, file) : undefined));
@@ -102,7 +109,7 @@ function Inspector() {
         <SlideProps file={file} />
       );
   } else if (slides && !sel) {
-    body = <DeckProps />;
+    body = layoutOpen ? <SlideProps file={layoutFile(layoutOpen)} /> : <DeckProps />;
   } else if (sel?.kind === 'el' && file && doc) {
     if (!el) body = <div className="empty">{t('panel.empty.goneFromDesign')}</div>;
     else if (tab === 'code')

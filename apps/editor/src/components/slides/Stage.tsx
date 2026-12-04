@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deckSize, checkSlide, slideFile } from '@dc/core';
+import { deckSize, checkSlide, layoutFile, slideFile } from '@dc/core';
 import { deckOf, display, parsed, useStore } from '../../store';
 import { notesOf, setNotes } from './slides';
+import { closeLayout, updateSlidesUsingLayout, useOpenLayout } from './layouts';
 import { NoteBox } from '../NoteBox';
 import { SlideFrame } from './SlideFrame';
 import { useElementSize } from '../../hooks';
@@ -29,8 +30,8 @@ function Notes({ id }: { id: string }) {
   );
 }
 
-function Issues({ id }: { id: string }) {
-  const source = useStore((s) => display(s, slideFile(id)));
+function Issues({ id, file }: { id: string; file: string }) {
+  const source = useStore((s) => display(s, file));
   const issues = useMemo(() => (source ? checkSlide(parsed(source), id).filter((i) => i.level !== 'note') : []), [source, id]);
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
@@ -47,7 +48,7 @@ function Issues({ id }: { id: string }) {
             <li
               key={n}
               className={i.level}
-              onClick={() => i.tid !== null && useStore.setState({ selection: { kind: 'el', file: slideFile(id), tid: i.tid } })}
+              onClick={() => i.tid !== null && useStore.setState({ selection: { kind: 'el', file, tid: i.tid } })}
             >
               {i.message}
             </li>
@@ -58,26 +59,50 @@ function Issues({ id }: { id: string }) {
   );
 }
 
+/** A layout is on the stage: its name, how many pages follow it, and the way back. */
+function LayoutBar() {
+  const info = useOpenLayout();
+  const { t } = useTranslation();
+  if (!info) return null;
+  return (
+    <div className="layoutbar" role="status">
+      <span className="lt">{t('slides.layout.editing', { name: info.name })}</span>
+      <span className="hint">{t('slides.layout.usedBy', { count: info.used })}</span>
+      <span className="grow" />
+      <button className="btn sm outline" disabled={!info.used} onClick={() => updateSlidesUsingLayout(info.id)}>
+        {t('slides.layout.update', { count: info.used })}
+      </button>
+      <button className="btn sm primary" onClick={closeLayout}>
+        {t('slides.layout.done')}
+      </button>
+    </div>
+  );
+}
+
 export function Stage() {
-  const id = useStore((s) => s.slide);
+  const slide = useStore((s) => s.slide);
+  const layout = useStore((s) => s.layout);
   const area = useRef<HTMLDivElement>(null);
   const k = useFit(area, 40, 40);
-  const error = useStore((s) => (id ? s.runtimeErrors[slideFile(id)] : null));
+  const file = layout ? layoutFile(layout) : slide ? slideFile(slide) : null;
+  const id = layout ?? slide;
+  const error = useStore((s) => (file ? s.runtimeErrors[file] : null));
   const { t } = useTranslation();
   return (
     <div className="sarea" ref={area} onPointerDown={(e) => e.target === e.currentTarget && useStore.setState({ selection: null })}>
-      {id ? (
-        <div className="scol">
+      {file && id ? (
+        <div className={`scol${layout ? ' editing-layout' : ''}`}>
+          <LayoutBar />
           <div className="shead2">
-            <Issues id={id} />
+            <Issues id={id} file={file} />
             {error && (
               <span className="badge err" title={error}>
                 {t('slides.stage.error')}
               </span>
             )}
           </div>
-          <SlideFrame id={id} scale={k} use="stage" />
-          <Notes key={id} id={id} />
+          <SlideFrame id={id} file={file} scale={k} use="stage" />
+          {!layout && slide && <Notes key={slide} id={slide} />}
         </div>
       ) : (
         <div className="empty">{t('slides.stage.empty')}</div>
