@@ -54,6 +54,32 @@ export type Selection =
   | { kind: 'note'; id: string }
   | null;
 
+/**
+ * An element being dragged out of its artboard (`.design/element-move.md`): the editor draws a shadow
+ * at `place` (page px), highlights `target`, and lands the element there on release.
+ */
+export interface MoveDrag {
+  from: string;
+  tid: number;
+  /** the element's own box in artboard px */
+  rect: { x: number; y: number; w: number; h: number };
+  /** the CSS width the element keeps */
+  width: number;
+  /** pointer in page px */
+  at: { x: number; y: number };
+  /** where inside the element the pointer grabbed it, so that point stays under the pointer */
+  grab: { x: number; y: number };
+  /** where the element started, for the Shift axis constraint */
+  origin: { x: number; y: number };
+  /** the element's top-left in page px after the axis constraint */
+  place: { x: number; y: number };
+  target: string | null;
+  /** the artboard under the pointer is locked: it shows, but the element cannot land there */
+  targetLocked: boolean;
+  alt: boolean;
+  shift: boolean;
+}
+
 export interface Pending {
   id: number;
   basis: string;
@@ -160,6 +186,10 @@ export interface State extends AgentState, ReviewState {
   /** an image item whose framing is being cropped on the canvas (the frame is the crop window) */
   cropping: string | null;
   menu: { x: number; y: number } | null;
+  /** an element dragged out of its artboard, drawn and landed by the canvas (`.design/element-move.md`) */
+  moveDrag: MoveDrag | null;
+  /** the "Move to artboard…" list, at a screen point */
+  moveMenu: { x: number; y: number } | null;
   /** the form for what the selected element holds (a picture's source, a link's address, a card's parts), opened by a double-click or Enter; see expand.ts */
   expand: { file: string; tid: number; x: number; y: number; near?: string } | null;
   journalOpen: boolean;
@@ -209,6 +239,8 @@ export const useStore = create<State>(() => ({
   editingNote: null,
   cropping: null,
   menu: null,
+  moveDrag: null,
+  moveMenu: null,
   expand: null,
   journalOpen: false,
   shortcutsOpen: false,
@@ -323,7 +355,7 @@ export async function openProject(name: string): Promise<void> {
     history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`);
   }, () => {});
   clearPointers();
-  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, lastScale: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null });
+  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
   const entries: Record<string, FileEntry> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };

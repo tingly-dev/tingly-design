@@ -12,6 +12,7 @@ export * from './prompt';
 export * from './protocol';
 export * from './rebase';
 export * from './layers';
+export * from './elementMove';
 export * from './deck';
 export * from './slideLayouts';
 export * from './slides';

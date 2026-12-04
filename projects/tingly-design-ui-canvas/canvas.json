@@ -153,6 +153,13 @@
       "h": 940,
       "title": "Expand to edit"
     },
+    "ElementMove.dc.html": {
+      "x": 14400,
+      "y": 4140,
+      "w": 1200,
+      "h": 760,
+      "title": "Element move"
+    },
     "Review.dc.html": {
       "x": 2000,
       "y": 9400,
@@ -264,6 +271,7 @@
     "Composer.dc.html",
     "Expand.dc.html",
     "Versions.dc.html",
+    "ElementMove.dc.html",
     "Review.dc.html",
     "LivePointers.dc.html",
     "ChatSide.dc.html",

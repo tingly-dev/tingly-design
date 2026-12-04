@@ -53,6 +53,7 @@ export default {
     clipboard: '复制、剪切、粘贴',
     delete: '删除',
     order: '置底 / 置顶',
+    moveToBoard: '把选中的元素移到另一张画板',
     parent: '选中上一级 / 下一级',
     deselect: '取消选择、退出工具',
     slideStep: '切换幻灯片（未选中元素时）',

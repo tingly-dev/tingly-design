@@ -24,6 +24,7 @@ import {
   editFields,
   planRetype,
   RetypeError,
+  rootElement,
   type DcElement,
   type FromRuntime,
   type Inspect,
@@ -518,6 +519,11 @@ interface Drag {
   parent: HTMLElement;
   start: { x: number; y: number };
   rect: DOMRect;
+  /** the CSS width that keeps the element's visual width (content-box) */
+  width: number;
+  pointerId: number;
+  /** the pointer went past the artboard: the editor draws and lands it (`.design/element-move.md`) */
+  out: boolean;
   abs: boolean;
   axis: 'x' | 'y';
   siblings: HTMLElement[];
@@ -558,12 +564,18 @@ function startDrag(tid: number, e: PointerEvent) {
     const s = getComputedStyle(c);
     return s.position !== 'absolute' && s.position !== 'fixed' && s.display !== 'none';
   });
+  const rect = el.getBoundingClientRect();
+  const px = (...ps: string[]) => ps.reduce((n, p) => n + (parseFloat(cs.getPropertyValue(p)) || 0), 0);
+  const width = cs.boxSizing === 'border-box' ? rect.width : rect.width - px('padding-left', 'padding-right', 'border-left-width', 'border-right-width');
   drag = {
     tid,
     el,
     parent,
     start: { x: e.clientX, y: e.clientY },
-    rect: el.getBoundingClientRect(),
+    rect,
+    width,
+    pointerId: e.pointerId,
+    out: false,
     abs: cs.position === 'absolute',
     axis,
     siblings,
@@ -574,13 +586,60 @@ function startDrag(tid: number, e: PointerEvent) {
   };
 }
 
+/** Put the element's own visual back after a drag that is drawn by the editor. */
+function restoreDragVisual(d: Drag) {
+  d.el.style.opacity = d.saved.opacity;
+  d.el.style.transform = d.saved.transform;
+  d.el.style.transition = d.saved.transition;
+}
+
+const pastEdge = (e: PointerEvent) => e.clientX < 0 || e.clientY < 0 || e.clientX > innerWidth || e.clientY > innerHeight;
+
+function postElDrag(phase: 'start' | 'move' | 'end' | 'cancel', d: Drag, e: PointerEvent) {
+  post({
+    dc: 'elDrag',
+    phase,
+    tid: d.tid,
+    rect: { x: d.rect.left, y: d.rect.top, w: d.rect.width, h: d.rect.height },
+    width: d.width,
+    x: e.clientX,
+    y: e.clientY,
+    // where inside the element it was grabbed: the editor keeps that point under the pointer
+    grab: { x: d.start.x - d.rect.left, y: d.start.y - d.rect.top },
+    alt: e.altKey,
+    shift: e.shiftKey,
+  });
+}
+
 function moveDrag(e: PointerEvent) {
   const d = drag;
   if (!d) return;
   const dx = e.clientX - d.start.x;
   const dy = e.clientY - d.start.y;
   if (!d.active && Math.hypot(dx, dy) < 4) return;
-  d.active = true;
+  if (!d.active) {
+    d.active = true;
+    d.el.style.transition = 'none';
+    // once a drag really starts (not on a plain click): the pointer keeps reporting to this document after it leaves the artboard
+    try {
+      d.el.setPointerCapture(d.pointerId);
+    } catch {
+      // no capture (an old browser): the drag simply stops at the artboard's edge
+    }
+  }
+  // out of the artboard: the editor draws the shadow and picks the target artboard
+  if (d.out || pastEdge(e)) {
+    if (!d.out) {
+      d.out = true;
+      restoreDragVisual(d);
+      d.el.style.transition = 'none';
+      d.el.style.opacity = '0.35';
+      indicator = null;
+      d.drop = null;
+      postElDrag('start', d, e);
+    } else postElDrag('move', d, e);
+    return;
+  }
   const pr = d.parent.getBoundingClientRect();
   const outside = e.clientX < pr.left - 16 || e.clientX > pr.right + 16 || e.clientY < pr.top - 16 || e.clientY > pr.bottom + 16;
   d.mode = d.abs || outside || !d.siblings.length ? 'out' : 'reorder';
@@ -620,13 +679,27 @@ function endDrag(e: PointerEvent, cancel = false) {
   drag = null;
   indicator = null;
   if (!d) return;
+  try {
+    d.el.releasePointerCapture(d.pointerId);
+  } catch {
+    // capture was never taken
+  }
   const restore = () => {
     d.el.style.opacity = d.saved.opacity;
     d.el.style.transform = d.saved.transform;
     d.el.style.transition = d.saved.transition;
   };
-  if (!d.active || cancel) return restore();
+  if (!d.active || cancel) {
+    if (d.out) postElDrag('cancel', d, e);
+    return restore();
+  }
   suppressClick = true;
+  // the editor lands the element on another artboard; the source file is written there
+  if (d.out) {
+    restore();
+    postElDrag('end', d, e);
+    return;
+  }
   if (d.mode === 'reorder') {
     restore();
     if (d.drop) post({ dc: 'move', tid: d.tid, ...d.drop });
@@ -1296,6 +1369,24 @@ function onMessage(m: ToRuntime) {
     void exportPng(m.id, m.scale, m.tid);
   } else if (m.dc === 'snapshot') {
     snapshot(m.id);
+  } else if (m.dc === 'measureRoot') {
+    // where an element dropped in from another artboard is measured from
+    const root = rootElement(docFor(current.source));
+    const el = root ? (instances(root.tid)[0] as HTMLElement | undefined) : undefined;
+    const r = el?.getBoundingClientRect() ?? DOMRect.fromRect({ x: 0, y: 0, width: innerWidth, height: innerHeight });
+    const cs = el ? getComputedStyle(el) : null;
+    post({
+      dc: 'rootRect',
+      id: m.id,
+      measure: {
+        rect: { x: r.left, y: r.top, w: r.width, h: r.height },
+        borderLeft: el ? el.clientLeft : 0,
+        borderTop: el ? el.clientTop : 0,
+        scrollLeft: el?.scrollLeft ?? 0,
+        scrollTop: el?.scrollTop ?? 0,
+        position: cs?.position ?? 'static',
+      },
+    });
   } else if (m.dc === 'edit') {
     // the element may only exist after the render that is on its way
     let tries = 0;

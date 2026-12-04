@@ -51,6 +51,7 @@ export default {
     clipboard: 'Copy, cut, paste',
     delete: 'Delete',
     order: 'Send to back / bring to front',
+    moveToBoard: 'Move the selected element to another artboard',
     parent: 'Select parent / child',
     deselect: 'Deselect, leave the tool',
     slideStep: 'Change slide (with nothing selected)',

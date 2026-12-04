@@ -2,10 +2,11 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { InlineRename } from '../InlineRename';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
-import { elementSource, roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
+import { elementSource, roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, edit, editElement, parsed, retypeText, toast, useStore } from '../../store';
 import { currentView, flushView, focusBoard, onPage } from './view';
 import { insertHtml, scaleBoard, scaleSelection, updateBoard } from '../../actions';
+import { boardAt, landOnBoard } from '../../canvasMove';
 import { handleWheel } from './Canvas';
 import { handleKey, leaveField } from '../../shortcuts';
 import { openExpand } from '../../expand';
@@ -34,6 +35,7 @@ export const frames = new Map<string, HTMLIFrameElement>();
 const readyFrames = new Set<string>();
 const exports = new Map<string, (r: { dataUrl?: string; error?: string }) => void>();
 const snapshots = new Map<string, (r: { html?: string; size?: [number, number]; error?: string }) => void>();
+const rootWaits = new Map<string, (m: RootMeasure) => void>();
 
 export function post(file: string, msg: ToRuntime): void {
   frames.get(file)?.contentWindow?.postMessage(msg, '*');
@@ -93,6 +95,21 @@ function listenBoard(file: string, fn: () => void): () => void {
     set!.delete(fn);
     if (!set!.size && boardListeners.get(file) === set) boardListeners.delete(file);
   };
+}
+
+/** Ask an artboard where its root element is drawn; a cross-artboard drop needs it to keep the page position. */
+export async function measureRoot(file: string): Promise<RootMeasure> {
+  const fallback: RootMeasure = { rect: { x: 0, y: 0, w: 0, h: 0 }, borderLeft: 0, borderTop: 0, scrollLeft: 0, scrollTop: 0, position: 'static' };
+  const id = Math.random().toString(36).slice(2);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => (rootWaits.delete(id), resolve(fallback)), 800);
+    rootWaits.set(id, (m) => {
+      clearTimeout(timer);
+      rootWaits.delete(id);
+      resolve(m);
+    });
+    post(file, { dc: 'measureRoot', id });
+  });
 }
 
 export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
@@ -332,6 +349,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
     if (el) frames.set(file, el);
     return () => {
       if (frames.get(file) === el) frames.delete(file), readyFrames.delete(file);
+      useStore.setState((st) => (st.moveDrag?.from === file ? { moveDrag: null } : {}));
     };
   }, [file, live]);
 
@@ -414,6 +432,43 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           exports.get(m.id)?.(m);
           exports.delete(m.id);
           break;
+        case 'rootRect':
+          rootWaits.get(m.id)?.(m.measure);
+          break;
+        case 'elDrag': {
+          // an element being dragged out of this artboard: the canvas draws it and lands it on another
+          const c = canvasOf(useStore.getState());
+          const b = c.boards[file];
+          if (!b) break;
+          const at = { x: b.x + m.x, y: b.y + m.y };
+          if (m.phase === 'start') {
+            const origin = { x: b.x + m.rect.x, y: b.y + m.rect.y };
+            useStore.setState({
+              moveDrag: { from: file, tid: m.tid, rect: m.rect, width: m.width, at, grab: m.grab, origin, place: { x: at.x - m.grab.x, y: at.y - m.grab.y }, target: null, targetLocked: false, alt: m.alt, shift: m.shift },
+            });
+            break;
+          }
+          if (m.phase === 'cancel') {
+            useStore.setState({ moveDrag: null });
+            break;
+          }
+          const d = useStore.getState().moveDrag;
+          if (!d || d.from !== file) break;
+          // the grabbed point stays under the pointer; Shift keeps the movement on one axis
+          let px = at.x - d.grab.x;
+          let py = at.y - d.grab.y;
+          if (m.shift) {
+            if (Math.abs(px - d.origin.x) >= Math.abs(py - d.origin.y)) py = d.origin.y;
+            else px = d.origin.x;
+          }
+          const place = { x: px, y: py };
+          const target = boardAt(at.x, at.y, file);
+          if (m.phase === 'end') {
+            useStore.setState({ moveDrag: null });
+            if (target && !c.boards[target]?.locked) void landOnBoard(file, d.tid, target, place, d.width, m.alt);
+          } else useStore.setState({ moveDrag: { ...d, at, place, target, targetLocked: !!target && !!c.boards[target]?.locked, alt: m.alt, shift: m.shift } });
+          break;
+        }
         case 'snapshotted':
           snapshots.get(m.id)?.(m);
           snapshots.delete(m.id);

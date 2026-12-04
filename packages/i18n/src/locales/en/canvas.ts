@@ -222,6 +222,17 @@ export default {
     hint: 'Drag the picture to reposition it, drag a handle to resize, Esc to cancel',
     locked: 'Unlock this picture to crop it',
   },
+  move: {
+    menu: 'Move to artboard…',
+    moveTo: 'Move to {{title}}',
+    copyTo: 'Copy to {{title}}',
+    lockedTarget: '{{title}} is locked',
+    drag_one: 'Move {{count}} layer',
+    drag_other: 'Move {{count}} layers',
+    blocked: 'Locked layers stay put. Unlock them first.',
+    failed: 'Could not move the element',
+    none: 'No other artboard on this page',
+  },
   format: {
     label: 'Note format',
     size: 'Font size',

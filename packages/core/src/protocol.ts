@@ -71,7 +71,22 @@ export type ToRuntime =
   /** presenting a slide: show its builds up to this step */
   | { dc: 'step'; step: number }
   /** a motion scene: show this time (ms from the scene's start) without rendering again */
-  | { dc: 'seek'; t: number; landed?: boolean };
+  | { dc: 'seek'; t: number; landed?: boolean }
+  /** where the artboard's root element is drawn and positioned, for a cross-artboard drop (`.design/element-move.md`) */
+  | { dc: 'measureRoot'; id: string };
+
+/** The artboard root as the runtime measures it, for placing an element dropped in from another artboard. */
+export interface RootMeasure {
+  /** the root's rect in the artboard's own px */
+  rect: { x: number; y: number; w: number; h: number };
+  /** border widths, the offset from the border box to the padding box absolute children are measured from */
+  borderLeft: number;
+  borderTop: number;
+  scrollLeft: number;
+  scrollTop: number;
+  /** the root's computed position; static roots get position:relative before an absolute child goes in */
+  position: string;
+}
 
 /** How a motion scene is drawn on the editor stage. */
 export interface MotionStageInfo {
@@ -95,6 +110,14 @@ export type FromRuntime =
   | { dc: 'move'; tid: number; target: number; where: 'before' | 'after' }
   /** a drag out of the flow: the element becomes absolutely positioned */
   | { dc: 'dragout'; tid: number; set: Record<string, string>; parentTid: number | null; parentSet: Record<string, string> }
+  /**
+   * The selected element is being dragged out of the artboard (`phase start|move|end`), or the drag was
+   * called off (`cancel`). Points are the artboard's own px; they go past its edges. The source element is
+   * dimmed while the editor draws the shadow, and the editor decides which artboard it lands on.
+   */
+  | { dc: 'elDrag'; phase: 'start' | 'move' | 'end' | 'cancel'; tid: number; rect: { x: number; y: number; w: number; h: number }; width: number; x: number; y: number; grab: { x: number; y: number }; alt: boolean; shift: boolean }
+  /** the root measured after `measureRoot`, for a drop from another artboard */
+  | { dc: 'rootRect'; id: string; measure: RootMeasure }
   /** the selected element resized by its handles: declarations to set (null removes one) */
   | { dc: 'resize'; tid: number; set: Record<string, string | null> }
   /** the selected element scaled by its handles: one factor per axis, and the anchor the drag held */
