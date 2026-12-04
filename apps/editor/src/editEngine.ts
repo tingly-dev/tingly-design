@@ -333,6 +333,12 @@ export async function savedUpTo(file: string): Promise<void> {
   for (let i = 0; i < 50 && (get().files[file]?.pending.length ?? 0) > 0; i++) await new Promise((r) => setTimeout(r, 100));
 }
 
+/** Wait for every queued edit to reach the server (a restore must not race a save that has not landed). */
+export async function waitForSaves(ms = 5000): Promise<boolean> {
+  for (let i = 0; i < Math.ceil(ms / 100) && isSaving(get()); i++) await new Promise((r) => setTimeout(r, 100));
+  return !isSaving(get());
+}
+
 /** True when the file is gone (or was never saved); false when it stayed because someone saved it in between. */
 export async function deleteFile(file: string): Promise<boolean> {
   const project = get().project;

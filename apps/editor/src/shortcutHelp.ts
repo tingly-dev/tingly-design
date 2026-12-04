@@ -47,6 +47,7 @@ export const SHORTCUT_IDS = [
   'dashSave',
   'dsApply',
   'dsRevert',
+  'versions',
 ] as const;
 export type ShortcutId = (typeof SHORTCUT_IDS)[number];
 
@@ -62,6 +63,7 @@ export const COMMON_SHORTCUTS: Shortcut[] = [
   { id: 'undo', keys: '⌘Z' },
   { id: 'redo', keys: '⇧⌘Z' },
   { id: 'search', keys: '⌘K / Ctrl K', top: true },
+  { id: 'versions', keys: '⇧⌘H' },
   { id: 'help', keys: '?' },
 ];
 

@@ -84,6 +84,7 @@
 | [project-git.md](./project-git.md) | 项目和 git：只提交项目自己的文件夹、提交前写出仓库和分支、没有仓库时第一次提交顺带新建（或新建项目时勾选） | 已实施 |
 | [project-stages.md](./project-stages.md) | 跳回早先的阶段：阶段是一次提交，改动记录弹层里列出并跳回；只进不退的前向恢复（旧内容作为一批新改动写回，toast 带 Undo），恢复不跑 git 写命令、Claude Code 运行时拒绝 | 已实施 |
 | [project-trash.md](./project-trash.md) | 删除：项目移进 `projects/.trash/`（启动页“最近删除”里恢复或彻底删除，toast 可撤销）、页面的 Delete 键与“最后一页留下” | 已实施 |
+| [version-history.md](./version-history.md) | 项目级版本历史：写后节流自动快照，`.history/` 下按哈希清单 + 内容寻址对象库只存变化；项目菜单与 `⇧⌘H` 的共用对话框，时间线、差异摘要、先存现在再只进不退地恢复；保留最近 N 个自动版本与天数，手动优先；六种类型同一入口，文档标签页的“早先版本”保留为更细的一层 | 已实施；逐文件文本对照、删除版本、命令行未做 |
 | [project-folders.md](./project-folders.md) | 项目放在哪：打开或新建项目文件夹之外任意位置的项目（`.links.json` 登记）、npm 安装时的默认数据目录 `~/.tingly-design/` | 已实施 |
 | [folder-groups.md](./folder-groups.md) | 按目录管理：打开一个装着项目的文件夹作为分组（`.folders.json`，成员看磁盘得到）、项目引用其他项目或文件夹，Claude Code 只读授权（`--add-dir` 加拒绝编辑的权限规则） | 已实施 |
 | [sub-projects.md](./sub-projects.md) | 子项目：项目里面的项目，外面的项目不把它当自己的文件（文件列表、文件监听、git、给 Claude 的请求）、新建子项目的入口、Claude Code 新建项目的脚本；启动页嵌套显示和看磁盘发现是方案（#488） | 隔离已实施 |

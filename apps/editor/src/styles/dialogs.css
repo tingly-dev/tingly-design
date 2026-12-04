@@ -583,3 +583,177 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* ---------------------------------------------------------- version history */
+/* The project-level timeline every kind opens from the project menu (.design/version-history.md). */
+
+.versionsdlg {
+  width: min(780px, 100%);
+}
+
+.versionsdlg .vnew {
+  display: flex;
+  gap: 8px;
+}
+
+.versionsdlg .vnew .input {
+  flex: 1;
+}
+
+.versionsdlg .vusage {
+  margin: 6px 0 10px;
+}
+
+.versionsdlg .vwrap {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 16px;
+  min-height: 300px;
+  max-height: 60vh;
+}
+
+.versionsdlg .vtime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+}
+
+.versionsdlg .vrow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.versionsdlg .vrow:hover {
+  background: var(--hover);
+}
+
+.versionsdlg .vrow[aria-selected='true'] {
+  border-color: var(--line);
+  background: var(--hover);
+}
+
+.versionsdlg .vrow-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.versionsdlg .vrow time {
+  font-size: 12px;
+}
+
+.versionsdlg .vtag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.versionsdlg .vtag.v-manual {
+  color: var(--ink);
+}
+
+.versionsdlg .vtag.v-before {
+  color: var(--danger);
+}
+
+.versionsdlg .vnote {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.versionsdlg .vmeta {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.versionsdlg .vdetail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.versionsdlg .vdetail-title {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.versionsdlg .vsummary {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.versionsdlg .vfiles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.versionsdlg .vfile {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.versionsdlg .vstatus {
+  flex: none;
+  width: 62px;
+  color: var(--muted);
+}
+
+.versionsdlg .vfile.v-added .vstatus {
+  color: var(--ok);
+}
+
+.versionsdlg .vfile.v-removed .vstatus {
+  color: var(--danger);
+}
+
+.versionsdlg .vpath {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.versionsdlg .vdetail .btn {
+  align-self: flex-start;
+}
+
+@media (max-width: 640px) {
+  .versionsdlg .vwrap {
+    grid-template-columns: 1fr;
+  }
+
+  .versionsdlg .vtime-list {
+    max-height: 180px;
+    padding-right: 0;
+    border-right: 0;
+  }
+}

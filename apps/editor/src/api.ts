@@ -1,4 +1,4 @@
-import type { AiResolved, AiSaved, KeyFrom, Actor, AgentStep, ClaudeDesignKind, ClaudeDesignNote, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ModelMessage, ProjectCard, ProjectKind, TrashedProject, DocTab, Participant, PointerTarget } from '@dc/core';
+import type { AiResolved, AiSaved, KeyFrom, Actor, AgentStep, ClaudeDesignKind, ClaudeDesignNote, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ModelMessage, ProjectCard, ProjectKind, TrashedProject, DocTab, Participant, PointerTarget, VersionFileDiff, VersionMeta } from '@dc/core';
 import type { ExportReport } from '@dc/export/timing';
 import { at, SERVER } from './base';
 import { currentLanguage } from './i18n';
@@ -74,6 +74,30 @@ export interface StagePlan {
   files: StageFile[];
   /** binary asset changes (pictures, fonts): restored, but Undo does not cover them */
   binary: number;
+}
+
+/** The project-level versions a timeline lists, the disk their kept objects use, and the retention rule in force. */
+interface VersionList {
+  versions: VersionMeta[];
+  usage: { bytes: number; objects: number };
+  limits: { keep: number; days: number; everyMs: number };
+}
+
+export interface VersionDetail {
+  version: VersionMeta;
+  changes: VersionFileDiff[];
+  totals: { changed: number; added: number; removed: number; same: number };
+}
+
+interface VersionRestore {
+  restored: string;
+  /** the state this restore replaced, as a version (null when nothing differed) */
+  backup: string | null;
+  /** the version this restore created */
+  version: string | null;
+  files: { path: string; before: string | null; after: string | null }[];
+  binary: number;
+  same: boolean;
 }
 
 export interface BrowseResult {
@@ -268,6 +292,12 @@ export const api = {
     }).then((r) => json<{ ok: true }>(r)),
   forgetDeletedTab: (p: string, path: string) => call(at(`api/projects/${enc(p)}/history/deleted?path=${enc(path)}`), { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
   journal: (p: string) => call(at(`api/projects/${enc(p)}/journal`)).then((r) => json<JournalEntry[]>(r)),
+
+  /** project-level versions: the timeline, one version's diff against the project now, a manual version, a restore */
+  versions: (p: string) => call(at(`api/projects/${enc(p)}/versions`)).then((r) => json<VersionList>(r)),
+  createVersion: (p: string, note?: string) => post(`api/projects/${enc(p)}/versions`, { note }).then((r) => json<{ version: VersionMeta | null }>(r)),
+  versionDetail: (p: string, id: string) => call(at(`api/projects/${enc(p)}/versions/${enc(id)}`)).then((r) => json<VersionDetail>(r)),
+  restoreVersion: (p: string, id: string) => post(`api/projects/${enc(p)}/versions/${enc(id)}/restore`, {}).then((r) => json<VersionRestore>(r)),
 
   /** Resolves with the new version, or with `{ conflict }` carrying the file as it is now. */
   async put(

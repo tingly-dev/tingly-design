@@ -171,6 +171,26 @@
     "docs": "no e2e checks this kind yet",
     "motion": "no e2e checks this kind yet"
   },
+  "版本历史": {
+    "design": [
+      "versions"
+    ],
+    "slides": [
+      "versions"
+    ],
+    "design-system": [
+      "versions"
+    ],
+    "dashboard": [
+      "versions"
+    ],
+    "docs": [
+      "versions"
+    ],
+    "motion": [
+      "versions"
+    ]
+  },
   "撤销自己的改动": {
     "design": [
       "e2e"

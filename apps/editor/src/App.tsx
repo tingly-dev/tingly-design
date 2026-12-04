@@ -23,6 +23,7 @@ import { serverDefault } from './theme';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { ShortcutsHost } from './components/Shortcuts';
 import { SearchHost } from './components/Search';
+import { VersionHistoryHost } from './components/VersionHistory';
 import { announceReady } from './host';
 import { serverLanguage, t } from './i18n';
 
@@ -32,6 +33,7 @@ function Toasts() {
     <>
       <ConfirmHost />
       <ShortcutsHost />
+      <VersionHistoryHost />
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>

@@ -33,6 +33,7 @@ export default {
   badParticipant: 'A pointer needs a participant with an id of letters, digits and : . @ _ -',
   contentMissing: 'The request has no content',
   versionMissing: 'That version is no longer kept',
+  versionFormat: 'This version was written by a newer version of the app, so it cannot be restored here.',
   invalidJson: '{{path}} is not valid JSON',
   badDesignSystemName: 'Not a design system name',
   installOnlyInto: 'A design system can only be installed into a canvas, a slide deck or a doc',

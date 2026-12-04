@@ -35,6 +35,7 @@ export default {
   badParticipant: '指针需要一个参与者，id 只能用字母、数字和 : . @ _ -',
   contentMissing: '请求里没有内容',
   versionMissing: '这个版本已经不再保留',
+  versionFormat: '这个版本来自更新版本的应用，这里不能恢复它。',
   invalidJson: '{{path}} 不是有效的 JSON',
   badDesignSystemName: '不是有效的设计系统名',
   installOnlyInto: '只能把设计系统装进画布、幻灯片或文档',

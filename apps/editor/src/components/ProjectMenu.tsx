@@ -4,7 +4,7 @@ import type { ProjectCard } from '@dc/core';
 import { api } from '../api';
 import { at } from '../base';
 import { useStore } from '../store';
-import { Caret, FolderOpen, Home, Linked, Plus, Sliders } from './icons';
+import { Caret, FolderOpen, Home, Linked, Plus, Sliders, VersionsIcon } from './icons';
 import { updateAllLinked, useChangedCount } from '../linkedPages';
 import { ReferencesDialog } from './References';
 import { Menu, MenuItem } from './Menu';
@@ -111,6 +111,16 @@ export function ProjectMenu() {
               onSelect={() => {
                 setPos(null);
                 void updateAllLinked();
+              }}
+            />
+          )}
+          {current && (
+            <MenuItem
+              label={t('versions.menu')}
+              icon={<VersionsIcon />}
+              onSelect={() => {
+                setPos(null);
+                useStore.setState({ versionsOpen: true });
               }}
             />
           )}
