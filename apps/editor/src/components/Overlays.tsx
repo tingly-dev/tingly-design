@@ -10,7 +10,9 @@ import {
   flipSelection,
   orderSelection,
   paste,
+  resetCrop,
   selectedElement,
+  startCrop,
   ungroupSelection,
   updateNote,
   wrapSelection,
@@ -22,6 +24,7 @@ import { getClip } from '../clipboard';
 import { lockOf } from '../layerFlags';
 import { TEXT_COLORS, sizeOf } from './canvas/Item';
 import { copyPng, savePng } from './canvas/Board';
+import { copyNotePng, saveNotePng } from './canvas/noteExport';
 import { copyOriginalImage, saveOriginalImage } from '../imageExport';
 import { Menu, MenuItem } from './Menu';
 import { Segmented } from './Segmented';
@@ -39,6 +42,7 @@ export function ContextMenu() {
   const menu = useStore((s) => s.menu);
   const sel = useStore((s) => s.selection);
   const project = useStore((s) => s.project);
+  const canvas = useCanvas();
   const lk = useStore((s) => !!lockOf(s));
   if (!menu || !sel) return null;
   const close = () => useStore.setState({ menu: null });
@@ -47,6 +51,9 @@ export function ContextMenu() {
     fn();
   };
   const el = sel.kind === 'el' ? selectedElement() : null;
+  const noteId = sel.kind === 'note' ? sel.id : null;
+  const note = noteId ? canvas.notes[noteId] : undefined;
+  const image = noteId && note?.kind === 'image' ? note : undefined;
   const isRoot = !!el && !el.el.parent;
   const hasKids = !!el?.el.children.some((c) => c.kind === 'el');
   // a picture element carries its own file: an src with a hole in it is the template's business, not one picture
@@ -57,8 +64,14 @@ export function ContextMenu() {
     <Menu x={menu.x} y={menu.y} onClose={close} label={t('common.edit')}>
       <MenuItem label={t('canvas.menu.cut')} keys={`${mod}X`} disabled={isRoot || lk || sel.kind === 'board'} onSelect={run(cutSelection)} />
       <MenuItem label={t('common.copy')} keys={`${mod}C`} disabled={sel.kind === 'board'} onSelect={run(copySelection)} />
-      <MenuItem label={t('canvas.menu.copyPng')} disabled={sel.kind === 'note'} onSelect={run(() => sel.kind !== 'note' && void copyPng(sel.file, sel.kind === 'el' ? sel.tid : undefined))} />
-      <MenuItem label={t('canvas.menu.savePng')} disabled={sel.kind === 'note'} onSelect={run(() => sel.kind !== 'note' && void savePng(sel.file, sel.kind === 'el' ? sel.tid : undefined))} />
+      <MenuItem label={t('canvas.menu.copyPng')} disabled={sel.kind === 'note' ? !image : false} onSelect={run(() => (image && project ? void copyNotePng(image, project) : sel.kind !== 'note' && void copyPng(sel.file, sel.kind === 'el' ? sel.tid : undefined)))} />
+      <MenuItem label={t('canvas.menu.savePng')} disabled={sel.kind === 'note' ? !image : false} onSelect={run(() => (image && project ? void saveNotePng(image, project) : sel.kind !== 'note' && void savePng(sel.file, sel.kind === 'el' ? sel.tid : undefined)))} />
+      {image && noteId && (
+        <>
+          <MenuItem label={t('canvas.menu.crop')} disabled={image.locked} onSelect={run(() => startCrop(noteId))} />
+          {image.crop && <MenuItem label={t('canvas.menu.resetCrop')} disabled={image.locked} onSelect={run(() => resetCrop(noteId))} />}
+        </>
+      )}
       {pic && (
         <>
           <MenuItem label={t('canvas.menu.copyImage')} onSelect={run(() => void copyOriginalImage(pic, base))} />

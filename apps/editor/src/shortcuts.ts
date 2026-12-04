@@ -38,6 +38,8 @@ export const motionKeys: { handle: ((key: string, meta: boolean, shift: boolean)
 export function handleKey(key: string, meta: boolean, shift: boolean, _alt = false): boolean {
   const s = useStore.getState();
   const k = key.toLowerCase();
+  // the crop window owns the keyboard (CropEditor handles Esc, Enter, arrows and zoom; nothing else should act)
+  if (s.cropping) return true;
   if (s.kind === 'slides' && slideKey(key, meta, shift)) return true;
   if (s.kind === 'motion') {
     if (motionKeys.handle?.(key, meta, shift)) return true;

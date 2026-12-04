@@ -93,6 +93,10 @@ export default {
     endCap: '终点端',
     openArrow: '开放箭头',
     filledArrow: '实心箭头',
+    crop: '裁剪…',
+    resetCrop: '重置裁剪',
+    cropped: '已裁剪',
+    cropHint: '在这个框里显示图片的一部分。',
   },
   color: {
     pickerLabel: '{{label}}（取色）',

@@ -2,8 +2,9 @@ import { memo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NOTE_SIZES, isShape, noteBox, type NoteEntry } from '@dc/core';
 import { editCanvas, useStore } from '../../store';
-import { updateNote } from '../../actions';
+import { startCrop, updateNote } from '../../actions';
 import { api } from '../../api';
+import { CropEditor } from './CropEditor';
 
 export const TEXT_COLORS: Record<string, string> = {
   default: '#2a2924',
@@ -90,7 +91,9 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const mode = useStore((s) => s.mode);
   const tool = useStore((s) => s.tool);
   const project = useStore((s) => s.project);
+  const cropping = useStore((s) => s.cropping === id);
   const [live, setLive] = useState<NoteEntry | null>(null);
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
 
   if (typeof note.x !== 'number' || typeof note.y !== 'number') return null;
   const n = live ?? note;
@@ -100,7 +103,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
 
   /** Move or resize with the pointer; commits one edit on release. */
   const drag = (e: React.PointerEvent, handle: Handle | 'move') => {
-    if (e.button !== 0 || mode === 'play' || tool !== 'select') return;
+    if (e.button !== 0 || mode === 'play' || tool !== 'select' || cropping) return;
     e.stopPropagation();
     e.preventDefault();
     useStore.setState({ selection: { kind: 'note', id } });
@@ -148,6 +151,14 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
           const k = Math.max(w / b.w, h / b.h);
           w = Math.round(b.w * k);
           h = Math.round(b.h * k);
+        }
+        // a cropped picture keeps its aspect: the frame scales evenly, so the stored crop never stretches
+        if (note.kind === 'image' && note.crop) {
+          const k = Math.abs(w / b.w - 1) >= Math.abs(h / b.h - 1) ? w / b.w : h / b.h;
+          w = Math.max(8, Math.round(b.w * k));
+          h = Math.max(8, Math.round(b.h * k));
+          if (handle.includes('w')) x = b.x + b.w - w;
+          if (handle.includes('n')) y = b.y + b.h - h;
         }
         Object.assign(c, { x, y, w, h });
       }
@@ -218,8 +229,42 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       </svg>
     );
   } else if (n.kind === 'image') {
-    style = { ...style, width: n.w, height: n.h, ...shapeStyle(n) };
-    body = <img src={n.src && project && !/^(https?:|data:|blob:|\/)/i.test(n.src) ? api.rawBase(project) + n.src : n.src} alt={n.alt ?? ''} style={{ width: '100%', height: '100%', objectFit: (n.css?.['object-fit'] as CSSProperties['objectFit']) ?? 'cover', display: 'block' }} draggable={false} />;
+    const src = n.src && project && !/^(https?:|data:|blob:|\/)/i.test(n.src) ? api.rawBase(project) + n.src : n.src ?? '';
+    if (cropping) {
+      // the frame is the crop window; the crop surface draws the picture itself
+      style = { left: n.x, top: n.y, width: n.w, height: n.h, zIndex: 40 };
+      cls += ' cropping';
+      body = <CropEditor id={id} note={note} natural={natural} src={src} />;
+    } else {
+      style = { ...style, width: n.w, height: n.h, ...shapeStyle(n) };
+      const crop = n.crop && n.crop.w > 0 && n.crop.h > 0 ? n.crop : null;
+      const loaded = (e: React.SyntheticEvent<HTMLImageElement>) => {
+        const im = e.currentTarget;
+        if (im.naturalWidth && (!natural || natural.w !== im.naturalWidth || natural.h !== im.naturalHeight)) setNatural({ w: im.naturalWidth, h: im.naturalHeight });
+      };
+      body = crop ? (
+        <div className="imgcrop">
+          <img
+            src={src}
+            alt={n.alt ?? ''}
+            onLoad={loaded}
+            draggable={false}
+            style={{
+              position: 'absolute',
+              left: `${(-crop.x / crop.w) * 100}%`,
+              top: `${(-crop.y / crop.h) * 100}%`,
+              width: `${100 / crop.w}%`,
+              height: `${100 / crop.h}%`,
+              objectFit: 'fill',
+              display: 'block',
+              maxWidth: 'none',
+            }}
+          />
+        </div>
+      ) : (
+        <img src={src} alt={n.alt ?? ''} onLoad={loaded} style={{ width: '100%', height: '100%', objectFit: (n.css?.['object-fit'] as CSSProperties['objectFit']) ?? 'cover', display: 'block' }} draggable={false} />
+      );
+    }
   } else if (shape) {
     style = { ...style, width: n.w, height: n.h, ...shapeStyle(n), ...(n.kind === 'oval' ? { borderRadius: '50%' } : {}) };
   } else if (title) {
@@ -276,14 +321,22 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       }}
       data-item={id}
       onPointerDown={(e) => drag(e, 'move')}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (mode !== 'edit' || cropping) return;
+        useStore.setState({ selection: { kind: 'note', id }, editingNote: null, menu: { x: e.clientX, y: e.clientY } });
+      }}
       onDoubleClick={(e) => {
         e.stopPropagation();
-        if (mode === 'edit' && !shape && !line && !note.locked) useStore.setState({ editingNote: id, selection: { kind: 'note', id } });
+        if (mode !== 'edit' || note.locked || cropping) return;
+        if (n.kind === 'image') startCrop(id);
+        else if (!shape && !line) useStore.setState({ editingNote: id, selection: { kind: 'note', id } });
       }}
     >
       {body}
-      {selected && !line && <div className="sel" style={n.kind === 'oval' ? { borderRadius: '50%' } : undefined} />}
-      {selected && !editing && !note.locked && mode === 'edit' &&
+      {selected && !line && !cropping && <div className="sel" style={n.kind === 'oval' ? { borderRadius: '50%' } : undefined} />}
+      {selected && !editing && !cropping && !note.locked && mode === 'edit' &&
         handles.map((h) => <div key={h} className="handle" style={handleAt(h)} onPointerDown={(e) => drag(e, h)} />)}
       {selected && line && (
         <svg style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }} width="1" height="1">
