@@ -7,16 +7,20 @@ import {
   newBoardSource,
   nextBoardPosition,
   rootElement,
+  scaleContent,
   uniqueBoardName,
   uniqueNoteId,
+  MAX_SCALE,
+  MIN_SCALE,
   attr,
   type BoardEntry,
   type DcElement,
   type HumanOp,
   type NoteEntry,
+  type ScaleAnchor,
   type Where,
 } from '@dc/core';
-import { canvasOf, deleteBoard, deleteFile, display, edit, editCanvas, editElement, parsed, slideIds, toast, useStore } from './store';
+import { canvasOf, deleteBoard, deleteFile, display, edit, editCanvas, editElement, newUndoGroup, parsed, slideIds, toast, useStore } from './store';
 import { offerUndo, putFiles } from './undoRemove';
 import { focusBoard } from './components/canvas/view';
 import { getClip, setClip } from './clipboard';
@@ -388,6 +392,100 @@ export function resizeBoard(file: string, w: number, h: number, scale: boolean):
     edit(file, (cur) => adaptSize(cur, from, [w, h]), { actor: 'human', summary: `artboard ${file} content scaled to ${w}×${h}`, undoable: true });
   }
   updateBoard(file, { w, h }, 'resized');
+}
+
+// ---------------------------------------------------------------- content scaling
+
+/** Board sides the frame may take, matching the handles in `Board.tsx`. */
+const BOARD_MIN = 40;
+const BOARD_MAX = 8000;
+const clampScale = (k: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
+
+function scaleRangeToast(): void {
+  toast(t('canvas.scale.range', { min: Math.round(MIN_SCALE * 100), max: Math.round(MAX_SCALE * 100) }));
+}
+
+/** True when the subtree draws another page, whose inside cannot scale with the box (`.design/content-scale.md`). */
+function holdsEmbed(el: DcElement): boolean {
+  if (el.tag === 'iframe' || el.tag === 'x-embed') return true;
+  return el.children.some((c) => c.kind === 'el' && holdsEmbed(c));
+}
+
+export interface ScaleRequest {
+  /** the corner the drag held; the selection's own offset moves to keep it in place */
+  anchor?: ScaleAnchor;
+  /** the selection's rendered box, from the runtime */
+  rect?: readonly [number, number];
+  /** the drag ran into 25% or 400% */
+  clamped?: boolean;
+}
+
+/**
+ * The whole artboard scaled by `kx`/`ky`: the page file and its frame in `canvas.json` move
+ * together as one undo step, and the anchor the drag held stays where it is on the canvas.
+ */
+export function scaleBoard(file: string, kx: number, ky = kx, anchor: ScaleAnchor = { x: 0, y: 0 }): boolean {
+  const s = get();
+  const b = canvasOf(s).boards[file];
+  const src = display(s, file);
+  if (!b || src === undefined) return false;
+  const cw = Math.round(Math.min(BOARD_MAX, Math.max(BOARD_MIN, b.w * kx)));
+  const ch = Math.round(Math.min(BOARD_MAX, Math.max(BOARD_MIN, b.h * ky)));
+  if (cw === b.w && ch === b.h) return false;
+  const from = rootSize(src) ?? [b.w, b.h];
+  const group = newUndoGroup();
+  const ok = edit(file, (cur) => adaptSize(cur, from, [cw, ch]), { actor: 'human', summary: `artboard ${file} content scaled to ${cw}×${ch}`, group });
+  if (!ok) return false;
+  const x = Math.round(b.x + anchor.x * (b.w - cw));
+  const y = Math.round(b.y + anchor.y * (b.h - ch));
+  editCanvas((c) => {
+    const e = c.boards[file];
+    if (!e) return;
+    e.x = x;
+    e.y = y;
+    e.w = cw;
+    e.h = ch;
+  }, `artboard ${file} scaled`, true, group);
+  set({ lastScale: { key: file, kx: cw / b.w, ky: ch / b.h } });
+  return true;
+}
+
+/**
+ * Scale what is selected, like Figma's Scale tool: an element and everything inside it, or the
+ * whole artboard (its frame included). One undo step; the selected element keeps its own offset
+ * unless the drag held another corner (`.design/content-scale.md`).
+ */
+export function scaleSelection(kx: number, ky: number, req: ScaleRequest = {}): boolean {
+  const s = get();
+  // canvas only for now (`.design/content-scale.md`)
+  if (s.kind !== 'design') return false;
+  if (locked()) return false;
+  const cx = clampScale(kx);
+  const cy = clampScale(ky);
+  if (cx !== kx || cy !== ky || req.clamped) scaleRangeToast();
+  if (!(cx > 0 && cy > 0) || (cx === 1 && cy === 1)) return false;
+  const sel = s.selection;
+  if (sel?.kind === 'board') return scaleBoard(sel.file, cx, cy, req.anchor);
+  if (sel?.kind !== 'el') return false;
+  const src = display(s, sel.file);
+  const el = src ? parsed(src).elements[sel.tid] : undefined;
+  if (!src || !el) return false;
+  // the root element is the page: scale it as the artboard, so frame and content stay in step
+  if (!el.parent) {
+    const ok = scaleBoard(sel.file, cx, cy, req.anchor);
+    if (ok) set({ lastScale: { key: `${sel.file}#${sel.tid}`, kx: cx, ky: cy } });
+    return ok;
+  }
+  if (el.tag.startsWith('sc-') || el.tag === 'helmet') return false;
+  const rect = req.rect ?? (s.inspect?.tid === sel.tid ? ([s.inspect.rect.w, s.inspect.rect.h] as const) : undefined);
+  const anchor = req.anchor ?? { x: 0, y: 0 };
+  const first = scaleContent(src, sel.tid, cx, cy, { anchor, rect });
+  if (!first.changed) return false;
+  const ok = edit(sel.file, (cur) => scaleContent(cur, sel.tid, cx, cy, { anchor, rect }).source, { actor: 'human', summary: first.summary });
+  if (!ok) return false;
+  set({ lastScale: { key: `${sel.file}#${sel.tid}`, kx: cx, ky: cy } });
+  if (holdsEmbed(el)) toast(t('canvas.scale.embed'));
+  return true;
 }
 
 // ---------------------------------------------------------------- pages

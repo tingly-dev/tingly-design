@@ -80,7 +80,7 @@ interface UndoItem {
   group?: number;
 }
 
-export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow';
+export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow' | 'scale';
 
 export interface Toast {
   id: number;
@@ -143,6 +143,8 @@ export interface State extends AgentState, ReviewState {
   panelTab: 'props' | 'code' | 'tweaks' | 'theme';
   /** what the runtime measured about the selected element */
   inspect: Inspect | null;
+  /** the last content scale applied to a selection; the inspector shows its percentage */
+  lastScale: { key: string; kx: number; ky: number } | null;
   /** rendered instances per tid, per artboard (for "Repeating group · N items") */
   counts: Record<string, Record<number, number>>;
   /** layer-tree hover, mirrored as an outline inside the artboard */
@@ -194,6 +196,7 @@ export const useStore = create<State>(() => ({
   chatOpen: false,
   panelTab: 'props',
   inspect: null,
+  lastScale: null,
   counts: {},
   layerHover: null,
   page: '',
@@ -314,7 +317,7 @@ export async function openProject(name: string): Promise<void> {
     history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`);
   }, () => {});
   clearPointers();
-  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, undo: [], redo: [], ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, present: null, motionView: null });
+  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, lastScale: null, undo: [], redo: [], ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, present: null, motionView: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
   const entries: Record<string, FileEntry> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };

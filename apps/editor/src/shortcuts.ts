@@ -20,6 +20,7 @@ import { closeSearch, openSearch } from './search';
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select',
+  k: 'scale',
   h: 'hand',
   t: 'text',
   a: 'frame',

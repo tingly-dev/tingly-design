@@ -178,9 +178,16 @@ export default {
     mineForget: '把 {{size}} 从你的尺寸里去掉',
     scaleContent: '改变尺寸时，内容随之缩放',
   },
+  /** 百分比框旁边的当前尺寸和上次缩放（`.design/content-scale.md`） */
+  scale: {
+    size: '{{w}} × {{h}}',
+    now: '{{pct}}% · {{w}} × {{h}}',
+  },
   board: {
     title: '画板',
     nameLabel: '画板名称',
+    scale: '缩放内容',
+    scaleHint: '画板和里面的内容一起缩放。输入百分比，或用缩放工具拖角手柄。',
     interactive: '可交互（播放时按钮可点）',
     fill: '网页：全屏时铺满窗口',
     duplicate: '复制画板',
@@ -263,6 +270,8 @@ export default {
     individually: '分别设置',
   },
   el: {
+    scale: '缩放内容',
+    scaleHint: '元素和里面的内容一起缩放。输入百分比，或用缩放工具拖角手柄。',
     loop_other: '这是一个循环：里面的内容按数据重复渲染（{{count}}项）。改里面的元素会同时改到每一项；增减条目需要改画板脚本，交给 AI 或 Claude Code。',
     loopUnknown: '这是一个循环：里面的内容按数据重复渲染（多项）。改里面的元素会同时改到每一项；增减条目需要改画板脚本，交给 AI 或 Claude Code。',
     condition: '这是条件块：是否显示由画板脚本里的值决定。',

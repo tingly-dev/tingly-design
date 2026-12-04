@@ -2,6 +2,12 @@ import type en from '../en/canvas';
 import type { Locale } from '../../types';
 
 export default {
+  /** 和 Figma 的 Scale 工具一样缩放所选内容（`.design/content-scale.md`） */
+  scale: {
+    range: '内容缩放在 {{min}}%–{{max}}% 之间。',
+    embed: '已缩放嵌入的外框；里面的页面保持自己的版面。',
+    locked: '这一层已锁定。到图层里解锁后才能缩放。',
+  },
   /** the named artboard sizes (BOARD_SIZES in @dc/core): a name, and where each is used */
   /** the groups the named sizes are listed under */
   boardGroup: {

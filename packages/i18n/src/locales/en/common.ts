@@ -42,6 +42,7 @@ export default {
     search: 'Search the whole project',
     pane: 'Show or hide the properties panel',
     tools: 'Tool: select, hand, text, artboard, note, pen, rectangle, oval, line',
+    scale: 'Scale the selection’s content',
     zoomFit: 'Fit everything',
     zoomSelection: 'Zoom to the selection',
     zoom: 'Zoom in, out, 100%',

@@ -13,6 +13,8 @@ import {
   DEFAULT_SCENE_MS,
   HIDE_CSS,
   LOCK_ATTR,
+  MAX_SCALE,
+  MIN_SCALE,
   SLIDE_BASE_CSS,
   boardTime,
   parseTime,
@@ -311,8 +313,11 @@ function drawBoxes() {
     if (resize?.active) {
       const r = resize.el.getBoundingClientRect();
       for (const g of resize.guides) out.push(box(g.axis === 'x' ? { left: g.at, top: 0, width: 1, height: innerHeight } : { left: 0, top: g.at, width: innerWidth, height: 1 }, `background:#e5484d`));
+      const x = Math.round(resize.kx * 100);
+      const y = Math.round(resize.ky * 100);
+      const label = resize.scale ? (x === y ? `${x}%` : `${x}% × ${y}%`) : `${resize.w} × ${resize.h}`;
       out.push(
-        `<div style="position:fixed;left:${r.left + r.width / 2}px;top:${r.bottom + 8}px;transform:translateX(-50%);padding:2px 6px;border-radius:4px;background:${BLUE};color:#fff;font:600 12px/1.4 system-ui;white-space:nowrap">${resize.w} × ${resize.h}</div>`,
+        `<div style="position:fixed;left:${r.left + r.width / 2}px;top:${r.bottom + 8}px;transform:translateX(-50%);padding:2px 6px;border-radius:4px;background:${BLUE};color:#fff;font:600 12px/1.4 system-ui;white-space:nowrap">${label}</div>`,
       );
     }
   }
@@ -681,6 +686,9 @@ function spotAt(x: number, y: number): Handle | null {
   return null;
 }
 
+/** True while the editor's Scale tool is on: the handles scale the selection's content. */
+let scaleMode = false;
+
 interface Resize {
   tid: number;
   el: HTMLElement;
@@ -692,10 +700,16 @@ interface Resize {
   abs: boolean;
   left: number;
   top: number;
-  saved: { width: string; height: string; left: string; top: string; transition: string };
+  saved: { width: string; height: string; left: string; top: string; transition: string; transform: string; transformOrigin: string };
+  /** the Scale tool: preview by transforming, post a factor */
+  scale: boolean;
   active: boolean;
   w: number;
   h: number;
+  kx: number;
+  ky: number;
+  anchor: { x: number; y: number };
+  clamped: boolean;
   guides: { axis: 'x' | 'y'; at: number }[];
 }
 let resize: Resize | null = null;
@@ -719,10 +733,15 @@ function startResize(tid: number, at: Handle, e: PointerEvent) {
     abs: cs.position === 'absolute',
     left: parseFloat(cs.left) || 0,
     top: parseFloat(cs.top) || 0,
-    saved: { width: el.style.width, height: el.style.height, left: el.style.left, top: el.style.top, transition: el.style.transition },
+    saved: { width: el.style.width, height: el.style.height, left: el.style.left, top: el.style.top, transition: el.style.transition, transform: el.style.transform, transformOrigin: el.style.transformOrigin },
+    scale: scaleMode,
     active: false,
     w: Math.round(r.width),
     h: Math.round(r.height),
+    kx: 1,
+    ky: 1,
+    anchor: { x: 0, y: 0 },
+    clamped: false,
     guides: [],
   };
 }
@@ -744,6 +763,7 @@ function snapLines(self: Element): { x: number[]; y: number[] } {
 function moveResize(e: PointerEvent) {
   const d = resize;
   if (!d) return;
+  if (d.scale) return moveScale(d, e);
   let dx = e.clientX - d.start.x;
   let dy = e.clientY - d.start.y;
   if (!d.active && Math.hypot(dx, dy) < 2) return;
@@ -806,6 +826,60 @@ function moveResize(e: PointerEvent) {
   }
 }
 
+/**
+ * The Scale tool's drag: transform the element as a preview, anchored at the opposite corner (or
+ * the centre with Alt), then hand the editor one factor per axis so the file is rewritten.
+ * A corner scales both axes together; an edge scales its own axis only.
+ */
+function moveScale(d: Resize, e: PointerEvent) {
+  const dx = e.clientX - d.start.x;
+  const dy = e.clientY - d.start.y;
+  if (!d.active && Math.hypot(dx, dy) < 2) return;
+  d.active = true;
+  const east = d.at.includes('e');
+  const west = d.at.includes('w');
+  const south = d.at.includes('s');
+  const north = d.at.includes('n');
+  const corner = d.at.length === 2;
+  const centre = e.altKey;
+  d.anchor = { x: east ? 0 : west ? 1 : 0.5, y: south ? 0 : north ? 1 : 0.5 };
+  const clamp = (k: number) => {
+    const c = Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
+    if (c !== k) d.clamped = true;
+    return c;
+  };
+  let kx = 1;
+  let ky = 1;
+  if (corner) {
+    const rx = 1 + (east ? dx : -dx) / Math.max(1, d.rect.width);
+    const ry = 1 + (south ? dy : -dy) / Math.max(1, d.rect.height);
+    // follow the axis the pointer moved further; both axes then take that one factor
+    let k = Math.abs(rx - 1) >= Math.abs(ry - 1) ? rx : ry;
+    if (centre) k = 1 + (k - 1) * 2;
+    k = clamp(k);
+    kx = ky = k;
+  } else {
+    if (east || west) {
+      let k = 1 + (east ? dx : -dx) / Math.max(1, d.rect.width);
+      if (centre) k = 1 + (k - 1) * 2;
+      kx = clamp(k);
+    }
+    if (south || north) {
+      let k = 1 + (south ? dy : -dy) / Math.max(1, d.rect.height);
+      if (centre) k = 1 + (k - 1) * 2;
+      ky = clamp(k);
+    }
+  }
+  d.kx = kx;
+  d.ky = ky;
+  d.w = Math.round(d.rect.width * kx);
+  d.h = Math.round(d.rect.height * ky);
+  const el = d.el;
+  el.style.transition = 'none';
+  el.style.transformOrigin = `${d.anchor.x * 100}% ${d.anchor.y * 100}%`;
+  el.style.transform = `${d.saved.transform} scale(${kx}, ${ky})`.trim();
+}
+
 function endResize(cancel = false) {
   const d = resize;
   resize = null;
@@ -815,6 +889,22 @@ function endResize(cancel = false) {
     Object.assign(d.el.style, d.saved);
   };
   if (!d.active || cancel) return restore();
+  if (d.scale) {
+    restore();
+    suppressClick = true;
+    if (d.kx !== 1 || d.ky !== 1) {
+      post({
+        dc: 'scaled',
+        tid: d.tid,
+        kx: d.kx,
+        ky: d.ky,
+        anchor: d.anchor,
+        rect: { w: d.rect.width, h: d.rect.height },
+        clamped: d.clamped,
+      });
+    }
+    return;
+  }
   suppressClick = true;
   const set: Record<string, string | null> = {};
   const sized = { w: d.el.style.width !== d.saved.width, h: d.el.style.height !== d.saved.height };
@@ -1192,6 +1282,8 @@ function onMessage(m: ToRuntime) {
   } else if (m.dc === 'pointers') {
     pointers.list = m.pointers;
     pointers.unit = m.unit;
+  } else if (m.dc === 'scaleMode') {
+    scaleMode = m.on;
   } else if (m.dc === 'mode') {
     current.mode = m.mode;
     document.documentElement.dataset.mode = m.mode;

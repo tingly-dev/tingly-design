@@ -38,6 +38,7 @@ export function Field({
   numeric = true,
   width,
   step,
+  disabled,
 }: {
   value: string;
   placeholder?: string;
@@ -49,6 +50,7 @@ export function Field({
   width?: number;
   /** Arrow-key step (Shift takes ten of them), for values smaller than whole numbers. Default 1. */
   step?: number;
+  disabled?: boolean;
 }) {
   const [text, setText] = useState(value);
   const focused = useRef(false);
@@ -65,6 +67,7 @@ export function Field({
         value={text}
         placeholder={placeholder}
         aria-label={label}
+        disabled={disabled}
         inputMode={numeric ? 'decimal' : undefined}
         onFocus={() => (focused.current = true)}
         onChange={(e) => setText(e.target.value)}

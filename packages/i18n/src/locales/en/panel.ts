@@ -181,9 +181,16 @@ export default {
     mineForget: 'Remove {{size}} from your sizes',
     scaleContent: 'Scale the page with the size',
   },
+  /** current size and the last content scale, beside the scale field (`.design/content-scale.md`) */
+  scale: {
+    size: '{{w}} × {{h}}',
+    now: '{{pct}}% · {{w}} × {{h}}',
+  },
   board: {
     title: 'Artboard',
     nameLabel: 'Artboard name',
+    scale: 'Scale content',
+    scaleHint: 'The artboard and everything on it scale together. Type a percentage, or drag a corner with the Scale tool.',
     interactive: 'Interactive (buttons respond in play mode)',
     fill: 'Web page: fill the window in full screen',
     duplicate: 'Duplicate artboard',
@@ -270,6 +277,8 @@ export default {
     individually: 'Set individually',
   },
   el: {
+    scale: 'Scale content',
+    scaleHint: 'The element and everything inside it scale together. Type a percentage, or drag a corner with the Scale tool.',
     loop_one: 'This is a loop: its content renders once per data item ({{count}} item). Editing an element inside changes every item; adding or removing items means changing the artboard script, so hand that to AI or Claude Code.',
     loop_other: 'This is a loop: its content renders once per data item ({{count}} items). Editing an element inside changes every item; adding or removing items means changing the artboard script, so hand that to AI or Claude Code.',
     loopUnknown: 'This is a loop: its content renders once per data item (several items). Editing an element inside changes every item; adding or removing items means changing the artboard script, so hand that to AI or Claude Code.',

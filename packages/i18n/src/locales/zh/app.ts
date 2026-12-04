@@ -81,6 +81,7 @@ export default {
     withKeys: '{{label}}（{{keys}}）',
     bar: '工具',
     select: '选择',
+    scale: '缩放内容',
     hand: '抓手',
     text: '文字',
     frame: '画板',

@@ -2,10 +2,10 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { InlineRename } from '../InlineRename';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
-import { elementSource, roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type ToRuntime } from '@dc/core';
+import { elementSource, roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, edit, editElement, parsed, retypeText, toast, useStore } from '../../store';
 import { currentView, flushView, focusBoard, onPage } from './view';
-import { insertHtml, updateBoard } from '../../actions';
+import { insertHtml, scaleBoard, scaleSelection, updateBoard } from '../../actions';
 import { handleWheel } from './Canvas';
 import { handleKey, leaveField } from '../../shortcuts';
 import { openExpand } from '../../expand';
@@ -278,6 +278,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const [ready, setReady] = useState(false);
   const viewRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [scalePreview, setScalePreview] = useState<{ kx: number; ky: number } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [exportMenu, setExportMenu] = useState<{ x: number; y: number } | null>(null);
   const pendingEdit = useRef<number | null>(null);
@@ -285,6 +286,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const drafting = useStore((s) => s.drafts[file] !== undefined);
   const claudeOn = useStore((s) => s.delegates.some((d) => (d.state === 'start' || d.state === 'progress') && d.files.includes(file)));
   const mode = useStore((s) => s.mode);
+  const tool = useStore((s) => s.tool);
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
   const selected = useStore((s) => (s.selection?.kind === 'el' && s.selection.file === file ? s.selection.tid : null));
@@ -399,6 +401,9 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         case 'resize':
           editElement(file, [{ kind: 'styles', tid: m.tid, set: m.set }]);
           break;
+        case 'scaled':
+          scaleSelection(m.kx, m.ky, { anchor: m.anchor, rect: [m.rect.w, m.rect.h], clamped: m.clamped });
+          break;
         case 'dragout': {
           const ops = [{ kind: 'styles' as const, tid: m.tid, set: m.set }];
           if (m.parentTid !== null && Object.keys(m.parentSet).length) ops.push({ kind: 'styles', tid: m.parentTid, set: m.parentSet });
@@ -470,6 +475,11 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
     if (ready) post(file, { dc: 'hover', tid: hover });
   }, [ready, hover, file]);
 
+  // the Scale tool: the frame's own handles scale its content
+  useEffect(() => {
+    if (ready) post(file, { dc: 'scaleMode', on: tool === 'scale' && mode === 'edit' });
+  }, [ready, tool, mode, file]);
+
   // review mode and the remarks' pins; `unit` keeps a pin the same size on screen at any zoom. The
   // effect posts on its own inputs and then follows zoom changes through the store, so a canvas of
   // 60 artboards does not re-render or message every frame while the zoom gesture runs.
@@ -518,14 +528,54 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
     e.stopPropagation();
     useStore.setState({ selection: { kind: 'board', file }, editingNote: null });
     if (entry.locked) return;
+    // the Scale tool: a handle scales the frame and its page together instead of cropping it
+    const scaling = useStore.getState().tool === 'scale' && kind !== 'move';
+    const anchor = { x: kind.includes('e') ? 0 : kind.includes('w') ? 1 : 0.5, y: kind.includes('s') ? 0 : kind.includes('n') ? 1 : 0.5 };
     const z = useStore.getState().view.zoom;
     const sx = e.clientX;
     const sy = e.clientY;
     document.querySelector('.app')?.classList.add('dragging');
     let last = { x: 0, y: 0, w: 0, h: 0 };
+    let shown = { kx: 1, ky: 1 };
+    let shownAnchor = anchor;
+    let clamped = false;
     const move = (ev: PointerEvent) => {
-      const dx = snap((ev.clientX - sx) / z);
-      const dy = snap((ev.clientY - sy) / z);
+      const rawDx = (ev.clientX - sx) / z;
+      const rawDy = (ev.clientY - sy) / z;
+      if (scaling) {
+        const east = kind.includes('e');
+        const west = kind.includes('w');
+        const south = kind.includes('s');
+        const north = kind.includes('n');
+        const fit = (k: number) => {
+          const c = Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
+          if (c !== k) clamped = true;
+          return c;
+        };
+        let kx = 1;
+        let ky = 1;
+        if (kind.length === 2) {
+          const rx = 1 + (east ? rawDx : -rawDx) / Math.max(1, entry.w);
+          const ry = 1 + (south ? rawDy : -rawDy) / Math.max(1, entry.h);
+          let k = Math.abs(rx - 1) >= Math.abs(ry - 1) ? rx : ry;
+          if (ev.altKey) k = 1 + (k - 1) * 2;
+          kx = ky = fit(k);
+        } else {
+          if (east || west) kx = fit(1 + (east ? rawDx : -rawDx) / Math.max(1, entry.w));
+          if (south || north) ky = fit(1 + (south ? rawDy : -rawDy) / Math.max(1, entry.h));
+        }
+        shown = { kx, ky };
+        shownAnchor = ev.altKey ? { x: 0.5, y: 0.5 } : anchor;
+        setScalePreview(shown);
+        const el = viewRef.current;
+        if (el) {
+          el.style.transformOrigin = `${shownAnchor.x * 100}% ${shownAnchor.y * 100}%`;
+          el.style.transform = `scale(${kx}, ${ky})`;
+        }
+        return;
+      }
+      const dx = snap(rawDx);
+      const dy = snap(rawDy);
       if (kind === 'move') last = { x: dx, y: dy, w: 0, h: 0 };
       else {
         last = { x: 0, y: 0, w: 0, h: 0 };
@@ -556,6 +606,18 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
       window.removeEventListener('pointerup', up);
       document.querySelector('.app')?.classList.remove('dragging');
       setDrag(null);
+      setScalePreview(null);
+      const el = viewRef.current;
+      if (el) {
+        el.style.transform = '';
+        el.style.transformOrigin = '';
+      }
+      if (scaling) {
+        if (shown.kx === 1 && shown.ky === 1) return;
+        if (clamped) toast(t('canvas.scale.range', { min: Math.round(MIN_SCALE * 100), max: Math.round(MAX_SCALE * 100) }));
+        scaleBoard(file, shown.kx, shown.ky, shownAnchor);
+        return;
+      }
       if (!last.x && !last.y && !last.w && !last.h) return;
       updateBoard(
         file,
@@ -626,10 +688,19 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         {live && <iframe ref={frame} title={title} sandbox="allow-scripts allow-popups" srcDoc={srcdoc} />}
       </div>
       {boardSelected && <div className="outline" />}
-      {drag && (drag.w !== 0 || drag.h !== 0) && (
+      {scalePreview ? (
         <div className="size-badge" style={{ transform: 'scale(calc(1 / var(--z, 1)))', marginBottom: 'calc(34px / var(--z, 1))' }}>
-          {Math.round(w)} × {Math.round(h)}
+          {Math.round(scalePreview.kx * 100) === Math.round(scalePreview.ky * 100)
+            ? `${Math.round(scalePreview.kx * 100)}%`
+            : `${Math.round(scalePreview.kx * 100)}% × ${Math.round(scalePreview.ky * 100)}%`}
         </div>
+      ) : (
+        drag &&
+        (drag.w !== 0 || drag.h !== 0) && (
+          <div className="size-badge" style={{ transform: 'scale(calc(1 / var(--z, 1)))', marginBottom: 'calc(34px / var(--z, 1))' }}>
+            {Math.round(w)} × {Math.round(h)}
+          </div>
+        )
       )}
       {boardSelected &&
         mode === 'edit' &&

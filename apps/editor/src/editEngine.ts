@@ -219,7 +219,7 @@ export function retypeText(file: string, tid: number, from: string, to: string, 
   return edit(file, apply, { actor: 'human', summary: `text → ${JSON.stringify(to.length > 40 ? to.slice(0, 39) + '…' : to)}` });
 }
 
-export function editCanvas(mutate: (c: CanvasJson) => void, summary: string, undoable = true): boolean {
+export function editCanvas(mutate: (c: CanvasJson) => void, summary: string, undoable = true, group?: number): boolean {
   return edit(
     CANVAS_FILE,
     (src) => {
@@ -227,7 +227,7 @@ export function editCanvas(mutate: (c: CanvasJson) => void, summary: string, und
       mutate(c);
       return stringifyCanvas(c);
     },
-    { actor: 'human', summary, undoable },
+    { actor: 'human', summary, undoable, ...(group ? { group } : {}) },
   );
 }
 

@@ -1,4 +1,10 @@
 export default {
+  /** scaling a selection's content, like Figma's Scale tool (`.design/content-scale.md`) */
+  scale: {
+    range: 'Content scale stays between {{min}}% and {{max}}%.',
+    embed: 'The embed\'s frame was scaled; the page inside it keeps its own layout.',
+    locked: 'This layer is locked. Unlock it in Layers to scale it.',
+  },
   /** the named artboard sizes (BOARD_SIZES in @dc/core): a name, and where each is used */
   /** the groups the named sizes are listed under */
   boardGroup: {

@@ -83,6 +83,7 @@ export default {
     withKeys: '{{label}} ({{keys}})',
     bar: 'Tools',
     select: 'Select',
+    scale: 'Scale content',
     hand: 'Hand',
     text: 'Text',
     frame: 'Artboard',

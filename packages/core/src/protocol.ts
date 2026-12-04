@@ -60,6 +60,8 @@ export type ToRuntime =
   | { dc: 'review'; on: boolean; pins: ReviewPin[]; unit: number }
   /** the live edit pointers on this file; `unit` as for review pins */
   | { dc: 'pointers'; pointers: RuntimePointer[]; unit: number }
+  /** the Scale tool is on: the selection's handles scale its content instead of its box (`.design/content-scale.md`) */
+  | { dc: 'scaleMode'; on: boolean }
   | { dc: 'mode'; mode: Mode }
   | { dc: 'export'; id: string; scale: number; tid?: number }
   /** the artboard as drawn, as a standalone page (the canvas's PDF) */
@@ -95,6 +97,8 @@ export type FromRuntime =
   | { dc: 'dragout'; tid: number; set: Record<string, string>; parentTid: number | null; parentSet: Record<string, string> }
   /** the selected element resized by its handles: declarations to set (null removes one) */
   | { dc: 'resize'; tid: number; set: Record<string, string | null> }
+  /** the selected element scaled by its handles: one factor per axis, and the anchor the drag held */
+  | { dc: 'scaled'; tid: number; kx: number; ky: number; anchor: { x: number; y: number }; rect: { w: number; h: number }; clamped: boolean }
   | { dc: 'exported'; id: string; dataUrl?: string; error?: string }
   | { dc: 'snapshotted'; id: string; html?: string; size?: [number, number]; error?: string }
   | { dc: 'hover'; tid: number | null }

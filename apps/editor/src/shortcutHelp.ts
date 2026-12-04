@@ -13,6 +13,7 @@ export const SHORTCUT_IDS = [
   'search',
   'pane',
   'tools',
+  'scale',
   'zoomFit',
   'zoomSelection',
   'zoom',
@@ -77,6 +78,7 @@ const SELECTION: Shortcut[] = [
 export const KIND_SHORTCUTS: Record<ProjectKind, Shortcut[]> = {
   design: [
     { id: 'tools', keys: 'V H T A N P R O L', top: true },
+    { id: 'scale', keys: 'K', top: true },
     { id: 'zoomFit', keys: '⇧1', top: true },
     { id: 'zoomSelection', keys: '⇧2', top: true },
     { id: 'zoom', keys: '⌘+ ⌘− ⌘0' },

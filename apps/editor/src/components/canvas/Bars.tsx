@@ -19,6 +19,7 @@ import {
   Pen,
   Play,
   Rect,
+  ScaleI,
   Shapes,
   TextT,
 } from '../icons';
@@ -177,6 +178,9 @@ export function LeftBar() {
       <span className="sep" />
       <ToolButton tool="select" label={t('app.tool.select')} keys="V">
         <Cursor />
+      </ToolButton>
+      <ToolButton tool="scale" label={t('app.tool.scale')} keys="K">
+        <ScaleI />
       </ToolButton>
       <ToolButton tool="hand" label={t('app.tool.hand')} keys="H">
         <Hand />
