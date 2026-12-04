@@ -1,6 +1,6 @@
 # Performance on large projects
 
-已实施（分批挂载、按视口挂载、平移不再重渲染大列表、并行读文件）；测量与阈值固化在 `e2e/perf.py`；缩放仍有未解的开销（见 §6）。
+已实施（分批挂载、按视口挂载、平移不再重渲染大列表、手势期间只写 DOM transform、并行读文件）；测量与阈值固化在 `e2e/perf.py`；缩放的剩余开销是软件合成下的光栅化（见 §6）。
 
 A project can hold hundreds of artboards, slides or tabs. The editor used to create one sandboxed
 iframe per artboard on the page and one per slide thumbnail in a single React commit, and to rerender
@@ -62,8 +62,8 @@ React development build), 1440×900, DC_E2E_OFFSET=1700.
 | Slides: longest main-thread task while opening | 404 ms | 231 ms |
 | Canvas: longest main-thread task while opening | 942 ms | 817 ms (unchanged cause: React dev tree of 300 items) |
 | Slide flip p50 / p95 | 80 / 91 ms | 83 / 88 ms |
-| Canvas pan | 13.9 fps · p95 200 ms · 100 % over 50 ms | 24.9 fps · p95 50 ms · 5 % over 50 ms |
-| Canvas zoom | 6.1 fps · p95 200 ms | 5.9 fps · p95 200 ms |
+| Canvas pan | 13.9 fps · p95 200 ms · 100 % over 50 ms | 25.9 fps · p95 50 ms · 6 % over 50 ms |
+| Canvas zoom | 6.1 fps · p95 200 ms · 100 % over 50 ms | 25.4 fps · p95 50 ms · 5 % over 50 ms |
 | Doc tab switch | 185 ms | 111 ms |
 | `GET /files` docs / slides / canvas | 45 / 110 / 18 ms | 39 / 14 / 13 ms |
 
@@ -92,9 +92,16 @@ and after, so the drop is the canvas work, not a throttled page.
    re-rendered 60 boards + 240 notes through React (measured: a store update per frame costs ~40 ms
    on this page and 16.7 ms on an empty one). The layer transform itself is cheap; the reconciliation
    around it is not.
-4. **The server read a project's files one round trip after another.** 80 slide files took 110 ms
+4. **Zooming wrote the view to the store on every wheel event, and the zoom-dependent sizes with it.**
+   `Canvas`, all 60 `BoardView`s and all 240 `CanvasItem`s subscribed to `view.zoom`, so a zoom
+   gesture re-rendered 300 components per frame; the artboard strips, handles and outlines also
+   changed layout each frame. Measured on the fixture: a run of wheel events in one animation frame
+   each took ~170 ms with the store update, while the same transform written straight to the layer
+   took one frame. Even with every board and note hidden, a state write plus the transform stayed at
+   ~150 ms a frame — the cost was the store/React path, not the artboards' paint.
+5. **The server read a project's files one round trip after another.** 80 slide files took 110 ms
    sequentially; reading them 32 at a time takes ~14 ms.
-5. Project search builds its own index in the page from the files the editor already holds
+6. Project search builds its own index in the page from the files the editor already holds
    (`apps/editor/src/search.ts`, core's `buildSearchIndex`): 1 / 75 / 25 ms for the doc / deck /
    canvas here (82 / 1692 / 1396 entries), and a query over it scans every entry. It is under the
    200 ms first-screen budget the search suite keeps, but its query is visibly slower than a
@@ -113,10 +120,20 @@ and after, so the drop is the canvas work, not a throttled page.
   `checkSlide` only when it comes within 600 px of the strip (`IntersectionObserver`); off screen it
   is a same-sized empty box. No visual change at rest; a long deck no longer pays for every slide on
   open.
-- `apps/editor/src/components/canvas/Canvas.tsx`: panning and zooming write the layer's transform
-  from a store subscription instead of re-rendering the component tree on every view change; the
-  component now subscribes only to `zoom` (used by the draft lines). `will-change: transform` on the
-  layer was tried and made panning *slower* on a page of sandboxed iframes, so it is not used.
+- `apps/editor/src/components/canvas/view.ts` + `Canvas.tsx`: a pan or zoom gesture is a *live* view:
+  each wheel event or pointer move writes the layer's transform straight to the DOM, and the store is
+  told only when the gesture stops (~140 ms of quiet, found from animation frames, not a timer) or
+  before any pointer or key interaction. The store's `view` is the truth for everything outside the
+  gesture (hit-testing reads `currentView()`, which is the live value during one); `fitTo`, the menus
+  and external `setState` still commit at once and drop the live value. `BoardView` and `CanvasItem`
+  no longer subscribe to `zoom`: screen-constant sizes (strips, handles, outlines) read a `--z`
+  custom property that `Canvas` writes on the artboard nodes when a gesture settles, and the draft
+  overlay is the only zoom subscriber left. The layer gets `will-change: transform` for the duration
+  of a zoom gesture only; it is taken back when the gesture ends. A wheel over an artboard (the frame
+  forwards it to the editor) maps into canvas coordinates from the live view and the artboard's place
+  in it, with no layout read per event.
+- `apps/editor/src/components/canvas/Bars.tsx` and `Overlays.tsx`: the zoom percentage is measured
+  without reading layout per frame, and the note format bar only measures the stage when it is shown.
 - `apps/server/src/store.ts`: `readFolder` reads tracked files with at most 32 reads in flight,
   keeping the original file order; `listAssets` stats a folder's files side by side.
 - `packages/core/src/search.ts`: lowercased title/body are remembered per index entry (a keystroke
@@ -134,13 +151,21 @@ Targets from the task and where the measurements stand:
 | Open < 2 s | docs 1.22 s, slides 1.03 s, canvas 1.48 s to the first interactive screen — met. All artboards drawn (`open_design_settled`) takes longer and is measured separately. |
 | Switch kind < 500 ms | **Not met**: a switch is a full page navigation in this editor (0.67–1.68 s). Meeting 500 ms would need the other kind to stay mounted (SPA-level caching), which is a product decision, not a local optimization. |
 | Page flip < 100 ms | met: 75 ms p50 / 85 ms p95. |
-| Canvas interaction without obvious drops | pan improved from 14 to ~25 fps (p95 200 → 50 ms) on a loaded machine; idle is 60 fps. **Zoom stays ~6 fps**: scaling the layer re-rasterizes all 60 sandboxed artboards every frame, and CSS promotion/containment did not change it. |
+| Canvas interaction without obvious drops | pan 25.9 fps and zoom 25.4 fps, both p95 50 ms (was 13.9 / 6.1 fps, p95 200 ms) on this loaded, software-composited runner; idle is 60 fps. The main thread now spends ~0.1 ms per zoom frame (was ~2 ms plus a React render); what remains is compositing. |
 
 Still open:
 
-- **Zoom on a many-artboard page.** A level-of-detail path (draw a cached picture of an artboard while
-  zoom is changing and the artboard is far from the focus, swap back when it stops) would fix it, at
-  the cost of a visible intermediate state; not done because the final picture must not change.
+- **Zoom above ~30 fps on the headless fixture.** The editor's main-thread work for a zoom frame is
+  now ~0.1 ms, so the measured rate is the browser's compositing rate. This runner is headless
+  Chromium on SwiftShader (no GPU): a zoom with every board and note hidden still tops out at ~31 fps,
+  and each kind of content costs a little (boards ~1.5 fps, notes ~2 fps, strips ~1 fps). A
+  level-of-detail path (a cached picture of an artboard while the scale changes, swapped back when it
+  stops) is the way to go further in software rendering, at the cost of a visible intermediate state;
+  it is not done because the final picture must not change. On a machine with a hardware compositor
+  the same page is expected to be much faster, but this suite cannot measure that.
+- **`open_design_settled` (~7.8 s).** The first interactive screen is at ~1.3 s; the rest is the
+  60 artboard iframes painting their fonts and pictures (mounted 4 at a time, all within the fit
+  view). It shares the iframe cost with zoom but not the store/React path, and was left as is.
 - **The first React commit of a 300-item canvas** is still ~0.8 s in the development build (mostly
   React dev element creation + layout of 7.3k nodes). Measure the production bundle (`pnpm build`)
   before treating this as a user-facing number; the dev build is what e2e runs.

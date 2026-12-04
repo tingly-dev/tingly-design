@@ -99,19 +99,43 @@ export function ContextMenu() {
 
 /** Floats above a selected sticky note or title, like the original's. */
 export function NoteFormatBar() {
-  const { t } = useTranslation();
   const sel = useStore((s) => s.selection);
+  // only a selected note mounts the bar, so a zoom gesture on an empty canvas subscribes to nothing
+  if (sel?.kind !== 'note') return null;
+  return <NoteFormatBarFor id={sel.id} />;
+}
+
+/** The stage's box, measured when it mounts or resizes: reading it per zoom frame forces a layout. */
+function useStageBox(): DOMRect | null {
+  const [box, setBox] = useState<DOMRect | null>(null);
+  useEffect(() => {
+    const el = document.querySelector('.stage');
+    if (!el) return;
+    const measure = () => setBox(el.getBoundingClientRect());
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+  return box;
+}
+
+function NoteFormatBarFor({ id }: { id: string }) {
+  const { t } = useTranslation();
   const view = useStore((s) => s.view);
   const canvas = useCanvas();
-  const stage = document.querySelector('.stage')?.getBoundingClientRect();
-  if (sel?.kind !== 'note' || !stage) return null;
-  const n = canvas.notes[sel.id];
-  if (!n || n.locked || isShape(n)) return null;
+  const stage = useStageBox();
+  const n = canvas.notes[id];
+  if (!stage || !n || n.locked || isShape(n)) return null;
   const left = stage.left + view.x + n.x * view.zoom;
   const top = stage.top + view.y + n.y * view.zoom - 46;
   const size = sizeOf(n);
   const sizeKey = Object.entries(NOTE_SIZES).find(([, v]) => v === size)?.[0] ?? '';
-  const up = (p: Parameters<typeof updateNote>[1], what: string) => updateNote(sel.id, p, what);
+  const up = (p: Parameters<typeof updateNote>[1], what: string) => updateNote(id, p, what);
   return (
     <div className="fmt" style={{ left: Math.max(8, left), top: Math.max(56, top) }} role="toolbar" aria-label={t('canvas.format.label')} onPointerDown={(e) => e.stopPropagation()}>
       <select aria-label={t('canvas.format.size')} value={sizeKey} onChange={(e) => up({ size: NOTE_SIZES[e.currentTarget.value as keyof typeof NOTE_SIZES] }, 'size')}>

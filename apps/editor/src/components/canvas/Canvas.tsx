@@ -2,15 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addBoard, addNote } from '../../actions';
 import { useCanvas, useStore } from '../../store';
-import { onPage, setView, toCanvas, zoomAt } from './view';
+import { dropLiveView, flushView, liveView, onPage, panBy, setViewWriter, toCanvas, zoomAt } from './view';
 import { BoardView } from './Board';
 import { CanvasItem } from './Item';
 
 /** Pan with a two-finger scroll or a drag on empty canvas; zoom with ctrl/⌘ + wheel or a pinch. */
 export function handleWheel(dx: number, dy: number, ctrl: boolean, sx: number, sy: number): void {
-  const { view } = useStore.getState();
   if (ctrl) zoomAt(Math.exp(-dy * 0.0025), sx, sy);
-  else setView({ x: view.x - dx, y: view.y - dy });
+  else panBy(dx, dy);
 }
 
 type Draft =
@@ -25,9 +24,10 @@ export function Canvas() {
   const ref = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const canvas = useCanvas();
-  // panning changes only the layer's transform: it is written to the DOM by the subscription below,
-  // so a 300-artboard page is not reconciled on every pointer move (`.design/performance.md`)
-  const zoom = useStore((s) => s.view.zoom);
+  // panning and zooming change only the layer's transform: it is written to the DOM by the
+  // subscription below, so a 300-artboard page is not reconciled on every pointer move or wheel
+  // (`.design/performance.md`). Zoom-dependent sizes (the artboard strips, handles) read `--z`,
+  // which `applyView` keeps current on the DOM nodes instead of through React.
   const tool = useStore((s) => s.tool);
   const page = useStore((s) => s.page);
   const [panning, setPanning] = useState(false);
@@ -39,11 +39,61 @@ export function Canvas() {
     if (layer.current) layer.current.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.zoom})`;
   };
 
+  /** The zoom-dependent DOM values: each artboard's `--z` (its strip, handles) and the selected note's. */
+  const applyZoom = (z: number) => {
+    const l = layer.current;
+    if (!l) return;
+    for (const b of l.querySelectorAll<HTMLElement>('.board')) b.style.setProperty('--z', String(z));
+    const sel = useStore.getState().selection;
+    if (sel?.kind === 'note') l.querySelector<HTMLElement>(`.item[data-item="${CSS.escape(sel.id)}"]`)?.style.setProperty('--z', String(z));
+  };
+
+  // promoting the layer while the scale is changing lets the compositor scale its picture instead of
+  // re-rasterizing every artboard's iframe each frame; the gesture's end takes it back, so panning
+  // (where the hint made the huge layer slower to composite) is unaffected
+  const markZooming = () => {
+    const l = layer.current;
+    if (l) l.style.willChange = 'transform';
+  };
+  const endGesture = () => {
+    const l = layer.current;
+    if (l) l.style.willChange = '';
+  };
+
+  let lastZoom = useStore.getState().view.zoom;
+
+  // what a gesture frame draws: only the layer transform. The zoom-dependent sizes are updated when
+  // the gesture settles: writing them per frame invalidates the style of every artboard and note and
+  // costs more than the transform itself on a big page.
+  const writeView = (v: { x: number; y: number; zoom: number }) => {
+    const l = layer.current;
+    if (!l) return;
+    l.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.zoom})`;
+    if (v.zoom !== lastZoom) {
+      lastZoom = v.zoom;
+      markZooming();
+    }
+  };
+
   useLayoutEffect(() => {
     applyView();
-    return useStore.subscribe((s, prev) => {
-      if (s.view !== prev.view) applyView();
+    applyZoom(useStore.getState().view.zoom);
+    setViewWriter(writeView, endGesture);
+    const unsub = useStore.subscribe((s, prev) => {
+      if (s.view === prev.view) return;
+      // a view written outside a gesture (a fit, a shortcut, the gesture's flush) wins over the live one
+      dropLiveView();
+      applyView();
+      // the sizes the gesture skipped, now that it has settled (a single frame needs no promotion hint)
+      applyZoom(s.view.zoom);
+      lastZoom = s.view.zoom;
     });
+    return () => {
+      unsub();
+      setViewWriter(null);
+      dropLiveView();
+      endGesture();
+    };
   }, []);
 
   useEffect(() => {
@@ -85,7 +135,7 @@ export function Canvas() {
   };
 
   const pan = (e: React.PointerEvent, clearOnClick: boolean) => {
-    const start = { x: e.clientX, y: e.clientY, vx: useStore.getState().view.x, vy: useStore.getState().view.y };
+    const start = { x: e.clientX, y: e.clientY, view: useStore.getState().view };
     let moved = false;
     setPanning(true);
     document.querySelector('.app')?.classList.add('dragging');
@@ -93,11 +143,12 @@ export function Canvas() {
       const dx = ev.clientX - start.x;
       const dy = ev.clientY - start.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
-      setView({ x: start.vx + dx, y: start.vy + dy });
+      liveView({ ...start.view, x: start.view.x + dx, y: start.view.y + dy });
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      flushView();
       setPanning(false);
       document.querySelector('.app')?.classList.remove('dragging');
       if (!moved && clearOnClick) useStore.setState({ selection: null, editingNote: null });
@@ -215,14 +266,13 @@ export function Canvas() {
     }
   };
 
-  const z = zoom;
   const startView = useStore.getState().view;
   const cls = ['canvas', tool === 'hand' || space ? 't-hand' : '', panning ? 'panning' : '', tool === 'text' ? 't-text' : '', CREATE.has(tool) && tool !== 'text' ? 't-create' : '']
     .filter(Boolean)
     .join(' ');
   return (
     <div ref={ref} className={cls} onPointerDown={onPointerDown} aria-label={t('canvas.surface.label')}>
-      <div ref={layer} className="layer" style={{ transform: `translate(${startView.x}px, ${startView.y}px) scale(${z})` }}>
+      <div ref={layer} className="layer" style={{ transform: `translate(${startView.x}px, ${startView.y}px) scale(${startView.zoom})` }}>
         {canvas.order
           .filter((f) => canvas.boards[f] && !canvas.boards[f].hidden && onPage(canvas, canvas.boards[f].page, page))
           .map((f) => (
@@ -233,29 +283,36 @@ export function Canvas() {
           .map(([id, n]) => (
             <CanvasItem key={id} id={id} note={n} />
           ))}
-        {draft?.kind === 'box' && (
-          <div
-            className="rubber"
-            style={{
-              left: Math.min(draft.x0, draft.x1),
-              top: Math.min(draft.y0, draft.y1),
-              width: Math.abs(draft.x1 - draft.x0),
-              height: Math.abs(draft.y1 - draft.y0),
-              borderWidth: 1 / z,
-              borderRadius: draft.tool === 'oval' ? '50%' : 0,
-            }}
-          />
-        )}
-        {(draft?.kind === 'line' || draft?.kind === 'pen') && (
-          <svg style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }} width="1" height="1">
-            {draft.kind === 'line' ? (
-              <line x1={draft.x0} y1={draft.y0} x2={draft.x1} y2={draft.y1} style={{ stroke: 'var(--accent)' }} strokeWidth={2 / z} />
-            ) : (
-              <polyline points={draft.pts.map((p) => p.join(',')).join(' ')} fill="none" style={{ stroke: 'var(--ink)' }} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-            )}
-          </svg>
-        )}
+        {draft && <DraftOverlay draft={draft} />}
       </div>
     </div>
+  );
+}
+
+/** The shape being drawn. It is the only part of the canvas that subscribes to zoom, and only while it exists. */
+function DraftOverlay({ draft }: { draft: Draft }) {
+  const z = useStore((s) => s.view.zoom);
+  if (draft.kind === 'box')
+    return (
+      <div
+        className="rubber"
+        style={{
+          left: Math.min(draft.x0, draft.x1),
+          top: Math.min(draft.y0, draft.y1),
+          width: Math.abs(draft.x1 - draft.x0),
+          height: Math.abs(draft.y1 - draft.y0),
+          borderWidth: 1 / z,
+          borderRadius: draft.tool === 'oval' ? '50%' : 0,
+        }}
+      />
+    );
+  return (
+    <svg style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none' }} width="1" height="1">
+      {draft.kind === 'line' ? (
+        <line x1={draft.x0} y1={draft.y0} x2={draft.x1} y2={draft.y1} style={{ stroke: 'var(--accent)' }} strokeWidth={2 / z} />
+      ) : (
+        <polyline points={draft.pts.map((p) => p.join(',')).join(' ')} fill="none" style={{ stroke: 'var(--ink)' }} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      )}
+    </svg>
   );
 }

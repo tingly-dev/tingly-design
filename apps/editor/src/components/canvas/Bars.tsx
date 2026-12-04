@@ -271,8 +271,8 @@ export function RightBar() {
   const zoom = useStore((s) => s.view.zoom);
   const viewport = useStore((s) => s.viewport);
   const [zoomMenu, setZoomMenu] = useState(false);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const zoomBtn = useRef<HTMLButtonElement>(null);
-  const r = zoomBtn.current?.getBoundingClientRect();
   const setZoom = (z: number) => {
     const s = useStore.getState();
     const k = z / s.view.zoom;
@@ -282,14 +282,25 @@ export function RightBar() {
   };
   return (
     <div className="bar right" role="toolbar" aria-label={t('app.view.bar')}>
-      <button ref={zoomBtn} className="tb text" aria-haspopup="menu" aria-label={t('app.view.zoomButton', { zoom: Math.round(zoom * 100) })} onClick={() => setZoomMenu(true)}>
+      <button
+        ref={zoomBtn}
+        className="tb text"
+        aria-haspopup="menu"
+        aria-label={t('app.view.zoomButton', { zoom: Math.round(zoom * 100) })}
+        onClick={() => {
+          // measured on open, not on every render: a zoom gesture re-renders this bar each wheel event
+          const b = zoomBtn.current?.getBoundingClientRect();
+          setMenuAt(b ? { x: b.right, y: b.bottom + 8 } : null);
+          setZoomMenu(true);
+        }}
+      >
         <span className="zoomval">{Math.round(zoom * 100)}%</span>
         <span className="caret">
           <Caret />
         </span>
       </button>
       {zoomMenu && (
-        <Menu x={(r?.right ?? 0)} y={(r?.bottom ?? 0) + 8} align="right" onClose={() => setZoomMenu(false)} label={t('app.view.zoom')}>
+        <Menu x={(menuAt?.x ?? 0)} y={(menuAt?.y ?? 0)} align="right" onClose={() => setZoomMenu(false)} label={t('app.view.zoom')}>
           <MenuItem label={t('app.view.zoomIn')} keys="⌘+" onSelect={() => zoomAt(1.25, viewport.w / 2, viewport.h / 2)} />
           <MenuItem label={t('app.view.zoomOut')} keys="⌘−" onSelect={() => zoomAt(0.8, viewport.w / 2, viewport.h / 2)} />
           <hr />
