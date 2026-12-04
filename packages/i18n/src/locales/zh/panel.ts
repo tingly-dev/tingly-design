@@ -245,6 +245,7 @@ export default {
     width: '宽度',
     height: '高度',
     fontSize: '字号',
+    fontFamily: '字体',
     fontStyle: '字形',
     bold: '粗体',
     italic: '斜体',
@@ -389,5 +390,14 @@ export default {
     overflow: '溢出',
     overflowVisible: '显示',
     overflowHidden: '裁切',
+  },
+  multi: {
+    title: '已选 {{count}} 个',
+    hint: '修改任一字段会应用到所有已选元素；取值不同的字段显示“混合”。',
+    mixed: '混合',
+    lockedSkipped: '已跳过 {{count}} 个锁定元素',
+    distributeH: '水平等距分布',
+    distributeV: '垂直等距分布',
+    arrange: '排列',
   },
 } satisfies Locale<typeof en>;

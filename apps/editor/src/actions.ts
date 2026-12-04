@@ -29,6 +29,7 @@ import { deleteScene, duplicateScene } from './components/motion/motion';
 import { sceneIdOf, slideIdOf } from '@dc/core';
 import { currentLanguage, t } from './i18n';
 import { locked, lockOf } from './layerFlags';
+import { applyStyleSets, setSelection, selectedElements, clearSelection, type StyleSet } from './selection';
 
 /**
  * Commands on the current selection, shared by the context menu, the
@@ -55,7 +56,7 @@ function samePath(a: number[], b: number[]) {
  * Insert markup and return the new element's tid: located by its path,
  * which is stable for everything before it in the file.
  */
-export function insertHtml(file: string, target: number, where: Where, html: string): number | null {
+export function insertHtml(file: string, target: number, where: Where, html: string, group?: number): number | null {
   const src = display(get(), file);
   if (!src) return null;
   const before = parsed(src);
@@ -70,7 +71,7 @@ export function insertHtml(file: string, target: number, where: Where, html: str
         : where === 'first'
           ? [...t.path, 0]
           : [...t.path, kids];
-  if (!editElement(file, [{ kind: 'insert', target, where, html }])) return null;
+  if (!editElement(file, [{ kind: 'insert', target, where, html }], 'human', group)) return null;
   const after = parsed(display(get(), file) ?? '');
   return after.elements.find((e) => samePath(e.path, path))?.tid ?? null;
 }
@@ -85,8 +86,25 @@ function elementOp(op: (tid: number) => HumanOp, keepSelection = true): boolean 
 
 // ---------------------------------------------------------------- clipboard
 
+/** Group selections by the file they live in, in first-seen order. */
+function byFileOf(els: { file: string; tid: number }[]): Map<string, number[]> {
+  const m = new Map<string, number[]>();
+  for (const e of els) {
+    const list = m.get(e.file) ?? [];
+    list.push(e.tid);
+    m.set(e.file, list);
+  }
+  return m;
+}
+
 export function copySelection(): void {
   const s = get();
+  const els = selectedElements(s);
+  if (els.length > 1) {
+    const htmls = els.map((e) => elementSource(parsed(display(s, e.file) ?? ''), e.tid)).filter((h): h is string => !!h);
+    if (htmls.length) setClip({ kind: 'els', htmls });
+    return;
+  }
   const sel = s.selection;
   if (sel?.kind === 'el') {
     const src = display(s, sel.file);
@@ -110,6 +128,24 @@ export function paste(): void {
   const s = get();
   const sel = s.selection;
   if (!clip) return toast(t('app.clipboard.empty'));
+  if (clip.kind === 'els') {
+    const file = sel?.kind === 'el' || sel?.kind === 'board' ? sel.file : null;
+    if (!file) return toast(t('app.clipboard.selectFirst'));
+    if (locked()) return;
+    const group = newUndoGroup();
+    const rootTid = sel?.kind === 'board' ? rootElement(parsed(display(s, file) ?? ''))?.tid ?? null : null;
+    let target = sel?.kind === 'el' ? sel.tid : null;
+    const newTids: number[] = [];
+    for (const html of clip.htmls) {
+      const tid = target !== null ? insertHtml(file, target, 'after', html, group) : rootTid !== null ? insertHtml(file, rootTid, 'last', html, group) : null;
+      if (tid !== null) {
+        newTids.push(tid);
+        target = tid;
+      }
+    }
+    if (newTids.length) setSelection(newTids.map((tid) => ({ kind: 'el', file, tid })));
+    return;
+  }
   if (clip.kind === 'el') {
     // pasting after a locked element only touches its parent; into an artboard or inside a locked layer it changes locked content
     if ((sel?.kind === 'board' || (sel?.kind === 'el' && !lockOf(s)?.own)) && locked()) return;
@@ -140,8 +176,77 @@ export function paste(): void {
 
 // ---------------------------------------------------------------- structure
 
+/** How many elements a subtree holds, counting itself (a copy inserted after it moves later tids by this much). */
+function subtreeSize(src: { elements: DcElement[] }, tid: number): number {
+  const root = src.elements[tid];
+  if (!root) return 0;
+  let n = 0;
+  const walk = (el: DcElement) => {
+    n++;
+    for (const c of el.children) if (c.kind === 'el') walk(c);
+  };
+  walk(root);
+  return n;
+}
+
+/**
+ * Insert a copy of each element after it and give each copy the declarations
+ * measured for its original, as one undo group (`group`). Returns the copies'
+ * tids. Nested selections keep only the outer element.
+ */
+export function duplicateCopies(file: string, sets: StyleSet[], group: number, slides = false): number[] {
+  const src = display(get(), file);
+  if (!src) return [];
+  const doc = parsed(src);
+  const chosen = sets
+    .filter((st) => {
+      const el = doc.elements[st.tid];
+      if (!el) return false;
+      for (let p = el.parent; p; p = p.parent) if (sets.some((o) => o.tid === p!.tid)) return false;
+      return true;
+    })
+    .sort((a, b) => a.tid - b.tid);
+  const items = chosen
+    .map((st) => {
+      const html = elementSource(doc, st.tid);
+      return html ? { st, html, size: subtreeSize(doc, st.tid) } : null;
+    })
+    .filter((x): x is { st: StyleSet; html: string; size: number } => !!x);
+  if (!items.length) return [];
+  const ops: HumanOp[] = items.map((it) => ({ kind: 'insert', target: it.st.tid, where: 'after', html: it.html }));
+  if (!editElement(file, ops, 'human', group)) return [];
+  // the copies sit right after their originals, shifted by the subtrees copied before them
+  let shift = 0;
+  const copies: StyleSet[] = [];
+  for (const it of items) {
+    copies.push({ ...it.st, tid: it.st.tid + shift + it.size });
+    shift += it.size;
+  }
+  applyStyleSets(file, copies, group, slides);
+  return copies.map((c) => c.tid);
+}
+
+/** Alt-drag copied a selection: insert the copies and select them. */
+export function duplicateMoved(file: string, sets: StyleSet[], slides = false): boolean {
+  const tids = duplicateCopies(file, sets, newUndoGroup(), slides);
+  if (!tids.length) return false;
+  setSelection(tids.map((tid) => ({ kind: 'el', file, tid })));
+  return true;
+}
+
 export function duplicateSelection(): void {
   const s = get();
+  const els = selectedElements(s);
+  // a multi-selection duplicates as one group; the copies land next to their originals
+  if (s.selected.length > 1 && els.length) {
+    const group = newUndoGroup();
+    const copies: { kind: 'el'; file: string; tid: number }[] = [];
+    for (const [file, tids] of byFileOf(els)) {
+      for (const tid of duplicateCopies(file, tids.map((t) => ({ tid: t, set: {}, parentTid: null, parentSet: {} })), group)) copies.push({ kind: 'el', file, tid });
+    }
+    if (copies.length) setSelection(copies);
+    return;
+  }
   const sel = s.selection;
   if (sel?.kind === 'el') {
     // the copy lands next to the original: fine for a locked element, not inside a locked layer around it
@@ -168,6 +273,26 @@ export function deleteSelection(offerBack = true): void {
   const s = get();
   const sel = s.selection;
   if (locked()) return;
+  const els = selectedElements(s);
+  // a multi-selection is removed from every file it touches, as one undo group
+  if (s.selected.length > 1 && els.length) {
+    const group = newUndoGroup();
+    let removed = false;
+    for (const [file, tids] of byFileOf(els)) {
+      const src = display(s, file);
+      const doc = src ? parsed(src) : null;
+      const ops = tids
+        .filter((tid) => {
+          const el = doc?.elements[tid];
+          if (!el || (!el.parent && el.tag !== 'helmet')) return false;
+          return !lockOf(s, { kind: 'el', file, tid });
+        })
+        .map((tid) => ({ kind: 'remove' as const, tid }));
+      if (ops.length && editElement(file, ops, 'human', group)) removed = true;
+    }
+    if (removed) clearSelection();
+    return;
+  }
   if (sel?.kind === 'el') {
     const src = display(s, sel.file);
     const el = src ? parsed(src).elements[sel.tid] : undefined;

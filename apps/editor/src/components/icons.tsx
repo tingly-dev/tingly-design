@@ -45,6 +45,8 @@ import {
   IconLayoutAlignMiddle,
   IconLayoutAlignRight,
   IconLayoutAlignTop,
+  IconLayoutDistributeHorizontal,
+  IconLayoutDistributeVertical,
   IconLayoutGrid,
   IconLayoutRows,
   IconLayoutSidebarRight,
@@ -198,6 +200,8 @@ export const AlignRight = tabler(IconLayoutAlignRight, 14);
 export const AlignTop = tabler(IconLayoutAlignTop, 14);
 export const AlignMiddle = tabler(IconLayoutAlignMiddle, 14);
 export const AlignBottom = tabler(IconLayoutAlignBottom, 14);
+export const DistributeH = tabler(IconLayoutDistributeHorizontal, 14);
+export const DistributeV = tabler(IconLayoutDistributeVertical, 14);
 export const TextLeft = tabler(IconAlignLeft, 14);
 export const TextCenter = tabler(IconAlignCenter, 14);
 export const TextRight = tabler(IconAlignRight, 14);

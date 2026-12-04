@@ -243,6 +243,13 @@
       "w": 1720,
       "h": 900,
       "title": "Project version history"
+    },
+    "MultiSelect.dc.html": {
+      "x": 10000,
+      "y": 5200,
+      "w": 2100,
+      "h": 1000,
+      "title": "Multi-select and batch editing"
     }
   },
   "order": [
@@ -272,6 +279,7 @@
     "Expand.dc.html",
     "Versions.dc.html",
     "ElementMove.dc.html",
+    "MultiSelect.dc.html",
     "Review.dc.html",
     "LivePointers.dc.html",
     "ChatSide.dc.html",

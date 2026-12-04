@@ -5,6 +5,9 @@ import { deckOf, display, editElement, parsed, toast, useStore } from '../../sto
 import { openExpand } from '../../expand';
 import { frames, post } from '../canvas/Board';
 import { handleKey, leaveField } from '../../shortcuts';
+import { applyMarquee, applySelect, applyStyleSets } from '../../selection';
+import { duplicateMoved } from '../../actions';
+import { useShallow } from 'zustand/react/shallow';
 import { clickRemark, usePins } from '../../review';
 import { useRuntimePointers } from '../../pointers';
 import { SERVER } from '../../base';
@@ -74,6 +77,9 @@ export const SlideFrame = memo(function SlideFrame({
   const info = useRef(scene?.info);
   info.current = scene?.info;
   const selected = useStore((s) => (use === 'stage' && s.selection?.kind === 'el' && s.selection.file === file ? s.selection.tid : null));
+  const selectionArr = useStore(
+    useShallow((s) => (use === 'stage' ? s.selected.filter((x) => x.kind === 'el' && x.file === file).map((x) => (x as { tid: number }).tid) : [])),
+  );
   const hover = useStore((s) => (use === 'stage' && s.layerHover?.file === file ? s.layerHover.tid : null));
   const reviewing = useStore((s) => use === 'stage' && s.pane === 'review');
   const pins = usePins(file);
@@ -112,9 +118,22 @@ export const SlideFrame = memo(function SlideFrame({
             break;
           }
           leaveField();
-          useStore.setState({ selection: m.tid === null ? { kind: 'board', file } : { kind: 'el', file, tid: m.tid }, menu: null });
+          applySelect(file, m.tid, { shift: m.shift, meta: m.meta });
+          useStore.setState({ menu: null });
           break;
         }
+        case 'marquee':
+          if (s.pane === 'review') break;
+          leaveField();
+          applyMarquee(file, m.tids, m.shift || m.meta);
+          useStore.setState({ menu: null });
+          break;
+        case 'styleSets':
+          applyStyleSets(file, m.sets, m.group, true);
+          break;
+        case 'duplicateMoved':
+          duplicateMoved(file, m.sets, true);
+          break;
         case 'inspect':
           if (!m.info || (s.selection?.kind === 'el' && s.selection.file === file)) useStore.setState({ inspect: m.info });
           break;
@@ -175,8 +194,8 @@ export const SlideFrame = memo(function SlideFrame({
   useEffect(() => {
     if (!ready || source === undefined) return;
     const motion = drawn ? info.current : undefined;
-    frame.current?.contentWindow?.postMessage({ dc: 'render', file, source, files: boards, props: {}, mode, selected, slide, motion }, '*');
-  }, [ready, source, boards, mode, file, selected, slide, drawn]);
+    frame.current?.contentWindow?.postMessage({ dc: 'render', file, source, files: boards, props: {}, mode, selected, selection: selectionArr, slide, motion }, '*');
+  }, [ready, source, boards, mode, file, selected, selectionArr, slide, drawn]);
 
   // moving the playhead only seeks: the scene is not drawn again
   useEffect(() => {

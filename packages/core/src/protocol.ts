@@ -37,6 +37,14 @@ export interface RuntimePointer {
   fading: boolean;
 }
 
+/** One element's share of a batch move: the declarations to set and its parent's (a flow child becomes absolute). */
+export interface StyleSet {
+  tid: number;
+  set: Record<string, string>;
+  parentTid: number | null;
+  parentSet: Record<string, string>;
+}
+
 export type ToRuntime =
   | {
       dc: 'render';
@@ -47,6 +55,8 @@ export type ToRuntime =
       props: Record<string, unknown>;
       mode: Mode;
       selected: number | null;
+      /** every selected element in this file, for the multi-select outlines; `selected` is the primary */
+      selection?: number[];
       /** a slide file: the deck's typefaces and where its relative image paths live */
       slide?: { head: string; base: string; still?: boolean; size?: [number, number] };
       /** a canvas board: where the project's files are served, for relative paths such as assets/logo.png */
@@ -54,7 +64,7 @@ export type ToRuntime =
       /** a motion scene (with `slide`): drawn in one format, stopped at a time */
       motion?: MotionStageInfo;
     }
-  | { dc: 'select'; tid: number | null }
+  | { dc: 'select'; tid: number | null; selection?: number[] }
   | { dc: 'hover'; tid: number | null }
   /** review mode: clicks leave remarks instead of selecting; draw these pins, `unit` stage px per screen px so they keep their size at any zoom */
   | { dc: 'review'; on: boolean; pins: ReviewPin[]; unit: number }
@@ -62,6 +72,11 @@ export type ToRuntime =
   | { dc: 'pointers'; pointers: RuntimePointer[]; unit: number }
   /** the Scale tool is on: the selection's handles scale its content instead of its box (`.design/content-scale.md`) */
   | { dc: 'scaleMode'; on: boolean }
+  /** batch commands: the runtime measures the elements and answers with the declarations to write, one undo group (`group`) */
+  | { dc: 'moveSel'; tids: number[]; dx: number; dy: number; group: number }
+  | { dc: 'place'; tids: number[]; x?: number; y?: number; w?: number; h?: number; group: number }
+  | { dc: 'align'; tids: number[]; axis: 'x' | 'y'; where: 'start' | 'center' | 'end'; group: number }
+  | { dc: 'distribute'; tids: number[]; axis: 'x' | 'y'; group: number }
   | { dc: 'mode'; mode: Mode }
   | { dc: 'export'; id: string; scale: number; tid?: number }
   /** the artboard as drawn, as a standalone page (the canvas's PDF) */
@@ -102,7 +117,13 @@ export interface MotionStageInfo {
 
 export type FromRuntime =
   | { dc: 'ready' }
-  | { dc: 'select'; tid: number | null; shift: boolean; x: number; y: number }
+  | { dc: 'select'; tid: number | null; shift: boolean; meta: boolean; x: number; y: number }
+  /** a marquee released on empty stage space: the elements it touched (tids in this file) */
+  | { dc: 'marquee'; tids: number[]; shift: boolean; meta: boolean }
+  /** the declarations a batch command worked out for one file, written as one undo group (`group` when the editor asked for it) */
+  | { dc: 'styleSets'; group?: number; sets: StyleSet[] }
+  /** Alt-drag: duplicate these elements and give each copy its declarations */
+  | { dc: 'duplicateMoved'; sets: StyleSet[] }
   | { dc: 'inspect'; info: Inspect | null }
   | { dc: 'counts'; counts: Record<number, number> }
   | { dc: 'contextmenu'; tid: number | null; x: number; y: number }

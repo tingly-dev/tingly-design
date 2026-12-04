@@ -7,6 +7,8 @@ import { canvasOf, display, edit, editElement, parsed, retypeText, toast, useSto
 import { currentView, flushView, focusBoard, onPage } from './view';
 import { insertHtml, scaleBoard, scaleSelection, updateBoard } from '../../actions';
 import { boardAt, landOnBoard } from '../../canvasMove';
+import { applyMarquee, applySelect, applyStyleSets } from '../../selection';
+import { duplicateMoved } from '../../actions';
 import { handleWheel } from './Canvas';
 import { handleKey, leaveField } from '../../shortcuts';
 import { openExpand } from '../../expand';
@@ -307,6 +309,10 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
   const selected = useStore((s) => (s.selection?.kind === 'el' && s.selection.file === file ? s.selection.tid : null));
+  // every selected element of this artboard, for the multi-select outlines
+  const selectionArr = useStore(
+    useShallow((s) => s.selected.filter((x) => x.kind === 'el' && x.file === file).map((x) => (x as { tid: number }).tid)),
+  );
   const boardSelected = useStore((s) => s.selection?.kind === 'board' && s.selection.file === file);
   const hover = useStore((s) => (s.layerHover?.file === file ? s.layerHover.tid : null));
   const error = useStore((s) => s.runtimeErrors[file]);
@@ -376,9 +382,22 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
             break;
           }
           leaveField();
-          useStore.setState({ selection: m.tid === null ? { kind: 'board', file } : { kind: 'el', file, tid: m.tid }, menu: null, editingNote: null });
+          applySelect(file, m.tid, { shift: m.shift, meta: m.meta });
+          useStore.setState({ menu: null, editingNote: null });
           break;
         }
+        case 'marquee':
+          if (s.pane === 'review') break;
+          leaveField();
+          applyMarquee(file, m.tids, m.shift || m.meta);
+          useStore.setState({ menu: null, editingNote: null });
+          break;
+        case 'styleSets':
+          applyStyleSets(file, m.sets, m.group, false);
+          break;
+        case 'duplicateMoved':
+          duplicateMoved(file, m.sets);
+          break;
         case 'inspect':
           if (!m.info || (s.selection?.kind === 'el' && s.selection.file === file)) useStore.setState({ inspect: m.info });
           break;
@@ -519,12 +538,12 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   // keep the frame rendering the current source
   useEffect(() => {
     if (!ready || source === undefined) return;
-    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, base: project ? api.frameBase(project, assetRev) : undefined });
+    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined });
     if (pendingEdit.current !== null) {
       post(file, { dc: 'edit', tid: pendingEdit.current });
       pendingEdit.current = null;
     }
-  }, [ready, source, imports, mode, file, selected, project, assetRev]);
+  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev]);
 
   useEffect(() => {
     if (ready) post(file, { dc: 'hover', tid: hover });

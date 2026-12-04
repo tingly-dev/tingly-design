@@ -252,6 +252,7 @@ export default {
     width: 'Width',
     height: 'Height',
     fontSize: 'Font size',
+    fontFamily: 'Font family',
     fontStyle: 'Style',
     bold: 'Bold',
     italic: 'Italic',
@@ -398,5 +399,14 @@ export default {
     overflow: 'Overflow',
     overflowVisible: 'Visible',
     overflowHidden: 'Clip',
+  },
+  multi: {
+    title: '{{count}} selected',
+    hint: 'Change a field to apply it to every selected element; a value that differs shows Mixed.',
+    mixed: 'Mixed',
+    lockedSkipped: '{{count}} locked left unchanged',
+    distributeH: 'Distribute horizontally',
+    distributeV: 'Distribute vertically',
+    arrange: 'Arrange',
   },
 };
