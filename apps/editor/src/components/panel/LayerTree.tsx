@@ -3,10 +3,11 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { HIDE_ATTR, LOCK_ATTR, attr, elementSource, isRepeated, layerTree, pathTo, roleOf, rootElement, slideFile, type DcDoc, type Layer, type NoteEntry, type Where } from '@dc/core';
-import { canvasOf, display, editElement, newUndoGroup, parsed, toast, useCanvas, useStore } from '../../store';
+import { canvasOf, display, editElement, newUndoGroup, parsed, selKey, toast, useCanvas, useStore, type Sel } from '../../store';
 import { focusBoard, onPage } from '../canvas/view';
 import { updateBoard, updateNote } from '../../actions';
 import { allFlagged, keyOf, selectionOf, setFlags, soloPlan } from '../../layerFlags';
+import { setSelection } from '../../selection';
 import { moveRowsToBoard } from '../../canvasMove';
 import { t as tr } from '../../i18n';
 import { Chevron, Close, Eye, EyeOff, Lock, RoleIcon, Unlock } from '../icons';
@@ -211,6 +212,13 @@ function useTreeState() {
   const anchor = useRef<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const keep = (m: Set<string>) => setMarked(m.size > 1 ? m : new Set());
+  /** The tree's ticked rows drive the one selection the stage draws: a range or a toggled set. */
+  const selectKeys = (keys: string[], primary: string) => {
+    const sels = keys.map((k) => selectionOf(k)).filter((x): x is Sel => !!x);
+    const p = selectionOf(primary);
+    setSelection(sels, p);
+    useStore.setState({ editingNote: null });
+  };
   /** Shift-click ticks the rows from the last one clicked to this one; ⌘/Ctrl-click adds or drops one. True when the click was one of those. */
   const mark = (key: string, e: React.MouseEvent): boolean => {
     const cur = keyOf(useStore.getState().selection);
@@ -219,8 +227,10 @@ function useTreeState() {
       const a = keys.indexOf(anchor.current ?? cur ?? key);
       const b = keys.indexOf(key);
       if (a < 0 || b < 0) return false;
-      keep(new Set(keys.slice(Math.min(a, b), Math.max(a, b) + 1)));
-      useStore.setState({ selection: selectionOf(key), editingNote: null });
+      const range = keys.slice(Math.min(a, b), Math.max(a, b) + 1);
+      keep(new Set(range));
+      // the tree and the stage share one selection (`.design/multi-select.md`)
+      selectKeys(range, key);
       return true;
     }
     if (e.metaKey || e.ctrlKey) {
@@ -230,7 +240,7 @@ function useTreeState() {
       anchor.current = key;
       keep(m);
       const last = m.has(key) ? key : [...m].at(-1);
-      if (last) useStore.setState({ selection: selectionOf(last), editingNote: null });
+      if (last) selectKeys([...m], last);
       return true;
     }
     anchor.current = key;
@@ -506,6 +516,14 @@ function useTreeState() {
     docCache.current.clear();
     if (selection) useStore.setState({ selection: { kind: 'el', ...selection }, editingNote: null });
   };
+
+  // the tree's ticked rows are the one selection the stage draws (`.design/multi-select.md`): a multi-selection
+  // made on the stage marks its rows here, and a stage click that collapses it unmarks them
+  const selectedKeys = useStore((s) => s.selected.map(selKey).join('|'));
+  useEffect(() => {
+    const keys = selectedKeys ? selectedKeys.split('|') : [];
+    setMarked(new Set(keys.length > 1 ? keys : []));
+  }, [selectedKeys]);
 
   useEffect(() => {
     const here = keyOf(sel);

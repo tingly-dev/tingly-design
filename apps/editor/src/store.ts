@@ -48,11 +48,32 @@ export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, enqu
  * source, not as a finished string.
  */
 
-export type Selection =
-  | { kind: 'el'; file: string; tid: number }
-  | { kind: 'board'; file: string }
-  | { kind: 'note'; id: string }
-  | null;
+/** One thing a person can select: an element, an artboard/slide, or a canvas note. */
+export type Sel = { kind: 'el'; file: string; tid: number } | { kind: 'board'; file: string } | { kind: 'note'; id: string };
+
+/**
+ * The selection is the whole set (`selected`), and `selection` is its primary
+ * member: the one the layer tree scrolls to and the one that carries the strong
+ * handles. Most commands still read `selection`; a single selection is a set of
+ * one, so a piece of code that sets `selection` and nothing else collapses the
+ * set to that one (see the subscription below).
+ */
+export type Selection = Sel | null;
+
+/** Two selections address the same thing. */
+export function sameSel(a: Sel | null | undefined, b: Sel | null | undefined): boolean {
+  if (!a || !b) return a === b;
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'el' && b.kind === 'el') return a.file === b.file && a.tid === b.tid;
+  if (a.kind === 'board' && b.kind === 'board') return a.file === b.file;
+  if (a.kind === 'note' && b.kind === 'note') return a.id === b.id;
+  return false;
+}
+
+/** The key a selection is addressed by in the layer tree (`file#tid`, `file`, `note:id`). */
+export function selKey(s: Sel): string {
+  return s.kind === 'el' ? `${s.file}#${s.tid}` : s.kind === 'board' ? s.file : `note:${s.id}`;
+}
 
 /**
  * An element being dragged out of its artboard (`.design/element-move.md`): the editor draws a shadow
@@ -162,6 +183,8 @@ export interface State extends AgentState, ReviewState {
   drafts: Record<string, string>;
   journal: JournalEntry[];
   selection: Selection;
+  /** every selected thing; `selection` is the primary (last clicked) member of it */
+  selected: Sel[];
   tool: Tool;
   mode: Mode;
   /** the side pane open in the right column (inspector, data sources, code, comments), or none; see panes.ts */
@@ -225,6 +248,7 @@ export const useStore = create<State>(() => ({
   drafts: {},
   journal: [],
   selection: null,
+  selected: [],
   tool: 'select',
   mode: 'edit',
   pane: null,
@@ -355,7 +379,7 @@ export async function openProject(name: string): Promise<void> {
     history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`);
   }, () => {});
   clearPointers();
-  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null });
+  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, selected: [], lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
   const entries: Record<string, FileEntry> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };
@@ -546,3 +570,18 @@ export function togglePane(id: PaneId): void {
   // leaving a review brings the inspector back: it is the mode that was put on top of it
   useStore.setState((s) => (s.kind && KIND_PANE_IDS[s.kind].includes(id) ? { pane: s.pane === id ? (id === 'review' ? 'inspector' : null) : id } : {}));
 }
+
+/**
+ * A single selection is a set of one: whenever a piece of code sets `selection`
+ * alone (an older command, a paste, a new artboard), the set collapses to it.
+ * The multi-select helpers (selection.ts) set both at once, so the primary is
+ * already in the set and nothing changes here.
+ */
+useStore.subscribe((s, prev) => {
+  if (s.selection === prev.selection) return;
+  if (!s.selection) {
+    if (s.selected.length) useStore.setState({ selected: [] });
+    return;
+  }
+  if (!s.selected.some((x) => sameSel(x, s.selection))) useStore.setState({ selected: [s.selection] });
+});

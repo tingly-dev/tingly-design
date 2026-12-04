@@ -18,6 +18,8 @@ import { fitAll, zoomAt, zoomToSelection } from './components/canvas/view';
 import { addSlide, stepSlide } from './components/slides/slides';
 import { presentClearTyped, presentDigit, presentErase, presentFirst, presentJump, presentLast, presentStep, startPresent, startPresenter, stopPresent, toggleBlank, toggleHelp, toggleNotes, unblank } from './components/slides/Present';
 import { closeSearch, openSearch } from './search';
+import { selectAll } from './selection';
+import { nudgeSelection } from './selectionCommands';
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select',
@@ -41,6 +43,13 @@ export function handleKey(key: string, meta: boolean, shift: boolean, _alt = fal
   const k = key.toLowerCase();
   // the crop window owns the keyboard (CropEditor handles Esc, Enter, arrows and zoom; nothing else should act)
   if (s.cropping) return true;
+  // a selected element nudges with the arrow keys (1 px, Shift 10 px), before a deck pages or a scene scrubs
+  if (!meta && !s.present && s.mode !== 'play' && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/.test(key) && s.selected.some((x) => x.kind === 'el')) {
+    const step = shift ? 10 : 1;
+    const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0;
+    const dy = key === 'ArrowUp' ? -step : key === 'ArrowDown' ? step : 0;
+    if (nudgeSelection(dx, dy)) return true;
+  }
   if (s.kind === 'slides' && slideKey(key, meta, shift)) return true;
   if (s.kind === 'motion') {
     if (motionKeys.handle?.(key, meta, shift)) return true;
@@ -60,6 +69,7 @@ export function handleKey(key: string, meta: boolean, shift: boolean, _alt = fal
   if (meta) {
     if (k === 'z') shift ? redo() : undo();
     else if (k === 'y') redo();
+    else if (k === 'a') selectAll();
     else if (k === 'c') copySelection();
     else if (k === 'x') cutSelection();
     else if (k === 'v') paste();

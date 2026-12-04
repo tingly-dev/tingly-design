@@ -18,6 +18,9 @@ export const SHORTCUT_IDS = [
   'zoomSelection',
   'zoom',
   'duplicate',
+  'selectAll',
+  'multiSelect',
+  'nudge',
   'group',
   'clipboard',
   'delete',
@@ -72,6 +75,9 @@ export const COMMON_SHORTCUTS: Shortcut[] = [
 const PANE: Shortcut = { id: 'pane', keys: '⌘\\' };
 const SELECTION: Shortcut[] = [
   { id: 'duplicate', keys: '⌘D', top: true },
+  { id: 'selectAll', keys: '⌘A' },
+  { id: 'multiSelect', keys: '⇧ / ⌘ + click, drag on empty' },
+  { id: 'nudge', keys: '← ↑ → ↓ (⇧ 10px)' },
   { id: 'delete', keys: '⌫', top: true },
   { id: 'parent', keys: '⇧↵ / ↵', top: true },
 ];

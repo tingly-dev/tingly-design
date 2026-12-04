@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Multi-select and batch editing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
+</style>
+</helmet>
+<div style="width:2100px;height:1000px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:20px;background:#f7f7f4">
+<div style="display:flex;flex-direction:column;gap:6px"><h2 style="margin:0;font-size:22px">Multi-select and batch editing</h2><div style="font-size:14px;color:#4a4f5a;line-height:1.5;max-width:1500px">Shift or ⌘/Ctrl click adds and toggles; a plain click collapses the set (dragging it moves the whole group). A marquee on empty page space, or ⌘A, takes the unlocked elements of the artboard or page. The right panel says “N selected”, a field that differs says Mixed, and one change rewrites every selected element as one undo step. See .design/multi-select.md.</div></div>
+<div style="display:flex;gap:36px;align-items:flex-start">
+
+<div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;color:#6b7080;max-width:760px">A · The stage: every selected element keeps a box, the primary one has the handles; a marquee selects what it touches, locked elements excluded</div>
+<div style="position:relative;width:760px;height:470px;flex:none;background:#eef0ea;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
+<div style="position:absolute;left:40px;top:40px;width:680px;height:390px;background:#ffffff;border-radius:8px;box-shadow:0 6px 16px rgba(15,23,42,0.08)">
+<div style="position:absolute;left:36px;top:36px;width:170px;height:120px;box-sizing:border-box;background:#ffffff;border:1px solid #e5e5e0;border-radius:12px;padding:14px"><div style="font-size:12px;color:#4a4f5a">Active keys</div><div style="font-size:26px;font-weight:700;margin-top:4px">4 of 10</div></div>
+<div style="position:absolute;left:236px;top:36px;width:170px;height:120px;box-sizing:border-box;background:#ffffff;border:1px solid #e5e5e0;border-radius:12px;padding:14px"><div style="font-size:12px;color:#4a4f5a">Requests today</div><div style="font-size:26px;font-weight:700;margin-top:4px">5,662</div></div>
+<div style="position:absolute;left:436px;top:36px;width:170px;height:120px;box-sizing:border-box;background:#ffffff;border:1px solid #e5e5e0;border-radius:12px;padding:14px"><div style="font-size:12px;color:#4a4f5a">Providers</div><div style="font-size:26px;font-weight:700;margin-top:4px">5 connected</div></div>
+<div style="position:absolute;left:36px;top:196px;width:270px;height:150px;background:#f6f6f7;border:1px dashed #cbd5e1;border-radius:12px"></div>
+<div style="position:absolute;left:436px;top:196px;width:170px;height:120px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px"></div>
+<!-- selection boxes -->
+<div style="position:absolute;left:34px;top:34px;width:174px;height:124px;border:1.5px solid #2563eb;box-sizing:border-box;pointer-events:none"></div>
+<div style="position:absolute;left:234px;top:34px;width:174px;height:124px;border:1px solid #2563eb;box-sizing:border-box;pointer-events:none"></div>
+<div style="position:absolute;left:434px;top:34px;width:174px;height:124px;border:1px solid #2563eb;box-sizing:border-box;pointer-events:none"></div>
+<div style="position:absolute;left:30px;top:30px;width:8px;height:8px;background:#fff;border:1.5px solid #2563eb"></div><div style="position:absolute;left:198px;top:30px;width:8px;height:8px;background:#fff;border:1.5px solid #2563eb"></div><div style="position:absolute;left:30px;top:154px;width:8px;height:8px;background:#fff;border:1.5px solid #2563eb"></div><div style="position:absolute;left:198px;top:154px;width:8px;height:8px;background:#fff;border:1.5px solid #2563eb"></div>
+<div style="position:absolute;left:326px;top:196px;width:120px;height:150px;background:rgba(37,99,235,0.08);border:1px solid #2563eb;pointer-events:none"></div>
+<div style="position:absolute;left:326px;top:356px;font-size:11px;color:#2563eb">marquee · touched, outermost, locked left out</div>
+<div style="position:absolute;left:36px;top:196px;font-size:11px;color:#64748b">“Create key” is locked · not selectable, batch edits skip it</div>
+</div></div></div>
+
+<div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;color:#6b7080;max-width:360px">B · The inspector: one field per shared property, Mixed where values differ</div>
+<div style="position:relative;width:360px;height:470px;flex:none;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:38px;flex:none;display:flex;align-items:center;gap:14px;padding:0 12px;border-bottom:1px solid #eef0f2;font-size:12px"><span style="font-weight:600;border-bottom:2px solid #2563eb;padding:10px 0 8px">Properties</span><span style="color:#94a3b8">Code</span><span style="color:#94a3b8">Theme</span></div>
+<div style="padding:10px 12px;border-bottom:1px solid #eef0f2"><div style="font-size:13px;font-weight:600">3 selected</div><div style="font-size:11px;color:#64748b;line-height:1.4;margin-top:2px">Change a field to apply it to every selected element; a value that differs shows Mixed.</div></div>
+<div style="padding:8px 12px;border-bottom:1px solid #eef0f2;display:flex;gap:4px;color:#475569">
+<span style="width:22px;height:22px;border:1px solid #e2e8f0;border-radius:5px;display:flex;align-items:center;justify-content:center">⇤</span><span style="width:22px;height:22px;border:1px solid #e2e8f0;border-radius:5px;display:flex;align-items:center;justify-content:center">↔</span><span style="width:22px;height:22px;border:1px solid #e2e8f0;border-radius:5px;display:flex;align-items:center;justify-content:center">⇥</span><span style="width:8px"></span><span style="width:22px;height:22px;border:1px solid #e2e8f0;border-radius:5px;display:flex;align-items:center;justify-content:center">⇡</span><span style="width:22px;height:22px;border:1px solid #e2e8f0;border-radius:5px;display:flex;align-items:center;justify-content:center">↕</span><span style="width:22px;height:22px;border:1px solid #e2e8f0;border-radius:5px;display:flex;align-items:center;justify-content:center">⇣</span><span style="width:10px"></span><span style="width:22px;height:22px;border:1px solid #e2e8f0;border-radius:5px;display:flex;align-items:center;justify-content:center">⇹</span><span style="width:22px;height:22px;border:1px solid #e2e8f0;border-radius:5px;display:flex;align-items:center;justify-content:center">⇳</span>
+</div>
+<div style="padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px">
+<div style="font-weight:600;color:#334155">Position</div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:44px;color:#64748b">Position</span><span style="flex:1;height:26px;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;padding:0 7px;color:#94a3b8">Mixed</span><span style="flex:1;height:26px;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;padding:0 7px;color:#94a3b8">Mixed</span></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:44px;color:#64748b">Size</span><span style="flex:1;height:26px;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;padding:0 7px;color:#16181d">170</span><span style="flex:1;height:26px;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;padding:0 7px;color:#16181d">120</span></div>
+<div style="font-weight:600;color:#334155;margin-top:4px">Appearance</div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:44px;color:#64748b">Fill</span><span style="height:26px;flex:1;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;gap:6px;padding:0 7px"><span style="width:14px;height:14px;border-radius:4px;background:#ffffff;border:1px solid #e2e8f0"></span><span style="color:#94a3b8">Mixed</span></span></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:44px;color:#64748b">Opacity</span><span style="flex:1;height:26px;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;padding:0 7px;color:#16181d">1</span></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:44px;color:#64748b">Radius</span><span style="flex:1;height:26px;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;padding:0 7px;color:#94a3b8">Mixed</span></div>
+<div style="font-weight:600;color:#334155;margin-top:4px">Text</div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:44px;color:#64748b">Color</span><span style="height:26px;flex:1;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;gap:6px;padding:0 7px"><span style="width:14px;height:14px;border-radius:4px;background:#16181d"></span><span style="color:#94a3b8">Mixed</span></span></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:44px;color:#64748b">Font size</span><span style="flex:1;height:26px;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;padding:0 7px;color:#16181d">26</span></div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:4px"><span style="width:44px;color:#64748b">Arrange</span><span style="padding:4px 10px;border:1px solid #e2e8f0;border-radius:6px;color:#334155">Hide</span><span style="padding:4px 10px;border:1px solid #e2e8f0;border-radius:6px;color:#334155">Lock</span></div>
+</div>
+</div></div>
+
+<div style="width:400px;flex:none;display:flex;flex-direction:column;gap:14px;margin-top:22px">
+<div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">A set plus a primary</b><br>selected holds the whole set; selection is the last clicked member. A single selection is a set of one, and older code that sets selection alone collapses the set to it.</div></div>
+<div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Drag keeps the group, click collapses</b><br>A pointer-down on a selected element starts a group move; only real movement suppresses the click. A plain click then collapses to that element, as Figma does.</div></div>
+<div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Marquee and ⌘A</b><br>A marquee takes what it touches (outermost only); ⌘A takes the current artboard, or every visible artboard on the page when none is selected. Both skip locked elements.</div></div>
+<div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">4</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Measured by the page, written once</b><br>The stage measures each element and answers with declarations; a flow child that moves becomes absolute with its box. Alignment and distribution work within each artboard.</div></div>
+<div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">5</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">One action, one Undo</b><br>Group move, nudge, copy, delete, paste and every batch field share one undo group across files, so ⌘Z steps the whole action back at once.</div></div>
+<div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">6</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Where it applies</b><br>Canvas, slides and the motion stage share the model and the commands. Docs, design systems and dashboards have no element stage; group scaling, group crop and landing a whole group across artboards stay open.</div></div>
+<div style="padding:12px;border-radius:10px;background:#fff4d6;font-size:13px;line-height:1.5;color:#5c4a12"><b>Open</b><br>Multi-select scaling, group crop, marquee between artboards on the canvas background, Shift+Arrow selection in the layer tree, and slide-strip / doc-tab multi-select.</div>
+</div>
+</div>
+</div>
+</x-dc>
+</body>
+</html>

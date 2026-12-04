@@ -1,19 +1,43 @@
 {
   "项目级搜索": {
-    "design": ["search"],
-    "slides": ["search"],
-    "design-system": ["search"],
-    "dashboard": ["search"],
-    "docs": ["search"],
-    "motion": ["search"]
+    "design": [
+      "search"
+    ],
+    "slides": [
+      "search"
+    ],
+    "design-system": [
+      "search"
+    ],
+    "dashboard": [
+      "search"
+    ],
+    "docs": [
+      "search"
+    ],
+    "motion": [
+      "search"
+    ]
   },
   "命令面板": {
-    "design": ["palette"],
-    "slides": ["palette"],
-    "design-system": ["palette"],
-    "dashboard": ["palette"],
-    "docs": ["palette"],
-    "motion": ["palette"]
+    "design": [
+      "palette"
+    ],
+    "slides": [
+      "palette"
+    ],
+    "design-system": [
+      "palette"
+    ],
+    "dashboard": [
+      "palette"
+    ],
+    "docs": [
+      "palette"
+    ],
+    "motion": [
+      "palette"
+    ]
   },
   "快速 AI": {
     "design": [
@@ -889,5 +913,12 @@
     "slides": [
       "slide_layouts"
     ]
+  },
+  "多选与批量编辑": {
+    "design": [
+      "multi_select"
+    ],
+    "slides": "共用 runtime 与 selection 模块；e2e 只在画布上跑",
+    "motion": "共用 runtime 与 selection 模块；e2e 只在画布上跑"
   }
 }

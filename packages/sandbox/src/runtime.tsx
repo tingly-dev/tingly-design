@@ -32,6 +32,7 @@ import {
   type MotionStageInfo,
   type ReviewPin,
   type RuntimePointer,
+  type StyleSet,
   type ToRuntime,
 } from '@dc/core';
 import { BUILD_CSS, showSteps } from './slide';
@@ -53,6 +54,8 @@ interface State {
   props: Record<string, unknown>;
   mode: Mode;
   selected: number | null;
+  /** every selected element in this file; `selected` is the primary member */
+  selection: number[];
   hover: number | null;
   editing: HTMLElement | null;
   pending: Extract<ToRuntime, { dc: 'render' }> | null;
@@ -74,6 +77,7 @@ const current: State = {
   props: {},
   mode: 'edit',
   selected: null,
+  selection: [],
   hover: null,
   editing: null,
   pending: null,
@@ -204,7 +208,7 @@ function showTime() {
   const m = current.motion;
   if (!m || !sceneAnim) return;
   const rest = new Set<Element>(
-    m.landed ? sceneEls : current.mode === 'edit' && current.selected !== null ? instances(current.selected) : [],
+    m.landed ? sceneEls : current.mode === 'edit' && current.selection.length ? current.selection.flatMap((t) => instances(t)) : [],
   );
   sceneAnim.setTime(m.t, rest);
   for (const { el, from, to } of sceneVisible) {
@@ -259,6 +263,150 @@ function rectOf(el: Element): DOMRect | null {
 
 const instances = (tid: number) => Array.from(document.querySelectorAll(`[data-dc-tid="${tid}"]`));
 
+/** A marquee drawn on empty stage space (viewport px), released to select what it touches. */
+let marquee: { x0: number; y0: number; x1: number; y1: number; startX: number; startY: number; shift: boolean; meta: boolean; moved: boolean } | null = null;
+
+/** One element in a batch move: its box when the gesture started and the parent the new left/top are measured from. */
+interface MoveEntry {
+  tid: number;
+  el: HTMLElement;
+  parent: HTMLElement;
+  rect: DOMRect;
+  abs: boolean;
+  saved: { transform: string; transition: string };
+}
+
+/** Dragging a whole selection (with Alt: a copy of it). */
+let groupDrag: { entries: MoveEntry[]; start: { x: number; y: number }; dx: number; dy: number; copy: boolean; active: boolean; pointerId: number } | null = null;
+
+function entryOf(tid: number): MoveEntry | null {
+  const el = instances(tid)[0] as HTMLElement | undefined;
+  const parent = el?.parentElement?.closest('[data-dc-tid]') as HTMLElement | null;
+  if (!el || !parent || isLocked(el)) return null;
+  return { tid, el, parent, rect: el.getBoundingClientRect(), abs: getComputedStyle(el).position === 'absolute', saved: { transform: el.style.transform, transition: el.style.transition } };
+}
+
+/** The declarations that put an element's box at a viewport point, keeping its visual width; a flow child becomes absolute. */
+function outSet(e: MoveEntry, targetLeft: number, targetTop: number): StyleSet | null {
+  const pr = e.parent.getBoundingClientRect();
+  const set: Record<string, string> = {
+    left: `${Math.round(targetLeft - pr.left - e.parent.clientLeft + e.parent.scrollLeft)}px`,
+    top: `${Math.round(targetTop - pr.top - e.parent.clientTop + e.parent.scrollTop)}px`,
+  };
+  const parentSet: Record<string, string> = {};
+  if (!e.abs) {
+    Object.assign(set, { position: 'absolute', width: `${Math.round(e.rect.width)}px`, margin: '0' });
+    if (getComputedStyle(e.parent).position === 'static') parentSet.position = 'relative';
+    // keep the parent from collapsing now that the element left the flow
+    const doc = docFor(current.source);
+    const srcParent = doc.elements[e.tid]?.parent;
+    const ps = srcParent?.attrs.find((a) => a.name === 'style')?.value ?? '';
+    if (srcParent?.parent && !/(^|;)\s*height\s*:/.test(ps)) parentSet.height = `${Math.round(pr.height)}px`;
+  }
+  const parentTid = Number(e.parent.getAttribute('data-dc-tid'));
+  return { tid: e.tid, set, parentTid: Number.isFinite(parentTid) ? parentTid : null, parentSet };
+}
+
+function moveSets(tids: number[], dx: number, dy: number): StyleSet[] {
+  const out: StyleSet[] = [];
+  for (const tid of tids) {
+    const e = entryOf(tid);
+    if (!e) continue;
+    const s = outSet(e, e.rect.left + dx, e.rect.top + dy);
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+/** Set a batch's position and size. `x`/`y` are the element's left/top in its own parent, as the panel shows them. */
+function placeSets(tids: number[], x?: number, y?: number, w?: number, h?: number): StyleSet[] {
+  const out: StyleSet[] = [];
+  for (const tid of tids) {
+    const e = entryOf(tid);
+    if (!e) continue;
+    let s: StyleSet | null;
+    if (x !== undefined || y !== undefined) {
+      const pr = e.parent.getBoundingClientRect();
+      const baseLeft = pr.left + e.parent.clientLeft - e.parent.scrollLeft;
+      const baseTop = pr.top + e.parent.clientTop - e.parent.scrollTop;
+      s = outSet(e, x !== undefined ? baseLeft + x : e.rect.left, y !== undefined ? baseTop + y : e.rect.top);
+    } else s = { tid, set: {}, parentTid: null, parentSet: {} };
+    if (!s) continue;
+    if (w !== undefined) s.set.width = `${Math.round(w)}px`;
+    if (h !== undefined) s.set.height = `${Math.round(h)}px`;
+    if (Object.keys(s.set).length) out.push(s);
+  }
+  return out;
+}
+
+function alignSets(tids: number[], axis: 'x' | 'y', where: 'start' | 'center' | 'end'): StyleSet[] {
+  const es = tids.map(entryOf).filter((e): e is MoveEntry => !!e);
+  if (es.length < 2) return [];
+  const lo = (e: MoveEntry) => (axis === 'x' ? e.rect.left : e.rect.top);
+  const hi = (e: MoveEntry) => (axis === 'x' ? e.rect.right : e.rect.bottom);
+  let min = Infinity;
+  let max = -Infinity;
+  for (const e of es) {
+    min = Math.min(min, lo(e));
+    max = Math.max(max, hi(e));
+  }
+  const out: StyleSet[] = [];
+  for (const e of es) {
+    const delta = where === 'start' ? min - lo(e) : where === 'end' ? max - hi(e) : (min + max) / 2 - (lo(e) + hi(e)) / 2;
+    const s = outSet(e, e.rect.left + (axis === 'x' ? delta : 0), e.rect.top + (axis === 'y' ? delta : 0));
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+function distributeSets(tids: number[], axis: 'x' | 'y'): StyleSet[] {
+  const es = tids.map(entryOf).filter((e): e is MoveEntry => !!e);
+  if (es.length < 3) return [];
+  const centre = (e: MoveEntry) => (axis === 'x' ? e.rect.left + e.rect.width / 2 : e.rect.top + e.rect.height / 2);
+  const sorted = [...es].sort((a, b) => centre(a) - centre(b));
+  const first = centre(sorted[0]);
+  const last = centre(sorted[sorted.length - 1]);
+  const gap = (last - first) / (sorted.length - 1);
+  const out: StyleSet[] = [];
+  for (let i = 1; i < sorted.length - 1; i++) {
+    const e = sorted[i];
+    const delta = first + gap * i - centre(e);
+    const s = outSet(e, e.rect.left + (axis === 'x' ? delta : 0), e.rect.top + (axis === 'y' ? delta : 0));
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+/** What a marquee released at these viewport points touched: outermost elements only, locked ones left out. */
+function marqueeHits(x0: number, y0: number, x1: number, y1: number): number[] {
+  const root = rootElement(docFor(current.source));
+  const rootTid = root?.tid ?? null;
+  const hit = new Set<HTMLElement>();
+  for (const el of Array.from(mount.querySelectorAll('[data-dc-tid]')) as HTMLElement[]) {
+    const tid = Number(el.getAttribute('data-dc-tid'));
+    if (tid === rootTid || el.closest(`[${LOCK_ATTR}]`) || el.hasAttribute('data-dc-off')) continue;
+    const r = rectOf(el);
+    if (!r || (!r.width && !r.height)) continue;
+    // touched (Figma's rule): any overlap counts
+    if (r.right < x0 || r.left > x1 || r.bottom < y0 || r.top > y1) continue;
+    hit.add(el);
+  }
+  const tids = new Set<number>();
+  for (const el of hit) {
+    let anc = el.parentElement?.closest('[data-dc-tid]') as HTMLElement | null;
+    let nested = false;
+    while (anc) {
+      if (hit.has(anc)) {
+        nested = true;
+        break;
+      }
+      anc = (anc.parentElement?.closest('[data-dc-tid]') as HTMLElement | null | undefined) ?? null;
+    }
+    if (!nested) tids.add(Number(el.getAttribute('data-dc-tid')));
+  }
+  return [...tids];
+}
+
 function box(r: { left: number; top: number; width: number; height: number }, css: string): string {
   return `<div style="position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;box-sizing:border-box;${css}"></div>`;
 }
@@ -293,22 +441,27 @@ function drawBoxes() {
         if (r) out.push(box(r, `border:1px solid ${BLUE}`));
       }
     }
-    if (!review.on && current.selected !== null) {
-      const els = instances(current.selected);
-      for (const el of els) {
-        const r = rectOf(el);
-        if (!r) continue;
-        out.push(box(r, `border:1.5px solid ${BLUE}`));
-        if (els.length === 1 && !drag?.active) {
-          const can = resizable(current.selected);
-          if (can && !resize) spots = handleSpots(r);
-          const corners = can ? handleSpots(r) : isLocked(els[0]) ? [] : handleSpots(r).filter((h) => h.at.length === 2);
-          for (const { x, y } of corners) {
-            out.push(box({ left: x - 3.5, top: y - 3.5, width: 7, height: 7 }, `background:#fff;border:1.5px solid ${BLUE}`));
-          }
+    if (!review.on && current.selection.length) {
+      // a box round every selected element; the primary one is stronger and, alone, carries the resize handles
+      const primary = current.selected;
+      for (const tid of current.selection) {
+        const els = instances(tid);
+        for (const el of els) {
+          const r = rectOf(el);
+          if (!r) continue;
+          out.push(box(r, `border:${tid === primary ? 1.5 : 1}px solid ${BLUE}`));
+        }
+        if (tid !== primary || current.selection.length > 1 || drag?.active || groupDrag?.active) continue;
+        if (els.length !== 1) continue;
+        const can = resizable(tid);
+        if (can && !resize) spots = handleSpots(rectOf(els[0]) ?? new DOMRect());
+        const corners = can ? handleSpots(rectOf(els[0]) ?? new DOMRect()) : isLocked(els[0]) ? [] : handleSpots(rectOf(els[0]) ?? new DOMRect()).filter((h) => h.at.length === 2);
+        for (const { x, y } of corners) {
+          out.push(box({ left: x - 3.5, top: y - 3.5, width: 7, height: 7 }, `background:#fff;border:1.5px solid ${BLUE}`));
         }
       }
     }
+    if (marquee) out.push(box({ left: marquee.x0, top: marquee.y0, width: marquee.x1 - marquee.x0, height: marquee.y1 - marquee.y0 }, `border:1px solid ${BLUE};background:rgba(47,111,237,0.08)`));
     if (review.on) out.push(...drawPins());
     if (indicator) out.push(box({ left: indicator.x, top: indicator.y, width: indicator.w, height: indicator.h }, `background:${BLUE};border-radius:1px`));
     if (resize?.active) {
@@ -1002,10 +1155,101 @@ function endResize(cancel = false) {
   setTimeout(restore, 1500);
 }
 
+// ------------------------------------------------------- marquee, group drag
+
+/** A marquee starts on empty stage space; a plain click there still selects the board (the click fires when it did not move). */
+function startMarquee(e: PointerEvent) {
+  marquee = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, startX: e.clientX, startY: e.clientY, shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, moved: false };
+}
+
+function moveMarquee(e: PointerEvent) {
+  const m = marquee;
+  if (!m) return;
+  if (!m.moved && Math.hypot(e.clientX - m.startX, e.clientY - m.startY) < 4) return;
+  m.moved = true;
+  m.x0 = Math.min(m.startX, e.clientX);
+  m.y0 = Math.min(m.startY, e.clientY);
+  m.x1 = Math.max(m.startX, e.clientX);
+  m.y1 = Math.max(m.startY, e.clientY);
+}
+
+function endMarquee(e: PointerEvent, cancel = false) {
+  const m = marquee;
+  marquee = null;
+  if (!m || cancel || !m.moved) return;
+  suppressClick = true;
+  const x0 = Math.min(m.startX, e.clientX);
+  const y0 = Math.min(m.startY, e.clientY);
+  const x1 = Math.max(m.startX, e.clientX);
+  const y1 = Math.max(m.startY, e.clientY);
+  post({ dc: 'marquee', tids: marqueeHits(x0, y0, x1, y1), shift: m.shift, meta: m.meta });
+}
+
+function startGroupDrag(e: PointerEvent) {
+  const entries: MoveEntry[] = [];
+  for (const tid of current.selection) {
+    if (!draggable(tid)) continue;
+    const en = entryOf(tid);
+    if (en) entries.push(en);
+  }
+  if (!entries.length) return;
+  // no pointer capture yet: until the pointer really moves this may be a plain or modified click,
+  // and capturing here would retarget that click to the first selected element
+  groupDrag = { entries, start: { x: e.clientX, y: e.clientY }, dx: 0, dy: 0, copy: e.altKey, active: false, pointerId: e.pointerId };
+}
+
+function moveGroupDrag(e: PointerEvent) {
+  const g = groupDrag;
+  if (!g) return;
+  const dx = e.clientX - g.start.x;
+  const dy = e.clientY - g.start.y;
+  if (!g.active && Math.hypot(dx, dy) < 4) return;
+  if (!g.active) {
+    g.active = true;
+    // a real drag: the pointer keeps reporting past the artboard's edge
+    try {
+      g.entries[0].el.setPointerCapture(g.pointerId);
+    } catch {
+      // no capture (an old browser): the drag simply stops at the artboard's edge
+    }
+  }
+  g.dx = dx;
+  g.dy = dy;
+  for (const en of g.entries) {
+    en.el.style.transition = 'none';
+    en.el.style.transform = `${en.saved.transform} translate(${dx}px, ${dy}px)`.trim();
+  }
+}
+
+function endGroupDrag(e: PointerEvent, cancel = false) {
+  const g = groupDrag;
+  groupDrag = null;
+  if (!g) return;
+  if (g.active) {
+    try {
+      g.entries[0].el.releasePointerCapture(g.pointerId);
+    } catch {
+      // capture was never taken
+    }
+  }
+  for (const en of g.entries) {
+    en.el.style.transform = en.saved.transform;
+    en.el.style.transition = en.saved.transition;
+  }
+  if (!g.active || cancel) return;
+  suppressClick = true;
+  const dx = e.clientX - g.start.x;
+  const dy = e.clientY - g.start.y;
+  const sets = g.entries.map((en) => outSet(en, en.rect.left + dx, en.rect.top + dy)).filter((s): s is StyleSet => !!s);
+  if (!sets.length) return;
+  if (g.copy) post({ dc: 'duplicateMoved', sets });
+  else post({ dc: 'styleSets', sets });
+}
+
 document.addEventListener(
   'mousemove',
   (e) => {
-    if (!editing() || drag || resize) return;
+    if (!editing() || drag || resize || groupDrag || marquee) return;
     const at = spotAt(e.clientX, e.clientY);
     document.documentElement.style.cursor = at ? CURSORS[at] : '';
   },
@@ -1022,16 +1266,29 @@ document.addEventListener(
     if (e.button !== 0) return;
     const at = spotAt(e.clientX, e.clientY);
     if (at && current.selected !== null) return startResize(current.selected, at, e);
-    // grabbing anything inside the selected element drags the selected element
-    const sel = current.selected;
-    const selEl = sel === null ? null : instances(sel)[0];
-    if (sel !== null && selEl?.contains(e.target as Node) && draggable(sel)) startDrag(sel, e);
+    const root = rootElement(docFor(current.source));
+    const tid = tidOf(e.target);
+    // empty stage space: a marquee (a plain click there still picks the board)
+    if (tid === null || (root && tid === root.tid)) return startMarquee(e);
+    // grabbing any selected element drags the whole selection; Alt drags a copy of it
+    const inside = current.selection.find((s) => {
+      const el = instances(s)[0];
+      return !!el && el.contains(e.target as Node);
+    });
+    if (inside === undefined) return;
+    if (e.altKey || current.selection.length > 1) return startGroupDrag(e);
+    if (draggable(inside)) startDrag(inside, e);
   },
   true,
 );
-document.addEventListener('pointermove', (e) => (resize ? moveResize(e) : drag && moveDrag(e)), true);
-document.addEventListener('pointerup', (e) => (resize ? endResize() : drag && endDrag(e)), true);
-window.addEventListener('blur', () => (resize ? endResize(true) : drag && endDrag(new PointerEvent('pointerup'), true)));
+document.addEventListener('pointermove', (e) => (resize ? moveResize(e) : drag ? moveDrag(e) : groupDrag ? moveGroupDrag(e) : marquee ? moveMarquee(e) : undefined), true);
+document.addEventListener('pointerup', (e) => (resize ? endResize() : drag ? endDrag(e) : groupDrag ? endGroupDrag(e) : marquee ? endMarquee(e) : undefined), true);
+window.addEventListener('blur', () => {
+  if (resize) endResize(true);
+  else if (drag) endDrag(new PointerEvent('pointerup'), true);
+  else if (groupDrag) endGroupDrag(new PointerEvent('pointerup'), true);
+  else if (marquee) endMarquee(new PointerEvent('pointerup'), true);
+});
 
 for (const type of ['mousedown', 'mouseup', 'submit', 'auxclick']) {
   document.addEventListener(
@@ -1056,8 +1313,10 @@ document.addEventListener(
       }
       const tid = tidOf(e.target);
       current.selected = tid;
+      // a plain click is a selection of one right away; with a modifier the editor answers with the new set
+      if (!e.shiftKey && !e.metaKey && !e.ctrlKey) current.selection = tid === null ? [] : [tid];
       showTime();
-      post({ dc: 'select', tid, shift: e.shiftKey, x: e.clientX, y: e.clientY });
+      post({ dc: 'select', tid, shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, x: e.clientX, y: e.clientY });
       return;
     }
     // play mode: links between artboards
@@ -1093,7 +1352,7 @@ document.addEventListener(
     if (tid !== current.selected) {
       current.selected = tid;
       showTime();
-      post({ dc: 'select', tid, shift: false, x: e.clientX, y: e.clientY });
+      post({ dc: 'select', tid, shift: false, meta: false, x: e.clientX, y: e.clientY });
     }
     post({ dc: 'contextmenu', tid, x: e.clientX, y: e.clientY });
   },
@@ -1170,8 +1429,9 @@ document.addEventListener(
     const src = doc.elements[tid];
     if (!src || !editFields(doc, src).length) return void post({ dc: 'noedit', tid, why: 'nothing' });
     current.selected = tid;
+    current.selection = [tid];
     showTime();
-    post({ dc: 'select', tid, shift: false, x: e.clientX, y: e.clientY });
+    post({ dc: 'select', tid, shift: false, meta: false, x: e.clientX, y: e.clientY });
     const r = rectOf(el);
     post({ dc: 'expand', tid, rect: r ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: e.clientX, y: e.clientY, w: 0, h: 0 }, near: textUnder(e.clientX, e.clientY) });
   },
@@ -1334,12 +1594,13 @@ function onMessage(m: ToRuntime) {
       (m.base ?? '') !== current.base ||
       drawn(motion) !== drawn(current.motion);
     if (m.mode !== current.mode || m.source !== current.source) current.step = 0;
-    Object.assign(current, { file: m.file, source: m.source, files: m.files, props: m.props, mode: m.mode, selected: m.selected, slide, base: m.base ?? '', motion });
+    Object.assign(current, { file: m.file, source: m.source, files: m.files, props: m.props, mode: m.mode, selected: m.selected, selection: m.selection ?? (m.selected != null ? [m.selected] : []), slide, base: m.base ?? '', motion });
     document.documentElement.dataset.mode = m.mode;
     if (changed) render();
     else showTime();
   } else if (m.dc === 'select') {
     current.selected = m.tid;
+    current.selection = m.selection ?? (m.tid != null ? [m.tid] : []);
     showTime();
     inspect();
   } else if (m.dc === 'seek') {
@@ -1357,6 +1618,14 @@ function onMessage(m: ToRuntime) {
     pointers.unit = m.unit;
   } else if (m.dc === 'scaleMode') {
     scaleMode = m.on;
+  } else if (m.dc === 'moveSel') {
+    post({ dc: 'styleSets', group: m.group, sets: moveSets(m.tids, m.dx, m.dy) });
+  } else if (m.dc === 'place') {
+    post({ dc: 'styleSets', group: m.group, sets: placeSets(m.tids, m.x, m.y, m.w, m.h) });
+  } else if (m.dc === 'align') {
+    post({ dc: 'styleSets', group: m.group, sets: alignSets(m.tids, m.axis, m.where) });
+  } else if (m.dc === 'distribute') {
+    post({ dc: 'styleSets', group: m.group, sets: distributeSets(m.tids, m.axis) });
   } else if (m.dc === 'mode') {
     current.mode = m.mode;
     document.documentElement.dataset.mode = m.mode;

@@ -7,6 +7,7 @@ import { display, parsed, useCanvas, useStore } from '../../store';
 import { Close } from '../icons';
 import { CodeTab } from './CodeTab';
 import { ElementProps } from './ElementProps';
+import { MultiProps } from './MultiProps';
 import { BoardEmbedProps, isBoardEmbedEl, isLinkedImgEl } from './BoardEmbedProps';
 import { LinkedPanel } from './LinkedPanel';
 import { LayerTree } from './LayerTree';
@@ -56,8 +57,11 @@ function Inspector() {
   const handle = el ? (attr(el, 'id') ? `#${attr(el, 'id')}` : `#dc${el.tid}`) : undefined;
 
   let body: React.ReactElement;
+  const multi = useStore((s) => s.selected.length > 1 && s.selected.some((x) => x.kind === 'el'));
   // the theme is the whole work's, not the selection's: it shows whatever is selected
-  if (tab === 'theme' && (slides || isCanvas)) {
+  if (multi && tab === 'props') {
+    body = <MultiProps />;
+  } else if (tab === 'theme' && (slides || isCanvas)) {
     body = <ThemeTab />;
   } else if (motion) {
     if (file && tab === 'code') {
