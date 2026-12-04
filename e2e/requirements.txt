@@ -2,3 +2,5 @@
 # headless shell the suites are written against; a Chromium change can alter how keys
 # reach a zoomed artboard frame. 1.61 is the first release with ubuntu 26.04 support.
 playwright==1.61.0
+# canvas_scale compares two renders of the same card (a 2x scale against a hand-doubled board)
+Pillow>=10
