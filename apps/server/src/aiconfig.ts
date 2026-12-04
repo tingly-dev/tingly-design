@@ -15,6 +15,8 @@ const FILE = CONFIG_FILE;
 const env = (): AiEnv => ({
   baseUrl: process.env.ANTHROPIC_BASE_URL,
   key: process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY,
+  claudeBaseUrl: process.env.DC_CLAUDE_BASE_URL,
+  claudeKey: process.env.DC_CLAUDE_API_KEY || process.env.DC_CLAUDE_AUTH_TOKEN,
   fastModel: process.env.DC_FAST_MODEL,
   claudeModel: process.env.DC_DELEGATE_MODEL,
   claudeCommand: process.env.DC_CLAUDE_COMMAND || process.env.DC_CLAUDE_BIN,
@@ -68,17 +70,31 @@ const hostKey = (): string => (env().key ?? '').trim();
 const secret = (field: KeyField, draft?: AiSaved): string => (draft ? draft[field] || keptKey(field, draft) : saved?.[field]) || '';
 const fastKeyOf = (draft?: AiSaved): string => hostKey() || secret('fastKey', draft);
 
+/** Write the file (the keys are in it: only the owner reads it) and make the next request read the new settings. */
+async function persist(next: AiSaved): Promise<void> {
+  saved = next;
+  await mkdir(dirname(FILE), { recursive: true });
+  const tmp = `${FILE}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
+  await rename(tmp, FILE);
+  client = null;
+}
+
 /** `reset` forgets every saved value, tokens too; otherwise a token the save does not carry is kept (the dialog never reads one back). */
 export async function saveAi(next: AiSaved, opts: { reset?: boolean; keyFrom?: KeyFrom } = {}): Promise<void> {
   const clean = sanitizeSaved(withKeyFrom(next, opts.keyFrom));
   if (!opts.reset) for (const f of KEY_FIELDS) if (!clean[f] && keptKey(f, clean)) clean[f] = keptKey(f, clean);
-  saved = clean;
-  await mkdir(dirname(FILE), { recursive: true });
-  // the keys are in it: only the owner reads it
-  const tmp = `${FILE}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify(clean, null, 2) + '\n', { mode: 0o600 });
-  await rename(tmp, FILE);
-  client = null;
+  await persist(clean);
+}
+
+/** The fields the Claude Code card owns; "Restore default" forgets them so the host's environment (or the resolved default) applies again. */
+const CLAUDE_FIELDS = ['claudeMode', 'claudeBaseUrl', 'claudeKey', 'claudeBoxKey', 'claudeBoxModel', 'claudeProfile', 'claudeModel'] as const;
+
+/** Forget the Claude Code connection and let it resolve again: the command, which belongs to this machine, stays. */
+export async function resetClaude(): Promise<void> {
+  const next: AiSaved = { ...saved };
+  for (const f of CLAUDE_FIELDS) delete next[f];
+  await persist(next);
 }
 
 /** Where image requests go (an OpenAI-compatible base URL), with which key and model; null while image generation is off. */
@@ -106,6 +122,9 @@ export function fastClient(draft?: AiSaved): Anthropic | null {
   return sdk;
 }
 
+/** The key a host gave for Claude Code itself (`DC_CLAUDE_API_KEY` / `DC_CLAUDE_AUTH_TOKEN`). */
+const claudeEnvKey = (): string => (process.env.DC_CLAUDE_API_KEY || process.env.DC_CLAUDE_AUTH_TOKEN || '').trim();
+
 /** What `claude` is started with, by the tab chosen: its own sign-in leaves the environment alone, the others point it at an address with a key. */
 export function claudeLaunch(): { env: Record<string, string>; unset: string[]; model: string } {
   const c = aiResolved().claude;
@@ -115,7 +134,13 @@ export function claudeLaunch(): { env: Record<string, string>; unset: string[]; 
   if (c.mode.value === 'local') return { env: {}, unset: ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'], model };
   const out: Record<string, string> = {};
   if (c.launchUrl) out.ANTHROPIC_BASE_URL = c.launchUrl;
-  const key = c.mode.value === 'box' ? secret('claudeBoxKey') : c.custom.key.source === 'env' ? '' : secret('claudeKey');
+  const key =
+    c.mode.value === 'box'
+      ? secret('claudeBoxKey') || (c.box.key.source === 'env' ? hostKey() : '')
+      : c.custom.key.source === 'env'
+        ? // a key Claude Code only has under its own name still has to reach it as the token Claude Code reads
+          claudeEnvKey()
+        : secret('claudeKey');
   // the default endpoint takes an API key; a gateway takes the token header. A host's own variables are already in the environment.
   if (key) out[c.launchUrl ? 'ANTHROPIC_AUTH_TOKEN' : 'ANTHROPIC_API_KEY'] = key;
   // what the tab does not set is not left to the environment either: its own token, not a host's key meant for another address

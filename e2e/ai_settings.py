@@ -59,6 +59,9 @@ async def main():
         await expect(claude.locator('input')).to_have_count(1)  # only the claude command's own field
         await expect(claude.locator('[data-claude-command] input')).to_have_count(1)
         await expect(claude.locator('[data-mode=box]')).to_contain_text('suggested')
+        # with nothing saved and no host gateway, the endpoint is the local sign-in, and there is nothing to restore
+        await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('Local sign-in')
+        await expect(claude.locator('[data-claude-reset]')).to_have_count(0)
         # fast AI: Tingly Box fills its address; Box is not running here, and the card says so
         await fast.locator('[data-preset=tingly-box]').click()
         await expect(fast.locator('[data-address]')).to_have_text('http://localhost:12580/tingly/anthropic')
@@ -73,6 +76,10 @@ async def main():
         await claude.get_by_label('Profile').fill('a b')
         await expect(dlg.get_by_role('button', name='Save')).to_be_disabled()
         await claude.get_by_label('Profile').fill('p1')
+        # the endpoint row says what claude will be given, and that nothing is saved here yet
+        await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('claude_code:p1')
+        await expect(claude.locator('[data-endpoint-source-label]')).to_have_text('Default')
+        await expect(claude.locator('[data-claude-reset]')).to_have_count(0)
         # the other Box cards can take that token instead of asking for it again (a copy made when saved)
         await fast.locator('[data-reuse]').click()
         await expect(fast.locator('[data-reused]')).to_contain_text('Claude Code')
@@ -88,6 +95,21 @@ async def main():
         await expect(dlg).to_be_visible()
         # a custom address (the mock) and a key for fast AI, then a test through it; nothing in the other cards moves
         await expect(claude.locator('[data-mode=box]')).to_have_attribute('aria-pressed', 'true')
+        # a saved choice is shown as saved, and Restore default is offered
+        await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('claude_code:p1')
+        await expect(claude.locator('[data-endpoint-source-label]')).to_have_text('Saved here')
+        await expect(claude.locator('[data-claude-reset]')).to_be_visible()
+        # a custom Claude Code address: a bad one is refused, a live one is reachable through one GET, and no completion is spent
+        await claude.locator('[data-mode=custom]').click()
+        await claude.get_by_label('Claude Code Address').fill('ftp://nope')
+        await expect(dlg.get_by_role('button', name='Save')).to_be_disabled()
+        await claude.get_by_label('Claude Code Address').fill(MOCK)
+        await expect(claude.locator('[data-claude-endpoint]')).to_contain_text(MOCK)
+        await claude.locator('[data-endpoint-test]').click()
+        await expect(claude.locator('[data-claude-test=ok]')).to_contain_text('Reached', timeout=10000)
+        await shot(pg, '2-claude-endpoint-tested.png')
+        await claude.locator('[data-mode=box]').click()
+        await expect(claude.locator('[data-claude-address]')).to_have_text('http://localhost:12580/tingly/claude_code:p1')
         await fast.locator('[data-preset=custom]').click()
         await fast.locator('input[placeholder="https://"]').fill('ftp://nope')
         await expect(fast.locator('.status.bad').first).to_contain_text('http://')
@@ -120,6 +142,18 @@ async def main():
         await expect(pg.locator('[role=dialog]')).to_have_count(0)
         cfg = json.load(urllib.request.urlopen(BASE + '/api/ai-config'))
         check(cfg['fast']['key']['set'] is False, 'a saved key is not sent to another address')
+        # Restore default forgets the saved Claude Code connection; without a host gateway it is the local sign-in again
+        await pg.locator('button[aria-label="AI model settings"]').click()
+        await expect(dlg).to_be_visible()
+        await expect(claude.locator('[data-claude-reset]')).to_be_visible()
+        await claude.locator('[data-claude-reset]').click()
+        await expect(claude.locator('[data-mode=local]')).to_have_attribute('aria-pressed', 'true')
+        await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('Local sign-in')
+        await expect(claude.locator('[data-claude-reset]')).to_have_count(0)
+        cfg = json.load(urllib.request.urlopen(BASE + '/api/ai-config'))
+        check(cfg['claude']['mode'] == {'value': 'local', 'source': 'default'} and cfg['claude']['launchUrl'] == '', 'Restore default forgets the saved Claude Code connection')
+        check(cfg['claude']['box']['key']['set'] is False, 'Restore default forgets the saved Box token')
+        await shot(pg, '4-claude-restored.png')
         await pg.keyboard.press('Escape')
         check(not errs, f'no page errors {errs}')
         await b.close()

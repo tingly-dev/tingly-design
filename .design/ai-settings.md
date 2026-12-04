@@ -42,7 +42,8 @@
 
 逐项比较，不是整体：宿主只设了网关地址和令牌，模型名仍可以在界面里选。环境变量的含义没有变，所以宿主和现有的 e2e 都不用改：
 
-- `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` 是宿主的网关：快速 AI 的地址和密钥，也是 Claude Code「自定义地址」标签的地址和密钥。宿主设了地址，Claude Code 就固定在这个标签上（标签不再显示），按宿主给的原样启动。
+- `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` 是宿主的网关：快速 AI 的地址和密钥；也是 Claude Code 在没有显式选择时的网关——当它就是 Tingly Box 时，Claude Code 默认走 Box 的 `claude_code` 路由而不是这个字面地址（[claude-endpoint.md](./claude-endpoint.md)）。Claude Code 的 endpoint 是唯一一个**显式保存压过环境变量**的连接：人明确选过，就照人选的来；另外两张卡仍是环境变量优先。
+- `DC_CLAUDE_BASE_URL` / `DC_CLAUDE_API_KEY` 是只给 Claude Code 的 endpoint 和密钥，优先于共用网关、低于显式保存的选择。
 - `DC_FAST_MODEL` 是快速 AI 的模型；`DC_DELEGATE_MODEL` 是 Claude Code 的模型，对每个标签都生效（本地登录也会带上）。
 - `DC_CLAUDE_COMMAND`（或别名 `DC_CLAUDE_BIN`）是 `claude` 命令本身（路径或 PATH 上的名字），对每个标签都生效；界面里同一栏存的值（`claudeCommand`）排在它后面。
 - `DC_IMAGE_*` 见 [image-generation.md](./image-generation.md)。
@@ -51,7 +52,9 @@
 
 **`claude` 命令在哪。** 三个标签最后都要起 `claude`，所以命令不属于哪个标签，而是 Claude Code 这张卡底部的一栏（`claudeCommand`，路径或名字）。留空时依次在服务器 PATH（Windows 按 `PATHEXT`，因此 npm 装的 `claude.cmd` 也能找到）和安装器的常见目录里找；显式填了就以它为准，但它失效时回退自动检测，并在状态行说明“保存的值不再响应、正在用哪个”，不覆盖保存值。桌面应用、服务里起的服务器常常没有 shell 的 PATH，所以自动检测把常见目录也算进去；猜到的版本是否正确由人从显示出的完整路径和版本判断。这一栏边填边试（`POST /api/ai-config/claude-command` 跑一次 `--version`，回路径和版本），旁边有 **Test** 按钮，没保存也看得到结果；没找到时给出安装文档链接和 `where` / `which` 的查法。卡头在任何标签下都按它说“没有 claude 命令”。找到过的命令在设置不变时不再问；没找到的每隔几秒再问一次，装好了不用重启。请求栏在没有命令时灰掉并带“去设置”（画布、幻灯片、动效、设计系统、看板、文档同一个入口）。定位与启动的完整设计见 [claude-locate.md](./claude-locate.md)。
 
-Claude Code 没存过选择时的默认：宿主给了密钥就是自定义地址，否则是本地登录（装了 `claude` 并登录过的人不需要任何密钥，我们不碰它的环境变量）。人明确选过之后就记下来，不再自动变。
+Claude Code 没存过选择时的默认：宿主给的是 Tingly Box 网关就选 Tingly Box（Box 的 `claude_code` 路由，用宿主的令牌）；其他宿主网关是自定义地址；只有密钥是直连 Anthropic；什么都没有就是本地登录（装了 `claude` 并登录过的人不需要任何密钥，我们不碰它的环境变量）。人明确选过之后就记下来，不再自动变。
+
+Claude Code 卡里的 **Endpoint** 一行写出实际地址和来源，**Test** 做一次轻量连通性检查，**Restore default** 忘掉保存的连接回到上面的默认；细节和优先级表见 [claude-endpoint.md](./claude-endpoint.md)。
 
 ## 4. Tingly Box 为推荐
 
@@ -100,5 +103,5 @@ Tingly Box 给 Claude Code 单独的一套路由（场景 `claude_code`）：规
 - 图像生成的**测试按钮**：生成每次都花钱，见 [image-generation.md](./image-generation.md) §7。
 - 多个具名配置（"工作""个人"）：现在只有一套。
 - 按项目覆盖：模型是人的偏好，不是作品的一部分，所以不进项目文件夹。
-- 对 Claude Code 的"测试"：只检查 `claude` 命令在不在，不真的发一次请求（会开一个子进程、花额度）。
+- 对 Claude Code 的"测试"只做连通性：本地登录跑 `claude --version`，有地址发一次 GET，不真发一次补全（会花额度、也证明不了令牌对不对）。见 [claude-endpoint.md](./claude-endpoint.md) §4。
 - 清除某张卡已保存的密钥：界面没有这个动作（留空即保留）；要全部清掉，用 `PUT /api/ai-config {"reset": true}`。

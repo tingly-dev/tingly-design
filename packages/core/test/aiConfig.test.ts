@@ -57,12 +57,44 @@ describe('resolveAi Claude Code', () => {
     expect(r.box.model.value).toBe('x');
     expect(r.box.key.set).toBe(true);
   });
-  it('treats an address the host fixed as the custom tab, left as the host set it', () => {
-    const c = resolveAi({ baseUrl: TINGLY_BOX_ANTHROPIC, key: 'e' }, { claudeMode: 'local' }).claude;
+  it('defaults a host gateway that is Tingly Box to Box’s Claude Code routing, with the host’s token', () => {
+    const c = resolveAi({ baseUrl: TINGLY_BOX_ANTHROPIC, key: 'e' }, {}).claude;
+    expect(c.mode).toEqual({ value: 'box', source: 'default' });
+    expect(c.launchUrl).toBe('http://localhost:12580/tingly/claude_code');
+    expect(c.model.value).toBe('cc');
+    expect(c.box.key).toEqual({ set: true, source: 'env' });
+    expect(c.ready).toBe(true);
+    // the same Box behind 127.0.0.1, on another port, or set as the bare origin
+    expect(resolveAi({ baseUrl: 'http://127.0.0.1:12580/tingly/anthropic', key: 'e' }, {}).claude.launchUrl).toBe('http://localhost:12580/tingly/claude_code');
+    expect(resolveAi({ baseUrl: 'http://box.lan:9/tingly/anthropic', key: 'e' }, {}).claude.launchUrl).toBe('http://box.lan:9/tingly/claude_code');
+    expect(resolveAi({ baseUrl: 'http://localhost:12580', key: 'e' }, {}).claude.mode.value).toBe('box');
+  });
+  it('keeps the local sign-in when a Box gateway came without a token', () => {
+    expect(resolveAi({ baseUrl: TINGLY_BOX_ANTHROPIC }, {}).claude.mode).toEqual({ value: 'local', source: 'default' });
+  });
+  it('lets an explicit saved choice win over the host’s environment', () => {
+    const env = { baseUrl: TINGLY_BOX_ANTHROPIC, key: 'e' };
+    expect(resolveAi(env, { claudeMode: 'local' }).claude.mode).toEqual({ value: 'local', source: 'saved' });
+    expect(resolveAi(env, { claudeMode: 'local' }).claude.launchUrl).toBe('');
+    const custom = resolveAi(env, { claudeMode: 'custom', claudeBaseUrl: 'https://gw.example', claudeKey: 'k' }).claude;
+    expect(custom.mode).toEqual({ value: 'custom', source: 'saved' });
+    expect(custom.launchUrl).toBe('https://gw.example');
+    expect(custom.custom.baseUrl).toEqual({ value: 'https://gw.example', source: 'saved' });
+    // an empty saved address means Anthropic's own, not the host's gateway
+    expect(resolveAi(env, { claudeMode: 'custom', claudeKey: 'k' }).claude.launchUrl).toBe('');
+    expect(resolveAi(env, { claudeMode: 'box', claudeProfile: 'p1' }).claude.launchUrl).toBe('http://localhost:12580/tingly/claude_code:p1');
+  });
+  it('takes a Claude Code endpoint of its own from the environment, ahead of the shared gateway', () => {
+    const c = resolveAi({ baseUrl: TINGLY_BOX_ANTHROPIC, key: 'e', claudeBaseUrl: 'https://claude.example/', claudeKey: 'ck' }, {}).claude;
     expect(c.mode).toEqual({ value: 'custom', source: 'env' });
-    expect(c.launchUrl).toBe(TINGLY_BOX_ANTHROPIC);
-    expect(c.model.value).toBe('tingly');
-    expect(resolveAi({ key: 'e' }, {}).claude.mode).toEqual({ value: 'custom', source: 'default' });
+    expect(c.launchUrl).toBe('https://claude.example');
+    expect(c.custom.key).toEqual({ set: true, source: 'env' });
+    expect(c.ready).toBe(true);
+    // another host's token is not lent to a different address
+    expect(resolveAi({ baseUrl: 'https://fast.example', key: 'e', claudeBaseUrl: 'https://claude.example' }, {}).claude.custom.key.set).toBe(false);
+    expect(resolveAi({ baseUrl: 'https://fast.example', key: 'e', claudeBaseUrl: 'https://fast.example/v1' }, {}).claude.custom.key.set).toBe(true);
+    // Box's own claude_code address keeps Box's `cc` model
+    expect(resolveAi({ claudeBaseUrl: 'http://localhost:12580/tingly/claude_code' }, {}).claude.model.value).toBe('cc');
   });
   it('passes the host’s model on to every tab', () => {
     expect(resolveAi({ claudeModel: 'h' }, {}).claude.model).toEqual({ value: 'h', source: 'env' });
@@ -128,6 +160,8 @@ describe('sanitizeSaved', () => {
     expect(validBaseUrl('http://localhost:12580/x')).toBe(true);
     expect(validBaseUrl('file:///etc')).toBe(false);
     expect(validBaseUrl('nope')).toBe(false);
+    expect(validBaseUrl('ftp://host/x')).toBe(false);
+    expect(validBaseUrl('https://user:pass@host/x')).toBe(false);
   });
 });
 

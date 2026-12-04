@@ -173,6 +173,36 @@
 }
 
 
+.aiset .testrow .link.restore {
+  margin-left: auto;
+}
+
+
+/* the endpoint claude will be started with, and where the choice came from */
+.aiset .status.endpoint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+
+.aiset .status.endpoint .label {
+  flex: none;
+  color: var(--muted);
+}
+
+
+.aiset .status.endpoint .tag {
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--wash, #eef0f3);
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+
 .aiset .check {
   font-size: 13px;
 }

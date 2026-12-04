@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TINGLY_BOX_ANTHROPIC, TINGLY_BOX_IMAGEGEN, TINGLY_BOX_URL, boxClaudeUrl, cleanUrl, resolveAi, validBaseUrl, validProfile, type AiCard, type AiSource, type ClaudeMode, type KeyFrom } from '@dc/core';
+import { TINGLY_BOX_ANTHROPIC, TINGLY_BOX_IMAGEGEN, boxClaudeUrl, cleanUrl, resolveAi, validBaseUrl, validProfile, type AiCard, type AiSource, type ClaudeMode, type KeyFrom } from '@dc/core';
 import { api, type AiConfig, type AiDraft, type ClaudeCommandCheck } from '../api';
 import { toast, useStore } from '../store';
 import { External } from './icons';
@@ -147,33 +147,35 @@ function AiSettings() {
   const [keyFrom, setKeyFrom] = useState<KeyFrom>({});
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
+  const [claudeTest, setClaudeTest] = useState<{ ok: boolean; text: string } | null>(null);
+
+  /** Take a config the server sent into the dialog's fields (after loading, or after Restore default). */
+  const take = (c: AiConfig) => {
+    setCfg(c);
+    const f = c.fast;
+    // a first run offers Tingly Box when it answers on its default port
+    setFastPreset(f.baseUrl.source === 'default' && c.box.reachable && !f.key.set ? 'tingly-box' : f.preset);
+    setFastCustom(f.preset === 'custom' ? f.baseUrl.value : '');
+    setFastModel(f.model.source === 'saved' ? f.model.value : '');
+    setMode(c.claude.mode.value);
+    setModeChosen(c.claude.mode.source === 'saved');
+    setBoxModel(c.claude.box.model.source === 'saved' ? c.claude.box.model.value : '');
+    setProfile(c.claude.box.profile.value);
+    setCustomUrl(c.claude.custom.baseUrl.value);
+    setCustomModel(c.claude.custom.model.source === 'saved' ? c.claude.custom.model.value : '');
+    setCommand(c.claude.command.source === 'saved' ? c.claude.command.value : '');
+    setImgPreset(c.image.preset ?? 'tingly-box');
+    setImgCustom(c.image.preset === 'custom' ? c.image.baseUrl.value : '');
+    setImgModel(c.image.model.source === 'saved' ? c.image.model.value : '');
+    setImgOn(c.image.enabled.value);
+  };
 
   useEffect(() => {
-    api.aiConfig().then(
-      (c) => {
-        setCfg(c);
-        const f = c.fast;
-        // a first run offers Tingly Box when it answers on its default port
-        setFastPreset(f.baseUrl.source === 'default' && c.box.reachable && !f.key.set ? 'tingly-box' : f.preset);
-        setFastCustom(f.preset === 'custom' ? f.baseUrl.value : '');
-        setFastModel(f.model.source === 'saved' ? f.model.value : '');
-        setMode(c.claude.mode.value);
-        setModeChosen(c.claude.mode.source === 'saved');
-        setBoxModel(c.claude.box.model.source === 'saved' ? c.claude.box.model.value : '');
-        setProfile(c.claude.box.profile.value);
-        setCustomUrl(c.claude.custom.baseUrl.value);
-        setCustomModel(c.claude.custom.model.source === 'saved' ? c.claude.custom.model.value : '');
-        setCommand(c.claude.command.source === 'saved' ? c.claude.command.value : '');
-        setImgPreset(c.image.preset ?? 'tingly-box');
-        setImgCustom(c.image.preset === 'custom' ? c.image.baseUrl.value : '');
-        setImgModel(c.image.model.source === 'saved' ? c.image.model.value : '');
-        setImgOn(c.image.enabled.value);
-      },
-      (e) => {
-        toast((e as Error).message, 'error');
-        close();
-      },
-    );
+    api.aiConfig().then(take, (e) => {
+      toast((e as Error).message, 'error');
+      close();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // the command typed here is tried as it is typed, before anything is saved
   const commandLocked = cfg?.claude.command.source === 'env';
@@ -204,12 +206,22 @@ function AiSettings() {
   const fastDefault = resolveAi({}, { fastBaseUrl: fastUrl }).fast.model.value;
 
   // ---- Claude Code
-  const modeLocked = cfg.claude.mode.source === 'env';
-  const customLocked = cfg.claude.custom.baseUrl.source === 'env';
-  const customKeyLocked = cfg.claude.custom.key.source === 'env';
+  // a choice saved here wins over the host's environment (unlike the other cards), so every field stays editable:
+  // saving the same value makes it explicit, and Restore default hands it back to the environment or the default
   const customProblem = !validBaseUrl(customUrl.trim()) ? t('aiSettings.badUrl') : '';
   const profileProblem = !validProfile(profile.trim()) ? t('aiSettings.badProfile') : '';
-  const boxAddress = boxClaudeUrl(TINGLY_BOX_URL, validProfile(profile.trim()) ? profile.trim() : '');
+  const boxAddress = boxClaudeUrl(cfg.claude.box.root.value, validProfile(profile.trim()) ? profile.trim() : '');
+  const endpoint = mode === 'local' ? '' : mode === 'box' ? boxAddress : customUrl.trim() || 'https://api.anthropic.com';
+  const endpointSource: AiSource = mode === 'local' ? cfg.claude.mode.source : mode === 'box' && cfg.claude.box.root.source === 'env' && cfg.claude.mode.source === 'default' ? 'default' : cfg.claude.mode.source;
+  // the card's own connection is saved when any of it came from here; Restore default is offered then
+  const claudeSaved =
+    cfg.claude.mode.source === 'saved' ||
+    cfg.claude.box.key.source === 'saved' ||
+    cfg.claude.box.model.source === 'saved' ||
+    cfg.claude.box.profile.source === 'saved' ||
+    cfg.claude.custom.baseUrl.source === 'saved' ||
+    cfg.claude.custom.key.source === 'saved' ||
+    cfg.claude.custom.model.source === 'saved';
 
   // ---- ImageGen
   const imgUrlLocked = cfg.image.baseUrl.source === 'env';
@@ -222,7 +234,7 @@ function AiSettings() {
   // a saved key belongs to the address it was saved for (the server drops it when the address changes)
   const savedAt = (field: { value: string; source: AiSource }) => (field.source === 'saved' ? cleanUrl(field.value) : '');
   const fastKeySaved = cfg.fast.key.source === 'saved' && (fastUrlLocked || savedAt(cfg.fast.baseUrl) === cleanUrl(fastUrl));
-  const customKeySaved = cfg.claude.custom.key.source === 'saved' && (customLocked || savedAt(cfg.claude.custom.baseUrl) === cleanUrl(customUrl));
+  const customKeySaved = cfg.claude.custom.key.source === 'saved' && savedAt(cfg.claude.custom.baseUrl) === cleanUrl(customUrl);
   const imgKeySaved = cfg.image.key.source === 'saved' && (imgUrlLocked || savedAt(cfg.image.baseUrl) === cleanUrl(imgUrl));
 
   // ---- tokens: which cards hold a Tingly Box token (typed here, or saved for the address they have saved)
@@ -243,7 +255,7 @@ function AiSettings() {
 
   const fastHasKey = fastKeyLocked || fastKeySaved || fastKey.trim() !== '' || taking('fast', fastPreset === 'tingly-box');
   const boxHasKey = cfg.claude.box.key.set || boxKey.trim() !== '' || taking('claude', true);
-  const customHasKey = customKeyLocked || customKeySaved || customKey.trim() !== '';
+  const customHasKey = cfg.claude.custom.key.set || customKeySaved || customKey.trim() !== '';
   const imgHasKey = imgKeyLocked || imgKeySaved || imgKey.trim() !== '' || taking('image', imgPreset === 'tingly-box');
   // an ImageGen card nobody has touched writes nothing: Tingly Box is only what it offers, not a choice made
   const imgPristine = !cfg.image.preset && imgPreset === 'tingly-box' && !imgKey.trim() && !imgModel.trim() && !keyFrom.image;
@@ -253,11 +265,11 @@ function AiSettings() {
     fastBaseUrl: fastUrlLocked ? '' : fastUrl,
     ...(fastKey.trim() ? { fastKey: fastKey.trim() } : {}),
     fastModel: fastModel.trim(),
-    ...(modeLocked || !modeChosen ? {} : { claudeMode: mode }),
+    ...(modeChosen ? { claudeMode: mode } : {}),
     ...(boxKey.trim() ? { claudeBoxKey: boxKey.trim() } : {}),
     claudeBoxModel: boxModel.trim(),
     claudeProfile: profile.trim(),
-    claudeBaseUrl: customLocked ? '' : customUrl.trim(),
+    claudeBaseUrl: customUrl.trim(),
     ...(customKey.trim() ? { claudeKey: customKey.trim() } : {}),
     claudeModel: customModel.trim(),
     ...(commandLocked ? {} : { claudeCommand: command.trim() }),
@@ -282,6 +294,44 @@ function AiSettings() {
       setTest(r.ok ? { ok: true, text: t('aiSettings.testOk', { ms: r.ms }) } : { ok: false, text: r.error ?? '' });
     } catch (e) {
       setTest({ ok: false, text: (e as Error).message });
+    }
+    setBusy(false);
+  };
+  /** One light request to the endpoint this dialog would use (or `claude --version` for the local sign-in); no completion, no token. */
+  const runClaudeTest = async () => {
+    setBusy(true);
+    setClaudeTest(null);
+    try {
+      const r = await api.testClaudeEndpoint(draft());
+      const text = r.ok
+        ? r.local
+          ? t('aiSettings.testClaudeLocal')
+          : t('aiSettings.testClaudeReach', { url: r.url ?? '', status: r.status ?? 0 })
+        : r.error === 'noCli'
+          ? t('aiSettings.testClaudeNoCli')
+          : r.error === 'badUrl'
+            ? t('aiSettings.badUrl')
+            : r.error === 'timeout'
+              ? t('aiSettings.testClaudeTimeout', { url: r.url ?? '' })
+              : t('aiSettings.testClaudeUnreachable', { url: r.url ?? '' });
+      setClaudeTest({ ok: r.ok, text });
+    } catch (e) {
+      setClaudeTest({ ok: false, text: (e as Error).message });
+    }
+    setBusy(false);
+  };
+  /** Forget the Claude Code connection saved here; the card falls back to the host's environment, or the default. */
+  const restoreClaude = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api.resetClaudeEndpoint();
+      take(await api.aiConfig());
+      useStore.setState({ health: await api.health() });
+      setClaudeTest(null);
+      toast(t('aiSettings.resetDone'), 'info');
+    } catch (e) {
+      toast((e as Error).message, 'error');
     }
     setBusy(false);
   };
@@ -318,22 +368,20 @@ function AiSettings() {
         note={t('aiSettings.claudeNote')}
         state={claudeState}
         aside={
-          modeLocked ? null : (
-            <Segmented
-              label={t('aiSettings.claude')}
-              data="mode"
-              value={mode}
-              onChange={(m) => {
-                setMode(m);
-                setModeChosen(true);
-              }}
-              options={[
-                { value: 'local', label: t('aiSettings.tabLocal') },
-                { value: 'box', label: <BoxLabel name={t('aiSettings.tabBox')} suggested /> },
-                { value: 'custom', label: t('aiSettings.tabCustom') },
-              ]}
-            />
-          )
+          <Segmented
+            label={t('aiSettings.claude')}
+            data="mode"
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              setModeChosen(true);
+            }}
+            options={[
+              { value: 'local', label: t('aiSettings.tabLocal') },
+              { value: 'box', label: <BoxLabel name={t('aiSettings.tabBox')} suggested /> },
+              { value: 'custom', label: t('aiSettings.tabCustom') },
+            ]}
+          />
         }
       >
         {mode === 'local' && <p className="note">{t('aiSettings.localNote')}</p>}
@@ -344,7 +392,7 @@ function AiSettings() {
               label={t('aiSettings.token')}
               value={boxKey}
               onChange={setBoxKey}
-              placeholder={cfg.claude.box.key.set ? t('aiSettings.keyKept') : t('aiSettings.keyBox')}
+              placeholder={cfg.claude.box.key.source === 'env' && cfg.claude.box.key.set ? t('aiSettings.keyFromHost') : cfg.claude.box.key.set ? t('aiSettings.keyKept') : t('aiSettings.keyBox')}
               locked={false}
               source="none"
               aria={t('aiSettings.claude') + ' ' + t('aiSettings.token')}
@@ -374,25 +422,18 @@ function AiSettings() {
         )}
         {mode === 'custom' && (
           <>
-            {!customLocked && <p className="note">{t('aiSettings.customNote')}</p>}
+            <p className="note">{t('aiSettings.customNote')}</p>
             <label className="field">
               <span>{t('aiSettings.address')}</span>
-              {customLocked ? (
-                <code className="addr" data-claude-address>
-                  {cfg.claude.custom.baseUrl.value}
-                </code>
-              ) : (
-                <input className="input mono" placeholder="https://api.anthropic.com" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} aria-label={t('aiSettings.claude') + ' ' + t('aiSettings.address')} />
-              )}
-              <Locked source={cfg.claude.custom.baseUrl.source} />
+              <input className="input mono" placeholder="https://api.anthropic.com" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} aria-label={t('aiSettings.claude') + ' ' + t('aiSettings.address')} />
             </label>
             <KeyRow
               label={t('aiSettings.key')}
               value={customKey}
               onChange={setCustomKey}
-              placeholder={customKeySaved || customKeyLocked ? t('aiSettings.keyKept') : 'sk-ant-…'}
-              locked={customKeyLocked}
-              source={cfg.claude.custom.key.source}
+              placeholder={cfg.claude.custom.key.source === 'env' && cfg.claude.custom.key.set ? t('aiSettings.keyFromHost') : customKeySaved ? t('aiSettings.keyKept') : 'sk-ant-…'}
+              locked={false}
+              source="none"
               aria={t('aiSettings.claude') + ' ' + t('aiSettings.key')}
             />
             <label className="field">
@@ -410,6 +451,20 @@ function AiSettings() {
             {customProblem && <p className="status bad">{customProblem}</p>}
           </>
         )}
+        {/* the endpoint claude is started with, and where that choice came from */}
+        <p className="status endpoint" data-claude-endpoint data-endpoint-source={mode === 'local' ? 'local' : endpointSource}>
+          <span className="label">{t('aiSettings.endpoint')}</span>
+          {mode === 'local' ? (
+            <span>{t('aiSettings.endpointLocal')}</span>
+          ) : (
+            <>
+              <code className="addr">{endpoint}</code>
+              <span className="tag" data-endpoint-source-label>
+                {t(`aiSettings.source.${endpointSource}`)}
+              </span>
+            </>
+          )}
+        </p>
         <label className="field" data-claude-command>
           <span>{t('aiSettings.command')}</span>
           {commandLocked ? (
@@ -440,10 +495,25 @@ function AiSettings() {
             </a>
           </p>
         )}
-        <div className="testrow">
+        <div className="testrow" data-claude-testrow>
           <button type="button" className="btn sm" data-command-test onClick={checkCommand}>
             {t('aiSettings.test')}
           </button>
+          {mode !== 'local' && (
+            <button type="button" className="btn sm" data-endpoint-test disabled={busy || !!problem} onClick={() => void runClaudeTest()}>
+              {t('aiSettings.testEndpoint')}
+            </button>
+          )}
+          {claudeTest && (
+            <span className={`status ${claudeTest.ok ? 'ok' : 'bad'}`} role="status" data-claude-test={claudeTest.ok ? 'ok' : 'bad'}>
+              {claudeTest.text}
+            </span>
+          )}
+          {claudeSaved && (
+            <button type="button" className="link restore" data-claude-reset disabled={busy} onClick={() => void restoreClaude()}>
+              {t('aiSettings.restoreDefault')}
+            </button>
+          )}
         </div>
       </Card>
 

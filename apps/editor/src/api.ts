@@ -180,6 +180,16 @@ export interface ClaudeCommandCheck {
 /** GET /api/ai-config: what is in force and where each value came from (the keys themselves stay on the server). */
 export type AiConfig = AiResolved & { claudeCli: boolean; claudeFound: ClaudeCommandCheck; box: { reachable: boolean } };
 
+/** POST /api/ai-config/test-claude: `claude --version`, or one GET to the endpoint (no token, no completion). */
+export interface ClaudeEndpointTest {
+  ok: boolean;
+  ms: number;
+  local?: boolean;
+  url?: string;
+  status?: number;
+  error?: 'noCli' | 'badUrl' | 'unreachable' | 'timeout';
+}
+
 /** What the dialog saves: a blank field falls back to its default; a key left out is kept as saved. */
 export interface AiDraft extends AiSaved {
   /** hand one card's Tingly Box token to another at save: {claude: 'fast'} */
@@ -227,6 +237,9 @@ export const api = {
     call(at('api/ai-config/claude-command'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command }) }).then((r) => json<ClaudeCommandCheck>(r)),
   testAiConfig: (d: AiDraft) =>
     call(at('api/ai-config/test'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).then((r) => json<{ ok: boolean; ms: number; error?: string }>(r)),
+  testClaudeEndpoint: (d: AiDraft) =>
+    call(at('api/ai-config/test-claude'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).then((r) => json<ClaudeEndpointTest>(r)),
+  resetClaudeEndpoint: () => call(at('api/ai-config/claude'), { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
   projects: () => call(at('api/projects')).then((r) => json<ProjectCard[]>(r)),
   /** `where` is a folder name in the projects folder, or `{ path }` for a missing or empty folder anywhere; the project's name comes back */
   createProject: (where: string | { path: string }, title: string, kind: ProjectKind = 'design', size?: [number, number], opts: { git?: boolean; look?: string; template?: string } = {}) =>

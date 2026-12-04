@@ -70,8 +70,20 @@ try:
 
     api(f'/api/projects/{PROJECT}/conversation', method='DELETE')
     check('the conversation can be forgotten', kept() is None and not os.path.exists(FILE))
+
+    # the endpoint Claude Code is started with: a saved one reaches the command, Restore default takes it away
+    endpoint = f"http://127.0.0.1:{8790 + int(os.environ.get('DC_E2E_OFFSET', 0))}/tingly/claude_code"
+    api('/api/ai-config', {'claudeMode': 'custom', 'claudeBaseUrl': endpoint, 'claudeKey': 'secret-token'})
+    s = run('where do you go')
+    check('a saved endpoint is what the claude command gets', len(s) == 1 and s[0].get('base') == endpoint and s[0].get('token') is True, s)
+    check('the key is not read back', 'secret-token' not in json.dumps(api('/api/ai-config')))
+    api('/api/ai-config/claude', method='DELETE')
+    s = run('back to your own sign-in')
+    check('Restore default takes the endpoint and token away', len(s) == 1 and s[0].get('base') == '' and not s[0].get('token') and not s[0].get('apiKey'), s)
 finally:
     try: api(f'/api/projects/{PROJECT}/conversation', method='DELETE')
+    except Exception: pass
+    try: api('/api/ai-config/claude', method='DELETE')
     except Exception: pass
 
 failed = [n for n, ok in results if not ok]
