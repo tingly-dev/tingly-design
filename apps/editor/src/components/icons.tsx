@@ -12,6 +12,7 @@ import {
   IconArrowRight,
   IconArrowUp,
   IconArrowUpRight,
+  IconArrowsDiagonal,
   IconArrowsMaximize,
   IconArrowsExchange,
   IconBan,
@@ -117,6 +118,7 @@ const tabler =
   ({ size: s = size }: { size?: number } = {}) => <I size={s} stroke={1.6} aria-hidden="true" />;
 
 export const Cursor = tabler(IconPointer);
+export const ScaleI = tabler(IconArrowsDiagonal);
 export const Hand = tabler(IconHandStop);
 export const TextT = tabler(IconTypography);
 export const Frame = tabler(IconFrame);

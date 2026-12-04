@@ -44,6 +44,7 @@ export default {
     search: '搜索整个项目',
     pane: '显示或隐藏属性面板',
     tools: '工具：选择、抓手、文字、画板、便签、画笔、矩形、椭圆、直线',
+    scale: '缩放所选内容',
     zoomFit: '适应全部',
     zoomSelection: '缩放到选中',
     zoom: '放大、缩小、100%',

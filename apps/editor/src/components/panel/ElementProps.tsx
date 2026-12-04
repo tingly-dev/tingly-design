@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { attr, getStyle, hasHoleValue, isRepeated, setPropDefault, styleHole, roleOf, styleDeclarations, styleInFormat, templateText, type DcElement, type Inspect } from '@dc/core';
 import { useInstalled } from '../ds/ds';
 import { display, edit, editElement, parsed, useStore } from '../../store';
+import { scaleSelection } from '../../actions';
+import { lockOf } from '../../layerFlags';
 import { Menu, MenuItem } from '../Menu';
 import { ContentSection } from '../ContentForm';
 import {
@@ -92,6 +94,20 @@ export function ElementProps({ file, el, info }: { file: string; el: DcElement; 
   const [perCorner, setPerCorner] = useState(false);
   const [extra, setExtra] = useState<string[]>([]);
   const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
+  // the last content scale applied to this element, so the row shows what a drag just did
+  const lastScale = useStore((s) => s.lastScale);
+  const lockedHere = useStore((s) => !!lockOf(s));
+  // content scaling is the canvas's for now (`.design/content-scale.md`); slides and motion keep their
+  // own page-size path
+  const canScale = useStore((s) => s.kind === 'design');
+  const applied =
+    lastScale?.key === `${file}#${tid}` && Math.round(lastScale.kx * 100) === Math.round(lastScale.ky * 100)
+      ? Math.round(lastScale.kx * 100)
+      : null;
+  const scaleBy = (v: string) => {
+    const n = parseFloat(v);
+    if (Number.isFinite(n) && n > 0) scaleSelection(n / 100, n / 100);
+  };
 
   if (special)
     return (
@@ -241,6 +257,18 @@ export function ElementProps({ file, el, info }: { file: string; el: DcElement; 
           <Field value={px(sv('height'))} placeholder={info ? String(Math.round(info.rect.h)) : ''} onCommit={one('height')} label={t('panel.field.height')} unit={sv('height').endsWith('%') ? '' : 'px'} />
           <Select narrow value={axisMode('h')} options={MODES} onChange={(m) => setMode('h', m)} label={t('panel.el.heightMode')} />
         </Row>
+        {canScale && (
+          <Row label={t('panel.el.scale')} title={lockedHere ? t('canvas.scale.locked') : t('panel.el.scaleHint')}>
+            <Field key={applied ?? 'none'} value="" placeholder="100" unit="%" disabled={lockedHere} onCommit={scaleBy} label={t('panel.el.scale')} width={72} />
+            {info && (
+              <span className="hint">
+                {applied
+                  ? t('panel.scale.now', { pct: applied, w: Math.round(info.rect.w), h: Math.round(info.rect.h) })
+                  : t('panel.scale.size', { w: Math.round(info.rect.w), h: Math.round(info.rect.h) })}
+              </span>
+            )}
+          </Row>
+        )}
         {(['min-width', 'max-width', 'min-height', 'max-height'] as const)
           .filter((p) => sv(p) || extra.includes(p))
           .map((p) => (

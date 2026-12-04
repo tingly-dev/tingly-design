@@ -34,6 +34,7 @@ export * from './motion';
 export * from './gif';
 export * from './boardSizes';
 export * from './sizeAdapt';
+export * from './contentScale';
 export * from './followUp';
 export * from './looks';
 export * from './newWizard';

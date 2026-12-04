@@ -643,6 +643,11 @@
       "motion"
     ]
   },
+  "内容缩放": {
+    "design": [
+      "canvas_scale"
+    ]
+  },
   "新建时导入": {
     "design": "no e2e checks this kind yet",
     "slides": [

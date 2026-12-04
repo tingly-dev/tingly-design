@@ -2,7 +2,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NOTE_SIZES, boardTweaks, formatTime, setPropDefault, timeSpec, type TimeSpec, type BoardEntry, type DcDoc, type NoteEntry, type NoteFill, type PropSpec } from '@dc/core';
-import { duplicateBoard, resizeBoard, updateBoard, updateNote } from '../../actions';
+import { duplicateBoard, resizeBoard, scaleBoard, updateBoard, updateNote } from '../../actions';
 import { SizeRows } from './SizeRows';
 import { deleteBoard, display, edit, useStore } from '../../store';
 import { TEXT_COLORS, sizeOf } from '../canvas/Item';
@@ -16,6 +16,15 @@ import { Segmented } from '../Segmented';
 export function BoardProps({ file, entry }: { file: string; entry: BoardEntry }) {
   const { t } = useTranslation();
   const n = (v: string) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : undefined);
+  const lastScale = useStore((s) => s.lastScale);
+  const applied =
+    lastScale?.key === file && Math.round(lastScale.kx * 100) === Math.round(lastScale.ky * 100)
+      ? Math.round(lastScale.kx * 100)
+      : null;
+  const scaleBy = (v: string) => {
+    const pct = parseFloat(v);
+    if (Number.isFinite(pct) && pct > 0) scaleBoard(file, pct / 100, pct / 100);
+  };
   return (
     <>
       <div className="sec">
@@ -32,6 +41,10 @@ export function BoardProps({ file, entry }: { file: string; entry: BoardEntry })
           file={file}
           onResize={(w, h, scale) => resizeBoard(file, w, h, scale)}
         />
+        <Row label={t('panel.board.scale')} title={entry.locked ? t('canvas.scale.locked') : t('panel.board.scaleHint')}>
+          <Field key={applied ?? 'none'} value="" placeholder="100" unit="%" disabled={!!entry.locked} onCommit={scaleBy} label={t('panel.board.scale')} width={72} />
+          <span className="hint">{applied ? t('panel.scale.now', { pct: applied, w: entry.w, h: entry.h }) : t('panel.scale.size', { w: entry.w, h: entry.h })}</span>
+        </Row>
         <label className="check">
           <input type="checkbox" checked={!!entry.is_interactive} onChange={(e) => updateBoard(file, { is_interactive: e.currentTarget.checked || undefined }, 'interactive')} />
           {t('panel.board.interactive')}
