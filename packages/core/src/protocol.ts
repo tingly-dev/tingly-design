@@ -157,7 +157,11 @@ export type FromRuntime =
   | { dc: 'error'; message: string | null }
   /** a slide in play mode: how many click steps its builds take */
   | { dc: 'steps'; total: number }
-  | { dc: 'navigate'; href: string };
+  | { dc: 'navigate'; href: string }
+  /** play mode: a click (or Enter) on an element with a link, or on an `<a href>`; the raw target, resolved by the host */
+  | { dc: 'goto'; target: string }
+  /** play mode: the pointer moved over the page, so the host may show its controls again */
+  | { dc: 'activity' };
 
 export type ToExecutor =
   /** `others`: the artboards (by file) a reply may also reach with board(); only a canvas passes them */

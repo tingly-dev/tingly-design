@@ -102,6 +102,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/fast.py` | 快速 AI：流式执行、报错撤销、重试、回写 |
 | `python3 e2e/fast_slides.py` | 幻灯片上的快速 AI：报错重试、越出幻灯片格式时撤销并把原因告诉模型 |
 | `python3 e2e/fast_motion.py` | 动效场景上的快速 AI：模型看到作品尺寸和播放头所在的场景、报错重试、越出格式时撤销并说明、保留时间属性 |
+| `python3 e2e/prototype.py` | 原型连线：属性面板的“链接到”把 `data-goto` 写到另一页幻灯片 / 画板或外部网址，编辑态的链条标记，放映时点热点跳转、点空白仍翻页，Backspace 和“返回”回到来源，`javascript:` 网址被拒，目标被删后显示断链并可改选，Tab + Enter 触发，单文件 HTML 保留链接，画布画板跳转，以及 50 个热点时的点击延迟（24 项）|
 | `python3 e2e/delegate.py` | 真的调用本机 `claude` CLI |
 
 快速 AI 的两项测试使用模拟模型（第一次故意给一行会报错的语句）：

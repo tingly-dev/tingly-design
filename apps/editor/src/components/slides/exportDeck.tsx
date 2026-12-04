@@ -79,11 +79,33 @@ const player = (W: number, H: number) => `
 (function(){
   var slides=[].slice.call(document.querySelectorAll('.deck>.dc-slide-host'));
   var i=Math.max(0,Math.min(slides.length-1,(parseInt(location.hash.slice(1),10)||1)-1));
+  var back=[];
   function fit(){var k=Math.min(innerWidth/${W},innerHeight/${H});document.documentElement.style.setProperty('--k',k)}
   function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,j){s.style.display=j===i?'':'none'});history.replaceState(null,'','#'+(i+1))}
+  // a hotspot target written as a slide id (or slides/<id>.html, or /<id>) finds its slide
+  function idOf(raw){return (raw||'').trim().split('#')[0].replace(/^\\.?\\//,'').replace(/^slides\\//,'').replace(/\\.html$/,'')}
+  function indexOfSlide(raw){var id=idOf(raw);for(var j=0;j<slides.length;j++)if(slides[j].getAttribute('data-slide')===id)return j;return -1}
+  function go(raw){
+    var id=raw.trim();
+    if(!id||id.charAt(0)==='#')return false;
+    if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(id)){
+      try{var u=new URL(id);if(/^(https?|mailto):$/.test(u.protocol)){window.open(id,'_blank','noopener');return true}}catch(e){}
+      return true;
+    }
+    var j=indexOfSlide(id);
+    if(j>=0&&j!==i){back.push(i);show(j);return true}
+    return true;
+  }
+  function target(e){return e.target.closest&&e.target.closest('[data-goto],a[href]')}
   addEventListener('resize',fit);fit();show(i);
-  addEventListener('keydown',function(e){if(/^(ArrowRight|ArrowDown|PageDown| )$/.test(e.key)){e.preventDefault();show(i+1)}else if(/^(ArrowLeft|ArrowUp|PageUp)$/.test(e.key)){e.preventDefault();show(i-1)}else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);else if(e.key==='f')document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()});
-  addEventListener('click',function(e){if(!e.target.closest('a'))show(i+(e.clientX<innerWidth/4?-1:1))});
+  // presenting, a link is reachable with Tab and opens with Enter or Space
+  [].forEach.call(document.querySelectorAll('[data-goto],a[href]'),function(el){if(!el.hasAttribute('tabindex'))el.setAttribute('tabindex','0');el.style.cursor='pointer'});
+  addEventListener('keydown',function(e){
+    if(e.key==='Enter'||e.key===' '){var a=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('[data-goto],a[href]');if(a){var r=a.getAttribute('data-goto')||a.getAttribute('href')||'';if(go(r)){e.preventDefault();return}}}
+    if(e.key==='Backspace'){e.preventDefault();if(back.length)show(back.pop());else show(i-1);return}
+    if(/^(ArrowRight|ArrowDown|PageDown| )$/.test(e.key)){e.preventDefault();show(i+1)}else if(/^(ArrowLeft|ArrowUp|PageUp)$/.test(e.key)){e.preventDefault();show(i-1)}else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);else if(e.key==='f')document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()
+  });
+  addEventListener('click',function(e){var a=target(e);if(a){var r=a.getAttribute('data-goto')||a.getAttribute('href')||'';if(go(r)){e.preventDefault();return}}show(i+(e.clientX<innerWidth/4?-1:1))});
 })();`;
 
 
@@ -149,7 +171,7 @@ async function buildHtml(mode: 'player' | 'print' | 'pdf'): Promise<string> {
     const src = display(s, slideFile(id));
     if (src) {
       sources.push(src);
-      parts.push(`<div class="dc-slide-host">${await standalone(src, base, !print)}</div>`);
+      parts.push(`<div class="dc-slide-host" data-slide="${esc(id)}">${await standalone(src, base, !print)}</div>`);
     }
   }
   const boards = await boardData(sources);

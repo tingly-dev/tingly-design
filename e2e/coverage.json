@@ -595,6 +595,14 @@
       "motion"
     ]
   },
+  "原型连线": {
+    "design": [
+      "prototype"
+    ],
+    "slides": [
+      "prototype"
+    ]
+  },
   "图层树": {
     "design": [
       "layers"

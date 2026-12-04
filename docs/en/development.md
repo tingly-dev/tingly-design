@@ -102,6 +102,7 @@ Each suite can still be run on its own. The end-to-end tests need `pnpm dev` run
 | `python3 e2e/fast.py` | Fast AI: streaming execution, undo on error, retry, write-back |
 | `python3 e2e/fast_slides.py` | Fast AI on a slide: retry on error, undo and explain when a reply leaves the slide subset |
 | `python3 e2e/fast_motion.py` | Fast AI on a motion scene: the model sees the sizes and the scene under the playhead, retry on error, undo and explain outside the subset, timing attributes kept |
+| `python3 e2e/prototype.py` | Prototype links: the Properties pane's "Link to" writes `data-goto` to another slide / artboard or an external URL, the edit-mode chain mark, presenting jumps on a hotspot click while a blank click still pages, Backspace and Back return, a `javascript:` URL is refused, a deleted target shows as broken and can be replaced, Tab + Enter trigger, the single-file HTML keeps the link, the canvas artboard jump, and click latency with 50 hotspots (24 checks) |
 | `python3 e2e/delegate.py` | Calls the local `claude` CLI for real |
 
 The two fast AI tests use a mock model (its first reply deliberately contains a line that throws):

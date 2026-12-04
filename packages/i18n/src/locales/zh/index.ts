@@ -25,6 +25,7 @@ import search from './search';
 import templates from './templates';
 import palette from './palette';
 import versions from './versions';
+import prototype from './prototype';
 import type en from '../en';
 import type { Locale } from '../../types';
 
@@ -56,4 +57,5 @@ export default {
   templates,
   palette,
   versions,
+  prototype,
 } satisfies Locale<typeof en>;

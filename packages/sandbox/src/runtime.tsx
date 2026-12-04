@@ -117,6 +117,7 @@ function Committed({ source }: { source: string }) {
       post({ dcMotion: 'embed-ready' } as unknown as FromRuntime);
     }
     if (current.slide && current.mode === 'play') post({ dc: 'steps', total: showSteps(mount, current.step) });
+    markLinks();
   }, [source]);
   return null;
 }
@@ -430,15 +431,34 @@ function drawPins(): string[] {
   return out;
 }
 
+/** A small chain mark on a hotspot's top-right corner while editing, so a link is visible before presenting. */
+function linkBadge(r: DOMRect): string {
+  const s = 18;
+  const x = Math.max(0, r.right - s + 2);
+  const y = Math.max(0, r.top - 2);
+  const icon = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M6.5 9.5l3-3M8.2 5.8l.6-.6a2.4 2.4 0 013.4 3.4l-.6.6M5.2 9.4l-.6.6a2.4 2.4 0 003.4 3.4l.6-.6" fill="none" stroke="#2f6fed" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  return `<div data-dc-link-badge="" style="position:fixed;left:${x}px;top:${y}px;width:${s}px;height:${s}px;box-sizing:border-box;border-radius:50%;background:#fff;border:1.5px solid ${BLUE};display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.18)">${icon}</div>`;
+}
+
 function drawBoxes() {
   const out: string[] = [];
   if (!resize) spots = [];
+  const marked = new Set<Element>();
+  const badgeFor = (el: Element) => {
+    const host = (el.matches('[data-goto], a[href]') ? el : el.closest('[data-goto], a[href]')) as Element | null;
+    if (!host || marked.has(host) || !linkTarget(host)) return;
+    const hr = rectOf(host);
+    if (!hr) return;
+    marked.add(host);
+    out.push(linkBadge(hr));
+  };
   if (current.mode === 'edit' && !current.editing) {
     const hover = externalHover ?? current.hover;
     if (hover !== null && hover !== current.selected) {
       for (const el of instances(hover)) {
         const r = rectOf(el);
         if (r) out.push(box(r, `border:1px solid ${BLUE}`));
+        badgeFor(el);
       }
     }
     if (!review.on && current.selection.length) {
@@ -450,6 +470,7 @@ function drawBoxes() {
           const r = rectOf(el);
           if (!r) continue;
           out.push(box(r, `border:${tid === primary ? 1.5 : 1}px solid ${BLUE}`));
+          badgeFor(el);
         }
         if (tid !== primary || current.selection.length > 1 || drag?.active || groupDrag?.active) continue;
         if (els.length !== 1) continue;
@@ -1310,6 +1331,73 @@ for (const type of ['mousedown', 'mouseup', 'submit', 'auxclick']) {
   );
 }
 
+// ---------------------------------------------------------- prototype links
+
+let lastActivity = 0;
+/** At most a few times a second: the pointer moved while presenting. */
+function activity() {
+  const now = Date.now();
+  if (now - lastActivity < 150) return;
+  lastActivity = now;
+  post({ dc: 'activity' });
+}
+
+/** The link an element carries while presenting: `data-goto`, else an `<a>`'s `href`. */
+function linkTarget(el: Element): string {
+  return (el.getAttribute('data-goto') ?? el.getAttribute('href') ?? '').trim();
+}
+
+/** A click or Enter on a link: an in-page anchor scrolls here; anything else is handed to the host to resolve and jump. */
+function tapLink(raw: string) {
+  if (!raw) return;
+  if (raw.startsWith('#')) {
+    document.getElementById(raw.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  post({ dc: 'goto', target: raw });
+}
+
+/**
+ * Presenting, the elements with a link are real links: Tab reaches them and
+ * Enter opens them. Nothing is written to the file; edit mode takes it back.
+ */
+function markLinks() {
+  const links = mount.querySelectorAll<HTMLElement>('[data-goto], a[href]');
+  const play = current.mode === 'play';
+  for (const el of links) {
+    if (play) {
+      if (!el.hasAttribute('data-dc-link')) {
+        el.setAttribute('data-dc-link', '');
+        if (!el.hasAttribute('tabindex')) {
+          el.setAttribute('tabindex', '0');
+          el.dataset.dcLinkTab = '';
+        }
+        if (el.tagName !== 'A') el.setAttribute('role', 'link');
+      }
+      el.style.cursor = 'pointer';
+    } else if (el.hasAttribute('data-dc-link')) {
+      el.removeAttribute('data-dc-link');
+      el.removeAttribute('role');
+      if (el.dataset.dcLinkTab !== undefined) {
+        el.removeAttribute('tabindex');
+        delete el.dataset.dcLinkTab;
+      }
+      el.style.cursor = '';
+    }
+  }
+}
+
+// a focus ring for the link reached with Tab, in play mode only (not an export)
+document.addEventListener('focusin', (e) => {
+  if (inEdit()) return;
+  const el = (e.target as Element).closest?.('[data-dc-link]') as HTMLElement | null;
+  if (el) el.style.outline = `3px solid ${BLUE}`;
+});
+document.addEventListener('focusout', (e) => {
+  const el = (e.target as Element).closest?.('[data-dc-link]') as HTMLElement | null;
+  if (el) el.style.outline = '';
+});
+
 document.addEventListener(
   'click',
   (e) => {
@@ -1329,23 +1417,17 @@ document.addEventListener(
       post({ dc: 'select', tid, shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, x: e.clientX, y: e.clientY });
       return;
     }
-    // play mode: links between artboards
-    const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
-    if (!a && current.slide) {
-      post({ dc: 'key', key: 'ArrowRight', meta: false, shift: false, alt: false });
-      return;
+    // play mode: a hotspot, or (canvas) a hand-written <a href>
+    const link = (e.target as Element).closest?.('[data-goto], a[href]') as HTMLElement | null;
+    if (link) {
+      const raw = linkTarget(link);
+      e.preventDefault();
+      if (raw) return tapLink(raw);
     }
-    if (!a) return;
-    const href = a.getAttribute('href') ?? '';
-    if (/\.dc\.html(#.*)?$/.test(href)) {
-      e.preventDefault();
-      post({ dc: 'navigate', href });
-    } else if (href.startsWith('#')) {
-      e.preventDefault();
-      document.getElementById(href.slice(1))?.scrollIntoView({ behavior: 'smooth' });
-    } else if (/^https?:/.test(href)) {
-      e.preventDefault();
-      window.open(href, '_blank', 'noopener');
+    // a slide with no link under the click still steps its builds / pages: the left third goes back
+    if (current.slide) {
+      post({ dc: 'key', key: e.clientX < innerWidth * 0.3 ? 'ArrowLeft' : 'ArrowRight', meta: false, shift: false, alt: false });
+      return;
     }
   },
   true,
@@ -1372,7 +1454,12 @@ document.addEventListener(
 document.addEventListener(
   'mousemove',
   (e) => {
-    if (!inEdit() || drag?.active || resize?.active) return;
+    if (!inEdit()) {
+      // presenting: the pointer over the slide tells the host to show its controls again
+      if (current.mode === 'play') activity();
+      return;
+    }
+    if (drag?.active || resize?.active) return;
     const tid = tidOf(e.target);
     if (tid !== current.hover) {
       current.hover = tid;
@@ -1506,11 +1593,23 @@ document.addEventListener(
       endResize(true);
       return;
     }
+    // a link reached with Tab opens with Enter or Space
+    if (!inEdit() && (e.key === 'Enter' || e.key === ' ')) {
+      const active = document.activeElement as Element | null;
+      const link = active?.closest?.('[data-dc-link]');
+      if (link) {
+        e.preventDefault();
+        tapLink(linkTarget(link));
+        return;
+      }
+    }
     const nav = /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|PageUp|PageDown|Home|End| |f|F)$/.test(e.key);
+    // presenting: Backspace goes back (to the slide a jump came from, else the previous one)
+    const back = !!current.slide && current.mode === 'play' && e.key === 'Backspace';
     // playing an artboard, F still reaches the editor (full screen), as it does in a presentation
     const playFull = !current.slide && current.mode === 'play' && (e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey;
-    if (!inEdit() && e.key !== 'Escape' && !(current.slide && nav) && !playFull) return;
-    if (!inEdit() && nav && !playFull) e.preventDefault();
+    if (!inEdit() && e.key !== 'Escape' && !(current.slide && nav) && !playFull && !back) return;
+    if (!inEdit() && (nav || back) && !playFull) e.preventDefault();
     const t = e.target as HTMLElement;
     if (!inEdit() && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (inEdit() && !(e.metaKey || e.ctrlKey) ) e.preventDefault();

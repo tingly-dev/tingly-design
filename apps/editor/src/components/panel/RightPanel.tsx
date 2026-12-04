@@ -8,6 +8,7 @@ import { Close } from '../icons';
 import { CodeTab } from './CodeTab';
 import { ElementProps } from './ElementProps';
 import { MultiProps } from './MultiProps';
+import { PrototypeLinkRow } from './PrototypeLinkRow';
 import { BoardEmbedProps, isBoardEmbedEl, isLinkedImgEl } from './BoardEmbedProps';
 import { LinkedPanel } from './LinkedPanel';
 import { LayerTree } from './LayerTree';
@@ -95,6 +96,7 @@ function Inspector() {
           {isBoardEmbedEl(el) && <BoardEmbedProps key={`b${file}#${el.tid}`} file={file} el={el} />}
           {isLinkedImgEl(el) && <LinkedPanel key={`l${file}#${el.tid}`} path={attr(el, 'src') ?? ''} show={{ file, el }} />}
           <ElementProps key={`${file}#${el.tid}`} file={file} el={el} info={info} />
+          <PrototypeLinkRow key={`p${file}#${el.tid}`} file={file} el={el} />
           <BuildRow file={file} tid={el.tid} />
       </>
     );
@@ -124,7 +126,13 @@ function Inspector() {
         </>
       );
     else if (tab === 'tweaks') body = <TweaksTab file={file} doc={doc} />;
-    else body = <ElementProps key={`${file}#${el.tid}`} file={file} el={el} info={info} />;
+    else
+      body = (
+        <>
+          <ElementProps key={`${file}#${el.tid}`} file={file} el={el} info={info} />
+          {isCanvas && <PrototypeLinkRow key={`p${file}#${el.tid}`} file={file} el={el} />}
+        </>
+      );
   } else if (sel?.kind === 'board' && file && canvas.boards[file]) {
     if (tab === 'tweaks' && doc) body = <TweaksTab file={file} doc={doc} />;
     else if (tab === 'code')

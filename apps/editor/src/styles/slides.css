@@ -623,6 +623,7 @@
   position: fixed;
   left: 50%;
   bottom: 16px;
+  z-index: 7;
   transform: translateX(-50%);
   display: flex;
   align-items: center;

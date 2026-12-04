@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TouchEvent as RTouchEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { t } from '../../i18n';
-import { slideFile } from '@dc/core';
+import { classifyLink, slideFile } from '@dc/core';
 import { display, parsed, slideIds, toast, useStore, type Selection } from '../../store';
 import { isHidden, notesOf } from './slides';
 import { SlideFrame } from './SlideFrame';
@@ -57,7 +57,7 @@ function begin(from: number | null, notes: boolean, dual: boolean): void {
   const i = from ?? Math.max(0, ids.indexOf(s.slide ?? ''));
   resume = { selection: s.selection };
   useStore.setState({
-    present: { index: Math.min(Math.max(0, i), ids.length - 1), step: 0, total: 0, leaving: null, notes, blank: false, help: false, typed: '', dual },
+    present: { index: Math.min(Math.max(0, i), ids.length - 1), step: 0, total: 0, leaving: null, notes, blank: false, help: false, typed: '', history: [], dual },
     mode: 'play',
     selection: null,
     menu: null,
@@ -168,7 +168,49 @@ export function presentStep(dir: 1 | -1): void {
   const next = p.index + dir;
   if (next < 0) return;
   if (next >= ids.length) return stopPresent();
-  useStore.setState({ present: { ...p, index: next, step: 0, total: 0, typed: '', leaving: reducedMotion() ? null : { index: p.index, dir } } });
+  useStore.setState({ present: { ...p, index: next, step: 0, total: 0, typed: '', history: dir > 0 ? [] : p.history, leaving: reducedMotion() ? null : { index: p.index, dir } } });
+}
+
+/**
+ * A hotspot was clicked (or opened with Enter) while presenting: resolve the raw target against this
+ * deck's slides, jump there and remember where it came from; an http(s)/mailto URL opens in a new tab
+ * and the deck stays put; anything else says why it could not go.
+ */
+export function presentGoto(target: string): void {
+  const s = useStore.getState();
+  const p = s.present;
+  if (!p) return;
+  const link = classifyLink(target, visibleIds(), 'slides');
+  if (!link) return;
+  if (link.kind === 'url') {
+    window.open(link.url, '_blank', 'noopener');
+    return;
+  }
+  if (link.kind === 'invalid') return toast(t(link.reason === 'scheme' ? 'prototype.invalidScheme' : 'prototype.invalidMissing'));
+  const ids = visibleIds();
+  const to = ids.indexOf(link.page);
+  if (to < 0 || to === p.index) return;
+  const history = [...p.history, p.index].slice(-50);
+  useStore.setState({
+    present: { ...p, index: to, step: 0, total: 0, typed: '', blank: false, history, leaving: reducedMotion() ? null : { index: p.index, dir: to > p.index ? 1 : -1 } },
+  });
+}
+
+/** Back to the slide a link jumped from; with no jump behind, the previous slide. */
+export function presentBack(): void {
+  const p = useStore.getState().present;
+  if (!p) return;
+  const ids = visibleIds();
+  let history = p.history;
+  while (history.length) {
+    const prev = history[history.length - 1];
+    history = history.slice(0, -1);
+    if (prev >= 0 && prev < ids.length && prev !== p.index) {
+      useStore.setState({ present: { ...p, index: prev, step: 0, total: 0, typed: '', blank: false, history, leaving: reducedMotion() ? null : { index: p.index, dir: -1 } } });
+      return;
+    }
+  }
+  presentStep(-1);
 }
 
 /** Go straight to a slide (Home, End, a typed page number); a black screen goes away with it. */
@@ -215,12 +257,12 @@ export function presentJump(): void {
   goTo(n - 1);
 }
 
-/** Backspace: erase a typed digit, or step back when none is being typed. */
+/** Backspace: erase a typed digit, else return to where a link came from, else step back. */
 export function presentErase(): void {
   const p = useStore.getState().present;
   if (!p) return;
   if (p.typed) return useStore.setState({ present: { ...p, typed: p.typed.slice(0, -1) } });
-  presentStep(-1);
+  presentBack();
 }
 
 export function toggleBlank(): void {
@@ -374,12 +416,14 @@ export function Present() {
               scale={k}
               use="present"
               step={p.step}
+              onActivity={kick}
               onSteps={(total) => useStore.setState((s) => (s.present && s.present.total !== total ? { present: { ...s.present, total } } : {}))}
             />
           </div>
         )}
-        {!p.blank && !p.help && (
+        {p.leaving && !p.blank && !p.help && !dual && (
           <>
+            {/* while a slide is changing the new frame may not be ready yet: these zones page until it is */}
             <button className="pzone pz-back" tabIndex={-1} aria-label={t('slides.present.previous')} onClick={() => zone(-1)} />
             <button className="pzone pz-next" tabIndex={-1} aria-label={t('slides.present.next')} onClick={() => zone(1)} />
           </>
@@ -420,6 +464,11 @@ export function Present() {
       )}
       {p.typed && !dual && <div className="pgoto">{t('slides.present.goTo', { n: p.typed })}</div>}
       <div className={`pbar ${showBar ? 'show' : ''}`}>
+        {p.history.length > 0 && !dual && (
+          <button className="tb" tabIndex={-1} onClick={presentBack} title={t('prototype.back')} aria-label={t('prototype.back')}>
+            ↩ {t('prototype.back')}
+          </button>
+        )}
         <button className="tb" tabIndex={-1} onClick={() => zone(-1)} aria-label={t('slides.present.previous')}>
           ‹
         </button>

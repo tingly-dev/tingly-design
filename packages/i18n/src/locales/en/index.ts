@@ -25,6 +25,7 @@ import search from './search';
 import templates from './templates';
 import palette from './palette';
 import versions from './versions';
+import prototype from './prototype';
 
 export default {
   common,
@@ -54,4 +55,5 @@ export default {
   templates,
   palette,
   versions,
+  prototype,
 };
