@@ -6,6 +6,7 @@ Run with `pnpm dev` started with e2e/fake-claude first on PATH: python3 e2e/conv
 import os, json, time, urllib.request, urllib.error
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
+API = os.environ.get('DC_API', 'http://localhost:8787')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG = os.environ.get('FAKE_CLAUDE_LOG', '/tmp/fake-claude.log')
 PROJECT = 'tingly-box-console-canvas'
@@ -20,6 +21,13 @@ def check(name, ok, extra=''):
 
 def api(path, body=None, method=None):
     req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={'content-type': 'application/json'})
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read())
+
+def cfg(path, body=None, method=None):
+    """The settings file's routes: straight to the server, so a method the editor's dev proxy does not carry is not in the way."""
+    # 127.0.0.1, not localhost: another process may hold the same port on ::1, which urllib reaches first
+    req = urllib.request.Request(API.replace('//localhost:', '//127.0.0.1:') + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={'content-type': 'application/json'})
     with urllib.request.urlopen(req) as r:
         return json.loads(r.read())
 
@@ -73,17 +81,17 @@ try:
 
     # the endpoint Claude Code is started with: a saved one reaches the command, Restore default takes it away
     endpoint = f"http://127.0.0.1:{8790 + int(os.environ.get('DC_E2E_OFFSET', 0))}/tingly/claude_code"
-    api('/api/ai-config', {'claudeMode': 'custom', 'claudeBaseUrl': endpoint, 'claudeKey': 'secret-token'})
+    cfg('/api/ai-config', {'claudeMode': 'custom', 'claudeBaseUrl': endpoint, 'claudeKey': 'secret-token'}, method='PUT')
     s = run('where do you go')
     check('a saved endpoint is what the claude command gets', len(s) == 1 and s[0].get('base') == endpoint and s[0].get('token') is True, s)
-    check('the key is not read back', 'secret-token' not in json.dumps(api('/api/ai-config')))
-    api('/api/ai-config/claude', method='DELETE')
+    check('the key is not read back', 'secret-token' not in json.dumps(cfg('/api/ai-config')))
+    cfg('/api/ai-config/claude', method='DELETE')
     s = run('back to your own sign-in')
     check('Restore default takes the endpoint and token away', len(s) == 1 and s[0].get('base') == '' and not s[0].get('token') and not s[0].get('apiKey'), s)
 finally:
     try: api(f'/api/projects/{PROJECT}/conversation', method='DELETE')
     except Exception: pass
-    try: api('/api/ai-config/claude', method='DELETE')
+    try: cfg('/api/ai-config/claude', method='DELETE')
     except Exception: pass
 
 failed = [n for n, ok in results if not ok]

@@ -415,9 +415,6 @@ function AiSettings() {
               />
               <Locked source={cfg.claude.box.model.source} />
             </label>
-            <p className="status" data-claude-address>
-              <code className="addr">{boxAddress}</code>
-            </p>
           </>
         )}
         {mode === 'custom' && (
@@ -458,7 +455,7 @@ function AiSettings() {
             <span>{t('aiSettings.endpointLocal')}</span>
           ) : (
             <>
-              <code className="addr">{endpoint}</code>
+              <code className="addr" data-claude-address={mode === 'box' ? '' : undefined}>{endpoint}</code>
               <span className="tag" data-endpoint-source-label>
                 {t(`aiSettings.source.${endpointSource}`)}
               </span>

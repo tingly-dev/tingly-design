@@ -143,6 +143,7 @@ async def main():
         cfg = json.load(urllib.request.urlopen(BASE + '/api/ai-config'))
         check(cfg['fast']['key']['set'] is False, 'a saved key is not sent to another address')
         # Restore default forgets the saved Claude Code connection; without a host gateway it is the local sign-in again
+        await pg.goto(BASE + '/')
         await pg.locator('button[aria-label="AI model settings"]').click()
         await expect(dlg).to_be_visible()
         await expect(claude.locator('[data-claude-reset]')).to_be_visible()
