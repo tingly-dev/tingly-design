@@ -36,6 +36,7 @@ SUITES = {
     'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev', 'palette': 'dev', 'versions': 'dev',
     'export_menu': 'dev', 'wechat': 'dev', 'doc_theme': 'dev', 'export_image': 'dev', 'export': 'dev', 'pptx': 'dev', 'pptx_edit': 'dev', 'archive': 'dev', 'claude_design': 'dev', 'copy_png': 'dev', 'block_bar': 'dev',
     'slide_to_motion': 'dev',
+    'element_move': 'dev',
     'fast': 'dev', 'fast_slides': 'dev', 'fast_motion': 'dev', 'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
     'ai_settings': 'dev-bare', 'image_gen': 'dev-bare',
     'conversation': 'fake-claude', 'follow_up': 'fake-claude', 'folder_groups': 'fake-claude', 'agent_project': 'fake-claude', 'review': 'fake-claude', 'slides_look': 'fake-claude',

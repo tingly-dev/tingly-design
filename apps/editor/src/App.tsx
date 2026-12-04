@@ -9,7 +9,7 @@ import { CanvasTopBar, LeftBar, RightBar } from './components/canvas/Bars';
 import { RightPanel } from './components/panel/RightPanel';
 import { FilesPane } from './components/canvas/FilesPane';
 import { PromptBar } from './components/PromptBar';
-import { ContextMenu, FocusView, JournalPopover, NoteFormatBar } from './components/Overlays';
+import { ContextMenu, FocusView, JournalPopover, MoveToBoardMenu, NoteFormatBar } from './components/Overlays';
 import { ExpandPanel } from './components/ContentForm';
 import { SlidesApp } from './components/slides/SlidesApp';
 import { PresenterConsole } from './components/slides/PresenterConsole';
@@ -164,6 +164,7 @@ function CanvasApp() {
         {(pane === 'inspector' || pane === 'review') && mode === 'edit' && <RightPanel />}
         {pane === 'files' && mode === 'edit' && <FilesPane />}
         <ContextMenu />
+        <MoveToBoardMenu />
         {mode === 'edit' && <ExpandPanel />}
         {mode === 'edit' && <NoteFormatBar />}
         <FocusView />

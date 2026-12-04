@@ -12,6 +12,7 @@ import {
   wrapSelection,
 } from './actions';
 import { expandSelection } from './expand';
+import { openMoveMenu } from './canvasMove';
 import { redo, togglePane, undo, useStore, type Tool } from './store';
 import { fitAll, zoomAt, zoomToSelection } from './components/canvas/view';
 import { addSlide, stepSlide } from './components/slides/slides';
@@ -98,6 +99,7 @@ export function handleKey(key: string, meta: boolean, shift: boolean, _alt = fal
     return true;
   }
   if (s.mode === 'play') return false;
+  if (!meta && !shift && k === 'm' && s.kind === 'design' && openMoveMenu()) return true;
   if (key === 'Delete' || key === 'Backspace') deleteSelection();
   else if (key === ']') orderSelection('last');
   else if (key === '[') orderSelection('first');

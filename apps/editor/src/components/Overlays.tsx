@@ -19,6 +19,7 @@ import {
 } from '../actions';
 import { api, type GitState, type Stage, type StagePlan } from '../api';
 import { canvasOf, display, toast, useCanvas, useStore } from '../store';
+import { moveSelectionToBoard, moveTargets } from '../canvasMove';
 import { restoreStage } from '../stageRestore';
 import { getClip } from '../clipboard';
 import { lockOf } from '../layerFlags';
@@ -83,6 +84,9 @@ export function ContextMenu() {
       <hr />
       <MenuItem label={t('canvas.menu.toLast')} keys="]" disabled={isRoot || lk} onSelect={run(() => orderSelection('last'))} />
       <MenuItem label={t('canvas.menu.toFirst')} keys="[" disabled={isRoot || lk} onSelect={run(() => orderSelection('first'))} />
+      {sel.kind === 'el' && !isRoot && !lk && moveTargets(sel.file).length > 0 && (
+        <MenuItem label={t('canvas.move.menu')} keys="M" onSelect={run(() => useStore.setState({ moveMenu: { x: menu.x, y: menu.y } }))} />
+      )}
       {sel.kind === 'el' && (
         <>
           <hr />
@@ -104,6 +108,37 @@ export function ContextMenu() {
       )}
       <hr />
       <MenuItem label={sel.kind === 'board' ? t('canvas.menu.deleteBoard') : t('common.delete')} keys="⌫" danger disabled={isRoot || lk} onSelect={run(() => deleteSelection())} />
+    </Menu>
+  );
+}
+
+// ---------------------------------------------------------------- move to artboard
+
+/** The "Move to artboard…" list, opened from the context menu or the M key. */
+export function MoveToBoardMenu() {
+  const { t } = useTranslation();
+  const menu = useStore((s) => s.moveMenu);
+  const sel = useStore((s) => s.selection);
+  const canvas = useCanvas();
+  if (!menu || sel?.kind !== 'el') return null;
+  const close = () => useStore.setState({ moveMenu: null });
+  const boards = moveTargets(sel.file);
+  return (
+    <Menu x={menu.x} y={menu.y} onClose={close} label={t('canvas.move.menu')}>
+      {boards.length ? (
+        boards.map((f) => (
+          <MenuItem
+            key={f}
+            label={canvas.boards[f]?.title || f.replace(/\.dc\.html$/, '')}
+            onSelect={() => {
+              close();
+              void moveSelectionToBoard(f);
+            }}
+          />
+        ))
+      ) : (
+        <MenuItem label={t('canvas.move.none')} disabled onSelect={() => {}} />
+      )}
     </Menu>
   );
 }

@@ -30,6 +30,7 @@ export function Canvas() {
   // which `applyView` keeps current on the DOM nodes instead of through React.
   const tool = useStore((s) => s.tool);
   const page = useStore((s) => s.page);
+  const moveDrag = useStore((s) => s.moveDrag);
   const [panning, setPanning] = useState(false);
   const [space, setSpace] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -267,6 +268,7 @@ export function Canvas() {
   };
 
   const startView = useStore.getState().view;
+  const z = startView.zoom;
   const cls = ['canvas', tool === 'hand' || space ? 't-hand' : '', panning ? 'panning' : '', tool === 'text' ? 't-text' : '', CREATE.has(tool) && tool !== 'text' ? 't-create' : '']
     .filter(Boolean)
     .join(' ');
@@ -284,6 +286,35 @@ export function Canvas() {
             <CanvasItem key={id} id={id} note={n} />
           ))}
         {draft && <DraftOverlay draft={draft} />}
+        {moveDrag && (
+          <>
+            {moveDrag.target &&
+              (() => {
+                const b = canvas.boards[moveDrag.target];
+                if (!b) return null;
+                const title = b.title || moveDrag.target.replace(/\.dc\.html$/, '');
+                return (
+                  <div
+                    className={`board-drop${moveDrag.targetLocked ? ' locked' : ''}`}
+                    style={{ left: b.x, top: b.y, width: b.w, height: b.h, borderWidth: 2 / z }}
+                    data-drop-board={moveDrag.target}
+                  >
+                    <span
+                      className="drop-label"
+                      style={{ transform: `scale(${1 / z})`, transformOrigin: '0 100%' }}
+                    >
+                      {moveDrag.targetLocked ? t('canvas.move.lockedTarget', { title }) : moveDrag.alt ? t('canvas.move.copyTo', { title }) : t('canvas.move.moveTo', { title })}
+                    </span>
+                  </div>
+                );
+              })()}
+            <div
+              className="drag-shadow"
+              style={{ left: moveDrag.place.x, top: moveDrag.place.y, width: moveDrag.rect.w, height: moveDrag.rect.h, borderWidth: 1.5 / z }}
+            />
+          </>
+        )}
+
       </div>
     </div>
   );

@@ -164,7 +164,8 @@ async def main():
         cb = await card.bounding_box()
         await pg.mouse.move(cb['x'] + 20, cb['y'] + 4)
         await pg.mouse.down()
-        await pg.mouse.move(cb['x'] + 20, cb['y'] + 260, steps=15)
+        # stay inside the artboard (the visible one is scaled down): out of the grid card, not off the artboard
+        await pg.mouse.move(cb['x'] + 20, cb['y'] + 120, steps=15)
         await pg.mouse.up()
         def card_abs():
             m = re.search(r'<div style="([^"]*)">\s*<div[^>]*>Providers', src())
