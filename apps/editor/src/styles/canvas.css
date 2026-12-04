@@ -318,6 +318,104 @@
 }
 
 
+/* ------------------------------------------------------------- image crop */
+
+/* Cropping an image item in place: the frame is the crop window, the picture around it is dimmed (.design/image-crop.md). */
+
+.item .imgcrop {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+
+.cropsurf {
+  position: absolute;
+  transform-origin: 50% 50%;
+  z-index: 2;
+}
+
+.cropsurf:focus {
+  outline: none;
+}
+
+
+.cropsurf-dim {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 0 0 50000px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+
+.cropsurf-edge {
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px var(--accent);
+  pointer-events: none;
+}
+
+
+.cropsurf-handle {
+  position: absolute;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+
+.cropbar {
+  position: absolute;
+  z-index: 3;
+  transform-origin: 50% 100%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 36px;
+  padding: 0 5px;
+  background: var(--panel);
+  border-radius: 10px;
+  box-shadow: var(--float-shadow);
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+
+.cropbar .sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 3px;
+}
+
+
+.cropbar select {
+  height: 26px;
+  border: 0;
+  background: var(--panel-2);
+  border-radius: 6px;
+  padding: 0 22px 0 6px;
+}
+
+
+.cropbar input[type='range'] {
+  width: 78px;
+  accent-color: var(--accent);
+}
+
+
+.cropbar-info {
+  color: var(--muted);
+  font: 11px var(--mono);
+  padding: 0 3px;
+}
+
+
 /* ------------------------------------------------------------- files pane */
 
 /* The canvas's files pane: the project folder as it is on disk (.design/files-pane.md). */

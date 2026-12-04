@@ -18,6 +18,16 @@ export interface BoardEntry {
 
 export type NoteFill = 'gray' | 'red' | 'orange' | 'green' | 'teal' | 'blue' | 'purple' | 'pink';
 
+/** Which part of an image item's own file is shown, normalized to the picture (0..1). */
+export interface CropRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export const FULL_CROP: CropRect = { x: 0, y: 0, w: 1, h: 1 };
+
 export type ShapeKind = 'rect' | 'oval' | 'line' | 'arrow' | 'pen' | 'image';
 export type ArrowHead = 'none' | 'open' | 'filled';
 
@@ -43,6 +53,8 @@ export interface NoteEntry {
   /** image */
   src?: string;
   alt?: string;
+  /** image: the part of the file shown, normalized to the picture; absent = the old cover fit over the whole picture */
+  crop?: CropRect;
   rotate?: number;
   flipX?: boolean;
   flipY?: boolean;
@@ -95,6 +107,34 @@ export function noteBox(n: NoteEntry): { x: number; y: number; w: number; h: num
   const w = n.kind === 'title1' ? Math.min(n.maxW ?? 1600, Math.max(200, (n.text ?? '').length * size * 0.9)) : n.w ?? 240;
   const lines = Math.max(1, (n.text ?? '').split('\n').length);
   return { x: n.x, y: n.y, w, h: Math.min(n.maxH ?? 99999, Math.round(size * 1.45 * lines) + (n.kind === 'title1' ? 0 : 32)) };
+}
+
+/**
+ * Clamp a crop rectangle to the picture: inside `0..1`, with a usable smallest
+ * side. A rectangle already inside is returned as it is.
+ */
+export function clampCrop(c: CropRect, min = 0.01): CropRect {
+  const w = Math.min(1, Math.max(min, c.w));
+  const h = Math.min(1, Math.max(min, c.h));
+  const x = Math.min(Math.max(0, c.x), 1 - w);
+  const y = Math.min(Math.max(0, c.y), 1 - h);
+  return { x, y, w, h };
+}
+
+/** The part of a picture that `object-fit: cover` shows in a box, as a crop rectangle. */
+export function coverCrop(nw: number, nh: number, w: number, h: number): CropRect {
+  if (!(nw > 0 && nh > 0 && w > 0 && h > 0)) return { ...FULL_CROP };
+  if (nw / nh > w / h) {
+    const cw = (w / h) / (nw / nh);
+    return { x: (1 - cw) / 2, y: 0, w: cw, h: 1 };
+  }
+  const ch = (nw / nh) / (w / h);
+  return { x: 0, y: (1 - ch) / 2, w: 1, h: ch };
+}
+
+/** Whether a crop shows the whole picture (within a small tolerance). */
+export function isFullCrop(c: CropRect, eps = 1e-4): boolean {
+  return c.x <= eps && c.y <= eps && c.w >= 1 - eps && c.h >= 1 - eps;
 }
 
 export function uniqueNoteId(c: CanvasJson, prefix = 'n'): string {

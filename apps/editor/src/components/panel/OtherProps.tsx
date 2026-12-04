@@ -2,7 +2,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NOTE_SIZES, boardTweaks, formatTime, setPropDefault, timeSpec, type TimeSpec, type BoardEntry, type DcDoc, type NoteEntry, type NoteFill, type PropSpec } from '@dc/core';
-import { duplicateBoard, resizeBoard, scaleBoard, updateBoard, updateNote } from '../../actions';
+import { duplicateBoard, resetCrop, resizeBoard, scaleBoard, startCrop, updateBoard, updateNote } from '../../actions';
 import { SizeRows } from './SizeRows';
 import { deleteBoard, display, edit, useStore } from '../../store';
 import { TEXT_COLORS, sizeOf } from '../canvas/Item';
@@ -320,13 +320,37 @@ export function ItemProps({ id, note }: { id: string; note: NoteEntry }) {
             </>
           ) : (
             <Row label={t('panel.field.size')}>
-              <Field value={String(note.w ?? 0)} onCommit={(v) => num(v) !== undefined && up({ w: Math.max(4, num(v)!) }, 'resized')} label={t('panel.field.w')} pre="W" />
-              <Field value={String(note.h ?? 0)} onCommit={(v) => num(v) !== undefined && up({ h: Math.max(4, num(v)!) }, 'resized')} label={t('panel.field.h')} pre="H" />
+              <Field value={String(note.w ?? 0)} onCommit={(v) => {
+                if (num(v) === undefined) return;
+                if (note.kind === 'image' && note.crop && note.h) {
+                  const w = Math.max(8, num(v)!);
+                  up({ w, h: Math.max(8, Math.round((note.h * w) / (note.w || w))) }, 'resized');
+                } else up({ w: Math.max(4, num(v)!) }, 'resized');
+              }} label={t('panel.field.w')} pre="W" />
+              <Field value={String(note.h ?? 0)} onCommit={(v) => {
+                if (num(v) === undefined) return;
+                if (note.kind === 'image' && note.crop && note.w) {
+                  const h = Math.max(8, num(v)!);
+                  up({ h, w: Math.max(8, Math.round((note.w * h) / (note.h || h))) }, 'resized');
+                } else up({ h: Math.max(4, num(v)!) }, 'resized');
+              }} label={t('panel.field.h')} pre="H" />
             </Row>
           )}
           {!line && note.kind !== 'pen' && (
             <Row label={t('panel.field.fill')}>
               <ColorField value={note.css?.background ?? ''} onCommit={(v) => css('background', v)} label={t('panel.field.fillColor')} />
+            </Row>
+          )}
+          {note.kind === 'image' && (
+            <Row label={t('panel.item.crop')}>
+              <button className="btn sm" disabled={note.locked} title={note.locked ? t('canvas.crop.locked') : t('panel.item.cropHint')} onClick={() => startCrop(id)}>
+                {note.crop ? t('panel.item.cropped') : t('panel.item.crop')}
+              </button>
+              {note.crop && (
+                <button className="btn sm" onClick={() => resetCrop(id)}>
+                  {t('panel.item.resetCrop')}
+                </button>
+              )}
             </Row>
           )}
           {(line || note.kind === 'pen') && (

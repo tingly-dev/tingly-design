@@ -92,6 +92,10 @@ export default {
     endCap: 'End cap',
     openArrow: 'Open arrow',
     filledArrow: 'Filled arrow',
+    crop: 'Crop…',
+    resetCrop: 'Reset crop',
+    cropped: 'Cropped',
+    cropHint: 'Show part of the picture in this frame.',
   },
   color: {
     pickerLabel: '{{label}} (picker)',

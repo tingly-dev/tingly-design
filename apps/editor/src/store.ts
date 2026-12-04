@@ -155,6 +155,8 @@ export interface State extends AgentState, ReviewState {
   focused: string | null;
   /** a note being retyped on the canvas */
   editingNote: string | null;
+  /** an image item whose framing is being cropped on the canvas (the frame is the crop window) */
+  cropping: string | null;
   menu: { x: number; y: number } | null;
   /** the form for what the selected element holds (a picture's source, a link's address, a card's parts), opened by a double-click or Enter; see expand.ts */
   expand: { file: string; tid: number; x: number; y: number; near?: string } | null;
@@ -202,6 +204,7 @@ export const useStore = create<State>(() => ({
   page: '',
   focused: null,
   editingNote: null,
+  cropping: null,
   menu: null,
   expand: null,
   journalOpen: false,
@@ -317,7 +320,7 @@ export async function openProject(name: string): Promise<void> {
     history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`);
   }, () => {});
   clearPointers();
-  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, lastScale: null, undo: [], redo: [], ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, present: null, motionView: null });
+  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, lastScale: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, present: null, motionView: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
   const entries: Record<string, FileEntry> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };

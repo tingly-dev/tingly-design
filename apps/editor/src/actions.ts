@@ -355,6 +355,18 @@ export function addNote(note: NoteEntry): string {
   return id;
 }
 
+/** Enter crop on an image item: the frame becomes the crop window; nothing is written until Apply. */
+export function startCrop(id: string): void {
+  const n = canvasOf(get()).notes[id];
+  if (!n || n.kind !== 'image' || n.locked) return;
+  set({ selection: { kind: 'note', id }, editingNote: null, menu: null, cropping: id });
+}
+
+/** Put an image item's framing back to the whole original picture, as one undo step. */
+export function resetCrop(id: string): void {
+  updateNote(id, (n) => void delete n.crop, 'crop reset');
+}
+
 export function updateNote(id: string, patch: Partial<NoteEntry> | ((n: NoteEntry) => void), what = 'changed'): void {
   editCanvas((c) => {
     const n = c.notes[id];
