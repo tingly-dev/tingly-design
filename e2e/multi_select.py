@@ -208,6 +208,7 @@ async def main():
             await click(pg, frame, '[data-k="c"]', ['Shift'])
             await pg.wait_for_timeout(300)
             check('a value that differs shows Mixed', await pg.locator('.panel').get_by_text('Mixed', exact=True).count() >= 1)
+            await pg.screenshot(path=OUT + 'multi-select-state.png')
 
             # --- marquee and ⌘A take every unlocked element, locked left out ----------------
             await frame.locator('body').press('Escape')

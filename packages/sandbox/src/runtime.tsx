@@ -683,6 +683,8 @@ interface Drag {
   active: boolean;
   mode: 'reorder' | 'out';
   drop: { target: number; where: 'before' | 'after' } | null;
+  /** Alt held: the drag leaves a copy behind instead of moving (a drag out copies to another artboard) */
+  alt: boolean;
   saved: { opacity: string; transform: string; transition: string };
 }
 let drag: Drag | null = null;
@@ -735,6 +737,7 @@ function startDrag(tid: number, e: PointerEvent) {
     active: false,
     mode: 'reorder',
     drop: null,
+    alt: e.altKey,
     saved: { opacity: el.style.opacity, transform: el.style.transform, transition: el.style.transition },
   };
 }
@@ -855,7 +858,9 @@ function endDrag(e: PointerEvent, cancel = false) {
   }
   if (d.mode === 'reorder') {
     restore();
-    if (d.drop) post({ dc: 'move', tid: d.tid, ...d.drop });
+    // Alt dragged inside a flow: leave a copy next to the original (it does not move in the flow)
+    if (d.alt) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set: {}, parentTid: null, parentSet: {} }] });
+    else if (d.drop) post({ dc: 'move', tid: d.tid, ...d.drop });
     return;
   }
   const dx = e.clientX - d.start.x;
@@ -875,7 +880,10 @@ function endDrag(e: PointerEvent, cancel = false) {
     if (srcParent?.parent && !/(^|;)\s*height\s*:/.test(ps)) parentSet.height = `${Math.round(pr.height)}px`;
   }
   const parentTid = Number(d.parent.getAttribute('data-dc-tid'));
-  post({ dc: 'dragout', tid: d.tid, set, parentTid: Number.isFinite(parentTid) ? parentTid : null, parentSet });
+  const pid = Number.isFinite(parentTid) ? parentTid : null;
+  // Alt held: the original stays and a copy lands where the pointer dropped (a drag out copies to another artboard)
+  if (d.alt) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set, parentTid: pid, parentSet }] });
+  else post({ dc: 'dragout', tid: d.tid, set, parentTid: pid, parentSet });
 }
 
 // ------------------------------------------------------------- resizing
@@ -1276,7 +1284,9 @@ document.addEventListener(
       return !!el && el.contains(e.target as Node);
     });
     if (inside === undefined) return;
-    if (e.altKey || current.selection.length > 1) return startGroupDrag(e);
+    // a multi-selection drags as a group (Alt drags a copy of it); a single element keeps the
+    // single drag, whose Alt drag-out copies it to another artboard (`.design/element-move.md`)
+    if (current.selection.length > 1) return startGroupDrag(e);
     if (draggable(inside)) startDrag(inside, e);
   },
   true,
