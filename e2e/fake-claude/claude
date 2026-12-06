@@ -1,36 +1,116 @@
 #!/usr/bin/env node
-// A stand-in for the `claude` CLI for the conversation suite: records how it was called ($FAKE_CLAUDE_LOG),
-// answers with a session id (the one it was resumed with, else a new one) and a result.
+// A stand-in for the `claude` CLI: records how it was called ($FAKE_CLAUDE_LOG), answers with a session id (the one
+// it was resumed with, else a new one) and a result. It speaks both invocation shapes the server uses:
+//   - one-shot: `claude -p "<prompt>" ...`
+//   - streaming: `claude -p --input-format stream-json --output-format stream-json --replay-user-messages ...`,
+//     with the first user message on stdin and any message sent into the running turn afterwards (a "HOLD" in the
+//     first request makes it keep working while it listens, so e2e/chat_interject.py can send a second one).
 import fs from 'fs';
 import { randomUUID } from 'crypto';
 import { execSync } from 'child_process';
+import readline from 'readline';
+
 const args = process.argv.slice(2);
-if (args[0] === '--version') { console.log('0.0.0-fake'); process.exit(0); }
-// Windows delegates pass the prompt on stdin, with `-p` and no value (cmd.exe cannot carry its newlines).
-const pi = args.indexOf('-p');
-const next = pi >= 0 ? args[pi + 1] : undefined;
-let prompt = next && !next.startsWith('-') ? next : undefined;
-if (prompt === undefined) {
-  const chunks = [];
-  for await (const chunk of process.stdin) chunks.push(chunk);
-  prompt = Buffer.concat(chunks).toString('utf8');
+const LOST = '00000000-0000-4000-8000-000000000000';
+if (args[0] === '--version') {
+  console.log('0.0.0-fake');
+  process.exit(0);
 }
-const i = args.indexOf('--resume');
-const resume = i >= 0 ? args[i + 1] : null;
+const argOf = (flag) => (args.indexOf(flag) >= 0 ? args[args.indexOf(flag) + 1] : null);
+const has = (flag) => args.includes(flag);
+const resume = argOf('--resume');
+const streaming = argOf('--input-format') === 'stream-json';
+const replay = has('--replay-user-messages');
+const partial = has('--include-partial-messages');
 const log = (o) => fs.appendFileSync(process.env.FAKE_CLAUDE_LOG || '/tmp/fake-claude.log', JSON.stringify(o) + '\n');
-log({ ev: 'start', resume, prompt, args,
+const out = (o) => console.log(JSON.stringify(o));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let prompt = '';
+/** Messages the person sent into the running turn, in order; each is echoed when the model takes it up. */
+const inserted = [];
+let firstMessage;
+const first = new Promise((r) => (firstMessage = r));
+let inputClosed;
+const closed = new Promise((r) => (inputClosed = r));
+
+function readStdin() {
+  const rl = readline.createInterface({ input: process.stdin });
+  rl.on('close', inputClosed);
+  (async () => {
+    let firstOne = true;
+    for await (const line of rl) {
+      if (!line.trim()) continue;
+      let m;
+      try {
+        m = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (m.type !== 'user') continue;
+      const c = m.message?.content;
+      const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('') : '';
+      if (firstOne) {
+        firstOne = false;
+        prompt = text;
+        firstMessage();
+      } else {
+        inserted.push(text);
+        log({ ev: 'received', text, at: Date.now() });
+      }
+    }
+  })();
+}
+
+if (streaming) {
+  // e2e/chat_interject.py uses this to check the one-shot queue fallback
+  if (process.env.FAKE_REJECT_STREAM === '1') {
+    process.stderr.write("error: unknown option '--input-format'\n");
+    log({ ev: 'end', code: 1 });
+    process.exit(1);
+  }
+  readStdin();
+  await first;
+  if (prompt.includes('REJECT_STREAM')) {
+    process.stderr.write("error: unknown option '--input-format'\n");
+    log({ ev: 'end', code: 1 });
+    process.exit(1);
+  }
+} else {
+  // Windows delegates pass the prompt on stdin, with `-p` and no value (cmd.exe cannot carry its newlines)
+  const pi = args.indexOf('-p');
+  const next = pi >= 0 ? args[pi + 1] : undefined;
+  if (next && !next.startsWith('-')) prompt = next;
+  else {
+    const chunks = [];
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    prompt = Buffer.concat(chunks).toString('utf8');
+  }
+}
+log({
+  ev: 'start',
+  resume,
+  prompt,
+  args,
   // the endpoint the server started it with, and whether a token came with it (never the token itself)
-  base: process.env.ANTHROPIC_BASE_URL || '', token: Boolean(process.env.ANTHROPIC_AUTH_TOKEN), apiKey: Boolean(process.env.ANTHROPIC_API_KEY) });
-if (resume === '00000000-0000-4000-8000-000000000000') {
+  base: process.env.ANTHROPIC_BASE_URL || '',
+  token: Boolean(process.env.ANTHROPIC_AUTH_TOKEN),
+  apiKey: Boolean(process.env.ANTHROPIC_API_KEY),
+});
+if (resume === LOST) {
   process.stderr.write(`No conversation found with session ID: ${resume}\n`);
   log({ ev: 'end', code: 1 });
   process.exit(1);
 }
+
+const session = resume || randomUUID();
+out({ type: 'system', subtype: 'init', session_id: session });
+
 // `FAKE_RUN: <command>` in the request: what a model would do, a command of its own, but only one its --allowedTools allows
-const asked = /FAKE_RUN: (.+)/.exec(prompt ?? '');
+const asked = /FAKE_RUN: (.+)/.exec(prompt);
 if (asked) {
   const cmd = asked[1].trim();
-  const allowed = (args[args.indexOf('--allowedTools') + 1] ?? '').split(',').some((t) => {
+  const allowed = (argOf('--allowedTools') ?? '').split(',').some((t) => {
     const m = /^Bash\((.*):\*\)$/.exec(t);
     return !!m && cmd.startsWith(m[1]);
   });
@@ -43,6 +123,7 @@ if (asked) {
     }
   }
 }
+
 // `FAKE_WRITE: <path>` … `FAKE_END`: write a file as the Edit tool would (path from the working directory);
 // `FAKE_WAIT: <path>`: then, like a model told to, wait until that file is newer than the writes and log what it says
 let wrote = 0;
@@ -56,12 +137,73 @@ const waitFor = /FAKE_WAIT: (\S+)/.exec(prompt)?.[1];
 if (waitFor) {
   const until = Date.now() + 30_000;
   const fresh = () => fs.existsSync(waitFor) && fs.statSync(waitFor).mtimeMs > wrote;
-  while (!fresh() && Date.now() < until) await new Promise((r) => setTimeout(r, 200));
+  while (!fresh() && Date.now() < until) await sleep(200);
   log({ ev: 'read', path: waitFor, text: fresh() ? fs.readFileSync(waitFor, 'utf8') : null });
 }
-const session = resume || randomUUID();
-console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: session }));
-setTimeout(() => {
-  console.log(JSON.stringify({ type: 'result', result: 'ok', is_error: false, session_id: session }));
-  log({ ev: 'end', code: 0, session });
-}, 150);
+
+// HOLD/SLOW: keep working long enough for the suite to send a message into the running turn
+if (/HOLD|SLOW/.test(prompt)) {
+  const until = Date.now() + 8000;
+  while (Date.now() < until) await sleep(100);
+} else {
+  await sleep(120);
+}
+
+// the CLI takes an inserted message up right after the running step, then echoes it
+const seen = [];
+for (const text of inserted.splice(0)) {
+  seen.push(text);
+  if (replay) out({ type: 'user', isReplay: true, message: { role: 'user', content: text } });
+  log({ ev: 'read', text, at: Date.now() });
+  await sleep(60);
+}
+
+const markdown = prompt.includes('MARKDOWN');
+const answer = markdown
+  ? [
+      '## 检查结果',
+      '',
+      '**粗体** 和 `npm run build`。',
+      '',
+      '- 第一项',
+      '- 第二项',
+      '',
+      '| 文件 | 改动 |',
+      '| --- | --- |',
+      '| Main.dc.html | 标题 |',
+      '',
+      '[说明](https://example.com/docs) 与 [危险](javascript:window.__xss=1)',
+      '',
+      '![远程图](https://example.com/a.png) ![本地图](uploads/a.png)',
+      '',
+      '```bash',
+      'npm run build',
+      '```',
+      '',
+      '<script>window.__xss = 1</script>',
+      '<img src="x" onerror="window.__xss = 2">',
+    ].join('\n')
+  : seen.length
+    ? `收到 ${1 + seen.length} 条要求。with the inserted message: ${seen.join(' | ')}`
+    : 'ok';
+const answerChunks = answer;
+
+if (partial) {
+  const chunk = answerChunks;
+  out({ type: 'stream_event', session_id: session, event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } } });
+  const step = /STREAMSLOW/.test(prompt) ? 8 : 4;
+  const wait = /STREAMSLOW/.test(prompt) ? 120 : 40;
+  const pieces = chunk.match(new RegExp(`.{1,${step}}`, 'gu')) ?? [];
+  for (const piece of pieces) {
+    out({ type: 'stream_event', session_id: session, event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: piece } } });
+    await sleep(wait);
+  }
+}
+
+out({ type: 'assistant', session_id: session, message: { content: [{ type: 'text', text: answer }] } });
+out({ type: 'result', result: answer, is_error: false, session_id: session });
+log({ ev: 'end', code: 0, session });
+// the server closes stdin when the turn is done; a real CLI then exits
+if (streaming) await Promise.race([closed, sleep(1500)]);
+process.exit(0);
+

@@ -55,7 +55,8 @@
   },
   "交给 Claude Code": {
     "design": [
-      "run_feed"
+      "run_feed",
+      "chat_interject"
     ],
     "slides": [
       "run_feed"
@@ -76,7 +77,8 @@
   },
   "运行反馈": {
     "design": [
-      "run_feed"
+      "run_feed",
+      "chat_interject"
     ],
     "slides": [
       "run_feed"
@@ -748,7 +750,8 @@
   },
   "对话记录": {
     "design": [
-      "chat_panel"
+      "chat_panel",
+      "chat_interject"
     ],
     "slides": [
       "chat_panel"

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { delegateToClaude } from '../fastedit';
+import { delegateToClaude, interjectDelegate } from '../fastedit';
 import { useStore } from '../store';
 import { ContextChip } from './AgentBar';
 import { ImageToggle } from './ImageToggle';
@@ -47,6 +47,8 @@ export function AskClaude({
       disabled={noCli}
       busyRun={active ? { kind: 'delegate', id: active.id } : null}
       busyText={t('prompt.bar.busyClaude')}
+      interjectable={!!active}
+      onInterject={active ? (text) => interjectDelegate(active.id, text) : undefined}
       onSend={(req, files) => delegateToClaude(file, null, req, files, { context: context?.() || undefined })}
     />
   );

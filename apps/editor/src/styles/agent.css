@@ -771,6 +771,69 @@
 }
 
 
+/* A message sent into the running turn (.design/chat-interject.md): the person's words, and what became of them.
+   The state is the server's, not a guess: queued -> sent -> read, or failed. */
+.run-interject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 4px 0;
+  padding: 4px 8px;
+  border-left: 2px solid var(--accent);
+  background: var(--panel-2);
+  border-radius: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+
+.run-interject-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+
+.run-interject-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+
+.run-interject-state {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+
+.run-interject.sent {
+  border-left-color: var(--accent);
+}
+
+
+.run-interject.sent .run-interject-state,
+.run-interject.queued .run-interject-state {
+  color: var(--accent);
+}
+
+
+.run-interject.read .run-interject-state {
+  color: var(--ok);
+}
+
+
+.run-interject.failed {
+  border-left-color: var(--danger);
+}
+
+
+.run-interject.failed .run-interject-state {
+  color: var(--danger);
+}
+
+
 .run-result {
   margin: 0;
   font-size: 13px;
@@ -983,6 +1046,32 @@
 
 .run-result.md .md-image::before {
   content: '▧ ';
+}
+
+
+/* x-markdown (ChatMarkdown): the parser's own wrapper, with the editor's frame around it. Its defaults for
+   tags we do not style (nested lists, images) stay; ours win at the rules above. */
+.run-result.xmd .x-markdown {
+  --font-size: inherit;
+  --text-color: inherit;
+}
+
+
+.run-result.xmd .x-markdown > :first-child {
+  margin-top: 0;
+}
+
+
+.run-result.xmd .x-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+
+.run-result.md img {
+  max-width: 100%;
+  height: auto;
+  margin: 4px 0;
+  border-radius: 6px;
 }
 
 

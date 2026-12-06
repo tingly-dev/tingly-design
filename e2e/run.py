@@ -40,7 +40,7 @@ SUITES = {
     'element_move': 'dev',
     'fast': 'dev', 'fast_slides': 'dev', 'fast_motion': 'dev', 'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
     'ai_settings': 'dev-bare', 'image_gen': 'dev-bare',
-    'conversation': 'fake-claude', 'follow_up': 'fake-claude', 'folder_groups': 'fake-claude', 'agent_project': 'fake-claude', 'review': 'fake-claude', 'slides_look': 'fake-claude',
+    'conversation': 'fake-claude', 'follow_up': 'fake-claude', 'folder_groups': 'fake-claude', 'agent_project': 'fake-claude', 'review': 'fake-claude', 'slides_look': 'fake-claude', 'chat_interject': 'fake-claude',
     'attach': 'build', 'run_feed': 'build', 'ds_ask': 'build', 'chat_panel': 'build', 'chat_copy': 'build', 'side_resize': 'build', 'import_here': 'build', 'import_board': 'build', 'linked_page': 'build',
     'check_snapshots': 'build',
     'embed': 'bundle',
@@ -51,7 +51,7 @@ SUITES = {
 # The per-PR subset: open, edit and save in every kind, plus the request bar's run feed.
 SMOKE = ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'run_feed']
 # Rough seconds per suite from a full run, to balance the slices (an unlisted suite counts WEIGHT_DEFAULT).
-WEIGHTS = {'baseline': 162, 'run_feed': 40, 'multi_select': 30, 'chat_panel': 36, 'chat_copy': 30, 'external_edit': 32, 'copy_png': 29, 'import_here': 23, 'import_board': 19, 'linked_page': 90,
+WEIGHTS = {'baseline': 162, 'run_feed': 40, 'multi_select': 30, 'chat_panel': 36, 'chat_copy': 30, 'external_edit': 32, 'copy_png': 29, 'import_here': 23, 'import_board': 19, 'linked_page': 90, 'chat_interject': 55,
            'side_resize': 17, 'attach': 13, 'ai_settings': 9, 'check_snapshots': 8, 'fast': 6, 'fast_slides': 6, 'fast_motion': 6,
            'templates': 25, 'embed': 6, 'conversation': 3, 'slide_to_motion': 12, 'perf': 100, 'image_crop': 18}
 WEIGHT_DEFAULT = 20

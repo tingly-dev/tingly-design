@@ -3,7 +3,7 @@ import { claudeCliReady } from './shared';
 import { checkUploads, isTurn, settingsProject } from '@dc/core';
 import { HttpError, kindOf, projectDir, readFolder } from '../store';
 import { readTranscript, recordTurn } from '../transcript';
-import { forgetConversation, isDelegateRunning, readConversation, startDelegate, stopDelegate, type DelegateRequest } from '../delegate';
+import { forgetConversation, delegateMessage, isDelegateRunning, readConversation, startDelegate, stopDelegate, type DelegateRequest } from '../delegate';
 import { logWarn } from '../log';
 import { imageState } from '../imagegen';
 import { langOf, trOf } from '../i18n';
@@ -72,5 +72,17 @@ export function registerDelegate(app: Hono): void {
     projectDir(p);
     if (!stopDelegate(p, c.req.param('id'))) throw new HttpError(404, 'taskFinished');
     return c.json({ ok: true });
+  });
+
+  /** A message sent into a running turn (.design/chat-interject.md): 'sent' into the process, or queued for the next turn. */
+  app.post('/api/projects/:p/delegate/:id/message', async (c) => {
+    const p = c.req.param('p');
+    projectDir(p);
+    const body = await c.req.json<{ text?: string }>().catch(() => ({ text: '' }));
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    if (!text) throw new HttpError(400, 'promptMissing');
+    const state = delegateMessage(p, c.req.param('id'), text);
+    if (!state) throw new HttpError(404, 'taskFinished');
+    return c.json({ ok: true, state });
   });
 }

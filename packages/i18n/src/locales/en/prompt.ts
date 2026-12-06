@@ -126,6 +126,19 @@ export default {
     resizeName: 'the conversation',
     noAnswer: 'No answer was kept.',
   },
+  /** a message sent into a running Claude Code turn (.design/chat-interject.md) */
+  interject: {
+    sent: 'Inserted — read after the current step',
+    queued: 'Queued for after this turn',
+    read: 'Claude read it',
+    failed: 'Not delivered',
+    send: 'Send into the running turn',
+    hint: 'Enter sends it into the running turn; Claude reads it after the current step',
+    queuedHint: 'This claude cannot take a message mid-run; it will be sent as the next turn.',
+    notDelivered: 'Your message was not delivered: {{reason}}',
+    resend: 'Put it back in the box',
+    label: 'Your message',
+  },
   pill: {
     idle: 'Ask AI',
     working: '{{who}} is working…',

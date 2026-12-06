@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@ant-design/x-markdown": "2.9.0",
     "@dc/core": "workspace:*",
     "@dc/export": "workspace:*",
     "@dc/i18n": "workspace:*",

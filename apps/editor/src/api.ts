@@ -210,7 +210,21 @@ export type ServerEvent =
   | { type: 'file'; path: string; content: string; version: string; actor: Actor; by?: string }
   | { type: 'delete'; path: string; actor: Actor }
   | { type: 'journal'; entry: JournalEntry }
-  | { type: 'delegate'; id: string; state: 'start' | 'progress' | 'done' | 'error' | 'stopped'; text?: string; step?: AgentStep; at?: number; session?: string; continued?: boolean; source?: 'editor' | 'cli' | 'mcp' }
+  | {
+      type: 'delegate';
+      id: string;
+      state: 'start' | 'progress' | 'done' | 'error' | 'stopped';
+      text?: string;
+      step?: AgentStep;
+      at?: number;
+      session?: string;
+      continued?: boolean;
+      source?: 'editor' | 'cli' | 'mcp';
+      /** a message sent into the running turn and what became of it */
+      interjection?: { text: string; state: 'queued' | 'sent' | 'read' | 'failed'; at: number };
+      /** the partial answer so far while it streams ('' when the block ended) */
+      stream?: string;
+    }
   | { type: 'assets'; path?: string }
   | { type: 'entries' }
   | { type: 'pointer'; participant: Participant; target: PointerTarget | null };
@@ -485,6 +499,14 @@ export const api = {
   conversation: (p: string) => call(at(`api/projects/${enc(p)}/conversation`)).then((r) => json<Conversation | null>(r)),
 
   stopDelegate: (p: string, id: string) => call(at(`api/projects/${enc(p)}/delegate/${enc(id)}`), { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
+
+  /** a message sent into a running turn: 'sent' into the process, or 'queued' for the next turn */
+  delegateMessage: (p: string, id: string, text: string) =>
+    call(at(`api/projects/${enc(p)}/delegate/${enc(id)}/message`), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+    }).then((r) => json<{ ok: true; state: 'sent' | 'queued' }>(r)),
 
   /** `init`: the project is in no repository, and the person agreed to give it one of its own */
   commit: (p: string, message: string, init = false) =>
