@@ -14,6 +14,7 @@ export * from './rebase';
 export * from './layers';
 export * from './elementMove';
 export * from './deck';
+export * from './crossKind';
 export * from './slideLayouts';
 export * from './slides';
 export * from './slidesMarkdown';

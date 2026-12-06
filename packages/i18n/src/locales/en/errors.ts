@@ -96,4 +96,8 @@ export default {
   delegateRunning: 'Claude Code is still running on this project. Wait for it to finish before jumping back to a stage.',
   rebaseConflict: 'This part was changed again afterwards, so it cannot be undone automatically.',
   serverUnreachable: 'Cannot reach the server. Check that pnpm dev is running.',
+  convertPageNoKind: 'Only a canvas, slides or motion page can be sent to another kind.',
+  convertPageNoPage: 'There is no page named {{page}} in this project.',
+  convertPageBadTarget: 'A page can be sent to slides, motion or a canvas.',
+  convertPageSameKind: 'A page sent to its own kind would be a duplicate; use Duplicate instead.',
 };

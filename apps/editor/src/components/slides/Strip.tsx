@@ -10,6 +10,8 @@ import { LayoutPicker, SaveLayoutDialog } from './LayoutPicker';
 import { SlideFrame } from './SlideFrame';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
+import { SendToItems } from '../SendTo';
+import { copyPageById } from '../../pageClipboard';
 
 const THUMB_W = 176;
 
@@ -120,6 +122,8 @@ function Thumb({
                 <MenuItem label={t('slides.strip.menu.saveLayout')} onSelect={() => (setMenu(null), onSave(id))} />
                 <MenuItem label={hidden ? t('slides.strip.menu.unskip') : t('slides.strip.menu.skip')} onSelect={() => (setMenu(null), toggleHidden(id))} />
                 <MenuItem label={t('slides.strip.menu.startSection')} onSelect={() => (setMenu(null), addSection(id))} />
+                <MenuItem label={t('crossKind.copyPage')} onSelect={() => (setMenu(null), copyPageById(id))} />
+                <SendToItems page={id} close={() => setMenu(null)} />
               </>
             }
             onDelete={() => void deleteSlide(id)}

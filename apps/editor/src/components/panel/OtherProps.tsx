@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NOTE_SIZES, boardTweaks, formatTime, setPropDefault, timeSpec, type TimeSpec, type BoardEntry, type DcDoc, type NoteEntry, type NoteFill, type PropSpec } from '@dc/core';
 import { duplicateBoard, resetCrop, resizeBoard, scaleBoard, startCrop, updateBoard, updateNote } from '../../actions';
+import { SendToButtons } from '../SendTo';
 import { SizeRows } from './SizeRows';
 import { deleteBoard, display, edit, useStore } from '../../store';
 import { TEXT_COLORS, sizeOf } from '../canvas/Item';
@@ -64,6 +65,10 @@ export function BoardProps({ file, entry }: { file: string; entry: BoardEntry })
           </button>
         </div>
         <span className="hint">{t('panel.board.file', { file })}</span>
+      </div>
+      <div className="sec">
+        <h3>{t('crossKind.menu')}</h3>
+        <SendToButtons page={file} />
       </div>
     </>
   );

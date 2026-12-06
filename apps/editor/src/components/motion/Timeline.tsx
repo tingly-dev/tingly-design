@@ -4,7 +4,9 @@ import { sceneFile, snapSceneMs, type MotionJson, type motionTimeline } from '@d
 import { addCover, addScene, deleteScene, duplicateScene, moveScene, removeCover, setCoverAt, setSceneDuration } from './motion';
 import { LaneLabels, LaneRows, useLanes, type BarDraft } from './ElementLanes';
 import { ItemMenuItems } from '../ItemMenu';
-import { Menu } from '../Menu';
+import { Menu, MenuItem } from '../Menu';
+import { SendToItems } from '../SendTo';
+import { copyPageById } from '../../pageClipboard';
 import { notesOf } from '../slides/slides';
 import { Chevron, PauseFilled, Picture, PlayFilled } from '../icons';
 import { useElementSize } from '../../hooks';
@@ -382,6 +384,12 @@ export function Timeline(p: {
                 onDuplicate={() => afterAdd(duplicateScene(menu.id))}
                 onEarlier={motion.order[0] === menu.id ? null : () => moveScene(menu.id, -1)}
                 onLater={motion.order.at(-1) === menu.id ? null : () => moveScene(menu.id, 1)}
+                extra={
+                  <>
+                    <MenuItem label={t('crossKind.copyPage')} onSelect={() => (setMenu(null), copyPageById(menu.id))} />
+                    <SendToItems page={menu.id} close={() => setMenu(null)} />
+                  </>
+                }
                 onDelete={() => void deleteScene(menu.id)}
               />
             </Menu>
