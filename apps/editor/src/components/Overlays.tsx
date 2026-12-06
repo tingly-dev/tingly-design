@@ -33,6 +33,7 @@ import { Segmented } from './Segmented';
 import { Close } from './icons';
 import { SERVER } from '../base';
 import { currentLanguage, htmlLang } from '../i18n';
+import { installedFaces, useInstalled } from './ds/ds';
 import { Dialog } from './Dialog';
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
@@ -239,6 +240,9 @@ export function FocusView() {
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
   const order = canvas.order;
   const b = file ? canvas.boards[file] : undefined;
+  const project = useStore((s) => s.project);
+  const installed = useInstalled();
+  const faces = useMemo(() => (project ? installedFaces(installed, api.rawBase(project)) : ''), [installed, project]);
 
   useEffect(() => {
     if (!file) return;
@@ -263,9 +267,9 @@ export function FocusView() {
   useEffect(() => {
     if (!ready || !file || source === undefined) return;
     const project = useStore.getState().project;
-    const msg: ToRuntime = { dc: 'render', file, source, files: {}, props: {}, mode: 'play', selected: null, base: project ? api.rawBase(project) : undefined };
+    const msg: ToRuntime = { dc: 'render', file, source, files: {}, props: {}, mode: 'play', selected: null, base: project ? api.rawBase(project) : undefined, faces };
     frame.current?.contentWindow?.postMessage(msg, '*');
-  }, [ready, file, source]);
+  }, [ready, file, source, faces]);
 
   useEffect(() => {
     if (!file) return;

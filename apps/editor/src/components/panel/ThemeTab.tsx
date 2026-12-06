@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { COLOUR_GROUPS, colourGroup, detectTheme, dsGlance, scanSources, strayColours, themeContrast, type ThemeSystem } from '@dc/core';
+import { COLOUR_GROUPS, colourGroup, detectTheme, dsGlance, missingColourRoles, scanSources, strayColours, themeContrast, type ThemeSystem } from '@dc/core';
 import { useStore } from '../../store';
 import { Segmented } from '../Segmented';
 import { DsInstall } from './DsInstall';
+import { useDsUpdates } from './dsSync';
 import { applyTheme, themeName, useThemeInputs, type ThemeScope } from './themeApply';
 
 /**
@@ -19,9 +20,13 @@ export function ThemeTab() {
   const { systems, record, sources } = useThemeInputs(slides ? scope : 'all');
   const stats = useMemo(() => scanSources(sources), [sources]);
   const worn = useMemo(() => detectTheme(stats, systems, record), [stats, systems, record]);
+  const updates = useDsUpdates();
+  const changed = Object.values(updates).filter((u) => u.state === 'changed').length;
   // the original is there when the work was switched from one (the plan itself is made when the card is clicked)
   const canOriginal = !!record?.base && !!worn;
   const wornSystem = worn ? systems.find((x) => x.namespace === worn.system) : undefined;
+  // a role the system's theme leaves out keeps the work's own value: say which, never silently paint it black
+  const missing = worn && wornSystem ? missingColourRoles(wornSystem.tokens, worn.theme) : [];
   const stay = useMemo(() => strayColours(stats, systems).length, [stats, systems]);
 
   return (
@@ -96,8 +101,24 @@ export function ThemeTab() {
           <div className="th-now" aria-live="polite">
             <b>{worn && wornSystem ? t('panel.theme.wearing', { name: themeName(wornSystem, worn.theme) }) : t('panel.theme.wearingNone')}</b>
             {stay > 0 && <p className="hint">{t('panel.theme.stay', { count: stay })}</p>}
+            {missing.length > 0 && (
+              <p className="hint" data-theme-missing={missing.join(' ')}>
+                {t('panel.theme.missing', { roles: missing.join(', ') })}
+              </p>
+            )}
           </div>
           {worn && wornSystem && <Palette sys={wornSystem} theme={worn.theme} deck={slides} />}
+          <details className="th-systems">
+            <summary>
+              {t('panel.theme.systems')}
+              {changed > 0 && (
+                <span className="badge" data-ds-updates={changed}>
+                  {t('panel.theme.systemsUpdate', { count: changed })}
+                </span>
+              )}
+            </summary>
+            <DsInstall heading={false} />
+          </details>
         </>
       )}
     </div>

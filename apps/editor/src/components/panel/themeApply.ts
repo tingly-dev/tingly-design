@@ -69,7 +69,8 @@ export const themeName = (sys: ThemeSystem, theme: string): string => {
 };
 
 export function planFor(kind: string | null, systems: ThemeSystem[], sources: string[], record: ThemeRecord | null, to: ThemeTarget | 'original'): ThemePlan | null {
-  const opts = { fonts: kind === 'slides' };
+  // a canvas and a deck both carry type families; a canvas's frames load the installed faces (`installedFaces`)
+  const opts = { fonts: kind === 'slides' || kind === 'design' };
   return to === 'original' ? planOriginal(sources, systems, record, opts) : planTheme(sources, systems, to, record, opts);
 }
 

@@ -1,12 +1,95 @@
 import type { Hono } from 'hono';
 import { editIndex } from './shared';
-import { CANVAS_FILE, DECK_FILE, DOC_INDEX, DS_INDEX, DS_TOKENS, deckSize, dsFolderOf, dsGlance, isStarterCover, newSlideSource, parseDeck, parseDsIndex, resolveTokens, slideFile, type DsRecord, lookOf, lookTokens } from '@dc/core';
+import { CANVAS_FILE, DECK_FILE, DOC_INDEX, DS_INDEX, DS_TOKENS, deckSize, dsFolderOf, dsGlance, isStarterCover, newSlideSource, parseDeck, parseDsIndex, resolveTokens, slideFile, type DsFont, type DsHostedFont, type ProjectKind, type DsRecord, lookOf, lookTokens } from '@dc/core';
 import { HttpError, isProjectName, kindOf, projectDir, resolveKey, readAsset, readOne, removeFile, withLock, writeAsset, writeAtomic, versionOf, lookDescription } from '../store';
 import { publish, record } from '../hub';
 import { trOf } from '../i18n';
 
 /** The index each kind keeps its installed design systems in. */
 const INDEX_OF = { design: CANVAS_FILE, slides: DECK_FILE, docs: DOC_INDEX } as const;
+type InstallableKind = keyof typeof INDEX_OF;
+const installableKind = (kind: ProjectKind | null): kind is InstallableKind => kind === 'design' || kind === 'slides' || kind === 'docs';
+
+/** The records a canvas, deck or doc keeps, read without going through the editor. */
+async function installedRecords(p: string, kind: keyof typeof INDEX_OF): Promise<DsRecord[]> {
+  const text = (await readOne(p, INDEX_OF[kind]))?.content;
+  try {
+    const list = (JSON.parse(text ?? '{}').designSystems ?? []) as unknown;
+    return (Array.isArray(list) ? list : []).filter(
+      (r): r is DsRecord => !!r && typeof r === 'object' && typeof (r as DsRecord).namespace === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test((r as DsRecord).namespace),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** A design system's own tokens, where an installed copy came from (`artifact`): a built-in look or a project. */
+interface DsSource {
+  title: string;
+  artifact: string;
+  content: string;
+  version: string;
+  /** what re-installing it names */
+  choice: { from: string } | { look: string };
+}
+
+const BUILTIN_RE = /^builtin:([a-z0-9][a-z0-9-]{0,63})$/;
+const PROJECT_RE = /^projects\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})$/;
+
+/**
+ * Read the source of an installed record without writing anything (`.design/design-system-unified.md`):
+ * a built-in look's tokens are rebuilt with the copy's own title, a project's `tokens.json` is read. The state
+ * compares the source with what this project's copy actually holds (so an Undo or a hand edit counts), not only
+ * with the record. A source that is gone or cannot be read is a state, never an exception; the copy stays as it is.
+ */
+async function dsSourceOf(p: string, rec: DsRecord): Promise<{ source: DsSource; state: 'current' | 'changed' } | { state: 'missing' | 'unreadable' }> {
+  const builtin = BUILTIN_RE.exec(rec.artifact);
+  if (builtin) {
+    const look = lookOf(builtin[1]);
+    if (!look) return { state: 'unreadable' };
+    // the copy was written with the record's title; comparing content (not the translated name) survives a language switch
+    const content = lookTokens(look, rec.title);
+    const version = versionOf(content);
+    const copy = await readOne(p, `ds/${rec.namespace}/tokens.json`);
+    return {
+      source: { title: rec.title, artifact: rec.artifact, content, version, choice: { look: look.id } },
+      state: copy?.version === version ? 'current' : 'changed',
+    };
+  }
+  const project = PROJECT_RE.exec(rec.artifact);
+  if (!project) return { state: 'unreadable' };
+  try {
+    if ((await kindOf(projectDir(project[1]))) !== 'design-system') return { state: 'missing' };
+    const tokens = await readOne(project[1], DS_TOKENS);
+    if (!tokens) return { state: 'missing' };
+    const title = parseDsIndex((await readOne(project[1], DS_INDEX))?.content).title || rec.title;
+    // what this project actually holds, not only what the record last said: an Undo or a hand edit of the copy counts
+    const copy = await readOne(p, `ds/${rec.namespace}/tokens.json`);
+    return {
+      source: { title, artifact: rec.artifact, content: tokens.content, version: tokens.version, choice: { from: project[1] } },
+      state: copy?.version === tokens.version ? 'current' : 'changed',
+    };
+  } catch {
+    return { state: 'unreadable' };
+  }
+}
+
+/** Register a deck's typefaces for the fonts a system brought, replacing the ones its previous copy had. */
+function syncFaces(json: Record<string, unknown>, folder: string, fonts: DsFont[], hosted: DsHostedFont[], copied: string[]): void {
+  const faces = (json.faces && typeof json.faces === 'object' ? json.faces : {}) as Record<string, { family: string; src?: string; href?: string; ds?: string }>;
+  for (const [key, f] of Object.entries(faces)) if (f && (f.ds === folder || (typeof f.src === 'string' && f.src.startsWith(`ds/${folder}/`)))) delete faces[key];
+  const key = (family: string) => family.toLowerCase().replace(/\s+/g, '-');
+  for (const f of fonts) {
+    if (!copied.includes(f.file)) continue;
+    const k = key(f.family);
+    if (!faces[k] && Object.keys(faces).length < 4) faces[k] = { family: f.family, src: `ds/${folder}/${f.file}`, ds: folder };
+  }
+  for (const h of hosted) {
+    const k = key(h.family);
+    if (!faces[k] && Object.keys(faces).length < 4) faces[k] = { family: h.family, href: h.href, ds: folder };
+  }
+  json.faces = faces;
+}
 
 /** Design systems: install one into a canvas, deck or doc, tokens, components. */
 export function registerDesignSystems(app: Hono): void {
@@ -26,7 +109,7 @@ export function registerDesignSystems(app: Hono): void {
     if (lookId !== undefined && !builtin) throw new HttpError(400, 'badLook', { look: String(lookId) });
     if (!builtin && !isProjectName(from ?? '')) throw new HttpError(400, 'badDesignSystemName');
     const kind = await kindOf(projectDir(p));
-    if (kind !== 'design' && kind !== 'slides' && kind !== 'docs') throw new HttpError(400, 'installOnlyInto');
+    if (!installableKind(kind)) throw new HttpError(400, 'installOnlyInto');
     if (!builtin && (await kindOf(projectDir(from!))) !== 'design-system') throw new HttpError(404, 'notDesignSystem', { name: from! });
     const index = builtin
       ? { title: trOf(c)(`ds.look.${builtin.id}`, { defaultValue: builtin.id }), namespace: `look-${builtin.id}` }
@@ -54,7 +137,10 @@ export function registerDesignSystems(app: Hono): void {
         await writeAsset(p, `ds/${folder}/${f.file}`, new Uint8Array(bytes));
         copied.push(f.file);
       }
-      const rec: DsRecord = { title: index.title, namespace: folder, artifact: builtin ? `builtin:${builtin.id}` : `projects/${from}`, version: tokens.version, copiedAt: new Date().toISOString() };
+      // a built-in look's version comes from its own values with a fixed name: its title is translated, and a
+      // language switch must not read as a new version (`.design/design-system-unified.md`)
+      const version = builtin ? versionOf(lookTokens(builtin, 'builtin')) : tokens.version;
+      const rec: DsRecord = { title: index.title, namespace: folder, artifact: builtin ? `builtin:${builtin.id}` : `projects/${from}`, version, copiedAt: new Date().toISOString() };
       await editIndex(
         p,
         INDEX_OF[kind],
@@ -64,19 +150,7 @@ export function registerDesignSystems(app: Hono): void {
           if (at >= 0) list[at] = rec;
           else list.push(rec);
           json.designSystems = list;
-          if (kind === 'slides') {
-            const faces = (json.faces && typeof json.faces === 'object' ? json.faces : {}) as Record<string, { family: string; src?: string; href?: string }>;
-            for (const f of fonts) {
-              if (!copied.includes(f.file)) continue;
-              const key = f.family.toLowerCase().replace(/\s+/g, '-');
-              if (!faces[key] && Object.keys(faces).length < 4) faces[key] = { family: f.family, src: `ds/${folder}/${f.file}` };
-            }
-            for (const h of resolved.hosted) {
-              const key = h.family.toLowerCase().replace(/\s+/g, '-');
-              if (!faces[key] && Object.keys(faces).length < 4) faces[key] = { family: h.family, href: h.href };
-            }
-            json.faces = faces;
-          }
+          if (kind === 'slides') syncFaces(json, folder, fonts, resolved.hosted, copied);
         },
         `design system ${index.title} installed`,
       );
@@ -102,12 +176,49 @@ export function registerDesignSystems(app: Hono): void {
     });
   });
 
+  /**
+   * Where each installed system stands against its source (`.design/design-system-unified.md`): `current`,
+   * `changed`, `missing` (the source project is gone or has no tokens) or `unreadable`. Read-only, and never
+   * polled: the editor asks when the project opens and when the Theme panel opens.
+   */
+  app.post('/api/projects/:p/design-systems/check', async (c) => {
+    const p = c.req.param('p');
+    const kind = await kindOf(projectDir(p));
+    if (!installableKind(kind)) return c.json({ systems: [] });
+    const systems = [];
+    for (const rec of await installedRecords(p, kind)) {
+      const found = await dsSourceOf(p, rec);
+      systems.push({
+        namespace: rec.namespace,
+        title: rec.title,
+        artifact: rec.artifact,
+        state: found.state,
+        ...('source' in found ? { version: found.source.version } : {}),
+      });
+    }
+    return c.json({ systems });
+  });
+
+  /** An installed system's current source tokens, for the editor's explicit Sync; the copy stays as it is until it writes them. */
+  app.get('/api/projects/:p/design-systems/source', async (c) => {
+    const p = c.req.param('p');
+    const namespace = c.req.query('namespace') ?? '';
+    const kind = await kindOf(projectDir(p));
+    if (!installableKind(kind)) throw new HttpError(400, 'installOnlyInto');
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(namespace)) throw new HttpError(400, 'badNamespace');
+    const rec = (await installedRecords(p, kind)).find((r) => r.namespace === namespace);
+    if (!rec) throw new HttpError(404, 'noDesignSystem', { name: namespace });
+    const found = await dsSourceOf(p, rec);
+    if (!('source' in found)) throw new HttpError(409, 'dsSourceUnavailable', { name: rec.title });
+    return c.json({ tokens: found.source.content, version: found.source.version, title: found.source.title, artifact: rec.artifact, source: found.source.choice, state: found.state });
+  });
+
   app.delete('/api/projects/:p/design-systems', async (c) => {
     const p = c.req.param('p');
     const folder = c.req.query('namespace') ?? '';
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(folder)) throw new HttpError(400, 'badNamespace');
     const kind = await kindOf(projectDir(p));
-    if (kind !== 'design' && kind !== 'slides' && kind !== 'docs') throw new HttpError(400, 'notCanvasOrDeck');
+    if (!installableKind(kind)) throw new HttpError(400, 'notCanvasOrDeck');
     return withLock(p, async () => {
       await editIndex(
         p,

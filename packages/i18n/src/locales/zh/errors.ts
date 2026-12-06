@@ -41,6 +41,8 @@ export default {
   installOnlyInto: '只能把设计系统装进画布、幻灯片或文档',
   notDesignSystem: '{{name}} 不是设计系统',
   noTokens: '{{name}} 没有 tokens.json',
+  noDesignSystem: '这里没有装入设计系统 {{name}}',
+  dsSourceUnavailable: '{{name}} 的来源不在了或读不了；已装入的副本保持原样',
   badNamespace: '不是有效的命名空间',
   notCanvasOrDeck: '不是画布、幻灯片或文档',
   pptxIntoSlides: 'PowerPoint 只能追加到幻灯片',

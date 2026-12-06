@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { dsGlance, type DocLookOf } from '@dc/core';
+import { dsGlance, missingColourRoles, type DocLookOf } from '@dc/core';
 import { DsInstall } from '../panel/DsInstall';
+import { useDsUpdates } from '../panel/dsSync';
 import { Segmented } from '../Segmented';
 import { useInstalled } from '../ds/ds';
 import { editDoc, useDocIndex } from './docs';
@@ -68,10 +69,15 @@ export function DocTheme() {
   const { t } = useTranslation();
   const installed = useInstalled();
   const docLook = useDocLook();
+  const updates = useDsUpdates();
+  const changed = Object.values(updates).filter((u) => u.state === 'changed').length;
   const { worn } = docLook;
   const wornName = worn
     ? docThemeName({ title: worn.title, themes: installed.find((x) => x.record.namespace === worn.system)?.tokens.themes ?? [] }, worn.theme)
     : '';
+  const wornSys = worn ? installed.find((x) => x.record.namespace === worn.system) : undefined;
+  // a role the system does not give is derived from its generic ones; say which, so a missing token is visible
+  const missing = wornSys && worn ? missingColourRoles(wornSys.tokens, worn.theme) : [];
   return (
     <div className="popmenu doctheme" data-testid="doc-theme">
       <h3>{t('docs.theme.title')}</h3>
@@ -110,9 +116,21 @@ export function DocTheme() {
       <p className="hint" aria-live="polite">
         {worn ? t('docs.theme.wearing', { name: wornName }) : t('docs.theme.wearingNone')}
       </p>
+      {missing.length > 0 && (
+        <p className="hint" data-theme-missing={missing.join(' ')}>
+          {t('docs.theme.missing', { roles: missing.join(', ') })}
+        </p>
+      )}
       <ThemeFonts docLook={docLook} wornName={wornName} />
       <details className="th-systems" open={!installed.length}>
-        <summary>{t('docs.theme.systems')}</summary>
+        <summary>
+          {t('docs.theme.systems')}
+          {changed > 0 && (
+            <span className="badge" data-ds-updates={changed}>
+              {t('panel.theme.systemsUpdate', { count: changed })}
+            </span>
+          )}
+        </summary>
         <DsInstall heading={false} />
       </details>
     </div>

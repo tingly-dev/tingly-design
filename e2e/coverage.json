@@ -520,24 +520,30 @@
   },
   "装入设计系统": {
     "design": [
-      "launcher"
+      "launcher",
+      "design_system_theme"
     ],
     "slides": [
-      "ds"
+      "ds",
+      "design_system_theme"
     ],
     "docs": [
-      "doc_theme"
+      "doc_theme",
+      "design_system_theme"
     ]
   },
   "主题": {
     "design": [
-      "theme_switch"
+      "theme_switch",
+      "design_system_theme"
     ],
     "slides": [
-      "theme_switch"
+      "theme_switch",
+      "design_system_theme"
     ],
     "docs": [
-      "doc_theme"
+      "doc_theme",
+      "design_system_theme"
     ]
   },
   "导入 / 导出": {

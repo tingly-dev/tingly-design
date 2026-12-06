@@ -207,6 +207,7 @@ export default {
     own: 'The doc’s own look',
     wearing: 'Wearing {{name}}',
     wearingNone: 'No design system: the doc’s own look.',
+    missing: 'This system does not define: {{roles}}. The doc works those out from its other roles.',
     systems: 'Design systems',
     installed: 'Installed {{name}}. The doc wears it now; change it or take it off in Theme.',
     notReady: 'The design system was installed but has not arrived yet; choose it from the list.',

@@ -98,6 +98,7 @@
 | [design-system-looks.md](./design-system-looks.md) | 设计系统的起点：从 36 个风格（html-ppt 的主题，MIT）里选一个，按感觉分五组；新建对话框、`new design-system --look`；原始英文名，画布和幻灯片可直接从收起的“内置”组装入；颜色字体圆角阴影之外，还带原主题规则画的组件和封面；DESIGN.md 导入是下一步 | 已实施；§5 是还原度，§6 是没做的 |
 | [design-system-guide.md](./design-system-guide.md) | 设计系统的“怎么用”：README 末尾由 tokens.json 生成的使用说明（链接、主题、变量与备用值、色阶、字体族、文字样式），画布和幻灯片为什么只能用值，以及 `.ttc` 字体集合 | 已实施；开放问题是画板链接样式表 |
 | [design-system-glance.md](./design-system-glance.md) | 设计系统一眼看懂：样张、概览页和启动页卡片怎么说清"这套系统是什么、和另一套差在哪" | 已实施 |
+| [design-system-unified.md](./design-system-unified.md) | 一套设计系统在文档、幻灯片、画布里的统一落地：来源与快照、按角色的映射、套用、来源有更新时的一键同步（只改仍是旧 token 的值，单页覆盖保留）、缺 token / 来源不可达的回退、导出、画布字体；动效和看板是后续 | 第 1 期已实施（文档、幻灯片、画布；颜色与字体） |
 | [review-remarks.md](./review-remarks.md) | 批阅：在页面上给元素写批注（针脚 + 面板），写完一次交给 Claude Code；面板就是模式、批注怎么跟着元素走、为什么不是便签也不是评论 | 已实施（画布、幻灯片、动效）；§6 是没做的 |
 | [prototype-links.md](./prototype-links.md) | 原型连线：元素在放映 / 播放时跳到另一页或网址——一个 `data-goto` 属性（兼容 `<a href>`）、右栏“链接到”、编辑态链接标记、放映点击跳转与返回栈、URL 安全、HTML 导出 | 已实施（画布、幻灯片）；跨项目、条件 / 动画连线、PPTX 超链接是没做的 |
 | [live-pointers.md](./live-pointers.md) | 实时编辑指针：谁在改、改到哪里（每个参与者一个带颜色和名字的鼠标光标，从改动推出位置或先声明，不动就淡出）；为什么不做跟随和 CRDT、为什么放在 core | 已实施（画布、幻灯片、动效、文档）；§7 是没做的 |
