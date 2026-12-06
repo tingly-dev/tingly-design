@@ -14,7 +14,21 @@ export type HubEvent =
   | { type: 'file'; path: string; content: string; version: string; actor: Actor; by?: string }
   | { type: 'delete'; path: string; actor: Actor }
   | { type: 'journal'; entry: JournalEntry }
-  | { type: 'delegate'; id: string; state: 'start' | 'progress' | 'done' | 'error' | 'stopped'; text?: string; step?: AgentStep; at?: number; session?: string; continued?: boolean; source?: 'editor' | 'cli' | 'mcp' }
+  | {
+      type: 'delegate';
+      id: string;
+      state: 'start' | 'progress' | 'done' | 'error' | 'stopped';
+      text?: string;
+      step?: AgentStep;
+      at?: number;
+      session?: string;
+      continued?: boolean;
+      source?: 'editor' | 'cli' | 'mcp';
+      /** a message the person sent into the running turn, and what became of it (.design/chat-interject.md) */
+      interjection?: { text: string; state: 'queued' | 'sent' | 'read' | 'failed'; at: number };
+      /** the answer being written now (partial stream-json output), full text so far; '' when the block ended */
+      stream?: string;
+    }
   /** images or fonts were added or removed (binary files carry no content in events) */
   | { type: 'assets'; path?: string }
   /** a file the editor does not track changed (a tool's data beside the project's own files): the files pane re-lists */
@@ -44,8 +58,10 @@ export function publish(project: string, e: HubEvent): void {
   if (e.type === 'delegate') {
     let runs = running.get(project);
     if (!runs) running.set(project, (runs = new Map()));
-    if (e.state === 'start' || e.state === 'progress') runs.set(e.id, [...(runs.get(e.id) ?? []), e].slice(-200));
-    else runs.delete(e.id);
+    if (e.state === 'start' || e.state === 'progress') {
+      // partial answer chunks are many and transient: a late subscriber re-reads the transcript instead
+      if (e.stream === undefined) runs.set(e.id, [...(runs.get(e.id) ?? []), e].slice(-200));
+    } else runs.delete(e.id);
   }
   for (const fn of listeners.get(project) ?? []) {
     try {

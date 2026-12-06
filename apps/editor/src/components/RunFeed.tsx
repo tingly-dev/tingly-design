@@ -108,12 +108,25 @@ export function StepIcon({ step }: { step: AgentStep }) {
   }
 }
 
-/** One line of a run: a step it took, something it said, or a count of steps the record left out. */
-export function Entry({ e, current }: { e: TurnEntry; current: boolean }) {
+/** One line of a run: a step it took, something it said, a message the person inserted, or a count of steps the record left out. */
+export function Entry({ e, current, onReuse }: { e: TurnEntry; current: boolean; onReuse?: (p: string) => void }) {
   const { t } = useTranslation();
   if ('omitted' in e)
     return (
       <li className="run-divider">{t('prompt.chat.omitted', { count: e.omitted })}</li>
+    );
+  if ('interject' in e)
+    return (
+      <li className={`run-interject ${e.state}`} data-state={e.state}>
+        <span className="run-interject-label">{t('prompt.interject.label')}</span>
+        <span className="run-interject-text">{e.interject}</span>
+        <span className="run-interject-state">{t(`prompt.interject.${e.state}`)}</span>
+        {e.state === 'failed' && onReuse && (
+          <button className="run-link" onClick={() => onReuse(e.interject)}>
+            {t('prompt.interject.resend')}
+          </button>
+        )}
+      </li>
     );
   if ('say' in e)
     return (
@@ -140,12 +153,16 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
   const list = useRef<HTMLOListElement>(null);
   const onScroll = useFollow(list, d.log.length);
   // steps are folded by default, even while running: the newest one stays in view as a single line
-  const shown = open ? d.log : running ? d.log.slice(-1) : [];
-  const firstShown = d.log.length - shown.length;
   const last = d.log.at(-1);
+  const shown = open ? d.log : running && last ? [last] : [];
+  const firstShown = d.log.length - shown.length;
   const quiet = running ? Math.floor((now - (last?.at ?? d.startedAt)) / 1000) : 0;
   const took = elapsedLabel(t, (d.endedAt ?? now) - d.startedAt);
   const changed = d.files.filter((f) => !f.startsWith('.'));
+  // inserted messages stay visible beside the folded steps: all of them once the run ends, and while it
+  // runs every one except the newest line (which is already shown as the step in view)
+  const interjects = d.log.filter((e): e is Extract<TurnEntry, { interject: string }> => 'interject' in e);
+  const extraInterjects = running ? interjects.filter((e) => e !== last) : open ? [] : interjects;
 
   const title = running
     ? d.log.length
@@ -196,9 +213,9 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
       {(shown.length > 0 || running) && (
         <ol className={`run-steps${open ? '' : ' folded'}`} ref={list} onScroll={onScroll}>
           {shown.map((e, i) => (
-            <Entry key={firstShown + i} e={e} current={running && firstShown + i === d.log.length - 1 && 'step' in e} />
+            <Entry key={firstShown + i} e={e} current={running && firstShown + i === d.log.length - 1 && 'step' in e} onReuse={onReuse} />
           ))}
-          {running && (!last || 'say' in last || quiet >= 8) && (
+          {running && (!last || 'say' in last || 'interject' in last || quiet >= 8) && (
             <li className="run-wait">
               <i>
                 <Spinner />
@@ -208,6 +225,14 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
           )}
         </ol>
       )}
+      {extraInterjects.length > 0 && (
+        <ol className="run-interjects">
+          {extraInterjects.map((e, i) => (
+            <Entry key={`interject-${i}`} e={e} current={false} onReuse={onReuse} />
+          ))}
+        </ol>
+      )}
+      {running && d.stream && <ChatMarkdown text={d.stream} streaming />}
       {!running && result && (d.state === 'done' ? <ChatMarkdown text={result} /> : <p className="run-result bad">{result}</p>)}
       {changed.length > 0 && (
         <div className="run-files">

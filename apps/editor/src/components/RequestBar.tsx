@@ -35,6 +35,8 @@ export function RequestBar({
   disabled,
   busyRun,
   busyText,
+  interjectable,
+  onInterject,
   onSend,
 }: {
   /** the bar's class, which carries its look and where it sits in the kind's layout */
@@ -54,6 +56,10 @@ export function RequestBar({
   busyRun: LastRun;
   /** said when a request is sent while that run is going */
   busyText: string;
+  /** a Claude Code run is going and this bar can hand it a message without waiting (.design/chat-interject.md) */
+  interjectable?: boolean;
+  /** send a message into the running turn; false puts the text back in the box */
+  onInterject?: (text: string) => Promise<boolean>;
   /** send the request with its kept attachments; false puts the text back (it could not start) */
   onSend: (request: string, files: Attachment[]) => Promise<boolean>;
 }) {
@@ -74,6 +80,7 @@ export function RequestBar({
   useAutoGrow(box, text, regrow);
 
   const busy = !!busyRun;
+  const canInterject = busy && busyRun?.kind === 'delegate' && !!onInterject && interjectable !== false;
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
     if (!blocked) return;
@@ -89,7 +96,14 @@ export function RequestBar({
     const req = text.trim();
     const project = useStore.getState().project;
     if (!req || !project || disabled || keeping) return;
-    if (busy) return setBlocked(true);
+    // a message into the running Claude Code turn: the run keeps going, the message shows up at once
+    if (busy) {
+      // attachments are kept for a fresh request: a mid-run message carries the words only
+      if (!canInterject || attach.items.length) return setBlocked(true);
+      setText('');
+      if (!(await onInterject!(req))) setText((cur) => cur || req);
+      return;
+    }
     let files: Attachment[] = [];
     if (attach.items.length) {
       setKeeping(true);
@@ -170,15 +184,16 @@ export function RequestBar({
         <AttachButton onFiles={(f) => void attach.add(f)} />
         {options && <div className="opts">{options}</div>}
         {picker}
-        {busy ? (
+        {busy && (
           <button className="send stop" aria-label={t('common.stop')} title={t('common.stop')} onClick={() => stopRun(busyRun)}>
             <Stop />
           </button>
-        ) : (
+        )}
+        {(!busy || canInterject) && (
           <button
-            className={`send${text.trim() && !disabled && !keeping ? ' ready' : ''}`}
-            aria-label={t('common.send')}
-            title={t('common.send')}
+            className={`send${canInterject ? ' interject' : ''}${text.trim() && !disabled && !keeping ? ' ready' : ''}`}
+            aria-label={canInterject ? t('prompt.interject.send') : t('common.send')}
+            title={canInterject ? t('prompt.interject.send') : t('common.send')}
             onClick={() => void submit()}
             disabled={disabled || keeping || !text.trim()}
           >
@@ -191,6 +206,8 @@ export function RequestBar({
         <div className="prompt-hint warn" role="status">
           {busyText}
         </div>
+      ) : canInterject ? (
+        text.trim() && <div className="prompt-hint">{t('prompt.interject.hint')}</div>
       ) : (
         text.includes('\n') && <div className="prompt-hint">{t('prompt.bar.enterHint')}</div>
       )}

@@ -190,6 +190,24 @@ export function stopRun(run: LastRun = get().lastRun): void {
   if (run?.kind === 'delegate' && s.project) void api.stopDelegate(s.project, run.id).catch((e) => toast((e as Error).message, 'error'));
 }
 
+/**
+ * Send a message into a running Claude Code turn (.design/chat-interject.md). The message
+ * shows up at once with the server's own word for what happened; false puts the text back
+ * in the box when it could not be handed over at all.
+ */
+export async function interjectDelegate(id: string, text: string): Promise<boolean> {
+  const project = get().project;
+  if (!project) return false;
+  try {
+    const { state } = await api.delegateMessage(project, id, text);
+    if (state === 'queued') toast(t('prompt.interject.queuedHint'), 'info');
+    return true;
+  } catch (e) {
+    toast(t('prompt.interject.notDelivered', { reason: (e as Error).message }), 'error');
+    return false;
+  }
+}
+
 export interface DelegateOptions {
   /** what the person was looking at, told to Claude Code before the request but not shown as part of it */
   context?: string;

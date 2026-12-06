@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Turn } from '@dc/core';
+import type { Turn, TurnEntry } from '@dc/core';
 import { stopRun } from '../fastedit';
 import { undo, undoDelegate, useStore } from '../store';
 import { useTurns } from '../turns';
@@ -51,6 +51,12 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
   const quiet = running ? Math.floor((now - (last && 'at' in last ? last.at : turn.startedAt)) / 1000) : 0;
   const changed = turn.files.filter((f) => !f.startsWith('.'));
   const answer = turn.state === 'stopped' ? t('prompt.run.stoppedNote') : turn.answer;
+  // the answer being written now, and the newest few entries (a message inserted mid-run stays in view)
+  const stream = useStore((s) => (running ? s.delegates.find((d) => d.id === turn.id)?.stream : undefined));
+  // folded while running: the newest line, and any message inserted into the turn beside it
+  const recent = running && last ? [last] : [];
+  const interjects = turn.steps.filter((e): e is Extract<TurnEntry, { interject: string }> => 'interject' in e);
+  const extraInterjects = running ? interjects.filter((e) => e !== last) : open ? [] : interjects;
 
   // the newest turn can take its changes back while nothing newer has touched them
   const undoKind = useStore((s): 'claude' | 'fast' | null => {
@@ -80,10 +86,12 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
           </button>
         )}
       </div>
-      {running && last && (
+      {running && recent.length > 0 && (
         <ol className="run-steps folded">
-          <Entry e={last} current={'step' in last} />
-          {('say' in last || quiet >= 8) && (
+          {recent.map((e, i) => (
+            <Entry key={turn.steps.length - recent.length + i} e={e} current={e === last && 'step' in e} onReuse={onReuse} />
+          ))}
+          {('say' in (last ?? {}) || 'interject' in (last ?? {}) || quiet >= 8) && (
             <li className="run-wait">
               <i>
                 <Spinner />
@@ -93,7 +101,7 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
           )}
         </ol>
       )}
-      {running && !last && (
+      {running && recent.length === 0 && (
         <ol className="run-steps folded">
           <li className="run-wait">
             <i>
@@ -103,10 +111,18 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
           </li>
         </ol>
       )}
+      {running && stream && <ChatMarkdown text={stream} streaming />}
       {open && !running && (
         <ol className={`run-steps${fast ? ' code' : ''}`}>
           {turn.steps.map((e, i) => (
-            <Entry key={i} e={e} current={false} />
+            <Entry key={i} e={e} current={false} onReuse={onReuse} />
+          ))}
+        </ol>
+      )}
+      {extraInterjects.length > 0 && (
+        <ol className="run-interjects">
+          {extraInterjects.map((e, i) => (
+            <Entry key={`interject-${i}`} e={e} current={false} onReuse={onReuse} />
           ))}
         </ol>
       )}

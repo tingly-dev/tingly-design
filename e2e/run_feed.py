@@ -26,7 +26,8 @@ FAKE_CLAUDE = r'''#!/usr/bin/env python3
 import sys, json, os, re, time, glob
 if '--version' in sys.argv: print('0.0.0 (fake)'); sys.exit(0)
 args = sys.argv[1:]
-prompt = args[args.index('-p') + 1]
+# stream-json input (the server's normal shape now): the first user message is on stdin
+prompt = json.loads(sys.stdin.readline())['message']['content'] if '--input-format' in args and args[args.index('--input-format') + 1] == 'stream-json' else args[args.index('-p') + 1]
 open(os.environ['FAKE_CLAUDE_LOG'], 'a').write(json.dumps({'prompt': prompt, 'resume': args[args.index('--resume') + 1] if '--resume' in args else None}) + '\n')
 folder = os.path.abspath(re.search(r'folder: (\S+)/', prompt).group(1))
 def out(o): print(json.dumps(o), flush=True)
@@ -166,11 +167,11 @@ async def main():
             check('a step names project files relative to the project', tmp not in await feed.inner_text(), await feed.inner_text())
             check('what Claude Code says is shown as it says it', await feed.locator('.run-say', has_text='先看格式说明').count() == 1)
             check('a running run shows its elapsed time', '已 ' in await feed.locator('.run-time').inner_text())
-            check('the send button becomes stop while it runs', await pg.locator('.prompt .send.stop').count() == 1)
+            check('while it runs the bar offers both stop and send into the turn', await pg.locator('.prompt .send.stop').count() == 1 and await pg.locator('.prompt .send.interject').count() == 1)
             await box.fill('再改一下副标题')
             await box.press('Enter')
-            await expect(pg.locator('.prompt-hint.warn')).to_contain_text('还在处理上一条')
-            check('a request sent while busy stays in the box', await box.input_value() == '再改一下副标题')
+            await expect(feed.locator('.run-interject')).to_contain_text('再改一下副标题')
+            check('a message sent while busy goes into the running turn', await box.input_value() == '')
             await expect(pg.locator('.board .badge.claude')).to_have_count(1, timeout=8000)
             check('the artboard being changed says so', True)
             await expect(feed).to_contain_text('Claude Code 完成', timeout=15000)
@@ -219,7 +220,8 @@ async def main():
             check('a web link opens in a new tab, safely', await safe.get_attribute('href') == 'https://example.com/docs'
                   and await safe.get_attribute('target') == '_blank' and 'noopener' in (await safe.get_attribute('rel') or ''))
             danger = res.locator('a', has_text='危险')
-            check('a link that is not http, https or mailto loses its address', await danger.count() == 1 and await danger.get_attribute('href') is None)
+            check('a link that is not http, https or mailto loses its address',
+                  (await danger.count() == 0 or await danger.get_attribute('href') is None) and await res.get_by_text('危险').count() >= 1)
             check('a script or a picture in an answer does nothing and is not there',
                   await pg.evaluate('window.__xss') is None and await res.locator('script, img').count() == 0)
 

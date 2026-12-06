@@ -1,6 +1,6 @@
 // The request bar and the conversation: the fast model's run, Claude Code's runs, the stored turns and where the prompt lives.
 // Pure: it holds the types, the initial values and the patches; `store.ts` composes them into the one `useStore`.
-import type { AgentStep, ConfigChange, Conversation, Turn } from '@dc/core';
+import type { ConfigChange, Conversation, Turn, TurnEntry } from '@dc/core';
 import type { ServerEvent } from '../api';
 import { readPref } from '../local';
 
@@ -25,8 +25,8 @@ export interface FastState {
   changed?: boolean;
 }
 
-/** One line of a Claude Code run: a step it took, or something it said. */
-type DelegateEntry = { step: AgentStep; at: number } | { say: string; at: number };
+/** One line of a Claude Code run: a step it took, something it said, or a message the person sent into it. */
+type DelegateEntry = Extract<TurnEntry, { at: number }>;
 
 export interface DelegateState {
   id: string;
@@ -36,6 +36,8 @@ export interface DelegateState {
   startedAt: number;
   endedAt?: number;
   result?: string;
+  /** the answer being written now (a partial stream), full text so far */
+  stream?: string;
   /** set when the fast model handed the request over */
   via?: 'fast';
   /** where the request came from (the editor, unless the command line or an agent over MCP sent it) */
@@ -137,15 +139,22 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
   if (e.session) d.session = e.session;
   if (e.continued === false) d.continued = false;
   if (e.state === 'progress') {
-    if (e.step) {
+    if (e.interjection) {
+      const { text, state, at } = e.interjection;
+      const i = d.log.findIndex((x) => 'interject' in x && x.interject === text && (x.state === 'sent' || x.state === 'queued'));
+      // a later state replaces the open entry; an unknown one is a new message
+      d.log = i >= 0 ? d.log.map((x, j) => (j === i ? { ...x, state } : x)) : [...d.log, { interject: text, state, at }].slice(-80);
+    } else if (e.step) {
       d.log = [...d.log, { step: e.step, at: now }].slice(-60);
       if (e.step.changed && !d.files.includes(e.step.changed)) d.files = [...d.files, e.step.changed];
     } else if (e.text) d.log = [...d.log, { say: e.text, at: now }].slice(-60);
+    if (e.stream !== undefined) d.stream = e.stream || undefined;
   }
   if (e.state === 'done' || e.state === 'error' || e.state === 'stopped') {
     // a stopped run says so in the feed's own words (prompt.run.stoppedNote); the server sends no text for it
     d.result = e.state === 'stopped' ? undefined : e.text;
     d.endedAt = now;
+    d.stream = undefined;
   }
   if (e.state !== 'start') d.state = e.state;
   // a new run takes over the feed; a later event of an older run does not

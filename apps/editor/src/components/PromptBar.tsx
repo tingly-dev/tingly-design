@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { elementLabel, attr, type Attachment } from '@dc/core';
 import { display, parsed, useCanvas, useStore } from '../store';
 import type { LastRun } from '../store/agent';
-import { delegateToClaude, runFastEdit } from '../fastedit';
+import { delegateToClaude, interjectDelegate, runFastEdit } from '../fastedit';
 import { ContextChip } from './AgentBar';
 import { ImageToggle } from './ImageToggle';
 import { ReferencesChip } from './References';
@@ -145,6 +145,8 @@ export function PromptBar() {
       disabled={disabled}
       busyRun={busyRun}
       busyText={target === 'claude' ? t('prompt.bar.busyClaude') : t('prompt.bar.busyFast')}
+      interjectable={busyRun?.kind === 'delegate'}
+      onInterject={busyRun?.kind === 'delegate' ? (text) => interjectDelegate(busyRun.id, text) : undefined}
       onSend={send}
     />
   );

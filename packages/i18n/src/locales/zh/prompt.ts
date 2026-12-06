@@ -122,6 +122,19 @@ export default {
     resizeName: '对话',
     noAnswer: '没有留下回答。',
   },
+  /** 运行中插入的消息（.design/chat-interject.md） */
+  interject: {
+    sent: '已插入，当前步骤结束后读到',
+    queued: '已排队，这一轮结束后发送',
+    read: 'Claude 已读到',
+    failed: '未送达',
+    send: '发送到正在运行的一轮',
+    hint: 'Enter 插入到正在运行的一轮，Claude 会在当前步骤结束后读到',
+    queuedHint: '这个 claude 不支持运行中插入，会把这条作为下一轮发送。',
+    notDelivered: '这条消息没有送达：{{reason}}',
+    resend: '放回输入框',
+    label: '你的消息',
+  },
   pill: {
     idle: '让 AI 修改',
     working: '{{who}} 正在处理…',

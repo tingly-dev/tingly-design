@@ -6,7 +6,16 @@
  */
 import type { AgentStep } from './activity';
 
-export type TurnEntry = { step: AgentStep; at: number } | { say: string; at: number } | { omitted: number };
+/**
+ * A message the person sent into a turn after it started (a chat interjection):
+ * `queued` waits for the next turn (a claude that cannot take stdin), `sent`
+ * was written into the running process and is read at its next safe point,
+ * `read` is the CLI's own echo of it, and `failed` never reached the agent.
+ * See .design/chat-interject.md.
+ */
+export type InterjectionState = 'queued' | 'sent' | 'read' | 'failed';
+
+export type TurnEntry = { step: AgentStep; at: number } | { say: string; at: number } | { interject: string; state: InterjectionState; at: number } | { omitted: number };
 
 export interface Turn {
   id: string;

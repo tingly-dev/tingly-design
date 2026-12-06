@@ -24,7 +24,7 @@ FAKE_CLAUDE = r'''#!/usr/bin/env python3
 import sys, json, os, re
 if '--version' in sys.argv: print('0.0.0 (fake)'); sys.exit(0)
 args = sys.argv[1:]
-prompt = args[args.index('-p') + 1]
+prompt = json.loads(sys.stdin.readline())['message']['content'] if '--input-format' in args and args[args.index('--input-format') + 1] == 'stream-json' else args[args.index('-p') + 1]
 dirs = [args[i + 1] for i, a in enumerate(args) if a == '--add-dir']
 files = {}
 for p in re.findall(r'^- (/\S+) \(attached as', prompt, re.M):
