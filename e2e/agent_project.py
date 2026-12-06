@@ -48,14 +48,17 @@ def run(project, command):
     ev = ask(project, f'Draw it. FAKE_RUN: {command}')
     return next((e for e in ev if e['ev'] == 'ran'), None), next((e for e in ev if e['ev'] == 'start'), None), [e for e in ev if e['ev'] == 'denied']
 
-def cleanup(before_links):
+def cleanup():
+    # Every link under this suite's own scratch project is a leftover: a run that died before its cleanup
+    # (or a full disk) leaves both the folder and the links, and `linkFolder` then reads the name as taken.
     for name, path in links().items():
-        if f'/{PARENT}/' in path and name not in before_links: call('DELETE', f'/api/links/{name}')
+        if f'/{PARENT}/' in path: call('DELETE', f'/api/links/{name}')
     shutil.rmtree(os.path.join(PROJECTS, PARENT), ignore_errors=True)
 
 def main():
-    before_links = links()
-    cleanup(before_links)
+    # the links this suite leaves behind, should they be there from an earlier run, are not part of "as it was"
+    before_links = {k: v for k, v in links().items() if f'/{PARENT}/' not in v}
+    cleanup()
     st, r = call('POST', '/api/projects', {'name': PARENT, 'title': 'Agent New', 'kind': 'design'})
     check('the open project is made', st == 200, str(r))
     parent_dir = os.path.join(PROJECTS, PARENT)
@@ -103,12 +106,14 @@ def main():
     check('any other command is not allowed', ran is None and len(denied) == 1 and os.path.isdir(parent_dir), str(denied))
     st, r = call('POST', f'/api/projects/{PARENT}/new-project', {'name': 'x', 'kind': 'poster'})
     check('the route needs one of the six kinds', st == 400 and r.get('code') == 'badKind', str(r))
-    check('nothing was left behind by the refused ones', sorted(f for f in os.listdir(parent_dir) if os.path.isdir(os.path.join(parent_dir, f))) == ['clip', 'deck', 'figure', 'kit', 'notes', 'numbers', 'second'], str(os.listdir(parent_dir)))
+    # the refused ones made no folder; `.history` is the editor's own version store (versions.ts), not one of theirs
+    left = sorted(f for f in os.listdir(parent_dir) if os.path.isdir(os.path.join(parent_dir, f)) and not f.startswith('.'))
+    check('nothing was left behind by the refused ones', left == ['clip', 'deck', 'figure', 'kit', 'notes', 'numbers', 'second'], str(os.listdir(parent_dir)))
     stray = [d for d in os.listdir(PROJECTS) if re.fullmatch(r'(figure|deck|kit|numbers|notes|clip|second|inner)-[0-9a-f]{6}', d)]
     check('no project made this way left a folder of its own name in the projects folder', not stray, str(stray))
     check("the open project's own files are still as they were", files(PARENT) == before)
 
-    cleanup(before_links)
+    cleanup()
     for d in stray: shutil.rmtree(os.path.join(PROJECTS, d), ignore_errors=True)
     check('the links file is as it was', links() == before_links, str(links()))
     ok = sum(1 for _, k in results if k)
