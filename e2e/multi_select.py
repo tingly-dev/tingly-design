@@ -130,6 +130,15 @@ async def wait_count(pg, n, timeout=8.0):
     return False
 
 
+async def wait_count_at_least(pg, n, timeout=8.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        if await selected_count(pg) >= n:
+            return True
+        await asyncio.sleep(0.15)
+    return False
+
+
 
 async def point(pg, frame, css):
     """An element's centre in page px, with the scale between the artboard's px and page px."""
@@ -307,12 +316,15 @@ async def main():
             await pg.wait_for_timeout(400)
             t0 = time.perf_counter()
             await pg.keyboard.press('Control+a')
+            # the tree opens the artboard and draws its 200 rows in an effect after the selection changes
+            # (LayerTree.tsx), so read the count once they are there instead of in the keypress' own tick
+            reached = await wait_count_at_least(pg, 200, 15.0)
             selected = await selected_count(pg)
             await pg.locator('.panel input[aria-label="Fill color"]').fill('#c0392b')
             await pg.locator('.panel input[aria-label="Fill color"]').press('Enter')
             ok = await wait_for(lambda: count_src('#c0392b', open(PERF, encoding='utf-8').read()) >= 200, 15)
             elapsed = (time.perf_counter() - t0) * 1000
-            check('Select all reaches 200 elements', selected >= 200, selected)
+            check('Select all reaches 200 elements', reached and selected >= 200, selected)
             check(f'200-element batch fill lands as one change ({elapsed:.0f} ms)', ok)
             print(f'PERF 200 elements: select all + batch fill = {elapsed:.0f} ms')
             await pg.screenshot(path=OUT + 'multi-select-canvas.png')

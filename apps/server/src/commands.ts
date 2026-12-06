@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve } from 'node:path';
-import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, WIZARD_KINDS, type WizardGiven, type AgentStep, outlineProject, settingsProject, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, validSize, type ProjectProblem } from '@dc/core';
+import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, WIZARD_KINDS, type WizardGiven, type AgentStep, outlineProject, settingsProject, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -89,9 +89,23 @@ const KIND_CLI: Record<Kind, KindCli> = {
       for (const f of await readdir(resolve(p.dir, 'slides')).catch(() => [])) if (f.endsWith('.html')) out.set(f.slice(0, -5), `slides/${f}`);
       return out;
     },
-    async jobs(_p, as, o, one) {
+    async jobs(p, as, o, one, every) {
       const slide = one(o.slide);
-      if (as === 'png') return slide ? [{ pick: slide, item: 'png' }] : [{ item: 'pngs' }];
+      if (as === 'png') {
+        // `check --snapshots` looks at every slide as the Export menu draws it. It shows each one on the
+        // stage: the strip draws a thumbnail only when it scrolls near (`.design/performance.md`), so the
+        // slides below the fold would have no frame to look at and their headings would escape the deck check
+        if (every) {
+          const files = await texts(p.dir);
+          const hidden = (id: string) => {
+            const src = files[slideFile(id)];
+            const root = src ? rootElement(parseDc(src)) : undefined;
+            return !!root && attr(root, 'hidden') !== undefined;
+          };
+          return deckOrder(parseDeck(files['deck.json']), Object.keys(files)).filter((id) => !hidden(id)).map((pick) => ({ pick, item: 'png' }));
+        }
+        return slide ? [{ pick: slide, item: 'png' }] : [{ item: 'pngs' }];
+      }
       // pptx takes the whole visible deck, or the slides a `--slide` range names (no pick: nothing is shown first)
       if (as === 'pptx' && o.slide?.trim()) return [{ arg: o.slide.trim(), item: 'pptx' }];
       return [{ item: as }];

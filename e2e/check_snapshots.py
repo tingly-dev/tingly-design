@@ -50,7 +50,8 @@ try:
         f'<section id="rules" style="{plain.format(top=128)}"><h2 style="font-size:72px">Revenue grew</h2>'
         '<p style="font-size:32px">Revenue was [€__] this quarter.</p>'
         '<div style="display:flex;gap:32px"><p style="font-size:32px;width:200px">Internationalisation</p>'
-        '<p style="font-size:40px;width:214px">Up to 26 M</p><p style="font-size:16px">Small print</p></div></section>\n')
+        # a box narrow enough that any font breaks the figure from its unit (a wide box fits it in some fonts)
+        '<p style="font-size:40px;width:60px">26 M</p><p style="font-size:16px">Small print</p></div></section>\n')
     for id_, top in (('same1', 128), ('same2', 128), ('lower', 200)):
         open(os.path.join(bad, 'slides', id_ + '.html'), 'w').write(
             f'<section id="{id_}" style="{plain.format(top=top)};justify-content:space-between"><h2 style="font-size:72px">Heading of {id_}</h2>'
