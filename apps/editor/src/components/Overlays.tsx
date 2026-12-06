@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { NOTE_SIZES, attr, isShape, sandboxDoc, type FromRuntime, type ToRuntime } from '@dc/core';
+import { NOTE_SIZES, attr, isShape, sandboxDoc, sceneIdOf, slideIdOf, type FromRuntime, type ToRuntime } from '@dc/core';
 import {
   copySelection,
   cutSelection,
@@ -35,6 +35,7 @@ import { SERVER } from '../base';
 import { currentLanguage, htmlLang } from '../i18n';
 import { installedFaces, useInstalled } from './ds/ds';
 import { Dialog } from './Dialog';
+import { SendToItems } from './SendTo';
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
@@ -45,6 +46,7 @@ export function ContextMenu() {
   const menu = useStore((s) => s.menu);
   const sel = useStore((s) => s.selection);
   const project = useStore((s) => s.project);
+  const kind = useStore((s) => s.kind);
   const canvas = useCanvas();
   const lk = useStore((s) => !!lockOf(s));
   if (!menu || !sel) return null;
@@ -63,10 +65,12 @@ export function ContextMenu() {
   const pic = el && el.el.tag === 'img' && !attr(el.el, 'src')?.includes('{{') ? attr(el.el, 'src') : undefined;
   const base = project ? api.rawBase(project) : '';
   const clip = getClip();
+  // a slide, scene or artboard selected on its own is a page: it can be copied or sent to another kind
+  const pageArg = sel.kind === 'board' && kind === 'design' ? sel.file : sel.kind === 'board' && kind === 'slides' ? slideIdOf(sel.file) : sel.kind === 'board' && kind === 'motion' ? sceneIdOf(sel.file) : null;
   return (
     <Menu x={menu.x} y={menu.y} onClose={close} label={t('common.edit')}>
       <MenuItem label={t('canvas.menu.cut')} keys={`${mod}X`} disabled={isRoot || lk || sel.kind === 'board'} onSelect={run(cutSelection)} />
-      <MenuItem label={t('common.copy')} keys={`${mod}C`} disabled={sel.kind === 'board'} onSelect={run(copySelection)} />
+      <MenuItem label={t('common.copy')} keys={`${mod}C`} disabled={sel.kind === 'board' && !pageArg} onSelect={run(copySelection)} />
       <MenuItem label={t('canvas.menu.copyPng')} disabled={sel.kind === 'note' ? !image : false} onSelect={run(() => (image && project ? void copyNotePng(image, project) : sel.kind !== 'note' && void copyPng(sel.file, sel.kind === 'el' ? sel.tid : undefined)))} />
       <MenuItem label={t('canvas.menu.savePng')} disabled={sel.kind === 'note' ? !image : false} onSelect={run(() => (image && project ? void saveNotePng(image, project) : sel.kind !== 'note' && void savePng(sel.file, sel.kind === 'el' ? sel.tid : undefined)))} />
       {image && noteId && (
@@ -109,6 +113,7 @@ export function ContextMenu() {
         </>
       )}
       <hr />
+      {pageArg && <SendToItems page={pageArg} close={close} />}
       <MenuItem label={sel.kind === 'board' ? t('canvas.menu.deleteBoard') : t('common.delete')} keys="⌫" danger disabled={isRoot || lk} onSelect={run(() => deleteSelection())} />
     </Menu>
   );

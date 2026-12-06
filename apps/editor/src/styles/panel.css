@@ -1280,3 +1280,10 @@ body.resizing-side iframe {
   white-space: nowrap;
   box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
 }
+
+/* "Send to…" buttons in an artboard's properties: one per other kind */
+.sendto-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

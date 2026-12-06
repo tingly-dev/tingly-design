@@ -24,6 +24,7 @@ import { canvasOf, deleteBoard, deleteFile, display, edit, editCanvas, editEleme
 import { offerUndo, putFiles } from './undoRemove';
 import { focusBoard } from './components/canvas/view';
 import { getClip, setClip } from './clipboard';
+import { copyPage, pastePage } from './pageClipboard';
 import { deleteSlide, duplicateSlide, moveSlide } from './components/slides/slides';
 import { deleteScene, duplicateScene } from './components/motion/motion';
 import { sceneIdOf, slideIdOf } from '@dc/core';
@@ -99,6 +100,10 @@ function byFileOf(els: { file: string; tid: number }[]): Map<string, number[]> {
 
 export function copySelection(): void {
   const s = get();
+  // a whole page, scene or artboard selected in a page kind: copy the page, not an element inside it
+  if (s.selection?.kind === 'board' && (s.kind === 'slides' || s.kind === 'motion' || s.kind === 'design') && s.project) {
+    if (copyPage()) return;
+  }
   const els = selectedElements(s);
   if (els.length > 1) {
     const htmls = els.map((e) => elementSource(parsed(display(s, e.file) ?? ''), e.tid)).filter((h): h is string => !!h);
@@ -128,6 +133,10 @@ export function paste(): void {
   const s = get();
   const sel = s.selection;
   if (!clip) return toast(t('app.clipboard.empty'));
+  if (clip.kind === 'page') {
+    void pastePage();
+    return;
+  }
   if (clip.kind === 'els') {
     const file = sel?.kind === 'el' || sel?.kind === 'board' ? sel.file : null;
     if (!file) return toast(t('app.clipboard.selectFirst'));

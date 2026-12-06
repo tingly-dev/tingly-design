@@ -192,8 +192,11 @@ function referencedAssets(source: string, out: Set<string>): string[] {
   return external;
 }
 
-/** One converted scene, its source and the report lines about it. */
-function convertSlide(
+/**
+ * One slide as a scene (the shared timing translation). Exported for the
+ * page-level adapter (`crossKind.ts`), which converts a single slide.
+ */
+export function convertSlide(
   slide: DeckSlide,
   id: string,
   opts: Required<Pick<ConvertOptions, 'sceneMs' | 'buildStepMs'>>,

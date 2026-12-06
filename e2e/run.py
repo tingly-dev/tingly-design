@@ -37,6 +37,7 @@ SUITES = {
     'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev', 'palette': 'dev', 'versions': 'dev',
     'export_menu': 'dev', 'wechat': 'dev', 'doc_theme': 'dev', 'export_image': 'dev', 'export': 'dev', 'pptx': 'dev', 'pptx_edit': 'dev', 'archive': 'dev', 'claude_design': 'dev', 'copy_png': 'dev', 'block_bar': 'dev',
     'slide_to_motion': 'dev',
+    'cross_kind_pages': 'dev',
     'element_move': 'dev',
     'fast': 'dev', 'fast_slides': 'dev', 'fast_motion': 'dev', 'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
     'ai_settings': 'dev-bare', 'image_gen': 'dev-bare',
@@ -53,7 +54,7 @@ SMOKE = ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'mot
 # Rough seconds per suite from a full run, to balance the slices (an unlisted suite counts WEIGHT_DEFAULT).
 WEIGHTS = {'baseline': 162, 'run_feed': 40, 'multi_select': 30, 'chat_panel': 36, 'chat_copy': 30, 'external_edit': 32, 'copy_png': 29, 'import_here': 23, 'import_board': 19, 'linked_page': 90, 'chat_interject': 55,
            'side_resize': 17, 'attach': 13, 'ai_settings': 9, 'check_snapshots': 8, 'fast': 6, 'fast_slides': 6, 'fast_motion': 6,
-           'templates': 25, 'embed': 6, 'conversation': 3, 'slide_to_motion': 12, 'perf': 100, 'image_crop': 18}
+           'templates': 25, 'embed': 6, 'conversation': 3, 'slide_to_motion': 12, 'cross_kind_pages': 24, 'perf': 100, 'image_crop': 18}
 WEIGHT_DEFAULT = 20
 GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'real', 'perf']
 

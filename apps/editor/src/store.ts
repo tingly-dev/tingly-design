@@ -222,6 +222,8 @@ export interface State extends AgentState, ReviewState {
   shortcutsOpen: boolean;
   /** the project-wide search dialog (components/Search.tsx), opened with Cmd/Ctrl+K or the bar's button */
   searchOpen: boolean;
+  /** "Send to…": the page being sent and the kind it is going to (components/SendTo.tsx) */
+  send: { page: string; to: 'slides' | 'motion' | 'design' } | null;
   /** the project-level version history dialog every kind opens from the project menu (.design/version-history.md) */
   versionsOpen: boolean;
   view: { x: number; y: number; zoom: number };
@@ -271,6 +273,7 @@ export const useStore = create<State>(() => ({
   journalOpen: false,
   shortcutsOpen: false,
   searchOpen: false,
+  send: null,
   versionsOpen: false,
   view: { x: 80, y: 120, zoom: 0.5 },
   viewport: { w: 1000, h: 700 },
@@ -381,7 +384,7 @@ export async function openProject(name: string): Promise<void> {
     history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`);
   }, () => {});
   clearPointers();
-  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, selected: [], lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null });
+  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, selected: [], lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null, send: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
   const entries: Record<string, FileEntry> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };

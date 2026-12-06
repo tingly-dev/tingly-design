@@ -430,6 +430,12 @@ export const api = {
   /** Turn the open deck into a new motion project (the deck is only read); the new name, counts and Markdown report come back. */
   convertMotion: (p: string, name?: string) =>
     post(`api/projects/${enc(p)}/convert-motion`, name ? { name } : {}).then((r) => json<{ name: string; scenes: number; skipped: number; report: string }>(r)),
+  /** One page sent to a new project of another kind (slide / scene / artboard). */
+  convertPage: (p: string, body: { page: string; to: 'slides' | 'motion' | 'design'; name?: string }) =>
+    post(`api/projects/${enc(p)}/convert-page`, body).then((r) => json<{ name: string; kind: 'slides' | 'motion' | 'design'; id: string; title: string; losses: number; report: string }>(r)),
+  /** Copy media from another project by path (a pasted page's pictures and fonts); an existing file is kept. */
+  copyAssets: (p: string, from: string, paths: string[]) =>
+    post(`api/projects/${enc(p)}/copy-assets`, { from, paths }).then((r) => json<{ copied: string[]; missing: string[] }>(r)),
 
   uninstallDs: (p: string, namespace: string) =>
     call(at(`api/projects/${enc(p)}/design-systems?namespace=${enc(namespace)}`), { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),

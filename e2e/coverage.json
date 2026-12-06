@@ -937,5 +937,16 @@
     ],
     "slides": "共用 runtime 与 selection 模块；e2e 只在画布上跑",
     "motion": "共用 runtime 与 selection 模块；e2e 只在画布上跑"
+  },
+  "跨类型页面互转": {
+    "design": [
+      "cross_kind_pages"
+    ],
+    "slides": [
+      "cross_kind_pages"
+    ],
+    "motion": [
+      "cross_kind_pages"
+    ]
   }
 }
