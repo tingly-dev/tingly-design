@@ -117,6 +117,15 @@ export function colourRoles(t: DsTokens): Partial<Record<ColourRole, DsColor>> {
   };
 }
 
+/** The colour roles a system's theme leaves out: a switch keeps the work's own value for each (`.design/design-system-unified.md`). */
+export function missingColourRoles(t: DsTokens, theme: string): ColourRole[] {
+  const roles = colourRoles(t);
+  return COLOUR_ROLES.filter((r) => {
+    const c = roles[r];
+    return !c || !(c.values[theme] ?? Object.values(c.values)[0]);
+  });
+}
+
 /** Which group a token is shown in on the Theme tab. */
 export type ColourGroup = 'surfaces' | 'text' | 'lines' | 'accents' | 'status' | 'other';
 export const COLOUR_GROUPS: ColourGroup[] = ['surfaces', 'text', 'lines', 'accents', 'status', 'other'];
@@ -558,6 +567,34 @@ export function planOriginal(sources: string[], systems: ThemeSystem[], record: 
     return { colours, fonts };
   });
   return finish(files, { from, to: 'original', record: null }, all, systems);
+}
+
+/**
+ * What updating a design system's snapshot would do to a canvas or deck (`.design/design-system-unified.md`):
+ * its files keep ordinary values, so the tokens that changed are rewritten where the old value still stands.
+ * A value a person changed on one page is no longer the old token's, so it stays; a file wearing another
+ * system, or none, is left alone. Docs need no plan: their look is resolved from the new copy when drawn.
+ */
+export function planDsSync(
+  sources: string[],
+  before: ThemeSystem,
+  after: ThemeSystem,
+  fromTheme: string,
+  toTheme = fromTheme,
+  opts: PlanOptions = {},
+): FilePlan[] {
+  return sources.map((src) => {
+    const st = scanSources([src]);
+    return {
+      colours: pairTokens(before, fromTheme, after, toTheme, st),
+      fonts: opts.fonts ? pairFonts(before, after, st) : [],
+    };
+  });
+}
+
+/** Uses a file plan rewrites: colours plus type families. */
+export function filePlanChanges(plan: FilePlan | undefined): number {
+  return !plan ? 0 : plan.colours.reduce((n, c) => n + c.count, 0) + plan.fonts.reduce((n, f) => n + f.count, 0);
 }
 
 /** One file's source with its part of a plan written over it. */

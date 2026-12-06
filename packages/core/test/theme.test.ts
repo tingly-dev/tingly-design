@@ -5,7 +5,10 @@ import {
   colourRoles,
   contrastRatio,
   detectTheme,
+  filePlanChanges,
+  missingColourRoles,
   normColour,
+  planDsSync,
   planOriginal,
   planTheme,
   resolveTokens,
@@ -238,3 +241,51 @@ describe('what the review of the first version found', () => {
 
 const ORIGINAL_A = '<div style="background:#eeeeee;color:#222222"><i style="color:#e11d48">a</i></div>';
 const ORIGINAL_B = '<div style="background:#000000;color:#dddddd"><i style="color:#00ff00">b</i></div>';
+
+// the same system after a brand update: a new page, ink and accent, and another body face
+const TINGLY_V2 = sys('tingly', 'Tingly', {
+  color: {
+    themes: [{ id: 'light', name: 'Light' }],
+    tokens: [
+      { name: 'paper', value: '#ebe9e2' },
+      { name: 'surface', value: '#fafafa' },
+      { name: 'line', value: '#dcdcd4' },
+      { name: 'ink', value: '#101216' },
+      { name: 'ink-muted', value: '#3f4550' },
+      { name: 'accent', value: '#ff6b35' },
+    ],
+  },
+  type: { families: { sans: 'Inter Tight, sans-serif' } },
+});
+
+describe('syncing an installed design system (.design/design-system-unified.md)', () => {
+  const PAGE = `<div style="background:#f7f7f4;color:#16181d;font-family:Inter, sans-serif"><b style="color:#0f766e">accent</b><i style="color:#2563eb">by hand</i></div>`;
+
+  it('rewrites the old tokens by role, including the type family', () => {
+    const [plan] = planDsSync([PAGE], TINGLY, TINGLY_V2, 'light', 'light', { fonts: true });
+    const out = applyThemePlan(PAGE, plan);
+    expect(out).toContain('background:#ebe9e2');
+    expect(out).toContain('color:#101216');
+    expect(out).toContain('color:#ff6b35');
+    expect(out).toContain('font-family:Inter Tight, sans-serif');
+  });
+
+  it('keeps a colour someone changed on one page, and counts only what it rewrote', () => {
+    const [plan] = planDsSync([PAGE], TINGLY, TINGLY_V2, 'light', 'light');
+    const out = applyThemePlan(PAGE, plan);
+    expect(out).toContain('color:#2563eb'); // not the old accent, so it is an override
+    expect(filePlanChanges(plan)).toBe(3); // page, ink, accent
+  });
+
+  it('does nothing when the source is the same', () => {
+    const [plan] = planDsSync([PAGE], TINGLY, TINGLY, 'light', 'light', { fonts: true });
+    expect(filePlanChanges(plan)).toBe(0);
+    expect(applyThemePlan(PAGE, plan)).toBe(PAGE);
+  });
+
+  it('says which colour roles a theme leaves out', () => {
+    const partial = resolveTokens(JSON.stringify({ color: { themes: [{ id: 'light', name: 'Light' }], tokens: [{ name: 'surface', value: '#fff' }, { name: 'ink', value: '#111' }] } }));
+    expect(missingColourRoles(partial, 'light')).toEqual(['card', 'muted', 'faint', 'line', 'accent']);
+    expect(missingColourRoles(TINGLY.tokens, 'light')).toEqual(['faint']);
+  });
+});

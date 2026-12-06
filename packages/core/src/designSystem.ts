@@ -121,6 +121,19 @@ export interface DsRecord {
   copiedAt: string;
 }
 
+/** Where an installed system stands against its source (`.design/design-system-unified.md`). */
+export type DsSourceState = 'current' | 'changed' | 'missing' | 'unreadable';
+
+/** One installed system as the editor's check sees it. */
+export interface DsUpdate {
+  namespace: string;
+  title: string;
+  artifact: string;
+  state: DsSourceState;
+  /** the source's version, when it could be read */
+  version?: string;
+}
+
 // ----------------------------------------------------------------- tokens
 
 export interface DsTheme {

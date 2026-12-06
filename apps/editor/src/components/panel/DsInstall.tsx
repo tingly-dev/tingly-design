@@ -5,18 +5,20 @@ import { DesignSystemPicker } from '../DesignSystemPicker';
 import { useInstalled } from '../ds/ds';
 import { forgetChange, recordChange, toast, useStore } from '../../store';
 import { wearWhenInstalled } from '../docs/docLookState';
+import { syncDesignSystem, useDsUpdates } from './dsSync';
 
 /**
  * Design systems in a canvas, deck or doc: install a project system or built-in look
  * (its tokens are copied into ds/<folder>/, and recorded in the
- * index), or remove one. Once installed, colour fields and the text style
- * menu offer its tokens.
+ * index), remove one, and sync one whose source changed (`.design/design-system-unified.md`).
+ * Once installed, colour fields and the text style menu offer its tokens.
  */
 export function DsInstall({ heading = true }: { heading?: boolean } = {}) {
   const { t } = useTranslation();
   const project = useStore((s) => s.project);
   const docs = useStore((s) => s.kind === 'docs');
   const installed = useInstalled();
+  const updates = useDsUpdates();
   const [systems, setSystems] = useState<{ name: string; title: string; aliases?: string[] }[]>([]);
   const [pick, setPick] = useState<DesignSystemChoice>('');
   const [busy, setBusy] = useState(false);
@@ -47,8 +49,10 @@ export function DsInstall({ heading = true }: { heading?: boolean } = {}) {
       {heading && <h3>{t('panel.ds.title')}</h3>}
       {installed.map((x) => {
         const from = x.record.artifact.replace(/^projects\//, '');
+        const up = updates[x.record.namespace];
+        const gone = up?.state === 'missing' || up?.state === 'unreadable';
         return (
-          <div key={x.record.namespace} className="dsinst" data-ds={x.record.namespace}>
+          <div key={x.record.namespace} className="dsinst" data-ds={x.record.namespace} data-update={up?.state}>
             <div className="dsi-t">
               <b>{x.record.title}</b>
               <span className="hint">
@@ -60,17 +64,33 @@ export function DsInstall({ heading = true }: { heading?: boolean } = {}) {
                 <span key={c.name} title={c.name} style={{ background: c.values[x.tokens.themes[0].id] }} />
               ))}
             </div>
+            {up && (up.state === 'changed' || gone) && (
+              <p className="hint dsi-state" data-ds-state={up.state} aria-live="polite">
+                {gone ? t('panel.ds.sourceGone') : t('panel.ds.updateAvailable')}
+              </p>
+            )}
             <div className="dsi-a">
               {systems.some((s) => s.name === from || s.aliases?.includes(from)) && (
-                <>
-                  <a className="btn ghost" href={`?p=${encodeURIComponent(from)}`} target="_blank" rel="noreferrer">
-                    {t('common.open')}
-                  </a>
-                  <button className="btn ghost" disabled={busy} onClick={() => install(from)} title={t('panel.ds.updateHint')}>
-                    {t('panel.ds.update')}
-                  </button>
-                </>
+                <a className="btn ghost" href={`?p=${encodeURIComponent(from)}`} target="_blank" rel="noreferrer">
+                  {t('common.open')}
+                </a>
               )}
+              <button
+                className="btn outline"
+                data-ds-sync={x.record.namespace}
+                disabled={busy || gone}
+                title={gone ? t('panel.ds.sourceGone') : t('panel.ds.syncHint')}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await syncDesignSystem(x.record.namespace);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {t('panel.ds.sync')}
+              </button>
               <button
                 className="btn ghost danger"
                 disabled={busy}

@@ -21,6 +21,8 @@ export interface DeckFace {
   family: string;
   href?: string;
   src?: string;
+  /** the installed system that brought it (`ds/<folder>`), so a Sync can replace its whole set */
+  ds?: string;
 }
 
 /** A deck-level template a page is built from (`.design/slide-layouts.md`): the name lives here, the page skeleton in `layouts/<id>.html`. */

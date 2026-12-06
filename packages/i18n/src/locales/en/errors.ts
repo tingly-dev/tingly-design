@@ -39,6 +39,8 @@ export default {
   installOnlyInto: 'A design system can only be installed into a canvas, a slide deck or a doc',
   notDesignSystem: '{{name}} is not a design system',
   noTokens: '{{name}} has no tokens.json',
+  noDesignSystem: 'The design system {{name}} is not installed here',
+  dsSourceUnavailable: 'The source of {{name}} is gone or cannot be read; the installed copy is kept',
   badNamespace: 'Not a valid namespace',
   notCanvasOrDeck: 'Not a canvas, a slide deck or a doc',
   pptxIntoSlides: 'A PowerPoint appends only to a slide deck',

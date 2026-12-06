@@ -7,9 +7,12 @@ import {
   DS_TOKENS,
   compileTokensCss,
   editTokensJson,
+  faceMarkup,
   parseDsIndex,
   resolveTokens,
   stringifyDsIndex,
+  type DeckFace,
+  type DeckJson,
   type DsIndex,
   type DsTokens,
 } from '@dc/core';
@@ -182,6 +185,21 @@ export function installedOf(s: ReturnType<typeof get>): Installed[] {
 
 export function useInstalled(): Installed[] {
   return useStore((s) => installedOf(s));
+}
+
+/**
+ * The font faces of every installed system, as markup a canvas artboard frame loads
+ * (`.design/design-system-unified.md`): the same `@font-face` / Google Fonts links a deck uses,
+ * with their files under `ds/<namespace>/`. A canvas has no `tokens.css`; this is its one way to
+ * draw a design system's type, and it follows every theme switch the files already carry.
+ */
+export function installedFaces(installed: Installed[], base: string): string {
+  const faces: Record<string, DeckFace> = {};
+  for (const { record, tokens } of installed) {
+    for (const f of tokens.fonts) faces[`${record.namespace}/${f.file}`] = { family: f.family, src: `ds/${record.namespace}/${f.file}` };
+    tokens.hosted.forEach((h, i) => (faces[`${record.namespace}/hosted-${i}`] = { family: h.family, href: h.href }));
+  }
+  return faceMarkup({ faces } as DeckJson, base);
 }
 
 /** Font files into fonts/, each registered in tokens.json with a family and weight read from its name. */

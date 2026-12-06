@@ -60,6 +60,8 @@ interface State {
   editing: HTMLElement | null;
   pending: Extract<ToRuntime, { dc: 'render' }> | null;
   slide: { head: string; base: string; still?: boolean; size?: [number, number] } | null;
+  /** a canvas artboard: the font faces of the project's installed design systems */
+  faces: string;
   base: string;
   /** present mode: how far a slide's builds have played */
   step: number;
@@ -82,6 +84,7 @@ const current: State = {
   editing: null,
   pending: null,
   slide: null,
+  faces: '',
   base: '',
   step: 0,
   motion: null,
@@ -128,6 +131,20 @@ document.head.appendChild(Object.assign(document.createElement('style'), { textC
 // slides: the subset's base styles once, the deck's typefaces whenever they change
 let slideStyles: HTMLStyleElement | null = null;
 let facesHtml = '';
+/** Only font links and @font-face rules come here (`deck.ts` faceMarkup, and a canvas's installed systems). */
+function injectFaces(html: string) {
+  if (html === facesHtml) return;
+  facesHtml = html;
+  const holder = document.createElement('template');
+  holder.innerHTML = html;
+  document.head.querySelectorAll('[data-dc-face]').forEach((n) => n.remove());
+  for (const n of Array.from(holder.content.children)) {
+    if (n.tagName !== 'LINK' && n.tagName !== 'STYLE') continue;
+    n.setAttribute('data-dc-face', '');
+    document.head.appendChild(n);
+  }
+}
+
 function slideHead() {
   if (!slideStyles) {
     slideStyles = document.createElement('style');
@@ -137,25 +154,19 @@ function slideHead() {
   const css =
     (size ? sceneBaseCss(size[0], size[1], SLIDE_BASE_CSS) : SLIDE_BASE_CSS) + (current.motion ? MOTION_CSS : BUILD_CSS) + 'html,body{background:transparent;overflow:hidden}';
   if (slideStyles.textContent !== css) slideStyles.textContent = css;
-  const html = current.slide?.head ?? '';
-  if (html !== facesHtml) {
-    facesHtml = html;
-    // only font links and @font-face rules ever come here (deck.ts faceMarkup)
-    const holder = document.createElement('template');
-    holder.innerHTML = html;
-    document.head.querySelectorAll('[data-dc-face]').forEach((n) => n.remove());
-    for (const n of Array.from(holder.content.children)) {
-      if (n.tagName !== 'LINK' && n.tagName !== 'STYLE') continue;
-      n.setAttribute('data-dc-face', '');
-      document.head.appendChild(n);
-    }
-  }
+  injectFaces(current.slide?.head ?? '');
+}
+
+/** A canvas artboard's own font faces: the design systems installed in the project. */
+function boardHead() {
+  injectFaces(current.faces);
 }
 
 function render() {
   const doc = docFor(current.source);
   post({ dc: 'error', message: doc.errors.length ? doc.errors.join('\n') : null });
   if (doc.slide) slideHead();
+  else boardHead();
   // an artboard that declares $time draws from a time prop: the one its host sought, else what the editor set, else its still
   const spec = doc.slide ? null : timeSpec(doc.props);
   const props = spec ? { ...current.props, time: boardTime(spec, current.time ?? (current.props.time as number | undefined)) } : current.props;
@@ -1700,10 +1711,11 @@ function onMessage(m: ToRuntime) {
       JSON.stringify(m.props) !== JSON.stringify(current.props) ||
       m.mode !== current.mode ||
       JSON.stringify(slide) !== JSON.stringify(current.slide) ||
+      (m.faces ?? '') !== current.faces ||
       (m.base ?? '') !== current.base ||
       drawn(motion) !== drawn(current.motion);
     if (m.mode !== current.mode || m.source !== current.source) current.step = 0;
-    Object.assign(current, { file: m.file, source: m.source, files: m.files, props: m.props, mode: m.mode, selected: m.selected, selection: m.selection ?? (m.selected != null ? [m.selected] : []), slide, base: m.base ?? '', motion });
+    Object.assign(current, { file: m.file, source: m.source, files: m.files, props: m.props, mode: m.mode, selected: m.selected, selection: m.selection ?? (m.selected != null ? [m.selected] : []), slide, faces: m.faces ?? '', base: m.base ?? '', motion });
     document.documentElement.dataset.mode = m.mode;
     if (changed) render();
     else showTime();

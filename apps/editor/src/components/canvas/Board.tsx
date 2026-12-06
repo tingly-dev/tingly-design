@@ -23,6 +23,7 @@ import { t as tr, htmlLang } from '../../i18n';
 import { downloadUrl } from '../../local';
 import { copyImage, dataUrlBlob, saveImage } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
+import { installedFaces, useInstalled } from '../ds/ds';
 
 const EMPTY: Record<string, string> = {};
 const SNAP = 8;
@@ -308,6 +309,10 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const tool = useStore((s) => s.tool);
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
+
+  const installed = useInstalled();
+  // a design system's type reaches a canvas through its frames: the artboard files have no <head> of their own
+  const faces = useMemo(() => (project ? installedFaces(installed, api.frameBase(project, assetRev)) : ''), [installed, project, assetRev]);
   const selected = useStore((s) => (s.selection?.kind === 'el' && s.selection.file === file ? s.selection.tid : null));
   // every selected element of this artboard, for the multi-select outlines
   const selectionArr = useStore(
@@ -535,12 +540,12 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   // keep the frame rendering the current source
   useEffect(() => {
     if (!ready || source === undefined) return;
-    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined });
+    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined, faces });
     if (pendingEdit.current !== null) {
       post(file, { dc: 'edit', tid: pendingEdit.current });
       pendingEdit.current = null;
     }
-  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev]);
+  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev, faces]);
 
   useEffect(() => {
     if (ready) post(file, { dc: 'hover', tid: hover });

@@ -1,4 +1,4 @@
-import type { AiResolved, AiSaved, KeyFrom, Actor, AgentStep, ClaudeDesignKind, ClaudeDesignNote, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ModelMessage, ProjectCard, ProjectKind, TrashedProject, DocTab, Participant, PointerTarget, VersionFileDiff, VersionMeta } from '@dc/core';
+import type { AiResolved, AiSaved, KeyFrom, Actor, AgentStep, ClaudeDesignKind, ClaudeDesignNote, DsUpdate, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ModelMessage, ProjectCard, ProjectKind, TrashedProject, DocTab, Participant, PointerTarget, VersionFileDiff, VersionMeta } from '@dc/core';
 import type { ExportReport } from '@dc/export/timing';
 import { at, SERVER } from './base';
 import { currentLanguage } from './i18n';
@@ -367,6 +367,16 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(typeof source === 'string' ? { from: source } : source),
     }).then((r) => json<{ record: unknown; fonts: string[] }>(r)),
+
+  /** Where each installed design system stands against its source (`.design/design-system-unified.md`). */
+  dsCheck: (p: string) =>
+    call(at(`api/projects/${enc(p)}/design-systems/check`), { method: 'POST' }).then((r) => json<{ systems: DsUpdate[] }>(r)),
+
+  /** An installed system's current source tokens, for an explicit Sync; nothing is written until the editor does. */
+  dsSource: (p: string, namespace: string) =>
+    call(at(`api/projects/${enc(p)}/design-systems/source?namespace=${enc(namespace)}`)).then((r) =>
+      json<{ tokens: string; version: string; title: string; artifact: string; source: DesignSystemChoice; state: DsUpdate['state'] }>(r),
+    ),
 
   /** The projects whose pages this one can take, each with its pages (.design/cross-kind-embedding.md). */
   linkSources: (p: string) => call(at(`api/projects/${enc(p)}/link-sources`)).then((r) => json<{ sources: LinkSource[] }>(r)),
