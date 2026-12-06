@@ -138,6 +138,10 @@ export interface FolderInfo {
   group?: string;
   /** the name it is already listed under, if any */
   name?: string;
+  /** a link to this folder is stale (the folder is gone), so a new project can take its place */
+  staleLink?: string;
+  /** the folder exists but the server cannot read it right now: it is not free, and its link stays */
+  unreadable?: boolean;
   /** the repository a project here commits to, if the folder is in one */
   repo?: string;
 }

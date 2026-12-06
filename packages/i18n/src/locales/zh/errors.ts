@@ -15,6 +15,8 @@ export default {
   noFolder: '{{path}} 这个文件夹不存在',
   noProjectInFolder: '{{path}} 里没有 Tingly Design 项目',
   folderHasProject: '{{path}} 里已经有项目了，直接打开它就好',
+  folderLost: '这个链接项目所在的文件夹已经不在了：{{path}}',
+  folderUnreadable: '无法读取 {{path}}，请检查文件夹是否存在、能否打开',
   folderNotEmpty: '{{path}} 里已经有别的文件，请选一个空的或新的文件夹',
   folderIsProject: '{{path}} 本身就是一个项目，请作为项目打开',
   badKind: '项目类型是 design、slides、design-system、dashboard、docs、motion 之一，不是 {{kind}}',

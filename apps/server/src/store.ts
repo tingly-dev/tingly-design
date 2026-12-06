@@ -190,16 +190,32 @@ export function showPath(abs: string): string {
   return rel && !rel.startsWith('..') && !isAbsolute(rel) ? `~/${rel.split(sep).join('/')}` : abs;
 }
 
-/** What is at a folder: a project of some kind, nothing (free to create in), or something else. */
-export async function inspectFolder(input: string): Promise<{ path: string; state: 'project' | 'group' | 'free' | 'busy' | 'file'; kind?: ProjectKind; name?: string; repo?: string; members?: { name: string; kind: ProjectKind }[]; group?: string }> {
+/** A failed `stat`/`readdir`: the path is gone (deleted, or moved away with a parent), as opposed to present but unreadable. */
+function isGone(e: unknown): boolean {
+  const code = (e as NodeJS.ErrnoException)?.code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+/**
+ * What is at a folder: a project of some kind, nothing (free to create in), or something else.
+ * A path whose folder is gone is free; when a link still points at it, `staleLink` names that link
+ * so the caller can say the folder is lost rather than silent about it. A folder that is there but
+ * the server cannot read (`unreadable`) is not free: its link must stay, and nothing may be created over it.
+ */
+export async function inspectFolder(input: string): Promise<{ path: string; state: 'project' | 'group' | 'free' | 'busy' | 'file'; kind?: ProjectKind; name?: string; repo?: string; members?: { name: string; kind: ProjectKind }[]; group?: string; staleLink?: string; unreadable?: boolean }> {
   const abs = folderPath(input);
   if (!abs) throw new HttpError(400, 'badFolderPath', { path: input });
   const path = showPath(abs);
-  const st = await stat(abs).catch(() => null);
+  const st = await stat(abs).catch((e: unknown) => e as NodeJS.ErrnoException);
   // the repository a project here would commit to, if any
   const repo = await repoOf(abs);
   const inRepo = repo ? { repo: showPath(repo) } : {};
-  if (!st) return { path, state: 'free', ...inRepo };
+  if (st instanceof Error) {
+    const gone = isGone(st);
+    // only a path that is really gone is free again: an unreadable folder keeps its link
+    const linked = gone ? linkedNameOf(abs) : undefined;
+    return { path, state: 'free', ...(linked ? { staleLink: linked } : {}), ...(gone ? {} : { unreadable: true }), ...inRepo };
+  }
   if (!st.isDirectory()) return { path, state: 'file' };
   const kind = await kindOf(abs);
   if (kind) return { path, state: 'project', kind, name: nameOfFolder(abs), ...inRepo };
@@ -231,9 +247,16 @@ export async function browseFolder(input: string): Promise<{ path: string; abs: 
   return { path: showPath(abs), abs, parent: up === abs ? null : up, sep, dirs, more: found.length > LIMIT };
 }
 
+/** The name a folder is linked under, if it is (`nameOfFolder` also names a folder inside the projects folder). */
+function linkedNameOf(abs: string): string | undefined {
+  for (const [name, dir] of links) if (dir === abs) return name;
+  return undefined;
+}
+
 /** The project name a folder already answers to: a folder in the projects folder, or one already linked. */
 export function nameOfFolder(abs: string): string | undefined {
-  for (const [name, dir] of links) if (dir === abs) return name;
+  const linked = linkedNameOf(abs);
+  if (linked) return linked;
   if (dirname(abs) === PROJECTS_DIR && isProjectName(basename(abs))) return basename(abs);
   return undefined;
 }
@@ -279,13 +302,21 @@ export async function linkFolder(input: string, create = false): Promise<string>
   const abs = folderPath(input);
   if (!abs) throw new HttpError(400, 'badFolderPath', { path: input });
   const at = await inspectFolder(abs);
+  // a folder that exists but cannot be read right now is not gone: never create over it, never drop its link
+  if (at.unreadable) throw new HttpError(create ? 409 : 404, 'folderUnreadable', { path: at.path });
   if (create ? at.state !== 'free' : at.state !== 'project') {
     throw new HttpError(create ? 409 : 404, create ? (at.state === 'project' ? 'folderHasProject' : 'folderNotEmpty') : at.state === 'free' ? 'noFolder' : 'noProjectInFolder', { path: at.path });
   }
   const known = nameOfFolder(abs);
   if (known) {
-    if (create) throw new HttpError(409, 'folderHasProject', { path: at.path });
-    return known;
+    if (!create) return known;
+    // `create` only reaches here when the path is free, which for a linked project means its folder was
+    // deleted or moved away: the link is stale and the new project takes its place. A folder that still
+    // exists (even empty) keeps its link and is refused as before.
+    if (!at.staleLink) throw new HttpError(409, 'folderHasProject', { path: at.path });
+    // forget the stale registration and the older names it answered to, never the folder
+    links.delete(known);
+    for (const [old, d] of aliases) if (d === abs) aliases.delete(old);
   }
   // a folder a project keeps its own files in would be read as part of that project, not as a project beside them
   if (create && kindOfSync(dirname(abs)) && isSubSkipped(basename(abs))) throw new HttpError(400, 'subReserved', { name: basename(abs) });
@@ -834,7 +865,14 @@ export async function listProjects(): Promise<ProjectCard[]> {
 
 export async function readProject(name: string): Promise<Record<string, FileState>> {
   const dir = projectDir(name);
-  if (!(await kindOf(dir))) throw new HttpError(404, 'noProject', { name });
+  if (!(await kindOf(dir))) {
+    // a link whose folder was deleted or moved away says so, instead of "no project named …"
+    if (links.get(name) === dir) {
+      const err = await stat(dir).then(() => null, (e: NodeJS.ErrnoException) => e);
+      if (err) throw new HttpError(404, isGone(err) ? 'folderLost' : 'folderUnreadable', { name, path: showPath(dir) });
+    }
+    throw new HttpError(404, 'noProject', { name });
+  }
   return readFolder(dir);
 }
 

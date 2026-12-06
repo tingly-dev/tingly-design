@@ -254,6 +254,8 @@ export default {
     found: '{{kind}} project found. Open it to add it to the launcher.',
     listed: '{{kind}} project, already listed as {{name}}.',
     empty: 'No project in {{path}} yet. Create one there?',
+    staleLink: 'The folder this linked project was in is gone. A new project can be made here in its place.',
+    unreadable: '{{path}} cannot be read right now; check that it exists and you can open it.',
     noProject: '{{path}} has no Tingly Design project in it.',
     open: 'Open',
     createHere: 'New project here',

@@ -13,6 +13,8 @@ export default {
   noFolder: 'There is no folder at {{path}}',
   noProjectInFolder: 'There is no Tingly Design project in {{path}}',
   folderHasProject: '{{path}} already holds a project; open it instead',
+  folderLost: 'The folder this linked project lives in is gone: {{path}}',
+  folderUnreadable: 'Could not read {{path}}; check that it exists and you can open it',
   folderNotEmpty: '{{path}} already has other files in it; pick an empty or new folder',
   folderIsProject: '{{path}} is a project itself; open it as a project',
   badKind: 'A project kind is one of design, slides, design-system, dashboard, docs or motion, not {{kind}}',
