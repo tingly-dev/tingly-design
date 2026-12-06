@@ -31,10 +31,11 @@
 | [store-slices.md](./store-slices.md) | 编辑器的大 store 为什么、怎么按"谁用它"切片（单个 store、不动消费方）；配图 [store-slices.pencil.md](./store-slices.pencil.md) | 方案 |
 | [five-kinds.md](./five-kinds.md) | 从 Design 扩展到幻灯片、设计系统、看板、文档（文件名沿用“五种”；第六种动效见 [motion.md](./motion.md)） | 前半是当初的方案，"进度"一节是实施结论 |
 | [motion.md](./motion.md) | 第六种类型：宣传视频和动效素材 | 研究 + phase 0 验证；已登记为类型，编辑舞台和播放器已实施 |
-| [motion-editing.md](./motion-editing.md) | 动效的细粒度编辑：为什么场景原来点不动，舞台点选、尺寸覆盖、时间轴、关键帧的交互和实现（图：[motion-editing.pencil.md](./motion-editing.pencil.md)） | 第一期已实施（点选、改字、缩放、尺寸、快速 AI）；时间轴、关键帧是方案 |
+| [motion-editing.md](./motion-editing.md) | 动效的细粒度编辑：为什么场景原来点不动，舞台点选、尺寸覆盖、时间轴、关键帧的交互和实现（图：[motion-editing.pencil.md](./motion-editing.pencil.md)） | 第一期（点选、改字、缩放、尺寸、快速 AI）与第二期（时间轴、关键帧）已实施；预设预览、舞台运动路径等仍是方案 |
 | [motion-effects.md](./motion-effects.md) | 动效里的着色器特效层：可 seek 的 embed 装一个 GLSL 片元着色器（或用 `data-fx` 指名一个内置预设），WebGL2 在页面里画；输入、单位、确定性、降级，以及什么样的特效好看 | 契约、WebGL2 运行时和 `data-fx` 内置预设（16 个，scale、direction、at、region 等通用参数可改形态，无 WebGL2 时退回 CSS 版本，幻灯片也可用）已实施（示例 `projects/tingly-design-shader-effects-motion/`；agent 从 motion skill 的预设表学会，单元测试让表和代码保持一致）；手写 GLSL 的检查器报错、编辑器里的预设选择是方案；WebGPU / vgpu 的调研在 `.research/motion-effects.md` |
 | [motion-taste.md](./motion-taste.md) | 动效的手艺：时长区间、缓动、主角与停顿写进 skill，检查器加两条警告；哪些网页动效规则不适用于视频 | 方案；调研在 `.research/opendesign.md` |
 | [deck-to-motion.md](./deck-to-motion.md) | 把一份幻灯片整份转换成新的动效项目：新开项目、页面→场景、build→定时入场、过渡/备注/隐藏页/图片的映射、转换报告、回滚与规模 | 已实施（顶栏入口 + 核心转换 + 服务端建项目 + `CONVERSION.md`；e2e `slide_to_motion`）|
+| [motion-video-model.md](./motion-video-model.md) | 从「PPT 动态化」到视频级 Motion：Vibe Motion 与同类的时间模型 / 渲染管线、我们现在的场景模型与证据、六个维度的差距矩阵、三条路线与第一阶段（声音与字幕） | 研究；外部链接与日期见 §9；不含实现 |
 
 ## 编辑器功能
 
