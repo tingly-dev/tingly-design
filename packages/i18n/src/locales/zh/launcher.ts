@@ -246,6 +246,8 @@ export default {
     found: '这是一个{{kind}}项目，打开后会加到启动页。',
     listed: '这是一个{{kind}}项目，已经在列表里（{{name}}）。',
     empty: '{{path}} 里还没有项目，要在这里新建吗？',
+    staleLink: '这个链接项目原来的文件夹已经不在了，可以在这里新建一个项目替代它。',
+    unreadable: '{{path}} 现在读不了，请检查文件夹是否存在、能否打开。',
     noProject: '{{path}} 里没有 Tingly Design 项目。',
     open: '打开',
     createHere: '在这里新建',

@@ -1,5 +1,6 @@
 """End-to-end checks for projects kept outside the projects folder. Run with `pnpm dev` up: python3 e2e/folders.py"""
 import os, re, asyncio, subprocess, json, shutil, time, urllib.request
+from urllib.parse import quote
 from playwright.async_api import async_playwright, expect
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -70,6 +71,20 @@ async def main():
     check('a folder with no project is refused', st == 404 and r.get('code') == 'noProjectInFolder', str(r))
     st, r = call('POST', '/api/links', {'path': 'work/site'})
     check('a relative path is refused', st == 400 and r.get('code') == 'badFolderPath', str(r))
+
+    # --- a link whose folder was deleted is stale, not taken -----------------------------------
+    gone = os.path.join(TMP, 'gone site', 'design')
+    st, r = call('POST', '/api/projects', {'path': gone, 'title': 'Gone', 'kind': 'design'})
+    gone_name = r.get('name')
+    check('a project created at a path elsewhere is linked', st == 200 and bool(gone_name) and os.path.exists(os.path.join(gone, 'canvas.json')), str(r))
+    shutil.rmtree(gone)
+    st, info = call('GET', f'/api/folder?path={quote(gone)}')
+    check('a deleted linked folder is free again and names its stale link', st == 200 and info.get('state') == 'free' and info.get('staleLink') == gone_name, str(info))
+    st, r = call('GET', f'/api/projects/{gone_name}/files')
+    check('opening the stale link says its folder is gone', st == 404 and r.get('code') == 'folderLost', str(r))
+    st, r = call('POST', '/api/projects', {'path': gone, 'title': 'Gone again', 'kind': 'design'})
+    check("a new project takes the stale link's place under the same name", st == 200 and r.get('name') == gone_name and os.path.exists(os.path.join(gone, 'canvas.json')), str(r))
+    call('DELETE', f'/api/links/{gone_name}')
 
     # --- writes land in the linked folder, outside edits come back ------------------------------
     n = named['docs']

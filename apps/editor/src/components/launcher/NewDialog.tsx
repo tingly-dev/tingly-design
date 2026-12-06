@@ -237,7 +237,7 @@ export function OpenFolderDialog({ onClose, onCreateHere, onOpened }: { onClose:
   const pathRef = useShowEnd(path);
   const usable = isFolderPath(typed);
   const info = useFolderInfo(usable ? typed : null);
-  const ready = !!info && info !== 'checking' && !('error' in info);
+  const ready = !!info && info !== 'checking' && !('error' in info) && !info.unreadable;
   const submit = async () => {
     if (!ready || busy) return;
     if (info.state === 'free') return onCreateHere(typed);
@@ -269,17 +269,21 @@ export function OpenFolderDialog({ onClose, onCreateHere, onOpened }: { onClose:
         ? t('launcher.folder.checking')
         : 'error' in info
           ? info.error
-          : info.state === 'project'
-            ? info.name
-              ? t('launcher.folder.listed', { kind: t(`launcher.kind.${info.kind!}.name`), name: info.name })
-              : t('launcher.folder.found', { kind: t(`launcher.kind.${info.kind!}.name`) })
-            : info.state === 'group'
-              ? t(info.group ? 'launcher.folder.groupListed' : 'launcher.folder.groupFound', { count: info.members!.length, names: info.members!.slice(0, 4).map((m) => m.name).join(', ') + (info.members!.length > 4 ? ', …' : ''), folder: info.path.split('/').filter(Boolean).pop() })
-              : info.state === 'free'
-              ? t('launcher.folder.empty', { path: info.path })
-              : info.state === 'busy'
-                ? t('launcher.folder.noProject', { path: info.path })
-                : t('launcher.new.pathFile', { path: info.path });
+          : info.unreadable
+            ? t('launcher.folder.unreadable', { path: info.path })
+            : info.state === 'project'
+              ? info.name
+                ? t('launcher.folder.listed', { kind: t(`launcher.kind.${info.kind!}.name`), name: info.name })
+                : t('launcher.folder.found', { kind: t(`launcher.kind.${info.kind!}.name`) })
+              : info.state === 'group'
+                ? t(info.group ? 'launcher.folder.groupListed' : 'launcher.folder.groupFound', { count: info.members!.length, names: info.members!.slice(0, 4).map((m) => m.name).join(', ') + (info.members!.length > 4 ? ', …' : ''), folder: info.path.split('/').filter(Boolean).pop() })
+                : info.state === 'free'
+                  ? info.staleLink
+                    ? t('launcher.folder.staleLink', { path: info.path })
+                    : t('launcher.folder.empty', { path: info.path })
+                  : info.state === 'busy'
+                    ? t('launcher.folder.noProject', { path: info.path })
+                    : t('launcher.new.pathFile', { path: info.path });
   return (
     <>
       <Dialog label={t('launcher.folder.title')} className="lopen" onClose={onClose} onSubmit={() => void submit()}>
