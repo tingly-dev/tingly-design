@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施；`LayerTree` 第 1–2 步、3a/3b（纯命名表、行组件与上下文、展开/tick/范围选择、行拖拽与选择跟随）已实施，只剩容器组件一步，剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施；`LayerTree` 四步全部完成（770 → 25 行入口 + names / rows / treeState / treeDrag / containers），剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -644,7 +644,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | **2（已实施）** | `layers/rows.tsx`（134 行）收 `Flag` / `Switches` / `Marks` / `Switch` / `RowProps` / `LayerRow`，以及 `TreeActions` context 与默认值；DOM、类名与事件处理逐字不变 | 中低：context 的默认值与 `Switch` 的点击语义 | `layers`、`e2e`、`multi_select`、`slides`、`motion` | +138 / −124 |
 | **3a（已实施）** | `layers/treeState.ts`（91 行）收 `useTreeSelection(ctx, selectedKeys)`：展开集合 / `toggle` / `expand`、tick 集合与 `setMarked`、`anchor` / `box` ref、`keep`、`selectKeys`、Shift/⌘ `mark`、selectedKeys 订阅 effect；`TreeCtx` 注入 `getSelection` / `selectionOf` / `keyOf` / `select` | 中：范围语义与订阅 effect；拖拽未动 | `layers`、`e2e`、`multi_select`、`element_move` | +91 / −52 |
 | **3b（已实施）** | `layers/treeDrag.ts`（332 行）收 `useTreeDrag(ctx, tree, sel)`：`drag` ref 与 pointermove/up/cancel、Escape、blur 监听，`rowOrder` / `paintDrop` / `moveTag` / `clearDragVisuals`，`docCache` / `docOf` / `lockedAt` / `dragSource` / `startDrag` / `resolveDrop` / `containerOf` / `moveDrag` / `finishDrag` / `cancelDrag` / `endDrag` / `applyDrop`，以及选择跟随展开与 `scrollIntoView`；`DragCtx` 注入 store 读取与 `editElement` / `newUndoGroup` / `moveRowsToBoard` / `selectElement` | **高**：拖拽时序、drop 位置、选择跟随；监听顺序、4px 阈值、600ms 悬停展开、`justDragged`、`docCache` 逐字保留 | `layers`、`e2e`、`multi_select`、`element_move`、`pointer`、`slides`、`motion` | +332 / −267 |
-| 4 | `layers/containers.tsx` | `ElementRows` / `BoardRow` / `LayersBox` / `CanvasLayers` / `ElementLayers`；`LayerTree.tsx` 只留入口与 `CanvasLayers` 分派 | 中：DOM 顺序与多选条位置 | `layers`、`slides`、`motion`、`e2e`、`multi_select` | +250 / −240 |
+| **4（已实施）** | `layers/containers.tsx`（261 行）收 `useTreeState` 组合与两个 ctx 适配、`setAttrSwitch`、`ElementRows` / `BoardRow` / `LayersBox` / `CanvasLayers` / `ElementLayers`；`LayerTree.tsx` 只留入口与 `ElementLayers` re-export | 中：DOM 顺序与多选条位置 | `layers`、`slides`、`motion`、`e2e`、`multi_select` | +261 / −251 |
 
 **第 1 步已实施**：`layers/names.ts` 收 `ROLE_KEY` / `roleName` / `itemName` / `itemIcon` / `layerIcon` / `firstLine`；`LayerTree.tsx` 改为 import 并保留 `export { itemName, roleName }`（`LockNotice` 的路径不变），行内的 `iconOf` 与 `ITEM_ICON[...] ?? 'Note'` 改为 `layerIcon` / `itemIcon`，输出与之前逐字相同。`LayerTree.tsx` 770 → **703 行**。
 
@@ -661,6 +661,21 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 **第 3b 步已实施**：`layers/treeDrag.ts`（332 行）收 `useTreeDrag(ctx, tree, sel)`；`treeDrag` 紧跟 `useTreeSelection` 调用，因此 `useRef` / `useEffect` 的注册顺序与拆分前一致。所有窗口监听仍按 pointermove / pointerup / pointercancel / keydown（capture）/ blur 的顺序添加、按顺序移除；4px 阈值、600ms 悬停展开、1/3–2/3 的 drop 位置、Alt 复制、跨画板排序、`justDragged` 的 click 抑制、`docCache` 每次 drag 清空都逐字未改。`DragCtx` 注入 `display` / `canvas` / `parse` / `toast` / `selectionOf` / `keyOf` / `getSelection` / `selectElement` / `editElement` / `newUndoGroup` / `moveRows`；同步路径上读取“最新状态”与原来捕获后调用等价。`LayerTree.tsx` 543 → **276 行**。
 
 验证：typecheck / test / knip / depcheck 通过（512 模块，0 违规，`no-circular` 0 error）；e2e `layers` 38/38、`e2e` 47/47、`multi_select` 26/26、`element_move` 39/39、`pointer` 38/38、`slides` 25/25、`motion` 72/72。
+
+**第 4 步已实施**：`layers/containers.tsx`（261 行）收 `useTreeState` 的组合与 `treeCtx` / `dragCtx` 适配、`setAttrSwitch`、`Above`、`ElementRows` / `BoardRow` / `LayersBox` / `CanvasLayers` / `ElementLayers`。`LayerTree.tsx` 只留入口（按下 `kind` 选 `CanvasLayers` 或 `ElementLayers`）并 re-export `itemName` / `roleName` / `ElementLayers`，`LockNotice` 与 `MotionPanel` 的 import 路径不变。DOM 顺序、类名、多选条、空状态与滚动全部原样。
+
+**LayerTree 最终结构（770 → 928 行，入口 25）**
+
+| 文件 | 行数 | 内容 |
+|---|---|---|
+| `LayerTree.tsx` | 25 | 入口、`ElementLayers` re-export |
+| `containers.tsx` | 261 | `useTreeState` 组合、ctx 适配、行容器与选择框 |
+| `treeDrag.ts` | 332 | 行拖拽、drop、选择跟随 |
+| `rows.tsx` | 134 | 行组件与两个 context |
+| `treeState.ts` | 91 | 展开 / tick / 范围选择 |
+| `names.ts` | 85 | 纯命名表与函数 |
+
+验证：typecheck / test / knip / depcheck 通过（513 模块，0 违规，`no-circular` 0 error）；e2e `layers` 38/38、`slides` 25/25、`motion` 72/72、`e2e` 47/47、`multi_select` 26/26。
 
 ### 整体剩余与下一阶段
 
