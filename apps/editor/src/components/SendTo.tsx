@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { PageKind } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { NAME_RE } from '../projectName';
@@ -9,11 +10,9 @@ import { MenuItem } from './Menu';
 import { ProjectNameField } from './ProjectNameField';
 import { Spinner } from './icons';
 
-type Target = 'slides' | 'motion' | 'design';
+const TARGETS: PageKind[] = ['slides', 'motion', 'design'];
 
-const TARGETS: Target[] = ['slides', 'motion', 'design'];
-
-const KIND_LABEL: Record<Target, 'crossKind.slides' | 'crossKind.motion' | 'crossKind.canvas'> = {
+const KIND_LABEL: Record<PageKind, 'crossKind.slides' | 'crossKind.motion' | 'crossKind.canvas'> = {
   slides: 'crossKind.slides',
   motion: 'crossKind.motion',
   design: 'crossKind.canvas',
@@ -69,7 +68,7 @@ export function SendToDialog() {
   return <SendToForm key={`${send.page}-${send.to}`} page={send.page} to={send.to} project={project} onClose={() => useStore.setState({ send: null })} />;
 }
 
-function SendToForm({ page, to, project, onClose }: { page: string; to: Target; project: string; onClose: () => void }) {
+function SendToForm({ page, to, project, onClose }: { page: string; to: PageKind; project: string; onClose: () => void }) {
   const { t } = useTranslation();
   const suffix = to === 'design' ? 'canvas' : to;
   const [name, setName] = useState(`${project}-${suffix}`.slice(0, 64));
