@@ -26,7 +26,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 
 其他套件按中文的标签找元素，所以浏览器用 `zh-CN` 语言运行；英文由 `i18n.py` 覆盖。
 
-`pnpm e2e` 一条命令跑完下表里除 `delegate` 以外的所有套件：按组先起好各自要的东西（带 mock 模型的 `pnpm dev`；给 `ai_settings` 用的不配模型的 `pnpm dev`；自己起服务的套件先 `pnpm build`；`embed` 先 `pnpm bundle`），逐个跑完，最后打印一张表（`--jobs 4` 把整套切成四片同时跑，每片用自己的一份仓库副本和自己的端口；`--shard 2/4` 只跑其中一片，CI 就是这样把整套分到四台机器上）；哪些检查没过写在 `e2e/out/report.md` 和 `report.json`，每个套件的输出在 `e2e/out/logs/`。`pnpm e2e slides docs` 只跑这几个，`--smoke` 跑 PR 用的小集合，`--list` 列出分组，`--real` 加上 `delegate`。套件会改示例项目，再用 `git checkout` 改回去，所以 `projects/` 里有没提交的改动时它不开跑（`--force` 强制跑）。整套串行大约十四分钟，切四片并行大约是它的四分之一。
+`pnpm e2e` 一条命令跑完下表里除 `delegate` 以外的所有套件：按组先起好各自要的东西（带 mock 模型的 `pnpm dev`；给 `ai_settings` 用的不配模型的 `pnpm dev`；自己起服务的套件先 `pnpm build`；`embed` 先 `pnpm bundle`），逐个跑完，最后打印一张表（`--jobs 4` 把整套切成四片同时跑，每片用自己的一份仓库副本和自己的端口；`--shard 2/4` 只跑其中一片，CI 就是这样把整套分到四台机器上）；哪些检查没过写在 `e2e/out/report.md` 和 `report.json`，每个套件的输出在 `e2e/out/logs/`。`pnpm e2e slides docs` 只跑这几个，`--smoke` 跑 PR 用的小集合（每种类型的打开、编辑、写回，加上项目级搜索、命令面板和运行反馈），`--list` 列出分组，`--real` 加上 `delegate`。套件会改示例项目，再用 `git checkout` 改回去，所以 `projects/` 里有没提交的改动时它不开跑（`--force` 强制跑）。整套串行大约三十五分钟（74 个套件，2026-12-07 实测约 2080 秒）；按 `e2e/run.py` 的 `WEIGHTS` 切成四片后，最慢的一片约十分钟。
 
 `pnpm eval` 是另一种检查：让无头的 Claude Code 把同一个设计任务各做一遍，一遍用 skill 加命令行，一遍用 MCP 服务，再给它留下的东西打分，出一张对照表（过不过、工具调用数、`check` 和 `look` 的轮数、费用、用时）。需要登录好的 `claude` 和 Chrome，花几美元、要几分钟，所以不在 `pnpm test`、`pnpm e2e` 和 CI 里。`pnpm eval -- --list` 列出任务，`--task`、`--route`、`--runs`、`--model`、`--judge`（再请一次评审看最终的图）和 `--cli "node dist/tingly-design/cli.mjs"`（评测 bundle 或 npm 包，而不是源码）选跑什么，结果在 `evals/out/`。它的纯函数部分（读 transcript、打分）由 `pnpm test` 做单元测试；设计见 `.design/agent-evals.md`。
 
@@ -51,6 +51,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/wechat.py` | 文档导出到微信公众号：菜单项和它的“当前标签页”一项、上下排的预览（问题清单在上、文章按公众号正文栏的宽度在下，默认是文档自己的样子）、复制把带内联样式的富文本（图片在里面，Mermaid 块画成图片）放进剪贴板、保存为 HTML、标签页范围，以及一份含所有要素的文档在两种样式下的样子（24 项检查） |
 | `python3 e2e/claude_design.py` | Claude Design 包：画布、幻灯片、设计系统、看板的菜单里“Claude Design 包”排在“整个项目”前面，文档和动效没有；各类型包的布局和 README；保存；打开按 Claude Code 存下原版画布的方式做出的包（按标题起名，`/_blob` 图片进 `uploads/`）；Claude Docs 的 `.md` 变成文档；没有项目的 zip 会说明原因；英文浅色和中文深色（23 项检查） |
 | `python3 e2e/export_image.py` | 每种类型保存图片（PNG）：文档（当前标签页）、幻灯片（当前页、每一页）、看板、设计系统、动效（播放头所在的帧）；每个文件都是真的 PNG，尺寸不小于页面（9 项检查） |
+| `python3 e2e/copy_png.py` | 复制为 PNG：画布右键菜单把一个元素或整块画板放进剪贴板，保存为 PNG 把元素图片下载成文件，图片元素的原始文件按原字节复制和保存，每种类型的导入 / 导出菜单里也有这一项并把图片放进去，浏览器没有图片剪贴板时改为下载（21 项检查） |
 | `python3 e2e/motion.py` | 动效：示例停在封面并可在舞台上编辑；播放时换成播放器，暂停或点一下画面回到舞台；跳到场景时停在开头并按落定的样子画出整页；点选、双击改字、拖手柄改尺寸；竖版里的改动写进 `data-tall`，点覆盖标签可撤回；还没出场的元素点不到，选中的元素显示落定位置，图层标出何时入场；添加、改、删尺寸；竖版、改速度、新建（42 项） |
 | `python3 e2e/slide_to_motion.py` | 把一份幻灯片转换成新的动效项目：顶栏的“转换为动效”对话框、新项目带着摘要 toast 打开、场景数与顺序、场景时长（3 秒，每个 build 加 1 秒）、build 变成 `data-in` 入场、备注、文字/颜色/图片、字体、主尺寸、被跳过的隐藏页、复制过来的图片、`CONVERSION.md`、原幻灯片逐字节未变，以及失败时不留半成品项目（.design/deck-to-motion.md） |
 | `python3 e2e/cross_kind_pages.py` | 跨类型页面（.design/cross-kind-pages.md）：六个方向的 Send to…（幻灯片 ↔ 动效 ↔ 画布）、目标页数/顺序/尺寸、文字和图片、备注（到画布成为便签）、过渡 / build / 时间的映射、资源复制、源项目不变、报告；同类型和跨类型的复制粘贴（id、备注、资源）；一步撤销；发送失败回滚 |

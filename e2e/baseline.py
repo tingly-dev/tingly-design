@@ -48,10 +48,15 @@ def differs(name, known, shot, extra, diff=None):
 
 def baselines():
     """The folder to compare with: DC_BASELINES, or the branch's pictures fetched into e2e/out/baselines/."""
-    if os.environ.get('DC_BASELINES'): return os.environ['DC_BASELINES']
+    if os.environ.get('DC_BASELINES'):
+        print(f'NOTE baselines from {os.environ["DC_BASELINES"]} (a folder, no record of when it was taken)')
+        return os.environ['DC_BASELINES']
     dest = os.path.join(HERE, 'out', 'baselines')
     shutil.rmtree(dest, ignore_errors=True); os.makedirs(dest)
     if subprocess.run(['git', 'fetch', '-q', 'origin', BRANCH], cwd=REPO, capture_output=True).returncode == 0:
+        # when the branch was last recorded and from which commit, so a stale baseline is visible in the log
+        when = subprocess.run(['git', 'log', '-1', '--format=%cI %h %s', 'FETCH_HEAD'], cwd=REPO, capture_output=True, text=True).stdout.strip()
+        if when: print(f'NOTE baselines from the {BRANCH} branch, recorded {when}')
         tar = subprocess.run(['git', 'archive', 'FETCH_HEAD'], cwd=REPO, capture_output=True).stdout
         subprocess.run(['tar', '-x', '-C', dest], input=tar)
     return dest

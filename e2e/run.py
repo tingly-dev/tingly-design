@@ -49,13 +49,19 @@ SUITES = {
     # a self-contained large-project benchmark: its own fixtures, server and editor (scripts/make-perf-projects.mjs)
     'perf': 'perf',
 }
-# The per-PR subset: open, edit and save in every kind, plus the request bar's run feed.
-SMOKE = ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'run_feed']
-# Rough seconds per suite from a full run, to balance the slices (an unlisted suite counts WEIGHT_DEFAULT).
-WEIGHTS = {'baseline': 162, 'run_feed': 40, 'multi_select': 30, 'chat_panel': 36, 'chat_copy': 30, 'external_edit': 32, 'copy_png': 29, 'import_here': 23, 'import_board': 19, 'linked_page': 90, 'chat_interject': 55,
-           'side_resize': 17, 'attach': 13, 'ai_settings': 9, 'check_snapshots': 8, 'fast': 6, 'fast_slides': 6, 'fast_motion': 6,
-           'templates': 25, 'embed': 6, 'conversation': 3, 'slide_to_motion': 12, 'cross_kind_pages': 24, 'perf': 100, 'image_crop': 18}
-WEIGHT_DEFAULT = 20
+# The per-PR subset: open, edit and save in every kind, plus the cross-kind chrome every kind shares
+# (project search, the command palette, the request bar's run feed).
+SMOKE = ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']
+# Seconds per suite measured on the nightly run of 2026-12-07 (four slices); they balance the slices
+# (an unlisted suite counts WEIGHT_DEFAULT). Re-measure when suites get noticeably faster or slower.
+WEIGHTS = {'baseline': 408, 'pptx': 82, 'export_menu': 81, 'copy_png': 69, 'prototype': 68, 'archive': 54,
+           'launcher': 53, 'chat_panel': 51, 'external_edit': 49, 'export': 48, 'claude_design': 48,
+           'pointer': 46, 'run_feed': 45, 'chat_interject': 43, 'check_snapshots': 38, 'linked_page': 38,
+           'export_image': 37, 'folders': 36, 'chat_copy': 35, 'side_resize': 33, 'folder_groups': 32,
+           'i18n': 31, 'ds': 30, 'element_move': 30, 'e2e': 27, 'dialogs': 27, 'docs': 26, 'perf': 26,
+           'import_here': 24, 'design_system_theme': 22, 'multi_select': 22, 'search': 21, 'palette': 20,
+           'cross_kind_pages': 20}
+WEIGHT_DEFAULT = 15
 GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'real', 'perf']
 
 
