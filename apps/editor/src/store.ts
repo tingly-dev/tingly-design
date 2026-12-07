@@ -4,6 +4,8 @@ import { turnOfDelegate, turnOfFast } from './turns';
 import { readRemarks, reviewInitial, type ReviewState } from './store/review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './store/agent';
 import { uiInitial, type UiState } from './store/ui';
+import { slidesInitial, type SlidesState } from './components/slides/state';
+import { motionInitial, type MotionState } from './components/motion/state';
 import {
   rebaseSwap,
   parseCanvas,
@@ -138,43 +140,11 @@ export interface Toast {
   action?: { label: string; run: () => void };
 }
 
-/** Presenting a deck: which slide, how far its builds have played, how many steps it has. */
-export interface Present {
-  index: number;
-  step: number;
-  total: number;
-  /** the slide being left, while a transition plays */
-  leaving: { index: number; dir: 1 | -1 } | null;
-  notes: boolean;
-  /** slide indexes a prototype link jumped from, so Backspace can return to them */
-  history: number[];
-  /** the screen is black while the speaker talks over it (B) */
-  blank: boolean;
-  /** the key-help overlay (?) */
-  help: boolean;
-  /** digits typed so far for "go to slide", shown while they are entered */
-  typed: string;
-  /**
-   * a second window is the presenter console (notes, next slide, timer) and this
-   * one is the clean audience screen; single-screen presenting leaves it undefined.
-   */
-  dual?: boolean;
-}
 
-export interface State extends AgentState, ReviewState, UiState {
+export interface State extends AgentState, ReviewState, UiState, SlidesState, MotionState {
   project: string | null;
   /** design canvas or slide deck, from the project's files */
   kind: ProjectKind | null;
-  /** slides: the slide on the stage */
-  slide: string | null;
-  /** slides: a layout opened for editing on the stage (`layouts/<id>.html`), instead of a slide */
-  layout: string | null;
-  /**
-   * motion: the format the stage shows. Style edits in any format but the
-   * primary one go to that format's `data-<format>` override.
-   */
-  motionView: { format: string; primary: string; scene: string | null; at: number; landed: boolean } | null;
-  present: Present | null;
   health: Health | null;
   connected: boolean;
   /** counts the outside changes to pictures and fonts, so frames drawing them ask for the new file (api.frameBase) */
@@ -229,10 +199,6 @@ export interface State extends AgentState, ReviewState, UiState {
 export const useStore = create<State>(() => ({
   project: null,
   kind: null,
-  slide: null,
-  layout: null,
-  motionView: null,
-  present: null,
   health: null,
   connected: false,
   assetRev: 0,
@@ -266,6 +232,8 @@ export const useStore = create<State>(() => ({
   ...agentInitial(),
   ...reviewInitial(),
   ...uiInitial(),
+  ...slidesInitial(),
+  ...motionInitial(),
   toasts: [],
   undo: [],
   redo: [],
