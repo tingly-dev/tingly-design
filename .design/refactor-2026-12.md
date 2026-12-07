@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–8 批已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；低风险清单基本做完，下一阶段建议见 §18**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–8 批已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 已按 §14 拆为 5 个模块，`sandbox/runtime.tsx` 已拆出 types / geometry / overlay 三步；低风险清单基本做完，下一阶段建议见 §18**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -318,6 +318,8 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 规则：共享状态只留在 IIFE 一处，不建第二个副本；事件监听与初始化顺序保持在入口；每步都跑 `pnpm --filter @dc/sandbox build` 与对应套件。第 5 步可以不做，前四步已能把文件降到约 1200 行。
 
 **已实施 1a（纯类型）**：`runtime/types.ts` 收 `MoveEntry` / `Handle` / `Drag` / `Resize`，运行时只 import type；`runtime.tsx` 1819 → 1765 行。typecheck/build/e2e `e2e` 47/47、`slides` 25/25、`motion` 72/72 通过。**已实施 1b**：`runtime/geometry.ts`（180 行）收 `rectOf`、`outSet`、`moveSets` / `placeSets` / `alignSets` / `distributeSets`、`marqueeHits`、`box`、`handleSpots`、`spotAt`；模块不持有状态，`GeometryCtx` 的 `source` / `mount` / `instances` / `isLocked` / `entryOf` 由 runtime 的适配对象显式传入，`entryOf` 留在 runtime。`runtime.tsx` 1765 → **1616 行**。验证：typecheck / test / knip / depcheck / sandbox build、`no-circular` 64 条 / 0 error、`e2e` 47/47、`slides` 25/25、`motion` 72/72、`fast_motion` 7/7、`canvas_scale` 20/20。
+
+**已实施 2（overlay）**：`runtime/overlay.ts`（194 行）收 `drawPins`、`linkBadge`、`drawBoxes`、`drawPointers` 与 `BLUE` / `AMBER` / 光标与滑行常量，字符串构造逐字照搬；`drawBoxes` 读的状态由 `OverlayCtx` 显式传入（`mode` / `editing` / `hover` / `externalHover` / `selected` / `selection` / `reviewOn` / `pins` / `reviewUnit` / `marquee` / `indicator` / `dragActive` / `groupDragActive` / `resize`，以及 `instances` / `resizable` / `linkTarget` / `isLocked`），唯一写回是 `setSpots` 与 `overlay` 元素；`drawPointers` 的指针表、层与节点缓存由运行时传入，模块不缓存任何状态。入口每帧仍只调 `drawBoxes(overlayCtx)` 与 `drawPointers(...)`，初始化顺序与 `pointerLayer` 在 `overlay` 之下的层叠不变。`runtime.tsx` 1616 → **1531 行**。验证：typecheck / test / knip / depcheck / sandbox build、`no-circular` 64 条 / 0 error、`e2e` 47/47、`slides` 25/25、`motion` 72/72、`pointer` 38/38、`review` 32/32。
 
 **并发、锁与回滚**：运行时没有服务端那种跨进程锁，风险在同一个窗口里的手势与消息交错。拆出的模块只能通过调用方传入的同一个 context（`current`、进行中的 drag/resize、`review`、指针表）读写，不得各自缓存；`pointerdown` / `pointermove` / `pointerup` 仍只在入口注册一次，模块只提供处理函数；`onMessage` 的分支顺序与“未知消息忽略”的行为不变。每一步一个 commit，`git revert` 即回到上一步；回滚后重跑 `pnpm --filter @dc/sandbox build` 与 `e2e` / `slides` / `motion`。第 2 步起另跑 `pointer` 与 `review`，第 3 步起加 `tweak_text`，第 4 步加 `export_image`。
 
