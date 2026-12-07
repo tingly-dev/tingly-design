@@ -18,6 +18,7 @@ import { t as tModule } from '../../i18n';
 import { CommentMarks, commentsKey, docText } from './docText';
 import { blockRange, fence, imageSrc, revealInEditor, sliceMarkdown } from './docEditing';
 import { EditorWithImageControls, ProjectImage, pickImage, putPictures } from './imageNode';
+import { choose, linkPicker, matches, SlashMenu, SPARKS, type SlashAt, type Spark } from './SlashMenu';
 
 export { pickImage } from './imageNode';
 import { OpenLink, TextColorPicker } from './FormatControls';
@@ -33,81 +34,6 @@ import { linkPick } from '../../linkedPages';
 export const docEditor: { current: Editor | null } = { current: null };
 
 const imagesOf = (list?: FileList | null) => [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
-
-type BlockKey = 'link' | 'p' | 'h1' | 'h2' | 'h3' | 'ul' | 'ol' | 'todo' | 'quote' | 'code' | 'diagram' | 'formula' | 'table' | 'hr' | 'date' | 'image';
-
-interface SlashItem {
-  key: BlockKey;
-  hint: string;
-  run: (e: Editor) => void;
-}
-
-const SLASH: SlashItem[] = [
-  { key: 'p', hint: 'text paragraph', run: (e) => e.chain().focus().setParagraph().run() },
-  { key: 'h1', hint: 'heading h1', run: (e) => e.chain().focus().setHeading({ level: 1 }).run() },
-  { key: 'h2', hint: 'heading h2', run: (e) => e.chain().focus().setHeading({ level: 2 }).run() },
-  { key: 'h3', hint: 'heading h3', run: (e) => e.chain().focus().setHeading({ level: 3 }).run() },
-  { key: 'ul', hint: 'bullet list', run: (e) => e.chain().focus().toggleBulletList().run() },
-  { key: 'ol', hint: 'numbered ordered list', run: (e) => e.chain().focus().toggleOrderedList().run() },
-  { key: 'todo', hint: 'task checklist todo', run: (e) => e.chain().focus().toggleTaskList().run() },
-  { key: 'quote', hint: 'quote blockquote', run: (e) => e.chain().focus().toggleBlockquote().run() },
-  { key: 'code', hint: 'code block', run: (e) => e.chain().focus().toggleCodeBlock().run() },
-  { key: 'diagram', hint: 'diagram mermaid flowchart', run: (e) => fence(e, 'mermaid', 'flowchart LR\n  Idea --> Draft --> Ship') },
-  { key: 'formula', hint: 'formula math latex equation', run: (e) => fence(e, 'latex', 'E = mc^2') },
-  { key: 'table', hint: 'table', run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-  { key: 'hr', hint: 'divider rule hr', run: (e) => e.chain().focus().setHorizontalRule().run() },
-  { key: 'date', hint: 'date today', run: (e) => e.chain().focus().insertContent(new Date().toLocaleDateString(dateLocale(), { year: 'numeric', month: 'long', day: 'numeric' })).run() },
-  { key: 'image', hint: 'image picture upload', run: (e) => pickImage(e) },
-  { key: 'link', hint: 'linked page project another canvas slide dashboard picture', run: (e) => openLinkPicker(e) },
-];
-
-/** Where the editor mounted registers how to open the page picker for the cursor: the slash menu's items are plain functions of the editor. */
-let openLinkPicker: (e: Editor) => void = () => {};
-
-/** The slash typed so far and the cursor's line on screen. */
-interface SlashAt {
-  query: string;
-  x: number;
-  top: number;
-  bottom: number;
-  index: number;
-}
-
-/** The slash menu under the cursor's line, flipped above it when the window has no room below, with the chosen item kept in view. */
-function SlashMenu({ at, children }: { at: SlashAt; children: ReactNode }) {
-  const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: at.x, top: at.bottom + 6 });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const below = at.bottom + 6;
-    const top = below + r.height <= innerHeight - 8 ? below : Math.max(8, at.top - 6 - r.height);
-    setPos({ left: Math.max(8, Math.min(at.x, innerWidth - 8 - r.width)), top });
-    (el.querySelector('[aria-selected="true"]') as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
-  }, [at]);
-  return (
-    <div ref={ref} className="slashmenu" role="listbox" aria-label={t('docs.editor.slashLabel')} style={pos}>
-      {children}
-    </div>
-  );
-}
-
-interface Spark {
-  from: number;
-  to: number;
-  request: string;
-  text: string;
-  state: 'running' | 'done' | 'error';
-  error?: string;
-}
-
-const SPARKS = [
-  ['shorter', 'Make it shorter: keep every point, cut the words.'],
-  ['polish', 'Fix spelling, grammar and awkward phrasing. Change nothing else.'],
-  ['formal', 'Make it more formal.'],
-] as const;
 
 export function DocEditor({ tab }: { tab: string }) {
   const { t } = useTranslation();
@@ -163,7 +89,7 @@ export function DocEditor({ tab }: { tab: string }) {
             return true;
           }
           if (ev.key === 'Enter' && list.length) {
-            choose(list[slashRef.current.index % list.length]);
+            if (editor) choose(editor, list[slashRef.current.index % list.length], () => setSlash(null));
             return true;
           }
           if (ev.key === 'Escape') {
@@ -226,9 +152,9 @@ export function DocEditor({ tab }: { tab: string }) {
 
   // the slash menu's "A page from another project" opens the picker; the page lands at the cursor
   useEffect(() => {
-    openLinkPicker = () => setLinking(true);
+    linkPicker.current = () => setLinking(true);
     return () => {
-      openLinkPicker = () => {};
+      linkPicker.current = () => {};
     };
   }, []);
   // a linked page's copy was replaced: its picture is asked for again
@@ -239,11 +165,6 @@ export function DocEditor({ tab }: { tab: string }) {
     });
   }, [rev, editor]);
 
-  function matches(q: string): SlashItem[] {
-    const s = q.trim().toLowerCase();
-    return s ? SLASH.filter((i) => tModule(`docs.block.${i.key}`).toLowerCase().includes(s) || i.hint.includes(s) || i.key.startsWith(s)) : SLASH;
-  }
-
   function updateSlash(e: Editor) {
     const { $from, empty } = e.state.selection;
     const text = $from.parent.textContent;
@@ -253,15 +174,6 @@ export function DocEditor({ tab }: { tab: string }) {
     }
     const c = e.view.coordsAtPos($from.pos);
     setSlash((s) => ({ query: text.slice(1), x: c.left, top: c.top, bottom: c.bottom, index: s?.index ?? 0 }));
-  }
-
-  function choose(item: SlashItem) {
-    const e = editor;
-    if (!e) return;
-    const { $from } = e.state.selection;
-    e.chain().focus().deleteRange({ from: $from.start(), to: $from.pos }).run();
-    setSlash(null);
-    item.run(e);
   }
 
   // load the tab, and take in what others wrote
@@ -478,7 +390,7 @@ export function DocEditor({ tab }: { tab: string }) {
               aria-selected={n === slash.index % list.length}
               onMouseDown={(ev) => {
                 ev.preventDefault();
-                choose(i);
+                if (editor) choose(editor, i, () => setSlash(null));
               }}
             >
               {t(`docs.block.${i.key}`)}
