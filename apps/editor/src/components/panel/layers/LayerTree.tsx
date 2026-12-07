@@ -1,5 +1,5 @@
 import type React from 'react';
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HIDE_ATTR, LOCK_ATTR, attr, elementSource, isRepeated, layerTree, pathTo, roleOf, rootElement, slideFile, type DcDoc, type Layer, type Where } from '@dc/core';
 import { canvasOf, display, parsed, selKey, toast, useCanvas, useStore, type Sel } from '../../../store';
@@ -10,8 +10,9 @@ import { allFlagged, keyOf, selectionOf, setFlags, soloPlan } from '../../../lay
 import { setSelection } from '../../../selection';
 import { moveRowsToBoard } from '../../../canvasMove';
 import { t as tr } from '../../../i18n';
-import { Chevron, Close, Eye, EyeOff, Lock, RoleIcon, Unlock } from '../../icons';
-import { firstLine, itemIcon, itemName, layerIcon, roleName } from './names';
+import { Close, Eye, EyeOff, Lock, Unlock } from '../../icons';
+import { firstLine, itemIcon, itemName, roleName } from './names';
+import { LayerRow, Marks, TreeActions } from './rows';
 
 export { itemName, roleName } from './names';
 
@@ -24,119 +25,6 @@ export { itemName, roleName } from './names';
  * `data-hide` / `data-lock` on an element and `hidden` / `locked` on an item or
  * artboard in canvas.json, so Claude Code and a hand edit see them too.
  */
-
-/** One switch: its own state, whether an outer layer already sets it, and how to flip it. */
-interface Flag {
-  on: boolean;
-  inherited: boolean;
-  set: (on: boolean) => void;
-  /** hide only: Alt-click keeps just this one of its siblings shown */
-  solo?: () => void;
-}
-interface Switches {
-  hide: Flag;
-  lock: Flag;
-}
-
-/** The rows ticked together (Shift or ⌘/Ctrl-click): a switch on one of them flips all of them. */
-const Marks = createContext<Set<string>>(new Set());
-
-function Switch({ kind, flag, rowKey }: { kind: 'hide' | 'lock'; flag: Flag; rowKey: string }) {
-  const { t } = useTranslation();
-  const marked = useContext(Marks);
-  const on = flag.on || flag.inherited;
-  const label = flag.inherited && !flag.on ? t(`panel.layers.${kind}Inherited`) : on ? t(`panel.layers.${kind === 'hide' ? 'show' : 'unlock'}`) : t(`panel.layers.${kind}`);
-  const Icon = kind === 'hide' ? (on ? EyeOff : Eye) : on ? Lock : Unlock;
-  const title = kind === 'hide' && flag.solo && !on ? `${label} · ${t('panel.layers.soloHint')}` : label;
-  const click = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (marked.size > 1 && marked.has(rowKey)) return setFlags([...marked].map((k) => [k, !flag.on]), kind);
-    if (e.altKey && kind === 'hide' && flag.solo) return flag.solo();
-    flag.set(!flag.on);
-  };
-  return (
-    <button
-      className={`sw${flag.inherited && !flag.on ? ' inh' : ''}`}
-      aria-label={label}
-      title={title}
-      aria-pressed={on}
-      disabled={flag.inherited && !flag.on}
-      onClick={click}
-    >
-      <Icon />
-    </button>
-  );
-}
-
-interface RowProps {
-  dataKey: string;
-  depth: number;
-  role: string;
-  name: string;
-  label?: string;
-  selected: boolean;
-  /** undefined: nothing inside; otherwise whether the children show */
-  open?: boolean;
-  /** the row can't be collapsed (a slide's own root) */
-  pinned?: boolean;
-  onToggle?: () => void;
-  onSelect: () => void;
-  onOpen?: () => void;
-  onHover?: (on: boolean) => void;
-  /** a count or when it shows, right-aligned */
-  tail?: string;
-  tailClass?: 'rc' | 'rt';
-  className?: string;
-  switches?: Switches;
-}
-
-function LayerRow(p: RowProps) {
-  const { t } = useTranslation();
-  const off = !!(p.switches?.hide.on || p.switches?.hide.inherited);
-  const tree = useContext(TreeActions);
-  const marked = useContext(Marks).has(p.dataKey);
-  return (
-    <div
-      className={['lr', p.className, off ? 'off' : '', marked ? 'marked' : ''].filter(Boolean).join(' ')}
-      role="treeitem"
-      aria-selected={p.selected || marked}
-      aria-expanded={p.open}
-      data-key={p.dataKey}
-      style={{ paddingLeft: 6 + p.depth * 14 }}
-      onPointerDown={(e) => tree.down(p.dataKey, e)}
-      onClick={(e) => {
-        if (tree.wasDrag()) return;
-        if (tree.mark(p.dataKey, e)) return;
-        p.onSelect();
-      }}
-      onDoubleClick={p.onOpen}
-      onMouseEnter={p.onHover && (() => p.onHover!(true))}
-      onMouseLeave={p.onHover && (() => p.onHover!(false))}
-    >
-      {p.open !== undefined && !p.pinned ? (
-        <button className="tw" aria-label={p.open ? t('panel.layers.collapse') : t('panel.layers.expand')} onClick={(e) => (e.stopPropagation(), p.onToggle?.())}>
-          <Chevron open={p.open} />
-        </button>
-      ) : (
-        <span className="tw" />
-      )}
-      <span className="ri">
-        <RoleIcon role={layerIcon(p.role)} />
-      </span>
-      <span className="rn" style={p.depth === 0 ? { overflow: 'hidden', textOverflow: 'ellipsis' } : undefined}>
-        {p.name}
-      </span>
-      {p.label && <span className="rl">“{p.label}”</span>}
-      {p.tail && <span className={p.tailClass ?? 'rt'}>{p.tail}</span>}
-      {p.switches && (
-        <span className="sws">
-          <Switch kind="hide" flag={p.switches.hide} rowKey={p.dataKey} />
-          <Switch kind="lock" flag={p.switches.lock} rowKey={p.dataKey} />
-        </span>
-      )}
-    </div>
-  );
-}
 
 /** Which rows are open, expanded down to the selection and scrolled into view when it changes. */
 function useTreeState() {
@@ -481,14 +369,6 @@ function useTreeState() {
   return { box, open, toggle, marked, setMarked, mark, down: startDrag, wasDrag, dragging: () => !!drag.current?.active };
 }
 
-interface TreeActions {
-  mark: (key: string, e: React.MouseEvent) => boolean;
-  down: (key: string, e: React.PointerEvent) => void;
-  wasDrag: () => boolean;
-  /** a row drag is under way: hover outlines stay quiet while it is */
-  dragging: () => boolean;
-}
-const TreeActions = createContext<TreeActions>({ mark: () => false, down: () => {}, wasDrag: () => false, dragging: () => false });
 
 /** The row being dropped on and where the dragged rows would land. */
 interface DropTarget {
