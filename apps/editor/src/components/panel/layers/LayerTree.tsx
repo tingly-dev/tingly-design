@@ -1,8 +1,7 @@
 import type React from 'react';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { HIDE_ATTR, LOCK_ATTR, attr, elementSource, isRepeated, layerTree, pathTo, roleOf, rootElement, slideFile, type DcDoc, type Layer, type NoteEntry, type Where } from '@dc/core';
+import { HIDE_ATTR, LOCK_ATTR, attr, elementSource, isRepeated, layerTree, pathTo, roleOf, rootElement, slideFile, type DcDoc, type Layer, type Where } from '@dc/core';
 import { canvasOf, display, parsed, selKey, toast, useCanvas, useStore, type Sel } from '../../../store';
 import { editElement, newUndoGroup } from '../../../editEngine';
 import { focusBoard, onPage } from '../../canvas/view';
@@ -12,75 +11,9 @@ import { setSelection } from '../../../selection';
 import { moveRowsToBoard } from '../../../canvasMove';
 import { t as tr } from '../../../i18n';
 import { Chevron, Close, Eye, EyeOff, Lock, RoleIcon, Unlock } from '../../icons';
+import { firstLine, itemIcon, itemName, layerIcon, roleName } from './names';
 
-/** A layer's role (core's names) → its key under `panel.role`. */
-const ROLE_KEY = {
-  Column: 'column',
-  Row: 'row',
-  Grid: 'grid',
-  Text: 'text',
-  Image: 'image',
-  Vector: 'vector',
-  Button: 'button',
-  Input: 'input',
-  Link: 'link',
-  'Repeating group': 'repeatingGroup',
-  Condition: 'condition',
-  Component: 'component',
-  Group: 'group',
-  Shape: 'shape',
-  Embed: 'embed',
-  Artboard: 'artboard',
-  Icon: 'icon',
-  Connector: 'connector',
-  Table: 'table',
-  Notes: 'notes',
-  Slide: 'slide',
-  Scene: 'scene',
-} as const;
-
-export function roleName(t: TFunction, role: string): string {
-  const key = ROLE_KEY[role as keyof typeof ROLE_KEY];
-  return key ? t(`panel.role.${key}`) : role;
-}
-
-export function itemName(t: TFunction, n: NoteEntry): string {
-  switch (n.kind) {
-    case 'title1':
-      return t('panel.item.title');
-    case 'rect':
-      return t('panel.item.rect');
-    case 'oval':
-      return t('panel.item.oval');
-    case 'line':
-      return t('panel.item.line');
-    case 'arrow':
-      return t('panel.item.arrow');
-    case 'pen':
-      return t('panel.item.pen');
-    case 'image':
-      return t('panel.item.image');
-    default:
-      return t('panel.item.note');
-  }
-}
-const ITEM_ICON: Record<string, string> = {
-  title1: 'Title',
-  rect: 'Rectangle',
-  oval: 'Oval',
-  line: 'Line',
-  arrow: 'Arrow',
-  pen: 'Drawing',
-  image: 'Image',
-};
-
-function firstLine(t?: string): string {
-  const s = (t ?? '').trim().split('\n')[0] ?? '';
-  return s.length > 28 ? s.slice(0, 27) + '…' : s;
-}
-
-/** The icon a layer role wears in the tree. */
-const iconOf = (role: string) => (role === 'Slide' ? 'Artboard' : role === 'Notes' ? 'Note' : role === 'Connector' ? 'Arrow' : role);
+export { itemName, roleName } from './names';
 
 /**
  * One tree for every kind: the same row (chevron, icon, name, “label”, hide
@@ -188,7 +121,7 @@ function LayerRow(p: RowProps) {
         <span className="tw" />
       )}
       <span className="ri">
-        <RoleIcon role={iconOf(p.role)} />
+        <RoleIcon role={layerIcon(p.role)} />
       </span>
       <span className="rn" style={p.depth === 0 ? { overflow: 'hidden', textOverflow: 'ellipsis' } : undefined}>
         {p.name}
@@ -728,7 +661,7 @@ function CanvasLayers() {
           key={id}
           dataKey={`note:${id}`}
           depth={0}
-          role={ITEM_ICON[n.kind ?? ''] ?? 'Note'}
+          role={itemIcon(n.kind)}
           name={itemName(t, n)}
           label={n.text ? firstLine(n.text) : undefined}
           selected={sel?.kind === 'note' && sel.id === id}
