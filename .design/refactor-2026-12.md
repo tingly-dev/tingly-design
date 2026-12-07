@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1、2 批已实施，第 3、4 批待做**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1、2、3 批已实施；`server/store.ts` 拆分方案见 §11，第 4 批待做**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -199,3 +199,34 @@ DC_E2E_OFFSET=<本线程唯一值> pnpm e2e <受影响的套件...>
 
 - `check_snapshots` 在本机因 Chrome 的 “No usable sandbox” 起不来（宿主 userns/AppArmor），套件 0 检查退出；
 - `motion` 整包在当前 main 上已红：`get_by_role("menuitem", name="复制")` 同时命中“复制这一页”（#576 新增菜单项），换回未改动的 motion 代码还另有“新建动效”尺寸弹窗处的导航失败。拖拽重构因此用 `fast_motion` + typecheck 验证，未改任何断言。
+
+## 11. 拆分 `server/store.ts`：方案（未实施）
+
+现状 1217 行、9 个自然分节，route 和 server 模块几乎都从 `./store` 导入。只拆**无模块级可变状态**的纯函数最安全；`links` / `aliases` / `memberNames` / `folders` / `locks` / `ownWrites` 这些 Map 必须留在同一模块，拆开会让多个副本各自持有状态。
+
+建议顺序（每步一个 commit，`store.ts` 保留同名 re-export，调用方零改动）：
+
+| 步 | 新文件 | 搬什么 | 依赖 | 风险 |
+|---|---|---|---|---|
+| 1 | `store/paths.ts` | `HttpError`、`safeRel`、`ASSET_TYPES`、`assetType`、`assetRel`、`entryRel`、`entryType` | 无（纯函数 / 错误类型） | 低 |
+| 2 | `store/refs.ts` | `readRefs`、`describeRef`、`writeRefs` | `projectDir`、`kindOf`、fs | 低 |
+| 3 | `store/samples.ts` | `seedSamples`、`isOldSample`、`renameSamples`、`readGroups`、`setGroup`、`listProjects` | `kindOf`、`walk`、模板 | 中低（启动与首页列表） |
+| 4 | `store/dsAssets.ts` | `lookDescription`、`lookReadme`、`regenTokensCss`、`regenGuide`、`listAssets`、`removeAsset` | `writeAtomic`、core 的 looks | 中低 |
+| 5 | `store/create.ts` | `writeTemplateFiles`、`createProject`、`createProjectIn` | 模板、`projectDir`、`writeAtomic` | 中（新建项目路径） |
+
+**暂不拆**：linked projects 与 folder groups（共享 `links`/`memberNames`/`folders` 状态）、read/write 与锁（`ownWrites`、`withLock` 是并发核心）。这两块要拆得先把状态抽成一个显式的 `StoreState`，属于下一轮，不在本月。
+
+验证：每步 `pnpm typecheck`、`pnpm test`，以及 `pnpm e2e versions files folders launcher nested archive`；涉及新建项目的第 5 步再加 `templates`。预计总 diff 约 −600 行从 `store.ts` 移出，新增 5 个 60–250 行文件。
+
+## 12. 第 3 批结果
+
+| Commit | 内容 | 规模 |
+|---|---|---|
+| `refactor(editor): share the frame message's common cases` | 新增 `components/frameMessage.ts`：画板 `Board` 与幻灯片 `SlideFrame` 相同的 `inspect` / `counts` / `expand` / `move` / `resize` 五个分支和 `follow` 收在一处；各自的 `select` / `text` / `contextmenu` / `dragout` 等仍留在原文件 | +58 / −70 |
+| `refactor(core): untangle three simple import cycles` | `pptx` 的绘制类型与 `bytesEqual` 移到 `export/pptxShared.ts`；沙箱的 `MotionStage` / `ExportRequest` / `CoverSource` / `ExportOutcome` 移到 `sandbox/motionTypes.ts`；`LookData` / `LookGroup` 移到 `core/looks.types.ts`（生成脚本同步） | +230 / −215（移动为主） |
+
+验证（`DC_E2E_OFFSET=6417`）：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`、`pnpm --filter @dc/sandbox build` 通过；e2e `e2e` 47/47、`slides` 25/25、`ds` 41/41、`pptx_edit` 29/29。
+
+循环依赖：`looks.data ↔ looks`、`export/pptx ↔ pptxTheme/pptxNormalize`、`sandbox/motion ↔ motionExport` 三处已从 `no-circular` 输出消失（当前 65 条 warning；月初基线 66 条，期间 main 合并了其他 PR，模块数由 451 变为 467，总数只作参考）。
+
+
