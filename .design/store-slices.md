@@ -1,6 +1,6 @@
 # 编辑器的状态：把一个大 store 按"谁用它"分成几片
 
-状态：**实施中**（方案已确认；底座的请求 / 对话切片与编辑引擎已实施；下一阶段五步表见 §5，第 1 步 UI 面板、第 2 步类型舞台状态、第 3 步（3a / 3b / 3c）、第 4 步选择与编辑状态已完成；第 5 步待确认）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
+状态：**已实施**（下一阶段五步全部完成：UI 面板、类型舞台状态、项目/文件与事件、选择与编辑、请求/对话余项；`store.ts` 已归位为 `store/index.ts` 门面）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
 
 ## 1. 问题
 
@@ -80,7 +80,7 @@
 | **2（已实施）** | `components/slides/state.ts` 收 `slide`、`layout`、`present` 与 `Present` 类型（41 行）；`components/motion/state.ts` 收 `motionView` 与 `MotionView`（25 行）；字段类型、初始值由切片给出，`openProject` 的重置仍逐字留在原处 | `store.ts` → 两个 kind 的 state 文件；kind state 不 import store，只声明类型与初始值 | 低–中：重置与 `openProject` 的先后不能变 | `slides`、`present`、`motion`、`slide_to_motion`、`versions` | +66 / −32 |
 | **3（拆成 3a/3b/3c）** | 项目 / 文件与事件：3a `openProject`、3b `onEvent` 与订阅、3c `assetRev` 与其余资源状态（均已实施）。`ProjectCtx` 注入 `get` / `set` / `update` / `toast` / 选择器 / 事件依赖，切片只 import `@dc/core` 与 `../api` | `store.ts` → `store/project.ts` → core / api；切片不 import 任何会回到 store 的模块 | 中–高：加载、订阅、重置与事件合并都在这里 | 3a `launcher`、`files`、`versions`、`chat_panel`、`pointer`、`fast`；3b/3c 见下表 | +72 / −24（3a） |
 | **4（已实施）** | `store/selection.ts`（103 行）收 `Sel` / `Selection` / `sameSel` / `selKey` / `MoveDrag` / `Tool`、`SelectionState` / `selectionInitial()`（`selection` / `selected` / `tool` / `mode` / `inspect` / `lastScale`）与 `watchSelection(ctx)`；编辑引擎已在 `editEngine.ts`，不再动 | `store.ts` → `store/selection.ts`；切片只 import core 的 `Mode` / `Inspect`，get / set / subscribe 由 `SelectionCtx` 注入 | 中：选择时序、多选主成员与图层树同步；订阅触发次数不变 | `e2e`、`slides`、`motion`、`layers`、`fast_motion`、`canvas_scale`、`review` | +103 / −86 |
-| 5 | 请求与对话余项 + 门面归位：`store/request.ts` 收 `recordChange` / `forgetChange` / `dismissFollowUp` / `setBarCollapsed` / `toggleChat` / `openPane` / `togglePane`、fast 结束并入轮次的订阅、`endTurn` / `undoDelegate`；随后把 `store.ts` 挪成 `store/index.ts`，消除同名文件与目录的歧义 | `store.ts` → `store/request.ts` → `agent` / `editEngine` / `panes` / `local`；`store/index.ts` re-export 全部切片 | 中：请求栏折叠、follow-up、轮次与撤销的时序 | `chat_panel`、`follow_up`、`fast`、`delegate`、`chat_interject`、`side_resize`、`versions` | +200 / −200 |
+| **5（已实施）** | `store/request.ts`（138 行）收 `recordChange` / `forgetChange` / `dismissFollowUp` / `setBarCollapsed` 的实现、fast 结束并入轮次的 `watchFast`、`undoDelegate`、`toggleChat` / `openPane` / `togglePane` 与 `watchPanes`；`store.ts` 归位为 `store/index.ts`，只做组合与 re-export | `store/index.ts` → `store/request.ts` → core / `turnsCore` / `panes` / `local` / `i18n` / `api`；`endTurn`、`edit`、`deleteFile`、`fastTurn`、`get` / `set` / `subscribe` 由 `RequestCtx` 注入 | 中：请求栏折叠、follow-up、轮次与撤销的时序；订阅登记顺序不变 | `chat_panel`、`follow_up`、`fast`、`delegate`、`chat_interject`、`side_resize`、`versions` | +138 / −97 |
 
 每一步一个小 PR，行为不变；验证是 typecheck、test、knip、depcheck、`no-circular`（不新增环，当前 64 条 / 0 error），再跑该行的 e2e。任何选择 / 保存 / 请求异常立即回退该步。
 
@@ -120,8 +120,12 @@
 
 验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` **2 条 / 0 error**（505 模块，仍只有 `editEngine ↔ store`，无新增）；e2e `e2e` 47/47、`slides` 25/25、`motion` 72/72、`layers` 38/38、`fast_motion` 7/7、`canvas_scale` 20/20、`review` 32/32。
 
+**第 5 步已实施**：`store/request.ts`（138 行）收 `recordChange` / `forgetChange` / `dismissFollowUp` / `setBarCollapsed` 的实现、fast 并入轮次的 `watchFast`、`undoDelegate`、`toggleChat` / `openPane` / `togglePane` 与 `watchPanes`；`RequestCtx` 注入 `get` / `set` / `update` / `subscribe`、`fastTurn`、`endTurn`、`deleteFile`、`edit`。`endTurn` / `setFastDone` / `creditedRun` 仍在门面，供事件切片注入；fast、pane/chat、selection 三个订阅的登记顺序与回调内容不变。随后 `apps/editor/src/store.ts` 用 `git mv` 归位为 **`apps/editor/src/store/index.ts`**，所有相对 import 改到新位置，`./store` / `../store` 的解析目标不变。`store/index.ts` 364 行，作为唯一门面。
+
+验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` **2 条 / 0 error**（506 模块，仍只有 `editEngine ↔ store`，无新增）；e2e `chat_panel` 89/89、`follow_up` 15/15、`fast` 6/6、`delegate` 3/3（real，启动本线程端口的 dev server 后跑通真实 `claude`）、`chat_interject` 24/24、`side_resize` 85/85、`versions` 61/61。引用 `store.ts` 的说明同步到 `CLAUDE.md`、`multi-select.md`、`figma-parity.md` 与 `editEngine.ts` 注释。
+
 ## 6. 待办与注意
 
-- `store.ts` 与 `store/` 同名并存：'./store' 现在由解析器优先取文件。TypeScript、Vite、esbuild、knip 都没问题；第 5 步做门面归位时把 `store.ts` 挪成 `store/index.ts` 消除歧义。
+- ~~`store.ts` 与 `store/` 同名并存~~：第 5 步已 `git mv` 为 `store/index.ts`，歧义消除，`./store` 仍解析到同一门面。
 - 第 2 步只有四个字段（`slide` / `layout` / `present` / `motionView`），收益主要是让类型自己的状态有落脚处；已排入五步表，但可以在第 1 步后按需调整顺序。
 - 将来如果要隔离重渲染，请求栏这一片是第一个候选，因为它更新最频繁（流式输出时每个事件都会写）。

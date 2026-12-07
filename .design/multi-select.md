@@ -10,7 +10,7 @@
 
 ## 选择模型
 
-选择有两层，都在 `store.ts`：
+选择有两层，都在 `store/index.ts`（选择切片 `store/selection.ts`）：
 
 - `selected: Sel[]` 是选中的全集；
 - `selection: Sel` 是主选中项：最后点中的那个，图层树滚到它、控制点在它身上、单对象面板按它显示。
