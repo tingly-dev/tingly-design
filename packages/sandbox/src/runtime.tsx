@@ -22,8 +22,6 @@ import {
   sceneBaseCss,
   retypeKind,
   editFields,
-  planRetype,
-  RetypeError,
   rootElement,
   type DcElement,
   type FromRuntime,
@@ -44,6 +42,7 @@ import { Boundary, DcComponent, host, docFor, type Ctx } from './template';
 import type { Drag, Handle, MoveEntry, Resize } from './runtime/types';
 import { alignSets, box, distributeSets, handleSpots, marqueeHits, moveSets, outSet, placeSets, rectOf, spotAt, type GeometryCtx } from './runtime/geometry';
 import { BLUE, drawBoxes, drawPointers, type OverlayCtx, type PointerNode } from './runtime/overlay';
+import { beginText, commitText, editableTids, textUnder, type TextCtx } from './runtime/text';
 
 // an artboard embedded in a slide or scene hands the page a picture of itself when it exports (.design/export.md)
 answerSnaps();
@@ -1014,7 +1013,7 @@ document.addEventListener(
     if (!editing()) return;
     if (current.editing?.contains(e.target as Node)) return;
     e.preventDefault();
-    if (current.editing) commitText();
+    if (current.editing) commitText(textCtx);
     if (e.button !== 0) return;
     const at = spotAt(e.clientX, e.clientY, spots);
     if (at && current.selected !== null) return startResize(current.selected, at, e);
@@ -1196,38 +1195,36 @@ document.addEventListener('mouseleave', () => {
   post({ dc: 'hover', tid: null });
 });
 
-function editableTids(): Set<number> {
-  const doc = docFor(current.source);
-  return new Set(doc.elements.filter((e) => retypeKind(doc, e) !== null).map((e) => e.tid));
-}
-
-/** The text of the text node under a point, to find which run of a mixed paragraph was double-clicked. */
-function textUnder(x: number, y: number): string | undefined {
-  const pos = (document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node } | null }).caretPositionFromPoint?.(x, y);
-  const node = pos?.offsetNode ?? document.caretRangeFromPoint?.(x, y)?.startContainer;
-  return node?.nodeType === 3 ? node.textContent?.trim() || undefined : undefined;
-}
-
 let editingOriginal = '';
-function beginText(el: HTMLElement) {
-  current.editing = el;
-  editingOriginal = el.innerText;
-  try {
-    el.contentEditable = 'plaintext-only';
-  } catch {
-    el.contentEditable = 'true';
-  }
-  if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
-  el.style.outline = `1.5px solid ${BLUE}`;
-  el.style.outlineOffset = '1px';
-  el.focus();
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  const sel = window.getSelection();
-  sel?.removeAllRanges();
-  sel?.addRange(range);
-  el.addEventListener('blur', () => commitText(), { once: true });
-}
+/** What the text module reads and writes on this runtime each edit; it holds no state of its own. */
+const textCtx: TextCtx = {
+  get source() {
+    return current.source;
+  },
+  get editing() {
+    return current.editing;
+  },
+  setEditing(el) {
+    current.editing = el;
+  },
+  get original() {
+    return editingOriginal;
+  },
+  setOriginal(text) {
+    editingOriginal = text;
+  },
+  commit: (cancel) => commitText(textCtx, cancel),
+  refresh: () => {
+    renderKey++;
+    render();
+  },
+  flushPending: () => {
+    if (!current.pending) return;
+    const p = current.pending;
+    current.pending = null;
+    onMessage(p);
+  },
+};
 
 document.addEventListener(
   'dblclick',
@@ -1240,10 +1237,10 @@ document.addEventListener(
     const tid = Number(el.getAttribute('data-dc-tid'));
     if (isLocked(el)) return void post({ dc: 'noedit', tid, why: 'locked' });
     const doc = docFor(current.source);
-    if (editableTids().has(tid)) {
+    if (editableTids(current.source).has(tid)) {
       // text made only of values from the script: say so instead of doing nothing
       if (retypeKind(doc, doc.elements[tid]) === 'data') return void post({ dc: 'noedit', tid, why: 'data' });
-      return beginText(el);
+      return beginText(textCtx, el);
     }
     // not text: a picture, a link, a card of several parts. The editor opens a form for what it holds, or says it holds nothing
     const src = doc.elements[tid];
@@ -1258,53 +1255,16 @@ document.addEventListener(
   true,
 );
 
-function commitText(cancel = false) {
-  const el = current.editing;
-  if (!el) return;
-  current.editing = null;
-  el.contentEditable = 'inherit';
-  el.style.outline = '';
-  el.style.outlineOffset = '';
-  const text = el.innerText.replace(/\n$/, '');
-  const tid = Number(el.getAttribute('data-dc-tid'));
-  const item = el.hasAttribute('data-dc-item') ? Number(el.getAttribute('data-dc-item')) : null;
-  const doc = docFor(current.source);
-  const mixed = !!doc.elements[tid] && retypeKind(doc, doc.elements[tid]) === 'mixed';
-  let refused: RetypeError | null = null;
-  if (!cancel && mixed && text !== editingOriginal) {
-    try {
-      planRetype(doc, doc.elements[tid], editingOriginal, text, item);
-    } catch (e) {
-      if (!(e instanceof RetypeError)) throw e;
-      refused = e;
-    }
-  }
-  if (refused) {
-    post({ dc: 'noedit', tid, why: refused.code });
-    renderKey++;
-    render();
-  } else if (!cancel && text !== editingOriginal) post({ dc: 'text', tid, text, from: editingOriginal, item });
-  else {
-    renderKey++;
-    render();
-  }
-  if (current.pending) {
-    const p = current.pending;
-    current.pending = null;
-    onMessage(p);
-  }
-}
-
 document.addEventListener(
   'keydown',
   (e) => {
     if (current.editing) {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        commitText();
+        commitText(textCtx);
       } else if (e.key === 'Escape') {
         e.preventDefault();
-        commitText(true);
+        commitText(textCtx, true);
       }
       return;
     }
@@ -1496,10 +1456,10 @@ function onMessage(m: ToRuntime) {
     const attempt = () => {
       // tids are positions in the source: only trust them once that source is rendered
       const el = committedSource === current.source ? (instances(tid)[0] as HTMLElement | undefined) : undefined;
-      if (el && editableTids().has(tid)) {
+      if (el && editableTids(current.source).has(tid)) {
         current.selected = tid;
         showTime();
-        beginText(el);
+        beginText(textCtx, el);
       } else if (tries++ < 20) setTimeout(attempt, 50);
     };
     attempt();
