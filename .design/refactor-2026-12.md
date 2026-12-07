@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–7 批已实施；第 8 批全部完成；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–8 批已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；低风险清单基本做完，下一阶段建议见 §18**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -450,3 +450,48 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 - `no-circular`：65 warning / 0 error（473 模块，无新环）；
 - e2e：`files` 13/13、`layers` 38/38、`folders` 58/58、`git` 43/43、`folder_groups` 67/67、`nested` 25/25；
 - 本机宿主一度 `EMFILE`（其他线程的 watcher 占满 inotify），dev server 起不来；用 `CHOKIDAR_USEPOLLING=true` 重跑后全部通过，未改断言。
+
+
+## 18. 第 8 批结果与整体进度
+
+### 第 8 批（已实施）
+
+| Commit | 内容 | 规模 |
+|---|---|---|
+| `refactor(e2e): one JSON request helper for the suites that spoke to the API` | `common.api_at(base, path, …)`；`conversation` / `archive` / `chat_interject` 用 `partial(api_at, BASE)` 取代各自的 `api` | +18 / −13 |
+| `refactor(e2e): one server-start helper for the suites that launch it themselves` | `common.start_server(projects, **env)` 收 Popen、READY 握手与 stdout 排水；`import_board` / `import_here` / `side_resize` / `linked_page` 改用它 | +29 / −48 |
+| `docs(design): point server store references at their modules` | `files-pane` / `project-kinds` / `kind-registry` / `design-system-guide` / `performance` 里服务端 `store.ts` 的引用改到 `store/{files,paths,create,dsAssets}.ts` | +10 / −10 |
+| `refactor(editor): use core's page kind in Send To` | `SendTo` 的本地 `Target` 联合类型改用 core 的 `PageKind` | +4 / −5 |
+
+验证：
+
+- `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` **64 条 / 0 error**（476 模块，无新环）。
+- e2e：`archive` 28/28、`conversation` 14/14、`chat_interject` 24/24；`import_board` 25/25、`import_here` 49/49、`side_resize` 85/85；`cross_kind_pages` 45/45、`slide_to_motion` 26/26。
+- `linked_page` 7/9 后在 `recs()[0]` 抛错：该步要把关联页面画成 PNG，走服务端 Chrome 的 `pageExport`；本机 Chrome 仍是 “No usable sandbox”（与 `check_snapshots` 同因），不是 `start_server` 造成的——同 helper 的另外三套全过。
+
+### 整体进度（2026-12-07 起）
+
+已完成：
+
+1. 第 1–4 批：跨包 DTO、小工具、`IssueList` / `RunFiles`、e2e `common.py`（66 套）、`listenDrag`、`editParsed`、帧消息公共分支、三处简单环、`panel/` 目录归位。
+2. 第 5 批：`PROJECT_KINDS` 单一来源、日期格式化、`ProjectNameField`、面板路径文档。
+3. 第 6 批：`store/samples.ts`、`store/dsAssets.ts`、e2e 读取/截图小项、`CLAUDE.md` 同步。
+4. 第 7 批：`isProjectName` 单一规则、e2e 读取器/截图、`files.ts` 与 `runtime.tsx` 方案。
+5. 第 8 批及 store 拆分：`store/write.ts`、`store/create.ts`、`store/files.ts` 三刀；`store.ts` **1201 → 11 行**；`no-circular` 66 → 64；`state.ts` 的单例静态检查保留。
+
+剩余 / 不做：
+
+- `sandbox/runtime.tsx`（1819 行）与 `docs/DocEditor.tsx`（874 行）只有方案（§14），代码未动。
+- i18n 英文值重复、CSS 重复选择器、`new Date().toISOString()` 薄封装：有意不做。
+- 六种类型的 App 外壳、编辑器 store 切片：中风险，未做。
+- e2e 里剩余的特殊启动块（`attach` / `chat_panel` / `run_feed` / `chat_copy` 等带 fake-claude 环境）与只写 SHOTS 的 `shot`：收益小，暂不做。
+
+### 下一阶段建议（中风险，按顺序）
+
+| 顺序 | 项 | 理由与风险 |
+|---|---|---|
+| 1 | `runtime.tsx` 第 1 步：`runtime/geometry.ts` | 只搬纯几何与 `StyleSet` 计算，风险最低、收益最大；`fast` / `motion` / `slides` 覆盖 |
+| 2 | `DocEditor` 第 1–2 步：`docText.ts`、`FormatControls.tsx` | 纯函数与两个工具栏控件，`docs` e2e 覆盖；为后面图片/斜杠菜单拆分铺路 |
+| 3 | `runtime.tsx` 第 2 步：`runtime/overlay.ts` | 指针/框线绘制，需 `pointer` / `review` e2e，DOM 字符串必须逐字不变 |
+| 4 | 六种类型 App 外壳抽取 | 与 `cross-kind-consistency.md` 的面板计划重叠，需要六种截图；收益大但风险中 |
+| 5 | 编辑器 `store.ts` 切片（`store-slices.md`） | 状态管理层面的改动，需单独设计与回归，放最后 |

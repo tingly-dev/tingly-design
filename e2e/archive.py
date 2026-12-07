@@ -6,6 +6,8 @@ launcher card⋯ exports too; dropping a .zip or a CSV on the launcher (and the 
 Run with `pnpm dev` up: python3 e2e/archive.py"""
 import os, re, json, asyncio, shutil, subprocess, zipfile, urllib.request
 from playwright.async_api import async_playwright, expect
+from functools import partial
+from common import api_at
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -14,10 +16,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')
 
 check, results = checker()
-def api(path, body=None, method=None):
-    req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={'content-type': 'application/json'})
-    with urllib.request.urlopen(req) as r:
-        return json.loads(r.read())
+api = partial(api_at, BASE)
 
 KINDS = {'canvas': 'tingly-box-console-canvas', 'slides': 'tingly-design-intro-slides', 'design system': 'tingly-design-system', 'dashboard': 'tingly-box-usage-dashboard', 'docs': 'tingly-design-guide-doc', 'motion': 'tingly-design-motion'}
 

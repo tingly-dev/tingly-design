@@ -1,6 +1,6 @@
 # 设计系统的“怎么用”：README 末尾的生成段与 .ttc 字体
 
-状态：**已实施**。生成在 `packages/core/src/dsGuide.ts`（`consumingGuide`、`withConsumingGuide`），写入在服务端 `regenTokensCss`（`apps/server/src/store.ts`）。上游参照：原版 Design System 类型 2026-10-28 版重写的同名附录。
+状态：**已实施**。生成在 `packages/core/src/dsGuide.ts`（`consumingGuide`、`withConsumingGuide`），写入在服务端 `regenTokensCss`（`apps/server/src/store/dsAssets.ts`）。上游参照：原版 Design System 类型 2026-10-28 版重写的同名附录。
 
 ## 1. 要解决的问题
 

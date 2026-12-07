@@ -1,6 +1,6 @@
 # 项目类型的登记：从散落的分支到按层的表
 
-状态：**已实施**（三层的主要分派点都是表；`claudeDesign.ts` 与 `store.ts` 还开着，见 §6）。方案 B 已定。现行的登记清单以 [project-kinds.md](./project-kinds.md) §2 为准；这份讲怎么让"加一种类型"不再靠记忆。
+状态：**已实施**（三层的主要分派点都是表；`claudeDesign.ts` 与 `store/create.ts` 还开着，见 §6）。方案 B 已定。现行的登记清单以 [project-kinds.md](./project-kinds.md) §2 为准；这份讲怎么让"加一种类型"不再靠记忆。
 
 ## 1. 问题
 
@@ -13,7 +13,7 @@
 | `packages/core/src/project.ts` | 约 11 | `outlineProject`、`checkProject` 各按类型走一条 |
 | `packages/core/src/claudeDesign.ts` | 约 8 | 和原版 Claude Design 互转 |
 | `launcher/Preview.tsx`、`core/launcher.ts` | 各 5–6 | 启动页卡片和预览 |
-| `server/store.ts`、`delegate.ts`、`routes/ai.ts` | 各 4–5 | 新建的最小内容、系统提示、快速 AI 提示 |
+| `server/store/create.ts`、`delegate.ts`、`routes/ai.ts` | 各 4–5 | 新建的最小内容、系统提示、快速 AI 提示 |
 
 这带来两个后果：
 
@@ -46,7 +46,7 @@
 走 B（已定），分三步，每步一个小 PR，行为不变：
 
 1. **core**：把 `project.ts` 的 `outlineProject`、`checkProject`、`launcher.ts` 的 `projectCard` 改成穷尽表。这是最纯的一层，单测就能验证。
-2. **server**：把 `store.ts` 的 `createProject`、`delegate.ts` 和 `routes/ai.ts` 的提示词、`commands.ts` 的格式表改成 `KindServer`。用现有 e2e（每种类型一个）验证。
+2. **server**：把 `store/create.ts` 的 `createProject`、`delegate.ts` 和 `routes/ai.ts` 的提示词、`commands.ts` 的格式表改成 `KindServer`。用现有 e2e（每种类型一个）验证。
 3. **editor**：把 `App.tsx` 的类型分派（`KIND_APP`）、`Preview.tsx`（`PREVIEW`）和 `NewDialog.tsx` 的选项块（`KIND_NEW`）改成表；没有合成一张 `KindUi`，因为这三处的参数各不相同。
 
 每步之后更新 [project-kinds.md](./project-kinds.md) §2：登记位置合并成"每层一张表"，行数会明显减少。
