@@ -178,7 +178,7 @@ function failed(message: string, status: DataState['status'] = 'error'): DataSta
 
 async function fetchText(path: string): Promise<string> {
   const project = useStore.getState().project!;
-  const res = await fetch(api.rawBase(project) + path.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store' });
+  const res = await fetch(api.rawUrl(project, path), { cache: 'no-store' });
   if (!res.ok) throw new Error(res.status === 404 ? `no file ${path}` : `${path}: ${res.status}`);
   const text = await res.text();
   if (text.length > 8 * 1024 * 1024) throw new Error('the file is over 8 MB');
@@ -417,7 +417,7 @@ export function resumeQuery(id: string): void {
 }
 
 export function rawUrl(path: string): string {
-  return api.rawBase(useStore.getState().project!) + path.split('/').map(encodeURIComponent).join('/');
+  return api.rawUrl(useStore.getState().project!, path);
 }
 
 // ------------------------------------------------------------------ import

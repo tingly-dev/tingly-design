@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
 import { PPTX_NOTES, pptxNote, type PptxDiagnostic, type PptxNote, type PptxReport } from '@dc/core';
 import { Dialog } from './Dialog';
-import { at } from '../base';
+import { api } from '../api';
 import { download } from '../local';
 import { toast } from '../store';
 
@@ -18,7 +18,7 @@ export function ProjectImportResultHost() {
   const { t } = useTranslation();
   const result = useResult(s => s.result);
   if (!result) return null;
-  const raw = (path: string) => at(`api/projects/${encodeURIComponent(result.name!)}/raw/${path.split('/').map(encodeURIComponent).join('/')}`);
+  const raw = (path: string) => api.rawUrl(result.name!, path);
   const save = async (path: string) => {
     try {
       const response = await fetch(raw(path));

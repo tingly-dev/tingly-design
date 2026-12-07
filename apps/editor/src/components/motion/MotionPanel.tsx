@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ShortcutLine } from '../Shortcuts';
+import { IssueList } from '../IssueList';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -191,19 +192,7 @@ export function SceneProps({ file }: { file: string }) {
         <ColorField value={getStyle(style, 'color') ?? ''} onCommit={(v) => set('color', v || null)} label={t('motion.sceneProps.textColor')} />
       </Row>
       <h3>{t('motion.sceneProps.check')}</h3>
-      {issues.length ? (
-        <ul className="issue-list">
-          {issues.map((i, n) => (
-            <li key={n} className={i.level} onClick={() => i.tid !== null && useStore.setState({ selection: { kind: 'el', file, tid: i.tid } })}>
-              {i.message}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="hint" style={{ margin: 0 }}>
-          {t('motion.sceneProps.valid')}
-        </p>
-      )}
+      <IssueList issues={issues} file={file} valid={t('motion.sceneProps.valid')} />
     </div>
   );
 }

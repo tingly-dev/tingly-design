@@ -9,6 +9,7 @@ import { MenuItem } from '../Menu';
 import { Dialog } from '../Dialog';
 import { Close, FilePdf, FileText, FileZip } from '../icons';
 import { download } from '../../local';
+import { fmtSize } from '../../format';
 import { toCanvas } from './view';
 
 /** A file of the project folder, as the files pane lists it. */
@@ -24,12 +25,6 @@ const IMAGE_MAX = 800;
 const TEXT_LIMIT = 200_000;
 
 const ext = (path: string) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
-
-function fmtSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 /** An image's real size; an unreadable one draws at the default note size. */
 function sizeOfUrl(url: string): Promise<{ w: number; h: number }> {

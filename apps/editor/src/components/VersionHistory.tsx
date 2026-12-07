@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VersionMeta } from '@dc/core';
 import { api, type VersionDetail } from '../api';
+import { fmtSize } from '../format';
 import { isSaving, waitForSaves } from '../editEngine';
 import { toast, useStore } from '../store';
 import { Dialog } from './Dialog';
@@ -9,12 +10,6 @@ import { askConfirm } from './ConfirmDialog';
 
 /** How many changed files the detail lists before folding the rest into a count. */
 const SHOWN = 12;
-
-function fmtSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 /** The one place the project-level version history dialog is drawn; mounted next to the toasts for every kind. */
 export function VersionHistoryHost() {

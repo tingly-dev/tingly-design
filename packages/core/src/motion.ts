@@ -842,7 +842,7 @@ export function checkScene(doc: DcDoc, id: string, duration?: number): SlideIssu
   return out;
 }
 
-function within(el: DcElement, root: DcElement): boolean {
+export function within(el: DcElement, root: DcElement): boolean {
   for (let p = el.parent; p; p = p.parent) if (p === root) return true;
   return false;
 }

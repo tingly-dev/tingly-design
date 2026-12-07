@@ -23,7 +23,7 @@ export async function fetchPictures(paths: string[]): Promise<(Uint8Array | null
   return Promise.all(
     paths.map(async (path) => {
       try {
-        const r = await fetch(api.rawBase(project) + path.split('/').map(encodeURIComponent).join('/'));
+        const r = await fetch(api.rawUrl(project, path));
         if (!r.ok) throw new Error(String(r.status));
         return new Uint8Array(await r.arrayBuffer());
       } catch {

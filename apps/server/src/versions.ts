@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import { outlineProject, pruneVersions, sameFiles, versionDiff, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
+import { outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDetail, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
 import { publish, record } from './hub';
 import { logInfo } from './log';
 import { entryRel, isSubSkipped, isTracked, kindOfSync, projectDir, removeFile, withLock, writeAtomic } from './store';
@@ -252,12 +252,6 @@ export async function listVersions(project: string): Promise<VersionUsage> {
     }
   }
   return { versions: manifests.map(metaOf), usage: { bytes, objects: seen.size }, limits: { keep: keepN(), days: keepDays(), everyMs: everyMs() } };
-}
-
-interface VersionDetail {
-  version: VersionMeta;
-  changes: VersionFileDiff[];
-  totals: { changed: number; added: number; removed: number; same: number };
 }
 
 /** One version and what restoring it over the project as it is now would change. */

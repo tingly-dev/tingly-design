@@ -8,6 +8,7 @@ import { isHidden, resizeDeck, setSectionAttr, slideTitle, toggleHidden } from '
 import { deleteLayout, duplicateLayout, layoutName, layoutUsage, openLayout, renameLayout, resetSlideToLayout, setDefaultLayout, updateSlidesUsingLayout } from './layouts';
 import { SaveLayoutDialog } from './LayoutPicker';
 import { InlineRename } from '../InlineRename';
+import { IssueList } from '../IssueList';
 import { ColorField, Field, Row, Select } from '../panel/fields';
 import { Chevron, RoleIcon } from '../icons';
 import { DsInstall } from '../panel/DsInstall';
@@ -84,19 +85,7 @@ export function SlideProps({ file }: { file: string }) {
         <Field value={getStyle(style, 'padding') ?? ''} placeholder="128px" onCommit={(v) => set('padding', v.trim() || null)} label={t('slides.slideProps.padding')} numeric={false} />
       </Row>
       <h3>{t('slides.slideProps.check')}</h3>
-      {issues.length ? (
-        <ul className="issue-list">
-          {issues.map((i, n) => (
-            <li key={n} className={i.level} onClick={() => i.tid !== null && useStore.setState({ selection: { kind: 'el', file, tid: i.tid } })}>
-              {i.message}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="hint" style={{ margin: 0 }}>
-          {t('slides.slideProps.valid')}
-        </p>
-      )}
+      <IssueList issues={issues} file={file} valid={t('slides.slideProps.valid')} />
     </div>
   );
 }

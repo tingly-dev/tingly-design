@@ -1,4 +1,4 @@
-import type { AiResolved, AiSaved, KeyFrom, Actor, AgentStep, ClaudeDesignKind, ClaudeDesignNote, DsUpdate, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ModelMessage, ProjectCard, ProjectKind, TrashedProject, DocTab, Participant, PointerTarget, VersionFileDiff, VersionMeta } from '@dc/core';
+import type { AiResolved, AiSaved, KeyFrom, Actor, ClaudeDesignKind, ClaudeDesignNote, DsUpdate, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ModelMessage, ProjectCard, ProjectKind, TrashedProject, DocTab, ClaudeEndpointTest, ClaudeFoundSource, FileState, FolderGroup, Reference, ServerEvent, VersionDetail, VersionMeta } from '@dc/core';
 import type { ExportReport } from '@dc/export/timing';
 import { at, SERVER } from './base';
 import { currentLanguage } from './i18n';
@@ -37,10 +37,7 @@ function call(url: string, init: RequestInit = {}): Promise<Response> {
   return fetch(url, { ...init, headers });
 }
 
-export interface FileState {
-  content: string;
-  version: string;
-}
+export type { ClaudeEndpointTest, ClaudeFoundSource, FileState, FolderGroup, Reference, ServerEvent, VersionDetail };
 
 export interface GitState {
   /** the repository holding the project's folder (`~/…`), or null when it is in none */
@@ -83,12 +80,6 @@ interface VersionList {
   limits: { keep: number; days: number; everyMs: number };
 }
 
-export interface VersionDetail {
-  version: VersionMeta;
-  changes: VersionFileDiff[];
-  totals: { changed: number; added: number; removed: number; same: number };
-}
-
 interface VersionRestore {
   restored: string;
   /** the state this restore replaced, as a version (null when nothing differed) */
@@ -111,21 +102,6 @@ export interface BrowseResult {
   dirs: { name: string; kind?: ProjectKind }[];
   /** more folders than the list holds */
   more: boolean;
-}
-
-export interface FolderGroup {
-  id: string;
-  path: string;
-  members: string[];
-}
-
-export interface Reference {
-  path: string;
-  abs: string;
-  state: 'project' | 'group' | 'missing';
-  kind?: ProjectKind;
-  name?: string;
-  members?: { name: string; kind: ProjectKind }[];
 }
 
 export interface FolderInfo {
@@ -170,8 +146,6 @@ export interface Health {
   lang?: string;
 }
 
-/** Where the claude command was found: an explicit setting, the PATH, or a usual install folder (.design/claude-locate.md). */
-export type ClaudeFoundSource = 'env' | 'saved' | 'path' | 'common';
 /** A `claude` command that answered, or did not; `stale` is a saved setting that stopped answering and was replaced by the fallback. */
 export interface ClaudeCommandCheck {
   ok: boolean;
@@ -183,16 +157,6 @@ export interface ClaudeCommandCheck {
 
 /** GET /api/ai-config: what is in force and where each value came from (the keys themselves stay on the server). */
 export type AiConfig = AiResolved & { claudeCli: boolean; claudeFound: ClaudeCommandCheck; box: { reachable: boolean } };
-
-/** POST /api/ai-config/test-claude: `claude --version`, or one GET to the endpoint (no token, no completion). */
-export interface ClaudeEndpointTest {
-  ok: boolean;
-  ms: number;
-  local?: boolean;
-  url?: string;
-  status?: number;
-  error?: 'noCli' | 'badUrl' | 'unreachable' | 'timeout';
-}
 
 /** What the dialog saves: a blank field falls back to its default; a key left out is kept as saved. */
 export interface AiDraft extends AiSaved {
@@ -209,29 +173,6 @@ export interface ImageState {
   project: boolean;
   on: boolean;
 }
-
-export type ServerEvent =
-  | { type: 'file'; path: string; content: string; version: string; actor: Actor; by?: string }
-  | { type: 'delete'; path: string; actor: Actor }
-  | { type: 'journal'; entry: JournalEntry }
-  | {
-      type: 'delegate';
-      id: string;
-      state: 'start' | 'progress' | 'done' | 'error' | 'stopped';
-      text?: string;
-      step?: AgentStep;
-      at?: number;
-      session?: string;
-      continued?: boolean;
-      source?: 'editor' | 'cli' | 'mcp';
-      /** a message sent into the running turn and what became of it */
-      interjection?: { text: string; state: 'queued' | 'sent' | 'read' | 'failed'; at: number };
-      /** the partial answer so far while it streams ('' when the block ended) */
-      stream?: string;
-    }
-  | { type: 'assets'; path?: string }
-  | { type: 'entries' }
-  | { type: 'pointer'; participant: Participant; target: PointerTarget | null };
 
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
@@ -481,6 +422,8 @@ export const api = {
   /** A picture of one slide as the open deck drew it, kept in `renders/look/` for Claude Code to look at. */
   putSlidePicture: (p: string, id: string, png: Blob) => call(at(`api/projects/${enc(p)}/look/${enc(id)}.png`), { method: 'PUT', body: png }).then((r) => json<{ ok: true; path: string }>(r)),
   rawBase: (p: string) => `${SERVER}/api/projects/${enc(p)}/raw/`,
+  /** One project file under `rawBase` (each path segment encoded). */
+  rawUrl: (p: string, path: string) => `${SERVER}/api/projects/${enc(p)}/raw/${path.split('/').map(encodeURIComponent).join('/')}`,
   /** rawBase for the frames that draw a project's pictures: `rev` changes when an outside edit replaces one, so the frame asks for it again */
   frameBase: (p: string, rev: number) => `${SERVER}/api/projects/${enc(p)}/raw/${rev ? `?v=${rev}` : ''}`,
 

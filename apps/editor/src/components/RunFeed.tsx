@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { openPane, undo, undoDelegate, useStore } from '../store';
 import { ChatMarkdown } from './ChatMarkdown';
+import { RunFiles } from './RunFiles';
 import type { DelegateState, FastState } from '../store/agent';
 import {
   Chevron,
@@ -234,22 +235,11 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
       )}
       {running && d.stream && <ChatMarkdown text={d.stream} streaming />}
       {!running && result && (d.state === 'done' ? <ChatMarkdown text={result} /> : <p className="run-result bad">{result}</p>)}
-      {changed.length > 0 && (
-        <div className="run-files">
-          <span>{running ? t('prompt.run.filesChanging') : d.undone ? t('prompt.run.filesRestored') : t('prompt.run.filesChanged')}</span>
-          {changed.map((f) =>
-            onOpen ? (
-              <button key={f} className="file-chip" onClick={() => onOpen(f)} title={t('prompt.run.viewFile', { file: f })}>
-                {f}
-              </button>
-            ) : (
-              <code key={f} className="file-chip">
-                {f}
-              </code>
-            ),
-          )}
-        </div>
-      )}
+      <RunFiles
+        changed={changed}
+        label={running ? t('prompt.run.filesChanging') : d.undone ? t('prompt.run.filesRestored') : t('prompt.run.filesChanged')}
+        onOpen={onOpen}
+      />
     </section>
   );
 }

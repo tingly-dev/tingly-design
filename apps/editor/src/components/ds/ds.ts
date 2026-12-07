@@ -130,8 +130,7 @@ export async function uploadTo(dir: string, files: FileList | File[]): Promise<s
 }
 
 export function rawUrl(path: string): string {
-  const project = get().project ?? '';
-  return api.rawBase(project) + path.split('/').map(encodeURIComponent).join('/');
+  return api.rawUrl(get().project ?? '', path);
 }
 
 export const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;

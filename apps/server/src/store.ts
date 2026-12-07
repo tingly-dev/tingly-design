@@ -64,6 +64,9 @@ import {
   projectCard,
   type ProjectCard,
   type ProjectKind,
+  type FileState,
+  type FolderGroup,
+  type Reference,
   templateFiles,
   templateOf,
 } from '@dc/core';
@@ -73,11 +76,7 @@ import { repoOf } from './git';
 import { hasLookDescription, translator, type ErrorKey, type Language, type TFunction } from '@dc/i18n';
 
 export { PROJECTS_DIR, ROOT as REPO_ROOT } from './layout';
-
-export interface FileState {
-  content: string;
-  version: string;
-}
+export type { FileState, FolderGroup, Reference } from '@dc/core';
 
 export function versionOf(content: string): string {
   return createHash('sha256').update(content).digest('hex').slice(0, 12);
@@ -433,14 +432,6 @@ function saveFolders(): Promise<void> {
   return next;
 }
 
-export interface FolderGroup {
-  id: string;
-  /** the folder, `~/…` under the home folder */
-  path: string;
-  /** the names of the projects in it now */
-  members: string[];
-}
-
 /** Every opened folder with the projects it holds now. */
 export function folderGroups(): FolderGroup[] {
   refreshMembers();
@@ -488,19 +479,6 @@ export function folderGroupOf(name: string): { id: string; path: string } | unde
  * change (.design/folder-groups.md).
  */
 const REFS_FILE = '.references.json';
-
-export interface Reference {
-  /** the folder, `~/…` under the home folder */
-  path: string;
-  abs: string;
-  /** a project, a folder of projects, or a folder that is gone */
-  state: 'project' | 'group' | 'missing';
-  kind?: ProjectKind;
-  /** the name a project is listed under, if it is */
-  name?: string;
-  /** the projects in a folder of projects, by folder name and kind */
-  members?: { name: string; kind: ProjectKind }[];
-}
 
 export function readRefs(project: string): Reference[] {
   let paths: unknown[] = [];
