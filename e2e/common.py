@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import subprocess
+import threading
 import time
 import urllib.request
 
@@ -62,6 +63,26 @@ def api_at(base, path, body=None, method=None):
     req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={'content-type': 'application/json'})
     with urllib.request.urlopen(req) as r:
         return json.loads(r.read())
+
+
+def start_server(projects, **env_extra):
+    """Start the built server on a free port over `projects`; returns it and its port.
+
+    The server says `TINGLY_DESIGN_READY {json}` on stdout, then its output is drained on a thread.
+    """
+    server = subprocess.Popen(
+        [os.path.join(REPO, 'apps/server/node_modules/.bin/tsx'), 'src/index.ts'], cwd=os.path.join(REPO, 'apps/server'),
+        env={**os.environ, 'NODE_ENV': 'production', 'PORT': '0', 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1', **env_extra},
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    port = None; t = time.time()
+    while time.time() - t < 30:
+        line = server.stdout.readline()
+        if line.startswith('TINGLY_DESIGN_READY '):
+            port = json.loads(line.split(' ', 1)[1])['port']; break
+        if not line and server.poll() is not None: break
+    if not port: raise SystemExit('the server did not start')
+    threading.Thread(target=lambda: [None for _ in server.stdout], daemon=True).start()
+    return server, port
 
 
 def checker():

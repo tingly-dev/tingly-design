@@ -6,6 +6,7 @@ Run after `pnpm build`: python3 e2e/side_resize.py  (DC_CHROME=/path/to/chrome t
 Starts its own server (production mode, PORT=0) on a fresh projects folder."""
 import os, sys, asyncio, json, subprocess, tempfile, threading, time, shutil
 from playwright.async_api import async_playwright
+from common import start_server
 from common import checker
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,18 +31,7 @@ async def main():
     tmp = tempfile.mkdtemp(prefix='dc-side-')
     projects = os.path.join(tmp, 'projects')
     shutil.copytree(os.path.join(REPO, 'projects'), projects)
-    server = subprocess.Popen(
-        [os.path.join(REPO, 'apps/server/node_modules/.bin/tsx'), 'src/index.ts'], cwd=os.path.join(REPO, 'apps/server'),
-        env={**os.environ, 'NODE_ENV': 'production', 'PORT': '0', 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1'},
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    port = None; t = time.time()
-    while time.time() - t < 30:
-        line = server.stdout.readline()
-        if line.startswith('TINGLY_DESIGN_READY '):
-            port = json.loads(line.split(' ', 1)[1])['port']; break
-        if not line and server.poll() is not None: break
-    if not port: raise SystemExit('the server did not start')
-    threading.Thread(target=lambda: [None for _ in server.stdout], daemon=True).start()
+    server, port = start_server(projects)
     base = f'http://127.0.0.1:{port}'
     try:
         async with async_playwright() as p:
