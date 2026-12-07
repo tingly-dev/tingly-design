@@ -216,7 +216,7 @@ function Tile({ a }: { a: AssetFile }) {
         </a>
         <button
           className="ib"
-          aria-label={tr('ds.assets.deleteName', { name })}
+          aria-label={tr('ds.families.deleteName', { name })}
           title={tr('common.delete')}
           onClick={async () => {
             if (!project || !(await askConfirm(tr('ds.assets.confirmDelete', { path: a.path })))) return;

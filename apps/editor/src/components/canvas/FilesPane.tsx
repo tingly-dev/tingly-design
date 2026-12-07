@@ -146,7 +146,7 @@ export function FilesPane() {
                 />
               )}
               <MenuItem
-                label={t('files.menu.openNew')}
+                label={t('files.preview.openNew')}
                 onSelect={() => {
                   close();
                   window.open(api.entryUrl(project!, e.path), '_blank', 'noopener');

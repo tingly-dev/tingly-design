@@ -60,7 +60,7 @@ const PANE_DEF: Record<PaneId, PaneDef> = {
   review: { icon: <ReviewI />, label: (t) => t('review.pane.label'), hint: (t) => t('review.pane.hint'), Badge: ReviewBadge },
   sources: { icon: <Database />, label: (t) => t('dash.sources.label'), Badge: SourcesBadge },
   code: { icon: <CodeI />, label: (t) => t('dash.bar.code') },
-  comments: { icon: <Message />, label: (t) => t('docs.app.comments'), Badge: CommentsBadge },
+  comments: { icon: <Message />, label: (t) => t('docs.comments.title'), Badge: CommentsBadge },
 };
 
 /** The conversation column: every kind has it, on the left, and it is independent of the right pane. */

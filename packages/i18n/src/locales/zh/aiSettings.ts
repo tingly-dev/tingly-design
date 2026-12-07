@@ -1,5 +1,4 @@
 export default {
-  menu: 'AI 模型设置',
   title: 'AI 模型设置',
   suggested: '推荐',
   custom: '其他地址',

@@ -402,7 +402,7 @@ export function Present() {
 
   const showBar = hint && !p.blank && !p.help && !dual;
   return (
-    <div className={`present ${p.notes && !dual ? 'withnotes' : ''} ${dual ? 'audience' : ''}`} role="dialog" aria-label={t('slides.present.label')} onPointerMove={kick}>
+    <div className={`present ${p.notes && !dual ? 'withnotes' : ''} ${dual ? 'audience' : ''}`} role="dialog" aria-label={t('slides.toolbar.present')} onPointerMove={kick}>
       <div className="pstage" ref={box} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {leaving && p.leaving && (
           <div key={'out' + leaving} className={`pslide out t-${tr} d${p.leaving.dir > 0 ? 'f' : 'b'}`}>

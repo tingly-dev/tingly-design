@@ -4,7 +4,6 @@ export default {
   loadFailed: 'Could not list the folder.',
   menu: {
     putOnCanvas: 'Put on canvas',
-    openNew: 'Open in new window',
     download: 'Download',
     copyPath: 'Copy path',
   },

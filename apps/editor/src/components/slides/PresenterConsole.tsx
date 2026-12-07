@@ -179,8 +179,8 @@ export function PresenterConsole() {
           {current ? <Thumb id={current} label={t('slides.present.current')} /> : <div className="pc-empty" />}
         </section>
         <aside className="pc-side">
-          <section className="pc-next" aria-label={t('slides.present.nextSlide')}>
-            {next ? <Thumb id={next} label={t('slides.present.nextSlide')} /> : <div className="pc-end">{t('slides.present.endOfDeck')}</div>}
+          <section className="pc-next" aria-label={t('slides.present.next')}>
+            {next ? <Thumb id={next} label={t('slides.present.next')} /> : <div className="pc-end">{t('slides.present.endOfDeck')}</div>}
           </section>
           <section className="pc-notes" aria-label={t('slides.present.notes')}>
             <div className="pc-noteshead">{t('slides.present.notes')}</div>
