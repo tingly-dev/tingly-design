@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { delegateToClaude, interjectDelegate } from '../fastedit';
+import { delegateToClaude } from '../fastedit';
 import { useStore } from '../store';
-import { ContextChip } from './AgentBar';
-import { ImageToggle } from './ImageToggle';
-import { ReferencesChip } from './References';
+import { KindRequestOptions, KindRequestSetup, useKindRequest } from './KindRequest';
 import { RequestBar } from './RequestBar';
 
 /**
@@ -22,33 +20,20 @@ export function AskClaude({
   context?: () => string;
 }) {
   const { t } = useTranslation();
-  const health = useStore((s) => s.health);
-  const active = useStore((s) => [...s.delegates].reverse().find((d) => d.state === 'start' || d.state === 'progress'));
-  const noCli = health?.claudeCli === false;
+  const { noCli, busyRun, busyText, interjectable, onInterject } = useKindRequest();
   return (
     <RequestBar
       variant="dsask"
       label={t('prompt.askClaude.label')}
       head={null}
-      picker={
-        noCli && (
-          <button className="tb setup" onClick={() => useStore.setState({ aiSettingsOpen: true })}>
-            {t('prompt.bar.setUp')}
-          </button>
-        )
-      }
-      options={
-        <>
-          <ContextChip target="claude" />
-          <ReferencesChip /><ImageToggle />
-        </>
-      }
+      picker={noCli && <KindRequestSetup />}
+      options={<KindRequestOptions target="claude" />}
       placeholder={noCli ? t('prompt.bar.noClaudeCli') : (placeholder ?? t('prompt.askClaude.placeholder'))}
       disabled={noCli}
-      busyRun={active ? { kind: 'delegate', id: active.id } : null}
-      busyText={t('prompt.bar.busyClaude')}
-      interjectable={!!active}
-      onInterject={active ? (text) => interjectDelegate(active.id, text) : undefined}
+      busyRun={busyRun}
+      busyText={busyText}
+      interjectable={interjectable}
+      onInterject={onInterject}
       onSend={(req, files) => delegateToClaude(file, null, req, files, { context: context?.() || undefined })}
     />
   );

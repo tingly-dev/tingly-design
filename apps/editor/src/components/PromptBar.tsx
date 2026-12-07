@@ -4,10 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { elementLabel, attr, type Attachment } from '@dc/core';
 import { display, parsed, useCanvas, useStore } from '../store';
 import type { LastRun } from '../store/agent';
-import { delegateToClaude, interjectDelegate, runFastEdit } from '../fastedit';
-import { ContextChip } from './AgentBar';
-import { ImageToggle } from './ImageToggle';
-import { ReferencesChip } from './References';
+import { delegateToClaude, runFastEdit } from '../fastedit';
+import { KindRequestOptions, KindRequestSetup, useKindRequest } from './KindRequest';
 import { RequestBar } from './RequestBar';
 import { offerPrompt } from '../headless';
 
@@ -19,7 +17,6 @@ export function PromptBar() {
   const sel = useStore((s) => s.selection);
   const fast = useStore((s) => s.fast);
   const health = useStore((s) => s.health);
-  const delegates = useStore((s) => s.delegates);
   const canvas = useCanvas();
   // Claude Code answers by default; the fast model is the rare, quick change the person asks for, and the answer when this machine has no claude command
   const [picked, setTarget] = useState<Target | null>(null);
@@ -59,12 +56,12 @@ export function PromptBar() {
   });
   const [handle, tag, label] = pointed?.split('|') ?? [];
   const running = fast.status === 'running';
-  const activeDelegate = [...delegates].reverse().find((d) => d.state === 'start' || d.state === 'progress');
+  const claude = useKindRequest();
   // the button stops what this bar would otherwise start again: one run per agent at a time
   const busyRun: LastRun =
-    (target === 'claude' || (target === 'ai' && fast.status === 'delegated')) && activeDelegate
-      ? { kind: 'delegate', id: activeDelegate.id }
-      : target !== 'claude' && running
+    target === 'claude' || (target === 'ai' && fast.status === 'delegated')
+      ? claude.busyRun
+      : running
         ? { kind: 'fast' }
         : null;
   const disabled =
@@ -112,17 +109,7 @@ export function PromptBar() {
           </span>
         </>
       }
-      options={
-        <>
-          <ContextChip target={target} />
-          {target === 'claude' && (
-            <>
-              <ReferencesChip />
-              <ImageToggle />
-            </>
-          )}
-        </>
-      }
+      options={<KindRequestOptions target={target} />}
       picker={
         <>
           <Segmented
@@ -134,19 +121,15 @@ export function PromptBar() {
               { value: 'ai', label: t('prompt.bar.fastAi') },
             ]}
           />
-          {why && (
-            <button className="tb setup" onClick={() => useStore.setState({ aiSettingsOpen: true })}>
-              {t('prompt.bar.setUp')}
-            </button>
-          )}
+          {why && <KindRequestSetup />}
         </>
       }
       placeholder={why ?? placeholder[target]}
       disabled={disabled}
       busyRun={busyRun}
-      busyText={target === 'claude' ? t('prompt.bar.busyClaude') : t('prompt.bar.busyFast')}
-      interjectable={busyRun?.kind === 'delegate'}
-      onInterject={busyRun?.kind === 'delegate' ? (text) => interjectDelegate(busyRun.id, text) : undefined}
+      busyText={target === 'claude' ? claude.busyText : t('prompt.bar.busyFast')}
+      interjectable={claude.interjectable}
+      onInterject={claude.onInterject}
       onSend={send}
     />
   );
