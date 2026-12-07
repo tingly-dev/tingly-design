@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, parsed, toast, useStore } from '../../store';
 import { edit, editElement, retypeText } from '../../editEngine';
-import { currentView, flushView, focusBoard, gotoBoard } from './view';
+import { currentView, flushView, gotoBoard } from './view';
 import { insertHtml } from '../../insert';
 import { scaleBoard, scaleSelection, updateBoard } from '../../actions';
 import { boardAt, landOnBoard } from '../../canvasMove';
@@ -16,175 +16,19 @@ import { handleWheel } from './view';
 import { handleKey, leaveField } from '../../shortcuts';
 import { clickRemark, usePins } from '../../review';
 import { useRuntimePointers } from '../../pointers';
-import { CopyPicture, Download, Expand, FilePdf, FileText, Picture } from '../icons';
-import type { ExportItem } from '../exportTypes';
+import { Download, Expand } from '../icons';
 import { Menu, MenuItem } from '../Menu';
 import { SERVER } from '../../base';
 import { api } from '../../api';
 import { t as tr, htmlLang } from '../../i18n';
-import { downloadUrl } from '../../local';
-import { copyImage, dataUrlBlob, saveImage } from '../../imageExport';
-import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
 import { installedFaces, useInstalled } from '../ds/ds';
 import { applyFrameMessage } from '../frameMessage';
-import { boardImports, EDGES, esc, exportTargets, MAX_SIDE, MIN_SIDE, snap, type Corner, type Edge } from './boardRead';
-import { ensureBoard, frameReady, isBoardLive, listenBoard, markReady, requestBoard, unmarkReady } from './boardFrames';
+import { boardImports, EDGES, MAX_SIDE, MIN_SIDE, snap, type Corner, type Edge } from './boardRead';
+import { isBoardLive, listenBoard, markReady, requestBoard, unmarkReady } from './boardFrames';
 
-const exports = new Map<string, (r: { dataUrl?: string; error?: string }) => void>();
-const snapshots = new Map<string, (r: { html?: string; size?: [number, number]; error?: string }) => void>();
+import { exportBoard, settleExport, settleSnapshot } from './boardExport';
 
-export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
-  ensureBoard(file);
-  await frameReady(file);
-  const id = Math.random().toString(36).slice(2);
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => (exports.delete(id), reject(new Error(tr('canvas.export.timeout')))), 20000);
-    exports.set(id, (r) => {
-      clearTimeout(timer);
-      if (r.dataUrl) resolve(r.dataUrl);
-      else reject(new Error(r.error ?? tr('canvas.export.failed')));
-    });
-    post(file, { dc: 'export', id, scale, tid });
-  });
-}
-
-/** An artboard as it is drawn now: a standalone page and its size. */
-async function snapshotBoard(file: string): Promise<{ html: string; size: [number, number] }> {
-  ensureBoard(file);
-  await frameReady(file);
-  const id = Math.random().toString(36).slice(2);
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => (snapshots.delete(id), reject(new Error(tr('canvas.export.timeout')))), 20000);
-    snapshots.set(id, (r) => {
-      clearTimeout(timer);
-      if (r.html && r.size) resolve({ html: r.html, size: r.size });
-      else reject(new Error(r.error ?? tr('canvas.export.failed')));
-    });
-    post(file, { dc: 'snapshot', id });
-  });
-}
-
-/**
- * Every artboard of the page as one PDF page of its own size, in page order. Each is a frame that holds
- * the artboard exactly as it is drawn (its styles stay its own), so text stays text and shapes stay
- * shapes; `@page` names a size per page, which the server's Chrome prints as it is. `print` adds the
- * script that opens the print dialog, for a machine with no Chrome.
- */
-async function canvasPdfHtml(files: string[], title: string, print = false): Promise<string> {
-  // each artboard is asked and has its fonts fetched side by side; the pages keep the artboards' order
-  const shots = await Promise.all(
-    files.map(async (file) => {
-      const { html, size } = await snapshotBoard(file);
-      return { html: await withWebFonts(html), size };
-    }),
-  );
-  const pages: string[] = [];
-  const rules: string[] = [];
-  for (const [i, { html, size }] of shots.entries()) {
-    const [w, h] = size;
-    rules.push(`@page b${i}{size:${w}px ${h}px;margin:0}.b${i}{page:b${i};width:${w}px;height:${h}px}`);
-    pages.push(`<div class="pg b${i}"><iframe sandbox="allow-same-origin" scrolling="no" width="${w}" height="${h}" srcdoc="${esc(html)}"></iframe></div>`);
-  }
-  const auto = print ? '<script>addEventListener("load",function(){setTimeout(function(){print()},1200)})</script>' : '';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/[<&]/g, '')}</title><style>html,body{margin:0;background:#fff}.pg{overflow:hidden;break-after:page}.pg:last-child{break-after:auto}iframe{display:block;border:0}${rules.join('')}</style></head><body>${pages.join('')}${auto}</body></html>`;
-}
-
-/** The PDF of the artboards on this page: saved by the server's Chrome, or the print window when there is none. */
-async function exportCanvasPdf(files: string[]): Promise<void> {
-  const c = canvasOf(useStore.getState());
-  const name = (c.title || 'canvas').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'canvas';
-  try {
-    await savePdf(`${name}.pdf`, {
-      html: () => canvasPdfHtml(files, name),
-      paper: 'page',
-      fonts: false,
-      print: async () => void printWindow(await canvasPdfHtml(files, name, true)),
-    });
-  } catch (e) {
-    toast((e as Error).message, 'error');
-  }
-}
-
-/**
- * Put a picture of an artboard, or of one element in it, on the clipboard. The clipboard item takes a
- * promise so the write starts inside the click (Safari drops it otherwise); when the browser refuses an
- * image on the clipboard the picture is downloaded instead and the toast says so.
- */
-export async function copyPng(file: string, tid?: number): Promise<void> {
-  const stem = file.replace(/\.dc\.html$/, '');
-  await copyImage(`${stem}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
-}
-
-/** The same picture the copy gives, as a file: an artboard, or one element in it. */
-export async function savePng(file: string, tid?: number): Promise<void> {
-  const stem = file.replace(/\.dc\.html$/, '');
-  await saveImage(`${stem}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
-}
-
-export async function exportBoard(file: string, kind: 'png1' | 'png2' | 'source') {
-  const stem = file.replace(/\.dc\.html$/, '');
-  if (kind === 'source') {
-    const src = display(useStore.getState(), file) ?? '';
-    const url = URL.createObjectURL(new Blob([src], { type: 'text/html' }));
-    downloadUrl(file, url);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    return;
-  }
-  try {
-    downloadUrl(`${stem}${kind === 'png2' ? '@2x' : ''}.png`, await exportPng(file, kind === 'png2' ? 2 : 1));
-  } catch (e) {
-    toast((e as Error).message, 'error');
-  }
-}
-
-/**
- * What the shared menu offers for a canvas: the selected artboard (or the only one on the page) as
- * a PNG at both sizes and as its source file, and every artboard on the page as PNG files.
- */
-export function canvasExportItems(direct: boolean | null = null): ExportItem[] {
-  const s = useStore.getState();
-  const { onThisPage, one } = exportTargets(canvasOf(s), s.page, s.selection);
-  const items: ExportItem[] = [];
-  if (onThisPage.length)
-    items.push({ id: 'pdf', label: tr('common.transfer.label.pdf'), hint: pdfHint(tr('common.transfer.hint.boardsPdf'), direct), icon: <FilePdf />, run: () => exportCanvasPdf(onThisPage) });
-  if (one) {
-    items.push(
-      { id: 'png', label: tr('common.transfer.label.png'), hint: tr('common.transfer.hint.boardOne'), icon: <Picture />, rule: onThisPage.length > 0, run: () => exportBoard(one, 'png1') },
-      { id: 'png2', label: tr('common.transfer.label.pngRetina'), hint: tr('common.transfer.hint.boardOne'), icon: <Picture />, run: () => exportBoard(one, 'png2') },
-      { id: 'copy-png', label: tr('common.transfer.label.copyPng'), hint: tr('common.transfer.hint.boardOne'), icon: <CopyPicture />, run: () => copyPng(one) },
-    );
-  }
-  if (onThisPage.length > 1) {
-    items.push({
-      id: 'pngs',
-      label: tr('common.transfer.label.pngs'),
-      hint: tr('common.transfer.hint.boardEvery'),
-      icon: <Picture />,
-      run: async () => {
-        for (const f of onThisPage) await exportBoard(f, 'png1');
-      },
-    });
-  }
-  if (one) items.push({ id: 'source', label: tr('common.transfer.label.source'), hint: tr('common.transfer.hint.boardSource'), icon: <FileText />, rule: true, run: () => exportBoard(one, 'source') });
-  return items;
-}
-
-/**
- * Shows one artboard, by its file (`hero.dc.html`, `hero`) or its title, and waits until it can draw
- * itself: `tingly-design export <canvas> --board` and the pictures of `check --snapshots` (headless.ts).
- */
-export async function pickBoard(what: string): Promise<boolean> {
-  const c = canvasOf(useStore.getState());
-  const want = what.trim().toLowerCase();
-  const file = c.order.find((f) => c.boards[f] && (f.toLowerCase() === want || f.replace(/\.dc\.html$/, '').toLowerCase() === want)) ?? c.order.find((f) => c.boards[f]?.title?.trim().toLowerCase() === want);
-  // a hidden board is not drawn, so there is no picture of it to take
-  if (!file || c.boards[file].hidden) return false;
-  focusBoard(file);
-  ensureBoard(file);
-  useStore.setState({ selection: { kind: 'board', file } });
-  await frameReady(file);
-  return true;
-}
+export { canvasExportItems, copyPng, exportBoard, exportPng, pickBoard, savePng } from './boardExport';
 
 export const BoardView = memo(function BoardView({ file, entry }: { file: string; entry: BoardEntry }) {
   const { t } = useTranslation();
@@ -330,8 +174,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           break;
         }
         case 'exported':
-          exports.get(m.id)?.(m);
-          exports.delete(m.id);
+          settleExport(m.id, m);
           break;
         case 'rootRect':
           resolveRoot(m.id, m.measure);
@@ -371,8 +214,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           break;
         }
         case 'snapshotted':
-          snapshots.get(m.id)?.(m);
-          snapshots.delete(m.id);
+          settleSnapshot(m.id, m);
           break;
         case 'wheel': {
           // the frame's point on the canvas, from the view and the artboard's place in it: reading the
