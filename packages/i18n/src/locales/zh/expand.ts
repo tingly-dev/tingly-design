@@ -32,8 +32,6 @@ export default {
     uploading: '正在上传…',
     noneYet: '项目里还没有图片。',
     pick: '用 {{name}}',
-    current: '当前图片',
-    preview: '{{src}} 的预览',
     uploadFailed: '图片没能上传：{{message}}',
   },
 } satisfies Locale<typeof en>;

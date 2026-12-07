@@ -8,17 +8,12 @@ export default {
     magic: 'Magic move',
   },
   bar: {
-    allProjects: 'All projects',
-    saving: 'Saving…',
-    connected: 'Connected',
-    offline: 'Can’t reach the server',
     formats: 'Size',
     speedHint: 'Playback speed, saved in the project. Pick a pace here or type any value in the Properties panel',
     speed: 'Speed',
     importLabel: 'motion',
     issuesHint: 'Timing problems',
     issues: 'Check',
-    journal: 'Log',
   },
   export: {
     title: 'Export video',

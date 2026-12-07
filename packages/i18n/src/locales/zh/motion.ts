@@ -10,17 +10,12 @@ export default {
     magic: '神奇移动',
   },
   bar: {
-    allProjects: '所有项目',
-    saving: '保存中…',
-    connected: '已连接',
-    offline: '连不上服务端',
     formats: '尺寸',
     speedHint: '播放速度，保存在项目里。在这里选一个节奏，或在属性面板里输入任意值',
     speed: '速度',
     importLabel: '动效',
     issuesHint: '时间上的问题',
     issues: '检查',
-    journal: '记录',
   },
   export: {
     title: '导出视频',

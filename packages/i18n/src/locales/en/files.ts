@@ -1,5 +1,4 @@
 export default {
-  what: 'Files of the project folder. Dot files the editor keeps its own state in are never listed.',
   empty: 'No files in the folder yet.',
   loadFailed: 'Could not list the folder.',
   menu: {

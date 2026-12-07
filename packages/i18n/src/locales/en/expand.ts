@@ -29,8 +29,6 @@ export default {
     uploading: 'Uploading…',
     noneYet: 'No pictures in this project yet.',
     pick: 'Use {{name}}',
-    current: 'Current picture',
-    preview: 'Preview of {{src}}',
     uploadFailed: 'Could not upload the picture: {{message}}',
   },
 };

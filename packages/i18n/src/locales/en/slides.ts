@@ -203,7 +203,6 @@ export default {
     connector: 'Connector (arrow)',
     icon: 'Icon…',
     icons: 'Icons',
-    slides: 'Slides',
     present: 'Present',
     presentFromStart: 'Present from the start',
     presentWithNotes: 'Present with speaker notes',

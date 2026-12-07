@@ -5,7 +5,6 @@ export default {
   usage_one: '{{count}} version · {{size}} on this device',
   usage_other: '{{count}} versions · {{size}} on this device',
   save: 'Save a version',
-  saveHint: 'Save a version by hand, with a note about what changed.',
   notePlaceholder: 'What changed? (optional)',
   saved: 'Saved a version',
   same: 'Nothing changed since the last version.',

@@ -215,7 +215,6 @@ export default {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     size: '{{w}} × {{h}}',
-    hint: 'Drag the picture to reposition it, drag a handle to resize, Esc to cancel',
     locked: 'Unlock this picture to crop it',
   },
   move: {
@@ -226,7 +225,6 @@ export default {
     drag_one: 'Move {{count}} layer',
     drag_other: 'Move {{count}} layers',
     blocked: 'Locked layers stay put. Unlock them first.',
-    failed: 'Could not move the element',
     none: 'No other artboard on this page',
   },
   format: {

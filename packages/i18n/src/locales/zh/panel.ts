@@ -139,7 +139,6 @@ export default {
     pickLabel: '选择设计系统',
     pickPlaceholder: '选择要装入的设计系统…',
     install: '装入',
-    none: '这个仓库里还没有设计系统。新建项目时选“设计系统”。',
   },
   theme: {
     title: '主题',

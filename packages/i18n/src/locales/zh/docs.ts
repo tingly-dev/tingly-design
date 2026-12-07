@@ -3,13 +3,8 @@ import type { Locale } from '../../types';
 
 export default {
   app: {
-    allProjects: '所有项目',
-    saving: '保存中…',
-    saved: '已保存',
-    offline: '连不上服务端',
     words_other: '{{count}} 字',
     importLabel: '文档',
-    journal: '记录',
     tabs: '标签页',
     addTab: '＋ 标签页',
     empty: '还没有标签页。点“＋ 标签页”开始一页。',
@@ -35,7 +30,6 @@ export default {
   tab: {
     nameLabel: '标签页名称',
     actions: '{{title}} 的操作',
-    rename: '改名',
     addSub: '添加子页',
     copyTitle: '{{title}} 副本',
     newTitle: '新的标签页',

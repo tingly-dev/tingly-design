@@ -15,11 +15,7 @@ export default {
     days_other: '{{count}} days ago',
   },
   bar: {
-    allProjects: 'All projects',
     docTitle: '{{title}} · Dashboard',
-    saving: 'Saving…',
-    connected: 'Connected',
-    offline: "Can't reach the server",
     refreshAllTitle: 'Reload all data',
     refresh: 'Refresh',
     dataMode: 'Data mode',
@@ -28,7 +24,6 @@ export default {
     light: 'Light',
     dark: 'Dark',
     code: 'Code',
-    journal: 'History',
   },
   title: {
     nameLabel: 'Dashboard name',

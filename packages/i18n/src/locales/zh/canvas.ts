@@ -216,7 +216,6 @@ export default {
     zoomIn: '放大',
     zoomOut: '缩小',
     size: '{{w}} × {{h}}',
-    hint: '拖动图片调整取景，拖动手柄改变范围，Esc 取消',
     locked: '解锁这张图片后才能裁剪',
   },
   move: {
@@ -227,7 +226,6 @@ export default {
     drag_one: '移动 {{count}} 个图层',
     drag_other: '移动 {{count}} 个图层',
     blocked: '锁定的图层不能移动，请先解锁。',
-    failed: '无法移动元素',
     none: '这一页没有别的画板',
   },
   format: {

@@ -203,7 +203,6 @@ export default {
     connector: '连线（箭头）',
     icon: '图标…',
     icons: '图标',
-    slides: '幻灯片',
     present: '放映',
     presentFromStart: '从头放映',
     presentWithNotes: '放映并显示演讲者备注',
