@@ -4,12 +4,12 @@ from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
 from common import restore_project
 from common import checker
+from common import read_project as read
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')  # a Chromium to use instead of Playwright's own
 
-def read(path): return open(os.path.join(REPO, 'projects', path), encoding='utf-8').read()
 def restore():
     restore_project('projects')
 
