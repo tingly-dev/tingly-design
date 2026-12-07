@@ -118,7 +118,7 @@ export function LayoutPicker({ mode, slideId, after, close }: { mode: 'new' | 'a
           {preview ? (
             <SlideFrame id="layout-preview" source={preview} scale={scale} use="thumb" />
           ) : (
-            <div className="lp-empty">{picked ? t('slides.layout.missing') : t('slides.layout.choose')}</div>
+            <div className="lp-preview-empty">{picked ? t('slides.layout.missing') : t('slides.layout.choose')}</div>
           )}
           {plan && (
             <div className="lp-plan">
