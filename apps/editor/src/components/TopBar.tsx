@@ -122,3 +122,24 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
     </header>
   );
 }
+
+/** What every kind's bar says about the project: its name and how renaming it is written down. */
+interface KindTitleProps {
+  value: string;
+  label: string;
+  hint: string;
+  onRename: (v: string) => void;
+}
+
+/**
+ * The top bar with the kind's own title: a kind hands the project's name and its own rename, and its
+ * actions as `children`; the bar draws the title in the same place and keeps the shared ends (search,
+ * side panes, sync status, the "more" menu) as `TopBar` has them.
+ */
+export function KindTopBar({ title, children }: { title: KindTitleProps; children?: ReactNode }) {
+  return (
+    <TopBar title={<ProjectTitle {...title} />}>
+      {children}
+    </TopBar>
+  );
+}

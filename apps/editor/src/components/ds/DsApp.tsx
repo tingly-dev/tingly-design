@@ -7,7 +7,7 @@ import { display, toast, useStore } from '../../store';
 import { edit } from '../../editEngine';
 import { dsViewFromUrl, useDsView, type DsViewId, dsImport, editDsIndex, useDsIndex, useTokens } from './ds';
 import { FileMenu, imageExportItems } from '../FileMenu';
-import { TopBar, ProjectTitle } from '../TopBar';
+import { KindTopBar } from '../TopBar';
 import { PreviewAs } from '../PreviewAs';
 import { Palette } from '../icons';
 import { fileStem, nodeToPng } from '../../imageExport';
@@ -211,7 +211,7 @@ export function DsApp() {
   const pageCss = useMemo(() => compileTokensCss({ ...t, colors: [], others: [], docStyles: [], groups: [] }), [t]);
   return (
     <>
-    <TopBar title={<ProjectTitle value={index.title} label={tr('ds.app.nameLabel')} hint={tr('ds.app.renameHint')} onRename={(v) => editDsIndex((d) => (d.title = v), `title → ${v}`)} />}>
+    <KindTopBar title={{ value: index.title, label: tr('ds.app.nameLabel'), hint: tr('ds.app.renameHint'), onRename: (v) => editDsIndex((d) => (d.title = v), `title → ${v}`) }}>
       {t.themes.length > 1 && <PreviewAs icon={<Palette />} options={t.themes.map((x) => ({ id: x.id, label: x.name }))} value={theme} onChange={setTheme} />}
   <FileMenu
         claudeDesign
@@ -228,7 +228,7 @@ export function DsApp() {
           },
         })}
       />
-    </TopBar>
+    </KindTopBar>
     <div className={`app ds${chat ? ' with-chat' : ''}`} data-theme={theme}>
       <style>{pageCss}</style>
       <KindChat when={chat} />

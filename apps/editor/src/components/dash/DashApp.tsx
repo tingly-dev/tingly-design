@@ -26,7 +26,7 @@ import {
   dashImport,
 } from './dash';
 import { FileMenu, imageExportItems } from '../FileMenu';
-import { TopBar, ProjectTitle, BarButton } from '../TopBar';
+import { KindTopBar, BarButton } from '../TopBar';
 import { PreviewAs } from '../PreviewAs';
 import { FilePdf, Moon, Refresh, Sun, Target } from '../icons';
 import { fileStem } from '../../imageExport';
@@ -276,14 +276,6 @@ function Watch() {
   return null;
 }
 
-function Title() {
-  const { t } = useTranslation();
-  const index = useDashIndex();
-  return (
-    <ProjectTitle value={index.title} label={t('dash.title.nameLabel')} hint={t('dash.title.renameHint')} onRename={(v) => editDash((d) => (d.title = v), 'dashboard renamed')} />
-  );
-}
-
 function Filters() {
   const { t } = useTranslation();
   const params = useDash((s) => s.params);
@@ -337,7 +329,7 @@ export function DashApp() {
   return (
     <div className={`app dash${side === 'sources' || side === 'code' ? ' with-side' : ''}${chatOpen ? ' with-chat' : ''}`} data-mode={mode}>
       <KindChat when={chatOpen} />
-      <TopBar title={<Title />}>
+      <KindTopBar title={{ value: index.title, label: t('dash.title.nameLabel'), hint: t('dash.title.renameHint'), onRename: (v) => editDash((d) => (d.title = v), 'dashboard renamed') }}>
         <Filters />
         <BarButton icon={<Refresh />} label={t('dash.bar.refresh')} title={t('dash.bar.refreshAllTitle')} onClick={refreshAll} />
         <BarButton icon={<Target />} label={t('dash.bar.dataMode')} title={t('dash.bar.dataModeTitle')} on={mode === 'data'} onClick={() => setMode(mode === 'data' ? 'page' : 'data')} />
@@ -351,7 +343,7 @@ export function DashApp() {
             ...imageExportItems({ hint: t('common.transfer.hint.dashPage'), name: `${fileStem(index.title, 'dashboard')}.png`, make: () => pageImage(), rule: true }),
           ]}
         />
-      </TopBar>
+      </KindTopBar>
       <main className="dashmain">
         {mode === 'data' && <div className="dashhint">{t('dash.bar.dataModeHint')}</div>}
         <PageFrame />
