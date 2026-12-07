@@ -1,5 +1,7 @@
-import { LOCK_ATTR, attr, layoutFile, rootElement, sceneFile, slideFile, type DcElement, type HumanOp } from '@dc/core';
+import { LOCK_ATTR, attr, layoutFile, rootElement, sceneFile, slideFile, type DcElement, type HumanOp, type StyleSet } from '@dc/core';
 import { canvasOf, display, editElement, parsed, sameSel, selKey, useStore, type Sel, type State } from './store';
+
+export type { StyleSet };
 
 /**
  * Multi-select helpers, shared by the canvas, slides and motion (`.design/multi-select.md`).
@@ -118,14 +120,6 @@ export function selectAll(): void {
     }
   }
   if (list.length) setSelection(list);
-}
-
-/** One file's share of a batch command: the declarations to set, and their parent's. */
-export interface StyleSet {
-  tid: number;
-  set: Record<string, string>;
-  parentTid: number | null;
-  parentSet: Record<string, string>;
 }
 
 /**

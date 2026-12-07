@@ -2,7 +2,7 @@ import { spawn, spawnSync, type ChildProcess, type SpawnOptions } from 'node:chi
 import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
-import { locateClaude, validBaseUrl, windowsCmdLine, type AiSaved, type ClaudeLocation } from '@dc/core';
+import { locateClaude, validBaseUrl, windowsCmdLine, type AiSaved, type ClaudeEndpointTest, type ClaudeLocation } from '@dc/core';
 import { aiResolved } from './aiconfig';
 import { logInfo, logWarn } from './log';
 
@@ -128,18 +128,6 @@ function logFound(found: ClaudeCommand): void {
   logged = sig;
   if (found.path) logInfo('claude.locate', { path: found.path.replace(homedir(), '~'), source: found.source ?? 'path', version: found.version ?? '', ...(found.stale ? { stale: true } : {}) });
   else logWarn('claude.locate', { source: 'none', searched: 'PATH and usual install folders', ...(found.stale ? { stale: true } : {}) });
-}
-
-export interface ClaudeEndpointTest {
-  ok: boolean;
-  ms: number;
-  /** the local sign-in was tested (the command answers), so there is no URL */
-  local?: boolean;
-  /** the address that was tried (never the token) */
-  url?: string;
-  /** what it answered, when it answered */
-  status?: number;
-  error?: 'noCli' | 'badUrl' | 'unreachable' | 'timeout';
 }
 
 /**

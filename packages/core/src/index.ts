@@ -10,6 +10,7 @@ export * from './deckCheck';
 export * from './layoutProbe';
 export * from './prompt';
 export * from './protocol';
+export * from './apiTypes';
 export * from './rebase';
 export * from './layers';
 export * from './elementMove';
