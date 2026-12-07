@@ -12,20 +12,20 @@ import { Markdown } from '@tiptap/markdown';
 import { docsUserMessage, quoteAt, tabFile } from '@dc/core';
 import { api } from '../../api';
 import { display, openPane, toast, useStore } from '../../store';
-import { dateLocale, saveTab, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
+import { dateLocale, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
 import { useTranslation } from 'react-i18next';
 import { t as tModule } from '../../i18n';
 import { CommentMarks, commentsKey, docText } from './docText';
 import { blockRange, fence, imageSrc, revealInEditor, sliceMarkdown } from './docEditing';
 import { EditorWithImageControls, ProjectImage, pickImage, putPictures } from './imageNode';
 import { choose, linkPicker, matches, SlashMenu, SPARKS, type SlashAt, type Spark } from './SlashMenu';
+import { loadTab, useDocSave } from './useDocTab';
 
 export { pickImage } from './imageNode';
 import { OpenLink, TextColorPicker } from './FormatControls';
 import { RichCodeBlock } from './richCode';
 import { TextColor } from './textColor';
 import { DocPointers } from './DocPointers';
-import { hasLanding, placeLanding } from '../../pointers';
 import { PagePicker } from '../PagePicker';
 import { isLinkedPicture } from '@dc/core';
 import { linkPick } from '../../linkedPages';
@@ -43,26 +43,13 @@ export function DocEditor({ tab }: { tab: string }) {
   const thread = useDocs((s) => s.thread);
   const showResolved = useDocs((s) => s.showResolved);
   const threads = useMemo(() => threadsOf(comments, tab, showResolved), [comments, tab, showResolved]);
-  /** the Markdown the editor's content was loaded from or last saved as */
-  const synced = useRef<string | null>(null);
-  const timer = useRef(0);
-  const nextActor = useRef<'human' | 'fast-edit'>('human');
+  const { synced, timer, nextActor, flush } = useDocSave(tab, file);
   const [slash, setSlash] = useState<SlashAt | null>(null);
   const [spark, setSpark] = useState<Spark | null>(null);
   const [linking, setLinking] = useState(false);
   const rev = useStore((st) => st.assetRev);
   const [ask, setAsk] = useState('');
   const abort = useRef<AbortController | null>(null);
-
-  const flush = (e: Editor | null) => {
-    clearTimeout(timer.current);
-    timer.current = 0;
-    if (!e || e.isDestroyed) return;
-    const md = e.getMarkdown();
-    const actor = nextActor.current;
-    nextActor.current = 'human';
-    synced.current = saveTab(tab, md, actor, actor === 'fast-edit' ? `${file}: rewritten by the writing model` : undefined);
-  };
 
   const editor = useEditor(
     {
@@ -186,32 +173,7 @@ export function DocEditor({ tab }: { tab: string }) {
       flush(e);
       return;
     }
-    const focused = e.isFocused;
-    const was = e.state.doc;
-    const t = docText(e.state.doc);
-    const sel = { from: t.offsetAt(e.state.selection.from), to: t.offsetAt(e.state.selection.to) };
-    e.chain()
-      .setMeta('dc-load', true)
-      .setMeta('addToHistory', synced.current !== null ? true : false)
-      .setContent(source, { contentType: 'markdown', emitUpdate: false })
-      .run();
-    synced.current = source;
-    // someone else wrote this: their pointer lands on the first top-level block that changed
-    if (hasLanding(file, source)) {
-      const at = was.content.findDiffStart(e.state.doc.content);
-      const doc = e.state.doc;
-      placeLanding(file, source, at === null || !doc.childCount ? null : Math.min(doc.resolve(Math.min(at, doc.content.size)).index(0), doc.childCount - 1));
-    }
-    if (focused) {
-      const n = docText(e.state.doc);
-      const size = e.state.doc.content.size;
-      e.commands.setTextSelection({ from: Math.min(n.posAt(sel.from), size), to: Math.min(n.posAt(sel.to), size) });
-    }
-    // comments may need placing again
-    e.view.dispatch(e.state.tr.setMeta(commentsKey, { threads, active: thread }).setMeta('addToHistory', false));
-    // a search asked for words in this tab: now that its text is in, select and show them
-    const wanted = takeDocReveal(tab);
-    if (wanted) requestAnimationFrame(() => revealInEditor(e, wanted));
+    loadTab(e, source, { synced, threads, thread, tab, file });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, source]);
 
