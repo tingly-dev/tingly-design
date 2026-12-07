@@ -15,7 +15,9 @@ import {
   sceneIdOf,
   rebaseSwap,
   parseCanvas,
+  parseDeck,
   stringifyCanvas,
+  stringifyDeck,
   CANVAS_FILE,
   DECK_FILE,
   slideFile,
@@ -27,6 +29,7 @@ import {
   rootElement,
   type Actor,
   type CanvasJson,
+  type DeckJson,
   type HumanOp,
   type Participant,
   isElementFile,
@@ -34,7 +37,7 @@ import {
 import { pointChange } from './pointers';
 import { api } from './api';
 import { t } from './i18n';
-import { canvasOf, deckOf, display, editDeck, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type State } from './store';
+import { canvasOf, deckOf, display, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type State } from './store';
 
 // the store and this file import each other: nothing here may touch `useStore` while the modules load
 const get = () => useStore.getState();
@@ -123,6 +126,19 @@ export function editParsed<T>(
       return stringify(replace && next !== undefined ? next : value);
     },
     opts,
+  );
+}
+
+/** Edit `deck.json` as parsed data: clone, mutate, stringify, then `edit` (the mid-step of every slides command). */
+export function editDeck(mutate: (d: DeckJson) => void, summary: string, undoable = true, batch?: { ids: string[]; sources: Record<string, string> }, group?: number): boolean {
+  return edit(
+    DECK_FILE,
+    (src) => {
+      const d = structuredClone(parseDeck(src));
+      mutate(d);
+      return stringifyDeck(d);
+    },
+    { actor: 'human', summary, undoable, batch, ...(group !== undefined ? { group } : {}) },
   );
 }
 
@@ -449,8 +465,19 @@ export async function deleteFile(file: string): Promise<boolean> {
   return true;
 }
 
-export async function deleteBoard(file: string, offerBack = true): Promise<void> {
-  const project = get().project;
+/** Put back every file a Claude Code run changed, as it was before the run; files it created are removed. */
+export function undoDelegate(id: string): void {
+  const d = get().delegates.find((x) => x.id === id);
+  if (!d || d.undone) return;
+  for (const [file, after] of Object.entries(d.after)) {
+    const before = d.before[file];
+    if (before === null) void deleteFile(file);
+    else if (before !== undefined) edit(file, (src) => rebaseSwap(src, after, before), { actor: 'undo', summary: t('app.journal.undoClaude'), undoable: false });
+  }
+  set((s) => ({ delegates: s.delegates.map((x) => (x.id === id ? { ...x, undone: true } : x)) }));
+}
+
+export async function deleteBoard(file: string, offerBack = true): Promise<void> {  const project = get().project;
   if (!project) return;
   const c0 = canvasOf(get());
   const entry = c0.boards[file] && structuredClone(c0.boards[file]);

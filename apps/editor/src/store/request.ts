@@ -1,14 +1,12 @@
-import { changeScope, followUpFor, isStream, mergeChange, rebaseSwap, type ConfigChange, type ProjectKind, type Turn } from '@dc/core';
+import { changeScope, followUpFor, isStream, mergeChange, type ConfigChange, type ProjectKind, type Turn } from '@dc/core';
 import { api } from '../api';
 import { chatFits, KIND_PANE_IDS, rememberChat, rememberPane, type PaneId } from '../panes';
 import { writePref } from '../local';
-import { t } from '../i18n';
-
 /**
  * The request bar and conversation, and the shell around them: settings changed by hand and the
  * follow-up they offer, the bar folded, the fast model's run becoming a turn, undoing a Claude Code
  * run, and the conversation / right-pane toggles with what is remembered. The store supplies reads,
- * writes, its subscriptions and the edit / turn actions as `RequestCtx`, so this module imports no
+ * writes, its subscriptions and the turn action as `RequestCtx`, so this module imports no
  * module that comes back to `store.ts`; the timing stays exactly where it was.
  */
 
@@ -40,8 +38,6 @@ export interface RequestCtx {
   /** the turn a finished fast-model run becomes, if it is one */
   fastTurn(fast: RequestState['fast']): Turn | null;
   endTurn(turn: Turn): void;
-  deleteFile(file: string): Promise<boolean>;
-  edit(file: string, apply: (src: string) => string, opts: { actor: 'undo'; summary: string; undoable: boolean }): void;
 }
 
 /** A setting changed by hand: Claude Code hears of it with the next request, and the bar offers a follow-up when the change is worth one. */
@@ -94,18 +90,6 @@ export function watchFast(ctx: RequestCtx): void {
     ctx.endTurn(turn);
     if (s.project) api.keepTurn(s.project, turn);
   });
-}
-
-/** Put back every file a Claude Code run changed, as it was before the run; files it created are removed. */
-export function undoDelegateIn(id: string, ctx: RequestCtx): void {
-  const d = ctx.get().delegates.find((x) => x.id === id);
-  if (!d || d.undone) return;
-  for (const [file, after] of Object.entries(d.after)) {
-    const before = d.before[file];
-    if (before === null) void ctx.deleteFile(file);
-    else if (before !== undefined) ctx.edit(file, (src) => rebaseSwap(src, after, before), { actor: 'undo', summary: t('app.journal.undoClaude'), undoable: false });
-  }
-  ctx.update((s) => ({ delegates: s.delegates.map((x) => (x.id === id ? { ...x, undone: true } : x)) }));
 }
 
 // remember which pane is open, per kind and browser; the conversation is one setting for every kind

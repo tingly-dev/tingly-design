@@ -7,7 +7,7 @@ import { openProjectIn, type ProjectCtx } from './project';
 import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
 import { handleEvent, type EventCtx } from './events';
 import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState, type MoveDrag } from './selection';
-import { dismissFollowUpIn, forgetChangeIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, undoDelegateIn, watchFast, watchPanes, type RequestCtx } from './request';
+import { dismissFollowUpIn, forgetChangeIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchFast, watchPanes, type RequestCtx } from './request';
 import { uiInitial, type UiState } from './ui';
 import { slidesInitial, type SlidesState } from '../components/slides/state';
 import { motionInitial, type MotionState } from '../components/motion/state';
@@ -23,7 +23,6 @@ import {
   DECK_FILE,
   deckOrder,
   parseDeck,
-  stringifyDeck,
   type DeckJson,
   type ProjectKind,
   type ConfigChange,
@@ -33,9 +32,7 @@ import { clearPointers, pointChange, showPointer } from '../pointers';
 import { emitAssetsChanged, emitDataChanged } from '../fileEvents';
 import { parsed } from '../parseDoc';
 import { headlessRun } from '../headlessSink';
-import { deleteFile, edit, editParsed } from '../editEngine';
-
-export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, editParsed, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo } from '../editEngine';
+export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editDeck, editElement, editParsed, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo, undoDelegate } from '../editEngine';
 export { sameSel, selKey } from './selection';
 export type { MoveDrag, Sel, Selection, Tool } from './selection';
 
@@ -213,18 +210,6 @@ export function useSlideIds(): string[] {
   return useStore((s) => slideIds(s));
 }
 
-export function editDeck(mutate: (d: DeckJson) => void, summary: string, undoable = true, batch?: { ids: string[]; sources: Record<string, string> }, group?: number): boolean {
-  return edit(
-    DECK_FILE,
-    (src) => {
-      const d = structuredClone(parseDeck(src));
-      mutate(d);
-      return stringifyDeck(d);
-    },
-    { actor: 'human', summary, undoable, batch, ...(group !== undefined ? { group } : {}) },
-  );
-}
-
 export function useCanvas(): CanvasJson {
   return useStore((s) => canvasOf(s));
 }
@@ -310,10 +295,6 @@ const requestCtx: RequestCtx = {
   subscribe: (fn) => useStore.subscribe((s, prev) => fn(s, prev)),
   fastTurn: (fast) => turnOfFast(fast as unknown as FastState),
   endTurn: (turn) => endTurn(turn),
-  deleteFile: (file) => deleteFile(file),
-  edit: (file, apply, opts) => {
-    edit(file, apply, opts as Parameters<typeof edit>[2]);
-  },
 };
 
 // a fast-model request is one store value; when it ends it becomes a turn, kept here and by the server
@@ -330,11 +311,6 @@ function creditedRun(list: DelegateState[]): number {
     if (d.state === 'start' || d.state === 'progress' || (d.endedAt && Date.now() - d.endedAt < 2000)) return i;
   }
   return -1;
-}
-
-/** Put back every file a Claude Code run changed, as it was before the run; files it created are removed. */
-export function undoDelegate(id: string): void {
-  undoDelegateIn(id, requestCtx);
 }
 
 // remember which pane is open, per kind and browser; the conversation is one setting for every kind
