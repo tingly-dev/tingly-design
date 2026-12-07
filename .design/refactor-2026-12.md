@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–7 批已实施；第 8 批第 1 步（`store/write.ts`）已实施；`server/store.ts` 已拆出 paths / state / refs / samples / dsAssets / write；create 等写组确认后再拆**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–7 批已实施；第 8 批的写组与 `create.ts` 已实施；`server/store.ts` 已拆出 paths / state / refs / samples / dsAssets / write / create；读组/列表/删除待分步拆**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -376,7 +376,9 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 在得到选择前，`store.ts` 的 create 部分未动。
 
-**已实施：第 1 步（写组）**（选项 A 的第一步，`refactor(server): move the atomic file write into store/write`）。`versionOf` / `readOne` / `writeAtomic` 移到 `store/write.ts`；`history.ts` 改为从 `state.ts` / `paths.ts` import、不再 import `store.ts`；`ownWrites` / `withLock` 仍只在 `state.ts`；`store.ts` 由 378 行降到 353 行，并 re-export，调用方零改动。验证：typecheck / test / knip / depcheck 通过；`no-circular` 从 65 条降到 **64 条**（`history ↔ store` 那条环消失，无新环）；e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`archive` 28/28、`agent_project` 40/40、`chat_panel` 89/89。`create.ts` 仍未拆，等确认。
+**已实施：第 1 步（写组）**（选项 A 的第一步，`refactor(server): move the atomic file write into store/write`）。`versionOf` / `readOne` / `writeAtomic` 移到 `store/write.ts`；`history.ts` 改为从 `state.ts` / `paths.ts` import、不再 import `store.ts`；`ownWrites` / `withLock` 仍只在 `state.ts`；`store.ts` 由 378 行降到 353 行，并 re-export，调用方零改动。验证：typecheck / test / knip / depcheck 通过；`no-circular` 从 65 条降到 **64 条**（`history ↔ store` 那条环消失，无新环）；e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`archive` 28/28、`agent_project` 40/40、`chat_panel` 89/89。
+
+**已实施：create.ts（第 4 步）**（`refactor(server): move new-project starters into store/create`）。`Starter` / `STARTER` / `writeTemplateFiles` / `createProject` / `createProjectIn` 移到 `store/create.ts`（192 行）；同时 `regenTokensCss` / `regenGuide` 从 `store.ts` 移到 `store/dsAssets.ts`（它们只需要已搬走的 `readOne` / `writeAtomic`），这是 create 不产生环的前提。`store.ts` 353 → **115 行**，只剩读组、资产读写、文件列表与 `removeFile`，并 re-export 全部子模块。验证：typecheck / test / knip / depcheck 通过；`no-circular` 仍 **64 条 / 0 error**（475 模块，无新环）；e2e `templates` 29/29（含 `zz-tpl-bad` / `zz-tpl-mismatch` 失败回滚）、`nested` 25/25、`folders` 58/58、`archive` 28/28、`launcher` 121/121。
 
 ### `store/files.ts` 方案（只方案，不动代码）
 
@@ -408,6 +410,21 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 - 每步：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`，临时 `no-circular` 配置确认无新环；再跑上表 e2e。
 - 失败回滚路径已有覆盖：`e2e/templates.py` 用坏模板 `zz-tpl-bad` 与类型不匹配 `zz-tpl-mismatch` 检查“不留下半个项目”；拆 `create.ts` 时必须保持该套件通过。
 - 单 commit `git revert` 即回到上一步；不夹带行为修改或重命名公共导出。
+
+
+### `files.ts` 的读组 / 列表 / 删除：分步清单（只清单，不动代码）
+
+`store.ts` 现在只剩这些；按三刀搬进 `store/files.ts`，每刀一个 commit、`store.ts` re-export、调用方零改动：
+
+| 刀 | 搬什么 | 依赖 | 每刀验证 |
+|---|---|---|---|
+| 1 | `readProject`、`readFolder`、`mapLimit` | `versionOf`（write）、`kindOf` / `walk` / `showPath` / `HttpError`（paths）、`projectDir` / `linkedDir` / `isGone`（state） | typecheck / test / knip / depcheck / `no-circular`；e2e `files`、`archive`、`git`、`versions`、`export_image` |
+| 2 | `writeAsset`、`readAsset`、`readEntry` | `assetRel` / `entryRel` / `HttpError`（paths）、`projectDir`（state）；`listProjectEntries` 里的读取仍在第 3 刀 | 同上，加 `image_crop`、`image_gen` |
+| 3 | `listProjectEntries`、`removeFile` | `ownWrites` / `notifyProjectWritten`（state）、`safeRel`（paths）、fs | 同上，加 `files`、`archive`、`git`、`versions`、`chat_panel` |
+
+- **并发 / 锁**：三刀都不新增状态；`removeFile` 继续用 `state.ts` 的 `ownWrites` 与 `notifyProjectWritten`，不复制。
+- **回滚**：每刀单 commit，`git revert` 即回到上一刀；任何一步 `no-circular` 新增环立即回滚。
+- 三刀后 `store.ts` 只剩 re-export；`store.ts` 文件本身保留（调用方都从 `./store` 导入）。
 
 ## 17. 第 7 批结果
 
