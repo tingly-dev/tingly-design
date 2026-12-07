@@ -81,7 +81,7 @@ CANVAS = {
 }
 
 
-def src(path):
+def src(path=MAIN):
     return read_text(path)
 
 
