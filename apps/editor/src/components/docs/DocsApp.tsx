@@ -37,6 +37,7 @@ import { Versions } from './Versions';
 import { AskClaude } from '../AskClaude';
 import { JournalPopover } from '../Overlays';
 import { DocEditor, docEditor, pickImage } from './DocEditor';
+import { useDocTransaction } from './useDocTransaction';
 import { BlockBar, downloadTableCsv } from './BlockBar';
 import { CommentsRail } from './Comments';
 import { FileMenu, imageExportItems, type ExportItem } from '../FileMenu';
@@ -180,15 +181,7 @@ function Toolbar() {
   const d = useDocIndex();
   const { look } = useDocLook();
   const [, force] = useState(0);
-  useEffect(() => {
-    const e = docEditor.current;
-    if (!e) return;
-    const f = () => force((n) => n + 1);
-    e.on('transaction', f);
-    return () => {
-      e.off('transaction', f);
-    };
-  });
+  useDocTransaction(force);
   const e = docEditor.current;
   if (!e) return <div className="doctools" />;
   const block = e.isActive('heading', { level: 1 }) ? 'h1' : e.isActive('heading', { level: 2 }) ? 'h2' : e.isActive('heading', { level: 3 }) ? 'h3' : e.isActive('codeBlock') ? 'code' : 'p';
