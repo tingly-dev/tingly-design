@@ -134,7 +134,7 @@ and after, so the drop is the canvas work, not a throttled page.
   in it, with no layout read per event.
 - `apps/editor/src/components/canvas/Bars.tsx` and `Overlays.tsx`: the zoom percentage is measured
   without reading layout per frame, and the note format bar only measures the stage when it is shown.
-- `apps/server/src/store.ts`: `readFolder` reads tracked files with at most 32 reads in flight,
+- `apps/server/src/store/files.ts`: `readFolder` reads tracked files with at most 32 reads in flight,
   keeping the original file order; `listAssets` stats a folder's files side by side.
 - `packages/core/src/search.ts`: lowercased title/body are remembered per index entry (a keystroke
   re-scans the same entries), and the tie-break sort compares strings directly instead of calling
