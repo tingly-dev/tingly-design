@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { projectDir, safeRel } from './store';
+import { safeRel } from './store/paths';
+import { projectDir } from './store/state';
 
 /**
  * Earlier versions of a doc's tabs (.design/docs-history.md): before a write replaces `tabs/<id>.md`,

@@ -1,5 +1,3 @@
-import { keepReplaced } from './history';
-import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
@@ -67,6 +65,7 @@ import {
 } from '@dc/core';
 import { PROJECTS_DIR } from './layout';
 import { translator, type Language, type TFunction } from '@dc/i18n';
+import { readOne, versionOf, writeAtomic } from './store/write';
 import { ASSET_TYPES, HttpError, assetRel, assetType, entryRel, entryType, inNestedProject, isProjectName, isSubSkipped, isTracked, kindOf, safeRel, showPath, walk } from './store/paths';
 import { lookReadme } from './store/dsAssets';
 import { browseFolder, closeFolderGroup, folderGroups, inspectFolder, isGone, isLinked, linkFolder, linkedDir, linkedProjects, notifyProjectWritten, onLinksChange, onProjectWrite, ownWrites, projectDir, projectNameTaken, resolveKey, subsIn, unlinkProject, visitFolder } from './store/state';
@@ -77,11 +76,8 @@ export * from './store/dsAssets';
 export * from './store/paths';
 export * from './store/refs';
 export * from './store/samples';
+export * from './store/write';
 export * from './store/state';
-
-export function versionOf(content: string): string {
-  return createHash('sha256').update(content).digest('hex').slice(0, 12);
-}
 
 export async function readProject(name: string): Promise<Record<string, FileState>> {
   const dir = projectDir(name);
@@ -116,29 +112,6 @@ export async function readFolder(dir: string): Promise<Record<string, FileState>
   const out: Record<string, FileState> = {};
   for (const [i, f] of files.entries()) out[f] = { content: contents[i], version: versionOf(contents[i]) };
   return out;
-}
-
-export async function readOne(name: string, rel: string): Promise<FileState | null> {
-  try {
-    const content = await readFile(join(projectDir(name), safeRel(rel)), 'utf8');
-    return { content, version: versionOf(content) };
-  } catch {
-    return null;
-  }
-}
-
-export async function writeAtomic(name: string, rel: string, content: string): Promise<string> {
-  const path = join(projectDir(name), safeRel(rel));
-  await keepReplaced(name, rel, path, content);
-  await mkdir(dirname(path), { recursive: true });
-  // unique per write: two writes of one file in the same millisecond must not share a temp file
-  const tmp = path + `.tmp-${process.pid}-${randomUUID().slice(0, 8)}`;
-  await writeFile(tmp, content, 'utf8');
-  const v = versionOf(content);
-  ownWrites.set(`${name}/${rel}`, v);
-  await rename(tmp, path);
-  notifyProjectWritten(name);
-  return v;
 }
 
 export async function writeAsset(name: string, rel: string, bytes: Uint8Array): Promise<void> {
