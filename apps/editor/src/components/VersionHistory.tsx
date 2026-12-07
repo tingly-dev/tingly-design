@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VersionMeta } from '@dc/core';
 import { api, type VersionDetail } from '../api';
-import { fmtSize } from '../format';
+import { fmtDateTime, fmtSize } from '../format';
 import { isSaving, waitForSaves } from '../editEngine';
 import { toast, useStore } from '../store';
 import { Dialog } from './Dialog';
@@ -151,7 +151,7 @@ function VersionHistory({ project, onClose }: { project: string; onClose: () => 
           {(versions ?? []).map((v) => (
             <button key={v.id} className="vrow" role="option" aria-selected={picked === v.id} aria-pressed={picked === v.id} onClick={() => void pick(v.id)}>
               <span className="vrow-head">
-                <time dateTime={v.at}>{new Date(v.at).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                <time dateTime={v.at}>{fmtDateTime(v.at, i18n.language)}</time>
                 <span className={`vtag v-${v.trigger}`}>{t(`versions.trigger.${v.trigger}`)}</span>
               </span>
               {v.note && <span className="vnote">{v.note}</span>}
@@ -167,7 +167,7 @@ function VersionHistory({ project, onClose }: { project: string; onClose: () => 
           {picked && !detail && <p className="empty">{t('versions.loading')}</p>}
           {detail && (
             <>
-              <h3 className="vdetail-title">{new Date(detail.version.at).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })}</h3>
+              <h3 className="vdetail-title">{fmtDateTime(detail.version.at, i18n.language)}</h3>
               {detail.version.note && <p className="vnote">{detail.version.note}</p>}
               {changed.length === 0 ? (
                 <p className="empty">{t('versions.diffNone')}</p>
