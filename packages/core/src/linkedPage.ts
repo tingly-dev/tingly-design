@@ -10,7 +10,7 @@
  * nothing outside this module needs a new syntax.
  */
 import { boardDeps, isBoardEmbedPath } from './boardEmbed';
-import { deckSize, parseDeck, type ProjectKind } from './deck';
+import { PROJECT_KINDS, deckSize, parseDeck, type ProjectKind } from './deck';
 import { outlineProject, type ProjectFiles } from './project';
 
 /** What a record keeps: a copy that runs in a frame (`live`, with a picture beside it) or only a picture of the page (`image`). The element on the page is what shows one or the other. */
@@ -158,7 +158,7 @@ export function linkedStem(page: string): string {
 /** Is this the copy of a linked picture (`uploads/linked/<id>/…`)? */
 export const isLinkedPicture = (path: string): boolean => /^uploads\/linked\/[a-z0-9]{1,16}\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.png$/.test(path) && !path.includes('..');
 
-const KINDS: ProjectKind[] = ['design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'];
+const KINDS: readonly ProjectKind[] = PROJECT_KINDS;
 
 /**
  * Every linked page in an index's `imports`. A record written by the artboard import before pages

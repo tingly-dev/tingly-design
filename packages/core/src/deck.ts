@@ -47,7 +47,9 @@ export interface DeckJson {
   [k: string]: unknown;
 }
 
-export type ProjectKind = 'design' | 'slides' | 'design-system' | 'dashboard' | 'docs' | 'motion';
+export const PROJECT_KINDS = ['design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'] as const;
+
+export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
 export const SLIDE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 

@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { DS_TOKENS, cleanParticipant, fastReady, type Actor, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
+import { DS_TOKENS, PROJECT_KINDS, cleanParticipant, fastReady, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
 import { HttpError, LINKS_ON, folderGroups, openFolderGroup, closeFolderGroup, readRefs, writeRefs, createProject, createProjectIn, inspectFolder, browseFolder, showPath, linkFolder, unlinkProject, isProjectName, kindOf, listProjects, readGroups, resolveKey, setGroup, projectDir, readOne, readProject, removeFile, safeRel, withLock, writeAtomic } from './store';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash';
 import { lineDiffSummary, publish, record } from './hub';
@@ -93,16 +93,13 @@ app.get('/api/projects', async (c) => c.json(await listProjects()));
 /** The name a project answers to now, for an address that carries one an older version gave it. */
 app.get('/api/resolve/:p', (c) => c.json({ name: resolveKey(c.req.param('p')) }));
 
-const PROJECT_KINDS = ['design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'] as const;
-type NewKind = (typeof PROJECT_KINDS)[number];
-
 /** What a new project's starter takes (a size, a look, a template), checked against its kind; `kind` of anything unknown is a canvas. */
-function startOptions(kind: string | undefined, size: unknown, look: unknown, template: unknown): { kind: NewKind; opts: { size?: [number, number]; look?: string; template?: string } } {
+function startOptions(kind: string | undefined, size: unknown, look: unknown, template: unknown): { kind: ProjectKind; opts: { size?: [number, number]; look?: string; template?: string } } {
   if (size !== undefined && !validSize(size)) throw new HttpError(400, 'badSize');
   if (look !== undefined && kind !== 'design-system') throw new HttpError(400, 'lookOnlyDs');
   if (look !== undefined && !lookOf(String(look))) throw new HttpError(400, 'badLook', { look: String(look) });
   if (template !== undefined && (typeof template !== 'string' || !template.trim())) throw new HttpError(400, 'badTemplate', { template: String(template) });
-  const k: NewKind = PROJECT_KINDS.find((x) => x === kind) ?? 'design';
+  const k: ProjectKind = PROJECT_KINDS.find((x) => x === kind) ?? 'design';
   // a template is checked here too, before a sub-project's folder is linked, so a bad one leaves nothing
   if (template) {
     const tpl = templateOf(String(template));
