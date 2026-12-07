@@ -32,7 +32,7 @@
 
 ### 3.1 画布
 
-- **选择**：单击选最深元素、Enter 下钻、Shift+Enter 上钻、悬停描边、Esc 取消；**没有框选、Shift/⌘ 多选、⌘A**（`store.ts:51-55`；`Board.tsx:277`；`Canvas.tsx:220-232` 的 `.rubber` 是绘图预览；`shortcuts.ts:36-108`）。
+- **选择**：单击选最深元素、Enter 下钻、Shift+Enter 上钻、悬停描边、Esc 取消；**没有框选、Shift/⌘ 多选、⌘A**（`store/selection.ts`；`Board.tsx:277`；`Canvas.tsx:220-232` 的 `.rubber` 是绘图预览；`shortcuts.ts:36-108`）。
 - **移动**：同父级重排，或拖出父级变成绝对定位；**方向键不微调、Alt 拖不复制**；⌘D 可复制元素/画板；**跨画板不能拖**（每块画板是独立 iframe，`runtime.tsx:544-648`；`Board.tsx:504-506`）。
 - **缩放/视图**：Ctrl/⌘+滚轮以光标为中心缩放、空格/中键/抓手平移、⌘±/0、Shift+1 全览、Shift+2 缩放到选择、缩放菜单；**没有标尺、没有小地图**（`Canvas.tsx:9-14,30-65`；`view.ts`）。
 - **调整尺寸**：画板 8 个手柄、Shift 保持比例、按 8px 网格量化；元素 8 个手柄、Shift 保持比例、Alt 从中心、同画板内吸附并画红色参考线；尺寸面板有“内容跟着缩放”（core `adaptSize`）；拖画板只改框、不缩放内容，这是刻意的（`Board.tsx:26-29,397-455,513-547`；`runtime.tsx:703-840`；`.design/canvas-artboards.md`、`.design/size-adapt.md`）。

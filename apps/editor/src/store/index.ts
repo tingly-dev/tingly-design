@@ -1,17 +1,17 @@
 import { create } from 'zustand';
-import { chatFits, initialChatOpen, initialPane, KIND_PANE_IDS, rememberChat, rememberPane, type PaneId } from './panes';
-import { turnOfDelegate, turnOfFast } from './turnsCore';
-import { readRemarks, reviewInitial, type ReviewState } from './store/review';
-import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './store/agent';
-import { openProjectIn, type ProjectCtx } from './store/project';
-import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './store/assets';
-import { handleEvent, type EventCtx } from './store/events';
-import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState, type MoveDrag, type Sel, type Selection, type Tool } from './store/selection';
-import { uiInitial, type UiState } from './store/ui';
-import { slidesInitial, type SlidesState } from './components/slides/state';
-import { motionInitial, type MotionState } from './components/motion/state';
+import { initialChatOpen, initialPane, type PaneId } from '../panes';
+import { turnOfDelegate, turnOfFast } from '../turnsCore';
+import { readRemarks, reviewInitial, type ReviewState } from './review';
+import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState, type FastState } from './agent';
+import { openProjectIn, type ProjectCtx } from './project';
+import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
+import { handleEvent, type EventCtx } from './events';
+import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState, type MoveDrag } from './selection';
+import { dismissFollowUpIn, forgetChangeIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, undoDelegateIn, watchFast, watchPanes, type RequestCtx } from './request';
+import { uiInitial, type UiState } from './ui';
+import { slidesInitial, type SlidesState } from '../components/slides/state';
+import { motionInitial, type MotionState } from '../components/motion/state';
 import {
-  rebaseSwap,
   parseCanvas,
   parseDc,
   type DcDoc,
@@ -26,24 +26,18 @@ import {
   stringifyDeck,
   type DeckJson,
   type ProjectKind,
-  followUpFor,
-  changeScope,
-  isStream,
-  mergeChange,
   type ConfigChange,
 } from '@dc/core';
-import { api, type FileState, type Health, type ServerEvent } from './api';
-import { clearPointers, pointChange, showPointer } from './pointers';
-import { t } from './i18n';
-import { emitAssetsChanged, emitDataChanged } from './fileEvents';
-import { parsed } from './parseDoc';
-import { headlessRun } from './headlessSink';
-import { readPref, writePref } from './local';
-import { deleteFile, edit, editParsed } from './editEngine';
+import { type FileState, type Health, type ServerEvent } from '../api';
+import { clearPointers, pointChange, showPointer } from '../pointers';
+import { emitAssetsChanged, emitDataChanged } from '../fileEvents';
+import { parsed } from '../parseDoc';
+import { headlessRun } from '../headlessSink';
+import { deleteFile, edit, editParsed } from '../editEngine';
 
-export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, editParsed, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo } from './editEngine';
-export { sameSel, selKey } from './store/selection';
-export type { MoveDrag, Sel, Selection, Tool } from './store/selection';
+export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, editParsed, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo } from '../editEngine';
+export { sameSel, selKey } from './selection';
+export type { MoveDrag, Sel, Selection, Tool } from './selection';
 
 /**
  * Editor state. Each file has the last version the server confirmed and a
@@ -291,54 +285,39 @@ function onEvent(e: ServerEvent): void {
 
 /** A setting changed by hand: Claude Code hears of it with the next request, and the bar offers a follow-up when the change is worth one. */
 export function recordChange(change: ConfigChange, offer = true): void {
-  set((s) => {
-    const scope = changeScope(change);
-    const same = (c: ConfigChange) => changeScope(c) === scope;
-    const before = s.changes.find(same);
-    const merged = mergeChange(before, change);
-    const rest = s.changes.filter((c) => !same(c));
-    // edits to tokens come in streams: the offer shows for the first one since Claude last ran, and a dismissal holds
-    const quiet = isStream(change) && !!before;
-    const offered = !!merged && offer && !quiet && !!followUpFor(merged);
-    return {
-      changes: (merged ? [...rest, merged] : rest).slice(-20),
-      followUp: offered ? merged : s.followUp && same(s.followUp) ? (quiet ? merged : null) : s.followUp,
-      // the offer is the point of the change: show it even to a bar folded to its pill (the folded preference stays)
-      ...(offered ? { barCollapsed: false } : {}),
-    };
-  });
+  recordChangeIn(change, offer, requestCtx);
 }
 
 /** A change that no longer holds (a design system taken out again): neither the offer nor the report of it stays. */
 export function forgetChange(scope: string): void {
-  set((s) => ({ changes: s.changes.filter((c) => changeScope(c) !== scope), followUp: s.followUp && changeScope(s.followUp) === scope ? null : s.followUp }));
+  forgetChangeIn(scope, requestCtx);
 }
 
 export function dismissFollowUp(): void {
-  set({ followUp: null });
+  dismissFollowUpIn(requestCtx);
 }
 
 export function setBarCollapsed(on: boolean): void {
-  writePref('dc.barCollapsed', on ? '1' : '0');
-  set({ barCollapsed: on, historyOpen: false });
+  setBarCollapsedIn(on, requestCtx);
 }
 
 const endTurn = (turn: Turn): void => set((s) => endTurnPatch(s, turn));
 
+const requestCtx: RequestCtx = {
+  get: () => get(),
+  set: (patch) => set(patch as Partial<State>),
+  update: (fn) => set((s) => fn(s) as Partial<State>),
+  subscribe: (fn) => useStore.subscribe((s, prev) => fn(s, prev)),
+  fastTurn: (fast) => turnOfFast(fast as unknown as FastState),
+  endTurn: (turn) => endTurn(turn),
+  deleteFile: (file) => deleteFile(file),
+  edit: (file, apply, opts) => {
+    edit(file, apply, opts as Parameters<typeof edit>[2]);
+  },
+};
+
 // a fast-model request is one store value; when it ends it becomes a turn, kept here and by the server
-const settled = new Set<number>();
-useStore.subscribe((s, prev) => {
-  if (s.fast === prev.fast || !s.fast.startedAt) return;
-  // a hand-over to Claude Code is Claude Code's turn, not the fast model's
-  if (s.fast.status === 'delegated') settled.add(s.fast.startedAt);
-  if (s.fast.status !== 'done' && s.fast.status !== 'error') return;
-  if (settled.has(s.fast.startedAt)) return;
-  const turn = turnOfFast(s.fast);
-  if (!turn) return;
-  settled.add(s.fast.startedAt);
-  endTurn(turn);
-  if (s.project) api.keepTurn(s.project, turn);
-});
+watchFast(requestCtx);
 
 function setFastDone(ok: boolean): void {
   set((s) => ({ fast: { ...s.fast, status: ok ? 'done' : 'error', endedAt: Date.now() } }));
@@ -355,41 +334,25 @@ function creditedRun(list: DelegateState[]): number {
 
 /** Put back every file a Claude Code run changed, as it was before the run; files it created are removed. */
 export function undoDelegate(id: string): void {
-  const d = get().delegates.find((x) => x.id === id);
-  if (!d || d.undone) return;
-  for (const [file, after] of Object.entries(d.after)) {
-    const before = d.before[file];
-    if (before === null) void deleteFile(file);
-    else if (before !== undefined) edit(file, (src) => rebaseSwap(src, after, before), { actor: 'undo', summary: t('app.journal.undoClaude'), undoable: false });
-  }
-  set((s) => ({ delegates: s.delegates.map((x) => (x.id === id ? { ...x, undone: true } : x)) }));
+  undoDelegateIn(id, requestCtx);
 }
 
 // remember which pane is open, per kind and browser; the conversation is one setting for every kind
-useStore.subscribe((st, prev) => {
-  if (st.kind && st.kind === prev.kind && st.pane !== prev.pane) rememberPane(st.kind, st.pane);
-  if (st.chatOpen !== prev.chatOpen) rememberChat(st.chatOpen);
-});
+watchPanes(requestCtx);
 
 /** Open or close the conversation column on the left; a window too narrow to hold it stays closed. */
 export function toggleChat(): void {
-  useStore.setState((s) => {
-    if (!s.kind) return {};
-    if (s.chatOpen) return { chatOpen: false };
-    // opening reads the record and may bring a new result; it is on screen from now on
-    return chatFits(s.kind, s.pane) ? { chatOpen: true, chatNote: null } : {};
-  });
+  toggleChatIn(requestCtx);
 }
 
 /** Show a pane (a request, a link from a file chip or a comment): never closes it. */
 export function openPane(id: PaneId): void {
-  useStore.setState((s) => (s.kind && KIND_PANE_IDS[s.kind].includes(id) ? { pane: id } : {}));
+  openPaneIn(id, requestCtx);
 }
 
 /** Open a pane, or close it when it is the one open. */
 export function togglePane(id: PaneId): void {
-  // leaving a review brings the inspector back: it is the mode that was put on top of it
-  useStore.setState((s) => (s.kind && KIND_PANE_IDS[s.kind].includes(id) ? { pane: s.pane === id ? (id === 'review' ? 'inspector' : null) : id } : {}));
+  togglePaneIn(id, requestCtx);
 }
 
 const selectionCtx: SelectionCtx = {

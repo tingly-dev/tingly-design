@@ -1,5 +1,5 @@
 // The edit engine: every change to a file goes through `edit` (optimistic result, queue, save against the server's version, replay on a
-// conflict), with the typed edits (elements, text, canvas) and undo / redo built on it. State lives in `store.ts`.
+// conflict), with the typed edits (elements, text, canvas) and undo / redo built on it. State lives in `store/index.ts`.
 import { offerUndo, putFiles } from './undoRemove';
 import {
   applyHumanOps,
