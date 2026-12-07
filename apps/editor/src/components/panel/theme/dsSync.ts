@@ -20,10 +20,10 @@ import {
   type ThemeRecord,
   type ThemeSystem,
 } from '@dc/core';
-import { api } from '../../api';
-import { t } from '../../i18n';
-import { display, dropGroup, edit, isLastGroup, newUndoGroup, toast, undo, useStore } from '../../store';
-import { installedOf, useInstalled } from '../ds/ds';
+import { api } from '../../../api';
+import { t } from '../../../i18n';
+import { display, dropGroup, edit, isLastGroup, newUndoGroup, toast, undo, useStore } from '../../../store';
+import { installedOf, useInstalled } from '../../ds/ds';
 import { themeFiles } from './themeApply';
 
 /**

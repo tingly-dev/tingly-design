@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, type DesignSystemChoice } from '../../api';
-import { DesignSystemPicker } from '../DesignSystemPicker';
-import { useInstalled } from '../ds/ds';
-import { forgetChange, recordChange, toast, useStore } from '../../store';
-import { wearWhenInstalled } from '../docs/docLookState';
+import { api, type DesignSystemChoice } from '../../../api';
+import { DesignSystemPicker } from '../../DesignSystemPicker';
+import { useInstalled } from '../../ds/ds';
+import { forgetChange, recordChange, toast, useStore } from '../../../store';
+import { wearWhenInstalled } from '../../docs/docLookState';
 import { syncDesignSystem, useDsUpdates } from './dsSync';
 
 /**
