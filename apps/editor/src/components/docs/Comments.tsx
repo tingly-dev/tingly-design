@@ -2,6 +2,7 @@ import { SideResizer } from '../SideResizer';
 import { useState } from 'react';
 import { DOC_REACTIONS, tabFile, type DocComment, type DocThread } from '@dc/core';
 import { AddReaction } from '../icons';
+import { fmtShortDateTime } from '../../format';
 import { delegateToClaude } from '../../fastedit';
 import { addThread, author, dateLocale, deleteThread, ME, react, reactor, reply, setResolved, threadsOf, useComments, useCurrentTab, useDocs } from './docs';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +11,7 @@ function when(at: string): string {
   const t = Date.parse(at);
   if (!Number.isFinite(t)) return '';
   const d = new Date(t);
-  return d.toLocaleString(dateLocale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return fmtShortDateTime(d, dateLocale());
 }
 
 function Composer({ placeholder, onSend, autoFocus, onCancel }: { placeholder: string; onSend: (text: string) => void; autoFocus?: boolean; onCancel?: () => void }) {

@@ -4,6 +4,7 @@ import os, asyncio, subprocess, time, json
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
 from common import checker
+from common import read_text as read
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -12,7 +13,6 @@ DS = os.path.join(REPO, 'projects/tingly-design-system')
 DECK = os.path.join(REPO, 'projects/tingly-design-intro-slides')
 CHROME = os.environ.get('DC_CHROME')
 
-def read(path): return open(path, encoding='utf-8').read()
 def tokens(): return json.loads(read(os.path.join(DS, 'tokens.json')))
 def color(name): return next((t for t in tokens()['color']['tokens'] if t['name'] == name), None)
 def restore():

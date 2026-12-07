@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { fmtShortDateTime } from '../format';
 import { NOTE_SIZES, attr, isShape, sandboxDoc, sceneIdOf, slideIdOf, type FromRuntime, type ToRuntime } from '@dc/core';
 import {
   copySelection,
@@ -331,7 +332,7 @@ function time(iso: string): string {
   const locale = currentLanguage() === 'zh' ? 'zh-CN' : currentLanguage();
   return new Date().toDateString() === d.toDateString()
     ? d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    : d.toLocaleString(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    : fmtShortDateTime(d, locale);
 }
 
 /**

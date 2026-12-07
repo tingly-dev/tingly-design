@@ -5,6 +5,7 @@ Run with `pnpm dev` up: python3 e2e/block_bar.py  (DC_CHROME=/path/to/chrome to 
 import os, asyncio, subprocess, time
 from playwright.async_api import async_playwright, expect
 from common import checker
+from common import read_text as read
 from common import restore_project
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -13,7 +14,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(REPO, 'projects/tingly-design-guide-doc')
 CHROME = os.environ.get('DC_CHROME')
 
-def read(path): return open(path, encoding='utf-8').read()
 def write(path, text): open(path, 'w', encoding='utf-8').write(text)
 def tab(id): return read(os.path.join(DOC, f'tabs/{id}.md'))
 def restore():

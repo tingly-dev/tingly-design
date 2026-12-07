@@ -3,6 +3,7 @@ import os, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
 from common import checker
+from common import read_text
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +43,7 @@ class Component extends DCLogic {
 '''
 CANVAS = {'v': 3, 'title': 'Tweak text', 'boards': {'Main.dc.html': {'x': 0, 'y': 0, 'w': 600, 'h': 300}}, 'order': ['Main.dc.html'], 'notes': {}, 'pages': [], 'launch': {'view': 'canvas'}, 'designSystems': []}
 
-def src(): return open(MAIN, encoding='utf-8').read()
+def src(): return read_text(MAIN)
 
 async def wait_for(pred, timeout=6.0):
     return await _wait_for(pred, timeout)
