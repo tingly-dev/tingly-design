@@ -136,7 +136,7 @@
 | [issue-resolve.md](./issue-resolve.md) | Issue 自动跟进：每 5 小时拉取，团队的直接推进到 draft PR，外部的先评估回复、等维护者放行；阶段记在 issue 评论里 | 已实施；skill 在 `.claude/skills/issue-resolve/` |
 | [refactor-2026-12.md](./refactor-2026-12.md) | 2026-12 重构月的盘点与分批计划：重复类型 / 工具 / 同构组件 / e2e helper、大文件与目录、66 条循环依赖；按低风险高收益排的前 10 项、四批 commit 计划、明确不做和保持现状的理由 | 方案；第 1 批实施中，分批合入 |
 | [performance.md](./performance.md) | 大项目的打开与编辑流畅度：可重复生成的大项目（40 标签页 / 80 页 / 300 画板便签）、`e2e/perf.py` 量什么、基线数字与改动（画板 iframe 分批+按视口挂载、幻灯片缩略图虚拟化、平移走命令式 transform、服务端并行读文件）、防回退阈值，以及缩放、生产构建测量等仍未做的部分 | 已实施；缩放 LOD 是开放问题 |
-| [import-cycles.md](./import-cycles.md) | 导入环的盘点、分类与分批治理：怎么用临时 `no-circular` 量 66 条 warning / 9 个 SCC、a/b/c/d 分类、并行重构已做的叶子（`looks.types.ts`、`pptxShared.ts`、`sandbox/motionTypes.ts`、服务端 `store/*`）与本分支补的叶子（`motionTime`、`Ctx.startEditor`、`headlessSink`、`parseDoc`、`turnsCore`、`fileEvents`、`insert`、`frameBridge`、`presentState`……），以及剩下唯一的 store ⇄ editEngine 环与第 3 批方案 | 已实施（第 1、2 批）；第 3 批是方案 |
+| [import-cycles.md](./import-cycles.md) | 导入环的盘点、分类与分批治理：怎么用 `no-circular` 量 66 条 warning / 9 个 SCC、a/b/c/d 分类、并行重构已做的叶子（`looks.types.ts`、`pptxShared.ts`、`sandbox/motionTypes.ts`、服务端 `store/*`）与本分支补的叶子（`motionTime`、`Ctx.startEditor`、`headlessSink`、`parseDoc`、`turnsCore`、`fileEvents`、`insert`、`frameBridge`、`presentState`……），剩下唯一的 store ⇄ editEngine 环，以及等 store 切片后执行的最后一步清单（文件/import、预计 diff、验证、回滚） | 已实施（第 1、2 批）；最后一步是待执行的清单 |
 
 ## 宿主与 Tingly Box
 

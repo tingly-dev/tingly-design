@@ -91,11 +91,11 @@ editEngine.ts → undoRemove.ts → store.ts
 2. 去掉 `store.ts` 的 `export { … } from './editEngine'`，让约 30 个调用方直接从 `./editEngine` import（机械改动）。
 3. `undoRemove.ts` 仍 import store（`toast`/`useStore`）没有关系：store 不再 import 它。
 
-做完后 store 只 import 状态/选择器/叶子，editEngine 单向 import store，环为 0。若之后仍要拆 `State`/`display`/`toast` 到叶子，是进一步的事情，不是去这条环的必要条件。
+做完后 store 只 import 状态/选择器/叶子，editEngine 单向 import store，环为 0。若之后仍要拆 `State`/`display`/`toast` 到叶子，是进一步的事情，不是去这条环的必要条件。**可执行的逐步清单（文件、import、验证、回滚）见 §8。**
 
 ## 6. 建议
 
-- 把 `no-circular` 加进 `.dependency-cruiser.cjs`（先 `severity: 'warn'`），否则数字会再漂。等第 3 批做完可以升为 `error`。**本次没有改配置**，只是用临时配置盘点。
+- `no-circular` 已经加进 `.dependency-cruiser.cjs`，暂为 `warn`（当前 2 条 warning，`pnpm depcheck` 仍退出 0）。等编辑器 store 切片线程合并后，把它改成 `severity: 'error'` 并要求 0；那时 `pnpm depcheck` 会在任何新环上失败。
 - 新增跨模块功能时，先想“这个 import 是往下还是往旁边”；枢纽（store、actions、Board）只应该拥有入口，纯函数/类型/桥接放到叶子。
 
 ## 7. 验证
@@ -111,3 +111,118 @@ pnpm e2e <受影响的套件>   # 唯一 DC_E2E_OFFSET
 ```
 
 第 2 批之后（并 rebase 到含并行重构的 main 之后）`no-circular` 的完整数字：**2 条 warning、1 个 SCC、0 error**；`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 全绿；e2e `e2e`、`slides`、`present`、`motion`、`versions`、`ds`、`dash`、`docs`、`palette`、`pointer` 全过（`pptx` 的 4 条 CLI 页面导出失败只因为本环境 Chrome 无法启动，浏览器内导出通过）。
+
+## 8. 最后一步的可执行清单（等编辑器 store 切片合并后）
+
+**门**：编辑器 store 切片线程（#83）合并后再开工；它会大量改 `store.ts` 和 `editEngine` 的 import，提前做必然冲突。开工时先重跑下面的盘点命令，函数集合不变，但 import 所在文件和行号可能被切片挪动。
+
+```bash
+# 当前 2 条环
+pnpm depcheck
+# 重新生成“谁从 store 拿引擎函数”的清单（引擎函数集合见下）
+grep -rn "from '.*store'" apps/editor/src --include=*.ts --include=*.tsx \
+  | grep -E "deleteBoard|dropGroup|editCanvas|editElement|editParsed|enqueueResult|inertDocument|isLastGroup|isSaving|newUndoGroup|retypeText|redo|\bundo\b|deleteFile|\bedit\b|editDeck|undoDelegate"
+```
+
+引擎函数集合（`editEngine.ts` 导出，`store.ts` 目前再导出）：
+
+```
+deleteBoard deleteFile dropGroup edit editCanvas editElement editParsed
+enqueueResult inertDocument isLastGroup isSaving newUndoGroup redo
+retypeText undo
++ 搬过去的 editDeck、undoDelegate
+```
+
+### 8.1 改动 A：把两个函数搬进 `editEngine.ts`（先合这个，保持再导出）
+
+- `apps/editor/src/store.ts` 的 `editDeck`（约 291 行）整段搬到 `editEngine.ts`；签名、`DECK_FILE`、`parseDeck`/`stringifyDeck`、`edit(...)` 的调用不变。
+- `store.ts` 的 `undoDelegate`（约 463 行）整段搬到 `editEngine.ts`；它用的 `get()`/`set()`、`edit`、`deleteFile`、`rebaseSwap`、`t` 在 `editEngine.ts` 里都已有。
+- `editEngine.ts`：core import 增加 `parseDeck`、`stringifyDeck`、`type DeckJson`（`rebaseSwap`、`DECK_FILE` 已有）；从 `./store` import 里删掉 `editDeck`（搬完就是本地函数）。
+- `store.ts`：从 core import 删掉 `rebaseSwap`、`stringifyDeck`（搬完后不再用；`parseDeck`/`DECK_FILE` 仍被 `deckOf` 用，保留）；删掉 `import { deleteFile, edit, editParsed } from './editEngine'`（搬完后 store 不再调用引擎）。
+- 暂时**保留** `store.ts` 的 `export { … } from './editEngine'`，让 A 单独可编译、可回滚。
+
+验证 A：`pnpm typecheck && pnpm test && pnpm knip && pnpm depcheck`（此时仍 2 条 warning），`pnpm e2e --smoke`。
+
+### 8.2 改动 B：删掉再导出，调用方直接 import `editEngine`
+
+- 删除 `store.ts` 的 `export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, editParsed, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo } from './editEngine';`。
+- 下表每个文件：把列出的引擎函数从 `.../store` 的 import 里拆出来，改成从对应深度的 `.../editEngine` import；文件里的状态/选择器（`useStore`、`display`、`canvasOf`、`deckOf`、`parsed`、`useDeck`、`isSaving` 以外的 store 字段等）仍从 store import。清单（main `da93812e`；切片后按上面的 grep 重新生成）：
+
+```
+actions.ts                         deleteBoard, deleteFile, edit, editCanvas, editElement, newUndoGroup
+canvasMove.ts                      enqueueResult, inertDocument, newUndoGroup
+components/RunFeed.tsx             undo, undoDelegate
+components/SyncStatus.tsx          isSaving
+components/Transcript.tsx          undo, undoDelegate
+components/canvas/Bars.tsx         editCanvas
+components/canvas/Board.tsx        edit, editElement, retypeText
+components/canvas/FilesPane.tsx    editCanvas
+components/canvas/Item.tsx         editCanvas
+components/canvas/canvasImport.ts  edit, editCanvas
+components/dash/CodePanel.tsx      edit
+components/dash/DashApp.tsx        isSaving
+components/dash/dash.ts            edit, editParsed
+components/docs/DocsApp.tsx        isSaving
+components/docs/docs.ts            deleteFile, edit, editParsed, enqueueResult
+components/ds/ComponentViews.tsx   edit
+components/ds/DsApp.tsx            edit
+components/ds/ds.ts                edit, editParsed
+components/frameMessage.ts         editElement
+components/motion/MotionApp.tsx    isSaving
+components/motion/MotionPanel.tsx  editElement
+components/motion/motion.ts        deleteFile, edit, editElement, editParsed, undo
+components/panel/RightPanel.tsx    editCanvas
+components/panel/layers/LayerTree.tsx       editElement, newUndoGroup
+components/panel/panes/CodeTab.tsx          editElement
+components/panel/props/BoardEmbedProps.tsx  editElement
+components/panel/props/ElementProps.tsx     edit, editElement
+components/panel/props/MultiProps.tsx       editElement, newUndoGroup
+components/panel/props/OtherProps.tsx       deleteBoard, edit
+components/panel/props/PrototypeLinkRow.tsx editElement
+components/panel/theme/dsSync.ts            dropGroup, edit, isLastGroup, newUndoGroup, undo
+components/panel/theme/themeApply.ts        dropGroup, edit, isLastGroup, newUndoGroup, undo
+components/slides/SlideFrame.tsx            editElement
+components/slides/SlidePanel.tsx            editDeck, editElement
+components/slides/SlidesBars.tsx            editDeck
+components/slides/exportDeck.tsx            inertDocument
+components/slides/layouts.ts                deleteFile, dropGroup, edit, editDeck, editElement, newUndoGroup
+components/slides/pptxAppend.ts             editDeck
+components/slides/slides.ts                 deleteFile, edit, editDeck, editElement, newUndoGroup
+expand.ts                          edit, editElement
+fastedit.ts                        enqueueResult, newUndoGroup
+insert.ts                          editElement
+layerFlags.ts                      editCanvas, editElement
+linkedPages.ts                     editElement
+pageClipboard.ts                   edit, editCanvas, editDeck
+selection.ts                       editElement
+selectionCommands.ts               newUndoGroup
+shortcuts.ts                       redo, undo
+```
+
+（`editEngine.ts` 自己不再从 store 拿 `editDeck`；它不在上表。）
+
+### 8.3 预计 diff
+
+- `store.ts`：约 −35 行（两个函数 + 再导出 + 不再用的 import）。
+- `editEngine.ts`：约 +35 行（两个函数 + 三个 core 符号）。
+- 49 个文件：多数只把一行 import 拆成两行，无逻辑改动。
+- 无运行时逻辑变化、无文件格式变化、无 UI 变化；不需要截图。
+
+### 8.4 验证
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm knip
+pnpm depcheck          # 期望：0 warnings, 0 errors
+pnpm e2e --smoke       # e2e, slides, present, slide_layouts, ds, dash, docs, motion, run_feed
+pnpm e2e slides docs dash ds motion pointer palette versions   # 受编辑/撤销/放映影响的套件
+```
+
+然后按要求把 `.dependency-cruiser.cjs` 的 `no-circular` 从 `warn` 改成 `error`，再跑一次 `pnpm depcheck` 确认 0；若还有环，用 `-T json` 把 `cycle` 打出来定位（不要排除路径）。
+
+### 8.5 回滚
+
+- A、B（以及“warn→error”）各自一个 commit；任一步出问题 `git revert <commit>` 即可。改动是纯 import/搬家，没有数据迁移、没有缓存或格式需要清理。
+- 回滚 A 时把两个函数搬回 `store.ts` 并恢复 `rebaseSwap`/`stringifyDeck` 的 import；回滚 B 时恢复 `store.ts` 的再导出，把调用方 import 改回 store（机械反向，上表可当清单）。
+
