@@ -1,6 +1,6 @@
 import { Trans, useTranslation } from 'react-i18next';
-import { useStore } from '../../store';
-import { runJQuery } from '../../fastedit';
+import { useStore } from '../../../store';
+import { runJQuery } from '../../../fastedit';
 
 /**
  * jQuery typed by hand: the same execution and write-back path the fast

@@ -21,7 +21,7 @@ import { BuildRow, DeckProps, SlideProps } from '../slides/SlidePanel';
 import { DsInstall } from './theme/DsInstall';
 import { ThemeTab } from './theme/ThemeTab';
 import { ReviewPane } from './panes/ReviewPane';
-import { JQueryBox } from './JQueryBox';
+import { JQueryBox } from './panes/JQueryBox';
 import { TemplateValues, TweaksTab } from './TemplateValues';
 import { AnimRow, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
 
