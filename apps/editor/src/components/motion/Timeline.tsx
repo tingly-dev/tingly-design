@@ -361,6 +361,7 @@ export function Timeline(p: {
                 axis="horizontal"
                 onAdd={() => afterAdd(addScene(menu.id))}
                 onDuplicate={() => afterAdd(duplicateScene(menu.id))}
+                duplicateLabel={t('motion.stage.duplicateScene')}
                 onEarlier={motion.order[0] === menu.id ? null : () => moveScene(menu.id, -1)}
                 onLater={motion.order.at(-1) === menu.id ? null : () => moveScene(menu.id, 1)}
                 extra={

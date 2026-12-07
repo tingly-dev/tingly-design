@@ -114,6 +114,7 @@ function Thumb({
             close={() => setMenu(null)}
             onAdd={() => onPickNew(id)}
             onDuplicate={() => duplicateSlide(id)}
+            duplicateLabel={t('slides.strip.menu.duplicateSlide')}
             onEarlier={index > 0 ? () => shiftSlide(id, -1) : null}
             onLater={last ? null : () => shiftSlide(id, 1)}
             extra={

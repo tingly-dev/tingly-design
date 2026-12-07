@@ -18,6 +18,7 @@ export function ItemMenuItems({
   onAdd,
   adds,
   onDuplicate,
+  duplicateLabel,
   onEarlier,
   onLater,
   extra,
@@ -31,6 +32,8 @@ export function ItemMenuItems({
   /** more ways to add, right after "add" (a subtab) */
   adds?: ReactNode;
   onDuplicate?: () => void;
+  /** what "duplicate" names, when the menu also copies a page elsewhere (slides, scenes) */
+  duplicateLabel?: string;
   onEarlier?: Verb;
   onLater?: Verb;
   /** entries only this kind has (skip a slide, start a section) */
@@ -46,7 +49,7 @@ export function ItemMenuItems({
     <>
       {onAdd && <MenuItem label={t('common.item.addAfter')} onSelect={run(onAdd)} />}
       {adds}
-      {onDuplicate && <MenuItem label={t('common.item.duplicate')} onSelect={run(onDuplicate)} />}
+      {onDuplicate && <MenuItem label={duplicateLabel ?? t('common.item.duplicate')} onSelect={run(onDuplicate)} />}
       {move(t(v ? 'common.item.moveUp' : 'common.item.moveEarlier'), onEarlier)}
       {move(t(v ? 'common.item.moveDown' : 'common.item.moveLater'), onLater)}
       {extra}

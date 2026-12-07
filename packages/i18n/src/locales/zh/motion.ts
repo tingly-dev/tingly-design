@@ -109,6 +109,7 @@ export default {
     sceneAdd: '+ 场景',
     sceneAddHint: '在播放头所在场景之后添加一个场景',
     sceneMenu: '场景',
+    duplicateScene: '复制场景',
     scenes: '场景',
     noIssues: '没有发现问题。',
     laneTracks: '{{name}} 的关键帧轨道',
