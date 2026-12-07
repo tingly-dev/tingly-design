@@ -1050,7 +1050,7 @@
   box-shadow: 0 0 0 1px var(--line);
 }
 
-.lp-empty {
+.lp-preview-empty {
   pointer-events: none;
   padding: 40px 0;
   color: var(--muted);

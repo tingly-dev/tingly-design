@@ -97,6 +97,7 @@
   color: var(--muted);
 }
 
+.srow:hover,
 .srow.on {
   background: var(--hover);
 }

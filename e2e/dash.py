@@ -38,15 +38,15 @@ async def main():
         # --- the page and its data ----------------------------------------------------
         await pg.goto(BASE + '/?p=tingly-box-usage-dashboard')
         # a source opened before the page's first report (this once looped forever)
-        await pg.locator('.srow').first.click()
+        await pg.locator('.srcrow').first.click()
         await expect(pg.locator('.sview h2')).to_be_visible()
         await pg.locator('.sview button', has_text='所有来源').click()
         await expect(fr.locator('#providerBody tr')).to_have_count(5)
         await expect(fr.locator('#kpis .v').first).to_have_text('359,161')
         check('a query, a CSV and a JSON file all load', await fr.locator('#memberBody tr').count() == 10 and await fr.locator('#goalChart rect').count() == 4)
-        await expect(pg.locator('.srow')).to_have_count(8)
+        await expect(pg.locator('.srcrow')).to_have_count(8)
         check('every marked number agrees with its data', await pg.locator('.sproblems').count() == 0, await pg.locator('.dashside').inner_text())
-        check('a dataset only a calc reads is not "unused"', await pg.locator('.srow .tag').count() == 0)
+        check('a dataset only a calc reads is not "unused"', await pg.locator('.srcrow .tag').count() == 0)
         check('the frame is sandboxed without same-origin', await pg.locator('.dashframe').get_attribute('sandbox') == 'allow-scripts')
         check('d3 and the theme tokens are there', await fr.locator('#dailyChart svg rect').count() > 90)
         await pg.screenshot(path=OUT + 'dash-page.png')
@@ -76,7 +76,7 @@ async def main():
         await pg.locator('.sview button', has_text='所有来源').click()
 
         # --- a query edited, tested and saved --------------------------------------------------
-        await pg.locator('.srow', has_text='Usage by provider and month').click()
+        await pg.locator('.srcrow', has_text='Usage by provider and month').click()
         await pg.locator('.sview button', has_text='编辑查询').click()
         sql = pg.locator('textarea[aria-label="参数 sql"]')
         await sql.fill('DELETE FROM providers')
@@ -100,9 +100,9 @@ async def main():
         check('pausing keeps the rows as a file and the query as request', ok and d.get('request', {}).get('tool') == 'query' and len(json.loads(read(os.path.join(DASH, 'data/by_provider.json')))['rows']) == 15, json.dumps(d)[:300])
         await expect(pg.locator('.sview summary', has_text='查询（不自动刷新）')).to_be_visible()
         await pg.locator('.sview button', has_text='所有来源').click()
-        await expect(pg.locator('.srow', has_text='Usage by provider and month').locator('.tag')).to_have_text('不自动刷新')
+        await expect(pg.locator('.srcrow', has_text='Usage by provider and month').locator('.tag')).to_have_text('不自动刷新')
         await expect(fr.locator('#providerBody tr')).to_have_count(5)
-        await pg.locator('.srow', has_text='Usage by provider and month').click()
+        await pg.locator('.srcrow', has_text='Usage by provider and month').click()
         await pg.locator('.sview button', has_text='恢复实时查询').click()
         ok = await wait_for(lambda: dataset('by_provider')['source']['kind'] == 'query' and 'request' not in dataset('by_provider'))
         check('resuming makes it live again', ok)
@@ -200,7 +200,7 @@ async def main():
         await pg.locator('[role=dialog] button[type="submit"]').click()
         await expect(pg.locator('.dashtitle')).to_have_text('zz-dash')
         await expect(fr.locator('h1')).to_have_text('zz-dash')
-        check('a new dashboard starts with a page and no data', os.path.exists(os.path.join(REPO, 'projects/zz-dash/dash.json')) and await pg.locator('.srow').count() == 0)
+        check('a new dashboard starts with a page and no data', os.path.exists(os.path.join(REPO, 'projects/zz-dash/dash.json')) and await pg.locator('.srcrow').count() == 0)
 
         # --- what the page drew wrong: NaN, an empty chart, labels over each other or cut off ---------------
         zz = os.path.join(REPO, 'projects/zz-dash')
