@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–5 批已实施；`server/store.ts` 已拆出 paths / state / refs 三个子模块，store 拆分暂停，大件拆分方案见 §14**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–6 批已实施；`server/store.ts` 已拆出 paths / state / refs / samples / dsAssets，create 与 files 暂停；大件拆分方案见 §14**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -333,3 +333,23 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 
 
+
+## 15. 第 6 批结果
+
+| Commit | 内容 | 规模 |
+|---|---|---|
+| `refactor(server): move samples and the project list into store/samples` | `seedSamples`、`renameSamples`、`.groups.json` 的读写、`listProjects` 及 `groupsWrite` 单例收进 `store/samples.ts`；`store.ts` 只 re-export | +184 / −173 |
+| `refactor(server): move design-system assets into store/dsAssets` | `lookDescription`、`lookReadme`、`listAssets`、`removeAsset` 收进 `store/dsAssets.ts` | +62 / −47 |
+| `refactor(editor): one short date-time formatter for comments and the journal` | `format.ts` 增 `fmtShortDateTime`，替换文档评论与日志行两处相同的 `{month, day, hour, minute}` 格式 | +9 / −2 |
+| `refactor(e2e): use the shared reader where a suite redefined it` | 4 个套件改为 `common.read_text`；2 个 `src()` 改用同一读取函数 | 6 文件 +8 / −6 |
+| `docs: describe the server store modules in CLAUDE.md` | `CLAUDE.md` 写明 `store.ts` 门面与五个子模块、`entryRel`/`entryType` 的新位置 | +2 / −2 |
+
+`store.ts` 从 427 行降到 **378 行**（`samples.ts` 179、`dsAssets.ts` 59）。
+
+**为什么 `regenTokensCss` 没进 `dsAssets.ts`**：它调用 `readOne` / `writeAtomic`，这两个函数仍与 `withLock` / `ownWrites` / 版本快照同属读写核心。把它们搬出会要么形成 `store.ts ↔ store/dsAssets.ts` 环，要么必须先拆 `files.ts`（本轮明确不做）。因此生成 tokens.css / README 附录的两个函数留在 `store.ts`，等读写核心单独确认后再搬。
+
+验证（`DC_E2E_OFFSET=6417`）：
+
+- samples：typecheck/test/knip/depcheck 通过，`no-circular` 65 条 / 0 error（无新环），`folders` 58/58、`launcher` 121/121；
+- dsAssets：同上，`no-circular` 65 / 0，`ds` 41/41、`archive` 28/28、`folders` 58/58、`launcher` 121/121；
+- 小项：`block_bar` 13/13、`dash` 34/34、`ds` 41/41、`docs` 65/65、`expand` 34/34、`tweak_text` 22/22。
