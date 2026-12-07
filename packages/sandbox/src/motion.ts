@@ -9,7 +9,7 @@
 import { resolveSrc, urlsAgainst } from './urls';
 import { attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDc, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow } from '@dc/core';
 import { animateScene, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
-import type { CoverSource, ExportOutcome, ExportRequest } from './motionExport';
+import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
 import type { AudioClip } from '@dc/export';
 
 export interface MountOptions {
@@ -37,27 +37,6 @@ const SCRIPT_DIR = (() => {
   }
 })();
 
-export interface MotionStage {
-  width: number;
-  height: number;
-  fps: number;
-  /** Milliseconds of video, after speed. */
-  duration: number;
-  /** Playback rate over the authored timing. `scenes` stay in authored time. */
-  speed: number;
-  scenes: SceneWindow[];
-  issues: { scene: string; message: string; level: string }[];
-  /** shader layers that could not draw (code: no-webgl2, shader, draw), as they report in */
-  effectErrors: { scene: string; code: string; detail: string }[];
-  /**
-   * `ms` is video time; the authored time shown is `ms × speed`. Resolves once the new time is painted,
-   * or, with `painted: false`, once the styles hold it (enough for a copy of the DOM, a vsync or two sooner).
-   */
-  seek(ms: number, o?: { painted?: boolean }): Promise<void>;
-  play(from?: number, onTime?: (ms: number) => void): void;
-  pause(): void;
-  destroy(): void;
-}
 
 interface Embed {
   frame: HTMLIFrameElement;
