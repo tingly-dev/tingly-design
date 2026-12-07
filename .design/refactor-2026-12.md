@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–4 批已实施；`server/store.ts` 已拆出 paths / state / refs 三个子模块，本阶段暂停（§11）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–5 批已实施；`server/store.ts` 已拆出 paths / state / refs 三个子模块，store 拆分暂停，大件拆分方案见 §14**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -289,6 +289,47 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | `refactor(editor): group element property forms under panel/props` | `ElementProps.tsx`、`MultiProps.tsx`、`OtherProps.tsx`、`BoardEmbedProps.tsx`、`PrototypeLinkRow.tsx`、`TemplateValues.tsx` | `panel/props/` |
 
 根目录剩 `RightPanel.tsx`（门面）、`fields.tsx` / `SizeRows.tsx`（各面板共用字段）、`LockNotice.tsx`。全部是 `git mv` + 相对 import 重写，没有改函数、DOM、类名或文案；每步 `pnpm typecheck` + `pnpm test` 通过。整批另跑 `e2e` 47/47、`slides` 25/25、`ds` 41/41、`docs` 65/65、`fast_motion` 7/7。
+
+## 14. 第 5 批结果与后续大件方案
+
+### 第 5 批（已实施）
+
+| Commit | 内容 | 规模 |
+|---|---|---|
+| `refactor(core): one list of project kinds` | `PROJECT_KINDS` 成为唯一的六种类型列表（`ProjectKind` 由它推导）；`apps/server/src/app.ts`、`core/linkedPage.ts` 与 `core/test/palette.test.ts` 改用它 | +10 / −11 |
+| `refactor(editor): one formatter for the dates versions and linked pages show` | `format.ts` 增 `fmtDateTime` / `fmtDate`，替换版本历史两处与关联页面两处逐字相同的 `toLocale*`；其余日期语义不同，保持原样 | +18 / −6 |
+| `refactor(editor): share the new-project name field between the convert dialogs` | `ProjectNameField` 收 Send to… 与 Convert to Motion… 相同的“projects/<name>”输入、`aria-label` 与名字校验提示；DOM 与类名逐字不变 | +29 / −38 |
+| `docs(design): point panel references at their new folders` | 第 4 批移动后遗留的 `.design/` 路径与一处代码注释改到 `panel/layers`、`panel/theme`、`panel/panes`、`panel/props` | 9 文件，各 1 行 |
+
+验证（`DC_E2E_OFFSET=6417`）：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` 仍 65 条（0 error，无新环）；e2e `templates` 29/29、`palette` 34/34、`versions` 61/61、`slide_to_motion` 26/26、`cross_kind_pages` 45/45、`embed` 30/30。`launcher` 在整组连跑时一次在“切换项目”的等待上超时（116 项检查全部通过后），单独重跑 121/121 通过，判为加载抖动；没有改动断言。
+
+### `sandbox/runtime.tsx`（1819 行）的拆分方案（只方案，不动代码）
+
+它是画板 / 幻灯片 / 动效运行时的一个 IIFE，顶部持有 `current`、`drag`、`resize`、`review`、`pointers` 等可变状态，事件监听、DOM 查询和消息处理都在同一作用域。不能按“一个函数一个文件”拆；按“纯函数 → 有注入的渲染 → 有注入的行为”三步走：
+
+| 步 | 新模块 | 内容 | 风险 |
+|---|---|---|---|
+| 1 | `runtime/geometry.ts` | `rectOf`、`outSet` / `moveSets` / `placeSets` / `alignSets` / `distributeSets`、`marqueeHits`、`box`、`handleSpots` / `spotAt` 等不写共享状态的几何与 `StyleSet` 计算；只接收参数 | 低；纯计算，可用现有 `fast` / `motion` e2e 覆盖 |
+| 2 | `runtime/overlay.ts` | `drawPins`、`drawBoxes`、`linkBadge`、`drawPointers`；把 `current` / 指针列表作为参数传入，模块不持有副本 | 中低；DOM 字符串生成必须逐字不变，`pointer` / `review` e2e 覆盖 |
+| 3 | `runtime/text.ts` | `textUnder`、`beginText`、`commitText`、`editableTids`；`post` 与选中状态由调用方注入 | 中；文本编辑的焦点与撤销时序，`tweak_text` / `docs` e2e 覆盖 |
+| 4 | `runtime/export.ts` | `exportPng`、`snapshot`、`exportError`；挂载点与 `current` 作为参数 | 中低；`export_image` e2e 覆盖 |
+| 5（可选） | `runtime/messages.ts` | `onMessage` 的路由；只有在各 handler 已按第 1–4 步拆出、以注入方式接线后才做 | 高；消息顺序与未识别消息的忽略行为，`e2e` / `slides` / `motion` 全跑 |
+
+规则：共享状态只留在 IIFE 一处，不建第二个副本；事件监听与初始化顺序保持在入口；每步都跑 `pnpm --filter @dc/sandbox build` 与对应套件。第 5 步可以不做，前四步已能把文件降到约 1200 行。
+
+### `docs/DocEditor.tsx`（874 行）的拆分方案（只方案，不动代码）
+
+文件由“工具栏控件 + 图片节点视图 + `/` 菜单 + 文本工具 + 主组件”组成，彼此通过 `Editor` 与少量 store 读取连接：
+
+| 步 | 新模块 | 内容 | 风险 |
+|---|---|---|---|
+| 1 | `docs/docText.ts` | `blockRange`、`sliceMarkdown`、`revealInEditor`、`fence`、`imageSrc`；纯 ProseMirror / 字符串函数 | 低 |
+| 2 | `docs/FormatControls.tsx` | `OpenLink`、`TextColorPicker` 两个工具栏控件；DOM 与 i18n key 不变 | 低 |
+| 3 | `docs/imageNode.tsx` | `pickImage`、`ProjectImage`、`imageNodeView`、`EditorWithImageControls`；上传与图片地址仍经现有 `upload` / `imageSrc` | 中；ProseMirror 节点视图注册顺序与 `.docfig` DOM，`docs` / `gif` e2e |
+| 4 | `docs/SlashMenu.tsx` | `BlockKey` / `SlashItem` / `SlashAt`、`SlashMenu`、`SPARKS`、`matches` 与 `choose` 的纯部分；`choose` 的插入动作由主组件回调传入 | 中；`/` 菜单键盘与插入结果，`docs` e2e |
+| 5（可选） | `docs/useDocTab.ts` | 主组件里的 tab 状态、保存、选中同步收成一个 hook | 中低；只在需要时做 |
+
+优先级：1、2 可先做，3、4 需要 docs e2e 详细回归；每一步一个 commit，DOM / 类名 / 文案不变。
 
 
 

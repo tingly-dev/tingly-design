@@ -6,6 +6,7 @@ import { toast, useStore } from '../store';
 import { open } from './launcher/recent';
 import { Dialog } from './Dialog';
 import { MenuItem } from './Menu';
+import { ProjectNameField } from './ProjectNameField';
 import { Spinner } from './icons';
 
 type Target = 'slides' | 'motion' | 'design';
@@ -95,25 +96,7 @@ function SendToForm({ page, to, project, onClose }: { page: string; to: Target; 
   return (
     <Dialog label={t('crossKind.dialogTitle')} onClose={onClose} onSubmit={() => void submit()} closable={!busy}>
       <p className="kblurb">{t('crossKind.intro')}</p>
-      <div className="loc">
-        <div className="loc-row">
-          <span className="loc-label">{t('crossKind.nameLabel')}</span>
-          <span className="folder">
-            <span className="pre">projects/</span>
-            <input
-              className="input"
-              aria-label={t('crossKind.nameLabel')}
-              value={name}
-              disabled={busy}
-              spellCheck={false}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </span>
-        </div>
-      </div>
-      <div className={`problem${!valid && name.trim() ? ' on' : ''}`} role="alert">
-        {!valid && name.trim() ? t('launcher.new.folderInvalid') : ''}
-      </div>
+      <ProjectNameField label={t('crossKind.nameLabel')} value={name} onChange={setName} disabled={busy} invalid={!valid && !!name.trim()} />
       <footer>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>
           {t('common.cancel')}

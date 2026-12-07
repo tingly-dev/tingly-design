@@ -117,6 +117,6 @@ tid 不重复：目标文件在插入后重新解析，tid 按新的文档顺序
 
 - core：`packages/core/src/elementMove.ts`（`moveElementsAcross`、`movedElementHtml`、`insertElements`、`elementMoveHtml`；临时标记找 tid、写绝对定位、目标根 static 时加相对定位），`protocol.ts` 的 `elDrag` / `measureRoot` / `rootRect`。
 - sandbox：`packages/sandbox/src/runtime.tsx`（pointer capture、离开视口后的 `elDrag`、`measureRoot`）。
-- 编辑器：`components/canvas/Board.tsx`（消息与 `measureRoot` 请求）、`canvasMove.ts`（影子、目标高亮、落点换算、撤销组、菜单入口）、`components/canvas/Canvas.tsx`（画影子）、`components/panel/LayerTree.tsx`（行拖动、插入线、自动展开、多选集合、文档缓存）、`components/Overlays.tsx`（“Move to artboard…”）。
+- 编辑器：`components/canvas/Board.tsx`（消息与 `measureRoot` 请求）、`canvasMove.ts`（影子、目标高亮、落点换算、撤销组、菜单入口）、`components/canvas/Canvas.tsx`（画影子）、`components/panel/layers/LayerTree.tsx`（行拖动、插入线、自动展开、多选集合、文档缓存）、`components/Overlays.tsx`（“Move to artboard…”）。
 - 文案：`packages/i18n/src/locales/{en,zh}/canvas.ts`、`panel.ts`、`common.ts` 的快捷键一行。
 - e2e：`e2e/element_move.py`。

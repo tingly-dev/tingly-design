@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMANDS, commandsFor, matchCommands, type CommandRow } from '../src';
+import { COMMANDS, PROJECT_KINDS, commandsFor, matchCommands, type CommandRow } from '../src';
 
 /** The registry's ids as the dialog hands them to `commandsFor`; before the titles are localized. */
 const byId = (id: string) => id;
@@ -19,7 +19,7 @@ describe('commandsFor', () => {
   });
 
   it('keeps the commands every kind has enabled everywhere', () => {
-    for (const kind of ['design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'] as const) {
+    for (const kind of PROJECT_KINDS) {
       const rows = commandsFor(kind, byId);
       for (const id of ['view.chat', 'export.project', 'project.switch', 'app.settings', 'app.shortcuts']) {
         expect(rows.find((r) => r.id === id), `${id} in ${kind}`).toMatchObject({ enabled: true });

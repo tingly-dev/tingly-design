@@ -3,6 +3,7 @@ import { parseDashBundle, type DcElement, type LinkMode } from '@dc/core';
 import { Linked } from '../../icons';
 import { Segmented } from '../../Segmented';
 import { display, useStore } from '../../../store';
+import { fmtDate } from '../../../format';
 import { originalUrl, showLinkedAs, unlinkLinkedPage, updateLinkedPage, useLinkedRecords, useLinks } from '../../../linkedPages';
 
 /**
@@ -25,11 +26,11 @@ export function LinkedPanel({ path, compact = false, show }: { path: string; com
   const state = check?.state;
   const project = check?.title ?? rec.from.replace(/^projects\//, '');
   const page = check?.page ?? rec.page.replace(/\.dc\.html$/, '');
-  const when = rec.copiedAt ? new Date(rec.copiedAt).toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  const when = rec.copiedAt ? fmtDate(rec.copiedAt, i18n.language) : '';
   const canUpdate = state === 'changed' || state === 'current';
   const shown: LinkMode = show?.el.tag === 'x-embed' ? 'live' : 'image';
   const canSwitch = !!show && rec.mode === 'live' && !!rec.poster;
-  const frozenAt = bundle?.frozenAt ? new Date(bundle.frozenAt).toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  const frozenAt = bundle?.frozenAt ? fmtDate(bundle.frozenAt, i18n.language) : '';
   const failed = bundle?.failed ? Object.keys(bundle.failed).length : 0;
   const words = state ? t(`linked.panel.state.${state === 'missing' && check?.page === undefined && check?.project ? 'pageGone' : state}`) : checking ? t('linked.panel.checking') : '';
   return (

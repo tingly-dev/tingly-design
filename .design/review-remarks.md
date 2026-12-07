@@ -76,7 +76,7 @@
 | 运行时：`review` 消息、画针脚、批阅中关掉拖动 / 缩放 / 双击 / 右键 | `packages/core/src/protocol.ts`、`packages/sandbox/src/runtime.tsx` |
 | 状态与本机保存 | `apps/editor/src/store/review.ts`（`remarks`、`remarkFocus`），`store.ts` 打开项目时读 |
 | 动作：点击、改字、删除（可撤销）、发送；每个文件的针脚 | `apps/editor/src/review.ts`（`clickRemark`、`sendRemarks`、`usePins`） |
-| 面板 | `components/panel/ReviewPane.tsx`、`styles/review.css`；`RightPanel` 按 `pane` 选批阅或属性 |
+| 面板 | `components/panel/panes/ReviewPane.tsx`、`styles/review.css`；`RightPanel` 按 `pane` 选批阅或属性 |
 | 画布和幻灯片 / 动效的接线 | `components/canvas/Board.tsx`、`components/slides/SlideFrame.tsx`（动效场景走同一个）：批阅中 `select` 变成 `clickRemark`，并把针脚发给运行时 |
 | 文字（中英） | `@dc/i18n` 的 `review` 区域 |
 | 测试 | `e2e/review.py`（用假的 `claude` 看收到的请求）；矩阵 `.design/project-kinds.md` 的"批阅"行 |
