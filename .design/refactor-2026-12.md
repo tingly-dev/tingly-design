@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–6 批已实施；`server/store.ts` 已拆出 paths / state / refs / samples / dsAssets，create 与 files 暂停；大件拆分方案见 §14**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–7 批已实施；`server/store.ts` 已拆出 paths / state / refs / samples / dsAssets；create 因依赖读写核心未拆，files 方案已写（§16）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -406,3 +406,21 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 - 每步：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`，临时 `no-circular` 配置确认无新环；再跑上表 e2e。
 - 失败回滚路径已有覆盖：`e2e/templates.py` 用坏模板 `zz-tpl-bad` 与类型不匹配 `zz-tpl-mismatch` 检查“不留下半个项目”；拆 `create.ts` 时必须保持该套件通过。
 - 单 commit `git revert` 即回到上一步；不夹带行为修改或重命名公共导出。
+
+## 17. 第 7 批结果
+
+| Commit | 内容 | 规模 |
+|---|---|---|
+| `refactor(server): one folder-name rule for projects` | `isProjectName` 改用 core 的 `FOLDER_NAME_RE`，不再复制正则 | +2 / −1 |
+| `refactor(e2e): use the shared project reader in two suites` | `files` / `layers` 的 `read` 改用 `common.read_project` | 2 文件各 1 行 |
+| `refactor(e2e): one screenshot helper for the suites that write both places` | `e2e/common.py` 增 `capture(pg, path, shots, shots_name)`；`folders` / `git` / `folder_groups` / `nested` 的本地 `shot` 改用它 | 5 文件 +16 / −8 |
+| `docs(design): add the files.ts plan and the create.ts dependency note` | §16 记录 create 的阻塞、两个可选顺序与 files 的切口 / 锁 / 迁移 / 验证 / 回滚 | +53 |
+
+`store/create.ts` 未拆：三个函数（连同 `STARTER`）依赖 `writeAtomic` 与 `regenTokensCss` 所需的 `readOne`，二者仍在 `store.ts`；直接搬会形成 `store.ts ↔ store/create.ts` 环。先把 `readOne` / `writeAtomic` 搬出去正是 `files.ts`，本轮按约定只写方案。选项与推荐见 §16。
+
+验证：
+
+- `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 全部通过；
+- `no-circular`：65 warning / 0 error（473 模块，无新环）；
+- e2e：`files` 13/13、`layers` 38/38、`folders` 58/58、`git` 43/43、`folder_groups` 67/67、`nested` 25/25；
+- 本机宿主一度 `EMFILE`（其他线程的 watcher 占满 inotify），dev server 起不来；用 `CHOKIDAR_USEPOLLING=true` 重跑后全部通过，未改断言。
