@@ -1,6 +1,6 @@
 # 编辑器的状态：把一个大 store 按"谁用它"分成几片
 
-状态：**实施中**（方案已确认；底座的请求 / 对话切片与编辑引擎已实施；下一阶段五步表见 §5，第 1 步 UI 面板、第 2 步类型舞台状态、第 3 步（3a / 3b / 3c）已完成）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
+状态：**实施中**（方案已确认；底座的请求 / 对话切片与编辑引擎已实施；下一阶段五步表见 §5，第 1 步 UI 面板、第 2 步类型舞台状态、第 3 步（3a / 3b / 3c）、第 4 步选择与编辑状态已完成；第 5 步待确认）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
 
 ## 1. 问题
 
@@ -79,7 +79,7 @@
 | **1（已实施）** | `store/ui.ts`：`aiSettingsOpen`、`journalOpen`、`shortcutsOpen`、`searchOpen`、`send`、`versionsOpen` 六个面板 / 对话框字段，`UiState` 与 `uiInitial()`；`State` 继承它，`store.ts` 展开初始值。打开项目时的重置仍留在原处，时机不变 | `store.ts` → `store/ui.ts`；切片不 import 任何模块 | **低**：纯类型 / 初始值，不碰编辑、保存、请求时序 | `chat_panel`、`search`、`versions`、`cross_kind_pages`；另按清单跑 `pointer`、`review`、`follow_up`、`fast` | +31 / −15 |
 | **2（已实施）** | `components/slides/state.ts` 收 `slide`、`layout`、`present` 与 `Present` 类型（41 行）；`components/motion/state.ts` 收 `motionView` 与 `MotionView`（25 行）；字段类型、初始值由切片给出，`openProject` 的重置仍逐字留在原处 | `store.ts` → 两个 kind 的 state 文件；kind state 不 import store，只声明类型与初始值 | 低–中：重置与 `openProject` 的先后不能变 | `slides`、`present`、`motion`、`slide_to_motion`、`versions` | +66 / −32 |
 | **3（拆成 3a/3b/3c）** | 项目 / 文件与事件：3a `openProject`、3b `onEvent` 与订阅、3c `assetRev` 与其余资源状态（均已实施）。`ProjectCtx` 注入 `get` / `set` / `update` / `toast` / 选择器 / 事件依赖，切片只 import `@dc/core` 与 `../api` | `store.ts` → `store/project.ts` → core / api；切片不 import 任何会回到 store 的模块 | 中–高：加载、订阅、重置与事件合并都在这里 | 3a `launcher`、`files`、`versions`、`chat_panel`、`pointer`、`fast`；3b/3c 见下表 | +72 / −24（3a） |
-| 4 | 选择与编辑 UI 状态：`store/selection.ts` 收 `Sel` / `Selection` / `sameSel` / `selKey` / `MoveDrag` / `Tool`、`selection` / `selected` / `tool` / `mode` / `inspect` / `lastScale` 与把单选收敛成集合的订阅；编辑引擎已在 `editEngine.ts`，不再动 | `store.ts` → `store/selection.ts`；`selection.ts` 只 import 类型与 `useStore` 的订阅 context | 中：选择时序、多选主成员与图层树同步；一步一个 commit | `e2e`、`slides`、`motion`、`layers`、`fast_motion`、`canvas_scale`、`review` | +170 / −150 |
+| **4（已实施）** | `store/selection.ts`（103 行）收 `Sel` / `Selection` / `sameSel` / `selKey` / `MoveDrag` / `Tool`、`SelectionState` / `selectionInitial()`（`selection` / `selected` / `tool` / `mode` / `inspect` / `lastScale`）与 `watchSelection(ctx)`；编辑引擎已在 `editEngine.ts`，不再动 | `store.ts` → `store/selection.ts`；切片只 import core 的 `Mode` / `Inspect`，get / set / subscribe 由 `SelectionCtx` 注入 | 中：选择时序、多选主成员与图层树同步；订阅触发次数不变 | `e2e`、`slides`、`motion`、`layers`、`fast_motion`、`canvas_scale`、`review` | +103 / −86 |
 | 5 | 请求与对话余项 + 门面归位：`store/request.ts` 收 `recordChange` / `forgetChange` / `dismissFollowUp` / `setBarCollapsed` / `toggleChat` / `openPane` / `togglePane`、fast 结束并入轮次的订阅、`endTurn` / `undoDelegate`；随后把 `store.ts` 挪成 `store/index.ts`，消除同名文件与目录的歧义 | `store.ts` → `store/request.ts` → `agent` / `editEngine` / `panes` / `local`；`store/index.ts` re-export 全部切片 | 中：请求栏折叠、follow-up、轮次与撤销的时序 | `chat_panel`、`follow_up`、`fast`、`delegate`、`chat_interject`、`side_resize`、`versions` | +200 / −200 |
 
 每一步一个小 PR，行为不变；验证是 typecheck、test、knip、depcheck、`no-circular`（不新增环，当前 64 条 / 0 error），再跑该行的 e2e。任何选择 / 保存 / 请求异常立即回退该步。
@@ -115,6 +115,10 @@
 **3b 已实施**：`store/events.ts`（103 行）收 `handleEvent(e, ctx)`；`store.ts` 在原位置保留 `eventCtx` 适配对象与一行的 `onEvent`，`project.ts` 的订阅仍拿同一个 `onEvent`。分支顺序、`before` / `after` 记账、完成后的 `endTurn` / `turnOfDelegate`、`setFastDone` 与 toast 条件、`creditedRun` 都逐字保留；`#610` 已换成的 `emitAssetsChanged()` / `emitDataChanged()` 继续通过 `EventCtx` 调用，没有恢复动态 import。`EventState` / `EventDelegate` 是结构性类型，State 直接满足，没有复制运行时状态。`store.ts` 517 → **475 行**。
 
 验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` **2 条 / 0 error**（504 模块，仍只有 `editEngine ↔ store`，本切片无新增）；e2e `pointer` 38/38、`files` 13/13、`chat_panel` 89/89、`chat_interject` 24/24、`follow_up` 15/15、`fast` 6/6、`delegate` 3/3（real，启动本线程端口的 dev server 后跑通真实 `claude`）、`versions` 61/61。
+
+**第 4 步已实施**：`store/selection.ts`（103 行）收选择相关的类型、`SelectionState` / `selectionInitial()` 与 `watchSelection(ctx)`；`store.ts` 保留同名类型与 `sameSel` / `selKey` 的 re-export，73 个调用方的 import 路径不变。`SelectionCtx` 注入 `get` / `set` / `subscribe`，订阅的包装只转发 zustand 的 `(s, prev)`，因此触发次数与原来相同；空选择清空集合、单选收敛成集合的两条规则逐字照搬。`editEngine` 未动。`store.ts` 475 → **401 行**。
+
+验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` **2 条 / 0 error**（505 模块，仍只有 `editEngine ↔ store`，无新增）；e2e `e2e` 47/47、`slides` 25/25、`motion` 72/72、`layers` 38/38、`fast_motion` 7/7、`canvas_scale` 20/20、`review` 32/32。
 
 ## 6. 待办与注意
 

@@ -6,6 +6,7 @@ import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentS
 import { openProjectIn, type ProjectCtx } from './store/project';
 import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './store/assets';
 import { handleEvent, type EventCtx } from './store/events';
+import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState, type MoveDrag, type Sel, type Selection, type Tool } from './store/selection';
 import { uiInitial, type UiState } from './store/ui';
 import { slidesInitial, type SlidesState } from './components/slides/state';
 import { motionInitial, type MotionState } from './components/motion/state';
@@ -19,8 +20,6 @@ import {
   type Turn,
   type CanvasJson,
   type JournalEntry,
-  type Mode,
-  type Inspect,
   DECK_FILE,
   deckOrder,
   parseDeck,
@@ -43,6 +42,8 @@ import { readPref, writePref } from './local';
 import { deleteFile, edit, editParsed } from './editEngine';
 
 export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, editParsed, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo } from './editEngine';
+export { sameSel, selKey } from './store/selection';
+export type { MoveDrag, Sel, Selection, Tool } from './store/selection';
 
 /**
  * Editor state. Each file has the last version the server confirmed and a
@@ -53,58 +54,6 @@ export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, edit
  * source, not as a finished string.
  */
 
-/** One thing a person can select: an element, an artboard/slide, or a canvas note. */
-export type Sel = { kind: 'el'; file: string; tid: number } | { kind: 'board'; file: string } | { kind: 'note'; id: string };
-
-/**
- * The selection is the whole set (`selected`), and `selection` is its primary
- * member: the one the layer tree scrolls to and the one that carries the strong
- * handles. Most commands still read `selection`; a single selection is a set of
- * one, so a piece of code that sets `selection` and nothing else collapses the
- * set to that one (see the subscription below).
- */
-export type Selection = Sel | null;
-
-/** Two selections address the same thing. */
-export function sameSel(a: Sel | null | undefined, b: Sel | null | undefined): boolean {
-  if (!a || !b) return a === b;
-  if (a.kind !== b.kind) return false;
-  if (a.kind === 'el' && b.kind === 'el') return a.file === b.file && a.tid === b.tid;
-  if (a.kind === 'board' && b.kind === 'board') return a.file === b.file;
-  if (a.kind === 'note' && b.kind === 'note') return a.id === b.id;
-  return false;
-}
-
-/** The key a selection is addressed by in the layer tree (`file#tid`, `file`, `note:id`). */
-export function selKey(s: Sel): string {
-  return s.kind === 'el' ? `${s.file}#${s.tid}` : s.kind === 'board' ? s.file : `note:${s.id}`;
-}
-
-/**
- * An element being dragged out of its artboard (`.design/element-move.md`): the editor draws a shadow
- * at `place` (page px), highlights `target`, and lands the element there on release.
- */
-export interface MoveDrag {
-  from: string;
-  tid: number;
-  /** the element's own box in artboard px */
-  rect: { x: number; y: number; w: number; h: number };
-  /** the CSS width the element keeps */
-  width: number;
-  /** pointer in page px */
-  at: { x: number; y: number };
-  /** where inside the element the pointer grabbed it, so that point stays under the pointer */
-  grab: { x: number; y: number };
-  /** where the element started, for the Shift axis constraint */
-  origin: { x: number; y: number };
-  /** the element's top-left in page px after the axis constraint */
-  place: { x: number; y: number };
-  target: string | null;
-  /** the artboard under the pointer is locked: it shows, but the element cannot land there */
-  targetLocked: boolean;
-  alt: boolean;
-  shift: boolean;
-}
 
 export interface Pending {
   id: number;
@@ -132,8 +81,6 @@ interface UndoItem {
   group?: number;
 }
 
-export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow' | 'scale';
-
 export interface Toast {
   id: number;
   text: string;
@@ -143,7 +90,7 @@ export interface Toast {
 }
 
 
-export interface State extends AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState {
+export interface State extends AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState, SelectionState {
   project: string | null;
   /** design canvas or slide deck, from the project's files */
   kind: ProjectKind | null;
@@ -153,20 +100,11 @@ export interface State extends AgentState, ReviewState, UiState, SlidesState, Mo
   files: Record<string, FileEntry>;
   drafts: Record<string, string>;
   journal: JournalEntry[];
-  selection: Selection;
-  /** every selected thing; `selection` is the primary (last clicked) member of it */
-  selected: Sel[];
-  tool: Tool;
-  mode: Mode;
   /** the side pane open in the right column (inspector, data sources, code, comments), or none; see panes.ts */
   pane: PaneId | null;
   /** the conversation column on the left, open beside the kind's own list and the right pane */
   chatOpen: boolean;
   panelTab: 'props' | 'code' | 'tweaks' | 'theme';
-  /** what the runtime measured about the selected element */
-  inspect: Inspect | null;
-  /** the last content scale applied to a selection; the inspector shows its percentage */
-  lastScale: { key: string; kx: number; ky: number } | null;
   /** rendered instances per tid, per artboard (for "Repeating group · N items") */
   counts: Record<string, Record<number, number>>;
   /** layer-tree hover, mirrored as an outline inside the artboard */
@@ -205,15 +143,9 @@ export const useStore = create<State>(() => ({
   files: {},
   drafts: {},
   journal: [],
-  selection: null,
-  selected: [],
-  tool: 'select',
-  mode: 'edit',
   pane: null,
   chatOpen: false,
   panelTab: 'props',
-  inspect: null,
-  lastScale: null,
   counts: {},
   layerHover: null,
   page: '',
@@ -234,6 +166,7 @@ export const useStore = create<State>(() => ({
   ...slidesInitial(),
   ...motionInitial(),
   ...assetsInitial(),
+  ...selectionInitial(),
   toasts: [],
   undo: [],
   redo: [],
@@ -459,17 +392,10 @@ export function togglePane(id: PaneId): void {
   useStore.setState((s) => (s.kind && KIND_PANE_IDS[s.kind].includes(id) ? { pane: s.pane === id ? (id === 'review' ? 'inspector' : null) : id } : {}));
 }
 
-/**
- * A single selection is a set of one: whenever a piece of code sets `selection`
- * alone (an older command, a paste, a new artboard), the set collapses to it.
- * The multi-select helpers (selection.ts) set both at once, so the primary is
- * already in the set and nothing changes here.
- */
-useStore.subscribe((s, prev) => {
-  if (s.selection === prev.selection) return;
-  if (!s.selection) {
-    if (s.selected.length) useStore.setState({ selected: [] });
-    return;
-  }
-  if (!s.selected.some((x) => sameSel(x, s.selection))) useStore.setState({ selected: [s.selection] });
-});
+const selectionCtx: SelectionCtx = {
+  get: () => get(),
+  set: (patch) => set(patch),
+  subscribe: (fn) => useStore.subscribe((s, prev) => fn(s, prev)),
+};
+
+watchSelection(selectionCtx);
