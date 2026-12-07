@@ -1,5 +1,4 @@
 export default {
-  label: 'Properties panel',
   closeLabel: 'Close properties panel',
   closeTitle: 'Close (⌘\\)',
   tabs: {

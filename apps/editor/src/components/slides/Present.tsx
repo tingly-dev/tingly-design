@@ -465,8 +465,8 @@ export function Present() {
       {p.typed && !dual && <div className="pgoto">{t('slides.present.goTo', { n: p.typed })}</div>}
       <div className={`pbar ${showBar ? 'show' : ''}`}>
         {p.history.length > 0 && !dual && (
-          <button className="tb" tabIndex={-1} onClick={presentBack} title={t('prototype.back')} aria-label={t('prototype.back')}>
-            ↩ {t('prototype.back')}
+          <button className="tb" tabIndex={-1} onClick={presentBack} title={t('common.back')} aria-label={t('common.back')}>
+            ↩ {t('common.back')}
           </button>
         )}
         <button className="tb" tabIndex={-1} onClick={() => zone(-1)} aria-label={t('slides.present.previous')}>

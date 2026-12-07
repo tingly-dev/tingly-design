@@ -173,7 +173,6 @@ export default {
     fullscreenLabel: '全屏打开 {{title}}',
   },
   export: {
-    title: '导出',
     boardLabel: '导出 {{title}}',
     source: '源文件 (.dc.html)',
     timeout: '导出超时',
@@ -184,7 +183,6 @@ export default {
     contentLabel: '便签内容',
   },
   menu: {
-    copyPng: '复制为 PNG',
     savePng: '保存为 PNG',
     copyImage: '复制原图片',
     saveImage: '保存原图片',
@@ -205,8 +203,6 @@ export default {
   },
   crop: {
     label: '裁剪图片',
-    apply: '应用',
-    cancel: '取消',
     reset: '重置',
     ratio: '裁剪比例',
     ratios: {

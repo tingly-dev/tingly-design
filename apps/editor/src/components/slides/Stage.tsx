@@ -73,7 +73,7 @@ function LayoutBar() {
         {t('slides.layout.update', { count: info.used })}
       </button>
       <button className="btn sm primary" onClick={closeLayout}>
-        {t('slides.layout.done')}
+        {t('common.done')}
       </button>
     </div>
   );

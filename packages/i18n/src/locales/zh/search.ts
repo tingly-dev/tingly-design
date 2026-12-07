@@ -1,7 +1,6 @@
 /** 项目级搜索（.design/search.md）。 */
 export default {
   title: '搜索这个项目',
-  open: '搜索',
   placeholder: '搜索这个项目，或输入命令',
   clear: '清除',
   results: '结果',

@@ -4,7 +4,6 @@ import type { Locale } from '../../types';
 export default {
   title: '内容',
   popover: '编辑内容',
-  close: '关闭',
   more: '还有 {{count}} 处：选中其中一个，或双击更小的部分，只看它自己的。',
   repeated: '列表的每一行都会画一次：在这里改，每一行都跟着变。',
   role: {

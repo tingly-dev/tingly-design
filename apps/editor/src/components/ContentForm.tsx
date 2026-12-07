@@ -281,7 +281,7 @@ export function ExpandPanel() {
     >
       <header>
         <span>{t('expand.popover')}</span>
-        <button className="ib sm" aria-label={t('expand.close')} title={t('expand.close')} onClick={closeExpand}>
+        <button className="ib sm" aria-label={t('common.close')} title={t('common.close')} onClick={closeExpand}>
           <Close />
         </button>
       </header>

@@ -1,5 +1,4 @@
 export default {
-  label: '文件',
   what: '项目文件夹里的文件。编辑器自己用的点开头的文件一律不列出。',
   empty: '文件夹里还没有文件。',
   loadFailed: '无法列出文件夹内容。',

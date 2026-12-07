@@ -217,11 +217,11 @@ export function ImportHere({ target, label, button = 'icon', controls }: { targe
             setMenu({ x: r.left, y: r.bottom + 8 });
           }}
         >
-          {button === 'text' ? tr('importer.here.button') : <ImportI />}
+          {button === 'text' ? tr('common.transfer.import') : <ImportI />}
         </button>
       )}
       {menu && (
-        <Menu x={menu.x} y={menu.y} label={tr('importer.here.button')} onClose={() => setMenu(null)}>
+        <Menu x={menu.x} y={menu.y} label={tr('common.transfer.import')} onClose={() => setMenu(null)}>
           <div className="head">{tr('importer.here.into', { label })}</div>
           <MenuItem
             label={importFilesLabel(tr, target.accepts)}

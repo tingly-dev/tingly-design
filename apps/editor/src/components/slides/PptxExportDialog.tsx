@@ -138,7 +138,7 @@ export function PptxExportDialog() {
     </div>
     <footer>
       {location ? <button className="btn outline" onClick={() => { goToSlide(location); close(); }}>{t('slides.pptx.go')}</button> : null}
-      <button className="btn" onClick={close}>{t(value.status === 'running' ? 'slides.pptx.cancel' : 'slides.pptx.close')}</button>
+      <button className="btn" onClick={close}>{t(value.status === 'running' ? 'slides.pptx.cancel' : 'common.close')}</button>
     </footer>
   </Dialog>;
 }

@@ -104,7 +104,6 @@ export default {
     enterHint: 'Enter 发送，Shift + Enter 换行',
   },
   chat: {
-    label: '对话',
     close: '关闭对话',
     empty: '你的请求、AI 做了什么、它的回答都留在这里。在下面写点什么吧。',
     newConversation: '新对话',

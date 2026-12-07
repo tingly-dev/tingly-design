@@ -108,7 +108,6 @@ export default {
     moveLater: 'Move later',
   },
   topbar: {
-    more: 'More',
     rename: 'Double-click to rename',
     label: 'Project bar',
   },

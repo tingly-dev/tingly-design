@@ -96,7 +96,7 @@ function blockItems(e: Editor, block: ActiveBlock, stem: string): CornerItem[] {
   const make = () => nodeToPng(block.png, { backgroundColor: opaque(getComputedStyle(block.png).backgroundColor, getComputedStyle(document.body).backgroundColor) });
   items.push({
     id: 'copy-png',
-    label: tNow('docs.blockbar.copyPng'),
+    label: tNow('common.transfer.label.copyPng'),
     icon: <CopyPicture />,
     run: () => void copyImage(`${base}.png`, make),
   });

@@ -172,7 +172,6 @@ export default {
     fullscreenLabel: 'Open {{title}} full screen',
   },
   export: {
-    title: 'Export',
     boardLabel: 'Export {{title}}',
     source: 'Source file (.dc.html)',
     timeout: 'Export timed out',
@@ -183,7 +182,6 @@ export default {
     contentLabel: 'Note text',
   },
   menu: {
-    copyPng: 'Copy as PNG',
     savePng: 'Save as PNG',
     copyImage: 'Copy original image',
     saveImage: 'Save original image',
@@ -204,8 +202,6 @@ export default {
   },
   crop: {
     label: 'Crop picture',
-    apply: 'Apply',
-    cancel: 'Cancel',
     reset: 'Reset',
     ratio: 'Aspect ratio',
     ratios: {

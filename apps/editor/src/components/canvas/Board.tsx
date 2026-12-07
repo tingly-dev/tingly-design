@@ -732,7 +732,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         <button
           className="ib sm sb"
           aria-label={t('canvas.export.boardLabel', { title })}
-          title={t('canvas.export.title')}
+          title={t('common.transfer.export')}
           onClick={(e) => {
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
             setExportMenu({ x: r.right, y: r.bottom + 6 });
@@ -795,7 +795,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           />
         ))}
       {exportMenu && (
-        <Menu x={exportMenu.x} y={exportMenu.y} align="right" label={t('canvas.export.title')} onClose={() => setExportMenu(null)}>
+        <Menu x={exportMenu.x} y={exportMenu.y} align="right" label={t('common.transfer.export')} onClose={() => setExportMenu(null)}>
           <MenuItem label="PNG" onSelect={() => (setExportMenu(null), void exportBoard(file, 'png1'))} />
           <MenuItem label="PNG @2x" onSelect={() => (setExportMenu(null), void exportBoard(file, 'png2'))} />
           <hr />

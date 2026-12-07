@@ -107,7 +107,6 @@ export default {
     enterHint: 'Enter to send, Shift + Enter for a new line',
   },
   chat: {
-    label: 'Conversation',
     close: 'Close the conversation',
     empty: 'Your requests, what the AI did and what it answered are kept here. Ask for something below.',
     newConversation: 'New conversation',

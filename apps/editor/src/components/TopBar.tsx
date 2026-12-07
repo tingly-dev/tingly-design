@@ -79,8 +79,8 @@ function MoreMenu() {
         className="tb"
         aria-haspopup="menu"
         aria-expanded={!!pos}
-        aria-label={t('common.topbar.more')}
-        title={t('common.topbar.more')}
+        aria-label={t('common.more')}
+        title={t('common.more')}
         data-more=""
         onClick={() => {
           const r = btn.current!.getBoundingClientRect();
@@ -90,7 +90,7 @@ function MoreMenu() {
         <More />
       </button>
       {pos && (
-        <Menu x={pos.x} y={pos.y} align="right" label={t('common.topbar.more')} onClose={close}>
+        <Menu x={pos.x} y={pos.y} align="right" label={t('common.more')} onClose={close}>
           <MenuItem icon={<Keyboard />} label={t('common.shortcut.title')} keys="?" onSelect={() => (useStore.setState({ shortcutsOpen: true }), close())} />
           {link(ISSUES_URL, <Bug />, t('launcher.links.report'), 'report')}
           {link(REPO_URL, <Star />, t('launcher.links.star'), 'star')}
@@ -127,7 +127,7 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
       {title}
       <div className="grow" />
       {children}
-      {kind && <BarButton icon={<SearchIcon />} label={t('search.open')} title={t('search.title')} onClick={openSearch} data-search="" />}
+      {kind && <BarButton icon={<SearchIcon />} label={t('common.search')} title={t('search.title')} onClick={openSearch} data-search="" />}
       {kind && <PaneToggles kind={kind} />}
       <SyncStatus />
       <span className="tsep" />

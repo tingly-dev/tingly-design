@@ -188,8 +188,8 @@ function Inspector() {
     ...(slides || isCanvas ? [{ id: 'theme' as const, label: t('panel.tabs.theme') }] : []),
   ];
   return (
-    <aside className="panel" aria-label={t('panel.label')}>
-      <SideResizer id="inspector" edge="start" name={t('panel.label')} />
+    <aside className="panel" aria-label={t('common.pane.inspector')}>
+      <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />
       <div className="tabs" role="tablist">
         {tabs.map((x) => (
           <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => useStore.setState({ panelTab: x.id })}>

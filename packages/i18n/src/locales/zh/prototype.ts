@@ -15,5 +15,4 @@ export default {
   hint: '放映时点击这里会跳转；点击其他空白处仍是翻页。',
   invalidScheme: '只允许打开 http、https 或 mailto 链接。',
   invalidMissing: '这个页面已不存在。',
-  back: '返回',
 } satisfies Locale<typeof en>;

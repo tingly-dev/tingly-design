@@ -52,11 +52,11 @@ export function ChatPane() {
   return (
     <aside
       className="chat-pane"
-      aria-label={t('prompt.chat.label')}
+      aria-label={t('common.pane.chat')}
       style={kind ? ({ '--chat-rest': `${chatRestWidth(kind, pane)}px`, '--chat-min': `${MIN_WORK[kind]}px` } as CSSProperties) : undefined}
     >
       <header className="chat-head">
-        <b className="chat-title">{t('prompt.chat.label')}</b>
+        <b className="chat-title">{t('common.pane.chat')}</b>
         <button className="ib x" aria-label={t('prompt.chat.close')} title={t('prompt.chat.close')} onClick={toggleChat}>
           <Close />
         </button>

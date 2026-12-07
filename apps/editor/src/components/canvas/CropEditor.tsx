@@ -400,10 +400,10 @@ export function CropEditor({ id, note, natural, src }: { id: string; note: NoteE
           {t('canvas.crop.reset')}
         </button>
         <button className="btn sm" onClick={close}>
-          {t('canvas.crop.cancel')}
+          {t('common.cancel')}
         </button>
         <button className="btn sm primary" onClick={apply}>
-          {t('canvas.crop.apply')}
+          {t('common.apply')}
         </button>
         </div>,
         document.body,

@@ -13,11 +13,11 @@ export function ExportProgress({ exporting, where, onCancel }: { exporting: Expo
   const p = pace(exporting.done, exporting.total, exporting.startedAt);
   const tip = [where, p ? t('motion.export.pace', { fps: p.fps, left: p.left }) : '', t('motion.export.cancelHint')].filter(Boolean).join('. ');
   return (
-    <button className="btn ghost mexp" onClick={onCancel} title={tip} aria-label={`${t('motion.export.progress', { percent })}. ${t('motion.export.cancel')}`} data-export-progress="">
+    <button className="btn ghost mexp" onClick={onCancel} title={tip} aria-label={`${t('motion.export.progress', { percent })}. ${t('common.cancel')}`} data-export-progress="">
       <i className="mexp-fill" style={{ transform: `scaleX(${percent / 100})` }} />
       <Slot text={t('motion.export.progress', { percent })} widest={t('motion.export.progress', { percent: 100 })} />
       <Slot className="mexp-pace" text={p ? t('motion.export.paceShort', { fps: Math.round(p.fps), left: p.left }) : ''} widest={t('motion.export.paceShort', { fps: 88, left: 888 })} />
-      <span className="mexp-cancel">{t('motion.export.cancel')}</span>
+      <span className="mexp-cancel">{t('common.cancel')}</span>
     </button>
   );
 }
