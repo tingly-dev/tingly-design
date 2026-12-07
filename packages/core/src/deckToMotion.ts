@@ -30,7 +30,7 @@ import {
   motionTimeline,
   type MotionJson,
 } from './motion';
-import { editTag } from './tagEdit';
+import { applyTagEdits, editTag } from './tagEdit';
 
 /** The default length of a scene with no builds. */
 const CONVERT_SCENE_MS = 3000;
@@ -134,13 +134,6 @@ function parseBuildSpec(v: string): { effect: string; order: number | null; auto
 }
 
 
-/** Apply start-tag edits from the end of the source so earlier ranges stay valid. */
-function applyTagEdits(source: string, edits: { start: number; end: number; text: string }[]): string {
-  const sorted = [...edits].sort((a, b) => b.start - a.start);
-  let out = source;
-  for (const e of sorted) out = out.slice(0, e.start) + e.text + out.slice(e.end);
-  return out;
-}
 
 /** A local file path a scene references, or null for a URL, data URI, fragment or empty. */
 function localRef(src: string | undefined): string | null {

@@ -31,7 +31,7 @@ import { SLIDE_TAGS } from './slides';
 import { sceneFile } from './motion';
 import { faceMarkup, googleFace, type DeckFace } from './deck';
 import { convertSlide as convertSlideToScene, type ConvertNote } from './deckToMotion';
-import { editTag } from './tagEdit';
+import { applyTagEdits, editTag } from './tagEdit';
 
 export type PageKind = 'design' | 'slides' | 'motion';
 
@@ -198,12 +198,6 @@ export function pageTitle(source: string, id: string): string {
 // ---------------------------------------------------------------- start-tag editing
 
 
-/** Apply start-tag edits from the end of the source so earlier ranges stay valid. */
-function applyTagEdits(source: string, edits: { start: number; end: number; text: string }[]): string {
-  let out = source;
-  for (const e of [...edits].sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.text + out.slice(e.end);
-  return out;
-}
 
 /** Attributes that belong to the editor, to motion timing or to another kind, and never travel. */
 const FOREIGN_ATTRS: Record<'page' | 'board', string[]> = {

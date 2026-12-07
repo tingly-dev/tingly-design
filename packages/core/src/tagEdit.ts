@@ -20,3 +20,11 @@ export function editTag(tag: string, set: Record<string, string | null>): string
   }
   return out;
 }
+
+/** Apply start-tag edits from the end of the source so earlier ranges stay valid. */
+export function applyTagEdits(source: string, edits: { start: number; end: number; text: string }[]): string {
+  const sorted = [...edits].sort((a, b) => b.start - a.start);
+  let out = source;
+  for (const e of sorted) out = out.slice(0, e.start) + e.text + out.slice(e.end);
+  return out;
+}
