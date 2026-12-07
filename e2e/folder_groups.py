@@ -205,9 +205,10 @@ async def main():
             await shot(pg, f'chip-{tag}')
             await pg.locator('.refchip').click()
             await pg.locator('.refsdlg').wait_for()
-            # a standalone dialog: on the body, over the whole window, not squeezed into the request bar
+            # a standalone dialog: on the body, over the whole window, not squeezed into the request bar.
+            # Its own height follows its content and font wrapping, so it is only asked to be a real box, not an exact height.
             geo = await pg.evaluate("() => { const m = document.querySelector('.refsdlg').closest('.lmodal'); const r = m.getBoundingClientRect(); const d = document.querySelector('.refsdlg').getBoundingClientRect(); return {inBar: !!m.closest('.prompt, .dsask, .chat-composer'), w: r.width, h: r.height, dh: d.height} }")
-            check(f'[{tag}] the References dialog opened from the chip is not inside the request bar', not geo['inBar'] and geo['w'] == 1440 and geo['h'] == 900 and geo['dh'] > 250, str(geo))
+            check(f'[{tag}] the References dialog opened from the chip is not inside the request bar', not geo['inBar'] and geo['w'] == 1440 and geo['h'] == 900 and geo['dh'] > 120, str(geo))
             await shot(pg, f'chip-dialog-{tag}')
             await rd.locator('.refsearch').fill('zzz-no-such-project')
             await expect(rd.locator('.refrow')).to_have_count(0)

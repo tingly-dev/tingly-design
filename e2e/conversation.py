@@ -30,7 +30,7 @@ def cfg(path, body=None, method=None):
 def calls(): return [json.loads(l) for l in open(LOG)] if os.path.exists(LOG) else []
 
 def run(prompt, **extra):
-    """Hand a request over and wait for the stand-in to finish it (and any retry)."""
+    """Hand a request over and wait for the stand-in to finish it (and any retry), then for the server to keep it."""
     before = len(calls())
     api(f'/api/projects/{PROJECT}/delegate', {'prompt': prompt, **extra})
     t = time.time()
@@ -38,7 +38,13 @@ def run(prompt, **extra):
         new = calls()[before:]
         if new and new[-1]['ev'] == 'end' and new[-1]['code'] == 0: break
         time.sleep(0.2)
-    time.sleep(0.3)
+    # the server writes .claude-session.json after the stand-in exits; a loaded runner can take a moment longer
+    # than the old fixed 0.3 s, so wait for the kept conversation to show this request instead of assuming it.
+    t = time.time()
+    while time.time() - t < 10:
+        k = kept()
+        if k and k.get('prompt') == prompt: break
+        time.sleep(0.2)
     return [c for c in calls()[before:] if c['ev'] == 'start']
 
 def kept(): return api(f'/api/projects/{PROJECT}/conversation')
