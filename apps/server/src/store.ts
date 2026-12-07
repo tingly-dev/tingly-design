@@ -1,6 +1,6 @@
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, sep } from 'node:path';
-import { HttpError, assetRel, entryRel, safeRel } from './store/paths';
+import { readdir, rm, stat } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
+import { safeRel } from './store/paths';
 import { notifyProjectWritten, ownWrites, projectDir } from './store/state';
 
 export { PROJECTS_DIR, ROOT as REPO_ROOT } from './layout';
@@ -13,31 +13,6 @@ export * from './store/refs';
 export * from './store/samples';
 export * from './store/write';
 export * from './store/state';
-
-export async function writeAsset(name: string, rel: string, bytes: Uint8Array): Promise<void> {
-  const path = join(projectDir(name), assetRel(rel));
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, bytes);
-}
-
-export async function readAsset(name: string, rel: string): Promise<Buffer | null> {
-  try {
-    return await readFile(join(projectDir(name), assetRel(rel)));
-  } catch (e) {
-    if (e instanceof HttpError) throw e;
-    return null;
-  }
-}
-
-/** Read one file of the folder for the files pane's preview (read-only; writes go through /file and /assets). */
-export async function readEntry(name: string, rel: string): Promise<Buffer | null> {
-  try {
-    return await readFile(join(projectDir(name), entryRel(rel)));
-  } catch (e) {
-    if (e instanceof HttpError) throw e;
-    return null;
-  }
-}
 
 /**
  * Every file of a project's folder, for the files pane: what a person brought in or a tool wrote,

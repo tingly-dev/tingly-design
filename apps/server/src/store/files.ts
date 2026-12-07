@@ -1,13 +1,13 @@
-import { readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type { FileState } from '@dc/core';
-import { HttpError, kindOf, showPath, walk } from './paths';
+import { HttpError, assetRel, entryRel, kindOf, showPath, walk } from './paths';
 import { isGone, linkedDir, projectDir } from './state';
 import { versionOf } from './write';
 
 /**
- * Reading a project: the tracked files of a folder, and a project's files by name. `store.ts`
- * re-exports these, so callers are unchanged.
+ * A project's files: the tracked files of a folder or a project read as text, and its binary assets
+ * and files-pane entries read and written by path. `store.ts` re-exports these, so callers are unchanged.
  */
 
 export async function readProject(name: string): Promise<Record<string, FileState>> {
@@ -43,4 +43,29 @@ export async function readFolder(dir: string): Promise<Record<string, FileState>
   const out: Record<string, FileState> = {};
   for (const [i, f] of files.entries()) out[f] = { content: contents[i], version: versionOf(contents[i]) };
   return out;
+}
+
+export async function writeAsset(name: string, rel: string, bytes: Uint8Array): Promise<void> {
+  const path = join(projectDir(name), assetRel(rel));
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, bytes);
+}
+
+export async function readAsset(name: string, rel: string): Promise<Buffer | null> {
+  try {
+    return await readFile(join(projectDir(name), assetRel(rel)));
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    return null;
+  }
+}
+
+/** Read one file of the folder for the files pane's preview (read-only; writes go through /file and /assets). */
+export async function readEntry(name: string, rel: string): Promise<Buffer | null> {
+  try {
+    return await readFile(join(projectDir(name), entryRel(rel)));
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    return null;
+  }
 }
