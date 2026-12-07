@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { bytesEqual, type PptxDeckPatch, type PptxTablePatch } from './pptx';
+import { bytesEqual, type PptxDeckPatch, type PptxTablePatch } from './pptxShared';
 
 /** Only for this writer's freshly generated PptxGenJS 4.0.1 package, never imported OOXML.
  * Byte-for-byte XML edits retain all run/notes/media content. Fail closed if the pinned

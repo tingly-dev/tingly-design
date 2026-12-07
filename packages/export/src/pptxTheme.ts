@@ -1,4 +1,4 @@
-import type { PptxDeck, PptxTheme, PptxThemeColor } from './pptx';
+import type { PptxDeck, PptxTheme, PptxThemeColor } from './pptxShared';
 
 /** The theme a deck's drawing implies, so PowerPoint's and Keynote's pickers offer the deck's own colours and
  * typefaces: the typeface of the titles (else the largest text) and the one most text is set in; the background

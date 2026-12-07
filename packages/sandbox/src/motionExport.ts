@@ -5,43 +5,10 @@
  * cannot draw, so each one on screen is asked for a picture of itself first
  * (`snapFrames`); one that gives none is reported, not hidden.
  */
-import { Clock, FrameRasterizer, canvasPng, encodeGif, encodeVideo, mixAudio, snapFrames, type AudioClip, type Container, type VideoResult } from '@dc/export';
-import type { MotionStage } from './motion';
+import { Clock, FrameRasterizer, canvasPng, encodeGif, encodeVideo, mixAudio, snapFrames } from '@dc/export';
+import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
 
 // Built as its own file (dist/export.js) and loaded when someone exports, so the player doesn't carry the encoder.
-
-export interface ExportRequest {
-  format?: 'auto' | Container | 'gif';
-  /** Frame size of the file; the piece's own when left out. Same aspect ratio: the picture is drawn at this size, not stretched. */
-  width?: number;
-  height?: number;
-  /** Frames per second of the file; the piece's own when left out. */
-  fps?: number;
-  /** Encoder effort: `high` by default. */
-  quality?: 'low' | 'medium' | 'high';
-  /** Only this stretch of the piece, in milliseconds on its timeline (after speed); the whole piece when left out. Sound is left out of a stretch. */
-  from?: number;
-  to?: number;
-  /** @font-face CSS with the fonts inlined, built by the host (`fontCss`). */
-  fontCss?: string;
-  audio?: AudioClip[];
-  /** What frame 0 shows when the whole piece goes to MP4 or WebM: a moment of the piece, or a cover scene already mounted (`mountCover`). A GIF loops, so it never gets one. */
-  cover?: CoverSource;
-  /** With `cover`: also make it frame 0 of the video. Off: the cover goes in only as the file's cover picture. */
-  coverFirst?: boolean;
-  onProgress?(done: number, total: number): void;
-  signal?: AbortSignal;
-}
-
-/** The cover: a moment of the video (ms after speed), or a cover scene's own stage, drawn finished. */
-export type CoverSource = { at: number } | { stage: MotionStage; root: HTMLElement };
-
-export interface ExportOutcome extends Omit<VideoResult, 'container' | 'ext'> {
-  container: Container | 'gif';
-  ext: string;
-  /** Scenes with an <x-embed> that gave no picture of itself, so it is blank in the file. */
-  embeds: string[];
-}
 
 /** Whether the scene `id` is on screen at `ms` (video time): from its start until its transition into the next one ends. Unknown ids count as on screen. */
 function onScreen(stage: MotionStage, id: string | undefined, ms: number): boolean {
