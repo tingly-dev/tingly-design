@@ -1,6 +1,8 @@
 """End-to-end checks for a canvas's template values: with nothing selected the right panel lists every artboard's data-props values grouped by artboard, edits write back to that artboard's default and undo, the group name selects the artboard, the groups fold, an artboard's Tweaks links to them, a name shared by artboards is listed once and set for all in one undo step, and a canvas with no values says how to declare one. Run with `pnpm dev` up: python3 e2e/template_values.py"""
 import os, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,19 +43,9 @@ CANVAS = {'v': 3, 'title': 'Values', 'boards': BOARDS, 'order': list(FILES), 'no
 def src(f): return open(os.path.join(DIR, f), encoding='utf-8').read()
 
 async def wait_for(pred, timeout=6.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def main():
     shutil.rmtree(DIR, ignore_errors=True)
     os.makedirs(DIR)

@@ -4,6 +4,8 @@ block (.design/block-corner-bar.md).
 Run with `pnpm dev` up: python3 e2e/block_bar.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, asyncio, subprocess, time
 from playwright.async_api import async_playwright, expect
+from common import checker
+from common import restore_project
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -15,14 +17,9 @@ def read(path): return open(path, encoding='utf-8').read()
 def write(path, text): open(path, 'w', encoding='utf-8').write(text)
 def tab(id): return read(os.path.join(DOC, f'tabs/{id}.md'))
 def restore():
-    subprocess.run(['git', 'checkout', '--', 'projects/tingly-design-guide-doc'], cwd=REPO)
-    subprocess.run(['git', 'clean', '-fdq', '--', 'projects/tingly-design-guide-doc'], cwd=REPO)
+    restore_project('projects/tingly-design-guide-doc')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def main():
     os.makedirs(OUT, exist_ok=True)
     restore()

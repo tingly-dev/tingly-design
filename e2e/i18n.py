@@ -3,6 +3,7 @@ postMessage, server errors in the request's language, and every kind's editor sh
 Run with `pnpm dev` up: python3 e2e/i18n.py"""
 import os, asyncio, json, re
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -29,11 +30,7 @@ HAN = r"""() => {
   return out;
 }"""
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def main():
     os.makedirs(OUT, exist_ok=True)
     async with async_playwright() as p:

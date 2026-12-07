@@ -6,15 +6,12 @@ Run after `pnpm build`: python3 e2e/side_resize.py  (DC_CHROME=/path/to/chrome t
 Starts its own server (production mode, PORT=0) on a fresh projects folder."""
 import os, sys, asyncio, json, subprocess, tempfile, threading, time, shutil
 from playwright.async_api import async_playwright
+from common import checker
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 # project, the column's id, the column's selector, the side its edge is on, what has to be open first
 COLUMNS = [
     ('tingly-box-console-canvas', 'inspector', '.panel', 'start', None),

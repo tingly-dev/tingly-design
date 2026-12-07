@@ -2,6 +2,7 @@
 import os, re, asyncio, subprocess, json, shutil, time, urllib.request
 from urllib.parse import quote
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 API = os.environ.get('DC_API', 'http://localhost:8787')
@@ -12,11 +13,7 @@ CHROME = os.environ.get('DC_CHROME')
 TMP = '/tmp/dc-folders-e2e'
 SAMPLES = {'tingly-box-console-canvas': 'design', 'tingly-design-intro-slides': 'slides', 'tingly-design-system': 'design-system', 'tingly-box-usage-dashboard': 'dashboard', 'tingly-design-guide-doc': 'docs', 'tingly-design-motion': 'motion'}
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def call(method, path, body=None):
     req = urllib.request.Request(API + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers={'content-type': 'application/json'})
     try:

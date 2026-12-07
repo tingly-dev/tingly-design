@@ -5,6 +5,8 @@ locked picture offering no crop, and a 4000×3000 picture entering and leaving c
 Run with `pnpm dev` up: python3 e2e/image_crop.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, asyncio, json, shutil, struct, zlib, time, hashlib
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -12,11 +14,7 @@ PROJECT = 'zz-image-crop'
 DIR = os.path.join(REPO, 'projects', PROJECT)
 SHOTS = os.environ.get('DC_SHOTS')  # a folder to keep the crop UI and result screenshots in
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 # ---------------------------------------------------------------- PNG in and out
 
 def chunk(tag, data):
@@ -132,18 +130,7 @@ def fresh(locked=False):
     write_canvas(canvas(locked))
 
 async def wait_for(pred, timeout=8.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            r = pred()
-            if asyncio.iscoroutine(r):
-                r = await r
-            if r:
-                return True
-        except Exception:
-            pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
 async def drag(pg, frm, to, steps=10):
     await pg.mouse.move(frm[0], frm[1])

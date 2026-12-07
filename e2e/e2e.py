@@ -1,6 +1,8 @@
 """End-to-end checks for the editor. Run with `pnpm dev` up: python3 e2e/e2e.py"""
 import os, asyncio, subprocess, re, time, json
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -27,19 +29,9 @@ async def wait_async(pred, timeout=5.0):
 
 
 async def wait_for(pred, timeout=5.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def empty_point(pg):
     """A point on the stage that is not over an artboard, item or floating bar."""
     boxes = await pg.evaluate("""() => [...document.querySelectorAll('[data-board], [data-item], .bar, .prompt, .panel, .strip')]

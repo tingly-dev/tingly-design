@@ -5,6 +5,7 @@ and a failed conversion leaving no half-made project.
 Run with `pnpm dev` up: python3 e2e/slide_to_motion.py"""
 import os, re, json, time, hashlib, shutil, base64, asyncio
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -18,12 +19,7 @@ MOTION2 = os.path.join(PROJECTS, 'zz-deck-motion-src-motion-2')
 # a 1x1 transparent PNG
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
-
+check, results = checker()
 def read(path):
     return open(path, encoding='utf-8').read()
 

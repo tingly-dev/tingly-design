@@ -5,6 +5,8 @@ change told to Claude Code; editing puts it in the box; dismissing removes it; a
 Run with `pnpm dev` started with e2e/fake-claude first on PATH: python3 e2e/follow_up.py (or pnpm e2e follow_up)"""
 import os, json, time, subprocess, asyncio
 from playwright.async_api import async_playwright, expect
+from common import checker
+from common import restore_project
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
@@ -12,16 +14,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(REPO, 'e2e', 'out') + '/'
 LOG = os.environ.get('FAKE_CLAUDE_LOG', '/tmp/fake-claude.log')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def calls(): return [json.loads(l) for l in open(LOG)] if os.path.exists(LOG) else []
 def started(): return [c for c in calls() if c['ev'] == 'start']
 def restore():
-    subprocess.run(['git', 'checkout', '--', 'projects/tingly-design-intro-slides'], cwd=REPO)
-    subprocess.run(['git', 'clean', '-fdq', '--', 'projects/tingly-design-intro-slides'], cwd=REPO)
+    restore_project('projects/tingly-design-intro-slides')
 
 async def main():
     os.makedirs(OUT, exist_ok=True)

@@ -1,6 +1,7 @@
 """End-to-end checks for the launcher (the project picker). Run with `pnpm dev` up: python3 e2e/launcher.py"""
 import os, asyncio, subprocess, json
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -17,11 +18,7 @@ def cleanup():
         if kept: json.dump(kept, open(gf, 'w', encoding='utf-8'))
         else: os.remove(gf)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def main():
     os.makedirs(OUT, exist_ok=True)
     cleanup()

@@ -6,6 +6,8 @@ both looks are kept in e2e/out/.
 Run with `pnpm dev` up: python3 e2e/wechat.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, asyncio, json, re, subprocess, time
 from playwright.async_api import async_playwright, expect
+from common import checker
+from common import restore_project
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
@@ -13,17 +15,12 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLE = os.path.join(REPO, 'projects/tingly-design-wechat-doc')
 
 def restore():
-    subprocess.run(['git', 'checkout', '--', 'projects/tingly-design-wechat-doc'], cwd=REPO)
-    subprocess.run(['git', 'clean', '-fdq', '--', 'projects/tingly-design-wechat-doc'], cwd=REPO)
+    restore_project('projects/tingly-design-wechat-doc')
 OUT = os.path.join(REPO, 'e2e', 'out') + '/'
 CLIP = '''async () => { const [it] = await navigator.clipboard.read(); if (!it.types.includes('text/html')) return null;
   return { types: it.types, html: await (await it.getType('text/html')).text(), text: it.types.includes('text/plain') ? await (await it.getType('text/plain')).text() : '' }; }'''
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def shoot(ctx, dlg, name):
     # the whole article at the platform's column width, on a page of its own: what a reader of it sees
     html = await dlg.locator('iframe').get_attribute('srcdoc')

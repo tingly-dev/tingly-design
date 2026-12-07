@@ -3,6 +3,7 @@
 Run with `pnpm dev` up: python3 e2e/motion.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, re, asyncio, subprocess
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -15,11 +16,7 @@ def restore():
     subprocess.run(['git', 'checkout', '--', SAMPLE], cwd=REPO)
 def read(rel): return open(os.path.join(REPO, SAMPLE, rel)).read()
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def stage_point(pg, sel, fx=0.5, fy=0.5):
     """Where an element inside the scaled stage frame really is on screen: Playwright's own
     box for elements deep in a transformed srcdoc iframe is off on some Chromiums, so the

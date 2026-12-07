@@ -4,6 +4,7 @@ assets copied, the source unchanged, the report, and a failed send leaving no ha
 Run with `pnpm dev` up: python3 e2e/cross_kind_pages.py"""
 import os, re, json, hashlib, shutil, base64, asyncio, time
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -20,12 +21,7 @@ MADE = [f'zz-cross-{n}' for n in (
 
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
-
+check, results = checker()
 def read(path):
     return open(path, encoding='utf-8').read()
 

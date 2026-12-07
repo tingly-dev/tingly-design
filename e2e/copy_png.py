@@ -5,17 +5,14 @@ there too, and a browser without an image clipboard gets the download instead.
 Run with `pnpm dev` up: python3 e2e/copy_png.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, asyncio, json, shutil, struct, zlib
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 CHROME = os.environ.get('DC_CHROME')
 SHOTS = os.environ.get('DC_SHOTS')  # a folder to keep menu screenshots in
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 CLIP = '''async () => { const [it] = await navigator.clipboard.read(); if (!it.types.includes('image/png')) return null;
   const bm = await createImageBitmap(await it.getType('image/png')); return [bm.width, bm.height]; }'''
 

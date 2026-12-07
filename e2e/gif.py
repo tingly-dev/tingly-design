@@ -6,6 +6,7 @@ picker, import, paste and drop, and travels in the Markdown .zip and the Word fi
 160×90, red, green, blue, 500 ms each, looping. Run with `pnpm dev` up: python3 e2e/gif.py"""
 import os, re, io, asyncio, json, shutil, zipfile, base64
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,11 +24,7 @@ def write(rel, data):
 
 def read(rel): return open(path(rel), encoding='utf-8').read()
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def wait_for(pred, timeout=6.0):
     for _ in range(int(timeout / 0.1)):
         try:

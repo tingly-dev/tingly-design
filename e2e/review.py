@@ -6,6 +6,7 @@ REVIEW_LANG=en-US and REVIEW_THEME=dark only change the pictures it saves (not D
 Run with `pnpm dev` started with e2e/fake-claude first on PATH: python3 e2e/review.py (or pnpm e2e review)"""
 import os, json, time, subprocess, asyncio
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
@@ -17,11 +18,7 @@ THEME = os.environ.get('REVIEW_THEME', '')  # light or dark: only for the pictur
 URL = '&lang=' + LANG[:2] + ('&theme=' + THEME if THEME else '')
 TAG = LANG[:2] + '-' + (THEME or 'light')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def calls(): return [json.loads(l) for l in open(LOG)] if os.path.exists(LOG) else []
 def started(): return [c for c in calls() if c['ev'] == 'start']
 def clean(project): return subprocess.run(['git', 'status', '--porcelain', '--', f'projects/{project}'], cwd=REPO, capture_output=True, text=True).stdout.strip() == ''

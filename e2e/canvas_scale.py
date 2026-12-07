@@ -23,6 +23,9 @@ import time
 
 from playwright.async_api import async_playwright
 from PIL import Image, ImageChops, ImageStat
+from common import wait_for as _wait_for
+from common import read_project
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,7 +87,7 @@ PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4
 
 
 def read(path):
-    return open(os.path.join(REPO, 'projects', path), encoding='utf-8').read()
+    return read_project(path)
 
 
 def src():
@@ -101,22 +104,10 @@ def card_wh():
 
 
 async def wait_for(pred, timeout=8.0):
-    end = time.time() + timeout
-    while time.time() < end:
-        if pred():
-            return True
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout, swallow=False)
 
 
-results = []
-
-
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
-
+check, results = checker()
 async def main():
     shutil.rmtree(DIR, ignore_errors=True)
     os.makedirs(os.path.join(DIR, 'uploads'))

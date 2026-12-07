@@ -1,6 +1,8 @@
 """End-to-end checks for presenting a deck. Run with `pnpm dev` up: python3 e2e/present.py"""
 import os, asyncio, subprocess, re, time, json
 from playwright.async_api import async_playwright, expect
+from common import checker
+from common import restore_project
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -10,8 +12,7 @@ CHROME = os.environ.get('DC_CHROME')  # e.g. /opt/pw-browsers/chromium-1194/chro
 
 def deck(): return json.loads(open(os.path.join(DECK, 'deck.json'), encoding='utf-8').read())
 def restore():
-    subprocess.run(['git', 'checkout', '--', 'projects/tingly-design-intro-slides'], cwd=REPO)
-    subprocess.run(['git', 'clean', '-fdq', '--', 'projects/tingly-design-intro-slides'], cwd=REPO)
+    restore_project('projects/tingly-design-intro-slides')
 
 def skip_when_presenting(ids):
     """Mark the given slides `hidden`, the same attribute the strip's "Skip when presenting" writes."""
@@ -33,11 +34,7 @@ async def wait_until(pred, timeout=6.0):
         await asyncio.sleep(0.1)
     return False
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 STAGE = '.sframe.f-stage'
 
 async def stage_ready(pg, slide_id):

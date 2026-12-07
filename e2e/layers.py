@@ -1,6 +1,9 @@
 """End-to-end checks for the layers tree: one tree in canvas, slides and motion, with hide and lock on every row. Run with `pnpm dev` up: python3 e2e/layers.py"""
 import os, asyncio, subprocess, time, json
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import restore_project
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -8,23 +11,12 @@ CHROME = os.environ.get('DC_CHROME')  # a Chromium to use instead of Playwright'
 
 def read(path): return open(os.path.join(REPO, 'projects', path), encoding='utf-8').read()
 def restore():
-    subprocess.run(['git', 'checkout', '--', 'projects'], cwd=REPO)
-    subprocess.run(['git', 'clean', '-fdq', '--', 'projects'], cwd=REPO)
+    restore_project('projects')
 
 async def wait_for(pred, timeout=6.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def click_at(pg, iframe, frame, css):
     """Click the centre of an element inside a (scaled) sandbox frame."""
     r = await frame.locator(css).first.evaluate('e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height, innerWidth]; }')

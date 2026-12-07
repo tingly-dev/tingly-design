@@ -7,29 +7,23 @@ Starts its own server (production mode, PORT=0) on a fresh projects folder, with
 stand-in `claude`, so it needs neither `pnpm dev` nor an API key."""
 import os, sys, asyncio, json, subprocess, tempfile, threading, time, shutil, urllib.request
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import checker
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = os.environ.get('DC_CHROME')
 MOCK_PORT = 8793 + int(os.environ.get('DC_E2E_OFFSET', 0))  # a parallel lane shifts every port (e2e/run.py)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 # the stand-in `claude` of run_feed.py, read from there so the two never drift; its answer is made longer
 src = open(os.path.join(HERE, 'run_feed.py')).read()
 ANSWER = '第一句答案在这里。\nnpm run build 之后重新打开。'
 FAKE_CLAUDE = src.split("FAKE_CLAUDE = r'''", 1)[1].split("'''", 1)[0].replace("'result': '改好了标题。'", "'result': " + repr(ANSWER))
 assert repr(ANSWER) in FAKE_CLAUDE
 
-async def wait_for(fn, timeout=6.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        if fn(): return True
-        await asyncio.sleep(0.1)
-    return False
+async def wait_for(pred, timeout=6.0):
+    return await _wait_for(pred, timeout, swallow=False)
 
 async def main():
     if not os.path.exists(os.path.join(REPO, 'apps/editor/dist/index.html')):

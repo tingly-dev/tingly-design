@@ -13,6 +13,7 @@ up: python3 e2e/pptx_edit.py (or `pnpm e2e pptx_edit`). No Office is needed."""
 import asyncio, json, os, re, shutil, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,12 +27,7 @@ NS = {'p': 'http://schemas.openxmlformats.org/presentationml/2006/main',
       'p14': 'http://schemas.microsoft.com/office/powerpoint/2010/main'}
 MARKER = re.compile(r'^\s*([•◦▪]|\d+\.|[a-z]+\.|[ivxlc]+\.)\s*$', re.I)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''), flush=True)
-
-
+check, results = checker()
 def text_shapes(root):
     """Every shape with text: its name, text, paragraphs and how it wraps."""
     out = []

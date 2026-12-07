@@ -5,6 +5,7 @@ disk, while the open project's own files stay as they were; a reserved or taken 
 are refused.
 Run with `pnpm dev` started with e2e/fake-claude first on PATH: python3 e2e/agent_project.py (or pnpm e2e agent_project)"""
 import os, json, re, shutil, time, urllib.request, urllib.error
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,11 +14,7 @@ LOG = os.environ.get('FAKE_CLAUDE_LOG', '/tmp/fake-claude.log')
 PARENT = 'zz-agent-new'
 SCRIPT = 'node scripts/new-project.mjs'
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def call(method, path, body=None):
     req = urllib.request.Request(BASE + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers={'content-type': 'application/json'})
     try:

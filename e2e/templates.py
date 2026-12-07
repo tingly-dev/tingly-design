@@ -12,6 +12,7 @@ It makes only projects named zz-tpl-* and removes them afterwards.
 """
 import asyncio, json, os, re, shutil, subprocess, time, urllib.error, urllib.request
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 API = os.environ.get('DC_API', 'http://localhost:8787')
@@ -20,11 +21,7 @@ CHROME = os.environ.get('DC_CHROME')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 MADE = ['zz-tpl-slides', 'zz-tpl-canvas', 'zz-tpl-doc', 'zz-tpl-zh', 'zz-tpl-bad', 'zz-tpl-mismatch']
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def api(method, path, body=None, lang=None):
     headers = {'content-type': 'application/json'}
     if lang: headers['x-dc-lang'] = lang
