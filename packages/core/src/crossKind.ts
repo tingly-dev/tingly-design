@@ -31,6 +31,7 @@ import { SLIDE_TAGS } from './slides';
 import { sceneFile } from './motion';
 import { faceMarkup, googleFace, type DeckFace } from './deck';
 import { convertSlide as convertSlideToScene, type ConvertNote } from './deckToMotion';
+import { editTag } from './tagEdit';
 
 export type PageKind = 'design' | 'slides' | 'motion';
 
@@ -196,24 +197,6 @@ export function pageTitle(source: string, id: string): string {
 
 // ---------------------------------------------------------------- start-tag editing
 
-/** Set, replace or (with null) remove attributes on a start-tag string. */
-function editTag(tag: string, set: Record<string, string | null>): string {
-  let out = tag;
-  for (const [name, value] of Object.entries(set)) {
-    const re = new RegExp(`(\\s)${name}(?=[\\s=/>])(\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+))?`, 'i');
-    if (value === null) {
-      out = out.replace(re, '');
-      continue;
-    }
-    const written = value === '' ? name : `${name}="${value.replace(/"/g, '&quot;')}"`;
-    if (re.test(out)) out = out.replace(re, ` ${written}`);
-    else {
-      const close = /(\/?>)$/.exec(out);
-      out = close ? `${out.slice(0, close.index)} ${written}${close[1]}` : `${out} ${written}`;
-    }
-  }
-  return out;
-}
 
 /** Apply start-tag edits from the end of the source so earlier ranges stay valid. */
 function applyTagEdits(source: string, edits: { start: number; end: number; text: string }[]): string {

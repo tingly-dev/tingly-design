@@ -30,6 +30,7 @@ import {
   motionTimeline,
   type MotionJson,
 } from './motion';
+import { editTag } from './tagEdit';
 
 /** The default length of a scene with no builds. */
 const CONVERT_SCENE_MS = 3000;
@@ -132,25 +133,6 @@ function parseBuildSpec(v: string): { effect: string; order: number | null; auto
   return { effect, order, auto: parts.includes('auto') };
 }
 
-/** Set, replace or (with null) remove attributes on a start-tag string. Values are quote-free by construction. */
-function editTag(tag: string, set: Record<string, string | null>): string {
-  let out = tag;
-  for (const [name, value] of Object.entries(set)) {
-    const re = new RegExp(`(\\s)${name}(?=[\\s=/>])(\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+))?`, 'i');
-    if (value === null) {
-      out = out.replace(re, '');
-      continue;
-    }
-    // an empty value is written bare (`data-seek`, `hidden`), the way the subset writes them
-    const written = value === '' ? name : `${name}="${value.replace(/"/g, '&quot;')}"`;
-    if (re.test(out)) out = out.replace(re, ` ${written}`);
-    else {
-      const close = /(\/?>)$/.exec(out);
-      out = close ? `${out.slice(0, close.index)} ${written}${close[1]}` : `${out} ${written}`;
-    }
-  }
-  return out;
-}
 
 /** Apply start-tag edits from the end of the source so earlier ranges stay valid. */
 function applyTagEdits(source: string, edits: { start: number; end: number; text: string }[]): string {

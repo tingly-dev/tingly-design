@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–8 批已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 已按 §14 拆为 5 个模块，`sandbox/runtime.tsx` 已拆出 types / geometry / overlay / text / export 五步；低风险清单基本做完，下一阶段建议见 §18**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -77,7 +77,7 @@
 ### 3.5 大文件与目录
 
 - `apps/server/src/store.ts` 1201 行，内部已有 8 个明确分节：项目与链接（`:82`）、目录组（`:312`）、引用（`:451`）、资产路径（`:533`）、类型探测与遍历（`:592`）、样例（`:677`）、分组（`:754`）、读文件与锁（`:835`）。可按分节拆，但被几乎所有 route 引用，放第 3 批且一次只拆一两个分节。
-- `packages/sandbox/src/runtime.tsx` 1819 行：host / motion / overlay / pointers / inspect / gestures / resize 等节都在同一个 IIFE 作用域里，拆分要跨文件传状态，**本月不做**。
+- `packages/sandbox/src/runtime.tsx` 1819 → 1454 行（见 §14）：host / motion / inspect / gestures / resize 仍在同一个 IIFE 作用域里；纯几何、overlay、文本、导出与类型已拆出，消息路由评估后暂缓。
 - `apps/editor/src` 根目录 48 个平铺文件、`components/` 根目录 42 个平铺文件；`components/panel` 19 个文件混着检查器、图层树、主题、批注、模板值。目录整理只能"移动 + 改 import"，会产生较大 diff；放最后一批，且只做 `panel/` 一层。
 - 生成 / 半生成文件（`looks.data.ts` 2110、`pptxChart.ts` 1336、`import/svg/convert.ts` 1454）**不动**。
 
@@ -290,7 +290,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 根目录剩 `RightPanel.tsx`（门面）、`fields.tsx` / `SizeRows.tsx`（各面板共用字段）、`LockNotice.tsx`。全部是 `git mv` + 相对 import 重写，没有改函数、DOM、类名或文案；每步 `pnpm typecheck` + `pnpm test` 通过。整批另跑 `e2e` 47/47、`slides` 25/25、`ds` 41/41、`docs` 65/65、`fast_motion` 7/7。
 
-## 14. 第 5 批结果与后续大件方案
+## 14. 第 5 批结果与两个大文件的拆分
 
 ### 第 5 批（已实施）
 
@@ -303,7 +303,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 验证（`DC_E2E_OFFSET=6417`）：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` 仍 65 条（0 error，无新环）；e2e `templates` 29/29、`palette` 34/34、`versions` 61/61、`slide_to_motion` 26/26、`cross_kind_pages` 45/45、`embed` 30/30。`launcher` 在整组连跑时一次在“切换项目”的等待上超时（116 项检查全部通过后），单独重跑 121/121 通过，判为加载抖动；没有改动断言。
 
-### `sandbox/runtime.tsx`（1819 行）的拆分方案（只方案，不动代码）
+### `sandbox/runtime.tsx`（1819 行）的拆分（已实施 1–4，第 5 步暂缓）
 
 它是画板 / 幻灯片 / 动效运行时的一个 IIFE，顶部持有 `current`、`drag`、`resize`、`review`、`pointers` 等可变状态，事件监听、DOM 查询和消息处理都在同一作用域。不能按“一个函数一个文件”拆；按“纯函数 → 有注入的渲染 → 有注入的行为”三步走：
 
@@ -313,7 +313,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | 2 | `runtime/overlay.ts` | `drawPins`、`drawBoxes`、`linkBadge`、`drawPointers`；把 `current` / 指针列表作为参数传入，模块不持有副本 | 中低；DOM 字符串生成必须逐字不变，`pointer` / `review` e2e 覆盖 |
 | 3 | `runtime/text.ts` | `textUnder`、`beginText`、`commitText`、`editableTids`；`post` 与选中状态由调用方注入 | 中；文本编辑的焦点与撤销时序，`tweak_text` / `docs` e2e 覆盖 |
 | 4 | `runtime/export.ts` | `exportPng`、`snapshot`、`exportError`；挂载点与 `current` 作为参数 | 中低；`export_image` e2e 覆盖 |
-| 5（可选） | `runtime/messages.ts` | `onMessage` 的路由；只有在各 handler 已按第 1–4 步拆出、以注入方式接线后才做 | 高；消息顺序与未识别消息的忽略行为，`e2e` / `slides` / `motion` 全跑 |
+| 5（可选，**评估后暂缓**） | `runtime/messages.ts` | `onMessage` 的路由；只有在各 handler 已按第 1–4 步拆出、以注入方式接线后才做 | 高；消息顺序与未识别消息的忽略行为，`e2e` / `slides` / `motion` 全跑 |
 
 规则：共享状态只留在 IIFE 一处，不建第二个副本；事件监听与初始化顺序保持在入口；每步都跑 `pnpm --filter @dc/sandbox build` 与对应套件。第 5 步可以不做，前四步已能把文件降到约 1200 行。
 
@@ -325,9 +325,11 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 **已实施 4（export）**：`runtime/export.ts`（68 行）收 `exportError`、`exportPng`、`snapshot`；`mount`、元素查找、导出时临时清空的选中项与 overlay 由 `ExportCtx` 显式传入，模块不持有状态。错误文案、`pixelRatio` / `skipFonts` / `cacheBust`、等待单帧的时机、`exported` / `snapshotted` 消息与尺寸计算逐字不变。`runtime.tsx` 1491 → **1454 行**。验证：typecheck / test / knip / depcheck / sandbox build、`no-circular` 64 条 / 0 error、`e2e` 47/47、`slides` 25/25、`motion` 72/72、`export_image` 9/9、`image_crop` 15/15。
 
+**第 5 步（messages）评估后暂缓**：`onMessage` 约 110 行，且每个分支都很薄；搬出去要把 `current`、`render` / `showTime` / `inspect`、`geometry`、`textCtx`、`exportCtx`、`beginText`、`showSteps` 等几乎整个 runtime 作为 context 传入，同时触碰消息协议、同步顺序与 iframe 生命周期（编辑期间的 `current.pending` 只留最后一个 `render`、提交后在 `text` 消息之后同一调用栈重放、`ready` 的先后、父窗口来源与未知 `dc` 的静默忽略）。风险与收益不匹配，本轮不做。若以后要做，先建旧/新转录对照 harness：同一伪造状态、同一消息序列，比较全部 `post` 数组、`render` / `showTime` / `inspect` 调用与关键状态快照；再跑 `e2e`、`slides`、`motion`、`pointer`、`review`、`tweak_text`、`export_image`、`image_crop`、`fast_motion`、`canvas_scale`，逐项相等才合并。
+
 **并发、锁与回滚**：运行时没有服务端那种跨进程锁，风险在同一个窗口里的手势与消息交错。拆出的模块只能通过调用方传入的同一个 context（`current`、进行中的 drag/resize、`review`、指针表）读写，不得各自缓存；`pointerdown` / `pointermove` / `pointerup` 仍只在入口注册一次，模块只提供处理函数；`onMessage` 的分支顺序与“未知消息忽略”的行为不变。每一步一个 commit，`git revert` 即回到上一步；回滚后重跑 `pnpm --filter @dc/sandbox build` 与 `e2e` / `slides` / `motion`。第 2 步起另跑 `pointer` 与 `review`，第 3 步起加 `tweak_text`，第 4 步加 `export_image`。
 
-### `docs/DocEditor.tsx`（874 行）的拆分方案（只方案，不动代码）
+### `docs/DocEditor.tsx`（874 行）的拆分（已实施 1–5）
 
 文件由“工具栏控件 + 图片节点视图 + `/` 菜单 + 文本工具 + 主组件”组成，彼此通过 `Editor` 与少量 store 读取连接：
 
@@ -492,12 +494,13 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 3. 第 6 批：`store/samples.ts`、`store/dsAssets.ts`、e2e 读取/截图小项、`CLAUDE.md` 同步。
 4. 第 7 批：`isProjectName` 单一规则、e2e 读取器/截图、`files.ts` 与 `runtime.tsx` 方案。
 5. 第 8 批及 store 拆分：`store/write.ts`、`store/create.ts`、`store/files.ts` 三刀；`store.ts` **1201 → 11 行**；`no-circular` 66 → 64；`state.ts` 的单例静态检查保留。
+6. 大文件拆分：`docs/DocEditor.tsx` **874 → 394 行**（5 个模块）；`sandbox/runtime.tsx` **1819 → 1454 行**（types / geometry / overlay / text / export 五个模块，messages 评估后暂缓）。
 
 剩余 / 不做：
 
-- `sandbox/runtime.tsx`（1819 行）与 `docs/DocEditor.tsx`（874 行）只有方案（§14），代码未动。
+- `sandbox/runtime.tsx` 的 `messages` 路由：评估后暂缓（§14 第 5 步），消息协议 / 顺序 / iframe 生命周期风险与收益不匹配。
 - i18n 英文值重复、CSS 重复选择器、`new Date().toISOString()` 薄封装：有意不做。
-- 六种类型的 App 外壳、编辑器 store 切片：中风险，未做。
+- 六种类型的 App 外壳、编辑器 store 切片：中风险，未做（见 §19）。
 - e2e 里剩余的特殊启动块（`attach` / `chat_panel` / `run_feed` / `chat_copy` 等带 fake-claude 环境）与只写 SHOTS 的 `shot`：收益小，暂不做。
 
 ### 下一阶段建议（中风险，按顺序）
@@ -509,3 +512,59 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | 3 | `runtime.tsx` 第 2 步：`runtime/overlay.ts` | 指针/框线绘制，需 `pointer` / `review` e2e，DOM 字符串必须逐字不变 |
 | 4 | 六种类型 App 外壳抽取 | 与 `cross-kind-consistency.md` 的面板计划重叠，需要六种截图；收益大但风险中 |
 | 5 | 编辑器 `store.ts` 切片（`store-slices.md`） | 状态管理层面的改动，需单独设计与回归，放最后 |
+
+## 19. 阶段总结（2026-12-07）
+
+### 规模变化
+
+| 文件 | 月初 | 现在 | 变化 | 新模块 |
+|---|---|---|---|---|
+| `apps/server/src/store.ts` | 1201 | **11** | −1190（−99%） | `store/{state,paths,refs,samples,dsAssets,write,create,files}.ts` |
+| `apps/editor/src/components/docs/DocEditor.tsx` | 874 | **394** | −480（−55%） | `docs/{docEditing,FormatControls,imageNode,SlashMenu,useDocTab}` |
+| `packages/sandbox/src/runtime.tsx` | 1819 | **1454** | −365（−20%） | `runtime/{types,geometry,overlay,text,export}.ts` |
+
+仓库卫生：`pnpm knip` 始终无输出；`pnpm depcheck` 始终 0 违规（模块 451 → 488，依赖 1849 → 2020）；`pnpm typecheck`、`pnpm test` 每批通过。循环依赖 **66 → 64 条 warning、0 error**：消掉了 `looks.data ↔ looks`、`export/pptx ↔ pptxTheme` / `pptxNormalize`、`sandbox/motion ↔ motionExport`、`server/history ↔ store` 四条简单的环；新增模块没有带进新环。三个大文件的入口都保留原路径，调用方与公共导出未变。
+
+### 已完成项与验证覆盖
+
+每批都跑了 `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`；碰 `packages/sandbox` 的另跑 `pnpm --filter @dc/sandbox build`；每次服务端或沙箱拆分都手工跑 `no-circular`。下表只列该批另跑的 e2e。
+
+| 批次 | 内容 | 另跑的 e2e |
+|---|---|---|
+| 1 | 跨包 DTO 收进 core、`rawUrl` / `fmtSize` / `within`、`IssueList` / `RunFiles` | `slides`、`motion`、`run_feed`、`chat_panel`、`ds`、`dash`、`docs` |
+| 2 | `e2e/common.py`（66 套）、`listenDrag`、`editParsed` | `e2e`、`slides`、`docs`、`files`、`run_feed`、`fast_motion`、`dash`、`ds` |
+| 3 | 帧消息公共分支、三条简单环 | `e2e`、`slides`、`ds`、`pptx_edit` |
+| 4 | `panel/` 归位（layers / theme / panes / props） | `e2e`、`slides`、`ds`、`docs`、`fast_motion` |
+| 5 | `PROJECT_KINDS`、日期格式化、`ProjectNameField`、面板路径文档 | `templates`、`palette`、`versions`、`slide_to_motion`、`cross_kind_pages`、`embed` |
+| 6 | `store/samples.ts`、`store/dsAssets.ts`、e2e 读取/截图小项 | `folders`、`launcher`、`ds`、`archive`、`block_bar`、`dash`、`docs`、`expand`、`tweak_text` |
+| 7 | `store/write.ts`、`store/create.ts`、`store/files.ts`、e2e 小项 | `versions`、`files`、`folders`、`archive`、`agent_project`、`chat_panel`、`templates`、`nested`、`launcher`、`git`、`export_image`、`image_crop`、`image_gen`、`layers`、`folder_groups` |
+| 8 | `store/files.ts` 三刀、e2e `api_at` / `start_server`、`PageKind` | `files`、`archive`、`git`、`versions`、`folders`、`chat_panel`、`conversation`、`chat_interject`、`import_board`、`import_here`、`side_resize`、`cross_kind_pages`、`slide_to_motion` |
+| 大文件 1 | `DocEditor.tsx` 五步 | `docs`、`gif`、`image_crop`、`embed`、`versions` |
+| 大文件 2 | `runtime.tsx` types / geometry / overlay / text / export | `e2e`、`slides`、`motion`（每步）；另 `fast_motion`、`canvas_scale`、`pointer`、`review`、`tweak_text`、`docs`、`export_image`、`image_crop` |
+| 收尾 | `editTag` 共用、转换路由的 `copyAsset` 共用 | core 55 文件 759 测试；`cross_kind_pages` 45/45、`slide_to_motion` 26/26 |
+
+沙箱 overlay 一步另用 scratch harness 对 12 种覆盖状态比较拆分前后的 `drawBoxes` 输出，逐字相同（未提交测试）。
+
+环境备注（与改动无关）：本机 Chrome 报 “No usable sandbox”，`check_snapshots` 与 `linked_page` 的 PNG 步骤无法在本机通过；其他套件均通过。宿主 inotify 紧张时需 `CHOKIDAR_USEPOLLING=true`。
+
+### 明确没做及理由
+
+| 项 | 理由 |
+|---|---|
+| `runtime/messages.ts`（第 5 步） | 只省约 110 行，却触碰消息协议、`pending` 重放顺序与 iframe 生命周期；方案见 §14“评估后暂缓” |
+| 六种类型 App 外壳抽取 | DOM 顺序与类名需要六种逐项截图，且与 `cross-kind-consistency.md` 的面板计划重叠；中风险 |
+| 编辑器 `store.ts` 切片 | 状态管理层面的改动，需单独设计与时序回归；中风险 |
+| i18n 英文值合并、CSS 重复选择器合并 | 分别是有意的翻译上下文与有意的层叠优先级 |
+| `new Date().toISOString()` 薄封装、剩余语义不同的日期格式 | 抽象只增加间接层 |
+| 生成 / 半生成文件（`looks.data.ts`、`pptxChart.ts`、`import/svg/convert.ts`） | 由脚本生成或对保真度极敏感 |
+| 大爆炸重写、换状态管理 / 构建工具、全仓格式化、升依赖 | 超出“零行为变化”的整理范围 |
+| `GitState` 两份类型 | 线上类型与服务端内部类型是两层，合并会逼服务端造不用的字段 |
+| 六种类型的列表行 / 删除 / 面板 / 快捷键 | 内容决定差异，已有 `cross-kind-consistency.md` 的分期 |
+| e2e 剩余特殊启动块与只写 SHOTS 的 `shot` | 收益小，且会动到各套件的特定环境语义 |
+
+### 下一阶段建议（中风险，只方案，不动代码）
+
+1. **编辑器 store 切片**（`store-slices.md` 的延续，优先级最高）：把 `apps/editor/src/store.ts` 按“项目/文件、选择与编辑、请求与对话、UI 面板”切为子 store，`store.ts` 只做组合与 re-export。先画清 `editEngine.ts` 与 `store.ts` 的模块加载顺序（两者互相 import，不能在模块初始化时读 `useStore`），再按切片逐个迁移；每片一个 commit，验证 `chat_panel`、`pointer`、`review`、`follow_up`、`fast`、`versions`，并检查 `no-circular` 不新增环。
+2. **六种类型 App 外壳**：抽出 `ChatPane + 请求栏 + RightPanel + JournalPopover + ContextMenu` 的公共外壳，DOM 顺序与类名逐字不变。前置是把各 kind 的 `KIND_*` 表补齐，先在 `.design/cross-kind-consistency.md` 里定哪一层共用；验证六种各自的套件并附六种 × 明暗 × 中英截图（这是唯一必须有截图的整理项）。
+3. **剩余的重复小项**（可选，各自独立 commit）：`convertPage` 第二处带存在性检查的复制（语义与 `copyAsset` 不同，不能直接替换）、`versions.scanPaths` 与 `files.listProjectEntries`（跳过规则不同）、`ThemeTab` / `DocTheme` 的同一个更新 badge、`DocsApp` / `BlockBar` 的 transaction 监听。每项先确认语义相同，再按对应套件验证。
+4. **更大的未拆文件**：`import/svg/convert.ts`、`core/pptxChart.ts`、`core/pptx.ts`、`canvas/Board.tsx`、`panel/LayerTree.tsx` 等需要单独的设计说明（生成/保真或 UI 交互密集），不建议在无明确收益时动。
