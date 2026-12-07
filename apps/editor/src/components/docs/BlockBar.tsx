@@ -9,6 +9,7 @@ import { copyImage, fileStem, nodeToPng, opaque, saveImage } from '../../imageEx
 import { download } from '../../local';
 import { t as tNow } from '../../i18n';
 import { docEditor } from './DocEditor';
+import { useDocTransaction } from './useDocTransaction';
 import { useDocIndex, useCurrentTab } from './docs';
 import { kindOfFence } from './richCode';
 
@@ -114,15 +115,7 @@ export function BlockBar() {
   const [, force] = useState(0);
   const title = useDocIndex().title;
   const tab = useCurrentTab();
-  useEffect(() => {
-    const e = docEditor.current;
-    if (!e) return;
-    const f = () => force((n) => n + 1);
-    e.on('transaction', f);
-    return () => {
-      e.off('transaction', f);
-    };
-  });
+  useDocTransaction(force);
   // a tab switch swaps the editor after this render: one frame later look again, so the old tab's bar does not linger
   useEffect(() => {
     const id = requestAnimationFrame(() => force((n) => n + 1));
