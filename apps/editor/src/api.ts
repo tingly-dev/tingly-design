@@ -412,6 +412,8 @@ export const api = {
   /** A picture of one slide as the open deck drew it, kept in `renders/look/` for Claude Code to look at. */
   putSlidePicture: (p: string, id: string, png: Blob) => call(at(`api/projects/${enc(p)}/look/${enc(id)}.png`), { method: 'PUT', body: png }).then((r) => json<{ ok: true; path: string }>(r)),
   rawBase: (p: string) => `${SERVER}/api/projects/${enc(p)}/raw/`,
+  /** One project file under `rawBase` (each path segment encoded). */
+  rawUrl: (p: string, path: string) => `${SERVER}/api/projects/${enc(p)}/raw/${path.split('/').map(encodeURIComponent).join('/')}`,
   /** rawBase for the frames that draw a project's pictures: `rev` changes when an outside edit replaces one, so the frame asks for it again */
   frameBase: (p: string, rev: number) => `${SERVER}/api/projects/${enc(p)}/raw/${rev ? `?v=${rev}` : ''}`,
 
