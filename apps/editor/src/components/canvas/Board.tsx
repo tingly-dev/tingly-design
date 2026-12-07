@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { InlineRename } from '../InlineRename';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
-import { elementSource, roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
+import { roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, edit, editElement, parsed, retypeText, toast, useStore } from '../../store';
 import { currentView, flushView, focusBoard, gotoBoard, onPage } from './view';
 import { insertHtml, scaleBoard, scaleSelection, updateBoard } from '../../actions';
@@ -11,7 +11,6 @@ import { applyMarquee, applySelect, applyStyleSets } from '../../selection';
 import { duplicateMoved } from '../../actions';
 import { handleWheel } from './Canvas';
 import { handleKey, leaveField } from '../../shortcuts';
-import { openExpand } from '../../expand';
 import { clickRemark, usePins } from '../../review';
 import { useRuntimePointers } from '../../pointers';
 import { CopyPicture, Download, Expand, FilePdf, FileText, Picture } from '../icons';
@@ -24,6 +23,7 @@ import { downloadUrl } from '../../local';
 import { copyImage, dataUrlBlob, saveImage } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
 import { installedFaces, useInstalled } from '../ds/ds';
+import { applyFrameMessage } from '../frameMessage';
 
 const EMPTY: Record<string, string> = {};
 const SNAP = 8;
@@ -279,13 +279,6 @@ export async function pickBoard(what: string): Promise<boolean> {
 }
 
 /** After a move the element's tid changes; find it again by its own source text. */
-function follow(file: string, slice: string | null, fallback: number): number {
-  const src = display(useStore.getState(), file);
-  if (!src || !slice) return fallback;
-  const doc = parsed(src);
-  return doc.elements.find((e) => src.slice(e.range.start, e.range.end) === slice)?.tid ?? fallback;
-}
-
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 type Edge = 'n' | 'e' | 's' | 'w';
 const EDGES: Edge[] = ['n', 'e', 's', 'w'];
@@ -404,10 +397,11 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           duplicateMoved(file, m.sets);
           break;
         case 'inspect':
-          if (!m.info || (s.selection?.kind === 'el' && s.selection.file === file)) useStore.setState({ inspect: m.info });
-          break;
         case 'counts':
-          useStore.setState((st) => ({ counts: { ...st.counts, [file]: m.counts } }));
+        case 'expand':
+        case 'move':
+        case 'resize':
+          applyFrameMessage(file, m, frame, s);
           break;
         case 'contextmenu': {
           flushView();
@@ -429,19 +423,6 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         }
         case 'noedit':
           toast(t(`canvas.text.noedit.${m.why}`));
-          break;
-        case 'expand':
-          openExpand(file, m.tid, m.rect, frame.current, m.near);
-          break;
-        case 'move': {
-          const src = display(s, file);
-          const slice = src ? elementSource(parsed(src), m.tid) : null;
-          if (editElement(file, [{ kind: 'moveTo', tid: m.tid, target: m.target, where: m.where }]))
-            useStore.setState({ selection: { kind: 'el', file, tid: follow(file, slice, m.tid) } });
-          break;
-        }
-        case 'resize':
-          editElement(file, [{ kind: 'styles', tid: m.tid, set: m.set }]);
           break;
         case 'scaled':
           scaleSelection(m.kx, m.ky, { anchor: m.anchor, rect: [m.rect.w, m.rect.h], clamped: m.clamped });

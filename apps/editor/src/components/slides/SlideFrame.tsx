@@ -1,8 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { deckSize, elementSource, faceMarkup, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
+import { deckSize, faceMarkup, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
 import { api } from '../../api';
 import { deckOf, display, editElement, parsed, toast, useStore } from '../../store';
-import { openExpand } from '../../expand';
 import { frames, post } from '../canvas/Board';
 import { handleKey, leaveField } from '../../shortcuts';
 import { applyMarquee, applySelect, applyStyleSets } from '../../selection';
@@ -14,15 +13,9 @@ import { SERVER } from '../../base';
 import { htmlLang, t as tr } from '../../i18n';
 import { useBoardFiles } from '../../boards';
 import { presentGoto } from './Present';
+import { applyFrameMessage } from '../frameMessage';
 
 export type FrameUse = 'stage' | 'thumb' | 'present';
-
-/** After a move the element's tid changes; find it again by its own source text. */
-function follow(file: string, slice: string | null, fallback: number): number {
-  const src = display(useStore.getState(), file);
-  if (!src || !slice) return fallback;
-  return parsed(src).elements.find((e) => src.slice(e.range.start, e.range.end) === slice)?.tid ?? fallback;
-}
 
 /** A motion scene on the stage: its file, the piece's typefaces, the format and the time it is stopped at. */
 export interface SceneStage {
@@ -144,10 +137,11 @@ export const SlideFrame = memo(function SlideFrame({
           duplicateMoved(file, m.sets, true);
           break;
         case 'inspect':
-          if (!m.info || (s.selection?.kind === 'el' && s.selection.file === file)) useStore.setState({ inspect: m.info });
-          break;
         case 'counts':
-          useStore.setState((st) => ({ counts: { ...st.counts, [file]: m.counts } }));
+        case 'expand':
+        case 'move':
+        case 'resize':
+          applyFrameMessage(file, m, frame, s);
           break;
         case 'contextmenu': {
           const r = frame.current.getBoundingClientRect();
@@ -159,19 +153,6 @@ export const SlideFrame = memo(function SlideFrame({
           break;
         case 'noedit':
           toast(tr(`canvas.text.noedit.${m.why}`));
-          break;
-        case 'expand':
-          openExpand(file, m.tid, m.rect, frame.current, m.near);
-          break;
-        case 'move': {
-          const src = display(s, file);
-          const slice = src ? elementSource(parsed(src), m.tid) : null;
-          if (editElement(file, [{ kind: 'moveTo', tid: m.tid, target: m.target, where: m.where }]))
-            useStore.setState({ selection: { kind: 'el', file, tid: follow(file, slice, m.tid) } });
-          break;
-        }
-        case 'resize':
-          editElement(file, [{ kind: 'styles', tid: m.tid, set: m.set }]);
           break;
         case 'dragout': {
           // the subset has no margin: drop the margin:0 an artboard drag adds
