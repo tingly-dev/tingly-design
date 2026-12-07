@@ -5,6 +5,7 @@ import { NAME_RE } from '../../projectName';
 import { toast } from '../../store';
 import { open } from '../launcher/recent';
 import { Dialog } from '../Dialog';
+import { ProjectNameField } from '../ProjectNameField';
 import { Spinner } from '../icons';
 
 /** Where a finished conversion's summary is kept for the new project's page to show once. */
@@ -41,25 +42,7 @@ export function ConvertToMotionDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog label={t('slides.convert.dialogTitle')} onClose={onClose} onSubmit={() => void submit()} closable={!busy}>
       <p className="kblurb">{t('slides.convert.intro')}</p>
-      <div className="loc">
-        <div className="loc-row">
-          <span className="loc-label">{t('slides.convert.nameLabel')}</span>
-          <span className="folder">
-            <span className="pre">projects/</span>
-            <input
-              className="input"
-              aria-label={t('slides.convert.nameLabel')}
-              value={name}
-              disabled={busy}
-              spellCheck={false}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </span>
-        </div>
-      </div>
-      <div className={`problem${!valid && name.trim() ? ' on' : ''}`} role="alert">
-        {!valid && name.trim() ? t('launcher.new.folderInvalid') : ''}
-      </div>
+      <ProjectNameField label={t('slides.convert.nameLabel')} value={name} onChange={setName} disabled={busy} invalid={!valid && !!name.trim()} />
       <footer>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>
           {t('common.cancel')}
