@@ -3,6 +3,7 @@ import { chatFits, initialChatOpen, initialPane, KIND_PANE_IDS, rememberChat, re
 import { turnOfDelegate, turnOfFast } from './turns';
 import { readRemarks, reviewInitial, type ReviewState } from './store/review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './store/agent';
+import { openProjectIn, type ProjectCtx } from './store/project';
 import { uiInitial, type UiState } from './store/ui';
 import { slidesInitial, type SlidesState } from './components/slides/state';
 import { motionInitial, type MotionState } from './components/motion/state';
@@ -21,7 +22,6 @@ import {
   DECK_FILE,
   deckOrder,
   parseDeck,
-  projectKind,
   stringifyDeck,
   type DeckJson,
   type ProjectKind,
@@ -324,46 +324,22 @@ export function toast(text: string, kind: Toast['kind'] = 'info', action?: Toast
 
 // ----------------------------------------------------------------- loading
 
-let stopEvents: (() => void) | null = null;
+const projectCtx: ProjectCtx = {
+  get: () => get(),
+  set: (patch) => set(patch as Partial<State>),
+  update: (fn) => set((s) => fn(s) as Partial<State>),
+  toast: (text) => toast(text),
+  slideIds: (s) => slideIds(s as State),
+  deckOf: (s) => deckOf(s as State),
+  onEvent: (e) => onEvent(e),
+  agentReset: () => agentReset(),
+  remarks: (name) => readRemarks(name),
+  clearPointers: () => clearPointers(),
+  initialPane: (kind) => initialPane(kind),
+  initialChatOpen: (kind, pane) => initialChatOpen(kind, pane as PaneId | null),
+};
 
-export async function openProject(name: string): Promise<void> {
-  stopEvents?.();
-  // an address from an older version names the project as it was named then: the server answers to
-  // it, and the address is brought up to date once the project is open
-  void api.resolve(name).then((r) => {
-    if (r.name === name || new URLSearchParams(location.search).get('p') !== name) return;
-    const q = new URLSearchParams(location.search);
-    q.set('p', r.name);
-    history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`);
-  }, () => {});
-  clearPointers();
-  set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, selected: [], lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...agentReset(), remarks: readRemarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null, send: null });
-  const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
-  const entries: Record<string, FileEntry> = {};
-  for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };
-  const kind = projectKind(Object.keys(files));
-  const pane = kind ? initialPane(kind) : null;
-  set((s) => ({ files: entries, journal, loaded: true, kind, pane, chatOpen: kind ? initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
-  if (kind === 'slides') {
-    const ids = slideIds(get());
-    const want = new URLSearchParams(location.search).get('s');
-    const wantLayout = new URLSearchParams(location.search).get('l');
-    const deck = deckOf(get());
-    const layout = wantLayout && deck.layouts?.[wantLayout] && Object.keys(files).includes(`layouts/${wantLayout}.html`) ? wantLayout : null;
-    set({ slide: want && ids.includes(want) ? want : ids[0] ?? null, layout });
-  }
-  stopEvents = api.events(name, onEvent, (st) => set({ connected: st === 'open' }));
-  // a deck just converted into this piece leaves its summary for this first look (the page reloads on open)
-  try {
-    const converted = sessionStorage.getItem('dc.convertToast');
-    if (converted) {
-      sessionStorage.removeItem('dc.convertToast');
-      toast(converted);
-    }
-  } catch {
-    // private mode: nothing was remembered
-  }
-}
+export const openProject = (name: string): Promise<void> => openProjectIn(name, projectCtx);
 
 let assetTimer: ReturnType<typeof setTimeout> | undefined;
 /** An import or an agent can touch many pictures in a burst; the frames redraw once after it. */
