@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–4 批已实施；`server/store.ts` 第 1 步（paths）已实施，refs / state 待确认（§11）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–4 批已实施；`server/store.ts` 第 1 步（paths）与第 0 步（state）已实施，refs 待做（§11）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -195,12 +195,13 @@ DC_E2E_OFFSET=<本线程唯一值> pnpm e2e <受影响的套件...>
 
 验证（`DC_E2E_OFFSET=6417`）：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；e2e `e2e` 47/47、`slides` 25/25、`docs` 65/65、`files` 13/13、`run_feed` 48/48、`fast_motion` 7/7、`dash` 34/34、`ds` 41/41。
 
-两个环境 / 既有问题（与这批改动无关，记录备查）：
+一个环境 / 既有问题（与这批改动无关，记录备查）：
 
-- `check_snapshots` 在本机因 Chrome 的 “No usable sandbox” 起不来（宿主 userns/AppArmor），套件 0 检查退出；
-- `motion` 整包在当前 main 上已红：`get_by_role("menuitem", name="复制")` 同时命中“复制这一页”（#576 新增菜单项），换回未改动的 motion 代码还另有“新建动效”尺寸弹窗处的导航失败。拖拽重构因此用 `fast_motion` + typecheck 验证，未改任何断言。
+- `check_snapshots` 在本机因 Chrome 的 “No usable sandbox” 起不来（宿主 userns/AppArmor），套件 0 检查退出。
 
-## 11. 拆分 `server/store.ts`：方案（未实施）
+`motion` 当时整包红是 main 上的既有回归（#576 让“复制”同时命中“复制这一页”），已由 PR #584 修复；本分支 rebase 到含 #584 的 main 后，`motion` 与 `chat_panel` 作为 state 步骤的回归验证重跑通过（见 §11）。
+
+## 11. 拆分 `server/store.ts`：方案与实施进度
 
 现状 1217 行、9 个自然分节，route 和 server 模块几乎都从 `./store` 导入。只拆**无模块级可变状态**的纯函数最安全；`links` / `aliases` / `memberNames` / `folders` / `locks` / `ownWrites` 这些 Map 必须留在同一模块，拆开会让多个副本各自持有状态。
 
@@ -247,20 +248,21 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 ### 实施进度
 
 - **第 1 步已实施**：`store/paths.ts` 收 `HttpError`、`safeRel`、`ASSET_TYPES`、`assetType` / `assetRel`、`entryRel` / `entryType`、`kindOf` / `kindOfSync`、`isSubSkipped`、`inNestedProject`、`isTracked`、`walk`。`store.ts` 从 1217 行降到 1047 行，新增 197 行；`store.ts` 立即 re-export，调用方零改动。验证：typecheck/test/knip/depcheck、`no-circular` 仍 65 条（无新环），e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`launcher` 121/121、`nested` 25/25、`archive` 28/28。
-- **第 2 步（refs）暂停**：`readRefs` / `describeRef` / `writeRefs` 依赖 `projectDir`、`projectsIn`、`nameOfFolder`、`withLock`、`folderPath`、`showPath` 这些仍在 `store.ts` 里的状态/动作。若现在搬到 `store/refs.ts`，它必须 import `../store`，而 `store.ts` 又 re-export 它，会形成新环，违反"子模块不 import store.ts"。因此 refs 必须和 `state.ts` 一起做，或在 `state.ts` 之后做。没有动它。
+- **第 0 步已实施（state）**：`store/state.ts` 收 `links` / `aliases` / `memberNames` / `folders` / `memberOf` / `locks` / `ownWrites` 七个单例及其初始化，以及 `projectDir`、`projectNameTaken`、链接与目录组的读写、`resolveKey`、`readLinks`、`linkedProjects`、`refreshMembers`、`folderGroups`、`withLock` / `onProjectWrite`。`store.ts` 从 1047 行降到 644 行，新增 433 行；仍立即 re-export，调用方零改动。为让状态只有一个入口，新增访问器 `linkedDir` / `isLinked` / `linkedEntries` / `aliasesOfDir` / `notifyProjectWritten`，替代 `store.ts` 里对 `links` / `aliasesOf` / `projectWritten` 的直接读写；`isGone` 从 `paths.ts` 归位 `state.ts`。新增 `apps/server/test/state.test.ts`，静态断言七个单例只在 `state.ts` 声明，防止以后拆出第二个副本。
+- **第 2 步（refs）仍暂停**：state 完成后 `readRefs` / `describeRef` / `writeRefs` 只依赖 `state.ts` / `paths.ts`，已无环；按本轮约定在 state 稳定后暂停，等确认再搬。
 
-### `state.ts` 的切口（待确认）
+### `state.ts` 的切口（已实施）
 
 第 0 步只做"把单例状态与读它的最小函数搬走"，不改变任何行为：
 
-- **搬入 `store/state.ts`**：`links` / `aliases` / `memberNames` / `folders` / `memberOf` / `chains`（`withLock`）/ `ownWrites` 及其顶层初始化；`idFor`、`aliasesOf`、`readLinks` / `saveLinks`、`linkedProjects`、`resolveKey`、`projectDir`、`projectNameTaken`、`nameOfFolder`、`linkedNameOf`、`onLinksChange`、`projectsIn`、`refreshMembers`、`groupIdOf`、`folderGroups`、`folderGroupOf`、`saveFolders`、`withLock`、`onProjectWrite`、`ownWrites` 的读写。
-- **可顺手进 `paths.ts`**（纯函数，无状态）：`folderPath`、`showPath`、`isGone`。
-- **留在 `store.ts` 或后续模块**：`inspectFolder` / `browseFolder` / `linkFolder` / `unlinkProject` / `openFolderGroup` / `closeFolderGroup` / `visitFolder` 等动作，可留在 `store.ts`（它们 import `state.ts`），不必第一步搬。
+- **已搬入 `store/state.ts`**：`links` / `aliases` / `memberNames` / `folders` / `memberOf` / `locks` / `ownWrites` 及其顶层初始化；`idFor`、`aliasesOf`、`readLinks` / `saveLinks`、`linkedProjects`、`resolveKey`、`projectDir`、`projectNameTaken`、`nameOfFolder`、`linkedNameOf`、`onLinksChange`、`projectsIn` / `subsIn`、`refreshMembers`、`groupIdOf`、`folderGroups`、`folderGroupOf`、`saveFolders`、`withLock`、`onProjectWrite`。链接与目录组的动作（`inspectFolder` / `browseFolder` / `linkFolder` / `unlinkProject` / `openFolderGroup` / `closeFolderGroup` / `visitFolder`）也随状态一起搬入，因为它们都要读写这些 Map。
+- **已顺手进 `paths.ts`**（纯函数，无状态）：`folderPath`、`showPath`；`isGone` 最终归位 `state.ts`（`inspectFolder` 使用）。
+- **留在 `store.ts`**：`readRefs` / `describeRef` / `writeRefs`、样例与文件读写、新建项目，后续按 §11 的步序再拆。
 - **依赖方向**：`state.ts` → `paths.ts`；`refs.ts` / `samples.ts` / … → `state.ts` + `paths.ts`；`store.ts` → 全部并 re-export。任何子模块不 import `store.ts`。
-- **风险**：顶层 `if (LINKS_ON) { … saveLinks … }` 与监听器必须在同一模块只执行一次；`withLock` 的 `chains` 和 `ownWrites` 必须与 `writeAtomic` 同属一个模块或显式经 state 暴露。若发现路由直接读写 Map（而非经函数），先补访问器再搬。
-- **验证**：同第 1 步（typecheck/test/knip/depcheck、`no-circular`、`versions files folders launcher nested archive`），再加 `git`、`templates`（state 影响项目路径与新建）；预计 `store.ts` 再减 250–350 行，新增 `state.ts` 约 300 行。回滚：单 commit revert。
+- **访问器**：`linkedDir` / `isLinked` / `linkedEntries` / `aliasesOfDir` / `notifyProjectWritten` 让 `store.ts` 不再直接读写 `links` / `aliases` / `projectWritten`；路由仍只经 `store.ts` 的 re-export。
+- **验证（rebase 到含 #584 的 main 后）**：`pnpm typecheck`、`pnpm test`（server 2 文件 9 测试，含新增的单例静态检查）、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` 仍 65 条（无新环）；e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`launcher` 121/121、`nested` 25/25、`archive` 28/28、`git`、`templates` 全部通过，`motion` 72/72、`chat_panel` 89/89。`store.ts` 再减 403 行（1047 → 644），新增 `state.ts` 433 行。回滚：单 commit revert。
 
-第 0 步完成后才重新评估 refs 能否搬（届时它只依赖 state/paths，无环）。
+第 0 步完成后 refs 只依赖 state/paths，无环；按约定暂停在此，等确认后再搬。
 
 
 ## 12. 第 3 批结果
