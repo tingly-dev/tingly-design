@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { dsGlance, missingColourRoles, type DocLookOf } from '@dc/core';
-import { DsInstall } from '../panel/DsInstall';
-import { useDsUpdates } from '../panel/dsSync';
+import { DsInstall } from '../panel/theme/DsInstall';
+import { useDsUpdates } from '../panel/theme/dsSync';
 import { Segmented } from '../Segmented';
 import { useInstalled } from '../ds/ds';
 import { editDoc, useDocIndex } from './docs';

@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HIDE_ATTR, LOCK_ATTR, attr, getStyle } from '@dc/core';
-import { editElement, newUndoGroup, useStore } from '../../store';
-import { lockOf } from '../../layerFlags';
-import { selectedElements } from '../../selection';
-import { alignSelection, distributeSelection, placeSelection } from '../../selectionCommands';
+import { editElement, newUndoGroup, useStore } from '../../../store';
+import { lockOf } from '../../../layerFlags';
+import { selectedElements } from '../../../selection';
+import { alignSelection, distributeSelection, placeSelection } from '../../../selectionCommands';
 import {
   AlignBottom,
   AlignCenterH,
@@ -17,8 +17,8 @@ import {
   EyeOff,
   Lock,
   NoneI,
-} from '../icons';
-import { ColorField, Field, Row, toLength } from './fields';
+} from '../../icons';
+import { ColorField, Field, Row, toLength } from '../fields';
 
 /**
  * The inspector for a multi-selection (`.design/multi-select.md`): one field

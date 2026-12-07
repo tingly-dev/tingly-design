@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { classifyLink, isSafeLinkUrl, readLinkTarget, slideFile, type DcElement, type HumanOp } from '@dc/core';
-import { canvasOf, display, editElement, slideIds, toast, useStore } from '../../store';
-import { slideTitle } from '../slides/slides';
-import { Field, Row, Select } from './fields';
-import { NoneI } from '../icons';
+import { canvasOf, display, editElement, slideIds, toast, useStore } from '../../../store';
+import { slideTitle } from '../../slides/slides';
+import { Field, Row, Select } from '../fields';
+import { NoneI } from '../../icons';
 
 const EXTERNAL = '__url';
 const BROKEN = '__broken';

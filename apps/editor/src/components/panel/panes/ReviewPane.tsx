@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Remark, resolveRemark } from '@dc/core';
-import { display, parsed, togglePane, useStore } from '../../store';
-import { clearRemarks, focusRemark, placeOf, removeRemark, sendable, sendRemarks, setRemarkText } from '../../review';
-import { LOCATE } from '../../locate';
-import { Close } from '../icons';
-import { SideResizer } from '../SideResizer';
+import { display, parsed, togglePane, useStore } from '../../../store';
+import { clearRemarks, focusRemark, placeOf, removeRemark, sendable, sendRemarks, setRemarkText } from '../../../review';
+import { LOCATE } from '../../../locate';
+import { Close } from '../../icons';
+import { SideResizer } from '../../SideResizer';
 
 /** One remark: its number (the pin's), what it points at, the person's words. */
 function Card({ remark, n }: { remark: Remark; n: number }) {

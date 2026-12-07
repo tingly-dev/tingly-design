@@ -2,12 +2,12 @@ import type React from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { attr, getStyle, hasHoleValue, isRepeated, setPropDefault, styleHole, roleOf, styleDeclarations, styleInFormat, templateText, type DcElement, type Inspect } from '@dc/core';
-import { useInstalled } from '../ds/ds';
-import { display, edit, editElement, parsed, useStore } from '../../store';
-import { scaleSelection } from '../../actions';
-import { lockOf } from '../../layerFlags';
-import { Menu, MenuItem } from '../Menu';
-import { ContentSection } from '../ContentForm';
+import { useInstalled } from '../../ds/ds';
+import { display, edit, editElement, parsed, useStore } from '../../../store';
+import { scaleSelection } from '../../../actions';
+import { lockOf } from '../../../layerFlags';
+import { Menu, MenuItem } from '../../Menu';
+import { ContentSection } from '../../ContentForm';
 import {
   AlignBottom,
   AlignCenterH,
@@ -26,9 +26,9 @@ import {
   TextLeft,
   TextRight,
   Wrap,
-} from '../icons';
-import { ColorField, Field, Row, Select, contrastRatio, isTransparent, px, toHex, toLength } from './fields';
-import { Segmented } from '../Segmented';
+} from '../../icons';
+import { ColorField, Field, Row, Select, contrastRatio, isTransparent, px, toHex, toLength } from '../fields';
+import { Segmented } from '../../Segmented';
 
 type Set_ = Record<string, string | null>;
 

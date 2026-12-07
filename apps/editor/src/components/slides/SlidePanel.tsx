@@ -11,7 +11,7 @@ import { InlineRename } from '../InlineRename';
 import { IssueList } from '../IssueList';
 import { ColorField, Field, Row, Select } from '../panel/fields';
 import { Chevron, RoleIcon } from '../icons';
-import { DsInstall } from '../panel/DsInstall';
+import { DsInstall } from '../panel/theme/DsInstall';
 import { SizeRows } from '../panel/SizeRows';
 
 const ROLES = ['Slide', 'Column', 'Row', 'Grid', 'Text', 'Image', 'Vector', 'Link', 'Group', 'Embed', 'Artboard', 'Shape', 'Icon', 'Connector', 'Table', 'Notes'] as const;

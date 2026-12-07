@@ -44,7 +44,7 @@ import { useLanes } from './ElementLanes';
 import { ColorField, Field, Row, Select } from '../panel/fields';
 import { SizePicker } from './SizePicker';
 import { rememberSize, sameSize, type Size } from './motionSizes';
-import { ElementLayers } from '../panel/LayerTree';
+import { ElementLayers } from '../panel/layers/LayerTree';
 
 
 function useMotion() {

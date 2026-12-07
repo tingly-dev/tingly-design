@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { canvasTemplateValues, valuesByName, type DcDoc } from "@dc/core";
-import { newUndoGroup } from "../../editEngine";
-import { display, useCanvas, useStore } from "../../store";
-import { focusBoard } from "../canvas/view";
-import { Chevron } from "../icons";
-import { Segmented } from "../Segmented";
+import { newUndoGroup } from "../../../editEngine";
+import { display, useCanvas, useStore } from "../../../store";
+import { focusBoard } from "../../canvas/view";
+import { Chevron } from "../../icons";
+import { Segmented } from "../../Segmented";
 import { Tweaks, TweakControl, TweakField, setBoardTweak } from "./OtherProps";
 
 /** Past this many values the section grows a filter. */

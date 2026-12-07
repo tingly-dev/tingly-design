@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COLOUR_GROUPS, colourGroup, detectTheme, dsGlance, missingColourRoles, scanSources, strayColours, themeContrast, type ThemeSystem } from '@dc/core';
-import { useStore } from '../../store';
-import { Segmented } from '../Segmented';
+import { useStore } from '../../../store';
+import { Segmented } from '../../Segmented';
 import { DsInstall } from './DsInstall';
 import { useDsUpdates } from './dsSync';
 import { applyTheme, themeName, useThemeInputs, type ThemeScope } from './themeApply';

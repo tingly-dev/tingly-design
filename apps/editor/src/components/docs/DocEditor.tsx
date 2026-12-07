@@ -23,7 +23,7 @@ import { TextColor } from './textColor';
 import { DocPointers } from './DocPointers';
 import { hasLanding, placeLanding } from '../../pointers';
 import { PagePicker } from '../PagePicker';
-import { LinkedPanel } from '../panel/LinkedPanel';
+import { LinkedPanel } from '../panel/panes/LinkedPanel';
 import { isLinkedPicture } from '@dc/core';
 import { linkPick } from '../../linkedPages';
 

@@ -18,9 +18,9 @@ import {
   type ThemeSystem,
   type ThemeTarget,
 } from '@dc/core';
-import { t } from '../../i18n';
-import { canvasOf, display, dropGroup, edit, forgetChange, isLastGroup, newUndoGroup, recordChange, slideIds, toast, undo, useStore } from '../../store';
-import { installedOf, type Installed } from '../ds/ds';
+import { t } from '../../../i18n';
+import { canvasOf, display, dropGroup, edit, forgetChange, isLastGroup, newUndoGroup, recordChange, slideIds, toast, undo, useStore } from '../../../store';
+import { installedOf, type Installed } from '../../ds/ds';
 
 /**
  * Switching a canvas or deck to a theme of an installed design system (`.design/project-theme.md`): which files,
