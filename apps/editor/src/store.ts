@@ -3,6 +3,7 @@ import { chatFits, initialChatOpen, initialPane, KIND_PANE_IDS, rememberChat, re
 import { turnOfDelegate, turnOfFast } from './turns';
 import { readRemarks, reviewInitial, type ReviewState } from './store/review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './store/agent';
+import { uiInitial, type UiState } from './store/ui';
 import {
   rebaseSwap,
   parseCanvas,
@@ -160,7 +161,7 @@ export interface Present {
   dual?: boolean;
 }
 
-export interface State extends AgentState, ReviewState {
+export interface State extends AgentState, ReviewState, UiState {
   project: string | null;
   /** design canvas or slide deck, from the project's files */
   kind: ProjectKind | null;
@@ -175,8 +176,6 @@ export interface State extends AgentState, ReviewState {
   motionView: { format: string; primary: string; scene: string | null; at: number; landed: boolean } | null;
   present: Present | null;
   health: Health | null;
-  /** the AI settings dialog (components/AiSettings.tsx), opened from the launcher, the project menu and the prompt bar */
-  aiSettingsOpen: boolean;
   connected: boolean;
   /** counts the outside changes to pictures and fonts, so frames drawing them ask for the new file (api.frameBase) */
   assetRev: number;
@@ -217,15 +216,6 @@ export interface State extends AgentState, ReviewState {
   moveMenu: { x: number; y: number } | null;
   /** the form for what the selected element holds (a picture's source, a link's address, a card's parts), opened by a double-click or Enter; see expand.ts */
   expand: { file: string; tid: number; x: number; y: number; near?: string } | null;
-  journalOpen: boolean;
-  /** the "Keyboard shortcuts" dialog */
-  shortcutsOpen: boolean;
-  /** the project-wide search dialog (components/Search.tsx), opened with Cmd/Ctrl+K or the bar's button */
-  searchOpen: boolean;
-  /** "Send to…": the page being sent and the kind it is going to (components/SendTo.tsx) */
-  send: { page: string; to: 'slides' | 'motion' | 'design' } | null;
-  /** the project-level version history dialog every kind opens from the project menu (.design/version-history.md) */
-  versionsOpen: boolean;
   view: { x: number; y: number; zoom: number };
   viewport: { w: number; h: number };
   runtimeErrors: Record<string, string | null>;
@@ -244,7 +234,6 @@ export const useStore = create<State>(() => ({
   motionView: null,
   present: null,
   health: null,
-  aiSettingsOpen: false,
   connected: false,
   assetRev: 0,
   loaded: false,
@@ -270,17 +259,13 @@ export const useStore = create<State>(() => ({
   moveDrag: null,
   moveMenu: null,
   expand: null,
-  journalOpen: false,
-  shortcutsOpen: false,
-  searchOpen: false,
-  send: null,
-  versionsOpen: false,
   view: { x: 80, y: 120, zoom: 0.5 },
   viewport: { w: 1000, h: 700 },
   runtimeErrors: {},
   jqDraft: '',
   ...agentInitial(),
   ...reviewInitial(),
+  ...uiInitial(),
   toasts: [],
   undo: [],
   redo: [],
