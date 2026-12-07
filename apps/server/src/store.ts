@@ -66,12 +66,14 @@ import {
   templateOf,
 } from '@dc/core';
 import { PROJECTS_DIR } from './layout';
-import { hasLookDescription, translator, type Language, type TFunction } from '@dc/i18n';
+import { translator, type Language, type TFunction } from '@dc/i18n';
 import { ASSET_TYPES, HttpError, assetRel, assetType, entryRel, entryType, inNestedProject, isProjectName, isSubSkipped, isTracked, kindOf, safeRel, showPath, walk } from './store/paths';
+import { lookReadme } from './store/dsAssets';
 import { browseFolder, closeFolderGroup, folderGroups, inspectFolder, isGone, isLinked, linkFolder, linkedDir, linkedProjects, notifyProjectWritten, onLinksChange, onProjectWrite, ownWrites, projectDir, projectNameTaken, resolveKey, subsIn, unlinkProject, visitFolder } from './store/state';
 
 export { PROJECTS_DIR, ROOT as REPO_ROOT } from './layout';
 export type { FileState, FolderGroup, Reference } from '@dc/core';
+export * from './store/dsAssets';
 export * from './store/paths';
 export * from './store/refs';
 export * from './store/samples';
@@ -166,16 +168,6 @@ export async function readEntry(name: string, rel: string): Promise<Buffer | nul
 
 type Written = { content: string; version: string };
 
-/** A look's own description (its words, in the person's language), when it has one; the html-ppt looks have none and carry its credit line instead. */
-export function lookDescription(look: NonNullable<ReturnType<typeof lookOf>>, title: string, t: TFunction): string | undefined {
-  return hasLookDescription(look.id) ? t(`starter.lookDescription.${look.id}`, { title }) : undefined;
-}
-
-/** The README a design system started from a look begins with. */
-export function lookReadme(look: NonNullable<ReturnType<typeof lookOf>>, title: string, t: TFunction): string {
-  return lookDescription(look, title, t) ?? t('starter.dsLookReadme', { title, look: t(`ds.look.${look.id}`, { defaultValue: look.id }), id: look.id });
-}
-
 /**
  * tokens.css is generated from tokens.json (never written by hand): rebuilt
  * whenever tokens.json changes, from the editor, Claude Code or a terminal.
@@ -206,42 +198,6 @@ async function regenGuide(name: string, t: ReturnType<typeof resolveTokens>): Pr
     return { content: next, version: await writeAtomic(name, DS_README, next) };
   }
   return null;
-}
-
-/** Binary files of a project (images, fonts), for the asset views. */
-export async function listAssets(name: string): Promise<{ path: string; size: number }[]> {
-  const dir = projectDir(name);
-  const out: { path: string; size: number }[] = [];
-  const visit = async (d: string) => {
-    let entries;
-    try {
-      entries = await readdir(d, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    const pending: Promise<{ path: string; size: number } | null>[] = [];
-    for (const e of entries) {
-      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
-      const p = join(d, e.name);
-      if (e.isDirectory()) await visit(p);
-      else {
-        const rel = relative(dir, p).split(sep).join('/');
-        try {
-          assetRel(rel);
-          pending.push(stat(p).then((st) => ({ path: rel, size: st.size }), () => null));
-        } catch {
-          // a text file or something else
-        }
-      }
-    }
-    for (const item of await Promise.all(pending)) if (item) out.push(item);
-  };
-  for (const top of ['assets', 'fonts', 'ds', 'data']) await visit(join(dir, top));
-  return out.sort((a, b) => a.path.localeCompare(b.path));
-}
-
-export async function removeAsset(name: string, rel: string): Promise<void> {
-  await rm(join(projectDir(name), assetRel(rel)), { force: true });
 }
 
 /**
