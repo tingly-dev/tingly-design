@@ -1,6 +1,6 @@
 # 编辑器的状态：把一个大 store 按"谁用它"分成几片
 
-状态：**实施中**（方案已确认；底座的请求 / 对话切片与编辑引擎已实施；下一阶段五步表见 §5，第 1 步 UI 面板、第 2 步类型舞台状态、第 3 步的 3a 已完成）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
+状态：**实施中**（方案已确认；底座的请求 / 对话切片与编辑引擎已实施；下一阶段五步表见 §5，第 1 步 UI 面板、第 2 步类型舞台状态、第 3 步的 3a 与 3c 已完成，3b 待确认）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
 
 ## 1. 问题
 
@@ -78,7 +78,7 @@
 |---|---|---|---|---|---|
 | **1（已实施）** | `store/ui.ts`：`aiSettingsOpen`、`journalOpen`、`shortcutsOpen`、`searchOpen`、`send`、`versionsOpen` 六个面板 / 对话框字段，`UiState` 与 `uiInitial()`；`State` 继承它，`store.ts` 展开初始值。打开项目时的重置仍留在原处，时机不变 | `store.ts` → `store/ui.ts`；切片不 import 任何模块 | **低**：纯类型 / 初始值，不碰编辑、保存、请求时序 | `chat_panel`、`search`、`versions`、`cross_kind_pages`；另按清单跑 `pointer`、`review`、`follow_up`、`fast` | +31 / −15 |
 | **2（已实施）** | `components/slides/state.ts` 收 `slide`、`layout`、`present` 与 `Present` 类型（41 行）；`components/motion/state.ts` 收 `motionView` 与 `MotionView`（25 行）；字段类型、初始值由切片给出，`openProject` 的重置仍逐字留在原处 | `store.ts` → 两个 kind 的 state 文件；kind state 不 import store，只声明类型与初始值 | 低–中：重置与 `openProject` 的先后不能变 | `slides`、`present`、`motion`、`slide_to_motion`、`versions` | +66 / −32 |
-| **3（拆成 3a/3b/3c）** | 项目 / 文件与事件：3a `openProject`（已实施）；3b `onEvent` 与订阅；3c `assetRev` 与其余资源状态。`ProjectCtx` 注入 `get` / `set` / `update` / `toast` / 选择器 / 事件依赖，切片只 import `@dc/core` 与 `../api` | `store.ts` → `store/project.ts` → core / api；切片不 import 任何会回到 store 的模块 | 中–高：加载、订阅、重置与事件合并都在这里 | 3a `launcher`、`files`、`versions`、`chat_panel`、`pointer`、`fast`；3b/3c 见下表 | +72 / −24（3a） |
+| **3（拆成 3a/3b/3c）** | 项目 / 文件与事件：3a `openProject`（已实施）；3b `onEvent` 与订阅（待确认）；3c `assetRev` 与其余资源状态（已实施）。`ProjectCtx` 注入 `get` / `set` / `update` / `toast` / 选择器 / 事件依赖，切片只 import `@dc/core` 与 `../api` | `store.ts` → `store/project.ts` → core / api；切片不 import 任何会回到 store 的模块 | 中–高：加载、订阅、重置与事件合并都在这里 | 3a `launcher`、`files`、`versions`、`chat_panel`、`pointer`、`fast`；3b/3c 见下表 | +72 / −24（3a） |
 | 4 | 选择与编辑 UI 状态：`store/selection.ts` 收 `Sel` / `Selection` / `sameSel` / `selKey` / `MoveDrag` / `Tool`、`selection` / `selected` / `tool` / `mode` / `inspect` / `lastScale` 与把单选收敛成集合的订阅；编辑引擎已在 `editEngine.ts`，不再动 | `store.ts` → `store/selection.ts`；`selection.ts` 只 import 类型与 `useStore` 的订阅 context | 中：选择时序、多选主成员与图层树同步；一步一个 commit | `e2e`、`slides`、`motion`、`layers`、`fast_motion`、`canvas_scale`、`review` | +170 / −150 |
 | 5 | 请求与对话余项 + 门面归位：`store/request.ts` 收 `recordChange` / `forgetChange` / `dismissFollowUp` / `setBarCollapsed` / `toggleChat` / `openPane` / `togglePane`、fast 结束并入轮次的订阅、`endTurn` / `undoDelegate`；随后把 `store.ts` 挪成 `store/index.ts`，消除同名文件与目录的歧义 | `store.ts` → `store/request.ts` → `agent` / `editEngine` / `panes` / `local`；`store/index.ts` re-export 全部切片 | 中：请求栏折叠、follow-up、轮次与撤销的时序 | `chat_panel`、`follow_up`、`fast`、`delegate`、`chat_interject`、`side_resize`、`versions` | +200 / −200 |
 
@@ -102,11 +102,15 @@
 |---|---|---|---|---|---|
 | **3a（已实施）** | `openProject`：地址回写、清空舞台、files / journal / conversation / transcript 加载、kind 与 pane、deck 的起始 slide、事件订阅、转换提示 | `ProjectCtx`：`get` / `set` / `update` / `toast` / `slideIds` / `deckOf` / `onEvent` / `agentReset` / `remarks` / `clearPointers` / `initialPane` / `initialChatOpen` | 中：两次 `set` 的字段与顺序、加载前后的重置时机 | `launcher`、`files`、`versions`、`chat_panel`、`pointer`、`fast` | +72 / −24 |
 | 3b | `onEvent` 与事件订阅：`file` / `delete` / `assets` / `entries` / `pointer` / `journal` / `delegate` 分支、`creditedRun`；`endTurn` / `setFastDone` 仍由门面注入，动态导入资产模块的回调也由 context 给 | `EventCtx`：`get` / `set` / `toast` / `delegateEventPatch` / `endTurn` / `setFastDone` / `creditedRun` / `pointChange` / `showPointer` / 资产变更回调 | 高：文件事件与运行事件的合并、`before` / `after` 记账、完成 toast 与轮次结束 | `pointer`、`files`、`chat_panel`、`chat_interject`、`follow_up`、`fast`、`delegate` | +160 / −150 |
-| 3c | `assetRev` 字段与初始值、`assetTimer`、`bumpAssetRev`；`onEvent` 改从切片导入 | `store/assets.ts` 只声明类型 / 初始值 / 防抖更新；`onEvent` 的调用经导出函数或 `EventCtx` | 低：只影响帧重绘的计数节流 | `files`、`image_gen`、`pointer`、`versions`、`chat_panel` | +50 / −25 |
+| **3c（已实施）** | `store/assets.ts`（28 行）收 `assetRev` 字段与初始值、`assetTimer`、`bumpAssetRev(ctx)`；`onEvent` 仍留在门面，调用时传入 `assetsCtx`（`bump` 做 `set` 加一） | `store.ts` → `store/assets.ts`；切片不 import 任何模块 | 低：只影响帧重绘的计数节流 | `files`、`image_gen`、`pointer`、`versions`、`chat_panel` | +28 / −16 |
 
 **3a 已实施**：`store/project.ts`（72 行）收 `openProjectIn(name, ctx)`；`store.ts` 的 `openProject` 变成一行门面，`ProjectCtx` 的适配对象就放在原位置。第一次 `set`（加载前的整体重置）与第二次 `set`（加载后的 kind / pane / slide）字段、顺序、`get()` 读取与 `stopEvents` 的先后都逐一保留。一开始直接 import `agentReset` / `readRemarks` / `clearPointers` / `initialPane` / `initialChatOpen` 时，`no-circular` 从 64 升到 **69**（`project.ts` 经这些模块回到 `store.ts` 的 5 条新环）；改为把这些依赖全部放进 `ProjectCtx` 后回到 **64 条 / 0 error**。3b / 3c 同样必须注入依赖，不得 import 会回到 store 的模块。`store.ts` 545 → **521 行**。
 
 验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` 64 条 / 0 error（492 模块，无新环）；e2e `launcher` 121/121、`files` 13/13、`versions` 61/61、`chat_panel` 89/89、`pointer` 38/38、`fast` 6/6。
+
+**3c 已实施**：`store/assets.ts`（28 行）收 `AssetsState` / `assetsInitial()`（`assetRev`）、`assetTimer` 与 `bumpAssetRev(ctx)`；防抖仍是 150ms，`onEvent` 仍在门面，两处调用改为 `bumpAssetRev(assetsCtx)`，`bump` 回调只做原来的 `set((s) => ({ assetRev: s.assetRev + 1 }))`。重置时机不变（打开项目不清 `assetRev`，与之前一致）。`store.ts` 521 → **517 行**。
+
+验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；rebase 到含 #610（循环依赖线程）的 main 后 `no-circular` 从 64 降到 **2 条 / 0 error**（503 模块；只剩已知的 `editEngine ↔ store` 两条，本切片没有新增环）；e2e `files` 13/13、`image_gen` 26/26、`pointer` 38/38、`versions` 61/61、`chat_panel` 89/89。
 
 ## 6. 待办与注意
 
