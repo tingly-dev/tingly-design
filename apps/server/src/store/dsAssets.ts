@@ -1,15 +1,15 @@
 import { rm, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { hasLookDescription, type TFunction } from '@dc/i18n';
-import { lookOf } from '@dc/core';
+import { DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss, consumingGuide, lookOf, parseDsIndex, resolveTokens, withConsumingGuide } from '@dc/core';
 import { assetRel } from './paths';
 import { projectDir } from './state';
+import { readOne, writeAtomic } from './write';
 
 /**
- * A design system's assets: the words a look starts from and the binary files its project keeps.
- * The generated tokens.css / README appendix (`regenTokensCss`) stays in `store.ts` until the
- * read/write core (`readOne` / `writeAtomic`) is split in its own confirmed step, so this module
- * does not import `store.ts` and no cycle is made. `store.ts` re-exports it, so callers are unchanged.
+ * A design system's assets: the words a look starts from, the generated tokens.css / README
+ * appendix, and the binary files its project keeps. Reads and writes through `store/write.ts`;
+ * `store.ts` re-exports it, so callers are unchanged.
  */
 
 /** A look's own description (its words, in the person's language), when it has one; the html-ppt looks have none and carry its credit line instead. */
@@ -20,6 +20,40 @@ export function lookDescription(look: NonNullable<ReturnType<typeof lookOf>>, ti
 /** The README a design system started from a look begins with. */
 export function lookReadme(look: NonNullable<ReturnType<typeof lookOf>>, title: string, t: TFunction): string {
   return lookDescription(look, title, t) ?? t('starter.dsLookReadme', { title, look: t(`ds.look.${look.id}`, { defaultValue: look.id }), id: look.id });
+}
+
+type Written = { content: string; version: string };
+
+/**
+ * tokens.css is generated from tokens.json (never written by hand): rebuilt
+ * whenever tokens.json changes, from the editor, Claude Code or a terminal.
+ * Returns each generated file's new content when it changed.
+ */
+export async function regenTokensCss(name: string): Promise<{ css: Written | null; readme: Written | null } | null> {
+  const tokens = await readOne(name, DS_TOKENS);
+  if (!tokens) return null;
+  const index = await readOne(name, DS_INDEX);
+  const t = resolveTokens(tokens.content);
+  const css = compileTokensCss(t, { title: index ? parseDsIndex(index.content).title : t.name });
+  const cur = await readOne(name, DS_TOKENS_CSS);
+  const wroteCss = cur?.content === css ? null : { content: css, version: await writeAtomic(name, DS_TOKENS_CSS, css) };
+  // the README's "Consuming this system" appendix follows the tokens the same way (a system without a README gets none)
+  const wroteReadme = await regenGuide(name, t);
+  return { css: wroteCss, readme: wroteReadme };
+}
+
+/** The README's appendix for `t`; the file is read again just before it is written so a brand-book edit made meanwhile is kept. */
+async function regenGuide(name: string, t: ReturnType<typeof resolveTokens>): Promise<Written | null> {
+  const guide = consumingGuide(t);
+  for (let tries = 0; tries < 3; tries++) {
+    const cur = await readOne(name, DS_README);
+    if (!cur) return null;
+    const next = withConsumingGuide(cur.content, guide);
+    if (next === cur.content) return null;
+    if ((await readOne(name, DS_README))?.version !== cur.version) continue;
+    return { content: next, version: await writeAtomic(name, DS_README, next) };
+  }
+  return null;
 }
 
 /** Binary files of a project (images, fonts), for the asset views. */
