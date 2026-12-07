@@ -17,3 +17,8 @@ export function fmtDate(at: string | number, locale: string): string {
   return new Date(at).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+/** A compact date and time in comments and journal rows: `12/7, 10:04`. */
+export function fmtShortDateTime(at: string | number | Date, locale: string): string {
+  return new Date(at).toLocaleString(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
