@@ -169,4 +169,18 @@ DC_E2E_OFFSET=<本线程唯一值> pnpm e2e <受影响的套件...>
 
 ## 9. 第 1 批结果
 
-见本文件末尾随第 1 批合入的 PR 描述；三个 commit 都是类型 / 工具 / 无样式组件级别的整理，行为与 DOM 不变。
+三个 commit 都是类型 / 工具 / 无样式组件级别的整理，行为与 DOM 不变：
+
+| Commit | 内容 | 文件 |
+|---|---|---|
+| `refactor(core): share API DTO types between editor and server` | `FileState`、`FolderGroup`、`Reference`、`VersionDetail`、`ClaudeEndpointTest`、`ClaudeFoundSource`、`ServerEvent` 收进 `packages/core/src/apiTypes.ts`；editor `api.ts` 保留同名 re-export，server 改为 import；`StyleSet` 直接用 core 的 | +88 core，−~90 重复声明 |
+| `refactor(editor): one helper for project raw URLs and small shared utils` | `api.rawUrl` 取代 ds / dash 的 `rawUrl` 与三处内联拼接；`format.ts` 的 `fmtSize`；core 导出 `within` 给 `ElementLanes` | 约 −25 行重复 |
+| `refactor(editor): share issue list and run file chips` | `IssueList`（幻灯片 / 动效检查面板）、`RunFiles`（请求栏历史 / 对话记录）；DOM 与类名逐字不变 | +39 组件，−~50 行重复 |
+
+验证（本 worktree，`DC_E2E_OFFSET=6417`）：
+
+- `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 全部通过；
+- `pnpm e2e slides motion`：25/25、72/72 通过；
+- `pnpm e2e run_feed chat_panel`：48/48、89/89 通过；
+- `pnpm e2e ds dash docs`：验证 `rawUrl` 的三处使用（设计系统素材、看板数据、文档图片）。
+
