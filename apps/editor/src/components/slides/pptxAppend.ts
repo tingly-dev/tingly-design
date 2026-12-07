@@ -3,7 +3,8 @@ import type { PptxDiagnostic } from '@dc/core';
 import { api, type PptxAppendPlan } from '../../api';
 import { removeFileNow, savedUpTo } from '../../editEngine';
 import { t } from '../../i18n';
-import { deckOf, editDeck, useStore } from '../../store';
+import { deckOf, useStore } from '../../store';
+import { editDeck } from '../../editEngine';
 
 /** Appending a PowerPoint to the deck that is open: the server converts (nothing written),
  * then this transaction brings the batch in — uploads first (invisible), the deck order

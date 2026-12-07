@@ -27,7 +27,8 @@ import {
 import { api } from './api';
 import { t } from './i18n';
 import { ExecSession, replay } from './executor';
-import { canvasOf, deckOf, display, enqueueResult, newUndoGroup, slideIds, toast, useStore } from './store';
+import { canvasOf, deckOf, display, slideIds, toast, useStore } from './store';
+import { enqueueResult, newUndoGroup } from './editEngine';
 import type { FastLine, LastRun } from './store/agent';
 import { visibleBoards } from './components/canvas/view';
 import { slideTitle } from './components/slides/slides';

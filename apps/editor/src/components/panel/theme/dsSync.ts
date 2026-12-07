@@ -22,7 +22,8 @@ import {
 } from '@dc/core';
 import { api } from '../../../api';
 import { t } from '../../../i18n';
-import { display, dropGroup, edit, isLastGroup, newUndoGroup, toast, undo, useStore } from '../../../store';
+import { display, toast, useStore } from '../../../store';
+import { dropGroup, edit, isLastGroup, newUndoGroup, undo } from '../../../editEngine';
 import { installedOf, useInstalled } from '../../ds/ds';
 import { themeFiles } from './themeApply';
 

@@ -3,7 +3,8 @@ import { IconCopy, IconPencil, IconRefresh, IconStar, IconStarFilled, IconTrash 
 import { ShortcutLine } from '../Shortcuts';
 import { useTranslation } from 'react-i18next';
 import { BUILDS, deckSize, TRANSITIONS, attr, checkSlide, getStyle, googleFace, isLayoutFile, layerTree, layoutIdOf, rootElement, slideFile, slideIdOf, slideLayout, type Layer } from '@dc/core';
-import { deckOf, display, editDeck, editElement, parsed, useDeck, useStore } from '../../store';
+import { deckOf, display, parsed, useDeck, useStore } from '../../store';
+import { editDeck, editElement } from '../../editEngine';
 import { isHidden, resizeDeck, setSectionAttr, slideTitle, toggleHidden } from './slides';
 import { deleteLayout, duplicateLayout, layoutName, layoutUsage, openLayout, renameLayout, resetSlideToLayout, setDefaultLayout, updateSlidesUsingLayout } from './layouts';
 import { SaveLayoutDialog } from './LayoutPicker';

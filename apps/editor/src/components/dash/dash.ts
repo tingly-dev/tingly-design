@@ -25,7 +25,8 @@ import {
   type ToDash,
 } from '@dc/core';
 import { api } from '../../api';
-import { display, edit, editParsed, openPane, toast, useStore } from '../../store';
+import { display, openPane, toast, useStore } from '../../store';
+import { edit, editParsed } from '../../editEngine';
 import { currentTheme, onTheme } from '../../theme';
 import { at } from '../../base';
 import { t } from '../../i18n';

@@ -2,7 +2,8 @@ import { SideResizer } from '../SideResizer';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DASH_INDEX, datasetIdOf } from '@dc/core';
-import { display, edit, toast, useStore } from '../../store';
+import { display, toast, useStore } from '../../store';
+import { edit } from '../../editEngine';
 
 /**
  * The dashboard's files as text. The original lets only Claude write the

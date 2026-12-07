@@ -20,7 +20,8 @@ import {
   type StarterLayout,
 } from '@dc/core';
 import { askConfirm } from '../ConfirmDialog';
-import { deckOf, deleteFile, display, dropGroup, edit, editDeck, editElement, newUndoGroup, parsed, slideIds, toast, useStore, type State } from '../../store';
+import { deckOf, display, parsed, slideIds, toast, useStore, type State } from '../../store';
+import { deleteFile, dropGroup, edit, editDeck, editElement, newUndoGroup } from '../../editEngine';
 import { replaceUrl } from '../../host';
 import { t } from '../../i18n';
 import { goToSlide, renumberSlides } from './slides';

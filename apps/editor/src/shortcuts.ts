@@ -13,7 +13,8 @@ import {
 } from './actions';
 import { expandSelection } from './expand';
 import { openMoveMenu } from './canvasMove';
-import { redo, togglePane, undo, useStore, type Tool } from './store';
+import { togglePane, useStore, type Tool } from './store';
+import { redo, undo } from './editEngine';
 import { fitAll, zoomAt, zoomToSelection } from './components/canvas/view';
 import { addSlide, stepSlide } from './components/slides/slides';
 import { presentClearTyped, presentDigit, presentErase, presentFirst, presentJump, presentLast, presentStep, startPresent, startPresenter, stopPresent, toggleBlank, toggleHelp, toggleNotes, unblank } from './components/slides/presentState';

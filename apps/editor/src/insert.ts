@@ -1,5 +1,6 @@
 import type { Where } from '@dc/core';
-import { display, editElement, parsed, useStore } from './store';
+import { display, parsed, useStore } from './store';
+import { editElement } from './editEngine';
 
 /**
  * Insert markup into an artboard, slide or scene and return the new element's tid: located by its

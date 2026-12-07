@@ -7,7 +7,8 @@ import { api } from '../../api';
 import { insertHtml } from '../../insert';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { boardEmbed } from '../../boards';
-import { deleteFile, display, edit, editElement, editParsed, forgetChange, parsed, recordChange, toast, undo, useStore } from '../../store';
+import { display, forgetChange, parsed, recordChange, toast, useStore } from '../../store';
+import { deleteFile, edit, editElement, editParsed, undo } from '../../editEngine';
 import { t } from '../../i18n';
 import { offerUndo, putFiles } from '../../undoRemove';
 

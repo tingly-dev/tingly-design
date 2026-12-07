@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { classifyLink, isSafeLinkUrl, readLinkTarget, slideFile, type DcElement, type HumanOp } from '@dc/core';
-import { canvasOf, display, editElement, slideIds, toast, useStore } from '../../../store';
+import { canvasOf, display, slideIds, toast, useStore } from '../../../store';
+import { editElement } from '../../../editEngine';
 import { slideTitle } from '../../slides/slides';
 import { Field, Row, Select } from '../fields';
 import { NoneI } from '../../icons';

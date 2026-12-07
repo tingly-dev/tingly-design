@@ -15,7 +15,8 @@ import {
 } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../insert';
-import { deleteFile, deckOf, display, edit, editDeck, editElement, newUndoGroup, parsed, slideIds, toast, useStore } from '../../store';
+import { deckOf, display, parsed, slideIds, toast, useStore } from '../../store';
+import { deleteFile, edit, editDeck, editElement, newUndoGroup } from '../../editEngine';
 import { replaceUrl } from '../../host';
 import { filesOf, importFilesLabel, type ImportTarget } from '../ImportHere';
 import { appendPptx } from './pptxAppend';

@@ -5,7 +5,8 @@ import { NOTE_SIZES, boardTweaks, formatTime, setPropDefault, timeSpec, type Tim
 import { duplicateBoard, resetCrop, resizeBoard, scaleBoard, startCrop, updateBoard, updateNote } from '../../../actions';
 import { SendToButtons } from '../../SendTo';
 import { SizeRows } from '../SizeRows';
-import { deleteBoard, display, edit, useStore } from '../../../store';
+import { display, useStore } from '../../../store';
+import { deleteBoard, edit } from '../../../editEngine';
 import { TEXT_COLORS, sizeOf } from '../../canvas/Item';
 import { frames } from '../../canvas/frameBridge';
 import { PauseFilled, PlayFilled } from '../../icons';

@@ -19,7 +19,8 @@ import {
   type NoteEntry,
   type ScaleAnchor,
 } from '@dc/core';
-import { canvasOf, deleteBoard, deleteFile, display, edit, editCanvas, editElement, newUndoGroup, parsed, slideIds, toast, useStore } from './store';
+import { canvasOf, display, parsed, slideIds, toast, useStore } from './store';
+import { deleteBoard, deleteFile, edit, editCanvas, editElement, newUndoGroup } from './editEngine';
 import { offerUndo, putFiles } from './undoRemove';
 import { focusBoard } from './components/canvas/view';
 import { getClip, setClip } from './clipboard';

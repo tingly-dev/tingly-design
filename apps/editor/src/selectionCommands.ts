@@ -1,4 +1,5 @@
-import { newUndoGroup, useStore } from './store';
+import { useStore } from './store';
+import { newUndoGroup } from './editEngine';
 import { post } from './components/canvas/frameBridge';
 
 /**

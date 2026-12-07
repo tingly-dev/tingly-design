@@ -3,7 +3,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { HIDE_ATTR, LOCK_ATTR, attr, elementSource, isRepeated, layerTree, pathTo, roleOf, rootElement, slideFile, type DcDoc, type Layer, type NoteEntry, type Where } from '@dc/core';
-import { canvasOf, display, editElement, newUndoGroup, parsed, selKey, toast, useCanvas, useStore, type Sel } from '../../../store';
+import { canvasOf, display, parsed, selKey, toast, useCanvas, useStore, type Sel } from '../../../store';
+import { editElement, newUndoGroup } from '../../../editEngine';
 import { focusBoard, onPage } from '../../canvas/view';
 import { updateBoard, updateNote } from '../../../actions';
 import { allFlagged, keyOf, selectionOf, setFlags, soloPlan } from '../../../layerFlags';

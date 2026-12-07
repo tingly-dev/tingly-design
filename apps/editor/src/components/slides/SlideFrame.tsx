@@ -1,7 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { deckSize, faceMarkup, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
 import { api } from '../../api';
-import { deckOf, display, editElement, parsed, toast, useStore } from '../../store';
+import { deckOf, display, parsed, toast, useStore } from '../../store';
+import { editElement } from '../../editEngine';
 import { frames, post } from '../canvas/frameBridge';
 import { handleKey, leaveField } from '../../shortcuts';
 import { applyMarquee, applySelect, applyStyleSets } from '../../selection';

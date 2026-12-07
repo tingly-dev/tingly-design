@@ -1,5 +1,6 @@
 import { applyHumanOps, insertElements, movedElementHtml, moveElementsAcross, parseDc, rootElement, type ElementPlacement, type HumanOp, type Where } from '@dc/core';
-import { canvasOf, display, enqueueResult, inertDocument, newUndoGroup, toast, useStore } from './store';
+import { canvasOf, display, toast, useStore } from './store';
+import { enqueueResult, inertDocument, newUndoGroup } from './editEngine';
 import { measureRoot } from './components/canvas/frameBridge';
 
 /**

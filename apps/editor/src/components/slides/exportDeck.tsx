@@ -1,5 +1,5 @@
 import { deckToMarkdown, SLIDE_BASE_CSS, deckSize, sceneBaseCss, applyHumanOps, boardFilesFor, boardFrameDoc, boardSize, isBoardEmbedPath, isDashBundlePath, timeSpec, drawSlideArt, faceMarkup, paintLayer, parseDc, textBoxIndent, slideFile, EMBED_CSP, fxMarkup, FX_STILL_MS, type HumanOp } from '@dc/core';
-import { inertDocument } from '../../store';
+import { inertDocument } from '../../editEngine';
 import { api } from '../../api';
 import { deckOf, display, slideIds, toast, useStore } from '../../store';
 import { goToSlide, isHidden, notesOf, slideTitle } from './slides';
