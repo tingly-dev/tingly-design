@@ -82,6 +82,12 @@ export function setView(v: Partial<View>): void {
   useStore.setState((s) => ({ view: { ...s.view, ...v } }));
 }
 
+/** Pan with a two-finger scroll or a drag on empty canvas; zoom with ctrl/⌘ + wheel or a pinch. */
+export function handleWheel(dx: number, dy: number, ctrl: boolean, sx: number, sy: number): void {
+  if (ctrl) zoomAt(Math.exp(-dy * 0.0025), sx, sy);
+  else panBy(dx, dy);
+}
+
 export function zoomAt(factor: number, sx: number, sy: number): void {
   const view = currentView();
   const zoom = Math.min(4, Math.max(0.05, view.zoom * factor));

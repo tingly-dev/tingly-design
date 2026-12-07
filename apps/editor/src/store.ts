@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { chatFits, initialChatOpen, initialPane, KIND_PANE_IDS, rememberChat, rememberPane, type PaneId } from './panes';
-import { turnOfDelegate, turnOfFast } from './turns';
+import { turnOfDelegate, turnOfFast } from './turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './store/review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './store/agent';
 import { uiInitial, type UiState } from './store/ui';
@@ -36,7 +36,9 @@ import {
 import { api, CLIENT_ID, type FileState, type Health, type ServerEvent } from './api';
 import { clearPointers, pointChange, showPointer } from './pointers';
 import { t } from './i18n';
-import { headlessRun } from './headless';
+import { emitAssetsChanged, emitDataChanged } from './fileEvents';
+import { parsed } from './parseDoc';
+import { headlessRun } from './headlessSink';
 import { readPref, writePref } from './local';
 import { deleteFile, edit, editParsed } from './editEngine';
 
@@ -259,17 +261,8 @@ export function canvasOf(s: State): CanvasJson {
   return canvasCache.canvas;
 }
 
-const docCache = new Map<string, DcDoc>();
 /** Parsed artboard source, cached by content (selectors run on every pan and zoom). */
-export function parsed(src: string): DcDoc {
-  let d = docCache.get(src);
-  if (!d) {
-    d = parseDc(src);
-    if (docCache.size > 32) docCache.delete(docCache.keys().next().value!);
-    docCache.set(src, d);
-  }
-  return d;
-}
+export { parsed };
 
 let deckCache: { text: string | undefined; deck: DeckJson } = { text: undefined, deck: parseDeck(undefined) };
 export function deckOf(s: State): DeckJson {
@@ -400,9 +393,9 @@ function onEvent(e: ServerEvent): void {
       return { files };
     });
   } else if (e.type === 'assets') {
-    void import('./components/ds/ds').then((m) => m.assetsChanged());
+    emitAssetsChanged();
     if (e.path && !isDataPath(e.path)) bumpAssetRev();
-    if (get().kind === 'dashboard') void import('./components/dash/dash').then((m) => m.dataChanged(e.path));
+    if (get().kind === 'dashboard') emitDataChanged(e.path);
   } else if (e.type === 'entries') {
     // a file the editor does not track (a tool's data beside the project's files): the files pane re-lists
     bumpAssetRev();

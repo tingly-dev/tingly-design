@@ -1,5 +1,5 @@
 import { newUndoGroup, useStore } from './store';
-import { post } from './components/canvas/Board';
+import { post } from './components/canvas/frameBridge';
 
 /**
  * Batch geometry commands, sent to the stage frame that measured the elements

@@ -2,16 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addBoard, addNote } from '../../actions';
 import { useCanvas, useStore } from '../../store';
-import { dropLiveView, flushView, liveView, onPage, panBy, setViewWriter, toCanvas, zoomAt } from './view';
+import { dropLiveView, flushView, handleWheel, liveView, onPage, setViewWriter, toCanvas } from './view';
 import { BoardView } from './Board';
 import { CanvasItem } from './Item';
 
 /** Pan with a two-finger scroll or a drag on empty canvas; zoom with ctrl/⌘ + wheel or a pinch. */
-export function handleWheel(dx: number, dy: number, ctrl: boolean, sx: number, sy: number): void {
-  if (ctrl) zoomAt(Math.exp(-dy * 0.0025), sx, sy);
-  else panBy(dx, dy);
-}
-
 type Draft =
   | { kind: 'box'; tool: 'frame' | 'rect' | 'oval'; x0: number; y0: number; x1: number; y1: number }
   | { kind: 'line'; tool: 'line' | 'arrow'; x0: number; y0: number; x1: number; y1: number }

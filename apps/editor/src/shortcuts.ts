@@ -16,7 +16,7 @@ import { openMoveMenu } from './canvasMove';
 import { redo, togglePane, undo, useStore, type Tool } from './store';
 import { fitAll, zoomAt, zoomToSelection } from './components/canvas/view';
 import { addSlide, stepSlide } from './components/slides/slides';
-import { presentClearTyped, presentDigit, presentErase, presentFirst, presentJump, presentLast, presentStep, startPresent, startPresenter, stopPresent, toggleBlank, toggleHelp, toggleNotes, unblank } from './components/slides/Present';
+import { presentClearTyped, presentDigit, presentErase, presentFirst, presentJump, presentLast, presentStep, startPresent, startPresenter, stopPresent, toggleBlank, toggleHelp, toggleNotes, unblank } from './components/slides/presentState';
 import { closeSearch, openSearch } from './search';
 import { selectAll } from './selection';
 import { nudgeSelection } from './selectionCommands';

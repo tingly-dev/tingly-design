@@ -3,7 +3,7 @@
  * files handed to them. Storage can be missing or refuse writes (private
  * mode, a sandboxed frame); then nothing is remembered and nothing breaks.
  */
-import { catchFile } from './headless';
+import { catchFile } from './headlessSink';
 
 /** The remembered value under `key`, or '' when there is none or storage is unavailable. */
 export function readPref(key: string): string {

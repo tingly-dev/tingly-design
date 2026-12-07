@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 import { copyImage, fileStem, htmlToPng, saveImage } from '../../imageExport';
 import { SERVER } from '../../base';
 import { pdfHint, printWindow, savePdf } from '../../pdfExport';
-import type { ExportItem } from '../FileMenu';
+import type { ExportItem } from '../exportTypes';
 import { CopyPicture, FileText, FilePdf, Picture } from '../icons';
 import { download } from '../../local';
 import { exportDeckPptx } from './PptxExportDialog';

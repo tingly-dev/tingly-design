@@ -22,12 +22,16 @@ import { SERVER } from '../../base';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { t } from '../../i18n';
 import { framePreview, type PreviewDocOptions } from './previewDoc';
+import { setAssetsChanged } from '../../fileEvents';
 
 /**
  * Design-system helpers: tokens as the page reads them, edits of tokens.json
  * and the index as ordinary queued edits (so conflicts replay and undo works),
  * the project's binary assets, and the markup a component preview runs in.
  */
+
+// store.ts tells registered handlers when a file changes; it no longer imports this module.
+setAssetsChanged(assetsChanged);
 
 const get = useStore.getState;
 

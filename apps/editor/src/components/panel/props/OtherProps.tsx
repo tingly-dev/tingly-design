@@ -7,7 +7,7 @@ import { SendToButtons } from '../../SendTo';
 import { SizeRows } from '../SizeRows';
 import { deleteBoard, display, edit, useStore } from '../../../store';
 import { TEXT_COLORS, sizeOf } from '../../canvas/Item';
-import { frames } from '../../canvas/Board';
+import { frames } from '../../canvas/frameBridge';
 import { PauseFilled, PlayFilled } from '../../icons';
 import { ColorField, Field, Row, Select, px, toLength } from '../fields';
 import { Segmented } from '../../Segmented';

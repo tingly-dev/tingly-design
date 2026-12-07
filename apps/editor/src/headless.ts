@@ -8,6 +8,11 @@
  * `tingly-design prompt --fast` (.design/cli.md §4).
  */
 
+import { beginCatch, endCatch, type HeadlessFile } from './headlessSink';
+
+export { catchFile, headlessActive, headlessRun } from './headlessSink';
+export type { HeadlessFile } from './headlessSink';
+
 export interface HeadlessItem {
   id: string;
   label: string;
@@ -15,13 +20,6 @@ export interface HeadlessItem {
   disabled?: boolean;
   /** `arg` carries what the command line named for this run (a slides pptx range); most items ignore it */
   run: (arg?: string) => void | Promise<void>;
-}
-
-export interface HeadlessFile {
-  name: string;
-  type: string;
-  /** base64 */
-  data: string;
 }
 
 type Items = HeadlessItem[] | (() => HeadlessItem[]);
@@ -32,7 +30,6 @@ let offered: { items: Items; pick?: Pick } | null = null;
 let waiting: (() => void)[] = [];
 /** The request bar's fast AI, where the kind has one: the file a request goes to when none is named. */
 let prompting: { file: () => string | undefined } | null = null;
-let catching: { files: Promise<HeadlessFile>[]; errors: string[] } | null = null;
 
 /** Called by `FileMenu` on every render: the list as it is now. */
 export function offerExports(items: Items, pick?: Pick): () => void {
@@ -61,32 +58,6 @@ export function offerPrompt(file: () => string | undefined): () => void {  const
   return () => {
     if (prompting === mine) prompting = null;
   };
-}
-
-/** True while the command line runs an item: one that opens a dialog to ask something makes its file instead. */
-export const headlessActive = (): boolean => catching !== null;
-
-/** True while an item runs headless: `download` hands the file here and does not click a link. */
-export function catchFile(name: string, file: Blob | string): boolean {
-  if (!catching) return false;
-  catching.files.push(
-    (async () => {
-      // a data: or blob: URL the caller owns is read before it is revoked
-      const blob = typeof file === 'string' ? await (await fetch(file)).blob() : file;
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      let s = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      return { name, type: blob.type, data: btoa(s) };
-    })(),
-  );
-  return true;
-}
-
-/** True while an item runs headless: a toast shows nowhere, and an error toast becomes the run's error. */
-export function headlessRun(text: string, kind: string): boolean {
-  if (!catching) return false;
-  if (kind === 'error') catching.errors.push(text);
-  return true;
 }
 
 const settle = () => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 50))));
@@ -128,13 +99,13 @@ const api = {
     if (!item) return { files: [], errors: [`no-item:${id}`] };
     if (item.disabled) return { files: [], errors: [`disabled:${id}`] };
     const mine = { files: [] as Promise<HeadlessFile>[], errors: [] as string[] };
-    catching = mine;
+    beginCatch(mine);
     try {
       await item.run(arg);
     } catch (e) {
       mine.errors.push((e as Error).message);
     } finally {
-      catching = null;
+      endCatch();
     }
     return { files: await Promise.all(mine.files), errors: mine.errors };
   },

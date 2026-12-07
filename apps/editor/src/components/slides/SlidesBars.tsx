@@ -10,7 +10,7 @@ import { Caret, Film, Picture, Presentation, Shapes, TextT } from '../icons';
 import { slidesExportItems } from './exportDeck';
 import { FileMenu } from '../FileMenu';
 import { useDirectPdf } from '../../pdfExport';
-import { startPresent, startPresenter } from './Present';
+import { startPresent, startPresenter } from './presentState';
 import { PptxExportDialog } from './PptxExportDialog';
 import { ConvertToMotionDialog } from './ConvertToMotion';
 

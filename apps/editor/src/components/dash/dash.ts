@@ -31,6 +31,7 @@ import { at } from '../../base';
 import { t } from '../../i18n';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { readPref, writePref } from '../../local';
+import { setDataChanged } from '../../fileEvents';
 
 /**
  * A dashboard's data, on the editor's side: it loads each dataset the page
@@ -38,6 +39,9 @@ import { readPref, writePref } from '../../local';
  * connectors), keeps the filters, and hands states to the page's frame.
  * The page itself (calcs, loaders, marks) runs in that frame.
  */
+
+// store.ts tells registered handlers when a file changes; it no longer imports this module.
+setDataChanged(dataChanged);
 
 export interface DatasetEntry {
   id: string;

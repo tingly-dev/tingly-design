@@ -14,7 +14,7 @@ import {
   type DcElement,
 } from '@dc/core';
 import { api } from '../../api';
-import { insertHtml } from '../../actions';
+import { insertHtml } from '../../insert';
 import { deleteFile, deckOf, display, edit, editDeck, editElement, newUndoGroup, parsed, slideIds, toast, useStore } from '../../store';
 import { replaceUrl } from '../../host';
 import { filesOf, importFilesLabel, type ImportTarget } from '../ImportHere';

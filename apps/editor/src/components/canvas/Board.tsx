@@ -5,16 +5,18 @@ import { useTranslation } from 'react-i18next';
 import { roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, edit, editElement, parsed, retypeText, toast, useStore } from '../../store';
 import { currentView, flushView, focusBoard, gotoBoard, onPage } from './view';
-import { insertHtml, scaleBoard, scaleSelection, updateBoard } from '../../actions';
+import { insertHtml } from '../../insert';
+import { scaleBoard, scaleSelection, updateBoard } from '../../actions';
 import { boardAt, landOnBoard } from '../../canvasMove';
 import { applyMarquee, applySelect, applyStyleSets } from '../../selection';
 import { duplicateMoved } from '../../actions';
-import { handleWheel } from './Canvas';
+import { frames, post, resolveRoot } from './frameBridge';
+import { handleWheel } from './view';
 import { handleKey, leaveField } from '../../shortcuts';
 import { clickRemark, usePins } from '../../review';
 import { useRuntimePointers } from '../../pointers';
 import { CopyPicture, Download, Expand, FilePdf, FileText, Picture } from '../icons';
-import type { ExportItem } from '../FileMenu';
+import type { ExportItem } from '../exportTypes';
 import { Menu, MenuItem } from '../Menu';
 import { SERVER } from '../../base';
 import { api } from '../../api';
@@ -32,17 +34,10 @@ const MIN_SIDE = 40;
 const MAX_SIDE = 8000;
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
-/** Live artboard frames, so the panel, menus and export can talk to them. */
-export const frames = new Map<string, HTMLIFrameElement>();
 /** Frames whose runtime has said it is ready, so a picture asked of them gets an answer. */
 const readyFrames = new Set<string>();
 const exports = new Map<string, (r: { dataUrl?: string; error?: string }) => void>();
 const snapshots = new Map<string, (r: { html?: string; size?: [number, number]; error?: string }) => void>();
-const rootWaits = new Map<string, (m: RootMeasure) => void>();
-
-export function post(file: string, msg: ToRuntime): void {
-  frames.get(file)?.contentWindow?.postMessage(msg, '*');
-}
 
 // An artboard's iframe is created a few at a time instead of all in one commit: a large canvas
 // (hundreds of artboards) otherwise blocks the main thread for about a second while React mounts
@@ -98,21 +93,6 @@ function listenBoard(file: string, fn: () => void): () => void {
     set!.delete(fn);
     if (!set!.size && boardListeners.get(file) === set) boardListeners.delete(file);
   };
-}
-
-/** Ask an artboard where its root element is drawn; a cross-artboard drop needs it to keep the page position. */
-export async function measureRoot(file: string): Promise<RootMeasure> {
-  const fallback: RootMeasure = { rect: { x: 0, y: 0, w: 0, h: 0 }, borderLeft: 0, borderTop: 0, scrollLeft: 0, scrollTop: 0, position: 'static' };
-  const id = Math.random().toString(36).slice(2);
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => (rootWaits.delete(id), resolve(fallback)), 800);
-    rootWaits.set(id, (m) => {
-      clearTimeout(timer);
-      rootWaits.delete(id);
-      resolve(m);
-    });
-    post(file, { dc: 'measureRoot', id });
-  });
 }
 
 export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
@@ -438,7 +418,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           exports.delete(m.id);
           break;
         case 'rootRect':
-          rootWaits.get(m.id)?.(m.measure);
+          resolveRoot(m.id, m.measure);
           break;
         case 'elDrag': {
           // an element being dragged out of this artboard: the canvas draws it and lands it on another

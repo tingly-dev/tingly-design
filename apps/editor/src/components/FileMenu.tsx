@@ -19,19 +19,8 @@ import { Caret, CopyPicture, FileText, FileZip, Picture, Transfer, Linked } from
  * editor. See .design/export-menu.md.
  */
 
-export interface ExportItem {
-  id: string;
-  /** the format, in words: "PNG image", "PDF" */
-  label: string;
-  /** one line: what it contains, or how it is made when that is not obvious */
-  hint?: string;
-  icon?: ReactNode;
-  disabled?: boolean;
-  /** does the export; the command line's `arg` (a slides pptx range) reaches items that take one. A thrown error becomes a toast. Saving and its own toasts are the item's business */
-  run: (arg?: string) => void | Promise<void>;
-  /** put a rule above this item (a new family of formats) */
-  rule?: boolean;
-}
+export type { ExportItem } from './exportTypes';
+import type { ExportItem } from './exportTypes';
 
 /**
  * "Save as PNG" and "Copy as PNG" for one picture, as the pair every kind offers: the same labels,

@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { deckSize, faceMarkup, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
 import { api } from '../../api';
 import { deckOf, display, editElement, parsed, toast, useStore } from '../../store';
-import { frames, post } from '../canvas/Board';
+import { frames, post } from '../canvas/frameBridge';
 import { handleKey, leaveField } from '../../shortcuts';
 import { applyMarquee, applySelect, applyStyleSets } from '../../selection';
 import { duplicateMoved } from '../../actions';
@@ -12,7 +12,7 @@ import { useRuntimePointers } from '../../pointers';
 import { SERVER } from '../../base';
 import { htmlLang, t as tr } from '../../i18n';
 import { useBoardFiles } from '../../boards';
-import { presentGoto } from './Present';
+import { presentGoto } from './presentState';
 import { applyFrameMessage } from '../frameMessage';
 
 export type FrameUse = 'stage' | 'thumb' | 'present';
