@@ -4,6 +4,8 @@ project folder; the next one resumes it with no help from the page; `fresh` star
 session Claude Code no longer has falls back to a new conversation by itself. No browser.
 Run with `pnpm dev` started with e2e/fake-claude first on PATH: python3 e2e/conversation.py (or pnpm e2e conversation)"""
 import os, json, time, urllib.request, urllib.error
+from functools import partial
+from common import api_at
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -16,10 +18,7 @@ LOST = '00000000-0000-4000-8000-000000000000'
 MINE = '11111111-2222-4333-8444-555555555555'
 
 check, results = checker()
-def api(path, body=None, method=None):
-    req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={'content-type': 'application/json'})
-    with urllib.request.urlopen(req) as r:
-        return json.loads(r.read())
+api = partial(api_at, BASE)
 
 def cfg(path, body=None, method=None):
     """The settings file's routes: straight to the server, so a method the editor's dev proxy does not carry is not in the way."""

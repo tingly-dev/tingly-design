@@ -3,9 +3,11 @@ file, and recording one check. A suite imports what it needs; its own constants 
 stay in the suite. The suites run as scripts (`python3 e2e/<name>.py`), so `e2e/` is on `sys.path`."""
 
 import asyncio
+import json
 import os
 import subprocess
 import time
+import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(REPO, 'projects')
@@ -53,6 +55,13 @@ async def capture(pg, path, shots=None, shots_name=None):
     if shots:
         os.makedirs(shots, exist_ok=True)
         await pg.screenshot(path=os.path.join(shots, shots_name or os.path.basename(path)))
+
+
+def api_at(base, path, body=None, method=None):
+    """A request to the running server: JSON in and out, straight to `base` + `path`."""
+    req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={'content-type': 'application/json'})
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read())
 
 
 def checker():
