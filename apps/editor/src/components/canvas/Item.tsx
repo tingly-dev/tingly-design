@@ -1,7 +1,8 @@
 import { memo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NOTE_SIZES, isShape, noteBox, type NoteEntry } from '@dc/core';
-import { editCanvas, useStore } from '../../store';
+import { useStore } from '../../store';
+import { editCanvas } from '../../editEngine';
 import { startCrop, updateNote } from '../../actions';
 import { api } from '../../api';
 import { CropEditor } from './CropEditor';

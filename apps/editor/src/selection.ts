@@ -1,5 +1,6 @@
 import { LOCK_ATTR, attr, layoutFile, rootElement, sceneFile, slideFile, type DcElement, type HumanOp, type StyleSet } from '@dc/core';
-import { canvasOf, display, editElement, parsed, sameSel, selKey, useStore, type Sel, type State } from './store';
+import { canvasOf, display, parsed, sameSel, selKey, useStore, type Sel, type State } from './store';
+import { editElement } from './editEngine';
 
 export type { StyleSet };
 

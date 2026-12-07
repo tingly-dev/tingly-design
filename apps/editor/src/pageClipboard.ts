@@ -23,7 +23,8 @@ import {
 import { api } from './api';
 import { getClip, setClip } from './clipboard';
 import { t } from './i18n';
-import { canvasOf, deckOf, display, edit, editCanvas, editDeck, toast, useStore } from './store';
+import { canvasOf, deckOf, display, toast, useStore } from './store';
+import { edit, editCanvas, editDeck } from './editEngine';
 import { removeFileNow } from './editEngine';
 import { editMotion, motionOf } from './components/motion/motion';
 

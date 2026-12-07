@@ -17,7 +17,8 @@ import {
   type DsTokens,
 } from '@dc/core';
 import { api } from '../../api';
-import { display, edit, editParsed, recordChange, toast, useStore } from '../../store';
+import { display, recordChange, toast, useStore } from '../../store';
+import { edit, editParsed } from '../../editEngine';
 import { SERVER } from '../../base';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { t } from '../../i18n';

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DASH_PAGE, sandboxDoc, type FromDash, type QuerySource } from '@dc/core';
-import { display, isSaving, openPane, toast, useStore } from '../../store';
+import { display, openPane, toast, useStore } from '../../store';
+import { isSaving } from '../../editEngine';
 import {
   changedParams,
   datasetsChanged,

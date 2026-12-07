@@ -20,7 +20,8 @@ import {
   type DocThread,
   markdownToTab,
 } from '@dc/core';
-import { deleteFile, display, edit, editParsed, enqueueResult, openPane, toast, useStore } from '../../store';
+import { display, openPane, toast, useStore } from '../../store';
+import { deleteFile, edit, editParsed, enqueueResult } from '../../editEngine';
 import { api, type DeletedTabGroup } from '../../api';
 import { replaceUrl } from '../../host';
 import { joinPath } from '@dc/import';

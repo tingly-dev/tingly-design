@@ -32,7 +32,6 @@ import { clearPointers, pointChange, showPointer } from '../pointers';
 import { emitAssetsChanged, emitDataChanged } from '../fileEvents';
 import { parsed } from '../parseDoc';
 import { headlessRun } from '../headlessSink';
-export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editDeck, editElement, editParsed, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo, undoDelegate } from '../editEngine';
 export { sameSel, selKey } from './selection';
 export type { MoveDrag, Sel, Selection, Tool } from './selection';
 

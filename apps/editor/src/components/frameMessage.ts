@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import { elementSource, type FromRuntime } from '@dc/core';
-import { display, editElement, parsed, useStore, type State } from '../store';
+import { display, parsed, useStore, type State } from '../store';
+import { editElement } from '../editEngine';
 import { openExpand } from '../expand';
 
 /** After a move the element's tid changes; find it again by its own source text. */

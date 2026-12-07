@@ -1,6 +1,7 @@
 import { FieldError, editFields, fieldNear, planField, retypeKind, setPropDefault, type EditField } from '@dc/core';
 import { frames, post } from './components/canvas/frameBridge';
-import { display, edit, editElement, parsed, toast, useStore } from './store';
+import { display, parsed, toast, useStore } from './store';
+import { edit, editElement } from './editEngine';
 import { lockOf } from './layerFlags';
 import { t } from './i18n';
 

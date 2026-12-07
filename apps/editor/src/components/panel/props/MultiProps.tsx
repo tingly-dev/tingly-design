@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HIDE_ATTR, LOCK_ATTR, attr, getStyle } from '@dc/core';
-import { editElement, newUndoGroup, useStore } from '../../../store';
+import { useStore } from '../../../store';
+import { editElement, newUndoGroup } from '../../../editEngine';
 import { lockOf } from '../../../layerFlags';
 import { selectedElements } from '../../../selection';
 import { alignSelection, distributeSelection, placeSelection } from '../../../selectionCommands';

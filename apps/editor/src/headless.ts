@@ -117,7 +117,8 @@ const api = {
   async fast(prompt: string, file?: string): Promise<{ status: string; file?: string; note?: string; changed: boolean; lines: { code: string; ok: boolean; error?: string }[] }> {
     if (!(await until(() => !!prompting))) return { status: 'error', note: 'no-fast', changed: false, lines: [] };
     await settle();
-    const { display, isSaving, useStore } = await import('./store');
+    const { display, useStore } = await import('./store');
+    const { isSaving } = await import('./editEngine');
     const { runFastEdit } = await import('./fastedit');
     const target = file || prompting!.file();
     if (!target || display(useStore.getState(), target) === undefined) return { status: 'error', note: `no-file:${target ?? ''}`, changed: false, lines: [] };

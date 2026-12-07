@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { isSaving, useStore } from '../store';
+import { useStore } from '../store';
+import { isSaving } from '../editEngine';
 import { History } from './icons';
 
 /**

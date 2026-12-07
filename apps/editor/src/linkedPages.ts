@@ -4,7 +4,8 @@ import { INDEX_FILE, attr, linkedPagesOf, parseDc, type DcElement, type LinkChec
 import { api } from './api';
 import { at } from './base';
 import { t } from './i18n';
-import { display, editElement, recordChange, toast, useStore } from './store';
+import { display, recordChange, toast, useStore } from './store';
+import { editElement } from './editEngine';
 
 /**
  * Linked pages in the open project (.design/cross-kind-embedding.md): the records its index keeps, how

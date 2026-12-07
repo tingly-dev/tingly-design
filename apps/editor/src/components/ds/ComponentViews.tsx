@@ -3,7 +3,8 @@ import { askConfirm } from '../ConfirmDialog';
 import { componentNames, parseCardMarker, type DsIndex, type DsTokens } from '@dc/core';
 import { api } from '../../api';
 import { FONT_RE, IMAGE_RE, markdown, previewDoc, rawUrl, uploadTo, useAssets, assetsChanged, type AssetFile } from './ds';
-import { display, edit, toast, useStore } from '../../store';
+import { display, toast, useStore } from '../../store';
+import { edit } from '../../editEngine';
 import { useTranslation } from 'react-i18next';
 
 /** Rendered markdown (sanitized: it was written by people). */

@@ -1,5 +1,6 @@
 import { HIDE_ATTR, LOCK_ATTR, attr } from '@dc/core';
-import { canvasOf, display, editCanvas, editElement, parsed, toast, useStore, type Selection, type State } from './store';
+import { canvasOf, display, parsed, toast, useStore, type Selection, type State } from './store';
+import { editCanvas, editElement } from './editEngine';
 import { t } from './i18n';
 
 /**

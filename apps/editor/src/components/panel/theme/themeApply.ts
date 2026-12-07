@@ -19,7 +19,8 @@ import {
   type ThemeTarget,
 } from '@dc/core';
 import { t } from '../../../i18n';
-import { canvasOf, display, dropGroup, edit, forgetChange, isLastGroup, newUndoGroup, recordChange, slideIds, toast, undo, useStore } from '../../../store';
+import { canvasOf, display, forgetChange, recordChange, slideIds, toast, useStore } from '../../../store';
+import { dropGroup, edit, isLastGroup, newUndoGroup, undo } from '../../../editEngine';
 import { installedOf, type Installed } from '../../ds/ds';
 
 /**

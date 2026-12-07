@@ -38,7 +38,8 @@ import {
   type DcElement,
   type KeyProp,
 } from '@dc/core';
-import { display, editElement, parsed, recordChange, toast, useStore } from '../../store';
+import { display, parsed, recordChange, toast, useStore } from '../../store';
+import { editElement } from '../../editEngine';
 import { addFormat, editMotion, setSpeed, motionOf, removeFormat, setFormatSize, setKeys, setTiming, timingOf } from './motion';
 import { useLanes } from './ElementLanes';
 import { ColorField, Field, Row, Select } from '../panel/fields';

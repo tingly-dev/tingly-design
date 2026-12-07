@@ -16,7 +16,7 @@ import { LockNotice } from './LockNotice';
 import { lockOf } from '../../layerFlags';
 import { BoardProps, ItemProps } from './props/OtherProps';
 import { Field, Row } from './fields';
-import { editCanvas } from '../../store';
+import { editCanvas } from '../../editEngine';
 import { BuildRow, DeckProps, SlideProps } from '../slides/SlidePanel';
 import { DsInstall } from './theme/DsInstall';
 import { ThemeTab } from './theme/ThemeTab';

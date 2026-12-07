@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { elapsed, type AgentStep, type TurnEntry } from '@dc/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { openPane, undo, undoDelegate, useStore } from '../store';
+import { openPane, useStore } from '../store';
+import { undo, undoDelegate } from '../editEngine';
 import { ChatMarkdown } from './ChatMarkdown';
 import { RunFiles } from './RunFiles';
 import type { DelegateState, FastState } from '../store/agent';
