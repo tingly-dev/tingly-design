@@ -1,11 +1,12 @@
 import type { Hono } from 'hono';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { DECK_FILE, MOTION_FILE, convertDeckToMotion, deckOrder, formatTime, parseDeck, sceneFile, slideFile, type ConvertNote, type ConvertReport } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
-import { HttpError, isProjectName, kindOf, projectDir, projectNameTaken, readEntry, readOne, resolveKey, withLock, writeAtomic } from '../store';
+import { HttpError, isProjectName, kindOf, projectDir, projectNameTaken, readOne, resolveKey, withLock, writeAtomic } from '../store';
 import { trOf } from '../i18n';
 import { logInfo } from '../log';
+import { copyAsset } from './copyAsset';
 
 /** One deck slide converted: its id and the scene source the core built. */
 interface ConvertedBody {
@@ -145,7 +146,7 @@ export function registerDeckMotion(app: Hono): void {
             // a linked page's frozen dashboard lives in uploads/linked/<id>/; an imported artboard in uploads/<name>/
             folders.add(segs[1] === 'linked' && segs.length > 3 ? segs.slice(0, 3).join('/') : segs.slice(0, 2).join('/'));
           } else {
-            await copyFile(p, name, dir, rel, extras);
+            await copyAsset(p, dir, rel, extras);
           }
         }
         for (const folder of folders) {
@@ -168,14 +169,3 @@ export function registerDeckMotion(app: Hono): void {
   });
 }
 
-/** Copy one file from the source project into the new one, at the same relative path. */
-async function copyFile(from: string, name: string, dir: string, rel: string, notes: ConvertNote[]): Promise<void> {
-  const bytes = await readEntry(from, rel);
-  if (!bytes) {
-    notes.push({ code: 'missingAsset', detail: rel });
-    return;
-  }
-  const dest = join(dir, rel);
-  await mkdir(dirname(dest), { recursive: true });
-  await writeFile(dest, bytes);
-}

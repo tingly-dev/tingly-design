@@ -28,6 +28,7 @@ import {
 import { HttpError, entryRel, isProjectName, kindOf, projectDir, projectNameTaken, readEntry, readOne, resolveKey, withLock, writeAtomic } from '../store';
 import { trOf } from '../i18n';
 import { logInfo } from '../log';
+import { copyAsset } from './copyAsset';
 
 interface ConvertedBody {
   name: string;
@@ -231,17 +232,6 @@ async function writeTarget(
   await writeAtomic(name, CANVAS_FILE, stringifyCanvas(canvas));
 }
 
-/** Copy one file from the source project into the new one, at the same relative path. */
-async function copyFile(from: string, dir: string, rel: string, notes: PageLoss[]): Promise<void> {
-  const bytes = await readEntry(from, rel);
-  if (!bytes) {
-    notes.push({ code: 'missingAsset', detail: rel });
-    return;
-  }
-  const dest = join(dir, rel);
-  await mkdir(dirname(dest), { recursive: true });
-  await writeFile(dest, bytes);
-}
 
 /**
  * Send one page of the open project to a new project of another kind (.design/cross-kind-pages.md).
@@ -278,7 +268,7 @@ export function registerConvertPage(app: Hono): void {
           if (segs[0] === 'uploads' && segs.length > 2) {
             folders.add(segs[1] === 'linked' && segs.length > 3 ? segs.slice(0, 3).join('/') : segs.slice(0, 2).join('/'));
           } else {
-            await copyFile(p, dir, rel, extras);
+            await copyAsset(p, dir, rel, extras);
           }
         }
         for (const folder of folders) {
