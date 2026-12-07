@@ -123,7 +123,6 @@ export default {
     omitted_one: '{{count}} step left out',
     omitted_other: '{{count}} steps left out',
     resizeName: 'the conversation',
-    noAnswer: 'No answer was kept.',
   },
   /** a message sent into a running Claude Code turn (.design/chat-interject.md) */
   interject: {

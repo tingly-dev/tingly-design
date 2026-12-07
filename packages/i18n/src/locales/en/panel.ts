@@ -140,7 +140,6 @@ export default {
     pickLabel: 'Choose a design system',
     pickPlaceholder: 'Pick a design system…',
     install: 'Install',
-    none: 'There are no design systems in this repository yet. Pick “Design system” when creating a project.',
   },
   theme: {
     title: 'Theme',

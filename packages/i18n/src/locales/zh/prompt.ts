@@ -119,7 +119,6 @@ export default {
     stateFailed: '没能完成',
     omitted_other: '省略了 {{count}} 步',
     resizeName: '对话',
-    noAnswer: '没有留下回答。',
   },
   /** 运行中插入的消息（.design/chat-interject.md） */
   interject: {

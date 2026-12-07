@@ -12,11 +12,7 @@ export default {
     days_other: '{{count}} 天前',
   },
   bar: {
-    allProjects: '所有项目',
     docTitle: '{{title}} · 看板',
-    saving: '保存中…',
-    connected: '已连接',
-    offline: '连不上服务端',
     refreshAllTitle: '重新读取所有数据',
     refresh: '刷新',
     dataMode: '数据模式',
@@ -25,7 +21,6 @@ export default {
     light: '亮色',
     dark: '暗色',
     code: '代码',
-    journal: '记录',
   },
   title: {
     nameLabel: '看板名称',

@@ -5,7 +5,6 @@ export default {
   usage_one: '{{count}} 个版本 · 本机占用 {{size}}',
   usage_other: '{{count}} 个版本 · 本机占用 {{size}}',
   save: '保存一个版本',
-  saveHint: '手动保存一个版本，可以写一句说明。',
   notePlaceholder: '改了什么？（可选）',
   saved: '已保存一个版本',
   same: '和上一个版本相比没有改动。',

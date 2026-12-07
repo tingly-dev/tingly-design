@@ -99,7 +99,6 @@ export default {
     failed: 'The project could not be imported: {{message}}',
   },
   pptx: {
-    importing: 'Importing PowerPoint…',
     ready: 'Your slides are ready',
     failed: 'PowerPoint could not be imported',
     summary: 'Created “{{name}}” as a new Slides project with {{count}} slides. Text, shapes and pictures remain editable.',
@@ -268,7 +267,6 @@ export default {
     groupListed: 'A folder of {{count}} projects, already open.',
     groupClose: 'Close folder',
     groupClosed: 'Closed {{folder}}. Its projects and files are untouched.',
-    groupPath: 'Open folder {{path}}',
     pickerHasProject: '{{kind}} project',
     pickerChoose: 'Choose this folder',
     pickerOpen: 'Open {{name}}',

@@ -93,7 +93,6 @@ export default {
     failed: '项目没能导入：{{message}}',
   },
   pptx: {
-    importing: '正在导入 PowerPoint…',
     ready: '幻灯片已准备好',
     failed: 'PowerPoint 导入失败',
     summary: '已创建新的幻灯片项目“{{name}}”，共 {{count}} 页。文字、形状和图片仍可编辑。',
@@ -260,7 +259,6 @@ export default {
     groupListed: '这个文件夹里有 {{count}} 个项目，已经打开了。',
     groupClose: '关闭文件夹',
     groupClosed: '已关闭 {{folder}}，里面的项目和文件都没有动。',
-    groupPath: '打开的文件夹 {{path}}',
     pickerHasProject: '{{kind}}项目',
     pickerChoose: '选择这个文件夹',
     pickerOpen: '打开 {{name}}',
