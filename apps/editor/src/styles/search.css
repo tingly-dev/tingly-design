@@ -223,15 +223,6 @@
 }
 
 /* files opened from the search reuse the files pane's preview box */
-.files-preview .fp-foot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
 .files-preview .fp-foot .grow {
   flex: 1;
 }

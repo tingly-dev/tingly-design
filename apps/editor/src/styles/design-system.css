@@ -326,11 +326,6 @@ textarea.dsin {
 }
 
 
-.btn.danger {
-  color: var(--danger);
-}
-
-
 .btn.ghost {
   border: 0;
   background: none;

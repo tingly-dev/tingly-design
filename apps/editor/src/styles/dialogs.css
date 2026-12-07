@@ -520,11 +520,7 @@
 }
 
 
-.keyrows dt {
-  margin: 0;
-}
-
-
+.keyrows dt,
 .keyrows dd {
   margin: 0;
 }
