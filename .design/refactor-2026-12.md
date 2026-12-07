@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–7 批已实施；第 8 批的写组与 `create.ts` 已实施；`server/store.ts` 已拆出 paths / state / refs / samples / dsAssets / write / create；读组/列表/删除待分步拆**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–7 批已实施；第 8 批的写组与 `create.ts` 已实施；`store.ts` 只剩资产读写、文件列表与删除；读组已拆（第 1 刀），列表/删除待拆**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -412,7 +412,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 - 单 commit `git revert` 即回到上一步；不夹带行为修改或重命名公共导出。
 
 
-### `files.ts` 的读组 / 列表 / 删除：分步清单（只清单，不动代码）
+### `files.ts` 的读组 / 列表 / 删除：分步清单与进度
 
 `store.ts` 现在只剩这些；按三刀搬进 `store/files.ts`，每刀一个 commit、`store.ts` re-export、调用方零改动：
 
@@ -423,6 +423,9 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | 3 | `listProjectEntries`、`removeFile` | `ownWrites` / `notifyProjectWritten`（state）、`safeRel`（paths）、fs | 同上，加 `files`、`archive`、`git`、`versions`、`chat_panel` |
 
 - **并发 / 锁**：三刀都不新增状态；`removeFile` 继续用 `state.ts` 的 `ownWrites` 与 `notifyProjectWritten`，不复制。
+
+**已实施：第 1 刀（读组）**（`refactor(server): move project reads into store/files`）。`readProject` / `readFolder` / `mapLimit` 移到 `store/files.ts`（46 行）；`store.ts` 115 → 79 行，re-export，调用方零改动。验证：typecheck / test / knip / depcheck 通过；`no-circular` 仍 64 条 / 0 error（476 模块，无新环）；e2e `files` 13/13、`archive` 28/28、`git` 43/43、`versions` 61/61、`export_image` 9/9。第 2、3 刀未动。
+
 - **回滚**：每刀单 commit，`git revert` 即回到上一刀；任何一步 `no-circular` 新增环立即回滚。
 - 三刀后 `store.ts` 只剩 re-export；`store.ts` 文件本身保留（调用方都从 `./store` 导入）。
 
