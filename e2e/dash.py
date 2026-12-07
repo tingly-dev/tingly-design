@@ -4,6 +4,7 @@ import os, asyncio, subprocess, time, json
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
 from common import checker
+from common import read_text as read
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -11,7 +12,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DASH = os.path.join(REPO, 'projects/tingly-box-usage-dashboard')
 CHROME = os.environ.get('DC_CHROME')
 
-def read(path): return open(path, encoding='utf-8').read()
 def write(path, text): open(path, 'w', encoding='utf-8').write(text)
 def dataset(id): return json.loads(read(os.path.join(DASH, f'datasets/{id}.json')))
 def restore():

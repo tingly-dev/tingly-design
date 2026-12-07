@@ -3,6 +3,7 @@ import os, re, asyncio, json, shutil, struct, time, zlib
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
 from common import checker
+from common import read_text
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -63,7 +64,7 @@ CANVAS = {'v': 3, 'title': 'Expand', 'boards': {'Main.dc.html': {'x': 0, 'y': 0,
 SLIDE = '<section id="s1" style="background:#ffffff;color:#16181d;padding:96px;display:flex;flex-direction:column;gap:24px"><h1 style="font-size:64px;margin:0">Hello</h1><img id="pic" src="uploads/a.png" alt="Old" style="width:200px;height:200px"></section>\n'
 DECK = {'v': 4, 'title': 'Expand deck', 'cover': 's1', 'order': ['s1'], 'sections': {}}
 
-def src(): return open(MAIN, encoding='utf-8').read()
+def src(): return read_text(MAIN)
 
 async def wait_for(pred, timeout=6.0):
     return await _wait_for(pred, timeout)
