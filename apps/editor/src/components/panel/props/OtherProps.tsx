@@ -2,15 +2,15 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NOTE_SIZES, boardTweaks, formatTime, setPropDefault, timeSpec, type TimeSpec, type BoardEntry, type DcDoc, type NoteEntry, type NoteFill, type PropSpec } from '@dc/core';
-import { duplicateBoard, resetCrop, resizeBoard, scaleBoard, startCrop, updateBoard, updateNote } from '../../actions';
-import { SendToButtons } from '../SendTo';
-import { SizeRows } from './SizeRows';
-import { deleteBoard, display, edit, useStore } from '../../store';
-import { TEXT_COLORS, sizeOf } from '../canvas/Item';
-import { frames } from '../canvas/Board';
-import { PauseFilled, PlayFilled } from '../icons';
-import { ColorField, Field, Row, Select, px, toLength } from './fields';
-import { Segmented } from '../Segmented';
+import { duplicateBoard, resetCrop, resizeBoard, scaleBoard, startCrop, updateBoard, updateNote } from '../../../actions';
+import { SendToButtons } from '../../SendTo';
+import { SizeRows } from '../SizeRows';
+import { deleteBoard, display, edit, useStore } from '../../../store';
+import { TEXT_COLORS, sizeOf } from '../../canvas/Item';
+import { frames } from '../../canvas/Board';
+import { PauseFilled, PlayFilled } from '../../icons';
+import { ColorField, Field, Row, Select, px, toLength } from '../fields';
+import { Segmented } from '../../Segmented';
 
 // ---------------------------------------------------------------- artboard
 
