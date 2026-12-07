@@ -42,6 +42,7 @@ import { answerPptxCapture } from './pptxCapture';
 import { post } from './post';
 import { Boundary, DcComponent, host, docFor, type Ctx } from './template';
 import type { Drag, Handle, MoveEntry, Resize } from './runtime/types';
+import { alignSets, box, distributeSets, handleSpots, marqueeHits, moveSets, outSet, placeSets, rectOf, spotAt, type GeometryCtx } from './runtime/geometry';
 
 // an artboard embedded in a slide or scene hands the page a picture of itself when it exports (.design/export.md)
 answerSnaps();
@@ -256,24 +257,6 @@ const review: { on: boolean; pins: ReviewPin[]; unit: number } = { on: false, pi
 const AMBER = '#d97706';
 let indicator: { x: number; y: number; w: number; h: number } | null = null;
 
-function rectOf(el: Element): DOMRect | null {
-  const r = el.getBoundingClientRect();
-  if (r.width || r.height) return r;
-  // display: contents wrappers (dc-import): union of the children
-  let u: DOMRect | null = null;
-  for (const c of Array.from(el.children)) {
-    const cr = rectOf(c);
-    if (!cr) continue;
-    if (!u) u = DOMRect.fromRect(cr);
-    else {
-      const x = Math.min(u.x, cr.x);
-      const y = Math.min(u.y, cr.y);
-      u = new DOMRect(x, y, Math.max(u.right, cr.right) - x, Math.max(u.bottom, cr.bottom) - y);
-    }
-  }
-  return u;
-}
-
 const instances = (tid: number) => Array.from(document.querySelectorAll(`[data-dc-tid="${tid}"]`));
 
 /** A marquee drawn on empty stage space (viewport px), released to select what it touches. */
@@ -287,131 +270,6 @@ function entryOf(tid: number): MoveEntry | null {
   const parent = el?.parentElement?.closest('[data-dc-tid]') as HTMLElement | null;
   if (!el || !parent || isLocked(el)) return null;
   return { tid, el, parent, rect: el.getBoundingClientRect(), abs: getComputedStyle(el).position === 'absolute', saved: { transform: el.style.transform, transition: el.style.transition } };
-}
-
-/** The declarations that put an element's box at a viewport point, keeping its visual width; a flow child becomes absolute. */
-function outSet(e: MoveEntry, targetLeft: number, targetTop: number): StyleSet | null {
-  const pr = e.parent.getBoundingClientRect();
-  const set: Record<string, string> = {
-    left: `${Math.round(targetLeft - pr.left - e.parent.clientLeft + e.parent.scrollLeft)}px`,
-    top: `${Math.round(targetTop - pr.top - e.parent.clientTop + e.parent.scrollTop)}px`,
-  };
-  const parentSet: Record<string, string> = {};
-  if (!e.abs) {
-    Object.assign(set, { position: 'absolute', width: `${Math.round(e.rect.width)}px`, margin: '0' });
-    if (getComputedStyle(e.parent).position === 'static') parentSet.position = 'relative';
-    // keep the parent from collapsing now that the element left the flow
-    const doc = docFor(current.source);
-    const srcParent = doc.elements[e.tid]?.parent;
-    const ps = srcParent?.attrs.find((a) => a.name === 'style')?.value ?? '';
-    if (srcParent?.parent && !/(^|;)\s*height\s*:/.test(ps)) parentSet.height = `${Math.round(pr.height)}px`;
-  }
-  const parentTid = Number(e.parent.getAttribute('data-dc-tid'));
-  return { tid: e.tid, set, parentTid: Number.isFinite(parentTid) ? parentTid : null, parentSet };
-}
-
-function moveSets(tids: number[], dx: number, dy: number): StyleSet[] {
-  const out: StyleSet[] = [];
-  for (const tid of tids) {
-    const e = entryOf(tid);
-    if (!e) continue;
-    const s = outSet(e, e.rect.left + dx, e.rect.top + dy);
-    if (s) out.push(s);
-  }
-  return out;
-}
-
-/** Set a batch's position and size. `x`/`y` are the element's left/top in its own parent, as the panel shows them. */
-function placeSets(tids: number[], x?: number, y?: number, w?: number, h?: number): StyleSet[] {
-  const out: StyleSet[] = [];
-  for (const tid of tids) {
-    const e = entryOf(tid);
-    if (!e) continue;
-    let s: StyleSet | null;
-    if (x !== undefined || y !== undefined) {
-      const pr = e.parent.getBoundingClientRect();
-      const baseLeft = pr.left + e.parent.clientLeft - e.parent.scrollLeft;
-      const baseTop = pr.top + e.parent.clientTop - e.parent.scrollTop;
-      s = outSet(e, x !== undefined ? baseLeft + x : e.rect.left, y !== undefined ? baseTop + y : e.rect.top);
-    } else s = { tid, set: {}, parentTid: null, parentSet: {} };
-    if (!s) continue;
-    if (w !== undefined) s.set.width = `${Math.round(w)}px`;
-    if (h !== undefined) s.set.height = `${Math.round(h)}px`;
-    if (Object.keys(s.set).length) out.push(s);
-  }
-  return out;
-}
-
-function alignSets(tids: number[], axis: 'x' | 'y', where: 'start' | 'center' | 'end'): StyleSet[] {
-  const es = tids.map(entryOf).filter((e): e is MoveEntry => !!e);
-  if (es.length < 2) return [];
-  const lo = (e: MoveEntry) => (axis === 'x' ? e.rect.left : e.rect.top);
-  const hi = (e: MoveEntry) => (axis === 'x' ? e.rect.right : e.rect.bottom);
-  let min = Infinity;
-  let max = -Infinity;
-  for (const e of es) {
-    min = Math.min(min, lo(e));
-    max = Math.max(max, hi(e));
-  }
-  const out: StyleSet[] = [];
-  for (const e of es) {
-    const delta = where === 'start' ? min - lo(e) : where === 'end' ? max - hi(e) : (min + max) / 2 - (lo(e) + hi(e)) / 2;
-    const s = outSet(e, e.rect.left + (axis === 'x' ? delta : 0), e.rect.top + (axis === 'y' ? delta : 0));
-    if (s) out.push(s);
-  }
-  return out;
-}
-
-function distributeSets(tids: number[], axis: 'x' | 'y'): StyleSet[] {
-  const es = tids.map(entryOf).filter((e): e is MoveEntry => !!e);
-  if (es.length < 3) return [];
-  const centre = (e: MoveEntry) => (axis === 'x' ? e.rect.left + e.rect.width / 2 : e.rect.top + e.rect.height / 2);
-  const sorted = [...es].sort((a, b) => centre(a) - centre(b));
-  const first = centre(sorted[0]);
-  const last = centre(sorted[sorted.length - 1]);
-  const gap = (last - first) / (sorted.length - 1);
-  const out: StyleSet[] = [];
-  for (let i = 1; i < sorted.length - 1; i++) {
-    const e = sorted[i];
-    const delta = first + gap * i - centre(e);
-    const s = outSet(e, e.rect.left + (axis === 'x' ? delta : 0), e.rect.top + (axis === 'y' ? delta : 0));
-    if (s) out.push(s);
-  }
-  return out;
-}
-
-/** What a marquee released at these viewport points touched: outermost elements only, locked ones left out. */
-function marqueeHits(x0: number, y0: number, x1: number, y1: number): number[] {
-  const root = rootElement(docFor(current.source));
-  const rootTid = root?.tid ?? null;
-  const hit = new Set<HTMLElement>();
-  for (const el of Array.from(mount.querySelectorAll('[data-dc-tid]')) as HTMLElement[]) {
-    const tid = Number(el.getAttribute('data-dc-tid'));
-    if (tid === rootTid || el.closest(`[${LOCK_ATTR}]`) || el.hasAttribute('data-dc-off')) continue;
-    const r = rectOf(el);
-    if (!r || (!r.width && !r.height)) continue;
-    // touched (Figma's rule): any overlap counts
-    if (r.right < x0 || r.left > x1 || r.bottom < y0 || r.top > y1) continue;
-    hit.add(el);
-  }
-  const tids = new Set<number>();
-  for (const el of hit) {
-    let anc = el.parentElement?.closest('[data-dc-tid]') as HTMLElement | null;
-    let nested = false;
-    while (anc) {
-      if (hit.has(anc)) {
-        nested = true;
-        break;
-      }
-      anc = (anc.parentElement?.closest('[data-dc-tid]') as HTMLElement | null | undefined) ?? null;
-    }
-    if (!nested) tids.add(Number(el.getAttribute('data-dc-tid')));
-  }
-  return [...tids];
-}
-
-function box(r: { left: number; top: number; width: number; height: number }, css: string): string {
-  return `<div style="position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;box-sizing:border-box;${css}"></div>`;
 }
 
 /** The remarks' pins: a numbered amber disc hung on each element's top left corner, a blue ring on the one being written. */
@@ -588,6 +446,19 @@ function tidOf(target: EventTarget | null): number | null {
 
 /** Locked elements (and what's inside them) are not moved, resized or retyped on the stage. */
 const isLocked = (el: Element | undefined | null) => !!el?.closest(`[${LOCK_ATTR}]`);
+
+/** What the geometry module needs from this runtime; it holds no state of its own. */
+const geometry: GeometryCtx = {
+  get source() {
+    return current.source;
+  },
+  get mount() {
+    return mount;
+  },
+  instances: (tid) => instances(tid),
+  isLocked: (el) => isLocked(el),
+  entryOf: (tid) => entryOf(tid),
+};
 
 // ---------------------------------------------------------------- inspect
 
@@ -894,31 +765,11 @@ const CURSORS: Record<Handle, string> = { n: 'ns-resize', s: 'ns-resize', e: 'ew
 /** Where the selected element's handles are drawn now. */
 let spots: { at: Handle; x: number; y: number }[] = [];
 
-function handleSpots(r: DOMRect): { at: Handle; x: number; y: number }[] {
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
-  return [
-    { at: 'nw', x: r.left, y: r.top },
-    { at: 'n', x: cx, y: r.top },
-    { at: 'ne', x: r.right, y: r.top },
-    { at: 'e', x: r.right, y: cy },
-    { at: 'se', x: r.right, y: r.bottom },
-    { at: 's', x: cx, y: r.bottom },
-    { at: 'sw', x: r.left, y: r.bottom },
-    { at: 'w', x: r.left, y: cy },
-  ];
-}
-
 /** Elements with a size of their own: not the board or slide itself, not repeated, not drawn by a component. */
 function resizable(tid: number | null): boolean {
   if (tid === null || !draggable(tid)) return false;
   const el = docFor(current.source).elements[tid];
   return !!el && !/^(sc-|dc-import$|helmet$|x-import$|br$|tr$|td$|th$|li$|option$)/.test(el.tag);
-}
-
-function spotAt(x: number, y: number): Handle | null {
-  for (const h of spots) if (Math.abs(x - h.x) <= 6 && Math.abs(y - h.y) <= 6) return h.at;
-  return null;
 }
 
 /** True while the editor's Scale tool is on: the handles scale the selection's content. */
@@ -1168,7 +1019,7 @@ function endMarquee(e: PointerEvent, cancel = false) {
   const y0 = Math.min(m.startY, e.clientY);
   const x1 = Math.max(m.startX, e.clientX);
   const y1 = Math.max(m.startY, e.clientY);
-  post({ dc: 'marquee', tids: marqueeHits(x0, y0, x1, y1), shift: m.shift, meta: m.meta });
+  post({ dc: 'marquee', tids: marqueeHits(x0, y0, x1, y1, geometry), shift: m.shift, meta: m.meta });
 }
 
 function startGroupDrag(e: PointerEvent) {
@@ -1226,7 +1077,7 @@ function endGroupDrag(e: PointerEvent, cancel = false) {
   suppressClick = true;
   const dx = e.clientX - g.start.x;
   const dy = e.clientY - g.start.y;
-  const sets = g.entries.map((en) => outSet(en, en.rect.left + dx, en.rect.top + dy)).filter((s): s is StyleSet => !!s);
+  const sets = g.entries.map((en) => outSet(en, en.rect.left + dx, en.rect.top + dy, geometry.source)).filter((s): s is StyleSet => !!s);
   if (!sets.length) return;
   if (g.copy) post({ dc: 'duplicateMoved', sets });
   else post({ dc: 'styleSets', sets });
@@ -1236,7 +1087,7 @@ document.addEventListener(
   'mousemove',
   (e) => {
     if (!editing() || drag || resize || groupDrag || marquee) return;
-    const at = spotAt(e.clientX, e.clientY);
+    const at = spotAt(e.clientX, e.clientY, spots);
     document.documentElement.style.cursor = at ? CURSORS[at] : '';
   },
   true,
@@ -1250,7 +1101,7 @@ document.addEventListener(
     e.preventDefault();
     if (current.editing) commitText();
     if (e.button !== 0) return;
-    const at = spotAt(e.clientX, e.clientY);
+    const at = spotAt(e.clientX, e.clientY, spots);
     if (at && current.selected !== null) return startResize(current.selected, at, e);
     const root = rootElement(docFor(current.source));
     const tid = tidOf(e.target);
@@ -1686,13 +1537,13 @@ function onMessage(m: ToRuntime) {
   } else if (m.dc === 'scaleMode') {
     scaleMode = m.on;
   } else if (m.dc === 'moveSel') {
-    post({ dc: 'styleSets', group: m.group, sets: moveSets(m.tids, m.dx, m.dy) });
+    post({ dc: 'styleSets', group: m.group, sets: moveSets(m.tids, m.dx, m.dy, geometry) });
   } else if (m.dc === 'place') {
-    post({ dc: 'styleSets', group: m.group, sets: placeSets(m.tids, m.x, m.y, m.w, m.h) });
+    post({ dc: 'styleSets', group: m.group, sets: placeSets(m.tids, m.x, m.y, m.w, m.h, geometry) });
   } else if (m.dc === 'align') {
-    post({ dc: 'styleSets', group: m.group, sets: alignSets(m.tids, m.axis, m.where) });
+    post({ dc: 'styleSets', group: m.group, sets: alignSets(m.tids, m.axis, m.where, geometry) });
   } else if (m.dc === 'distribute') {
-    post({ dc: 'styleSets', group: m.group, sets: distributeSets(m.tids, m.axis) });
+    post({ dc: 'styleSets', group: m.group, sets: distributeSets(m.tids, m.axis, geometry) });
   } else if (m.dc === 'mode') {
     current.mode = m.mode;
     document.documentElement.dataset.mode = m.mode;
