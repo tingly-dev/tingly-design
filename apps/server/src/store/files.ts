@@ -1,13 +1,14 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, sep } from 'node:path';
 import type { FileState } from '@dc/core';
-import { HttpError, assetRel, entryRel, kindOf, showPath, walk } from './paths';
-import { isGone, linkedDir, projectDir } from './state';
+import { HttpError, assetRel, entryRel, kindOf, safeRel, showPath, walk } from './paths';
+import { isGone, linkedDir, notifyProjectWritten, ownWrites, projectDir } from './state';
 import { versionOf } from './write';
 
 /**
- * A project's files: the tracked files of a folder or a project read as text, and its binary assets
- * and files-pane entries read and written by path. `store.ts` re-exports these, so callers are unchanged.
+ * A project's files: the tracked files of a folder or a project read as text, its binary assets and
+ * files-pane entries read and written by path, the folder's files listed, and one removed. `store.ts`
+ * re-exports these, so callers are unchanged.
  */
 
 export async function readProject(name: string): Promise<Record<string, FileState>> {
@@ -68,4 +69,43 @@ export async function readEntry(name: string, rel: string): Promise<Buffer | nul
     if (e instanceof HttpError) throw e;
     return null;
   }
+}
+
+/**
+ * Every file of a project's folder, for the files pane: what a person brought in or a tool wrote,
+ * beside the editor's own files. The same line as the archive and git: dot files (the journal, the
+ * transcript, renders/, …) and node_modules are never listed. Paths only — content is served by /raw/.
+ */
+export async function listProjectEntries(name: string): Promise<{ path: string; size: number; mtime: number }[]> {
+  const dir = projectDir(name);
+  const out: { path: string; size: number; mtime: number }[] = [];
+  const visit = async (d: string): Promise<void> => {
+    let entries;
+    try {
+      entries = await readdir(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
+      const p = join(d, e.name);
+      if (e.isDirectory()) await visit(p);
+      else {
+        try {
+          const st = await stat(p);
+          out.push({ path: relative(dir, p).split(sep).join('/'), size: st.size, mtime: st.mtimeMs });
+        } catch {
+          // vanished between readdir and stat
+        }
+      }
+    }
+  };
+  await visit(dir);
+  return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export async function removeFile(name: string, rel: string): Promise<void> {
+  ownWrites.set(`${name}/${rel}`, 'deleted');
+  await rm(join(projectDir(name), safeRel(rel)), { force: true });
+  notifyProjectWritten(name);
 }
