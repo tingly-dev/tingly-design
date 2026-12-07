@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施；`LayerTree` 第 1–2 步（纯命名表、行组件与上下文）已实施，剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施；`LayerTree` 第 1–2 步及 3a（纯命名表、行组件与上下文、展开/tick/范围选择）已实施，剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -642,7 +642,8 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 |---|---|---|---|---|---|
 | **1（已实施）** | `layers/names.ts`（85 行） | 纯命名表与函数：`ROLE_KEY` / `roleName`、`itemName`、`itemIcon`、`layerIcon`、`firstLine`；`LayerTree.tsx` 继续 re-export `roleName` / `itemName`，`LockNotice.tsx` 的 import 不变 | **极低**：纯字符串 / i18n key，不碰 DOM、选择、展开、拖拽 | `layers`、`e2e`、`multi_select`、`element_move` | +85 / −67 |
 | **2（已实施）** | `layers/rows.tsx`（134 行）收 `Flag` / `Switches` / `Marks` / `Switch` / `RowProps` / `LayerRow`，以及 `TreeActions` context 与默认值；DOM、类名与事件处理逐字不变 | 中低：context 的默认值与 `Switch` 的点击语义 | `layers`、`e2e`、`multi_select`、`slides`、`motion` | +138 / −124 |
-| 3 | `layers/treeState.ts` | `useTreeState`：展开集合、tick 集合、Shift/⌘ 范围选择、行/画板间拖拽、drop 计算、选择跟随与滚动；状态仍由调用方持有 | **高**：选择 / 拖拽 / 展开时序，模块级 ref 与文档缓存 | `layers`、`e2e`、`multi_select`、`element_move`、`pointer` | +330 / −320 |
+| **3a（已实施）** | `layers/treeState.ts`（91 行）收 `useTreeSelection(ctx, selectedKeys)`：展开集合 / `toggle` / `expand`、tick 集合与 `setMarked`、`anchor` / `box` ref、`keep`、`selectKeys`、Shift/⌘ `mark`、selectedKeys 订阅 effect；`TreeCtx` 注入 `getSelection` / `selectionOf` / `keyOf` / `select` | 中：范围语义与订阅 effect；拖拽未动 | `layers`、`e2e`、`multi_select`、`element_move` | +91 / −52 |
+| 3b | 行拖拽：`drag` ref / 监听、`resolveDrop`、`paintDrop`、`moveTag`、`applyDrop`、`begin/end/cancel`，以及选择跟随展开与滚动；`box` / `open` / `marked` 由 3a 提供 | **高**：拖拽时序、drop 位置、选择跟随 | `layers`、`e2e`、`multi_select`、`element_move`、`pointer` | +240 / −230 |
 | 4 | `layers/containers.tsx` | `ElementRows` / `BoardRow` / `LayersBox` / `CanvasLayers` / `ElementLayers`；`LayerTree.tsx` 只留入口与 `CanvasLayers` 分派 | 中：DOM 顺序与多选条位置 | `layers`、`slides`、`motion`、`e2e`、`multi_select` | +250 / −240 |
 
 **第 1 步已实施**：`layers/names.ts` 收 `ROLE_KEY` / `roleName` / `itemName` / `itemIcon` / `layerIcon` / `firstLine`；`LayerTree.tsx` 改为 import 并保留 `export { itemName, roleName }`（`LockNotice` 的路径不变），行内的 `iconOf` 与 `ITEM_ICON[...] ?? 'Note'` 改为 `layerIcon` / `itemIcon`，输出与之前逐字相同。`LayerTree.tsx` 770 → **703 行**。
@@ -652,6 +653,10 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 **第 2 步已实施**：`layers/rows.tsx`（134 行）收行组件和两个上下文；`LayerTree.tsx` 从 703 降到 **583 行**，仍负责构造行、持有树状态和提供 `Marks` / `TreeActions` 的值。`Switch` 的 disabled / aria / 点击顺序、`LayerRow` 的类名拼接、样式与事件、以及两个 context 的默认值都逐字照搬。
 
 验证：typecheck / test / knip / depcheck 通过（510 模块，0 违规，`no-circular` 0 error）；rebase 到含 #626/#627 的 main 后 e2e `layers` 38/38、`e2e` 47/47、`slides` 25/25、`motion` 72/72、`multi_select` 26/26。
+
+**第 3a 步已实施**：`layers/treeState.ts`（91 行）收 `useTreeSelection(ctx, selectedKeys)`；`LayerTree.tsx` 仍持选择器 `selectedKeys` 并把字符串传入，hook 内保留同一个 effect 与依赖，tick 只在多于一行时生效。`TreeCtx` 注入 `getSelection` / `selectionOf` / `keyOf` / `select`（后者仍是 `setSelection` + 清 `editingNote`）。行拖拽 refs、监听与 drop 计算原样留在 `LayerTree.tsx`；选择跟随的展开 / 滚动也在原处，只把 `setOpen` 改成 hook 提供的 `tree.expand`。`LayerTree.tsx` 583 → **543 行**。
+
+验证：typecheck / test / knip / depcheck 通过（511 模块，0 违规，`no-circular` 0 error）；e2e `layers` 38/38、`e2e` 47/47、`multi_select` 26/26、`element_move` 39/39。
 
 ### 整体剩余与下一阶段
 
