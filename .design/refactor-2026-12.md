@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案 + 第 1 批实施中**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1、2 批已实施，第 3、4 批待做**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -184,3 +184,18 @@ DC_E2E_OFFSET=<本线程唯一值> pnpm e2e <受影响的套件...>
 - `pnpm e2e run_feed chat_panel`：48/48、89/89 通过；
 - `pnpm e2e ds dash docs`：验证 `rawUrl` 的三处使用（设计系统素材、看板数据、文档图片）。
 
+
+## 10. 第 2 批结果
+
+| Commit | 内容 | 规模 |
+|---|---|---|
+| `refactor(e2e): one module for the suites' common helpers` | 新增 `e2e/common.py`：`wait_for`（可选 sleep / 是否吞异常）、`restore_project`、`read_text` / `read_project`、`checker()`；66 个套件改为导入，保留各自 timeout 与特殊语义（`gif` 的定次数轮询、`chat_copy` 不吞异常等仍留在原处） | 67 文件，+266 / −547 |
+| `refactor(motion): one drag-listener helper` | `components/motion/drag.ts` 的 `listenDrag` 取代 Timeline ×2、ElementLanes ×2 的 pointermove / pointerup / Escape 监听骨架；事件语义不变 | +24 / −64 |
+| `refactor(editor): one edit wrapper for parsed files` | `editEngine` 的 `editParsed` 统一 docs（index + comments）、dash（index + dataset）、设计系统 index、motion.json 的 parse → mutate → stringify → edit；`editDataset` 显式要求 replace。发现并修正了一个真实陷阱：`(d) => (d.title = v)` 会返回 `v`，所以默认忽略回调返回值 | +40 / −55 |
+
+验证（`DC_E2E_OFFSET=6417`）：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；e2e `e2e` 47/47、`slides` 25/25、`docs` 65/65、`files` 13/13、`run_feed` 48/48、`fast_motion` 7/7、`dash` 34/34、`ds` 41/41。
+
+两个环境 / 既有问题（与这批改动无关，记录备查）：
+
+- `check_snapshots` 在本机因 Chrome 的 “No usable sandbox” 起不来（宿主 userns/AppArmor），套件 0 检查退出；
+- `motion` 整包在当前 main 上已红：`get_by_role("menuitem", name="复制")` 同时命中“复制这一页”（#576 新增菜单项），换回未改动的 motion 代码还另有“新建动效”尺寸弹窗处的导航失败。拖拽重构因此用 `fast_motion` + typecheck 验证，未改任何断言。
