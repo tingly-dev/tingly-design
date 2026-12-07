@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–4 批已实施；`server/store.ts` 第 1 步（paths）与第 0 步（state）已实施，refs 待做（§11）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–4 批已实施；`server/store.ts` 已拆出 paths / state / refs 三个子模块，本阶段暂停（§11）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -249,7 +249,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 - **第 1 步已实施**：`store/paths.ts` 收 `HttpError`、`safeRel`、`ASSET_TYPES`、`assetType` / `assetRel`、`entryRel` / `entryType`、`kindOf` / `kindOfSync`、`isSubSkipped`、`inNestedProject`、`isTracked`、`walk`。`store.ts` 从 1217 行降到 1047 行，新增 197 行；`store.ts` 立即 re-export，调用方零改动。验证：typecheck/test/knip/depcheck、`no-circular` 仍 65 条（无新环），e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`launcher` 121/121、`nested` 25/25、`archive` 28/28。
 - **第 0 步已实施（state）**：`store/state.ts` 收 `links` / `aliases` / `memberNames` / `folders` / `memberOf` / `locks` / `ownWrites` 七个单例及其初始化，以及 `projectDir`、`projectNameTaken`、链接与目录组的读写、`resolveKey`、`readLinks`、`linkedProjects`、`refreshMembers`、`folderGroups`、`withLock` / `onProjectWrite`。`store.ts` 从 1047 行降到 644 行，新增 433 行；仍立即 re-export，调用方零改动。为让状态只有一个入口，新增访问器 `linkedDir` / `isLinked` / `linkedEntries` / `aliasesOfDir` / `notifyProjectWritten`，替代 `store.ts` 里对 `links` / `aliasesOf` / `projectWritten` 的直接读写；`isGone` 从 `paths.ts` 归位 `state.ts`。新增 `apps/server/test/state.test.ts`，静态断言七个单例只在 `state.ts` 声明，防止以后拆出第二个副本。
-- **第 2 步（refs）仍暂停**：state 完成后 `readRefs` / `describeRef` / `writeRefs` 只依赖 `state.ts` / `paths.ts`，已无环；按本轮约定在 state 稳定后暂停，等确认再搬。
+- **第 2 步已实施（refs）**：`store/refs.ts` 收 `.references.json` 的 `readRefs` / `describeRef` / `writeRefs`，只依赖 `state.ts`（`projectDir`、`nameOfFolder`、`projectsIn`、`withLock`）与 `paths.ts`（`HttpError`、`folderPath`、`kindOf`、`kindOfSync`、`showPath`），不 import `store.ts`，无环。`store.ts` 644 → 590 行，新增 59 行，仍立即 re-export；验证：typecheck/test/knip/depcheck、`no-circular` 仍 65 条，e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`launcher` 121/121、`nested` 25/25、`archive` 28/28。
 
 ### `state.ts` 的切口（已实施）
 
@@ -262,7 +262,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 - **访问器**：`linkedDir` / `isLinked` / `linkedEntries` / `aliasesOfDir` / `notifyProjectWritten` 让 `store.ts` 不再直接读写 `links` / `aliases` / `projectWritten`；路由仍只经 `store.ts` 的 re-export。
 - **验证（rebase 到含 #584 的 main 后）**：`pnpm typecheck`、`pnpm test`（server 2 文件 9 测试，含新增的单例静态检查）、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` 仍 65 条（无新环）；e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`launcher` 121/121、`nested` 25/25、`archive` 28/28、`git`、`templates` 全部通过，`motion` 72/72、`chat_panel` 89/89。`store.ts` 再减 403 行（1047 → 644），新增 `state.ts` 433 行。回滚：单 commit revert。
 
-第 0 步完成后 refs 只依赖 state/paths，无环；按约定暂停在此，等确认后再搬。
+第 0 步与 refs 完成后，`store.ts` 只余样例、文件读写、分组与新建项目；按约定暂停，samples / dsAssets / create 等后续步骤留待确认。
 
 
 ## 12. 第 3 批结果
