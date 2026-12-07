@@ -43,6 +43,7 @@ import type { Drag, Handle, MoveEntry, Resize } from './runtime/types';
 import { alignSets, box, distributeSets, handleSpots, marqueeHits, moveSets, outSet, placeSets, rectOf, spotAt, type GeometryCtx } from './runtime/geometry';
 import { BLUE, drawBoxes, drawPointers, type OverlayCtx, type PointerNode } from './runtime/overlay';
 import { beginText, commitText, editableTids, textUnder, type TextCtx } from './runtime/text';
+import { exportPng, snapshot, type ExportCtx } from './runtime/export';
 
 // an artboard embedded in a slide or scene hands the page a picture of itself when it exports (.design/export.md)
 answerSnaps();
@@ -1315,56 +1316,18 @@ window.addEventListener(
 
 // ----------------------------------------------------------------- export
 
-/** What went wrong in a picture: html-to-image rejects with the failing <img>'s load Event, which has no message of its own. */
-function exportError(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  return typeof err === 'string' && err ? err : 'the picture could not be made';
-}
-
-async function exportPng(id: string, scale: number, tid?: number) {
-  const prevSel = current.selected;
-  try {
-    const node = (tid === undefined ? mount.querySelector('[data-dc-tid]') : instances(tid)[0]) as HTMLElement | null;
-    if (!node) throw new Error('nothing to export');
-    const broken = [...node.querySelectorAll('img')].find((i) => i.complete && !i.naturalWidth && i.getAttribute('src'));
-    if (broken) throw new Error(`could not load the picture ${broken.getAttribute('src')!.slice(0, 120)}`);
-    const { toPng } = await import('html-to-image');
-    current.selected = null;
-    overlay.innerHTML = '';
-    const dataUrl = await toPng(node, { pixelRatio: scale, skipFonts: true, cacheBust: false });
-    post({ dc: 'exported', id, dataUrl });
-  } catch (err) {
-    post({ dc: 'exported', id, error: exportError(err) });
-  } finally {
-    current.selected = prevSel;
-  }
-}
-
-/**
- * The artboard as it is drawn now, as a page that stands alone: the document with the selection overlay,
- * scripts and security policy taken out, and the size of the artboard's root. The canvas's PDF lays one of
- * these on each page; what is already drawn needs no runtime.
- */
-function snapshot(id: string) {
-  try {
-    const node = mount.querySelector('[data-dc-tid]') as HTMLElement | null;
-    if (!node) throw new Error('nothing to export');
-    const broken = [...node.querySelectorAll('img')].find((i) => i.complete && !i.naturalWidth && i.getAttribute('src'));
-    if (broken) throw new Error(`could not load the picture ${broken.getAttribute('src')!.slice(0, 120)}`);
-    const r = node.getBoundingClientRect();
-    const copy = document.documentElement.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll('script, meta[http-equiv], [aria-hidden="true"][style*="2147483647"], [data-dc-pointers]').forEach((n) => n.remove());
-    // a text being retyped right now is drawn with its editing outline: print it as it will be
-    copy.querySelectorAll<HTMLElement>('[contenteditable]').forEach((n) => {
-      n.removeAttribute('contenteditable');
-      n.style.outline = '';
-      n.style.outlineOffset = '';
-    });
-    post({ dc: 'snapshotted', id, html: `<!doctype html>${copy.outerHTML}`, size: [Math.ceil(r.width), Math.ceil(r.height)] });
-  } catch (err) {
-    post({ dc: 'snapshotted', id, error: exportError(err) });
-  }
-}
+/** What the export module reads and sets on this runtime; it holds no state of its own. */
+const exportCtx: ExportCtx = {
+  mount,
+  instances: (tid) => instances(tid),
+  get selected() {
+    return current.selected;
+  },
+  setSelected: (tid) => {
+    current.selected = tid;
+  },
+  overlay,
+};
 
 // --------------------------------------------------------------- messages
 
@@ -1428,9 +1391,9 @@ function onMessage(m: ToRuntime) {
     current.step = m.step;
     post({ dc: 'steps', total: showSteps(mount, m.step) });
   } else if (m.dc === 'export') {
-    void exportPng(m.id, m.scale, m.tid);
+    void exportPng(exportCtx, m.id, m.scale, m.tid);
   } else if (m.dc === 'snapshot') {
-    snapshot(m.id);
+    snapshot(exportCtx, m.id);
   } else if (m.dc === 'measureRoot') {
     // where an element dropped in from another artboard is measured from
     const root = rootElement(docFor(current.source));
