@@ -4,6 +4,7 @@ import { turnOfDelegate, turnOfFast } from './turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './store/review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './store/agent';
 import { openProjectIn, type ProjectCtx } from './store/project';
+import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './store/assets';
 import { uiInitial, type UiState } from './store/ui';
 import { slidesInitial, type SlidesState } from './components/slides/state';
 import { motionInitial, type MotionState } from './components/motion/state';
@@ -143,14 +144,12 @@ export interface Toast {
 }
 
 
-export interface State extends AgentState, ReviewState, UiState, SlidesState, MotionState {
+export interface State extends AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState {
   project: string | null;
   /** design canvas or slide deck, from the project's files */
   kind: ProjectKind | null;
   health: Health | null;
   connected: boolean;
-  /** counts the outside changes to pictures and fonts, so frames drawing them ask for the new file (api.frameBase) */
-  assetRev: number;
   loaded: boolean;
   files: Record<string, FileEntry>;
   drafts: Record<string, string>;
@@ -203,7 +202,6 @@ export const useStore = create<State>(() => ({
   kind: null,
   health: null,
   connected: false,
-  assetRev: 0,
   loaded: false,
   files: {},
   drafts: {},
@@ -236,6 +234,7 @@ export const useStore = create<State>(() => ({
   ...uiInitial(),
   ...slidesInitial(),
   ...motionInitial(),
+  ...assetsInitial(),
   toasts: [],
   undo: [],
   redo: [],
@@ -334,12 +333,9 @@ const projectCtx: ProjectCtx = {
 
 export const openProject = (name: string): Promise<void> => openProjectIn(name, projectCtx);
 
-let assetTimer: ReturnType<typeof setTimeout> | undefined;
-/** An import or an agent can touch many pictures in a burst; the frames redraw once after it. */
-function bumpAssetRev(): void {
-  clearTimeout(assetTimer);
-  assetTimer = setTimeout(() => set((s) => ({ assetRev: s.assetRev + 1 })), 150);
-}
+const assetsCtx: AssetsCtx = {
+  bump: () => set((s) => ({ assetRev: s.assetRev + 1 })),
+};
 
 function onEvent(e: ServerEvent): void {
   if (e.type === 'file') {
@@ -370,11 +366,11 @@ function onEvent(e: ServerEvent): void {
     });
   } else if (e.type === 'assets') {
     emitAssetsChanged();
-    if (e.path && !isDataPath(e.path)) bumpAssetRev();
+    if (e.path && !isDataPath(e.path)) bumpAssetRev(assetsCtx);
     if (get().kind === 'dashboard') emitDataChanged(e.path);
   } else if (e.type === 'entries') {
     // a file the editor does not track (a tool's data beside the project's files): the files pane re-lists
-    bumpAssetRev();
+    bumpAssetRev(assetsCtx);
   } else if (e.type === 'pointer') {
     showPointer(e.participant, e.target);
   } else if (e.type === 'journal') {
