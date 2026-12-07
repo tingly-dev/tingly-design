@@ -3,10 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { layoutFile } from '@dc/core';
 import { deckOf, display, useSlideIds, useStore } from '../../store';
 import { goToSlide } from './slides';
-import { RightPanel } from '../panel/RightPanel';
-import { ChatPane } from '../ChatPane';
+import { KindChat, KindContext, KindJournal, KindPanel } from '../KindOverlays';
 import { PromptBar } from '../PromptBar';
-import { ContextMenu, JournalPopover } from '../Overlays';
 import { ExpandPanel } from '../ContentForm';
 import { Present } from './Present';
 import { stopPresent } from './presentState';
@@ -56,16 +54,16 @@ export function SlidesApp() {
     <>
     {!present && <SlidesTopBar />}
     <div className={`app slides${chatOpen && !present ? ' with-chat' : ''}`} data-mode={present ? 'play' : 'edit'}>
-      {chatOpen && !present && <ChatPane />}
+      <KindChat when={chatOpen && !present} />
       <Strip />
       <main className="stage">
         <TopLeft />
         <Stage />
         {loaded && !present && <PromptBar />}
-        <JournalPopover />
+        <KindJournal />
       </main>
-      {panelOpen && !present && <RightPanel />}
-      <ContextMenu />
+      <KindPanel when={panelOpen && !present} />
+      <KindContext />
       {!present && <ExpandPanel />}
       {present && <Present />}
     </div>

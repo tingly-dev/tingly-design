@@ -6,10 +6,9 @@ import { fitAll, focusBoard } from './components/canvas/view';
 import { installShortcuts } from './shortcuts';
 import { Canvas } from './components/canvas/Canvas';
 import { CanvasTopBar, LeftBar, RightBar } from './components/canvas/Bars';
-import { RightPanel } from './components/panel/RightPanel';
 import { FilesPane } from './components/canvas/FilesPane';
 import { PromptBar } from './components/PromptBar';
-import { ContextMenu, FocusView, JournalPopover, MoveToBoardMenu, NoteFormatBar } from './components/Overlays';
+import { FocusView, MoveToBoardMenu, NoteFormatBar } from './components/Overlays';
 import { SendToDialog } from './components/SendTo';
 import { ExpandPanel } from './components/ContentForm';
 import { SlidesApp } from './components/slides/SlidesApp';
@@ -19,7 +18,8 @@ import { DashApp } from './components/dash/DashApp';
 import { DocsApp } from './components/docs/DocsApp';
 import { MotionApp } from './components/motion/MotionApp';
 import { Launcher } from './components/launcher/Launcher';
-import { ChatPane, ChatSlotsProvider } from './components/ChatPane';
+import { ChatSlotsProvider } from './components/ChatPane';
+import { KindChat, KindContext, KindJournal, KindPanel } from './components/KindOverlays';
 import { serverDefault } from './theme';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { ShortcutsHost } from './components/Shortcuts';
@@ -154,17 +154,17 @@ function CanvasApp() {
     <>
       <CanvasTopBar />
       <div className={`app ${mode}${chatOpen ? ' with-chat' : ''}`} data-tool={tool} data-mode={mode}>
-        {chatOpen && mode === 'edit' && <ChatPane />}
+        <KindChat when={chatOpen && mode === 'edit'} />
         <main className="stage">
           <Canvas />
           <LeftBar />
           <RightBar />
           {mode === 'edit' && <PromptBar />}
-          <JournalPopover />
+          <KindJournal />
         </main>
-        {(pane === 'inspector' || pane === 'review') && mode === 'edit' && <RightPanel />}
+        <KindPanel when={(pane === 'inspector' || pane === 'review') && mode === 'edit'} />
         {pane === 'files' && mode === 'edit' && <FilesPane />}
-        <ContextMenu />
+        <KindContext />
         <SendToDialog />
         <MoveToBoardMenu />
         {mode === 'edit' && <ExpandPanel />}

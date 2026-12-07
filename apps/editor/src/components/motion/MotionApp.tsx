@@ -9,10 +9,8 @@ import { VideoExportDialog, type ScenePick } from './VideoExportDialog';
 import { TopBar, BarButton, ProjectTitle } from '../TopBar';
 import { display, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
-import { ContextMenu, JournalPopover } from '../Overlays';
 import { ExpandPanel } from '../ContentForm';
-import { RightPanel } from '../panel/RightPanel';
-import { ChatPane } from '../ChatPane';
+import { KindChat, KindContext, KindJournal, KindPanel } from '../KindOverlays';
 import { PromptBar } from '../PromptBar';
 import { Checklist, Film, Gif as GifIcon, CopyPicture, Note, Picture } from '../icons';
 import { replaceUrl } from '../../host';
@@ -256,7 +254,7 @@ export function MotionApp() {
 
   return (
     <div className={`app dash motion${panelOpen ? ' with-panel' : ''}${chatOpen ? ' with-chat' : ''}`}>
-      {chatOpen && <ChatPane />}
+      <KindChat when={chatOpen} />
       <TopBar
         title={
           <ProjectTitle
@@ -425,10 +423,10 @@ export function MotionApp() {
           }}
         />
       )}
-      {panelOpen && <RightPanel />}
-      <ContextMenu />
+      <KindPanel when={panelOpen} />
+      <KindContext />
       <ExpandPanel />
-      <JournalPopover />
+      <KindJournal />
     </div>
   );
 }
