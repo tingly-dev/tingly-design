@@ -285,8 +285,11 @@ async def main():
         check('and says there is nothing to present', await pg.locator('.toast', has_text='没有可以放映的幻灯片').count() > 0)
 
         restore()
+        # let the editor reload the restored deck before marking slides again, or the two writes race and
+        # the strip can keep the old skip state on a loaded runner
+        await wait_until(lambda: skipped_is(0))
         skip_when_presenting([i for i in ids if i != 'team'])
-        check('one slide left to present', await wait_until(lambda: skipped_is(len(ids) - 1)))
+        check('one slide left to present', await wait_until(lambda: skipped_is(len(ids) - 1), timeout=10))
         await pg.keyboard.press('F5')
         await expect(pg.locator('.present')).to_be_visible()
         await expect(pg.locator('.pcount')).to_have_text('1 / 1')
