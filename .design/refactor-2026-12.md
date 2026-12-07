@@ -204,19 +204,46 @@ DC_E2E_OFFSET=<本线程唯一值> pnpm e2e <受影响的套件...>
 
 现状 1217 行、9 个自然分节，route 和 server 模块几乎都从 `./store` 导入。只拆**无模块级可变状态**的纯函数最安全；`links` / `aliases` / `memberNames` / `folders` / `locks` / `ownWrites` 这些 Map 必须留在同一模块，拆开会让多个副本各自持有状态。
 
-建议顺序（每步一个 commit，`store.ts` 保留同名 re-export，调用方零改动）：
+### 依赖方向
+
+现在的 `store.ts` 同时是"状态容器"和"门面"。拆完后的方向只允许一条：
+
+```
+store/state.ts（唯一的可变 Map + 读它们的 projectDir / linkedProjects / folderGroups）
+store/paths.ts（HttpError、safeRel、asset* / entry*，纯函数）
+        ↑                         ↑
+store/refs.ts  store/samples.ts  store/dsAssets.ts  store/create.ts
+        ↑
+store.ts（薄 barrel：import + re-export 上述模块）
+        ↑
+routes/*、serve.ts、delegate.ts 等调用方（零改动）
+```
+
+约束：**任何子模块都不 import `store.ts`**，只 import `state.ts` / `paths.ts`。`store.ts` 不定义实现，只 `export * from './store/…'`。若 `depcheck` 的 `no-circular` 出现新环，立即停止该步并回退。
+
+### 迁移顺序（每步一个 commit，可独立回退）
 
 | 步 | 新文件 | 搬什么 | 依赖 | 风险 |
 |---|---|---|---|---|
-| 1 | `store/paths.ts` | `HttpError`、`safeRel`、`ASSET_TYPES`、`assetType`、`assetRel`、`entryRel`、`entryType` | 无（纯函数 / 错误类型） | 低 |
-| 2 | `store/refs.ts` | `readRefs`、`describeRef`、`writeRefs` | `projectDir`、`kindOf`、fs | 低 |
-| 3 | `store/samples.ts` | `seedSamples`、`isOldSample`、`renameSamples`、`readGroups`、`setGroup`、`listProjects` | `kindOf`、`walk`、模板 | 中低（启动与首页列表） |
-| 4 | `store/dsAssets.ts` | `lookDescription`、`lookReadme`、`regenTokensCss`、`regenGuide`、`listAssets`、`removeAsset` | `writeAtomic`、core 的 looks | 中低 |
-| 5 | `store/create.ts` | `writeTemplateFiles`、`createProject`、`createProjectIn` | 模板、`projectDir`、`writeAtomic` | 中（新建项目路径） |
+| 0 | `store/state.ts` | `links` / `aliases` / `memberNames` / `folders` / `locks` / `ownWrites` 等 Map，以及 `projectDir`、`projectNameTaken`、`linkedProjects`、`resolveKey`、`refreshMembers`、`folderGroups` | `./layout` | 中（所有路径的入口；先只移动定义，`store.ts` 立即 re-export） |
+| 1 | `store/paths.ts` | `HttpError`、`safeRel`、`ASSET_TYPES`、`assetType`、`assetRel`、`entryRel`、`entryType`、`kindOf` / `kindOfSync` | fs、`./layout` | 低（纯函数） |
+| 2 | `store/refs.ts` | `readRefs`、`describeRef`、`writeRefs` | `state.ts`、`paths.ts` | 低 |
+| 3 | `store/samples.ts` | `seedSamples`、`isOldSample`、`renameSamples`、`readGroups`、`setGroup`、`listProjects` | `state.ts`、`paths.ts`、模板 | 中低（启动与首页列表） |
+| 4 | `store/dsAssets.ts` | `lookDescription`、`lookReadme`、`regenTokensCss`、`regenGuide`、`listAssets`、`removeAsset` | `state.ts`、`paths.ts`、core 的 looks | 中低 |
+| 5 | `store/create.ts` | `writeTemplateFiles`、`createProject`、`createProjectIn` | `state.ts`、`paths.ts`、模板 | 中（新建项目路径） |
 
-**暂不拆**：linked projects 与 folder groups（共享 `links`/`memberNames`/`folders` 状态）、read/write 与锁（`ownWrites`、`withLock` 是并发核心）。这两块要拆得先把状态抽成一个显式的 `StoreState`，属于下一轮，不在本月。
+第 0 步是地基：之后每一步只是从 `store.ts` 挪走实现并在原处 `export *`。如果第 0 步发现可变状态被路由直接读写（而不是只经由函数），就停在这里，先补访问器，不继续。
 
-验证：每步 `pnpm typecheck`、`pnpm test`，以及 `pnpm e2e versions files folders launcher nested archive`；涉及新建项目的第 5 步再加 `templates`。预计总 diff 约 −600 行从 `store.ts` 移出，新增 5 个 60–250 行文件。
+**暂不拆**：linked projects 与 folder groups（共享 `links`/`memberNames`/`folders` 状态；第 0 步后可以再评估）、read/write 与锁（`ownWrites`、`withLock` 是并发核心），以及 design-system 之外的 `listProjectEntries` / `removeFile`。
+
+### 风险与回滚
+
+- 每步只移动代码 + 在原文件 re-export，调用方 import 不变；单个 commit `git revert` 即可回到上一步。
+- 主要风险是**模块级可变状态被复制**，会让链接、锁或写入去重失效；所以第 0 步只移动定义，不放新状态，并在 PR 描述里点名哪些 Map 仍是单例。
+- 次要风险是循环依赖：子模块不得 import `store.ts`；`pnpm depcheck` 的临时 `no-circular` 配置作为一个手工检查（非 CI 规则）。
+- 验证：每步 `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`，以及 `pnpm e2e versions files folders launcher nested archive`；第 5 步加 `templates`。改动不碰 DOM，不需要截图。
+- 预计总 diff：`store.ts` 减少约 600 行，新增 6 个 50–250 行文件；每步 diff 60–300 行。
+
 
 ## 12. 第 3 批结果
 
@@ -228,5 +255,20 @@ DC_E2E_OFFSET=<本线程唯一值> pnpm e2e <受影响的套件...>
 验证（`DC_E2E_OFFSET=6417`）：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`、`pnpm --filter @dc/sandbox build` 通过；e2e `e2e` 47/47、`slides` 25/25、`ds` 41/41、`pptx_edit` 29/29。
 
 循环依赖：`looks.data ↔ looks`、`export/pptx ↔ pptxTheme/pptxNormalize`、`sandbox/motion ↔ motionExport` 三处已从 `no-circular` 输出消失（当前 65 条 warning；月初基线 66 条，期间 main 合并了其他 PR，模块数由 451 变为 467，总数只作参考）。
+
+## 13. 第 4 批：panel 目录归位（已实施）
+
+`apps/editor/src/components/panel/` 原来 19 个文件平铺。按"谁被谁用"分成四个子目录，`panel/` 根只留门面与共享字段：
+
+| Commit | 移动 | 结果 |
+|---|---|---|
+| `refactor(editor): move the layer tree under panel/layers` | `LayerTree.tsx` | `panel/layers/` |
+| `refactor(editor): group design-system theme files under panel/theme` | `ThemeTab.tsx`、`themeApply.ts`、`dsSync.ts`、`DsInstall.tsx` | `panel/theme/` |
+| `refactor(editor): group side panes under panel/panes` | `ReviewPane.tsx`、`LinkedPanel.tsx`、`CodeTab.tsx` | `panel/panes/` |
+| `refactor(editor): move the jQuery box beside the code pane` | `JQueryBox.tsx` | `panel/panes/` |
+| `refactor(editor): group element property forms under panel/props` | `ElementProps.tsx`、`MultiProps.tsx`、`OtherProps.tsx`、`BoardEmbedProps.tsx`、`PrototypeLinkRow.tsx`、`TemplateValues.tsx` | `panel/props/` |
+
+根目录剩 `RightPanel.tsx`（门面）、`fields.tsx` / `SizeRows.tsx`（各面板共用字段）、`LockNotice.tsx`。全部是 `git mv` + 相对 import 重写，没有改函数、DOM、类名或文案；每步 `pnpm typecheck` + `pnpm test` 通过。整批另跑 `e2e` 47/47、`slides` 25/25、`ds` 41/41、`docs` 65/65、`fast_motion` 7/7。
+
 
 
