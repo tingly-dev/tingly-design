@@ -317,6 +317,8 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 规则：共享状态只留在 IIFE 一处，不建第二个副本；事件监听与初始化顺序保持在入口；每步都跑 `pnpm --filter @dc/sandbox build` 与对应套件。第 5 步可以不做，前四步已能把文件降到约 1200 行。
 
+**已实施 1a（纯类型）**：`runtime/types.ts` 收 `MoveEntry` / `Handle` / `Drag` / `Resize`，运行时只 import type；`runtime.tsx` 1819 → 1765 行。typecheck/build/e2e `e2e` 47/47、`slides` 25/25、`motion` 72/72 通过。1b（几何函数 + `GeometryCtx` 注入）待方案确认。
+
 **并发、锁与回滚**：运行时没有服务端那种跨进程锁，风险在同一个窗口里的手势与消息交错。拆出的模块只能通过调用方传入的同一个 context（`current`、进行中的 drag/resize、`review`、指针表）读写，不得各自缓存；`pointerdown` / `pointermove` / `pointerup` 仍只在入口注册一次，模块只提供处理函数；`onMessage` 的分支顺序与“未知消息忽略”的行为不变。每一步一个 commit，`git revert` 即回到上一步；回滚后重跑 `pnpm --filter @dc/sandbox build` 与 `e2e` / `slides` / `motion`。第 2 步起另跑 `pointer` 与 `review`，第 3 步起加 `tweak_text`，第 4 步加 `export_image`。
 
 ### `docs/DocEditor.tsx`（874 行）的拆分方案（只方案，不动代码）

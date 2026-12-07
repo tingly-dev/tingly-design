@@ -41,6 +41,7 @@ import { answerSnaps } from '@dc/export/snap';
 import { answerPptxCapture } from './pptxCapture';
 import { post } from './post';
 import { Boundary, DcComponent, host, docFor, type Ctx } from './template';
+import type { Drag, Handle, MoveEntry, Resize } from './runtime/types';
 
 // an artboard embedded in a slide or scene hands the page a picture of itself when it exports (.design/export.md)
 answerSnaps();
@@ -277,16 +278,6 @@ const instances = (tid: number) => Array.from(document.querySelectorAll(`[data-d
 
 /** A marquee drawn on empty stage space (viewport px), released to select what it touches. */
 let marquee: { x0: number; y0: number; x1: number; y1: number; startX: number; startY: number; shift: boolean; meta: boolean; moved: boolean } | null = null;
-
-/** One element in a batch move: its box when the gesture started and the parent the new left/top are measured from. */
-interface MoveEntry {
-  tid: number;
-  el: HTMLElement;
-  parent: HTMLElement;
-  rect: DOMRect;
-  abs: boolean;
-  saved: { transform: string; transition: string };
-}
 
 /** Dragging a whole selection (with Alt: a copy of it). */
 let groupDrag: { entries: MoveEntry[]; start: { x: number; y: number }; dx: number; dy: number; copy: boolean; active: boolean; pointerId: number } | null = null;
@@ -698,27 +689,6 @@ const inEdit = () => current.mode === 'edit';
 /** Editing gestures (drag, resize, retype) are off while a review is being written. */
 const editing = () => inEdit() && !review.on;
 
-interface Drag {
-  tid: number;
-  el: HTMLElement;
-  parent: HTMLElement;
-  start: { x: number; y: number };
-  rect: DOMRect;
-  /** the CSS width that keeps the element's visual width (content-box) */
-  width: number;
-  pointerId: number;
-  /** the pointer went past the artboard: the editor draws and lands it (`.design/element-move.md`) */
-  out: boolean;
-  abs: boolean;
-  axis: 'x' | 'y';
-  siblings: HTMLElement[];
-  active: boolean;
-  mode: 'reorder' | 'out';
-  drop: { target: number; where: 'before' | 'after' } | null;
-  /** Alt held: the drag leaves a copy behind instead of moving (a drag out copies to another artboard) */
-  alt: boolean;
-  saved: { opacity: string; transform: string; transition: string };
-}
 let drag: Drag | null = null;
 let suppressClick = false;
 
@@ -920,7 +890,6 @@ function endDrag(e: PointerEvent, cancel = false) {
 
 // ------------------------------------------------------------- resizing
 
-type Handle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 const CURSORS: Record<Handle, string> = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
 /** Where the selected element's handles are drawn now. */
 let spots: { at: Handle; x: number; y: number }[] = [];
@@ -955,29 +924,6 @@ function spotAt(x: number, y: number): Handle | null {
 /** True while the editor's Scale tool is on: the handles scale the selection's content. */
 let scaleMode = false;
 
-interface Resize {
-  tid: number;
-  el: HTMLElement;
-  at: Handle;
-  start: { x: number; y: number };
-  rect: DOMRect;
-  /** border + padding, when the element's width is its content box */
-  extra: { w: number; h: number };
-  abs: boolean;
-  left: number;
-  top: number;
-  saved: { width: string; height: string; left: string; top: string; transition: string; transform: string; transformOrigin: string };
-  /** the Scale tool: preview by transforming, post a factor */
-  scale: boolean;
-  active: boolean;
-  w: number;
-  h: number;
-  kx: number;
-  ky: number;
-  anchor: { x: number; y: number };
-  clamped: boolean;
-  guides: { axis: 'x' | 'y'; at: number }[];
-}
 let resize: Resize | null = null;
 
 function startResize(tid: number, at: Handle, e: PointerEvent) {
