@@ -14,6 +14,8 @@
 
 起点（main, 2026-12-07）：**66 条 warning，9 个 SCC，0 error**。全部集中在 `apps/editor`（2 个 SCC，63 条）和 4 处小的包内/服务端环。
 
+> 并行说明：盘点之后、本分支 rebase 之前，main 上的重构（#600–#609）先落地了几处**同方向**的叶子抽取：`looks.types.ts`、`pptxShared.ts`、`sandbox/motionTypes.ts`、服务端 `store/*` 拆分（`store/paths.ts`、`store/state.ts`、`store/write.ts`……）。本分支 rebase 时直接采用 main 的实现，只保留 main 还没有的部分（`motionTime`、`Ctx.startEditor`、`BarButton`），因此下表中这几项标为“main 已做”，diff 里不再是本分支的改动；最终环数仍是 **2 条 warning / 1 个 SCC**。
+
 分类口径：
 
 - **a 纯类型环**：环上的边只有 `type-only`，用 `import type` / 把类型移到独立模块即可，运行时本来就没有环。
@@ -29,25 +31,28 @@
 | 2 | editor 画布/幻灯片 UI（12） | `Board ↔ Canvas/canvasMove/expand/shortcuts`，`Present ↔ SlideFrame`，`FileMenu ↔ views ↔ exportDeck/Board` | a + b | `frameBridge`（frames/post/measureRoot）、`handleWheel` 移到 `view`、`ExportItem` 移到 `exportTypes`、`presentState` 拆出放映命令 |
 | 3 | core 画板嵌入（5） | `boardEmbed → motion → slides → boardEmbed`，`motion → deck(type) → layers → boardEmbed` | b | `parseTime` 移到 `motionTime.ts`（`boardEmbed` 只用一个时间解析器，不该 import 整个 motion） |
 | 4 | server app/mcp/commands（4） | `app → mcp → commands →(dynamic) serve → app` | b + c | `Ctx.startEditor`：`commands` 不再 import `serve`，由 `cli.ts` 注入启动器 |
-| 5 | export pptx（3） | `pptx ↔ pptxNormalize`，`pptx ↔ pptxTheme(type)` | a + b | 类型和 `bytesEqual` 移到 `pptxTypes.ts` |
-| 6 | core looks（2） | `looks.data →(type) looks → looks.data` | a | `LookData`/`LookGroup` 移到 `looksTypes.ts`；同步改生成脚本 `scripts/import-looks.mjs` |
+| 5 | export pptx（3） | `pptx ↔ pptxNormalize`，`pptx ↔ pptxTheme(type)` | a + b | main 已做：类型和 `bytesEqual` 在 `pptxShared.ts` |
+| 6 | core looks（2） | `looks.data →(type) looks → looks.data` | a | main 已做：`LookData`/`LookGroup` 在 `looks.types.ts`（生成脚本同步改） |
 | 7 | editor TopBar/panes（2） | `TopBar ↔ panes` | b | `BarButton` 移到 `components/BarButton.tsx`（`TopBar` 继续再导出） |
-| 8 | server history/store（2） | `history → store`、`store → history` | b | store 不再 import history；加 `onBeforeWrite` 钩子，history 在加载时注册（与既有 `onProjectWrite` 同一种做法） |
-| 9 | sandbox motion（2） | `motion ↔ motionExport`（两向 type-only） | a | `MotionStage` 移到 `motionStage.ts` |
+| 8 | server history/store（2） | `history → store`、`store → history` | b | main 已做：服务端 `store` 拆成 `store/*`，`history` 只 import `store/paths` 与 `store/state` |
+| 9 | sandbox motion（2） | `motion ↔ motionExport`（两向 type-only） | a | main 已做：`MotionStage` 等类型在 `sandbox/motionTypes.ts` |
 
 ## 3. 第 1 批：小的包内/服务端环（#3–#9）
 
-每个环一个 commit 的大小，全部是“把更底层的东西抽出来”：
+rebase 后本分支实际保留的：
 
 - `packages/core/src/motionTime.ts`：`parseTime`；`motion.ts` 继续再导出，`boardEmbed.ts` 直接 import 叶子。
-- `packages/core/src/looksTypes.ts`：`LOOK_GROUPS`、`LookGroup`、`LookData`；`looks.ts` 再导出，`looks.data.ts` 与生成脚本改指叶子。
-- `packages/export/src/pptxTypes.ts`：全部绘图类型、patch 类型与 `bytesEqual`；`pptx.ts` 用 `export *` 保持公开 API，`pptxNormalize.ts` / `pptxTheme.ts` 只 import 叶子。
-- `apps/server/src/history.ts`：改为注册 `onBeforeWrite(keepReplaced)`；`store.ts` 的 `writeAtomic` 调用钩子。行为不变（每次替换前仍保留旧文本），环消失。
 - `apps/server/src/commands.ts`：`Ctx` 增加可选的 `startEditor`；`cli.ts` 注入 `startServer({ port: 0, host: '127.0.0.1', announce: false })`。MCP 路径永远在 server 内（`inServer`），不需要它。
 - `apps/editor/src/components/BarButton.tsx`：从 `TopBar.tsx` 搬出；`TopBar` 再导出，其他调用方不变。
-- `packages/sandbox/src/motionStage.ts`：`MotionStage` 接口；`motion.ts` 再导出，`motionExport.ts` 只 import 叶子。
 
-结果：66 → 57 条 warning，9 → 2 个 SCC。
+main 的并行重构已经完成、本分支直接采用的部分（不计入本分支 diff）：
+
+- `packages/core/src/looks.types.ts`：`LOOK_GROUPS`、`LookGroup`、`LookData`；`looks.ts` 再导出，`looks.data.ts` 与生成脚本改指叶子。
+- `packages/export/src/pptxShared.ts`：全部绘图类型、patch 类型与 `bytesEqual`；`pptx.ts` 用 `export *` 保持公开 API，`pptxNormalize.ts` / `pptxTheme.ts` 只 import 叶子。
+- `packages/sandbox/src/motionTypes.ts`：`MotionStage` 与导出请求类型；`motion.ts` / `motionExport.ts` 共用。
+- 服务端 `store` 拆成 `store/create.ts`、`store/paths.ts`、`store/state.ts`、`store/write.ts` 等；`history.ts` 只 import `store/paths` 与 `store/state`，不再与 store 互相引用。
+
+结果：起点 66 → 57（本分支第 1 批，rebase 前）→ 采用 main 的并行重构并 rebase 后仍是 **9 → 2 个 SCC**。
 
 ## 4. 第 2 批：编辑器两个大 SCC
 
@@ -105,4 +110,4 @@ pnpm depcheck
 pnpm e2e <受影响的套件>   # 唯一 DC_E2E_OFFSET
 ```
 
-第 2 批之后 `no-circular` 的完整数字与环的路径记录在 PR 描述里。
+第 2 批之后（并 rebase 到含并行重构的 main 之后）`no-circular` 的完整数字：**2 条 warning、1 个 SCC、0 error**；`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 全绿；e2e `e2e`、`slides`、`present`、`motion`、`versions`、`ds`、`dash`、`docs`、`palette`、`pointer` 全过（`pptx` 的 4 条 CLI 页面导出失败只因为本环境 Chrome 无法启动，浏览器内导出通过）。
