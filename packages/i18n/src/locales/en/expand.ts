@@ -1,7 +1,6 @@
 export default {
   title: 'Content',
   popover: 'Edit content',
-  close: 'Close',
   more: '{{count}} more parts: select one, or double-click a smaller part to see only its own.',
   repeated: 'Drawn once for every row of the list: a change here reaches every row.',
   role: {

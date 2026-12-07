@@ -177,7 +177,7 @@ export function FilesPane() {
     <aside className="filespane" aria-label={t('common.pane.files')}>
       <SideResizer id="files" edge="start" name={t('common.pane.files')} />
       <div className="tabs">
-        <span className="ftitle">{t('files.label')}</span>
+        <span className="ftitle">{t('common.pane.files')}</span>
         <button className="ib x" aria-label={t('panel.closeLabel')} title={t('panel.closeTitle')} onClick={() => useStore.setState({ pane: null })}>
           <Close />
         </button>

@@ -2,7 +2,6 @@ import type en from '../en/panel';
 import type { Locale } from '../../types';
 
 export default {
-  label: '属性面板',
   closeLabel: '关闭属性面板',
   closeTitle: '关闭（⌘\\）',
   tabs: {

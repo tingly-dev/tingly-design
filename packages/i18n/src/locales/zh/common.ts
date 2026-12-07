@@ -110,7 +110,6 @@ export default {
     moveLater: '后移',
   },
   topbar: {
-    more: '更多',
     rename: '双击改名',
     label: '项目栏',
   },

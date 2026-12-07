@@ -22,7 +22,6 @@ export default {
   },
   export: {
     title: 'Export video',
-    start: 'Export',
     summary: '{{format}} · {{size}} · {{fps}} fps · {{range}} · {{length}}',
     rangeWholeShort: 'whole piece',
     rangeSceneShort: 'scene {{name}}',
@@ -49,7 +48,6 @@ export default {
     frames_other: '{{count}} frames to draw.',
     viaServerNote: 'These scenes hold an embed or a video, so Chrome on this machine draws the file: {{scenes}}. It makes an MP4 or a GIF (not a WebM).',
     progress: 'Exporting {{percent}}%',
-    cancel: 'Cancel',
     cancelHint: 'Stop exporting',
     doneDetail: 'Saved {{name}}. Made {{where}} in {{seconds}} s ({{fps}} frames a second); most time went to {{step}} ({{percent}}%)',
     pace: '{{fps}} frames/s, about {{left}} s left',

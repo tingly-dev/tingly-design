@@ -1,7 +1,6 @@
 /** Project-wide search (.design/search.md). */
 export default {
   title: 'Search this project',
-  open: 'Search',
   placeholder: 'Search this project, or type a command',
   clear: 'Clear',
   results: 'Results',

@@ -198,7 +198,7 @@ export function VideoExportDialog({
           {t('common.cancel')}
         </button>
         <button type="submit" className="btn primary" autoFocus>
-          {t('motion.export.start')}
+          {t('common.transfer.export')}
         </button>
       </footer>
     </Dialog>

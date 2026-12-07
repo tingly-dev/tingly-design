@@ -327,7 +327,7 @@ export function OpenFolderDialog({ onClose, onCreateHere, onOpened }: { onClose:
             {t('common.cancel')}
           </button>
           <button className="btn primary" type="submit" disabled={!ready || busy || (info.state !== 'project' && info.state !== 'free' && !(info.state === 'group' && !info.group))}>
-            {ready && info.state === 'free' ? t('launcher.folder.createHere') : t('launcher.folder.open')}
+            {ready && info.state === 'free' ? t('launcher.folder.createHere') : t('common.open')}
           </button>
         </footer>
       </Dialog>

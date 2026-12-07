@@ -12,5 +12,4 @@ export default {
   hint: 'Presenting, a click jumps here; clicks elsewhere still turn the page.',
   invalidScheme: 'Only http, https or mailto links open.',
   invalidMissing: 'That page no longer exists.',
-  back: 'Back',
 };

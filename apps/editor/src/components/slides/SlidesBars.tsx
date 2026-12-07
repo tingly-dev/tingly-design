@@ -108,7 +108,7 @@ export function SlidesTopBar() {
       {menu === 'play' && (
         <Menu {...at(playBtn.current)} onClose={() => setMenu(null)} label={t('slides.toolbar.present')}>
           <MenuItem label={t('slides.toolbar.presentFromStart')} onSelect={() => (setMenu(null), startPresent(0))} />
-          <MenuItem label={t('slides.toolbar.presentFromCurrent')} onSelect={() => (setMenu(null), startPresent(null))} />
+          <MenuItem label={t('common.shortcut.presentHere')} onSelect={() => (setMenu(null), startPresent(null))} />
           <MenuItem label={t('slides.toolbar.presentWithNotes')} onSelect={() => (setMenu(null), startPresent(null, true))} />
           <hr />
           <MenuItem label={t('slides.toolbar.presentPresenter')} onSelect={() => (setMenu(null), startPresenter(null))} />

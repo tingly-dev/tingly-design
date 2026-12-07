@@ -31,7 +31,6 @@ export default {
     files_other: '{{count}} files',
     accepts: 'What you can import here: {{list}}.',
     into: 'Import into this {{label}}',
-    button: 'Import',
     importFiles: 'Import {{list}}…',
     importFolder: 'Import a folder…',
     drag: 'You can also drag files in.',

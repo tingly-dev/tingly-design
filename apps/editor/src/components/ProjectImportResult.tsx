@@ -72,6 +72,6 @@ export function ProjectImportResultHost() {
         <button className="btn outline" onClick={() => void save(result.report!)}>{t('launcher.pptx.report')}</button>
       </div>}
     </div>
-    <footer><button className="btn primary" onClick={() => result.finish(!!result.name)}>{t(result.name ? 'launcher.pptx.open' : 'launcher.pptx.close')}</button></footer>
+    <footer><button className="btn primary" onClick={() => result.finish(!!result.name)}>{t(result.name ? 'launcher.pptx.open' : 'common.close')}</button></footer>
   </Dialog>;
 }

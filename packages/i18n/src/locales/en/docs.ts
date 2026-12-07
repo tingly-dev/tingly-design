@@ -56,7 +56,6 @@ export default {
   },
   blockbar: {
     label: 'Block actions',
-    copyPng: 'Copy as PNG',
     savePng: 'Save as PNG',
   },
   code: {
@@ -180,7 +179,6 @@ export default {
     change: 'Change…',
     hint: 'Copy it, then paste into the article editor at mp.weixin.qq.com. This preview is our own picture of it; the editor has the last word.',
     widthNotCarried: 'This document is set to {{width}}, but the platform draws the article at its own column, so the page width is not carried over.',
-    copy: 'Copy',
     copied: 'Copied. Paste it into the WeChat article editor',
     copyFallback: 'Your browser would not let the page copy, so the page was downloaded instead. Open it, select all, copy, and paste',
     save: 'Save as HTML',

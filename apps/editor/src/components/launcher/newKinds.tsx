@@ -83,7 +83,7 @@ const DataRow = ({ s }: { s: NewState }) => {
           <>
             <span className="hint">{t('launcher.new.dataRows', { count: dataFile.rows })}</span>
             <button type="button" className="linkish" onClick={() => s.setDataFile(null)}>
-              {t('launcher.new.dataClear')}
+              {t('common.remove')}
             </button>
           </>
         )}

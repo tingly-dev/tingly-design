@@ -223,7 +223,7 @@ export function Transcript({ onOpen, onReuse, hidden }: Actions & { hidden?: boo
 
   return (
     <div className="chat-feed-wrap" hidden={hidden}>
-      <div className="chat-feed" ref={box} onScroll={onScroll} role="log" aria-live="polite" aria-label={t('prompt.chat.label')}>
+      <div className="chat-feed" ref={box} onScroll={onScroll} role="log" aria-live="polite" aria-label={t('common.pane.chat')}>
         {turns.length === 0 ? (
           <p className="chat-empty">{t('prompt.chat.empty')}</p>
         ) : (

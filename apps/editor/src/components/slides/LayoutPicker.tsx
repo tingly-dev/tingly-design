@@ -141,7 +141,7 @@ export function LayoutPicker({ mode, slideId, after, close }: { mode: 'new' | 'a
           {t('common.cancel')}
         </button>
         <button type="button" className="btn primary" disabled={!canGo} onClick={go}>
-          {mode === 'new' ? t('slides.layout.create') : t('slides.layout.apply')}
+          {mode === 'new' ? t('slides.layout.create') : t('common.apply')}
         </button>
       </footer>
     </Dialog>

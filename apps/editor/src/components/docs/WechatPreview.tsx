@@ -116,7 +116,7 @@ export function WechatPreview() {
             )}
             <div className="wp-actions">
               <button className="btn primary" onClick={() => void copyWechat(doc, value.name)}>
-                {t('docs.wechat.copy')}
+                {t('common.copy')}
               </button>
               <button className="btn outline" onClick={() => (saveWechat(doc, value.name), toast(t('common.image.saved', { name: `${value.name}.html` })))}>
                 {t('docs.wechat.save')}

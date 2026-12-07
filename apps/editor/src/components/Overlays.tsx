@@ -72,7 +72,7 @@ export function ContextMenu() {
     <Menu x={menu.x} y={menu.y} onClose={close} label={t('common.edit')}>
       <MenuItem label={t('canvas.menu.cut')} keys={`${mod}X`} disabled={isRoot || lk || sel.kind === 'board'} onSelect={run(cutSelection)} />
       <MenuItem label={t('common.copy')} keys={`${mod}C`} disabled={sel.kind === 'board' && !pageArg} onSelect={run(copySelection)} />
-      <MenuItem label={t('canvas.menu.copyPng')} disabled={sel.kind === 'note' ? !image : false} onSelect={run(() => (image && project ? void copyNotePng(image, project) : sel.kind !== 'note' && void copyPng(sel.file, sel.kind === 'el' ? sel.tid : undefined)))} />
+      <MenuItem label={t('common.transfer.label.copyPng')} disabled={sel.kind === 'note' ? !image : false} onSelect={run(() => (image && project ? void copyNotePng(image, project) : sel.kind !== 'note' && void copyPng(sel.file, sel.kind === 'el' ? sel.tid : undefined)))} />
       <MenuItem label={t('canvas.menu.savePng')} disabled={sel.kind === 'note' ? !image : false} onSelect={run(() => (image && project ? void saveNotePng(image, project) : sel.kind !== 'note' && void savePng(sel.file, sel.kind === 'el' ? sel.tid : undefined)))} />
       {image && noteId && (
         <>

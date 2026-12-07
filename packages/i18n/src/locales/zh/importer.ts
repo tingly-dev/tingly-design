@@ -27,7 +27,6 @@ export default {
     files_other: '{{count}} 个文件',
     accepts: '这里能导入的是：{{list}}。',
     into: '导入到这个{{label}}',
-    button: '导入',
     importFiles: '导入 {{list}}…',
     importFolder: '导入文件夹…',
     drag: '也可以把文件拖进来。',

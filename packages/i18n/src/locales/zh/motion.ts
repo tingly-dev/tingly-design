@@ -24,7 +24,6 @@ export default {
   },
   export: {
     title: '导出视频',
-    start: '导出',
     summary: '{{format}} · {{size}} · {{fps}} 帧/秒 · {{range}} · {{length}}',
     rangeWholeShort: '整段',
     rangeSceneShort: '场景 {{name}}',
@@ -51,7 +50,6 @@ export default {
     frames_other: '要画 {{count}} 帧。',
     viaServerNote: '这些场景里有 embed 或视频，所以由本机的 Chrome 来画：{{scenes}}。可以出 MP4 或 GIF（没有 WebM）。',
     progress: '正在导出 {{percent}}%',
-    cancel: '取消',
     cancelHint: '停止导出',
     doneDetail: '已保存 {{name}}。{{where}}完成，用时 {{seconds}} 秒（{{fps}} 帧/秒）；最花时间的是{{step}}（{{percent}}%）',
     pace: '{{fps}} 帧/秒，约剩 {{left}} 秒',
