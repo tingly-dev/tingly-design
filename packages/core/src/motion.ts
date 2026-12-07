@@ -22,6 +22,9 @@ import { formatNameOf, MAX_FORMAT_PX, sizeName, validSize } from './boardSizes';
 import { fxIssues } from './motionFx';
 import { checkSlide, type SlideIssue } from './slides';
 import { parseStyle } from './style';
+import { parseTime } from './motionTime';
+
+export { parseTime } from './motionTime';
 
 export const MOTION_FILE = 'motion.json';
 
@@ -192,14 +195,6 @@ export function primaryFormat(m: MotionJson): string {
 // ------------------------------------------------------------------ time
 
 /** "500ms", "0.5s", "1.2" (seconds) → milliseconds; null when it isn't a time. */
-export function parseTime(v: string | undefined): number | null {
-  if (v == null) return null;
-  const m = /^(-?\d+(?:\.\d+)?|-?\.\d+)(ms|s)?$/.exec(v.trim());
-  if (!m) return null;
-  const n = Number(m[1]);
-  return Math.round(m[2] === 'ms' ? n : n * 1000);
-}
-
 export function formatTime(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : ms < 1000 ? `${ms}ms` : `${+(ms / 1000).toFixed(3)}s`;
 }

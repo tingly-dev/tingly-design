@@ -12,7 +12,7 @@
  */
 import { CANVAS_FILE, isBoardFile, parseCanvas, type CanvasJson } from './canvas';
 import { isDashBundlePath } from './dashBundle';
-import { parseTime } from './motion';
+import { parseTime } from './motionTime';
 import { parseDc, type DcDoc, type PropSpec } from './parse';
 
 /** Where an embed may point: an artboard file kept under uploads/. */

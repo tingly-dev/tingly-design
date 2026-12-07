@@ -8,7 +8,7 @@ import { toggleChat, togglePane, useStore } from '../store';
 import { useDash } from './dash/dash';
 import { useComments, useCurrentTab } from './docs/docs';
 import { CodeI, Conversation, Database, FilesI, Message, Panel, ReviewI, Spinner } from './icons';
-import { BarButton } from './TopBar';
+import { BarButton } from './BarButton';
 
 /** How a pane is offered in the top bar: its icon, its names and the count it wears. */
 interface PaneDef {
