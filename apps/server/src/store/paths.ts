@@ -8,6 +8,7 @@ import {
   DASH_DATA_TYPES,
   DASH_INDEX,
   DECK_FILE,
+  FOLDER_NAME_RE,
   DOC_INDEX,
   DS_INDEX,
   IMAGE_TYPES,
@@ -49,7 +50,7 @@ export class HttpError extends Error {
 
 /** A project's folder name: letters, digits, `-` and `_`, starting with a letter or digit. */
 export function isProjectName(name: string): boolean {
-  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name);
+  return FOLDER_NAME_RE.test(name);
 }
 
 /** A path as a person typed it (`~/work/site`, an absolute path) made absolute, or null when it is neither. */

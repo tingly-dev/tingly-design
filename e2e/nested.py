@@ -7,6 +7,7 @@ menu and from a card's ⋯ starts at the parent's folder.
 Run with `pnpm dev` up: python3 e2e/nested.py (or pnpm e2e nested)"""
 import os, re, json, time, shutil, asyncio, zipfile, io, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
+from common import capture
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -44,8 +45,7 @@ def cleanup(before_links):
     shutil.rmtree(os.path.join(PROJECTS, PARENT), ignore_errors=True)
 
 async def shot(pg, name):
-    await pg.screenshot(path=OUT + f'nested-{name}.png')
-    if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, f'{name}.png'))
+    await capture(pg, OUT + f'nested-{name}.png', SHOTS, f'{name}.png')
 
 async def main():
     os.makedirs(OUT, exist_ok=True)

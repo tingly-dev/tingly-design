@@ -4,6 +4,7 @@ Claude Code as a folder to read and never to edit (the stand-in `claude`, e2e/fa
 Run with `pnpm dev` started with e2e/fake-claude first on PATH: python3 e2e/folder_groups.py (or pnpm e2e folder_groups)"""
 import os, json, re, shutil, time, asyncio, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
+from common import capture
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -52,8 +53,7 @@ def run_claude(project, prompt):
     return [c for c in new if c['ev'] == 'start']
 
 async def shot(pg, name):
-    await pg.screenshot(path=OUT + f'folder-groups-{name}.png')
-    if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, f'{name}.png'))
+    await capture(pg, OUT + f'folder-groups-{name}.png', SHOTS, f'{name}.png')
 
 async def main():
     os.makedirs(OUT, exist_ok=True)

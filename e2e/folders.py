@@ -2,6 +2,7 @@
 import os, re, asyncio, subprocess, json, shutil, time, urllib.request
 from urllib.parse import quote
 from playwright.async_api import async_playwright, expect
+from common import capture
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -32,8 +33,7 @@ def cleanup():
     shutil.rmtree(TMP, ignore_errors=True)
 
 async def shot(pg, name):
-    await pg.screenshot(path=OUT + f'folders-{name}.png')
-    if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, f'{name}.png'))
+    await capture(pg, OUT + f'folders-{name}.png', SHOTS, f'{name}.png')
 
 async def main():
     os.makedirs(OUT, exist_ok=True)
