@@ -5,6 +5,7 @@ import { readRemarks, reviewInitial, type ReviewState } from './store/review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './store/agent';
 import { openProjectIn, type ProjectCtx } from './store/project';
 import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './store/assets';
+import { handleEvent, type EventCtx } from './store/events';
 import { uiInitial, type UiState } from './store/ui';
 import { slidesInitial, type SlidesState } from './components/slides/state';
 import { motionInitial, type MotionState } from './components/motion/state';
@@ -26,15 +27,13 @@ import {
   stringifyDeck,
   type DeckJson,
   type ProjectKind,
-  isDataPath,
   followUpFor,
   changeScope,
   isStream,
   mergeChange,
   type ConfigChange,
-  participantOf,
 } from '@dc/core';
-import { api, CLIENT_ID, type FileState, type Health, type ServerEvent } from './api';
+import { api, type FileState, type Health, type ServerEvent } from './api';
 import { clearPointers, pointChange, showPointer } from './pointers';
 import { t } from './i18n';
 import { emitAssetsChanged, emitDataChanged } from './fileEvents';
@@ -337,58 +336,24 @@ const assetsCtx: AssetsCtx = {
   bump: () => set((s) => ({ assetRev: s.assetRev + 1 })),
 };
 
+const eventCtx: EventCtx = {
+  get: () => get(),
+  set: (patch) => set(patch as Partial<State>),
+  update: (fn) => set((s) => fn(s) as Partial<State>),
+  toast: (text, kind) => toast(text, kind),
+  delegatePatch: (s, e, now) => delegateEventPatch(s as unknown as AgentState, e, now),
+  endTurn: (d) => endTurn(turnOfDelegate(d as unknown as DelegateState)),
+  setFastDone: (ok) => setFastDone(ok),
+  creditedRun: (list) => creditedRun(list as DelegateState[]),
+  pointChange: (who, file, before, after) => pointChange(who, file, before, after),
+  showPointer: (participant, target) => showPointer(participant, target),
+  emitAssetsChanged: () => emitAssetsChanged(),
+  emitDataChanged: (path) => emitDataChanged(path),
+  bumpAssetRev: () => bumpAssetRev(assetsCtx),
+};
+
 function onEvent(e: ServerEvent): void {
-  if (e.type === 'file') {
-    const was = get().files[e.path]?.server;
-    // someone else's write: their pointer goes to what it changed (before the views take the new text in)
-    const who = was?.version === e.version ? null : participantOf(e.actor, e.by, CLIENT_ID);
-    if (who) pointChange(who, e.path, was?.content, e.content);
-    set((s) => {
-      const cur = s.files[e.path];
-      if (cur?.server?.version === e.version) return {};
-      const files = { ...s.files, [e.path]: { server: { content: e.content, version: e.version }, pending: cur?.pending ?? [] } };
-      const run = e.actor === 'claude' ? creditedRun(s.delegates) : -1;
-      if (run < 0) return { files };
-      // remember the file as it was before this run first touched it, so the run can be undone
-      const delegates = [...s.delegates];
-      const d = { ...delegates[run] };
-      if (!(e.path in d.before)) d.before = { ...d.before, [e.path]: cur?.server?.content ?? null };
-      d.after = { ...d.after, [e.path]: e.content };
-      if (!d.files.includes(e.path)) d.files = [...d.files, e.path];
-      delegates[run] = d;
-      return { files, delegates };
-    });
-  } else if (e.type === 'delete') {
-    set((s) => {
-      const files = { ...s.files };
-      delete files[e.path];
-      return { files };
-    });
-  } else if (e.type === 'assets') {
-    emitAssetsChanged();
-    if (e.path && !isDataPath(e.path)) bumpAssetRev(assetsCtx);
-    if (get().kind === 'dashboard') emitDataChanged(e.path);
-  } else if (e.type === 'entries') {
-    // a file the editor does not track (a tool's data beside the project's files): the files pane re-lists
-    bumpAssetRev(assetsCtx);
-  } else if (e.type === 'pointer') {
-    showPointer(e.participant, e.target);
-  } else if (e.type === 'journal') {
-    set((s) => (s.journal.some((j) => j.id === e.entry.id) ? {} : { journal: [...s.journal, e.entry].slice(-500) }));
-  } else if (e.type === 'delegate') {
-    const now = Date.now();
-    set((s) => delegateEventPatch(s, e, now));
-    if (e.state === 'done' || e.state === 'error' || e.state === 'stopped') {
-      const d = get().delegates.find((x) => x.id === e.id);
-      if (d) endTurn(turnOfDelegate(d));
-    }
-    if (e.state === 'done' || e.state === 'error') {
-      const ok = e.state === 'done';
-      if (get().fast.status === 'delegated') setFastDone(ok);
-      // the feed above the prompt already says so; a toast is for when no feed is on screen
-      if (!get().feeds) toast(ok ? t('app.delegate.done', { text: (e.text ?? '').slice(0, 120) }) : t('app.delegate.failed', { text: (e.text ?? '').slice(0, 200) }), ok ? 'info' : 'error');
-    }
-  }
+  handleEvent(e, eventCtx);
 }
 
 /** A setting changed by hand: Claude Code hears of it with the next request, and the bar offers a follow-up when the change is worth one. */
