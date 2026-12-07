@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1、2、3 批已实施；`server/store.ts` 拆分方案见 §11，第 4 批待做**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–4 批已实施；`server/store.ts` 第 1 步（paths）已实施，refs / state 待确认（§11）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -243,6 +243,24 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 - 次要风险是循环依赖：子模块不得 import `store.ts`；`pnpm depcheck` 的临时 `no-circular` 配置作为一个手工检查（非 CI 规则）。
 - 验证：每步 `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`，以及 `pnpm e2e versions files folders launcher nested archive`；第 5 步加 `templates`。改动不碰 DOM，不需要截图。
 - 预计总 diff：`store.ts` 减少约 600 行，新增 6 个 50–250 行文件；每步 diff 60–300 行。
+
+### 实施进度
+
+- **第 1 步已实施**：`store/paths.ts` 收 `HttpError`、`safeRel`、`ASSET_TYPES`、`assetType` / `assetRel`、`entryRel` / `entryType`、`kindOf` / `kindOfSync`、`isSubSkipped`、`inNestedProject`、`isTracked`、`walk`。`store.ts` 从 1217 行降到 1047 行，新增 197 行；`store.ts` 立即 re-export，调用方零改动。验证：typecheck/test/knip/depcheck、`no-circular` 仍 65 条（无新环），e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`launcher` 121/121、`nested` 25/25、`archive` 28/28。
+- **第 2 步（refs）暂停**：`readRefs` / `describeRef` / `writeRefs` 依赖 `projectDir`、`projectsIn`、`nameOfFolder`、`withLock`、`folderPath`、`showPath` 这些仍在 `store.ts` 里的状态/动作。若现在搬到 `store/refs.ts`，它必须 import `../store`，而 `store.ts` 又 re-export 它，会形成新环，违反"子模块不 import store.ts"。因此 refs 必须和 `state.ts` 一起做，或在 `state.ts` 之后做。没有动它。
+
+### `state.ts` 的切口（待确认）
+
+第 0 步只做"把单例状态与读它的最小函数搬走"，不改变任何行为：
+
+- **搬入 `store/state.ts`**：`links` / `aliases` / `memberNames` / `folders` / `memberOf` / `chains`（`withLock`）/ `ownWrites` 及其顶层初始化；`idFor`、`aliasesOf`、`readLinks` / `saveLinks`、`linkedProjects`、`resolveKey`、`projectDir`、`projectNameTaken`、`nameOfFolder`、`linkedNameOf`、`onLinksChange`、`projectsIn`、`refreshMembers`、`groupIdOf`、`folderGroups`、`folderGroupOf`、`saveFolders`、`withLock`、`onProjectWrite`、`ownWrites` 的读写。
+- **可顺手进 `paths.ts`**（纯函数，无状态）：`folderPath`、`showPath`、`isGone`。
+- **留在 `store.ts` 或后续模块**：`inspectFolder` / `browseFolder` / `linkFolder` / `unlinkProject` / `openFolderGroup` / `closeFolderGroup` / `visitFolder` 等动作，可留在 `store.ts`（它们 import `state.ts`），不必第一步搬。
+- **依赖方向**：`state.ts` → `paths.ts`；`refs.ts` / `samples.ts` / … → `state.ts` + `paths.ts`；`store.ts` → 全部并 re-export。任何子模块不 import `store.ts`。
+- **风险**：顶层 `if (LINKS_ON) { … saveLinks … }` 与监听器必须在同一模块只执行一次；`withLock` 的 `chains` 和 `ownWrites` 必须与 `writeAtomic` 同属一个模块或显式经 state 暴露。若发现路由直接读写 Map（而非经函数），先补访问器再搬。
+- **验证**：同第 1 步（typecheck/test/knip/depcheck、`no-circular`、`versions files folders launcher nested archive`），再加 `git`、`templates`（state 影响项目路径与新建）；预计 `store.ts` 再减 250–350 行，新增 `state.ts` 约 300 行。回滚：单 commit revert。
+
+第 0 步完成后才重新评估 refs 能否搬（届时它只依赖 state/paths，无环）。
 
 
 ## 12. 第 3 批结果
