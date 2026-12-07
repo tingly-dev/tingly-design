@@ -1,0 +1,172 @@
+# 2026-12 重构月：重复与散落盘点、分批计划
+
+状态：**方案 + 第 1 批实施中**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+
+## 1. 规则
+
+- 只做"低风险、可回滚、行为零变化"的整理；`refactor(area): …` 提交。
+- 不改公开 API、不改 DOM / 类名 / 文案、不改文件格式、不改依赖版本。
+- 不顺手加功能；不动 `.claude/skills/` 和 PR #471；不重命名公共导出。
+- 每批：`pnpm test`、`pnpm typecheck`、`pnpm knip`、`pnpm depcheck`，再跑相关 e2e（本机唯一 `DC_E2E_OFFSET`，新 worktree 先 `pnpm install`）。
+- 界面有变化才带截图；纯内部整理在 PR 里写"无可见变化"并给出验证结果。
+- 六种类型之间"内容决定"的差异不强行合并，见 [cross-kind-consistency.md](./cross-kind-consistency.md) §3.10；这份计划只收"内容不决定、纯属各写各的"那一层。
+
+## 2. 盘点方法与基线（2026-12-07）
+
+在本 worktree（`tp/start-monthly-refactor-program-c5be55`，从 main@81650cc5）执行：
+
+| 检查 | 结果 |
+|---|---|
+| `pnpm knip` | 无输出、退出 0：没有未使用的文件 / 导出 / 依赖 |
+| `pnpm depcheck`（依赖边界） | 0 违规（451 模块、1849 条依赖） |
+| `pnpm typecheck` | 7 个 workspace 全部通过 |
+| `pnpm test` | 通过；e2e 覆盖 290 格，242 有套件、48 写明原因 |
+| 循环依赖（dependency-cruiser `no-circular` 临时配置） | **66 条 warning、0 error**（见 §3.6） |
+| 重复块扫描（自写脚本，10 行窗口 + difflib 合并） | 96 个重复窗口，合并后 11 个最大重复块（不含 i18n 双语索引与主题调色板） |
+| 大文件（手写源码，行数） | `sandbox/runtime.tsx` 1819、`server/store.ts` 1201、`import/svg/convert.ts` 1454、`core/pptxChart.ts` 1336、`core/pptx.ts` 1190、`export/pptxDom.ts` 1001、`server/commands.ts` 921、`core/motion.ts` 885、`core/designSystem.ts` 879、`docs/DocEditor.tsx` 874、`canvas/Board.tsx` 826、`panel/LayerTree.tsx` 769、`sandbox/dash.ts` 768、`core/motionFx.ts` 749、`actions.ts` 714、`core/dash.ts` 690、`AiSettings.tsx` 645、`server/delegate.ts` 625、`core/theme.ts` 620 |
+
+结论：仓库卫生本身是好的（没有死代码、没有越界依赖、没有循环 error）。可收的是**同一件事写了两三遍**和**几个"什么都往里放"的大文件**，不是推倒重来。
+
+## 3. 问题清单
+
+### 3.1 跨包重复的 API / 协议类型
+
+服务端和编辑器各自声明同一份线上类型，靠人肉同步：
+
+| 类型 | 位置 | 差异 |
+|---|---|---|
+| `FileState` | `apps/editor/src/api.ts:40` / `apps/server/src/store.ts:77` | 完全相同 |
+| `VersionDetail` | `apps/editor/src/api.ts:86` / `apps/server/src/versions.ts:257` | 只差 `export` |
+| `ClaudeEndpointTest` | `apps/editor/src/api.ts:184` / `apps/server/src/claudeBin.ts:133` | 只差注释 |
+| `ClaudeFoundSource` | `apps/editor/src/api.ts:170` / `packages/core/src/claudeLocate.ts:13` | 完全相同，编辑器重复声明了 core 已有类型 |
+| `StyleSet` | `apps/editor/src/selection.ts:124` / `packages/core/src/protocol.ts:41` | 完全相同，编辑器重复声明了 core 已有类型 |
+| `ServerEvent` / `HubEvent` | `apps/editor/src/api.ts:209` / `apps/server/src/hub.ts:14` | 16 行事件联合完全相同 |
+| `FolderGroup` / `Reference` | `apps/editor/src/api.ts:116,122` / `apps/server/src/store.ts:405,461` | 只差注释 |
+
+`GitState` 不是重复：编辑器的线上类型有 `folder`（`routes/git.ts` 补的），服务端内部类型没有（`git.ts:108`）；这是两层不同的类型，**保持现状**，以后需要时改内部名而不是合并。
+
+### 3.2 重复的小工具
+
+| 工具 | 证据 | 说明 |
+|---|---|---|
+| `rawUrl` | `components/ds/ds.ts:132`、`components/dash/dash.ts:419` | 函数体相同；另有三处内联同一拼接：`dash.ts:181`、`docs/markdownExport.ts:26`、`ProjectImportResult.tsx:21` |
+| `fmtSize` | `VersionHistory.tsx:13`、`canvas/FilesPane.tsx:28` | 4 行函数逐字相同 |
+| `within` | `packages/core/src/motion.ts:845`、`motion/ElementLanes.tsx:39` | 5 行函数逐字相同；core 的版本未导出 |
+| 日期格式化 | `VersionHistory.tsx:159,175`、`LinkedPanel.tsx:28,32`、`docs/Comments.tsx:12`、`Versions.tsx:60`、`Overlays.tsx:325`、`AgentBar.tsx:151`、`dash.ts:340`、`cli.ts:237` | 8 处各自 `toLocale*`，语义（日期 / 时间 / 相对时间 / 时区）不完全相同。**只收真正相同的两条**，其余保持 |
+| `new Date().toISOString()` | 服务端 20+ 处 | 太薄，抽 `nowIso()` 只增加间接层，**不做** |
+
+### 3.3 同构组件 / 片段
+
+| 片段 | 证据 | 能否抽 |
+|---|---|---|
+| 问题列表 | `slides/SlidePanel.tsx:87`、`motion/MotionPanel.tsx:194`，10 行 DOM 相同 | 可以：`IssueList`，类名 `.issue-list` 不变；现有的 `cross-kind-consistency.md` P1 把 `IssueRow` 留到"用得上的一期"，现在正是 |
+| 改动文件 chips | `RunFeed.tsx:240`、`Transcript.tsx:137`，13 行 JSX 相同 | 可以：`RunFileChips`，DOM 不变 |
+| 运行轮次里插入消息的列表 | `RunFeed.tsx:226`、`Transcript.tsx:120` | 与 `Entry` 组件绑定，两个容器语境不同，**保持现状**（只抽 chips） |
+| 帧消息的公共分支 | `canvas/Board.tsx:432` / `slides/SlideFrame.tsx:162`，`expand` / `move` / `resize` 等 14 行相同 | 可以，但两边 switch 还各自带类型特有分支；放第 3 批 |
+| 动效拖拽监听骨架 | `motion/Timeline.tsx:100,132`、`motion/ElementLanes.tsx:237,268`，4 份 `pointermove` / `pointerup` / `Escape` 监听 | 可以：一个 `listenDrag` 小工具；事件时序需 motion e2e |
+| `editX` 编辑包装 | `docs.ts:107`、`dash.ts:134,146`、`ds.ts:54,61`、`motion.ts:24` | 结构同构（parse → mutate → stringify → `edit`）；可抽 `editParsed`，但要保留各类型自己的 parse/stringify 与副作用，放第 2 批 |
+| 六种类型的 App 外壳 | `SlidesApp` / `Canvas` / `MotionApp` / `DocsApp` / `DsApp` / `DashApp` 里 `ChatPane` + `PromptBar/AskClaude` + `RightPanel` + `JournalPopover` + `ContextMenu` 的重复接线 | 中风险（DOM 顺序、类名），且与 `cross-kind-consistency.md` 的面板计划重叠；**本月只评估，不动** |
+
+### 3.4 e2e 的重复 helper
+
+- 17,111 行、70 个套件，每个文件自成一个脚本（`run.py` 逐个进程启动）。
+- `wait_for`：27 份，分布在 25 个文件；`restore`：21 个文件各一份；`read` / `src`：26 份；`shot`：6 份；`check`：70 份同名实现（语义相同）。
+- 选择器以 aria / 文案为主（`data-testid` 只有 7 处），共用 helper 不能改变等待与失败语义。
+- 可以做 `e2e/common.py`（`wait_for`、`restore(project)`、`read(rel)`、`check`），每处保留自己的 timeout 默认值；**不动断言本身**。
+
+### 3.5 大文件与目录
+
+- `apps/server/src/store.ts` 1201 行，内部已有 8 个明确分节：项目与链接（`:82`）、目录组（`:312`）、引用（`:451`）、资产路径（`:533`）、类型探测与遍历（`:592`）、样例（`:677`）、分组（`:754`）、读文件与锁（`:835`）。可按分节拆，但被几乎所有 route 引用，放第 3 批且一次只拆一两个分节。
+- `packages/sandbox/src/runtime.tsx` 1819 行：host / motion / overlay / pointers / inspect / gestures / resize 等节都在同一个 IIFE 作用域里，拆分要跨文件传状态，**本月不做**。
+- `apps/editor/src` 根目录 48 个平铺文件、`components/` 根目录 42 个平铺文件；`components/panel` 19 个文件混着检查器、图层树、主题、批注、模板值。目录整理只能"移动 + 改 import"，会产生较大 diff；放最后一批，且只做 `panel/` 一层。
+- 生成 / 半生成文件（`looks.data.ts` 2110、`pptxChart.ts` 1336、`import/svg/convert.ts` 1454）**不动**。
+
+### 3.6 循环依赖（66 条 warning）
+
+主要来自几个"枢纽"模块：
+
+- `store.ts` ↔ `local.ts` / `headless.ts` / `turns.ts` / `panes.ts` / `store/agent.ts` / `store/review.ts`（5 条以 `store.ts` 开头）；
+- `actions.ts` ↔ `slides.ts` / `motion.ts` / `canvas/view.ts` / `store.ts`（7 条）；
+- `Board.tsx` / `shortcuts.ts` / `selectionCommands.ts` / `expand.ts` 之间（4 条）；
+- 简单环：`core/looks.data.ts` ↔ `core/looks.ts`、`export/pptx.ts` ↔ `pptxTheme.ts` / `pptxNormalize.ts`、`server/history.ts` ↔ `store.ts`、`sandbox/motion.ts` ↔ `motionExport.ts`。
+
+本月只修**三条最简单的环**，其余记录不碰：大枢纽的环要靠拆模块，属于下一轮。
+
+### 3.7 i18n 与 CSS（只记录，不动）
+
+- 英文值跨 area 重复 189 处（`Title` ×9、`Name` ×8、`None` ×6、`All projects` ×6 …）。按 area 分开是有意的：同一个英文词在不同界面里中文可能不同，也是翻译上下文。**不合并 key**。
+- CSS 重复选择器约 45 处，多数是媒体查询 / 后置覆盖 / 有意层叠（`styles.css` 的 cascade 顺序）。**不合并**，避免改变优先级。
+
+## 4. 前 10 项（按"低风险高收益"排序）
+
+| # | 事项 | 证据 | 动作 | 风险 | 预估 diff | 验证 |
+|---|---|---|---|---|---|---|
+| 1 | 跨包 API / 协议类型收到 core | §3.1，7 组类型 | 新建 `packages/core/src/apiTypes.ts`，editor / server 改为 import（editor `api.ts` re-export 保持旧导入路径） | 极低（纯类型） | ~80 行 | typecheck、test |
+| 2 | 小型重复工具 | `rawUrl` ×2 + 内联 ×3；`fmtSize` ×2；`within` ×2 | `api.rawUrl(project, path)`；`apps/editor/src/format.ts` 放 `fmtSize`；core 导出 `within` | 低 | ~30 行 | typecheck、test、ds/dash/docs e2e |
+| 3 | `IssueList` 共用 | SlidePanel / MotionPanel 10 行 DOM 相同 | 抽 `components/IssueList.tsx`，类名不变 | 低 | ~30 行 | slide_layouts / motion |
+| 4 | `RunFileChips` 共用 | RunFeed / Transcript 13 行 JSX 相同 | 抽 `components/RunFileChips.tsx`，DOM 不变 | 低 | ~40 行 | run_feed / chat_panel |
+| 5 | e2e 公共 helper | `wait_for` 27、`restore` 21、`read/src` 26、`shot` 6 | `e2e/common.py`，逐套件替换，timeout 保持各自默认 | 低–中（70 文件） | ~350 行 | 受影响套件全跑 + `--smoke` |
+| 6 | 动效拖拽监听骨架 | Timeline ×2、ElementLanes ×2，各 11 行 | `listenDrag({ onMove, onEnd })` | 中低（事件时序） | ~50 行 | motion e2e |
+| 7 | `editParsed` 包装 | docs / dash / ds / motion 共 5 处同构 | `editEngine` 加 `editParsed(path, parse, stringify, mutate, opts)` | 中低 | ~40 行 | docs / dash / ds / motion e2e |
+| 8 | 帧消息公共分支 | Board / SlideFrame 14 行相同 | 抽 `applyFrameMessage` 的公共 case | 中 | ~60 行 | e2e / slides / motion |
+| 9 | 拆分 `server/store.ts` | 1201 行、8 个分节 | 第 3 批起，一次拆 1–2 节到 `store/` 子模块并 re-export | 中（route 全面引用） | 每次移动 ~150–300 行 | typecheck、test、server 相关 e2e |
+| 10 | 三条简单循环依赖 | `looks.data`/`looks`、`pptx`/`pptxTheme`+`pptxNormalize`、`history`/`store` | 把共享类型 / 常量移到第三文件 | 中低 | ~50 行 | depcheck(no-circular)、test |
+
+排在 10 名之后、本月后段再评估：`components/panel` 目录归位（移动 + import 改写）、六种类型 App 外壳抽取（与 `cross-kind-consistency.md` 一起做，需六种截图）。
+
+## 5. 本月批次计划
+
+| 批次 | Commit | 内容 | 依赖 |
+|---|---|---|---|
+| **第 1 批（本次）** | `refactor(core): share API DTO types between editor and server` | 第 1 项 | 无 |
+| | `refactor(editor): one helper for project raw URLs and small shared utils` | 第 2 项 | 无 |
+| | `refactor(editor): share issue list and run file chips` | 第 3 + 4 项（两个独立小部件，同一个可回滚 commit） | 无 |
+| **第 2 批** | `refactor(e2e): one module for the suites' common helpers` | 第 5 项 | 第 1 批合入 |
+| | `refactor(motion): one drag-listener helper` | 第 6 项 | 第 1 批 |
+| | `refactor(editor): one edit wrapper for parsed files` | 第 7 项 | 第 1 批 |
+| **第 3 批** | `refactor(editor): share the frame message's common cases` | 第 8 项 | 第 2 批 |
+| | `refactor(core): untangle three simple import cycles` | 第 10 项 | 无 |
+| | `refactor(server): split store.ts by its sections (1/2)` | 第 9 项前半 | 第 2 批 |
+| **第 4 批** | `refactor(server): split store.ts by its sections (2/2)` | 第 9 项后半 | 第 3 批 |
+| | `refactor(editor): group panel components by concern`（只移动 + 改 import） | 目录整理 | 第 3 批 |
+
+每批结束都跑：`pnpm test`、`pnpm typecheck`、`pnpm knip`、`pnpm depcheck`，以及该批涉及的 e2e（见上表）。第 2 批 e2e 改动本身要用 `pnpm e2e --smoke` 加受影响套件回归。
+
+## 6. 明确不做
+
+- 大爆炸重写、换状态管理（继续 zustand）、换构建工具（继续 Vite / esbuild）、全仓格式化。
+- 批量重命名公共导出、批量合并 i18n key、合并 CSS 重复选择器。
+- 把六种类型的条目行 / 作品设置 / 外观合并成一个通用抽象（[cross-kind-consistency.md](./cross-kind-consistency.md) 已说明行不共用）。
+- 动 `packages/sandbox/src/runtime.tsx` 的 IIFE 结构、生成或半生成的数据文件（`looks.data.ts`、`pptxChart.ts`、`import/svg/convert.ts`）。
+- 改依赖版本、动 `.claude/skills/`、动 PR #471；e2e 只抽 helper，不改断言与等待语义。
+- 为循环依赖做大范围模块迁移（本月只修三条最简单的环）。
+
+## 7. 保持现状及理由
+
+| 项 | 理由 |
+|---|---|
+| `GitState` 两份 | 线上类型（含 `folder`）与服务端内部类型（不含）是两层；合并会逼服务端造一个它不用的字段，改名留待讨论 |
+| 六种类型的列表行、删除、面板、快捷键 | 内容决定差异，已有 [cross-kind-consistency.md](./cross-kind-consistency.md) 的分期；重复做会冲突 |
+| i18n 英文值重复 189 处 | 按 area 分 key 是翻译上下文，不是疏漏 |
+| CSS 重复选择器 | 多用于媒体查询和有意层叠，合并会改优先级 |
+| `rawUrl` 之后仍保留 `ds.rawUrl` / `dash.rawUrl` 两个名字？ | 不保留；改为共用后删除本地实现，调用方直接 import |
+| 日期格式化各处 | 日期 / 时间 / 相对时间的语义不同，只收逐字相同的部分 |
+| `new Date().toISOString()` | 太薄，抽 helper 只增加间接层 |
+
+## 8. 每批的验收模板
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm knip
+pnpm depcheck
+DC_E2E_OFFSET=<本线程唯一值> pnpm e2e <受影响的套件...>
+```
+
+- 纯类型 / 纯内部：typecheck + test + knip + depcheck。
+- 碰界面代码：加相关 e2e；DOM 与类名应逐字不变，PR 描述写"无可见变化"并附验证命令输出。
+- 碰服务端：加 `pnpm e2e` 中依赖 server 的套件（`versions`、`git`、`folders`、`launcher` 等）。
+
+## 9. 第 1 批结果
+
+见本文件末尾随第 1 批合入的 PR 描述；三个 commit 都是类型 / 工具 / 无样式组件级别的整理，行为与 DOM 不变。
