@@ -333,7 +333,11 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 优先级：1、2 可先做，3、4 需要 docs e2e 详细回归；每一步一个 commit，DOM / 类名 / 文案不变。
 
-**已实施第 1–2 步**：`docs/docEditing.ts`（83 行，五个纯函数）与 `docs/FormatControls.tsx`（94 行，`OpenLink` / `TextColorPicker`）。`DocEditor.tsx` 874 → **721 行**；每步一个 commit，typecheck / test / knip / depcheck、`no-circular` 64 条 / 0 error、`docs` 65/65 均通过。**已实施第 3 步**：`docs/imageNode.tsx`（219 行，`pickImage` / `ProjectImage` / `imageNodeView` / `EditorWithImageControls`，另带它们的 `putPictures`）；`DocEditor.tsx` 721 → **520 行**。node name、注册顺序、`.docfig` DOM 与类名不变；`no-circular` 64 条 / 0 error，`docs` 65/65、`gif` 31/31、`image_crop` 15/15 通过。**已实施第 4 步**：`docs/SlashMenu.tsx`（101 行，`BlockKey` / `SlashItem` / `SLASH` / `SlashAt` / `SlashMenu` / `SPARKS` / `Spark`、`matches`、`choose` 与打开页面选择器的 `linkPicker`）；`DocEditor.tsx` 520 → **432 行**。键盘处理与 `updateSlash`（读取光标坐标与本地状态）仍在组件里；菜单 DOM、插入顺序与 i18n 不变；`no-circular` 64 条 / 0 error，`docs` 65/65、`embed` 30/30。第 5 步（tab hook，可选）未动。
+**已实施第 1–2 步**：`docs/docEditing.ts`（83 行，五个纯函数）与 `docs/FormatControls.tsx`（94 行，`OpenLink` / `TextColorPicker`）。`DocEditor.tsx` 874 → **721 行**；每步一个 commit，typecheck / test / knip / depcheck、`no-circular` 64 条 / 0 error、`docs` 65/65 均通过。
+
+**已实施第 3 步**：`docs/imageNode.tsx`（219 行，`pickImage` / `ProjectImage` / `imageNodeView` / `EditorWithImageControls`，另带它们的 `putPictures`）；`DocEditor.tsx` 721 → **520 行**。node name、注册顺序、`.docfig` DOM 与类名不变；`no-circular` 64 条 / 0 error，`docs` 65/65、`gif` 31/31、`image_crop` 15/15 通过。
+
+**已实施第 4 步**：`docs/SlashMenu.tsx`（101 行，`BlockKey` / `SlashItem` / `SLASH` / `SlashAt` / `SlashMenu` / `SPARKS` / `Spark`、`matches`、`choose` 与打开页面选择器的 `linkPicker`）；`DocEditor.tsx` 520 → **432 行**。键盘处理与 `updateSlash`（读取光标坐标与本地状态）仍在组件里；菜单 DOM、插入顺序与 i18n 不变；`no-circular` 64 条 / 0 error，`docs` 65/65、`embed` 30/30。**已实施第 5 步**：`docs/useDocTab.ts`（71 行，`useDocSave` 的标签页状态/保存 + `loadTab` 的载入与选区恢复）；`DocEditor.tsx` 432 → **394 行**（起始 874，减少约 55%）。保存时机（450ms 防抖、失焦、卸载）、脏标记与切换标签页时的选区恢复不变；`no-circular` 64 条 / 0 error，`docs` 65/65、`versions` 61/61 通过。DocEditor 五步拆分完成。
 
 
 
