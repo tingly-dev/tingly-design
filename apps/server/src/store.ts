@@ -74,7 +74,7 @@ import { PROJECTS_DIR, SAMPLES_DIR } from './layout';
 import { logInfo, logWarn } from './log';
 import { repoOf } from './git';
 import { hasLookDescription, translator, type Language, type TFunction } from '@dc/i18n';
-import { ASSET_TYPES, HttpError, assetRel, assetType, entryRel, entryType, inNestedProject, isSubSkipped, isTracked, kindOf, kindOfSync, safeRel, walk } from './store/paths';
+import { ASSET_TYPES, HttpError, assetRel, assetType, entryRel, entryType, folderPath, inNestedProject, isProjectName, isSubSkipped, isTracked, kindOf, kindOfSync, safeRel, showPath, walk } from './store/paths';
 
 export { PROJECTS_DIR, ROOT as REPO_ROOT } from './layout';
 export type { FileState, FolderGroup, Reference } from '@dc/core';
@@ -82,10 +82,6 @@ export * from './store/paths';
 
 export function versionOf(content: string): string {
   return createHash('sha256').update(content).digest('hex').slice(0, 12);
-}
-
-export function isProjectName(name: string): boolean {
-  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name);
 }
 
 /** Is this name already a project (a folder in the projects folder, a linked folder, or a group member)? */
@@ -175,20 +171,6 @@ function readLinks(): [string, string][] {
 /** Every linked project: name → absolute folder. */
 export function linkedProjects(): ReadonlyMap<string, string> {
   return links;
-}
-
-/** A path as a person typed it (`~/work/site`, an absolute path) made absolute, or null when it is neither. */
-export function folderPath(input: string): string | null {
-  const v = input.trim();
-  if (!v) return null;
-  if (v === '~' || v.startsWith('~/') || v.startsWith('~\\')) return resolve(homedir(), v.slice(2));
-  return isAbsolute(v) ? resolve(v) : null;
-}
-
-/** The path to show for a folder: `~/…` under the home folder. */
-export function showPath(abs: string): string {
-  const rel = relative(homedir(), abs);
-  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? `~/${rel.split(sep).join('/')}` : abs;
 }
 
 /** A failed `stat`/`readdir`: the path is gone (deleted, or moved away with a parent), as opposed to present but unreadable. */

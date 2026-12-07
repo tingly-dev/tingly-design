@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import { homedir } from 'node:os';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { ErrorKey } from '@dc/i18n';
 import {
   CANVAS_FILE,
@@ -44,6 +45,25 @@ export class HttpError extends Error {
   ) {
     super(key);
   }
+}
+
+/** A project's folder name: letters, digits, `-` and `_`, starting with a letter or digit. */
+export function isProjectName(name: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name);
+}
+
+/** A path as a person typed it (`~/work/site`, an absolute path) made absolute, or null when it is neither. */
+export function folderPath(input: string): string | null {
+  const v = input.trim();
+  if (!v) return null;
+  if (v === '~' || v.startsWith('~/') || v.startsWith('~\\')) return resolve(homedir(), v.slice(2));
+  return isAbsolute(v) ? resolve(v) : null;
+}
+
+/** The path to show for a folder: `~/…` under the home folder. */
+export function showPath(abs: string): string {
+  const rel = relative(homedir(), abs);
+  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? `~/${rel.split(sep).join('/')}` : abs;
 }
 
 /** A path inside a project that the editor is allowed to read and write. */
