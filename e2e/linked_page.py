@@ -128,10 +128,32 @@ async def main():
             check('doc: inserting through the slash picker leaves the controls closed', True)
             await img.click()
             form = pg.locator('.docimgform .linkedp')
+            async def form_button(label):
+                """Click a control in the linked picture's form. The doc re-renders the picture's node when
+                its state changes (a changed original, a link or unlink), and the form follows that node, so
+                it can close between opening it and clicking; open it again and retry rather than race."""
+                for _ in range(6):
+                    if await pg.locator('.docimgform').count() == 0:
+                        await img.click()
+                        await pg.wait_for_timeout(200)
+                    try:
+                        await pg.locator('.docimgform .linkedp button', has_text=label).first.click(timeout=4000)
+                        return
+                    except Exception:
+                        await pg.wait_for_timeout(200)
+                await pg.locator('.docimgform .linkedp button', has_text=label).first.click()
             await expect(form).to_be_visible()
             await expect(form.locator('.linkedp-words')).to_contain_text('Up to date')
             check('doc: the picture form says where it came from and that it is current', await form.locator('.linkedp-v', has_text='Usage dashboard').count() == 1 and await form.get_attribute('data-state') == 'current')
             await pg.screenshot(path=OUT + 'linked-doc.png')
+            # Inserting the link re-renders the picture's own node, and the form follows that node, so it can
+            # close right after opening; let the re-render settle and open it again if it did. Centring the
+            # picture also keeps the form below it inside the viewport, whatever the tab's scroll ends at.
+            await pg.wait_for_timeout(500)
+            if await pg.locator('.docimgform').count() == 0:
+                await img.evaluate("e => e.scrollIntoView({block: 'center'})")
+                await img.click()
+            await expect(form).to_be_visible()
             await pg.locator('.docimgform input').first.click()
             await expect(form).to_be_visible()
             await pg.keyboard.press('Escape')
@@ -165,7 +187,7 @@ async def main():
             await img.click()
             await expect(form).to_be_visible()
             await pg.screenshot(path=OUT + 'linked-changed.png')
-            await pg.locator('.docimgform .linkedp button', has_text='Update').first.click()
+            await form_button('Update')
             check('doc: updating says so', await toast(pg, 'Updated Usage dashboard'))
             await toast(pg, 'Undo')
             after = open(png, 'rb').read()
@@ -178,8 +200,7 @@ async def main():
             # --- unlink: the record goes, the picture stays; Undo brings the link back ------------------
             await pg.goto(base + f'/?p={DOC}')
             await pg.wait_for_timeout(2000)
-            await pg.locator(f'.docfig img[data-src="../{r["path"]}"]').click()
-            await pg.locator('.docimgform .linkedp button', has_text='Unlink').click()
+            await form_button('Unlink')
             check('doc: unlinking says the copy stays', await toast(pg, 'Unlinked'))
             check('…the record is gone, the picture is not', await wait_for(lambda: recs() == []) and os.path.exists(png) and f'](../{r["path"]}' in tab())
             await pg.locator('.toast button', has_text='Undo').first.click()

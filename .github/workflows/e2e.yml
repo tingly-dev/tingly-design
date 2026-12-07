@@ -20,6 +20,10 @@ name: E2E
 # does not turn a slice red, so it never stops a release: it is a ::warning::
 # annotation, a section of the job summary, and its picture, baseline and diff
 # go to the `e2e-baseline-diffs-<slice>` artifact. Every other check still fails.
+# The baseline suite runs in its own job, on a clean checkout and alone, exactly
+# as the record-baselines job does: its pictures must not depend on what an
+# earlier suite left in the sample projects, and a web font must not still be
+# loading when the picture is taken.
 # See .design/harness.md and docs/en/development.md.
 
 on:
@@ -76,7 +80,7 @@ jobs:
           DC_CHROME_SANDBOX: '0'
         run: |
           # shellcheck disable=SC2086  # SUITES and MODE are word lists
-          python3 e2e/run.py $MODE --shard "$SLICE" $SUITES
+          python3 e2e/run.py $MODE --shard "$SLICE" --skip baseline $SUITES
 
       - name: Upload the report
         if: always()
@@ -91,6 +95,53 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-baseline-diffs-${{ matrix.shard }}
+          path: e2e/out/baseline-diffs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Show the report on the run page
+        if: always()
+        run: '[ -f e2e/out/report.md ] && cat e2e/out/report.md >> "$GITHUB_STEP_SUMMARY" || true'
+
+  baseline:
+    name: E2E (baseline)
+    # The editor's screenshots compare with the e2e-baselines branch. They depend on fonts and on a clean
+    # checkout (the suites edit the samples in place), so this runs alone here, exactly as record-baselines
+    # does. Pull requests skip it: a PR that changes the look cannot have a matching baseline before merge.
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Set up the browser, ffmpeg and git
+        run: .github/scripts/e2e-setup.sh
+
+      - name: Run the baseline suite
+        env:
+          # the runner's AppArmor blocks the user namespaces Chrome's sandbox needs (render.ts chromeArgs)
+          DC_CHROME_SANDBOX: '0'
+        run: python3 e2e/run.py baseline
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report-baseline
+          path: e2e/out/
+          retention-days: 14
+
+      - name: Upload the pictures that differ from their baselines
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-baseline-diffs-baseline
           path: e2e/out/baseline-diffs/
           if-no-files-found: ignore
           retention-days: 14

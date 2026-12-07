@@ -6,7 +6,7 @@ Starts its own server (production mode, PORT=0) on a fresh projects folder, with
 stand-in `claude` command first on PATH, so it needs neither `pnpm dev` nor an API key."""
 import os, sys, asyncio, json, struct, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
-from common import checker
+from common import checker, wait_for as _wait_for
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
