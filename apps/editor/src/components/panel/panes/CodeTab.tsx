@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { attr, elementLabel, parseStyle, type DcDoc, type DcElement, type Inspect } from '@dc/core';
-import { editElement } from '../../store';
-import { Plus, Close } from '../icons';
+import { editElement } from '../../../store';
+import { Plus, Close } from '../../icons';
 
 const INHERITED = ['color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-transform', 'white-space'];
 

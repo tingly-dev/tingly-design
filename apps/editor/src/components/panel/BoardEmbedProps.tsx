@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { attr, isBoardEmbedPath, isDashBundlePath, isLinkedPicture, boardTweaks, embedProps, parseDc, timeSpec, type DcElement } from '@dc/core';
 import { display, editElement, useStore } from '../../store';
 import { useLinkedRecords } from '../../linkedPages';
-import { LinkedPanel } from './LinkedPanel';
+import { LinkedPanel } from './panes/LinkedPanel';
 import { TweakControl } from './OtherProps';
 
 /**

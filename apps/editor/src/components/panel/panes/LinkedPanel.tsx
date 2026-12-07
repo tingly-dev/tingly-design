@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { parseDashBundle, type DcElement, type LinkMode } from '@dc/core';
-import { Linked } from '../icons';
-import { Segmented } from '../Segmented';
-import { display, useStore } from '../../store';
-import { originalUrl, showLinkedAs, unlinkLinkedPage, updateLinkedPage, useLinkedRecords, useLinks } from '../../linkedPages';
+import { Linked } from '../../icons';
+import { Segmented } from '../../Segmented';
+import { display, useStore } from '../../../store';
+import { originalUrl, showLinkedAs, unlinkLinkedPage, updateLinkedPage, useLinkedRecords, useLinks } from '../../../linkedPages';
 
 /**
  * What a selected linked page says about itself (.design/cross-kind-embedding.md): where it came from, whether
