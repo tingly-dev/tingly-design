@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { dsGlance, missingColourRoles, type DocLookOf } from '@dc/core';
 import { DsInstall } from '../panel/theme/DsInstall';
+import { DsUpdateBadge } from '../panel/theme/DsUpdateBadge';
 import { useDsUpdates } from '../panel/theme/dsSync';
 import { Segmented } from '../Segmented';
 import { useInstalled } from '../ds/ds';
@@ -125,11 +126,7 @@ export function DocTheme() {
       <details className="th-systems" open={!installed.length}>
         <summary>
           {t('docs.theme.systems')}
-          {changed > 0 && (
-            <span className="badge" data-ds-updates={changed}>
-              {t('panel.theme.systemsUpdate', { count: changed })}
-            </span>
-          )}
+          <DsUpdateBadge count={changed} />
         </summary>
         <DsInstall heading={false} />
       </details>

@@ -4,6 +4,7 @@ import { COLOUR_GROUPS, colourGroup, detectTheme, dsGlance, missingColourRoles, 
 import { useStore } from '../../../store';
 import { Segmented } from '../../Segmented';
 import { DsInstall } from './DsInstall';
+import { DsUpdateBadge } from './DsUpdateBadge';
 import { useDsUpdates } from './dsSync';
 import { applyTheme, themeName, useThemeInputs, type ThemeScope } from './themeApply';
 
@@ -111,11 +112,7 @@ export function ThemeTab() {
           <details className="th-systems">
             <summary>
               {t('panel.theme.systems')}
-              {changed > 0 && (
-                <span className="badge" data-ds-updates={changed}>
-                  {t('panel.theme.systemsUpdate', { count: changed })}
-                </span>
-              )}
+              <DsUpdateBadge count={changed} />
             </summary>
             <DsInstall heading={false} />
           </details>
