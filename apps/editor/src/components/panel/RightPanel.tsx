@@ -11,7 +11,7 @@ import { MultiProps } from './MultiProps';
 import { PrototypeLinkRow } from './PrototypeLinkRow';
 import { BoardEmbedProps, isBoardEmbedEl, isLinkedImgEl } from './BoardEmbedProps';
 import { LinkedPanel } from './LinkedPanel';
-import { LayerTree } from './LayerTree';
+import { LayerTree } from './layers/LayerTree';
 import { LockNotice } from './LockNotice';
 import { lockOf } from '../../layerFlags';
 import { BoardProps, ItemProps } from './OtherProps';

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { display, parsed, useStore } from '../../store';
 import { lockSig, selectionOf, unlock } from '../../layerFlags';
 import { roleOf } from '@dc/core';
-import { roleName } from './LayerTree';
+import { roleName } from './layers/LayerTree';
 import { Lock } from '../icons';
 
 /**
