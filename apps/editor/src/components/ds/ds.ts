@@ -17,7 +17,7 @@ import {
   type DsTokens,
 } from '@dc/core';
 import { api } from '../../api';
-import { display, edit, recordChange, toast, useStore } from '../../store';
+import { display, edit, editParsed, recordChange, toast, useStore } from '../../store';
 import { SERVER } from '../../base';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { t } from '../../i18n';
@@ -59,13 +59,13 @@ export function editTokens(fn: (json: Record<string, unknown>) => void, summary:
 }
 
 export function editDsIndex(fn: (d: DsIndex) => void, summary: string): boolean {
-  return edit(
+  return editParsed(
     DS_INDEX,
-    (src) => {
-      const d = structuredClone(parseDsIndex(src));
+    (src) => structuredClone(parseDsIndex(src)),
+    stringifyDsIndex,
+    (d) => {
       fn(d);
       d.lastChange = { by: 'tingly-design', at: new Date().toISOString(), via: 'page', note: summary.slice(0, 280) };
-      return stringifyDsIndex(d);
     },
     { actor: 'human', summary },
   );

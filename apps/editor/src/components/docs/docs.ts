@@ -20,7 +20,7 @@ import {
   type DocThread,
   markdownToTab,
 } from '@dc/core';
-import { deleteFile, display, edit, enqueueResult, openPane, toast, useStore } from '../../store';
+import { deleteFile, display, edit, editParsed, enqueueResult, openPane, toast, useStore } from '../../store';
 import { api, type DeletedTabGroup } from '../../api';
 import { replaceUrl } from '../../host';
 import { joinPath } from '@dc/import';
@@ -105,27 +105,11 @@ export function openTab(id: string): void {
 }
 
 export function editDoc(mutate: (d: DocJson) => void, summary: string): void {
-  edit(
-    DOC_INDEX,
-    (src) => {
-      const d = parseDoc(src);
-      mutate(d);
-      return stringifyDoc(d);
-    },
-    { actor: 'human', summary },
-  );
+  editParsed(DOC_INDEX, parseDoc, stringifyDoc, mutate, { actor: 'human', summary });
 }
 
 export function editComments(mutate: (c: DocComments) => void, summary: string): void {
-  edit(
-    DOC_COMMENTS,
-    (src) => {
-      const c = parseComments(src);
-      mutate(c);
-      return stringifyComments(c);
-    },
-    { actor: 'human', summary, undoable: false },
-  );
+  editParsed(DOC_COMMENTS, parseComments, stringifyComments, mutate, { actor: 'human', summary, undoable: false });
 }
 
 // ------------------------------------------------------------------ tabs

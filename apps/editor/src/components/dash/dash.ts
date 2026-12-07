@@ -25,7 +25,7 @@ import {
   type ToDash,
 } from '@dc/core';
 import { api } from '../../api';
-import { display, edit, openPane, toast, useStore } from '../../store';
+import { display, edit, editParsed, openPane, toast, useStore } from '../../store';
 import { currentTheme, onTheme } from '../../theme';
 import { at } from '../../base';
 import { t } from '../../i18n';
@@ -132,26 +132,17 @@ export function pageFiles(): Record<string, string> {
 }
 
 export function editDash(mutate: (d: DashJson) => void, summary: string): void {
-  edit(
-    DASH_INDEX,
-    (src) => {
-      const d = parseDash(src);
-      mutate(d);
-      return stringifyDash(d);
-    },
-    { actor: 'human', summary },
-  );
+  editParsed(DASH_INDEX, parseDash, stringifyDash, mutate, { actor: 'human', summary });
 }
 
 export function editDataset(id: string, mutate: (d: DatasetJson) => DatasetJson | void, summary: string): void {
-  edit(
+  editParsed(
     datasetFile(id),
-    (src) => {
-      const d = JSON.parse(src) as DatasetJson;
-      const next = mutate(d) ?? d;
-      return JSON.stringify(next, null, 2) + '\n';
-    },
+    (src) => JSON.parse(src) as DatasetJson,
+    (d) => JSON.stringify(d, null, 2) + '\n',
+    mutate,
     { actor: 'human', summary },
+    true,
   );
 }
 
