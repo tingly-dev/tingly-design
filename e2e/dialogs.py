@@ -7,6 +7,7 @@ goes back to what opened it. Set DC_SHOTS to a folder to keep a picture of each.
 """
 import os, asyncio, json, shutil
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -20,11 +21,7 @@ L = {
     'zh': {'io': '导入 / 导出', 'ai': 'AI 模型设置', 'video': '视频…', 'from': '来自另一个项目的页面…'},
 }
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def launcher_new(pg, lang, which):
     await pg.goto(BASE + f'/?lang={lang}')
     btn = pg.locator('.lnewbtn')

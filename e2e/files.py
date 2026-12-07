@@ -1,14 +1,16 @@
 """End-to-end checks for the canvas's files pane: the folder listed live, previews, copy path, put on canvas. Run with `pnpm dev` up: python3 e2e/files.py"""
 import os, base64, inspect, asyncio, subprocess, time
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import restore_project
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def read(path): return open(os.path.join(REPO, 'projects', path), encoding='utf-8').read()
 def restore():
-    subprocess.run(['git', 'checkout', '--', 'projects'], cwd=REPO)
-    subprocess.run(['git', 'clean', '-fdq', '--', 'projects'], cwd=REPO)
+    restore_project('projects')
 def write(path, text):
     p = os.path.join(REPO, 'projects', path)
     os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -16,21 +18,9 @@ def write(path, text):
         f.write(text)
 
 async def wait_for(pred, timeout=8.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            r = pred()
-            if inspect.isawaitable(r): r = await r
-            if r: return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 # a 1x1 png, enough for the pane's thumbnail and a note
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
 

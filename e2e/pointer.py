@@ -6,6 +6,7 @@ colour and name, one taken away). Covers canvas, slides, motion and docs; checks
 seconds after its participant stops. Run with `pnpm dev` up: python3 e2e/pointer.py (or pnpm e2e pointer). Leaves the samples as committed."""
 import asyncio, json, os, subprocess, time, urllib.request
 from playwright.async_api import async_playwright
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 API = os.environ.get('DC_API', 'http://localhost:8787')
@@ -20,11 +21,7 @@ CASES = {
 }
 DOC = ('tingly-design-guide-doc', 'tabs/overview.md', 'Tingly Design handbook', 'Tingly Design handbook outside')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''), flush=True)
-
+check, results = checker()
 def restore(project): subprocess.run(['git', 'checkout', '--', f'projects/{project}'], cwd=REPO)
 
 def api(method, path, body=None, headers=None):

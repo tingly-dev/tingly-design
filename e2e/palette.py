@@ -6,17 +6,14 @@ Run with `pnpm dev` up: python3 e2e/palette.py. Creates its own projects (`zz-pa
 and removes them afterwards; it never touches the tracked samples."""
 import os, json, shutil, asyncio
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(REPO, 'projects')
 OURS = ['zz-palette-docs', 'zz-palette-other', 'zz-palette-slides', 'zz-palette-canvas', 'zz-palette-large-deck']
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def write_project(name, files):
     root = os.path.join(PROJECTS, name)
     if os.path.isdir(root):

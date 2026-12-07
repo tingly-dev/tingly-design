@@ -6,6 +6,7 @@ identity (a marker set on the DOM node survives) through a change deep in a part
 Run with `pnpm dev` up: python3 e2e/external_edit.py (or pnpm e2e external_edit). Leaves the sample projects as committed."""
 import asyncio, os, subprocess, time
 from playwright.async_api import async_playwright
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,11 +22,7 @@ CASES = {
     'motion': ('tingly-design-motion', 'scenes/cover.html', 'Tingly Design', 'Tingly Design outside'),
 }
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def restore(project): subprocess.run(['git', 'checkout', '--', f'projects/{project}'], cwd=REPO)
 
 async def shown(pg, text, timeout=8.0):

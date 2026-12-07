@@ -2,17 +2,14 @@
 Run with `pnpm dev` up and a signed-in `claude` on PATH: python3 e2e/delegate.py (or pnpm e2e --real)."""
 import os, asyncio, subprocess, time
 from playwright.async_api import async_playwright, expect
+from common import checker
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(REPO, 'e2e', 'out') + '/'
 FLOW = os.path.join(REPO, 'projects/tingly-box-console-canvas/Flow.dc.html')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def restore(): subprocess.run(['git', 'checkout', '--', 'projects/tingly-box-console-canvas'], cwd=REPO)
 
 async def main():

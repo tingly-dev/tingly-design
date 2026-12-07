@@ -1,6 +1,8 @@
 """End-to-end checks for what an artboard's template manages: text that shows a text tweak ({{heading}}), copy that mixes literal text and holes (Hello {{name}}!), and a row of a list tweak inside <sc-for> are retyped in place and the holes stay; text fed by the script says why it cannot be; the Properties panel shows a colour set by a hole as the colour it is; the Tweaks tab lists every prop in data-props. Run with `pnpm dev` up: python3 e2e/tweak_text.py"""
 import os, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,19 +45,9 @@ CANVAS = {'v': 3, 'title': 'Tweak text', 'boards': {'Main.dc.html': {'x': 0, 'y'
 def src(): return open(MAIN, encoding='utf-8').read()
 
 async def wait_for(pred, timeout=6.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def main():
     shutil.rmtree(DIR, ignore_errors=True)
     os.makedirs(DIR)

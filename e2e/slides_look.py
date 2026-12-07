@@ -6,6 +6,7 @@ its run ends. With no run under way, a hand edit writes no report.
 Run with `pnpm dev` started with e2e/fake-claude first on PATH: python3 e2e/slides_look.py (or pnpm e2e slides_look)"""
 import os, json, time, shutil, asyncio
 from playwright.async_api import async_playwright
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
@@ -15,11 +16,7 @@ NAME = 'zz-slides-look'
 DIR = os.path.join(REPO, 'projects', NAME)
 RUNS = os.path.join(DIR, '.runs.json')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def calls(): return [json.loads(l) for l in open(LOG)] if os.path.exists(LOG) else []
 
 PLAIN = 'background:#FFFFFF;color:#111111;font-family:Arial, sans-serif;padding:128px;display:flex;flex-direction:column;gap:48px'

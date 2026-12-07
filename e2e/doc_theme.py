@@ -5,31 +5,23 @@ to the own look, and removing the worn system. Uses projects/tingly-design-wecha
 Run with `pnpm dev` up: python3 e2e/doc_theme.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, re, asyncio, json, subprocess, time
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import restore_project
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(REPO, 'projects/tingly-design-wechat-doc')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def restore():
-    subprocess.run(['git', 'checkout', '--', 'projects/tingly-design-wechat-doc'], cwd=REPO)
-    subprocess.run(['git', 'clean', '-fdq', '--', 'projects/tingly-design-wechat-doc'], cwd=REPO)
+    restore_project('projects/tingly-design-wechat-doc')
 
 def index(): return json.load(open(os.path.join(DOC, 'doc.json'), encoding='utf-8'))
 
 async def wait_for(pred, timeout=8.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
 async def main():
     restore()

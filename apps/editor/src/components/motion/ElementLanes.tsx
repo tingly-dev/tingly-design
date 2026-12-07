@@ -18,6 +18,7 @@ import {
 } from '@dc/core';
 import { display, parsed, useStore } from '../../store';
 import { motionOf, setKeys, setTiming, timingOf, type ElementTiming } from './motion';
+import { listenDrag } from './drag';
 
 const LANE_H = 22;
 const KEY_H = 18;
@@ -216,9 +217,6 @@ export function LaneRows(p: {
       onDrag({ tid: l.tid, inSpec: dIn, outSpec: dOut, autoIn, autoOut });
     };
     const end = (commit: boolean) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('keydown', key, true);
       setSnapAt(null);
       onDrag(null);
       if (commit) {
@@ -231,15 +229,7 @@ export function LaneRows(p: {
         });
       }
     };
-    const up = () => end(true);
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return;
-      ev.stopPropagation();
-      end(false);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('keydown', key, true);
+    listenDrag(move, end);
   };
 
   const dragKey = (e: React.PointerEvent, l: Lane, prop: string, index: number) => {
@@ -256,21 +246,10 @@ export function LaneRows(p: {
       onKeyDrag({ tid: l.tid, prop, index, t: latest.current });
     };
     const end = (commit: boolean) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('keydown', key, true);
       onKeyDrag(null);
       if (commit) setKeys(file, l.tid, withKeyTime(l.timing.tracks, prop as KeyTrack['prop'], index, latest.current));
     };
-    const up = () => end(true);
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return;
-      ev.stopPropagation();
-      end(false);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('keydown', key, true);
+    listenDrag(move, end);
   };
 
   return (

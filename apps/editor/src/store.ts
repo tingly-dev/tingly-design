@@ -35,9 +35,9 @@ import { clearPointers, pointChange, showPointer } from './pointers';
 import { t } from './i18n';
 import { headlessRun } from './headless';
 import { readPref, writePref } from './local';
-import { deleteFile, edit } from './editEngine';
+import { deleteFile, edit, editParsed } from './editEngine';
 
-export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo } from './editEngine';
+export { deleteBoard, deleteFile, dropGroup, edit, editCanvas, editElement, editParsed, enqueueResult, inertDocument, isLastGroup, isSaving, newUndoGroup, redo, retypeText, undo } from './editEngine';
 
 /**
  * Editor state. Each file has the last version the server confirmed and a

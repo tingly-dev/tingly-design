@@ -7,17 +7,14 @@ uploads/; a Claude Docs .md opens as a doc; docs and motion are refused by the A
 Chinese dark. Run with `pnpm dev` up: python3 e2e/claude_design.py"""
 import os, re, json, asyncio, shutil, io, zipfile, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/claude_design-'
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def get(path):
     with urllib.request.urlopen(BASE + path) as r:
         return r.read()

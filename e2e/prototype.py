@@ -9,6 +9,8 @@ hotspots. The samples are edited in place and `git checkout`ed back.
 import os, re, time, asyncio, subprocess
 from statistics import median
 from playwright.async_api import async_playwright, expect
+from common import checker
+from common import read_text
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -20,17 +22,13 @@ MAIN = os.path.join(CANVAS, 'Main.dc.html')
 CHROME = os.environ.get('DC_CHROME')
 DECK_W = 1920
 
-def src(path=BOX):
-    return open(path, encoding='utf-8').read()
+def src(path):
+    return read_text(path)
 
 def write(path, text):
     open(path, 'w', encoding='utf-8').write(text)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def restore():
     for d in ('projects/tingly-design-intro-slides', 'projects/tingly-box-console-canvas'):
         subprocess.run(['git', 'checkout', '--', d], cwd=REPO)

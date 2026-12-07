@@ -1,6 +1,9 @@
 """End-to-end checks for slide layouts and masters. Run with `pnpm dev` up: python3 e2e/slide_layouts.py"""
 import os, re, asyncio, subprocess, time, json
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import restore_project
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -14,23 +17,12 @@ def deck(): return json.loads(src('deck.json'))
 def section_style(s): return re.search(r'<section\b[^>]*\bstyle="([^"]*)"', s).group(1)
 
 def restore():
-    subprocess.run(['git', 'checkout', '--', 'projects/tingly-design-intro-slides'], cwd=REPO)
-    subprocess.run(['git', 'clean', '-fdq', '--', 'projects/tingly-design-intro-slides'], cwd=REPO)
+    restore_project('projects/tingly-design-intro-slides')
 
 async def wait_for(pred, timeout=8.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 STAGE = '.sframe.f-stage'
 
 async def point(pg, css, n=0):

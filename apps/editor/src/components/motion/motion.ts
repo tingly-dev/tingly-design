@@ -7,7 +7,7 @@ import { api } from '../../api';
 import { insertHtml } from '../../actions';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { boardEmbed } from '../../boards';
-import { deleteFile, display, edit, editElement, forgetChange, parsed, recordChange, toast, undo, useStore } from '../../store';
+import { deleteFile, display, edit, editElement, editParsed, forgetChange, parsed, recordChange, toast, undo, useStore } from '../../store';
 import { t } from '../../i18n';
 import { offerUndo, putFiles } from '../../undoRemove';
 
@@ -22,18 +22,17 @@ export function motionOf(s = get()): MotionJson {
 
 /** Change motion.json as JSON, keeping keys this editor doesn't know about. */
 export function editMotion(mutate: (raw: Record<string, unknown>) => void, summary: string): boolean {
-  return edit(
+  return editParsed(
     MOTION_FILE,
     (src) => {
-      let raw: Record<string, unknown>;
       try {
-        raw = JSON.parse(src || '{}');
+        return JSON.parse(src || '{}') as Record<string, unknown>;
       } catch {
         throw new Error(t('motion.toast.badJson'));
       }
-      mutate(raw);
-      return JSON.stringify(raw, null, 2) + '\n';
     },
+    (raw) => JSON.stringify(raw, null, 2) + '\n',
+    mutate,
     { actor: 'human', summary, undoable: true },
   );
 }

@@ -3,14 +3,11 @@ the slide's edge, a line cut off by its box, a faint caption and an empty slide 
 deck-level rules (a placeholder, a broken word, a split unit, tiny text, a slide that stops early, a heading that moved) too,
 while the sample deck itself reports none. Runs the command line on its own projects folder; needs Chrome (DC_CHROME)."""
 import os, sys, json, shutil, subprocess, tempfile
+from common import checker
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def run(projects, name):
     out = subprocess.run(['pnpm', '-s', 'tingly-design', 'check', name, '-n', '--snapshots', '--json'], cwd=REPO, capture_output=True, text=True,
                          env={**os.environ, 'DC_PROJECTS': projects}, timeout=300)

@@ -5,6 +5,7 @@ fresh projects folder, and serves a host page from another origin that frames th
 import os, asyncio, json, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUNDLE = os.path.join(REPO, 'dist', 'tingly-design')
@@ -12,11 +13,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 CHROME = os.environ.get('DC_CHROME')
 PREFIX = '/design'
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def launch(projects, **env):
     """Start the bundle as a host would: PORT=0, a base path, its own projects folder; wait for the ready line."""
     proc = subprocess.Popen(

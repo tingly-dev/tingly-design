@@ -19,6 +19,7 @@ import urllib.parse
 import urllib.request
 
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 API = os.environ.get('DC_API', 'http://localhost:8787')
@@ -30,14 +31,7 @@ TRASH = os.path.join(PROJECTS, '.trash')
 TSX = os.path.join(REPO, 'apps/server/node_modules/.bin/tsx')
 UI_PROJECT = 'zz-versions-ui'
 
-results = []
-
-
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
-
+check, results = checker()
 def sweep():
     shutil.rmtree(os.path.join(PROJECTS, UI_PROJECT), ignore_errors=True)
     if os.path.isdir(TRASH):

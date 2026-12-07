@@ -2,16 +2,13 @@
 Run with `pnpm dev` up: python3 e2e/theme.py"""
 import os, asyncio, json
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 CHROME = os.environ.get('DC_CHROME')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 TOKEN = 'getComputedStyle(document.documentElement).getPropertyValue("--{}").trim()'
 BG = 'getComputedStyle(document.body).backgroundColor'
 TB_CLAUDE = {

@@ -102,6 +102,30 @@ export function edit(file: string, apply: (src: string) => string, opts: EditOpt
   return enqueueResult(file, cur, next, apply, opts);
 }
 
+/**
+ * Edit a file kept as parsed data: parse, mutate, stringify, then `edit`. The mutator's return value is
+ * ignored (a callback written as `(d) => (d.title = v)` returns `v`, not the document), except when
+ * `replace` asks for a new value, as a dataset may be replaced as data.
+ */
+export function editParsed<T>(
+  file: string,
+  parse: (src: string) => T,
+  stringify: (value: T) => string,
+  mutate: (value: T) => T | void,
+  opts: EditOptions,
+  replace = false,
+): boolean {
+  return edit(
+    file,
+    (src) => {
+      const value = parse(src);
+      const next = mutate(value);
+      return stringify(replace && next !== undefined ? next : value);
+    },
+    opts,
+  );
+}
+
 async function pump(file: string): Promise<void> {
   if (pumping.has(file)) return;
   pumping.add(file);

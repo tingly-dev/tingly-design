@@ -5,16 +5,13 @@ window, and the status chip is on the bars that have one. Needs the dev server's
 Run with `pnpm dev` up: python3 e2e/export_menu.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, re, asyncio, zipfile
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 CHROME = os.environ.get('DC_CHROME')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def markdown_of(path):
     # a doc with local pictures saves as a .zip holding the .md and the pictures (.design/docs-markdown.md)
     if path.endswith('.zip'):

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { sceneFile, snapSceneMs, type MotionJson, type motionTimeline } from '@dc/core';
 import { addCover, addScene, deleteScene, duplicateScene, moveScene, removeCover, setCoverAt, setSceneDuration } from './motion';
 import { LaneLabels, LaneRows, useLanes, type BarDraft } from './ElementLanes';
+import { listenDrag } from './drag';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
 import { SendToItems } from '../SendTo';
@@ -94,21 +95,10 @@ export function Timeline(p: {
       p.onDrag({ id, ms: last, total });
     };
     const end = (commit: boolean) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('keydown', key, true);
       p.onDrag(null);
       if (commit && last !== d0) setSceneDuration(id, last);
     };
-    const up = () => end(true);
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return;
-      ev.stopPropagation();
-      end(false);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('keydown', key, true);
+    listenDrag(move, end);
   };
   // the cover pin: drag along the axis to another frame; the stage follows so the frame shows as it moves
   const dragPin = (e: React.PointerEvent) => {
@@ -126,21 +116,10 @@ export function Timeline(p: {
       seek(last / rate);
     };
     const end = (commit: boolean) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('keydown', key, true);
       setPinMs(null);
       if (commit) setCoverAt(last);
     };
-    const up = () => end(true);
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape') return;
-      ev.stopPropagation();
-      end(false);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('keydown', key, true);
+    listenDrag(move, end);
   };
   const commitLength = (text: string) => {
     const v = Number(text.trim().replace(/s$/, ''));

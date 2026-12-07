@@ -6,6 +6,7 @@ python3 e2e/chat_interject.py   (DC_URL=... to point at another editor)
 """
 import os, sys, asyncio, json, time, urllib.request
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
@@ -15,11 +16,7 @@ LOG = os.environ.get('FAKE_CLAUDE_LOG', '/tmp/fake-claude.log')
 PROJECT = 'tingly-box-console-canvas'
 LOCAL = [os.path.join(REPO, 'projects', PROJECT, '.transcript.jsonl'), os.path.join(REPO, 'projects', PROJECT, '.claude-session.json')]
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def api(path, body=None, method=None):
     req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), method=method,
                                  headers={'content-type': 'application/json'})

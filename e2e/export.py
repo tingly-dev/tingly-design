@@ -4,6 +4,7 @@ hands over when the machine has no Chrome. A new piece keeps it short.
 Run with `pnpm dev` up: python3 e2e/export.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, re, json, asyncio, subprocess
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -14,11 +15,7 @@ EMBED = os.path.join(REPO, 'projects/zz-export-embed')
 BOARD = os.path.join(REPO, 'projects/zz-export-board')
 SOUND = os.path.join(REPO, 'projects/zz-export-sound')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def probe(path):
     out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_name,width,height,nb_frames,r_frame_rate:format=duration', '-of', 'json', path], capture_output=True, text=True).stdout
     return json.loads(out)

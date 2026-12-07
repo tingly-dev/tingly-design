@@ -6,6 +6,7 @@ Starts its own server (production mode, PORT=0) on a fresh projects folder, with
 stand-in `claude` command first on PATH, so it needs neither `pnpm dev` nor an API key."""
 import os, sys, asyncio, json, struct, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,11 +14,7 @@ OUT = os.path.join(HERE, 'out') + '/'
 CHROME = os.environ.get('DC_CHROME')
 MOCK_PORT = 8791 + int(os.environ.get('DC_E2E_OFFSET', 0))  # a parallel lane shifts every port (e2e/run.py)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 # A stand-in for Claude Code: answers --version, and for a request records its arguments and what the
 # attached files held (they are removed when it finishes), then reports success in stream-json.
 FAKE_CLAUDE = r'''#!/usr/bin/env python3
@@ -47,13 +44,7 @@ def lines(path):
     except FileNotFoundError: return []
 
 async def wait_for(pred, timeout=8.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
 # files made in the page: a 2000×1000 PNG (it must shrink to 1568 on its long side), and others by content
 MAKE_PNG = """async ([w, h]) => {

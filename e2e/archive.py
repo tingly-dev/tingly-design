@@ -6,17 +6,14 @@ launcher card⋯ exports too; dropping a .zip or a CSV on the launcher (and the 
 Run with `pnpm dev` up: python3 e2e/archive.py"""
 import os, re, json, asyncio, shutil, subprocess, zipfile, urllib.request
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/archive-'
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def api(path, body=None, method=None):
     req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), method=method, headers={'content-type': 'application/json'})
     with urllib.request.urlopen(req) as r:

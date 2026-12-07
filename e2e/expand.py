@@ -1,6 +1,8 @@
 """End-to-end checks for expanding an element to edit what it holds: a double-click (or Enter) on a picture, a link, an input or a card opens a form for its parts (a picture's source with a picker of the project's pictures, alt text, a link's address and new-tab switch, the runs of a mixed paragraph, a card's parts), the same form is the Properties panel's Content section, tweak-bound values edit the tweak, script-fed values say why they are read-only, a locked or empty element says so, and slides use the same form. Run with `pnpm dev` up: python3 e2e/expand.py"""
 import os, re, asyncio, json, shutil, struct, time, zlib
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,19 +66,9 @@ DECK = {'v': 4, 'title': 'Expand deck', 'cover': 's1', 'order': ['s1'], 'section
 def src(): return open(MAIN, encoding='utf-8').read()
 
 async def wait_for(pred, timeout=6.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def write(path, data, mode='w'):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, mode + ('b' if isinstance(data, bytes) else ''), **({} if isinstance(data, bytes) else {'encoding': 'utf-8'})) as f: f.write(data)

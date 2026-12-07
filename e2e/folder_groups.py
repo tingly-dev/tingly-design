@@ -4,6 +4,7 @@ Claude Code as a folder to read and never to edit (the stand-in `claude`, e2e/fa
 Run with `pnpm dev` started with e2e/fake-claude first on PATH: python3 e2e/folder_groups.py (or pnpm e2e folder_groups)"""
 import os, json, re, shutil, time, asyncio, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
@@ -15,11 +16,7 @@ TMP = '/tmp/dc-folder-groups-e2e'
 STUDIO = os.path.join(TMP, 'studio')
 IGNORE = shutil.ignore_patterns('.journal.jsonl', '.runs.json', 'renders', '.claude-session.json', '.transcript.jsonl')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def call(method, path, body=None):
     req = urllib.request.Request(BASE + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers={'content-type': 'application/json'})
     try:

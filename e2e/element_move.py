@@ -1,22 +1,18 @@
 """End-to-end checks for moving elements between artboards, on the canvas and in the layers tree (`.design/element-move.md`). Run with `pnpm dev`: python3 e2e/element_move.py"""
 import os, json, shutil, time, asyncio, subprocess
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import read_project
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')
 PROJ = 'tingly-box-console-canvas'
 PERF = 'zz-element-move-perf'
-results = []
-
-
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''), flush=True)
-
-
+check, results = checker()
 def read(path):
-    return open(os.path.join(REPO, 'projects', path), encoding='utf-8').read()
+    return read_project(path)
 
 
 def entry(path):
@@ -29,15 +25,7 @@ def reset():
 
 
 async def wait_for(pred, timeout=8.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred():
-                return True
-        except Exception:
-            pass
-        await asyncio.sleep(0.1)
-    return False
+    return await _wait_for(pred, timeout)
 
 
 async def open_project(pg, name):

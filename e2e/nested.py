@@ -7,6 +7,7 @@ menu and from a card's ⋯ starts at the parent's folder.
 Run with `pnpm dev` up: python3 e2e/nested.py (or pnpm e2e nested)"""
 import os, re, json, time, shutil, asyncio, zipfile, io, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
@@ -16,11 +17,7 @@ OUT = os.path.join(REPO, 'e2e', 'out') + '/'
 PROJECTS = os.path.join(REPO, 'projects')
 PARENT = 'zz-nest'
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 def call(method, path, body=None, raw=False):
     req = urllib.request.Request(BASE + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers={'content-type': 'application/json'})
     try:

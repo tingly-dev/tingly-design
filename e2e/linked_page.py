@@ -10,25 +10,17 @@ Starts its own server (production mode, PORT=0) on a fresh copy of the sample pr
 with Chrome, whose socket path must stay under ~108 characters: keep TMPDIR short (a very deep TMPDIR crashes it)."""
 import os, sys, asyncio, json, shutil, subprocess, tempfile, threading, time, urllib.request
 from playwright.async_api import async_playwright, expect
+from common import wait_for as _wait_for
+from common import checker
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out') + '/'
 CHROME = os.environ.get('DC_CHROME')
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 async def wait_for(pred, timeout=10.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        try:
-            if pred(): return True
-        except Exception: pass
-        await asyncio.sleep(0.15)
-    return False
+    return await _wait_for(pred, timeout, sleep=0.15)
 
 async def toast(pg, text, timeout=45000):
     try:

@@ -6,17 +6,14 @@ Starts its own server (production mode, PORT=0) on a fresh projects folder, with
 stand-in `claude` that reports steps slowly, so it needs neither `pnpm dev` nor an API key."""
 import os, sys, asyncio, json, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = os.environ.get('DC_CHROME')
 MOCK_PORT = 8792 + int(os.environ.get('DC_E2E_OFFSET', 0))  # a parallel lane shifts every port (e2e/run.py)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 # A stand-in for Claude Code that works like the real one, slowly: it says something, reads the format
 # reference and the index, searches, then edits the first content file of the folder (absolute paths, as
 # Claude Code reports them). "SLOW" in the request makes it pause long enough to be stopped; "FAIL" makes

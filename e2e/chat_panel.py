@@ -11,17 +11,14 @@ Starts its own server (production mode, PORT=0) on a fresh projects folder, with
 stand-in `claude`, so it needs neither `pnpm dev` nor an API key."""
 import os, sys, asyncio, json, subprocess, tempfile, threading, time, shutil, urllib.request
 from playwright.async_api import async_playwright, expect
+from common import checker
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = os.environ.get('DC_CHROME')
 MOCK_PORT = 8793 + int(os.environ.get('DC_E2E_OFFSET', 0))  # a parallel lane shifts every port (e2e/run.py)
 
-results = []
-def check(name, ok, extra=''):
-    results.append((name, bool(ok)))
-    print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''))
-
+check, results = checker()
 # the stand-in `claude` of run_feed.py, read from there so the two never drift
 src = open(os.path.join(HERE, 'run_feed.py')).read()
 FAKE_CLAUDE = src.split("FAKE_CLAUDE = r'''", 1)[1].split("'''", 1)[0]
