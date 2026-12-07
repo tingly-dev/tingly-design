@@ -18,6 +18,7 @@ import { dateLocale, saveTab, takeDocReveal, useComments, useDocs, threadsOf, do
 import { useTranslation } from 'react-i18next';
 import { t as tModule } from '../../i18n';
 import { CommentMarks, commentsKey, docText } from './docText';
+import { blockRange, fence, imageSrc, revealInEditor, sliceMarkdown } from './docEditing';
 import { RichCodeBlock } from './richCode';
 import { TextColor } from './textColor';
 import { DocPointers } from './DocPointers';
@@ -173,13 +174,6 @@ function SlashMenu({ at, children }: { at: SlashAt; children: ReactNode }) {
   );
 }
 
-/** A code block with a language and a starting text, selected so typing replaces it. */
-function fence(e: Editor, language: string, text: string): void {
-  e.chain().focus().insertContent({ type: 'codeBlock', attrs: { language }, content: [{ type: 'text', text }] }).run();
-  const end = e.state.selection.to;
-  e.commands.setTextSelection({ from: end - text.length, to: end });
-}
-
 export function pickImage(e: Editor): void {
   const input = document.createElement('input');
   input.type = 'file';
@@ -206,15 +200,6 @@ async function putPictures(e: Editor, files: File[], pos?: number): Promise<void
 }
 
 const imagesOf = (list?: FileList | null) => [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
-
-/** Show images written relative to the tab file from the project's raw files. */
-function imageSrc(src: string): string {
-  const project = useStore.getState().project;
-  if (!project || /^(https?:|data:|blob:)/.test(src)) return src;
-  const rel = src.replace(/^\.\.\//, '').replace(/^\.\//, 'tabs/');
-  // a linked page's picture is drawn again when its copy is replaced: the address carries the revision
-  return api.rawBase(project) + rel + (isLinkedPicture(rel) ? `?v=${useStore.getState().assetRev}` : '');
-}
 
 const ProjectImage = Image.extend({
   renderHTML({ HTMLAttributes }) {
@@ -392,19 +377,6 @@ function EditorWithImageControls({ editor }: { editor: Editor }) {
   return <>{content}{panel}</>;
 }
 
-/** The top-level blocks a selection touches, as positions. */
-function blockRange(e: Editor): { from: number; to: number } {
-  const { $from, $to } = e.state.selection;
-  const from = $from.depth >= 1 ? $from.before(1) : $from.pos;
-  const to = $to.depth >= 1 ? $to.after(1) : $to.pos;
-  return { from, to };
-}
-
-function sliceMarkdown(e: Editor, from: number, to: number): string {
-  const json = { type: 'doc', content: e.state.doc.slice(from, to).content.toJSON() ?? [] };
-  return e.markdown?.serialize(json) ?? '';
-}
-
 interface Spark {
   from: number;
   to: number;
@@ -419,49 +391,6 @@ const SPARKS = [
   ['polish', 'Fix spelling, grammar and awkward phrasing. Change nothing else.'],
   ['formal', 'Make it more formal.'],
 ] as const;
-
-/** Select the words a search asked for and bring them into view; a phrase the Markdown split is tried one shorter word at a time. */
-function revealInEditor(e: Editor, needle: string): void {
-  if (e.isDestroyed) return;
-  const find = (n: string): number => {
-    let found = -1;
-    e.state.doc.descendants((node, pos) => {
-      if (found >= 0) return false;
-      if (node.isText) {
-        const i = node.text!.toLowerCase().indexOf(n);
-        if (i >= 0) {
-          found = pos + i;
-          return false;
-        }
-      }
-      return true;
-    });
-    return found;
-  };
-  const lower = needle.trim().toLowerCase();
-  if (!lower) return;
-  let found = find(lower);
-  let len = lower.length;
-  if (found < 0) {
-    const first = lower.split(/\s+/)[0];
-    if (first.length >= 3) {
-      found = find(first);
-      len = first.length;
-    }
-  }
-  if (found < 0) return;
-  e.commands.setTextSelection({ from: found, to: found + len });
-  e.commands.focus();
-  requestAnimationFrame(() => {
-    try {
-      const node = e.view.domAtPos(found + 1).node;
-      const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement);
-      el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    } catch {
-      // the text moved between the search and the jump: the selection is enough
-    }
-  });
-}
 
 export function DocEditor({ tab }: { tab: string }) {
   const { t } = useTranslation();
