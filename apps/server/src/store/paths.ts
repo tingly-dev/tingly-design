@@ -199,6 +199,8 @@ export async function walk(dir: string, base: string, out: string[]): Promise<vo
   }
 }
 
+
+
 /**
  * A path the files pane may read (never write): any file of the folder that is
  * not internal — no dot segment, no node_modules, nothing outside. The same
