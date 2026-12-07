@@ -1,9 +1,8 @@
 import { keepReplaced } from './history';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import {
   CANVAS_FILE,
   MOTION_FILE,
@@ -66,77 +65,23 @@ import {
   type ProjectKind,
   type FileState,
   type FolderGroup,
-  type Reference,
   templateFiles,
   templateOf,
 } from '@dc/core';
 import { PROJECTS_DIR, SAMPLES_DIR } from './layout';
 import { logInfo, logWarn } from './log';
 import { hasLookDescription, translator, type Language, type TFunction } from '@dc/i18n';
-import { ASSET_TYPES, HttpError, assetRel, assetType, entryRel, entryType, folderPath, inNestedProject, isProjectName, isSubSkipped, isTracked, kindOf, kindOfSync, safeRel, showPath, walk } from './store/paths';
-import { aliasesOfDir, browseFolder, closeFolderGroup, folderGroupOf, folderGroups, inspectFolder, isGone, isLinked, linkFolder, linkedDir, linkedEntries, linkedProjects, nameOfFolder, notifyProjectWritten, onLinksChange, onProjectWrite, ownWrites, projectDir, projectNameTaken, projectsIn, refreshMembers, resolveKey, subsIn, unlinkProject, visitFolder, withLock } from './store/state';
+import { ASSET_TYPES, HttpError, assetRel, assetType, entryRel, entryType, inNestedProject, isProjectName, isSubSkipped, isTracked, kindOf, safeRel, showPath, walk } from './store/paths';
+import { aliasesOfDir, browseFolder, closeFolderGroup, folderGroupOf, folderGroups, inspectFolder, isGone, isLinked, linkFolder, linkedDir, linkedEntries, linkedProjects, notifyProjectWritten, onLinksChange, onProjectWrite, ownWrites, projectDir, projectNameTaken, refreshMembers, resolveKey, subsIn, unlinkProject, visitFolder } from './store/state';
 
 export { PROJECTS_DIR, ROOT as REPO_ROOT } from './layout';
 export type { FileState, FolderGroup, Reference } from '@dc/core';
 export * from './store/paths';
+export * from './store/refs';
 export * from './store/state';
 
 export function versionOf(content: string): string {
   return createHash('sha256').update(content).digest('hex').slice(0, 12);
-}
-
-// ---------------------------------------------------------------- references
-
-/**
- * The other work a project may consult: projects and opened folders, by absolute path, in the
- * project's own `.references.json` (local to this machine like `.image.json`, so it neither goes
- * into a zip nor a commit). A request to Claude Code is given these folders to read, never to
- * change (.design/folder-groups.md).
- */
-const REFS_FILE = '.references.json';
-
-export function readRefs(project: string): Reference[] {
-  let paths: unknown[] = [];
-  try {
-    paths = (JSON.parse(readFileSync(join(projectDir(project), REFS_FILE), 'utf8')) as { paths?: unknown[] }).paths ?? [];
-  } catch {
-    // none yet
-  }
-  const own = projectDir(project);
-  const out: Reference[] = [];
-  for (const v of paths) {
-    if (typeof v !== 'string' || !isAbsolute(v)) continue;
-    const abs = resolve(v);
-    if (abs === own || out.some((r) => r.abs === abs)) continue;
-    out.push(describeRef(abs));
-  }
-  return out;
-}
-
-function describeRef(abs: string): Reference {
-  const path = showPath(abs);
-  if (!existsSync(abs)) return { path, abs, state: 'missing' };
-  const kind = kindOfSync(abs);
-  if (kind) return { path, abs, state: 'project', kind, ...(nameOfFolder(abs) ? { name: nameOfFolder(abs) } : {}) };
-  const inside = projectsIn(abs);
-  return inside.length ? { path, abs, state: 'group', members: inside.map((m) => ({ name: m.folder, kind: m.kind })) } : { path, abs, state: 'missing' };
-}
-
-/** Replaces a project's references. Each path must be a project or a folder of projects, and not the project itself. */
-export async function writeRefs(project: string, input: unknown[]): Promise<Reference[]> {
-  const own = projectDir(project);
-  if (!(await kindOf(own))) throw new HttpError(404, 'noProject', { name: project });
-  const abss: string[] = [];
-  for (const v of input) {
-    const abs = typeof v === 'string' ? folderPath(v) : null;
-    if (!abs) throw new HttpError(400, 'badFolderPath', { path: String(v) });
-    if (abs === own) throw new HttpError(400, 'refSelf');
-    const r = describeRef(abs);
-    if (r.state === 'missing') throw new HttpError(404, 'noProjectInFolder', { path: r.path });
-    if (!abss.includes(abs)) abss.push(abs);
-  }
-  await withLock(project, () => writeFile(join(own, REFS_FILE), JSON.stringify({ paths: abss }, null, 2) + '\n', 'utf8'));
-  return readRefs(project);
 }
 
 /**
