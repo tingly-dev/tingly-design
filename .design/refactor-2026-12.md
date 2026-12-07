@@ -589,18 +589,20 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | `versions.scanPaths` vs `files.listProjectEntries` | 跳过规则不同：版本跳过 `renders/` 与嵌套子项目，文件面板两者都列出；结果也不同（相对路径列表 vs 带 size/mtime 的条目）。相同的只是 `readdir` 递归骨架，**保留原样** |
 | `RunFeed` / `Transcript` 的插入消息列表 | 与各自 `Entry` 上下文绑定，之前已判断保留；第 1 批只共用了文件 chips |
 
-### 六种类型 App 外壳（方案，不动代码）
+### 六种类型 App 外壳（方案）
 
-现状：`Canvas`、`SlidesApp`、`MotionApp`、`DocsApp`、`DsApp`、`DashApp` 各自在顶层接 `ChatPane` / `TopBar` / 左列表 / 舞台 / 请求栏或 `AskClaude` / `RightPanel` / `JournalPopover` / `ContextMenu`，顺序与条件（`present`、`panelOpen`、`chatOpen`、`loaded`）各写一遍。
+现状：`Canvas`（在 `App.tsx`）、`SlidesApp`、`MotionApp`、`DocsApp`、`DsApp`、`DashApp` 各自在顶层接 `ChatPane` / `TopBar` / 左列表 / 舞台 / 请求栏或 `AskClaude` / `RightPanel` / `JournalPopover` / `ContextMenu`，顺序与条件（`present`、`panelOpen`、`chatOpen`、`loaded`）各写一遍。
 
-| 步 | 内容 | 风险 | 验证 |
-|---|---|---|---|
-| 1 | 只抽“固定覆盖层”`KindOverlays`：`ChatPane`、`RightPanel`、`JournalPopover`、`ContextMenu`，用 `when` 保留每个 kind 的条件；每处 DOM 顺序不变 | 低–中：CSS grid 选择器依赖兄弟顺序 | 六种各自主套件 |
-| 2 | 抽 `KindTopBar` 的公共 props（标题、kind 动作 slot、更多菜单），各 kind 只传自己的动作 | 中：顶层类名与浮动栏定位 | `top_bar` 相关 + 六种 |
-| 3 | 抽 `KindRequest`（请求栏 / `AskClaude` 的公共行），保留各 kind 的 target 与提示 | 中：请求栏 DOM 顺序 | `chat_panel`、`fast`、`follow_up` |
-| 4 | 不再追求统一 grid：文档、设计系统、看板的左列结构本来不同，只共用上面的块 | — | — |
+| 步 | 内容 | 风险 | 验证 | 预计 diff |
+|---|---|---|---|---|
+| **1（已实施）** | 只抽“固定覆盖层”`KindOverlays.tsx`：`KindChat` / `KindPanel` / `KindContext` / `KindJournal` 四个无 DOM 包装，`when` 保留每个 kind 的条件；六个 shell 在**原位置**调用，DOM 顺序、类名、过渡、z-index、减少动效行为不变 | 低–中：CSS grid 选择器依赖兄弟顺序；包装组件不产生 DOM | 六种各自核心套件 `e2e` + 六种 × 明暗 × 英文截图 | +20 / −8（六壳合计 +0% 量级） |
+| 2 | 抽 `KindTopBar` 的公共 props（标题、kind 动作 slot、更多菜单），各 kind 只传自己的动作 | 中：顶层类名与浮动栏定位 | `top_bar` 相关 + 六种 | 约 +60 / −70 |
+| 3 | 抽 `KindRequest`（请求栏 / `AskClaude` 的公共行），保留各 kind 的 target 与提示 | 中：请求栏 DOM 顺序 | `chat_panel`、`fast`、`follow_up` | 约 +50 / −50 |
+| 4 | 不再追求统一 grid：文档、设计系统、看板的左列结构本来不同，只共用上面的块 | — | — | 0 |
 
-验证必须附六种 × 明暗 × 中英截图（这是唯一需要截图的整理项），并跑六种套件 + `baseline`；回滚按步，单 commit 即回到上一层。
+每一步都按六壳总行数检查：任何一步使六壳合计增长超过 10% 就停，不合入。验证必须附六种 × 明暗 × 中英截图（这是唯一需要截图的整理项），并跑六种套件 + `baseline`；回滚按步，单 commit 即回到上一层。
+
+**第 1 步已实施**：`KindOverlays.tsx` 收 `KindChat` / `KindPanel` / `KindContext` / `KindJournal`，各自渲染原来的 `ChatPane` / `RightPanel` / `ContextMenu` / `JournalPopover`，`when` 为假时返回 `null`（原先 `{cond && <X/>}` 的效果相同）；`App.tsx`、`SlidesApp`、`MotionApp`、`DocsApp`、`DsApp`、`DashApp` 在原 JSX 位置替换，顺序与条件逐字保留，JSX 层不新增 DOM。
 
 ### `packages/import/src/sources/svg/convert.ts`（1454 行）
 

@@ -3,7 +3,7 @@ import { Menu, MenuItem } from '../Menu';
 import { RowMenu } from '../RowMenu';
 import { InlineRename } from '../InlineRename';
 import { SideResizer } from '../SideResizer';
-import { ChatPane } from '../ChatPane';
+import { KindChat, KindJournal } from '../KindOverlays';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import {
   IconArrowBackUp,
@@ -35,7 +35,6 @@ import { addTab, deleteTab, duplicateTab, docsImport, editDoc, moveTab, openTab,
 import { htmlToPng } from '../../imageExport';
 import { Versions } from './Versions';
 import { AskClaude } from '../AskClaude';
-import { JournalPopover } from '../Overlays';
 import { DocEditor, docEditor, pickImage } from './DocEditor';
 import { useDocTransaction } from './useDocTransaction';
 import { BlockBar, downloadTableCsv } from './BlockBar';
@@ -419,7 +418,7 @@ export function DocsApp() {
   const order = tabOrder(d);
   return (
     <div className={`app docs${rail ? ' with-rail' : ''}${chat ? ' with-chat' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
-      {chat && <ChatPane />}
+      <KindChat when={chat} />
       <TopBar title={<Title />}>
         <span className="hint">{t('docs.app.words', { count: words })}</span>
         <div className="popwrap">
@@ -488,7 +487,7 @@ export function DocsApp() {
         />
       </main>
       {rail && <CommentsRail />}
-      <JournalPopover />
+      <KindJournal />
     </div>
   );
 }

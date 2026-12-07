@@ -1,5 +1,5 @@
 import { SideResizer } from '../SideResizer';
-import { ChatPane } from '../ChatPane';
+import { KindChat, KindJournal } from '../KindOverlays';
 import { useEffect, useMemo, useState } from 'react';
 import { DS_COVER, DS_README, compileTokensCss, componentNames, dsGlance, dsViewContext, sectionFiles } from '@dc/core';
 import { AskClaude } from '../AskClaude';
@@ -13,7 +13,6 @@ import { Palette } from '../icons';
 import { fileStem, nodeToPng } from '../../imageExport';
 import { ColorsView, FamiliesView, TypeView } from './TokenViews';
 import { AssetsView, ComponentsView, Markdown, Preview } from './ComponentViews';
-import { JournalPopover } from '../Overlays';
 import { Specimen } from './Specimen';
 import { currentTheme } from '../../theme';
 import { Segmented } from '../Segmented';
@@ -232,7 +231,7 @@ export function DsApp() {
     </TopBar>
     <div className={`app ds${chat ? ' with-chat' : ''}`} data-theme={theme}>
       <style>{pageCss}</style>
-      {chat && <ChatPane />}
+      <KindChat when={chat} />
       <nav className="dsnav" aria-label={tr('ds.app.label')}>
         <SideResizer id="dsnav" edge="end" name={tr('ds.app.label')} />
         <div className="hint ns">window.{index.namespace}</div>
@@ -265,7 +264,7 @@ export function DsApp() {
             return dsViewContext({ view, theme: current && { id: current.id, name: current.name }, themes: t.themes.length, issues: t.issues });
           }}
         />
-        <JournalPopover />
+        <KindJournal />
       </main>
     </div>
     </>

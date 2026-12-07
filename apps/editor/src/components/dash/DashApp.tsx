@@ -32,10 +32,9 @@ import { FilePdf, Moon, Refresh, Sun, Target } from '../icons';
 import { fileStem } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, useDirectPdf } from '../../pdfExport';
 import { AskClaude } from '../AskClaude';
-import { JournalPopover } from '../Overlays';
 import { SourcesPanel } from './Sources';
 import { CodePanel } from './CodePanel';
-import { ChatPane } from '../ChatPane';
+import { KindChat, KindJournal } from '../KindOverlays';
 import { replaceUrl } from '../../host';
 import { SERVER } from '../../base';
 import { currentLanguage, htmlLang, t as tr } from '../../i18n';
@@ -337,7 +336,7 @@ export function DashApp() {
 
   return (
     <div className={`app dash${side === 'sources' || side === 'code' ? ' with-side' : ''}${chatOpen ? ' with-chat' : ''}`} data-mode={mode}>
-      {chatOpen && <ChatPane />}
+      <KindChat when={chatOpen} />
       <TopBar title={<Title />}>
         <Filters />
         <BarButton icon={<Refresh />} label={t('dash.bar.refresh')} title={t('dash.bar.refreshAllTitle')} onClick={refreshAll} />
@@ -376,7 +375,7 @@ export function DashApp() {
       {side === 'sources' && <SourcesPanel />}
       {side === 'code' && <CodePanel />}
       <Watch />
-      <JournalPopover />
+      <KindJournal />
     </div>
   );
 }
