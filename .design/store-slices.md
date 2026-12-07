@@ -1,6 +1,6 @@
 # 编辑器的状态：把一个大 store 按"谁用它"分成几片
 
-状态：**实施中**（方案已确认；第 1、3 步已实施；第 2、4 步暂不做，见 §5）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
+状态：**实施中**（方案已确认；底座的请求 / 对话切片与编辑引擎已实施；下一阶段五步表见 §5，第 1 步 UI 面板已完成）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
 
 ## 1. 问题
 
@@ -68,23 +68,30 @@
 
 ## 5. 分步
 
-每一步一个小 PR，行为不变，验证是 typecheck、knip、depcheck、单测和相关 e2e：
+仍然走方案 B：每一片只搬“字段类型 + 初始值 + 能独立成篇的纯补丁”，`store.ts` 把它们拼成同一个 `useStore`，73 个调用方的读写一行不改。切片不 import `store.ts`；需要 `get` / `set` / `toast` / `edit` 的动作由 `store.ts` 以显式 context 注入，避免 `store.ts ⇄ 切片` 的模块初始化环。
 
-1. **请求栏与对话（已实施）**：`apps/editor/src/store/agent.ts` 放这 13 个字段的类型（`AgentState`）、`FastState`、`DelegateState`、`LastRun`、`BarMode`、初始值 `agentInitial()`、打开项目时的重置 `agentReset()`，以及两个**纯函数补丁**：Claude Code 运行事件对 `delegates` 的更新（`delegateEventPatch`）和一次运行结束后并入对话轮次（`endTurnPatch`）。`State` 继承 `AgentState`，`useStore` 用 `...agentInitial()` 拼进来。
-   - 切片不 import `useStore`：`setBarMode`、`setBarCollapsed`、`undoDelegate` 要调 `set`/`edit`，仍留在 `store.ts`，切片只给补丁。这样避免 `store.ts ⇄ store/agent.ts` 的循环引用，切片也能脱离 store 单测。
-   - 消费方只改了类型的 import 路径（5 个文件）；字段读写一行没动。
-2. **类型自己的状态**：幻灯片的 `slide`、`present` 放进 `components/slides/`，动效的 `motionView` 放进 `components/motion/`，同样导出字段、初始值和动作，由 `store.ts` 拼进来。
-3. **编辑引擎（已实施）**：`apps/editor/src/editEngine.ts` 放 `edit`、`enqueueResult`、保存队列（`pump`）、`editElement`、`retypeText`、`editCanvas`、`undo` / `redo`、`deleteFile`、`deleteBoard`、`inertDocument`、`isSaving`。状态、读取用的选择器（`display`、`canvasOf`、`deckOf`……）和 `toast` 仍在 `store.ts`。
-   - `store.ts` 再导出引擎的公开函数，所以约 30 个调用方的 import 不变；代价是 `store.ts ⇄ editEngine.ts` 互相引用。这是安全的，前提是 `editEngine.ts` 在模块加载时不碰 `useStore`（它的 `get` / `set` 是函数，不是 `useStore.getState` 的别名；曾经写成别名，页面直接报 "Cannot access 'useStore' before initialization"）。文件头注释写了这条。
-   - 要彻底去掉这个环，得把 `State`、`display`、`toast` 等放进一个不依赖引擎的叶子模块；那时再让调用方直接 import `editEngine`。
-4. **项目加载与事件订阅（暂不做）**：`openProject` 和文件事件处理搬到 `project.ts`。
+已完成的底座：请求栏与对话字段在 `store/agent.ts`（字段 + 初始值 + `delegateEventPatch` / `endTurnPatch`），编辑与保存队列在 `editEngine.ts`，批注在 `store/review.ts`。
 
-做完 1、3 后 `store.ts` 约 390 行（状态、选择器、加载、事件）。第 2 步只有三个字段；第 4 步要再造一个和 `store.ts` 互相引用的文件，而 `openProject` 和事件处理本来就是 store 的入口，收益小于代价，等有新的需求（例如要隔离重渲染）再做。
+下一阶段五步：
 
-状态标为"实施中"是因为这两步还留着；若决定不再做，改为"已实施"。
+| 步 | 搬什么 | 依赖方向 | 风险 | 验证 e2e | 预计 diff |
+|---|---|---|---|---|---|
+| **1（已实施）** | `store/ui.ts`：`aiSettingsOpen`、`journalOpen`、`shortcutsOpen`、`searchOpen`、`send`、`versionsOpen` 六个面板 / 对话框字段，`UiState` 与 `uiInitial()`；`State` 继承它，`store.ts` 展开初始值。打开项目时的重置仍留在原处，时机不变 | `store.ts` → `store/ui.ts`；切片不 import 任何模块 | **低**：纯类型 / 初始值，不碰编辑、保存、请求时序 | `chat_panel`、`search`、`versions`、`cross_kind_pages`；另按清单跑 `pointer`、`review`、`follow_up`、`fast` | +31 / −15 |
+| 2 | 类型自己的舞台状态：`components/slides/state.ts` 收 `slide`、`layout`、`present` 与 `Present` 类型；`components/motion/state.ts` 收 `motionView`；字段类型、初始值与打开项目时的重置值 | `store.ts` → 两个 kind 的 state 文件；kind state 只 import `@dc/core` 类型 | 低–中：重置与 `openProject` 的先后不能变 | `slides`、`present`、`motion`、`slide_to_motion`、`versions` | +80 / −60 |
+| 3 | 项目 / 文件：`store/project.ts` 收 `openProject`、`onEvent`、`bumpAssetRev`、`stopEvents`；`store.ts` 定义 `ProjectCtx`（`get` / `set` / `toast` / 选择器）注入，切片不反向 import store | `store.ts` → `store/project.ts` → `api`、`pointers`、`store/agent` 的补丁；方向单向 | 中–高：加载、订阅、重置与事件合并都在这里 | `launcher`、`files`、`versions`、`chat_panel`、`pointer`、`fast` | +250 / −230 |
+| 4 | 选择与编辑 UI 状态：`store/selection.ts` 收 `Sel` / `Selection` / `sameSel` / `selKey` / `MoveDrag` / `Tool`、`selection` / `selected` / `tool` / `mode` / `inspect` / `lastScale` 与把单选收敛成集合的订阅；编辑引擎已在 `editEngine.ts`，不再动 | `store.ts` → `store/selection.ts`；`selection.ts` 只 import 类型与 `useStore` 的订阅 context | 中：选择时序、多选主成员与图层树同步；一步一个 commit | `e2e`、`slides`、`motion`、`layers`、`fast_motion`、`canvas_scale`、`review` | +170 / −150 |
+| 5 | 请求与对话余项 + 门面归位：`store/request.ts` 收 `recordChange` / `forgetChange` / `dismissFollowUp` / `setBarCollapsed` / `toggleChat` / `openPane` / `togglePane`、fast 结束并入轮次的订阅、`endTurn` / `undoDelegate`；随后把 `store.ts` 挪成 `store/index.ts`，消除同名文件与目录的歧义 | `store.ts` → `store/request.ts` → `agent` / `editEngine` / `panes` / `local`；`store/index.ts` re-export 全部切片 | 中：请求栏折叠、follow-up、轮次与撤销的时序 | `chat_panel`、`follow_up`、`fast`、`delegate`、`chat_interject`、`side_resize`、`versions` | +200 / −200 |
 
-## 6. 还没有决定的
+每一步一个小 PR，行为不变；验证是 typecheck、test、knip、depcheck、`no-circular`（不新增环，当前 64 条 / 0 error），再跑该行的 e2e。任何选择 / 保存 / 请求异常立即回退该步。
 
-- `store.ts` 与 `store/` 同名并存：'./store' 现在由解析器优先取文件。TypeScript、Vite、esbuild、knip 都没问题；第 3、4 步完成后可以把 `store.ts` 挪成 `store/index.ts` 消除歧义。
-- 步骤 2 要不要做：只有三个字段，搬进类型目录的收益主要是"类型状态有落脚处"；如果第 1 步之后觉得已经够清楚，可以不做。
+### 第 1 步已实施
+
+`apps/editor/src/store/ui.ts`（31 行）收六个面板 / 对话框字段的 `UiState` 与 `uiInitial()`；`State` 改为 `extends AgentState, ReviewState, UiState`，初始值用 `...uiInitial()` 拼入，`openProject` 里的重置仍逐字留在原处（`send: null` 在加载前，`shortcutsOpen` / `searchOpen` / `versionsOpen` 在加载后），所以时机不变。`store.ts` 592 → **577 行**。
+
+验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` 64 条 / 0 error（489 模块，无新环）；e2e `chat_panel` 89/89、`pointer` 38/38、`review` 32/32、`follow_up` 15/15、`fast` 6/6、`versions` 61/61、`search` 27/27、`cross_kind_pages` 45/45。
+
+## 6. 待办与注意
+
+- `store.ts` 与 `store/` 同名并存：'./store' 现在由解析器优先取文件。TypeScript、Vite、esbuild、knip 都没问题；第 5 步做门面归位时把 `store.ts` 挪成 `store/index.ts` 消除歧义。
+- 第 2 步只有四个字段（`slide` / `layout` / `present` / `motionView`），收益主要是让类型自己的状态有落脚处；已排入五步表，但可以在第 1 步后按需调整顺序。
 - 将来如果要隔离重渲染，请求栏这一片是第一个候选，因为它更新最频繁（流式输出时每个事件都会写）。
