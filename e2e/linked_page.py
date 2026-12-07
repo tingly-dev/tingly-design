@@ -132,6 +132,14 @@ async def main():
             await expect(form.locator('.linkedp-words')).to_contain_text('Up to date')
             check('doc: the picture form says where it came from and that it is current', await form.locator('.linkedp-v', has_text='Usage dashboard').count() == 1 and await form.get_attribute('data-state') == 'current')
             await pg.screenshot(path=OUT + 'linked-doc.png')
+            # Inserting the link re-renders the picture's own node, and the form follows that node, so it can
+            # close right after opening; let the re-render settle and open it again if it did. Centring the
+            # picture also keeps the form below it inside the viewport, whatever the tab's scroll ends at.
+            await pg.wait_for_timeout(500)
+            if await pg.locator('.docimgform').count() == 0:
+                await img.evaluate("e => e.scrollIntoView({block: 'center'})")
+                await img.click()
+            await expect(form).to_be_visible()
             await pg.locator('.docimgform input').first.click()
             await expect(form).to_be_visible()
             await pg.keyboard.press('Escape')

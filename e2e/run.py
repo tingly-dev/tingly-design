@@ -14,6 +14,7 @@ Actions, without failing the run; its `FAIL` lines, a crash or a timeout fail it
   --real      also run delegate.py   --force   run even when projects/ has uncommitted changes
   --timeout N seconds per suite (default 600; also --timeout=N)
   --shard I/N run only the I-th of N balanced slices of the picked suites (CI runs one per job; I counts from 1)
+  --skip S    leave these suites out (space-separated; CI runs `baseline` in its own job, on a clean checkout)
   --jobs N    run N slices side by side on this machine, each in its own copy of the repository with its own
               ports (a suite edits the samples in place, so two cannot share a checkout); one report for all
 
@@ -290,15 +291,15 @@ def main(argv):
             try: timeout = int(a.split('=', 1)[1])
             except ValueError: say('--timeout takes a number of seconds'); return 2
     opts = {}
-    for o in ('--shard', '--jobs'):  # also `--jobs 4`
+    for o in ('--shard', '--jobs', '--skip'):  # also `--jobs 4`, `--skip baseline`
         if o in argv:
             i = argv.index(o)
             argv = argv[:i] + [f'{o}={argv[i + 1] if i + 1 < len(argv) else ""}'] + argv[i + 2:]
     for a in argv:
-        for o in ('--shard', '--jobs'):
+        for o in ('--shard', '--jobs', '--skip'):
             if a.startswith(o + '='): opts[o] = a.split('=', 1)[1]
     args = [a for a in argv if not a.startswith('--')]
-    flags = {a for a in argv if a.startswith('--') and not a.startswith(('--timeout', '--shard', '--jobs'))}
+    flags = {a for a in argv if a.startswith('--') and not a.startswith(('--timeout', '--shard', '--jobs', '--skip'))}
     if '--list' in flags:
         for s, g in SUITES.items(): say(f"{s:14} {g:9} {'smoke' if s in SMOKE else ''}")
         return 0
@@ -306,6 +307,10 @@ def main(argv):
     if unknown:
         say(f'unknown suite(s): {", ".join(unknown)}; see --list'); return 2
     picked = args or (SMOKE if '--smoke' in flags else [s for s, g in SUITES.items() if g != 'real' or '--real' in flags])
+    skipped = set(opts.get('--skip', '').split())
+    if skipped:
+        picked = [s for s in picked if s not in skipped]
+        say(f'skipping: {", ".join(sorted(skipped))}')
     try:
         if '--shard' in opts:
             i, n = (int(x) for x in opts['--shard'].split('/'))
