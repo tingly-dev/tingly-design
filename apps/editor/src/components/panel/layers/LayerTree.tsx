@@ -13,6 +13,7 @@ import { t as tr } from '../../../i18n';
 import { Close, Eye, EyeOff, Lock, Unlock } from '../../icons';
 import { firstLine, itemIcon, itemName, roleName } from './names';
 import { LayerRow, Marks, TreeActions } from './rows';
+import { useTreeSelection, type TreeCtx } from './treeState';
 
 export { itemName, roleName } from './names';
 
@@ -26,56 +27,23 @@ export { itemName, roleName } from './names';
  * artboard in canvas.json, so Claude Code and a hand edit see them too.
  */
 
+/** What the tree state slice needs from this file; the adapter holds no state of its own. */
+const treeCtx: TreeCtx = {
+  getSelection: () => useStore.getState().selection,
+  selectionOf: (key) => selectionOf(key),
+  keyOf: (sel) => keyOf(sel),
+  select: (sels, primary) => {
+    setSelection(sels, primary);
+    useStore.setState({ editingNote: null });
+  },
+};
+
 /** Which rows are open, expanded down to the selection and scrolled into view when it changes. */
 function useTreeState() {
   const sel = useStore((s) => s.selection);
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const [marked, setMarked] = useState<Set<string>>(() => new Set());
-  const anchor = useRef<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const keep = (m: Set<string>) => setMarked(m.size > 1 ? m : new Set());
-  /** The tree's ticked rows drive the one selection the stage draws: a range or a toggled set. */
-  const selectKeys = (keys: string[], primary: string) => {
-    const sels = keys.map((k) => selectionOf(k)).filter((x): x is Sel => !!x);
-    const p = selectionOf(primary);
-    setSelection(sels, p);
-    useStore.setState({ editingNote: null });
-  };
-  /** Shift-click ticks the rows from the last one clicked to this one; ⌘/Ctrl-click adds or drops one. True when the click was one of those. */
-  const mark = (key: string, e: React.MouseEvent): boolean => {
-    const cur = keyOf(useStore.getState().selection);
-    if (e.shiftKey) {
-      const keys = [...(box.current?.querySelectorAll<HTMLElement>('.lr[data-key]') ?? [])].map((r) => r.dataset.key!);
-      const a = keys.indexOf(anchor.current ?? cur ?? key);
-      const b = keys.indexOf(key);
-      if (a < 0 || b < 0) return false;
-      const range = keys.slice(Math.min(a, b), Math.max(a, b) + 1);
-      keep(new Set(range));
-      // the tree and the stage share one selection (`.design/multi-select.md`)
-      selectKeys(range, key);
-      return true;
-    }
-    if (e.metaKey || e.ctrlKey) {
-      const m = new Set(marked.size ? marked : cur ? [cur] : []);
-      if (m.has(key)) m.delete(key);
-      else m.add(key);
-      anchor.current = key;
-      keep(m);
-      const last = m.has(key) ? key : [...m].at(-1);
-      if (last) selectKeys([...m], last);
-      return true;
-    }
-    anchor.current = key;
-    setMarked(new Set());
-    return false;
-  };
-  const toggle = (k: string) =>
-    setOpen((o) => {
-      const n = new Set(o);
-      if (n.has(k)) n.delete(k);
-      else n.add(k);
-      return n;
-    });
+  const selectedKeys = useStore((s) => s.selected.map(selKey).join('|'));
+  const tree = useTreeSelection(treeCtx, selectedKeys);
+  const { box, open, toggle, marked, setMarked } = tree;
 
   // ------------------------------------------------------------ dragging rows between layers and artboards
   // The drop line and the tag are painted straight on the DOM: a 500-row tree must not re-render on every pointer move.
@@ -339,14 +307,6 @@ function useTreeState() {
     if (selection) useStore.setState({ selection: { kind: 'el', ...selection }, editingNote: null });
   };
 
-  // the tree's ticked rows are the one selection the stage draws (`.design/multi-select.md`): a multi-selection
-  // made on the stage marks its rows here, and a stage click that collapses it unmarks them
-  const selectedKeys = useStore((s) => s.selected.map(selKey).join('|'));
-  useEffect(() => {
-    const keys = selectedKeys ? selectedKeys.split('|') : [];
-    setMarked(new Set(keys.length > 1 ? keys : []));
-  }, [selectedKeys]);
-
   useEffect(() => {
     const here = keyOf(sel);
     setMarked((m) => (m.size && (!here || !m.has(here)) ? new Set() : m));
@@ -360,13 +320,13 @@ function useTreeState() {
         for (const tid of path.slice(0, -1)) keys.push(`${sel.file}#${tid}`);
       }
     }
-    if (keys.length) setOpen((o) => new Set([...o, ...keys]));
+    if (keys.length) tree.expand(keys);
     requestAnimationFrame(() => {
       const key = sel.kind === 'el' ? `${sel.file}#${sel.tid}` : sel.kind === 'board' ? sel.file : `note:${sel.id}`;
       box.current?.querySelector(`[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
     });
   }, [sel]);
-  return { box, open, toggle, marked, setMarked, mark, down: startDrag, wasDrag, dragging: () => !!drag.current?.active };
+  return { ...tree, down: startDrag, wasDrag, dragging: () => !!drag.current?.active };
 }
 
 
