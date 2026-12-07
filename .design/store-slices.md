@@ -1,6 +1,6 @@
 # 编辑器的状态：把一个大 store 按"谁用它"分成几片
 
-状态：**实施中**（方案已确认；底座的请求 / 对话切片与编辑引擎已实施；下一阶段五步表见 §5，第 1 步 UI 面板已完成）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
+状态：**实施中**（方案已确认；底座的请求 / 对话切片与编辑引擎已实施；下一阶段五步表见 §5，第 1 步 UI 面板与第 2 步类型舞台状态已完成）。图见 [store-slices.pencil.md](./store-slices.pencil.md)；类型登记的做法见 [kind-registry.md](./kind-registry.md)，这份是它留下的最后一块。
 
 ## 1. 问题
 
@@ -77,7 +77,7 @@
 | 步 | 搬什么 | 依赖方向 | 风险 | 验证 e2e | 预计 diff |
 |---|---|---|---|---|---|
 | **1（已实施）** | `store/ui.ts`：`aiSettingsOpen`、`journalOpen`、`shortcutsOpen`、`searchOpen`、`send`、`versionsOpen` 六个面板 / 对话框字段，`UiState` 与 `uiInitial()`；`State` 继承它，`store.ts` 展开初始值。打开项目时的重置仍留在原处，时机不变 | `store.ts` → `store/ui.ts`；切片不 import 任何模块 | **低**：纯类型 / 初始值，不碰编辑、保存、请求时序 | `chat_panel`、`search`、`versions`、`cross_kind_pages`；另按清单跑 `pointer`、`review`、`follow_up`、`fast` | +31 / −15 |
-| 2 | 类型自己的舞台状态：`components/slides/state.ts` 收 `slide`、`layout`、`present` 与 `Present` 类型；`components/motion/state.ts` 收 `motionView`；字段类型、初始值与打开项目时的重置值 | `store.ts` → 两个 kind 的 state 文件；kind state 只 import `@dc/core` 类型 | 低–中：重置与 `openProject` 的先后不能变 | `slides`、`present`、`motion`、`slide_to_motion`、`versions` | +80 / −60 |
+| **2（已实施）** | `components/slides/state.ts` 收 `slide`、`layout`、`present` 与 `Present` 类型（41 行）；`components/motion/state.ts` 收 `motionView` 与 `MotionView`（25 行）；字段类型、初始值由切片给出，`openProject` 的重置仍逐字留在原处 | `store.ts` → 两个 kind 的 state 文件；kind state 不 import store，只声明类型与初始值 | 低–中：重置与 `openProject` 的先后不能变 | `slides`、`present`、`motion`、`slide_to_motion`、`versions` | +66 / −32 |
 | 3 | 项目 / 文件：`store/project.ts` 收 `openProject`、`onEvent`、`bumpAssetRev`、`stopEvents`；`store.ts` 定义 `ProjectCtx`（`get` / `set` / `toast` / 选择器）注入，切片不反向 import store | `store.ts` → `store/project.ts` → `api`、`pointers`、`store/agent` 的补丁；方向单向 | 中–高：加载、订阅、重置与事件合并都在这里 | `launcher`、`files`、`versions`、`chat_panel`、`pointer`、`fast` | +250 / −230 |
 | 4 | 选择与编辑 UI 状态：`store/selection.ts` 收 `Sel` / `Selection` / `sameSel` / `selKey` / `MoveDrag` / `Tool`、`selection` / `selected` / `tool` / `mode` / `inspect` / `lastScale` 与把单选收敛成集合的订阅；编辑引擎已在 `editEngine.ts`，不再动 | `store.ts` → `store/selection.ts`；`selection.ts` 只 import 类型与 `useStore` 的订阅 context | 中：选择时序、多选主成员与图层树同步；一步一个 commit | `e2e`、`slides`、`motion`、`layers`、`fast_motion`、`canvas_scale`、`review` | +170 / −150 |
 | 5 | 请求与对话余项 + 门面归位：`store/request.ts` 收 `recordChange` / `forgetChange` / `dismissFollowUp` / `setBarCollapsed` / `toggleChat` / `openPane` / `togglePane`、fast 结束并入轮次的订阅、`endTurn` / `undoDelegate`；随后把 `store.ts` 挪成 `store/index.ts`，消除同名文件与目录的歧义 | `store.ts` → `store/request.ts` → `agent` / `editEngine` / `panes` / `local`；`store/index.ts` re-export 全部切片 | 中：请求栏折叠、follow-up、轮次与撤销的时序 | `chat_panel`、`follow_up`、`fast`、`delegate`、`chat_interject`、`side_resize`、`versions` | +200 / −200 |
@@ -89,6 +89,12 @@
 `apps/editor/src/store/ui.ts`（31 行）收六个面板 / 对话框字段的 `UiState` 与 `uiInitial()`；`State` 改为 `extends AgentState, ReviewState, UiState`，初始值用 `...uiInitial()` 拼入，`openProject` 里的重置仍逐字留在原处（`send: null` 在加载前，`shortcutsOpen` / `searchOpen` / `versionsOpen` 在加载后），所以时机不变。`store.ts` 592 → **577 行**。
 
 验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` 64 条 / 0 error（489 模块，无新环）；e2e `chat_panel` 89/89、`pointer` 38/38、`review` 32/32、`follow_up` 15/15、`fast` 6/6、`versions` 61/61、`search` 27/27、`cross_kind_pages` 45/45。
+
+### 第 2 步已实施
+
+`apps/editor/src/components/slides/state.ts`（41 行）收 `Present` 类型与 `SlidesState` / `slidesInitial()`（`slide` / `layout` / `present`）；`components/motion/state.ts`（25 行）收 `MotionView` 与 `MotionState` / `motionInitial()`（`motionView`）。`State` 继承两个切片并展开初始值；`openProject` 里的 `slide: null, layout: null, present: null, motionView: null` 与加载后设置 `slide` / `layout` 的代码逐字未动，重置时机不变。`store.ts` 577 → **545 行**。
+
+验证：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 通过；`no-circular` 64 条 / 0 error（491 模块，无新环）；e2e `slides` 25/25、`present` 47/47、`motion` 72/72、`slide_to_motion` 26/26、`versions` 61/61。
 
 ## 6. 待办与注意
 
