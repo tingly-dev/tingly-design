@@ -107,6 +107,7 @@ export default {
     sceneAdd: '+ Scene',
     sceneAddHint: 'Add a scene after the one under the playhead',
     sceneMenu: 'Scene',
+    duplicateScene: 'Duplicate scene',
     scenes: 'Scenes',
     noIssues: 'No problems found.',
     laneTracks: 'Keyframe tracks of {{name}}',

@@ -81,7 +81,7 @@ async def main():
         sc = open(os.path.join(REPO, 'projects/zz-motion/scenes/scene-2.html')).read()
         check('the new scene is a timed page in the piece\'s look', 'data-duration="4s"' in sc and 'id="scene-2"' in sc, sc[:200])
         await pg.locator('.mscene', has_text='title').click(button='right')
-        await pg.get_by_role('menuitem', name='复制').click()
+        await pg.get_by_role('menuitem', name='复制场景', exact=True).click()
         await expect(pg.locator('.mscene')).to_have_count(3)
         await pg.wait_for_timeout(1500)
         check('Duplicate puts a copy right after', order() == ['title', 'title-copy', 'scene-2'], str(order()))

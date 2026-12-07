@@ -179,6 +179,7 @@ export default {
     addSlide: '+ New slide',
     menu: {
       label: 'Slide',
+      duplicateSlide: 'Duplicate slide',
       unskip: 'Stop skipping',
       skip: 'Skip when presenting',
       startSection: 'Start a new section here',

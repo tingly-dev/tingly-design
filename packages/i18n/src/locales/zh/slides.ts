@@ -179,6 +179,7 @@ export default {
     addSlide: '+ 新建幻灯片',
     menu: {
       label: '幻灯片',
+      duplicateSlide: '复制幻灯片',
       unskip: '取消跳过',
       skip: '放映时跳过',
       startSection: '从这一页开始新的一节',
