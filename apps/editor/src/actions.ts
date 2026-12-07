@@ -18,13 +18,13 @@ import {
   type HumanOp,
   type NoteEntry,
   type ScaleAnchor,
-  type Where,
 } from '@dc/core';
 import { canvasOf, deleteBoard, deleteFile, display, edit, editCanvas, editElement, newUndoGroup, parsed, slideIds, toast, useStore } from './store';
 import { offerUndo, putFiles } from './undoRemove';
 import { focusBoard } from './components/canvas/view';
 import { getClip, setClip } from './clipboard';
 import { copyPage, pastePage } from './pageClipboard';
+import { insertHtml } from './insert';
 import { deleteSlide, duplicateSlide, moveSlide } from './components/slides/slides';
 import { deleteScene, duplicateScene } from './components/motion/motion';
 import { sceneIdOf, slideIdOf } from '@dc/core';
@@ -47,34 +47,6 @@ export function selectedElement(): { file: string; tid: number; el: DcElement } 
   const src = display(s, s.selection.file);
   const el = src ? parsed(src).elements[s.selection.tid] : undefined;
   return el ? { file: s.selection.file, tid: s.selection.tid, el } : null;
-}
-
-function samePath(a: number[], b: number[]) {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
-}
-
-/**
- * Insert markup and return the new element's tid: located by its path,
- * which is stable for everything before it in the file.
- */
-export function insertHtml(file: string, target: number, where: Where, html: string, group?: number): number | null {
-  const src = display(get(), file);
-  if (!src) return null;
-  const before = parsed(src);
-  const t = before.elements[target];
-  if (!t) return null;
-  const kids = t.children.filter((c) => c.kind === 'el').length;
-  const path =
-    where === 'after'
-      ? [...t.path.slice(0, -1), (t.path.at(-1) ?? 0) + 1]
-      : where === 'before'
-        ? t.path
-        : where === 'first'
-          ? [...t.path, 0]
-          : [...t.path, kids];
-  if (!editElement(file, [{ kind: 'insert', target, where, html }], 'human', group)) return null;
-  const after = parsed(display(get(), file) ?? '');
-  return after.elements.find((e) => samePath(e.path, path))?.tid ?? null;
 }
 
 function elementOp(op: (tid: number) => HumanOp, keepSelection = true): boolean {

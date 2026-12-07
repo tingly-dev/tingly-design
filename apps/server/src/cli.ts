@@ -11,6 +11,7 @@ import { homedir } from 'node:os';
 import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_LANGUAGE, matchLanguage, translator, type Language } from '@dc/i18n';
+import type { Ctx } from './commands';
 
 const lang: Language = matchLanguage(process.env.DC_LANG) ?? matchLanguage(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG) ?? DEFAULT_LANGUAGE;
 const t = translator(lang);
@@ -85,7 +86,9 @@ process.stdout.on('error', (e: NodeJS.ErrnoException) => (e.code === 'EPIPE' ? p
 
 const layout = await import('./layout');
 const cmd = await import('./commands');
-const ctx = { lang };
+const ctx: Ctx = { lang };
+// a command that needs pages drawn (export, check --snapshots) starts a private server for itself
+ctx.startEditor = async () => (await import('./serve')).startServer({ port: 0, host: '127.0.0.1', announce: false });
 
 function expandHome(p: string): string {
   return p === '~' || p.startsWith('~/') || p.startsWith('~\\') ? resolve(homedir(), p.slice(2)) : p;

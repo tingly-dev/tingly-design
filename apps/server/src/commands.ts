@@ -174,6 +174,11 @@ export interface Ctx {
   lang: Language;
   /** Called inside this editor's own server (its `/mcp`): pages are drawn by this editor, never by one started beside it. */
   inServer?: boolean;
+  /**
+   * Starts a server for a command that runs outside one (the command line). Set by `cli.ts`, so
+   * this module never imports `serve.ts`; the MCP path never needs it.
+   */
+  startEditor?: () => Promise<{ url: string; close(): Promise<void> }>;
 }
 
 export interface Project {
@@ -623,8 +628,8 @@ async function withEditor<T>(ctx: Ctx, p: Project, page: boolean, fn: (at: { api
   if (running) return fn({ api: running.url, page: running.editor, name: known! });
   if (page && !existsSync(resolve(EDITOR_DIST, 'index.html'))) throw new CommandError(t('cli.noEditorBuild'), 1);
   const name = known ?? (await visitFolder(p.dir));
-  const { startServer } = await import('./serve');
-  const s = await startServer({ port: 0, host: '127.0.0.1', announce: false });
+  if (!ctx.startEditor) throw new CommandError(t('cli.noEditorPage', { detail: 'no server' }), 1);
+  const s = await ctx.startEditor();
   try {
     return await fn({ api: s.url, page: s.url, name });
   } finally {

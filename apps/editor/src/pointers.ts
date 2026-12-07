@@ -15,7 +15,7 @@ import {
   type RuntimePointer,
 } from '@dc/core';
 import { t } from './i18n';
-import { parsed } from './store';
+import { parsed } from './parseDoc';
 
 export interface LivePointer {
   participant: Participant;

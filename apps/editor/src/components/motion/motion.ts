@@ -4,7 +4,7 @@
  */
 import { attr, changeScope, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
 import { api } from '../../api';
-import { insertHtml } from '../../actions';
+import { insertHtml } from '../../insert';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { boardEmbed } from '../../boards';
 import { deleteFile, display, edit, editElement, editParsed, forgetChange, parsed, recordChange, toast, undo, useStore } from '../../store';

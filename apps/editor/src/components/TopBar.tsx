@@ -1,7 +1,7 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ISSUES_URL, REPO_URL } from '../links';
-import { Bug, Caret, Check, External, Keyboard, More, Search as SearchIcon, Star } from './icons';
+import { Bug, Check, External, Keyboard, More, Search as SearchIcon, Star } from './icons';
 import { useStore } from '../store';
 import { openSearch } from '../search';
 import { Menu, MenuItem } from './Menu';
@@ -11,6 +11,9 @@ import { InlineRename } from './InlineRename';
 import { PaneToggles } from './panes';
 import { ProjectMenu } from './ProjectMenu';
 import { SyncStatus } from './SyncStatus';
+import { BarButton } from './BarButton';
+
+export { BarButton };
 
 /**
  * The name of the project in the bar, renamed in place with a double click. Every kind hands its own
@@ -34,22 +37,6 @@ export function ProjectTitle({ value, label, hint, onRename }: { value: string; 
  * star the repository, the language and the look of the editor. Floating tool bars (canvas, slides)
  * keep only tools; nothing about the project lives anywhere else.
  */
-/** An icon button for the bar: grey like every other control in it, lit only while what it opens is open. The name is the tooltip. */
-export function BarButton({ icon, label, title, on, badge, menu, btnRef, disabled, onClick, ...rest }: { icon: ReactNode; label: string; title?: string; on?: boolean; badge?: ReactNode; menu?: boolean; btnRef?: Ref<HTMLButtonElement>; disabled?: boolean; onClick: () => void } & Record<`data-${string}`, string | undefined>) {
-  // a button that opens a menu says so with a caret and `aria-expanded`; one that toggles something is `aria-pressed`
-  return (
-    <button ref={btnRef} className="tb" {...(menu ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': !!on } : { 'aria-pressed': on })} aria-label={label} aria-disabled={disabled} title={title ?? label} disabled={disabled} onClick={onClick} {...rest}>
-      {icon}
-      {menu && (
-        <span className="caret">
-          <Caret />
-        </span>
-      )}
-      {badge}
-    </button>
-  );
-}
-
 
 /**
  * What belongs to the product and is rarely used, behind one button: report an issue, star the

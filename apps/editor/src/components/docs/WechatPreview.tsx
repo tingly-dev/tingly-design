@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { docOwnLook, type WechatIssue } from '@dc/core';
-import { headlessActive } from '../../headless';
+import { headlessActive } from '../../headlessSink';
 import { toast } from '../../store';
 import { Dialog } from '../Dialog';
 import { useInstalled } from '../ds/ds';

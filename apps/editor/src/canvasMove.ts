@@ -1,6 +1,6 @@
 import { applyHumanOps, insertElements, movedElementHtml, moveElementsAcross, parseDc, rootElement, type ElementPlacement, type HumanOp, type Where } from '@dc/core';
 import { canvasOf, display, enqueueResult, inertDocument, newUndoGroup, toast, useStore } from './store';
-import { measureRoot } from './components/canvas/Board';
+import { measureRoot } from './components/canvas/frameBridge';
 
 /**
  * Moving elements from one artboard into another (`.design/element-move.md`).

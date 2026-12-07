@@ -4,7 +4,7 @@ import { addBoard, addPage } from './actions';
 import { at } from './base';
 import { addTab } from './components/docs/docs';
 import { open } from './components/launcher/recent';
-import { startPresent } from './components/slides/Present';
+import { startPresent } from './components/slides/presentState';
 import { addSlide } from './components/slides/slides';
 import { offeredExportItems, type HeadlessItem } from './headless';
 import { MAIN_PANE, chatFits, type PaneId } from './panes';
