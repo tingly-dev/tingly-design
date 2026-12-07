@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–7 批已实施；`server/store.ts` 已拆出 paths / state / refs / samples / dsAssets；create 因依赖读写核心未拆，files 方案已写（§16）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–7 批已实施；第 8 批第 1 步（`store/write.ts`）已实施；`server/store.ts` 已拆出 paths / state / refs / samples / dsAssets / write；create 等写组确认后再拆**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -375,6 +375,8 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | B | 若必须先出 `create.ts`，只把 `versionOf` / `readOne` / `writeAtomic` 先移到 `store/write.ts`（不是完整 `files.ts`），同时 `history.ts` 改为从 `state.ts` / `paths.ts` import | 同上，但提前触碰并发核心，需要明确同意 |
 
 在得到选择前，`store.ts` 的 create 部分未动。
+
+**已实施：第 1 步（写组）**（选项 A 的第一步，`refactor(server): move the atomic file write into store/write`）。`versionOf` / `readOne` / `writeAtomic` 移到 `store/write.ts`；`history.ts` 改为从 `state.ts` / `paths.ts` import、不再 import `store.ts`；`ownWrites` / `withLock` 仍只在 `state.ts`；`store.ts` 由 378 行降到 353 行，并 re-export，调用方零改动。验证：typecheck / test / knip / depcheck 通过；`no-circular` 从 65 条降到 **64 条**（`history ↔ store` 那条环消失，无新环）；e2e `versions` 61/61、`files` 13/13、`folders` 58/58、`archive` 28/28、`agent_project` 40/40、`chat_panel` 89/89。`create.ts` 仍未拆，等确认。
 
 ### `store/files.ts` 方案（只方案，不动代码）
 
