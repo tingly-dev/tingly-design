@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施；`LayerTree` 四步全部完成（770 → 25 行入口 + names / rows / treeState / treeDrag / containers）；`Board.tsx` 四步方案已列，第 1 步（纯读取 `boardRead.ts`，788 → 765 行）已实施；剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施；`LayerTree` 四步全部完成（770 → 25 行入口 + names / rows / treeState / treeDrag / containers）；`Board.tsx` 四步方案已列，第 1 步（纯读取 `boardRead.ts`，788 → 765 行）与第 2 步（iframe 注册 / 就绪 / 挂载队列 `boardFrames.ts`，765 → 703 行）已实施；剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -633,8 +633,8 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | 步 | 新模块 | 内容 | 风险 | 验证 e2e | 预计 diff |
 |---|---|---|---|---|---|
 | **1（已实施）** | `canvas/boardRead.ts`（38 行） | 纯常量 / 计算：`EMPTY`、`SNAP` / `snap`、`MIN_SIDE` / `MAX_SIDE`、`Corner` / `Edge` / `EDGES`、`esc`、`boardImports(state, source)`、`exportTargets(canvas, page, selection)` | **低**：无 iframe、无消息、无命中 / 拖动 | `e2e`、`slides`、`motion`、`pointer`、`canvas_scale` | +38 / −23（总 +15，+1.9%） |
-| 2 | `canvas/boardFrames.ts` | `readyFrames` / `exports` / `snapshots` 的注册表，`MOUNT_BATCH` 队列、`mountNow` / `pumpBoards` / `requestBoard` / `ensureBoard` / `isBoardLive` / `listenBoard` | 中：iframe 挂载批处理与监听集合；只能有一份 | `e2e`、`pointer`、`canvas_scale`、`slides` | 约 +110 / −100（总增长需 ≤10%） |
-| 3 | `canvas/boardExport.ts` | `exportPng` / `frameReady` / `snapshotBoard` / `canvasPdfHtml` / `exportCanvasPdf` / `copyPng` / `savePng` / `exportBoard` / `canvasExportItems` / `pickBoard` | 中：消息往返、20s 超时、Chrome PDF | `export_image`、`export`、`copy_png`、`canvas_scale`（`export_menu` 需服务端 Chrome，本机不可用） | 约 +200 / −190 |
+| **2（已实施）** | `canvas/boardFrames.ts`（80 行） | `readyFrames` 就绪表、`ready` / 清理的登记（`markReady` / `unmarkReady` / `frameReady`），`MOUNT_BATCH` 队列与监听集合（`mountNow` / `pumpBoards` / `requestBoard` / `ensureBoard` / `isBoardLive` / `listenBoard`） | **中**：iframe 挂载批处理与就绪时序；集合只有一份，代码逐字搬移 | `e2e`、`slides`、`motion`、`pointer`、`canvas_scale` | +80 / −62（总 821，对 788 为 +4.2%） |
+| 3 | `canvas/boardExport.ts` | `exports` / `snapshots` 回调注册表、`exportPng` / `snapshotBoard` / `canvasPdfHtml` / `exportCanvasPdf` / `copyPng` / `savePng` / `exportBoard` / `canvasExportItems` / `pickBoard` | 中：消息往返、20s 超时、Chrome PDF | `export_image`、`export`、`copy_png`、`canvas_scale`（`export_menu` 需服务端 Chrome，本机不可用） | 约 +200 / −190 |
 | 4 | `canvas/BoardView.tsx` | `BoardView` 组件及 resize / drag / 消息接线 | 高：命中、拖动、消息顺序 | `e2e`、`slides`、`motion`、`pointer`、`element_move`、`fast` | 约 +400 / −380 |
 
 每步总行数增长不得超过 10%；超过则不做并回退。`Board.tsx` 只保留 re-export 与入口所需的组合。
@@ -642,6 +642,10 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 **第 1 步已实施**：`boardRead.ts` 收纯常量与两个只读函数；`Board.tsx` 的 `imports` selector 改为 `boardImports(s, source)`，`canvasExportItems` 的 “本页画板 / 目标画板” 计算改为 `exportTargets(canvasOf(s), s.page, s.selection)`，两处逐字保持原公式。`Board.tsx` 788 → **765 行**，总 803（+1.9%，在 10% 内）。
 
 验证：typecheck / test / knip / depcheck 通过（514 模块，0 违规，`no-circular` 0 error）；e2e `e2e` 47/47、`slides` 25/25、`motion` 72/72、`pointer` 38/38、`canvas_scale` 20/20。另试 `export_menu`：菜单项 21 项全过，随后“一键 PDF”等待下载超时——本机 Chrome 仍是 “No usable sandbox”，该步走服务端 Chrome，与本次纯计算改动无关；按环境限制不纳入。
+
+**第 2 步已实施**：`boardFrames.ts` 逐字收走 iframe 挂载批处理与监听集合（`MOUNT_BATCH`、`mountNow` / `pumpBoards` / `requestBoard` / `ensureBoard` / `isBoardLive` / `listenBoard`）、就绪表 `readyFrames` 与 `frameReady`，以及 ready / 清理的登记 `markReady` / `unmarkReady`；`BoardView` 的 `ready` 分支、frame 注册 effect 的清理与 `pickBoard` 的等待只改为调用这些函数，调用顺序、`setReady` 位置与 20s 轮询逐字不变。`exports` / `snapshots` 回调表留给第 3 步。`Board.tsx` 765 → **703 行**，总 821（对原 788 为 +4.2%，在 10% 内）。
+
+验证：typecheck / test / knip / depcheck 通过（515 模块，0 违规，`no-circular` 0 error）；e2e `e2e` 47/47、`slides` 25/25、`motion` 72/72、`pointer` 38/38、`canvas_scale` 20/20。
 
 ### `apps/editor/src/components/panel/layers/LayerTree.tsx`（770 行）
 
