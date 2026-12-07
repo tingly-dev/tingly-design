@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施，剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -79,7 +79,7 @@
 - `apps/server/src/store.ts` 1201 行，内部已有 8 个明确分节：项目与链接（`:82`）、目录组（`:312`）、引用（`:451`）、资产路径（`:533`）、类型探测与遍历（`:592`）、样例（`:677`）、分组（`:754`）、读文件与锁（`:835`）。可按分节拆，但被几乎所有 route 引用，放第 3 批且一次只拆一两个分节。
 - `packages/sandbox/src/runtime.tsx` 1819 → 1454 行（见 §14）：host / motion / inspect / gestures / resize 仍在同一个 IIFE 作用域里；纯几何、overlay、文本、导出与类型已拆出，消息路由评估后暂缓。
 - `apps/editor/src` 根目录 48 个平铺文件、`components/` 根目录 42 个平铺文件；`components/panel` 19 个文件混着检查器、图层树、主题、批注、模板值。目录整理只能"移动 + 改 import"，会产生较大 diff；放最后一批，且只做 `panel/` 一层。
-- 生成 / 半生成文件（`looks.data.ts` 2110、`pptxChart.ts` 1336、`import/svg/convert.ts` 1454）**不动**。
+- `looks.data.ts` 是生成文件，**不动**；`pptxChart.ts` 与 `import/svg/convert.ts` 是手写但保真敏感的大文件，拆分方案见 §20，未动代码。
 
 ### 3.6 循环依赖（66 条 warning）
 
@@ -568,3 +568,85 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 2. **六种类型 App 外壳**：抽出 `ChatPane + 请求栏 + RightPanel + JournalPopover + ContextMenu` 的公共外壳，DOM 顺序与类名逐字不变。前置是把各 kind 的 `KIND_*` 表补齐，先在 `.design/cross-kind-consistency.md` 里定哪一层共用；验证六种各自的套件并附六种 × 明暗 × 中英截图（这是唯一必须有截图的整理项）。
 3. **剩余的重复小项**（可选，各自独立 commit）：`convertPage` 第二处带存在性检查的复制（语义与 `copyAsset` 不同，不能直接替换）、`versions.scanPaths` 与 `files.listProjectEntries`（跳过规则不同）、`ThemeTab` / `DocTheme` 的同一个更新 badge、`DocsApp` / `BlockBar` 的 transaction 监听。每项先确认语义相同，再按对应套件验证。
 4. **更大的未拆文件**：`import/svg/convert.ts`、`core/pptxChart.ts`、`core/pptx.ts`、`canvas/Board.tsx`、`panel/LayerTree.tsx` 等需要单独的设计说明（生成/保真或 UI 交互密集），不建议在无明确收益时动。
+
+## 20. 第 9 批（收尾整理）与剩余大件方案
+
+### 第 9 批（已实施）
+
+| Commit | 内容 | 规模 |
+|---|---|---|
+| `refactor(editor): share the design-system update badge` | `panel/theme/DsUpdateBadge.tsx`（16 行）收主题标签与文档主题 `<summary>` 下同一个 `.badge`（`data-ds-updates`、`panel.theme.systemsUpdate`）；两处 DOM 与文案不变 | +16 / −10 |
+| `refactor(editor): share the doc transaction subscription` | `docs/useDocTransaction.ts`（19 行）收工具栏与块工具条相同的 tiptap `transaction` 重渲染监听；各自保留 `force` 状态与 hook/effect 顺序，监听仍每次渲染注册、清理时移除 | +19 / −18 |
+| `refactor(core): share the start-tag edit applier` | `applyTagEdits` 与 `editTag` 同住 `core/tagEdit.ts`，页面转换与 deck→motion 共用；从尾部应用编辑的顺序不变 | +10 / −15 |
+
+验证：typecheck / test / knip / depcheck；`no-circular` 必须保持 **0 error**；e2e `ds`、`doc_theme`、`docs`、`block_bar`、`cross_kind_pages`、`slide_to_motion`。
+
+### 确认后保留的重复（语义不同，不合并）
+
+| 候选 | 结论 |
+|---|---|
+| `convertPage` 第二处带存在性检查的复制 | 与 `copyAsset` 只共享“读文件 + 缺文件”这一步：这里遇到已存在的目标文件是**跳过并记入 `copied`**，没有则写入；缺文件记入 `missing` 字符串数组，而 `copyAsset` 写 `{ code: 'missingAsset', detail }` 笔记并覆盖目标。还有资产路径白名单与 `uploads/` 文件夹分支。抽成一个带 `skipExisting` 和回调的 helper 会把路由的报告契约藏进参数，收益小于风险，**保留原样** |
+| `versions.scanPaths` vs `files.listProjectEntries` | 跳过规则不同：版本跳过 `renders/` 与嵌套子项目，文件面板两者都列出；结果也不同（相对路径列表 vs 带 size/mtime 的条目）。相同的只是 `readdir` 递归骨架，**保留原样** |
+| `RunFeed` / `Transcript` 的插入消息列表 | 与各自 `Entry` 上下文绑定，之前已判断保留；第 1 批只共用了文件 chips |
+
+### 六种类型 App 外壳（方案，不动代码）
+
+现状：`Canvas`、`SlidesApp`、`MotionApp`、`DocsApp`、`DsApp`、`DashApp` 各自在顶层接 `ChatPane` / `TopBar` / 左列表 / 舞台 / 请求栏或 `AskClaude` / `RightPanel` / `JournalPopover` / `ContextMenu`，顺序与条件（`present`、`panelOpen`、`chatOpen`、`loaded`）各写一遍。
+
+| 步 | 内容 | 风险 | 验证 |
+|---|---|---|---|
+| 1 | 只抽“固定覆盖层”`KindOverlays`：`ChatPane`、`RightPanel`、`JournalPopover`、`ContextMenu`，用 `when` 保留每个 kind 的条件；每处 DOM 顺序不变 | 低–中：CSS grid 选择器依赖兄弟顺序 | 六种各自主套件 |
+| 2 | 抽 `KindTopBar` 的公共 props（标题、kind 动作 slot、更多菜单），各 kind 只传自己的动作 | 中：顶层类名与浮动栏定位 | `top_bar` 相关 + 六种 |
+| 3 | 抽 `KindRequest`（请求栏 / `AskClaude` 的公共行），保留各 kind 的 target 与提示 | 中：请求栏 DOM 顺序 | `chat_panel`、`fast`、`follow_up` |
+| 4 | 不再追求统一 grid：文档、设计系统、看板的左列结构本来不同，只共用上面的块 | — | — |
+
+验证必须附六种 × 明暗 × 中英截图（这是唯一需要截图的整理项），并跑六种套件 + `baseline`；回滚按步，单 commit 即回到上一层。
+
+### `packages/import/src/sources/svg/convert.ts`（1454 行）
+
+按转换阶段切，先拆无状态的样式/绘制层：
+
+| 步 | 新模块 | 内容 | 风险 |
+|---|---|---|---|
+| 1 | `sources/svg/style.ts` | `decls`、`selectorMatches`、`styleRules`、`styleOf`、`parseColor` / `withOpacity`（约 180 行） | 低：纯 CSS 匹配与继承 |
+| 2 | `sources/svg/paint.ts` | 渐变 / 图案 / 裁剪 / 蒙版 / 滤镜的 CSS 映射（约 300 行） | 中低：跨元素引用与 `url(#id)` |
+| 3 | `sources/svg/shapes.ts` | 基本形状 / 路径 / 文本 / 图片 → `XElement`（约 450 行） | 中：坐标与 transform 拍平 |
+| 4 | `convert.ts` 只留遍历、预算 `maxElements`、报告 | 编排 | 低 |
+
+验证：`packages/import/test/svg.test.ts`、`pnpm e2e import_board`、`import_here`；对固定 SVG 语料导出前后 `XElement` JSON 逐字比较。回滚：每步单 commit。
+
+### `packages/core/src/pptxChart.ts`（1336 行）
+
+按图表族切，保持纯函数：
+
+| 步 | 新模块 | 内容 | 风险 |
+|---|---|---|---|
+| 1 | `pptxChartFormat.ts` | 数字格式、日期、`autoScale` / `niceStep`（约 180 行） | 低：纯数值 |
+| 2 | `pptxChartDraw.ts` | `Drawing`、角标、坐标轴、标签、趋势线与多项式拟合（约 400 行） | 中：Office 的布局细节 |
+| 3 | `pptxChartClassic.ts` | 柱 / 线 / 面积 / 饼 / 雷达 / 曲面（约 350 行） | 中：保真度 |
+| 4 | `pptxChartCx.ts` | Office 2016 `cx:` 图表族（约 350 行）；`drawChart` 只做分派 | 中 |
+
+验证：core 单测、`pnpm e2e pptx`、`pptx_edit`、`scripts/pptx-fidelity` 的 smoke 输出与截图对比；每一步对同一语料比较 SVG 字符串。回滚：每步单 commit。
+
+### `apps/editor/src/components/canvas/Board.tsx`（788 行）
+
+| 步 | 新模块 | 内容 | 风险 | 验证 |
+|---|---|---|---|---|
+| 1 | `canvas/boardFrames.ts` | 画板注册表、`mountNow` / `pumpBoards` / `requestBoard` / `ensureBoard` / `isBoardLive` / `listenBoard` / `frameReady`（约 120 行） | 中：模块级 Map 与消息时序；只能有一份 | `e2e`、`export_image`、`pointer` |
+| 2 | `canvas/boardExport.ts` | `exportPng`、`snapshotBoard`、`canvasPdfHtml`、`exportCanvasPdf`、`copyPng`、`savePng`、`exportBoard`、`canvasExportItems`、`pickBoard`（约 140 行） | 中低：导出入口与等待 | `export_image`、`export_menu`、`export`、`copy_png`、`canvas_scale` |
+| 3 | `BoardView.tsx` | 组件与手势/消息接线（约 500 行），从 Board 重导出原有公共函数，调用方不变 | 中 | `e2e`、`element_move`、`fast`、`slides`、`motion` |
+
+### `apps/editor/src/components/panel/layers/LayerTree.tsx`（770 行）
+
+| 步 | 新模块 | 内容 | 风险 | 验证 |
+|---|---|---|---|---|
+| 1 | `layers/treeState.ts` | `roleName` / `itemName`、`useTreeState`（展开、跟随选择、滚动）（约 350 行） | 中：选择同步与展开状态 | `layers`、`e2e`、`multi_select` |
+| 2 | `layers/rows.tsx` | `Switch` / `LayerRow` / `ElementRows` / `BoardRow`（约 300 行） | 中：拖拽重排与 ticked 行 | `layers`、`element_move`、`slides`、`motion` |
+| 3 | `LayerTree.tsx` 只留 `CanvasLayers` / `ElementLayers` / `LayerTree` 与导出 | 编排 | 低 | 全量上述 + 六种截图回归 |
+
+### 整体剩余与下一阶段
+
+- 大文件：`import/svg/convert.ts`、`core/pptxChart.ts`、`canvas/Board.tsx`、`panel/layers/LayerTree.tsx`（本 § 有方案）；`core/pptx.ts`、`export/pptxDom.ts`、`server/commands.ts`、`core/motion.ts` 等仍待单独设计。
+- 六种 App 外壳：分四步，只有覆盖层那步算低风险；需要截图矩阵。
+- 有意不做：i18n key / CSS 选择器合并（另有线程）、`GitState` 双层类型、`nowIso` 薄封装、e2e 特殊启动块、生成 / 半生成文件。
+- 当前循环依赖为 **0 error**（`no-circular` 已改为 error）；任何进一步拆分都必须保持 0。
