@@ -128,10 +128,12 @@ async def main():
                         await pg.keyboard.press('?')
                         check(f'{name}: the shortcuts dialog is open', await pg.locator('.shortcutsdlg').count() == 1)
                     await pg.wait_for_timeout(500)
-                # a web font loads after the page: wait for it, so a slow and a fast run measure the same text
+                # a web font loads after the page: wait for it, so a slow and a fast run measure the same text.
+                # Then a short settle for layout that follows the font (the request bar's input grows with it).
                 for frame in [pg, *pg.frames]:
                     try: await frame.evaluate('document.fonts.ready')
                     except Exception: pass
+                await pg.wait_for_timeout(400)
                 shot = await pg.screenshot()
                 open(os.path.join(OUT, name), 'wb').write(shot)
                 if RECORD: open(os.path.join(NEW, name), 'wb').write(shot)
