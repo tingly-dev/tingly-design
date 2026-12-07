@@ -28,67 +28,10 @@ import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
 import { installedFaces, useInstalled } from '../ds/ds';
 import { applyFrameMessage } from '../frameMessage';
 import { boardImports, EDGES, esc, exportTargets, MAX_SIDE, MIN_SIDE, snap, type Corner, type Edge } from './boardRead';
+import { ensureBoard, frameReady, isBoardLive, listenBoard, markReady, requestBoard, unmarkReady } from './boardFrames';
 
-/** Frames whose runtime has said it is ready, so a picture asked of them gets an answer. */
-const readyFrames = new Set<string>();
 const exports = new Map<string, (r: { dataUrl?: string; error?: string }) => void>();
 const snapshots = new Map<string, (r: { html?: string; size?: [number, number]; error?: string }) => void>();
-
-// An artboard's iframe is created a few at a time instead of all in one commit: a large canvas
-// (hundreds of artboards) otherwise blocks the main thread for about a second while React mounts
-// every frame, and the first screen waits behind it (`.design/performance.md`). A board that has
-// mounted stays mounted, so panning back to it shows its content at once.
-const MOUNT_BATCH = 4;
-const boardLive = new Set<string>();
-const boardWaiting = new Set<string>();
-const boardListeners = new Map<string, Set<() => void>>();
-let boardPump = false;
-
-function mountNow(file: string): void {
-  if (boardLive.has(file)) return;
-  boardLive.add(file);
-  boardWaiting.delete(file);
-  for (const fn of [...(boardListeners.get(file) ?? [])]) fn();
-}
-
-function pumpBoards(): void {
-  boardPump = false;
-  for (const file of [...boardWaiting].slice(0, MOUNT_BATCH)) mountNow(file);
-  if (boardWaiting.size) {
-    boardPump = true;
-    setTimeout(pumpBoards, 0);
-  }
-}
-
-function requestBoard(file: string): void {
-  if (boardLive.has(file) || boardWaiting.has(file)) return;
-  boardWaiting.add(file);
-  if (!boardPump) {
-    boardPump = true;
-    setTimeout(pumpBoards, 0);
-  }
-}
-
-/** Mount a board's iframe now (an export needs it whether or not it is on screen). */
-function ensureBoard(file: string): void {
-  boardLive.add(file);
-  boardWaiting.delete(file);
-  for (const fn of [...(boardListeners.get(file) ?? [])]) fn();
-}
-
-function isBoardLive(file: string): boolean {
-  return boardLive.has(file);
-}
-
-function listenBoard(file: string, fn: () => void): () => void {
-  let set = boardListeners.get(file);
-  if (!set) boardListeners.set(file, (set = new Set()));
-  set.add(fn);
-  return () => {
-    set!.delete(fn);
-    if (!set!.size && boardListeners.get(file) === set) boardListeners.delete(file);
-  };
-}
 
 export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
   ensureBoard(file);
@@ -103,11 +46,6 @@ export async function exportPng(file: string, scale = 2, tid?: number): Promise<
     });
     post(file, { dc: 'export', id, scale, tid });
   });
-}
-
-/** Waits until the artboard's frame has said it is ready (`pickBoard` does the same), so a message to it is heard. */
-async function frameReady(file: string): Promise<void> {
-  for (const until = Date.now() + 20_000; !readyFrames.has(file) && Date.now() < until; ) await new Promise((ok) => setTimeout(ok, 50));
 }
 
 /** An artboard as it is drawn now: a standalone page and its size. */
@@ -244,7 +182,7 @@ export async function pickBoard(what: string): Promise<boolean> {
   focusBoard(file);
   ensureBoard(file);
   useStore.setState({ selection: { kind: 'board', file } });
-  for (const until = Date.now() + 20_000; !readyFrames.has(file) && Date.now() < until; ) await new Promise((ok) => setTimeout(ok, 50));
+  await frameReady(file);
   return true;
 }
 
@@ -310,7 +248,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
     const el = frame.current;
     if (el) frames.set(file, el);
     return () => {
-      if (frames.get(file) === el) frames.delete(file), readyFrames.delete(file);
+      if (frames.get(file) === el) frames.delete(file), unmarkReady(file);
       useStore.setState((st) => (st.moveDrag?.from === file ? { moveDrag: null } : {}));
     };
   }, [file, live]);
@@ -324,7 +262,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
       const s = useStore.getState();
       switch (m.dc) {
         case 'ready':
-          readyFrames.add(file);
+          markReady(file);
           setReady(true);
           break;
         case 'select': {
