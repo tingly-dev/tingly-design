@@ -428,7 +428,7 @@ export function SourcesPanel() {
               return (
                 <li key={d.id}>
                   <button
-                    className="srow"
+                    className="srcrow"
                     data-source={d.id}
                     onClick={() => useDash.setState({ open: d.id, pick: null })}
                     onMouseEnter={() => postFrame({ dc: 'dash-spot', ids: [d.id] })}
@@ -455,7 +455,7 @@ export function SourcesPanel() {
               <ul className="slist">
                 {calcs.map((c) => (
                   <li key={c.id}>
-                    <button className="srow" data-source={c.id} onClick={() => useDash.setState({ open: c.id, pick: null })} onMouseEnter={() => postFrame({ dc: 'dash-spot', ids: [c.id] })} onMouseLeave={() => postFrame({ dc: 'dash-spot', ids: [] })}>
+                    <button className="srcrow" data-source={c.id} onClick={() => useDash.setState({ open: c.id, pick: null })} onMouseEnter={() => postFrame({ dc: 'dash-spot', ids: [c.id] })} onMouseLeave={() => postFrame({ dc: 'dash-spot', ids: [] })}>
                       <Dot s={derived[c.id]} />
                       <span className="sname">{c.title || c.id}</span>
                       <span className="meta">{t('dash.sources.computedFrom', { list: c.inputs.join(t('dash.listSep')) })}</span>
