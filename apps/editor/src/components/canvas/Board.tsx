@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, parsed, toast, useStore } from '../../store';
 import { edit, editElement, retypeText } from '../../editEngine';
-import { currentView, flushView, focusBoard, gotoBoard, onPage } from './view';
+import { currentView, flushView, focusBoard, gotoBoard } from './view';
 import { insertHtml } from '../../insert';
 import { scaleBoard, scaleSelection, updateBoard } from '../../actions';
 import { boardAt, landOnBoard } from '../../canvasMove';
@@ -27,13 +27,7 @@ import { copyImage, dataUrlBlob, saveImage } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
 import { installedFaces, useInstalled } from '../ds/ds';
 import { applyFrameMessage } from '../frameMessage';
-
-const EMPTY: Record<string, string> = {};
-const SNAP = 8;
-/** What an artboard may be stretched to (a side, in px). */
-const MIN_SIDE = 40;
-const MAX_SIDE = 8000;
-const snap = (v: number) => Math.round(v / SNAP) * SNAP;
+import { boardImports, EDGES, esc, exportTargets, MAX_SIDE, MIN_SIDE, snap, type Corner, type Edge } from './boardRead';
 
 /** Frames whose runtime has said it is ready, so a picture asked of them gets an answer. */
 const readyFrames = new Set<string>();
@@ -132,8 +126,6 @@ async function snapshotBoard(file: string): Promise<{ html: string; size: [numbe
   });
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-
 /**
  * Every artboard of the page as one PDF page of its own size, in page order. Each is a frame that holds
  * the artboard exactly as it is drawn (its styles stay its own), so text stays text and shapes stay
@@ -213,10 +205,7 @@ export async function exportBoard(file: string, kind: 'png1' | 'png2' | 'source'
  */
 export function canvasExportItems(direct: boolean | null = null): ExportItem[] {
   const s = useStore.getState();
-  const c = canvasOf(s);
-  const onThisPage = c.order.filter((f) => c.boards[f] && onPage(c, c.boards[f].page, s.page) && !c.boards[f].hidden);
-  const sel = s.selection;
-  const one = sel && (sel.kind === 'board' || sel.kind === 'el') && c.boards[sel.file] ? sel.file : onThisPage.length === 1 ? onThisPage[0] : null;
+  const { onThisPage, one } = exportTargets(canvasOf(s), s.page, s.selection);
   const items: ExportItem[] = [];
   if (onThisPage.length)
     items.push({ id: 'pdf', label: tr('common.transfer.label.pdf'), hint: pdfHint(tr('common.transfer.hint.boardsPdf'), direct), icon: <FilePdf />, run: () => exportCanvasPdf(onThisPage) });
@@ -259,11 +248,6 @@ export async function pickBoard(what: string): Promise<boolean> {
   return true;
 }
 
-/** After a move the element's tid changes; find it again by its own source text. */
-type Corner = 'nw' | 'ne' | 'sw' | 'se';
-type Edge = 'n' | 'e' | 's' | 'w';
-const EDGES: Edge[] = ['n', 'e', 's', 'w'];
-
 export const BoardView = memo(function BoardView({ file, entry }: { file: string; entry: BoardEntry }) {
   const { t } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -298,14 +282,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const reviewing = useStore((s) => s.pane === 'review');
   const pins = usePins(file);
   const pointers = useRuntimePointers(file);
-  const imports = useStore(
-    useShallow((s) => {
-      if (!source?.includes('<dc-import')) return EMPTY;
-      const out: Record<string, string> = {};
-      for (const f of Object.keys(s.files)) if (f.endsWith('.dc.html')) out[f] = display(s, f) ?? '';
-      return out;
-    }),
-  );
+  const imports = useStore(useShallow((s) => boardImports(s, source)));
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
 
   // join the queue that mounts the page's iframes a few at a time; ask for it once the board is in
