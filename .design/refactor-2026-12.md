@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施；`LayerTree` 四步全部完成（770 → 25 行入口 + names / rows / treeState / treeDrag / containers）；`Board.tsx` 四步方案已列，第 1 步（纯读取 `boardRead.ts`，788 → 765 行）与第 2 步（iframe 注册 / 就绪 / 挂载队列 `boardFrames.ts`，765 → 703 行）与第 3 步（导出 / 快照 `boardExport.tsx`，703 → 545 行）与第 4 步（组件体 `boardView.tsx`，`Board.tsx` 最终 9 行入口）已实施，四步合计 856 行（+8.6%）；剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**阶段完成；第 1–8 批与收尾整理已实施；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）；`DocEditor.tsx` 874 → 394 行，`sandbox/runtime.tsx` 1819 → 1454 行（types / geometry / overlay / text / export，messages 评估后暂缓）；低风险清单做完，完整总结与中风险建议见 §19；第 9 批（共享更新 badge、文档 transaction 监听、`applyTagEdits`）已实施；`LayerTree` 四步全部完成（770 → 25 行入口 + names / rows / treeState / treeDrag / containers）；`Board.tsx` 四步方案已列，第 1 步（纯读取 `boardRead.ts`，788 → 765 行）与第 2 步（iframe 注册 / 就绪 / 挂载队列 `boardFrames.ts`，765 → 703 行）与第 3 步（导出 / 快照 `boardExport.tsx`，703 → 545 行）与第 4 步（组件体 `boardView.tsx`，`Board.tsx` 最终 9 行入口）已实施，四步合计 856 行（+8.6%）；六种 App 外壳第 1–2 步（覆盖层、`KindTopBar`）已实施；剩余大件方案见 §20**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -596,13 +596,17 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | 步 | 内容 | 风险 | 验证 | 预计 diff |
 |---|---|---|---|---|
 | **1（已实施）** | 只抽“固定覆盖层”`KindOverlays.tsx`：`KindChat` / `KindPanel` / `KindContext` / `KindJournal` 四个无 DOM 包装，`when` 保留每个 kind 的条件；六个 shell 在**原位置**调用，DOM 顺序、类名、过渡、z-index、减少动效行为不变 | 低–中：CSS grid 选择器依赖兄弟顺序；包装组件不产生 DOM | 六种各自核心套件 `e2e` + 六种 × 明暗 × 英文截图 | +20 / −8（六壳合计 +0% 量级） |
-| 2 | 抽 `KindTopBar` 的公共 props（标题、kind 动作 slot、更多菜单），各 kind 只传自己的动作 | 中：顶层类名与浮动栏定位 | `top_bar` 相关 + 六种 | 约 +60 / −70 |
+| **2（已实施）** | `TopBar.tsx` 增 `KindTopBar`：`title` 改为数据 `{value, label, hint, onRename}`，kind 动作仍走 `children`；搜索 / 面板切换 / 同步 / “更多”菜单仍由 `TopBar` 画 | 中：顶层类名与浮动栏定位；`TopBar` 的 DOM 与按钮顺序未动 | 六种核心 e2e + 六种 × 明暗 × 英文截图 | +21 / −18（六壳合计 −18，净 +3，<1%） |
 | 3 | 抽 `KindRequest`（请求栏 / `AskClaude` 的公共行），保留各 kind 的 target 与提示 | 中：请求栏 DOM 顺序 | `chat_panel`、`fast`、`follow_up` | 约 +50 / −50 |
 | 4 | 不再追求统一 grid：文档、设计系统、看板的左列结构本来不同，只共用上面的块 | — | — | 0 |
 
 每一步都按六壳总行数检查：任何一步使六壳合计增长超过 10% 就停，不合入。验证必须附六种 × 明暗 × 中英截图（这是唯一需要截图的整理项），并跑六种套件 + `baseline`；回滚按步，单 commit 即回到上一层。
 
 **第 1 步已实施**：`KindOverlays.tsx` 收 `KindChat` / `KindPanel` / `KindContext` / `KindJournal`，各自渲染原来的 `ChatPane` / `RightPanel` / `ContextMenu` / `JournalPopover`，`when` 为假时返回 `null`（原先 `{cond && <X/>}` 的效果相同）；`App.tsx`、`SlidesApp`、`MotionApp`、`DocsApp`、`DsApp`、`DashApp` 在原 JSX 位置替换，顺序与条件逐字保留，JSX 层不新增 DOM。
+
+**第 2 步已实施**：`KindTopBar` 把标题收成数据（`value` / `label` / `hint` / `onRename`，内部仍渲染同一个 `ProjectTitle`），kind 自己的动作继续作为 `children`；`TopBar` 本身的位置、类名、搜索 / 面板 / 同步 / “更多”按钮顺序与 aria 均未改。六个入口（`CanvasTopBar`、`SlidesTopBar`、`MotionApp`、`DsApp`、`DocsApp`、`DashApp`）改用 `KindTopBar`，文档与看板各自的本地 `Title` 函数随之删除。六壳合计 1856 → 1838 行，`TopBar.tsx` +21，净 +3。
+
+验证：typecheck / test / knip / depcheck 通过（518 模块，0 违规，`no-circular` 0 error）；六种核心 e2e 全绿（`e2e` 47、`docs` 65、`slides` 25、`motion` 72、`ds` 41、`dash` 34）；六种 × 明暗 × 英文截图在 `origin/main` 与本分支各录一次，12 对全部 **0 像素差异**。
 
 ### `packages/import/src/sources/svg/convert.ts`（1454 行）
 

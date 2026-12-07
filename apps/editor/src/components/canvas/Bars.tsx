@@ -29,7 +29,7 @@ import { FileMenu } from '../FileMenu';
 import { canvasExportItems } from './Board';
 import { useDirectPdf } from '../../pdfExport';
 import { canvasImport } from './canvasImport';
-import { TopBar, ProjectTitle, BarButton } from '../TopBar';
+import { KindTopBar, BarButton } from '../TopBar';
 
 const SHAPES: { tool: 'rect' | 'oval' | 'arrow' | 'line'; keys: string; icon: React.ReactElement }[] = [
   { tool: 'rect', keys: 'R', icon: <Rect /> },
@@ -129,8 +129,8 @@ export function CanvasTopBar() {
   const mode = useStore((s) => s.mode);
   const direct = useDirectPdf();
   return (
-    <TopBar
-      title={<ProjectTitle value={canvas.title} label={t('panel.canvas.nameLabel')} hint={t('common.topbar.rename')} onRename={(v) => editCanvas((c) => (c.title = v), `title → ${v}`)} />}
+    <KindTopBar
+      title={{ value: canvas.title, label: t('panel.canvas.nameLabel'), hint: t('common.topbar.rename'), onRename: (v) => editCanvas((c) => (c.title = v), `title → ${v}`) }}
     >
       <BarButton
         icon={<Play />}
@@ -143,7 +143,7 @@ export function CanvasTopBar() {
         }}
       />
       <FileMenu claudeDesign target={canvasImport} label={t('app.importTarget')} items={() => canvasExportItems(direct)} />
-    </TopBar>
+    </KindTopBar>
   );
 }
 

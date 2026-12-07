@@ -6,7 +6,7 @@ import { useDeck } from '../../store';
 import { editDeck } from '../../editEngine';
 import { INSERTS, insertOnSlide, uploadImage, slidesImport } from './slides';
 import { Menu, MenuItem } from '../Menu';
-import { TopBar, ProjectTitle, BarButton } from '../TopBar';
+import { KindTopBar, BarButton } from '../TopBar';
 import { Caret, Film, Picture, Presentation, Shapes, TextT } from '../icons';
 import { slidesExportItems } from './exportDeck';
 import { FileMenu } from '../FileMenu';
@@ -92,15 +92,13 @@ export function SlidesTopBar() {
     return { x: r?.right ?? 0, y: (r?.bottom ?? 0) + 8, align: 'right' as const };
   };
   const bar = (
-    <TopBar
-      title={
-        <ProjectTitle
-          value={deck.title}
-          label={t('slides.toolbar.deckName')}
-          hint={t('slides.toolbar.renameHint')}
-          onRename={(v) => editDeck((d) => (d.title = v), t('slides.journal.title', { title: v }))}
-        />
-      }
+    <KindTopBar
+      title={{
+        value: deck.title,
+        label: t('slides.toolbar.deckName'),
+        hint: t('slides.toolbar.renameHint'),
+        onRename: (v) => editDeck((d) => (d.title = v), t('slides.journal.title', { title: v })),
+      }}
     >
       <BarButton btnRef={playBtn} icon={<Presentation />} label={t('slides.toolbar.present')} menu on={menu === 'play'} onClick={() => setMenu('play')} />
       <BarButton icon={<Film />} label={t('slides.convert.button')} title={t('slides.convert.buttonHint')} onClick={() => setConverting(true)} data-convert-motion="" />
@@ -115,7 +113,7 @@ export function SlidesTopBar() {
           <MenuItem label={t('slides.toolbar.presentPresenter')} onSelect={() => (setMenu(null), startPresenter(null))} />
         </Menu>
       )}
-    </TopBar>
+    </KindTopBar>
   );
   // the dialog is drawn on the body, so it goes beside the bar rather than inside it
   return (

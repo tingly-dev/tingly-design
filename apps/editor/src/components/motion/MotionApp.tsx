@@ -6,7 +6,7 @@ import { editMotion, motionImport, motionLocator, setSpeed } from './motion';
 import { notesOf } from '../slides/slides';
 import { FileMenu } from '../FileMenu';
 import { VideoExportDialog, type ScenePick } from './VideoExportDialog';
-import { TopBar, BarButton, ProjectTitle } from '../TopBar';
+import { KindTopBar, BarButton } from '../TopBar';
 import { display, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
 import { ExpandPanel } from '../ContentForm';
@@ -255,15 +255,13 @@ export function MotionApp() {
   return (
     <div className={`app dash motion${panelOpen ? ' with-panel' : ''}${chatOpen ? ' with-chat' : ''}`}>
       <KindChat when={chatOpen} />
-      <TopBar
-        title={
-          <ProjectTitle
-            value={motion.title}
-            label={t('motion.motionProps.nameLabel')}
-            hint={t('common.topbar.rename')}
-            onRename={(v) => editMotion((r) => (r.title = v), t('motion.journal.title', { title: v }))}
-          />
-        }
+      <KindTopBar
+        title={{
+          value: motion.title,
+          label: t('motion.motionProps.nameLabel'),
+          hint: t('common.topbar.rename'),
+          onRename: (v) => editMotion((r) => (r.title = v), t('motion.journal.title', { title: v })),
+        }}
       >
         {formats.length > 1 && (
           <div className="mseg" role="radiogroup" aria-label={t('motion.bar.formats')}>
@@ -317,7 +315,7 @@ export function MotionApp() {
             { id: 'copy-png', label: t('common.transfer.label.copyPng'), hint: t('common.transfer.hint.motionFrame'), icon: <CopyPicture />, disabled: !info, run: copyFrame },
           ]}
         />
-      </TopBar>
+      </KindTopBar>
       <main className="mmain">
         <div ref={stageRef} className="mstage" onPointerDown={(e) => e.target === e.currentTarget && useStore.setState({ selection: null })}>
           {!motion.order.length && <div className="lhint">{t('motion.stage.noScenes')}</div>}

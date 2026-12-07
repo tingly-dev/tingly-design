@@ -48,7 +48,7 @@ import { t as tNow } from '../../i18n';
 import { copyDocMarkdown, saveDocMarkdown } from './markdownExport';
 import { saveDocWord } from './wordExport';
 import { pdfHint, printWindow, savePdf, useDirectPdf } from '../../pdfExport';
-import { TopBar, ProjectTitle, BarButton } from '../TopBar';
+import { KindTopBar, BarButton } from '../TopBar';
 import { VersionsIcon } from '../icons';
 import { useTranslation } from 'react-i18next';
 import { download } from '../../local';
@@ -350,12 +350,6 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
   ];
 }
 
-function Title() {
-  const { t } = useTranslation();
-  const d = useDocIndex();
-  return <ProjectTitle value={d.title} label={t('docs.title.label')} hint={t('docs.title.renameHint')} onRename={(v) => editDoc((x) => (x.title = v), 'doc renamed')} />;
-}
-
 export function DocsApp() {
   const { t } = useTranslation();
   const d = useDocIndex();
@@ -419,7 +413,7 @@ export function DocsApp() {
   return (
     <div className={`app docs${rail ? ' with-rail' : ''}${chat ? ' with-chat' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
       <KindChat when={chat} />
-      <TopBar title={<Title />}>
+      <KindTopBar title={{ value: d.title, label: t('docs.title.label'), hint: t('docs.title.renameHint'), onRename: (v) => editDoc((x) => (x.title = v), 'doc renamed') }}>
         <span className="hint">{t('docs.app.words', { count: words })}</span>
         <div className="popwrap">
           <BarButton icon={<Palette />} label={t('docs.theme.title')} title={t('docs.theme.hint')} on={pop === 'theme' || !!worn} data-theme-button="" onClick={() => setPop(pop === 'theme' ? null : 'theme')} />
@@ -432,7 +426,7 @@ export function DocsApp() {
           </div>
         )}
         <FileMenu target={docsImport} label={t('docs.app.importLabel')} items={docsExportItems(d, tab, direct)} />
-      </TopBar>
+      </KindTopBar>
       <WechatPreview />
       <aside className="doctabs" aria-label={t('docs.app.tabs')}>
         <SideResizer id="doctabs" edge="end" name={t('docs.app.tabs')} />
