@@ -1,6 +1,6 @@
 # 2026-12 重构月：重复与散落盘点、分批计划
 
-状态：**方案；第 1–7 批已实施；第 8 批的写组与 `create.ts` 已实施；`store.ts` 只剩文件列表与删除；读组与资产组已拆（第 1–2 刀），第 3 刀待拆**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
+状态：**方案；第 1–7 批已实施；第 8 批全部完成；`server/store.ts` 已是 11 行门面（paths / state / refs / samples / dsAssets / write / create / files）**。范围是仓库内的整理；产品行为、公开 API、文件格式、DOM 结构 / 类名 / 文案都不变。每批 1–3 个自包含 commit，可单独回滚。
 
 ## 1. 规则
 
@@ -427,6 +427,8 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 **已实施：第 1 刀（读组）**（`refactor(server): move project reads into store/files`）。`readProject` / `readFolder` / `mapLimit` 移到 `store/files.ts`（46 行）；`store.ts` 115 → 79 行，re-export，调用方零改动。验证：typecheck / test / knip / depcheck 通过；`no-circular` 仍 64 条 / 0 error（476 模块，无新环）；e2e `files` 13/13、`archive` 28/28、`git` 43/43、`versions` 61/61、`export_image` 9/9。第 2、3 刀未动。
 
 **已实施：第 2 刀（资产组）**（`refactor(server): move asset reads and writes into store/files`）。`writeAsset` / `readAsset` / `readEntry` 移到 `store/files.ts`；`store.ts` 79 → 54 行，re-export，调用方零改动。验证：typecheck / test / knip / depcheck 通过；`no-circular` 仍 64 条 / 0 error（476 模块，无新环）；e2e `files` 13/13、`archive` 28/28、`git` 43/43、`versions` 61/61、`export_image` 9/9、`image_crop` 15/15、`image_gen` 26/26。第 3 刀未动。
+
+**已实施：第 3 刀（列表/删除）**（`refactor(server): move the file list and removal into store/files`）。`listProjectEntries` / `removeFile` 移到 `store/files.ts`；`removeFile` 仍用 `state.ts` 的 `ownWrites` / `notifyProjectWritten`，无新状态。`store.ts` 54 → **11 行**，只剩 re-export。验证：typecheck / test / knip / depcheck 通过；`no-circular` **64 条 / 0 error**（476 模块，无新环）；e2e `files` 13/13、`archive` 28/28、`git` 43/43、`versions` 61/61、`folders` 58/58、`chat_panel` 89/89。三刀完成。
 
 - **回滚**：每刀单 commit，`git revert` 即回到上一刀；任何一步 `no-circular` 新增环立即回滚。
 - 三刀后 `store.ts` 只剩 re-export；`store.ts` 文件本身保留（调用方都从 `./store` 导入）。
