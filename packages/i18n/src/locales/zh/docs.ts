@@ -9,7 +9,6 @@ export default {
     offline: '连不上服务端',
     words_other: '{{count}} 字',
     importLabel: '文档',
-    comments: '评论',
     journal: '记录',
     tabs: '标签页',
     addTab: '＋ 标签页',
@@ -30,7 +29,6 @@ export default {
   },
   deleted: {
     button: '已删除的标签页',
-    menu: '已删除的标签页',
     hint: '删除于 {{at}}。恢复时会连同文本一起放回。',
     restored: '已恢复 {{name}}',
   },

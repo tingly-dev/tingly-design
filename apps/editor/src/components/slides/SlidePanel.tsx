@@ -68,7 +68,7 @@ export function SlideProps({ file }: { file: string }) {
               label={t('slides.slideProps.transitionLabel')}
             />
           </Row>
-          <Row label={t('slides.slideProps.present')}>
+          <Row label={t('slides.toolbar.present')}>
             <label className="chk">
               <input type="checkbox" checked={isHidden(id)} onChange={() => toggleHidden(id)} /> {t('slides.slideProps.skip')}
             </label>
@@ -219,7 +219,7 @@ export function DeckProps() {
         <Field
           value={deck.title}
           numeric={false}
-          label={t('slides.deckProps.nameLabel')}
+          label={t('slides.toolbar.deckName')}
           onCommit={(v) => v.trim() && editDeck((d) => (d.title = v.trim()), t('slides.journal.title', { title: v.trim() }))}
         />
       </Row>

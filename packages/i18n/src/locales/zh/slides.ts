@@ -149,7 +149,6 @@ export default {
     padding: '边距',
     transition: '切换',
     transitionLabel: '离开这一页时的切换效果',
-    present: '放映',
     skip: '放映时跳过',
     check: '格式检查',
     valid: '这一页符合幻灯片格式。',
@@ -159,7 +158,6 @@ export default {
     hint: '点击幻灯片上的元素来编辑，双击文字直接改。',
     heading: '这套幻灯片',
     name: '名称',
-    nameLabel: '幻灯片名称',
     fonts: '字体',
     noFonts: '还没有声明字体；幻灯片用系统字体。',
     fontPlaceholder: 'Google Fonts 字体名，如 Noto Serif SC',
@@ -231,7 +229,6 @@ export default {
     empty: '没有幻灯片。点左下角“新建幻灯片”。',
   },
   present: {
-    label: '放映',
     nothing: '没有可以放映的幻灯片。',
     notes: '演讲者备注',
     notesHead: '演讲者备注 · {{n}} / {{total}}',
@@ -255,7 +252,7 @@ export default {
     timerReset: '重置',
     pageCount: '页码',
     current: '当前页',
-    nextSlide: '下一页',
+
     endOfDeck: '已经是最后一页',
     black: '黑屏',
   },

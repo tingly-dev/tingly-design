@@ -270,7 +270,6 @@ export default {
   trash: {
     menu: '移到回收站',
     moved: '已把“{{title}}”移到回收站',
-    open: '最近删除',
     title: '最近删除',
     hint: '删除的项目连同它的历史都留在这里，直到你彻底删除。',
     empty: '没有删除过的项目。',

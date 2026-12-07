@@ -148,7 +148,6 @@ export default {
     padding: 'Padding',
     transition: 'Transition',
     transitionLabel: 'Transition when leaving this slide',
-    present: 'Present',
     skip: 'Skip when presenting',
     check: 'Format check',
     valid: 'This slide fits the slide format.',
@@ -158,7 +157,6 @@ export default {
     hint: 'Click an element on the slide to edit it; double-click text to change it.',
     heading: 'This deck',
     name: 'Name',
-    nameLabel: 'Deck name',
     fonts: 'Fonts',
     noFonts: 'No fonts declared; the slides use system fonts.',
     fontPlaceholder: 'Google Fonts name, e.g. Noto Serif SC',
@@ -233,7 +231,6 @@ export default {
     empty: 'No slides. Click “New slide” at the bottom left.',
   },
   present: {
-    label: 'Present',
     nothing: 'There are no slides to present.',
     notes: 'Speaker notes',
     notesHead: 'Speaker notes · {{n}} / {{total}}',
@@ -257,7 +254,7 @@ export default {
     timerReset: 'Reset',
     pageCount: 'Slide number',
     current: 'Current slide',
-    nextSlide: 'Next slide',
+
     endOfDeck: 'End of the deck',
     black: 'Black',
   },

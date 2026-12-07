@@ -141,7 +141,6 @@ export default {
     failed: '{{who}} 没能完成',
   },
   context: {
-    new: '新对话',
     continues: '接着：{{prompt}}',
     continuesHint: 'Claude Code 记得你上一条请求和它做了什么。点击改为开新对话。',
     newHint: 'Claude Code 从头开始，只看得到这个文件夹和最近的改动。点击接着上一次对话。',
@@ -150,7 +149,6 @@ export default {
     fastHint: '快速 AI 只看得到这个文件和最近的改动，不记得之前的请求。',
   },
   history: {
-    button: '之前的请求',
     title: '之前的请求',
     empty: '你发出的请求会列在这里。',
     fast: '快速 AI',

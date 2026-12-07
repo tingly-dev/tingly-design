@@ -7,7 +7,6 @@ export default {
     words_one: '{{count}} word',
     words_other: '{{count}} words',
     importLabel: 'Doc',
-    comments: 'Comments',
     journal: 'History',
     tabs: 'Tabs',
     addTab: '+ Tab',
@@ -28,7 +27,6 @@ export default {
   },
   deleted: {
     button: 'Deleted tabs',
-    menu: 'Deleted tabs',
     hint: 'Deleted {{at}}. Restoring puts it back with its text.',
     restored: 'Restored {{name}}',
   },

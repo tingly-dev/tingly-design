@@ -278,7 +278,6 @@ export default {
   trash: {
     menu: 'Move to trash',
     moved: 'Moved “{{title}}” to the trash',
-    open: 'Recently deleted',
     title: 'Recently deleted',
     hint: 'A deleted project stays here with its history until you delete it forever.',
     empty: 'Nothing has been deleted.',

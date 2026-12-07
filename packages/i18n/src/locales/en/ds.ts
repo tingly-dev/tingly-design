@@ -137,7 +137,6 @@ export default {
     fontSample: 'Aa',
     download: 'Download',
     downloadName: 'Download {{name}}',
-    deleteName: 'Delete {{name}}',
     confirmDelete: 'Delete {{path}}?',
     title: 'Assets',
     hint: 'Logos, icons, images and fonts. Drag files here, or upload by group.',

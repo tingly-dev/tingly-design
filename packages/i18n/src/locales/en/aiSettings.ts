@@ -1,5 +1,4 @@
 export default {
-  menu: 'AI model settings',
   title: 'AI model settings',
   suggested: 'suggested',
   custom: 'Other address',

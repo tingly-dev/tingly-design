@@ -98,7 +98,6 @@ export default {
     fontSample: 'Aa 字',
     download: '下载',
     downloadName: '下载 {{name}}',
-    deleteName: '删除 {{name}}',
     confirmDelete: '删除 {{path}}？',
     title: '资源',
     hint: '标志、图标、图片和字体。拖文件到这里，或按组上传。',

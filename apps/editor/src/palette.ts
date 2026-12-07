@@ -32,7 +32,7 @@ const PANE_KEY = {
   review: 'review.pane.label',
   sources: 'dash.sources.label',
   code: 'dash.bar.code',
-  comments: 'docs.app.comments',
+  comments: 'docs.comments.title',
 } as const satisfies Record<PaneId, string>;
 
 export interface CommandContext {

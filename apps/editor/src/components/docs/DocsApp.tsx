@@ -133,7 +133,7 @@ function RestoreDeleted() {
         {t('docs.deleted.button')}
       </button>
       {at && (
-        <Menu x={at.x} y={at.y} label={t('docs.deleted.menu')} onClose={close}>
+        <Menu x={at.x} y={at.y} label={t('docs.deleted.button')} onClose={close}>
           {gone.map((r) => (
             <MenuItem
               key={r.id}

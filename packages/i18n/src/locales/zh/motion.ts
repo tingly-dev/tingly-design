@@ -179,7 +179,6 @@ export default {
     heading: '这段动效',
     name: '名称',
     nameLabel: '动效名称',
-    fps: '帧率',
     speed: '速度',
     speedHint: '整个作品播多快，{{min}}× 到 {{max}}×。保存在项目里；2 就是全部快一倍。',
     formats: '尺寸',

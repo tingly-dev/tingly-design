@@ -62,8 +62,8 @@ export function BarTools() {
       <button
         className={`ib sm${open ? ' on' : ''}`}
         aria-pressed={open}
-        aria-label={t('prompt.history.button')}
-        title={t('prompt.history.button')}
+        aria-label={t('prompt.history.title')}
+        title={t('prompt.history.title')}
         disabled={!count}
         onClick={() => useStore.setState({ historyOpen: !open })}
       >
@@ -133,7 +133,7 @@ export function ContextChip({ target }: { target: 'ai' | 'claude' }) {
         {t('prompt.context.fast')}
       </span>
     );
-  if (!last) return <span className="ctx-chip" title={t('prompt.context.newOnly')}>{t('prompt.context.new')}</span>;
+  if (!last) return <span className="ctx-chip" title={t('prompt.context.newOnly')}>{t('prompt.chat.newConversation')}</span>;
   const continues = !fresh;
   return (
     <button
@@ -142,7 +142,7 @@ export function ContextChip({ target }: { target: 'ai' | 'claude' }) {
       title={continues ? t('prompt.context.continuesHint') : t('prompt.context.newHint')}
       onClick={() => useStore.setState({ freshNext: continues })}
     >
-      {continues ? t('prompt.context.continues', { prompt: last.prompt.replace(/\s+/g, ' ').slice(0, 24) }) : t('prompt.context.new')}
+      {continues ? t('prompt.context.continues', { prompt: last.prompt.replace(/\s+/g, ' ').slice(0, 24) }) : t('prompt.chat.newConversation')}
     </button>
   );
 }

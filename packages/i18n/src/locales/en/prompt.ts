@@ -145,7 +145,6 @@ export default {
     failed: '{{who}} couldn\'t finish',
   },
   context: {
-    new: 'New conversation',
     continues: 'Continues: {{prompt}}',
     continuesHint: 'Claude Code remembers your last request and what it did. Click to start a new conversation instead.',
     newHint: 'Claude Code starts fresh and sees only this folder and the recent changes. Click to continue your last conversation.',
@@ -154,7 +153,6 @@ export default {
     fastHint: 'Fast AI sees this file and the recent changes, but doesn\'t remember earlier requests.',
   },
   history: {
-    button: 'Earlier requests',
     title: 'Earlier requests',
     empty: 'Requests you send show up here.',
     fast: 'Fast AI',

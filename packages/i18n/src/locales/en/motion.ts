@@ -177,7 +177,6 @@ export default {
     heading: 'This motion piece',
     name: 'Name',
     nameLabel: 'Motion name',
-    fps: 'Frame rate',
     speed: 'Speed',
     speedHint: 'How fast the whole piece plays, {{min}}× to {{max}}×. Saved in the project; 2 plays everything twice as fast.',
     formats: 'Sizes',

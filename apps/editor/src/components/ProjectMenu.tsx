@@ -126,7 +126,7 @@ export function ProjectMenu() {
           )}
           <hr />
           <MenuItem
-            label={t('aiSettings.menu')}
+            label={t('aiSettings.title')}
             icon={<Sliders />}
             onSelect={() => {
               setPos(null);

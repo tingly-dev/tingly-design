@@ -265,7 +265,7 @@ export function Launcher() {
         </div>
         <div className="tools">
           <LanguageMenu className="btn lbtn" />
-          <button className="btn lbtn" aria-label={t('aiSettings.menu')} title={t('aiSettings.menu')} onClick={() => useStore.setState({ aiSettingsOpen: true })}>
+          <button className="btn lbtn" aria-label={t('aiSettings.title')} title={t('aiSettings.title')} onClick={() => useStore.setState({ aiSettingsOpen: true })}>
             <Sliders />
           </button>
           <Appearance className="btn lbtn" />
@@ -325,7 +325,7 @@ export function Launcher() {
                 {trashed.length > 0 && (
                   <button className="btn ghost sm ltrash" data-trash-open onClick={() => setTrashOpen(true)}>
                     <Trash />
-                    {t('launcher.trash.open')}
+                    {t('launcher.trash.title')}
                     <span className="n">{trashed.length}</span>
                   </button>
                 )}

@@ -235,11 +235,11 @@ export function MotionProps() {
           onCommit={(v) => v.trim() && editMotion((r) => (r.title = v.trim()), t('motion.journal.title', { title: v.trim() }))}
         />
       </Row>
-      <Row label={t('motion.motionProps.fps')}>
+      <Row label={t('motion.export.fps')}>
         <Field
           value={String(m.fps)}
           unit="fps"
-          label={t('motion.motionProps.fps')}
+          label={t('motion.export.fps')}
           onCommit={(v) => {
             const n = num(v);
             if (n >= 1 && n <= 120) editMotion((r) => (r.fps = n), t('motion.journal.fps', { fps: n }));
