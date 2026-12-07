@@ -7,9 +7,7 @@
  *   server            core, export, i18n
  *   editor            core, export, i18n, import
  * Nothing imports sandbox: it is used as its built IIFEs. Tests are not checked.
- * `pnpm depcheck` runs it; CI fails on a new arrow. Import cycles are warnings for now (they are
- * recorded in .design/import-cycles.md): the last one is the intentional store <-> editEngine pair,
- * which goes away with the editor store slices; then `no-circular` becomes an error (0 cycles).
+ * `pnpm depcheck` runs it; CI fails on a new arrow or a new cycle (see .design/import-cycles.md).
  */
 const sources = ['apps/editor', 'apps/server', 'packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/sandbox'];
 const allowed = {
@@ -37,9 +35,8 @@ module.exports = {
           .join('|') || '-'})(/|$))`,
       },
     })),
-    // A cycle is a warning until the editor store slices land; then this becomes `severity: 'error'`
-    // and must reach 0. See .design/import-cycles.md.
-    { name: 'no-circular', severity: 'warn', from: {}, to: { circular: true } },
+    // Imports must stay one-way: a cycle is an error and the count is 0 (see .design/import-cycles.md).
+    { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },

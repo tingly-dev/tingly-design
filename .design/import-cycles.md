@@ -1,6 +1,6 @@
 # 导入环：盘点、分类与分批治理
 
-状态：**已实施**（第 1、2 批；第 3 批是方案，仍留 1 处有意环）。2026-12-07。
+状态：**已实施**（第 1、2 批与最后一步；`no-circular` 现为 error，0 环）。2026-12-07。
 
 ## 1. 问题与度量
 
@@ -75,27 +75,27 @@ main 的并行重构已经完成、本分支直接采用的部分（不计入本
 
 结果：57 → **2 条 warning，1 个 SCC**（`store ↔ editEngine`，`undoRemove` 在中间）。
 
-## 5. 第 3 批（方案，未做）：store ⇄ editEngine
+## 5. 最后一步：去掉 store ⇄ editEngine（已实施）
 
-剩下的环是：
+这条环曾是：
 
 ```
-store.ts → editEngine.ts（`export { edit, deleteFile, … } from './editEngine'` 及其两个内部调用）
-editEngine.ts → store.ts（`useStore`、`display`、`canvasOf`、`deckOf`、`slideIds`、`toast`、`State`/`FileEntry`/`Pending`）
-editEngine.ts → undoRemove.ts → store.ts
+store/index.ts → editEngine.ts（`export { edit, deleteFile, … } from './editEngine'` 及其内部调用）
+editEngine.ts → store/index.ts（`useStore`、`display`、`canvasOf`、`deckOf`、`slideIds`、`toast`、`State`/`FileEntry`/`Pending`）
+editEngine.ts → undoRemove.ts → store/index.ts
 ```
 
-`store-slices.md` §5 已记录：这是安全的，前提是 `editEngine.ts` 在模块加载时不碰 `useStore`（`get`/`set` 是函数，不是 `useStore.getState` 的别名）。要彻底去掉：
+`store-slices.md` §5 已记录：这是安全的，前提是 `editEngine.ts` 在模块加载时不碰 `useStore`（`get`/`set` 是函数，不是 `useStore.getState` 的别名）。做法：
 
-1. 把 `editDeck`（现在在 store）和 `undoDelegate`（现在在 store，内部调用 `edit`/`deleteFile`）搬进 `editEngine.ts`。
-2. 去掉 `store.ts` 的 `export { … } from './editEngine'`，让约 30 个调用方直接从 `./editEngine` import（机械改动）。
+1. 把 `editDeck` 和 `undoDelegate` 搬进 `editEngine.ts`；编辑器 store 切片后 `undoDelegate` 的实现已在 `store/request.ts`（`undoDelegateIn`），这次连同 `RequestCtx.deleteFile`/`edit` 一起收掉，只有 `undoDelegate` 回引擎。
+2. 去掉 `store/index.ts` 的 `export { … } from '../editEngine'`，约 49 个调用方直接从 `../editEngine` import（机械改动）。
 3. `undoRemove.ts` 仍 import store（`toast`/`useStore`）没有关系：store 不再 import 它。
 
-做完后 store 只 import 状态/选择器/叶子，editEngine 单向 import store，环为 0。若之后仍要拆 `State`/`display`/`toast` 到叶子，是进一步的事情，不是去这条环的必要条件。**可执行的逐步清单（文件、import、验证、回滚）见 §8。**
+结果：`pnpm depcheck` **0 dependency violations（0 环）**；`no-circular` 已从 warn 收紧为 error。可执行的逐步清单保留在 §8，作为以后重建同一结论的参考。
 
 ## 6. 建议
 
-- `no-circular` 已经加进 `.dependency-cruiser.cjs`，暂为 `warn`（当前 2 条 warning，`pnpm depcheck` 仍退出 0）。等编辑器 store 切片线程合并后，把它改成 `severity: 'error'` 并要求 0；那时 `pnpm depcheck` 会在任何新环上失败。
+- `no-circular` 已在 `.dependency-cruiser.cjs` 中，且已从 `warn` 收紧为 `severity: 'error'`；当前 0 环，`pnpm depcheck` 会在任何新环上失败。
 - 新增跨模块功能时，先想“这个 import 是往下还是往旁边”；枢纽（store、actions、Board）只应该拥有入口，纯函数/类型/桥接放到叶子。
 
 ## 7. 验证
@@ -110,11 +110,11 @@ pnpm depcheck
 pnpm e2e <受影响的套件>   # 唯一 DC_E2E_OFFSET
 ```
 
-第 2 批之后（并 rebase 到含并行重构的 main 之后）`no-circular` 的完整数字：**2 条 warning、1 个 SCC、0 error**；`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 全绿；e2e `e2e`、`slides`、`present`、`motion`、`versions`、`ds`、`dash`、`docs`、`palette`、`pointer` 全过（`pptx` 的 4 条 CLI 页面导出失败只因为本环境 Chrome 无法启动，浏览器内导出通过）。
+第 2 批之后（并 rebase 到含并行重构的 main 之后）`no-circular` 的完整数字：**2 条 warning、1 个 SCC、0 error**；第 3 批（去 store ⇄ editEngine）之后：**0 violations（0 环）**，规则已是 `error`。各步 `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck` 全绿；e2e `e2e`、`slides`、`present`、`slide_layouts`、`motion`、`versions`、`ds`、`dash`、`docs`、`palette`、`pointer`、`run_feed` 全过（`pptx` 的 4 条 CLI 页面导出失败只因为本环境 Chrome 无法启动，浏览器内导出通过）。
 
-## 8. 最后一步的可执行清单（等编辑器 store 切片合并后）
+## 8. 最后一步的可执行清单（已执行，保留作参考）
 
-**门**：编辑器 store 切片线程（#83）合并后再开工；它会大量改 `store.ts` 和 `editEngine` 的 import，提前做必然冲突。开工时先重跑下面的盘点命令，函数集合不变，但 import 所在文件和行号可能被切片挪动。
+状态：**已执行（2026-12-07）**。编辑器 store 切片（#620）先落地后才开工；切片把 `store.ts` 变成 `store/index.ts` 门面，并把 `undoDelegate` 的实现放进 `store/request.ts`，所以执行时多做了一步：删除 `undoDelegateIn` 和 `RequestCtx.deleteFile`/`edit`，把 `undoDelegate` 直接放回 `editEngine.ts`。下面是当时的清单，函数集合与步骤仍然适用。
 
 ```bash
 # 当前 2 条环
@@ -135,11 +135,11 @@ retypeText undo
 
 ### 8.1 改动 A：把两个函数搬进 `editEngine.ts`（先合这个，保持再导出）
 
-- `apps/editor/src/store.ts` 的 `editDeck`（约 291 行）整段搬到 `editEngine.ts`；签名、`DECK_FILE`、`parseDeck`/`stringifyDeck`、`edit(...)` 的调用不变。
-- `store.ts` 的 `undoDelegate`（约 463 行）整段搬到 `editEngine.ts`；它用的 `get()`/`set()`、`edit`、`deleteFile`、`rebaseSwap`、`t` 在 `editEngine.ts` 里都已有。
+- `apps/editor/src/store/index.ts` 的 `editDeck` 整段搬到 `editEngine.ts`；签名、`DECK_FILE`、`parseDeck`/`stringifyDeck`、`edit(...)` 的调用不变。
+- `undoDelegate` 的实现（切片后在 `store/request.ts` 的 `undoDelegateIn`）整段搬到 `editEngine.ts`，改为直接用引擎自己的 `get()`/`set()`/`edit`/`deleteFile`；删除 `undoDelegateIn`，并把它带给 `RequestCtx` 的 `deleteFile`/`edit` 一起删掉（只有它用）。store 门面的 `undoDelegate` 包装也删除。
 - `editEngine.ts`：core import 增加 `parseDeck`、`stringifyDeck`、`type DeckJson`（`rebaseSwap`、`DECK_FILE` 已有）；从 `./store` import 里删掉 `editDeck`（搬完就是本地函数）。
-- `store.ts`：从 core import 删掉 `rebaseSwap`、`stringifyDeck`（搬完后不再用；`parseDeck`/`DECK_FILE` 仍被 `deckOf` 用，保留）；删掉 `import { deleteFile, edit, editParsed } from './editEngine'`（搬完后 store 不再调用引擎）。
-- 暂时**保留** `store.ts` 的 `export { … } from './editEngine'`，让 A 单独可编译、可回滚。
+- `store/index.ts`：从 core import 删掉 `stringifyDeck`（搬完后不再用；`parseDeck`/`DECK_FILE` 仍被 `deckOf` 用，保留）；删掉 `import { deleteFile, edit, editParsed } from '../editEngine'` 与 `requestCtx` 的 `deleteFile`/`edit`（搬完后 store 不再调用引擎）。
+- 暂时**保留** `store/index.ts` 的 `export { … } from '../editEngine'`（并把 `editDeck`、`undoDelegate` 加进去），让 A 单独可编译、可回滚。
 
 验证 A：`pnpm typecheck && pnpm test && pnpm knip && pnpm depcheck`（此时仍 2 条 warning），`pnpm e2e --smoke`。
 
