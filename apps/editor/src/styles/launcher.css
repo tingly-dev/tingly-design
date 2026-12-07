@@ -148,14 +148,7 @@
 }
 
 
-.ltools {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-
+.ltools,
 .lhead .tools {
   display: flex;
   gap: 8px;
@@ -1356,9 +1349,7 @@
   .lrow .c-path,
   .lrow .c-group,
   .lrowhead .c-path,
-  .lrowhead .c-group {
-    display: none;
-  }
+  .lrowhead .c-group,
   .lrow .c-size,
   .lrowhead .c-size {
     display: none;
