@@ -57,7 +57,7 @@ Alt 点击眼睛：同一层的兄弟全部隐藏，只留这一项显示；这�
 - `packages/core/src/layers.ts`：`HIDE_ATTR`、`LOCK_ATTR`、`HIDE_CSS`；`Layer.hidden`、`Layer.locked`（元素自己的开关，继承在树里算）。
 - `packages/core/src/canvas.ts`：`BoardEntry`、`NoteEntry` 的 `hidden`、`locked`。
 - `packages/sandbox/src/runtime.tsx`：`tidOf`（点到锁定的往外找）、`draggable`、双击改字、锁定元素不画缩放手柄。
-- `apps/editor/src/components/panel/LayerTree.tsx`：`LayerRow`、`ElementRows`、`CanvasLayers`、`ElementLayers`；动效的 `MotionLayers`（`MotionPanel.tsx`）只算"何时入场"再交给 `ElementLayers`。
+- `apps/editor/src/components/panel/layers/LayerTree.tsx`：`LayerRow`、`ElementRows`、`CanvasLayers`、`ElementLayers`；动效的 `MotionLayers`（`MotionPanel.tsx`）只算"何时入场"再交给 `ElementLayers`。
 - `Canvas.tsx`、`Item.tsx`、`Board.tsx`：画布上的隐藏和锁定。
 - 技能 `dc-canvas`、`slides`、`motion` 和 `delegate.ts` 的系统提示都说明了这两个属性：Claude Code 重写元素时保留它们，被要求"藏起来"时加 `data-hide` 而不是删。
 

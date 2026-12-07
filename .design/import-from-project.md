@@ -79,7 +79,7 @@
 | `apps/server/src/render.ts` | 服务端精确渲染带上画板文件和画板运行时 |
 | `apps/editor/src/components/PagePicker.tsx`、`ImportHere.tsx`、`FileMenu.tsx` | 选择器和入口 |
 | `apps/editor/src/boards.ts`、`slides.ts`、`motion.ts` | 嵌入块的写法、放到页面上、给帧准备画板文件 |
-| `apps/editor/src/components/panel/BoardEmbedProps.tsx`、`OtherProps.tsx` | 嵌入块的面板；画布 Tweaks 的时间滑块 |
+| `apps/editor/src/components/panel/props/BoardEmbedProps.tsx`、`props/OtherProps.tsx` | 嵌入块的面板；画布 Tweaks 的时间滑块 |
 | `apps/editor/src/components/slides/exportDeck.tsx`、`apps/server/src/render.ts`（命令行 `tingly-design export`，含 `--as html` 播放器和 `check --snapshots` 的 seek 检查） | 导出 |
 
 ## 5. 还没做的

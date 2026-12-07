@@ -26,7 +26,7 @@
 | 请求栏 | `RequestBar`，`PromptBar` / `AskClaude` 是它的两种配置 | 见 §3.8 的残余 |
 | 模态框 | `Dialog` | 遮罩、焦点、Tab、Esc 统一 |
 | 边栏宽度 | `SideResizer`、`sideWidth.ts` | 八处列都在用 |
-| 图层树 | `panel/LayerTree.tsx` | 画布、幻灯片、动效同一棵树 |
+| 图层树 | `panel/layers/LayerTree.tsx` | 画布、幻灯片、动效同一棵树 |
 | 尺寸 | `BoardSizePicker`、`SizeRows`、核心 `boardSizes.ts`、`adaptSize` | 新建、画布面板、幻灯片面板、动效"添加尺寸"同一套 |
 | 元素尺寸钩子、偏好读写、下载 | `hooks.ts` 的 `useElementSize`、`local.ts` | 取代了各文件私有的版本 |
 | 左列 | `ChatShell` / `ListColumn` | 各类型的列表成为对话列的第一个页签 |

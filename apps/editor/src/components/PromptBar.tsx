@@ -13,7 +13,7 @@ import { offerPrompt } from '../headless';
 
 type Target = 'ai' | 'claude';
 
-/** Where requests go: the fast in-page model or Claude Code. jQuery typed by hand lives in the Code tab (panel/JQueryBox.tsx). */
+/** Where requests go: the fast in-page model or Claude Code. jQuery typed by hand lives in the Code tab (panel/panes/JQueryBox.tsx). */
 export function PromptBar() {
   const { t } = useTranslation();
   const sel = useStore((s) => s.selection);
