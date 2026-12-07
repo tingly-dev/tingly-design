@@ -22,7 +22,7 @@ MAIN = os.path.join(CANVAS, 'Main.dc.html')
 CHROME = os.environ.get('DC_CHROME')
 DECK_W = 1920
 
-def src(path):
+def src(path=BOX):
     return read_text(path)
 
 def write(path, text):
