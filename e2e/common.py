@@ -47,6 +47,14 @@ def read_project(path, encoding='utf-8'):
     return open(os.path.join(PROJECTS, path), encoding=encoding).read()
 
 
+async def capture(pg, path, shots=None, shots_name=None):
+    """A suite's screenshot: always to its `out/`, and to DC_SHOTS under `shots_name` when set."""
+    await pg.screenshot(path=path)
+    if shots:
+        os.makedirs(shots, exist_ok=True)
+        await pg.screenshot(path=os.path.join(shots, shots_name or os.path.basename(path)))
+
+
 def checker():
     """One suite's `check` and the results list its summary reads; PASS/FAIL lines are what run.py parses."""
     results = []

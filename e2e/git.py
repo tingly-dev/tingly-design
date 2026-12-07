@@ -1,6 +1,7 @@
 """End-to-end checks for committing a project to git. Run with `pnpm dev` up: python3 e2e/git.py"""
 import os, asyncio, subprocess, json, shutil, urllib.request
 from playwright.async_api import async_playwright, expect
+from common import capture
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -38,8 +39,7 @@ def copy(sample, dst):
     return call('POST', '/api/links', {'path': dst})[1]['name']
 
 async def shot(pg, name):
-    await pg.screenshot(path=OUT + f'git-{name}.png')
-    if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, f'{name}.png'))
+    await capture(pg, OUT + f'git-{name}.png', SHOTS, f'{name}.png')
 
 async def open_commit(pg, name):
     await pg.goto(BASE + f'/?p={name}')
