@@ -317,6 +317,8 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 规则：共享状态只留在 IIFE 一处，不建第二个副本；事件监听与初始化顺序保持在入口；每步都跑 `pnpm --filter @dc/sandbox build` 与对应套件。第 5 步可以不做，前四步已能把文件降到约 1200 行。
 
+**并发、锁与回滚**：运行时没有服务端那种跨进程锁，风险在同一个窗口里的手势与消息交错。拆出的模块只能通过调用方传入的同一个 context（`current`、进行中的 drag/resize、`review`、指针表）读写，不得各自缓存；`pointerdown` / `pointermove` / `pointerup` 仍只在入口注册一次，模块只提供处理函数；`onMessage` 的分支顺序与“未知消息忽略”的行为不变。每一步一个 commit，`git revert` 即回到上一步；回滚后重跑 `pnpm --filter @dc/sandbox build` 与 `e2e` / `slides` / `motion`。第 2 步起另跑 `pointer` 与 `review`，第 3 步起加 `tweak_text`，第 4 步加 `export_image`。
+
 ### `docs/DocEditor.tsx`（874 行）的拆分方案（只方案，不动代码）
 
 文件由“工具栏控件 + 图片节点视图 + `/` 菜单 + 文本工具 + 主组件”组成，彼此通过 `Editor` 与少量 store 读取连接：
@@ -353,3 +355,54 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 - samples：typecheck/test/knip/depcheck 通过，`no-circular` 65 条 / 0 error（无新环），`folders` 58/58、`launcher` 121/121；
 - dsAssets：同上，`no-circular` 65 / 0，`ds` 41/41、`archive` 28/28、`folders` 58/58、`launcher` 121/121；
 - 小项：`block_bar` 13/13、`dash` 34/34、`ds` 41/41、`docs` 65/65、`expand` 34/34、`tweak_text` 22/22。
+
+## 16. 第 7 批：`create.ts` 的前置阻塞与 `files.ts` 方案
+
+### 为什么 `create.ts` 这次没有拆
+
+`writeTemplateFiles` / `createProject` / `createProjectIn`（连同 `STARTER` 表）依赖：
+
+- `writeAtomic`，用于写 starter 的每个文件；
+- `readOne`，经设计系统 starter 的 `regenTokensCss` / `regenGuide` 读取 tokens 与 README。
+
+这两个函数仍定义在 `store.ts`。若 `store/create.ts` import `./store`，而 `store.ts` 又 `export * from './store/create'`，就会形成新环，违反“子模块不 import store.ts / `no-circular` 不得有新环”。把 `readOne` / `writeAtomic` 先搬出去正是 `store/files.ts` 的读写核心，而本轮约定 `files.ts` 只写方案、不动代码。
+
+两个可选顺序：
+
+| 选项 | 做法 | 风险 |
+|---|---|---|
+| A（推荐） | 先做下面的 `files.ts` 第 1 步（`versionOf` / `readOne` / `writeAtomic` + `history.ts` 改 import），再做 `create.ts`；两步各自一个 commit | 低–中；读写核心逐字移动，锁与 `ownWrites` 不动 |
+| B | 若必须先出 `create.ts`，只把 `versionOf` / `readOne` / `writeAtomic` 先移到 `store/write.ts`（不是完整 `files.ts`），同时 `history.ts` 改为从 `state.ts` / `paths.ts` import | 同上，但提前触碰并发核心，需要明确同意 |
+
+在得到选择前，`store.ts` 的 create 部分未动。
+
+### `store/files.ts` 方案（只方案，不动代码）
+
+**切口**
+
+| 组 | 函数 | 依赖 |
+|---|---|---|
+| 写 | `versionOf`、`writeAtomic`、`writeAsset` | `keepReplaced`（`history.ts`）、`ownWrites` / `notifyProjectWritten`（`state.ts`）、`safeRel` / `assetRel`（`paths.ts`） |
+| 读 | `readOne`、`readProject`、`readFolder`、`readAsset`、`readEntry` | `versionOf`、`kindOf` / `walk`、`projectDir` |
+| 列表 / 删除 | `listProjectEntries`、`removeFile` | `readOne`、`inNestedProject`、`ownWrites` |
+| 设计系统生成 | `regenTokensCss`、`regenGuide` | 上表的读写函数；搬完后从 `store.ts` 移到 `store/dsAssets.ts` |
+
+**并发与锁**
+
+- `ownWrites`、`withLock` 必须继续只在 `store/state.ts` 声明一次；`writeAtomic` 只使用它们，不复制。
+- `history.ts` 的 `keepReplaced` 与它自己的 `chains` 仍留在原文件，且是唯一副本；`history.ts` 改为从 `state.ts` / `paths.ts` import（现在它从 `./store` import，这也消掉报告 §3.6 里 `history ↔ store` 的一条环）。
+- `writeAtomic` 的临时文件名仍用 `pid` + 随机后缀，先写临时文件、后 `rename`，`ownWrites.set` 在 `rename` 前、`notifyProjectWritten` 在 `rename` 后，顺序不变。
+- 任何模块不得自行维护第二份 `ownWrites` / 锁链；路由继续通过 `withLock` 包住写。
+
+**迁移顺序（每步一个 commit）**
+
+1. `store/write.ts`：`versionOf`、`writeAtomic`、`writeAsset`；`history.ts` 改 import；`store.ts` re-export。验证 `typecheck` / `test` / `knip` / `depcheck` / `no-circular`（应仍 65 条或更少），e2e `versions`、`files`、`export_image`、`chat_panel`、`agent_project`。
+2. `store/files.ts`：读与列表 / 删除函数；`store.ts` re-export。验证 `files`、`archive`、`git`、`versions`、`export`。
+3. `regenTokensCss` / `regenGuide` 从 `store.ts` 移到 `store/dsAssets.ts`（此时它们只依赖 write/files + paths/state）。验证 `ds`、`archive`、`templates`。
+4. `store/create.ts`：`Starter`、`STARTER`、`writeTemplateFiles`、`createProject`、`createProjectIn`。验证 `templates`（含失败回滚的 `zz-tpl-bad` / `zz-tpl-mismatch`）、`nested`、`folders`、`launcher`、`archive`。
+
+**验证与回滚**
+
+- 每步：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`，临时 `no-circular` 配置确认无新环；再跑上表 e2e。
+- 失败回滚路径已有覆盖：`e2e/templates.py` 用坏模板 `zz-tpl-bad` 与类型不匹配 `zz-tpl-mismatch` 检查“不留下半个项目”；拆 `create.ts` 时必须保持该套件通过。
+- 单 commit `git revert` 即回到上一步；不夹带行为修改或重命名公共导出。
