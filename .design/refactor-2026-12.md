@@ -333,7 +333,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 优先级：1、2 可先做，3、4 需要 docs e2e 详细回归；每一步一个 commit，DOM / 类名 / 文案不变。
 
-**已实施第 1–2 步**：`docs/docEditing.ts`（83 行，五个纯函数）与 `docs/FormatControls.tsx`（94 行，`OpenLink` / `TextColorPicker`）。`DocEditor.tsx` 874 → **721 行**；每步一个 commit，typecheck / test / knip / depcheck、`no-circular` 64 条 / 0 error、`docs` 65/65 均通过。第 3–5 步（图片节点视图、斜杠菜单、tab hook）未动。
+**已实施第 1–2 步**：`docs/docEditing.ts`（83 行，五个纯函数）与 `docs/FormatControls.tsx`（94 行，`OpenLink` / `TextColorPicker`）。`DocEditor.tsx` 874 → **721 行**；每步一个 commit，typecheck / test / knip / depcheck、`no-circular` 64 条 / 0 error、`docs` 65/65 均通过。**已实施第 3 步**：`docs/imageNode.tsx`（219 行，`pickImage` / `ProjectImage` / `imageNodeView` / `EditorWithImageControls`，另带它们的 `putPictures`）；`DocEditor.tsx` 721 → **520 行**。node name、注册顺序、`.docfig` DOM 与类名不变；`no-circular` 64 条 / 0 error，`docs` 65/65、`gif` 31/31、`image_crop` 15/15 通过。第 4–5 步（斜杠菜单、tab hook）未动。
 
 
 
