@@ -325,7 +325,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 | 步 | 新模块 | 内容 | 风险 |
 |---|---|---|---|
-| 1 | `docs/docText.ts` | `blockRange`、`sliceMarkdown`、`revealInEditor`、`fence`、`imageSrc`；纯 ProseMirror / 字符串函数 | 低 |
+| 1 | `docs/docEditing.ts` | `blockRange`、`sliceMarkdown`、`revealInEditor`、`fence`、`imageSrc`；纯 ProseMirror / 字符串函数（`docText.ts` 已被评论偏移模块占用） | 低 |
 | 2 | `docs/FormatControls.tsx` | `OpenLink`、`TextColorPicker` 两个工具栏控件；DOM 与 i18n key 不变 | 低 |
 | 3 | `docs/imageNode.tsx` | `pickImage`、`ProjectImage`、`imageNodeView`、`EditorWithImageControls`；上传与图片地址仍经现有 `upload` / `imageSrc` | 中；ProseMirror 节点视图注册顺序与 `.docfig` DOM，`docs` / `gif` e2e |
 | 4 | `docs/SlashMenu.tsx` | `BlockKey` / `SlashItem` / `SlashAt`、`SlashMenu`、`SPARKS`、`matches` 与 `choose` 的纯部分；`choose` 的插入动作由主组件回调传入 | 中；`/` 菜单键盘与插入结果，`docs` e2e |
@@ -491,7 +491,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 | 顺序 | 项 | 理由与风险 |
 |---|---|---|
 | 1 | `runtime.tsx` 第 1 步：`runtime/geometry.ts` | 只搬纯几何与 `StyleSet` 计算，风险最低、收益最大；`fast` / `motion` / `slides` 覆盖 |
-| 2 | `DocEditor` 第 1–2 步：`docText.ts`、`FormatControls.tsx` | 纯函数与两个工具栏控件，`docs` e2e 覆盖；为后面图片/斜杠菜单拆分铺路 |
+| 2 | `DocEditor` 第 1–2 步：`docEditing.ts`、`FormatControls.tsx` | 纯函数与两个工具栏控件，`docs` e2e 覆盖；为后面图片/斜杠菜单拆分铺路 |
 | 3 | `runtime.tsx` 第 2 步：`runtime/overlay.ts` | 指针/框线绘制，需 `pointer` / `review` e2e，DOM 字符串必须逐字不变 |
 | 4 | 六种类型 App 外壳抽取 | 与 `cross-kind-consistency.md` 的面板计划重叠，需要六种截图；收益大但风险中 |
 | 5 | 编辑器 `store.ts` 切片（`store-slices.md`） | 状态管理层面的改动，需单独设计与回归，放最后 |
