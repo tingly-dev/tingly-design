@@ -353,6 +353,30 @@ async def main():
         check('…and the picture is drawn with it underneath at once', True)
         await pg.screenshot(path=OUT + 'docs-image-caption.png')
 
+        # --- the form follows the picture when the tab is read from disk again ----------------------
+        # A reload rebuilds the figure and resets the selection to the top; the form is anchored to the picture
+        # in the document, not to that node, so it stays open on the same picture with what was typed in it.
+        srv = BASE.replace('5173', '8787')
+        def put(path, content):
+            files = json.loads(urllib.request.urlopen(srv + '/api/projects/tingly-design-guide-doc/files').read())['files']
+            req = urllib.request.Request(srv + f'/api/projects/tingly-design-guide-doc/file?path={path}', method='PUT',
+                data=json.dumps({'content': content, 'baseVersion': files[path]['version'], 'actor': 'external'}).encode(),
+                headers={'content-type': 'application/json'})
+            urllib.request.urlopen(req).read()
+        files = json.loads(urllib.request.urlopen(srv + '/api/projects/tingly-design-guide-doc/files').read())['files']
+        kept = files['tabs/architecture.md']['content']
+        put('tabs/architecture.md', kept + '\n\n另一个写者。\n')
+        await expect(body).to_contain_text('另一个写者。')
+        await pg.wait_for_timeout(400)
+        open_after = await form.count() == 1
+        check('the picture form stays open when another writer reads the tab again',
+              open_after and await form.get_by_label('图片说明').input_value() == 'One write-back engine')
+        if open_after:
+            await pg.keyboard.press('Escape')
+            await expect(form).to_have_count(0)
+        put('tabs/architecture.md', kept)
+        await expect(body).not_to_contain_text('另一个写者。')
+
         # --- earlier versions ---------------------------------------------------------------------
         shutil.rmtree(os.path.join(DOC, '.history'), ignore_errors=True)  # earlier runs leave copies, and one a minute is kept
         await pg.locator('.tabname', has_text='Overview').click()

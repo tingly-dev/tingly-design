@@ -1,5 +1,6 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import type { Editor } from '@tiptap/react';
+import { NodeSelection } from '@tiptap/pm/state';
 import { saveTab, takeDocReveal, threadsOf } from './docs';
 import { commentsKey, docText } from './docText';
 import { revealInEditor } from './docEditing';
@@ -58,7 +59,8 @@ export function loadTab(e: Editor, source: string, opts: { synced: MutableRefObj
     const doc = e.state.doc;
     placeLanding(file, source, at === null || !doc.childCount ? null : Math.min(doc.resolve(Math.min(at, doc.content.size)).index(0), doc.childCount - 1));
   }
-  if (focused) {
+  // A picture's form put its own selection back (imageNode.tsx): a caret would close it, so leave that selection alone
+  if (focused && !(e.state.selection instanceof NodeSelection)) {
     const n = docText(e.state.doc);
     const size = e.state.doc.content.size;
     e.commands.setTextSelection({ from: Math.min(n.posAt(sel.from), size), to: Math.min(n.posAt(sel.to), size) });

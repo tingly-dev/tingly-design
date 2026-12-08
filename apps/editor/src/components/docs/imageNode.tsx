@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKe
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { EditorContent, type Editor } from '@tiptap/react';
-import { NodeSelection } from '@tiptap/pm/state';
+import { NodeSelection, type Transaction } from '@tiptap/pm/state';
 import Image from '@tiptap/extension-image';
 import { isLinkedPicture } from '@dc/core';
 import { api } from '../../api';
@@ -105,19 +105,70 @@ function imageNodeView(initial: { node: { type: unknown; attrs: Record<string, u
 }
 
 /**
+ * The picture the form is open on, as the document knows it rather than as a DOM node: a tab read from disk
+ * again (another writer, a linked page's state) rebuilds its figures, so the form follows the selection.
+ * `pos` is where the picture starts now; `src` and its place among the pictures find it again after a reload,
+ * when the selection has been put back to the top of the tab.
+ */
+interface ImageAnchor {
+  pos: number;
+  src: string;
+  ordinal: number;
+  count: number;
+}
+
+/** The selected picture's position, when the selection is a picture. */
+function imageSelection(editor: Editor): number | null {
+  const sel = editor.state.selection;
+  return sel instanceof NodeSelection && sel.node.type.name === 'image' ? sel.from : null;
+}
+
+function picturesIn(editor: Editor): { pos: number; src: string }[] {
+  const pictures: { pos: number; src: string }[] = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'image') pictures.push({ pos, src: String(node.attrs.src ?? '') });
+    return true;
+  });
+  return pictures;
+}
+
+function anchorAt(editor: Editor, pos: number): ImageAnchor {
+  const pictures = picturesIn(editor);
+  return {
+    pos,
+    src: String(editor.state.doc.nodeAt(pos)?.attrs.src ?? ''),
+    ordinal: pictures.filter((p) => p.pos < pos).length,
+    count: pictures.length,
+  };
+}
+
+/**
+ * Where the form's picture is after the tab was read from disk again: the one with its own source, or the same
+ * place among the pictures when the source changed with it. A picture the reload removed is not found.
+ */
+function pictureAfterLoad(editor: Editor, anchor: ImageAnchor): number | null {
+  const pictures = picturesIn(editor);
+  const same = pictures.filter((p) => p.src === anchor.src);
+  if (same.length === 1) return same[0].pos;
+  if (same.length > 1) return same[Math.min(anchor.ordinal, same.length - 1)].pos;
+  if (pictures.length === anchor.count && anchor.ordinal < pictures.length) return pictures[anchor.ordinal].pos;
+  return null;
+}
+
+/**
  * The form opens beside a picture after a click or Enter: its caption (drawn under the picture as you type) and
  * its alt text (what a screen reader and a picture that did not load say). No new block and no
  * layout change: the picture stays where it is and the caption is part of its own block.
  */
 export function EditorWithImageControls({ editor }: { editor: Editor }) {
   const { t } = useTranslation();
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [anchor, setAnchor] = useState<ImageAnchor | null>(null);
+  const anchorRef = useRef<ImageAnchor | null>(null);
   const form = useRef<HTMLDivElement>(null);
-  const [, force] = useState(0);
-  const selectedImage = useCallback(() => {
-    const sel = editor.state.selection;
-    return sel instanceof NodeSelection && sel.node.type.name === 'image' ? editor.view.nodeDOM(sel.from) : null;
-  }, [editor]);
+  const show = useCallback((next: ImageAnchor | null) => {
+    anchorRef.current = next;
+    setAnchor(next);
+  }, []);
   const figureOf = (target: EventTarget) => target instanceof Element ? target.closest<HTMLElement>('.docfig') : null;
   const mouseDown = (ev: ReactMouseEvent) => {
     // The click selects the whole figure. Suppress the browser's text caret around the image.
@@ -126,60 +177,85 @@ export function EditorWithImageControls({ editor }: { editor: Editor }) {
   const click = (ev: ReactMouseEvent) => {
     const figure = figureOf(ev.target);
     if (!figure) return;
-    if (selectedImage() !== figure) {
-      const pos = editor.view.posAtDOM(figure, 0);
-      if (editor.state.doc.nodeAt(pos)?.type.name !== 'image') return;
-      editor.commands.setNodeSelection(pos);
-    }
+    const pos = editor.view.posAtDOM(figure, 0);
+    if (editor.state.doc.nodeAt(pos)?.type.name !== 'image') return;
+    if (imageSelection(editor) !== pos) editor.commands.setNodeSelection(pos);
     editor.view.focus();
-    setAnchor(figure);
+    show(anchorAt(editor, pos));
   };
   const openWithKeyboard = (ev: ReactKeyboardEvent) => {
     if (ev.key !== 'Enter' || ev.nativeEvent.isComposing || ev.defaultPrevented) return;
-    const image = selectedImage();
-    if (!(image instanceof HTMLElement)) return;
+    const pos = imageSelection(editor);
+    if (pos === null) return;
     ev.preventDefault();
     ev.stopPropagation();
-    setAnchor(image);
+    show(anchorAt(editor, pos));
     requestAnimationFrame(() => form.current?.querySelector('input')?.focus());
   };
+  const open = anchor !== null;
   useEffect(() => {
-    if (!anchor) return;
-    const sync = () => {
-      if (selectedImage() === anchor) force((n) => n + 1);
-      else setAnchor(null);
+    if (!open) return;
+    // The tab was read from disk again: the reload put the selection back to the top, so give the picture its
+    // own selection back rather than closing. A transaction the person made (another picture picked, text
+    // placed, the picture removed) is still theirs: that closes the form as it always did.
+    const sync = (transaction: Transaction) => {
+      const a = anchorRef.current;
+      if (!a) return;
+      if (transaction.getMeta('dc-load')) {
+        const pos = pictureAfterLoad(editor, a);
+        if (pos === null) return show(null);
+        show({ ...a, pos, src: String(editor.state.doc.nodeAt(pos)?.attrs.src ?? '') });
+        if (imageSelection(editor) !== pos)
+          editor.view.dispatch(
+            editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)).setMeta('dc-load', true).setMeta('addToHistory', false),
+          );
+        return;
+      }
+      const pos = imageSelection(editor);
+      if (pos === null) return show(null);
+      const src = String((editor.state.selection as NodeSelection).node.attrs.src ?? '');
+      // a person picked another picture: the form is about the one they clicked
+      if (pos !== a.pos && src !== a.src) return show(null);
+      show({ ...a, pos, src });
+    };
+    const onTransaction = (payload: { transaction: Transaction }) => sync(payload.transaction);
+    const reposition = () => {
+      if (anchorRef.current) setAnchor({ ...anchorRef.current });
     };
     const outside = (ev: Event) => {
-      if (ev.target instanceof Node && !anchor.contains(ev.target) && !form.current?.contains(ev.target)) setAnchor(null);
+      const a = anchorRef.current;
+      const figure = a ? (editor.view.nodeDOM(a.pos) as HTMLElement | null) : null;
+      if (ev.target instanceof Node && !figure?.contains(ev.target) && !form.current?.contains(ev.target)) show(null);
     };
     const focusOutside = (ev: FocusEvent) => {
       if (ev.target !== editor.view.dom) outside(ev);
     };
     const closeWithEscape = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape' || ev.isComposing) return;
-      setAnchor(null);
+      show(null);
       // Keep Escape in the editor when it was used from a form field.
       if (form.current?.contains(ev.target as Node)) editor.view.focus();
     };
-    editor.on('transaction', sync);
+    editor.on('transaction', onTransaction);
     window.addEventListener('pointerdown', outside, true);
     window.addEventListener('focusin', focusOutside);
     window.addEventListener('keydown', closeWithEscape, true);
-    window.addEventListener('scroll', sync, true);
-    window.addEventListener('resize', sync);
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
     return () => {
-      editor.off('transaction', sync);
+      editor.off('transaction', onTransaction);
       window.removeEventListener('pointerdown', outside, true);
       window.removeEventListener('focusin', focusOutside);
       window.removeEventListener('keydown', closeWithEscape, true);
-      window.removeEventListener('scroll', sync, true);
-      window.removeEventListener('resize', sync);
+      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('resize', reposition);
     };
-  }, [anchor, editor, selectedImage]);
+  }, [open, editor, show]);
   const sel = editor.state.selection;
-  const dom = anchor;
+  const pos = imageSelection(editor);
+  const dom = anchor && pos === anchor.pos ? (editor.view.nodeDOM(anchor.pos) as HTMLElement | null) : null;
   const content = <EditorContent editor={editor} onMouseDownCapture={mouseDown} onClick={click} onKeyDownCapture={openWithKeyboard} />;
-  if (!dom || !(sel instanceof NodeSelection) || selectedImage() !== dom) return <>{content}</>;
+  if (!dom || !(sel instanceof NodeSelection) || pos !== anchor?.pos) return <>{content}</>;
   const r = dom.getBoundingClientRect();
   if (r.bottom <= 0 || r.top >= innerHeight) return <>{content}</>;
   const below = r.bottom + 8;
