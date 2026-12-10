@@ -112,7 +112,8 @@
 | [chat-interject.md](./chat-interject.md) | 运行中插入消息：stream-json stdin 把人的话在工具调用之间送进正在跑的一轮，`已插入 / 已读到 / 未送达 / 已排队` 四种状态来自 CLI 的回显；停止时未读的留在记录里可放回输入框；不支持流式输入的 claude 排队成为下一轮；`--include-partial-messages` 的增量回答流式渲染 | 已实施；§7 是没做的 |
 | [side-columns.md](./side-columns.md) | 边栏的宽度：对话栏、检查器、缩略图列、标签页、批注、导航、数据来源，每一列都能拖动边来调整宽度、方向键微调、双击恢复，各列分别记在本机 | 已实施；§5 是没做的；§6 底部条的固定高度与拖动（动效元素行） |
 | [agent-panel.md](./agent-panel.md) | 请求栏的位置：底部（默认，卡片平时一行）或最左边的对话栏、请求历史、"新对话 / 接着"标记、项目的 Claude Code 对话由服务端保存 | 已实施；§5 是没做的 |
-| [composer.md](./composer.md) | 请求栏的外形：一张卡三行（头、输入、工具条），设置是药丸、整栏的工具是图标，谁来回答放在发送旁边，窄列里设置独占一行；ImageGen 的命名 | 已实施；§5 是没做的 |
+| [design-ui.md](./design-ui.md) | 编辑器的 UI 层：现状盘点、内部原语边界（哪些进层、哪些留编辑器）、CSS 变量 token 契约、迁移顺序与每步验收、MUI 依赖评估与来源标注、风险与明确不做 | 第 1–3 阶段已实施；可视化基线刷新与阶段 4 是后续 |
+| [composer.md](./composer.md) | 请求栏的外形：一张卡，头、一条书写线（回形针 · 输入 · 谁来回答 · 发送）、按需出现的选项行；从 Tingly Box 的 composer 借结构、用现有 token 重写；交互、键盘、附件、运行中插入、无 CLI 与验收 | 已实施；可视化基线刷新是后续 |
 | [ai-settings.md](./ai-settings.md) | AI 模型设置：Claude Code（本地登录 / Tingly Box / 自定义地址）、ImageGen、快速 AI 三张卡，各带自己的连接；令牌可在保存时取用另一张卡的；环境变量 > 已保存 > 默认；Tingly Box 为推荐；旧的共用连接文件读成三张卡 | 已实施；§6 是没做的 |
 | [claude-locate.md](./claude-locate.md) | `claude` 命令的定位与启动：显式配置 → PATH + `PATHEXT` → 常见安装目录；Windows 的 `.cmd` / `.ps1` 启动、`cmd.exe` 转义、prompt 走 stdin、系统提示走临时文件；失效回退但不覆盖保存值；设置页检测 / 测试 / 可操作提示；Windows 实机验证清单 | 已实施；Windows 实机 e2e 是没做的 |
 | [claude-endpoint.md](./claude-endpoint.md) | Claude Code 的 endpoint：显式保存 > `DC_CLAUDE_BASE_URL` > 宿主是 Tingly Box 时默认走 `<box>/tingly/claude_code` > 其他宿主网关 > 直连 Anthropic / 本地登录；对话框显示来源、可测试、可恢复默认；只收 http(s)，令牌不外泄 | 已实施；§6 是没做的 |
