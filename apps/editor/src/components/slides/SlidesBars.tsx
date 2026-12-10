@@ -7,7 +7,7 @@ import { editDeck } from '../../editEngine';
 import { INSERTS, insertOnSlide, uploadImage, slidesImport } from './slides';
 import { Menu, MenuItem } from '../Menu';
 import { KindTopBar, BarButton } from '../TopBar';
-import { Caret, Film, Picture, Presentation, Shapes, TextT } from '../icons';
+import { Caret, Picture, Presentation, Shapes, TextT } from '../icons';
 import { slidesExportItems } from './exportDeck';
 import { FileMenu } from '../FileMenu';
 import { useDirectPdf } from '../../pdfExport';
@@ -101,8 +101,7 @@ export function SlidesTopBar() {
       }}
     >
       <BarButton btnRef={playBtn} icon={<Presentation />} label={t('slides.toolbar.present')} menu on={menu === 'play'} onClick={() => setMenu('play')} />
-      <BarButton icon={<Film />} label={t('slides.convert.button')} title={t('slides.convert.buttonHint')} onClick={() => setConverting(true)} data-convert-motion="" />
-      <FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={slidesExportItems(direct)} />
+      <FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={() => slidesExportItems(direct, () => setConverting(true))} />
       <PptxExportDialog />
       {menu === 'play' && (
         <Menu {...at(playBtn.current)} onClose={() => setMenu(null)} label={t('slides.toolbar.present')}>
