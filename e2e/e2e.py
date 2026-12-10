@@ -195,7 +195,7 @@ async def main():
         await pg.keyboard.press('n')
         await pg.mouse.click(x, y)
         await pg.keyboard.type('一条便签')
-        await pg.keyboard.press('Escape')
+        await pg.keyboard.press('Control+Enter')
         check('note tool creates a sticky', await wait_for(lambda: any(n.get('text') == '一条便签' for n in canvas()['notes'].values())))
         await expect(pg.locator('.fmt')).to_be_visible()
         check('format bar shows for the note', True)

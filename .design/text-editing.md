@@ -29,6 +29,8 @@
 
 回车不再提交，所以 e2e 和快捷键帮助里的“按回车完成”都改成上表，不放松任何断言。
 
+画布上的便签与文字（`components/canvas/Item.tsx` 的 textarea）用同一张表：Enter 换行（存成 `\n` 的文本）、⌘/Ctrl+Enter 结束、Esc 取消（只为打字而新建的便签取消后不留下空便签）、失焦提交、IME 组合中的 Enter/Esc 交给输入法。两边的手势与守卫生来就该一致，改一边要同时改另一边。
+
 ## 4. 边界
 
 - **带洞的文字**（`{{heading}}`、`Hello {{name}}!`、列表行）不能加换行：`planRetype` 用空白归一化来对齐模板和画面，洞的值住在 `data-props` 或模板字面量里，没有地方放一个结构化的 `<br>` 而不拆开洞。运行时把（仍在编辑态下读到的）文本照常发出，编辑器在 `boardView` / `SlideFrame` 收到 `text` 时检查：有换行且 `retypeKind` 不是 `literal` 就提示原因、不写文件。要支持它得先把模板的洞改成分段模型，另行设计。
@@ -39,6 +41,6 @@
 
 - core：`packages/core/src/ops.ts`（`textNodes`、`text` case），`packages/core/src/parse.ts`（`isTextEditable`、`templateText`）。
 - sandbox：`packages/sandbox/src/runtime/text.ts`（提交：先读 `innerText` 再退出编辑态），`packages/sandbox/src/runtime.tsx`（编辑中的键盘，IME 守卫）。
-- 编辑器：`components/canvas/boardView.tsx`、`components/slides/SlideFrame.tsx`（带洞文字收到换行时提示并不写）。
+- 编辑器：`components/canvas/boardView.tsx`、`components/slides/SlideFrame.tsx`（带洞文字收到换行时提示并不写）；画布便签与文字的 textarea 在 `components/canvas/Item.tsx`（同样的手势与 IME 守卫）。
 - 文案：`packages/i18n/src/locales/{en,zh}/canvas.ts` 的 `canvas.text.noedit.lines`。
-- 测试：`packages/core/test/core.test.ts`（换行写 `<br>`、`<br>` 文字仍可编辑），e2e `e2e`（回车 / Shift+Enter 后保存、重开仍是两行）。
+- 测试：`packages/core/test/core.test.ts`（换行写 `<br>`、`<br>` 文字仍可编辑），e2e `e2e`（回车 / Shift+Enter 后保存、重开仍是两行），e2e `tweak_text`（便签的 Enter / ⌘Enter / Esc 与组合中的 Enter）。
