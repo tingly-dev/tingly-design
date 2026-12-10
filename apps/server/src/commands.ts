@@ -353,7 +353,7 @@ export async function history(ctx: Ctx, p: Project, o: { since?: string; limit?:
 
 /** The problems the editor would show; with `snapshots`, also a picture of everything, each one that fails added as a problem. */
 export async function check(ctx: Ctx, p: Project, o: { snapshots?: boolean; out?: string; pick?: Pick<ExportOptions, 'board' | 'slide' | 'tab' | 'view'>; format?: string[] } = {}) {
-  const problems = checkProject(p.kind, await texts(p.dir));
+  const problems = checkProject(p.kind, await texts(p.dir), { present: (rel) => existsSync(resolve(p.dir, rel)) });
   const pictures = o.snapshots ? await snapshots(ctx, p, problems, o.out, o.pick, o.format) : undefined;
   return { name: p.name, kind: p.kind, problems, errors: problems.filter((x) => x.level === 'error').length, ...(pictures ? { snapshots: pictures } : {}) };
 }
