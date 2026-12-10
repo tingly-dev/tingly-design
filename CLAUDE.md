@@ -177,6 +177,7 @@ A host ships the bundle, mounts it under `DC_BASE_PATH` and frames it; the contr
 
 ```bash
 pnpm dev            # server + editor
+script/check/all    # local CI: the same commands GitHub CI runs (typecheck, tests + coverage, knip, depcheck, bundle, host start); see docs/en|zh/development.md
 pnpm test           # core, import and i18n unit tests, and the matrix's e2e coverage (e2e/coverage.json)
 pnpm eval           # agent evaluation: the same design task by skill + command line and by MCP, with a comparison table (costs money; not in CI)
 pnpm e2e            # every e2e suite with what each needs started, one table and e2e/out/report.md (--smoke, --list, names, --shard I/N, --jobs N)

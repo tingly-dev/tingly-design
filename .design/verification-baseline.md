@@ -1,6 +1,6 @@
 # 验证基准：把一次改动接到它必须跑的检查上
 
-状态：阶段 1 与阶段 3 已实施（`e2e/impact.json`、`pnpm verify`、`pnpm test` 的 map 校验、只读 `baseline-debt`）；阶段 2（PR/CI 接线）等本地 CI 骨架 `script/check` 落地后复用同一入口。截图基线仍不自动录制。
+状态：阶段 1 与阶段 3 已实施（`e2e/impact.json`、`pnpm verify`、`pnpm test` 的 map 校验、只读 `baseline-debt`）；阶段 2 的 CI 接线已由 `script/check` 接上（PR 跑 smoke ∪ impact，计划写进作业摘要），PR 模板的 Verification 段仍待做。截图基线仍不自动录制。
 
 ## 1. 问题
 
@@ -158,9 +158,9 @@
 - 失败即非零退出；兜底/未映射只打印，不让无关改动变红。
 - 不碰 `projects/`；`run.py` 已有的“示例项目脏了不跑”保护继续生效。并行线程用 `DC_E2E_OFFSET`。
 
-### 6.3 CI：PR 跑“smoke ∪ impact”，夜间继续全量（阶段 2，未实施）
+### 6.3 CI：PR 跑“smoke ∪ impact”，夜间继续全量（阶段 2，已接上）
 
-- 本地 CI 骨架落地后，PR 的 e2e 作业先取到 base（`fetch-depth: 0` 或显式 `git fetch origin main`），再取 `pnpm verify --changed --base origin/main --list-suites`（已含 smoke），交给 `e2e/run.py`。
+- PR 的 e2e 作业先取到 base（`git fetch --depth=1 origin <base>`），`script/check/e2e --from-impact --base origin/<base>` 调 `pnpm verify --changed --json` 取套件（已含 smoke），原样打印计划；计划失败时退回 smoke 并只警告。
 - 预算：`pnpm verify` 按 `WEIGHTS` 汇总，默认 900 秒 / 8 个 impact 套件；超出只警告、不截断、不失败。先观察两周，再考虑设为必过。
 - 作业摘要打印 `--markdown` 计划：改动文件 → 规则 / 套件 / `FALLBACK` / 基线影响；让 reviewer 一眼看到有没有漏规则。
 - 夜间与 tag 的全量、4 片、`baseline` 单独作业**不变**。PR 仍然不跑 `baseline`。
@@ -227,11 +227,11 @@
 - 文档：`docs/{en,zh}/development.md` 增加 `pnpm verify` 一段；`.design/harness.md` 更新；`CLAUDE.md` 的 Build and test 段加一行。
 - 验收（本地）：改 `RequestBar` 的计划里出现 `attach`；改图层树的计划里出现 `delete`；改文档出现 `docs`；未知路径落到 smoke 并标 `FALLBACK`；死 glob 让 `pnpm test` 失败。
 
-### 阶段 2（PR/CI 接线，等本地 CI 骨架）
+### 阶段 2（PR/CI 接线，已实施）
 
-- 本地 CI 线程的 `script/check/changed` 调用 `pnpm verify --changed --json`（或 `--list-suites`），不重复解析 diff。
-- PR 作业跑 `smoke ∪ impact`，把“跑了哪些、为什么、是否超预算”写进作业摘要；超预算只警告，不阻塞。等 `script/check` 的骨架落地后只改 verify 接入的那一段 workflow。
-- PR 模板的 `## Verification` 段；可选地由 CI 发一条摘要评论（需要 `pull-requests: write`，是权限变更，单独决定）。
+- `script/check/changed` 调 `pnpm verify --changed`（`--dry-run` 用 `--json` 展示计划），不重复解析 diff。
+- PR 作业跑 `smoke ∪ impact`，计划写进作业摘要；超预算只警告，不阻塞（`script/check/e2e --from-impact` 计划失败时退回 smoke）。
+- PR 模板的 `## Verification` 段仍未做；可选地由 CI 发一条摘要评论（需要 `pull-requests: write`，是权限变更，单独决定）。
 
 ### 阶段 3（baseline-debt，已实施）
 
@@ -288,4 +288,5 @@
 
 - 兜底什么时候从警告收紧为失败（看两周内的兜底次数）。
 - 截图基线债务的批量处理时间（本方案只提供清单，不排期）。
-- 阶段 2 的 CI 接线由本地 CI 骨架（`script/check`）定；本线程只改 verify 接入的那一段。
+- PR 模板是否加 `## Verification` 段；要不要由 CI 发一条摘要评论（需要 `pull-requests: write`）。
+- 阶段 2 的 CI 接线已由 `script/check` 接上（见 §6.3）。
