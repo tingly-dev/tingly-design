@@ -1,6 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import Anthropic from '@anthropic-ai/sdk';
 import { BOX_KEY_FIELD, KEY_FIELDS, TINGLY_BOX_URL, cleanUrl, migrateSaved, resolveAi, sanitizeSaved, type AiEnv, type AiResolved, type AiSaved, type KeyFrom } from '@dc/core';
 import { CONFIG_FILE } from './layout';
 
@@ -17,7 +16,6 @@ const env = (): AiEnv => ({
   key: process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY,
   claudeBaseUrl: process.env.DC_CLAUDE_BASE_URL,
   claudeKey: process.env.DC_CLAUDE_API_KEY || process.env.DC_CLAUDE_AUTH_TOKEN,
-  fastModel: process.env.DC_FAST_MODEL,
   claudeModel: process.env.DC_DELEGATE_MODEL,
   claudeCommand: process.env.DC_CLAUDE_COMMAND || process.env.DC_CLAUDE_BIN,
   imageBaseUrl: process.env.DC_IMAGE_BASE_URL,
@@ -42,7 +40,7 @@ await loadSaved();
 
 type KeyField = (typeof KEY_FIELDS)[number];
 /** The address each saved key was given for (the Tingly Box token has Box's own, fixed). */
-const KEY_ADDRESS: Record<KeyField, 'fastBaseUrl' | 'claudeBaseUrl' | 'imageBaseUrl' | null> = { fastKey: 'fastBaseUrl', claudeBoxKey: null, claudeKey: 'claudeBaseUrl', imageKey: 'imageBaseUrl' };
+const KEY_ADDRESS: Record<KeyField, 'claudeBaseUrl' | 'imageBaseUrl' | null> = { claudeBoxKey: null, claudeKey: 'claudeBaseUrl', imageKey: 'imageBaseUrl' };
 /** A saved key stays only while its card still points at the address it was saved for: another address gets no key it was not given for. */
 const keptKey = (f: KeyField, next: AiSaved): string => {
   const a = KEY_ADDRESS[f];
@@ -65,10 +63,9 @@ export function withKeyFrom(draft: AiSaved, keyFrom: KeyFrom = {}): AiSaved {
   return out;
 }
 
-/** The host's key stands in for the fast card's and a custom Claude Code address's, as `ANTHROPIC_*` always did. */
+/** The host's key stands in for a custom Claude Code address's, as `ANTHROPIC_*` always did. */
 const hostKey = (): string => (env().key ?? '').trim();
 const secret = (field: KeyField, draft?: AiSaved): string => (draft ? draft[field] || keptKey(field, draft) : saved?.[field]) || '';
-const fastKeyOf = (draft?: AiSaved): string => hostKey() || secret('fastKey', draft);
 
 /** Write the file (the keys are in it: only the owner reads it) and make the next request read the new settings. */
 async function persist(next: AiSaved): Promise<void> {
@@ -77,7 +74,6 @@ async function persist(next: AiSaved): Promise<void> {
   const tmp = `${FILE}.${process.pid}.tmp`;
   await writeFile(tmp, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
   await rename(tmp, FILE);
-  client = null;
 }
 
 /** `reset` forgets every saved value, tokens too; otherwise a token the save does not carry is kept (the dialog never reads one back). */
@@ -104,22 +100,6 @@ export function imageEndpoint(draft?: AiSaved): { baseUrl: string; key: string; 
   // a host that fixed Tingly Box as its gateway lends that one token to Box's image address
   const key = (env().imageKey ?? '').trim() || secret('imageKey', draft) || (r.key.source === 'env' ? hostKey() : '');
   return { baseUrl: r.baseUrl.value, key, model: r.model.value };
-}
-
-let client: { sig: string; sdk: Anthropic } | null = null;
-
-/** The Anthropic client for fast AI, or null while there is no key. Rebuilt when the settings change. */
-export function fastClient(draft?: AiSaved): Anthropic | null {
-  const r = aiResolved(draft).fast;
-  if (!r.ready) return null;
-  const key = fastKeyOf(draft);
-  const fromEnv = r.key.source === 'env';
-  const sig = JSON.stringify([r.baseUrl.value, fromEnv ? '' : key]);
-  if (!draft && client?.sig === sig) return client.sdk;
-  // a key from the environment is left to the SDK, which knows whether it is a token or an API key
-  const sdk = new Anthropic({ ...(r.baseUrl.value ? { baseURL: r.baseUrl.value } : {}), ...(fromEnv ? {} : { apiKey: key }) });
-  if (!draft) client = { sig, sdk };
-  return sdk;
 }
 
 /** The key a host gave for Claude Code itself (`DC_CLAUDE_API_KEY` / `DC_CLAUDE_AUTH_TOKEN`). */
@@ -155,18 +135,5 @@ export async function boxReachable(): Promise<boolean> {
     return true;
   } catch {
     return false;
-  }
-}
-
-/** One tiny request through the connection, to say whether the key and model work. */
-export async function testFast(draft?: AiSaved): Promise<{ ok: boolean; ms: number; error?: string }> {
-  const sdk = fastClient(draft);
-  const t0 = Date.now();
-  if (!sdk) return { ok: false, ms: 0, error: 'noKey' };
-  try {
-    await sdk.messages.create({ model: aiResolved(draft).fast.model.value, max_tokens: 8, messages: [{ role: 'user', content: 'ping' }] }, { timeout: 15000, maxRetries: 0 });
-    return { ok: true, ms: Date.now() - t0 };
-  } catch (e) {
-    return { ok: false, ms: Date.now() - t0, error: (e as Error).message };
   }
 }

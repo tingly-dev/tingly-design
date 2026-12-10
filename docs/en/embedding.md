@@ -10,7 +10,7 @@ Tingly Design can run inside another app, the way Tingly Box mounts it as a page
  │ its own page with an <iframe  │                     │ editor, API and sandbox, all       │
  │ src="/design/?theme=…">       │ ←── postMessage ──→ │ under DC_BASE_PATH=/design         │
  └───────────────────────────────┘                     │ files in DC_PROJECTS               │
-         model gateway  ←──── ANTHROPIC_BASE_URL ───── │ fast AI and Claude Code            │
+         model gateway  ←──── ANTHROPIC_BASE_URL ───── │ Claude Code                        │
                                                        └───────────────────────────────────┘
 ```
 
@@ -47,11 +47,11 @@ Run `node <bundle>/server.mjs` with these variables:
 | `DC_BASE_PATH` | The prefix it is mounted under, such as `/design`. One or more segments work (`/apps/design/<key>`); every route, the editor and its assets move below the whole prefix, and the bare prefix redirects to `prefix/`. Forward the path unchanged. |
 | `DC_PROJECTS` | A folder in the host's data directory, such as `~/.tingly-box/design/projects`. A missing folder is created empty; the server never seeds projects. Unset, the bundle keeps projects in `~/.tingly-design/projects`, never inside its own folder, which an upgrade replaces. While it runs, the server keeps a `.server.json` there, so `tingly-design open` and `new` on the same folder go through it ([command line](./cli.md#with-the-editor-open)). |
 | `DC_LINKS` | `0` to keep every project in `DC_PROJECTS`. Otherwise people can open a project folder anywhere on the machine, or create one there, from the launcher; such folders are listed in `DC_PROJECTS/.links.json` and stay where they are. |
-| `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` | The host's model gateway and a token for it. Fast AI calls it; when the gateway is Tingly Box, "hand to Claude Code" starts `claude` on Box's `claude_code` routing (`<box>/tingly/claude_code`) with the same token, so Box's profile, usage and limits apply. A person's saved choice in **AI model settings** wins over this. |
+| `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` | The host's model gateway and a token for it. When the gateway is Tingly Box, "hand to Claude Code" starts `claude` on Box's `claude_code` routing (`<box>/tingly/claude_code`) with the same token, so Box's profile, usage and limits apply. A person's saved choice in **AI model settings** wins over this. |
 | `DC_CLAUDE_BASE_URL`, `DC_CLAUDE_API_KEY` (`DC_CLAUDE_AUTH_TOKEN` works too) | A Claude Code endpoint of its own, when it should not be the host's gateway or Box's routing; it wins over the gateway above and loses to a saved choice. |
-| `DC_FAST_MODEL`, `DC_DELEGATE_MODEL` | Model names the gateway understands. |
+| `DC_DELEGATE_MODEL` | The model name the gateway understands for Claude Code. |
 | `DC_CLAUDE_COMMAND` | Where the `claude` command is (a path, or a name); `DC_CLAUDE_BIN` is an alias. Without it the server looks on its PATH (with `PATHEXT` on Windows) and in the usual install folders. |
-| `DC_IMAGE_BASE_URL`, `DC_IMAGE_MODEL`, `DC_IMAGE_API_KEY`, `DC_IMAGE_ENABLED` | Optional: an OpenAI-style image gateway (`<base>/images/generations`, `<base>/images/edits`), its model name and key. Tingly Box's is `http://localhost:12580/tingly/imagegen/v1`. Unset, the ImageGen card has its own address and key like the other cards, except that a host whose `ANTHROPIC_BASE_URL` is Tingly Box gets Box's image address with `ANTHROPIC_AUTH_TOKEN`. `DC_IMAGE_ENABLED=0` switches image generation off for every project while keeping the settings. |
+| `DC_IMAGE_BASE_URL`, `DC_IMAGE_MODEL`, `DC_IMAGE_API_KEY`, `DC_IMAGE_ENABLED` | Optional: an OpenAI-style image gateway (`<base>/images/generations`, `<base>/images/edits`), its model name and key. Tingly Box's is `http://localhost:12580/tingly/imagegen/v1`. Unset, the ImageGen card has its own address and key like Claude Code's, except that a host whose `ANTHROPIC_BASE_URL` is Tingly Box gets Box's image address with `ANTHROPIC_AUTH_TOKEN`. `DC_IMAGE_ENABLED=0` switches image generation off for every project while keeping the settings. |
 | `DC_LOG_LEVEL`, `DC_LOG_FORMAT` | Server log: `error`, `warn`, `info` (default), `debug` or `silent`; `json` for one object per line on stderr. See [development](./development.md#server-log). |
 | `DC_CONFIG` | Where the editor's AI model settings are saved (default: `.tingly-design/ai.json` beside `DC_PROJECTS`, or `~/.tingly-design/ai.json` when `DC_PROJECTS` is unset). Anything the host sets above wins over it, and the settings dialog shows that field as set by the host and read-only. |
 | `DC_THEME` | The default look when the person has not picked one (a preset name or JSON, see [Themes](theming.md)). |
@@ -65,13 +65,13 @@ When it is listening it prints one line:
 TINGLY_DESIGN_READY {"port":41873,"basePath":"/design","version":"0.1.0","protocol":2}
 ```
 
-`GET <prefix>/api/health` answers with the same `version`, `protocol` and `basePath`, plus whether fast AI and the `claude` CLI are available. `SIGTERM` (or closing stdin) stops it and any Claude Code run it started.
+`GET <prefix>/api/health` answers with the same `version`, `protocol` and `basePath`, plus whether the `claude` CLI is available. `SIGTERM` (or closing stdin) stops it and any Claude Code run it started.
 
 Claude Code runs in the bundle folder, where it finds its format references, and gets `--add-dir` for a projects folder outside it, and for a project opened from elsewhere. Committing works when the projects folder is inside a git repository and says why not otherwise.
 
 ## 3. Forwarding requests
 
-Forward `<prefix>/*` to `http://127.0.0.1:<port><prefix>/*` with the path, query and body unchanged, and without buffering responses: `<prefix>/api/projects/<p>/events` is a server-sent event stream and `<prefix>/api/projects/<p>/fast-edit` streams text.
+Forward `<prefix>/*` to `http://127.0.0.1:<port><prefix>/*` with the path, query and body unchanged, and without buffering responses: `<prefix>/api/projects/<p>/events` is a server-sent event stream.
 
 The server has no login of its own. If the host has one, check it in the forwarding layer. Artboards run in sandboxed frames with an opaque origin, so their requests carry no cookies: let `GET <prefix>/sandbox/*` (the open-source runtime) and `GET <prefix>/api/projects/<p>/raw/*` (a project's images and fonts) through without it, or the canvas cannot draw.
 
@@ -111,7 +111,7 @@ Messages from the editor are addressed to the parent's origin when the browser e
 - **Keyboard.** Focus the frame after opening a project; while it has focus, do not handle global shortcuts (the editor listens on its own window only).
 - **Secure context.** Serve it over HTTPS or localhost: clipboard and fullscreen need it.
 - **Storage.** A third-party frame may have its storage partitioned or blocked; the editor keeps working and remembers less.
-- **Streaming.** Forward `<prefix>/api/projects/<p>/events` and `.../fast-edit` without buffering.
+- **Streaming.** Forward `<prefix>/api/projects/<p>/events` without buffering.
 - **Framing policy.** Set `DC_FRAME_ANCESTORS` to your origin(s); unset, no CSP header is sent.
 - **One server per projects folder.** Two servers on one `DC_PROJECTS` race on the watcher and `.server.json`.
 

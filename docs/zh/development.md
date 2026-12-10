@@ -26,7 +26,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 
 其他套件按中文的标签找元素，所以浏览器用 `zh-CN` 语言运行；英文由 `i18n.py` 覆盖。
 
-`pnpm e2e` 一条命令跑完下表里除 `delegate` 以外的所有套件：按组先起好各自要的东西（带 mock 模型的 `pnpm dev`；给 `ai_settings` 用的不配模型的 `pnpm dev`；自己起服务的套件先 `pnpm build`；`embed` 先 `pnpm bundle`），逐个跑完，最后打印一张表（`--jobs 4` 把整套切成四片同时跑，每片用自己的一份仓库副本和自己的端口；`--shard 2/4` 只跑其中一片，CI 就是这样把整套分到四台机器上）；哪些检查没过写在 `e2e/out/report.md` 和 `report.json`，每个套件的输出在 `e2e/out/logs/`。`pnpm e2e slides docs` 只跑这几个，`--smoke` 跑 PR 用的小集合（每种类型的打开、编辑、写回，加上项目级搜索、命令面板和运行反馈），`--list` 列出分组，`--real` 加上 `delegate`，`--skip baseline` 去掉某个套件（CI 里截图基线单独一个作业、在干净的检出上只跑它，和录基线时一样）。套件会改示例项目，再用 `git checkout` 改回去，所以 `projects/` 里有没提交的改动时它不开跑（`--force` 强制跑）。整套串行大约三十五分钟（74 个套件，2026-12-07 实测约 2080 秒）；按 `e2e/run.py` 的 `WEIGHTS` 切成四片后，最慢的一片约十分钟。
+`pnpm e2e` 一条命令跑完下表里除 `delegate` 以外的所有套件：按组先起好各自要的东西（带 mock 模型的 `pnpm dev`；给 `ai_settings` 用的不配模型的 `pnpm dev`；自己起服务的套件先 `pnpm build`；`embed` 先 `pnpm bundle`），逐个跑完，最后打印一张表（`--jobs 4` 把整套切成四片同时跑，每片用自己的一份仓库副本和自己的端口；`--shard 2/4` 只跑其中一片，CI 就是这样把整套分到四台机器上）；哪些检查没过写在 `e2e/out/report.md` 和 `report.json`，每个套件的输出在 `e2e/out/logs/`。`pnpm e2e slides docs` 只跑这几个，`--smoke` 跑 PR 用的小集合（每种类型的打开、编辑、写回，加上项目级搜索、命令面板和运行反馈），`--list` 列出分组，`--real` 加上 `delegate`，`--skip baseline` 去掉某个套件（CI 里截图基线单独一个作业、在干净的检出上只跑它，和录基线时一样）。套件会改示例项目，再用 `git checkout` 改回去，所以 `projects/` 里有没提交的改动时它不开跑（`--force` 强制跑）。整套串行大约三十五分钟（71 个套件，2026-12-07 实测约 2080 秒）；按 `e2e/run.py` 的 `WEIGHTS` 切成四片后，最慢的一片约十分钟。
 
 `pnpm eval` 是另一种检查：让无头的 Claude Code 把同一个设计任务各做一遍，一遍用 skill 加命令行，一遍用 MCP 服务，再给它留下的东西打分，出一张对照表（过不过、工具调用数、`check` 和 `look` 的轮数、费用、用时）。需要登录好的 `claude` 和 Chrome，花几美元、要几分钟，所以不在 `pnpm test`、`pnpm e2e` 和 CI 里。`pnpm eval -- --list` 列出任务，`--task`、`--route`、`--runs`、`--model`、`--judge`（再请一次评审看最终的图）和 `--cli "node dist/tingly-design/cli.mjs"`（评测 bundle 或 npm 包，而不是源码）选跑什么，结果在 `evals/out/`。它的纯函数部分（读 transcript、打分）由 `pnpm test` 做单元测试；设计见 `.design/agent-evals.md`。
 
@@ -40,7 +40,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/slide_layouts.py` | 幻灯片版式与母版：从起步版式新建页（首次使用时落成 deck 里的文件）、撤销、把当前页另存为版式、应用版式时看映射预览且保留页里的文字、改版式一次撤销更新所有使用它的页并可重做、单页覆盖在下一次改版式时保留且能重置为版式、删除有引用的版式先询问、页面仍通过幻灯片格式检查 |
 | `python3 e2e/ds.py` | 设计系统：封面与品牌手册、改颜色/改名带别名/增删、文字与圆角、组件预览、上传资源、外部改坏后的提示、新建、装进幻灯片后选 token 与文字样式、移除（22 项） |
 | `python3 e2e/dash.py` | 看板：查询/CSV/JSON 加载、标注核对、筛选与点行筛选、数据模式、改查询（拒绝写入）、停止与恢复自动刷新、外部改数据文件与页面、失败状态、`.runs.json`、代码面板、新建（25 项） |
-| `python3 e2e/docs.py` | 文档：标签页与大纲、浏览不写盘、打字/勾待办/改单元格都只改一行、`/` 菜单、格式菜单、外部改动实时进来且不被覆盖、评论（回复/解决/新建）、标签页增删改、版式、AI 改写（有模拟模型时）、导出 HTML、新建（66 项） |
+| `python3 e2e/docs.py` | 文档：标签页与大纲、浏览不写盘、打字/勾待办/改单元格都只改一行、`/` 菜单、格式菜单、外部改动实时进来且不被覆盖、评论（回复/解决/新建）、标签页增删改、版式、导出 HTML、新建（66 项） |
 | `python3 e2e/block_bar.py` | 光标所在块的角部操作栏：表格在块角拿到 CSV / 复制为 PNG / 保存为 PNG（与共用菜单同一套词）、csv 围栏把源文本当文件交出去、mermaid 图示存为 PNG、光标离开块栏就消失（.design/block-corner-bar.md）（10 项） |
 | `python3 e2e/image_gen.py` | 图像生成：要先用没有 `ANTHROPIC_*`、`DC_IMAGE_*` 变量、`DC_CONFIG` 指向临时文件的 `pnpm dev`，再起 `python3 e2e/mock_anthropic.py` 和 `python3 e2e/mock_images.py <日志>`；对话框里的 ImageGen 卡（Tingly Box 的地址加自己的令牌、OpenAI 风格地址加单独的密钥和模型、错地址被拒）、生成一张图和改一张图都存进 `uploads/`、网关的拒绝原样转给人、`uploads/` 之外的路径被拒、密钥不回传 |
 | `python3 e2e/export_menu.py` | 共用的导入 / 导出菜单：每种类型的栏里都有，列出这种类型收什么、能存什么；幻灯片和文档一键存成 PDF（真的 PDF，页数对）、服务端没有 Chrome 时回到打印窗口、状态条（28 项检查） |
@@ -83,38 +83,28 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/i18n.py` | 界面语言：按浏览器语言选英文或中文（带地区的标签也认，其余用英文）、六种类型的示例在英文界面里不剩一个汉字、语言按钮写出当前语言、用各语言自己的名字列出并记住选择、`?lang=` 只管当前标签页、`tinglyDesign` 脚本接口、服务端报错按请求的语言措辞并带固定的 `code`、宿主用 `?lang=` 嵌入、用 postMessage 切换并收到 `language-changed`（29 项） |
 | `python3 e2e/export.py` | 在浏览器里导出：动效在标签页里生成视频文件（按钮显示进度和取消，文件按作品和尺寸命名，尺寸和时长对，帧里有内容），对话框只有摘要、选项折起来，小尺寸、帧率和质量生效，GIF 和菜单里的 GIF… 入口，取消导出，含嵌入内容的作品由服务端的 Chrome 画成 MP4 或 GIF、嵌入内容在画面上（对话框说明原因，尺寸和帧率同样生效），以及没有 Chrome 时同一个作品和一个导入的画板在标签页里导出、嵌入内容在画面上（每个框架交出自己的画面） |
 | `python3 e2e/embed.py` | 嵌入，先跑 `pnpm bundle`；它自己启动打包好的服务端：清单和就绪行、包里没有示例项目、新项目文件夹保持为空、一切都在 `/design` 之下、编辑写进宿主的文件夹、另一个源上的宿主页面打开项目并收到 `ready` 和 `location`、宿主传主题、`ready` 里的能力声明和宿主发来的 `hello`、多段前缀（`/apps/design/<key>`）下编辑器、沙箱和项目资源都能取到、`DC_FRAME_ANCESTORS` 加上 CSP 头、stdin 关闭和 SIGTERM 时退出（45 项） |
-| `python3 e2e/attach.py` | 附件，先跑 `pnpm build`；它自己启动带模拟模型和替身 `claude` 的服务端：粘贴、选择、拖入文件，拒收和最多 6 个的限制，模型收到的内容块，重试时保留附件，存进 `uploads/`（原图、同一文件只存一份、能读回来），Claude Code 读到的路径，文档页的输入框，幻灯片显示存下的图片，服务端的校验（36 项） |
+| `python3 e2e/attach.py` | 附件，先跑 `pnpm build`；它自己启动带替身 `claude` 的服务端：粘贴、选择、拖入文件，拒收和最多 6 个的限制，存进 `uploads/`（原图、同一文件只存一份、能读回来），Claude Code 读到的路径，文档页的输入框，幻灯片显示存下的图片，服务端的校验（29 项） |
 | `python3 e2e/external_edit.py` | 页面之外的改动（Claude Code、终端、git）不用重载就出现在六种类型打开着的编辑器里：改写每个示例的一个文件，等新文字出现在屏幕上；画板和幻灯片里显示的 `uploads/` 图片被替换后，等新图片出现；对画板、幻灯片和场景的标记做深层改动、插入兄弟节点、连续快速写盘后，已画出的每个 DOM 节点仍是同一个节点（渐进编辑落在已画好的页面上，而不是重建） |
-| `python3 e2e/pointer.py` | 实时编辑指针：外部改写画板、幻灯片、动效场景和文档标签页时，改到的元素或块的角上出现写入者颜色的鼠标光标指针，带名字，点击能穿过，几秒后消失；通过 `POST /api/projects/:p/pointer` 声明的两个参与者同时出两个指针，各有名字和颜色，停下的那个指针消失；另一个窗口（`x-dc-client`）保存时出“其他人”的指针；快速 AI 的回复落在哪里就标在哪里，本窗口自己保存不出指针 |
-| `python3 e2e/run_feed.py` | 请求栏的运行卡片，先跑 `pnpm build`；它自己启动带模拟模型和替身 `claude` 的服务端：请求回显、快速 AI 的语句数和撤销，Claude Code 的步骤（相对路径、说的话）、计时、停止按钮、忙时按 Enter 保留输入、画板徽标、结果和改动文件、步骤收起展开、撤销整次运行、失败后放回输入框、中途打开的编辑器看到已做的步骤、停止，其余五种类型各跑一次，动效的播放位置只告诉 Claude Code 不回显、运行时动效舞台不动、请求历史、请求接着或不接上一次 Claude Code 对话、把请求栏收成药丸（40 项） |
+| `python3 e2e/pointer.py` | 实时编辑指针：外部改写画板、幻灯片、动效场景和文档标签页时，改到的元素或块的角上出现写入者颜色的鼠标光标指针，带名字，点击能穿过，几秒后消失；通过 `POST /api/projects/:p/pointer` 声明的两个参与者同时出两个指针，各有名字和颜色，停下的那个指针消失；另一个窗口（`x-dc-client`）保存时出“其他人”的指针 |
+| `python3 e2e/run_feed.py` | 请求栏的运行卡片，先跑 `pnpm build`；它自己启动带替身 `claude` 的服务端：请求回显，Claude Code 的步骤（相对路径、说的话）、计时、停止按钮、忙时按 Enter 保留输入、画板徽标、结果和改动文件、步骤收起展开、撤销整次运行、失败后放回输入框、中途打开的编辑器看到已做的步骤、停止，其余五种类型各跑一次，动效的播放位置只告诉 Claude Code 不回显、运行时动效舞台不动、请求历史、请求接着或不接上一次 Claude Code 对话、把请求栏收成药丸（40 项） |
 | `python3 e2e/ds_ask.py` | 设计系统的请求栏，先跑 `pnpm build`，自己起服务器和一个假的 `claude`：在颜色页（栏在底部，预览用深色主题）和组件页（打开对话面板）发的请求，带着打开的页面、它显示的文件和预览的主题到达 Claude Code，改动落在打开的设计系统里；本机的 `claude` 命令跑不起来时，栏子说明原因并打开 AI 设置（12 项） |
 | `python3 e2e/import_board.py` | 从项目导入，先跑 `pnpm build`；它自己在示例项目的副本上启动服务端：把示例特效画板（tingly-box-console-canvas 的 Glow）经"来自另一个项目的页面…"放进幻灯片和动效，副本在 `uploads/`、来源记进索引，舞台和播放器都画出来、同一时刻同一帧，参数写进嵌入块、还原、从原画板更新，以及画布的时间滑块（24 项） |
 | `python3 e2e/linked_page.py` | 链接的页面，先跑 `pnpm build`，`TMPDIR` 要短（Chrome 的套接字路径不能超过约 108 个字符）；它自己在示例项目的副本上启动服务端：画布的画板经文档的 `/` 菜单、看板放到幻灯片上、文档标签页放到画布上、幻灯片放到动效的场景里（导入 / 导出菜单），每个都是服务端 Chrome 画的 `uploads/linked/` 下的 PNG、记进索引；选择器的分组和搜索、面板和文档图片表单写着来源、别的写者重新读入时表单不关闭、重新打开项目时发现原作品变了、更新和提示条里的撤销、断开及其撤销、原作品删了（在回收站）而副本不动、看板不接收页面（69 项） |
-| `python3 e2e/chat_panel.py` | 对话面板，先跑 `pnpm build`；它自己启动带模拟模型和替身 `claude` 的服务端：默认在底部、运行卡片收成一行，历史列表的一行点开是回答，顶栏的“对话”按钮把对话打开成最左边的一栏、类型自己的列表右移、右侧面板仍开着，记录留着（步骤折成一个数、回答、文件名片、只有最新一轮能撤销、放回输入框、新对话是一条分隔线、来自命令行的请求有标注），草稿跨开合，刷新后一样、存在项目文件夹里但不在项目文件里，拖动、方向键和双击它的右边，窗口太窄按钮灰掉并说明，旧的左侧设置迁移一次，以及每种类型里两条独立左列（对话在最左、类型列表在右）、右侧面板照旧、别处发来的运行点亮按钮而不打开对话栏、动效没有空槽位 |
-| `python3 e2e/chat_copy.py` | 从对话里复制，先跑 `pnpm build`；它自己启动带模拟模型和替身 `claude` 的服务端：鼠标拖选、双击、三击都能选中回答或请求，⌘C / Ctrl+C 把选中的文字放进系统剪贴板，对话面板、底部请求栏的运行卡片、历史列表以及每种类型的对话面板都一样；画布上的元素仍能用 ⌘C / ⌘V 复制粘贴，选中的对话文字只在下次点击画板之前优先于选中的元素 |
+| `python3 e2e/chat_panel.py` | 对话面板，先跑 `pnpm build`；它自己启动带替身 `claude` 的服务端：默认在底部、运行卡片收成一行，历史列表的一行点开是回答，顶栏的“对话”按钮把对话打开成最左边的一栏、类型自己的列表右移、右侧面板仍开着，记录留着（步骤折成一个数、回答、文件名片、只有最新一轮能撤销、放回输入框、新对话是一条分隔线、来自命令行的请求有标注），草稿跨开合，刷新后一样、存在项目文件夹里但不在项目文件里，拖动、方向键和双击它的右边，窗口太窄按钮灰掉并说明，旧的左侧设置迁移一次，以及每种类型里两条独立左列（对话在最左、类型列表在右）、右侧面板照旧、别处发来的运行点亮按钮而不打开对话栏、动效没有空槽位 |
+| `python3 e2e/chat_copy.py` | 从对话里复制，先跑 `pnpm build`；它自己启动带替身 `claude` 的服务端：鼠标拖选、双击、三击都能选中回答或请求，⌘C / Ctrl+C 把选中的文字放进系统剪贴板，对话面板、底部请求栏的运行卡片、历史列表以及每种类型的对话面板都一样；画布上的元素仍能用 ⌘C / ⌘V 复制粘贴，选中的对话文字只在下次点击画板之前优先于选中的元素 |
 | `python3 e2e/side_resize.py` | 侧栏宽度，先跑 `pnpm build`；它自己启动服务端：每种类型里每一列（右侧面板、幻灯片缩略图列、文档的标签页和批注、设计系统的导航、看板的数据来源、对话栏）的边都能拖动、用方向键、双击调整宽窄，刷新后宽度还在，页面不会横向滚动 |
 | `python3 e2e/import_here.py` | 往打开的项目里导入，先跑 `pnpm build`；它自己在示例项目的副本上启动服务端：每种类型的导入按钮、拖到任何地方、粘贴，网页文件夹变成画布上已有内容旁边的新画板（原文件留在 `uploads/`），粘贴 SVG，图片放到画布和幻灯片上，带图片的 Markdown 变成文档标签页，CSV 变成看板数据集，字体和 SVG 进设计系统，拒收，动效不收（29 项） |
 | `python3 e2e/check_snapshots.py` | `check --snapshots` 查版面，先 `pnpm build`；在自己的项目文件夹上跑命令行：示例幻灯片的副本里放一行超出页面边缘的字、一行被框裁掉的字、一行淡色说明和一页空白，每样都报警告，deck 级规则（留下的占位、拆开的单词、和单位分开的数字、过小的字、只占上半页的页、唯一偏了位置的标题）也都报，原样的示例幻灯片一条也不报，每页照样画出来；看板画错的规则也查（26 项） |
 | `python3 e2e/baseline.py` | 截图基线：要先 `pnpm dev`；启动页和每种类型的示例，以及把对话作为最左一栏打开后的同一批示例，明暗 × 中英，外加画布的 Theme 标签和快捷键对话框打开时的两种状态（60 张，1440×900），每张和 `e2e-baselines` 分支上的那张比；超过 0.2% 的像素变了算警告（`WARN`，进报告但不让运行失败），截图、基线图和差异图留在 `e2e/out/baseline-diffs/`；对话框、对话列有没有打开的检查仍然算失败；`DC_RECORD=1` 把新截图写到 `e2e/out/baselines-new/`，`DC_BASELINES=<文件夹>` 改成和一个文件夹比。CI 里它单独一个作业、在干净的检出上只跑它，和录基线时一致 |
 | `python3 e2e/perf.py`（`pnpm perf`，或 `pnpm e2e perf`） | 大项目基准：生成 40 标签页的文档、80 页的幻灯片、300 个画板/便签的画布（约 13 MB，`scripts/make-perf-projects.mjs`），用自己的端口起一套服务端和编辑器（`DC_PROJECTS` 指向 `e2e/out/perf/projects`），记录打开到可交互、类型切换、翻页、画布平移/缩放的帧间隔、服务端读文件、内存和长任务，写出 `e2e/out/perf/report.{json,md}`，并按 `THRESHOLDS` 里的防回退阈值判定失败（产品目标与仍未覆盖的部分见 `.design/performance.md`） |
-| `python3 e2e/ai_settings.py` | AI 模型设置：要先用没有 `ANTHROPIC_*` 变量、`DC_CONFIG` 指向临时文件的环境跑 `pnpm dev`，再跑 `python3 e2e/mock_anthropic.py`；请求栏的提示、从启动页和项目里打开对话框、三张卡的顺序（Claude Code、ImageGen、快速 AI）和 Claude Code 的本地 / Tingly Box / 自定义标签、Box 配置档、endpoint 一行和它的来源、拒绝不合法地址、经模拟服务做一次连通性测试、恢复默认、把令牌交给另外两张卡、保存后不回传任何密钥、改一张卡不动另外两张 |
+| `python3 e2e/ai_settings.py` | AI 模型设置：要先用没有 `ANTHROPIC_*` 变量、`DC_CONFIG` 指向临时文件的环境跑 `pnpm dev`，再跑 `python3 e2e/mock_anthropic.py`；请求栏的提示、从启动页和项目里打开对话框、两张卡的顺序（Claude Code、ImageGen）和 Claude Code 的本地 / Tingly Box / 自定义标签、Box 配置档、endpoint 一行和它的来源、拒绝不合法地址、经模拟服务做一次连通性测试、恢复默认、把令牌交给 ImageGen 那张卡、保存后不回传任何密钥、改一张卡不动另外两张 |
 | `python3 e2e/conversation.py` | 项目保存的 Claude Code 对话：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`，由一个冒充 `claude` 的脚本记录每次调用：第一条请求开一段对话、服务端把会话号存在项目文件夹里，下一条接着说，`fresh` 开新的，显式给的会话优先，Claude Code 已不认识的会话自动改开新对话（11 项）。也记录它拿到的 endpoint：保存的地址带着令牌到达命令，恢复默认把两者都去掉 |
 | `python3 e2e/follow_up.py` | 手动改了设置之后的提议：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；幻灯片尺寸小改不出提议，改成形状差很多时请求栏上方出现“重新排版”提议且不自动运行，“改写请求”把准备好的请求放进输入框，“忽略”收起，改回原样不出提议，装入设计系统会提议换成这套风格，接受则把它连同改了什么、项目设置一起交给 Claude Code（15 项）|
 | `python3 e2e/chat_interject.py` | 往正在运行的 Claude Code 一轮里插消息，以及回答按 x-markdown 读：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；运行中发的消息先显示“已插入”再变“已读到”，替身脚本记录它在本轮结束前收到、最终回答同时回应两条，刷新后记录还在；停止时未读的标“未送达”并放回输入框、不自动开新一轮；不接受流式输入的 claude 把它排队、由同一会话的下一轮收到；回答按 x-markdown 画（表格、代码 + 复制、安全链接和图片、脚本不执行），流式回答原地出现一次；100 轮的记录打开够快（24 项）|
 | `python3 e2e/review.py` | 批阅：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；打开批阅面板后什么都不选中，点页面留下一条带针脚的编号批注（画布、一页幻灯片、一个动效场景），再点回到它，批阅不往项目里写东西，批注刷新后还在、按钮上显示条数，删掉的批注用撤销放回，一个请求带上所有写了字的批注（原话、元素源码、怎么看这些话），没写字的留下，关掉面板属性面板和选中回来（32 项）|
 | `python3 e2e/slides_look.py` | 打开的 deck 看 Claude Code 画出来的样子：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；没有运行时手改不写报告；一次运行写一页留着占位、拆了单词、内容只占上半页的幻灯片，在它等待时读到写好的 `.runs.json`（每一页显示的幻灯片、改过那页的版面警告、deck 下的占位）和 `renders/look/` 里那页的图（9 项检查） |
-| `python3 e2e/fast.py` | 快速 AI：流式执行、报错撤销、重试、回写 |
-| `python3 e2e/fast_slides.py` | 幻灯片上的快速 AI：报错重试、越出幻灯片格式时撤销并把原因告诉模型 |
-| `python3 e2e/fast_motion.py` | 动效场景上的快速 AI：模型看到作品尺寸和播放头所在的场景、报错重试、越出格式时撤销并说明、保留时间属性 |
 | `python3 e2e/prototype.py` | 原型连线：属性面板的“链接到”把 `data-goto` 写到另一页幻灯片 / 画板或外部网址，编辑态的链条标记，放映时点热点跳转、点空白仍翻页，Backspace 和“返回”回到来源，`javascript:` 网址被拒，目标被删后显示断链并可改选，Tab + Enter 触发，单文件 HTML 保留链接，画布画板跳转，以及 50 个热点时的点击延迟（24 项）|
 | `python3 e2e/delegate.py` | 真的调用本机 `claude` CLI |
-
-快速 AI 的两项测试使用模拟模型（第一次故意给一行会报错的语句）：
-
-```bash
-python3 e2e/mock_anthropic.py &
-ANTHROPIC_API_KEY=x ANTHROPIC_BASE_URL=http://127.0.0.1:8790 pnpm dev
-```
 
 ## CI 里的 e2e
 
@@ -132,19 +122,16 @@ npm 发布只走 Trusted Publishing：哪里都不存 token，两个包也拒绝
 
 ## 服务端日志
 
-服务端把每个事件写成一行输出到 stderr，不用打开编辑器就能看到快速 AI 和 Claude Code 在做什么：
+服务端把每个事件写成一行输出到 stderr，不用打开编辑器就能看到 Claude Code 在做什么：
 
 ```
-2026-10-14T09:12:03.120Z INFO  fast.start project=demo kind=design model=claude-haiku-5-5 messages=3
-2026-10-14T09:12:04.870Z INFO  fast.done project=demo kind=design model=claude-haiku-5-5 messages=3 ms=1750 chars=212 inputTokens=4120 outputTokens=96
 2026-10-14T09:12:30.004Z INFO  delegate.start run=3f9a project=demo kind=slides model=default promptChars=48 attachments=0
 2026-10-14T09:12:58.331Z INFO  delegate.finish run=3f9a project=demo kind=slides outcome=done ms=28327 steps=6
 ```
 
 | 事件 | 级别 | 字段 |
 |---|---|---|
-| `fast.start` / `fast.done` / `fast.aborted` / `fast.error` | info（`fast.error` 为 error） | project、kind、model、messages、ms、chars、token 数、error |
-| `fast.unavailable`、`delegate.unavailable` | warn | project、reason（没有 API key、没有 `claude` 命令） |
+| `delegate.unavailable` | warn | project、reason（没有 `claude` 命令） |
 | `delegate.start` / `delegate.finish` | info（`outcome=error` 时 warn） | run、project、kind、model、promptChars、attachments、outcome（`done`、`stopped`、`error`）、ms、steps、error |
 | `delegate.step` | debug | run、tool、n |
 | `request.failed`、`watcher.failed` | error | method、path、file、error |

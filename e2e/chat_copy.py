@@ -114,7 +114,6 @@ async def main():
             await pg.goto(f'{base}/?p=tingly-box-console-canvas')
             await pg.wait_for_selector('.board')
             await pg.wait_for_timeout(800)
-            await pg.get_by_role('button', name='Claude Code', exact=True).click()
             await box.fill('把标题改短')
             await box.press('Enter')
             turn = pg.locator('.turn').last
@@ -155,7 +154,6 @@ async def main():
             await pg.wait_for_timeout(800)
             bar = pg.locator('.prompt')
             await bar.locator('textarea').fill('再改一次')
-            await pg.get_by_role('button', name='Claude Code', exact=True).click()
             await bar.locator('textarea').press('Enter')
             await expect(pg.locator('.runfeed')).to_contain_text('Claude Code 完成', timeout=20000)
             await copy_checks('bottom bar', pg.locator('.runfeed'), ANSWER)
@@ -171,9 +169,6 @@ async def main():
                 await pg.wait_for_selector('.chat-pane', timeout=10000)
                 await pg.wait_for_timeout(700)
                 if not await pg.locator('.turn').count():
-                    # a kind with a fast AI picks who answers; the others only have Claude Code
-                    if await pg.get_by_role('button', name='Claude Code', exact=True).count():
-                        await pg.get_by_role('button', name='Claude Code', exact=True).click()
                     await box.fill('改一下')
                     await box.press('Enter')
                 t_ = pg.locator('.turn').last

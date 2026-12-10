@@ -2,8 +2,8 @@
 elapsed time, stopping, a busy bar that keeps what was typed, the files a run changed, undoing a run, an
 editor that opens mid-run, and the same feed in every kind.
 Run after `pnpm build`: python3 e2e/run_feed.py  (DC_CHROME=/path/to/chrome to use another Chromium)
-Starts its own server (production mode, PORT=0) on a fresh projects folder, with the mock model and a
-stand-in `claude` that reports steps slowly, so it needs neither `pnpm dev` nor an API key."""
+Starts its own server (production mode, PORT=0) on a fresh projects folder, with a stand-in `claude`
+that reports steps slowly, so it needs neither `pnpm dev` nor an API key."""
 import os, sys, asyncio, json, shutil, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
 from common import checker
@@ -11,7 +11,6 @@ from common import checker
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = os.environ.get('DC_CHROME')
-MOCK_PORT = 8792 + int(os.environ.get('DC_E2E_OFFSET', 0))  # a parallel lane shifts every port (e2e/run.py)
 
 check, results = checker()
 # A stand-in for Claude Code that works like the real one, slowly: it says something, reads the format
@@ -90,12 +89,10 @@ async def main():
     shutil.copytree(os.path.join(REPO, 'projects'), projects, ignore=shutil.ignore_patterns('.journal.jsonl', '.runs.json', 'renders'))
     bin_dir = os.path.join(tmp, 'bin'); os.makedirs(bin_dir)
     open(os.path.join(bin_dir, 'claude'), 'w').write(FAKE_CLAUDE); os.chmod(os.path.join(bin_dir, 'claude'), 0o755)
-    mock_log = os.path.join(tmp, 'mock.log'); claude_log = os.path.join(tmp, 'claude.log')
-    mock = subprocess.Popen([sys.executable, os.path.join(HERE, 'mock_anthropic.py'), mock_log, str(MOCK_PORT)])
+    claude_log = os.path.join(tmp, 'claude.log')
     server = subprocess.Popen(
         [os.path.join(REPO, 'apps/server/node_modules/.bin/tsx'), 'src/index.ts'], cwd=os.path.join(REPO, 'apps/server'),
         env={**os.environ, 'NODE_ENV': 'production', 'PORT': '0', 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1',
-             'ANTHROPIC_API_KEY': 'x', 'ANTHROPIC_BASE_URL': f'http://127.0.0.1:{MOCK_PORT}',
              'PATH': bin_dir + os.pathsep + os.environ['PATH'], 'FAKE_CLAUDE_LOG': claude_log},
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     port = None; t = time.time()
@@ -121,37 +118,7 @@ async def main():
             await pg.wait_for_selector('.board')
             await pg.wait_for_timeout(800)
 
-            # the fast model: the request stays in view, the run ends with what to do next
-            pristine = read('tingly-box-console-canvas', 'Main.dc.html')
-            # Claude Code answers by default; the fast model is the one asked for
-            check('the bar offers Claude Code first and answers with it by default', await pg.locator('.prompt .seg button').first.inner_text() == 'Claude Code' and await pg.locator('.prompt .seg button[aria-pressed=true]').inner_text() == 'Claude Code')
-            await pg.locator('.prompt .seg button', has_text='快速 AI').click()
-            await box.fill('把标题改成紫色')
-            await box.press('Enter')
-            await expect(feed.locator('.run-ask')).to_have_text('把标题改成紫色')
-            check('a sent request is cleared from the box and echoed in the feed', await box.input_value() == '')
-            await expect(feed).to_contain_text('已保存', timeout=15000)
-            check('a finished fast run says how long it took', '用时' in await feed.inner_text())
-            check('a retried run counts only the kept statements', '5 条语句' in await feed.inner_text(), await feed.inner_text())
-            saved = lambda: read('tingly-box-console-canvas', 'Main.dc.html') != pristine
-            for _ in range(50):
-                if saved(): break
-                await pg.wait_for_timeout(100)
-            await feed.get_by_role('button', name='撤销').click()
-            for _ in range(50):
-                if not saved(): break
-                await pg.wait_for_timeout(100)
-            check('the feed undoes the fast run', not saved())
-            # the statements can be taken into the Code tab's jQuery box, the advanced path, to adjust by hand
-            await feed.locator('.run-link', has_text='条语句').click()
-            await feed.get_by_role('button', name='在 jQuery 里改').click()
-            await expect(pg.locator('.panel [role="tab"][aria-selected="true"]')).to_have_text('代码')
-            jq = await pg.locator('.jqbox textarea').input_value()
-            check('“在 jQuery 里改” puts the kept statements in the Code tab', len(jq.strip().split('\n')) == 5, jq)
-            await pg.locator('.panel [role="tab"]', has_text='属性').click()
-
             # Claude Code: steps in plain words, elapsed time, a busy bar that keeps what was typed
-            await pg.get_by_role('button', name='Claude Code', exact=True).click()
             original = {f: read('tingly-box-console-canvas', f) for f in os.listdir(os.path.join(projects, 'tingly-box-console-canvas')) if f.endswith('.dc.html')}
             await box.fill('把标题改短')
             await box.press('Enter')
@@ -248,8 +215,7 @@ async def main():
                 await box.wait_for(timeout=10000)
                 await pg.wait_for_timeout(800)
                 if kind in ('slides', 'motion'):
-                    await pg.get_by_role('button', name='Claude Code', exact=True).click()
-                n = len(lines(claude_log))
+                        n = len(lines(claude_log))
                 await box.fill('改一下标题')
                 await box.press('Enter')
                 await expect(feed.locator('.run-ask')).to_have_text('改一下标题')
@@ -301,7 +267,6 @@ async def main():
         try: server.stdin.close()
         except Exception: pass
         server.wait(timeout=10)
-        mock.terminate()
         subprocess.run(['rm', '-rf', tmp])
     passed = sum(ok for _, ok in results)
     print(f'\n{passed}/{len(results)} passed')

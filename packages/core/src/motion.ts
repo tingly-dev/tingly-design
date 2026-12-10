@@ -816,7 +816,7 @@ export function sceneBaseCss(w: number, h: number, css: string): string {
 }
 
 /**
- * A scene file checked as the editor and fast AI see it: the slide subset
+ * A scene file checked as the editor sees it: the slide subset
  * (motion transitions take a duration, so the slide rule for them is left
  * out) and the timing rules, each tied to the element it is about.
  */

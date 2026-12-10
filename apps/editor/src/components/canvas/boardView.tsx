@@ -456,7 +456,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
             {title}
           </span>
         )}
-        {drafting ? <span className="badge ai">{t('canvas.board.fastAiEditing')}</span> : claudeOn && <span className="badge claude">{t('canvas.board.claudeEditing')}</span>}
+        {drafting ? <span className="badge ai">{t('canvas.board.jqEditing')}</span> : claudeOn && <span className="badge claude">{t('canvas.board.claudeEditing')}</span>}
         {error && (
           <span className="badge err" title={error}>
             {t('canvas.board.error')}

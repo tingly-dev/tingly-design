@@ -21,7 +21,6 @@ export default {
                                    Claude Code 存下来的文件夹）、Claude Docs 导出的 .md 导入项目
   prompt <项目> <请求>             把请求交给 Claude Code，和请求栏一样：它改文件，打开着的编辑器
                                    实时显示；最后列出改了什么
-                                   （--fast：由快速 AI 在 Chrome 里改一个画板、幻灯片或场景）
   history <项目>                   改动记录：谁改了哪个文件，最新的在最后
   skills [add [文件夹]]            agent 改项目前要读的格式说明；
                                    add 把它们复制到文件夹的 .claude/skills/ 里（默认：当前文件夹）
@@ -56,7 +55,6 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
   --limit <n>           history：最近 n 条（默认 20，带 --since 时全部）
   --file <文件>         prompt：请求针对的画板、幻灯片、标签页或场景
-  --fast                prompt：用快速 AI 而不是 Claude Code（画布、幻灯片、动效）
   --continue <会话>     prompt：接着之前某次 prompt 输出的某个会话说
   --new                 prompt：开一段新对话（默认接着这个项目上一次的对话）
   --force               skills add：和这个版本不一样的副本也替换掉
@@ -185,8 +183,6 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
     noFfmpeg: '没有 ffmpeg：请安装，或设置 DC_FFMPEG。导出视频需要它。',
     claude: 'Claude Code（claude）：已找到',
     noClaude: 'PATH 里没有 Claude Code（claude）：交给 Claude Code 需要它。',
-    fast: '快速 AI：{{model}}',
-    noFast: '快速 AI：还没有设置模型连接。打开编辑器的 AI 设置，或设置 ANTHROPIC_API_KEY。',
     running: '编辑器正在 {{url}} 运行（进程 {{pid}}）；open 和 new 会交给它。',
     notRunning: '这个项目文件夹上没有运行中的编辑器；open 会启动一个。',
   },
@@ -204,10 +200,8 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   snapshotsWrote_one: '{{count}} 张图，在 {{dir}}',
   snapshotsWrote_other: '{{count}} 张图，在 {{dir}}',
   needPrompt: '请说要做什么：tingly-design prompt {{project}} "<请求>"',
-  noFast: '{{kind}}没有快速 AI。去掉 --fast，把请求交给 Claude Code。',
   noFile: '这个项目里没有 {{file}}。',
   needFile: '请用 --file 指定画板、幻灯片或场景（没有可以默认的）。',
-  promptHandedOver: '快速 AI 把这件事交给了 Claude Code。',
   promptStopped: '已停止。',
   promptChanged_one: '改动记录里多了 {{count}} 条：',
   promptChanged_other: '改动记录里多了 {{count}} 条：',

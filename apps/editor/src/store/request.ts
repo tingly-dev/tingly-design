@@ -4,8 +4,8 @@ import { chatFits, KIND_PANE_IDS, rememberChat, rememberPane, type PaneId } from
 import { writePref } from '../local';
 /**
  * The request bar and conversation, and the shell around them: settings changed by hand and the
- * follow-up they offer, the bar folded, the fast model's run becoming a turn, undoing a Claude Code
- * run, and the conversation / right-pane toggles with what is remembered. The store supplies reads,
+ * follow-up they offer, the bar folded, undoing a Claude Code run, and the conversation / right-pane
+ * toggles with what is remembered. The store supplies reads,
  * writes, its subscriptions and the turn action as `RequestCtx`, so this module imports no
  * module that comes back to `store.ts`; the timing stays exactly where it was.
  */
@@ -14,7 +14,6 @@ import { writePref } from '../local';
 export interface RequestState {
   changes: ConfigChange[];
   followUp: ConfigChange | null;
-  fast: { status: 'idle' | 'running' | 'done' | 'error' | 'delegated'; startedAt?: number };
   project: string | null;
   delegates: RequestDelegate[];
   kind: ProjectKind | null;
@@ -35,8 +34,6 @@ export interface RequestCtx {
   set(patch: Record<string, unknown>): void;
   update(fn: (s: RequestState) => Record<string, unknown>): void;
   subscribe(fn: (s: RequestState, prev: RequestState) => void): void;
-  /** the turn a finished fast-model run becomes, if it is one */
-  fastTurn(fast: RequestState['fast']): Turn | null;
   endTurn(turn: Turn): void;
 }
 
@@ -72,24 +69,6 @@ export function dismissFollowUpIn(ctx: RequestCtx): void {
 export function setBarCollapsedIn(on: boolean, ctx: RequestCtx): void {
   writePref('dc.barCollapsed', on ? '1' : '0');
   ctx.set({ barCollapsed: on, historyOpen: false });
-}
-
-// a fast-model request is one store value; when it ends it becomes a turn, kept here and by the server
-const settled = new Set<number>();
-
-export function watchFast(ctx: RequestCtx): void {
-  ctx.subscribe((s, prev) => {
-    if (s.fast === prev.fast || !s.fast.startedAt) return;
-    // a hand-over to Claude Code is Claude Code's turn, not the fast model's
-    if (s.fast.status === 'delegated') settled.add(s.fast.startedAt);
-    if (s.fast.status !== 'done' && s.fast.status !== 'error') return;
-    if (settled.has(s.fast.startedAt)) return;
-    const turn = ctx.fastTurn(s.fast);
-    if (!turn) return;
-    settled.add(s.fast.startedAt);
-    ctx.endTurn(turn);
-    if (s.project) api.keepTurn(s.project, turn);
-  });
 }
 
 // remember which pane is open, per kind and browser; the conversation is one setting for every kind

@@ -9,16 +9,15 @@ import { TableKit } from '@tiptap/extension-table';
 import Highlight from '@tiptap/extension-highlight';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
-import { docsUserMessage, quoteAt, tabFile } from '@dc/core';
-import { api } from '../../api';
+import { quoteAt, tabFile } from '@dc/core';
 import { display, openPane, toast, useStore } from '../../store';
 import { dateLocale, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
 import { useTranslation } from 'react-i18next';
 import { t as tModule } from '../../i18n';
 import { CommentMarks, commentsKey, docText } from './docText';
-import { blockRange, fence, imageSrc, revealInEditor, sliceMarkdown } from './docEditing';
+import { fence, imageSrc, revealInEditor } from './docEditing';
 import { EditorWithImageControls, ProjectImage, pickImage, putPictures } from './imageNode';
-import { choose, linkPicker, matches, SlashMenu, SPARKS, type SlashAt, type Spark } from './SlashMenu';
+import { choose, linkPicker, matches, SlashMenu, type SlashAt } from './SlashMenu';
 import { loadTab, useDocSave } from './useDocTab';
 
 export { pickImage } from './imageNode';
@@ -43,13 +42,10 @@ export function DocEditor({ tab }: { tab: string }) {
   const thread = useDocs((s) => s.thread);
   const showResolved = useDocs((s) => s.showResolved);
   const threads = useMemo(() => threadsOf(comments, tab, showResolved), [comments, tab, showResolved]);
-  const { synced, timer, nextActor, flush } = useDocSave(tab, file);
+  const { synced, timer, flush } = useDocSave(tab, file);
   const [slash, setSlash] = useState<SlashAt | null>(null);
-  const [spark, setSpark] = useState<Spark | null>(null);
   const [linking, setLinking] = useState(false);
   const rev = useStore((st) => st.assetRev);
-  const [ask, setAsk] = useState('');
-  const abort = useRef<AbortController | null>(null);
 
   const editor = useEditor(
     {
@@ -222,49 +218,6 @@ export function DocEditor({ tab }: { tab: string }) {
     openPane('comments');
   };
 
-  const runSpark = async (request: string) => {
-    const e = editor;
-    const project = useStore.getState().project;
-    if (!e || !project) return;
-    if (timer.current) flush(e);
-    const { from, to } = blockRange(e);
-    const passage = sliceMarkdown(e, from, to);
-    const before = sliceMarkdown(e, 0, from);
-    const after = sliceMarkdown(e, to, e.state.doc.content.size);
-    setSpark({ from, to, request, text: '', state: 'running' });
-    abort.current?.abort();
-    const ac = (abort.current = new AbortController());
-    try {
-      const res = await api.fastEdit(project, [{ role: 'user', content: docsUserMessage({ before, passage, after, request }) }], ac.signal, 'docs');
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? res.statusText);
-      const reader = res.body!.getReader();
-      const dec = new TextDecoder();
-      let text = '';
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        text += dec.decode(value, { stream: true });
-        const err = /\n__ERROR__ (.*)\n?$/.exec(text);
-        if (err) throw new Error(err[1]);
-        setSpark((s) => (s ? { ...s, text } : s));
-      }
-      setSpark((s) => (s ? { ...s, text: text.replace(/^```(?:markdown|md)?\n([\s\S]*?)\n```\s*$/, '$1'), state: 'done' } : s));
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
-      setSpark((s) => (s ? { ...s, state: 'error', error: (err as Error).message } : s));
-    }
-  };
-
-  const applySpark = (mode: 'replace' | 'below') => {
-    const e = editor;
-    if (!e || !spark) return;
-    nextActor.current = 'fast-edit';
-    const range = mode === 'replace' ? { from: spark.from, to: Math.min(spark.to, e.state.doc.content.size) } : spark.to;
-    e.chain().focus().insertContentAt(range, spark.text.trim() + '\n', { contentType: 'markdown' }).run();
-    flush(e);
-    setSpark(null);
-  };
-
   if (!editor) return null;
   const list = slash ? matches(slash.query) : [];
   return (
@@ -303,26 +256,6 @@ export function DocEditor({ tab }: { tab: string }) {
           <button onClick={comment} aria-label={t('docs.format.comment')}>
             {t('docs.format.comment')}
           </button>
-          <span className="sep" />
-          {SPARKS.map(([key, req]) => (
-            <button key={key} className="spark" onClick={() => void runSpark(req)}>
-              ✦ {t(`docs.spark.${key}`)}
-            </button>
-          ))}
-          <input
-            className="askin"
-            placeholder={t('docs.spark.askPlaceholder')}
-            aria-label={t('docs.spark.askLabel')}
-            value={ask}
-            onChange={(ev) => setAsk(ev.target.value)}
-            onKeyDown={(ev) => {
-              ev.stopPropagation();
-              if (ev.key === 'Enter' && ask.trim() && !ev.nativeEvent.isComposing) {
-                void runSpark(ask.trim());
-                setAsk('');
-              }
-            }}
-          />
         </div>
       </BubbleMenu>
       <DocPointers editor={editor} file={file} />
@@ -359,35 +292,6 @@ export function DocEditor({ tab }: { tab: string }) {
             </button>
           ))}
         </SlashMenu>
-      )}
-      {spark && (
-        <div className="sparkpanel" role="dialog" aria-label={t('docs.spark.panelLabel')}>
-          <div className="hint">
-            ✦{' '}
-            {t('docs.spark.status', {
-              status: spark.state === 'running' ? t('docs.spark.running') : spark.state === 'error' ? t('docs.spark.failed', { error: spark.error }) : t('docs.spark.done'),
-              request: ((k) => (k ? t(`docs.spark.${k}`) : spark.request))(SPARKS.find((s) => s[1] === spark.request)?.[0]),
-            })}
-          </div>
-          {spark.text && <pre className="sparktext">{spark.text}</pre>}
-          <div className="row">
-            <button
-              className="btn ghost"
-              onClick={() => {
-                abort.current?.abort();
-                setSpark(null);
-              }}
-            >
-              {t('docs.spark.discard')}
-            </button>
-            <button className="btn ghost" disabled={spark.state !== 'done'} onClick={() => applySpark('below')}>
-              {t('docs.spark.insertBelow')}
-            </button>
-            <button className="btn primary" disabled={spark.state !== 'done'} onClick={() => applySpark('replace')}>
-              {t('docs.spark.replace')}
-            </button>
-          </div>
-        </div>
       )}
     </>
   );

@@ -1,6 +1,5 @@
-"""End-to-end checks for docs: rich-text editing written back block by block, tabs, comments, AI rewrite, export.
-Run with `pnpm dev` up: python3 e2e/docs.py  (DC_CHROME=/path/to/chrome to use another Chromium)
-The AI rewrite check needs the mock model (see README): it is skipped when the server has no API key."""
+"""End-to-end checks for docs: rich-text editing written back block by block, tabs, comments, export.
+Run with `pnpm dev` up: python3 e2e/docs.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import re, os, shutil, asyncio, subprocess, time, json, urllib.request
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
@@ -286,19 +285,6 @@ async def main():
             await pg.get_by_role('menuitem', name='HTML 网页').click()
         html = open(await (await dl.value).path(), encoding='utf-8').read()
         check('the HTML export draws at the same measure as the page', ok and 'body{max-width:600px;margin:40px auto;padding:0 24px}' in html)
-
-        # --- AI rewrite -------------------------------------------------------------------------
-        if health.get('fastEdit'):
-            await pg.locator('.tabname', has_text='Project kinds').click()
-            await body.locator('p', has_text='Fast AI edits one artboard or passage').click(click_count=3)
-            await pg.locator('.bubble button.spark', has_text='改短一些').click()
-            await expect(pg.locator('.sparkpanel .sparktext')).to_contain_text('（已改写）')
-            await pg.locator('.sparkpanel button', has_text='替换').click()
-            ok = await wait_for(lambda: 'which edits them directly.（已改写）' in tab('kinds'))
-            check('AI rewrite replaces the passage', ok, tab('kinds')[-400:])
-            check('…and only that block changed', len(diff('projects/tingly-design-guide-doc/tabs/kinds.md')) == 2, '\n'.join(diff('projects/tingly-design-guide-doc/tabs/kinds.md')))
-        else:
-            print('SKIP AI rewrite (no ANTHROPIC_API_KEY on the server)')
 
         # --- code blocks that draw themselves -----------------------------------------------------
         await pg.locator('.tabname', has_text='Architecture').click()

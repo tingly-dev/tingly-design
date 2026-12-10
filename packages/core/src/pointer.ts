@@ -5,12 +5,12 @@ import type { DcDoc, DcElement } from './parse';
 import { rootElement } from './ops';
 
 /**
- * Someone or something that changes a project: Claude Code, the fast AI, a
- * program outside the editor, another window (another person), or any agent
- * that announces itself. One participant is in one place at a time.
+ * Someone or something that changes a project: Claude Code, a program outside
+ * the editor, another window (another person), or any agent that announces
+ * itself. One participant is in one place at a time.
  */
 export interface Participant {
-  /** stable for as long as it works: `claude`, `fast-edit`, `external`, `client:<id>`, or an announcer's own id */
+  /** stable for as long as it works: `claude`, `external`, `client:<id>`, or an announcer's own id */
   id: string;
   actor: Actor;
   /** a name to show instead of the actor's word (an announced agent, later a person) */
@@ -39,7 +39,6 @@ export const POINTER_FADE_MS = 1200;
  */
 const ACTOR_COLOR: Partial<Record<Actor, string>> = {
   claude: '#7c3aed',
-  'fast-edit': '#0d9488',
   jquery: '#0d9488',
   external: '#db2777',
 };
@@ -131,7 +130,7 @@ export function cleanParticipant(x: unknown): Participant | null {
   if (!x || typeof x !== 'object') return null;
   const o = x as Record<string, unknown>;
   if (typeof o.id !== 'string' || !/^[\w:.@-]{1,64}$/.test(o.id)) return null;
-  const actors: Actor[] = ['human', 'jquery', 'fast-edit', 'claude', 'external', 'undo'];
+  const actors: Actor[] = ['human', 'jquery', 'claude', 'external', 'undo'];
   const actor = actors.includes(o.actor as Actor) ? (o.actor as Actor) : 'external';
   const name = typeof o.name === 'string' ? o.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
   const color = typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : undefined;

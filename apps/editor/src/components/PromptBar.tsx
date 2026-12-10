@@ -1,34 +1,20 @@
-import { Segmented } from './Segmented';
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { elementLabel, attr, type Attachment } from '@dc/core';
 import { display, parsed, useCanvas, useStore } from '../store';
-import type { LastRun } from '../store/agent';
-import { delegateToClaude, runFastEdit } from '../fastedit';
+import { delegateToClaude } from '../claude';
 import { KindRequestOptions, KindRequestSetup, useKindRequest } from './KindRequest';
 import { RequestBar } from './RequestBar';
-import { offerPrompt } from '../headless';
 
-type Target = 'ai' | 'claude';
-
-/** Where requests go: the fast in-page model or Claude Code. jQuery typed by hand lives in the Code tab (panel/panes/JQueryBox.tsx). */
+/** The request bar of canvas, slides and motion: the pointed-at target, handed to Claude Code. */
 export function PromptBar() {
   const { t } = useTranslation();
   const sel = useStore((s) => s.selection);
-  const fast = useStore((s) => s.fast);
   const health = useStore((s) => s.health);
   const canvas = useCanvas();
-  // Claude Code answers by default; the fast model is the rare, quick change the person asks for, and the answer when this machine has no claude command
-  const [picked, setTarget] = useState<Target | null>(null);
-  const target: Target = picked ?? (health?.claudeCli === false && health.fastEdit ? 'ai' : 'claude');
 
   const slides = useStore((s) => s.kind === 'slides');
   const motion = useStore((s) => s.kind === 'motion');
-  const placeholder: Record<Target, string> = slides
-    ? { ai: t('prompt.placeholder.slides.ai'), claude: t('prompt.placeholder.slides.claude') }
-    : motion
-      ? { ai: t('prompt.placeholder.motion.ai'), claude: t('prompt.placeholder.motion.claude') }
-      : { ai: t('prompt.placeholder.canvas.ai'), claude: t('prompt.placeholder.canvas.claude') };
+  const placeholder = slides ? t('prompt.placeholder.slides.claude') : motion ? t('prompt.placeholder.motion.claude') : t('prompt.placeholder.canvas.claude');
   const stageSlide = useStore((s) => s.slide);
   const stageScene = useStore((s) => s.motionView?.scene ?? null);
   const file =
@@ -43,8 +29,6 @@ export function PromptBar() {
             ? `scenes/${stageScene}.html`
             : undefined
           : canvas.order[0];
-  // the command line's prompt --fast types into this bar (headless.ts)
-  useEffect(() => offerPrompt(() => file), [file]);
   const tid = sel?.kind === 'el' ? sel.tid : null;
   const pointed = useStore((s) => {
     if (!file || tid === null) return null;
@@ -55,29 +39,13 @@ export function PromptBar() {
     return `${id ? '#' + id : '#dc' + tid}|${el.tag}|${elementLabel(el)}`;
   });
   const [handle, tag, label] = pointed?.split('|') ?? [];
-  const running = fast.status === 'running';
   const claude = useKindRequest();
-  // the button stops what this bar would otherwise start again: one run per agent at a time
-  const busyRun: LastRun =
-    target === 'claude' || (target === 'ai' && fast.status === 'delegated')
-      ? claude.busyRun
-      : running
-        ? { kind: 'fast' }
-        : null;
-  const disabled =
-    !file || (target === 'ai' && health?.fastEdit === false) || (target === 'claude' && health?.claudeCli === false);
-  const why =
-    target === 'ai' && health?.fastEdit === false
-      ? t('prompt.bar.noFastModel')
-      : target === 'claude' && health?.claudeCli === false
-        ? t('prompt.bar.noClaudeCli')
-        : null;
+  const disabled = !file || health?.claudeCli === false;
+  const why = health?.claudeCli === false ? t('prompt.bar.noClaudeCli') : null;
 
   const send = async (req: string, files: Attachment[]): Promise<boolean> => {
     if (!file) return false;
-    if (target === 'claude') return delegateToClaude(file, tid, req, files);
-    void runFastEdit(file, tid, req, files);
-    return true;
+    return delegateToClaude(file, tid, req, files);
   };
 
   return (
@@ -85,49 +53,34 @@ export function PromptBar() {
       variant="prompt"
       label={t('prompt.bar.label')}
       head={
-        <>
-          <span className="target" title={label}>
-            {handle ? (
-              <>
-                <code>{handle}</code> &lt;{tag}&gt; {label}
-              </>
-            ) : file ? (
-              slides ? (
-                <>{t('prompt.target.slide', { name: file.replace(/^slides\/|\.html$/g, '') })}</>
-              ) : motion ? (
-                <>{t('prompt.target.scene', { name: file.replace(/^scenes\/|\.html$/g, '') })}</>
-              ) : (
-                <>{t('prompt.target.board', { name: canvas.boards[file]?.title || file })}</>
-              )
-            ) : slides ? (
-              t('prompt.target.noSlides')
+        <span className="target" title={label}>
+          {handle ? (
+            <>
+              <code>{handle}</code> &lt;{tag}&gt; {label}
+            </>
+          ) : file ? (
+            slides ? (
+              <>{t('prompt.target.slide', { name: file.replace(/^slides\/|\.html$/g, '') })}</>
             ) : motion ? (
-              t('prompt.target.noScenes')
+              <>{t('prompt.target.scene', { name: file.replace(/^scenes\/|\.html$/g, '') })}</>
             ) : (
-              t('prompt.target.noBoards')
-            )}
-          </span>
-        </>
+              <>{t('prompt.target.board', { name: canvas.boards[file]?.title || file })}</>
+            )
+          ) : slides ? (
+            t('prompt.target.noSlides')
+          ) : motion ? (
+            t('prompt.target.noScenes')
+          ) : (
+            t('prompt.target.noBoards')
+          )}
+        </span>
       }
-      options={<KindRequestOptions target={target} />}
-      picker={
-        <>
-          <Segmented
-            label={t('prompt.bar.who')}
-            value={target}
-            onChange={setTarget}
-            options={[
-              { value: 'claude', label: 'Claude Code' },
-              { value: 'ai', label: t('prompt.bar.fastAi') },
-            ]}
-          />
-          {why && <KindRequestSetup />}
-        </>
-      }
-      placeholder={why ?? placeholder[target]}
+      options={<KindRequestOptions />}
+      picker={why && <KindRequestSetup />}
+      placeholder={why ?? placeholder}
       disabled={disabled}
-      busyRun={busyRun}
-      busyText={target === 'claude' ? claude.busyText : t('prompt.bar.busyFast')}
+      busyRun={claude.busyRun}
+      busyText={claude.busyText}
       interjectable={claude.interjectable}
       onInterject={claude.onInterject}
       onSend={send}

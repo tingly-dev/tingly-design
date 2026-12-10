@@ -21,14 +21,13 @@
 
 <p align="center"><sub>这段动画就是用 Tingly Design 做的：<a href="projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a> 是一个动效项目，由应用自带的导出渲染。</sub></p>
 
-## 一份设计，三种改法
+## 一份设计，两种改法
 
-画布、幻灯片、设计系统、数据看板、文档和动效，全部存成 `projects/` 下的普通文件。你在界面上点选、拖动、改字；快速 AI 在几秒内改出你指的地方；Claude Code 直接编辑文件。三方改的是同一份源码，每次只回写真正变了的那几个字符，所以这些文件可以放进 git、做 code review，也可以手写。
+画布、幻灯片、设计系统、数据看板、文档和动效，全部存成 `projects/` 下的普通文件。你在界面上点选、拖动、改字，或者把工作交给 Claude Code 直接编辑文件。两者改的是同一份源码，每次只回写真正变了的那几个字符，所以这些文件可以放进 git、做 code review，也可以手写。
 
 | | |
 |---|---|
 | **界面手改** | 点任意文字直接打字，拖动、缩放都在舞台上完成。秒回。 |
-| **快速 AI** | 指着某处说想怎么改；逐行 jQuery，边写边显示。秒级。 |
 | **Claude Code** | 改整份文件、跨文件，从提示栏或终端发起。分钟级。一个项目只有一段 Claude Code 对话，下一次请求不论从编辑器还是命令行发起，都接着上次继续。 |
 | **最小补丁回写** | 模板里的 `{{占位}}`、循环和你的排版原样保留；勾一个待办、改一个颜色，git diff 只有一行。 |
 | **数字可核对** | 看板上每个数字都标明来自哪份数据的哪一格，对不上就报出来。 |
@@ -117,8 +116,6 @@ pnpm dev            # 编辑器 http://localhost:5173 ，服务端 :8787
 
 | 环境变量 | 作用 |
 |---|---|
-| `ANTHROPIC_API_KEY` | 开启快速 AI（服务端用 Anthropic SDK 调模型）。也支持 `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`。不设变量也可以在编辑器里配置：启动页或项目菜单里的 **AI 模型设置**（推荐 Tingly Box）。快速 AI 和 ImageGen 是环境变量优先；Claude Code 的 endpoint 相反（保存的选择优先），而且当网关是 Tingly Box 时 Claude Code 默认走 Box 的 `claude_code` 路由。 |
-| `DC_FAST_MODEL` | 快速 AI 用的模型，默认 `claude-haiku-5-5`。 |
 | `DC_LOG_LEVEL` | 服务端日志级别（输出到 stderr）：`error`、`warn`、`info`（默认）、`debug`、`silent`；见[开发](docs/zh/development.md#服务端日志)。 |
 | `DC_DELEGATE_MODEL` | 交给 Claude Code 时用的模型（不设则用 CLI 默认）。 |
 | `DC_CLAUDE_BASE_URL`、`DC_CLAUDE_API_KEY` | 给 Claude Code 单独指定 endpoint（也接受 `DC_CLAUDE_AUTH_TOKEN`）：优先于下面的共用网关和 Tingly Box 默认值，但低于 **AI 模型设置** 里显式保存的选择。都不设就跟随共用网关。 |
@@ -129,7 +126,7 @@ pnpm dev            # 编辑器 http://localhost:5173 ，服务端 :8787
 | `PORT` | 服务端端口，默认 8787。 |
 | `DC_HOST` | 监听地址，默认 `127.0.0.1`；要让别的机器访问就设成 `0.0.0.0`。 |
 
-- 没有 API key 也能用：右侧“代码”里的 jQuery 可以手写语句，走的是和快速 AI 完全相同的执行与回写链路。
+- 手改不需要 API key。右侧“代码”里的 jQuery 可以手写语句，走的是和其他编辑相同的执行与回写链路。
 - “交给 Claude Code” 需要本机能运行 `claude` 命令。
 
 ## 文档
@@ -140,7 +137,7 @@ pnpm dev            # 编辑器 http://localhost:5173 ，服务端 :8787
 | **[主题](docs/zh/theming.md)** | 浅色、深色和 Tingly Box 的预设主题，以及通过 URL、脚本、宿主页面或 `DC_THEME` 传入主题 |
 | **[命令行](docs/zh/cli.md)** | `tingly-design open`、`serve`、`new`、`list`、`check`、`export`、`import`、`prompt`、`history`、`skills`、`mcp`，给脚本、CI 和 agent 用 |
 | **[嵌入](docs/zh/embedding.md)** | 跑在 Tingly Box 等其他应用里：打包（`pnpm bundle`）、挂在路径前缀下启动、宿主和编辑器之间的消息 |
-| **[工作原理](docs/zh/architecture.md)** | 源文件格式、回写引擎、快速 AI、协同、沙箱和项目结构 |
+| **[工作原理](docs/zh/architecture.md)** | 源文件格式、回写引擎、Claude Code、协同、沙箱和项目结构 |
 | **[开发与测试](docs/zh/development.md)** | 单元测试、类型检查和 Playwright 端到端测试 |
 | **[与原版的差别](docs/zh/comparison.md)** | 哪些和 Claude 的 artifact 类型一致，哪些还没有 |
 | **[设计说明](.design/README.md)** | 每个子系统为什么这样做，一个功能一份；以及每种项目类型都要支持的功能 |

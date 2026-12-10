@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { delegateToClaude } from '../fastedit';
+import { delegateToClaude } from '../claude';
 import { useStore } from '../store';
 import { KindRequestOptions, KindRequestSetup, useKindRequest } from './KindRequest';
 import { RequestBar } from './RequestBar';
@@ -27,7 +27,7 @@ export function AskClaude({
       label={t('prompt.askClaude.label')}
       head={null}
       picker={noCli && <KindRequestSetup />}
-      options={<KindRequestOptions target="claude" />}
+      options={<KindRequestOptions />}
       placeholder={noCli ? t('prompt.bar.noClaudeCli') : (placeholder ?? t('prompt.askClaude.placeholder'))}
       disabled={noCli}
       busyRun={busyRun}

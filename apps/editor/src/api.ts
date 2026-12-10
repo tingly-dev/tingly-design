@@ -1,4 +1,4 @@
-import type { AiResolved, AiSaved, KeyFrom, Actor, ClaudeDesignKind, ClaudeDesignNote, DsUpdate, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ModelMessage, ProjectCard, ProjectKind, TrashedProject, DocTab, ClaudeEndpointTest, ClaudeFoundSource, FileState, FolderGroup, Reference, ServerEvent, VersionDetail, VersionMeta } from '@dc/core';
+import type { AiResolved, AiSaved, KeyFrom, Actor, ClaudeDesignKind, ClaudeDesignNote, DsUpdate, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ProjectCard, ProjectKind, TrashedProject, DocTab, ClaudeEndpointTest, ClaudeFoundSource, FileState, FolderGroup, Reference, ServerEvent, VersionDetail, VersionMeta } from '@dc/core';
 import type { ExportReport } from '@dc/export/timing';
 import { at, SERVER } from './base';
 import { currentLanguage } from './i18n';
@@ -124,8 +124,6 @@ export interface FolderInfo {
 
 export interface Health {
   ok: boolean;
-  fastEdit: boolean;
-  fastModel: string;
   /** image generation is set up (the server's /images route works) */
   imageGen?: boolean;
   claudeCli: boolean;
@@ -160,7 +158,7 @@ export type AiConfig = AiResolved & { claudeCli: boolean; claudeFound: ClaudeCom
 
 /** What the dialog saves: a blank field falls back to its default; a key left out is kept as saved. */
 export interface AiDraft extends AiSaved {
-  /** hand one card's Tingly Box token to another at save: {claude: 'fast'} */
+  /** hand one card's Tingly Box token to another at save: {claude: 'image'} */
   keyFrom?: KeyFrom;
   /** forget everything saved, keys too */
   reset?: boolean;
@@ -194,8 +192,6 @@ export const api = {
     call(at(`api/projects/${enc(p)}/image-gen`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled }) }).then((r) => json<ImageState>(r)),
   checkClaudeCommand: (command: string) =>
     call(at('api/ai-config/claude-command'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command }) }).then((r) => json<ClaudeCommandCheck>(r)),
-  testAiConfig: (d: AiDraft) =>
-    call(at('api/ai-config/test'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).then((r) => json<{ ok: boolean; ms: number; error?: string }>(r)),
   testClaudeEndpoint: (d: AiDraft) =>
     call(at('api/ai-config/test-claude'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).then((r) => json<ClaudeEndpointTest>(r)),
   resetClaudeEndpoint: () => call(at('api/ai-config/claude'), { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
@@ -427,14 +423,6 @@ export const api = {
   /** rawBase for the frames that draw a project's pictures: `rev` changes when an outside edit replaces one, so the frame asks for it again */
   frameBase: (p: string, rev: number) => `${SERVER}/api/projects/${enc(p)}/raw/${rev ? `?v=${rev}` : ''}`,
 
-  fastEdit: (p: string, messages: ModelMessage[], signal: AbortSignal, kind?: string) =>
-    call(at(`api/projects/${enc(p)}/fast-edit`), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages, kind }),
-      signal,
-    }),
-
   delegate: (p: string, body: unknown) =>
     call(at(`api/projects/${enc(p)}/delegate`), {
       method: 'POST',
@@ -444,10 +432,6 @@ export const api = {
 
   /** the project's stored conversation record, oldest first (.design/chat-panel.md) */
   transcript: (p: string) => call(at(`api/projects/${enc(p)}/transcript`)).then((r) => json<Turn[]>(r)),
-
-  /** hand the server a finished fast-model turn to keep; best effort */
-  keepTurn: (p: string, turn: Turn) =>
-    void call(at(`api/projects/${enc(p)}/transcript`), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(turn) }).catch(() => {}),
 
   conversation: (p: string) => call(at(`api/projects/${enc(p)}/conversation`)).then((r) => json<Conversation | null>(r)),
 

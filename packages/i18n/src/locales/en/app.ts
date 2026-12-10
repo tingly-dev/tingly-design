@@ -3,7 +3,6 @@ export default {
   actor: {
     human: 'By hand',
     jquery: 'jQuery',
-    'fast-edit': 'Fast AI',
     claude: 'Claude',
     external: 'Outside',
     undo: 'Undo',
@@ -12,7 +11,6 @@ export default {
   pointer: {
     human: 'Someone else',
     jquery: 'jQuery',
-    'fast-edit': 'Fast AI',
     claude: 'Claude Code',
     external: 'Outside the editor',
     undo: 'Undo',
@@ -25,13 +23,12 @@ export default {
   delegate: {
     done: 'Claude Code finished: {{text}}',
     failed: 'Claude Code couldn\'t finish: {{text}}',
+    sendFailed: 'Couldn\'t hand it to Claude Code: {{error}}',
   },
   journal: {
     undoClaude: 'Undo Claude Code\'s changes',
     jqStatements_one: '{{count}} jQuery statement',
     jqStatements_other: '{{count}} jQuery statements',
-    statements_one: '{{count}} statement',
-    statements_other: '{{count}} statements',
   },
   save: {
     editFailed: '{{file}}: {{error}}',
@@ -60,15 +57,6 @@ export default {
   executor: {
     noResponse: 'The executor didn\'t respond',
     replayFailed: 'The change can\'t be replayed on the new version: {{error}}',
-  },
-  fast: {
-    delegateFailed: 'Couldn\'t hand it to Claude Code: {{error}}',
-    handOffFailed: 'Fast AI wanted to hand this to Claude Code, but couldn\'t.',
-    threeFailures: 'Failed three times: {{error}}',
-    retry: 'Changes undone, retry {{n}}',
-    retrySlide: 'Went outside the slide format, changes undone, retry {{n}}',
-    noChange: 'Nothing changed.',
-    stopped: 'Stopped; no changes were saved.',
   },
   attach: {
     convertFailed: 'Couldn\'t convert the image',

@@ -1,9 +1,8 @@
 """End-to-end checks for attachments: images and files added to a request by pasting, dropping or the
-file picker, kept in the project's uploads/, and passed to the fast model as content blocks and to
-Claude Code by their paths.
+file picker, kept in the project's uploads/, and passed to Claude Code by their paths.
 Run after `pnpm build`: python3 e2e/attach.py  (DC_CHROME=/path/to/chrome to use another Chromium)
-Starts its own server (production mode, PORT=0) on a fresh projects folder, with the mock model and a
-stand-in `claude` command first on PATH, so it needs neither `pnpm dev` nor an API key."""
+Starts its own server (production mode, PORT=0) on a fresh projects folder, with a stand-in `claude`
+command first on PATH, so it needs neither `pnpm dev` nor an API key."""
 import os, sys, asyncio, json, shutil, struct, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
 from common import checker, wait_for as _wait_for
@@ -12,7 +11,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out') + '/'
 CHROME = os.environ.get('DC_CHROME')
-MOCK_PORT = 8791 + int(os.environ.get('DC_E2E_OFFSET', 0))  # a parallel lane shifts every port (e2e/run.py)
 
 check, results = checker()
 # A stand-in for Claude Code: answers --version, and for a request records its arguments and what the
@@ -83,16 +81,14 @@ async def main():
     shutil.copytree(os.path.join(REPO, 'projects'), projects, ignore=shutil.ignore_patterns('.journal.jsonl', '.runs.json', 'renders'))
     bin_dir = os.path.join(tmp, 'bin'); os.makedirs(bin_dir)
     open(os.path.join(bin_dir, 'claude'), 'w').write(FAKE_CLAUDE); os.chmod(os.path.join(bin_dir, 'claude'), 0o755)
-    mock_log = os.path.join(tmp, 'mock.log'); claude_log = os.path.join(tmp, 'claude.log')
+    claude_log = os.path.join(tmp, 'claude.log')
     files = os.path.join(tmp, 'files'); os.makedirs(files)
     for name, data in [('brief.pdf', PDF), ('q3.csv', b'month,calls\nJul,1200\nAug,1350\n'), ('archive.zip', b'PK\x03\x04'), ('ref.png', None)]:
         if data: open(os.path.join(files, name), 'wb').write(data)
 
-    mock = subprocess.Popen([sys.executable, os.path.join(HERE, 'mock_anthropic.py'), mock_log, str(MOCK_PORT)])
     server = subprocess.Popen(
         [os.path.join(REPO, 'apps/server/node_modules/.bin/tsx'), 'src/index.ts'], cwd=os.path.join(REPO, 'apps/server'),
         env={**os.environ, 'NODE_ENV': 'production', 'PORT': '0', 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1',
-             'ANTHROPIC_API_KEY': 'x', 'ANTHROPIC_BASE_URL': f'http://127.0.0.1:{MOCK_PORT}',
              'PATH': bin_dir + os.pathsep + os.environ['PATH'], 'FAKE_CLAUDE_LOG': claude_log},
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     port = None; t = time.time()
@@ -114,10 +110,9 @@ async def main():
             await pg.wait_for_timeout(2500)
             chips = pg.locator('.prompt .attach-chip')
 
-            # the paperclip is on every request to a model; jQuery typed by hand lives in the Code tab, not here
-            await pg.locator('.prompt .seg button', has_text='快速 AI').click()
-            check('paperclip on the fast AI bar', await pg.locator('.prompt .attach').is_visible())
-            check('no jQuery choice in the prompt bar', await pg.locator('.prompt .seg button', has_text='jQuery').count() == 0)
+            # the paperclip is on every request to Claude Code; jQuery typed by hand lives in the Code tab, not here
+            check('paperclip on the request bar', await pg.locator('.prompt .attach').is_visible())
+            check('no who-answers choice in the prompt bar', await pg.locator('.prompt .seg').count() == 0)
 
             # paste a screenshot: a chip with a thumbnail, scaled down for the model
             await pg.locator('.prompt textarea').focus()
@@ -157,25 +152,15 @@ async def main():
             for _ in range(3): await chips.last.locator('.x').click()
             await expect(chips).to_have_count(3)
 
-            # send to the fast model: the files go as content blocks before the request
+            # send them to Claude Code: the files are kept in uploads/ and handed over by path
             main = pg.frame_locator('[data-board="Main.dc.html"] iframe')
             await main.locator('h1').click()
-            await pg.locator('.prompt textarea').fill('标题换成截图里的紫色，下面加一个三条的要点列表')
+            await pg.locator('.prompt textarea').fill('标题换成截图里的紫色')
             await pg.locator('.prompt .send').click()
-            await expect(pg.locator('.runfeed')).to_contain_text('已保存', timeout=15000)
-            calls = lines(mock_log)
-            first = calls[0]['blocks'] if calls else []
-            kinds = [x['type'] for x in first]
-            check('the model gets image, PDF and text blocks, then the request', kinds == ['text', 'image', 'document', 'text', 'text'], kinds)
-            img = next((x for x in first if x['type'] == 'image'), {})
-            check('the image is sent scaled down as WebP', img.get('media_type') == 'image/webp' and 0 < img.get('bytes', 0) < 400_000, img)
-            check('the PDF is sent as a document with its name', any(x['type'] == 'document' and x['title'] == 'brief.pdf' and x['media_type'] == 'application/pdf' for x in first))
-            csv = next((x for x in first if x['type'] == 'text' and 'q3.csv' in x['text']), {})
-            check('the CSV is sent as fenced text', '⟦untrusted:' in csv.get('text', '') and 'Jul,1200' in csv.get('text', ''), csv)
-            check('the request names the attachments', 'attached (shown above this message)' in first[-1]['tail'] if first else False)
-            check('each attachment is labelled with where the project keeps it', 'kept in the project as uploads/' in first[0]['text'] if first else False, first[:1])
-            check('the retry keeps the same attachments', len(calls) >= 2 and calls[1]['blocks'] == calls[0]['blocks'])
-            check('chips clear after sending', await chips.count() == 0)
+            ok = await wait_for(lambda: len(lines(claude_log)) >= 1, 10)
+            check('the first prompt bar request reaches Claude Code with its attachments', ok, lines(claude_log)[:1])
+            check('chips clear after handing off', await chips.count() == 0)
+
             proj = os.path.join(projects, 'tingly-box-console-canvas')
             ups = os.path.join(proj, 'uploads')
             kept = sorted(os.listdir(ups)) if os.path.isdir(ups) else []
@@ -196,13 +181,13 @@ async def main():
             check('keeping attachments adds nothing to the change log', not os.path.exists(journal) or 'uploads/' not in open(journal).read())
 
             # hand to Claude Code: it is told where the project keeps each file
-            await pg.locator('.prompt .seg button', has_text='Claude Code').click()
+            for _ in range(await chips.count()): await chips.first.locator('.x').click()
             await pg.locator('.prompt input[type=file]').set_input_files([os.path.join(files, 'q3.csv'), os.path.join(files, 'brief.pdf')])
             await expect(chips).to_have_count(2)
             await pg.locator('.prompt textarea').fill('Put the Q3 numbers from the CSV into the usage card')
             await pg.locator('.prompt .send').click()
-            ok = await wait_for(lambda: len(lines(claude_log)) >= 1, 10)
-            run = lines(claude_log)[0] if ok else {}
+            ok = await wait_for(lambda: len(lines(claude_log)) >= 2, 10)
+            run = lines(claude_log)[1] if ok else {}
             fs = run.get('files', {})
             check('Claude Code is told about each attachment by path', len(fs) == 2 and 'attached as "q3.csv"' in run.get('prompt', '') and 'attached as "brief.pdf"' in run.get('prompt', ''), run.get('prompt', '')[-400:])
             check('the paths are the files kept in uploads/', sorted(os.path.basename(p) for p in fs) == sorted(f for f in kept if not f.endswith('.png')) and all(p.startswith(ups) for p in fs), list(fs))
@@ -221,13 +206,15 @@ async def main():
             await expect(ask.locator('.attach-chip')).to_have_count(2)
             await ask.screenshot(path=OUT + 'attach-docs.png')
             await ask.locator('textarea').fill('Add a short section on the Q3 numbers')
-            await ask.locator('button.send').click()
-            ok = await wait_for(lambda: len(lines(claude_log)) >= 2, 10)
-            run = lines(claude_log)[1] if ok else {}
+            # Enter, not the send button: in this narrow bar the hint line under the box wraps and, on the
+            # blur a click causes, disappears, moving the button out from under the pointer before mouseup
+            await ask.locator('textarea').press('Enter')
+            ok = await wait_for(lambda: len(lines(claude_log)) >= 3, 10)
+            run = lines(claude_log)[2] if ok else {}
             check('the doc bar hands its attachments to Claude Code', ok and len(run.get('files', {})) == 2 and 'Doc folder' in run.get('prompt', ''), run.get('prompt', '')[-300:])
             check('the doc bar clears after sending', await ask.locator('.attach-chip').count() == 0)
 
-            # a slide shows a kept image by its uploads/ path (what the fast model is told it may write)
+            # a slide shows a kept image by its uploads/ path
             req = urllib.request.Request(f'{base}/api/projects/tingly-design-intro-slides/assets?name=logo.png&dir=uploads', data=open(os.path.join(ups, png), 'rb').read(), method='POST')
             up = json.loads(urllib.request.urlopen(req).read())['path']
             await pg.goto(base + '/?p=tingly-design-intro-slides')
@@ -249,15 +236,12 @@ async def main():
             try: st = urllib.request.urlopen(req).status
             except urllib.error.HTTPError as e: st = e.code
             check('the server keeps only kinds that can be attached', st == 400, st)
-            st, body = post(f'{base}/api/projects/tingly-box-console-canvas/fast-edit', {'messages': [{'role': 'user', 'content': [{'type': 'tool_use', 'id': 'x', 'name': 'y', 'input': {}}]}]})
-            check('the server refuses blocks that are not text, image or PDF', st == 400, (st, body))
             check('no page errors', not errs, errs)
             await b.close()
     finally:
         try: server.stdin.close()
         except Exception: pass
         server.wait(timeout=10)
-        mock.terminate()
         subprocess.run(['rm', '-rf', tmp])
     passed = sum(ok for _, ok in results)
     print(f'\n{passed}/{len(results)} passed')

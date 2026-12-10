@@ -31,7 +31,7 @@
 | [store-slices.md](./store-slices.md) | 编辑器的大 store 为什么、怎么按"谁用它"切片（单个 store、不动消费方）；配图 [store-slices.pencil.md](./store-slices.pencil.md) | 方案 |
 | [five-kinds.md](./five-kinds.md) | 从 Design 扩展到幻灯片、设计系统、看板、文档（文件名沿用“五种”；第六种动效见 [motion.md](./motion.md)） | 前半是当初的方案，"进度"一节是实施结论 |
 | [motion.md](./motion.md) | 第六种类型：宣传视频和动效素材 | 研究 + phase 0 验证；已登记为类型，编辑舞台和播放器已实施 |
-| [motion-editing.md](./motion-editing.md) | 动效的细粒度编辑：为什么场景原来点不动，舞台点选、尺寸覆盖、时间轴、关键帧的交互和实现（图：[motion-editing.pencil.md](./motion-editing.pencil.md)） | 第一期（点选、改字、缩放、尺寸、快速 AI）与第二期（时间轴、关键帧）已实施；预设预览、舞台运动路径等仍是方案 |
+| [motion-editing.md](./motion-editing.md) | 动效的细粒度编辑：为什么场景原来点不动，舞台点选、尺寸覆盖、时间轴、关键帧的交互和实现（图：[motion-editing.pencil.md](./motion-editing.pencil.md)） | 第一期（点选、改字、缩放、尺寸）与第二期（时间轴、关键帧）已实施；预设预览、舞台运动路径等仍是方案 |
 | [motion-effects.md](./motion-effects.md) | 动效里的着色器特效层：可 seek 的 embed 装一个 GLSL 片元着色器（或用 `data-fx` 指名一个内置预设），WebGL2 在页面里画；输入、单位、确定性、降级，以及什么样的特效好看 | 契约、WebGL2 运行时和 `data-fx` 内置预设（16 个，scale、direction、at、region 等通用参数可改形态，无 WebGL2 时退回 CSS 版本，幻灯片也可用）已实施（示例 `projects/tingly-design-shader-effects-motion/`；agent 从 motion skill 的预设表学会，单元测试让表和代码保持一致）；手写 GLSL 的检查器报错、编辑器里的预设选择是方案；WebGPU / vgpu 的调研在 `.research/motion-effects.md` |
 | [motion-taste.md](./motion-taste.md) | 动效的手艺：时长区间、缓动、主角与停顿写进 skill，检查器加两条警告；哪些网页动效规则不适用于视频 | 方案；调研在 `.research/opendesign.md` |
 | [deck-to-motion.md](./deck-to-motion.md) | 把一份幻灯片整份转换成新的动效项目：新开项目、页面→场景、build→定时入场、过渡/备注/隐藏页/图片的映射、转换报告、回滚与规模 | 已实施（顶栏入口 + 核心转换 + 服务端建项目 + `CONVERSION.md`；e2e `slide_to_motion`）|
@@ -82,7 +82,6 @@
 | [multi-select.md](./multi-select.md) | 多选与批量编辑：选择集合 + 主选中项、Shift/⌘ 点选、框选（相交规则）、⌘A 的范围、整组拖动 / 方向键 / Alt 复制、对齐与分布、右栏“混合”批量属性，一次操作一个撤销组；和跨画板移动、内容缩放、图片裁剪的边界 | 已实施（画布、幻灯片、动效舞台共用；`e2e/multi_select` 在画布上跑）；多选缩放、跨画板整组落地等未做 |
 | [image-crop.md](./image-crop.md) | 画布图片裁剪：元素上记归一化裁剪矩形、原文件不动；进入裁剪后框即窗口、框外压暗、拖图取景、八个手柄、比例与缩放，应用是一步撤销；选中图片另存 PNG 与画布所见一致 | 已实施（画布图片元素）；画板内 `<img>`、裁剪内旋转、多选未做 |
 | [element-move.md](./element-move.md) | 画布内元素跨画板移动：画布上把元素拖进另一张画板（页面坐标换算、目标高亮、Alt 复制、Shift 轴向）、图层树拖行调序与跨画板、多选整组、锁定与重复渲染的边界、一次撤销、右键 / M 键的“Move to artboard…”；跨页和舞台多选是明确的非目标 | 已实施（画布）；跨页、舞台多选、流式重排未做 |
-| [canvas-fast-edit.md](./canvas-fast-edit.md) | 画布上的快速 AI：提示词里让它用 flex / grid 排版而不是像素偏移；一次回复里把部件复制到另一块画板（`board(file)`、其他画板的句柄前缀、只能复制不能搬、没点名的写法被拒），一次撤销退回整次回复；整块画板的复制仍交给 Claude Code | 已实施；仅画布 |
 | [files-pane.md](./files-pane.md) | 画布的文件面板：项目文件夹里有什么（`entries` 路由、点文件不算内部、`uploads/` 要列）、列表、预览、下载、把图片放到画布、靠 `assetRev` 实时刷新；为什么不加页签、不扩展 `/files` 和 `/assets` | 第一期已实施（列表 + 预览 + 下载 + 插入，仅画布）；其余类型、文本编辑、拖放、在文件管理器里显示是没做的 |
 | [gif-images.md](./gif-images.md) | 动图（GIF）作为图片：动效里当时间轴上的片段（元素入场时开始、`seek(t)` 画那一时刻的帧、`data-gif` 盖过文件的循环次数；运行时解码，不改文件）；幻灯片和文档里是普通图片，文档收拖入、粘贴和导入的图片；导出是静帧 | 已实施；PPTX 原生嵌入 GIF 还开着 |
 | [export.md](./export.md) | 导出：独立的 `@dc/export` 包、动效视频与取帧路线、速度度量；其他格式的现行入口链接到专门契约 | 动效视频已实施；PNG/PDF/共用菜单见对应笔记，受限 PPTX 接入已实施，验证范围见 slides-pptx；未做项单列；调研在 `.research/export.md` |
@@ -108,18 +107,18 @@
 | [progressive-edit.md](./progressive-edit.md) | AI 编辑的渐进上屏：输入侧本来逐笔，渲染侧沙箱增量调和（类按脚本缓存、兄弟按开标签记名）、看板页面帧和设计系统预览双帧交接、委托提示的分笔落盘，以及仍整块刷新的地方和原因 | 已实施；§6 是没做的 |
 | [chat-panel.md](./chat-panel.md) | 对话面板：对话是最左边的一条独立栏，类型自己的列表整体右移，右侧属性 / 批注 / 数据来源照旧并可与对话同屏；栏里是一份能回头读的对话记录（每轮的请求、步骤、回答、改动），存在服务端，命令行和 MCP 的请求也在里面；窄窗口禁用而不是自动换；草稿跨开合 | 已实施；§7 是没做的 |
 | [chat-pane.md](./chat-pane.md) | 对话放在右侧一栏（被否掉的方案）：把左边还给类型自己的列表，删掉请求栏的位置菜单、外壳和 `ListColumn`；对话成为每种类型的一个右侧面板，代价是对话和属性不能同屏 | 未采纳；现行设计见 chat-panel.md |
-| [conversation-markdown.md](./conversation-markdown.md) | 对话里的回答按 Markdown 读：共用的 `ChatMarkdown` 用 x-markdown（GFM + 消毒；加载不到退回首写的 marked + DOMPurify）、带语言和复制的代码框、只认 http/https/mailto 的链接、只加载 http(s) 的图片；快速 AI 的注记和错误说明仍是纯文本 | 已实施；§5 是没做的 |
+| [conversation-markdown.md](./conversation-markdown.md) | 对话里的回答按 Markdown 读：共用的 `ChatMarkdown` 用 x-markdown（GFM + 消毒；加载不到退回首写的 marked + DOMPurify）、带语言和复制的代码框、只认 http/https/mailto 的链接、只加载 http(s) 的图片 | 已实施；§5 是没做的 |
 | [chat-interject.md](./chat-interject.md) | 运行中插入消息：stream-json stdin 把人的话在工具调用之间送进正在跑的一轮，`已插入 / 已读到 / 未送达 / 已排队` 四种状态来自 CLI 的回显；停止时未读的留在记录里可放回输入框；不支持流式输入的 claude 排队成为下一轮；`--include-partial-messages` 的增量回答流式渲染 | 已实施；§7 是没做的 |
 | [side-columns.md](./side-columns.md) | 边栏的宽度：对话栏、检查器、缩略图列、标签页、批注、导航、数据来源，每一列都能拖动边来调整宽度、方向键微调、双击恢复，各列分别记在本机 | 已实施；§5 是没做的；§6 底部条的固定高度与拖动（动效元素行） |
 | [agent-panel.md](./agent-panel.md) | 请求栏的位置：底部（默认，卡片平时一行）或最左边的对话栏、请求历史、"新对话 / 接着"标记、项目的 Claude Code 对话由服务端保存 | 已实施；§5 是没做的 |
 | [design-ui.md](./design-ui.md) | 编辑器的 UI 层：现状盘点、内部原语边界（哪些进层、哪些留编辑器）、CSS 变量 token 契约、迁移顺序与每步验收、MUI 依赖评估与来源标注、风险与明确不做 | 第 1–3 阶段已实施；可视化基线刷新与阶段 4 是后续 |
-| [composer.md](./composer.md) | 请求栏的外形：一张卡，头、一条书写线（回形针 · 输入 · 谁来回答 · 发送）、按需出现的选项行；从 Tingly Box 的 composer 借结构、用现有 token 重写；交互、键盘、附件、运行中插入、无 CLI 与验收 | 已实施；可视化基线刷新是后续 |
-| [ai-settings.md](./ai-settings.md) | AI 模型设置：Claude Code（本地登录 / Tingly Box / 自定义地址）、ImageGen、快速 AI 三张卡，各带自己的连接；令牌可在保存时取用另一张卡的；环境变量 > 已保存 > 默认；Tingly Box 为推荐；旧的共用连接文件读成三张卡 | 已实施；§6 是没做的 |
+| [composer.md](./composer.md) | 请求栏的外形：一张卡，头、一条书写线（回形针 · 输入 · 发送）、按需出现的选项行；从 Tingly Box 的 composer 借结构、用现有 token 重写；交互、键盘、附件、运行中插入、无 CLI 与验收 | 已实施；可视化基线刷新是后续 |
+| [ai-settings.md](./ai-settings.md) | AI 模型设置：Claude Code（本地登录 / Tingly Box / 自定义地址）和 ImageGen 两张卡，各带自己的连接；令牌可在保存时取用另一张卡的；环境变量 > 已保存 > 默认；Tingly Box 为推荐；旧的共用连接文件读成这些卡 | 已实施；§6 是没做的 |
 | [claude-locate.md](./claude-locate.md) | `claude` 命令的定位与启动：显式配置 → PATH + `PATHEXT` → 常见安装目录；Windows 的 `.cmd` / `.ps1` 启动、`cmd.exe` 转义、prompt 走 stdin、系统提示走临时文件；失效回退但不覆盖保存值；设置页检测 / 测试 / 可操作提示；Windows 实机验证清单 | 已实施；Windows 实机 e2e 是没做的 |
 | [claude-endpoint.md](./claude-endpoint.md) | Claude Code 的 endpoint：显式保存 > `DC_CLAUDE_BASE_URL` > 宿主是 Tingly Box 时默认走 `<box>/tingly/claude_code` > 其他宿主网关 > 直连 Anthropic / 本地登录；对话框显示来源、可测试、可恢复默认；只收 http(s)，令牌不外泄 | 已实施；§6 是没做的 |
 | [image-generation.md](./image-generation.md) | 图像生成：OpenAI 风格的 `/images/generations` 和 `/images/edits`；配好且开着才给 Claude Code 一个生图工具（全局开关 + 每个项目一个开关，默认开），图放进 `uploads/`，没有按钮；地址跟着连接走，Anthropic 没有 | 已实施；§7 是没做的 |
 | [attachments.md](./attachments.md) | 给 AI 的附件，存进 `uploads/` | 已实施；§5 是没做的 |
-| [server-log.md](./server-log.md) | 服务端结构化日志（快速 AI、Claude Code 委托）和改动记录弹层里对撤销 / 记录 / 提交的说明 | 已实施；末尾是没做的 |
+| [server-log.md](./server-log.md) | 服务端结构化日志（Claude Code 委托）和改动记录弹层里对撤销 / 记录 / 提交的说明 | 已实施；末尾是没做的 |
 | [import-external-material.md](./import-external-material.md) | 导入 HTML、SVG、Markdown、PPTX；历史评估与现行路径分开 | HTML、SVG → 画布已实施；新项目 PPTX 导入已实施、聚焦产品 e2e 已通过（当前契约与验证范围见 slides-pptx）；旧 PPT 评估不作支持声明 |
 | [svg-to-html.md](./svg-to-html.md) | SVG 导入转成可编辑的 HTML/CSS 画布元素：逐元素映射表、坐标与变换展平、渐变/文字/图片、非矩形裁剪与蒙版/滤镜/图案的 CSS 映射、过大回退的栅格化、导入报告与指标 | 第一、二阶段已实施；逐字定位、渐变描边、更完整的文字度量是方案 |
 | [import-into-project.md](./import-into-project.md) | 往打开的项目里导入：一个入口，各类型收什么、放哪 | 已实施 |
@@ -151,4 +150,4 @@
 
 Tingly Box 那边相关的说明：[theme.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/theme.md)（TB 主题调色板的取舍；本仓库的主题由 `scripts/sync-tingly-box-theme.mjs` 从 TB 的 `@tingly/ui` 同步）、[gui-host-bridge.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/gui-host-bridge.md)（宿主桥接）。
 
-`docs/` 里也有设计性质的内容，不在这里重复：[architecture](../docs/zh/architecture.md)（格式、回写引擎、快速 AI、协作、沙箱）、[theming](../docs/zh/theming.md)（主题 token 和预设）、[embedding](../docs/zh/embedding.md)（嵌入约定 protocol 2）。
+`docs/` 里也有设计性质的内容，不在这里重复：[architecture](../docs/zh/architecture.md)（格式、回写引擎、Claude Code、协作、沙箱）、[theming](../docs/zh/theming.md)（主题 token 和预设）、[embedding](../docs/zh/embedding.md)（嵌入约定 protocol 2）。

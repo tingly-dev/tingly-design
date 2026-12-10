@@ -59,7 +59,6 @@ const { values: opts, positionals } = (() => {
         interactive: { type: 'boolean', short: 'i' },
         global: { type: 'boolean' },
         name: { type: 'boolean', short: 'n' },
-        fast: { type: 'boolean' },
         since: { type: 'string' },
         limit: { type: 'string' },
         version: { type: 'boolean', short: 'v' },
@@ -272,22 +271,17 @@ async function machine(): Promise<number> {
   const { renderCapabilities } = await import('./render');
   const { findChrome } = await import('./chrome');
   const { claudeAvailable } = await import('./delegate');
-  const { aiResolved } = await import('./aiconfig');
-  const { fastReady } = await import('@dc/core');
   const chrome = findChrome();
   const { ffmpeg } = await renderCapabilities();
   const claude = claudeAvailable();
-  const ai = aiResolved();
-  const fast = fastReady(ai);
   const running = await editor();
-  if (opts.json) return print({ version: layout.VERSION, projects: layout.PROJECTS_DIR, chrome, ffmpeg, claude, fastModel: fast ? ai.fast.model.value : null, editor: running ? { url: running.editor, pid: running.pid, version: running.version } : null }), 0;
+  if (opts.json) return print({ version: layout.VERSION, projects: layout.PROJECTS_DIR, chrome, ffmpeg, claude, editor: running ? { url: running.editor, pid: running.pid, version: running.version } : null }), 0;
   const line = (ok: boolean, text: string) => console.log(`${ok ? '✓' : '✗'} ${text}`);
   console.log(t('cli.machine.title', { version: layout.VERSION }));
   console.log(`  ${t('cli.machine.projects', { dir: layout.PROJECTS_DIR })}`);
   line(!!chrome, chrome ? t('cli.machine.chrome', { path: chrome }) : t('cli.machine.noChrome'));
   line(ffmpeg, t(ffmpeg ? 'cli.machine.ffmpeg' : 'cli.machine.noFfmpeg'));
   line(claude, t(claude ? 'cli.machine.claude' : 'cli.machine.noClaude'));
-  line(fast, fast ? t('cli.machine.fast', { model: ai.fast.model.value }) : t('cli.machine.noFast'));
   console.log(`  ${running ? t('cli.machine.running', { url: running.editor, pid: running.pid }) : t('cli.machine.notRunning')}`);
   return 0;
 }
@@ -339,15 +333,12 @@ async function promptCommand(arg: string | undefined, text: string | undefined):
     file: opts.file,
     resume: opts.continue,
     fresh: opts.new,
-    fast: opts.fast,
     source: 'cli',
     signal: stop.signal,
-    onOpening: opening,
     onStep: tty() ? (step) => process.stderr.write(`  · ${t(`prompt.step.${step.op}`, { target: step.target ?? '', within: step.within ?? '' })}\n`) : undefined,
   }).finally(clearLine);
   if (opts.json) print(r);
   else {
-    if (r.by === 'claude' && r.statements) console.log(t('cli.promptHandedOver'));
     if (r.text) console.log(r.text);
     if (r.outcome === 'stopped') console.error(t('cli.promptStopped'));
     if (r.entries.length) {

@@ -225,7 +225,7 @@ export function uniqueBoardName(c: CanvasJson, stem: string): string {
   return name;
 }
 
-export type Actor = 'human' | 'jquery' | 'fast-edit' | 'claude' | 'external' | 'undo';
+export type Actor = 'human' | 'jquery' | 'claude' | 'external' | 'undo';
 
 export interface JournalEntry {
   id: string;
@@ -241,7 +241,6 @@ export interface JournalEntry {
 export const ACTOR_NAME: Record<Actor, string> = {
   human: 'by hand',
   jquery: 'jQuery',
-  'fast-edit': 'fast AI',
   claude: 'Claude Code',
   external: 'outside the editor',
   undo: 'undo',

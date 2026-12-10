@@ -84,8 +84,8 @@ COMPARE = """async ([a, b, pixel]) => {
 # the card's own is taken out of the line (not only hidden), or a longer "2 hours ago" wraps the line and the card grows
 STILL = ('*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}'
          '.lmeta>span:last-child:not(.kbadge){display:none!important}.c-when{visibility:hidden!important}')
-# the conversation column keeps every turn of a project on the server, so what an earlier suite sent to a sample (the
-# fast AI suites do) would show in the picture; the column is drawn empty here and its turns are the chat_panel suite's
+# the conversation column keeps every turn of a project on the server, so what an earlier suite sent to a sample
+# would show in the picture; the column is drawn empty here and its turns are the chat_panel suite's
 NO_TURNS = '**/api/projects/*/transcript'
 
 async def main():

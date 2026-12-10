@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { DS_TOKENS, PROJECT_KINDS, cleanParticipant, fastReady, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
+import { DS_TOKENS, PROJECT_KINDS, cleanParticipant, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
 import { HttpError, LINKS_ON, folderGroups, openFolderGroup, closeFolderGroup, readRefs, writeRefs, createProject, createProjectIn, inspectFolder, browseFolder, showPath, linkFolder, unlinkProject, isProjectName, kindOf, listProjects, readGroups, resolveKey, setGroup, projectDir, readOne, readProject, removeFile, safeRel, withLock, writeAtomic } from './store';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash';
 import { lineDiffSummary, publish, record } from './hub';
@@ -33,7 +33,7 @@ import { registerGit } from './routes/git';
 import { registerVersions } from './routes/versions';
 import { afterTokens, claudeCliReady } from './routes/shared';
 
-const ACTORS: Actor[] = ['human', 'jquery', 'fast-edit', 'claude', 'external', 'undo'];
+const ACTORS: Actor[] = ['human', 'jquery', 'claude', 'external', 'undo'];
 /** The editor window a save came from (`x-dc-client`), passed on with its file event. */
 const clientOf = (h: string | undefined): string | undefined => (h && /^[\w-]{1,40}$/.test(h) ? h : undefined);
 /** DC_THEME: the editor's default look, a mode name (light, dark, claude, ds, system), inline JSON, or a .json file */
@@ -70,8 +70,6 @@ app.onError((err, c) => {
 app.get('/api/health', async (c) => {
   return c.json({
     ok: true,
-    fastEdit: fastReady(aiResolved()),
-    fastModel: aiResolved().fast.model.value,
     imageGen: aiResolved().image.active,
     claudeCli: claudeCliReady(),
     projectsDir: fromRoot(PROJECTS_DIR),

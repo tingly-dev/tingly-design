@@ -40,7 +40,7 @@ SUITES = {
     'slide_to_motion': 'dev',
     'cross_kind_pages': 'dev',
     'element_move': 'dev',
-    'fast': 'dev', 'fast_slides': 'dev', 'fast_motion': 'dev', 'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
+    'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
     'ai_settings': 'dev-bare', 'image_gen': 'dev-bare',
     'conversation': 'fake-claude', 'follow_up': 'fake-claude', 'folder_groups': 'fake-claude', 'agent_project': 'fake-claude', 'review': 'fake-claude', 'slides_look': 'fake-claude', 'chat_interject': 'fake-claude',
     'attach': 'build', 'run_feed': 'build', 'ds_ask': 'build', 'chat_panel': 'build', 'chat_copy': 'build', 'side_resize': 'build', 'import_here': 'build', 'import_board': 'build', 'linked_page': 'build',
@@ -146,13 +146,11 @@ class Group:
         if self.name in ('dev', 'dev-bare', 'fake-claude'):
             busy = [p for p in (EDITOR_PORT, API_PORT, MOCK_PORT, *([IMAGES_PORT] if self.name == 'dev-bare' else [])) if port_busy(p)]
             if busy: raise RuntimeError(f'ports {busy} are in use; stop the running dev server (or mock) first')
-            # the fast suites read what the model was sent from the mock's default log, e2e/out/mock.log
+            # ai_settings tests a custom Claude Code endpoint against the mock
             self.procs.append(start([sys.executable, os.path.join(HERE, 'mock_anthropic.py'), os.path.join(OUT, 'mock.log'), str(MOCK_PORT)], self.env, self.log('mock')))
             if self.name == 'dev-bare':
                 self.procs.append(start([sys.executable, os.path.join(HERE, 'mock_images.py'), os.path.join(OUT, 'mock-images.log'), str(IMAGES_PORT)], self.env, self.log('mock-images')))
                 self.env.update(DC_MOCK_IMAGES_URL=f'http://127.0.0.1:{IMAGES_PORT}', DC_MOCK_URL=f'http://127.0.0.1:{MOCK_PORT}', DC_MOCK_LOG=os.path.join(OUT, 'mock-images.log'))
-            if self.name == 'dev':
-                self.env.update(ANTHROPIC_API_KEY='x', ANTHROPIC_BASE_URL=f'http://127.0.0.1:{MOCK_PORT}')
             self.env['DC_CONFIG'] = os.path.join(self.tmp, f'ai-{self.name}.json')
             if self.name == 'fake-claude':
                 # a stand-in `claude` first on PATH, so no real model is called and every call is recorded

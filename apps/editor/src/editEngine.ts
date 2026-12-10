@@ -31,10 +31,7 @@ import {
   type CanvasJson,
   type DeckJson,
   type HumanOp,
-  type Participant,
-  isElementFile,
 } from '@dc/core';
-import { pointChange } from './pointers';
 import { api } from './api';
 import { t } from './i18n';
 import { canvasOf, deckOf, display, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type State } from './store';
@@ -63,12 +60,9 @@ interface EditOptions {
   undoable?: boolean;
   /** a change spanning files (a PPTX appended to the deck): its undo removes exactly these slides */
   batch?: { ids: string[]; sources: Record<string, string> };
-  /** a change spanning artboards (a fast reply that copied a part to another one): one undo steps back all of it */
+  /** a change spanning files (a reply that copied a part to another artboard): one undo steps back all of it */
   group?: number;
 }
-
-/** The fast AI as a participant: its pointer shows where a reply landed on the page (`.design/live-pointers.md`). */
-const FAST_AI: Participant = { id: 'fast-edit', actor: 'fast-edit' };
 
 let groupSeq = 0;
 /** A new undo group for edits that must be undone together. */
@@ -83,8 +77,6 @@ export function enqueueResult(
   opts: EditOptions,
 ): boolean {
   if (optimistic === basis) return false;
-  // (a doc's fast AI rewrites the passage the person is on: no pointer needed there)
-  if (opts.actor === 'fast-edit' && isElementFile(file)) pointChange(FAST_AI, file, basis, optimistic);
   const item: Pending = { id: ++pendingId, basis, optimistic, apply, actor: opts.actor, summary: opts.summary, prompt: opts.prompt };
   patchEntry(file, (e) => ({ ...e, pending: [...e.pending, item] }));
   if (opts.undoable !== false) set((s) => ({ undo: capUndo([...s.undo, { file, before: basis, after: optimistic, ...(opts.batch ? { batch: opts.batch } : {}), ...(opts.group ? { group: opts.group } : {}) }]), redo: [] }));

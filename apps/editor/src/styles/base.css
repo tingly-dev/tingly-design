@@ -53,7 +53,6 @@
   /* who made a change: shared by the journal and the prompt bar */
   --actor-human: var(--ink);
   --actor-jquery: #0e7c7b;
-  --actor-fast-edit: var(--accent);
   --actor-claude: #6d4fd8;
   --actor-external: #b45309;
   --actor-undo: var(--faint);

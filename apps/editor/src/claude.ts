@@ -1,0 +1,92 @@
+import { attr, describeChange, elementLabel, parseDc, withoutSent, type Attachment } from '@dc/core';
+import { api } from './api';
+import { t } from './i18n';
+import { display, toast, useStore } from './store';
+import type { LastRun } from './store/agent';
+
+const get = useStore.getState;
+const set = useStore.setState;
+
+export function pointedInfo(file: string, tid: number | null) {
+  const src = display(get(), file);
+  if (src === undefined || tid === null) return null;
+  const el = parseDc(src).elements[tid];
+  if (!el) return null;
+  const id = attr(el, 'id');
+  return {
+    handle: id ? '#' + id : '#dc' + tid,
+    tag: el.tag,
+    label: elementLabel(el),
+    snippet: src.slice(el.range.start, Math.min(el.range.end, el.range.start + 1200)),
+  };
+}
+
+/** Stop a run: the one named, or the one the feed shows. */
+export function stopRun(run: LastRun = get().lastRun): void {
+  const s = get();
+  if (run?.kind === 'delegate' && s.project) void api.stopDelegate(s.project, run.id).catch((e) => toast((e as Error).message, 'error'));
+}
+
+/**
+ * Send a message into a running Claude Code turn (.design/chat-interject.md). The message
+ * shows up at once with the server's own word for what happened; false puts the text back
+ * in the box when it could not be handed over at all.
+ */
+export async function interjectDelegate(id: string, text: string): Promise<boolean> {
+  const project = get().project;
+  if (!project) return false;
+  try {
+    const { state } = await api.delegateMessage(project, id, text);
+    if (state === 'queued') toast(t('prompt.interject.queuedHint'), 'info');
+    return true;
+  } catch (e) {
+    toast(t('prompt.interject.notDelivered', { reason: (e as Error).message }), 'error');
+    return false;
+  }
+}
+
+export interface DelegateOptions {
+  /** what the person was looking at, told to Claude Code before the request but not shown as part of it */
+  context?: string;
+}
+
+/** Hand a request to Claude Code. False when it could not start (the request is then still the person's to resend). */
+export async function delegateToClaude(
+  file: string | undefined,
+  tid: number | null,
+  prompt: string,
+  attachments: Attachment[] = [],
+  opts: DelegateOptions = {},
+): Promise<boolean> {
+  const project = get().project;
+  if (!project) return false;
+  try {
+    const journal = get()
+      .journal.slice(-12)
+      .map((j) => `- [${j.actor}] ${j.file}: ${j.summary}`);
+    // a motion piece: where the person stopped, so "this" and "here" mean something; told to Claude Code, not echoed as the request
+    const view = get().kind === 'motion' ? get().motionView : null;
+    const where = view?.scene ? view.landed ? `Stopped at the start of scene ${view.scene} (looking at the whole page as it lands), viewing the ${view.format} format.` : `Stopped at ${(view.at / 1000).toFixed(1)} s into scene ${view.scene}, viewing the ${view.format} format.` : '';
+    // settings the person changed by hand since the last run: Claude Code is told, whether or not they took the offer
+    const changed = get().changes;
+    const changes = changed.length ? `Settings the person changed since your last run:\n${changed.map((c) => `- ${describeChange(c)}`).join('\n')}` : '';
+    const context = [where, changes, opts.context].filter(Boolean).join('\n\n');
+    // the server continues the project's conversation unless the request asks for a new one
+    const fresh = get().freshNext;
+    const { id } = await api.delegate(project, {
+      prompt,
+      ...(fresh ? { fresh: true } : {}),
+      ...(context ? { context } : {}),
+      file,
+      pointed: file ? pointedInfo(file, tid) : null,
+      journal,
+      ...(attachments.length ? { attachments: attachments.filter((a) => a.path).map((a) => ({ name: a.name, path: a.path })) } : {}),
+    });
+    // only what this request told Claude Code: a change made while it was being sent waits for the next one
+    set((s) => ({ freshNext: false, changes: s.changes.flatMap((c) => withoutSent(c, changed) ?? []), followUp: s.followUp && changed.includes(s.followUp) ? null : s.followUp }));
+    return true;
+  } catch (e) {
+    toast(t('app.delegate.sendFailed', { error: (e as Error).message }), 'error');
+    return false;
+  }
+}

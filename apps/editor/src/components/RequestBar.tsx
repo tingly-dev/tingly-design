@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Attachment } from '@dc/core';
 import { toast, useStore } from '../store';
 import type { LastRun } from '../store/agent';
-import { stopRun } from '../fastedit';
+import { stopRun } from '../claude';
 import { keepAttachments, useAttachments } from '../attachments';
 import { AttachButton, AttachTray } from './Attachments';
 import { FollowUp } from './FollowUp';
@@ -18,12 +18,12 @@ import { Send, Stop } from './icons';
 /**
  * The request bar every kind shares: the run feed (or the request history)
  * above, a head row (what the request is about and the bar's tools), attachments, the
- * box, a toolbar (paperclip, this request's settings, who answers, send or
- * stop) and the hints under it. Floating at the bottom of the work and folding to a pill, or, while
+ * box, a toolbar (paperclip, this request's settings, send or stop) and the
+ * hints under it. Floating at the bottom of the work and folding to a pill, or, while
  * the conversation pane is open, only the input part at the pane's foot (the pane itself is
  * `ChatPane`). What the head says and where a request goes are the kind's: the canvas,
- * deck and motion bar (`PromptBar`) picks Fast AI or Claude Code and names what
- * is pointed at; the other kinds (`AskClaude`) hand everything to Claude Code.
+ * deck and motion bar (`PromptBar`) names what is pointed at; every kind hands the
+ * request to Claude Code.
  */
 export function RequestBar({
   variant,
@@ -47,10 +47,10 @@ export function RequestBar({
   head: ReactNode;
   /** the toolbar's left, after the paperclip: settings of this request (a conversation to continue, ImageGen) */
   options?: ReactNode;
-  /** the toolbar's right, before send: who answers (Fast AI or Claude Code) */
+  /** the toolbar's right, before send: the way to set up a missing command */
   picker?: ReactNode;
   placeholder: string;
-  /** sending is impossible (nothing to point at, no model, no CLI) */
+  /** sending is impossible (nothing to point at, no CLI) */
   disabled?: boolean;
   /** the run this bar would otherwise start again; while there is one the button stops it */
   busyRun: LastRun;

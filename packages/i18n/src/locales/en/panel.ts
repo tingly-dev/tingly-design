@@ -118,7 +118,7 @@ export default {
   },
   jquery: {
     label: 'jQuery statements',
-    hint: 'Runs statement by statement on <code>{{file}}</code>, through the same write-back path as Fast AI; no API key needed.',
+    hint: 'Runs statement by statement on <code>{{file}}</code>, through the same write-back path as any other edit; no API key needed.',
     selected: 'The selected element is <code>{{handle}}</code>.',
     run: 'Run',
     runTitle: 'Run (⌘↵)',

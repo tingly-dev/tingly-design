@@ -82,7 +82,7 @@ export function BarTools() {
 export function useRunState(): { state: 'idle' | 'running' | 'done' | 'failed'; claude: boolean } {
   const lastRun = useStore((s) => s.lastRun);
   const hidden = useStore((s) => s.runHidden);
-  const fast = useStore((s) => s.fast);
+  const jq = useStore((s) => s.jq);
   const delegate = useStore((s) => (s.lastRun?.kind === 'delegate' ? s.delegates.find((d) => d.id === (s.lastRun as { id: string }).id) : undefined));
   const claude = lastRun?.kind === 'delegate';
   const state: 'idle' | 'running' | 'done' | 'failed' = hidden || !lastRun
@@ -95,11 +95,11 @@ export function useRunState(): { state: 'idle' | 'running' | 'done' | 'failed'; 
           : delegate.state === 'done'
             ? 'done'
             : 'failed'
-      : fast.status === 'running'
+      : jq.status === 'running'
         ? 'running'
-        : fast.status === 'done'
+        : jq.status === 'done'
           ? 'done'
-          : fast.status === 'error'
+          : jq.status === 'error'
             ? 'failed'
             : 'idle';
   return { state, claude };
@@ -113,7 +113,7 @@ function StateIcon({ state }: { state: 'idle' | 'running' | 'done' | 'failed' })
 export function BarPill() {
   const { t } = useTranslation();
   const { state, claude } = useRunState();
-  const who = claude ? 'Claude Code' : t('prompt.bar.fastAi');
+  const who = claude ? 'Claude Code' : t('prompt.bar.jquery');
   const label =
     state === 'idle' ? t('prompt.pill.idle') : state === 'running' ? t('prompt.pill.working', { who }) : state === 'done' ? t('prompt.pill.done', { who }) : t('prompt.pill.failed', { who });
   return (
@@ -125,14 +125,10 @@ export function BarPill() {
 }
 
 /** Whether the next request starts from scratch or continues the last Claude Code conversation. */
-export function ContextChip({ target }: { target: 'ai' | 'claude' }) {
+export function ContextChip() {
   const { t } = useTranslation();
   const last = useStore((s) => s.conversation);
   const fresh = useStore((s) => s.freshNext);
-  if (target === 'ai')
-    return (
-      <StaticChip title={t('prompt.context.fastHint')}>{t('prompt.context.fast')}</StaticChip>
-    );
   if (!last) return <StaticChip title={t('prompt.context.newOnly')}>{t('prompt.chat.newConversation')}</StaticChip>;
   const continues = !fresh;
   return (
@@ -191,7 +187,7 @@ function HistoryRow({ r, latest, onReuse, onOpen }: { r: Turn; latest: boolean; 
         </button>
         <span className="hist-meta">
           {time(r.startedAt)} · {t(`prompt.history.${r.agent}`)}
-          {r.agent === 'claude' && ` · ${r.continued ? t('prompt.history.continued') : t('prompt.history.new')}`}
+          {` · ${r.continued ? t('prompt.history.continued') : t('prompt.history.new')}`}
           {r.source !== 'editor' && ` · ${r.source === 'cli' ? t('prompt.chat.fromCli') : t('prompt.chat.fromMcp')}`}
         </span>
         {open && <TurnBody turn={r} latest={latest} onOpen={onOpen} onReuse={onReuse} />}

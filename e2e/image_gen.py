@@ -54,7 +54,6 @@ async def main():
         # a token makes it ready, and the other cards are not touched
         await dlg.get_by_label('ImageGen key').fill('test-key')
         await expect(card.locator('[data-image-state]')).to_have_attribute('data-image-state', 'ready')
-        await expect(dlg.locator('[data-card=fast] [data-state]')).to_have_attribute('data-state', 'missing')
         await shot(pg, '2-tingly-box-ready.png')
         # another address: an OpenAI-style one, with its own key and model
         await dlg.locator('[data-image-preset=custom]').click()
@@ -97,7 +96,6 @@ async def main():
         st, state = call(f'/api/projects/{PROJECT}/image-gen')
         check(st == 200 and state == {'configured': True, 'global': True, 'project': True, 'on': True}, 'on by default in a project')
         await pg.goto(f'{BASE}/?p={PROJECT}')
-        await pg.get_by_role('button', name='Claude Code', exact=True).click()
         item = pg.get_by_role('button', name='ImageGen', exact=True)
         await expect(item).to_have_attribute('aria-pressed', 'true')
         await pg.wait_for_timeout(2000)
@@ -110,7 +108,6 @@ async def main():
         check(st == 403 and 'switched off' in err['error'], 'a project with it off refuses a picture')
         check(os.path.exists(os.path.join(os.environ.get('DC_PROJECTS', 'projects'), PROJECT, '.image.json')), 'the choice is kept in local state')
         await pg.goto(f'{BASE}/?p={PROJECT}')
-        await pg.get_by_role('button', name='Claude Code', exact=True).click()
         await expect(pg.get_by_role('button', name='ImageGen', exact=True)).to_have_attribute('aria-pressed', 'false')
         await pg.wait_for_timeout(2000)
         await shot(pg, '6-request-bar-off.png')
@@ -149,7 +146,6 @@ async def main():
         await d2.locator('[data-card=image]').scroll_into_view_if_needed()
         await shot(pg2, '4-zh-dark.png')
         await pg2.goto(f'{BASE}/?p={PROJECT}')
-        await pg2.get_by_role('button', name='Claude Code', exact=True).click()
         await expect(pg2.get_by_role('button', name='ImageGen', exact=True)).to_have_attribute('aria-pressed', 'true')
         await pg2.wait_for_timeout(2000)
         await shot(pg2, '8-zh-dark-request-bar.png')

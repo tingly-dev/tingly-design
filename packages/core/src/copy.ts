@@ -12,8 +12,8 @@ import { setStyle } from './style';
 /**
  * The editable copy of an artboard, and the engine that writes it back.
  *
- * Every editor — the person on the canvas, the fast in-page model writing
- * jQuery, a replayed edit after a conflict — changes the same thing: a live
+ * Every editor — the person on the canvas, the Code tab's jQuery, a replayed
+ * edit after a conflict — changes the same thing: a live
  * DOM built from the template, where each element knows which source node it
  * came from. `patches()` then compares that DOM with the parsed source and
  * produces the smallest text replacements that make the file say the same:

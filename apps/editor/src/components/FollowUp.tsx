@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { followUpFor } from '@dc/core';
-import { delegateToClaude } from '../fastedit';
+import { delegateToClaude } from '../claude';
 import { dismissFollowUp, useStore } from '../store';
 
 /**

@@ -2,11 +2,11 @@ import { DesignCopy, applyPatches } from './copy';
 import { setStyle, getStyle, kebab } from './style';
 
 /**
- * Runs a fast-edit reply — jQuery statements, one per line — on an
+ * Runs jQuery statements, one per line, typed in the Code tab, on an
  * artboard's copy and turns the result back into source after every line.
  *
  * This file is DOM-agnostic: the sandboxed executor passes its own window
- * and jQuery, tests pass happy-dom's. It must only ever run model output
+ * and jQuery, tests pass happy-dom's. It must only ever run typed statements
  * inside a sandbox.
  */
 
@@ -23,7 +23,6 @@ export interface StatementResult {
   changed: boolean;
   error?: string;
   log?: string;
-  delegate?: boolean;
   /** other artboards (by file) this statement changed, as source; only the ones that changed */
   others?: Record<string, string>;
 }
@@ -106,11 +105,10 @@ interface OtherBoard {
   copy?: DesignCopy;
 }
 
-export class FastEditSession {
+export class JQuerySession {
   readonly copy: DesignCopy;
   private last: unknown = undefined;
   private current: string;
-  delegated = false;
   private readonly others = new Map<string, OtherBoard>();
   /** `$` that refuses a selector naming another artboard's handle; `board(file)` is how a line reaches one */
   private readonly guarded: JQ;
@@ -199,12 +197,6 @@ export class FastEditSession {
     const log = (...xs: unknown[]) => {
       logs.push(xs.map((x) => this.describe(x)).join(' '));
     };
-    let delegate = false;
-    const askClaude = () => {
-      delegate = true;
-      this.delegated = true;
-    };
-    const forget = () => {};
     // `$` is jQuery that refuses a selector naming another artboard's handle; `board(file)` is how a line reaches one
     const guarded = this.guarded;
     const board = (name: unknown) => {
@@ -221,16 +213,16 @@ export class FastEditSession {
     }
     let fn: (...a: unknown[]) => unknown;
     try {
-      fn = new Function('$', 'jQuery', 'log', 'askClaude', 'forget', 'board', '__last', `"use strict";\nreturn (${src}\n);`) as typeof fn;
+      fn = new Function('$', 'jQuery', 'log', 'board', '__last', `"use strict";\nreturn (${src}\n);`) as typeof fn;
     } catch {
       try {
-        fn = new Function('$', 'jQuery', 'log', 'askClaude', 'forget', 'board', '__last', `"use strict";\n${src}\n`) as typeof fn;
+        fn = new Function('$', 'jQuery', 'log', 'board', '__last', `"use strict";\n${src}\n`) as typeof fn;
       } catch (e) {
         return { ok: false, source: this.current, changed: false, error: 'SyntaxError: ' + (e as Error).message };
       }
     }
     try {
-      const v = fn(guarded, guarded, log, askClaude, forget, board, this.last);
+      const v = fn(guarded, guarded, log, board, this.last);
       if (v && typeof v === 'object' && 'jquery' in (v as object)) this.last = v;
     } catch (e) {
       return { ok: false, source: this.current, changed: false, error: `${(e as Error).name}: ${(e as Error).message}` };
@@ -257,6 +249,6 @@ export class FastEditSession {
     }
     const changed = next !== this.current || Object.keys(others).length > 0;
     this.current = next;
-    return { ok: true, source: next, changed, log: logs.length ? logs.join('\n') : undefined, delegate, ...(Object.keys(others).length ? { others } : {}) };
+    return { ok: true, source: next, changed, log: logs.length ? logs.join('\n') : undefined, ...(Object.keys(others).length ? { others } : {}) };
   }
 }

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { anchorOf, remarkTarget, remarksRequest, resolveRemark, type Remark, type RemarkItem, type ReviewPin } from '@dc/core';
 import { writeRemarks } from './store/review';
 import { canvasOf, display, parsed, useStore } from './store';
-import { delegateToClaude } from './fastedit';
+import { delegateToClaude } from './claude';
 import { t } from './i18n';
 import { offerUndo } from './undoRemove';
 

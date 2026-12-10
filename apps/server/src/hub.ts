@@ -56,7 +56,10 @@ async function load(project: string): Promise<JournalEntry[]> {
     for (const line of text.split('\n')) {
       if (!line.trim()) continue;
       try {
-        j.push(JSON.parse(line));
+        const e = JSON.parse(line) as JournalEntry;
+        // entries written before the in-page model was removed named its actor; show them as the jQuery they ran
+        if ((e.actor as string) === 'fast-edit') e.actor = 'jquery';
+        j.push(e);
       } catch {
         // skip a torn line
       }

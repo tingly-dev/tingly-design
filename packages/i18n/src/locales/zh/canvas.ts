@@ -166,7 +166,7 @@ export default {
   board: {
     nameLabel: '画板名称',
     stripHint: '{{title}}（{{file}}）— 拖动移动，双击改名',
-    fastAiEditing: '快速 AI 正在改',
+    jqEditing: 'jQuery 正在改',
     claudeEditing: 'Claude Code 正在改',
     error: '出错',
     fullscreen: '全屏打开',
@@ -283,6 +283,6 @@ export default {
     stageNothing: '这个阶段和项目现在的样子一致，没有要改的。',
     stageDone: '已跳回到 {{stage}}',
     stageUndo: '撤销跳回',
-    empty: '每次改动都会记在这里：谁改的（手改、快速 AI、Claude Code、外部编辑）、改了哪个画板、改了什么。',
+    empty: '每次改动都会记在这里：谁改的（手改、jQuery、Claude Code、外部编辑）、改了哪个画板、改了什么。',
   },
 } satisfies Locale<typeof en>;

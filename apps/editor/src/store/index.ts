@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 import { initialChatOpen, initialPane, type PaneId } from '../panes';
-import { turnOfDelegate, turnOfFast } from '../turnsCore';
+import { turnOfDelegate } from '../turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './review';
-import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState, type FastState } from './agent';
+import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './agent';
 import { openProjectIn, type ProjectCtx } from './project';
 import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
 import { handleEvent, type EventCtx } from './events';
 import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState, type MoveDrag } from './selection';
-import { dismissFollowUpIn, forgetChangeIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchFast, watchPanes, type RequestCtx } from './request';
+import { dismissFollowUpIn, forgetChangeIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchPanes, type RequestCtx } from './request';
 import { uiInitial, type UiState } from './ui';
 import { slidesInitial, type SlidesState } from '../components/slides/state';
 import { motionInitial, type MotionState } from '../components/motion/state';
@@ -254,7 +254,6 @@ const eventCtx: EventCtx = {
   toast: (text, kind) => toast(text, kind),
   delegatePatch: (s, e, now) => delegateEventPatch(s as unknown as AgentState, e, now),
   endTurn: (d) => endTurn(turnOfDelegate(d as unknown as DelegateState)),
-  setFastDone: (ok) => setFastDone(ok),
   creditedRun: (list) => creditedRun(list as DelegateState[]),
   pointChange: (who, file, before, after) => pointChange(who, file, before, after),
   showPointer: (participant, target) => showPointer(participant, target),
@@ -292,16 +291,8 @@ const requestCtx: RequestCtx = {
   set: (patch) => set(patch as Partial<State>),
   update: (fn) => set((s) => fn(s) as Partial<State>),
   subscribe: (fn) => useStore.subscribe((s, prev) => fn(s, prev)),
-  fastTurn: (fast) => turnOfFast(fast as unknown as FastState),
   endTurn: (turn) => endTurn(turn),
 };
-
-// a fast-model request is one store value; when it ends it becomes a turn, kept here and by the server
-watchFast(requestCtx);
-
-function setFastDone(ok: boolean): void {
-  set((s) => ({ fast: { ...s.fast, status: ok ? 'done' : 'error', endedAt: Date.now() } }));
-}
 
 /** The run a Claude write belongs to: the newest one running, or one that ended a moment ago (its last writes arrive late). */
 function creditedRun(list: DelegateState[]): number {

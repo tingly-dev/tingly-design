@@ -1,33 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { TINGLY_BOX_IMAGEGEN, boxClaudeUrl, migrateSaved, resolveAi, sanitizeSaved, validBaseUrl, TINGLY_BOX_ANTHROPIC } from '../src/aiConfig';
 
-describe('resolveAi fast AI', () => {
-  it('defaults to Anthropic with the small model and no key', () => {
-    const r = resolveAi({}, {}).fast;
-    expect(r.preset).toBe('anthropic');
-    expect(r.model).toEqual({ value: 'claude-haiku-5-5', source: 'default' });
-    expect(r.key).toEqual({ set: false, source: 'none' });
-    expect(r.ready).toBe(false);
-  });
-  it('knows Tingly Box by its URL and defaults to its alias', () => {
-    const r = resolveAi({}, { fastBaseUrl: TINGLY_BOX_ANTHROPIC + '/', fastKey: 'k' }).fast;
-    expect(r.preset).toBe('tingly-box');
-    expect(r.baseUrl.value).toBe(TINGLY_BOX_ANTHROPIC);
-    expect(r.model.value).toBe('tingly');
-    expect(r.ready).toBe(true);
-  });
-  it('lets the environment win over what was saved, field by field', () => {
-    const r = resolveAi({ baseUrl: 'https://gw.example', key: 'e', fastModel: 'm1' }, { fastBaseUrl: TINGLY_BOX_ANTHROPIC, fastKey: 's', fastModel: 'm2' }).fast;
-    expect(r.baseUrl).toEqual({ value: 'https://gw.example', source: 'env' });
-    expect(r.preset).toBe('custom');
-    expect(r.key.source).toBe('env');
-    expect(r.model).toEqual({ value: 'm1', source: 'env' });
-  });
-});
-
 describe('resolveAi Claude Code', () => {
   it('uses its own sign-in until a tab is chosen, and needs nothing for it', () => {
-    const c = resolveAi({}, { fastKey: 'k' }).claude;
+    const c = resolveAi({}, {}).claude;
     expect(c.mode).toEqual({ value: 'local', source: 'default' });
     expect(c.launchUrl).toBe('');
     expect(c.ready).toBe(true);
@@ -91,8 +67,8 @@ describe('resolveAi Claude Code', () => {
     expect(c.custom.key).toEqual({ set: true, source: 'env' });
     expect(c.ready).toBe(true);
     // another host's token is not lent to a different address
-    expect(resolveAi({ baseUrl: 'https://fast.example', key: 'e', claudeBaseUrl: 'https://claude.example' }, {}).claude.custom.key.set).toBe(false);
-    expect(resolveAi({ baseUrl: 'https://fast.example', key: 'e', claudeBaseUrl: 'https://fast.example/v1' }, {}).claude.custom.key.set).toBe(true);
+    expect(resolveAi({ baseUrl: 'https://gw.example', key: 'e', claudeBaseUrl: 'https://claude.example' }, {}).claude.custom.key.set).toBe(false);
+    expect(resolveAi({ baseUrl: 'https://gw.example', key: 'e', claudeBaseUrl: 'https://gw.example/v1' }, {}).claude.custom.key.set).toBe(true);
     // Box's own claude_code address keeps Box's `cc` model
     expect(resolveAi({ claudeBaseUrl: 'http://localhost:12580/tingly/claude_code' }, {}).claude.model.value).toBe('cc');
   });
@@ -104,7 +80,7 @@ describe('resolveAi Claude Code', () => {
 
 describe('resolveAi image generation', () => {
   it('is off until an address and a key are given: nothing follows another card', () => {
-    const r = resolveAi({}, { fastKey: 'k', fastBaseUrl: TINGLY_BOX_ANTHROPIC, claudeBoxKey: 'b' }).image;
+    const r = resolveAi({}, { claudeBoxKey: 'b' }).image;
     expect(r.baseUrl.value).toBe('');
     expect(r.preset).toBeNull();
     expect(r.ready).toBe(false);
@@ -148,7 +124,7 @@ describe('resolveAi image generation', () => {
 
 describe('sanitizeSaved', () => {
   it('drops unknown fields and blanks', () => {
-    expect(sanitizeSaved({ fastBaseUrl: ' http://x/ ', fastKey: '', fastModel: ' m ', evil: 1, claudeMode: 'nope' })).toEqual({ fastBaseUrl: 'http://x', fastModel: 'm' });
+    expect(sanitizeSaved({ baseUrl: ' http://x/ ', apiKey: 'k', evil: 1, claudeMode: 'nope' })).toEqual({});
   });
   it('keeps the image fields, trimmed, and only an explicit off', () => {
     expect(sanitizeSaved({ imageBaseUrl: ' https://i/v1/ ', imageKey: ' k ', imageModel: ' m ' })).toEqual({ imageBaseUrl: 'https://i/v1', imageKey: 'k', imageModel: 'm' });
@@ -167,21 +143,20 @@ describe('sanitizeSaved', () => {
 
 describe('migrateSaved: a file from the shared-connection dialog', () => {
   it('reads a new file as it is', () => {
-    const s = { fastKey: 'k', claudeMode: 'box' as const, claudeBoxKey: 'b' };
+    const s = { claudeMode: 'box' as const, claudeBoxKey: 'b' };
     expect(migrateSaved(s)).toEqual(s);
   });
-  it('gives Box users three cards that work as before', () => {
-    const s = migrateSaved({ baseUrl: TINGLY_BOX_ANTHROPIC, apiKey: 'k', fastModel: 'f', claudeModel: 'cc2', claudeProfile: 'p1', claudeRoute: 'shared' });
-    expect(s).toMatchObject({ fastBaseUrl: TINGLY_BOX_ANTHROPIC, fastKey: 'k', fastModel: 'f', claudeMode: 'box', claudeBoxKey: 'k', claudeBoxModel: 'cc2', claudeProfile: 'p1', imageBaseUrl: TINGLY_BOX_IMAGEGEN, imageKey: 'k' });
+  it('gives Box users their cards again', () => {
+    const s = migrateSaved({ baseUrl: TINGLY_BOX_ANTHROPIC, apiKey: 'k', claudeModel: 'cc2', claudeProfile: 'p1', claudeRoute: 'shared' });
+    expect(s).toMatchObject({ claudeMode: 'box', claudeBoxKey: 'k', claudeBoxModel: 'cc2', claudeProfile: 'p1', imageBaseUrl: TINGLY_BOX_IMAGEGEN, imageKey: 'k' });
     expect(s.claudeModel).toBeUndefined();
     const r = resolveAi({}, s);
-    expect(r.fast).toMatchObject({ ready: true, preset: 'tingly-box' });
     expect(r.claude.launchUrl).toBe('http://localhost:12580/tingly/claude_code:p1');
     expect(r.image.active).toBe(true);
   });
-  it('keeps Claude Code’s own sign-in when that was chosen, and an Anthropic key for fast AI', () => {
+  it('keeps Claude Code’s own sign-in when that was chosen, and drops the old shared key', () => {
     const s = migrateSaved({ apiKey: 'sk', claudeRoute: 'login', claudeModel: 'm' });
-    expect(s).toMatchObject({ fastKey: 'sk', claudeMode: 'local' });
+    expect(s).toMatchObject({ claudeMode: 'local' });
     expect(s.imageKey).toBeUndefined();
   });
   it('turns a custom shared address into the custom tab, and lends the key to an image address on the same host only', () => {
