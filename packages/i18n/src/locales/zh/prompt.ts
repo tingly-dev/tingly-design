@@ -84,6 +84,10 @@ export default {
       join: '，',
     },
   },
+  feed: {
+    records: '这次运行做了什么',
+    expand: '在对话中查看',
+  },
   placeholder: {
     canvas: {
       claude: '交给 Claude Code：适合改脚本、数据、跨画板或新建画板',

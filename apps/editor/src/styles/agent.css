@@ -332,6 +332,36 @@
 }
 
 
+/* a history row is one button: it opens that turn in the conversation, where the detail lives */
+.hist-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: -2px -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+
+.hist-open:hover {
+  background: var(--hover);
+}
+
+
+.hist-open:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+
 .hist-prompt {
   font-size: 13px;
   line-height: 1.4;
@@ -839,3 +869,265 @@ button.file-chip:hover {
   white-space: nowrap;
 }
 
+
+
+/* The floating bar's run card is compact (.design/composer.md): one line of state, totals and time, then
+   single-line records that scroll and follow the newest. Clicking the summary or a record opens the
+   conversation column at this turn; nothing is expanded in place. The conversation column's own turn
+   (`.turn-body`) keeps its full detail and is not touched here. */
+
+.runfeed.compact {
+  gap: 4px;
+  padding: 8px 10px;
+}
+
+
+.runfeed.compact .run-head {
+  gap: 6px;
+  min-height: 24px;
+}
+
+
+.runfeed.compact .run-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+
+.runfeed.compact .run-open:hover b {
+  color: var(--ink);
+}
+
+
+.runfeed.compact .run-open:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+
+.runfeed.compact .run-open b {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+.runfeed.compact .run-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+
+.runfeed.compact .run-sep {
+  flex: none;
+  color: var(--faint);
+}
+
+
+.runfeed.compact .run-time {
+  flex: none;
+  font-size: 12px;
+}
+
+
+.runfeed.compact .run-actions {
+  gap: 0;
+}
+
+
+.runfeed.compact .run-records {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+
+.runfeed.compact .run-steps.records {
+  max-height: 66px;
+  padding: 0;
+  gap: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+
+.runfeed.compact .run-steps.records li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 20px;
+  padding: 0 4px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+
+.runfeed.compact .run-steps.records li > i {
+  padding-top: 0;
+}
+
+
+.runfeed.compact .run-steps.records li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+/* a tool call is Tingly Box's own one-line row (agent/Conversation.tsx); the compact list only tightens it */
+.runfeed.compact .run-record {
+  padding: 0;
+}
+
+
+.runfeed.compact .run-record > .run-step {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+
+.runfeed.compact .run-record .MuiTypography-root {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+
+.runfeed.compact .run-wait .MuiTypography-root {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+
+.runfeed.compact .run-steps.records li:hover {
+  background: var(--hover);
+}
+
+
+.runfeed.compact .run-steps.records li:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+
+.runfeed.compact .run-steps.records .run-divider {
+  display: block;
+  color: var(--muted);
+}
+
+
+/* an inserted message is one record like any other: its words, its state, and a way back to the box when it was not delivered */
+.runfeed.compact .run-steps.records .run-interject.compact {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0 6px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-left: 2px solid var(--accent);
+  border-radius: 3px;
+  background: none;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+
+.runfeed.compact .run-interject.compact .run-interject-label,
+.runfeed.compact .run-interject.compact .run-interject-state,
+.runfeed.compact .run-interject.compact .run-link {
+  flex: none;
+  white-space: nowrap;
+}
+
+
+.runfeed.compact .run-interject.compact .run-interject-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+
+.runfeed.compact .run-interject.failed.compact {
+  border-left-color: var(--danger);
+}
+
+
+.runfeed.compact .run-jump {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+
+.runfeed.compact .run-jump:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+
+.runfeed.compact .run-jump:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+
+.runfeed.compact .run-result {
+  max-height: none;
+  min-width: 0;
+  flex: 1;
+  padding: 0 4px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+.runfeed.compact .run-note {
+  min-width: 0;
+}
+
+
+.runfeed.compact .run-note > div {
+  align-items: center;
+  min-width: 0;
+}

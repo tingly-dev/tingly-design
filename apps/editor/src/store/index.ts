@@ -7,7 +7,7 @@ import { openProjectIn, type ProjectCtx } from './project';
 import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
 import { handleEvent, type EventCtx } from './events';
 import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState, type MoveDrag } from './selection';
-import { dismissFollowUpIn, forgetChangeIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchPanes, type RequestCtx } from './request';
+import { dismissFollowUpIn, forgetChangeIn, openChatAtIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchPanes, type RequestCtx } from './request';
 import { uiInitial, type UiState } from './ui';
 import { slidesInitial, type SlidesState } from '../components/slides/state';
 import { motionInitial, type MotionState } from '../components/motion/state';
@@ -310,6 +310,11 @@ watchPanes(requestCtx);
 /** Open or close the conversation column on the left; a window too narrow to hold it stays closed. */
 export function toggleChat(): void {
   toggleChatIn(requestCtx);
+}
+
+/** Open the conversation column at one turn (a record in the bottom feed, a history row): detail is read there. */
+export function openChatAt(turn: string): void {
+  openChatAtIn(turn, requestCtx);
 }
 
 /** Show a pane (a request, a link from a file chip or a comment): never closes it. */

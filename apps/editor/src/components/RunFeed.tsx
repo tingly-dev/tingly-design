@@ -1,38 +1,40 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { TurnEntry } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { Box, CircularProgress, Typography } from '@mui/material';
-import { useStore } from '../store';
+import { chatFits } from '../panes';
+import { openChatAt, toast, useStore } from '../store';
 import { stopRun } from '../claude';
 import { undo, undoDelegate } from '../editEngine';
-import { ChatMarkdown } from './ChatMarkdown';
-import { RunFiles } from './RunFiles';
 import type { DelegateState, JqState } from '../store/agent';
-import { Chevron, Close, Done, Failed, Reuse, Spinner, Undo, UndoAll } from './icons';
-import {
-  AssistantBlock,
-  InterjectBubble,
-  Notice,
-  ToolRow,
-  UserBubble,
-  elapsedLabel,
-  turnSegments,
-  type TurnSegment,
-} from './agent/Conversation';
+import { IconButton } from './ui/IconButton';
+import { Notice, ToolRow, elapsedLabel, summarizeSteps, summaryText } from './agent/Conversation';
+import { ArrowDown, Chevron, Close, Conversation, Done, Failed, Reuse, Spinner, StepSay, Undo, UndoAll } from './icons';
 
 /**
  * The feed above the prompt: the request just sent, what is happening to it
- * right now, and what came of it. One component for every kind, for Claude Code
- * and for jQuery typed by hand, so the same questions get the same answers
- * everywhere: what did I ask, is it still working and on what, what changed,
- * and how do I take it back. Its rows and reply are Tingly Box's transcript
- * presentation (see ./agent/Conversation.tsx); the card and its header are the
- * editor's own, because the bar needs one line to fold to. See
- * .design/agent-feedback.md and .design/chat-transcript.md.
+ * right now, and what came of it. The floating card is compact: one line of
+ * state, totals and elapsed time, then single-line records. The detail — the
+ * request, every step in full, the answer and the changed files — is read in
+ * the conversation column: clicking the summary or a record opens that column
+ * at this turn ("Open in the conversation"). Everything here is the editor's
+ * own card around Tingly Box's transcript rows (see ./agent/Conversation.tsx);
+ * the conversation column draws the same rows without folding. See
+ * .design/composer.md and .design/agent-feedback.md.
  */
 export { elapsedLabel } from './agent/Conversation';
 
-export function RunFeed({ onReuse, onOpen }: { onReuse?: (prompt: string) => void; onOpen?: (file: string) => void }) {
+/** Open the conversation column at a turn (or say why it cannot open beside the work). */
+export function useOpenInChat(): (turn: string) => void {
+  const { t } = useTranslation();
+  return (turn) => {
+    const { kind, pane } = useStore.getState();
+    if (kind && !chatFits(kind, pane)) return void toast(t('common.pane.chatNarrow'), 'info');
+    openChatAt(turn);
+  };
+}
+
+export function RunFeed({ onReuse }: { onReuse?: (prompt: string) => void }) {
   const lastRun = useStore((s) => s.lastRun);
   const hidden = useStore((s) => s.runHidden);
   const jq = useStore((s) => s.jq);
@@ -48,7 +50,7 @@ export function RunFeed({ onReuse, onOpen }: { onReuse?: (prompt: string) => voi
   }, []);
 
   if (hidden || !lastRun) return null;
-  if (lastRun.kind === 'delegate' && delegate) return <DelegateRun key={delegate.id} d={delegate} onReuse={onReuse} onOpen={onOpen} />;
+  if (lastRun.kind === 'delegate' && delegate) return <DelegateRun key={delegate.id} d={delegate} onReuse={onReuse} />;
   if (lastRun.kind === 'jq' && jq.status !== 'idle') return <JqRun f={jq} />;
   return null;
 }
@@ -80,82 +82,107 @@ export function useFollow(ref: RefObject<HTMLElement | null>, dep: unknown) {
   };
 }
 
-/** One segment of the card: a run's rows (an `<ol>`, so the fold CSS can hide them), or a reply/interjection. */
-function Segment({ s, live, onReuse }: { s: TurnSegment; live: boolean; onReuse?: (p: string) => void }) {
+/** The same, and whether the list is away from its end, so the card can offer "back to latest". */
+function useFollowBar(ref: RefObject<HTMLElement | null>, dep: unknown) {
+  const pinned = useRef(true);
+  const [away, setAway] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, [ref, dep]);
+  const onScroll = () => {
+    const el = ref.current;
+    if (!el) return;
+    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 12;
+    pinned.current = atEnd;
+    setAway(!atEnd);
+  };
+  const jump = () => {
+    const el = ref.current;
+    if (!el) return;
+    pinned.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    setAway(false);
+  };
+  return { away, onScroll, jump };
+}
+
+/** The first readable line of a failure: a reason, never a whole stack. */
+function firstLine(text: string): string {
+  return text.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
+}
+
+/**
+ * One line of the compact feed: a tool call is Tingly Box's own row (`ToolRow`); the agent's
+ * words and a message sent into the turn stay one plain line; an omitted count is one line too.
+ * Every row opens the conversation at this turn.
+ */
+function CompactEntry({ e, current, onReuse, onOpenTurn }: { e: TurnEntry; current: boolean; onReuse?: (p: string) => void; onOpenTurn: () => void }) {
   const { t } = useTranslation();
-  if (s.type === 'run') {
+  const row = {
+    role: 'button' as const,
+    tabIndex: 0,
+    onClick: onOpenTurn,
+    onKeyDown: (ev: KeyboardEvent<HTMLLIElement>) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      onOpenTurn();
+    },
+  };
+  if ('step' in e)
     return (
-      <Box component="ol" className="run-steps">
-        {s.steps.map((step, i) => (
-          <Box component="li" key={i}>
-            <ToolRow step={step} live={live && i === s.steps.length - 1} />
-          </Box>
-        ))}
-      </Box>
+      <li className="run-record" {...row}>
+        <ToolRow step={e.step} live={current} />
+      </li>
     );
-  }
-  if (s.type === 'say') return <AssistantBlock text={s.text} at={s.at} say />;
-  if (s.type === 'interject') return <InterjectBubble text={s.text} state={s.state} onReuse={onReuse} />;
+  if ('say' in e)
+    return (
+      <li className="run-say compact" {...row}>
+        <i>
+          <StepSay />
+        </i>
+        <span>{e.say}</span>
+      </li>
+    );
+  if ('interject' in e)
+    return (
+      <li className={`run-interject ${e.state} compact`} data-state={e.state} {...row}>
+        <span className="run-interject-label">{t('prompt.interject.label')}</span>
+        <span className="run-interject-text">{e.interject}</span>
+        <span className="run-interject-state">{t(`prompt.interject.${e.state}`)}</span>
+        {e.state === 'failed' && onReuse && (
+          <button
+            className="run-link"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onReuse(e.interject);
+            }}
+          >
+            {t('prompt.interject.resend')}
+          </button>
+        )}
+      </li>
+    );
   return (
-    <Typography className="run-divider" variant="caption" sx={{ color: 'text.secondary' }}>
-      {t('prompt.chat.omitted', { count: s.count })}
-    </Typography>
+    <li className="run-divider compact" {...row}>
+      {t('prompt.chat.omitted', { count: e.omitted })}
+    </li>
   );
 }
 
-/** The card's folded line, while a run is going: its newest step, or the words being read. */
-function LiveLine({ entry, quiet, onReuse }: { entry?: TurnEntry; quiet: number; onReuse?: (p: string) => void }) {
+function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) => void }) {
   const { t } = useTranslation();
-  if (entry && 'step' in entry) {
-    return (
-      <Box component="ol" className="run-steps folded">
-        <Box component="li">
-          <ToolRow step={entry.step} live />
-        </Box>
-      </Box>
-    );
-  }
-  return (
-    <>
-      {entry && 'say' in entry && <AssistantBlock text={entry.say} at={entry.at} say />}
-      {entry && 'interject' in entry && <InterjectBubble text={entry.interject} state={entry.state} onReuse={onReuse} />}
-      {(!entry || 'say' in entry || 'interject' in entry || quiet >= 8) && (
-        <Box className="run-wait" sx={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'text.secondary' }}>
-          <CircularProgress size={12} />
-          <Typography variant="body2" sx={{ color: 'inherit' }}>
-            {!entry ? t('prompt.run.preparing') : quiet >= 8 ? t('prompt.run.thinkingQuiet', { count: quiet }) : t('prompt.run.thinking')}
-          </Typography>
-        </Box>
-      )}
-    </>
-  );
-}
-
-function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: string) => void; onOpen?: (f: string) => void }) {
-  const { t } = useTranslation();
+  const openAt = useOpenInChat();
   const running = d.state === 'start' || d.state === 'progress';
   const now = useNow(running);
-  const [open, setOpen] = useState(false);
-  const list = useRef<HTMLDivElement>(null);
-  const onScroll = useFollow(list, d.log.length);
-  const result = d.state === 'stopped' ? t('prompt.run.stoppedNote') : d.result;
-  // the final assistant message is both the last `say` and the answer: draw it once
-  const allSegments = turnSegments(d.log);
-  const tail = allSegments.at(-1);
-  const sayText = tail?.type === 'say' ? tail.text.trim() : '';
-  const resultText = result?.trim() ?? '';
-  const segments = !running && result && sayText && (sayText === resultText || (sayText.length > 20 && resultText.startsWith(sayText)))
-    ? allSegments.slice(0, -1)
-    : allSegments;
+  const list = useRef<HTMLOListElement>(null);
+  const { away, onScroll, jump } = useFollowBar(list, d.log.length);
   const last = d.log.at(-1);
-  // steps are folded by default, even while running: the newest one stays in view as a single line
-  const shown = open ? segments : running ? segments.slice(-1) : [];
   const quiet = running ? Math.floor((now - (last?.at ?? d.startedAt)) / 1000) : 0;
   const took = elapsedLabel(t, (d.endedAt ?? now) - d.startedAt);
-  const changed = d.files.filter((f) => !f.startsWith('.'));
-  const steps = d.log.filter((e) => 'step' in e).length;
-  const lastSay = [...segments].reverse().find((s) => s.type === 'say');
-  const streamText = running && d.stream && !(lastSay?.type === 'say' && (lastSay.text.startsWith(d.stream) || d.stream.startsWith(lastSay.text))) ? d.stream : undefined;
+  const steps = d.log.flatMap((e) => ('step' in e ? [e.step] : []));
+  const totals = summaryText(t, summarizeSteps(steps));
+  const summary = running && !totals ? t('prompt.run.preparing') : totals;
 
   const title = running
     ? d.log.length
@@ -168,68 +195,65 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
       : d.state === 'stopped'
         ? t('prompt.run.stopped')
         : t('prompt.run.claudeFailed');
+  const note = !running && d.state !== 'done' ? (d.state === 'stopped' ? t('prompt.run.stoppedNote') : firstLine(d.result ?? '')) : '';
+  const waiting = running && (!last || 'say' in last || 'interject' in last || quiet >= 8);
 
   return (
-    <section className={`runfeed ${running ? 'running' : d.state}`} data-state={d.state} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
-      <Box className="run-ask">
-        <UserBubble text={d.prompt} />
-      </Box>
-      <header className="run-head">
-        <span className="run-state">{running ? <Spinner size={16} /> : d.state === 'done' ? <Done /> : <Failed />}</span>
-        <b>{title}</b>
-        <span className="run-time">{running ? t('prompt.run.elapsedSoFar', { took }) : t('prompt.run.took', { took })}</span>
-        {steps > 0 && (
-          <button className="run-link" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {t('prompt.run.steps', { count: steps })} <Chevron open={open} />
-          </button>
-        )}
+    <section className={`runfeed compact ${running ? 'running' : d.state}`} data-state={d.state} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
+      <header className="run-head" onMouseDown={(e) => e.preventDefault()}>
+        <button className="run-open" onClick={() => openAt(d.id)} title={t('prompt.feed.expand')}>
+          <span className="run-state">{running ? <Spinner size={16} /> : d.state === 'done' ? <Done /> : <Failed />}</span>
+          <b>{title}</b>
+          {summary && <span className="run-summary">{summary}</span>}
+          {summary && <span className="run-sep" aria-hidden="true">·</span>}
+          <span className="run-time">{running ? t('prompt.run.elapsedSoFar', { took }) : t('prompt.run.took', { took })}</span>
+        </button>
         <span className="run-actions">
-          {running ? (
-            <button className="btn outline sm run-stop" onClick={() => stopRun({ kind: 'delegate', id: d.id })}>{t('common.stop')}</button>
-          ) : (
-            <>
-              {Object.keys(d.after).length > 0 && !d.undone && (
-                <button className="btn outline sm" onClick={() => undoDelegate(d.id)} title={t('prompt.run.undoAllHint')}>
-                  <UndoAll /> {t('prompt.run.undoAll')}
-                </button>
-              )}
-              {d.state !== 'done' && onReuse && (
-                <button className="btn outline sm" onClick={() => onReuse(d.prompt)} title={t('prompt.run.reuseHint')}>
-                  <Reuse /> {t('prompt.run.reuse')}
-                </button>
-              )}
-              <button className="ib sm" aria-label={t('prompt.run.collapse')} onClick={close}>
-                <Close />
-              </button>
-            </>
+          {!running && Object.keys(d.after).length > 0 && !d.undone && (
+            <IconButton size="sm" label={t('prompt.run.undoAll')} title={t('prompt.run.undoAllHint')} onClick={() => undoDelegate(d.id)}>
+              <UndoAll />
+            </IconButton>
           )}
+          {!running && d.state !== 'done' && onReuse && (
+            <IconButton size="sm" label={t('prompt.run.reuse')} title={t('prompt.run.reuseHint')} onClick={() => onReuse(d.prompt)}>
+              <Reuse />
+            </IconButton>
+          )}
+          <IconButton size="sm" label={t('prompt.feed.expand')} onClick={() => openAt(d.id)}>
+            <Conversation />
+          </IconButton>
+          <IconButton size="sm" label={t('prompt.run.collapse')} onClick={close}>
+            <Close />
+          </IconButton>
         </span>
       </header>
-      {!open && running && <LiveLine entry={last} quiet={quiet} onReuse={onReuse} />}
-      {/* a message sent into the turn stays visible after the turn ends, so an undelivered one is never lost */}
-      {!open && !running && shown.length === 0 && segments.filter((s) => s.type === 'interject').map((s, i) => (
-        <Segment key={`interject-${i}`} s={s} live={false} onReuse={onReuse} />
-      ))}
-      {open && (
-        <Box ref={list} onScroll={onScroll} sx={{ display: 'flex', flexDirection: 'column', gap: '8px', minHeight: 0, overflow: 'auto', maxHeight: '38vh' }}>
-          {shown.map((s, i) => <Segment key={i} s={s} live={running && i === shown.length - 1} onReuse={onReuse} />)}
-          {running && (!last || 'say' in last || 'interject' in last || quiet >= 8) && (
-            <Box className="run-wait" sx={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'text.secondary' }}>
-              <CircularProgress size={12} />
-              <Typography variant="body2" sx={{ color: 'inherit' }}>
-                {quiet >= 8 ? t('prompt.run.thinkingQuiet', { count: quiet }) : t('prompt.run.thinking')}
-              </Typography>
-            </Box>
+      {(d.log.length > 0 || running) && (
+        <div className="run-records">
+          <ol className="run-steps records" ref={list} onScroll={onScroll} onMouseDown={(e) => e.preventDefault()} aria-label={t('prompt.feed.records')}>
+            {d.log.map((e, i) => (
+              <CompactEntry key={i} e={e} current={running && i === d.log.length - 1 && 'step' in e} onReuse={onReuse} onOpenTurn={() => openAt(d.id)} />
+            ))}
+            {waiting && (
+              <li className="run-wait">
+                <CircularProgress size={12} />
+                <Typography variant="body2" sx={{ color: 'inherit' }}>
+                  {!last ? t('prompt.run.preparing') : quiet >= 8 ? t('prompt.run.thinkingQuiet', { count: quiet }) : t('prompt.run.thinking')}
+                </Typography>
+              </li>
+            )}
+          </ol>
+          {away && (
+            <button className="run-jump" onClick={jump} onMouseDown={(e) => e.preventDefault()}>
+              <ArrowDown /> {t('prompt.chat.jump')}
+            </button>
           )}
-        </Box>
+        </div>
       )}
-      {running && streamText && <AssistantBlock text={streamText} streaming />}
-      {!running && result && (d.state === 'done' ? <AssistantBlock text={result} /> : <Notice text={result} tone={d.state === 'stopped' ? 'muted' : 'error'} />)}
-      <RunFiles
-        changed={changed}
-        label={running ? t('prompt.run.filesChanging') : d.undone ? t('prompt.run.filesRestored') : t('prompt.run.filesChanged')}
-        onOpen={onOpen}
-      />
+      {note && (
+        <div className="run-note" title={note}>
+          <Notice text={note} tone={d.state === 'stopped' ? 'muted' : 'error'} className="run-result" />
+        </div>
+      )}
     </section>
   );
 }
@@ -255,7 +279,15 @@ function JqRun({ f }: { f: JqState }) {
 
   return (
     <section className={`runfeed jq ${running ? 'running' : f.status}`} data-state={f.status} aria-label={t('prompt.run.jqProgress')} aria-live="polite">
-      {f.prompt && <Box className="run-ask"><CodeAsk text={f.prompt} /></Box>}
+      {f.prompt && (
+        <Box className="run-ask">
+          <Box className="turn-bubble" sx={{ maxWidth: '80%', px: '16px', py: '10px', borderRadius: '12px', borderBottomRightRadius: '4px', bgcolor: 'action.hover', overflow: 'hidden' }}>
+            <Typography sx={{ fontFamily: '"Fira Code", "Cascadia Code", ui-monospace, "SF Mono", Consolas, Menlo, monospace', fontSize: '0.75rem', lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              {f.prompt}
+            </Typography>
+          </Box>
+        </Box>
+      )}
       <header className="run-head">
         <span className="run-state">{running ? <Spinner size={16} /> : f.status === 'done' ? <Done /> : <Failed />}</span>
         <b>{title}</b>
@@ -295,17 +327,6 @@ function JqRun({ f }: { f: JqState }) {
       )}
       {f.note && <p className={`run-result${f.status === 'error' ? ' bad' : ''}`}>{f.note}</p>}
     </section>
-  );
-}
-
-/** The hand-typed jQuery sentence, kept monospace (the ported bubble is the same shape). */
-function CodeAsk({ text }: { text: string }) {
-  return (
-    <Box className="turn-bubble" sx={{ maxWidth: '80%', px: '16px', py: '10px', borderRadius: '12px', borderBottomRightRadius: '4px', bgcolor: 'action.hover', overflow: 'hidden' }}>
-      <Typography sx={{ fontFamily: '"Fira Code", "Cascadia Code", ui-monospace, "SF Mono", Consolas, Menlo, monospace', fontSize: '0.75rem', lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-        {text}
-      </Typography>
-    </Box>
   );
 }
 

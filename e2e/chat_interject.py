@@ -80,7 +80,10 @@ async def main():
             await expect(bar.locator('.run-interject.read')).to_contain_text('Claude read it', timeout=15000)
             await pg.screenshot(path=OUT + 'chat-interject-read.png')
             await expect(bar.locator('.runfeed')).to_contain_text('Claude Code finished', timeout=25000)
-            answer = await bar.locator('.runfeed .run-result.md').last.inner_text()
+            check('the compact card draws no answer body', await bar.locator('.runfeed .run-result.md').count() == 0)
+            await bar.locator('.runfeed .run-open').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(1)
+            answer = await pg.locator('.chat-pane .turn').last.locator('.run-result.md').inner_text()
             check('the answer acknowledges the inserted message', 'also make the subtitle bold' in answer, answer[:200])
             ran = calls()[mark:]
             recv = next((i for i, c in enumerate(ran) if c.get('ev') == 'received' and 'subtitle' in c.get('text', '')), None)
@@ -92,7 +95,9 @@ async def main():
             stored = next(t for t in transcript() if 'change the title' in t['prompt'])
             kept = [e for e in stored['steps'] if 'interject' in e]
             check('the transcript keeps the message and its state', bool(kept) and kept[0]['state'] == 'read' and 'subtitle' in kept[0]['interject'], stored)
-            check('the answer is read as x-markdown', await bar.locator('.runfeed .run-result.md.xmd .x-markdown').count() == 1)
+            check('the answer is read as x-markdown', await pg.locator('.chat-pane .turn').last.locator('.run-result.md.xmd .x-markdown').count() == 1)
+            await pg.locator('.chat-pane').get_by_role('button', name='Close the conversation').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(0)
 
             # reload: the record still holds it, in place
             await pg.reload()
@@ -137,11 +142,15 @@ async def main():
             # 4. answers read as x-markdown: live partial text, then the final answer once, sanitized, with
             #    code + copy, table, safe links and images
             await start('MARKDOWN STREAMSLOW')
-            await expect(bar.locator('.runfeed .run-result.md.xmd')).to_have_count(1, timeout=10000)
-            live = await bar.locator('.runfeed .run-result.md.xmd').inner_text()
+            await bar.locator('.runfeed .run-open').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(1)
+            turn = pg.locator('.chat-pane .turn').last
+            await expect(turn.locator('.run-result.md.xmd')).to_have_count(1, timeout=10000)
+            live = await turn.locator('.run-result.md.xmd').inner_text()
             check('the partial answer is drawn while it streams', '检查结果' in live or '正在' in live, live[:80])
-            await expect(bar.locator('.runfeed')).to_contain_text('Claude Code finished', timeout=30000)
-            res = bar.locator('.runfeed .run-result.md.xmd')
+            await expect(turn).to_have_attribute('data-state', 'done', timeout=30000)
+            await expect(turn).to_contain_text('检查结果', timeout=10000)
+            res = turn.locator('.run-result.md.xmd')
             await expect(res).to_have_count(1)
             text = await res.inner_text()
             check('the final answer is shown once, not twice', text.count('检查结果') == 1, text[:200])
@@ -151,8 +160,7 @@ async def main():
             check('a javascript link never becomes an anchor', await res.locator('a[href^="javascript"]').count() == 0 and '危险' in text)
             check('a remote image is a picture and a local one is its alt text', await res.locator('img[src="https://example.com/a.png"]').count() == 1 and await res.locator('.md-image').count() >= 1)
             check('a script in the answer does not run', await pg.evaluate('window.__xss') is None and await res.locator('script').count() == 0)
-            # the bottom card limits an answer's height; the conversation column shows the whole thing
-            await pg.locator('[data-pane=chat]').click()
+            # the card stays compact; the conversation column shows the whole answer
             await expect(pg.locator('.chat-pane .turn').last).to_contain_text('检查结果', timeout=8000)
             await pg.locator('.chat-pane .turn').last.scroll_into_view_if_needed()
             await pg.wait_for_timeout(300)
