@@ -43,7 +43,7 @@
 - 监听器（`serve.ts` 的 `onChange`）对编辑器不认识的文件（非 tracked、非 asset、无点段）发布空的 `entries` 事件，只说"文件夹变了"。
 - `apps/editor/src/panes.ts`：`PanelTab` 加 `'files'`（画布）；`PaneId` 不再有 `'files'`，`KIND_PANE_IDS.design` 只剩 `inspector` / `review`。旧的 `dc.pane.<kind> = 'files'` 在 `initialPanelTab` 里迁移一次，打开 Files 页签。
 - `apps/editor/src/components/panel/RightPanel.tsx`：MUI `Tabs`（`variant="scrollable"`、`scrollButtons={false}`、5 个页签在默认 312px 里刚好放得下）、关闭按钮用 MUI `IconButton` + `Tooltip`；Files 页签的内容是 `FilesPane`，此时不画图层树。
-- `apps/editor/src/components/canvas/FilesPane.tsx`：只留列表（图标按类型、图片行带缩略图、名字 + 所在文件夹 + 大小）、行菜单（放到画布 / 新窗口打开 / 下载 / 复制路径）、点行预览（共用 `Dialog`，底部也有下载和新窗口）；没有 `<aside>`、`SideResizer`、标题行和关闭按钮。下载走 `local.ts` 的 `download`（先把 `/entry` 读成 Blob，命令行的 `headless.ts` 能接住）。
+- `apps/editor/src/components/canvas/FilesPane.tsx`：只留列表（图标按类型、图片行带缩略图、名字 + 所在文件夹 + 大小）、行菜单（放到画布 / 新窗口打开 / 下载 / 复制路径）、点行预览（共用 `Dialog`，底部也有下载和新窗口）；没有 `<aside>`、`SideResizer`、标题行和关闭按钮。下载走 `local.ts` 的 `download`（先把 `/entry` 读成 Blob，命令行的 `headless.ts` 能接住）。文件按所在目录分组，组标题用共享的 `SidebarSection`，空文件夹 / 读取失败用 `EmptyState`（`ui/sidebar.tsx`）；文件行仍是手写的密行（行内按钮 + 行菜单），只换外壳。
 - 宽度：Files 页签用检查器这一列的宽度；旧的 `dc.w.files` 在 `applySideWidths` 里并入 `dc.w.inspector`，`sideWidth.ts` 不再有 `SIDES.files`。
 - 实时：订阅 store 的 `assetRev`，变化后重新拉 `entries`。
 - 词条在 i18n 的 `files` 区（en 与 zh 成对），页签名是 `panel.tabs.files`；端到端套件 `e2e/files.py`（先点 `[data-tab="files"]`）。

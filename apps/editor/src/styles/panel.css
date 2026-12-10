@@ -108,11 +108,6 @@
 .lr .rc {
   margin-left: auto;
   flex: none;
-  font-size: 11px;
-  color: var(--muted);
-  background: var(--panel-2);
-  border-radius: 4px;
-  padding: 0 5px;
 }
 
 

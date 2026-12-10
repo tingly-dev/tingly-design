@@ -7,6 +7,7 @@ import { editCanvas } from '../../editEngine';
 import { RowMenu } from '../RowMenu';
 import { MenuItem } from '../Menu';
 import { Dialog } from '../Dialog';
+import { EmptyState, SidebarSection } from '../../ui/sidebar';
 import { FilePdf, FileText, FileZip } from '../icons';
 import { download } from '../../local';
 import { fmtSize } from '../../format';
@@ -104,21 +105,14 @@ export function FilesPane() {
     download(e.path.split('/').pop()!, new Blob([buf]));
   };
 
-  // one folder header above each group, in path order; the root's files come first, with no header
-  let lastDir: string | null = null;
-  const rows: React.ReactNode[] = [];
+  // one section per folder, in path order; the root's files come first, with no heading
+  const groups: { dir: string; rows: React.ReactNode[] }[] = [];
   for (const e of entries ?? []) {
     const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')) : '';
-    if (dir !== lastDir) {
-      lastDir = dir;
-      if (dir) rows.push(
-        <div className="fdir" key={`d/${dir}`}>
-          {dir}/
-        </div>,
-      );
-    }
+    let group = groups[groups.length - 1];
+    if (!group || group.dir !== dir) groups.push((group = { dir, rows: [] }));
     const name = e.path.split('/').pop()!;
-    rows.push(
+    group.rows.push(
       <div className="frow" key={e.path}>
         <button className="fname" onClick={() => setPreview(e)} title={e.path}>
           {IMAGE_EXTS.includes(ext(e.path)) ? (
@@ -177,11 +171,15 @@ export function FilesPane() {
     <div className="filespane">
       <div className="fbody">
         {failed ? (
-          <div className="fempty">{t('files.loadFailed')}</div>
+          <EmptyState className="fempty" description={t('files.loadFailed')} />
         ) : entries && !entries.length ? (
-          <div className="fempty">{t('files.empty')}</div>
+          <EmptyState className="fempty" description={t('files.empty')} />
         ) : (
-          rows
+          groups.map((g) => (
+            <SidebarSection key={g.dir ? `dir:${g.dir}` : 'root'} title={g.dir ? `${g.dir}/` : undefined}>
+              {g.rows}
+            </SidebarSection>
+          ))
         )}
       </div>
       {preview && <FilePreview project={project!} entry={preview} onPlace={() => void putOnCanvas(preview)} onDownload={() => void downloadEntry(preview)} onClose={() => setPreview(null)} />}

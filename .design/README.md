@@ -113,7 +113,7 @@
 | [chat-interject.md](./chat-interject.md) | 运行中插入消息：stream-json stdin 把人的话在工具调用之间送进正在跑的一轮，`已插入 / 已读到 / 未送达 / 已排队` 四种状态来自 CLI 的回显；停止时未读的留在记录里可放回输入框；不支持流式输入的 claude 排队成为下一轮；`--include-partial-messages` 的增量回答流式渲染 | 已实施；§7 是没做的 |
 | [side-columns.md](./side-columns.md) | 边栏的宽度：对话栏、检查器、缩略图列、标签页、批注、导航、数据来源，每一列都能拖动边来调整宽度、方向键微调、双击恢复，各列分别记在本机 | 已实施；§5 是没做的；§6 底部条的固定高度与拖动（动效元素行） |
 | [agent-panel.md](./agent-panel.md) | 请求栏的位置：底部（默认，卡片平时一行）或最左边的对话栏、请求历史、"新对话 / 接着"标记、项目的 Claude Code 对话由服务端保存 | 已实施；§5 是没做的 |
-| [design-ui.md](./design-ui.md) | 编辑器的 UI 层：CSS token 为运行时真相，MUI 主题由同一份 token 映射；共存规则、token → MUI 映射表、体积、侧栏外壳原语、迁移顺序与明确不做 | 主题、请求栏、右侧栏页签与已迁移的侧栏（Review / 看板 Sources·Code / 文档评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器标题）已实施；其余侧栏与对话框按需迁移 |
+| [design-ui.md](./design-ui.md) | 编辑器的 UI 层：CSS token 为运行时真相，MUI 主题由同一份 token 映射；共存规则、token → MUI 映射表、体积、侧栏外壳原语、迁移顺序与明确不做 | 主题、请求栏、右侧栏页签与已迁移的侧栏（Review / 看板 Sources·Code / 文档评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器标题 / 画布图层树与文件列表）已实施；其余侧栏与对话框按需迁移 |
 | [composer.md](./composer.md) | 请求栏的外形与交互：MUI 卡，头（目标 / 停靠 / 历史 / 折叠）、一条书写线（回形针 · 输入 · chips · 停止 / 发送）、窄列换行；移植 Tingly Box 的 composer，保留编辑器业务与文案 | 已实施（#668 停靠一并完成） |
 | [ai-settings.md](./ai-settings.md) | AI 模型设置：Claude Code（本地登录 / Tingly Box / 自定义地址）和 ImageGen 两张卡，各带自己的连接；令牌可在保存时取用另一张卡的；环境变量 > 已保存 > 默认；Tingly Box 为推荐；旧的共用连接文件读成这些卡 | 已实施；§6 是没做的 |
 | [claude-locate.md](./claude-locate.md) | `claude` 命令的定位与启动：显式配置 → PATH + `PATHEXT` → 常见安装目录；Windows 的 `.cmd` / `.ps1` 启动、`cmd.exe` 转义、prompt 走 stdin、系统提示走临时文件；失效回退但不覆盖保存值；设置页检测 / 测试 / 可操作提示；Windows 实机验证清单 | 已实施；Windows 实机 e2e 是没做的 |
