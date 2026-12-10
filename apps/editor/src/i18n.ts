@@ -5,8 +5,8 @@
  * At start-up, the first of these that names a language we ship wins: a `?lang=` URL parameter
  * (kept for the tab, the way `?theme=` is), the person's own pick in the appearance menu, the
  * server's DC_LANG, the browser's languages, then English. After start-up the newest of the
- * menu, `window.tinglyDesign.setLanguage()` and a host's `tingly-design:set-language` wins.
- * See .design/i18n.md and docs/en/embedding.md.
+ * menu, `window.tinglyDesign.setLanguage()` and a host's `tingly-design:set-language` (routed by
+ * host.ts) wins. See .design/i18n.md and docs/en/embedding.md.
  */
 
 import i18next from 'i18next';
@@ -89,12 +89,7 @@ export function serverLanguage(tag: unknown): void {
 
 export function initLanguage(): void {
   document.documentElement.lang = htmlLang(start.lang);
-  // an embedding host (Tingly Box, say) hands its language down
-  window.addEventListener('message', (e) => {
-    if (e.source !== window.parent && e.source !== window.opener) return;
-    const d = e.data as { type?: string; language?: unknown } | null;
-    if (d?.type === 'tingly-design:set-language' && typeof d.language === 'string') setLanguage(d.language);
-  });
+  // an embedding host (Tingly Box, say) hands its language down; host.ts routes the message here
   const api = ((window as unknown as { tinglyDesign?: object }).tinglyDesign ??= {}) as Record<string, unknown>;
   api.setLanguage = setLanguage;
   api.getLanguage = () => ({ language: currentLanguage(), source });

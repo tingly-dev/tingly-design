@@ -7,7 +7,7 @@ import { initLanguage } from './i18n';
 import { initTheme } from './theme';
 import { applySideWidths } from './sideWidth';
 import { applyBandHeights } from './bandHeight';
-import { listenToHost } from './host';
+import { hostAdapter } from './host';
 import './headless';
 import './styles.css';
 
@@ -15,7 +15,7 @@ initLanguage();
 initTheme();
 applySideWidths();
 applyBandHeights();
-listenToHost();
+hostAdapter.install();
 
 // handy in devtools and for the end-to-end tests
 if (import.meta.env.DEV) (window as unknown as { __dc: typeof useStore }).__dc = useStore;
