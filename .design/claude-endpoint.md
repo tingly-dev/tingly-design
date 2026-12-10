@@ -4,7 +4,7 @@
 
 ## 1. 问题
 
-宿主（Tingly Box）按嵌入约定把它的网关设进 `ANTHROPIC_BASE_URL`，还带一个令牌。这个地址是给**快速 AI** 用的 `…/tingly/anthropic`；Claude Code 也有自己的一套路由 `…/tingly/claude_code`（Box 为它单独记规则、用量和额度，配置档也挂在这里）。原来的实现把宿主给的那个字面地址原样交给 `claude`，于是整件事能被做，但绕开了 Box 为 Claude Code 准备的那套：额度记到了别处，配置档用不上。
+宿主（Tingly Box）按嵌入约定把它的网关设进 `ANTHROPIC_BASE_URL`，还带一个令牌。这个地址原本是 `…/tingly/anthropic`，旧的编辑器用它直接调用模型；现在模型路径只有 Claude Code，它有自己的一套路由 `…/tingly/claude_code`（Box 为它单独记规则、用量和额度，配置档也挂在这里）。原来的实现把宿主给的那个字面地址原样交给 `claude`，于是整件事能被做，但绕开了 Box 为 Claude Code 准备的那套：额度记到了别处，配置档用不上。
 
 同时，人在设置里看不到"claude 到底会被指到哪"，也没法在不删掉全部设置的情况下回到默认，更没法在保存前知道这个地址通不通。
 
@@ -21,7 +21,7 @@ Claude Code 的 endpoint 和另外两张卡分开解析（`packages/core/src/aiC
 | 5 | 直连 Anthropic | 环境里只有密钥 | 有密钥、没有地址 |
 | 6 | 本地登录 | 无（默认） | 以上都没有 |
 
-**为什么保存的选择压过环境变量。** 快速 AI、ImageGen 仍然是环境变量优先：宿主给的连接不该被随手改掉。Claude Code 是"把整件事交出去"，人明确选了一个 endpoint 就是明确要它；宿主的网关只该是**没有选择时**的默认。这是与 [ai-settings.md](./ai-settings.md) §3 的差异，那一节对另外两张卡仍然成立。
+**为什么保存的选择压过环境变量。** ImageGen 仍然是环境变量优先：宿主给的连接不该被随手改掉。Claude Code 是"把整件事交出去"，人明确选了一个 endpoint 就是明确要它；宿主的网关只该是**没有选择时**的默认。这是与 [ai-settings.md](./ai-settings.md) §3 的差异，那一节对另外两张卡仍然成立。
 
 **Tingly Box 的默认怎么认。** `boxGatewayRoot`（core）把宿主给的地址归一化：路径在 `/tingly/` 下，或整个 origin 就是 `http://localhost:12580`（`127.0.0.1` 视为同一个），就返回它的 origin。于是 `<origin>/tingly/claude_code` 就是 `claude` 的 base，模型默认是 Box 的 `cc`，令牌用宿主那一个。非默认端口的 Box（`http://box.lan:9/tingly/anthropic`）同样成立，因为 origin 来自宿主给的实际地址，而不是写死 12580。
 

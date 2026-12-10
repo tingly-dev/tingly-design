@@ -24,7 +24,7 @@ TB 侧的引用路径都相对 tingly-box 仓库。
 | 挂在前缀下 | `DC_BASE_PATH`：所有路由、编辑器和沙箱资源都在前缀下，前缀可以有多段 |
 | 进程托管 | `PORT=0` 时打印 `TINGLY_DESIGN_READY {port, basePath, version, protocol}`；`SIGTERM` 或关闭 stdin（`DC_EXIT_WITH_STDIN=1`）时退出，并带走它启动的 Claude Code |
 | 数据目录 | `DC_PROJECTS`；服务端从不往里写项目，首启是空的。想要示例时由宿主把 release 上的示例包解开、自己复制进去 |
-| 模型 | 快速 AI 直接调用 `ANTHROPIC_BASE_URL`；「交给 Claude Code」在同样的环境里运行 `claude`。模型名用 `DC_FAST_MODEL` 和 `DC_DELEGATE_MODEL` 指定 |
+| 模型 | 「交给 Claude Code」在服务器的环境里运行 `claude`，用 `ANTHROPIC_BASE_URL` 等变量。模型名用 `DC_DELEGATE_MODEL` 指定 |
 | 宿主消息 | `hello`、`open`、`set-theme`、`set-language`（宿主发给编辑器）；`ready`（带 `capabilities`）、`location`、`theme-changed`、`language-changed`（编辑器发给宿主） |
 | 主题 | 预设 `light`、`dark`、`claude`、`ds`，取自 TB `@tingly/ui` 的调色板，用 `scripts/sync-tingly-box-theme.mjs` 同步 |
 
@@ -64,7 +64,7 @@ TB 侧的引用路径都相对 tingly-box 仓库。
                 ▼                            │
  ┌──── node ~/.cache/tingly-box/design/<ver>/server.mjs (127.0.0.1:随机端口) ────┐
  │ DC_BASE_PATH=/apps/design/<key>   DC_PROJECTS=~/.tingly-box/design/projects     │
- │ 快速 AI ─────────────────────────────┘    claude（交给 Claude Code）─────┘       │
+ │ claude（交给 Claude Code）──────────────────────────────────────────────────────┘│
  └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -129,8 +129,7 @@ TB 是单个 Go 二进制，桌面版也不带 Node，所以不把 tingly-design
 ### 4.5 模型：TB 里单独一个 `design` 场景
 
 - `ANTHROPIC_BASE_URL=<tb>/tingly/design`，`ANTHROPIC_AUTH_TOKEN=<ModelToken>`，和 Claude Code 用的是同一套拼法（`tb_client.go`）。地址用 `127.0.0.1` 加实际端口，并把 `localhost` 加进 `NO_PROXY`。
-- 新增 `design` 场景，预置两条规则：
-  - `tingly/design-fast` 给快速 AI，是 `DC_FAST_MODEL`；
+- 新增 `design` 场景，预置一条规则：
   - `tingly/design` 给交给 Claude Code 的任务，是 `DC_DELEGATE_MODEL`，同时把 `ANTHROPIC_DEFAULT_*_MODEL` 都设成它，免得 Claude Code 自己的分层模型落到未配置的规则上。
 - 单独一个场景，是因为用量统计和规则页能清楚显示「设计」用了多少、走的是哪个模型（UX 原则 5），也不会和用户自己调好的 Claude Code 规则互相影响。
 - 过渡方案：如果先不加场景，就用 `claude_code` 场景，两个模型都设成 `tingly/cc`，因为它是唯一默认启用的规则。
@@ -165,7 +164,7 @@ TB 是单个 Go 二进制，桌面版也不带 Node，所以不把 tingly-design
 | `ready` | iframe |
 | `failed` | 错误摘要加 stderr 末尾，可以复制（UX 原则 11），按钮「重启」 |
 
-- 健康接口里「快速 AI 可用」和「`claude` 命令可用」由编辑器自己显示，TB 不重复显示。
+- 健康接口里「`claude` 命令可用」由编辑器自己显示，TB 不重复显示。
 
 ### 4.9 数据和提交
 

@@ -10,7 +10,7 @@
 
 - **独立打包**：`pnpm bundle` 产出 `dist/tingly-design/`，只需要 Node ≥ 20.11；清单 `tingly-design.json` 带 `version`、`protocol`、`entry`、`node`。
 - **挂在前缀下**：`DC_BASE_PATH` 让所有路由、编辑器、沙箱都在前缀下；Vite 用相对资源路径（`base: './'`），`apps/editor/src/base.ts` 从 `import.meta.url` 推出服务器根，`at()` 拼路径；`serve.ts` 的 `underBase` 把前缀剥掉，裸前缀 308 到 `prefix/`。
-- **进程托管**：`PORT=0` 时打印 `TINGLY_DESIGN_READY {port, basePath, version, protocol}`；`/api/health` 回同样的版本、协议、前缀，外加 fast AI / `claude` / 图像生成是否可用；`DC_EXIT_WITH_STDIN=1` 或 SIGTERM 退出。
+- **进程托管**：`PORT=0` 时打印 `TINGLY_DESIGN_READY {port, basePath, version, protocol}`；`/api/health` 回同样的版本、协议、前缀，外加 `claude` / 图像生成是否可用；`DC_EXIT_WITH_STDIN=1` 或 SIGTERM 退出。
 - **数据目录可指**：`DC_PROJECTS` 决定项目根；不存在时建一个空目录，服务端不播种任何项目（示例是 release 上的单独下载）；`DC_LINKS=0` 让所有人只能在项目根里建/放项目；`DC_CONFIG` 决定 AI 设置文件。
 - **主题与语言**：URL（`?theme=` / `?lang=`）> 个人选择 > 服务器（`DC_THEME` / `DC_LANG`）> 浏览器；宿主可用 `set-theme` / `set-language` 覆盖，编辑器回报 `theme-changed` / `language-changed`。
 - **地址镜像**：编辑器在项目内用 `history.replaceState` 改自己的 `search`，并给宿主发 `location`；宿主把 `search` 镜像进自己的地址，刷新时把 `search` 拼回 iframe 的 `src`。
@@ -32,7 +32,7 @@
 | `BroadcastChannel` 同源 | 双屏演示按项目名建频道 | `components/slides/presenterBus.ts`、`Present.tsx` | 同一浏览器里同一项目的两个编辑器会互相同步演示（边缘情况） |
 | 客户端无路由 | `?p=`、`?s=`、`?t=`、`?l=`、`?v=`、`?f=`、`?presenter=1`；项目切换是整页加载 | `App.tsx`、`store/project.ts`、`docs/DocsApp.tsx`、`ds/ds.ts`、`motion/MotionApp.tsx` | 宿主必须镜像 `search`；整页加载会重发 `ready` |
 | `history.replaceState` 可改地址 | 项目内切页只 replace，不压历史 | `host.ts`、`store/project.ts`、`pageClipboard.ts` | iframe 改的是自己的地址，宿主看不见，必须靠 `location` 消息 |
-| SSE 不被缓冲 | `/api/projects/:p/events`、fast-edit 流 | `docs/en/embedding.md` §3 | 宿主代理缓冲会破坏实时更新和流式回答 |
+| SSE 不被缓冲 | `/api/projects/:p/events` | `docs/en/embedding.md` §3 | 宿主代理缓冲会破坏实时更新和流式回答 |
 | 服务端拥有模型密钥 | `ANTHROPIC_BASE_URL` / `DC_CLAUDE_*` 只在服务器环境 | `apps/server/src/aiconfig.ts`、`delegate.ts` | 浏览器侧没有密钥；宿主不要在 iframe 参数里传 token |
 | 项目根之外不读文件 | 链接项目、文件夹组、引用 | `store/paths.ts`、`serve.ts` | 宿主若要“只用自己目录”，需 `DC_LINKS=0`；引用功能仍可读其它已链接项目 |
 | 编辑器不碰宿主 DOM | 没有 `parent.document`；只用 `postMessage` | 全仓库 | 保持这个约束，平台化不加宿主 DOM 访问 |
@@ -57,7 +57,7 @@
 - **G2 外链**：所有外链直接 `window.open`，宿主无法决定在新标签、系统浏览器还是自己的内嵌浏览器里打开。
 - **G3 能力协商**：只有协议号，没有“宿主支持什么、编辑器支持什么”的握手；宿主只能试错。
 - **G4 选择上下文**：宿主不知道当前打开的是哪个项目、哪一页、选了什么，无法做外层导航、标题或操作。
-- **G5 运行状态**：快速 AI / Claude Code 是否在跑只有 iframe 内知道，宿主无法显示忙碌或完成状态。
+- **G5 运行状态**：Claude Code 是否在跑只有 iframe 内知道，宿主无法显示忙碌或完成状态。
 - **G6 通知**：toast 只画在 iframe 里；宿主 chrome 或系统通知拿不到。
 - **G7 来源与嵌入边界**：`postMessage` 目标是 `'*'`，来源只看 `e.source`；没有 `frame-ancestors` 配置，任何站点都能框住编辑器。
 - **G8 宿主要求散落**：iframe 的 `allow`、sandbox、focus、快捷键作用域、下载、剪贴板、Popup、全屏要求只零散写在 `docs/*/embedding.md` 的段落里，没有一张可执行的清单。
@@ -286,11 +286,11 @@ python3 e2e/embed.py          # 或 pnpm e2e embed（它先 pnpm bundle）
 
 ### 第 5 步：`selection` / `run-state` / `notify`（按需，未实施）
 
-- **改动**：`host.ts` 订阅选中与页变化（节流 120ms）发 `selection`；在快速 AI / Claude Code 运行开始结束处发 `run-state`（用 store 订阅，不 import store 由 host 直接读，避免循环）；`toast()` 额外发 `notify`。
+- **改动**：`host.ts` 订阅选中与页变化（节流 120ms）发 `selection`；在 Claude Code 运行开始结束处发 `run-state`（用 store 订阅，不 import store 由 host 直接读，避免循环）；`toast()` 额外发 `notify`。
 - **接口**：§2.2 三条消息。
 - **验证清单**（先跑 4.0 的公共命令）：
   - [ ] 选中一个元素后收到 `selection`：`project` / `kind` / `page` / `count` / `primary` 正确，且节流后不刷屏
-  - [ ] mock 模型跑一次快速 AI：收到 `run-state { running: true }` 与随后的 `{ running: false }`
+  - [ ] 用假 `claude` 跑一次：收到 `run-state { running: true }` 与随后的 `{ running: false }`
   - [ ] 一次错误 toast：收到 `notify { level: 'error', text }`；页内 toast 照常显示
   - [ ] 未声明能力时三条消息都不发
   - [ ] `pnpm e2e fast chat_panel`
