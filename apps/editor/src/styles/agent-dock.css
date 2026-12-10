@@ -32,6 +32,24 @@
 }
 
 
+/* A kind's own left list moves right of the conversation, but its resizer is placed against `.app`
+   by the column's width, so it must move with the conversation too; otherwise it lies over the
+   composer at the pane's foot and eats clicks there. */
+.app.with-chat .side-resizer[data-side='strip'] {
+  left: calc(var(--w-chat, 340px) + var(--w-strip, 216px) - 5px);
+}
+
+
+.app.with-chat .side-resizer[data-side='doctabs'] {
+  left: calc(var(--w-chat, 340px) + var(--w-doctabs, 220px) - 5px);
+}
+
+
+.app.with-chat .side-resizer[data-side='dsnav'] {
+  left: calc(var(--w-chat, 340px) + var(--w-dsnav, 220px) - 5px);
+}
+
+
 .chat-head {
   flex: none;
   height: 42px;
@@ -253,7 +271,7 @@
   flex-wrap: nowrap;
   align-items: stretch;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-float);
   box-shadow: none;
   z-index: auto;
 }
@@ -262,12 +280,12 @@
 .prompt.chat-composer:focus-within,
 .dsask.chat-composer:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 
 .chat-composer > .head {
-  padding: 8px 10px 0;
+  padding: 8px 12px 0;
 }
 
 
@@ -278,43 +296,66 @@
 
 
 .chat-composer > .attach-tray {
-  padding: 6px 10px 0;
+  padding: 6px 12px 0;
 }
 
 
 .chat-composer > .body {
-  padding: 4px 12px 0;
+  padding: 2px 12px 0;
+}
+
+
+/* the pane is narrow: who answers moves under the writing row, and the request's settings keep their own row under that */
+.chat-composer .compose {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'attach input send' 'picker picker picker';
+  align-items: end;
+  column-gap: 8px;
+  row-gap: 0;
+  padding-bottom: 10px;
+}
+
+
+.chat-composer .compose .attach {
+  grid-area: attach;
+}
+
+
+.chat-composer .compose textarea {
+  grid-area: input;
+  width: 100%;
+}
+
+
+.chat-composer .compose .send {
+  grid-area: send;
+}
+
+
+.chat-composer .compose .picker {
+  grid-area: picker;
+  justify-content: flex-end;
+  padding-top: 6px;
+}
+
+
+.chat-composer .compose .seg button {
+  padding: 0 7px;
 }
 
 
 .chat-composer > .tools {
-  padding: 4px 8px 8px;
-  gap: 4px;
-}
-
-
-/* the pane is narrow: the request's settings take a row of their own above paperclip, who answers and send */
-.chat-composer > .tools {
-  flex-wrap: wrap;
-  row-gap: 8px;
+  padding: 0 12px 10px;
+  gap: 6px;
+  row-gap: 6px;
 }
 
 
 .chat-composer > .tools .opts {
-  order: -1;
-  flex: 1 0 100%;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   padding: 0 2px;
-}
-
-
-.chat-composer > .tools .attach {
-  margin-right: auto;
-}
-
-
-.chat-composer > .tools .seg button {
-  padding: 0 7px;
 }
 
 

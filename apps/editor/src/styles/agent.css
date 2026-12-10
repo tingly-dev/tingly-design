@@ -10,7 +10,7 @@
   transform: translateX(-50%);
   width: min(640px, calc(100% - 32px));
   background: var(--panel);
-  border-radius: 16px;
+  border-radius: var(--r-float);
   box-shadow: var(--lift-shadow);
   transition: box-shadow 0.15s var(--ease);
   display: flex;
@@ -19,13 +19,14 @@
 }
 
 
-/* the composer is one card of three rows: head (what it is about, the bar's tools), the box, and a toolbar (paperclip, settings of this request, who answers, send) */
+/* the composer is one card: the head (what it is about, the bar's tools), the writing row (paperclip, text, who answers, send), and, only when there is something to say, an options row under it.
+   The shape follows Tingly Box's composer (tingly-box@3489a4dd9), rebuilt on the editor's tokens; see .design/composer.md. */
 .prompt .head,
 .dsask .head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px 0;
+  padding: 10px 14px 0;
 }
 
 
@@ -89,8 +90,36 @@
 .prompt .body,
 .dsask .body {
   position: relative;
+  padding: 2px 14px 0;
+}
+
+
+/* one writing row: the paperclip, the text, who answers, send, all on the text's line (tingly-box's inline composer); a narrow column moves the picker under it */
+.prompt .compose,
+.dsask .compose {
   display: flex;
-  padding: 4px 14px 0;
+  align-items: flex-end;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+
+.prompt .compose .attach,
+.dsask .compose .attach {
+  align-self: flex-end;
+  height: 32px;
+  width: 32px;
+}
+
+
+.prompt .compose .picker,
+.dsask .compose .picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 2px;
+  align-self: flex-end;
 }
 
 
@@ -98,8 +127,9 @@
 .dsask .tools {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px 10px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 0 14px 10px;
 }
 
 
@@ -111,15 +141,54 @@
 }
 
 
+.prompt .tools .prompt-hint.inline,
+.dsask .tools .prompt-hint.inline {
+  flex: none;
+  margin-left: auto;
+  padding: 0;
+  white-space: nowrap;
+}
+
+
 .prompt:focus-within,
 .dsask:focus-within {
-  box-shadow: var(--lift-shadow), 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: var(--lift-shadow), 0 0 0 3px var(--accent-soft);
+}
+
+
+/* a narrow window stacks who-answers under the writing row, as Tingly Box's composer drops its actions to a second line */
+@media (max-width: 560px) {
+  .prompt .compose {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'attach input send' 'picker picker picker';
+    row-gap: 0;
+  }
+
+  .prompt .compose .picker {
+    grid-area: picker;
+    justify-content: flex-end;
+    padding-top: 6px;
+  }
+
+  .prompt .compose textarea {
+    width: 100%;
+  }
+
+  .prompt .compose .attach {
+    grid-area: attach;
+  }
+
+  .prompt .compose .send {
+    grid-area: send;
+  }
 }
 
 
 .prompt textarea,
 .dsask textarea {
-  flex: 1;
+  flex: 1 1 0;
+  width: auto;
   min-width: 0;
   border: 0;
   resize: none;
@@ -148,7 +217,18 @@
 }
 
 
-/* send is a round button: grey while the box is empty, accent when ready, an outlined square while running */
+/* a blocked bar has nothing to type: let its reason (the placeholder) wrap to its full height instead of clipping the last line */
+@supports (field-sizing: content) {
+  .prompt.bar-disabled textarea:placeholder-shown,
+  .dsask.bar-disabled textarea:placeholder-shown {
+    field-sizing: content;
+    height: auto !important;
+    max-height: 96px;
+  }
+}
+
+
+/* send is a round button: grey while the box is empty, accent when ready, a filled neutral stop while running (tingly-box's composer uses the same three states) */
 .prompt .send,
 .dsask .send {
   flex: none;
@@ -157,7 +237,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-left: 4px;
   border: 0;
   border-radius: 50%;
   background: var(--panel-2);
@@ -175,7 +254,15 @@
 
 .prompt .send:disabled,
 .dsask .send:disabled {
+  opacity: 1;
   cursor: default;
+}
+
+
+.prompt .send:not(:disabled):not(.ready):not(.stop):hover,
+.dsask .send:not(:disabled):not(.ready):not(.stop):hover {
+  background: var(--hover);
+  color: var(--ink-2);
 }
 
 
@@ -183,27 +270,31 @@
 .dsask .send.ready {
   background: var(--accent);
   color: var(--on-accent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+
+.prompt .send.ready:hover,
+.dsask .send.ready:hover {
+  background: color-mix(in srgb, var(--accent) 86%, var(--ink));
 }
 
 
 .prompt .send.stop,
 .dsask .send.stop {
-  background: var(--panel);
-  color: var(--ink-2);
-  box-shadow: inset 0 0 0 1.5px var(--line);
+  background: var(--ink);
+  color: var(--panel);
+  box-shadow: none;
+}
+
+
+.prompt .send.stop:hover,
+.dsask .send.stop:hover {
+  background: var(--ink-2);
 }
 
 
 /* attachments on a request: chips above the input, a paperclip beside it, files dropped anywhere on the bar */
-
-
-
-.prompt .tools .attach,
-.dsask .tools .attach {
-  height: 32px;
-  width: 32px;
-  flex: none;
-}
 
 
 .opts {
@@ -236,7 +327,7 @@
 .attach-tray {
   list-style: none;
   margin: 0;
-  padding: 6px 10px 0;
+  padding: 6px 14px 0;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -302,7 +393,9 @@
 
 .prompt.dropping,
 .dsask.dropping {
-  box-shadow: var(--lift-shadow), 0 0 0 2px var(--accent);
+  box-shadow: var(--lift-shadow);
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
 }
 
 
@@ -1156,8 +1249,8 @@ button.file-chip:hover {
 }
 
 
-.prompt .head .setup,
-.dsask .tools .setup {
+.prompt .compose .setup,
+.dsask .compose .setup {
   color: var(--accent);
   white-space: nowrap;
 }

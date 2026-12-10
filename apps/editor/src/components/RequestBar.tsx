@@ -92,6 +92,10 @@ export function RequestBar({
   }, [busy]);
 
   const [keeping, setKeeping] = useState(false);
+  // the Enter hint is quiet: it appears only while the box has the keyboard, and only on the floating bar; the narrow
+  // conversation column omits it so focusing or leaving the box never changes the card's height under the pointer
+  const [focused, setFocused] = useState(false);
+  const showEnterHint = !inPane && focused && !canInterject && !blocked && !text.includes('\n');
   const submit = async () => {
     const req = text.trim();
     const project = useStore.getState().project;
@@ -147,7 +151,7 @@ export function RequestBar({
 
   const bar = (
     <div
-      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}`}
+      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}${disabled ? ' bar-disabled' : ''}`}
       role="region"
       aria-label={label}
       onDragOver={attach.handlers.onDragOver}
@@ -163,53 +167,64 @@ export function RequestBar({
       <AttachTray items={attach.items} onRemove={attach.remove} />
       <div className="body">
         <BandResizer id="request" name={t('prompt.bar.request')} edge="top" onReset={() => setRegrow((n) => n + 1)} measure={() => box.current?.offsetHeight ?? 44} />
-        <textarea
-          ref={box}
-          rows={1}
-          value={text}
-          placeholder={placeholder}
-          aria-label={t('prompt.bar.request')}
-          onChange={(e) => setText(e.target.value)}
-          onPaste={attach.handlers.onPaste}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void submit();
-            }
-          }}
-        />
+        <div className="compose">
+          <AttachButton onFiles={(f) => void attach.add(f)} />
+          <textarea
+            ref={box}
+            rows={1}
+            value={text}
+            placeholder={placeholder}
+            aria-label={t('prompt.bar.request')}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onPaste={attach.handlers.onPaste}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              // Esc lets go of the box: the floating card folds its run row and the page keeps its keys
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.currentTarget.blur();
+                return;
+              }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+          />
+          {picker && <span className="picker">{picker}</span>}
+          {busy && (
+            <button className="send stop" aria-label={t('common.stop')} title={t('common.stop')} onClick={() => stopRun(busyRun)}>
+              <Stop />
+            </button>
+          )}
+          {(!busy || canInterject) && (
+            <button
+              className={`send${canInterject ? ' interject' : ''}${text.trim() && !disabled && !keeping ? ' ready' : ''}`}
+              aria-label={canInterject ? t('prompt.interject.send') : t('common.send')}
+              title={canInterject ? t('prompt.interject.send') : t('common.send')}
+              onClick={() => void submit()}
+              disabled={disabled || keeping || !text.trim()}
+            >
+              <Send />
+            </button>
+          )}
+        </div>
       </div>
-      <div className="tools">
-        <AttachButton onFiles={(f) => void attach.add(f)} />
-        {options && <div className="opts">{options}</div>}
-        {picker}
-        {busy && (
-          <button className="send stop" aria-label={t('common.stop')} title={t('common.stop')} onClick={() => stopRun(busyRun)}>
-            <Stop />
-          </button>
-        )}
-        {(!busy || canInterject) && (
-          <button
-            className={`send${canInterject ? ' interject' : ''}${text.trim() && !disabled && !keeping ? ' ready' : ''}`}
-            aria-label={canInterject ? t('prompt.interject.send') : t('common.send')}
-            title={canInterject ? t('prompt.interject.send') : t('common.send')}
-            onClick={() => void submit()}
-            disabled={disabled || keeping || !text.trim()}
-          >
-            <Send />
-          </button>
-        )}
-      </div>
+      {(options || showEnterHint) && (
+        <div className="tools">
+          {options && <div className="opts">{options}</div>}
+          {showEnterHint && <span className="prompt-hint inline">{t('prompt.bar.enterHint')}</span>}
+        </div>
+      )}
       {attach.over && <div className="drop-hint">{t('prompt.attach.dropHint')}</div>}
       {blocked ? (
         <div className="prompt-hint warn" role="status">
           {busyText}
         </div>
-      ) : canInterject ? (
-        text.trim() && <div className="prompt-hint">{t('prompt.interject.hint')}</div>
       ) : (
-        text.includes('\n') && <div className="prompt-hint">{t('prompt.bar.enterHint')}</div>
+        canInterject && text.trim() && <div className="prompt-hint">{t('prompt.interject.hint')}</div>
       )}
     </div>
   );
