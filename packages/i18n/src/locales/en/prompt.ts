@@ -70,6 +70,29 @@ export default {
     statements_one: '{{count}} statement',
     statements_other: '{{count}} statements',
     undoHint: 'Undo (⌘Z)',
+    /** what the live turn is doing, over its elapsed time (the ported transcript's working line) */
+    verb: {
+      thinking: 'Thinking',
+      running: 'Running a command',
+      reading: 'Reading',
+      editing: 'Editing',
+      searching: 'Searching',
+      working: 'Working',
+    },
+    /** a run folded to one line: what it did, counted (the ported transcript's run summary) */
+    summary: {
+      read_one: 'Read 1 file',
+      read_other: 'Read {{count}} files',
+      searched_one: 'searched once',
+      searched_other: 'searched {{count}} times',
+      commands_one: 'ran 1 command',
+      commands_other: 'ran {{count}} commands',
+      edited_one: 'edited 1 file',
+      edited_other: 'edited {{count}} files',
+      other_one: '1 other call',
+      other_other: '{{count}} other calls',
+      join: ', ',
+    },
   },
   placeholder: {
     canvas: {
@@ -108,6 +131,7 @@ export default {
     stateRunning: 'Working',
     stateDone: 'New result',
     stateFailed: 'Failed',
+    copyFailed: 'Could not copy',
     omitted_one: '{{count}} step left out',
     omitted_other: '{{count}} steps left out',
     resizeName: 'the conversation',

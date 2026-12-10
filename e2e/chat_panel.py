@@ -131,10 +131,9 @@ async def main():
             await send('SLOW 再改一下')
             await box.press('Enter')
             await expect(pg.locator('.turn')).to_have_count(2)
-            await expect(pg.locator('.turn').last.locator('.run-stop')).to_be_visible(timeout=8000)
-            check('while it runs the pane says so and offers to stop', 'Claude Code 正在' in await pg.locator('.turn').last.inner_text())
+            check('while it runs the pane says so and offers to stop', await pg.locator('.turn').last.get_attribute('data-state') == 'running' and await pg.locator('.turn').last.locator('[data-working]').count() == 1 and await pg.locator('.chat-composer .send.stop').count() == 1)
             check('the box becomes a stop button too', await pg.locator('.chat-composer .send.stop').count() == 1)
-            await pg.locator('.turn').last.locator('.run-stop').click()
+            await pg.locator('.chat-composer .send.stop').click()
             await expect(pg.locator('.turn').last).to_contain_text('已停止', timeout=10000)
             check('stopping leaves the turn in the record', True)
             # Start again inside the stopped run's watcher grace period. Its delayed cleanup must
@@ -143,7 +142,7 @@ async def main():
                             for f in os.listdir(os.path.join(projects, 'tingly-box-console-canvas')) if f.endswith('.dc.html')}
             await send('把标题再改短')
             await box.press('Enter')
-            await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=20000)
+            await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=20000)
             check('a finished turn has its answer', '改好了标题。' in await pg.locator('.turn').last.inner_text())
             check('the answer in the record is read as Markdown', await pg.locator('.turn').last.locator('.run-result.md p', has_text='改好了标题。').count() == 1)
             check('and a chip for the file it changed', await pg.locator('.turn').last.locator('.file-chip').count() >= 1)
@@ -177,7 +176,7 @@ async def main():
             check('opening the pane clears the button', True)
             check('a request from the command line shows up with its source', '来自命令行' in await pg.locator('.turn').last.inner_text())
             check('a new conversation is a divider in the record, not a clear', await pg.locator('.turn-divider').count() == 1 and await pg.locator('.turn').count() == 4, f'{await pg.locator(".turn-divider").count()} dividers, {await pg.locator(".turn").count()} turns')
-            await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=20000)
+            await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=20000)
 
             # reload: the record is the server's, not the page's, and the pane is remembered
             await pg.reload(); await pg.wait_for_selector('.board'); await expect(pg.locator('.turn')).to_have_count(4, timeout=8000)
@@ -246,7 +245,7 @@ async def main():
                 if kind == 'motion':
                     check('motion: no empty slot under the timeline while the pane is open', await pg.locator('.mprompt').count() == 0 or not await pg.locator('.mprompt').is_visible())
                 await box.fill('把标题改短'); await box.press('Enter')
-                await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=25000)
+                await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=25000)
                 check(f'{kind}: the run is in the pane\'s record', '把标题改短' in await pg.locator('.turn').last.inner_text())
                 # a run from the command line while the pane is closed lights the button instead of opening it
                 await pane.get_by_role('button', name='关闭对话').click()
@@ -257,7 +256,7 @@ async def main():
                 check(f'{kind}: the run finished while the pane was closed', await wait_turns(pg, base, proj, 2))
                 await open_chat()
                 await expect(pg.locator('[data-pane=chat] .badge')).to_have_count(0)
-                await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=25000)
+                await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=25000)
                 check(f'{kind}: reading the pane clears the button', True)
 
             # canvas at the end: the pane opens and closes from the top bar, the menus stay inside the window
