@@ -79,6 +79,14 @@ async def main():
                 await pg.locator('.run-ask').evaluate_all("els => els.forEach(e => e.textContent = 'Add a band of space.')")
                 os.makedirs(SHOTS, exist_ok=True)
                 await pg.screenshot(path=os.path.join(SHOTS, 'canvas-verified.png'))
+            # a check that failed (no Chrome) is a recorded failure, not silence
+            await pg.locator('.prompt textarea').fill('Check it.\nFAKE_CHECK_ERROR: no Chrome on this machine')
+            await pg.locator('.prompt .send').click()
+            await pg.locator('.run-verify[data-verify=failed]').wait_for(timeout=30000)
+            check('a failed check is marked failed', await pg.locator('.run-verify[data-verify=failed]').count() > 0)
+            check('and says why', 'no Chrome' in await pg.locator('.run-verify.failed').inner_text())
+            await pg.locator('.runfeed .run-link').first.click()
+            check('the failed tool call has its own line', await pg.locator('.run-step.error').count() > 0)
             check('no page errors', not errs, str(errs))
             await b.close()
     finally:
