@@ -2,6 +2,7 @@ import type { AgentStep } from './activity';
 import type { Actor, JournalEntry } from './canvas';
 import type { ProjectKind } from './kinds';
 import type { Participant, PointerTarget } from './pointer';
+import type { Verification } from './runs';
 import type { VersionFileDiff, VersionMeta } from './versions';
 
 /**
@@ -79,6 +80,10 @@ export type ServerEvent =
       interjection?: { text: string; state: 'queued' | 'sent' | 'read' | 'failed'; at: number };
       /** the answer being written now (partial stream-json output), full text so far; '' when the block ended */
       stream?: string;
+      /** a tool call that failed, with the one-line reason the agent saw (a permission denial, a missing Chrome) */
+      toolError?: { tool: string; message: string };
+      /** at the end of a run: whether it checked what it drew, and what that found */
+      verification?: Verification;
     }
   /** images or fonts were added or removed (binary files carry no content in events) */
   | { type: 'assets'; path?: string }

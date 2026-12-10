@@ -5,6 +5,7 @@ import { useCanvas, useStore } from '../../store';
 import { dropLiveView, flushView, handleWheel, liveView, onPage, setViewWriter, toCanvas } from './view';
 import { BoardView } from './Board';
 import { CanvasItem } from './Item';
+import { watchCanvas } from './selfCheck';
 
 /** Pan with a two-finger scroll or a drag on empty canvas; zoom with ctrl/⌘ + wheel or a pinch. */
 type Draft =
@@ -17,6 +18,8 @@ const CREATE = new Set(['frame', 'rect', 'oval', 'line', 'arrow', 'draw', 'note'
 export function Canvas() {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  // while Claude Code works, an open canvas draws what changed and writes .runs.json for it
+  useEffect(() => watchCanvas(), []);
   const layer = useRef<HTMLDivElement>(null);
   const canvas = useCanvas();
   // panning and zooming change only the layer's transform: it is written to the DOM by the

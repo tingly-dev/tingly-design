@@ -264,6 +264,13 @@
       "w": 1720,
       "h": 960,
       "title": "Cross-kind pages"
+    },
+    "AiSettings.dc.html": {
+      "x": 5800,
+      "y": 9400,
+      "w": 1400,
+      "h": 1100,
+      "title": "AI model settings"
     }
   },
   "order": [
@@ -290,6 +297,7 @@
     "Motion.dc.html",
     "AgentBar.dc.html",
     "Composer.dc.html",
+    "AiSettings.dc.html",
     "Expand.dc.html",
     "Versions.dc.html",
     "ElementMove.dc.html",

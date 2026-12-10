@@ -450,6 +450,34 @@
 }
 
 
+/* whether a run checked what it drew (the server reads .runs.json or the check's own output) */
+.run-verify {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.run-verify b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.run-verify span {
+  overflow-wrap: anywhere;
+}
+.run-verify.verified b {
+  color: var(--ok);
+}
+.run-verify.failed b {
+  color: var(--bad, #d14343);
+}
+.run-step.error {
+  color: var(--bad, #d14343);
+}
+
+
 .run-link {
   border: 0;
   background: none;

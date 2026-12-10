@@ -99,6 +99,64 @@ export function measure(events, { cli = 'tingly-design', server = 'tingly-design
 }
 
 /**
+ * The same numbers from the editor's own record (`.transcript.jsonl`): a delegated run keeps turns,
+ * not Claude Code's stream-json, so its tool calls, check rounds, pictures and verification are read
+ * from the turn the server wrote. `cli` is the command line's name in a shell command.
+ */
+export function measureTurns(turns, { cli = 'tingly-design' } = {}) {
+  const m = {
+    turns: 0,
+    toolCalls: 0,
+    byTool: {},
+    checkRounds: 0,
+    lookRounds: 0,
+    exports: 0,
+    picturesViewed: 0,
+    skillReads: 0,
+    mcpCalls: 0,
+    shellCalls: 0,
+    cliCommands: [],
+    errors: 0,
+    costUsd: null,
+    durationMs: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    result: '',
+    ok: null,
+    verification: null,
+  };
+  for (const t of turns) {
+    m.turns++;
+    for (const e of t.steps ?? []) {
+      if (e.step) {
+        m.toolCalls++;
+        const kind = e.step.kind ?? 'other';
+        m.byTool[kind] = (m.byTool[kind] ?? 0) + 1;
+        if (e.step.op === 'run') {
+          m.shellCalls++;
+          const cmd = String(e.step.target ?? '');
+          if (/\bcheck\b/.test(cmd)) (/--snapshots/.test(cmd) ? m.lookRounds++ : m.checkRounds++);
+          if (/\bexport\b/.test(cmd)) m.exports++;
+          if (cmd.includes(cli)) m.cliCommands.push(cmd);
+        } else if (e.step.op === 'read' && PICTURE.test(String(e.step.target ?? ''))) m.picturesViewed++;
+        else if (e.step.op === 'readSkill') m.skillReads++;
+      } else if (e.toolError) m.errors++;
+    }
+    if (t.answer) m.result = String(t.answer);
+    if (t.state === 'done') m.ok = true;
+    else if (t.state === 'error' || t.state === 'stopped') m.ok = false;
+    if (t.endedAt) m.durationMs += Math.max(0, t.endedAt - t.startedAt);
+    if (t.verification) {
+      m.verification = t.verification.state;
+      m.verifyErrors = t.verification.errors ?? 0;
+      m.verifyWarnings = t.verification.warnings ?? 0;
+    }
+  }
+  return m;
+}
+
+/**
  * Whether a route stayed itself: an MCP run should never reach for the command line, and a command-line
  * run never uses the MCP server. `cliCommands` lists the shell commands that named the command line.
  */

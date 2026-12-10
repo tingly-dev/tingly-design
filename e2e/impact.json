@@ -238,7 +238,8 @@
         "files",
         "expand",
         "block_bar",
-        "delete"
+        "delete",
+        "canvas_look"
       ],
       "baseline": true
     },
