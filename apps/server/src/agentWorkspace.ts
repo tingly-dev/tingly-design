@@ -43,16 +43,34 @@ function cliArgv(): string[] | null {
 
 /** The launcher written into the workspace: `node tingly-design.mjs check|export …`, nothing else. */
 const LAUNCHER = (argv: string[]) => `#!/usr/bin/env node
-// Written by the Tingly Design server for one delegated run: only check and export, and only the command line this
-// server runs. The agent's permission rules allow 'node tingly-design.mjs check:*' and '… export:*' and no other shell.
+// Written by the Tingly Design server for one delegated run: only check and export, only the options that read and draw
+// inside the project, and only the command line this server runs. The agent's permission rules allow
+// 'node tingly-design.mjs check:*' and '… export:*' and no other shell.
 import { spawn } from 'node:child_process';
 const CLI = ${JSON.stringify(argv)};
+const FLAGS = {
+  check: ['--json', '--snapshots', '--board', '--slide', '--tab', '--view', '--format'],
+  export: ['--as', '--board', '--slide', '--tab', '--view', '--format', '--scale', '--speed', '--fps', '--quality', '--width', '--height', '--files-only'],
+};
 const [sub, ...args] = process.argv.slice(2);
+const usage = () => console.error('usage: node tingly-design.mjs <check|export> <project> [options]');
 if (sub !== 'check' && sub !== 'export') {
-  console.error('usage: node tingly-design.mjs <check|export> <project> [options]');
+  usage();
   process.exit(2);
 }
-const child = spawn(CLI[0], [...CLI.slice(1), sub, ...args], { stdio: 'inherit', env: process.env });
+const [project, ...rest] = args;
+if (!project || project.startsWith('--')) {
+  usage();
+  process.exit(2);
+}
+// no --out: what a run makes stays in the project (renders/)
+for (const option of rest) {
+  if (option.startsWith('--') && !FLAGS[sub].includes(option)) {
+    console.error('option not allowed: ' + option);
+    process.exit(2);
+  }
+}
+const child = spawn(CLI[0], [...CLI.slice(1), sub, project, ...rest], { stdio: 'inherit', env: process.env });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
 child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 `;

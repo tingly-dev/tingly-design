@@ -38,6 +38,14 @@ describe('the agent workspace', () => {
       const refused = run(['rm', '-rf', 'projects']);
       expect(refused.status).toBe(2);
       expect(refused.stderr).toContain('usage');
+
+      // nor is it a way to write outside the project: --out is not one of the options a run may pass
+      const outside = run(['check', project, '--json', '--out', join(tmp, 'elsewhere')]);
+      expect(outside.status).toBe(2);
+      expect(outside.stderr).toContain('option not allowed: --out');
+      const exported = run(['export', project, '--as', 'png', '--out', join(tmp, 'elsewhere')]);
+      expect(exported.status).toBe(2);
+      expect(exported.stderr).toContain('option not allowed: --out');
     } finally {
       workspace.cleanup();
       rmSync(tmp, { recursive: true, force: true });
