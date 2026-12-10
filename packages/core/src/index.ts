@@ -13,6 +13,7 @@ export * from './apiTypes';
 export * from './rebase';
 export * from './layers';
 export * from './elementMove';
+export * from './noteMove';
 export * from './deck';
 export * from './crossKind';
 export * from './slideLayouts';

@@ -1,10 +1,12 @@
 import { memo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NOTE_SIZES, isShape, noteBox, type NoteEntry } from '@dc/core';
-import { useStore } from '../../store';
+import { canvasOf, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
 import { startCrop, updateNote } from '../../actions';
 import { api } from '../../api';
+import { boardAt, landNoteOnBoard } from '../../canvasMove';
+import { toCanvas } from './view';
 import { CropEditor } from './CropEditor';
 
 export const TEXT_COLORS: Record<string, string> = {
@@ -94,6 +96,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const project = useStore((s) => s.project);
   const cropping = useStore((s) => s.cropping === id);
   const [live, setLive] = useState<NoteEntry | null>(null);
+  const [dimmed, setDimmed] = useState(false);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
 
   if (typeof note.x !== 'number' || typeof note.y !== 'number') return null;
@@ -102,25 +105,100 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const shape = isShape(n);
   const title = n.kind === 'title1';
 
-  /** Move or resize with the pointer; commits one edit on release. */
+  /** Move or resize with the pointer; commits one edit on release. A move dropped on an artboard becomes its child. */
   const drag = (e: React.PointerEvent, handle: Handle | 'move') => {
     if (e.button !== 0 || mode === 'play' || tool !== 'select' || cropping) return;
     e.stopPropagation();
     e.preventDefault();
     useStore.setState({ selection: { kind: 'note', id } });
     if (editing || note.locked) return;
+    const element = e.currentTarget as HTMLElement;
     const sx = e.clientX;
     const sy = e.clientY;
     const zoom = useStore.getState().view.zoom;
     const base = structuredClone(note);
+    const box0 = noteBox(base);
+    const canvasBox = document.querySelector('.canvas')?.getBoundingClientRect() ?? null;
+    const startPage = canvasBox ? toCanvas(e.clientX - canvasBox.left, e.clientY - canvasBox.top) : { x: box0.x, y: box0.y };
+    const grab = { x: startPage.x - box0.x, y: startPage.y - box0.y };
     let cur: NoteEntry = base;
     let moved = false;
+    let captured = false;
+    // the artboard the pointer is over (its highlight is drawn by the canvas from `moveDrag`)
+    let over: string | null = null;
+    let overLocked = false;
+    let dropPlace = { x: box0.x, y: box0.y };
+    let alt = e.altKey;
+    let shift = e.shiftKey;
+    let raf = 0;
+    let pending: PointerEvent | null = null;
     document.querySelector('.app')?.classList.add('dragging');
-    const move = (ev: PointerEvent) => {
+
+    const clearDrop = (keepDimmed = false) => {
+      over = null;
+      overLocked = false;
+      if (!keepDimmed) setDimmed(false);
+      if (useStore.getState().moveDrag?.note === id) useStore.setState({ moveDrag: null });
+    };
+
+    /** One pointer position: over an artboard the note stays put and the target lights up; elsewhere it follows. */
+    const apply = (ev: PointerEvent) => {
       const dx = Math.round((ev.clientX - sx) / zoom);
       const dy = Math.round((ev.clientY - sy) / zoom);
       if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
-      moved = true;
+      if (!moved) {
+        moved = true;
+        setDimmed(false);
+      }
+      if (!captured) {
+        // the pointer keeps reporting to this document after it leaves the note (and over an artboard's iframe)
+        try {
+          element.setPointerCapture(ev.pointerId);
+        } catch {
+          // no capture: the note still follows the pointer while it is under it
+        }
+        captured = true;
+      }
+      if (handle === 'move' && canvasBox) {
+        const page = toCanvas(ev.clientX - canvasBox.left, ev.clientY - canvasBox.top);
+        const target = boardAt(page.x, page.y, '');
+        alt = ev.altKey;
+        shift = ev.shiftKey;
+        if (target) {
+          const locked = !!canvasOf(useStore.getState()).boards[target]?.locked;
+          // Shift keeps the movement on one axis, as an element dragged out of an artboard does
+          let px = page.x - grab.x;
+          let py = page.y - grab.y;
+          if (shift) {
+            if (Math.abs(px - box0.x) >= Math.abs(py - box0.y)) py = box0.y;
+            else px = box0.x;
+          }
+          over = target;
+          overLocked = locked;
+          dropPlace = { x: px, y: py };
+          setLive(null);
+          setDimmed(true);
+          useStore.setState({
+            moveDrag: {
+              from: '',
+              note: id,
+              tid: 0,
+              rect: { x: 0, y: 0, w: box0.w, h: box0.h },
+              width: box0.w,
+              at: page,
+              grab,
+              origin: { x: box0.x, y: box0.y },
+              place: dropPlace,
+              target,
+              targetLocked: locked,
+              alt,
+              shift,
+            },
+          });
+          return;
+        }
+      }
+      clearDrop();
       const c = structuredClone(base);
       if (handle === 'move') {
         c.x += dx;
@@ -166,18 +244,78 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       cur = c;
       setLive(c);
     };
-    const up = () => {
+
+    // one update per frame: a pointer that reports faster than the display does not re-render the note each event
+    const move = (ev: PointerEvent) => {
+      pending = ev;
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const pendingEv = pending;
+          pending = null;
+          if (pendingEv) apply(pendingEv);
+        });
+      }
+    };
+
+    const release = (keepDimmed = false) => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      pending = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('keydown', key);
+      if (captured) {
+        try {
+          element.releasePointerCapture(e.pointerId);
+        } catch {
+          // capture was never taken
+        }
+      }
       document.querySelector('.app')?.classList.remove('dragging');
+      clearDrop(keepDimmed);
+    };
+
+    const up = (ev: PointerEvent) => {
+      // the last point before release is the drop: flush the frame that was waiting
+      if (pending) {
+        const pendingEv = pending;
+        pending = null;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        apply(pendingEv);
+      }
+      const target = over;
+      const locked = overLocked;
+      const place = dropPlace;
+      const wasMoved = moved;
+      alt = ev.altKey;
+      if (!wasMoved) return release();
       setLive(null);
-      if (!moved) return;
+      if (target && !locked) {
+        // the canvas item becomes markup in the target artboard; one undo group takes it back. Kept
+        // dimmed until the write lands so the note does not flash at its old spot meanwhile.
+        release(true);
+        void landNoteOnBoard(id, target, place, alt).then(() => setDimmed(false));
+        return;
+      }
+      release();
+      if (target && locked) return;
       editCanvas((cv) => {
         if (cv.notes[id]) cv.notes[id] = { ...cv.notes[id], ...pick(cur) };
       }, `${id} ${handle === 'move' ? 'moved' : 'resized'}`);
     };
+
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      ev.preventDefault();
+      setLive(null);
+      release();
+    };
+
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('keydown', key);
   };
 
   const commitText = (text: string) => {
@@ -317,6 +455,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       className={cls}
       style={{
         ...style,
+        ...(dimmed ? { opacity: 0.35 } : {}),
         ...(selected ? { ['--ow' as string]: 'calc(1.5px / var(--z, 1))', ['--z' as string]: String(z) } : {}),
         cursor: tool === 'select' && mode === 'edit' ? 'default' : undefined,
       }}
