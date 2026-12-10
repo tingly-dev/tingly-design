@@ -216,6 +216,13 @@
       "h": 960,
       "title": "Conversation at the far left"
     },
+    "ChatTranscript.dc.html": {
+      "x": 5400,
+      "y": 11600,
+      "w": 2100,
+      "h": 1920,
+      "title": "Conversation transcript"
+    },
     "LinkedInsert.dc.html": {
       "x": 5600,
       "y": 6300,
@@ -292,6 +299,7 @@
     "ChatSide.dc.html",
     "ChatPane.dc.html",
     "ChatLeft.dc.html",
+    "ChatTranscript.dc.html",
     "LinkedInsert.dc.html",
     "LinkedItem.dc.html",
     "Search.dc.html",
@@ -339,6 +347,13 @@
       "y": 11360,
       "text": "The conversation and the left side",
       "maxW": 3520
+    },
+    "t6": {
+      "kind": "title1",
+      "x": 5400,
+      "y": 11360,
+      "text": "The transcript",
+      "maxW": 2100
     },
     "s1": {
       "x": 3480,

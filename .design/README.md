@@ -107,6 +107,7 @@
 | [agent-feedback.md](./agent-feedback.md) | 请求栏和 agent 执行反馈：请求回显、步骤、计时、停止、改了什么、撤销整次运行 | 已实施；§7 是没做的 |
 | [progressive-edit.md](./progressive-edit.md) | AI 编辑的渐进上屏：输入侧本来逐笔，渲染侧沙箱增量调和（类按脚本缓存、兄弟按开标签记名）、看板页面帧和设计系统预览双帧交接、委托提示的分笔落盘，以及仍整块刷新的地方和原因 | 已实施；§6 是没做的 |
 | [chat-panel.md](./chat-panel.md) | 对话面板：对话是最左边的一条独立栏，类型自己的列表整体右移，右侧属性 / 批注 / 数据来源照旧并可与对话同屏；栏里是一份能回头读的对话记录（每轮的请求、步骤、回答、改动），存在服务端，命令行和 MCP 的请求也在里面；窄窗口禁用而不是自动换；草稿跨开合 | 已实施；§7 是没做的 |
+| [chat-transcript.md](./chat-transcript.md) | 对话记录的呈现：一轮怎么读（右对齐气泡、全宽 Markdown、折叠的运行摘要、工具行、时间分隔与悬停的时间 / 复制）、运行中与失败 / 停止 / 撤销状态、空态与回到最新；尺寸颜色取自 MUI 主题的明暗两套；底部运行卡片与对话栏共用同一组块；从 Tingly Box 的 transcript 移植 | 已实施（对话栏与底部卡片共用；没做的见 §8） |
 | [chat-pane.md](./chat-pane.md) | 对话放在右侧一栏（被否掉的方案）：把左边还给类型自己的列表，删掉请求栏的位置菜单、外壳和 `ListColumn`；对话成为每种类型的一个右侧面板，代价是对话和属性不能同屏 | 未采纳；现行设计见 chat-panel.md |
 | [conversation-markdown.md](./conversation-markdown.md) | 对话里的回答按 Markdown 读：共用的 `ChatMarkdown` 用 x-markdown（GFM + 消毒；加载不到退回首写的 marked + DOMPurify）、带语言和复制的代码框、只认 http/https/mailto 的链接、只加载 http(s) 的图片 | 已实施；§5 是没做的 |
 | [chat-interject.md](./chat-interject.md) | 运行中插入消息：stream-json stdin 把人的话在工具调用之间送进正在跑的一轮，`已插入 / 已读到 / 未送达 / 已排队` 四种状态来自 CLI 的回显；停止时未读的留在记录里可放回输入框；不支持流式输入的 claude 排队成为下一轮；`--include-partial-messages` 的增量回答流式渲染 | 已实施；§7 是没做的 |

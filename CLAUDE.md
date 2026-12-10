@@ -115,6 +115,7 @@ Update `CLAUDE.md` when a PR adds a project kind, a package or app, a cross-kind
 `.design/` holds the design notes: why a subsystem looks the way it is, the options weighed, what was decided and what is still open. `.design/README.md` is the index, with a row per note grouped by topic.
 
 - **Before** building a feature or changing a subsystem, read the index and the notes it points to.
+- The conversation record's presentation is `.design/chat-transcript.md`; its board is “Conversation transcript” in `projects/tingly-design-ui-canvas`.
 - **With** each PR whose core is a new feature, a new project kind, a new file format, a protocol or a non-obvious trade-off, write a note or update the existing one, and its row in the index. A bug fix, a rename or copy change usually needs none; say so in the PR if you skip it.
 - Follow the maintenance rules at the top of `.design/README.md` (the same as Tingly Box's): current contract, implementation status, history and proposals kept apart; diagrams in a separate `<topic>.pencil.md`; renames update every reference.
 - A note describes the design and the reasoning: the problem, the options weighed, what was decided and why, what is still open. It is not a changelog: no PR numbers, commit hashes or "in this PR we…"; that belongs in git history and the PR description. When the design changes, rewrite the note to the current design instead of appending an entry.
