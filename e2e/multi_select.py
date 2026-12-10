@@ -127,6 +127,18 @@ async def wait_count_at_least(pg, n, timeout=8.0):
     return False
 
 
+async def empty_stage_point(pg):
+    """A point on the stage that is not over an artboard or a floating bar: where a scratch item can be drawn."""
+    boxes = await pg.evaluate("""() => [...document.querySelectorAll('[data-board], [data-item], .bar, .prompt, .panel, .strip')]
+        .map(e => { const r = e.getBoundingClientRect(); return [r.left - 20, r.top - 20, r.right + 20, r.bottom + 20]; })""")
+    stage = await pg.locator('.stage').bounding_box()
+    for y in range(int(stage['y'] + stage['height']) - 40, int(stage['y']) + 100, -20):
+        for x in range(int(stage['x']) + 40, int(stage['x'] + stage['width']) - 40, 20):
+            if not any(a <= x <= c and b <= y <= d for a, b, c, d in boxes):
+                return x, y
+    raise RuntimeError('no empty stage point')
+
+
 
 async def point(pg, frame, css):
     """An element's centre in page px, with the scale between the artboard's px and page px."""
@@ -297,6 +309,23 @@ async def main():
             await frame.locator('body').press('Escape')
             await pg.wait_for_timeout(200)
             check('Escape clears the selection', 'Nothing selected' in (await pg.locator('.panel').inner_text()))
+
+            # --- undoing a creation clears the selection too (issue #737) ----------------------
+            def notes():
+                return json.load(open(os.path.join(DIR, 'canvas.json'), encoding='utf-8')).get('notes', {})
+            before = len(notes())
+            await frame.locator('body').press('r')
+            x, y = await empty_stage_point(pg)
+            await pg.mouse.move(x, y)
+            await pg.mouse.down()
+            await pg.mouse.move(x + 60, y + 40, steps=6)
+            await pg.mouse.up()
+            ok = await wait_for(lambda: len(notes()) == before + 1)
+            check('drawing a scratch item selects it', ok and await wait_count(pg, 1), len(notes()))
+            await pg.evaluate("document.activeElement && document.activeElement.blur()")
+            await pg.keyboard.press('Control+z')
+            ok = await wait_for(lambda: len(notes()) == before)
+            check('undoing its creation clears the selection, so the store and the inspector agree', ok and await wait_count(pg, 0) and 'Nothing selected' in (await pg.locator('.panel').inner_text()))
 
             # --- 200 elements: Select all and one batch change --------------------------------
             await pg.locator('.layers .lr[data-key="Perf.dc.html"]').click()
