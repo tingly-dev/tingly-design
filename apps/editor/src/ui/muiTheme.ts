@@ -5,7 +5,7 @@
  * MUI theme it is drawn by there (tingly-box@3489a4dd9, frontend/packages/ui/src/theme):
  * `base.ts` (one type scale, `shape.borderRadius` 8), `components/factory.ts` (every
  * component override, written once per theme), and the per-preset palette + `ThemeTokens`
- * tables `scripts/sync-tingly-box-theme.mjs` copies into `../tingly-box/`. Nothing here
+ * tables `scripts/sync-tingly-box-theme.mjs` copies into `@dc/ui/theme/`. Nothing here
  * re-invents a size, radius or shadow: if Tingly Box changes one, re-running the sync
  * script and this file's three imports is the whole update.
  *
@@ -24,14 +24,14 @@
 import { createTheme, type PaletteOptions, type Theme } from '@mui/material/styles';
 import { enUS, zhCN } from '@mui/material/locale';
 import type { ResolvedTheme, Tokens } from '../theme';
-import { baseComponents, baseShape, baseTypography } from '../tingly-box/base';
-import { createComponents } from '../tingly-box/components/factory';
-import type { ThemePalette } from '../tingly-box/types';
-import type { ThemeTokens } from '../tingly-box/tokens';
-import { claudePalette, claudeTokens } from '../tingly-box/palettes/claude';
-import { darkPalette, darkTokens } from '../tingly-box/palettes/dark';
-import { dsPalette, dsTokens } from '../tingly-box/palettes/ds';
-import { lightPalette, lightTokens } from '../tingly-box/palettes/light';
+import { baseComponents, baseShape, baseTypography } from '@dc/ui/theme/base';
+import { createComponents } from '@dc/ui/theme/components/factory';
+import type { ThemePalette } from '@dc/ui/theme/types';
+import type { ThemeTokens } from '@dc/ui/theme/tokens';
+import { claudePalette, claudeTokens } from '@dc/ui/theme/palettes/claude';
+import { darkPalette, darkTokens } from '@dc/ui/theme/palettes/dark';
+import { dsPalette, dsTokens } from '@dc/ui/theme/palettes/ds';
+import { lightPalette, lightTokens } from '@dc/ui/theme/palettes/light';
 
 declare module '@mui/material/styles' {
   interface TypographyVariants {
@@ -71,6 +71,7 @@ function solid(v: string): string {
 
 /** A host's custom tokens as an MUI palette: same fields, same meanings, no alpha to lose. */
 function paletteOf(t: Tokens, scheme: ResolvedTheme['scheme']): ThemePalette {
+  // the theme's own dashboard colour roles are not part of MUI's palette; the editor reads them nowhere
   return {
     mode: scheme,
     primary: {
@@ -94,7 +95,7 @@ function paletteOf(t: Tokens, scheme: ResolvedTheme['scheme']): ThemePalette {
       disabledBackground: solid(t['panel-2']),
       focus: solid(t['accent-soft']),
     },
-  };
+  } as ThemePalette;
 }
 
 /** The component colour table for a host's custom palette, filled from the editor's tokens. */

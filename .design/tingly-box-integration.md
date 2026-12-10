@@ -26,7 +26,7 @@ TB 侧的引用路径都相对 tingly-box 仓库。
 | 数据目录 | `DC_PROJECTS`；服务端从不往里写项目，首启是空的。想要示例时由宿主把 release 上的示例包解开、自己复制进去 |
 | 模型 | 「交给 Claude Code」在服务器的环境里运行 `claude`，用 `ANTHROPIC_BASE_URL` 等变量。模型名用 `DC_DELEGATE_MODEL` 指定 |
 | 宿主消息 | `hello`、`open`、`set-theme`、`set-language`（宿主发给编辑器）；`ready`（带 `capabilities`）、`location`、`theme-changed`、`language-changed`（编辑器发给宿主） |
-| 主题 | 预设 `light`、`dark`、`claude`、`ds`，取自 TB `@tingly/ui` 的调色板，用 `scripts/sync-tingly-box-theme.mjs` 同步 |
+| 主题 | 预设 `light`、`dark`、`claude`、`ds`，取自 TB `@tingly/ui` 的调色板，用 `packages/ui/scripts/sync-tingly-box.mjs` 同步 |
 
 ### 2.2 TB 侧和接入有关的事实
 
@@ -138,7 +138,7 @@ TB 是单个 Go 二进制，桌面版也不带 Node，所以不把 tingly-design
 
 - TB 打开 iframe 时带上 `?theme=<模式>`。`system` 先解析成 `light` 或 `dark` 再传，这样首屏颜色就对，不会闪一下。
 - 用户在 TB 里切换主题时，TB 发 `{ type: 'tingly-design:set-theme', theme: <模式> }`。TB 的模式名和我们的预设名完全一样，不需要映射表。
-- TB 改了调色板之后，在 tingly-design 跑 `node scripts/sync-tingly-box-theme.mjs <tb>` 再发版，`SOURCE.json` 记录对应的 TB commit。不在运行时传整套调色板：那样两边的映射逻辑会写两份。
+- TB 改了调色板之后，在 tingly-design 跑 `node packages/ui/scripts/sync-tingly-box.mjs <tb>` 再发版，`SOURCE.json` 记录对应的 TB commit。不在运行时传整套调色板：那样两边的映射逻辑会写两份。
 - tingly-design 待做：嵌入时编辑器的「外观」菜单应该隐藏，否则会出现两个主题入口，违反 UX 原则 2 和 12。做法是 `?theme=` 来自宿主时（或收到第一条 `set-theme` 后）不显示这个菜单。这属于可以兼容的新增，protocol 不变。
 
 ### 4.7 地址和导航
