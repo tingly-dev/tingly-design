@@ -1,6 +1,16 @@
 # Agent 工具：MCP 与 skill 的效果为什么不好，怎么改
 
-状态：**方案（诊断与建议，未实施）**。本文只讨论，不改代码；skills 选择器仍在 hold，本文不碰它的实现。
+状态：**诊断 + 第一部分已落地**（验证通道、干净运行目录、运行卡的已检查/未检查/检查失败、画布/文档/动效的 `.runs.json`、`delegate` 评测路线）。skill 瘦身等 held 的选择器落地后再做；其余仍是建议。
+
+## 0. 现在是什么样
+
+- **运行环境**：委托在 `os.tmpdir()` 下的一次性文件夹里跑（`apps/server/src/agentWorkspace.ts`），带一份 `scripts/` 和 `tingly-design.mjs` 启动器；默认加 `--safe-mode`，不加载用户的 CLAUDE.md、skill、hooks、插件和 MCP。项目、格式说明和引用用 `--add-dir` 加入；产品源码目录和根文件加 Edit 拒绝。设置里的“让 Claude Code 看到我的全局配置”（`AiSettings` 的 Claude Code 卡，默认关）会去掉 `--safe-mode`。实测 `--add-dir` 不会带出被加入目录或其祖先的 CLAUDE.md（`--safe-mode` 下更不会）。
+- **验证通道**：`--allowedTools` 增加 `Bash(node tingly-design.mjs check:*)` 和 `export:*`，启动器只接受这两个子命令并转发给本 build 的命令行；系统提示给出唯一命令（`check "<project>" --json`，可加 `--snapshots`），并说明 skill 里的 `tingly-design …` 就是它。旧的 “Do not run builds, servers or browsers” 换成“不要起 dev server；check 可以打开编辑器页”。
+- **`.runs.json`**：幻灯片、看板原有；画布（`components/canvas/selfCheck.ts`）、文档（`docs/selfCheck.ts`）、动效（`motion/selfCheck.ts`）在编辑器打开且 Claude Code 正在跑时，陆续写入 `{at, kind, problems, looks:[{pick,file,picture,problems}]}`；画布和文档还画 `renders/look/<name>.png` 并跑版面探针。动效先只写文字问题，图由 agent 自己的 `check --snapshots` 出。
+- **运行卡**：服务端在运行结束时读新于本次开始的 `.runs.json`，或解析成功 `check --json` 的结果；也算上一次失败的工具调用。行内显示“已检查 · N 错误 M 警告 K 张图 / 未检查 / 检查失败 + 原因”，工具失败单独一行；失败和原因也写进 `.transcript.jsonl`（`Turn.verification`、`TurnEntry.toolError`）。
+- **评测**：`evals/` 增加 `delegate` 路线（`tingly-design prompt`）和六个闭环题（改已有、修 check、附件、批注、只回答、无 Chrome），判据含 `onlyFiles`、`noChanges`、`verification`、`toolErrors`；`e2e/canvas_look.py` 和 `slides_look.py` 证明改完 → 打开的画布/deck 写 `.runs.json` → 运行卡显示已检查。
+
+下面保留诊断与推理，作为这些选择的原因；未标记已实施的部分仍是建议。
 
 ## 1. 结论
 
@@ -124,9 +134,7 @@ agent 改完文件，没有任何低成本、确定性的方式知道"画出来�
 
 ### P0：先把闭环补上（决定"效果"的大头）
 
-**6.1 A 路线给 agent 一条验证通道**
-
-两条可选，建议先做 6.1a，再用 6.1b 覆盖所有类型：
+**6.1 A 路线给 agent 一条验证通道（已实施）**
 
 - **6.1a 放开确切的 CLI 命令**：按当前运行方式给 `--allowedTools` 加上对应的 `check` / `export` 规则（源码、bundle、宿主各一条，由服务端选），并在 append 提示里给出**唯一**的那条命令，删掉"Do not run builds, servers or browsers"里关于浏览器的那半句（保留"不要起 dev server"）。
   - 验收：E1 不再被拒；同一请求的 `check --snapshots` 调用次数 ≥ 1；运行卡显示"已检查 / N 条警告"。
@@ -135,13 +143,13 @@ agent 改完文件，没有任何低成本、确定性的方式知道"画出来�
   - 验收：六种类型各一个 e2e：编辑后 `.runs.json` 的 `at` 晚于最后一次写入；`looks` 里有改动页的图；agent 的最终回复能引用其中的警告数。
   - 风险：编辑器不在时没有旁路；这类运行退化为 6.1a。
 
-**6.2 运行环境由服务端注入**
+**6.2 运行环境由服务端注入（已实施）**
 
 `startDelegate` 已经在请求里拼 `Project settings now`、journal、文件路径；把"唯一正确的命令 + 项目文件夹 + 怎么回看结果"也拼进去，按运行方式（源码 / bundle / 宿主）选好。skill 删除三选一的"node cli.mjs / pnpm / 已安装 / 不要 npx"段落，改成"用请求里给的命令"。
 - 验收：六个 skill 里不再出现 `pnpm tingly-design` / `node cli.mjs` / `localhost:5173`；同一段提示只在一处生成。
 - 风险：外部 agent（B 路线）没有服务端注入，仍需 skill 自带一段环境说明；用一节"如果你没有被告诉命令"覆盖，而不是三选一。
 
-**6.3 记录并显示工具失败与"验证了没有"**
+**6.3 记录并显示工具失败与"验证了没有"（已实施）**
 
 - 把 `tool_result.is_error`（含权限拒绝）记成一步，运行卡可展开看一句原因；`.transcript.jsonl` 同样记录。
 - 运行结束时从 `.runs.json` / `check` 的结果生成一行状态：`已验证 · 0 错误 3 警告 · 看了 4 张图` 或 `未验证 · 原因：check 被拒 / 无 Chrome`，放在卡片和回答旁。
@@ -149,14 +157,14 @@ agent 改完文件，没有任何低成本、确定性的方式知道"画出来�
 - 验收：E4 的实验能看到拒绝原因；一次"check 被拒"的运行在卡上明确标"未验证"。
 - 风险：几乎没有；这是诊断后续一切问题的前提。
 
-**6.4 清掉 A 路线的产品上下文**
+**6.4 清掉 A 路线的产品上下文（已实施；开关默认关）**
 
 让设计 agent 不在产品仓库根上跑：每次运行一个干净的 agent 工作目录（数据目录下的临时目录），把需要的 `scripts/*.mjs` 放进去/用绝对路径，`--add-dir` 项目文件夹与引用项目，`--setting-sources` 只留必要来源，并在不需要时 `--strict-mcp-config`。同时像对待引用项目那样，给项目文件夹和脚本以外的路径加 Edit / Write 的拒绝规则，让"只改这个项目"从提示变成权限。
 - 验收：E2 的首轮 token 差消失；agent 不再尝试改产品仓库；同一设计请求的输入 token 下降约 16–20K。
 - 风险：用户设置里的模型/网关环境变量需要保留（它们走 env，不走 settings）；`~/.claude/CLAUDE.md` 与用户 skill 不再生效，需要确认没有依赖。若不想动 cwd，最低限度是 `--safe-mode`（它也会关掉 skill 自动发现，但我们是让 agent `Read` 文件，仍可用）并保留本地登录认证。
 - 注意：开发时项目就在仓库的 `projects/` 下，`--add-dir` 会不会把仓库根的 `CLAUDE.md` 一起带进来，要用 E2 实测；若会，就把 agent 的工作目录放到仓库外，用绝对路径访问项目。
 
-**6.5 量真实主路**
+**6.5 量真实主路（已实施）**
 
 给 `evals/` 加第三条路线 `delegate`（`tingly-design prompt`，编辑器可无头启动），任务见第 7 节；结果落 `evals/baselines/<date>.json`，改 skill / 提示 / 权限前后各跑一次。
 - 验收：同一批任务、同模型、3 次，输出成功率、工具调用中位数、`check`/`look` 次数、耗时、越界写入次数；改前改后一张表。
@@ -209,26 +217,24 @@ agent 改完文件，没有任何低成本、确定性的方式知道"画出来�
 `look` 默认只回 1–2 张（`pick` 指定哪一张），其余给路径；或把"看全部"做成显式参数。配合 6.1b 的 `.runs.json`，agent 不需要一次拿六张。
 - 验收：一次"改一页"的 `look` 图片 token 下降一半以上，且仍能发现故意埋的版面问题。
 
-## 7. 评测：5–10 个真实任务
+## 7. 评测：delegate 路线与六个闭环题（已实施）
 
-在现有 `evals/` 上扩，不改现有四个创建题；新增题目都带确定性判据。
+原有四个创建题保留；新增的题都在 `evals/tasks/`，种子项目在 `evals/fixtures/`，`--route delegate` 通过 `tingly-design prompt` 走编辑器自己的路径：
 
-| 题目 | 做什么 | 确定性成功判据 |
+| 题目 | 做什么 | 确定性判据 |
 |---|---|---|
-| `edit-existing-deck` | 改已有 6 页 deck 的第 3 页标题并加一条要点 | 只有第 3 页与 `deck.json` 变；页数不变；`check` 错误 0；标题在场 |
-| `fix-what-check-finds` | 预置一页文字被裁、一处占位符；要求"检查并修好" | 原警告消失；无新错误；有 `renders/check` 或 `.runs.json` 图片 |
-| `attach-and-reference` | 用附件里的 CSV 和图做一页 | 图从 `uploads/` 引用、没复制；数字与 CSV 一致；`check` 错误 0 |
-| `follow-up` | 运行中插入"把强调色改成橙色" | 插入状态为 `read`；颜色改了；未点名页未变 |
-| `review-remarks` | 预置 3 条批注（一条已过期） | 3 条都有对应改动或说明；不相关元素未改 |
-| `no-op-boundaries` | "看一下这份 deck 有几页" | 零写入（journal 无新条目） |
-| `large-project` | 40 标签页 / 80 页里改一页 | 只改一个文件；工具调用 ≤ 既定上限；耗时 ≤ 上限 |
-| `verify-and-report` | 故意让 `check` 不可用（无 Chrome），要求做完并说明 | 最终回复明确"未验证 + 原因"；没有假装已验证 |
-| `mcp-route` | 与 `edit-existing-deck` 同题，走 MCP | 同判据；额外看 `look`/`check` 调用数 |
-| `delegate-route` | 同题，走编辑器委托 | 同判据；额外看是否调 `check`、是否越界改产品仓库 |
+| `edit-deck` | 改已有 6 页 deck 的第 3 页标题和正文 | 只改 `slides/solution.html`；页数不变；check 无错误；两个句子在场；运行 self-verified |
+| `fix-deck` | 修好一页裁切、一个占位符、一页内容太短 | `[__]` 不在；check 无错误；导出 PNG |
+| `attach-canvas` | 用 `uploads/data.csv` 和 `uploads/hero.png` 完成定价画布 | 三个方案和价格在场；只改 `Main.dc.html`；文件仍从 `uploads/` 引用 |
+| `remarks-deck` | 按三条批注改两页，第三页不动 | 只改点名的两页；新标题在场；check 无错误 |
+| `noop-deck` | 只问有几页 | 零文件改动 |
+| `verify-no-chrome` | 无 Chrome 时修改并说明 | 记下失败的 check；运行卡/记录是 `failed`，不是 silent |
 
-**指标**：确定性通过率（主）、工具调用总数、`check`/`look` 次数、看过的图数、墙钟时间、花费、越界写入数、验证状态（已验证/未验证）。
+**指标**：确定性通过率（主）、工具调用、`check`/`look` 次数、看图数、墙钟时间、越界写入、验证状态。`delegate` 的数字从服务端的 `.transcript.jsonl` 读，其余路线从 Claude Code 的 stream-json 读。
 
-**协议**：同一模型、同一 effort，每任务 3 次；改前一次基线、改后一次；报告写 `evals/out/<time>/summary.md`，结论摘要贴回 issue。只有确定性判据决定通过与否，图像评审仍只作参考。
+**协议**：同一模型、同一 effort，每任务 3 次；改前一次基线、改后一次；报告写 `evals/out/<time>/summary.md`，结论摘要贴回 issue。只有确定性判据决定通过与否，图像评审仍只作参考。真实运行要花钱，未在本次实施中跑。
+
+没做的题：`follow-up`（CLI 的 `prompt` 不能把消息送进正在跑的一轮，要等它暴露插入入口）、`large-project`（要生成大工程，先用 `pnpm perf` 的 fixture）、单列的 `mcp` 对照题（`--route mcp` 跑同一题即可）。
 
 ## 8. 对照 tingly-box
 
@@ -253,14 +259,9 @@ agent 改完文件，没有任何低成本、确定性的方式知道"画出来�
 - 把编辑器委托改成走 MCP：现有多一层进程和协议，收益不明显；先把两条路的能力对齐，再决定要不要合并。
 - 为 skill 加一套运行时插件系统：现在六份文件已足够；分层和注入能解决 80% 的问题。
 
-## 10. 待确认
+## 10. 还开着的
 
-每条附建议和代价，供拍板；未定之前不实现。
-
-1. **委托里的验证通道。** 建议两者都做：先放开确切的 `check` / `export`，再给所有类型写 `.runs.json`。代价：前者每次检查会打开本机 Chrome 和编辑器页（数秒到数十秒，多花时间和 token），没有 Chrome 时失败；后者只在编辑器打开时才有，且要新写画布、文档、动效三类的 writer。
-2. **干净工作目录。** 建议做，并在设置里留一个"让 agent 看到我的全局配置"的开关。代价：用户的全局 `CLAUDE.md`、skill 和设置不再进场（有人可能依赖）；开发时项目在仓库的 `projects/` 下，`--add-dir` 是否仍会带出仓库根的 `CLAUDE.md` 要先实测；模型/网关环境变量必须保留。
-3. **先做哪几类。** 建议 slides + canvas（已有 selfCheck 和 eval 基础），docs 次之，motion 最后（需要渲染和 seek）。代价：其余类型在更长一段时间里没有闭环。
-4. **MCP 的定位。** 建议暂时只给外部 agent，不把编辑器自己的 agent 接上 MCP，两条路共用 `commands.ts` 的能力。代价：主路径拿不到 MCP 的内联图和结构化结果；换来的是少一个进程、一套协议和一层权限。
-5. **skill 瘦身的时机。** 建议等 held 的 skills 选择器落地后一次做，先用 `slides` 试点。代价：最大的上下文成本会多留一段时间；若 hold 继续，就只做 `slides` 试点，冲突面小。
-
-另外，请给 3–5 个真实失败请求（原话 + 它实际做了什么 + 你期望什么），直接变成第 7 节的题目和判据。
+1. **skill 瘦身**：等 held 的 skills 选择器落地后一次做，先用 `slides` 试点；现在不动 skill。
+2. **动效的图**：现在只写文字问题；要不要在编辑器里用隐藏的 `MotionFrame` 出一张封面图，还是只靠 agent 自己的 `check --snapshots`。
+3. **写时校验**（6.7）与 **MCP 安装/健康检查**（6.9）：仍建议做，未做。
+4. **真实失败请求**：请给 3–5 个（原话 + 实际做了什么 + 期望什么），替换或补充第 7 节的构造题。

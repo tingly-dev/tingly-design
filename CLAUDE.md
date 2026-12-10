@@ -179,7 +179,7 @@ A host ships the bundle, mounts it under `DC_BASE_PATH` and frames it; the contr
 pnpm dev            # server + editor
 script/check/all    # local CI: the same commands GitHub CI runs (typecheck, tests + coverage, knip, depcheck, bundle, host start); see docs/en|zh/development.md
 pnpm test           # core, import and i18n unit tests, and the matrix's e2e coverage (e2e/coverage.json)
-pnpm eval           # agent evaluation: the same design task by skill + command line and by MCP, with a comparison table (costs money; not in CI)
+pnpm eval           # agent evaluation: the same design tasks by skill + command line, by MCP, and by the editor's own delegate route, with a comparison table (costs money; not in CI)
 pnpm e2e            # every e2e suite with what each needs started, one table and e2e/out/report.md (--smoke, --list, names, --shard I/N, --jobs N)
 pnpm verify --changed # smoke ∪ impact suites for this diff, why and the budget (--dry-run, --json, --list-suites, --all; `baseline-debt` lists the screenshot debt read-only; .design/verification-baseline.md, e2e/impact.json)
 pnpm perf           # large-project benchmark: 40 doc tabs, 80 slides, 300 canvas items; e2e/out/perf/report.{json,md} (also `pnpm e2e perf`; guards in e2e/perf.py, design in .design/performance.md)
