@@ -207,6 +207,17 @@ async def main():
         check('jQuery statements edit the slide', ok)
         await pg.locator('.panel [role="tab"]', has_text='属性').click()
 
+        # --- a deck resize that rescales every slide is one Undo ---------------------------
+        await pg.keyboard.press('Escape')
+        await expect(pg.locator('.panel')).to_contain_text('未选中任何内容')
+        check('the deck panel offers its size', await pg.locator('.panel input[aria-label="宽"]').count() == 1)
+        await pg.locator('.panel input[aria-label="宽"]').fill('960')
+        await pg.locator('.panel input[aria-label="宽"]').press('Enter')
+        check('a smaller deck size rescales every slide', await wait_for(lambda: deck().get('size') == [960, 1080] and 'width:280px' in src('slides/box.html')), src('slides/box.html')[:300])
+        await pg.evaluate("document.activeElement && document.activeElement.blur()")
+        await pg.keyboard.press('Control+z')
+        check('one Undo puts every slide back with the deck size', await wait_for(lambda: deck().get('size') is None and 'width:560px' in src('slides/box.html')), src('slides/box.html')[:300])
+
         # --- presenting -----------------------------------------------------------------
         await pg.locator('.thumb[data-slide="box"]').click()
         await pg.keyboard.press('F5')

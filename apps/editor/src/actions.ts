@@ -487,7 +487,7 @@ export function updateNote(id: string, patch: Partial<NoteEntry> | ((n: NoteEntr
   }, `${id} ${what}`);
 }
 
-export function updateBoard(file: string, patch: Partial<BoardEntry>, what = 'changed'): void {
+export function updateBoard(file: string, patch: Partial<BoardEntry>, what = 'changed', group?: number): void {
   editCanvas((c) => {
     const b = c.boards[file];
     if (!b) return;
@@ -495,7 +495,7 @@ export function updateBoard(file: string, patch: Partial<BoardEntry>, what = 'ch
       if (v === undefined || v === null || v === '' || v === false) delete (b as Record<string, unknown>)[k];
       else (b as Record<string, unknown>)[k] = v;
     }
-  }, `artboard ${file} ${what}`);
+  }, `artboard ${file} ${what}`, true, group);
 }
 
 /**
@@ -506,11 +506,13 @@ export function resizeBoard(file: string, w: number, h: number, scale: boolean):
   const b = canvasOf(get()).boards[file];
   const src = display(get(), file);
   if (!b || (b.w === w && b.h === h)) return;
+  // the page and its frame are one change: one Undo takes both back (`scaleBoard` does the same)
+  const group = scale && src !== undefined ? newUndoGroup() : undefined;
   if (scale && src !== undefined) {
     const from = rootSize(src) ?? [b.w, b.h];
-    edit(file, (cur) => adaptSize(cur, from, [w, h]), { actor: 'human', summary: `artboard ${file} content scaled to ${w}×${h}`, undoable: true });
+    edit(file, (cur) => adaptSize(cur, from, [w, h]), { actor: 'human', summary: `artboard ${file} content scaled to ${w}×${h}`, undoable: true, ...(group ? { group } : {}) });
   }
-  updateBoard(file, { w, h }, 'resized');
+  updateBoard(file, { w, h }, 'resized', group);
 }
 
 // ---------------------------------------------------------------- content scaling
