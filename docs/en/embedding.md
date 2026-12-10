@@ -58,7 +58,7 @@ Run `node <bundle>/server.mjs` with these variables:
 When it is listening it prints one line:
 
 ```
-TINGLY_DESIGN_READY {"port":41873,"basePath":"/design","version":"0.1.0","protocol":1}
+TINGLY_DESIGN_READY {"port":41873,"basePath":"/design","version":"0.1.0","protocol":2}
 ```
 
 `GET <prefix>/api/health` answers with the same `version`, `protocol` and `basePath`, plus whether fast AI and the `claude` CLI are available. `SIGTERM` (or closing stdin) stops it and any Claude Code run it started.
@@ -83,12 +83,13 @@ From the host:
 | `{ type: 'tingly-design:open', search: '?p=tingly-design-intro-slides&s=box' }` | Restores a full address the host mirrored (see `location` below). |
 | `{ type: 'tingly-design:set-theme', theme }` | Applies a theme until the page reloads; `theme` is a preset name, tokens or a Tingly Box palette ([Themes](theming.md)). |
 | `{ type: 'tingly-design:set-language', language: 'zh' }` | Switches the UI language until the page reloads; tags such as `zh-CN` or `en-US` work, unknown languages are ignored. `?lang=zh` on the framed address does the same at load. |
+| `{ type: 'tingly-design:hello', protocol, capabilities }` | Sent as soon as the frame loads: the contract version and what the host offers to do instead of the browser (`saveFile`, `openExternal`, `notify`, `selection`, `runState`, `theme`, `language`). Unknown capabilities are ignored; without a `hello` the editor keeps its browser behavior. |
 
 From the editor:
 
 | Message | When |
 |---|---|
-| `{ type: 'tingly-design:ready', version, protocol, project, search, language }` | Every page load: the launcher (`project: null`) or a project; `language` is the UI language. |
+| `{ type: 'tingly-design:ready', version, protocol, project, search, language, capabilities }` | Every page load: the launcher (`project: null`) or a project; `language` is the UI language, `capabilities` the host capabilities this editor understands. |
 | `{ type: 'tingly-design:location', project, search }` | The address changed inside a project (a slide, a tab, a view). |
 | `{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }` | Any theme change, including the person's own pick. |
 | `{ type: 'tingly-design:language-changed', language }` | Any language change, including the person's pick in the appearance menu. |
@@ -99,7 +100,7 @@ Opening a project is a page load inside the frame, so a `ready` follows every `o
 
 ## Versioning
 
-`protocol` (in the manifest, the ready line and `/api/health`) goes up when the launch variables, the ready line, `/api/health` or the messages above change incompatibly. A host should refuse a bundle whose protocol it does not know. Additions that old hosts can ignore keep the number.
+`protocol` (in the manifest, the ready line and `/api/health`) is **2** since the `hello` handshake and `capabilities` on `ready` were added. A host that sends no `hello` still works and gets the browser behavior, but a host should refuse a bundle whose `protocol` it does not know. Additions that old hosts can ignore keep the number.
 
 ---
 

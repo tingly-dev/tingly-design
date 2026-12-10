@@ -143,10 +143,10 @@
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
-| [embedding-platform.md](./embedding-platform.md) | 编辑器作为可复用应用的宿主契约：现状与硬假设、HostAdapter 与能力探测、protocol 2 的 `hello`/`ready`、standalone 与 embedded、能力矩阵、分阶段实施与回退 | 方案，未实施；现行契约仍是 protocol 1（embedding.md） |
+| [embedding-platform.md](./embedding-platform.md) | 编辑器作为可复用应用的宿主契约：现状与硬假设、HostAdapter 与能力探测、protocol 2 的 `hello`/`ready`、standalone 与 embedded、能力矩阵、分阶段实施与回退 | 第 1、2 步已实施（宿主边界、protocol 2 / `hello`）；第 3–6 步待做 |
 | [tingly-box-integration.md](./tingly-box-integration.md) | 将来在 Tingly Box 里接入编辑器 | 方案，未实施；TB 仓库未改 |
 | [release.md](./release.md) | 发版：tag 触发测试、打包，发 GitHub release 和 npm 包 `@tingly-dev/tingly-design` 和 `tingly-design`；同一份 bundle、许可证、npm 鉴权、GitHub Pages 主页（视频由 CI 渲染） | 已实施；还没发过第一个版本 |
 
 Tingly Box 那边相关的说明：[theme.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/theme.md)（TB 主题调色板的取舍；本仓库的主题由 `scripts/sync-tingly-box-theme.mjs` 从 TB 的 `@tingly/ui` 同步）、[gui-host-bridge.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/gui-host-bridge.md)（宿主桥接）。
 
-`docs/` 里也有设计性质的内容，不在这里重复：[architecture](../docs/zh/architecture.md)（格式、回写引擎、快速 AI、协作、沙箱）、[theming](../docs/zh/theming.md)（主题 token 和预设）、[embedding](../docs/zh/embedding.md)（嵌入约定 protocol 1）。
+`docs/` 里也有设计性质的内容，不在这里重复：[architecture](../docs/zh/architecture.md)（格式、回写引擎、快速 AI、协作、沙箱）、[theming](../docs/zh/theming.md)（主题 token 和预设）、[embedding](../docs/zh/embedding.md)（嵌入约定 protocol 2）。
