@@ -39,7 +39,7 @@ locateClaude({
 
 ### 2.1 顺序
 
-1. **显式配置。** 环境变量优先于已保存的设置（与 `resolveAi` 一致）：`DC_CLAUDE_COMMAND`，其次 `DC_CLAUDE_BIN`（别名），最后是设置对话框保存的 `claudeCommand`。值可以是路径，也可以是名字；`~`、`%VAR%`、`$VAR` / `${VAR}` 会展开，成对的引号会去掉。
+1. **显式配置。** 配置文件的 `ai.claudeCommand`（也是设置对话框保存的那一栏）优先。值可以是路径，也可以是名字；`~`、`%VAR%`、`$VAR` / `${VAR}` 会展开，成对的引号会去掉。旧的 `DC_CLAUDE_COMMAND` / `DC_CLAUDE_BIN` 不再读取。
 2. **PATH。** 逐目录找：
    - Windows：按 `PATHEXT`（缺省 `.COM;.EXE;.BAT;.CMD`）拼扩展名；
    - Linux / macOS：找无扩展名的 `claude`。
@@ -72,7 +72,7 @@ Linux / macOS：`~/.local/bin`、`~/.claude/local`、`~/.claude/bin`、`~/.bun/b
 
 ### 2.4 环境变量优先级
 
-`DC_CLAUDE_COMMAND` > `DC_CLAUDE_BIN` > 设置里保存的 `claudeCommand` > 自动检测。环境变量在设置页显示为"由宿主设定"、只读；自动检测的路径只作为占位和状态显示，不写回设置。
+`ai.claudeCommand` > 自动检测。配置里的值就是设置里保存的值；自动检测的路径只作为占位和状态显示，不写回设置。宿主预置时在设置页显示为"由宿主设定"、只读。
 
 ## 3. 启动：`.exe` 直起，`.cmd` 走 `cmd.exe`
 
@@ -129,4 +129,4 @@ Claude Code 卡底部的"命令"一栏（[ai-settings.md](./ai-settings.md) §3�
 4. 把"命令"栏填成不存在的路径：状态变为失败并给出可操作提示；清空后恢复自动检测。
 5. 原生安装器场景：卸载 npm 版后装官方安装器（`%USERPROFILE%\.local\bin\claude.exe`），重启服务，应自动找到。
 6. 含空格 / 中文的路径：把 `claude.cmd` 复制到 `C:\Program Files\Claude 测试\` 并手填该路径，Test 与请求都应成功。
-7. 日志（`DC_LOG_LEVEL=info`）里能看到一条 `claude.locate`，带路径、版本和来源。
+7. 日志（`log.level: info`）里能看到一条 `claude.locate`，带路径、版本和来源。

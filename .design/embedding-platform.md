@@ -11,8 +11,8 @@
 - **独立打包**：`pnpm bundle` 产出 `dist/tingly-design/`，只需要 Node ≥ 20.11；清单 `tingly-design.json` 带 `version`、`protocol`、`entry`、`node`。
 - **挂在前缀下**：`DC_BASE_PATH` 让所有路由、编辑器、沙箱都在前缀下；Vite 用相对资源路径（`base: './'`），`apps/editor/src/base.ts` 从 `import.meta.url` 推出服务器根，`at()` 拼路径；`serve.ts` 的 `underBase` 把前缀剥掉，裸前缀 308 到 `prefix/`。
 - **进程托管**：`PORT=0` 时打印 `TINGLY_DESIGN_READY {port, basePath, version, protocol}`；`/api/health` 回同样的版本、协议、前缀，外加 `claude` / 图像生成是否可用；`DC_EXIT_WITH_STDIN=1` 或 SIGTERM 退出。
-- **数据目录可指**：`DC_PROJECTS` 决定项目根；不存在时建一个空目录，服务端不播种任何项目（示例是 release 上的单独下载）；`DC_LINKS=0` 让所有人只能在项目根里建/放项目；`DC_CONFIG` 决定 AI 设置文件。
-- **主题与语言**：URL（`?theme=` / `?lang=`）> 个人选择 > 服务器（`DC_THEME` / `DC_LANG`）> 浏览器；宿主可用 `set-theme` / `set-language` 覆盖，编辑器回报 `theme-changed` / `language-changed`。
+- **数据目录可指**：`DC_PROJECTS` 决定项目根；不存在时建一个空目录，服务端不播种任何项目（示例是 release 上的单独下载）；`server.links: false` 让所有人只能在项目根里建/放项目；`DC_CONFIG` 是唯一的配置文件（AI 设置、主题、语言、日志、工具、版本保留都在里面，见 [config-env.md](./config-env.md)）。
+- **主题与语言**：URL（`?theme=` / `?lang=`）> 个人选择 > 配置（`editor.theme` / `editor.lang`）> 浏览器；宿主可用 `set-theme` / `set-language` 覆盖，编辑器回报 `theme-changed` / `language-changed`。
 - **地址镜像**：编辑器在项目内用 `history.replaceState` 改自己的 `search`，并给宿主发 `location`；宿主把 `search` 镜像进自己的地址，刷新时把 `search` 拼回 iframe 的 `src`。
 - **宿主消息**：`open`（宿主→编辑器）、`ready` / `location`（编辑器→宿主）。只听 `window.parent` 和 `window.opener`，未知消息忽略。
 - **浏览器侧能力**：下载走 `<a download>`，外链走 `window.open`，全屏、剪贴板、Popup、SSE 都已经是浏览器原生用法，没有 Node/Electron 专属依赖。
@@ -33,8 +33,8 @@
 | 客户端无路由 | `?p=`、`?s=`、`?t=`、`?l=`、`?v=`、`?f=`、`?presenter=1`；项目切换是整页加载 | `App.tsx`、`store/project.ts`、`docs/DocsApp.tsx`、`ds/ds.ts`、`motion/MotionApp.tsx` | 宿主必须镜像 `search`；整页加载会重发 `ready` |
 | `history.replaceState` 可改地址 | 项目内切页只 replace，不压历史 | `host.ts`、`store/project.ts`、`pageClipboard.ts` | iframe 改的是自己的地址，宿主看不见，必须靠 `location` 消息 |
 | SSE 不被缓冲 | `/api/projects/:p/events` | `docs/en/embedding.md` §3 | 宿主代理缓冲会破坏实时更新和流式回答 |
-| 服务端拥有模型密钥 | `ANTHROPIC_BASE_URL` / `DC_CLAUDE_*` 只在服务器环境 | `apps/server/src/aiconfig.ts`、`delegate.ts` | 浏览器侧没有密钥；宿主不要在 iframe 参数里传 token |
-| 项目根之外不读文件 | 链接项目、文件夹组、引用 | `store/paths.ts`、`serve.ts` | 宿主若要“只用自己目录”，需 `DC_LINKS=0`；引用功能仍可读其它已链接项目 |
+| 服务端拥有模型密钥 | 密钥只在服务器环境（`ANTHROPIC_*`、`DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY`）或 0600 的配置文件里 | `apps/server/src/aiconfig.ts`、`delegate.ts` | 浏览器侧没有密钥；宿主不要在 iframe 参数里传 token |
+| 项目根之外不读文件 | 链接项目、文件夹组、引用 | `store/paths.ts`、`serve.ts` | 宿主若要“只用自己目录”，需 `server.links: false`；引用功能仍可读其它已链接项目 |
 | 编辑器不碰宿主 DOM | 没有 `parent.document`；只用 `postMessage` | 全仓库 | 保持这个约束，平台化不加宿主 DOM 访问 |
 
 ### 1.3 现行协议（protocol 1）
@@ -152,7 +152,7 @@ export function runStateToHost(state: RunState): void;
 
 **base path**：保持 `DC_BASE_PATH` + 相对资源；e2e 增加多段前缀。编辑器不硬编码 `/`。
 
-**项目根**：宿主用 `DC_PROJECTS`；要限定只能用它时设 `DC_LINKS=0`。编辑器不自己拼 `PROJECTS_DIR`（`projectDir(name)` 已经是唯一入口）。
+**项目根**：宿主用 `DC_PROJECTS`；要限定只能用它时设 `server.links: false`。编辑器不自己拼 `PROJECTS_DIR`（`projectDir(name)` 已经是唯一入口）。
 
 **主题/语言**：沿用现有优先级和消息；`hello.theme` / `hello.language` 只表示“宿主拥有这项”，本阶段不改变 UI。
 
@@ -190,8 +190,8 @@ export function runStateToHost(state: RunState): void;
 | 弹窗 | 演示者控制台、PDF 打印窗 | sandbox 需要 `allow-popups`；已有降级 | 宿主清单要求；演示者已有单屏降级 | 单屏演示 / 报错 toast | 文档 |
 | 剪贴板 | `navigator.clipboard` | 需要 `allow="clipboard-write"` 和安全上下文 | 宿主清单要求 | `execCommand`（Markdown）/ 报错 | 文档 |
 | 快捷键 | window keydown；帧内转发 | 宿主全局快捷键会穿透 | 文档要求宿主判断焦点 | 仅聚焦时生效 | 文档 |
-| 主题 | URL / `set-theme` / `theme-changed` / `DC_THEME` | 嵌入时编辑器仍有自己的入口（UX 原则 2/12） | `hello.theme` 只作能力声明；隐藏入口留到后续 | 编辑器自己的菜单 | 文档 / 后续 |
-| 语言 | URL / `set-language` / `language-changed` / `DC_LANG` | 同上 | 同上 | 编辑器自己的菜单 | 文档 / 后续 |
+| 主题 | URL / `set-theme` / `theme-changed` / `editor.theme` | 嵌入时编辑器仍有自己的入口（UX 原则 2/12） | `hello.theme` 只作能力声明；隐藏入口留到后续 | 编辑器自己的菜单 | 文档 / 后续 |
+| 语言 | URL / `set-language` / `language-changed` / `editor.lang` | 同上 | 同上 | 编辑器自己的菜单 | 文档 / 后续 |
 | 存储 | localStorage / sessionStorage，已容错 | 第三方 iframe 被分区/拒绝；多实例共享 | 文档写明，不改代码 | 仅内存 | 文档 |
 | 协议 | protocol 1，无握手 | 没有能力协商（G3） | 选定版本 + `hello` / `ready.capabilities` | 按无 hello 处理 | 2 |
 | 多段 base path | 代码支持，e2e 只测 `/design` | 覆盖不足（G10） | e2e 加 `/apps/design/<key>` | `/` | 6 |

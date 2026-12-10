@@ -42,22 +42,60 @@ Run `node <bundle>/server.mjs` with these variables:
 
 | Variable | Host sets it to |
 |---|---|
-| `PORT` | `0` to let the server pick a free port (read it from the ready line), or a fixed port. |
-| `DC_HOST` | Leave unset: the server listens on `127.0.0.1`. The host is what people reach. |
+| `PORT` | `0` to let the server pick a free port (read it from the ready line), or a fixed port; `server.port` in the config is the default. |
+| `DC_HOST` | Leave unset: the server listens on `127.0.0.1` (or `server.host`). The host is what people reach. |
 | `DC_BASE_PATH` | The prefix it is mounted under, such as `/design`. One or more segments work (`/apps/design/<key>`); every route, the editor and its assets move below the whole prefix, and the bare prefix redirects to `prefix/`. Forward the path unchanged. |
 | `DC_PROJECTS` | A folder in the host's data directory, such as `~/.tingly-box/design/projects`. A missing folder is created empty; the server never seeds projects. Unset, the bundle keeps projects in `~/.tingly-design/projects`, never inside its own folder, which an upgrade replaces. While it runs, the server keeps a `.server.json` there, so `tingly-design open` and `new` on the same folder go through it ([command line](./cli.md#with-the-editor-open)). |
-| `DC_LINKS` | `0` to keep every project in `DC_PROJECTS`. Otherwise people can open a project folder anywhere on the machine, or create one there, from the launcher; such folders are listed in `DC_PROJECTS/.links.json` and stay where they are. |
-| `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` | The host's model gateway and a token for it. When the gateway is Tingly Box, "hand to Claude Code" starts `claude` on Box's `claude_code` routing (`<box>/tingly/claude_code`) with the same token, so Box's profile, usage and limits apply. A person's saved choice in **AI model settings** wins over this. |
-| `DC_CLAUDE_BASE_URL`, `DC_CLAUDE_API_KEY` (`DC_CLAUDE_AUTH_TOKEN` works too) | A Claude Code endpoint of its own, when it should not be the host's gateway or Box's routing; it wins over the gateway above and loses to a saved choice. |
-| `DC_DELEGATE_MODEL` | The model name the gateway understands for Claude Code. |
-| `DC_CLAUDE_COMMAND` | Where the `claude` command is (a path, or a name); `DC_CLAUDE_BIN` is an alias. Without it the server looks on its PATH (with `PATHEXT` on Windows) and in the usual install folders. |
-| `DC_IMAGE_BASE_URL`, `DC_IMAGE_MODEL`, `DC_IMAGE_API_KEY`, `DC_IMAGE_ENABLED` | Optional: an OpenAI-style image gateway (`<base>/images/generations`, `<base>/images/edits`), its model name and key. Tingly Box's is `http://localhost:12580/tingly/imagegen/v1`. Unset, the ImageGen card has its own address and key like Claude Code's, except that a host whose `ANTHROPIC_BASE_URL` is Tingly Box gets Box's image address with `ANTHROPIC_AUTH_TOKEN`. `DC_IMAGE_ENABLED=0` switches image generation off for every project while keeping the settings. |
-| `DC_LOG_LEVEL`, `DC_LOG_FORMAT` | Server log: `error`, `warn`, `info` (default), `debug` or `silent`; `json` for one object per line on stderr. See [development](./development.md#server-log). |
-| `DC_CONFIG` | Where the editor's AI model settings are saved (default: `.tingly-design/ai.json` beside `DC_PROJECTS`, or `~/.tingly-design/ai.json` when `DC_PROJECTS` is unset). Anything the host sets above wins over it, and the settings dialog shows that field as set by the host and read-only. |
-| `DC_THEME` | The default look when the person has not picked one (a preset name or JSON, see [Themes](theming.md)). |
-| `DC_LANG` | The UI language when neither the link nor the person chose one (`en` or `zh`; tags such as `zh-CN` work too). Unset, it follows the browser, then English. |
-| `DC_EXIT_WITH_STDIN` | `1`, with stdin a pipe the host holds open: the server exits when the pipe closes, so it never outlives a host that crashed. |
-| `DC_FRAME_ANCESTORS` | Optional: a CSP `frame-ancestors` list, such as `'self' https://box.example`. Set it to refuse framers you did not name; unset, no header is sent. |
+| `DC_CONFIG` | The one configuration file (see below). Default: `.tingly-design/config.json` beside `DC_PROJECTS`, or `~/.tingly-design/config.json` when `DC_PROJECTS` is unset. |
+| `DC_EXIT_WITH_STDIN` | `1`, with stdin a pipe the host holds open: the server exits when the pipe closes, so it never outlives a host that crashed (`server.exitWithStdin` in the config is the default). |
+| `DC_ROOT` | Rarely: the bundle folder, when it is not where `server.mjs` sits. |
+| `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` | The host's model gateway and a token for it. When the gateway is Tingly Box, "hand to Claude Code" starts `claude` on Box's `claude_code` routing with the same token, so Box's profile, usage and limits apply. |
+| `DC_CLAUDE_API_KEY`, `DC_IMAGE_API_KEY` | The keys a deployment injects for Claude Code's own endpoint and ImageGen; the config's `ai` section can hold them too, and these win. |
+
+Everything else — the editor's theme and language, the log, Chrome and ffmpeg, version-history retention, the AI connection and models — lives in `DC_CONFIG`. The old `DC_THEME`, `DC_LANG`, `DC_LINKS`, `DC_FRAME_ANCESTORS`, `DC_LOG_*`, `DC_CHROME*`, `DC_FFMPEG`, `DC_VERSIONS_*`, `DC_CLAUDE_*` (except the key) and `DC_IMAGE_*` (except the key) variables are no longer read: set them in the file instead.
+
+## Configuration file
+
+`DC_CONFIG` is one JSON file. The environment wins for the launch-contract fields (`PORT`, `DC_HOST`, `DC_BASE_PATH`, `DC_EXIT_WITH_STDIN`) and for the injected keys; everything else comes from the file.
+
+```json
+{
+  "version": 1,
+  "editor": { "theme": "dark", "lang": "zh" },
+  "server": {
+    "links": true,
+    "frameAncestors": "'self' https://box.example",
+    "port": 8787,
+    "host": "127.0.0.1",
+    "basePath": "/design",
+    "exitWithStdin": true
+  },
+  "log": { "level": "info", "format": "text" },
+  "tools": { "chrome": "/usr/bin/chromium", "chromeSandbox": true, "ffmpeg": "ffmpeg" },
+  "versions": { "everyMs": 300000, "debounceMs": 1500, "keep": 30, "days": 30 },
+  "ai": {
+    "claudeMode": "box",
+    "claudeBoxKey": "…",
+    "claudeBoxModel": "cc",
+    "claudeProfile": "",
+    "claudeCommand": "/usr/local/bin/claude",
+    "imageBaseUrl": "http://localhost:12580/tingly/imagegen/v1",
+    "imageKey": "…",
+    "imageModel": "tingly",
+    "imageEnabled": true,
+    "delegateModel": "cc"
+  }
+}
+```
+
+- **`editor`**: `theme` is a preset name, inline JSON or a path to a `.json` file; `lang` is `en`, `zh` or a tag such as `zh-CN`.
+- **`server`**: `links: false` keeps every project in `DC_PROJECTS`; `frameAncestors` is the CSP list; the other four are launch defaults, overridden by the environment.
+- **`log`**: `level` is `error`, `warn`, `info` (default), `debug` or `silent`; `format: "json"` prints one object per line on stderr. See [development](./development.md#server-log).
+- **`tools`**: Chrome or Edge, whether its sandbox may be used, and ffmpeg; each falls back to the usual places and PATH.
+- **`versions`**: project version-history retention; the defaults are five minutes, 1.5 s, 30 versions and 30 days.
+- **`ai`**: the AI model settings (the same values the settings dialog writes), plus `delegateModel`, a model every Claude Code tab uses when it has none. A deployment's `ANTHROPIC_*` and key variables win.
+
+A first start writes a default file with every section (an empty `ai`) when `DC_CONFIG` does not exist, and a flat `ai.json` from an earlier version is migrated once into `ai` and rewritten; the settings dialog writes only `ai`, keeping every other section. The file is owner-only because it can hold keys. A host that mounts it read-only still serves; the keys then come from the environment.
 
 When it is listening it prints one line:
 
@@ -112,7 +150,7 @@ Messages from the editor are addressed to the parent's origin when the browser e
 - **Secure context.** Serve it over HTTPS or localhost: clipboard and fullscreen need it.
 - **Storage.** A third-party frame may have its storage partitioned or blocked; the editor keeps working and remembers less.
 - **Streaming.** Forward `<prefix>/api/projects/<p>/events` without buffering.
-- **Framing policy.** Set `DC_FRAME_ANCESTORS` to your origin(s); unset, no CSP header is sent.
+- **Framing policy.** Set `server.frameAncestors` in the config to your origin(s); unset, no CSP header is sent.
 - **One server per projects folder.** Two servers on one `DC_PROJECTS` race on the watcher and `.server.json`.
 
 ## 6. Standalone and embedded

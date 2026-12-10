@@ -45,9 +45,9 @@ pnpm typecheck && python3 e2e/theme.py
 | URL | `?theme=dark` 或 `?theme=` 加 URL 编码的 JSON | 整个浏览器标签页，切换项目也保留 |
 | 脚本 | `window.tinglyDesign.setTheme(theme)`；另有 `getTheme()` 和 `presets()` | 直到页面刷新 |
 | 宿主页面 | 嵌入编辑器的页面（或打开它的页面）调用 `iframe.contentWindow.postMessage({ type: 'tingly-design:set-theme', theme }, '*')` | 直到页面刷新 |
-| 服务端 | `DC_THEME=claude pnpm dev`；也可以是内联 JSON 或 `.json` 文件路径 | 用户没有自己选时的默认值 |
+| 配置 | `DC_CONFIG` 文件里的 `editor.theme`：预设名（`"claude"`）、内联 JSON，或 `.json` 文件路径 | 用户没有自己选时的默认值 |
 
-启动时 URL 优先于用户在菜单里的选择，用户选择优先于 `DC_THEME`，`DC_THEME` 优先于 `system`。之后以最近一次改动为准。在菜单里选的会被记住，并清掉 URL 带来的主题。
+启动时 URL 优先于用户在菜单里的选择，用户选择优先于 `editor.theme`，`editor.theme` 优先于 `system`。之后以最近一次改动为准。在菜单里选的会被记住，并清掉 URL 带来的主题。
 
 被嵌入时，编辑器每次换主题都会通知父页面：`{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }`。
 

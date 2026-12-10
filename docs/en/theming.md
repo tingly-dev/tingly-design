@@ -45,9 +45,9 @@ All four ways take the same value: a preset name, or an object.
 | URL | `?theme=dark` or `?theme=` + URL-encoded JSON | For the browser tab, across projects |
 | Script | `window.tinglyDesign.setTheme(theme)`; also `getTheme()` and `presets()` | Until the page reloads |
 | Host page | `iframe.contentWindow.postMessage({ type: 'tingly-design:set-theme', theme }, '*')` from the page embedding the editor, or the one that opened it | Until the page reloads |
-| Server | `DC_THEME=claude pnpm dev`; also inline JSON or a path to a `.json` file | The default when the person has not picked one |
+| Config | `editor.theme` in the `DC_CONFIG` file: a preset name (`"claude"`), inline JSON, or a path to a `.json` file | The default when the person has not picked one |
 
-At start-up the URL wins over what the person picked in the menu, which wins over `DC_THEME`, which wins over `system`. After that the newest change wins. Picking in the menu is remembered and drops a theme the URL brought.
+At start-up the URL wins over what the person picked in the menu, which wins over `editor.theme`, which wins over `system`. After that the newest change wins. Picking in the menu is remembered and drops a theme the URL brought.
 
 When embedded, the editor reports every change to its parent as `{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }`.
 

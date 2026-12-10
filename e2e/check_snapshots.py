@@ -1,7 +1,7 @@
 """`tingly-design check --snapshots` looks at the layout, after `pnpm build`: a copy of the sample deck with a line past
 the slide's edge, a line cut off by its box, a faint caption and an empty slide reports each as a layout warning, the
 deck-level rules (a placeholder, a broken word, a split unit, tiny text, a slide that stops early, a heading that moved) too,
-while the sample deck itself reports none. Runs the command line on its own projects folder; needs Chrome (DC_CHROME)."""
+while the sample deck itself reports none. Runs the command line on its own projects folder; needs Chrome (DC_CHROME is written into the config)."""
 import os, sys, json, shutil, subprocess, tempfile
 from common import checker, write_config
 

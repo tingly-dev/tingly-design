@@ -130,7 +130,7 @@ TB 是单个 Go 二进制，桌面版也不带 Node，所以不把 tingly-design
 
 - `ANTHROPIC_BASE_URL=<tb>/tingly/design`，`ANTHROPIC_AUTH_TOKEN=<ModelToken>`，和 Claude Code 用的是同一套拼法（`tb_client.go`）。地址用 `127.0.0.1` 加实际端口，并把 `localhost` 加进 `NO_PROXY`。
 - 新增 `design` 场景，预置一条规则：
-  - `tingly/design` 给交给 Claude Code 的任务，是 `DC_DELEGATE_MODEL`，同时把 `ANTHROPIC_DEFAULT_*_MODEL` 都设成它，免得 Claude Code 自己的分层模型落到未配置的规则上。
+  - `tingly/design` 给交给 Claude Code 的任务，是配置里的 `ai.delegateModel`，同时把 `ANTHROPIC_DEFAULT_*_MODEL` 都设成它，免得 Claude Code 自己的分层模型落到未配置的规则上。
 - 单独一个场景，是因为用量统计和规则页能清楚显示「设计」用了多少、走的是哪个模型（UX 原则 5），也不会和用户自己调好的 Claude Code 规则互相影响。
 - 过渡方案：如果先不加场景，就用 `claude_code` 场景，两个模型都设成 `tingly/cc`，因为它是唯一默认启用的规则。
 
@@ -219,7 +219,7 @@ TB 是单个 Go 二进制，桌面版也不带 Node，所以不把 tingly-design
 
 - **桌面版能不能在 `wails://localhost` 里嵌入 `http://127.0.0.1` 的 iframe**：macOS WKWebView 和 Windows WebView2 对混合内容的规则不同，要实际验证。如果不行，桌面版改成用 gui-host-bridge 打开一个独立窗口，直接加载能力地址。
 - **团队部署**：TB 监听非本机地址时，能力地址就成了远程可访问的凭证。第一期在这种模式下禁用设计功能，或者只允许本机访问。
-- **`claude` 命令从哪来**：现在用 `PATH` 里的 `claude`。如果 TB 将来自己管理 Claude Code 的安装，就把它的路径传进来（需要新增 `DC_CLAUDE_BIN`，属于兼容新增）。
+- **`claude` 命令从哪来**：现在用 `PATH` 里的 `claude`。如果 TB 将来自己管理 Claude Code 的安装，就把它的路径写进配置的 `ai.claudeCommand`。
 - **多个 TB 实例共用 `~/.tingly-box`**：项目目录会被两个编辑器进程同时写。我们的写入是原子的，watcher 也能容错，但没有锁。先在文档里说明不支持。
 
 ## 8. UX 原则自检
