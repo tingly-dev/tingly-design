@@ -75,6 +75,8 @@ async def main():
             await pg.locator('.run-verify[data-verify=verified]').wait_for(timeout=15000)
             check('the run card says the run was checked', await pg.locator('.run-verify[data-verify=verified]').count() > 0)
             if SHOTS:
+                # the picture is for review: show the request a person would write, not the stand-in's directions
+                await pg.locator('.run-ask').evaluate_all("els => els.forEach(e => e.textContent = 'Add a band of space.')")
                 os.makedirs(SHOTS, exist_ok=True)
                 await pg.screenshot(path=os.path.join(SHOTS, 'canvas-verified.png'))
             check('no page errors', not errs, str(errs))
