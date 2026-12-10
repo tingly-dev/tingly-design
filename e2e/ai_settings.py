@@ -70,7 +70,7 @@ async def main():
         await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('Local sign-in')
         await expect(claude.locator('[data-claude-reset]')).to_have_count(0)
         # ImageGen: Tingly Box fills its address; Box is not running here, and the card says so
-        await image.locator('[data-preset=tingly-box]').click()
+        await image.locator('[data-image-preset=tingly-box]').click()
         await expect(image.locator('[data-image-address]')).to_have_text('http://localhost:12580/tingly/imagegen/v1')
         await expect(image.locator('[data-box]')).to_have_attribute('data-box', 'down')
         await shot(pg, '1-tingly-box.png')
@@ -131,7 +131,7 @@ async def main():
         await expect(pg.locator('[role=dialog] [data-card=claude] input')).to_have_count(1)  # the claude command's own field
         await shot(pg, '3-project-claude-local.png')
         # a key stays with the address it was saved for: another address does not inherit it
-        await pg.locator('[role=dialog] [data-card=image] [data-preset=custom]').click()
+        await pg.locator('[role=dialog] [data-card=image] [data-image-preset=custom]').click()
         await expect(pg.locator('[role=dialog] [data-card=image] [data-state]')).to_have_attribute('data-state', 'missing')
         await pg.locator('[role=dialog]').get_by_role('button', name='Save').click()
         await expect(pg.locator('[role=dialog]')).to_have_count(0)

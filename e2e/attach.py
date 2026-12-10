@@ -152,6 +152,17 @@ async def main():
             for _ in range(3): await chips.last.locator('.x').click()
             await expect(chips).to_have_count(3)
 
+            # send them to Claude Code: the files are kept in uploads/ and handed over by path
+            main = pg.frame_locator('[data-board="Main.dc.html"] iframe')
+            await main.locator('h1').click()
+            await pg.locator('.prompt textarea').fill('标题换成截图里的紫色')
+            await pg.locator('.prompt .send').click()
+            ok = await wait_for(lambda: len(lines(claude_log)) >= 1, 10)
+            check('the first prompt bar request reaches Claude Code with its attachments', ok, lines(claude_log)[:1])
+            check('chips clear after handing off', await chips.count() == 0)
+
+            proj = os.path.join(projects, 'tingly-box-console-canvas')
+            ups = os.path.join(proj, 'uploads')
             kept = sorted(os.listdir(ups)) if os.path.isdir(ups) else []
             check('the three attachments are kept in uploads/, named by content', len(kept) == 3 and any(f.startswith('pasted-') and f.endswith('.png') for f in kept) and any(f.startswith('brief-') for f in kept) and any(f.startswith('q3-') for f in kept), kept)
             png = next((f for f in kept if f.endswith('.png')), None)
@@ -175,8 +186,8 @@ async def main():
             await expect(chips).to_have_count(2)
             await pg.locator('.prompt textarea').fill('Put the Q3 numbers from the CSV into the usage card')
             await pg.locator('.prompt .send').click()
-            ok = await wait_for(lambda: len(lines(claude_log)) >= 1, 10)
-            run = lines(claude_log)[0] if ok else {}
+            ok = await wait_for(lambda: len(lines(claude_log)) >= 2, 10)
+            run = lines(claude_log)[1] if ok else {}
             fs = run.get('files', {})
             check('Claude Code is told about each attachment by path', len(fs) == 2 and 'attached as "q3.csv"' in run.get('prompt', '') and 'attached as "brief.pdf"' in run.get('prompt', ''), run.get('prompt', '')[-400:])
             check('the paths are the files kept in uploads/', sorted(os.path.basename(p) for p in fs) == sorted(f for f in kept if not f.endswith('.png')) and all(p.startswith(ups) for p in fs), list(fs))
@@ -196,8 +207,8 @@ async def main():
             await ask.screenshot(path=OUT + 'attach-docs.png')
             await ask.locator('textarea').fill('Add a short section on the Q3 numbers')
             await ask.locator('button.send').click()
-            ok = await wait_for(lambda: len(lines(claude_log)) >= 2, 10)
-            run = lines(claude_log)[1] if ok else {}
+            ok = await wait_for(lambda: len(lines(claude_log)) >= 3, 10)
+            run = lines(claude_log)[2] if ok else {}
             check('the doc bar hands its attachments to Claude Code', ok and len(run.get('files', {})) == 2 and 'Doc folder' in run.get('prompt', ''), run.get('prompt', '')[-300:])
             check('the doc bar clears after sending', await ask.locator('.attach-chip').count() == 0)
 
