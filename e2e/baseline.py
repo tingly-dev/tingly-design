@@ -88,20 +88,15 @@ STILL = ('*,*::before,*::after{animation:none!important;transition:none!importan
 # would show in the picture; the column is drawn empty here and its turns are the chat_panel suite's
 NO_TURNS = '**/api/projects/*/transcript'
 
-def project_of(screen):
-    """The project a picture shows ('' for the launcher)."""
-    return SCREENS.get(screen) or CHAT.get(screen) or (STATES[screen][0] if screen in STATES else '')
-
-def screens():
-    """Each project's pictures together, so a later step can reuse one page for all of them.
-    The names, and therefore the files on the baseline branch, stay the same."""
-    order = []
-    for screen, project in SCREENS.items():
-        order.append(screen)
-        if project:
-            order.append(f'{screen}-chat')
-            order += [s for s, v in STATES.items() if v[0] == project]
-    return order
+def shots_of(screen):
+    """The pictures of one project, in the order they are taken. The names, and therefore the files on the
+    baseline branch, stay the same as when every picture loaded the project again. A kind with open states
+    takes them before its conversation column: opening that column narrower the request bar, and the bar keeps
+    the height it grew to, which a fresh load of the state would not have."""
+    states = [(s, v[1]) for s, v in STATES.items() if v[0] == SCREENS[screen]]
+    if states:
+        return [(screen, 'base'), *states, (f'{screen}-chat', 'chat')]
+    return [(screen, 'base'), (f'{screen}-chat', 'chat')]
 
 async def settled(pg):
     """Everything that can still move a laid-out page: the fonts and the pictures of the page and of every
@@ -150,71 +145,97 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}))
         scratch = await b.new_page()
+        async def shoot(pg, name):
+            """The picture of the state the page is in: wait for the fonts it may still load, a short settle
+            for the layout that follows, then save it and compare it where asked."""
+            for frame in pg.frames:
+                try: await frame.evaluate('document.fonts.ready')
+                except Exception: pass
+            await pg.wait_for_timeout(400)
+            shot = await pg.screenshot()
+            if RECORD: open(os.path.join(NEW, name), 'wb').write(shot)
+            else: open(os.path.join(OUT, name), 'wb').write(shot)
+            if RECORD:  # recording replaces the baselines, so a changed picture is what is wanted here
+                check(f'{name} recorded', True)
+                return
+            known = os.path.join(ref, name)
+            if not os.path.exists(known):
+                check(f'{name}: no baseline yet', True)
+                return
+            url = lambda data: 'data:image/png;base64,' + base64.b64encode(data).decode()
+            r = await scratch.evaluate(COMPARE, [url(open(known, 'rb').read()), url(shot), PIXEL])
+            if 'size' in r:
+                differs(name, known, shot, f'size changed: {r["size"]}')
+            elif r['differ'] > SHARE * r['total']:
+                differs(name, known, shot, f'{r["differ"]} pixels ({100 * r["differ"] / r["total"]:.2f}%) differ',
+                        base64.b64decode(r['diff'].split(',')[1]))
+            else:
+                check(f'{name} matches its baseline', True)
+
         for scheme, lang in LOOKS:
             ctx = await b.new_context(viewport={'width': 1440, 'height': 900}, color_scheme=scheme, reduced_motion='reduce',
                                       locale='zh-CN' if lang == 'zh' else 'en-US')
+            # the launcher draws its own live preview cards; keep its path exactly as it was (networkidle
+            # right after the load event, then 2500 ms), because both decide what those four pictures show
             pg = await ctx.new_page()
             await pg.route(NO_TURNS, lambda route: route.fulfill(json=[]) if route.request.method == 'GET' else route.continue_())
-            for screen in screens():
-                name = f'{screen}-{scheme}-{lang}.png'
-                project = project_of(screen)
-                chat = screen in CHAT
-                kind = KIND.get(screen.removesuffix('-chat'))
+            await pg.add_init_script("try { localStorage.removeItem('dc.chat') } catch (e) {}")
+            await pg.goto(f'{BASE}/?lang={lang}')
+            try: await pg.wait_for_load_state('networkidle', timeout=3000)
+            except Exception: pass
+            await pg.add_style_tag(content=STILL)
+            if await pg.locator('.lsort').count(): await pg.select_option('.lsort', 'name')
+            await pg.wait_for_timeout(2500)
+            await shoot(pg, f'launcher-{scheme}-{lang}.png')
+            await pg.close()
+
+            # one page per project per look: its first screen, the conversation column, then the open states
+            for screen, project in SCREENS.items():
+                if not project: continue
+                kind = KIND[screen]
+                pg = await ctx.new_page()
+                await pg.route(NO_TURNS, lambda route: route.fulfill(json=[]) if route.request.method == 'GET' else route.continue_())
                 # a page's own frames are sandboxed and have no storage, so the write is guarded
-                pref = (
-                    "localStorage.setItem('dc.chat', '1')" if chat and kind
-                    else "localStorage.setItem('dc.chat', '0')" if kind
-                    else "localStorage.removeItem('dc.chat')"
-                )
-                await pg.add_init_script(f"try {{ localStorage.removeItem('dc.barMode'); localStorage.removeItem('dc.pane.{kind}'); {pref} }} catch (e) {{}}")
-                await pg.goto(f'{BASE}/?lang={lang}' + (f'&p={project}' if project else ''))
-                if not project:
-                    # the launcher's live card previews load their own runtimes and fonts; networkidle right
-                    # after the load event is what waits for them, and changing it also changes the picture
-                    try: await pg.wait_for_load_state('networkidle', timeout=3000)
-                    except Exception: pass
+                await pg.add_init_script(f"try {{ localStorage.removeItem('dc.barMode'); localStorage.removeItem('dc.pane.{kind}'); localStorage.setItem('dc.chat', '0') }} catch (e) {{}}")
+                await pg.goto(f'{BASE}/?lang={lang}&p={project}')
                 await pg.add_style_tag(content=STILL)
-                if not project and await pg.locator('.lsort').count(): await pg.select_option('.lsort', 'name')
-                if project:
-                    # the project's files have arrived, its frames have their fonts and pictures, and the
-                    # fit/zoom that follows the first layout has run; no fixed sleep is needed
-                    await project_ready(pg)
-                else:
-                    await pg.wait_for_timeout(2500)
-                if chat: check(f'{name}: the conversation column is open at the left', await pg.locator('.chat-pane').count() == 1 and await pg.locator('.chat-pane').evaluate('e => e.getBoundingClientRect().left') == 0)
-                if screen in STATES:
-                    if STATES[screen][1] == 'theme':
+                await project_ready(pg)
+                for shot_screen, setup in shots_of(screen):
+                    name = f'{shot_screen}-{scheme}-{lang}.png'
+                    if setup == 'chat':
+                        await pg.locator('[data-pane="chat"]').click()
+                        await pg.wait_for_selector('.chat-pane')
+                        # the canvas fits its artboards into the stage it has; opening the column changes that
+                        # stage, and the boot-time picture was fitted with the column already open
+                        if screen == 'canvas':
+                            await pg.keyboard.press('Shift+1')
+                        await pg.wait_for_timeout(150)
+                        # the click leaves its focus ring on the button; a page loaded with the column open has none
+                        await pg.evaluate('document.activeElement && document.activeElement.blur()')
+                        check(f'{name}: the conversation column is open at the left', await pg.locator('.chat-pane').count() == 1 and await pg.locator('.chat-pane').evaluate('e => e.getBoundingClientRect().left') == 0)
+                    elif setup == 'theme':
                         await pg.get_by_role('tab', name=re.compile('^(Theme|主题)$')).click()
-                    else:
+                        await pg.wait_for_timeout(500)
+                    elif setup == 'shortcuts':
                         await pg.evaluate('document.activeElement && document.activeElement.blur()')
                         await pg.keyboard.press('?')
+                        await pg.wait_for_timeout(500)
                         check(f'{name}: the shortcuts dialog is open', await pg.locator('.shortcutsdlg').count() == 1)
-                    await pg.wait_for_timeout(500)
-                # a web font loads after the page: wait for it, so a slow and a fast run measure the same text.
-                # Then a short settle for layout that follows the font (the request bar's input grows with it).
-                for frame in pg.frames:
-                    try: await frame.evaluate('document.fonts.ready')
-                    except Exception: pass
-                await pg.wait_for_timeout(400)
-                shot = await pg.screenshot()
-                if RECORD: open(os.path.join(NEW, name), 'wb').write(shot)
-                else: open(os.path.join(OUT, name), 'wb').write(shot)
-                if RECORD:  # recording replaces the baselines, so a changed picture is what is wanted here
-                    check(f'{name} recorded', True)
-                    continue
-                known = os.path.join(ref, name)
-                if not os.path.exists(known):
-                    check(f'{name}: no baseline yet', True)
-                    continue
-                url = lambda data: 'data:image/png;base64,' + base64.b64encode(data).decode()
-                r = await scratch.evaluate(COMPARE, [url(open(known, 'rb').read()), url(shot), PIXEL])
-                if 'size' in r:
-                    differs(name, known, shot, f'size changed: {r["size"]}')
-                elif r['differ'] > SHARE * r['total']:
-                    differs(name, known, shot, f'{r["differ"]} pixels ({100 * r["differ"] / r["total"]:.2f}%) differ',
-                            base64.b64decode(r['diff'].split(',')[1]))
-                else:
-                    check(f'{name} matches its baseline', True)
+                    await shoot(pg, name)
+                    # put the chrome back for the next state on the same page
+                    if setup == 'chat':
+                        await pg.locator('[data-pane="chat"]').click()
+                        await pg.wait_for_selector('.chat-pane', state='detached')
+                        if screen == 'canvas':
+                            await pg.keyboard.press('Shift+1')
+                            await pg.wait_for_timeout(150)
+                    elif setup == 'theme':
+                        await pg.get_by_role('tab', name=re.compile('^(Properties|属性)$')).click()
+                        await pg.wait_for_timeout(150)
+                    elif setup == 'shortcuts':
+                        await pg.keyboard.press('Escape')
+                        await pg.wait_for_selector('.shortcutsdlg', state='detached')
+                await pg.close()
             await ctx.close()
         await b.close()
     if RECORD: print(f'\nrecorded {len(os.listdir(NEW))} pictures in {os.path.relpath(NEW, REPO)}')
