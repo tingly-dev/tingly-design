@@ -1,6 +1,6 @@
 # 编辑器平台化：可复用与嵌入的宿主契约
 
-状态：**第 1、2 步已实施**：宿主边界收进 `host.ts`，`PROTOCOL = 2`，`hello` 与 `ready.capabilities` 已落地。第 3–5 步（保存文件、外链、选择/运行状态/通知）按宿主真实需要再做，第 6 步（多段前缀 e2e）随后。现行契约见 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md)。
+状态：**第 1、2、6 步已实施**：宿主边界收进 `host.ts`，`PROTOCOL = 2`，`hello` 与 `ready.capabilities` 已落地，多段前缀（`/apps/design/<key>`）已进 `e2e/embed.py`。第 3–5 步（保存文件、外链、选择/运行状态/通知）按宿主真实需要再做。现行契约见 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md)。
 
 相关说明：[tingly-box-integration.md](./tingly-box-integration.md)（宿主侧怎么接，TB 仓库未改）、[theming.md](../docs/en/theming.md)（主题值）、[architecture.md](../docs/en/architecture.md)（服务器与沙箱）。
 
@@ -297,7 +297,7 @@ python3 e2e/embed.py          # 或 pnpm e2e embed（它先 pnpm bundle）
   - [ ] `pnpm bundle && python3 e2e/embed.py`
 - **风险/回退**：消息太吵；节流 + 只在能力声明时发；各条独立，可单独回退。
 
-### 第 6 步：宿主示例页与 e2e 扩面（下一步）
+### 第 6 步：宿主示例页与 e2e 扩面（已实施）
 
 - **改动**：`e2e/embed.py` 的宿主页升级为可复用 fixture：发 `hello`、接收已启用的能力消息，记录消息；增加多段前缀 `/apps/design/<key>`、两个 iframe 两个项目的隔离、主题/语言、"未知消息忽略"。第 3–5 步没启用时，只断言已启用的部分，不给未实现的能力写空用例。
 - **验证清单**（先跑 4.0 的公共命令）：
@@ -334,4 +334,3 @@ python3 e2e/embed.py          # 或 pnpm e2e embed（它先 pnpm bundle）
 3. **宿主拥有主题/语言时隐藏编辑器入口**：UX 原则 2/12 支持隐藏，但属于 UI 变更；放在后续独立 PR，用 `hello.theme` / `hello.language` 驱动。
 4. **`DC_FRAME_ANCESTORS` 默认值**：默认不发（兼容独立预览），宿主显式设置；是否要在 bundle 的宿主说明里列为“强烈建议”。
 5. **同一 tab 两个编辑器的 `sessionStorage`**：页面剪贴板共享是刻意行为；是否需要按实例命名空间隔离（会破坏跨项目粘贴），暂不隔离，文档写明。
-6. **多段前缀**：`/apps/design/<key>` 需要 e2e 覆盖；是否同时验证 `/sandbox/*` 和 `/raw/*` 在该前缀下不带认证也能取到。
