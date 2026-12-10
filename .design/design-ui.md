@@ -68,9 +68,18 @@ Tingly Box 的 Composer；业务（store、附件、delegate、interject、i18n�
 
 ## 5. 体积
 
-`apps/editor/dist/assets/index-*.js` 随每次改动重测；第二版新增 Inter 字体（约 100 KB woff2，
-按 unicode-range 分包）与 TB 主题文件（源码很小）。主题 + composer 的首版增量约
-**+61 KB gzip**，字体是本次的额外增量；不为省体积牺牲还原度。
+`apps/editor/dist/assets/index-*.js`（同一台机器、同一 Node）：
+
+| | 原始 | gzip |
+|---|---|---|
+| main（无 MUI） | 2,582.50 kB | 815.55 kB |
+| 主题 + composer（TB 主题文件 + 树摇后的 MUI 子集 + emotion） | 2,785.78 kB | 871.87 kB |
+| 增量 | +203.28 kB | **+56.32 kB（+6.9%）** |
+
+第二版把自写的 token→MUI 映射换成 TB 的主题文件（源码体积很小），JS 增量反而略降；
+新增的是 Inter Variable 字体（`@fontsource-variable/inter/wght.css`，26 个 woff2 共约 200 kB，
+按 unicode-range 分包，拉丁常用面 48 kB，中文仍走系统字体）。这是还原字号与文本度量的必要条件，
+不为省体积牺牲方案。
 
 ## 6. 迁移顺序
 

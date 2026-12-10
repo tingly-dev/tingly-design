@@ -362,6 +362,9 @@ export function RequestBar({
                   fontSize: fontSizes.base,
                   lineHeight: 1.65,
                   color: 'text.primary',
+                  // the card's own border + 3px ring is the focus cue, as in Tingly Box (not the editor's
+                  // global `:focus-visible` outline on the inner textarea)
+                  '& textarea:focus-visible': { outline: 'none' },
                   '& textarea': { padding: 0, maxHeight: '180px', overflowY: 'auto', resize: 'none' },
                 }}
               />

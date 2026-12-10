@@ -84,12 +84,15 @@ TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行
 
 ## 6. 验收
 
-- `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`、`pnpm build`。
-- e2e：`chat_panel`、`chat_interject`、`attach`、`follow_up`、`side_resize`、`run_feed`、
-  `folder_groups`、`chat_copy`；class 与角色名（`.prompt`、`.dsask`、`.chat-composer`、`.send`、
-  `.send.stop`、`.attach`、`.attach-chip`、`.body [role=separator]`）仍是契约，选择器不依赖层级。
-- 截图：宽卡 idle / 输入 / 长文本 / 运行中、附件、340px 对话列、≤560px 窗口、明暗 × 中英；
-  与 TB 实机截图并排核对（见 PR）。不录可视化基线。
+- `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`、`pnpm build` 通过。
+- e2e（本分支最终构建）：`chat_panel` 89、`chat_interject` 24、`attach` 29、`follow_up` 15、
+  `side_resize` 85、`run_feed` 42、`folder_groups` 67、`chat_copy` 28，8/8 套件全过。
+  class 与角色名（`.prompt`、`.dsask`、`.chat-composer`、`.send`、`.send.stop`、`.attach`、
+  `.attach-chip`、`.body [role=separator]`）仍是契约，选择器不依赖层级。
+- 截图（PR 与线程回复）：宽卡 idle / 输入 / 长文本 / 运行中、附件、340px 对话列、
+  ≤560px 窗口、明暗 × 中英；与 TB 实机截图并排核对（`compare-tb-vs-editor.png`）。
+  与 TB 仍不同的只有产品自有部分：头行（目标 + 停靠 / 历史 / 折叠）、设置行留在卡片内、
+  720px 宽度、回形针而非 `+`（本产品没有斜杠命令）。不录可视化基线。
 
 UI 画布 `projects/tingly-design-ui-canvas/Composer.dc.html` 在同一 PR 里按本方案重画。
 
