@@ -109,8 +109,30 @@ async def main():
         # double-click text edit
         await main.locator('p').first.dblclick()
         await pg.keyboard.type('在画布上直接改的字')
-        await pg.keyboard.press('Enter')
+        await pg.keyboard.press('ControlOrMeta+Enter')
         check('double-click edits text in place', await wait_for(lambda: '>在画布上直接改的字</p>' in src()))
+
+        # Enter and Shift+Enter insert real line breaks, written as <br> and kept on reopen
+        await main.locator('p').first.dblclick()
+        await pg.keyboard.press('ControlOrMeta+a')
+        await pg.keyboard.type('第一行')
+        await pg.keyboard.press('Enter')
+        await pg.keyboard.type('第二行')
+        await pg.keyboard.press('ControlOrMeta+Enter')
+        check('Enter inserts a real <br> in the file', await wait_for(lambda: '>第一行<br>第二行</p>' in src()), src()[src().find('第一行') - 20:][:120])
+        await main.locator('p').first.dblclick()
+        await pg.keyboard.press('ControlOrMeta+a')
+        await pg.keyboard.type('甲')
+        await pg.keyboard.press('Shift+Enter')
+        await pg.keyboard.type('乙')
+        await pg.keyboard.press('ControlOrMeta+Enter')
+        check('Shift+Enter also inserts a real <br>', await wait_for(lambda: '>甲<br>乙</p>' in src()))
+        await pg.reload()
+        await pg.wait_for_timeout(2500)
+        reopened = pg.frame_locator('[data-board="Main.dc.html"] iframe')
+        await reopened.locator('p').first.wait_for()
+        lines = await reopened.locator('p').first.inner_text()
+        check('the line break survives saving and reopening', lines.splitlines()[:2] == ['甲', '乙'], repr(lines))
 
         # --- context menu: wrap and ungroup -------------------------------------
         await main.locator('button', has_text='Save changes').click(button='right')
@@ -219,7 +241,7 @@ async def main():
         await main.locator('section').click()
         await pg.wait_for_timeout(600)
         await pg.keyboard.type('用文字工具加的')
-        await pg.keyboard.press('Enter')
+        await pg.keyboard.press('ControlOrMeta+Enter')
         check('text tool inserts and edits a paragraph', await wait_for(lambda: '>用文字工具加的</p>' in src()))
 
         # --- artboard: rename, tweaks, code tab --------------------------------

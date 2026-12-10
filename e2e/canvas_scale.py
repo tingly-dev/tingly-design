@@ -269,7 +269,7 @@ async def main():
             cx, cy = await page_pt(rr[0] + rr[2] / 2, rr[1] + rr[3] / 2, rr[4])
             await pg.mouse.dblclick(cx, cy)
             await pg.keyboard.type('Still editable')
-            await pg.keyboard.press('Enter')
+            await pg.keyboard.press('ControlOrMeta+Enter')
             check('scaled text is still a text node, retyped in place', await wait_for(lambda: 'Still editable' in src() and '<p id="copy"' in src()))
             await pg.evaluate("document.activeElement && document.activeElement.blur()")
             await pg.keyboard.press('Control+z')  # the retype

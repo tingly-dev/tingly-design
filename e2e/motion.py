@@ -4,6 +4,7 @@ Run with `pnpm dev` up: python3 e2e/motion.py  (DC_CHROME=/path/to/chrome to use
 import os, re, asyncio, subprocess
 from playwright.async_api import async_playwright, expect
 from common import checker
+from common import wait_for as _wait_for
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -348,10 +349,29 @@ async def main():
         await pg.mouse.dblclick(hx, hy)
         await pg.keyboard.press('ControlOrMeta+a')
         await pg.keyboard.type('Decks')
-        await pg.keyboard.press('Enter')
+        await pg.keyboard.press('ControlOrMeta+Enter')
         await expect(h2).to_have_text('Decks')
         await pg.wait_for_timeout(600)
         check('double-click retypes text into the scene file', '>Decks</h2>' in read('scenes/kind-slides.html'))
+
+        # scene clips reorder by dragging, and one undo puts the order back
+        order0 = json.loads(read('motion.json'))['order']
+        first = pg.locator('.mscene').first
+        sid = order0[0]
+        if len(order0) > 1:
+            last = pg.locator('.mscene').last
+            srcbox, dstbox = await first.bounding_box(), await last.bounding_box()
+            await pg.mouse.move(srcbox['x'] + srcbox['width'] / 2, srcbox['y'] + srcbox['height'] / 2)
+            await pg.mouse.down()
+            await pg.mouse.move(dstbox['x'] + dstbox['width'] / 2, dstbox['y'] + dstbox['height'] / 2, steps=8)
+            await pg.mouse.up()
+            ok = await _wait_for(lambda: json.loads(read('motion.json'))['order'][-1] == sid)
+            diag = await pg.evaluate("""([x, y]) => { const e = document.elementFromPoint(x, y); return { tag: e?.tagName, scene: e?.closest?.('[data-scene-id]')?.getAttribute('data-scene-id') }; }""", [dstbox['x'] + dstbox['width'] / 2, dstbox['y'] + dstbox['height'] / 2])
+            check('dragging a scene clip to the end reorders motion.json', ok, f"{json.loads(read('motion.json'))['order']} diag={diag}")
+            await pg.keyboard.press('Control+z')
+            ok = await _wait_for(lambda: json.loads(read('motion.json'))['order'] == order0)
+            check('one undo puts the scene clip back', ok, str(json.loads(read('motion.json'))['order']))
+            await pg.wait_for_timeout(400)
 
         hx, hy, _ = await stage_point(pg, 'section#kind-slides h2')
         hx, hy, _ = await stage_point(pg, 'section#kind-slides h2')

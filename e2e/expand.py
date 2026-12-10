@@ -157,7 +157,7 @@ async def main():
             check('double-clicking a plain link still retypes its label in place', await pop.count() == 0)
             await pg.keyboard.press('Control+a')
             await pg.keyboard.type('Buy today')
-            await pg.keyboard.press('Enter')
+            await pg.keyboard.press('ControlOrMeta+Enter')
             check('the label is retyped', await wait_for(lambda: '>Buy today</a>' in src()))
             more = await f.locator('#more').bounding_box()
             await f.locator('#more').dblclick(position={'x': more['width'] - 4, 'y': more['height'] / 2})

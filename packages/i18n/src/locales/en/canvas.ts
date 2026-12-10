@@ -160,6 +160,7 @@ export default {
       nomatch: 'This text can’t be matched to its template (for example, it is restyled in capitals). Change it in the code or in Tweaks.',
       nothing: 'There is nothing to edit by hand in this element. Change its look in the panel, or tell Claude what it should be.',
       locked: 'This element is locked. Unlock it in the layers panel to edit it.',
+      lines: 'A line break can’t be added to text that shows a value from the template. Move the break outside the value, or change the value in Tweaks.',
     },
   },
   board: {

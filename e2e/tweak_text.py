@@ -68,7 +68,7 @@ async def main():
             await f.locator('h2').dblclick()
             await pg.wait_for_timeout(300)
             await pg.keyboard.type('Changed')
-            await pg.keyboard.press('Enter')
+            await pg.keyboard.press('ControlOrMeta+Enter')
             check('retyping text bound to a text tweak sets the tweak', await wait_for(lambda: '"heading":{"default":"Changed"}' in src()))
             check('the template keeps its hole', '<h2 style="margin:0;font-size:28px;color:{{accent}}">{{heading}}</h2>' in src())
             await expect(f.locator('h2')).to_have_text('Changed')
@@ -80,7 +80,7 @@ async def main():
                 for k in keys:
                     if len(k) == 1: await pg.keyboard.type(k)
                     else: await pg.keyboard.press(k)
-                await pg.keyboard.press('Enter')
+                await pg.keyboard.press('ControlOrMeta+Enter')
 
             hello = f.locator('p', has_text='Hello')
             await retype(hello, ['End', 'ArrowLeft'] + ['Backspace'] * 3 + list('Bob'))
