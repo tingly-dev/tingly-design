@@ -1,6 +1,6 @@
 # 命令行 `tingly-design`
 
-已实施（第 1 步：`open`、`serve`、`new`、`list`、`check`、动效的 `export`；整个项目的 `export --as zip` 和 `import`。第 2 步：找到正在运行的编辑器、`history`。第 3 步：每种类型通过编辑器页面的 `export`，`check --snapshots`。第 4 步：MCP（服务端 `/mcp`、`tingly-design mcp`）和 `skills`。第 5 步：`prompt`，默认交给 Claude Code，`--fast` 用快速 AI）；§6 是还开着的和考虑过暂不做的。调研和同类产品对比在 `.research/cli-service.md`。
+已实施（第 1 步：`open`、`serve`、`new`、`list`、`check`、动效的 `export`；整个项目的 `export --as zip` 和 `import`。第 2 步：找到正在运行的编辑器、`history`。第 3 步：每种类型通过编辑器页面的 `export`，`check --snapshots`。第 4 步：MCP（服务端 `/mcp`、`tingly-design mcp`）和 `skills`。第 5 步：`prompt`，交给 Claude Code）；§6 是还开着的和考虑过暂不做的。调研和同类产品对比在 `.research/cli-service.md`。
 
 ## 1. 问题
 
@@ -27,13 +27,13 @@
 | `new <kind> <name 或文件夹>` | 和新建对话框一样（`createProject`），`--title`、`--size WxH`；只给名字建在当前目录的同名文件夹，给的是路径建在那里，两种都登记；`--global` 才建到项目目录；编辑器在运行时交给它建 | 已实施 |
 | `new -i` | 一问一答地新建（见 §4 末尾“交互式新建”）：类型、标题、文件夹、尺寸；命令行已给的不问；建好后问是否打开 | 已实施 |
 | `list [project]` | 不带项目：启动页上的项目；带项目：里面有什么（画板、幻灯片、场景、标签页、数据集、令牌） | 已实施 |
-| `check [project]` | 带项目：编辑器会报的问题，有错时退出码 1；`--snapshots` 再把每个画板、幻灯片、标签页、视图或封面画一遍，画不出来的算错，图留下来看；不带：这台机器能做什么（Chrome、ffmpeg、`claude`、快速 AI） | 已实施 |
+| `check [project]` | 带项目：编辑器会报的问题，有错时退出码 1；`--snapshots` 再把每个画板、幻灯片、标签页、视图或封面画一遍，画不出来的算错，图留下来看；不带：这台机器能做什么（Chrome、ffmpeg、`claude`） | 已实施 |
 | `export <project> --as <fmt>` | 和导出菜单同名同做法；每种类型都有 `zip`（整个项目，`--files-only` 不带改动记录和设计系统，见 [project-archive.md](./project-archive.md)）；画布 `png`，幻灯片 `pdf`、`png`、`html`、`md`、`notes`，文档 `pdf`、`html`、`md`、`png`，设计系统和看板 `png`（由编辑器的页面画，见 §4）；动效 `mp4`、`gif`、`png`（封面，由 `render.ts` 画）、`html`（单文件播放器，不用 Chrome）；`--scale 2` 画布出 @2x，动效每帧按 2 倍画再由 ffmpeg 缩回；`--board`、`--slide`、`--tab`、`--view` 只要一个 | 已实施 |
 | `import <file.zip>` | 和启动页的“导入项目（.zip）”同名同做法 | 已实施；导入 HTML、SVG 还没有 |
 | `history <project>` | 改动记录：时间、谁改的、哪个文件、改了什么；`--since` 接一条记录的编号、一个时间或多久以前 | 已实施 |
 | `skills [add [folder]]` | 列出每种类型的格式 skill；`add` 复制到一个文件夹的 `.claude/skills/`，内容不同的副本留着，`--force` 才换 | 已实施 |
 | `mcp` | 上面这些命令作为 stdio 上的 MCP 服务（正在运行的编辑器在 `/mcp` 也提供同一份），见 §4 | 已实施 |
-| `prompt <project> <请求>` | 请求栏的“交给 Claude Code”：编辑器跑 Claude Code 改文件，命令等它跑完，输出它最后说的话、改动记录里多出的条目和接着说用的会话（`--continue`）；`--file` 说请求针对哪个文件；Ctrl+C 和停止按钮一样；`--fast` 用请求栏的快速 AI（画布、幻灯片、动效） | 已实施 |
+| `prompt <project> <请求>` | 请求栏的“交给 Claude Code”：编辑器跑 Claude Code 改文件，命令等它跑完，输出它最后说的话、改动记录里多出的条目和接着说用的会话（`--continue`）；`--file` 说请求针对哪个文件；Ctrl+C 和停止按钮一样 | 已实施 |
 
 一个项目可以是启动页上的名字，也可以是文件夹路径。`list`、`check`、`export` 读路径时就地读，不登记链接，免得一次检查在启动页上多出一张卡。
 
@@ -107,9 +107,8 @@
 
 **`skills`。** 格式 skill 是给 agent 读的说明，原来只在这个仓库和 bundle 里。`skills` 列出它们（类型、名字、什么时候读），`skills add [文件夹]` 复制到那个文件夹的 `.claude/skills/<名字>/SKILL.md`（连同它指向的参考页 `reference/*.md`；MCP 的 `read_skill` 带 `page` 读其中一篇），别的仓库里的 Claude Code 就认得 Tingly Design 的文件。已有的同名副本内容不同时留着、提示 `--force`，免得盖掉别人改过的版本；一样的报"已是最新"。skill 里"怎么运行"的那段写全三种情形：bundle 里 `node cli.mjs`，仓库里 `pnpm tingly-design`，别处是装好的 `tingly-design`，连着 MCP 时用它的 `check`、`export`。
 
-**`prompt`。** 交给 Claude Code 的活由编辑器来跑（`POST …/delegate`），命令不自己起 `claude`：这样改动在改动记录里记成 Claude（监听靠 `activeDelegates` 认），打开着的编辑器实时看到，运行列表、停止按钮也都是同一个。命令先订阅项目的改动流（短的运行可能在启动请求返回前就结束），再发请求，按编号跟着这次运行的步骤，终端里一步一行（措辞用请求栏的 `prompt.step`），结束后稍等监听记完最后的写入，再读改动记录里这之后 Claude 的条目。用哪个编辑器和导出一样（`withEditor`，只是不需要页面）；没有在运行的就在进程里起一个，跑完关掉。MCP 也有同名的 `prompt` 工具，说明里让 agent 能自己改文件时就自己改。默认交给 Claude Code 而不是快速 AI：脚本和 agent 要的是把事做完，不是即时回答；它本来就在服务端跑，不需要页面；看板也只收 Claude Code。
+**`prompt`。** 交给 Claude Code 的活由编辑器来跑（`POST …/delegate`），命令不自己起 `claude`：这样改动在改动记录里记成 Claude（监听靠 `activeDelegates` 认），打开着的编辑器实时看到，运行列表、停止按钮也都是同一个。命令先订阅项目的改动流（短的运行可能在启动请求返回前就结束），再发请求，按编号跟着这次运行的步骤，终端里一步一行（措辞用请求栏的 `prompt.step`），结束后稍等监听记完最后的写入，再读改动记录里这之后 Claude 的条目。用哪个编辑器和导出一样（`withEditor`，只是不需要页面）；没有在运行的就在进程里起一个，跑完关掉。MCP 也有同名的 `prompt` 工具，说明里让 agent 能自己改文件时就自己改。它本来就在服务端跑，不需要页面；看板也只收 Claude Code。
 
-`--fast` 是请求栏的快速 AI。它的编辑在页面里落到文件上（模型回的是 jQuery 语句，页面逐句执行、出错重试、检查幻灯片子集，再像人的编辑一样存回去），所以和导出一样让 Chrome 打开编辑器：`PromptBar` 把"没指定时请求发给哪个文件"交给 `headless.ts`（`offerPrompt`），`window.tinglyDesign.fast` 跑 `runFastEdit`，等它存完再返回执行过的语句。没有请求栏快速 AI 的类型（文档、设计系统、看板）直接说不支持，不悄悄改成 Claude Code。模型自己判断要交给 Claude Code 时（`askClaude()`），编辑器照常起那次运行，命令从改动流里按请求原文认出它，接着跟到结束；结果里 `by` 说是谁改的。考虑过在服务端重写一遍快速 AI 的执行（要搬沙箱和 jQuery 执行器，和请求栏会走样），没选。
 
 一个顺带修的问题：监听第一次扫描时，文件的 `add` 事件先读文件再看 `ready`，读得慢的文件会在 `ready` 之后才判断，被记成"外部新建文件"。命令每次在进程里起服务都会触发，现在在事件到达时就记下是不是第一次扫描。
 

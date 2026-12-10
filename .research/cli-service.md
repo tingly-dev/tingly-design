@@ -22,14 +22,13 @@ What a caller actually wants from a skill, and where the code for it lives today
 | motion → video | `render.ts` `renderMotion` (machine's Chrome over CDP + ffmpeg) | yes |
 | PDF | `pdf.ts` `printPdf`, but the HTML is built by the editor (`slides/exportDeck.ts`, `DocsApp.tsx`) | no |
 | canvas / slide PNG | sandbox `exportPng` in the page | no |
-| "change this" with fast AI | server only proxies the model; the editor builds the messages and applies the answer | no |
 | hand to Claude Code | `delegate.ts` `startDelegate` | yes |
 | import HTML/SVG | `packages/import` | yes |
 
 Two facts shape the options.
 
 1. **`apps/server/src/index.ts` is one script with side effects at the top level** (watcher, `serve`, signal handlers). Nothing can reuse its routes in-process; a CLI today can only talk to it over HTTP or copy code out of it.
-2. **Half of the useful jobs run in the editor's page** (picture export, PDF layout, fast-AI apply). A headless command for them has to open that page in a browser. We already drive the machine's own Chrome over CDP without Playwright (`render.ts`, `pdf.ts`), so the cost is code, not a new install.
+2. **Half of the useful jobs run in the editor's page** (picture export, PDF layout, applying an edit). A headless command for them has to open that page in a browser. We already drive the machine's own Chrome over CDP without Playwright (`render.ts`, `pdf.ts`), so the cost is code, not a new install.
 
 ## 2. What similar products do
 
@@ -81,15 +80,15 @@ Naming rule: **a command is the word the editor already shows for the same actio
 | `tingly-design check [project]` | Check, Problems | a project: parse, check, render, report problems, exit 1 on any; no project: check this machine (Chrome, ffmpeg, the `claude` CLI, model settings) |
 | `tingly-design export <project> --as <format>` | Export | the Export menu's formats by their menu names (`png`, `pdf`, `mp4`, `gif`, `html`, `md` …), `--board`/`--slide`/`--scene` to pick one, `--out`; a PNG is also how an agent looks at its work, so there is no separate `snapshot` |
 | `tingly-design import <file> [project]` | Import | HTML, SVG, Markdown, pictures, as the Import menu takes them |
-| `tingly-design history <project> [--since v]` | History | what changed since a version and who changed it (person, fast AI, Claude Code, outside edit), from the journal |
-| `tingly-design prompt <project> "…" [--fast]` | the prompt bar, Hand to Claude Code | hands the prompt to Claude Code by default; `--fast` uses the fast model like the prompt bar's quick edit; prints the history entries it made. Claude Code is the default because a script or agent wants the job done rather than an instant answer, it runs on the server with no page, and a dashboard only takes Claude Code anyway |
+| `tingly-design history <project> [--since v]` | History | what changed since a version and who changed it (person, Claude Code, outside edit), from the journal |
+| `tingly-design prompt <project> "…"` | the prompt bar, Hand to Claude Code | hands the prompt to Claude Code; prints the history entries it made. It runs on the server with no page, the same path as the bar. |
 | `tingly-design skills [add]` | — | print or copy the format references into a project's `.claude/skills/` |
 | `tingly-design mcp` | — | the same commands as MCP tools over stdio |
 
 All take `--json` and a project path as well as a name. No `td` alias: it collides with other tools, and one name is easier to document; `tingly-design` matches the npm package.
 
 - Pure-file commands (`new`, `list`, `check`, `import`, motion `export`) run in-process with no server.
-- Page commands (`export` png/pdf, the rendering half of `check`, fast-AI `prompt`) start the server on a free port in-process, open the editor in headless Chrome at an export route, reuse the editor's own export code, and exit. Output equals what the menu button makes.
+- Page commands (`export` png/pdf, the rendering half of `check`, `prompt`) start the server on a free port in-process, open the editor in headless Chrome at an export route, reuse the editor's own export code, and exit. Output equals what the menu button makes.
 
 Good: one word to learn, works in any skill or CI, nothing running beforehand. Cost: refactor `index.ts` into `createApp()` + `startServer()`; an export route in the editor; Chrome needed for page commands (same as one-click PDF today).
 
@@ -133,7 +132,7 @@ Good: nothing to build. Bad: no export of pictures/PDF, no check, no live editor
 2. Service lookup (`server.json`) with auto-start: a command uses the running server for its projects folder, or starts one quietly and stops it when done. `open` and `history --since` come with it, as the hand-off between an agent and the person.
 3. The editor's headless export route, then `export --as png|pdf|html` and the rendering half of `check` for every kind, and the same through `GET …/export?as=` on the server.
 4. `/mcp` on the server with a few wide tools (`list`, `check`, `export`, `history`, `read_skill`) and `tingly-design mcp` as the stdio bridge; `tingly-design skills add` to copy the format references into a user's project.
-5. `prompt`: Claude Code (the default) first, since it runs on the server already; `--fast` once the fast model's apply loop runs in the headless page.
+5. `prompt`: Claude Code only; it runs on the server already.
 
 Steps 1–2 make it usable from a skill (create, check, render motion, live edits); step 3 is the biggest piece and the one that lets an agent look at what it made.
 

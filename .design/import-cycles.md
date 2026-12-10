@@ -189,7 +189,6 @@ components/slides/layouts.ts                deleteFile, dropGroup, edit, editDec
 components/slides/pptxAppend.ts             editDeck
 components/slides/slides.ts                 deleteFile, edit, editDeck, editElement, newUndoGroup
 expand.ts                          edit, editElement
-fastedit.ts                        enqueueResult, newUndoGroup
 insert.ts                          editElement
 layerFlags.ts                      editCanvas, editElement
 linkedPages.ts                     editElement

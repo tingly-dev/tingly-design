@@ -14,7 +14,7 @@ OpenDesign 的动效 skill 和 motion-anything 的规格各写了一份"品味"�
 
 ### 3.1 写进 skill（主要的价值）
 
-在 `.claude/skills/motion/SKILL.md` 加一小节，`delegate.ts` 里动效的系统提示和快速 AI 的 `FAST_EDIT_MOTION` 同步一句话指向它。内容只保留对"逐帧渲染的视频"成立的部分，控制在二十几行内（skill 每次任务都会被读，随 npm 包发布）：
+在 `.claude/skills/motion/SKILL.md` 加一小节，`delegate.ts` 里动效的系统提示也指向它。内容只保留对"逐帧渲染的视频"成立的部分，控制在二十几行内（skill 每次任务都会被读，随 npm 包发布）：
 
 - **节拍**：先想每个场景一句话要观众记住什么，谁是主角；一个场景一个主动作，其余动作配合它。
 - **时长区间**（写在 `data-in` / `data-keys` 里的数字的起点，不是上限）：小点缀 120–220 ms，主要元素进场 350–650，形状变化 600–1200，大揭示或镜头移动 900–1800。

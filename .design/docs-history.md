@@ -4,7 +4,7 @@
 
 ## 1. 问题
 
-文档是 Markdown 文件，人、快速模型和 Claude Code 都会改它。改错、被 Claude Code 改多了，只有撤销（本次会话内）和 git（要先提交）能救。上游 Claude Docs 有“版本历史、可恢复”，这里一直没有（`docs/*/comparison.md`）。
+文档是 Markdown 文件，人和 Claude Code 都会改它。改错、被 Claude Code 改多了，只有撤销（本次会话内）和 git（要先提交）能救。上游 Claude Docs 有“版本历史、可恢复”，这里一直没有（`docs/*/comparison.md`）。
 
 ## 2. 决定
 

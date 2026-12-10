@@ -8,7 +8,7 @@ Artboards are `.dc.html` files: a template with `{{path}}` holes, `<sc-for>` loo
 
 ## Slides
 
-A deck is `deck.json` plus one HTML file per slide, written in a closed HTML/CSS subset. Every slide is checked against that subset, and a fast AI edit that breaks it is undone and retried. Present with F5, or download a single HTML file, a PDF or the speaker notes.
+A deck is `deck.json` plus one HTML file per slide, written in a closed HTML/CSS subset. Every slide is checked against that subset, and an edit that breaks it is reported. Present with F5, or download a single HTML file, a PDF or the speaker notes.
 
 ## Design system
 
@@ -32,9 +32,9 @@ A piece is `motion.json` plus one HTML file per scene, in the same subset as a s
 | --- | --- |
 | Canvas | Comments, multi-select, PDF export |
 | Slides | Magic move, Google Slides export, appending a PowerPoint to an open deck, image cropping |
-| Design system | Mounting components on a canvas, an in-page model |
+| Design system | Mounting components on a canvas |
 | Dashboard | MCP connectors such as BigQuery, query history, scheduled refresh, PDF export |
 | Docs | Word and Google Docs export, version compare and restore, live cursors, @mentions |
 | Motion | Adding and ordering scenes, a draggable timeline, keyframes, magic move |
 
-Fast AI edits one artboard or passage at a time; work that spans several files goes to Claude Code, which edits them directly.
+Claude Code edits the files directly and can work across several at once.
