@@ -2,6 +2,7 @@
 // the e2e-suite mapping and the budget. Run by `pnpm test`; the map's own validity is check-impact.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { globToRegExp, formatPlan, readManifest, readMap, resolvePlan } from './verify-lib.mjs';
@@ -89,6 +90,17 @@ test('the Markdown plan names the suites, the budget and the baseline', () => {
   const text = formatPlan(planFor(['apps/editor/src/components/RequestBar.tsx']), { markdown: true });
   assert.match(text, /### Verification plan/);
   assert.match(text, /attach/);
+  assert.match(text, /\*\*Why:\*\*/);
   assert.match(text, /Budget/);
   assert.match(text, /Baseline/);
+});
+
+test('a Markdown plan for CI keeps the annotation out of the job summary', () => {
+  const result = spawnSync(process.execPath, [
+    'scripts/verify.mjs', '--files', 'apps/editor/src/components/slides/SlidesApp.tsx', '--plan', '--markdown',
+  ], { cwd: ROOT, env: { ...process.env, GITHUB_ACTIONS: 'true' }, encoding: 'utf8' });
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /over budget \(warning only\)/);
+  assert.doesNotMatch(result.stdout, /::warning/);
+  assert.match(result.stderr, /over budget/);
 });
