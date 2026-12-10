@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Validate e2e/impact.json in `pnpm test`: every named suite exists, every suite has a home
 // (a rule or a nightly-only reason), every glob matches a tracked file, and the map is well formed.
-// A stale map fails here instead of silently skipping a check. See .design/verification-baseline.md.
+// A stale map fails here instead of silently skipping a check. Also pin a renamed selector so a suite
+// cannot keep waiting on the old one. See .design/verification-baseline.md.
 import { readManifest, readMap, globToRegExp, trackedFiles } from './verify-lib.mjs';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -62,10 +64,32 @@ for (const suite of nightly.keys()) {
   if (named.has(suite)) problems.push(`suite "${suite}" is nightlyOnly but also named by a rule`);
 }
 
+// A suite waiting on a selector the editor renamed fails only when it runs (Playwright just times out),
+// so pin the renames here: the old form must be gone from every suite, and the new one must be in the
+// suite named and in the editor source it speaks to. Keep this list short; it is a regression guard.
+const RENAMED_SELECTORS = [
+  {
+    from: '.layers .empty',
+    to: '.layers-empty',
+    suite: 'e2e/delete.py',
+    source: 'apps/editor/src/components/panel/layers/containers.tsx',
+    why: 'the canvas layer tree draws its empty state through the shared EmptyState',
+  },
+];
+const suiteSources = new Map(
+  tracked.filter((file) => /^e2e\/[a-z0-9_]+\.py$/.test(file)).map((file) => [file, readFileSync(join(ROOT, file), 'utf8')]),
+);
+for (const { from, to, suite, source, why } of RENAMED_SELECTORS) {
+  for (const [file, text] of suiteSources) if (text.includes(from)) problems.push(`${file}: waits on "${from}", renamed to "${to}" (${why})`);
+  if (!suiteSources.get(suite)?.includes(to)) problems.push(`${suite}: no "${to}" (${why})`);
+  // the source names the class, not the selector: drop the leading dot when looking for it
+  if (!readFileSync(join(ROOT, source), 'utf8').includes(to.replace(/^\./, ''))) problems.push(`${source}: no "${to}"; update the renamed-selector guard (${why})`);
+}
+
 if (problems.length) {
-  console.error(`impact map (e2e/impact.json):\n  ${problems.join('\n  ')}`);
+  console.error(`e2e static checks (impact map, selectors):\n  ${problems.join('\n  ')}`);
   process.exit(1);
 }
 const rules = map.rules.length;
 const covered = named.size;
-console.log(`impact map: ${rules} rules, ${covered} suites named, ${nightly.size} nightly-only; ${manifest.suites.size} suites covered`);
+console.log(`impact map: ${rules} rules, ${covered} suites named, ${nightly.size} nightly-only; ${manifest.suites.size} suites covered; ${RENAMED_SELECTORS.length} renamed selector pinned`);

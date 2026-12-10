@@ -194,7 +194,7 @@
 
 | 内容 | 现在 | 归宿 | 优先级 | 成本 |
 |---|---|---|---|---|
-| impact map 的合法性与新鲜度（套件存在、无死 glob、每个套件有归宿） | 无 | `scripts/check-impact.mjs`，接进 `pnpm test` | P0 | S |
+| impact map 的合法性与新鲜度（套件存在、无死 glob、每个套件有归宿；已重命名的选择器不再被等待） | 无 | `scripts/check-impact.mjs`，接进 `pnpm test` | P0 | S |
 | 改动 → 套件（本地与 CI 同一入口） | 人/AI 临场判断 | `e2e/impact.json` + `scripts/verify.mjs` + `pnpm verify` | P0 | M |
 | PR 的 e2e 集合从 diff 推导 | 固定 smoke | `.github/workflows/e2e.yml` 调 `verify --list-suites`，带预算 | P0 | S（依赖上两项） |
 | 截图基线债务清单 | 无 | `pnpm verify baseline-debt` | P1 | S |
@@ -223,7 +223,7 @@
 
 - `e2e/impact.json`：44 条规则覆盖 68 个套件，`baseline`、`delegate`、`perf` 三个只在夜间跑并写明原因；兜底跑完整 smoke。
 - `scripts/verify.mjs` + `scripts/verify-lib.mjs`：`--changed`（默认）、`--dry-run`/`--plan`、`--json`、`--list-suites`、`--markdown`、`--all`、`--suites`/显式套件名、`--base`、`--files`、`--no-core`、`--no-e2e`；打印每个文件的规则、每个套件的原因、兜底和预算。
-- `scripts/check-impact.mjs` 接进 `pnpm test`；`scripts/verify.test.mjs` 覆盖 RequestBar → attach/chat_panel、图层树 → delete/layers、文档 → docs、未知路径 → smoke、e2e 套件文件、显式列表和预算。
+- `scripts/check-impact.mjs` 接进 `pnpm test`，并钉住已重命名的选择器（旧选择器不得出现在套件里，新选择器要在套件和编辑器源码里都在）；`scripts/verify.test.mjs` 覆盖 RequestBar → attach/chat_panel、图层树 → delete/layers、文档 → docs、未知路径 → smoke、e2e 套件文件、显式列表和预算。
 - 文档：`docs/{en,zh}/development.md` 增加 `pnpm verify` 一段；`.design/harness.md` 更新；`CLAUDE.md` 的 Build and test 段加一行。
 - 验收（本地）：改 `RequestBar` 的计划里出现 `attach`；改图层树的计划里出现 `delete`；改文档出现 `docs`；未知路径落到 smoke 并标 `FALLBACK`；死 glob 让 `pnpm test` 失败。
 
