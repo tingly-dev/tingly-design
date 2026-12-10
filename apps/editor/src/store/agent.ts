@@ -70,6 +70,8 @@ export interface AgentState {
   turns: Turn[];
   /** the conversation pane's button wears this while the person is on another pane: a result arrived, or a run failed */
   chatNote: 'new' | 'failed' | null;
+  /** a turn the conversation column should scroll to, set when the bottom feed hands a record over; cleared once it is shown */
+  chatFocus: string | null;
   /** the project's Claude Code conversation, kept by the server: the next request continues it */
   conversation: Conversation | null;
   /** the next Claude Code request starts a fresh session even though one could be continued */
@@ -92,13 +94,14 @@ export const agentInitial = (): AgentState => ({
   historyOpen: false,
   turns: [],
   chatNote: null,
+  chatFocus: null,
   freshNext: false,
   changes: [],
   followUp: null,
 });
 
 /** What a newly opened project starts from: the conversation of the last one is gone (the bar's own look is kept). */
-export const agentReset = (): Partial<AgentState> => ({ delegates: [], conversation: null, lastRun: null, runHidden: false, turns: [], draft: '', chatNote: null, historyOpen: false, freshNext: false, changes: [], followUp: null });
+export const agentReset = (): Partial<AgentState> => ({ delegates: [], conversation: null, lastRun: null, runHidden: false, turns: [], draft: '', chatNote: null, chatFocus: null, historyOpen: false, freshNext: false, changes: [], followUp: null });
 
 /** Add a turn to the stored ones, or replace the one with its id. */
 function upsertTurn(list: Turn[], turn: Turn): Turn[] {

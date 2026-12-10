@@ -67,6 +67,18 @@ TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行
 - 停靠 / 移回（#668）、折叠药丸、运行卡片、历史列表、底部条拖高（`BandResizer`）保持原样。
 - 没有 `claude` 命令时发送禁用，占位符说明原因，工具行给出“去设置”。
 
+### 运行卡片：紧凑摘要 + 单行记录
+
+底部栏上浮的运行卡片只回答“它做了什么、做到哪儿了”，不再原地展开：
+
+- **摘要一行**：状态图标 + 状态词（`Claude Code 正在处理 / 完成 / 没能完成 / 已停止`）+ 合计 + 用时；请求本身只放进这一行的 `title`，没有回显气泡。合计直接复用 TB transcript 的 `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`，i18n 的 `prompt.run.summary.*`）：`读了 2 个文件，搜索 1 次，改了 1 个文件`；还没有步骤时写“读请求、准备动手…”。
+- **逐条记录**：工具调用用 TB 的 `ToolRow`（一行、图标 + 动词 + 目标）；Claude 说的话和运行中插入的消息各占一行（插入的四种状态、未送达的“放回输入框”保留）；超出省略。列表约三行高、内部滚动；新记录跟到底，人往上滚就暂停跟随并出现“回到最新”。
+- **不显示**：请求回显、流式 / 最终回答的 Markdown、文件名片、可展开的步骤。这些在对话列里，点开就有。
+- **展开**：点摘要、任意一条记录、或“在对话中查看”按钮，打开左侧对话栏（`chatOpen`）并把记录滚到这一轮（最新一轮滚到末尾，看回答）；窗口太窄放不下时用 toast 说明原因（`common.pane.chatNarrow`），不打开。历史列表的每一行也一样：打开对话栏定位，不在栏下就地展开。
+- **失败与停止**：卡片留一行可读的原因（`d.result` 的第一行，或“已停止…”），用 TB 的 `Notice` 但只显示一行；完整内容在对话栏。撤销整次运行、放回输入框、收起在摘要行右侧，以 `ib sm` 图标按钮出现（无障碍名不变）。
+- 手写的 jQuery 运行卡片不在此列：它本来就在“代码”面板里逐行给语句，没有对话记录可展开。
+- 点运行卡片不夺走输入框的焦点：否则 Enter 提示消失、卡片在 mousedown 与 mouseup 之间移动，点击会被吞掉（`useBarKeys` 对 `.runfeed` / `.run-history` 不 blur，卡片自身阻止 mousedown 的默认聚焦）。
+
 ## 5. 与 Tingly Box 的取舍
 
 **照搬**：Paper 的圆角 / 内边距 / 边框 / 焦点环 / 阴影、30px 圆形按钮、发送与停止配色、
@@ -79,20 +91,19 @@ TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行
 **不采用**：斜杠命令 / `+` 技能菜单、发送方式下拉、ghost suggestion、Up/Down 历史、`/btw`、
 模型 / effort 选择器——与本产品请求模型或当前阶段不符（skills 不在本次范围）。
 
-**仍不同**：设备/模型列（TB 的 `modelSlot` / 行下 picker）不存在；运行中的 RunFeed 仍是编辑器组件；
+**仍不同**：设备/模型列（TB 的 `modelSlot` / 行下 picker）不存在；运行卡片是编辑器自有的一层（它要浮在栏上、折叠成一行），但卡片里的记录行、合计和回答复用 TB transcript 的 `ToolRow` / `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`）；
 头部工具按钮用编辑器自己的 `.ib`（24px），不是 TB 的 MUI 图标按钮。
 
 ## 6. 验收
 
 - `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`、`pnpm build` 通过。
-- e2e（本分支最终构建）：`chat_panel` 89、`chat_interject` 24、`attach` 29、`follow_up` 15、
-  `side_resize` 85、`run_feed` 42、`folder_groups` 67、`chat_copy` 28，8/8 套件全过。
+- e2e（本分支最终构建）：`chat_panel` 91、`chat_interject` 25、`attach` 29、`follow_up` 15、
+  `side_resize` 85、`run_feed` 54、`folder_groups` 67、`chat_copy` 33，8/8 套件全过。
+  `run_feed` 覆盖摘要合计、单行记录、上滚暂停 / 回到最新、点记录 / 摘要打开对话栏并定位；
+  `chat_panel` 的历史行同样定位；`chat_copy` 的复制改在对话栏里做。
   class 与角色名（`.prompt`、`.dsask`、`.chat-composer`、`.send`、`.send.stop`、`.attach`、
-  `.attach-chip`、`.body [role=separator]`）仍是契约，选择器不依赖层级。
-- 截图（PR 与线程回复）：宽卡 idle / 输入 / 长文本 / 运行中、附件、340px 对话列、
-  ≤560px 窗口、明暗 × 中英；与 TB 实机截图并排核对（`compare-tb-vs-editor.png`）。
-  与 TB 仍不同的只有产品自有部分：头行（目标 + 停靠 / 历史 / 折叠）、设置行留在卡片内、
-  720px 宽度、回形针而非 `+`（本产品没有斜杠命令）。不录可视化基线。
+  `.attach-chip`、`.body [role=separator]`、`.runfeed`、`.run-open`、`.run-jump`）仍是契约，选择器不依赖层级。
+- 截图（PR 与线程回复）：idle / 运行中多记录 / 上滚暂停 / 点开对话栏，只 light；English 另出一张核对新增文案。
 
 UI 画布 `projects/tingly-design-ui-canvas/Composer.dc.html` 在同一 PR 里按本方案重画。
 

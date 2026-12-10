@@ -105,7 +105,7 @@
 | [review-remarks.md](./review-remarks.md) | 批阅：在页面上给元素写批注（针脚 + 面板），写完一次交给 Claude Code；面板就是模式、批注怎么跟着元素走、为什么不是便签也不是评论 | 已实施（画布、幻灯片、动效）；§6 是没做的 |
 | [prototype-links.md](./prototype-links.md) | 原型连线：元素在放映 / 播放时跳到另一页或网址——一个 `data-goto` 属性（兼容 `<a href>`）、右栏“链接到”、编辑态链接标记、放映点击跳转与返回栈、URL 安全、HTML 导出 | 已实施（画布、幻灯片）；跨项目、条件 / 动画连线、PPTX 超链接是没做的 |
 | [live-pointers.md](./live-pointers.md) | 实时编辑指针：谁在改、改到哪里（每个参与者一个带颜色和名字的鼠标光标，从改动推出位置或先声明，不动就淡出）；为什么不做跟随和 CRDT、为什么放在 core | 已实施（画布、幻灯片、动效、文档）；§7 是没做的 |
-| [agent-feedback.md](./agent-feedback.md) | 请求栏和 agent 执行反馈：请求回显、步骤、计时、停止、改了什么、撤销整次运行 | 已实施；§7 是没做的 |
+| [agent-feedback.md](./agent-feedback.md) | 请求栏和 agent 执行反馈：底部紧凑摘要 + 单行记录、计时、停止、失败一行原因、撤销整次运行；详情在对话栏 | 已实施；§8 是没做的 |
 | [progressive-edit.md](./progressive-edit.md) | AI 编辑的渐进上屏：输入侧本来逐笔，渲染侧沙箱增量调和（类按脚本缓存、兄弟按开标签记名）、看板页面帧和设计系统预览双帧交接、委托提示的分笔落盘，以及仍整块刷新的地方和原因 | 已实施；§6 是没做的 |
 | [chat-panel.md](./chat-panel.md) | 对话面板：对话是最左边的一条独立栏，类型自己的列表整体右移，右侧属性 / 批注 / 数据来源照旧并可与对话同屏；栏里是一份能回头读的对话记录（每轮的请求、步骤、回答、改动），存在服务端，命令行和 MCP 的请求也在里面；窄窗口禁用而不是自动换；草稿跨开合 | 已实施；§7 是没做的 |
 | [chat-transcript.md](./chat-transcript.md) | 对话记录的呈现：一轮怎么读（右对齐气泡、全宽 Markdown、折叠的运行摘要、工具行、时间分隔与悬停的时间 / 复制）、运行中与失败 / 停止 / 撤销状态、空态与回到最新；尺寸颜色取自 MUI 主题的明暗两套；底部运行卡片与对话栏共用同一组块；从 Tingly Box 的 transcript 移植 | 已实施（对话栏与底部卡片共用；没做的见 §8） |
@@ -115,7 +115,7 @@
 | [side-columns.md](./side-columns.md) | 边栏的宽度：对话栏、检查器、缩略图列、标签页、批注、导航、数据来源，每一列都能拖动边来调整宽度、方向键微调、双击恢复，各列分别记在本机 | 已实施；§5 是没做的；§6 底部条的固定高度与拖动（动效元素行） |
 | [agent-panel.md](./agent-panel.md) | 请求栏的位置：底部（默认，卡片平时一行）或最左边的对话栏、请求历史、"新对话 / 接着"标记、项目的 Claude Code 对话由服务端保存 | 已实施；§5 是没做的 |
 | [design-ui.md](./design-ui.md) | 编辑器的 UI 层：CSS token 为运行时真相，MUI 主题由同一份 token 映射；共存规则、token → MUI 映射表、体积、侧栏外壳原语、迁移顺序与明确不做 | 主题、请求栏、右侧栏页签与已迁移的侧栏（Review / 看板 Sources·Code / 文档评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器标题 / 画布图层树与文件列表 / 检查器分区标题 / 设计系统左导航）已实施；其余侧栏与对话框按需迁移 |
-| [composer.md](./composer.md) | 请求栏的外形与交互：MUI 卡，头（目标 / 停靠 / 历史 / 折叠）、一条书写线（回形针 · 输入 · chips · 停止 / 发送）、窄列换行；移植 Tingly Box 的 composer，保留编辑器业务与文案 | 已实施（#668 停靠一并完成） |
+| [composer.md](./composer.md) | 请求栏的外形与交互：MUI 卡，头（目标 / 停靠 / 历史 / 折叠）、一条书写线（回形针 · 输入 · chips · 停止 / 发送）、窄列换行；底部运行卡片是紧凑摘要 + 单行记录，点开在对话栏定位；移植 Tingly Box 的 composer 与 transcript 行，保留编辑器业务与文案 | 已实施（#668 停靠一并完成） |
 | [ai-settings.md](./ai-settings.md) | AI 模型设置：Claude Code（本地登录 / Tingly Box / 自定义地址）和 ImageGen 两张卡，各带自己的连接；令牌可在保存时取用另一张卡的；环境变量 > 已保存 > 默认；Tingly Box 为推荐；旧的共用连接文件读成这些卡 | 已实施；§6 是没做的 |
 | [claude-locate.md](./claude-locate.md) | `claude` 命令的定位与启动：显式配置 → PATH + `PATHEXT` → 常见安装目录；Windows 的 `.cmd` / `.ps1` 启动、`cmd.exe` 转义、prompt 走 stdin、系统提示走临时文件；失效回退但不覆盖保存值；设置页检测 / 测试 / 可操作提示；Windows 实机验证清单 | 已实施；Windows 实机 e2e 是没做的 |
 | [claude-endpoint.md](./claude-endpoint.md) | Claude Code 的 endpoint：显式保存（配置的 `ai` 分区）> 宿主是 Tingly Box 时默认走 `<box>/tingly/claude_code` > 其他宿主网关 > 直连 Anthropic / 本地登录；对话框显示来源、可测试、可恢复默认；只收 http(s)，令牌不外泄 | 已实施；§6 是没做的 |

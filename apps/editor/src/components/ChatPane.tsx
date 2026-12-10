@@ -40,11 +40,26 @@ export function ChatPane() {
   const pane = useStore((s) => s.pane);
   const { setComposer, bridge } = useChat();
   const note = useStore((s) => s.chatNote);
+  const focus = useStore((s) => s.chatFocus);
+  const body = useRef<HTMLDivElement>(null);
 
   // looking at the conversation reads what it had to say
   useEffect(() => {
     if (note) useStore.setState({ chatNote: null });
   }, [note]);
+
+  // the bottom feed (or a history row) handed a turn over: scroll the record to it; the newest turn is read at its end
+  useEffect(() => {
+    if (!focus || !body.current) return;
+    const turns = Array.from(body.current.querySelectorAll<HTMLElement>('.turn'));
+    const target = turns.find((el) => el.dataset.turn === focus);
+    if (target) {
+      const feed = body.current.querySelector<HTMLElement>('.chat-feed');
+      if (target === turns[turns.length - 1] && feed) feed.scrollTop = feed.scrollHeight;
+      else target.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }
+    useStore.setState({ chatFocus: null });
+  }, [focus]);
 
   const onOpen = useCallback((f: string) => bridge.current.onOpen?.(f), [bridge]);
   const onReuse = useCallback((p: string) => bridge.current.onReuse?.(p), [bridge]);
@@ -61,7 +76,7 @@ export function ChatPane() {
           <Close />
         </button>
       </header>
-      <div className="chat-body">
+      <div className="chat-body" ref={body}>
         <Transcript onOpen={onOpen} onReuse={onReuse} />
       </div>
       <div className="chat-composer-slot" ref={setComposer} />

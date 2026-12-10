@@ -94,6 +94,11 @@ export default {
       join: ', ',
     },
   },
+  /** the compact run feed above the request bar: single-line records that open the conversation for detail (the totals reuse prompt.run.summary) */
+  feed: {
+    records: 'What the run did',
+    expand: 'Open in the conversation',
+  },
   placeholder: {
     canvas: {
       claude: 'Hand to Claude Code: good for scripts, data, changes across artboards or new artboards',

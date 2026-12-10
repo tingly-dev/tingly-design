@@ -275,7 +275,7 @@ export interface RunSummary {
   durationMs?: number;
 }
 
-function summarizeSteps(steps: AgentStep[], at: number[] = []): RunSummary {
+export function summarizeSteps(steps: AgentStep[], at: number[] = []): RunSummary {
   const sum: RunSummary = { read: 0, searched: 0, commands: 0, edited: 0, other: 0 };
   const edited = new Set<string>();
   for (const [i, s] of steps.entries()) {
@@ -296,7 +296,7 @@ function summarizeSteps(steps: AgentStep[], at: number[] = []): RunSummary {
 /** A run folds into one line once it has this many calls (Tingly Box's `FOLD_MIN_CALLS`). */
 const FOLD_MIN_CALLS = 2;
 
-function summaryText(t: TFunction, sum: RunSummary): string {
+export function summaryText(t: TFunction, sum: RunSummary): string {
   const parts = [
     sum.read > 0 && t('prompt.run.summary.read', { count: sum.read }),
     sum.searched > 0 && t('prompt.run.summary.searched', { count: sum.searched }),

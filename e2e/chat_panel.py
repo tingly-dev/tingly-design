@@ -87,20 +87,30 @@ async def main():
             await bar.locator('textarea').fill('把标题改短')
             await bar.locator('textarea').press('Enter')
             await expect(pg.locator('.runfeed')).to_contain_text('Claude Code 完成', timeout=15000)
-            check('the bottom bar shows the answer while the cursor is in the box', '改好了标题。' in await pg.locator('.runfeed').inner_text())
+            card = pg.locator('.runfeed')
+            check('the bottom card shows totals, not the answer body', '读了' in await card.locator('.run-summary').inner_text() and '改好了标题。' not in await card.inner_text())
+            h0 = await card.evaluate('e => e.getBoundingClientRect().height')
             await pg.mouse.click(400, 300)
             await pg.mouse.move(400, 300)
-            await pg.wait_for_function("!document.querySelector('.runfeed .run-say') || getComputedStyle(document.querySelector('.runfeed .run-say')).display === 'none' || !document.querySelector('.runfeed .run-say').offsetParent", timeout=3000)
-            check('a click on the work folds the card to its one line', 'Claude Code 完成' in await pg.locator('.runfeed .run-head').inner_text() and await pg.locator('.runfeed').evaluate('e => e.getBoundingClientRect().height') < 70)
-            await pg.locator('.runfeed .run-head').get_by_role('button', name='撤销这次改动').click() if await pg.locator('.runfeed .run-head').get_by_role('button', name='撤销这次改动').count() else None
+            await pg.wait_for_timeout(400)
+            check('a click on the work leaves the compact card as it is, records and all', abs(await card.evaluate('e => e.getBoundingClientRect().height') - h0) < 2 and await card.locator('.run-steps.records li').count() >= 1)
+            # the detail is one click away, in the conversation column
+            await card.locator('.run-open').click()
+            await expect(pane).to_have_count(1)
+            check('the summary opens the conversation at this turn, where the answer is', '把标题改短' in await pane.locator('.turn').last.inner_text() and '改好了标题。' in await pane.locator('.turn').last.inner_text())
+            await pane.get_by_role('button', name='关闭对话').click()
+            await expect(pane).to_have_count(0)
 
-            # the history above the bottom bar reads the same record: a row opens to the answer
+            # the history above the bottom bar reads the same record: a row opens that turn in the conversation
             await bar.get_by_role('button', name='之前的请求').click()
             row = pg.locator('.run-history .hist').first
             check('the history lists the request', '把标题改短' in await row.inner_text())
-            await row.locator('.hist-prompt').click()
-            check('a history row opens to the answer and the files', '改好了标题。' in await row.inner_text() and await row.locator('.file-chip').count() >= 1)
-            await bar.get_by_role('button', name='之前的请求').click()
+            await row.locator('.hist-open').click()
+            await expect(pane).to_have_count(1)
+            check('a history row opens that turn in the conversation, with its answer', '把标题改短' in await pane.locator('.turn').last.inner_text() and '改好了标题。' in await pane.locator('.turn').last.inner_text())
+            check('and does not expand in place under the bar', await pg.locator('.run-history').count() == 0)
+            await pane.get_by_role('button', name='关闭对话').click()
+            await expect(pane).to_have_count(0)
 
             # a draft typed at the bottom follows the bar into the pane and back
             await pg.locator('.prompt:not(.chat-composer) textarea').fill('写到一半的话')

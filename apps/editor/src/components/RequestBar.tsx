@@ -263,7 +263,7 @@ export function RequestBar({
         if (e.button === 0 && (e.target as HTMLElement).closest('button')) e.preventDefault();
       }}
     >
-      {!inPane && (historyOpen ? <HistoryList onReuse={reuse} onOpen={onOpen} /> : <RunFeed onReuse={reuse} onOpen={onOpen} />)}
+      {!inPane && (historyOpen ? <HistoryList onReuse={reuse} /> : <RunFeed onReuse={reuse} />)}
       <FollowUp onEdit={reuse} />
       <Paper
         variant="outlined"

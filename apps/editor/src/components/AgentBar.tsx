@@ -1,10 +1,10 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Turn } from '@dc/core';
 import { setBarCollapsed, useStore } from '../store';
 import { useTurns } from '../turns';
 import { useChat } from './ChatPane';
-import { TurnBody } from './Transcript';
+import { useOpenInChat } from './RunFeed';
 import { IconButton } from './ui/IconButton';
 import { Chip, StaticChip } from './ui/Chip';
 import { Chevron, Done, Failed, History as HistoryIcon, Reuse, Sparkle, Spinner } from './icons';
@@ -147,8 +147,8 @@ function time(at: number): string {
   return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-/** The requests of this project, newest first, from the same record as the conversation pane; a row opens to the steps, the answer and the files. */
-export function HistoryList({ onReuse, onOpen }: { onReuse?: (prompt: string) => void; onOpen?: (file: string) => void }) {
+/** The requests of this project, newest first, from the same record as the conversation pane; a row opens that turn in the conversation. */
+export function HistoryList({ onReuse }: { onReuse?: (prompt: string) => void }) {
   const { t } = useTranslation();
   const turns = useTurns();
   const list = [...turns].reverse();
@@ -164,8 +164,8 @@ export function HistoryList({ onReuse, onOpen }: { onReuse?: (prompt: string) =>
         <p className="hint">{t('prompt.history.empty')}</p>
       ) : (
         <ol>
-          {list.map((r, i) => (
-            <HistoryRow key={r.id} r={r} latest={i === 0} onReuse={onReuse} onOpen={onOpen} />
+          {list.map((r) => (
+            <HistoryRow key={r.id} r={r} onReuse={onReuse} />
           ))}
         </ol>
       )}
@@ -173,26 +173,25 @@ export function HistoryList({ onReuse, onOpen }: { onReuse?: (prompt: string) =>
   );
 }
 
-function HistoryRow({ r, latest, onReuse, onOpen }: { r: Turn; latest: boolean; onReuse?: (prompt: string) => void; onOpen?: (file: string) => void }) {
+function HistoryRow({ r, onReuse }: { r: Turn; onReuse?: (prompt: string) => void }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const openAt = useOpenInChat();
   return (
-    <li className={`hist ${r.state}${open ? ' open' : ''}`}>
-      <span className="hist-state" title={t(`prompt.history.${r.state}`)}>
-        {r.state === 'running' ? <Spinner size={14} /> : r.state === 'done' ? <Done /> : <Failed />}
-      </span>
-      <span className="hist-body">
-        <button className="hist-prompt" title={r.prompt} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {r.prompt}
-        </button>
-        <span className="hist-meta">
-          {time(r.startedAt)} · {t(`prompt.history.${r.agent}`)}
-          {` · ${r.continued ? t('prompt.history.continued') : t('prompt.history.new')}`}
-          {r.source !== 'editor' && ` · ${r.source === 'cli' ? t('prompt.chat.fromCli') : t('prompt.chat.fromMcp')}`}
+    <li className={`hist ${r.state}`}>
+      <button className="hist-open" title={r.prompt} onClick={() => openAt(r.id)}>
+        <span className="hist-state" title={t(`prompt.history.${r.state}`)}>
+          {r.state === 'running' ? <Spinner size={14} /> : r.state === 'done' ? <Done /> : <Failed />}
         </span>
-        {open && <TurnBody turn={r} latest={latest} onOpen={onOpen} onReuse={onReuse} />}
-      </span>
-      {onReuse && !open && (
+        <span className="hist-body">
+          <span className="hist-prompt">{r.prompt}</span>
+          <span className="hist-meta">
+            {time(r.startedAt)} · {t(`prompt.history.${r.agent}`)}
+            {` · ${r.continued ? t('prompt.history.continued') : t('prompt.history.new')}`}
+            {r.source !== 'editor' && ` · ${r.source === 'cli' ? t('prompt.chat.fromCli') : t('prompt.chat.fromMcp')}`}
+          </span>
+        </span>
+      </button>
+      {onReuse && (
         <IconButton size="sm" label={t('prompt.history.reuse')} onClick={() => onReuse(r.prompt)}>
           <Reuse />
         </IconButton>
