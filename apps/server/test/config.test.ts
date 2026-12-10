@@ -63,6 +63,37 @@ describe('a first start', () => {
   });
 });
 
+describe('without a config file', () => {
+  it('uses the launch environment as the defaults', async () => {
+    const dir = await temp();
+    process.env.PORT = '0';
+    process.env.DC_HOST = '0.0.0.0';
+    process.env.DC_BASE_PATH = '/design';
+    process.env.DC_EXIT_WITH_STDIN = '1';
+    const { config, warnings } = loadConfig(join(dir, 'missing.json'), join(dir, 'ai.json'));
+    expect(config.server).toMatchObject({ port: 0, host: '0.0.0.0', basePath: '/design', exitWithStdin: true });
+    expect(warnings).toEqual([]);
+  });
+
+  it('falls back to the built-in defaults when the environment sets nothing', async () => {
+    const dir = await temp();
+    for (const k of ['PORT', 'DC_HOST', 'DC_BASE_PATH', 'DC_EXIT_WITH_STDIN']) delete process.env[k];
+    const { config } = loadConfig(join(dir, 'missing.json'), join(dir, 'ai.json'));
+    expect(config.server).toMatchObject({ host: '127.0.0.1', basePath: '', exitWithStdin: false });
+    expect(config.server.port).toBeUndefined();
+  });
+
+  it('applies the launch environment to an unreadable file too', async () => {
+    const dir = await temp();
+    const file = join(dir, 'config.json');
+    await writeFile(file, '{ not json');
+    process.env.PORT = '4100';
+    const { config, warnings } = loadConfig(file, join(dir, 'ai.json'));
+    expect(config.server.port).toBe(4100);
+    expect(warnings[0]).toContain('config.unreadable');
+  });
+});
+
 describe('the file', () => {
   it('reads every section and keeps the dialog-only default model', () => {
     const { config } = normalizeConfig({

@@ -126,13 +126,32 @@ function aiOf(raw: unknown, warnings: string[], legacy: boolean): ConfigAi {
   return ai;
 }
 
+/**
+ * The server section: the launch-contract environment wins over the file, which wins over
+ * the built-in default. Used both for a file that was read and for a start with no file.
+ */
+function serverOf(file: Record<string, unknown>): Config['server'] {
+  return {
+    links: bool(file.links) ?? true,
+    frameAncestors: frameAncestorsOf(file.frameAncestors),
+    port: portOf(file.port),
+    host: process.env.DC_HOST?.trim() || text(file.host) || '127.0.0.1',
+    basePath: basePathOf(file.basePath),
+    exitWithStdin: exitWithStdinOf(file.exitWithStdin),
+  };
+}
+
+/** No file to read: the defaults, with the launch-contract environment applied. */
+function envDefaults(): Config {
+  return { ...newFile(), server: serverOf({}) };
+}
+
 /** Read any shape into the typed config; the environment wins for the launch-contract fields. */
 export function normalizeConfig(raw: unknown, warnings: string[] = []): { config: Config; legacy: boolean } {
   const o = isObject(raw) ? raw : {};
   const legacy = !('version' in o) && !['editor', 'server', 'log', 'tools', 'versions', 'ai'].some((k) => k in o);
   if (legacy) warnings.push('config.legacy: read a flat ai.json as the ai section; it is rewritten on the next start');
   const editor = isObject(o.editor) ? o.editor : {};
-  const server = isObject(o.server) ? o.server : {};
   const log = isObject(o.log) ? o.log : {};
   const tools = isObject(o.tools) ? o.tools : {};
   const versions = isObject(o.versions) ? o.versions : {};
@@ -142,14 +161,7 @@ export function normalizeConfig(raw: unknown, warnings: string[] = []): { config
   const config: Config = {
     version: 1,
     editor: { theme: editor.theme, lang: langOf(editor.lang) },
-    server: {
-      links: bool(server.links) ?? true,
-      frameAncestors: frameAncestorsOf(server.frameAncestors),
-      port: portOf(server.port),
-      host: process.env.DC_HOST?.trim() || text(server.host) || '127.0.0.1',
-      basePath: basePathOf(server.basePath),
-      exitWithStdin: exitWithStdinOf(server.exitWithStdin),
-    },
+    server: serverOf(isObject(o.server) ? o.server : {}),
     log: {
       level: level && LEVELS.includes(level) ? level : undefined,
       format: format && FORMATS.includes(format) ? format : undefined,
@@ -188,7 +200,7 @@ export function loadConfig(file: string = CONFIG_FILE, legacyFile: string = LEGA
     const { raw, error } = readJson(file);
     if (error) {
       warnings.push(`config.unreadable: ${file}: ${error}`);
-      return { config: newFile(), warnings, legacy: false };
+      return { config: envDefaults(), warnings, legacy: false };
     }
     return { ...normalizeConfig(raw, warnings), warnings };
   }
@@ -200,7 +212,7 @@ export function loadConfig(file: string = CONFIG_FILE, legacyFile: string = LEGA
     }
     warnings.push(`config.unreadable: ${legacyFile}: ${error}`);
   }
-  return { config: newFile(), warnings, legacy: false };
+  return { config: envDefaults(), warnings, legacy: false };
 }
 
 /** Write the whole file atomically, owner-only (it can hold keys). */
