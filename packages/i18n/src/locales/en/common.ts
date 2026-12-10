@@ -88,8 +88,6 @@ export default {
     chatNarrow: 'Make the window wider, or close the right panel, to keep the conversation beside the work.',
     inspector: 'Properties panel',
     inspectorHint: 'Properties panel (⌘\\)',
-    files: 'Files',
-    filesHint: 'Files of the project folder',
   },
   item: {
     cannotUndo: 'This cannot be undone.',

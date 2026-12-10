@@ -91,8 +91,6 @@ export default {
     chatNarrow: '窗口再宽一点，或关掉右侧面板，才能把对话放在作品旁边。',
     inspector: '属性面板',
     inspectorHint: '属性面板（⌘\\）',
-    files: '文件',
-    filesHint: '项目文件夹里的文件',
   },
   item: {
     cannotUndo: '删除后无法撤销。',

@@ -28,7 +28,6 @@ const EXPORT_ITEM: Record<string, string[]> = {
 /** The words for a right pane, from the same keys the top bar uses. */
 const PANE_KEY = {
   inspector: 'common.pane.inspector',
-  files: 'common.pane.files',
   review: 'review.pane.label',
   sources: 'dash.sources.label',
   code: 'dash.bar.code',
