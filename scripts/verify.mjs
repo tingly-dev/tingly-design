@@ -134,7 +134,9 @@ console.log(formatPlan(plan, { markdown: opts.markdown }));
 if (plan.budget.over) {
   const message = `verify: over budget (~${plan.budget.seconds}s / ${plan.budget.maxSeconds}s, ${plan.budget.impactSuites} / ${plan.budget.maxImpactSuites} impact suites); this is a warning, not a failure`;
   console.error(`WARNING: ${message}`);
-  if (process.env.GITHUB_ACTIONS === 'true') console.log(`::warning title=verify::${message}`);
+  // --markdown is appended to $GITHUB_STEP_SUMMARY, where a workflow command would be plain text;
+  // the budget line in the plan already says it is over, so keep the summary clean.
+  if (process.env.GITHUB_ACTIONS === 'true' && !opts.markdown) console.log(`::warning title=verify::${message}`);
 }
 if (opts.dryRun) process.exit(0);
 

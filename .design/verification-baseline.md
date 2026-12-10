@@ -1,6 +1,6 @@
 # 验证基准：把一次改动接到它必须跑的检查上
 
-状态：阶段 1 与阶段 3 已实施（`e2e/impact.json`、`pnpm verify`、`pnpm test` 的 map 校验、只读 `baseline-debt`）；阶段 2 的 CI 接线已由 `script/check` 接上（PR 跑 smoke ∪ impact，计划写进作业摘要），PR 模板的 Verification 段仍待做。截图基线仍不自动录制。
+状态：阶段 1、2、3 已实施（`e2e/impact.json`、`pnpm verify`、`pnpm test` 的 map 校验、只读 `baseline-debt`；PR 的 e2e 作业经 `script/check` 跑 smoke ∪ impact，计划与预算写进作业摘要，PR 模板有 `## Verification` 段）。截图基线仍不自动录制。
 
 ## 1. 问题
 
@@ -231,7 +231,8 @@
 
 - `script/check/changed` 调 `pnpm verify --changed`（`--dry-run` 用 `--json` 展示计划），不重复解析 diff。
 - PR 作业跑 `smoke ∪ impact`，计划写进作业摘要；超预算只警告，不阻塞（`script/check/e2e --from-impact` 计划失败时退回 smoke）。
-- PR 模板的 `## Verification` 段仍未做；可选地由 CI 发一条摘要评论（需要 `pull-requests: write`，是权限变更，单独决定）。
+- PR 模板的 `## Verification` 段已加（命令、smoke 之外的套件、基线判断）；它只记录人的判断，不解析、不做硬门禁。
+- 可选地由 CI 发一条摘要评论需要 `pull-requests: write`，是权限变更，单独决定，目前没做。
 
 ### 阶段 3（baseline-debt，已实施）
 

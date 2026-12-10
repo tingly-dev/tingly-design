@@ -12,7 +12,7 @@
 
 **一个入口，按组起环境。** `e2e/run.py`（`pnpm e2e`）里有一张 `SUITES` 表，写每个套件属于哪一组；每组先起好它要的东西，组内逐个跑，跑完停掉。要更快就切片并行：`--shard I/N` 按各套件的大致耗时（`WEIGHTS`，最重的先放进当前最轻的一片）取其中一片，CI 里每片一台机器；本机 `--jobs N` 把整套切成 N 片同时跑。套件会原地改示例项目、再 `git checkout` 改回去，也各自占固定端口，所以同一份仓库里两个套件不能同时跑：本机的每片用自己的一份仓库副本，端口整体平移（`DC_E2E_OFFSET`，每片 100），`DC_URL` / `DC_API` 把地址交给套件。结果从套件打印的 `PASS` / `FAIL` / `WARN` 行读（只有 `WARN` 没有 `FAIL` 算 `warn`，报告但不失败；目前只有截图基线用它），不信退出码（很多套件失败时也退出 0），没有任何检查行或异常退出算 error，超时单独算。汇总写到 `e2e/out/report.md` 和 `report.json`，每个套件的输出在 `e2e/out/logs/`。
 
-**改动到检查的链接。** `e2e/impact.json` 按路径/区域列出一次改动要跑的套件和是否影响截图基线；`scripts/verify.mjs`（`pnpm verify`）从 diff 算出 smoke ∪ impact，打印每个套件为什么被选中、哪些路径落到兜底，以及预算（900 秒 / 8 个 impact 套件；超出只警告）。`--dry-run` / `--json` / `--list-suites` 给人和脚本用，`--all` 或显式套件名可以脱离 diff。`scripts/check-impact.mjs` 在 `pnpm test` 里校验表本身：套件名存在、每个套件有规则或 nightly-only 原因、glob 不落空；它还钉住已重命名的选择器（e2e 套件里不得再等旧选择器，新选择器要在套件和编辑器源码里都在），免得套件运行到超时才暴露。没有规则的路径退回完整 smoke 并打出来，缺口看得见。`pnpm verify baseline-debt` 只读：从 `e2e-baselines` 最新提交的说明里取录制来源，列出之后触及基线路径的提交并按区域汇总；它不录制。PR/CI 的接线等本地 CI 骨架（`script/check`）落地后复用同一入口；全量、分片、截图基线的节奏不变。设计见 [verification-baseline.md](./verification-baseline.md)。
+**改动到检查的链接。** `e2e/impact.json` 按路径/区域列出一次改动要跑的套件和是否影响截图基线；`scripts/verify.mjs`（`pnpm verify`）从 diff 算出 smoke ∪ impact，打印每个套件为什么被选中、哪些路径落到兜底，以及预算（900 秒 / 8 个 impact 套件；超出只警告）。`--dry-run` / `--json` / `--list-suites` 给人和脚本用，`--all` 或显式套件名可以脱离 diff。`scripts/check-impact.mjs` 在 `pnpm test` 里校验表本身：套件名存在、每个套件有规则或 nightly-only 原因、glob 不落空；它还钉住已重命名的选择器（e2e 套件里不得再等旧选择器，新选择器要在套件和编辑器源码里都在），免得套件运行到超时才暴露。没有规则的路径退回完整 smoke 并打出来，缺口看得见。`pnpm verify baseline-debt` 只读：从 `e2e-baselines` 最新提交的说明里取录制来源，列出之后触及基线路径的提交并按区域汇总；它不录制。PR/CI 已接线：`script/check/e2e --from-impact` 调 `pnpm verify --changed --json` 跑同一组套件，`script/check/changed --plan --markdown` 把计划写进作业摘要；全量、分片、截图基线的节奏不变。设计见 [verification-baseline.md](./verification-baseline.md)。
 
 - 套件会改示例项目再 `git checkout` 回去，所以 `projects/` 有未提交改动、或有一个只剩被忽略文件的文件夹（上一次留下的改动记录）时不开跑，`--force` 例外。不这样做，会悄悄丢掉人的改动，或者让"导入后取一个空闲的名字"这类检查拿到 `-3`。
 - 每组用临时的 `DC_CONFIG`，不读这台机器上的配置和模型设置。
@@ -25,7 +25,7 @@
 |---|---|---|
 | 巡检：每晚在 main 上，也可手动触发 | 全量 | 开一个 `e2e-patrol` 标签的 issue（已有就追加评论），转绿后自动关；不拦合并 |
 | 发布 tag：推 `vX.Y.Z` 时和 `release.yml` 同时开跑，互不等待 | 全量，跑的是 tag 指向的提交 | 往同一个 `e2e-patrol` issue 开或追加一条，写明是哪个 tag；转绿不关 issue（tag 不一定是 main 的最新提交）；**不拦发布** |
-| PR 冒烟：改了 `apps/`、`packages/`、`e2e/`、`projects/` 时 | `--smoke`：每种类型一个套件，加运行反馈 | PR 上一个红的检查 |
+| PR 冒烟：改了 `apps/`、`packages/`、`e2e/`、`projects/` 或 `script/` 时 | smoke ∪ impact：每种类型一个套件、运行反馈，加上 `pnpm verify --changed` 从 diff 推出的套件；计划和预算写进作业摘要，超预算只警告 | PR 上一个红的检查 |
 
 **e2e 不拦发布。** 发布原先先跑全量、红了就停，结果几次发布都被和这次发布无关的红（字体换行、截图基线）挡住，build 一步都没走到。发布必须过的只是 `release.yml` 的 build：tag 格式、`license`、单元测试、typecheck、`pnpm bundle`、像宿主那样启动一次 bundle、打包。e2e 管的是 main 的状况，夜巡已经每天在看；tag 上再跑一次全量，是为了让这一版对应的提交也有一份结果，红了就落在 e2e 红了本来就落的地方（巡检 issue 和运行页摘要）。考虑过只靠夜巡、tag 上不跑：省一次运行，但发出去的那个提交可能没有任何全量结果，所以不选。发布后才发现红，处理方式是修了再发下一个版本，不撤回已经发出的版本。
 
