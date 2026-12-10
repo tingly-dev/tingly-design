@@ -1,0 +1,259 @@
+# 编辑器平台化：可复用与嵌入的宿主契约
+
+状态：**方案，未实施**。现行契约仍是 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md) 的 protocol 1；本文定义目标契约（protocol 2）、HostAdapter 的边界和分阶段实施计划。确认后才动实现代码。
+
+相关说明：[tingly-box-integration.md](./tingly-box-integration.md)（宿主侧怎么接，TB 仓库未改）、[theming.md](../docs/en/theming.md)（主题值）、[architecture.md](../docs/en/architecture.md)（服务器与沙箱）。
+
+## 1. 现状盘点
+
+### 1.1 已经成立的部分
+
+- **独立打包**：`pnpm bundle` 产出 `dist/tingly-design/`，只需要 Node ≥ 20.11；清单 `tingly-design.json` 带 `version`、`protocol`、`entry`、`node`。
+- **挂在前缀下**：`DC_BASE_PATH` 让所有路由、编辑器、沙箱都在前缀下；Vite 用相对资源路径（`base: './'`），`apps/editor/src/base.ts` 从 `import.meta.url` 推出服务器根，`at()` 拼路径；`serve.ts` 的 `underBase` 把前缀剥掉，裸前缀 308 到 `prefix/`。
+- **进程托管**：`PORT=0` 时打印 `TINGLY_DESIGN_READY {port, basePath, version, protocol}`；`/api/health` 回同样的版本、协议、前缀，外加 fast AI / `claude` / 图像生成是否可用；`DC_EXIT_WITH_STDIN=1` 或 SIGTERM 退出。
+- **数据目录可指**：`DC_PROJECTS` 决定项目根；不存在时放示例（`DC_SAMPLES=0` 可关）；`DC_LINKS=0` 让所有人只能在项目根里建/放项目；`DC_CONFIG` 决定 AI 设置文件。
+- **主题与语言**：URL（`?theme=` / `?lang=`）> 个人选择 > 服务器（`DC_THEME` / `DC_LANG`）> 浏览器；宿主可用 `set-theme` / `set-language` 覆盖，编辑器回报 `theme-changed` / `language-changed`。
+- **地址镜像**：编辑器在项目内用 `history.replaceState` 改自己的 `search`，并给宿主发 `location`；宿主把 `search` 镜像进自己的地址，刷新时把 `search` 拼回 iframe 的 `src`。
+- **宿主消息**：`open`（宿主→编辑器）、`ready` / `location`（编辑器→宿主）。只听 `window.parent` 和 `window.opener`，未知消息忽略。
+- **浏览器侧能力**：下载走 `<a download>`，外链走 `window.open`，全屏、剪贴板、Popup、SSE 都已经是浏览器原生用法，没有 Node/Electron 专属依赖。
+
+### 1.2 宿主/环境硬假设
+
+| 假设 | 现在的做法 | 位置 | 嵌入时的风险 |
+|---|---|---|---|
+| 页面在前缀下 | 资源相对、`at()`、`SERVER = location.origin + BASE` | `apps/editor/src/base.ts`、`apps/server/src/serve.ts`、`layout.ts` | 多段前缀（如 `/apps/design/<key>`）没有 e2e；深链接必须带前缀 |
+| 一个服务器进程 | `PORT` / `DC_HOST`，项目根 `DC_PROJECTS` | `serve.ts`、`layout.ts` | 同一项目根起两个进程时 `.server.json` 后写者赢，文件没有锁 |
+| 一个窗口一个编辑器 | 一个 zustand store、`window.tinglyDesign` 脚本 API | `store/index.ts`、`theme.ts`、`i18n.ts`、`headless.ts` | 多个 iframe 各自一份 window，天然隔离；同一 tab 的两个 iframe 共享 `sessionStorage` |
+| 浏览器允许下载 | `download()` / `downloadUrl()` 用 `<a download>`；CLI 导出先走 `catchFile` | `local.ts`、`headlessSink.ts` | 被 sandbox 的 iframe 没有 `allow-downloads` 时静默失败；宿主无法接管 |
+| 浏览器允许开新窗口 | `window.open(url, '_blank', 'noopener')`；演示者控制台 `window.open`；PDF 打印窗 `window.open('', '_blank')` | `presentState.ts`、`components/canvas/view.ts`、`docs/DocEditor.tsx`、`docs/FormatControls.tsx`、`canvas/FilesPane.tsx`、`slides/exportDeck.tsx`、`pdfExport.ts` | sandbox 没有 `allow-popups` 时被挡；外链可能在宿主里被错误地当成自己的路由 |
+| 浏览器允许全屏 | `document.documentElement.requestFullscreen()` | `shortcuts.ts`、`presentState.ts`、`slides/exportDeck.tsx` | 跨源 iframe 需要 `allow="fullscreen"`，否则静默失败 |
+| 浏览器允许剪贴板 | `navigator.clipboard.writeText/write` | `imageExport.ts`、`docs/wechatExport.ts`、`docs/markdownExport.ts`、`ChatMarkdown.tsx`、`canvas/FilesPane.tsx`、`clipboard.ts` | 跨源 iframe 需要 `allow="clipboard-write"`；非安全上下文没有 `navigator.clipboard`（`ChatMarkdown` 有 `execCommand` 回退，其余只报错） |
+| `localStorage` / `sessionStorage` 可用 | 主题、语言、侧栏宽度、最近项目、批注、页面剪贴板 | `theme.ts`、`i18n.ts`、`sideWidth.ts`、`launcher/recent.ts`、`clipboard.ts`、`store/review.ts` | 第三方 iframe 的存储被分区或拒绝；写入已被 try/catch 包住，但两个嵌入实例共享同一 origin 的偏好 |
+| `BroadcastChannel` 同源 | 双屏演示按项目名建频道 | `components/slides/presenterBus.ts`、`Present.tsx` | 同一浏览器里同一项目的两个编辑器会互相同步演示（边缘情况） |
+| 客户端无路由 | `?p=`、`?s=`、`?t=`、`?l=`、`?v=`、`?f=`、`?presenter=1`；项目切换是整页加载 | `App.tsx`、`store/project.ts`、`docs/DocsApp.tsx`、`ds/ds.ts`、`motion/MotionApp.tsx` | 宿主必须镜像 `search`；整页加载会重发 `ready` |
+| `history.replaceState` 可改地址 | 项目内切页只 replace，不压历史 | `host.ts`、`store/project.ts`、`pageClipboard.ts` | iframe 改的是自己的地址，宿主看不见，必须靠 `location` 消息 |
+| SSE 不被缓冲 | `/api/projects/:p/events`、fast-edit 流 | `docs/en/embedding.md` §3 | 宿主代理缓冲会破坏实时更新和流式回答 |
+| 服务端拥有模型密钥 | `ANTHROPIC_BASE_URL` / `DC_CLAUDE_*` 只在服务器环境 | `apps/server/src/aiconfig.ts`、`delegate.ts` | 浏览器侧没有密钥；宿主不要在 iframe 参数里传 token |
+| 项目根之外不读文件 | 链接项目、文件夹组、引用 | `store/paths.ts`、`serve.ts` | 宿主若要“只用自己目录”，需 `DC_LINKS=0`；引用功能仍可读其它已链接项目 |
+| 编辑器不碰宿主 DOM | 没有 `parent.document`；只用 `postMessage` | 全仓库 | 保持这个约束，平台化不加宿主 DOM 访问 |
+
+### 1.3 现行协议（protocol 1）
+
+| 方向 | 消息 | 用途 | 校验 |
+|---|---|---|---|
+| 宿主 → 编辑器 | `tingly-design:open { project?, search? }` | 打开项目 / 回启动页 / 恢复镜像地址 | 只认 `window.parent`、`window.opener`；`project` 匹配 `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`；`search` 必须以 `?` 开头且 `p` 合法 |
+| 宿主 → 编辑器 | `tingly-design:set-theme { theme }` | 覆盖主题 | 值经 `resolve()` 白名单校验 |
+| 宿主 → 编辑器 | `tingly-design:set-language { language }` | 覆盖语言 | 只认已发布语言 |
+| 编辑器 → 宿主 | `tingly-design:ready { version, protocol, project, search, language }` | 每次页面加载 | — |
+| 编辑器 → 宿主 | `tingly-design:location { project, search }` | 项目内地址变化 | — |
+| 编辑器 → 宿主 | `tingly-design:theme-changed { theme: { id, mode, scheme, name } }` | 任何主题变化 | — |
+| 编辑器 → 宿主 | `tingly-design:language-changed { language }` | 任何语言变化 | — |
+
+发送目标一律是 `'*'`；来源只校验 `e.source`。协议号出现在清单、ready 行和 `/api/health`，但没有握手，也没有能力协商。
+
+### 1.4 缺口
+
+- **G1 保存文件**：跨源/受限 iframe 里 `<a download>` 可能不可用；宿主没有任何接管点。现有 `catchFile` 只服务 CLI 导出。
+- **G2 外链**：所有外链直接 `window.open`，宿主无法决定在新标签、系统浏览器还是自己的内嵌浏览器里打开。
+- **G3 能力协商**：只有协议号，没有“宿主支持什么、编辑器支持什么”的握手；宿主只能试错。
+- **G4 选择上下文**：宿主不知道当前打开的是哪个项目、哪一页、选了什么，无法做外层导航、标题或操作。
+- **G5 运行状态**：快速 AI / Claude Code 是否在跑只有 iframe 内知道，宿主无法显示忙碌或完成状态。
+- **G6 通知**：toast 只画在 iframe 里；宿主 chrome 或系统通知拿不到。
+- **G7 来源与嵌入边界**：`postMessage` 目标是 `'*'`，来源只看 `e.source`；没有 `frame-ancestors` 配置，任何站点都能框住编辑器。
+- **G8 宿主要求散落**：iframe 的 `allow`、sandbox、focus、快捷键作用域、下载、剪贴板、Popup、全屏要求只零散写在 `docs/*/embedding.md` 的段落里，没有一张可执行的清单。
+- **G9 边界代码分散**：`open` 在 `host.ts`，主题消息在 `theme.ts`，语言消息在 `i18n.ts`；再加消息会继续散。
+- **G10 base path 覆盖不足**：e2e 只测了 `/design`，没测多段前缀（TB 方案要用 `/apps/design/<key>`）。
+- **G11 下载旁路**：`downloadUrl()` 直接 `<a download>`，画布导出的图片走这条；未来的保存桥会漏掉。
+- **G12 运行模式不显式**：只有 `EMBEDDED = window.parent !== window`；哪些行为在嵌入时不同没有一处写清。
+
+## 2. 目标设计
+
+### 2.1 一条边界：HostAdapter
+
+把“和宿主有关”的判断收进一个模块（`apps/editor/src/host.ts` 扩成边界，纯解析放 core 以便单测）：
+
+```ts
+// packages/core/src/embed.ts —— 纯函数，可单测，不含浏览器 API
+export const HOST_CAPABILITIES = ['saveFile', 'openExternal', 'notify', 'selection', 'runState', 'theme', 'language'] as const;
+export type HostCapability = (typeof HOST_CAPABILITIES)[number];
+export type HostCapabilities = Partial<Record<HostCapability, boolean>>;
+export interface HostHello { protocol: number; capabilities: HostCapabilities }
+export function parseHello(value: unknown): HostHello | null;     // 未知能力忽略，坏值整体返回 null
+export function isHostMessage(value: unknown): value is { type: string };
+```
+
+```ts
+// apps/editor/src/host.ts —— 唯一监听 message 的地方
+export const EMBEDDED = window.parent !== window;
+export function installHost(): void;                               // main.tsx 调用一次
+export function hostHas(cap: HostCapability): boolean;             // hello 到达前一律 false
+export function announceReady(health): void;                       // ready 带 capabilities
+export function replaceUrl(url: URL): void;
+export function goTo(project: string | null): void;                // 仍是整页加载
+export function saveFileWithHost(name: string, type: string, blob: Blob): boolean;
+export function openExternalWithHost(url: string): boolean;        // 只接受 http/https/mailto
+export function notifyHost(text: string, level: 'info' | 'error' | 'ok'): void;
+export function selectionToHost(ctx: SelectionContext): void;      // 节流
+export function runStateToHost(state: RunState): void;
+```
+
+- **能力探测**：宿主在 iframe 加载后立即发 `hello`；编辑器收到前 `hostHas()` 全为 false，行为与今天完全一样。这样没有“等 500ms 再决定”的竞态。
+- **可选实现**：每个能力独立；没声明就回退浏览器行为，编辑器不因为宿主缺能力而报错。
+- **统一入口**：`download()` / `openExternal()` / `toast()` / 选中变化 / 运行状态都只调 HostAdapter，不直接碰 `parent`。
+- **主题与语言**：`installHost()` 收 `set-theme` / `set-language` 并调用 `theme.ts` / `i18n.ts` 已有的 setter；两个模块不再各自挂 `message` 监听。
+
+### 2.2 协议 2：hello / ready / 版本与兼容
+
+**决策：`PROTOCOL = 2`。** 理由：能力协商是一次契约升级；虽然新消息本身可被旧宿主忽略，但宿主需要一个新的“我支持什么”的入口，用版本号标记这一代最清楚。TB 的接入还没落地（[tingly-box-integration.md](./tingly-box-integration.md)），没有已发布宿主钉在 1，升级成本为零。若评审更想遵守“可忽略的新增不改版本号”，保持 `PROTOCOL = 1` 也能工作，只是能力协商没有版本标记——这是本文唯一需要拍板的兼容性取舍。
+
+| 方向 | 消息 | 字段 | 规则 |
+|---|---|---|---|
+| 宿主 → 编辑器 | `tingly-design:hello` | `{ protocol, capabilities }` | 加载后立即发；`protocol` 未知时编辑器仍工作，只按已知能力走；未知能力忽略 |
+| 编辑器 → 宿主 | `tingly-design:ready` | 现有字段 + `capabilities: HostCapability[]` | 告诉宿主编辑器这一版能发什么；`protocol` 仍是 2 |
+| 编辑器 → 宿主 | `tingly-design:save-file` | `{ id, name, type, data: Blob }` | 只在 `hello.saveFile` 时发；Blob 走结构化克隆 |
+| 宿主 → 编辑器 | `tingly-design:save-file-result` | `{ id, ok }` | `ok:false` 时编辑器回退 `<a download>`；不回也可，视为宿主接管 |
+| 编辑器 → 宿主 | `tingly-design:open-external` | `{ url }` | 只在 `hello.openExternal` 时发；编辑器已校验 scheme |
+| 编辑器 → 宿主 | `tingly-design:notify` | `{ level, text }` | 只在 `hello.notify` 时发；页面内 toast 照常显示 |
+| 编辑器 → 宿主 | `tingly-design:selection` | `{ project, kind, page, count, primary }` | 只在 `hello.selection` 时发；节流 120ms；不含文件源码 |
+| 编辑器 → 宿主 | `tingly-design:run-state` | `{ project, running, id?, kind? }` | 只在 `hello.runState` 时发；开始/结束各一次 |
+
+兼容策略：
+
+- 不认识的 `type` 一律忽略（现在就是这样，保持）。
+- 不认识的字段忽略；新字段只增不改。
+- `hello.protocol` 小于编辑器协议：按旧宿主处理，只启用它声明且编辑器认识的能力。
+- `hello.protocol` 大于编辑器协议：编辑器仍工作，忽略未知能力；宿主应看 `ready.protocol` 决定是否降级。
+- 宿主应拒绝它不认识的 bundle 协议（文档已有）；编辑器对宿主宽容。
+- 破坏性变更才把 `PROTOCOL` 再 +1；可忽略的新增消息不再改号。
+
+### 2.3 运行模式
+
+| | standalone | embedded |
+|---|---|---|
+| 判定 | `window.parent === window` | `window.parent !== window` |
+| `ready` / `location` / `theme-changed` / `language-changed` | 不发 | 发 |
+| 宿主能力 | 全部 false | 来自 `hello` |
+| 主题/语言入口 | 编辑器自己的外观菜单 | 默认仍显示；宿主声明 `theme`/`language` 时**后续阶段**隐藏对应入口（见 §6） |
+| 保存文件 | `<a download>` | 有 `saveFile` 交宿主，否则 `<a download>` |
+| 外链 | `window.open` | 有 `openExternal` 交宿主，否则 `window.open` |
+| 地址 | `location.href` | 同样是整页加载；宿主镜像 `search` |
+| 快捷键 | 窗口聚焦时生效 | 窗口/iframe 聚焦时生效；宿主不得在全局快捷键里穿透 iframe（文档要求，不改代码） |
+
+**base path**：保持 `DC_BASE_PATH` + 相对资源；e2e 增加多段前缀。编辑器不硬编码 `/`。
+
+**项目根**：宿主用 `DC_PROJECTS`；要限定只能用它时设 `DC_LINKS=0`。编辑器不自己拼 `PROJECTS_DIR`（`projectDir(name)` 已经是唯一入口）。
+
+**主题/语言**：沿用现有优先级和消息；`hello.theme` / `hello.language` 只表示“宿主拥有这项”，本阶段不改变 UI。
+
+**快捷键作用域**：编辑器只在焦点落在自己的 window 时收到键；沙箱 iframe 里的键由运行时转发。宿主侧要求：全局快捷键先判断 `document.activeElement` 是否是编辑器 iframe，是则不处理；不要用 capture 监听抢键。写进 `docs/*/embedding.md`，不新增消息。
+
+### 2.4 多实例与全局状态
+
+- 每个 iframe 一个 window、一个 store、一份 `CLIENT_ID`；服务端事件按窗口回传 `by`，live pointer 不串。
+- `window.tinglyDesign` 是**显式的脚本 API**（CLI/headless 用），不是宿主契约；不新增隐式全局。
+- `localStorage` 按 origin 共享：同一 origin 下两个嵌入实例共享主题、语言、侧栏宽度、最近项目。这是“同一个人的偏好”，保留；文档写明。
+- `sessionStorage` 按 tab 共享：两个 iframe 共用 `dc.lang.session`、`dc.convertToast`、页面剪贴板。页面剪贴板本来就跨项目粘贴，保留；文档写明“同一 tab 的多个编辑器会共享页面剪贴板”。
+- `BroadcastChannel` 按项目名：同一项目两个窗口会互相同步演示；这是刻意行为（双屏），文档写明。
+- 不引入共享 worker、不把 store 挂到 `window` 上做跨实例通信。
+
+### 2.5 安全与容量边界
+
+- **来源校验**：仍以 `e.source === window.parent || window.opener` 为主；在能拿到父窗口 origin 时（`location.ancestorOrigins[0]`，取不到则 `document.referrer` 的 origin）额外校验 `e.origin`，并把 `postMessage` 的 `targetOrigin` 从 `'*'` 换成该 origin；取不到时保持 `'*'`（`wails://`、`file://`、`null` origin 不误杀）。
+- **frame-ancestors**：服务器新增可选 `DC_FRAME_ANCESTORS`（如 `'self' https://box.example`），设了才发 `Content-Security-Policy: frame-ancestors …`；不设保持现状，避免破坏独立预览和多源 e2e。
+- **认证**：沿用“宿主在代理层校验”；编辑器没有登录。能力前缀（`/apps/design/<key>`）是宿主侧方案，本仓库只保证多段前缀可用。
+- **宿主 DOM**：编辑器不读 `parent.document`；`open-external` / `save-file` 只发消息，不代替宿主操作。
+- **文件容量**：`save-file` 用结构化克隆传 Blob；大视频（MP4）可能几十 MB，宿主应直接写盘或流式处理。编辑器保留 `ok:false` 回退，不无限缓存：待回执的 Blob 最多保留 60 秒。
+- **不暴露密钥**：模型 key 只在服务器进程；iframe URL、`ready`、`hello` 都不带 token。
+
+## 3. 能力矩阵
+
+| 能力 | 现状 | 缺口 | 目标 | 无宿主回退 | 阶段 |
+|---|---|---|---|---|---|
+| 下载 / 保存文件 | `<a download>`；CLI 用 `catchFile` | 受限 iframe 静默失败，宿主无法接管（G1） | `hello.saveFile` + `save-file` / `save-file-result` | `<a download>` | 3 |
+| 外链 | `window.open(..., '_blank', 'noopener')` | 宿主无法选择打开方式（G2） | `hello.openExternal` + `open-external` | `window.open` | 4 |
+| 导航 / 地址 | `location.href` 整页加载；`location` 消息镜像 | 没有显式导航消息；这是刻意的（避免双地址源） | 保持现状，文档写清 | 整页加载 | 文档 |
+| 选择上下文 | 无 | 宿主不知道在编辑什么（G4） | `hello.selection` + 节流的 `selection` | 不发 | 5 |
+| 运行状态 | 只有 iframe 内的 RunFeed / toast | 宿主无法显示忙碌/完成（G5） | `hello.runState` + `run-state` | 不发 | 5 |
+| 通知 | 页内 toast | 宿主 chrome / 系统通知拿不到（G6） | `hello.notify` + `notify`；页内 toast 保留 | 页内 toast | 5 |
+| 全屏 | `requestFullscreen` | 跨源 iframe 需要 `allow="fullscreen"` | 宿主清单要求，不加消息 | 浏览器静默失败 | 文档 |
+| 弹窗 | 演示者控制台、PDF 打印窗 | sandbox 需要 `allow-popups`；已有降级 | 宿主清单要求；演示者已有单屏降级 | 单屏演示 / 报错 toast | 文档 |
+| 剪贴板 | `navigator.clipboard` | 需要 `allow="clipboard-write"` 和安全上下文 | 宿主清单要求 | `execCommand`（Markdown）/ 报错 | 文档 |
+| 快捷键 | window keydown；帧内转发 | 宿主全局快捷键会穿透 | 文档要求宿主判断焦点 | 仅聚焦时生效 | 文档 |
+| 主题 | URL / `set-theme` / `theme-changed` / `DC_THEME` | 嵌入时编辑器仍有自己的入口（UX 原则 2/12） | `hello.theme` 只作能力声明；隐藏入口留到后续 | 编辑器自己的菜单 | 文档 / 后续 |
+| 语言 | URL / `set-language` / `language-changed` / `DC_LANG` | 同上 | 同上 | 编辑器自己的菜单 | 文档 / 后续 |
+| 存储 | localStorage / sessionStorage，已容错 | 第三方 iframe 被分区/拒绝；多实例共享 | 文档写明，不改代码 | 仅内存 | 文档 |
+| 协议 | protocol 1，无握手 | 没有能力协商（G3） | protocol 2 + `hello` / `ready.capabilities` | 按无 hello 处理 | 2 |
+| 多段 base path | 代码支持，e2e 只测 `/design` | 覆盖不足（G10） | e2e 加 `/apps/design/<key>` | `/` | 6 |
+
+## 4. 分阶段计划
+
+每一步一个 commit，先做行为不变的整理，再加消息；任何一步都能单独回退。
+
+### 第 1 步：把宿主边界收进一个模块（行为不变）
+
+- **改动**：新增 `packages/core/src/embed.ts`（能力名、`parseHello`、消息类型判断，纯函数）；`apps/editor/src/host.ts` 成为唯一 `message` 监听，分发 `open` / `set-theme` / `set-language`（`hello` 暂不处理）；`theme.ts` / `i18n.ts` 删掉自己的监听，暴露 setter；`main.tsx` 调 `installHost()`。
+- **接口**：`hostHas()` 恒 false；`ready` 不变；不发任何新消息。
+- **验证**：`pnpm typecheck`、`pnpm test`（core 新增 `embed.test.ts`：合法/非法 hello、未知能力忽略、未知消息忽略、协议比较）、`pnpm knip`、`pnpm depcheck`、`pnpm e2e embed`（现有 30 项全绿）。
+- **风险/回退**：来源校验只收紧到“已知 origin 才比较”，不改变 `e.source` 主判断；若 e2e 发现消息被丢，回退本 commit 即可。
+
+### 第 2 步：protocol 2 + hello / ready 能力协商
+
+- **改动**：`apps/server/src/layout.ts` 的 `PROTOCOL = 2`；`host.ts` 处理 `hello`，`ready` 加 `capabilities`；`docs/en|zh/embedding.md` 更新；`e2e/embed.py` 改协议断言并新增 hello 用例。
+- **接口**：§2.2 的 `hello` / `ready`。
+- **验证**：`e2e embed`：宿主发 hello 后 `ready.capabilities` 含编辑器能力；未知能力被忽略；未知消息不引发错误；不 hello 时行为与第 1 步一致；清单、ready 行、health 都是 2。
+- **风险/回退**：宿主若钉死 1，改回常量即可；消息仍是可忽略新增。
+
+### 第 3 步：`save-file` 桥
+
+- **改动**：`local.ts`：`catchFile` → `saveFileWithHost` → `<a download>`；`downloadUrl` 只对能拿到 Blob 的调用走宿主（画布导出改成传 Blob）；`host.ts` 管理 `id`、待回执 Blob、`save-file-result` 回退。
+- **接口**：`save-file` / `save-file-result`。
+- **验证**：mock 宿主 e2e：声明 `saveFile` 后点“导出 PNG”，宿主收到 `{name,type,data}` 且内容可读；回 `ok:false` 时编辑器回退下载事件；不 hello 时仍是下载事件。`pnpm e2e export_image` 回归。
+- **风险/回退**：大 Blob 内存、对象 URL 提前 revoke；待回执最多 60 秒，失败即回退；出问题去掉宿主分支即可。
+
+### 第 4 步：`open-external`
+
+- **改动**：新增 `openExternal()` 统一入口（校验 `http`/`https`/`mailto`），替换 `presentState.ts`、`canvas/view.ts`、`docs/DocEditor.tsx`、`docs/FormatControls.tsx`、`canvas/FilesPane.tsx`、`slides/exportDeck.tsx` 的 `window.open` 外链；演示者控制台和 PDF 打印窗保持原样（需要窗口句柄）。
+- **接口**：`open-external`。
+- **验证**：mock 宿主 e2e：点文档外链，宿主收到 URL；不声明能力时 Playwright 捕获 popup；非法 scheme 不发送。
+- **风险/回退**：宿主声明但不处理会让链接“没反应”；能力即承诺，文档写明；回退为 `window.open`。
+
+### 第 5 步：`selection` / `run-state` / `notify`
+
+- **改动**：`host.ts` 订阅选中与页变化（节流 120ms）发 `selection`；在快速 AI / Claude Code 运行开始结束处发 `run-state`（用 store 订阅，不 import store 由 host 直接读，避免循环）；`toast()` 额外发 `notify`。
+- **接口**：§2.2 三条消息。
+- **验证**：mock 宿主 e2e：选中一个元素后收到项目/页/数量；mock 模型跑一次快速 AI 收到 running=false/true；一次错误 toast 收到 `level:error`。`pnpm e2e fast chat_panel` 回归。
+- **风险/回退**：消息太吵；节流 + 只在能力声明时发；各条独立，可单独回退。
+
+### 第 6 步：宿主示例页与 e2e 扩面
+
+- **改动**：`e2e/embed.py` 的宿主页升级为可复用 fixture：发 `hello`、接收 `save-file` / `open-external` / `selection`，记录消息；增加多段前缀 `/apps/design/<key>`、两个 iframe 两个项目的隔离、主题/语言、"未知消息忽略"。
+- **验证**：`pnpm bundle` 后跑 `e2e embed`；`docs/en|zh/embedding.md` 与本文同步；`docs/en|zh/development.md` 的套件行更新。
+- **风险/回退**：e2e 自起服务、不占固定端口；不与他人进程冲突。
+
+### 验证与回退（总）
+
+- 每步：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`（`no-circular` 0）。
+- 页面改动：`pnpm e2e embed`（先 `pnpm bundle`），以及受影响的 `e2e export_image`、`fast`、`chat_panel`、`docs`、`slides`、`motion`。
+- 本地验证优先，不依赖夜间 CI；e2e 用唯一的 `DC_E2E_OFFSET`，新 worktree 先 `pnpm install`，不动别人的进程。
+- 回退：每步独立 commit；协议常量、消息分支、`hello` 能力表都可单独去掉；没有数据迁移。
+
+## 5. 明确不做
+
+- 后端 Go 化、端口隔离、反向代理实现；这些是宿主侧（TB）的事，本仓库只保证前缀和流式响应可用。
+- 编辑器自己的登录/鉴权、多人协作、远程部署。
+- 不改任何一类的 UI、文件格式、写回引擎；不动 chat/composer（#94）和 core（#95）的文件。
+- 不动 skills、PR #471、CI 基线配置。
+- 不引入系统 `Notification` API；只给宿主一条 `notify` 消息，由宿主决定怎么显示。
+- 不把编辑器改成可嵌入的 React 组件；仍是 iframe + HTTP 子进程。
+- 不新增“导航”消息：整页加载 + `location` 镜像已经够用，多一条会形成第二个地址源。
+- 不在本阶段隐藏编辑器自己的主题/语言菜单（那是 UI 变更，且需要 `hello.theme/language` 作为依据）。
+
+## 6. 待定问题
+
+1. **协议号**：按本文升到 2，还是遵守“可忽略的新增不改号”保持 1？推荐 2（能力协商需要一代标记），但这是唯一影响宿主的决定。
+2. **`save-file-result` 超时**：宿主弹保存对话框可能很久；本文不设超时、只认 `ok:false`，60 秒后释放待回执 Blob。是否接受？
+3. **`selection` 的深度**：只发项目/页/数量/主选中的 id 与类型，不发源码、不发名称；宿主需要更多时再扩。
+4. **宿主拥有主题/语言时隐藏编辑器入口**：UX 原则 2/12 支持隐藏，但属于 UI 变更；放在后续独立 PR，用 `hello.theme` / `hello.language` 驱动。
+5. **`DC_FRAME_ANCESTORS` 默认值**：默认不发（兼容独立预览），宿主显式设置；是否要在 bundle 的宿主说明里列为“强烈建议”。
+6. **同一 tab 两个编辑器的 `sessionStorage`**：页面剪贴板共享是刻意行为；是否需要按实例命名空间隔离（会破坏跨项目粘贴），暂不隔离，文档写明。
+7. **多段前缀**：`/apps/design/<key>` 需要 e2e 覆盖；是否同时验证 `/sandbox/*` 和 `/raw/*` 在该前缀下不带认证也能取到。
