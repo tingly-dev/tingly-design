@@ -8,7 +8,7 @@ import { stopRun } from '../claude';
 import { undo, undoDelegate } from '../editEngine';
 import type { DelegateState, JqState } from '../store/agent';
 import { IconButton } from './ui/IconButton';
-import { Notice, ToolRow, summarizeSteps, summaryText } from './agent/Conversation';
+import { Notice, ToolRow, elapsedLabel, summarizeSteps, summaryText } from './agent/Conversation';
 import { ArrowDown, Chevron, Close, Conversation, Done, Failed, Reuse, Spinner, StepSay, Undo, UndoAll } from './icons';
 
 /**
