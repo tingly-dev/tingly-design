@@ -34,10 +34,20 @@ export interface MotionFormat {
 
 export interface MotionAudio {
   src: string;
-  /** Seconds into the video where the file starts. */
+  /** Seconds on the finished video's timeline where the clip starts. */
   start?: number;
-  /** Decibels. */
+  /** Seconds to play from the source; omitted = to the file's end. */
+  duration?: number;
+  /** Seconds into the source file. */
+  offset?: number;
+  /** Linear amplitude, 0–1. The older `gain` (decibels) is read when this is absent. */
+  volume?: number;
+  /** Decibels; kept for older files. */
   gain?: number;
+  /** Seconds of fade at the start and end of the clip. */
+  fadeIn?: number;
+  fadeOut?: number;
+  muted?: boolean;
 }
 
 export interface MotionJson {

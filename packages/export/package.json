@@ -14,7 +14,8 @@
     "./frames": "./src/frames.ts",
     "./pptx": "./src/pptx.ts",
     "./pptx-dom": "./src/pptxDom.ts",
-    "./docx": "./src/docx.ts"
+    "./docx": "./src/docx.ts",
+    "./audio": "./src/audio.ts"
   },
   "scripts": {
     "test": "vitest run",

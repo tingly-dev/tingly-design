@@ -34,7 +34,7 @@ IMAGES_PORT = MOCK_PORT + 1  # the OpenAI-style images mock (image_gen)
 
 # suite -> group. A group is what has to be running before the suite starts.
 SUITES = {
-    'e2e': 'dev', 'slides': 'dev', 'slide_layouts': 'dev', 'present': 'dev', 'ds': 'dev', 'dash': 'dev', 'docs': 'dev', 'motion': 'dev', 'layers': 'dev', 'multi_select': 'dev', 'expand': 'dev', 'tweak_text': 'dev', 'template_values': 'dev', 'theme_switch': 'dev', 'design_system_theme': 'dev', 'files': 'dev', 'image_crop': 'dev', 'gif': 'dev', 'canvas_scale': 'dev',
+    'e2e': 'dev', 'slides': 'dev', 'slide_layouts': 'dev', 'present': 'dev', 'ds': 'dev', 'dash': 'dev', 'docs': 'dev', 'motion': 'dev', 'motion_audio': 'dev', 'layers': 'dev', 'multi_select': 'dev', 'expand': 'dev', 'tweak_text': 'dev', 'template_values': 'dev', 'theme_switch': 'dev', 'design_system_theme': 'dev', 'files': 'dev', 'image_crop': 'dev', 'gif': 'dev', 'canvas_scale': 'dev',
     'prototype': 'dev',
     'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev', 'palette': 'dev', 'versions': 'dev',
     'export_menu': 'dev', 'wechat': 'dev', 'doc_theme': 'dev', 'export_image': 'dev', 'export': 'dev', 'pptx': 'dev', 'pptx_edit': 'dev', 'archive': 'dev', 'claude_design': 'dev', 'copy_png': 'dev', 'block_bar': 'dev',

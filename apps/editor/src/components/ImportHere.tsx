@@ -7,6 +7,7 @@ import { linkPick, type PlacedPage } from '../linkedPages';
 import { clipText } from '../clipboard';
 import { t as tNow } from '../i18n';
 import { droppedFiles, expandZips, pickedFromText, readPicked, type Picked } from '../importer';
+import { AUDIO_ACCEPT } from '@dc/core';
 import { Menu, MenuHeading, MenuItem } from './Menu';
 import { PagePicker } from './PagePicker';
 import { FileText, ImportI, Linked } from './icons';
@@ -21,7 +22,7 @@ import { FileText, ImportI, Linked } from './icons';
  */
 
 /** What a file is, as far as importing goes. */
-export type Material = 'page' | 'drawing' | 'image' | 'markdown' | 'data' | 'font' | 'pptx';
+export type Material = 'page' | 'drawing' | 'image' | 'markdown' | 'data' | 'font' | 'pptx' | 'audio';
 
 // image is what the server keeps in uploads/ (no AVIF there); each one's name in words is importer.material.<material>
 const MATERIAL: Record<Material, { ext: RegExp; accept: string }> = {
@@ -32,6 +33,7 @@ const MATERIAL: Record<Material, { ext: RegExp; accept: string }> = {
   data: { ext: /\.(csv|tsv|tab|json)$/i, accept: '.csv,.tsv,.tab,.json' },
   font: { ext: /\.(woff2?|ttf|otf|ttc)$/i, accept: '.woff2,.woff,.ttf,.otf,.ttc' },
   pptx: { ext: /\.pptx$/i, accept: '.pptx' },
+  audio: { ext: /\.(mp3|m4a|wav|oga|ogg|opus|flac)$/i, accept: AUDIO_ACCEPT },
 };
 
 export function materialOf(path: string): Material | null {

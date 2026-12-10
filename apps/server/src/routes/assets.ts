@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
 import { createHash } from 'node:crypto';
-import { isKeptPath, isUploadPath, isDataPath } from '@dc/core';
+import { AUDIO_MAX_BYTES, audioStem, isAudioPath, isKeptPath, isUploadPath, isDataPath } from '@dc/core';
 import { ASSET_TYPES, HttpError, assetType, entryRel, entryType, listAssets, listProjectEntries, readAsset, readEntry, removeAsset, projectDir, assetRel, writeAsset } from '../store';
 import { isPptxImportPath } from '@dc/core';
 import { publish } from '../hub';
@@ -43,14 +43,20 @@ export function registerAssets(app: Hono): void {
     const name = c.req.query('name') ?? 'file';
     const ext = (/\.([A-Za-z0-9]+)$/.exec(name)?.[1] ?? '').toLowerCase();
     const dir = c.req.query('dir');
-    if (dir === 'data' ? !isDataPath(`data/x.${ext}`) : dir === 'uploads' ? !isUploadPath(`uploads/x.${ext}`) : !ASSET_TYPES[ext]) throw new HttpError(400, 'unsupportedFileType', { type: ext || name });
+    const audio = dir === 'audio';
+    if (audio ? !isAudioPath(`audio/x.${ext}`) : dir === 'data' ? !isDataPath(`data/x.${ext}`) : dir === 'uploads' ? !isUploadPath(`uploads/x.${ext}`) : !ASSET_TYPES[ext]) throw new HttpError(400, 'unsupportedFileType', { type: ext || name });
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     if (!bytes.length) throw new HttpError(400, 'emptyFile');
-    if (bytes.length > MAX_ASSET) throw new HttpError(413, 'fileTooLarge', { size: '20 MB' });
-    const stem = name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'file';
+    const limit = audio ? AUDIO_MAX_BYTES : MAX_ASSET;
+    if (bytes.length > limit) throw new HttpError(413, 'fileTooLarge', { size: audio ? '50 MB' : '20 MB' });
+    const stem = audio ? audioStem(name) : name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'file';
     // into a named folder (a design system's asset group, fonts/, a dashboard's data/): the file keeps its name
     let rel: string;
-    if (dir && dir !== 'uploads') {
+    if (audio) {
+      // a motion piece's sound: named by content, so importing the same file twice keeps it once
+      const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
+      rel = assetRel(`audio/${stem}-${hash}.${ext}`);
+    } else if (dir && dir !== 'uploads') {
       rel = assetRel(`${dir.replace(/\/+$/, '')}/${stem}.${ext}`);
     } else {
       // images, and files attached to a request: named by content, so the same file is kept once

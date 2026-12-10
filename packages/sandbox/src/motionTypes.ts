@@ -1,6 +1,6 @@
 /** Types shared by the motion runtime and its exporter (the exporter is built as its own file). */
 
-import type { AudioClip, Container, VideoResult } from '@dc/export';
+import type { AudioFileClip, Container, VideoResult } from '@dc/export';
 import type { SceneWindow } from '@dc/core';
 
 export interface MotionStage {
@@ -39,7 +39,7 @@ export interface ExportRequest {
   to?: number;
   /** @font-face CSS with the fonts inlined, built by the host (`fontCss`). */
   fontCss?: string;
-  audio?: AudioClip[];
+  audio?: AudioFileClip[];
   /** What frame 0 shows when the whole piece goes to MP4 or WebM: a moment of the piece, or a cover scene already mounted (`mountCover`). A GIF loops, so it never gets one. */
   cover?: CoverSource;
   /** With `cover`: also make it frame 0 of the video. Off: the cover goes in only as the file's cover picture. */

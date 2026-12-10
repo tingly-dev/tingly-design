@@ -16,7 +16,7 @@ export default {
   skippedMore_other: '{{count}} file types can\'t be kept in the project and weren\'t saved: {{files}} and more',
   listSeparator: ', ',
   // the short names a menu item is built from: "Import HTML, SVG, image…"
-  materialShort: { page: 'HTML', drawing: 'SVG', image: 'image', markdown: 'Markdown', data: 'CSV / JSON', font: 'font', pptx: 'PowerPoint' },
+  materialShort: { page: 'HTML', drawing: 'SVG', image: 'image', markdown: 'Markdown', data: 'CSV / JSON', font: 'font', pptx: 'PowerPoint', audio: 'audio' },
   material: {
     page: 'Web pages (.html, with their folder)',
     drawing: 'SVG',
@@ -25,6 +25,7 @@ export default {
     data: 'Data (CSV, TSV, JSON)',
     font: 'Fonts (WOFF2, WOFF, TTF, OTF, TTC)',
     pptx: 'PowerPoint (.pptx)',
+    audio: 'Sound (MP3, M4A, WAV, OGG, Opus, FLAC)',
   },
   here: {
     files_one: '{{count}} file',

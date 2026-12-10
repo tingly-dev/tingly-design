@@ -1,6 +1,6 @@
 import { collectRasterTargets, embeddedAssets, packPage, parseSvg, readSvg, replaceRaster, toCanvas, type Extracted, type Generated, type InFile, type ImportReport } from '@dc/import';
 import { extractPage } from '@dc/import/extract';
-import { isKeptPath } from '@dc/core';
+import { AUDIO_ACCEPT, isKeptPath } from '@dc/core';
 import { unzipSync } from 'fflate';
 import { api } from './api';
 import { slugOf } from './projectName';

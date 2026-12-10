@@ -34,6 +34,7 @@ export * from './launcher';
 export * from './templates';
 export * from './attachments';
 export * from './motion';
+export * from './motionAudio';
 export * from './gif';
 export * from './boardSizes';
 export * from './sizeAdapt';

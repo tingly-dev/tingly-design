@@ -4,7 +4,7 @@ export { encodeGif, type GifOptions } from './gif';
 export { FrameRasterizer, type Frame, type FrameOptions } from './frames';
 export { answerSnaps, snapFrame, snapFrames } from './frameSnap';
 export { rasterize, canvasPng, fontCss, inlineFontLinks, type RasterOptions } from './rasterize';
-export { mixAudio, type AudioClip } from './audio';
+export { mixAudio, audioPlan, type AudioClip, type AudioFileClip, type AudioPlanClip, type AudioSpec } from './audio';
 export { download } from './download';
 export { Clock, type ExportReport, type StageTime } from './timing';
 export { slidesDomToPptx, type PptxDomOptions, type PptxDomResult, type PptxDomDiagnostic, type PptxDomLimits } from './pptxDom';

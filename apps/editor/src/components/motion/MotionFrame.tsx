@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sandboxDoc, type MotionJson, type SceneWindow } from '@dc/core';
+import type { AudioFileClip } from '@dc/export';
 import { SERVER } from '../../base';
 
 export interface MotionInfo {
@@ -29,7 +30,7 @@ export interface MotionExportRequest {
   from?: number;
   to?: number;
   fontCss?: string;
-  audio?: { data: ArrayBuffer; start: number; gain: number }[];
+  audio?: AudioFileClip[];
   /** the cover, embedded as the cover picture of a whole-piece MP4 or WebM */
   cover?: MotionCoverSpec;
   /** with `cover`: also frame 0 of the video */
@@ -45,6 +46,8 @@ export interface MotionExportResult {
   container: 'mp4' | 'webm' | 'gif';
   /** Why this is not the MP4 that was asked for, if it is not. */
   note?: 'no-h264' | 'no-aac';
+  /** The audio codec written into the file; null when the browser could not write sound. */
+  audioCodec?: string | null;
   /** Scenes the in-browser route cannot draw (an embed comes out blank). */
   embeds: string[];
   /** Where the time went. */
