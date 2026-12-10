@@ -8,7 +8,7 @@ import { insertHtml } from '../../insert';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { boardEmbed } from '../../boards';
 import { display, forgetChange, parsed, recordChange, toast, useStore } from '../../store';
-import { deleteFile, edit, editElement, editParsed, undo } from '../../editEngine';
+import { deleteFile, edit, editElement, editParsed, newUndoGroup, undo } from '../../editEngine';
 import { t } from '../../i18n';
 import { offerUndo, putFiles } from '../../undoRemove';
 
@@ -22,7 +22,7 @@ export function motionOf(s = get()): MotionJson {
 }
 
 /** Change motion.json as JSON, keeping keys this editor doesn't know about. */
-export function editMotion(mutate: (raw: Record<string, unknown>) => void, summary: string): boolean {
+export function editMotion(mutate: (raw: Record<string, unknown>) => void, summary: string, group?: number): boolean {
   return editParsed(
     MOTION_FILE,
     (src) => {
@@ -34,7 +34,7 @@ export function editMotion(mutate: (raw: Record<string, unknown>) => void, summa
     },
     (raw) => JSON.stringify(raw, null, 2) + '\n',
     mutate,
-    { actor: 'human', summary, undoable: true },
+    { actor: 'human', summary, undoable: true, ...(group ? { group } : {}) },
   );
 }
 
@@ -61,10 +61,12 @@ export function addFormat(name: string, size: [number, number]): boolean {
     return false;
   }
   const from = m.formats[primaryFormat(m)]?.size;
-  const added = editMotion((raw) => void (formatsOf(raw)[name] = { size }), t('motion.journal.formatAdded', { name }));
+  // the format and the layout each scene seeds for it are one change: one Undo takes all of them back
+  const group = newUndoGroup();
+  const added = editMotion((raw) => void (formatsOf(raw)[name] = { size }), t('motion.journal.formatAdded', { name }), group);
   // the new format starts from the primary layout rescaled, written as its own overrides (`.design/size-adapt.md`)
   if (added && from) {
-    for (const f of sceneFiles()) edit(f, (src) => seedFormat(src, from, size, name), { actor: 'human', summary: t('motion.journal.formatSeeded', { name }), undoable: true });
+    for (const f of sceneFiles()) edit(f, (src) => seedFormat(src, from, size, name), { actor: 'human', summary: t('motion.journal.formatSeeded', { name }), undoable: true, group });
   }
   return added;
 }

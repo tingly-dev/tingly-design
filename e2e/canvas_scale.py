@@ -8,6 +8,8 @@ positioned sibling and a second artboard whose card is authored at double size:
 - an edge handle scales one axis (600x200) and leaves type alone;
 - text stays a text node and is still retyped in place after scaling;
 - a whole artboard scales its frame and page together, and one Undo takes both back;
+- a size typed in the panel's size rows rescales the page, and one Undo takes the page back with the
+  frame (and Redo puts both back);
 - a locked artboard's percentage field is disabled.
 
 Run with `pnpm dev` up: python3 e2e/canvas_scale.py (or pnpm e2e canvas_scale).
@@ -292,7 +294,40 @@ async def main():
             await pg.keyboard.press('Control+z')
             check('one Undo takes the frame and the page back together', await wait_for(lambda: board()['w'] == 800 and board()['h'] == 600 and 'width:800px;height:600px' in src()))
 
-            # 8) a locked artboard cannot be scaled from the panel
+            # 8) a size typed in the panel's size rows rescales the page, and Undo / Redo move both
+            #    the content and the frame together: one change, one undo step
+            await pg.locator('.layers .lr[data-key="Main.dc.html"]').click()
+            await pg.wait_for_timeout(300)
+            scale_chk = pg.locator('.panel label.check', has_text='Scale the page with the size').locator('input[type=checkbox]')
+            check('the size rows offer to scale the page', await scale_chk.count() == 1)
+            if not await scale_chk.is_checked():
+                await scale_chk.check()
+            w_inp = pg.locator('.panel input[aria-label="Width"]').first
+            await w_inp.fill('400')
+            await w_inp.press('Enter')
+            check(
+                'typing a smaller size rescales the page with the frame',
+                await wait_for(lambda: board()['w'] == 400 and 'width:400px;height:600px' in src() and 'font-size:10px' in src()),
+                src()[src().find('id="root"'):][:520],
+            )
+            await pg.evaluate("document.activeElement && document.activeElement.blur()")
+            await pg.keyboard.press('Control+z')
+            check(
+                'one Undo takes the rescaled page back with the size',
+                await wait_for(lambda: board()['w'] == 800 and 'width:800px;height:600px' in src() and 'font-size:20px' in src() and 'width:400px;height:200px;box-sizing' in src()),
+                src()[src().find('id="root"'):][:520],
+            )
+            await pg.keyboard.press('Control+Shift+z')
+            check(
+                'Redo puts the rescaled page and size back together',
+                await wait_for(lambda: board()['w'] == 400 and 'width:400px;height:600px' in src() and 'font-size:10px' in src()),
+                src()[src().find('id="root"'):][:520],
+            )
+            await pg.evaluate("document.activeElement && document.activeElement.blur()")
+            await pg.keyboard.press('Control+z')
+            check('the page and the size are back before the locked check', await wait_for(lambda: board()['w'] == 800 and 'font-size:20px' in src()))
+
+            # 9) a locked artboard cannot be scaled from the panel
             await pg.locator('.layers .lr[data-key="Ref.dc.html"]').click()
             locked_inp = pg.locator('.panel input[aria-label="Scale content"]')
             await locked_inp.wait_for(state='visible')
