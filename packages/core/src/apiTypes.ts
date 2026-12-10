@@ -1,6 +1,6 @@
 import type { AgentStep } from './activity';
 import type { Actor, JournalEntry } from './canvas';
-import type { ProjectKind } from './deck';
+import type { ProjectKind } from './kinds';
 import type { Participant, PointerTarget } from './pointer';
 import type { VersionFileDiff, VersionMeta } from './versions';
 

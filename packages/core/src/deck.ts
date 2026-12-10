@@ -6,7 +6,10 @@
  */
 
 import { validSize } from './boardSizes';
+import { PROJECT_KINDS, type ProjectKind } from './kinds';
 import { HIDE_CSS } from './layers';
+
+export { PROJECT_KINDS, type ProjectKind } from './kinds';
 
 export const DECK_FILE = 'deck.json';
 export const SLIDE_W = 1920;
@@ -46,10 +49,6 @@ export interface DeckJson {
   defaultLayout?: string;
   [k: string]: unknown;
 }
-
-export const PROJECT_KINDS = ['design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'] as const;
-
-export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
 export const SLIDE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 

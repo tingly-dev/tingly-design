@@ -10,7 +10,8 @@
  * nothing outside this module needs a new syntax.
  */
 import { boardDeps, isBoardEmbedPath } from './boardEmbed';
-import { PROJECT_KINDS, deckSize, parseDeck, type ProjectKind } from './deck';
+import { deckSize, parseDeck } from './deck';
+import { PROJECT_KINDS, type ProjectKind } from './kinds';
 import { outlineProject, type ProjectFiles } from './project';
 
 /** What a record keeps: a copy that runs in a frame (`live`, with a picture beside it) or only a picture of the page (`image`). The element on the page is what shows one or the other. */

@@ -12,7 +12,8 @@
  */
 import { CANVAS_FILE, parseCanvas } from './canvas';
 import { DASH_INDEX, DASH_PAGE, datasetIdOf, parseDash, parseDataset } from './dash';
-import { DECK_FILE, deckOrder, parseDeck, slideFile, type ProjectKind } from './deck';
+import { DECK_FILE, deckOrder, parseDeck, slideFile } from './deck';
+import type { ProjectKind } from './kinds';
 import { DS_INDEX, DS_TOKENS, componentNames, parseDsIndex, resolveTokens } from './designSystem';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder } from './docs';
 import { MOTION_FILE, parseMotion, sceneFile } from './motion';

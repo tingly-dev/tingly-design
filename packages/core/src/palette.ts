@@ -6,7 +6,7 @@
  * and runs the command; core only decides what exists and how a query finds it. See
  * .design/command-palette.md.
  */
-import type { ProjectKind } from './deck';
+import type { ProjectKind } from './kinds';
 import { findRanges } from './search';
 
 /** The sections a command belongs to, in the order the dialog lists them. */
