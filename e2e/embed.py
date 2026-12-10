@@ -16,11 +16,11 @@ PROTOCOL = 2
 CAPS = sorted(['saveFile', 'openExternal', 'notify', 'selection', 'runState', 'theme', 'language'])
 
 check, results = checker()
-def launch(projects, **env):
+def launch(projects, prefix=PREFIX, **env):
     """Start the bundle as a host would: PORT=0, a base path, its own projects folder; wait for the ready line."""
     proc = subprocess.Popen(
         ['node', os.path.join(BUNDLE, 'server.mjs')],
-        env={**os.environ, 'PORT': '0', 'DC_BASE_PATH': PREFIX, 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1', **env},
+        env={**os.environ, 'PORT': '0', 'DC_BASE_PATH': prefix, 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1', **env},
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     t = time.time()
@@ -215,6 +215,51 @@ async def main():
     except subprocess.TimeoutExpired:
         proc2.kill()
         check('SIGTERM stops it', False)
+
+    # --- a multi-segment prefix, the shape an embedding host's capability address takes -----------------
+    multi = '/apps/design/k3y7'
+    multi_projects = os.path.join(tempfile.mkdtemp(prefix='dc-embed-multi-'), 'data', 'projects')
+    proc3, ready3 = launch(multi_projects, prefix=multi)
+    root3 = f'http://127.0.0.1:{ready3["port"]}'
+    check('a multi-segment prefix is named by the ready line', ready3['basePath'] == multi and ready3['protocol'] == PROTOCOL, str(ready3))
+    status, body, _ = get(root3 + multi + '/api/health')
+    health3 = json.loads(body)
+    check('health answers under a multi-segment prefix', status == 200 and health3['basePath'] == multi and health3['protocol'] == PROTOCOL, str(health3))
+    opener3 = urllib.request.build_opener(NoRedirect)
+    try:
+        opener3.open(root3 + multi + '?x=1')
+        loc3 = None
+    except urllib.error.HTTPError as e:
+        loc3 = (e.code, e.headers.get('location'))
+    check('the bare multi-segment prefix redirects to prefix/', loc3 == (308, multi + '/?x=1'), str(loc3))
+    check('nothing answers outside a multi-segment prefix', get(root3 + '/api/health')[0] == 404)
+    status, body, _ = get(root3 + multi + '/')
+    check('the editor loads its assets relatively under a multi-segment prefix', status == 200 and b'src="./assets/' in body, str(status))
+    status, _, headers = get(root3 + multi + '/sandbox/runtime.js')
+    check('the sandbox runtime is served under a multi-segment prefix', status == 200 and 'javascript' in headers.get('content-type', ''), str(status))
+    status, _, headers = get(root3 + multi + '/api/projects/tingly-design-system/raw/assets/Marks/tingly-mark.svg')
+    check('project assets are served under a multi-segment prefix', status == 200 and 'svg' in headers.get('content-type', ''), str(status))
+
+    async with async_playwright() as p:
+        b3 = await p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}))
+        pg3 = await b3.new_page()
+        await pg3.goto(root3 + multi + '/')
+        await pg3.locator('.lcard[data-project]').first.wait_for()
+        n3 = await pg3.locator('.lcard[data-project]').count()
+        check('the launcher lists the projects under a multi-segment prefix', n3 == len(samples), f'{n3} cards, {len(samples)} samples')
+        await pg3.locator('.lcard[data-project="tingly-box-console-canvas"]').click()
+        await pg3.wait_for_url('**' + multi + '/?p=tingly-box-console-canvas')
+        board3 = pg3.frame_locator('[data-board="Main.dc.html"] iframe')
+        await expect(board3.locator('h1').first).to_be_visible()
+        check('a project and its sandbox run under a multi-segment prefix', True)
+        await b3.close()
+    proc3.terminate()
+    try:
+        proc3.wait(5)
+        check('SIGTERM stops the multi-segment server', True)
+    except subprocess.TimeoutExpired:
+        proc3.kill()
+        check('SIGTERM stops the multi-segment server', False)
 
     passed = sum(1 for _, ok in results if ok)
     print(f'\n{passed}/{len(results)} passed')
