@@ -16,8 +16,6 @@ export function fromRoot(abs: string): string {
   if (rel === '') return '.';
   return rel.startsWith('..') || isAbsolute(rel) ? abs : rel;
 }
-/** False when a host keeps the projects elsewhere: Claude Code then needs --add-dir for them. */
-export const PROJECTS_INSIDE_ROOT = fromRoot(PROJECTS_DIR) !== PROJECTS_DIR;
 
 /** The path prefix the server answers under (`DC_BASE_PATH`, or `server.basePath` in the config). '' at the root. */
 export const BASE_PATH = CONFIG.server.basePath;

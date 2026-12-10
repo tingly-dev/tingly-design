@@ -6,6 +6,7 @@ import { useStore } from '../store';
 import { undoDelegate } from '../editEngine';
 import { useTurns } from '../turns';
 import { RunFiles } from './RunFiles';
+import { VerificationLine } from './RunFeed';
 import { ArrowDown } from './icons';
 import {
   AssistantBlock,
@@ -89,6 +90,7 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
       <SegmentList segments={shown} live={running} onReuse={onReuse} />
       {running && streamText && <StreamingBlock text={streamText} />}
       {running && <WorkingLine verb={workingVerb(turn.steps)} since={turn.startedAt} />}
+      {!running && <VerificationLine v={turn.verification} />}
       {!running && answer && (
         turn.state === 'done'
           ? <AssistantBlock text={answer} at={turn.endedAt} />

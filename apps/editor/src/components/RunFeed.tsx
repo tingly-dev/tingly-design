@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import type { TurnEntry } from '@dc/core';
+import type { TurnEntry, Verification } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { chatFits } from '../panes';
@@ -112,6 +112,23 @@ function firstLine(text: string): string {
   return text.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
 }
 
+/** Whether a run checked what it drew: its own check, an open editor's `.runs.json`, or nothing. */
+export function VerificationLine({ v }: { v?: Verification }) {
+  const { t } = useTranslation();
+  if (!v) return null;
+  const label = v.state === 'verified' ? t('prompt.run.verified') : v.state === 'failed' ? t('prompt.run.verifyFailed') : t('prompt.run.unverified');
+  const detail =
+    v.state === 'verified'
+      ? t('prompt.run.verifiedDetail', { errors: v.errors ?? 0, warnings: v.warnings ?? 0, pictures: v.pictures ?? 0 })
+      : v.reason || (v.state === 'unverified' ? t('prompt.run.unverifiedNote') : '');
+  return (
+    <p className={`run-verify ${v.state}`} data-verify={v.state}>
+      <b>{label}</b>
+      {detail && <span>{detail}</span>}
+    </p>
+  );
+}
+
 /**
  * One line of the compact feed: a tool call is Tingly Box's own row (`ToolRow`); the agent's
  * words and a message sent into the turn stay one plain line; an omitted count is one line too.
@@ -142,6 +159,15 @@ function CompactEntry({ e, current, onReuse, onOpenTurn }: { e: TurnEntry; curre
           <StepSay />
         </i>
         <span>{e.say}</span>
+      </li>
+    );
+  if ('toolError' in e)
+    return (
+      <li className="run-step error">
+        <i>
+          <Failed />
+        </i>
+        <span>{t('prompt.run.toolFailed', { tool: e.toolError.tool, message: e.toolError.message })}</span>
       </li>
     );
   if ('interject' in e)
@@ -227,6 +253,7 @@ function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) =
           </IconButton>
         </span>
       </header>
+      {!running && <VerificationLine v={d.verification} />}
       {(d.log.length > 0 || running) && (
         <div className="run-records">
           <ol className="run-steps records" ref={list} onScroll={onScroll} onMouseDown={(e) => e.preventDefault()} aria-label={t('prompt.feed.records')}>
