@@ -231,6 +231,14 @@
 }
 
 
+/* the explicit way to start a new Claude Code conversation: an ordinary icon button whose tooltip
+   says what it does and, while a run is going, why it is disabled */
+.new-conversation {
+  display: inline-flex;
+  flex: none;
+}
+
+
 .bar-tools .ib.on {
   color: var(--accent-ink);
   background: var(--accent-soft);
@@ -447,6 +455,28 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+
+/* the request that started the run: one line above the state line, never a bubble; the rest is read
+   in the conversation column. A long request is cut at the end, and the whole of it is the hover title. */
+.run-request {
+  min-width: 0;
+  padding: 0 4px;
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+.run-request-mark {
+  margin-right: 6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
 }
 
 

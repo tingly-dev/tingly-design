@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { TurnEntry, Verification } from '@dc/core';
 import { useTranslation } from 'react-i18next';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { CircularProgress, Typography } from '@mui/material';
 import { chatFits } from '../panes';
 import { openChatAt, toast, useStore } from '../store';
 import { stopRun } from '../claude';
@@ -226,6 +226,14 @@ function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) =
 
   return (
     <section className={`runfeed compact ${running ? 'running' : d.state}`} data-state={d.state} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
+      {d.prompt && (
+        <div className="run-request" title={d.prompt}>
+          <span className="run-request-mark" aria-hidden="true">
+            ❯
+          </span>
+          {d.prompt}
+        </div>
+      )}
       <header className="run-head" onMouseDown={(e) => e.preventDefault()}>
         <button className="run-open" onClick={() => openAt(d.id)} title={t('prompt.feed.expand')}>
           <span className="run-state">{running ? <Spinner size={16} /> : d.state === 'done' ? <Done /> : <Failed />}</span>
@@ -307,13 +315,12 @@ function JqRun({ f }: { f: JqState }) {
   return (
     <section className={`runfeed jq ${running ? 'running' : f.status}`} data-state={f.status} aria-label={t('prompt.run.jqProgress')} aria-live="polite">
       {f.prompt && (
-        <Box className="run-ask">
-          <Box className="turn-bubble" sx={{ maxWidth: '80%', px: '16px', py: '10px', borderRadius: '12px', borderBottomRightRadius: '4px', bgcolor: 'action.hover', overflow: 'hidden' }}>
-            <Typography sx={{ fontFamily: '"Fira Code", "Cascadia Code", ui-monospace, "SF Mono", Consolas, Menlo, monospace', fontSize: '0.75rem', lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-              {f.prompt}
-            </Typography>
-          </Box>
-        </Box>
+        <div className="run-request" title={f.prompt}>
+          <span className="run-request-mark" aria-hidden="true">
+            ❯
+          </span>
+          {f.prompt}
+        </div>
       )}
       <header className="run-head">
         <span className="run-state">{running ? <Spinner size={16} /> : f.status === 'done' ? <Done /> : <Failed />}</span>

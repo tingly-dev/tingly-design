@@ -1,13 +1,13 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Turn } from '@dc/core';
-import { setBarCollapsed, useStore } from '../store';
+import { api } from '../api';
+import { setBarCollapsed, toast, useStore } from '../store';
 import { useTurns } from '../turns';
 import { useChat } from './ChatPane';
 import { useOpenInChat } from './RunFeed';
 import { IconButton } from './ui/IconButton';
-import { Chip, StaticChip } from './ui/Chip';
-import { Chevron, Done, Failed, History as HistoryIcon, Reuse, Sparkle, Spinner } from './icons';
+import { Chevron, Done, Failed, History as HistoryIcon, Plus, Reuse, Sparkle, Spinner } from './icons';
 
 /** Ctrl/⌘ J puts the cursor in the request box, opening the folded bar on the way; a click on the work lets go of the box, which folds the run card of the floating bar. */
 export function useBarKeys(box: RefObject<HTMLTextAreaElement | null>): void {
@@ -50,8 +50,8 @@ export function useBarKeys(box: RefObject<HTMLTextAreaElement | null>): void {
 /**
  * The parts of the request bar that every kind shares, whether it is the
  * canvas/deck/motion `PromptBar` or the Claude-Code-only `AskClaude`: the fold
- * and history buttons, the pill the bar folds into, the chip that says whether
- * the next request continues a conversation, and the list of earlier requests.
+ * and history buttons, the pill the bar folds into, the explicit way to start a
+ * new Claude Code conversation, and the list of earlier requests.
  * See .design/agent-panel.md.
  */
 
@@ -127,22 +127,36 @@ export function BarPill() {
   );
 }
 
-/** Whether the next request starts from scratch or continues the last Claude Code conversation. */
-export function ContextChip() {
+/** Start a new Claude Code conversation: clear the context the next request would continue, and keep the record of what ran. */
+export function NewConversationButton() {
   const { t } = useTranslation();
-  const last = useStore((s) => s.conversation);
-  const fresh = useStore((s) => s.freshNext);
-  if (!last) return <StaticChip title={t('prompt.context.newOnly')}>{t('prompt.chat.newConversation')}</StaticChip>;
-  const continues = !fresh;
+  const conversation = useStore((s) => s.conversation);
+  const running = useStore((s) => s.delegates.some((d) => d.state === 'start' || d.state === 'progress'));
+  const [busy, setBusy] = useState(false);
+  // nothing to clear before the first run reported a session
+  if (!conversation) return null;
+  const start = async () => {
+    const project = useStore.getState().project;
+    if (!project || running || busy) return;
+    setBusy(true);
+    try {
+      await api.forgetConversation(project);
+      // the record of what ran stays; only the context the next request would continue is let go
+      useStore.setState({ conversation: null, runHidden: true, lastRun: null });
+      toast(t('prompt.chat.newStarted'), 'info');
+    } catch (e) {
+      toast(t('prompt.chat.newFailed', { error: (e as Error).message }), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const hint = running ? t('prompt.chat.newWhileRunning') : t('prompt.chat.newHint');
   return (
-    <Chip
-      tone={continues ? 'continues' : undefined}
-      aria-pressed={continues}
-      title={continues ? t('prompt.context.continuesHint') : t('prompt.context.newHint')}
-      onClick={() => useStore.setState({ freshNext: continues })}
-    >
-      {continues ? t('prompt.context.continues', { prompt: last.prompt.replace(/\s+/g, ' ').slice(0, 24) }) : t('prompt.chat.newConversation')}
-    </Chip>
+    <span className="new-conversation" title={hint}>
+      <IconButton size="sm" label={t('prompt.chat.newConversation')} title={null} disabled={running || busy} onClick={() => void start()}>
+        <Plus />
+      </IconButton>
+    </span>
   );
 }
 

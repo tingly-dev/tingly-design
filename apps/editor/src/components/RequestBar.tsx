@@ -11,7 +11,7 @@ import { keepAttachments, useAttachments } from '../attachments';
 import { AttachButton, AttachTray } from './Attachments';
 import { FollowUp } from './FollowUp';
 import { RunFeed, useAutoGrow } from './RunFeed';
-import { BarPill, BarTools, HistoryList, useBarKeys } from './AgentBar';
+import { BarPill, BarTools, HistoryList, NewConversationButton, useBarKeys } from './AgentBar';
 import { useChat } from './ChatPane';
 import { BandResizer } from './BandResizer';
 import { chatFits } from '../panes';
@@ -311,6 +311,7 @@ export function RequestBar({
               </Box>
             )}
             <DockButton />
+            <NewConversationButton />
             <BarTools />
           </Box>
         </Box>

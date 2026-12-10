@@ -133,6 +133,10 @@ export default {
     close: 'Close the conversation',
     empty: 'Your requests, what the AI did and what it answered are kept here. Ask for something below.',
     newConversation: 'New conversation',
+    newHint: 'Start a new conversation. Earlier requests stay in the history.',
+    newWhileRunning: 'Wait for Claude Code to finish, or stop it, before starting a new conversation.',
+    newStarted: 'New conversation started. Earlier requests stay in the history.',
+    newFailed: 'Could not start a new conversation: {{error}}',
     jump: 'Jump to latest',
     jumpNew: 'Jump to latest, there is a new result',
     fromCli: 'From the command line',
@@ -165,12 +169,6 @@ export default {
     working: '{{who}} is working…',
     done: '{{who}} finished',
     failed: '{{who}} couldn\'t finish',
-  },
-  context: {
-    continues: 'Continues: {{prompt}}',
-    continuesHint: 'Claude Code remembers your last request and what it did. Click to start a new conversation instead.',
-    newHint: 'Claude Code starts fresh and sees only this folder and the recent changes. Click to continue your last conversation.',
-    newOnly: 'Claude Code starts fresh and sees only this folder and the recent changes.',
   },
   history: {
     title: 'Earlier requests',

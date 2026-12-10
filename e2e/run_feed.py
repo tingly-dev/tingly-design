@@ -121,12 +121,19 @@ async def main():
 
             # Claude Code: one summary line, single-line records, detail in the conversation column
             original = {f: read('tingly-box-console-canvas', f) for f in os.listdir(os.path.join(projects, 'tingly-box-console-canvas')) if f.endswith('.dc.html')}
-            await box.fill('PAUSE 把标题改短')
+            long_prompt = 'PAUSE 把标题改短，顺便把副标题也缩短一点，并检查所有页面里的标题是否一致，把不一致的地方也一并改掉，最后告诉我改了哪些文件，请保持排版不变，只改文字'
+            await box.fill(long_prompt)
             await box.press('Enter')
             await expect(feed.locator('.run-summary')).to_be_visible(timeout=5000)
             await expect(feed).to_contain_text('Claude Code 正在', timeout=5000)
             records = feed.locator('.run-steps.records li')
             await expect(records.first).to_be_visible(timeout=5000)
+            req = feed.locator('.run-request')
+            await expect(req).to_be_visible(timeout=5000)
+            check('the feed echoes the request in one line above the state', (await req.inner_text()).strip().endswith('只改文字'), await req.inner_text())
+            check('the echo is a single ellipsised line whose title holds the whole request',
+                  await req.evaluate("el => getComputedStyle(el).whiteSpace === 'nowrap' && getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth")
+                  and await req.get_attribute('title') == long_prompt, await req.evaluate('el => [el.scrollWidth, el.clientWidth]'))
             check('the floating feed does not echo the request in a bubble', await feed.locator('.run-ask').count() == 0)
             check('the summary says what the run did in totals', '读' in await feed.locator('.run-summary').inner_text(), await feed.locator('.run-summary').inner_text())
             check('records are one line each', all(h < 26 for h in await records.evaluate_all('els => els.map(e => e.getBoundingClientRect().height)')), await records.evaluate_all('els => els.map(e => e.getBoundingClientRect().height)'))
@@ -265,9 +272,9 @@ async def main():
                     check('motion: where the playhead stopped is told to Claude Code but not echoed as the request', 'into scene' in sent and await pane_turn.locator('.turn-bubble').inner_text() == '改一下标题', sent[:300])
                 await pg.locator('.chat-pane').get_by_role('button', name='关闭对话').click()
                 await expect(pg.locator('.chat-pane')).to_have_count(0)
-            # the agent panel (motion is still open): history, new vs continued, fold, and no shifting
-            chip = pg.locator('.ctx-chip:not(.refchip):not(.imgtoggle)')
-            check('after a finished run the chip says the next request continues it', '接着：改一下标题' in await chip.inner_text(), await chip.inner_text())
+            # the agent panel (motion is still open): history, new conversation, fold, and no shifting
+            new_btn = pg.get_by_role('button', name='新对话')
+            check('a finished conversation offers an explicit new-conversation button', await new_btn.count() == 1 and await new_btn.is_enabled())
             stage = pg.locator('.mstage')
             h0 = (await stage.bounding_box())['height']
             n = len(lines(claude_log))
@@ -289,15 +296,19 @@ async def main():
             check('the history says which request continued a conversation', '接着上次' in await rows.first.inner_text())
             await rows.first.get_by_role('button', name='把这条请求放回输入框').click()
             check('a history row can be put back in the box', await box.input_value() == 'SLOW 再改一下')
-            await box.fill('')
             await pg.locator('.bar-tools button').first.click()
             await box.fill('改一下标题')
+            await new_btn.click()
+            await expect(feed).to_have_count(0)
+            check('new conversation clears the card and says the history stays', '之前的请求仍留在历史里' in await pg.locator('.toast').first.inner_text())
+            check('the new-conversation button goes away once no context is left', await new_btn.count() == 0)
+            await pg.locator('.bar-tools button').first.click()
+            check('new conversation keeps the earlier requests in the history', await pg.locator('.run-history .hist').count() >= 2)
+            await pg.locator('.bar-tools button').first.click()
             n = len(lines(claude_log))
-            await pg.locator('.ctx-chip:not(.refchip):not(.imgtoggle)').click()
-            check('the chip switches to a new conversation', '新对话' in await pg.locator('.ctx-chip:not(.refchip):not(.imgtoggle)').inner_text())
             await box.press('Enter')
             await expect(feed).to_contain_text('Claude Code 完成', timeout=15000)
-            check('a request marked as new starts a fresh session', lines(claude_log)[n]['resume'] is None, lines(claude_log)[n])
+            check('a request after a new conversation starts a fresh session', lines(claude_log)[n]['resume'] is None, lines(claude_log)[n])
             await pg.get_by_role('button', name='收起输入栏').click()
             check('the bar folds to a pill', await pg.locator('.bar-pill').count() == 1 and await box.count() == 0)
             await pg.reload()

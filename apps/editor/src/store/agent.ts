@@ -76,8 +76,6 @@ export interface AgentState {
   chatFocus: string | null;
   /** the project's Claude Code conversation, kept by the server: the next request continues it */
   conversation: Conversation | null;
-  /** the next Claude Code request starts a fresh session even though one could be continued */
-  freshNext: boolean;
   /** settings the person changed by hand since Claude Code last ran: told to it with the next request */
   changes: ConfigChange[];
   /** the change the bar offers a follow-up for */
@@ -97,13 +95,12 @@ export const agentInitial = (): AgentState => ({
   turns: [],
   chatNote: null,
   chatFocus: null,
-  freshNext: false,
   changes: [],
   followUp: null,
 });
 
 /** What a newly opened project starts from: the conversation of the last one is gone (the bar's own look is kept). */
-export const agentReset = (): Partial<AgentState> => ({ delegates: [], conversation: null, lastRun: null, runHidden: false, turns: [], draft: '', chatNote: null, chatFocus: null, historyOpen: false, freshNext: false, changes: [], followUp: null });
+export const agentReset = (): Partial<AgentState> => ({ delegates: [], conversation: null, lastRun: null, runHidden: false, turns: [], draft: '', chatNote: null, chatFocus: null, historyOpen: false, changes: [], followUp: null });
 
 /** Add a turn to the stored ones, or replace the one with its id. */
 function upsertTurn(list: Turn[], turn: Turn): Turn[] {
