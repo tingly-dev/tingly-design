@@ -253,6 +253,23 @@ async def main():
         await expect(pg.locator('[data-board="Main.dc.html"]')).to_be_visible()
         check('switch back to the first page', True)
 
+        # page rows drag to reorder, and Alt+↑/↓ moves the focused row without a mouse
+        await pg.locator('.bar.left .tb.text').click()
+        p2 = pg.locator('.menu .prow[data-page-id="p2"]')
+        p1 = pg.locator('.menu .prow[data-page-id="p1"]')
+        a, pbox = await p2.bounding_box(), await p1.bounding_box()
+        await pg.mouse.move(a['x'] + a['width'] / 2, a['y'] + a['height'] / 2)
+        await pg.mouse.down()
+        await pg.mouse.move(pbox['x'] + pbox['width'] / 2, pbox['y'] + 3, steps=6)
+        await pg.mouse.up()
+        ok = await wait_for(lambda: [p['id'] for p in canvas()['pages']] == ['p2', 'p1'])
+        check('dragging a page row writes the new order to canvas.json', ok, str([p['id'] for p in canvas()['pages']]))
+        await pg.locator('.menu .prow[data-page-id="p2"] .mi').focus()
+        await pg.keyboard.press('Alt+ArrowDown')
+        ok = await wait_for(lambda: [p['id'] for p in canvas()['pages']] == ['p1', 'p2'])
+        check('Alt+↓ moves the focused page later without a mouse', ok, str([p['id'] for p in canvas()['pages']]))
+        await pg.keyboard.press('Escape')
+
         # --- full window and export ------------------------------------------
         await pg.locator('[data-board="Agents.dc.html"] .strip button[aria-label^="全屏打开"]').click()
         focus = pg.frame_locator('.focus iframe')

@@ -99,6 +99,7 @@ export default {
     moveDown: 'Move down',
     moveEarlier: 'Move earlier',
     moveLater: 'Move later',
+    moveToEnd: 'Move to the end',
   },
   topbar: {
     rename: 'Double-click to rename',

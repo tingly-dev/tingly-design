@@ -85,11 +85,18 @@
   padding: 4px 0;
   cursor: pointer;
   border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
 }
 
 
 .thumb.over {
   border-top-color: var(--accent);
+}
+
+/* a drop in the lower half inserts after this slide */
+.thumb.over.after {
+  border-top-color: transparent;
+  border-bottom-color: var(--accent);
 }
 
 

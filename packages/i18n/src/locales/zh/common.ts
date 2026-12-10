@@ -102,6 +102,7 @@ export default {
     moveDown: '下移',
     moveEarlier: '前移',
     moveLater: '后移',
+    moveToEnd: '移到最后',
   },
   topbar: {
     rename: '双击改名',

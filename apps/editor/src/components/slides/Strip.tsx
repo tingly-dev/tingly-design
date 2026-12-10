@@ -20,6 +20,8 @@ function Thumb({
   id,
   index,
   last,
+  afterId,
+  onDropSlide,
   onPickNew,
   onApply,
   onSave,
@@ -27,6 +29,9 @@ function Thumb({
   id: string;
   index: number;
   last: boolean;
+  /** the slide after this one, so a drop below it can land before that slide */
+  afterId: string | null;
+  onDropSlide: (from: string, at: 'before' | 'after') => void;
   onPickNew: (after: string) => void;
   onApply: (slideId: string) => void;
   onSave: (slideId: string) => void;
@@ -44,7 +49,7 @@ function Thumb({
   const hidden = useMemo(() => (live && source ? isHidden(id) : false), [live, source, id]);
   const errors = useMemo(() => (live && source ? checkSlide(parsed(source), id).filter((i) => i.level === 'error').length : 0), [live, source, id]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState<'before' | 'after' | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
   useEffect(() => {
@@ -66,7 +71,7 @@ function Thumb({
   return (
     <div
       ref={ref}
-      className={`thumb ${current ? 'on' : ''} ${hidden ? 'skipped' : ''} ${over ? 'over' : ''}`}
+      className={`thumb ${current ? 'on' : ''} ${hidden ? 'skipped' : ''} ${over ? `over ${over}` : ''}`}
       role="option"
       aria-selected={current}
       aria-label={t('slides.strip.thumb', { n: index + 1, title: slideTitle(source, id) })}
@@ -85,13 +90,16 @@ function Thumb({
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes('text/x-slide')) return;
         e.preventDefault();
-        setOver(true);
+        const r = e.currentTarget.getBoundingClientRect();
+        setOver(e.clientY < r.top + r.height / 2 ? 'before' : 'after');
       }}
-      onDragLeave={() => setOver(false)}
+      onDragLeave={() => setOver(null)}
       onDrop={(e) => {
-        setOver(false);
+        const r = e.currentTarget.getBoundingClientRect();
+        const at = e.clientY < r.top + r.height / 2 ? 'before' : 'after';
+        setOver(null);
         const from = e.dataTransfer.getData('text/x-slide');
-        if (from && from !== id) moveSlide(from, id);
+        if (from && from !== id) onDropSlide(from, at);
       }}
     >
       <span className="num">{index + 1}</span>
@@ -186,6 +194,8 @@ export function Strip() {
                   id={id}
                   index={index}
                   last={index === ids.length - 1}
+                  afterId={ids[index + 1] ?? null}
+                  onDropSlide={(from, at) => moveSlide(from, at === 'before' ? id : (ids[index + 1] ?? null))}
                   onPickNew={(after) => setPicker({ mode: 'new', after })}
                   onApply={(slideId) => setPicker({ mode: 'apply', slideId })}
                   onSave={(slideId) => setSaveFor(slideId)}

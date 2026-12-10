@@ -5,7 +5,7 @@ import { HIDE_ATTR, LOCK_ATTR, layerTree, type Layer } from '@dc/core';
 import { canvasOf, display, parsed, selKey, toast, useCanvas, useStore } from '../../../store';
 import { editElement, newUndoGroup } from '../../../editEngine';
 import { focusBoard, onPage } from '../../canvas/view';
-import { updateBoard, updateNote } from '../../../actions';
+import { reorderCanvasRows, updateBoard, updateNote, type CanvasRow } from '../../../actions';
 import { allFlagged, keyOf, selectionOf, setFlags, soloPlan } from '../../../layerFlags';
 import { setSelection } from '../../../selection';
 import { moveRowsToBoard } from '../../../canvasMove';
@@ -46,6 +46,18 @@ const dragCtx: DragCtx = {
   editElement: (file, ops, actor, group) => editElement(file, ops, actor, group),
   newUndoGroup: () => newUndoGroup(),
   moveRows: (from, tids, to, target, where, group) => moveRowsToBoard(from, tids, to, target, where, group),
+  moveCanvasRows: (keys, beforeKey, group) => {
+    const rows: CanvasRow[] = [];
+    for (const k of keys) {
+      const s = selectionOf(k);
+      if (s?.kind === 'note') rows.push({ kind: 'note', id: s.id });
+      else if (s?.kind === 'board') rows.push({ kind: 'board', file: s.file });
+    }
+    if (!rows.length) return;
+    const b = beforeKey ? selectionOf(beforeKey) : null;
+    const before: CanvasRow | null = b?.kind === 'note' ? { kind: 'note', id: b.id } : b?.kind === 'board' ? { kind: 'board', file: b.file } : null;
+    reorderCanvasRows(rows, before, group);
+  },
 };
 
 /** Which rows are open, expanded down to the selection and scrolled into view when it changes. */

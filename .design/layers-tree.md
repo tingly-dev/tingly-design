@@ -43,6 +43,14 @@
 
 Alt 点击眼睛：同一层的兄弟全部隐藏，只留这一项显示；这一项已经是唯一显示的，再 Alt 点击把兄弟全部放回来。“同一层”在画布顶层是画布项和画板放在一起，在画板和幻灯片里是同一个父元素的子元素。悬停提示写明了这个手势，因为它不可见。
 
+### 2.2 行在列表内挪动
+
+- **元素行**：拖到另一层里、另一张画板里，或同级重排；规则、插入线、自动展开、多选整组和撤销见 [element-move.md](./element-move.md) §4。它只做元素之间的移动。
+- **画布顶层行**（便签 / 标题 / 形状 / 图片，以及画板）：同一套指针拖动（4px 阈值、插入线、Esc 取消、拖动中不重建树），但只在**同一种对象**之间调序：画布项按 `canvas.notes` 的键顺序画，画板按 `canvas.order` 画，是两个顺序，所以“把画板放到两个便签中间”没有可写回的表达方式，拖到另一类的行上不落点。拖到树底部空白处表示“放到这一类的最后”（`.layers.drop-end` 画一条线）。锁定的行、隐藏的画板不开始拖动也不作为落点；跨页仍不在树里。
+- **一次操作一个撤销**：同一类的多行一次写回（`reorderCanvasRows`），选中按 id / 文件保留，拖动结束后不重新选中别的行。
+- **无鼠标入口**：选中画布项或画板后 `Alt+↑/↓` 在同一类里前后挪一格，`Alt+Home/End` 到最前 / 最后；右键菜单也有上移 / 下移；原来的 `[` `]` 仍是移到最前 / 最后。图层的 z 序就是这里的顺序，所以画板、便签的“移到最前”也走同一条写回路径。
+- 别处的同类列表用同一套语义：画布页面的菜单行可拖动调序（`canvas.json.pages`），幻灯片缩略图拖到一张的上半 / 下半分别插到它前 / 后（末页因此可以直接追加到末尾），动效的场景块可拖到另一块的前 / 后；三者都有 `Alt+↑/↓` 和菜单里的“移到最后”。
+
 ## 3. 考虑过的其他做法
 
 - **只在编辑器里记（`localStorage` 或 store）**：做起来最快，但前面说了：Claude Code 看不到、不进导出、不跟着项目走。放弃。
@@ -57,7 +65,8 @@ Alt 点击眼睛：同一层的兄弟全部隐藏，只留这一项显示；这�
 - `packages/core/src/layers.ts`：`HIDE_ATTR`、`LOCK_ATTR`、`HIDE_CSS`；`Layer.hidden`、`Layer.locked`（元素自己的开关，继承在树里算）。
 - `packages/core/src/canvas.ts`：`BoardEntry`、`NoteEntry` 的 `hidden`、`locked`。
 - `packages/sandbox/src/runtime.tsx`：`tidOf`（点到锁定的往外找）、`draggable`、双击改字、锁定元素不画缩放手柄。
-- `apps/editor/src/components/panel/layers/LayerTree.tsx`：`LayerRow`、`ElementRows`、`CanvasLayers`、`ElementLayers`；动效的 `MotionLayers`（`MotionPanel.tsx`）只算"何时入场"再交给 `ElementLayers`。
+- `apps/editor/src/components/panel/layers/LayerTree.tsx`：`LayerRow`、`ElementRows`、`CanvasLayers`、`ElementLayers`；动效的 `MotionLayers`（`MotionPanel.tsx`）只算"何时入场"再交给 `ElementLayers`。行的拖动在 `layers/treeDrag.ts`（元素跨层 / 跨画板，以及 §2.2 的画布顶层行）。
+- 列表内调序：`actions.ts` 的 `reorderCanvasRows` / `shiftCanvasRow` / `moveCanvasRowTo` / `movePage` / `shiftPage`，`canvas/Bars.tsx` 的 `PagesMenu` 行拖动与 `Alt+↑/↓`，`slides/Strip.tsx` 的上下半落点，`motion/Timeline.tsx` 的场景块指针拖动，`motion/motion.ts` 的 `moveSceneBefore` / `moveSceneTo`；键盘入口在 `shortcuts.ts`。
 - `Canvas.tsx`、`Item.tsx`、`Board.tsx`：画布上的隐藏和锁定。
 - 技能 `dc-canvas`、`slides`、`motion` 和 `delegate.ts` 的系统提示都说明了这两个属性：Claude Code 重写元素时保留它们，被要求"藏起来"时加 `data-hide` 而不是删。
 

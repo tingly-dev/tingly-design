@@ -13,6 +13,7 @@ import {
   paste,
   resetCrop,
   selectedElement,
+  shiftCanvasRow,
   startCrop,
   ungroupSelection,
   updateNote,
@@ -91,6 +92,12 @@ export function ContextMenu() {
       <MenuDivider />
       <MenuItem label={t('canvas.menu.toLast')} keys="]" disabled={isRoot || lk} onSelect={run(() => orderSelection('last'))} />
       <MenuItem label={t('canvas.menu.toFirst')} keys="[" disabled={isRoot || lk} onSelect={run(() => orderSelection('first'))} />
+      {(sel.kind === 'note' || (sel.kind === 'board' && kind === 'design')) && (
+        <>
+          <MenuItem label={t('common.item.moveUp')} keys="⌥↑" disabled={lk} onSelect={run(() => shiftCanvasRow(sel.kind === 'note' ? { kind: 'note', id: sel.id } : { kind: 'board', file: sel.file }, -1))} />
+          <MenuItem label={t('common.item.moveDown')} keys="⌥↓" disabled={lk} onSelect={run(() => shiftCanvasRow(sel.kind === 'note' ? { kind: 'note', id: sel.id } : { kind: 'board', file: sel.file }, 1))} />
+        </>
+      )}
       {sel.kind === 'el' && !isRoot && !lk && moveTargets(sel.file).length > 0 && (
         <MenuItem label={t('canvas.move.menu')} keys="M" onSelect={run(() => useStore.setState({ moveMenu: { x: menu.x, y: menu.y } }))} />
       )}

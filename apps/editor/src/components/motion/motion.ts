@@ -347,6 +347,26 @@ export function moveScene(id: string, dir: -1 | 1): void {
   editMotion((raw) => void (raw.order = order), t('motion.journal.sceneMoved', { id }));
 }
 
+/** Move a scene before another (`null` = the end). One edit, so one undo. */
+export function moveSceneBefore(id: string, before: string | null): void {
+  const order = orderIds();
+  if (!order.includes(id) || id === before) return;
+  const rest = order.filter((x) => x !== id);
+  const at = before ? rest.indexOf(before) : rest.length;
+  if (at < 0) return;
+  const next = [...rest];
+  next.splice(at, 0, id);
+  if (next.every((x, i) => x === order[i])) return;
+  editMotion((raw) => void (raw.order = next), t('motion.journal.sceneMoved', { id }));
+}
+
+/** Move a scene to the start or the end of the piece. */
+export function moveSceneTo(id: string, to: 'first' | 'last'): void {
+  const order = orderIds();
+  const first = order.find((x) => x !== id);
+  moveSceneBefore(id, to === 'first' ? (first ?? null) : null);
+}
+
 // ------------------------------------------------------------- timing of one element
 
 /** One element's timing in the format on screen: its entrance, exit and keyframe tracks. */
