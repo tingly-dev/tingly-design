@@ -37,6 +37,7 @@ idx = sorted(glob.glob(folder + '/*.json'))
 if idx: tool('Read', {'file_path': idx[0]}); time.sleep(d)
 tool('Grep', {'pattern': 'title', 'path': folder}); time.sleep(d)
 if 'SLOW' in prompt: time.sleep(30)
+if 'PAUSE' in prompt: time.sleep(3)
 cands = sorted(glob.glob(folder + '/*.dc.html')) + sorted(glob.glob(folder + '/slides/*.html')) + sorted(glob.glob(folder + '/tabs/*.md')) \
     + sorted(glob.glob(folder + '/scenes/*.html')) + sorted(glob.glob(folder + '/files/index.html')) + sorted(glob.glob(folder + '/README.md'))
 p = cands[0]
@@ -120,7 +121,7 @@ async def main():
 
             # Claude Code: one summary line, single-line records, detail in the conversation column
             original = {f: read('tingly-box-console-canvas', f) for f in os.listdir(os.path.join(projects, 'tingly-box-console-canvas')) if f.endswith('.dc.html')}
-            await box.fill('把标题改短')
+            await box.fill('PAUSE 把标题改短')
             await box.press('Enter')
             await expect(feed.locator('.run-summary')).to_be_visible(timeout=5000)
             await expect(feed).to_contain_text('Claude Code 正在', timeout=5000)
@@ -132,11 +133,15 @@ async def main():
             check('a step names project files relative to the project', tmp not in await feed.inner_text(), await feed.inner_text())
             check('what Claude Code says is a record line', await feed.locator('.run-say', has_text='先看格式说明').count() == 1)
             check('a running run shows its elapsed time', '已 ' in await feed.locator('.run-time').inner_text())
-            # reading up pauses the follow until the person asks for the latest again
-            await records.first.evaluate("el => { el.closest('.run-steps').scrollTop = 0; el.closest('.run-steps').dispatchEvent(new Event('scroll')); }")
+            # the list is about three rows tall and scrolls; reading up pauses the follow until the person asks for the latest again
+            for _ in range(60):
+                if await records.count() >= 4: break
+                await pg.wait_for_timeout(100)
+            check('the records scroll inside the card', await feed.locator('.run-steps.records').evaluate('el => el.scrollHeight > el.clientHeight'))
+            await feed.locator('.run-steps.records').evaluate("el => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')); }")
             await expect(feed.locator('.run-jump')).to_be_visible(timeout=3000)
             seen = await records.count()
-            for _ in range(40):
+            for _ in range(60):
                 if await records.count() > seen: break
                 await pg.wait_for_timeout(100)
             check('a record arriving while the person reads up does not pull the list down', await feed.locator('.run-steps.records').evaluate('el => el.scrollTop') < 4, await feed.locator('.run-steps.records').evaluate('el => el.scrollTop'))
@@ -222,11 +227,13 @@ async def main():
             # stopping, and an editor that opens mid-run
             await box.fill('SLOW 改标题')
             await box.press('Enter')
+            await expect(feed).to_contain_text('Claude Code 正在', timeout=5000)
             await expect(feed.locator('.run-steps.records li', has_text='搜索')).to_have_count(1, timeout=10000)
             pg2 = await b.new_page(locale='zh-CN', viewport={'width': 1280, 'height': 800})
             await pg2.goto(f'{base}/?p=tingly-box-console-canvas')
             await expect(pg2.locator('.runfeed .run-summary')).to_be_visible(timeout=8000)
             await expect(pg2.locator('.runfeed .run-summary')).to_contain_text('读', timeout=8000)
+            await expect(pg2.locator('.runfeed .run-steps.records li').nth(2)).to_be_visible(timeout=10000)
             check('an editor opened mid-run sees the records so far', await pg2.locator('.runfeed .run-steps.records li').count() >= 3)
             await pg2.close()
             await pg.locator('.prompt .send.stop').click()
@@ -236,6 +243,7 @@ async def main():
             check('stopping a run that is not running is refused', st == 404, st)
 
             # every kind gets the same feed
+            await pg.set_viewport_size({'width': 1600, 'height': 900})
             for proj, kind, unit in [('tingly-design-intro-slides', 'slides', 'slides/'), ('tingly-design-system', 'design-system', 'README.md'), ('tingly-box-usage-dashboard', 'dashboard', 'files/index.html'),
                                      ('tingly-design-guide-doc', 'docs', 'tabs/'), ('tingly-design-motion', 'motion', 'scenes/')]:
                 await pg.goto(f'{base}/?p={proj}')
@@ -265,9 +273,13 @@ async def main():
             n = len(lines(claude_log))
             await box.fill('SLOW 再改一下')
             await box.press('Enter')
+            await expect(feed).to_contain_text('Claude Code 正在', timeout=5000)
             await expect(feed.locator('.run-step').first).to_be_visible(timeout=15000)
             h1 = (await stage.bounding_box())['height']
             check('the stage does not move while a run shows its steps', abs(h0 - h1) < 1, (h0, h1))
+            for _ in range(100):
+                if len(lines(claude_log)) > n: break
+                await pg.wait_for_timeout(100)
             check('a request after a finished run resumes its session', lines(claude_log)[n]['resume'] == '5b0c1a2e-3d4f-4a6b-8c9d-0e1f2a3b4c5d', lines(claude_log)[n])
             await pg.locator('.prompt .send.stop').click()
             await expect(pg.locator('.prompt .send:not(.stop)')).to_be_visible(timeout=10000)

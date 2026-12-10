@@ -27,6 +27,9 @@ export function useBarKeys(box: RefObject<HTMLTextAreaElement | null>): void {
     const away = (e: PointerEvent) => {
       // a menu opened from the bar is drawn on the body but belongs to it
       if ((e.target as Element).closest?.('[role=menu]')) return;
+      // the run card and history float above the bar: clicking a record must not blur the box (the Enter hint
+      // would disappear and the card would move between mousedown and mouseup, swallowing the click)
+      if ((e.target as Element).closest?.('.runfeed, .run-history')) return;
       if (!box.current?.closest('.prompt, .dsask')?.contains(e.target as Node)) letGo();
     };
     const unselect = useStore.subscribe((s, prev) => {
