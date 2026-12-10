@@ -1,7 +1,8 @@
 # 编辑器的 UI 层：直接使用 Tingly Box 的 MUI 主题
 
-状态：**主题、请求栏、右侧栏页签与侧栏外壳（Review / 看板 / 评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器 / 画布图层树与文件列表 / 检查器分区标题 / 设计系统左导航）已实施**；其余面板、列表和对话框仍在 CSS 上，按需迁移。请求栏的交互见
+状态：**主题、请求栏、右侧栏页签与侧栏外壳（Review / 看板 / 评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器 / 画布图层树与文件列表 / 检查器分区标题 / 设计系统左导航）、菜单与对话框已实施**；其余面板、列表和分段控件仍在 CSS 上，按需迁移。请求栏的交互见
 [composer.md](./composer.md)，右侧栏这次只换了页签条（[right-panel.md](./right-panel.md)），
+对话框的焦点与 Esc 约定见 [dialog.md](./dialog.md)，
 主题来源见 [editor-themes.md](./editor-themes.md)，
 跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
 
@@ -88,7 +89,7 @@ Tingly Box 的 Composer；业务（store、附件、delegate、interject、i18n�
 | 1 | MUI 依赖、主题映射、Provider、请求栏移植、#668 停靠切换 | **已实施** |
 | 2 | 右侧栏 tab 化（#103）以同一主题为基座 | **已实施**（只做 Files 页签，见 [right-panel.md](./right-panel.md)） |
 | 3 | 侧栏外壳原语（`ui/sidebar.tsx`：`SidebarHeader` / `SidebarSection`（含 `dense` 标题）/ `SidebarSubheading` / `SidebarRow` / `CountBadge` / `EmptyState`），先迁 Review、看板 Sources / Code 与文档评论栏；随后文档标签栏与大纲；再是幻灯片缩略图列的分组标题与添加外壳、动效检查器的分区标题 | 第一批**已实施**；文档标签栏与大纲**已实施**（行内重命名与行菜单仍自定义）；幻灯片缩略图列与动效检查器标题**已实施**（缩略图、时间轴、图层行仍手写）；画布图层树与文件列表**已实施**（空态 / 计数 / 文件分组标题用共享件；图层行、拖拽、多选、文件密行仍手写）；检查器各类型的分区标题与设计系统左导航**已实施**（`dense` 标题与 `SidebarSubheading` 让标题对齐字段；字段控件、导航列宽与命名空间行仍手写） |
-| 4 | 菜单 / 对话框 / 分段控件按需迁移 | 后续，逐个替换，不改行为 |
+| 4 | 菜单 / 对话框 / 分段控件按需迁移 | 菜单、对话框与确认框**已实施**（见 §8）；分段控件仍是 CSS，按需替换 |
 | 5 | 画布、幻灯片、文档内部的外观 | 不迁移：工作内容有自己的颜色与排版 |
 
 侧栏迁移的规矩：外壳（标题行、分组标题、行、计数、空态）进 MUI，外壳的样式来自主题，语义 class
@@ -114,3 +115,45 @@ gap 仍由 `.sec` 管，字段行原样保留。
   差异必须说明原因。
 - **不做**：全量重写编辑器、把画布内容搬进 MUI、引入第二套 icon 库、改 server/core 协议、
   改 skills 或打包。
+
+## 8. 菜单与对话框
+
+两个共用外壳都换成了 MUI，调用点、class 契约和键盘行为不变；区域 CSS 只留布局。
+
+**菜单**（`components/Menu.tsx`）：`Menu` 是 MUI `Menu`，按屏幕坐标定位
+（`anchorReference="anchorPosition"`，`align="right"` 用 `transformOrigin` 对齐），翻转、
+限位、遮罩点击与出入动画由 MUI 负责。`.menu` 留在带 `role="menu"` 的列表上，`.mi` 留在每个
+MUI `MenuItem` 上，`aria-label`/`data-*`/`lang` 原样透传，所以 `.menu .mi`、
+`[data-new] .mi`、`[data-lang]`、`get_by_role('menuitem')` 等选择器不变。菜单的分组标题、
+说明和分隔线改用同文件导出的 `MenuHeading` / `MenuHint` / `MenuDivider`（MUI `Divider`），
+保留 `.head` / `.mhint` / `.msep` 类名；条目上的 `hint` 改用 MUI `Tooltip`（原先的
+`.mh` 浮层删除），快捷键 `.k` 与图标 `.ic` 仍在。高频自定义内容（改名输入框、主题色板、
+启动器的彩色图标块）保留手写。
+
+键盘仍归编辑器：打开时焦点落在第一个可操作项，坐标键在 `.mi` 之间循环，Esc / 外部点击 /
+窗口失焦关闭，Tab 离开而不关菜单。MUI `MenuList` 自己的方向键与 Tab 处理在 window 捕获阶段
+被拦住，避免同一事件移动两次焦点。菜单不把焦点交还触发按钮（与迁移前一致）。
+
+**对话框**（`components/Dialog.tsx`）：`Dialog` 是 MUI `Dialog`，标题用 `DialogTitle`，
+右上角是 `IconButton` + `Tooltip`，`actions` 参数渲染 MUI `DialogActions`（确认框用它，
+按钮仍是 `.btn` 的 class）。`.lmodal` 留在 MUI 的 modal 根上，`.ldialog`（加各自的 class）
+留在 `role="dialog"`、`aria-modal="true"` 的 Paper 上，`aria-label` 是标题，`onSubmit` 时
+Paper 就是 `<form>`。宽度不再是 Paper 上的 CSS：MUI 的 Paper 固定 600px 上限并自带
+`width`，所以 `Dialog` 在 `sx` 里读 `var(--ldialog-width, min(520px, 100%))`，
+`.ldialog` 和 `.ldialog.tpl-wide` / `.layoutpick` / `.searchdlg` / `.bpick` /
+`.files-preview` 只设这个变量，窗口小时以 `calc(100% - 64px)` 收住。
+
+焦点仍按 [dialog.md](./dialog.md) 的约定，由编辑器负责：MUI 的自动聚焦、焦点陷阱和焦点恢复
+都关掉；Paper 的 ref 回调在 MUI 真正挂载后落首次焦点（MUI 的 Portal 晚于本组件的 effect），
+Tab 循环、Esc 只给最上层对话框（MUI 的 `Modal` 自己判断顶层，菜单在上时留给菜单）、
+关闭时在 layout 阶段把焦点交还打开者（菜单项已消失时退回“最后一个菜单/对话框之外的焦点”）。
+ConfirmDialog 的取消/删除按钮随 `actions` 进入 `DialogActions`，`.confirmdlg .btn.*`
+选择器不变。
+
+**一处顺带修的边界**：编辑器给自定义主题派生的 token 是 `color-mix(...)`，MUI 的
+`createTheme` 在派生 `light` / `dark` 时只认 hex/rgb/hsl，会抛错。`ui/muiTheme.ts` 的
+`solid()` 在进 palette 前把这类颜色解析成等值 hex（CSS 变量仍是原来的 `color-mix`）。
+
+**e2e 语义更新**（不放宽断言）：菜单项从 `<button class="mi">` 变成 MUI 的
+`div[role=menuitem].mi`，`e2e/launcher.py` 的 `.menu button.mi` 改成 `.menu .mi`；
+新建项目对话框的标题输入框改为 `autoFocus`（MUI Portal 让原来的 ref effect 跑得太早）。
