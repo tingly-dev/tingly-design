@@ -1019,6 +1019,12 @@ button.file-chip:hover {
 }
 
 
+.runfeed.compact .run-wait .MuiTypography-root {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+
 .runfeed.compact .run-steps.records li:hover {
   background: var(--hover);
 }
