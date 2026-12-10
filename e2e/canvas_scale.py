@@ -10,6 +10,8 @@ positioned sibling and a second artboard whose card is authored at double size:
 - a whole artboard scales its frame and page together, and one Undo takes both back;
 - a size typed in the panel's size rows rescales the page, and one Undo takes the page back with the
   frame (and Redo puts both back);
+- an invalid or out-of-range width typed there goes back to the applied width once it is committed
+  (clamped where a number is taken);
 - a locked artboard's percentage field is disabled.
 
 Run with `pnpm dev` up: python3 e2e/canvas_scale.py (or pnpm e2e canvas_scale).
@@ -23,7 +25,7 @@ import re
 import shutil
 import time
 
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, expect
 from PIL import Image, ImageChops, ImageStat
 from common import wait_for as _wait_for
 from common import read_project
@@ -327,7 +329,21 @@ async def main():
             await pg.keyboard.press('Control+z')
             check('the page and the size are back before the locked check', await wait_for(lambda: board()['w'] == 800 and 'font-size:20px' in src()))
 
-            # 9) a locked artboard cannot be scaled from the panel
+            # 9) an input the board never took snaps back to the applied size; a clamped one shows the clamp
+            w_inp = pg.locator('.panel input[aria-label="Width"]').first
+            await w_inp.fill('abc')
+            await w_inp.press('Enter')
+            await expect(w_inp).to_have_value('800')
+            check('a non-numeric width is refused and the field goes back to the applied width', board()['w'] == 800)
+            await w_inp.fill('-5')
+            await w_inp.press('Enter')
+            check('an out-of-range width is still clamped', await wait_for(lambda: board()['w'] == 40), str(board()))
+            await expect(w_inp).to_have_value('40')
+            check('and the field shows the clamped width', True)
+            await pg.keyboard.press('Control+z')
+            check('one Undo takes the clamp back', await wait_for(lambda: board()['w'] == 800))
+
+            # 10) a locked artboard cannot be scaled from the panel
             await pg.locator('.layers .lr[data-key="Ref.dc.html"]').click()
             locked_inp = pg.locator('.panel input[aria-label="Scale content"]')
             await locked_inp.wait_for(state='visible')
