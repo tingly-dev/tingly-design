@@ -124,7 +124,8 @@
         "theme",
         "launcher",
         "export_menu",
-        "i18n"
+        "i18n",
+        "menus"
       ],
       "baseline": true
     },
