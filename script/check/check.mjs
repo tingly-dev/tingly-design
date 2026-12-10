@@ -184,7 +184,10 @@ function e2eSteps(args) {
 function runFromImpact(verifyArgs, runArgs, extraEnv) {
   const env = { ...process.env, ...(extraEnv || {}) };
   const shell = IS_WINDOWS ? { shell: true } : {};
-  const plan = spawnSync('pnpm', verifyArgs, { cwd: ROOT, env, encoding: 'utf8', ...shell });
+  // `--silent` keeps pnpm's `> script` banner off stdout: this output is parsed
+  // as JSON below, and with the banner present the parse always failed and the
+  // plan silently fell back to --smoke.
+  const plan = spawnSync('pnpm', ['--silent', ...verifyArgs], { cwd: ROOT, env, encoding: 'utf8', ...shell });
   if (plan.stdout) process.stdout.write(plan.stdout);
   if (plan.stderr) process.stderr.write(plan.stderr);
 
