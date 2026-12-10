@@ -10,14 +10,15 @@
 //   pnpm verify --all                      every suite but the real one (delegate)
 //   pnpm verify attach chat_panel          exactly these suites
 //   pnpm verify --suites attach,chat_panel the same, for a script
+//   pnpm verify baseline-debt              read-only: baseline-affecting commits since the last recording
 // See .design/verification-baseline.md and e2e/impact.json.
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedFiles, defaultBase, formatPlan, readManifest, readMap, resolvePlan } from './verify-lib.mjs';
+import { baselineDebt, changedFiles, defaultBase, formatPlan, readManifest, readMap, resolvePlan } from './verify-lib.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const HELP = `Usage: pnpm verify [--changed|--all] [options] [suite...]
+const HELP = `Usage: pnpm verify [--changed|--all|baseline-debt] [options] [suite...]
 
   --changed              derive the suites from the diff (default)
   --all                  every suite but the real one (delegate)
@@ -30,6 +31,7 @@ const HELP = `Usage: pnpm verify [--changed|--all] [options] [suite...]
   --list-suites          print the suite names on one line; run nothing
   --no-core              do not run pnpm test/typecheck/knip/depcheck
   --no-e2e               do not run the e2e suites
+  baseline-debt          read-only list of baseline-affecting commits since the last recording
   -h, --help             this text`;
 
 function fail(message) {
@@ -66,15 +68,42 @@ for (let i = 0; i < argv.length; i++) {
   else if (arg === '--base' || arg.startsWith('--base=')) opts.base = value();
   else if (arg === '--files' || arg.startsWith('--files=')) opts.files = parseList(value());
   else if (arg === '--suites' || arg.startsWith('--suites=')) opts.suites.push(...parseList(value()));
+  else if (arg === 'baseline-debt' && positional.length === 0) opts.mode = 'baseline-debt';
   else if (arg.startsWith('-')) fail(`unknown option ${arg}\n\n${HELP}`);
   else positional.push(arg);
 }
 
-for (const name of positional) opts.suites.push(name);
+for (const name of positional) {
+  if (opts.mode === 'baseline-debt') fail(`unknown argument ${name}`);
+  opts.suites.push(name);
+}
 if (opts.all && opts.suites.length) fail('--all and an explicit suite list cannot be combined');
 
 const manifest = readManifest(ROOT);
 const map = readMap(ROOT);
+
+if (opts.mode === 'baseline-debt') {
+  const debt = baselineDebt(ROOT, map);
+  if (opts.json) {
+    console.log(JSON.stringify(debt, null, 2));
+    process.exit(0);
+  }
+  if (!debt.recorded) {
+    console.log(`baseline debt: ${debt.reason}`);
+    process.exit(0);
+  }
+  const when = debt.recorded.replace('T', ' ').replace(/(\.\d+)?Z$/, ' UTC');
+  console.log(`baseline debt: recorded ${when}${debt.source ? ` from ${debt.source}` : ''}`);
+  if (!debt.commits.length) {
+    console.log('  no baseline-affecting commit since the last recording');
+    process.exit(0);
+  }
+  const areas = Object.entries(debt.areas).map(([area, count]) => `${area} (${count})`).join(', ');
+  console.log(`  ${debt.commits.length} commit(s) touch baseline paths: ${areas}`);
+  for (const commit of debt.commits) console.log(`  ${commit.hash} ${commit.at.slice(0, 10)} ${commit.subject} — ${commit.areas.join(', ')}`);
+  console.log('  recording stays manual: run the E2E patrol workflow with "record baselines" when the batch is ready.');
+  process.exit(0);
+}
 
 let plan;
 try {

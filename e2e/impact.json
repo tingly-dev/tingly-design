@@ -842,7 +842,7 @@
       "baseline": true
     },
     {
-      "area": "docs",
+      "area": "documentation",
       "why": "Documentation and design notes change no runtime behaviour",
       "paths": [
         "docs/**",
