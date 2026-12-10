@@ -171,6 +171,33 @@
   overflow-y: auto;
 }
 
+
+/* A menu entry takes focus when the menu opens (Menu.tsx), but that focus is not a highlight: only
+   the keyboard's own navigation (`.nav`, set by the arrows or Tab) and the pointer light a row,
+   so the two never light together and the first paint has no highlighted row. A picked row keeps
+   its selected background either way. */
+
+.menu:not(.nav) .mi:focus:not(.Mui-selected),
+.menu:not(.nav) .mi.Mui-focusVisible:not(.Mui-selected) {
+  background-color: transparent;
+}
+
+
+.menu.nav .mi:hover:not(.Mui-selected):not(:focus) {
+  background-color: transparent;
+}
+
+
+.menu.nav .mi:focus,
+.menu.nav .mi.Mui-focusVisible {
+  background-color: var(--hover);
+}
+
+
+.menu .mi.Mui-disabled:hover {
+  background-color: transparent;
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;

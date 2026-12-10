@@ -48,6 +48,7 @@
 | [right-panel.md](./right-panel.md) | 右侧栏：只把画布的文件列表收进右栏作为一个 Files 页签（MUI scrollable Tabs）；顶栏少一个 14px 的 Files 图标，右栏这一组保持 16px / 1.6、选中态不变；Comments、Review、Git 提交与时钟 / Changes / Stages、导入导出、看板 Sources/Code、文档 Earlier versions 都不动；状态迁移、宽度合并与 e2e | 已实施（2026-12-10） |
 | [editor-themes.md](./editor-themes.md) | 编辑器外壳的主题：一份注册表（`THEMES`）推出预设、外观菜单和脚本 API，名字只在 i18n；调色板一份预设一份文件、同步脚本按文件夹拷贝；首屏由 `base.css` 兜底 | 已实施 |
 | [dialog.md](./dialog.md) | 对话框：所有模态框共用一个 MUI `Dialog`——遮罩、标题和关闭、焦点进出、Tab 留在框内、Esc 和菜单的先后 | 已实施 |
+| [menu.md](./menu.md) | 弹出菜单的焦点与高亮：打开时焦点进第一项但不画高亮，方向键 / Tab 才亮，hover 与键盘互斥，禁用项不参与；为什么 `:focus-visible` 在沙箱右键后会误判 | 已实施 |
 | [search.md](./search.md) | 项目级搜索：Cmd/Ctrl+K 的一个弹窗按类型分组找文档正文和标签页、幻灯片文字、画布便签 / 文字 / 画板名、动效场景、设计系统条目和文件名；在内存里按需建索引，命中片段高亮，跳转到标签页 / 页 / 元素 / 文件预览，最近打开 / 编辑和性能度量 | 已实施 |
 | [command-palette.md](./command-palette.md) | 同一个搜索弹窗里的可执行命令：core 的注册表和匹配，编辑器按当前类型 / 状态启用并给禁用原因；首批新建页面、开关对话栏和侧栏、放映、导出、设置、快捷键和切换项目；导出复用 `FileMenu` 的条目，空查询不出现命令 | 已实施 |
 | [export-menu.md](./export-menu.md) | 导入 / 导出共用一个菜单：各类型放什么；PDF 一键（服务端 Chrome，没有就回到打印窗口）；视频默认一键、选项折起来；状态条 | 已实施；§7 是没做的 |

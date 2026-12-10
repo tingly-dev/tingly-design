@@ -33,6 +33,13 @@ const ITEM = '.mi:not(:disabled):not([aria-disabled="true"])';
  * take it (a disabled one is skipped), the arrow keys cycle `.mi` entries (including the
  * plain buttons a few menus still draw), and Escape/outside click/blur close it exactly as
  * before. MUI's menu-list key handling is intercepted so it cannot move focus a second time.
+ *
+ * That first focus is not a highlight: a row lights up only once a key moves through the menu
+ * (`.nav`, set by the arrows or Tab) or the pointer is over it, and moving the pointer clears
+ * the keyboard's row, so the two never light together. A programmatic focus after a right-click
+ * inside a sandboxed artboard reaches the editor from another document, which Chromium takes for
+ * keyboard input and paints as `:focus-visible`; the explicit marker keeps that from looking
+ * selected.
  */
 export function Menu({
   x,
@@ -53,6 +60,14 @@ export function Menu({
   const focusedIn = useRef(false);
   // the positioned element: MUI's paper, found from the list it draws into
   const [paper, setPaper] = useState<HTMLElement | null>(null);
+  // the pointer's row and the keyboard's row are two ways of saying "this one"; only one is lit
+  const [nav, setNav] = useState(false);
+  const navRef = useRef(false);
+  const markNav = useCallback((on: boolean) => {
+    if (navRef.current === on) return;
+    navRef.current = on;
+    setNav(on);
+  }, []);
 
   // MUI mounts the list inside its own portal, after this component's effects: take focus from the
   // ref callback, the first commit where the list and its entries exist.
@@ -136,13 +151,21 @@ export function Menu({
         e.stopPropagation();
         const items = Array.from(el.querySelectorAll<HTMLElement>(ITEM));
         if (!items.length) return;
-        const i = items.indexOf(document.activeElement as HTMLElement);
-        const next = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+        // nothing is lit yet, so the first arrow lands on the first (Down) or last (Up) item, not past it
+        const i = navRef.current ? items.indexOf(document.activeElement as HTMLElement) : -1;
+        const down = e.key === 'ArrowDown';
+        const next = down
+          ? items[i < 0 ? 0 : (i + 1) % items.length]
+          : items[i < 0 ? items.length - 1 : (i - 1 + items.length) % items.length];
+        markNav(true);
         next?.focus();
         return;
       }
       // Tab leaves the menu as it always did; MUI would close it on Tab instead
-      if (e.key === 'Tab') e.stopPropagation();
+      if (e.key === 'Tab') {
+        markNav(true);
+        e.stopPropagation();
+      }
     };
     const blur = () => onClose();
     window.addEventListener('pointerdown', down, true);
@@ -175,7 +198,14 @@ export function Menu({
       transitionDuration={140}
       slotProps={{
         paper: { sx: { minWidth: 200 } },
-        list: { ref: takeFocus, component: 'div', className: 'menu', 'aria-label': label },
+        list: {
+          ref: takeFocus,
+          component: 'div',
+          // `.nav` says the keyboard is moving through the menu, so its row is the lit one (shell.css)
+          className: nav ? 'menu nav' : 'menu',
+          'aria-label': label,
+          onPointerMove: () => markNav(false),
+        },
       }}
     >
       {children}
