@@ -11,11 +11,11 @@
 一份与平台无关的 bundle，就是 `pnpm bundle` 产出的文件夹，两个渠道发同一个文件：
 
 - **npm**：同时发 `@tingly-dev/tingly-design` 和 `tingly-design` 两个名字，内容相同，只有 `package.json` 的 `name` 不同。作用域名和 TB 的平台包（`@tingly-dev/tingly-box-<os>-<cpu>`）放在一起，是宿主钉版本用的正式名字；不带作用域的名字好记好搜，也防止被别人抢注，用户用的就是它：`npx tingly-design` 或 `npm i -g tingly-design`（见 [cli.md](./cli.md)）。`bin` 有两个名字、指向同一个 `cli.mjs`：`tingly-design` 和简写 `td`。`td` 不和常见系统命令冲突（macOS/Linux 默认都没有；npm 上同名的 `td` 包是另一个无关的工具，只有同时全局装了它才会互相覆盖）；`npx tingly-design` 不受影响，npx 在多个 `bin` 里选和包名一致的那个。两个包名发同一份 `package.json`，所以 `@tingly-dev/tingly-design` 也带 `td`。和 TB 一样（`tingly-box` 加 `@tingly-dev/…`）。两个名字每次一起发，不留一个永远停在占位版本的空包。仓库里各包的 `@dc/*` 名字只在工作区内部用，不发。
-- **GitHub release**：`tingly-design-<ver>.tgz` 和 `tingly-design-<ver>.tgz.sha256`。这个 tgz 就是 `npm pack` 的产物改了名，和 npm 上 `@tingly-dev/tingly-design` 的内容相同；TB 钉的 sha256 以 release 上的文件为准。解开后顶层是 `package/`（npm 的打包格式），宿主解压时去掉这一层。
+- **GitHub release**：`tingly-design-<ver>.tgz` 和 `tingly-design-<ver>.tgz.sha256`。这个 tgz 就是 `npm pack` 的产物改了名，和 npm 上 `@tingly-dev/tingly-design` 的内容相同；TB 钉的 sha256 以 release 上的文件为准。解开后顶层是 `package/`（npm 的打包格式），宿主解压时去掉这一层。同一个 release 还附 `tingly-design-examples-<ver>.tar.gz` 和它的 `.sha256`：示例项目不在 bundle 里，由 `scripts/examples.mjs` 从仓库跟踪的 `projects/` 生成（自设计画布 `tingly-design-ui-canvas` 和开发用的 `tingly-design-harness-motion` 排除在外）。它只是一份下载，服务端不会自己安装；想要示例的宿主或用户把项目复制进 `DC_PROJECTS`（[packaging-examples.md](./packaging-examples.md)）。
 
-包里不放源码、`.design/`、`docs/`、`e2e/`，只有 bundle 本来就有的东西，加上 `README.md`、`LICENSE`、`NOTICE` 和 `THIRD_PARTY_LICENSES.txt`。最后这个是必须的：`server.mjs`、`editor/`、`sandbox/` 把依赖打进了同一个文件，构建时又去掉了许可证注释（`legalComments: 'none'`），MIT/ISC/BSD 要求随副本附上版权声明，所以 `scripts/bundle.mjs` 从 `pnpm licenses list --prod` 收集每个生产依赖的许可证全文。
+包里不放源码、`.design/`、`docs/`、`e2e/`、示例项目，只有 bundle 本来就有的东西，加上 `README.md`、`LICENSE`、`NOTICE` 和 `THIRD_PARTY_LICENSES.txt`。最后这个是必须的：`server.mjs`、`editor/`、`sandbox/` 把依赖打进了同一个文件，构建时又去掉了许可证注释（`legalComments: 'none'`），MIT/ISC/BSD 要求随副本附上版权声明，所以 `scripts/bundle.mjs` 从 `pnpm licenses list --prod` 收集每个生产依赖的许可证全文。
 
-不发的东西要靠 bundle 的白名单式复制保证：`scripts/bundle.mjs` 只复制它点名的目录，`issue-resolve` skill 也被排除。私有参考材料不在这个仓库里，不会进包。
+不发的东西要靠 bundle 的白名单式复制保证：`scripts/bundle.mjs` 只复制它点名的目录，`issue-resolve` skill 也被排除；构建结束时它还检查输出文件夹里只有允许的条目，混进示例或开发项目会直接失败。私有参考材料不在这个仓库里，不会进包。
 
 ### 考虑过的
 
@@ -32,7 +32,7 @@
 
 三个 job 依次跑：
 
-1. **build**：单元测试、typecheck、`pnpm bundle`，再像宿主那样启动一次 bundle（`.github/scripts/smoke-bundle.sh`：`PORT=0`、`/design` 前缀、空的项目目录，等就绪行，查 `/api/health` 的版本、编辑器和沙箱能访问、示例已放入），然后打包、算 sha256。
+1. **build**：单元测试、typecheck、`pnpm bundle`，再像宿主那样启动一次 bundle（`.github/scripts/smoke-bundle.sh`：`PORT=0`、`/design` 前缀、空的项目目录，等就绪行，查 `/api/health` 的版本、编辑器和沙箱能访问、包里没有示例和开发项目、首次启动不产生任何项目），然后用 `scripts/examples.mjs` 生成示例下载，打包、算两个 sha256。
 2. **github**：在 tag 上建 release，附上两个文件；release 已经存在就只补文件。
 3. **npm**：在 `production` environment 里先确认 npm ≥ 11.5.1、预先做一次 OIDC 交换（被拒时把 npm 给的原因打出来，什么都还没发），再用 `.github/scripts/npm-publish.sh` 把同一个 tgz 以两个名字发布，带 provenance。某个名字的这个版本已在 npm 上就跳过，所以发了一半失败后重跑是安全的。
 
@@ -80,3 +80,5 @@ release 的 build 一步在根 `package.json` 没有 `license` 时直接失败�
 - TB 那边的下载、校验和缓存（tingly-box-integration.md §4.4）还没做。
 - 变更说明现在用 GitHub 自动生成的 release notes，没有手写的 changelog。
 - 发版冒烟还没检查"升级一个版本后 `~/.tingly-design/` 里的项目还在"。
+- 示例是否再发一个独立的 npm 包（目前只有 release asset），以及对应的安装命令；见 [packaging-examples.md](./packaging-examples.md)。
+- e2e 夹具彻底搬出 `projects/` 还是保持原地（产品示例与夹具目前仍是同一份文件，只是发布构建按白名单排除开发项目）。

@@ -4,7 +4,7 @@ Claude Code by their paths.
 Run after `pnpm build`: python3 e2e/attach.py  (DC_CHROME=/path/to/chrome to use another Chromium)
 Starts its own server (production mode, PORT=0) on a fresh projects folder, with the mock model and a
 stand-in `claude` command first on PATH, so it needs neither `pnpm dev` nor an API key."""
-import os, sys, asyncio, json, struct, subprocess, tempfile, threading, time, urllib.request, urllib.error
+import os, sys, asyncio, json, shutil, struct, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
 from common import checker, wait_for as _wait_for
 
@@ -80,6 +80,7 @@ async def main():
     os.makedirs(OUT, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix='dc-attach-')
     projects = os.path.join(tmp, 'projects')
+    shutil.copytree(os.path.join(REPO, 'projects'), projects, ignore=shutil.ignore_patterns('.journal.jsonl', '.runs.json', 'renders'))
     bin_dir = os.path.join(tmp, 'bin'); os.makedirs(bin_dir)
     open(os.path.join(bin_dir, 'claude'), 'w').write(FAKE_CLAUDE); os.chmod(os.path.join(bin_dir, 'claude'), 0o755)
     mock_log = os.path.join(tmp, 'mock.log'); claude_log = os.path.join(tmp, 'claude.log')

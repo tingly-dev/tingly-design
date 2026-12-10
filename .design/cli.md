@@ -44,7 +44,7 @@
 **服务端拆成三份。** 原来 `index.ts` 一个文件，顶层就起 watcher、监听端口、装信号处理，别处没法在进程里复用它的路由。现在：
 
 - `app.ts`：核心路由并挂载 `routes/<区域>.ts`（每个区域一个文件），导入时除了注册路由没有副作用；
-- `serve.ts`：`startServer`（种示例、起 watcher、处理 `DC_BASE_PATH`、监听，端口被占时 reject）和 `runServer`（再加就绪行和信号处理）；
+- `serve.ts`：`startServer`（起 watcher、处理 `DC_BASE_PATH`、监听，端口被占时 reject）和 `runServer`（再加就绪行和信号处理）；
 - `index.ts`：仓库里的 `pnpm dev` 入口，只调 `runServer`；
 - `cli.ts`：命令行。`layout.ts` 等模块在导入时就读 `DC_PROJECTS`，所以 `cli.ts` 先解析参数（`--projects` 写进环境），再懒加载它们。
 
@@ -56,7 +56,7 @@
 
 **导出复用服务端渲染。** `export` 走 `render.ts`（本机的 Chrome 调试管道 + ffmpeg），不再要 Playwright。为此 `render.ts` 加了：容器 `png`、输出目录、封面（`motion.json` 的 `cover`：某一时刻或某个场景的结尾），MP4 导整段时封面作第一帧并作为封面图附进文件（`attached_pic`），封面 PNG 写在旁边。主页视频（`scripts/build-site.sh`）和 README 素材（`scripts/readme-assets.sh`）都改用 `pnpm tingly-design export`。原来的 `scripts/motion-render.mjs` 剩下的三样也搬了过来，脚本和根目录的 `playwright-core` 一起删掉：单文件播放器是 `--as html`（`motionPlayer`，作品的 `note` 是给做的人看的，不放进去），`--scale` 是导出选项，`--verify` 成了 `check --snapshots` 的 seek 检查（下面）。`--width` 或 `--height` 只给一个时，另一个按作品比例算。
 
-**示例照常种下。** 除了 `serve` 以外的命令都先 `seedSamples()`，所以 `npx tingly-design list` 第一次就能看到示例，和第一次打开启动页一样。
+**不播种示例。** 启动和任何命令都不往项目目录写东西：`npx tingly-design list` 第一次是空的，和第一次打开启动页一样；示例是 release 上的单独下载。
 
 **日志。** `serve`、`open` 照常写 `log.ts`；其他命令把默认级别降到 `warn`，免得服务端的信息行混进输出。
 

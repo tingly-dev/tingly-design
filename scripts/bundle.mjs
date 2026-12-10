@@ -5,14 +5,16 @@
 //   server.mjs           what a host runs, `node server.mjs`: the same as `tingly-design serve`
 //   tingly-design.json   name, version, protocol, entry and the Node it needs
 //   editor/  sandbox/    the built editor and the artboard runtime
-//   samples/             the sample projects, copied into a projects folder that does not exist yet
 //   scripts/  .claude/   what Claude Code reads and runs when work is handed to it
 //   package.json         the npm package @tingly-dev/tingly-design; README, LICENSE and NOTICE (when the repo has them),
 //                        THIRD_PARTY_LICENSES (the notices of every dependency bundled in) beside it
 //
+// No sample projects: they are a separate download (`scripts/examples.mjs` builds the release asset) and are
+// copied into a projects folder only when the host names it with DC_EXAMPLES. See .design/packaging-examples.md.
+//
 // Usage: pnpm bundle   (builds the editor and sandbox first). See docs/en/embedding.md.
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import * as esbuild from 'esbuild';
 
@@ -56,7 +58,6 @@ chmodSync(join(out, 'cli.mjs'), 0o755);
 const copy = (from, to, filter) => cpSync(join(root, from), join(out, to), { recursive: true, filter });
 copy('apps/editor/dist', 'editor');
 copy('packages/sandbox/dist', 'sandbox');
-copy('projects', 'samples', (src) => !/[/\\]\.[^/\\]+$/.test(src) && !/[/\\]renders([/\\]|$)/.test(src));
 // issue-resolve is a maintainer workflow, not a format reference a host's Claude Code needs
 copy('.claude/skills', '.claude/skills', (src) => !/[/\\]issue-resolve([/\\]|$)/.test(src));
 copy('scripts/dash-query.mjs', 'scripts/dash-query.mjs');
@@ -113,5 +114,11 @@ function thirdPartyNotices() {
   });
   return `Tingly Design bundles code from the packages below.\n\n${parts.join('\n\n' + '-'.repeat(72) + '\n\n')}\n`;
 }
+
+// The bundle is only what a host runs. Sample projects are a separate download and the repository's
+// development projects never ship, so a stray copy or a new dot-folder fails here rather than in a release.
+const ALLOWED = new Set(['cli.mjs', 'server.mjs', 'tingly-design.json', 'package.json', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_LICENSES.txt', 'editor', 'sandbox', 'scripts', '.claude']);
+const stray = readdirSync(out).filter((n) => !ALLOWED.has(n));
+if (stray.length) throw new Error(`the bundle carries files it should not: ${stray.join(', ')}`);
 
 console.log(`bundled tingly-design ${pkg.version} (protocol ${protocol}) into ${out}`);

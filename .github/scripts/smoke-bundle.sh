@@ -8,6 +8,15 @@ set -euo pipefail
 
 [ "$#" -ge 1 ] || { echo "usage: $0 <bundle-dir> [expected-version]" >&2; exit 2; }
 DIR="$(cd "$1" && pwd)" EXPECT="${2:-}"
+# No sample projects in the bundle: examples are a separate download (scripts/examples.mjs), and the
+# development projects never ship. The runtime pieces a host needs must all be there.
+[ ! -e "$DIR/samples" ] || { echo "❌ the bundle still carries samples/"; exit 1; }
+for dev in tingly-design-ui-canvas tingly-design-harness-motion; do
+  [ -z "$(find "$DIR" -name "$dev" -print -quit)" ] || { echo "❌ the bundle carries the development project $dev"; exit 1; }
+done
+for need in editor/index.html sandbox/runtime.js .claude/skills/slides/SKILL.md scripts/new-project.mjs; do
+  [ -e "$DIR/$need" ] || { echo "❌ the bundle is missing $need"; exit 1; }
+done
 WORK="$(mktemp -d)"
 LOG="$WORK/server.log"
 mkfifo "$WORK/stdin"
@@ -38,20 +47,22 @@ if [ -n "$EXPECT" ]; then
 fi
 curl -fsS -o /dev/null "$BASE/" || { echo "❌ the editor is not served at $BASE/"; exit 1; }
 curl -fsS -o /dev/null "$BASE/sandbox/runtime.js" || { echo "❌ the sandbox runtime is not served"; exit 1; }
-[ -n "$(ls -A "$WORK/projects" 2>/dev/null)" ] || { echo "❌ the projects folder was not seeded with the samples"; exit 1; }
+# a first start leaves the projects folder empty: the server never seeds projects
+[ ! -d "$WORK/projects" ] || [ -z "$(find "$WORK/projects" -mindepth 1 -maxdepth 1 -type d -print -quit)" ] || { echo "❌ a first projects folder was seeded with a project"; exit 1; }
 
 # the same folder is the `tingly-design` command (the package's bin)
 # `npm i -g` links both names to cli.mjs
 node -e 'const b=require(process.argv[1]).bin; if(b["tingly-design"]!=="cli.mjs"||b.td!=="cli.mjs") process.exit(1)' "$DIR/package.json" || { echo "❌ the package bin must give tingly-design and td, both cli.mjs"; exit 1; }
 CLI=(node "$DIR/cli.mjs" --projects "$WORK/projects")
 [ "$("${CLI[@]}" --version)" = "$(node -p 'require(process.argv[1]).version' "$DIR/package.json")" ] || { echo "❌ tingly-design --version disagrees with package.json"; exit 1; }
-"${CLI[@]}" list --json | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!l.length) process.exit(1)' || { echo "❌ tingly-design list found no projects"; exit 1; }
-"${CLI[@]}" new slides smoke-deck > /dev/null || { echo "❌ tingly-design new failed"; exit 1; }
-"${CLI[@]}" check smoke-deck || { echo "❌ a new deck does not pass tingly-design check"; exit 1; }
+"${CLI[@]}" list --json | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8")); if(l.length) process.exit(1)' || { echo "❌ tingly-design list found projects on a first start"; exit 1; }
+# made in the work folder, not in the checkout the script was started from; it is linked into the projects folder
+(cd "$WORK" && "${CLI[@]}" new slides smoke-deck > /dev/null) || { echo "❌ tingly-design new failed"; exit 1; }
+(cd "$WORK" && "${CLI[@]}" check smoke-deck) || { echo "❌ a new deck does not pass tingly-design check"; exit 1; }
 # the server above is the editor on this projects folder: open finds it instead of starting another
-"${CLI[@]}" open smoke-deck --json | node -e 'const o=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!o.running || !o.url.includes("/design/?p=smoke-deck")) process.exit(1)' || { echo "❌ tingly-design open did not find the running server"; exit 1; }
+(cd "$WORK" && "${CLI[@]}" open smoke-deck --json) | node -e 'const o=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!o.running || !o.url.includes("/design/?p=smoke-deck")) process.exit(1)' || { echo "❌ tingly-design open did not find the running server"; exit 1; }
 curl -fsS "$BASE/api/projects" | grep -q '"smoke-deck"' || { echo "❌ the running server does not list the deck tingly-design new made"; exit 1; }
-"${CLI[@]}" history smoke-deck --json > /dev/null || { echo "❌ tingly-design history failed"; exit 1; }
+(cd "$WORK" && "${CLI[@]}" history smoke-deck --json > /dev/null) || { echo "❌ tingly-design history failed"; exit 1; }
 # the format references ship, and copy into a folder for an agent
 "${CLI[@]}" skills add "$WORK/agent" > /dev/null || { echo "❌ tingly-design skills add failed"; exit 1; }
 [ -f "$WORK/agent/.claude/skills/slides/SKILL.md" ] || { echo "❌ tingly-design skills add copied no slides skill"; exit 1; }
@@ -62,9 +73,9 @@ printf '%s\n%s\n' "$INIT" "$CALL" | "${CLI[@]}" mcp | node -e 'const r=require("
 curl -fsS -H 'content-type: application/json' -d "$CALL" "$BASE/mcp" | grep -q 'smoke-deck' || { echo "❌ the running editor did not answer at /mcp"; exit 1; }
 # exports other than zip are drawn by that editor in Chrome (CI runners need its sandbox off)
 if "${CLI[@]}" check --json | node -e 'process.exit(JSON.parse(require("fs").readFileSync(0,"utf8")).chrome ? 0 : 1)'; then
-  DC_CHROME_SANDBOX=0 "${CLI[@]}" export smoke-deck --as png --slide 1 --out "$WORK/out" > /dev/null || { echo "❌ tingly-design export --as png failed"; exit 1; }
+  (cd "$WORK" && DC_CHROME_SANDBOX=0 "${CLI[@]}" export smoke-deck --as png --slide 1 --out "$WORK/out") > /dev/null || { echo "❌ tingly-design export --as png failed"; exit 1; }
   ls "$WORK/out"/*.png > /dev/null 2>&1 || { echo "❌ tingly-design export --as png wrote no picture"; exit 1; }
 else
   echo "(no Chrome here: skipping the picture export)"
 fi
-echo "✅ bundle starts, answers under /design and seeds the samples; the tingly-design command lists, creates, checks, finds the running server, reads the history, copies the skills, answers MCP and exports a picture"
+echo "✅ bundle starts under /design with no samples inside and a first start stays empty; the tingly-design command lists, creates, checks, finds the running server, reads the history, copies the skills, answers MCP and exports a picture"

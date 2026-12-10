@@ -66,7 +66,6 @@ def start_server():
         # project's own TMPDIR is longer than that, so the private server uses the short system one
         TMPDIR='/tmp',
         DC_PROJECTS=os.path.join(tmp, 'projects'),
-        DC_SAMPLES='0',
         DC_EXIT_WITH_STDIN='1',
         DC_CONFIG=os.path.join(tmp, 'ai.json'),
         DC_VERSIONS_EVERY_MS='0',

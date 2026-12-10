@@ -23,7 +23,7 @@ TB 侧的引用路径都相对 tingly-box 仓库。
 | 可独立运行的包 | `pnpm bundle` 输出 `dist/tingly-design/`，只需要 Node ≥ 20.11；清单 `tingly-design.json` 写着 `version`、`protocol`、`entry`、`node` |
 | 挂在前缀下 | `DC_BASE_PATH`：所有路由、编辑器和沙箱资源都在前缀下，前缀可以有多段 |
 | 进程托管 | `PORT=0` 时打印 `TINGLY_DESIGN_READY {port, basePath, version, protocol}`；`SIGTERM` 或关闭 stdin（`DC_EXIT_WITH_STDIN=1`）时退出，并带走它启动的 Claude Code |
-| 数据目录 | `DC_PROJECTS`；目录不存在时放入示例项目，`DC_SAMPLES=0` 则从空开始 |
+| 数据目录 | `DC_PROJECTS`；服务端从不往里写项目，首启是空的。想要示例时由宿主把 release 上的示例包解开、自己复制进去 |
 | 模型 | 快速 AI 直接调用 `ANTHROPIC_BASE_URL`；「交给 Claude Code」在同样的环境里运行 `claude`。模型名用 `DC_FAST_MODEL` 和 `DC_DELEGATE_MODEL` 指定 |
 | 宿主消息 | `hello`、`open`、`set-theme`、`set-language`（宿主发给编辑器）；`ready`（带 `capabilities`）、`location`、`theme-changed`、`language-changed`（编辑器发给宿主） |
 | 主题 | 预设 `light`、`dark`、`claude`、`ds`，取自 TB `@tingly/ui` 的调色板，用 `scripts/sync-tingly-box-theme.mjs` 同步 |
@@ -170,7 +170,7 @@ TB 是单个 Go 二进制，桌面版也不带 Node，所以不把 tingly-design
 ### 4.9 数据和提交
 
 - 项目放在 `~/.tingly-box/design/projects`，和 TB 的其他数据在一起，备份和迁移一起处理。
-- 默认 `DC_SAMPLES=1`，第一次打开就能看到示例，不是一片空白（UX 原则 2）。
+- 首启是空的项目根，加载器和空状态要自己站稳（UX 原则 2 由 TB 的接入负责）；示例包 `tingly-design-examples-<ver>.tar.gz` 是可选下载，TB 决定要不要放进自己的初始数据里。
 - 「提交」需要项目目录在 git 仓库里。TB 第一次创建这个目录时执行一次 `git init`，这样提交和历史开箱就能用；没有 git 时跳过，编辑器会说明原因。
 
 ## 5. 两边要做的事

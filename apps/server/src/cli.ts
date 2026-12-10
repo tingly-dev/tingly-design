@@ -436,11 +436,6 @@ async function importProject(arg: string | undefined): Promise<void> {
 async function main(): Promise<number> {
   if (opts.version) return console.log(layout.VERSION), 0;
   if (opts.help || command === 'help') return console.log(t('cli.help', { version: layout.VERSION, projects: show(layout.PROJECTS_DIR) })), 0;
-  // a projects folder that does not exist yet starts with the samples, whichever command comes first
-  if (command !== 'serve') {
-    const { seedSamples } = await import('./store');
-    await seedSamples();
-  }
   switch (command) {
     case 'open':
       await open(rest[0]);

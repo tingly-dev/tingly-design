@@ -2,7 +2,7 @@
 Run after `pnpm bundle`: python3 e2e/embed.py  (DC_CHROME=/path/to/chrome to use another Chromium)
 Starts dist/tingly-design/server.mjs itself, the way a host does (docs/en/embedding.md), with a
 fresh projects folder, and serves a host page from another origin that frames the editor."""
-import os, asyncio, json, subprocess, tempfile, threading, time, urllib.request, urllib.error
+import os, asyncio, json, shutil, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from playwright.async_api import async_playwright, expect
 from common import checker
@@ -62,17 +62,30 @@ async def main():
     # --- the bundle on its own -------------------------------------------------------------
     manifest = json.load(open(os.path.join(BUNDLE, 'tingly-design.json')))
     check('the bundle carries a manifest', manifest.get('entry') == 'server.mjs' and manifest.get('protocol') == PROTOCOL and manifest.get('version'), str(manifest))
+    check('the bundle carries no sample projects', not os.path.exists(os.path.join(BUNDLE, 'samples')) and not os.path.exists(os.path.join(BUNDLE, 'projects')))
+    # a first start leaves the projects folder empty: the server never adds projects of its own
+    empty_dir = os.path.join(tmp, 'empty-data', 'projects')
+    eproc, _ = launch(empty_dir)
+    seeded = sorted(d for d in os.listdir(empty_dir) if os.path.isdir(os.path.join(empty_dir, d))) if os.path.isdir(empty_dir) else []
+    check('a first projects folder stays empty', seeded == [], str(seeded))
+    eproc.stdin.close()
+    try:
+        eproc.wait(5)
+    except subprocess.TimeoutExpired:
+        eproc.kill()
+    # the suite places the repository's projects itself, as a host or a person would
+    samples = sorted({f.split('/')[1] for f in subprocess.run(['git', 'ls-files', 'projects'], cwd=REPO, capture_output=True, text=True).stdout.split() if f.count('/') >= 2})
+    os.makedirs(projects, exist_ok=True)
+    for name in samples:
+        shutil.copytree(os.path.join(REPO, 'projects', name), os.path.join(projects, name), ignore=shutil.ignore_patterns('.*', 'renders'))
     proc, ready = launch(projects)
     port = ready['port']
     root = f'http://127.0.0.1:{port}'
     check('PORT=0 picks a port and the ready line names it', port > 0 and ready['basePath'] == PREFIX and ready['protocol'] == PROTOCOL, str(ready))
-    # the samples are the repository's projects/ folders; the running server's own .server.json sits beside them
-    samples = sorted({f.split('/')[1] for f in subprocess.run(['git', 'ls-files', 'projects'], cwd=REPO, capture_output=True, text=True).stdout.split() if f.count('/') >= 2})
+    # nothing is seeded: the projects are exactly the folders copied above, and the server's .server.json sits beside them
     seeded = sorted(d for d in os.listdir(projects) if os.path.isdir(os.path.join(projects, d)))
-    check('a fresh projects folder starts with the samples', seeded == samples, f'{seeded} != {samples}')
+    check('the projects folder holds only what was put there', seeded == samples, f'{seeded} != {samples}')
     check('…without anyone\'s journal or run reports', not any(f.startswith('.') for d in seeded for f in os.listdir(os.path.join(projects, d))))
-    groups = json.load(open(os.path.join(projects, '.groups.json'), encoding='utf-8'))
-    check('…filed together in the tingly-design group, and nothing else is grouped', groups == {n: 'tingly-design' for n in samples}, str(groups))
     status, body, _ = get(root + PREFIX + '/api/health')
     health = json.loads(body)
     check('health answers under the base path', status == 200 and health['basePath'] == PREFIX and health['protocol'] == PROTOCOL and health['version'] == manifest['version'], str(health))
@@ -199,16 +212,10 @@ async def main():
         gone = False
     check('with DC_EXIT_WITH_STDIN=1 it exits when the host closes stdin', gone)
 
-    # a folder seeded before a sample was renamed keeps the person's copy under the new name, and its group follows
-    os.rename(os.path.join(projects, 'tingly-design-motion'), os.path.join(projects, 'design-motion'))
-    gpath = os.path.join(projects, '.groups.json')
-    g = json.load(open(gpath, encoding='utf-8'))
-    g['design-motion'] = g.pop('tingly-design-motion', 'tingly-design')
-    json.dump(g, open(gpath, 'w', encoding='utf-8'))
+    # an existing projects folder is left exactly as it is
     proc2, _ = launch(projects)
-    check('an existing projects folder is never reseeded', open(overview).read().count('- [x] Run `pnpm install`') == 1)
-    check('a sample seeded under its old name moves to the new one', os.path.isdir(os.path.join(projects, 'tingly-design-motion')) and not os.path.exists(os.path.join(projects, 'design-motion')))
-    check('…and its launcher group follows', json.load(open(gpath, encoding='utf-8')) == {n: 'tingly-design' for n in samples}, open(gpath).read())
+    check('an existing projects folder is never seeded again', open(overview).read().count('- [x] Run `pnpm install`') == 1)
+    check('…and holds only the projects that were put there', sorted(d for d in os.listdir(projects) if os.path.isdir(os.path.join(projects, d))) == samples)
     proc2.terminate()
     try:
         proc2.wait(5)
@@ -220,6 +227,9 @@ async def main():
     # --- a multi-segment prefix, the shape an embedding host's capability address takes -----------------
     multi = '/apps/design/k3y7'
     multi_projects = os.path.join(tempfile.mkdtemp(prefix='dc-embed-multi-'), 'data', 'projects')
+    os.makedirs(multi_projects, exist_ok=True)
+    for name in samples:
+        shutil.copytree(os.path.join(REPO, 'projects', name), os.path.join(multi_projects, name), ignore=shutil.ignore_patterns('.*', 'renders'))
     proc3, ready3 = launch(multi_projects, prefix=multi, DC_FRAME_ANCESTORS="'self' http://localhost:*")
     root3 = f'http://127.0.0.1:{ready3["port"]}'
     check('a multi-segment prefix is named by the ready line', ready3['basePath'] == multi and ready3['protocol'] == PROTOCOL, str(ready3))

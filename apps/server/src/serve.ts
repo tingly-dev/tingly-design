@@ -4,7 +4,7 @@
  * listening socket. The server entry (index.ts) and the CLI (cli.ts) both start
  * the server through `startServer`; neither does anything else on its own.
  */
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { serve } from '@hono/node-server';
 import chokidar from 'chokidar';
@@ -14,9 +14,9 @@ import { afterTokens } from './routes/shared';
 import { activeDelegates, stopDelegates } from './delegate';
 import { lineDiffSummary, publish, record } from './hub';
 import { BASE_PATH, BUNDLED, PROJECTS_DIR, PROTOCOL, VERSION } from './layout';
-import { logError, logInfo } from './log';
+import { logError } from './log';
 import { announce, retire, serving } from './running';
-import { assetRel, inNestedProject, isProjectName, isTracked, linkedProjects, onLinksChange, ownWrites, renameSamples, seedSamples, versionOf } from './store';
+import { assetRel, inNestedProject, isProjectName, isTracked, linkedProjects, onLinksChange, ownWrites, versionOf } from './store';
 import { noteProjectWrite } from './versions';
 
 export interface ServerOptions {
@@ -36,8 +36,9 @@ export interface RunningServer {
 }
 
 export async function startServer(o: ServerOptions): Promise<RunningServer> {
-  if (await seedSamples()) logInfo('samples.copied', { dir: PROJECTS_DIR });
-  else await renameSamples();
+  // a first start leaves the projects folder empty, but it must exist for `.server.json` and the launcher's list
+  await mkdir(PROJECTS_DIR, { recursive: true });
+  // a first start leaves the projects folder empty: the server never seeds example projects
 
   const fetch: typeof app.fetch = BASE_PATH
     ? (req, ...rest) => {

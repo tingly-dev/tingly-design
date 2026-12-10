@@ -5,9 +5,10 @@ name: Release
 # is bumped by hand on main.
 #
 #   build    tag and license checks, unit tests, typecheck, `pnpm bundle`,
-#            start the bundle like a host, pack it into tingly-design-<ver>.tgz
-#            plus its sha256; this is what a release must pass
-#   github   a GitHub release on the tag with both files attached
+#            start the bundle like a host, build the examples download,
+#            pack it into tingly-design-<ver>.tgz plus its sha256; this is what
+#            a release must pass
+#   github   a GitHub release on the tag with the bundle and the examples attached
 #   npm      the same bundle published as @tingly-dev/tingly-design and as
 #            tingly-design, behind the `production` environment; a tag with a
 #            suffix (-rc.1, -beta) goes to the `rc` dist-tag, any other to `latest`
@@ -92,6 +93,12 @@ jobs:
 
       - name: Start the bundle like a host
         run: .github/scripts/smoke-bundle.sh dist/tingly-design "${{ steps.version.outputs.version }}"
+
+      # The bundle carries no sample projects; the examples are a download of their own on the same tag.
+      - name: Build the examples download
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/examples.mjs --out out --version "$VERSION"
 
       - name: Pack
         env:

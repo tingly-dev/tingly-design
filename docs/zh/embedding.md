@@ -26,12 +26,15 @@ pnpm bundle        # 先构建，再写出 dist/tingly-design/
 | `server.mjs` | 就是 `tingly-design serve`：只起服务端，给宿主用。 |
 | `tingly-design.json` | `{ name, version, protocol, entry, node }`：启动前先核对 `protocol`。 |
 | `editor/`、`sandbox/` | 构建好的编辑器和画板运行时。 |
-| `samples/` | 示例项目，会复制进一个还不存在的项目文件夹，并放进启动页的 `tingly-design` 分组。只带项目自己的文件；这台机器放在旁边的东西（改动记录、运行记录、Claude Code 会话、对话记录）不带。 |
 | `scripts/`、`.claude/skills/` | 交给 Claude Code 时它要读的格式说明和要跑的脚本。 |
+
+包里不带示例项目，服务端也不会自己往里放任何项目：项目文件夹里就是宿主或用户放进去的东西。
 
 这个文件夹可以拷到任何地方，不需要本仓库，也不需要 `node_modules`。
 
 发布过的版本有现成的：GitHub release 上的 `tingly-design-<ver>.tgz` 和它的 `.sha256`，或者 npm 包 `@tingly-dev/tingly-design`（也以 `tingly-design` 发布，内容相同）。解开后是 `package/`，就是这个文件夹，另外带 `LICENSE`（Apache-2.0）、`NOTICE` 和 `THIRD_PARTY_LICENSES.txt`（打进包里的依赖的许可证声明）。
+
+示例是同一个 release 上单独的下载：`tingly-design-examples-<ver>.tar.gz` 和它的 `.sha256`，由 `pnpm examples` 从仓库的 `projects/` 生成。解开后把想要的项目复制进 `DC_PROJECTS`（归档里的 `examples/` 文件夹就是它们）；服务端不会自己安装。见 `.design/packaging-examples.md`。
 
 ## 2. 启动
 
@@ -42,7 +45,7 @@ pnpm bundle        # 先构建，再写出 dist/tingly-design/
 | `PORT` | `0` 让服务端自己挑空闲端口（从就绪行读出来），或固定端口。 |
 | `DC_HOST` | 不用设：服务端只监听 `127.0.0.1`，对外的是宿主。 |
 | `DC_BASE_PATH` | 挂载的前缀，如 `/design`。可以是多段（`/apps/design/<key>`）；所有路由、编辑器和资源都挪到完整前缀下面；只访问前缀本身会跳到 `前缀/`。转发时路径原样保留。 |
-| `DC_PROJECTS` | 宿主数据目录里的一个文件夹，如 `~/.tingly-box/design/projects`。不存在时会先放入示例项目（`DC_SAMPLES=0` 则从空开始）。不设时，包把项目放在 `~/.tingly-design/projects`，不放在包自己的文件夹里（升级会替换它）。运行期间服务端会在那里放一个 `.server.json`，同一个文件夹上的 `tingly-design open` 和 `new` 会交给它（见[命令行](./cli.md#编辑器已经打开时)）。 |
+| `DC_PROJECTS` | 宿主数据目录里的一个文件夹，如 `~/.tingly-box/design/projects`。不存在时会建一个空文件夹；服务端从不往里放项目。不设时，包把项目放在 `~/.tingly-design/projects`，不放在包自己的文件夹里（升级会替换它）。运行期间服务端会在那里放一个 `.server.json`，同一个文件夹上的 `tingly-design open` 和 `new` 会交给它（见[命令行](./cli.md#编辑器已经打开时)）。 |
 | `DC_LINKS` | 设为 `0` 时所有项目都只在 `DC_PROJECTS` 里。否则可以在启动页打开这台机器上任意位置的项目文件夹，或在那里新建；这些文件夹记在 `DC_PROJECTS/.links.json`，留在原处。 |
 | `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` | 宿主的模型网关和它的令牌。快速 AI 直接调它；当网关是 Tingly Box 时，「交给 Claude Code」用同一个令牌让 `claude` 走 Box 的 `claude_code` 路由（`<box>/tingly/claude_code`），Box 的配置档、用量和额度才生效。人在 **AI 模型设置** 里显式保存的选择优先于它。 |
 | `DC_CLAUDE_BASE_URL`、`DC_CLAUDE_API_KEY`（也接受 `DC_CLAUDE_AUTH_TOKEN`） | 给 Claude Code 单独的 endpoint，用于它不该跟随宿主网关或 Box 路由的时候；优先于上面的网关，低于已保存的选择。 |
