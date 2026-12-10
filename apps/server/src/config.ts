@@ -80,6 +80,8 @@ const DEFAULT_CONFIG: Config = {
 
 export interface LoadedConfig {
   config: Config;
+  /** the file's own top-level object, when it was read as a new-shape config; a save merges into this, never into {@link config} */
+  raw?: Record<string, unknown>;
   warnings: string[];
   /** the file was a flat `ai.json` (or the older shared connection) and was read as `ai` */
   legacy: boolean;
@@ -202,7 +204,8 @@ export function loadConfig(file: string = CONFIG_FILE, legacyFile: string = LEGA
       warnings.push(`config.unreadable: ${file}: ${error}`);
       return { config: envDefaults(), warnings, legacy: false };
     }
-    return { ...normalizeConfig(raw, warnings), warnings };
+    const { config, legacy } = normalizeConfig(raw, warnings);
+    return { config, raw: legacy ? undefined : isObject(raw) ? raw : undefined, warnings, legacy };
   }
   if (legacyFile !== file && existsSync(legacyFile)) {
     const { raw, error } = readJson(legacyFile);
@@ -243,7 +246,8 @@ export function ensureConfigFile(file: string = CONFIG_FILE, legacyFile: string 
     const { config, legacy } = normalizeConfig(raw, warnings);
     if (!legacy) return { written: false, warnings };
     try {
-      writeConfig(file, config);
+      // a flat ai.json only holds AI settings; write the built-in sections, never this run's environment
+      writeConfig(file, { ...newFile(), ai: config.ai });
       return { written: true, warnings };
     } catch (e) {
       warnings.push(`config.unwritable: ${file}: ${(e as Error).message}`);
@@ -254,7 +258,7 @@ export function ensureConfigFile(file: string = CONFIG_FILE, legacyFile: string 
   if (fromLegacy && !fromLegacy.error) {
     try {
       const { config } = normalizeConfig(fromLegacy.raw, warnings);
-      writeConfig(file, config);
+      writeConfig(file, { ...newFile(), ai: config.ai });
       warnings.push(`config.migrated: ${legacyFile} → ${file} (ai section)`);
       return { written: true, warnings };
     } catch (e) {
@@ -275,13 +279,20 @@ const loaded = loadConfig();
 
 /** The resolved config for this process. */
 export const CONFIG = loaded.config;
+/** The file as it was read, so a save can keep its other sections verbatim (no runtime environment). */
+const FILE_RAW = loaded.raw;
 /** What the loader found odd (an unreadable file, a legacy shape); the server logs these once it has a log. */
 export const CONFIG_WARNINGS = loaded.warnings;
 
-/** The AI dialog's save: replace the `ai` section and write the whole file, keeping every other section. */
+/**
+ * The AI dialog's save: replace the `ai` section. Every other section is written exactly as the
+ * file had it — the launch contract's environment applied to this process is never saved, so a
+ * value such as `DC_HOST=0.0.0.0` does not survive the next start.
+ */
 export function saveAiSection(ai: ConfigAi): void {
   CONFIG.ai = ai;
-  writeConfig(CONFIG_FILE, CONFIG);
+  const base = (FILE_RAW ?? newFile()) as Config;
+  writeConfig(CONFIG_FILE, { ...base, version: 1, ai });
 }
 
 export { CONFIG_FILE, LEGACY_AI_FILE };
