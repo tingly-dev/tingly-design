@@ -1,6 +1,6 @@
 # 编辑器的 UI 层：token、原语边界与迁移方案
 
-状态：**方案（待确认）**。本篇是评审稿：先定边界、token 契约和迁移步骤，确认后再动实现代码。请求栏的具体交互见 [composer.md](./composer.md)；主题来源见 [editor-themes.md](./editor-themes.md)；跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
+状态：**第 1–3 阶段已实施**（`IconButton` / `Chip` 原语、请求栏的书写线与视觉收口）。可视化基线刷新、阶段 4 的更大范围原语仍是后续。本篇保留评审时的现状、边界和验收方法，作为当前契约；请求栏的具体交互见 [composer.md](./composer.md)，主题来源见 [editor-themes.md](./editor-themes.md)，跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
 
 ## 1. 现状盘点
 
@@ -90,6 +90,8 @@
 - 不做：斜杠命令 / 技能菜单、发送方式菜单、ghost suggestion、Up/Down 翻历史、`/btw`、模型 / effort 选择器。
 
 ## 3. 迁移顺序与每步验收
+
+阶段 1–3 已按此顺序实施；阶段 4 与可视化基线刷新仍开放。
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|

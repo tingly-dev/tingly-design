@@ -1,6 +1,6 @@
 # 请求栏（composer）：一条书写线，按需的选项行
 
-状态：**方案（待确认）**。本方案先把形状和交互定下来，确认后再改实现。结构参考 Tingly Box 的 composer（`tingly-box@3489a4dd9`，`frontend/packages/projects/src/components/Composer.tsx`），但不引入 MUI：结构与交互借用，外观用编辑器的 token / CSS 重写。依赖评估、原语边界和迁移步骤见 [design-ui.md](./design-ui.md)；位置与对话列见 [agent-panel.md](./agent-panel.md)、[chat-panel.md](./chat-panel.md)；运行中插入见 [chat-interject.md](./chat-interject.md)。
+状态：**已实施**。请求栏已按本方案重做（阶段 1–3）。结构参考 Tingly Box 的 composer（`tingly-box@3489a4dd9`，`frontend/packages/projects/src/components/Composer.tsx`），但不引入 MUI：结构与交互借用，外观用编辑器的 token / CSS 重写。依赖评估、原语边界和迁移步骤见 [design-ui.md](./design-ui.md)；位置与对话列见 [agent-panel.md](./agent-panel.md)、[chat-panel.md](./chat-panel.md)；运行中插入见 [chat-interject.md](./chat-interject.md)。
 
 ## 1. 现状
 
@@ -43,7 +43,7 @@
 
 - 只放这次请求的设置：对话标记（“新对话 / 接着：…”或“每次从头开始”）、引用数、ImageGen。
 - 一项都没有时整行不画；目前每种请求至少有一个对话标记，所以通常是一行安静的药丸。
-- Enter 提示只在输入框有焦点、且文字没有换行时出现在右侧；不是常驻说明。
+- Enter 提示只在输入框有焦点、且文字没有换行时出现在右侧；不是常驻说明。左侧对话栏**不显示**它：窄列里提示会把选项行挤成两行，失焦又收起，卡片高度会在点击的瞬间变化。
 
 ### 3.3 发送与状态
 
@@ -87,12 +87,13 @@
 - 底部条固定高度（`BandResizer` 拖顶部边）、折叠药丸、运行卡片、历史列表。
 - 所有文案仍走 `packages/i18n` 的 `prompt` 区；本方案不新增 key（复用 `prompt.bar.enterHint` 等）。
 
-## 5. 计划改动与理由
+## 5. 改动与理由
 
-| 现在 | 方案 | 理由 |
+| 之前 | 现在 | 理由 |
 |---|---|---|
 | 三行固定：头、输入、工具条 | 头、书写、按需的选项行 | 空工具条占高度；box 只画用得上的 |
 | 回形针和发送在输入下一行 | 与输入同一行，发送在右下 | 视线一次移动；输入区更宽 |
+| 左侧列表的拖动条按 `.app` 左边缘定位 | 对话栏打开时随对话栏右移（幻灯片缩略图列、文档标签页、设计系统导航） | 否则拖动条压在 pane 底部的 composer 上，吞掉点击 |
 | 圆角 16 | 圆角 12（`--r-float`） | 与菜单、浮栏、box 的卡片同一档 |
 | 焦点 2px 35% 强调色 | 3px `--accent-soft` | 对应 box 的 `action.selected`，更安静 |
 | 停止是描边方块 | 填充深色圆钮 | 运行中的第一动作更明确 |
@@ -118,14 +119,16 @@
 - 视觉断言只认 class 与角色名（`.prompt`、`.send`、`.send.stop`、`.seg`），不依赖 DOM 层级。
 - UI 画布 `projects/tingly-design-ui-canvas/Composer.dc.html` 在实现 PR 里按本方案重画。
 
-## 8. 待确认的取舍
+本阶段已按本节验证；完整截图基线刷新推迟到可视化批次（见 [design-ui.md](./design-ui.md) §3）。
 
-| # | 取舍 | 推荐 | 选另一项会影响什么 |
+## 8. 已定的取舍
+
+| # | 取舍 | 决定（已执行） | 改回另一项会影响什么 |
 |---|---|---|---|
-| 1 | 卡片圆角 | **12**（`--r-float`，与菜单、box 一致） | 选 16：只改 `agent.css` 的 `.prompt` 与 `agent-dock.css` 的 `.chat-composer` 两处 `border-radius`，再改 Composer 板；DOM、e2e、布局都不动，但多一个圆角例外，阶段 3 的“统一 token”结论要改。 |
-| 2 | Enter 提示 | **聚焦且单行时显示** | 选常驻：改 `RequestBar` 的渲染条件（去掉 `focused`）与 `agent.css` / `agent-dock.css` 的提示显隐；空卡片固定多约 16px 高；只影响截图与阶段 2，不碰 e2e 选择器。 |
-| 3 | 停止按钮 | **填充深色圆钮** | 选描边：只改 `.send.stop` 的两三行 CSS 与 Composer 板；不改布局、DOM、e2e；阶段 3 单独回退即可。 |
-| 4 | 宽卡上“谁来回答”的位置 | **紧贴发送** | 选放选项行右侧：要把 `{picker}` 从 `.compose` 移到 `.tools`，改 `agent.css` / `agent-dock.css` 的 compose / tools 布局与窄列规则；Tab 顺序变成输入 → 选项 → 发送；`chat_panel` 里按“Claude Code”按钮名点击仍可用，但焦点走查和截图要重做。四个取舍里成本最高，建议只在确有“设置与动作分开”的产品理由时选。 |
+| 1 | 卡片圆角 | **12**（`--r-float`，与菜单、box 一致） | 改回 16：只改 `agent.css` 的 `.prompt` 与 `agent-dock.css` 的 `.chat-composer` 两处 `border-radius`，再改 Composer 板；DOM、e2e、布局都不动，但多一个圆角例外。 |
+| 2 | Enter 提示 | **聚焦且单行时显示；左侧对话栏不显示** | 改成常驻：改 `RequestBar` 的渲染条件与 `agent.css` / `agent-dock.css` 的提示显隐；空卡片固定多约 16px 高，窄列还会在失焦时抖高度。 |
+| 3 | 停止按钮 | **填充深色圆钮** | 改回描边：只改 `.send.stop` 的两三行 CSS 与 Composer 板；不改布局、DOM、e2e。 |
+| 4 | 宽卡上“谁来回答”的位置 | **紧贴发送** | 改放选项行右侧：要把 `{picker}` 从 `.compose` 移到 `.tools`，改 `agent.css` / `agent-dock.css` 的 compose / tools 布局与窄列规则；Tab 顺序变成输入 → 选项 → 发送；焦点走查和截图要重做。 |
 
 ## 9. 命名
 
