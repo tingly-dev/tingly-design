@@ -764,43 +764,18 @@
 }
 
 
-.lmodal {
-  position: fixed;
-  inset: 0;
-  z-index: 55;
-  background: var(--backdrop);
-  backdrop-filter: blur(2px);
-  display: grid;
-  place-items: center;
-  padding: 16px;
-}
+/* The dialog layer itself is MUI (`components/Dialog.tsx`): its position, stacking,
+ * scrim and centring come from the theme. `.lmodal` stays as the class contract
+ * (and carries the launcher's tone variables below). */
 
 
 .ldialog {
-  width: min(520px, 100%);
-  max-height: calc(100% - 32px);
+  --ldialog-width: min(520px, 100%);
   overflow: auto;
-  background: var(--panel);
-  border-radius: var(--r-float);
-  box-shadow: var(--lift-shadow);
-  animation: pop-in 0.16s var(--ease);
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-
-.ldialog header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-
-.ldialog h2 {
-  margin: 0;
-  font-size: 17px;
 }
 
 
@@ -932,11 +907,6 @@
 
 .ldialog .input.mono {
   font: 12.5px var(--mono);
-}
-
-
-.lmodal:has(.lcommit) {
-  z-index: 1000;
 }
 
 

@@ -1,7 +1,7 @@
 /* Project-wide search (.design/search.md): one field, results grouped by type, each saying where it lives. */
 
 .ldialog.searchdlg {
-  width: min(680px, 100%);
+  --ldialog-width: min(680px, 100%);
   padding: 0;
   gap: 0;
   overflow: hidden;

@@ -496,7 +496,7 @@
 /* the preview dialog opened from the list */
 
 .ldialog.files-preview {
-  width: min(720px, 92vw);
+  --ldialog-width: min(720px, 92vw);
 }
 
 .files-preview img {

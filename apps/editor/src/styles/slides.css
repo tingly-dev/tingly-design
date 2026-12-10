@@ -948,7 +948,7 @@
 }
 
 .ldialog.layoutpick {
-  width: min(900px, 100%);
+  --ldialog-width: min(900px, 100%);
 }
 
 .lp-body {
