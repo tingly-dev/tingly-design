@@ -54,6 +54,7 @@ pnpm bundle        # 先构建，再写出 dist/tingly-design/
 | `DC_THEME` | 用户还没挑主题时的默认外观（预设名或 JSON，见[主题](theming.md)）。 |
 | `DC_LANG` | 链接和用户都没定语言时的界面语言（`en` 或 `zh`，也认 `zh-CN` 这类写法）。不设时跟随浏览器，再退回英文。 |
 | `DC_EXIT_WITH_STDIN` | 设为 `1`，并把 stdin 接成宿主一直开着的管道：管道一关服务端就退出，宿主崩溃也不会留下孤儿进程。 |
+| `DC_FRAME_ANCESTORS` | 可选：CSP `frame-ancestors` 列表，如 `'self' https://box.example`。设了才拒绝未点名的嵌入方；不设不发这个头。 |
 
 开始监听时它打印一行：
 
@@ -97,6 +98,33 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 宿主把 `search` 记进自己的地址（`/design?p=tingly-design-intro-slides&s=box`），返回键、刷新和分享链接就都能用：加载时嵌入 `<前缀>/` 加上这段 search 即可。
 
 打开项目是 iframe 里的一次页面加载，所以每个 `open` 之后都会来一条 `ready`。
+
+编辑器发出的消息，在浏览器能告诉它父页面源时（`location.ancestorOrigins`，取不到则用 referrer）只发给那个源；拿不到时（`wails://`、`file://`、referrer 被剥掉）退回 `'*'`。收到的消息只接受父窗口或打开它的窗口，知道源时还要求源匹配。
+
+## 5. 宿主要提供什么
+
+- **直接嵌入编辑器页面。** 画板自己会进沙箱；不要把编辑器这一帧放进不透明源的 `sandbox`。必须 sandbox 时保留 `allow-same-origin allow-scripts allow-downloads allow-popups allow-modals allow-forms`。
+- **放开浏览器能力。** `allow="clipboard-write; fullscreen"`；演示者视图和打印降级会开新窗口，需要用户手势，sandbox 下还要 `allow-popups`。
+- **键盘。** 打开项目后把焦点给 iframe；它聚焦时宿主不要再处理全局快捷键（编辑器只听自己的 window）。
+- **安全上下文。** 用 HTTPS 或 localhost；剪贴板和全屏需要。
+- **存储。** 第三方 iframe 的存储可能被分区或拒绝；编辑器照常工作，只是记得少一些。
+- **流式响应。** `<前缀>/api/projects/<p>/events` 和 `.../fast-edit` 不要缓冲。
+- **嵌入策略。** 设置 `DC_FRAME_ANCESTORS` 为宿主的源；不设就不发 CSP 头。
+- **一个项目文件夹一个服务器进程。** 同一 `DC_PROJECTS` 上两个进程会争 watcher 和 `.server.json`。
+
+## 6. 独立运行与嵌入
+
+同一个包两种跑法；唯一的开关是 `window.parent !== window`。
+
+| | 独立运行 | 嵌入 |
+|---|---|---|
+| 消息 | 无 | 发 `ready`、`location`、`theme-changed`、`language-changed`；收 `hello`、`open`、`set-theme`、`set-language` |
+| 主题与语言 | 编辑器自己的外观菜单 | 宿主可以下发；编辑器的入口保留，后续版本才隐藏 |
+| 保存与外链 | `<a download>`、`window.open` | 相同，直到宿主对应能力实现 |
+| 地址 | `?p=` 和编辑器自己的 `replaceState` | 宿主用 `ready`/`location` 里的 `search` 镜像 |
+| 存储 | 本源的 `localStorage` / `sessionStorage` | 相同，可能被顶层站点分区 |
+
+每一帧有自己的 window 和 store。同源的多个 iframe 共享 localStorage，同一 tab 共享 sessionStorage。演示频道按项目名，所以两个窗口打开同一项目会同步演示。
 
 ## 版本
 

@@ -86,8 +86,9 @@ async def main():
     check('nothing answers outside the prefix', get(root + '/api/health')[0] == 404)
     status, _, headers = get(root + PREFIX + '/api/projects/tingly-design-system/raw/assets/Marks/tingly-mark.svg')
     check('project assets are served under the prefix', status == 200 and 'svg' in headers.get('content-type', ''), str(status))
-    status, body, _ = get(root + PREFIX + '/')
+    status, body, headers = get(root + PREFIX + '/')
     check('the editor\'s page loads its assets relatively', status == 200 and b'src="./assets/' in body)
+    check('no frame-ancestors header unless the host asks for one', not headers.get('content-security-policy'), str(headers.get('content-security-policy')))
     req = urllib.request.Request(root + PREFIX + '/api/projects/tingly-design-guide-doc/commit', data=b'{}', method='POST', headers={'content-type': 'application/json'})
     out = json.loads(urllib.request.urlopen(req).read())
     check('committing in a projects folder outside git explains why it cannot', out['ok'] is False and 'git' in out['output'], str(out))
@@ -219,7 +220,7 @@ async def main():
     # --- a multi-segment prefix, the shape an embedding host's capability address takes -----------------
     multi = '/apps/design/k3y7'
     multi_projects = os.path.join(tempfile.mkdtemp(prefix='dc-embed-multi-'), 'data', 'projects')
-    proc3, ready3 = launch(multi_projects, prefix=multi)
+    proc3, ready3 = launch(multi_projects, prefix=multi, DC_FRAME_ANCESTORS="'self' http://localhost:*")
     root3 = f'http://127.0.0.1:{ready3["port"]}'
     check('a multi-segment prefix is named by the ready line', ready3['basePath'] == multi and ready3['protocol'] == PROTOCOL, str(ready3))
     status, body, _ = get(root3 + multi + '/api/health')
@@ -233,8 +234,9 @@ async def main():
         loc3 = (e.code, e.headers.get('location'))
     check('the bare multi-segment prefix redirects to prefix/', loc3 == (308, multi + '/?x=1'), str(loc3))
     check('nothing answers outside a multi-segment prefix', get(root3 + '/api/health')[0] == 404)
-    status, body, _ = get(root3 + multi + '/')
+    status, body, headers = get(root3 + multi + '/')
     check('the editor loads its assets relatively under a multi-segment prefix', status == 200 and b'src="./assets/' in body, str(status))
+    check('DC_FRAME_ANCESTORS adds the frame-ancestors CSP', 'frame-ancestors' in (headers.get('content-security-policy') or ''), str(headers.get('content-security-policy')))
     status, _, headers = get(root3 + multi + '/sandbox/runtime.js')
     check('the sandbox runtime is served under a multi-segment prefix', status == 200 and 'javascript' in headers.get('content-type', ''), str(status))
     status, _, headers = get(root3 + multi + '/api/projects/tingly-design-system/raw/assets/Marks/tingly-mark.svg')
