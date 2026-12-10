@@ -73,4 +73,4 @@ export const VERSION: string = (() => {
  * The host contract's version: bumped when the launch environment, the
  * ready line, /api/health or the postMessage protocol change incompatibly.
  */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;

@@ -170,6 +170,10 @@ evals/            agent evaluation: headless Claude Code does one design task th
 artifact/         private reference material; never publish
 ```
 
+# Embedding
+
+A host ships the bundle, mounts it under `DC_BASE_PATH` and frames it; the contract (launch variables, ready line and protocol 2 messages) is in `docs/en/embedding.md` and `docs/zh/embedding.md`. `apps/editor/src/host.ts` is the editor's one `message` boundary, `packages/core/src/embed.ts` holds the capability names and message parsers, `.design/embedding-platform.md` says what is implemented and what is still open, and `e2e/embed.py` drives the bundle inside a mock host.
+
 # Build and test
 
 ```bash

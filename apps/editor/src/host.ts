@@ -1,4 +1,4 @@
-import { isHostMessage, type HostCapability } from '@dc/core';
+import { HOST_CAPABILITIES, isHostMessage, parseHello, type HostCapability, type HostCapabilities } from '@dc/core';
 import { at } from './base';
 import { currentLanguage, setLanguage } from './i18n';
 import { setTheme, type ThemeInput } from './theme';
@@ -14,12 +14,15 @@ import { setTheme, type ThemeInput } from './theme';
 export const EMBEDDED = window.parent !== window;
 
 export type ToHost =
-  | { type: 'tingly-design:ready'; version: string | null; protocol: number | null; project: string | null; search: string; language: string }
+  | { type: 'tingly-design:ready'; version: string | null; protocol: number | null; project: string | null; search: string; language: string; capabilities: HostCapability[] }
   | { type: 'tingly-design:location'; project: string | null; search: string };
 
-/** Whether the host offered to do `cap`. This step gates nothing: every capability check is false. */
-export function hostHas(_cap: HostCapability): boolean {
-  return false;
+/** What the host declared in its hello; empty until one arrives. */
+let declared: HostCapabilities = {};
+
+/** Whether the host offered to do `cap`; false until its hello declares it. */
+export function hostHas(cap: HostCapability): boolean {
+  return declared[cap] === true;
 }
 
 function tell(m: ToHost): void {
@@ -28,9 +31,17 @@ function tell(m: ToHost): void {
 
 const projectOf = (search: string) => new URLSearchParams(search).get('p');
 
-/** Loaded: the host learns our version and where we are, so it can mirror the address into its own. */
+/** Loaded: the host learns our version, where we are, and the capabilities this version understands. */
 export function announceReady(health: { version?: string; protocol?: number } | null): void {
-  tell({ type: 'tingly-design:ready', version: health?.version ?? null, protocol: health?.protocol ?? null, project: projectOf(location.search), search: location.search, language: currentLanguage() });
+  tell({
+    type: 'tingly-design:ready',
+    version: health?.version ?? null,
+    protocol: health?.protocol ?? null,
+    project: projectOf(location.search),
+    search: location.search,
+    language: currentLanguage(),
+    capabilities: [...HOST_CAPABILITIES],
+  });
 }
 
 /** history.replaceState for the editor's own address (slide, tab, view), told to the host. */
@@ -56,7 +67,7 @@ function openFromHost(project: string | null | undefined, search: string | undef
   else if (typeof project === 'string' && PROJECT_NAME.test(project)) goTo(project);
 }
 
-/** One message from the host: the three it may ask of us. A hello (and anything newer) is ignored for now. */
+/** One message from the host: the three it may ask of us, and its capability declaration. */
 function onHostMessage(e: MessageEvent): void {
   if (e.source !== window.parent && e.source !== window.opener) return;
   const d: unknown = e.data;
@@ -70,6 +81,12 @@ function onHostMessage(e: MessageEvent): void {
     case 'tingly-design:set-language':
       if (typeof d.language === 'string') setLanguage(d.language);
       return;
+    case 'tingly-design:hello': {
+      // unknown capabilities are dropped by parseHello; a malformed hello declares nothing
+      const hello = parseHello(d);
+      if (hello) declared = hello.capabilities;
+      return;
+    }
   }
 }
 
@@ -79,5 +96,5 @@ export function installHost(): () => void {
   return () => window.removeEventListener('message', onHostMessage);
 }
 
-/** The boundary other modules reach for: the one listener and the capability checks (all off in this step). */
+/** The boundary other modules reach for: the one listener and the capability checks. */
 export const hostAdapter = { embedded: EMBEDDED, has: hostHas, install: installHost };

@@ -12,6 +12,8 @@ BUNDLE = os.path.join(REPO, 'dist', 'tingly-design')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
 CHROME = os.environ.get('DC_CHROME')
 PREFIX = '/design'
+PROTOCOL = 2
+CAPS = sorted(['saveFile', 'openExternal', 'notify', 'selection', 'runState', 'theme', 'language'])
 
 check, results = checker()
 def launch(projects, **env):
@@ -59,11 +61,11 @@ async def main():
 
     # --- the bundle on its own -------------------------------------------------------------
     manifest = json.load(open(os.path.join(BUNDLE, 'tingly-design.json')))
-    check('the bundle carries a manifest', manifest.get('entry') == 'server.mjs' and manifest.get('protocol') == 1 and manifest.get('version'), str(manifest))
+    check('the bundle carries a manifest', manifest.get('entry') == 'server.mjs' and manifest.get('protocol') == PROTOCOL and manifest.get('version'), str(manifest))
     proc, ready = launch(projects)
     port = ready['port']
     root = f'http://127.0.0.1:{port}'
-    check('PORT=0 picks a port and the ready line names it', port > 0 and ready['basePath'] == PREFIX and ready['protocol'] == 1, str(ready))
+    check('PORT=0 picks a port and the ready line names it', port > 0 and ready['basePath'] == PREFIX and ready['protocol'] == PROTOCOL, str(ready))
     # the samples are the repository's projects/ folders; the running server's own .server.json sits beside them
     samples = sorted({f.split('/')[1] for f in subprocess.run(['git', 'ls-files', 'projects'], cwd=REPO, capture_output=True, text=True).stdout.split() if f.count('/') >= 2})
     seeded = sorted(d for d in os.listdir(projects) if os.path.isdir(os.path.join(projects, d)))
@@ -73,7 +75,7 @@ async def main():
     check('…filed together in the tingly-design group, and nothing else is grouped', groups == {n: 'tingly-design' for n in samples}, str(groups))
     status, body, _ = get(root + PREFIX + '/api/health')
     health = json.loads(body)
-    check('health answers under the base path', status == 200 and health['basePath'] == PREFIX and health['protocol'] == 1 and health['version'] == manifest['version'], str(health))
+    check('health answers under the base path', status == 200 and health['basePath'] == PREFIX and health['protocol'] == PROTOCOL and health['version'] == manifest['version'], str(health))
     opener = urllib.request.build_opener(NoRedirect)
     try:
         opener.open(root + PREFIX + '?x=1')
@@ -140,8 +142,18 @@ async def main():
         await pg.wait_for_function('got.some(m => m.type === "tingly-design:ready")')
         got = await pg.evaluate('got')
         r = next(m for m in got if m['type'] == 'tingly-design:ready')
-        check('the editor tells its host it is ready, with version and protocol', r['version'] == manifest['version'] and r['protocol'] == 1 and r['project'] is None, str(r))
+        check('the editor tells its host it is ready, with version and protocol', r['version'] == manifest['version'] and r['protocol'] == PROTOCOL and r['project'] is None, str(r))
+        check('…and the host capabilities it understands', sorted(r.get('capabilities') or []) == CAPS, str(r))
         check('…and the theme the host asked for by URL', any(m['type'] == 'tingly-design:theme-changed' and m['theme']['id'] == 'dark' for m in got), str(got))
+
+        # a hello the host sends once the frame is up; a malformed one and an unknown message change nothing
+        await pg.evaluate('got.length = 0; send({ type: "tingly-design:hello", protocol: 2, capabilities: { saveFile: true, unknown: true } }); send({ type: "tingly-design:set-language", language: "en" })')
+        await pg.wait_for_function('got.some(m => m.type === "tingly-design:language-changed" && m.language === "en")')
+        check('a hello with known and unknown capabilities is accepted and other host messages still work', True)
+        before = len(errs)
+        await pg.evaluate('send({ type: "tingly-design:hello", protocol: "two", capabilities: [] }); send({ type: "tingly-design:future", x: 1 })')
+        await pg.wait_for_timeout(400)
+        check('a malformed hello and an unknown message are ignored without errors', len(errs) == before, '\n'.join(errs[before:]))
 
         await pg.evaluate('got.length = 0; send({ type: "tingly-design:open", project: "tingly-design-intro-slides" })')
         await pg.wait_for_function('got.some(m => m.type === "tingly-design:ready" && m.project === "tingly-design-intro-slides")')

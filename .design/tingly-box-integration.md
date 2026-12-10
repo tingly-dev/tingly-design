@@ -1,6 +1,6 @@
 # 对接 Tingly Box：未来方案
 
-状态：**方案，未实施**。tingly-design 这边的准备工作（打包、路径前缀、宿主消息、Tingly Box 主题）已经做完，见 [docs/en/embedding.md](../docs/en/embedding.md)（约定 protocol 1）和 [docs/en/theming.md](../docs/en/theming.md)。本文写的是将来在 Tingly Box（下称 TB）里接入时怎么做，以及为什么这样做。在决定动 TB 之前，TB 仓库不做任何改动。
+状态：**方案，未实施**。tingly-design 这边的准备工作（打包、路径前缀、宿主消息、Tingly Box 主题）已经做完，见 [docs/en/embedding.md](../docs/en/embedding.md)（约定 protocol 2）和 [docs/en/theming.md](../docs/en/theming.md)。本文写的是将来在 Tingly Box（下称 TB）里接入时怎么做，以及为什么这样做。在决定动 TB 之前，TB 仓库不做任何改动。
 
 TB 侧的引用路径都相对 tingly-box 仓库。
 
@@ -25,7 +25,7 @@ TB 侧的引用路径都相对 tingly-box 仓库。
 | 进程托管 | `PORT=0` 时打印 `TINGLY_DESIGN_READY {port, basePath, version, protocol}`；`SIGTERM` 或关闭 stdin（`DC_EXIT_WITH_STDIN=1`）时退出，并带走它启动的 Claude Code |
 | 数据目录 | `DC_PROJECTS`；目录不存在时放入示例项目，`DC_SAMPLES=0` 则从空开始 |
 | 模型 | 快速 AI 直接调用 `ANTHROPIC_BASE_URL`；「交给 Claude Code」在同样的环境里运行 `claude`。模型名用 `DC_FAST_MODEL` 和 `DC_DELEGATE_MODEL` 指定 |
-| 宿主消息 | `tingly-design:open`、`set-theme`（宿主发给编辑器）；`ready`、`location`、`theme-changed`（编辑器发给宿主） |
+| 宿主消息 | `hello`、`open`、`set-theme`、`set-language`（宿主发给编辑器）；`ready`（带 `capabilities`）、`location`、`theme-changed`、`language-changed`（编辑器发给宿主） |
 | 主题 | 预设 `light`、`dark`、`claude`、`ds`，取自 TB `@tingly/ui` 的调色板，用 `scripts/sync-tingly-box-theme.mjs` 同步 |
 
 ### 2.2 TB 侧和接入有关的事实
