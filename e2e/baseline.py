@@ -8,7 +8,12 @@ The picture, its baseline and a diff are kept in e2e/out/baseline-diffs/ for a p
 editor reached a state (a dialog open, a column shown) still fail. A picture with no baseline yet passes and says so. Baselines depend on the machine's fonts and Chromium, so they
 are recorded where they are compared: DC_RECORD=1 writes every picture to e2e/out/baselines-new/ without comparing,
 and the E2E patrol workflow run by hand with "record baselines" pushes that folder to the branch. DC_BASELINES=<folder> compares against
-a folder instead of the branch."""
+a folder instead of the branch.
+
+Recording loads each project once per look and takes its first screen and its open states on that page; a project page
+is waited for by its files, fonts and pictures, not a fixed sleep. The launcher is the exception: its live preview cards
+keep the old networkidle + 2500 ms path, because both change what those four pictures show. DC_BASELINE_WORKERS (4 by
+default) records the light/dark x en/zh looks side by side."""
 import os, re, sys, asyncio, base64, shutil, subprocess
 from playwright.async_api import async_playwright
 
@@ -31,6 +36,12 @@ LOOKS = [('light', 'en'), ('dark', 'en'), ('light', 'zh'), ('dark', 'zh')]
 STATES = {'canvas-theme-tab': ('tingly-box-console-canvas', 'theme'), 'canvas-shortcuts': ('tingly-box-console-canvas', 'shortcuts')}
 # a pixel differs when a channel moves by more than this; a picture differs when more than this share of pixels do
 PIXEL, SHARE = 24, 0.002
+
+def workers():
+    """How many of the looks are recorded side by side: DC_BASELINE_WORKERS, 4 by default, never more than LOOKS."""
+    try: n = int(os.environ.get('DC_BASELINE_WORKERS', '4'))
+    except ValueError: n = 4
+    return max(1, min(n, len(LOOKS)))
 
 results, warnings = [], []
 def check(name, ok, extra=''):
@@ -144,8 +155,7 @@ async def main():
     if RECORD: shutil.rmtree(NEW, ignore_errors=True); os.makedirs(NEW)
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}))
-        scratch = await b.new_page()
-        async def shoot(pg, name):
+        async def shoot(pg, name, scratch):
             """The picture of the state the page is in: wait for the fonts it may still load, a short settle
             for the layout that follows, then save it and compare it where asked."""
             for frame in pg.frames:
@@ -172,7 +182,7 @@ async def main():
             else:
                 check(f'{name} matches its baseline', True)
 
-        for scheme, lang in LOOKS:
+        async def look(scheme, lang, scratch):
             ctx = await b.new_context(viewport={'width': 1440, 'height': 900}, color_scheme=scheme, reduced_motion='reduce',
                                       locale='zh-CN' if lang == 'zh' else 'en-US')
             # the launcher draws its own live preview cards; keep its path exactly as it was (networkidle
@@ -186,7 +196,7 @@ async def main():
             await pg.add_style_tag(content=STILL)
             if await pg.locator('.lsort').count(): await pg.select_option('.lsort', 'name')
             await pg.wait_for_timeout(2500)
-            await shoot(pg, f'launcher-{scheme}-{lang}.png')
+            await shoot(pg, f'launcher-{scheme}-{lang}.png', scratch)
             await pg.close()
 
             # one page per project per look: its first screen, the conversation column, then the open states
@@ -221,7 +231,7 @@ async def main():
                         await pg.keyboard.press('?')
                         await pg.wait_for_timeout(500)
                         check(f'{name}: the shortcuts dialog is open', await pg.locator('.shortcutsdlg').count() == 1)
-                    await shoot(pg, name)
+                    await shoot(pg, name, scratch)
                     # put the chrome back for the next state on the same page
                     if setup == 'chat':
                         await pg.locator('[data-pane="chat"]').click()
@@ -237,6 +247,15 @@ async def main():
                         await pg.wait_for_selector('.shortcutsdlg', state='detached')
                 await pg.close()
             await ctx.close()
+
+        n = workers()
+        scratches = [await b.new_page() for _ in LOOKS]
+        sem = asyncio.Semaphore(n)
+        async def run_look(i, spec):
+            async with sem:
+                await look(*spec, scratches[i])
+        print(f'NOTE recording {len(LOOKS)} looks with {n} worker(s)')
+        await asyncio.gather(*(run_look(i, spec) for i, spec in enumerate(LOOKS)))
         await b.close()
     if RECORD: print(f'\nrecorded {len(os.listdir(NEW))} pictures in {os.path.relpath(NEW, REPO)}')
     failed = [n for n, ok in results if not ok]
