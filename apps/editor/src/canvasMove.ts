@@ -2,6 +2,7 @@ import { applyHumanOps, insertElements, movedElementHtml, moveElementsAcross, no
 import { canvasOf, display, toast, useStore } from './store';
 import { editCanvas, enqueueResult, inertDocument, newUndoGroup } from './editEngine';
 import { measureRoot } from './components/canvas/frameBridge';
+import { t } from './i18n';
 
 /**
  * Moving elements from one artboard into another (`.design/element-move.md`).
@@ -91,6 +92,8 @@ function rootTidOf(file: string): number | null {
 
 /** A canvas drop: keep the element's page position in the target artboard. */
 export async function landOnBoard(from: string, tid: number, to: string, page: { x: number; y: number }, width: number, copy: boolean): Promise<void> {
+  // an artboard's root is the artboard: moving it would empty its source (`root` says so)
+  if (tid === rootTidOf(from)) return;
   const place = await placementIn(to, page.x, page.y, width);
   const target = rootTidOf(to);
   if (!place || target === null) return;
@@ -162,7 +165,13 @@ export function openMoveMenu(): boolean {
   const sel = s.selection;
   if (!sel || sel.kind !== 'el' || !s.inspect) return false;
   const entry = canvasOf(s).boards[sel.file];
-  if (!entry || !moveTargets(sel.file).length) return false;
+  if (!entry) return false;
+  // an artboard's root is the artboard itself: it is selected by clicking the artboard's blank area, not movable
+  if (sel.tid === rootTidOf(sel.file)) {
+    toast(t('canvas.move.root'), 'error');
+    return true;
+  }
+  if (!moveTargets(sel.file).length) return false;
   const box = document.querySelector('.canvas')?.getBoundingClientRect();
   const x = (box?.left ?? 0) + s.view.x + (entry.x + s.inspect.rect.x + Math.min(Math.max(s.inspect.rect.w, 40), 260)) * s.view.zoom;
   const y = (box?.top ?? 0) + s.view.y + (entry.y + s.inspect.rect.y) * s.view.zoom;
