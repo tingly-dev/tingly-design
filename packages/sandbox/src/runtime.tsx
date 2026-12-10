@@ -22,7 +22,10 @@ import {
   sceneBaseCss,
   retypeKind,
   editFields,
+  lockAxis,
+  readModifiers,
   rootElement,
+  selectionModifiers,
   type DcElement,
   type FromRuntime,
   type Inspect,
@@ -262,7 +265,7 @@ const instances = (tid: number) => Array.from(document.querySelectorAll(`[data-d
 let marquee: { x0: number; y0: number; x1: number; y1: number; startX: number; startY: number; shift: boolean; meta: boolean; moved: boolean } | null = null;
 
 /** Dragging a whole selection (with Alt: a copy of it). */
-let groupDrag: { entries: MoveEntry[]; start: { x: number; y: number }; dx: number; dy: number; copy: boolean; active: boolean; pointerId: number } | null = null;
+let groupDrag: { entries: MoveEntry[]; start: { x: number; y: number }; dx: number; dy: number; active: boolean; pointerId: number } | null = null;
 
 function entryOf(tid: number): MoveEntry | null {
   const el = instances(tid)[0] as HTMLElement | undefined;
@@ -545,7 +548,6 @@ function startDrag(tid: number, e: PointerEvent) {
     active: false,
     mode: 'reorder',
     drop: null,
-    alt: e.altKey,
     saved: { opacity: el.style.opacity, transform: el.style.transform, transition: el.style.transition, willChange: el.style.willChange },
   };
 }
@@ -560,6 +562,7 @@ function restoreDragVisual(d: Drag) {
 const pastEdge = (e: PointerEvent) => e.clientX < 0 || e.clientY < 0 || e.clientX > innerWidth || e.clientY > innerHeight;
 
 function postElDrag(phase: 'start' | 'move' | 'end' | 'cancel', d: Drag, e: PointerEvent) {
+  const mods = readModifiers(e, 'move');
   post({
     dc: 'elDrag',
     phase,
@@ -570,8 +573,8 @@ function postElDrag(phase: 'start' | 'move' | 'end' | 'cancel', d: Drag, e: Poin
     y: e.clientY,
     // where inside the element it was grabbed: the editor keeps that point under the pointer
     grab: { x: d.start.x - d.rect.left, y: d.start.y - d.rect.top },
-    alt: e.altKey,
-    shift: e.shiftKey,
+    duplicate: mods.duplicate,
+    axisLock: mods.axisLock,
   });
 }
 
@@ -615,8 +618,10 @@ function moveDrag(e: PointerEvent) {
   d.mode = d.abs || outside || !d.siblings.length ? 'out' : 'reorder';
   d.el.style.transition = 'none';
   // the picked element follows the pointer in both modes, so switching between reorder and free
-  // position never makes it jump; a flow reorder still leaves the siblings in place
-  const lifted = `${d.saved.transform} translate(${dx}px, ${dy}px)`.trim();
+  // position never makes it jump; a flow reorder still leaves the siblings in place. Shift locks the
+  // movement to the dominant axis; Alt is read at release, so the preview stays the same while dragging
+  const axis = lockAxis(dx, dy, readModifiers(e, 'move').axisLock);
+  const lifted = `${d.saved.transform} translate(${axis.dx}px, ${axis.dy}px)`.trim();
   if (d.mode === 'out') {
     indicator = null;
     d.drop = null;
@@ -674,6 +679,7 @@ function endDrag(e: PointerEvent, cancel = false) {
     return restore();
   }
   suppressClick = true;
+  const mods = readModifiers(e, 'move');
   // the editor lands the element on another artboard; the source file is written there
   if (d.out) {
     restore();
@@ -683,12 +689,12 @@ function endDrag(e: PointerEvent, cancel = false) {
   if (d.mode === 'reorder') {
     restore();
     // Alt dragged inside a flow: leave a copy next to the original (it does not move in the flow)
-    if (d.alt) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set: {}, parentTid: null, parentSet: {} }] });
+    if (mods.duplicate) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set: {}, parentTid: null, parentSet: {} }] });
     else if (d.drop) post({ dc: 'move', tid: d.tid, ...d.drop });
     return;
   }
-  const dx = e.clientX - d.start.x;
-  const dy = e.clientY - d.start.y;
+  const raw = { dx: e.clientX - d.start.x, dy: e.clientY - d.start.y };
+  const { dx, dy } = lockAxis(raw.dx, raw.dy, mods.axisLock);
   const pr = d.parent.getBoundingClientRect();
   const left = Math.round(d.rect.left + dx - pr.left - d.parent.clientLeft + d.parent.scrollLeft);
   const top = Math.round(d.rect.top + dy - pr.top - d.parent.clientTop + d.parent.scrollTop);
@@ -706,7 +712,7 @@ function endDrag(e: PointerEvent, cancel = false) {
   const parentTid = Number(d.parent.getAttribute('data-dc-tid'));
   const pid = Number.isFinite(parentTid) ? parentTid : null;
   // Alt held: the original stays and a copy lands where the pointer dropped (a drag out copies to another artboard)
-  if (d.alt) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set, parentTid: pid, parentSet }] });
+  if (mods.duplicate) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set, parentTid: pid, parentSet }] });
   else post({ dc: 'dragout', tid: d.tid, set, parentTid: pid, parentSet });
 }
 
@@ -778,6 +784,7 @@ function moveResize(e: PointerEvent) {
   const d = resize;
   if (!d) return;
   if (d.scale) return moveScale(d, e);
+  const mods = readModifiers(e, 'resize');
   let dx = e.clientX - d.start.x;
   let dy = e.clientY - d.start.y;
   if (!d.active && Math.hypot(dx, dy) < 2) return;
@@ -787,9 +794,9 @@ function moveResize(e: PointerEvent) {
   const west = d.at.includes('w');
   const south = d.at.includes('s');
   const north = d.at.includes('n');
-  const k = e.altKey ? 2 : 1;
+  const k = mods.fromCenter ? 2 : 1;
   // snap the moving edge to another element's edge or centre (not with Shift: the ratio wins)
-  if (!e.shiftKey) {
+  if (!mods.keepRatio) {
     const lines = snapLines(d.el);
     const snap = (edge: number, list: number[]) => {
       let best: number | null = null;
@@ -815,7 +822,7 @@ function moveResize(e: PointerEvent) {
   }
   let w = d.rect.width + (east ? dx : west ? -dx : 0) * k;
   let h = d.rect.height + (south ? dy : north ? -dy : 0) * k;
-  if (e.shiftKey && d.rect.width && d.rect.height) {
+  if (mods.keepRatio && d.rect.width && d.rect.height) {
     const ratio = d.rect.width / d.rect.height;
     if (d.at.length === 2) {
       if (Math.abs(w / d.rect.width) > Math.abs(h / d.rect.height)) h = w / ratio;
@@ -829,14 +836,14 @@ function moveResize(e: PointerEvent) {
   d.h = h;
   const el = d.el;
   el.style.transition = 'none';
-  if (east || west || e.shiftKey) el.style.width = `${w - d.extra.w}px`;
-  if (north || south || e.shiftKey) el.style.height = `${h - d.extra.h}px`;
+  if (east || west || mods.keepRatio) el.style.width = `${w - d.extra.w}px`;
+  if (north || south || mods.keepRatio) el.style.height = `${h - d.extra.h}px`;
   if (d.abs) {
     const gw = w - d.rect.width;
     const gh = h - d.rect.height;
     // the edge that moves is the one dragged (both, from the centre with Alt); the other stays
-    if (west || (e.altKey && east)) el.style.left = `${Math.round(d.left - (e.altKey ? gw / 2 : gw))}px`;
-    if (north || (e.altKey && south)) el.style.top = `${Math.round(d.top - (e.altKey ? gh / 2 : gh))}px`;
+    if (west || (mods.fromCenter && east)) el.style.left = `${Math.round(d.left - (mods.fromCenter ? gw / 2 : gw))}px`;
+    if (north || (mods.fromCenter && south)) el.style.top = `${Math.round(d.top - (mods.fromCenter ? gh / 2 : gh))}px`;
   }
 }
 
@@ -846,6 +853,7 @@ function moveResize(e: PointerEvent) {
  * A corner scales both axes together; an edge scales its own axis only.
  */
 function moveScale(d: Resize, e: PointerEvent) {
+  const mods = readModifiers(e, 'scale');
   const dx = e.clientX - d.start.x;
   const dy = e.clientY - d.start.y;
   if (!d.active && Math.hypot(dx, dy) < 2) return;
@@ -855,7 +863,7 @@ function moveScale(d: Resize, e: PointerEvent) {
   const south = d.at.includes('s');
   const north = d.at.includes('n');
   const corner = d.at.length === 2;
-  const centre = e.altKey;
+  const centre = mods.fromCenter;
   d.anchor = { x: east ? 0 : west ? 1 : 0.5, y: south ? 0 : north ? 1 : 0.5 };
   const clamp = (k: number) => {
     const c = Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
@@ -947,7 +955,8 @@ function endResize(cancel = false) {
 
 /** A marquee starts on empty stage space; a plain click there still selects the board (the click fires when it did not move). */
 function startMarquee(e: PointerEvent) {
-  marquee = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, startX: e.clientX, startY: e.clientY, shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, moved: false };
+  const sel = selectionModifiers(e);
+  marquee = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, startX: e.clientX, startY: e.clientY, shift: sel.shift, meta: sel.toggle, moved: false };
 }
 
 function moveMarquee(e: PointerEvent) {
@@ -983,15 +992,14 @@ function startGroupDrag(e: PointerEvent) {
   if (!entries.length) return;
   // no pointer capture yet: until the pointer really moves this may be a plain or modified click,
   // and capturing here would retarget that click to the first selected element
-  groupDrag = { entries, start: { x: e.clientX, y: e.clientY }, dx: 0, dy: 0, copy: e.altKey, active: false, pointerId: e.pointerId };
+  groupDrag = { entries, start: { x: e.clientX, y: e.clientY }, dx: 0, dy: 0, active: false, pointerId: e.pointerId };
 }
 
 function moveGroupDrag(e: PointerEvent) {
   const g = groupDrag;
   if (!g) return;
-  const dx = e.clientX - g.start.x;
-  const dy = e.clientY - g.start.y;
-  if (!g.active && Math.hypot(dx, dy) < 4) return;
+  const raw = { dx: e.clientX - g.start.x, dy: e.clientY - g.start.y };
+  if (!g.active && Math.hypot(raw.dx, raw.dy) < 4) return;
   if (!g.active) {
     g.active = true;
     if (announceSelect) {
@@ -1005,6 +1013,7 @@ function moveGroupDrag(e: PointerEvent) {
       // no capture (an old browser): the drag simply stops at the artboard's edge
     }
   }
+  const { dx, dy } = lockAxis(raw.dx, raw.dy, readModifiers(e, 'move').axisLock);
   g.dx = dx;
   g.dy = dy;
   for (const en of g.entries) {
@@ -1033,11 +1042,11 @@ function endGroupDrag(e: PointerEvent, cancel = false) {
     return;
   }
   suppressClick = true;
-  const dx = e.clientX - g.start.x;
-  const dy = e.clientY - g.start.y;
+  const mods = readModifiers(e, 'move');
+  const { dx, dy } = lockAxis(e.clientX - g.start.x, e.clientY - g.start.y, mods.axisLock);
   const sets = g.entries.map((en) => outSet(en, en.rect.left + dx, en.rect.top + dy, geometry.source)).filter((s): s is StyleSet => !!s);
   if (!sets.length) return;
-  if (g.copy) post({ dc: 'duplicateMoved', sets });
+  if (mods.duplicate) post({ dc: 'duplicateMoved', sets });
   else post({ dc: 'styleSets', sets });
 }
 
@@ -1109,6 +1118,12 @@ document.addEventListener(
   true,
 );
 document.addEventListener('pointerup', (e) => (resize ? endResize() : drag ? endDrag(e) : groupDrag ? endGroupDrag(e) : marquee ? endMarquee(e) : undefined), true);
+// a cancelled pointer (the browser took the gesture, the tab lost it) ends the gesture as Escape does
+document.addEventListener(
+  'pointercancel',
+  (e) => (resize ? endResize(true) : drag ? endDrag(e, true) : groupDrag ? endGroupDrag(e, true) : marquee ? endMarquee(e, true) : undefined),
+  true,
+);
 window.addEventListener('blur', () => {
   if (resize) endResize(true);
   else if (drag) endDrag(new PointerEvent('pointerup'), true);
@@ -1207,9 +1222,10 @@ document.addEventListener(
       const tid = tidOf(e.target);
       current.selected = tid;
       // a plain click is a selection of one right away; with a modifier the editor answers with the new set
-      if (!e.shiftKey && !e.metaKey && !e.ctrlKey) current.selection = tid === null ? [] : [tid];
+      const sel = selectionModifiers(e);
+      if (!sel.additive) current.selection = tid === null ? [] : [tid];
       showTime();
-      post({ dc: 'select', tid, shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, x: e.clientX, y: e.clientY });
+      post({ dc: 'select', tid, shift: sel.shift, meta: sel.toggle, x: e.clientX, y: e.clientY });
       return;
     }
     // play mode: a hotspot, or (canvas) a hand-written <a href>

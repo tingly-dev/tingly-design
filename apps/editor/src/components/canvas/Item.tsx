@@ -1,9 +1,9 @@
 import { memo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NOTE_SIZES, isShape, noteBox, type NoteEntry } from '@dc/core';
+import { NOTE_SIZES, isShape, lockAxis, noteBox, readModifiers, type NoteEntry } from '@dc/core';
 import { canvasOf, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
-import { startCrop, updateNote } from '../../actions';
+import { addNote, startCrop, updateNote } from '../../actions';
 import { api } from '../../api';
 import { boardAt, landNoteOnBoard } from '../../canvasMove';
 import { toCanvas } from './view';
@@ -128,12 +128,11 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
     let over: string | null = null;
     let overLocked = false;
     let dropPlace = { x: box0.x, y: box0.y };
-    let alt = e.altKey;
-    let shift = e.shiftKey;
+    let duplicate = readModifiers(e, 'move').duplicate;
+    let axisLock = readModifiers(e, 'move').axisLock;
     let raf = 0;
     let pending: PointerEvent | null = null;
     document.querySelector('.app')?.classList.add('dragging');
-
     const clearDrop = (keepDimmed = false) => {
       over = null;
       overLocked = false;
@@ -143,9 +142,10 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
 
     /** One pointer position: over an artboard the note stays put and the target lights up; elsewhere it follows. */
     const apply = (ev: PointerEvent) => {
-      const dx = Math.round((ev.clientX - sx) / zoom);
-      const dy = Math.round((ev.clientY - sy) / zoom);
-      if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+      const mods = readModifiers(ev, 'move');
+      const rawDx = Math.round((ev.clientX - sx) / zoom);
+      const rawDy = Math.round((ev.clientY - sy) / zoom);
+      if (!moved && Math.abs(rawDx) + Math.abs(rawDy) < 2) return;
       if (!moved) {
         moved = true;
         setDimmed(false);
@@ -162,14 +162,14 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       if (handle === 'move' && canvasBox) {
         const page = toCanvas(ev.clientX - canvasBox.left, ev.clientY - canvasBox.top);
         const target = boardAt(page.x, page.y, '');
-        alt = ev.altKey;
-        shift = ev.shiftKey;
+        duplicate = mods.duplicate;
+        axisLock = mods.axisLock;
         if (target) {
           const locked = !!canvasOf(useStore.getState()).boards[target]?.locked;
           // Shift keeps the movement on one axis, as an element dragged out of an artboard does
           let px = page.x - grab.x;
           let py = page.y - grab.y;
-          if (shift) {
+          if (axisLock) {
             if (Math.abs(px - box0.x) >= Math.abs(py - box0.y)) py = box0.y;
             else px = box0.x;
           }
@@ -191,8 +191,8 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
               place: dropPlace,
               target,
               targetLocked: locked,
-              alt,
-              shift,
+              duplicate,
+              axisLock,
             },
           });
           return;
@@ -201,32 +201,36 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       clearDrop();
       const c = structuredClone(base);
       if (handle === 'move') {
+        const { dx, dy } = lockAxis(rawDx, rawDy, readModifiers(ev, 'move').axisLock);
         c.x += dx;
         c.y += dy;
         if (c.x2 !== undefined) c.x2 += dx;
         if (c.y2 !== undefined) c.y2 += dy;
       } else if (handle === 'p1') {
-        c.x += dx;
-        c.y += dy;
+        c.x += rawDx;
+        c.y += rawDy;
       } else if (handle === 'p2') {
-        c.x2 = (c.x2 ?? c.x) + dx;
-        c.y2 = (c.y2 ?? c.y) + dy;
+        c.x2 = (c.x2 ?? c.x) + rawDx;
+        c.y2 = (c.y2 ?? c.y) + rawDy;
       } else if (handle === 'e') {
-        c.w = Math.max(80, (c.w ?? 240) + dx);
+        const before = c.w ?? 240;
+        c.w = Math.max(80, before + rawDx);
+        if (readModifiers(ev, 'resize').fromCenter) c.x += Math.round((before - c.w) / 2);
       } else {
+        const mods = readModifiers(ev, 'resize');
         const b = noteBox(base);
         let { x, y, w, h } = b;
-        if (handle.includes('e')) w = Math.max(8, b.w + dx);
-        if (handle.includes('s')) h = Math.max(8, b.h + dy);
+        if (handle.includes('e')) w = Math.max(8, b.w + rawDx);
+        if (handle.includes('s')) h = Math.max(8, b.h + rawDy);
         if (handle.includes('w')) {
-          w = Math.max(8, b.w - dx);
+          w = Math.max(8, b.w - rawDx);
           x = b.x + b.w - w;
         }
         if (handle.includes('n')) {
-          h = Math.max(8, b.h - dy);
+          h = Math.max(8, b.h - rawDy);
           y = b.y + b.h - h;
         }
-        if (ev.shiftKey && shape) {
+        if (mods.keepRatio && (shape || note.kind === 'image')) {
           const k = Math.max(w / b.w, h / b.h);
           w = Math.round(b.w * k);
           h = Math.round(b.h * k);
@@ -236,6 +240,11 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
           const k = Math.abs(w / b.w - 1) >= Math.abs(h / b.h - 1) ? w / b.w : h / b.h;
           w = Math.max(8, Math.round(b.w * k));
           h = Math.max(8, Math.round(b.h * k));
+        }
+        if (mods.fromCenter) {
+          x = Math.round(b.x + (b.w - w) / 2);
+          y = Math.round(b.y + (b.h - h) / 2);
+        } else {
           if (handle.includes('w')) x = b.x + b.w - w;
           if (handle.includes('n')) y = b.y + b.h - h;
         }
@@ -244,7 +253,6 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       cur = c;
       setLive(c);
     };
-
     // one update per frame: a pointer that reports faster than the display does not re-render the note each event
     const move = (ev: PointerEvent) => {
       pending = ev;
@@ -264,6 +272,8 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       pending = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
       window.removeEventListener('keydown', key);
       if (captured) {
         try {
@@ -289,23 +299,27 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       const locked = overLocked;
       const place = dropPlace;
       const wasMoved = moved;
-      alt = ev.altKey;
+      duplicate = readModifiers(ev, 'move').duplicate;
       if (!wasMoved) return release();
       setLive(null);
       if (target && !locked) {
         // the canvas item becomes markup in the target artboard; one undo group takes it back. Kept
         // dimmed until the write lands so the note does not flash at its old spot meanwhile.
         release(true);
-        void landNoteOnBoard(id, target, place, alt).then(() => setDimmed(false));
+        void landNoteOnBoard(id, target, place, duplicate).then(() => setDimmed(false));
         return;
       }
       release();
       if (target && locked) return;
+      // Alt drags a copy: the original stays where it was and the copy lands under the pointer
+      if (duplicate && handle === 'move') {
+        addNote({ ...base, ...pick(cur) });
+        return;
+      }
       editCanvas((cv) => {
         if (cv.notes[id]) cv.notes[id] = { ...cv.notes[id], ...pick(cur) };
       }, `${id} ${handle === 'move' ? 'moved' : 'resized'}`);
     };
-
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape') return;
       ev.preventDefault();
@@ -313,8 +327,16 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       release();
     };
 
+    // a lost pointer or a blurred window leaves the note where it started
+    const cancel = () => {
+      setLive(null);
+      release();
+    };
+
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
     window.addEventListener('keydown', key);
   };
 

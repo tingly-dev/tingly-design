@@ -168,7 +168,8 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
     drag.current = { keys, mode, rowKind, start: { x: e.clientX, y: e.clientY }, active: false, blocked, drop: null, expandKey: null, expandTimer: null, onMove: move, onUp: up, onKey, onBlur };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    // a lost pointer cancels the drop, as window blur does
+    window.addEventListener('pointercancel', onBlur);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('blur', onBlur);
   };
@@ -262,7 +263,7 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
     if (d) {
       window.removeEventListener('pointermove', d.onMove);
       window.removeEventListener('pointerup', d.onUp);
-      window.removeEventListener('pointercancel', d.onUp);
+      window.removeEventListener('pointercancel', d.onBlur);
       window.removeEventListener('keydown', d.onKey, true);
       window.removeEventListener('blur', d.onBlur);
       if (d.expandTimer) clearTimeout(d.expandTimer);

@@ -51,7 +51,7 @@ export default {
     group: '编组 / 取消编组',
     clipboard: '复制、剪切、粘贴',
     delete: '删除',
-    order: '置底 / 置顶',
+    order: '置底 / 置顶（Alt+↑ ↓ 移动一层）',
     moveToBoard: '把选中的元素移到另一张画板',
     parent: '选中上一级 / 下一级',
     deselect: '取消选择、退出工具',

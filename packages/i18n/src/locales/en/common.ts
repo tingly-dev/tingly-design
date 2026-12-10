@@ -48,7 +48,7 @@ export default {
     group: 'Group / ungroup',
     clipboard: 'Copy, cut, paste',
     delete: 'Delete',
-    order: 'Send to back / bring to front',
+    order: 'Send to back / bring to front (Alt+↑ ↓: one step)',
     moveToBoard: 'Move the selected element to another artboard',
     parent: 'Select parent / child',
     deselect: 'Deselect, leave the tool',
