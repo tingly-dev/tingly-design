@@ -163,8 +163,7 @@
 }
 
 
-.doctabs h3,
-.crail h3 {
+.doctabs h3 {
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
@@ -901,16 +900,7 @@
   background: var(--panel);
   border-left: 1px solid var(--line);
   overflow: auto;
-  padding: 12px 12px 80px;
   min-height: 0;
-}
-
-
-.crail header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
 }
 
 

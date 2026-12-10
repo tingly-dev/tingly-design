@@ -221,16 +221,13 @@ input.dashtitle {
   background: var(--panel);
   border-left: 1px solid var(--line);
   overflow: auto;
-  padding: 12px 14px 80px;
+  padding: 0 0 80px;
   min-height: 0;
 }
 
 
-.dashside h3 {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  margin: 6px 0 6px;
+.sview {
+  padding: 12px 14px;
 }
 
 
@@ -279,7 +276,7 @@ input.dashtitle {
 .dashside.code {
   display: flex;
   flex-direction: column;
-  padding-bottom: 12px;
+  padding-bottom: 0;
 }
 
 
@@ -303,25 +300,6 @@ input.dashtitle {
 }
 
 
-.srcrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  border: 0;
-  background: none;
-  text-align: left;
-  padding: 7px 8px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-
-.srcrow:hover {
-  background: var(--hover);
-}
-
-
 .srcrow .sname {
   flex: 1;
   min-width: 0;
@@ -335,22 +313,6 @@ input.dashtitle {
   font-size: 11.5px;
   color: var(--faint);
   white-space: nowrap;
-}
-
-
-.srcrow .tag {
-  font-size: 10.5px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--panel-2);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-
-.srcrow .tag.warn {
-  background: var(--warn-soft);
-  color: var(--warn);
 }
 
 
