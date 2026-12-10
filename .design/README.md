@@ -144,6 +144,7 @@
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
 | [embedding-platform.md](./embedding-platform.md) | 编辑器作为可复用应用的宿主契约：现状与硬假设、HostAdapter 与能力探测、protocol 2 的 `hello`/`ready`、standalone 与 embedded、能力矩阵、分阶段实施与回退 | 第 1、2、6 步及 G7/G8/G12 已实施；第 3–5 步按需待做 |
+| [config-env.md](./config-env.md) | 环境变量收敛：`DC_*` / `ANTHROPIC_*` 全量盘点（读取位置、默认、时机、敏感性）、哪些必须留在环境、哪些可移进 `DC_CONFIG`、`DC_CONFIG` 单独能否配一切、优先级/多实例/密钥/首启/迁移、最小 env 集与分期 | 方案（未实施）；只做审查和建议，不改配置行为 |
 | [tingly-box-integration.md](./tingly-box-integration.md) | 将来在 Tingly Box 里接入编辑器 | 方案，未实施；TB 仓库未改 |
 | [release.md](./release.md) | 发版：tag 触发测试、打包，发 GitHub release 和 npm 包 `@tingly-dev/tingly-design` 和 `tingly-design`；同一份 bundle、许可证、npm 鉴权、GitHub Pages 主页（视频由 CI 渲染） | 已实施；还没发过第一个版本 |
 | [packaging-examples.md](./packaging-examples.md) | 示例项目不随发布包走：bundle 白名单、独立示例下载、启动不播种、包体前后、开发项目排除与检查；内置帮助文档另见 #664 | 已实施（2026-12-10）；需求 #662 |
