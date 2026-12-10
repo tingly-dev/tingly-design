@@ -88,6 +88,60 @@ STILL = ('*,*::before,*::after{animation:none!important;transition:none!importan
 # would show in the picture; the column is drawn empty here and its turns are the chat_panel suite's
 NO_TURNS = '**/api/projects/*/transcript'
 
+def project_of(screen):
+    """The project a picture shows ('' for the launcher)."""
+    return SCREENS.get(screen) or CHAT.get(screen) or (STATES[screen][0] if screen in STATES else '')
+
+def screens():
+    """Each project's pictures together, so a later step can reuse one page for all of them.
+    The names, and therefore the files on the baseline branch, stay the same."""
+    order = []
+    for screen, project in SCREENS.items():
+        order.append(screen)
+        if project:
+            order.append(f'{screen}-chat')
+            order += [s for s, v in STATES.items() if v[0] == project]
+    return order
+
+async def settled(pg):
+    """Everything that can still move a laid-out page: the fonts and the pictures of the page and of every
+    frame it holds (the artboards and slides are iframes), then two frames of layout. The editor keeps a live
+    connection open, so `networkidle` is no signal for this; the project data and the frames' own resources are.
+    Every wait is bounded: one picture that never finishes must not hold the whole recording."""
+    for frame in pg.frames:
+        try:
+            await asyncio.wait_for(frame.evaluate("""async () => {
+                const stop = (ms) => new Promise((done) => setTimeout(done, ms));
+                await Promise.race([document.fonts.ready, stop(1500)]);
+                const pending = [...document.images].filter((i) => !i.complete);
+                await Promise.race([
+                    Promise.all(pending.map((i) => new Promise((done) => { i.onload = i.onerror = done; }))),
+                    stop(1500),
+                ]);
+                await Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), stop(500)]);
+            }"""), timeout=4)
+        except Exception:
+            pass
+
+async def opened(pg):
+    """A project page is open: its files have arrived (`window.__dc` is the dev store; a built editor falls
+    back to the top bar being there), and its fonts and pictures are drawn."""
+    try:
+        await pg.wait_for_function(
+            """() => {
+                const s = window.__dc && window.__dc.getState ? window.__dc.getState() : null;
+                return s ? (s.project ? s.loaded : true) : !!document.querySelector('.topbar');
+            }""", timeout=15000)
+    except Exception:
+        pass
+    await settled(pg)
+
+async def project_ready(pg):
+    """The loaded project, its frames, and a short settle for the fit/zoom that follows the first layout."""
+    await opened(pg)
+    await pg.wait_for_timeout(120)
+
+
 async def main():
     ref = None if RECORD else baselines()
     os.makedirs(OUT, exist_ok=True)
@@ -101,8 +155,9 @@ async def main():
                                       locale='zh-CN' if lang == 'zh' else 'en-US')
             pg = await ctx.new_page()
             await pg.route(NO_TURNS, lambda route: route.fulfill(json=[]) if route.request.method == 'GET' else route.continue_())
-            for screen, project in {**SCREENS, **CHAT, **{k: v[0] for k, v in STATES.items()}}.items():
+            for screen in screens():
                 name = f'{screen}-{scheme}-{lang}.png'
+                project = project_of(screen)
                 chat = screen in CHAT
                 kind = KIND.get(screen.removesuffix('-chat'))
                 # a page's own frames are sandboxed and have no storage, so the write is guarded
@@ -113,12 +168,19 @@ async def main():
                 )
                 await pg.add_init_script(f"try {{ localStorage.removeItem('dc.barMode'); localStorage.removeItem('dc.pane.{kind}'); {pref} }} catch (e) {{}}")
                 await pg.goto(f'{BASE}/?lang={lang}' + (f'&p={project}' if project else ''))
-                # the editor keeps a live connection open, so the network may never fall quiet; wait for it a while
-                try: await pg.wait_for_load_state('networkidle', timeout=3000)
-                except Exception: pass
+                if not project:
+                    # the launcher's live card previews load their own runtimes and fonts; networkidle right
+                    # after the load event is what waits for them, and changing it also changes the picture
+                    try: await pg.wait_for_load_state('networkidle', timeout=3000)
+                    except Exception: pass
                 await pg.add_style_tag(content=STILL)
                 if not project and await pg.locator('.lsort').count(): await pg.select_option('.lsort', 'name')
-                await pg.wait_for_timeout(2500)
+                if project:
+                    # the project's files have arrived, its frames have their fonts and pictures, and the
+                    # fit/zoom that follows the first layout has run; no fixed sleep is needed
+                    await project_ready(pg)
+                else:
+                    await pg.wait_for_timeout(2500)
                 if chat: check(f'{name}: the conversation column is open at the left', await pg.locator('.chat-pane').count() == 1 and await pg.locator('.chat-pane').evaluate('e => e.getBoundingClientRect().left') == 0)
                 if screen in STATES:
                     if STATES[screen][1] == 'theme':
@@ -130,13 +192,13 @@ async def main():
                     await pg.wait_for_timeout(500)
                 # a web font loads after the page: wait for it, so a slow and a fast run measure the same text.
                 # Then a short settle for layout that follows the font (the request bar's input grows with it).
-                for frame in [pg, *pg.frames]:
+                for frame in pg.frames:
                     try: await frame.evaluate('document.fonts.ready')
                     except Exception: pass
                 await pg.wait_for_timeout(400)
                 shot = await pg.screenshot()
-                open(os.path.join(OUT, name), 'wb').write(shot)
                 if RECORD: open(os.path.join(NEW, name), 'wb').write(shot)
+                else: open(os.path.join(OUT, name), 'wb').write(shot)
                 if RECORD:  # recording replaces the baselines, so a changed picture is what is wanted here
                     check(f'{name} recorded', True)
                     continue
