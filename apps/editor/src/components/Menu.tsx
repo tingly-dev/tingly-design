@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ElementType, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
 import MuiMenu from '@mui/material/Menu';
@@ -13,19 +13,26 @@ const FOCUSABLE = 'button:not(:disabled), input, a[href], [role="menuitem"]:not(
 const ITEM = '.mi:not(:disabled):not([aria-disabled="true"])';
 
 /**
- * A popover menu at a screen point; closes on outside click or Escape.
+ * A popover menu at a screen point; closes on outside click, a scroll outside it, or Escape.
  *
- * MUI owns the shell now: the `Menu` is positioned from an anchor *position* (so a
- * caller inside a transformed ancestor still gets a menu on the window), flips and
- * shifts inside the window, fades in with the theme's motion, and draws its surface
- * (background, border, radius, shadow, hover and focus) from the editor's MUI theme.
- * `.menu` stays on the element with `role="menu"`, `.mi` on every entry and the
- * section classes below, so existing selectors and e2e keep working.
+ * MUI draws the shell: the `Menu` is anchored at a screen *position* (so a caller inside a
+ * transformed ancestor still gets a menu on the window), fades in with the theme's motion,
+ * and draws its surface (background, border, radius, shadow, hover and focus) from the
+ * editor's MUI theme. `.menu` stays on the element with `role="menu"`, `.mi` on every entry
+ * and the section classes below, so existing selectors and e2e keep working.
  *
- * The editor keeps its own keyboard contract: focus starts on the first entry, the
- * arrow keys cycle `.mi` entries (including the plain buttons a few menus still
- * draw), and Escape/outside click/blur close it exactly as before. MUI's menu-list
- * key handling is intercepted so it cannot move focus a second time.
+ * MUI places the paper once, when it opens. Its own size can change afterwards (a webfont
+ * settled, an entry was added, the window or a host pane got narrower) and MUI does not
+ * re-place it, which left the menu hanging past the window's right or bottom edge. The
+ * editor therefore clamps it itself: from the same pointer, inside the *visible* viewport
+ * (`visualViewport` when it differs from the layout one) with an 8 px margin, and again
+ * whenever the paper, the list or the viewport changes size. A window narrower than the
+ * menu shrinks the paper and its entries ellipsize instead of being cut.
+ *
+ * The editor keeps its own keyboard contract: focus starts on the first entry that can
+ * take it (a disabled one is skipped), the arrow keys cycle `.mi` entries (including the
+ * plain buttons a few menus still draw), and Escape/outside click/blur close it exactly as
+ * before. MUI's menu-list key handling is intercepted so it cannot move focus a second time.
  */
 export function Menu({
   x,
@@ -44,19 +51,75 @@ export function Menu({
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const focusedIn = useRef(false);
+  // the positioned element: MUI's paper, found from the list it draws into
+  const [paper, setPaper] = useState<HTMLElement | null>(null);
 
   // MUI mounts the list inside its own portal, after this component's effects: take focus from the
   // ref callback, the first commit where the list and its entries exist.
-  const takeFocus = (el: HTMLDivElement | null) => {
+  const takeFocus = useCallback((el: HTMLDivElement | null) => {
     ref.current = el;
+    setPaper(el?.closest<HTMLElement>('.MuiPaper-root') ?? null);
     if (!el || focusedIn.current) return;
     focusedIn.current = true;
     (el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
-  };
+  }, []);
+
+  // the pointer and the side it hangs from, kept stable so MUI's own one-shot positioning does not
+  // fight the clamp below on every render
+  const anchor = useMemo(() => ({ top: y, left: x }), [x, y]);
+  const origin = useMemo(
+    () => ({ vertical: 'top' as const, horizontal: align === 'right' ? ('right' as const) : ('left' as const) }),
+    [align],
+  );
+
+  useLayoutEffect(() => {
+    if (!paper) return;
+    const place = () => {
+      // the visible viewport: a pinned or zoomed page (and a host pane) can be smaller than the layout one
+      const vv = window.visualViewport;
+      const vx = vv?.offsetLeft ?? 0;
+      const vy = vv?.offsetTop ?? 0;
+      const vw = vv?.width ?? window.innerWidth;
+      const vh = vv?.height ?? window.innerHeight;
+      const maxW = Math.max(80, vw - 16);
+      const maxH = Math.max(80, vh - 16);
+      paper.style.maxWidth = `${maxW}px`;
+      paper.style.maxHeight = `${maxH}px`;
+      paper.style.minWidth = `${Math.min(200, maxW)}px`;
+      const w = paper.offsetWidth;
+      const h = paper.offsetHeight;
+      const left = Math.min(Math.max(align === 'right' ? x - w : x, vx + 8), vx + vw - 8 - w);
+      const top = Math.min(Math.max(y, vy + 8), vy + vh - 8 - h);
+      paper.style.left = `${Math.round(left)}px`;
+      paper.style.top = `${Math.round(top)}px`;
+      paper.style.transformOrigin = align === 'right' ? 'right top' : 'left top';
+    };
+    place();
+    // the paper grows after a font loads or an entry appears, and the window can resize under an open menu
+    const ro = new ResizeObserver(place);
+    ro.observe(paper);
+    if (ref.current) ro.observe(ref.current);
+    window.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('scroll', place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('scroll', place);
+    };
+  }, [paper, x, y, align]);
 
   useEffect(() => {
     const down = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    // content moved under the anchor (a panel scrolled): the pointer's menu would point at something else
+    const scroll = (e: Event) => {
+      const t = e.target as Node | null;
+      // the menu's own scrolling (the paper or the list inside it) stays
+      if (t && (ref.current?.contains(t) || paper?.contains(t))) return;
+      onClose();
     };
     const key = (e: KeyboardEvent) => {
       const el = ref.current;
@@ -84,13 +147,15 @@ export function Menu({
     const blur = () => onClose();
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('keydown', key, true);
+    window.addEventListener('scroll', scroll, true);
     window.addEventListener('blur', blur);
     return () => {
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('keydown', key, true);
+      window.removeEventListener('scroll', scroll, true);
       window.removeEventListener('blur', blur);
     };
-  }, [onClose]);
+  }, [onClose, paper]);
 
   return (
     <MuiMenu
@@ -103,9 +168,9 @@ export function Menu({
       disableRestoreFocus
       disableScrollLock
       anchorReference="anchorPosition"
-      anchorPosition={{ top: y, left: x }}
-      anchorOrigin={{ vertical: 'top', horizontal: align === 'right' ? 'right' : 'left' }}
-      transformOrigin={{ vertical: 'top', horizontal: align === 'right' ? 'right' : 'left' }}
+      anchorPosition={anchor}
+      anchorOrigin={origin}
+      transformOrigin={origin}
       marginThreshold={8}
       transitionDuration={140}
       slotProps={{
@@ -223,7 +288,7 @@ export function MenuItem({
           {checked ? <Check /> : icon}
         </Box>
       )}
-      <Box component="span" sx={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }}>
+      <Box component="span" sx={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {label}
       </Box>
       {keys !== undefined && keys !== '' && (
