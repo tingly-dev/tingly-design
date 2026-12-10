@@ -227,6 +227,9 @@ async def main():
     # --- a multi-segment prefix, the shape an embedding host's capability address takes -----------------
     multi = '/apps/design/k3y7'
     multi_projects = os.path.join(tempfile.mkdtemp(prefix='dc-embed-multi-'), 'data', 'projects')
+    os.makedirs(multi_projects, exist_ok=True)
+    for name in samples:
+        shutil.copytree(os.path.join(REPO, 'projects', name), os.path.join(multi_projects, name), ignore=shutil.ignore_patterns('.*', 'renders'))
     proc3, ready3 = launch(multi_projects, prefix=multi, DC_FRAME_ANCESTORS="'self' http://localhost:*")
     root3 = f'http://127.0.0.1:{ready3["port"]}'
     check('a multi-segment prefix is named by the ready line', ready3['basePath'] == multi and ready3['protocol'] == PROTOCOL, str(ready3))
