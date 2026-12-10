@@ -88,6 +88,8 @@ export default {
     busyClaude: 'Claude Code 还在处理上一条。等它完成或先停止；你写的这条会留在这里。',
     fold: '收起输入栏',
     unfold: '展开输入栏',
+    dock: '把输入栏移到对话列',
+    float: '把输入栏移回底部',
     enterHint: 'Enter 发送，Shift + Enter 换行',
   },
   chat: {

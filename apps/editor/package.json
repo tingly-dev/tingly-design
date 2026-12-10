@@ -12,6 +12,9 @@
   "dependencies": {
     "@ant-design/x-markdown": "2.9.0",
     "@dc/core": "workspace:*",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^9.5.0",
     "@dc/export": "workspace:*",
     "@dc/i18n": "workspace:*",
     "@dc/import": "workspace:*",

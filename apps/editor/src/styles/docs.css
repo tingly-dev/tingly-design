@@ -412,7 +412,7 @@
   position: absolute;
   left: 50%;
   bottom: 16px;
-  width: min(640px, calc(100% - 32px));
+  width: min(720px, calc(100% - 32px));
 }
 
 
