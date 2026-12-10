@@ -52,6 +52,27 @@ async def element_page_rect(pg, board, css, board_x, w=1200):
     return board_x + r[0], r[1]
 
 
+async def inserted_note_rect(pg, board, words, timeout=5.0):
+    """The innermost element holding these words in a frame: where a converted canvas note landed (board-local px)."""
+    frame = pg.frame_locator(f'[data-board="{board}"] iframe')
+    end = time.time() + timeout
+    while time.time() < end:
+        r = await frame.locator('body').evaluate(
+            '''(body, w) => {
+              const hits = [...document.querySelectorAll('*')].filter((e) => (e.textContent || '').includes(w));
+              if (!hits.length) return null;
+              hits.sort((a, b) => (a.textContent || '').length - (b.textContent || '').length);
+              const b = hits[0].getBoundingClientRect();
+              return [b.x, b.y, b.width, b.height];
+            }''',
+            words,
+        )
+        if r:
+            return r
+        await pg.wait_for_timeout(100)
+    return [0, 0, 0, 0]
+
+
 async def start_drag(pg, start, end, steps=12, alt=False, shift=False):
     if alt:
         await pg.keyboard.down('Alt')
@@ -160,6 +181,71 @@ async def main():
         ok = await wait_for(lambda: read(f'{PROJ}/Main.dc.html').count('Usage dashboard') == 0 and 'Usage dashboard</h1>' in read(f'{PROJ}/Usage.dc.html'))
         check('canvas: undoing a Shift drop restores both files', ok)
         await pg.wait_for_timeout(700)
+
+        # ---------------------------------------------------------------- canvas notes and shapes into an artboard
+        # A canvas-level item (canvas.json) has to become artboard markup: not a page-position edit
+        reset()
+        await open_project(pg, PROJ)
+        note = pg.locator('.item[data-item="s1"]')
+        nb = await note.bounding_box()
+        ub = await pg.locator('[data-board="Usage.dc.html"]').bounding_box()
+        start = (nb['x'] + nb['width'] / 2, nb['y'] + nb['height'] / 2)
+        end = (ub['x'] + ub['width'] * 0.5, ub['y'] + ub['height'] * 0.4)
+        await start_drag(pg, start, end)
+        await pg.wait_for_timeout(200)
+        check('canvas note: the target artboard lights up', await pg.locator('.board-drop[data-drop-board="Usage.dc.html"]').count() == 1)
+        label = (await pg.locator('.board-drop .drop-label').inner_text()) if await pg.locator('.board-drop .drop-label').count() else ''
+        check('canvas note: the drop says which artboard it is', 'Move to Usage dashboard' in label, label)
+        check('canvas note: a shadow follows the note', await pg.locator('.drag-shadow').count() == 1)
+        shadow = await pg.locator('.drag-shadow').evaluate('e => [parseFloat(e.style.left), parseFloat(e.style.top)]') if await pg.locator('.drag-shadow').count() else [0, 0]
+        await end_drag(pg)
+        ok = await wait_for(lambda: 'Review notes' in read(f'{PROJ}/Usage.dc.html') and 's1' not in entry(f'{PROJ}/canvas.json')['notes'])
+        check('canvas note: the note becomes part of the artboard and leaves canvas.json', ok and 'position:absolute' in read(f'{PROJ}/Usage.dc.html'))
+        placed = await inserted_note_rect(pg, 'Usage.dc.html', 'Review notes') if 'Review notes' in read(f'{PROJ}/Usage.dc.html') else [0, 0]
+        check('canvas note: it keeps its page position in the target (≤3px)', 'Review notes' in read(f'{PROJ}/Usage.dc.html') and abs(placed[0] - shadow[0]) <= 3 and abs(placed[1] - shadow[1]) <= 3, f'shadow {shadow} -> {placed}')
+        check('canvas note: its look comes along', 'background:#d8e4fc' in read(f'{PROJ}/Usage.dc.html').replace(' ', ''), 'no sticky fill')
+        sel_key = await pg.locator('.layers .lr[aria-selected="true"]').first.get_attribute('data-key')
+        check('canvas note: the moved note stays selected, in the target artboard', (sel_key or '').startswith('Usage.dc.html#'), sel_key)
+        await pg.keyboard.press('Control+z')
+        ok = await wait_for(lambda: 's1' in entry(f'{PROJ}/canvas.json')['notes'] and 'Review notes' not in read(f'{PROJ}/Usage.dc.html'))
+        check('canvas note: one undo restores the note and removes the artboard markup', ok)
+
+        # Alt copies the note into the artboard and leaves the canvas item in place
+        reset()
+        await open_project(pg, PROJ)
+        note = pg.locator('.item[data-item="s1"]')
+        nb = await note.bounding_box()
+        ub = await pg.locator('[data-board="Main.dc.html"]').bounding_box()
+        start = (nb['x'] + nb['width'] / 2, nb['y'] + nb['height'] / 2)
+        end = (ub['x'] + ub['width'] * 0.5, ub['y'] + ub['height'] * 0.4)
+        await start_drag(pg, start, end, alt=True)
+        await pg.wait_for_timeout(200)
+        label = (await pg.locator('.board-drop .drop-label').inner_text()) if await pg.locator('.board-drop .drop-label').count() else ''
+        check('canvas note: Alt says Copy', 'Copy to Team settings' in label, label)
+        await end_drag(pg, alt=True)
+        ok = await wait_for(lambda: 'Review notes' in read(f'{PROJ}/Main.dc.html') and 's1' in entry(f'{PROJ}/canvas.json')['notes'])
+        check('canvas note: Alt drag copies into the artboard and keeps the canvas note', ok)
+        await pg.keyboard.press('Control+z')
+        ok = await wait_for(lambda: 'Review notes' not in read(f'{PROJ}/Main.dc.html') and 's1' in entry(f'{PROJ}/canvas.json')['notes'])
+        check('canvas note: one undo takes the copy back', ok)
+
+        # ---------------------------------------------------------------- in-artboard drag follows the pointer
+        # An unselected element can be pressed and dragged at once; the lifted element keeps up with the pointer
+        reset()
+        await open_project(pg, PROJ)
+        frame = pg.frame_locator('[data-board="Usage.dc.html"] iframe')
+        header = frame.locator('main > div').first
+        hb = await header.bounding_box()
+        local0 = await header.evaluate('e => { const b = e.getBoundingClientRect(); return b.y }')
+        start = (hb['x'] + hb['width'] / 2, hb['y'] + hb['height'] / 2)
+        await start_drag(pg, start, (start[0], start[1] + 15), steps=6)
+        await pg.wait_for_timeout(120)
+        mid = await header.evaluate('e => { const b = e.getBoundingClientRect(); return [b.y, e.style.transform, e.style.opacity] }')
+        zoom = await pg.locator('.canvas').evaluate('e => { const m = getComputedStyle(e.querySelector(".layer")).transform.match(/matrix\\(([^)]+)\\)/); return m ? parseFloat(m[1].split(",")[0]) : 1 }')
+        check('drag: an unselected element is picked up by one press-drag', abs(mid[0] - local0 - 15 / zoom) <= 4, f'moved {mid[0] - local0:.1f}px, expected {15 / zoom:.1f}px')
+        check('drag: the lifted element follows the pointer (not just an insertion line)', mid[1] != '' and float(mid[2]) < 0.8, f'{mid}')
+        await end_drag(pg)
+        await pg.wait_for_timeout(300)
 
         # ---------------------------------------------------------------- a locked artboard refuses
         mainrow = pg.locator('.layers .lr[data-key="Main.dc.html"]')
