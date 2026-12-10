@@ -10,6 +10,7 @@ import { allFlagged, keyOf, selectionOf, setFlags, soloPlan } from '../../../lay
 import { setSelection } from '../../../selection';
 import { moveRowsToBoard } from '../../../canvasMove';
 import { Close, Eye, EyeOff, Lock, Unlock } from '../../icons';
+import { EmptyState } from '../../../ui/sidebar';
 import { firstLine, itemIcon, itemName, roleName } from './names';
 import { LayerRow, Marks, TreeActions } from './rows';
 import { useTreeSelection, type TreeCtx } from './treeState';
@@ -241,7 +242,7 @@ export function CanvasLayers() {
       {boards.map((f) => (
         <BoardRow key={f} file={f} title={canvas.boards[f].title || f} open={open} toggle={toggle} solo={() => setFlags(soloPlan(siblings, f), 'hide')} />
       ))}
-      {!notes.length && !boards.length && <div className="empty">{t('panel.layers.empty')}</div>}
+      {!notes.length && !boards.length && <EmptyState className="layers-empty" description={t('panel.layers.empty')} sx={{ p: 3 }} />}
     </LayersBox>
   );
 }

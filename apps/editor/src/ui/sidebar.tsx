@@ -135,9 +135,9 @@ export function CountBadge({ children, tone, className }: { children: ReactNode;
 }
 
 /** What a side column says when it has nothing to list. */
-export function EmptyState({ title, description, hint, icon, className }: { title?: ReactNode; description?: ReactNode; hint?: ReactNode; icon?: ReactNode; className?: string }) {
+export function EmptyState({ title, description, hint, icon, className, sx }: { title?: ReactNode; description?: ReactNode; hint?: ReactNode; icon?: ReactNode; className?: string; sx?: SxProps<Theme> }) {
   return (
-    <Box className={className} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1.25, p: 1, color: 'text.secondary' }}>
+    <Box className={className} sx={[{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1.25, p: 1, color: 'text.secondary' }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
       {icon}
       {(title !== undefined || description !== undefined) && (
         <Typography variant="body2" component="p" sx={{ m: 0, lineHeight: 1.55 }}>
