@@ -157,6 +157,11 @@ export function RequestBar({
       onDragOver={attach.handlers.onDragOver}
       onDragLeave={attach.handlers.onDragLeave}
       onDrop={attach.handlers.onDrop}
+      // a control of the card never takes the keyboard from the writing box: it would drop the Enter hint, the
+      // card would get shorter between mousedown and mouseup, and the click would land beside the button
+      onMouseDown={(e) => {
+        if (e.button === 0 && (e.target as HTMLElement).closest('button')) e.preventDefault();
+      }}
     >
       {!inPane && (historyOpen ? <HistoryList onReuse={reuse} onOpen={onOpen} /> : <RunFeed onReuse={reuse} onOpen={onOpen} />)}
       <FollowUp onEdit={reuse} />
