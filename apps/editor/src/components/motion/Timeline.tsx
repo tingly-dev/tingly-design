@@ -9,10 +9,12 @@ import { Menu, MenuItem } from '../Menu';
 import { SendToItems } from '../SendTo';
 import { copyPageById } from '../../pageClipboard';
 import { notesOf } from '../slides/slides';
-import { Chevron, PauseFilled, Picture, PlayFilled } from '../icons';
+import { Chevron, PauseFilled, Picture, PlayFilled, Volume, VolumeOff } from '../icons';
 import { useElementSize } from '../../hooks';
 import { BandResizer } from '../BandResizer';
 import { readPref, writePref } from '../../local';
+import { useStore } from '../../store';
+import { SoundLane } from './SoundLane';
 
 const LANES_KEY = 'dc.motionLanes';
 
@@ -53,6 +55,12 @@ export function Timeline(p: {
   seek: (ms: number) => void;
   showCover: () => void;
   onDrag: (d: { id: string; ms: number; total: number } | null) => void;
+  /** the preview's sound is off (this browser only) */
+  soundMuted: boolean;
+  toggleSound: () => void;
+  /** decoded length and unreadable files, for the Sound lane */
+  durations: Map<string, number>;
+  missing: Set<string>;
 }) {
   const { t } = useTranslation();
   const { motion, scenes, timeline, axisMs, axis, rate, time, duration, playing, cover, coverScene, current, stageAt, stageLanded, play, pause, seek } = p;
@@ -166,6 +174,7 @@ export function Timeline(p: {
 
   // the element rows under the scene blocks: the animated elements of the scene under the playhead
   const elementLanes = useLanes(motion, p.format, !cover && current ? current.id : null);
+  const audioSelected = useStore((s) => s.motionView?.audio ?? null);
   const [openLane, setOpenLane] = useState<number | null>(null);
   // most pieces never need the rows, so they start folded; the choice stays with this browser
   const [lanesOpen, setLanesOpen] = useState(() => readPref(LANES_KEY) === 'open');
@@ -197,6 +206,17 @@ export function Timeline(p: {
         <button className="mplay" onClick={playing ? pause : play} disabled={!p.ready} aria-label={playing ? t('motion.stage.pause') : t('motion.stage.play')}>
           {playing ? <PauseFilled /> : <PlayFilled />}
         </button>
+        {motion.audio.length > 0 && (
+          <button
+            className="btn ghost sm msoundmute"
+            aria-pressed={p.soundMuted}
+            onClick={p.toggleSound}
+            title={p.soundMuted ? t('motion.sound.unmute') : t('motion.sound.mute')}
+            aria-label={p.soundMuted ? t('motion.sound.unmute') : t('motion.sound.mute')}
+          >
+            {p.soundMuted ? <VolumeOff /> : <Volume />}
+          </button>
+        )}
         <span className="mtime">
           <b>{secs(time)}</b> / {secs(duration)} s
         </span>
@@ -371,6 +391,17 @@ export function Timeline(p: {
               );
             })}
           </div>
+          <SoundLane
+            motion={motion}
+            axisMs={axisMs}
+            rate={rate}
+            time={time}
+            selected={audioSelected}
+            durations={p.durations}
+            missing={p.missing}
+            pause={pause}
+            windows={timeline.scenes}
+          />
           {lanesOpen && (
             <div className="mlanescroll rows" ref={rowsScroll} onScroll={syncLabels}>
               {current && elementLanes.length > 0 ? (

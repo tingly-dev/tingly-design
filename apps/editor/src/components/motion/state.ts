@@ -10,6 +10,8 @@ export interface MotionView {
   scene: string | null;
   at: number;
   landed: boolean;
+  /** the sound clip the inspector is showing; null when an element or nothing is selected */
+  audio?: number | null;
 }
 
 export interface MotionState {

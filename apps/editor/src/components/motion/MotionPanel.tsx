@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ShortcutLine } from '../Shortcuts';
 import { IssueList } from '../IssueList';
 import { SidebarSection } from '../../ui/sidebar';
@@ -15,6 +15,7 @@ import {
   animDefaults,
   attr,
   attrsForFormat,
+  audioVolume,
   checkScene,
   easingOf,
   easingTokenOf,
@@ -41,7 +42,7 @@ import {
 } from '@dc/core';
 import { display, parsed, recordChange, toast, useStore } from '../../store';
 import { editElement } from '../../editEngine';
-import { addFormat, editMotion, setSpeed, motionOf, removeFormat, setFormatSize, setKeys, setTiming, timingOf } from './motion';
+import { addFormat, editMotion, setSpeed, motionOf, removeAudio, removeFormat, setAudio, setFormatSize, setKeys, setTiming, timingOf } from './motion';
 import { useLanes } from './ElementLanes';
 import { ColorField, Field, Row, Select } from '../panel/fields';
 import { SizePicker } from './SizePicker';
@@ -315,6 +316,75 @@ export function MotionProps() {
         <ShortcutLine kind="motion" />
       </SidebarSection>
     </SidebarSection>
+  );
+}
+
+/** The sound clip selected on the timeline: its place, trim, volume, fades and mute. */
+export function AudioProps({ index }: { index: number }) {
+  const m = useMotion();
+  const clip = m.audio[index];
+  const { t } = useTranslation();
+  const [vol, setVol] = useState(clip ? Math.round(Math.min(1, audioVolume(clip)) * 100) : 100);
+  useEffect(() => {
+    setVol(clip ? Math.round(Math.min(1, audioVolume(clip)) * 100) : 100);
+  }, [index, clip?.volume, clip?.gain]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!clip) return <div className="empty">{t('motion.sound.gone')}</div>;
+  const name = (clip.src.split('/').pop() ?? clip.src).replace(/\.[^.]+$/, '').replace(/[-_][a-f0-9]{8}$/i, '');
+  const num = (v: string) => {
+    if (v.trim() === '') return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const commit = (key: 'start' | 'duration' | 'offset' | 'fadeIn' | 'fadeOut') => (v: string) => {
+    const n = num(v);
+    if (n === null) return;
+    setAudio(index, { [key]: n });
+  };
+  return (
+    <div className="sec">
+      <h3>{t('motion.sound.heading')}</h3>
+      <p className="hint" style={{ marginTop: 0 }}>
+        {name} · {clip.src}
+      </p>
+      <Row label={t('motion.sound.start')} title={t('motion.sound.startHint')}>
+        <Field value={clip.start == null ? '' : String(+clip.start.toFixed(3))} placeholder="0" unit="s" label={t('motion.sound.start')} onCommit={commit('start')} />
+      </Row>
+      <Row label={t('motion.sound.duration')} title={t('motion.sound.durationHint')}>
+        <Field value={clip.duration == null ? '' : String(+clip.duration.toFixed(3))} placeholder={t('motion.sound.toEnd')} unit="s" label={t('motion.sound.duration')} onCommit={commit('duration')} />
+      </Row>
+      <Row label={t('motion.sound.offset')} title={t('motion.sound.offsetHint')}>
+        <Field value={clip.offset == null ? '' : String(+clip.offset.toFixed(3))} placeholder="0" unit="s" label={t('motion.sound.offset')} onCommit={commit('offset')} />
+      </Row>
+      <Row label={t('motion.sound.volume')}>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={vol}
+          aria-label={t('motion.sound.volume')}
+          onChange={(e) => setVol(Number(e.target.value))}
+          onPointerUp={() => setAudio(index, { volume: vol / 100, gain: undefined })}
+          onKeyUp={() => setAudio(index, { volume: vol / 100, gain: undefined })}
+        />
+        <span className="hint" style={{ width: 40, textAlign: 'right' }}>
+          {vol}%
+        </span>
+      </Row>
+      <Row label={t('motion.sound.fadeIn')}>
+        <Field value={clip.fadeIn == null ? '' : String(+clip.fadeIn.toFixed(3))} placeholder="0" unit="s" label={t('motion.sound.fadeIn')} onCommit={commit('fadeIn')} />
+      </Row>
+      <Row label={t('motion.sound.fadeOut')}>
+        <Field value={clip.fadeOut == null ? '' : String(+clip.fadeOut.toFixed(3))} placeholder="0" unit="s" label={t('motion.sound.fadeOut')} onCommit={commit('fadeOut')} />
+      </Row>
+      <Row label={t('motion.sound.muted')}>
+        <input type="checkbox" checked={clip.muted === true} aria-label={t('motion.sound.muted')} onChange={(e) => setAudio(index, { muted: e.target.checked })} />
+      </Row>
+      <button className="btn danger sm" onClick={() => removeAudio(index)}>
+        {t('motion.sound.remove')}
+      </button>
+      <p className="hint">{t('motion.sound.inspectorHint')}</p>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MOTION_FILE, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
+import { MOTION_FILE, audioIssues, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
 import { api } from '../../api';
 import { editMotion, motionImport, motionLocator, setSpeed } from './motion';
 import { notesOf } from '../slides/slides';
@@ -23,6 +23,8 @@ import { Timeline } from './Timeline';
 import { MotionIssues, MotionNotes } from './MotionSidePanes';
 import { useMotionExport } from './useMotionExport';
 import { ExportProgress } from './ExportProgress';
+import { useAudioPreview } from './audioPreview';
+import { readPref, writePref } from '../../local';
 
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -137,6 +139,25 @@ export function MotionApp() {
   }, [effectErrors]);
   const [issuesOpen, setIssuesOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [soundMuted, setSoundMuted] = useState(() => readPref('dc.motionSound') === 'muted');
+  const sound = useAudioPreview({ clips: motion.audio, base, muted: soundMuted });
+  const soundProblems = useMemo(
+    () => [
+      ...audioIssues(motion).map((i) => ({
+        level: i.level,
+        // the exact key is one of the audioIssues table; the cast keeps i18next's literal-key typing
+        message: t(`motion.audioIssues.${i.code}` as 'motion.audioIssues.audio-bad-src', { ...(i.params ?? {}), n: i.index + 1 }),
+      })),
+      ...[...sound.missing].map((src) => ({ level: 'error' as const, message: t('motion.audioIssues.audio-missing', { n: motion.audio.findIndex((a) => a.src === src) + 1, src }) })),
+    ],
+    [motion, sound.missing, t],
+  );
+  const toggleSound = () => {
+    setSoundMuted((m) => {
+      writePref('dc.motionSound', m ? 'on' : 'muted');
+      return !m;
+    });
+  };
   const [stageRef, box] = useElementSize<HTMLDivElement>();
 
   // the player reloads in the background once edits settle, so typing never waits on it
@@ -172,7 +193,7 @@ export function MotionApp() {
     if (viewFormat && viewFormat !== format && viewFormat in motion.formats) setFormat(viewFormat);
   }, [viewFormat]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    useStore.setState({ motionView: { format: fmt, primary, scene: stage.id ?? null, at: stage.at, landed: stage.landed } });
+    useStore.setState({ motionView: { format: fmt, primary, scene: stage.id ?? null, at: stage.at, landed: stage.landed, audio: useStore.getState().motionView?.audio ?? null } });
   }, [fmt, primary, stage.id, stage.at, stage.landed]);
   useEffect(() => () => useStore.setState({ motionView: null }), []);
   // a selection belongs to the scene it was made in
@@ -189,16 +210,28 @@ export function MotionApp() {
     const from = time >= duration - 1 ? 0 : time;
     control.current?.play(from);
     setPlaying(true);
+    sound.play(from);
   };
   const pause = () => {
     control.current?.pause();
     setPlaying(false);
+    sound.pause();
   };
   const seek = (ms: number) => {
     setOnCover(false);
     control.current?.seek(ms);
     setPlaying(false);
     setTime(Math.max(0, Math.min(duration, ms)));
+    sound.pause();
+  };
+  // the sound follows the stage's clock; a drift over 80 ms restarts it at the playhead
+  useEffect(() => {
+    if (playing) sound.check(time);
+  }, [time, playing, sound]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clearSelection = () => {
+    const view = useStore.getState().motionView;
+    useStore.setState({ selection: null, selected: [], ...(view ? { motionView: { ...view, audio: null } } : {}) });
   };
 
   // space plays; arrows step a frame (a second with Shift)
@@ -248,7 +281,8 @@ export function MotionApp() {
   // the scene under the playhead as a range the dialog may offer (not on the cover, which is before the video)
   const scenePick: ScenePick | null = !cover && current ? { name: current.id, from: current.start / rate, to: (current.start + current.duration) / rate } : null;
 
-  const errors = info?.issues.filter((i) => i.level === 'error').length ?? 0;
+  const errors = (info?.issues.filter((i) => i.level === 'error').length ?? 0) + soundProblems.filter((i) => i.level === 'error').length;
+  const issueCount = (info?.issues.length ?? 0) + soundProblems.length;
   const [W, H] = motion.formats[fmt]?.size ?? [1920, 1080];
   const scale = Math.max(0.01, Math.min(box.w / W, box.h / H));
 
@@ -298,7 +332,7 @@ export function MotionApp() {
           label={t('motion.bar.issues')}
           title={t('motion.bar.issuesHint')}
           on={issuesOpen}
-          badge={info?.issues.length ? <span className={`badge${errors ? '' : ' blue'}`}>{info.issues.length}</span> : null}
+          badge={issueCount ? <span className={`badge${errors ? '' : ' blue'}`}>{issueCount}</span> : null}
           onClick={() => setIssuesOpen(!issuesOpen)}
         />
         {exporting && (
@@ -317,10 +351,10 @@ export function MotionApp() {
         />
       </KindTopBar>
       <main className="mmain">
-        <div ref={stageRef} className="mstage" onPointerDown={(e) => e.target === e.currentTarget && useStore.setState({ selection: null })}>
+        <div ref={stageRef} className="mstage" onPointerDown={(e) => e.target === e.currentTarget && clearSelection()}>
           {!motion.order.length && <div className="lhint">{t('motion.stage.noScenes')}</div>}
           {box.w > 0 && motion.order.length > 0 && (
-            <div className="mstack" onPointerDown={(e) => e.target === e.currentTarget && useStore.setState({ selection: null })}>
+            <div className="mstack" onPointerDown={(e) => e.target === e.currentTarget && clearSelection()}>
               <div className={`mlayer${playing || exporting ? ' on' : ''}`} aria-hidden={!playing && !exporting}>
                 <MotionFrame
                   motion={player.motion}
@@ -345,9 +379,13 @@ export function MotionApp() {
                     setError(null);
                     setEffectErrors(i.effectErrors ?? []);
                     setPlaying(false);
+                    sound.pause();
                   }}
                   onTime={(v) => keys.current.playing && setTime(v)}
-                  onEnded={() => setPlaying(false)}
+                  onEnded={() => {
+                    setPlaying(false);
+                    sound.pause();
+                  }}
                   onError={setError}
                   onEffectError={(e) => setEffectErrors((p) => (p.some((x) => x.scene === e.scene && x.code === e.code && x.detail === e.detail) ? p : [...p, e]))}
                 />
@@ -396,9 +434,13 @@ export function MotionApp() {
           seek={seek}
           showCover={() => setOnCover(true)}
           onDrag={setDrag}
+          soundMuted={soundMuted}
+          toggleSound={toggleSound}
+          durations={sound.durations}
+          missing={sound.missing}
         />
         {notesOpen && <MotionNotes motion={motion} scenes={scenes} sceneId={stage.id} />}
-        {issuesOpen && <MotionIssues info={info} />}
+        {issuesOpen && <MotionIssues info={info} sound={soundProblems} />}
         <div className={`mprompt${barInPane ? ' in-pane' : barCollapsed ? ' collapsed' : ''}`}>
           <PromptBar />
         </div>

@@ -109,6 +109,7 @@ export function useMotionExport(p: {
         toast(doneMessage(name(r.ext), r.report));
         if (project) api.logExport(project, r.report, exactScenes(playScenes).length ? 'no-server-renderer' : undefined);
         if (r.note) toast(t(r.note === 'no-aac' ? 'motion.export.noAac' : 'motion.export.noH264'), 'info');
+        if (motion.audio.some((a) => a.muted !== true) && r.audioCodec === null) toast(t('motion.export.noSound'), 'info');
         if (r.embeds.length) toast(t('motion.export.embeds', { scenes: r.embeds.join(', ') }), 'info');
       }
     } catch (e) {
