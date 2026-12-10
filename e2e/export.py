@@ -44,9 +44,10 @@ async def main():
         pg.on('console', lambda m: m.type == 'error' and 'ERR_TUNNEL' not in m.text and 'fonts.g' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
 
         # a piece with sound: two 2 s scenes and a 4 s tone that starts at 1 s
+        os.makedirs(SOUND + '/audio')
         os.makedirs(SOUND + '/scenes')
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', SOUND + '/tone.wav'])
-        open(SOUND + '/motion.json', 'w').write(json.dumps({'v': 1, 'title': 'zz-export-sound', 'formats': {'wide': {'size': [640, 360]}}, 'fps': 15, 'order': ['a', 'b'], 'audio': [{'src': 'tone.wav', 'start': 1, 'gain': 0}], 'faces': {}}))
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', SOUND + '/audio/tone.wav'])
+        open(SOUND + '/motion.json', 'w').write(json.dumps({'v': 1, 'title': 'zz-export-sound', 'formats': {'wide': {'size': [640, 360]}}, 'fps': 15, 'order': ['a', 'b'], 'audio': [{'src': 'audio/tone.wav', 'start': 1, 'volume': 1}], 'faces': {}}))
         for sid in 'ab':
             open(SOUND + f'/scenes/{sid}.html', 'w').write(f'<section id="{sid}" data-duration="2s" style="background:#14161c;color:#f4f1ea;font:48px Arial;padding:48px">{sid}</section>')
 

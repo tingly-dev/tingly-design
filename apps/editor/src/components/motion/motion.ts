@@ -2,10 +2,10 @@
  * Motion pieces in the editor: motion.json edits that keep what the file has,
  * the piece's formats (sizes), and where the stage stands.
  */
-import { attr, changeScope, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
+import { attr, changeScope, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, withoutAudioClip, withAudioClip, withAudioField, type AnimSpec, type HumanOp, type KeyTrack, type MotionAudio, type MotionJson } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../insert';
-import { filesOf, type ImportTarget } from '../ImportHere';
+import { filesOf, materialOf, type ImportTarget } from '../ImportHere';
 import { boardEmbed } from '../../boards';
 import { display, forgetChange, parsed, recordChange, toast, useStore } from '../../store';
 import { deleteFile, edit, editElement, editParsed, newUndoGroup, undo } from '../../editEngine';
@@ -226,18 +226,90 @@ function placePictureOnScene(path: string, dims: { w: number; h: number }, alt: 
   return tid !== null;
 }
 
-/** What a motion piece takes: pictures and SVGs onto the scene under the playhead, like a slide. */
+// ------------------------------------------------------------- sound
+
+/** The raw JSON's audio array, keeping entries this editor does not understand. */
+function clipsOf(raw: Record<string, unknown>): MotionAudio[] {
+  return Array.isArray(raw.audio) ? (raw.audio as MotionAudio[]) : [];
+}
+
+/** A file's length in seconds, read from its header; null when the browser cannot read the file. */
+export function audioFileDuration(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const el = new Audio();
+    const done = (v: number | null) => {
+      URL.revokeObjectURL(url);
+      el.onloadedmetadata = el.onerror = null;
+      resolve(v);
+    };
+    el.preload = 'metadata';
+    el.onloadedmetadata = () => done(Number.isFinite(el.duration) ? el.duration : null);
+    el.onerror = () => done(null);
+    el.src = url;
+  });
+}
+
+/**
+ * Upload `file` to the project's `audio/` and add it to the piece at `start`
+ * (seconds on the finished video). The clip's `duration` is the file's length
+ * when the browser can read it, so the timeline knows its end.
+ */
+export async function addAudioFile(file: File, start = 0): Promise<string | null> {
+  const s = get();
+  if (!s.project) return null;
+  const up = await api.upload(s.project, file, 'audio').catch((e) => {
+    toast((e as Error).message, 'error');
+    return null;
+  });
+  if (!up) return null;
+  const length = await audioFileDuration(file);
+  const clip: MotionAudio = { src: up.path, start: Math.max(0, start) };
+  if (length != null && length > 0) clip.duration = +length.toFixed(3);
+  const done = editMotion((raw) => void (raw.audio = withAudioClip(clipsOf(raw), clip)), t('motion.journal.soundAdded', { name: file.name }));
+  return done ? up.path : null;
+}
+
+/** Change one field of the clip at `index` in motion.json (one undo step). */
+export function setAudio(index: number, patch: Partial<MotionAudio>): boolean {
+  return editMotion((raw) => void (raw.audio = withAudioField(clipsOf(raw), index, patch)), t('motion.journal.soundEdited'));
+}
+
+/** Remove the clip at `index`; the file stays in the project, and the toast offers Undo. */
+export function removeAudio(index: number): void {
+  if (!editMotion((raw) => void (raw.audio = withoutAudioClip(clipsOf(raw), index)), t('motion.journal.soundRemoved'))) return;
+  const mine = get().undo.at(-1);
+  toast(t('motion.toast.soundRemoved'), 'info', {
+    label: t('common.undo'),
+    run: () => {
+      if (get().undo.at(-1) !== mine) return toast(t('motion.toast.soundUndoLate'), 'error');
+      undo();
+    },
+  });
+}
+
+/** What a motion piece takes: pictures and SVGs onto the scene under the playhead, and sound onto the piece. */
 export const motionImport: ImportTarget = {
-  accepts: ['image', 'drawing'],
+  accepts: ['image', 'drawing', 'audio'],
   get what() {
     return t('motion.import.what');
   },
   run: async (picked) => {
-    const files = filesOf(picked, 'image', 'drawing');
-    let n = 0;
-    for (const [i, f] of files.entries()) if (await placeOnScene(new File([f.bytes as Uint8Array<ArrayBuffer>], f.path.split('/').pop()!, { type: f.type }), i)) n++;
-    if (!n) return t('motion.import.noScene');
-    return n === 1 ? t('motion.import.placedOne', { name: files[0].path.split('/').pop() }) : t('motion.import.placedMany', { count: n });
+    const files = filesOf(picked, 'image', 'drawing', 'audio');
+    let pictures = 0;
+    let sounds = 0;
+    for (const [i, f] of files.entries()) {
+      const name = f.path.split('/').pop()!;
+      if (materialOf(f.path) === 'audio') {
+        if (await addAudioFile(new File([f.bytes as Uint8Array<ArrayBuffer>], name, { type: f.type || 'audio/mpeg' }), 0)) sounds++;
+        continue;
+      }
+      if (await placeOnScene(new File([f.bytes as Uint8Array<ArrayBuffer>], name, { type: f.type }), i)) pictures++;
+    }
+    if (!pictures && !sounds) return t('motion.import.noScene');
+    if (sounds && !pictures) return sounds === 1 ? t('motion.import.soundPlaced', { name: files.find((f) => materialOf(f.path) === 'audio')!.path.split('/').pop() }) : t('motion.import.soundsPlaced', { count: sounds });
+    if (sounds && pictures) return t('motion.import.soundsAndPictures', { sounds, pictures });
+    return pictures === 1 ? t('motion.import.placedOne', { name: files[0].path.split('/').pop() }) : t('motion.import.placedMany', { count: pictures });
   },
   page: {
     get what() {

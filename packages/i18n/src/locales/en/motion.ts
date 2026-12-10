@@ -195,13 +195,18 @@ export default {
     sizeRange: 'Sizes must be between 1 and 7680 pixels.',
     badName: 'A size’s name starts with a lowercase letter and has only lowercase letters and digits, up to 16 characters.',
     nameTaken: 'There is already a size called {{name}}.',
+    soundRemoved: 'Removed the sound.',
+    soundUndoLate: 'That sound was removed before your latest change; undo that first (Ctrl/⌘ Z).',
   },
   import: {
-    what: 'Pictures and SVGs go onto the scene under the playhead, fading in from the playhead’s moment; the original files stay in the project’s uploads/.',
-    noScene: 'Stop on a scene before importing.',
+    what: 'Pictures and SVGs go onto the scene under the playhead, fading in from the playhead’s moment; sound goes onto the piece. The original files stay in the project.',
+    noScene: 'Stop on a scene before importing a picture.',
     placedOne: 'Placed {{name}}.',
     placedMany: 'Placed {{count}} images.',
     boardPlaced: 'Imported {{title}} into scene {{scene}}.',
+    soundPlaced: 'Added {{name}} to the piece’s sound.',
+    soundsPlaced: 'Added {{count}} sounds to the piece.',
+    soundsAndPictures: 'Added {{sounds}} sound(s) and placed {{pictures}} picture(s).',
   },
   /** journal summaries */
   /** notes: on the whole piece (motion.json) and on a scene (an <aside> in its file) */
@@ -235,5 +240,8 @@ export default {
     coverSet: 'cover → {{id}}',
     coverRemoved: 'cover removed',
     coverAt: 'cover → frame at {{time}} s',
+    soundAdded: 'sound added: {{name}}',
+    soundEdited: 'sound edited',
+    soundRemoved: 'sound removed',
   },
 };
