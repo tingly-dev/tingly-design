@@ -91,7 +91,7 @@ TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行
 **不采用**：斜杠命令 / `+` 技能菜单、发送方式下拉、ghost suggestion、Up/Down 历史、`/btw`、
 模型 / effort 选择器——与本产品请求模型或当前阶段不符（skills 不在本次范围）。
 
-**仍不同**：设备/模型列（TB 的 `modelSlot` / 行下 picker）不存在；运行卡片是编辑器自有的一层（它要浮在栏上、折叠成一行），但卡片里的记录行、合计和回答复用 TB transcript 的 `ToolRow` / `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`）；
+**仍不同**：设备/模型列（TB 的 `modelSlot` / 行下 picker）不存在；运行卡片是编辑器自有的一层（它要浮在栏上、折叠成一行），但卡片里的记录行与合计复用 TB transcript 的 `ToolRow` / `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`）；
 头部工具按钮用编辑器自己的 `.ib`（24px），不是 TB 的 MUI 图标按钮。
 
 ## 6. 验收

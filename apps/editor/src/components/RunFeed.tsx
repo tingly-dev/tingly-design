@@ -201,7 +201,7 @@ function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) =
   return (
     <section className={`runfeed compact ${running ? 'running' : d.state}`} data-state={d.state} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
       <header className="run-head" onMouseDown={(e) => e.preventDefault()}>
-        <button className="run-open" onClick={() => openAt(d.id)} title={t('prompt.feed.expand')} aria-label={t('prompt.feed.expand')}>
+        <button className="run-open" onClick={() => openAt(d.id)} title={t('prompt.feed.expand')}>
           <span className="run-state">{running ? <Spinner size={16} /> : d.state === 'done' ? <Done /> : <Failed />}</span>
           <b>{title}</b>
           {summary && <span className="run-summary">{summary}</span>}

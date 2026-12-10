@@ -1,15 +1,15 @@
 # 对话记录：一轮怎么读
 
-状态：**已实施**（对话栏和底部运行卡片共用同一组块；呈现移植自 Tingly Box 的 transcript，`tingly-box@3489a4dd9`）。画板是 UI 画布里的 “Conversation transcript”。规则放在 `apps/editor/src/components/agent/Conversation.tsx`（块）与 `apps/editor/src/components/agent/timeMarks.ts`（时间标记），对话栏的列表在 `apps/editor/src/components/Transcript.tsx`，底部卡片在 `apps/editor/src/components/RunFeed.tsx`。
+状态：**已实施**（对话栏用整组块；底部运行卡片只复用其中的工具行与运行合计，做成紧凑 feed；呈现移植自 Tingly Box 的 transcript，`tingly-box@3489a4dd9`）。画板是 UI 画布里的 “Conversation transcript”。规则放在 `apps/editor/src/components/agent/Conversation.tsx`（块）与 `apps/editor/src/components/agent/timeMarks.ts`（时间标记），对话栏的列表在 `apps/editor/src/components/Transcript.tsx`，底部卡片在 `apps/editor/src/components/RunFeed.tsx`。
 
 ## 1. 问题
 
 对话记录在 [chat-panel.md](./chat-panel.md) 里已经存在：每轮的请求、步骤、回答、改动，服务端存在 `.transcript.jsonl`，命令行和 MCP 的请求也在里面。但“记录”长什么样没有定过，两处各画一套：
 
 - 对话栏里，请求是右对齐的气泡，过程是运行卡片的老样子：折叠成“N 步”，每一轮各自展开；回答是普通 Markdown。
-- 底部请求栏上方的运行卡片，又是同一件事的另一套折叠、另一套标题和时间。
+- 底部请求栏上方的运行卡片只有摘要和单行记录，详情要点开对话栏才看得到。
 
-于是同一个项目里，“它做了什么”取决于你在哪一处看。这一次把呈现收成一套：一轮在对话栏里和底部卡片里读起来一样，过程默认收成一行，回答是同一套 Markdown，时间、复制和几种结束状态有固定的位置。呈现参照 Tingly Box 的 transcript，交互和措辞仍是这个编辑器的。
+于是同一个项目里，“它做了什么”取决于你在哪一处看。这一次把呈现收成一套：工具行、运行合计与几种结束状态只有一份实现；对话栏把一轮完整铺开（过程折叠、回答按同一套 Markdown），底部卡片只画摘要和单行记录，点开在对话栏定位。呈现参照 Tingly Box 的 transcript，交互和措辞仍是这个编辑器的。
 
 ## 2. 参照与范围
 
@@ -114,9 +114,10 @@ Tingly Box 的参照（`tingly-box@3489a4dd9`，`frontend/packages/projects/src/
 
 ## 5. 与底部运行卡片的关系
 
-- 块是同一组：`components/agent/Conversation.tsx` 的 `UserBubble`、`AssistantBlock`、`ActivityRun`、`ToolRow`、`InterjectBubble`、`Notice`、`WorkingLine`、`TurnActions`、`TimeDivider`、`turnSegments`。对话栏把它们铺成一列；卡片用同一组块，外面是它自己的 `<section>` 和头。
-- 卡片的头保留编辑器自己的东西：状态点、标题（工作中 / 已结束 / 失败 / 停止）、耗时、步数折叠、停止 / 撤销 / 放回输入框。卡片的“放回输入框”只在失败 / 停止时给，结束的一轮不给；对话栏里每一轮都给。卡片里的工具行仍放在 `<ol class="run-steps">` 里，老的“折叠时只留一行”的 CSS 才能继续生效。
-- 卡片的折叠逻辑与栏不同：运行中只留最新一段，结束后默认收起；展开后是整轮的块。运行中插入的消息在轮次结束后仍然可见，未送达的不会消失。
+- 块是同一组：`components/agent/Conversation.tsx` 的 `UserBubble`、`AssistantBlock`、`ActivityRun`、`ToolRow`、`InterjectBubble`、`Notice`、`WorkingLine`、`TurnActions`、`TimeDivider`、`turnSegments`。对话栏把它们铺成一列；卡片只取其中的 `ToolRow` 与合计。
+- 卡片只取这组块里的两样：`ToolRow` 作为单行记录，`summarizeSteps` / `summaryText` 作为摘要；Claude 说的话和插入消息各占一行，用卡片自己的紧凑样式。请求气泡、回答 Markdown、文件 chips 和 `ActivityRun` 的展开都只在对话栏里画。
+- 卡片的头保留编辑器自己的东西：状态点、标题（工作中 / 已结束 / 失败 / 停止）、合计、耗时、打开对话栏、撤销整次运行 / 放回输入框（失败或停止时）/ 关闭。点摘要、任意记录或打开按钮，对话栏滚到这一轮；窗口太窄时用 toast 说明打不开。
+- 卡片按运行轮次计：运行中插入的消息在轮次结束后仍留在记录里，未送达的不会消失；摘要与记录会跟到最新，人往上滚时暂停并给“回到最新”。运行中停止 / 失败保留一行可读原因（结果的第一行），完整内容在对话栏。
 - jQuery 的手打请求保留等宽气泡（`CodeAsk`），因为它是代码，不是自然语言。
 
 ### 长记录与窄列
@@ -132,13 +133,13 @@ Tingly Box 的参照（`tingly-box@3489a4dd9`，`frontend/packages/projects/src/
 - 时间分隔是 `role="separator"`，`aria-label` 和 `title` 是完整日期时间，不靠颜色。
 - 消息的复制按钮有 `aria-label`（Copy / Copied / Could not copy），键盘可达；时间 `aria-hidden`，屏幕阅读器从分隔线和消息本身得到时间。
 - “回到最新”是普通按钮，标题在有新结果时说明原因；点它恢复跟随。
-- 收起 / 展开运行是 `aria-expanded`；焦点环用主题的 3 px `accent-soft`。
+- 对话栏里折叠运行用 `aria-expanded`；底部卡片的记录是可点的一行，打开对话栏而不是原地展开。焦点环用主题的 3 px `accent-soft`。
 - 文案在中英两份 `packages/i18n` 里：`prompt.run.verb.*`、`prompt.run.summary.*`、`prompt.chat.copyFailed`、`prompt.chat.empty`、`prompt.chat.newConversation`、`prompt.chat.jump*`、`prompt.chat.fromCli`、`prompt.chat.fromMcp`、`prompt.run.*`、`prompt.interject.*`。模型回复和技能仍是英文。
 
 ## 7. 和 Tingly Box 不一样的地方
 
 - **外观是 MUI 主题**，不是复制它的 `@tingly/ui`：气泡浓度、圆角、正文行高、间距数字照搬，颜色从编辑器的 token 映射来；亮暗是同一套组件的两个 palette。
-- **底部卡片的头、文件 chips、撤销整轮、来源标记、插入状态**是编辑器自己的：Tingly Box 的宿主画它自己的卡片头，编辑器需要卡片的折叠行为。
+- **底部卡片本身**（摘要行、单行记录、打开对话栏、撤销整轮、来源标记、插入状态）是编辑器自己的：Tingly Box 的宿主没有这张浮在请求栏上的卡；卡片里的行和合计仍来自移植的 transcript。
 - **Markdown 引擎**是编辑器的 `ChatMarkdown`（x-markdown，加载不到退回首写的 marked + DOMPurify），不是 Tingly Box 的 `Markdown`；链接和图片的安全规则见 [conversation-markdown.md](./conversation-markdown.md)。
 - **时间**用本机时钟；Tingly Box 有服务端时钟。记录本身的时间仍由写它的服务端给出。
 - **没有**审批卡、提问卡、子代理、checklist、发出的文件、后台任务、简洁 / 手机模式；这些在 `Turn` 里没有对应，硬画会造出并不存在的状态。
