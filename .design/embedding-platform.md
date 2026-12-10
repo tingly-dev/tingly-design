@@ -11,7 +11,7 @@
 - **独立打包**：`pnpm bundle` 产出 `dist/tingly-design/`，只需要 Node ≥ 20.11；清单 `tingly-design.json` 带 `version`、`protocol`、`entry`、`node`。
 - **挂在前缀下**：`DC_BASE_PATH` 让所有路由、编辑器、沙箱都在前缀下；Vite 用相对资源路径（`base: './'`），`apps/editor/src/base.ts` 从 `import.meta.url` 推出服务器根，`at()` 拼路径；`serve.ts` 的 `underBase` 把前缀剥掉，裸前缀 308 到 `prefix/`。
 - **进程托管**：`PORT=0` 时打印 `TINGLY_DESIGN_READY {port, basePath, version, protocol}`；`/api/health` 回同样的版本、协议、前缀，外加 fast AI / `claude` / 图像生成是否可用；`DC_EXIT_WITH_STDIN=1` 或 SIGTERM 退出。
-- **数据目录可指**：`DC_PROJECTS` 决定项目根；不存在时放示例（`DC_SAMPLES=0` 可关）；`DC_LINKS=0` 让所有人只能在项目根里建/放项目；`DC_CONFIG` 决定 AI 设置文件。
+- **数据目录可指**：`DC_PROJECTS` 决定项目根；不存在时建一个空目录，服务端不播种任何项目（示例是 release 上的单独下载）；`DC_LINKS=0` 让所有人只能在项目根里建/放项目；`DC_CONFIG` 决定 AI 设置文件。
 - **主题与语言**：URL（`?theme=` / `?lang=`）> 个人选择 > 服务器（`DC_THEME` / `DC_LANG`）> 浏览器；宿主可用 `set-theme` / `set-language` 覆盖，编辑器回报 `theme-changed` / `language-changed`。
 - **地址镜像**：编辑器在项目内用 `history.replaceState` 改自己的 `search`，并给宿主发 `location`；宿主把 `search` 镜像进自己的地址，刷新时把 `search` 拼回 iframe 的 `src`。
 - **宿主消息**：`open`（宿主→编辑器）、`ready` / `location`（编辑器→宿主）。只听 `window.parent` 和 `window.opener`，未知消息忽略。
