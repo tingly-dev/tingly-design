@@ -21,7 +21,7 @@ const version = arg('--version', JSON.parse(await readFile(join(root, 'package.j
 const outDir = resolve(root, arg('--out', 'dist'));
 
 /** Projects that are only for developing and testing this repository: kept in `projects/`, never published. */
-const DEV_ONLY = new Set();
+const DEV_ONLY = new Set(['tingly-design-ui-canvas', 'tingly-design-harness-motion']);
 
 /** The files git tracks under projects/: a local renders/ or an uncommitted fixture never reaches a release. */
 const tracked = execFileSync('git', ['ls-files', '-z', '--', 'projects'], { cwd: root, encoding: 'utf8' })

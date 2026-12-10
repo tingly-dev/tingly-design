@@ -115,4 +115,10 @@ function thirdPartyNotices() {
   return `Tingly Design bundles code from the packages below.\n\n${parts.join('\n\n' + '-'.repeat(72) + '\n\n')}\n`;
 }
 
+// The bundle is only what a host runs. Sample projects are a separate download and the repository's
+// development projects never ship, so a stray copy or a new dot-folder fails here rather than in a release.
+const ALLOWED = new Set(['cli.mjs', 'server.mjs', 'tingly-design.json', 'package.json', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_LICENSES.txt', 'editor', 'sandbox', 'scripts', '.claude']);
+const stray = readdirSync(out).filter((n) => !ALLOWED.has(n));
+if (stray.length) throw new Error(`the bundle carries files it should not: ${stray.join(', ')}`);
+
 console.log(`bundled tingly-design ${pkg.version} (protocol ${protocol}) into ${out}`);
