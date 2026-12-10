@@ -226,6 +226,7 @@ export default {
     drag_one: 'Move {{count}} layer',
     drag_other: 'Move {{count}} layers',
     blocked: 'Locked layers stay put. Unlock them first.',
+    root: 'An artboard’s root element cannot move. Move the artboard instead.',
     none: 'No other artboard on this page',
   },
   format: {

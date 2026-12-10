@@ -407,6 +407,21 @@ async def main():
         await pg.keyboard.press('Control+z')
         await wait_for(lambda: 'Usage dashboard</h1>' in read(f'{PROJ}/Usage.dc.html'))
 
+        # ---------------------------------------------------------------- an artboard root cannot move (issue #734)
+        reset()
+        await open_project(pg, PROJ)
+        # a point in the Flow artboard's own empty area: inside the root, not on one of its boxes
+        root = await point_in(pg, 'Flow.dc.html', fx=900, fy=450, w=1040)
+        await pg.mouse.click(*root)
+        await pg.wait_for_timeout(400)
+        check('menu: clicking an artboard’s blank area selects its root element', await pg.locator('.layers .lr[aria-selected="true"]').count() == 0)
+        flow_before, main_before, canvas_before = read(f'{PROJ}/Flow.dc.html'), read(f'{PROJ}/Main.dc.html'), read(f'{PROJ}/canvas.json')
+        await pg.keyboard.press('m')
+        await pg.wait_for_timeout(400)
+        check('menu: M offers nothing for an artboard root', await pg.locator('.menu').count() == 0)
+        check('menu: and says why, instead of moving the root', 'root element cannot move' in (await pg.locator('.toasts').inner_text()))
+        check('menu: the artboard and its target are untouched', read(f'{PROJ}/Flow.dc.html') == flow_before and read(f'{PROJ}/Main.dc.html') == main_before and read(f'{PROJ}/canvas.json') == canvas_before)
+
         # ---------------------------------------------------------------- the request target follows the page (issue #733)
         write_pages_fixture()
         await open_project(pg, PAGES)

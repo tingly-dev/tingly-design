@@ -227,6 +227,7 @@ export default {
     drag_one: '移动 {{count}} 个图层',
     drag_other: '移动 {{count}} 个图层',
     blocked: '锁定的图层不能移动，请先解锁。',
+    root: '画板的根元素不能移动，请移动整个画板。',
     none: '这一页没有别的画板',
   },
   format: {
