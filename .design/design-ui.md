@@ -16,11 +16,19 @@
 - **CSS token 仍是编辑器面板的运行时真相**：`apps/editor/src/theme.ts` 把预设
   （light / dark / claude / ds）或宿主给的 palette 解析成 `--*` 变量写到 `<html>`，
   既有 `styles/*.css` 继续读它们。
-- **MUI 主题就是 Tingly Box 的主题**：`scripts/sync-tingly-box-theme.mjs` 复制它的
-  `fonts.ts`、`tokens.ts`、`base.ts`、`radius.ts`、`elevation.ts`、`selection.ts`、
-  `components/factory.ts` 与四套 palette + token 表到 `apps/editor/src/tingly-box/`；
+- **MUI 主题就是 Tingly Box 的主题**：workspace 包 `packages/ui`（`@dc/ui`）里是它的
+  `theme/`（`fonts.ts`、`tokens.ts`、`base.ts`、`radius.ts`、`elevation.ts`、`selection.ts`、
+  `components/factory.ts` 与四套 palette + token 表），由
+  `packages/ui/scripts/sync-tingly-box.mjs` 从 TB 复制，文件头记录来源与 commit；
   `apps/editor/src/ui/muiTheme.ts` 只做“预设选择 + createTheme 调用”，不再自己发明字号、
   圆角、间距或阴影。换主题时 MUI 组件和 CSS 面板一起变。
+
+### `@dc/ui` 包
+
+- `packages/ui`（private，导出 `src`，与 `@dc/core` 相同）只依赖 MUI、emotion、Tabler 和 React，不依赖 editor / server / core；编辑器依赖它（`.dependency-cruiser.cjs`）。
+- 复制来的每个文件保留 TB 的目录结构与布局，文件头写 `Ported from tingly-box <path> @ <sha>`；`SOURCE.json` 记录 commit 与清单，`packages/ui/scripts/sync-tingly-box.mjs` 负责刷新，不手改。
+- 复制来的文件是 MPL-2.0（`packages/ui/LICENSE` 是 TB 的 `LICENSE.txt`）；我们自己的扩展放 `packages/ui/src/session/` 或新文件，不改 TB 的导出语义。
+- 按需复制：当前是主题全部 + `icons/`、`useCopyFeedback`、`copyToClipboard`、`CopyIconButton` 与 Projects 的 `DisclosureRow`；会话区用 `src/session/` 的 `RunFold` / `MessageCopy`。composer 线程要新组件时往同一包的同步清单里加。
 - 只有明确选用 MUI 的组件才进入这套主题；没有全局重置，没有第二套颜色定义。
 
 ## 2. 主题组成
@@ -30,10 +38,10 @@
 | 部分 | 来源 |
 |---|---|
 | palette | 预设（light/dark/claude/ds）直接用 TB 的 palette；自定义宿主主题由 `ResolvedTheme.tokens` 合成 |
-| 字号 / 字重 / 字体 | `tingly-box/base.ts` 的 `baseTypography`（14px 基准，Inter Variable 字体栈） |
-| 圆角 | `tingly-box/base.ts` 的 `baseShape.borderRadius = 8` |
+| 字号 / 字重 / 字体 | `@dc/ui/theme/base.ts` 的 `baseTypography`（14px 基准，Inter Variable 字体栈） |
+| 圆角 | `@dc/ui/theme/base.ts` 的 `baseShape.borderRadius = 8` |
 | 间距 | MUI 默认 `spacing: 8`（TB 的 `sx` 数值按此写） |
-| 组件覆盖 | `tingly-box/components/factory.ts` 的 `createComponents(tokens)` + `baseComponents` |
+| 组件覆盖 | `@dc/ui/theme/components/factory.ts` 的 `createComponents(tokens)` + `baseComponents` |
 | 宿主自定义主题 | `tokensOf()` / `paletteOf()` 用编辑器 token 合成同形状的 palette 与 `ThemeTokens` |
 
 preset 自带 `ThemeTokens`（surface / border / shadow / input / button / menuItem），所以亮暗的

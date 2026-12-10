@@ -7,7 +7,7 @@
  * docs/en/theming.md has the formats.
  *
  * The presets are Tingly Box's theme modes (light, dark, claude, ds, system), built
- * from its own palettes and font stacks (copied into ./tingly-box), so the editor looks like
+ * from its own palettes and font stacks (copied into @dc/ui), so the editor looks like
  * Tingly Box on its own and inside it, and a host can pass its mode name through unchanged.
  * `THEMES` below is the one list of presets: the picker, `PRESET_IDS`, `PRESETS` and the
  * script API all come from it, and what a preset is called lives only in the `appearance.mode.*`
@@ -15,12 +15,12 @@
  */
 
 import { t } from './i18n';
-import { fontMono, fontSans } from './tingly-box/fonts';
-import { claudePalette } from './tingly-box/palettes/claude';
-import { darkPalette } from './tingly-box/palettes/dark';
-import { dsPalette } from './tingly-box/palettes/ds';
-import { lightPalette } from './tingly-box/palettes/light';
-import type { ThemePalette } from './tingly-box/types';
+import { fontMono, fontSans } from '@dc/ui/theme/fonts';
+import { claudePalette } from '@dc/ui/theme/palettes/claude';
+import { darkPalette } from '@dc/ui/theme/palettes/dark';
+import { dsPalette } from '@dc/ui/theme/palettes/ds';
+import { lightPalette } from '@dc/ui/theme/palettes/light';
+import type { ThemePalette } from '@dc/ui/theme/types';
 
 export const TOKENS = [
   'canvas',
@@ -57,7 +57,7 @@ export type Scheme = 'light' | 'dark';
 
 /**
  * The presets, in the order the appearance menu shows them: each one's palette (copied into
- * ./tingly-box by scripts/sync-tingly-box-theme.mjs) and the few things the palette does not
+ * @dc/ui by packages/ui/scripts/sync-tingly-box.mjs) and the few things the palette does not
  * carry, taken from Tingly Box's component overrides (frontend/packages/ui/src/theme/
  * components/*): the menu and dialog shadows, and where a gradient page background needs one
  * solid colour for the canvas. Names are not here: they are `appearance.mode.<id>` in both
@@ -133,8 +133,22 @@ function mixed(v: string): string {
 }
 
 /** One preset from Tingly Box's palette: what the palette names is copied, the rest derived the same way a host's palette is. */
+/** The fields of Tingly Box's palette this file reads; its MUI type names them as optional pieces. */
+type ReadPalette = {
+  mode?: 'light' | 'dark';
+  primary?: { main?: string; light?: string; dark?: string; contrastText?: string };
+  background?: { default?: string; paper?: string; gradient?: Record<string, string> };
+  text?: { primary?: string; secondary?: string; disabled?: string };
+  divider?: string;
+  action?: { hover?: string; selected?: string };
+  error?: { main?: string };
+  success?: { main?: string };
+  warning?: { main?: string };
+};
+
 function fromTinglyBox(spec: (typeof THEMES)[number]): Preset {
-  const { id, palette: p, menu, dialog } = spec;
+  const { id, menu, dialog } = spec;
+  const p = spec.palette as ReadPalette;
   const canvasOverride = 'canvas' in spec ? spec.canvas : undefined;
   const scheme: Scheme = p.mode === 'dark' ? 'dark' : 'light';
   const bg = p.background?.default;

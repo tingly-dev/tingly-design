@@ -15,7 +15,7 @@
 | `components/ui/Chip.tsx` | 同上（`ModelPicker` 的工具栏按钮形态） | 对话 / 引用 / ImageGen 的工具栏 chip |
 | `ui/muiIcons.tsx` | `ui/src/icons/tablerMui.tsx` | MUI 尺寸的 Tabler 图标（20px、stroke 1.75） |
 | `ui/muiTheme.ts` | `ui/src/theme/index.ts` 的组合方式 | 用同步来的 palette / tokens / base / components 建 MUI theme |
-| `tingly-box/*` | `ui/src/theme/*` | `scripts/sync-tingly-box-theme.mjs` 复制，勿手改 |
+| `@dc/ui/theme/*` | `ui/src/theme/*` | `packages/ui/scripts/sync-tingly-box.mjs` 复制，勿手改 |
 
 ## 2. 卡片的数值（与 TB 一致）
 

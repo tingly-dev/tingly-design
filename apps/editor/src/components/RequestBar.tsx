@@ -16,9 +16,9 @@ import { useChat } from './ChatPane';
 import { BandResizer } from './BandResizer';
 import { chatFits } from '../panes';
 import { useWindowWidth } from '../hooks';
-import { elevation } from '../tingly-box/elevation';
-import { fontSizes } from '../tingly-box/fonts';
-import { radius } from '../tingly-box/radius';
+import { elevation } from '@dc/ui/theme/elevation';
+import { fontSizes } from '@dc/ui/theme/fonts';
+import { radius } from '@dc/ui/theme/radius';
 import { ArrowUpward, Stop } from '../ui/muiIcons';
 import { DockLeft, DockRight } from './icons';
 

@@ -1,4 +1,4 @@
-// Copied from tingly-box frontend/packages/ui/src/theme/elevation.ts (3489a4dd9) by scripts/sync-tingly-box-theme.mjs. Do not edit here.
+// Ported from tingly-box frontend/packages/ui/src/theme/elevation.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Shared literal shadows. Before this, the same box-shadow string was pasted
 // into several files (Switch thumb + version badge, the two auth/loading
 // dialogs). Theme-specific shadows still live in theme/components/*.

@@ -1,4 +1,4 @@
-// Copied from tingly-box frontend/packages/ui/src/theme/tokens.ts (3489a4dd9) by scripts/sync-tingly-box-theme.mjs. Do not edit here.
+// Ported from tingly-box frontend/packages/ui/src/theme/tokens.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Component-level colour tokens: the values each theme fills in so that one
 // factory (components/factory.ts) can style every MUI component the same way
 // in every theme. A theme is its MUI palette plus one of these tables; the

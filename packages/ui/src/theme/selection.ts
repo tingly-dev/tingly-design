@@ -1,4 +1,4 @@
-// Copied from tingly-box frontend/packages/ui/src/theme/selection.ts (3489a4dd9) by scripts/sync-tingly-box-theme.mjs. Do not edit here.
+// Ported from tingly-box frontend/packages/ui/src/theme/selection.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { alpha, type Theme } from '@mui/material/styles';
 
 // The selected look for choices inside a page — a filter chip, a slot, a

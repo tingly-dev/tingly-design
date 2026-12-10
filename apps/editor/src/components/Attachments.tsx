@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ATTACH_ACCEPT } from '@dc/core';
 import { Box, IconButton, Tooltip, Typography } from '@mui/material';
-import { radius } from '../tingly-box/radius';
+import { radius } from '@dc/ui/theme/radius';
 import type { Attached } from '../attachments';
 import { Attach, Close, Description } from '../ui/muiIcons';
 

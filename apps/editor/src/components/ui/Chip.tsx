@@ -2,9 +2,9 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { Box, Button, type ButtonProps } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useTheme } from '@mui/material/styles';
-import { fontSizes } from '../../tingly-box/fonts';
-import { radius } from '../../tingly-box/radius';
-import { softSelectedColors } from '../../tingly-box/selection';
+import { fontSizes } from '@dc/ui/theme/fonts';
+import { radius } from '@dc/ui/theme/radius';
+import { softSelectedColors } from '@dc/ui/theme/selection';
 
 /**
  * A quiet pill in the request bar's toolbar: the conversation it continues, the references,
