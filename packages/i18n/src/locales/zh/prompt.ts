@@ -122,6 +122,10 @@ export default {
     close: '关闭对话',
     empty: '你的请求、AI 做了什么、它的回答都留在这里。在下面写点什么吧。',
     newConversation: '新对话',
+    newHint: '开始一个新对话。之前的请求仍留在历史里。',
+    newWhileRunning: '等 Claude Code 完成或先停止，再开始新对话。',
+    newStarted: '已开始新对话。之前的请求仍留在历史里。',
+    newFailed: '没能开始新对话：{{error}}',
     jump: '回到最新',
     jumpNew: '回到最新，有新的结果',
     fromCli: '来自命令行',
@@ -153,12 +157,6 @@ export default {
     working: '{{who}} 正在处理…',
     done: '{{who}} 已完成',
     failed: '{{who}} 没能完成',
-  },
-  context: {
-    continues: '接着：{{prompt}}',
-    continuesHint: 'Claude Code 记得你上一条请求和它做了什么。点击改为开新对话。',
-    newHint: 'Claude Code 从头开始，只看得到这个文件夹和最近的改动。点击接着上一次对话。',
-    newOnly: 'Claude Code 从头开始，只看得到这个文件夹和最近的改动。',
   },
   history: {
     title: '之前的请求',

@@ -128,8 +128,8 @@
     "Composer.dc.html": {
       "x": 0,
       "y": 9400,
-      "w": 1900,
-      "h": 1980,
+      "w": 2060,
+      "h": 2200,
       "title": "Composer"
     },
     "Theme.dc.html": {
@@ -161,7 +161,7 @@
       "title": "Element move"
     },
     "Review.dc.html": {
-      "x": 2000,
+      "x": 2160,
       "y": 9400,
       "w": 1800,
       "h": 1800,
@@ -189,7 +189,7 @@
       "title": "Doc page settings"
     },
     "LivePointers.dc.html": {
-      "x": 3900,
+      "x": 4060,
       "y": 9400,
       "w": 1800,
       "h": 760,
@@ -266,7 +266,7 @@
       "title": "Cross-kind pages"
     },
     "AiSettings.dc.html": {
-      "x": 5800,
+      "x": 5960,
       "y": 9400,
       "w": 1400,
       "h": 1100,

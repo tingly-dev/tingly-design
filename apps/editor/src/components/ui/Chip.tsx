@@ -1,5 +1,5 @@
-import type { HTMLAttributes, ReactNode } from 'react';
-import { Box, Button, type ButtonProps } from '@mui/material';
+import type { ReactNode } from 'react';
+import { Button, type ButtonProps } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useTheme } from '@mui/material/styles';
 import { fontSizes } from '@dc/ui/theme/fonts';
@@ -7,9 +7,7 @@ import { radius } from '@dc/ui/theme/radius';
 import { softSelectedColors } from '@dc/ui/theme/selection';
 
 /**
- * A quiet pill in the request bar's toolbar: the conversation it continues, the references,
- * ImageGen. `Chip` is the clickable one; `StaticChip` states a fact and is a span, so
- * "actionable" and "information" look the same but do not lie. Area classes (`refchip`,
+ * A quiet pill in the request bar's toolbar: the references, ImageGen. Area classes (`refchip`,
  * `imgtoggle`) add only what differs.
  *
  * Drawn the way Tingly Box draws the pickers in its composer's toolbar (tingly-box@3489a4dd9,
@@ -65,14 +63,5 @@ export function Chip({ on = false, tone, className, children, ...rest }: Base & 
     >
       {children}
     </Button>
-  );
-}
-
-export function StaticChip({ on = false, tone, className, children, ...rest }: Base & Omit<HTMLAttributes<HTMLSpanElement>, 'className' | 'children'>) {
-  const soft = softSelectedColors(useTheme());
-  return (
-    <Box component="span" className={chipClass(on, tone, false, className)} sx={chipSx(on, tone, false, soft)} {...(rest as object)}>
-      {children}
-    </Box>
   );
 }
