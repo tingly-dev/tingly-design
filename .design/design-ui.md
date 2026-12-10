@@ -1,6 +1,6 @@
 # 编辑器的 UI 层：CSS token 之上接入 Tingly Box 的 MUI 主题
 
-状态：**主题、请求栏与右侧栏页签已实施**；其余面板和对话框仍在 CSS 上，按需迁移。请求栏的交互见
+状态：**主题、请求栏、右侧栏页签与第一批侧栏外壳已实施**；其余面板、列表和对话框仍在 CSS 上，按需迁移。请求栏的交互见
 [composer.md](./composer.md)，右侧栏这次只换了页签条（[right-panel.md](./right-panel.md)），
 主题来源见 [editor-themes.md](./editor-themes.md)，
 跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
@@ -94,8 +94,14 @@ button 12.5、h6 13.5、h5 14.5；`spacing: 4`，让 `sx` 用 4 / 6 / 8 / 10 / 1
 |---|---|---|
 | 1 | MUI 依赖、主题映射、Provider、请求栏移植、#668 停靠切换 | **已实施** |
 | 2 | 右侧栏 tab 化（#103）以同一主题为基座 | **已实施**（只做 Files 页签，见 [right-panel.md](./right-panel.md)） |
-| 3 | 菜单 / 对话框 / 分段控件按需迁移 | 后续，逐个替换，不改行为 |
-| 4 | 画布、幻灯片、文档内部的外观 | 不迁移：工作内容有自己的颜色与排版 |
+| 3 | 侧栏外壳原语（`ui/sidebar.tsx`：`SidebarHeader` / `SidebarSection` / `SidebarRow` / `CountBadge` / `EmptyState`），先迁 Review、看板 Sources / Code 与文档评论栏 | 第一批**已实施**；其余侧栏逐个迁移 |
+| 4 | 菜单 / 对话框 / 分段控件按需迁移 | 后续，逐个替换，不改行为 |
+| 5 | 画布、幻灯片、文档内部的外观 | 不迁移：工作内容有自己的颜色与排版 |
+
+侧栏迁移的规矩：外壳（标题行、分组标题、行、计数、空态）进 MUI，外壳的样式来自主题，语义 class
+（`.rvcard`、`.rvempty`、`.crail`、`.srcrow`、`.dashside`、`.tag` 等）只留作选择器和 e2e 契约；
+高频自定义控件（图层树、代码框、时间轴、文件密行、缩略图、评论卡片）保留手写，只套新外壳。
+一列的外框（宽度变量、边框、滚动、内边距）仍由区域 CSS 管，`SideResizer` 不动（它读写本机列宽）。
 
 迁移一个面板时的判据：行为与 class 契约不变、只在被替换的组件内部换实现；一次一个 PR，
 带上该面板的 e2e 与截图。遇到必须大改既有 CSS 才能解决的冲突，先用局部覆盖绕开，
