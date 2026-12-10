@@ -28,13 +28,16 @@ export interface Drag {
   out: boolean;
   abs: boolean;
   axis: 'x' | 'y';
-  siblings: HTMLElement[];
+  /** the siblings a reorder can land between, measured once when the drag starts (a transform does not reflow them) */
+  siblings: { el: HTMLElement; tid: number; rect: DOMRect }[];
+  /** the parent's box at drag start, for the "left the parent" test */
+  parentRect: DOMRect;
   active: boolean;
   mode: 'reorder' | 'out';
   drop: { target: number; where: 'before' | 'after' } | null;
   /** Alt held: the drag leaves a copy behind instead of moving (a drag out copies to another artboard) */
   alt: boolean;
-  saved: { opacity: string; transform: string; transition: string };
+  saved: { opacity: string; transform: string; transition: string; willChange: string };
 }
 
 export interface Resize {
