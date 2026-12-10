@@ -76,7 +76,7 @@ async def main():
             check('the run card says the run was checked', await pg.locator('.run-verify[data-verify=verified]').count() > 0)
             if SHOTS:
                 # the picture is for review: show the request a person would write, not the stand-in's directions
-                await pg.locator('.run-ask').evaluate_all("els => els.forEach(e => e.textContent = 'Add a band of space.')")
+                await pg.locator('.ctx-chip.continues').evaluate_all("els => els.forEach(e => { e.textContent = 'Continues: Add a band of space.' })")
                 os.makedirs(SHOTS, exist_ok=True)
                 await pg.screenshot(path=os.path.join(SHOTS, 'canvas-verified.png'))
             # a check that failed (no Chrome) is a recorded failure, not silence
