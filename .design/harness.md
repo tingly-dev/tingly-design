@@ -8,9 +8,11 @@
 
 ## 决定
 
-**先只做不依赖外部的部分。** 不调真实模型、不依赖 Tingly Box：mock 模型（`e2e/mock_anthropic.py`）和假的 `claude` 已经能覆盖要测的故障路径。VModel 编排、对外的 `verify` 命令都先不做。真实模型的评测（agent 用 skill 或 MCP 做完一个设计）单独成一份，见 [agent-evals.md](./agent-evals.md)，它不属于 e2e，也不进 PR。
+**先只做不依赖外部的部分。** 不调真实模型、不依赖 Tingly Box：mock 模型（`e2e/mock_anthropic.py`）和假的 `claude` 已经能覆盖要测的故障路径。VModel 编排、对外的 `verify` 命令都先不做（仓库内的 `pnpm verify` 是本地入口，不是对外命令，见下）。真实模型的评测（agent 用 skill 或 MCP 做完一个设计）单独成一份，见 [agent-evals.md](./agent-evals.md)，它不属于 e2e，也不进 PR。
 
 **一个入口，按组起环境。** `e2e/run.py`（`pnpm e2e`）里有一张 `SUITES` 表，写每个套件属于哪一组；每组先起好它要的东西，组内逐个跑，跑完停掉。要更快就切片并行：`--shard I/N` 按各套件的大致耗时（`WEIGHTS`，最重的先放进当前最轻的一片）取其中一片，CI 里每片一台机器；本机 `--jobs N` 把整套切成 N 片同时跑。套件会原地改示例项目、再 `git checkout` 改回去，也各自占固定端口，所以同一份仓库里两个套件不能同时跑：本机的每片用自己的一份仓库副本，端口整体平移（`DC_E2E_OFFSET`，每片 100），`DC_URL` / `DC_API` 把地址交给套件。结果从套件打印的 `PASS` / `FAIL` / `WARN` 行读（只有 `WARN` 没有 `FAIL` 算 `warn`，报告但不失败；目前只有截图基线用它），不信退出码（很多套件失败时也退出 0），没有任何检查行或异常退出算 error，超时单独算。汇总写到 `e2e/out/report.md` 和 `report.json`，每个套件的输出在 `e2e/out/logs/`。
+
+**改动到检查的链接。** `e2e/impact.json` 按路径/区域列出一次改动要跑的套件和是否影响截图基线；`scripts/verify.mjs`（`pnpm verify`）从 diff 算出 smoke ∪ impact，打印每个套件为什么被选中、哪些路径落到兜底，以及预算（900 秒 / 8 个 impact 套件；超出只警告）。`--dry-run` / `--json` / `--list-suites` 给人和脚本用，`--all` 或显式套件名可以脱离 diff。`scripts/check-impact.mjs` 在 `pnpm test` 里校验表本身：套件名存在、每个套件有规则或 nightly-only 原因、glob 不落空。没有规则的路径退回完整 smoke 并打出来，缺口看得见。PR/CI 的接线等本地 CI 骨架（`script/check`）落地后复用同一入口；全量、分片、截图基线的节奏不变。设计见 [verification-baseline.md](./verification-baseline.md)。
 
 - 套件会改示例项目再 `git checkout` 回去，所以 `projects/` 有未提交改动、或有一个只剩被忽略文件的文件夹（上一次留下的改动记录）时不开跑，`--force` 例外。不这样做，会悄悄丢掉人的改动，或者让"导入后取一个空闲的名字"这类检查拿到 `-3`。
 - 每组用临时的 `DC_CONFIG`，不读这台机器上的配置和模型设置。

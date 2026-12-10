@@ -1,0 +1,881 @@
+{
+  "version": 1,
+  "budget": {
+    "maxSeconds": 900,
+    "maxImpactSuites": 8
+  },
+  "fallback": {
+    "why": "No rule matched this path. Run the full smoke subset, and ask for a rule (or an explanation in the PR) so the next change of this kind is covered.",
+    "baseline": true
+  },
+  "rules": [
+    {
+      "area": "editor/composer",
+      "why": "Request bar and attachment controls: focus, height and click targets change with the column width",
+      "paths": [
+        "apps/editor/src/components/RequestBar.tsx",
+        "apps/editor/src/components/PromptBar.tsx",
+        "apps/editor/src/components/AgentBar.tsx",
+        "apps/editor/src/components/AskClaude.tsx",
+        "apps/editor/src/components/KindRequest.tsx",
+        "apps/editor/src/components/Attachments.tsx",
+        "apps/editor/src/components/FollowUp.tsx",
+        "apps/editor/src/components/ImageToggle.tsx",
+        "apps/editor/src/components/References.tsx",
+        "apps/editor/src/components/RunFeed.tsx",
+        "apps/editor/src/components/RunFiles.tsx",
+        "apps/editor/src/attachments.ts",
+        "apps/editor/src/store/request.ts",
+        "apps/editor/src/styles/agent.css"
+      ],
+      "suites": [
+        "attach",
+        "side_resize",
+        "chat_panel",
+        "chat_interject",
+        "follow_up",
+        "run_feed",
+        "image_gen"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/conversation",
+      "why": "Chat transcript, answer rendering, copy and review remarks",
+      "paths": [
+        "apps/editor/src/components/ChatPane.tsx",
+        "apps/editor/src/components/ChatMarkdown.tsx",
+        "apps/editor/src/components/Transcript.tsx",
+        "apps/editor/src/components/agent/**",
+        "apps/editor/src/store/agent.ts",
+        "apps/editor/src/turns.ts",
+        "apps/editor/src/turnsCore.ts",
+        "apps/editor/src/chatMarkdown.ts",
+        "apps/editor/src/styles/agent-dock.css"
+      ],
+      "suites": [
+        "conversation",
+        "chat_copy",
+        "chat_panel",
+        "run_feed",
+        "review"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/ai-settings",
+      "why": "AI settings cards, config precedence and the command lookup",
+      "paths": [
+        "apps/editor/src/components/AiSettings.tsx",
+        "apps/editor/src/theme.ts",
+        "apps/server/src/aiconfig.ts",
+        "apps/server/src/config.ts",
+        "apps/server/src/claudeBin.ts",
+        "apps/server/src/imagegen.ts",
+        "apps/server/src/routes/ai.ts",
+        "packages/core/src/aiConfig.ts",
+        "packages/core/src/claudeLocate.ts",
+        "packages/core/src/winCmd.ts"
+      ],
+      "suites": [
+        "ai_settings",
+        "image_gen",
+        "theme"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/review",
+      "why": "Review remarks: anchors, pins and the send action",
+      "paths": [
+        "apps/editor/src/components/panel/panes/ReviewPane.tsx",
+        "apps/editor/src/store/review.ts",
+        "apps/editor/src/review.ts",
+        "packages/core/src/review.ts",
+        "apps/editor/src/styles/review.css"
+      ],
+      "suites": [
+        "review",
+        "chat_panel"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/shell",
+      "why": "Top bar, project menu and the shared menus every kind draws",
+      "paths": [
+        "apps/editor/src/components/TopBar.tsx",
+        "apps/editor/src/components/ProjectMenu.tsx",
+        "apps/editor/src/components/Menu.tsx",
+        "apps/editor/src/components/ItemMenu.tsx",
+        "apps/editor/src/components/RowMenu.tsx",
+        "apps/editor/src/components/Segmented.tsx",
+        "apps/editor/src/components/InlineRename.tsx",
+        "apps/editor/src/components/Appearance.tsx",
+        "apps/editor/src/components/PreviewAs.tsx",
+        "apps/editor/src/components/SyncStatus.tsx",
+        "apps/editor/src/shortcutHelp.ts",
+        "apps/editor/src/shortcuts.ts",
+        "apps/editor/src/styles/topbar.css",
+        "apps/editor/src/styles/shell.css"
+      ],
+      "suites": [
+        "dialogs",
+        "theme",
+        "launcher",
+        "export_menu",
+        "i18n"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/dialogs",
+      "why": "The shared dialog: backdrop, Esc, focus and the keyboard",
+      "paths": [
+        "apps/editor/src/components/Dialog.tsx",
+        "apps/editor/src/components/ConfirmDialog.tsx",
+        "apps/editor/src/styles/dialogs.css"
+      ],
+      "suites": [
+        "dialogs",
+        "ai_settings"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/search",
+      "why": "Project-wide search and its jump targets",
+      "paths": [
+        "apps/editor/src/components/Search.tsx",
+        "apps/editor/src/search.ts",
+        "apps/editor/src/styles/search.css",
+        "packages/core/src/search.ts"
+      ],
+      "suites": [
+        "search",
+        "palette"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/palette",
+      "why": "The command registry and what each command enables",
+      "paths": [
+        "apps/editor/src/palette.ts",
+        "packages/core/src/palette.ts"
+      ],
+      "suites": [
+        "palette",
+        "search"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/side-columns",
+      "why": "Resizable side columns and fixed bands remember their size",
+      "paths": [
+        "apps/editor/src/components/SideResizer.tsx",
+        "apps/editor/src/components/BandResizer.tsx",
+        "apps/editor/src/sideWidth.ts",
+        "apps/editor/src/bandHeight.ts",
+        "apps/editor/src/styles/panel.css"
+      ],
+      "suites": [
+        "side_resize",
+        "chat_panel",
+        "files",
+        "layers"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/theme",
+      "why": "The editor's own look, theme tokens and UI language",
+      "paths": [
+        "apps/editor/src/theme.ts",
+        "apps/editor/src/styles/base.css",
+        "packages/i18n/**"
+      ],
+      "suites": [
+        "theme",
+        "i18n",
+        "theme_switch"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "canvas",
+      "why": "Canvas artboards, items, gestures, crop, notes and layer tree",
+      "paths": [
+        "apps/editor/src/components/canvas/**",
+        "apps/editor/src/styles/canvas.css",
+        "packages/core/src/canvas.ts",
+        "packages/core/src/canvasCheck.ts",
+        "packages/core/src/layers.ts",
+        "packages/core/src/prototype.ts",
+        "packages/core/src/textRetype.ts",
+        "packages/core/src/sizeAdapt.ts",
+        "packages/core/src/contentScale.ts",
+        "packages/core/src/boardSizes.ts",
+        "packages/core/src/style.ts",
+        "packages/core/src/parse.ts",
+        "packages/core/src/ops.ts",
+        "packages/core/src/rebase.ts",
+        "packages/core/src/tagEdit.ts",
+        "packages/core/src/copy.ts"
+      ],
+      "suites": [
+        "e2e",
+        "layers",
+        "multi_select",
+        "element_move",
+        "image_crop",
+        "canvas_scale",
+        "template_values",
+        "tweak_text",
+        "prototype",
+        "gif",
+        "files",
+        "expand",
+        "block_bar",
+        "delete"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "canvas/selection",
+      "why": "Selection, batch editing and group commands",
+      "paths": [
+        "apps/editor/src/selection.ts",
+        "apps/editor/src/selectionCommands.ts",
+        "apps/editor/src/components/panel/props/MultiProps.tsx"
+      ],
+      "suites": [
+        "multi_select",
+        "element_move"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/panels",
+      "why": "Right panel, layer tree, tabs and their empty states",
+      "paths": [
+        "apps/editor/src/components/panel/layers/**",
+        "apps/editor/src/components/panel/RightPanel.tsx",
+        "apps/editor/src/components/panel/LockNotice.tsx",
+        "apps/editor/src/components/panel/panes/**",
+        "apps/editor/src/layerFlags.ts"
+      ],
+      "suites": [
+        "layers",
+        "delete",
+        "files",
+        "expand",
+        "multi_select",
+        "review",
+        "side_resize"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/properties",
+      "why": "The inspector, its fields, template values and prototype links",
+      "paths": [
+        "apps/editor/src/components/panel/props/ElementProps.tsx",
+        "apps/editor/src/components/panel/props/OtherProps.tsx",
+        "apps/editor/src/components/panel/props/TemplateValues.tsx",
+        "apps/editor/src/components/panel/props/PrototypeLinkRow.tsx",
+        "apps/editor/src/components/panel/SizeRows.tsx",
+        "apps/editor/src/components/panel/fields.tsx",
+        "apps/editor/src/components/panel/theme/**"
+      ],
+      "suites": [
+        "template_values",
+        "tweak_text",
+        "expand",
+        "prototype",
+        "theme_switch",
+        "design_system_theme",
+        "canvas_scale"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "editor/expand",
+      "why": "Expand an element into editable fields",
+      "paths": [
+        "apps/editor/src/components/ContentForm.tsx",
+        "apps/editor/src/expand.ts",
+        "packages/core/src/expand.ts",
+        "apps/editor/src/styles/expand.css"
+      ],
+      "suites": [
+        "expand",
+        "tweak_text"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "slides",
+      "why": "Slide stage, strip, builds, notes and per-kind panels",
+      "paths": [
+        "apps/editor/src/components/slides/**",
+        "apps/editor/src/styles/slides.css",
+        "packages/core/src/deck.ts",
+        "packages/core/src/slides.ts",
+        "packages/core/src/slideArt.ts",
+        "packages/core/src/deckCheck.ts",
+        "packages/core/src/slidesMarkdown.ts"
+      ],
+      "suites": [
+        "slides",
+        "present",
+        "slide_layouts",
+        "slide_to_motion",
+        "prototype",
+        "delete",
+        "element_move",
+        "multi_select",
+        "theme_switch",
+        "design_system_theme",
+        "export_menu",
+        "pptx",
+        "pptx_edit",
+        "slides_look"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "slides/layouts",
+      "why": "Deck layouts: skeleton files, slots and the picker",
+      "paths": [
+        "apps/editor/src/components/slides/LayoutPicker.tsx",
+        "apps/editor/src/components/slides/layouts.ts",
+        "packages/core/src/slideLayouts.ts"
+      ],
+      "suites": [
+        "slide_layouts",
+        "slides"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "slides/present",
+      "why": "Present mode, the two-screen presenter and the presenter bus",
+      "paths": [
+        "apps/editor/src/components/slides/Present.tsx",
+        "apps/editor/src/components/slides/PresenterConsole.tsx",
+        "apps/editor/src/components/slides/presentState.ts",
+        "apps/editor/src/components/slides/presenterBus.ts"
+      ],
+      "suites": [
+        "present",
+        "slides"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "slides/pptx",
+      "why": "PowerPoint import and export modules",
+      "paths": [
+        "apps/editor/src/components/slides/PptxExportDialog.tsx",
+        "apps/editor/src/components/slides/pptxExport.ts",
+        "apps/editor/src/components/slides/pptxAppend.ts",
+        "packages/core/src/pptx.ts",
+        "packages/core/src/pptxChart.ts",
+        "packages/core/src/pptxTableStyles.data.ts",
+        "packages/core/src/pptxXml.ts",
+        "packages/export/src/pptx*.ts"
+      ],
+      "suites": [
+        "pptx",
+        "pptx_edit",
+        "export_menu"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "slides/to-motion",
+      "why": "Convert a deck into a motion piece",
+      "paths": [
+        "apps/editor/src/components/slides/ConvertToMotion.tsx",
+        "packages/core/src/deckToMotion.ts"
+      ],
+      "suites": [
+        "slide_to_motion",
+        "motion"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "motion",
+      "why": "Motion scenes, timeline, formats and video export",
+      "paths": [
+        "apps/editor/src/components/motion/**",
+        "apps/editor/src/styles/motion.css",
+        "packages/core/src/motion.ts",
+        "packages/core/src/motionFx.ts",
+        "packages/core/src/motionTime.ts",
+        "packages/sandbox/src/motion*.ts",
+        "packages/sandbox/src/sceneAnim.ts"
+      ],
+      "suites": [
+        "motion",
+        "export",
+        "export_menu",
+        "gif",
+        "slide_to_motion",
+        "copy_png"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "docs",
+      "why": "Doc tabs, Markdown editing, comments, themes and the WeChat article",
+      "paths": [
+        "apps/editor/src/components/docs/**",
+        "apps/editor/src/styles/docs.css",
+        "apps/editor/src/parseDoc.ts",
+        "packages/core/src/docs.ts",
+        "packages/core/src/doc*.ts",
+        "packages/core/src/wechatHtml.ts",
+        "packages/core/src/docMarkdown.ts",
+        "packages/core/src/wechat*.ts"
+      ],
+      "suites": [
+        "docs",
+        "doc_theme",
+        "wechat",
+        "block_bar",
+        "export",
+        "export_image",
+        "copy_png",
+        "versions"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "dashboard",
+      "why": "Dashboard sources, code panel and drawn checks",
+      "paths": [
+        "apps/editor/src/components/dash/**",
+        "apps/editor/src/styles/dashboard.css",
+        "apps/server/src/routes/dashboards.ts",
+        "packages/core/src/dash.ts",
+        "packages/core/src/dashBundle.ts",
+        "packages/core/src/drawnCheck.ts",
+        "packages/core/src/layoutProbe.ts",
+        "packages/sandbox/src/dash.ts"
+      ],
+      "suites": [
+        "dash",
+        "check_snapshots",
+        "export",
+        "export_image"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "design-system",
+      "why": "Design-system views, tokens, looks and theme application",
+      "paths": [
+        "apps/editor/src/components/ds/**",
+        "apps/editor/src/styles/design-system.css",
+        "apps/server/src/routes/designSystems.ts",
+        "packages/core/src/designSystem.ts",
+        "packages/core/src/looks*.ts",
+        "packages/core/src/dsGuide.ts",
+        "packages/core/src/docRoles.ts",
+        "packages/core/src/theme.ts"
+      ],
+      "suites": [
+        "ds",
+        "design_system_theme",
+        "theme_switch",
+        "doc_theme",
+        "ds_ask",
+        "theme"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "launcher",
+      "why": "Launcher cards, the New dialog, templates and the trash",
+      "paths": [
+        "apps/editor/src/components/launcher/**",
+        "apps/editor/src/styles/launcher.css",
+        "apps/editor/src/styles/launcher-new.css",
+        "apps/editor/src/styles/templates.css",
+        "apps/editor/src/newProject.ts",
+        "apps/editor/src/projectName.ts",
+        "packages/core/src/launcher.ts",
+        "packages/core/src/templates.ts",
+        "packages/core/src/newWizard.ts"
+      ],
+      "suites": [
+        "launcher",
+        "templates",
+        "folders",
+        "nested",
+        "delete"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "project/archive",
+      "why": "Whole-project zip out and in, and the Claude Design package",
+      "paths": [
+        "apps/editor/src/projectArchive.ts",
+        "apps/editor/src/components/ProjectImportResult.tsx",
+        "apps/server/src/archive.ts",
+        "packages/core/src/projectArchive.ts",
+        "packages/core/src/claudeDesign.ts"
+      ],
+      "suites": [
+        "archive",
+        "claude_design",
+        "launcher"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "project/folders",
+      "why": "Linked projects, folder groups and sub-projects",
+      "paths": [
+        "apps/server/src/store/refs.ts",
+        "apps/server/src/paths.ts",
+        "apps/server/src/running.ts",
+        "apps/editor/src/components/launcher/FolderPicker.tsx",
+        "apps/editor/src/components/launcher/kinds.tsx"
+      ],
+      "suites": [
+        "folders",
+        "folder_groups",
+        "nested",
+        "launcher"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "project/versions",
+      "why": "Version history, stages and committing the project folder",
+      "paths": [
+        "apps/editor/src/components/VersionHistory.tsx",
+        "apps/editor/src/stageRestore.ts",
+        "apps/server/src/versions.ts",
+        "apps/server/src/history.ts",
+        "apps/server/src/git.ts",
+        "apps/server/src/routes/versions.ts",
+        "apps/server/src/routes/git.ts",
+        "packages/core/src/versions.ts"
+      ],
+      "suites": [
+        "versions",
+        "git"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "import",
+      "why": "HTML / SVG / PPTX / Markdown / table import into a project",
+      "paths": [
+        "packages/import/**",
+        "apps/editor/src/components/ImportDialog.tsx",
+        "apps/editor/src/components/ImportHere.tsx",
+        "apps/editor/src/importer.ts",
+        "apps/editor/src/styles/import.css"
+      ],
+      "suites": [
+        "import_board",
+        "import_here",
+        "archive",
+        "claude_design"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "export",
+      "why": "The shared Import / Export menu and every export format",
+      "paths": [
+        "apps/editor/src/components/FileMenu.tsx",
+        "apps/editor/src/components/exportTypes.ts",
+        "apps/editor/src/exportReport.ts",
+        "apps/editor/src/imageExport.ts",
+        "apps/editor/src/headless.ts",
+        "apps/editor/src/headlessSink.ts",
+        "packages/export/**",
+        "apps/server/src/routes/export.ts",
+        "apps/server/src/routes/pptxSlides.ts",
+        "apps/server/src/pageExport.ts",
+        "apps/server/src/pdf.ts"
+      ],
+      "suites": [
+        "export",
+        "export_menu",
+        "export_image",
+        "copy_png",
+        "pptx",
+        "pptx_edit",
+        "check_snapshots"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "linked-page",
+      "why": "A page from another project: live embeds and their frozen posters",
+      "paths": [
+        "apps/editor/src/components/PagePicker.tsx",
+        "apps/editor/src/components/panel/panes/LinkedPanel.tsx",
+        "apps/editor/src/linkedPages.ts",
+        "apps/server/src/linkedPage.ts",
+        "apps/server/src/linkedCopy.ts",
+        "apps/server/src/routes/linkPage.ts",
+        "packages/core/src/linkedPage.ts",
+        "packages/core/src/boardEmbed.ts"
+      ],
+      "suites": [
+        "linked_page",
+        "cross_kind_pages",
+        "import_here"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "cross-kind",
+      "why": "Sending or pasting a page into another kind, and moving elements across boards",
+      "paths": [
+        "apps/editor/src/components/SendTo.tsx",
+        "apps/editor/src/pageClipboard.ts",
+        "apps/editor/src/clipboard.ts",
+        "apps/editor/src/canvasMove.ts",
+        "packages/core/src/crossKind.ts",
+        "packages/core/src/elementMove.ts"
+      ],
+      "suites": [
+        "cross_kind_pages",
+        "element_move",
+        "multi_select"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "core/files",
+      "why": "File events, the Files pane and external edits",
+      "paths": [
+        "apps/editor/src/components/canvas/FilesPane.tsx",
+        "apps/editor/src/fileEvents.ts",
+        "apps/server/src/store/files.ts",
+        "apps/server/src/store/write.ts"
+      ],
+      "suites": [
+        "files",
+        "external_edit",
+        "pointer"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "core/pointer",
+      "why": "Live edit pointers and where a write changed the file",
+      "paths": [
+        "apps/editor/src/pointers.ts",
+        "packages/core/src/pointer.ts"
+      ],
+      "suites": [
+        "pointer",
+        "external_edit"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "core/ai",
+      "why": "Model settings, follow-ups, conversation and delegation plumbing",
+      "paths": [
+        "packages/core/src/followUp.ts",
+        "packages/core/src/conversation.ts",
+        "packages/core/src/transcript.ts",
+        "packages/core/src/stream.ts",
+        "packages/core/src/protocol.ts",
+        "packages/core/src/embed.ts"
+      ],
+      "suites": [
+        "follow_up",
+        "conversation",
+        "run_feed",
+        "chat_panel",
+        "ai_settings",
+        "embed"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "core/gif",
+      "why": "GIF parsing and frame selection in a scene",
+      "paths": [
+        "packages/core/src/gif.ts",
+        "packages/sandbox/src/gifSync.ts"
+      ],
+      "suites": [
+        "gif",
+        "motion",
+        "slides"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "sandbox",
+      "why": "The artboard, dashboard and motion runtimes",
+      "paths": [
+        "packages/sandbox/**"
+      ],
+      "suites": [
+        "e2e",
+        "slides",
+        "dash",
+        "motion",
+        "present",
+        "run_feed",
+        "export"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "server/core",
+      "why": "The server's project state, routes and shared plumbing reach every kind",
+      "paths": [
+        "apps/server/src/app.ts",
+        "apps/server/src/serve.ts",
+        "apps/server/src/index.ts",
+        "apps/server/src/hub.ts",
+        "apps/server/src/store.ts",
+        "apps/server/src/store/**",
+        "apps/server/src/routes/shared.ts",
+        "apps/server/src/routes/assets.ts",
+        "apps/server/src/routes/ai.ts",
+        "apps/server/src/i18n.ts"
+      ],
+      "suites": [
+        "e2e",
+        "slides",
+        "docs",
+        "dash",
+        "ds",
+        "motion",
+        "files",
+        "external_edit",
+        "pointer",
+        "ai_settings"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "server/delegate",
+      "why": "A Claude Code run: streaming, interjections, follow-ups and run feedback",
+      "paths": [
+        "apps/server/src/delegate.ts",
+        "apps/server/src/transcript.ts",
+        "apps/server/src/routes/delegate.ts",
+        "apps/server/src/routes/runs.ts",
+        "apps/server/src/imagegen.ts"
+      ],
+      "suites": [
+        "conversation",
+        "chat_interject",
+        "run_feed",
+        "follow_up",
+        "agent_project",
+        "ds_ask",
+        "review",
+        "chat_panel",
+        "chat_copy",
+        "image_gen"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "server/render",
+      "why": "Chrome rendering, snapshots, PDF and page exports",
+      "paths": [
+        "apps/server/src/render.ts",
+        "apps/server/src/chrome.ts",
+        "apps/server/src/layout.ts"
+      ],
+      "suites": [
+        "check_snapshots",
+        "export",
+        "export_image",
+        "copy_png",
+        "present",
+        "pptx"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "embed",
+      "why": "The host contract and the bundle a host starts",
+      "paths": [
+        "apps/editor/src/host.ts",
+        "apps/server/src/serve.ts",
+        "scripts/bundle.mjs"
+      ],
+      "suites": [
+        "embed",
+        "run_feed"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "samples",
+      "why": "The sample projects the baseline and launcher draw",
+      "paths": [
+        "projects/**"
+      ],
+      "suites": [
+        "launcher",
+        "e2e",
+        "slides",
+        "docs",
+        "dash",
+        "ds",
+        "motion"
+      ],
+      "baseline": true
+    },
+    {
+      "area": "docs",
+      "why": "Documentation and design notes change no runtime behaviour",
+      "paths": [
+        "docs/**",
+        ".design/**",
+        "CLAUDE.md",
+        "README.md",
+        "README.zh-CN.md",
+        "site/**",
+        "evals/**"
+      ],
+      "suites": [],
+      "baseline": false
+    },
+    {
+      "area": "config",
+      "why": "Root build, type and dependency configuration; the core checks cover it",
+      "paths": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "tsconfig.base.json",
+        "knip.json",
+        ".dependency-cruiser.cjs",
+        ".github/**",
+        "scripts/**"
+      ],
+      "suites": [],
+      "baseline": false
+    }
+  ],
+  "nightlyOnly": {
+    "baseline": "Screenshots compare only on a clean nightly checkout; a PR cannot have a matching baseline before merge.",
+    "delegate": "Calls the real claude CLI; only `pnpm e2e --real`.",
+    "perf": "The large-project benchmark has its own fixtures and servers; it is not a per-PR check."
+  }
+}
