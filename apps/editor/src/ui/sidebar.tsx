@@ -64,9 +64,9 @@ export function SidebarHeader({ title, hint, actions, className }: { title: Reac
 }
 
 /** A group of rows under a small muted heading. */
-export function SidebarSection({ title, children, className, action, ariaLabel }: { title?: ReactNode; children: ReactNode; className?: string; action?: ReactNode; ariaLabel?: string }) {
+export function SidebarSection({ title, children, className, action, ariaLabel, sx }: { title?: ReactNode; children?: ReactNode; className?: string; action?: ReactNode; ariaLabel?: string; sx?: SxProps<Theme> }) {
   return (
-    <Box component="section" className={className} aria-label={ariaLabel} sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, minWidth: 0 }}>
+    <Box component="section" className={className} aria-label={ariaLabel} sx={[{ display: 'flex', flexDirection: 'column', gap: 0.25, minWidth: 0 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
       {(title !== undefined || action !== undefined) && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pt: 1.5, pb: 0.5, minWidth: 0 }}>
           {title !== undefined && (
