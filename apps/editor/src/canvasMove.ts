@@ -1,6 +1,6 @@
-import { applyHumanOps, insertElements, movedElementHtml, moveElementsAcross, parseDc, rootElement, type ElementPlacement, type HumanOp, type Where } from '@dc/core';
+import { applyHumanOps, insertElements, movedElementHtml, moveElementsAcross, noteElementHtml, parseDc, rootElement, type ElementPlacement, type HumanOp, type Where } from '@dc/core';
 import { canvasOf, display, toast, useStore } from './store';
-import { enqueueResult, inertDocument, newUndoGroup } from './editEngine';
+import { editCanvas, enqueueResult, inertDocument, newUndoGroup } from './editEngine';
 import { measureRoot } from './components/canvas/frameBridge';
 
 /**
@@ -96,6 +96,37 @@ export async function landOnBoard(from: string, tid: number, to: string, page: {
   if (!place || target === null) return;
   const r = commitAcross({ from, to, tids: [tid], target, where: 'last', placement: place.placement, relativeRoot: place.relativeRoot, cut: !copy });
   if (r?.tids.length) useStore.setState({ selection: { kind: 'el', file: to, tid: r.tids[0] }, editingNote: null });
+}
+
+/**
+ * A canvas-level item (a note, title, shape, line, arrow, pen or picture) dropped on an artboard:
+ * the item becomes markup in the target file at the page spot it was dropped on, and `canvas.json`
+ * loses it (Alt keeps it). Both writes share one undo group; the item is selected in its new artboard.
+ */
+export async function landNoteOnBoard(id: string, to: string, page: { x: number; y: number }, copy: boolean): Promise<boolean> {
+  const s = useStore.getState();
+  const note = canvasOf(s).notes[id];
+  if (!note) return false;
+  const place = await placementIn(to, page.x, page.y);
+  const target = rootTidOf(to);
+  const to0 = display(useStore.getState(), to);
+  if (!place || target === null || to0 === undefined) return false;
+  const document = inertDocument();
+  const html = noteElementHtml(note, place.placement, { mark: `note-${id}`, id });
+  let next: { source: string; tids: number[] };
+  try {
+    next = insertElements(to0, target, 'last', html, document, place.relativeRoot);
+  } catch (e) {
+    toast((e as Error).message, 'error');
+    return false;
+  }
+  if (!next.tids.length) return false;
+  const group = newUndoGroup();
+  const summary = `moved note → ${to}`;
+  enqueueResult(to, to0, next.source, (src) => insertElements(src, target, 'last', html, document, place.relativeRoot).source, { actor: 'human', summary, group });
+  if (!copy) editCanvas((c) => void delete c.notes[id], summary, true, group);
+  useStore.setState({ selection: { kind: 'el', file: to, tid: next.tids[0] }, editingNote: null });
+  return true;
 }
 
 /** The context menu / keyboard move: the same page position, for an element whose box the runtime measured. */
