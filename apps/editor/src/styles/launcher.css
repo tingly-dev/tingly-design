@@ -1312,8 +1312,11 @@
 
 
 @media (max-width: 760px) {
+  /* `.lnogroup` names the same row, so it has to be named here too or its wider grid wins */
   .lrow,
-  .lrowhead {
+  .lrowhead,
+  .lnogroup .lrow,
+  .lnogroup .lrowhead {
     grid-template-columns: minmax(0, 1fr) 124px 44px;
   }
   .lrow .c-path,
@@ -1322,6 +1325,23 @@
   .lrowhead .c-group,
   .lrow .c-size,
   .lrowhead .c-size {
+    display: none;
+  }
+}
+
+
+@media (max-width: 480px) {
+  .lrow,
+  .lrowhead,
+  .lnogroup .lrow,
+  .lnogroup .lrowhead {
+    grid-template-columns: minmax(0, 1fr) 108px 36px;
+  }
+  /* "20 minutes ago" has to fit the column whole, and the pill would squeeze the name to nothing */
+  .lrow .c-when {
+    font-size: 12px;
+  }
+  .lrow .recent {
     display: none;
   }
 }
