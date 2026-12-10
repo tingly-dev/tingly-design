@@ -202,21 +202,6 @@
 }
 
 
-.sec h3 {
-  margin: 0 0 2px;
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-
-.sec h3 .add {
-  margin-left: auto;
-}
-
-
 .r {
   display: grid;
   grid-template-columns: 76px 1fr;

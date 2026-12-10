@@ -12,6 +12,7 @@ import { frames } from '../../canvas/frameBridge';
 import { PauseFilled, PlayFilled } from '../../icons';
 import { ColorField, Field, Row, Select, px, toLength } from '../fields';
 import { Segmented } from '../../Segmented';
+import { SidebarSection } from '../../../ui/sidebar';
 
 // ---------------------------------------------------------------- artboard
 
@@ -29,8 +30,7 @@ export function BoardProps({ file, entry }: { file: string; entry: BoardEntry })
   };
   return (
     <>
-      <div className="sec">
-        <h3>{t('panel.board.title')}</h3>
+      <SidebarSection dense className="sec" title={t('panel.board.title')}>
         <Row label={t('panel.field.name')}>
           <Field value={entry.title ?? ''} placeholder={file} numeric={false} onCommit={(v) => updateBoard(file, { title: v.trim() || undefined }, 'renamed')} label={t('panel.board.nameLabel')} />
         </Row>
@@ -55,7 +55,7 @@ export function BoardProps({ file, entry }: { file: string; entry: BoardEntry })
           <input type="checkbox" checked={entry.expand === 'fill'} onChange={(e) => updateBoard(file, { expand: e.currentTarget.checked ? 'fill' : undefined }, 'expand')} />
           {t('panel.board.fill')}
         </label>
-      </div>
+      </SidebarSection>
       <div className="sec">
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn" onClick={() => duplicateBoard(file)}>
@@ -67,10 +67,9 @@ export function BoardProps({ file, entry }: { file: string; entry: BoardEntry })
         </div>
         <span className="hint">{t('panel.board.file', { file })}</span>
       </div>
-      <div className="sec">
-        <h3>{t('crossKind.menu')}</h3>
+      <SidebarSection dense className="sec" title={t('crossKind.menu')}>
         <SendToButtons page={file} />
-      </div>
+      </SidebarSection>
     </>
   );
 }
@@ -239,8 +238,7 @@ export function ItemProps({ id, note }: { id: string; note: NoteEntry }) {
   return (
     <>
       {isText && (
-        <div className="sec">
-          <h3>{note.kind === 'title1' ? t('panel.item.title') : t('panel.item.note')}</h3>
+        <SidebarSection dense className="sec" title={note.kind === 'title1' ? t('panel.item.title') : t('panel.item.note')}>
           <Row label={t('panel.field.fontSize')}>
             <Segmented
               value={(Object.entries(NOTE_SIZES).find(([, s]) => s === sizeOf(note))?.[0] ?? '') as 's'}
@@ -278,11 +276,10 @@ export function ItemProps({ id, note }: { id: string; note: NoteEntry }) {
               </Row>
             </>
           )}
-        </div>
+        </SidebarSection>
       )}
       {!isText && (
-        <div className="sec">
-          <h3>{line ? t('panel.item.lineSection') : t('panel.item.shapeSection')}</h3>
+        <SidebarSection dense className="sec" title={line ? t('panel.item.lineSection') : t('panel.item.shapeSection')}>
           <Row label={t('panel.field.position')}>
             <Field value={String(note.x)} onCommit={(v) => num(v) !== undefined && up({ x: num(v) }, 'moved')} label="X" pre="X" />
             <Field value={String(note.y)} onCommit={(v) => num(v) !== undefined && up({ y: num(v) }, 'moved')} label="Y" pre="Y" />
@@ -395,7 +392,7 @@ export function ItemProps({ id, note }: { id: string; note: NoteEntry }) {
               <Field value={note.rotate ? String(note.rotate) : ''} placeholder="0" onCommit={(v) => up({ rotate: num(v) || undefined }, 'rotated')} label={t('panel.field.rotationLabel')} unit="°" />
             </Row>
           )}
-        </div>
+        </SidebarSection>
       )}
     </>
   );
