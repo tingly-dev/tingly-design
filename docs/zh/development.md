@@ -126,7 +126,8 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/follow_up.py` | 手动改了设置之后的提议：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；幻灯片尺寸小改不出提议，改成形状差很多时请求栏上方出现“重新排版”提议且不自动运行，“改写请求”把准备好的请求放进输入框，“忽略”收起，改回原样不出提议，装入设计系统会提议换成这套风格，接受则把它连同改了什么、项目设置一起交给 Claude Code（15 项）|
 | `python3 e2e/chat_interject.py` | 往正在运行的 Claude Code 一轮里插消息，以及回答按 x-markdown 读：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；运行中发的消息先显示“已插入”再变“已读到”，替身脚本记录它在本轮结束前收到、最终回答同时回应两条，刷新后记录还在；停止时未读的标“未送达”并放回输入框、不自动开新一轮；不接受流式输入的 claude 把它排队、由同一会话的下一轮收到；回答按 x-markdown 画（表格、代码 + 复制、安全链接和图片、脚本不执行），流式回答原地出现一次；100 轮的记录打开够快（24 项）|
 | `python3 e2e/review.py` | 批阅：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；打开批阅面板后什么都不选中，点页面留下一条带针脚的编号批注（画布、一页幻灯片、一个动效场景），再点回到它，批阅不往项目里写东西，批注刷新后还在、按钮上显示条数，删掉的批注用撤销放回，一个请求带上所有写了字的批注（原话、元素源码、怎么看这些话），没写字的留下，关掉面板属性面板和选中回来（32 项）|
-| `python3 e2e/slides_look.py` | 打开的 deck 看 Claude Code 画出来的样子：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；没有运行时手改不写报告；一次运行写一页留着占位、拆了单词、内容只占上半页的幻灯片，在它等待时读到写好的 `.runs.json`（每一页显示的幻灯片、改过那页的版面警告、deck 下的占位）和 `renders/look/` 里那页的图（9 项检查） |
+| `python3 e2e/slides_look.py` | 打开的 deck 看 Claude Code 画出来的样子：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；没有运行时手改不写报告；一次运行写一页留着占位、拆了单词、内容只占上半页的幻灯片，在它等待时读到写好的 `.runs.json`（每一页显示的幻灯片、改过那页的版面警告、deck 下的占位）和 `renders/look/` 里那页的图，运行卡显示这次运行已检查（10 项检查） |
+| `python3 e2e/canvas_look.py` | 打开的 canvas 看 Claude Code 画出来的样子：没有运行时手改不写报告；一次运行写一块中间留了一大片空白的画板，在它等待时读到写好的 `.runs.json`（canvas 报告、这块画板的 `gap` 警告）和 `renders/look/` 里的图，运行卡显示这次运行已检查（7 项检查） |
 | `python3 e2e/prototype.py` | 原型连线：属性面板的“链接到”把 `data-goto` 写到另一页幻灯片 / 画板或外部网址，编辑态的链条标记，放映时点热点跳转、点空白仍翻页，Backspace 和“返回”回到来源，`javascript:` 网址被拒，目标被删后显示断链并可改选，Tab + Enter 触发，单文件 HTML 保留链接，画布画板跳转，以及 50 个热点时的点击延迟（24 项）|
 | `python3 e2e/delegate.py` | 真的调用本机 `claude` CLI |
 
