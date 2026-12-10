@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ATTACH_ACCEPT } from '@dc/core';
 import type { Attached } from '../attachments';
+import { IconButton } from './ui/IconButton';
 import { Clip, Close, FilePdf, FileText } from './icons';
 
 function size(n: number): string {
@@ -18,9 +19,9 @@ export function AttachTray({ items, onRemove }: { items: Attached[]; onRemove: (
         <li key={a.key} className={`attach-chip ${a.kind}`} title={`${a.name} · ${size(a.size)}`}>
           {a.preview ? <img src={a.preview} alt="" /> : <span className="ico">{a.kind === 'pdf' ? <FilePdf /> : <FileText />}</span>}
           <span className="name">{a.name}</span>
-          <button className="ib x" aria-label={t('prompt.attach.remove', { name: a.name })} onClick={() => onRemove(a.key)}>
+          <IconButton className="x" label={t('prompt.attach.remove', { name: a.name })} title={null} onClick={() => onRemove(a.key)}>
             <Close />
-          </button>
+          </IconButton>
         </li>
       ))}
     </ul>
@@ -33,9 +34,9 @@ export function AttachButton({ onFiles, disabled }: { onFiles: (files: File[]) =
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button className="ib attach" title={t('prompt.attach.buttonHint')} aria-label={t('prompt.attach.button')} disabled={disabled} onClick={() => input.current?.click()}>
+      <IconButton className="attach" label={t('prompt.attach.button')} title={t('prompt.attach.buttonHint')} disabled={disabled} onClick={() => input.current?.click()}>
         <Clip />
-      </button>
+      </IconButton>
       <input
         ref={input}
         type="file"

@@ -5,6 +5,8 @@ import { setBarCollapsed, useStore } from '../store';
 import { useTurns } from '../turns';
 import { useChat } from './ChatPane';
 import { TurnBody } from './Transcript';
+import { IconButton } from './ui/IconButton';
+import { Chip, StaticChip } from './ui/Chip';
 import { Chevron, Done, Failed, History as HistoryIcon, Reuse, Sparkle, Spinner } from './icons';
 
 /** Ctrl/⌘ J puts the cursor in the request box, opening the folded bar on the way; a click on the work lets go of the box, which folds the run card of the floating bar. */
@@ -59,19 +61,19 @@ export function BarTools() {
   if (inPane) return null;
   return (
     <span className="bar-tools">
-      <button
-        className={`ib sm${open ? ' on' : ''}`}
+      <IconButton
+        size="sm"
+        className={open ? 'on' : undefined}
         aria-pressed={open}
-        aria-label={t('prompt.history.title')}
-        title={t('prompt.history.title')}
+        label={t('prompt.history.title')}
         disabled={!count}
         onClick={() => useStore.setState({ historyOpen: !open })}
       >
         <HistoryIcon />
-      </button>
-      <button className="ib sm" aria-label={t('prompt.bar.fold')} title={t('prompt.bar.fold')} onClick={() => setBarCollapsed(true)}>
+      </IconButton>
+      <IconButton size="sm" label={t('prompt.bar.fold')} onClick={() => setBarCollapsed(true)}>
         <Chevron />
-      </button>
+      </IconButton>
     </span>
   );
 }
@@ -129,21 +131,19 @@ export function ContextChip({ target }: { target: 'ai' | 'claude' }) {
   const fresh = useStore((s) => s.freshNext);
   if (target === 'ai')
     return (
-      <span className="ctx-chip" title={t('prompt.context.fastHint')}>
-        {t('prompt.context.fast')}
-      </span>
+      <StaticChip title={t('prompt.context.fastHint')}>{t('prompt.context.fast')}</StaticChip>
     );
-  if (!last) return <span className="ctx-chip" title={t('prompt.context.newOnly')}>{t('prompt.chat.newConversation')}</span>;
+  if (!last) return <StaticChip title={t('prompt.context.newOnly')}>{t('prompt.chat.newConversation')}</StaticChip>;
   const continues = !fresh;
   return (
-    <button
-      className={`ctx-chip action${continues ? ' continues' : ''}`}
+    <Chip
+      tone={continues ? 'continues' : undefined}
       aria-pressed={continues}
       title={continues ? t('prompt.context.continuesHint') : t('prompt.context.newHint')}
       onClick={() => useStore.setState({ freshNext: continues })}
     >
       {continues ? t('prompt.context.continues', { prompt: last.prompt.replace(/\s+/g, ' ').slice(0, 24) }) : t('prompt.chat.newConversation')}
-    </button>
+    </Chip>
   );
 }
 
@@ -160,9 +160,9 @@ export function HistoryList({ onReuse, onOpen }: { onReuse?: (prompt: string) =>
     <section className="run-history" aria-label={t('prompt.history.title')}>
       <header>
         <b>{t('prompt.history.title')}</b>
-        <button className="ib sm" aria-label={t('prompt.history.close')} onClick={() => useStore.setState({ historyOpen: false })}>
+        <IconButton size="sm" label={t('prompt.history.close')} title={null} onClick={() => useStore.setState({ historyOpen: false })}>
           <Chevron />
-        </button>
+        </IconButton>
       </header>
       {list.length === 0 ? (
         <p className="hint">{t('prompt.history.empty')}</p>
@@ -197,9 +197,9 @@ function HistoryRow({ r, latest, onReuse, onOpen }: { r: Turn; latest: boolean; 
         {open && <TurnBody turn={r} latest={latest} onOpen={onOpen} onReuse={onReuse} />}
       </span>
       {onReuse && !open && (
-        <button className="ib sm" aria-label={t('prompt.history.reuse')} title={t('prompt.history.reuse')} onClick={() => onReuse(r.prompt)}>
+        <IconButton size="sm" label={t('prompt.history.reuse')} onClick={() => onReuse(r.prompt)}>
           <Reuse />
-        </button>
+        </IconButton>
       )}
     </li>
   );

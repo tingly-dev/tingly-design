@@ -4,6 +4,7 @@ import type { ProjectCard } from '@dc/core';
 import { api, type FolderGroup, type Reference } from '../api';
 import { toast, useStore } from '../store';
 import { Dialog } from './Dialog';
+import { Chip } from './ui/Chip';
 import { FolderOpen } from './icons';
 import { KindIcon } from './launcher/kinds';
 
@@ -118,9 +119,9 @@ export function ReferencesChip() {
   if (!project) return null;
   return (
     <>
-      <button className={`ctx-chip action refchip${count ? ' on' : ''}`} title={t('launcher.refs.title')} onClick={() => setOpen(true)}>
+      <Chip className="refchip" on={!!count} title={t('launcher.refs.title')} onClick={() => setOpen(true)}>
         <FolderOpen size={12} /> {count ? t('launcher.refs.chipCount', { count }) : t('launcher.refs.chip')}
-      </button>
+      </Chip>
       {open && <ReferencesDialog project={project} onClose={() => setOpen(false)} onCount={setCount} />}
     </>
   );
