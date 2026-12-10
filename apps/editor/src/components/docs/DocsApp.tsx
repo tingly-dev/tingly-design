@@ -1,9 +1,11 @@
+import { Box } from '@mui/material';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
 import { RowMenu } from '../RowMenu';
 import { InlineRename } from '../InlineRename';
 import { SideResizer } from '../SideResizer';
 import { KindChat, KindJournal } from '../KindOverlays';
+import { SidebarHeader, SidebarRow, SidebarSection } from '../../ui/sidebar';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import {
   IconArrowBackUp,
@@ -165,12 +167,17 @@ function Outline({ tab }: { tab: string }) {
   };
   return (
     <nav className="outline" aria-label={t('docs.outline.label')}>
-      <h3>{t('docs.outline.label')}</h3>
-      {heads.map((h, i) => (
-        <button key={i} style={{ paddingLeft: 8 + (h.level - 1) * 12 }} onClick={() => go(i)}>
-          {h.text || t('docs.outline.untitled')}
-        </button>
-      ))}
+      <SidebarSection title={t('docs.outline.label')}>
+        {heads.map((h, i) => (
+          <SidebarRow
+            key={i}
+            onClick={() => go(i)}
+            sx={{ display: 'block', pl: 2 + (h.level - 1) * 3, pr: 1.5, fontSize: 12.5, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', '&:hover': { color: 'text.primary' } }}
+          >
+            {h.text || t('docs.outline.untitled')}
+          </SidebarRow>
+        ))}
+      </SidebarSection>
     </nav>
   );
 }
@@ -430,18 +437,22 @@ export function DocsApp() {
       <WechatPreview />
       <aside className="doctabs" aria-label={t('docs.app.tabs')}>
         <SideResizer id="doctabs" edge="end" name={t('docs.app.tabs')} />
-        <h3>{t('docs.app.tabs')}</h3>
-        <ul>
-          {order.map((x) => {
-            const siblings = order.filter((y) => (y.parent ?? null) === (x.parent ?? null));
-            return <TabRow key={x.id} id={x.id} title={x.title} sub={!!x.parent} current={x.id === tab} first={siblings[0] === x} last={siblings.at(-1) === x} />;
-          })}
-        </ul>
-        <button className="btn ghost addtab" onClick={() => addTab(t('docs.tab.newTitle'))}>
-          {t('docs.app.addTab')}
-        </button>
-        <RestoreDeleted />
-        {tab && <Outline tab={tab} />}
+        <SidebarHeader title={t('docs.app.tabs')} />
+        <Box sx={{ px: 2, pt: 1.5, pb: 2 }}>
+          <SidebarSection>
+            <ul>
+              {order.map((x) => {
+                const siblings = order.filter((y) => (y.parent ?? null) === (x.parent ?? null));
+                return <TabRow key={x.id} id={x.id} title={x.title} sub={!!x.parent} current={x.id === tab} first={siblings[0] === x} last={siblings.at(-1) === x} />;
+              })}
+            </ul>
+          </SidebarSection>
+          <button className="btn ghost addtab" onClick={() => addTab(t('docs.tab.newTitle'))}>
+            {t('docs.app.addTab')}
+          </button>
+          <RestoreDeleted />
+          {tab && <Outline tab={tab} />}
+        </Box>
       </aside>
       <main className="docmain">
         <Toolbar />
