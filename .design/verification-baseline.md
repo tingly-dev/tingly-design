@@ -1,6 +1,6 @@
 # 验证基准：把一次改动接到它必须跑的检查上
 
-状态：阶段 1 已实施（`e2e/impact.json`、`pnpm verify`、`pnpm test` 的 map 校验）；阶段 2（PR/CI 接线，等本地 CI 骨架 `script/check`）和阶段 3（只读 `baseline-debt`）后续。截图基线仍不自动录制。
+状态：阶段 1 与阶段 3 已实施（`e2e/impact.json`、`pnpm verify`、`pnpm test` 的 map 校验、只读 `baseline-debt`）；阶段 2（PR/CI 接线）等本地 CI 骨架 `script/check` 落地后复用同一入口。截图基线仍不自动录制。
 
 ## 1. 问题
 
@@ -233,9 +233,10 @@
 - PR 作业跑 `smoke ∪ impact`，把“跑了哪些、为什么、是否超预算”写进作业摘要；超预算只警告，不阻塞。等 `script/check` 的骨架落地后只改 verify 接入的那一段 workflow。
 - PR 模板的 `## Verification` 段；可选地由 CI 发一条摘要评论（需要 `pull-requests: write`，是权限变更，单独决定）。
 
-### 阶段 3（baseline-debt）
+### 阶段 3（baseline-debt，已实施）
 
-- `pnpm verify baseline-debt`：从 `e2e-baselines` 最新提交的说明里取录制来源，列出之后触及 `baseline: true` 路径的提交，按区域汇总；只读，不录制。
+- `pnpm verify baseline-debt`：从 `e2e-baselines` 最新提交的说明里取录制来源（`from <sha>`），列出之后触及 `baseline: true` 路径的提交，按区域汇总；取不到来源时按录制日期过滤；只读，不录制。`--json` 给出机器可读的提交、区域和文件。
+- `baselineDebt` 与 impact map 共用同一套规则，所以新增区域的 `baseline` 标记会自动进入债务清单。
 - #680/#683 的配置契约测试；#625/#629 的 e2e helper AST 检查，作为独立的小改动。
 
 ### 阶段 4（可选）

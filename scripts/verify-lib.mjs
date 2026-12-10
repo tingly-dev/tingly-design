@@ -181,7 +181,7 @@ export function formatPlan(plan, { markdown = false } = {}) {
       }
     }
     if (plan.fallbackFiles.length) lines.push('', `**Fallback (no rule):** ${plan.fallbackFiles.map((f) => `\`${f}\``).join(', ')} — runs the full smoke subset; add a rule or explain in the PR.`);
-    if (plan.baseline.affected) lines.push('', `**Baseline:** affected by ${plan.baseline.files.length} file(s); recording stays manual (see .design/verification-baseline.md).`);
+    if (plan.baseline.affected) lines.push('', `**Baseline:** affected by ${plan.baseline.files.length} file(s); recording stays manual (\`pnpm verify baseline-debt\`).`);
     return lines.join('\n');
   }
   const lines = [`verify: ${plan.kind}`, `  suites (${plan.suites.length}): ${suites}`, `  impact additions: ${impact}`, `  budget: ${budget}`];
@@ -189,6 +189,66 @@ export function formatPlan(plan, { markdown = false } = {}) {
     lines.push(`  ${file.fallback ? 'FALLBACK' : file.rules.join(', ') || 'suite'}  ${file.path}${file.suites.length ? ` → ${file.suites.join(', ')}` : ''}`);
   }
   if (plan.fallbackFiles.length) lines.push(`  WARNING: ${plan.fallbackFiles.length} changed file(s) matched no rule; the full smoke subset runs. Add a rule or explain in the PR.`);
-  if (plan.baseline.affected) lines.push(`  baseline: affected by ${plan.baseline.files.length} file(s); recording stays manual (see .design/verification-baseline.md)`);
+  if (plan.baseline.affected) lines.push(`  baseline: affected by ${plan.baseline.files.length} file(s); recording stays manual (pnpm verify baseline-debt)`);
   return lines.join('\n');
+}
+
+// Baseline debt: commits since the screenshot baselines were last recorded that touch a baseline:true rule.
+// Read-only: it prints what is owed; it never records anything.
+export function baselineDebt(root = process.cwd(), map = readMap(root)) {
+  const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  let fetched = false;
+  for (const branch of ['origin/e2e-baselines', 'e2e-baselines']) {
+    try {
+      git(['fetch', '-q', 'origin', branch.split('/').pop()]);
+      fetched = true;
+      break;
+    } catch {
+      // maybe already there
+    }
+  }
+  const head = fetched ? 'FETCH_HEAD' : 'e2e-baselines';
+  let recorded;
+  try {
+    recorded = git(['log', '-1', '--format=%cI%x1f%B', head]);
+  } catch {
+    return { recorded: null, source: null, commits: [], areas: {}, reason: 'the e2e-baselines branch is not available' };
+  }
+  const [date, body] = recorded.split('\x1f');
+  const source = /from ([0-9a-f]{7,40})/.exec(body)?.[1] ?? null;
+  let range;
+  if (source) {
+    try {
+      git(['cat-file', '-e', `${source}^{commit}`]);
+      range = [`${source}..HEAD`];
+    } catch {
+      range = [`--since=${date}`];
+    }
+  } else range = [`--since=${date}`];
+
+  const raw = git(['log', '--format=@@%h%x1f%cI%x1f%s', '--name-only', '--no-merges', ...range]);
+  const rules = (map.rules ?? []).map((rule) => ({ ...rule, matchers: rule.paths.map(globToRegExp) })).filter((rule) => rule.baseline);
+  const commits = [];
+  const areas = new Map();
+  for (const block of raw.split('@@').filter((b) => b.trim())) {
+    const [meta, ...rest] = block.split('\n');
+    const [hash, at, subject] = meta.split('\x1f');
+    const files = rest.map((line) => line.trim()).filter(Boolean);
+    const matched = new Map();
+    for (const file of files) {
+      for (const rule of rules) {
+        if (rule.matchers.some((re) => re.test(file))) matched.set(rule.area, (matched.get(rule.area) ?? 0) + 1);
+      }
+    }
+    if (!matched.size) continue;
+    for (const [area, count] of matched) areas.set(area, (areas.get(area) ?? 0) + count);
+    commits.push({ hash, at, subject, areas: [...matched.keys()].sort(), files: files.filter((file) => rules.some((rule) => rule.matchers.some((re) => re.test(file)))) });
+  }
+  return {
+    recorded: date,
+    source,
+    commits,
+    areas: Object.fromEntries([...areas].sort((a, b) => b[1] - a[1])),
+    reason: commits.length ? null : 'no baseline-affecting commit since the last recording',
+  };
 }

@@ -13,7 +13,7 @@ pnpm tingly-design --help   # 从源码运行命令行（文档：cli.md）
 
 ## 按改动验证
 
-`pnpm verify --changed` 读相对 `origin/main`（或 `--base`）的 diff，把每个改动路径对照 [`e2e/impact.json`](../../e2e/impact.json)，加上 smoke 子集，打印套件、加入原因和预算（900 秒 / 8 个 impact 套件；超预算是警告，不失败）。然后依次跑 `pnpm test`、`pnpm typecheck`、`pnpm knip`、`pnpm depcheck` 和这些 e2e 套件；`--dry-run` / `--json` 只打印计划，`--list-suites` 是给 CI 脚本用的机器可读行。没有规则的路径退回完整 smoke 并明确打出来，缺口不会被悄悄跳过。
+`pnpm verify --changed` 读相对 `origin/main`（或 `--base`）的 diff，把每个改动路径对照 [`e2e/impact.json`](../../e2e/impact.json)，加上 smoke 子集，打印套件、加入原因和预算（900 秒 / 8 个 impact 套件；超预算是警告，不失败）。然后依次跑 `pnpm test`、`pnpm typecheck`、`pnpm knip`、`pnpm depcheck` 和这些 e2e 套件；`--dry-run` / `--json` 只打印计划，`--list-suites` 是给 CI 脚本用的机器可读行。没有规则的路径退回完整 smoke 并明确打出来，缺口不会被悄悄跳过。`pnpm verify baseline-debt` 只读：列出上次截图录制以来触及基线路径的提交并区域汇总；录制本身仍然手动。
 
 ## PPTX 模块 smoke 语料
 

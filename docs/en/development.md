@@ -13,7 +13,7 @@ pnpm tingly-design --help   # the command line from source (docs: cli.md)
 
 ## Changed-file verification
 
-`pnpm verify --changed` reads the diff against `origin/main` (or `--base`), maps every changed path through [`e2e/impact.json`](../../e2e/impact.json), adds the smoke subset and prints the suites, the reason each one was added and the budget (900 s / 8 impact suites; over budget is a warning, not a failure). It then runs `pnpm test`, `pnpm typecheck`, `pnpm knip`, `pnpm depcheck` and those e2e suites; `--dry-run`/`--json` print the plan only, and `--list-suites` is the machine-readable line a CI script uses. A path with no rule falls back to the full smoke subset and is reported, so the gap is visible.
+`pnpm verify --changed` reads the diff against `origin/main` (or `--base`), maps every changed path through [`e2e/impact.json`](../../e2e/impact.json), adds the smoke subset and prints the suites, the reason each one was added and the budget (900 s / 8 impact suites; over budget is a warning, not a failure). It then runs `pnpm test`, `pnpm typecheck`, `pnpm knip`, `pnpm depcheck` and those e2e suites; `--dry-run`/`--json` print the plan only, and `--list-suites` is the machine-readable line a CI script uses. A path with no rule falls back to the full smoke subset and is reported, so the gap is visible. `pnpm verify baseline-debt` is read-only: it lists commits since the last screenshot recording that touch baseline paths, grouped by area; recording itself stays manual.
 
 ## PPTX module smoke corpus
 
