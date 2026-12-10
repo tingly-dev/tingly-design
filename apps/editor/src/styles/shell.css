@@ -179,6 +179,24 @@
 }
 
 
+/* a page row in the pages menu: dragged to reorder, with the insert line and an end zone */
+.prow.drop-before .mi {
+  box-shadow: inset 0 3px 0 0 var(--accent);
+}
+
+.prow.drop-after .mi {
+  box-shadow: inset 0 -3px 0 0 var(--accent);
+}
+
+.pmenu-end {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.pmenu-end.drop-end {
+  box-shadow: inset 0 2px 0 0 var(--accent);
+}
+
 .menu input {
   width: 100%;
   height: 28px;

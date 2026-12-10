@@ -154,7 +154,10 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           const doc = src ? parsed(src) : null;
           const el = doc?.elements.find((e) => e.tid === m.tid);
           const prop = doc && el ? tweakTextBinding(doc, el) : null;
-          if (!prop && m.from !== undefined && doc && el && retypeKind(doc, el) === 'mixed') retypeText(file, m.tid, m.from, m.text, m.item ?? null);
+          const kind = doc && el ? retypeKind(doc, el) : null;
+          // a line break is a real `<br>` only in literal text; a hole's value has nowhere to keep it
+          if (kind !== 'literal' && /[\r\n]/.test(m.text)) toast(t('canvas.text.noedit.lines'));
+          else if (!prop && m.from !== undefined && doc && el && kind === 'mixed') retypeText(file, m.tid, m.from, m.text, m.item ?? null);
           else if (prop) edit(file, (cur) => setPropDefault(cur, prop, m.text).source, { actor: 'human', summary: `tweak ${prop} → ${JSON.stringify(m.text)}` });
           else editElement(file, [{ kind: 'text', tid: m.tid, text: m.text }]);
           break;

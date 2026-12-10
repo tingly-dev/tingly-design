@@ -82,6 +82,25 @@ describe('human ops write minimal patches', () => {
     expect(changedLines(BOARD, r.source)).toEqual([`    <p style="color:#5b6475">X &lt; Y &amp; Z</p>`]);
   });
 
+  it('a typed line break is written as a real <br>, not a newline', () => {
+    const { document } = env();
+    const p = find(BOARD, 'p');
+    const r = applyHumanOps(BOARD, [{ kind: 'text', tid: p.tid, text: 'A & B\nsecond line' }], document);
+    expect(changedLines(BOARD, r.source)).toEqual([`    <p style="color:#5b6475">A &amp; B<br>second line</p>`]);
+    // the same edit on text that already has a break replaces both lines
+    const again = applyHumanOps(r.source, [{ kind: 'text', tid: p.tid, text: 'one\ntwo\nthree' }], document);
+    expect(again.source).toContain('<p style="color:#5b6475">one<br>two<br>three</p>');
+  });
+
+  it('text with a real <br> is still retypable in place', () => {
+    const src = '<!doctype html><html><body><x-dc><p>first<br>second</p></x-dc></body></html>';
+    const p = find(src, 'p');
+    expect(isTextEditable(p)).toBe(true);
+    const { document } = env();
+    const r = applyHumanOps(src, [{ kind: 'text', tid: p.tid, text: 'first\nchanged' }], document);
+    expect(r.source).toContain('<p>first<br>changed</p>');
+  });
+
   it('remove / duplicate / move rewrite only the parent and keep siblings verbatim', () => {
     const { document } = env();
     const li = find(BOARD, 'li', 0);

@@ -2,7 +2,7 @@ import type React from 'react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BOARD_GROUPS, BOARD_SIZES, type Size } from '@dc/core';
-import { addBoardOfSize, addPage, deletePage, renamePage } from '../../actions';
+import { addBoardOfSize, addPage, deletePage, movePage, renamePage, shiftPage } from '../../actions';
 import { useCanvas, useStore, type Tool } from '../../store';
 import { editCanvas } from '../../editEngine';
 import { readSizes } from '../motion/motionSizes';
@@ -76,6 +76,53 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
   const pageName = pages.find((p) => p.id === current)?.name ?? t('app.page.name', { n: 1 });
   // deleting drops this page's artboards (and their files) and notes; an empty built-in page has nothing to drop
   const deletable = canvas.pages.some((p) => p.id === current) || canvas.order.some((f) => canvas.boards[f] && onPage(canvas, canvas.boards[f].page, current)) || Object.values(canvas.notes).some((n) => onPage(canvas, n.page, current));
+  // dragging a page row: a line before/after the page under the pointer, or at the end of the list
+  const [drop, setDrop] = useState<{ id: string; where: 'before' | 'after' } | 'end' | null>(null);
+  const justDragged = useRef(false);
+  const reorderable = canvas.pages.length > 1;
+  /** The page a drop lands before (`null` = the end), or undefined when there is no usable target. */
+  const beforeFor = (target: { id: string; where: 'before' | 'after' } | 'end' | null, dragged: string): string | null | undefined => {
+    if (!target) return undefined;
+    if (target === 'end') return null;
+    const ids = pages.map((p) => p.id);
+    const at = ids.indexOf(target.id);
+    if (at < 0 || target.id === dragged) return undefined;
+    return target.where === 'before' ? target.id : (ids[at + 1] ?? null);
+  };
+  const startDrag = (e: React.PointerEvent, id: string) => {
+    if (!reorderable || e.button !== 0 || id === '') return;
+    const startY = e.clientY;
+    const startX = e.clientX;
+    let active = false;
+    let target: { id: string; where: 'before' | 'after' } | 'end' | null = null;
+    const move = (ev: PointerEvent) => {
+      if (!active && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+      active = true;
+      const under = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+      const row = under?.closest<HTMLElement>('[data-page-id]');
+      const end = under?.closest('.pmenu-end');
+      if (row?.dataset.pageId && row.dataset.pageId !== id) {
+        const r = row.getBoundingClientRect();
+        target = { id: row.dataset.pageId, where: ev.clientY < r.top + r.height / 2 ? 'before' : 'after' };
+      } else if (end) target = 'end';
+      else target = null;
+      setDrop(target);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (!active) return;
+      justDragged.current = true;
+      setTimeout(() => (justDragged.current = false), 0);
+      const before = beforeFor(target, id);
+      setDrop(null);
+      if (before !== undefined) movePage(id, before);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
   return (
     <Menu x={x} y={y} onClose={onClose} label={t('app.pages.label')}>
       <MenuHeading>{canvas.title}</MenuHeading>
@@ -85,21 +132,43 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
             <InlineRename value={p.name} label={t('app.pages.nameLabel')} onCommit={(v) => renamePage(p.id, v)} onDone={() => setRenaming(null)} />
           </div>
         ) : (
-          <MenuItem
+          <div
             key={p.id}
-            label={p.name}
-            checked={p.id === current}
-            onSelect={() => {
-              if (p.id === current && p.id) setRenaming(p.id);
-              else {
-                useStore.setState({ page: p.id, selection: null });
-                onClose();
-                setTimeout(fitAll, 30);
+            className={`prow${drop !== null && drop !== 'end' && drop.id === p.id ? ` drop-${drop.where}` : ''}`}
+            data-page-id={p.id}
+            onPointerDown={(e) => startDrag(e, p.id)}
+            onKeyDown={(e) => {
+              if (!e.altKey) return;
+              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                e.stopPropagation();
+                shiftPage(p.id, e.key === 'ArrowUp' ? -1 : 1);
+              } else if (e.key === 'Home' || e.key === 'End') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.key === 'Home') {
+                  if (pages[0]?.id !== p.id) movePage(p.id, pages[0]?.id ?? null);
+                } else movePage(p.id, null);
               }
             }}
-          />
+          >
+            <MenuItem
+              label={p.name}
+              checked={p.id === current}
+              onSelect={() => {
+                if (justDragged.current) return;
+                if (p.id === current && p.id) setRenaming(p.id);
+                else {
+                  useStore.setState({ page: p.id, selection: null });
+                  onClose();
+                  setTimeout(fitAll, 30);
+                }
+              }}
+            />
+          </div>
         ),
       )}
+      <div className={`pmenu-end${drop === 'end' ? ' drop-end' : ''}`} aria-hidden="true" />
       <MenuDivider />
       <MenuItem
         label={t('app.pages.add')}
@@ -108,6 +177,13 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
           onClose();
         }}
       />
+      {reorderable && (
+        <>
+          <MenuItem label={t('common.item.moveUp')} keys="⌥↑" disabled={canvas.pages[0]?.id === current} onSelect={() => shiftPage(current, -1)} />
+          <MenuItem label={t('common.item.moveDown')} keys="⌥↓" disabled={canvas.pages.at(-1)?.id === current} onSelect={() => shiftPage(current, 1)} />
+          <MenuItem label={t('common.item.moveToEnd')} disabled={canvas.pages.at(-1)?.id === current} onSelect={() => movePage(current, null)} />
+        </>
+      )}
       {deletable && (
         <MenuItem
           label={t('app.pages.remove', { name: pageName })}

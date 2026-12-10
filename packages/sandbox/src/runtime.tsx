@@ -1260,13 +1260,19 @@ document.addEventListener(
   'keydown',
   (e) => {
     if (current.editing) {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        commitText(textCtx);
-      } else if (e.key === 'Escape') {
+      // an IME's own Enter/Escape belongs to the composition, not to this edit
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         commitText(textCtx, true);
+      } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        // a deliberate keyboard finish; a plain Enter inserts a line break instead
+        e.preventDefault();
+        commitText(textCtx);
       }
+      // Enter (and Shift+Enter) inserts a line break: the browser writes it in the
+      // editable, and the commit turns each line into a real `<br>` in the file.
+      // Blur or a click elsewhere commits; Escape cancels; ⌘/Ctrl+Enter commits.
       return;
     }
     if (drag && e.key === 'Escape') {

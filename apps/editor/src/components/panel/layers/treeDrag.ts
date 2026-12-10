@@ -31,6 +31,8 @@ export interface DragCtx {
   editElement(file: string, ops: HumanOp[], actor: 'human', group: number): boolean;
   newUndoGroup(): number;
   moveRows(from: string, tids: number[], to: string, target: number, where: Where, group: number): number[];
+  /** move top-level canvas rows (notes and artboards) before another such row (null = the end) */
+  moveCanvasRows(keys: string[], beforeKey: string | null, group: number): void;
 }
 
 export interface TreeDrag {
@@ -39,10 +41,10 @@ export interface TreeDrag {
   dragging: () => boolean;
 }
 
-/** The row being dropped on and where the dragged rows would land. */
+/** The row being dropped on and where the dragged rows would land (`end` = the empty space under the last row). */
 interface DropTarget {
   key: string;
-  where: 'before' | 'after' | 'into';
+  where: 'before' | 'after' | 'into' | 'end';
 }
 
 export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): TreeDrag {
@@ -54,6 +56,9 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
   const tagEl = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{
     keys: string[];
+    /** elements move between layers and artboards; a note or artboard row only reorders among its own kind */
+    mode: 'el' | 'row';
+    rowKind: 'note' | 'board' | null;
     start: { x: number; y: number };
     active: boolean;
     /** what makes this drag refuse, said once it has really started */
@@ -76,7 +81,8 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
   const paintDrop = (next: DropTarget | null) => {
     dropRow.current?.classList.remove('drop-before', 'drop-after', 'drop-into');
     dropRow.current = null;
-    if (!next) return;
+    box.current?.classList.toggle('drop-end', next?.where === 'end');
+    if (!next || next.where === 'end') return;
     const row = box.current?.querySelector<HTMLElement>(`.lr[data-key="${CSS.escape(next.key)}"]`) ?? null;
     if (!row) return;
     row.classList.add(`drop-${next.where}`);
@@ -129,13 +135,25 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
 
   const startDrag = (key: string, e: React.PointerEvent) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('button,input')) return;
-    const keys = dragSource(key).filter((k) => ctx.selectionOf(k)?.kind === 'el');
-    if (!keys.length) return; // a note or an artboard row is not an element to move
+    const pressed = ctx.selectionOf(key);
+    if (!pressed) return;
+    const rowKind = pressed.kind === 'note' || pressed.kind === 'board' ? pressed.kind : null;
+    const mode = pressed.kind === 'el' ? 'el' : 'row';
+    const keys = dragSource(key).filter((k) => {
+      const x = ctx.selectionOf(k);
+      return mode === 'el' ? x?.kind === 'el' : !!rowKind && x?.kind === rowKind;
+    });
+    if (!keys.length) return;
     // no native text selection or drag from the row under the pointer
     e.preventDefault();
     docCache.current.clear();
+    const c = ctx.canvas();
     const blocked = keys.some((k) => {
       const x = ctx.selectionOf(k);
+      if (mode === 'row') {
+        if (x?.kind === 'note') return !!c.notes[x.id]?.locked;
+        return x?.kind !== 'board' || !!c.boards[x.file]?.locked || !!c.boards[x.file]?.hidden;
+      }
       if (x?.kind !== 'el') return true;
       const doc = docOf(x.file);
       if (!doc?.elements[x.tid]?.parent) return true; // the artboard / slide root itself
@@ -147,7 +165,7 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
       if (ev.key === 'Escape') cancelDrag();
     };
     const onBlur = () => cancelDrag();
-    drag.current = { keys, start: { x: e.clientX, y: e.clientY }, active: false, blocked, drop: null, expandKey: null, expandTimer: null, onMove: move, onUp: up, onKey, onBlur };
+    drag.current = { keys, mode, rowKind, start: { x: e.clientX, y: e.clientY }, active: false, blocked, drop: null, expandKey: null, expandTimer: null, onMove: move, onUp: up, onKey, onBlur };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
@@ -162,8 +180,18 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
     const key = row.dataset.key;
     if (!key) return null;
     const target = ctx.selectionOf(key);
-    if (!target || target.kind === 'note') return null;
+    if (!target) return null;
     const c = ctx.canvas();
+    if (d.mode === 'row') {
+      // notes and artboards keep two separate orders: a row only lands among its own kind
+      if (target.kind !== d.rowKind) return null;
+      if (d.keys.includes(key)) return null;
+      if (target.kind === 'note' && c.notes[target.id]?.locked) return null;
+      if (target.kind === 'board' && (c.boards[target.file]?.locked || c.boards[target.file]?.hidden)) return null;
+      const r = row.getBoundingClientRect();
+      return { key, where: clientY < r.top + r.height / 2 ? 'before' : 'after' };
+    }
+    if (target.kind === 'note') return null;
     if (target.kind === 'board') {
       const b = c.boards[target.file];
       if (!b || b.hidden || b.locked) return null;
@@ -211,8 +239,10 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
     }
     justDragged.current = true;
     moveTag(ev.clientX, ev.clientY, d.keys.length);
-    const row = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>('.lr[data-key]');
-    const next = row ? resolveDrop(row, ev.clientY) : null;
+    const under = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+    const row = under?.closest<HTMLElement>('.lr[data-key]') ?? null;
+    // a row dropped in the empty space under the last row goes to the end of its kind
+    const next = row ? resolveDrop(row, ev.clientY) : d.mode === 'row' && under && box.current?.contains(under) ? { key: '', where: 'end' as const } : null;
     if (next?.key !== d.drop?.key || next?.where !== d.drop?.where) d.drop = next;
     paintDrop(next);
     // a render caused by this drag (selection, hover) would rewrite the row's class: paint once more after it
@@ -254,10 +284,16 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
     }
     // the click that follows the pointerup belongs to the drag
     setTimeout(() => (justDragged.current = false), 0);
-    if (d.drop) void applyDrop(d.keys, d.drop);
+    if (d.drop) void applyDrop(d.keys, d.drop, d.mode);
   };
 
-  const applyDrop = async (keys: string[], target: DropTarget) => {
+  const applyDrop = async (keys: string[], target: DropTarget, mode: 'el' | 'row') => {
+    // a note or artboard row reorders among its own kind; one edit, so one undo
+    if (mode === 'row') {
+      const group = ctx.newUndoGroup();
+      ctx.moveCanvasRows(keys, target.where === 'end' ? null : target.key, group);
+      return;
+    }
     const dest = ctx.selectionOf(target.key);
     if (!dest || dest.kind === 'note') return;
     const group = ctx.newUndoGroup();
@@ -278,7 +314,7 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
       where = 'last';
     } else {
       destTid = dest.tid;
-      where = target.where === 'into' ? 'last' : target.where;
+      where = target.where === 'before' || target.where === 'after' ? target.where : 'last';
     }
     // the source text of each moved element, to find it again once same-file tids shift
     const before = new Map<string, { slice: string | null; tid: number }[]>();

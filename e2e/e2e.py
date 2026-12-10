@@ -109,8 +109,30 @@ async def main():
         # double-click text edit
         await main.locator('p').first.dblclick()
         await pg.keyboard.type('在画布上直接改的字')
-        await pg.keyboard.press('Enter')
+        await pg.keyboard.press('ControlOrMeta+Enter')
         check('double-click edits text in place', await wait_for(lambda: '>在画布上直接改的字</p>' in src()))
+
+        # Enter and Shift+Enter insert real line breaks, written as <br> and kept on reopen
+        await main.locator('p').first.dblclick()
+        await pg.keyboard.press('ControlOrMeta+a')
+        await pg.keyboard.type('第一行')
+        await pg.keyboard.press('Enter')
+        await pg.keyboard.type('第二行')
+        await pg.keyboard.press('ControlOrMeta+Enter')
+        check('Enter inserts a real <br> in the file', await wait_for(lambda: '>第一行<br>第二行</p>' in src()), src()[src().find('第一行') - 20:][:120])
+        await main.locator('p').first.dblclick()
+        await pg.keyboard.press('ControlOrMeta+a')
+        await pg.keyboard.type('甲')
+        await pg.keyboard.press('Shift+Enter')
+        await pg.keyboard.type('乙')
+        await pg.keyboard.press('ControlOrMeta+Enter')
+        check('Shift+Enter also inserts a real <br>', await wait_for(lambda: '>甲<br>乙</p>' in src()))
+        await pg.reload()
+        await pg.wait_for_timeout(2500)
+        reopened = pg.frame_locator('[data-board="Main.dc.html"] iframe')
+        await reopened.locator('p').first.wait_for()
+        lines = await reopened.locator('p').first.inner_text()
+        check('the line break survives saving and reopening', lines.splitlines()[:2] == ['甲', '乙'], repr(lines))
 
         # --- context menu: wrap and ungroup -------------------------------------
         await main.locator('button', has_text='Save changes').click(button='right')
@@ -219,7 +241,7 @@ async def main():
         await main.locator('section').click()
         await pg.wait_for_timeout(600)
         await pg.keyboard.type('用文字工具加的')
-        await pg.keyboard.press('Enter')
+        await pg.keyboard.press('ControlOrMeta+Enter')
         check('text tool inserts and edits a paragraph', await wait_for(lambda: '>用文字工具加的</p>' in src()))
 
         # --- artboard: rename, tweaks, code tab --------------------------------
@@ -252,6 +274,23 @@ async def main():
         await pg.locator('.menu .mi', has_text='第 1 页').click()
         await expect(pg.locator('[data-board="Main.dc.html"]')).to_be_visible()
         check('switch back to the first page', True)
+
+        # page rows drag to reorder, and Alt+↑/↓ moves the focused row without a mouse
+        await pg.locator('.bar.left .tb.text').click()
+        p2 = pg.locator('.menu .prow[data-page-id="p2"]')
+        p1 = pg.locator('.menu .prow[data-page-id="p1"]')
+        a, pbox = await p2.bounding_box(), await p1.bounding_box()
+        await pg.mouse.move(a['x'] + a['width'] / 2, a['y'] + a['height'] / 2)
+        await pg.mouse.down()
+        await pg.mouse.move(pbox['x'] + pbox['width'] / 2, pbox['y'] + 3, steps=6)
+        await pg.mouse.up()
+        ok = await wait_for(lambda: [p['id'] for p in canvas()['pages']] == ['p2', 'p1'])
+        check('dragging a page row writes the new order to canvas.json', ok, str([p['id'] for p in canvas()['pages']]))
+        await pg.locator('.menu .prow[data-page-id="p2"] .mi').focus()
+        await pg.keyboard.press('Alt+ArrowDown')
+        ok = await wait_for(lambda: [p['id'] for p in canvas()['pages']] == ['p1', 'p2'])
+        check('Alt+↓ moves the focused page later without a mouse', ok, str([p['id'] for p in canvas()['pages']]))
+        await pg.keyboard.press('Escape')
 
         # --- full window and export ------------------------------------------
         await pg.locator('[data-board="Agents.dc.html"] .strip button[aria-label^="全屏打开"]').click()

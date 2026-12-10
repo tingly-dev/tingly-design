@@ -1237,6 +1237,11 @@ body.resizing-side iframe {
   outline-offset: -1px;
 }
 
+/* a row dropped in the empty space under the last row lands at the end of its kind */
+.layers.drop-end {
+  box-shadow: inset 0 -3px 0 0 var(--accent);
+}
+
 .drag-tag {
   position: fixed;
   z-index: 1000;

@@ -66,7 +66,8 @@ export function Menu({
         onClose();
         return;
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      // Alt+↑/↓ belongs to a row that reorders its list (a page, say); only plain arrows move focus
+      if (!e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         // MUI's MenuList would move focus itself on the same event: one owner only
         e.preventDefault();
         e.stopPropagation();

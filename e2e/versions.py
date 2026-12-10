@@ -269,7 +269,7 @@ async def ui_checks():
         await pg.route('**/api/projects/*/file*', slow)
         await main.locator('p').first.dblclick()
         await pg.keyboard.type('PENDING')
-        await pg.keyboard.press('Enter')
+        await pg.keyboard.press('ControlOrMeta+Enter')
         await open_history()
         await pg.locator('.versionsdlg .vrow', has_text='UI checkpoint').click()
         await pg.locator('.versionsdlg [data-versions-restore]').wait_for()
