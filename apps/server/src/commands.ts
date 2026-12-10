@@ -260,7 +260,7 @@ function sizeFor(ctx: Ctx, text: string): [number, number] {
 
 /**
  * Whether a bare name goes to the projects folder: asked for, or the server that will create it keeps
- * every project there (DC_LINKS=0; the running editor's setting when there is one), so a folder here could not be linked.
+ * every project there (`server.links: false`; the running editor's setting when there is one), so a folder here could not be linked.
  */
 export async function bareNamesGlobal(ctx: Ctx, global: boolean | undefined): Promise<boolean> {
   if (global) return true;

@@ -194,7 +194,7 @@ export async function withPage<T>(o: PageOptions, fn: (page: Page) => Promise<T>
       while (Date.now() < until && (inflight.size > 0 || Date.now() - lastNet < 500)) await new Promise((r) => setTimeout(r, 100));
       if (inflight.size) log('debug', 'page.export.busy', { still: [...inflight.values()].map((u) => u.slice(0, 120)).join(' ') });
     };
-    // what the page says goes to the debug log (DC_LOG_LEVEL=debug), to see why an export came back empty
+    // what the page says goes to the debug log (`log.level: debug`), to see why an export came back empty
     cdp.on((m) => {
       if (!sessions.has(m.sessionId)) return;
       if (m.method === 'Runtime.consoleAPICalled') log('debug', 'page.console', { type: m.params.type, text: m.params.args?.map((a: { value?: unknown; description?: string }) => a.value ?? a.description).join(' ') });

@@ -13,8 +13,9 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_LANGUAGE, matchLanguage, translator, type Language } from '@dc/i18n';
 import type { Ctx } from './commands';
 
-const lang: Language = matchLanguage(process.env.DC_LANG) ?? matchLanguage(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG) ?? DEFAULT_LANGUAGE;
-const t = translator(lang);
+/** Before the config is read (a bad argument): the locale, then English. */
+const preLang: Language = matchLanguage(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG) ?? DEFAULT_LANGUAGE;
+const tPre = translator(preLang);
 
 class CliError extends Error {
   constructor(
@@ -67,15 +68,13 @@ const { values: opts, positionals } = (() => {
     });
   } catch (e) {
     // node's own wording names the option; the hint around it follows the language
-    console.error(t('cli.badArgs', { message: (e as Error).message }));
+    console.error(tPre('cli.badArgs', { message: (e as Error).message }));
     process.exit(2);
   }
 })();
 
 if (opts.projects) process.env.DC_PROJECTS = resolve(expandHome(opts.projects));
 const [command = 'open', ...rest] = positionals;
-// a command that answers and exits keeps the server's own log to warnings, unless asked
-if (command !== 'serve' && command !== 'open' && !process.env.DC_LOG_LEVEL) process.env.DC_LOG_LEVEL = 'warn';
 // run from the repository, the command serves the built editor too (there is no Vite beside it)
 // (export and check --snapshots may start one to draw pages in)
 if (['serve', 'open', 'export', 'check', 'mcp', 'prompt'].includes(command) && !process.env.NODE_ENV) process.env.NODE_ENV = 'production';
@@ -83,7 +82,15 @@ if (['serve', 'open', 'export', 'check', 'mcp', 'prompt'].includes(command) && !
 // `tingly-design list | head` closes the pipe early; that is not an error
 process.stdout.on('error', (e: NodeJS.ErrnoException) => (e.code === 'EPIPE' ? process.exit(0) : undefined));
 
+// `--projects` has to be in the environment before the modules that read it, so paths and the config load here
 const layout = await import('./layout');
+const { CONFIG } = await import('./config');
+const { configureLog } = await import('./log');
+// the config's editor.lang is the host's default; the locale is the fallback, then English
+const lang: Language = matchLanguage(CONFIG.editor.lang) ?? preLang;
+const t = translator(lang);
+// a command that answers and exits keeps the server's own log to warnings, unless the config says otherwise
+if (command !== 'serve' && command !== 'open' && CONFIG.log.level === undefined) configureLog('warn');
 const cmd = await import('./commands');
 const ctx: Ctx = { lang };
 // a command that needs pages drawn (export, check --snapshots) starts a private server for itself
@@ -146,7 +153,7 @@ async function open(arg: string | undefined): Promise<void> {
     const dir = (await project(arg, 'open')).dir;
     name = nameOfFolder(dir) ?? (await linkFolder(dir));
   }
-  const s = await start(opts.port ? Number(opts.port) : Number(process.env.PORT ?? 8787), opts.host ?? (process.env.DC_HOST?.trim() || '127.0.0.1'), !opts.port);
+  const s = await start(opts.port ? Number(opts.port) : (CONFIG.server.port ?? 8787), opts.host ?? CONFIG.server.host, !opts.port);
   const url = name ? `${s.url}?p=${encodeURIComponent(name)}` : s.url;
   if (opts.json) print({ url, running: false, port: s.port, projects: layout.PROJECTS_DIR });
   else {
@@ -160,7 +167,7 @@ async function open(arg: string | undefined): Promise<void> {
 /** The server a host runs: `node server.mjs` is this command, so the two never differ. */
 async function serve(): Promise<void> {
   const { runServer } = await import('./serve');
-  await runServer({ port: opts.port ? Number(opts.port) : Number(process.env.PORT ?? 8787), host: opts.host ?? (process.env.DC_HOST?.trim() || '127.0.0.1') });
+  await runServer({ port: opts.port ? Number(opts.port) : (CONFIG.server.port ?? 8787), host: opts.host ?? CONFIG.server.host });
 }
 
 // ---------------------------------------------------------------- new

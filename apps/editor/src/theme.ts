@@ -1,7 +1,7 @@
 /**
  * The editor's look: a handful of named tokens, written as CSS custom properties on <html>.
  *
- * A theme comes from (later wins at start-up): the server's DC_THEME, the person's own pick
+ * A theme comes from (later wins at start-up): the config's `editor.theme`, the person's own pick
  * (stored), a `?theme=` URL parameter (kept for the tab). After start-up the newest of the
  * picker, `window.tinglyDesign.setTheme()` and a host's postMessage (routed by host.ts) wins.
  * docs/en/theming.md has the formats.
@@ -98,7 +98,7 @@ export interface PaletteInput {
   warning?: { main?: string };
 }
 
-/** Everything `setTheme`, `?theme=`, DC_THEME and postMessage accept. */
+/** Everything `setTheme`, `?theme=`, `editor.theme` and postMessage accept. */
 export type ThemeInput =
   | ThemeMode
   | {
@@ -264,7 +264,7 @@ export function fromPalette(p: PaletteInput): Partial<Tokens> {
   return o;
 }
 
-/** Parse what a URL parameter or DC_THEME carries: a mode name or JSON. */
+/** Parse what a URL parameter or `editor.theme` carries: a mode name or JSON. */
 export function parseInput(raw: string | null | undefined): ThemeInput | null {
   if (!raw) return null;
   const s = raw.trim();
@@ -394,7 +394,7 @@ export function initTheme(): void {
   });
 }
 
-/** The server's DC_THEME, used only when neither the URL nor the person chose. */
+/** The config's `editor.theme`, used only when neither the URL nor the person chose. */
 export function serverDefault(raw: unknown): void {
   if (!current || current.source !== 'default') return;
   const input = typeof raw === 'string' ? parseInput(raw) : raw && typeof raw === 'object' ? (raw as ThemeInput) : null;

@@ -22,6 +22,7 @@ The suites edit the sample projects in place and put them back with `git checkou
 start when projects/ has uncommitted changes. DC_CHROME defaults to Playwright's chromium_headless_shell
 when it is installed: full Chromium in headless mode misplaces clicks inside a zoomed artboard."""
 import glob, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
+from common import write_config_from_env
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -115,14 +116,18 @@ def stop(proc):
 
 
 def base_env(tmp):
-    env = {k: v for k, v in os.environ.items() if not k.startswith('ANTHROPIC_')}
+    # the server's own settings are the config file; only the launch contract and the model keys stay in the environment
+    moved = ('DC_THEME', 'DC_LANG', 'DC_LINKS', 'DC_FRAME_ANCESTORS', 'DC_LOG_LEVEL', 'DC_LOG_FORMAT', 'DC_FFMPEG', 'DC_DELEGATE_MODEL')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('ANTHROPIC_', 'DC_IMAGE_', 'DC_CLAUDE_', 'DC_VERSIONS_')) and k not in moved}
     if not env.get('DC_CHROME'):
         # where Playwright puts its headless shell: this container's /opt/pw-browsers, or its cache on a runner (two layouts)
         shell = sorted(p for root in ('/opt/pw-browsers', os.path.expanduser('~/.cache/ms-playwright'))
                        for p in glob.glob(f'{root}/chromium_headless_shell-*/chrome-linux/headless_shell')
                        + glob.glob(f'{root}/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell'))
         if shell: env['DC_CHROME'] = shell[-1]
-    env['DC_CONFIG'] = os.path.join(tmp, 'ai.json')  # never the person's own saved model settings
+    # `DC_CHROME` / `DC_CHROME_SANDBOX` are the runner's own knobs; they become `tools` in the config.
+    # The moved `DC_*` values are still in os.environ: they are translated into the file, then stripped from the child.
+    env['DC_CONFIG'] = write_config_from_env(os.path.join(tmp, 'config.json'), {**os.environ, **env})
     env.update(DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}', DC_E2E_OFFSET=str(OFFSET))
     return env
 
@@ -151,7 +156,6 @@ class Group:
             if self.name == 'dev-bare':
                 self.procs.append(start([sys.executable, os.path.join(HERE, 'mock_images.py'), os.path.join(OUT, 'mock-images.log'), str(IMAGES_PORT)], self.env, self.log('mock-images')))
                 self.env.update(DC_MOCK_IMAGES_URL=f'http://127.0.0.1:{IMAGES_PORT}', DC_MOCK_URL=f'http://127.0.0.1:{MOCK_PORT}', DC_MOCK_LOG=os.path.join(OUT, 'mock-images.log'))
-            self.env['DC_CONFIG'] = os.path.join(self.tmp, f'ai-{self.name}.json')
             if self.name == 'fake-claude':
                 # a stand-in `claude` first on PATH, so no real model is called and every call is recorded
                 self.env['PATH'] = os.path.join(HERE, 'fake-claude') + os.pathsep + self.env['PATH']
