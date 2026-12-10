@@ -74,3 +74,14 @@ export const VERSION: string = (() => {
  * ready line, /api/health or the postMessage protocol change incompatibly.
  */
 export const PROTOCOL = 2;
+
+/**
+ * DC_FRAME_ANCESTORS: an optional CSP `frame-ancestors` list, such as
+ * `'self' https://box.example`. Unset leaves the header off, so the editor can
+ * be framed anywhere as before.
+ */
+export const FRAME_ANCESTORS = (() => {
+  const v = (process.env.DC_FRAME_ANCESTORS ?? '').trim();
+  if (/[\r\n]/.test(v)) throw new Error('DC_FRAME_ANCESTORS must be a single line');
+  return v;
+})();

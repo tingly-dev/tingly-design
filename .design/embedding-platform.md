@@ -1,6 +1,6 @@
 # 编辑器平台化：可复用与嵌入的宿主契约
 
-状态：**第 1、2、6 步已实施**：宿主边界收进 `host.ts`，`PROTOCOL = 2`，`hello` 与 `ready.capabilities` 已落地，多段前缀（`/apps/design/<key>`）已进 `e2e/embed.py`。第 3–5 步（保存文件、外链、选择/运行状态/通知）按宿主真实需要再做。现行契约见 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md)。
+状态：**第 1、2、6 步及 G7/G8/G12 已实施**：宿主边界收进 `host.ts`，`PROTOCOL = 2`，`hello` 与 `ready.capabilities` 已落地，多段前缀（`/apps/design/<key>`）已进 `e2e/embed.py`；来源校验/可选 `frame-ancestors`、宿主要求清单、独立运行与嵌入的差异都已在文档写明。第 3–5 步（保存文件、外链、选择/运行状态/通知）按宿主真实需要再做。现行契约见 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md)。
 
 相关说明：[tingly-box-integration.md](./tingly-box-integration.md)（宿主侧怎么接，TB 仓库未改）、[theming.md](../docs/en/theming.md)（主题值）、[architecture.md](../docs/en/architecture.md)（服务器与沙箱）。
 
@@ -169,8 +169,8 @@ export function runStateToHost(state: RunState): void;
 
 ### 2.5 安全与容量边界
 
-- **来源校验**：仍以 `e.source === window.parent || window.opener` 为主；在能拿到父窗口 origin 时（`location.ancestorOrigins[0]`，取不到则 `document.referrer` 的 origin）额外校验 `e.origin`，并把 `postMessage` 的 `targetOrigin` 从 `'*'` 换成该 origin；取不到时保持 `'*'`（`wails://`、`file://`、`null` origin 不误杀）。
-- **frame-ancestors**：服务器新增可选 `DC_FRAME_ANCESTORS`（如 `'self' https://box.example`），设了才发 `Content-Security-Policy: frame-ancestors …`；不设保持现状，避免破坏独立预览和多源 e2e。
+- **来源校验**（已实施）：仍以 `e.source === window.parent || window.opener` 为主；在能拿到父窗口 origin 时（`location.ancestorOrigins[0]`，取不到则 `document.referrer` 的 origin）额外校验 `e.origin`，并把 `postMessage` 的 `targetOrigin` 从 `'*'` 换成该 origin；取不到时保持 `'*'`（`wails://`、`file://`、`null` origin 不误杀）。
+- **frame-ancestors**（已实施）：`DC_FRAME_ANCESTORS`（如 `'self' https://box.example`），设了才发 `Content-Security-Policy: frame-ancestors …`；不设保持现状，避免破坏独立预览和多源 e2e。
 - **认证**：沿用“宿主在代理层校验”；编辑器没有登录。能力前缀（`/apps/design/<key>`）是宿主侧方案，本仓库只保证多段前缀可用。
 - **宿主 DOM**：编辑器不读 `parent.document`；`open-external` / `save-file` 只发消息，不代替宿主操作。
 - **文件容量**：`save-file` 用结构化克隆传 Blob；大视频（MP4）可能几十 MB，宿主应直接写盘或流式处理。编辑器保留 `ok:false` 回退，不无限缓存：待回执的 Blob 最多保留 60 秒。

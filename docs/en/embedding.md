@@ -54,6 +54,7 @@ Run `node <bundle>/server.mjs` with these variables:
 | `DC_THEME` | The default look when the person has not picked one (a preset name or JSON, see [Themes](theming.md)). |
 | `DC_LANG` | The UI language when neither the link nor the person chose one (`en` or `zh`; tags such as `zh-CN` work too). Unset, it follows the browser, then English. |
 | `DC_EXIT_WITH_STDIN` | `1`, with stdin a pipe the host holds open: the server exits when the pipe closes, so it never outlives a host that crashed. |
+| `DC_FRAME_ANCESTORS` | Optional: a CSP `frame-ancestors` list, such as `'self' https://box.example`. Set it to refuse framers you did not name; unset, no header is sent. |
 
 When it is listening it prints one line:
 
@@ -97,6 +98,33 @@ From the editor:
 A host that keeps `search` in its own URL (`/design?p=tingly-design-intro-slides&s=box`) gives people working back buttons, reloads and links: on load, frame `<prefix>/` + that search.
 
 Opening a project is a page load inside the frame, so a `ready` follows every `open`.
+
+Messages from the editor are addressed to the parent's origin when the browser exposes it (`location.ancestorOrigins`, else the referrer); when it does not (`wails://`, `file://`, a stripped referrer), they use `'*'`. Incoming messages are accepted only from the parent, or the window that opened the editor, and from that origin when it is known.
+
+## 5. What the host must provide
+
+- **Frame the editor directly.** Its artboards sandbox themselves; do not put the editor's frame in a `sandbox` with an opaque origin. If you must sandbox it, keep `allow-same-origin allow-scripts allow-downloads allow-popups allow-modals allow-forms`.
+- **Allow browser features.** `allow="clipboard-write; fullscreen"`. Presenter view and the print fallback open popups: they need user activation, and `allow-popups` under a sandbox.
+- **Keyboard.** Focus the frame after opening a project; while it has focus, do not handle global shortcuts (the editor listens on its own window only).
+- **Secure context.** Serve it over HTTPS or localhost: clipboard and fullscreen need it.
+- **Storage.** A third-party frame may have its storage partitioned or blocked; the editor keeps working and remembers less.
+- **Streaming.** Forward `<prefix>/api/projects/<p>/events` and `.../fast-edit` without buffering.
+- **Framing policy.** Set `DC_FRAME_ANCESTORS` to your origin(s); unset, no CSP header is sent.
+- **One server per projects folder.** Two servers on one `DC_PROJECTS` race on the watcher and `.server.json`.
+
+## 6. Standalone and embedded
+
+The same bundle runs both ways; `window.parent !== window` is the only switch.
+
+| | Standalone | Embedded |
+|---|---|---|
+| Messages | none | Sends `ready`, `location`, `theme-changed`, `language-changed`; accepts `hello`, `open`, `set-theme`, `set-language`. |
+| Theme and language | the editor's own appearance menu | the host may send them; the editor's entry stays unless a later version hides it. |
+| Save and external links | `<a download>` and `window.open` | the same, until a host capability for them is implemented. |
+| Address | `?p=` and the editor's own `replaceState` | the host mirrors `search` from `ready` and `location`. |
+| Storage | this origin's `localStorage` / `sessionStorage` | the same, possibly partitioned by the top-level site. |
+
+Each frame has its own window and store. Frames that share an origin share local storage, and `sessionStorage` is shared within a tab. The presentation channel is keyed by project, so two frames showing the same project can sync a presentation.
 
 ## Versioning
 

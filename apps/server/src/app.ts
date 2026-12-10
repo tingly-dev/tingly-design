@@ -16,7 +16,7 @@ import { logError, logInfo, logWarn } from './log';
 import { aiResolved } from './aiconfig';
 import { DC_LANG, langOf, trOf } from './i18n';
 import { handleMcp } from './mcp';
-import { BASE_PATH, BUNDLED, EDITOR_DIST, PROJECTS_DIR, PROTOCOL, SANDBOX_DIST, VERSION, fromRoot } from './layout';
+import { BASE_PATH, BUNDLED, EDITOR_DIST, FRAME_ANCESTORS, PROJECTS_DIR, PROTOCOL, SANDBOX_DIST, VERSION, fromRoot } from './layout';
 import { registerDesignSystems } from './routes/designSystems';
 import { registerLinkPage } from './routes/linkPage';
 import { registerPptxSlides } from './routes/pptxSlides';
@@ -51,6 +51,14 @@ const DC_THEME: unknown = await (async () => {
 
 /** Every route the editor and a host use; `startServer` (serve.ts) puts it on a port. */
 export const app = new Hono();
+
+// DC_FRAME_ANCESTORS: refuse framers the host did not name; unset, the header is left off
+if (FRAME_ANCESTORS) {
+  app.use('*', async (c, next) => {
+    c.header('Content-Security-Policy', `frame-ancestors ${FRAME_ANCESTORS}`);
+    await next();
+  });
+}
 
 app.onError((err, c) => {
   if (err instanceof PptxImportError) return c.json({ error: trOf(c)(`errors.${err.key}`, err.params), code: err.key, diagnostics: err.diagnostics.map(d => ({ ...d, message: describePptx(d, trOf(c)) })) }, err.status as 400);

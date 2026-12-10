@@ -13,6 +13,30 @@ import { setTheme, type ThemeInput } from './theme';
 
 export const EMBEDDED = window.parent !== window;
 
+/** The origin of the page framing us, when the browser tells it; null when it does not. */
+function parentOrigin(): string | null {
+  try {
+    const ancestors = (location as unknown as { ancestorOrigins?: { length: number; [i: number]: string } }).ancestorOrigins;
+    const first = ancestors && ancestors.length > 0 ? ancestors[0] : '';
+    if (first && first !== 'null') return first;
+  } catch {
+    // not exposed here
+  }
+  try {
+    const fromReferrer = document.referrer ? new URL(document.referrer).origin : '';
+    if (fromReferrer && fromReferrer !== 'null') return fromReferrer;
+  } catch {
+    // a referrer that is not a URL
+  }
+  return null;
+}
+
+/**
+ * Where host messages are addressed: the parent's origin when known, else '*'.
+ * The fallback keeps `wails://`, `file://` and hosts that strip the referrer working.
+ */
+const TARGET_ORIGIN = EMBEDDED ? parentOrigin() : null;
+
 export type ToHost =
   | { type: 'tingly-design:ready'; version: string | null; protocol: number | null; project: string | null; search: string; language: string; capabilities: HostCapability[] }
   | { type: 'tingly-design:location'; project: string | null; search: string };
@@ -26,7 +50,7 @@ export function hostHas(cap: HostCapability): boolean {
 }
 
 function tell(m: ToHost): void {
-  if (EMBEDDED) window.parent.postMessage(m, '*');
+  if (EMBEDDED) window.parent.postMessage(m, TARGET_ORIGIN ?? '*');
 }
 
 const projectOf = (search: string) => new URLSearchParams(search).get('p');
@@ -70,6 +94,8 @@ function openFromHost(project: string | null | undefined, search: string | undef
 /** One message from the host: the three it may ask of us, and its capability declaration. */
 function onHostMessage(e: MessageEvent): void {
   if (e.source !== window.parent && e.source !== window.opener) return;
+  // with a known parent origin, only messages from it; without one, the source check above stands
+  if (TARGET_ORIGIN && e.origin !== TARGET_ORIGIN) return;
   const d: unknown = e.data;
   if (!isHostMessage(d)) return;
   switch (d.type) {
