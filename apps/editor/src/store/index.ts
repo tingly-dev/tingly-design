@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { initialChatOpen, initialPane, type PaneId } from '../panes';
+import { initialChatOpen, initialPane, initialPanelTab, type PaneId, type PanelTab } from '../panes';
 import { turnOfDelegate } from '../turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './agent';
@@ -94,7 +94,7 @@ export interface State extends AgentState, ReviewState, UiState, SlidesState, Mo
   pane: PaneId | null;
   /** the conversation column on the left, open beside the kind's own list and the right pane */
   chatOpen: boolean;
-  panelTab: 'props' | 'code' | 'tweaks' | 'theme';
+  panelTab: PanelTab;
   /** rendered instances per tid, per artboard (for "Repeating group · N items") */
   counts: Record<string, Record<number, number>>;
   /** layer-tree hover, mirrored as an outline inside the artboard */
@@ -238,6 +238,7 @@ const projectCtx: ProjectCtx = {
   remarks: (name) => readRemarks(name),
   clearPointers: () => clearPointers(),
   initialPane: (kind) => initialPane(kind),
+  initialPanelTab: (kind) => initialPanelTab(kind),
   initialChatOpen: (kind, pane) => initialChatOpen(kind, pane as PaneId | null),
 };
 

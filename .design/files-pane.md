@@ -1,6 +1,6 @@
-# 画布的文件面板
+# 画布的文件面板（右栏的 Files 页签）
 
-状态：第一期（列表 + 预览 + 插入画布）已实施；其余类型的接入、编辑写回、拖放、在文件管理器里显示是没做的。
+状态：第一期（列表 + 预览 + 插入画布）已实施；文件列表现在是画布右栏的一个 **Files 页签**（不再是独立侧栏、也不再占顶栏图标）。其余类型的接入、编辑写回、拖放、在文件管理器里显示是没做的。页签集合与这次移动的范围见 [right-panel.md](./right-panel.md)。
 
 ## 问题
 
@@ -17,9 +17,9 @@
 
 **列表放哪**
 
-1. 右侧面板加一个"文件"页签（`RightPanel` 的 props/code/tweaks/theme 再加一个）——页签已经不少，而且文件和"当前选中元素"是两个问题，挤在一个面板里互相抢地方。
+1. **右侧面板的 Files 页签**——采用这条。MUI 的 scrollable `Tabs` 放得下 Properties / Code / Tweaks / Theme / Files 五个页签（312px 默认宽、英文也放得下，不出现翻页按钮）；文件和"当前选中元素"仍是两个问题，但一个面板只留一条页签条、一条宽度、一个关闭按钮，比两块侧栏省一个顶栏图标。
 2. 启动页卡片或项目菜单里列文件——离画布太远，看到了也用不上。
-3. **一个独立的侧面板（`PaneId`），画布专用**——图层树、模板值都是这样并列的面板，顶栏一个按钮开合，互不打扰。选了这条。
+3. 一个独立的侧面板（`PaneId`）——最早选过，现已撤掉：多一块侧栏就多一套标题、关闭和宽度记忆，顶栏也多一个 14px 的图标。
 
 **列表怎么来**
 
@@ -35,16 +35,18 @@
 
 **预览**：点行开共用的 `Dialog`。图片直接 `<img>`；文本类扩展名（json、md、txt、csv、tsv、css、js、html、svg、xml、yml）经 `/raw/` 拿文本放 `<pre>`（200 KB 截断）；PDF 和其余二进制给"新窗口打开"的链接（`/raw/` 自带正确的 content-type 和 CSP）。第一期只读：文本编辑要过写回引擎（撤销、journal、外部编辑合并）才能不踩人正在改的文件，单列。
 
-**画布之外**：面板按钮是按 `KIND_PANE_IDS` 表登记的，`files` 只登记给 `design` 是刻意的。slides 有 `slides/`、dashboard 有 `data/`、design system 有 `assets/`，形状上没有只属于画布的东西——组件本体（列文件、预览、复制路径）是通用的，插到画布这一步是画布特有。等第二种类型要接时，把"插入"那一步抽成每类型一格的表即可；不预先抽。
+**画布之外**：页签按 `panelTab` 登记，`files` 只在 `design` 出现是刻意的。slides 有 `slides/`、dashboard 有 `data/`、design system 有 `assets/`，形状上没有只属于画布的东西——组件本体（列文件、预览、复制路径）是通用的，插到画布这一步是画布特有。等第二种类型要接时，把"插入"那一步抽成每类型一格的表即可；不预先抽。
 
 ## 现行契约
 
 - `apps/server/src/store/files.ts` 的 `listProjectEntries(name)`：走项目文件夹，跳过点文件与 `node_modules`，回 `{ entries: { path, size, mtime }[] }`，按路径排序；`apps/server/src/routes/assets.ts` 挂 `GET /api/projects/:p/entries`。同一处还有只读的 `GET /api/projects/:p/entry?path=…`（`store/paths.ts` 的 `entryRel` 校验、`entryType` 定 media type），预览、缩略图和"新窗口打开"都走它——`/raw/` 只认 `assetRel` 的目录，够不着根目录里的散文件；只读，写还是走 `/file` 和 `/assets`。
 - 监听器（`serve.ts` 的 `onChange`）对编辑器不认识的文件（非 tracked、非 asset、无点段）发布空的 `entries` 事件，只说"文件夹变了"。
-- `apps/editor/src/panes.ts`：`PaneId` 加 `'files'`，只登记在 `KIND_PANE_IDS.design`；`components/panes.tsx` 的 `PANE_DEF` 加图标与名字（`common.pane.files`）。
-- `apps/editor/src/components/canvas/FilesPane.tsx`：列表（图标按类型、图片行带缩略图、名字 + 所在文件夹 + 大小）、行菜单（放到画布 / 新窗口打开 / 下载 / 复制路径）、点行预览（共用 `Dialog`，底部也有下载和新窗口）、`SideResizer id="files"`（宽度记在本机，`sideWidth.ts` 的 `SIDES.files`）。下载走 `local.ts` 的 `download`（先把 `/entry` 读成 Blob，命令行的 `headless.ts` 能接住）。
+- `apps/editor/src/panes.ts`：`PanelTab` 加 `'files'`（画布）；`PaneId` 不再有 `'files'`，`KIND_PANE_IDS.design` 只剩 `inspector` / `review`。旧的 `dc.pane.<kind> = 'files'` 在 `initialPanelTab` 里迁移一次，打开 Files 页签。
+- `apps/editor/src/components/panel/RightPanel.tsx`：MUI `Tabs`（`variant="scrollable"`、`scrollButtons={false}`、5 个页签在默认 312px 里刚好放得下）、关闭按钮用 MUI `IconButton` + `Tooltip`；Files 页签的内容是 `FilesPane`，此时不画图层树。
+- `apps/editor/src/components/canvas/FilesPane.tsx`：只留列表（图标按类型、图片行带缩略图、名字 + 所在文件夹 + 大小）、行菜单（放到画布 / 新窗口打开 / 下载 / 复制路径）、点行预览（共用 `Dialog`，底部也有下载和新窗口）；没有 `<aside>`、`SideResizer`、标题行和关闭按钮。下载走 `local.ts` 的 `download`（先把 `/entry` 读成 Blob，命令行的 `headless.ts` 能接住）。
+- 宽度：Files 页签用检查器这一列的宽度；旧的 `dc.w.files` 在 `applySideWidths` 里并入 `dc.w.inspector`，`sideWidth.ts` 不再有 `SIDES.files`。
 - 实时：订阅 store 的 `assetRev`，变化后重新拉 `entries`。
-- 词条在 i18n 的 `files` 区（en 与 zh 成对）；端到端套件 `e2e/files.py`。
+- 词条在 i18n 的 `files` 区（en 与 zh 成对），页签名是 `panel.tabs.files`；端到端套件 `e2e/files.py`（先点 `[data-tab="files"]`）。
 
 ## 还开着的问题
 

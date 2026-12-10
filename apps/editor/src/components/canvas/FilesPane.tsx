@@ -4,11 +4,10 @@ import { uniqueNoteId } from '@dc/core';
 import { api } from '../../api';
 import { toast, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
-import { SideResizer } from '../SideResizer';
 import { RowMenu } from '../RowMenu';
 import { MenuItem } from '../Menu';
 import { Dialog } from '../Dialog';
-import { Close, FilePdf, FileText, FileZip } from '../icons';
+import { FilePdf, FileText, FileZip } from '../icons';
 import { download } from '../../local';
 import { fmtSize } from '../../format';
 import { toCanvas } from './view';
@@ -38,10 +37,10 @@ function sizeOfUrl(url: string): Promise<{ w: number; h: number }> {
 }
 
 /**
- * The canvas's files pane: the project folder as it is on disk — what the person
- * brought in, what a tool just wrote, beside the editor's own files. One side
- * pane of its own (not a panel tab), canvas only on purpose (.design/files-pane.md):
- * list, preview and copy path are kind-neutral, "put on canvas" is the canvas step.
+ * The canvas's files list: the project folder as it is on disk — what the person
+ * brought in, what a tool just wrote, beside the editor's own files. It is a tab of
+ * the right panel (.design/files-pane.md): list, preview and copy path are
+ * kind-neutral, "put on canvas" is the canvas step.
  */
 export function FilesPane() {
   const { t } = useTranslation();
@@ -175,14 +174,7 @@ export function FilesPane() {
   }
 
   return (
-    <aside className="filespane" aria-label={t('common.pane.files')}>
-      <SideResizer id="files" edge="start" name={t('common.pane.files')} />
-      <div className="tabs">
-        <span className="ftitle">{t('common.pane.files')}</span>
-        <button className="ib x" aria-label={t('panel.closeLabel')} title={t('panel.closeTitle')} onClick={() => useStore.setState({ pane: null })}>
-          <Close />
-        </button>
-      </div>
+    <div className="filespane">
       <div className="fbody">
         {failed ? (
           <div className="fempty">{t('files.loadFailed')}</div>
@@ -193,7 +185,7 @@ export function FilesPane() {
         )}
       </div>
       {preview && <FilePreview project={project!} entry={preview} onPlace={() => void putOnCanvas(preview)} onDownload={() => void downloadEntry(preview)} onClose={() => setPreview(null)} />}
-    </aside>
+    </div>
   );
 }
 

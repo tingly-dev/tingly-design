@@ -1,7 +1,8 @@
 # 编辑器的 UI 层：CSS token 之上接入 Tingly Box 的 MUI 主题
 
-状态：**主题与请求栏已实施**；其余面板、右侧栏和对话框仍在 CSS 上，按需迁移。请求栏的交互见
-[composer.md](./composer.md)，主题来源见 [editor-themes.md](./editor-themes.md)，
+状态：**主题、请求栏与右侧栏页签已实施**；其余面板和对话框仍在 CSS 上，按需迁移。请求栏的交互见
+[composer.md](./composer.md)，右侧栏这次只换了页签条（[right-panel.md](./right-panel.md)），
+主题来源见 [editor-themes.md](./editor-themes.md)，
 跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
 
 ## 1. 方向
@@ -71,6 +72,10 @@ button 12.5、h6 13.5、h5 14.5；`spacing: 4`，让 `sx` 用 4 / 6 / 8 / 10 / 1
 `Tooltip`、`Button`、`useMediaQuery`。结构、网格测量与交互来自 Tingly Box 的 composer；
 业务（store、附件、delegate、interject、i18n）仍是编辑器的。细节见 [composer.md](./composer.md)。
 
+右侧栏的页签条也用同一份主题：`RightPanel` 的 `Tabs` / `Tab`（首页签的 scrollable 排布）、
+关闭按钮的 `IconButton` + `Tooltip`；检查器里的字段、图层树、文件行仍是 CSS 组件，
+这次只换页签条与它的关闭按钮（[right-panel.md](./right-panel.md)）。
+
 ## 5. 体积
 
 `apps/editor/dist/assets/index-*.js`（同一台机器、同一 Node）：
@@ -88,7 +93,7 @@ button 12.5、h6 13.5、h5 14.5；`spacing: 4`，让 `sx` 用 4 / 6 / 8 / 10 / 1
 | 步 | 内容 | 状态 |
 |---|---|---|
 | 1 | MUI 依赖、主题映射、Provider、请求栏移植、#668 停靠切换 | **已实施** |
-| 2 | 右侧栏 tab 化（#103）以同一主题为基座 | 另线程，等主题稳定 |
+| 2 | 右侧栏 tab 化（#103）以同一主题为基座 | **已实施**（只做 Files 页签，见 [right-panel.md](./right-panel.md)） |
 | 3 | 菜单 / 对话框 / 分段控件按需迁移 | 后续，逐个替换，不改行为 |
 | 4 | 画布、幻灯片、文档内部的外观 | 不迁移：工作内容有自己的颜色与排版 |
 

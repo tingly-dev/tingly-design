@@ -6,7 +6,6 @@ import { fitAll, focusBoard } from './components/canvas/view';
 import { installShortcuts } from './shortcuts';
 import { Canvas } from './components/canvas/Canvas';
 import { CanvasTopBar, LeftBar, RightBar } from './components/canvas/Bars';
-import { FilesPane } from './components/canvas/FilesPane';
 import { PromptBar } from './components/PromptBar';
 import { FocusView, MoveToBoardMenu, NoteFormatBar } from './components/Overlays';
 import { SendToDialog } from './components/SendTo';
@@ -163,7 +162,6 @@ function CanvasApp() {
           <KindJournal />
         </main>
         <KindPanel when={(pane === 'inspector' || pane === 'review') && mode === 'edit'} />
-        {pane === 'files' && mode === 'edit' && <FilesPane />}
         <KindContext />
         <SendToDialog />
         <MoveToBoardMenu />
