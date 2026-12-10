@@ -1,4 +1,4 @@
-import { memo, useState, type CSSProperties } from 'react';
+import { memo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NOTE_SIZES, isShape, lockAxis, noteBox, readModifiers, type NoteEntry } from '@dc/core';
 import { canvasOf, useStore } from '../../store';
@@ -97,6 +97,8 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const cropping = useStore((s) => s.cropping === id);
   const [live, setLive] = useState<NoteEntry | null>(null);
   const [dimmed, setDimmed] = useState(false);
+  // Escape cancels this edit: the blur it triggers must not commit what was typed
+  const cancelled = useRef(false);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
 
   if (typeof note.x !== 'number' || typeof note.y !== 'number') return null;
@@ -340,14 +342,37 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
     window.addEventListener('keydown', key);
   };
 
-  const commitText = (text: string) => {
+  const commitText = (text: string, cancel = false) => {
     useStore.setState({ editingNote: null });
-    if (!text.trim() && !note.text?.trim()) {
+    if (!note.text?.trim() && (cancel || !text.trim())) {
+      // a note made only to be typed into does not stay behind empty
       editCanvas((c) => void delete c.notes[id], `${id} removed (empty)`, false);
       useStore.setState({ selection: null });
       return;
     }
-    if (text !== note.text) updateNote(id, { text }, 'text');
+    if (!cancel && text !== note.text) updateNote(id, { text }, 'text');
+  };
+
+  /** A note's textarea finishes like text edited in place on an artboard (`.design/text-editing.md`):
+   *  Enter writes a line break, ⌘/Ctrl+Enter finishes, Escape cancels, a blur commits — and an IME's
+   *  own Enter/Escape belongs to the composition, never to this edit. */
+  const noteKeys = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    e.stopPropagation();
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelled.current = true;
+      e.currentTarget.blur();
+    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      e.currentTarget.blur();
+    }
+  };
+
+  const noteBlur = (e: React.FocusEvent<HTMLTextAreaElement>) => {
+    const cancel = cancelled.current;
+    cancelled.current = false;
+    commitText(e.currentTarget.value, cancel);
   };
 
   const handles: Handle[] = line ? ['p1', 'p2'] : shape ? ['nw', 'ne', 'sw', 'se'] : title ? [] : ['e'];
@@ -441,10 +466,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       minWidth: editing ? 120 : undefined,
     };
     body = editing ? (
-      <textarea autoFocus defaultValue={n.text} aria-label={t('canvas.note.titleLabel')} rows={Math.max(1, (n.text ?? '').split('\n').length)} onBlur={(e) => commitText(e.currentTarget.value)} onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) e.currentTarget.blur();
-      }} style={{ width: Math.max(160, (n.text?.length ?? 4) * size * 0.95) }} />
+      <textarea autoFocus defaultValue={n.text} aria-label={t('canvas.note.titleLabel')} rows={Math.max(1, (n.text ?? '').split('\n').length)} onBlur={noteBlur} onKeyDown={noteKeys} style={{ width: Math.max(160, (n.text?.length ?? 4) * size * 0.95) }} />
     ) : (
       n.text || <span style={{ opacity: 0.35 }}>{t('canvas.text.placeholder')}</span>
     );
@@ -463,10 +485,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       background: `var(--note-${n.fill ?? 'default'}, var(--note-default))`,
     };
     body = editing ? (
-      <textarea autoFocus defaultValue={n.text} aria-label={t('canvas.note.contentLabel')} style={{ minHeight: Math.max(24, size * 1.45 * 3) }} onBlur={(e) => commitText(e.currentTarget.value)} onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape') e.currentTarget.blur();
-      }} />
+      <textarea autoFocus defaultValue={n.text} aria-label={t('canvas.note.contentLabel')} style={{ minHeight: Math.max(24, size * 1.45 * 3) }} onBlur={noteBlur} onKeyDown={noteKeys} />
     ) : (
       n.text
     );
