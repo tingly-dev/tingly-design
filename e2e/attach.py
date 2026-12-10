@@ -206,7 +206,9 @@ async def main():
             await expect(ask.locator('.attach-chip')).to_have_count(2)
             await ask.screenshot(path=OUT + 'attach-docs.png')
             await ask.locator('textarea').fill('Add a short section on the Q3 numbers')
-            await ask.locator('button.send').click()
+            # Enter, not the send button: in this narrow bar the hint line under the box wraps and, on the
+            # blur a click causes, disappears, moving the button out from under the pointer before mouseup
+            await ask.locator('textarea').press('Enter')
             ok = await wait_for(lambda: len(lines(claude_log)) >= 3, 10)
             run = lines(claude_log)[2] if ok else {}
             check('the doc bar hands its attachments to Claude Code', ok and len(run.get('files', {})) == 2 and 'Doc folder' in run.get('prompt', ''), run.get('prompt', '')[-300:])
