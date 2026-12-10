@@ -25,6 +25,7 @@
     "knip": "knip --no-progress",
     "depcheck": "depcruise apps packages --config .dependency-cruiser.cjs",
     "bundle": "node scripts/bundle.mjs",
+    "examples": "node scripts/examples.mjs",
     "dc-import": "node packages/import/bin/dc-import.mjs",
     "tingly-design": "tsx apps/server/src/cli.ts",
     "e2e": "python3 e2e/run.py",
