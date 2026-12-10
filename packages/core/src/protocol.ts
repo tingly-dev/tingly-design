@@ -1,5 +1,6 @@
 import type { StatementResult } from './exec';
-import type { DashReport, DataState, Params } from './dash';
+import type { DashReport, DataState } from './dash';
+import type { Params } from './sql';
 
 /** Messages between the editor and its sandboxed iframes. Every message carries `dc`. */
 
