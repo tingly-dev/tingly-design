@@ -16,7 +16,7 @@ const suiteSet = (plan) => new Set(plan.suites);
 test('the manifest reads the 71 suites and the smoke subset', () => {
   assert.equal(manifest.suites.size, 71);
   assert.deepEqual(manifest.smoke, ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']);
-  assert.equal(manifest.weights.get('baseline'), 408);
+  assert.equal(manifest.weights.get('baseline'), 60);
 });
 
 test('a RequestBar change selects attach and the chat/pane suites', () => {

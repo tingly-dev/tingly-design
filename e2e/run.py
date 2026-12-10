@@ -54,9 +54,10 @@ SUITES = {
 # The per-PR subset: open, edit and save in every kind, plus the cross-kind chrome every kind shares
 # (project search, the command palette, the request bar's run feed).
 SMOKE = ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']
-# Seconds per suite measured on the nightly run of 2026-12-07 (four slices); they balance the slices
-# (an unlisted suite counts WEIGHT_DEFAULT). Re-measure when suites get noticeably faster or slower.
-WEIGHTS = {'baseline': 408, 'pptx': 82, 'export_menu': 81, 'copy_png': 69, 'prototype': 68, 'archive': 54,
+# Seconds per suite measured on the nightly run of 2026-12-07 (four slices); baseline was re-measured locally on
+# 2026-12-10 after recording each project once and running the looks side by side (e2e/baseline.py).
+# They balance the slices (an unlisted suite counts WEIGHT_DEFAULT). Re-measure when suites get noticeably faster or slower.
+WEIGHTS = {'baseline': 60, 'pptx': 82, 'export_menu': 81, 'copy_png': 69, 'prototype': 68, 'archive': 54,
            'launcher': 53, 'chat_panel': 51, 'external_edit': 49, 'export': 48, 'claude_design': 48,
            'pointer': 46, 'run_feed': 45, 'chat_interject': 43, 'check_snapshots': 38, 'linked_page': 38,
            'export_image': 37, 'folders': 36, 'chat_copy': 35, 'side_resize': 33, 'folder_groups': 32,
