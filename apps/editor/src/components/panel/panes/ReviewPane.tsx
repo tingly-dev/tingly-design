@@ -5,6 +5,7 @@ import { display, parsed, togglePane, useStore } from '../../../store';
 import { clearRemarks, focusRemark, placeOf, removeRemark, sendable, sendRemarks, setRemarkText } from '../../../review';
 import { LOCATE } from '../../../locate';
 import { Close } from '../../icons';
+import { IconButton } from '../../ui/IconButton';
 import { SideResizer } from '../../SideResizer';
 
 /** One remark: its number (the pin's), what it points at, the person's words. */
@@ -48,9 +49,9 @@ function Card({ remark, n }: { remark: Remark; n: number }) {
           </span>
           <span className="rvplace">{placeOf(remark.file)}</span>
         </span>
-        <button className="ib sm" aria-label={t('review.remove', { n })} title={t('review.remove', { n })} onClick={(e) => (e.stopPropagation(), removeRemark(remark.id))}>
+        <IconButton size="sm" label={t('review.remove', { n })} onClick={(e) => (e.stopPropagation(), removeRemark(remark.id))}>
           <Close />
-        </button>
+        </IconButton>
       </div>
       {lost && <div className="rvlostnote">{t('review.lost')}</div>}
       <textarea
@@ -94,9 +95,9 @@ export function ReviewPane() {
             {t('review.clear')}
           </button>
         )}
-        <button className="ib x" aria-label={t('review.close')} title={t('review.close')} onClick={() => togglePane('review')}>
+        <IconButton className="x" label={t('review.close')} onClick={() => togglePane('review')}>
           <Close />
-        </button>
+        </IconButton>
       </div>
       <div className="rvlist">
         {remarks.length === 0 ? (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, type ImageState } from '../api';
 import { useStore } from '../store';
+import { Chip } from './ui/Chip';
 import { Picture } from './icons';
 
 /**
@@ -23,14 +24,15 @@ export function ImageToggle() {
   if (skip || !state?.configured) return null;
   const hint = !state.global ? t('prompt.image.globalOff') : state.project ? t('prompt.image.on') : t('prompt.image.off');
   return (
-    <button
-      className={`ctx-chip action imgtoggle${state.on ? ' on' : ''}`}
+    <Chip
+      className="imgtoggle"
+      on={state.on}
       aria-pressed={state.on}
       disabled={!state.global}
       title={hint}
       onClick={() => api.setImageState(project, !state.project).then(setState, () => {})}
     >
       <Picture size={12} /> {t('prompt.image.label')}
-    </button>
+    </Chip>
   );
 }
