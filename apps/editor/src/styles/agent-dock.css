@@ -255,7 +255,8 @@
 }
 
 
-/* `.app` gives these two the same weight as a kind's own rule (`.app.docs .dsask`, `.app.motion .dsask`); this file is last, so the pane's foot wins. */
+/* `.app` gives these two the same weight as a kind's own rule (`.app.docs .dsask`, `.app.motion .dsask`); this file is last, so the pane's foot wins.
+   The card (border, radius, focus ring) is the MUI Paper in RequestBar. */
 .app :is(.prompt, .dsask).chat-composer {
   position: relative;
   left: auto;
@@ -270,17 +271,7 @@
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: stretch;
-  border: 1px solid var(--line);
-  border-radius: var(--r-float);
-  box-shadow: none;
   z-index: auto;
-}
-
-
-.prompt.chat-composer:focus-within,
-.dsask.chat-composer:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 

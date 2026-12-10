@@ -91,6 +91,8 @@ export default {
     busyClaude: 'Claude Code is still working on the last request. Wait for it to finish or stop it first; what you wrote stays here.',
     fold: 'Collapse the prompt',
     unfold: 'Open the prompt',
+    dock: 'Move the prompt into the conversation column',
+    float: 'Move the prompt back to the bottom',
     enterHint: 'Enter to send, Shift + Enter for a new line',
   },
   chat: {

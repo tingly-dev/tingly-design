@@ -8,15 +8,15 @@
   left: 50%;
   bottom: 16px;
   transform: translateX(-50%);
-  width: min(640px, calc(100% - 32px));
-  background: var(--panel);
-  border-radius: var(--r-float);
-  box-shadow: var(--lift-shadow);
-  transition: box-shadow 0.15s var(--ease);
+  width: min(720px, calc(100% - 32px));
   display: flex;
   flex-direction: column;
   z-index: 25;
 }
+
+
+/* The card itself is MUI's Paper (`.composer-card`, styled by the theme and the bar's sx):
+   the outer element only places the bar and holds the run feed and the hints around it. */
 
 
 /* the composer is one card: the head (what it is about, the bar's tools), the writing row (paperclip, text, who answers, send), and, only when there is something to say, an options row under it.
@@ -150,10 +150,7 @@
 }
 
 
-.prompt:focus-within,
-.dsask:focus-within {
-  box-shadow: var(--lift-shadow), 0 0 0 3px var(--accent-soft);
-}
+/* the focus ring is the composer card's (MUI Paper in RequestBar) */
 
 
 /* a narrow window stacks who-answers under the writing row, as Tingly Box's composer drops its actions to a second line */
@@ -469,7 +466,22 @@
 
 .prompt .head .bar-tools,
 .dsask .head .bar-tools {
-  margin-left: auto;
+  margin-left: 0;
+}
+
+
+/* the Enter hint sits in the head row, where appearing on focus costs no height */
+.head-hint {
+  margin-right: 6px;
+  color: var(--faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .head-hint {
+    display: none;
+  }
 }
 
 
@@ -1249,8 +1261,8 @@ button.file-chip:hover {
 }
 
 
-.prompt .compose .setup,
-.dsask .compose .setup {
+.prompt .opts .setup,
+.dsask .opts .setup {
   color: var(--accent);
   white-space: nowrap;
 }
