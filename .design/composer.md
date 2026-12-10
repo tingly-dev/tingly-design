@@ -44,14 +44,16 @@
 |---|---|---|
 | 头 | 左：这次请求针对什么（`.target` chip）；右：Enter 提示、停靠 / 移回、历史、折叠 | TB 的 `context` 行（`mb 1.25 / pb 1 / border-bottom divider`） |
 | 附件 | 图片缩略图 / 文件 chip，× 移除 | TB 的 `chips`（`gap 6、mb 8、圆角 8、图片 28/圆角 6`） |
-| 书写行 | 输入独占整行 | TB 非 inline 布局的 `{input}` |
-| 工具栏 | 回形针 · 对话 / 引用 / ImageGen chip · 去设置 · 发送 / 停止 | TB 非 inline 布局的工具栏行（`plusButton, leftSlot` + 发送/停止） |
+| 书写行 | 回形针 · 输入 · 发送 / 停止 | TB 的 thread 布局（grid `attach input actions`） |
+| 设置行 | 对话 / 引用 / ImageGen · 去设置 | TB 放在卡片下方的 picker 行；编辑器为浮动栏把同一行留在卡片内 |
 
-TB 的 composer 有两种形态：`inlineRow` 时回形针/输入/发送同一行；带 `leftSlot` 时输入在上、
-工具行在下。编辑器的请求始终有“继续对话 / 引用 / ImageGen”，所以采用后者，与 TB 的
-New Session / Chat 页面一致。头部沿用 TB 的 `context` 行，因此“针对什么”与工具有了明确位置。
+TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行；文字超过单行宽度
+（用“文字对单行宽度”测量，不用渲染后的 textarea，避免宽化后按键来回跳）或有换行时，
+输入占一整行、回形针与发送落到下一行（`"input input input" "attach . actions"`）。
+编辑器的书写行逐值照搬这一行为；设置 chip 放在书写行下方（TB 把 model / effort 放在卡片下方，
+编辑器因为请求栏浮在画布上，把这行留在卡片内，避免文字落在任意画面上）。
 
-**窄列**：书写行与工具行保持单行；工具栏里的 chip 在放不下时水平滚动，不再换行堆高。
+**窄列**：书写行保持 `回形针 · 输入 · 发送`；设置行放不下时水平滚动，不换行堆高。
 输入框宽度小于 420px 或窗口 ≤ 560px 时，占位符换成短词 `prompt.bar.request`。
 
 ## 4. 交互
@@ -68,10 +70,12 @@ New Session / Chat 页面一致。头部沿用 TB 的 `context` 行，因此“�
 ## 5. 与 Tingly Box 的取舍
 
 **照搬**：Paper 的圆角 / 内边距 / 边框 / 焦点环 / 阴影、30px 圆形按钮、发送与停止配色、
-14px/1.65 输入、Inter 字体、附件 chip、拖入虚线、非 inline 槽位布局、工具行 chip 的 12px 文本按钮形态。
+14px/1.65 输入、Inter 字体、附件 chip、拖入虚线、thread grid 的书写行与“长文字下沉”、
+工具行 chip 的 12px 文本按钮形态。
 
 **编辑器自有**：头部这一行（目标 chip 与停靠 / 历史 / 折叠）是编辑器产品的需要，TB 用
-`context` 行承载同类内容；对话 / 引用 / ImageGen 是编辑器的设置 chip，用 TB 工具栏按钮的样式。
+`context` 行承载同类内容；对话 / 引用 / ImageGen 是编辑器的设置 chip，用 TB 工具栏按钮的样式，
+放在书写行下方（TB 把同类 picker 放在卡片下方）。
 **不采用**：斜杠命令 / `+` 技能菜单、发送方式下拉、ghost suggestion、Up/Down 历史、`/btw`、
 模型 / effort 选择器——与本产品请求模型或当前阶段不符（skills 不在本次范围）。
 

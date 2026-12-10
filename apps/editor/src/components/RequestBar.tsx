@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { locator } from '../locate';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -88,10 +88,20 @@ export function RequestBar({
   const chat = useChat();
   const inPane = !!chat.composer;
   useBarKeys(box);
-  // a height the person gave the box holds the text in a fixed box; giving it back measures the text again.
-  // The bar is re-parented into the conversation column, so it is measured again there (`inPane`).
+  // a height the person gave the box holds the text in a fixed box; giving it back measures the text again
   const [regrow, setRegrow] = useState(0);
   useAutoGrow(box, text, regrow + (inPane ? 1 : 0));
+  // the bar is re-parented into the conversation column, whose width is known only after that frame:
+  // measuring during the move can read a box that is still unlaid-out (three lines for an empty draft)
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const raf = requestAnimationFrame(() => {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [inPane]);
 
   const busy = !!busyRun;
   const canInterject = busy && busyRun?.kind === 'delegate' && !!onInterject && interjectable !== false;
@@ -105,20 +115,65 @@ export function RequestBar({
     if (!busy) setBlocked(false);
   }, [busy]);
 
-  // the 340px conversation column and a phone-width window get one short placeholder instead of a
-  // sentence cut in the middle; the width is the box's, so a narrow column is seen whatever the window is
-  const inputWrap = useRef<HTMLDivElement>(null);
+  // the writing row is Tingly Box's thread layout: attach, text and send share one line while the
+  // text fits; when it needs more (measured against the width the box has on a single line, so
+  // widening the box in the two-row layout does not flip back), attach and send drop below it.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const attachRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const oneLine = useRef({ width: 0, font: '' });
+  const canvasCtx = useRef<CanvasRenderingContext2D | null>(null);
+  const [multi, setMulti] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const mobile = useMediaQuery('(max-width: 560px)');
-  useEffect(() => {
-    const el = inputWrap.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 420));
-    ro.observe(el);
-    setNarrow(el.clientWidth < 420);
-    return () => ro.disconnect();
-  }, [inPane]);
   const stacked = narrow || mobile;
+  const measureLayout = useCallback(() => {
+    const row = rowRef.current;
+    const el = box.current;
+    if (!row || !el) return;
+    const cs = getComputedStyle(el);
+    const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+    oneLine.current = {
+      width: row.clientWidth - (attachRef.current?.offsetWidth ?? 0) - (actionsRef.current?.offsetWidth ?? 0) - 2 * gap,
+      font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
+    };
+    // the 340px conversation column keeps one short placeholder instead of a sentence cut in the middle
+    setNarrow(row.clientWidth < 420);
+  }, []);
+  const decideMulti = useCallback((value: string) => {
+    if (value.includes('\n')) return true;
+    const { width, font } = oneLine.current;
+    if (width <= 0 || value === '') return false;
+    canvasCtx.current ??= (() => {
+      try {
+        return document.createElement('canvas').getContext('2d');
+      } catch {
+        return null;
+      }
+    })();
+    const ctx = canvasCtx.current;
+    if (!ctx) return false;
+    ctx.font = font;
+    return ctx.measureText(value).width > width;
+  }, []);
+  useLayoutEffect(() => {
+    // the bar moves between the bottom of the work and the conversation column: measure again in its new width
+    measureLayout();
+    setMulti(decideMulti(text));
+  }, [text, inPane, measureLayout, decideMulti]);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      measureLayout();
+      setMulti(decideMulti(box.current?.value ?? ''));
+    });
+    ro.observe(row);
+    if (attachRef.current) ro.observe(attachRef.current);
+    if (actionsRef.current) ro.observe(actionsRef.current);
+    measureLayout();
+    return () => ro.disconnect();
+  }, [inPane, measureLayout, decideMulti]);
 
   const [keeping, setKeeping] = useState(false);
   const [sending, setSending] = useState(false);
@@ -249,7 +304,7 @@ export function RequestBar({
           }}
         >
           {head}
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0 }}>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0, flexShrink: 0 }}>
             {showEnterHint && (
               <Box component="span" className="head-hint" title={t('prompt.bar.enterHint')}>
                 {t('prompt.bar.enterHint')}
@@ -262,65 +317,56 @@ export function RequestBar({
         <AttachTray items={attach.items} onRemove={attach.remove} />
         <Box className="body" sx={{ position: 'relative', minWidth: 0 }}>
           <BandResizer id="request" name={t('prompt.bar.request')} edge="top" onReset={() => setRegrow((n) => n + 1)} measure={() => box.current?.offsetHeight ?? 44} />
-          <Box ref={inputWrap} sx={{ minWidth: 0 }}>
-            <InputBase
-              inputRef={box}
-              inputComponent="textarea"
-              fullWidth
-              value={text}
-              placeholder={stacked && !disabled ? t('prompt.bar.request') : placeholder}
-              inputProps={{ rows: 1, 'aria-label': t('prompt.bar.request') }}
-              onChange={(e) => setText(e.target.value)}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              onPaste={attach.handlers.onPaste}
-              onKeyDown={(e) => {
-                e.stopPropagation();
-                // Esc lets go of the box: the floating card folds its run row and the page keeps its keys
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                  return;
-                }
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void submit();
-                }
-              }}
-              sx={{
-                fontSize: fontSizes.base,
-                lineHeight: 1.65,
-                color: 'text.primary',
-                '& textarea': { padding: 0, maxHeight: '180px', overflowY: 'auto', resize: 'none' },
-              }}
-            />
-          </Box>
-          {/* Tingly Box's non-inline row: the paperclip, this request's settings, then send or stop.
-              The settings scroll when the column is too narrow to hold them, so the row never grows taller. */}
           <Box
+            ref={rowRef}
             className="compose"
-            sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.75, minWidth: 0, flexWrap: 'nowrap' }}
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+              gridTemplateAreas: multi ? '"input input input" "attach . actions"' : '"attach input actions"',
+              columnGap: 1,
+              rowGap: multi ? 0.75 : 0,
+              alignItems: 'center',
+              minWidth: 0,
+            }}
           >
-            <Box
-              className="opts"
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                flex: '1 1 auto',
-                minWidth: 0,
-                flexWrap: 'nowrap',
-                overflowX: 'auto',
-                scrollbarWidth: 'none',
-                '&::-webkit-scrollbar': { display: 'none' },
-                '& > *': { flexShrink: 0 },
-              }}
-            >
+            <Box ref={attachRef} sx={{ gridArea: 'attach', display: 'inline-flex', justifySelf: 'start', minWidth: 0 }}>
               <AttachButton onFiles={(f) => void attach.add(f)} disabled={disabled} />
-              {options}
-              {picker && <span className="picker">{picker}</span>}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, ml: 'auto' }}>
+            <Box sx={{ gridArea: 'input', minWidth: 0 }}>
+              <InputBase
+                inputRef={box}
+                inputComponent="textarea"
+                fullWidth
+                value={text}
+                placeholder={stacked && !disabled ? t('prompt.bar.request') : placeholder}
+                inputProps={{ rows: 1, 'aria-label': t('prompt.bar.request') }}
+                onChange={(e) => setText(e.target.value)}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onPaste={attach.handlers.onPaste}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  // Esc lets go of the box: the floating card folds its run row and the page keeps its keys
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                    return;
+                  }
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void submit();
+                  }
+                }}
+                sx={{
+                  fontSize: fontSizes.base,
+                  lineHeight: 1.65,
+                  color: 'text.primary',
+                  '& textarea': { padding: 0, maxHeight: '180px', overflowY: 'auto', resize: 'none' },
+                }}
+              />
+            </Box>
+            <Box ref={actionsRef} sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.5, justifySelf: 'end', minWidth: 0 }}>
               {(!busy || canInterject) && (
                 <Tooltip title={canInterject ? t('prompt.interject.send') : t('common.send')}>
                   <span>
@@ -358,6 +404,29 @@ export function RequestBar({
                 </Tooltip>
               )}
             </Box>
+          </Box>
+          {/* this request's settings sit under the writing row, as Tingly Box puts its pickers under the composer;
+              a narrow column scrolls them sideways instead of stacking rows */}
+          <Box
+            className="opts"
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              mt: 0.75,
+              minWidth: 0,
+              overflowX: 'auto',
+              scrollbarWidth: 'none',
+              '&::-webkit-scrollbar': { display: 'none' },
+              '& > *': { flexShrink: 0 },
+            }}
+          >
+            {options}
+            {picker && (
+              <Box component="span" className="picker" sx={{ ml: 'auto' }}>
+                {picker}
+              </Box>
+            )}
           </Box>
         </Box>
       </Paper>
