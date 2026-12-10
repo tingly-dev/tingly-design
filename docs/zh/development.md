@@ -28,11 +28,11 @@ pnpm tingly-design --help   # 从源码运行命令行（文档：cli.md）
 | `script/check/lint-deps` | `pnpm knip`，再 `pnpm depcheck` | 包含在 `all` 里 |
 | `script/check/bundle` | `pnpm bundle`、`.github/scripts/smoke-bundle.sh`、`npm pack --dry-run`；`--expect-version X` 还会核对宿主 ready 行报告的版本 | 发布构建 |
 | `script/check/e2e [套件…]` | 把套件和参数交给 `python3 e2e/run.py`（`--smoke`、`--shard I/N`、`--skip S`、`--jobs N`、`--timeout N`、`--offset N` 对应 `DC_E2E_OFFSET`）；`--from-impact [--base REF]` 让影响映射算出这次 diff 需要的套件，原样打印它的计划后跑这些套件，计划失败时退回 `--smoke` 并警告 | e2e workflow（PR 用 `--from-impact`） |
-| `script/check/changed` | 把 `pnpm verify --changed` 当作一步来跑：上面的影响映射决定检查，verify 负责执行；`--dry-run` 打印 verify 的 JSON 计划 | 本地 |
+| `script/check/changed` | 把 `pnpm verify --changed` 当作一步来跑：上面的影响映射决定检查，verify 负责执行；`--dry-run` 打印 verify 的 JSON 计划；带 `--json`、`--list-suites`、`--markdown` 或 `--dry-run` 时 stdout 只保留结果，进度行改走 stderr | 本地 |
 
 `all` 加 `--e2e-smoke` 会在静态检查后接着跑 PR 的冒烟子集。环境变量原样传递：`PLAYWRIGHT_BROWSERS_PATH`、`DC_CHROME`、`DC_CHROME_SANDBOX`、`DC_E2E_OFFSET` 按 `pnpm e2e` 的读法设置即可。入口是 POSIX `sh`，执行 `script/check/check.mjs`，所以 macOS（包括 bash 3.2）和 Linux 行为一致；Windows 请在 Git Bash 或 WSL 里跑。
 
-`script/check/changed` 不自己解析 diff：它把 `pnpm verify --changed` 当作一步来跑（见"按改动验证"），并把 `--json`、`--list-suites`、`--base` 等参数原样传过去。它的 `--dry-run` 用 `--json` 调 verify 并原样展示那份计划，而不是命令清单；`script/check/e2e --from-impact` 用同一份计划挑 PR 的 e2e 套件。
+`script/check/changed` 不自己解析 diff：它把 `pnpm verify --changed` 当作一步来跑（见"按改动验证"），并把 `--json`、`--list-suites`、`--base` 等参数原样传过去。它的 `--dry-run` 用 `--json` 调 verify 并原样展示那份计划，而不是命令清单。结果是机器可读时（`--json`、`--list-suites`、`--markdown`，以及 `--dry-run` 注入的 `--json`），stdout 只保留那份结果，步骤报告改走 stderr，所以管道和 `>> $GITHUB_STEP_SUMMARY` 不会被污染；终端上两路都看得到。`script/check/e2e --from-impact` 用同一份计划挑 PR 的 e2e 套件。
 
 ## PPTX 模块 smoke 语料
 

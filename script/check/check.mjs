@@ -58,7 +58,8 @@ Entries:
 
 Options:
   --dry-run            print the commands instead of running them (for changed:
-                       print verify's --json plan)
+                       print verify's --json plan; that JSON stays the only
+                       thing on stdout, the progress lines go to stderr)
   --fail-fast          stop at the first failure (default: run every step, report all)
   --e2e-smoke          (all) run the PR smoke subset after the static checks
   --expect-version V   (bundle) also check the host's ready line says V
@@ -183,7 +184,10 @@ function e2eSteps(args) {
 function runFromImpact(verifyArgs, runArgs, extraEnv) {
   const env = { ...process.env, ...(extraEnv || {}) };
   const shell = IS_WINDOWS ? { shell: true } : {};
-  const plan = spawnSync('pnpm', verifyArgs, { cwd: ROOT, env, encoding: 'utf8', ...shell });
+  // `--silent` keeps pnpm's `> script` banner off stdout: this output is parsed
+  // as JSON below, and with the banner present the parse always failed and the
+  // plan silently fell back to --smoke.
+  const plan = spawnSync('pnpm', ['--silent', ...verifyArgs], { cwd: ROOT, env, encoding: 'utf8', ...shell });
   if (plan.stdout) process.stdout.write(plan.stdout);
   if (plan.stderr) process.stderr.write(plan.stderr);
 
@@ -214,7 +218,20 @@ function packageScripts() {
   }
 }
 
-function changedSteps(args, dryRun) {
+/**
+ * Machine-readable output: the result goes to stdout untouched, so the status
+ * lines and pnpm's banner must not be there. This is `--json` (also injected by
+ * `--dry-run`), `--list-suites` and `--markdown` (read as a step summary).
+ * Everything else keeps the human report on stdout.
+ */
+const MACHINE_ARGS = ['--json', '--list-suites', '--markdown'];
+
+function machineOutput(flags, rest) {
+  if (flags.dryRun) return true;
+  return rest.some((arg) => MACHINE_ARGS.some((name) => arg === name || arg.startsWith(`${name}=`)));
+}
+
+function changedSteps(args, dryRun, machine) {
   const scripts = packageScripts();
   if (!scripts.verify) {
     process.stderr.write(
@@ -225,7 +242,16 @@ function changedSteps(args, dryRun) {
     process.exit(2);
   }
   const verifyArgs = ['verify', '--changed', ...(dryRun ? ['--json'] : []), ...args];
-  return [{ name: 'verify --changed', cmd: 'pnpm', args: verifyArgs }];
+  return [
+    {
+      name: 'verify --changed',
+      // `--silent` keeps pnpm's `> script` banner off stdout so the JSON and the
+      // plan stay machine-readable; it is an implementation detail, not shown.
+      cmd: 'pnpm',
+      args: [...(machine ? ['--silent'] : []), ...verifyArgs],
+      display: `pnpm ${verifyArgs.join(' ')}`,
+    },
+  ];
 }
 
 function buildSteps(command, flags, rest) {
@@ -245,7 +271,7 @@ function buildSteps(command, flags, rest) {
     case 'e2e':
       return e2eSteps(rest);
     case 'changed':
-      return changedSteps(rest, flags.dryRun);
+      return changedSteps(rest, flags.dryRun, machineOutput(flags, rest));
     case 'all': {
       requireNoArgs(rest, 'all');
       const steps = [
@@ -318,33 +344,40 @@ async function main() {
     return;
   }
 
-  process.stdout.write(`${bold(`check ${command}`)} — ${steps.length} step${steps.length === 1 ? '' : 's'}\n`);
+  // With a machine-readable result, the progress report goes to stderr so a
+  // pipe or `>> $GITHUB_STEP_SUMMARY` receives only the JSON / plan. A person
+  // at the terminal still sees both streams, the same as before.
+  const machine = command === 'changed' && machineOutput(flags, rest);
+  const status = machine ? process.stderr : process.stdout;
+  const say = (text) => status.write(text);
+
+  say(`${bold(`check ${command}`)} — ${steps.length} step${steps.length === 1 ? '' : 's'}\n`);
   const started = Date.now();
   const results = [];
 
   for (const step of steps) {
     if (step.skip) {
-      process.stdout.write(`\n${yellow('skip')} ${step.name} ${dim(`— ${step.skip}`)}\n`);
+      say(`\n${yellow('skip')} ${step.name} ${dim(`— ${step.skip}`)}\n`);
       results.push({ step, skipped: true });
       continue;
     }
-    process.stdout.write(`\n${bold('▶')} ${step.name} ${dim(`— ${display(step)}`)}\n`);
+    say(`\n${bold('▶')} ${step.name} ${dim(`— ${display(step)}`)}\n`);
     const begin = Date.now();
     const outcome = await spawnStep(step);
     const ms = Date.now() - begin;
     if (outcome.error) {
-      process.stdout.write(`${red('✘')} ${step.name} ${dim(`— ${outcome.error.message}`)}\n`);
+      say(`${red('✘')} ${step.name} ${dim(`— ${outcome.error.message}`)}\n`);
       results.push({ step, failed: true, detail: outcome.error.message, ms });
       if (flags.failFast) break;
       continue;
     }
     if (outcome.code === 0) {
-      process.stdout.write(`${green('✔')} ${step.name} ${dim(`— ${humanTime(ms)}`)}\n`);
+      say(`${green('✔')} ${step.name} ${dim(`— ${humanTime(ms)}`)}\n`);
       results.push({ step, ms });
       continue;
     }
     const detail = outcome.signal ? `signal ${outcome.signal}` : `exit ${outcome.code}`;
-    process.stdout.write(`${red('✘')} ${step.name} ${dim(`— ${detail}, ${humanTime(ms)}`)}\n`);
+    say(`${red('✘')} ${step.name} ${dim(`— ${detail}, ${humanTime(ms)}`)}\n`);
     results.push({ step, failed: true, detail, ms });
     if (flags.failFast) break;
   }
@@ -354,18 +387,16 @@ async function main() {
   const skipped = results.filter((r) => r.skipped);
   const passed = results.filter((r) => !r.failed && !r.skipped);
 
-  process.stdout.write(`\n${'─'.repeat(60)}\n`);
+  say(`\n${'─'.repeat(60)}\n`);
   if (failed.length === 0) {
-    process.stdout.write(
+    say(
       `${green(bold(`✔ ${passed.length} passed`))}${skipped.length ? dim(`, ${skipped.length} skipped`) : ''} — ${humanTime(elapsed)}\n`,
     );
     return;
   }
-  process.stdout.write(
-    `${red(bold(`✘ ${failed.length} of ${results.length} failed`))} — ${humanTime(elapsed)}\n`,
-  );
+  say(`${red(bold(`✘ ${failed.length} of ${results.length} failed`))} — ${humanTime(elapsed)}\n`);
   for (const result of failed) {
-    process.stdout.write(`  ${red('✘')} ${result.step.name} ${dim(`(${result.detail})`)}\n`);
+    say(`  ${red('✘')} ${result.step.name} ${dim(`(${result.detail})`)}\n`);
   }
   process.exit(1);
 }

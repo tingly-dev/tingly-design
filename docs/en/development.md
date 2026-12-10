@@ -28,11 +28,11 @@ pnpm tingly-design --help   # the command line from source (docs: cli.md)
 | `script/check/lint-deps` | `pnpm knip`, then `pnpm depcheck` | part of `all` |
 | `script/check/bundle` | `pnpm bundle`, `.github/scripts/smoke-bundle.sh`, `npm pack --dry-run`; `--expect-version X` also checks the version the host's ready line reports | the release build |
 | `script/check/e2e [suites…]` | `python3 e2e/run.py` with the suites and flags given (`--smoke`, `--shard I/N`, `--skip S`, `--jobs N`, `--timeout N`, `--offset N` for `DC_E2E_OFFSET`); `--from-impact [--base REF]` asks the impact map which suites the diff needs, prints its plan and runs those, falling back to `--smoke` with a warning if the plan fails | the e2e workflow (PRs use `--from-impact`) |
-| `script/check/changed` | runs `pnpm verify --changed` as one step: the impact map above decides the checks and verify runs them; `--dry-run` prints verify's JSON plan | local |
+| `script/check/changed` | runs `pnpm verify --changed` as one step: the impact map above decides the checks and verify runs them; `--dry-run` prints verify's JSON plan; with `--json`, `--list-suites`, `--markdown` or `--dry-run`, stdout holds only that result and the progress lines go to stderr | local |
 
 `all` takes `--e2e-smoke` to add the PR smoke subset after the static checks. Environment passes through untouched, so set `PLAYWRIGHT_BROWSERS_PATH`, `DC_CHROME`, `DC_CHROME_SANDBOX` or `DC_E2E_OFFSET` exactly as for `pnpm e2e`. The entries are POSIX `sh` shims around `script/check/check.mjs`, so macOS (bash 3.2 included) and Linux behave the same; on Windows run them under Git Bash or WSL.
 
-`script/check/changed` deliberately does not parse the diff itself: it runs `pnpm verify --changed` (see Changed-file verification) and passes `--json`, `--list-suites`, `--base` and the rest through. Its `--dry-run` runs verify with `--json` and shows that plan instead of the commands; `script/check/e2e --from-impact` uses the same plan to pick a PR's e2e suites.
+`script/check/changed` deliberately does not parse the diff itself: it runs `pnpm verify --changed` (see Changed-file verification) and passes `--json`, `--list-suites`, `--base` and the rest through. Its `--dry-run` runs verify with `--json` and shows that plan instead of the commands. When the result is machine-readable (`--json`, `--list-suites`, `--markdown`, or the `--json` that `--dry-run` adds), stdout holds only that result and the step report goes to stderr, so a pipe or `>> $GITHUB_STEP_SUMMARY` stays clean; a terminal still shows both. `script/check/e2e --from-impact` uses the same plan to pick a PR's e2e suites.
 
 ## PPTX module smoke corpus
 
