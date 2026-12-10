@@ -747,6 +747,31 @@
       "baseline": true
     },
     {
+      "area": "editor/input-modifiers",
+      "why": "The shared move/resize modifier reader and every gesture that uses it (drag, resize, Scale, nudge, row reorder)",
+      "paths": [
+        "packages/core/src/modifiers.ts",
+        "packages/sandbox/src/runtime.tsx",
+        "packages/sandbox/src/runtime/types.ts",
+        "apps/editor/src/shortcuts.ts",
+        "apps/editor/src/selectionCommands.ts",
+        "apps/editor/src/components/canvas/Canvas.tsx",
+        "apps/editor/src/components/canvas/Item.tsx",
+        "apps/editor/src/components/canvas/boardView.tsx",
+        "apps/editor/src/components/canvas/CropEditor.tsx",
+        "apps/editor/src/components/panel/layers/treeState.ts",
+        "apps/editor/src/components/panel/layers/treeDrag.ts"
+      ],
+      "suites": [
+        "modifiers",
+        "element_move",
+        "multi_select",
+        "canvas_scale",
+        "layers"
+      ],
+      "baseline": true
+    },
+    {
       "area": "sandbox",
       "why": "The artboard, dashboard and motion runtimes",
       "paths": [

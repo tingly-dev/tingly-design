@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { readModifiers } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { addBoard, addNote } from '../../actions';
 import { useCanvas, useStore } from '../../store';
@@ -147,13 +148,27 @@ export function Canvas() {
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
       flushView();
       setPanning(false);
       document.querySelector('.app')?.classList.remove('dragging');
       if (!moved && clearOnClick) useStore.setState({ selection: null, editingNote: null });
     };
+    // a lost pointer or a blurred window stops the pan where it is, without treating it as a click
+    const cancel = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
+      flushView();
+      setPanning(false);
+      document.querySelector('.app')?.classList.remove('dragging');
+    };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
   };
 
   const create = (e: React.PointerEvent) => {
@@ -181,7 +196,7 @@ export function Canvas() {
       if (d.kind === 'pen') d = { kind: 'pen', pts: [...d.pts, [q.x, q.y]] };
       else {
         let { x: x1, y: y1 } = q;
-        if (ev.shiftKey && d.kind === 'box') {
+        if (d.kind === 'box' && readModifiers(ev, 'resize').keepRatio) {
           const s = Math.max(Math.abs(x1 - d.x0), Math.abs(y1 - d.y0));
           x1 = d.x0 + Math.sign(x1 - d.x0 || 1) * s;
           y1 = d.y0 + Math.sign(y1 - d.y0 || 1) * s;
@@ -193,11 +208,23 @@ export function Canvas() {
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
       setDraft(null);
       finish(d);
     };
+    // a cancelled drawing leaves nothing behind
+    const cancel = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
+      setDraft(null);
+    };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
   };
 
   const finish = (d: Draft) => {
@@ -301,7 +328,7 @@ export function Canvas() {
                       className="drop-label"
                       style={{ transform: `scale(${1 / z})`, transformOrigin: '0 100%' }}
                     >
-                      {moveDrag.targetLocked ? t('canvas.move.lockedTarget', { title }) : moveDrag.alt ? t('canvas.move.copyTo', { title }) : t('canvas.move.moveTo', { title })}
+                      {moveDrag.targetLocked ? t('canvas.move.lockedTarget', { title }) : moveDrag.duplicate ? t('canvas.move.copyTo', { title }) : t('canvas.move.moveTo', { title })}
                     </span>
                   </div>
                 );

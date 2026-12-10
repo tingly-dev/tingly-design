@@ -1,3 +1,4 @@
+import { nudgeStep } from '@dc/core';
 import {
   copySelection,
   cutSelection,
@@ -5,6 +6,7 @@ import {
   duplicateSelection,
   flipSelection,
   moveCanvasRowTo,
+  moveSelectionStep,
   orderSelection,
   paste,
   selectFirstChild,
@@ -44,14 +46,28 @@ const TOOL_KEYS: Record<string, Tool> = {
 export const motionKeys: { handle: ((key: string, meta: boolean, shift: boolean) => boolean) | null } = { handle: null };
 
 /** Keyboard shortcuts, shared by the editor window and the artboard frames (which forward their keys). */
-export function handleKey(key: string, meta: boolean, shift: boolean, _alt = false): boolean {
+export function handleKey(key: string, meta: boolean, shift: boolean, alt = false): boolean {
   const s = useStore.getState();
   const k = key.toLowerCase();
   // the crop window owns the keyboard (CropEditor handles Esc, Enter, arrows and zoom; nothing else should act)
   if (s.cropping) return true;
+  // a selected element moves with the arrow keys (1 px, Shift 10 px) before a deck pages or a scene scrubs;
+  // Alt+↑ / Alt+↓ steps it among its siblings and never nudges. This comes before the list reordering
+  // below, so an element selected inside a slide reorders itself rather than moving the slide.
+  if (!meta && !s.present && s.mode !== 'play' && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/.test(key) && s.selected.some((x) => x.kind === 'el')) {
+    if (alt && (key === 'ArrowUp' || key === 'ArrowDown')) {
+      moveSelectionStep(key === 'ArrowUp' ? -1 : 1);
+      return true;
+    }
+    if (alt) return true;
+    const step = nudgeStep({ shiftKey: shift });
+    const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0;
+    const dy = key === 'ArrowUp' ? -step : key === 'ArrowDown' ? step : 0;
+    if (nudgeSelection(dx, dy)) return true;
+  }
   // Alt+↑/↓ moves the focused row in its list (a page, a slide, a scene, an artboard or canvas item);
   // Alt+Home/End takes it to the start or the end. The mouse has drag for the same moves.
-  if (!meta && _alt && s.mode !== 'play' && !s.present && (key === 'ArrowUp' || key === 'ArrowDown' || key === 'Home' || key === 'End')) {
+  if (!meta && alt && s.mode !== 'play' && !s.present && (key === 'ArrowUp' || key === 'ArrowDown' || key === 'Home' || key === 'End')) {
     const dir = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
     const edge = key === 'Home' ? 'first' : key === 'End' ? 'last' : null;
     if (s.kind === 'slides' && s.slide && !s.layout) {
@@ -76,19 +92,13 @@ export function handleKey(key: string, meta: boolean, shift: boolean, _alt = fal
       }
     }
   }
-  if (!meta && !s.present && s.mode !== 'play' && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/.test(key) && s.selected.some((x) => x.kind === 'el')) {
-    const step = shift ? 10 : 1;
-    const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0;
-    const dy = key === 'ArrowUp' ? -step : key === 'ArrowDown' ? step : 0;
-    if (nudgeSelection(dx, dy)) return true;
-  }
   if (s.kind === 'slides' && slideKey(key, meta, shift)) return true;
   if (s.kind === 'motion') {
     if (motionKeys.handle?.(key, meta, shift)) return true;
     // canvas tools mean nothing on a scene
     if (!meta && !shift && TOOL_KEYS[k]) return true;
   }
-  if (key === '?' && !meta && !_alt) {
+  if (key === '?' && !meta && !alt) {
     useStore.setState({ shortcutsOpen: !s.shortcutsOpen });
     return true;
   }

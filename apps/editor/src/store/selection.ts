@@ -61,8 +61,10 @@ export interface MoveDrag {
   target: string | null;
   /** the artboard under the pointer is locked: it shows, but the element cannot land there */
   targetLocked: boolean;
-  alt: boolean;
-  shift: boolean;
+  /** Alt is held: the drag leaves the original and lands a copy */
+  duplicate: boolean;
+  /** Shift is held: the shadow and the landing stay on one axis */
+  axisLock: boolean;
 }
 
 export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow' | 'scale';

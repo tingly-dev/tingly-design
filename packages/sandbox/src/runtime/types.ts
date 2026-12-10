@@ -35,8 +35,6 @@ export interface Drag {
   active: boolean;
   mode: 'reorder' | 'out';
   drop: { target: number; where: 'before' | 'after' } | null;
-  /** Alt held: the drag leaves a copy behind instead of moving (a drag out copies to another artboard) */
-  alt: boolean;
   saved: { opacity: string; transform: string; transition: string; willChange: string };
 }
 

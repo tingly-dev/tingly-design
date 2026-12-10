@@ -4,6 +4,7 @@ import {
   elementSource,
   getStyle,
   isShape,
+  isRepeated,
   newBoardSource,
   nextBoardPosition,
   rootElement,
@@ -308,6 +309,20 @@ export function orderSelection(to: 'first' | 'last'): void {
   } else if (sel?.kind === 'board') {
     moveCanvasRowTo({ kind: 'board', file: sel.file }, to === 'last' ? 'last' : 'first');
   }
+}
+
+/**
+ * Move the selected element one step earlier or later among its source siblings (Alt+↑ / Alt+↓).
+ * The tree's drop rules refuse repeated rows; a keyboard move does the same. One element for now:
+ * stepping a whole set would need an order-preserving batch, which the tree's drag already offers.
+ */
+export function moveSelectionStep(dir: -1 | 1): boolean {
+  const s = get();
+  if (s.selected.length > 1 || s.selection?.kind !== 'el') return false;
+  if (locked()) return false;
+  const src = display(s, s.selection.file);
+  if (!src || isRepeated(parsed(src), s.selection.tid)) return false;
+  return elementOp((tid) => ({ kind: 'move', tid, dir }));
 }
 
 export const WRAP_STYLES = {

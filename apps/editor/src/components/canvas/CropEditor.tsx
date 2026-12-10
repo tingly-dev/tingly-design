@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { clampCrop, coverCrop, isFullCrop, FULL_CROP, type CropRect, type NoteEntry } from '@dc/core';
+import { clampCrop, coverCrop, isFullCrop, nudgeStep, FULL_CROP, type CropRect, type NoteEntry } from '@dc/core';
 import { updateNote } from '../../actions';
 import { useStore } from '../../store';
 
@@ -273,7 +273,7 @@ export function CropEditor({ id, note, natural, src }: { id: string; note: NoteE
       }
       if (inField(e.target)) return;
       const { rect: r } = live.current;
-      const step = e.shiftKey ? 10 : 1;
+      const step = nudgeStep(e);
       if (e.key === 'Enter') apply();
       else if (e.key === 'ArrowLeft') setRect({ ...r, x: Math.max(0, r.x - step / (nw * live.current.scale)) });
       else if (e.key === 'ArrowRight') setRect({ ...r, x: Math.min(1 - r.w, r.x + step / (nw * live.current.scale)) });
