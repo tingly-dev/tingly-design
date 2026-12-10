@@ -107,7 +107,7 @@ class Server:
             raise RuntimeError(f'ports {API_PORT}/{EDITOR_PORT} are in use; set DC_E2E_OFFSET to a free lane')
         env = {k: v for k, v in os.environ.items() if not k.startswith('ANTHROPIC_')}
         tmp = tempfile.mkdtemp(prefix='dc-perf-')
-        env.update(DC_PROJECTS=FIXTURES, DC_SAMPLES='0', DC_CONFIG=os.path.join(tmp, 'ai.json'), DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}')
+        env.update(DC_PROJECTS=FIXTURES, DC_CONFIG=os.path.join(tmp, 'ai.json'), DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}')
         try:
             say('building the sandbox …')
             log = open(os.path.join(self.logdir, 'sandbox.log'), 'w')

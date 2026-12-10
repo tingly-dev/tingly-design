@@ -26,12 +26,15 @@ pnpm bundle        # builds, then writes dist/tingly-design/
 | `server.mjs` | `tingly-design serve`: the server alone, for a host. |
 | `tingly-design.json` | `{ name, version, protocol, entry, node }`: check `protocol` before launching. |
 | `editor/`, `sandbox/` | The built editor and the artboard runtime. |
-| `samples/` | The sample projects, copied into a projects folder that does not exist yet, filed together in a launcher group named `tingly-design`. Only the projects' files go in; whatever a machine keeps beside them (journal, run reports, Claude Code session, transcript) does not. |
 | `scripts/`, `.claude/skills/` | What Claude Code reads and runs when work is handed to it. |
+
+The bundle carries no sample projects, and the server never adds projects of its own: the projects folder holds exactly what the host or the person put there.
 
 Copy the folder anywhere; it does not need this repository or `node_modules`.
 
 Released versions come ready-made: `tingly-design-<ver>.tgz` and its `.sha256` on the GitHub release, or the same contents as the npm package `@tingly-dev/tingly-design` (also published as `tingly-design`). It unpacks into `package/`, which is this folder, plus `LICENSE` (Apache-2.0), `NOTICE` and `THIRD_PARTY_LICENSES.txt` (the notices of the dependencies bundled in).
+
+The examples are a download of their own on the same release: `tingly-design-examples-<ver>.tar.gz` and its `.sha256`, built from the repository's `projects/` by `pnpm examples`. Unpack it and copy the projects you want into `DC_PROJECTS` (the archive's `examples/` folder holds them); the server does not install them itself. See `.design/packaging-examples.md`.
 
 ## 2. Launching it
 
@@ -42,7 +45,7 @@ Run `node <bundle>/server.mjs` with these variables:
 | `PORT` | `0` to let the server pick a free port (read it from the ready line), or a fixed port. |
 | `DC_HOST` | Leave unset: the server listens on `127.0.0.1`. The host is what people reach. |
 | `DC_BASE_PATH` | The prefix it is mounted under, such as `/design`. One or more segments work (`/apps/design/<key>`); every route, the editor and its assets move below the whole prefix, and the bare prefix redirects to `prefix/`. Forward the path unchanged. |
-| `DC_PROJECTS` | A folder in the host's data directory, such as `~/.tingly-box/design/projects`. If it does not exist, it starts with the samples (`DC_SAMPLES=0` to start empty). Unset, the bundle keeps projects in `~/.tingly-design/projects`, never inside its own folder, which an upgrade replaces. While it runs, the server keeps a `.server.json` there, so `tingly-design open` and `new` on the same folder go through it ([command line](./cli.md#with-the-editor-open)). |
+| `DC_PROJECTS` | A folder in the host's data directory, such as `~/.tingly-box/design/projects`. A missing folder is created empty; the server never seeds projects. Unset, the bundle keeps projects in `~/.tingly-design/projects`, never inside its own folder, which an upgrade replaces. While it runs, the server keeps a `.server.json` there, so `tingly-design open` and `new` on the same folder go through it ([command line](./cli.md#with-the-editor-open)). |
 | `DC_LINKS` | `0` to keep every project in `DC_PROJECTS`. Otherwise people can open a project folder anywhere on the machine, or create one there, from the launcher; such folders are listed in `DC_PROJECTS/.links.json` and stay where they are. |
 | `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` | The host's model gateway and a token for it. Fast AI calls it; when the gateway is Tingly Box, "hand to Claude Code" starts `claude` on Box's `claude_code` routing (`<box>/tingly/claude_code`) with the same token, so Box's profile, usage and limits apply. A person's saved choice in **AI model settings** wins over this. |
 | `DC_CLAUDE_BASE_URL`, `DC_CLAUDE_API_KEY` (`DC_CLAUDE_AUTH_TOKEN` works too) | A Claude Code endpoint of its own, when it should not be the host's gateway or Box's routing; it wins over the gateway above and loses to a saved choice. |

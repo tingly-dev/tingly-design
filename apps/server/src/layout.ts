@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
  * Where everything the server needs lives, for both ways it runs:
  *
  * - from the repository (`pnpm dev`, `pnpm start`): this file is
- *   apps/server/src/layout.ts and the editor, sandbox and samples sit in
+ *   apps/server/src/layout.ts and the editor, sandbox and projects sit in
  *   their workspace folders;
  * - from the bundle a host ships (`pnpm bundle`, see docs/en/embedding.md):
- *   server.mjs sits next to tingly-design.json, editor/, sandbox/, samples/,
- *   scripts/ and .claude/skills/.
+ *   server.mjs sits next to tingly-design.json, editor/, sandbox/, scripts/
+ *   and .claude/skills/. The bundle carries no sample projects.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -24,8 +24,6 @@ export const BUNDLED = existsSync(join(here, MANIFEST));
 export const ROOT = resolve(process.env.DC_ROOT ?? (BUNDLED ? here : join(here, '../../..')));
 export const EDITOR_DIST = join(ROOT, BUNDLED ? 'editor' : 'apps/editor/dist');
 export const SANDBOX_DIST = join(ROOT, BUNDLED ? 'sandbox' : 'packages/sandbox/dist');
-/** The sample projects copied into a projects folder that does not exist yet. */
-export const SAMPLES_DIR = join(ROOT, BUNDLED ? 'samples' : 'projects');
 /**
  * Where people's own data lives when nobody said: the repository's projects/ when run from
  * source; ~/.tingly-design/ for the bundle (an npm install), never inside the package, which

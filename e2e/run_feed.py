@@ -4,7 +4,7 @@ editor that opens mid-run, and the same feed in every kind.
 Run after `pnpm build`: python3 e2e/run_feed.py  (DC_CHROME=/path/to/chrome to use another Chromium)
 Starts its own server (production mode, PORT=0) on a fresh projects folder, with the mock model and a
 stand-in `claude` that reports steps slowly, so it needs neither `pnpm dev` nor an API key."""
-import os, sys, asyncio, json, subprocess, tempfile, threading, time, urllib.request, urllib.error
+import os, sys, asyncio, json, shutil, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from playwright.async_api import async_playwright, expect
 from common import checker
 
@@ -87,6 +87,7 @@ async def main():
         raise SystemExit('no editor build: run pnpm build first')
     tmp = tempfile.mkdtemp(prefix='dc-runfeed-')
     projects = os.path.join(tmp, 'projects')
+    shutil.copytree(os.path.join(REPO, 'projects'), projects, ignore=shutil.ignore_patterns('.journal.jsonl', '.runs.json', 'renders'))
     bin_dir = os.path.join(tmp, 'bin'); os.makedirs(bin_dir)
     open(os.path.join(bin_dir, 'claude'), 'w').write(FAKE_CLAUDE); os.chmod(os.path.join(bin_dir, 'claude'), 0o755)
     mock_log = os.path.join(tmp, 'mock.log'); claude_log = os.path.join(tmp, 'claude.log')
