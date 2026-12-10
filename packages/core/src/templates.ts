@@ -8,7 +8,7 @@
 import { CANVAS_FILE, stringifyCanvas, type CanvasJson } from './canvas';
 import { DECK_FILE, slideFile, stringifyDeck, type DeckJson } from './deck';
 import { DOC_INDEX, stringifyDoc, tabFile, type DocJson } from './docs';
-import type { ProjectKind } from './deck';
+import type { ProjectKind } from './kinds';
 
 /** The kinds that ship templates in the first batch. */
 export type TemplateKind = 'design' | 'slides' | 'docs';

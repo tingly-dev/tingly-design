@@ -3,7 +3,7 @@ import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, DASH_DATA_TYPES, parseDash, strin
 import { DECK_FILE } from './deck';
 import { DS_INDEX } from './designSystem';
 import { DEFAULT_SETTINGS, DOC_INDEX, stringifyDoc, tabFile, type DocJson } from './docs';
-import type { ProjectKind } from './deck';
+import type { ProjectKind } from './kinds';
 import { archiveKeeps } from './projectArchive';
 
 /**

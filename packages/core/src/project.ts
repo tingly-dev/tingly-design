@@ -8,7 +8,8 @@
 import { CANVAS_FILE, isBoardFile, parseCanvas } from './canvas';
 import { checkCanvas } from './canvasCheck';
 import { DASH_INDEX, DASH_PAGE, datasetIdOf, parseDash, parseDataset } from './dash';
-import { DECK_FILE, deckOrder, deckSize, parseDeck, slideFile, type ProjectKind } from './deck';
+import { DECK_FILE, deckOrder, deckSize, parseDeck, slideFile } from './deck';
+import type { ProjectKind } from './kinds';
 import { DS_INDEX, DS_TOKENS, parseDsIndex, resolveTokens } from './designSystem';
 import { themeRecordOf } from './theme';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';

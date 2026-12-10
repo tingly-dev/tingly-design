@@ -3,7 +3,7 @@ import { DASH_INDEX } from './dash';
 import { DECK_FILE } from './deck';
 import { DS_INDEX } from './designSystem';
 import { DOC_INDEX } from './docs';
-import type { ProjectKind } from './deck';
+import type { ProjectKind } from './kinds';
 import { MOTION_FILE } from './motion';
 
 /**
