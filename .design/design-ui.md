@@ -1,4 +1,4 @@
-# 编辑器的 UI 层：CSS token 之上接入 Tingly Box 的 MUI 主题
+# 编辑器的 UI 层：直接使用 Tingly Box 的 MUI 主题
 
 状态：**主题、请求栏、右侧栏页签与第一批侧栏外壳已实施**；其余面板、列表和对话框仍在 CSS 上，按需迁移。请求栏的交互见
 [composer.md](./composer.md)，右侧栏这次只换了页签条（[right-panel.md](./right-panel.md)），
@@ -8,69 +8,59 @@
 ## 1. 方向
 
 用户拍板采用 Tingly Box 的成熟设计体系：`@mui/material` + emotion + Tingly Box 的
-`@tingly/ui` 主题思路，而不是继续手写一套并行的 CSS 组件。Tingly Box 是同一所有者的项目，
-可以复制复用其代码；每个直接移植的文件在头部写
-`Ported from tingly-box frontend/<path> @ <sha>`。
+`@tingly/ui` 主题。Tingly Box 是同一所有者的项目，可以复制复用其代码；每个直接移植的文件在头部写
+`Ported from tingly-box frontend/<path> @ <sha>`。第一版只借结构、另写外观，用户判定“不像”，
+因此第二版改为**逐值复制**：
 
-两套外观不是二选一：
-
-- **CSS token 仍是运行时真相**：`apps/editor/src/theme.ts` 把预设（light / dark / claude / ds）
-  或宿主给的 palette 解析成 `--*` 变量写到 `<html>`，既有 `styles/*.css` 继续读它们。
-- **MUI 主题是这些 token 的映射**：`apps/editor/src/ui/muiTheme.ts` 用同一份解析结果建
-  `createTheme`，`ui/MuiProvider.tsx` 在 `App` 外面提供，并订阅 `onTheme`，所以换主题时
-  MUI 组件和 CSS 面板一起变。
+- **CSS token 仍是编辑器面板的运行时真相**：`apps/editor/src/theme.ts` 把预设
+  （light / dark / claude / ds）或宿主给的 palette 解析成 `--*` 变量写到 `<html>`，
+  既有 `styles/*.css` 继续读它们。
+- **MUI 主题就是 Tingly Box 的主题**：`scripts/sync-tingly-box-theme.mjs` 复制它的
+  `fonts.ts`、`tokens.ts`、`base.ts`、`radius.ts`、`elevation.ts`、`selection.ts`、
+  `components/factory.ts` 与四套 palette + token 表到 `apps/editor/src/tingly-box/`；
+  `apps/editor/src/ui/muiTheme.ts` 只做“预设选择 + createTheme 调用”，不再自己发明字号、
+  圆角、间距或阴影。换主题时 MUI 组件和 CSS 面板一起变。
 - 只有明确选用 MUI 的组件才进入这套主题；没有全局重置，没有第二套颜色定义。
 
-## 2. token → MUI 映射
+## 2. 主题组成
 
-`buildMuiTheme(resolved)` 的完整映射（`resolved` 是 `theme.ts` 的 `ResolvedTheme`）：
+`buildMuiTheme(resolved)`：
 
-| 编辑器 token | MUI 字段 / 覆盖 |
+| 部分 | 来源 |
 |---|---|
-| `canvas` | `palette.background.default` |
-| `panel` | `palette.background.paper` |
-| `panel-2` | 组件覆盖里的 `--panel-2`（MUI 没有第三层 surface） |
-| `hover` | `palette.action.hover`，`MuiIconButton` / `MuiMenuItem` 的 hover |
-| `line` | `palette.divider`，`MuiDivider` |
-| `line-2` | 组件覆盖里的 `--line-2` |
-| `ink` | `palette.text.primary`，tooltip 底色 |
-| `ink-2` | 组件覆盖里的 `--ink-2`（图标、次要按钮） |
-| `muted` | `palette.text.secondary` |
-| `faint` | `palette.text.disabled`，placeholder |
-| `accent` | `palette.primary.main` |
-| `accent-ink` | `palette.primary.dark`（亮）/ `.light`（暗） |
-| `accent-soft` | `palette.action.selected`，焦点环 `0 0 0 3px` |
-| `on-accent` | `palette.primary.contrastText` |
-| `danger` / `ok` / `warn` | `palette.error` / `success` / `warning` |
-| `float-shadow` | 菜单 / popover 的 `boxShadow` |
-| `lift-shadow` | 请求栏卡片、tooltip 的 `boxShadow` |
-| `ui` | `typography.fontFamily` |
-| `mono` | `typography.fontFamilyMono`（模块扩展） |
-| `r`（6px） | `shape.borderRadius` |
-| `r-float`（12px） | `MuiPaper.rounded` / `MuiMenu.paper` 的 12px |
+| palette | 预设（light/dark/claude/ds）直接用 TB 的 palette；自定义宿主主题由 `ResolvedTheme.tokens` 合成 |
+| 字号 / 字重 / 字体 | `tingly-box/base.ts` 的 `baseTypography`（14px 基准，Inter Variable 字体栈） |
+| 圆角 | `tingly-box/base.ts` 的 `baseShape.borderRadius = 8` |
+| 间距 | MUI 默认 `spacing: 8`（TB 的 `sx` 数值按此写） |
+| 组件覆盖 | `tingly-box/components/factory.ts` 的 `createComponents(tokens)` + `baseComponents` |
+| 宿主自定义主题 | `tokensOf()` / `paletteOf()` 用编辑器 token 合成同形状的 palette 与 `ThemeTokens` |
 
-字号不用 MUI 的 14px 基准，用编辑器的档位：body1 13、body2 12.5、caption 11.5、
-button 12.5、h6 13.5、h5 14.5；`spacing: 4`，让 `sx` 用 4 / 6 / 8 / 10 / 12 的节奏。
-密度覆盖：IconButton small 28、Button 最小 28（small 24）、MenuItem 最小 30、Chip 26。
+preset 自带 `ThemeTokens`（surface / border / shadow / input / button / menuItem），所以亮暗的
+半透明值（如暗色焦点环 `rgba(59,130,246,.28)`）保持 TB 的原值，不经编辑器 token 拍平。
+
+字体：`main.tsx` 引入 `@fontsource-variable/inter/wght.css`，与 TB 的 `fontSans`
+（Inter Variable 优先，CJK 回退系统字体）一致；请求栏的 14px 文本量出来与 TB 相同。
 
 ## 3. 共存规则
 
 - `StyledEngineProvider injectFirst`：MUI 的 emotion 样式插在 `styles.css` 之前，区域 CSS
-  在同等特异性下仍然胜出。
+  在同等特异性下仍然胜出。因此**被 MUI 接管的元素不再保留同名区域 CSS 规则**：旧的
+  `.prompt .send`、`.attach-chip`、`.ctx-chip`、`.compose` 等外观规则已删除，只留 class 名。
 - **不引入 `CssBaseline`**：编辑器的 `base.css` 已有 reset、字体、滚动条和焦点环，再来一份会互相覆盖。
 - **class 名与角色名是 e2e 契约**：`.prompt`、`.dsask`、`.chat-composer`、`.send`、
-  `.send.stop`、`.attach`、`.attach-chip`、`.body [role=separator]`、`.opts`、`.target`
-  留在 MUI 元素上；选择器不依赖 DOM 层级。
-- 卡片的边框、圆角和焦点环由 MUI `Paper` 的 `sx` 负责；外层 `.prompt` / `.dsask` 只负责位置、
-  运行卡片和历史列表的锚点。
-- 既有 CSS 家族（`.btn`、`.tb`、`.ib`、`.seg`、`.ctx-chip`、`.menu`、`.ldialog`）继续存在；
-  MUI 组件不与它们共用 class，也不改它们的定义。
+  `.send.stop`、`.attach`、`.attach-chip`、`.attach-chip .name`、`.body [role=separator]`、
+  `.opts`、`.target` 留在 MUI 元素上；选择器不依赖 DOM 层级。
+- 卡片的边框、圆角、焦点环和按钮全部由 MUI `Paper` / `IconButton` 的 `sx` 与主题负责；
+  外层 `.prompt` / `.dsask` 只负责位置、运行卡片和历史列表的锚点。
+- 既有 CSS 家族（`.btn`、`.tb`、`.ib`、`.seg`、`.menu`、`.ldialog`）继续存在；
+  `.tb setup` 仍用于“去设置”按钮。
 
 ## 4. 请求栏
 
 `RequestBar` 与 `Attachments` 用 MUI：`Paper`、`Box`、`IconButton`、`InputBase`、
-`Tooltip`、`Button`、`useMediaQuery`。结构、网格测量与交互来自 Tingly Box 的 composer；
-业务（store、附件、delegate、interject、i18n）仍是编辑器的。细节见 [composer.md](./composer.md)。
+`Tooltip`、`Button`、`CircularProgress`、`useMediaQuery`。外观、尺寸、状态色逐值来自
+Tingly Box 的 Composer；业务（store、附件、delegate、interject、i18n）仍是编辑器的。
+细节见 [composer.md](./composer.md)。
 
 右侧栏的页签条也用同一份主题：`RightPanel` 的 `Tabs` / `Tab`（首页签的 scrollable 排布）、
 关闭按钮的 `IconButton` + `Tooltip`；检查器里的字段、图层树、文件行仍是 CSS 组件，
@@ -83,10 +73,13 @@ button 12.5、h6 13.5、h5 14.5；`spacing: 4`，让 `sx` 用 4 / 6 / 8 / 10 / 1
 | | 原始 | gzip |
 |---|---|---|
 | main（无 MUI） | 2,582.50 kB | 815.55 kB |
-| 主题 + composer（树摇后的 MUI 子集 + emotion） | 2,761.84 kB | 876.77 kB |
-| 增量 | +179.34 kB | **+61.22 kB（+7.5%）** |
+| 主题 + composer（TB 主题文件 + 树摇后的 MUI 子集 + emotion） | 2,785.78 kB | 871.87 kB |
+| 增量 | +203.28 kB | **+56.32 kB（+6.9%）** |
 
-这是预期内的增长，换取成熟主题、控件与后续面板迁移的统一基础；不为省体积牺牲方案。
+第二版把自写的 token→MUI 映射换成 TB 的主题文件（源码体积很小），JS 增量反而略降；
+新增的是 Inter Variable 字体（`@fontsource-variable/inter/wght.css`，26 个 woff2 共约 200 kB，
+按 unicode-range 分包，拉丁常用面 48 kB，中文仍走系统字体）。这是还原字号与文本度量的必要条件，
+不为省体积牺牲方案。
 
 ## 6. 迁移顺序
 
@@ -109,9 +102,12 @@ button 12.5、h6 13.5、h5 14.5；`spacing: 4`，让 `sx` 用 4 / 6 / 8 / 10 / 1
 
 ## 7. 风险与明确不做
 
-- **两套主题打架**：MUI 只读解析后的 token，不另建一套颜色；自定义宿主主题照常通过
-  `fromPalette` / `tokens` 进入 `ResolvedTheme`，MUI 自动跟随。
+- **两套主题打架**：MUI 直接用 TB 的 palette / token 表；自定义宿主主题通过
+  `fromPalette` / `tokens` 进入 `ResolvedTheme`，再由 `paletteOf` / `tokensOf` 合成 MUI 主题，
+  几何不变。CSS 面板继续读 `--*`。
 - **MUI 的 DOM 变化**：e2e 只按语义选择器更新（例如避免选中 `TextareaAutosize` 的隐藏
   textarea，改用普通 textarea 承载输入），不放宽断言。
+- **不再“看起来差不多”**：外观以 TB 代码和实机截图为依据；数值写在 `composer.md`，
+  差异必须说明原因。
 - **不做**：全量重写编辑器、把画布内容搬进 MUI、引入第二套 icon 库、改 server/core 协议、
   改 skills 或打包。

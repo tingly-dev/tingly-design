@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { locator } from '../locate';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Box, IconButton, InputBase, Paper, Tooltip, useMediaQuery } from '@mui/material';
+import { Box, CircularProgress, IconButton, InputBase, Paper, Tooltip, useMediaQuery } from '@mui/material';
 import type { Attachment } from '@dc/core';
 import { toast, toggleChat, useStore } from '../store';
 import type { LastRun } from '../store/agent';
@@ -16,23 +16,27 @@ import { useChat } from './ChatPane';
 import { BandResizer } from './BandResizer';
 import { chatFits } from '../panes';
 import { useWindowWidth } from '../hooks';
-import { DockLeft, DockRight, Send, Stop } from './icons';
+import { elevation } from '../tingly-box/elevation';
+import { fontSizes } from '../tingly-box/fonts';
+import { radius } from '../tingly-box/radius';
+import { ArrowUpward, Stop } from '../ui/muiIcons';
+import { DockLeft, DockRight } from './icons';
 
 /**
- * The request bar every kind shares: the run feed (or the request history)
- * above, a head row (what the request is about and the bar's tools), attachments, the
- * writing row and the hints under it. Floating at the bottom of the work and folding to a
- * pill, or, while the conversation pane is open, only the input part at the pane's foot (the
- * pane itself is `ChatPane`). What the head says and where a request goes are the kind's: the
- * canvas, deck and motion bar (`PromptBar`) names what is pointed at; every kind hands the
- * request to Claude Code.
+ * The request bar every kind shares: the run feed (or the request history) above, a head row
+ * (what the request is about and the bar's tools), attachments, the writing row and the hints
+ * under it. Floating at the bottom of the work and folding to a pill, or, while the conversation
+ * pane is open, only the input part at the pane's foot (the pane itself is `ChatPane`). What the
+ * head says and where a request goes are the kind's: the canvas, deck and motion bar
+ * (`PromptBar`) names what is pointed at; every kind hands the request to Claude Code.
  *
- * The writing row is ported from Tingly Box's composer
- * (`frontend/packages/projects/src/components/Composer.tsx` @ tingly-box@3489a4dd9): attach,
- * text, this request's chips and send share one line; when the text needs more than one line
- * (measured against the width the box has on a single line, so it does not flicker), the
- * attach and action groups drop under the text. The editor keeps its own store, attachments,
- * delegation, interject and wording; MUI draws the card and the controls.
+ * The card is a port of Tingly Box's Composer
+ * (`frontend/packages/projects/src/components/Composer.tsx` @ tingly-box@3489a4dd9): the same
+ * Paper (12px radius, 10/14/6 padding, faint lift, the 3px focus ring), the same 30px circular
+ * icon buttons, the same 14px/1.65 text, attachment chips and drag state. Its slot layout is
+ * Tingly Box's non-inline one (`{input}` then the toolbar row of attach, settings and send);
+ * the head row is Tingly Box's context row inside the card. The editor keeps its own store,
+ * attachments, delegation, interject and wording; MUI and Tingly Box's own theme draw it.
  */
 export function RequestBar({
   variant,
@@ -54,9 +58,9 @@ export function RequestBar({
   label: string;
   /** the head row before its tools: what the request is about, where it goes */
   head: ReactNode;
-  /** this request's settings (a conversation to continue, references, ImageGen): on the writing row, after the text */
+  /** this request's settings (a conversation to continue, references, ImageGen): in the toolbar row, after the paperclip */
   options?: ReactNode;
-  /** the way to set up a missing command, before send */
+  /** the way to set up a missing command, after this request's settings */
   picker?: ReactNode;
   placeholder: string;
   /** sending is impossible (nothing to point at, no CLI) */
@@ -86,7 +90,18 @@ export function RequestBar({
   useBarKeys(box);
   // a height the person gave the box holds the text in a fixed box; giving it back measures the text again
   const [regrow, setRegrow] = useState(0);
-  useAutoGrow(box, text, regrow);
+  useAutoGrow(box, text, regrow + (inPane ? 1 : 0));
+  // the bar is re-parented into the conversation column, whose width is known only after that frame:
+  // measuring during the move can read a box that is still unlaid-out (three lines for an empty draft)
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const raf = requestAnimationFrame(() => {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [inPane]);
 
   const busy = !!busyRun;
   const canInterject = busy && busyRun?.kind === 'delegate' && !!onInterject && interjectable !== false;
@@ -100,19 +115,16 @@ export function RequestBar({
     if (!busy) setBlocked(false);
   }, [busy]);
 
-  // the writing row: while the text fits on one line, attach, text, chips and send share it; when the
-  // text needs more, or the row is too narrow to hold them, the groups drop under the text. The
-  // decision is made from the text against the width the box has on one line, never the rendered
-  // textarea, so widening the box in the two-row layout does not flip back on the next keystroke.
+  // the writing row is Tingly Box's thread layout: attach, text and send share one line while the
+  // text fits; when it needs more (measured against the width the box has on a single line, so
+  // widening the box in the two-row layout does not flip back), attach and send drop below it.
   const rowRef = useRef<HTMLDivElement>(null);
   const attachRef = useRef<HTMLDivElement>(null);
-  const optionsRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const oneLine = useRef({ width: 0, font: '' });
   const canvasCtx = useRef<CanvasRenderingContext2D | null>(null);
   const [multi, setMulti] = useState(false);
   const [narrow, setNarrow] = useState(false);
-  // the 340 px conversation column and a window under 560 px keep one writing row and wrap the chips under it
   const mobile = useMediaQuery('(max-width: 560px)');
   const stacked = narrow || mobile;
   const measureLayout = useCallback(() => {
@@ -122,14 +134,10 @@ export function RequestBar({
     const cs = getComputedStyle(el);
     const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
     oneLine.current = {
-      width:
-        row.clientWidth -
-        (attachRef.current?.offsetWidth ?? 0) -
-        (optionsRef.current?.offsetWidth ?? 0) -
-        (actionsRef.current?.offsetWidth ?? 0) -
-        3 * gap,
+      width: row.clientWidth - (attachRef.current?.offsetWidth ?? 0) - (actionsRef.current?.offsetWidth ?? 0) - 2 * gap,
       font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
     };
+    // the 340px conversation column keeps one short placeholder instead of a sentence cut in the middle
     setNarrow(row.clientWidth < 420);
   }, []);
   const decideMulti = useCallback((value: string) => {
@@ -162,13 +170,14 @@ export function RequestBar({
     });
     ro.observe(row);
     if (attachRef.current) ro.observe(attachRef.current);
-    if (optionsRef.current) ro.observe(optionsRef.current);
     if (actionsRef.current) ro.observe(actionsRef.current);
     measureLayout();
     return () => ro.disconnect();
   }, [inPane, measureLayout, decideMulti]);
 
   const [keeping, setKeeping] = useState(false);
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   // the Enter hint is quiet: it appears only while the box has the keyboard, in the head row where
   // it costs no height; the narrow conversation column omits it
   const [focused, setFocused] = useState(false);
@@ -176,31 +185,42 @@ export function RequestBar({
   const submit = async () => {
     const req = text.trim();
     const project = useStore.getState().project;
-    if (!req || !project || disabled || keeping) return;
-    // a message into the running Claude Code turn: the run keeps going, the message shows up at once
-    if (busy) {
-      // attachments are kept for a fresh request: a mid-run message carries the words only
-      if (!canInterject || attach.items.length) return setBlocked(true);
-      setText('');
-      if (!(await onInterject!(req))) setText((cur) => cur || req);
-      return;
-    }
-    let files: Attachment[] = [];
-    if (attach.items.length) {
-      setKeeping(true);
-      try {
-        files = await keepAttachments(project, attach.items);
-      } catch (e) {
-        toast(t('prompt.attach.keepFailed', { error: (e as Error).message }), 'error');
+    if (!req || !project || disabled || keeping || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    try {
+      // a message into the running Claude Code turn: the run keeps going, the message shows up at once
+      if (busy) {
+        // attachments are kept for a fresh request: a mid-run message carries the words only
+        if (!canInterject || attach.items.length) {
+          setBlocked(true);
+          return;
+        }
+        setText('');
+        if (!(await onInterject!(req))) setText((cur) => cur || req);
         return;
-      } finally {
-        setKeeping(false);
       }
+      let files: Attachment[] = [];
+      if (attach.items.length) {
+        setKeeping(true);
+        try {
+          files = await keepAttachments(project, attach.items);
+        } catch (e) {
+          toast(t('prompt.attach.keepFailed', { error: (e as Error).message }), 'error');
+          return;
+        } finally {
+          setKeeping(false);
+        }
+      }
+      // the request moves into the feed at once; it comes back if the run could not start
+      setText('');
+      if (await onSend(req, files)) attach.clear();
+      else setText((cur) => cur || req);
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+      requestAnimationFrame(() => box.current?.focus());
     }
-    // the request moves into the feed at once; it comes back if the run could not start
-    setText('');
-    if (await onSend(req, files)) attach.clear();
-    else setText((cur) => cur || req);
   };
   const reuse = (p: string) => {
     setText(p);
@@ -226,7 +246,8 @@ export function RequestBar({
       </div>
     );
 
-  const sendButton = !busy || canInterject;
+  const spin = sending || keeping;
+  const canSubmit = !!text.trim() && !disabled && !spin;
 
   const bar = (
     <div
@@ -245,25 +266,45 @@ export function RequestBar({
       {!inPane && (historyOpen ? <HistoryList onReuse={reuse} onOpen={onOpen} /> : <RunFeed onReuse={reuse} onOpen={onOpen} />)}
       <FollowUp onEdit={reuse} />
       <Paper
-        elevation={0}
+        variant="outlined"
         className="composer-card"
         sx={{
           position: 'relative',
           display: 'flex',
           flexDirection: 'column',
           minWidth: 0,
-          borderRadius: 'var(--r-float)',
-          backgroundColor: 'var(--panel)',
-          border: inPane ? '1px solid var(--line)' : 'none',
-          boxShadow: inPane ? 'none' : 'var(--lift-shadow)',
-          transition: 'box-shadow 0.15s var(--ease)',
-          '&:focus-within': { boxShadow: 'var(--lift-shadow), 0 0 0 3px var(--accent-soft)' },
-          ...(attach.over && { outline: '2px dashed var(--accent)', outlineOffset: 2 }),
+          borderRadius: radius.card,
+          px: 1.75,
+          pt: 1.25,
+          pb: 0.75,
+          bgcolor: 'background.paper',
+          boxShadow: elevation.faint,
+          transition: 'border-color .15s, box-shadow .15s',
+          '&:focus-within': {
+            borderColor: 'primary.main',
+            boxShadow: (theme) => `0 0 0 3px ${theme.palette.action.selected}`,
+          },
+          ...(attach.over && { borderColor: 'primary.main', borderStyle: 'dashed' }),
         }}
       >
-        <div className="head">
+        {/* the head is Tingly Box's context row: the thing this request is about on the left, its tools at the end */}
+        <Box
+          className="head"
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            flexWrap: stacked ? 'nowrap' : 'wrap',
+            rowGap: 0.5,
+            mb: 1.25,
+            pb: 1,
+            borderBottom: 1,
+            borderColor: 'divider',
+            minWidth: 0,
+          }}
+        >
           {head}
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0 }}>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0, flexShrink: 0 }}>
             {showEnterHint && (
               <Box component="span" className="head-hint" title={t('prompt.bar.enterHint')}>
                 {t('prompt.bar.enterHint')}
@@ -272,29 +313,24 @@ export function RequestBar({
             <DockButton />
             <BarTools />
           </Box>
-        </div>
+        </Box>
         <AttachTray items={attach.items} onRemove={attach.remove} />
-        <div className="body">
+        <Box className="body" sx={{ position: 'relative', minWidth: 0 }}>
           <BandResizer id="request" name={t('prompt.bar.request')} edge="top" onReset={() => setRegrow((n) => n + 1)} measure={() => box.current?.offsetHeight ?? 44} />
           <Box
             ref={rowRef}
-            className="composer-row"
+            className="compose"
             sx={{
               display: 'grid',
-              columnGap: '8px',
-              rowGap: '6px',
-              alignItems: 'end',
-              gridTemplateColumns: stacked ? 'auto minmax(0, 1fr) auto' : 'auto minmax(0, 1fr) auto auto',
-              gridTemplateAreas: stacked
-                ? '"attach input actions" "options options options"'
-                : multi
-                  ? '"input input input input" "attach options . actions"'
-                  : '"attach input options actions"',
-              paddingBottom: '10px',
+              gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+              gridTemplateAreas: multi ? '"input input input" "attach . actions"' : '"attach input actions"',
+              columnGap: 1,
+              rowGap: multi ? 0.75 : 0,
+              alignItems: 'center',
               minWidth: 0,
             }}
           >
-            <Box ref={attachRef} sx={{ gridArea: 'attach', display: 'flex', alignItems: 'flex-end', minWidth: 0 }}>
+            <Box ref={attachRef} sx={{ gridArea: 'attach', display: 'inline-flex', justifySelf: 'start', minWidth: 0 }}>
               <AttachButton onFiles={(f) => void attach.add(f)} disabled={disabled} />
             </Box>
             <Box sx={{ gridArea: 'input', minWidth: 0 }}>
@@ -323,36 +359,38 @@ export function RequestBar({
                   }
                 }}
                 sx={{
-                  alignItems: 'flex-start',
-                  fontSize: '14.5px',
-                  lineHeight: 1.5,
-                  padding: '6px 0',
-                  color: 'var(--ink)',
-                  '& textarea': { padding: 0, minHeight: '32px', maxHeight: '180px', overflowY: 'auto' },
-                  '& textarea::placeholder': { color: 'var(--faint)', opacity: 1 },
+                  fontSize: fontSizes.base,
+                  lineHeight: 1.65,
+                  color: 'text.primary',
+                  // the card's own border + 3px ring is the focus cue, as in Tingly Box (not the editor's
+                  // global `:focus-visible` outline on the inner textarea)
+                  '& textarea:focus-visible': { outline: 'none' },
+                  '& textarea': { padding: 0, maxHeight: '180px', overflowY: 'auto', resize: 'none' },
                 }}
               />
             </Box>
-            <Box
-              ref={optionsRef}
-              className="opts"
-              sx={{
-                gridArea: 'options',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: stacked ? 'flex-end' : 'flex-start',
-                gap: '6px',
-                flexWrap: 'wrap',
-                minWidth: 0,
-              }}
-            >
-              {options}
-              {picker && <span className="picker">{picker}</span>}
-            </Box>
-            <Box
-              ref={actionsRef}
-              sx={{ gridArea: 'actions', display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', gap: '6px', minWidth: 0 }}
-            >
+            <Box ref={actionsRef} sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.5, justifySelf: 'end', minWidth: 0 }}>
+              {(!busy || canInterject) && (
+                <Tooltip title={canInterject ? t('prompt.interject.send') : t('common.send')}>
+                  <span>
+                    <IconButton
+                      className={`send${canInterject ? ' interject' : ''}${canSubmit ? ' ready' : ''}`}
+                      size="small"
+                      aria-label={canInterject ? t('prompt.interject.send') : t('common.send')}
+                      onClick={() => void submit()}
+                      disabled={!canSubmit}
+                      sx={{
+                        bgcolor: 'primary.main',
+                        color: 'primary.contrastText',
+                        '&:hover': { bgcolor: 'primary.dark' },
+                        '&.Mui-disabled': { bgcolor: 'action.selected', color: 'text.disabled' },
+                      }}
+                    >
+                      {spin ? <CircularProgress size={18} color="inherit" /> : <ArrowUpward fontSize="small" />}
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              )}
               {busy && (
                 <Tooltip title={t('common.stop')}>
                   <span>
@@ -361,32 +399,39 @@ export function RequestBar({
                       size="small"
                       aria-label={t('common.stop')}
                       onClick={() => stopRun(busyRun)}
-                      sx={{ p: 0, width: 32, height: 32 }}
+                      sx={{ bgcolor: 'text.primary', color: 'background.paper', '&:hover': { bgcolor: 'text.secondary' } }}
                     >
-                      <Stop size={14} />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-              )}
-              {sendButton && (
-                <Tooltip title={canInterject ? t('prompt.interject.send') : t('common.send')}>
-                  <span>
-                    <IconButton
-                      className={`send${canInterject ? ' interject' : ''}${text.trim() && !disabled && !keeping ? ' ready' : ''}`}
-                      size="small"
-                      aria-label={canInterject ? t('prompt.interject.send') : t('common.send')}
-                      onClick={() => void submit()}
-                      disabled={disabled || keeping || !text.trim()}
-                      sx={{ p: 0, width: 32, height: 32 }}
-                    >
-                      <Send size={16} />
+                      <Stop fontSize="small" />
                     </IconButton>
                   </span>
                 </Tooltip>
               )}
             </Box>
           </Box>
-        </div>
+          {/* this request's settings sit under the writing row, as Tingly Box puts its pickers under the composer;
+              a narrow column scrolls them sideways instead of stacking rows */}
+          <Box
+            className="opts"
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              mt: 0.75,
+              minWidth: 0,
+              overflowX: 'auto',
+              scrollbarWidth: 'none',
+              '&::-webkit-scrollbar': { display: 'none' },
+              '& > *': { flexShrink: 0 },
+            }}
+          >
+            {options}
+            {picker && (
+              <Box component="span" className="picker" sx={{ ml: 'auto' }}>
+                {picker}
+              </Box>
+            )}
+          </Box>
+        </Box>
       </Paper>
       {attach.over && <div className="drop-hint">{t('prompt.attach.dropHint')}</div>}
       {blocked ? (
