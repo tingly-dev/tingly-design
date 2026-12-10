@@ -14,7 +14,8 @@
   "workspaces": {
     ".": {
       "entry": [
-        "scripts/*.mjs"
+        "scripts/*.mjs",
+        "script/check/*.mjs"
       ]
     },
     "apps/editor": {
