@@ -3,8 +3,8 @@
  *
  * A theme comes from (later wins at start-up): the server's DC_THEME, the person's own pick
  * (stored), a `?theme=` URL parameter (kept for the tab). After start-up the newest of the
- * picker, `window.tinglyDesign.setTheme()` and a host's postMessage wins. docs/en/theming.md
- * has the formats.
+ * picker, `window.tinglyDesign.setTheme()` and a host's postMessage (routed by host.ts) wins.
+ * docs/en/theming.md has the formats.
  *
  * The presets are Tingly Box's theme modes (light, dark, claude, ds, system), built
  * from its own palettes and font stacks (copied into ./tingly-box), so the editor looks like
@@ -386,13 +386,7 @@ export function initTheme(): void {
     // no matchMedia: system stays light
   }
 
-  // an embedding host (Tingly Box, say) hands its theme down
-  window.addEventListener('message', (e) => {
-    if (e.source !== window.parent && e.source !== window.opener) return;
-    const d = e.data as { type?: string; theme?: ThemeInput } | null;
-    if (d?.type === 'tingly-design:set-theme' && d.theme) setTheme(d.theme);
-  });
-
+  // an embedding host (Tingly Box, say) hands its theme down; host.ts routes the message here
   Object.assign(((window as unknown as { tinglyDesign?: object }).tinglyDesign ??= {}), {
     setTheme,
     getTheme: () => current && { ...current.theme, source: current.source },

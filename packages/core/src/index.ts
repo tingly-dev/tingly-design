@@ -66,3 +66,4 @@ export * from './palette';
 export * from './deckToMotion';
 export * from './versions';
 export * from './prototype';
+export * from './embed';
