@@ -16,6 +16,7 @@ LOG = os.environ.get('FAKE_CLAUDE_LOG', '/tmp/fake-claude.log')
 NAME = 'zz-canvas-look'
 DIR = os.path.join(REPO, 'projects', NAME)
 RUNS = os.path.join(DIR, '.runs.json')
+SHOTS = os.environ.get('SHOTS')
 
 check, results = checker()
 def calls(): return [json.loads(l) for l in open(LOG)] if os.path.exists(LOG) else []
@@ -73,6 +74,9 @@ async def main():
             print('BADGES:', await pg.locator('.run-verify').evaluate_all("els => els.map(e => e.dataset.verify + ':' + e.textContent)"))
             await pg.locator('.run-verify[data-verify=verified]').wait_for(timeout=15000)
             check('the run card says the run was checked', await pg.locator('.run-verify[data-verify=verified]').count() > 0)
+            if SHOTS:
+                os.makedirs(SHOTS, exist_ok=True)
+                await pg.screenshot(path=os.path.join(SHOTS, 'canvas-verified.png'))
             check('no page errors', not errs, str(errs))
             await b.close()
     finally:
