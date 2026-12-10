@@ -1,6 +1,8 @@
 # Motion 的音轨
 
-状态：**方案**（只做设计与范围，不含实现）。需求：[#574](https://github.com/tingly-dev/tingly-design/issues/574)（音频 + 字幕）；实现：[#702](https://github.com/tingly-dev/tingly-design/issues/702)（只做音频）。相邻说明：格式见 [motion.md](./motion.md)，视频化的调研与路线见 [motion-video-model.md](./motion-video-model.md)。
+状态：**已实施**（MVP：一条音轨、一个或少量片段；多轨、波形、字幕见 §11 «以后再说»）。需求：[#574](https://github.com/tingly-dev/tingly-design/issues/574)（音频 + 字幕）；实现：[#702](https://github.com/tingly-dev/tingly-design/issues/702)（只做音频）。相邻说明：格式见 [motion.md](./motion.md)，视频化的调研与路线见 [motion-video-model.md](./motion-video-model.md)。
+
+实现位置：文件规则 `packages/core/src/motionAudio.ts`；混音计划与浏览器混音 `packages/export/src/audio.ts`；存储与 `/raw/` `apps/server/src/store/paths.ts`、`apps/server/src/routes/assets.ts`；服务端 ffmpeg `apps/server/src/render.ts`、`apps/server/src/renderAudio.ts`；预览与轨道 `apps/editor/src/components/motion/{audioPreview.ts,SoundLane.tsx,Timeline.tsx,MotionPanel.tsx}`；检查 `packages/core/src/project.ts`、`apps/server/src/cli.ts`；e2e `e2e/motion_audio.py`。
 
 ## 0. 范围（先读这一页）
 
@@ -12,21 +14,20 @@
 - 一个片段 = 文件引用 + 起点 + 可选的裁剪与音量：`{ src, start, duration?, offset?, volume?, fadeIn?, fadeOut?, muted? }`。
 - **agent 是第一用户**：一个短小、稳定、可校验的 `audio` 数组，一次编辑就能加 / 改 / 删；错误信息指名到 `audio[i].字段`。
 - **人只做微调**：在时间轴上拖动片段、拖两端裁剪、音量滑杆、静音、试听、删除；不做波形精修、不做切分、不做多轨。
-- **导出**：ffmpeg 把音轨与视频封装（偏移、裁剪、淡入淡出、音量）；任何路线混不了声音时**明确说明并让人选择静音**，不静默失败。
+- **导出**：ffmpeg 把音轨与视频封装（偏移、裁剪、淡入淡出、音量）；浏览器路线读同一份计划；混不了声音时明确说这个文件是静音的，不静默丢声音。
 - 文件放项目自己的 `audio/`，跟着复制、zip、git、版本历史走。
 
 ### 明确不做（写进「以后再说」，不是遗漏）
 
 多轨 / 音乐 + 旁白分层、轨道级音量与独奏、闪避、波形显示与精修、片段切分与吸附到节拍、效果器（EQ / 压缩 / 混响 / 降噪）、音量关键帧、变速变调、自动转写 / 强制对齐 / 节拍检测、字幕与配音生成、录音、把声音放进单文件 HTML 播放器、只导出音频。这些都不在 MVP，理由见 §11。
 
-## 1. 现状（证据）
+## 1. 为什么做（实施前的缺口，已补）
 
-- **数据**：`motion.json` 的 `audio` 已经是数组，字段只有 `src / start / gain`（`packages/core/src/motion.ts:35-41`）；解析只丢掉没有 `src` 的项，不认识的字段原样保留（`:180`）。字段可以加，旧文件不用迁移。
-- **导出**：两条路线都会混音。浏览器用 `OfflineAudioContext`（`packages/export/src/audio.ts:15-35`），服务端用 ffmpeg 的 `atrim / adelay / volume / amix`（`apps/server/src/render.ts:133-148`）；没有声音时写一条等长静音轨。范围导出会把声音一起裁。
-- **编辑器**：没有音频 UI（在 `apps/editor/src/components/motion/` 搜 `audio`，只出现在导出取文件和 `MotionFrame` 的参数里）；时间轴（`Timeline.tsx`）只有封面、场景条和元素行；预览是静的（沙箱运行时没有音频代码）。
-- **文件进不来**：上传白名单没有音频（`packages/core/src/attachments.ts:78-94`），`audio/` 不被 `assetRel` 接受（`apps/server/src/store/paths.ts:116-124`），`/raw/` 因此 400，浏览器导出取不到声音（`apps/editor/src/components/motion/motionExport.ts:9-21`）。今天**唯一能响的是「手工把文件放进项目 + 服务端 ffmpeg 渲染」**。
-- **检查**：motion 的 `checkProject` 不查音频（`packages/core/src/project.ts:298-306`）；`ProjectFiles` 只装文本文件，所以文件存在性要单独给清单。
-- 现有的 sound 端到端用例（`e2e/export.py:46-49`、`:236-278`）把 `tone.wav` 放在项目根目录，`/raw/` 不接受；实现时把它改到 `audio/` 并让两条路线都真的出声。
+- **数据**：一开始 `motion.json` 的 `audio` 只有 `src / start / gain`，编辑器没有 UI，预览是静的。
+- **文件进不来**：上传白名单没有音频，`audio/` 不被 `assetRel` 接受，`/raw/` 因此 400，浏览器导出取不到文件；只有手工放文件 + 服务端 ffmpeg 能响。
+- **检查**：motion 的 `checkProject` 不查音频；`ProjectFiles` 只装文本文件，所以文件存在性要由调用方给清单。
+
+现在：`audio/` 由 `isAudioPath` 接受并带正确 MIME；上传走 `POST /assets?dir=audio`（按内容哈希命名，50 MB）；`/raw/` 直接服务；`checkProject` 用 `audioIssues` 报出每个问题；编辑器在 Sound 轨与 Issues 面板显示同一套判断。原来的 sound 端到端用例把 `tone.wav` 放在项目根目录、`/raw/` 不接受；现在它放在 `audio/`，两条路线都取得到声音。
 
 ## 2. Agent 写入（第一位）
 
@@ -180,7 +181,7 @@ audio[2].volume must be between 0 and 1
 
   多片段 `amix=inputs=N:normalize=0`，再按片长 `atrim` / `apad`；起点用采样级 `adelay`（`all=1`），统一 48 kHz。编码沿用 AAC 192k / MP4；GIF 不配音（现有）。
 - **浏览器路线**：`OfflineAudioContext` 读同一计划，`encodeVideo` 接一条 `AudioBuffer`；不需要 Chrome / ffmpeg。没有音频编码器时退 WebM + Opus（现有提示）。
-- **混不了声音时**（服务端路线没有 ffmpeg，或浏览器没有音频编码器）：对话框明确写出「这台机器现在混不了声音：可以导出无声视频，或改用浏览器路线」，并把能带声音的路线放在前面；**只有人明确选择才导出无声**，不静默丢声音。CLI 的 `export --as mp4` 缺 ffmpeg 时照旧报错并说明。
+- **混不了声音时**：浏览器没有音频编码器时，导出完成后的提示明确说这个文件是静音的（Chrome、Edge、Safari 可以写声音）；服务端路线只在 Chrome 与 ffmpeg 都在时才被提供，缺一个就不会被选。CLI 的 `export --as mp4` 缺 ffmpeg 时照旧报错并说明。
 - 没有音频的作品仍然写一条静音轨（平台兼容，现有行为）；文件缺失只跳过该片段并报错，不让整次导出失败。
 - 同步目标：端到端 ≤ 1 帧，理想 ≤ 10 ms；两条路线用同一个点击音测试各跑一遍。
 
@@ -206,18 +207,13 @@ core 新增纯函数 `audioIssues(motion, present?)`，接进 `checkProject` 的
 
 ## 9. 验证
 
-- **单元（core）**：解析 / 写回（旧 `gain` 换算、未知字段保留、非法项点名）；`audioPlan`（起点、区间裁剪、`duration` / `offset` 缺省、淡入淡出夹取、重叠）；检查的每条 code 与参数；移动 / 裁剪的算术。
-- **端到端（新套件 `e2e/motion_audio.py`，dev + ffmpeg）**：
-  1. 拖入 8 秒点击音 → `audio/…` 出现、片段出现、`motion.json` 有一项。
-  2. 拖到 1.0 s、裁到 0.5 s、音量 50%、淡出 0.3 s、静音：文件数值正确；Undo 还原。
-  3. 试听：`AudioContext.state === 'running'`（页面暴露测试钩子），暂停后停止，seek 后位置正确。
-  4. 导出（浏览器；有 Chrome + ffmpeg 时再跑服务端）：`ffprobe` 有音频流；`volumedetect` 在片段前 < −50 dB、之内 > −30 dB；范围导出保留该段；点击音位置与时间线差 ≤ 1 帧。
-  5. 删掉文件：Issues 报缺失；`speed` 1.5× 有提醒；没有 ffmpeg 的模拟下对话框说明并给静音选择。
-  6. 回归：无音频作品出静音轨；旧 `motion.json` 能打开。
-- **性能**：3 分钟 mp3 的导入 / 解码时间与内存；60 秒两片段的导出耗时不明显慢于无音频。
-- 同时修 `e2e/export.py` 的 sound 用例：文件放进 `audio/`，浏览器路线也真的取到声音。
+- **单元**：`packages/core/test/motionAudio.test.ts`（字段 / 路径 / 加改删 / 裁剪算术 / 每条规则 / `checkProject` 接线）；`packages/export/test/audio.test.ts`（计划的起点、区间裁剪、缺省、淡入淡出、旧 `gain`）；`apps/server/test/renderAudio.test.ts`（ffmpeg 输入、trim / afade / volume / 采样级 adelay / amix）。
+- **端到端**：`e2e/motion_audio.py`（16 项）覆盖——空 Sound 轨；拖入文件落到 `audio/` 并按内容命名、片段知道文件长度；拖块与拖右沿写进 `motion.json`；检查器改音量 / 淡出 / 静音；播放推进时间线、预览未静音；导出文件带音轨且混音可闻；删掉文件后 Check 报缺失；无页面错误。原来的 `e2e/export.py` sound 用例文件已放入 `audio/`，浏览器路线也能取到。
+- **未做系统测量**：3 分钟 mp3 的导入 / 解码时间与内存、60 秒两片段的导出耗时；服务端路线的真实声音导出仍由 `e2e/export.py` 覆盖（它需要那台机器的 Chrome 与 ffmpeg；本环境里 Chrome 的 sandbox 让该用例在 embed 段先失败，属环境问题）。
 
 ## 10. 分期与成本
+
+以下顺序已按此实现（一至四已提交，五随本说明）；保留估算作为以后加多轨 / 字幕时的参照。
 
 | 阶段 | 内容 | 估算（熟悉本仓库的一人） |
 |---|---|---|
@@ -254,10 +250,10 @@ core 新增纯函数 `audioIssues(motion, present?)`，接进 `checkProject` 的
 | agent 写错字段 | 小 schema、固定报错格式、`check` 与编辑器同一套规则 |
 | 路径 / MIME 安全 | 只接受 `audio/<名>.<扩展名>`；`nosniff`；拒绝 `..` 与绝对路径 |
 
-## 13. 开放问题
+## 13. 已定的默认（用户拍板）
 
-1. **文件上限与格式**：mp3 / m4a / wav / ogg / opus / flac、单文件 50 MB 是否合适？是否需要 `.aiff`（部分配音工作流）？
-2. **`volume` 的呈现**：检查器显示 0–100% 滑杆（推荐），还是要 dB 数值？文件里只写线性的 0–1。
-3. **淡入淡出的人手入口**：只给数值框（推荐，最省），还是以后加手柄？
-4. **HTML 播放器**：确认 MVP 静音并在导出提示里说明（推荐），还是现在就内联（需要总量上限）？
-5. **多轨的时间点**：确认「音乐 + 旁白」留到有真实需求时再做，而不是紧随 MVP。
+1. **格式与上限**：mp3 / m4a / wav / ogg / opus / flac，单文件 50 MB；`.aiff` 不加，等真实配音工作流再议。
+2. **音量**：检查器显示 0–100% 滑杆，文件里只写线性的 `volume`（0–1）；旧的 `gain`（dB）在读取时换算，下一次编辑写成 `volume`。
+3. **淡入淡出**：只给数值框，不做手柄。
+4. **单文件 HTML 播放器**：MVP 静音并在导出提示 / 用户指南里说明；以后再做带上限的内联。
+5. **多轨**：音乐 + 旁白留到有真实需求时再做，不紧随 MVP。

@@ -9,11 +9,13 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { boardFilesFor, parseMotion, sceneFile } from '@dc/core';
+import { boardFilesFor, isAudioPath, parseMotion, sceneFile } from '@dc/core';
+import { audioPlan } from '@dc/export/audio';
 import { Clock, type ExportReport } from '@dc/export/timing';
 import { findChrome, launchBrowser } from './chrome';
 import { CONFIG } from './config';
 import { logInfo } from './log';
+import { audioFilters } from './renderAudio';
 
 export interface RenderCapabilities {
   chrome: boolean;
@@ -131,20 +133,18 @@ function encodeArgs(motion: ReturnType<typeof parseMotion>, dir: string, e: Enco
     a.push('-filter_complex', `[0:v]${scale}split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle[v]`, '-map', '[v]', '-loop', '0', '-t', e.seconds.toFixed(3), '-f', 'gif', file);
     return a;
   }
-  const audio = e.sound ? motion.audio.filter((x) => /^[A-Za-z0-9_./-]+$/.test(x.src) && !x.src.includes('..') && existsSync(join(dir, x.src))) : [];
-  for (const x of audio) a.push('-i', join(dir, x.src));
-  if (!audio.length) a.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
+  const specs = e.sound
+    ? motion.audio.filter((x) => isAudioPath(x.src) && existsSync(join(dir, x.src)))
+    : [];
+  const fromS = (e.from ?? 0) / 1000;
+  const plan = audioPlan(specs, { from: fromS, to: fromS + e.seconds });
+  for (const x of plan) a.push('-i', join(dir, x.src));
+  if (!plan.length) a.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
   const filters = [`[0:v]${scale}format=yuv420p[v]`];
-  audio.forEach((x, i) => {
-    // a clip that began before the stretch is cut at the stretch's start, one that begins inside it is delayed
-    const ms = Math.round((x.start ?? 0) * 1000) - Math.round(e.from ?? 0);
-    const place = ms >= 0 ? `adelay=${ms}|${ms}` : `atrim=start=${(-ms / 1000).toFixed(3)},asetpts=PTS-STARTPTS`;
-    filters.push(`[${i + 1}:a]${place},volume=${x.gain ?? 0}dB[a${i}]`);
-  });
-  if (audio.length) filters.push(`${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0[a]`);
+  filters.push(...audioFilters(plan, e.seconds));
   a.push('-filter_complex', filters.join(';'), '-map', '[v]');
   // a piece without sound still gets a silent track: some platforms refuse a video with no audio stream
-  if (audio.length) a.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
+  if (plan.length) a.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
   else a.push('-map', '1:a', '-c:a', 'aac', '-b:a', '128k');
   a.push('-c:v', 'libx264', '-preset', 'medium', '-crf', String(CRF[e.quality]), '-r', String(e.fps), '-t', e.seconds.toFixed(3), '-movflags', '+faststart', file);
   return a;

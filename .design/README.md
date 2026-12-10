@@ -36,7 +36,7 @@
 | [motion-taste.md](./motion-taste.md) | 动效的手艺：时长区间、缓动、主角与停顿写进 skill，检查器加两条警告；哪些网页动效规则不适用于视频 | 方案；调研在 `.research/opendesign.md` |
 | [deck-to-motion.md](./deck-to-motion.md) | 把一份幻灯片整份转换成新的动效项目：新开项目、页面→场景、build→定时入场、过渡/备注/隐藏页/图片的映射、转换报告、回滚与规模 | 已实施（顶栏入口 + 核心转换 + 服务端建项目 + `CONVERSION.md`；e2e `slide_to_motion`）|
 | [motion-video-model.md](./motion-video-model.md) | 从「PPT 动态化」到视频级 Motion：Vibe Motion 与同类的时间模型 / 渲染管线、我们现在的场景模型与证据、六个维度的差距矩阵、三条路线与第一阶段（声音与字幕） | 研究；外部链接与日期见 §9；不含实现 |
-| [motion-audio.md](./motion-audio.md) | 动效的简单音轨：agent 一次编辑就能加的 `audio` 片段 schema、人只做拖动 / 裁剪 / 音量 / 静音 / 试听、两条导出路线的混音与降级、检查规则；单轨 MVP，多轨 / 波形 / 字幕明确留到以后 | 方案；实现 #702；需求 #574 |
+| [motion-audio.md](./motion-audio.md) | 动效的简单音轨：agent 一次编辑就能加的 `audio` 片段 schema、人只做拖动 / 裁剪 / 音量 / 静音 / 试听、两条导出路线的混音与降级、检查规则；单轨 MVP，多轨 / 波形 / 字幕明确留到以后 | 已实施（MVP，单轨；`e2e/motion_audio`）；需求 #574；实现 #702 |
 | [cross-kind-pages.md](./cross-kind-pages.md) | 跨类型页面互转：一页 / 一个场景 / 一块画板发送到 Slides / Motion / Canvas 或跨类型复制粘贴；六向矩阵、尺寸适配、元数据带什么丢什么、资源复制、报告、入口与回滚 | 第 1 期已实施（页级六向 + Send to… + 跨类型复制粘贴 + `e2e/cross_kind_pages`）；整份 Motion → Slides 是第 2 期；需求 #572 |
 
 ## 编辑器功能
