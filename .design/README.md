@@ -115,7 +115,7 @@
 | [composer.md](./composer.md) | 请求栏的外形与交互：MUI 卡，头（目标 / 停靠 / 历史 / 折叠）、一条书写线（回形针 · 输入 · chips · 停止 / 发送）、窄列换行；移植 Tingly Box 的 composer，保留编辑器业务与文案 | 已实施（#668 停靠一并完成） |
 | [ai-settings.md](./ai-settings.md) | AI 模型设置：Claude Code（本地登录 / Tingly Box / 自定义地址）和 ImageGen 两张卡，各带自己的连接；令牌可在保存时取用另一张卡的；环境变量 > 已保存 > 默认；Tingly Box 为推荐；旧的共用连接文件读成这些卡 | 已实施；§6 是没做的 |
 | [claude-locate.md](./claude-locate.md) | `claude` 命令的定位与启动：显式配置 → PATH + `PATHEXT` → 常见安装目录；Windows 的 `.cmd` / `.ps1` 启动、`cmd.exe` 转义、prompt 走 stdin、系统提示走临时文件；失效回退但不覆盖保存值；设置页检测 / 测试 / 可操作提示；Windows 实机验证清单 | 已实施；Windows 实机 e2e 是没做的 |
-| [claude-endpoint.md](./claude-endpoint.md) | Claude Code 的 endpoint：显式保存 > `DC_CLAUDE_BASE_URL` > 宿主是 Tingly Box 时默认走 `<box>/tingly/claude_code` > 其他宿主网关 > 直连 Anthropic / 本地登录；对话框显示来源、可测试、可恢复默认；只收 http(s)，令牌不外泄 | 已实施；§6 是没做的 |
+| [claude-endpoint.md](./claude-endpoint.md) | Claude Code 的 endpoint：显式保存（配置的 `ai` 分区）> 宿主是 Tingly Box 时默认走 `<box>/tingly/claude_code` > 其他宿主网关 > 直连 Anthropic / 本地登录；对话框显示来源、可测试、可恢复默认；只收 http(s)，令牌不外泄 | 已实施；§6 是没做的 |
 | [image-generation.md](./image-generation.md) | 图像生成：OpenAI 风格的 `/images/generations` 和 `/images/edits`；配好且开着才给 Claude Code 一个生图工具（全局开关 + 每个项目一个开关，默认开），图放进 `uploads/`，没有按钮；地址跟着连接走，Anthropic 没有 | 已实施；§7 是没做的 |
 | [attachments.md](./attachments.md) | 给 AI 的附件，存进 `uploads/` | 已实施；§5 是没做的 |
 | [server-log.md](./server-log.md) | 服务端结构化日志（Claude Code 委托）和改动记录弹层里对撤销 / 记录 / 提交的说明 | 已实施；末尾是没做的 |
@@ -144,6 +144,7 @@
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
 | [embedding-platform.md](./embedding-platform.md) | 编辑器作为可复用应用的宿主契约：现状与硬假设、HostAdapter 与能力探测、protocol 2 的 `hello`/`ready`、standalone 与 embedded、能力矩阵、分阶段实施与回退 | 第 1、2、6 步及 G7/G8/G12 已实施；第 3–5 步按需待做 |
+| [config-env.md](./config-env.md) | 环境变量收敛：`DC_CONFIG` 放所有设置，环境只留启动契约和注入的密钥；盘点、移走/删除清单、文件格式、首启与旧 `ai.json` 迁移、e2e 与脚本改动 | 已实施（2026-12-10）；不兼容旧 `DC_*` 设置变量 |
 | [tingly-box-integration.md](./tingly-box-integration.md) | 将来在 Tingly Box 里接入编辑器 | 方案，未实施；TB 仓库未改 |
 | [release.md](./release.md) | 发版：tag 触发测试、打包，发 GitHub release 和 npm 包 `@tingly-dev/tingly-design` 和 `tingly-design`；同一份 bundle、许可证、npm 鉴权、GitHub Pages 主页（视频由 CI 渲染） | 已实施；还没发过第一个版本 |
 | [packaging-examples.md](./packaging-examples.md) | 示例项目不随发布包走：bundle 白名单、独立示例下载、启动不播种、包体前后、开发项目排除与检查；内置帮助文档另见 #664 | 已实施（2026-12-10）；需求 #662 |

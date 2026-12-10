@@ -30,7 +30,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 
 `pnpm eval` 是另一种检查：让无头的 Claude Code 把同一个设计任务各做一遍，一遍用 skill 加命令行，一遍用 MCP 服务，再给它留下的东西打分，出一张对照表（过不过、工具调用数、`check` 和 `look` 的轮数、费用、用时）。需要登录好的 `claude` 和 Chrome，花几美元、要几分钟，所以不在 `pnpm test`、`pnpm e2e` 和 CI 里。`pnpm eval -- --list` 列出任务，`--task`、`--route`、`--runs`、`--model`、`--judge`（再请一次评审看最终的图）和 `--cli "node dist/tingly-design/cli.mjs"`（评测 bundle 或 npm 包，而不是源码）选跑什么，结果在 `evals/out/`。它的纯函数部分（读 transcript、打分）由 `pnpm test` 做单元测试；设计见 `.design/agent-evals.md`。
 
-单个套件仍然可以单独跑。端到端测试需要先 `pnpm dev`，以及 Python 版 Playwright（`pip install -r e2e/requirements.txt`）。用别的浏览器时设置 `DC_CHROME=/path/to/chrome`（装了 Playwright 的无头版时 `pnpm e2e` 会自动用它）；在无界面环境里请用 Playwright 的 `chromium_headless_shell`，完整版 Chromium 无头运行时点击缩放后的画板会点偏。
+单个套件仍然可以单独跑。端到端测试需要先 `pnpm dev`，以及 Python 版 Playwright（`pip install -r e2e/requirements.txt`）。用别的浏览器跑套件本身时设置 `DC_CHROME=/path/to/chrome`（装了 Playwright 的无头版时 `pnpm e2e` 会自动用它，并写进服务端配置的 `tools.chrome`）；在无界面环境里请用 Playwright 的 `chromium_headless_shell`，完整版 Chromium 无头运行时点击缩放后的画板会点偏。
 
 | 命令 | 覆盖 |
 |---|---|
@@ -42,7 +42,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/dash.py` | 看板：查询/CSV/JSON 加载、标注核对、筛选与点行筛选、数据模式、改查询（拒绝写入）、停止与恢复自动刷新、外部改数据文件与页面、失败状态、`.runs.json`、代码面板、新建（25 项） |
 | `python3 e2e/docs.py` | 文档：标签页与大纲、浏览不写盘、打字/勾待办/改单元格都只改一行、`/` 菜单、格式菜单、外部改动实时进来且不被覆盖、评论（回复/解决/新建）、标签页增删改、版式、导出 HTML、新建（66 项） |
 | `python3 e2e/block_bar.py` | 光标所在块的角部操作栏：表格在块角拿到 CSV / 复制为 PNG / 保存为 PNG（与共用菜单同一套词）、csv 围栏把源文本当文件交出去、mermaid 图示存为 PNG、光标离开块栏就消失（.design/block-corner-bar.md）（10 项） |
-| `python3 e2e/image_gen.py` | 图像生成：要先用没有 `ANTHROPIC_*`、`DC_IMAGE_*` 变量、`DC_CONFIG` 指向临时文件的 `pnpm dev`，再起 `python3 e2e/mock_anthropic.py` 和 `python3 e2e/mock_images.py <日志>`；对话框里的 ImageGen 卡（Tingly Box 的地址加自己的令牌、OpenAI 风格地址加单独的密钥和模型、错地址被拒）、生成一张图和改一张图都存进 `uploads/`、网关的拒绝原样转给人、`uploads/` 之外的路径被拒、密钥不回传 |
+| `python3 e2e/image_gen.py` | 图像生成：要先用没有 `ANTHROPIC_*` 变量、`DC_CONFIG` 指向一份 `ai` 分区为空的配置文件的 `pnpm dev`，再起 `python3 e2e/mock_anthropic.py` 和 `python3 e2e/mock_images.py <日志>`；对话框里的 ImageGen 卡（Tingly Box 的地址加自己的令牌、OpenAI 风格地址加单独的密钥和模型、错地址被拒）、生成一张图和改一张图都存进 `uploads/`、网关的拒绝原样转给人、`uploads/` 之外的路径被拒、密钥不回传 |
 | `python3 e2e/export_menu.py` | 共用的导入 / 导出菜单：每种类型的栏里都有，列出这种类型收什么、能存什么；幻灯片和文档一键存成 PDF（真的 PDF，页数对）、服务端没有 Chrome 时回到打印窗口、状态条（28 项检查） |
 | `python3 e2e/pptx.py` | 通过真实启动页与幻灯片菜单测试 PowerPoint 交换：picker/drop/API 导入，保留原件/报告/媒体/备注，编辑并重开，失败原子性与重名，整份原生对象导出与不支持内容的诊断；英文/中文、浅色/深色截图；只使用本套件创建的项目 |
 | `python3 e2e/pptx_edit.py` | 可编辑的 PowerPoint 导出：从幻灯片菜单导出七页测试稿（`e2e/fixtures/pptx-edit`）并读回文件——每个文字块一个会换行的文本框、真正的项目符号与编号、标题占位符、分节、牌组自己的主题、替代文字、原生表格——再导回来检查分节、标题和列表是否还在；原页与重新导入页的截图和 `metrics.json` 存在 `e2e/out/pptx_edit/`，供 `scripts/pptx-fidelity/readback.py` 使用 |
@@ -82,7 +82,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/theme.py` | 主题：跟随系统、外观菜单与记住选择、深色画布和看板、`?theme=` 传预设或 JSON、派生 token、`tinglyDesign` 脚本接口、Tingly Box palette、丢弃不安全的值、宿主页面用 postMessage 设主题并收到回报（25 项） |
 | `python3 e2e/i18n.py` | 界面语言：按浏览器语言选英文或中文（带地区的标签也认，其余用英文）、六种类型的示例在英文界面里不剩一个汉字、语言按钮写出当前语言、用各语言自己的名字列出并记住选择、`?lang=` 只管当前标签页、`tinglyDesign` 脚本接口、服务端报错按请求的语言措辞并带固定的 `code`、宿主用 `?lang=` 嵌入、用 postMessage 切换并收到 `language-changed`（29 项） |
 | `python3 e2e/export.py` | 在浏览器里导出：动效在标签页里生成视频文件（按钮显示进度和取消，文件按作品和尺寸命名，尺寸和时长对，帧里有内容），对话框只有摘要、选项折起来，小尺寸、帧率和质量生效，GIF 和菜单里的 GIF… 入口，取消导出，含嵌入内容的作品由服务端的 Chrome 画成 MP4 或 GIF、嵌入内容在画面上（对话框说明原因，尺寸和帧率同样生效），以及没有 Chrome 时同一个作品和一个导入的画板在标签页里导出、嵌入内容在画面上（每个框架交出自己的画面） |
-| `python3 e2e/embed.py` | 嵌入，先跑 `pnpm bundle`；它自己启动打包好的服务端：清单和就绪行、包里没有示例项目、新项目文件夹保持为空、一切都在 `/design` 之下、编辑写进宿主的文件夹、另一个源上的宿主页面打开项目并收到 `ready` 和 `location`、宿主传主题、`ready` 里的能力声明和宿主发来的 `hello`、多段前缀（`/apps/design/<key>`）下编辑器、沙箱和项目资源都能取到、`DC_FRAME_ANCESTORS` 加上 CSP 头、stdin 关闭和 SIGTERM 时退出（45 项） |
+| `python3 e2e/embed.py` | 嵌入，先跑 `pnpm bundle`；它自己启动打包好的服务端：清单和就绪行、包里没有示例项目、新项目文件夹保持为空、一切都在 `/design` 之下、编辑写进宿主的文件夹、另一个源上的宿主页面打开项目并收到 `ready` 和 `location`、宿主传主题、`ready` 里的能力声明和宿主发来的 `hello`、多段前缀（`/apps/design/<key>`）下编辑器、沙箱和项目资源都能取到、`server.frameAncestors` 加上 CSP 头、stdin 关闭和 SIGTERM 时退出（45 项） |
 | `python3 e2e/attach.py` | 附件，先跑 `pnpm build`；它自己启动带替身 `claude` 的服务端：粘贴、选择、拖入文件，拒收和最多 6 个的限制，存进 `uploads/`（原图、同一文件只存一份、能读回来），Claude Code 读到的路径，文档页的输入框，幻灯片显示存下的图片，服务端的校验（29 项） |
 | `python3 e2e/external_edit.py` | 页面之外的改动（Claude Code、终端、git）不用重载就出现在六种类型打开着的编辑器里：改写每个示例的一个文件，等新文字出现在屏幕上；画板和幻灯片里显示的 `uploads/` 图片被替换后，等新图片出现；对画板、幻灯片和场景的标记做深层改动、插入兄弟节点、连续快速写盘后，已画出的每个 DOM 节点仍是同一个节点（渐进编辑落在已画好的页面上，而不是重建） |
 | `python3 e2e/pointer.py` | 实时编辑指针：外部改写画板、幻灯片、动效场景和文档标签页时，改到的元素或块的角上出现写入者颜色的鼠标光标指针，带名字，点击能穿过，几秒后消失；通过 `POST /api/projects/:p/pointer` 声明的两个参与者同时出两个指针，各有名字和颜色，停下的那个指针消失；另一个窗口（`x-dc-client`）保存时出“其他人”的指针 |
@@ -97,7 +97,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/check_snapshots.py` | `check --snapshots` 查版面，先 `pnpm build`；在自己的项目文件夹上跑命令行：示例幻灯片的副本里放一行超出页面边缘的字、一行被框裁掉的字、一行淡色说明和一页空白，每样都报警告，deck 级规则（留下的占位、拆开的单词、和单位分开的数字、过小的字、只占上半页的页、唯一偏了位置的标题）也都报，原样的示例幻灯片一条也不报，每页照样画出来；看板画错的规则也查（26 项） |
 | `python3 e2e/baseline.py` | 截图基线：要先 `pnpm dev`；启动页和每种类型的示例，以及把对话作为最左一栏打开后的同一批示例，明暗 × 中英，外加画布的 Theme 标签和快捷键对话框打开时的两种状态（60 张，1440×900），每张和 `e2e-baselines` 分支上的那张比；超过 0.2% 的像素变了算警告（`WARN`，进报告但不让运行失败），截图、基线图和差异图留在 `e2e/out/baseline-diffs/`；对话框、对话列有没有打开的检查仍然算失败；`DC_RECORD=1` 把新截图写到 `e2e/out/baselines-new/`，`DC_BASELINES=<文件夹>` 改成和一个文件夹比。CI 里它单独一个作业、在干净的检出上只跑它，和录基线时一致 |
 | `python3 e2e/perf.py`（`pnpm perf`，或 `pnpm e2e perf`） | 大项目基准：生成 40 标签页的文档、80 页的幻灯片、300 个画板/便签的画布（约 13 MB，`scripts/make-perf-projects.mjs`），用自己的端口起一套服务端和编辑器（`DC_PROJECTS` 指向 `e2e/out/perf/projects`），记录打开到可交互、类型切换、翻页、画布平移/缩放的帧间隔、服务端读文件、内存和长任务，写出 `e2e/out/perf/report.{json,md}`，并按 `THRESHOLDS` 里的防回退阈值判定失败（产品目标与仍未覆盖的部分见 `.design/performance.md`） |
-| `python3 e2e/ai_settings.py` | AI 模型设置：要先用没有 `ANTHROPIC_*` 变量、`DC_CONFIG` 指向临时文件的环境跑 `pnpm dev`，再跑 `python3 e2e/mock_anthropic.py`；请求栏的提示、从启动页和项目里打开对话框、两张卡的顺序（Claude Code、ImageGen）和 Claude Code 的本地 / Tingly Box / 自定义标签、Box 配置档、endpoint 一行和它的来源、拒绝不合法地址、经模拟服务做一次连通性测试、恢复默认、把令牌交给 ImageGen 那张卡、保存后不回传任何密钥、改一张卡不动另外两张 |
+| `python3 e2e/ai_settings.py` | AI 模型设置：要先用没有 `ANTHROPIC_*` 变量、`DC_CONFIG` 指向一份 `ai` 分区为空的配置文件的环境跑 `pnpm dev`，再跑 `python3 e2e/mock_anthropic.py`；请求栏的提示、从启动页和项目里打开对话框、两张卡的顺序（Claude Code、ImageGen）和 Claude Code 的本地 / Tingly Box / 自定义标签、Box 配置档、endpoint 一行和它的来源、拒绝不合法地址、经模拟服务做一次连通性测试、恢复默认、把令牌交给 ImageGen 那张卡、保存后不回传任何密钥、改一张卡不动另外两张 |
 | `python3 e2e/conversation.py` | 项目保存的 Claude Code 对话：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`，由一个冒充 `claude` 的脚本记录每次调用：第一条请求开一段对话、服务端把会话号存在项目文件夹里，下一条接着说，`fresh` 开新的，显式给的会话优先，Claude Code 已不认识的会话自动改开新对话（11 项）。也记录它拿到的 endpoint：保存的地址带着令牌到达命令，恢复默认把两者都去掉 |
 | `python3 e2e/follow_up.py` | 手动改了设置之后的提议：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；幻灯片尺寸小改不出提议，改成形状差很多时请求栏上方出现“重新排版”提议且不自动运行，“改写请求”把准备好的请求放进输入框，“忽略”收起，改回原样不出提议，装入设计系统会提议换成这套风格，接受则把它连同改了什么、项目设置一起交给 Claude Code（15 项）|
 | `python3 e2e/chat_interject.py` | 往正在运行的 Claude Code 一轮里插消息，以及回答按 x-markdown 读：要先用 `e2e/fake-claude` 排在 `PATH` 最前面启动 `pnpm dev`；运行中发的消息先显示“已插入”再变“已读到”，替身脚本记录它在本轮结束前收到、最终回答同时回应两条，刷新后记录还在；停止时未读的标“未送达”并放回输入框、不自动开新一轮；不接受流式输入的 claude 把它排队、由同一会话的下一轮收到；回答按 x-markdown 画（表格、代码 + 复制、安全链接和图片、脚本不执行），流式回答原地出现一次；100 轮的记录打开够快（24 项）|
@@ -138,8 +138,8 @@ npm 发布只走 Trusted Publishing：哪里都不存 token，两个包也拒绝
 
 提示词和回复从不写进日志，只记长度。用环境变量设置：
 
-- `DC_LOG_LEVEL`：`error`、`warn`、`info`（默认）、`debug` 或 `silent`。
-- `DC_LOG_FORMAT=json`：每行一个 JSON 对象（`at`、`level`、`event` 加字段），方便宿主收集。
+- 配置文件里的 `log.level`：`error`、`warn`、`info`（默认）、`debug` 或 `silent`。
+- 配置文件里的 `log.format: "json"`：每行一个 JSON 对象（`at`、`level`、`event` 加字段），方便宿主收集。
 
 ---
 

@@ -132,15 +132,15 @@ export interface Health {
   projectsPath?: string;
   /** whether the projects folder is inside a git repository */
   projectsInRepo?: boolean;
-  /** false when the host keeps every project in its own projects folder (DC_LINKS=0): no opening folders elsewhere */
+  /** false when the host keeps every project in its own projects folder (`server.links: false`): no opening folders elsewhere */
   links?: boolean;
   version?: string;
   /** the host contract's version (docs/en/embedding.md) */
   protocol?: number;
   basePath?: string;
-  /** the server's DC_THEME: a mode name, inline JSON or a parsed .json file */
+  /** the config's `editor.theme`: a mode name, inline JSON or a parsed .json file */
   theme?: unknown;
-  /** the server's DC_LANG: the language when neither the URL nor the person chose */
+  /** the config's `editor.lang`: the language when neither the URL nor the person chose */
   lang?: string;
 }
 

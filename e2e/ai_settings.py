@@ -1,7 +1,7 @@
 """AI model settings: the dialog from the launcher and from a project, a custom Claude Code address + reachability
 through the mock (python3 e2e/mock_anthropic.py), a token handed to ImageGen, the key never read back, and the
 prompt bar's setup hint when no claude command runs.
-Run with `pnpm dev` up and NO ANTHROPIC_* in its environment, DC_CONFIG=<a temp file>, and the mock on 8790:
+Run with `pnpm dev` up, NO ANTHROPIC_* in its environment, and `DC_CONFIG` pointing at a config whose `ai` section is empty, plus the mock on 8790:
 python3 e2e/ai_settings.py  (DC_CHROME=/path/to/chrome to use another Chromium; SHOTS=<dir> to keep screenshots)"""
 import os, asyncio, json, urllib.request
 from playwright.async_api import async_playwright, expect
