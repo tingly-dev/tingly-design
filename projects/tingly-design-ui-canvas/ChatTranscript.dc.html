@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Conversation transcript</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#f7f7f4;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
+</style>
+</helmet>
+<div style="width:2100px;height:1920px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:20px;background:#f7f7f4">
+
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <h2 style="margin:0;font-size:22px;font-weight:600">Conversation transcript</h2>
+    <div style="font-size:14px;line-height:1.5;color:#4a4f5a;max-width:1500px">What a turn looks like: the person’s words as a right-aligned bubble, the agent’s as full-width Markdown, a run of calls folded to its counts, and the exact time and a copy button one hover away. The presentation is ported from Tingly Box’s transcript (tingly-box@3489a4dd9); the look is the editor’s token-mapped MUI theme (<code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;background:#f1f5f9;border-radius:6px;padding:1px 5px">apps/editor/src/ui/muiTheme.ts</code>). See .design/chat-transcript.md.</div>
+  </div>
+
+  <div style="display:flex;gap:26px;align-items:flex-start">
+
+    <div style="width:1072px;flex:none;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;gap:26px;align-items:flex-start">
+
+    <!-- 1 · a finished turn, light -->
+    <div style="width:340px;flex:none;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;color:#6b7080;line-height:1.5">1 · A finished turn (light)</div>
+      <div style="width:340px;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;color:#1e293b;box-shadow:0 1px 2px rgba(15,23,42,.04)">
+        <div style="display:flex;align-items:center;justify-content:space-between;height:42px;flex:none;padding:0 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:600"><span>Conversation</span><span style="color:#64748b;font-size:15px" title="Close the conversation">×</span></div>
+        <div style="padding:16px 14px 12px;display:flex;flex-direction:column;gap:24px">
+
+          <div style="display:flex;align-items:center;gap:12px;color:#64748b;font-size:11.5px"><span style="flex:1;border-top:1px solid #e2e8f0"></span><time style="font-weight:600;white-space:nowrap">Today · 2:32 PM</time><span style="flex:1;border-top:1px solid #e2e8f0"></span></div>
+
+          <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+            <div style="display:flex;flex-direction:column;align-items:flex-end;min-width:0">
+              <div style="max-width:80%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:10px 16px;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere">Make the three cards the same height and use the brand blue for the buttons.</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+              <div style="font-size:14px;line-height:1.65;color:#1e293b;min-width:0">
+                <h3 style="margin:0 0 8px;font-size:16px;line-height:1.35;font-weight:600">All three cards match</h3>
+                <p style="margin:0 0 10px">The cards now share one height, and every button uses the canvas’s brand blue.</p>
+                <ul style="margin:0 0 10px;padding-left:24px"><li style="margin:2px 0">The card grid stretches each row to its tallest item.</li><li style="margin:2px 0">The accent comes from <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;background:#f1f5f9;border-radius:6px;padding:1px 5px">{{accent}}</code>, not a literal colour.</li></ul>
+                <p style="margin:0">Open the page and check the hover states.</p>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+                  <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:1.55">Read 2 files, searched once, ran 1 command, edited 2 files <span style="margin-left:6px">· 1m 12s</span></span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:#64748b"><span>Changed</span><span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;color:#47505e;background:#f1f5f9;border-radius:6px;padding:2px 7px">canvas.json</span><span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;color:#47505e;background:#f1f5f9;border-radius:6px;padding:2px 7px">Canvas.dc.html</span></div>
+
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-12px">
+                  
+                  <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:6px;color:#64748b;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20v-7a4 4 0 0 0-4-4H4"/><path d="M9 5L4 9l5 4"/></svg>Back to prompt</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:12px;color:#64748b;font-size:12px;font-weight:600"><span style="flex:1;border-top:1px solid #e2e8f0"></span><span style="white-space:nowrap">New conversation</span><span style="flex:1;border-top:1px solid #e2e8f0"></span></div>
+
+          <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+            <div style="display:flex;flex-direction:column;align-items:flex-end;min-width:0">
+              <div style="font-size:11.5px;line-height:1.5;color:#64748b;margin-bottom:2px"><span>From the command line</span></div>
+              <div style="max-width:80%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:10px 16px;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere">Now shorten the title and keep the footer on one line.</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+                  <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:1.55">Read 1 file, edited 1 file <span style="margin-left:6px">· 18s</span></span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                </div>
+                <div style="margin-top:4px;margin-bottom:8px;padding-left:12px;border-left:2px solid #e2e8f0;display:flex;flex-direction:column;gap:2px">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19a9 9 0 0 1 9 0 9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0 9 9 0 0 1 9 0"/><path d="M3 6v13M12 6v13M21 6v13"/></svg><span><b style="font-weight:600">Read</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">slides/deck.json</span></span></div>
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg><span><b style="font-weight:600">Edit</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">slides/cover.html</span></span></div>
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5"/><path d="M12 17h7"/></svg><span><b style="font-weight:600">Run</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">npm test</span></span></div>
+                </div>
+              </div>
+              <div style="font-size:14px;line-height:1.65;color:#1e293b">The title is shorter, and the footer stays on one line.</div>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:#64748b"><span>Changed</span><span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;color:#47505e;background:#f1f5f9;border-radius:6px;padding:2px 7px">slides/cover.html</span></div>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-12px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:6px;color:#64748b;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-1"/><path d="M13 14l-5-5"/></svg>Undo these changes</span><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:6px;color:#64748b;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20v-7a4 4 0 0 0-4-4H4"/><path d="M9 5L4 9l5 4"/></svg>Back to prompt</span></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- 2 · a running turn, light -->
+    <div style="width:340px;flex:none;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;color:#6b7080;line-height:1.5">2 · A turn that is running (light)</div>
+      <div style="width:340px;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;color:#1e293b;box-shadow:0 1px 2px rgba(15,23,42,.04)">
+        <div style="display:flex;align-items:center;justify-content:space-between;height:42px;flex:none;padding:0 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:600"><span>Conversation</span><span style="color:#64748b;font-size:15px" title="Close the conversation">×</span></div>
+        <div style="padding:16px 14px 12px;display:flex;flex-direction:column;gap:24px">
+          <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+            <div style="display:flex;flex-direction:column;align-items:flex-end;min-width:0"><div style="max-width:80%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:10px 16px;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere">Add a matching subtitle under the title.</div></div>
+            <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><span style="width:12px;height:12px;box-sizing:border-box;border:1.5px solid #cbd5e1;border-top-color:#64748b;border-radius:50%;transform:rotate(35deg);flex:none"></span><span><b style="font-weight:600">Edit</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">slides/cover.html</span></span></div>
+
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0">
+                <div style="max-width:85%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:7px 12px;font-size:13.6px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere">Also keep the footer on one line.</div>
+                <div style="display:flex;align-items:center;gap:6px;min-width:0"><span style="font-size:11.5px;line-height:1.5;color:#059669">Claude read it</span></div>
+              </div>
+
+              <div style="font-size:14px;line-height:1.65;color:#1e293b;min-width:0">Adding a subtitle in the same style as the title<span style="color:#94a3b8">…</span></div>
+
+              <div style="display:flex;align-items:center;gap:8px;color:#64748b;min-width:0;font-size:12.5px"><span style="width:12px;height:12px;box-sizing:border-box;border:1.5px solid #cbd5e1;border-top-color:#64748b;border-radius:50%;transform:rotate(35deg);flex:none"></span><span>Editing</span><span style="color:#94a3b8;font-variant-numeric:tabular-nums">12s</span></div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:center;margin-top:4px"><span style="display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border:1px solid #e2e8f0;border-radius:13px;background:#ffffff;box-shadow:0 8px 20px rgba(15,23,42,.10);color:#47505e;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Jump to latest<span style="width:7px;height:7px;border-radius:50%;background:#2563eb"></span></span></div>
+      <div style="font-size:12px;color:#6b7080;line-height:1.5">The newest step stays in view as one line; the reply streams in place. “Jump to latest” appears only when the reader scrolled up, with a dot when a finished turn arrived while away.</div>
+    </div>
+
+    <!-- 3 · states -->
+    <div style="width:340px;flex:none;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;color:#6b7080;line-height:1.5">3 · Empty, failed, stopped, undone</div>
+      <div style="width:340px;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;color:#1e293b">
+        <div style="display:flex;align-items:center;justify-content:space-between;height:42px;flex:none;padding:0 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:600"><span>Conversation</span><span style="color:#64748b;font-size:15px">×</span></div>
+        <div style="min-height:168px;display:flex;align-items:center;padding:0 26px"><div style="text-align:center;color:#64748b;font-size:12.5px;line-height:1.6">Your requests, what the AI did and what it answered are kept here. Ask for something below.</div></div>
+      </div>
+      <div style="width:340px;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;color:#1e293b">
+        <div style="display:flex;align-items:flex-start;gap:6px;color:#dc2626"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><span style="font-size:12.5px;line-height:1.55">Claude Code couldn’t finish: the model returned an error.</span></div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-4px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:6px;color:#64748b;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20v-7a4 4 0 0 0-4-4H4"/><path d="M9 5L4 9l5 4"/></svg>Back to prompt</span></div>
+        <div style="height:1px;background:#e2e8f0"></div>
+        <div style="display:flex;align-items:flex-start;gap:6px;color:#64748b"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg><span style="font-size:12.5px;line-height:1.55">Stopped. Changes written before it stopped are kept, and you can undo them.</span></div>
+        <div style="height:1px;background:#e2e8f0"></div>
+        <div style="display:flex;align-items:flex-start;gap:6px;color:#64748b"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg><span style="font-size:12.5px;line-height:1.55">Claude Code’s changes were undone</span></div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:#64748b"><span>Restored</span><span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;color:#47505e;background:#f1f5f9;border-radius:6px;padding:2px 7px">slides/cover.html</span></div>
+      </div>
+      <div style="font-size:12px;color:#6b7080;line-height:1.5">A failure is red, a stop is quiet, an undone run keeps the undone note and says the files were restored. Only the newest finished turn with changes offers Undo, and only while nothing newer touched them.</div>
+    </div>
+    </div>
+
+    <div style="box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><div style="font-size:12px;font-weight:600;color:#6b7080">One turn, in the order it reads</div><div style="font-size:12px;color:#64748b">24 px between every block</div></div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="display:inline-flex;align-items:center;padding:4px 9px;border-radius:6px;background:#f6f6f7;color:#47505e;font-size:12px">Your words</span><span style="color:#94a3b8;font-size:12px">→</span>
+        <span style="display:inline-flex;align-items:center;padding:4px 9px;border-radius:6px;background:#f6f6f7;color:#47505e;font-size:12px">Run, folded</span><span style="color:#94a3b8;font-size:12px">→</span>
+        <span style="display:inline-flex;align-items:center;padding:4px 9px;border-radius:6px;background:#f6f6f7;color:#47505e;font-size:12px">Reply, in Markdown</span><span style="color:#94a3b8;font-size:12px">→</span>
+        <span style="display:inline-flex;align-items:center;padding:4px 9px;border-radius:6px;background:#f6f6f7;color:#47505e;font-size:12px">Changed files</span><span style="color:#94a3b8;font-size:12px">→</span>
+        <span style="display:inline-flex;align-items:center;padding:4px 9px;border-radius:6px;background:#f6f6f7;color:#47505e;font-size:12px">Undo / back to prompt</span>
+      </div>
+      <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">A running turn puts the working line last until the answer finishes; the other blocks keep this order.</div>
+    </div>
+    </div>
+
+    <!-- 4 · anatomy -->
+    <div style="width:470px;flex:none;display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:12px;color:#6b7080;line-height:1.5">4 · What a turn is made of</div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Time divider</b><br>Only when time passed: a new day, an hour of silence, or three hours into an unbroken run. “Today · 2:32 PM” is bold for a day and plain for the hour; the full date is the tooltip and the screen reader’s name.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">The person’s bubble</b><br>Right aligned, 80% at most, 16 px sides and 10 px top and bottom, radius 12 / 12 / 4. The accent tint is 8% in light and 16% in dark. Words keep their line breaks; a CLI or MCP request says who sent it above the bubble.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">The agent’s reply</b><br>Full width, no frame: Markdown at 14 px on a 1.65 line, headings 20 / 18 / 16, lists indented 24, links in the accent. Code blocks keep their language and Copy; tables scroll sideways. The live turn’s partial reply streams into the same block.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">4</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">A run, folded</b><br>Two or more calls in a row become one quiet line: read, searched, ran, edited, other, then how long the calls took when it is at least a second. The chevron opens the rows. While the run is live it stays open and settles shut when the turn moves on.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">5</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">A tool row</b><br>One call per line, 12.5 px: a 14 px kind icon (read, search, edit, command, plan), the verb at 600, the target in 12 px mono. The call running now shows a 12 px spinner in place of its icon.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">6</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Changed files</b><br>“Changed”, then a mono chip per file (12 px, radius 6, 2 / 7 padding, hover surface). A click locates the file where the kind can; the undone turn says “Restored” instead.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">7</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">The turn’s actions</b><br>“Undo these changes” and “Back to prompt”, 11.5 px (0.72rem) text buttons with a 14 px icon. Undo belongs to the newest finished turn only, because restoring an older one would overwrite what came after; every turn can put its request back in the box.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">8</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">The working line</b><br>The live turn’s last block: a spinner, what it is doing (“Thinking”, “Reading”, “Editing”, “Searching”, “Running a command”) and the elapsed time in tabular numerals, so a slow turn is told from a stuck one.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">9</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">A notice</b><br>An error is red with a 16 px alert; a stopped turn and an undone one are quiet with a 14 px info. The words are the server’s state, never a guess.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">10</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">New conversation</b><br>A divider at the turn where the context resets. Above it the agent does not remember; below it, “continues” turns simply follow on.</div></div>
+      <div style="padding:12px;border-radius:10px;background:#fff4d6;font-size:13px;line-height:1.5;color:#5c4a12"><b>Open</b><br>The record has no search, no “jump to a turn” and no folded older turns; a very long project scrolls the whole history. The bottom card and the column show the same blocks, but the card still has its own header (state, took, steps, Stop / Undo / Reuse), because it has to fold to one line above the request box.</div>
+    </div>
+
+    <!-- 5 · dark -->
+    <div style="width:340px;flex:none;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:12px;color:#6b7080;line-height:1.5">5 · The same turn (dark)</div>
+      <div style="width:340px;box-sizing:border-box;background:#11141c;border:1px solid #2e3037;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;color:#f3f5f9;box-shadow:0 1px 2px rgba(0,0,0,.24)">
+        <div style="display:flex;align-items:center;justify-content:space-between;height:42px;flex:none;padding:0 14px;border-bottom:1px solid #2e3037;font-size:13px;font-weight:600"><span>Conversation</span><span style="color:#bcbdbf;font-size:15px" title="Close the conversation">×</span></div>
+        <div style="padding:16px 14px 12px;display:flex;flex-direction:column;gap:24px">
+          <div style="display:flex;align-items:center;gap:12px;color:#bcbdbf;font-size:11.5px"><span style="flex:1;border-top:1px solid #2e3037"></span><time style="font-weight:600;white-space:nowrap">Today · 2:32 PM</time><span style="flex:1;border-top:1px solid #2e3037"></span></div>
+          <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+            <div style="display:flex;flex-direction:column;align-items:flex-end;min-width:0"><div style="max-width:80%;box-sizing:border-box;background:#18263f;border:1px solid #192a48;border-radius:12px 12px 4px 12px;padding:10px 16px;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere">Make the three cards the same height and use the brand blue for the buttons.</div></div>
+            <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+              <div style="font-size:14px;line-height:1.65;color:#f3f5f9;min-width:0">
+                <h3 style="margin:0 0 8px;font-size:16px;line-height:1.35;font-weight:600">All three cards match</h3>
+                <p style="margin:0 0 10px">The cards share one height, and every button uses the canvas’s brand blue.</p>
+                <ul style="margin:0 0 10px;padding-left:24px"><li style="margin:2px 0">The grid stretches each row to its tallest card.</li><li style="margin:2px 0">The accent comes from the template, not a literal colour.</li></ul>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:24px;min-width:0">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#bcbdbf"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:1.55">Read 2 files, searched once, edited 2 files <span style="margin-left:6px">· 38s</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:#bcbdbf"><span>Changed</span><span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;color:#caccd1;background:#24272e;border-radius:6px;padding:2px 7px">canvas.json</span><span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;color:#caccd1;background:#24272e;border-radius:6px;padding:2px 7px">Canvas.dc.html</span></div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-12px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:6px;color:#bcbdbf;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-1"/><path d="M13 14l-5-5"/></svg>Undo these changes</span><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:6px;color:#bcbdbf;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20v-7a4 4 0 0 0-4-4H4"/><path d="M9 5L4 9l5 4"/></svg>Back to prompt</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#6b7080;line-height:1.5">The same values on the dark palette: bubble #18263f on #11141c, divider #2e3037, chips #24272e, text #f3f5f9 / #bcbdbf. No separate dark layout: MUI’s palette swaps under the same components.</div>
+    </div>
+
+  </div>
+
+  <!-- details -->
+  <div style="display:flex;gap:20px;align-items:flex-start">
+
+    <div style="width:340px;flex:none;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;color:#1e293b">
+      <div style="font-size:12px;font-weight:600;color:#6b7080">Hover: the exact time and copy</div>
+      <div style="position:relative;padding-top:24px">
+        <div style="position:absolute;right:0;top:0;display:flex;align-items:center;gap:4px"><span style="font-size:11px;color:#64748b;white-space:nowrap">Nov 17, 2026, 2:32:18 PM</span><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:#64748b"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span></div>
+        <div style="margin-left:auto;max-width:80%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:10px 16px;font-size:14px;line-height:1.65">Make the three cards the same height and use the brand blue for the buttons.</div>
+      </div>
+      <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">Pointer devices reveal the row on hover or keyboard focus; a touch screen keeps one Copy button visible and the time stays a pointer-only detail. Copy takes the message’s raw Markdown, never what is drawn, and says “Copied” in place.</div>
+    </div>
+
+    <div style="width:400px;flex:none;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;color:#1e293b">
+      <div style="font-size:12px;font-weight:600;color:#6b7080">Open: one call per line</div>
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Listed the steps, read 2 files, searched once, edited 2 files <span style="margin-left:6px">· 1m 12s</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>
+      <div style="margin-top:4px;margin-bottom:8px;padding-left:12px;border-left:2px solid #e2e8f0;display:flex;flex-direction:column;gap:2px">
+        <div style="display:flex;align-items:center;gap:6px;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span><b style="font-weight:600">List the steps</b></span></div>
+        <div style="display:flex;align-items:center;gap:6px;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19a9 9 0 0 1 9 0 9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0 9 9 0 0 1 9 0"/><path d="M3 6v13M12 6v13M21 6v13"/></svg><span><b style="font-weight:600">Read</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">.claude/skills/canvas/SKILL.md</span></span></div>
+        <div style="display:flex;align-items:center;gap:6px;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span><b style="font-weight:600">Search for</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">“brand blue”</span></span></div>
+        <div style="display:flex;align-items:center;gap:6px;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg><span><b style="font-weight:600">Edit</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">Canvas.dc.html</span></span></div>
+        <div style="display:flex;align-items:center;gap:6px;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5"/><path d="M12 17h7"/></svg><span><b style="font-weight:600">Run</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">npm test</span></span></div>
+        <div style="display:flex;align-items:center;gap:6px;padding:2px 4px;margin:0 -4px;border-radius:8px;color:#64748b;font-size:12.5px;line-height:1.55"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg><span><b style="font-weight:600">Edit</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">canvas.json</span></span></div>
+      </div>
+      <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">The open run is inset 12 px behind a 2 px rule; rows sit 2 px apart. The summary counts what a reader asks about (files read, searches, commands, files edited, other calls), so a long turn reads as its replies, not as a wall of rows.</div>
+    </div>
+
+    <div style="width:340px;flex:none;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#1e293b">
+      <div style="font-size:12px;font-weight:600;color:#6b7080">Messages sent into the running turn</div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><div style="max-width:85%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:7px 12px;font-size:13.6px;line-height:1.65">Also keep the footer on one line.</div><span style="font-size:11.5px;color:#059669">Claude read it</span></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><div style="max-width:85%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:7px 12px;font-size:13.6px;line-height:1.65">Use the second title, not the first.</div><span style="font-size:11.5px;color:#2563eb">Inserted — read after the current step</span></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><div style="max-width:85%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:7px 12px;font-size:13.6px;line-height:1.65">And update the agenda too.</div><span style="font-size:11.5px;color:#2563eb">Queued for after this turn</span></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><div style="max-width:85%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:12px 12px 4px 12px;padding:7px 12px;font-size:13.6px;line-height:1.65">Stop after this step.</div><span style="font-size:11.5px;color:#dc2626">Not delivered</span><span style="display:inline-flex;align-items:center;height:20px;padding:0 4px;color:#64748b;font-size:11.5px">Put it back in the box</span></div>
+      <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">The state is the server’s, never a guess: inserted, read, queued for the next turn, or not delivered (with a way back to the box).</div>
+    </div>
+
+    <div style="width:340px;flex:none;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;color:#1e293b">
+      <div style="font-size:12px;font-weight:600;color:#6b7080">Empty, and coming back</div>
+      <div style="min-height:110px;display:flex;align-items:center;padding:0 14px;border:1px dashed #e2e8f0;border-radius:10px"><div style="text-align:center;color:#64748b;font-size:12.5px;line-height:1.6">Your requests, what the AI did and what it answered are kept here. Ask for something below.</div></div>
+      <div style="display:flex;justify-content:center"><span style="display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border:1px solid #e2e8f0;border-radius:13px;background:#ffffff;box-shadow:0 8px 20px rgba(15,23,42,.10);color:#47505e;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Jump to latest<span style="width:7px;height:7px;border-radius:50%;background:#2563eb"></span></span></div>
+      <div style="display:flex;align-items:center;gap:12px;color:#64748b;font-size:12px;font-weight:600"><span style="flex:1;border-top:1px solid #e2e8f0"></span><span style="white-space:nowrap">New conversation</span><span style="flex:1;border-top:1px solid #e2e8f0"></span></div>
+      <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">The empty state fills the column with one sentence and no button: the request box is already at its foot.</div>
+    </div>
+
+    <div style="width:420px;flex:none;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#1e293b">
+      <div style="font-size:12px;font-weight:600;color:#6b7080">The bottom card is the same blocks</div>
+      <div style="box-sizing:border-box;background:#f6f6f7;border:1px solid #e2e8f0;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;flex-direction:column;align-items:flex-end"><div style="max-width:85%;box-sizing:border-box;background:#eef2fd;border:1px solid #e9effd;border-radius:10px 10px 2px 10px;padding:6px 10px;font-size:13px;line-height:1.45">Shorten the title and leave the rest.</div></div>
+        <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:12px"><span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#059669;color:#fff;font-size:10px">✓</span><b style="color:#1e293b;font-size:12px">Claude Code finished</b><span>Took 1m 12s</span><span style="display:inline-flex;align-items:center;gap:2px;color:#2563eb">4 steps <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span><span style="flex:1"></span><span style="display:inline-flex;align-items:center;gap:4px;border:1px solid #e2e8f0;border-radius:6px;height:22px;padding:0 6px">Undo</span></div>
+        <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:12.5px"><span style="width:12px;height:12px;box-sizing:border-box;border:1.5px solid #cbd5e1;border-top-color:#64748b;border-radius:50%;transform:rotate(35deg)"></span><span><b style="font-weight:600">Edit</b> <span style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px">slides/cover.html</span></span></div>
+      </div>
+      <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">The card above the bottom request box draws the person’s bubble, the live step, the streaming reply and the answer with the same components. Only its header is its own, because it folds to one line (state, took, steps, Stop, Undo, Reuse). The conversation column has no such header: the record itself is the history.</div>
+    </div>
+
+  </div>
+
+  <!-- notes -->
+  <div style="display:flex;gap:20px;align-items:flex-start">
+    <div style="flex:1;min-width:0;padding:14px;border-radius:10px;background:#fff4d6;font-size:13px;line-height:1.6;color:#5c4a12;display:flex;flex-direction:column;gap:6px"><b>What the port keeps, and what it leaves out</b><div>The person’s bubble, the agent’s Markdown, one call per line, a folded run with its counts and duration, the working line, the day / hour markers, the exact time and Copy, Empty, the jump-to-latest pill, the interjection bubble and the new-conversation divider keep Tingly Box’s numbers and behaviour (tingly-box@3489a4dd9: <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">transcript/Transcript.tsx</code>, <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">conversationStyles.ts</code>, <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">timeMarks.ts</code>). Tingly Box’s approvals and questions, subagents, the checklist, sent files and background tasks have no counterpart in the editor’s <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">Turn</code>, so they are not drawn.</div></div>
+    <div style="flex:1;min-width:0;padding:14px;border-radius:10px;background:#fff4d6;font-size:13px;line-height:1.6;color:#5c4a12;display:flex;flex-direction:column;gap:6px"><b>Spacing and type</b><div>24 px between every block is Tingly Box’s <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">messageSpacing = 3</code> at its 8 px unit; the editor’s MUI theme uses a 4 px unit, so the port writes the px value out. The reply is 14 px on 1.65; tool rows and captions are 11.5–12.5 px; the mono stack is the theme’s <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">fontFamilyMono</code>. The column keeps the pane’s padding (16 / 14 / 12) and follows its draggable width.</div></div>
+    <div style="flex:1;min-width:0;padding:14px;border-radius:10px;background:#fff4d6;font-size:13px;line-height:1.6;color:#5c4a12;display:flex;flex-direction:column;gap:6px"><b>Light and dark</b><div>Both are the token-mapped MUI theme, not a second set of colours: the bubble is the accent at 8% / 16%, the surface is <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">panel</code>, dividers are <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">line</code>, secondary text is <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">muted</code>, and chips use <code style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:11.5px">hover</code>. A host’s palette moves the bubble with its accent.</div></div>
+  </div>
+
+</div>
+</x-dc>
+</body>
+</html>
