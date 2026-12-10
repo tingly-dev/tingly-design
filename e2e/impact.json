@@ -431,6 +431,28 @@
       "baseline": true
     },
     {
+      "area": "motion/post-production",
+      "why": "The portable post folder: timing manifest, cue checks, narration mix, burned and sidecar captions",
+      "paths": [
+        "packages/core/src/post.ts",
+        "packages/core/src/index.ts",
+        "packages/core/test/post.test.ts",
+        "apps/server/src/post.ts",
+        "apps/server/test/post.test.ts",
+        "apps/server/src/cli.ts",
+        "apps/server/src/commands.ts",
+        "packages/i18n/src/locales/en/cli.ts",
+        "packages/i18n/src/locales/zh/cli.ts",
+        "e2e/post.py"
+      ],
+      "suites": [
+        "post",
+        "motion",
+        "export"
+      ],
+      "baseline": false
+    },
+    {
       "area": "docs",
       "why": "Doc tabs, Markdown editing, comments, themes and the WeChat article",
       "paths": [
@@ -797,7 +819,6 @@
       "area": "server/render",
       "why": "Chrome rendering, snapshots, PDF and page exports",
       "paths": [
-        "apps/server/src/render.ts",
         "apps/server/src/chrome.ts",
         "apps/server/src/layout.ts"
       ],

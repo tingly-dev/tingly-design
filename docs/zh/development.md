@@ -78,6 +78,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/copy_png.py` | 复制为 PNG：画布右键菜单把一个元素或整块画板放进剪贴板，保存为 PNG 把元素图片下载成文件，图片元素的原始文件按原字节复制和保存，每种类型的导入 / 导出菜单里也有这一项并把图片放进去，浏览器没有图片剪贴板时改为下载（21 项检查） |
 | `python3 e2e/motion.py` | 动效：示例停在封面并可在舞台上编辑；播放时换成播放器，暂停或点一下画面回到舞台；跳到场景时停在开头并按落定的样子画出整页；点选、双击改字、拖手柄改尺寸；竖版里的改动写进 `data-tall`，点覆盖标签可撤回；还没出场的元素点不到，选中的元素显示落定位置，图层标出何时入场；添加、改、删尺寸；竖版、改速度、新建（42 项） |
 | `python3 e2e/slide_to_motion.py` | 把一份幻灯片转换成新的动效项目：导入 / 导出菜单的“转换为动效”对话框、新项目带着摘要 toast 打开、场景数与顺序、场景时长（3 秒，每个 build 加 1 秒）、build 变成 `data-in` 入场、备注、文字/颜色/图片、字体、主尺寸、被跳过的隐藏页、复制过来的图片、`CONVERSION.md`、原幻灯片逐字节未变，以及失败时不留半成品项目（.design/deck-to-motion.md） |
+| `python3 e2e/post.py` | 解说与字幕作为独立的后期步骤（.design/motion-postproduction.md）：`export --post` 写出视频、时序清单和起始 post，`assemble --check` 按下标指出 cue 的问题，`--print-plan` 算出时间，`assemble` 混入正弦音解说、烧入字幕并写出 SRT/VTT；成片有两条流、时长与视频一致，cue 处烧了字幕而间隙没有，第二次运行得到同样的帧；需要 ffmpeg，导出检查还需要渲染器（18 项检查） |
 | `python3 e2e/cross_kind_pages.py` | 跨类型页面（.design/cross-kind-pages.md）：六个方向的 Send to…（幻灯片 ↔ 动效 ↔ 画布）、目标页数/顺序/尺寸、文字和图片、备注（到画布成为便签）、过渡 / build / 时间的映射、资源复制、源项目不变、报告；同类型和跨类型的复制粘贴（id、备注、资源）；一步撤销；发送失败回滚 |
 | `python3 e2e/layers.py` | 图层树：画布、幻灯片、动效同样的行和隐藏/锁定；隐藏写 `data-hide` 且元素离开舞台，锁定写 `data-lock` 且点击落到外一层；画板通过 `canvas.json` 隐藏和锁定（25 项） |
 | `python3 e2e/multi_select.py` | 多选与批量编辑：Shift/⌘ 点选增减、框选只取碰到的元素并排除锁定块、⌘A 选中全部未锁定元素、Esc 清空；面板显示“已选 N 个”，取值不同显示“混合”，一次改填充把选中的框一起改写且一次撤销退回；对齐与分布、方向键微调 1px（Shift 10px）、整组拖动并可一次撤销、Alt 拖动复制；200 个元素的画板量出 Select all 加一次批量填充的耗时（26 项） |

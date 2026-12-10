@@ -39,6 +39,7 @@ SUITES = {
     'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev', 'palette': 'dev', 'versions': 'dev',
     'export_menu': 'dev', 'wechat': 'dev', 'doc_theme': 'dev', 'export_image': 'dev', 'export': 'dev', 'pptx': 'dev', 'pptx_edit': 'dev', 'archive': 'dev', 'claude_design': 'dev', 'copy_png': 'dev', 'block_bar': 'dev',
     'slide_to_motion': 'dev',
+    'post': 'dev',
     'cross_kind_pages': 'dev',
     'element_move': 'dev',
     'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
@@ -63,7 +64,7 @@ WEIGHTS = {'baseline': 60, 'pptx': 82, 'export_menu': 81, 'copy_png': 69, 'proto
            'export_image': 37, 'folders': 36, 'chat_copy': 35, 'side_resize': 33, 'folder_groups': 32,
            'i18n': 31, 'ds': 30, 'element_move': 30, 'e2e': 27, 'dialogs': 27, 'docs': 26, 'perf': 26,
            'import_here': 24, 'design_system_theme': 22, 'multi_select': 22, 'search': 21, 'palette': 20,
-           'cross_kind_pages': 20}
+           'cross_kind_pages': 20, 'post': 30}
 WEIGHT_DEFAULT = 15
 GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'real', 'perf']
 

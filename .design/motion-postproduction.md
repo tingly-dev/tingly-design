@@ -1,6 +1,6 @@
 # Motion 成片的解说与字幕：把后期做成独立一步
 
-状态：**方案（讨论稿，未实施）**。这里只讨论架构与接口，不含实现；不改变 `motion.json` 的现有契约。相邻说明：[motion.md](./motion.md)（格式）、[motion-video-model.md](./motion-video-model.md)（视频化调研与路线）、[motion-editing.md](./motion-editing.md)（时间轴）、[export.md](./export.md)（渲染）。需求与实现的来龙去脉：[#574](https://github.com/tingly-dev/tingly-design/issues/574)（音频 + 字幕）、[#702](https://github.com/tingly-dev/tingly-design/issues/702)（只做音频）、PR #705（一条简单音轨，待合入）。
+状态：**已实施（MVP：时序清单 + `assemble`；只读后期面板、SRT 导入、TTS / ASR 未做）**。这里写当前契约和仍开着的部分；`motion.json` 没有改动。实现位置：core `packages/core/src/post.ts`（`timingOf` / `parsePost` / `validatePost` / `resolvePost` / `serializeSrt` / `serializeVtt` / `serializeAss` / `starterPost`），服务端 `apps/server/src/post.ts`（`postCheck` / `postPlan` / `postAssemble` / `writePostManifest`），`export --post` 在 `apps/server/src/commands.ts`，`assemble` 在 `apps/server/src/cli.ts`，措辞在 `packages/i18n/src/locales/*/cli.ts`；测试 `packages/core/test/post.test.ts`、`apps/server/test/post.test.ts`、`e2e/post.py`。相邻说明：[motion.md](./motion.md)（格式）、[motion-video-model.md](./motion-video-model.md)（视频化调研与路线）、[motion-editing.md](./motion-editing.md)（时间轴）、[export.md](./export.md)（渲染）。需求与实现的来龙去脉：[#574](https://github.com/tingly-dev/tingly-design/issues/574)（音频 + 字幕）、[#702](https://github.com/tingly-dev/tingly-design/issues/702)（只做音频）、PR #705（一条简单音轨，待合入）。
 
 ## 0. 结论（先读这一页）
 
@@ -12,7 +12,7 @@
 2. **但不能完全不耦合。** 没有时序就只能靠 ASR 或肉眼对齐。motion 导出一份**单向、可版本化的 `timing.json`**（每个场景在成片里的起止、可见文字、总时长、fps / 尺寸、项目音轨清单），后期工具读它。
 3. **推荐的执行形态是「可搬走的后期文件夹」：** `export --post <dir>` 产出 `video.mp4` + `timing.json` + 一份起始 `post.json`；`tingly-design assemble <dir>` 在文件夹里混入解说、烧 / 侧挂字幕、校验并输出成片。这个工具对**没有项目来源的普通 mp4** 同样可用，所以「不在当前项目里做」是成立的。
 4. **agent 的接口是小 JSON + 一个动词，不是时间线 UI。** 人只在播放器里看真实成片；编辑器不做 NLE。以后可以加一个只读的「后期」面板（cue 表格 + 播放成片 + 重新合成），但绝不做波形和字幕块拖拽。
-5. **如果只能做一件事**：`timing.json` + `assemble`（混音 + 烧字幕 + 侧挂 SRT / VTT + 检查）。它不需要编辑器改动，不需要 `motion.json` schema 改动，却能把「视频做好了，再加解说和字幕」这条链路完整跑通。
+5. **MVP 只做这一件事**：`timing.json` + `assemble`（混音 + 烧字幕 + 侧挂 SRT / VTT + 检查）。它不需要编辑器改动，不需要 `motion.json` schema 改动，却能把「视频做好了，再加解说和字幕」这条链路完整跑通。
 
 一句话：**契约留在项目里，执行放到后期；项目不被改造成剪辑器，后期工具也不依赖项目。**
 
@@ -457,18 +457,14 @@ MVP 的音频图很简单，且**不重建项目音轨**，避免和 #705 的混
 - 缺 ffmpeg、缺字体、缺输入文件时的错误码。
 - 不改动 #705 的 `renderAudio` / `render.ts` 行为。
 
-### 12.3 端到端（`e2e/post.py` 或并入 `motion_audio`）
+### 12.3 端到端（`e2e/post.py`，已实施）
 
-1. 用一个两场景的 motion fixture（或现有的 `motion` 示例）导出 `--post`。
-2. 生成两段已知的正弦音（代替 TTS）放进 `audio/`，写 `post.json`。
-3. `assemble --check`：故意造一个重叠、一个超长字幕、一个越界，断言 code 和退出码。
-4. 修好后 `assemble`：
-   - `ffprobe -show_streams` 断言有 video + audio 两条流，编码 h264 / aac；
-   - 时长与 `timing.json.video.duration` 误差 ≤ 1 帧；
-   - `.srt` / `.vtt` 的 cue 数与文本正确；
-   - 在一条 cue 的时间和一条没有 cue 的时间各取一帧，断言字幕区域有像素差；`burn: false` 时同一对帧无差异；
-   - 用 `ebur128` 断言整体响度在目标 ±1 LU。
-5. 再跑一次 `assemble`，断言 cue 计划、流时长、抽样帧哈希一致（同一 ffmpeg 版本内）。
+1. 一个没有项目来源的普通 MP4（黑色画面 + 正弦音）和一个 `post.json`：`--check` 通过，`--print-plan` 解出两条 cue 的时间。
+2. `assemble` 后 `ffprobe` 断言 video + audio、编码 h264 / aac、时长与视频一致。
+3. `.srt` / `.vtt` 的 cue 数与文本正确；在一条 cue 的时间和一条没有 cue 的时间各取一帧，断言字幕区域有像素差。
+4. 再跑一次 `assemble`，断言抽样帧一致。
+5. 故意造一个缺失文件、一个重叠、一个越界，断言 `missingAudio` / `overlap` 错误和 `pastEnd` 警告。
+6. `export --post` 一个只有一场的动效 fixture：断言 `video.mp4` / `timing.json` / 起始 `post.json`，以及时序清单的秒数。
 
 ### 12.4 可复现与失败模式
 
@@ -478,15 +474,15 @@ MVP 的音频图很简单，且**不重建项目音轨**，避免和 #705 的混
 
 ## 13. 分阶段与成本
 
-| 阶段 | 内容 | 估算（熟悉本仓库的一人） |
+| 阶段 | 内容 | 状态 / 估算 |
 |---|---|---|
-| 0. 契约 | core 纯函数 `timingOf`（复用 `motionTimeline` / `outlineProject`）+ `export --post` 写 `timing.json` + 起始 `post.json` + 单测 | 2–3 天 |
-| 1. assemble（MVP） | 读 `post.json` / SRT 导入导出、cue 校验、ASS 生成、ffmpeg 混音 / 烧字幕 / 侧挂、`--check` / `--print-plan`、单测、`e2e/post` | 4–6 天 |
-| 2. 项目便利 | 项目根 `post/`、`export --post` 默认位置、`assemble` 的 MCP 工具、motion 技能与 delegate 提示里一句话（不在本 PR） | 2–3 天 |
-| 3. 只读后期面板 | cue 表格、播放成片、重新合成、±0.1 s 微调；不画波形 / 字幕块 | 4–6 天 |
-| 4. 以后 | TTS（进 AI 设置）、ASR / 强制对齐、`retime`（解说驱动画面）、`remix`（音乐分轨 + 闪避）、词级字幕 | 各 1–3 周，等真实需求 |
+| 0. 契约 | core 纯函数 `timingOf`（复用 `motionTimeline`）+ `export --post` 写 `timing.json` + 起始 `post.json` + 单测 | **已实施** |
+| 1. assemble（MVP） | 读 `post.json`、cue 校验、ASS 生成、SRT / VTT 输出、ffmpeg 混音 / 烧字幕 / 侧挂、`--check` / `--print-plan`、单测、`e2e/post` | **已实施**（SRT 导入未做） |
+| 2. 项目便利 | 项目根 `post/`、`export --post` 默认位置、`assemble` 的 MCP 工具、motion 技能与 delegate 提示里一句话 | 未做，2–3 天 |
+| 3. 只读后期面板 | cue 表格、播放成片、重新合成、±0.1 s 微调；不画波形 / 字幕块 | 未做，4–6 天 |
+| 4. 以后 | TTS（进 AI 设置）、ASR / 强制对齐、`retime`（解说驱动画面）、`remix`（音乐分轨 + 闪避）、词级字幕 | 未做，各 1–3 周，等真实需求 |
 
-**MVP = 阶段 0 + 1（约 1.5–2 周）**，不改编辑器、不改 `motion.json`。
+**MVP = 阶段 0 + 1，已实现**：不改编辑器、不改 `motion.json`。`assemble` 对任何带 `post.json` 的 MP4 都能用。
 
 **明确不做（不是遗漏）**：
 
@@ -497,16 +493,24 @@ MVP 的音频图很简单，且**不重建项目音轨**，避免和 #705 的混
 - 把成片存成新的项目类型，或把 `renders/` 纳入 zip / 版本历史。
 - 在编辑器里做帧级字幕精修（交给字幕工具）。
 
-## 14. 待定问题（需要拍板）
+## 14. 已定与仍开
 
-1. **边界**：确认「解说 / 字幕是后期，不是 motion 的第二条轨」；`motion.json` 不加 `captions`。这会改变 #574 的范围。
-2. **#574 怎么处理**：收窄为已由 #705 覆盖的音频部分并关闭，还是改写成这次的后制需求？（本说明建议前者，另开后制 issue。）
-3. **MVP 的「一件事」**：`timing.json + assemble`（推荐），还是只做 `timing.json` 让 agent 自己写 ffmpeg？
-4. **解说来源**：MVP 是否只接受「人录 / 外部 TTS 的文件」，不在工具里做 TTS？（推荐是。）
-5. **字幕默认**：烧入 + 侧挂都做（推荐），还是先只侧挂？
-6. **后期文件夹的位置**：默认写到用户指定目录（推荐），还是项目里的 `post/`？
-7. **两条音频的边界**：项目音轨只放音乐 / 音效，解说一律后期；还是允许在项目音轨里放一条旁白（#705 的能力）？后者会让「项目音轨 + 后期解说」有两个旁白来源。
-8. **验证门槛**：音画 ≤ 1 帧、响度 ±1 LU、字幕阅读速度阈值，是否作为 `assemble --check` 的默认 error / warning？
+**随 MVP 已定**：
+
+1. **边界**：解说 / 字幕是后期，不是 motion 的第二条轨；`motion.json` 不加 `captions`。
+2. **MVP 的「一件事」**：`timing.json + assemble`。
+3. **解说来源**：只接受人录 / 外部 TTS 的文件，工具里不做 TTS。
+4. **字幕默认**：烧入 + 侧挂都做（`burn` / `sidecar` 可改）。
+5. **后期文件夹**：写到 `--post` 指定的目录，不自动放进项目。
+6. **两条音频**：项目音轨放音乐 / 音效，解说在后期；后期只压低成片已有的声音，不重建项目混音。
+7. **检查门槛**：cue 重叠、缺文件、无时长是错误；越界、阅读速度、长度、场景漂移是警告；音画与响度由 e2e / ffprobe 量。
+8. **速度**：`speed` 不缩放声音；画面改了要重新导出再合成，检查报时长漂移。
+
+**仍开**：
+
+- #574 收窄为已由 #705 覆盖的音频部分并关闭，还是改写成后制需求；#705 合入后 `timing.audio` 的 `volume` 就是正式字段（当前读取时兼容旧的 `gain`）。
+- 项目根 `post/` 的便利、`assemble` 的 MCP 工具、motion 技能 / delegate 提示里的一句话。
+- SRT 导入（输出已做）、TTS / ASR、`retime`、`remix`、只读后期面板。
 
 ## 15. 风险
 

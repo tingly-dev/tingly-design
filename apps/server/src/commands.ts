@@ -5,10 +5,10 @@
  * never drift (.design/cli.md §4). Imported after the environment is settled (`DC_PROJECTS`).
  */
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve } from 'node:path';
-import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, WIZARD_KINDS, type WizardGiven, type AgentStep, outlineProject, settingsProject, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
+import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, WIZARD_KINDS, type WizardGiven, type AgentStep, outlineProject, settingsProject, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -470,6 +470,8 @@ function frameFiles(p: Project): Promise<Map<string, string>> {
 export interface ExportOptions {
   as: string | undefined;
   out?: string;
+  /** motion: write a portable post folder (video, timing.json, starter post.json) instead of a bare video */
+  post?: string;
   /** export --as zip: leave the change log and the installed design systems out */
   filesOnly?: boolean;
   board?: string;
@@ -500,6 +502,8 @@ export interface ExportResult {
   issues?: PageIssue[];
   /** a zip: what went in */
   zip?: { files: number; systems: string[] };
+  /** `export --post`: the folder handed to the post step, and whether its post.json is a fresh starter */
+  post?: { dir: string; files: string[]; starter: boolean };
   /** a Claude Design package: what to know before publishing it (the command line words them) */
   notes?: ClaudeDesignNote[];
 }
@@ -519,6 +523,10 @@ export async function exportProject(ctx: Ctx, p: Project, o: ExportOptions): Pro
   if (as === 'claude-design') return exportClaudeDesign(ctx, p, o);
   if (!FORMATS[p.kind].includes(as)) throw new CommandError(t('cli.exportAs', { as: o.as, kind: t(`cli.kind.${p.kind}`), formats: [...FORMATS[p.kind], 'zip', ...(hasClaudeDesign(p.kind) ? ['claude-design'] : [])].join(', ') }));
   if (p.kind === 'design' && as === 'pdf' && o.board) throw new CommandError(t('cli.pdfBoard'));
+  if (p.kind === 'motion' && o.post) {
+    if (as !== 'mp4') throw new CommandError(t('cli.postMp4'));
+    return exportPostFolder(ctx, p, o);
+  }
   if (p.kind === 'motion') return as === 'html' ? exportPlayer(ctx, p, o) : exportMotion(ctx, p, as as 'mp4' | 'gif' | 'png', o);
   const dir = o.out ? resolve(expandHome(o.out)) : resolve(p.dir, 'renders');
   return runPage(ctx, p, await pageJobs(p, as, o), dir, o.onOpening);
@@ -556,6 +564,54 @@ async function exportMotion(ctx: Ctx, p: Project, as: 'mp4' | 'gif' | 'png', o: 
     }
   }
   return { files: done.flatMap((d) => (d.cover ? [d.file, d.cover] : [d.file])), failed: [], formats: done };
+}
+
+/**
+ * `export --as mp4 --post <folder>`: the picture as `video.mp4`, the scene timing as `timing.json`,
+ * and a starter `post.json` — the portable folder the post step works in
+ * (.design/motion-postproduction.md). One format only; the folder is one deliverable.
+ */
+async function exportPostFolder(ctx: Ctx, p: Project, o: ExportOptions): Promise<ExportResult> {
+  const t = translator(ctx.lang);
+  if (o.out) throw new CommandError(t('cli.postOut'));
+  const { RenderError, renderMotion } = await import('./render');
+  const dir = resolve(expandHome(o.post!));
+  const motion = parseMotion(await readFile(resolve(p.dir, 'motion.json'), 'utf8'));
+  const all = Object.keys(motion.formats);
+  if (o.format && o.format.length > 1) throw new CommandError(t('cli.postOneFormat'));
+  const format = o.format?.[0] ?? all[0];
+  if (!format || !all.includes(format)) throw new CommandError(t('cli.noFormat', { format: format ?? '', formats: all.join(', ') }));
+  await mkdir(dir, { recursive: true });
+  try {
+    const r = await renderMotion({
+      dir: p.dir,
+      runtime: resolve(SANDBOX_DIST, 'motion.js'),
+      format,
+      container: 'mp4',
+      cover: false,
+      out: dir,
+      speed: o.speed,
+      fps: o.fps,
+      width: o.width,
+      height: o.height,
+      scale: o.scale,
+      quality: o.quality ?? 'high',
+      onProgress: o.onProgress && ((n, total) => o.onProgress!(format, n, total)),
+    });
+    const video = resolve(dir, 'video.mp4');
+    await rm(video, { force: true });
+    await rename(r.file, video);
+    const timing = timingOf(await texts(p.dir), { source: p.name, format });
+    const { writePostManifest } = await import('./post');
+    const written = await writePostManifest(dir, timing, { stem: p.name });
+    await mkdir(resolve(dir, 'audio'), { recursive: true });
+    const files = [video, written.timing, written.post];
+    return { files, failed: [], formats: [{ format, file: video }], post: { dir, files, starter: written.starter } };
+  } catch (e) {
+    if (e instanceof RenderError && e.code === 'no-renderer') throw new CommandError(t('errors.noRenderer'), 1);
+    if (e instanceof CommandError) throw e;
+    throw new CommandError(t('errors.renderFailed', { detail: (e as Error).message }), 1);
+  }
 }
 
 /** The piece as one HTML player anyone can open: every format, a scrubber, the speeds, its pictures and fonts inside. */
