@@ -1,5 +1,6 @@
 import { SideResizer } from '../SideResizer';
 import { InlineRename } from '../InlineRename';
+import { SidebarSection } from '../../ui/sidebar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deckSize, checkSlide, sectionsOf, slideFile, slideLayout } from '@dc/core';
@@ -140,18 +141,23 @@ function SectionHead({ k, description }: { k: string; description: string }) {
   const { t } = useTranslation();
   if (!k) return null;
   return (
-    <div className="shead">
-      {editing ? (
-        <InlineRename value={description} label={t('slides.section.descriptionLabel')} onCommit={(v) => renameSection(k, v)} onDone={() => setEditing(false)} />
-      ) : (
-        <span className="d" title={t('slides.section.renameHint')} onDoubleClick={() => setEditing(true)}>
-          {description || t('slides.section.unnamed')}
-        </span>
-      )}
-      <button className="ib" aria-label={t('slides.section.remove')} title={t('slides.section.remove')} onClick={() => removeSection(k)}>
-        ×
-      </button>
-    </div>
+    <SidebarSection
+      className="shead"
+      title={
+        editing ? (
+          <InlineRename value={description} label={t('slides.section.descriptionLabel')} onCommit={(v) => renameSection(k, v)} onDone={() => setEditing(false)} />
+        ) : (
+          <span className="d" title={t('slides.section.renameHint')} onDoubleClick={() => setEditing(true)}>
+            {description || t('slides.section.unnamed')}
+          </span>
+        )
+      }
+      action={
+        <button className="ib" aria-label={t('slides.section.remove')} title={t('slides.section.remove')} onClick={() => removeSection(k)}>
+          ×
+        </button>
+      }
+    />
   );
 }
 
@@ -197,9 +203,11 @@ export function Strip() {
           }}
         />
       </div>
-      <button className="btn outline addslide" onClick={() => setPicker({ mode: 'new', after: slide })}>
-        {t('slides.strip.addSlide')}
-      </button>
+      <SidebarSection>
+        <button className="btn outline addslide" onClick={() => setPicker({ mode: 'new', after: slide })}>
+          {t('slides.strip.addSlide')}
+        </button>
+      </SidebarSection>
       {picker && <LayoutPicker mode={picker.mode} slideId={picker.slideId} after={picker.after} close={() => setPicker(null)} />}
       {saveFor && saveSource !== undefined && (
         <SaveLayoutDialog slideId={saveFor} defaultName={slideTitle(saveSource, saveFor)} close={() => setSaveFor(null)} />

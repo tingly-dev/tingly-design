@@ -1,6 +1,6 @@
 # 编辑器的 UI 层：直接使用 Tingly Box 的 MUI 主题
 
-状态：**主题、请求栏、右侧栏页签与第一批侧栏外壳已实施**；其余面板、列表和对话框仍在 CSS 上，按需迁移。请求栏的交互见
+状态：**主题、请求栏、右侧栏页签与侧栏外壳（Review / 看板 / 评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器）已实施**；其余面板、列表和对话框仍在 CSS 上，按需迁移。请求栏的交互见
 [composer.md](./composer.md)，右侧栏这次只换了页签条（[right-panel.md](./right-panel.md)），
 主题来源见 [editor-themes.md](./editor-themes.md)，
 跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
@@ -87,7 +87,7 @@ Tingly Box 的 Composer；业务（store、附件、delegate、interject、i18n�
 |---|---|---|
 | 1 | MUI 依赖、主题映射、Provider、请求栏移植、#668 停靠切换 | **已实施** |
 | 2 | 右侧栏 tab 化（#103）以同一主题为基座 | **已实施**（只做 Files 页签，见 [right-panel.md](./right-panel.md)） |
-| 3 | 侧栏外壳原语（`ui/sidebar.tsx`：`SidebarHeader` / `SidebarSection` / `SidebarRow` / `CountBadge` / `EmptyState`），先迁 Review、看板 Sources / Code 与文档评论栏；随后文档标签栏与大纲 | 第一批**已实施**；文档标签栏与大纲**已实施**（行内重命名与行菜单仍自定义）；其余侧栏逐个迁移 |
+| 3 | 侧栏外壳原语（`ui/sidebar.tsx`：`SidebarHeader` / `SidebarSection` / `SidebarRow` / `CountBadge` / `EmptyState`），先迁 Review、看板 Sources / Code 与文档评论栏；随后文档标签栏与大纲；再是幻灯片缩略图列的分组标题与添加外壳、动效检查器的分区标题 | 第一批**已实施**；文档标签栏与大纲**已实施**（行内重命名与行菜单仍自定义）；幻灯片缩略图列与动效检查器标题**已实施**（缩略图、时间轴、图层行仍手写）；其余侧栏逐个迁移 |
 | 4 | 菜单 / 对话框 / 分段控件按需迁移 | 后续，逐个替换，不改行为 |
 | 5 | 画布、幻灯片、文档内部的外观 | 不迁移：工作内容有自己的颜色与排版 |
 
