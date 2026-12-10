@@ -55,11 +55,12 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
   const extraInterjects = running ? interjects.filter((e) => e !== last) : open ? [] : interjects;
 
   // the newest turn can take its changes back while nothing newer has touched them
-  const undoable = useStore((s) => {
-    if (!latest || running) return null;
+  const canUndo = useStore((s) => {
+    if (!latest || running) return false;
     const d = s.delegates.find((x) => x.id === turn.id);
-    return d && !d.undone && Object.keys(d.after).length ? () => undoDelegate(turn.id) : null;
+    return !!d && !d.undone && Object.keys(d.after).length > 0;
   });
+  const undoable = canUndo ? () => undoDelegate(turn.id) : null;
 
   return (
     <div className={`runfeed turn-body ${running ? 'running' : turn.state}`}>
