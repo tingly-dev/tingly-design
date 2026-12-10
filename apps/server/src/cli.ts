@@ -11,6 +11,7 @@ import { homedir } from 'node:os';
 import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_LANGUAGE, matchLanguage, translator, type Language } from '@dc/i18n';
+import type { PostIssue } from '@dc/core';
 import type { Ctx } from './commands';
 
 /** Before the config is read (a bad argument): the locale, then English. */
@@ -42,6 +43,9 @@ const { values: opts, positionals } = (() => {
         'files-only': { type: 'boolean' },
         format: { type: 'string' },
         out: { type: 'string' },
+        post: { type: 'string' },
+        check: { type: 'boolean' },
+        'print-plan': { type: 'boolean' },
         speed: { type: 'string' },
         fps: { type: 'string' },
         quality: { type: 'string' },
@@ -302,6 +306,7 @@ async function exportProject(arg: string | undefined): Promise<number> {
     .exportProject(ctx, p, {
       as: opts.as,
       out: opts.out,
+      post: opts.post,
       filesOnly: opts['files-only'],
       board: opts.board,
       slide: opts.slide,
@@ -318,13 +323,73 @@ async function exportProject(arg: string | undefined): Promise<number> {
       onOpening: opening,
     })
     .finally(clearLine);
-  if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.formats ? r.formats : { files: r.files, failed: r.failed });
+  if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.post ? { files: r.files, post: r.post } : r.formats ? r.formats : { files: r.files, failed: r.failed });
   else {
     for (const f of r.files) console.log(t('cli.wrote', { file: show(f) }));
+    if (r.post) {
+      console.log(t('cli.postFolder', { dir: show(r.post.dir) }));
+      if (r.post.starter) console.log(t('cli.postStarter'));
+    }
     for (const f of r.failed) console.error(t('cli.exportFailed', f));
     for (const n of r.notes ?? []) console.log(`  ${t(`claudeDesign.note.${n.key}`, n.params)}`);
   }
   return r.failed.length ? 1 : 0;
+}
+
+// ---------------------------------------------------------------- assemble
+
+/** One issue as a person reads it: level, where (`cues[2].start`), and the wording for its code. */
+function postIssueLine(issue: PostIssue): string {
+  const where = issue.index !== undefined ? `cues[${issue.index}]${issue.field ? `.${issue.field}` : ''}` : (issue.field ?? '');
+  const message = t(`cli.post.${issue.code}`, issue.params as Record<string, string | number> | undefined);
+  const level = t(issue.level === 'error' ? 'cli.postError' : 'cli.postWarning');
+  return [level, where, message].filter(Boolean).join(' ');
+}
+
+/** `tingly-design assemble <post folder>`: check, print the resolved plan, or mix and caption the video. */
+async function assemble(arg: string | undefined): Promise<number> {
+  const dir = resolve(expandHome(arg ?? '.'));
+  const { postCheck, postPlan, postAssemble, PostError } = await import('./post');
+  const printIssues = (issues: PostIssue[]) => {
+    for (const issue of issues) console.error(postIssueLine(issue));
+    const errors = issues.filter((i) => i.level === 'error').length;
+    const warnings = issues.length - errors;
+    if (errors || warnings) console.error(t('cli.postSummary', { errors, warnings }));
+  };
+  try {
+    if (opts['print-plan']) {
+      const r = await postPlan(dir);
+      printIssues(r.issues);
+      if (opts.json) print(r);
+      else if (r.plan) print(r.plan);
+      return r.issues.some((i) => i.level === 'error') || !r.plan ? 1 : 0;
+    }
+    const c = await postCheck(dir);
+    if (opts.check) {
+      if (opts.json) print({ dir: c.dir, issues: c.issues, ...(c.plan ? { plan: c.plan } : {}), ...(c.video ? { video: c.video } : {}) });
+      else printIssues(c.issues);
+      return c.issues.some((i) => i.level === 'error') ? 1 : 0;
+    }
+    if (c.issues.some((i) => i.level === 'error')) {
+      printIssues(c.issues);
+      return 1;
+    }
+    if (c.issues.length) printIssues(c.issues);
+    const out = await postAssemble(dir, { ...(opts.out ? { out: resolve(expandHome(opts.out)) } : {}) });
+    if (opts.json) print(out);
+    else {
+      console.log(t('cli.wrote', { file: show(out.file) }));
+      for (const f of out.sidecarFiles) console.log('  ' + show(f));
+    }
+    return 0;
+  } catch (e) {
+    if (e instanceof PostError) {
+      printIssues(e.issues);
+      if (e.message && e.message !== 'post failed') console.error(e.message);
+      return 1;
+    }
+    throw e;
+  }
 }
 
 // ---------------------------------------------------------------- prompt
@@ -451,6 +516,8 @@ async function main(): Promise<number> {
       return check(rest[0]);
     case 'export':
       return exportProject(rest[0]);
+    case 'assemble':
+      return assemble(rest[0]);
     case 'import':
       await importProject(rest[0]);
       return 0;

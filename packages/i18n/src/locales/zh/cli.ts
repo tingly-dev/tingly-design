@@ -26,6 +26,8 @@ export default {
                                    add 把它们复制到文件夹的 .claude/skills/ 里（默认：当前文件夹）
   mcp                              以 stdio 上的 MCP 服务提供这些命令，给 agent 启动用
                                    （正在运行的编辑器也在 <地址>/mcp 提供）
+  assemble <后期文件夹>            把解说和字幕混成成片：
+                                   --check 只检查，--print-plan 打印解析后的时间
 
 项目由它的文件夹决定：给路径（export、prompt、history 不给就是所在的文件夹），或加 -n 按名字找。编辑器已经在这个项目文件夹上打开时，
 open 和 new 交给它来做：不会再起一个服务，启动页上马上能看到。
@@ -50,6 +52,9 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   --snapshots           check：另外把每个画板、幻灯片、标签页、视图或封面画一遍，报告画不出来的，
                         图留在 renders/check/（或 --out）里可以看
   --out <文件夹>        export：输出位置（默认：项目的 renders/；zip 放在当前文件夹）
+  --post <文件夹>       export motion：写出后期文件夹（video、timing.json、起始 post.json）
+  --check               assemble：检查 cue 和文件，不渲染
+  --print-plan          assemble：打印解析后的时间与音量，不渲染
   --files-only          export --as zip：不带改动记录和装进来的设计系统
   --speed、--fps、--quality low|medium|high、--width、--height   export：视频设置
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
@@ -228,4 +233,48 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   wrote: '已写入 {{file}}',
   serving: 'Tingly Design {{version}} 运行在 {{url}}（项目：{{dir}}）。按 Ctrl+C 停止。',
   portBusy: '端口 {{port}} 已被占用，改用 {{free}}。',
+  postFolder: '后期文件夹：{{dir}}',
+  postStarter: '已写出起始 post.json；把解说音频放进去，并给每条 cue 填上时长。',
+  postMp4: '后期文件夹装的是 MP4：用 --as mp4 配 --post。',
+  postOut: '--post（可搬走的后期文件夹）和 --out（视频写到哪里）给一个就好，不能同时给。',
+  postOneFormat: '一个后期文件夹只放一种画幅；--format 只给一个名字。',
+  postError: '错误',
+  postWarning: '警告',
+  postSummary: '{{errors}} 个错误，{{warnings}} 个警告',
+  post: {
+    noPost: '这个文件夹里没有 post.json',
+    badFolder: '后期文件夹读不了',
+    badPost: 'post.json 读不了：{{detail}}',
+    badVideo: '必须是后期文件夹里的相对路径',
+    badTiming: 'timing.json 读不了',
+    badCues: '必须是列表',
+    badCue: '不是带 text 和 start 的对象',
+    badId: '要有非空的 id',
+    duplicateId: '重复了 id "{{id}}"',
+    badStart: '必须是 ≥ 0 的秒数',
+    badAudio: '必须是后期文件夹里的相对路径',
+    missingAudio: '找不到：{{path}}',
+    badOffset: '必须是 ≥ 0 的秒数',
+    badDuration: '必须是正的秒数',
+    noDuration: '需要时长（给 duration，或给能读出长度的 audio）',
+    noText: '需要文字',
+    overlap: '从 {{start}}s 开始，但 cues[{{prev}}] 到 {{end}}s 才结束（重叠 {{overlap}}s）',
+    pastEnd: '到 {{end}}s 才结束；视频只有 {{duration}}s',
+    long: '是 {{lines}} 行 / {{chars}} 个字符（上限 {{maxLines}} 行、每行 {{maxChars}} 个）',
+    fast: '每秒读 {{cps}} 个字符（上限 {{max}}）',
+    short: '只有 {{duration}}s（下限 {{min}}s）',
+    longDuration: '有 {{duration}}s（上限 {{max}}s）；拆开',
+    badOutput: '必须是后期文件夹里的相对路径',
+    badSidecar: '只接受 srt 和 vtt',
+    badGain: '必须是分贝数',
+    badLoudness: '必须是 LUFS 数',
+    badCaption: '不是合法的字幕设置',
+    sceneDrift: '标了场景 "{{scene}}"，但该场景现在从 {{start}}s 开始（这条 cue 在 {{cue}}s）',
+    durationDrift: '视频是 {{video}}s，timing.json 说是 {{timing}}s',
+    videoMissing: '找不到：{{path}}',
+    noVideoStream: '没有视频流：{{path}}',
+    noFfprobe: '找不到 ffprobe；设置 tools.ffmpeg 或 DC_FFPROBE',
+    noFfmpeg: '找不到 ffmpeg；设置 tools.ffmpeg 或 DC_FFMPEG',
+    ffmpeg: 'ffmpeg 失败：{{detail}}',
+  },
 } satisfies Locale<typeof en>;
