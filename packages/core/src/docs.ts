@@ -1,5 +1,5 @@
 import { marked, type Token } from 'marked';
-import { tableToCsv } from './dash';
+import { tableToCsv } from './tables';
 
 /**
  * A doc: the original Docs type keeps a doc's tabs, blocks and comments in
