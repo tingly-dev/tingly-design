@@ -84,18 +84,20 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
         // the editor's own actions stay quiet: one hover (or keyboard focus) away, as the message copy is
         '& .turn-actions': { opacity: 0, transition: 'opacity 120ms' },
         '&:hover .turn-actions, &:focus-within .turn-actions': { opacity: 1 },
-        '@media (hover: none)': { '& .turn-actions': { opacity: 1 } },
+        // the answer's copy row is one hover away from anywhere in the turn, not only from the answer itself
+        '&:hover .message-actions, &:focus-within .message-actions': { opacity: 1, pointerEvents: 'auto' },
+        '@media (hover: none)': { '& .turn-actions': { opacity: 1 }, '& .message-actions': { opacity: 1, pointerEvents: 'auto' } },
       }}
     >
       <SegmentList segments={shown} live={running} onReuse={onReuse} />
       {running && streamText && <StreamingBlock text={streamText} />}
       {running && <WorkingLine verb={workingVerb(turn.steps)} since={turn.startedAt} />}
-      {!running && <VerificationLine v={turn.verification} />}
       {!running && answer && (
         turn.state === 'done'
           ? <AssistantBlock text={answer} at={turn.endedAt} />
           : <Notice text={answer} tone={turn.state === 'stopped' ? 'muted' : 'error'} />
       )}
+      {!running && <VerificationLine v={turn.verification} />}
       {!running && undone && <Notice text={t('prompt.run.claudeUndone')} tone="muted" className="run-undone" />}
       <RunFiles
         changed={changed}
