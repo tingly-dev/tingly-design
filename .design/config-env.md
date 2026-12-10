@@ -68,7 +68,7 @@
 - `config.ts` 在模块加载时同步读一次；`paths.ts` 只放路径常量，避免 `layout.ts` ↔ `config.ts` 的循环。
 - **首启**：`startServer` 调 `ensureConfigFile()`；文件不存在时写一份带全部默认分区的配置（`ai` 为空）。只读目录写不了就记一条 warn，继续用默认值。
 - **旧版迁移**：读到没有 `version`、也不是分区形状的文件（旧的扁平 `ai.json`，或更早的共用连接）→ 走 `migrateSaved` 读成 `ai`，并在下一次启动时重写成新形状；之后不再读旧形状。默认路径从 `ai.json` 改成 `config.json` 时，同目录的旧 `ai.json` 只读这一次。
-- **写**：`writeConfig` 用临时文件 + rename，权限 0600（文件可能含密钥）。设置对话框通过 `saveAiSection` 只替换 `ai`，其它分区原样保留。
+- **写**：`writeConfig` 用临时文件 + rename，权限 0600（文件可能含密钥）。设置对话框通过 `saveAiSection` 只替换 `ai`，其它分区按文件原样写回——启动契约的环境值只在本次进程运行时生效，不会被持久化（`DC_HOST=0.0.0.0` 保存一次 AI 设置后，下次不带它启动仍按文件里的地址监听）。
 - **优先级**：启动契约和密钥环境优先；Claude Code 的显式保存模式/地址仍然压过环境（`resolveAi`，见 [claude-endpoint.md](./claude-endpoint.md)）。文件不热加载，改了要重启；对话框保存的 AI 值下一个请求就生效。
 
 ## 4. 移走和删除的变量

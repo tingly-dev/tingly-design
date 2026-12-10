@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ensureConfigFile, loadConfig, normalizeConfig, writeConfig } from '../src/config';
 
 /**
@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 const env = { ...process.env };
 afterEach(() => {
-  for (const k of ['PORT', 'DC_HOST', 'DC_BASE_PATH', 'DC_EXIT_WITH_STDIN', 'DC_THEME', 'DC_LANG', 'DC_LINKS', 'DC_LOG_LEVEL', 'DC_LOG_FORMAT', 'DC_CHROME', 'DC_FFMPEG', 'DC_VERSIONS_KEEP']) {
+  for (const k of ['PORT', 'DC_HOST', 'DC_BASE_PATH', 'DC_EXIT_WITH_STDIN', 'DC_CONFIG', 'DC_PROJECTS', 'DC_THEME', 'DC_LANG', 'DC_LINKS', 'DC_LOG_LEVEL', 'DC_LOG_FORMAT', 'DC_CHROME', 'DC_FFMPEG', 'DC_VERSIONS_KEEP']) {
     if (env[k] === undefined) delete process.env[k];
     else process.env[k] = env[k];
   }
@@ -60,6 +60,19 @@ describe('a first start', () => {
     expect(loadConfig(file, legacy).config.ai.claudeBoxKey).toBe('k');
     expect(ensureConfigFile(file, legacy).written).toBe(true);
     expect(JSON.parse(await readFile(file, 'utf8')).ai.claudeBoxKey).toBe('k');
+  });
+
+  it('does not write the launch environment into a migrated legacy file', async () => {
+    const dir = await temp();
+    const file = join(dir, 'config.json');
+    await writeFile(file, JSON.stringify({ claudeMode: 'box', claudeBoxKey: 'k' }));
+    process.env.DC_HOST = '0.0.0.0';
+    process.env.PORT = '4100';
+    expect(ensureConfigFile(file, join(dir, 'ai.json')).written).toBe(true);
+    const written = JSON.parse(await readFile(file, 'utf8'));
+    expect(written.server).toMatchObject({ host: '127.0.0.1', basePath: '', exitWithStdin: false });
+    expect(written.server.port).toBeUndefined();
+    expect(written.ai).toMatchObject({ claudeMode: 'box', claudeBoxKey: 'k' });
   });
 });
 
@@ -149,5 +162,61 @@ describe('the file', () => {
     const second = JSON.parse(await readFile(file, 'utf8'));
     expect(second.editor.lang).toBe('zh');
     expect(second.ai.claudeCommand).toBe('claude');
+  });
+});
+
+describe('saving AI settings', () => {
+  // the module reads DC_CONFIG once at import, so each case loads a fresh copy
+  const fresh = async (dir: string) => {
+    process.env.DC_CONFIG = join(dir, 'config.json');
+    process.env.DC_PROJECTS = join(dir, 'projects');
+    vi.resetModules();
+    return import('../src/config');
+  };
+
+  it("keeps the file's own server values instead of the launch environment", async () => {
+    const dir = await temp();
+    const file = join(dir, 'config.json');
+    await writeFile(file, JSON.stringify({ version: 1, server: { host: '127.0.0.1', port: 9000 }, ai: {} }));
+    process.env.DC_HOST = '0.0.0.0';
+    process.env.PORT = '4100';
+    process.env.DC_BASE_PATH = '/design';
+    process.env.DC_EXIT_WITH_STDIN = '1';
+    const mod = await fresh(dir);
+    expect(mod.CONFIG.server).toMatchObject({ host: '0.0.0.0', port: 4100, basePath: '/design', exitWithStdin: true });
+    mod.saveAiSection({ claudeMode: 'box' });
+    const written = JSON.parse(await readFile(file, 'utf8'));
+    expect(written.server).toEqual({ host: '127.0.0.1', port: 9000 });
+    expect(written).toMatchObject({ version: 1, ai: { claudeMode: 'box' } });
+    // the restart without the environment listens where the file says
+    for (const k of ['PORT', 'DC_HOST', 'DC_BASE_PATH', 'DC_EXIT_WITH_STDIN']) delete process.env[k];
+    expect(loadConfig(file, join(dir, 'ai.json')).config.server).toMatchObject({ host: '127.0.0.1', port: 9000, basePath: '', exitWithStdin: false });
+  });
+
+  it('does not add a server section the file never had', async () => {
+    const dir = await temp();
+    const file = join(dir, 'config.json');
+    await writeFile(file, JSON.stringify({ version: 1, ai: {} }));
+    process.env.DC_HOST = '0.0.0.0';
+    const mod = await fresh(dir);
+    mod.saveAiSection({ claudeCommand: 'claude' });
+    const written = JSON.parse(await readFile(file, 'utf8'));
+    expect(written).not.toHaveProperty('server');
+    expect(written.ai.claudeCommand).toBe('claude');
+  });
+
+  it('writes the built-in defaults, not the environment, when no file was read', async () => {
+    const dir = await temp();
+    const file = join(dir, 'config.json');
+    process.env.DC_HOST = '0.0.0.0';
+    process.env.PORT = '4100';
+    process.env.DC_BASE_PATH = '/design';
+    const mod = await fresh(dir);
+    expect(mod.CONFIG.server.host).toBe('0.0.0.0');
+    mod.saveAiSection({ claudeCommand: 'claude' });
+    const written = JSON.parse(await readFile(file, 'utf8'));
+    expect(written.server).toMatchObject({ host: '127.0.0.1', basePath: '', exitWithStdin: false });
+    expect(written.server.port).toBeUndefined();
+    expect(written.ai.claudeCommand).toBe('claude');
   });
 });
