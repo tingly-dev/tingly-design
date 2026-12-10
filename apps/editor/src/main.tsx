@@ -1,4 +1,8 @@
 import { createRoot } from 'react-dom/client';
+// Tingly Box's bundled Latin typeface (see fontSans in tingly-box/fonts.ts, synced from
+// frontend/packages/ui/src/theme/fonts.ts): the composer and the rest of the chrome measure
+// the same text as Tingly Box does instead of falling to whatever sans the OS has.
+import '@fontsource-variable/inter/wght.css';
 import { App } from './App';
 import { ProjectImportResultHost } from './components/ProjectImportResult';
 import { AiSettingsHost } from './components/AiSettings';

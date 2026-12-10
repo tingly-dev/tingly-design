@@ -18,7 +18,12 @@ export function MuiProvider({ children }: { children: ReactNode }) {
   const resolved = useSyncExternalStore(onTheme, () => currentTheme()?.theme ?? null, () => null);
   const { i18n } = useTranslation();
   const language = i18n.language === 'zh' ? 'zh' : 'en';
-  const theme = useMemo(() => buildMuiTheme(resolved ?? PRESETS.light, language), [resolved, language]);
+  // before the first theme is applied, the light preset (the same fallback the CSS tokens start from)
+  const light = PRESETS.light;
+  const theme = useMemo(
+    () => buildMuiTheme(resolved ?? { id: 'light', mode: 'light', name: light.id, scheme: light.scheme, tokens: light.tokens }, language),
+    [resolved, language, light],
+  );
   return (
     <StyledEngineProvider injectFirst>
       <ThemeProvider theme={theme}>{children}</ThemeProvider>

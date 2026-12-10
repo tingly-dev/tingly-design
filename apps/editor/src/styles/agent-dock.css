@@ -275,102 +275,13 @@
 }
 
 
-.chat-composer > .head {
-  padding: 8px 12px 0;
-}
+/* the card's head, chips, writing row and toolbar are the MUI Paper's own sx (RequestBar.tsx);
+   the pane only narrows the column, and the port keeps Tingly Box's padding at any width. */
 
 
 .chat-composer > .head .target {
   max-width: 100%;
   min-width: 0;
-}
-
-
-.chat-composer > .attach-tray {
-  padding: 6px 12px 0;
-}
-
-
-.chat-composer > .body {
-  padding: 2px 12px 0;
-}
-
-
-/* the pane is narrow: who answers moves under the writing row, and the request's settings keep their own row under that */
-.chat-composer .compose {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'attach input send' 'picker picker picker';
-  align-items: end;
-  column-gap: 8px;
-  row-gap: 0;
-  padding-bottom: 10px;
-}
-
-
-.chat-composer .compose .attach {
-  grid-area: attach;
-}
-
-
-.chat-composer .compose textarea {
-  grid-area: input;
-  width: 100%;
-}
-
-
-.chat-composer .compose .send {
-  grid-area: send;
-}
-
-
-.chat-composer .compose .picker {
-  grid-area: picker;
-  justify-content: flex-end;
-  padding-top: 6px;
-}
-
-
-.chat-composer .compose .seg button {
-  padding: 0 7px;
-}
-
-
-.chat-composer > .tools {
-  padding: 0 12px 10px;
-  gap: 6px;
-  row-gap: 6px;
-}
-
-
-.chat-composer > .tools .opts {
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  padding: 0 2px;
-}
-
-
-.chat-composer textarea {
-  flex: 1;
-  min-width: 0;
-}
-
-
-/* the hint of an empty box is long and the pane narrow: where the browser can size a box to its content (hint included), it does; elsewhere the box grows with what is typed */
-
-
-@supports (field-sizing: content) {
-  .chat-composer textarea {
-    field-sizing: content;
-    height: auto !important;
-    max-height: 180px;
-  }
-
-  /* the empty box shows three lines of its hint at most */
-  .chat-composer textarea:placeholder-shown {
-    max-height: 70px;
-    overflow: hidden;
-  }
 }
 
 

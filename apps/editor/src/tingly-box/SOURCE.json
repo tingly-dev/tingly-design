@@ -1,9 +1,15 @@
 {
   "repo": "tingly-dev/tingly-box",
   "path": "frontend/packages/ui/src/theme",
-  "commit": "a3a00b3",
+  "commit": "3489a4dd9",
   "files": [
     "fonts.ts",
+    "tokens.ts",
+    "base.ts",
+    "radius.ts",
+    "elevation.ts",
+    "selection.ts",
+    "components/factory.ts",
     "palettes/claude.ts",
     "palettes/dark.ts",
     "palettes/ds.ts",

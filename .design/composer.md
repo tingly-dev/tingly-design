@@ -1,91 +1,91 @@
-# 请求栏（composer）：一条书写线，MUI 主题上的 Tingly Box 形态
+# 请求栏（composer）：Tingly Box composer 的逐值移植
 
-状态：**已实施**。请求栏按 Tingly Box 的 composer 重做，并由 MUI 绘制：
-结构与交互来自 `tingly-box@3489a4dd9` 的 `frontend/packages/projects/src/components/Composer.tsx`，
-主题见 [design-ui.md](./design-ui.md)；位置与对话列见 [agent-panel.md](./agent-panel.md)、
+状态：**已实施**。请求栏的外观、尺寸与交互按 `tingly-box@3489a4dd9` 的
+`frontend/packages/projects/src/components/Composer.tsx` 逐值移植；主题不再从编辑器 token
+“映射”而来，而是直接使用 Tingly Box 的 `@tingly/ui` 主题文件（见
+[design-ui.md](./design-ui.md)）。位置与对话列见 [agent-panel.md](./agent-panel.md)、
 [chat-panel.md](./chat-panel.md)；运行中插入见 [chat-interject.md](./chat-interject.md)。
 
-## 1. 结构
+## 1. 来源与文件
 
-一张卡，从上到下：
-
-| 行 | 内容 | 回答 |
+| 编辑器 | 来源 | 说明 |
 |---|---|---|
-| 头 | 左：这次请求针对什么；右：停靠 / 移回、历史、折叠；聚焦且单行时还有 Enter 提示 | 我在对什么说话，栏怎么摆 |
-| 附件（有才出现） | 图片缩略图 / 文件 chip，× 移除 | 这条请求带什么 |
-| 书写行 | 回形针 · 输入 · 这次请求的 chips（对话标记、引用、ImageGen）· 去设置 · 停止 / 发送 | 我要说什么，这次请求怎么发 |
-| 下方提示（有才出现） | 运行中插入说明、被拒绝的提示、拖入提示 | 现在为什么不能发 / 会发生什么 |
+| `components/RequestBar.tsx` | `projects/src/components/Composer.tsx` | Paper、输入、按钮、工具栏、拖入态；替换 store / 附件 / delegate / interject |
+| `components/Attachments.tsx` | 同上（`chips` 与 `AttachButton`） | 附件 chip 与回形针 |
+| `components/ui/Chip.tsx` | 同上（`ModelPicker` 的工具栏按钮形态） | 对话 / 引用 / ImageGen 的工具栏 chip |
+| `ui/muiIcons.tsx` | `ui/src/icons/tablerMui.tsx` | MUI 尺寸的 Tabler 图标（20px、stroke 1.75） |
+| `ui/muiTheme.ts` | `ui/src/theme/index.ts` 的组合方式 | 用同步来的 palette / tokens / base / components 建 MUI theme |
+| `tingly-box/*` | `ui/src/theme/*` | `scripts/sync-tingly-box-theme.mjs` 复制，勿手改 |
 
-宽卡 720px（`min(720px, …)`；三枚英文 chip 约 360px，640 会挤）。卡由 MUI `Paper` 绘制，
-圆角 `--r-float`（12px），边框 / 阴影 / 焦点环都用编辑器 token；输入是 MUI `InputBase`
-（`inputComponent="textarea"`，自动长高，拖过顶部边后固定高度、内部滚动）。
+## 2. 卡片的数值（与 TB 一致）
 
-## 2. 自适应
+| 项 | 值 |
+|---|---|
+| 容器 | MUI `Paper variant="outlined"`；`border: 1px solid divider`（亮 `#e2e8f0`，暗 `rgba(255,255,255,.12)`） |
+| 圆角 | 12px（`radius.card = 1.5 × shape.borderRadius 8`） |
+| 内边距 | `10px 14px 6px`（`pt: 1.25, px: 1.75, pb: 0.75`，spacing 8） |
+| 底色 | `palette.background.paper`（亮 `#fff`，暗 `#11141c`） |
+| 阴影 | `0 2px 12px rgba(0,0,0,.04)`（`elevation.faint`） |
+| 焦点 | `border-color: primary.main` + `box-shadow: 0 0 0 3px action.selected`（亮 `#e0e7ff`，暗 `rgba(59,130,246,.28)`） |
+| 拖入 | `border-style: dashed`，`border-color: primary.main` |
+| 输入 | `InputBase inputComponent="textarea"`；`14px / 1.65`；根内边距 `4px 0 5px`；高 23.1px/行；空时一行 |
+| 输入上限 | `max-height: 180px`，内部滚动；`resize: none` |
+| 图标按钮 | MUI `IconButton size="small"`：30×30、圆形、内边距 5、图标 20px |
+| 发送（空） | 底色 `action.selected`、图标 `text.disabled`（亮：淡紫 + 灰箭头） |
+| 发送（有内容） | 底色 `primary.main`、图标 `primary.contrastText`；hover `primary.dark` |
+| 停止 | 底色 `text.primary`、图标 `background.paper`；hover `text.secondary` |
+| 字体 | Tingly Box 的 Inter Variable 字体栈；编辑器在 `main.tsx` 引入 `@fontsource-variable/inter` |
 
-- **宽卡**：停靠 / 移回、回形针、输入、chips、去设置、停止 / 发送都在书写行，底对齐，不适用项不渲染、不占位。
-- **文字变长**（测得超过单行宽度或含换行）：输入独占一行，回形针、chips、停止 / 发送落到下一行；判定用“文字对单行宽度”测量，不用渲染后的 textarea，避免宽化后每个键来回跳。
-- **340px 对话列与 ≤ 560px 窗口**：书写行保留 回形针 · 输入 · 停止 / 发送；chips 保留文字换到下一行并右对齐，不做 icon-only 或“更多”菜单；“去设置”在选项行右侧。窄列里 placeholder 用短词 `prompt.bar.request`，长占位不裁切。
-- **列里的头**：只留目标与“移回底部”；历史 / 折叠在列里没有意义（记录本身就是历史，折叠是底部卡的）。
+## 3. 结构
 
-## 3. 交互
+从上到下，全部在卡片内：
 
-### 3.1 书写与发送
+| 行 | 内容 | 对应 TB |
+|---|---|---|
+| 头 | 左：这次请求针对什么（`.target` chip）；右：Enter 提示、停靠 / 移回、历史、折叠 | TB 的 `context` 行（`mb 1.25 / pb 1 / border-bottom divider`） |
+| 附件 | 图片缩略图 / 文件 chip，× 移除 | TB 的 `chips`（`gap 6、mb 8、圆角 8、图片 28/圆角 6`） |
+| 书写行 | 输入独占整行 | TB 非 inline 布局的 `{input}` |
+| 工具栏 | 回形针 · 对话 / 引用 / ImageGen chip · 去设置 · 发送 / 停止 | TB 非 inline 布局的工具栏行（`plusButton, leftSlot` + 发送/停止） |
 
-- 发送三态：空（灰底灰箭头，禁用）→ 有内容（强调色圆钮）→ 运行中（填充深色圆钮，点击停止）。
-- 运行中可插入时，停止与发送**并排**（两个格子，不重叠），Enter 把文字送进当前轮，提示写明“Claude 会在当前步骤结束后读到”。
-- 运行中不可插入 / 带附件：只显示停止；发送被挡住并说明原因。
-- 附件在发送时才存进项目 `uploads/`；失败保留文字与附件。运行中插入只带文字。
-- 没有 `claude` 命令：发送禁用，占位符说明原因，选项行右侧“去设置”打开 AI 设置。
+TB 的 composer 有两种形态：`inlineRow` 时回形针/输入/发送同一行；带 `leftSlot` 时输入在上、
+工具行在下。编辑器的请求始终有“继续对话 / 引用 / ImageGen”，所以采用后者，与 TB 的
+New Session / Chat 页面一致。头部沿用 TB 的 `context` 行，因此“针对什么”与工具有了明确位置。
 
-### 3.2 键盘与焦点
+**窄列**：书写行与工具行保持单行；工具栏里的 chip 在放不下时水平滚动，不再换行堆高。
+输入框宽度小于 420px 或窗口 ≤ 560px 时，占位符换成短词 `prompt.bar.request`。
 
-- `Enter` 发送；`Shift + Enter` 换行；输入法确认候选的回车不发送（`isComposing`）。
-- `Esc`：输入框有焦点时只 blur，不发送、不清空；菜单打开时 Esc 先归菜单。
-- `Ctrl / ⌘ + J` 仍把光标放进输入框并展开折叠的栏（`useBarKeys`）。
-- Tab 顺序：回形针 → 输入 → 对话 → 引用 → ImageGen → 去设置 → 停止 → 发送。
+## 4. 交互
 
-### 3.3 附件与拖入
-
-- 选择、粘贴、拖入三种入口不变；图片预览、文件名、× 移除不变。
-- 拖到卡片任意位置：卡片 2px 虚线强调色描边，并显示“松开即可附加”。
-
-### 3.4 停靠 / 移回（#668）
-
-- 头的图标按钮把请求栏移进左侧对话列，再移回工作底部；图标与 `aria-label` / title 说明方向（`prompt.bar.dock` / `prompt.bar.float`）。
-- 复用同一个 `chatOpen` 与既有偏好键 `dc.chat`（六种类型共用），不加新 key；窗口太窄放不下对话列时按钮禁用并说明（`common.pane.chatNarrow`）。
-- 顶栏的 Conversation 按钮保留；折叠药丸没有表头，所以那条路仍走顶栏。
-
-### 3.5 Enter 提示
-
-只在输入框有焦点、文字单行、且不在运行中插入时出现在**头的工具簇**。头这一行本来就存在，
-所以显示 / 隐藏不改变卡片高度，也避免发送按钮在 mousedown / mouseup 之间位移；窄列不显示。
-
-## 4. 原样保留
-
-- 目标 chip 的读法（`#dc45 <div> 标题`、整页 / 整个场景 / 整块画板、没有画板的说法）。
-- 引用 chip、ImageGen 开关与全局关闭的说明。
-- 技能相关逻辑：不碰 skills、斜杠命令或技能菜单。
-- 运行中插入四态（`已插入 / 已读到 / 未送达 / 已排队`）、停止、被拒绝提示、失败把文字放回框里。
-- 没有 `claude` 命令时的禁用与“去设置”，以及“新对话 / 接着上次”的语义。
-- 底部条固定高度（`BandResizer` 拖顶部边）、折叠药丸、运行卡片、历史列表。
-- 所有文案走 `packages/i18n` 的 `prompt` 区；本次只新增 `prompt.bar.dock` / `prompt.bar.float`。
+- 发送三态：空（淡色圆钮、禁用）→ 有内容（强调色圆钮）→ 运行中（深色停止圆钮；可插入时停止与发送并排）。
+- `Enter` 发送；`Shift + Enter` 换行；输入法候选回车不发送（`isComposing`）。
+- `Esc`：输入框有焦点时只 blur；菜单打开时 Esc 先归菜单。
+- `Ctrl / ⌘ + J` 把光标放进输入框并展开折叠的栏。
+- 运行中插入四态、停止、被拒绝提示、失败把文字放回框里，均保持原样。
+- 附件：选择、粘贴、拖入三种入口；拖到卡片任意位置显示虚线边框与提示，松开即附加。
+- 停靠 / 移回（#668）、折叠药丸、运行卡片、历史列表、底部条拖高（`BandResizer`）保持原样。
+- 没有 `claude` 命令时发送禁用，占位符说明原因，工具行给出“去设置”。
 
 ## 5. 与 Tingly Box 的取舍
 
-**沿用**：一条书写线、控件跟随文字下沉、只画用得上的控件、发送三态、虚线拖入、软焦点环、Esc 让出输入框、输入法回车不发送、附件预览与粘贴。
+**照搬**：Paper 的圆角 / 内边距 / 边框 / 焦点环 / 阴影、30px 圆形按钮、发送与停止配色、
+14px/1.65 输入、Inter 字体、附件 chip、拖入虚线、非 inline 槽位布局、工具行 chip 的 12px 文本按钮形态。
 
-**不采用**：斜杠命令 / `+` 技能菜单、发送方式下拉、ghost suggestion、Up/Down 翻历史、`/btw` 旁问、模型 / effort 选择器——与本产品的请求模型或当前阶段不符。
+**编辑器自有**：头部这一行（目标 chip 与停靠 / 历史 / 折叠）是编辑器产品的需要，TB 用
+`context` 行承载同类内容；对话 / 引用 / ImageGen 是编辑器的设置 chip，用 TB 工具栏按钮的样式。
+**不采用**：斜杠命令 / `+` 技能菜单、发送方式下拉、ghost suggestion、Up/Down 历史、`/btw`、
+模型 / effort 选择器——与本产品请求模型或当前阶段不符（skills 不在本次范围）。
 
-**来源**：`RequestBar.tsx`、`Attachments.tsx` 头部注明
-`Ported from tingly-box frontend/packages/projects/src/components/Composer.tsx @ 3489a4dd9`；
-外观由 `apps/editor/src/ui/muiTheme.ts` 的 MUI 主题覆盖，不逐字复制 Box 的样式。
+**仍不同**：设备/模型列（TB 的 `modelSlot` / 行下 picker）不存在；运行中的 RunFeed 仍是编辑器组件；
+头部工具按钮用编辑器自己的 `.ib`（24px），不是 TB 的 MUI 图标按钮。
 
 ## 6. 验收
 
-- `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`。
-- `pnpm e2e chat_panel`（89）、`chat_interject`（24）、`attach`、`side_resize`、`follow_up`；class 与角色名（`.prompt`、`.dsask`、`.chat-composer`、`.send`、`.send.stop`、`.attach-chip`、`.body [role=separator]`）是契约，选择器不依赖层级。
-- `pnpm build` 的 gzip 增量：MUI + emotion 树摇后约 **+61 KB gzip**（`index-*.js` 815.55 → 876.77 KB；原始 2,582.50 → 2,761.84 KB），预期内并接受。
-- 截图：宽卡 idle / 输入 / 运行中、340px 列、≤560px 窗口 × 中英 × 明暗；不录制可视化基线。
+- `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`、`pnpm build`。
+- e2e：`chat_panel`、`chat_interject`、`attach`、`follow_up`、`side_resize`、`run_feed`、
+  `folder_groups`、`chat_copy`；class 与角色名（`.prompt`、`.dsask`、`.chat-composer`、`.send`、
+  `.send.stop`、`.attach`、`.attach-chip`、`.body [role=separator]`）仍是契约，选择器不依赖层级。
+- 截图：宽卡 idle / 输入 / 长文本 / 运行中、附件、340px 对话列、≤560px 窗口、明暗 × 中英；
+  与 TB 实机截图并排核对（见 PR）。不录可视化基线。
 
 UI 画布 `projects/tingly-design-ui-canvas/Composer.dc.html` 在同一 PR 里按本方案重画。
 

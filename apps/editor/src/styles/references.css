@@ -82,17 +82,7 @@
 
 
 .ctx-chip.refchip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   max-width: none;
-}
-
-
-.ctx-chip.refchip.on {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--panel));
-  color: var(--accent-ink);
 }
 
 

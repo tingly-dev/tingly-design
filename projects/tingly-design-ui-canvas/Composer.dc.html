@@ -10,107 +10,124 @@
 <helmet>
 <style>
 body{margin:0;background:#f7f7f4;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
-.card{width:720px;box-sizing:border-box;padding:8px 14px 10px;display:flex;flex-direction:column;gap:2px;background:#fff;border-radius:12px;box-shadow:0 0 0 1px #e2e8f0,0 12px 32px rgba(15,23,42,.10);font-family:Inter,system-ui,sans-serif}
-.narrow{width:340px}
-.head{display:flex;align-items:center;gap:6px;min-height:28px}
-.target{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:8px;background:#f1f5f9;color:#475569;font-size:12px;max-width:300px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.icon{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:#64748b;flex:none}
-.hint{margin-left:auto;margin-right:4px;color:#94a3b8;font-size:11.5px;white-space:nowrap}
-.compose{display:flex;align-items:flex-end;gap:8px;padding:4px 0 2px}
-.compose.stack{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"attach input actions" "options options options";column-gap:8px;row-gap:6px}
-.attach{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:#64748b;flex:none}
-.input{flex:1;font-size:14.5px;line-height:1.5;color:#94a3b8;padding:6px 0;min-height:32px}
+/* the card is Tingly Box's composer Paper, by value: 12px radius, 10/14/6 padding, divider border, faint lift */
+.card{width:720px;box-sizing:border-box;padding:10px 14px 6px;display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.04);font-family:Inter,system-ui,sans-serif}
+.card.narrow{width:340px}
+.card.focus{border-color:#2563eb;box-shadow:0 0 0 3px #e0e7ff}
+/* the head is TB's context row: 8px gaps, 10px below, 8px padding, divider under it */
+.head{display:flex;align-items:center;gap:8px;min-height:30px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0}
+.target{display:inline-flex;align-items:center;gap:6px;min-height:24px;box-sizing:border-box;padding:2px 8px;border:1px solid #e2e8f0;border-radius:8px;color:#64748b;font-size:12px;line-height:1.5;max-width:320px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.target code{font:11px "Fira Code",ui-monospace,Menlo,monospace;color:#1d4ed8}
+.tools{margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex:none}
+.icon{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:#64748b;flex:none}
+.hint{margin-right:6px;color:#94a3b8;font-size:11.5px;white-space:nowrap}
+/* the input is its own row: 14px / 1.65, 4px above and 5px below, one line empty */
+.input{min-height:23px;padding:4px 0 5px;font-size:14px;line-height:1.65;color:#94a3b8}
 .input.typed{color:#1e293b}
-.opts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.send{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;align-self:flex-end}
-.send.off{background:#f1f5f9;color:#94a3b8}
-.send.ready{background:#2563eb;color:#fff;box-shadow:0 1px 2px rgba(37,99,235,.34)}
+/* the toolbar is TB's non-inline row: paperclip, this request's settings, then send / stop */
+.compose{display:flex;align-items:center;gap:8px;margin-top:6px;min-width:0}
+.opts{display:flex;align-items:center;gap:8px;flex:1;min-width:0;overflow:hidden}
+.attach{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#64748b;flex:none}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;box-sizing:border-box;padding:0 6px;border-radius:8px;font-size:12px;font-weight:500;line-height:1.5;white-space:nowrap;background:transparent;color:#64748b;flex:none}
+.chip.lit{background:rgba(37,99,235,.10);color:#1d4ed8;font-weight:600}
+.setup{color:#2563eb;font-size:12px;white-space:nowrap;flex:none}
+.actions{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+/* the 30px round buttons, exactly TB's: disabled send is action.selected + text.disabled */
+.send{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box}
+.send.off{background:#e0e7ff;color:#94a3b8}
+.send.ready{background:#2563eb;color:#fff}
 .send.stop{background:#1e293b;color:#fff}
-.actions{display:flex;align-items:flex-end;gap:6px;flex:none}
-.chip{display:inline-flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:999px;font-size:12.5px;white-space:nowrap;background:#fff;border:1px solid #e2e8f0;color:#475569;max-width:190px;overflow:hidden;text-overflow:ellipsis}
-.chip.lit{background:#eef2ff;border-color:#c7d2fe;color:#1d4ed8}
-.setup{color:#2563eb;font-size:12.5px;white-space:nowrap;margin-left:auto}
-.tray{display:flex;gap:8px;padding:6px 0 2px}
-.file{position:relative;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#dbe4f5;box-shadow:0 0 0 1px #e2e8f0 inset;font-size:11px;color:#475569}
-.file .x{position:absolute;top:-5px;right:-5px;width:16px;height:16px;border-radius:50%;background:#1e293b;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:9px}
-.note{width:420px;flex:none;padding:16px;border-radius:12px;background:#fff4d6;font-size:13px;line-height:1.6;color:#5c4a12;align-self:flex-start;display:flex;flex-direction:column;gap:6px;font-family:Inter,system-ui,sans-serif}
-.hintline{padding:2px 0;color:#64748b;font-size:11.5px}
+/* attachment chips: 8px row radius, divider border, 4px padding, 6px gap, 28px thumbnail, caption text */
+.tray{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.file{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;color:#1e293b;max-width:240px}
+.thumb{width:28px;height:28px;border-radius:6px;background:#dbe4f5;display:inline-flex;align-items:center;justify-content:center;color:#64748b;flex:none}
+.file .x{width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:#64748b;font-size:13px;flex:none}
+.hintline{padding:2px 0 0;color:#94a3b8;font-size:11.5px}
+.note{width:440px;flex:none;padding:16px;border-radius:12px;background:#fff4d6;font-size:13px;line-height:1.6;color:#5c4a12;align-self:flex-start;display:flex;flex-direction:column;gap:8px;font-family:Inter,system-ui,sans-serif}
+.note b{font-size:13.5px}
+.note code{font:12px "Fira Code",ui-monospace,Menlo,monospace}
 </style>
 </helmet>
 <div style="width:1900px;height:1540px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:20px;background:#f7f7f4">
 <div style="display:flex;flex-direction:column;gap:6px">
 <h2 style="margin:0;font-size:22px">Composer</h2>
-<div style="font-size:14px;color:#4a4f5a;line-height:1.5;max-width:1240px">The box a request is written in, the same in every kind: at the bottom, or at the bottom of the left conversation column. One MUI card: a head (target, dock, history, fold), one writing line (paperclip · text · this request's chips · stop / send), and hints only when they apply. Structure and interaction are ported from Tingly Box's composer (tingly-box@3489a4dd9); the look is the editor's token-mapped MUI theme. See .design/composer.md and .design/design-ui.md.</div>
+<div style="font-size:14px;color:#4a4f5a;line-height:1.5;max-width:1260px">The box a request is written in, the same in every kind: at the bottom, or at the bottom of the left conversation column. It is a by-value port of Tingly Box's composer (tingly-box@3489a4dd9): the same Paper (12px radius, 10/14/6 padding, divider border, faint lift, 3px focus ring), the same 30px round buttons, 14px/1.65 Inter text and attachment chips, and the same non-inline row (input above; paperclip · this request's settings · send / stop below). The head is Tingly Box's context row inside the card. See .design/composer.md and .design/design-ui.md.</div>
 </div>
 <div style="display:flex;gap:40px;align-items:flex-start">
 <div style="display:flex;flex-direction:column;gap:24px">
 
 <div style="display:flex;flex-direction:column;gap:8px">
-<div style="font-size:12px;color:#6b7080;max-width:740px;line-height:1.5">1 · Idle, Claude Code: the head holds what it is about and the bar's tools (dock, history, fold); the writing line holds the paperclip, the text, this request's chips and Send. Nothing that does not apply is drawn.</div>
+<div style="font-size:12px;color:#6b7080;max-width:740px;line-height:1.5">1 · Idle: the head says what the request is about and holds the bar's tools; the text sits on its own line; the toolbar holds the paperclip, this request's chips and Send. Send is disabled the way Tingly Box draws it: a lavender circle with a grey arrow.</div>
 <div class="card">
   <div class="head">
-    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Whole artboard · Team settings</span>
-    <span class="hint">Enter to send, Shift + Enter for a new line</span>
-    <span class="icon" title="Move the prompt into the conversation column"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg></span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
-  </div>
-  <div class="compose">
-    <span class="attach"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
-    <span class="input">Hand to Claude Code: good for scripts, data, changes across artboards or new artboards</span>
-    <span class="opts">
-      <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8M8 13h6"/><path d="M9 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-3l-3 3z"/></svg>New conversation</span>
-      <span class="chip">3 references</span>
-      <span class="chip lit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l4-4 3 3 3-3 6 6"/></svg>ImageGen</span>
+    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Whole artboard · Team settings</span>
+    <span class="tools">
+      <span class="hint">Enter to send, Shift + Enter for a new line</span>
+      <span class="icon" title="Move the prompt into the conversation column"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg></span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </span>
-    <span class="actions"><span class="send off"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></span>
+  </div>
+  <div class="input">Hand to Claude Code: good for scripts, data, changes across artboards or new artboards</div>
+  <div class="compose">
+    <span class="attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
+    <span class="opts">
+      <span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8M8 13h6"/><path d="M9 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-3l-3 3z"/></svg>New conversation</span>
+      <span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg>Reference</span>
+    </span>
+    <span class="actions"><span class="send off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></span>
   </div>
 </div>
 </div>
 
 <div style="display:flex;flex-direction:column;gap:8px">
-<div style="font-size:12px;color:#6b7080;max-width:740px;line-height:1.5">2 · Typing: Send turns blue; the Enter hint sits in the head's tool cluster, so showing it on focus never changes the card's height; attachments stay above the writing line.</div>
-<div class="card">
+<div style="font-size:12px;color:#6b7080;max-width:740px;line-height:1.5">2 · Focused with text and an attachment: the card's border turns primary and a 3px action.selected ring is drawn; Send turns primary; the Enter hint sits in the head, so focus never changes the card's height. Attachment chips are Tingly Box's: 8px radius, 28px thumbnail, caption text.</div>
+<div class="card focus">
   <div class="head">
-    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Whole artboard · Team settings</span>
-    <span class="hint">Enter to send, Shift + Enter for a new line</span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg></span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
-  </div>
-  <div class="tray"><span class="file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l4-4 3 3 3-3 6 6"/></svg><span class="x">×</span></span></div>
-  <div class="compose">
-    <span class="attach"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
-    <span class="input typed">Use the brand blue for the buttons and make the three cards the same height.</span>
-    <span class="opts">
-      <span class="chip lit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8M8 13h6"/><path d="M9 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-3l-3 3z"/></svg>Continues: Shorten the title…</span>
-      <span class="chip">3 references</span>
-      <span class="chip">ImageGen off</span>
+    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Whole artboard · Team settings</span>
+    <span class="tools">
+      <span class="hint">Enter to send, Shift + Enter for a new line</span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg></span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </span>
-    <span class="actions"><span class="send ready"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></span>
+  </div>
+  <div class="tray">
+    <span class="file"><span class="thumb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l4-4 3 3 3-3 6 6"/></svg></span>wechat-sample.png<span class="x">×</span></span>
+  </div>
+  <div class="input typed">Use the brand blue for the buttons and make the three cards the same height.</div>
+  <div class="compose">
+    <span class="attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
+    <span class="opts">
+      <span class="chip lit"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8M8 13h6"/><path d="M9 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-3l-3 3z"/></svg>Continues: Shorten the title…</span>
+      <span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg>Reference</span>
+    </span>
+    <span class="actions"><span class="send ready"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></span>
   </div>
 </div>
 </div>
 
 <div style="display:flex;flex-direction:column;gap:8px">
-<div style="font-size:12px;color:#6b7080;max-width:740px;line-height:1.5">3 · Running: the filled dark Stop and Send are separate cells, so a typed message can still go into the running turn; the hint below says so.</div>
+<div style="font-size:12px;color:#6b7080;max-width:740px;line-height:1.5">3 · Running: the filled dark Stop and the Send are separate cells, so a typed message can still go into the running turn; the hint below says so. Stop is Tingly Box's filled button (text.primary on background.paper).</div>
 <div class="card">
   <div class="head">
-    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Whole artboard · Team settings</span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg></span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Whole artboard · Team settings</span>
+    <span class="tools">
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg></span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+    </span>
   </div>
+  <div class="input typed">Now shorten the title and leave the rest</div>
   <div class="compose">
-    <span class="attach"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
-    <span class="input typed">Now shorten the title and leave the rest</span>
+    <span class="attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
     <span class="opts">
-      <span class="chip lit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8M8 13h6"/><path d="M9 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-3l-3 3z"/></svg>Continues: Use the brand…</span>
-      <span class="chip lit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l4-4 3 3 3-3 6 6"/></svg>ImageGen</span>
+      <span class="chip lit"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8M8 13h6"/><path d="M9 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-3l-3 3z"/></svg>Continues: Use the brand…</span>
+      <span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l4-4 3 3 3-3 6 6"/></svg>ImageGen</span>
     </span>
     <span class="actions">
-      <span class="send stop"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
-      <span class="send off"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+      <span class="send ready"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+      <span class="send stop"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
     </span>
   </div>
   <div class="hintline">Enter sends it into the running turn; Claude reads it after the current step</div>
@@ -118,66 +135,65 @@ body{margin:0;background:#f7f7f4;font-family:Inter,system-ui,-apple-system,"Sego
 </div>
 
 <div style="display:flex;flex-direction:column;gap:8px">
-<div style="font-size:12px;color:#6b7080;max-width:400px;line-height:1.5">4 · Conversation column (340 px): the head keeps only the target and “move back”; the writing line keeps paperclip · text · send, and the chips keep their words on a row under it, right-aligned. No Enter hint here.</div>
+<div style="font-size:12px;color:#6b7080;max-width:400px;line-height:1.5">4 · Conversation column (340 px): the same card, a shorter placeholder (“Request”), and the settings scroll inside the toolbar instead of wrapping, so the row never grows taller. The head keeps the target and “move back”; no Enter hint.</div>
 <div class="card narrow">
   <div class="head">
-    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Team settings</span>
-    <span style="flex:1"></span>
-    <span class="icon" title="Move the prompt back to the bottom"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M12 10l-2 2 2 2"/></svg></span>
+    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Team settings</span>
+    <span class="tools">
+      <span class="icon" title="Move the prompt back to the bottom"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M12 10l-2 2 2 2"/></svg></span>
+    </span>
   </div>
-  <div class="compose stack">
-    <span class="attach" style="grid-area:attach"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
-    <span class="input" style="grid-area:input">Request</span>
-    <span class="actions" style="grid-area:actions"><span class="send off"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></span>
-    <span class="opts" style="grid-area:options;justify-content:flex-end">
-      <span class="chip lit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8M8 13h6"/><path d="M9 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-3l-3 3z"/></svg>Continues: SLOW…</span>
+  <div class="input">Request</div>
+  <div class="compose">
+    <span class="attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
+    <span class="opts">
+      <span class="chip lit"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8M8 13h6"/><path d="M9 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-3l-3 3z"/></svg>Continues: SLOW…</span>
       <span class="chip">Reference</span>
     </span>
+    <span class="actions"><span class="send off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></span>
   </div>
 </div>
 </div>
 
 <div style="display:flex;flex-direction:column;gap:8px">
-<div style="font-size:12px;color:#6b7080;max-width:740px;line-height:1.5">5 · No claude command: the reason (the placeholder) is kept and grows instead of clipping; “Set up AI” sits at the right of the options area.</div>
+<div style="font-size:12px;color:#6b7080;max-width:740px;line-height:1.5">5 · No claude command: the reason (the placeholder) stays; “Set up AI” sits in the toolbar; Send keeps its disabled look. Below: the folded pill.</div>
 <div class="card">
   <div class="head">
-    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Whole artboard · Team settings</span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg></span>
-    <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
-  </div>
-  <div class="compose">
-    <span class="attach"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
-    <span class="input" style="min-height:44px">There is no claude command on this machine, so nothing can be handed over.</span>
-    <span class="opts">
-      <span class="chip">New conversation</span>
-      <span class="setup">Set up AI</span>
+    <span class="target"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/></svg>Whole artboard · Team settings</span>
+    <span class="tools">
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg></span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg></span>
+      <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </span>
-    <span class="actions"><span class="send off"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></span>
+  </div>
+  <div class="input">There is no claude command on this machine, so nothing can be handed over.</div>
+  <div class="compose">
+    <span class="attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/></svg></span>
+    <span class="opts"><span class="chip">New conversation</span><span class="setup">Set up AI</span></span>
+    <span class="actions"><span class="send off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></span>
   </div>
 </div>
-</div>
-
 <div style="display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px #e2e8f0,0 8px 20px rgba(15,23,42,.10);font-size:13px;color:#1e293b;font-family:Inter,system-ui,sans-serif;align-self:flex-start">
-<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L4 14h7l-1 7 9-11h-7z"/></svg>Folded: one pill, state kept visible</div>
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L4 14h7l-1 7 9-11h-7z"/></svg>Folded: one pill, state kept visible</div>
+</div>
 
 </div>
 <div style="display:flex;flex-direction:column;gap:16px">
 <div class="note">
-<b>Why this shape</b>
-<div>The writing line is the thing people came to do: paperclip, text, this request's chips and Send sit on it, bottom-aligned. The head says what the request is about and holds the tools that are about the bar itself: dock into the conversation column (or back), history, fold. Chips are settings, so they follow the text and never get a row of their own while there is room.</div>
-<div>One height for controls (28–32px), one pill radius for chips, one accent for state. Send is grey while empty, blue when it can go, a filled dark stop while running; Stop and Send are separate cells when both show, so they cannot overlap in the narrow column.</div>
-<div>Nothing that does not apply is drawn: a project with no image model has no ImageGen chip, a dashboard and a design system keep only the conversation marker, and “Set up AI” appears only when there is no command to run.</div>
+<b>Ported by value, not re-invented</b>
+<div>Card: <code>border-radius 12</code>, <code>padding 10px 14px 6px</code>, <code>1px solid #e2e8f0</code>, <code>box-shadow 0 2px 12px rgba(0,0,0,.04)</code>; focus: <code>border-color #2563eb</code> + <code>0 0 0 3px #e0e7ff</code> (dark: <code>rgba(59,130,246,.28)</code>).</div>
+<div>Text: <code>14px / 1.65</code> Inter, 4px above and 5px below. Controls: 30×30 round icon buttons, 20px Tabler icons at stroke 1.75. Send: <code>#2563eb</code> when ready, <code>#e0e7ff</code> + <code>#94a3b8</code> when disabled. Stop: <code>#1e293b</code> on white.</div>
+<div>Chips: 8px radius, 12px text, 6px gaps, border <code>#e2e8f0</code>, 28px thumbnail at 6px radius. Head: 8px gaps, divider under it, 10px below.</div>
 </div>
 <div class="note">
 <b>From Tingly Box, and what stayed ours</b>
-<div>The writing line, the “actions drop below a long text” rule, the three send states, the soft focus ring, the dashed drop target, the quiet Enter hint and “only draw what applies” come from Box's composer (tingly-box@3489a4dd9).</div>
-<div>The card and controls are MUI, on the editor's token-mapped theme (`apps/editor/src/ui/muiTheme.ts`): 6px control radius, 12px card radius, 13/12.5/11.5px text, 3px accent-soft focus ring. The target chip, references, attachments, interjection states, no-CLI setup, fold pill, run feed and history are unchanged.</div>
-<div>Not adopted: the slash-command menu, the insert / next-turn send menu, ghost suggestions, Up/Down history recall, /btw, and the model / effort pickers.</div>
+<div>The card, input, buttons, send/stop states, attachment chips, drag target, focus ring and the non-inline rows (input above; paperclip · settings · send below) are Tingly Box's composer, copied with its theme files (palette, tokens, base, component factory) by <code>scripts/sync-tingly-box-theme.mjs</code>.</div>
+<div>The head (target chip, dock, history, fold) is ours, drawn as Tingly Box's <code>context</code> row. The conversation / references / ImageGen chips are ours, drawn as Tingly Box's toolbar text buttons.</div>
+<div>Not adopted: the slash-command menu, the insert / next-turn send menu, ghost suggestions, Up/Down history recall, /btw, and the model / effort pickers. The run feed and history above the card stay the editor's.</div>
 </div>
 <div class="note">
 <b>Decisions and follow-ups</b>
-<div>Card width 720 (three English chips need about 360px); Enter hint lives in the head so it never changes height; in the 340 px column and under 560 px the chips wrap under the writing line and the placeholder shortens to “Request”; the dock button reuses <code>chatOpen</code> and the saved <code>dc.chat</code> preference, and stays out of the way (disabled with a reason) when the window is too narrow.</div>
+<div>Card width 720. The Enter hint lives in the head, so focus never changes height. The 340px column and ≤560px windows use “Request” and scroll the settings inside the toolbar instead of stacking rows. The dock button reuses <code>chatOpen</code> and the saved <code>dc.chat</code> preference, and stays out of the way (disabled with a reason) when the window is too narrow.</div>
 <div>The top bar's Conversation button stays: the folded pill has no head to carry the dock switch. Next on the same theme: the right column's tabs.</div>
 </div>
 </div>
