@@ -7,6 +7,7 @@ pnpm test           # unit tests: core (parsing, write-back, the jQuery session,
 pnpm typecheck
 pnpm knip           # dead code: unused files, exports and dependencies
 pnpm depcheck       # which package may import which
+pnpm check          # local CI: typecheck, tests + coverage, knip, depcheck, bundle, host start (the same checks CI runs)
 pnpm verify --changed   # the checks this diff must run: smoke ∪ impact (e2e/impact.json), why, and the budget; --dry-run, --json, --list-suites, --all, or explicit suites. See .design/verification-baseline.md
 pnpm tingly-design --help   # the command line from source (docs: cli.md)
 ```
@@ -14,6 +15,24 @@ pnpm tingly-design --help   # the command line from source (docs: cli.md)
 ## Changed-file verification
 
 `pnpm verify --changed` reads the diff against `origin/main` (or `--base`), maps every changed path through [`e2e/impact.json`](../../e2e/impact.json), adds the smoke subset and prints the suites, the reason each one was added and the budget (900 s / 8 impact suites; over budget is a warning, not a failure). It then runs `pnpm test`, `pnpm typecheck`, `pnpm knip`, `pnpm depcheck` and those e2e suites; `--dry-run`/`--json` print the plan only, and `--list-suites` is the machine-readable line a CI script uses. A path with no rule falls back to the full smoke subset and is reported, so the gap is visible. `pnpm verify baseline-debt` is read-only: it lists commits since the last screenshot recording that touch baseline paths, grouped by area; recording itself stays manual.
+
+## Local checks
+
+`script/check/` is the shared entry point for what must pass and how to run it. GitHub CI calls these entries, so a local run and a CI run execute the same commands; the composition lives in the script, not in the workflow. Each entry prints every command before running it, times each step, lists the failures and exits non-zero if any failed. `--dry-run` prints the commands without running them; `--fail-fast` stops at the first failure (the default runs every step and reports all of them).
+
+| Entry | Runs | CI |
+|---|---|---|
+| `script/check/all` (`pnpm check`) | typecheck, unit tests and coverage, knip, depcheck, bundle, start the bundle like a host, `npm pack --dry-run` | the `check` job of `ci.yml` |
+| `script/check/type` | `pnpm typecheck` | part of `all` |
+| `script/check/unit` | `pnpm test`: unit tests, the coverage/matrix check and the impact-map check | the release build |
+| `script/check/lint-deps` | `pnpm knip`, then `pnpm depcheck` | part of `all` |
+| `script/check/bundle` | `pnpm bundle`, `.github/scripts/smoke-bundle.sh`, `npm pack --dry-run`; `--expect-version X` also checks the version the host's ready line reports | the release build |
+| `script/check/e2e [suites…]` | `python3 e2e/run.py` with the suites and flags given (`--smoke`, `--shard I/N`, `--skip S`, `--jobs N`, `--timeout N`, `--offset N` for `DC_E2E_OFFSET`); `--from-impact [--base REF]` asks the impact map which suites the diff needs, prints its plan and runs those, falling back to `--smoke` with a warning if the plan fails | the e2e workflow (PRs use `--from-impact`) |
+| `script/check/changed` | runs `pnpm verify --changed` as one step: the impact map above decides the checks and verify runs them; `--dry-run` prints verify's JSON plan | local |
+
+`all` takes `--e2e-smoke` to add the PR smoke subset after the static checks. Environment passes through untouched, so set `PLAYWRIGHT_BROWSERS_PATH`, `DC_CHROME`, `DC_CHROME_SANDBOX` or `DC_E2E_OFFSET` exactly as for `pnpm e2e`. The entries are POSIX `sh` shims around `script/check/check.mjs`, so macOS (bash 3.2 included) and Linux behave the same; on Windows run them under Git Bash or WSL.
+
+`script/check/changed` deliberately does not parse the diff itself: it runs `pnpm verify --changed` (see Changed-file verification) and passes `--json`, `--list-suites`, `--base` and the rest through. Its `--dry-run` runs verify with `--json` and shows that plan instead of the commands; `script/check/e2e --from-impact` uses the same plan to pick a PR's e2e suites.
 
 ## PPTX module smoke corpus
 
@@ -113,7 +132,7 @@ Each suite can still be run on its own. The end-to-end tests need `pnpm dev` run
 
 ## E2E in CI
 
-`.github/workflows/e2e.yml` runs `pnpm e2e` on three schedules, because the full set is too slow for every pull request: every night on main and by hand from the Actions tab, through `e2e-patrol.yml` (the full set; a red night opens one issue labelled `e2e-patrol`, or comments on the open one, and a green night closes it; a run by hand only reports), on every release tag (the full set, alongside the release and never blocking it; a red run opens or comments on the same `e2e-patrol` issue, naming the tag), and on a pull request that touches `apps/`, `packages/`, `e2e/` or `projects/` (`--smoke`). The full set runs as four slices, one job each, so a run takes the time of its slowest slice; the report and the logs are the run's `e2e-report-<slice>` artifacts. The full set includes `baseline`, the editor's screenshots compared with the `e2e-baselines` branch; a picture that differs does not make a run red or stop a release (nothing in e2e does): it shows as a `::warning::` annotation and in the job summary, its picture, baseline and diff are the run's `e2e-baseline-diffs-<slice>` artifact, and on the nightly run it keeps one issue labelled `e2e-baseline` open until the pictures match. When a change to the editor's look is meant, look at those diffs, then run the E2E patrol workflow by hand with "record baselines" ticked, which takes the screenshots again on the same runner and pushes them to that branch. Why it is split this way: `.design/harness.md`.
+`.github/workflows/e2e.yml` runs the e2e suites (`script/check/e2e`, which is `e2e/run.py`) on three schedules, because the full set is too slow for every pull request: every night on main and by hand from the Actions tab, through `e2e-patrol.yml` (the full set; a red night opens one issue labelled `e2e-patrol`, or comments on the open one, and a green night closes it; a run by hand only reports), on every release tag (the full set, alongside the release and never blocking it; a red run opens or comments on the same `e2e-patrol` issue, naming the tag), and on a pull request that touches `apps/`, `packages/`, `e2e/`, `projects/` or `script/` (the smoke subset plus the suites `pnpm verify --changed` derives from the diff, through `script/check/e2e --from-impact`). The full set runs as four slices, one job each, so a run takes the time of its slowest slice; the report and the logs are the run's `e2e-report-<slice>` artifacts. The full set includes `baseline`, the editor's screenshots compared with the `e2e-baselines` branch; a picture that differs does not make a run red or stop a release (nothing in e2e does): it shows as a `::warning::` annotation and in the job summary, its picture, baseline and diff are the run's `e2e-baseline-diffs-<slice>` artifact, and on the nightly run it keeps one issue labelled `e2e-baseline` open until the pictures match. When a change to the editor's look is meant, look at those diffs, then run the E2E patrol workflow by hand with "record baselines" ticked, which takes the screenshots again on the same runner and pushes them to that branch. Why it is split this way: `.design/harness.md`.
 
 ## Releasing
 

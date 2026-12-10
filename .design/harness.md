@@ -74,6 +74,8 @@
 
 **写套件时容易不稳的地方。** 新开的标签页一开始是 `about:blank`，读 URL 之前要等它跳转完（`wait_for_url`），否则断言偏偏在跳转前读到空地址，慢一点的机器上才红。盖在页面上的东西（请求栏、菜单）和模态对话框的层级要由套件看住：`dialogs` 在每个对话框打开时检查浮动请求栏没有压在它上面。
 
+**检查的入口在 `script/check/`，本地和 CI 共用。** `all` 是 `ci.yml` 的 check 作业（typecheck、`pnpm test` 的单元与覆盖率、knip、depcheck、bundle、像宿主一样启动、`npm pack --dry-run`）；`type`、`unit`、`lint-deps`、`bundle` 是拆开的同几步；`e2e <套件…>` 把参数原样交给 `run.py`，CI 的 e2e 作业和发布构建都调这些入口，workflow 里不再各写一遍命令。入口是 POSIX sh 包一个 Node 脚本：逐步打印命令和耗时，失败列出全部并以非零退出，`--dry-run` 只列命令；环境变量（`DC_E2E_OFFSET`、`PLAYWRIGHT_BROWSERS_PATH`、`DC_CHROME_SANDBOX`）原样传递，不写死。`changed` 不自己解析 diff：等影响映射（`pnpm verify --changed`）就绪后直接转过去，现在会明确报"未接入"。这样"跑什么"仍由 `SUITES`、`pnpm test` 等现有表决定，"怎么跑、CI 怎么复用"只有这一处。
+
 ## 没定的
 
 - PR 冒烟要不要设成必过检查（仓库设置，不在这里决定）。

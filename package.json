@@ -28,6 +28,7 @@
     "examples": "node scripts/examples.mjs",
     "dc-import": "node packages/import/bin/dc-import.mjs",
     "tingly-design": "tsx apps/server/src/cli.ts",
+    "check": "node script/check/check.mjs all",
     "e2e": "python3 e2e/run.py",
     "verify": "node scripts/verify.mjs",
     "perf": "python3 e2e/perf.py",

@@ -7,6 +7,7 @@ pnpm test           # 单元测试：core（解析、回写、jQuery 会话、�
 pnpm typecheck
 pnpm knip           # 死代码：没用到的文件、导出和依赖
 pnpm depcheck       # 哪个包可以引用哪个包
+pnpm check          # 本地 CI：typecheck、测试与覆盖率、knip、depcheck、bundle、像宿主一样启动一次（与 CI 跑的相同）
 pnpm verify --changed   # 这次改动必须跑的检查：smoke ∪ impact（e2e/impact.json）、为什么跑、预算；另有 --dry-run、--json、--list-suites、--all 和显式套件。见 .design/verification-baseline.md
 pnpm tingly-design --help   # 从源码运行命令行（文档：cli.md）
 ```
@@ -14,6 +15,24 @@ pnpm tingly-design --help   # 从源码运行命令行（文档：cli.md）
 ## 按改动验证
 
 `pnpm verify --changed` 读相对 `origin/main`（或 `--base`）的 diff，把每个改动路径对照 [`e2e/impact.json`](../../e2e/impact.json)，加上 smoke 子集，打印套件、加入原因和预算（900 秒 / 8 个 impact 套件；超预算是警告，不失败）。然后依次跑 `pnpm test`、`pnpm typecheck`、`pnpm knip`、`pnpm depcheck` 和这些 e2e 套件；`--dry-run` / `--json` 只打印计划，`--list-suites` 是给 CI 脚本用的机器可读行。没有规则的路径退回完整 smoke 并明确打出来，缺口不会被悄悄跳过。`pnpm verify baseline-debt` 只读：列出上次截图录制以来触及基线路径的提交并区域汇总；录制本身仍然手动。
+
+## 本地检查
+
+`script/check/` 是"必须过什么"和"怎么跑"的共同入口。GitHub CI 调用这些入口，所以本地和 CI 执行的是同一组命令；检查的组合在脚本里，不在 workflow 里重复。每个入口先打印要执行的命令，逐步计时，最后列出失败项，有失败就以非零退出。`--dry-run` 只打印命令不执行；`--fail-fast` 在第一个失败处停下（默认跑完所有步骤、报告全部失败）。
+
+| 入口 | 跑什么 | CI |
+|---|---|---|
+| `script/check/all`（`pnpm check`） | typecheck、单元测试与覆盖率、knip、depcheck、bundle、像宿主那样启动 bundle、`npm pack --dry-run` | `ci.yml` 的 `check` 作业 |
+| `script/check/type` | `pnpm typecheck` | 包含在 `all` 里 |
+| `script/check/unit` | `pnpm test`：单元测试、覆盖率/矩阵检查和影响映射校验 | 发布构建 |
+| `script/check/lint-deps` | `pnpm knip`，再 `pnpm depcheck` | 包含在 `all` 里 |
+| `script/check/bundle` | `pnpm bundle`、`.github/scripts/smoke-bundle.sh`、`npm pack --dry-run`；`--expect-version X` 还会核对宿主 ready 行报告的版本 | 发布构建 |
+| `script/check/e2e [套件…]` | 把套件和参数交给 `python3 e2e/run.py`（`--smoke`、`--shard I/N`、`--skip S`、`--jobs N`、`--timeout N`、`--offset N` 对应 `DC_E2E_OFFSET`）；`--from-impact [--base REF]` 让影响映射算出这次 diff 需要的套件，原样打印它的计划后跑这些套件，计划失败时退回 `--smoke` 并警告 | e2e workflow（PR 用 `--from-impact`） |
+| `script/check/changed` | 把 `pnpm verify --changed` 当作一步来跑：上面的影响映射决定检查，verify 负责执行；`--dry-run` 打印 verify 的 JSON 计划 | 本地 |
+
+`all` 加 `--e2e-smoke` 会在静态检查后接着跑 PR 的冒烟子集。环境变量原样传递：`PLAYWRIGHT_BROWSERS_PATH`、`DC_CHROME`、`DC_CHROME_SANDBOX`、`DC_E2E_OFFSET` 按 `pnpm e2e` 的读法设置即可。入口是 POSIX `sh`，执行 `script/check/check.mjs`，所以 macOS（包括 bash 3.2）和 Linux 行为一致；Windows 请在 Git Bash 或 WSL 里跑。
+
+`script/check/changed` 不自己解析 diff：它把 `pnpm verify --changed` 当作一步来跑（见"按改动验证"），并把 `--json`、`--list-suites`、`--base` 等参数原样传过去。它的 `--dry-run` 用 `--json` 调 verify 并原样展示那份计划，而不是命令清单；`script/check/e2e --from-impact` 用同一份计划挑 PR 的 e2e 套件。
 
 ## PPTX 模块 smoke 语料
 
@@ -113,7 +132,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 
 ## CI 里的 e2e
 
-`.github/workflows/e2e.yml` 按三种节奏跑 `pnpm e2e`，因为全量太慢，不适合每个 PR 都跑：每晚在 main 上跑，也可以在 Actions 页手动触发，都经过 `e2e-patrol.yml`（全量；每晚的那次红了就开一个 `e2e-patrol` 标签的 issue，已有就追加评论，转绿后自动关掉；手动跑的只出报告）；每次推发布 tag 时（全量，和发布同时跑、不拦发布，红了同样开或追加 `e2e-patrol` issue 并写明 tag）；PR 改了 `apps/`、`packages/`、`e2e/` 或 `projects/` 时跑 `--smoke`。报告和日志是这次运行的 `e2e-report-<片号>` 产物（全量切成四片，每片一个作业）。全量里有 `baseline`：编辑器截图和 `e2e-baselines` 分支上的比。截图和基线不一样不会让运行变红，也不拦发布：它是一条 `::warning::` 注解，写进作业摘要，截图、基线图和差异图是这次运行的 `e2e-baseline-diffs-<片号>` 产物；每晚的那次还会开着一个 `e2e-baseline` 标签的 issue，截图都对上了才关。界面是有意改的时候，先看这些差异图，再手动运行 E2E patrol 这个 workflow 并勾上 "record baselines"，它会在同样的机器上重新截图，推到那个分支。为什么这样分：`.design/harness.md`。
+`.github/workflows/e2e.yml` 按三种节奏跑 e2e 套件（`script/check/e2e`，也就是 `e2e/run.py`），因为全量太慢，不适合每个 PR 都跑：每晚在 main 上跑，也可以在 Actions 页手动触发，都经过 `e2e-patrol.yml`（全量；每晚的那次红了就开一个 `e2e-patrol` 标签的 issue，已有就追加评论，转绿后自动关掉；手动跑的只出报告）；每次推发布 tag 时（全量，和发布同时跑、不拦发布，红了同样开或追加 `e2e-patrol` issue 并写明 tag）；PR 改了 `apps/`、`packages/`、`e2e/`、`projects/` 或 `script/` 时跑冒烟子集，加上 `pnpm verify --changed` 从 diff 推出的套件（经 `script/check/e2e --from-impact`）。报告和日志是这次运行的 `e2e-report-<片号>` 产物（全量切成四片，每片一个作业）。全量里有 `baseline`：编辑器截图和 `e2e-baselines` 分支上的比。截图和基线不一样不会让运行变红，也不拦发布：它是一条 `::warning::` 注解，写进作业摘要，截图、基线图和差异图是这次运行的 `e2e-baseline-diffs-<片号>` 产物；每晚的那次还会开着一个 `e2e-baseline` 标签的 issue，截图都对上了才关。界面是有意改的时候，先看这些差异图，再手动运行 E2E patrol 这个 workflow 并勾上 "record baselines"，它会在同样的机器上重新截图，推到那个分支。为什么这样分：`.design/harness.md`。
 
 ## 发版
 
