@@ -417,10 +417,14 @@
         "packages/core/src/motionFx.ts",
         "packages/core/src/motionTime.ts",
         "packages/sandbox/src/motion*.ts",
-        "packages/sandbox/src/sceneAnim.ts"
+        "packages/sandbox/src/sceneAnim.ts",
+        "packages/core/src/motionAudio.ts",
+        "packages/export/src/audio.ts",
+        "apps/server/src/renderAudio.ts"
       ],
       "suites": [
         "motion",
+        "motion_audio",
         "export",
         "export_menu",
         "gif",
