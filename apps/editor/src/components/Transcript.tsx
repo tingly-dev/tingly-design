@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Stack } from '@mui/material';
 import type { Turn } from '@dc/core';
@@ -110,7 +110,7 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
   );
 }
 
-function TurnView({ turn, latest, first, ...actions }: { turn: Turn; latest: boolean; first: boolean } & Actions) {
+const TurnView = memo(function TurnView({ turn, latest, first, ...actions }: { turn: Turn; latest: boolean; first: boolean } & Actions) {
   const { t } = useTranslation();
   const source = sourceLabel(t, turn.source);
   return (
@@ -124,7 +124,7 @@ function TurnView({ turn, latest, first, ...actions }: { turn: Turn; latest: boo
       <TurnBody turn={turn} latest={latest} {...actions} />
     </article>
   );
-}
+});
 
 /** The column's body: the turns, following the newest one unless the person scrolled up to read. */
 export function Transcript({ onOpen, onReuse, hidden }: Actions & { hidden?: boolean }) {
@@ -132,8 +132,11 @@ export function Transcript({ onOpen, onReuse, hidden }: Actions & { hidden?: boo
   const turns = useTurns();
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  // when the feed was last followed to its end: the scroll event from that move must not unpin us
-  const followedAt = useRef(0);
+  // where the follower last put the scroll; a person scrolling up moves above it
+  const lastTop = useRef(0);
+  // a jump in flight: its own smooth-scroll events must not count as the person leaving
+  const jumping = useRef(false);
+  const jumpTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [away, setAway] = useState(false);
   const [fresh, setFresh] = useState(false);
   const last = turns.at(-1);
@@ -149,14 +152,21 @@ export function Transcript({ onOpen, onReuse, hidden }: Actions & { hidden?: boo
     return () => useStore.setState((s) => ({ feeds: s.feeds - 1 }));
   }, []);
 
-  useLayoutEffect(() => {
+  const pinEnd = () => {
     const el = box.current;
-    if (!el || hidden) return;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+  };
+
+  useLayoutEffect(() => {
+    if (hidden) return;
     if (pinned.current) {
-      followedAt.current = Date.now();
-      el.scrollTop = el.scrollHeight;
+      pinEnd();
+      setAway(false);
     }
   }, [mark, hidden]);
+  useEffect(() => () => clearTimeout(jumpTimer.current), []);
 
   // the pane opens, a font arrives or a picture loads: while the person has not scrolled up, the end stays in view
   useEffect(() => {
@@ -164,8 +174,8 @@ export function Transcript({ onOpen, onReuse, hidden }: Actions & { hidden?: boo
     if (!el) return;
     const keepEnd = () => {
       if (!pinned.current) return;
-      followedAt.current = Date.now();
-      el.scrollTop = el.scrollHeight;
+      pinEnd();
+      setAway(false);
     };
     const raf = requestAnimationFrame(keepEnd);
     // Markdown is parsed after the first paint and fonts land later: follow the end once each has settled
@@ -188,28 +198,49 @@ export function Transcript({ onOpen, onReuse, hidden }: Actions & { hidden?: boo
   const onScroll = () => {
     const el = box.current;
     if (!el) return;
-    // the end moved under the pointer because a reply arrived: still following, not a person scrolling up
-    if (Date.now() - followedAt.current < 250) {
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (atBottom) {
       pinned.current = true;
+      jumping.current = false;
+      lastTop.current = el.scrollTop;
+      setAway(false);
+      setFresh(false);
+      return;
+    }
+    if (jumping.current) return;
+    // not at the end, yet not above where the follower was: the content grew, not the person
+    if (pinned.current && el.scrollTop >= lastTop.current - 1) {
+      pinEnd();
       setAway(false);
       return;
     }
-    pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-    setAway(!pinned.current);
-    if (pinned.current) setFresh(false);
+    pinned.current = false;
+    setAway(true);
   };
   const jump = () => {
     const el = box.current;
     if (!el) return;
     pinned.current = true;
+    jumping.current = true;
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     setAway(false);
     setFresh(false);
+    // a jump whose end never reports (nothing moved) must not deafen the column to scrolling
+    clearTimeout(jumpTimer.current);
+    jumpTimer.current = setTimeout(() => {
+      jumping.current = false;
+      if (pinned.current) pinEnd();
+    }, 700);
+  };
+  // a wheel gesture during a jump is the person taking the column back
+  const onWheel = () => {
+    jumping.current = false;
+    clearTimeout(jumpTimer.current);
   };
 
   return (
     <div className="chat-feed-wrap" hidden={hidden}>
-      <div className="chat-feed" ref={box} onScroll={onScroll} role="log" aria-live="polite" aria-label={t('common.pane.chat')}>
+      <div className="chat-feed" ref={box} onScroll={onScroll} onWheel={onWheel} role="log" aria-live="polite" aria-label={t('common.pane.chat')}>
         {turns.length === 0 ? (
           <p className="chat-empty">{t('prompt.chat.empty')}</p>
         ) : (

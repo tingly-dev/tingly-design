@@ -186,6 +186,24 @@ async def main():
             check('the server keeps it in the project folder as local state', len(stored) == 4 and os.path.exists(os.path.join(projects, 'tingly-box-console-canvas', '.transcript.jsonl')))
             check('and not in the files git or a zip would carry', all(not f.endswith('.transcript.jsonl') for f in json.load(urllib.request.urlopen(f'{base}/api/projects/tingly-box-console-canvas/files'))['files']))
 
+            # the record opens at its newest turn, and a message's own words are one hover away
+            feed = pg.locator('.chat-feed')
+            check('a reloaded record is pinned to its newest turn', await feed.evaluate('e => e.scrollHeight - e.scrollTop - e.clientHeight < 40'))
+            check('the jump button is not shown over a feed already at its end', await pg.locator('.chat-jump').count() == 0)
+            await pg.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
+            first = pg.locator('.turn').first
+            await first.locator('.turn-ask').hover()
+            await first.locator('.turn-ask .message-actions [data-copy-state]').click()
+            check('a request copies its own words', await pg.evaluate('navigator.clipboard.readText()') == '把标题改短', await pg.evaluate('navigator.clipboard.readText()'))
+            await first.locator('.turn-body').hover()
+            await first.locator('.turn-body .message-actions [data-copy-state]').last.click()
+            check('an answer copies its own words', '改好了标题。' in await pg.evaluate('navigator.clipboard.readText()'), await pg.evaluate('navigator.clipboard.readText()'))
+            await feed.evaluate('e => { e.scrollTop = 0; e.dispatchEvent(new Event("scroll")); }')
+            await expect(pg.locator('.chat-jump')).to_have_count(1)
+            await pg.locator('.chat-jump').click()
+            await pg.wait_for_function("(e => e.scrollHeight - e.scrollTop - e.clientHeight < 40)(document.querySelector('.chat-feed'))", timeout=5000)
+            check('jump to latest puts the newest turn back in view and goes away', await pg.locator('.chat-jump').count() == 0)
+
             # the conversation's width: dragged by its right edge, remembered, back with a double click
             sep = pg.get_by_role('separator', name='调整对话的宽度')
             bb = await sep.bounding_box()
@@ -258,6 +276,38 @@ async def main():
                 await expect(pg.locator('[data-pane=chat] .badge')).to_have_count(0)
                 await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=25000)
                 check(f'{kind}: reading the pane clears the button', True)
+
+            # a long record and a narrow column: still quick, pinned to the newest turn, nothing overflows sideways
+            await pg.evaluate("localStorage.setItem('dc.chat', '1'); localStorage.setItem('dc.w.chat', '280')")
+            canvas_dir = os.path.join(projects, 'tingly-box-console-canvas')
+            now = int(time.time() * 1000)
+            with open(os.path.join(canvas_dir, '.transcript.jsonl'), 'a') as f:
+                for i in range(96):
+                    prompt = ('第 %d 条：看这个地址 https://example.com/%s' % (i, 'a' * 160)) if i == 95 else ('第 %d 条：再改一下标题' % i)
+                    f.write(json.dumps({
+                        'id': 'long-%d' % i, 'agent': 'claude', 'prompt': prompt, 'source': 'cli', 'state': 'done',
+                        'startedAt': now - (96 - i) * 60000, 'endedAt': now - (96 - i) * 60000 + 20000,
+                        'steps': [{'step': {'kind': 'read', 'op': 'read', 'target': 'canvas.json'}, 'at': now - (96 - i) * 60000},
+                                  {'step': {'kind': 'edit', 'op': 'edit', 'target': 'Main.dc.html', 'changed': 'Main.dc.html'}, 'at': now - (96 - i) * 60000 + 10000}],
+                        'answer': '第 %d 条改好了。' % i, 'files': ['Main.dc.html'],
+                    }, ensure_ascii=False) + '\n')
+            started = time.time()
+            await pg.goto(f'{base}/?p=tingly-box-console-canvas')
+            await pg.wait_for_selector('.chat-pane')
+            await expect(pg.locator('.turn')).to_have_count(100, timeout=25000)
+            check('a long record opens quickly', time.time() - started < 15, round(time.time() - started, 2))
+            check('a long record opens at its newest turn', await pg.locator('.chat-jump').count() == 0)
+            widths = await pg.locator('.chat-feed').evaluate('e => [e.clientWidth, e.scrollWidth]')
+            check('nothing in a narrow conversation scrolls sideways', widths[1] <= widths[0] + 1, widths)
+            wide = await pg.locator('.turn').last.locator('.turn-bubble').evaluate('e => e.getBoundingClientRect().width')
+            column = await pg.locator('.chat-feed').evaluate('e => e.getBoundingClientRect().width - 32')
+            check('a request stays at 80% of the conversation', wide <= column * 0.81, (wide, column))
+            await pg.locator('.chat-feed').evaluate('e => { e.scrollTop = 0; e.dispatchEvent(new Event("scroll")); }')
+            await expect(pg.locator('.chat-jump')).to_have_count(1)
+            await pg.locator('.chat-jump').click()
+            await pg.wait_for_function("(e => e.scrollHeight - e.scrollTop - e.clientHeight < 40)(document.querySelector('.chat-feed'))", timeout=8000)
+            check('a long record still returns to its newest turn', await pg.locator('.chat-jump').count() == 0)
+            await pg.evaluate("localStorage.setItem('dc.w.chat', '340')")
 
             # canvas at the end: the pane opens and closes from the top bar, the menus stay inside the window
             await pg.set_viewport_size({'width': 1440, 'height': 800})
