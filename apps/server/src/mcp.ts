@@ -103,14 +103,13 @@ const TOOLS = [
         prompt: { type: 'string', description: 'The request, in the words a person would type in the request bar.' },
         file: { type: 'string', description: 'The board, slide, tab or scene file the request is about.' },
         session: { type: 'string', description: "Continue a Claude Code conversation an earlier prompt returned (default: the project's last), or `new` to start a fresh one." },
-        fast: { type: 'boolean', description: "canvas, slides, motion: the editor's fast AI makes a small edit to one file in seconds instead (needs Chrome and a fast model)." },
       },
       required: ['project', 'prompt'],
     },
   },
   {
     name: 'history',
-    description: "A project's change log, newest last: who changed which file (person, fast AI, Claude Code, outside edit) and how.",
+    description: "A project's change log, newest last: who changed which file (person, jQuery, Claude Code, outside edit) and how.",
     inputSchema: {
       type: 'object',
       properties: { project, since: { type: 'string', description: 'After an entry id, a time, or how long ago (30m, 2h, 1d).' }, limit: { type: 'number' } },
@@ -171,7 +170,7 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
     case 'prompt': {
       const p = await resolveProject(ctx, str(a.project), 'prompt', 'name');
       const session = str(a.session);
-      const r = await prompt(ctx, p, { text: str(a.prompt), file: str(a.file), resume: session === 'new' ? undefined : session, fresh: session === 'new', fast: a.fast === true, source: 'mcp' });
+      const r = await prompt(ctx, p, { text: str(a.prompt), file: str(a.file), resume: session === 'new' ? undefined : session, fresh: session === 'new', source: 'mcp' });
       // a run that failed or was stopped still says so in `outcome`, with what it changed before it ended
       return json(r);
     }

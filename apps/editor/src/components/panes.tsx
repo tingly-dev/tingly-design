@@ -43,7 +43,7 @@ function ReviewBadge() {
 /** What the conversation is doing while its pane is closed: working, a new result or a failure. Opening the pane reads it. */
 function ChatBadge() {
   const { t } = useTranslation();
-  const running = useStore((s) => s.fast.status === 'running' || s.delegates.some((d) => d.state === 'start' || d.state === 'progress'));
+  const running = useStore((s) => s.jq.status === 'running' || s.delegates.some((d) => d.state === 'start' || d.state === 'progress'));
   const note = useStore((s) => s.chatNote);
   if (!running && !note) return null;
   const label = running ? t('prompt.chat.stateRunning') : note === 'failed' ? t('prompt.chat.stateFailed') : t('prompt.chat.stateDone');

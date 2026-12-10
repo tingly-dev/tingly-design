@@ -7,9 +7,9 @@ import { fence } from './docEditing';
 import { pickImage } from './imageNode';
 
 /**
- * The doc editor's slash menu: the items it offers, the matching, the insertion, its placement under
- * the cursor's line, and the words the paragraph "spark" actions send. `DocEditor.tsx` owns the
- * keyboard handling and the menu's state; these are the menu's data and pure pieces.
+ * The doc editor's slash menu: the items it offers, the matching, the insertion and its placement under
+ * the cursor's line. `DocEditor.tsx` owns the keyboard handling and the menu's state; these are the
+ * menu's data and pure pieces.
  */
 
 export type BlockKey = 'link' | 'p' | 'h1' | 'h2' | 'h3' | 'ul' | 'ol' | 'todo' | 'quote' | 'code' | 'diagram' | 'formula' | 'table' | 'hr' | 'date' | 'image';
@@ -71,21 +71,6 @@ export function SlashMenu({ at, children }: { at: SlashAt; children: ReactNode }
     </div>
   );
 }
-
-export interface Spark {
-  from: number;
-  to: number;
-  request: string;
-  text: string;
-  state: 'running' | 'done' | 'error';
-  error?: string;
-}
-
-export const SPARKS = [
-  ['shorter', 'Make it shorter: keep every point, cut the words.'],
-  ['polish', 'Fix spelling, grammar and awkward phrasing. Change nothing else.'],
-  ['formal', 'Make it more formal.'],
-] as const;
 
 export function matches(q: string): SlashItem[] {
   const s = q.trim().toLowerCase();

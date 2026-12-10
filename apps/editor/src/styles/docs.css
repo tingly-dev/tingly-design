@@ -863,20 +863,6 @@
 }
 
 
-.bubble .spark {
-  color: var(--actor-claude);
-}
-
-
-.bubble .askin {
-  width: 140px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 4px 8px;
-  margin-left: 2px;
-}
-
-
 .slashmenu {
   position: fixed;
   z-index: 50;
@@ -909,38 +895,6 @@
 }
 
 
-.sparkpanel {
-  position: absolute;
-  left: 50%;
-  top: 56px;
-  transform: translateX(-50%);
-  width: min(640px, calc(100% - 32px));
-  z-index: 30;
-  background: var(--panel);
-  border-radius: 12px;
-  box-shadow: var(--float-shadow);
-  padding: 12px 14px;
-}
-
-
-.sparkpanel .row {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-
-.sparktext {
-  white-space: pre-wrap;
-  font: 13.5px/1.6 var(--doc-sans, sans-serif);
-  max-height: 300px;
-  overflow: auto;
-  background: var(--panel-2);
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin: 8px 0 0;
-}
 
 
 .crail {

@@ -39,20 +39,6 @@
       "palette"
     ]
   },
-  "快速 AI": {
-    "design": [
-      "fast"
-    ],
-    "slides": [
-      "fast_slides"
-    ],
-    "docs": [
-      "docs"
-    ],
-    "motion": [
-      "fast_motion"
-    ]
-  },
   "交给 Claude Code": {
     "design": [
       "run_feed",

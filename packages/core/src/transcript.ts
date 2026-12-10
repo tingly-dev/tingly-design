@@ -19,19 +19,17 @@ export type TurnEntry = { step: AgentStep; at: number } | { say: string; at: num
 
 export interface Turn {
   id: string;
-  /** who ran it: the fast model, or Claude Code */
-  agent: 'fast' | 'claude';
+  /** who ran it: Claude Code */
+  agent: 'claude';
   prompt: string;
   /** where the request came from */
   source: 'editor' | 'cli' | 'mcp';
   state: 'running' | 'done' | 'error' | 'stopped';
   /** Claude Code: continued the project's conversation (true) or began a new one (false) */
   continued?: boolean;
-  /** the fast model handed the request to Claude Code */
-  via?: 'fast';
   startedAt: number;
   endedAt?: number;
-  /** what the agent did, in order (the fast model's statements are `say` entries) */
+  /** what the agent did, in order */
   steps: TurnEntry[];
   /** the agent's final words */
   answer?: string;
@@ -52,7 +50,7 @@ export function isTurn(v: unknown): v is Turn {
     !!t &&
     typeof t === 'object' &&
     typeof t.id === 'string' &&
-    (t.agent === 'fast' || t.agent === 'claude') &&
+    t.agent === 'claude' &&
     typeof t.prompt === 'string' &&
     typeof t.startedAt === 'number' &&
     STATES.includes(t.state as string) &&

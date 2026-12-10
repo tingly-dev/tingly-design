@@ -119,7 +119,7 @@ export default {
   },
   jquery: {
     label: 'jQuery 语句',
-    hint: '在 <code>{{file}}</code> 上逐条执行，和快速 AI 走同一条回写链路；不需要 API key。',
+    hint: '在 <code>{{file}}</code> 上逐句执行，和任何编辑走同一条回写路径，不需要 API key。',
     selected: '选中的元素是 <code>{{handle}}</code>。',
     run: '执行',
     runTitle: '执行（⌘↵）',

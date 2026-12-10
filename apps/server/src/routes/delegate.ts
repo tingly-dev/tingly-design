@@ -1,8 +1,8 @@
 import type { Hono } from 'hono';
 import { claudeCliReady } from './shared';
-import { checkUploads, isTurn, settingsProject } from '@dc/core';
+import { checkUploads, settingsProject } from '@dc/core';
 import { HttpError, kindOf, projectDir, readFolder } from '../store';
-import { readTranscript, recordTurn } from '../transcript';
+import { readTranscript } from '../transcript';
 import { forgetConversation, delegateMessage, isDelegateRunning, readConversation, startDelegate, stopDelegate, type DelegateRequest } from '../delegate';
 import { logWarn } from '../log';
 import { imageState } from '../imagegen';
@@ -48,16 +48,6 @@ export function registerDelegate(app: Hono): void {
           : turn,
       ),
     );
-  });
-
-  /** A turn the editor ran itself (the fast model's), written when it ends. Claude Code's turns are written by the run. */
-  app.post('/api/projects/:p/transcript', async (c) => {
-    const p = c.req.param('p');
-    projectDir(p);
-    const turn = await c.req.json<unknown>();
-    if (!isTurn(turn) || turn.agent !== 'fast' || turn.source !== 'editor') throw new HttpError(400, 'badRequest', { detail: 'turn' });
-    recordTurn(p, turn);
-    return c.json({ ok: true });
   });
 
   app.delete('/api/projects/:p/conversation', (c) => {

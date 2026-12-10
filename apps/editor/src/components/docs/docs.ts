@@ -274,12 +274,12 @@ export function moveTab(id: string, dir: -1 | 1): void {
  * already says keep their own text; a save that meets someone else's newer
  * version is replayed onto it block by block.
  */
-export function saveTab(id: string, markdown: string, actor: 'human' | 'fast-edit' = 'human', summary?: string): string {
+export function saveTab(id: string, markdown: string, summary?: string): string {
   const file = tabFile(id);
   const cur = display(useStore.getState(), file) ?? '';
   const next = mergeBlocks(cur, markdown);
   if (next === cur) return cur;
-  enqueueResult(file, cur, next, (base) => rebaseBlocks(cur, next, base), { actor, summary: summary ?? `${file} edited`, undoable: false });
+  enqueueResult(file, cur, next, (base) => rebaseBlocks(cur, next, base), { actor: 'human', summary: summary ?? `${file} edited`, undoable: false });
   return next;
 }
 

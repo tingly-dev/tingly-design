@@ -21,14 +21,13 @@
 
 <p align="center"><sub>Made with Tingly Design itself: <a href="projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a>, a motion project, rendered by the app's own exporter.</sub></p>
 
-## One design, three ways to edit it
+## One design, two ways to edit it
 
-Canvases, slide decks, design systems, dashboards, documents and motion pieces are plain files under `projects/`. You click, drag and retype on screen; a fast model rewrites what you point at in a few seconds; Claude Code edits the files directly. All three work on the same source, and every edit writes back only the characters that changed, so the files stay reviewable in git and pleasant to write by hand.
+Canvases, slide decks, design systems, dashboards, documents and motion pieces are plain files under `projects/`. You click, drag and retype on screen, or hand the work to Claude Code, which edits the files directly. Both work on the same source, and every edit writes back only the characters that changed, so the files stay reviewable in git and pleasant to write by hand.
 
 | | |
 |---|---|
 | **Direct manipulation** | Click any text and type, drag to move, resize on the stage. Instant. |
-| **Fast AI** | Point at something and say what you want; jQuery statements run as they stream in. Seconds. |
 | **Claude Code** | Whole files, several at once, from the prompt bar or a terminal. Minutes. A project keeps one Claude Code conversation, so the next request, from the editor or the command line, carries on where it stopped. |
 | **Minimal write-back** | Template holes like `{{price}}`, loops and your own formatting survive every edit. Tick a checkbox or change a colour and the git diff is one line. |
 | **Numbers you can check** | Every figure on a dashboard names the cell it comes from; anything that disagrees with its data is reported. |
@@ -117,8 +116,6 @@ From a terminal, a script or an agent, the `tingly-design` command (`pnpm tingly
 
 | Variable | Purpose |
 |---|---|
-| `ANTHROPIC_API_KEY` | Turns on fast AI (the server calls the model through the Anthropic SDK). `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` work too. Without these you can set the connection in the editor instead: **AI model settings** (launcher or project menu), with Tingly Box suggested. For fast AI and ImageGen a variable wins over what was saved; Claude Code's endpoint is the other way round (a saved choice wins), and when the gateway is Tingly Box Claude Code defaults to Box's `claude_code` routing. |
-| `DC_FAST_MODEL` | The fast AI model; defaults to `claude-haiku-5-5`. |
 | `DC_LOG_LEVEL` | Server log level on stderr: `error`, `warn`, `info` (default), `debug`, `silent`; see [development](docs/en/development.md#server-log). |
 | `DC_DELEGATE_MODEL` | The model for "hand to Claude Code" (the CLI's default when unset). |
 | `DC_CLAUDE_BASE_URL`, `DC_CLAUDE_API_KEY` | A Claude Code endpoint of its own (`DC_CLAUDE_AUTH_TOKEN` is taken too): ahead of the shared gateway below and of Tingly Box's default, below an explicit choice saved in **AI model settings**. Leave both unset to follow the shared gateway. |
@@ -129,7 +126,7 @@ From a terminal, a script or an agent, the `tingly-design` command (`pnpm tingly
 | `PORT` | The server port; defaults to 8787. |
 | `DC_HOST` | The address it listens on; defaults to `127.0.0.1`. Set `0.0.0.0` to reach it from other machines. |
 
-- No API key is needed to start: the jQuery box in the Code tab lets you type statements yourself, through exactly the same execution and write-back path fast AI uses.
+- No API key is needed to edit by hand. The jQuery box in the Code tab lets you type statements yourself, through the same execution and write-back path as any other edit.
 - "Hand to Claude Code" needs the `claude` command on this machine.
 
 ## Documentation
@@ -140,7 +137,7 @@ From a terminal, a script or an agent, the `tingly-design` command (`pnpm tingly
 | **[Themes](docs/en/theming.md)** | Light, dark and Tingly Box's presets, and passing a theme in by URL, script, a host page or `DC_THEME` |
 | **[Command line](docs/en/cli.md)** | `tingly-design open`, `serve`, `new`, `list`, `check`, `export`, `import`, `prompt`, `history`, `skills` and `mcp`, for scripts, CI and agents |
 | **[Embedding](docs/en/embedding.md)** | Running inside another app such as Tingly Box: the bundle (`pnpm bundle`), launching it under a path prefix, and the messages between host and editor |
-| **[How it works](docs/en/architecture.md)** | The source format, the write-back engine, fast AI, collaboration, sandboxing and the repository layout |
+| **[How it works](docs/en/architecture.md)** | The source format, the write-back engine, Claude Code, collaboration, sandboxing and the repository layout |
 | **[Development and tests](docs/en/development.md)** | Unit tests, typecheck and the Playwright end-to-end suites |
 | **[Compared with the original](docs/en/comparison.md)** | What matches Claude's artifact types and what is not there yet |
 | **[Design notes](.design/README.md)** | Why each subsystem is built the way it is, one note per feature, and which features every project kind must support (mostly in Chinese) |

@@ -10,7 +10,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.133.0",
     "@dc/core": "workspace:*",
     "@dc/export": "workspace:*",
     "@dc/i18n": "workspace:*",

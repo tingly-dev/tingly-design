@@ -12,7 +12,7 @@
 .pptx-import-result > footer { display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--line); }
 
 /* ------------------------------------------------------------- AI settings */
-/* Three cards, one per job (Claude Code, ImageGen, fast AI): each carries its own connection. */
+/* Two cards, one per job (Claude Code, ImageGen): each carries its own connection. */
 
 
 .aiset {

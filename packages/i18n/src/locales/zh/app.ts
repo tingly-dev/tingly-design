@@ -5,7 +5,6 @@ export default {
   actor: {
     human: '手改',
     jquery: 'jQuery',
-    'fast-edit': '快速 AI',
     claude: 'Claude',
     external: '外部',
     undo: '撤销',
@@ -13,7 +12,6 @@ export default {
   pointer: {
     human: '其他人',
     jquery: 'jQuery',
-    'fast-edit': '快速 AI',
     claude: 'Claude Code',
     external: '编辑器外',
     undo: '撤销',
@@ -26,11 +24,11 @@ export default {
   delegate: {
     done: 'Claude Code 完成：{{text}}',
     failed: 'Claude Code 没能完成：{{text}}',
+    sendFailed: '没能交给 Claude Code：{{error}}',
   },
   journal: {
     undoClaude: '撤销 Claude Code 的改动',
     jqStatements_other: '{{count}} 条 jQuery 语句',
-    statements_other: '{{count}} 条语句',
   },
   save: {
     editFailed: '{{file}}：{{error}}',
@@ -59,15 +57,6 @@ export default {
   executor: {
     noResponse: '执行器没有响应',
     replayFailed: '改动无法在新版本上重放：{{error}}',
-  },
-  fast: {
-    delegateFailed: '没能交给 Claude Code：{{error}}',
-    handOffFailed: '快速 AI 想交给 Claude Code，但没能交出去。',
-    threeFailures: '三次都没能执行成功：{{error}}',
-    retry: '改动已撤销，第 {{n}} 次重试',
-    retrySlide: '超出了幻灯片格式，改动已撤销，第 {{n}} 次重试',
-    noChange: '没有产生改动。',
-    stopped: '已停止，没有保存任何改动。',
   },
   attach: {
     convertFailed: '图片转换失败',

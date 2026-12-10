@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Turn, TurnEntry } from '@dc/core';
-import { stopRun } from '../fastedit';
+import { stopRun } from '../claude';
 import { useStore } from '../store';
-import { undo, undoDelegate } from '../editEngine';
+import { undoDelegate } from '../editEngine';
 import { useTurns } from '../turns';
 import { ChatMarkdown } from './ChatMarkdown';
 import { RunFiles } from './RunFiles';
-import { ArrowDown, Chevron, Done, Failed, Reuse, Spinner, Undo, UndoAll } from './icons';
+import { ArrowDown, Chevron, Done, Failed, Reuse, Spinner, UndoAll } from './icons';
 import { elapsedLabel, Entry, useNow } from './RunFeed';
 
 /**
@@ -28,11 +28,6 @@ type Actions = {
 function useTitle(turn: Turn): string {
   const { t } = useTranslation();
   const undone = useStore((s) => !!s.delegates.find((d) => d.id === turn.id)?.undone);
-  if (turn.agent === 'fast') {
-    if (turn.state === 'running') return turn.steps.length ? t('prompt.run.fastEditing') : t('prompt.run.fastReading');
-    if (turn.state === 'error') return t('prompt.run.fastFailed');
-    return turn.files.length ? t('prompt.run.saved') : t('prompt.run.noChange');
-  }
   if (turn.state === 'running') return turn.steps.length ? t('prompt.run.claudeWorking') : t('prompt.run.claudeStarting');
   if (turn.state === 'stopped') return t('prompt.run.stopped');
   if (turn.state === 'error') return t('prompt.run.claudeFailed');
@@ -47,7 +42,6 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
   const [open, setOpen] = useState(false);
   const title = useTitle(turn);
   const stepCount = turn.steps.filter((e) => !('omitted' in e)).length;
-  const fast = turn.agent === 'fast';
   const took = turn.endedAt || running ? elapsedLabel(t, (turn.endedAt ?? now) - turn.startedAt) : '';
   const last = turn.steps.at(-1);
   const quiet = running ? Math.floor((now - (last && 'at' in last ? last.at : turn.startedAt)) / 1000) : 0;
@@ -61,29 +55,25 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
   const extraInterjects = running ? interjects.filter((e) => e !== last) : open ? [] : interjects;
 
   // the newest turn can take its changes back while nothing newer has touched them
-  const undoKind = useStore((s): 'claude' | 'fast' | null => {
+  const undoable = useStore((s) => {
     if (!latest || running) return null;
     const d = s.delegates.find((x) => x.id === turn.id);
-    if (d) return d.undone || !Object.keys(d.after).length ? null : 'claude';
-    if (turn.id === `fast-${s.fast.startedAt}` && s.fast.status === 'done' && s.fast.changed && s.undo.at(-1)?.file === s.fast.file) return 'fast';
-    return null;
+    return d && !d.undone && Object.keys(d.after).length ? () => undoDelegate(turn.id) : null;
   });
-  const undoable = undoKind ? () => (undoKind === 'fast' ? undo() : undoDelegate(turn.id)) : null;
 
   return (
-    <div className={`runfeed turn-body${fast ? ' fast' : ''} ${running ? 'running' : turn.state}`}>
-      {turn.via === 'fast' && <div className="run-via">{t('prompt.run.viaFast')}</div>}
+    <div className={`runfeed turn-body ${running ? 'running' : turn.state}`}>
       <div className="run-head">
         <span className="run-state">{running ? <Spinner size={16} /> : turn.state === 'done' ? <Done /> : <Failed />}</span>
         <b>{title}</b>
         {took && <span className="run-time">{running ? t('prompt.run.elapsedSoFar', { took }) : t('prompt.run.took', { took })}</span>}
         {!running && stepCount > 0 && (
           <button className="run-link" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {fast ? t('prompt.run.statements', { count: stepCount }) : t('prompt.run.steps', { count: stepCount })} <Chevron open={open} />
+            {t('prompt.run.steps', { count: stepCount })} <Chevron open={open} />
           </button>
         )}
         {running && (
-          <button className="btn outline sm run-stop" onClick={() => stopRun(fast ? { kind: 'fast' } : { kind: 'delegate', id: turn.id })}>
+          <button className="btn outline sm run-stop" onClick={() => stopRun({ kind: 'delegate', id: turn.id })}>
             {t('common.stop')}
           </button>
         )}
@@ -115,7 +105,7 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
       )}
       {running && stream && <ChatMarkdown text={stream} streaming />}
       {open && !running && (
-        <ol className={`run-steps${fast ? ' code' : ''}`}>
+        <ol className="run-steps">
           {turn.steps.map((e, i) => (
             <Entry key={i} e={e} current={false} onReuse={onReuse} />
           ))}
@@ -131,14 +121,14 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
       {!running &&
         (answer ? (
           // an answer is read as Markdown; a stopped or failed run's note is a diagnostic, kept as typed
-          !fast && turn.state === 'done' ? <ChatMarkdown text={answer} /> : <p className={`run-result${turn.state === 'done' ? '' : ' bad'}`}>{answer}</p>
+          turn.state === 'done' ? <ChatMarkdown text={answer} /> : <p className="run-result bad">{answer}</p>
         ) : null)}
       <RunFiles changed={changed} label={running ? t('prompt.run.filesChanging') : t('prompt.run.filesChanged')} onOpen={onOpen} />
       {!running && (undoable || onReuse) && (
         <div className="run-actions turn-actions">
           {undoable && (
             <button className="btn outline sm" onClick={undoable} title={t('prompt.run.undoAllHint')}>
-              {turn.agent === 'fast' ? <Undo size={14} /> : <UndoAll />} {t('prompt.chat.undoRun')}
+              <UndoAll /> {t('prompt.chat.undoRun')}
             </button>
           )}
           {onReuse && (
@@ -163,11 +153,11 @@ function TurnView({ turn, latest, first, ...actions }: { turn: Turn; latest: boo
   const { t } = useTranslation();
   return (
     <article className="turn" data-turn={turn.id} data-state={turn.state}>
-      {!first && turn.agent === 'claude' && turn.continued === false && <div className="turn-divider">{t('prompt.chat.newConversation')}</div>}
+      {!first && turn.continued === false && <div className="turn-divider">{t('prompt.chat.newConversation')}</div>}
       <div className="turn-ask">
         <div className="turn-who">
           <SourceBadge turn={turn} />
-          <span>{turn.agent === 'fast' ? t('prompt.chat.fast') : t('prompt.chat.claude')}</span>
+          <span>{t('prompt.chat.claude')}</span>
         </div>
         <div className="turn-bubble">{turn.prompt}</div>
       </div>

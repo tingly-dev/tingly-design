@@ -1,16 +1,16 @@
 /**
- * The fast-edit executor: runs model-written jQuery on an artboard's copy.
+ * The jQuery executor: runs statements typed in the Code tab on an artboard's copy.
  *
  * It lives in an iframe with `sandbox="allow-scripts"` (an opaque origin,
  * no access to the editor, its cookies or its storage) and a CSP that
  * allows no network at all, so the only way out is postMessage.
  */
 import jQuery from 'jquery';
-import { FastEditSession, type FromExecutor, type ToExecutor } from '@dc/core';
+import { JQuerySession, type FromExecutor, type ToExecutor } from '@dc/core';
 
 const post = (m: FromExecutor) => window.parent.postMessage(m, '*');
 
-let session: FastEditSession | null = null;
+let session: JQuerySession | null = null;
 let sessionId = '';
 
 window.addEventListener('message', (e) => {
@@ -19,7 +19,7 @@ window.addEventListener('message', (e) => {
   if (!m || typeof m !== 'object' || !('dc' in m)) return;
   try {
     if (m.dc === 'begin') {
-      session = new FastEditSession(m.source, window as Window & typeof globalThis, jQuery, m.others);
+      session = new JQuerySession(m.source, window as Window & typeof globalThis, jQuery, m.others);
       sessionId = m.id;
       post({ dc: 'begun', id: m.id, markup: session.markup() });
     } else if (m.dc === 'run') {

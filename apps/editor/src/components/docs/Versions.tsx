@@ -42,7 +42,7 @@ export function Versions({ tab, onClose }: { tab: string; onClose: () => void })
   const restore = async () => {
     if (!project) return;
     await api.keepVersion(project, file).catch(() => undefined);
-    saveTab(tab, text, 'human', t('docs.versions.journal'));
+    saveTab(tab, text, t('docs.versions.journal'));
     toast(t('docs.versions.restored'));
     onClose();
   };

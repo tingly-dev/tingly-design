@@ -54,7 +54,6 @@ async def main():
         # a token makes it ready, and the other cards are not touched
         await dlg.get_by_label('ImageGen key').fill('test-key')
         await expect(card.locator('[data-image-state]')).to_have_attribute('data-image-state', 'ready')
-        await expect(dlg.locator('[data-card=fast] [data-state]')).to_have_attribute('data-state', 'missing')
         await shot(pg, '2-tingly-box-ready.png')
         # another address: an OpenAI-style one, with its own key and model
         await dlg.locator('[data-image-preset=custom]').click()

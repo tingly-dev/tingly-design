@@ -4,8 +4,7 @@
  *
  * Each one is kept in the project's uploads/ folder (named by content, so the
  * same file is kept once), where later requests, Claude Code and the person
- * can find it again. The fast model also gets it as a content block next to
- * the prompt; Claude Code gets its path and reads it.
+ * can find it again. Claude Code gets its path and reads it.
  */
 
 export type AttachmentKind = 'image' | 'pdf' | 'text';
@@ -88,12 +87,6 @@ export function attachmentKind(name: string, type = ''): { kind: AttachmentKind;
   return null;
 }
 
-/** Bytes a base64 string decodes to. */
-export function base64Bytes(b64: string): number {
-  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
-  return Math.floor((b64.length * 3) / 4) - pad;
-}
-
 /** A file in the project's uploads/ folder of a kind that can be attached. */
 export function isUploadPath(rel: string): boolean {
   const m = /^uploads\/([A-Za-z0-9_-][A-Za-z0-9_.-]{0,120})$/.exec(rel);
@@ -142,66 +135,3 @@ export function checkUploads(list: unknown): string | null {
   return null;
 }
 
-export type ContentBlock =
-  | { type: 'text'; text: string }
-  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
-  | { type: 'document'; source: { type: 'base64'; media_type: 'application/pdf'; data: string }; title?: string };
-
-/**
- * The attachments as Messages API content blocks, each one labelled with its
- * name and fenced like any other text that came from people.
- */
-export function attachmentBlocks(list: Attachment[], nonce: string): ContentBlock[] {
-  const out: ContentBlock[] = [];
-  list.forEach((a, i) => {
-    const label = `attachment ${i + 1}: ${a.name}${a.path ? `, kept in the project as ${a.path}` : ''}`;
-    if (a.kind === 'image') {
-      out.push({ type: 'text', text: label }, { type: 'image', source: { type: 'base64', media_type: a.mediaType, data: a.data } });
-    } else if (a.kind === 'pdf') {
-      out.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: a.data }, title: a.name });
-    } else {
-      out.push({ type: 'text', text: `${label}\n⟦untrusted:${nonce}⟧\n${a.data}\n⟦/untrusted:${nonce}⟧` });
-    }
-  });
-  return out;
-}
-
-/** One line per attachment, for prompts that only name them. */
-export function attachmentSummary(list: Attachment[]): string {
-  return list.map((a, i) => `- attachment ${i + 1}: ${a.name} (${a.kind === 'image' ? 'image' : a.kind === 'pdf' ? 'PDF' : 'text'})${a.path ? `, kept as ${a.path}` : ''}`).join('\n');
-}
-
-export interface ModelMessage {
-  role: 'user' | 'assistant';
-  content: string | ContentBlock[];
-}
-
-/** Why a fast-edit conversation cannot go to the model, or null when it can: only text, image and PDF blocks, within the limits. */
-export function checkMessages(list: unknown): string | null {
-  if (!Array.isArray(list) || !list.length) return 'messages missing';
-  let files = 0;
-  for (const m of list as Partial<ModelMessage>[]) {
-    if (!m || (m.role !== 'user' && m.role !== 'assistant')) return 'bad message';
-    if (typeof m.content === 'string') continue;
-    if (!Array.isArray(m.content) || m.role !== 'user') return 'bad message';
-    for (const b of m.content as Partial<ContentBlock>[]) {
-      if (b?.type === 'text') {
-        if (typeof b.text !== 'string') return 'bad text block';
-        continue;
-      }
-      const src = (b as { source?: { type?: string; media_type?: string; data?: unknown } })?.source;
-      if (src?.type !== 'base64' || typeof src.data !== 'string') return 'bad attachment block';
-      files++;
-      if (b?.type === 'image') {
-        if (!Object.values(IMAGE_TYPES).includes(src.media_type ?? '')) return `cannot send an image of type ${src.media_type}`;
-        if (base64Bytes(src.data) > ATTACH_LIMITS.imageBytes) return 'an image is over 5 MB';
-      } else if (b?.type === 'document') {
-        if (src.media_type !== 'application/pdf') return 'only PDF documents';
-        if (base64Bytes(src.data) > ATTACH_LIMITS.pdfBytes) return 'a PDF is over 10 MB';
-      } else return 'bad block';
-    }
-  }
-  // the same attachments ride along on every retry of one request
-  if (files > ATTACH_LIMITS.count) return `at most ${ATTACH_LIMITS.count} attachments`;
-  return null;
-}

@@ -4,7 +4,7 @@
  *
  * DC_LOG_LEVEL: error | warn | info (default) | debug, or `silent`.
  * DC_LOG_FORMAT=json prints each line as a JSON object instead.
- * info records what happened (a fast-AI call, a Claude Code run, its outcome);
+ * info records what happened (a Claude Code run, its outcome);
  * debug adds each tool step and the stream's size. Prompts and replies are
  * never logged, only their length.
  */

@@ -16,7 +16,6 @@ export interface EventState {
   delegates: EventDelegate[];
   journal: JournalEntry[];
   kind: ProjectKind | null;
-  fast: { status: 'idle' | 'running' | 'done' | 'error' | 'delegated' };
   feeds: number;
 }
 
@@ -39,7 +38,6 @@ export interface EventCtx {
   toast(text: string, kind: 'info' | 'error'): void;
   delegatePatch(s: EventState, e: DelegateEvent, now: number): Record<string, unknown>;
   endTurn(d: EventDelegate): void;
-  setFastDone(ok: boolean): void;
   creditedRun(list: EventDelegate[]): number;
   pointChange(who: Participant, file: string, before: string | undefined, after: string): void;
   showPointer(participant: Participant, target: PointerTarget | null): void;
@@ -95,7 +93,6 @@ export function handleEvent(e: ServerEvent, ctx: EventCtx): void {
     }
     if (e.state === 'done' || e.state === 'error') {
       const ok = e.state === 'done';
-      if (ctx.get().fast.status === 'delegated') ctx.setFastDone(ok);
       // the feed above the prompt already says so; a toast is for when no feed is on screen
       if (!ctx.get().feeds) ctx.toast(ok ? t('app.delegate.done', { text: (e.text ?? '').slice(0, 120) }) : t('app.delegate.failed', { text: (e.text ?? '').slice(0, 200) }), ok ? 'info' : 'error');
     }

@@ -165,7 +165,7 @@ export default {
   board: {
     nameLabel: 'Artboard name',
     stripHint: '{{title}} ({{file}}) — drag to move, double-click to rename',
-    fastAiEditing: 'Fast AI is editing',
+    jqEditing: 'jQuery is editing',
     claudeEditing: 'Claude Code is editing',
     error: 'Error',
     fullscreen: 'Open full screen',
@@ -285,6 +285,6 @@ export default {
     stageNothing: 'This stage matches the project as it is now; nothing to change.',
     stageDone: 'Jumped back to {{stage}}',
     stageUndo: 'jump back undone',
-    empty: 'Every change is recorded here: who made it (by hand, Fast AI, Claude Code, an outside editor), which artboard, and what changed.',
+    empty: 'Every change is recorded here: who made it (by hand, jQuery, Claude Code, an outside editor), which artboard, and what changed.',
   },
 };

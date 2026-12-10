@@ -5,9 +5,9 @@
 ```
             ┌──────────── 唯一真相：projects/<name>/ 下的源文件（每个文件有版本号）─────────────┐
             │                                                                               │
-  界面手改（秒）          快速 AI（秒）                     Claude Code（分钟）         终端 / git
+  界面手改（秒）        代码面板里的 jQuery（秒）          Claude Code（分钟）         终端 / git
   DOM 操作 → 回写      jQuery 在沙箱副本上执行 → 回写         直接改文件                  直接改文件
-            │                   └── askClaude() 委托 ──→           │                         │
+            │                                                       │                         │
             └──────────── 共享 journal：谁、什么时候、改了什么 ←── 文件监听 ──────────────────┘
 ```
 
@@ -26,37 +26,26 @@
 - 子元素增删或重排：才重写父元素的内部，而且没动过的子元素直接拷贝原文，不重新序列化；
 - 样式按文本编辑而不是走 CSSOM，所以 `background:{{r.bg}}` 这类带占位的声明不会丢。
 
-人的操作（`applyHumanOps`）、快速 AI 的 jQuery（`FastEditSession`）、冲突后的重放，全都走这一个引擎。
+人的操作（`applyHumanOps`）、代码面板里手写的 jQuery（`JQuerySession`）、冲突后的重放，全都走这一个引擎。
 
-## 3. 快速 AI：输出的是“编辑操作”，不是新文件
+## 3. Claude Code 直接改文件，一个对话框决定走哪条连接
 
-用哪个模型、经哪个网关，在“AI 模型设置”里定（见 `.design/ai-settings.md`）：分成三张卡：Claude Code（本地登录、Tingly Box 或自定义地址）、ImageGen 和快速 AI，各带自己的地址、密钥和模型，每张都推荐 Tingly Box。宿主设的环境变量优先于这里保存的值。
+用哪个模型、经哪个网关，在“AI 模型设置”里定（见 `.design/ai-settings.md`）：分成两张卡，一张 Claude Code（本地登录、Tingly Box 或自定义地址），一张 ImageGen，各带自己的地址、密钥和模型，两张都推荐 Tingly Box。宿主设的环境变量优先于这里保存的值。
 
-模型拿到的上下文依次是：画布概览、你正在看的画板、目标画板带句柄的标记、journal、你指着的元素、你的话。它的回复只能是 jQuery 语句，一行一条：
+请求栏、命令行或 MCP 发出的一条请求会变成一次 `claude -p` 运行：提示里带着项目设置、你指着的文件和元素、journal、引用的其他文件夹，以及你的话。Claude Code 直接编辑文件，所以它的改动和手改一样经过文件监听、journal 和实时编辑指针；一次运行可以停止、可以在运行中插话，也可以整体撤销。
 
-```js
-$('#dc12').css('color', '#7c3aed')
-$('#dc12').after(`<ul style="margin: 0; padding-left: 18px"></ul>`)
-$('#dc12').next().append(`<li style="font-size: 14px"></li>`)
-$('#dc12').next().children().first().repeat(3)
-.text((i) => ['计划', '构建', '发布'][i])
-```
-
-- **流式执行**：每写完一行就在沙箱里执行，画板马上显示草稿（虚线框）。每一次文档更新——草稿语句、Claude Code 写盘、手工编辑——都调和到已画好的 DOM 上，不整板重挂：图片、内嵌框和正在读的文字原地不动，改动落上去（`.design/progressive-edit.md`）。
-- **出错重写**：任何一行报错，整次回复撤销，把错误告诉模型重写，最多重试两次。
-- **工具**：`log(x)` 让模型先看看某个元素的当前状态；`askClaude()` 把请求原样委托给 Claude Code。
-- **附件**：粘贴、拖入或选择到输入框里的图片、PDF 和文本文件，发送时存进项目的 `uploads/`（按内容命名，同一个文件只存一份），并作为内容块放在你的话前面交给模型，每个都标明它在项目里的路径（给模型的图片长边缩到 1568 px，存下的是原图）。Claude Code 拿到路径自己读。之后的请求还能用它们；幻灯片可以按路径（`uploads/…`）显示存下的图片，文档用 `../uploads/…`。
+- **附件**：粘贴、拖入或选择到输入框里的图片、PDF 和文本文件，存进项目的 `uploads/`（按内容命名，同一个文件只存一份）。Claude Code 拿到每个文件的路径自己读。之后的请求还能用它们；幻灯片可以按路径（`uploads/…`）显示存下的图片，文档用 `../uploads/…`。
 - **文件夹和引用**：启动页的“打开文件夹…”可以打开一个并排放着多个项目的文件夹，它们一起列在以文件夹命名的分组下（在里面新建的项目自己会出现；关闭文件夹只是忘掉这个文件夹，不动里面的文件）。项目菜单里的“引用其他内容…”选出 Claude Code 改这个项目时可以读的项目或已打开的文件夹：每个都作为可读的文件夹交给它，并禁止编辑（`.design/folder-groups.md`）。选择存在项目自己的 `.references.json`，和 `.image.json` 一样只属于这台机器。
 - **子项目**：一个项目里面可以有自己的项目。在另一个项目的文件夹里建的项目（项目菜单或卡片菜单里的“新建子项目…”就是平常的新建对话框、位置预填好）是普通项目，外面的项目不把它当自己的文件、文件监听、git 改动和 Claude Code 请求；外面项目的 .zip 带着它，子项目自己的 .zip 只有它自己。它目前在启动页里是平的一张卡片（`.design/sub-projects.md`）。Claude Code 工作时也能新建项目，建在当前项目的文件夹里（它被允许的一个脚本 `scripts/new-project.mjs`，什么时候该建由请求和技能说明）。
-- **保存**：改完后作为一次普通编辑保存；如果期间文件被别人改了，就把这些语句在新版本上重放一遍。
+- **手改仍然走编辑器自己的回写**：DOM 副本、最小补丁和共享 journal 对每个写入者都一样。
 
 ## 4. 协同：版本号 + 重放，加一份 journal
 
 - 每个文件的版本号是内容哈希。保存时带上基于的版本，不一致就返回 409 和当前内容。
 - 编辑器里每次编辑都以“源码 → 新源码”的函数入队，乐观地先显示；遇到 409 就在新版本上重新执行这个函数再保存。两个人同时改同一个文件，两边的改动都会保留。
 - 撤销按上下文定位自己的那处改动，所以别人改了同一文件的其他地方，你照样能撤销自己的。
-- journal 记录所有编辑者的改动（手改、jQuery、快速 AI、Claude、外部、撤销），实时推送到所有打开的编辑器，也作为快速 AI 的上下文，所以“再来一个”“少一点”这类话它能听懂。
-- 实时编辑指针显示谁在改哪里。Claude Code、编辑器外的程序、快速 AI 或另一个编辑器窗口改了画板、幻灯片、动效场景或文档标签页时，那个参与者颜色的鼠标光标和它的名字停在改到的元素或块的角上（元素留一圈淡框）（编辑器比较写入前后的文件：`packages/core/src/pointer.ts` 的 `changedSpan` 和 `pointerTid`），它改到下一处时指针滑过去，停下几秒后淡出。本窗口自己的改动不出指针。任何参与者也可以用 `POST /api/projects/:p/pointer`（`{participant: {id, name?, color?}, file, tid? 或 block?}`，`file: null` 收回）声明自己在哪里工作，所有打开着的编辑器都会显示。见 `.design/live-pointers.md`。
+- journal 记录所有编辑者的改动（手改、jQuery、Claude、外部、撤销），实时推送到所有打开的编辑器，也作为 Claude Code 的上下文，所以“再来一个”“少一点”这类话它能听懂。
+- 实时编辑指针显示谁在改哪里。Claude Code、编辑器外的程序或另一个编辑器窗口改了画板、幻灯片、动效场景或文档标签页时，那个参与者颜色的鼠标光标和它的名字停在改到的元素或块的角上（元素留一圈淡框）（编辑器比较写入前后的文件：`packages/core/src/pointer.ts` 的 `changedSpan` 和 `pointerTid`），它改到下一处时指针滑过去，停下几秒后淡出。本窗口自己的改动不出指针。任何参与者也可以用 `POST /api/projects/:p/pointer`（`{participant: {id, name?, color?}, file, tid? 或 block?}`，`file: null` 收回）声明自己在哪里工作，所有打开着的编辑器都会显示。见 `.design/live-pointers.md`。
 
 ## 5. 沙箱
 
@@ -65,13 +54,13 @@ $('#dc12').next().children().first().repeat(3)
 ## 项目结构
 
 ```
-packages/core       格式解析、DOM 副本、最小补丁回写、人工操作、jQuery 执行会话、语句切分、提示词；
+packages/core       格式解析、DOM 副本、最小补丁回写、人工操作、jQuery 执行会话、语句切分；
                     幻灯片的 deck.json、子集检查、形状/图标/连线绘制；设计系统的 tokens 语法与 tokens.css；
                     看板的数据集、CSV 解析、SQL 检查与参数绑定、标注核对；文档的按块合并与重放、评论定位；启动页卡片、36 个设计系统风格、项目压缩包与 Claude Design 格式、PowerPoint 导入
 packages/export     在浏览器里导出、不装东西：DOM 画成图、帧编成 MP4 或 WebM 和 GIF、混音、内联网页字体、原生对象的 PowerPoint、由 Markdown 生成的 Word（.docx），以及各浏览器能写什么（.design/export.md）
 packages/i18n       界面文字的英文和中文（locales/<语言>/<区域>.ts）、语言匹配、服务端和导入器用的翻译函数（.design/i18n.md）
-packages/sandbox    画板运行时（模板 → React、选中、就地改字）、看板运行时（dash API + d3）和 AI 执行器，esbuild 打成 IIFE
-apps/server         Hono：文件读写与版本、SSE、journal、文件监听、快速 AI 流式代理、委托 claude CLI（一个项目一份对话）、用本机的 Chrome 和 ffmpeg 精确渲染动效、一键 PDF、git 提交、项目 .zip 导入导出、图像生成、看板的数据连接器；`tingly-design` 命令（cli.ts、commands.ts）和同一份命令作为 MCP 工具（mcp.ts）
+packages/sandbox    画板运行时（模板 → React、选中、就地改字）、看板运行时（dash API + d3）和 jQuery 执行器，esbuild 打成 IIFE
+apps/server         Hono：文件读写与版本、SSE、journal、文件监听、委托 claude CLI（一个项目一份对话）、用本机的 Chrome 和 ffmpeg 精确渲染动效、一键 PDF、git 提交、项目 .zip 导入导出、图像生成、看板的数据连接器；`tingly-design` 命令（cli.ts、commands.ts）和同一份命令作为 MCP 工具（mcp.ts）
 apps/editor         React + Vite + zustand 的编辑器：各类型共用的部件在 components/ 根下；每种类型的编辑器和它的状态在 components/<kind>/（canvas、slides、ds、dash、docs、motion）
 projects/           示例项目：tingly-box-console-canvas（画布）、tingly-design-intro-slides（幻灯片）、tingly-design-system（设计系统）、tingly-box-usage-dashboard（看板）、tingly-design-guide-doc（文档，含一个“架构”页签）、tingly-design-wechat-doc（含所有要素的文档，用来核对微信公众号导出）、tingly-design-motion（动效）；tingly-design-ui-canvas 是编辑器自己的设计画布
 scripts/            dash-query.mjs：只读地查看板的 SQLite 数据库（给 Claude Code 用）；bundle.mjs：宿主随自己发布的文件夹（docs/zh/embedding.md）；sync-tingly-box-theme.mjs：把 Tingly Box 的调色板拷进编辑器（docs/zh/theming.md）
@@ -79,7 +68,7 @@ scripts/            dash-query.mjs：只读地查看板的 SQLite 数据库（�
 artifact/           原版五种类型（Design、Slides、Dashboard、Docs、Design System）的参考材料，私有
 docs/               使用指南与工作原理：docs/en/ 英文，docs/zh/ 中文；docs/images/ 是截图
 .design/            设计说明：每个功能为什么这样做，以及每种项目类型都要支持什么（索引在 .design/README.md）
-e2e/                Playwright 端到端测试和一个模拟的 Messages API
+e2e/                Playwright 端到端测试和给 AI 设置测试用的模拟 endpoint
 ```
 
 包之间的依赖只有一个方向：`core`、`export`、`i18n` 不引用其他包；`import` 用 `core` 和 `i18n`；`sandbox` 用 `core` 和 `export`；服务端用 `core`、`export`、`i18n`；编辑器用这些再加 `import`。`pnpm depcheck`（`.dependency-cruiser.cjs`）在 CI 里拦住源码里任何其他方向（测试不检查；`sandbox` 只以构建出的 IIFE 被使用，不被引用）。服务端里，`app.ts` 放核心路由并挂载 `routes/` 下每个区域一个文件，`chrome.ts` 是启动本机 Chrome（渲染、PDF、页面导出）的唯一地方。

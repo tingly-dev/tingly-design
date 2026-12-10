@@ -10,7 +10,7 @@ Tingly Design 可以跑在别的应用里，就像 Tingly Box 把它挂成自己
  │ 自己的页面，里面一个 <iframe   │                     │ 编辑器、API、沙箱，全部            │
  │ src="/design/?theme=…">       │ ←── postMessage ──→ │ 在 DC_BASE_PATH=/design 之下       │
  └───────────────────────────────┘                     │ 文件在 DC_PROJECTS                 │
-         模型网关  ←──── ANTHROPIC_BASE_URL ────────── │ 快速 AI 和 Claude Code             │
+         模型网关  ←──── ANTHROPIC_BASE_URL ────────── │ Claude Code                        │
                                                        └───────────────────────────────────┘
 ```
 
@@ -47,11 +47,11 @@ pnpm bundle        # 先构建，再写出 dist/tingly-design/
 | `DC_BASE_PATH` | 挂载的前缀，如 `/design`。可以是多段（`/apps/design/<key>`）；所有路由、编辑器和资源都挪到完整前缀下面；只访问前缀本身会跳到 `前缀/`。转发时路径原样保留。 |
 | `DC_PROJECTS` | 宿主数据目录里的一个文件夹，如 `~/.tingly-box/design/projects`。不存在时会建一个空文件夹；服务端从不往里放项目。不设时，包把项目放在 `~/.tingly-design/projects`，不放在包自己的文件夹里（升级会替换它）。运行期间服务端会在那里放一个 `.server.json`，同一个文件夹上的 `tingly-design open` 和 `new` 会交给它（见[命令行](./cli.md#编辑器已经打开时)）。 |
 | `DC_LINKS` | 设为 `0` 时所有项目都只在 `DC_PROJECTS` 里。否则可以在启动页打开这台机器上任意位置的项目文件夹，或在那里新建；这些文件夹记在 `DC_PROJECTS/.links.json`，留在原处。 |
-| `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` | 宿主的模型网关和它的令牌。快速 AI 直接调它；当网关是 Tingly Box 时，「交给 Claude Code」用同一个令牌让 `claude` 走 Box 的 `claude_code` 路由（`<box>/tingly/claude_code`），Box 的配置档、用量和额度才生效。人在 **AI 模型设置** 里显式保存的选择优先于它。 |
+| `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` | 宿主的模型网关和它的令牌。当网关是 Tingly Box 时，「交给 Claude Code」用同一个令牌让 `claude` 走 Box 的 `claude_code` 路由（`<box>/tingly/claude_code`），Box 的配置档、用量和额度才生效。人在 **AI 模型设置** 里显式保存的选择优先于它。 |
 | `DC_CLAUDE_BASE_URL`、`DC_CLAUDE_API_KEY`（也接受 `DC_CLAUDE_AUTH_TOKEN`） | 给 Claude Code 单独的 endpoint，用于它不该跟随宿主网关或 Box 路由的时候；优先于上面的网关，低于已保存的选择。 |
-| `DC_FAST_MODEL`、`DC_DELEGATE_MODEL` | 网关认识的模型名。 |
+| `DC_DELEGATE_MODEL` | 网关给 Claude Code 用的模型名。 |
 | `DC_CLAUDE_COMMAND` | `claude` 命令的位置（路径或名字）；`DC_CLAUDE_BIN` 是别名。不设时服务端在 PATH（Windows 按 `PATHEXT`）和常见安装目录里找。 |
-| `DC_IMAGE_BASE_URL`、`DC_IMAGE_MODEL`、`DC_IMAGE_API_KEY`、`DC_IMAGE_ENABLED` | 可选：OpenAI 风格的图片网关（`<base>/images/generations`、`<base>/images/edits`）、它的模型名和密钥。Tingly Box 的是 `http://localhost:12580/tingly/imagegen/v1`。不设时，ImageGen 那张卡有自己的地址和密钥，和另外两张卡一样；只有宿主的 `ANTHROPIC_BASE_URL` 是 Tingly Box 时，图片用 Box 的图片地址和 `ANTHROPIC_AUTH_TOKEN`。 `DC_IMAGE_ENABLED=0` 对所有项目关闭图像生成，设置原样保留。|
+| `DC_IMAGE_BASE_URL`、`DC_IMAGE_MODEL`、`DC_IMAGE_API_KEY`、`DC_IMAGE_ENABLED` | 可选：OpenAI 风格的图片网关（`<base>/images/generations`、`<base>/images/edits`）、它的模型名和密钥。Tingly Box 的是 `http://localhost:12580/tingly/imagegen/v1`。不设时，ImageGen 那张卡有自己的地址和密钥，和 Claude Code 那张卡一样；只有宿主的 `ANTHROPIC_BASE_URL` 是 Tingly Box 时，图片用 Box 的图片地址和 `ANTHROPIC_AUTH_TOKEN`。 `DC_IMAGE_ENABLED=0` 对所有项目关闭图像生成，设置原样保留。|
 | `DC_LOG_LEVEL`、`DC_LOG_FORMAT` | 服务端日志：`error`、`warn`、`info`（默认）、`debug` 或 `silent`；`json` 表示 stderr 每行一个对象。见[开发](./development.md#服务端日志)。 |
 | `DC_CONFIG` | 编辑器“AI 模型设置”保存到哪个文件（默认是 `DC_PROJECTS` 旁边的 `.tingly-design/ai.json`；没设 `DC_PROJECTS` 时是 `~/.tingly-design/ai.json`）。宿主在上面设的值优先于它，设置对话框里那一项显示为“由宿主设定”，不可改。 |
 | `DC_THEME` | 用户还没挑主题时的默认外观（预设名或 JSON，见[主题](theming.md)）。 |
@@ -65,13 +65,13 @@ pnpm bundle        # 先构建，再写出 dist/tingly-design/
 TINGLY_DESIGN_READY {"port":41873,"basePath":"/design","version":"0.1.0","protocol":2}
 ```
 
-`GET <前缀>/api/health` 返回同样的 `version`、`protocol`、`basePath`，以及快速 AI 和 `claude` 命令是否可用。`SIGTERM`（或关闭 stdin）会停掉它和它启动的 Claude Code。
+`GET <前缀>/api/health` 返回同样的 `version`、`protocol`、`basePath`，以及 `claude` 命令是否可用。`SIGTERM`（或关闭 stdin）会停掉它和它启动的 Claude Code。
 
 Claude Code 在包的文件夹里运行，从那里找到格式说明；项目文件夹在包外时会加上 `--add-dir`，从别处打开的项目也会。项目文件夹在 git 仓库里时可以提交，不在时会说明原因。
 
 ## 3. 转发请求
 
-把 `<前缀>/*` 转发到 `http://127.0.0.1:<端口><前缀>/*`，路径、查询串和请求体原样不动，响应不要缓冲：`<前缀>/api/projects/<p>/events` 是 SSE 流，`<前缀>/api/projects/<p>/fast-edit` 是流式文本。
+把 `<前缀>/*` 转发到 `http://127.0.0.1:<端口><前缀>/*`，路径、查询串和请求体原样不动，响应不要缓冲：`<前缀>/api/projects/<p>/events` 是 SSE 流。
 
 服务端自己没有登录。宿主有登录的话，在转发层检查。画板跑在不透明源的沙箱 iframe 里，它们的请求不带 cookie：`GET <前缀>/sandbox/*`（开源的运行时）和 `GET <前缀>/api/projects/<p>/raw/*`（项目的图片和字体）要免检放行，否则画布画不出来。
 

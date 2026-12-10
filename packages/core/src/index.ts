@@ -8,7 +8,6 @@ export * from './canvas';
 export * from './canvasCheck';
 export * from './deckCheck';
 export * from './layoutProbe';
-export * from './prompt';
 export * from './protocol';
 export * from './apiTypes';
 export * from './rebase';

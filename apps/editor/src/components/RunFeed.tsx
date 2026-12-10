@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { elapsed, type AgentStep, type TurnEntry } from '@dc/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { openPane, useStore } from '../store';
+import { useStore } from '../store';
 import { undo, undoDelegate } from '../editEngine';
 import { ChatMarkdown } from './ChatMarkdown';
 import { RunFiles } from './RunFiles';
-import type { DelegateState, FastState } from '../store/agent';
+import type { DelegateState, JqState } from '../store/agent';
 import {
   Chevron,
   Close,
@@ -26,10 +26,10 @@ import {
 
 /**
  * The feed above the prompt: the request just sent, what is happening to it
- * right now, and what came of it. One component for every kind and both
- * agents (the fast model and Claude Code), so the same questions get the
- * same answers everywhere: what did I ask, is it still working and on what,
- * what changed, and how do I take it back. See .design/agent-feedback.md.
+ * right now, and what came of it. One component for every kind, for Claude Code
+ * and for jQuery typed by hand, so the same questions get the same answers
+ * everywhere: what did I ask, is it still working and on what, what changed,
+ * and how do I take it back. See .design/agent-feedback.md.
  */
 /** "12s", "1m 05s" in the language showing. */
 export function elapsedLabel(t: TFunction, ms: number): string {
@@ -40,7 +40,7 @@ export function elapsedLabel(t: TFunction, ms: number): string {
 export function RunFeed({ onReuse, onOpen }: { onReuse?: (prompt: string) => void; onOpen?: (file: string) => void }) {
   const lastRun = useStore((s) => s.lastRun);
   const hidden = useStore((s) => s.runHidden);
-  const fast = useStore((s) => s.fast);
+  const jq = useStore((s) => s.jq);
   const delegate = useStore((s) => {
     const r = s.lastRun;
     return r?.kind === 'delegate' ? s.delegates.find((d) => d.id === r.id) : undefined;
@@ -54,7 +54,7 @@ export function RunFeed({ onReuse, onOpen }: { onReuse?: (prompt: string) => voi
 
   if (hidden || !lastRun) return null;
   if (lastRun.kind === 'delegate' && delegate) return <DelegateRun key={delegate.id} d={delegate} onReuse={onReuse} onOpen={onOpen} />;
-  if (lastRun.kind === 'fast' && fast.status !== 'idle' && fast.status !== 'delegated') return <FastRun f={fast} onReuse={onReuse} />;
+  if (lastRun.kind === 'jq' && jq.status !== 'idle') return <JqRun f={jq} />;
   return null;
 }
 
@@ -182,7 +182,6 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
   return (
     <section className={`runfeed ${running ? 'running' : d.state}`} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
       <Ask text={d.prompt} />
-      {d.via === 'fast' && <div className="run-via">{t('prompt.run.viaFast')}</div>}
       <header className="run-head">
         <span className="run-state">{running ? <Spinner size={16} /> : d.state === 'done' ? <Done /> : <Failed />}</span>
         <b>{title}</b>
@@ -245,7 +244,7 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
   );
 }
 
-function FastRun({ f, onReuse }: { f: FastState; onReuse?: (p: string) => void }) {
+function JqRun({ f }: { f: JqState }) {
   const { t } = useTranslation();
   const running = f.status === 'running';
   const now = useNow(running);
@@ -254,28 +253,19 @@ function FastRun({ f, onReuse }: { f: FastState; onReuse?: (p: string) => void }
   const onScroll = useFollow(list, f.lines.length);
   const canUndo = useStore((s) => f.status === 'done' && !!f.changed && s.undo.at(-1)?.file === f.file);
   const took = f.startedAt ? elapsedLabel(t, (f.endedAt ?? now) - f.startedAt) : '';
-  const jq = f.mode === 'jquery';
-  // after a retry only the last attempt's statements were kept
-  const lastTry = f.lines.slice(f.lines.findLastIndex((l) => l.divider) + 1);
-  const statements = lastTry.filter((l) => l.ok);
+  const statements = f.lines.filter((l) => l.ok);
   const title = running
-    ? jq
-      ? t('prompt.run.jqRunning')
-      : statements.length
-        ? t('prompt.run.fastEditing')
-        : t('prompt.run.fastReading')
+    ? t('prompt.run.jqRunning')
     : f.status === 'done'
       ? f.changed
         ? t('prompt.run.saved')
         : t('prompt.run.noChange')
-      : jq
-        ? t('prompt.run.jqFailed')
-        : t('prompt.run.fastFailed');
+      : t('prompt.run.jqFailed');
   const showLines = running || open || f.status === 'error';
 
   return (
-    <section className={`runfeed fast ${running ? 'running' : f.status}`} aria-label={jq ? t('prompt.run.jqProgress') : t('prompt.run.fastProgress')} aria-live="polite">
-      {f.prompt && <Ask text={f.prompt} code={jq} />}
+    <section className={`runfeed jq ${running ? 'running' : f.status}`} aria-label={t('prompt.run.jqProgress')} aria-live="polite">
+      {f.prompt && <Ask text={f.prompt} code />}
       <header className="run-head">
         <span className="run-state">{running ? <Spinner size={16} /> : f.status === 'done' ? <Done /> : <Failed />}</span>
         <b>{title}</b>
@@ -293,11 +283,6 @@ function FastRun({ f, onReuse }: { f: FastState; onReuse?: (p: string) => void }
                   <Undo size={14} /> {t('common.undo')}
                 </button>
               )}
-              {f.status === 'error' && !jq && f.prompt && onReuse && (
-                <button className="btn outline sm" onClick={() => onReuse(f.prompt!)} title={t('prompt.run.reuseHint')}>
-                  <Reuse /> {t('prompt.run.reuse')}
-                </button>
-              )}
               <button className="ib sm" aria-label={t('prompt.run.collapse')} onClick={close}>
                 <Close />
               </button>
@@ -307,43 +292,20 @@ function FastRun({ f, onReuse }: { f: FastState; onReuse?: (p: string) => void }
       </header>
       {showLines && f.lines.length > 0 && (
         <ol className="run-steps code" ref={list} onScroll={onScroll}>
-          {f.lines.map((l, i) =>
-            l.divider ? (
-              <li key={i} className="run-divider">
+          {f.lines.map((l, i) => (
+            <li key={i} className={`run-step${l.ok ? '' : ' bad'}`}>
+              <i>{l.ok ? '✓' : '✕'}</i>
+              <span>
                 {l.code}
-              </li>
-            ) : (
-              <li key={i} className={`run-step${l.ok ? '' : ' bad'}`}>
-                <i>{l.ok ? '✓' : '✕'}</i>
-                <span>
-                  {l.code}
-                  {l.error ? `\n${l.error}` : ''}
-                </span>
-              </li>
-            ),
-          )}
+                {l.error ? `\n${l.error}` : ''}
+              </span>
+            </li>
+          ))}
         </ol>
-      )}
-      {open && !running && !jq && statements.length > 0 && (
-        <button className="run-link" onClick={() => editAsJQuery(f.file, statements.map((l) => l.code).join('\n'))} title={t('prompt.run.editInJqHint')}>
-          {t('prompt.run.editInJq')}
-        </button>
       )}
       {f.note && <p className={`run-result${f.status === 'error' ? ' bad' : ''}`}>{f.note}</p>}
     </section>
   );
-}
-
-/** Hand the fast model's statements to the Code tab's jQuery box, with the file they ran on selected. */
-function editAsJQuery(file: string | undefined, code: string) {
-  const s = useStore.getState();
-  const onFile = s.selection && 'file' in s.selection && s.selection.file === file;
-  openPane('inspector');
-  useStore.setState({
-    jqDraft: code,
-    panelTab: 'code',
-    ...(file && !onFile ? { selection: { kind: 'board', file } as const } : {}),
-  });
 }
 
 /** Grow a one-line textarea with what is typed, up to its CSS max-height (`again` measures it anew). */

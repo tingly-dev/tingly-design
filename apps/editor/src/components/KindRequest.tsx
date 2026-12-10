@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { interjectDelegate } from '../fastedit';
+import { interjectDelegate } from '../claude';
 import { useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { ContextChip } from './AgentBar';
@@ -29,16 +29,12 @@ export function useKindRequest() {
 }
 
 /** The options row of a request bar: what this kind points at, the references, and ImageGen for Claude Code. */
-export function KindRequestOptions({ target }: { target: 'claude' | 'ai' }) {
+export function KindRequestOptions() {
   return (
     <>
-      <ContextChip target={target} />
-      {target === 'claude' && (
-        <>
-          <ReferencesChip />
-          <ImageToggle />
-        </>
-      )}
+      <ContextChip />
+      <ReferencesChip />
+      <ImageToggle />
     </>
   );
 }

@@ -7,8 +7,8 @@ import { revealInEditor } from './docEditing';
 import { hasLanding, placeLanding } from '../../pointers';
 
 /**
- * A doc tab's state and saving, and the loading of text someone else wrote. The save timer, the
- * "what was last loaded or saved" mark and the actor of the next save live together; `loadTab`
+ * A doc tab's state and saving, and the loading of text someone else wrote. The save timer and the
+ * "what was last loaded or saved" mark live together; `loadTab`
  * brings in a new source and keeps the cursor's place. `DocEditor.tsx` keeps the effects and their
  * order, so when a save and a reload happen relative to each other is unchanged.
  */
@@ -17,27 +17,22 @@ export interface DocSave {
   /** the Markdown the editor's content was loaded from or last saved as */
   synced: MutableRefObject<string | null>;
   timer: MutableRefObject<number>;
-  nextActor: MutableRefObject<'human' | 'fast-edit'>;
   flush: (e: Editor | null) => void;
 }
 
 export function useDocSave(tab: string, file: string): DocSave {
   const synced = useRef<string | null>(null);
   const timer = useRef(0);
-  const nextActor = useRef<'human' | 'fast-edit'>('human');
   const flush = useCallback(
     (e: Editor | null) => {
       clearTimeout(timer.current);
       timer.current = 0;
       if (!e || e.isDestroyed) return;
-      const md = e.getMarkdown();
-      const actor = nextActor.current;
-      nextActor.current = 'human';
-      synced.current = saveTab(tab, md, actor, actor === 'fast-edit' ? `${file}: rewritten by the writing model` : undefined);
+      synced.current = saveTab(tab, e.getMarkdown());
     },
-    [tab, file],
+    [tab],
   );
-  return { synced, timer, nextActor, flush };
+  return { synced, timer, flush };
 }
 
 /** Load `source` into the editor, keeping the cursor's place when it has focus and landing a pointer where someone else changed it. */

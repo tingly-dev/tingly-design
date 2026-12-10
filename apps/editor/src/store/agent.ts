@@ -1,23 +1,20 @@
-// The request bar and the conversation: the fast model's run, Claude Code's runs, the stored turns and where the prompt lives.
+// The request bar and the conversation: jQuery typed by hand, Claude Code's runs, the stored turns and where the prompt lives.
 // Pure: it holds the types, the initial values and the patches; `store.ts` composes them into the one `useStore`.
 import type { ConfigChange, Conversation, Turn, TurnEntry } from '@dc/core';
 import type { ServerEvent } from '../api';
 import { readPref } from '../local';
 
-export interface FastLine {
+export interface JqLine {
   code: string;
   ok: boolean;
   error?: string;
-  /** a marker between attempts, not a statement */
-  divider?: boolean;
 }
 
-export interface FastState {
-  status: 'idle' | 'running' | 'done' | 'error' | 'delegated';
-  mode: 'ai' | 'jquery';
+export interface JqState {
+  status: 'idle' | 'running' | 'done' | 'error';
   file?: string;
   prompt?: string;
-  lines: FastLine[];
+  lines: JqLine[];
   note?: string;
   startedAt?: number;
   endedAt?: number;
@@ -38,8 +35,6 @@ export interface DelegateState {
   result?: string;
   /** the answer being written now (a partial stream), full text so far */
   stream?: string;
-  /** set when the fast model handed the request over */
-  via?: 'fast';
   /** where the request came from (the editor, unless the command line or an agent over MCP sent it) */
   source?: 'editor' | 'cli' | 'mcp';
   /** Claude Code's session id, once it reports one: the next request can continue it */
@@ -54,11 +49,11 @@ export interface DelegateState {
   undone?: boolean;
 }
 
-/** Which run the prompt bar's feed shows: the fast model's, or a Claude Code run by id. */
-export type LastRun = { kind: 'fast' } | { kind: 'delegate'; id: string } | null;
+/** Which run the prompt bar's feed shows: jQuery typed by hand, or a Claude Code run by id. */
+export type LastRun = { kind: 'jq' } | { kind: 'delegate'; id: string } | null;
 
 export interface AgentState {
-  fast: FastState;
+  jq: JqState;
   delegates: DelegateState[];
   /** the run the feed above the prompt shows, and whether the person closed it */
   lastRun: LastRun;
@@ -71,7 +66,7 @@ export interface AgentState {
   draft: string;
   /** the list of earlier requests open above the bar */
   historyOpen: boolean;
-  /** the project's stored conversation, oldest first: runs that ended, from the server and from this session (the live ones are read from `delegates` and `fast`) */
+  /** the project's stored conversation, oldest first: runs that ended, from the server and from this session (the live ones are read from `delegates`) */
   turns: Turn[];
   /** the conversation pane's button wears this while the person is on another pane: a result arrived, or a run failed */
   chatNote: 'new' | 'failed' | null;
@@ -86,7 +81,7 @@ export interface AgentState {
 }
 
 export const agentInitial = (): AgentState => ({
-  fast: { status: 'idle', mode: 'ai', lines: [] },
+  jq: { status: 'idle', lines: [] },
   delegates: [],
   conversation: null,
   lastRun: null,
@@ -127,7 +122,7 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
   const d: DelegateState =
     i >= 0
       ? { ...list[i] }
-      : { id: e.id, prompt: e.text ?? '', state: 'start', log: [], startedAt: e.at ?? now, files: [], before: {}, after: {}, ...(s.fast.status === 'delegated' && s.lastRun?.kind === 'fast' ? { via: 'fast' as const } : {}) };
+      : { id: e.id, prompt: e.text ?? '', state: 'start', log: [], startedAt: e.at ?? now, files: [], before: {}, after: {} };
   if (i >= 0) list[i] = d;
   else list.push(d);
   if (e.state === 'start') {

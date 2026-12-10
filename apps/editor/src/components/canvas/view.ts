@@ -167,21 +167,6 @@ export function zoomToSelection(): void {
   } else fitAll();
 }
 
-export function visibleBoards(): string[] {
-  const s = useStore.getState();
-  const c = canvasOf(s);
-  const view = currentView();
-  const { viewport } = s;
-  const x0 = -view.x / view.zoom;
-  const y0 = -view.y / view.zoom;
-  const x1 = x0 + viewport.w / view.zoom;
-  const y1 = y0 + viewport.h / view.zoom;
-  return c.order.filter((f) => {
-    const b = c.boards[f];
-    return b && onPage(c, b.page, s.page) && b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0;
-  });
-}
-
 /** Screen point → canvas point. */
 export function toCanvas(sx: number, sy: number): { x: number; y: number } {
   const view = currentView();

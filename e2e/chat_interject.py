@@ -59,7 +59,6 @@ async def main():
             await pg.wait_for_selector('.board')
             bar = pg.locator('.prompt')
             box = bar.locator('textarea')
-            await pg.get_by_role('button', name='Claude Code', exact=True).click()
 
             async def start(text):
                 await box.fill(text)

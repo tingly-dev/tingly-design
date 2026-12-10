@@ -1,10 +1,9 @@
 /**
- * Which model answers what. Three jobs use a model, and each is its own card in one dialog:
+ * Which model answers what. Two jobs use a model, and each is its own card in one dialog:
  *
- *  - Claude Code, which the server starts for bigger work (`claude -p`): through its own sign-in on this
+ *  - Claude Code, which the server starts for work on a project (`claude -p`): through its own sign-in on this
  *    machine (`local`), through Tingly Box's `claude_code` routing (`box`), or through any address (`custom`);
- *  - ImageGen, an OpenAI-style `/images/generations` and `/images/edits` address that Claude Code may call;
- *  - fast AI, the in-page model that rewrites a passage (the Anthropic SDK in the server).
+ *  - ImageGen, an OpenAI-style `/images/generations` and `/images/edits` address that Claude Code may call.
  *
  * Every card carries its own connection (address, key, model): nothing is shared between them, so a change in
  * one cannot move another. Tingly Box is the suggested choice in each, and one token can be handed from a card
@@ -25,7 +24,6 @@ const CLAUDE_CODE_PATH = '/tingly/claude_code';
 export const TINGLY_BOX_CLAUDE_MODEL = 'cc';
 /** The model name Tingly Box routes by its rules; the person picks the real upstream model there. */
 export const TINGLY_BOX_MODEL = 'tingly';
-export const ANTHROPIC_FAST_MODEL = 'claude-haiku-5-5';
 /** Tingly Box's OpenAI-compatible image gateway (`…/images/generations`, `…/images/edits`). */
 export const TINGLY_BOX_IMAGEGEN = `${TINGLY_BOX_URL}/tingly/imagegen/v1`;
 /** The image model when nothing else says: OpenAI's, for an address that is not Tingly Box. */
@@ -34,13 +32,10 @@ export const OPENAI_IMAGE_MODEL = 'gpt-image-1';
 export type AiSource = 'env' | 'saved' | 'default';
 export type AiPreset = 'tingly-box' | 'anthropic' | 'custom';
 export type ClaudeMode = 'local' | 'box' | 'custom';
-export type AiCard = 'fast' | 'claude' | 'image';
+export type AiCard = 'claude' | 'image';
 
 /** What the person saved. Empty fields fall back to the default. */
 export interface AiSaved {
-  fastBaseUrl?: string;
-  fastKey?: string;
-  fastModel?: string;
   /** how Claude Code runs; left out until chosen: the host's key makes it `custom`, else `local` */
   claudeMode?: ClaudeMode;
   /** where the `claude` command is, when it cannot be found by itself (a path, or a name on the PATH); every tab runs it */
@@ -62,10 +57,10 @@ export interface AiSaved {
 }
 
 /** The saved fields that hold a secret: the server keeps them when a save does not carry a new one. */
-export const KEY_FIELDS = ['fastKey', 'claudeBoxKey', 'claudeKey', 'imageKey'] as const;
+export const KEY_FIELDS = ['claudeBoxKey', 'claudeKey', 'imageKey'] as const;
 /** Where each card keeps a Tingly Box token: the one a card can hand to another. */
-export const BOX_KEY_FIELD: Record<AiCard, 'fastKey' | 'claudeBoxKey' | 'imageKey'> = { fast: 'fastKey', claude: 'claudeBoxKey', image: 'imageKey' };
-/** `{claude: 'fast'}`: save the fast card's token as Claude Code's Box token too. */
+export const BOX_KEY_FIELD: Record<AiCard, 'claudeBoxKey' | 'imageKey'> = { claude: 'claudeBoxKey', image: 'imageKey' };
+/** `{claude: 'image'}`: save the image card's token as Claude Code's Box token too. */
 export type KeyFrom = Partial<Record<AiCard, AiCard>>;
 
 /** What the process environment gives (a host's gateway, say). */
@@ -76,7 +71,6 @@ export interface AiEnv {
   claudeBaseUrl?: string;
   /** its key (`DC_CLAUDE_API_KEY` or `DC_CLAUDE_AUTH_TOKEN`) */
   claudeKey?: string;
-  fastModel?: string;
   claudeModel?: string;
   /** the `claude` command (a path, or a name on the PATH) */
   claudeCommand?: string;
@@ -94,14 +88,6 @@ export interface AiField<T> {
 export type AiKey = { set: boolean; source: AiSource | 'none' };
 
 export interface AiResolved {
-  fast: {
-    preset: AiPreset;
-    baseUrl: AiField<string>;
-    /** whether a key is set; the key itself never leaves the server */
-    key: AiKey;
-    model: AiField<string>;
-    ready: boolean;
-  };
   claude: {
     mode: AiField<ClaudeMode>;
     box: { key: AiKey; model: AiField<string>; profile: AiField<string>; root: AiField<string> };
@@ -191,22 +177,8 @@ export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
   const pick = (e: string, s: string, d: string): AiField<string> =>
     e ? { value: e, source: 'env' } : s ? { value: s, source: 'saved' } : { value: d, source: 'default' };
   const keyOf = (e: string, s: string): AiKey => (e ? { set: true, source: 'env' } : s ? { set: true, source: 'saved' } : { set: false, source: 'none' });
-  const envKey = clean(env.key);
-
-  // fast AI
-  const fastUrl = pick(cleanUrl(env.baseUrl), cleanUrl(saved.fastBaseUrl), '');
-  const fastPreset = presetOf(fastUrl.value);
-  const fastKey = keyOf(envKey, clean(saved.fastKey));
-  const fast: AiResolved['fast'] = {
-    preset: fastPreset,
-    baseUrl: fastUrl,
-    key: fastKey,
-    model: pick(clean(env.fastModel), clean(saved.fastModel), fastPreset === 'tingly-box' ? TINGLY_BOX_MODEL : ANTHROPIC_FAST_MODEL),
-    ready: fastKey.set,
-  };
-
   // Claude Code. An explicit choice saved in the dialog wins over the host's environment; with nothing saved, a
-  // host gateway that is Tingly Box means Box's Claude Code routing, not the fast AI gateway it also serves.
+  // host gateway that is Tingly Box means Box's Claude Code routing.
   const envUrl = cleanUrl(env.baseUrl);
   const envClaudeUrl = cleanUrl(env.claudeBaseUrl);
   const envModel = clean(env.claudeModel);
@@ -280,7 +252,7 @@ export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
       ? { value: false, source: 'saved' }
       : { value: true, source: 'default' };
   const image: AiImage = { preset: imgUrl.value ? (imgBox ? 'tingly-box' : 'custom') : null, baseUrl: imgUrl, model: imgModel, key: imgKey, ready, enabled, active: ready && enabled.value };
-  return { fast, claude, image };
+  return { claude, image };
 }
 
 function presetOfImage(url: string): AiPreset {
@@ -296,23 +268,19 @@ function sameOrigin(a: string, b: string): boolean {
   }
 }
 
-/** Fast AI works once there is a key; Tingly Box and Anthropic both need one. */
-export const fastReady = (r: AiResolved): boolean => r.fast.ready;
-
 /** Keep only the fields the settings dialog may write, trimmed. */
 export function sanitizeSaved(input: unknown): AiSaved {
   const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const out: AiSaved = {};
-  const text = (k: 'fastKey' | 'fastModel' | 'claudeBoxKey' | 'claudeBoxModel' | 'claudeKey' | 'claudeModel' | 'imageKey' | 'imageModel') => {
+  const text = (k: 'claudeBoxKey' | 'claudeBoxModel' | 'claudeKey' | 'claudeModel' | 'imageKey' | 'imageModel') => {
     if (clean(o[k])) out[k] = clean(o[k]);
   };
-  const url = (k: 'fastBaseUrl' | 'claudeBaseUrl' | 'imageBaseUrl') => {
+  const url = (k: 'claudeBaseUrl' | 'imageBaseUrl') => {
     if (cleanUrl(o[k])) out[k] = cleanUrl(o[k]);
   };
-  url('fastBaseUrl');
   url('claudeBaseUrl');
   url('imageBaseUrl');
-  for (const k of ['fastKey', 'fastModel', 'claudeBoxKey', 'claudeBoxModel', 'claudeKey', 'claudeModel', 'imageKey', 'imageModel'] as const) text(k);
+  for (const k of ['claudeBoxKey', 'claudeBoxModel', 'claudeKey', 'claudeModel', 'imageKey', 'imageModel'] as const) text(k);
   if (clean(o.claudeProfile) && validProfile(clean(o.claudeProfile))) out.claudeProfile = clean(o.claudeProfile);
   if (clean(o.claudeCommand) && !/[\r\n]/.test(clean(o.claudeCommand))) out.claudeCommand = clean(o.claudeCommand);
   if (o.imageEnabled === false) out.imageEnabled = false;
@@ -332,8 +300,6 @@ export function migrateSaved(input: unknown): AiSaved {
   const base = cleanUrl(o.baseUrl);
   const key = clean(o.apiKey);
   const onBox = presetOf(base) === 'tingly-box';
-  if (base) out.fastBaseUrl = base;
-  if (key) out.fastKey = key;
   // `claudeModel` meant the model of whichever route was used; it now belongs to the tab that used it
   const model = clean(o.claudeModel);
   delete out.claudeModel;

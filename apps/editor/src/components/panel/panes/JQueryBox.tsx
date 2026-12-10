@@ -1,18 +1,16 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { useStore } from '../../../store';
-import { runJQuery } from '../../../fastedit';
+import { runJQuery } from '../../../jquery';
 
 /**
- * jQuery typed by hand: the same execution and write-back path the fast
- * model uses, without a model. An advanced tool, so it lives in the Code
- * tab next to the source rather than as a third choice in the prompt bar
- * (.design/agent-feedback.md §7). The draft is shared with the run feed's
- * "在 jQuery 里改", which drops the fast model's statements here.
+ * jQuery typed by hand, through the same execution and write-back path as any
+ * other edit. An advanced tool, so it lives in the Code tab next to the source
+ * (.design/agent-feedback.md §7).
  */
 export function JQueryBox({ file, handle }: { file: string; handle?: string }) {
   const { t } = useTranslation();
   const draft = useStore((s) => s.jqDraft);
-  const running = useStore((s) => s.fast.status === 'running');
+  const running = useStore((s) => s.jq.status === 'running');
   const run = () => {
     if (!draft.trim() || running) return;
     void runJQuery(file, draft);

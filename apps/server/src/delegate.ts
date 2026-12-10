@@ -168,8 +168,6 @@ export interface DelegateRequest {
   fresh?: boolean;
   /** where the request came from, for the project's conversation (default: the editor) */
   source?: 'editor' | 'cli' | 'mcp';
-  /** the fast model handed this request over */
-  via?: 'fast';
 }
 
 const conversationFile = (project: string) => join(projectDir(project), '.claude-session.json');
@@ -332,7 +330,6 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     source: req.source === 'cli' || req.source === 'mcp' ? req.source : 'editor',
     state: 'running',
     ...(resume ? { continued: true } : { continued: false }),
-    ...(req.via === 'fast' ? { via: 'fast' as const } : {}),
     startedAt: started,
     steps: [],
     files: [],

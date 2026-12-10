@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { DOC_REACTIONS, tabFile, type DocComment, type DocThread } from '@dc/core';
 import { AddReaction } from '../icons';
 import { fmtShortDateTime } from '../../format';
-import { delegateToClaude } from '../../fastedit';
+import { delegateToClaude } from '../../claude';
 import { addThread, author, dateLocale, deleteThread, ME, react, reactor, reply, setResolved, threadsOf, useComments, useCurrentTab, useDocs } from './docs';
 import { useTranslation } from 'react-i18next';
 

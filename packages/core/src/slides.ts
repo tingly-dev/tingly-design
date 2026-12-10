@@ -13,7 +13,7 @@ import { isSafeLinkUrl } from './prototype';
  * stays the truth and is edited in place, so the subset is a lint instead:
  * `error` is something the original would refuse, `warning` something it
  * would change on the way in, `note` a layout hint. The editor shows them and
- * the fast editor gets them back as feedback.
+ * the editor gets them back as feedback.
  */
 
 export type IssueLevel = 'error' | 'warning' | 'note';
@@ -327,7 +327,7 @@ function checkStyle(el: DcElement, add: (el: DcElement, level: IssueLevel, messa
   }
 }
 
-/** One-line summaries of a slide's issues, for the fast editor's feedback. */
+/** One-line summaries of a slide's issues, for the editor's feedback. */
 export function issueText(issues: SlideIssue[], handle: (tid: number) => string): string {
   return issues
     .filter((i) => i.level !== 'note')

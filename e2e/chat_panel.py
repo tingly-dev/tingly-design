@@ -84,7 +84,6 @@ async def main():
             check('the prompt starts as the bar at the bottom of the stage', await pg.locator('.prompt:not(.chat-composer)').count() == 1 and await pane.count() == 0)
             check('the conversation button is one of the top bar panes', await pg.locator('[data-pane=chat]').count() == 1)
             bar = pg.locator('.prompt')
-            await pg.get_by_role('button', name='Claude Code', exact=True).click()
             await bar.locator('textarea').fill('把标题改短')
             await bar.locator('textarea').press('Enter')
             await expect(pg.locator('.runfeed')).to_contain_text('Claude Code 完成', timeout=15000)
@@ -129,7 +128,6 @@ async def main():
             check('the history button is not in the pane', await pg.get_by_role('button', name='之前的请求').count() == 0)
 
             # a run in the pane: what it is doing, the stop button, then the answer, files and undo
-            await pg.get_by_role('button', name='Claude Code', exact=True).click()
             await send('SLOW 再改一下')
             await box.press('Enter')
             await expect(pg.locator('.turn')).to_have_count(2)
@@ -247,7 +245,6 @@ async def main():
                     check(f'{kind}: the work sits between the kind\'s list and the right pane', await pg.locator(work).evaluate('e => e.getBoundingClientRect().left') >= await panel_w() - 1)
                 if kind == 'motion':
                     check('motion: no empty slot under the timeline while the pane is open', await pg.locator('.mprompt').count() == 0 or not await pg.locator('.mprompt').is_visible())
-                if await pg.locator('.chat-composer .seg').count(): await pg.locator('.chat-composer .seg').get_by_role('button', name='Claude Code', exact=True).click()
                 await box.fill('把标题改短'); await box.press('Enter')
                 await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=25000)
                 check(f'{kind}: the run is in the pane\'s record', '把标题改短' in await pg.locator('.turn').last.inner_text())

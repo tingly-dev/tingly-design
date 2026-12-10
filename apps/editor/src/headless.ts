@@ -4,8 +4,7 @@
  * PDF made from a terminal is the one the button makes (.design/cli.md §4). Each kind's `FileMenu`
  * offers its export list and, where the list depends on what is showing, a way to show one board,
  * slide, tab or view. While an item runs, files handed to the person and error toasts are caught
- * here instead of reaching the screen. The request bar offers its fast AI the same way, for
- * `tingly-design prompt --fast` (.design/cli.md §4).
+ * here instead of reaching the screen.
  */
 
 import { beginCatch, endCatch, type HeadlessFile } from './headlessSink';
@@ -28,8 +27,6 @@ export type Pick = (what: string) => boolean | Promise<boolean>;
 
 let offered: { items: Items; pick?: Pick } | null = null;
 let waiting: (() => void)[] = [];
-/** The request bar's fast AI, where the kind has one: the file a request goes to when none is named. */
-let prompting: { file: () => string | undefined } | null = null;
 
 /** Called by `FileMenu` on every render: the list as it is now. */
 export function offerExports(items: Items, pick?: Pick): () => void {
@@ -49,15 +46,6 @@ export function offeredExportItems(): HeadlessItem[] {
   } catch {
     return [];
   }
-}
-
-/** Called by `PromptBar`: fast AI can take a request here, about `file()` unless the caller names one. */
-export function offerPrompt(file: () => string | undefined): () => void {  const mine = { file };
-  prompting = mine;
-  for (const fn of waiting.splice(0)) fn();
-  return () => {
-    if (prompting === mine) prompting = null;
-  };
 }
 
 const settle = () => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 50))));
@@ -108,25 +96,6 @@ const api = {
       endCatch();
     }
     return { files: await Promise.all(mine.files), errors: mine.errors };
-  },
-  /**
-   * A request to fast AI, as typed in the request bar: the model's edits are applied and saved
-   * like a person's. `delegated` when the model handed it to Claude Code (the run goes on in the
-   * server). `no-fast` when this kind's bar has no fast AI, `no-file:<f>` when there is no such file.
-   */
-  async fast(prompt: string, file?: string): Promise<{ status: string; file?: string; note?: string; changed: boolean; lines: { code: string; ok: boolean; error?: string }[] }> {
-    if (!(await until(() => !!prompting))) return { status: 'error', note: 'no-fast', changed: false, lines: [] };
-    await settle();
-    const { display, useStore } = await import('./store');
-    const { isSaving } = await import('./editEngine');
-    const { runFastEdit } = await import('./fastedit');
-    const target = file || prompting!.file();
-    if (!target || display(useStore.getState(), target) === undefined) return { status: 'error', note: `no-file:${target ?? ''}`, changed: false, lines: [] };
-    await runFastEdit(target, null, prompt);
-    const fast = useStore.getState().fast;
-    // the edit is the file once it is saved, not once it is on the screen
-    if (fast.changed) await until(() => !isSaving(useStore.getState()), 30_000);
-    return { status: fast.status, file: target, note: fast.note, changed: !!fast.changed, lines: fast.lines.filter((l) => !l.divider).map(({ code, ok, error }) => ({ code, ok, ...(error ? { error } : {}) })) };
   },
 };
 

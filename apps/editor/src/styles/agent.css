@@ -651,8 +651,8 @@
 }
 
 
-.runfeed.fast {
-  --run-ink: var(--actor-fast-edit);
+.runfeed.jq {
+  --run-ink: var(--actor-jquery);
 }
 
 
@@ -845,7 +845,7 @@
 
 
 .run-steps.code li i {
-  color: var(--actor-fast-edit);
+  color: var(--actor-jquery);
   padding-top: 0;
 }
 

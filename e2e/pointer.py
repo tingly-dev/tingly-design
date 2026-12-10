@@ -1,8 +1,7 @@
 """Live edit pointers: whoever changes a page, a pointer in their colour marks the element or block they changed, then fades.
 Writes straight into the files the way Claude Code or a terminal does (an `external` pointer), saves as another editor window would
-(`x-dc-client`, a "Someone else" pointer), lets the fast AI answer through the mock model (a "Fast AI" pointer, and none for the
-window's own save), and announces two participants through `POST /api/projects/:p/pointer` (two pointers at once, each its own
-colour and name, one taken away). Covers canvas, slides, motion and docs; checks the pointer never takes a click and is gone a few
+(`x-dc-client`, a "Someone else" pointer) and announces two participants through
+`POST /api/projects/:p/pointer` (two pointers at once, each its own colour and name, one taken away). Covers canvas, slides, motion and docs; checks the pointer never takes a click and is gone a few
 seconds after its participant stops. Run with `pnpm dev` up: python3 e2e/pointer.py (or pnpm e2e pointer). Leaves the samples as committed."""
 import asyncio, json, os, subprocess, time, urllib.request
 from playwright.async_api import async_playwright
@@ -175,32 +174,6 @@ async def main():
             _, o = await find_pointer(pg, 'client:otherwin', 'Translated twice')
             check('another window\'s save shows a pointer in this one', o is not None)
             if o: check('another window\'s pointer frames what it changed and is called someone else', o['holds'] and o['label'] == 'Someone else', o)
-        finally:
-            restore(project)
-            await pg.close()
-
-        # the fast AI: its reply is marked where it landed; the window's own save puts no "someone else" pointer on it
-        pg = await b.new_page(viewport={'width': 1440, 'height': 900})
-        pg.on('pageerror', lambda e: errs.append(str(e)))
-        try:
-            await pg.goto(f'{BASE}/?p={project}&lang=en')
-            await pg.wait_for_timeout(2500)
-            main_board = pg.frame_locator('[data-board="Main.dc.html"] iframe')
-            await main_board.locator('h1').click()
-            await pg.locator('.seg button', has_text='Fast AI').click()
-            await pg.locator('.prompt textarea').fill('make the title purple and add three points under it')
-            await pg.locator('.prompt .send').click()
-            fr, f = await find_pointer(pg, 'fast-edit', None, 15)
-            check('the fast AI\'s reply shows a pointer where it landed', f is not None and f['label'] == 'Fast AI', f)
-            if fr:
-                held = await fr.evaluate("() => { const p = document.querySelector('[data-dc-pointer=\"fast-edit\"]').getBoundingClientRect(); const h = document.querySelector('h1').getBoundingClientRect(); return p.left <= h.left + 1 && p.top <= h.top + 1 && p.right >= h.right - 1 && p.bottom >= h.bottom - 1; }")
-                check('the fast AI\'s pointer holds the title it changed', held)
-            await pg.wait_for_timeout(1500)
-            own = 0
-            for x in pg.frames:
-                try: own += await x.locator('[data-dc-pointer^="client:"]').count()
-                except Exception: pass
-            check('the window\'s own save puts no pointer on its own page', own == 0)
         finally:
             restore(project)
             await pg.close()
