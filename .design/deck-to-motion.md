@@ -1,9 +1,9 @@
 # Deck → motion: turn a finished deck into a new motion piece
 
-Status: **implemented**. The entry is Slides' top bar ("Convert to Motion…"), the conversion is a
-pure core function (`packages/core/src/deckToMotion.ts`), the server writes the result into a new
-project (`apps/server/src/routes/deckMotion.ts`), and a conversion report is kept in the new
-project as `CONVERSION.md`. Reverse conversion (motion → slides) is not part of this.
+Status: **implemented**. The entry is Slides' Import / Export menu ("Convert to Motion…"), the
+conversion is a pure core function (`packages/core/src/deckToMotion.ts`), the server writes the
+result into a new project (`apps/server/src/routes/deckMotion.ts`), and a conversion report is kept
+in the new project as `CONVERSION.md`. Reverse conversion (motion → slides) is not part of this.
 
 ## The problem
 
@@ -28,7 +28,7 @@ Taken by the owner before implementation; they are settled, not proposals.
 | Hidden slides (`hidden` on the section) | **Skipped**, and named in the report. |
 | Speaker notes (`<aside>`) | Carried over unchanged as the scene note. |
 | Formats | **One primary format** at the deck's current size. |
-| Entry | Slides' top bar, **"Convert to Motion…"**, behind a confirm dialog. |
+| Entry | Slides' Import / Export menu, under Export, **"Convert to Motion…"**, behind a confirm dialog. It makes another project rather than a file, so it sits after the deck's export formats and before the project package; the top bar carries no separate convert icon. |
 | Failure | The whole new folder is rolled back; nothing half-made stays. |
 | Report | A toast summary and a Markdown report inside the new project. |
 | Large decks | Must not hang; the measured cost is reported (see below). |

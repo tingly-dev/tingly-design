@@ -23,7 +23,7 @@
 | 类型 | 导出项 | 说明 |
 |---|---|---|
 | 画布 | PDF（这一页的每个画板，每个一页）；PNG、PNG @2x（选中的画板，没选中而这一页只有一个时就是它）；PNG 多张（这一页的每个画板）；源文件（`.dc.html`） | PDF 见 §5.1 |
-| 幻灯片 | PDF；PowerPoint（.pptx）；PNG（这一页）；PNG 多张（每一页）；HTML；Markdown；演讲者备注 | PPTX 为整份可见 deck，能原生则原生，其余逐元素图片化，见 §3.2；Markdown 见 §3.1 |
+| 幻灯片 | PDF；PowerPoint（.pptx）；PNG（这一页）；PNG 多张（每一页）；HTML；Markdown；演讲者备注；转换为动效… | PPTX 为整份可见 deck，能原生则原生，其余逐元素图片化，见 §3.2；Markdown 见 §3.1；转换为动效见 [deck-to-motion.md](./deck-to-motion.md) |
 | 设计系统 | PNG（屏幕上的这个视图） | 没有适合分页的内容，不做 PDF |
 | 看板 | PDF（页面现在的样子，按页面的宽度分页）；PNG（页面现在的样子） | PDF 见 §5.2；页面在沙箱框架里，由它自己交出画好的样子 |
 | 文档 | PDF；Word 文档（整篇）；Markdown（当前标签页、整篇）；复制为 Markdown（当前标签页）；微信公众号（整篇、当前标签页，先预览再复制，见 [wechat-export.md](./wechat-export.md)）；HTML；PNG（当前标签页） | PDF 按 A4 排版；整篇和当前标签页各一项，名称分开写（“Markdown”“Markdown（当前标签页）”），不靠悬停说明区分；Markdown 见 [docs-markdown.md](./docs-markdown.md)（有图片时是带图片的 .zip）；Word 见 [docs-docx.md](./docs-docx.md)；“复制为 Markdown”和复制为 PNG 一样是编辑器里的动作，不进命令行 |
@@ -47,6 +47,8 @@
 没解决：图片只带项目内的相对路径（`assets/…`、`uploads/…`），单独发这个 .md 时图片是断的，要和项目文件夹一起给；之后可以考虑“Markdown + 图片 zip”。命令行 `export --as md` 用同一份。
 
 **整个项目。** 每种类型的导出项后面都有同样两项：整个项目（.zip）和仅项目文件（.zip）。它们存的是项目本身而不是成品，由 `FileMenu` 自己加，各类型不用交；见 [project-archive.md](./project-archive.md)。
+
+**转换为另一种类型（幻灯片）。** 整份 deck 变成新的动效项目（[deck-to-motion.md](./deck-to-motion.md)）不是存一个文件，但它是"从这份作品出去"的动作，所以放在导入 / 导出菜单里（导出段最后一项，`rule` 与前面的格式分开），顶栏不再为它单独占一个图标。页级的 Send to… 仍留在页 / 场景 / 画板的菜单里：它作用于选中的那一页，不是整份作品。
 
 **复制为 PNG（画布右键菜单）。** 导出菜单管“存成文件”，贴进别的应用（聊天、文档、设计稿）要的是剪贴板上的图，下载再拖进去多两步。所以画布的右键菜单在“复制”下面有“复制为 PNG”，对选中的元素和整块画板都能用（便签没有，它不在画板的框架里）。图和 PNG @2x 一样是 2 倍，画法也一样：沙箱收到带 `tid` 的 `export` 消息就画那一个元素（没带就画画板根）。写剪贴板时把画图的 promise 直接交给 `ClipboardItem`，这样写入在点击的手势里开始，Safari 才不会拒绝；浏览器不能往剪贴板放图（或权限被拒）时改为下载同一张 PNG，提示里说明改成了下载，而不是安静地什么都没发生。原来的“复制”仍只复制元素的 HTML 源码，用于在画布间粘贴。
 
