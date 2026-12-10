@@ -6,7 +6,7 @@ import { api } from '../../api';
 import { toast, useStore } from '../../store';
 import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '../icons';
 import { chooseProjectArchive, importProjectFile, isProjectImportFile } from '../../projectArchive';
-import { Menu, MenuItem } from '../Menu';
+import { Menu, MenuDivider, MenuItem } from '../Menu';
 import { Appearance, LanguageMenu } from '../Appearance';
 import { ISSUES_URL, REPO_URL } from '../../links';
 import { ImportDialog } from '../ImportDialog';
@@ -408,7 +408,7 @@ export function Launcher() {
                 onSelect={() => (setNewMenu(null), setCreating(k.kind))} />
             </div>
           ))}
-          <div className="msep" role="separator" />
+          <MenuDivider />
           <div data-new="import" className="mwrap">
             <MenuItem label={t('launcher.importTile.name')} icon={
                 <span className="kic t-blue">

@@ -29,7 +29,7 @@ import { TEXT_COLORS, sizeOf } from './canvas/Item';
 import { copyPng, savePng } from './canvas/Board';
 import { copyNotePng, saveNotePng } from './canvas/noteExport';
 import { copyOriginalImage, saveOriginalImage } from '../imageExport';
-import { Menu, MenuItem } from './Menu';
+import { Menu, MenuDivider, MenuItem } from './Menu';
 import { Segmented } from './Segmented';
 import { Close } from './icons';
 import { SERVER } from '../base';
@@ -88,7 +88,7 @@ export function ContextMenu() {
       )}
       <MenuItem label={t('canvas.menu.paste')} keys={`${mod}V`} disabled={!clip || (lk && clip.kind === 'el')} onSelect={run(paste)} />
       <MenuItem label={t('canvas.menu.duplicate')} keys={`${mod}D`} disabled={isRoot} onSelect={run(duplicateSelection)} />
-      <hr />
+      <MenuDivider />
       <MenuItem label={t('canvas.menu.toLast')} keys="]" disabled={isRoot || lk} onSelect={run(() => orderSelection('last'))} />
       <MenuItem label={t('canvas.menu.toFirst')} keys="[" disabled={isRoot || lk} onSelect={run(() => orderSelection('first'))} />
       {sel.kind === 'el' && !isRoot && !lk && moveTargets(sel.file).length > 0 && (
@@ -96,24 +96,24 @@ export function ContextMenu() {
       )}
       {sel.kind === 'el' && (
         <>
-          <hr />
+          <MenuDivider />
           <MenuItem label={t('canvas.menu.group')} keys={`${mod}G`} disabled={isRoot || lk} onSelect={run(() => wrapSelection('group'))} />
           <MenuItem label={t('canvas.menu.ungroup')} keys={`⇧${mod}G`} disabled={isRoot || lk || !hasKids} onSelect={run(ungroupSelection)} />
           <MenuItem label={t('canvas.menu.flipH')} keys="⇧H" disabled={lk} onSelect={run(() => flipSelection('x'))} />
           <MenuItem label={t('canvas.menu.flipV')} keys="⇧V" disabled={lk} onSelect={run(() => flipSelection('y'))} />
-          <hr />
+          <MenuDivider />
           <MenuItem label={t('canvas.menu.wrapFlex')} keys="⇧A" disabled={isRoot || lk} onSelect={run(() => wrapSelection('flex'))} />
           <MenuItem label={t('canvas.menu.wrapGrid')} disabled={isRoot || lk} onSelect={run(() => wrapSelection('grid'))} />
         </>
       )}
       {sel.kind === 'note' && (
         <>
-          <hr />
+          <MenuDivider />
           <MenuItem label={t('canvas.menu.flipH')} keys="⇧H" disabled={lk} onSelect={run(() => flipSelection('x'))} />
           <MenuItem label={t('canvas.menu.flipV')} keys="⇧V" disabled={lk} onSelect={run(() => flipSelection('y'))} />
         </>
       )}
-      <hr />
+      <MenuDivider />
       {pageArg && <SendToItems page={pageArg} close={close} />}
       <MenuItem label={sel.kind === 'board' ? t('canvas.menu.deleteBoard') : t('common.delete')} keys="⌫" danger disabled={isRoot || lk} onSelect={run(() => deleteSelection())} />
     </Menu>

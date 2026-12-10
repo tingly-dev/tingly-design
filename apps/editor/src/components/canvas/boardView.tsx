@@ -17,7 +17,7 @@ import { handleKey, leaveField } from '../../shortcuts';
 import { clickRemark, usePins } from '../../review';
 import { useRuntimePointers } from '../../pointers';
 import { Download, Expand } from '../icons';
-import { Menu, MenuItem } from '../Menu';
+import { Menu, MenuDivider, MenuItem } from '../Menu';
 import { SERVER } from '../../base';
 import { api } from '../../api';
 import { t as tr, htmlLang } from '../../i18n';
@@ -534,7 +534,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         <Menu x={exportMenu.x} y={exportMenu.y} align="right" label={t('common.transfer.export')} onClose={() => setExportMenu(null)}>
           <MenuItem label="PNG" onSelect={() => (setExportMenu(null), void exportBoard(file, 'png1'))} />
           <MenuItem label="PNG @2x" onSelect={() => (setExportMenu(null), void exportBoard(file, 'png2'))} />
-          <hr />
+          <MenuDivider />
           <MenuItem label={t('canvas.export.source')} onSelect={() => (setExportMenu(null), void exportBoard(file, 'source'))} />
         </Menu>
       )}

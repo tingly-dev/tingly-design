@@ -7,7 +7,7 @@ import { useStore } from '../store';
 import { Caret, FolderOpen, Home, Linked, Plus, Sliders, VersionsIcon } from './icons';
 import { updateAllLinked, useChangedCount } from '../linkedPages';
 import { ReferencesDialog } from './References';
-import { Menu, MenuItem } from './Menu';
+import { Menu, MenuDivider, MenuHeading, MenuItem } from './Menu';
 import { open, readRecent } from './launcher/recent';
 import { KindIcon } from './launcher/kinds';
 import { NewDialog } from './launcher/NewDialog';
@@ -70,12 +70,12 @@ export function ProjectMenu() {
       {pos && (
         <Menu {...pos} onClose={() => setPos(null)} label={t('launcher.projectMenu.switch')}>
           <MenuItem label={t('launcher.allProjects')} icon={<Home />} onSelect={() => (location.href = at(''))} />
-          {others.length > 0 && <div className="head">{t('launcher.projectMenu.jump')}</div>}
+          {others.length > 0 && <MenuHeading>{t('launcher.projectMenu.jump')}</MenuHeading>}
           {others.map((p) => (
             <MenuItem key={p.name} label={p.title || p.name} icon={<KindIcon kind={p.kind} size={14} />} onSelect={() => open(p.name)} />
           ))}
-          {list === null && <div className="head">{t('launcher.loading')}</div>}
-          <hr />
+          {list === null && <MenuHeading>{t('launcher.loading')}</MenuHeading>}
+          <MenuDivider />
           <MenuItem
             label={t('launcher.new.title')}
             icon={<Plus />}
@@ -124,7 +124,7 @@ export function ProjectMenu() {
               }}
             />
           )}
-          <hr />
+          <MenuDivider />
           <MenuItem
             label={t('aiSettings.title')}
             icon={<Sliders />}
