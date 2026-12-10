@@ -24,7 +24,7 @@ pnpm tingly-design --help   # 从源码运行命令行（文档：cli.md）
 |---|---|---|
 | `script/check/all`（`pnpm check`） | typecheck、单元测试与覆盖率、knip、depcheck、bundle、像宿主那样启动 bundle、`npm pack --dry-run` | `ci.yml` 的 `check` 作业 |
 | `script/check/type` | `pnpm typecheck` | 包含在 `all` 里 |
-| `script/check/unit` | `pnpm test`：单元测试和覆盖率/矩阵检查 | 发布构建 |
+| `script/check/unit` | `pnpm test`：单元测试、覆盖率/矩阵检查和影响映射校验 | 发布构建 |
 | `script/check/lint-deps` | `pnpm knip`，再 `pnpm depcheck` | 包含在 `all` 里 |
 | `script/check/bundle` | `pnpm bundle`、`.github/scripts/smoke-bundle.sh`、`npm pack --dry-run`；`--expect-version X` 还会核对宿主 ready 行报告的版本 | 发布构建 |
 | `script/check/e2e [套件…]` | 把套件和参数交给 `python3 e2e/run.py`（`--smoke`、`--shard I/N`、`--skip S`、`--jobs N`、`--timeout N`、`--offset N` 对应 `DC_E2E_OFFSET`）；`--from-impact [--base REF]` 让影响映射算出这次 diff 需要的套件，原样打印它的计划后跑这些套件，计划失败时退回 `--smoke` 并警告 | e2e workflow（PR 用 `--from-impact`） |

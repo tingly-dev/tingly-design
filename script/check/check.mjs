@@ -11,6 +11,7 @@
 //   script/check/lint-deps         pnpm knip, then pnpm depcheck
 //   script/check/bundle            pnpm bundle, start it like a host, npm pack
 //   script/check/e2e [suites…]     python3 e2e/run.py with the flags given
+//   script/check/e2e --from-impact run the e2e suites pnpm verify derives from the diff
 //   script/check/changed           pnpm verify --changed (the impact map)
 //
 // Every entry takes --dry-run (print the commands instead of running them) and
@@ -43,7 +44,8 @@ Entries:
   all                  typecheck, unit tests + coverage, knip, depcheck, bundle
                        (with the host start and npm pack --dry-run) — the CI check job
   type                 pnpm typecheck
-  unit                 pnpm test (unit tests and the coverage/matrix check)
+  unit                 pnpm test (unit tests, the coverage/matrix check and
+                       the impact-map check)
   lint-deps            pnpm knip, then pnpm depcheck
   bundle               pnpm bundle, start it like a host, npm pack --dry-run
   e2e [suites…]        python3 e2e/run.py; flags go through (--smoke, --shard I/N,
@@ -162,7 +164,7 @@ function e2eSteps(args) {
       runArgs.push(arg);
     }
   }
-  const verifyArgs = ['run', 'verify', '--', '--changed', '--json', ...(base ? ['--base', base] : [])];
+  const verifyArgs = ['verify', '--changed', '--json', ...(base ? ['--base', base] : [])];
   return [
     {
       name: `e2e (impact map${runArgs.length ? ` ${runArgs.join(' ')}` : ''})`,
@@ -222,7 +224,7 @@ function changedSteps(args, dryRun) {
     );
     process.exit(2);
   }
-  const verifyArgs = ['run', 'verify', '--', '--changed', ...(dryRun ? ['--json'] : []), ...args];
+  const verifyArgs = ['verify', '--changed', ...(dryRun ? ['--json'] : []), ...args];
   return [{ name: 'verify --changed', cmd: 'pnpm', args: verifyArgs }];
 }
 
@@ -243,7 +245,7 @@ function buildSteps(command, flags, rest) {
     case 'e2e':
       return e2eSteps(rest);
     case 'changed':
-      return changedSteps(rest);
+      return changedSteps(rest, flags.dryRun);
     case 'all': {
       requireNoArgs(rest, 'all');
       const steps = [

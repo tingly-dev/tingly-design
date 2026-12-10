@@ -24,7 +24,7 @@ pnpm tingly-design --help   # the command line from source (docs: cli.md)
 |---|---|---|
 | `script/check/all` (`pnpm check`) | typecheck, unit tests and coverage, knip, depcheck, bundle, start the bundle like a host, `npm pack --dry-run` | the `check` job of `ci.yml` |
 | `script/check/type` | `pnpm typecheck` | part of `all` |
-| `script/check/unit` | `pnpm test`: unit tests and the coverage/matrix check | the release build |
+| `script/check/unit` | `pnpm test`: unit tests, the coverage/matrix check and the impact-map check | the release build |
 | `script/check/lint-deps` | `pnpm knip`, then `pnpm depcheck` | part of `all` |
 | `script/check/bundle` | `pnpm bundle`, `.github/scripts/smoke-bundle.sh`, `npm pack --dry-run`; `--expect-version X` also checks the version the host's ready line reports | the release build |
 | `script/check/e2e [suites…]` | `python3 e2e/run.py` with the suites and flags given (`--smoke`, `--shard I/N`, `--skip S`, `--jobs N`, `--timeout N`, `--offset N` for `DC_E2E_OFFSET`); `--from-impact [--base REF]` asks the impact map which suites the diff needs, prints its plan and runs those, falling back to `--smoke` with a warning if the plan fails | the e2e workflow (PRs use `--from-impact`) |
