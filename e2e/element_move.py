@@ -10,6 +10,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')
 PROJ = 'tingly-box-console-canvas'
 PERF = 'zz-element-move-perf'
+PAGES = 'zz-element-move-pages'
 check, results = checker()
 def read(path):
     return read_project(path)
@@ -105,6 +106,46 @@ async def drag_row(pg, source, target, at=0.5):
     await pg.mouse.down()
     await pg.mouse.move(tb['x'] + 60, tb['y'] + tb['height'] * at, steps=8)
     await pg.wait_for_timeout(120)
+
+
+def write_pages_fixture():
+    """Two pages with one artboard each and a third, empty page: the request target must follow them."""
+    d = os.path.join(REPO, 'projects', PAGES)
+    os.makedirs(d, exist_ok=True)
+    board = '''<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{title}</title><script src="./support.js"></script></head>
+<body>
+<x-dc>
+<div style="width:400px;height:300px;box-sizing:border-box;padding:24px;background:#ffffff">
+  <h1 style="margin:0;font-size:24px">{title}</h1>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
+'''
+    for one in ('One', 'Two'):
+        open(os.path.join(d, one + '.dc.html'), 'w', encoding='utf-8').write(board.replace('{title}', one))
+    canvas = {
+        'v': 3, 'title': PAGES,
+        'boards': {'One.dc.html': {'x': 0, 'y': 0, 'w': 400, 'h': 300, 'title': 'One', 'page': 'p1'},
+                   'Two.dc.html': {'x': 0, 'y': 0, 'w': 400, 'h': 300, 'title': 'Two', 'page': 'p2'}},
+        'order': ['One.dc.html', 'Two.dc.html'], 'notes': {},
+        'pages': [{'id': 'p1', 'name': 'Page 1'}, {'id': 'p2', 'name': 'Page 2'}, {'id': 'p3', 'name': 'Page 3'}],
+        'launch': {'view': 'canvas', 'page': 'p1'}, 'designSystems': [],
+    }
+    open(os.path.join(d, 'canvas.json'), 'w', encoding='utf-8').write(json.dumps(canvas))
+
+
+async def select_page(pg, name):
+    if name not in await pg.locator('.bar.left .tb.text').inner_text():
+        await pg.locator('.bar.left .tb.text').click()
+        await pg.locator('.menu .mi', has_text=name).click()
 
 
 async def main():
@@ -365,6 +406,36 @@ async def main():
         check('menu: choosing an artboard moves the selected element there', ok)
         await pg.keyboard.press('Control+z')
         await wait_for(lambda: 'Usage dashboard</h1>' in read(f'{PROJ}/Usage.dc.html'))
+
+        # ---------------------------------------------------------------- the request target follows the page (issue #733)
+        write_pages_fixture()
+        await open_project(pg, PAGES)
+        target = pg.locator('.prompt .target')
+        one = pg.frame_locator('[data-board="One.dc.html"] iframe')
+        await expect(one.locator('h1')).to_be_visible()
+        await expect(target).to_contain_text('Whole artboard One')
+        check('prompt: with nothing selected the target is this page’s first artboard', 'Whole artboard One' in (await target.inner_text()))
+        await one.locator('h1').click()
+        await expect(target).to_contain_text('<h1>')
+        await one.locator('body').press('Escape')
+        await expect(target).to_contain_text('Whole artboard One')
+        check('prompt: deselecting on the page falls back to this page’s artboard', 'Whole artboard One' in (await target.inner_text()))
+
+        await select_page(pg, 'Page 2')
+        await pg.locator('[data-board="Two.dc.html"]').wait_for()
+        await expect(target).to_contain_text('Whole artboard Two')
+        check('prompt: another page targets its own artboard, not the first board of the canvas', 'Whole artboard Two' in (await target.inner_text()) and 'One' not in (await target.inner_text()))
+        two = pg.frame_locator('[data-board="Two.dc.html"] iframe')
+        await two.locator('body').press('Escape')
+        await pg.wait_for_timeout(200)
+        check('prompt: an empty selection on page 2 still targets page 2’s artboard', 'Whole artboard Two' in (await target.inner_text()))
+
+        await select_page(pg, 'Page 3')
+        await expect(pg.locator('.stage')).to_be_visible()
+        await expect(target).to_contain_text('No artboards')
+        check('prompt: a page with no artboard says so instead of naming another page’s board', 'No artboards' in (await target.inner_text()) and 'One' not in (await target.inner_text()))
+        check('prompt: and a request cannot be sent from that empty page', 'bar-disabled' in (await pg.locator('.prompt').get_attribute('class')))
+        shutil.rmtree(os.path.join(REPO, 'projects', PAGES), ignore_errors=True)
 
         check('no page errors', not errs, '; '.join(errs[:3]))
         shutil.rmtree(os.path.join(REPO, 'projects', PERF), ignore_errors=True)

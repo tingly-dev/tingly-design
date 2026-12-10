@@ -29,6 +29,11 @@ export function boardImports(s: State, source: string | undefined): Record<strin
   return out;
 }
 
+/** The artboard a request with no selection points at: the first visible, unlocked board on this page. */
+export function promptBoard(c: CanvasJson, page: string): string | undefined {
+  return c.order.find((f) => c.boards[f] && onPage(c, c.boards[f].page, page) && !c.boards[f].hidden && !c.boards[f].locked);
+}
+
 /** The boards an export on this page targets: every visible board, and the one it is about. */
 export function exportTargets(c: CanvasJson, page: string, selection: Selection): { onThisPage: string[]; one: string | null } {
   const onThisPage = c.order.filter((f) => c.boards[f] && onPage(c, c.boards[f].page, page) && !c.boards[f].hidden);
