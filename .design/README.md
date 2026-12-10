@@ -135,6 +135,7 @@
 | [agent-evals.md](./agent-evals.md) | 怎么量 agent 用 skill 或 MCP 能不能把设计做完：`pnpm eval` 用无头的 Claude Code 在两条路线上各做同一个题目，黑盒打分（确定性检查、过程指标、可选的图像评审），出一张对照表；不进 PR 和 CI，约每周手动跑一次 | 已实施 |
 | [issue-resolve.md](./issue-resolve.md) | Issue 自动跟进：每 5 小时拉取，团队的直接推进到 draft PR，外部的先评估回复、等维护者放行；阶段记在 issue 评论里 | 已实施；skill 在 `.claude/skills/issue-resolve/` |
 | [refactor-2026-12.md](./refactor-2026-12.md) | 2026-12 重构月的盘点与分批计划：重复类型 / 工具 / 同构组件 / e2e helper、大文件与目录、66 条循环依赖；按低风险高收益排的前 10 项、四批 commit 计划、明确不做和保持现状的理由 | 方案；第 1 批实施中，分批合入 |
+| [core-refactor.md](./core-refactor.md) | `packages/core` 的盘点与分批计划：76 文件 / 22,523 行 / 599 个运行时导出；0 环、0 死导出、无 Node 泄漏；目标 API（单入口、不拆大文件、不预抽象）与公共 API 冻结约定；契约测试、`kinds` 词汇归位、`dash` 的 tables/SQL 拆分；明确不做清单与验证套件 | 方案；待确认后实施 |
 | [performance.md](./performance.md) | 大项目的打开与编辑流畅度：可重复生成的大项目（40 标签页 / 80 页 / 300 画板便签）、`e2e/perf.py` 量什么、基线数字与改动（画板 iframe 分批+按视口挂载、幻灯片缩略图虚拟化、平移走命令式 transform、服务端并行读文件）、防回退阈值，以及缩放、生产构建测量等仍未做的部分 | 已实施；缩放 LOD 是开放问题 |
 | [import-cycles.md](./import-cycles.md) | 导入环的盘点、分类与分批治理：用 `no-circular` 从 66 条 warning / 9 个 SCC 降到 0；并行重构已做的叶子（`looks.types.ts`、`pptxShared.ts`、`sandbox/motionTypes.ts`、服务端 `store/*`）与本线程补的叶子（`motionTime`、`Ctx.startEditor`、`headlessSink`、`parseDoc`、`turnsCore`、`fileEvents`、`insert`、`frameBridge`、`presentState`），最后把 `editDeck`/`undoDelegate` 收进 `editEngine` 并去掉 store 再导出；`no-circular` 已定为 error | 已实施（0 环） |
 
