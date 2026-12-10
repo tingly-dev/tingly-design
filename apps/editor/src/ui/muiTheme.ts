@@ -53,30 +53,46 @@ const PRESETS: Record<PresetId, { palette: ThemePalette; tokens: ThemeTokens }> 
   ds: { palette: dsPalette, tokens: dsTokens },
 };
 
+/**
+ * MUI's colour math (`lighten`, `darken`, `alpha`) only parses hex, rgb(), hsl() and color().
+ * The editor derives some tokens as `color-mix(in srgb, …)`, so a custom theme would make
+ * `createTheme` throw while augmenting the palette. Resolve exactly those to the hex they come
+ * to; every other value is already a colour MUI can read.
+ */
+function solid(v: string): string {
+  const m = v.match(/^color-mix\(in srgb, (#[0-9a-f]{6}) ([\d.]+)%, (#[0-9a-f]{6})\)$/i);
+  if (!m) return v;
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const a = rgb(m[1]);
+  const b = rgb(m[3]);
+  const w = Number(m[2]) / 100;
+  return '#' + a.map((x, i) => Math.round(x * w + b[i] * (1 - w)).toString(16).padStart(2, '0')).join('');
+}
+
 /** A host's custom tokens as an MUI palette: same fields, same meanings, no alpha to lose. */
 function paletteOf(t: Tokens, scheme: ResolvedTheme['scheme']): ThemePalette {
   return {
     mode: scheme,
     primary: {
-      main: t.accent,
-      dark: scheme === 'dark' ? t.accent : t['accent-ink'],
-      light: scheme === 'dark' ? t['accent-ink'] : t.accent,
-      contrastText: t['on-accent'],
+      main: solid(t.accent),
+      dark: solid(scheme === 'dark' ? t.accent : t['accent-ink']),
+      light: solid(scheme === 'dark' ? t['accent-ink'] : t.accent),
+      contrastText: solid(t['on-accent']),
     },
-    secondary: { main: t.muted, contrastText: t['on-accent'] },
-    error: { main: t.danger },
-    success: { main: t.ok },
-    warning: { main: t.warn },
-    info: { main: t.accent },
-    background: { default: t.canvas, paper: t.panel },
-    text: { primary: t.ink, secondary: t.muted, disabled: t.faint },
-    divider: t.line,
+    secondary: { main: solid(t.muted), contrastText: solid(t['on-accent']) },
+    error: { main: solid(t.danger) },
+    success: { main: solid(t.ok) },
+    warning: { main: solid(t.warn) },
+    info: { main: solid(t.accent) },
+    background: { default: solid(t.canvas), paper: solid(t.panel) },
+    text: { primary: solid(t.ink), secondary: solid(t.muted), disabled: solid(t.faint) },
+    divider: solid(t.line),
     action: {
-      hover: t.hover,
-      selected: t['accent-soft'],
-      disabled: t.faint,
-      disabledBackground: t['panel-2'],
-      focus: t['accent-soft'],
+      hover: solid(t.hover),
+      selected: solid(t['accent-soft']),
+      disabled: solid(t.faint),
+      disabledBackground: solid(t['panel-2']),
+      focus: solid(t['accent-soft']),
     },
   };
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MenuItem } from './Menu';
+import { MenuDivider, MenuItem } from './Menu';
 
 type Verb = (() => void) | null | undefined;
 
@@ -56,7 +56,7 @@ export function ItemMenuItems({
       {onRename && <MenuItem label={t('common.rename')} onSelect={run(onRename)} />}
       {onDelete && (
         <>
-          <hr />
+          <MenuDivider />
           <MenuItem label={t('common.delete')} danger onSelect={run(onDelete)} />
         </>
       )}

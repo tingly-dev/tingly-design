@@ -35,16 +35,23 @@ export function ConfirmHost() {
     ask.resolve(ok);
   };
   return (
-    <Dialog label={ask.label} className="confirmdlg" onClose={() => done(false)} onSubmit={() => done(true)}>
+    <Dialog
+      label={ask.label}
+      className="confirmdlg"
+      onClose={() => done(false)}
+      onSubmit={() => done(true)}
+      actions={
+        <>
+          <button type="button" className="btn outline" onClick={() => done(false)}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className="btn danger">
+            {ask.action ?? t('common.delete')}
+          </button>
+        </>
+      }
+    >
       <p>{ask.body ?? t('common.item.cannotUndo')}</p>
-      <footer>
-        <button type="button" className="btn outline" onClick={() => done(false)}>
-          {t('common.cancel')}
-        </button>
-        <button type="submit" className="btn danger">
-          {ask.action ?? t('common.delete')}
-        </button>
-      </footer>
     </Dialog>
   );
 }

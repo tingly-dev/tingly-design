@@ -531,12 +531,6 @@ input.dashtitle {
 }
 
 
-.menu a.mi {
-  text-decoration: none;
-  box-sizing: border-box;
-}
-
-
 .menu .mi .k svg {
   display: block;
 }

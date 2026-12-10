@@ -5,7 +5,7 @@ import { ICON_NAMES } from '@dc/core';
 import { useDeck } from '../../store';
 import { editDeck } from '../../editEngine';
 import { INSERTS, insertOnSlide, uploadImage, slidesImport } from './slides';
-import { Menu, MenuItem } from '../Menu';
+import { Menu, MenuDivider, MenuItem } from '../Menu';
 import { KindTopBar, BarButton } from '../TopBar';
 import { Caret, Picture, Presentation, Shapes, TextT } from '../icons';
 import { slidesExportItems } from './exportDeck';
@@ -59,7 +59,7 @@ export function TopLeft() {
           {SHAPES.map((k) => (
             <MenuItem key={k} label={t(`slides.shape.${k}`)} onSelect={() => (setMenu(null), insertOnSlide(INSERTS.shape(k), true))} />
           ))}
-          <hr />
+          <MenuDivider />
           <MenuItem label={t('slides.toolbar.connector')} onSelect={() => (setMenu(null), insertOnSlide(INSERTS.connector, true))} />
           <MenuItem label={t('slides.toolbar.icon')} onSelect={() => setMenu('icons')} />
         </Menu>
@@ -108,7 +108,7 @@ export function SlidesTopBar() {
           <MenuItem label={t('slides.toolbar.presentFromStart')} onSelect={() => (setMenu(null), startPresent(0))} />
           <MenuItem label={t('common.shortcut.presentHere')} onSelect={() => (setMenu(null), startPresent(null))} />
           <MenuItem label={t('slides.toolbar.presentWithNotes')} onSelect={() => (setMenu(null), startPresent(null, true))} />
-          <hr />
+          <MenuDivider />
           <MenuItem label={t('slides.toolbar.presentPresenter')} onSelect={() => (setMenu(null), startPresenter(null))} />
         </Menu>
       )}

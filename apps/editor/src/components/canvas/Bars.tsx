@@ -7,7 +7,7 @@ import { useCanvas, useStore, type Tool } from '../../store';
 import { editCanvas } from '../../editEngine';
 import { readSizes } from '../motion/motionSizes';
 import { fitAll, zoomAt, zoomToSelection, setView, onPage } from './view';
-import { Menu, MenuItem } from '../Menu';
+import { Menu, MenuDivider, MenuHeading, MenuItem } from '../Menu';
 import {
   ArrowI,
   Caret,
@@ -78,7 +78,7 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
   const deletable = canvas.pages.some((p) => p.id === current) || canvas.order.some((f) => canvas.boards[f] && onPage(canvas, canvas.boards[f].page, current)) || Object.values(canvas.notes).some((n) => onPage(canvas, n.page, current));
   return (
     <Menu x={x} y={y} onClose={onClose} label={t('app.pages.label')}>
-      <div className="head">{canvas.title}</div>
+      <MenuHeading>{canvas.title}</MenuHeading>
       {pages.map((p) =>
         renaming === p.id ? (
           <div key={p.id} style={{ padding: '2px 4px' }}>
@@ -100,7 +100,7 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
           />
         ),
       )}
-      <hr />
+      <MenuDivider />
       <MenuItem
         label={t('app.pages.add')}
         onSelect={() => {
@@ -235,14 +235,14 @@ export function LeftBar() {
               setMenu(null);
             }}
           />
-          <hr />
+          <MenuDivider />
           <div className="menu-scroll">
             {sizes.map((o) => (
               <BoardSizeItem key={o.size.join('x')} size={o.size} label={o.label} onDone={() => setMenu(null)} />
             ))}
             {BOARD_GROUPS.map((g) => (
               <Fragment key={g}>
-                <div className="head">{t(`canvas.boardGroup.${g}`)}</div>
+                <MenuHeading>{t(`canvas.boardGroup.${g}`)}</MenuHeading>
                 {BOARD_SIZES.filter((b) => b.group === g).map((b) => (
                   <BoardSizeItem key={b.id} size={b.size} label={t(`canvas.boardSize.${b.id}`)} onDone={() => setMenu(null)} />
                 ))}
@@ -308,10 +308,10 @@ export function RightBar() {
         <Menu x={(menuAt?.x ?? 0)} y={(menuAt?.y ?? 0)} align="right" onClose={() => setZoomMenu(false)} label={t('app.view.zoom')}>
           <MenuItem label={t('app.view.zoomIn')} keys="⌘+" onSelect={() => zoomAt(1.25, viewport.w / 2, viewport.h / 2)} />
           <MenuItem label={t('app.view.zoomOut')} keys="⌘−" onSelect={() => zoomAt(0.8, viewport.w / 2, viewport.h / 2)} />
-          <hr />
+          <MenuDivider />
           <MenuItem label={t('app.view.fitAll')} keys="⇧1" onSelect={() => (fitAll(), setZoomMenu(false))} />
           <MenuItem label={t('app.view.zoomToSelection')} keys="⇧2" onSelect={() => (zoomToSelection(), setZoomMenu(false))} />
-          <hr />
+          <MenuDivider />
           {[0.5, 1, 2].map((z) => (
             <MenuItem key={z} label={`${z * 100}%`} keys={z === 1 ? '⌘0' : undefined} onSelect={() => (setZoom(z), setZoomMenu(false))} />
           ))}
