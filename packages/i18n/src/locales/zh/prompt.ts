@@ -67,6 +67,22 @@ export default {
     jqProgress: 'jQuery的进度',
     statements_other: '{{count}} 条语句',
     undoHint: '撤销（⌘Z）',
+    verb: {
+      thinking: '在想',
+      running: '正在运行命令',
+      reading: '正在读取',
+      editing: '正在编辑',
+      searching: '正在搜索',
+      working: '处理中',
+    },
+    summary: {
+      read_other: '读了 {{count}} 个文件',
+      searched_other: '搜索 {{count}} 次',
+      commands_other: '运行 {{count}} 条命令',
+      edited_other: '改了 {{count}} 个文件',
+      other_other: '其他 {{count}} 次调用',
+      join: '，',
+    },
   },
   placeholder: {
     canvas: {
@@ -105,6 +121,7 @@ export default {
     stateRunning: '处理中',
     stateDone: '有新结果',
     stateFailed: '没能完成',
+    copyFailed: '复制失败',
     omitted_other: '省略了 {{count}} 步',
     resizeName: '对话',
   },

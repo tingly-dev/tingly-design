@@ -99,7 +99,6 @@ async def main():
             await pg.wait_for_selector('.board')
             await pg.locator('[data-pane=chat]').click()
             await expect(pg.locator('.chat-pane .turn')).to_have_count(1, timeout=8000)
-            await pg.locator('.chat-pane .turn .run-link').first.click()
             await expect(pg.locator('.chat-pane .run-interject.read')).to_have_count(1, timeout=5000)
             check('after a reload the inserted message is still in the record', 'also make the subtitle bold' in await pg.locator('.chat-pane .run-interject.read').inner_text())
             await pg.locator('.chat-pane').get_by_role('button', name='Close the conversation').click()

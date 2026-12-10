@@ -1,41 +1,36 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { elapsed, type AgentStep, type TurnEntry } from '@dc/core';
-import type { TFunction } from 'i18next';
+import type { TurnEntry } from '@dc/core';
 import { useTranslation } from 'react-i18next';
+import { Box, CircularProgress, Typography } from '@mui/material';
 import { useStore } from '../store';
+import { stopRun } from '../claude';
 import { undo, undoDelegate } from '../editEngine';
 import { ChatMarkdown } from './ChatMarkdown';
 import { RunFiles } from './RunFiles';
 import type { DelegateState, JqState } from '../store/agent';
+import { Chevron, Close, Done, Failed, Reuse, Spinner, Undo, UndoAll } from './icons';
 import {
-  Chevron,
-  Close,
-  Done,
-  Failed,
-  Reuse,
-  Spinner,
-  StepEdit,
-  StepPlan,
-  StepRead,
-  StepRun,
-  StepSay,
-  StepSearch,
-  Undo,
-  UndoAll,
-} from './icons';
+  AssistantBlock,
+  InterjectBubble,
+  Notice,
+  ToolRow,
+  UserBubble,
+  elapsedLabel,
+  turnSegments,
+  type TurnSegment,
+} from './agent/Conversation';
 
 /**
  * The feed above the prompt: the request just sent, what is happening to it
  * right now, and what came of it. One component for every kind, for Claude Code
  * and for jQuery typed by hand, so the same questions get the same answers
  * everywhere: what did I ask, is it still working and on what, what changed,
- * and how do I take it back. See .design/agent-feedback.md.
+ * and how do I take it back. Its rows and reply are Tingly Box's transcript
+ * presentation (see ./agent/Conversation.tsx); the card and its header are the
+ * editor's own, because the bar needs one line to fold to. See
+ * .design/agent-feedback.md and .design/chat-transcript.md.
  */
-/** "12s", "1m 05s" in the language showing. */
-export function elapsedLabel(t: TFunction, ms: number): string {
-  const { m, s } = elapsed(ms);
-  return m ? t('prompt.elapsed.minutes', { m, ss: String(s).padStart(2, '0') }) : t('prompt.elapsed.seconds', { s });
-}
+export { elapsedLabel } from './agent/Conversation';
 
 export function RunFeed({ onReuse, onOpen }: { onReuse?: (prompt: string) => void; onOpen?: (file: string) => void }) {
   const lastRun = useStore((s) => s.lastRun);
@@ -85,65 +80,54 @@ export function useFollow(ref: RefObject<HTMLElement | null>, dep: unknown) {
   };
 }
 
-function Ask({ text, code }: { text: string; code?: boolean }) {
+/** One segment of the card: a run's rows (an `<ol>`, so the fold CSS can hide them), or a reply/interjection. */
+function Segment({ s, live, onReuse }: { s: TurnSegment; live: boolean; onReuse?: (p: string) => void }) {
+  const { t } = useTranslation();
+  if (s.type === 'run') {
+    return (
+      <Box component="ol" className="run-steps">
+        {s.steps.map((step, i) => (
+          <Box component="li" key={i}>
+            <ToolRow step={step} live={live && i === s.steps.length - 1} />
+          </Box>
+        ))}
+      </Box>
+    );
+  }
+  if (s.type === 'say') return <AssistantBlock text={s.text} at={s.at} say />;
+  if (s.type === 'interject') return <InterjectBubble text={s.text} state={s.state} onReuse={onReuse} />;
   return (
-    <div className={`run-ask${code ? ' code' : ''}`} title={text}>
-      {text}
-    </div>
+    <Typography className="run-divider" variant="caption" sx={{ color: 'text.secondary' }}>
+      {t('prompt.chat.omitted', { count: s.count })}
+    </Typography>
   );
 }
 
-export function StepIcon({ step }: { step: AgentStep }) {
-  switch (step.kind) {
-    case 'read':
-      return <StepRead />;
-    case 'search':
-      return <StepSearch />;
-    case 'edit':
-      return <StepEdit />;
-    case 'run':
-      return <StepRun />;
-    case 'plan':
-      return <StepPlan />;
-    default:
-      return <StepRun />;
-  }
-}
-
-/** One line of a run: a step it took, something it said, a message the person inserted, or a count of steps the record left out. */
-export function Entry({ e, current, onReuse }: { e: TurnEntry; current: boolean; onReuse?: (p: string) => void }) {
+/** The card's folded line, while a run is going: its newest step, or the words being read. */
+function LiveLine({ entry, quiet, onReuse }: { entry?: TurnEntry; quiet: number; onReuse?: (p: string) => void }) {
   const { t } = useTranslation();
-  if ('omitted' in e)
+  if (entry && 'step' in entry) {
     return (
-      <li className="run-divider">{t('prompt.chat.omitted', { count: e.omitted })}</li>
+      <Box component="ol" className="run-steps folded">
+        <Box component="li">
+          <ToolRow step={entry.step} live />
+        </Box>
+      </Box>
     );
-  if ('interject' in e)
-    return (
-      <li className={`run-interject ${e.state}`} data-state={e.state}>
-        <span className="run-interject-label">{t('prompt.interject.label')}</span>
-        <span className="run-interject-text">{e.interject}</span>
-        <span className="run-interject-state">{t(`prompt.interject.${e.state}`)}</span>
-        {e.state === 'failed' && onReuse && (
-          <button className="run-link" onClick={() => onReuse(e.interject)}>
-            {t('prompt.interject.resend')}
-          </button>
-        )}
-      </li>
-    );
-  if ('say' in e)
-    return (
-      <li className="run-say">
-        <i>
-          <StepSay />
-        </i>
-        <span>{e.say}</span>
-      </li>
-    );
+  }
   return (
-    <li className={`run-step ${e.step.kind}${current ? ' current' : ''}`}>
-      <i>{current ? <Spinner /> : <StepIcon step={e.step} />}</i>
-      <span>{t(`prompt.step.${e.step.op}`, { target: e.step.target ?? '', within: e.step.within ?? '' })}</span>
-    </li>
+    <>
+      {entry && 'say' in entry && <AssistantBlock text={entry.say} at={entry.at} say />}
+      {entry && 'interject' in entry && <InterjectBubble text={entry.interject} state={entry.state} onReuse={onReuse} />}
+      {(!entry || 'say' in entry || 'interject' in entry || quiet >= 8) && (
+        <Box className="run-wait" sx={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'text.secondary' }}>
+          <CircularProgress size={12} />
+          <Typography variant="body2" sx={{ color: 'inherit' }}>
+            {!entry ? t('prompt.run.preparing') : quiet >= 8 ? t('prompt.run.thinkingQuiet', { count: quiet }) : t('prompt.run.thinking')}
+          </Typography>
+        </Box>
+      )}
+    </>
   );
 }
 
@@ -152,19 +136,26 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
   const running = d.state === 'start' || d.state === 'progress';
   const now = useNow(running);
   const [open, setOpen] = useState(false);
-  const list = useRef<HTMLOListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const onScroll = useFollow(list, d.log.length);
-  // steps are folded by default, even while running: the newest one stays in view as a single line
+  const result = d.state === 'stopped' ? t('prompt.run.stoppedNote') : d.result;
+  // the final assistant message is both the last `say` and the answer: draw it once
+  const allSegments = turnSegments(d.log);
+  const tail = allSegments.at(-1);
+  const sayText = tail?.type === 'say' ? tail.text.trim() : '';
+  const resultText = result?.trim() ?? '';
+  const segments = !running && result && sayText && (sayText === resultText || (sayText.length > 20 && resultText.startsWith(sayText)))
+    ? allSegments.slice(0, -1)
+    : allSegments;
   const last = d.log.at(-1);
-  const shown = open ? d.log : running && last ? [last] : [];
-  const firstShown = d.log.length - shown.length;
+  // steps are folded by default, even while running: the newest one stays in view as a single line
+  const shown = open ? segments : running ? segments.slice(-1) : [];
   const quiet = running ? Math.floor((now - (last?.at ?? d.startedAt)) / 1000) : 0;
   const took = elapsedLabel(t, (d.endedAt ?? now) - d.startedAt);
   const changed = d.files.filter((f) => !f.startsWith('.'));
-  // inserted messages stay visible beside the folded steps: all of them once the run ends, and while it
-  // runs every one except the newest line (which is already shown as the step in view)
-  const interjects = d.log.filter((e): e is Extract<TurnEntry, { interject: string }> => 'interject' in e);
-  const extraInterjects = running ? interjects.filter((e) => e !== last) : open ? [] : interjects;
+  const steps = d.log.filter((e) => 'step' in e).length;
+  const lastSay = [...segments].reverse().find((s) => s.type === 'say');
+  const streamText = running && d.stream && !(lastSay?.type === 'say' && (lastSay.text.startsWith(d.stream) || d.stream.startsWith(lastSay.text))) ? d.stream : undefined;
 
   const title = running
     ? d.log.length
@@ -177,22 +168,25 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
       : d.state === 'stopped'
         ? t('prompt.run.stopped')
         : t('prompt.run.claudeFailed');
-  const result = d.state === 'stopped' ? t('prompt.run.stoppedNote') : d.result;
 
   return (
-    <section className={`runfeed ${running ? 'running' : d.state}`} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
-      <Ask text={d.prompt} />
+    <section className={`runfeed ${running ? 'running' : d.state}`} data-state={d.state} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
+      <Box className="run-ask">
+        <UserBubble text={d.prompt} />
+      </Box>
       <header className="run-head">
         <span className="run-state">{running ? <Spinner size={16} /> : d.state === 'done' ? <Done /> : <Failed />}</span>
         <b>{title}</b>
         <span className="run-time">{running ? t('prompt.run.elapsedSoFar', { took }) : t('prompt.run.took', { took })}</span>
-        {d.log.some((e) => 'step' in e) && (
+        {steps > 0 && (
           <button className="run-link" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {t('prompt.run.steps', { count: d.log.filter((e) => 'step' in e).length })} <Chevron open={open} />
+            {t('prompt.run.steps', { count: steps })} <Chevron open={open} />
           </button>
         )}
         <span className="run-actions">
-          {running ? null : (
+          {running ? (
+            <button className="btn outline sm run-stop" onClick={() => stopRun({ kind: 'delegate', id: d.id })}>{t('common.stop')}</button>
+          ) : (
             <>
               {Object.keys(d.after).length > 0 && !d.undone && (
                 <button className="btn outline sm" onClick={() => undoDelegate(d.id)} title={t('prompt.run.undoAllHint')}>
@@ -211,30 +205,26 @@ function DelegateRun({ d, onReuse, onOpen }: { d: DelegateState; onReuse?: (p: s
           )}
         </span>
       </header>
-      {(shown.length > 0 || running) && (
-        <ol className={`run-steps${open ? '' : ' folded'}`} ref={list} onScroll={onScroll}>
-          {shown.map((e, i) => (
-            <Entry key={firstShown + i} e={e} current={running && firstShown + i === d.log.length - 1 && 'step' in e} onReuse={onReuse} />
-          ))}
+      {!open && running && <LiveLine entry={last} quiet={quiet} onReuse={onReuse} />}
+      {/* a message sent into the turn stays visible after the turn ends, so an undelivered one is never lost */}
+      {!open && !running && shown.length === 0 && segments.filter((s) => s.type === 'interject').map((s, i) => (
+        <Segment key={`interject-${i}`} s={s} live={false} onReuse={onReuse} />
+      ))}
+      {open && (
+        <Box ref={list} onScroll={onScroll} sx={{ display: 'flex', flexDirection: 'column', gap: '8px', minHeight: 0, overflow: 'auto', maxHeight: '38vh' }}>
+          {shown.map((s, i) => <Segment key={i} s={s} live={running && i === shown.length - 1} onReuse={onReuse} />)}
           {running && (!last || 'say' in last || 'interject' in last || quiet >= 8) && (
-            <li className="run-wait">
-              <i>
-                <Spinner />
-              </i>
-              <span>{!last ? t('prompt.run.preparing') : quiet >= 8 ? t('prompt.run.thinkingQuiet', { count: quiet }) : t('prompt.run.thinking')}</span>
-            </li>
+            <Box className="run-wait" sx={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'text.secondary' }}>
+              <CircularProgress size={12} />
+              <Typography variant="body2" sx={{ color: 'inherit' }}>
+                {quiet >= 8 ? t('prompt.run.thinkingQuiet', { count: quiet }) : t('prompt.run.thinking')}
+              </Typography>
+            </Box>
           )}
-        </ol>
+        </Box>
       )}
-      {extraInterjects.length > 0 && (
-        <ol className="run-interjects">
-          {extraInterjects.map((e, i) => (
-            <Entry key={`interject-${i}`} e={e} current={false} onReuse={onReuse} />
-          ))}
-        </ol>
-      )}
-      {running && d.stream && <ChatMarkdown text={d.stream} streaming />}
-      {!running && result && (d.state === 'done' ? <ChatMarkdown text={result} /> : <p className="run-result bad">{result}</p>)}
+      {running && streamText && <AssistantBlock text={streamText} streaming />}
+      {!running && result && (d.state === 'done' ? <AssistantBlock text={result} /> : <Notice text={result} tone={d.state === 'stopped' ? 'muted' : 'error'} />)}
       <RunFiles
         changed={changed}
         label={running ? t('prompt.run.filesChanging') : d.undone ? t('prompt.run.filesRestored') : t('prompt.run.filesChanged')}
@@ -264,8 +254,8 @@ function JqRun({ f }: { f: JqState }) {
   const showLines = running || open || f.status === 'error';
 
   return (
-    <section className={`runfeed jq ${running ? 'running' : f.status}`} aria-label={t('prompt.run.jqProgress')} aria-live="polite">
-      {f.prompt && <Ask text={f.prompt} code />}
+    <section className={`runfeed jq ${running ? 'running' : f.status}`} data-state={f.status} aria-label={t('prompt.run.jqProgress')} aria-live="polite">
+      {f.prompt && <Box className="run-ask"><CodeAsk text={f.prompt} /></Box>}
       <header className="run-head">
         <span className="run-state">{running ? <Spinner size={16} /> : f.status === 'done' ? <Done /> : <Failed />}</span>
         <b>{title}</b>
@@ -305,6 +295,17 @@ function JqRun({ f }: { f: JqState }) {
       )}
       {f.note && <p className={`run-result${f.status === 'error' ? ' bad' : ''}`}>{f.note}</p>}
     </section>
+  );
+}
+
+/** The hand-typed jQuery sentence, kept monospace (the ported bubble is the same shape). */
+function CodeAsk({ text }: { text: string }) {
+  return (
+    <Box className="turn-bubble" sx={{ maxWidth: '80%', px: '16px', py: '10px', borderRadius: '12px', borderBottomRightRadius: '4px', bgcolor: 'action.hover', overflow: 'hidden' }}>
+      <Typography sx={{ fontFamily: '"Fira Code", "Cascadia Code", ui-monospace, "SF Mono", Consolas, Menlo, monospace', fontSize: '0.75rem', lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+        {text}
+      </Typography>
+    </Box>
   );
 }
 

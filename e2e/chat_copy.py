@@ -117,12 +117,12 @@ async def main():
             await box.fill('把标题改短')
             await box.press('Enter')
             turn = pg.locator('.turn').last
-            await expect(turn).to_contain_text('Claude Code 完成', timeout=20000)
+            await expect(turn).to_have_attribute('data-state', 'done', timeout=20000)
             await copy_checks('conversation pane', turn, ANSWER, '把标题改短')
 
             # steps unfolded: the tool lines are text too
             await turn.locator('.run-link').click()
-            step = turn.locator('.run-steps li').first
+            step = turn.locator('.run-step').first
             await step.click(click_count=3)
             check('conversation pane: an unfolded step line can be selected', len(plain(await sel())) > 3, await sel())
 
@@ -172,7 +172,7 @@ async def main():
                     await box.fill('改一下')
                     await box.press('Enter')
                 t_ = pg.locator('.turn').last
-                await expect(t_).to_contain_text('Claude Code 完成', timeout=25000)
+                await expect(t_).to_have_attribute('data-state', 'done', timeout=25000)
                 ans = t_.locator('.run-result').first
                 await ans.click(click_count=3)
                 await pg.keyboard.press('ControlOrMeta+C')
