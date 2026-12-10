@@ -175,7 +175,13 @@
 /* A menu entry takes focus when the menu opens (Menu.tsx), but that focus is not a highlight: only
    the keyboard's own navigation (`.nav`, set by the arrows or Tab) and the pointer light a row,
    so the two never light together and the first paint has no highlighted row. A picked row keeps
-   its selected background either way. */
+   its selected background either way; the theme's focus ring is left to the lit background. */
+
+.menu .mi:focus-visible,
+.menu .mi.Mui-focusVisible {
+  outline: none;
+}
+
 
 .menu:not(.nav) .mi:focus:not(.Mui-selected),
 .menu:not(.nav) .mi.Mui-focusVisible:not(.Mui-selected) {

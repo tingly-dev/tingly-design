@@ -87,6 +87,8 @@ async def assert_contract(pg, name):
     enabled = await pg.evaluate(ENABLED)
     check(f'{name}: opens with no highlighted row', lit == [], lit)
     check(f'{name}: the first item still takes focus', focus >= 0, focus)
+    outline = await pg.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
+    check(f'{name}: no focus ring is drawn on the row that took focus', outline == 'none', outline)
 
     await pg.keyboard.press('ArrowDown')
     await pg.wait_for_timeout(150)
