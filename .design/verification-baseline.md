@@ -1,6 +1,6 @@
 # 验证基准：把一次改动接到它必须跑的检查上
 
-状态：方案（提案，未实施；等维护者拍板。本文不改变任何现有命令、CI 配置或基线录制）
+状态：阶段 1 已实施（`e2e/impact.json`、`pnpm verify`、`pnpm test` 的 map 校验）；阶段 2（PR/CI 接线，等本地 CI 骨架 `script/check`）和阶段 3（只读 `baseline-debt`）后续。截图基线仍不自动录制。
 
 ## 1. 问题
 
@@ -90,27 +90,28 @@
 ```json
 {
   "version": 1,
+  "budget": { "maxSeconds": 900, "maxImpactSuites": 8 },
   "fallback": {
     "why": "没有专门规则的路径：跑 smoke，并把兜底打印出来，提醒补规则",
     "baseline": true
   },
   "rules": [
     {
-      "area": "editor",
+      "area": "editor/composer",
       "why": "请求栏的焦点、换行与高度会吃掉点击",
       "paths": [
         "apps/editor/src/components/RequestBar.tsx",
-        "apps/editor/src/components/request/**",
-        "apps/editor/src/styles/agent*.css"
+        "apps/editor/src/components/Attachments.tsx",
+        "apps/editor/src/styles/agent.css"
       ],
       "suites": ["attach", "side_resize", "chat_panel", "chat_interject", "follow_up", "run_feed"],
       "baseline": true
     },
     {
-      "area": "editor",
+      "area": "editor/panels",
       "why": "共享侧栏 / 图层树 / 文件列表的空状态与语义选择器",
-      "paths": ["apps/editor/src/components/layers/**", "apps/editor/src/components/ui/sidebar.tsx"],
-      "suites": ["delete", "files", "layers", "multi_select", "cross_kind_pages"],
+      "paths": ["apps/editor/src/components/panel/layers/**"],
+      "suites": ["delete", "files", "layers", "multi_select"],
       "baseline": true
     }
   ],
@@ -129,38 +130,42 @@
 - `baseline` 表示“可能改变编辑器/示例截图”，用于债务清单，**不**表示 PR 要跑 `baseline`。
 - 每个 `SUITES` 套件要么被至少一条规则提到，要么在 `nightlyOnly` 里写原因——照搬 `e2e/coverage.json` 的“没测也要写原因”原则，防止新套件永远只能夜间跑。
 - 每条 glob 必须至少命中一个被 git 跟踪的文件；规则死掉时 `pnpm test` 报错。
-- 没有命中的改动走 `fallback`：跑 smoke，`--explain` 标 `FALLBACK`，CI 摘要里也列出来。第一阶段**不因兜底失败**，先让缺口可见；稳定后再决定是否收紧。
+- 没有命中的改动走 `fallback`：跑 smoke，打印 `FALLBACK`，CI 摘要里也列出来。第一阶段**不因兜底失败**，先让缺口可见；稳定后再决定是否收紧。
 
-示例规则在实施时补全（composer、图层树/侧栏、各类型编辑区、server 配置与委托、core 格式、export、import、sandbox、i18n、e2e helper、示例项目、脚本与 workflow）。
+实施后是 44 条规则（composer、侧栏/图层树、各类型编辑区、server、core、export、import、sandbox、i18n、示例项目、脚本与 workflow 等），68 个套件由规则命中，`baseline` / `delegate` / `perf` 三个只在夜间跑；`scripts/check-impact.mjs` 保证没有孤儿套件和死 glob。
 
 ### 6.2 一个入口：`pnpm verify`
 
 | 命令 | 作用 |
 |---|---|
-| `pnpm verify --changed` | 解析改动（工作区 + 已暂存 + 相对 `--base`），打印计划，跑 `pnpm test` / typecheck / knip / depcheck，再跑命中的 e2e 套件，最后打印基线债务 |
-| `pnpm verify --changed --plan` | 只打印计划：每个文件命中哪条规则、兜底、套件、基线影响、预计耗时 |
+| `pnpm verify --changed` | 解析改动（工作区 + 已暂存 + 相对 `--base`），打印计划，跑 `pnpm test` / typecheck / knip / depcheck，再跑命中的 e2e 套件；最后指出基线影响（债务用 `baseline-debt`） |
+| `pnpm verify --changed --dry-run`（或 `--plan`） | 只打印计划：每个文件命中哪条规则、兜底、套件、基线影响、预算 |
+| `pnpm verify --changed --json` | 同一份计划输出为 JSON，给脚本用 |
+| `pnpm verify --changed --list-suites` | 只输出一行套件名（包含 smoke 的并集） |
 | `pnpm verify --changed --no-e2e` | 只跑静态/单元检查 |
-| `pnpm verify editor` | 按区域（`canvas`、`slides`、`design-system`、`dashboard`、`docs`、`motion`、`editor`、`ui-ux`、`import-export`、`server`）取规则并跑 |
-| `pnpm verify --changed --list-suites` | 给 CI 用：只输出套件名；必须包含 smoke 的并集 |
-| `pnpm verify baseline-debt` | 列出上次录制以来触及 `baseline: true` 路径的提交与 PR，**不录制** |
+| `pnpm verify --all` | 所有套件，但 `delegate`（真实 claude）除外 |
+| `pnpm verify attach chat_panel` / `--suites attach,chat_panel` | 显式套件，不与 smoke 合并 |
 | `pnpm verify --changed --base origin/main` | 指定比较基准 |
+| `pnpm verify baseline-debt` | 列出上次录制以来触及 `baseline: true` 路径的提交，按区域汇总；**不录制**（阶段 3） |
 
 实现要点：
 
-- 与 CI 共用同一段解析逻辑（一个 Node 脚本，例如 `scripts/verify.mjs`；`e2e/run.py` 不需要知道 git）。
-- 不新增依赖：glob 匹配自己写一个支持 `*` / `**` 的小函数，或复用现有 devDependency；如果实现时发现不值得，再讨论。
-- `run.py` 当前是 `picked = args or SMOKE`，位置参数会**替换** smoke。因此 `--list-suites` 要显式输出 `SMOKE ∪ impact`，或给 `run.py` 加“`--smoke` 与具名套件取并集”的语义。二选一，不能默认。
+- 与 CI 共用同一段解析逻辑（`scripts/verify-lib.mjs`；`e2e/run.py` 不需要知道 git）。
+- 套件并集由脚本输出（`SMOKE ∪ impact`），不改 `run.py` 的 `picked = args or SMOKE` 语义。
+- `--files` 用来在没有 git diff 的场景测试解析（`scripts/verify.test.mjs` 用它覆盖真实案例）。
+- 预算超出只打警告并退出 0，不截断套件。
+- 不新增依赖：glob 匹配自己写一个支持 `*` / `**` 的小函数。
 - 失败即非零退出；兜底/未映射只打印，不让无关改动变红。
 - 不碰 `projects/`；`run.py` 已有的“示例项目脏了不跑”保护继续生效。并行线程用 `DC_E2E_OFFSET`。
 
-### 6.3 CI：PR 跑“smoke ∪ impact”，夜间继续全量
+### 6.3 CI：PR 跑“smoke ∪ impact”，夜间继续全量（阶段 2，未实施）
 
-- PR 的 e2e 作业里，先取到 base（`fetch-depth: 0` 或显式 `git fetch origin main`），再 `node scripts/verify.mjs --changed --base origin/main --list-suites`，与 smoke 合并后交给 `e2e/run.py`。
-- 设预算：按 `WEIGHTS` 汇总，例如最多 900 秒或 8 个套件；超出的规则按“命中具体规则优先于兜底、与改动类型最近的优先”保留，其余在摘要里写“留给夜间”。预算是拍板项（见 §12）。
-- 作业摘要打印：改动文件 → 规则 / 套件 / `FALLBACK` / 基线影响；让 reviewer 一眼看到有没有漏规则。
+- 本地 CI 骨架落地后，PR 的 e2e 作业先取到 base（`fetch-depth: 0` 或显式 `git fetch origin main`），再取 `pnpm verify --changed --base origin/main --list-suites`（已含 smoke），交给 `e2e/run.py`。
+- 预算：`pnpm verify` 按 `WEIGHTS` 汇总，默认 900 秒 / 8 个 impact 套件；超出只警告、不截断、不失败。先观察两周，再考虑设为必过。
+- 作业摘要打印 `--markdown` 计划：改动文件 → 规则 / 套件 / `FALLBACK` / 基线影响；让 reviewer 一眼看到有没有漏规则。
 - 夜间与 tag 的全量、4 片、`baseline` 单独作业**不变**。PR 仍然不跑 `baseline`。
 - 不在 CI 里解析 PR 描述来决定跑什么；PR 描述只记录人做的判断（见 §6.5）。
-- `pnpm test` 里增加 impact map 校验：套件存在、每个套件有归宿或原因、glob 不落空、`nightlyOnly` 名字合法。
+- `pnpm test` 里的 impact map 校验已实现：套件存在、每个套件有归宿或原因、glob 不落空、`nightlyOnly` 名字合法。
 
 ### 6.4 截图基线：只加“债务”，不恢复录制
 
@@ -214,22 +219,26 @@
 - 只出 issue 与这份说明；不改代码、不改 CI、不录基线。
 - 需要拍板：命名、PR 预算、是否先报告后强制、map 的位置与字段。
 
-### 阶段 1（MVP）
+### 阶段 1（MVP，已实施）
 
-- `e2e/impact.json`（先覆盖最近出过问题的区域：composer、侧栏/图层树、各类型编辑区、server、core、export、import、i18n、e2e helper）。
-- `scripts/verify.mjs`：`--changed` / `--plan` / `--area` / `--list-suites` / `--no-e2e`。
-- `scripts/check-impact.mjs` 接进 `pnpm test`。
-- PR e2e 作业改为“smoke ∪ impact”，带预算与摘要；修 `run.py` 的并集语义或让脚本输出并集。
-- 文档：`docs/{en,zh}/development.md` 增加 `pnpm verify` 一段；`.design/harness.md` 更新“验证基准的入口”；`CLAUDE.md` 的 Build and test 段加一行。
-- 验收：改 `RequestBar` 的计划里出现 `attach`；改图层树的计划里出现 `delete`；故意写一条死 glob 时 `pnpm test` 失败；PR 摘要能看到每个文件命中的规则；PR 的 e2e 墙钟在预算内。
+- `e2e/impact.json`：44 条规则覆盖 68 个套件，`baseline`、`delegate`、`perf` 三个只在夜间跑并写明原因；兜底跑完整 smoke。
+- `scripts/verify.mjs` + `scripts/verify-lib.mjs`：`--changed`（默认）、`--dry-run`/`--plan`、`--json`、`--list-suites`、`--markdown`、`--all`、`--suites`/显式套件名、`--base`、`--files`、`--no-core`、`--no-e2e`；打印每个文件的规则、每个套件的原因、兜底和预算。
+- `scripts/check-impact.mjs` 接进 `pnpm test`；`scripts/verify.test.mjs` 覆盖 RequestBar → attach/chat_panel、图层树 → delete/layers、文档 → docs、未知路径 → smoke、e2e 套件文件、显式列表和预算。
+- 文档：`docs/{en,zh}/development.md` 增加 `pnpm verify` 一段；`.design/harness.md` 更新；`CLAUDE.md` 的 Build and test 段加一行。
+- 验收（本地）：改 `RequestBar` 的计划里出现 `attach`；改图层树的计划里出现 `delete`；改文档出现 `docs`；未知路径落到 smoke 并标 `FALLBACK`；死 glob 让 `pnpm test` 失败。
 
-### 阶段 2
+### 阶段 2（PR/CI 接线，等本地 CI 骨架）
 
-- `baseline-debt` 报告与批量录制流程文档（录制本身仍等人手动触发）。
-- #680/#683 的配置契约测试；#625/#629 的 e2e helper AST 检查。
+- 本地 CI 线程的 `script/check/changed` 调用 `pnpm verify --changed --json`（或 `--list-suites`），不重复解析 diff。
+- PR 作业跑 `smoke ∪ impact`，把“跑了哪些、为什么、是否超预算”写进作业摘要；超预算只警告，不阻塞。等 `script/check` 的骨架落地后只改 verify 接入的那一段 workflow。
 - PR 模板的 `## Verification` 段；可选地由 CI 发一条摘要评论（需要 `pull-requests: write`，是权限变更，单独决定）。
 
-### 阶段 3（可选）
+### 阶段 3（baseline-debt）
+
+- `pnpm verify baseline-debt`：从 `e2e-baselines` 最新提交的说明里取录制来源，列出之后触及 `baseline: true` 路径的提交，按区域汇总；只读，不录制。
+- #680/#683 的配置契约测试；#625/#629 的 e2e helper AST 检查，作为独立的小改动。
+
+### 阶段 4（可选）
 
 - 重复 CSS 选择器检查；coverage ratchet；按区域的历史失败统计来校准规则（季度回看）。
 
@@ -265,11 +274,17 @@
 - PR 模板现有的“前端改动带截图”要求不变；`## Verification` 是补充，不是替代。
 - 用户暂停截图基线的决定被尊重：只加只读的债务报告，不触发录制。
 
-## 12. 需要拍板的问题
+## 12. 已拍板
 
-1. 入口叫什么：`pnpm verify`（与 `.research/harness.md` 里暂缓的“对外 verify”区分开）还是 `pnpm e2e --changed`？
-2. PR 的 e2e 预算：允许多少墙钟时间/多少个套件（例如 900 秒、8 个）？新增的套件先“报告不拦”多久，再考虑设为必过？
-3. impact map 放在 `e2e/impact.json` 是否合适，还是和 `e2e/coverage.json` 合并成一个 `e2e/verification.json`？本文倾向分开：一个回答“改动影响谁”，一个回答“功能在哪些类型测过”。
-4. 兜底（未命中规则）第一阶段只警告；什么时候收紧为失败？
-5. 截图基线债务由谁在什么时候批量处理？（本方案只提供清单，不排期。）
-6. map 的改动是否需要 CODEOWNERS 或固定的 reviewer 规则？（仓库当前没有 CODEOWNERS。）
+1. 入口叫 `pnpm verify`；它是仓库内的改动解析入口，不是 `.research/harness.md` 里暂缓的对外 verify。
+2. PR 预算先用 900 秒 / 8 个 impact 套件；超出只警告、不阻塞，先报告两周再考虑设为必过。
+3. impact map 放在 `e2e/impact.json`，与 `e2e/coverage.json` 分开：一个回答“改动影响谁”，一个回答“功能在哪些类型测过”。
+4. 没有规则的路径跑完整 smoke，并在输出里要求补规则或在 PR 里说明；第一阶段不因兜底失败。
+5. 截图基线债只读（`pnpm verify baseline-debt`），录制仍由人手动触发，不自动录。
+6. map 的改动暂不加 CODEOWNERS；按测试变更评审。
+
+## 13. 还没定的
+
+- 兜底什么时候从警告收紧为失败（看两周内的兜底次数）。
+- 截图基线债务的批量处理时间（本方案只提供清单，不排期）。
+- 阶段 2 的 CI 接线由本地 CI 骨架（`script/check`）定；本线程只改 verify 接入的那一段。
