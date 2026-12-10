@@ -27,6 +27,7 @@ import { ReviewPane } from './panes/ReviewPane';
 import { JQueryBox } from './panes/JQueryBox';
 import { TemplateValues, TweaksTab } from './props/TemplateValues';
 import { AnimRow, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
+import { SidebarSection } from '../../ui/sidebar';
 
 /** Layers on top; Properties / Code / Tweaks for whatever is selected below. */
 function Inspector() {
@@ -168,19 +169,21 @@ function Inspector() {
             <div style={{ color: 'var(--ink)', fontWeight: 500 }}>{t('panel.empty.nothingSelected')}</div>
             {t('panel.empty.nothingSelectedHint')}
           </div>
-          <h3>{t('panel.canvas.title')}</h3>
-          <Row label={t('panel.canvas.name')}>
-            <Field value={canvas.title} numeric={false} onCommit={(v) => v.trim() && editCanvas((c) => (c.title = v.trim()), `title → ${v.trim()}`)} label={t('panel.canvas.nameLabel')} />
-          </Row>
+          <SidebarSection dense title={t('panel.canvas.title')} sx={{ gap: 1 }}>
+            <Row label={t('panel.canvas.name')}>
+              <Field value={canvas.title} numeric={false} onCommit={(v) => v.trim() && editCanvas((c) => (c.title = v.trim()), `title → ${v.trim()}`)} label={t('panel.canvas.nameLabel')} />
+            </Row>
+          </SidebarSection>
         </div>
         {isCanvas && <TemplateValues />}
         <div className="sec">
           <DsInstall />
-          <h3>{t('panel.canvas.shortcuts')}</h3>
-          <ShortcutLine kind="design" />
-          <p className="hint" style={{ margin: 0 }}>
-            {t('panel.canvas.howTo')}
-          </p>
+          <SidebarSection dense title={t('panel.canvas.shortcuts')} sx={{ gap: 1 }}>
+            <ShortcutLine kind="design" />
+            <p className="hint" style={{ margin: 0 }}>
+              {t('panel.canvas.howTo')}
+            </p>
+          </SidebarSection>
         </div>
       </>
     );

@@ -1,6 +1,6 @@
 # 编辑器的 UI 层：直接使用 Tingly Box 的 MUI 主题
 
-状态：**主题、请求栏、右侧栏页签与侧栏外壳（Review / 看板 / 评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器 / 画布图层树与文件列表）已实施**；其余面板、列表和对话框仍在 CSS 上，按需迁移。请求栏的交互见
+状态：**主题、请求栏、右侧栏页签与侧栏外壳（Review / 看板 / 评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器 / 画布图层树与文件列表 / 检查器分区标题 / 设计系统左导航）已实施**；其余面板、列表和对话框仍在 CSS 上，按需迁移。请求栏的交互见
 [composer.md](./composer.md)，右侧栏这次只换了页签条（[right-panel.md](./right-panel.md)），
 主题来源见 [editor-themes.md](./editor-themes.md)，
 跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
@@ -87,14 +87,17 @@ Tingly Box 的 Composer；业务（store、附件、delegate、interject、i18n�
 |---|---|---|
 | 1 | MUI 依赖、主题映射、Provider、请求栏移植、#668 停靠切换 | **已实施** |
 | 2 | 右侧栏 tab 化（#103）以同一主题为基座 | **已实施**（只做 Files 页签，见 [right-panel.md](./right-panel.md)） |
-| 3 | 侧栏外壳原语（`ui/sidebar.tsx`：`SidebarHeader` / `SidebarSection` / `SidebarRow` / `CountBadge` / `EmptyState`），先迁 Review、看板 Sources / Code 与文档评论栏；随后文档标签栏与大纲；再是幻灯片缩略图列的分组标题与添加外壳、动效检查器的分区标题 | 第一批**已实施**；文档标签栏与大纲**已实施**（行内重命名与行菜单仍自定义）；幻灯片缩略图列与动效检查器标题**已实施**（缩略图、时间轴、图层行仍手写）；画布图层树与文件列表**已实施**（空态 / 计数 / 文件分组标题用共享件；图层行、拖拽、多选、文件密行仍手写）；其余侧栏逐个迁移 |
+| 3 | 侧栏外壳原语（`ui/sidebar.tsx`：`SidebarHeader` / `SidebarSection`（含 `dense` 标题）/ `SidebarSubheading` / `SidebarRow` / `CountBadge` / `EmptyState`），先迁 Review、看板 Sources / Code 与文档评论栏；随后文档标签栏与大纲；再是幻灯片缩略图列的分组标题与添加外壳、动效检查器的分区标题 | 第一批**已实施**；文档标签栏与大纲**已实施**（行内重命名与行菜单仍自定义）；幻灯片缩略图列与动效检查器标题**已实施**（缩略图、时间轴、图层行仍手写）；画布图层树与文件列表**已实施**（空态 / 计数 / 文件分组标题用共享件；图层行、拖拽、多选、文件密行仍手写）；检查器各类型的分区标题与设计系统左导航**已实施**（`dense` 标题与 `SidebarSubheading` 让标题对齐字段；字段控件、导航列宽与命名空间行仍手写） |
 | 4 | 菜单 / 对话框 / 分段控件按需迁移 | 后续，逐个替换，不改行为 |
 | 5 | 画布、幻灯片、文档内部的外观 | 不迁移：工作内容有自己的颜色与排版 |
 
 侧栏迁移的规矩：外壳（标题行、分组标题、行、计数、空态）进 MUI，外壳的样式来自主题，语义 class
-（`.rvcard`、`.rvempty`、`.crail`、`.srcrow`、`.dashside`、`.tag` 等）只留作选择器和 e2e 契约；
+（`.rvcard`、`.rvempty`、`.crail`、`.srcrow`、`.dashside`、`.tag`、`.sec`、`.navi` 等）只留作选择器和 e2e 契约；
 高频自定义控件（图层树、代码框、时间轴、文件密行、缩略图、评论卡片）保留手写，只套新外壳。
 一列的外框（宽度变量、边框、滚动、内边距）仍由区域 CSS 管，`SideResizer` 不动（它读写本机列宽）。
+检查器这类**已经给分区加了内边距**的面板用 `SidebarSection dense`（或在一个 `.sec` 里只换标题时的
+`SidebarSubheading`）：标题不再自带列内边距，和下方字段行同一条左线；分区外壳的 padding、border 与
+gap 仍由 `.sec` 管，字段行原样保留。
 
 迁移一个面板时的判据：行为与 class 契约不变、只在被替换的组件内部换实现；一次一个 PR，
 带上该面板的 e2e 与截图。遇到必须大改既有 CSS 才能解决的冲突，先用局部覆盖绕开，

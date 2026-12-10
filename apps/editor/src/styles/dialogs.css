@@ -546,14 +546,6 @@
 }
 
 
-.linkedp h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-}
-
-
 .linkedp.compact {
   padding-top: 6px;
   border-top: 1px solid var(--line);

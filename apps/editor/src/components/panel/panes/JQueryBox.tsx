@@ -1,6 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { useStore } from '../../../store';
 import { runJQuery } from '../../../jquery';
+import { SidebarSection } from '../../../ui/sidebar';
 
 /**
  * jQuery typed by hand, through the same execution and write-back path as any
@@ -16,8 +17,7 @@ export function JQueryBox({ file, handle }: { file: string; handle?: string }) {
     void runJQuery(file, draft);
   };
   return (
-    <div className="sec jqbox">
-      <h3>jQuery</h3>
+    <SidebarSection dense className="sec jqbox" title="jQuery">
       <textarea
         className="code"
         rows={4}
@@ -47,6 +47,6 @@ export function JQueryBox({ file, handle }: { file: string; handle?: string }) {
           {t('panel.jquery.run')}
         </button>
       </div>
-    </div>
+    </SidebarSection>
   );
 }

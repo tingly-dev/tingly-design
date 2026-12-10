@@ -146,7 +146,7 @@ export function SceneProps({ file }: { file: string }) {
   const trKind = tr[0] || 'cut';
   const trMs = tr[1] ?? '';
   return (
-    <SidebarSection className="sec" title={t('motion.sceneProps.heading')}>
+    <SidebarSection dense className="sec" title={t('motion.sceneProps.heading')}>
       <Row label={t('motion.sceneProps.id')}>
         <code className="hint">{id}</code>
       </Row>
@@ -192,7 +192,7 @@ export function SceneProps({ file }: { file: string }) {
       <Row label={t('motion.sceneProps.textColor')}>
         <ColorField value={getStyle(style, 'color') ?? ''} onCommit={(v) => set('color', v || null)} label={t('motion.sceneProps.textColor')} />
       </Row>
-      <SidebarSection title={t('motion.sceneProps.check')}>
+      <SidebarSection dense title={t('motion.sceneProps.check')}>
         <IssueList issues={issues} file={file} valid={t('motion.sceneProps.valid')} />
       </SidebarSection>
     </SidebarSection>
@@ -223,12 +223,12 @@ export function MotionProps() {
     }
   };
   return (
-    <SidebarSection className="sec">
+    <SidebarSection dense className="sec">
       <div className="empty" style={{ textAlign: 'center', padding: '8px 0 4px' }}>
         <div style={{ color: 'var(--ink)', fontWeight: 500 }}>{t('motion.motionProps.nothingSelected')}</div>
         {t('motion.motionProps.hint')}
       </div>
-      <SidebarSection title={t('motion.motionProps.heading')} sx={{ gap: 2 }}>
+      <SidebarSection dense title={t('motion.motionProps.heading')} sx={{ gap: 2 }}>
         <Row label={t('motion.motionProps.name')}>
           <Field
             value={m.title}
@@ -262,7 +262,7 @@ export function MotionProps() {
           />
         </Row>
       </SidebarSection>
-      <SidebarSection title={t('motion.motionProps.formats')} sx={{ gap: 2 }}>
+      <SidebarSection dense title={t('motion.motionProps.formats')} sx={{ gap: 2 }}>
         <div className="mformats">
           {names.map((name, i) => (
             <div key={name} className="mformat">
@@ -311,7 +311,7 @@ export function MotionProps() {
           {t('motion.motionProps.formatsHint')}
         </p>
       </SidebarSection>
-      <SidebarSection title={t('motion.motionProps.shortcuts')}>
+      <SidebarSection dense title={t('motion.motionProps.shortcuts')}>
         <ShortcutLine kind="motion" />
       </SidebarSection>
     </SidebarSection>
@@ -422,7 +422,7 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
     />
   );
   return (
-    <SidebarSection className="sec manim" title={t('motion.anim.heading')}>
+    <SidebarSection dense className="sec manim" title={t('motion.anim.heading')}>
       <Row label={t('motion.anim.enter')}>{presetRow('in', shown.inSpec)}</Row>
       {shown.inSpec && (
         <>

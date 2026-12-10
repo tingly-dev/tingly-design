@@ -30,6 +30,7 @@ import {
 } from '../../icons';
 import { ColorField, Field, Row, Select, contrastRatio, isTransparent, px, toHex, toLength } from '../fields';
 import { Segmented } from '../../Segmented';
+import { SidebarSection } from '../../../ui/sidebar';
 
 type Set_ = Record<string, string | null>;
 
@@ -240,16 +241,19 @@ export function ElementProps({ file, el, info }: { file: string; el: DcElement; 
         </div>
       </div>
 
-      <div className="sec">
-        <h3>
-          {t('panel.field.size')}
+      <SidebarSection
+        dense
+        className="sec"
+        title={t('panel.field.size')}
+        action={
           <button className="ib add" aria-label={t('panel.el.addLimit')} onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             setAddMenu({ x: r.right, y: r.bottom + 4 });
           }}>
             <Plus />
           </button>
-        </h3>
+        }
+      >
         <Row label={t('panel.field.w')}>
           <Field value={px(sv('width'))} placeholder={info ? String(Math.round(info.rect.w)) : ''} onCommit={one('width')} label={t('panel.field.width')} unit={sv('width').endsWith('%') ? '' : 'px'} />
           <Select narrow value={axisMode('w')} options={MODES} onChange={(m) => setMode('w', m)} label={t('panel.el.widthMode')} />
@@ -310,10 +314,9 @@ export function ElementProps({ file, el, info }: { file: string; el: DcElement; 
             ))}
           </Menu>
         )}
-      </div>
+      </SidebarSection>
 
-      <div className="sec">
-        <h3>{t('panel.el.layout')}</h3>
+      <SidebarSection dense className="sec" title={t('panel.el.layout')}>
         <Row label={t('panel.el.layout')}>
           <Select
             value={layout}
@@ -403,11 +406,10 @@ export function ElementProps({ file, el, info }: { file: string; el: DcElement; 
             ))}
           </div>
         )}
-      </div>
+      </SidebarSection>
 
       {hasText && (
-        <div className="sec">
-          <h3>{t('panel.el.text')}</h3>
+        <SidebarSection dense className="sec" title={t('panel.el.text')}>
           <Row label={t('panel.el.style')}>
             <Select
               value={dsPreset || preset}
@@ -461,14 +463,13 @@ export function ElementProps({ file, el, info }: { file: string; el: DcElement; 
               onChange={(v) => set({ 'text-align': v === 'left' ? null : v })}
             />
           </Row>
-        </div>
+        </SidebarSection>
       )}
 
       {el.ns === 'svg' ? (
         <SvgLook file={file} el={el} />
       ) : (
-        <div className="sec">
-          <h3>{t('panel.el.appearance')}</h3>
+        <SidebarSection dense className="sec" title={t('panel.el.appearance')}>
           <Row label={t('panel.field.fill')}>
             <ColorField value={bg} computed={cv('background-color')} onCommit={(v) => set({ background: v.trim() || null, 'background-color': null })} label={t('panel.field.fillColor')} bound={colorHole('background', 'background-color')} onCommitBound={putTweak} />
             {bg && (
@@ -524,12 +525,11 @@ export function ElementProps({ file, el, info }: { file: string; el: DcElement; 
               <ColorField value={sv('border-color')} computed={cv('border-top-color')} onCommit={(v) => set({ 'border-color': v.trim() || null })} label={t('panel.field.borderColor')} bound={colorHole('border-color')} onCommitBound={putTweak} />
             </Row>
           )}
-        </div>
+        </SidebarSection>
       )}
 
       {el.ns !== 'svg' && (
-        <div className="sec">
-          <h3>{t('panel.el.effects')}</h3>
+        <SidebarSection dense className="sec" title={t('panel.el.effects')}>
           <Row label={t('panel.el.shadow')}>
             <Select
               value={shadowKey}
@@ -555,7 +555,7 @@ export function ElementProps({ file, el, info }: { file: string; el: DcElement; 
               onChange={(v) => set({ overflow: v === 'hidden' ? 'hidden' : null })}
             />
           </Row>
-        </div>
+        </SidebarSection>
       )}
     </>
   );
@@ -580,8 +580,7 @@ function SvgLook({ file, el }: { file: string; el: DcElement }) {
     return '';
   };
   return (
-    <div className="sec">
-      <h3>{t('panel.el.appearance')}</h3>
+    <SidebarSection dense className="sec" title={t('panel.el.appearance')}>
       <Row label={t('panel.field.fill')}>
         <ColorField value={own('fill')} computed={inherited('fill') || '#000000'} onCommit={put('fill')} label={t('panel.field.fillColor')} />
       </Row>
@@ -592,6 +591,6 @@ function SvgLook({ file, el }: { file: string; el: DcElement }) {
       <Row label={t('panel.field.opacity')}>
         <Field value={own('opacity')} placeholder={inherited('opacity') || '1'} onCommit={put('opacity')} label={t('panel.field.opacity')} />
       </Row>
-    </div>
+    </SidebarSection>
   );
 }

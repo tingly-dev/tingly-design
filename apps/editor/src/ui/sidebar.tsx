@@ -10,6 +10,10 @@ import type { ReactNode } from 'react';
  * adds only a semantic class (which e2e may select) and the layout its column
  * needs. High-touch content (thumbnails, layer rows, comment threads, the code
  * editor) stays hand-written and only sits inside this shell.
+ *
+ * `SidebarSection`'s `dense` heading and `SidebarSubheading` are for a pane that
+ * already pads its sections (the inspector's `.sec`): the heading then lines up
+ * with the rows instead of taking the column padding twice.
  * See .design/design-ui.md.
  */
 
@@ -63,21 +67,44 @@ export function SidebarHeader({ title, hint, actions, className }: { title: Reac
   );
 }
 
-/** A group of rows under a small muted heading. */
-export function SidebarSection({ title, children, className, action, ariaLabel, sx }: { title?: ReactNode; children?: ReactNode; className?: string; action?: ReactNode; ariaLabel?: string; sx?: SxProps<Theme> }) {
+/** The one section-heading style: a quiet, muted title with room for an action on the right. */
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <Typography variant="subtitle2" component="h3" sx={{ m: 0, fontWeight: 600, color: 'text.secondary', flex: 1, minWidth: 0 }}>
+      {children}
+    </Typography>
+  );
+}
+
+/**
+ * A group of rows under a small muted heading.
+ *
+ * `dense` is for a section that already sits in a padded pane (the inspector's `.sec`):
+ * the heading then has no padding of its own, so it lines up with the rows below it.
+ */
+export function SidebarSection({ title, children, className, action, ariaLabel, sx, dense }: { title?: ReactNode; children?: ReactNode; className?: string; action?: ReactNode; ariaLabel?: string; sx?: SxProps<Theme>; dense?: boolean }) {
   return (
     <Box component="section" className={className} aria-label={ariaLabel} sx={[{ display: 'flex', flexDirection: 'column', gap: 0.25, minWidth: 0 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
       {(title !== undefined || action !== undefined) && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pt: 1.5, pb: 0.5, minWidth: 0 }}>
-          {title !== undefined && (
-            <Typography variant="subtitle2" component="h3" sx={{ m: 0, fontWeight: 600, color: 'text.secondary', flex: 1, minWidth: 0 }}>
-              {title}
-            </Typography>
-          )}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: dense ? 0 : 1.5, pt: dense ? 0 : 1.5, pb: dense ? 0.25 : 0.5, minWidth: 0 }}>
+          {title !== undefined && <SectionTitle>{title}</SectionTitle>}
           {action}
         </Box>
       )}
       {children}
+    </Box>
+  );
+}
+
+/**
+ * A heading inside a section that already has its own shell (an inspector `.sec`, a form):
+ * same type and colour as `SidebarSection`'s title, no padding and no row group around it.
+ */
+export function SidebarSubheading({ children, action, className, sx }: { children: ReactNode; action?: ReactNode; className?: string; sx?: SxProps<Theme> }) {
+  return (
+    <Box className={className} sx={[{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
+      <SectionTitle>{children}</SectionTitle>
+      {action}
     </Box>
   );
 }
