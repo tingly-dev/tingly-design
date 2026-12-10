@@ -1,6 +1,6 @@
 # 编辑器平台化：可复用与嵌入的宿主契约
 
-状态：**方案，未实施**。现行契约仍是 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md) 的 protocol 1；本文定义目标契约（protocol 2）、HostAdapter 的边界和分阶段实施计划。确认后才动实现代码。
+状态：**方案，未实施**。现行契约仍是 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md) 的 protocol 1；本文定义目标契约（协议版本见 §2.2，升 2 或保持 1 待选）、HostAdapter 的边界和分阶段实施计划。确认后才动实现代码。
 
 相关说明：[tingly-box-integration.md](./tingly-box-integration.md)（宿主侧怎么接，TB 仓库未改）、[theming.md](../docs/en/theming.md)（主题值）、[architecture.md](../docs/en/architecture.md)（服务器与沙箱）。
 
@@ -66,6 +66,15 @@
 - **G11 下载旁路**：`downloadUrl()` 直接 `<a download>`，画布导出的图片走这条；未来的保存桥会漏掉。
 - **G12 运行模式不显式**：只有 `EMBEDDED = window.parent !== window`；哪些行为在嵌入时不同没有一处写清。
 
+**范围分级**（避免路线图铺得太宽）：
+
+| 级别 | 缺口 | 为什么 |
+|---|---|---|
+| 平台化必须 | G3、G7、G8、G9、G10、G12 | 没有能力协商、来源/嵌入边界、宿主要求清单、单一边界、多段前缀和显式模式，“可复用”就不成立；都是小改动或纯文档 |
+| 仅当宿主真的需要 | G1、G2、G4、G5、G6、G11 | `<a download>`、`window.open`、页内 toast 在普通跨源 iframe 里已经可用；只有宿主受限、或明确要接管这些体验时才做。G11 是 G1 的子项，随 G1 一起做 |
+
+路线图据此分两层：第 1、2、6 步属于“必须”，第 3、4、5 步按宿主需求单独启用；不做第 3–5 步也能得到一个可嵌入、可协商、边界清楚的编辑器。
+
 ## 2. 目标设计
 
 ### 2.1 一条边界：HostAdapter
@@ -102,14 +111,25 @@ export function runStateToHost(state: RunState): void;
 - **统一入口**：`download()` / `openExternal()` / `toast()` / 选中变化 / 运行状态都只调 HostAdapter，不直接碰 `parent`。
 - **主题与语言**：`installHost()` 收 `set-theme` / `set-language` 并调用 `theme.ts` / `i18n.ts` 已有的 setter；两个模块不再各自挂 `message` 监听。
 
-### 2.2 协议 2：hello / ready / 版本与兼容
+### 2.2 协议版本：hello / ready / 版本与兼容
 
-**决策：`PROTOCOL = 2`。** 理由：能力协商是一次契约升级；虽然新消息本身可被旧宿主忽略，但宿主需要一个新的“我支持什么”的入口，用版本号标记这一代最清楚。TB 的接入还没落地（[tingly-box-integration.md](./tingly-box-integration.md)），没有已发布宿主钉在 1，升级成本为零。若评审更想遵守“可忽略的新增不改版本号”，保持 `PROTOCOL = 1` 也能工作，只是能力协商没有版本标记——这是本文唯一需要拍板的兼容性取舍。
+**两种选择**（需要用户拍板）：
+
+| | 升到 2 | 保持 1 |
+|---|---|---|
+| 改哪些文件 | `apps/server/src/layout.ts`（常量）、`apps/editor/src/host.ts`（`hello` / `ready.capabilities`）、`e2e/embed.py`（协议断言）、`docs/en\|zh/embedding.md`（契约）、`docs/en\|zh/development.md`（套件行） | 不改常量；同样的消息按“可忽略新增”加，`ready` 只加字段，`e2e/embed.py` 只加用例 |
+| 清单 / ready 行 / health | `protocol: 2` | `protocol: 1` |
+| 对 TB 现网 iframe | TB 尚未按 1 发布（[tingly-box-integration.md](./tingly-box-integration.md) 明确 TB 仓库未改）；若将来有宿主严格拒绝未知协议，需同步改它的版本 pin | 无感；宿主不需要改任何校验 |
+| 回退成本 | 改回常量与两处断言即可；新消息可保留（旧宿主忽略） | 无需回退；以后要标记能力时代再 +1 |
+| 代价 | 一个已发布宿主若钉死 1 会拒绝 bundle（目前没有） | 能力协商没有版本标记，宿主只能看 `ready.capabilities` |
+| 推荐 | **第 2 步就做能力协商时选 2** | **先把所有桥放在“仅当需要”里、等真有宿主时选 1，再升也不迟** |
+
+无论选哪个，下面的消息表都不变；能力协商也可以先以 protocol 1 的“可忽略新增”落地。
 
 | 方向 | 消息 | 字段 | 规则 |
 |---|---|---|---|
 | 宿主 → 编辑器 | `tingly-design:hello` | `{ protocol, capabilities }` | 加载后立即发；`protocol` 未知时编辑器仍工作，只按已知能力走；未知能力忽略 |
-| 编辑器 → 宿主 | `tingly-design:ready` | 现有字段 + `capabilities: HostCapability[]` | 告诉宿主编辑器这一版能发什么；`protocol` 仍是 2 |
+| 编辑器 → 宿主 | `tingly-design:ready` | 现有字段 + `capabilities: HostCapability[]` | 告诉宿主编辑器这一版能发什么；`protocol` 是 §2.2 选定的值（2 或 1） |
 | 编辑器 → 宿主 | `tingly-design:save-file` | `{ id, name, type, data: Blob }` | 只在 `hello.saveFile` 时发；Blob 走结构化克隆 |
 | 宿主 → 编辑器 | `tingly-design:save-file-result` | `{ id, ok }` | `ok:false` 时编辑器回退 `<a download>`；不回也可，视为宿主接管 |
 | 编辑器 → 宿主 | `tingly-design:open-external` | `{ url }` | 只在 `hello.openExternal` 时发；编辑器已校验 scheme |
@@ -182,60 +202,127 @@ export function runStateToHost(state: RunState): void;
 | 主题 | URL / `set-theme` / `theme-changed` / `DC_THEME` | 嵌入时编辑器仍有自己的入口（UX 原则 2/12） | `hello.theme` 只作能力声明；隐藏入口留到后续 | 编辑器自己的菜单 | 文档 / 后续 |
 | 语言 | URL / `set-language` / `language-changed` / `DC_LANG` | 同上 | 同上 | 编辑器自己的菜单 | 文档 / 后续 |
 | 存储 | localStorage / sessionStorage，已容错 | 第三方 iframe 被分区/拒绝；多实例共享 | 文档写明，不改代码 | 仅内存 | 文档 |
-| 协议 | protocol 1，无握手 | 没有能力协商（G3） | protocol 2 + `hello` / `ready.capabilities` | 按无 hello 处理 | 2 |
+| 协议 | protocol 1，无握手 | 没有能力协商（G3） | 选定版本 + `hello` / `ready.capabilities` | 按无 hello 处理 | 2 |
 | 多段 base path | 代码支持，e2e 只测 `/design` | 覆盖不足（G10） | e2e 加 `/apps/design/<key>` | `/` | 6 |
 
 ## 4. 分阶段计划
 
 每一步一个 commit，先做行为不变的整理，再加消息；任何一步都能单独回退。
 
+### 4.0 公共验证清单与环境
+
+新 worktree 先准备一次：
+
+```bash
+pnpm install
+export CHOKIDAR_USEPOLLING=true   # 机器忙时避免 watch 报 EMFILE
+# 机器上没有 Playwright 浏览器时，指向项目缓存：
+# export PLAYWRIGHT_BROWSERS_PATH=<项目缓存>/ms-playwright
+```
+
+`pnpm e2e` 的套件会自起服务；并行跑时用唯一的 `DC_E2E_OFFSET`（默认端口常被别的线程占用），不要杀别人的进程。
+
+每一步都跑：
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm knip
+pnpm depcheck        # no-circular 必须为 0
+```
+
+涉及页面或消息的步骤，先 `pnpm bundle`，再：
+
+```bash
+python3 e2e/embed.py          # 或 pnpm e2e embed（它先 pnpm bundle）
+```
+
+**mock 宿主落点**：`e2e/embed.py` 现有的内联 `HOST_PAGE`——`window.got` 记录收到的消息，`window.send` 发消息。逐步在页内加：
+
+- 第 2 步：`hello` 与能力声明，断言 `ready.capabilities`；
+- 第 3 步：`save-file` 回执（读 Blob 的 `name` / `type` / `text()`），以及 `ok:false`；
+- 第 4 步：`open-external` 记录；
+- 第 5 步：`selection` / `run-state` / `notify` 断言；
+- 第 6 步：若多个套件复用，抽到 `e2e/fixtures/embed-host.html`；否则保持内联，避免多一份要同步的页面。
+
 ### 第 1 步：把宿主边界收进一个模块（行为不变）
 
 - **改动**：新增 `packages/core/src/embed.ts`（能力名、`parseHello`、消息类型判断，纯函数）；`apps/editor/src/host.ts` 成为唯一 `message` 监听，分发 `open` / `set-theme` / `set-language`（`hello` 暂不处理）；`theme.ts` / `i18n.ts` 删掉自己的监听，暴露 setter；`main.tsx` 调 `installHost()`。
 - **接口**：`hostHas()` 恒 false；`ready` 不变；不发任何新消息。
-- **验证**：`pnpm typecheck`、`pnpm test`（core 新增 `embed.test.ts`：合法/非法 hello、未知能力忽略、未知消息忽略、协议比较）、`pnpm knip`、`pnpm depcheck`、`pnpm e2e embed`（现有 30 项全绿）。
+- **验证清单**：
+  - [ ] `pnpm typecheck`
+  - [ ] `pnpm test`（新增 `packages/core/test/embed.test.ts`：合法/非法 hello、未知能力忽略、未知消息忽略、协议比较）
+  - [ ] `pnpm knip`
+  - [ ] `pnpm depcheck`（`no-circular` 0）
+  - [ ] `pnpm bundle && python3 e2e/embed.py`（现有检查全绿；消息收发与今天一致）
 - **风险/回退**：来源校验只收紧到“已知 origin 才比较”，不改变 `e.source` 主判断；若 e2e 发现消息被丢，回退本 commit 即可。
 
-### 第 2 步：protocol 2 + hello / ready 能力协商
+### 第 2 步：协议版本与 hello / ready 能力协商
 
-- **改动**：`apps/server/src/layout.ts` 的 `PROTOCOL = 2`；`host.ts` 处理 `hello`，`ready` 加 `capabilities`；`docs/en|zh/embedding.md` 更新；`e2e/embed.py` 改协议断言并新增 hello 用例。
+- **改动**：`apps/server/src/layout.ts` 的 `PROTOCOL` 按 §2.2 的选定值（升 2 或保持 1）；`host.ts` 处理 `hello`，`ready` 加 `capabilities`；`docs/en|zh/embedding.md` 更新；`e2e/embed.py` 改协议断言并新增 hello 用例。
 - **接口**：§2.2 的 `hello` / `ready`。
-- **验证**：`e2e embed`：宿主发 hello 后 `ready.capabilities` 含编辑器能力；未知能力被忽略；未知消息不引发错误；不 hello 时行为与第 1 步一致；清单、ready 行、health 都是 2。
+- **验证清单**（先跑 4.0 的公共命令）：
+  - [ ] 清单、ready 行、`/api/health` 的 `protocol` 都是选定值（2 或 1）
+  - [ ] mock 宿主发 `hello` 后，`ready.capabilities` 含编辑器支持的能力
+  - [ ] `hello` 里的未知能力、未知消息都不引发错误，也不改变行为
+  - [ ] 不发 `hello` 时，`open` / `set-theme` / `set-language` / `location` 与第 1 步完全一致
+  - [ ] `pnpm bundle && python3 e2e/embed.py`
 - **风险/回退**：宿主若钉死 1，改回常量即可；消息仍是可忽略新增。
 
 ### 第 3 步：`save-file` 桥
 
 - **改动**：`local.ts`：`catchFile` → `saveFileWithHost` → `<a download>`；`downloadUrl` 只对能拿到 Blob 的调用走宿主（画布导出改成传 Blob）；`host.ts` 管理 `id`、待回执 Blob、`save-file-result` 回退。
 - **接口**：`save-file` / `save-file-result`。
-- **验证**：mock 宿主 e2e：声明 `saveFile` 后点“导出 PNG”，宿主收到 `{name,type,data}` 且内容可读；回 `ok:false` 时编辑器回退下载事件；不 hello 时仍是下载事件。`pnpm e2e export_image` 回归。
+- **验证清单**（先跑 4.0 的公共命令）：
+  - [ ] mock 宿主声明 `saveFile` 后点“导出 PNG”：宿主收到 `{ name, type, data }`，`data.text()` / `arrayBuffer()` 能读出内容
+  - [ ] 宿主回 `save-file-result { ok: false }`：编辑器回退，Playwright `page.wait_for_event('download')` 收到文件
+  - [ ] 不发 `hello`：仍是下载事件，不出现 `save-file`
+  - [ ] `pnpm e2e export_image`（图片导出回归）
+  - [ ] `pnpm bundle && python3 e2e/embed.py`
 - **风险/回退**：大 Blob 内存、对象 URL 提前 revoke；待回执最多 60 秒，失败即回退；出问题去掉宿主分支即可。
 
 ### 第 4 步：`open-external`
 
 - **改动**：新增 `openExternal()` 统一入口（校验 `http`/`https`/`mailto`），替换 `presentState.ts`、`canvas/view.ts`、`docs/DocEditor.tsx`、`docs/FormatControls.tsx`、`canvas/FilesPane.tsx`、`slides/exportDeck.tsx` 的 `window.open` 外链；演示者控制台和 PDF 打印窗保持原样（需要窗口句柄）。
 - **接口**：`open-external`。
-- **验证**：mock 宿主 e2e：点文档外链，宿主收到 URL；不声明能力时 Playwright 捕获 popup；非法 scheme 不发送。
+- **验证清单**（先跑 4.0 的公共命令）：
+  - [ ] mock 宿主声明 `openExternal`，点文档外链：宿主收到 `{ url }`，页面不弹新窗口
+  - [ ] 不声明能力：Playwright 的 `page.on('popup')` 捕到新窗口（与今天一致）
+  - [ ] `javascript:` / `data:` 等非法 scheme 不发送
+  - [ ] `pnpm e2e docs slides`（文档与演示中的外链回归）
+  - [ ] `pnpm bundle && python3 e2e/embed.py`
 - **风险/回退**：宿主声明但不处理会让链接“没反应”；能力即承诺，文档写明；回退为 `window.open`。
 
 ### 第 5 步：`selection` / `run-state` / `notify`
 
 - **改动**：`host.ts` 订阅选中与页变化（节流 120ms）发 `selection`；在快速 AI / Claude Code 运行开始结束处发 `run-state`（用 store 订阅，不 import store 由 host 直接读，避免循环）；`toast()` 额外发 `notify`。
 - **接口**：§2.2 三条消息。
-- **验证**：mock 宿主 e2e：选中一个元素后收到项目/页/数量；mock 模型跑一次快速 AI 收到 running=false/true；一次错误 toast 收到 `level:error`。`pnpm e2e fast chat_panel` 回归。
+- **验证清单**（先跑 4.0 的公共命令）：
+  - [ ] 选中一个元素后收到 `selection`：`project` / `kind` / `page` / `count` / `primary` 正确，且节流后不刷屏
+  - [ ] mock 模型跑一次快速 AI：收到 `run-state { running: true }` 与随后的 `{ running: false }`
+  - [ ] 一次错误 toast：收到 `notify { level: 'error', text }`；页内 toast 照常显示
+  - [ ] 未声明能力时三条消息都不发
+  - [ ] `pnpm e2e fast chat_panel`
+  - [ ] `pnpm bundle && python3 e2e/embed.py`
 - **风险/回退**：消息太吵；节流 + 只在能力声明时发；各条独立，可单独回退。
 
 ### 第 6 步：宿主示例页与 e2e 扩面
 
-- **改动**：`e2e/embed.py` 的宿主页升级为可复用 fixture：发 `hello`、接收 `save-file` / `open-external` / `selection`，记录消息；增加多段前缀 `/apps/design/<key>`、两个 iframe 两个项目的隔离、主题/语言、"未知消息忽略"。
-- **验证**：`pnpm bundle` 后跑 `e2e embed`；`docs/en|zh/embedding.md` 与本文同步；`docs/en|zh/development.md` 的套件行更新。
+- **改动**：`e2e/embed.py` 的宿主页升级为可复用 fixture：发 `hello`、接收已启用的能力消息，记录消息；增加多段前缀 `/apps/design/<key>`、两个 iframe 两个项目的隔离、主题/语言、"未知消息忽略"。第 3–5 步没启用时，只断言已启用的部分，不给未实现的能力写空用例。
+- **验证清单**（先跑 4.0 的公共命令）：
+  - [ ] 多段前缀 `/apps/design/<key>` 下：编辑器页面、`prefix/sandbox/*`、`prefix/api/projects/<p>/raw/*` 都能取到
+  - [ ] 同一宿主页里两个 iframe 打开两个项目：`selection` 的 `project` 不串，主题/语言各自生效
+  - [ ] 未知消息、错误 `hello`、宿主回 `ok:false` 都不影响另一个 iframe
+  - [ ] `docs/en|zh/embedding.md` 与本文同步，`docs/en|zh/development.md` 的套件行更新
+  - [ ] `pnpm bundle && python3 e2e/embed.py`
+  - [ ] `pnpm e2e docs slides motion`（跨类型回归）
 - **风险/回退**：e2e 自起服务、不占固定端口；不与他人进程冲突。
 
-### 验证与回退（总）
+### 回退与总则
 
-- 每步：`pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`（`no-circular` 0）。
-- 页面改动：`pnpm e2e embed`（先 `pnpm bundle`），以及受影响的 `e2e export_image`、`fast`、`chat_panel`、`docs`、`slides`、`motion`。
 - 本地验证优先，不依赖夜间 CI；e2e 用唯一的 `DC_E2E_OFFSET`，新 worktree 先 `pnpm install`，不动别人的进程。
-- 回退：每步独立 commit；协议常量、消息分支、`hello` 能力表都可单独去掉；没有数据迁移。
+- 每步独立 commit；协议常量、消息分支、`hello` 能力表都可单独去掉；没有数据迁移。
+- 一条新消息只有在宿主声明对应能力时才发；删掉能力声明就退回浏览器行为。
 
 ## 5. 明确不做
 
@@ -247,10 +334,11 @@ export function runStateToHost(state: RunState): void;
 - 不把编辑器改成可嵌入的 React 组件；仍是 iframe + HTTP 子进程。
 - 不新增“导航”消息：整页加载 + `location` 镜像已经够用，多一条会形成第二个地址源。
 - 不在本阶段隐藏编辑器自己的主题/语言菜单（那是 UI 变更，且需要 `hello.theme/language` 作为依据）。
+- 桌面端是否要求“不装 Node”属于另一条产品决策，不在本方案内；本文的两种协议选择都不依赖它。
 
 ## 6. 待定问题
 
-1. **协议号**：按本文升到 2，还是遵守“可忽略的新增不改号”保持 1？推荐 2（能力协商需要一代标记），但这是唯一影响宿主的决定。
+1. **协议号**：见 §2.2 的两栏对照。若第 2 步就做能力协商，升 2；若先把桥都放在“仅当需要”里，保持 1，等真有宿主时再升。
 2. **`save-file-result` 超时**：宿主弹保存对话框可能很久；本文不设超时、只认 `ok:false`，60 秒后释放待回执 Blob。是否接受？
 3. **`selection` 的深度**：只发项目/页/数量/主选中的 id 与类型，不发源码、不发名称；宿主需要更多时再扩。
 4. **宿主拥有主题/语言时隐藏编辑器入口**：UX 原则 2/12 支持隐藏，但属于 UI 变更；放在后续独立 PR，用 `hello.theme` / `hello.language` 驱动。
