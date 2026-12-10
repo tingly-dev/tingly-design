@@ -111,7 +111,7 @@ Messages from the editor are addressed to the parent's origin when the browser e
 - **Keyboard.** Focus the frame after opening a project; while it has focus, do not handle global shortcuts (the editor listens on its own window only).
 - **Secure context.** Serve it over HTTPS or localhost: clipboard and fullscreen need it.
 - **Storage.** A third-party frame may have its storage partitioned or blocked; the editor keeps working and remembers less.
-- **Streaming.** Forward `<prefix>/api/projects/<p>/events` and `.../fast-edit` without buffering.
+- **Streaming.** Forward `<prefix>/api/projects/<p>/events` without buffering.
 - **Framing policy.** Set `DC_FRAME_ANCESTORS` to your origin(s); unset, no CSP header is sent.
 - **One server per projects folder.** Two servers on one `DC_PROJECTS` race on the watcher and `.server.json`.
 

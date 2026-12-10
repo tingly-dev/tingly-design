@@ -111,7 +111,7 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 - **键盘。** 打开项目后把焦点给 iframe；它聚焦时宿主不要再处理全局快捷键（编辑器只听自己的 window）。
 - **安全上下文。** 用 HTTPS 或 localhost；剪贴板和全屏需要。
 - **存储。** 第三方 iframe 的存储可能被分区或拒绝；编辑器照常工作，只是记得少一些。
-- **流式响应。** `<前缀>/api/projects/<p>/events` 和 `.../fast-edit` 不要缓冲。
+- **流式响应。** `<前缀>/api/projects/<p>/events` 不要缓冲。
 - **嵌入策略。** 设置 `DC_FRAME_ANCESTORS` 为宿主的源；不设就不发 CSP 头。
 - **一个项目文件夹一个服务器进程。** 同一 `DC_PROJECTS` 上两个进程会争 watcher 和 `.server.json`。
 
