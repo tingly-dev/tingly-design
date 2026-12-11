@@ -6,11 +6,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { CONFIG } from './config';
 
-/** The first Chrome-family browser we can run: DC_CHROME, then the usual places on each system, then Playwright's own. */
+/** The first Chrome-family browser we can run: `tools.chrome`, then the usual places on each system, then Playwright's own. */
 export function findChrome(): string | null {
-  const fromEnv = process.env.DC_CHROME;
-  if (fromEnv) return existsSync(fromEnv) ? fromEnv : null;
+  const fromConfig = CONFIG.tools.chrome;
+  if (fromConfig) return existsSync(fromConfig) ? fromConfig : null;
   const home = process.env.HOME ?? '';
   const pf = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean) as string[];
   const candidates =
@@ -33,13 +34,13 @@ export function findChrome(): string | null {
 /**
  * How we start Chrome: headless, driven over its debugging pipe. Its sandbox needs
  * user namespaces, which root and some CI runners (Ubuntu 24.04's AppArmor rule) do
- * not allow; `DC_CHROME_SANDBOX=0` turns it off there.
+ * not allow; `tools.chromeSandbox: false` turns it off there.
  */
 export function chromeArgs(profile: string): string[] {
   // WebGL (a shader effect) draws on SwiftShader, the CPU: the same picture on every machine, GPU or not.
   // Chrome stopped falling back to it on its own (137+), so without the last flag every effect came out blank
   const args = ['--headless=new', '--remote-debugging-pipe', '--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio', '--disable-background-networking', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, 'about:blank'];
-  if (process.getuid?.() === 0 || process.env.DC_CHROME_SANDBOX === '0') args.unshift('--no-sandbox');
+  if (process.getuid?.() === 0 || CONFIG.tools.chromeSandbox === false) args.unshift('--no-sandbox');
   return args;
 }
 

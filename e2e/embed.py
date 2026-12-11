@@ -5,7 +5,7 @@ fresh projects folder, and serves a host page from another origin that frames th
 import os, asyncio, json, shutil, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from playwright.async_api import async_playwright, expect
-from common import checker
+from common import checker, write_config
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUNDLE = os.path.join(REPO, 'dist', 'tingly-design')
@@ -16,11 +16,12 @@ PROTOCOL = 2
 CAPS = sorted(['saveFile', 'openExternal', 'notify', 'selection', 'runState', 'theme', 'language'])
 
 check, results = checker()
-def launch(projects, prefix=PREFIX, **env):
+def launch(projects, prefix=PREFIX, config=None, **env):
     """Start the bundle as a host would: PORT=0, a base path, its own projects folder; wait for the ready line."""
+    cfg = write_config(os.path.join(os.path.dirname(os.path.abspath(projects)), 'config.json'), ai={}, tools={'chrome': CHROME} if CHROME else None, **(config or {}))
     proc = subprocess.Popen(
         ['node', os.path.join(BUNDLE, 'server.mjs')],
-        env={**os.environ, 'PORT': '0', 'DC_BASE_PATH': prefix, 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1', **env},
+        env={**os.environ, 'PORT': '0', 'DC_BASE_PATH': prefix, 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1', 'DC_CONFIG': cfg, **env},
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     t = time.time()
@@ -240,7 +241,7 @@ async def main():
     os.makedirs(multi_projects, exist_ok=True)
     for name in samples:
         shutil.copytree(os.path.join(REPO, 'projects', name), os.path.join(multi_projects, name), ignore=shutil.ignore_patterns('.*', 'renders'))
-    proc3, ready3 = launch(multi_projects, prefix=multi, DC_FRAME_ANCESTORS="'self' http://localhost:*")
+    proc3, ready3 = launch(multi_projects, prefix=multi, config={'server': {'frameAncestors': "'self' http://localhost:*"}})
     root3 = f'http://127.0.0.1:{ready3["port"]}'
     check('a multi-segment prefix is named by the ready line', ready3['basePath'] == multi and ready3['protocol'] == PROTOCOL, str(ready3))
     status, body, _ = get(root3 + multi + '/api/health')

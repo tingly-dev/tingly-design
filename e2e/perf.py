@@ -24,6 +24,7 @@ Thresholds are regression guards with headroom, not the product targets: the pro
 """
 import asyncio, json, os, shutil, socket, subprocess, sys, statistics, tempfile, time, urllib.request
 from playwright.async_api import async_playwright
+from common import write_config
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -107,7 +108,8 @@ class Server:
             raise RuntimeError(f'ports {API_PORT}/{EDITOR_PORT} are in use; set DC_E2E_OFFSET to a free lane')
         env = {k: v for k, v in os.environ.items() if not k.startswith('ANTHROPIC_')}
         tmp = tempfile.mkdtemp(prefix='dc-perf-')
-        env.update(DC_PROJECTS=FIXTURES, DC_CONFIG=os.path.join(tmp, 'ai.json'), DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}')
+        config = write_config(os.path.join(tmp, 'config.json'), ai={}, tools={'chrome': CHROME} if CHROME else None)
+        env.update(DC_PROJECTS=FIXTURES, DC_CONFIG=config, DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}')
         try:
             say('building the sandbox …')
             log = open(os.path.join(self.logdir, 'sandbox.log'), 'w')

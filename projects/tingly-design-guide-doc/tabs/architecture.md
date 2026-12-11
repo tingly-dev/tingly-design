@@ -4,13 +4,13 @@ One page on how the pieces fit. The long form is in `docs/en/architecture.md`, a
 
 ## One idea
 
-Every project is plain files under `projects/<name>/`. Anyone can change them: you on screen, the fast model, Claude Code, a script, git. The editor never keeps a second copy of the truth; it shows the files and writes back to them.
+Every project is plain files under `projects/<name>/`. Anyone can change them: you on screen, Claude Code, a script, git. The editor never keeps a second copy of the truth; it shows the files and writes back to them.
 
 ![Every editor writes to the same project files](../uploads/architecture.svg)
 
 ## Write-back
 
-A file is parsed with source positions into a DOM copy. After an edit the copy is compared with the original tree and only the changed characters are written: one attribute, one text run, or one parent's children. People, the fast model and conflict replays all use this engine. Claude Code and external tools skip it, so the server watches files, records the change in the journal as external, and tells the editors over SSE.
+A file is parsed with source positions into a DOM copy. After an edit the copy is compared with the original tree and only the changed characters are written: one attribute, one text run, or one parent's children. People and conflict replays use this engine. Claude Code and external tools skip it, so the server watches files, records the change in the journal as external, and tells the editors over SSE.
 
 ## Packages and apps
 
@@ -19,26 +19,23 @@ A file is parsed with source positions into a DOM copy. After an edit the copy i
 | `packages/core` | Formats, write-back, per-kind logic, prompts, launcher cards, design-system looks, project archives, the Claude Design format, PowerPoint import |
 | `packages/export` | Browser-side export: pictures, MP4, WebM, GIF, audio, fonts, PowerPoint |
 | `packages/i18n` | Every UI string, in English and Chinese |
-| `packages/sandbox` | Artboard, dashboard and motion runtimes and the AI executor, run in sandboxed iframes |
+| `packages/sandbox` | Artboard, dashboard and motion runtimes and the jQuery executor, run in sandboxed iframes |
 | `packages/import` | HTML and SVG into a canvas |
-| `apps/server` | Files and versions, SSE, journal, fast AI proxy, Claude Code delegation, rendering, PDF, git, zip, the `tingly-design` command and MCP |
+| `apps/server` | Files and versions, SSE, journal, Claude Code delegation, rendering, PDF, git, zip, the `tingly-design` command and MCP |
 | `apps/editor` | The React editors: shared parts at the root of `components/`, one folder per kind |
 
-## Two ways to ask an AI
+## Asking Claude Code
 
-- Fast AI answers in seconds with jQuery statements that run on a sandbox copy. If a line fails, the whole answer is undone and retried. It works on canvas, slides, a docs passage and a motion scene.
 - Claude Code works for minutes and edits files directly. It works in every kind, keeps one conversation per project, and shows its steps and the files it changed in the run card, with undo for the whole run.
 
 ```mermaid
 flowchart LR
-  Ask[A request] --> Size{How big?}
-  Size -->|one passage or board| Fast[Fast AI: seconds]
-  Size -->|several files| Code[Claude Code: minutes]
-  Fast --> Files[(Project files)]
+  Person[A person's edit] --> Files[(Project files)]
+  Ask[A request] --> Code[Claude Code: minutes]
   Code --> Files
 ```
 
-Both share one connection in the AI settings dialog (Tingly Box suggested), each with its own model name.
+Claude Code's connection is set in the AI settings dialog (its own local sign-in, Tingly Box, or a custom address); ImageGen has a card of its own there.
 
 ## Command line and MCP
 

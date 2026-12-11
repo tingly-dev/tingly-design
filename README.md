@@ -114,17 +114,19 @@ From a terminal, a script or an agent, the `tingly-design` command (`pnpm tingly
 
 ### Configuration
 
+Everything the server can be told lives in one JSON file, `DC_CONFIG`; only the launch contract and the model keys a deployment injects stay in the environment. See [Embedding](docs/en/embedding.md#configuration-file) for the schema and `.design/config-env.md` for why.
+
 | Variable | Purpose |
 |---|---|
-| `DC_LOG_LEVEL` | Server log level on stderr: `error`, `warn`, `info` (default), `debug`, `silent`; see [development](docs/en/development.md#server-log). |
-| `DC_DELEGATE_MODEL` | The model for "hand to Claude Code" (the CLI's default when unset). |
-| `DC_CLAUDE_BASE_URL`, `DC_CLAUDE_API_KEY` | A Claude Code endpoint of its own (`DC_CLAUDE_AUTH_TOKEN` is taken too): ahead of the shared gateway below and of Tingly Box's default, below an explicit choice saved in **AI model settings**. Leave both unset to follow the shared gateway. |
-| `DC_CLAUDE_COMMAND` | The `claude` command to run (a path, or a name on the PATH). Without it the server looks on its PATH (with `PATHEXT` on Windows, so npm's `claude.cmd` works) and in the usual install folders; when there is none, **AI model settings** takes the path by hand. `DC_CLAUDE_BIN` is an alias. |
-| `DC_IMAGE_BASE_URL`, `DC_IMAGE_MODEL`, `DC_IMAGE_API_KEY`, `DC_IMAGE_ENABLED` | Image generation through an OpenAI-style `…/v1/images/generations` address (Claude Code makes a picture when a request needs one). Without them the editor's **AI model settings** has an ImageGen section: Tingly Box fills in its own address, Anthropic has none. The connection's key is reused only for Tingly Box or the same host; otherwise give a key. `DC_IMAGE_ENABLED=0` switches it off everywhere; each project also has its own switch in the request bar. |
-| `DC_CONFIG` | The file AI model settings are saved in (holds the key; owner-only); defaults to `.tingly-design/ai.json` beside the projects folder. |
+| `DC_CONFIG` | The one configuration file (owner-only; it can hold keys). Default: `.tingly-design/config.json` beside the projects folder, or `~/.tingly-design/config.json` for an npm install with no `DC_PROJECTS`. A flat `ai.json` from an earlier version is migrated once. |
 | `DC_PROJECTS` | The projects folder; defaults to `projects/` in this repository. |
 | `PORT` | The server port; defaults to 8787. |
 | `DC_HOST` | The address it listens on; defaults to `127.0.0.1`. Set `0.0.0.0` to reach it from other machines. |
+| `DC_BASE_PATH` | The path prefix it answers under (such as `/design`, for a host that mounts it); unset, the root. |
+| `DC_EXIT_WITH_STDIN` | `1` with stdin a pipe the host holds open: the server exits when the pipe closes. |
+| `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`, `DC_CLAUDE_API_KEY`, `DC_IMAGE_API_KEY` | A host's model gateway and keys; they win over the config's `ai` section. |
+
+The file's sections are `editor` (theme, language), `server` (links, frame-ancestors, launch defaults), `log`, `tools` (Chrome, its sandbox, ffmpeg), `versions` (history retention) and `ai` (the AI model settings, keys included). A first start writes a small default; the settings dialog writes only `ai`.
 
 - No API key is needed to edit by hand. The jQuery box in the Code tab lets you type statements yourself, through the same execution and write-back path as any other edit.
 - "Hand to Claude Code" needs the `claude` command on this machine.
@@ -134,7 +136,7 @@ From a terminal, a script or an agent, the `tingly-design` command (`pnpm tingly
 | | |
 |---|---|
 | **Guides** | [Canvas](docs/en/guide/canvas.md) · [Slides](docs/en/guide/slides.md) · [Design system](docs/en/guide/design-system.md) · [Dashboard](docs/en/guide/dashboard.md) · [Docs](docs/en/guide/docs.md) · [Motion](docs/en/guide/motion.md) · [Claude Design](docs/en/guide/claude-design.md) |
-| **[Themes](docs/en/theming.md)** | Light, dark and Tingly Box's presets, and passing a theme in by URL, script, a host page or `DC_THEME` |
+| **[Themes](docs/en/theming.md)** | Light, dark and Tingly Box's presets, and passing a theme in by URL, script, a host page or `editor.theme` in the config |
 | **[Command line](docs/en/cli.md)** | `tingly-design open`, `serve`, `new`, `list`, `check`, `export`, `import`, `prompt`, `history`, `skills` and `mcp`, for scripts, CI and agents |
 | **[Embedding](docs/en/embedding.md)** | Running inside another app such as Tingly Box: the bundle (`pnpm bundle`), launching it under a path prefix, and the messages between host and editor |
 | **[How it works](docs/en/architecture.md)** | The source format, the write-back engine, Claude Code, collaboration, sandboxing and the repository layout |

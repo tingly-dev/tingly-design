@@ -89,6 +89,18 @@ export function toggleChatIn(ctx: RequestCtx): void {
   });
 }
 
+/**
+ * Open the conversation column on a turn, the bottom feed's way of handing detail over:
+ * the column opens (when the window holds it), the record scrolls to that turn, and the
+ * request history above the bar closes because the bar is now in the column.
+ */
+export function openChatAtIn(turn: string, ctx: RequestCtx): void {
+  ctx.update((s) => {
+    if (!s.kind || !chatFits(s.kind, s.pane)) return {};
+    return { chatOpen: true, chatNote: null, chatFocus: turn, historyOpen: false };
+  });
+}
+
 /** Show a pane (a request, a link from a file chip or a comment): never closes it. */
 export function openPaneIn(id: PaneId, ctx: RequestCtx): void {
   ctx.update((s) => (s.kind && KIND_PANE_IDS[s.kind].includes(id) ? { pane: id } : {}));

@@ -27,6 +27,8 @@ export interface ProjectCtx {
   remarks(name: string): Remark[];
   clearPointers(): void;
   initialPane(kind: ProjectKind): string | null;
+  /** the inspector tab the project opens on (the files list used to be a pane of its own) */
+  initialPanelTab(kind: ProjectKind): string;
   initialChatOpen(kind: ProjectKind, pane: string | null): boolean;
 }
 
@@ -48,8 +50,10 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   const entries: Record<string, { server: FileState | null; pending: unknown[] }> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };
   const kind = projectKind(Object.keys(files));
+  // read the saved tab before initialPane settles the pane (an old `files` pane becomes its tab once)
+  const panelTab = kind ? ctx.initialPanelTab(kind) : 'props';
   const pane = kind ? ctx.initialPane(kind) : null;
-  ctx.update((s) => ({ files: entries, journal, loaded: true, kind, pane, chatOpen: kind ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
+  ctx.update((s) => ({ files: entries, journal, loaded: true, kind, pane, panelTab, chatOpen: kind ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
   if (kind === 'slides') {
     const ids = ctx.slideIds(ctx.get());
     const want = new URLSearchParams(location.search).get('s');

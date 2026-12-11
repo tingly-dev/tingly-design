@@ -8,7 +8,7 @@ import { copyImage, fileStem, htmlToPng, saveImage } from '../../imageExport';
 import { SERVER } from '../../base';
 import { pdfHint, printWindow, savePdf } from '../../pdfExport';
 import type { ExportItem } from '../exportTypes';
-import { CopyPicture, FileText, FilePdf, Picture } from '../icons';
+import { CopyPicture, FileText, Film, FilePdf, Picture } from '../icons';
 import { download } from '../../local';
 import { exportDeckPptx } from './PptxExportDialog';
 
@@ -273,8 +273,13 @@ export function pickSlide(what: string): boolean {
   return true;
 }
 
-/** What the menu offers for a deck, in the order people ask for it: the one-file PDF first. */
-export function slidesExportItems(direct: boolean | null): ExportItem[] {
+/**
+ * What the menu offers for a deck, in the order people ask for it: the one-file PDF first.
+ * `onConvertMotion` adds "Convert to Motion…" as its own family at the end: conversion makes
+ * another project rather than a file, and it is the only path there, so it lives in this menu
+ * instead of a separate top-bar icon (.design/deck-to-motion.md).
+ */
+export function slidesExportItems(direct: boolean | null, onConvertMotion?: () => void): ExportItem[] {
   return [
     { id: 'pdf', label: t('common.transfer.label.pdf'), hint: pdfHint(t('common.transfer.hint.slidesPdf'), direct), icon: <FilePdf />, run: () => exportDeck('pdf') },
     { id: 'pptx', label: t('slides.pptx.label'), hint: t('slides.pptx.hint'), icon: <FileText />, run: exportDeckPptx },
@@ -284,5 +289,8 @@ export function slidesExportItems(direct: boolean | null): ExportItem[] {
     { id: 'html', label: t('common.transfer.label.html'), hint: t('common.transfer.hint.slidesHtml'), icon: <FileText />, rule: true, run: () => exportDeck('html') },
     { id: 'md', label: t('common.transfer.label.markdown'), hint: t('common.transfer.hint.slidesMarkdown'), icon: <FileText />, run: () => exportDeck('md') },
     { id: 'notes', label: t('common.transfer.label.notes'), hint: t('common.transfer.hint.slidesNotes'), icon: <FileText />, run: () => exportDeck('notes') },
+    ...(onConvertMotion
+      ? [{ id: 'convert-motion', label: t('slides.convert.button'), hint: t('slides.convert.buttonHint'), icon: <Film />, rule: true, run: onConvertMotion }]
+      : []),
   ];
 }

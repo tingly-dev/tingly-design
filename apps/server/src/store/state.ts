@@ -4,6 +4,7 @@ import { mkdir, readdir, rename, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { FolderGroup, ProjectKind } from '@dc/core';
+import { CONFIG } from '../config';
 import { PROJECTS_DIR } from '../layout';
 import { repoOf } from '../git';
 import { HttpError, folderPath, isProjectName, isSubSkipped, kindOf, kindOfSync, showPath } from './paths';
@@ -41,11 +42,11 @@ export function projectDir(name: string): string {
  * listed in `.links.json` beside the projects (`{ name: absolute path }`), so
  * it gets a flat name like every other project and the rest of the server,
  * the editor's `?p=` and Claude Code delegation need no second kind of
- * address. Removing a link never touches the folder. DC_LINKS=0 turns it off
- * for a host that keeps every project in its own data folder.
+ * address. Removing a link never touches the folder. `server.links: false`
+ * turns it off for a host that keeps every project in its own data folder.
  */
 const LINKS_FILE = '.links.json';
-export const LINKS_ON = process.env.DC_LINKS !== '0';
+export const LINKS_ON = CONFIG.server.links;
 
 /**
  * A linked project's name is made from its folder, so the same folder always answers to the same

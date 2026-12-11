@@ -9,8 +9,8 @@
  * one cannot move another. Tingly Box is the suggested choice in each, and one token can be handed from a card
  * to another when it is saved (`KeyFrom`, in the server), not linked.
  *
- * Every value comes from the environment (a host that embeds the editor sets it, and it wins), then
- * from what the person saved in the settings dialog, then from a default. The resolution is pure, so
+ * Every value comes from the configuration file's `ai` section (the server reads it), with the model
+ * keys a deployment injects still in the environment; then from a default. The resolution is pure, so
  * the server and the tests share it; the server owns the file and the secrets (apps/server/src/aiconfig.ts).
  * A file saved by the older dialog (one shared connection) is read through `migrateSaved`.
  */
@@ -54,6 +54,10 @@ export interface AiSaved {
   imageModel?: string;
   /** the switch for image generation; only `false` is kept, on is the default */
   imageEnabled?: boolean;
+  /** a model every Claude Code tab uses when it has none (configuration, not a dialog field) */
+  delegateModel?: string;
+  /** let the delegated Claude Code see this machine's user-level Claude configuration (CLAUDE.md, skills, settings); off by default */
+  seeGlobalConfig?: boolean;
 }
 
 /** The saved fields that hold a secret: the server keeps them when a save does not carry a new one. */
@@ -67,9 +71,9 @@ export type KeyFrom = Partial<Record<AiCard, AiCard>>;
 export interface AiEnv {
   baseUrl?: string;
   key?: string;
-  /** a Claude Code endpoint of its own (`DC_CLAUDE_BASE_URL`): ahead of the shared gateway and Box's default */
+  /** a Claude Code endpoint of its own (`ai.claudeBaseUrl` in the config, or the environment in tests): ahead of the shared gateway and Box's default */
   claudeBaseUrl?: string;
-  /** its key (`DC_CLAUDE_API_KEY` or `DC_CLAUDE_AUTH_TOKEN`) */
+  /** its key (`DC_CLAUDE_API_KEY` in the environment, or `ai.claudeKey` in the config) */
   claudeKey?: string;
   claudeModel?: string;
   /** the `claude` command (a path, or a name on the PATH) */
@@ -98,6 +102,8 @@ export interface AiResolved {
     command: AiField<string>;
     /** where `claude` is pointed; empty for the sign-in of this machine, or Anthropic's own address */
     launchUrl: string;
+    /** start `claude` with the user's own Claude configuration; off means a clean run (no user CLAUDE.md, skills or settings) */
+    seeGlobalConfig: boolean;
     /** nothing is missing: the sign-in needs nothing, the other two need a key */
     ready: boolean;
   };
@@ -184,6 +190,7 @@ export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
   const envModel = clean(env.claudeModel);
   const hostKey = clean(env.key);
   const claudeEnvKey = clean(env.claudeKey);
+  const globalModel = clean(saved.delegateModel);
   const boxRoot = boxGatewayRoot(envUrl);
   const savedMode = saved.claudeMode;
   const mode: AiField<ClaudeMode> = savedMode
@@ -206,7 +213,7 @@ export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
   const boxKey = keyOf('', clean(saved.claudeBoxKey));
   // Box's token the host passes for its own gateway also opens its Claude Code routing
   if (!boxKey.set && boxRoot && hostKey) Object.assign(boxKey, { set: true, source: 'env' });
-  const box = { key: boxKey, model: pick(envModel, clean(saved.claudeBoxModel), TINGLY_BOX_CLAUDE_MODEL), profile, root: boxRootField };
+  const box = { key: boxKey, model: pick(envModel, clean(saved.claudeBoxModel) || globalModel, TINGLY_BOX_CLAUDE_MODEL), profile, root: boxRootField };
 
   // the custom tab: an explicit saved address is left exactly as saved (empty is Anthropic's own), else the environment's
   const savedCustomUrl = cleanUrl(saved.claudeBaseUrl);
@@ -223,16 +230,17 @@ export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
     ? keyOf('', clean(saved.claudeKey))
     : keyOf(claudeEnvKey || envKeyFor(envUrl, customUrl.value, hostKey), clean(saved.claudeKey));
   const customModelDefault = onBoxClaudeRoute(customUrl.value) ? TINGLY_BOX_CLAUDE_MODEL : presetOf(customUrl.value) === 'tingly-box' ? TINGLY_BOX_MODEL : '';
-  const custom = { baseUrl: customUrl, key: customKey, model: pick(envModel, clean(saved.claudeModel), customModelDefault) };
+  const custom = { baseUrl: customUrl, key: customKey, model: pick(envModel, clean(saved.claudeModel) || globalModel, customModelDefault) };
 
   const active = mode.value === 'box' ? box : mode.value === 'custom' ? custom : null;
   const claude: AiResolved['claude'] = {
     mode,
     box,
     custom,
-    model: active ? active.model : envModel ? { value: envModel, source: 'env' } : { value: '', source: 'default' },
+    model: active ? active.model : envModel ? { value: envModel, source: 'env' } : globalModel ? { value: globalModel, source: 'saved' } : { value: '', source: 'default' },
     command: pick(clean(env.claudeCommand), clean(saved.claudeCommand), ''),
     launchUrl: mode.value === 'box' ? boxClaudeUrl(boxRootField.value, profile.value) : mode.value === 'custom' ? customUrl.value : '',
+    seeGlobalConfig: saved.seeGlobalConfig === true,
     ready: active ? active.key.set : true,
   };
 
@@ -272,7 +280,7 @@ function sameOrigin(a: string, b: string): boolean {
 export function sanitizeSaved(input: unknown): AiSaved {
   const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const out: AiSaved = {};
-  const text = (k: 'claudeBoxKey' | 'claudeBoxModel' | 'claudeKey' | 'claudeModel' | 'imageKey' | 'imageModel') => {
+  const text = (k: 'claudeBoxKey' | 'claudeBoxModel' | 'claudeKey' | 'claudeModel' | 'imageKey' | 'imageModel' | 'delegateModel') => {
     if (clean(o[k])) out[k] = clean(o[k]);
   };
   const url = (k: 'claudeBaseUrl' | 'imageBaseUrl') => {
@@ -280,10 +288,12 @@ export function sanitizeSaved(input: unknown): AiSaved {
   };
   url('claudeBaseUrl');
   url('imageBaseUrl');
-  for (const k of ['claudeBoxKey', 'claudeBoxModel', 'claudeKey', 'claudeModel', 'imageKey', 'imageModel'] as const) text(k);
+  for (const k of ['claudeBoxKey', 'claudeBoxModel', 'claudeKey', 'claudeModel', 'imageKey', 'imageModel', 'delegateModel'] as const) text(k);
+  if (clean(o.delegateModel) && /[\r\n]/.test(clean(o.delegateModel))) delete out.delegateModel;
   if (clean(o.claudeProfile) && validProfile(clean(o.claudeProfile))) out.claudeProfile = clean(o.claudeProfile);
   if (clean(o.claudeCommand) && !/[\r\n]/.test(clean(o.claudeCommand))) out.claudeCommand = clean(o.claudeCommand);
   if (o.imageEnabled === false) out.imageEnabled = false;
+  if (o.seeGlobalConfig === true) out.seeGlobalConfig = true;
   if (o.claudeMode === 'local' || o.claudeMode === 'box' || o.claudeMode === 'custom') out.claudeMode = o.claudeMode;
   return out;
 }

@@ -71,11 +71,9 @@ export async function delegateToClaude(
     const changed = get().changes;
     const changes = changed.length ? `Settings the person changed since your last run:\n${changed.map((c) => `- ${describeChange(c)}`).join('\n')}` : '';
     const context = [where, changes, opts.context].filter(Boolean).join('\n\n');
-    // the server continues the project's conversation unless the request asks for a new one
-    const fresh = get().freshNext;
+    // the server continues the project's conversation unless its marker was cleared with "New conversation"
     const { id } = await api.delegate(project, {
       prompt,
-      ...(fresh ? { fresh: true } : {}),
       ...(context ? { context } : {}),
       file,
       pointed: file ? pointedInfo(file, tid) : null,
@@ -83,7 +81,7 @@ export async function delegateToClaude(
       ...(attachments.length ? { attachments: attachments.filter((a) => a.path).map((a) => ({ name: a.name, path: a.path })) } : {}),
     });
     // only what this request told Claude Code: a change made while it was being sent waits for the next one
-    set((s) => ({ freshNext: false, changes: s.changes.flatMap((c) => withoutSent(c, changed) ?? []), followUp: s.followUp && changed.includes(s.followUp) ? null : s.followUp }));
+    set((s) => ({ changes: s.changes.flatMap((c) => withoutSent(c, changed) ?? []), followUp: s.followUp && changed.includes(s.followUp) ? null : s.followUp }));
     return true;
   } catch (e) {
     toast(t('app.delegate.sendFailed', { error: (e as Error).message }), 'error');

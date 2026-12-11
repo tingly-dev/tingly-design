@@ -7,6 +7,7 @@ import { focusBoard } from "../../canvas/view";
 import { Chevron } from "../../icons";
 import { Segmented } from "../../Segmented";
 import { Tweaks, TweakControl, TweakField, setBoardTweak } from "./OtherProps";
+import { SidebarSection } from "../../../ui/sidebar";
 
 /** Past this many values the section grows a filter. */
 const FILTER_FROM = 30;
@@ -137,8 +138,7 @@ export function TemplateValues() {
   };
 
   return (
-    <div className="sec tvals">
-      <h3>{t("panel.templateValues.title")}</h3>
+    <SidebarSection dense className="sec tvals" title={t("panel.templateValues.title")}>
       {total === 0 ? (
         <p className="hint" style={{ margin: 0 }}>
           {t("panel.templateValues.empty")}
@@ -235,6 +235,6 @@ export function TemplateValues() {
               ))}
         </>
       )}
-    </div>
+    </SidebarSection>
   );
 }

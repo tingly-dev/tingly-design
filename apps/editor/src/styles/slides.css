@@ -48,20 +48,8 @@
 }
 
 
-.slides .shead {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 8px 0 6px 20px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--muted);
-  min-height: 20px;
-}
-
-
 .slides .shead .d {
-  flex: 1;
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -70,8 +58,9 @@
 
 
 .slides .shead input {
-  flex: 1;
+  width: 100%;
   min-width: 0;
+  box-sizing: border-box;
   font-size: 11.5px;
   border: 1px solid var(--accent);
   border-radius: 4px;
@@ -81,10 +70,6 @@
 
 .slides .shead .ib {
   opacity: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  color: var(--faint);
 }
 
 
@@ -100,11 +85,18 @@
   padding: 4px 0;
   cursor: pointer;
   border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
 }
 
 
 .thumb.over {
   border-top-color: var(--accent);
+}
+
+/* a drop in the lower half inserts after this slide */
+.thumb.over.after {
+  border-top-color: transparent;
+  border-bottom-color: var(--accent);
 }
 
 
@@ -963,7 +955,7 @@
 }
 
 .ldialog.layoutpick {
-  width: min(900px, 100%);
+  --ldialog-width: min(900px, 100%);
 }
 
 .lp-body {

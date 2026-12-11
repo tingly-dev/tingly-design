@@ -6,6 +6,7 @@ import { editElement } from '../../../editEngine';
 import { slideTitle } from '../../slides/slides';
 import { Field, Row, Select } from '../fields';
 import { NoneI } from '../../icons';
+import { SidebarSection } from '../../../ui/sidebar';
 
 const EXTERNAL = '__url';
 const BROKEN = '__broken';
@@ -69,8 +70,7 @@ export function PrototypeLinkRow({ file, el }: { file: string; el: DcElement }) 
   };
 
   return (
-    <div className="sec">
-      <h3>{t('prototype.linkTo')}</h3>
+    <SidebarSection dense className="sec" title={t('prototype.linkTo')}>
       <Row label={t('prototype.target')}>
         <Select
           value={value}
@@ -104,6 +104,6 @@ export function PrototypeLinkRow({ file, el }: { file: string; el: DcElement }) 
       <p className="hint" style={{ margin: 0 }}>
         {t('prototype.hint')}
       </p>
-    </div>
+    </SidebarSection>
   );
 }

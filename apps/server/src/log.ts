@@ -2,23 +2,26 @@
  * Structured server log: one line per event, `time level event key=value …`,
  * on stderr (stdout carries the READY line a host parses).
  *
- * DC_LOG_LEVEL: error | warn | info (default) | debug, or `silent`.
- * DC_LOG_FORMAT=json prints each line as a JSON object instead.
+ * Configured by the config file's `log` section (`.design/config-env.md`):
+ * `level` is error | warn | info (default) | debug, or `silent`;
+ * `format: "json"` prints each line as a JSON object instead.
  * info records what happened (a Claude Code run, its outcome);
  * debug adds each tool step and the stream's size. Prompts and replies are
  * never logged, only their length.
  */
 
+import { CONFIG } from './config';
+
 const LEVELS = { silent: 0, error: 1, warn: 2, info: 3, debug: 4 } as const;
 export type LogLevel = Exclude<keyof typeof LEVELS, 'silent'>;
 
-function levelFromEnv(): keyof typeof LEVELS {
-  const v = process.env.DC_LOG_LEVEL?.trim().toLowerCase();
-  return v && v in LEVELS ? (v as keyof typeof LEVELS) : 'info';
-}
+let threshold: number = LEVELS[CONFIG.log.level ?? 'info'];
+let json = CONFIG.log.format === 'json';
 
-let threshold: number = LEVELS[levelFromEnv()];
-const json = process.env.DC_LOG_FORMAT?.trim().toLowerCase() === 'json';
+/** A command that answers and exits keeps the server's own log to warnings unless the config says otherwise. */
+export function configureLog(level: keyof typeof LEVELS): void {
+  threshold = LEVELS[level];
+}
 
 function fmt(v: unknown): string {
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);

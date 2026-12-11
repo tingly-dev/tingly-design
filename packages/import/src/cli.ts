@@ -16,8 +16,8 @@ import { describeReport, toCanvas, type BoardOut } from './generate';
 import { embeddedAssets } from './assets';
 import { collectRasterTargets, replaceRaster } from './sources/svg/raster';
 
-// the report and the note on the canvas follow DC_LANG (as the server does), else the locale, else English
-const t = translator(pickLanguage([process.env.DC_LANG, process.env.LC_ALL, process.env.LC_MESSAGES, process.env.LANG]) ?? undefined);
+// the report and the note on the canvas follow the locale, else English (the server's language comes from its config)
+const t = translator(pickLanguage([process.env.LC_ALL, process.env.LC_MESSAGES, process.env.LANG]) ?? undefined);
 
 /**
  * dc-import: the import pipeline from a terminal.
@@ -70,7 +70,7 @@ function parseArgs(argv: string[]): Args {
 }
 
 function chromePath(): string | undefined {
-  if (process.env.DC_CHROME) return process.env.DC_CHROME;
+  if (process.env.CHROME) return process.env.CHROME;
   const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/pw-browsers', join(homedir(), '.cache/ms-playwright')].filter((r): r is string => !!r);
   for (const root of roots) {
     if (!existsSync(root)) continue;
