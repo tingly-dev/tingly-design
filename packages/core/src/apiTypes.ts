@@ -7,6 +7,7 @@ import type { ProjectKind } from './kinds';
 import type { Participant, PointerTarget } from './pointer';
 import type { PptxDiagnostic, PptxReport } from './pptx';
 import type { Verification } from './runs';
+import type { Params } from './sql';
 import type { VersionFileDiff, VersionMeta } from './versions';
 
 /**
@@ -151,6 +152,19 @@ export interface ImageState {
   project: boolean;
   on: boolean;
 }
+
+/** One dashboard dataset call (`POST /api/projects/:p/query`): the connector to ask, and the filters in force. */
+export interface DashQueryRequest {
+  connector: string;
+  tool: string;
+  args: Record<string, unknown>;
+  params?: Params;
+}
+
+/** What that call answers: the connector's answer, or why it could not give one (`failed` / `refused` / `absent`). */
+export type DashQueryResult =
+  | { ok: true; answer: unknown; ms: number }
+  | { ok: false; state: string; message: string; ms?: number };
 
 /** `GET /api/projects/:p/git`: where a commit of this project would land. */
 export interface GitState {

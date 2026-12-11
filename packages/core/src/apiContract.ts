@@ -15,6 +15,8 @@ import type {
   BrowseResult,
   ClaudeCommandCheck,
   ClaudeEndpointTest,
+  DashQueryRequest,
+  DashQueryResult,
   DeletedTabGroup,
   DesignSystemChoice,
   FileState,
@@ -34,14 +36,130 @@ import type {
 } from './apiTypes';
 
 /**
- * The backend contract, as types (`.design/suite-architecture.md` §2.4).
+ * The backend contract (`.design/suite-architecture.md` §2.4): the addresses as pure string
+ * builders, and the shapes as types.
  *
  * The local fs + Hono server is one implementation; the editor depends on this interface, not on
  * Hono or on the filesystem. Replacing the backend means implementing `ApiClient` again (over
  * another transport or another set of routes), while the request and response shapes below stay.
  * Nothing here performs a request: the editor's `api.ts` implements the interface, the server
  * answers it, and a contract test can run both against the same shapes.
+ *
+ * `API_ROUTES` and `projectRoute` return paths relative to the server root (`api/…`), with every
+ * argument already encoded; the client prepends its base path. Keeping them here means the editor
+ * never writes a path by hand.
  */
+
+const enc = encodeURIComponent;
+
+/** The addresses that do not belong to a project. */
+export const API_ROUTES = {
+  health: () => 'api/health',
+  resolve: (p: string) => `api/resolve/${enc(p)}`,
+
+  aiConfig: () => 'api/ai-config',
+  claudeCommandCheck: () => 'api/ai-config/claude-command',
+  claudeEndpointTest: () => 'api/ai-config/test-claude',
+  claudeEndpoint: () => 'api/ai-config/claude',
+
+  projects: () => 'api/projects',
+  folder: (path: string) => `api/folder?path=${enc(path)}`,
+  browse: (path: string) => `api/browse?path=${enc(path)}`,
+  links: () => 'api/links',
+  unlink: (p: string) => `api/links/${enc(p)}`,
+  folders: () => 'api/folders',
+  folderGroup: (id: string) => `api/folders/${enc(id)}`,
+  trash: () => 'api/trash',
+  trashItem: (id: string) => `api/trash/${enc(id)}`,
+  trashRestore: (id: string) => `api/trash/${enc(id)}/restore`,
+  archiveImport: (file: string) => `api/archive?file=${enc(file)}`,
+
+  renderCapabilities: () => 'api/render',
+  pdf: () => 'api/pdf',
+} as const;
+
+/**
+ * The addresses of one project, all under `api/projects/:p` except the file addresses the client
+ * prefixes with the server origin (`rawBase`, `raw`, `rendered`). Two arguments that address the
+ * same path only by HTTP method share one builder.
+ */
+export function projectRoute(p: string) {
+  const base = `api/projects/${enc(p)}`;
+  return {
+    /** PATCH, DELETE: rename/file a project, move it to the trash */
+    base,
+    imageGen: `${base}/image-gen`,
+    references: `${base}/references`,
+    /** the whole project as a zip; `full: false` leaves out the journal and installed systems */
+    archive: (full = true) => `${base}/archive${full ? '' : '?journal=0&systems=0'}`,
+    claudeDesign: `${base}/claude-design`,
+
+    files: `${base}/files`,
+    file: (path: string) => `${base}/file?path=${enc(path)}`,
+    fileRemoval: (path: string, baseVersion: string) => `${base}/file?path=${enc(path)}&baseVersion=${enc(baseVersion)}`,
+
+    history: (path: string) => `${base}/history?path=${enc(path)}`,
+    historyItem: (path: string, id: string) => `${base}/history/item?path=${enc(path)}&id=${enc(id)}`,
+    historyDeleted: `${base}/history/deleted`,
+    historyDeletedTab: (path: string) => `${base}/history/deleted?path=${enc(path)}`,
+    journal: `${base}/journal`,
+    /** one dataset's connector call */
+    query: `${base}/query`,
+
+    versions: `${base}/versions`,
+    version: (id: string) => `${base}/versions/${enc(id)}`,
+    versionRestore: (id: string) => `${base}/versions/${enc(id)}/restore`,
+
+    assets: `${base}/assets`,
+    upload: (name: string, dir?: string) => `${base}/assets?name=${enc(name)}${dir ? `&dir=${enc(dir)}` : ''}`,
+    removeAsset: (path: string) => `${base}/assets?path=${enc(path)}`,
+    uploads: (path: string) => `${base}/uploads?path=${enc(path)}`,
+    entries: `${base}/entries`,
+    entry: (path: string) => `${base}/entry?path=${enc(path)}`,
+
+    designSystems: `${base}/design-systems`,
+    designSystemsCheck: `${base}/design-systems/check`,
+    designSystemSource: (namespace: string) => `${base}/design-systems/source?namespace=${enc(namespace)}`,
+    designSystem: (namespace: string) => `${base}/design-systems?namespace=${enc(namespace)}`,
+
+    linkSources: `${base}/link-sources`,
+    linkPage: `${base}/link-page`,
+    linkPoster: `${base}/link-poster`,
+    linkCheck: `${base}/link-check`,
+    linkRefresh: `${base}/link-refresh`,
+    linkUndo: `${base}/link-undo`,
+    linkUnlink: `${base}/link-unlink`,
+
+    pptxSlides: (name: string) => `${base}/pptx-slides?name=${enc(name)}`,
+    convertMotion: `${base}/convert-motion`,
+    convertPage: `${base}/convert-page`,
+    copyAssets: `${base}/copy-assets`,
+
+    render: `${base}/render`,
+    rendered: (file: string) => `${base}/render/${enc(file)}`,
+    exportReport: `${base}/export-report`,
+    runs: `${base}/runs`,
+    look: (id: string) => `${base}/look/${enc(id)}.png`,
+
+    /** the frame base of a project's pictures; `rev` is the cache-busting key, absent when 0 */
+    rawBase: `${base}/raw/`,
+    raw: (path: string) => `${base}/raw/${path.split('/').map(enc).join('/')}`,
+    frameBase: (rev: number) => `${base}/raw/${rev ? `?v=${rev}` : ''}`,
+
+    delegate: `${base}/delegate`,
+    delegateStop: (id: string) => `${base}/delegate/${enc(id)}`,
+    delegateMessage: (id: string) => `${base}/delegate/${enc(id)}/message`,
+    transcript: `${base}/transcript`,
+    conversation: `${base}/conversation`,
+
+    commit: `${base}/commit`,
+    git: `${base}/git`,
+    stages: `${base}/git/stages`,
+    restoreStage: `${base}/git/restore`,
+
+    events: `${base}/events`,
+  } as const;
+}
 
 /** The shape of a failed request: the HTTP status, the server's stable message key, and the parsed body. */
 export interface ApiError {
@@ -139,6 +257,9 @@ export interface ApiClient {
   // ---- journal
   journal(p: string): Promise<JournalEntry[]>;
 
+  // ---- dashboard data
+  query(p: string, body: DashQueryRequest): Promise<DashQueryResult>;
+
   // ---- project-level versions
   versions(p: string): Promise<VersionList>;
   createVersion(p: string, note?: string): Promise<{ version: VersionMeta | null }>;
@@ -209,6 +330,7 @@ export interface ApiClient {
   delegate(p: string, body: unknown): Promise<{ id: string }>;
   transcript(p: string): Promise<Turn[]>;
   conversation(p: string): Promise<Conversation | null>;
+  /** forget the project's Claude Code conversation: the next request starts fresh, its turns stay in the record */
   forgetConversation(p: string): Promise<{ ok: boolean }>;
   stopDelegate(p: string, id: string): Promise<{ ok: boolean }>;
   delegateMessage(p: string, id: string, text: string): Promise<{ ok: true; state: 'sent' | 'queued' }>;
