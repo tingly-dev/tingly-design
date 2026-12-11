@@ -1,6 +1,6 @@
 # 套件架构：门户、控制台与可替换的后端契约
 
-状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。已落地：第 1 期（API 契约类型层 + `API_ROUTES` / `projectRoute` 路由构造器）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量），以及第 5 期中的 HTTP 契约一致性测试。仍未落地：`Transport` 可替换传输层（P2，方案，独立线程）与门户脱离编辑器 store（P6，进行中/方案，独立线程）；“可替换后端”整体仍为方案。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
+状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。已落地：第 1 期（API 契约类型层 + `API_ROUTES` / `projectRoute` 路由构造器）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量）、第 5 期中的 HTTP 契约一致性测试与 `Transport` 可替换传输层（P2，#752），以及 P6 的第一步（Launcher 的健康值由 `Portal` 传入，#751）。仍未落地：P6 其余部分（store-free 门户待续）；“可替换后端”整体（第二个实现）仍为方案。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
 
 ## 0. 术语：先把“控制台”和“kind”分开
 
@@ -199,7 +199,7 @@ export type ApiError = { status: number; code?: string; message: string };
 | C. OpenAPI / 生成客户端 | 机器可读，可对外 | 第一期不值得引入生成链；等真有第二个后端再说 |
 | D. 新开 `packages/contract` | 边界最干净 | core 已经同时被两端依赖，先放 core；真有第二个消费者再抽 |
 
-**可替换性**：`api.ts` 里的 `call()`（`api.ts:33`）是所有请求的唯一出口。把它定义成 `Transport`（默认 `fetch`），远端实现只需换一个 `Transport` 或换一套路由基址；SSE 的 `EventSource`（`api.ts:468`）同样收进 `Transport`。服务端侧，`app.ts` 的 `register*` 是参考实现，契约测试只打 HTTP，不 import 服务端模块。
+**可替换性**：客户端在 core 定义 `Transport`（`call` + `events`）与 `requestJson` / `requestWrite` / `subscribeEvents`；`apps/editor/src/api.ts` 用 `createApi(transport = browserTransport())`，默认仍是 `fetch` / `EventSource`，行为不变（#752）。远端实现只需换一个 `Transport` 或换一套路由基址。服务端侧，`app.ts` 的 `register*` 是参考实现，契约测试只打 HTTP，不 import 服务端模块。
 
 ### 2.5 宿主接入（门户相关的接入）
 
@@ -252,16 +252,16 @@ export type ApiError = { status: number; code?: string; message: string };
 - **验证**：`e2e embed` 的 mock 宿主断言 `ready.surface`（门户 / 控制台 / 回门户）与 `kind`，并断言展示不了的面不导航；旧宿主（不发 `hello`）行为不变。
 - **风险/回退**：宿主钉死旧消息；新增字段可忽略，回退只需去掉字段。
 
-### 第 5 期：可替换后端（HTTP 契约测试已实施；`Transport` 与整体替换仍为方案）
+### 第 5 期：可替换后端（契约测试与 `Transport` 已实施；第二个实现仍为方案）
 
 - **契约测试（已实施）**：一套只打 HTTP 的**契约一致性测试**覆盖 `ApiClient` 的每个资源组：健康与发现、项目与文件 409、事件与日志、委托生命周期、项目版本、资源/上传与文件面板、设计系统、链接页面、页面与 deck 转换、复制资源、git 与阶段、AI 配置与图像开关、文档标签历史；需要本机 Chrome / ffmpeg / PPTX / 编辑器窗口的路由留给各自的 e2e。测试与覆盖清单见 `apps/server/test/contract.test.ts`，本地实现已全绿。
-- **`Transport`（未实施，P2）**：`api.ts` 目前仍是 `fetch` / `EventSource` 直连；把 `call()` 与 SSE 收成可注入的 `Transport`、再给第二个实现，是独立线程的下一步。第二个实现（远端或另一后端）按同一套契约测试验收。
-- **风险/回退**：契约测试变成第二个真相来源；只把已实现的行为写成测试，不发明新接口。`Transport` 抽出前不需要改任何路由。
+- **`Transport`（已实施，P2，#752）**：客户端在 core 定义 `Transport`（`call` + `events`）与 `requestJson` / `requestWrite` / `subscribeEvents`；`apps/editor/src/api.ts` 用 `createApi(transport = browserTransport())`，默认仍是 `fetch` / `EventSource`，行为不变。第二个实现（远端或另一后端）按同一套契约测试验收。
+- **风险/回退**：契约测试变成第二个真相来源；只把已实现的行为写成测试，不发明新接口。
 
 ### 仍在进行 / 未落地
 
-- **P2 可替换传输层（`Transport`）**：方案，独立线程；`apiContract.ts` 的请求 / 响应形状已稳定，`api.ts` 仍是默认 `fetch` / `EventSource`。
-- **P6 门户脱离编辑器 store**：进行中 / 方案，独立线程；门户目前仍从 `useStore` 读 `health`（`links`），尚未解耦。
+- **P6 门户脱离编辑器 store**：第一步已落地——`Launcher` 的健康值由 `Portal` 传入（#751），不再自己读 store；store-free 门户待续。
+- **可替换后端的第二个实现**：仍为方案；`Transport` 缝已在，第二个实现按现有契约测试验收。
 
 ### 分期与诉求的对应
 
