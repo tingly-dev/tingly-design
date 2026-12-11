@@ -1,6 +1,6 @@
 # 套件架构：门户、控制台与可替换的后端契约
 
-状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。第 1 期（API 契约类型层）已实施，其余为方案、未实施。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
+状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。第 1 期（API 契约类型层）与第 2 期（门户/编辑器入口拆分 + kind 懒加载）已实施，其余为方案、未实施。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
 
 ## 0. 术语：先把“控制台”和“kind”分开
 
@@ -75,6 +75,8 @@
 | `apps/editor/src/api.ts` | 唯一 HTTP 客户端 | **契约客户端**（实现一种 `Transport`） |
 | `apps/server/src/app.ts` + `routes/*` | 服务实现 | **契约的参考实现** |
 | `layers.ts`（BASE_PATH）、`sink`/`serveStatic` | 部署面 | **部署层** |
+
+**第 2 期实施后**：§1.1 的“六种编辑器在入口静态 import”已不成立——入口分成 `Portal` / `Console`，六种编辑器按需加载（见 §3 第 2 期）；其余假设不变。
 
 ## 2. 目标分层与边界
 
@@ -211,11 +213,18 @@ export type ApiError = { status: number; code?: string; message: string };
 - **验证**：`typecheck`、`test`、`knip`、`depcheck`；`api.ts` 的调用方零改动；`pnpm e2e launcher` + 任一 kind 冒烟。
 - **风险/回退**：只有类型；单 commit `git revert` 即回。
 
-### 第 2 期：门户与编辑器入口拆分（同一份构建，行为不变）
+### 第 2 期：门户与编辑器入口拆分（同一份构建，行为不变，已实施）
 
 - **改什么**：`main.tsx` / `App.tsx` 把“门户”和“控制台”分成两个入口组件；`KIND_APP` 改为按需加载（`React.lazy`），首页不再连带加载六种编辑器；门户不再从 `useStore` 读编辑器状态（只读 `health` 与项目列表）。仍然是同一份 `index.html`、同一个 `?p=`、同样的 DOM。
 - **验证**：视觉零变化（六种 × 明暗 × 英文与今天对比）；`launcher`、六种 kind 套件、`embed` 全部通过。
 - **风险/回退**：懒加载的挂载时序；门户不再依赖 store 后要确认没有遗漏的读取。按入口回退。
+
+**现行做法**（实施时确定，不采用 `React.lazy`）：
+
+- `App.tsx` 按 `?p=` 分成 `Portal`（首页）与 `Console`（一个项目的编辑器），两者共用 `useServerHealth`；`CanvasApp` 移到 `components/canvas/CanvasApp.tsx`，`Toasts` 移到 `components/Toasts.tsx`；六种编辑器由 `KIND_LOADERS` 动态 import，首页一个都不加载。
+- **不用 `React.lazy`**：模块已缓存时它在同一个 render 里同步挂载，暴露了文档编辑器在 tiptap view 尚未挂载时读取 `view.dom` 的竞态（同一地址反复整页加载时第二次可能白屏）。改用 `useLoadedComponent`（import 解析后再 `setState` 挂载），恢复与首次加载相同的挂载时机。
+- **画布打开后的定位与 `fitAll`** 从 `openProject().then` 移到 `KindApp` 挂载后的 effect；否则 chunk 稍晚到达时 fit 发生在舞台挂载之前，画布的框选 / 拖拽坐标会偏。
+- 首屏仍是一个 `index.html`、同一个 `?p=`、同样的 DOM；`pnpm build` 为每种 kind 产出自己的 chunk（`CanvasApp-*`、`DocsApp-*`……），入口 `index-*` 不再包含它们。
 
 ### 第 3 期：kind 预览（真正能“单独预览使用”）
 
