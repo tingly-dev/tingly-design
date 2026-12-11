@@ -40,10 +40,10 @@ import type {
  * builders, and the shapes as types.
  *
  * The local fs + Hono server is one implementation; the editor depends on this interface, not on
- * Hono or on the filesystem. Replacing the backend means implementing `ApiClient` again (over
- * another transport or another set of routes), while the request and response shapes below stay.
- * Nothing here performs a request: the editor's `api.ts` implements the interface, the server
- * answers it, and a contract test can run both against the same shapes.
+ * Hono or on the filesystem. Replacing the backend means implementing `Transport` again (or a
+ * different set of routes), while the request and response shapes below stay. Nothing here opens a
+ * connection of its own: the transport does the requests, the editor's `api.ts` builds the client
+ * over it, the server answers it, and a test can run the same shapes over a transport in memory.
  *
  * `API_ROUTES` and `projectRoute` return paths relative to the server root (`api/…`), with every
  * argument already encoded; the client prepends its base path. Keeping them here means the editor
@@ -171,6 +171,72 @@ export interface ApiError {
   message: string;
   /** the parsed body, for things such as a conflict's current file */
   body?: unknown;
+}
+
+/**
+ * The one seam between the API client and a server (`.design/suite-architecture.md` §2.4).
+ *
+ * The editor's `api.ts` implements it over `fetch` and `EventSource`; another backend implements
+ * it over its own protocol, and neither `ApiClient` nor a request or response shape changes.
+ * Paths are server-relative (`api/…`, every argument already encoded); adding the origin and base
+ * path, the editor's headers and its read-only preview guard belong to the implementation.
+ */
+export interface Transport {
+  /** Perform one request, resolving its response whatever the status. */
+  call(path: string, init?: RequestInit): Promise<Response>;
+  /** Subscribe to one event stream; the returned function closes it. Event data arrives unparsed. */
+  events(path: string, onData: (data: string) => void, onStatus: (status: 'open' | 'closed') => void): () => void;
+}
+
+/** Read a response as JSON; a failed status throws an `ApiError` carrying the server's key and parsed body. */
+export async function readJson<T>(res: Response): Promise<T> {
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw Object.assign(new Error((body as { error?: string }).error ?? res.statusText), {
+      status: res.status,
+      body,
+    }) as ApiError;
+  }
+  return body as T;
+}
+
+/** One JSON request through a transport. */
+export async function requestJson<T>(transport: Transport, path: string, init?: RequestInit): Promise<T> {
+  return readJson<T>(await transport.call(path, init));
+}
+
+/**
+ * One versioned write: the new version, or the file as it is now on an HTTP 409 — the optimistic
+ * write every backend keeps (`.design/suite-architecture.md` §2.4, invariant 2).
+ */
+export async function requestWrite<T>(
+  transport: Transport,
+  path: string,
+  init: RequestInit,
+): Promise<T | { conflict: FileState | null }> {
+  const res = await transport.call(path, init);
+  if (res.status === 409) return { conflict: ((await res.json()) as { current: FileState | null }).current };
+  return readJson<T>(res);
+}
+
+/** Listen to one event stream; data that is not one of our events is ignored. */
+export function subscribeEvents(
+  transport: Transport,
+  path: string,
+  on: (e: ServerEvent) => void,
+  onStatus: (status: 'open' | 'closed') => void,
+): () => void {
+  return transport.events(
+    path,
+    (data) => {
+      try {
+        on(JSON.parse(data) as ServerEvent);
+      } catch {
+        // a line that is not one of ours
+      }
+    },
+    onStatus,
+  );
 }
 
 /** How a motion render is asked for (the fields `POST …/render` takes). */
