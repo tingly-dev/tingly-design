@@ -1,7 +1,11 @@
 import type { AgentStep } from './activity';
+import type { AiResolved, AiSaved, KeyFrom } from './aiConfig';
 import type { Actor, JournalEntry } from './canvas';
+import type { ClaudeFoundSource } from './claudeLocate';
+import type { DocTab } from './docs';
 import type { ProjectKind } from './kinds';
 import type { Participant, PointerTarget } from './pointer';
+import type { PptxDiagnostic, PptxReport } from './pptx';
 import type { Verification } from './runs';
 import type { VersionFileDiff, VersionMeta } from './versions';
 
@@ -91,3 +95,168 @@ export type ServerEvent =
   | { type: 'entries' }
   /** a participant says where it is working (`POST …/pointer`), or that it stopped (`target` null) */
   | { type: 'pointer'; participant: Participant; target: PointerTarget | null };
+
+// ---------------------------------------------------------------- editor-side wire types
+//
+// The routes below used to be declared inside `apps/editor/src/api.ts`; they move here so the server and
+// the editor share one description of what each route answers (`.design/suite-architecture.md` §2.4).
+
+/** What the editor learns about the server and its capabilities on load (`GET /api/health`). */
+export interface Health {
+  ok: boolean;
+  /** image generation is set up (the server's /images route works) */
+  imageGen?: boolean;
+  claudeCli: boolean;
+  projectsDir: string;
+  /** the projects folder as a full path (`~/…` under the home folder) */
+  projectsPath?: string;
+  /** whether the projects folder is inside a git repository */
+  projectsInRepo?: boolean;
+  /** false when the host keeps every project in its own projects folder (`server.links: false`) */
+  links?: boolean;
+  version?: string;
+  /** the host contract's version (docs/en/embedding.md) */
+  protocol?: number;
+  basePath?: string;
+  /** the config's `editor.theme`: a mode name, inline JSON or a parsed .json file */
+  theme?: unknown;
+  /** the config's `editor.lang`: the language when neither the URL nor the person chose */
+  lang?: string;
+}
+
+/** A `claude` command that answered, or did not; `stale` is a saved setting that stopped answering. */
+export interface ClaudeCommandCheck {
+  ok: boolean;
+  path: string | null;
+  version: string;
+  source?: ClaudeFoundSource;
+  stale?: string;
+}
+
+/** `GET /api/ai-config`: what is in force and where each value came from (keys stay on the server). */
+export type AiConfig = AiResolved & { claudeCli: boolean; claudeFound: ClaudeCommandCheck; box: { reachable: boolean } };
+
+/** What the AI settings dialog saves: a blank field falls back to its default; a key left out is kept. */
+export interface AiDraft extends AiSaved {
+  /** hand one card's Tingly Box token to another at save: {claude: 'image'} */
+  keyFrom?: KeyFrom;
+  /** forget everything saved, keys too */
+  reset?: boolean;
+}
+
+/** `GET /api/projects/:p/image-gen`: why Claude Code is, or is not, offered the picture tool here. */
+export interface ImageState {
+  configured: boolean;
+  global: boolean;
+  project: boolean;
+  on: boolean;
+}
+
+/** `GET /api/projects/:p/git`: where a commit of this project would land. */
+export interface GitState {
+  /** the repository holding the project's folder (`~/…`), or null when it is in none */
+  repo: string | null;
+  /** the branch a commit lands on; empty on a detached head */
+  branch: string;
+  /** files of this project a commit would take */
+  changes: number;
+  /** the project's own folder (`~/…`), where a new repository would go */
+  folder: string;
+}
+
+/** One commit of the project's folder: a stage to jump back to (`.design/project-stages.md`). */
+export interface Stage {
+  id: string;
+  /** when the commit was made (ISO) */
+  at: string;
+  message: string;
+}
+
+/** A text file a jump back would change: what is on disk now, what the stage holds (null = written/removed). */
+export interface StageFile {
+  path: string;
+  before: string | null;
+  after: string | null;
+}
+
+export interface StagePlan {
+  /** true when this was only asked for the confirm dialog's numbers */
+  dry: boolean;
+  files: StageFile[];
+  /** binary asset changes (pictures, fonts): restored, but Undo does not cover them */
+  binary: number;
+}
+
+/** The project-level versions a timeline lists, the disk their kept objects use, and the retention rule. */
+export interface VersionList {
+  versions: VersionMeta[];
+  usage: { bytes: number; objects: number };
+  limits: { keep: number; days: number; everyMs: number };
+}
+
+export interface VersionRestore {
+  restored: string;
+  /** the state this restore replaced, as a version (null when nothing differed) */
+  backup: string | null;
+  /** the version this restore created */
+  version: string | null;
+  files: { path: string; before: string | null; after: string | null }[];
+  binary: number;
+  same: boolean;
+}
+
+/** The folders inside a folder, for the launcher's folder picker. */
+export interface BrowseResult {
+  /** the folder shown (`~/…` under the home folder) */
+  path: string;
+  /** the same folder, absolute, to go on from */
+  abs: string;
+  /** the folder above, null at the root */
+  parent: string | null;
+  sep: string;
+  dirs: { name: string; kind?: ProjectKind }[];
+  /** more folders than the list holds */
+  more: boolean;
+}
+
+/** What is at a folder anywhere on disk, before the launcher opens or creates there. */
+export interface FolderInfo {
+  /** the folder as the server read it, `~/…` under the home folder */
+  path: string;
+  state: 'project' | 'group' | 'free' | 'busy' | 'file';
+  kind?: ProjectKind;
+  /** a folder of projects: the ones in it (the first few), and the id it is open under if it is */
+  members?: { name: string; kind: ProjectKind }[];
+  group?: string;
+  /** the name it is already listed under, if any */
+  name?: string;
+  /** a link to this folder is stale (the folder is gone), so a new project can take its place */
+  staleLink?: string;
+  /** the folder exists but the server cannot read it right now: it is not free, and its link stays */
+  unreadable?: boolean;
+  /** the repository a project here commits to, if the folder is in one */
+  repo?: string;
+}
+
+/** A PPTX converted for the open deck: the slides as sources, their media, the page shape and diagnostics. */
+export interface PptxAppendPlan {
+  ok: true;
+  id: string;
+  size: [number, number];
+  slides: { id: string; source: string }[];
+  files: Record<string, string>;
+  diagnostics: PptxDiagnostic[];
+}
+
+/** A project folder, or an immutable built-in template; the two cannot collide. */
+export type DesignSystemChoice = string | { look: string };
+
+/** A tab a delete took out of a doc: the tab and its subtabs as the index held them, and where they sat. */
+export interface DeletedTabGroup {
+  id: string;
+  title: string;
+  at: string;
+  index: number;
+  tabs: DocTab[];
+}
+

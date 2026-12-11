@@ -1,0 +1,289 @@
+# 套件架构：门户、控制台与可替换的后端契约
+
+状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。第 1 期（API 契约类型层）已实施，其余为方案、未实施。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
+
+## 0. 术语：先把“控制台”和“kind”分开
+
+用户语境里的“各个 kind 控制台”有两种可能的读法，本文用两个精确的词各指一件事，避免同一句话里“控制台”忽大忽小：
+
+| 词 | 含义 | 今天的对应物 |
+|---|---|---|
+| **产品面（surface）** | 套件里一个可单独挂载、可被门户接入的产品外壳：门户、td 控制台、tb 控制台，以及未来新增的。它负责路由、外层导航、身份与主题，不重新实现编辑器 | 今天没有：门户和编辑器在同一个 `App` 里 |
+| **项目类型（kind）** | 仓库既有的六种编辑对象：画布、幻灯片、设计系统、看板、文档、动效（`ProjectKind`） | `apps/editor/src/App.tsx` 的 `KIND_APP` |
+| **kind 预览（kind preview）** | 把**一种 kind 的编辑器**单独挂载到一个地址上，不需要先走门户、不需要在门户里点开 | 今天没有：必须先有 `?p=` 指向一个已存在的项目 |
+
+**本文采用的读法（已确认 2026-12-11）**：用户说的“各个 kind 控制台”同时包含两件事——(1) 套件级的**产品面**（门户、td 控制台、tb 控制台及未来新增），(2) 单个 **kind 可以单独预览使用**。前者按“产品面”处理，后者按“kind 预览”处理。二者都要能被门户接入。
+
+## 1. 现状与硬假设（为什么现在还不“能拆开”）
+
+今天整个产品是一个 Vite 应用加一个 Hono 服务：`main.tsx` 永远渲染同一个 `App`，`App` 用 URL 上的 `?p=` 决定画首页还是某个 kind 的编辑器；服务端用 `serveStatic` 把同一个 `index.html` 回给所有路径。门户、六种编辑器、后端因此共享一个入口、一个 store、一个静态资源根和一个 `?p=` 地址模型。下面是需要拆开的连接点，按层列，带文件证据。
+
+### 1.1 入口：门户和编辑器没有分界
+
+| 事实 | 位置 | 影响 |
+|---|---|---|
+| 一个 `App` 同时是首页和编辑器 | `apps/editor/src/App.tsx:61` 的 `App`，`:110` 的 `if (!project) return <Launcher/>`，`:143` 的 `KIND_APP[kind]` | 门户无法单独部署，也无法在没有编辑器代码时存在 |
+| 六种编辑器在入口静态 import | `App.tsx:7-19` 的 import 与 `:192` 的 `KIND_APP` | 打开首页会连带加载全部编辑器代码；单 kind 预览无法只加载一种 |
+| 项目靠 `?p=`，切换是整页加载 | `App.tsx:71`、`apps/editor/src/host.ts:79` 的 `goTo` | 没有客户端路由；“门户 → 控制台”只能是页面跳转或整页加载 |
+| 第二种特殊入口 `?presenter=1` | `App.tsx:74`、`:142` | 已经有“同一个 HTML 演不同角色”的先例，可延续，但目前是 if 分支而不是路面 |
+
+### 1.2 状态：一个 store 装着门户和编辑器
+
+| 事实 | 位置 | 影响 |
+|---|---|---|
+| 只有一个 zustand store | `apps/editor/src/store/index.ts`（约 330 行） | 门户读 `health.links`（`launcher/Launcher.tsx:72`），编辑器读项目/文件/选择；两者共享同一份状态生命周期 |
+| `kind` 在文件加载后才确定 | `store/index.ts` 的 `openProject`、`App.tsx:76` 的 `kind` | 没有“先知道要挂哪种 kind”的入口，kind 预览要先造项目 |
+| 切片已经做过一轮 | [store-slices.md](./store-slices.md)（已实施） | 切片降低了单文件复杂度，但仍是**一个** store，不改变门户/编辑器的分界 |
+
+### 1.3 宿主边界：只认识“项目”，不认识“产品面”
+
+| 事实 | 位置 | 影响 |
+|---|---|---|
+| 只监听 `message` 的地方 | `apps/editor/src/host.ts:95` 的 `onHostMessage` | 宿主只能 `open` 一个项目或回首页，不能点名“打开某个控制台/预览” |
+| `EMBEDDED = window.parent !== window` | `host.ts:14` | standalone / embedded 的判定成立，但嵌入的是“整个应用”，不是某个产品面 |
+| `ready` / `location` 只带 `?p=` | `host.ts:59`、`:72` | 宿主无法在地址里表达“哪个产品面” |
+| protocol 2 | `apps/server/src/layout.ts:74` | 已有能力握手，扩展可以纯增量 |
+
+### 1.4 地址与静态资源：一个根、一个 HTML
+
+| 事实 | 位置 | 影响 |
+|---|---|---|
+| `DC_BASE_PATH` 一个前缀 | `apps/server/src/layout.ts:50` | 门户、控制台、预览要么共享一个前缀，要么各起一个服务 |
+| `BASE` 从 `import.meta.url` 推出 | `apps/editor/src/base.ts:8` | 资源相对路径成立，但“应用内不同产品面”没有各自的路由前缀 |
+| 所有路径回同一份 `index.html` | `apps/server/src/app.ts:425-428` | 现在无法给“预览”一个独立的 HTML 入口；翻页也靠这一条 |
+| Vite 代理 `/api`、`/sandbox` | `apps/editor/vite.config.ts` | 开发期的地址模型和线上一致，拆入口时要保持 |
+
+### 1.5 后端：契约和实现粘在一起
+
+| 事实 | 位置 | 影响 |
+|---|---|---|
+| 路由按 area 分文件，但全部挂在同一个 `/api` | `apps/server/src/app.ts:365-378` 的 `register*` | 资源边界清楚，但没有一份“契约”描述它们；换实现要照着 14 个路由文件反推 |
+| 前端一个 `api` 对象约 80 个方法 | `apps/editor/src/api.ts:184` 起 | 前端直接依赖 HTTP 形状、路径拼接和错误体；换后端要改这个文件里的每一处 |
+| 线上类型部分收到 core | `packages/core/src/apiTypes.ts`（`FileState` / `ServerEvent` / …） | 已有共享 DTO 的地基，但没有“操作名 + 请求 + 响应 + 事件”的契约层 |
+| 项目发现靠文件夹 | `apps/server/src/store/paths.ts` 的 `kindOf`；`serve.ts:132` 的 watcher | 项目身份是文件夹名，前端不应自己拼路径（`projectDir` 是唯一入口） |
+| 环境事实混进 health | `app.ts:70` 的 `/api/health` 返回 `projectsDir`、`links`、`theme`、`lang` | 编辑器直接读服务端环境；换后端时这些字段的语义要写清 |
+| AI 密钥只在服务端 | `apps/server/src/aiconfig.ts`、`delegate.ts` | 契约必须保证浏览器拿不到密钥；这是一条不能松的边界 |
+
+### 1.6 一张表：今天的组件 → 目标层
+
+| 今天的组件 | 现在的角色 | 目标层 |
+|---|---|---|
+| `components/launcher/*`、`launcher.ts`（core） | 首页 + 项目卡片 + 新建 | **门户** |
+| `App.tsx` 的 `KIND_APP` + 六个 `components/<kind>/*` | 某项目的编辑器 | **编辑器 / kind 挂载** |
+| `TopBar`、`ProjectMenu`、`RequestBar`、`ChatPane` | 每个 kind 共享的编辑器外壳 | **编辑器外壳**（不属门户） |
+| `host.ts` + `packages/core/src/embed.ts` | 宿主边界 | **产品面 / 宿主契约** |
+| `apps/editor/src/api.ts` | 唯一 HTTP 客户端 | **契约客户端**（实现一种 `Transport`） |
+| `apps/server/src/app.ts` + `routes/*` | 服务实现 | **契约的参考实现** |
+| `layers.ts`（BASE_PATH）、`sink`/`serveStatic` | 部署面 | **部署层** |
+
+## 2. 目标分层与边界
+
+### 2.1 分层
+
+```
+宿主（Tingly Box 控制台 / 桌面壳 / 普通浏览器 / iframe）
+  │  hello / open / set-theme / set-language     ready / location / theme-changed / language-changed
+  ▼
+门户 Portal（首页：项目发现、卡片、新建、导入、设置、最近、身份）
+  │  只依赖“项目曝光”契约，不 import 任何编辑器组件
+  ▼
+控制台 Console（产品面：td 控制台、tb 控制台、未来新增；外层导航与身份）
+  │  只做路由与外壳，kind 编辑器仍是同一份代码
+  ▼
+编辑器 Editor（共享外壳 + 一种 kind 的挂载；kind 预览也走这里）
+  ▼
+页面运行时 Sandbox（画板 / 幻灯片 / 动效的 iframe 运行时）
+
+                ║ 后端契约（资源 + 行为 + 事件），前端只依赖它
+                ▼
+实现 A：本地 fs + Hono（现在）   实现 B：远端服务 / 另一后端（将来）
+```
+
+四条边界：
+
+1. **门户不 import 编辑器。** 门户只需要“项目列表、卡片摘要、新建/导入/删除、AI 设置入口、健康与能力”。今天它读 `useStore` 和六个 `KIND_APP` 的入口都要挪走（§3 第 2 期）。
+2. **编辑器不 import 门户。** 打开一个项目、或单独挂一种 kind，只需要 `?p=`（或预览参数）+ 契约客户端；不需要首页先加载。
+3. **控制台只做外壳。** 产品面负责品牌、外层导航、身份/会话和路由，不复制 `TopBar`、请求栏或任何 kind 的实现。
+4. **前端只依赖契约。** 组件不 import `apps/server` 的任何东西；`api.ts` 是契约客户端的一种实现，契约类型和操作名放在 core。
+
+### 2.2 门户（Portal）
+
+- **它负责**：项目发现（`ProjectCard`）、分组/文件夹/回收站、新建与导入、AI 模型设置入口、外观与语言、最近打开、“继续上次”。
+- **它只依赖**：`GET /api/projects`（卡片）、`POST /api/projects`、`/api/trash`、`/api/links`、`/api/folders`、`/api/ai-config`、`/api/health`。
+- **可独立**：门户可以作为套件的首页单独挂载；即使没有门户，编辑器也能靠 `?p=` 打开项目（今天已经如此，本文只是把它变成设计约束）。
+- **不负责**：编辑、选择、保存、导出、Claude Code 运行——这些都属于编辑器。
+
+### 2.3 控制台（Console）与 kind 预览
+
+**产品面**：td 控制台就是今天这套“首页 + 六种编辑器”的外壳；tb 控制台是将来在 TB 里的同一层。一个产品面至少提供：
+
+| 关注点 | 做法 | 复用 |
+|---|---|---|
+| 路由 | 产品面拥有自己的路径（`/`、`/p/:name`、`/preview/:kind`），编辑器不假设自己挂在根 | `history.replaceState` 继续用于 kind 内部的页/标签切换 |
+| 外层导航 | 产品面自己画（TB 侧栏、td 顶栏），编辑器不画第二层（UX 原则 9） | 现有 `TopBar` 是编辑器自己的栏，不属产品面 |
+| 身份 | 第一期沿用“宿主在代理层校验”（[embedding-platform.md](./embedding-platform.md) §2.5）；产品面不引入登录 | — |
+| 主题与语言 | 沿用 `set-theme` / `set-language` 与 `?theme=` / `?lang=` | `theme.ts`、`i18n.ts` |
+| 能力探测 | `hello.capabilities` + `ready.capabilities` + `/api/health` | 已有 |
+
+**kind 预览**：把一种 kind 的编辑器挂到 `/preview/:kind`（或 `?kind=<k>&preview=1`），用于：
+
+- 单独预览、单独使用（用户的第 2 条诉求）；
+- 在产品面里嵌入一种编辑器（例如 TB 只想要“文档”）；
+- 开发与 e2e 时不需要先建一个项目。
+
+预览的落点有两种，本文倾向第一种：
+
+| 方案 | 做法 | 取舍 |
+|---|---|---|
+| **A. 真实项目 + 预览参数**（推荐） | `?p=<演示项目>&kind=<k>&preview=1`，或服务端给每种 kind 一个只读示例 | 复用现有加载、写回、导出；预览就是“打开一个项目”，不新增数据模型 |
+| B. 临时/空白项目 | 预览时在内存或临时目录造一个最小项目 | 要新增“未命名项目”的生命周期、保存与清理，第一期不做 |
+| C. 只画外壳 | 不加载项目，只画编辑器骨架 | 不能“使用”，只够截图；不满足“可单独使用” |
+
+### 2.4 后端 API 契约
+
+**目标**：前端只依赖一份契约；今天的本地 fs + Hono 只是它的一个实现，将来可以替换成远端服务或另一个后端。契约分三层，都在 core 里（core 已被 editor 与 server 同时依赖，且 `apiTypes.ts` 已有先例）：
+
+```ts
+// packages/core/src/apiTypes.ts —— 已有的共享 DTO（FileState / ServerEvent / …）
+// packages/core/src/apiContract.ts —— 新增：资源、操作名、请求与响应、事件、错误码
+export const API_ROUTES = { ... } as const;      // 纯字符串构造，不碰 fetch
+export interface ApiClient { ... }                // 契约客户端接口，约 80 个方法按资源分组
+export type ApiError = { status: number; code?: string; message: string };
+// 服务端实现同样的资源与行为；editor 的 api.ts 实现 ApiClient 的 HTTP 版本
+```
+
+**资源与行为**（现行实现，作为契约基线）：
+
+| 资源 | 操作 | 关键约束 |
+|---|---|---|
+| 发现 | `GET /api/health`、`GET /api/resolve/:p` | 返回 `version`、`protocol`、`basePath`、`capabilities`、`links`；**不含**密钥 |
+| 项目 | `GET/POST /api/projects`、`PATCH/DELETE /api/projects/:p`、`/api/links`、`/api/folders`、`/api/references`、`/api/trash` | 身份是文件夹名/`resolveKey`；重命名不改文件夹 |
+| 文件 | `GET /api/projects/:p/files`、`PUT/DELETE /api/projects/:p/file` | 版本是内容哈希；`PUT` 带 `baseVersion`；冲突回 409 + 当前内容 |
+| 事件 | `GET /api/projects/:p/events`（SSE） | 事件联合 `ServerEvent`；宿主代理不得缓冲 |
+| 记录 | `GET /api/projects/:p/journal`、`/transcript`、`/conversation` | 项目级；journal 进 Claude 的上下文 |
+| 委托 | `POST/DELETE /api/projects/:p/delegate[/:id]`、`/:id/message` | 一轮 Claude Code；密钥只在服务端；可停止、可插话 |
+| 资产 | `POST/PUT/GET/DELETE …/assets`、`…/uploads`、`…/entries`、`…/entry` | 人带来的文件进 `uploads/`；`entry` 只读 |
+| 版本/历史 | `…/versions`、`…/history` | 项目级快照与文档标签页历史 |
+| 导出 | `…/archive`、`…/claude-design`、`…/render`、`…/pdf`、`…/export-report` | 浏览器侧导出不依赖 Node；服务端负责 Chrome/ffmpeg |
+| 设计系统/链接页 | `…/design-systems`、`…/link-*` | 副本 + 来源；不改原作品 |
+| 配置 | `GET/PUT /api/ai-config`、`…/image-gen`、`…/image-gen` | 全局设置；浏览器不保存密钥 |
+| 管理 | `POST /mcp` | 命令行命令作为 MCP 工具；来源受限 |
+
+**四条不变量**：
+
+1. **一条项目作用域的地址模型**：项目资源全在 `/api/projects/:p/*`，全局资源在 `/api/*`；`p` 是 `resolveKey` 解析后的文件夹名。
+2. **写入是乐观的、可重放的**：`baseVersion` + 409 + 当前内容；实现可以换，这条语义不能换（[architecture.md](../docs/en/architecture.md) §4）。
+3. **事件是推送的**：SSE 一条连接，事件形状是 `ServerEvent`；换后端时要么同样推，要么在适配层转成它。
+4. **密钥只服务端**：契约的任何响应、URL、`ready` 都不含模型密钥；图像生成、Claude Code 都经服务端。
+
+**考虑过的契约做法**：
+
+| 方案 | 做法 | 结论 |
+|---|---|---|
+| A. 只写文档，保留 `api.ts` | 成本最低，但没有类型强制 | 不够：换实现时编译器帮不上忙 |
+| **B. 类型 + `ApiClient` 接口收进 core**（推荐） | `apiContract.ts` 放操作名、请求/响应、错误码；`api.ts` 实现它；server 照契约实现 | 用编译器守住边界，复用已有 `apiTypes.ts`，不新增包、不破 depcheck |
+| C. OpenAPI / 生成客户端 | 机器可读，可对外 | 第一期不值得引入生成链；等真有第二个后端再说 |
+| D. 新开 `packages/contract` | 边界最干净 | core 已经同时被两端依赖，先放 core；真有第二个消费者再抽 |
+
+**可替换性**：`api.ts` 里的 `call()`（`api.ts:33`）是所有请求的唯一出口。把它定义成 `Transport`（默认 `fetch`），远端实现只需换一个 `Transport` 或换一套路由基址；SSE 的 `EventSource`（`api.ts:468`）同样收进 `Transport`。服务端侧，`app.ts` 的 `register*` 是参考实现，契约测试只打 HTTP，不 import 服务端模块。
+
+### 2.5 宿主接入（门户相关的接入）
+
+沿用 protocol 2，只做**纯增量**：
+
+| 消息 | 现在 | 目标（第 4 期，可选） |
+|---|---|---|
+| 宿主 → 编辑器 `hello` | `{protocol, capabilities}` | 不变 |
+| 编辑器 → 宿主 `ready` | `{version, protocol, project, search, language, capabilities}` | 追加 `surface: 'portal' \| 'console' \| 'preview'` 与可选 `kind` |
+| 宿主 → 编辑器 `open` | `{project?, search?}` | 追加可选 `surface` / `kind`；旧宿主不发就按整应用处理 |
+| `set-theme` / `set-language` / `location` / `theme-changed` / `language-changed` | 已有 | 不变 |
+
+地址：`DC_BASE_PATH` 继续是一个前缀；产品面在应用内用路径区分（`/`、`/p/:name`、`/preview/:kind`），不要求宿主给每个产品面各一个前缀。身份继续由宿主代理层负责（TB 的 capability 前缀方案不变）。
+
+## 3. 分期实施计划
+
+每一期独立合入、行为保持、可单独回退；每期都跑 `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`，涉及界面的加 `pnpm e2e --smoke` 与相关套件。第一期尽量小。
+
+### 第 1 期：抽出 API 契约层（纯类型，行为不变）
+
+- **改什么**：新增 `packages/core/src/apiContract.ts`（操作名、请求/响应、`ApiClient`、错误码，纯类型与字符串构造）；`apps/editor/src/api.ts` 的每个方法标注实现 `ApiClient`；`apiTypes.ts` 里已有的 DTO 归位。不新增、不改任何路由。
+- **为什么先做**：它是后面所有期的基础，也是“后端可替换”的最小承诺；纯类型改动风险最低。
+- **验证**：`typecheck`、`test`、`knip`、`depcheck`；`api.ts` 的调用方零改动；`pnpm e2e launcher` + 任一 kind 冒烟。
+- **风险/回退**：只有类型；单 commit `git revert` 即回。
+
+### 第 2 期：门户与编辑器入口拆分（同一份构建，行为不变）
+
+- **改什么**：`main.tsx` / `App.tsx` 把“门户”和“控制台”分成两个入口组件；`KIND_APP` 改为按需加载（`React.lazy`），首页不再连带加载六种编辑器；门户不再从 `useStore` 读编辑器状态（只读 `health` 与项目列表）。仍然是同一份 `index.html`、同一个 `?p=`、同样的 DOM。
+- **验证**：视觉零变化（六种 × 明暗 × 英文与今天对比）；`launcher`、六种 kind 套件、`embed` 全部通过。
+- **风险/回退**：懒加载的挂载时序；门户不再依赖 store 后要确认没有遗漏的读取。按入口回退。
+
+### 第 3 期：kind 预览（真正能“单独预览使用”）
+
+- **改什么**：新增预览路由（`/preview/:kind` 或 `?kind=<k>&preview=1`），挂载单一 kind 的编辑器；第一版用**真实项目 + 预览参数**（§2.3 方案 A），服务端给每种 kind 一个只读示例或允许指定 `?p=`；写入在预览里默认关闭或写进临时副本（第二期再决定）。
+- **验证**：新增 `e2e suite_arch`：每种 kind 用预览参数打开、渲染、关键操作可用；`embed` 冒烟；typecheck/test。
+- **风险/回退**：预览的“能不能写”边界；用参数控制、默认只读，回退到当前 `?p=` 路径即可。
+
+### 第 4 期：宿主契约扩展产品面（可选，纯增量）
+
+- **改什么**：`ready` 追加 `surface` / `kind`；`open` 接受可选 `surface`；`host.ts` 分发；`docs/*/embedding.md` 与 protocol 兼容策略更新。`PROTOCOL` 不变（可忽略新增）。
+- **验证**：`e2e embed` 的 mock 宿主断言 `surface`；旧宿主（不发 `hello`）行为不变。
+- **风险/回退**：宿主钉死旧消息；新增字段可忽略，回退只需去掉字段。
+
+### 第 5 期：可替换后端（可选，等真有第二个实现再做）
+
+- **改什么**：`Transport` 接口与一个远端实现草案；一套**契约一致性测试**（只打 HTTP：健康、项目、文件 409、事件、委托生命周期），本地实现先跑通，第二个实现按同一套测试验收。
+- **验证**：契约测试对本地 serve 全绿；不改变现有行为。
+- **风险/回退**：契约测试变成第二个真相来源；只把已实现的行为写成测试，不发明新接口。
+
+### 分期与诉求的对应
+
+| 用户诉求 | 落在哪一期 |
+|---|---|
+| 1 门户相对独立、抛开门户仍能用核心功能 | 第 2 期拆入口；第 3 期 kind 预览保证不经门户也能用 |
+| 2 各控制台可单独预览、并支持门户接入 | 第 3 期 kind 预览；第 4 期宿主产品面消息 |
+| 3 后端定接口、可替换 | 第 1 期契约层；第 5 期 Transport + 契约测试 |
+
+## 4. 明确不做与非目标
+
+- **不拆仓库、不拆成多个 npm 包或多份 Vite 构建**（本阶段）。先在同一份 bundle 里做“产品面 / 编辑器 / 契约”的代码与路由边界；真有分发需求再拆。
+- **不实现第二个后端、不做 Go 化、不做远端服务**；只把契约和 `Transport` 缝留出来。
+- **不改写回引擎、文件格式、store 结构、sandbox 运行时**。
+- **不在编辑器里加登录/鉴权**；身份仍由宿主代理层负责。
+- **不改 protocol 2 的现有消息语义**；第 4 期只加可忽略的新字段。
+- **不重做门户 UI**；门户仍是今天的启动页，只是从编辑器入口里分出来。
+- **不做 tb 控制台的界面**；TB 的接入步骤仍以 [tingly-box-integration.md](./tingly-box-integration.md) 为准。
+- **不在这里决定多人协作 / 团队部署 / 远程项目共享**（[embedding-platform.md](./embedding-platform.md) §5 已明确不做）。
+
+## 5. 待确认问题（需要用户拍板）
+
+术语读法已于 2026-12-11 确认（控制台 = 产品面，另设 kind 预览），不再列为问题。其余：
+
+1. **第一期的范围**：只做 API 契约层（第 1 期），还是连入口拆分（第 2 期）一起？后者有视觉回归成本，但能立刻回答“门户能否独立”。
+2. **是否拆仓库 / 包 / 构建**：本阶段建议不拆；如果目标里包含“td 与 tb 分开发版、各自独立安装”，则第 2 期要改成“两份构建”，计划要重排。
+3. **门户的部署形态**：门户是同一份 bundle 的首页路由（推荐，成本最低），还是必须能单独部署成一个站点/进程？后者影响第 2 期。
+4. **kind 预览的写入语义**：预览默认只读、可写临时副本、还是可写真实项目？直接影响第 3 期。
+5. **后端替换的目标形态**：同机另一进程、远程 HTTP、还是离线单机？是否需要契约层带会话/鉴权？这决定第 5 期的边界。
+6. **身份归属**：未来 tb 控制台的身份由 TB（宿主）提供、还是产品面自己持有？本文沿用宿主负责。
+
+## 6. 与既有 embedding-platform / tingly-box-integration 的关系
+
+**是延续，不是替代。**
+
+- [embedding-platform.md](./embedding-platform.md) 定义了**编辑器作为可复用应用**的宿主契约（HostAdapter、protocol 2、capability 探测、standalone/embedded）。本文在它之上加一层“产品面”的概念：宿主嵌的不只是“整个编辑器”，还可以是门户、控制台或单个 kind 预览。它的第 1、2、6 步与 G7/G8/G12 继续有效；第 3–5 步（保存文件、外链、选择/运行状态/通知）与本文不冲突，可以按宿主需要再做。
+- [tingly-box-integration.md](./tingly-box-integration.md) 是 **TB 侧**怎么接，仓库没改。能力前缀（`/apps/design/<key>`）、子进程、主题联动、地址镜像全部保留。本文带来的增量只有“宿主可以点名打开哪个产品面”（第 4 期，可选）；需要改的既有步骤是它的 §4.7（地址与导航）和 §4.8（入口与状态页）——从“打开一个项目”扩成“打开一个产品面/项目”，且是纯增量字段。
+- [kind-registry.md](./kind-registry.md) 与 [store-slices.md](./store-slices.md) 是内部重构，本文不重复：第 2 期的懒加载直接复用 `KIND_APP` 表；store 切片保持不变。
+- [launcher.md](./launcher.md) 描述的首页，就是本文的**门户**；行为不变，只是归属层变清楚。
+
+## 7. UX 原则自检
+
+| 原则 | 本方案 |
+|---|---|
+| 2 消解模式选择 | 门户直接进项目列表；kind 预览是开发者/嵌入路径，不在普通用户的主流程里加选择器 |
+| 3 命名统一 | “项目”仍指 `projects/<name>`；“控制台/产品面”“kind 预览”各有定义，不混用 |
+| 4 正交轴分开 | 产品面（谁的外壳）与 kind（编辑什么）是两条轴，不压成一个下拉框 |
+| 9 降噪 | 产品面不套第二层顶栏；编辑器自带 `TopBar` |
+| 12 副作用限于当前表面 | 门户不因打开首页而加载六种编辑器；预览的写入限于预览自己的项目/副本 |
+
+---
+
+相关：[architecture.md](../docs/en/architecture.md)（现行结构）、[embedding.md](../docs/en/embedding.md)（宿主契约）、[project-kinds.md](./project-kinds.md)（六种类型的登记与矩阵）。

@@ -148,6 +148,12 @@
 | [performance.md](./performance.md) | 大项目的打开与编辑流畅度：可重复生成的大项目（40 标签页 / 80 页 / 300 画板便签）、`e2e/perf.py` 量什么、基线数字与改动（画板 iframe 分批+按视口挂载、幻灯片缩略图虚拟化、平移走命令式 transform、服务端并行读文件）、防回退阈值，以及缩放、生产构建测量等仍未做的部分 | 已实施；缩放 LOD 是开放问题 |
 | [import-cycles.md](./import-cycles.md) | 导入环的盘点、分类与分批治理：用 `no-circular` 从 66 条 warning / 9 个 SCC 降到 0；并行重构已做的叶子（`looks.types.ts`、`pptxShared.ts`、`sandbox/motionTypes.ts`、服务端 `store/*`）与本线程补的叶子（`motionTime`、`Ctx.startEditor`、`headlessSink`、`parseDoc`、`turnsCore`、`fileEvents`、`insert`、`frameBridge`、`presentState`），最后把 `editDeck`/`undoDelegate` 收进 `editEngine` 并去掉 store 再导出；`no-circular` 已定为 error | 已实施（0 环） |
 
+## 套件架构
+
+| 文档 | 内容 | 状态 / 阅读边界 |
+|---|---|---|
+| [suite-architecture.md](./suite-architecture.md) | 套件架构：把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、五期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 方案，设计先行，未实施 |
+
 ## 宿主与 Tingly Box
 
 | 文档 | 内容 | 状态 / 阅读边界 |

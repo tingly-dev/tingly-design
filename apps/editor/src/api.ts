@@ -1,30 +1,13 @@
-import type { AiResolved, AiSaved, KeyFrom, Actor, ClaudeDesignKind, ClaudeDesignNote, DsUpdate, PptxDiagnostic, PptxReport, Turn, LinkCheck, LinkMode, LinkSource, LinkedPage, Conversation, JournalEntry, ProjectCard, ProjectKind, TrashedProject, DocTab, ClaudeEndpointTest, ClaudeFoundSource, FileState, FolderGroup, Reference, ServerEvent, VersionDetail, VersionMeta } from '@dc/core';
+import type {
+  Actor, AiConfig, AiDraft, ApiClient, ApiError, BrowseResult, ClaudeCommandCheck, ClaudeDesignKind, ClaudeDesignNote,
+  ClaudeEndpointTest, ClaudeFoundSource, Conversation, DeletedTabGroup, DesignSystemChoice, DocTab, DsUpdate, FileState,
+  FolderGroup, FolderInfo, GitState, Health, ImageState, JournalEntry, LinkCheck, LinkMode, LinkSource, LinkedPage,
+  PptxAppendPlan, PptxDiagnostic, PptxReport, ProjectCard, ProjectKind, Reference, ServerEvent, Stage, StageFile, StagePlan,
+  TrashedProject, Turn, VersionDetail, VersionList, VersionMeta, VersionRestore,
+} from '@dc/core';
 import type { ExportReport } from '@dc/export/timing';
 import { at, SERVER } from './base';
 import { currentLanguage } from './i18n';
-
-/** A PPTX converted for the open deck: the slides as sources, their media as base64 uploads,
- * the presentation's page shape, and the conversion diagnostics. Nothing has been written. */
-export interface PptxAppendPlan {
-  ok: true;
-  id: string;
-  size: [number, number];
-  slides: { id: string; source: string }[];
-  files: Record<string, string>;
-  diagnostics: PptxDiagnostic[];
-}
-
-/** A project folder, or an immutable built-in template; the two cannot collide. */
-export type DesignSystemChoice = string | { look: string };
-
-/** A tab a delete took out of a doc: the tab and its subtabs as the index held them, and where they sat. */
-export interface DeletedTabGroup {
-  id: string;
-  title: string;
-  at: string;
-  index: number;
-  tabs: DocTab[];
-}
 
 /** This window, as the server stamps the files it saves: the other windows show where it worked (`.design/live-pointers.md`). */
 export const CLIENT_ID = Math.random().toString(36).slice(2, 10);
@@ -37,144 +20,15 @@ function call(url: string, init: RequestInit = {}): Promise<Response> {
   return fetch(url, { ...init, headers });
 }
 
-export type { ClaudeEndpointTest, ClaudeFoundSource, FileState, FolderGroup, Reference, ServerEvent, VersionDetail };
-
-export interface GitState {
-  /** the repository holding the project's folder (`~/…`), or null when it is in none */
-  repo: string | null;
-  /** the branch a commit lands on; empty on a detached head */
-  branch: string;
-  /** files of this project a commit would take */
-  changes: number;
-  /** the project's own folder (`~/…`), where a new repository would go */
-  folder: string;
-}
-
-/** One commit of the project's folder: a stage to jump back to (.design/project-stages.md). */
-export interface Stage {
-  id: string;
-  /** when the commit was made (ISO) */
-  at: string;
-  message: string;
-}
-
-/** A text file a jump back would change: what is on disk now, what the stage holds (null = written or removed). */
-export interface StageFile {
-  path: string;
-  before: string | null;
-  after: string | null;
-}
-
-export interface StagePlan {
-  /** true when this was only asked for the confirm dialog's numbers */
-  dry: boolean;
-  files: StageFile[];
-  /** binary asset changes (pictures, fonts): restored, but Undo does not cover them */
-  binary: number;
-}
-
-/** The project-level versions a timeline lists, the disk their kept objects use, and the retention rule in force. */
-interface VersionList {
-  versions: VersionMeta[];
-  usage: { bytes: number; objects: number };
-  limits: { keep: number; days: number; everyMs: number };
-}
-
-interface VersionRestore {
-  restored: string;
-  /** the state this restore replaced, as a version (null when nothing differed) */
-  backup: string | null;
-  /** the version this restore created */
-  version: string | null;
-  files: { path: string; before: string | null; after: string | null }[];
-  binary: number;
-  same: boolean;
-}
-
-export interface BrowseResult {
-  /** the folder shown (`~/…` under the home folder) */
-  path: string;
-  /** the same folder, absolute, to go on from */
-  abs: string;
-  /** the folder above, null at the root */
-  parent: string | null;
-  sep: string;
-  dirs: { name: string; kind?: ProjectKind }[];
-  /** more folders than the list holds */
-  more: boolean;
-}
-
-export interface FolderInfo {
-  /** the folder as the server read it, `~/…` under the home folder */
-  path: string;
-  state: 'project' | 'group' | 'free' | 'busy' | 'file';
-  kind?: ProjectKind;
-  /** a folder of projects: the ones in it (the first few), and the id it is open under if it is */
-  members?: { name: string; kind: ProjectKind }[];
-  group?: string;
-  /** the name it is already listed under, if any */
-  name?: string;
-  /** a link to this folder is stale (the folder is gone), so a new project can take its place */
-  staleLink?: string;
-  /** the folder exists but the server cannot read it right now: it is not free, and its link stays */
-  unreadable?: boolean;
-  /** the repository a project here commits to, if the folder is in one */
-  repo?: string;
-}
-
-export interface Health {
-  ok: boolean;
-  /** image generation is set up (the server's /images route works) */
-  imageGen?: boolean;
-  claudeCli: boolean;
-  projectsDir: string;
-  /** the projects folder as a full path (`~/…` under the home folder) */
-  projectsPath?: string;
-  /** whether the projects folder is inside a git repository */
-  projectsInRepo?: boolean;
-  /** false when the host keeps every project in its own projects folder (`server.links: false`): no opening folders elsewhere */
-  links?: boolean;
-  version?: string;
-  /** the host contract's version (docs/en/embedding.md) */
-  protocol?: number;
-  basePath?: string;
-  /** the config's `editor.theme`: a mode name, inline JSON or a parsed .json file */
-  theme?: unknown;
-  /** the config's `editor.lang`: the language when neither the URL nor the person chose */
-  lang?: string;
-}
-
-/** A `claude` command that answered, or did not; `stale` is a saved setting that stopped answering and was replaced by the fallback. */
-export interface ClaudeCommandCheck {
-  ok: boolean;
-  path: string | null;
-  version: string;
-  source?: ClaudeFoundSource;
-  stale?: string;
-}
-
-/** GET /api/ai-config: what is in force and where each value came from (the keys themselves stay on the server). */
-export type AiConfig = AiResolved & { claudeCli: boolean; claudeFound: ClaudeCommandCheck; box: { reachable: boolean } };
-
-/** What the dialog saves: a blank field falls back to its default; a key left out is kept as saved. */
-export interface AiDraft extends AiSaved {
-  /** hand one card's Tingly Box token to another at save: {claude: 'image'} */
-  keyFrom?: KeyFrom;
-  /** forget everything saved, keys too */
-  reset?: boolean;
-}
-
-/** GET /api/projects/:p/image-gen: why Claude Code is, or is not, offered the picture tool here. */
-export interface ImageState {
-  configured: boolean;
-  global: boolean;
-  project: boolean;
-  on: boolean;
-}
+export type {
+  AiConfig, AiDraft, BrowseResult, ClaudeCommandCheck, ClaudeEndpointTest, ClaudeFoundSource, DeletedTabGroup,
+  DesignSystemChoice, FileState, FolderGroup, FolderInfo, GitState, Health, ImageState, PptxAppendPlan, Reference,
+  ServerEvent, Stage, StageFile, StagePlan, VersionDetail,
+};
 
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error((body as { error?: string }).error ?? res.statusText), { status: res.status, body });
+  if (!res.ok) throw Object.assign(new Error((body as { error?: string }).error ?? res.statusText), { status: res.status, body }) as ApiError;
   return body as T;
 }
 
@@ -481,4 +335,4 @@ export const api = {
     };
     return () => es.close();
   },
-};
+} satisfies ApiClient;
