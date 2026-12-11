@@ -19,7 +19,7 @@ export interface RunningEditor {
   version: string;
   protocol: number;
   startedAt: string;
-  /** false when that server keeps every project in its own projects folder (DC_LINKS=0), from its health answer */
+  /** false when that server keeps every project in its own projects folder (`server.links: false`), from its health answer */
   links?: boolean;
 }
 

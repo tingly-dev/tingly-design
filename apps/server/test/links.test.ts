@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * moved away is stale: the path is free again, and a new project may take the link's place.
  * A folder that still exists — readable or not — keeps its link.
  *
- * The store reads `DC_PROJECTS` once, when it is imported, so the folder is set before the import.
+ * The store reads `DC_PROJECTS` and `DC_CONFIG` once, when they are imported, so both are set before the import.
  */
 
 type Store = typeof import('../src/store');
@@ -30,15 +30,16 @@ async function refusal(fn: () => Promise<unknown>): Promise<{ status: number; ke
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'dc-links-'));
   process.env.DC_PROJECTS = join(root, 'projects');
-  process.env.DC_LOG_LEVEL = 'silent';
+  process.env.DC_CONFIG = join(root, 'config.json');
   await mkdir(process.env.DC_PROJECTS, { recursive: true });
+  await writeFile(process.env.DC_CONFIG, JSON.stringify({ version: 1, log: { level: 'silent' } }));
   store = await import('../src/store');
 });
 
 afterAll(async () => {
   await rm(root, { recursive: true, force: true });
   delete process.env.DC_PROJECTS;
-  delete process.env.DC_LOG_LEVEL;
+  delete process.env.DC_CONFIG;
 });
 
 describe('a linked folder that is gone', () => {

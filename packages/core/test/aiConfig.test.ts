@@ -76,6 +76,13 @@ describe('resolveAi Claude Code', () => {
     expect(resolveAi({ claudeModel: 'h' }, {}).claude.model).toEqual({ value: 'h', source: 'env' });
     expect(resolveAi({ claudeModel: 'h' }, { claudeMode: 'box' }).claude.model.value).toBe('h');
   });
+  it('uses the config’s default model for every tab, and a tab’s own model first', () => {
+    expect(resolveAi({}, { delegateModel: 'h' }).claude.model).toEqual({ value: 'h', source: 'saved' });
+    expect(resolveAi({}, { claudeMode: 'box', delegateModel: 'h' }).claude.model.value).toBe('h');
+    expect(resolveAi({}, { claudeMode: 'box', claudeBoxModel: 'x', delegateModel: 'h' }).claude.model.value).toBe('x');
+    expect(resolveAi({}, { claudeMode: 'custom', delegateModel: 'h' }).claude.model.value).toBe('h');
+    expect(resolveAi({}, { claudeMode: 'custom', claudeModel: 'x', delegateModel: 'h' }).claude.model.value).toBe('x');
+  });
 });
 
 describe('resolveAi image generation', () => {
@@ -114,7 +121,7 @@ describe('resolveAi image generation', () => {
     expect(r).toMatchObject({ preset: 'tingly-box', ready: true, active: true, key: { set: true, source: 'env' } });
     expect(resolveAi({ baseUrl: 'https://gw.example', key: 'host' }, {}).image.ready).toBe(false);
   });
-  it('lets DC_IMAGE_* from the host win, field by field', () => {
+  it('lets image values from the host win, field by field', () => {
     const r = resolveAi({ imageBaseUrl: 'https://img.example/v1', imageModel: 'm' }, { imageBaseUrl: TINGLY_BOX_IMAGEGEN, imageKey: 'k', imageModel: 'x' }).image;
     expect(r.baseUrl.source).toBe('env');
     expect(r.model).toEqual({ value: 'm', source: 'env' });

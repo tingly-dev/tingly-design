@@ -1,6 +1,6 @@
 # 对话里的回答：按 Markdown 读
 
-状态：**已实施**（§5 是没做的）。渲染器是 x-markdown（Tingly Box 的对话同一个部件，MIT），加载不到时退回原来自写的 marked + DOMPurify；见 `.design/chat-interject.md` §2.7。Claude Code 一轮结束后的回答，在对话记录、底部运行卡片和历史里都按 Markdown 画；运行中的回答块也用同一部件流式增量画。快速 AI 的状态注记、失败和停止的说明仍是原样的文字。
+状态：**已实施**（§5 是没做的）。渲染器是 x-markdown（Tingly Box 的对话同一个部件，MIT），加载不到时退回原来自写的 marked + DOMPurify；见 `.design/chat-interject.md` §2.7。Claude Code 一轮结束后的回答在对话记录里按 Markdown 画；运行中的回答块也用同一部件流式增量画。底部请求栏的运行卡片只留摘要和单行记录，不再画回答（点开进对话栏）；历史行也不再就地展开，点开在对话栏里读。失败和停止的说明仍是原样的文字。
 
 参考：Tingly Box 的对话部件（`frontend/packages/projects/src/transcript/Transcript.tsx`、它的 Markdown 宿主 `frontend/packages/projects/src/components/Markdown.tsx`、阅读面 `frontend/packages/projects/src/transcript/conversationStyles.ts`）。那边把 assistant 的话画成 GFM，代码块带语言和复制，链接限定安全协议，标题、列表、表格、引用有安静的一套字号。
 
@@ -25,11 +25,11 @@
 `ChatMarkdown`（`apps/editor/src/components/ChatMarkdown.tsx`）画“一轮的回答”。谁都用它：
 
 - 左侧对话记录与服务端记录：`TurnBody`（`Transcript.tsx`）；
-- 底部请求栏的运行卡片：`DelegateRun`（`RunFeed.tsx`）；
-- 历史列表展开的一行：同一份 `TurnBody`；
-- 运行中还在写的回答块（`DelegateState.stream`）。
+- 运行中还在写的回答块（`DelegateState.stream`）；
+- 底部运行卡片不再画回答：它的摘要和记录是纯文本，点开进对话栏读 Markdown；
+- 历史列表不再就地展开：行打开对话栏的那一轮，回答同样由 `TurnBody` 读。
 
-因此六种类型（画布、幻灯片、设计系统、看板、文档、动效）一次到位，没有按类型分支。快速 AI 的 `f.note` 是“已保存 / 已停止 / 报错”这类诊断，不是给读的回复，保持原样；`stopped` 的说明和失败的错误也一样，显示成原来的红色一行，不经过 Markdown（免得错误文本里的 `<`、`*` 被当成语法）。
+因此六种类型（画布、幻灯片、设计系统、看板、文档、动效）一次到位，没有按类型分支。`stopped` 的说明和失败的错误显示成原来的红色一行，不经过 Markdown（免得错误文本里的 `<`、`*` 被当成语法）。
 
 外层仍是 `.run-result`：`#448` 的选中与 ⌘C 复制、底部卡片 120px 的限高、记录里 `max-height: none` 的覆盖都照着它，改用 `div` 承载渲染结果不改变这些契约。
 
@@ -57,7 +57,7 @@
 |---|---|
 | 1 围绕问题组织 | 回答就在“它说了什么”的位置按原意排；头部只多一行语言，不为 Markdown 加页签或开关 |
 | 2 消除模式选择 | 自动：看着像 Markdown 就按 Markdown 读，没有“预览 / 原文”切换 |
-| 3 一个词一个意思 | “回答”指 Claude Code 一轮结束的话；快速 AI 的注记不叫回答，也不按 Markdown 画 |
+| 3 一个词一个意思 | “回答”指 Claude Code 一轮结束的话；手写 jQuery 的结果和停止说明不按 Markdown 画 |
 | 4 轴要分开 | 渲染只决定“怎么读”，不碰“谁说的 / 改了什么 / 能不能撤销” |
 | 5 具体值 | 代码块给原文和语言；远程图片画出来，本地 / 奇怪协议给 alt 或文件名；链接给真实地址 |
 | 6 智能默认 | 纯文本回答视觉上没有变化（`breaks` 保换行，字号沿用 `.run-result`）；代码才有新框 |

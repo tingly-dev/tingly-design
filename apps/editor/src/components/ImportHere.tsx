@@ -7,7 +7,7 @@ import { linkPick, type PlacedPage } from '../linkedPages';
 import { clipText } from '../clipboard';
 import { t as tNow } from '../i18n';
 import { droppedFiles, expandZips, pickedFromText, readPicked, type Picked } from '../importer';
-import { Menu, MenuItem } from './Menu';
+import { Menu, MenuHeading, MenuItem } from './Menu';
 import { PagePicker } from './PagePicker';
 import { FileText, ImportI, Linked } from './icons';
 
@@ -222,7 +222,7 @@ export function ImportHere({ target, label, button = 'icon', controls }: { targe
       )}
       {menu && (
         <Menu x={menu.x} y={menu.y} label={tr('common.transfer.import')} onClose={() => setMenu(null)}>
-          <div className="head">{tr('importer.here.into', { label })}</div>
+          <MenuHeading>{tr('importer.here.into', { label })}</MenuHeading>
           <MenuItem
             label={importFilesLabel(tr, target.accepts)}
             hint={`${target.what} ${target.accepts.includes('drawing') || target.accepts.includes('image') ? tr('importer.here.dragOrPaste') : tr('importer.here.drag')}`}

@@ -114,17 +114,19 @@ pnpm dev            # 编辑器 http://localhost:5173 ，服务端 :8787
 
 ### 配置
 
+服务端能配的东西都放在一个 JSON 文件里（`DC_CONFIG`）；环境里只留启动契约和宿主注入的模型密钥。文件格式见[嵌入](docs/zh/embedding.md#配置文件)，为什么这样见 `.design/config-env.md`。
+
 | 环境变量 | 作用 |
 |---|---|
-| `DC_LOG_LEVEL` | 服务端日志级别（输出到 stderr）：`error`、`warn`、`info`（默认）、`debug`、`silent`；见[开发](docs/zh/development.md#服务端日志)。 |
-| `DC_DELEGATE_MODEL` | 交给 Claude Code 时用的模型（不设则用 CLI 默认）。 |
-| `DC_CLAUDE_BASE_URL`、`DC_CLAUDE_API_KEY` | 给 Claude Code 单独指定 endpoint（也接受 `DC_CLAUDE_AUTH_TOKEN`）：优先于下面的共用网关和 Tingly Box 默认值，但低于 **AI 模型设置** 里显式保存的选择。都不设就跟随共用网关。 |
-| `DC_CLAUDE_COMMAND` | 要运行的 `claude` 命令（路径，或 PATH 上的名字）。不设就依次在服务器 PATH（Windows 按 `PATHEXT`，npm 装的 `claude.cmd` 也能找到）和常见安装目录里找；没有时在 **AI 模型设置** 里手填路径。`DC_CLAUDE_BIN` 是别名。 |
-| `DC_IMAGE_BASE_URL`、`DC_IMAGE_MODEL`、`DC_IMAGE_API_KEY`、`DC_IMAGE_ENABLED` | 图像生成走 OpenAI 风格的 `…/v1/images/generations` 地址（请求需要图片时由 Claude Code 生成）。不设也可以在编辑器的「AI 模型设置」里填 ImageGen：Tingly Box 自带地址，Anthropic 没有。只有 Tingly Box 或与连接同一主机时才借用连接的密钥，否则需单独填。 `DC_IMAGE_ENABLED=0` 全部关闭；每个项目在请求栏里也有自己的开关。|
-| `DC_CONFIG` | AI 模型设置的保存文件（含 key，仅所有者可读），默认在项目目录旁的 `.tingly-design/ai.json`。 |
+| `DC_CONFIG` | 唯一的配置文件（仅所有者可读，可能含密钥）。默认在项目目录旁的 `.tingly-design/config.json`；从 npm 安装且没设 `DC_PROJECTS` 时是 `~/.tingly-design/config.json`。旧版扁平的 `ai.json` 会迁移一次。 |
 | `DC_PROJECTS` | 项目目录，默认仓库里的 `projects/`。 |
 | `PORT` | 服务端端口，默认 8787。 |
 | `DC_HOST` | 监听地址，默认 `127.0.0.1`；要让别的机器访问就设成 `0.0.0.0`。 |
+| `DC_BASE_PATH` | 挂载前缀（如 `/design`，宿主把服务挂在某个路径下时）；不设就是根。 |
+| `DC_EXIT_WITH_STDIN` | 设为 `1` 且 stdin 是宿主保持打开的管道：管道关闭时服务退出。 |
+| `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`、`DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY` | 宿主的模型网关和密钥；优先于配置文件里的 `ai` 分区。 |
+
+文件分区是 `editor`（主题、语言）、`server`（链接、frame-ancestors、启动默认值）、`log`、`tools`（Chrome、沙箱、ffmpeg）、`versions`（版本保留）和 `ai`（AI 模型设置，含密钥）。首启会写一份很小的默认文件；设置对话框只写 `ai`。
 
 - 手改不需要 API key。右侧“代码”里的 jQuery 可以手写语句，走的是和其他编辑相同的执行与回写链路。
 - “交给 Claude Code” 需要本机能运行 `claude` 命令。
@@ -134,7 +136,7 @@ pnpm dev            # 编辑器 http://localhost:5173 ，服务端 :8787
 | | |
 |---|---|
 | **使用指南** | [画布](docs/zh/guide/canvas.md) · [幻灯片](docs/zh/guide/slides.md) · [设计系统](docs/zh/guide/design-system.md) · [看板](docs/zh/guide/dashboard.md) · [文档](docs/zh/guide/docs.md) · [动效](docs/zh/guide/motion.md) · [Claude Design](docs/zh/guide/claude-design.md) |
-| **[主题](docs/zh/theming.md)** | 浅色、深色和 Tingly Box 的预设主题，以及通过 URL、脚本、宿主页面或 `DC_THEME` 传入主题 |
+| **[主题](docs/zh/theming.md)** | 浅色、深色和 Tingly Box 的预设主题，以及通过 URL、脚本、宿主页面或配置里的 `editor.theme` 传入主题 |
 | **[命令行](docs/zh/cli.md)** | `tingly-design open`、`serve`、`new`、`list`、`check`、`export`、`import`、`prompt`、`history`、`skills`、`mcp`，给脚本、CI 和 agent 用 |
 | **[嵌入](docs/zh/embedding.md)** | 跑在 Tingly Box 等其他应用里：打包（`pnpm bundle`）、挂在路径前缀下启动、宿主和编辑器之间的消息 |
 | **[工作原理](docs/zh/architecture.md)** | 源文件格式、回写引擎、Claude Code、协同、沙箱和项目结构 |

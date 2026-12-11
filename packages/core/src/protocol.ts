@@ -139,7 +139,7 @@ export type FromRuntime =
    * called off (`cancel`). Points are the artboard's own px; they go past its edges. The source element is
    * dimmed while the editor draws the shadow, and the editor decides which artboard it lands on.
    */
-  | { dc: 'elDrag'; phase: 'start' | 'move' | 'end' | 'cancel'; tid: number; rect: { x: number; y: number; w: number; h: number }; width: number; x: number; y: number; grab: { x: number; y: number }; alt: boolean; shift: boolean }
+  | { dc: 'elDrag'; phase: 'start' | 'move' | 'end' | 'cancel'; tid: number; rect: { x: number; y: number; w: number; h: number }; width: number; x: number; y: number; grab: { x: number; y: number }; duplicate: boolean; axisLock: boolean }
   /** the root measured after `measureRoot`, for a drop from another artboard */
   | { dc: 'rootRect'; id: string; measure: RootMeasure }
   /** the selected element resized by its handles: declarations to set (null removes one) */

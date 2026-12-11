@@ -136,6 +136,46 @@ async def main():
         await top.locator('.sw[aria-label="Hide"]').click(modifiers=['Alt'])
         ok = await wait_for(lambda: read(file).count('data-hide') >= 1)
         check('canvas: Alt-click on an eye hides its siblings and keeps that one', ok and await top.locator('.sw[aria-label="Hide"]').count() == 1)
+
+        # top-level rows: artboards and notes reorder by dragging, and Alt+↑/↓ moves the selected one
+        canvas_path = 'tingly-box-console-canvas/canvas.json'
+        if await pg.locator('.layers .lr[data-key^="Main.dc.html#"]').count():
+            await pg.locator('.layers .lr[data-key="Main.dc.html"] .tw').click()
+        def order(): return json.loads(read(canvas_path))['order']
+        def notes(): return list(json.loads(read(canvas_path))['notes'])
+        first, second = order()[0], order()[1]
+        src = pg.locator(f'.layers .lr[data-key="{second}"]')
+        dst = pg.locator(f'.layers .lr[data-key="{first}"]')
+        await src.scroll_into_view_if_needed()
+        a, dstbox = await src.bounding_box(), await dst.bounding_box()
+        await pg.mouse.move(a['x'] + 70, a['y'] + a['height'] / 2)
+        await pg.mouse.down()
+        await pg.mouse.move(dstbox['x'] + 70, dstbox['y'] + 3, steps=6)
+        await pg.mouse.up()
+        ok = await wait_for(lambda: order()[0] == second)
+        check('canvas: dragging an artboard row above another rewrites canvas.order', ok, str(order()))
+        await pg.keyboard.press('Control+z')
+        ok = await wait_for(lambda: order()[0] == first)
+        check('canvas: one undo puts the artboard row back', ok, str(order()))
+
+        n0, n1 = notes()[0], notes()[1]
+        nsrc = pg.locator(f'.layers .lr[data-key="note:{n1}"]')
+        ndst = pg.locator(f'.layers .lr[data-key="note:{n0}"]')
+        a, dstbox = await nsrc.bounding_box(), await ndst.bounding_box()
+        await pg.mouse.move(a['x'] + 70, a['y'] + a['height'] / 2)
+        await pg.mouse.down()
+        await pg.mouse.move(dstbox['x'] + 70, dstbox['y'] + 3, steps=6)
+        await pg.mouse.up()
+        ok = await wait_for(lambda: notes()[0] == n1)
+        check('canvas: dragging a note row reorders the canvas items', ok, str(notes()))
+        await pg.keyboard.press('Control+z')
+        check('canvas: and one undo puts the note row back', await wait_for(lambda: notes()[0] == n0), str(notes()))
+
+        await pg.locator(f'.layers .lr[data-key="note:{n0}"]').click()
+        await pg.keyboard.press('Alt+ArrowDown')
+        ok = await wait_for(lambda: notes()[0] == n1)
+        check('canvas: Alt+↓ moves the selected row later without a mouse', ok, str(notes()))
+        await pg.keyboard.press('Control+z')
         restore()
 
         # --- slides ------------------------------------------------------------------

@@ -29,7 +29,7 @@ projects/<name>/
 - **怎么用它（README 的最后一节）**：`README.md` 末尾是自动生成的“Consuming this system”一节，写给用这套系统做东西的人（包括 Claude Code）：要链接哪个样式表、放在哪，主题和 `data-theme`，每个颜色的变量和备用值，色阶（`gray-100`、`gray-500`……）合成一行，交互状态单列，字体族和变量，文字样式的斜体与字距，再到间距、圆角和阴影。`tokens.json` 一变，页面就连同 `tokens.css` 重写这一节，所以品牌手册写在它上面，别动它。画布的画板和幻灯片不能链接样式表，这一节会告诉对方直接用表里的值。
 - **字体文件**：`woff2`、`woff`、`ttf`、`otf`、`ttc`。`.ttc` 字体集合像其他字体一样登记、保留为文件，但浏览器不会通过 `@font-face` 加载集合，页面要显示它就换成同一字体的 woff2。
 - **托管字体**：`tokens.json` 的 `type.hosted: [{family, href}]` 是这里的扩展（原版只认字体文件），用 Google Fonts 的 css2 链接；预览和装入的幻灯片都会加载。
-- **AI**：原版设计系统页面没有页内模型，这里也只交给 Claude Code。
+- **AI**：改动交给 Claude Code。
 - **导入**：左栏底部的导入按钮，或把文件拖进来。字体文件加进字体（写进 `tokens.json`），图片和 SVG 加进素材的 Other 分组。
 
 格式说明：[`.claude/skills/design-system/SKILL.md`](../../../.claude/skills/design-system/SKILL.md)

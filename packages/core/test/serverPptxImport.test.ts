@@ -16,10 +16,12 @@ const withMacros = async () => zipSync({ ...unzipSync(await fixture('cases/table
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'dc-pptx-import-'));
   process.env.DC_PROJECTS = root;
+  process.env.DC_CONFIG = join(root, 'config.json');
+  await writeFile(process.env.DC_CONFIG, JSON.stringify({ version: 1, editor: { lang: 'en' }, log: { level: 'silent' } }));
   archive = await import('../../../apps/server/src/archive');
   store = await import('../../../apps/server/src/store');
 });
-afterAll(async () => { delete process.env.DC_PROJECTS; await rm(root, { recursive: true, force: true }); });
+afterAll(async () => { delete process.env.DC_PROJECTS; delete process.env.DC_CONFIG; await rm(root, { recursive: true, force: true }); });
 
 describe('PPTX as a new project through the shared archive import', () => {
   it('detects a renamed PPTX from its package and keeps original, report and editable slides', async () => {
@@ -100,7 +102,7 @@ describe('PPTX as a new project through the shared archive import', () => {
     const cwd = fileURLToPath(new URL('../../..', import.meta.url));
     const cli = fileURLToPath(new URL('../../../apps/server/src/cli.ts', import.meta.url));
     const source = fileURLToPath(new URL('./fixtures/pptx-smoke/portrait.pptx', import.meta.url));
-    const env = { ...process.env, DC_PROJECTS: root, DC_LANG: 'en' };
+    const env = { ...process.env, DC_PROJECTS: root, DC_CONFIG: join(root, 'config.json') };
     const { stdout } = await exec(process.execPath, ['--import', 'tsx', cli, 'import', source, '--json'], { cwd, env });
     const got = JSON.parse(stdout);
     expect(got.pptx.report).toMatch(/^uploads\//);

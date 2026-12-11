@@ -25,7 +25,7 @@
 - **本地优先，文件是真相**：项目是 `projects/` 下的普通文件，git、`.zip`、终端和 Claude Code 都能改；编辑器只是其中一个写入者。Figma 的“云端文档 + 节点图”不是我们的模型。
 - **六种类型共用一套交互**：画布、幻灯片、设计系统、看板、文档、动效共享顶栏、请求栏、面板、导出、批注、实时指针等；一个交互通常要一次做进多种类型（`.design/project-kinds.md` 的矩阵）。
 - **画板是 HTML/CSS 运行时，不是矢量节点图**：每块画板是一个 sandboxed iframe；布局是 flex / grid，属性面板已经有 Hug / Fixed / Fill、gap、padding、min/max、grid columns（`ElementProps.tsx:286-377`）。Figma 的 Auto Layout / Constraints 是在补 HTML 已经有的东西。
-- **AI 是协作者**：快速 AI、Claude Code、批注一次交给 Claude、实时编辑指针；这是与 Figma 最不一样、也最值得保留的部分。
+- **AI 是协作者**：Claude Code、批注一次交给 Claude、实时编辑指针；这是与 Figma 最不一样、也最值得保留的部分。
 - **设计系统是 tokens + themes + fonts + assets**：它解决“一套颜色/字体/间距”，不是 Figma 的组件实例图；装入画布/幻灯片只带 tokens 和字体（`.design/design-system-looks.md:37`）。
 
 ## 3. 现状清单

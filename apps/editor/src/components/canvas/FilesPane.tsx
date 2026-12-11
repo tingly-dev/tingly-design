@@ -4,11 +4,11 @@ import { uniqueNoteId } from '@dc/core';
 import { api } from '../../api';
 import { toast, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
-import { SideResizer } from '../SideResizer';
 import { RowMenu } from '../RowMenu';
 import { MenuItem } from '../Menu';
 import { Dialog } from '../Dialog';
-import { Close, FilePdf, FileText, FileZip } from '../icons';
+import { EmptyState, SidebarSection } from '../../ui/sidebar';
+import { FilePdf, FileText, FileZip } from '../icons';
 import { download } from '../../local';
 import { fmtSize } from '../../format';
 import { toCanvas } from './view';
@@ -38,10 +38,10 @@ function sizeOfUrl(url: string): Promise<{ w: number; h: number }> {
 }
 
 /**
- * The canvas's files pane: the project folder as it is on disk — what the person
- * brought in, what a tool just wrote, beside the editor's own files. One side
- * pane of its own (not a panel tab), canvas only on purpose (.design/files-pane.md):
- * list, preview and copy path are kind-neutral, "put on canvas" is the canvas step.
+ * The canvas's files list: the project folder as it is on disk — what the person
+ * brought in, what a tool just wrote, beside the editor's own files. It is a tab of
+ * the right panel (.design/files-pane.md): list, preview and copy path are
+ * kind-neutral, "put on canvas" is the canvas step.
  */
 export function FilesPane() {
   const { t } = useTranslation();
@@ -105,21 +105,14 @@ export function FilesPane() {
     download(e.path.split('/').pop()!, new Blob([buf]));
   };
 
-  // one folder header above each group, in path order; the root's files come first, with no header
-  let lastDir: string | null = null;
-  const rows: React.ReactNode[] = [];
+  // one section per folder, in path order; the root's files come first, with no heading
+  const groups: { dir: string; rows: React.ReactNode[] }[] = [];
   for (const e of entries ?? []) {
     const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')) : '';
-    if (dir !== lastDir) {
-      lastDir = dir;
-      if (dir) rows.push(
-        <div className="fdir" key={`d/${dir}`}>
-          {dir}/
-        </div>,
-      );
-    }
+    let group = groups[groups.length - 1];
+    if (!group || group.dir !== dir) groups.push((group = { dir, rows: [] }));
     const name = e.path.split('/').pop()!;
-    rows.push(
+    group.rows.push(
       <div className="frow" key={e.path}>
         <button className="fname" onClick={() => setPreview(e)} title={e.path}>
           {IMAGE_EXTS.includes(ext(e.path)) ? (
@@ -175,25 +168,22 @@ export function FilesPane() {
   }
 
   return (
-    <aside className="filespane" aria-label={t('common.pane.files')}>
-      <SideResizer id="files" edge="start" name={t('common.pane.files')} />
-      <div className="tabs">
-        <span className="ftitle">{t('common.pane.files')}</span>
-        <button className="ib x" aria-label={t('panel.closeLabel')} title={t('panel.closeTitle')} onClick={() => useStore.setState({ pane: null })}>
-          <Close />
-        </button>
-      </div>
+    <div className="filespane">
       <div className="fbody">
         {failed ? (
-          <div className="fempty">{t('files.loadFailed')}</div>
+          <EmptyState className="fempty" description={t('files.loadFailed')} />
         ) : entries && !entries.length ? (
-          <div className="fempty">{t('files.empty')}</div>
+          <EmptyState className="fempty" description={t('files.empty')} />
         ) : (
-          rows
+          groups.map((g) => (
+            <SidebarSection key={g.dir ? `dir:${g.dir}` : 'root'} title={g.dir ? `${g.dir}/` : undefined}>
+              {g.rows}
+            </SidebarSection>
+          ))
         )}
       </div>
       {preview && <FilePreview project={project!} entry={preview} onPlace={() => void putOnCanvas(preview)} onDownload={() => void downloadEntry(preview)} onClose={() => setPreview(null)} />}
-    </aside>
+    </div>
   );
 }
 

@@ -18,10 +18,10 @@
 
 ### 和 Tingly Box 保持同步
 
-Tingly Box 的调色板和字体栈原样拷贝在 `apps/editor/src/tingly-box/`（`SOURCE.json` 记着来源提交）。`theme.ts` 里的 `THEMES` 是预设唯一的一份清单：每项写着它用哪个调色板、菜单和对话框的阴影，以及页面本身是渐变时画布取哪个实色；`PRESET_IDS`、`PRESETS`、外观菜单和脚本 API 都从它推出来，名字只来自两种语言的 `appearance.mode.*` 词条。`theme.ts` 用映射宿主调色板的同一套规则（见下文）把调色板变成 token，另有三处编辑器需要的调整：半透明颜色先叠到它所在的底色上，所以每个 token 都是实色；`ds` 的页面背景是渐变，画布取其中一个颜色；菜单和对话框的阴影、6 px / 12 px 圆角取自 Tingly Box 的组件样式。Tingly Box 的主题变了时：
+Tingly Box 的调色板和字体栈原样拷贝在 `packages/ui/src/theme/`（`packages/ui/SOURCE.json` 记着来源提交）。`theme.ts` 里的 `THEMES` 是预设唯一的一份清单：每项写着它用哪个调色板、菜单和对话框的阴影，以及页面本身是渐变时画布取哪个实色；`PRESET_IDS`、`PRESETS`、外观菜单和脚本 API 都从它推出来，名字只来自两种语言的 `appearance.mode.*` 词条。`theme.ts` 用映射宿主调色板的同一套规则（见下文）把调色板变成 token，另有三处编辑器需要的调整：半透明颜色先叠到它所在的底色上，所以每个 token 都是实色；`ds` 的页面背景是渐变，画布取其中一个颜色；菜单和对话框的阴影、6 px / 12 px 圆角取自 Tingly Box 的组件样式。Tingly Box 的主题变了时：
 
 ```bash
-node scripts/sync-tingly-box-theme.mjs ../tingly-box   # tingly-box 检出的路径
+node scripts/sync-tingly-box-theme.mjs ../tingly-box   # tingly-box 检出的路径（写入 packages/ui）
 pnpm typecheck && python3 e2e/theme.py
 ```
 
@@ -45,9 +45,9 @@ pnpm typecheck && python3 e2e/theme.py
 | URL | `?theme=dark` 或 `?theme=` 加 URL 编码的 JSON | 整个浏览器标签页，切换项目也保留 |
 | 脚本 | `window.tinglyDesign.setTheme(theme)`；另有 `getTheme()` 和 `presets()` | 直到页面刷新 |
 | 宿主页面 | 嵌入编辑器的页面（或打开它的页面）调用 `iframe.contentWindow.postMessage({ type: 'tingly-design:set-theme', theme }, '*')` | 直到页面刷新 |
-| 服务端 | `DC_THEME=claude pnpm dev`；也可以是内联 JSON 或 `.json` 文件路径 | 用户没有自己选时的默认值 |
+| 配置 | `DC_CONFIG` 文件里的 `editor.theme`：预设名（`"claude"`）、内联 JSON，或 `.json` 文件路径 | 用户没有自己选时的默认值 |
 
-启动时 URL 优先于用户在菜单里的选择，用户选择优先于 `DC_THEME`，`DC_THEME` 优先于 `system`。之后以最近一次改动为准。在菜单里选的会被记住，并清掉 URL 带来的主题。
+启动时 URL 优先于用户在菜单里的选择，用户选择优先于 `editor.theme`，`editor.theme` 优先于 `system`。之后以最近一次改动为准。在菜单里选的会被记住，并清掉 URL 带来的主题。
 
 被嵌入时，编辑器每次换主题都会通知父页面：`{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }`。
 

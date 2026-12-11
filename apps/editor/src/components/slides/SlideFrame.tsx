@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { deckSize, faceMarkup, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
+import { deckSize, faceMarkup, retypeKind, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
 import { api } from '../../api';
 import { deckOf, display, parsed, toast, useStore } from '../../store';
 import { editElement } from '../../editEngine';
@@ -149,9 +149,14 @@ export const SlideFrame = memo(function SlideFrame({
           useStore.setState({ menu: { x: r.left + m.x * scale, y: r.top + m.y * scale } });
           break;
         }
-        case 'text':
-          editElement(file, [{ kind: 'text', tid: m.tid, text: m.text }]);
+        case 'text': {
+          const doc = src0();
+          const el = doc?.elements[m.tid];
+          // a line break is a real `<br>` only in literal text; a hole's value has nowhere to keep it
+          if (el && retypeKind(doc!, el) !== 'literal' && /[\r\n]/.test(m.text)) toast(tr('canvas.text.noedit.lines'));
+          else editElement(file, [{ kind: 'text', tid: m.tid, text: m.text }]);
           break;
+        }
         case 'noedit':
           toast(tr(`canvas.text.noedit.${m.why}`));
           break;

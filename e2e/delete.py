@@ -135,7 +135,7 @@ async def main():
         await pg.keyboard.press('Delete')
         ok = await wait_for(lambda: readj('zz-del-canvas', 'canvas.json')['boards'] == {} and not exists('zz-del-canvas', boards[0]))
         check('the last artboard can be deleted (Delete key)', ok)
-        await expect(pg.locator('.layers .empty')).to_be_visible()
+        await expect(pg.locator('.layers-empty')).to_be_visible()
         await pg.locator('.toast', has_text='Deleted').last.locator('.toast-act').click()
         check('Undo brings the last artboard back', await wait_for(lambda: exists('zz-del-canvas', boards[0]) and boards[0] in readj('zz-del-canvas', 'canvas.json')['boards']))
 
@@ -226,7 +226,7 @@ class Component extends DCLogic {
                             and readj('zz-del-pages', 'canvas.json')['notes'] == {}
                             and not exists('zz-del-pages', 'One.dc.html'))
         check('the last page can be deleted too, leaving an empty canvas', ok)
-        await expect(pg.locator('.layers .empty')).to_be_visible()
+        await expect(pg.locator('.layers-empty')).to_be_visible()
         await pg.screenshot(path=OUT + 'delete-page-empty.png')
         await pg.locator('.bar.left .tb.text').click()
         check('the empty canvas still offers New page', await pg.locator('.menu .mi', has_text='New page').count() == 1)

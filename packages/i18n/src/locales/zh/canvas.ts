@@ -161,6 +161,7 @@ export default {
       nomatch: '这段文字和模板对不上（比如被样式转成了大写）。到代码或 Tweaks 里改。',
       nothing: '这个元素里没有可以手动改的内容。外观可以在右侧面板里调，要换成别的就告诉 Claude。',
       locked: '这个元素已锁定。到图层面板解锁后再改。',
+      lines: '显示模板值的文字里不能加换行。把换行放到值的旁边，或到 Tweaks 里改值。',
     },
   },
   board: {
@@ -226,6 +227,7 @@ export default {
     drag_one: '移动 {{count}} 个图层',
     drag_other: '移动 {{count}} 个图层',
     blocked: '锁定的图层不能移动，请先解锁。',
+    root: '画板的根元素不能移动，请移动整个画板。',
     none: '这一页没有别的画板',
   },
   format: {

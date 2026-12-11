@@ -87,20 +87,30 @@ async def main():
             await bar.locator('textarea').fill('把标题改短')
             await bar.locator('textarea').press('Enter')
             await expect(pg.locator('.runfeed')).to_contain_text('Claude Code 完成', timeout=15000)
-            check('the bottom bar shows the answer while the cursor is in the box', '改好了标题。' in await pg.locator('.runfeed').inner_text())
+            card = pg.locator('.runfeed')
+            check('the bottom card shows totals, not the answer body', '读了' in await card.locator('.run-summary').inner_text() and '改好了标题。' not in await card.inner_text())
+            h0 = await card.evaluate('e => e.getBoundingClientRect().height')
             await pg.mouse.click(400, 300)
             await pg.mouse.move(400, 300)
-            await pg.wait_for_function("!document.querySelector('.runfeed .run-say') || getComputedStyle(document.querySelector('.runfeed .run-say')).display === 'none' || !document.querySelector('.runfeed .run-say').offsetParent", timeout=3000)
-            check('a click on the work folds the card to its one line', 'Claude Code 完成' in await pg.locator('.runfeed .run-head').inner_text() and await pg.locator('.runfeed').evaluate('e => e.getBoundingClientRect().height') < 70)
-            await pg.locator('.runfeed .run-head').get_by_role('button', name='撤销这次改动').click() if await pg.locator('.runfeed .run-head').get_by_role('button', name='撤销这次改动').count() else None
+            await pg.wait_for_timeout(400)
+            check('a click on the work leaves the compact card as it is, records and all', abs(await card.evaluate('e => e.getBoundingClientRect().height') - h0) < 2 and await card.locator('.run-steps.records li').count() >= 1)
+            # the detail is one click away, in the conversation column
+            await card.locator('.run-open').click()
+            await expect(pane).to_have_count(1)
+            check('the summary opens the conversation at this turn, where the answer is', '把标题改短' in await pane.locator('.turn').last.inner_text() and '改好了标题。' in await pane.locator('.turn').last.inner_text())
+            await pane.get_by_role('button', name='关闭对话').click()
+            await expect(pane).to_have_count(0)
 
-            # the history above the bottom bar reads the same record: a row opens to the answer
+            # the history above the bottom bar reads the same record: a row opens that turn in the conversation
             await bar.get_by_role('button', name='之前的请求').click()
             row = pg.locator('.run-history .hist').first
             check('the history lists the request', '把标题改短' in await row.inner_text())
-            await row.locator('.hist-prompt').click()
-            check('a history row opens to the answer and the files', '改好了标题。' in await row.inner_text() and await row.locator('.file-chip').count() >= 1)
-            await bar.get_by_role('button', name='之前的请求').click()
+            await row.locator('.hist-open').click()
+            await expect(pane).to_have_count(1)
+            check('a history row opens that turn in the conversation, with its answer', '把标题改短' in await pane.locator('.turn').last.inner_text() and '改好了标题。' in await pane.locator('.turn').last.inner_text())
+            check('and does not expand in place under the bar', await pg.locator('.run-history').count() == 0)
+            await pane.get_by_role('button', name='关闭对话').click()
+            await expect(pane).to_have_count(0)
 
             # a draft typed at the bottom follows the bar into the pane and back
             await pg.locator('.prompt:not(.chat-composer) textarea').fill('写到一半的话')
@@ -131,10 +141,9 @@ async def main():
             await send('SLOW 再改一下')
             await box.press('Enter')
             await expect(pg.locator('.turn')).to_have_count(2)
-            await expect(pg.locator('.turn').last.locator('.run-stop')).to_be_visible(timeout=8000)
-            check('while it runs the pane says so and offers to stop', 'Claude Code 正在' in await pg.locator('.turn').last.inner_text())
+            check('while it runs the pane says so and offers to stop', await pg.locator('.turn').last.get_attribute('data-state') == 'running' and await pg.locator('.turn').last.locator('[data-working]').count() == 1 and await pg.locator('.chat-composer .send.stop').count() == 1)
             check('the box becomes a stop button too', await pg.locator('.chat-composer .send.stop').count() == 1)
-            await pg.locator('.turn').last.locator('.run-stop').click()
+            await pg.locator('.chat-composer .send.stop').click()
             await expect(pg.locator('.turn').last).to_contain_text('已停止', timeout=10000)
             check('stopping leaves the turn in the record', True)
             # Start again inside the stopped run's watcher grace period. Its delayed cleanup must
@@ -143,7 +152,7 @@ async def main():
                             for f in os.listdir(os.path.join(projects, 'tingly-box-console-canvas')) if f.endswith('.dc.html')}
             await send('把标题再改短')
             await box.press('Enter')
-            await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=20000)
+            await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=20000)
             check('a finished turn has its answer', '改好了标题。' in await pg.locator('.turn').last.inner_text())
             check('the answer in the record is read as Markdown', await pg.locator('.turn').last.locator('.run-result.md p', has_text='改好了标题。').count() == 1)
             check('and a chip for the file it changed', await pg.locator('.turn').last.locator('.file-chip').count() >= 1)
@@ -177,7 +186,7 @@ async def main():
             check('opening the pane clears the button', True)
             check('a request from the command line shows up with its source', '来自命令行' in await pg.locator('.turn').last.inner_text())
             check('a new conversation is a divider in the record, not a clear', await pg.locator('.turn-divider').count() == 1 and await pg.locator('.turn').count() == 4, f'{await pg.locator(".turn-divider").count()} dividers, {await pg.locator(".turn").count()} turns')
-            await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=20000)
+            await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=20000)
 
             # reload: the record is the server's, not the page's, and the pane is remembered
             await pg.reload(); await pg.wait_for_selector('.board'); await expect(pg.locator('.turn')).to_have_count(4, timeout=8000)
@@ -186,6 +195,24 @@ async def main():
             stored = json.load(urllib.request.urlopen(f'{base}/api/projects/tingly-box-console-canvas/transcript'))
             check('the server keeps it in the project folder as local state', len(stored) == 4 and os.path.exists(os.path.join(projects, 'tingly-box-console-canvas', '.transcript.jsonl')))
             check('and not in the files git or a zip would carry', all(not f.endswith('.transcript.jsonl') for f in json.load(urllib.request.urlopen(f'{base}/api/projects/tingly-box-console-canvas/files'))['files']))
+
+            # the record opens at its newest turn, and a message's own words are one hover away
+            feed = pg.locator('.chat-feed')
+            check('a reloaded record is pinned to its newest turn', await feed.evaluate('e => e.scrollHeight - e.scrollTop - e.clientHeight < 40'))
+            check('the jump button is not shown over a feed already at its end', await pg.locator('.chat-jump').count() == 0)
+            await pg.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
+            first = pg.locator('.turn').first
+            await first.locator('.turn-ask').hover()
+            await first.locator('.turn-ask .message-actions [data-copy-state]').click()
+            check('a request copies its own words', await pg.evaluate('navigator.clipboard.readText()') == '把标题改短', await pg.evaluate('navigator.clipboard.readText()'))
+            await first.locator('.turn-body').hover()
+            await first.locator('.turn-body .message-actions [data-copy-state]').last.click()
+            check('an answer copies its own words', '改好了标题。' in await pg.evaluate('navigator.clipboard.readText()'), await pg.evaluate('navigator.clipboard.readText()'))
+            await feed.evaluate('e => { e.scrollTop = 0; e.dispatchEvent(new Event("scroll")); }')
+            await expect(pg.locator('.chat-jump')).to_have_count(1)
+            await pg.locator('.chat-jump').click()
+            await pg.wait_for_function("(e => e.scrollHeight - e.scrollTop - e.clientHeight < 40)(document.querySelector('.chat-feed'))", timeout=5000)
+            check('jump to latest puts the newest turn back in view and goes away', await pg.locator('.chat-jump').count() == 0)
 
             # the conversation's width: dragged by its right edge, remembered, back with a double click
             sep = pg.get_by_role('separator', name='调整对话的宽度')
@@ -246,7 +273,7 @@ async def main():
                 if kind == 'motion':
                     check('motion: no empty slot under the timeline while the pane is open', await pg.locator('.mprompt').count() == 0 or not await pg.locator('.mprompt').is_visible())
                 await box.fill('把标题改短'); await box.press('Enter')
-                await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=25000)
+                await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=25000)
                 check(f'{kind}: the run is in the pane\'s record', '把标题改短' in await pg.locator('.turn').last.inner_text())
                 # a run from the command line while the pane is closed lights the button instead of opening it
                 await pane.get_by_role('button', name='关闭对话').click()
@@ -257,8 +284,40 @@ async def main():
                 check(f'{kind}: the run finished while the pane was closed', await wait_turns(pg, base, proj, 2))
                 await open_chat()
                 await expect(pg.locator('[data-pane=chat] .badge')).to_have_count(0)
-                await expect(pg.locator('.turn').last).to_contain_text('Claude Code 完成', timeout=25000)
+                await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=25000)
                 check(f'{kind}: reading the pane clears the button', True)
+
+            # a long record and a narrow column: still quick, pinned to the newest turn, nothing overflows sideways
+            await pg.evaluate("localStorage.setItem('dc.chat', '1'); localStorage.setItem('dc.w.chat', '280')")
+            canvas_dir = os.path.join(projects, 'tingly-box-console-canvas')
+            now = int(time.time() * 1000)
+            with open(os.path.join(canvas_dir, '.transcript.jsonl'), 'a') as f:
+                for i in range(96):
+                    prompt = ('第 %d 条：看这个地址 https://example.com/%s' % (i, 'a' * 160)) if i == 95 else ('第 %d 条：再改一下标题' % i)
+                    f.write(json.dumps({
+                        'id': 'long-%d' % i, 'agent': 'claude', 'prompt': prompt, 'source': 'cli', 'state': 'done',
+                        'startedAt': now - (96 - i) * 60000, 'endedAt': now - (96 - i) * 60000 + 20000,
+                        'steps': [{'step': {'kind': 'read', 'op': 'read', 'target': 'canvas.json'}, 'at': now - (96 - i) * 60000},
+                                  {'step': {'kind': 'edit', 'op': 'edit', 'target': 'Main.dc.html', 'changed': 'Main.dc.html'}, 'at': now - (96 - i) * 60000 + 10000}],
+                        'answer': '第 %d 条改好了。' % i, 'files': ['Main.dc.html'],
+                    }, ensure_ascii=False) + '\n')
+            started = time.time()
+            await pg.goto(f'{base}/?p=tingly-box-console-canvas')
+            await pg.wait_for_selector('.chat-pane')
+            await expect(pg.locator('.turn')).to_have_count(100, timeout=25000)
+            check('a long record opens quickly', time.time() - started < 15, round(time.time() - started, 2))
+            check('a long record opens at its newest turn', await pg.locator('.chat-jump').count() == 0)
+            widths = await pg.locator('.chat-feed').evaluate('e => [e.clientWidth, e.scrollWidth]')
+            check('nothing in a narrow conversation scrolls sideways', widths[1] <= widths[0] + 1, widths)
+            wide = await pg.locator('.turn').last.locator('.turn-bubble').evaluate('e => e.getBoundingClientRect().width')
+            column = await pg.locator('.chat-feed').evaluate('e => e.getBoundingClientRect().width - 32')
+            check('a request stays at 80% of the conversation', wide <= column * 0.81, (wide, column))
+            await pg.locator('.chat-feed').evaluate('e => { e.scrollTop = 0; e.dispatchEvent(new Event("scroll")); }')
+            await expect(pg.locator('.chat-jump')).to_have_count(1)
+            await pg.locator('.chat-jump').click()
+            await pg.wait_for_function("(e => e.scrollHeight - e.scrollTop - e.clientHeight < 40)(document.querySelector('.chat-feed'))", timeout=8000)
+            check('a long record still returns to its newest turn', await pg.locator('.chat-jump').count() == 0)
+            await pg.evaluate("localStorage.setItem('dc.w.chat', '340')")
 
             # canvas at the end: the pane opens and closes from the top bar, the menus stay inside the window
             await pg.set_viewport_size({'width': 1440, 'height': 800})

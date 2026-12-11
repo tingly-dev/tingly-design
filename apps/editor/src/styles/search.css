@@ -1,7 +1,7 @@
 /* Project-wide search (.design/search.md): one field, results grouped by type, each saying where it lives. */
 
 .ldialog.searchdlg {
-  width: min(680px, 100%);
+  --ldialog-width: min(680px, 100%);
   padding: 0;
   gap: 0;
   overflow: hidden;
@@ -53,7 +53,7 @@
   color: var(--muted);
 }
 
-.sgroup h3 {
+.searchlist .sgroup h3 {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -65,7 +65,7 @@
   color: var(--muted);
 }
 
-.sgroup h3 .sicon {
+.searchlist .sgroup h3 .sicon {
   color: var(--tone, var(--muted));
 }
 

@@ -1,9 +1,11 @@
+import { Box } from '@mui/material';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
 import { RowMenu } from '../RowMenu';
 import { InlineRename } from '../InlineRename';
 import { SideResizer } from '../SideResizer';
 import { KindChat, KindJournal } from '../KindOverlays';
+import { SidebarHeader, SidebarRow, SidebarSection } from '../../ui/sidebar';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import {
   IconArrowBackUp,
@@ -44,6 +46,8 @@ import { CopyPicture, FilePdf, FileText, FileWord, Palette, Wechat } from '../ic
 import { DocTheme } from './DocTheme';
 import { currentDocLook, systemFontBase, useDocLook } from './docLookState';
 import { exportWechat, WechatPreview } from './WechatPreview';
+import { docHtml } from './docHtml';
+import { watchDocs } from './selfCheck';
 import { t as tNow } from '../../i18n';
 import { copyDocMarkdown, saveDocMarkdown } from './markdownExport';
 import { saveDocWord } from './wordExport';
@@ -165,12 +169,17 @@ function Outline({ tab }: { tab: string }) {
   };
   return (
     <nav className="outline" aria-label={t('docs.outline.label')}>
-      <h3>{t('docs.outline.label')}</h3>
-      {heads.map((h, i) => (
-        <button key={i} style={{ paddingLeft: 8 + (h.level - 1) * 12 }} onClick={() => go(i)}>
-          {h.text || t('docs.outline.untitled')}
-        </button>
-      ))}
+      <SidebarSection title={t('docs.outline.label')}>
+        {heads.map((h, i) => (
+          <SidebarRow
+            key={i}
+            onClick={() => go(i)}
+            sx={{ display: 'block', pl: 2 + (h.level - 1) * 3, pr: 1.5, fontSize: 12.5, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', '&:hover': { color: 'text.primary' } }}
+          >
+            {h.text || t('docs.outline.untitled')}
+          </SidebarRow>
+        ))}
+      </SidebarSection>
     </nav>
   );
 }
@@ -258,34 +267,6 @@ function Toolbar() {
   );
 }
 
-/** The doc as one page of HTML: every tab in order, images from the project. */
-function docHtml(d: DocJson, only?: string): string {
-  const s = useStore.getState();
-  const project = s.project!;
-  const parts = tabOrder(d)
-    .filter((t) => !only || t.id === only)
-    .map((t) => {
-      const md = (display(s, tabFile(t.id)) ?? '').replace(/\]\((\.\.\/)?((?:assets|uploads)\/[^)\s]+)\)/g, (_m, _p, path) => `](${api.rawBase(project)}${path})`);
-      return `<section class="tab">${captionsAsFigures(DOMPurify.sanitize(marked.parse(md, { gfm: true, async: false }) as string))}</section>`;
-    });
-  // what the doc wears is what the page draws: the doc's own look, or the design system and theme it chose (.design/doc-design-system.md)
-  const { look, worn, tokens } = currentDocLook();
-  // the doc's width setting: a text column (a worn system's doc-column is what Standard means), or the whole page
-  const column = docColumnOf(d.settings.width, look.column);
-  const measure = column === null ? '' : `max-width:${column}px;`;
-  // the serif look names a hosted face: without the link the page (and every picture of it) draws a stand-in
-  const serif = !worn && (d.settings.headingFont === 'serif' || d.settings.bodyFont === 'serif');
-  const fonts = serif ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&display=swap">' : '';
-  // a system's faces: its hosted ones by @import (first in the sheet) and its font files from the project
-  const faces = worn && tokens ? lookFontCss(tokens, systemFontBase(worn.system)) : '';
-  return `<!doctype html><html lang="${d.settings.lang}"><head><meta charset="utf-8"><title>${d.title.replace(/[<&]/g, '')}</title>${fonts}<style>
-${faces}
-body{${measure}margin:40px auto;padding:0 24px}
-${docLookCss(look)}
-img{max-width:100%}.tab+.tab{border-top:1px solid ${look.rule};margin-top:48px;padding-top:24px}@media print{.tab+.tab{break-before:page;border:0}}
-</style></head><body>${parts.join('\n')}</body></html>`;
-}
-
 /** What the menu offers for a doc: the PDF first, then the text formats, then the picture. */
 function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null): ExportItem[] {
   const name = d.title.replace(/[\\/:*?"<>|]+/g, '-');
@@ -352,6 +333,8 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
 
 export function DocsApp() {
   const { t } = useTranslation();
+  // while Claude Code works, an open doc draws what changed and writes .runs.json for it
+  useEffect(() => watchDocs(), []);
   const d = useDocIndex();
   const tab = useCurrentTab();
   const direct = useDirectPdf();
@@ -430,18 +413,22 @@ export function DocsApp() {
       <WechatPreview />
       <aside className="doctabs" aria-label={t('docs.app.tabs')}>
         <SideResizer id="doctabs" edge="end" name={t('docs.app.tabs')} />
-        <h3>{t('docs.app.tabs')}</h3>
-        <ul>
-          {order.map((x) => {
-            const siblings = order.filter((y) => (y.parent ?? null) === (x.parent ?? null));
-            return <TabRow key={x.id} id={x.id} title={x.title} sub={!!x.parent} current={x.id === tab} first={siblings[0] === x} last={siblings.at(-1) === x} />;
-          })}
-        </ul>
-        <button className="btn ghost addtab" onClick={() => addTab(t('docs.tab.newTitle'))}>
-          {t('docs.app.addTab')}
-        </button>
-        <RestoreDeleted />
-        {tab && <Outline tab={tab} />}
+        <SidebarHeader title={t('docs.app.tabs')} />
+        <Box sx={{ px: 2, pt: 1.5, pb: 2 }}>
+          <SidebarSection>
+            <ul>
+              {order.map((x) => {
+                const siblings = order.filter((y) => (y.parent ?? null) === (x.parent ?? null));
+                return <TabRow key={x.id} id={x.id} title={x.title} sub={!!x.parent} current={x.id === tab} first={siblings[0] === x} last={siblings.at(-1) === x} />;
+              })}
+            </ul>
+          </SidebarSection>
+          <button className="btn ghost addtab" onClick={() => addTab(t('docs.tab.newTitle'))}>
+            {t('docs.app.addTab')}
+          </button>
+          <RestoreDeleted />
+          {tab && <Outline tab={tab} />}
+        </Box>
       </aside>
       <main className="docmain">
         <Toolbar />

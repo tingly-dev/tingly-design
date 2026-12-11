@@ -3,18 +3,21 @@ import { readPref, writePref } from './local';
 import { SIDES, sideWidth, type SideId } from './sideWidth';
 
 /** The side panes a kind's editor can open in its right column: at most one at a time. */
-export type PaneId = 'inspector' | 'review' | 'files' | 'sources' | 'code' | 'comments';
+export type PaneId = 'inspector' | 'review' | 'sources' | 'code' | 'comments';
+
+/** The views inside the right column's inspector: one tab each (.design/right-panel.md). */
+export type PanelTab = 'props' | 'code' | 'tweaks' | 'theme' | 'files';
 
 /**
  * Which panes a kind has at all. The state is one value in the store (`pane`), remembered per kind
  * in this browser: what a person closed stays closed. The buttons are drawn by `TopBar` from
  * `components/panes.tsx`. The conversation is not one of these: it has its own column on the left
  * (`chatOpen`), independent of the right column (.design/chat-panel.md).
- * `files` is canvas only on purpose (.design/files-pane.md): the list, preview and copy are
- * kind-neutral, "put on canvas" is the canvas step.
+ * The canvas's files list is not a pane: it is a tab of the inspector (`panelTab: 'files'`,
+ * .design/files-pane.md), so the top bar has one button fewer.
  */
 export const KIND_PANE_IDS: Record<ProjectKind, PaneId[]> = {
-  design: ['inspector', 'review', 'files'],
+  design: ['inspector', 'review'],
   slides: ['inspector', 'review'],
   motion: ['inspector', 'review'],
   'design-system': [],
@@ -100,6 +103,19 @@ function takeOldPane(kind: ProjectKind): boolean {
   writePref(paneKey(kind), '');
   writePref('dc.chat', '1');
   return true;
+}
+
+/**
+ * The inspector tab a project opens on. The canvas's files list used to be a pane of its own
+ * (`dc.pane.design = 'files'`); it is a tab now, so that saved value opens it once.
+ */
+export function initialPanelTab(kind: ProjectKind): PanelTab {
+  if (kind === 'design' && readPref(paneKey(kind)) === 'files') {
+    // one-time: the old pane is the inspector's files tab now; later opens start on Properties
+    writePref(paneKey(kind), 'inspector');
+    return 'files';
+  }
+  return 'props';
 }
 
 /** The pane a project of this kind opens with: the one it was left with, else the kind's main pane. */

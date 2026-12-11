@@ -29,7 +29,7 @@ projects/<name>/
 - **How to use it (the README's last section)**: the end of `README.md` is a generated section, “Consuming this system”, for whoever builds with the system, Claude Code included: the stylesheet to link and where, the themes and `data-theme`, each colour's variable with its fallback value, colour ramps (`gray-100`, `gray-500`…) in one line, interaction states apart, the font families with their variables, the type styles with italic and letter spacing, then spacing, radius and shadow. The page rebuilds it with `tokens.css` whenever `tokens.json` changes, so write the brand book above it and leave it alone. A canvas artboard or a slide cannot link a stylesheet, so there the section says to use the values.
 - **Font files**: `woff2`, `woff`, `ttf`, `otf` and `ttc`. A `.ttc` font collection is kept as a file and listed like the others, but browsers do not load collections through `@font-face`; use a woff2 of the face when a page has to show it.
 - **Hosted fonts**: `type.hosted: [{family, href}]` in tokens.json is an extension of this repository (the original only reads font files) that loads Google Fonts css2 links, in previews and in decks that install the system.
-- **AI**: like the original, the design system page has no in-page model; changes go to Claude Code.
+- **AI**: changes go to Claude Code.
 - **Import**: the import button at the bottom of the left bar, or drop files in. Font files join the fonts (registered in `tokens.json`); pictures and SVGs join the assets' Other group.
 
 Format reference: [`.claude/skills/design-system/SKILL.md`](../../../.claude/skills/design-system/SKILL.md)

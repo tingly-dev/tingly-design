@@ -6,6 +6,7 @@ import { useInstalled } from '../../ds/ds';
 import { forgetChange, recordChange, toast, useStore } from '../../../store';
 import { wearWhenInstalled } from '../../docs/docLookState';
 import { syncDesignSystem, useDsUpdates } from './dsSync';
+import { SidebarSubheading } from '../../../ui/sidebar';
 
 /**
  * Design systems in a canvas, deck or doc: install a project system or built-in look
@@ -46,7 +47,7 @@ export function DsInstall({ heading = true }: { heading?: boolean } = {}) {
   };
   return (
     <>
-      {heading && <h3>{t('panel.ds.title')}</h3>}
+      {heading && <SidebarSubheading>{t('panel.ds.title')}</SidebarSubheading>}
       {installed.map((x) => {
         const from = x.record.artifact.replace(/^projects\//, '');
         const up = updates[x.record.namespace];

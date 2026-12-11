@@ -7,7 +7,7 @@ import { chatFits, KIND_PANE_IDS, type PaneId } from '../panes';
 import { toggleChat, togglePane, useStore } from '../store';
 import { useDash } from './dash/dash';
 import { useComments, useCurrentTab } from './docs/docs';
-import { CodeI, Conversation, Database, FilesI, Message, Panel, ReviewI, Spinner } from './icons';
+import { CodeI, Conversation, Database, Message, Panel, ReviewI, Spinner } from './icons';
 import { BarButton } from './BarButton';
 
 /** How a pane is offered in the top bar: its icon, its names and the count it wears. */
@@ -56,7 +56,6 @@ function ChatBadge() {
 
 const PANE_DEF: Record<PaneId, PaneDef> = {
   inspector: { icon: <Panel />, label: (t) => t('common.pane.inspector'), hint: (t) => t('common.pane.inspectorHint') },
-  files: { icon: <FilesI />, label: (t) => t('common.pane.files'), hint: (t) => t('common.pane.filesHint') },
   review: { icon: <ReviewI />, label: (t) => t('review.pane.label'), hint: (t) => t('review.pane.hint'), Badge: ReviewBadge },
   sources: { icon: <Database />, label: (t) => t('dash.sources.label'), Badge: SourcesBadge },
   code: { icon: <CodeI />, label: (t) => t('dash.bar.code') },

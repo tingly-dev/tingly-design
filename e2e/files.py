@@ -35,7 +35,7 @@ async def main():
         # --- the listing ----------------------------------------------------------------
         await pg.goto(BASE + '/?p=tingly-box-console-canvas')
         await pg.wait_for_timeout(2500)
-        await pg.locator('[data-pane="files"]').click()
+        await pg.locator('[data-tab="files"]').click()
         pane = pg.locator('.filespane')
         await expect(pane).to_be_visible()
         await expect(pane.locator('.frow', has_text='canvas.json')).to_be_visible()

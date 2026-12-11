@@ -26,7 +26,7 @@ Every check needs something that says "this is right". The features fall in four
 | A. Deterministic logic | parse and write-back, undo, journal, archive, git, folders, CLI | exact expected value | unit + e2e (have it) |
 | B. Interaction | select, drag, resize, retype, dock, dialogs and keyboard | DOM / file state after the gesture | e2e (have it; make it a gate) |
 | C. Appearance | layout, theme tokens, both languages, a slide or board "looks right" | a stored baseline, or a written expectation | see 3 |
-| D. Model-involved | fast AI edit, Claude Code run, skills | a *property* of the result, not its text | see 4 |
+| D. Model-involved | Claude Code run, skills | a *property* of the result, not its text | see 4 |
 
 ## 3. Appearance (C)
 
@@ -43,7 +43,7 @@ Proposal: 1 for the editor chrome per kind × light/dark × en/zh (the matrix PR
 
 Split the model's role first.
 
-- **Model as the thing under test** (does the fast AI / Claude Code do a good job). The answer is non-deterministic, so judge properties: the result passes the kind's checker (`checkSlide` etc.), stays inside the closed subset, touches only intended files, undo restores the exact prior bytes, and a vision judge says it meets the request. Report a pass rate over a fixed prompt set, not one green/red.
+- **Model as the thing under test** (does Claude Code do a good job). The answer is non-deterministic, so judge properties: the result passes the kind's checker (`checkSlide` etc.), stays inside the closed subset, touches only intended files, undo restores the exact prior bytes, and a vision judge says it meets the request. Report a pass rate over a fixed prompt set, not one green/red.
 - **Model as a fault source** (does the product survive a bad model). Fully deterministic with a scripted model: truncated stream, 429 in the middle, a reply with a throwing statement, a reply that leaves the subset, a very slow stream, cancel mid-run. The mock in `e2e/mock_anthropic.py` already does one of these. This is where **VModel fits**: a sequence of outcomes (`200, 429, 200`) and scripted replies, served on the Anthropic protocol, so e2e needs no ad hoc mock per suite. The ask for VModel is a "scripted reply" model (reply text per turn, per request match) beside the existing sequence of statuses.
 - **Model as the author of a project** (can an agent using our skills and MCP tools build a valid project). A task suite: prompt → agent runs with the skill → `check --snapshots` passes → judge scores. This is the same shape as Tingly Box's agent harness (real CLI against the gateway, mock mode for smoke, real mode for the scan).
 

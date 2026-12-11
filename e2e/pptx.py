@@ -238,7 +238,7 @@ async def edit_and_reopen(pg, name, report):
     await expect(frame.locator('[contenteditable="true"], [contenteditable="plaintext-only"]')).to_be_visible()
     await pg.keyboard.press('ControlOrMeta+a')
     await pg.keyboard.type('Edited PPTX product text')
-    await pg.keyboard.press('Enter')
+    await pg.keyboard.press('ControlOrMeta+Enter')
     slide = f"slides/{report['slides'][0]['id']}.html"
     check('import: double-click edit saves to ordinary slide source',
           await until(lambda: 'Edited PPTX product text' in files(name)[slide]['content']))

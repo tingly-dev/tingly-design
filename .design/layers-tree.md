@@ -19,7 +19,7 @@
 
 词条合并到 `panel.role` 一套（多一个 `scene`），`slides.role` 和 `slides.layers` 删掉。
 
-**隐藏和锁定是文件里的内容，不是编辑器的状态。** 理由：这个项目的前提是文件是唯一的真相，人手改、快速 AI、Claude Code 用的是同一份；编辑器里藏起来的东西，Claude Code 看不到，导出也不会跟着藏，重开项目就丢了。所以：
+**隐藏和锁定是文件里的内容，不是编辑器的状态。** 理由：这个项目的前提是文件是唯一的真相，人手改、Claude Code 用的是同一份；编辑器里藏起来的东西，Claude Code 看不到，导出也不会跟着藏，重开项目就丢了。所以：
 
 | 对象 | 写在哪 |
 |---|---|
@@ -34,7 +34,7 @@
 - 锁定：舞台上点不到、拖不动、缩不了、双击改不了字。点到锁定的元素时，选中的是包着它的最近一层没锁的元素（没有就是画板/这一页），不是"什么都没有"，这样点一下不会丢掉原来的选择。锁定的画板连里面的内容一起点不到，仍可从名字条上选中。
 - 两者都对里面的所有东西生效：外层藏了或锁了，里层的开关显示为"被外层设置"并禁用，要改去外层。
 - 锁在编辑器里所有手动的改动路径上都生效，不只是舞台：属性面板（整块变成只读，顶上一条提示说明是自己锁的还是外层锁的，并带一个“解锁”按钮，解的是真正持有锁的那一层）、Delete / Backspace、剪切、排序（`[` `]`）、包一层 / 拆开、翻转、往它里面粘贴，以及右键菜单里对应的项（置灰）。理由是“同一个词一个意思”：只拦舞台，用户会觉得锁坏了。仍不受限的：图层树本身（选中、改隐藏和锁定开关）、撤销、复制和“复制一份”（不改动它本身）、删除一个没锁的外层（连里面锁着的一起删，和选中外层再删一样）。
-- **AI 不受锁限制**：快速 AI 和 Claude Code 仍可改锁定的东西，锁是否也要拦住它们是产品问题，另行讨论，这里不定。
+- **AI 不受锁限制**：Claude Code 仍可改锁定的东西，锁是否也要拦住它们是产品问题，另行讨论，这里不定。
 - 幻灯片或场景自己的那一行（根 `<section>`）没有开关：整页隐藏没有意义，"跳过这一页"是缩略图条上另一个开关（`hidden`）。
 
 ### 2.1 批量与独奏
@@ -42,6 +42,14 @@
 图层树里 Shift 点击选一段（按树里看到的顺序）、⌘/Ctrl 点击逐个加减；勾选的行高亮，树下面出现一条“已选 N 个图层  隐藏  锁定  ×”。在任何一个勾选行上点眼睛或锁，一起生效，目标值取那一行翻转后的值（Figma 的做法）；跨画布项、画板、元素混选也行，每个文件一次写入，所以一次撤销回到原样。勾选只存在于树里：舞台上选了别的东西、按 Esc 或普通点击都会清掉，不会留下看不见的选择。
 
 Alt 点击眼睛：同一层的兄弟全部隐藏，只留这一项显示；这一项已经是唯一显示的，再 Alt 点击把兄弟全部放回来。“同一层”在画布顶层是画布项和画板放在一起，在画板和幻灯片里是同一个父元素的子元素。悬停提示写明了这个手势，因为它不可见。
+
+### 2.2 行在列表内挪动
+
+- **元素行**：拖到另一层里、另一张画板里，或同级重排；规则、插入线、自动展开、多选整组和撤销见 [element-move.md](./element-move.md) §4。它只做元素之间的移动。
+- **画布顶层行**（便签 / 标题 / 形状 / 图片，以及画板）：同一套指针拖动（4px 阈值、插入线、Esc 取消、拖动中不重建树），但只在**同一种对象**之间调序：画布项按 `canvas.notes` 的键顺序画，画板按 `canvas.order` 画，是两个顺序，所以“把画板放到两个便签中间”没有可写回的表达方式，拖到另一类的行上不落点。拖到树底部空白处表示“放到这一类的最后”（`.layers.drop-end` 画一条线）。锁定的行、隐藏的画板不开始拖动也不作为落点；跨页仍不在树里。
+- **一次操作一个撤销**：同一类的多行一次写回（`reorderCanvasRows`），选中按 id / 文件保留，拖动结束后不重新选中别的行。
+- **无鼠标入口**：选中画布项或画板后 `Alt+↑/↓` 在同一类里前后挪一格，`Alt+Home/End` 到最前 / 最后；右键菜单也有上移 / 下移；原来的 `[` `]` 仍是移到最前 / 最后。图层的 z 序就是这里的顺序，所以画板、便签的“移到最前”也走同一条写回路径。
+- 别处的同类列表用同一套语义：画布页面的菜单行可拖动调序（`canvas.json.pages`），幻灯片缩略图拖到一张的上半 / 下半分别插到它前 / 后（末页因此可以直接追加到末尾），动效的场景块可拖到另一块的前 / 后；三者都有 `Alt+↑/↓` 和菜单里的“移到最后”。
 
 ## 3. 考虑过的其他做法
 
@@ -57,7 +65,8 @@ Alt 点击眼睛：同一层的兄弟全部隐藏，只留这一项显示；这�
 - `packages/core/src/layers.ts`：`HIDE_ATTR`、`LOCK_ATTR`、`HIDE_CSS`；`Layer.hidden`、`Layer.locked`（元素自己的开关，继承在树里算）。
 - `packages/core/src/canvas.ts`：`BoardEntry`、`NoteEntry` 的 `hidden`、`locked`。
 - `packages/sandbox/src/runtime.tsx`：`tidOf`（点到锁定的往外找）、`draggable`、双击改字、锁定元素不画缩放手柄。
-- `apps/editor/src/components/panel/layers/LayerTree.tsx`：`LayerRow`、`ElementRows`、`CanvasLayers`、`ElementLayers`；动效的 `MotionLayers`（`MotionPanel.tsx`）只算"何时入场"再交给 `ElementLayers`。
+- `apps/editor/src/components/panel/layers/LayerTree.tsx`：`LayerRow`、`ElementRows`、`CanvasLayers`、`ElementLayers`；动效的 `MotionLayers`（`MotionPanel.tsx`）只算"何时入场"再交给 `ElementLayers`。行的拖动在 `layers/treeDrag.ts`（元素跨层 / 跨画板，以及 §2.2 的画布顶层行）。
+- 列表内调序：`actions.ts` 的 `reorderCanvasRows` / `shiftCanvasRow` / `moveCanvasRowTo` / `movePage` / `shiftPage`，`canvas/Bars.tsx` 的 `PagesMenu` 行拖动与 `Alt+↑/↓`，`slides/Strip.tsx` 的上下半落点，`motion/Timeline.tsx` 的场景块指针拖动，`motion/motion.ts` 的 `moveSceneBefore` / `moveSceneTo`；键盘入口在 `shortcuts.ts`。
 - `Canvas.tsx`、`Item.tsx`、`Board.tsx`：画布上的隐藏和锁定。
 - 技能 `dc-canvas`、`slides`、`motion` 和 `delegate.ts` 的系统提示都说明了这两个属性：Claude Code 重写元素时保留它们，被要求"藏起来"时加 `data-hide` 而不是删。
 

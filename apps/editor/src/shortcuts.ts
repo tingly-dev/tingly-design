@@ -1,22 +1,29 @@
+import { nudgeStep } from '@dc/core';
 import {
   copySelection,
   cutSelection,
   deleteSelection,
   duplicateSelection,
   flipSelection,
+  moveCanvasRowTo,
+  moveSelectionStep,
   orderSelection,
   paste,
   selectFirstChild,
   selectParent,
+  shiftCanvasRow,
   ungroupSelection,
   wrapSelection,
+  type CanvasRow,
 } from './actions';
 import { expandSelection } from './expand';
 import { openMoveMenu } from './canvasMove';
-import { togglePane, useStore, type Tool } from './store';
+import { slideIds, togglePane, useStore, type Tool } from './store';
 import { redo, undo } from './editEngine';
 import { fitAll, zoomAt, zoomToSelection } from './components/canvas/view';
-import { addSlide, stepSlide } from './components/slides/slides';
+import { addSlide, moveSlide, shiftSlide, stepSlide } from './components/slides/slides';
+import { moveScene, moveSceneTo } from './components/motion/motion';
+import { sceneIdOf } from '@dc/core';
 import { presentClearTyped, presentDigit, presentErase, presentFirst, presentJump, presentLast, presentStep, startPresent, startPresenter, stopPresent, toggleBlank, toggleHelp, toggleNotes, unblank } from './components/slides/presentState';
 import { closeSearch, openSearch } from './search';
 import { selectAll } from './selection';
@@ -39,17 +46,51 @@ const TOOL_KEYS: Record<string, Tool> = {
 export const motionKeys: { handle: ((key: string, meta: boolean, shift: boolean) => boolean) | null } = { handle: null };
 
 /** Keyboard shortcuts, shared by the editor window and the artboard frames (which forward their keys). */
-export function handleKey(key: string, meta: boolean, shift: boolean, _alt = false): boolean {
+export function handleKey(key: string, meta: boolean, shift: boolean, alt = false): boolean {
   const s = useStore.getState();
   const k = key.toLowerCase();
   // the crop window owns the keyboard (CropEditor handles Esc, Enter, arrows and zoom; nothing else should act)
   if (s.cropping) return true;
-  // a selected element nudges with the arrow keys (1 px, Shift 10 px), before a deck pages or a scene scrubs
+  // a selected element moves with the arrow keys (1 px, Shift 10 px) before a deck pages or a scene scrubs;
+  // Alt+↑ / Alt+↓ steps it among its siblings and never nudges. This comes before the list reordering
+  // below, so an element selected inside a slide reorders itself rather than moving the slide.
   if (!meta && !s.present && s.mode !== 'play' && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/.test(key) && s.selected.some((x) => x.kind === 'el')) {
-    const step = shift ? 10 : 1;
+    if (alt && (key === 'ArrowUp' || key === 'ArrowDown')) {
+      moveSelectionStep(key === 'ArrowUp' ? -1 : 1);
+      return true;
+    }
+    if (alt) return true;
+    const step = nudgeStep({ shiftKey: shift });
     const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0;
     const dy = key === 'ArrowUp' ? -step : key === 'ArrowDown' ? step : 0;
     if (nudgeSelection(dx, dy)) return true;
+  }
+  // Alt+↑/↓ moves the focused row in its list (a page, a slide, a scene, an artboard or canvas item);
+  // Alt+Home/End takes it to the start or the end. The mouse has drag for the same moves.
+  if (!meta && alt && s.mode !== 'play' && !s.present && (key === 'ArrowUp' || key === 'ArrowDown' || key === 'Home' || key === 'End')) {
+    const dir = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+    const edge = key === 'Home' ? 'first' : key === 'End' ? 'last' : null;
+    if (s.kind === 'slides' && s.slide && !s.layout) {
+      if (dir) shiftSlide(s.slide, dir);
+      else moveSlide(s.slide, edge === 'first' ? (slideIds(s)[0] ?? null) : null);
+      return true;
+    }
+    if (s.kind === 'motion' && s.selection?.kind === 'board') {
+      const id = sceneIdOf(s.selection.file);
+      if (id && (dir || edge)) {
+        if (dir) moveScene(id, dir);
+        else moveSceneTo(id, edge!);
+        return true;
+      }
+    }
+    if (s.kind === 'design') {
+      const row: CanvasRow | null = s.selection?.kind === 'note' ? { kind: 'note', id: s.selection.id } : s.selection?.kind === 'board' ? { kind: 'board', file: s.selection.file } : null;
+      if (row && (dir || edge)) {
+        if (dir) shiftCanvasRow(row, dir);
+        else moveCanvasRowTo(row, edge!);
+        return true;
+      }
+    }
   }
   if (s.kind === 'slides' && slideKey(key, meta, shift)) return true;
   if (s.kind === 'motion') {
@@ -57,7 +98,7 @@ export function handleKey(key: string, meta: boolean, shift: boolean, _alt = fal
     // canvas tools mean nothing on a scene
     if (!meta && !shift && TOOL_KEYS[k]) return true;
   }
-  if (key === '?' && !meta && !_alt) {
+  if (key === '?' && !meta && !alt) {
     useStore.setState({ shortcutsOpen: !s.shortcutsOpen });
     return true;
   }
