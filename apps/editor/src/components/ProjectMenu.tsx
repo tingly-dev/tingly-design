@@ -40,6 +40,8 @@ export function ProjectMenu() {
   const [all, setAll] = useState<ProjectCard[]>([]);
   const [creating, setCreating] = useState<false | 'new' | 'sub'>(false);
   const linksOn = useStore((st) => st.health?.links !== false);
+  const projectsPath = useStore((st) => st.health?.projectsPath ?? '');
+  const projectsInRepo = useStore((st) => !!st.health?.projectsInRepo);
   const me = all.find((p) => p.name === current);
   const [referring, setReferring] = useState(false);
   const [refCount, setRefCount] = useState(0);
@@ -136,8 +138,8 @@ export function ProjectMenu() {
         </Menu>
       )}
       {referring && current && <ReferencesDialog project={current} onClose={() => setReferring(false)} onCount={setRefCount} />}
-      {creating === 'new' && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map((p) => p.name))} onClose={() => setCreating(false)} />}
-      {creating === 'sub' && me && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map((p) => p.name))} under={{ name: me.name, path: me.path, title: me.title || me.name }} onClose={() => setCreating(false)} />}
+      {creating === 'new' && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map((p) => p.name))} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setCreating(false)} />}
+      {creating === 'sub' && me && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map((p) => p.name))} under={{ name: me.name, path: me.path, title: me.title || me.name }} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setCreating(false)} />}
     </span>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_BOARD_SIZE, templateOf, templatesOf, type ProjectKind } from '@dc/core';
 import { api, type DesignSystemChoice, type FolderInfo } from '../../api';
-import { toast, useStore } from '../../store';
+import { toast } from '../../toasts';
 import { NAME_RE, freeName, slugOf } from '../../projectName';
 import { readSizes, type Size } from '../motion/motionSizes';
 import { applyNewOptions } from '../../newProject';
@@ -58,11 +58,22 @@ export interface Under {
   title: string;
 }
 
-export function NewDialog({ initial, taken, onClose, at, under }: { initial: ProjectKind; taken: Set<string>; onClose: () => void; at?: string; under?: Under }) {
+export interface NewDialogProps {
+  initial: ProjectKind;
+  taken: Set<string>;
+  onClose: () => void;
+  at?: string;
+  under?: Under;
+  /** the host allows a folder outside the projects folder (the server's `links`) */
+  linksOn: boolean;
+  /** the projects folder, for the location field and for telling a path kept inside it */
+  projectsPath: string;
+  /** the projects folder is itself inside a git repository */
+  projectsInRepo: boolean;
+}
+
+export function NewDialog({ initial, taken, onClose, at, under, linksOn, projectsPath, projectsInRepo }: NewDialogProps) {
   const { t } = useTranslation();
-  const linksOn = useStore((s) => s.health?.links !== false);
-  const projectsInRepo = useStore((s) => !!s.health?.projectsInRepo);
-  const projectsPath = useStore((s) => s.health?.projectsPath ?? '');
   const [git, setGit] = useState(false);
   const [kind, setKind] = useState<ProjectKind>(initial);
   // '' is Blank; a template id starts the project from that template's files

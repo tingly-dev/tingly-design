@@ -1,19 +1,17 @@
-import { useStore } from '../store';
+import { dismissToast, useToastStore } from '../toasts';
 import { ConfirmHost } from './ConfirmDialog';
-import { ShortcutsHost } from './Shortcuts';
-import { VersionHistoryHost } from './VersionHistory';
 
 /**
- * The toast list and the dialogs it can open (confirm, keyboard shortcuts, version history).
- * Every surface — the portal and each kind's shell — draws the same one.
+ * The toast list and the confirm dialog it can open. Every surface — the portal and each kind's
+ * shell — draws the same one. It reads `toasts.ts`, not the editor store, so the portal stays free
+ * of editor state; the keyboard-shortcuts and version-history dialogs are the editor's own and are
+ * mounted by the console shell.
  */
 export function Toasts() {
-  const toasts = useStore((s) => s.toasts);
+  const toasts = useToastStore((s) => s.toasts);
   return (
     <>
       <ConfirmHost />
-      <ShortcutsHost />
-      <VersionHistoryHost />
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>
@@ -23,7 +21,7 @@ export function Toasts() {
                 className="toast-act"
                 onClick={() => {
                   t.action!.run();
-                  useStore.setState((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) }));
+                  dismissToast(t.id);
                 }}
               >
                 {t.action.label}

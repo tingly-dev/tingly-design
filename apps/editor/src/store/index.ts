@@ -31,7 +31,8 @@ import { type FileState, type Health, type ServerEvent } from '../api';
 import { clearPointers, pointChange, showPointer } from '../pointers';
 import { emitAssetsChanged, emitDataChanged } from '../fileEvents';
 import { parsed } from '../parseDoc';
-import { headlessRun } from '../headlessSink';
+import { toast as showToast } from '../toasts';
+export { toast } from '../toasts';
 export { sameSel, selKey } from './selection';
 export type { MoveDrag, Sel, Selection, Tool } from './selection';
 
@@ -70,15 +71,6 @@ interface UndoItem {
   /** items of one group are undone and redone together */
   group?: number;
 }
-
-export interface Toast {
-  id: number;
-  text: string;
-  kind: 'info' | 'error';
-  /** one thing the toast offers to do, such as undoing what it reports */
-  action?: { label: string; run: () => void };
-}
-
 
 export interface State extends AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState, SelectionState {
   project: string | null;
@@ -121,7 +113,6 @@ export interface State extends AgentState, ReviewState, UiState, SlidesState, Mo
   runtimeErrors: Record<string, string | null>;
   /** jQuery typed by hand in the Code tab (also filled from the run feed) */
   jqDraft: string;
-  toasts: Toast[];
   undo: UndoItem[];
   redo: UndoItem[];
 }
@@ -160,7 +151,6 @@ export const useStore = create<State>(() => ({
   ...motionInitial(),
   ...assetsInitial(),
   ...selectionInitial(),
-  toasts: [],
   undo: [],
   redo: [],
 }));
@@ -221,14 +211,7 @@ export function useCanvas(): CanvasJson {
 
 // ----------------------------------------------------------------- toasts
 
-let toastId = 0;
-export function toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']): void {
-  // an export run from the command line reports its errors there, and nothing else needs showing
-  if (headlessRun(text, kind)) return;
-  const id = ++toastId;
-  set((s) => ({ toasts: [...s.toasts, { id, text, kind, action }].slice(-4) }));
-  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === 'error' ? 7000 : action ? 6000 : Math.max(3500, text.length * 60));
-}
+/** The toast queue itself is `toasts.ts`, outside this store; re-exported here for the editor's callers. */
 
 // ----------------------------------------------------------------- loading
 
@@ -236,7 +219,7 @@ const projectCtx: ProjectCtx = {
   get: () => get(),
   set: (patch) => set(patch as Partial<State>),
   update: (fn) => set((s) => fn(s) as Partial<State>),
-  toast: (text) => toast(text),
+  toast: (text) => showToast(text),
   slideIds: (s) => slideIds(s as State),
   deckOf: (s) => deckOf(s as State),
   onEvent: (e) => onEvent(e),
@@ -258,7 +241,7 @@ const eventCtx: EventCtx = {
   get: () => get(),
   set: (patch) => set(patch as Partial<State>),
   update: (fn) => set((s) => fn(s) as Partial<State>),
-  toast: (text, kind) => toast(text, kind),
+  toast: (text, kind) => showToast(text, kind),
   delegatePatch: (s, e, now) => delegateEventPatch(s as unknown as AgentState, e, now),
   endTurn: (d) => endTurn(turnOfDelegate(d as unknown as DelegateState)),
   creditedRun: (list) => creditedRun(list as DelegateState[]),
