@@ -4,7 +4,8 @@ name: E2E
 # because the full set is too slow to put on every PR:
 #
 #   pr smoke     a PR that touches the editor, the sandbox, the server or e2e/:
-#                the smoke subset (open, edit, save in every kind)
+#                the smoke subset plus the suites the impact map derives from
+#                the diff (script/check/e2e --from-impact)
 #   patrol       e2e-patrol.yml calls this every night on main, on every
 #                release tag (alongside release.yml, never gating it) and by
 #                hand: the full set, and that workflow opens or closes the
@@ -33,6 +34,7 @@ on:
       - 'packages/**'
       - 'e2e/**'
       - 'projects/**'
+      - 'script/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/e2e.yml'
   workflow_call:
@@ -71,16 +73,37 @@ jobs:
       - name: Set up the browser, ffmpeg and git
         run: .github/scripts/e2e-setup.sh
 
+      # A PR runs the suites the impact map picks for its diff (e2e/impact.json,
+      # `pnpm verify --changed`), not a fixed set. The base must be fetched
+      # because the checkout is shallow. A plan that cannot be computed is a
+      # warning: script/check/e2e --from-impact falls back to the smoke subset.
+      - name: Fetch the base for the impact map
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+
+      - name: Show the impact plan
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          script/check/changed --plan --markdown --base "$BASE" >> "$GITHUB_STEP_SUMMARY" \
+            || echo "::warning title=verify::could not compute the impact set; e2e falls back to smoke"
+
       - name: Run the suites
         env:
           SUITES: ${{ inputs.suites }}
-          MODE: ${{ github.event_name == 'pull_request' && '--smoke' || '' }}
+          FROM_IMPACT: ${{ github.event_name == 'pull_request' && '--from-impact' || '' }}
+          BASE: origin/${{ github.base_ref }}
           SLICE: ${{ github.event_name == 'pull_request' && '1/1' || format('{0}/4', matrix.shard) }}
           # the runner's AppArmor blocks the user namespaces Chrome's sandbox needs (render.ts chromeArgs)
           DC_CHROME_SANDBOX: '0'
         run: |
-          # shellcheck disable=SC2086  # SUITES and MODE are word lists
-          python3 e2e/run.py $MODE --shard "$SLICE" --skip baseline $SUITES
+          if [ -n "$FROM_IMPACT" ]; then
+            script/check/e2e --from-impact --base "$BASE" --shard "$SLICE" --skip baseline
+          else
+            # shellcheck disable=SC2086  # SUITES is a word list
+            script/check/e2e --shard "$SLICE" --skip baseline $SUITES
+          fi
 
       - name: Upload the report
         if: always()
@@ -127,7 +150,7 @@ jobs:
         env:
           # the runner's AppArmor blocks the user namespaces Chrome's sandbox needs (render.ts chromeArgs)
           DC_CHROME_SANDBOX: '0'
-        run: python3 e2e/run.py baseline
+        run: script/check/e2e baseline
 
       - name: Upload the report
         if: always()

@@ -1,3 +1,4 @@
+import { selectionModifiers } from '@dc/core';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { Sel, Selection } from '../../../store/selection';
@@ -46,7 +47,8 @@ export function useTreeSelection(ctx: TreeCtx, selectedKeys: string): TreeSelect
   /** Shift-click ticks the rows from the last one clicked to this one; ⌘/Ctrl-click adds or drops one. True when the click was one of those. */
   const mark = (key: string, e: React.MouseEvent): boolean => {
     const cur = ctx.keyOf(ctx.getSelection());
-    if (e.shiftKey) {
+    const mods = selectionModifiers(e);
+    if (mods.shift) {
       const keys = [...(box.current?.querySelectorAll<HTMLElement>('.lr[data-key]') ?? [])].map((r) => r.dataset.key!);
       const a = keys.indexOf(anchor.current ?? cur ?? key);
       const b = keys.indexOf(key);
@@ -57,7 +59,7 @@ export function useTreeSelection(ctx: TreeCtx, selectedKeys: string): TreeSelect
       selectKeys(range, key);
       return true;
     }
-    if (e.metaKey || e.ctrlKey) {
+    if (mods.toggle) {
       const m = new Set(marked.size ? marked : cur ? [cur] : []);
       if (m.has(key)) m.delete(key);
       else m.add(key);

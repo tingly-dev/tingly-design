@@ -16,6 +16,6 @@ export default {
   source: {
     host: 'From host',
     url: 'From link',
-    server: 'DC_THEME',
+    server: 'From config',
   },
 };

@@ -1,5 +1,6 @@
 import { SideResizer } from '../SideResizer';
 import { InlineRename } from '../InlineRename';
+import { SidebarSection } from '../../ui/sidebar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deckSize, checkSlide, sectionsOf, slideFile, slideLayout } from '@dc/core';
@@ -19,6 +20,8 @@ function Thumb({
   id,
   index,
   last,
+  afterId,
+  onDropSlide,
   onPickNew,
   onApply,
   onSave,
@@ -26,6 +29,9 @@ function Thumb({
   id: string;
   index: number;
   last: boolean;
+  /** the slide after this one, so a drop below it can land before that slide */
+  afterId: string | null;
+  onDropSlide: (from: string, at: 'before' | 'after') => void;
   onPickNew: (after: string) => void;
   onApply: (slideId: string) => void;
   onSave: (slideId: string) => void;
@@ -43,7 +49,7 @@ function Thumb({
   const hidden = useMemo(() => (live && source ? isHidden(id) : false), [live, source, id]);
   const errors = useMemo(() => (live && source ? checkSlide(parsed(source), id).filter((i) => i.level === 'error').length : 0), [live, source, id]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState<'before' | 'after' | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
   useEffect(() => {
@@ -65,7 +71,7 @@ function Thumb({
   return (
     <div
       ref={ref}
-      className={`thumb ${current ? 'on' : ''} ${hidden ? 'skipped' : ''} ${over ? 'over' : ''}`}
+      className={`thumb ${current ? 'on' : ''} ${hidden ? 'skipped' : ''} ${over ? `over ${over}` : ''}`}
       role="option"
       aria-selected={current}
       aria-label={t('slides.strip.thumb', { n: index + 1, title: slideTitle(source, id) })}
@@ -84,13 +90,16 @@ function Thumb({
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes('text/x-slide')) return;
         e.preventDefault();
-        setOver(true);
+        const r = e.currentTarget.getBoundingClientRect();
+        setOver(e.clientY < r.top + r.height / 2 ? 'before' : 'after');
       }}
-      onDragLeave={() => setOver(false)}
+      onDragLeave={() => setOver(null)}
       onDrop={(e) => {
-        setOver(false);
+        const r = e.currentTarget.getBoundingClientRect();
+        const at = e.clientY < r.top + r.height / 2 ? 'before' : 'after';
+        setOver(null);
         const from = e.dataTransfer.getData('text/x-slide');
-        if (from && from !== id) moveSlide(from, id);
+        if (from && from !== id) onDropSlide(from, at);
       }}
     >
       <span className="num">{index + 1}</span>
@@ -140,18 +149,23 @@ function SectionHead({ k, description }: { k: string; description: string }) {
   const { t } = useTranslation();
   if (!k) return null;
   return (
-    <div className="shead">
-      {editing ? (
-        <InlineRename value={description} label={t('slides.section.descriptionLabel')} onCommit={(v) => renameSection(k, v)} onDone={() => setEditing(false)} />
-      ) : (
-        <span className="d" title={t('slides.section.renameHint')} onDoubleClick={() => setEditing(true)}>
-          {description || t('slides.section.unnamed')}
-        </span>
-      )}
-      <button className="ib" aria-label={t('slides.section.remove')} title={t('slides.section.remove')} onClick={() => removeSection(k)}>
-        ×
-      </button>
-    </div>
+    <SidebarSection
+      className="shead"
+      title={
+        editing ? (
+          <InlineRename value={description} label={t('slides.section.descriptionLabel')} onCommit={(v) => renameSection(k, v)} onDone={() => setEditing(false)} />
+        ) : (
+          <span className="d" title={t('slides.section.renameHint')} onDoubleClick={() => setEditing(true)}>
+            {description || t('slides.section.unnamed')}
+          </span>
+        )
+      }
+      action={
+        <button className="ib" aria-label={t('slides.section.remove')} title={t('slides.section.remove')} onClick={() => removeSection(k)}>
+          ×
+        </button>
+      }
+    />
   );
 }
 
@@ -180,6 +194,8 @@ export function Strip() {
                   id={id}
                   index={index}
                   last={index === ids.length - 1}
+                  afterId={ids[index + 1] ?? null}
+                  onDropSlide={(from, at) => moveSlide(from, at === 'before' ? id : (ids[index + 1] ?? null))}
                   onPickNew={(after) => setPicker({ mode: 'new', after })}
                   onApply={(slideId) => setPicker({ mode: 'apply', slideId })}
                   onSave={(slideId) => setSaveFor(slideId)}
@@ -197,9 +213,11 @@ export function Strip() {
           }}
         />
       </div>
-      <button className="btn outline addslide" onClick={() => setPicker({ mode: 'new', after: slide })}>
-        {t('slides.strip.addSlide')}
-      </button>
+      <SidebarSection>
+        <button className="btn outline addslide" onClick={() => setPicker({ mode: 'new', after: slide })}>
+          {t('slides.strip.addSlide')}
+        </button>
+      </SidebarSection>
       {picker && <LayoutPicker mode={picker.mode} slideId={picker.slideId} after={picker.after} close={() => setPicker(null)} />}
       {saveFor && saveSource !== undefined && (
         <SaveLayoutDialog slideId={saveFor} defaultName={slideTitle(saveSource, saveFor)} close={() => setSaveFor(null)} />

@@ -51,7 +51,7 @@ export default {
     group: '编组 / 取消编组',
     clipboard: '复制、剪切、粘贴',
     delete: '删除',
-    order: '置底 / 置顶',
+    order: '置底 / 置顶（Alt+↑ ↓ 移动一层）',
     moveToBoard: '把选中的元素移到另一张画板',
     parent: '选中上一级 / 下一级',
     deselect: '取消选择、退出工具',
@@ -91,8 +91,6 @@ export default {
     chatNarrow: '窗口再宽一点，或关掉右侧面板，才能把对话放在作品旁边。',
     inspector: '属性面板',
     inspectorHint: '属性面板（⌘\\）',
-    files: '文件',
-    filesHint: '项目文件夹里的文件',
   },
   item: {
     cannotUndo: '删除后无法撤销。',
@@ -104,6 +102,7 @@ export default {
     moveDown: '下移',
     moveEarlier: '前移',
     moveLater: '后移',
+    moveToEnd: '移到最后',
   },
   topbar: {
     rename: '双击改名',

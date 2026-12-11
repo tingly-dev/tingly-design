@@ -1,7 +1,9 @@
+import { Box } from '@mui/material';
 import { SideResizer } from '../SideResizer';
 import { useState } from 'react';
 import { DOC_REACTIONS, tabFile, type DocComment, type DocThread } from '@dc/core';
 import { AddReaction } from '../icons';
+import { EmptyState, SidebarHeader } from '../../ui/sidebar';
 import { fmtShortDateTime } from '../../format';
 import { delegateToClaude } from '../../claude';
 import { addThread, author, dateLocale, deleteThread, ME, react, reactor, reply, setResolved, threadsOf, useComments, useCurrentTab, useDocs } from './docs';
@@ -165,25 +167,29 @@ export function CommentsRail() {
   return (
     <aside className="crail" aria-label={tr('docs.comments.title')}>
       <SideResizer id="docrail" edge="start" name={tr('docs.comments.title')} />
-      <header>
-        <h3>{tr('docs.comments.title')}</h3>
-        {resolvedCount > 0 && (
-          <label className="hint">
-            <input type="checkbox" checked={showResolved} onChange={(e) => useDocs.setState({ showResolved: e.target.checked })} /> {tr('docs.comments.showResolved', { count: resolvedCount })}
-          </label>
+      <SidebarHeader
+        title={tr('docs.comments.title')}
+        actions={
+          resolvedCount > 0 ? (
+            <label className="hint">
+              <input type="checkbox" checked={showResolved} onChange={(e) => useDocs.setState({ showResolved: e.target.checked })} /> {tr('docs.comments.showResolved', { count: resolvedCount })}
+            </label>
+          ) : undefined
+        }
+      />
+      <Box sx={{ px: 1.5, pt: 1.5, pb: 10 }}>
+        {draft && (
+          <article className="cthread on">
+            <blockquote className="cquote">{draft.quote}</blockquote>
+            <div className="hint">{tr('docs.comments.commentAs', { name: author() })}</div>
+            <Composer autoFocus placeholder={tr('docs.comments.write')} onSend={(text) => addThread(tab, draft, text)} onCancel={() => useDocs.setState({ draft: null })} />
+          </article>
         )}
-      </header>
-      {draft && (
-        <article className="cthread on">
-          <blockquote className="cquote">{draft.quote}</blockquote>
-          <div className="hint">{tr('docs.comments.commentAs', { name: author() })}</div>
-          <Composer autoFocus placeholder={tr('docs.comments.write')} onSend={(text) => addThread(tab, draft, text)} onCancel={() => useDocs.setState({ draft: null })} />
-        </article>
-      )}
-      {!list.length && !draft && <p className="hint">{tr('docs.comments.empty')}</p>}
-      {list.map((t) => (
-        <Thread key={t.id} t={t} tab={tab} />
-      ))}
+        {!list.length && !draft && <EmptyState description={tr('docs.comments.empty')} />}
+        {list.map((t) => (
+          <Thread key={t.id} t={t} tab={tab} />
+        ))}
+      </Box>
     </aside>
   );
 }

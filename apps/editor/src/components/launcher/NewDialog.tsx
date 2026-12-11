@@ -85,7 +85,8 @@ export function NewDialog({ initial, taken, onClose, at, under }: { initial: Pro
   const [dataFile, setDataFile] = useState<{ file: File; rows: number } | null>(null);
   const [dataError, setDataError] = useState('');
   const titleRef = useRef<HTMLInputElement>(null);
-  useEffect(() => titleRef.current?.focus(), []);
+  // the title takes the focus as the dialog opens; React focuses it when the input mounts (the
+  // dialog's box is mounted by MUI after this component's effects, so a ref effect would be too early)
   useEffect(() => {
     api.projects().then((l) => setSystems(l.filter((p) => p.kind === 'design-system')), () => setSystems([]));
   }, []);
@@ -191,7 +192,7 @@ export function NewDialog({ initial, taken, onClose, at, under }: { initial: Pro
             {t('launcher.sub.newUnder', { parent: under.title })}
           </p>
         )}
-        <input ref={titleRef} className="input" placeholder={t(`launcher.kind.${kind}.example`)} aria-label={t('launcher.new.titleField')} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input ref={titleRef} autoFocus className="input" placeholder={t(`launcher.kind.${kind}.example`)} aria-label={t('launcher.new.titleField')} value={title} onChange={(e) => setTitle(e.target.value)} />
         {!template && here.Fields && <here.Fields key={kind} s={state} />}
         {((!template && here.Options) || offerGit) && (
           <div className="nopts" data-options={kind}>

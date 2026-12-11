@@ -209,6 +209,7 @@ export interface ApiClient {
   delegate(p: string, body: unknown): Promise<{ id: string }>;
   transcript(p: string): Promise<Turn[]>;
   conversation(p: string): Promise<Conversation | null>;
+  forgetConversation(p: string): Promise<{ ok: boolean }>;
   stopDelegate(p: string, id: string): Promise<{ ok: boolean }>;
   delegateMessage(p: string, id: string, text: string): Promise<{ ok: true; state: 'sent' | 'queued' }>;
 

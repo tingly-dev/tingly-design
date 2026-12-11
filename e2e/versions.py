@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 
 from playwright.async_api import async_playwright, expect
-from common import checker
+from common import checker, write_config
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 API = os.environ.get('DC_API', 'http://localhost:8787')
@@ -58,7 +58,13 @@ def request(base, method, path, body=None, raw=None):
 
 def start_server():
     tmp = tempfile.mkdtemp(prefix='dc-versions-')
-    env = {k: v for k, v in os.environ.items() if not k.startswith('ANTHROPIC_')}
+    config = write_config(
+        os.path.join(tmp, 'config.json'),
+        ai={},
+        tools={'chrome': CHROME} if CHROME else None,
+        versions={'everyMs': 0, 'debounceMs': 40, 'keep': 3, 'days': 30},
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('ANTHROPIC_', 'DC_IMAGE_', 'DC_CLAUDE_', 'DC_VERSIONS_'))}
     env.update(
         NODE_ENV='production',
         PORT='0',
@@ -67,11 +73,7 @@ def start_server():
         TMPDIR='/tmp',
         DC_PROJECTS=os.path.join(tmp, 'projects'),
         DC_EXIT_WITH_STDIN='1',
-        DC_CONFIG=os.path.join(tmp, 'ai.json'),
-        DC_VERSIONS_EVERY_MS='0',
-        DC_VERSIONS_DEBOUNCE_MS='40',
-        DC_VERSIONS_KEEP='3',
-        DC_VERSIONS_DAYS='30',
+        DC_CONFIG=config,
     )
     proc = subprocess.Popen(
         [TSX, 'src/index.ts'],
@@ -267,7 +269,7 @@ async def ui_checks():
         await pg.route('**/api/projects/*/file*', slow)
         await main.locator('p').first.dblclick()
         await pg.keyboard.type('PENDING')
-        await pg.keyboard.press('Enter')
+        await pg.keyboard.press('ControlOrMeta+Enter')
         await open_history()
         await pg.locator('.versionsdlg .vrow', has_text='UI checkpoint').click()
         await pg.locator('.versionsdlg [data-versions-restore]').wait_for()

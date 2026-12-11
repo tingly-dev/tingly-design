@@ -1,4 +1,6 @@
+import { Box } from '@mui/material';
 import { SideResizer } from '../SideResizer';
+import { CountBadge, EmptyState, SidebarHeader, SidebarRow, SidebarSection } from '../../ui/sidebar';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -345,8 +347,7 @@ function Problems() {
   const broken = datasets.filter((d) => d.error);
   if (!report?.marks.length && !report?.drawn?.length && !report?.errors.length && !failed.length && !broken.length) return null;
   return (
-    <section className="sproblems" aria-label={t('dash.problems.title')}>
-      <h3>{t('dash.problems.title')}</h3>
+    <SidebarSection className="sproblems" ariaLabel={t('dash.problems.title')} title={t('dash.problems.title')}>
       <ul className="issue-list">
         {broken.map((d) => (
           <li key={'b' + d.id} className="error">
@@ -384,7 +385,7 @@ function Problems() {
         ))}
         {report && report.flagged > report.marks.length && <li className="warn">{t('dash.problems.moreMarks', { count: report.flagged - report.marks.length })}</li>}
       </ul>
-    </section>
+    </SidebarSection>
   );
 }
 
@@ -419,53 +420,62 @@ export function SourcesPanel() {
         </div>
       ) : (
         <>
-          <h3>{t('dash.sources.label')}</h3>
-          {!datasets.length && <p className="hint">{t('dash.sources.empty')}</p>}
-          <ul className="slist">
-            {datasets.map((d) => {
-              const s = states[d.id];
-              const src = d.dataset?.source as { kind?: string; connector?: string } | undefined;
-              return (
-                <li key={d.id}>
-                  <button
-                    className="srcrow"
-                    data-source={d.id}
-                    onClick={() => useDash.setState({ open: d.id, pick: null })}
-                    onMouseEnter={() => postFrame({ dc: 'dash-spot', ids: [d.id] })}
-                    onMouseLeave={() => postFrame({ dc: 'dash-spot', ids: open ? [open] : [] })}
-                    title={src?.kind === 'query' ? `${src.connector} · ${ago(s?.at, t)}` : ago(d.dataset?.updated?.at ?? s?.at, t)}
-                  >
-                    <Dot s={s} />
-                    <span className="sname">{d.dataset?.title || d.id}</span>
-                    {report && !used.has(d.id) && <span className="tag">{t('dash.sources.unused')}</span>}
-                    {staleOf(d.dataset as DatasetJson) && <span className="tag warn">{t('dash.sources.stale')}</span>}
-                    {d.dataset?.request && <span className="tag">{t('dash.sources.paused')}</span>}
-                    <span className="meta">
-                      {src?.kind === 'query' ? t('dash.sources.query') : t('dash.sources.file')}
-                      {s?.status === 'ok' && s.columns.length ? ` · ${t('dash.result.rows', { count: s.rows.length })}` : ''}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {calcs.length > 0 && (
-            <>
-              <h3>{t('dash.sources.calcs')}</h3>
+          <SidebarHeader title={t('dash.sources.label')} />
+          {!datasets.length && <EmptyState description={t('dash.sources.empty')} />}
+          <Box sx={{ px: 1.5, pt: 1 }}>
+            <SidebarSection>
               <ul className="slist">
-                {calcs.map((c) => (
-                  <li key={c.id}>
-                    <button className="srcrow" data-source={c.id} onClick={() => useDash.setState({ open: c.id, pick: null })} onMouseEnter={() => postFrame({ dc: 'dash-spot', ids: [c.id] })} onMouseLeave={() => postFrame({ dc: 'dash-spot', ids: [] })}>
-                      <Dot s={derived[c.id]} />
-                      <span className="sname">{c.title || c.id}</span>
-                      <span className="meta">{t('dash.sources.computedFrom', { list: c.inputs.join(t('dash.listSep')) })}</span>
-                    </button>
-                  </li>
-                ))}
+                {datasets.map((d) => {
+                  const s = states[d.id];
+                  const src = d.dataset?.source as { kind?: string; connector?: string } | undefined;
+                  return (
+                    <li key={d.id}>
+                      <SidebarRow
+                        className="srcrow"
+                        data-source={d.id}
+                        onClick={() => useDash.setState({ open: d.id, pick: null })}
+                        onMouseEnter={() => postFrame({ dc: 'dash-spot', ids: [d.id] })}
+                        onMouseLeave={() => postFrame({ dc: 'dash-spot', ids: open ? [open] : [] })}
+                        title={src?.kind === 'query' ? `${src.connector} · ${ago(s?.at, t)}` : ago(d.dataset?.updated?.at ?? s?.at, t)}
+                      >
+                        <Dot s={s} />
+                        <span className="sname">{d.dataset?.title || d.id}</span>
+                        {report && !used.has(d.id) && <CountBadge className="tag">{t('dash.sources.unused')}</CountBadge>}
+                        {staleOf(d.dataset as DatasetJson) && <CountBadge className="tag" tone="warn">{t('dash.sources.stale')}</CountBadge>}
+                        {d.dataset?.request && <CountBadge className="tag">{t('dash.sources.paused')}</CountBadge>}
+                        <span className="meta">
+                          {src?.kind === 'query' ? t('dash.sources.query') : t('dash.sources.file')}
+                          {s?.status === 'ok' && s.columns.length ? ` · ${t('dash.result.rows', { count: s.rows.length })}` : ''}
+                        </span>
+                      </SidebarRow>
+                    </li>
+                  );
+                })}
               </ul>
-            </>
-          )}
-          <Problems />
+              {calcs.length > 0 && (
+                <SidebarSection title={t('dash.sources.calcs')}>
+                  <ul className="slist">
+                    {calcs.map((c) => (
+                      <li key={c.id}>
+                        <SidebarRow
+                          className="srcrow"
+                          data-source={c.id}
+                          onClick={() => useDash.setState({ open: c.id, pick: null })}
+                          onMouseEnter={() => postFrame({ dc: 'dash-spot', ids: [c.id] })}
+                          onMouseLeave={() => postFrame({ dc: 'dash-spot', ids: [] })}
+                        >
+                          <Dot s={derived[c.id]} />
+                          <span className="sname">{c.title || c.id}</span>
+                          <span className="meta">{t('dash.sources.computedFrom', { list: c.inputs.join(t('dash.listSep')) })}</span>
+                        </SidebarRow>
+                      </li>
+                    ))}
+                  </ul>
+                </SidebarSection>
+              )}
+            </SidebarSection>
+            <Problems />
+          </Box>
         </>
       )}
     </aside>

@@ -73,7 +73,9 @@ printf '%s\n%s\n' "$INIT" "$CALL" | "${CLI[@]}" mcp | node -e 'const r=require("
 curl -fsS -H 'content-type: application/json' -d "$CALL" "$BASE/mcp" | grep -q 'smoke-deck' || { echo "❌ the running editor did not answer at /mcp"; exit 1; }
 # exports other than zip are drawn by that editor in Chrome (CI runners need its sandbox off)
 if "${CLI[@]}" check --json | node -e 'process.exit(JSON.parse(require("fs").readFileSync(0,"utf8")).chrome ? 0 : 1)'; then
-  (cd "$WORK" && DC_CHROME_SANDBOX=0 "${CLI[@]}" export smoke-deck --as png --slide 1 --out "$WORK/out") > /dev/null || { echo "❌ tingly-design export --as png failed"; exit 1; }
+  CONFIG="$WORK/config.json"
+  printf '%s\n' '{"version":1,"ai":{},"tools":{"chromeSandbox":false}}' > "$CONFIG"
+  (cd "$WORK" && DC_CONFIG="$CONFIG" "${CLI[@]}" export smoke-deck --as png --slide 1 --out "$WORK/out") > /dev/null || { echo "❌ tingly-design export --as png failed"; exit 1; }
   ls "$WORK/out"/*.png > /dev/null 2>&1 || { echo "❌ tingly-design export --as png wrote no picture"; exit 1; }
 else
   echo "(no Chrome here: skipping the picture export)"

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { type ProjectCard, type ProjectKind } from '@dc/core';
 import { FileZip, GroupFolder, More, Plus, Rename, Trash, Unlink } from '../icons';
 import { saveProjectArchive } from '../../projectArchive';
-import { Menu, MenuItem } from '../Menu';
+import { Menu, MenuDivider, MenuItem } from '../Menu';
 import { useElementSize } from '../../hooks';
 import { Preview } from './Preview';
 import { KIND, KindIcon } from './kinds';
@@ -132,13 +132,13 @@ export function ProjectActions({ p, at, groups, onClose, onRename, onMove, onSub
           <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), void saveProjectArchive(p.name, true))} />
           {!p.path && (
             <>
-              <div className="msep" role="separator" />
+              <MenuDivider />
               <MenuItem label={t('launcher.trash.menu')} icon={<Trash />} danger onSelect={() => (onDelete(), onClose())} />
             </>
           )}
           {p.path && !p.folderGroup && (
             <>
-              <div className="msep" role="separator" />
+              <MenuDivider />
               <MenuItem label={t('launcher.folder.unlink')} icon={<Unlink />} onSelect={() => (onUnlink(), onClose())} />
             </>
           )}

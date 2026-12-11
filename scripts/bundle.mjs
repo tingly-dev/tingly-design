@@ -9,8 +9,8 @@
 //   package.json         the npm package @tingly-dev/tingly-design; README, LICENSE and NOTICE (when the repo has them),
 //                        THIRD_PARTY_LICENSES (the notices of every dependency bundled in) beside it
 //
-// No sample projects: they are a separate download (`scripts/examples.mjs` builds the release asset) and are
-// copied into a projects folder only when the host names it with DC_EXAMPLES. See .design/packaging-examples.md.
+// No sample projects: they are a separate download (`scripts/examples.mjs` builds the release asset);
+// a host or person copies them into a projects folder. See .design/packaging-examples.md.
 //
 // Usage: pnpm bundle   (builds the editor and sandbox first). See docs/en/embedding.md.
 import { execFileSync } from 'node:child_process';

@@ -101,7 +101,7 @@ function SafeImage({ domNode }: XProps) {
 const COMPONENTS: NonNullable<XMarkdownProps['components']> = { pre: CodeBlock, a: SafeLink, img: SafeImage };
 
 /** The previous renderer: used for the first frame before the chunk arrives, and when x-markdown cannot load. */
-function Legacy({ text, bad }: { text: string; bad?: boolean }) {
+function Legacy({ text, bad, frame }: { text: string; bad?: boolean; frame: string }) {
   const { t } = useTranslation();
   const html = useMemo(() => chatMarkdown(text), [text]);
   const box = useRef<HTMLDivElement>(null);
@@ -154,15 +154,17 @@ function Legacy({ text, bad }: { text: string; bad?: boolean }) {
     else fallback();
   };
 
-  return <div ref={box} className={`run-result md${bad ? ' bad' : ''}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={box} className={frame} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /**
  * One answer. `streaming` says the text is still growing (the running turn's partial
  * answer): x-markdown keeps the parsed chunks in place and adds no fade animation, so
- * what is already on screen does not flicker or repeat.
+ * what is already on screen does not flicker or repeat. `className` replaces the frame
+ * (`run-result md`) for a reply read as a conversation block (the ported transcript's
+ * `conv-md`); the Markdown engine is the same either way.
  */
-export const ChatMarkdown = memo(function ChatMarkdown({ text, bad, streaming }: { text: string; bad?: boolean; streaming?: boolean }) {
+export const ChatMarkdown = memo(function ChatMarkdown({ text, bad, streaming, className }: { text: string; bad?: boolean; streaming?: boolean; className?: string }) {
   const [mod, setMod] = useState<XModule | null>(null);
   useEffect(() => {
     let live = true;
@@ -173,10 +175,11 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, bad, streaming }:
       live = false;
     };
   }, []);
-  if (!mod) return <Legacy text={text} bad={bad} />;
+  const frame = `${className ?? 'run-result md'}${bad ? ' bad' : ''}`;
+  if (!mod) return <Legacy text={text} bad={bad} frame={frame} />;
   const X = mod.default;
   return (
-    <div className={`run-result md xmd${bad ? ' bad' : ''}`}>
+    <div className={`${frame} xmd`}>
       <X
         content={text}
         config={MD_CONFIG}

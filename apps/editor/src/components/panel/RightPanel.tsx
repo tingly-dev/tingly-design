@@ -2,9 +2,12 @@ import { SideResizer } from '../SideResizer';
 import { ShortcutLine } from '../Shortcuts';
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconButton, Tab, Tabs, Tooltip } from '@mui/material';
 import { attr, isLinkedPicture, layoutFile } from '@dc/core';
 import { display, parsed, useCanvas, useStore } from '../../store';
+import type { PanelTab } from '../../panes';
 import { Close } from '../icons';
+import { FilesPane } from '../canvas/FilesPane';
 import { CodeTab } from './panes/CodeTab';
 import { ElementProps } from './props/ElementProps';
 import { MultiProps } from './props/MultiProps';
@@ -24,6 +27,7 @@ import { ReviewPane } from './panes/ReviewPane';
 import { JQueryBox } from './panes/JQueryBox';
 import { TemplateValues, TweaksTab } from './props/TemplateValues';
 import { AnimRow, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
+import { SidebarSection } from '../../ui/sidebar';
 
 /** Layers on top; Properties / Code / Tweaks for whatever is selected below. */
 function Inspector() {
@@ -36,7 +40,7 @@ function Inspector() {
   const motion = useStore((s) => s.kind === 'motion');
   const isCanvas = useStore((s) => s.kind === 'design');
   // the Theme tab is the canvas's and the deck's; a motion piece opened after one falls back to Properties
-  const tab = rawTab === 'theme' && !(slides || isCanvas) ? 'props' : rawTab;
+  const tab: PanelTab = rawTab === 'theme' && !(slides || isCanvas) ? 'props' : rawTab === 'files' && !isCanvas ? 'props' : rawTab;
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
   const onStage = useStore((s) =>
     s.kind === 'slides' && s.layout
@@ -60,7 +64,9 @@ function Inspector() {
   let body: React.ReactElement;
   const multi = useStore((s) => s.selected.length > 1 && s.selected.some((x) => x.kind === 'el'));
   // the theme is the whole work's, not the selection's: it shows whatever is selected
-  if (multi && tab === 'props') {
+  if (tab === 'files' && isCanvas) {
+    body = <FilesPane />;
+  } else if (multi && tab === 'props') {
     body = <MultiProps />;
   } else if (tab === 'theme' && (slides || isCanvas)) {
     body = <ThemeTab />;
@@ -163,50 +169,68 @@ function Inspector() {
             <div style={{ color: 'var(--ink)', fontWeight: 500 }}>{t('panel.empty.nothingSelected')}</div>
             {t('panel.empty.nothingSelectedHint')}
           </div>
-          <h3>{t('panel.canvas.title')}</h3>
-          <Row label={t('panel.canvas.name')}>
-            <Field value={canvas.title} numeric={false} onCommit={(v) => v.trim() && editCanvas((c) => (c.title = v.trim()), `title → ${v.trim()}`)} label={t('panel.canvas.nameLabel')} />
-          </Row>
+          <SidebarSection dense title={t('panel.canvas.title')} sx={{ gap: 1 }}>
+            <Row label={t('panel.canvas.name')}>
+              <Field value={canvas.title} numeric={false} onCommit={(v) => v.trim() && editCanvas((c) => (c.title = v.trim()), `title → ${v.trim()}`)} label={t('panel.canvas.nameLabel')} />
+            </Row>
+          </SidebarSection>
         </div>
         {isCanvas && <TemplateValues />}
         <div className="sec">
           <DsInstall />
-          <h3>{t('panel.canvas.shortcuts')}</h3>
-          <ShortcutLine kind="design" />
-          <p className="hint" style={{ margin: 0 }}>
-            {t('panel.canvas.howTo')}
-          </p>
+          <SidebarSection dense title={t('panel.canvas.shortcuts')} sx={{ gap: 1 }}>
+            <ShortcutLine kind="design" />
+            <p className="hint" style={{ margin: 0 }}>
+              {t('panel.canvas.howTo')}
+            </p>
+          </SidebarSection>
         </div>
       </>
     );
   }
 
-  const tabs: { id: typeof tab; label: string }[] = [
+  const tabs: { id: PanelTab; label: string }[] = [
     { id: 'props', label: t('panel.tabs.props') },
     { id: 'code', label: t('panel.tabs.code') },
     ...(slides || motion ? [] : [{ id: 'tweaks' as const, label: t('panel.tabs.tweaks') }]),
     ...(slides || isCanvas ? [{ id: 'theme' as const, label: t('panel.tabs.theme') }] : []),
+    ...(isCanvas ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
   ];
   return (
     <aside className="panel" aria-label={t('common.pane.inspector')}>
       <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />
-      <div className="tabs" role="tablist">
-        {tabs.map((x) => (
-          <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => useStore.setState({ panelTab: x.id })}>
-            {x.label}
-          </button>
-        ))}
-        <button className="ib x" aria-label={t('panel.closeLabel')} title={t('panel.closeTitle')} onClick={() => useStore.setState({ pane: null })}>
-          <Close />
-        </button>
+      <div className="tabs">
+        <Tabs
+          value={tab}
+          onChange={(_, v) => useStore.setState({ panelTab: v as PanelTab })}
+          variant="scrollable"
+          scrollButtons={false}
+          textColor="primary"
+          indicatorColor="primary"
+          aria-label={t('common.pane.inspector')}
+          sx={{ flex: 1, minWidth: 0, minHeight: 40, '& .MuiTab-root': { minHeight: 40, minWidth: 0, px: 1.25 } }}
+        >
+          {tabs.map((x) => (
+            <Tab key={x.id} value={x.id} label={x.label} data-tab={x.id} />
+          ))}
+        </Tabs>
+        <Tooltip title={t('panel.closeTitle')}>
+          <IconButton size="small" className="x" aria-label={t('panel.closeLabel')} onClick={() => useStore.setState({ pane: null })}>
+            <Close />
+          </IconButton>
+        </Tooltip>
       </div>
-      {motion ? <MotionLayers /> : tab === 'theme' ? null : <LayerTree />}
-      <div className="pbody">
-        <LockNotice />
-        <fieldset className="pset" disabled={locked}>
-          {body}
-        </fieldset>
-      </div>
+      {motion ? <MotionLayers /> : tab === 'theme' || tab === 'files' ? null : <LayerTree />}
+      {tab === 'files' ? (
+        <FilesPane />
+      ) : (
+        <div className="pbody">
+          <LockNotice />
+          <fieldset className="pset" disabled={locked}>
+            {body}
+          </fieldset>
+        </div>
+      )}
     </aside>
   );
 }

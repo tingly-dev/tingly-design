@@ -8,10 +8,8 @@ import { readPref, writePref } from './local';
 export const SIDES = {
   /** the conversation column on the left (default 340) */
   chat: { def: 340, min: 280, max: 560 },
-  /** the right-hand panel of canvas, slides and motion */
+  /** the right-hand panel of canvas, slides and motion (its Files tab included) */
   inspector: { def: 312, min: 260, max: 600 },
-  /** the canvas's files pane (the project folder's list) */
-  files: { def: 312, min: 260, max: 600 },
   /** the slide strip */
   strip: { def: 216, min: 150, max: 420 },
   /** a doc's tab list */
@@ -43,6 +41,10 @@ function paint(id: SideId, px: number | null) {
 
 /** Put every remembered width on the page; a column nobody resized keeps its own CSS. */
 export function applySideWidths(): void {
+  // the files pane became the inspector's Files tab: keep the width it was left at, once
+  const oldFiles = readPref('dc.w.files');
+  if (oldFiles && !readPref(key('inspector'))) writePref(key('inspector'), oldFiles);
+  if (oldFiles) writePref('dc.w.files', '');
   for (const id of Object.keys(SIDES) as SideId[]) if (readPref(key(id))) paint(id, sideWidth(id));
 }
 

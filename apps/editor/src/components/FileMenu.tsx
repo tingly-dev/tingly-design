@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast, useStore } from '../store';
 import { SHOW_VIEW } from '../views';
 import { ImportHere, importFilesLabel, type ImportControls, type ImportTarget } from './ImportHere';
-import { Menu, MenuItem } from './Menu';
+import { Menu, MenuDivider, MenuHeading, MenuHint, MenuItem } from './Menu';
 import { offerExports } from '../headless';
 import { saveClaudeDesign, saveProjectArchive } from '../projectArchive';
 import { copyImage, saveImage } from '../imageExport';
@@ -112,7 +112,7 @@ export function FileMenu({
       <ImportHere target={target} label={label} button={false} controls={controls} />
       {pos && (
         <Menu x={pos.x} y={pos.y} align={align} label={name} onClose={close}>
-          <div className="head">{t('common.transfer.import')}</div>
+          <MenuHeading>{t('common.transfer.import')}</MenuHeading>
           <MenuItem
             label={importFilesLabel(t, target.accepts)}
             hint={`${target.what} ${target.accepts.includes('drawing') || target.accepts.includes('image') ? t('importer.here.dragOrPaste') : t('importer.here.drag')}`}
@@ -143,12 +143,12 @@ export function FileMenu({
               }}
             />
           )}
-          <hr />
-          <div className="head">{t('common.transfer.export')}</div>
-          {list.length === 0 && <div className="mhint faint">{t('common.transfer.exportNone')}</div>}
+          <MenuDivider />
+          <MenuHeading>{t('common.transfer.export')}</MenuHeading>
+          {list.length === 0 && <MenuHint faint>{t('common.transfer.exportNone')}</MenuHint>}
           {list.map((item) => (
             <div key={item.id}>
-              {item.rule && <hr />}
+              {item.rule && <MenuDivider />}
               <MenuItem label={item.label} hint={item.hint} icon={item.icon} disabled={item.disabled} onSelect={() => void run(item)} />
             </div>
           ))}

@@ -102,10 +102,9 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 12px 8px;
+  padding: 16px 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
   user-select: text;
 }
 
@@ -120,10 +119,12 @@
 }
 
 
+/* One turn: the person's bubble, then the ported transcript's blocks (components/agent/Conversation.tsx).
+   The gap is Tingly Box's message spacing (24 px). */
 .turn {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 24px;
   min-width: 0;
 }
 
@@ -131,9 +132,10 @@
 .turn-divider {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 
@@ -146,49 +148,6 @@
 }
 
 
-.turn-ask {
-  align-self: flex-end;
-  max-width: 92%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-}
-
-
-.turn-who {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-
-.turn-source {
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--panel-2);
-}
-
-
-.turn-bubble {
-  padding: 7px 11px;
-  border-radius: 12px 12px 3px 12px;
-  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-
-.turn-body.runfeed {
-  margin: 0;
-}
-
-
 .turn-body .run-steps {
   max-height: none;
 }
@@ -197,11 +156,6 @@
 .turn-body .run-result {
   max-height: none;
   user-select: text;
-}
-
-
-.turn-body .run-head {
-  flex-wrap: wrap;
 }
 
 
@@ -255,7 +209,8 @@
 }
 
 
-/* `.app` gives these two the same weight as a kind's own rule (`.app.docs .dsask`, `.app.motion .dsask`); this file is last, so the pane's foot wins. */
+/* `.app` gives these two the same weight as a kind's own rule (`.app.docs .dsask`, `.app.motion .dsask`); this file is last, so the pane's foot wins.
+   The card (border, radius, focus ring) is the MUI Paper in RequestBar. */
 .app :is(.prompt, .dsask).chat-composer {
   position: relative;
   left: auto;
@@ -270,116 +225,17 @@
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: stretch;
-  border: 1px solid var(--line);
-  border-radius: var(--r-float);
-  box-shadow: none;
   z-index: auto;
 }
 
 
-.prompt.chat-composer:focus-within,
-.dsask.chat-composer:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-
-.chat-composer > .head {
-  padding: 8px 12px 0;
-}
+/* the card's head, chips, writing row and toolbar are the MUI Paper's own sx (RequestBar.tsx);
+   the pane only narrows the column, and the port keeps Tingly Box's padding at any width. */
 
 
 .chat-composer > .head .target {
   max-width: 100%;
   min-width: 0;
-}
-
-
-.chat-composer > .attach-tray {
-  padding: 6px 12px 0;
-}
-
-
-.chat-composer > .body {
-  padding: 2px 12px 0;
-}
-
-
-/* the pane is narrow: who answers moves under the writing row, and the request's settings keep their own row under that */
-.chat-composer .compose {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'attach input send' 'picker picker picker';
-  align-items: end;
-  column-gap: 8px;
-  row-gap: 0;
-  padding-bottom: 10px;
-}
-
-
-.chat-composer .compose .attach {
-  grid-area: attach;
-}
-
-
-.chat-composer .compose textarea {
-  grid-area: input;
-  width: 100%;
-}
-
-
-.chat-composer .compose .send {
-  grid-area: send;
-}
-
-
-.chat-composer .compose .picker {
-  grid-area: picker;
-  justify-content: flex-end;
-  padding-top: 6px;
-}
-
-
-.chat-composer .compose .seg button {
-  padding: 0 7px;
-}
-
-
-.chat-composer > .tools {
-  padding: 0 12px 10px;
-  gap: 6px;
-  row-gap: 6px;
-}
-
-
-.chat-composer > .tools .opts {
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  padding: 0 2px;
-}
-
-
-.chat-composer textarea {
-  flex: 1;
-  min-width: 0;
-}
-
-
-/* the hint of an empty box is long and the pane narrow: where the browser can size a box to its content (hint included), it does; elsewhere the box grows with what is typed */
-
-
-@supports (field-sizing: content) {
-  .chat-composer textarea {
-    field-sizing: content;
-    height: auto !important;
-    max-height: 180px;
-  }
-
-  /* the empty box shows three lines of its hint at most */
-  .chat-composer textarea:placeholder-shown {
-    max-height: 70px;
-    overflow: hidden;
-  }
 }
 
 
@@ -394,11 +250,5 @@
 }
 
 
-/* the floating bar's run card is one line (what it is doing, how it ended, undo) until the pointer is on the bar or the cursor is in the box:
-   the answer and steps are one hover away and stop covering the work the moment the person goes back to it */
-
-
-.prompt:not(.chat-composer):not(:hover):not(:has(:focus-visible)) > .runfeed > :not(.run-head),
-.dsask:not(.chat-composer):not(:hover):not(:has(:focus-visible)) > .runfeed > :not(.run-head) {
-  display: none;
-}
+/* the floating bar's run card is always compact: the records are a single-line list, never expanded in place;
+   the conversation column is where a run is read in full (clicking the summary or a record opens it) */

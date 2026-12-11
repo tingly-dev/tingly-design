@@ -131,6 +131,8 @@ function AiSettings() {
   const [customModel, setCustomModel] = useState('');
   const [command, setCommand] = useState('');
   const [commandCheck, setCommandCheck] = useState<ClaudeCommandCheck | null>(null);
+  // whether a delegated run sees this machine's user-level Claude configuration
+  const [seeGlobal, setSeeGlobal] = useState(false);
   // ImageGen
   const [imgPreset, setImgPreset] = useState<ImagePreset>('tingly-box');
   const [imgCustom, setImgCustom] = useState('');
@@ -152,6 +154,7 @@ function AiSettings() {
     setCustomUrl(c.claude.custom.baseUrl.value);
     setCustomModel(c.claude.custom.model.source === 'saved' ? c.claude.custom.model.value : '');
     setCommand(c.claude.command.source === 'saved' ? c.claude.command.value : '');
+    setSeeGlobal(c.claude.seeGlobalConfig);
     setImgPreset(c.image.preset ?? 'tingly-box');
     setImgCustom(c.image.preset === 'custom' ? c.image.baseUrl.value : '');
     setImgModel(c.image.model.source === 'saved' ? c.image.model.value : '');
@@ -249,6 +252,7 @@ function AiSettings() {
     ...(customKey.trim() ? { claudeKey: customKey.trim() } : {}),
     claudeModel: customModel.trim(),
     ...(commandLocked ? {} : { claudeCommand: command.trim() }),
+    seeGlobalConfig: seeGlobal,
     imageBaseUrl: imgUrlLocked || imgPristine ? '' : imgUrl,
     ...(imgKey.trim() ? { imageKey: imgKey.trim() } : {}),
     imageModel: imgModel.trim(),
@@ -455,6 +459,11 @@ function AiSettings() {
             </a>
           </p>
         )}
+        <label className="check" data-global-config>
+          <input type="checkbox" checked={seeGlobal} onChange={(e) => setSeeGlobal(e.target.checked)} />
+          <span>{t('aiSettings.seeGlobal')}</span>
+        </label>
+        <p className="note">{t('aiSettings.seeGlobalNote')}</p>
         <div className="testrow" data-claude-testrow>
           <button type="button" className="btn sm" data-command-test onClick={checkCommand}>
             {t('aiSettings.test')}

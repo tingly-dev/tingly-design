@@ -17,6 +17,7 @@ import { aiResolved } from './aiconfig';
 import { DC_LANG, langOf, trOf } from './i18n';
 import { handleMcp } from './mcp';
 import { BASE_PATH, BUNDLED, EDITOR_DIST, FRAME_ANCESTORS, PROJECTS_DIR, PROTOCOL, SANDBOX_DIST, VERSION, fromRoot } from './layout';
+import { CONFIG } from './config';
 import { registerDesignSystems } from './routes/designSystems';
 import { registerLinkPage } from './routes/linkPage';
 import { registerPptxSlides } from './routes/pptxSlides';
@@ -36,13 +37,13 @@ import { afterTokens, claudeCliReady } from './routes/shared';
 const ACTORS: Actor[] = ['human', 'jquery', 'claude', 'external', 'undo'];
 /** The editor window a save came from (`x-dc-client`), passed on with its file event. */
 const clientOf = (h: string | undefined): string | undefined => (h && /^[\w-]{1,40}$/.test(h) ? h : undefined);
-/** DC_THEME: the editor's default look, a mode name (light, dark, claude, ds, system), inline JSON, or a .json file */
+/** `editor.theme`: the editor's default look, a mode name (light, dark, claude, ds, system), inline JSON, or a .json file */
 const DC_THEME: unknown = await (async () => {
-  const v = process.env.DC_THEME?.trim();
-  if (!v) return null;
-  if (!v.endsWith('.json')) return v;
+  const v = CONFIG.editor.theme;
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string' || !v.trim().endsWith('.json')) return typeof v === 'string' ? v.trim() : v;
   try {
-    return JSON.parse(await readFile(v, 'utf8'));
+    return JSON.parse(await readFile(v.trim(), 'utf8'));
   } catch (e) {
     logWarn('theme.unreadable', { file: v, error: (e as Error).message });
     return null;
@@ -52,7 +53,7 @@ const DC_THEME: unknown = await (async () => {
 /** Every route the editor and a host use; `startServer` (serve.ts) puts it on a port. */
 export const app = new Hono();
 
-// DC_FRAME_ANCESTORS: refuse framers the host did not name; unset, the header is left off
+// `server.frameAncestors`: refuse framers the host did not name; unset, the header is left off
 if (FRAME_ANCESTORS) {
   app.use('*', async (c, next) => {
     c.header('Content-Security-Policy', `frame-ancestors ${FRAME_ANCESTORS}`);
