@@ -1,6 +1,6 @@
 # 套件架构：门户、控制台与可替换的后端契约
 
-状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。第 1 期（API 契约类型层）与第 2 期（门户/编辑器入口拆分 + kind 懒加载）已实施，其余为方案、未实施。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
+状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。第 1 期（API 契约类型层）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）与第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量）已实施；第 3 期（kind 预览）与第 5 期（可替换后端）仍为方案、未实施。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
 
 ## 0. 术语：先把“控制台”和“kind”分开
 
@@ -193,11 +193,11 @@ export type ApiError = { status: number; code?: string; message: string };
 
 沿用 protocol 2，只做**纯增量**：
 
-| 消息 | 现在 | 目标（第 4 期，可选） |
+| 消息 | 现在 | 第 4 期（已实施，纯增量） |
 |---|---|---|
 | 宿主 → 编辑器 `hello` | `{protocol, capabilities}` | 不变 |
-| 编辑器 → 宿主 `ready` | `{version, protocol, project, search, language, capabilities}` | 追加 `surface: 'portal' \| 'console' \| 'preview'` 与可选 `kind` |
-| 宿主 → 编辑器 `open` | `{project?, search?}` | 追加可选 `surface` / `kind`；旧宿主不发就按整应用处理 |
+| 编辑器 → 宿主 `ready` | `{version, protocol, project, search, language, capabilities}` | 追加 `surface: 'portal' \| 'console' \| 'preview'` 与可选 `kind`；无项目为 `portal`，有项目为 `console` 并在 kind 确定后带上它；`preview` 预留、本版不发 |
+| 宿主 → 编辑器 `open` | `{project?, search?}` | 追加可选 `surface`；完整地址优先，其次项目，没有项目回门户；本版展示不了的面不动作，旧宿主不发就按整应用处理 |
 | `set-theme` / `set-language` / `location` / `theme-changed` / `language-changed` | 已有 | 不变 |
 
 地址：`DC_BASE_PATH` 继续是一个前缀；产品面在应用内用路径区分（`/`、`/p/:name`、`/preview/:kind`），不要求宿主给每个产品面各一个前缀。身份继续由宿主代理层负责（TB 的 capability 前缀方案不变）。
@@ -232,10 +232,11 @@ export type ApiError = { status: number; code?: string; message: string };
 - **验证**：新增 `e2e suite_arch`：每种 kind 用预览参数打开、渲染、关键操作可用；`embed` 冒烟；typecheck/test。
 - **风险/回退**：预览的“能不能写”边界；用参数控制、默认只读，回退到当前 `?p=` 路径即可。
 
-### 第 4 期：宿主契约扩展产品面（可选，纯增量）
+### 第 4 期：宿主契约扩展产品面（已实施，纯增量）
 
-- **改什么**：`ready` 追加 `surface` / `kind`；`open` 接受可选 `surface`；`host.ts` 分发；`docs/*/embedding.md` 与 protocol 兼容策略更新。`PROTOCOL` 不变（可忽略新增）。
-- **验证**：`e2e embed` 的 mock 宿主断言 `surface`；旧宿主（不发 `hello`）行为不变。
+- **改什么**：`ready` 追加 `surface` / 可选 `kind`；`open` 接受可选 `surface`；`host.ts` 分发；`docs/*/embedding.md`、[embedding-platform.md](./embedding-platform.md) §2.6 与协议兼容策略更新。`PROTOCOL` 不变（可忽略新增）。
+- **现行做法**：`Surface` 与 `isSurface` 在 core 的 `embed.ts`；`Portal` 发 `ready` 时带 `surface: 'portal'`，`Console` 等项目的 kind 确定（或打开失败）后再发，保证每次页面加载一条完整 `ready`。`open` 的 `surface` 只做校验与路由提示：完整 `search` > 合法 `project` > 无项目回门户；本版没有的 `preview` 与无项目的 `console` 不动作。
+- **验证**：`e2e embed` 的 mock 宿主断言 `ready.surface`（门户 / 控制台 / 回门户）与 `kind`，并断言展示不了的面不导航；旧宿主（不发 `hello`）行为不变。
 - **风险/回退**：宿主钉死旧消息；新增字段可忽略，回退只需去掉字段。
 
 ### 第 5 期：可替换后端（可选，等真有第二个实现再做）

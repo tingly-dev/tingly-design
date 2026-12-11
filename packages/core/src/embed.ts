@@ -10,6 +10,19 @@ export const HOST_CAPABILITIES = ['saveFile', 'openExternal', 'notify', 'selecti
 export type HostCapability = (typeof HOST_CAPABILITIES)[number];
 export type HostCapabilities = Partial<Record<HostCapability, boolean>>;
 
+/**
+ * The product surface this frame is showing (`.design/suite-architecture.md` §2.5): the portal (the
+ * home page), a console (one project in its editor), or a kind preview. `preview` is reserved for
+ * the preview route; this version never reports it, and a host that asks for it learns the surface
+ * it actually got from the next `ready`.
+ */
+export const SURFACES = ['portal', 'console', 'preview'] as const;
+export type Surface = (typeof SURFACES)[number];
+
+/** True for one of the surface names; anything else is treated as absent. */
+export const isSurface = (value: unknown): value is Surface =>
+  typeof value === 'string' && (SURFACES as readonly string[]).includes(value);
+
 /** A host's hello: the contract version it speaks and what it offers to do. */
 export interface HostHello {
   protocol: number;
@@ -40,7 +53,7 @@ export function parseHello(value: unknown): HostHello | null {
 
 /** A message a host may send this page, as this version understands it. */
 export type HostMessage =
-  | { type: 'tingly-design:open'; project?: string | null; search?: string }
+  | { type: 'tingly-design:open'; project?: string | null; search?: string; surface?: unknown }
   | { type: 'tingly-design:set-theme'; theme?: unknown }
   | { type: 'tingly-design:set-language'; language?: unknown }
   | { type: 'tingly-design:hello'; protocol?: unknown; capabilities?: unknown };

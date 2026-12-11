@@ -152,13 +152,13 @@
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
-| [suite-architecture.md](./suite-architecture.md) | 套件架构：把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、五期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 方案，设计先行，未实施 |
+| [suite-architecture.md](./suite-architecture.md) | 套件架构：把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、五期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期已实施；第 3 期（kind 预览）与第 5 期（可替换后端）仍为方案 |
 
 ## 宿主与 Tingly Box
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
-| [embedding-platform.md](./embedding-platform.md) | 编辑器作为可复用应用的宿主契约：现状与硬假设、HostAdapter 与能力探测、protocol 2 的 `hello`/`ready`、standalone 与 embedded、能力矩阵、分阶段实施与回退 | 第 1、2、6 步及 G7/G8/G12 已实施；第 3–5 步按需待做 |
+| [embedding-platform.md](./embedding-platform.md) | 编辑器作为可复用应用的宿主契约：现状与硬假设、HostAdapter 与能力探测、protocol 2 的 `hello`/`ready`、产品面字段（`surface` / `kind`）、standalone 与 embedded、能力矩阵、分阶段实施与回退 | 第 1、2、6 步及 G7/G8/G12 与产品面字段已实施；第 3–5 步按需待做 |
 | [config-env.md](./config-env.md) | 环境变量收敛：`DC_CONFIG` 放所有设置，环境只留启动契约和注入的密钥；盘点、移走/删除清单、文件格式、首启与旧 `ai.json` 迁移、e2e 与脚本改动 | 已实施（2026-12-10）；不兼容旧 `DC_*` 设置变量 |
 | [tingly-box-integration.md](./tingly-box-integration.md) | 将来在 Tingly Box 里接入编辑器 | 方案，未实施；TB 仓库未改 |
 | [release.md](./release.md) | 发版：tag 触发测试、打包，发 GitHub release 和 npm 包 `@tingly-dev/tingly-design` 和 `tingly-design`；同一份 bundle、许可证、npm 鉴权、GitHub Pages 主页（视频由 CI 渲染） | 已实施；还没发过第一个版本 |

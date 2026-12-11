@@ -1,6 +1,6 @@
 # 编辑器平台化：可复用与嵌入的宿主契约
 
-状态：**第 1、2、6 步及 G7/G8/G12 已实施**：宿主边界收进 `host.ts`，`PROTOCOL = 2`，`hello` 与 `ready.capabilities` 已落地，多段前缀（`/apps/design/<key>`）已进 `e2e/embed.py`；来源校验/可选 `frame-ancestors`、宿主要求清单、独立运行与嵌入的差异都已在文档写明。第 3–5 步（保存文件、外链、选择/运行状态/通知）按宿主真实需要再做。现行契约见 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md)。
+状态：**第 1、2、6 步及 G7/G8/G12 已实施**：宿主边界收进 `host.ts`，`PROTOCOL = 2`，`hello` 与 `ready.capabilities` 已落地，多段前缀（`/apps/design/<key>`）已进 `e2e/embed.py`；来源校验/可选 `frame-ancestors`、宿主要求清单、独立运行与嵌入的差异都已在文档写明。**产品面字段（`ready.surface` / `ready.kind` / `open.surface`）已按纯增量实施，见 §2.6。** 第 3–5 步（保存文件、外链、选择/运行状态/通知）按宿主真实需要再做。现行契约见 [docs/en/embedding.md](../docs/en/embedding.md) / [docs/zh/embedding.md](../docs/zh/embedding.md)。
 
 相关说明：[tingly-box-integration.md](./tingly-box-integration.md)（宿主侧怎么接，TB 仓库未改）、[theming.md](../docs/en/theming.md)（主题值）、[architecture.md](../docs/en/architecture.md)（服务器与沙箱）。
 
@@ -120,7 +120,7 @@ export function runStateToHost(state: RunState): void;
 | 方向 | 消息 | 字段 | 规则 |
 |---|---|---|---|
 | 宿主 → 编辑器 | `tingly-design:hello` | `{ protocol, capabilities }` | 加载后立即发；`protocol` 未知时编辑器仍工作，只按已知能力走；未知能力忽略 |
-| 编辑器 → 宿主 | `tingly-design:ready` | 现有字段 + `capabilities: HostCapability[]` | 告诉宿主编辑器这一版能发什么；`protocol` 是 2 |
+| 编辑器 → 宿主 | `tingly-design:ready` | 现有字段 + `capabilities: HostCapability[]` + `surface` + 可选 `kind` | 告诉宿主编辑器这一版能发什么、当前挂的是哪个产品面；`protocol` 是 2 |
 | 编辑器 → 宿主 | `tingly-design:save-file` | `{ id, name, type, data: Blob }` | 只在 `hello.saveFile` 时发；Blob 走结构化克隆 |
 | 宿主 → 编辑器 | `tingly-design:save-file-result` | `{ id, ok }` | `ok:false` 时编辑器回退 `<a download>`；不回也可，视为宿主接管 |
 | 编辑器 → 宿主 | `tingly-design:open-external` | `{ url }` | 只在 `hello.openExternal` 时发；编辑器已校验 scheme |
@@ -175,6 +175,17 @@ export function runStateToHost(state: RunState): void;
 - **宿主 DOM**：编辑器不读 `parent.document`；`open-external` / `save-file` 只发消息，不代替宿主操作。
 - **文件容量**：`save-file` 用结构化克隆传 Blob；大视频（MP4）可能几十 MB，宿主应直接写盘或流式处理。编辑器保留 `ok:false` 回退，不无限缓存：待回执的 Blob 最多保留 60 秒。
 - **不暴露密钥**：模型 key 只在服务器进程；iframe URL、`ready`、`hello` 都不带 token。
+
+### 2.6 产品面（surface）
+
+门户 / 控制台 / kind 预览的划分见 [suite-architecture.md](./suite-architecture.md) §2.5。宿主契约只多两个可忽略的字段，`PROTOCOL` 仍是 2：
+
+| 方向 | 消息 | 字段 | 规则 |
+|---|---|---|---|
+| 编辑器 → 宿主 | `tingly-design:ready` | 现有字段 + `surface: 'portal' \| 'console' \| 'preview'` + 可选 `kind` | `surface` 是当前挂的产品面：没有项目为 `portal`，有项目为 `console`；`kind` 是六种项目类型之一，项目文件认不出类型时省略。`preview` 预留给尚未实现的预览路由，本版不会上报。控制台等项目的 kind 确定（或打开失败）后才发 `ready`，所以每次页面加载仍只有一条，且信息完整。 |
+| 宿主 → 编辑器 | `tingly-design:open` | `{ project?, search?, surface? }` | 完整 `search` 优先；其次合法 `project` 打开它的控制台；没有项目时回门户。本版展示不了的面（没有项目的 `console`、还没有路由的 `preview`）不动作，宿主从下一条 `ready` 得知实际 `surface`；未知 `surface` 值按缺省处理。 |
+
+兼容：旧宿主不发 `surface` 时行为不变；旧编辑器只按 `type` 分发，忽略新字段。名字表与判断在 core 的 `embed.ts`（`SURFACES` / `isSurface`），只做纯校验。
 
 ## 3. 能力矩阵
 

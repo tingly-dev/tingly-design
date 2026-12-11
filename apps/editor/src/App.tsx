@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import type { ProjectKind } from '@dc/core';
-import { api } from './api';
+import { api, type Health } from './api';
 import { canvasOf, openProject, toast, useStore } from './store';
 import { fitAll, focusBoard } from './components/canvas/view';
 import { installShortcuts } from './shortcuts';
@@ -64,22 +64,24 @@ function useLoadedComponent(load: (() => Promise<{ default: ComponentType }>) | 
   return Comp;
 }
 
-/** The health probe every surface makes: theme and language defaults, capabilities to the host. */
-function useServerHealth(presenter: boolean): void {
+/** The health probe every surface makes: theme and language defaults, and the health a ready reports. */
+function useServerHealth(): { settled: boolean; health: Health | null } {
+  const [result, setResult] = useState<{ settled: boolean; health: Health | null }>({ settled: false, health: null });
   useEffect(() => {
     api.health().then(
       (health) => {
         useStore.setState({ health });
         serverDefault(health.theme);
         serverLanguage(health.lang);
-        if (!presenter) announceReady(health);
+        setResult({ settled: true, health });
       },
       () => {
         toast(t('errors.serverUnreachable'), 'error');
-        if (!presenter) announceReady(null);
+        setResult({ settled: true, health: null });
       },
     );
-  }, [presenter]);
+  }, []);
+  return result;
 }
 
 /** The portal (no `?p=`) or a project's console; both share the conversation slot and the search dialog. */
@@ -99,7 +101,10 @@ function Surface() {
 
 /** The portal: the home page. It reads the server's capabilities, never a project's editor state. */
 function Portal() {
-  useServerHealth(false);
+  const { settled, health } = useServerHealth();
+  useEffect(() => {
+    if (settled) announceReady(health, 'portal');
+  }, [settled, health]);
   return (
     <>
       <Launcher />
@@ -118,7 +123,14 @@ function Console({ project }: { project: string }) {
   const loader = loaded ? (presenter ? PRESENTER_LOADER : KIND_LOADERS[kind ?? 'design']) : null;
   const KindApp = useLoadedComponent(loader);
 
-  useServerHealth(presenter);
+  const { settled, health } = useServerHealth();
+
+  // one ready per page load, once the server answered and the project's kind is known (or opening
+  // failed): the host learns the console surface and, when there is one, the kind
+  useEffect(() => {
+    if (presenter || !settled || (!loaded && !failed)) return;
+    announceReady(health, 'console', loaded ? kind ?? undefined : undefined);
+  }, [presenter, settled, health, loaded, kind, failed]);
 
   useEffect(() => {
     setFailed(null);
