@@ -117,7 +117,10 @@
         "apps/editor/src/shortcutHelp.ts",
         "apps/editor/src/shortcuts.ts",
         "apps/editor/src/styles/topbar.css",
-        "apps/editor/src/styles/shell.css"
+        "apps/editor/src/styles/shell.css",
+        "apps/editor/src/App.tsx",
+        "apps/editor/src/preview.ts",
+        "apps/editor/src/host.ts"
       ],
       "suites": [
         "dialogs",
@@ -125,7 +128,8 @@
         "launcher",
         "export_menu",
         "i18n",
-        "menus"
+        "menus",
+        "preview"
       ],
       "baseline": true
     },
