@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type TrashedProject } from '@dc/core';
 import { api } from '../../api';
-import { toast } from '../../store';
+import { toast } from '../../toasts';
 import { Dialog } from '../Dialog';
 import { askConfirm } from '../ConfirmDialog';
 import { KIND, KindIcon } from './kinds';

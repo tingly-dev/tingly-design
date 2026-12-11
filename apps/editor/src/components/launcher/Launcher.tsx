@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { IconFileImport, IconPlus, IconSearch } from '@tabler/icons-react';
 import { type ProjectCard, type ProjectKind, type TrashedProject } from '@dc/core';
 import { api } from '../../api';
-import { toast } from '../../store';
+import { toast } from '../../toasts';
 import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '../icons';
 import { chooseProjectArchive, importProjectFile, isProjectImportFile } from '../../projectArchive';
 import { Menu, MenuDivider, MenuItem } from '../Menu';

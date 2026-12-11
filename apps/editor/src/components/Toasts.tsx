@@ -1,14 +1,15 @@
-import { useStore } from '../store';
+import { dismissToast, useToastStore } from '../toasts';
 import { ConfirmHost } from './ConfirmDialog';
 import { ShortcutsHost } from './Shortcuts';
 import { VersionHistoryHost } from './VersionHistory';
 
 /**
  * The toast list and the dialogs it can open (confirm, keyboard shortcuts, version history).
- * Every surface — the portal and each kind's shell — draws the same one.
+ * Every surface — the portal and each kind's shell — draws the same one. The queue itself is
+ * `toasts.ts`, outside the editor store.
  */
 export function Toasts() {
-  const toasts = useStore((s) => s.toasts);
+  const toasts = useToastStore((s) => s.toasts);
   return (
     <>
       <ConfirmHost />
@@ -23,7 +24,7 @@ export function Toasts() {
                 className="toast-act"
                 onClick={() => {
                   t.action!.run();
-                  useStore.setState((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) }));
+                  dismissToast(t.id);
                 }}
               >
                 {t.action.label}

@@ -1,7 +1,7 @@
 import { download } from './local';
 import { api } from './api';
 import { t } from './i18n';
-import { toast } from './store';
+import { toast } from './toasts';
 import { checkDataFile, applyNewOptions } from './newProject';
 import { freeName, slugOf } from './projectName';
 import { showPptxResult } from './components/ProjectImportResult';
