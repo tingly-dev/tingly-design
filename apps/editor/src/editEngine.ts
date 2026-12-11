@@ -33,6 +33,7 @@ import {
   type HumanOp,
 } from '@dc/core';
 import { api } from './api';
+import { previewReadOnly } from './preview';
 import { t } from './i18n';
 import { canvasOf, deckOf, display, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type State } from './store';
 
@@ -77,6 +78,16 @@ export function enqueueResult(
   opts: EditOptions,
 ): boolean {
   if (optimistic === basis) return false;
+  // a preview shows the change and keeps it here; nothing is queued and nothing is saved
+  if (previewReadOnly()) {
+    set((s) => ({
+      previewEdits: { ...s.previewEdits, [file]: optimistic },
+      ...(opts.undoable !== false
+        ? { undo: capUndo([...s.undo, { file, before: basis, after: optimistic, ...(opts.group ? { group: opts.group } : {}) }]), redo: [] }
+        : {}),
+    }));
+    return true;
+  }
   const item: Pending = { id: ++pendingId, basis, optimistic, apply, actor: opts.actor, summary: opts.summary, prompt: opts.prompt };
   patchEntry(file, (e) => ({ ...e, pending: [...e.pending, item] }));
   if (opts.undoable !== false) set((s) => ({ undo: capUndo([...s.undo, { file, before: basis, after: optimistic, ...(opts.batch ? { batch: opts.batch } : {}), ...(opts.group ? { group: opts.group } : {}) }]), redo: [] }));
@@ -438,6 +449,8 @@ export async function waitForSaves(ms = 5000): Promise<boolean> {
 
 /** True when the file is gone (or was never saved); false when it stayed because someone saved it in between. */
 export async function deleteFile(file: string): Promise<boolean> {
+  // a preview never deletes from the project; the kind's index change still shows here (see enqueueResult)
+  if (previewReadOnly()) return false;
   const project = get().project;
   if (!project) return false;
   await savedUpTo(file);

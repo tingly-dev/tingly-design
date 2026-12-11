@@ -143,7 +143,7 @@
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
-| [suite-architecture.md](./suite-architecture.md) | 套件架构：把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、五期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 方案，设计先行，未实施 |
+| [suite-architecture.md](./suite-architecture.md) | 套件架构：把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、五期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1–2 期已实施；第 3 期第一版（kind 预览，只读）已实施；其余为方案 |
 
 ## 宿主与 Tingly Box
 

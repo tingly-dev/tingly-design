@@ -89,6 +89,8 @@ export interface State extends AgentState, ReviewState, UiState, SlidesState, Mo
   loaded: boolean;
   files: Record<string, FileEntry>;
   drafts: Record<string, string>;
+  /** a preview window's changes: shown and undone like any edit, never saved (see preview.ts) */
+  previewEdits: Record<string, string>;
   journal: JournalEntry[];
   /** the side pane open in the right column (inspector, data sources, code, comments), or none; see panes.ts */
   pane: PaneId | null;
@@ -132,6 +134,7 @@ export const useStore = create<State>(() => ({
   loaded: false,
   files: {},
   drafts: {},
+  previewEdits: {},
   journal: [],
   pane: null,
   chatOpen: false,
@@ -170,6 +173,9 @@ const set = useStore.setState;
 export function display(s: State, file: string): string | undefined {
   const d = s.drafts[file];
   if (d !== undefined) return d;
+  // a preview's change is the work on screen, though the file on disk never heard of it
+  const p = s.previewEdits[file];
+  if (p !== undefined) return p;
   const e = s.files[file];
   if (!e) return undefined;
   return e.pending.length ? e.pending[e.pending.length - 1].optimistic : e.server?.content;

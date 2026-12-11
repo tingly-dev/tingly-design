@@ -21,6 +21,17 @@ export default {
     failed: '这个项目打不开：{{error}}',
     home: '全部项目',
   },
+  preview: {
+    badge: '预览',
+    readOnly: '只读预览：改动不会保存',
+    open: '编辑',
+    finding: '正在找 {{kind}} 项目…',
+    none: '还没有可以预览的 {{kind}} 项目。',
+    noKind: '请在地址里写明要预览的类型：?kind=design、slides、design-system、dashboard、docs 或 motion。',
+    unknownKind: '没有叫“{{kind}}”的项目类型。请用 design、slides、design-system、dashboard、docs 或 motion。',
+    notAProject: '不是一个项目',
+    mismatch: '这个预览要的是{{wanted}}；这个项目是{{actual}}。',
+  },
   delegate: {
     done: 'Claude Code 完成：{{text}}',
     failed: 'Claude Code 没能完成：{{text}}',

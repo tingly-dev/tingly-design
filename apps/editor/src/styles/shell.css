@@ -389,3 +389,11 @@
   border: 1px solid var(--line-2);
   box-shadow: var(--float-shadow);
 }
+
+
+/* a preview's notice (no project of the kind, or a project of another kind): its two ways out sit side by side */
+.project-loading .preview-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}

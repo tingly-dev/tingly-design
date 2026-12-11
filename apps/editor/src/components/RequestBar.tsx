@@ -7,6 +7,7 @@ import { toast, useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { stopRun } from '../claude';
 import { keepAttachments, useAttachments } from '../attachments';
+import { previewReadOnly } from '../preview';
 import { AttachButton, AttachTray } from './Attachments';
 import { FollowUp } from './FollowUp';
 import { RunFeed, useAutoGrow } from './RunFeed';
@@ -80,6 +81,9 @@ export function RequestBar({
   useAutoGrow(box, text, regrow);
 
   const busy = !!busyRun;
+  // a kind preview never runs a request: it would write the project through the server
+  const readOnly = previewReadOnly();
+  const off = disabled || readOnly;
   const canInterject = busy && busyRun?.kind === 'delegate' && !!onInterject && interjectable !== false;
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
@@ -95,11 +99,11 @@ export function RequestBar({
   // the Enter hint is quiet: it appears only while the box has the keyboard, and only on the floating bar; the narrow
   // conversation column omits it so focusing or leaving the box never changes the card's height under the pointer
   const [focused, setFocused] = useState(false);
-  const showEnterHint = !inPane && focused && !canInterject && !blocked && !text.includes('\n');
+  const showEnterHint = !inPane && focused && !canInterject && !blocked && !off && !text.includes('\n');
   const submit = async () => {
     const req = text.trim();
     const project = useStore.getState().project;
-    if (!req || !project || disabled || keeping) return;
+    if (!req || !project || off || keeping) return;
     // a message into the running Claude Code turn: the run keeps going, the message shows up at once
     if (busy) {
       // attachments are kept for a fresh request: a mid-run message carries the words only
@@ -151,7 +155,7 @@ export function RequestBar({
 
   const bar = (
     <div
-      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}${disabled ? ' bar-disabled' : ''}`}
+      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}${off ? ' bar-disabled' : ''}`}
       role="region"
       aria-label={label}
       onDragOver={attach.handlers.onDragOver}
@@ -173,8 +177,9 @@ export function RequestBar({
             ref={box}
             rows={1}
             value={text}
-            placeholder={placeholder}
+            placeholder={readOnly ? t('app.preview.readOnly') : placeholder}
             aria-label={t('prompt.bar.request')}
+            readOnly={readOnly}
             onChange={(e) => setText(e.target.value)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
@@ -201,11 +206,11 @@ export function RequestBar({
           )}
           {(!busy || canInterject) && (
             <button
-              className={`send${canInterject ? ' interject' : ''}${text.trim() && !disabled && !keeping ? ' ready' : ''}`}
+              className={`send${canInterject ? ' interject' : ''}${text.trim() && !off && !keeping ? ' ready' : ''}`}
               aria-label={canInterject ? t('prompt.interject.send') : t('common.send')}
               title={canInterject ? t('prompt.interject.send') : t('common.send')}
               onClick={() => void submit()}
-              disabled={disabled || keeping || !text.trim()}
+              disabled={off || keeping || !text.trim()}
             >
               <Send />
             </button>

@@ -584,3 +584,28 @@ input.dashtitle {
   margin-left: 7px;
 }
 
+
+
+/* a kind preview's marker (?kind=<k>&preview=1) and the way to the same project in the real editor */
+.topbar .previewchip {
+  margin-left: 2px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+}
+
+
+.topbar .previewchip:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+
+.topbar .previewopen {
+  color: var(--accent);
+  text-decoration: none;
+}

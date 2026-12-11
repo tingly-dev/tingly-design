@@ -6,18 +6,40 @@ import type {
   TrashedProject, Turn, VersionDetail, VersionList, VersionMeta, VersionRestore,
 } from '@dc/core';
 import type { ExportReport } from '@dc/export/timing';
-import { at, SERVER } from './base';
-import { currentLanguage } from './i18n';
+import { at, BASE, SERVER } from './base';
+import { currentLanguage, t } from './i18n';
+import { previewReadOnly } from './preview';
 
 /** This window, as the server stamps the files it saves: the other windows show where it worked (`.design/live-pointers.md`). */
 export const CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
 /** fetch, telling the server the language on screen (it answers errors and writes starter copy in it) and which window asks. */
 function call(url: string, init: RequestInit = {}): Promise<Response> {
+  // a kind preview reads its project and nothing else: the work's own outputs and checks pass, any write does not (.design/suite-architecture.md §2.3)
+  if (previewBlocks(url, init)) return Promise.reject(Object.assign(new Error(t('app.preview.readOnly')), { status: 403, code: 'preview-readonly' }));
   const headers = new Headers(init.headers);
   headers.set('x-dc-lang', currentLanguage());
   headers.set('x-dc-client', CLIENT_ID);
   return fetch(url, { ...init, headers });
+}
+
+/** Requests a read-only preview still makes: drawing the work out, and checks that answer without writing. */
+const PREVIEW_ALLOWED = [
+  /^api\/pdf$/,
+  /^api\/projects\/[^/]+\/render$/,
+  /^api\/projects\/[^/]+\/export-report$/,
+  /^api\/projects\/[^/]+\/design-systems\/check$/,
+  /^api\/projects\/[^/]+\/link-check$/,
+  /^api\/ai-config\/claude-command$/,
+  /^api\/ai-config\/test-claude$/,
+];
+
+function previewBlocks(url: string, init: RequestInit): boolean {
+  if (!previewReadOnly()) return false;
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD') return false;
+  const path = url.split('?')[0].slice(BASE.length);
+  return !PREVIEW_ALLOWED.some((re) => re.test(path));
 }
 
 export type {

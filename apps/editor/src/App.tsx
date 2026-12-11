@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import type { ProjectKind } from '@dc/core';
+import type { ProjectCard, ProjectKind } from '@dc/core';
 import { api } from './api';
 import { canvasOf, openProject, toast, useStore } from './store';
 import { fitAll, focusBoard } from './components/canvas/view';
@@ -12,6 +12,7 @@ import { serverDefault } from './theme';
 import { SearchHost } from './components/Search';
 import { announceReady } from './host';
 import { serverLanguage, t } from './i18n';
+import { editorUrl, previewRoute, type PreviewRoute } from './preview';
 
 /** Another kind's editor, with the toasts every kind shows. */
 const withToasts = (App: ComponentType) =>
@@ -93,7 +94,12 @@ export function App() {
 }
 
 function Surface() {
-  const project = new URLSearchParams(location.search).get('p');
+  const params = new URLSearchParams(location.search);
+  const project = params.get('p');
+  const preview = previewRoute();
+  // a second window opened for a two-screen presentation is the speaker's console, even when it
+  // copied a preview address; everything else with preview=1 is a kind preview
+  if (preview.active && params.get('presenter') !== '1') return <Preview route={preview} />;
   return project ? <Console project={project} /> : <Portal />;
 }
 
@@ -108,14 +114,99 @@ function Portal() {
   );
 }
 
+const kindName = (kind: ProjectKind): string => t(`launcher.kind.${kind}.name`);
+
+/**
+ * A kind preview: one kind's editor without the portal, at `?kind=<kind>&preview=1`. The address
+ * may name a project (`&p=<name>`); without one the newest project of that kind is opened.
+ * Nothing is created, and the window is read-only (`.design/suite-architecture.md` §2.3).
+ */
+function Preview({ route }: { route: PreviewRoute }) {
+  const [target, setTarget] = useState<string | null>(route.project);
+  const [finding, setFinding] = useState(!route.project);
+  const [none, setNone] = useState(false);
+
+  useEffect(() => {
+    if (route.project || !route.kind) return;
+    let alive = true;
+    api.projects().then(
+      (list) => {
+        if (!alive) return;
+        const pick = newestOf(list, route.kind!);
+        setFinding(false);
+        if (!pick) return setNone(true);
+        // the address keeps naming it, so a reload opens the same project and "Edit" knows what to open
+        const q = new URLSearchParams(location.search);
+        q.set('p', pick.name);
+        history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
+        setTarget(pick.name);
+      },
+      () => {
+        if (!alive) return;
+        setFinding(false);
+        setNone(true);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [route.kind, route.project]);
+
+  if (!route.kind) {
+    return (
+      <PreviewNotice
+        text={route.requested ? t('app.preview.unknownKind', { kind: route.requested }) : t('app.preview.noKind')}
+      />
+    );
+  }
+  if (none) return <PreviewNotice text={t('app.preview.none', { kind: kindName(route.kind) })} />;
+  if (!target) return <Loading kind={route.kind} finding={finding} />;
+  return <Console project={target} expectedKind={route.kind} />;
+}
+
+/** The project of `kind` that changed last: a preview with no project named opens something current. */
+function newestOf(list: ProjectCard[], kind: ProjectKind): ProjectCard | undefined {
+  return list
+    .filter((p) => p.kind === kind)
+    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.name.localeCompare(b.name))[0];
+}
+
+/** The preview's own screen while it finds a project or before any of that kind exists. */
+function PreviewNotice({ text }: { text: string }) {
+  return (
+    <div className="project-loading" data-preview-notice="">
+      <div role="alert">
+        <p>{text}</p>
+        <a className="btn outline" href="?">
+          {t('app.open.home')}
+        </a>
+      </div>
+      <Toasts />
+    </div>
+  );
+}
+
+function Loading({ kind, finding }: { kind: ProjectKind; finding: boolean }) {
+  return (
+    <div className="project-loading" aria-busy="true" data-preview-loading="">
+      <div className="slow">
+        <p>{finding ? t('app.preview.finding', { kind: kindName(kind) }) : t('app.open.loading', { name: kindName(kind) })}</p>
+      </div>
+      <Toasts />
+    </div>
+  );
+}
+
 /** One project in the editor: the shared shell around whichever kind it holds. */
-function Console({ project }: { project: string }) {
+function Console({ project, expectedKind }: { project: string; expectedKind?: ProjectKind }) {
   // a second window opened for a two-screen presentation: it is the speaker's console
   const presenter = new URLSearchParams(location.search).get('presenter') === '1';
   const loaded = useStore((s) => s.loaded);
   const kind = useStore((s) => s.kind);
   const [failed, setFailed] = useState<string | null>(null);
-  const loader = loaded ? (presenter ? PRESENTER_LOADER : KIND_LOADERS[kind ?? 'design']) : null;
+  // a preview declares its kind up front: a project of another kind is refused rather than drawn as its own
+  const mismatch = !!expectedKind && loaded && kind !== expectedKind;
+  const loader = loaded && !mismatch ? (presenter ? PRESENTER_LOADER : KIND_LOADERS[kind ?? 'design']) : null;
   const KindApp = useLoadedComponent(loader);
 
   useServerHealth(presenter);
@@ -124,13 +215,15 @@ function Console({ project }: { project: string }) {
     setFailed(null);
     // files first; the canvas opens its launch page and fits its boards once it is mounted (below)
     openProject(project).catch((e) => (useStore.getState().loaded ? toast((e as Error).message, 'error') : setFailed((e as Error).message)));
-    // the presenter console handles its own keys and must not answer the editor's shortcuts
-    return presenter ? undefined : installShortcuts();
-  }, [project, presenter]);
+  }, [project]);
+
+  // the presenter console handles its own keys and must not answer the editor's shortcuts; nor may an
+  // editor that is not the kind the preview asked for
+  useEffect(() => (presenter || mismatch ? undefined : installShortcuts()), [presenter, mismatch]);
 
   // the canvas editor is loaded: restore the page the launch state asked for and fit the boards
   useEffect(() => {
-    if (!KindApp || kind !== 'design') return;
+    if (!KindApp || kind !== 'design' || mismatch) return;
     const frame = requestAnimationFrame(() => {
       if (useStore.getState().kind !== 'design') return;
       const c = canvasOf(useStore.getState());
@@ -139,7 +232,31 @@ function Console({ project }: { project: string }) {
       else fitAll();
     });
     return () => cancelAnimationFrame(frame);
-  }, [KindApp, kind]);
+  }, [KindApp, kind, mismatch]);
+
+  // a preview naming a kind this project does not hold says so, and the way out
+  if (mismatch)
+    return (
+      <div className="project-loading" data-preview-mismatch="">
+        <div role="alert">
+          <p>
+            {t('app.preview.mismatch', {
+              wanted: kindName(expectedKind!),
+              actual: kind ? kindName(kind) : t('app.preview.notAProject'),
+            })}
+          </p>
+          <div className="preview-actions">
+            <a className="btn outline" href={editorUrl(project)}>
+              {t('app.preview.open')}
+            </a>
+            <a className="btn ghost" href="?">
+              {t('app.open.home')}
+            </a>
+          </div>
+        </div>
+        <Toasts />
+      </div>
+    );
 
   // until the files say what kind of project this is, draw no editor: the canvas one would flash
   // in front of every other kind, and anything clicked in it is gone once the real one mounts

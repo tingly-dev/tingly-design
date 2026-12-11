@@ -12,6 +12,7 @@ import { PaneToggles } from './panes';
 import { ProjectMenu } from './ProjectMenu';
 import { SyncStatus } from './SyncStatus';
 import { BarButton } from './BarButton';
+import { editorUrl, previewReadOnly } from '../preview';
 
 export { BarButton };
 
@@ -108,12 +109,25 @@ function MoreMenu() {
 export function TopBar({ title, children }: { title: ReactNode; children?: ReactNode }) {
   const { t } = useTranslation();
   const kind = useStore((s) => s.kind);
+  const project = useStore((s) => s.project);
+  // a kind preview says so where every kind already shows what this window is, and offers the real editor
+  const preview = previewReadOnly();
   return (
     <header className="topbar dashbar" role="banner" aria-label={t('common.topbar.label')}>
       <ProjectMenu />
+      {preview && (
+        <span className="tb previewchip" data-preview="" title={t('app.preview.readOnly')}>
+          {t('app.preview.badge')}
+        </span>
+      )}
       {title}
       <div className="grow" />
       {children}
+      {preview && project && (
+        <a className="tb previewopen" href={editorUrl(project)} title={t('app.preview.readOnly')} data-preview-open="">
+          {t('app.preview.open')}
+        </a>
+      )}
       {kind && <BarButton icon={<SearchIcon />} label={t('common.search')} title={t('search.title')} onClick={openSearch} data-search="" />}
       {kind && <PaneToggles kind={kind} />}
       <SyncStatus />

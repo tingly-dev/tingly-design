@@ -934,5 +934,25 @@
     "motion": [
       "cross_kind_pages"
     ]
+  },
+  "kind 预览": {
+    "design": [
+      "preview"
+    ],
+    "slides": [
+      "preview"
+    ],
+    "design-system": [
+      "preview"
+    ],
+    "dashboard": [
+      "preview"
+    ],
+    "docs": [
+      "preview"
+    ],
+    "motion": [
+      "preview"
+    ]
   }
 }
