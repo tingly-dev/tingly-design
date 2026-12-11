@@ -60,10 +60,11 @@ packages/core       格式解析、DOM 副本、最小补丁回写、人工操�
 packages/export     在浏览器里导出、不装东西：DOM 画成图、帧编成 MP4 或 WebM 和 GIF、混音、内联网页字体、原生对象的 PowerPoint、由 Markdown 生成的 Word（.docx），以及各浏览器能写什么（.design/export.md）
 packages/i18n       界面文字的英文和中文（locales/<语言>/<区域>.ts）、语言匹配、服务端和导入器用的翻译函数（.design/i18n.md）
 packages/sandbox    画板运行时（模板 → React、选中、就地改字）、看板运行时（dash API + d3）和 jQuery 执行器，esbuild 打成 IIFE
+packages/ui         Tingly Box 自己的 MUI 主题，以及从它的 `@tingly/ui` 与 Projects transcript 按需复制的原语（`@dc/ui`）；用 `packages/ui/scripts/sync-tingly-box.mjs` 刷新（这些文件是 MPL-2.0，见 .design/design-ui.md）
 apps/server         Hono：文件读写与版本、SSE、journal、文件监听、委托 claude CLI（一个项目一份对话）、用本机的 Chrome 和 ffmpeg 精确渲染动效、一键 PDF、git 提交、项目 .zip 导入导出、图像生成、看板的数据连接器；`tingly-design` 命令（cli.ts、commands.ts）和同一份命令作为 MCP 工具（mcp.ts）
 apps/editor         React + Vite + zustand 的编辑器：各类型共用的部件在 components/ 根下；每种类型的编辑器和它的状态在 components/<kind>/（canvas、slides、ds、dash、docs、motion）
 projects/           示例项目：tingly-box-console-canvas（画布）、tingly-design-intro-slides（幻灯片）、tingly-design-system（设计系统）、tingly-box-usage-dashboard（看板）、tingly-design-guide-doc（文档，含一个“架构”页签）、tingly-design-wechat-doc（含所有要素的文档，用来核对微信公众号导出）、tingly-design-motion（动效）；tingly-design-ui-canvas 是编辑器自己的设计画布
-scripts/            dash-query.mjs：只读地查看板的 SQLite 数据库（给 Claude Code 用）；bundle.mjs：宿主随自己发布的文件夹（docs/zh/embedding.md）；sync-tingly-box-theme.mjs：把 Tingly Box 的调色板拷进编辑器（docs/zh/theming.md）
+scripts/            dash-query.mjs：只读地查看板的 SQLite 数据库（给 Claude Code 用）；bundle.mjs：宿主随自己发布的文件夹（docs/zh/embedding.md）；sync-tingly-box-theme.mjs：把 Tingly Box 的 UI 层拷进 packages/ui（@dc/ui，.design/design-ui.md）
 .claude/skills/     给 Claude Code 看的格式说明：dc-canvas、slides、design-system、dashboard、docs、motion（委托时会让它先读）；issue-resolve 是维护者的 issue 跟进
 artifact/           原版五种类型（Design、Slides、Dashboard、Docs、Design System）的参考材料，私有
 docs/               使用指南与工作原理：docs/en/ 英文，docs/zh/ 中文；docs/images/ 是截图

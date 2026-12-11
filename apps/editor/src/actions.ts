@@ -4,6 +4,7 @@ import {
   elementSource,
   getStyle,
   isShape,
+  isRepeated,
   newBoardSource,
   nextBoardPosition,
   rootElement,
@@ -22,7 +23,7 @@ import {
 import { canvasOf, display, parsed, slideIds, toast, useStore } from './store';
 import { deleteBoard, deleteFile, edit, editCanvas, editElement, newUndoGroup } from './editEngine';
 import { offerUndo, putFiles } from './undoRemove';
-import { focusBoard } from './components/canvas/view';
+import { focusBoard, onPage } from './components/canvas/view';
 import { getClip, setClip } from './clipboard';
 import { copyPage, pastePage } from './pageClipboard';
 import { insertHtml } from './insert';
@@ -299,25 +300,29 @@ export function orderSelection(to: 'first' | 'last'): void {
   if (locked()) return;
   if (sel?.kind === 'el') return void elementOp((tid) => ({ kind: 'order', tid, to }));
   if (sel?.kind === 'note') {
-    // canvas items paint in key order: re-insert the key at the start or end
-    editCanvas((c) => {
-      const n = c.notes[sel.id];
-      if (!n) return;
-      const rest = Object.entries(c.notes).filter(([k]) => k !== sel.id);
-      c.notes = Object.fromEntries(to === 'last' ? [...rest, [sel.id, n]] : [[sel.id, n], ...rest]);
-    }, `note ${sel.id} moved to the ${to === 'last' ? 'front' : 'back'}`);
+    moveCanvasRowTo({ kind: 'note', id: sel.id }, to === 'last' ? 'last' : 'first');
   } else if (sel?.kind === 'board' && s.kind === 'motion') {
     return;
   } else if (sel?.kind === 'board' && s.kind === 'slides') {
     const slide = slideIdOf(sel.file);
     if (slide) moveSlide(slide, to === 'first' ? (slideIds(s)[0] ?? null) : null);
   } else if (sel?.kind === 'board') {
-    editCanvas((c) => {
-      c.order = c.order.filter((f) => f !== sel.file);
-      if (to === 'last') c.order.push(sel.file);
-      else c.order.unshift(sel.file);
-    }, `artboard ${sel.file} reordered`);
+    moveCanvasRowTo({ kind: 'board', file: sel.file }, to === 'last' ? 'last' : 'first');
   }
+}
+
+/**
+ * Move the selected element one step earlier or later among its source siblings (Alt+↑ / Alt+↓).
+ * The tree's drop rules refuse repeated rows; a keyboard move does the same. One element for now:
+ * stepping a whole set would need an order-preserving batch, which the tree's drag already offers.
+ */
+export function moveSelectionStep(dir: -1 | 1): boolean {
+  const s = get();
+  if (s.selected.length > 1 || s.selection?.kind !== 'el') return false;
+  if (locked()) return false;
+  const src = display(s, s.selection.file);
+  if (!src || isRepeated(parsed(src), s.selection.tid)) return false;
+  return elementOp((tid) => ({ kind: 'move', tid, dir }));
 }
 
 export const WRAP_STYLES = {
@@ -487,7 +492,7 @@ export function updateNote(id: string, patch: Partial<NoteEntry> | ((n: NoteEntr
   }, `${id} ${what}`);
 }
 
-export function updateBoard(file: string, patch: Partial<BoardEntry>, what = 'changed'): void {
+export function updateBoard(file: string, patch: Partial<BoardEntry>, what = 'changed', group?: number): void {
   editCanvas((c) => {
     const b = c.boards[file];
     if (!b) return;
@@ -495,7 +500,7 @@ export function updateBoard(file: string, patch: Partial<BoardEntry>, what = 'ch
       if (v === undefined || v === null || v === '' || v === false) delete (b as Record<string, unknown>)[k];
       else (b as Record<string, unknown>)[k] = v;
     }
-  }, `artboard ${file} ${what}`);
+  }, `artboard ${file} ${what}`, true, group);
 }
 
 /**
@@ -506,11 +511,13 @@ export function resizeBoard(file: string, w: number, h: number, scale: boolean):
   const b = canvasOf(get()).boards[file];
   const src = display(get(), file);
   if (!b || (b.w === w && b.h === h)) return;
+  // the page and its frame are one change: one Undo takes both back (`scaleBoard` does the same)
+  const group = scale && src !== undefined ? newUndoGroup() : undefined;
   if (scale && src !== undefined) {
     const from = rootSize(src) ?? [b.w, b.h];
-    edit(file, (cur) => adaptSize(cur, from, [w, h]), { actor: 'human', summary: `artboard ${file} content scaled to ${w}×${h}`, undoable: true });
+    edit(file, (cur) => adaptSize(cur, from, [w, h]), { actor: 'human', summary: `artboard ${file} content scaled to ${w}×${h}`, undoable: true, ...(group ? { group } : {}) });
   }
-  updateBoard(file, { w, h }, 'resized');
+  updateBoard(file, { w, h }, 'resized', group);
 }
 
 // ---------------------------------------------------------------- content scaling
@@ -631,6 +638,105 @@ export function renamePage(id: string, name: string): void {
     if (p && name.trim()) p.name = name.trim().slice(0, 80);
   }, `page ${id} renamed`);
 }
+
+/** Move a page before another (`null` = the end). One edit, so one undo; the open page and its selection stay the same. */
+export function movePage(id: string, before: string | null): boolean {
+  const pages = canvasOf(get()).pages;
+  if (pages.length < 2 || id === before) return false;
+  const at = pages.findIndex((p) => p.id === id);
+  if (at < 0) return false;
+  const rest = pages.filter((p) => p.id !== id);
+  const to = before ? rest.findIndex((p) => p.id === before) : rest.length;
+  if (to < 0) return false;
+  const next = [...rest];
+  next.splice(to, 0, pages[at]);
+  if (next.every((p, i) => p.id === pages[i].id)) return false;
+  editCanvas((c) => {
+    const i = c.pages.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    const [page] = c.pages.splice(i, 1);
+    const j = before ? c.pages.findIndex((p) => p.id === before) : c.pages.length;
+    c.pages.splice(j < 0 ? c.pages.length : j, 0, page);
+  }, `page ${id} moved`);
+  return true;
+}
+
+/** Move a page one place earlier (-1) or later (1). */
+export function shiftPage(id: string, dir: -1 | 1): boolean {
+  const ids = canvasOf(get()).pages.map((p) => p.id);
+  const i = ids.indexOf(id);
+  if (i < 0 || i + dir < 0 || i + dir >= ids.length) return false;
+  return movePage(id, dir < 0 ? ids[i - 1] : (ids[i + 2] ?? null));
+}
+
+/** A row at the top of a canvas page's layer tree: a note/shape/title, or an artboard. */
+export type CanvasRow = { kind: 'note'; id: string } | { kind: 'board'; file: string };
+
+/** The rows of one kind on a page, in the order the layer tree lists and the canvas paints them. */
+function canvasRowIds(c: ReturnType<typeof canvasOf>, page: string, kind: CanvasRow['kind']): string[] {
+  if (kind === 'note') return Object.entries(c.notes).filter(([, n]) => typeof n.x === 'number' && onPage(c, n.page, page)).map(([id]) => id);
+  return c.order.filter((f) => c.boards[f] && onPage(c, c.boards[f].page, page));
+}
+
+const rowId = (row: CanvasRow) => (row.kind === 'note' ? row.id : row.file);
+
+/**
+ * Move canvas rows of one kind (notes/shapes/titles, or artboards) before another row of the
+ * same kind (`null` = the end of the kind on this page). Notes and artboards paint in two
+ * separate orders, so a move between them cannot be represented and is refused.
+ * All the rows move in one edit, so one undo, and the selection is by id/file so it follows.
+ */
+export function reorderCanvasRows(rows: CanvasRow[], before: CanvasRow | null, group?: number): boolean {
+  if (!rows.length) return false;
+  const kind = rows[0].kind;
+  if (rows.some((r) => r.kind !== kind) || (before && before.kind !== kind)) return false;
+  const set = new Set(rows.map(rowId));
+  if (set.size !== rows.length || (before && set.has(rowId(before)))) return false;
+  const s = get();
+  const page = s.page;
+  const ids = canvasRowIds(canvasOf(s), page, kind);
+  const moved = ids.filter((id) => set.has(id));
+  if (!moved.length) return false;
+  const rest = ids.filter((id) => !set.has(id));
+  const at = before ? rest.indexOf(rowId(before)) : rest.length;
+  if (at < 0) return false;
+  const next = [...rest.slice(0, at), ...moved, ...rest.slice(at)];
+  if (next.every((id, i) => id === ids[i])) return false;
+  const all = new Set(ids);
+  editCanvas((c) => {
+    if (kind === 'note') {
+      // a note's paint order is its key order in the object; only this page's slots change
+      let k = 0;
+      const out: typeof c.notes = {};
+      for (const [id, n] of Object.entries(c.notes)) out[all.has(id) ? next[k++] : id] = n;
+      c.notes = out;
+    } else {
+      // an artboard's paint order is its place in canvas.order; fill this page's slots in the new order
+      let k = 0;
+      c.order = c.order.map((f) => (all.has(f) ? next[k++] : f));
+    }
+  }, `canvas rows moved`, true, group);
+  return true;
+}
+
+/** Move one canvas row one place earlier (-1) or later (1) within its kind. */
+export function shiftCanvasRow(row: CanvasRow, dir: -1 | 1): boolean {
+  const ids = canvasRowIds(canvasOf(get()), get().page, row.kind);
+  const i = ids.indexOf(rowId(row));
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= ids.length) return false;
+  const make = (id: string): CanvasRow => (row.kind === 'note' ? { kind: 'note', id } : { kind: 'board', file: id });
+  return reorderCanvasRows([row], dir < 0 ? make(ids[j]) : (ids[j + 1] ? make(ids[j + 1]) : null));
+}
+
+/** Move one canvas row to the front or back of its kind on this page. */
+export function moveCanvasRowTo(row: CanvasRow, to: 'first' | 'last'): boolean {
+  if (to === 'last') return reorderCanvasRows([row], null);
+  const first = canvasRowIds(canvasOf(get()), get().page, row.kind).find((id) => id !== rowId(row));
+  if (!first) return false;
+  return reorderCanvasRows([row], row.kind === 'note' ? { kind: 'note', id: first } : { kind: 'board', file: first });
+}
+
 
 /**
  * Delete a page and everything on it: its artboards (and their files), its notes, shapes and titles.

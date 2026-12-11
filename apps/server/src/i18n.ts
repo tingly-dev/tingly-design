@@ -1,8 +1,9 @@
 import type { Context } from 'hono';
 import { DEFAULT_LANGUAGE, matchLanguage, modelLanguageName, pickLanguage, translator, type Language, type TFunction } from '@dc/i18n';
+import { CONFIG } from './config';
 
-/** DC_LANG: the editor's language when neither the link nor the person chose one (a host passes its own). */
-export const DC_LANG: Language | null = matchLanguage(process.env.DC_LANG);
+/** `editor.lang`: the editor's language when neither the link nor the person chose one (a host passes its own). */
+export const DC_LANG: Language | null = matchLanguage(CONFIG.editor.lang);
 
 /**
  * The language a request is answered in: the editor sends the one it is showing (`x-dc-lang`),

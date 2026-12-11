@@ -1,4 +1,6 @@
+import { Box } from '@mui/material';
 import { SideResizer } from '../SideResizer';
+import { SidebarHeader } from '../../ui/sidebar';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DASH_INDEX, datasetIdOf } from '@dc/core';
@@ -43,33 +45,36 @@ export function CodePanel() {
   return (
     <aside className="dashside code" aria-label={t('dash.code.label')}>
       <SideResizer id="dashside" edge="start" name={t('dash.code.label')} />
-      <div className="row">
-        <select className="input" value={path} aria-label={t('dash.code.file')} onChange={(e) => setPath(e.target.value)}>
-          {list.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        <button className="btn primary" disabled={!dirty} onClick={save}>
-          {t('common.save')}
-        </button>
-      </div>
-      {dirty && <p className="hint">{t('dash.code.unsaved')}</p>}
-      <textarea
-        className="code dashcode"
-        spellCheck={false}
-        value={draft}
-        aria-label={t('dash.code.edit', { path })}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-            e.preventDefault();
-            save();
-          }
-        }}
-      />
+      <SidebarHeader title={t('dash.code.label')} />
+      <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, px: 1.5, pt: 1, pb: 1.5 }}>
+        <div className="row">
+          <select className="input" value={path} aria-label={t('dash.code.file')} onChange={(e) => setPath(e.target.value)}>
+            {list.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+          <button className="btn primary" disabled={!dirty} onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
+        {dirty && <p className="hint">{t('dash.code.unsaved')}</p>}
+        <textarea
+          className="code dashcode"
+          spellCheck={false}
+          value={draft}
+          aria-label={t('dash.code.edit', { path })}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+              e.preventDefault();
+              save();
+            }
+          }}
+        />
+      </Box>
     </aside>
   );
 }

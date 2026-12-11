@@ -17,7 +17,7 @@
 3. **没有"从一句话生成整个 deck"的路径：没有方向选择、没有大纲步骤、没有追问。**
 4. **可用的素材太少：没有图片来源、图标 30 个、装好的设计系统不会被读到。**
 
-模型能力只在快速 AI（Haiku，一次只改一页）上是真实限制，那条路本来就不该承担"从零设计一个 deck"。
+从零设计一个 deck 本来就不该靠一次单页改写。
 
 ## 3. 证据
 
@@ -55,11 +55,11 @@ writeback            #F7F7F4         0
 
 - `apps/server/src/store.ts` `createProject` 新建 deck 时写一张 `#fbfbf8` 底、Noto Sans SC、纵向 flex 的封面（`packages/core/src/deck.ts` `DEFAULT_SECTION_STYLE`）。
 - 编辑器里新加一页走 `newSlideSource(id, { like })`，复制邻页 section 的 `background / color / font-family / padding / display / flex-direction / gap`，内容永远是 `h2` + `p`。所以一个 deck 一旦有了第一张，后面每页的底色和骨架都一样，"两种背景色调 + 一张声明页"这种节奏不会自然出现。
-- skill 里写了"新 deck 的封面是空白起点，不要照抄"，但快速 AI 的 system prompt（`packages/core/src/prompt.ts` `FAST_EDIT_SYSTEM`）写的是 **"Keep the person's look: colours, typefaces, sizes and spacing stay unless the request asks otherwise"**，它分不出"人选的样子"和"起始模板的样子"，于是把起始样式当成用户的选择保留下来。
+- skill 里写了"新 deck 的封面是空白起点，不要照抄"，但当时单页改写的 system prompt 写的是 **"Keep the person's look: colours, typefaces, sizes and spacing stay unless the request asks otherwise"**，它分不出"人选的样子"和"起始模板的样子"，于是把起始样式当成用户的选择保留下来。
 
 ### 3.3 没有生成整个 deck 的路径
 
-- 快速 AI（默认 `claude-haiku-5-5`，`max_tokens: 4096`）一次只看一页、只输出 jQuery 语句，`FAST_EDIT_SLIDES` 只有格式子集，没有一句设计指导。它适合"把这页改好看点"，不适合"做一个 deck"。
+- 当时的单页改写（默认 `claude-haiku-5-5`，`max_tokens: 4096`）一次只看一页、只输出 jQuery 语句，提示里只有格式子集，没有一句设计指导。它适合"把这页改好看点"，不适合"做一个 deck"。
 - Claude Code 委托（`delegate.ts`）拿到的是请求原文 + 当前页 + 最近改动，不知道这是一个空的新 deck，也不会先选方向、先写大纲、先问问题。
 - 原版在"创建"流程里有明确步骤：先设计系统 → 再决定大纲、长度、受众、要重复的版式、字体和配色 → 说一行假设 → 再三页一批地写。我们没有这一层。
 
@@ -121,7 +121,7 @@ writeback            #F7F7F4         0
 ## 5. 建议的顺序
 
 1. **补指导（最便宜，影响最大）。** 用我们自己的话重写 slides skill 的设计部分：选方向、配色和背景节奏、字体搭配、版式库（封面、章节页、声明页、大数字、KPI、引言、满版图、对比、流程/时间线、表格、图表、结尾），"相邻两页不用同一种版式"，多个风格不同的例子；并让 skill 和 `SLIDES_SYSTEM` 读装好的设计系统（`ds/*/tokens.json`、README）。
-2. **识别新 deck。** 委托时如果 deck 只有起始封面，告诉 Claude 这是新 deck：先选方向和大纲、说明假设、重写封面；快速 AI 的"保持现有样子"对起始样式不生效，"做一个 deck"直接交给 Claude Code。
+2. **识别新 deck。** 委托时如果 deck 只有起始封面，告诉 Claude 这是新 deck：先选方向和大纲、说明假设、重写封面；"做一个 deck"直接交给 Claude Code。
 3. **实验确认。** 同一组 5 个薄 brief，现状 vs 补指导后各生成一次，截图对比版式种类数、背景色调数、相邻重复率；结果补进本文。
 4. **多样化示例项目。** `tingly-design-intro-slides` 之外再放一两个风格完全不同的 deck。
 5. **设计系统加版式和方向（§4.4）**，新页菜单用版式，内置几套起始风格。
@@ -131,7 +131,7 @@ writeback            #F7F7F4         0
 
 ## 6. 结果（2026-10-27，#145 修复后）
 
-研究写就之后、本次修复之前，main 上已经落地了第 1 步的大部分（#169 把原版指导改写进 skill 与 `reference/`，#328 让 Claude 读项目设置）。本次修复补齐其余：相邻页版式变化写进 skill 与 `SLIDES_SYSTEM`、skill 的唯一示例从卡片排换成深底大数字页、起始封面被明确为"空白起点"（`isStarterCover` 字节级识别，fast AI 的 outline 标注新 deck）、给新 deck 装入设计系统/内置风格时起始封面按 `dsGlance` 上色、示例 deck `tingly-intro` 重排为 8 页 8 种版式。设计与决定见 `.design/slides-variety.md`。
+研究写就之后、本次修复之前，main 上已经落地了第 1 步的大部分（#169 把原版指导改写进 skill 与 `reference/`，#328 让 Claude 读项目设置）。本次修复补齐其余：相邻页版式变化写进 skill 与 `SLIDES_SYSTEM`、skill 的唯一示例从卡片排换成深底大数字页、起始封面被明确为"空白起点"（`isStarterCover` 字节级识别，outline 标注新 deck）、给新 deck 装入设计系统/内置风格时起始封面按 `dsGlance` 上色、示例 deck `tingly-intro` 重排为 8 页 8 种版式。设计与决定见 `.design/slides-variety.md`。
 
 **薄 brief 实验**（研究 §5 第 3 步）：两个 brief 各自通过真实委托路径生成（server 起的 Claude Code 读同一份 skill + `SLIDES_SYSTEM`，`DC_DELEGATE_MODEL=cc[1m]`）：
 

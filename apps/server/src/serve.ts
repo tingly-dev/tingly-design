@@ -11,10 +11,11 @@ import chokidar from 'chokidar';
 import { DS_TOKENS, type Actor } from '@dc/core';
 import { app } from './app';
 import { afterTokens } from './routes/shared';
+import { CONFIG, CONFIG_WARNINGS, ensureConfigFile } from './config';
 import { activeDelegates, stopDelegates } from './delegate';
 import { lineDiffSummary, publish, record } from './hub';
-import { BASE_PATH, BUNDLED, PROJECTS_DIR, PROTOCOL, VERSION } from './layout';
-import { logError } from './log';
+import { BASE_PATH, BUNDLED, CONFIG_FILE, PROJECTS_DIR, PROTOCOL, VERSION } from './layout';
+import { logError, logInfo, logWarn } from './log';
 import { announce, retire, serving } from './running';
 import { assetRel, inNestedProject, isProjectName, isTracked, linkedProjects, onLinksChange, ownWrites, versionOf } from './store';
 import { noteProjectWrite } from './versions';
@@ -36,6 +37,10 @@ export interface RunningServer {
 }
 
 export async function startServer(o: ServerOptions): Promise<RunningServer> {
+  // first start: write the default config, or rewrite a flat ai.json as the new shape; a read-only folder still serves
+  const ensured = ensureConfigFile();
+  for (const w of new Set([...CONFIG_WARNINGS, ...ensured.warnings])) logWarn('config.warning', { message: w });
+  if (ensured.written) logInfo('config.written', { file: CONFIG_FILE });
   // a first start leaves the projects folder empty, but it must exist for `.server.json` and the launcher's list
   await mkdir(PROJECTS_DIR, { recursive: true });
   // a first start leaves the projects folder empty: the server never seeds example projects
@@ -112,7 +117,7 @@ export function stopOnSignal(server: RunningServer): void {
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
   // a host holds our stdin open and closes it by exiting, however it exits
-  if (process.env.DC_EXIT_WITH_STDIN === '1') process.stdin.on('end', stop).on('error', stop).resume();
+  if (CONFIG.server.exitWithStdin) process.stdin.on('end', stop).on('error', stop).resume();
 }
 
 /**

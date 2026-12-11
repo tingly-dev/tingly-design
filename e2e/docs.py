@@ -294,7 +294,7 @@ async def main():
         await rc.locator('.rc-view svg').click()
         await expect(rc.locator('pre')).to_be_visible()
         check('a click on the diagram brings the source back', 'flowchart' in await rc.locator('pre').inner_text())
-        await body.locator('p', has_text='Both share one connection').click(click_count=3)
+        await body.locator('p', has_text="Claude Code's connection is set").click(click_count=3)
         await expect(body.locator('.richcode.rc-active')).to_have_count(0)
         await pg.keyboard.press('End')
         await pg.keyboard.press('Enter')

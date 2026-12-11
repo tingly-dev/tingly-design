@@ -16,7 +16,7 @@ So this is tidying, not a rewrite. The work below is about duplication that has 
 
 ### 2.1 Two request bars that are mostly one
 
-`PromptBar.tsx` (242 lines: canvas, slides, motion) and `AskClaude.tsx` (141 lines: design system, dashboard, docs) share 82 non-trivial lines: the same text box, auto-grow, attachments, dock hooks, history list, send/stop, run feed. The difference is that `PromptBar` also offers Fast AI and a target chip. Every fix to the bar (the dock, the folded card, attachments) has to be made twice, and the AgentBar board's open question ("should Fast AI work on a doc passage?") is harder to try because the second bar has no slot for it.
+`PromptBar.tsx` (242 lines: canvas, slides, motion) and `AskClaude.tsx` (141 lines: design system, dashboard, docs) share 82 non-trivial lines: the same text box, auto-grow, attachments, dock hooks, history list, send/stop, run feed. The difference was that `PromptBar` also carried a target chip and the extra options a canvas, deck or motion request has. Every fix to the bar (the dock, the folded card, attachments) has to be made twice.
 
 ### 2.2 Seven dialogs, seven hand-rolled modals
 
@@ -59,7 +59,7 @@ Order is by value over risk. Steps 1–4 are behaviour-preserving or small visib
 
 1. **`Dialog` primitive** (2.2). New `components/Dialog.tsx`; the seven dialogs move onto it. Visible change: focus lands in the dialog, Tab stays in it, Esc works the same everywhere. Tested by the `launcher`, `ai_settings`, `git`, `export`, `import_board` e2e suites. Screenshots of each dialog, light/dark, en/zh.
 2. **Shared hooks and helpers** (2.3). `useElementSize`, `download`, `localPref` in one module; no visible change, no screenshots.
-3. **One request bar** (2.1). `AskClaude` becomes `PromptBar` with Fast AI and the target chip as optional slots; the six kinds keep exactly what they show today. Tested by `fast`, `fast_slides`, `fast_motion`, `delegate`, `dock`, `run_feed`, `attach` in every kind. Screenshots of the bar in all six kinds.
+3. **One request bar** (2.1). `AskClaude` becomes `PromptBar` with the target chip as an optional slot; the six kinds keep exactly what they show today. Tested by `delegate`, `dock`, `run_feed`, `attach` in every kind. Screenshots of the bar in all six kinds.
 4. **Top bar tidy** (2.4). `TopBar` takes the panel toggle; motion gets `ProjectTitle`; design system uses the ⇄ `FileMenu`. Redraws the Shell, Motion and DesignSystem boards. Screenshots of six top bars.
 5. **Folders** (2.6). `components/shared/` (or `shell/`) for cross-kind pieces, `components/canvas/` for canvas-only ones, per-kind state next to its components. Pure `git mv` + import paths; `CLAUDE.md` layout and `.design/project-kinds.md` registration list updated.
 6. **Split the big files** (2.5), one PR each: Launcher (page / card+preview / dialogs), MotionApp (top bar / stage / timeline), SlidesApp (strip / stage / present), `store.ts` into slices. No visible change.
@@ -70,5 +70,5 @@ Recommendation: start with **1 (Dialog)**. It is small, it is the only finding t
 ## 4. Open questions
 
 - Folder names for step 5: `components/shared/` + `components/canvas/`, or keep shared pieces at `components/` root and only move the canvas into its own folder (smaller diff)?
-- Should step 3 also give the doc, dashboard and design system a Fast AI slot (AgentBar board's open question), or stay a pure merge first?
+- Should step 3 also give the doc, dashboard and design system a target chip, or stay a pure merge first?
 - `styles.css` split: plain CSS files per area (no tooling change), or CSS modules (scoped names, bigger change)? Plain files are proposed.

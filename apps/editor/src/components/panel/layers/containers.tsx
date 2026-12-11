@@ -5,11 +5,12 @@ import { HIDE_ATTR, LOCK_ATTR, layerTree, type Layer } from '@dc/core';
 import { canvasOf, display, parsed, selKey, toast, useCanvas, useStore } from '../../../store';
 import { editElement, newUndoGroup } from '../../../editEngine';
 import { focusBoard, onPage } from '../../canvas/view';
-import { updateBoard, updateNote } from '../../../actions';
+import { reorderCanvasRows, updateBoard, updateNote, type CanvasRow } from '../../../actions';
 import { allFlagged, keyOf, selectionOf, setFlags, soloPlan } from '../../../layerFlags';
 import { setSelection } from '../../../selection';
 import { moveRowsToBoard } from '../../../canvasMove';
 import { Close, Eye, EyeOff, Lock, Unlock } from '../../icons';
+import { EmptyState } from '../../../ui/sidebar';
 import { firstLine, itemIcon, itemName, roleName } from './names';
 import { LayerRow, Marks, TreeActions } from './rows';
 import { useTreeSelection, type TreeCtx } from './treeState';
@@ -45,6 +46,18 @@ const dragCtx: DragCtx = {
   editElement: (file, ops, actor, group) => editElement(file, ops, actor, group),
   newUndoGroup: () => newUndoGroup(),
   moveRows: (from, tids, to, target, where, group) => moveRowsToBoard(from, tids, to, target, where, group),
+  moveCanvasRows: (keys, beforeKey, group) => {
+    const rows: CanvasRow[] = [];
+    for (const k of keys) {
+      const s = selectionOf(k);
+      if (s?.kind === 'note') rows.push({ kind: 'note', id: s.id });
+      else if (s?.kind === 'board') rows.push({ kind: 'board', file: s.file });
+    }
+    if (!rows.length) return;
+    const b = beforeKey ? selectionOf(beforeKey) : null;
+    const before: CanvasRow | null = b?.kind === 'note' ? { kind: 'note', id: b.id } : b?.kind === 'board' ? { kind: 'board', file: b.file } : null;
+    reorderCanvasRows(rows, before, group);
+  },
 };
 
 /** Which rows are open, expanded down to the selection and scrolled into view when it changes. */
@@ -241,7 +254,7 @@ export function CanvasLayers() {
       {boards.map((f) => (
         <BoardRow key={f} file={f} title={canvas.boards[f].title || f} open={open} toggle={toggle} solo={() => setFlags(soloPlan(siblings, f), 'hide')} />
       ))}
-      {!notes.length && !boards.length && <div className="empty">{t('panel.layers.empty')}</div>}
+      {!notes.length && !boards.length && <EmptyState className="layers-empty" description={t('panel.layers.empty')} sx={{ p: 3 }} />}
     </LayersBox>
   );
 }

@@ -88,7 +88,7 @@ jobs:
       - name: Take the screenshots
         env:
           DC_RECORD: '1'
-        run: python3 e2e/run.py baseline
+        run: script/check/e2e baseline
 
       - name: Push them to the e2e-baselines branch
         env:

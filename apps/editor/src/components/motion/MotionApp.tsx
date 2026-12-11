@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { MOTION_FILE, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
 import { api } from '../../api';
 import { editMotion, motionImport, motionLocator, setSpeed } from './motion';
+import { watchMotion } from './selfCheck';
 import { notesOf } from '../slides/slides';
 import { FileMenu } from '../FileMenu';
 import { VideoExportDialog, type ScenePick } from './VideoExportDialog';
@@ -60,6 +61,8 @@ function useSettled<T>(v: T, ms: number): T {
  * playhead, stopped at that time and editable like a slide.
  */
 export function MotionApp() {
+  // while Claude Code works, an open piece writes .runs.json for it
+  useEffect(() => watchMotion(), []);
   const connected = useStore((s) => s.connected);
   const saving = useStore(isSaving);
   const journalOpen = useStore((s) => s.journalOpen);

@@ -48,7 +48,7 @@ export default {
     group: 'Group / ungroup',
     clipboard: 'Copy, cut, paste',
     delete: 'Delete',
-    order: 'Send to back / bring to front',
+    order: 'Send to back / bring to front (Alt+↑ ↓: one step)',
     moveToBoard: 'Move the selected element to another artboard',
     parent: 'Select parent / child',
     deselect: 'Deselect, leave the tool',
@@ -88,8 +88,6 @@ export default {
     chatNarrow: 'Make the window wider, or close the right panel, to keep the conversation beside the work.',
     inspector: 'Properties panel',
     inspectorHint: 'Properties panel (⌘\\)',
-    files: 'Files',
-    filesHint: 'Files of the project folder',
   },
   item: {
     cannotUndo: 'This cannot be undone.',
@@ -101,6 +99,7 @@ export default {
     moveDown: 'Move down',
     moveEarlier: 'Move earlier',
     moveLater: 'Move later',
+    moveToEnd: 'Move to the end',
   },
   topbar: {
     rename: 'Double-click to rename',

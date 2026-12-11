@@ -50,6 +50,44 @@ def read_project(path, encoding='utf-8'):
     return open(os.path.join(PROJECTS, path), encoding=encoding).read()
 
 
+def write_config(path, *, ai=None, editor=None, server=None, log=None, tools=None, versions=None):
+    """Write the server's config file (`DC_CONFIG`, .design/config-env.md) for a suite's own server."""
+    cfg = {'version': 1, 'ai': ai or {}}
+    for name, section in (('editor', editor), ('server', server), ('log', log), ('tools', tools), ('versions', versions)):
+        if section:
+            cfg[name] = section
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(cfg, f, indent=2)
+    return path
+
+
+def write_config_from_env(path, env):
+    """The suite runner's environment knobs (Chrome, theme, language, log, links, version retention) as a config."""
+    tools = {}
+    if env.get('DC_CHROME'):
+        tools['chrome'] = env['DC_CHROME']
+    if env.get('DC_CHROME_SANDBOX') == '0':
+        tools['chromeSandbox'] = False
+    editor = {}
+    if env.get('DC_THEME'):
+        editor['theme'] = env['DC_THEME']
+    if env.get('DC_LANG'):
+        editor['lang'] = env['DC_LANG']
+    log = {}
+    if env.get('DC_LOG_LEVEL'):
+        log['level'] = env['DC_LOG_LEVEL']
+    if env.get('DC_LOG_FORMAT'):
+        log['format'] = env['DC_LOG_FORMAT']
+    server = {'links': False} if env.get('DC_LINKS') == '0' else None
+    versions = {}
+    for name, key in (('everyMs', 'DC_VERSIONS_EVERY_MS'), ('debounceMs', 'DC_VERSIONS_DEBOUNCE_MS'), ('keep', 'DC_VERSIONS_KEEP'), ('days', 'DC_VERSIONS_DAYS')):
+        if env.get(key):
+            versions[name] = int(env[key])
+    return write_config(path, ai={}, editor=editor or None, server=server, log=log or None, tools=tools or None, versions=versions or None)
+
+
+
 async def capture(pg, path, shots=None, shots_name=None):
     """A suite's screenshot: always to its `out/`, and to DC_SHOTS under `shots_name` when set."""
     await pg.screenshot(path=path)

@@ -19,6 +19,6 @@ export default {
   source: {
     host: '宿主传入',
     url: '链接传入',
-    server: 'DC_THEME',
+    server: '来自配置',
   },
 } satisfies Locale<typeof en>;

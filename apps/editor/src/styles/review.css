@@ -1,23 +1,5 @@
-/* Review: the remarks tray in the right column (the pins are drawn in the page by the sandbox runtime). */
-
-.panel.review .rvhead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 10px 8px 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.panel.review .rvhead h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.panel.review .rvhead .hint {
-  flex: 1;
-}
+/* Review: the remarks tray in the right column (the pins are drawn in the page by the sandbox runtime).
+ * The header and the empty state are the shared MUI sidebar primitives (ui/sidebar.tsx). */
 
 .rvlist {
   flex: 1;
@@ -127,25 +109,6 @@
   color: var(--ink);
   field-sizing: content;
   min-height: 2.9em;
-}
-
-.rvempty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 8px 4px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.rvempty p {
-  margin: 0;
-}
-
-.rvempty b {
-  color: var(--ink);
 }
 
 .rvfoot {

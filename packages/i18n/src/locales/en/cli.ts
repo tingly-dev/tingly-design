@@ -24,6 +24,8 @@ Usage: tingly-design [command] [options]
                                    add copies them into the folder's .claude/skills/ (default: here)
   mcp                              these commands as an MCP server on stdio, for an agent to start
                                    (the running editor also serves them at <address>/mcp)
+  assemble <post folder>           mix narration and captions into a finished video:
+                                   --check validates, --print-plan prints the resolved times
 
 A project is its folder: give a path (none: the folder you are in, for export, prompt and history), or add -n for a name. With the editor already open on the
 projects folder, open and new go through it: no second server, and the launcher shows the change at once.
@@ -49,6 +51,9 @@ Options:
   --snapshots           check: also draw every board, slide, tab, view or cover, report what fails,
                         and keep the pictures (in renders/check/, or --out) to look at
   --out <folder>        export: where files go (default: the project's renders/; a zip goes to the current folder)
+  --post <folder>       export motion: write a post folder (video, timing.json, starter post.json)
+  --check               assemble: validate the cues and files, do not render
+  --print-plan          assemble: print the resolved cue times and gains, do not render
   --files-only          export --as zip: leave out the change log and the design systems it installed
   --speed, --fps, --quality low|medium|high, --width, --height   export: video settings
   --since <id or time>  history: after an entry id (from --json), a time, or how long ago (30m, 2h, 1d)
@@ -177,9 +182,9 @@ Options:
     title: 'Tingly Design {{version}} on this machine',
     projects: 'Projects folder: {{dir}}',
     chrome: 'Chrome or Edge: {{path}}',
-    noChrome: 'No Chrome or Edge: install one, or set DC_CHROME. Exporting pictures, PDF and video needs it.',
+    noChrome: 'No Chrome or Edge: install one, or set tools.chrome in the configuration file (DC_CONFIG). Exporting pictures, PDF and video needs it.',
     ffmpeg: 'ffmpeg: found',
-    noFfmpeg: 'No ffmpeg: install it, or set DC_FFMPEG. Exporting video needs it.',
+    noFfmpeg: 'No ffmpeg: install it, or set tools.ffmpeg in the configuration file (DC_CONFIG). Exporting video needs it.',
     claude: 'Claude Code (claude): found',
     noClaude: 'No Claude Code (claude) on PATH: handing work to Claude Code needs it.',
     running: 'The editor is running at {{url}} (process {{pid}}); open and new go through it.',
@@ -189,7 +194,7 @@ Options:
   exportAs: '--as {{as}} is not something a {{kind}} exports. Use {{formats}}.',
   needAs: 'Say what to export: tingly-design export {{project}} --as <format> (zip for any project; tingly-design --help lists each kind’s)',
   opening: 'Opening the editor in Chrome…',
-  noChrome: 'This export is drawn by the editor in Chrome or Edge, and there is neither on this machine. Install one, or set DC_CHROME.',
+  noChrome: 'This export is drawn by the editor in Chrome or Edge, and there is neither on this machine. Install one, or set tools.chrome in the configuration file (DC_CONFIG).',
   noEditorBuild: 'This export is drawn by the editor’s page, which is not built here. Run pnpm build, or open the editor (pnpm dev) and export again.',
   noEditorPage: 'The editor did not open in Chrome ({{detail}}).',
   noPick: 'there is nothing called {{what}} in this project',
@@ -227,4 +232,48 @@ Options:
   wrote: 'Wrote {{file}}',
   serving: 'Tingly Design {{version}} on {{url}} (projects: {{dir}}). Press Ctrl+C to stop.',
   portBusy: 'Port {{port}} is in use; using {{free}} instead.',
+  postFolder: 'Post folder: {{dir}}',
+  postStarter: 'A starter post.json was written; add narration audio and fill each cue’s duration.',
+  postMp4: 'A post folder holds an MP4: use --as mp4 with --post.',
+  postOut: 'Give one of --post (a portable post folder) or --out (where the video goes), not both.',
+  postOneFormat: 'A post folder holds one format; give one name with --format.',
+  postError: 'error',
+  postWarning: 'warning',
+  postSummary: '{{errors}} errors, {{warnings}} warnings',
+  post: {
+    noPost: 'there is no post.json in this folder',
+    badFolder: 'the post folder could not be read',
+    badPost: 'post.json could not be read: {{detail}}',
+    badVideo: 'must be a relative path inside the post folder',
+    badTiming: 'timing.json could not be read',
+    badCues: 'must be a list',
+    badCue: 'is not an object with a text and a start',
+    badId: 'needs a non-empty id',
+    duplicateId: 'repeats the id "{{id}}"',
+    badStart: 'must be a number of seconds ≥ 0',
+    badAudio: 'must be a relative path inside the post folder',
+    missingAudio: 'was not found: {{path}}',
+    badOffset: 'must be a number of seconds ≥ 0',
+    badDuration: 'must be a positive number of seconds',
+    noDuration: 'needs a duration (give duration, or audio whose length can be read)',
+    noText: 'needs text',
+    overlap: 'starts at {{start}}s, before cues[{{prev}}] ends at {{end}}s ({{overlap}}s overlap)',
+    pastEnd: 'ends at {{end}}s; the video is {{duration}}s',
+    long: 'is {{lines}} lines / {{chars}} characters (max {{maxLines}} lines, {{maxChars}} per line)',
+    fast: 'reads at {{cps}} characters/s (max {{max}})',
+    short: 'lasts {{duration}}s (min {{min}}s)',
+    longDuration: 'lasts {{duration}}s (max {{max}}s); split it',
+    badOutput: 'must be a relative path inside the post folder',
+    badSidecar: 'takes srt and vtt',
+    badGain: 'must be a number of decibels',
+    badLoudness: 'must be a number of LUFS',
+    badCaption: 'is not a valid caption setting',
+    sceneDrift: 'is labelled scene "{{scene}}", but that scene starts at {{start}}s (cue at {{cue}}s)',
+    durationDrift: 'the video is {{video}}s; timing.json says {{timing}}s',
+    videoMissing: 'was not found: {{path}}',
+    noVideoStream: 'has no video stream: {{path}}',
+    noFfprobe: 'ffprobe was not found; set tools.ffmpeg or DC_FFPROBE',
+    noFfmpeg: 'ffmpeg was not found; set tools.ffmpeg or DC_FFMPEG',
+    ffmpeg: 'ffmpeg failed: {{detail}}',
+  },
 };

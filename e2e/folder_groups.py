@@ -146,7 +146,10 @@ async def main():
         check(f"a {c['kind']} project's request gets its reference folder, read-only", sent and others in [a[i + 1] for i, x in enumerate(a) if x == '--add-dir'] and f'Edit(/{others}/**)' in a[a.index('--disallowedTools') + 1].split(','), str(a[-8:]))
         call('PUT', f'/api/projects/{n}/references', {'paths': []})
     plain = run_claude(brand, 'tidy')
-    check('a project with no references gets no extra folders', plain and '--disallowedTools' not in plain[0]['args'])
+    plain_args = plain[0]['args'] if plain else []
+    plain_deny = plain_args[plain_args.index('--disallowedTools') + 1].split(',') if '--disallowedTools' in plain_args else []
+    # the product's own source is always closed to edits; only reference paths tell a plain request apart
+    check('a project with no references gets no reference folders', plain and not any(STUDIO in d or ds_path in d for d in plain_deny), str(plain_deny))
 
     st, _ = call('PUT', f'/api/projects/{console}/references', {'paths': []})
     gone = os.path.join(TMP, 'elsewhere')
@@ -156,7 +159,9 @@ async def main():
     st, r = call('GET', f'/api/projects/{console}/references')
     check('a reference whose folder is gone is kept and marked', r['references'][0]['state'] == 'missing', str(r))
     s = run_claude(console, 'again')
-    check('and left out of the request', s and '--disallowedTools' not in s[0]['args'] and gone not in s[0]['args'])
+    s_args = s[0]['args'] if s else []
+    s_deny = s_args[s_args.index('--disallowedTools') + 1].split(',') if '--disallowedTools' in s_args else []
+    check('and left out of the request', s and gone not in s_args and not any(gone in d for d in s_deny), str(s_deny))
     call('PUT', f'/api/projects/{console}/references', {'paths': [ds_path, STUDIO]})
 
     # --- the launcher and the project menu ------------------------------------------------------

@@ -5,6 +5,7 @@ import { editElement } from '../../../editEngine';
 import { useLinkedRecords } from '../../../linkedPages';
 import { LinkedPanel } from '../panes/LinkedPanel';
 import { TweakControl } from './OtherProps';
+import { SidebarSection } from '../../../ui/sidebar';
 
 /**
  * A selected embed of an imported artboard (see .design/import-from-project.md): where it came from and
@@ -33,8 +34,7 @@ export function BoardEmbedProps({ file, el }: { file: string; el: DcElement }) {
   return (
     <>
       <LinkedPanel path={src} show={{ file, el }} />
-      <div className="sec bembed">
-        <h3>{t('panel.embed.title')}</h3>
+      <SidebarSection dense className="sec bembed" title={t('panel.embed.title')}>
         {!linked && <span className="hint">{t('panel.embed.unknown')}</span>}
         {doc && timeSpec(doc.props) && <span className="hint">{t('panel.embed.moving')}</span>}
         {source === undefined && <span className="hint">{t('panel.embed.missing', { path: src })}</span>}
@@ -53,7 +53,7 @@ export function BoardEmbedProps({ file, el }: { file: string; el: DcElement }) {
           ) : (
             <span className="hint">{t('panel.embed.noTweaks')}</span>
           ))}
-      </div>
+      </SidebarSection>
     </>
   );
 }

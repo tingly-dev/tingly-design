@@ -42,7 +42,7 @@ npm i -g ./tingly-dev-tingly-design-0.1.0.tgz       ✓ bin/tingly-design
 tingly-design --version / --help                    ✓ 0.1.0，默认项目目录 ~/.tingly-design/projects
 tingly-design new slides my-deck                    ✓ 建在 ~/.tingly-design/projects/my-deck
 tingly-design list / check my-deck                  ✓ 示例 + my-deck；No problems
-tingly-design check                                 ✓ 列出 Chrome、ffmpeg、claude、fast AI 是否可用
+tingly-design check                                 ✓ 列出 Chrome、ffmpeg、claude 是否可用
 tingly-design serve --port 4792                     ✓ ready 行、/api/health、编辑器 200
 npm i -g ./tingly-dev-tingly-design-0.1.1.tgz       ✓ 升级后 --version 0.1.1，my-deck 和 ~/.tingly-design 里的文件都还在
 npx --package ./…-0.1.1.tgz tingly-design --version ✓ 0.1.1

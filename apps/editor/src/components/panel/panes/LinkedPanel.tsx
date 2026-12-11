@@ -5,6 +5,7 @@ import { Segmented } from '../../Segmented';
 import { display, useStore } from '../../../store';
 import { fmtDate } from '../../../format';
 import { originalUrl, showLinkedAs, unlinkLinkedPage, updateLinkedPage, useLinkedRecords, useLinks } from '../../../linkedPages';
+import { SidebarSubheading } from '../../../ui/sidebar';
 
 /**
  * What a selected linked page says about itself (.design/cross-kind-embedding.md): where it came from, whether
@@ -36,9 +37,9 @@ export function LinkedPanel({ path, compact = false, show }: { path: string; com
   return (
     <div className={compact ? 'linkedp compact' : 'sec linkedp'} data-state={state ?? 'unknown'}>
       {!compact && (
-        <h3>
+        <SidebarSubheading>
           <Linked size={13} /> {t('linked.panel.title')}
-        </h3>
+        </SidebarSubheading>
       )}
       <div className="linkedp-src">
         <span className="linkedp-k">{t('linked.panel.from')}</span>

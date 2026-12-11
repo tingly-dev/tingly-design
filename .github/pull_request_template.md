@@ -40,7 +40,13 @@ Optional — include only when it helps evaluation; omit when empty, never pad:
   What reviewers/operators must act on or watch: limitations, follow-ups,
   rollout concerns. State the consequence + next action, don't echo Key Changes.
 
-Other domain headings (Migration, Compatibility, Testing, Risks, Screenshots…)
+## Verification
+  What the impact map asked for and what ran:
+    - Commands: `pnpm verify --changed` (or what CI ran)
+    - E2E beyond smoke: <suites from the plan / none>
+    - Baseline: not affected | affected, deferred to the visual batch | screenshots attached
+
+Other domain headings (Migration, Compatibility, Risks, Screenshots…)
 when relevant.
 -->
 

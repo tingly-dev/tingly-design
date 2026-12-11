@@ -4,7 +4,7 @@ import { ISSUES_URL, REPO_URL } from '../links';
 import { Bug, Check, External, Keyboard, More, Search as SearchIcon, Star } from './icons';
 import { useStore } from '../store';
 import { openSearch } from '../search';
-import { Menu, MenuItem } from './Menu';
+import { Menu, MenuDivider, MenuHeading, MenuItem } from './Menu';
 import { THEME_MODES, currentTheme, onTheme, pickTheme } from '../theme';
 import { SUPPORTED_LANGUAGES, chooseLanguage, currentLanguage } from '../i18n';
 import { InlineRename } from './InlineRename';
@@ -51,13 +51,7 @@ function MoreMenu() {
   const lang = currentLanguage();
   const close = () => setPos(null);
   const link = (href: string, icon: ReactNode, label: string, key: string) => (
-    <a className="mi" role="menuitem" href={href} target="_blank" rel="noopener noreferrer" data-link={key} onClick={close}>
-      <span className="ic">{icon}</span>
-      {label}
-      <span className="k">
-        <External />
-      </span>
-    </a>
+    <MenuItem component="a" role="menuitem" href={href} target="_blank" rel="noopener noreferrer" data-link={key} icon={icon} keys={<External />} label={label} onSelect={close} />
   );
   return (
     <>
@@ -81,18 +75,25 @@ function MoreMenu() {
           <MenuItem icon={<Keyboard />} label={t('common.shortcut.title')} keys="?" onSelect={() => (useStore.setState({ shortcutsOpen: true }), close())} />
           {link(ISSUES_URL, <Bug />, t('launcher.links.report'), 'report')}
           {link(REPO_URL, <Star />, t('launcher.links.star'), 'star')}
-          <hr />
-          <div className="head">{t('appearance.language')}</div>
+          <MenuDivider />
+          <MenuHeading>{t('appearance.language')}</MenuHeading>
           {SUPPORTED_LANGUAGES.map((l) => (
-            <button key={l.code} className="mi" role="menuitemradio" aria-checked={lang === l.code} data-lang={l.code} lang={l.code} onClick={() => (chooseLanguage(l.code), close())}>
-              <span className="ic">{lang === l.code && <Check />}</span>
-              {l.label}
-            </button>
+            <MenuItem
+              key={l.code}
+              label={l.label}
+              icon={lang === l.code ? <Check /> : undefined}
+              role="menuitemradio"
+              aria-checked={lang === l.code}
+              selected={lang === l.code}
+              data-lang={l.code}
+              lang={l.code}
+              onSelect={() => (chooseLanguage(l.code), close())}
+            />
           ))}
           {theme && (
             <>
-              <hr />
-              <div className="head">{t('appearance.theme')}</div>
+              <MenuDivider />
+              <MenuHeading>{t('appearance.theme')}</MenuHeading>
               {THEME_MODES.map((m) => (
                 <MenuItem key={m} label={t(`appearance.mode.${m}`)} checked={theme.theme.mode === m} onSelect={() => (pickTheme(m), close())} />
               ))}

@@ -6,6 +6,7 @@ export default {
     code: 'Code',
     tweaks: 'Tweaks',
     theme: 'Theme',
+    files: 'Files',
   },
   source: {
     sceneLabel: 'Scene source',

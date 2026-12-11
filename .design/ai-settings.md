@@ -35,17 +35,17 @@
 
 | 来源 | 谁设 | 能不能在界面改 |
 |---|---|---|
-| 环境变量 | 宿主（Tingly Box 嵌入时）或运行者 | 不能：界面显示"由宿主设定"，只读 |
-| 已保存 | 设置对话框 | 能 |
+| 环境（只有注入的密钥和 `ANTHROPIC_*`、`DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY`） | 宿主（Tingly Box 嵌入时）或部署 | 不能：界面显示"由宿主设定"，只读 |
+| `DC_CONFIG` 的 `ai` 分区 | 设置对话框，或宿主预置 | 能 |
 | 默认 | 代码 | — |
 
-逐项比较，不是整体：宿主只设了网关地址和令牌，模型名仍可以在界面里选。环境变量的含义没有变，所以宿主和现有的 e2e 都不用改：
+逐项比较，不是整体：宿主只设了网关地址和令牌，模型名仍可以在界面里选。非密钥的设置现在都在 `DC_CONFIG` 的 `ai` 分区里（`.design/config-env.md`）：
 
-- `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` 是宿主的网关，也是 Claude Code 在没有显式选择时的网关——当它就是 Tingly Box 时，Claude Code 默认走 Box 的 `claude_code` 路由而不是这个字面地址（[claude-endpoint.md](./claude-endpoint.md)）。Claude Code 的 endpoint 是唯一一个**显式保存压过环境变量**的连接：人明确选过，就照人选的来；ImageGen 仍是环境变量优先。
-- `DC_CLAUDE_BASE_URL` / `DC_CLAUDE_API_KEY` 是只给 Claude Code 的 endpoint 和密钥，优先于共用网关、低于显式保存的选择。
-- `DC_DELEGATE_MODEL` 是 Claude Code 的模型，对每个标签都生效（本地登录也会带上）。
-- `DC_CLAUDE_COMMAND`（或别名 `DC_CLAUDE_BIN`）是 `claude` 命令本身（路径或 PATH 上的名字），对每个标签都生效；界面里同一栏存的值（`claudeCommand`）排在它后面。
-- `DC_IMAGE_*` 见 [image-generation.md](./image-generation.md)。
+- `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` 是宿主的网关和密钥，仍在环境里，也是 Claude Code 在没有显式选择时的网关——当它就是 Tingly Box 时，Claude Code 默认走 Box 的 `claude_code` 路由而不是这个字面地址（[claude-endpoint.md](./claude-endpoint.md)）。Claude Code 的 endpoint 是唯一一个**显式保存压过环境变量**的连接：人明确选过，就照人选的来；ImageGen 仍是环境变量优先。
+- `DC_CLAUDE_API_KEY` 是只给 Claude Code 的 endpoint 的密钥，优先于共用网关、低于显式保存的选择；地址和模式在 `ai.claudeBaseUrl` / `ai.claudeMode`。
+- `ai.delegateModel` 是 Claude Code 的默认模型，对每个标签都生效（本地登录也会带上）；各标签自己的 `ai.claudeBoxModel` / `ai.claudeModel` 优先。
+- `ai.claudeCommand` 是 `claude` 命令本身（路径或 PATH 上的名字），对每个标签都生效；旧的 `DC_CLAUDE_COMMAND` / `DC_CLAUDE_BIN` 不再读取。
+- `ai.imageBaseUrl`、`ai.imageModel`、`ai.imageEnabled` 见 [image-generation.md](./image-generation.md)；旧的 `DC_IMAGE_*`（密钥除外）不再读取。
 
 解析是纯函数（`packages/core/src/aiConfig.ts` 的 `resolveAi`），服务端和测试共用；服务端只管读写文件和密钥。结果按卡分：`claude`（`mode`、`box`、`custom` 各有自己的令牌和模型）、`image`。
 
@@ -87,7 +87,7 @@ Tingly Box 给 Claude Code 单独的一套路由（场景 `claude_code`）：规
 
 ## 6. 密钥和旧文件
 
-密钥只存在服务端的一个文件里（默认 `.tingly-design/ai.json`，在项目文件夹旁边，由宿主的数据目录决定位置；`DC_CONFIG` 可改；权限 0600，写入用临时文件加改名）。每张卡一把自己的钥匙（Claude Code 的 Tingly Box 令牌、Claude Code 自定义地址的、ImageGen 的）。接口不回传密钥，只回传"设了没有"和来源；界面里留空表示保留原来的，要换就输入新的。项目文件夹里没有它，所以不会被提交或分享；`.tingly-design/` 在 `.gitignore` 里。
+密钥只存在服务端的配置文件里（`DC_CONFIG` 的 `ai` 分区；默认 `.tingly-design/config.json`，在项目文件夹旁边，由宿主的数据目录决定位置；权限 0600，写入用临时文件加改名）。每张卡一把自己的钥匙（Claude Code 的 Tingly Box 令牌、Claude Code 自定义地址的、ImageGen 的）。接口不回传密钥，只回传"设了没有"和来源；界面里留空表示保留原来的，要换就输入新的。项目文件夹里没有它，所以不会被提交或分享；`.tingly-design/` 在 `.gitignore` 里。旧版扁平的 `.tingly-design/ai.json` 会迁移一次到 `config.json` 的 `ai` 分区。
 
 没有做用户级的钥匙串，理由是服务端要在没有桌面环境的机器上跑（容器、宿主进程），文件加权限是最小的共同做法。
 
