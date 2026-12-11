@@ -15,6 +15,8 @@ import type {
   BrowseResult,
   ClaudeCommandCheck,
   ClaudeEndpointTest,
+  DashQueryRequest,
+  DashQueryResult,
   DeletedTabGroup,
   DesignSystemChoice,
   FileState,
@@ -101,6 +103,8 @@ export function projectRoute(p: string) {
     historyDeleted: `${base}/history/deleted`,
     historyDeletedTab: (path: string) => `${base}/history/deleted?path=${enc(path)}`,
     journal: `${base}/journal`,
+    /** one dataset's connector call */
+    query: `${base}/query`,
 
     versions: `${base}/versions`,
     version: (id: string) => `${base}/versions/${enc(id)}`,
@@ -252,6 +256,9 @@ export interface ApiClient {
 
   // ---- journal
   journal(p: string): Promise<JournalEntry[]>;
+
+  // ---- dashboard data
+  query(p: string, body: DashQueryRequest): Promise<DashQueryResult>;
 
   // ---- project-level versions
   versions(p: string): Promise<VersionList>;

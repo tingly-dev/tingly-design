@@ -1,6 +1,6 @@
 import type {
   Actor, AiConfig, AiDraft, ApiClient, ApiError, BrowseResult, ClaudeCommandCheck, ClaudeDesignKind, ClaudeDesignNote,
-  ClaudeEndpointTest, ClaudeFoundSource, Conversation, DeletedTabGroup, DesignSystemChoice, DocTab, DsUpdate, FileState,
+  ClaudeEndpointTest, ClaudeFoundSource, Conversation, DashQueryRequest, DashQueryResult, DeletedTabGroup, DesignSystemChoice, DocTab, DsUpdate, FileState,
   FolderGroup, FolderInfo, GitState, Health, ImageState, JournalEntry, LinkCheck, LinkMode, LinkSource, LinkedPage,
   PptxAppendPlan, PptxDiagnostic, PptxReport, ProjectCard, ProjectKind, Reference, ServerEvent, Stage, StageFile, StagePlan,
   TrashedProject, Turn, VersionDetail, VersionList, VersionMeta, VersionRestore,
@@ -269,6 +269,22 @@ export const api = {
   renderedUrl: (p: string, file: string) => `${SERVER}/${projectRoute(p).rendered(file)}`,
   /** The open page's report for Claude Code (`.runs.json`): a dashboard's, or a deck's self-check. */
   writeRuns: (p: string, report: unknown) => call(at(projectRoute(p).runs), { method: 'PUT', body: JSON.stringify(report, null, 1) }).then((r) => json<{ ok: true }>(r)),
+  /** One dashboard dataset call: the connector's answer, or why it failed, as the server sent it. */
+  query: async (p: string, body: DashQueryRequest): Promise<DashQueryResult> => {
+    const res = await call(at(projectRoute(p).query), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    // A refusal the server states in JSON (an unknown connector, a bad dashboard) is an answer here, not a thrown error.
+    const answer = (await res.json().catch(() => ({ ok: false, state: 'failed', message: res.statusText }))) as {
+      ok?: boolean;
+      answer?: unknown;
+      state?: string;
+      message?: string;
+      ms?: number;
+      error?: string;
+    };
+    if (!res.ok && answer.ok === undefined) return { ok: false, state: 'failed', message: answer.error ?? res.statusText };
+    if (answer.ok) return { ok: true, answer: answer.answer, ms: answer.ms ?? 0 };
+    return { ok: false, state: answer.state ?? 'failed', message: answer.message ?? '', ...(answer.ms !== undefined ? { ms: answer.ms } : {}) };
+  },
   /** A picture of one slide as the open deck drew it, kept in `renders/look/` for Claude Code to look at. */
   putSlidePicture: (p: string, id: string, png: Blob) => call(at(projectRoute(p).look(id)), { method: 'PUT', body: png }).then((r) => json<{ ok: true; path: string }>(r)),
   rawBase: (p: string) => `${SERVER}/${projectRoute(p).rawBase}`,

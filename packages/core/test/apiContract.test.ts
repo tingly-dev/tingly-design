@@ -69,11 +69,14 @@ describe('projectRoute', () => {
     expect(r.entry(path)).toBe(`api/projects/proj/entry?path=${encodedPath}`);
   });
 
-  it('addresses doc tab history', () => {
-    expect(r.history(path)).toBe(`api/projects/proj/history?path=${encodedPath}`);
+  it('addresses doc tab history', () => {    expect(r.history(path)).toBe(`api/projects/proj/history?path=${encodedPath}`);
     expect(r.historyItem(path, 'v1')).toBe(`api/projects/proj/history/item?path=${encodedPath}&id=v1`);
     expect(r.historyDeleted).toBe('api/projects/proj/history/deleted');
     expect(r.historyDeletedTab(path)).toBe(`api/projects/proj/history/deleted?path=${encodedPath}`);
+  });
+
+  it('addresses dashboard data', () => {
+    expect(r.query).toBe('api/projects/proj/query');
   });
 
   it('addresses project-level versions', () => {
