@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TINGLY_BOX_IMAGEGEN, boxClaudeUrl, cleanUrl, resolveAi, validBaseUrl, validProfile, type AiCard, type AiSource, type ClaudeMode, type KeyFrom } from '@dc/core';
-import { api, type AiConfig, type AiDraft, type ClaudeCommandCheck } from '../api';
-import { toast, useStore } from '../store';
+import { api, type AiConfig, type AiDraft, type ClaudeCommandCheck, type Health } from '../api';
+import { toast } from '../toasts';
 import { External } from './icons';
 import { Dialog } from './Dialog';
 import { Segmented } from './Segmented';
@@ -10,14 +10,6 @@ import { Segmented } from './Segmented';
 const BOX_REPO = 'https://github.com/tingly-dev/tingly-box';
 const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
 type ImagePreset = 'tingly-box' | 'custom';
-
-const close = () => useStore.setState({ aiSettingsOpen: false });
-
-/** Mounted once (main.tsx), opened by `aiSettingsOpen`: the launcher button, the project menu and the prompt bar's hint all set it. */
-export function AiSettingsHost() {
-  const open = useStore((s) => s.aiSettingsOpen);
-  return open ? <AiSettings /> : null;
-}
 
 /** A value the environment fixed (a host that embeds the editor) cannot be changed here; say so. */
 const Locked = ({ source }: { source: AiSource | 'none' }) => {
@@ -116,8 +108,11 @@ function KeyRow({
  * The two jobs that use a model, one card each: Claude Code (its own sign-in, Tingly Box, or any address)
  * and ImageGen. A card carries its own address, key and model, so nothing moves when another changes.
  * What wins when a value is set twice is in .design/ai-settings.md.
+ *
+ * It is controlled by the surface that mounts it (the portal and the console each have a host), so it
+ * never reads or writes the editor store itself.
  */
-function AiSettings() {
+export function AiSettings({ onClose, onSaved }: { onClose: () => void; onSaved?: (health: Health) => void }) {
   const { t } = useTranslation();
   const [cfg, setCfg] = useState<AiConfig | null>(null);
   // Claude Code
@@ -164,7 +159,7 @@ function AiSettings() {
   useEffect(() => {
     api.aiConfig().then(take, (e) => {
       toast((e as Error).message, 'error');
-      close();
+      onClose();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -295,7 +290,7 @@ function AiSettings() {
     try {
       await api.resetClaudeEndpoint();
       take(await api.aiConfig());
-      useStore.setState({ health: await api.health() });
+      onSaved?.(await api.health());
       setClaudeTest(null);
       toast(t('aiSettings.resetDone'), 'info');
     } catch (e) {
@@ -308,7 +303,8 @@ function AiSettings() {
     setBusy(true);
     try {
       await api.saveAiConfig(draft());
-      useStore.setState({ health: await api.health(), aiSettingsOpen: false });
+      onSaved?.(await api.health());
+      onClose();
       toast(t('aiSettings.saved'), 'info');
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -328,7 +324,7 @@ function AiSettings() {
   const imageState = !imgReady ? { ok: false, text: t(!imgUrl || imgProblem ? 'aiSettings.state.needsAddress' : imgPreset === 'tingly-box' ? 'aiSettings.state.needsToken' : 'aiSettings.state.needsKey') } : (imgOnLocked ? cfg.image.enabled.value : imgOn) ? { ok: true, text: t('aiSettings.state.ready') } : { ok: false, text: t('aiSettings.state.off') };
 
   return (
-    <Dialog label={t('aiSettings.title')} className="aiset" onClose={close} onSubmit={() => void save()}>
+    <Dialog label={t('aiSettings.title')} className="aiset" onClose={onClose} onSubmit={() => void save()}>
       <Card
         id="claude"
         title={t('aiSettings.claude')}
@@ -543,7 +539,7 @@ function AiSettings() {
       </Card>
 
       <footer>
-        <button type="button" className="btn" onClick={close}>
+        <button type="button" className="btn" onClick={onClose}>
           {t('common.cancel')}
         </button>
         <button type="submit" className="btn primary" disabled={busy || !!problem}>
