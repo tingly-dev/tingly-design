@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
 import { sanitizeSaved, validBaseUrl, type AiCard, type KeyFrom } from '@dc/core';
-import { HttpError, projectDir } from '../store';
+import { HttpError, kindOf, projectDir } from '../store';
 import { publish } from '../hub';
 import { claudeCommand, findClaude, testClaudeEndpoint } from '../claudeBin';
 import { aiResolved, boxReachable, resetClaude, saveAi, withKeyFrom } from '../aiconfig';
@@ -20,6 +20,11 @@ const keyFromOf = (b: Record<string, unknown>): KeyFrom => {
   const from = (b.keyFrom && typeof b.keyFrom === 'object' ? b.keyFrom : {}) as Record<string, unknown>;
   for (const to of cards) if (cards.includes(from[to] as AiCard)) out[to] = from[to] as AiCard;
   return out;
+};
+
+/** A picture's switch is kept in the project's folder: reading or writing it for a project that is not there is a refusal. */
+const existingProject = async (p: string): Promise<void> => {
+  if (!(await kindOf(projectDir(p)))) throw new HttpError(404, 'noProject', { name: p });
 };
 
 /** AI settings and images. */
@@ -80,13 +85,13 @@ export function registerAi(app: Hono): void {
   /** Whether pictures can be made in this project: configured in the settings, allowed globally, and not switched off for the project. */
   app.get('/api/projects/:p/image-gen', async (c) => {
     const p = c.req.param('p');
-    projectDir(p);
+    await existingProject(p);
     return c.json(await imageState(p));
   });
 
   app.put('/api/projects/:p/image-gen', async (c) => {
     const p = c.req.param('p');
-    projectDir(p);
+    await existingProject(p);
     const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
     await setProjectImageOn(p, b.enabled !== false);
     return c.json(await imageState(p));

@@ -7,6 +7,7 @@ export default {
   templateKind: 'The template {{template}} is not for this kind of project',
   badSize: 'A size is a width and a height in pixels, each from 1 to 7680',
   notProjectFile: 'Not a project file: {{path}}',
+  notFound: 'That file is not in the project: {{path}}',
   notAssetPath: 'Not an asset path: {{path}}',
   noProject: 'No project named {{name}}',
   badFolderPath: 'Write the folder as a full path, such as ~/work/site or /Users/me/site: {{path}}',
