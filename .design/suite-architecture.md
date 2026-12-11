@@ -1,6 +1,6 @@
 # 套件架构：门户、控制台与可替换的后端契约
 
-状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。已落地：第 1 期（API 契约类型层 + `API_ROUTES` / `projectRoute` 路由构造器）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量）、第 5 期中的 HTTP 契约一致性测试与 `Transport` 可替换传输层（P2，#752），以及 P6 的第一步（Launcher 的健康值由 `Portal` 传入，#751）。仍未落地：P6 其余部分（store-free 门户待续）；“可替换后端”整体（第二个实现）仍为方案。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
+状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。已落地：第 1 期（API 契约类型层 + `API_ROUTES` / `projectRoute` 路由构造器）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量）、第 5 期中的 HTTP 契约一致性测试与 `Transport` 可替换传输层（P2，#752），以及 P6（store-free 门户：门户入口的构建图不再包含 `store/index.ts`，#754）。仍未落地：“可替换后端”整体（第二个实现）仍为方案。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
 
 ## 0. 术语：先把“控制台”和“kind”分开
 
@@ -34,6 +34,8 @@
 | 只有一个 zustand store | `apps/editor/src/store/index.ts`（约 330 行） | 门户读 `health.links`（`launcher/Launcher.tsx:72`），编辑器读项目/文件/选择；两者共享同一份状态生命周期 |
 | `kind` 在文件加载后才确定 | `store/index.ts` 的 `openProject`、`App.tsx:76` 的 `kind` | 没有“先知道要挂哪种 kind”的入口，kind 预览要先造项目 |
 | 切片已经做过一轮 | [store-slices.md](./store-slices.md)（已实施） | 切片降低了单文件复杂度，但仍是**一个** store，不改变门户/编辑器的分界 |
+
+**P6 实施后**：这一节的门户耦合已解除——门户入口不再静态 import `store/index.ts`；toast 队列自成一个 store（`toasts.ts`），`Console` 独立成动态 chunk，`Launcher` / `NewDialog` 只接收 `Portal` 传入的健康事实（#754）。
 
 ### 1.3 宿主边界：只认识“项目”，不认识“产品面”
 
@@ -258,9 +260,14 @@ export type ApiError = { status: number; code?: string; message: string };
 - **`Transport`（已实施，P2，#752）**：客户端在 core 定义 `Transport`（`call` + `events`）与 `requestJson` / `requestWrite` / `subscribeEvents`；`apps/editor/src/api.ts` 用 `createApi(transport = browserTransport())`，默认仍是 `fetch` / `EventSource`，行为不变。第二个实现（远端或另一后端）按同一套契约测试验收。
 - **风险/回退**：契约测试变成第二个真相来源；只把已实现的行为写成测试，不发明新接口。
 
+### 第 6 期：门户脱离编辑器 store（已实施，#754）
+
+- **改了什么**：toast 队列移到 `toasts.ts`；`Console` 及其搜索、快捷键、版本历史与编辑器 AI 设置宿主独立成动态 chunk；健康探测移出 store（`serverHealth.ts`），`Launcher` / `NewDialog` 由 `Portal` 以 props 传入 `linksOn` / `projectsPath` / `projectsInRepo`。
+- **验证**：`pnpm build` 的入口 `index-*` 静态图不含 `store/index.ts`（store 只在动态加载的 `Console-*` 里）；`pnpm typecheck` / `test` / `knip` / `depcheck`；`e2e launcher` 130/130、`ai_settings` 11/11、`preview` 19/19。
+- **风险/回退**：宿主与 toast 的挂载点从 `main.tsx` 移到各产品面；按 commit 回退即可（toast、对话框事实、Console 拆分三步）。
+
 ### 仍在进行 / 未落地
 
-- **P6 门户脱离编辑器 store**：第一步已落地——`Launcher` 的健康值由 `Portal` 传入（#751），不再自己读 store；store-free 门户待续。
 - **可替换后端的第二个实现**：仍为方案；`Transport` 缝已在，第二个实现按现有契约测试验收。
 
 ### 分期与诉求的对应
