@@ -36,11 +36,15 @@ export function selKey(s: Sel): string {
 }
 
 /**
- * An element being dragged out of its artboard (`.design/element-move.md`): the editor draws a shadow
- * at `place` (page px), highlights `target`, and lands the element there on release.
+ * An element being dragged out of its artboard, or a canvas-level item (a note, title, shape, line,
+ * arrow, pen or picture) being dragged toward one (`.design/element-move.md`): the editor draws a
+ * shadow at `place` (page px), highlights `target`, and lands the element there on release.
  */
 export interface MoveDrag {
+  /** the source artboard; `''` when the item started on the canvas surface (`note` names it) */
   from: string;
+  /** the canvas item's id in `canvas.json`; absent for an element dragged out of an artboard */
+  note?: string;
   tid: number;
   /** the element's own box in artboard px */
   rect: { x: number; y: number; w: number; h: number };
@@ -57,8 +61,10 @@ export interface MoveDrag {
   target: string | null;
   /** the artboard under the pointer is locked: it shows, but the element cannot land there */
   targetLocked: boolean;
-  alt: boolean;
-  shift: boolean;
+  /** Alt is held: the drag leaves the original and lands a copy */
+  duplicate: boolean;
+  /** Shift is held: the shadow and the landing stay on one axis */
+  axisLock: boolean;
 }
 
 export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow' | 'scale';

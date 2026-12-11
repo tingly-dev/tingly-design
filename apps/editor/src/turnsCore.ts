@@ -21,6 +21,7 @@ export function turnOfDelegate(d: DelegateState): Turn {
     ...(d.endedAt ? { endedAt: d.endedAt } : {}),
     steps: d.log,
     ...(d.result ? { answer: d.result } : {}),
+    ...(d.verification ? { verification: d.verification } : {}),
     files: d.files,
   };
 }

@@ -10,6 +10,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get('DC_CHROME')
 PROJ = 'tingly-box-console-canvas'
 PERF = 'zz-element-move-perf'
+PAGES = 'zz-element-move-pages'
 check, results = checker()
 def read(path):
     return read_project(path)
@@ -52,6 +53,27 @@ async def element_page_rect(pg, board, css, board_x, w=1200):
     return board_x + r[0], r[1]
 
 
+async def inserted_note_rect(pg, board, words, timeout=5.0):
+    """The innermost element holding these words in a frame: where a converted canvas note landed (board-local px)."""
+    frame = pg.frame_locator(f'[data-board="{board}"] iframe')
+    end = time.time() + timeout
+    while time.time() < end:
+        r = await frame.locator('body').evaluate(
+            '''(body, w) => {
+              const hits = [...document.querySelectorAll('*')].filter((e) => (e.textContent || '').includes(w));
+              if (!hits.length) return null;
+              hits.sort((a, b) => (a.textContent || '').length - (b.textContent || '').length);
+              const b = hits[0].getBoundingClientRect();
+              return [b.x, b.y, b.width, b.height];
+            }''',
+            words,
+        )
+        if r:
+            return r
+        await pg.wait_for_timeout(100)
+    return [0, 0, 0, 0]
+
+
 async def start_drag(pg, start, end, steps=12, alt=False, shift=False):
     if alt:
         await pg.keyboard.down('Alt')
@@ -84,6 +106,46 @@ async def drag_row(pg, source, target, at=0.5):
     await pg.mouse.down()
     await pg.mouse.move(tb['x'] + 60, tb['y'] + tb['height'] * at, steps=8)
     await pg.wait_for_timeout(120)
+
+
+def write_pages_fixture():
+    """Two pages with one artboard each and a third, empty page: the request target must follow them."""
+    d = os.path.join(REPO, 'projects', PAGES)
+    os.makedirs(d, exist_ok=True)
+    board = '''<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{title}</title><script src="./support.js"></script></head>
+<body>
+<x-dc>
+<div style="width:400px;height:300px;box-sizing:border-box;padding:24px;background:#ffffff">
+  <h1 style="margin:0;font-size:24px">{title}</h1>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
+'''
+    for one in ('One', 'Two'):
+        open(os.path.join(d, one + '.dc.html'), 'w', encoding='utf-8').write(board.replace('{title}', one))
+    canvas = {
+        'v': 3, 'title': PAGES,
+        'boards': {'One.dc.html': {'x': 0, 'y': 0, 'w': 400, 'h': 300, 'title': 'One', 'page': 'p1'},
+                   'Two.dc.html': {'x': 0, 'y': 0, 'w': 400, 'h': 300, 'title': 'Two', 'page': 'p2'}},
+        'order': ['One.dc.html', 'Two.dc.html'], 'notes': {},
+        'pages': [{'id': 'p1', 'name': 'Page 1'}, {'id': 'p2', 'name': 'Page 2'}, {'id': 'p3', 'name': 'Page 3'}],
+        'launch': {'view': 'canvas', 'page': 'p1'}, 'designSystems': [],
+    }
+    open(os.path.join(d, 'canvas.json'), 'w', encoding='utf-8').write(json.dumps(canvas))
+
+
+async def select_page(pg, name):
+    if name not in await pg.locator('.bar.left .tb.text').inner_text():
+        await pg.locator('.bar.left .tb.text').click()
+        await pg.locator('.menu .mi', has_text=name).click()
 
 
 async def main():
@@ -160,6 +222,71 @@ async def main():
         ok = await wait_for(lambda: read(f'{PROJ}/Main.dc.html').count('Usage dashboard') == 0 and 'Usage dashboard</h1>' in read(f'{PROJ}/Usage.dc.html'))
         check('canvas: undoing a Shift drop restores both files', ok)
         await pg.wait_for_timeout(700)
+
+        # ---------------------------------------------------------------- canvas notes and shapes into an artboard
+        # A canvas-level item (canvas.json) has to become artboard markup: not a page-position edit
+        reset()
+        await open_project(pg, PROJ)
+        note = pg.locator('.item[data-item="s1"]')
+        nb = await note.bounding_box()
+        ub = await pg.locator('[data-board="Usage.dc.html"]').bounding_box()
+        start = (nb['x'] + nb['width'] / 2, nb['y'] + nb['height'] / 2)
+        end = (ub['x'] + ub['width'] * 0.5, ub['y'] + ub['height'] * 0.4)
+        await start_drag(pg, start, end)
+        await pg.wait_for_timeout(200)
+        check('canvas note: the target artboard lights up', await pg.locator('.board-drop[data-drop-board="Usage.dc.html"]').count() == 1)
+        label = (await pg.locator('.board-drop .drop-label').inner_text()) if await pg.locator('.board-drop .drop-label').count() else ''
+        check('canvas note: the drop says which artboard it is', 'Move to Usage dashboard' in label, label)
+        check('canvas note: a shadow follows the note', await pg.locator('.drag-shadow').count() == 1)
+        shadow = await pg.locator('.drag-shadow').evaluate('e => [parseFloat(e.style.left), parseFloat(e.style.top)]') if await pg.locator('.drag-shadow').count() else [0, 0]
+        await end_drag(pg)
+        ok = await wait_for(lambda: 'Review notes' in read(f'{PROJ}/Usage.dc.html') and 's1' not in entry(f'{PROJ}/canvas.json')['notes'])
+        check('canvas note: the note becomes part of the artboard and leaves canvas.json', ok and 'position:absolute' in read(f'{PROJ}/Usage.dc.html'))
+        placed = await inserted_note_rect(pg, 'Usage.dc.html', 'Review notes') if 'Review notes' in read(f'{PROJ}/Usage.dc.html') else [0, 0]
+        check('canvas note: it keeps its page position in the target (≤3px)', 'Review notes' in read(f'{PROJ}/Usage.dc.html') and abs(placed[0] - shadow[0]) <= 3 and abs(placed[1] - shadow[1]) <= 3, f'shadow {shadow} -> {placed}')
+        check('canvas note: its look comes along', 'background:#d8e4fc' in read(f'{PROJ}/Usage.dc.html').replace(' ', ''), 'no sticky fill')
+        sel_key = await pg.locator('.layers .lr[aria-selected="true"]').first.get_attribute('data-key')
+        check('canvas note: the moved note stays selected, in the target artboard', (sel_key or '').startswith('Usage.dc.html#'), sel_key)
+        await pg.keyboard.press('Control+z')
+        ok = await wait_for(lambda: 's1' in entry(f'{PROJ}/canvas.json')['notes'] and 'Review notes' not in read(f'{PROJ}/Usage.dc.html'))
+        check('canvas note: one undo restores the note and removes the artboard markup', ok)
+
+        # Alt copies the note into the artboard and leaves the canvas item in place
+        reset()
+        await open_project(pg, PROJ)
+        note = pg.locator('.item[data-item="s1"]')
+        nb = await note.bounding_box()
+        ub = await pg.locator('[data-board="Main.dc.html"]').bounding_box()
+        start = (nb['x'] + nb['width'] / 2, nb['y'] + nb['height'] / 2)
+        end = (ub['x'] + ub['width'] * 0.5, ub['y'] + ub['height'] * 0.4)
+        await start_drag(pg, start, end, alt=True)
+        await pg.wait_for_timeout(200)
+        label = (await pg.locator('.board-drop .drop-label').inner_text()) if await pg.locator('.board-drop .drop-label').count() else ''
+        check('canvas note: Alt says Copy', 'Copy to Team settings' in label, label)
+        await end_drag(pg, alt=True)
+        ok = await wait_for(lambda: 'Review notes' in read(f'{PROJ}/Main.dc.html') and 's1' in entry(f'{PROJ}/canvas.json')['notes'])
+        check('canvas note: Alt drag copies into the artboard and keeps the canvas note', ok)
+        await pg.keyboard.press('Control+z')
+        ok = await wait_for(lambda: 'Review notes' not in read(f'{PROJ}/Main.dc.html') and 's1' in entry(f'{PROJ}/canvas.json')['notes'])
+        check('canvas note: one undo takes the copy back', ok)
+
+        # ---------------------------------------------------------------- in-artboard drag follows the pointer
+        # An unselected element can be pressed and dragged at once; the lifted element keeps up with the pointer
+        reset()
+        await open_project(pg, PROJ)
+        frame = pg.frame_locator('[data-board="Usage.dc.html"] iframe')
+        header = frame.locator('main > div').first
+        hb = await header.bounding_box()
+        local0 = await header.evaluate('e => { const b = e.getBoundingClientRect(); return b.y }')
+        start = (hb['x'] + hb['width'] / 2, hb['y'] + hb['height'] / 2)
+        await start_drag(pg, start, (start[0], start[1] + 15), steps=6)
+        await pg.wait_for_timeout(120)
+        mid = await header.evaluate('e => { const b = e.getBoundingClientRect(); return [b.y, e.style.transform, e.style.opacity] }')
+        zoom = await pg.locator('.canvas').evaluate('e => { const m = getComputedStyle(e.querySelector(".layer")).transform.match(/matrix\\(([^)]+)\\)/); return m ? parseFloat(m[1].split(",")[0]) : 1 }')
+        check('drag: an unselected element is picked up by one press-drag', abs(mid[0] - local0 - 15 / zoom) <= 4, f'moved {mid[0] - local0:.1f}px, expected {15 / zoom:.1f}px')
+        check('drag: the lifted element follows the pointer (not just an insertion line)', mid[1] != '' and float(mid[2]) < 0.8, f'{mid}')
+        await end_drag(pg)
+        await pg.wait_for_timeout(300)
 
         # ---------------------------------------------------------------- a locked artboard refuses
         mainrow = pg.locator('.layers .lr[data-key="Main.dc.html"]')
@@ -279,6 +406,51 @@ async def main():
         check('menu: choosing an artboard moves the selected element there', ok)
         await pg.keyboard.press('Control+z')
         await wait_for(lambda: 'Usage dashboard</h1>' in read(f'{PROJ}/Usage.dc.html'))
+
+        # ---------------------------------------------------------------- an artboard root cannot move (issue #734)
+        reset()
+        await open_project(pg, PROJ)
+        # a point in the Flow artboard's own empty area: inside the root, not on one of its boxes
+        root = await point_in(pg, 'Flow.dc.html', fx=900, fy=450, w=1040)
+        await pg.mouse.click(*root)
+        await pg.wait_for_timeout(400)
+        check('menu: clicking an artboard’s blank area selects its root element', await pg.locator('.layers .lr[aria-selected="true"]').count() == 0)
+        flow_before, main_before, canvas_before = read(f'{PROJ}/Flow.dc.html'), read(f'{PROJ}/Main.dc.html'), read(f'{PROJ}/canvas.json')
+        await pg.keyboard.press('m')
+        await pg.wait_for_timeout(400)
+        check('menu: M offers nothing for an artboard root', await pg.locator('.menu').count() == 0)
+        check('menu: and says why, instead of moving the root', 'root element cannot move' in (await pg.locator('.toasts').inner_text()))
+        check('menu: the artboard and its target are untouched', read(f'{PROJ}/Flow.dc.html') == flow_before and read(f'{PROJ}/Main.dc.html') == main_before and read(f'{PROJ}/canvas.json') == canvas_before)
+
+        # ---------------------------------------------------------------- the request target follows the page (issue #733)
+        write_pages_fixture()
+        await open_project(pg, PAGES)
+        target = pg.locator('.prompt .target')
+        one = pg.frame_locator('[data-board="One.dc.html"] iframe')
+        await expect(one.locator('h1')).to_be_visible()
+        await expect(target).to_contain_text('Whole artboard One')
+        check('prompt: with nothing selected the target is this page’s first artboard', 'Whole artboard One' in (await target.inner_text()))
+        await one.locator('h1').click()
+        await expect(target).to_contain_text('<h1>')
+        await one.locator('body').press('Escape')
+        await expect(target).to_contain_text('Whole artboard One')
+        check('prompt: deselecting on the page falls back to this page’s artboard', 'Whole artboard One' in (await target.inner_text()))
+
+        await select_page(pg, 'Page 2')
+        await pg.locator('[data-board="Two.dc.html"]').wait_for()
+        await expect(target).to_contain_text('Whole artboard Two')
+        check('prompt: another page targets its own artboard, not the first board of the canvas', 'Whole artboard Two' in (await target.inner_text()) and 'One' not in (await target.inner_text()))
+        two = pg.frame_locator('[data-board="Two.dc.html"] iframe')
+        await two.locator('body').press('Escape')
+        await pg.wait_for_timeout(200)
+        check('prompt: an empty selection on page 2 still targets page 2’s artboard', 'Whole artboard Two' in (await target.inner_text()))
+
+        await select_page(pg, 'Page 3')
+        await expect(pg.locator('.stage')).to_be_visible()
+        await expect(target).to_contain_text('No artboards')
+        check('prompt: a page with no artboard says so instead of naming another page’s board', 'No artboards' in (await target.inner_text()) and 'One' not in (await target.inner_text()))
+        check('prompt: and a request cannot be sent from that empty page', 'bar-disabled' in (await pg.locator('.prompt').get_attribute('class')))
+        shutil.rmtree(os.path.join(REPO, 'projects', PAGES), ignore_errors=True)
 
         check('no page errors', not errs, '; '.join(errs[:3]))
         shutil.rmtree(os.path.join(REPO, 'projects', PERF), ignore_errors=True)

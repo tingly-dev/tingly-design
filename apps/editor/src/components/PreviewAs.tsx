@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Menu, MenuItem } from './Menu';
+import { Menu, MenuHeading, MenuItem } from './Menu';
 
 /**
  * "Preview as…": which look of the work's own palette the stage draws it in (a dashboard's light or
@@ -37,7 +37,7 @@ export function PreviewAs({ icon, options, value, onChange }: { icon: ReactNode;
       </button>
       {pos && (
         <Menu x={pos.x} y={pos.y} align="right" label={t('common.preview.as')} onClose={() => setPos(null)}>
-          <div className="head">{t('common.preview.as')}</div>
+          <MenuHeading>{t('common.preview.as')}</MenuHeading>
           {options.map((o) => (
             <MenuItem
               key={o.id}

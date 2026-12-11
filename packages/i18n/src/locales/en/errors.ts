@@ -51,7 +51,7 @@ export default {
   linkSelf: 'A project cannot link a page of itself',
   linkNotTaken: 'A {{into}} cannot take a page from a {{from}}',
   linkNoPage: '{{name}} has no page {{page}}',
-  linkNoChrome: 'Drawing a picture of a page needs Chrome or Edge on this machine, and there is neither. Install one, or set DC_CHROME.',
+  linkNoChrome: 'Drawing a picture of a page needs Chrome or Edge on this machine, and there is neither. Install one, or set tools.chrome in the configuration file (DC_CONFIG).',
   linkRenderFailed: 'Could not draw a picture of {{page}}: {{detail}}',
   linkNoPoster: 'The picture of this page could not be drawn now, so it cannot be shown as a picture yet.',
   linkNoRecord: 'This is not a linked page',

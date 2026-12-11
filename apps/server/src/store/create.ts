@@ -174,7 +174,7 @@ export async function createProject(name: string, title: string, kind: ProjectKi
 /**
  * A new project in the folder `leaf` inside `parent`'s folder, written with `kind`'s starter (the same as
  * the New dialog's) and linked like a project made at that path by hand. What Claude Code reaches through
- * `scripts/new-project.mjs`; like the dialog's Location it needs links, so a host with `DC_LINKS=0` refuses it.
+ * `scripts/new-project.mjs`; like the dialog's Location it needs links, so a host with `server.links: false` refuses it.
  */
 export async function createProjectIn(parent: string, leaf: string, title: string, kind: ProjectKind, lang: Language, opts: { size?: [number, number]; look?: string; template?: string } = {}): Promise<{ name: string; dir: string }> {
   const parentDir = projectDir(resolveKey(parent));

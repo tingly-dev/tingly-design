@@ -1,0 +1,21 @@
+{
+  "id": "edit-deck",
+  "kind": "slides",
+  "project": "edit-deck",
+  "seed": "edit-deck",
+  "brief": "In the slide deck project, change slide 3 (“solution”) so its heading reads “Three changes that worked” and its body adds the sentence “Two new stores opened, in Leeds and York.” Change nothing else. Make it good, then verify it with the tools and export the slides as PNG.",
+  "export": {
+    "as": "png"
+  },
+  "expect": {
+    "slide": 6
+  },
+  "mustContain": [
+    "Three changes that worked",
+    "Two new stores opened"
+  ],
+  "onlyFiles": [
+    "slides/solution.html"
+  ],
+  "verification": "verified"
+}

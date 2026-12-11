@@ -128,8 +128,8 @@
     "Composer.dc.html": {
       "x": 0,
       "y": 9400,
-      "w": 1900,
-      "h": 1540,
+      "w": 2060,
+      "h": 2200,
       "title": "Composer"
     },
     "Theme.dc.html": {
@@ -144,7 +144,7 @@
       "y": 4140,
       "w": 1720,
       "h": 940,
-      "title": "Canvas files pane"
+      "title": "Canvas Files tab"
     },
     "Expand.dc.html": {
       "x": 12600,
@@ -161,7 +161,7 @@
       "title": "Element move"
     },
     "Review.dc.html": {
-      "x": 2000,
+      "x": 2160,
       "y": 9400,
       "w": 1800,
       "h": 1800,
@@ -189,7 +189,7 @@
       "title": "Doc page settings"
     },
     "LivePointers.dc.html": {
-      "x": 3900,
+      "x": 4060,
       "y": 9400,
       "w": 1800,
       "h": 760,
@@ -215,6 +215,13 @@
       "w": 1720,
       "h": 960,
       "title": "Conversation at the far left"
+    },
+    "ChatTranscript.dc.html": {
+      "x": 5400,
+      "y": 11600,
+      "w": 2100,
+      "h": 1920,
+      "title": "Conversation transcript"
     },
     "LinkedInsert.dc.html": {
       "x": 5600,
@@ -257,6 +264,13 @@
       "w": 1720,
       "h": 960,
       "title": "Cross-kind pages"
+    },
+    "AiSettings.dc.html": {
+      "x": 5960,
+      "y": 9400,
+      "w": 1400,
+      "h": 1100,
+      "title": "AI model settings"
     }
   },
   "order": [
@@ -283,6 +297,7 @@
     "Motion.dc.html",
     "AgentBar.dc.html",
     "Composer.dc.html",
+    "AiSettings.dc.html",
     "Expand.dc.html",
     "Versions.dc.html",
     "ElementMove.dc.html",
@@ -292,6 +307,7 @@
     "ChatSide.dc.html",
     "ChatPane.dc.html",
     "ChatLeft.dc.html",
+    "ChatTranscript.dc.html",
     "LinkedInsert.dc.html",
     "LinkedItem.dc.html",
     "Search.dc.html",
@@ -339,6 +355,13 @@
       "y": 11360,
       "text": "The conversation and the left side",
       "maxW": 3520
+    },
+    "t6": {
+      "kind": "title1",
+      "x": 5400,
+      "y": 11360,
+      "text": "The transcript",
+      "maxW": 2100
     },
     "s1": {
       "x": 3480,

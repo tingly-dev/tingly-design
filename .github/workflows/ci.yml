@@ -48,24 +48,8 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Unit tests
-        run: pnpm test
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Dead code
-        run: pnpm knip
-
-      - name: Package boundaries
-        run: pnpm depcheck
-
-      - name: Bundle
-        run: pnpm bundle
-
-      - name: Start the bundle like a host
-        run: .github/scripts/smoke-bundle.sh dist/tingly-design
-
-      - name: List what the npm package would contain
-        working-directory: dist/tingly-design
-        run: npm pack --dry-run
+      # One entry point, shared with a person's terminal (script/check): it runs
+      # every step and reports all failures, so this job stays one step. The
+      # composition lives in script/check/check.mjs, not in this file.
+      - name: Local checks (test, typecheck, knip, depcheck, bundle, host start)
+        run: script/check/all

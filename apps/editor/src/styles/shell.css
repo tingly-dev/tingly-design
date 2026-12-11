@@ -157,25 +157,51 @@
 }
 
 
-/* menus and popovers */
-
-
-.menu {
-  position: fixed;
-  z-index: 60;
-  min-width: 200px;
-  padding: 5px;
-  background: var(--panel);
-  border-radius: 10px;
-  box-shadow: var(--lift-shadow);
-  animation: pop-in 0.12s var(--ease);
-}
+/* menus and popovers
+ *
+ * The shell is MUI (`components/Menu.tsx`): surface, radius, shadow, spacing and
+ * hover/focus come from the editor's MUI theme. `.menu`, `.mi`, `.head`, `.mhint`
+ * and `.msep` stay as the class contract; only layout the theme cannot know lives here.
+ */
 
 
 /* a long list of choices scrolls inside the menu instead of running off the screen */
 .menu .menu-scroll {
   max-height: min(70vh, 520px);
   overflow-y: auto;
+}
+
+
+/* A menu entry takes focus when the menu opens (Menu.tsx), but that focus is not a highlight: only
+   the keyboard's own navigation (`.nav`, set by the arrows or Tab) and the pointer light a row,
+   so the two never light together and the first paint has no highlighted row. A picked row keeps
+   its selected background either way; the theme's focus ring is left to the lit background. */
+
+.menu .mi:focus-visible,
+.menu .mi.Mui-focusVisible {
+  outline: none;
+}
+
+
+.menu:not(.nav) .mi:focus:not(.Mui-selected),
+.menu:not(.nav) .mi.Mui-focusVisible:not(.Mui-selected) {
+  background-color: transparent;
+}
+
+
+.menu.nav .mi:hover:not(.Mui-selected):not(:focus) {
+  background-color: transparent;
+}
+
+
+.menu.nav .mi:focus,
+.menu.nav .mi.Mui-focusVisible {
+  background-color: var(--hover);
+}
+
+
+.menu .mi.Mui-disabled:hover {
+  background-color: transparent;
 }
 
 @keyframes pop-in {
@@ -186,139 +212,23 @@
 }
 
 
-.menu .mi {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-  color: var(--ink);
+/* a page row in the pages menu: dragged to reorder, with the insert line and an end zone */
+.prow.drop-before .mi {
+  box-shadow: inset 0 3px 0 0 var(--accent);
 }
 
-
-.menu .mi:hover,
-.menu .mi:focus-visible {
-  background: var(--hover);
-  outline: none;
+.prow.drop-after .mi {
+  box-shadow: inset 0 -3px 0 0 var(--accent);
 }
 
-
-.menu .mi:disabled {
-  color: var(--faint);
-  cursor: default;
-  background: none;
+.pmenu-end {
+  height: 6px;
+  border-radius: 3px;
 }
 
-
-.menu .mi .k {
-  margin-left: auto;
-  color: var(--faint);
-  font-size: 12px;
+.pmenu-end.drop-end {
+  box-shadow: inset 0 2px 0 0 var(--accent);
 }
-
-
-.menu .mi {
-  position: relative;
-}
-
-
-/* the detail of an item: an info mark, and the sentence on hover or keyboard focus */
-
-
-.menu .mi .mi-info {
-  margin-left: auto;
-  display: inline-flex;
-  color: var(--faint);
-  opacity: 0.7;
-}
-
-
-.menu .mi .k + .mi-info {
-  margin-left: 8px;
-}
-
-
-.menu .mi:hover .mi-info,
-.menu .mi:focus-visible .mi-info {
-  opacity: 1;
-}
-
-
-.menu .mi .mh {
-  position: absolute;
-  z-index: 2;
-  left: 28px;
-  top: calc(100% + 2px);
-  width: max-content;
-  max-width: 250px;
-  padding: 6px 9px;
-  border-radius: 7px;
-  background: var(--ink);
-  color: var(--panel);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: normal;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.12s var(--ease) 0s;
-}
-
-
-.menu .mi:hover .mh,
-.menu .mi:focus-visible .mh {
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0.35s;
-}
-
-
-.menu .mi.danger {
-  color: var(--danger);
-}
-
-
-.menu .mi .ic {
-  width: 16px;
-  display: inline-flex;
-  color: var(--muted);
-}
-
-
-.menu hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 4px 2px;
-}
-
-
-.menu .head {
-  padding: 6px 10px 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-
-.menu .mhint {
-  max-width: 280px;
-  padding: 0 10px 6px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink);
-}
-
-
-.menu .mhint.faint {
-  padding-top: 6px;
-  color: var(--faint);
-}
-
 
 .menu input {
   width: 100%;

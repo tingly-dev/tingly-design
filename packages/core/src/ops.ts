@@ -86,6 +86,21 @@ function place(node: Node, ref: Element, where: Where): void {
   else ref.append(node);
 }
 
+/**
+ * The nodes a text edit writes: one text node per line, a real `<br>` between
+ * them. A browser edits text as newlines (plaintext-only), but HTML collapses a
+ * newline into a space, so the break only survives as an element
+ * (`.design/text-editing.md`).
+ */
+function textNodes(document: Document, text: string): Node[] {
+  const out: Node[] = [];
+  text.replace(/\r\n?/g, '\n').split('\n').forEach((line, i) => {
+    if (i) out.push(document.createElement('br'));
+    if (line) out.push(document.createTextNode(line));
+  });
+  return out;
+}
+
 export function applyHumanOps(source: string, ops: HumanOp[], document: Document): OpResult {
   const copy = new DesignCopy(source, document);
   const notes: string[] = [];
@@ -115,7 +130,7 @@ export function applyHumanOps(source: string, ops: HumanOp[], document: Document
         notes.push(describeOp(op, handle));
         break;
       case 'text':
-        el.textContent = op.text;
+        el.replaceChildren(...textNodes(document, op.text));
         notes.push(describeOp(op, handle));
         break;
       case 'textRun': {

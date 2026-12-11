@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ShortcutLine } from '../Shortcuts';
 import { IssueList } from '../IssueList';
+import { SidebarSection } from '../../ui/sidebar';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -145,8 +146,7 @@ export function SceneProps({ file }: { file: string }) {
   const trKind = tr[0] || 'cut';
   const trMs = tr[1] ?? '';
   return (
-    <div className="sec">
-      <h3>{t('motion.sceneProps.heading')}</h3>
+    <SidebarSection dense className="sec" title={t('motion.sceneProps.heading')}>
       <Row label={t('motion.sceneProps.id')}>
         <code className="hint">{id}</code>
       </Row>
@@ -192,9 +192,10 @@ export function SceneProps({ file }: { file: string }) {
       <Row label={t('motion.sceneProps.textColor')}>
         <ColorField value={getStyle(style, 'color') ?? ''} onCommit={(v) => set('color', v || null)} label={t('motion.sceneProps.textColor')} />
       </Row>
-      <h3>{t('motion.sceneProps.check')}</h3>
-      <IssueList issues={issues} file={file} valid={t('motion.sceneProps.valid')} />
-    </div>
+      <SidebarSection dense title={t('motion.sceneProps.check')}>
+        <IssueList issues={issues} file={file} valid={t('motion.sceneProps.valid')} />
+      </SidebarSection>
+    </SidebarSection>
   );
 }
 
@@ -222,95 +223,98 @@ export function MotionProps() {
     }
   };
   return (
-    <div className="sec">
+    <SidebarSection dense className="sec">
       <div className="empty" style={{ textAlign: 'center', padding: '8px 0 4px' }}>
         <div style={{ color: 'var(--ink)', fontWeight: 500 }}>{t('motion.motionProps.nothingSelected')}</div>
         {t('motion.motionProps.hint')}
       </div>
-      <h3>{t('motion.motionProps.heading')}</h3>
-      <Row label={t('motion.motionProps.name')}>
-        <Field
-          value={m.title}
-          numeric={false}
-          label={t('motion.motionProps.nameLabel')}
-          onCommit={(v) => v.trim() && editMotion((r) => (r.title = v.trim()), t('motion.journal.title', { title: v.trim() }))}
-        />
-      </Row>
-      <Row label={t('motion.export.fps')}>
-        <Field
-          value={String(m.fps)}
-          unit="fps"
-          label={t('motion.export.fps')}
-          onCommit={(v) => {
-            const n = num(v);
-            if (n >= 1 && n <= 120) editMotion((r) => (r.fps = n), t('motion.journal.fps', { fps: n }));
-          }}
-        />
-      </Row>
-      <Row label={t('motion.motionProps.speed')} title={t('motion.motionProps.speedHint', { min: MIN_SPEED, max: MAX_SPEED })}>
-        <Field
-          key={speedKey}
-          value={String(speedOf(m.speed))}
-          unit="×"
-          step={0.25}
-          label={t('motion.motionProps.speed')}
-          onCommit={(v) => {
-            // a refused value goes back to the one that stands
-            if (v.trim() && !setSpeed(Number(v.trim().replace(/×$/, '')))) setSpeedKey((k) => k + 1);
-          }}
-        />
-      </Row>
-      <h3>{t('motion.motionProps.formats')}</h3>
-      <div className="mformats">
-        {names.map((name, i) => (
-          <div key={name} className="mformat">
-            <span className="mfname">
-              {name}
-              {i === 0 && <span className="faint">{t('motion.motionProps.primary')}</span>}
-            </span>
-            <Field value={String(m.formats[name].size[0])} pre="W" label={t('motion.motionProps.width', { name })} onCommit={(v) => num(v) > 0 && setFormatSize(name, [num(v), m.formats[name].size[1]])} />
-            <Field value={String(m.formats[name].size[1])} pre="H" label={t('motion.motionProps.height', { name })} onCommit={(v) => num(v) > 0 && setFormatSize(name, [m.formats[name].size[0], num(v)])} />
-            {i > 0 ? (
-              <button
-                className="ib"
-                aria-label={t('motion.motionProps.removeLabel', { name })}
-                title={t('motion.motionProps.removeHint')}
-                onClick={() => removeFormat(name)}
-              >
-                ×
-              </button>
-            ) : (
-              <button className="ib" aria-disabled="true" aria-label={t('motion.motionProps.keepPrimary')} title={t('motion.motionProps.keepPrimary')} onClick={() => toast(t('motion.motionProps.keepPrimary'))}>
-                ×
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-      {adding ? (
-        <div className="maddfmt">
-          <SizePicker value={picked} onChange={setPicked} />
-          <div className="maddfmt-actions">
-            <button className="btn primary sm" disabled={!picked || taken} onClick={() => picked && add(picked)}>
-              {picked ? t('motion.motionProps.addSize', { size: `${picked[0]}×${picked[1]}` }) : t('common.add')}
-            </button>
-            <button className="btn ghost sm" onClick={() => setAdding(false)}>
-              {t('common.cancel')}
-            </button>
-            {taken && <span className="hint">{t('motion.motionProps.sizeTaken')}</span>}
-          </div>
+      <SidebarSection dense title={t('motion.motionProps.heading')} sx={{ gap: 2 }}>
+        <Row label={t('motion.motionProps.name')}>
+          <Field
+            value={m.title}
+            numeric={false}
+            label={t('motion.motionProps.nameLabel')}
+            onCommit={(v) => v.trim() && editMotion((r) => (r.title = v.trim()), t('motion.journal.title', { title: v.trim() }))}
+          />
+        </Row>
+        <Row label={t('motion.export.fps')}>
+          <Field
+            value={String(m.fps)}
+            unit="fps"
+            label={t('motion.export.fps')}
+            onCommit={(v) => {
+              const n = num(v);
+              if (n >= 1 && n <= 120) editMotion((r) => (r.fps = n), t('motion.journal.fps', { fps: n }));
+            }}
+          />
+        </Row>
+        <Row label={t('motion.motionProps.speed')} title={t('motion.motionProps.speedHint', { min: MIN_SPEED, max: MAX_SPEED })}>
+          <Field
+            key={speedKey}
+            value={String(speedOf(m.speed))}
+            unit="×"
+            step={0.25}
+            label={t('motion.motionProps.speed')}
+            onCommit={(v) => {
+              // a refused value goes back to the one that stands
+              if (v.trim() && !setSpeed(Number(v.trim().replace(/×$/, '')))) setSpeedKey((k) => k + 1);
+            }}
+          />
+        </Row>
+      </SidebarSection>
+      <SidebarSection dense title={t('motion.motionProps.formats')} sx={{ gap: 2 }}>
+        <div className="mformats">
+          {names.map((name, i) => (
+            <div key={name} className="mformat">
+              <span className="mfname">
+                {name}
+                {i === 0 && <span className="faint">{t('motion.motionProps.primary')}</span>}
+              </span>
+              <Field value={String(m.formats[name].size[0])} pre="W" label={t('motion.motionProps.width', { name })} onCommit={(v) => num(v) > 0 && setFormatSize(name, [num(v), m.formats[name].size[1]])} />
+              <Field value={String(m.formats[name].size[1])} pre="H" label={t('motion.motionProps.height', { name })} onCommit={(v) => num(v) > 0 && setFormatSize(name, [m.formats[name].size[0], num(v)])} />
+              {i > 0 ? (
+                <button
+                  className="ib"
+                  aria-label={t('motion.motionProps.removeLabel', { name })}
+                  title={t('motion.motionProps.removeHint')}
+                  onClick={() => removeFormat(name)}
+                >
+                  ×
+                </button>
+              ) : (
+                <button className="ib" aria-disabled="true" aria-label={t('motion.motionProps.keepPrimary')} title={t('motion.motionProps.keepPrimary')} onClick={() => toast(t('motion.motionProps.keepPrimary'))}>
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
         </div>
-      ) : (
-        <button className="btn outline" onClick={() => setAdding(true)}>
-          {t('motion.motionProps.addFormat')}
-        </button>
-      )}
-      <p className="hint" style={{ margin: 0 }}>
-        {t('motion.motionProps.formatsHint')}
-      </p>
-      <h3>{t('motion.motionProps.shortcuts')}</h3>
-      <ShortcutLine kind="motion" />
-    </div>
+        {adding ? (
+          <div className="maddfmt">
+            <SizePicker value={picked} onChange={setPicked} />
+            <div className="maddfmt-actions">
+              <button className="btn primary sm" disabled={!picked || taken} onClick={() => picked && add(picked)}>
+                {picked ? t('motion.motionProps.addSize', { size: `${picked[0]}×${picked[1]}` }) : t('common.add')}
+              </button>
+              <button className="btn ghost sm" onClick={() => setAdding(false)}>
+                {t('common.cancel')}
+              </button>
+              {taken && <span className="hint">{t('motion.motionProps.sizeTaken')}</span>}
+            </div>
+          </div>
+        ) : (
+          <button className="btn outline" onClick={() => setAdding(true)}>
+            {t('motion.motionProps.addFormat')}
+          </button>
+        )}
+        <p className="hint" style={{ margin: 0 }}>
+          {t('motion.motionProps.formatsHint')}
+        </p>
+      </SidebarSection>
+      <SidebarSection dense title={t('motion.motionProps.shortcuts')}>
+        <ShortcutLine kind="motion" />
+      </SidebarSection>
+    </SidebarSection>
   );
 }
 
@@ -418,8 +422,7 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
     />
   );
   return (
-    <div className="sec manim">
-      <h3>{t('motion.anim.heading')}</h3>
+    <SidebarSection dense className="sec manim" title={t('motion.anim.heading')}>
       <Row label={t('motion.anim.enter')}>{presetRow('in', shown.inSpec)}</Row>
       {shown.inSpec && (
         <>
@@ -500,6 +503,6 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
       <p className="hint" style={{ margin: 0 }}>
         {t('motion.anim.hint')}
       </p>
-    </div>
+    </SidebarSection>
   );
 }

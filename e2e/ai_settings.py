@@ -1,7 +1,7 @@
 """AI model settings: the dialog from the launcher and from a project, a custom Claude Code address + reachability
 through the mock (python3 e2e/mock_anthropic.py), a token handed to ImageGen, the key never read back, and the
 prompt bar's setup hint when no claude command runs.
-Run with `pnpm dev` up and NO ANTHROPIC_* in its environment, DC_CONFIG=<a temp file>, and the mock on 8790:
+Run with `pnpm dev` up, NO ANTHROPIC_* in its environment, and `DC_CONFIG` pointing at a config whose `ai` section is empty, plus the mock on 8790:
 python3 e2e/ai_settings.py  (DC_CHROME=/path/to/chrome to use another Chromium; SHOTS=<dir> to keep screenshots)"""
 import os, asyncio, json, urllib.request
 from playwright.async_api import async_playwright, expect
@@ -63,9 +63,11 @@ async def main():
         claude, image = dlg.locator('[data-card=claude]'), dlg.locator('[data-card=image]')
         # Claude Code opens on its own sign-in and needs nothing; its tabs hold only their own fields
         await expect(claude.locator('[data-mode=local]')).to_have_attribute('aria-pressed', 'true')
-        await expect(claude.locator('input')).to_have_count(1)  # only the claude command's own field
+        await expect(claude.locator('input:not([type=checkbox])')).to_have_count(1)  # only the claude command's own field
         await expect(claude.locator('[data-claude-command] input')).to_have_count(1)
         await expect(claude.locator('[data-mode=box]')).to_contain_text('suggested')
+        # a delegated run starts clean unless this is ticked
+        await expect(claude.locator('[data-global-config] input')).not_to_be_checked()
         # with nothing saved and no host gateway, the endpoint is the local sign-in, and there is nothing to restore
         await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('Local sign-in')
         await expect(claude.locator('[data-claude-reset]')).to_have_count(0)
@@ -90,11 +92,13 @@ async def main():
         # ImageGen can take that token instead of asking for it again (a copy made when saved)
         await image.locator('[data-reuse]').click()
         await expect(image.locator('[data-reused]')).to_contain_text('Claude Code')
+        await claude.locator('[data-global-config] input').check()
         await shot(pg, '1b-tingly-box-profile.png')
         await dlg.get_by_role('button', name='Save').click()
         await expect(dlg).to_have_count(0)
         cfg = json.load(urllib.request.urlopen(BASE + '/api/ai-config'))
         check(cfg['claude']['mode'] == {'value': 'box', 'source': 'saved'} and cfg['claude']['launchUrl'].endswith('/tingly/claude_code:p1'), 'Claude Code is pointed at the Box profile')
+        check(cfg['claude']['seeGlobalConfig'] is True, 'the clean-run switch is saved')
         check(cfg['image']['key'] == {'set': True, 'source': 'saved'}, 'the token was handed to ImageGen')
         check('box-token' not in json.dumps(cfg), 'no key in the response')
         await pg.locator('button[aria-label="AI model settings"]').click()
@@ -104,6 +108,7 @@ async def main():
         await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('claude_code:p1')
         await expect(claude.locator('[data-endpoint-source-label]')).to_have_text('Saved here')
         await expect(claude.locator('[data-claude-reset]')).to_be_visible()
+        await expect(claude.locator('[data-global-config] input')).to_be_checked()
         # a custom Claude Code address: a bad one is refused, a live one is reachable through one GET, and no completion is spent
         await claude.locator('[data-mode=custom]').click()
         await claude.get_by_label('Claude Code Address').fill('ftp://nope')
@@ -128,7 +133,7 @@ async def main():
         await expect(pg.locator('[role=dialog]')).to_be_visible()
         await expect(pg.locator('[role=dialog] [data-card=image] input[type=password]')).to_have_attribute('placeholder', 'Saved on this machine · type to replace')
         await pg.locator('[role=dialog] [data-mode=local]').click()
-        await expect(pg.locator('[role=dialog] [data-card=claude] input')).to_have_count(1)  # the claude command's own field
+        await expect(pg.locator('[role=dialog] [data-card=claude] input:not([type=checkbox])')).to_have_count(1)  # the claude command's own field
         await shot(pg, '3-project-claude-local.png')
         # a key stays with the address it was saved for: another address does not inherit it
         await pg.locator('[role=dialog] [data-card=image] [data-image-preset=custom]').click()
@@ -151,6 +156,12 @@ async def main():
         check(cfg['claude']['box']['key']['set'] is False, 'Restore default forgets the saved Box token')
         await shot(pg, '4-claude-restored.png')
         await pg.keyboard.press('Escape')
+        # the same dialog in Chinese, for the picture set
+        await pg.goto(BASE + '/?lang=zh')
+        await pg.wait_for_timeout(1500)
+        await pg.locator('button[aria-label="AI 模型设置"]').click()
+        await expect(pg.locator('[role=dialog]')).to_be_visible()
+        await shot(pg, '5-ai-settings-zh.png')
         check(not errs, f'no page errors {errs}')
         await b.close()
 asyncio.run(main())

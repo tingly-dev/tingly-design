@@ -83,16 +83,13 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Unit tests
-        run: pnpm test
+        run: script/check/unit
 
       - name: Typecheck
-        run: pnpm typecheck
+        run: script/check/type
 
-      - name: Bundle
-        run: pnpm bundle
-
-      - name: Start the bundle like a host
-        run: .github/scripts/smoke-bundle.sh dist/tingly-design "${{ steps.version.outputs.version }}"
+      - name: Bundle and start it like a host
+        run: script/check/bundle --expect-version "${{ steps.version.outputs.version }}"
 
       # The bundle carries no sample projects; the examples are a download of their own on the same tag.
       - name: Build the examples download

@@ -5,19 +5,21 @@
  *   import            core, i18n
  *   sandbox           core, export
  *   server            core, export, i18n
- *   editor            core, export, i18n, import
+ *   editor            core, export, i18n, import, ui
+ *   ui                no other package (MUI, emotion, Tabler only)
  * Nothing imports sandbox: it is used as its built IIFEs. Tests are not checked.
  * `pnpm depcheck` runs it; CI fails on a new arrow or a new cycle (see .design/import-cycles.md).
  */
-const sources = ['apps/editor', 'apps/server', 'packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/sandbox'];
+const sources = ['apps/editor', 'apps/server', 'packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/sandbox', 'packages/ui'];
 const allowed = {
-  'apps/editor': ['packages/core', 'packages/export', 'packages/i18n', 'packages/import'],
+  'apps/editor': ['packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/ui'],
   'apps/server': ['packages/core', 'packages/export', 'packages/i18n'],
   'packages/core': [],
   'packages/export': [],
   'packages/i18n': [],
   'packages/import': ['packages/core', 'packages/i18n'],
   'packages/sandbox': ['packages/core', 'packages/export'],
+  'packages/ui': [],
 };
 
 module.exports = {

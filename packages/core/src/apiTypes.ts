@@ -6,6 +6,7 @@ import type { DocTab } from './docs';
 import type { ProjectKind } from './kinds';
 import type { Participant, PointerTarget } from './pointer';
 import type { PptxDiagnostic, PptxReport } from './pptx';
+import type { Verification } from './runs';
 import type { Params } from './sql';
 import type { VersionFileDiff, VersionMeta } from './versions';
 
@@ -84,6 +85,10 @@ export type ServerEvent =
       interjection?: { text: string; state: 'queued' | 'sent' | 'read' | 'failed'; at: number };
       /** the answer being written now (partial stream-json output), full text so far; '' when the block ended */
       stream?: string;
+      /** a tool call that failed, with the one-line reason the agent saw (a permission denial, a missing Chrome) */
+      toolError?: { tool: string; message: string };
+      /** at the end of a run: whether it checked what it drew, and what that found */
+      verification?: Verification;
     }
   /** images or fonts were added or removed (binary files carry no content in events) */
   | { type: 'assets'; path?: string }
@@ -108,15 +113,15 @@ export interface Health {
   projectsPath?: string;
   /** whether the projects folder is inside a git repository */
   projectsInRepo?: boolean;
-  /** false when the host keeps every project in its own projects folder (DC_LINKS=0) */
+  /** false when the host keeps every project in its own projects folder (`server.links: false`) */
   links?: boolean;
   version?: string;
   /** the host contract's version (docs/en/embedding.md) */
   protocol?: number;
   basePath?: string;
-  /** the server's DC_THEME: a mode name, inline JSON or a parsed .json file */
+  /** the config's `editor.theme`: a mode name, inline JSON or a parsed .json file */
   theme?: unknown;
-  /** the server's DC_LANG: the language when neither the URL nor the person chose */
+  /** the config's `editor.lang`: the language when neither the URL nor the person chose */
   lang?: string;
 }
 

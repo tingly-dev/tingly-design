@@ -1,6 +1,6 @@
 """Image generation: the dialog's ImageGen card (Tingly Box's address with a token, an OpenAI-style address with its own key), then the server's /images route through the mock (python3 e2e/mock_images.py): a picture made and kept in uploads/, one
 edited, the gateway's refusal passed on, a path outside uploads/ refused, the key never read back.
-`pnpm e2e image_gen` starts what it needs; by hand: `pnpm dev` with NO ANTHROPIC_* / DC_IMAGE_* in its environment, DC_CONFIG=<a temp file>, python3 e2e/mock_anthropic.py and python3 e2e/mock_images.py <log> (8790 and 8791):
+`pnpm e2e image_gen` starts what it needs; by hand: `pnpm dev` with NO ANTHROPIC_* in its environment, `DC_CONFIG` pointing at a config whose `ai` section is empty, python3 e2e/mock_anthropic.py and python3 e2e/mock_images.py <log> (8790 and 8791):
 python3 e2e/image_gen.py  (DC_CHROME=/path/to/chrome; SHOTS=<dir> to keep screenshots; DC_MOCK_LOG=<log> to check what the mock received)"""
 import os, asyncio, json, urllib.request, urllib.error, shutil
 from playwright.async_api import async_playwright, expect

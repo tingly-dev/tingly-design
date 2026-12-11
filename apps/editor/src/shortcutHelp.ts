@@ -92,7 +92,7 @@ export const KIND_SHORTCUTS: Record<ProjectKind, Shortcut[]> = {
     ...SELECTION,
     { id: 'group', keys: '⌘G / ⇧⌘G' },
     { id: 'clipboard', keys: '⌘C ⌘X ⌘V' },
-    { id: 'order', keys: '[ ]' },
+    { id: 'order', keys: '[ ] · ⌥↑ ⌥↓' },
     { id: 'moveToBoard', keys: 'M' },
     { id: 'presentFull', keys: 'F' },
     { id: 'deselect', keys: 'Esc', top: true },

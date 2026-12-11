@@ -124,6 +124,15 @@ if (asked) {
   }
 }
 
+// `FAKE_CHECK_ERROR: <message>`: a Bash check that failed, as the server would see it (tool_use + tool_result)
+const failedCheck = /FAKE_CHECK_ERROR: ([^\n]+)/.exec(prompt);
+if (failedCheck) {
+  const id = 'toolu_fake_check';
+  out({ type: 'assistant', session_id: session, message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'node tingly-design.mjs check "/p" --json --snapshots' } }] } });
+  out({ type: 'user', session_id: session, message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: true, content: [{ type: 'text', text: failedCheck[1].trim() }] }] } });
+  log({ ev: 'checkError', text: failedCheck[1].trim() });
+}
+
 // `FAKE_WRITE: <path>` … `FAKE_END`: write a file as the Edit tool would (path from the working directory);
 // `FAKE_WAIT: <path>`: then, like a model told to, wait until that file is newer than the writes and log what it says
 let wrote = 0;

@@ -1,10 +1,12 @@
-import { memo, useState, type CSSProperties } from 'react';
+import { memo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NOTE_SIZES, isShape, noteBox, type NoteEntry } from '@dc/core';
-import { useStore } from '../../store';
+import { NOTE_SIZES, isShape, lockAxis, noteBox, readModifiers, type NoteEntry } from '@dc/core';
+import { canvasOf, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
-import { startCrop, updateNote } from '../../actions';
+import { addNote, startCrop, updateNote } from '../../actions';
 import { api } from '../../api';
+import { boardAt, landNoteOnBoard } from '../../canvasMove';
+import { toCanvas } from './view';
 import { CropEditor } from './CropEditor';
 
 export const TEXT_COLORS: Record<string, string> = {
@@ -94,6 +96,9 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const project = useStore((s) => s.project);
   const cropping = useStore((s) => s.cropping === id);
   const [live, setLive] = useState<NoteEntry | null>(null);
+  const [dimmed, setDimmed] = useState(false);
+  // Escape cancels this edit: the blur it triggers must not commit what was typed
+  const cancelled = useRef(false);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
 
   if (typeof note.x !== 'number' || typeof note.y !== 'number') return null;
@@ -102,53 +107,132 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const shape = isShape(n);
   const title = n.kind === 'title1';
 
-  /** Move or resize with the pointer; commits one edit on release. */
+  /** Move or resize with the pointer; commits one edit on release. A move dropped on an artboard becomes its child. */
   const drag = (e: React.PointerEvent, handle: Handle | 'move') => {
     if (e.button !== 0 || mode === 'play' || tool !== 'select' || cropping) return;
     e.stopPropagation();
     e.preventDefault();
     useStore.setState({ selection: { kind: 'note', id } });
     if (editing || note.locked) return;
+    const element = e.currentTarget as HTMLElement;
     const sx = e.clientX;
     const sy = e.clientY;
     const zoom = useStore.getState().view.zoom;
     const base = structuredClone(note);
+    const box0 = noteBox(base);
+    const canvasBox = document.querySelector('.canvas')?.getBoundingClientRect() ?? null;
+    const startPage = canvasBox ? toCanvas(e.clientX - canvasBox.left, e.clientY - canvasBox.top) : { x: box0.x, y: box0.y };
+    const grab = { x: startPage.x - box0.x, y: startPage.y - box0.y };
     let cur: NoteEntry = base;
     let moved = false;
+    let captured = false;
+    // the artboard the pointer is over (its highlight is drawn by the canvas from `moveDrag`)
+    let over: string | null = null;
+    let overLocked = false;
+    let dropPlace = { x: box0.x, y: box0.y };
+    let duplicate = readModifiers(e, 'move').duplicate;
+    let axisLock = readModifiers(e, 'move').axisLock;
+    let raf = 0;
+    let pending: PointerEvent | null = null;
     document.querySelector('.app')?.classList.add('dragging');
-    const move = (ev: PointerEvent) => {
-      const dx = Math.round((ev.clientX - sx) / zoom);
-      const dy = Math.round((ev.clientY - sy) / zoom);
-      if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
-      moved = true;
+    const clearDrop = (keepDimmed = false) => {
+      over = null;
+      overLocked = false;
+      if (!keepDimmed) setDimmed(false);
+      if (useStore.getState().moveDrag?.note === id) useStore.setState({ moveDrag: null });
+    };
+
+    /** One pointer position: over an artboard the note stays put and the target lights up; elsewhere it follows. */
+    const apply = (ev: PointerEvent) => {
+      const mods = readModifiers(ev, 'move');
+      const rawDx = Math.round((ev.clientX - sx) / zoom);
+      const rawDy = Math.round((ev.clientY - sy) / zoom);
+      if (!moved && Math.abs(rawDx) + Math.abs(rawDy) < 2) return;
+      if (!moved) {
+        moved = true;
+        setDimmed(false);
+      }
+      if (!captured) {
+        // the pointer keeps reporting to this document after it leaves the note (and over an artboard's iframe)
+        try {
+          element.setPointerCapture(ev.pointerId);
+        } catch {
+          // no capture: the note still follows the pointer while it is under it
+        }
+        captured = true;
+      }
+      if (handle === 'move' && canvasBox) {
+        const page = toCanvas(ev.clientX - canvasBox.left, ev.clientY - canvasBox.top);
+        const target = boardAt(page.x, page.y, '');
+        duplicate = mods.duplicate;
+        axisLock = mods.axisLock;
+        if (target) {
+          const locked = !!canvasOf(useStore.getState()).boards[target]?.locked;
+          // Shift keeps the movement on one axis, as an element dragged out of an artboard does
+          let px = page.x - grab.x;
+          let py = page.y - grab.y;
+          if (axisLock) {
+            if (Math.abs(px - box0.x) >= Math.abs(py - box0.y)) py = box0.y;
+            else px = box0.x;
+          }
+          over = target;
+          overLocked = locked;
+          dropPlace = { x: px, y: py };
+          setLive(null);
+          setDimmed(true);
+          useStore.setState({
+            moveDrag: {
+              from: '',
+              note: id,
+              tid: 0,
+              rect: { x: 0, y: 0, w: box0.w, h: box0.h },
+              width: box0.w,
+              at: page,
+              grab,
+              origin: { x: box0.x, y: box0.y },
+              place: dropPlace,
+              target,
+              targetLocked: locked,
+              duplicate,
+              axisLock,
+            },
+          });
+          return;
+        }
+      }
+      clearDrop();
       const c = structuredClone(base);
       if (handle === 'move') {
+        const { dx, dy } = lockAxis(rawDx, rawDy, readModifiers(ev, 'move').axisLock);
         c.x += dx;
         c.y += dy;
         if (c.x2 !== undefined) c.x2 += dx;
         if (c.y2 !== undefined) c.y2 += dy;
       } else if (handle === 'p1') {
-        c.x += dx;
-        c.y += dy;
+        c.x += rawDx;
+        c.y += rawDy;
       } else if (handle === 'p2') {
-        c.x2 = (c.x2 ?? c.x) + dx;
-        c.y2 = (c.y2 ?? c.y) + dy;
+        c.x2 = (c.x2 ?? c.x) + rawDx;
+        c.y2 = (c.y2 ?? c.y) + rawDy;
       } else if (handle === 'e') {
-        c.w = Math.max(80, (c.w ?? 240) + dx);
+        const before = c.w ?? 240;
+        c.w = Math.max(80, before + rawDx);
+        if (readModifiers(ev, 'resize').fromCenter) c.x += Math.round((before - c.w) / 2);
       } else {
+        const mods = readModifiers(ev, 'resize');
         const b = noteBox(base);
         let { x, y, w, h } = b;
-        if (handle.includes('e')) w = Math.max(8, b.w + dx);
-        if (handle.includes('s')) h = Math.max(8, b.h + dy);
+        if (handle.includes('e')) w = Math.max(8, b.w + rawDx);
+        if (handle.includes('s')) h = Math.max(8, b.h + rawDy);
         if (handle.includes('w')) {
-          w = Math.max(8, b.w - dx);
+          w = Math.max(8, b.w - rawDx);
           x = b.x + b.w - w;
         }
         if (handle.includes('n')) {
-          h = Math.max(8, b.h - dy);
+          h = Math.max(8, b.h - rawDy);
           y = b.y + b.h - h;
         }
-        if (ev.shiftKey && shape) {
+        if (mods.keepRatio && (shape || note.kind === 'image')) {
           const k = Math.max(w / b.w, h / b.h);
           w = Math.round(b.w * k);
           h = Math.round(b.h * k);
@@ -158,6 +242,11 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
           const k = Math.abs(w / b.w - 1) >= Math.abs(h / b.h - 1) ? w / b.w : h / b.h;
           w = Math.max(8, Math.round(b.w * k));
           h = Math.max(8, Math.round(b.h * k));
+        }
+        if (mods.fromCenter) {
+          x = Math.round(b.x + (b.w - w) / 2);
+          y = Math.round(b.y + (b.h - h) / 2);
+        } else {
           if (handle.includes('w')) x = b.x + b.w - w;
           if (handle.includes('n')) y = b.y + b.h - h;
         }
@@ -166,28 +255,124 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       cur = c;
       setLive(c);
     };
-    const up = () => {
+    // one update per frame: a pointer that reports faster than the display does not re-render the note each event
+    const move = (ev: PointerEvent) => {
+      pending = ev;
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const pendingEv = pending;
+          pending = null;
+          if (pendingEv) apply(pendingEv);
+        });
+      }
+    };
+
+    const release = (keepDimmed = false) => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      pending = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
+      window.removeEventListener('keydown', key);
+      if (captured) {
+        try {
+          element.releasePointerCapture(e.pointerId);
+        } catch {
+          // capture was never taken
+        }
+      }
       document.querySelector('.app')?.classList.remove('dragging');
+      clearDrop(keepDimmed);
+    };
+
+    const up = (ev: PointerEvent) => {
+      // the last point before release is the drop: flush the frame that was waiting
+      if (pending) {
+        const pendingEv = pending;
+        pending = null;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        apply(pendingEv);
+      }
+      const target = over;
+      const locked = overLocked;
+      const place = dropPlace;
+      const wasMoved = moved;
+      duplicate = readModifiers(ev, 'move').duplicate;
+      if (!wasMoved) return release();
       setLive(null);
-      if (!moved) return;
+      if (target && !locked) {
+        // the canvas item becomes markup in the target artboard; one undo group takes it back. Kept
+        // dimmed until the write lands so the note does not flash at its old spot meanwhile.
+        release(true);
+        void landNoteOnBoard(id, target, place, duplicate).then(() => setDimmed(false));
+        return;
+      }
+      release();
+      if (target && locked) return;
+      // Alt drags a copy: the original stays where it was and the copy lands under the pointer
+      if (duplicate && handle === 'move') {
+        addNote({ ...base, ...pick(cur) });
+        return;
+      }
       editCanvas((cv) => {
         if (cv.notes[id]) cv.notes[id] = { ...cv.notes[id], ...pick(cur) };
       }, `${id} ${handle === 'move' ? 'moved' : 'resized'}`);
     };
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      ev.preventDefault();
+      setLive(null);
+      release();
+    };
+
+    // a lost pointer or a blurred window leaves the note where it started
+    const cancel = () => {
+      setLive(null);
+      release();
+    };
+
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
+    window.addEventListener('keydown', key);
   };
 
-  const commitText = (text: string) => {
+  const commitText = (text: string, cancel = false) => {
     useStore.setState({ editingNote: null });
-    if (!text.trim() && !note.text?.trim()) {
+    if (!note.text?.trim() && (cancel || !text.trim())) {
+      // a note made only to be typed into does not stay behind empty
       editCanvas((c) => void delete c.notes[id], `${id} removed (empty)`, false);
       useStore.setState({ selection: null });
       return;
     }
-    if (text !== note.text) updateNote(id, { text }, 'text');
+    if (!cancel && text !== note.text) updateNote(id, { text }, 'text');
+  };
+
+  /** A note's textarea finishes like text edited in place on an artboard (`.design/text-editing.md`):
+   *  Enter writes a line break, ⌘/Ctrl+Enter finishes, Escape cancels, a blur commits — and an IME's
+   *  own Enter/Escape belongs to the composition, never to this edit. */
+  const noteKeys = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    e.stopPropagation();
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelled.current = true;
+      e.currentTarget.blur();
+    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      e.currentTarget.blur();
+    }
+  };
+
+  const noteBlur = (e: React.FocusEvent<HTMLTextAreaElement>) => {
+    const cancel = cancelled.current;
+    cancelled.current = false;
+    commitText(e.currentTarget.value, cancel);
   };
 
   const handles: Handle[] = line ? ['p1', 'p2'] : shape ? ['nw', 'ne', 'sw', 'se'] : title ? [] : ['e'];
@@ -281,10 +466,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       minWidth: editing ? 120 : undefined,
     };
     body = editing ? (
-      <textarea autoFocus defaultValue={n.text} aria-label={t('canvas.note.titleLabel')} rows={Math.max(1, (n.text ?? '').split('\n').length)} onBlur={(e) => commitText(e.currentTarget.value)} onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) e.currentTarget.blur();
-      }} style={{ width: Math.max(160, (n.text?.length ?? 4) * size * 0.95) }} />
+      <textarea autoFocus defaultValue={n.text} aria-label={t('canvas.note.titleLabel')} rows={Math.max(1, (n.text ?? '').split('\n').length)} onBlur={noteBlur} onKeyDown={noteKeys} style={{ width: Math.max(160, (n.text?.length ?? 4) * size * 0.95) }} />
     ) : (
       n.text || <span style={{ opacity: 0.35 }}>{t('canvas.text.placeholder')}</span>
     );
@@ -303,10 +485,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       background: `var(--note-${n.fill ?? 'default'}, var(--note-default))`,
     };
     body = editing ? (
-      <textarea autoFocus defaultValue={n.text} aria-label={t('canvas.note.contentLabel')} style={{ minHeight: Math.max(24, size * 1.45 * 3) }} onBlur={(e) => commitText(e.currentTarget.value)} onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape') e.currentTarget.blur();
-      }} />
+      <textarea autoFocus defaultValue={n.text} aria-label={t('canvas.note.contentLabel')} style={{ minHeight: Math.max(24, size * 1.45 * 3) }} onBlur={noteBlur} onKeyDown={noteKeys} />
     ) : (
       n.text
     );
@@ -317,6 +496,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       className={cls}
       style={{
         ...style,
+        ...(dimmed ? { opacity: 0.35 } : {}),
         ...(selected ? { ['--ow' as string]: 'calc(1.5px / var(--z, 1))', ['--z' as string]: String(z) } : {}),
         cursor: tool === 'select' && mode === 'edit' ? 'default' : undefined,
       }}
