@@ -83,7 +83,7 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 
 | 消息 | 作用 |
 |---|---|
-| `{ type: 'tingly-design:open', project: 'tingly-box-console-canvas' }` | 打开一个项目；`project: null` 回到启动页。 |
+| `{ type: 'tingly-design:open', project: 'tingly-box-console-canvas', surface: 'console' }` | 打开一个项目；`project: null` 回到启动页。可选的 `surface`（`portal`、`console`、`preview`）说明宿主指的是哪个产品面：完整的 `search` 优先，合法的 `project` 打开它的控制台，没有项目则回门户。这一版展示不了的面（没有项目的 `console`、还没有路由的 `preview`）保持不动；不认识的值忽略。 |
 | `{ type: 'tingly-design:open', search: '?p=tingly-design-intro-slides&s=box' }` | 还原宿主记下的完整地址（见下面的 `location`）。 |
 | `{ type: 'tingly-design:set-theme', theme }` | 应用一个主题直到页面刷新；`theme` 是预设名、令牌或 Tingly Box 的调色板（见[主题](theming.md)）。 |
 | `{ type: 'tingly-design:set-language', language: 'zh' }` | 切换界面语言直到页面刷新；认 `zh-CN`、`en-US` 这类标签，不认识的语言忽略。也可以在嵌入地址上带 `?lang=zh`。 |
@@ -93,10 +93,12 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 
 | 消息 | 时机 |
 |---|---|
-| `{ type: 'tingly-design:ready', version, protocol, project, search, language, capabilities }` | 每次页面加载：启动页（`project: null`）或某个项目；`language` 是当前界面语言，`capabilities` 是这一版编辑器认识的宿主能力。 |
+| `{ type: 'tingly-design:ready', version, protocol, project, search, language, capabilities, surface, kind? }` | 每次页面加载：启动页（`project: null`，`surface: 'portal'`）或某个项目（`surface: 'console'`，项目文件能认出类型时带 `kind`）；`language` 是当前界面语言，`capabilities` 是这一版编辑器认识的宿主能力。 |
 | `{ type: 'tingly-design:location', project, search }` | 项目里的地址变了（换了幻灯片、标签页、视图）。 |
 | `{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }` | 任何主题变化，包括用户自己挑的。 |
 | `{ type: 'tingly-design:language-changed', language }` | 任何语言变化，包括用户在外观菜单里选的。 |
+
+`ready.surface` 说明这一帧挂的是哪个产品面：`portal`（首页）、`console`（一个项目的编辑器），或 `preview`（预留给预览路由，这一版没有，不会发出）。`kind` 是 `design`、`slides`、`design-system`、`dashboard`、`docs`、`motion` 之一；没有打开项目、或项目文件认不出类型时省略。控制台在项目的类型确定（或打开失败）之后才发 `ready`，所以每次页面加载仍只有一条，信息是完整的。忽略这些字段的旧宿主行为与以前完全一致。
 
 宿主把 `search` 记进自己的地址（`/design?p=tingly-design-intro-slides&s=box`），返回键、刷新和分享链接就都能用：加载时嵌入 `<前缀>/` 加上这段 search 即可。
 
@@ -131,7 +133,7 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 
 ## 版本
 
-`protocol`（清单、就绪行和 `/api/health` 里都有）在加入 `hello` 握手和 `ready` 的 `capabilities` 后升到 **2**。不发 `hello` 的宿主仍能工作，走浏览器行为；但宿主遇到不认识的 protocol 应拒绝启动。老宿主可以忽略的新增不改这个数。
+`protocol`（清单、就绪行和 `/api/health` 里都有）在加入 `hello` 握手和 `ready` 的 `capabilities` 后升到 **2**。不发 `hello` 的宿主仍能工作，走浏览器行为；但宿主遇到不认识的 protocol 应拒绝启动。老宿主可以忽略的新增不改这个数：`ready` 上的 `surface` / `kind` 和 `open` 上可选的 `surface` 就是这样加的。
 
 ---
 

@@ -1,4 +1,4 @@
-import { HOST_CAPABILITIES, isHostMessage, parseHello, type HostCapability, type HostCapabilities } from '@dc/core';
+import { HOST_CAPABILITIES, isHostMessage, isSurface, parseHello, type HostCapability, type HostCapabilities, type ProjectKind, type Surface } from '@dc/core';
 import { at } from './base';
 import { currentLanguage, setLanguage } from './i18n';
 import { setTheme, type ThemeInput } from './theme';
@@ -38,7 +38,19 @@ function parentOrigin(): string | null {
 const TARGET_ORIGIN = EMBEDDED ? parentOrigin() : null;
 
 export type ToHost =
-  | { type: 'tingly-design:ready'; version: string | null; protocol: number | null; project: string | null; search: string; language: string; capabilities: HostCapability[] }
+  | {
+      type: 'tingly-design:ready';
+      version: string | null;
+      protocol: number | null;
+      project: string | null;
+      search: string;
+      language: string;
+      capabilities: HostCapability[];
+      /** Which product surface this frame shows; `preview` is reserved for a route not built yet. */
+      surface: Surface;
+      /** The kind of the open project, when one is open and its files name a kind. */
+      kind?: ProjectKind;
+    }
   | { type: 'tingly-design:location'; project: string | null; search: string };
 
 /** What the host declared in its hello; empty until one arrives. */
@@ -55,8 +67,12 @@ function tell(m: ToHost): void {
 
 const projectOf = (search: string) => new URLSearchParams(search).get('p');
 
-/** Loaded: the host learns our version, where we are, and the capabilities this version understands. */
-export function announceReady(health: { version?: string; protocol?: number } | null): void {
+/**
+ * Loaded: the host learns our version, where we are, which surface we show, and the capabilities
+ * this version understands. A console announces once its project's kind is known, so one `ready`
+ * per page load carries the complete picture.
+ */
+export function announceReady(health: { version?: string; protocol?: number } | null, surface: Surface, kind?: ProjectKind): void {
   tell({
     type: 'tingly-design:ready',
     version: health?.version ?? null,
@@ -65,6 +81,8 @@ export function announceReady(health: { version?: string; protocol?: number } | 
     search: location.search,
     language: currentLanguage(),
     capabilities: [...HOST_CAPABILITIES],
+    surface,
+    ...(kind ? { kind } : {}),
   });
 }
 
@@ -81,17 +99,30 @@ export function goTo(project: string | null): void {
 
 const PROJECT_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
-/** The host may open a project, or the launcher, from its own navigation. */
-function openFromHost(project: string | null | undefined, search: string | undefined): void {
+/**
+ * The host may open a project, or the launcher, from its own navigation. It may also name the
+ * surface it means (`.design/suite-architecture.md` §2.5): a full address wins, then a project name
+ * opens that project's console, then no project opens the portal. A surface this build cannot show
+ * is left alone — `preview` has no route yet, and a `console` needs a project — and the next `ready`
+ * reports the surface the editor really shows. An invalid project name is still ignored.
+ */
+function openFromHost(project: string | null | undefined, search: string | undefined, surface: Surface | undefined): void {
   if (typeof search === 'string' && search.startsWith('?') && PROJECT_NAME.test(projectOf(search) ?? '')) {
     location.href = at('') + search;
     return;
   }
-  if (project == null || project === '') goTo(null);
-  else if (typeof project === 'string' && PROJECT_NAME.test(project)) goTo(project);
+  if (typeof project === 'string' && PROJECT_NAME.test(project)) {
+    goTo(project);
+    return;
+  }
+  if (project == null || project === '') {
+    if (surface === 'preview' || surface === 'console') return;
+    goTo(null);
+  }
+  // a project name that is not one: ignored, as before
 }
 
-/** One message from the host: the three it may ask of us, and its capability declaration. */
+/** One message from the host: the four it may ask of us, and its capability declaration. */
 function onHostMessage(e: MessageEvent): void {
   if (e.source !== window.parent && e.source !== window.opener) return;
   // with a known parent origin, only messages from it; without one, the source check above stands
@@ -100,7 +131,7 @@ function onHostMessage(e: MessageEvent): void {
   if (!isHostMessage(d)) return;
   switch (d.type) {
     case 'tingly-design:open':
-      return openFromHost(d.project, d.search);
+      return openFromHost(d.project, d.search, isSurface(d.surface) ? d.surface : undefined);
     case 'tingly-design:set-theme':
       if (d.theme) setTheme(d.theme as ThemeInput);
       return;
