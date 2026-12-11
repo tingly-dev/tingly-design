@@ -616,6 +616,14 @@ describe('assets, uploads and the files pane', () => {
     const outside = await http('GET', `/api/projects/${p}/entry?path=${encodeURIComponent('../secret.txt')}`);
     expect(outside.status).toBe(400);
     expect(await outside.json()).toMatchObject({ code: 'notProjectFile' });
+
+    // a file that is not there is a 404 with a stable code, through the pane and through /raw alike
+    const missingEntry = await fetch(`${base}/api/projects/${p}/entry?path=${encodeURIComponent('assets/missing.png')}`);
+    expect(missingEntry.status).toBe(404);
+    expect(await missingEntry.json()).toMatchObject({ code: 'notFound' });
+    const missingRaw = await fetch(`${base}/api/projects/${p}/raw/assets/missing.png`);
+    expect(missingRaw.status).toBe(404);
+    expect(await missingRaw.json()).toMatchObject({ code: 'notFound' });
   });
 });
 
@@ -1070,6 +1078,11 @@ describe('image-generation settings', () => {
     const absent = await http('PUT', '/api/projects/contract-no-such-project/image-gen', { enabled: true });
     expect(absent.status).toBe(404);
     expect(await absent.json()).toMatchObject({ code: 'noProject' });
+
+    // reading it for a project that is not there is the same 404, not a made-up state
+    const unreadable = await http('GET', '/api/projects/contract-no-such-project/image-gen');
+    expect(unreadable.status).toBe(404);
+    expect(await unreadable.json()).toMatchObject({ code: 'noProject' });
   });
 });
 

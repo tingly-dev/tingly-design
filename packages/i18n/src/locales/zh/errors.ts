@@ -9,6 +9,7 @@ export default {
   templateKind: '模板 {{template}} 不适用于这个项目类型',
   badSize: '尺寸是宽和高两个像素值，各在 1 到 7680 之间',
   notProjectFile: '不是项目里的文件：{{path}}',
+  notFound: '这个文件不在项目里：{{path}}',
   notAssetPath: '不是素材路径：{{path}}',
   noProject: '没有叫 {{name}} 的项目',
   badFolderPath: '请写完整路径，比如 ~/work/site 或 /Users/me/site：{{path}}',
