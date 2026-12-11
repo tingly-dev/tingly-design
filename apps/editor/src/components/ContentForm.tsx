@@ -6,6 +6,7 @@ import { closeExpand, commitField, firstField } from '../expand';
 import { display, parsed, toast, useStore } from '../store';
 import { Close } from './icons';
 import { Field } from './panel/fields';
+import { SidebarSection } from '../ui/sidebar';
 
 /**
  * What an element holds, as one form (`.design/expand-to-edit.md`): its fields
@@ -307,9 +308,8 @@ export function ContentSection({ file, tid }: { file: string; tid: number }) {
   const open = useStore((s) => s.expand?.file === file && s.expand.tid === tid);
   if (!count || open) return null;
   return (
-    <div className="sec content">
-      <h3>{t('expand.title')}</h3>
+    <SidebarSection dense className="sec content" title={t('expand.title')}>
       <ContentForm file={file} tid={tid} limit={8} />
-    </div>
+    </SidebarSection>
   );
 }

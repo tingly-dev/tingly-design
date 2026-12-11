@@ -54,7 +54,7 @@ export default {
   linkSelf: '项目不能链接自己的页面',
   linkNotTaken: '{{into}}不能放进{{from}}的页面',
   linkNoPage: '{{name}} 里没有页面 {{page}}',
-  linkNoChrome: '画页面的图需要本机有 Chrome 或 Edge，现在两个都没有。装一个，或设置 DC_CHROME。',
+  linkNoChrome: '画页面的图需要本机有 Chrome 或 Edge，现在两个都没有。装一个，或在配置文件（DC_CONFIG）里设置 tools.chrome。',
   linkRenderFailed: '没能画出 {{page}} 的图：{{detail}}',
   linkNoPoster: '这一页现在画不出图，暂时不能显示成图片。',
   linkNoRecord: '这不是一个链接的页面',

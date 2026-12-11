@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { IconBrandWechat, IconFiles, IconFolder, IconFolderOpen, IconLayoutList, IconUnlink } from '@tabler/icons-react';
+import { IconBrandWechat, IconFolder, IconFolderOpen, IconLayoutList, IconUnlink } from '@tabler/icons-react';
 import {
   IconAlignCenter,
   IconFileZip,
@@ -50,6 +50,8 @@ import {
   IconLayoutGrid,
   IconLayoutRows,
   IconLayoutSidebarRight,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
   IconLine,
   IconLink,
   IconLock,
@@ -136,6 +138,9 @@ export const Play = tabler(IconPlayerPlay);
 export const PlayFilled = tabler(IconPlayerPlayFilled, 14);
 export const PauseFilled = tabler(IconPlayerPauseFilled, 14);
 export const Panel = tabler(IconLayoutSidebarRight);
+/** the request bar's switch into the conversation column, and back to the bottom of the work (#668) */
+export const DockLeft = tabler(IconLayoutSidebarLeftExpand, 15);
+export const DockRight = tabler(IconLayoutSidebarLeftCollapse, 15);
 export const Chevron = ({ open = true }: { open?: boolean }) => (open ? <IconChevronDown size={12} stroke={2} aria-hidden="true" /> : <IconChevronRight size={12} stroke={2} aria-hidden="true" />);
 // layer switches (hide, lock)
 export const Eye = tabler(IconEye, 14);
@@ -177,7 +182,6 @@ export const Check = tabler(IconCheck, 14);
 export const Rename = tabler(IconPencil, 14);
 export const GroupFolder = tabler(IconFolder, 14);
 export const FolderOpen = tabler(IconFolderOpen, 14);
-export const FilesI = tabler(IconFiles, 14);
 export const Unlink = tabler(IconUnlink, 14);
 export const ListLayout = tabler(IconLayoutList, 16);
 export const GridLayout = tabler(IconLayoutGrid, 16);

@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setFlags } from '../../../layerFlags';
 import { Chevron, Eye, EyeOff, Lock, RoleIcon, Unlock } from '../../icons';
+import { CountBadge } from '../../../ui/sidebar';
 import { layerIcon } from './names';
 
 /**
@@ -113,7 +114,8 @@ export function LayerRow(p: RowProps) {
         {p.name}
       </span>
       {p.label && <span className="rl">“{p.label}”</span>}
-      {p.tail && <span className={p.tailClass ?? 'rt'}>{p.tail}</span>}
+      {p.tail &&
+        (p.tailClass === 'rc' ? <CountBadge className="rc">{p.tail}</CountBadge> : <span className={p.tailClass ?? 'rt'}>{p.tail}</span>)}
       {p.switches && (
         <span className="sws">
           <Switch kind="hide" flag={p.switches.hide} rowKey={p.dataKey} />

@@ -1,13 +1,13 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Turn } from '@dc/core';
-import { setBarCollapsed, useStore } from '../store';
+import { api } from '../api';
+import { setBarCollapsed, toast, useStore } from '../store';
 import { useTurns } from '../turns';
 import { useChat } from './ChatPane';
-import { TurnBody } from './Transcript';
+import { useOpenInChat } from './RunFeed';
 import { IconButton } from './ui/IconButton';
-import { Chip, StaticChip } from './ui/Chip';
-import { Chevron, Done, Failed, History as HistoryIcon, Reuse, Sparkle, Spinner } from './icons';
+import { Chevron, Done, Failed, History as HistoryIcon, Plus, Reuse, Sparkle, Spinner } from './icons';
 
 /** Ctrl/⌘ J puts the cursor in the request box, opening the folded bar on the way; a click on the work lets go of the box, which folds the run card of the floating bar. */
 export function useBarKeys(box: RefObject<HTMLTextAreaElement | null>): void {
@@ -27,6 +27,9 @@ export function useBarKeys(box: RefObject<HTMLTextAreaElement | null>): void {
     const away = (e: PointerEvent) => {
       // a menu opened from the bar is drawn on the body but belongs to it
       if ((e.target as Element).closest?.('[role=menu]')) return;
+      // the run card and history float above the bar: clicking a record must not blur the box (the Enter hint
+      // would disappear and the card would move between mousedown and mouseup, swallowing the click)
+      if ((e.target as Element).closest?.('.runfeed, .run-history')) return;
       if (!box.current?.closest('.prompt, .dsask')?.contains(e.target as Node)) letGo();
     };
     const unselect = useStore.subscribe((s, prev) => {
@@ -47,8 +50,8 @@ export function useBarKeys(box: RefObject<HTMLTextAreaElement | null>): void {
 /**
  * The parts of the request bar that every kind shares, whether it is the
  * canvas/deck/motion `PromptBar` or the Claude-Code-only `AskClaude`: the fold
- * and history buttons, the pill the bar folds into, the chip that says whether
- * the next request continues a conversation, and the list of earlier requests.
+ * and history buttons, the pill the bar folds into, the explicit way to start a
+ * new Claude Code conversation, and the list of earlier requests.
  * See .design/agent-panel.md.
  */
 
@@ -124,22 +127,36 @@ export function BarPill() {
   );
 }
 
-/** Whether the next request starts from scratch or continues the last Claude Code conversation. */
-export function ContextChip() {
+/** Start a new Claude Code conversation: clear the context the next request would continue, and keep the record of what ran. */
+export function NewConversationButton() {
   const { t } = useTranslation();
-  const last = useStore((s) => s.conversation);
-  const fresh = useStore((s) => s.freshNext);
-  if (!last) return <StaticChip title={t('prompt.context.newOnly')}>{t('prompt.chat.newConversation')}</StaticChip>;
-  const continues = !fresh;
+  const conversation = useStore((s) => s.conversation);
+  const running = useStore((s) => s.delegates.some((d) => d.state === 'start' || d.state === 'progress'));
+  const [busy, setBusy] = useState(false);
+  // nothing to clear before the first run reported a session
+  if (!conversation) return null;
+  const start = async () => {
+    const project = useStore.getState().project;
+    if (!project || running || busy) return;
+    setBusy(true);
+    try {
+      await api.forgetConversation(project);
+      // the record of what ran stays; only the context the next request would continue is let go
+      useStore.setState({ conversation: null, runHidden: true, lastRun: null });
+      toast(t('prompt.chat.newStarted'), 'info');
+    } catch (e) {
+      toast(t('prompt.chat.newFailed', { error: (e as Error).message }), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const hint = running ? t('prompt.chat.newWhileRunning') : t('prompt.chat.newHint');
   return (
-    <Chip
-      tone={continues ? 'continues' : undefined}
-      aria-pressed={continues}
-      title={continues ? t('prompt.context.continuesHint') : t('prompt.context.newHint')}
-      onClick={() => useStore.setState({ freshNext: continues })}
-    >
-      {continues ? t('prompt.context.continues', { prompt: last.prompt.replace(/\s+/g, ' ').slice(0, 24) }) : t('prompt.chat.newConversation')}
-    </Chip>
+    <span className="new-conversation" title={hint}>
+      <IconButton size="sm" label={t('prompt.chat.newConversation')} title={null} disabled={running || busy} onClick={() => void start()}>
+        <Plus />
+      </IconButton>
+    </span>
   );
 }
 
@@ -147,8 +164,8 @@ function time(at: number): string {
   return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-/** The requests of this project, newest first, from the same record as the conversation pane; a row opens to the steps, the answer and the files. */
-export function HistoryList({ onReuse, onOpen }: { onReuse?: (prompt: string) => void; onOpen?: (file: string) => void }) {
+/** The requests of this project, newest first, from the same record as the conversation pane; a row opens that turn in the conversation. */
+export function HistoryList({ onReuse }: { onReuse?: (prompt: string) => void }) {
   const { t } = useTranslation();
   const turns = useTurns();
   const list = [...turns].reverse();
@@ -164,8 +181,8 @@ export function HistoryList({ onReuse, onOpen }: { onReuse?: (prompt: string) =>
         <p className="hint">{t('prompt.history.empty')}</p>
       ) : (
         <ol>
-          {list.map((r, i) => (
-            <HistoryRow key={r.id} r={r} latest={i === 0} onReuse={onReuse} onOpen={onOpen} />
+          {list.map((r) => (
+            <HistoryRow key={r.id} r={r} onReuse={onReuse} />
           ))}
         </ol>
       )}
@@ -173,26 +190,25 @@ export function HistoryList({ onReuse, onOpen }: { onReuse?: (prompt: string) =>
   );
 }
 
-function HistoryRow({ r, latest, onReuse, onOpen }: { r: Turn; latest: boolean; onReuse?: (prompt: string) => void; onOpen?: (file: string) => void }) {
+function HistoryRow({ r, onReuse }: { r: Turn; onReuse?: (prompt: string) => void }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const openAt = useOpenInChat();
   return (
-    <li className={`hist ${r.state}${open ? ' open' : ''}`}>
-      <span className="hist-state" title={t(`prompt.history.${r.state}`)}>
-        {r.state === 'running' ? <Spinner size={14} /> : r.state === 'done' ? <Done /> : <Failed />}
-      </span>
-      <span className="hist-body">
-        <button className="hist-prompt" title={r.prompt} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {r.prompt}
-        </button>
-        <span className="hist-meta">
-          {time(r.startedAt)} · {t(`prompt.history.${r.agent}`)}
-          {` · ${r.continued ? t('prompt.history.continued') : t('prompt.history.new')}`}
-          {r.source !== 'editor' && ` · ${r.source === 'cli' ? t('prompt.chat.fromCli') : t('prompt.chat.fromMcp')}`}
+    <li className={`hist ${r.state}`}>
+      <button className="hist-open" title={r.prompt} onClick={() => openAt(r.id)}>
+        <span className="hist-state" title={t(`prompt.history.${r.state}`)}>
+          {r.state === 'running' ? <Spinner size={14} /> : r.state === 'done' ? <Done /> : <Failed />}
         </span>
-        {open && <TurnBody turn={r} latest={latest} onOpen={onOpen} onReuse={onReuse} />}
-      </span>
-      {onReuse && !open && (
+        <span className="hist-body">
+          <span className="hist-prompt">{r.prompt}</span>
+          <span className="hist-meta">
+            {time(r.startedAt)} · {t(`prompt.history.${r.agent}`)}
+            {` · ${r.continued ? t('prompt.history.continued') : t('prompt.history.new')}`}
+            {r.source !== 'editor' && ` · ${r.source === 'cli' ? t('prompt.chat.fromCli') : t('prompt.chat.fromMcp')}`}
+          </span>
+        </span>
+      </button>
+      {onReuse && (
         <IconButton size="sm" label={t('prompt.history.reuse')} onClick={() => onReuse(r.prompt)}>
           <Reuse />
         </IconButton>

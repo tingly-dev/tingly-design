@@ -289,6 +289,9 @@ export const api = {
 
   conversation: (p: string) => call(at(`api/projects/${enc(p)}/conversation`)).then((r) => json<Conversation | null>(r)),
 
+  /** forget the project's Claude Code conversation: the next request starts fresh, its turns stay in the record */
+  forgetConversation: (p: string) => call(at(`api/projects/${enc(p)}/conversation`), { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
+
   stopDelegate: (p: string, id: string) => call(at(`api/projects/${enc(p)}/delegate/${enc(id)}`), { method: 'DELETE' }).then((r) => json<{ ok: boolean }>(r)),
 
   /** a message sent into a running turn: 'sent' into the process, or 'queued' for the next turn */

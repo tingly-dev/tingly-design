@@ -47,7 +47,7 @@
 - `format` 不是 1 时，列表可以显示，但打开/恢复会明确拒绝（`errors.versionFormat`），不会照着未知格式乱写。
 - `.history/` 仍在 `git.ts` 的 `LOCAL`、`archiveKeeps` 的点号规则和仓库 `.gitignore` 里；删除项目时整个文件夹搬进回收站，历史跟着走；恢复一个项目的版本永远不会碰到另一个项目。
 
-阈值由环境变量控制，测试用很小的值：`DC_VERSIONS_EVERY_MS`（默认 300000）、`DC_VERSIONS_DEBOUNCE_MS`（默认 1500）、`DC_VERSIONS_KEEP`（默认 30）、`DC_VERSIONS_DAYS`（默认 30）。
+阈值由配置文件（`DC_CONFIG`）的 `versions` 分区控制，测试用很小的值：`everyMs`（默认 300000）、`debounceMs`（默认 1500）、`keep`（默认 30）、`days`（默认 30）。
 
 ## 5. 触发、恢复与并发
 

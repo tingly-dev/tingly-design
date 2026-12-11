@@ -1,38 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { isAbsolute, join, relative } from 'node:path';
+import { CONFIG } from './config';
+import { BUNDLED, CONFIG_FILE, DATA_HOME, EDITOR_DIST, MANIFEST, PROJECTS_DIR, ROOT, SANDBOX_DIST } from './paths';
 
 /**
- * Where everything the server needs lives, for both ways it runs:
- *
- * - from the repository (`pnpm dev`, `pnpm start`): this file is
- *   apps/server/src/layout.ts and the editor, sandbox and projects sit in
- *   their workspace folders;
- * - from the bundle a host ships (`pnpm bundle`, see docs/en/embedding.md):
- *   server.mjs sits next to tingly-design.json, editor/, sandbox/, scripts/
- *   and .claude/skills/. The bundle carries no sample projects.
+ * Where everything the server needs lives, re-exported from paths.ts (which config.ts can
+ * import without a cycle), plus the values that come from the configuration file.
  */
 
-const here = dirname(fileURLToPath(import.meta.url));
-
-/** The bundle's manifest: its presence is what tells the two layouts apart. */
-export const MANIFEST = 'tingly-design.json';
-export const BUNDLED = existsSync(join(here, MANIFEST));
-
-/** The repository root, or the bundle folder. Claude Code runs here, so it finds .claude/skills and scripts/. */
-export const ROOT = resolve(process.env.DC_ROOT ?? (BUNDLED ? here : join(here, '../../..')));
-export const EDITOR_DIST = join(ROOT, BUNDLED ? 'editor' : 'apps/editor/dist');
-export const SANDBOX_DIST = join(ROOT, BUNDLED ? 'sandbox' : 'packages/sandbox/dist');
-/**
- * Where people's own data lives when nobody said: the repository's projects/ when run from
- * source; ~/.tingly-design/ for the bundle (an npm install), never inside the package, which
- * an upgrade replaces. A host passes DC_PROJECTS (and DC_CONFIG) and decides for itself.
- */
-export const DATA_HOME = join(homedir(), '.tingly-design');
-export const PROJECTS_DIR = resolve(process.env.DC_PROJECTS ?? (BUNDLED ? join(DATA_HOME, 'projects') : join(ROOT, 'projects')));
-/** DC_CONFIG: the file the AI settings are saved in; by default next to the projects folder. */
-export const CONFIG_FILE = process.env.DC_CONFIG?.trim() || (BUNDLED && !process.env.DC_PROJECTS ? join(DATA_HOME, 'ai.json') : join(PROJECTS_DIR, '..', '.tingly-design', 'ai.json'));
+export { BUNDLED, CONFIG_FILE, DATA_HOME, EDITOR_DIST, MANIFEST, PROJECTS_DIR, ROOT, SANDBOX_DIST };
 
 /** A path to show or hand to Claude Code: relative to ROOT when inside it, absolute otherwise. */
 export function fromRoot(abs: string): string {
@@ -40,19 +16,9 @@ export function fromRoot(abs: string): string {
   if (rel === '') return '.';
   return rel.startsWith('..') || isAbsolute(rel) ? abs : rel;
 }
-/** False when a host keeps the projects elsewhere: Claude Code then needs --add-dir for them. */
-export const PROJECTS_INSIDE_ROOT = fromRoot(PROJECTS_DIR) !== PROJECTS_DIR;
 
-/**
- * DC_BASE_PATH: the path prefix the server answers under, for a host that
- * mounts it at, say, /design without stripping the prefix. '' at the root.
- */
-export const BASE_PATH = (() => {
-  const v = (process.env.DC_BASE_PATH ?? '').trim().replace(/\/+$/, '');
-  if (!v) return '';
-  if (!/^(\/[A-Za-z0-9._~-]+)+$/.test(v)) throw new Error(`DC_BASE_PATH must look like /design, got ${JSON.stringify(process.env.DC_BASE_PATH)}`);
-  return v;
-})();
+/** The path prefix the server answers under (`DC_BASE_PATH`, or `server.basePath` in the config). '' at the root. */
+export const BASE_PATH = CONFIG.server.basePath;
 
 /** The version a host sees in /api/health and the ready line. */
 export const VERSION: string = (() => {
@@ -68,18 +34,10 @@ export const VERSION: string = (() => {
 })();
 
 /**
- * The host contract's version: bumped when the launch environment, the
- * ready line, /api/health or the postMessage protocol change incompatibly.
+ * The host contract's version: bumped when the launch environment, the ready line,
+ * /api/health or the postMessage protocol change incompatibly.
  */
 export const PROTOCOL = 2;
 
-/**
- * DC_FRAME_ANCESTORS: an optional CSP `frame-ancestors` list, such as
- * `'self' https://box.example`. Unset leaves the header off, so the editor can
- * be framed anywhere as before.
- */
-export const FRAME_ANCESTORS = (() => {
-  const v = (process.env.DC_FRAME_ANCESTORS ?? '').trim();
-  if (/[\r\n]/.test(v)) throw new Error('DC_FRAME_ANCESTORS must be a single line');
-  return v;
-})();
+/** The CSP `frame-ancestors` list (`server.frameAncestors`); unset leaves the header off. */
+export const FRAME_ANCESTORS = CONFIG.server.frameAncestors;

@@ -764,43 +764,18 @@
 }
 
 
-.lmodal {
-  position: fixed;
-  inset: 0;
-  z-index: 55;
-  background: var(--backdrop);
-  backdrop-filter: blur(2px);
-  display: grid;
-  place-items: center;
-  padding: 16px;
-}
+/* The dialog layer itself is MUI (`components/Dialog.tsx`): its position, stacking,
+ * scrim and centring come from the theme. `.lmodal` stays as the class contract
+ * (and carries the launcher's tone variables below). */
 
 
 .ldialog {
-  width: min(520px, 100%);
-  max-height: calc(100% - 32px);
+  --ldialog-width: min(520px, 100%);
   overflow: auto;
-  background: var(--panel);
-  border-radius: var(--r-float);
-  box-shadow: var(--lift-shadow);
-  animation: pop-in 0.16s var(--ease);
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-
-.ldialog header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-
-.ldialog h2 {
-  margin: 0;
-  font-size: 17px;
 }
 
 
@@ -932,11 +907,6 @@
 
 .ldialog .input.mono {
   font: 12.5px var(--mono);
-}
-
-
-.lmodal:has(.lcommit) {
-  z-index: 1000;
 }
 
 
@@ -1342,8 +1312,11 @@
 
 
 @media (max-width: 760px) {
+  /* `.lnogroup` names the same row, so it has to be named here too or its wider grid wins */
   .lrow,
-  .lrowhead {
+  .lrowhead,
+  .lnogroup .lrow,
+  .lnogroup .lrowhead {
     grid-template-columns: minmax(0, 1fr) 124px 44px;
   }
   .lrow .c-path,
@@ -1352,6 +1325,23 @@
   .lrowhead .c-group,
   .lrow .c-size,
   .lrowhead .c-size {
+    display: none;
+  }
+}
+
+
+@media (max-width: 480px) {
+  .lrow,
+  .lrowhead,
+  .lnogroup .lrow,
+  .lnogroup .lrowhead {
+    grid-template-columns: minmax(0, 1fr) 108px 36px;
+  }
+  /* "20 minutes ago" has to fit the column whole, and the pill would squeeze the name to nothing */
+  .lrow .c-when {
+    font-size: 12px;
+  }
+  .lrow .recent {
     display: none;
   }
 }

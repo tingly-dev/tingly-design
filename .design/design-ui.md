@@ -1,220 +1,172 @@
-# 编辑器的 UI 层：token、原语边界与迁移方案
+# 编辑器的 UI 层：直接使用 Tingly Box 的 MUI 主题
 
-状态：**第 1–3 阶段已实施**（`IconButton` / `Chip` 原语、请求栏的书写线与视觉收口）。可视化基线刷新、阶段 4 的更大范围原语仍是后续。本篇保留评审时的现状、边界和验收方法，作为当前契约；请求栏的具体交互见 [composer.md](./composer.md)，主题来源见 [editor-themes.md](./editor-themes.md)，跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
+状态：**主题、请求栏、右侧栏页签与侧栏外壳（Review / 看板 / 评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器 / 画布图层树与文件列表 / 检查器分区标题 / 设计系统左导航）、菜单与对话框已实施**；其余面板、列表和分段控件仍在 CSS 上，按需迁移。请求栏的交互见
+[composer.md](./composer.md)，右侧栏这次只换了页签条（[right-panel.md](./right-panel.md)），
+对话框的焦点与 Esc 约定见 [dialog.md](./dialog.md)，
+主题来源见 [editor-themes.md](./editor-themes.md)，
+跨类型一致性盘点见 [cross-kind-consistency.md](./cross-kind-consistency.md)。
 
-## 1. 现状盘点
+## 1. 方向
 
-### 1.1 已有的三层
+用户拍板采用 Tingly Box 的成熟设计体系：`@mui/material` + emotion + Tingly Box 的
+`@tingly/ui` 主题。Tingly Box 是同一所有者的项目，可以复制复用其代码；每个直接移植的文件在头部写
+`Ported from tingly-box frontend/<path> @ <sha>`。第一版只借结构、另写外观，用户判定“不像”，
+因此第二版改为**逐值复制**：
 
-| 层 | 现在有什么 | 在哪 |
-|---|---|---|
-| token | 颜色、字体、圆角、阴影、焦点环、间距 | `apps/editor/src/theme.ts`（`TOKENS` 与四个预设）+ `styles/base.css`（`:root` 变量与暗色覆盖）；`styles.css` 固定区域文件的级联顺序 |
-| CSS 家族 | `.btn`（primary / outline / ghost / danger / sm）、`.tb`、`.ib`（sm）、`.seg`、`.ctx-chip`、`.attach-chip`、`.menu` / `.mi`、`.ldialog` / `.lmodal` | `styles/panel.css`、`styles/shell.css`、`styles/agent.css`、`styles/launcher.css`（对话框）；`styles/dialogs.css` 是具体对话框的内容，不是原语 |
-| React 部件 | `Dialog`、`Menu`、`Segmented`、`SideResizer`、`BandResizer`、`RowMenu`、`InlineRename`、`ItemMenu`；移除类操作的 `offerUndo` | `apps/editor/src/components/`；`offerUndo` 在 `apps/editor/src/undoRemove.ts` |
+- **CSS token 仍是编辑器面板的运行时真相**：`apps/editor/src/theme.ts` 把预设
+  （light / dark / claude / ds）或宿主给的 palette 解析成 `--*` 变量写到 `<html>`，
+  既有 `styles/*.css` 继续读它们。
+- **MUI 主题就是 Tingly Box 的主题**：workspace 包 `packages/ui`（`@dc/ui`）里是它的
+  `theme/`（`fonts.ts`、`tokens.ts`、`base.ts`、`radius.ts`、`elevation.ts`、`selection.ts`、
+  `components/factory.ts` 与四套 palette + token 表），由
+  `packages/ui/scripts/sync-tingly-box.mjs` 从 TB 复制，文件头记录来源与 commit；
+  `apps/editor/src/ui/muiTheme.ts` 只做“预设选择 + createTheme 调用”，不再自己发明字号、
+  圆角、间距或阴影。换主题时 MUI 组件和 CSS 面板一起变。
 
-这套东西“能长成一套系统”，是因为 token 已经在 `theme.ts` 收口、样式按区域分文件（`styles.css` 的 cascade 顺序是契约）。问题不在缺组件库，而在**没有一层说清楚哪些是通用、哪些是专属**，于是同一个拼法在不同文件里各写一遍。
+### `@dc/ui` 包
 
-### 1.2 样式分散的具体表现
+- `packages/ui`（private，导出 `src`，与 `@dc/core` 相同）只依赖 MUI、emotion、Tabler 和 React，不依赖 editor / server / core；编辑器依赖它（`.dependency-cruiser.cjs`）。
+- 复制来的每个文件保留 TB 的目录结构与布局，文件头写 `Ported from tingly-box <path> @ <sha>`；`SOURCE.json` 记录 commit 与清单，`packages/ui/scripts/sync-tingly-box.mjs` 负责刷新，不手改。
+- 复制来的文件是 MPL-2.0（`packages/ui/LICENSE` 是 TB 的 `LICENSE.txt`）；我们自己的扩展放 `packages/ui/src/session/` 或新文件，不改 TB 的导出语义。
+- 按需复制：当前是主题全部 + `icons/`、`useCopyFeedback`、`copyToClipboard`、`CopyIconButton` 与 Projects 的 `DisclosureRow`；会话区用 `src/session/` 的 `RunFold` / `MessageCopy`。composer 线程要新组件时往同一包的同步清单里加。
+- 只有明确选用 MUI 的组件才进入这套主题；没有全局重置，没有第二套颜色定义。
 
-- `.ib` 定义在 `panel.css`，但顶栏、请求栏、批阅面板、历史列表都在用；没有组件强制 `aria-label`，图标按钮的无障碍名靠每个调用点自觉。
-- 请求栏的外观同时写在 `agent.css`（浮动栏）和 `agent-dock.css`（左列底部）；`.prompt` / `.dsask` 的选择器几乎每条都成对出现，新增一种栏就要再抄一遍。
-- `.ctx-chip`、`.attach-chip`、`.seg` 各自维护圆角、高度和焦点样式；药丸的高度有 24 / 26 / 28 / 30 / 32px 五种，没有一张“什么时候用哪档”的表。
-- 焦点样式不统一：输入是 `--focus-ring`，请求栏卡片是 `--lift-shadow + 35% accent`，左列又换成 25% accent；暗色下浓度不同。
-- 卡片圆角不统一：请求栏卡片是手写的 `16px`，浮栏 / 菜单 / 对话框是 `--r-float`（12px），按钮 / 输入是 `--r`（6px）。
-- 请求栏的工具栏固定占一行：即使没有引用、没有 ImageGen、没有设置，也留一条 40px 左右的空行。
+## 2. 主题组成
 
-### 1.3 与 Tingly Box composer 的差异
+`buildMuiTheme(resolved)`：
 
-参照 `tingly-box@3489a4dd9`，`frontend/packages/projects/src/components/Composer.tsx`（最后一次改动 `988b1f06f`）。
-
-| 方面 | Tingly Box | 现在的 Tingly Design |
-|---|---|---|
-| 书写行 | 回形针 / `+`、输入、发送在同一行；文字变长时操作落到底行 | 输入一行，回形针、设置、谁回答、发送在下一行 |
-| 设置 | 只画用得上的控件；模型 / effort 在行外或行尾 | 固定工具条，空着也占位 |
-| 发送 | 空 / 可发 / 运行中三态；运行中发送旁边可带方式菜单 | 三态已有，停止是描边方块 |
-| 焦点 | `action.selected` 的 3px 柔和环 | 35% 强调色的 2px 环 |
-| 拖入 | 虚线强调边框 | 实线强调色描边 |
-| 键盘 | Enter 发送、Shift+Enter 换行、Esc 交给菜单；Tab 接受 ghost 建议；Up/Down 翻历史 | Enter / Shift+Enter 已有；Esc 无定义；其余没有 |
-| 运行中插入 | `insertable` + 发送方式菜单 | 已有插入 / 排队 / 未送达四态，但无“本轮结束后发送”选项 |
-| 附件 | 图片预览、粘贴成长文本、上传中、超限预检 | 选择 / 粘贴 / 拖入、预览已有；存盘发生在发送时 |
-| 扩展 | 斜杠命令、技能菜单、`/btw`、ghost suggestion、模型 / effort | 技能逻辑 hold；没有这些 |
-| 技术 | MUI + emotion + `@tingly/ui` 主题 | 纯 CSS + token，无 UI 框架 |
-
-### 1.4 与 main 的只读核对（2026-12-10）
-
-核对基线：`main @ 679ab734`（2026-12-08）。工作区相对 main 的差异只在 `.design/` 三份文档；`apps/`、`packages/`、`projects/` 无改动（`git diff --stat main -- . ':!.design'` 为空）。
-
-- token：`apps/editor/src/theme.ts` 的 `TOKENS` 写 `<html>`；`styles/base.css` 是首屏兜底；`styles.css` 的 `@import` 顺序是 22 个区域文件（`base` → … → `agent-dock`）。
-- CSS 家族：`.btn` / `.ib` / `.seg` 在 `styles/panel.css`；`.tb` / `.menu` / `.mi` 在 `styles/shell.css`；`.ctx-chip` / `.attach-chip` 在 `styles/agent.css`；`.ldialog` / `.lmodal` 在 `styles/launcher.css`；`styles/dialogs.css` 放具体对话框内容。
-- React 部件：`Dialog.tsx`、`Menu.tsx`、`Segmented.tsx`、`SideResizer.tsx`、`BandResizer.tsx`、`RowMenu.tsx`、`InlineRename.tsx`、`ItemMenu.tsx` 都在 `apps/editor/src/components/`；`offerUndo` 在 `apps/editor/src/undoRemove.ts`。
-- 存储与文案：`sideWidth.ts`、`bandHeight.ts` 存在；`common.resizeBand` / `common.resizeBandHint` 在中英 `common.ts`；`prompt.bar.enterHint` 在中英 `prompt.ts`。
-- composer 入口：`RequestBar.tsx`、`PromptBar.tsx`、`AskClaude.tsx`、`Attachments.tsx`、`KindRequest.tsx` 均在位。
-
-## 2. 目标
-
-### 2.1 内部 UI 层的边界
-
-**建议先放在 `apps/editor/src/components/ui/`，不新开 workspace 包。** 理由：目前只有编辑器用；新开 `packages/ui` 会多一层构建、依赖图和发布边界，而收益要等到第二个消费方（launcher、site、嵌入宿主）出现才成立。等真的出现第二个 app，再把目录平移成 `packages/ui`，import 路径一次性改完，行为不变。
-
-进这一层（**无 store、无 project kind、无 API、无业务词**）：
-
-| 部件 | 现在 | 进层后 |
-|---|---|---|
-| `IconButton` | 各处的 `<button className="ib …">` | 包 `ib` / `ib sm`，强制 `label` 同时当 `aria-label` 与 `title`；区域 class 只写差异 |
-| `Chip` / `StaticChip` | 三处手拼 `.ctx-chip` | 可点的 `<button>` 与只陈述事实的 `<span>` 分开；`on` / `tone="continues"` 两种亮态 |
-| `Segmented` | 已有共用件 | 保持原位，补一个焦点样式的唯一来源 |
-| `Dialog`、`Menu` | 已有共用件 | 保持原位；下一批只收拢关闭按钮和菜单行，不改 DOM |
-| `Button` | `.btn` 家族 | **暂不抽**：调用点太多，等有真实复用需求再做 |
-
-留在编辑器（**有业务、状态或类型知识**）：`RequestBar` / `PromptBar` / `AskClaude`、`RunFeed`、`Attachments`（上传与 `uploads/`）、`TopBar`、`FileMenu`、`PaneToggles`、`References`、`ImageToggle`、各类型的面板，以及 `SideResizer` / `BandResizer`（它们读写本机的列宽 / 行高并调用 `common.resizeBand`，不是纯外观件）。
-
-判据：**两处以上、且未来会一起改**，才抽；只在一处用的结构留在原处。
-
-### 2.2 token 契约
-
-- **运行时契约仍是 CSS 变量**，由 `theme.ts` 写入 `<html>`；`base.css` 提供首屏兜底。不新增一份 token JSON：那会变成第二个真相源，而 UI 层只需要 `var(--*)`。
-- `theme.ts` 的 `TOKENS` 已经是变量名的唯一清单；`packages/core` 与导出侧不依赖它。UI 层只消费变量，不读 `theme.ts`。
-- 本方案确认后，补一张“档位表”并只新增两个约定：
-  - 浮层 / 卡片圆角统一 `--r-float`（12px），按钮 / 输入 `--r`（6px），药丸 999px；
-  - 焦点环统一 `--focus-ring` 或 3px `--accent-soft`，不再出现 25% / 35% 两种手写浓度。
-- 字号只允许现有档位：11.5 / 12 / 12.5 / 13 / 14.5；间距 4 / 6 / 8 / 10 / 12。
-
-### 2.3 composer 的新交互规范
-
-详见 [composer.md](./composer.md)。摘要：
-
-- 一张卡：头（目标 + 历史 / 折叠）、**一条书写线**（回形针 · 输入 · 谁来回答 · 发送 / 停止）、**按需的选项行**（对话标记、引用、ImageGen；聚焦时右侧 Enter 提示）。
-- 圆角 12；焦点 3px `--accent-soft`；停止是填充深色圆钮；拖入虚线；Esc 让出输入框；Enter 发送、Shift+Enter 换行、IME 回车不发送。
-- 窄列（340px）与窄窗口（< 560px）：书写行两行，谁回答在第二行右对齐，选项行在其下。
-- 原样保留：目标 chip、引用、附件、技能（本批不动）、运行中插入四态、无 CLI 设置、被拒绝提示、底部条高度、折叠药丸、运行卡片与历史。
-- 不做：斜杠命令 / 技能菜单、发送方式菜单、ghost suggestion、Up/Down 翻历史、`/btw`、模型 / effort 选择器。
-
-## 3. 迁移顺序与每步验收
-
-阶段 1–3 已按此顺序实施；阶段 4 与可视化基线刷新仍开放。
-
-| 阶段 | 内容 | 验收 |
-|---|---|---|
-| 0 · 方案 | 本篇 + composer.md + 索引；UI 画布的 Composer 板在实现 PR 里重画 | 评审通过；不改代码 |
-| 1 · 原语（视觉零差异） | 新增 `ui/IconButton.tsx`、`ui/Chip.tsx`；只替换 class 字符串，DOM 结构、class 名、`aria-label` 不变 | `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`；`pnpm build` 不新增依赖，gzip 增量 ≤ 1 KB；baseline 截图零 WARN、`e2e/out/baseline-diffs/` 为空 |
-| 2 · 书写线 | `RequestBar` 改成 head / compose / 按需 options；`PromptBar` / `AskClaude` 的 props 不变 | `chat_panel`（89）、`chat_interject`（24）、`fast`（6）、`follow_up`（15）、`side_resize`（85）全部 0 FAIL；截图覆盖 idle / 输入 / 运行中 / 带附件 / 无 CLI，明暗 × 中英 |
-| 3 · 视觉收口 | 焦点环、填充停止、虚线拖入、Enter 提示、Esc；圆角 12 | 同阶段 2；逐条对照截图说明理由；键盘走查（Enter / Shift+Enter / IME / Esc / Tab / 窄列） |
-| 4 ·（可选）更大范围原语 | `Dialog` 关闭、菜单行、`Segmented` 焦点收进原语 | `pnpm knip`、`pnpm depcheck` + 相关 e2e；只在 DOM 与 class 名不变时做；每步单独 PR |
-
-### 3.1 具体命令与截图对照
-
-前置：新 worktree 先 `pnpm install`；所有 e2e 用本线程唯一的 `DC_E2E_OFFSET=300`，不要和别的线程共用；不要杀别人的进程。`e2e/run.py` 会拒绝在 `projects/` 有未提交改动时启动；如果同一 PR 改了 `projects/tingly-design-ui-canvas` 的 Composer 板，先提交画板再跑。
-
-**阶段 1：零视觉差异**
-
-```bash
-pnpm install
-pnpm typecheck && pnpm test
-pnpm knip && pnpm depcheck
-
-# 在 main 上记一次容量
-pnpm build
-cat apps/editor/dist/assets/*.js | gzip -9 | wc -c
-
-# 在改动前（main 或改动前的工作树）录一份截图基线
-DC_RECORD=1 DC_E2E_OFFSET=300 pnpm e2e baseline
-# 把 e2e/out/baselines-new/ 复制到工作区外保存，再在改动后的工作树里：
-DC_BASELINES=<保存的 baselines-new 目录> DC_E2E_OFFSET=300 pnpm e2e baseline
-
-# 请求栏的交互回归
-DC_E2E_OFFSET=300 pnpm e2e chat_panel side_resize
-```
-
-通过标准：`e2e/out/report.md` 里 baseline 没有 `WARN`，`e2e/out/baseline-diffs/` 为空（baseline 的判定是“少于 0.2% 像素差”，阶段 1 不应有任何一张触发）；`chat_panel` / `side_resize` 0 FAIL；两次 `gzip` 数字差 ≤ 1 KB。
-
-**阶段 2 / 3：书写线与视觉收口**
-
-```bash
-DC_E2E_OFFSET=300 pnpm e2e chat_panel chat_interject fast follow_up side_resize
-pnpm typecheck && pnpm test
-pnpm build
-cat apps/editor/dist/assets/*.js | gzip -9 | wc -c
-```
-
-截图（实现 PR 里用 `e2e/composer_shots.py` 这类只截图的脚本，不加入 `SUITES`，不新增 CI 套件）：
-
-- 视口：宽卡 1440×860；窄列 900×860 并打开对话栏（340px）；窄窗口 520×860（触发两行书写）。
-- 语言 × 明暗：`en-US` / `zh-CN` × `?theme=light` / `?theme=dark`（四个组合）。
-- 状态：idle；输入中；运行中（停止钮）；带附件（图片 + 文件 chips）；无 CLI。
-- 项目：画布 `tingly-box-console-canvas`、文档 `tingly-design-guide-doc`（`AskClaude`）、看板 `tingly-box-usage-dashboard` 各至少一张。
-- 存到 `library/outputs/extract-design-ui-and-rebuild-co/screens/<state>-<lang>-<theme>.png`，评审时逐张对照；进入 PR 后按 CLAUDE.md 用 `scripts/compress-pngs.sh` 压到 `pr-assets`。
-
-无 CLI 的起法（本机 `claude` 只在 nvm 的 bin 里，`~/.claude/local`、`~/.claude/bin`、`/usr/local/bin` 都没有）：
-
-```bash
-TMPBIN=$TMPDIR/bin-no-claude
-mkdir -p "$TMPBIN"
-ln -sf "$(which node)" "$TMPBIN/node"
-ln -sf "$(which pnpm)" "$TMPBIN/pnpm"
-# 三道进程分别给端口，避免和默认的 5173 / 8787 撞车（等价于 e2e/run.py 的 dev 组）
-export PATH="$TMPBIN:/usr/bin:/bin"
-pnpm --filter @dc/sandbox build
-PORT=9087 pnpm --filter @dc/server dev &
-PORT=5473 DC_SERVER_PORT=9087 pnpm --filter @dc/editor dev
-```
-
-打开 `http://localhost:5473/?p=tingly-box-console-canvas`，确认 `health.claudeCli === false`，请求栏显示“本机找不到 claude 命令”与“去设置”。普通（有 CLI）截图同样用这三个端口，只去掉 `TMPBIN` 的 PATH 覆盖。
-
-键盘走查（Playwright 或手工都可）：
-
-- `Enter` 发送；`Shift + Enter` 换行；输入法组合态的回车不发送（派发 `compositionstart` / `compositionend` 或在真实输入法里试）。
-- `Esc` 只 blur，不清空、不发送；菜单打开时 `Esc` 先关菜单。
-- `Tab` 顺序：回形针 → 输入 → 谁回答 → 发送；分段控件内左右方向键切换。
-- 窄列与 `< 560px` 时书写行两行，谁回答右对齐，不遮挡输入。
-
-每步的共同约束：
-
-- **class 名与角色名是 e2e 的契约**：`.prompt`、`.dsask`、`.chat-composer`、`.send`、`.send.stop`、`.seg`、`.target`、`.body [role=separator]` 不改；DOM 层级可以变，但选择器不依赖层级。
-- **bundle 不增大**：不新增运行时依赖；`pnpm build` 对比 `apps/editor/dist/assets/*.js` 的 gzip 大小，允许 ≤ 1 KB 的包装函数开销，超出要说明。
-- **文案不新增**：复用 `prompt.bar.enterHint` 等现有 key；如确需新词，中英同时加，`pnpm test` 把关。
-- **不碰**：skills、PR #471、CI 基线、服务端端口隔离、依赖版本。
-
-## 4. 依赖策略
-
-- **不引入 MUI / emotion。** `@mui/material` 解包后约 16 MB（本机 pnpm store 的真实目录），还没算 `@emotion/react`、`@emotion/styled`、`@mui/system`、`@mui/utils`。实测：从 box 的 `node_modules` 用 esbuild 打包一个 composer 等效子集（`Button`、`IconButton`、`TextField`、`Menu`、`MenuItem`、`Paper`、`CircularProgress`、`Divider`、`Tooltip` + `createTheme` / `ThemeProvider`，minify + gzip），约 **85.6 KB gzip / 263 KB 原始**；这还没有算图标和第二套主题实例。编辑器目前没有 UI 框架；引入会带来运行时样式引擎、第二套主题系统和与 `base.css` 打架的密度。
-- **box 代码可以直接复用**（用户自己的项目），但本方案的选择是：**移植结构与交互规则，用现有 CSS / token 重写外观**。逐字复制只用于小段纯逻辑（例如键盘分支、附件状态机），并且：
-  - 文件头注明 `Ported from tingly-box frontend/<path> @ <sha>`；
-  - 在本篇 §4.1 补一行来源；
-  - 上游改动可以按路径跟进。
-- 文案参考 box 的中英用词，但 key 仍在我们自己的 `packages/i18n`。
-
-### 4.1 直接复用与重写
-
-| 部分 | 处理 |
+| 部分 | 来源 |
 |---|---|
-| 交互：一条书写线、窄时操作下沉、只画用得上的控件、发送三态、虚线拖入、Enter/Shift+Enter/IME、Esc | **复用规则**，在 `RequestBar` 里用现有 store / attach / delegate / interject 重写 |
-| 状态语义：`streaming`、`sendWhileStreaming`、`insertable`、附件 chips、失败放回输入框 | **裁剪后复用**；不做发送方式菜单 |
-| 视觉：卡片、焦点、发送 / 停止、药丸、菜单、阴影 | **重写**为 token / 区域 CSS |
-| 代码 | 本方案**不逐字复制**；未来若复制，按上面的标注规则 |
+| palette | 预设（light/dark/claude/ds）直接用 TB 的 palette；自定义宿主主题由 `ResolvedTheme.tokens` 合成 |
+| 字号 / 字重 / 字体 | `@dc/ui/theme/base.ts` 的 `baseTypography`（14px 基准，Inter Variable 字体栈） |
+| 圆角 | `@dc/ui/theme/base.ts` 的 `baseShape.borderRadius = 8` |
+| 间距 | MUI 默认 `spacing: 8`（TB 的 `sx` 数值按此写） |
+| 组件覆盖 | `@dc/ui/theme/components/factory.ts` 的 `createComponents(tokens)` + `baseComponents` |
+| 宿主自定义主题 | `tokensOf()` / `paletteOf()` 用编辑器 token 合成同形状的 palette 与 `ThemeTokens` |
 
-## 5. 成本、风险、明确不做
+preset 自带 `ThemeTokens`（surface / border / shadow / input / button / menuItem），所以亮暗的
+半透明值（如暗色焦点环 `rgba(59,130,246,.28)`）保持 TB 的原值，不经编辑器 token 拍平。
 
-**成本**（粗估，1 人）：
+字体：`main.tsx` 引入 `@fontsource-variable/inter/wght.css`，与 TB 的 `fontSans`
+（Inter Variable 优先，CJK 回退系统字体）一致；请求栏的 14px 文本量出来与 TB 相同。
 
-- 阶段 1：0.5 天（两个包装 + 替换调用点 + 零差异核对）。
-- 阶段 2：1–1.5 天（布局重构、CSS 两处、e2e 调整与截图）。
-- 阶段 3：0.5 天（视觉收口、键盘走查）。
-- 阶段 4：按需，不排期。
+## 3. 共存规则
 
-**风险与缓解**：
+- `StyledEngineProvider injectFirst`：MUI 的 emotion 样式插在 `styles.css` 之前，区域 CSS
+  在同等特异性下仍然胜出。因此**被 MUI 接管的元素不再保留同名区域 CSS 规则**：旧的
+  `.prompt .send`、`.attach-chip`、`.ctx-chip`、`.compose` 等外观规则已删除，只留 class 名。
+- **不引入 `CssBaseline`**：编辑器的 `base.css` 已有 reset、字体、滚动条和焦点环，再来一份会互相覆盖。
+- **class 名与角色名是 e2e 契约**：`.prompt`、`.dsask`、`.chat-composer`、`.send`、
+  `.send.stop`、`.attach`、`.attach-chip`、`.attach-chip .name`、`.body [role=separator]`、
+  `.opts`、`.target` 留在 MUI 元素上；选择器不依赖 DOM 层级。
+- 卡片的边框、圆角、焦点环和按钮全部由 MUI `Paper` / `IconButton` 的 `sx` 与主题负责；
+  外层 `.prompt` / `.dsask` 只负责位置、运行卡片和历史列表的锚点。
+- 既有 CSS 家族（`.btn`、`.tb`、`.ib`、`.seg`、`.menu`、`.ldialog`）继续存在；
+  `.tb setup` 仍用于“去设置”按钮。
 
-- CSS cascade：`agent.css` 与 `agent-dock.css` 的 `.prompt` / `.dsask` 成对规则多，改布局容易漏一处。缓解：先在两张卡上同时改，截图对照；不新增 `!important`。
-- e2e 选择器：`chat_panel` 依赖 `.send.stop`、`.seg`、“Claude Code”按钮名；布局变化不能让它们失效。缓解：class / 角色名不变，选择器不依赖层级。
-- 窄列：分段控件 + 发送 + 输入在 340px 会挤。缓解：两行网格（本方案）；不改分段为下拉。
-- 运行中插入：发送按钮在运行中同时承担“插入”，布局变化不能改变它的可见条件与文案。缓解：保持 `canInterject` 分支不动。
-- 附件：隐藏的 file input 现在在工具条，移到书写行后可能成为 grid 项。缓解：实现时确认 `hidden` 元素不占位；E2E 覆盖带附件状态。
-- BandResizer 测量的是 textarea 高度，布局从单列变两列后仍以 textarea 为准。缓解：保持 `measure` 不变，`side_resize` 覆盖。
-- 中英 / 明暗：提示与药丸变长可能换行。缓解：截图覆盖两种语言、两种明暗。
+## 4. 请求栏
 
-**明确不做**：
+`RequestBar` 与 `Attachments` 用 MUI：`Paper`、`Box`、`IconButton`、`InputBase`、
+`Tooltip`、`Button`、`CircularProgress`、`useMediaQuery`。外观、尺寸、状态色逐值来自
+Tingly Box 的 Composer；业务（store、附件、delegate、interject、i18n）仍是编辑器的。
+细节见 [composer.md](./composer.md)。
 
-- 不引入 MUI / emotion，不把 MUI 隔离进局部模块（同样会带 emotion 与主题上下文）。
-- 不做斜杠命令 / 技能菜单、发送方式菜单、ghost suggestion、Up/Down 翻历史、`/btw`、模型 / effort 选择器。
-- 不全量迁移 `.btn` / `.tb`；不为单个页面新建样式体系。
-- 不改服务端、CLI、MCP、skills、CI 基线、依赖版本。
-- 不新增 token JSON，不新开 workspace UI 包（等第二个消费方）。
+右侧栏的页签条也用同一份主题：`RightPanel` 的 `Tabs` / `Tab`（首页签的 scrollable 排布）、
+关闭按钮的 `IconButton` + `Tooltip`；检查器里的字段、图层树、文件行仍是 CSS 组件，
+这次只换页签条与它的关闭按钮（[right-panel.md](./right-panel.md)）。
+
+## 5. 体积
+
+`apps/editor/dist/assets/index-*.js`（同一台机器、同一 Node）：
+
+| | 原始 | gzip |
+|---|---|---|
+| main（无 MUI） | 2,582.50 kB | 815.55 kB |
+| 主题 + composer（TB 主题文件 + 树摇后的 MUI 子集 + emotion） | 2,785.78 kB | 871.87 kB |
+| 增量 | +203.28 kB | **+56.32 kB（+6.9%）** |
+
+第二版把自写的 token→MUI 映射换成 TB 的主题文件（源码体积很小），JS 增量反而略降；
+新增的是 Inter Variable 字体（`@fontsource-variable/inter/wght.css`，26 个 woff2 共约 200 kB，
+按 unicode-range 分包，拉丁常用面 48 kB，中文仍走系统字体）。这是还原字号与文本度量的必要条件，
+不为省体积牺牲方案。
+
+## 6. 迁移顺序
+
+| 步 | 内容 | 状态 |
+|---|---|---|
+| 1 | MUI 依赖、主题映射、Provider、请求栏移植、#668 停靠切换 | **已实施** |
+| 2 | 右侧栏 tab 化（#103）以同一主题为基座 | **已实施**（只做 Files 页签，见 [right-panel.md](./right-panel.md)） |
+| 3 | 侧栏外壳原语（`ui/sidebar.tsx`：`SidebarHeader` / `SidebarSection`（含 `dense` 标题）/ `SidebarSubheading` / `SidebarRow` / `CountBadge` / `EmptyState`），先迁 Review、看板 Sources / Code 与文档评论栏；随后文档标签栏与大纲；再是幻灯片缩略图列的分组标题与添加外壳、动效检查器的分区标题 | 第一批**已实施**；文档标签栏与大纲**已实施**（行内重命名与行菜单仍自定义）；幻灯片缩略图列与动效检查器标题**已实施**（缩略图、时间轴、图层行仍手写）；画布图层树与文件列表**已实施**（空态 / 计数 / 文件分组标题用共享件；图层行、拖拽、多选、文件密行仍手写）；检查器各类型的分区标题与设计系统左导航**已实施**（`dense` 标题与 `SidebarSubheading` 让标题对齐字段；字段控件、导航列宽与命名空间行仍手写） |
+| 4 | 菜单 / 对话框 / 分段控件按需迁移 | 菜单、对话框与确认框**已实施**（见 §8）；分段控件仍是 CSS，按需替换 |
+| 5 | 画布、幻灯片、文档内部的外观 | 不迁移：工作内容有自己的颜色与排版 |
+
+侧栏迁移的规矩：外壳（标题行、分组标题、行、计数、空态）进 MUI，外壳的样式来自主题，语义 class
+（`.rvcard`、`.rvempty`、`.crail`、`.srcrow`、`.dashside`、`.tag`、`.sec`、`.navi` 等）只留作选择器和 e2e 契约；
+高频自定义控件（图层树、代码框、时间轴、文件密行、缩略图、评论卡片）保留手写，只套新外壳。
+一列的外框（宽度变量、边框、滚动、内边距）仍由区域 CSS 管，`SideResizer` 不动（它读写本机列宽）。
+检查器这类**已经给分区加了内边距**的面板用 `SidebarSection dense`（或在一个 `.sec` 里只换标题时的
+`SidebarSubheading`）：标题不再自带列内边距，和下方字段行同一条左线；分区外壳的 padding、border 与
+gap 仍由 `.sec` 管，字段行原样保留。
+
+迁移一个面板时的判据：行为与 class 契约不变、只在被替换的组件内部换实现；一次一个 PR，
+带上该面板的 e2e 与截图。遇到必须大改既有 CSS 才能解决的冲突，先用局部覆盖绕开，
+再单独评估，不顺手重写其它面板。
+
+## 7. 风险与明确不做
+
+- **两套主题打架**：MUI 直接用 TB 的 palette / token 表；自定义宿主主题通过
+  `fromPalette` / `tokens` 进入 `ResolvedTheme`，再由 `paletteOf` / `tokensOf` 合成 MUI 主题，
+  几何不变。CSS 面板继续读 `--*`。
+- **MUI 的 DOM 变化**：e2e 只按语义选择器更新（例如避免选中 `TextareaAutosize` 的隐藏
+  textarea，改用普通 textarea 承载输入），不放宽断言。
+- **不再“看起来差不多”**：外观以 TB 代码和实机截图为依据；数值写在 `composer.md`，
+  差异必须说明原因。
+- **不做**：全量重写编辑器、把画布内容搬进 MUI、引入第二套 icon 库、改 server/core 协议、
+  改 skills 或打包。
+
+## 8. 菜单与对话框
+
+两个共用外壳都换成了 MUI，调用点、class 契约和键盘行为不变；区域 CSS 只留布局。
+
+**菜单**（`components/Menu.tsx`）：`Menu` 是 MUI `Menu`，按屏幕坐标定位
+（`anchorReference="anchorPosition"`，`align="right"` 用 `transformOrigin` 对齐），遮罩点击与
+出入动画由 MUI 负责。MUI 只在打开时排一次位置；之后菜单自己变宽变高（字体落定、条目增减、
+窗口或宿主面板变窄）它不会重排，菜单就挂在窗口右侧或底部之外。编辑器因此自己限位：从同一个
+指针点算起，按**可见视口**（有 `visualViewport` 就用它，那是宿主面板、缩放真正露出的范围）
+留 8 px 边距，并在 paper / 列表 / 视口尺寸变化时重算；窗口比菜单还窄时收缩 paper，条目文字
+省略号截断，而不是被裁掉。`.menu` 留在带 `role="menu"` 的列表上，`.mi` 留在每个
+MUI `MenuItem` 上，`aria-label`/`data-*`/`lang` 原样透传，所以 `.menu .mi`、
+`[data-new] .mi`、`[data-lang]`、`get_by_role('menuitem')` 等选择器不变。菜单的分组标题、
+说明和分隔线改用同文件导出的 `MenuHeading` / `MenuHint` / `MenuDivider`（MUI `Divider`），
+保留 `.head` / `.mhint` / `.msep` 类名；条目上的 `hint` 改用 MUI `Tooltip`（原先的
+`.mh` 浮层删除），快捷键 `.k` 与图标 `.ic` 仍在。高频自定义内容（改名输入框、主题色板、
+启动器的彩色图标块）保留手写。
+
+键盘仍归编辑器：打开时焦点落在第一个可操作项（禁用项 `aria-disabled`、不参与 Tab 也不接收
+焦点），坐标键在 `.mi` 之间循环，Esc / 外部点击 / 菜单外的滚动 / 窗口失焦关闭（菜单自身
+滚动不关），Tab 离开而不关菜单。MUI `MenuList` 自己的方向键与 Tab 处理在 window 捕获阶段
+被拦住，避免同一事件移动两次焦点。菜单不把焦点交还触发按钮（与迁移前一致）。
+
+**对话框**（`components/Dialog.tsx`）：`Dialog` 是 MUI `Dialog`，标题用 `DialogTitle`，
+右上角是 `IconButton` + `Tooltip`，`actions` 参数渲染 MUI `DialogActions`（确认框用它，
+按钮仍是 `.btn` 的 class）。`.lmodal` 留在 MUI 的 modal 根上，`.ldialog`（加各自的 class）
+留在 `role="dialog"`、`aria-modal="true"` 的 Paper 上，`aria-label` 是标题，`onSubmit` 时
+Paper 就是 `<form>`。宽度不再是 Paper 上的 CSS：MUI 的 Paper 固定 600px 上限并自带
+`width`，所以 `Dialog` 在 `sx` 里读 `var(--ldialog-width, min(520px, 100%))`，
+`.ldialog` 和 `.ldialog.tpl-wide` / `.layoutpick` / `.searchdlg` / `.bpick` /
+`.files-preview` 只设这个变量，窗口小时以 `calc(100% - 64px)` 收住。
+
+焦点仍按 [dialog.md](./dialog.md) 的约定，由编辑器负责：MUI 的自动聚焦、焦点陷阱和焦点恢复
+都关掉；Paper 的 ref 回调在 MUI 真正挂载后落首次焦点（MUI 的 Portal 晚于本组件的 effect），
+Tab 循环、Esc 只给最上层对话框（MUI 的 `Modal` 自己判断顶层，菜单在上时留给菜单）、
+关闭时在 layout 阶段把焦点交还打开者（菜单项已消失时退回“最后一个菜单/对话框之外的焦点”）。
+ConfirmDialog 的取消/删除按钮随 `actions` 进入 `DialogActions`，`.confirmdlg .btn.*`
+选择器不变。
+
+**一处顺带修的边界**：编辑器给自定义主题派生的 token 是 `color-mix(...)`，MUI 的
+`createTheme` 在派生 `light` / `dark` 时只认 hex/rgb/hsl，会抛错。`ui/muiTheme.ts` 的
+`solid()` 在进 palette 前把这类颜色解析成等值 hex（CSS 变量仍是原来的 `color-mix`）。
+
+**e2e 语义更新**（不放宽断言）：菜单项从 `<button class="mi">` 变成 MUI 的
+`div[role=menuitem].mi`，`e2e/launcher.py` 的 `.menu button.mi` 改成 `.menu .mi`；
+新建项目对话框的标题输入框改为 `autoFocus`（MUI Portal 让原来的 ref effect 跑得太早）。

@@ -6,11 +6,11 @@ Tingly Design is a local design workspace where you and an AI agent edit the sam
 
 ## What Tingly Design is
 
-Canvases, slide decks, design systems, dashboards and documents are plain files under `projects/`. You click, drag and retype on screen; a fast model rewrites what you point at in seconds; Claude Code edits the files directly. All three work on the same source, and every open editor sees each change live.
+Canvases, slide decks, design systems, dashboards and documents are plain files under `projects/`. You click, drag and retype on screen; Claude Code edits the files directly. Both work on the same source, and every open editor sees each change live.
 
 > Every edit writes back only the characters that changed, so the files stay reviewable in git and pleasant to write by hand.
 
-It pairs with [Tingly Box](https://github.com/tingly-dev/tingly-box), our open-source AI gateway that connects any agent to any model. Point `ANTHROPIC_BASE_URL` at Tingly Box and both fast AI and Claude Code run on whichever model you route them to; *Workflow* has the settings.
+It pairs with [Tingly Box](https://github.com/tingly-dev/tingly-box), our open-source AI gateway that connects any agent to any model. Point Claude Code's connection in AI settings at Tingly Box (through its `claude_code` routing, or a custom address) and it runs on whichever model you route it to; *Workflow* has the settings.
 
 ## Six project kinds
 
@@ -27,6 +27,6 @@ It pairs with [Tingly Box](https://github.com/tingly-dev/tingly-box), our open-s
 
 - [ ] Run `pnpm install`, then `pnpm dev`, and open `localhost:5173`
 - [ ] Pick a sample project, or create one of the six kinds from the picker
-- [ ] Set `ANTHROPIC_API_KEY` (or a Tingly Box endpoint) to turn on fast AI
-- [ ] Install the `claude` command if you want to hand work to Claude Code
+- [ ] Install the `claude` command
+- [ ] Set up Claude Code in AI settings (local sign-in, Tingly Box, or a custom address)
 - [x] Read this handbook

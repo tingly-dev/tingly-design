@@ -2,7 +2,7 @@
 
 /* the chooser needs room for previews, so the dialog widens only when a kind has templates */
 .ldialog.tpl-wide {
-  width: min(900px, 100%);
+  --ldialog-width: min(900px, 100%);
 }
 
 

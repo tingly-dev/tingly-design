@@ -14,6 +14,7 @@ import { ColorField, Field, Row, Select } from '../panel/fields';
 import { Chevron, RoleIcon } from '../icons';
 import { DsInstall } from '../panel/theme/DsInstall';
 import { SizeRows } from '../panel/SizeRows';
+import { SidebarSection, SidebarSubheading } from '../../ui/sidebar';
 
 const ROLES = ['Slide', 'Column', 'Row', 'Grid', 'Text', 'Image', 'Vector', 'Link', 'Group', 'Embed', 'Artboard', 'Shape', 'Icon', 'Connector', 'Table', 'Notes'] as const;
 type KnownRole = (typeof ROLES)[number];
@@ -35,8 +36,7 @@ export function SlideProps({ file }: { file: string }) {
   const style = attr(root, 'style') ?? '';
   const set = (prop: string, value: string | null) => editElement(file, [{ kind: 'style', tid: root.tid, prop, value }]);
   return (
-    <div className="sec">
-      <h3>{isLayout ? t('slides.layout.heading') : t('slides.slideProps.heading')}</h3>
+    <SidebarSection dense className="sec" title={isLayout ? t('slides.layout.heading') : t('slides.slideProps.heading')}>
       <Row label={t('slides.slideProps.title')}>
         <span className="hint" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {slideTitle(source, id)}
@@ -85,9 +85,9 @@ export function SlideProps({ file }: { file: string }) {
       <Row label={t('slides.slideProps.padding')}>
         <Field value={getStyle(style, 'padding') ?? ''} placeholder="128px" onCommit={(v) => set('padding', v.trim() || null)} label={t('slides.slideProps.padding')} numeric={false} />
       </Row>
-      <h3>{t('slides.slideProps.check')}</h3>
+      <SidebarSubheading>{t('slides.slideProps.check')}</SidebarSubheading>
       <IssueList issues={issues} file={file} valid={t('slides.slideProps.valid')} />
-    </div>
+    </SidebarSection>
   );
 }
 
@@ -103,8 +103,7 @@ export function BuildRow({ file, tid }: { file: string; tid: number }) {
   const write = (eff: string, a: boolean) =>
     editElement(file, [{ kind: 'attr', tid, name: 'data-build-in', value: eff ? `${eff}${a ? ' auto' : ''}` : null }]);
   return (
-    <div className="sec">
-      <h3>{t('slides.build.heading')}</h3>
+    <SidebarSection dense className="sec" title={t('slides.build.heading')}>
       <Row label={t('slides.build.effect')}>
         <Select
           value={effect}
@@ -126,7 +125,7 @@ export function BuildRow({ file, tid }: { file: string; tid: number }) {
           />
         </Row>
       )}
-    </div>
+    </SidebarSection>
   );
 }
 
@@ -182,8 +181,7 @@ export function LayoutsSection() {
   const { t } = useTranslation();
   const layouts = Object.entries(deck.layouts ?? {});
   return (
-    <div className="sec layouts">
-      <h3>{t('slides.layout.heading')}</h3>
+    <SidebarSection dense className="sec layouts" title={t('slides.layout.heading')}>
       {layouts.length ? (
         layouts.map(([id, x]) => <LayoutRow key={id} id={id} name={x.name} used={usage[id] ?? 0} isDefault={deck.defaultLayout === id} />)
       ) : (
@@ -199,7 +197,7 @@ export function LayoutsSection() {
           {t('slides.layout.saveCurrent')}
         </button>
       )}
-      {saving && slide && <SaveLayoutDialog slideId={slide} defaultName={slideTitle(source, slide)} close={() => setSaving(false)} />}    </div>
+      {saving && slide && <SaveLayoutDialog slideId={slide} defaultName={slideTitle(source, slide)} close={() => setSaving(false)} />}    </SidebarSection>
   );
 }
 
@@ -210,12 +208,12 @@ export function DeckProps() {
   const { t } = useTranslation();
   const faces = Object.entries(deck.faces);
   return (
-    <div className="sec">
+    <SidebarSection dense className="sec">
       <div className="empty" style={{ textAlign: 'center', padding: '8px 0 4px' }}>
         <div style={{ color: 'var(--ink)', fontWeight: 500 }}>{t('slides.deckProps.nothingSelected')}</div>
         {t('slides.deckProps.hint')}
       </div>
-      <h3>{t('slides.deckProps.heading')}</h3>
+      <SidebarSubheading>{t('slides.deckProps.heading')}</SidebarSubheading>
       <Row label={t('slides.deckProps.name')}>
         <Field
           value={deck.title}
@@ -229,7 +227,7 @@ export function DeckProps() {
         onResize={resizeDeck}
       />
       <LayoutsSection />
-      <h3>{t('slides.deckProps.fonts')}</h3>
+      <SidebarSubheading>{t('slides.deckProps.fonts')}</SidebarSubheading>
       {faces.length ? (
         faces.map(([k, f]) => (
           <div key={k} className="face">
@@ -274,8 +272,8 @@ export function DeckProps() {
         {t('slides.deckProps.fontsHint')}
       </p>
       <DsInstall />
-      <h3>{t('slides.deckProps.shortcuts')}</h3>
+      <SidebarSubheading>{t('slides.deckProps.shortcuts')}</SidebarSubheading>
       <ShortcutLine kind="slides" />
-    </div>
+    </SidebarSection>
   );
 }

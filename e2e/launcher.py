@@ -416,14 +416,14 @@ async def main():
         await pg.locator('.pmenu button.tb').click()
         # the always-there items are All projects, New, Other work to consult and the AI settings; the list of other projects loads after
         await pg.wait_for_function("document.querySelectorAll('.menu .mi').length > 4")
-        items = await pg.locator('.menu a.mi, .menu button.mi').all_inner_texts()
+        items = await pg.locator('.menu .mi').all_inner_texts()
         check('the project menu lists other projects, new and the AI settings', len(items) >= 5 and not any('tingly-box-console-canvas' in i.lower() for i in items), str(items))
-        await pg.locator('.menu button.mi').nth(1).click()
+        await pg.locator('.menu .mi').nth(1).click()
         await pg.wait_for_function("location.search !== '?p=tingly-box-console-canvas'")
         check('picking a project in the menu switches to it without the launcher', True)
         await pg.locator('.pmenu').wait_for()
         await pg.locator('.pmenu > button.tb').click()
-        await pg.locator('.menu button.mi', has_text='新建项目').click()
+        await pg.locator('.menu .mi', has_text='新建项目').click()
         await expect(dlg).to_have_count(1)
         check('"new project" in the menu opens the same dialog', await dlg.locator('.kinds [role=radio][aria-checked=true]').count() == 1)
         await pg.keyboard.press('Escape')
@@ -445,6 +445,36 @@ async def main():
         overflow = await pg.evaluate('document.querySelector(".launcher").scrollWidth - document.querySelector(".launcher").clientWidth')
         check('no sideways scroll at phone width', overflow <= 0, str(overflow))
         await pg.screenshot(path=OUT + 'launcher-narrow.png')
+
+        # the list view keeps a readable name and modified column at each narrow width, header included
+        await pg.locator('[data-view="list"]').click()
+        await pg.locator('.lrow[data-project]').first.wait_for()
+        for width in (760, 700, 390):
+            await pg.set_viewport_size({'width': width, 'height': 800})
+            await pg.wait_for_timeout(250)
+            cells = await pg.locator('.lrow[data-project="tingly-box-usage-dashboard"]').evaluate("""e => {
+                const r = e.getBoundingClientRect();
+                const title = e.querySelector('.c-title').getBoundingClientRect();
+                const name = e.querySelector('.name').getBoundingClientRect();
+                const when = e.querySelector('.c-when').getBoundingClientRect();
+                const more = e.closest('.lcell').querySelector('.lmore').getBoundingClientRect();
+                const head = document.querySelector('.lrowhead');
+                const ht = head.querySelector('.c-title').getBoundingClientRect();
+                const hw = head.querySelector('.c-when').getBoundingClientRect();
+                const hm = head.querySelector('.c-more').getBoundingClientRect();
+                const scroller = document.querySelector('.launcher');
+                return {rowW: r.width, titleW: title.width, nameW: name.width, whenW: when.width,
+                        titleRight: title.right, whenLeft: when.left, whenRight: when.right, moreLeft: more.left,
+                        headTitleRight: ht.right, headWhenLeft: hw.left, headWhenRight: hw.right, headMoreLeft: hm.left,
+                        scroll: scroller.scrollWidth - scroller.clientWidth};
+            }""")
+            check(f'list at {width}px: the name and the modified time keep a readable width',
+                  cells['titleW'] > 100 and cells['nameW'] > 40 and cells['whenW'] > 40, str(cells))
+            check(f'list at {width}px: title, time and the row menu do not overlap',
+                  cells['titleRight'] <= cells['whenLeft'] + 0.5 and cells['whenRight'] <= cells['moreLeft'] + 0.5
+                  and cells['headTitleRight'] <= cells['headWhenLeft'] + 0.5 and cells['headWhenRight'] <= cells['headMoreLeft'] + 0.5, str(cells))
+            check(f'list at {width}px: no sideways scroll', cells['scroll'] <= 0, str(cells))
+            await pg.screenshot(path=OUT + f'launcher-list-{width}.png')
 
         check('no page errors', not errs, '\n'.join(errs[:5]))
         await b.close()

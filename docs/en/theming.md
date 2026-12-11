@@ -18,10 +18,10 @@ The presets are Tingly Box's own themes, with the same names, so the editor look
 
 ### Staying in step with Tingly Box
 
-Tingly Box's palettes and font stacks are copied, unchanged, into `apps/editor/src/tingly-box/` (`SOURCE.json` names the commit). `THEMES` in `theme.ts` is the one list of presets: each entry names the palette it uses, the menu and dialog shadows, and the solid colour the canvas takes when the page itself is a gradient; `PRESET_IDS`, `PRESETS`, the appearance menu and the script API are all derived from it, and a preset's name lives only in its `appearance.mode.*` entry in both languages. `theme.ts` turns each palette into tokens the same way it maps a palette a host passes in (see below), with three adjustments the editor needs: translucent colours are composited over the surface they sit on, so every token is a solid colour; `ds`, whose page is a gradient, takes one colour from it for the canvas; and menu and dialog shadows and the 6 px / 12 px radii come from Tingly Box's component styles. When Tingly Box's theme changes:
+Tingly Box's palettes and font stacks are copied, unchanged, into `packages/ui/src/theme/` (`packages/ui/SOURCE.json` names the commit). `THEMES` in `theme.ts` is the one list of presets: each entry names the palette it uses, the menu and dialog shadows, and the solid colour the canvas takes when the page itself is a gradient; `PRESET_IDS`, `PRESETS`, the appearance menu and the script API are all derived from it, and a preset's name lives only in its `appearance.mode.*` entry in both languages. `theme.ts` turns each palette into tokens the same way it maps a palette a host passes in (see below), with three adjustments the editor needs: translucent colours are composited over the surface they sit on, so every token is a solid colour; `ds`, whose page is a gradient, takes one colour from it for the canvas; and menu and dialog shadows and the 6 px / 12 px radii come from Tingly Box's component styles. When Tingly Box's theme changes:
 
 ```bash
-node scripts/sync-tingly-box-theme.mjs ../tingly-box   # path to a tingly-box checkout
+node scripts/sync-tingly-box-theme.mjs ../tingly-box   # path to a tingly-box checkout (copies into packages/ui)
 pnpm typecheck && python3 e2e/theme.py
 ```
 
@@ -45,9 +45,9 @@ All four ways take the same value: a preset name, or an object.
 | URL | `?theme=dark` or `?theme=` + URL-encoded JSON | For the browser tab, across projects |
 | Script | `window.tinglyDesign.setTheme(theme)`; also `getTheme()` and `presets()` | Until the page reloads |
 | Host page | `iframe.contentWindow.postMessage({ type: 'tingly-design:set-theme', theme }, '*')` from the page embedding the editor, or the one that opened it | Until the page reloads |
-| Server | `DC_THEME=claude pnpm dev`; also inline JSON or a path to a `.json` file | The default when the person has not picked one |
+| Config | `editor.theme` in the `DC_CONFIG` file: a preset name (`"claude"`), inline JSON, or a path to a `.json` file | The default when the person has not picked one |
 
-At start-up the URL wins over what the person picked in the menu, which wins over `DC_THEME`, which wins over `system`. After that the newest change wins. Picking in the menu is remembered and drops a theme the URL brought.
+At start-up the URL wins over what the person picked in the menu, which wins over `editor.theme`, which wins over `system`. After that the newest change wins. Picking in the menu is remembered and drops a theme the URL brought.
 
 When embedded, the editor reports every change to its parent as `{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }`.
 

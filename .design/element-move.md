@@ -1,6 +1,6 @@
 # 画布内元素跨画板移动
 
-状态：**已实施**（仅画布；交互、图层树、右键菜单与键盘入口、撤销、e2e 已做；跨页和不属于本文的舞台多选见 §10）。
+状态：**已实施**（仅画布；交互、图层树、右键菜单与键盘入口、撤销、e2e 已做；画布级便签 / 标题 / 形状 / 连线 / 画笔 / 图片也能拖进画板，见 §11；画板内拖动跟随指针、缓存测量、按帧更新，见 §12；跨页和不属于本文的舞台多选见 §10）。
 
 ## 1. 要解决的问题
 
@@ -8,7 +8,8 @@
 
 - 画板内的拖动（`runtime.tsx` 的 `drag`）只会做两件事：同级重排（`dc:'move'` → core 的 `moveTo`），或离开父元素的流、在**同一个画板**里改成绝对定位（`dc:'dragout'`）。指针一离开 iframe 就没有事件了，画布这一层也没有接住外来元素的地方。
 - 图层树（`LayerTree.tsx`）能选中、Shift/⌘ 多选、隐藏和锁定，但行不能拖。
-- 跨画板的一次改动已有先例：画布的快速 AI 可以 `board(file)` 把部件复制到另一块画板，两块文件的写入用一个撤销组（`newUndoGroup`）。但那是 AI 的语义（只复制、不能搬），不是人的手势。
+- 画布级的便签、标题、形状、连线、画笔和图片（`canvas.json` 的 `notes`）根本没有进入画板的路径：拖动只改它们的页面坐标，落到画板上也不会成为画板文件里的元素（§11）。
+- 跨画板的一次改动已有先例：手写的 jQuery 可以 `board(file)` 把部件复制到另一块画板，两块文件的写入用一个撤销组（`newUndoGroup`）。但那是 AI 的语义（只复制、不能搬），不是人的手势。
 
 所以这里要补的是“人把元素搬过去”的完整一条：坐标换算、目标高亮、修饰键、图层树、边界、撤销、无鼠标入口。
 
@@ -39,12 +40,12 @@
 4. 修饰键：
    - **Alt/Option**：复制。源文件不动，目标得到一份副本，选中副本；按钮提示的字也从 Move 变成 Copy。
    - **Shift**：约束轴向。影子和落点按拖动的主方向约束成水平或垂直，目标画板仍按指针位置判断。
-   - 修饰键以**松手时**的键盘状态为准（拖动中切换也生效）。
+   - 修饰键以**松手时**的键盘状态为准（拖动中切换也生效）。画板内的单元素拖动与整组拖动读同一份判定（[input-modifiers.md](./input-modifiers.md)）：Shift 锁轴，Alt 复制，同样以松手为准。
 5. 跨画板拖动必须先把元素从源文件里拿出来，所以搬过去的元素成为目标画板的**顶层元素**（绝对定位），不进入指针下面某个容器的流。这是 Figma 里把元素拖进 frame 的直接做法，也避免猜目标画板里“像它该去的地方”是哪一个。
 
 ## 4. 图层树
 
-- 行（`LayerRow`）支持指针拖动：按下后移动超过 4px 才开始，避免和选中、Shift/⌘ 多选的点击冲突。拖动一行时，如果它在当前勾选集合里，就整组拖；否则只拖这一行，松手写入后选中它。
+- 行（`LayerRow`）支持指针拖动：按下后移动超过 4px 才开始，避免和选中、Shift/⌘ 多选的点击冲突。拖动一行时，如果它在当前勾选集合里，就整组拖；否则只拖这一行，松手写入后选中它。画布顶层的便签/形状/标题行和画板行也走同一套拖动，但只在同一类之间调序（两个绘制顺序），见 [layers-tree.md](./layers-tree.md) §2.2。
 - 拖动中显示：
   - 光标旁一个浮签“Move N layers”（N=1 时是“Move layer”）；
   - 目标行的插入线（上边/下边一条横跨该行的主题色线），落在容器行中间时整行高亮表示“放进里面”；
@@ -109,14 +110,35 @@ tid 不重复：目标文件在插入后重新解析，tid 按新的文档顺序
 
 - **跨页移动**：本页的画板列表和命中测试只覆盖当前页（`onPage`）。换页要先切页、再拖，跨页拖会牵扯树只列当前页、画布缩放到另一页等一串问题，另行设计。
 - **舞台多选**：画布舞台上仍是单选（layers-tree.md §6 记录的缺口）。多选拖动在图层树里完整可用；舞台上的框选、Shift 点选做成后，舞台拖动应改成拖动整个选择集合（本文的落点与换算可复用）。
-- **自动布局/流式重排**：搬进目标画板是绝对定位，不会自动并入目标里相似的行/列；需要重排交给快速 AI 或 Claude Code。
-- **画布便签/形状搬进画板**：它们不是画板里的元素，格式不同；不在本文。
+- **自动布局/流式重排**：搬进目标画板是绝对定位，不会自动并入目标里相似的行/列；需要重排交给 Claude Code。
 - **跨项目移动**：项目之间的画板是两份文件，不属于“同一画布”；见 cross-kind-embedding.md 的嵌入选。
 
-## 11. 代码在哪
+## 11. 画布级 item 进画板
 
-- core：`packages/core/src/elementMove.ts`（`moveElementsAcross`、`movedElementHtml`、`insertElements`、`elementMoveHtml`；临时标记找 tid、写绝对定位、目标根 static 时加相对定位），`protocol.ts` 的 `elDrag` / `measureRoot` / `rootRect`。
-- sandbox：`packages/sandbox/src/runtime.tsx`（pointer capture、离开视口后的 `elDrag`、`measureRoot`）。
-- 编辑器：`components/canvas/Board.tsx`（消息与 `measureRoot` 请求）、`canvasMove.ts`（影子、目标高亮、落点换算、撤销组、菜单入口）、`components/canvas/Canvas.tsx`（画影子）、`components/panel/layers/LayerTree.tsx`（行拖动、插入线、自动展开、多选集合、文档缓存）、`components/Overlays.tsx`（“Move to artboard…”）。
+画布上的便签、标题、形状、连线 / 箭头、画笔和图片不是画板文件的元素，而是 `canvas.json` 的 `notes`。把一个这样的 item 拖到画板上松手时：
+
+- **命中**和元素跨画板一样：指针页面坐标对当前页可见的画板做命中测试（`boardAt`，按 `order` 取最上层），目标锁定则亮红框并取消。拖动中指针保持捕获（`setPointerCapture`），所以指针在画板 iframe 上时父页面照样收到移动和松开。
+- **反馈**同样走 `moveDrag`：目标画板高亮、名字条写 “Move to … / Copy to …”，`place` 是 item 左上角的页面坐标（抓住点始终在指针下，Shift 约束轴向）。item 自己原位调暗，松手后才写文件。
+- **转换**是 core 的纯函数 `noteElementHtml`（`packages/core/src/noteMove.ts`）：按 `Item.tsx` 的画法把 item 写成一段画板元素，`placement` 是相对目标根元素 padding box 的坐标（§2 的换算）。便签带固定底色、文字色、字号、圆角和内边距；标题是 `max-content` 的粗体文本；矩形 / 椭圆保留自己的 `css` 与旋转；连线 / 箭头写成带 `<marker>` 的 `<svg>`；画笔写 `viewBox` 里的 path；图片写 `<img>`，有裁剪时用一个 `overflow:hidden` 的框套住按归一化裁剪放大的图片。编辑器 CSS 变量在画板里不存在，所以颜色写成固定值；item 的 `stroke` 若原本是主题 ink 也写成近黑。
+- **写入**：标记过的 HTML 通过 core 的 `insertElements` 落在目标根元素的最后（根为 `static` 时先加 `position:relative`），`canvas.json` 删除这个 note；两处写入共用一个 `newUndoGroup()`，一次撤销一起回去。Alt 保留 note，只在目标写一份副本。移动后选中目标里的新元素。
+- 支持所有 note kind；`<sc-for>` 行、锁定的 note 和锁定画板照旧拒绝。
+
+页面坐标只在拖放时换算；画板内元素被拖到画板外的空白处仍然取消（不反向变成便签），和 §5 一致。
+
+## 12. 画板内拖动的手感
+
+画板里的拖动在 iframe 的 `runtime.tsx` 里完成。为了对齐 Figma 的基本手感：
+
+- **未选中的元素按下就能拖**：`pointerdown` 命中一个未选中的可拖元素时，运行时先在本地把它设为选择，真正移动超过 4px 后再把选择告诉编辑器（`dc:'select'`）；单纯点击仍由 `click` 正常选择，不会重复切换。这样“按下—拖”是一个手势，不用先点一下。
+- **元素全程跟着指针**：流式（reorder）模式下把元素 `translate` 到指针位置并降到 0.45，同时仍用兄弟节点算插入线；离开父元素时切到自由定位（`out`）也不再有位移跳变，因为两种模式都画同一个 `translate`。松手才提交一次（`move` 或 `dragout`）。
+- **每个拖动只量一次**：兄弟元素的矩形和父元素矩形在 `startDrag` 时缓存（拖动期间只改被拖元素的 transform，不会回流），`pointermove` 不再对父元素和每个兄弟做 `getBoundingClientRect`。
+- **按帧更新**：`pointermove` 只记录最新事件，一个 `requestAnimationFrame` 里更新一次；松开时用释放点把最后一帧补上。
+- 拖动开始时给被拖元素加 `will-change:transform`，结束时还原，让它作为独立合成层移动；选择框在拖动期间不再逐帧测量（`overlay.ts`），避免一次强制回流。
+
+## 13. 代码在哪
+
+- core：`packages/core/src/elementMove.ts`（`moveElementsAcross`、`movedElementHtml`、`insertElements`、`elementMoveHtml`；临时标记找 tid、写绝对定位、目标根 static 时加相对定位），`packages/core/src/noteMove.ts`（`noteElementHtml`：画布 item → 画板元素，见 §11），`protocol.ts` 的 `elDrag` / `measureRoot` / `rootRect`。
+- sandbox：`packages/sandbox/src/runtime.tsx`（pointer capture、未选中元素按下即拖、缓存兄弟几何、按帧更新、离开视口后的 `elDrag`、`measureRoot`），`runtime/types.ts` 的 `Drag`，`runtime/overlay.ts`（拖动期间不逐帧测量选择框）。
+- 编辑器：`components/canvas/Board.tsx`（消息与 `measureRoot` 请求）、`canvasMove.ts`（影子、目标高亮、落点换算、撤销组、菜单入口、`landNoteOnBoard`）、`components/canvas/Item.tsx`（画布 item 的拖动与投放）、`components/canvas/Canvas.tsx`（画影子）、`components/panel/layers/LayerTree.tsx`（行拖动、插入线、自动展开、多选集合、文档缓存）、`components/Overlays.tsx`（“Move to artboard…”）。
 - 文案：`packages/i18n/src/locales/{en,zh}/canvas.ts`、`panel.ts`、`common.ts` 的快捷键一行。
-- e2e：`e2e/element_move.py`。
+- e2e：`e2e/element_move.py`；单测 `packages/core/test/noteMove.test.ts`。

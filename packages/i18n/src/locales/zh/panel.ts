@@ -9,6 +9,7 @@ export default {
     code: '代码',
     tweaks: '微调',
     theme: '主题',
+    files: '文件',
   },
   source: {
     sceneLabel: '场景源文件',

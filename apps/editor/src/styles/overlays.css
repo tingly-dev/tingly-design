@@ -230,26 +230,6 @@
 /* appearance menu */
 
 
-.menu .amode,
-.menu .alang {
-  height: 34px;
-}
-
-
-.menu .amode[aria-checked='true'],
-.menu .alang[aria-checked='true'] {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-weight: 500;
-}
-
-
-.menu .amode .al,
-.menu .alang .al {
-  flex: 1;
-}
-
-
 .aswatch {
   position: relative;
   display: inline-flex;

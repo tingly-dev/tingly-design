@@ -8,7 +8,7 @@
 
 - 项目本身：打开的项目、文件内容、草稿、改动记录、撤销栈、与服务端的连接；
 - 画布舞台：选中、工具、缩放、当前页、右栏、图层悬停……；
-- 请求栏和对话：快速 AI 的进度、Claude Code 的运行、历史对话、栏的位置和折叠、对话列的页签；
+- 请求栏和对话：Claude Code 的运行、历史对话、栏的位置和折叠、对话列的页签；
 - 个别类型自己的状态：幻灯片的当前一页和放映、动效的当前画幅和场景；
 - 外壳：提示条、AI 设置对话框、改动记录浮层。
 
@@ -26,7 +26,7 @@
 
 | 一组字段 | 个数 | 谁在读 | 结论 |
 |---|---|---|---|
-| 请求栏和对话：`fast`、`delegates`、`lastRun`、`runHidden`、`feeds`、`barCollapsed`、`barMode`、`historyOpen`、`turns`、`chatTab`、`chatNote`、`conversation`、`freshNext` | 13 | shared 29 个、src 8 个，各类型目录合计只有 3 个 | **几乎只被共用部件用，边界最干净** |
+| 请求栏和对话：`fast`、`delegates`、`lastRun`、`runHidden`、`feeds`、`barCollapsed`、`barMode`、`historyOpen`、`turns`、`chatTab`、`chatNote`、`conversation` | 12 | shared 29 个、src 8 个，各类型目录合计只有 3 个 | **几乎只被共用部件用，边界最干净** |
 | 画布舞台：`selection`、`tool`、`mode`、`pane`、`panelTab`、`inspect`、`counts`、`layerHover`、`page`、`focused`、`editingNote`、`menu`、`view`、`viewport`、`jqDraft` | 15 | canvas 27、src 17、shared 12、panel 8，另外 slides 6、motion 4、docs 4、dash 3 | **各类型都在用**：幻灯片和动效共用画布的选中和舞台模型 |
 | 项目与编辑：`project`、`kind`、`loaded`、`files`、`drafts`、`journal`、`connected`、`assetRev`、`undo`、`redo`、`health`、`runtimeErrors` | 12 | 到处都有 | 这是核心，留在原处 |
 | 幻灯片：`slide`、`present` | 2 | slides 只有 10 个文件，其余几乎没有 | 属于类型自己的 |

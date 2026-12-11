@@ -117,12 +117,12 @@ async def main():
             await box.fill('把标题改短')
             await box.press('Enter')
             turn = pg.locator('.turn').last
-            await expect(turn).to_contain_text('Claude Code 完成', timeout=20000)
+            await expect(turn).to_have_attribute('data-state', 'done', timeout=20000)
             await copy_checks('conversation pane', turn, ANSWER, '把标题改短')
 
             # steps unfolded: the tool lines are text too
             await turn.locator('.run-link').click()
-            step = turn.locator('.run-steps li').first
+            step = turn.locator('.run-step').first
             await step.click(click_count=3)
             check('conversation pane: an unfolded step line can be selected', len(plain(await sel())) > 3, await sel())
 
@@ -156,11 +156,18 @@ async def main():
             await bar.locator('textarea').fill('再改一次')
             await bar.locator('textarea').press('Enter')
             await expect(pg.locator('.runfeed')).to_contain_text('Claude Code 完成', timeout=20000)
-            await copy_checks('bottom bar', pg.locator('.runfeed'), ANSWER)
+            check('the bottom card keeps the answer out of it', await pg.locator('.runfeed .run-result').count() == 0)
+            # the card hands the answer to the conversation column, where it stays selectable and copyable
+            await pg.locator('.runfeed .run-open').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(1)
+            await copy_checks('bottom bar opens the conversation', pg.locator('.chat-pane .turn').last, ANSWER, '再改一次')
+            await pg.locator('.chat-pane').get_by_role('button', name='关闭对话').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(0)
             await bar.get_by_role('button', name='之前的请求').click()
             row = pg.locator('.run-history .hist').first
-            await row.locator('.hist-prompt').click()
-            await copy_checks('history', row, ANSWER)
+            await row.locator('.hist-open').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(1)
+            await copy_checks('history opens the conversation', pg.locator('.chat-pane .turn').last, ANSWER, '再改一次')
 
             # --- every other kind: the pane's answer copies ---------------------------------
             for proj, kind in [('tingly-design-intro-slides', 'slides'), ('tingly-design-system', 'design-system'), ('tingly-design-guide-doc', 'docs'), ('tingly-box-usage-dashboard', 'dashboard'), ('tingly-design-motion', 'motion')]:
@@ -172,7 +179,7 @@ async def main():
                     await box.fill('改一下')
                     await box.press('Enter')
                 t_ = pg.locator('.turn').last
-                await expect(t_).to_contain_text('Claude Code 完成', timeout=25000)
+                await expect(t_).to_have_attribute('data-state', 'done', timeout=25000)
                 ans = t_.locator('.run-result').first
                 await ans.click(click_count=3)
                 await pg.keyboard.press('ControlOrMeta+C')

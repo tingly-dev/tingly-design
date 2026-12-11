@@ -20,6 +20,7 @@ import {
   NoneI,
 } from '../../icons';
 import { ColorField, Field, Row, toLength } from '../fields';
+import { SidebarSection } from '../../../ui/sidebar';
 
 /**
  * The inspector for a multi-selection (`.design/multi-select.md`): one field
@@ -81,12 +82,11 @@ export function MultiProps() {
 
   return (
     <>
-      <div className="sec">
-        <h3>{t('panel.multi.title', { count: selected.length })}</h3>
+      <SidebarSection dense className="sec" title={t('panel.multi.title', { count: selected.length })}>
         <p className="hint" style={{ margin: 0 }}>
           {locked ? t('panel.multi.lockedSkipped', { count: locked }) : t('panel.multi.hint')}
         </p>
-      </div>
+      </SidebarSection>
 
       <div className="sec">
         <div className="alignrow">
@@ -119,8 +119,7 @@ export function MultiProps() {
       </div>
 
       <fieldset className="pset" disabled={!editable.length}>
-        <div className="sec">
-          <h3>{t('panel.field.position')}</h3>
+        <SidebarSection dense className="sec" title={t('panel.field.position')}>
           <Row label={t('panel.field.position')}>
             <Field value={val(x)} placeholder={ph(x, '—')} onCommit={(v) => num(v) !== undefined && placeSelection({ x: num(v) })} label="X" pre="X" />
             <Field value={val(y)} placeholder={ph(y, '—')} onCommit={(v) => num(v) !== undefined && placeSelection({ y: num(v) })} label="Y" pre="Y" />
@@ -129,10 +128,9 @@ export function MultiProps() {
             <Field value={val(w)} placeholder={ph(w, '—')} onCommit={(v) => num(v) !== undefined && placeSelection({ w: num(v) })} label={t('panel.field.width')} pre={t('panel.field.w')} unit="px" />
             <Field value={val(h)} placeholder={ph(h, '—')} onCommit={(v) => num(v) !== undefined && placeSelection({ h: num(v) })} label={t('panel.field.height')} pre={t('panel.field.h')} unit="px" />
           </Row>
-        </div>
+        </SidebarSection>
 
-        <div className="sec">
-          <h3>{t('panel.el.appearance')}</h3>
+        <SidebarSection dense className="sec" title={t('panel.el.appearance')}>
           <Row label={t('panel.field.fill')} title={fill.mixed ? t('panel.multi.mixed') : undefined}>
             <ColorField value={val(fill)} onCommit={(v) => applyStyles({ background: v.trim() || null, 'background-color': null })} label={t('panel.field.fillColor')} />
             {fill.mixed && <span className="hint">{t('panel.multi.mixed')}</span>}
@@ -148,11 +146,10 @@ export function MultiProps() {
           <Row label={t('panel.field.radius')}>
             <Field value={val(radius)} placeholder={ph(radius, '0')} onCommit={(v) => applyStyles({ 'border-radius': v.trim() ? toLength(v) : null })} label={t('panel.field.radius')} unit="px" />
           </Row>
-        </div>
+        </SidebarSection>
 
         {hasText && (
-          <div className="sec">
-            <h3>{t('panel.el.text')}</h3>
+          <SidebarSection dense className="sec" title={t('panel.el.text')}>
             <Row label={t('panel.field.color')}>
               <ColorField value={val(textColor)} onCommit={(v) => applyStyles({ color: v.trim() || null })} label={t('panel.field.textColor')} allowNone={false} />
               {textColor.mixed && <span className="hint">{t('panel.multi.mixed')}</span>}
@@ -163,7 +160,7 @@ export function MultiProps() {
             <Row label={t('panel.field.fontFamily')}>
               <Field value={val(fontFamily)} placeholder={ph(fontFamily, '—')} numeric={false} onCommit={(v) => applyStyles({ 'font-family': v.trim() || null })} label={t('panel.field.fontFamily')} />
             </Row>
-          </div>
+          </SidebarSection>
         )}
 
         <div className="sec">

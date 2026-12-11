@@ -53,7 +53,7 @@
 
 ### 2.6 六种类型一份
 
-`RequestBar` 是唯一的输入区：`interjectable` / `onInterject` 两个可选参数，Claude Code 的委托运行时发送按钮和 Stop 并排（发到运行中的一轮），Fast AI 运行时仍只有 Stop。`PromptBar`（画布、幻灯片、动效）和 `AskClaude`（设计系统、看板、文档）都接同一个 `interjectDelegate`。`RunFeed` 与对话记录 `TurnBody` 共用插入消息的渲染。
+`RequestBar` 是唯一的输入区：`interjectable` / `onInterject` 两个可选参数，Claude Code 的委托运行时发送按钮和 Stop 并排（发到运行中的一轮）。`PromptBar`（画布、幻灯片、动效）和 `AskClaude`（设计系统、看板、文档）都接同一个 `interjectDelegate`。`RunFeed` 与对话记录 `TurnBody` 共用插入消息的渲染。
 
 ### 2.7 x-markdown
 
