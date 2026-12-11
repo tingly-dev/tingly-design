@@ -119,6 +119,8 @@ function Portal({ healthState }: { healthState: HealthState }) {
       {/* health is the portal's own fact: hand it down rather than let the launcher subscribe to the editor store */}
       <Launcher
         linksOn={health?.links !== false}
+        projectsPath={health?.projectsPath ?? ''}
+        projectsInRepo={!!health?.projectsInRepo}
         onOpenAiSettings={() => useStore.setState({ aiSettingsOpen: true })}
       />
       <Toasts />

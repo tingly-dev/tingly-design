@@ -59,11 +59,15 @@ function arrowNav(e: React.KeyboardEvent<HTMLElement>) {
 export interface LauncherProps {
   /** the host allows a folder outside the projects folder (the server's `links`) */
   linksOn: boolean;
+  /** the projects folder, for the New dialog's location field */
+  projectsPath: string;
+  /** the projects folder is itself inside a git repository */
+  projectsInRepo: boolean;
   /** open the AI model settings dialog, which the shell mounts once for every surface */
   onOpenAiSettings: () => void;
 }
 
-export function Launcher({ linksOn, onOpenAiSettings }: LauncherProps) {
+export function Launcher({ linksOn, projectsPath, projectsInRepo, onOpenAiSettings }: LauncherProps) {
   const { t } = useTranslation();
   const [list, setList] = useState<ProjectCard[] | null>(null);
   const [tab, setTab] = useState<ProjectKind | 'all'>('all');
@@ -449,8 +453,8 @@ export function Launcher({ linksOn, onOpenAiSettings }: LauncherProps) {
       {acting && acted && <ProjectActions key={acting.name} p={acted} at={acting} groups={groups} onClose={() => setActing(null)} onRename={(title) => apply(acting.name, { title })} onMove={(group) => apply(acting.name, { group })} onSub={linksOn ? () => setSubOf(acted) : undefined} onUnlink={() => unlink(acted)} onDelete={() => remove(acted)} />}
       {trashOpen && <TrashDialog initial={trashed} onClose={() => setTrashOpen(false)} onChanged={() => (reload(), loadTrash())} />}
       {importing && <ImportDialog initial={importing.picked} taken={taken} onClose={() => setImporting(null)} onDone={open} />}
-      {creating && <NewDialog initial={creating} taken={taken} at={createAt} onClose={() => (setCreating(null), setCreateAt(undefined))} />}
-      {subOf && <NewDialog initial={subOf.kind} taken={taken} under={{ name: subOf.name, path: subOf.path, title: subOf.title || subOf.name }} onClose={() => setSubOf(null)} />}
+      {creating && <NewDialog initial={creating} taken={taken} at={createAt} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => (setCreating(null), setCreateAt(undefined))} />}
+      {subOf && <NewDialog initial={subOf.kind} taken={taken} under={{ name: subOf.name, path: subOf.path, title: subOf.title || subOf.name }} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setSubOf(null)} />}
       {opening && <OpenFolderDialog onClose={() => setOpening(false)} onOpened={() => (setOpening(false), reload())} onCreateHere={(path) => (setOpening(false), setCreateAt(path), setCreating('design'))} />}
     </div>
   );
