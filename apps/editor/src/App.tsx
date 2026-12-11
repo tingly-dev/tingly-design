@@ -116,7 +116,11 @@ function Portal({ healthState }: { healthState: HealthState }) {
   }, [settled, health]);
   return (
     <>
-      <Launcher />
+      {/* health is the portal's own fact: hand it down rather than let the launcher subscribe to the editor store */}
+      <Launcher
+        linksOn={health?.links !== false}
+        onOpenAiSettings={() => useStore.setState({ aiSettingsOpen: true })}
+      />
       <Toasts />
     </>
   );
