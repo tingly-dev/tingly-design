@@ -69,6 +69,8 @@ let projectsDir: string;
 let base: string;
 let server: NodeServer;
 let layout: Layout;
+/** the fake `claude` the config names, so a test never reaches the machine's own command */
+let fakeCommand: string;
 
 /** A request against the running server; `base` has no trailing slash. */
 function http(method: string, path: string, body?: unknown): Promise<Response> {
@@ -162,11 +164,13 @@ beforeAll(async () => {
   process.env.DC_LOG_LEVEL = 'silent';
 
   // the fake claude: a script on Linux/macOS, a .cmd shim on Windows (the server runs batch files through cmd.exe)
-  const fake = join(root, 'bin', process.platform === 'win32' ? 'fake-claude.mjs' : 'claude');
-  const command = process.platform === 'win32' ? join(root, 'bin', 'claude.cmd') : fake;
-  await writeFile(fake, FAKE_CLAUDE, { mode: 0o755 });
+  fakeCommand = join(root, 'bin', process.platform === 'win32' ? 'fake-claude.mjs' : 'claude');
+  const command = process.platform === 'win32' ? join(root, 'bin', 'claude.cmd') : fakeCommand;
+  await writeFile(fakeCommand, FAKE_CLAUDE, { mode: 0o755 });
   if (process.platform === 'win32') await writeFile(command, `@echo off\r\nnode "%~dp0fake-claude.mjs" %*\r\n`, 'utf8');
-  process.env.DC_CLAUDE_COMMAND = command;
+  // the command is a config setting (.design/config-env.md): naming it here keeps the machine's own claude out of the tests
+  await writeFile(process.env.DC_CONFIG, JSON.stringify({ version: 1, ai: { claudeCommand: command } }) + '\n');
+  fakeCommand = command;
 
   layout = await import('../src/layout');
   // Serve the real Hono app on a port of its own. `startServer` (serve.ts) is left out on purpose:
@@ -192,7 +196,6 @@ afterAll(async () => {
   delete process.env.DC_PROJECTS;
   delete process.env.DC_CONFIG;
   delete process.env.DC_BASE_PATH;
-  delete process.env.DC_CLAUDE_COMMAND;
   delete process.env.DC_LOG_LEVEL;
 });
 
@@ -343,6 +346,10 @@ describe('events and journal', () => {
 describe('Claude Code delegation', () => {
   it('starts a turn, streams it to done, keeps the conversation and records the files it touched', async () => {
     const p = await newProject('contract-delegate');
+    // the server resolved the fake named in the config, not the machine's own claude
+    const ai = await json<{ claudeFound: { path: string | null } }>(await http('GET', '/api/ai-config'), 'ai config');
+    expect(ai.claudeFound.path).toBe(fakeCommand);
+
     const started = await http('POST', `/api/projects/${p}/delegate`, { prompt: 'Say hello.' });
     const { id } = await json<{ id: string }>(started, 'start delegation');
     expect(id).toMatch(/^[0-9a-f]{8}$/);
