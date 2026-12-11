@@ -45,7 +45,7 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
     history.replaceState(history.state, '', `${location.pathname}?${q}${location.hash}`);
   }, () => {});
   ctx.clearPointers();
-  ctx.set({ project: name, loaded: false, files: {}, drafts: {}, journal: [], selection: null, selected: [], lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...ctx.agentReset(), remarks: ctx.remarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null, send: null });
+  ctx.set({ project: name, loaded: false, files: {}, drafts: {}, previewEdits: {}, journal: [], selection: null, selected: [], lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...ctx.agentReset(), remarks: ctx.remarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null, send: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
   const entries: Record<string, { server: FileState | null; pending: unknown[] }> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };

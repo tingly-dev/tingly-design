@@ -12,9 +12,9 @@ export type HostCapabilities = Partial<Record<HostCapability, boolean>>;
 
 /**
  * The product surface this frame is showing (`.design/suite-architecture.md` §2.5): the portal (the
- * home page), a console (one project in its editor), or a kind preview. `preview` is reserved for
- * the preview route; this version never reports it, and a host that asks for it learns the surface
- * it actually got from the next `ready`.
+ * home page), a console (one project in its editor), or a kind preview (`?kind=<k>&preview=1`).
+ * A host that asks for a surface this build cannot show learns what it actually got from the next
+ * `ready`.
  */
 export const SURFACES = ['portal', 'console', 'preview'] as const;
 export type Surface = (typeof SURFACES)[number];

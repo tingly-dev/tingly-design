@@ -20,6 +20,18 @@ export default {
     failed: 'This project couldn\'t be opened: {{error}}',
     home: 'All projects',
   },
+  /** a single kind opened without the portal at ?kind=<kind>&preview=1 (.design/suite-architecture.md §2.3) */
+  preview: {
+    badge: 'Preview',
+    readOnly: 'Read-only preview — changes aren\'t saved',
+    open: 'Edit',
+    finding: 'Finding a {{kind}} project…',
+    none: 'There is no {{kind}} project to preview yet.',
+    noKind: 'Name the kind to preview in the address: ?kind=design, slides, design-system, dashboard, docs or motion.',
+    unknownKind: 'There is no project kind called “{{kind}}”. Use design, slides, design-system, dashboard, docs or motion.',
+    notAProject: 'not a project',
+    mismatch: 'This preview is for {{wanted}}; this project is a {{actual}}.',
+  },
   delegate: {
     done: 'Claude Code finished: {{text}}',
     failed: 'Claude Code couldn\'t finish: {{text}}',

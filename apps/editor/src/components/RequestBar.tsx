@@ -8,6 +8,7 @@ import { toast, toggleChat, useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { stopRun } from '../claude';
 import { keepAttachments, useAttachments } from '../attachments';
+import { previewReadOnly } from '../preview';
 import { AttachButton, AttachTray } from './Attachments';
 import { FollowUp } from './FollowUp';
 import { RunFeed, useAutoGrow } from './RunFeed';
@@ -104,6 +105,9 @@ export function RequestBar({
   }, [inPane]);
 
   const busy = !!busyRun;
+  // a kind preview never runs a request: it would write the project through the server
+  const readOnly = previewReadOnly();
+  const off = disabled || readOnly;
   const canInterject = busy && busyRun?.kind === 'delegate' && !!onInterject && interjectable !== false;
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
@@ -181,11 +185,11 @@ export function RequestBar({
   // the Enter hint is quiet: it appears only while the box has the keyboard, in the head row where
   // it costs no height; the narrow conversation column omits it
   const [focused, setFocused] = useState(false);
-  const showEnterHint = !inPane && focused && !canInterject && !blocked && !text.includes('\n');
+  const showEnterHint = !inPane && focused && !canInterject && !blocked && !off && !text.includes('\n');
   const submit = async () => {
     const req = text.trim();
     const project = useStore.getState().project;
-    if (!req || !project || disabled || keeping || sendingRef.current) return;
+    if (!req || !project || off || keeping || sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
     try {
@@ -247,11 +251,11 @@ export function RequestBar({
     );
 
   const spin = sending || keeping;
-  const canSubmit = !!text.trim() && !disabled && !spin;
+  const canSubmit = !!text.trim() && !off && !spin;
 
   const bar = (
     <div
-      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}${disabled ? ' bar-disabled' : ''}`}
+      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}${off ? ' bar-disabled' : ''}`}
       role="region"
       aria-label={label}
       onDragOver={attach.handlers.onDragOver}
@@ -332,7 +336,7 @@ export function RequestBar({
             }}
           >
             <Box ref={attachRef} sx={{ gridArea: 'attach', display: 'inline-flex', justifySelf: 'start', minWidth: 0 }}>
-              <AttachButton onFiles={(f) => void attach.add(f)} disabled={disabled} />
+              <AttachButton onFiles={(f) => void attach.add(f)} disabled={off} />
             </Box>
             <Box sx={{ gridArea: 'input', minWidth: 0 }}>
               <InputBase
@@ -340,8 +344,8 @@ export function RequestBar({
                 inputComponent="textarea"
                 fullWidth
                 value={text}
-                placeholder={stacked && !disabled ? t('prompt.bar.request') : placeholder}
-                inputProps={{ rows: 1, 'aria-label': t('prompt.bar.request') }}
+                placeholder={readOnly ? t('app.preview.readOnly') : stacked && !disabled ? t('prompt.bar.request') : placeholder}
+                inputProps={{ rows: 1, 'aria-label': t('prompt.bar.request'), readOnly }}
                 onChange={(e) => setText(e.target.value)}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}

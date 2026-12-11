@@ -102,12 +102,18 @@ const PROJECT_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 /**
  * The host may open a project, or the launcher, from its own navigation. It may also name the
  * surface it means (`.design/suite-architecture.md` §2.5): a full address wins, then a project name
- * opens that project's console, then no project opens the portal. A surface this build cannot show
- * is left alone — `preview` has no route yet, and a `console` needs a project — and the next `ready`
- * reports the surface the editor really shows. An invalid project name is still ignored.
+ * opens that project's console, then no project opens the portal. A surface with no address to go to
+ * is left alone — a `preview` needs its `?kind=…&preview=1` in `search`, and a `console` needs a
+ * project — and the next `ready` reports the surface the editor really shows. An invalid project
+ * name is still ignored.
  */
 function openFromHost(project: string | null | undefined, search: string | undefined, surface: Surface | undefined): void {
-  if (typeof search === 'string' && search.startsWith('?') && PROJECT_NAME.test(projectOf(search) ?? '')) {
+  // a preview has no project to name, only its address (`?kind=…&preview=1`)
+  const previewSearch = (search: string): boolean => {
+    const q = new URLSearchParams(search);
+    return q.get('preview') === '1' && !!q.get('kind');
+  };
+  if (typeof search === 'string' && search.startsWith('?') && (PROJECT_NAME.test(projectOf(search) ?? '') || previewSearch(search))) {
     location.href = at('') + search;
     return;
   }

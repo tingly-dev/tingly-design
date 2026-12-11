@@ -1,5 +1,6 @@
 import { api } from './api';
 import { t } from './i18n';
+import { previewReadOnly } from './preview';
 import { toast, useStore } from './store';
 
 /**
@@ -24,6 +25,8 @@ export function offerUndo(name: string, restore: () => void | Promise<void>): vo
 
 /** Write removed files back as new files (their old versions are gone); throws when a file has appeared at the same path since. */
 export async function putFiles(files: Record<string, string>): Promise<void> {
+  // a preview keeps its removed items and its pastes in this window only
+  if (previewReadOnly()) return;
   const project = useStore.getState().project;
   if (!project) return;
   for (const [file, content] of Object.entries(files)) {

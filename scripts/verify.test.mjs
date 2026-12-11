@@ -13,8 +13,8 @@ const map = readMap(ROOT);
 const planFor = (files, extra = {}) => resolvePlan({ root: ROOT, map, manifest, files, ...extra });
 const suiteSet = (plan) => new Set(plan.suites);
 
-test('the manifest reads the 75 suites and the smoke subset', () => {
-  assert.equal(manifest.suites.size, 75);
+test('the manifest reads the 76 suites and the smoke subset', () => {
+  assert.equal(manifest.suites.size, 76);
   assert.deepEqual(manifest.smoke, ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']);
   assert.equal(manifest.weights.get('baseline'), 60);
 });
@@ -34,6 +34,12 @@ test('a layer-tree change selects delete and layers (#695)', () => {
     assert.ok(suiteSet(plan).has(suite), `${suite} should run for a layer-tree change`);
   }
   assert.ok(plan.baseline.affected);
+});
+
+test('a preview change selects preview and the shell suites', () => {
+  const plan = planFor(['apps/editor/src/preview.ts']);
+  for (const suite of ['preview', 'launcher', 'i18n']) assert.ok(suiteSet(plan).has(suite), `${suite} should run for a preview change`);
+  assert.equal(plan.fallbackFiles.length, 0);
 });
 
 test('a docs change selects docs', () => {
