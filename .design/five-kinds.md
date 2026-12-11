@@ -23,7 +23,7 @@ tingly-design 目前复刻的是 Claude 的 **Design** 画布。原版的 artifa
 | 版本号 + 409 + 重放、journal、SSE、文件监听、git 提交 | `apps/server` | 全部复用。只有 `safeRel()` 和 `listProjects()` 写死了 `canvas.json` / `.dc.html`，要改成按类型判断 |
 | 带源码位置的解析 + DOM 副本 + 最小补丁回写 | `packages/core/src/{parse,copy}.ts` | 可以复用，但要做取舍（见下文 Slides）。解析器现在只认 `<x-dc>…</x-dc>` 这段为模板；Slides 的文件整个就是一个 `<section>`，只需把"模板范围"做成按类型可配 |
 | 人工操作（改样式、改字、重排、拖出、改尺寸） | `packages/core/src/ops.ts` | 复用，但 Slides 要在落盘前过一遍 CSS 子集校验（不在 `format.md` 表里的属性、`margin`、`z-index`、`em` 等都不允许） |
-| 快速 AI（jQuery 语句流式执行） | `core/exec.ts`、`stream.ts`、`prompt.ts` | 复用执行链；提示词按类型换（Slides 用 `format.md` 的子集规则） |
+| 手写 jQuery（语句流式执行） | `core/exec.ts`、`stream.ts` | 复用执行链 |
 | 沙箱 iframe + postMessage 协议 | `packages/sandbox`、`core/protocol.ts` | 复用。Slides 页面本身是静态 HTML，不跑 `DCLogic`；`<x-embed>` 再嵌一层 `allow-scripts` iframe |
 | 右侧面板（图层 / 属性 / 代码） | `apps/editor/src/components/panel` | Slides 基本可复用；Tweaks 页不适用（没有 `data-props`） |
 
@@ -33,14 +33,14 @@ tingly-design 目前复刻的是 Claude 的 **Design** 画布。原版的 artifa
 
 和 Design 最接近：同样是文件、同样是 HTML、同样需要"手改 + Claude 改"回写到同一份源码。
 
-**原版的做法和 Design 不同**（`artifact/claude-slides/FINDINGS.md`）：Slides 编辑器把每页 HTML 解析成**类型化模型**（text / img / icon / shape / table / html / stack / grid / overlay…），解析器本身就是子集校验器（不认识的标签 → 整页只读 `slideHeld`）；编辑改的是模型，保存时把**整页 `<section>` 规范化重新序列化**，只发布改过的页和 `deck.json`。原版 Slides 也**没有**页内快速 AI，只有"交给 Claude"。
+**原版的做法和 Design 不同**（`artifact/claude-slides/FINDINGS.md`）：Slides 编辑器把每页 HTML 解析成**类型化模型**（text / img / icon / shape / table / html / stack / grid / overlay…），解析器本身就是子集校验器（不认识的标签 → 整页只读 `slideHeld`）；编辑改的是模型，保存时把**整页 `<section>` 规范化重新序列化**，只发布改过的页和 `deck.json`。原版 Slides 也**没有**页内编辑，只有"交给 Claude"。
 
 我们有两条路：
 
 - **A. 沿用本仓库的最小补丁回写**：保留 Claude 写的原文格式，三方协作和冲突重放直接复用；代价是校验要另写一层。
 - **B. 照原版做模型 + 规范化序列化**：校验、导出 PPTX/PDF、放映都基于同一个模型，简单直接；代价是每次手改都会重排整页文本，git diff 噪音大，与"只改真正变了的字符"的理念相反。
 
-建议 **A 为主、借 B 的模型做只读用途**：编辑仍走 `copy.ts` 的最小补丁；另写一个 slide 模型（解析 + 校验），用来做子集校验、图层命名、放映的 build/magic 匹配和导出。这样快速 AI（jQuery）也能直接用在 Slides 上，比原版多一项能力。
+建议 **A 为主、借 B 的模型做只读用途**：编辑仍走 `copy.ts` 的最小补丁；另写一个 slide 模型（解析 + 校验），用来做子集校验、图层命名、放映的 build/magic 匹配和导出。这样手写的 jQuery 也能直接用在 Slides 上，比原版多一项能力。
 
 其余差别：
 
@@ -73,7 +73,7 @@ tingly-design 目前复刻的是 Claude 的 **Design** 画布。原版的 artifa
 
 ## 进度
 
-- **Slides：已实现**（见[使用指南：幻灯片](../docs/zh/guide/slides.md)）。按上面的建议，编辑仍走 `copy.ts` 的最小补丁；`packages/core/src/slides.ts` 是子集检查（只用来提示和给快速 AI 反馈，不阻止保存），`slideArt.ts` 画形状/图标/连线（舞台和导出共用），`deck.ts` 是 deck.json 与基础样式。原版 Slides 没有页内快速 AI，这里有。
+- **Slides：已实现**（见[使用指南：幻灯片](../docs/zh/guide/slides.md)）。按上面的建议，编辑仍走 `copy.ts` 的最小补丁；`packages/core/src/slides.ts` 是子集检查（只用来提示，不阻止保存），`slideArt.ts` 画形状/图标/连线（舞台和导出共用），`deck.ts` 是 deck.json 与基础样式。
 - **Design System：已实现**（见[使用指南：设计系统](../docs/zh/guide/design-system.md)）。文件布局、tokens.json 语法和 tokens.css 的编译照原版 `format.md`（`packages/core/src/designSystem.ts`，有单元测试）；页面有概览、颜色、文字、间距、组件、资源；消费侧在 Design 和 Slides 里都能装入、选 token、用文字样式。和原版的差别：没有 db / 单页模式的迁移、没有 api/ 卡片和 manifest.json 的生成、没有从 GitHub 或设计工具同步（交给 Claude Code）；多了 `type.hosted`（Google Fonts）。2026-10-28 版的同名附录“Consuming this system”和 `.ttc` 字体已跟进（[design-system-guide.md](./design-system-guide.md)）；光学尺寸、`editing: "code"`（/design-sync）未跟。
 - **Dashboard：已实现**（见[使用指南：看板](../docs/zh/guide/dashboard.md)）。照上面的方案落到文件上：`dash.json`、`datasets/<id>.json`、`files/index.html`、`data/`；页面放进 `allow-scripts` iframe，`dash` API 在 iframe 里实现（`packages/sandbox/src/dash.ts`），数据由编辑器加载后经 postMessage 交给它；查询走服务端可插拔的连接器（先有只读的 SQLite），SQL 检查与参数绑定、CSV 解析、标注核对在 `packages/core/src/dash.ts`（有单元测试）。runs 文档写成不进 git 的 `.runs.json` 给 Claude Code 看。和原版的差别：没有 MCP 连接器和读者各自的权限、没有查询历史和定时刷新；页面可以手改。
 - **Docs：已实现**（见[使用指南：文档](../docs/zh/guide/docs.md)）。原版的内容在独立服务里、按块 id 编辑；这里改成文件：`doc.json`、每个标签页一个 `tabs/<id>.md`、`comments.json`，Claude Code 和 git 都能直接读写。编辑器是 TipTap 富文本，存盘时按块（块内再按行）合回原文件（`packages/core/src/docs.ts` 的 `mergeBlocks`、`rebaseBlocks`，有单元测试），所以手写的格式不会被编辑器重排。评论不用块 id，而是按引用的文字加前后文定位（W3C TextQuote 的做法），文件被谁改了都能找回。和原版的差别：没有版本对比与草稿（有历史版本和恢复，`.design/docs-history.md`；评论有表情回应，草稿 / @提及 / 多人光标刻意不做，`.design/docs-comments.md`）、没有多人光标、没有图表块（图示、公式、CSV 表格由会自己画的代码块承担，`.design/docs-markdown.md`）和 Google Docs / Notion 的直连导出（Word 文件有，Google 文档靠传 Drive，Notion 靠贴 Markdown，`.design/docs-docx.md`）；“@Claude”在这里是底部的 Claude Code 输入框（带上选中的文字）和评论上的“交给 Claude”。
@@ -83,7 +83,7 @@ tingly-design 目前复刻的是 Claude 的 **Design** 画布。原版的 artifa
 原版的类型会持续更新。原版材料只放在私有仓库 `tingly-dev/claude-design-artifact`（不公开，不复制进本仓库），每周按那里的 `artifact/REFRESH.md` 刷新一次：列出类型、和记录的版本比较、有变化就抓新版本和页内 prompt、写 `CHANGES-<日期>.md`，再把差异分成四类：
 
 - **格式**：原版文件格式多了或改了什么，我们的子集、检查器和 skill 要不要跟。
-- **指导**：给模型的说明里值得借鉴的做法，用我们自己的话写进 skill、委托 prompt 或快速 AI prompt。
+- **指导**：给模型的说明里值得借鉴的做法，用我们自己的话写进 skill 或委托 prompt。
 - **功能**：编辑器的新能力，先按 UX 原则判断再决定。
 - **不跟**：只属于原平台的东西（遥测、功能开关、Frame 外壳、Anthropic 自己的字体、平台能力如 `paste` 声明），记下来，不再重复讨论。
 
@@ -103,4 +103,4 @@ tingly-design 目前复刻的是 Claude 的 **Design** 画布。原版的 artifa
 1. 服务端和 core 引入"项目类型"：按索引文件识别（`canvas.json` → design，`deck.json` → slides，`design-system.json` → design-system），`safeRel()` / `listProjects()` / 文件监听按类型取白名单。
 2. 解析器的"模板范围"可配：Design 取 `<x-dc>` 内部，Slides 取整个文件。
 3. 把 `artifact/claude-slides/sample-deck/` 复制成 `projects/math-deck/` 作为演示与测试夹具。
-4. Slides 编辑器：缩略图条 + 舞台 + 复用右侧面板 + 子集校验 + 放映模式；然后接快速 AI 和 Claude Code 委托（`.claude/skills/` 加一份 slides 格式说明）。
+4. Slides 编辑器：缩略图条 + 舞台 + 复用右侧面板 + 子集校验 + 放映模式；然后接 Claude Code 委托（`.claude/skills/` 加一份 slides 格式说明）。

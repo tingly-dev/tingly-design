@@ -19,7 +19,7 @@ export function registerAssets(app: Hono): void {
     const p = c.req.param('p');
     const rel = entryRel(c.req.query('path') ?? '');
     const bytes = await readEntry(p, rel);
-    if (!bytes) return c.json({ error: 'not found' }, 404);
+    if (!bytes) throw new HttpError(404, 'notFound', { path: rel });
     return c.body(new Uint8Array(bytes), 200, {
       'content-type': entryType(rel),
       'cache-control': 'private, no-cache',
@@ -84,7 +84,7 @@ export function registerAssets(app: Hono): void {
     const p = c.req.param('p');
     const rel = decodeURIComponent(c.req.path.replace(/^\/api\/projects\/[^/]+\/raw\//, ''));
     const bytes = await readAsset(p, rel);
-    if (!bytes) return c.json({ error: 'not found' }, 404);
+    if (!bytes) throw new HttpError(404, 'notFound', { path: rel });
     // a picture an outside edit replaced must show on the next load, so the browser asks each time and gets a 304 when it is unchanged
     const etag = `"${createHash('sha1').update(bytes).digest('hex').slice(0, 16)}"`;
     if (c.req.header('if-none-match') === etag) return c.body(null, 304, { etag, 'cache-control': 'private, no-cache', 'access-control-allow-origin': '*' });

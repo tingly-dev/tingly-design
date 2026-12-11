@@ -42,10 +42,12 @@
   "交给 Claude Code": {
     "design": [
       "run_feed",
-      "chat_interject"
+      "chat_interject",
+      "canvas_look"
     ],
     "slides": [
-      "run_feed"
+      "run_feed",
+      "slides_look"
     ],
     "design-system": [
       "run_feed",
@@ -64,10 +66,12 @@
   "运行反馈": {
     "design": [
       "run_feed",
-      "chat_interject"
+      "chat_interject",
+      "canvas_look"
     ],
     "slides": [
-      "run_feed"
+      "run_feed",
+      "slides_look"
     ],
     "design-system": [
       "run_feed"

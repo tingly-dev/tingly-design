@@ -1,11 +1,14 @@
 // The agent that does the task: Claude Code, headless (`claude -p`), once per route. A route is a way of
 // using Tingly Design; it decides what the agent is told and which tools it may use:
-//   skill  the command line, with the format references installed the way `tingly-design skills add` ships them
-//   mcp    the MCP server over stdio and nothing else
+//   skill     the command line, with the format references installed the way `tingly-design skills add` ships them
+//   mcp       the MCP server over stdio and nothing else
+//   delegate  the editor's own request path (`tingly-design prompt`), with the tools and clean workspace the editor gives it
 // The driver is the only part that knows about `claude`; swapping the agent means replacing this file.
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { cpSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Runs a command, returns its exit code and output. `input` goes to stdin. */
 export function run(cmd, args, { cwd, env, timeoutMs = 120_000, onLine } = {}) {
@@ -65,6 +68,7 @@ export async function runRoute({ route, task, cli, dir, model, maxTurns = 60, ma
   const projects = join(ws, 'projects');
   await mkdir(projects, { recursive: true });
   const env = { DC_PROJECTS: projects };
+  if (route === 'delegate') return runDelegate({ task, cli, dir, ws, projects, env, timeoutMs, onLine });
   const args = ['-p', prompt(route, task, { cli, projects }), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--setting-sources', 'project', '--max-turns', String(maxTurns), '--allowedTools', ...ALLOWED[route]];
   if (model) args.push('--model', model);
   if (maxBudgetUsd) args.push('--max-budget-usd', String(maxBudgetUsd));
@@ -85,6 +89,29 @@ export async function runRoute({ route, task, cli, dir, model, maxTurns = 60, ma
   const transcript = join(dir, 'transcript.jsonl');
   await writeFile(transcript, lines.join('\n') + '\n');
   return { route, ws, projects, transcript, started, exit: r.code, stderr: r.err.slice(-2000), seconds: Math.round((Date.now() - started) / 1000) };
+}
+
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
+
+/**
+ * The editor's own path: the command line's `prompt` hands the request to the server's Claude Code
+ * (clean working folder, the check/export commands, the kind's format reference) and waits for it.
+ * A seeded task starts from a fixture project; otherwise `new` makes one first.
+ */
+async function runDelegate({ task, cli, dir, ws, projects, env, timeoutMs, onLine }) {
+  const target = join(projects, task.project);
+  if (task.seed) {
+    await cpSync(join(FIXTURES, task.seed), target, { recursive: true });
+  } else {
+    const made = await run(cli.cmd, [...cli.args, '--projects', projects, 'new', task.kind, target], { env, timeoutMs: 120_000 });
+    if (made.code !== 0) throw new Error(`new ${task.kind} failed: ${made.err || made.out}`);
+  }
+  const started = Date.now();
+  const r = await run(cli.cmd, [...cli.args, '--projects', projects, 'prompt', target, task.brief], { env: { ...env, ...(task.env ?? {}) }, timeoutMs, onLine });
+  const transcript = join(target, '.transcript.jsonl');
+  // a run that never started leaves no turn: an empty transcript keeps the reader honest
+  await readFile(transcript, 'utf8').catch(() => writeFile(transcript, ''));
+  return { route: 'delegate', ws, projects, transcript, started, exit: r.code, stderr: r.err.slice(-2000), out: r.out.slice(-2000), seconds: Math.round((Date.now() - started) / 1000) };
 }
 
 /** A second, independent look at the final picture against the task's rubric: a score 1–5 and a line of notes. */

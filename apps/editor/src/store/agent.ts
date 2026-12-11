@@ -1,6 +1,6 @@
 // The request bar and the conversation: jQuery typed by hand, Claude Code's runs, the stored turns and where the prompt lives.
 // Pure: it holds the types, the initial values and the patches; `store.ts` composes them into the one `useStore`.
-import type { ConfigChange, Conversation, Turn, TurnEntry } from '@dc/core';
+import type { ConfigChange, Conversation, Turn, TurnEntry, Verification } from '@dc/core';
 import type { ServerEvent } from '../api';
 import { readPref } from '../local';
 
@@ -43,6 +43,8 @@ export interface DelegateState {
   continued?: boolean;
   /** project files the run changed, in the order it first touched them */
   files: string[];
+  /** whether the run checked what it drew, and what that check found (the server reads `.runs.json` and the check's own output) */
+  verification?: Verification;
   /** each changed file before the run touched it (null: the run created it) and as the run left it, to undo the run */
   before: Record<string, string | null>;
   after: Record<string, string>;
@@ -70,10 +72,10 @@ export interface AgentState {
   turns: Turn[];
   /** the conversation pane's button wears this while the person is on another pane: a result arrived, or a run failed */
   chatNote: 'new' | 'failed' | null;
+  /** a turn the conversation column should scroll to, set when the bottom feed hands a record over; cleared once it is shown */
+  chatFocus: string | null;
   /** the project's Claude Code conversation, kept by the server: the next request continues it */
   conversation: Conversation | null;
-  /** the next Claude Code request starts a fresh session even though one could be continued */
-  freshNext: boolean;
   /** settings the person changed by hand since Claude Code last ran: told to it with the next request */
   changes: ConfigChange[];
   /** the change the bar offers a follow-up for */
@@ -92,13 +94,13 @@ export const agentInitial = (): AgentState => ({
   historyOpen: false,
   turns: [],
   chatNote: null,
-  freshNext: false,
+  chatFocus: null,
   changes: [],
   followUp: null,
 });
 
 /** What a newly opened project starts from: the conversation of the last one is gone (the bar's own look is kept). */
-export const agentReset = (): Partial<AgentState> => ({ delegates: [], conversation: null, lastRun: null, runHidden: false, turns: [], draft: '', chatNote: null, historyOpen: false, freshNext: false, changes: [], followUp: null });
+export const agentReset = (): Partial<AgentState> => ({ delegates: [], conversation: null, lastRun: null, runHidden: false, turns: [], draft: '', chatNote: null, chatFocus: null, historyOpen: false, changes: [], followUp: null });
 
 /** Add a turn to the stored ones, or replace the one with its id. */
 function upsertTurn(list: Turn[], turn: Turn): Turn[] {
@@ -139,12 +141,15 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
       const i = d.log.findIndex((x) => 'interject' in x && x.interject === text && (x.state === 'sent' || x.state === 'queued'));
       // a later state replaces the open entry; an unknown one is a new message
       d.log = i >= 0 ? d.log.map((x, j) => (j === i ? { ...x, state } : x)) : [...d.log, { interject: text, state, at }].slice(-80);
+    } else if (e.toolError) {
+      d.log = [...d.log, { toolError: e.toolError, at: now }].slice(-80);
     } else if (e.step) {
       d.log = [...d.log, { step: e.step, at: now }].slice(-60);
       if (e.step.changed && !d.files.includes(e.step.changed)) d.files = [...d.files, e.step.changed];
     } else if (e.text) d.log = [...d.log, { say: e.text, at: now }].slice(-60);
     if (e.stream !== undefined) d.stream = e.stream || undefined;
   }
+  if (e.verification) d.verification = e.verification;
   if (e.state === 'done' || e.state === 'error' || e.state === 'stopped') {
     // a stopped run says so in the feed's own words (prompt.run.stoppedNote); the server sends no text for it
     d.result = e.state === 'stopped' ? undefined : e.text;

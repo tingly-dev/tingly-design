@@ -1,21 +1,22 @@
 """`tingly-design check --snapshots` looks at the layout, after `pnpm build`: a copy of the sample deck with a line past
 the slide's edge, a line cut off by its box, a faint caption and an empty slide reports each as a layout warning, the
 deck-level rules (a placeholder, a broken word, a split unit, tiny text, a slide that stops early, a heading that moved) too,
-while the sample deck itself reports none. Runs the command line on its own projects folder; needs Chrome (DC_CHROME)."""
+while the sample deck itself reports none. Runs the command line on its own projects folder; needs Chrome (DC_CHROME is written into the config)."""
 import os, sys, json, shutil, subprocess, tempfile
-from common import checker
+from common import checker, write_config
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 check, results = checker()
-def run(projects, name):
+def run(projects, name, config):
     out = subprocess.run(['pnpm', '-s', 'tingly-design', 'check', name, '-n', '--snapshots', '--json'], cwd=REPO, capture_output=True, text=True,
-                         env={**os.environ, 'DC_PROJECTS': projects}, timeout=300)
+                         env={**os.environ, 'DC_PROJECTS': projects, 'DC_CONFIG': config}, timeout=300)
     try: return json.loads(out.stdout)
     except ValueError: raise SystemExit(f'check printed no JSON:\n{out.stdout[-2000:]}\n{out.stderr[-2000:]}')
 
 tmp = tempfile.mkdtemp(prefix='dc-check-')
 try:
+    config = write_config(os.path.join(tmp, 'config.json'), ai={}, tools={'chrome': os.environ['DC_CHROME']} if os.environ.get('DC_CHROME') else None)
     projects = os.path.join(tmp, 'projects')
     os.makedirs(projects)
     keep = shutil.ignore_patterns('.journal.jsonl', '.runs.json', 'renders')
@@ -59,9 +60,9 @@ try:
     deck['order'] += ['rules', 'same1', 'same2', 'lower']
     json.dump(deck, open(os.path.join(bad, 'deck.json'), 'w'), indent=2)
 
-    clean = run(projects, 'zz-clean')
+    clean = run(projects, 'zz-clean', config)
     check('the sample deck draws with no layout warnings', not [p for p in clean['problems'] if p['code'] == 'layout'], json.dumps(clean['problems'])[:300])
-    r = run(projects, 'zz-layout')
+    r = run(projects, 'zz-layout', config)
     got = {(p['file'], p.get('rule')): p for p in r['problems'] if p['code'] == 'layout'}
     check('text past a slide\'s edge is reported', ('slides/box.html', 'outside') in got, str(list(got)))
     check('text cut off by its box is reported', ('slides/box.html', 'clipped') in got, str(list(got)))
@@ -113,9 +114,9 @@ dash.onData(() => {
   svg.selectAll('rect').data(s.data).join('rect').attr('x', 0).attr('y', (d, i) => i * 10).attr('height', 8).attr('width', (d) => Number(d.nope) * 2);
 });
 </script>''')
-    ok = run(projects, 'zz-dash-clean')
+    ok = run(projects, 'zz-dash-clean', config)
     check('the sample dashboard draws with no drawn-wrong warnings', not [p for p in ok['problems'] if p['code'] == 'layout' and p.get('rule') in ('nan', 'nanMore', 'empty', 'labelOverlap', 'labelOverlapMore', 'labelClipped', 'labelClippedMore')], json.dumps([p for p in ok['problems'] if p['code'] == 'layout'])[:400])
-    d = run(projects, 'zz-dash-bad')
+    d = run(projects, 'zz-dash-bad', config)
     dgot = {p.get('rule'): p for p in d['problems'] if p['code'] == 'layout'}
     nan = dgot.get('nanMore') or dgot.get('nan')
     check('a number that came out as NaN is reported with its text', nan and 'NaN' in nan['params']['text'], json.dumps(list(dgot)))

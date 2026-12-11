@@ -1,0 +1,19 @@
+{
+ "v": 3,
+ "title": "Pricing",
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 900,
+   "title": "Main"
+  }
+ },
+ "order": [
+  "Main.dc.html"
+ ],
+ "notes": {},
+ "pages": [],
+ "designSystems": []
+}

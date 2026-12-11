@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { initialChatOpen, initialPane, type PaneId } from '../panes';
+import { initialChatOpen, initialPane, initialPanelTab, type PaneId, type PanelTab } from '../panes';
 import { turnOfDelegate } from '../turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './agent';
@@ -7,7 +7,7 @@ import { openProjectIn, type ProjectCtx } from './project';
 import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
 import { handleEvent, type EventCtx } from './events';
 import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState, type MoveDrag } from './selection';
-import { dismissFollowUpIn, forgetChangeIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchPanes, type RequestCtx } from './request';
+import { dismissFollowUpIn, forgetChangeIn, openChatAtIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchPanes, type RequestCtx } from './request';
 import { uiInitial, type UiState } from './ui';
 import { slidesInitial, type SlidesState } from '../components/slides/state';
 import { motionInitial, type MotionState } from '../components/motion/state';
@@ -96,7 +96,7 @@ export interface State extends AgentState, ReviewState, UiState, SlidesState, Mo
   pane: PaneId | null;
   /** the conversation column on the left, open beside the kind's own list and the right pane */
   chatOpen: boolean;
-  panelTab: 'props' | 'code' | 'tweaks' | 'theme';
+  panelTab: PanelTab;
   /** rendered instances per tid, per artboard (for "Repeating group · N items") */
   counts: Record<string, Record<number, number>>;
   /** layer-tree hover, mirrored as an outline inside the artboard */
@@ -244,6 +244,7 @@ const projectCtx: ProjectCtx = {
   remarks: (name) => readRemarks(name),
   clearPointers: () => clearPointers(),
   initialPane: (kind) => initialPane(kind),
+  initialPanelTab: (kind) => initialPanelTab(kind),
   initialChatOpen: (kind, pane) => initialChatOpen(kind, pane as PaneId | null),
 };
 
@@ -315,6 +316,11 @@ watchPanes(requestCtx);
 /** Open or close the conversation column on the left; a window too narrow to hold it stays closed. */
 export function toggleChat(): void {
   toggleChatIn(requestCtx);
+}
+
+/** Open the conversation column at one turn (a record in the bottom feed, a history row): detail is read there. */
+export function openChatAt(turn: string): void {
+  openChatAtIn(turn, requestCtx);
 }
 
 /** Show a pane (a request, a link from a file chip or a comment): never closes it. */

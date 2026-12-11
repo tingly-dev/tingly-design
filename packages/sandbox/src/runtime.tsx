@@ -22,7 +22,10 @@ import {
   sceneBaseCss,
   retypeKind,
   editFields,
+  lockAxis,
+  readModifiers,
   rootElement,
+  selectionModifiers,
   type DcElement,
   type FromRuntime,
   type Inspect,
@@ -262,7 +265,7 @@ const instances = (tid: number) => Array.from(document.querySelectorAll(`[data-d
 let marquee: { x0: number; y0: number; x1: number; y1: number; startX: number; startY: number; shift: boolean; meta: boolean; moved: boolean } | null = null;
 
 /** Dragging a whole selection (with Alt: a copy of it). */
-let groupDrag: { entries: MoveEntry[]; start: { x: number; y: number }; dx: number; dy: number; copy: boolean; active: boolean; pointerId: number } | null = null;
+let groupDrag: { entries: MoveEntry[]; start: { x: number; y: number }; dx: number; dy: number; active: boolean; pointerId: number } | null = null;
 
 function entryOf(tid: number): MoveEntry | null {
   const el = instances(tid)[0] as HTMLElement | undefined;
@@ -477,6 +480,22 @@ const editing = () => inEdit() && !review.on;
 
 let drag: Drag | null = null;
 let suppressClick = false;
+// a press-drag that starts on an unselected element selects it; the editor hears it once the drag is real
+let announceSelect: { tid: number; shift: boolean; meta: boolean } | null = null;
+// pointer moves are coalesced to one update per frame; the last point is flushed on release
+let pendingDragMove: PointerEvent | null = null;
+let dragMoveFrame = 0;
+
+function scheduleDragMove(e: PointerEvent): void {
+  pendingDragMove = e;
+  if (dragMoveFrame) return;
+  dragMoveFrame = requestAnimationFrame(() => {
+    dragMoveFrame = 0;
+    const ev = pendingDragMove;
+    pendingDragMove = null;
+    if (ev && drag) moveDrag(ev);
+  });
+}
 
 function draggable(tid: number): boolean {
   const doc = docFor(current.source);
@@ -502,11 +521,14 @@ function startDrag(tid: number, e: PointerEvent) {
   const cs = getComputedStyle(el);
   const pcs = getComputedStyle(parent);
   const axis: 'x' | 'y' = pcs.display.includes('flex') && !pcs.flexDirection.startsWith('column') ? 'x' : 'y';
-  const siblings = (Array.from(parent.querySelectorAll('[data-dc-tid]')) as HTMLElement[]).filter((c) => {
-    if (c === el || c.parentElement?.closest('[data-dc-tid]') !== parent) return false;
-    const s = getComputedStyle(c);
-    return s.position !== 'absolute' && s.position !== 'fixed' && s.display !== 'none';
-  });
+  const siblings = (Array.from(parent.querySelectorAll('[data-dc-tid]')) as HTMLElement[])
+    .filter((c) => {
+      if (c === el || c.parentElement?.closest('[data-dc-tid]') !== parent) return false;
+      const s = getComputedStyle(c);
+      return s.position !== 'absolute' && s.position !== 'fixed' && s.display !== 'none';
+    })
+    // measured once: a drag only transforms the picked element, so these boxes do not move while it runs
+    .map((c) => ({ el: c, tid: Number(c.getAttribute('data-dc-tid')), rect: c.getBoundingClientRect() }));
   const rect = el.getBoundingClientRect();
   const px = (...ps: string[]) => ps.reduce((n, p) => n + (parseFloat(cs.getPropertyValue(p)) || 0), 0);
   const width = cs.boxSizing === 'border-box' ? rect.width : rect.width - px('padding-left', 'padding-right', 'border-left-width', 'border-right-width');
@@ -522,11 +544,11 @@ function startDrag(tid: number, e: PointerEvent) {
     abs: cs.position === 'absolute',
     axis,
     siblings,
+    parentRect: parent.getBoundingClientRect(),
     active: false,
     mode: 'reorder',
     drop: null,
-    alt: e.altKey,
-    saved: { opacity: el.style.opacity, transform: el.style.transform, transition: el.style.transition },
+    saved: { opacity: el.style.opacity, transform: el.style.transform, transition: el.style.transition, willChange: el.style.willChange },
   };
 }
 
@@ -540,6 +562,7 @@ function restoreDragVisual(d: Drag) {
 const pastEdge = (e: PointerEvent) => e.clientX < 0 || e.clientY < 0 || e.clientX > innerWidth || e.clientY > innerHeight;
 
 function postElDrag(phase: 'start' | 'move' | 'end' | 'cancel', d: Drag, e: PointerEvent) {
+  const mods = readModifiers(e, 'move');
   post({
     dc: 'elDrag',
     phase,
@@ -550,8 +573,8 @@ function postElDrag(phase: 'start' | 'move' | 'end' | 'cancel', d: Drag, e: Poin
     y: e.clientY,
     // where inside the element it was grabbed: the editor keeps that point under the pointer
     grab: { x: d.start.x - d.rect.left, y: d.start.y - d.rect.top },
-    alt: e.altKey,
-    shift: e.shiftKey,
+    duplicate: mods.duplicate,
+    axisLock: mods.axisLock,
   });
 }
 
@@ -564,6 +587,12 @@ function moveDrag(e: PointerEvent) {
   if (!d.active) {
     d.active = true;
     d.el.style.transition = 'none';
+    // the lifted element gets its own compositor layer, so following the pointer is not a repaint of the whole page
+    d.el.style.willChange = 'transform';
+    if (announceSelect) {
+      post({ dc: 'select', ...announceSelect, x: e.clientX, y: e.clientY });
+      announceSelect = null;
+    }
     // once a drag really starts (not on a plain click): the pointer keeps reporting to this document after it leaves the artboard
     try {
       d.el.setPointerCapture(d.pointerId);
@@ -584,23 +613,28 @@ function moveDrag(e: PointerEvent) {
     } else postElDrag('move', d, e);
     return;
   }
-  const pr = d.parent.getBoundingClientRect();
+  const pr = d.parentRect;
   const outside = e.clientX < pr.left - 16 || e.clientX > pr.right + 16 || e.clientY < pr.top - 16 || e.clientY > pr.bottom + 16;
   d.mode = d.abs || outside || !d.siblings.length ? 'out' : 'reorder';
   d.el.style.transition = 'none';
+  // the picked element follows the pointer in both modes, so switching between reorder and free
+  // position never makes it jump; a flow reorder still leaves the siblings in place. Shift locks the
+  // movement to the dominant axis; Alt is read at release, so the preview stays the same while dragging
+  const axis = lockAxis(dx, dy, readModifiers(e, 'move').axisLock);
+  const lifted = `${d.saved.transform} translate(${axis.dx}px, ${axis.dy}px)`.trim();
   if (d.mode === 'out') {
     indicator = null;
     d.drop = null;
     d.el.style.opacity = d.saved.opacity;
-    d.el.style.transform = `translate(${dx}px, ${dy}px)`;
+    d.el.style.transform = lifted;
     return;
   }
-  d.el.style.transform = d.saved.transform;
+  d.el.style.transform = lifted;
   d.el.style.opacity = '0.45';
   const p = d.axis === 'x' ? e.clientX : e.clientY;
-  let before: HTMLElement | null = null;
+  let before: (typeof d.siblings)[number] | null = null;
   for (const s of d.siblings) {
-    const r = s.getBoundingClientRect();
+    const r = s.rect;
     const mid = d.axis === 'x' ? r.left + r.width / 2 : r.top + r.height / 2;
     if (p < mid) {
       before = s;
@@ -608,17 +642,22 @@ function moveDrag(e: PointerEvent) {
     }
   }
   const ref = before ?? d.siblings[d.siblings.length - 1];
-  const rr = ref.getBoundingClientRect();
+  const rr = ref.rect;
   const edge = before ? (d.axis === 'x' ? rr.left - 2 : rr.top - 2) : d.axis === 'x' ? rr.right + 1 : rr.bottom + 1;
   indicator =
     d.axis === 'x'
       ? { x: edge - 1, y: rr.top, w: 3, h: rr.height }
       : { x: Math.min(rr.left, d.rect.left), y: edge - 1, w: Math.max(rr.width, d.rect.width), h: 3 };
-  const target = sourceSibling(d.tid, Number(ref.getAttribute('data-dc-tid')));
+  const target = sourceSibling(d.tid, ref.tid);
   d.drop = target === null ? null : { target, where: before ? 'before' : 'after' };
 }
 
 function endDrag(e: PointerEvent, cancel = false) {
+  // the release point is the drop: take the frame that was waiting before reading the drop target
+  if (dragMoveFrame) cancelAnimationFrame(dragMoveFrame);
+  dragMoveFrame = 0;
+  pendingDragMove = null;
+  if (drag && !cancel) moveDrag(e);
   const d = drag;
   drag = null;
   indicator = null;
@@ -632,12 +671,15 @@ function endDrag(e: PointerEvent, cancel = false) {
     d.el.style.opacity = d.saved.opacity;
     d.el.style.transform = d.saved.transform;
     d.el.style.transition = d.saved.transition;
+    d.el.style.willChange = d.saved.willChange;
   };
   if (!d.active || cancel) {
+    announceSelect = null;
     if (d.out) postElDrag('cancel', d, e);
     return restore();
   }
   suppressClick = true;
+  const mods = readModifiers(e, 'move');
   // the editor lands the element on another artboard; the source file is written there
   if (d.out) {
     restore();
@@ -647,12 +689,12 @@ function endDrag(e: PointerEvent, cancel = false) {
   if (d.mode === 'reorder') {
     restore();
     // Alt dragged inside a flow: leave a copy next to the original (it does not move in the flow)
-    if (d.alt) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set: {}, parentTid: null, parentSet: {} }] });
+    if (mods.duplicate) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set: {}, parentTid: null, parentSet: {} }] });
     else if (d.drop) post({ dc: 'move', tid: d.tid, ...d.drop });
     return;
   }
-  const dx = e.clientX - d.start.x;
-  const dy = e.clientY - d.start.y;
+  const raw = { dx: e.clientX - d.start.x, dy: e.clientY - d.start.y };
+  const { dx, dy } = lockAxis(raw.dx, raw.dy, mods.axisLock);
   const pr = d.parent.getBoundingClientRect();
   const left = Math.round(d.rect.left + dx - pr.left - d.parent.clientLeft + d.parent.scrollLeft);
   const top = Math.round(d.rect.top + dy - pr.top - d.parent.clientTop + d.parent.scrollTop);
@@ -670,7 +712,7 @@ function endDrag(e: PointerEvent, cancel = false) {
   const parentTid = Number(d.parent.getAttribute('data-dc-tid'));
   const pid = Number.isFinite(parentTid) ? parentTid : null;
   // Alt held: the original stays and a copy lands where the pointer dropped (a drag out copies to another artboard)
-  if (d.alt) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set, parentTid: pid, parentSet }] });
+  if (mods.duplicate) post({ dc: 'duplicateMoved', sets: [{ tid: d.tid, set, parentTid: pid, parentSet }] });
   else post({ dc: 'dragout', tid: d.tid, set, parentTid: pid, parentSet });
 }
 
@@ -742,6 +784,7 @@ function moveResize(e: PointerEvent) {
   const d = resize;
   if (!d) return;
   if (d.scale) return moveScale(d, e);
+  const mods = readModifiers(e, 'resize');
   let dx = e.clientX - d.start.x;
   let dy = e.clientY - d.start.y;
   if (!d.active && Math.hypot(dx, dy) < 2) return;
@@ -751,9 +794,9 @@ function moveResize(e: PointerEvent) {
   const west = d.at.includes('w');
   const south = d.at.includes('s');
   const north = d.at.includes('n');
-  const k = e.altKey ? 2 : 1;
+  const k = mods.fromCenter ? 2 : 1;
   // snap the moving edge to another element's edge or centre (not with Shift: the ratio wins)
-  if (!e.shiftKey) {
+  if (!mods.keepRatio) {
     const lines = snapLines(d.el);
     const snap = (edge: number, list: number[]) => {
       let best: number | null = null;
@@ -779,7 +822,7 @@ function moveResize(e: PointerEvent) {
   }
   let w = d.rect.width + (east ? dx : west ? -dx : 0) * k;
   let h = d.rect.height + (south ? dy : north ? -dy : 0) * k;
-  if (e.shiftKey && d.rect.width && d.rect.height) {
+  if (mods.keepRatio && d.rect.width && d.rect.height) {
     const ratio = d.rect.width / d.rect.height;
     if (d.at.length === 2) {
       if (Math.abs(w / d.rect.width) > Math.abs(h / d.rect.height)) h = w / ratio;
@@ -793,14 +836,14 @@ function moveResize(e: PointerEvent) {
   d.h = h;
   const el = d.el;
   el.style.transition = 'none';
-  if (east || west || e.shiftKey) el.style.width = `${w - d.extra.w}px`;
-  if (north || south || e.shiftKey) el.style.height = `${h - d.extra.h}px`;
+  if (east || west || mods.keepRatio) el.style.width = `${w - d.extra.w}px`;
+  if (north || south || mods.keepRatio) el.style.height = `${h - d.extra.h}px`;
   if (d.abs) {
     const gw = w - d.rect.width;
     const gh = h - d.rect.height;
     // the edge that moves is the one dragged (both, from the centre with Alt); the other stays
-    if (west || (e.altKey && east)) el.style.left = `${Math.round(d.left - (e.altKey ? gw / 2 : gw))}px`;
-    if (north || (e.altKey && south)) el.style.top = `${Math.round(d.top - (e.altKey ? gh / 2 : gh))}px`;
+    if (west || (mods.fromCenter && east)) el.style.left = `${Math.round(d.left - (mods.fromCenter ? gw / 2 : gw))}px`;
+    if (north || (mods.fromCenter && south)) el.style.top = `${Math.round(d.top - (mods.fromCenter ? gh / 2 : gh))}px`;
   }
 }
 
@@ -810,6 +853,7 @@ function moveResize(e: PointerEvent) {
  * A corner scales both axes together; an edge scales its own axis only.
  */
 function moveScale(d: Resize, e: PointerEvent) {
+  const mods = readModifiers(e, 'scale');
   const dx = e.clientX - d.start.x;
   const dy = e.clientY - d.start.y;
   if (!d.active && Math.hypot(dx, dy) < 2) return;
@@ -819,7 +863,7 @@ function moveScale(d: Resize, e: PointerEvent) {
   const south = d.at.includes('s');
   const north = d.at.includes('n');
   const corner = d.at.length === 2;
-  const centre = e.altKey;
+  const centre = mods.fromCenter;
   d.anchor = { x: east ? 0 : west ? 1 : 0.5, y: south ? 0 : north ? 1 : 0.5 };
   const clamp = (k: number) => {
     const c = Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
@@ -911,7 +955,8 @@ function endResize(cancel = false) {
 
 /** A marquee starts on empty stage space; a plain click there still selects the board (the click fires when it did not move). */
 function startMarquee(e: PointerEvent) {
-  marquee = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, startX: e.clientX, startY: e.clientY, shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, moved: false };
+  const sel = selectionModifiers(e);
+  marquee = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, startX: e.clientX, startY: e.clientY, shift: sel.shift, meta: sel.toggle, moved: false };
 }
 
 function moveMarquee(e: PointerEvent) {
@@ -947,17 +992,20 @@ function startGroupDrag(e: PointerEvent) {
   if (!entries.length) return;
   // no pointer capture yet: until the pointer really moves this may be a plain or modified click,
   // and capturing here would retarget that click to the first selected element
-  groupDrag = { entries, start: { x: e.clientX, y: e.clientY }, dx: 0, dy: 0, copy: e.altKey, active: false, pointerId: e.pointerId };
+  groupDrag = { entries, start: { x: e.clientX, y: e.clientY }, dx: 0, dy: 0, active: false, pointerId: e.pointerId };
 }
 
 function moveGroupDrag(e: PointerEvent) {
   const g = groupDrag;
   if (!g) return;
-  const dx = e.clientX - g.start.x;
-  const dy = e.clientY - g.start.y;
-  if (!g.active && Math.hypot(dx, dy) < 4) return;
+  const raw = { dx: e.clientX - g.start.x, dy: e.clientY - g.start.y };
+  if (!g.active && Math.hypot(raw.dx, raw.dy) < 4) return;
   if (!g.active) {
     g.active = true;
+    if (announceSelect) {
+      post({ dc: 'select', ...announceSelect, x: e.clientX, y: e.clientY });
+      announceSelect = null;
+    }
     // a real drag: the pointer keeps reporting past the artboard's edge
     try {
       g.entries[0].el.setPointerCapture(g.pointerId);
@@ -965,6 +1013,7 @@ function moveGroupDrag(e: PointerEvent) {
       // no capture (an old browser): the drag simply stops at the artboard's edge
     }
   }
+  const { dx, dy } = lockAxis(raw.dx, raw.dy, readModifiers(e, 'move').axisLock);
   g.dx = dx;
   g.dy = dy;
   for (const en of g.entries) {
@@ -988,13 +1037,16 @@ function endGroupDrag(e: PointerEvent, cancel = false) {
     en.el.style.transform = en.saved.transform;
     en.el.style.transition = en.saved.transition;
   }
-  if (!g.active || cancel) return;
+  if (!g.active || cancel) {
+    announceSelect = null;
+    return;
+  }
   suppressClick = true;
-  const dx = e.clientX - g.start.x;
-  const dy = e.clientY - g.start.y;
+  const mods = readModifiers(e, 'move');
+  const { dx, dy } = lockAxis(e.clientX - g.start.x, e.clientY - g.start.y, mods.axisLock);
   const sets = g.entries.map((en) => outSet(en, en.rect.left + dx, en.rect.top + dy, geometry.source)).filter((s): s is StyleSet => !!s);
   if (!sets.length) return;
-  if (g.copy) post({ dc: 'duplicateMoved', sets });
+  if (mods.duplicate) post({ dc: 'duplicateMoved', sets });
   else post({ dc: 'styleSets', sets });
 }
 
@@ -1012,6 +1064,7 @@ document.addEventListener(
   'pointerdown',
   (e) => {
     if (!editing()) return;
+    announceSelect = null;
     if (current.editing?.contains(e.target as Node)) return;
     e.preventDefault();
     if (current.editing) commitText(textCtx);
@@ -1027,16 +1080,50 @@ document.addEventListener(
       const el = instances(s)[0];
       return !!el && el.contains(e.target as Node);
     });
-    if (inside === undefined) return;
-    // a multi-selection drags as a group (Alt drags a copy of it); a single element keeps the
-    // single drag, whose Alt drag-out copies it to another artboard (`.design/element-move.md`)
-    if (current.selection.length > 1) return startGroupDrag(e);
-    if (draggable(inside)) startDrag(inside, e);
+    if (inside !== undefined) {
+      // a multi-selection drags as a group (Alt drags a copy of it); a single element keeps the
+      // single drag, whose Alt drag-out copies it to another artboard (`.design/element-move.md`)
+      if (current.selection.length > 1) return startGroupDrag(e);
+      if (draggable(inside)) startDrag(inside, e);
+      return;
+    }
+    // pressing an unselected element picks it up in the same gesture, as Figma does: select it now
+    // (a modifier adds it) and start the drag, instead of making the user click first and drag after.
+    // The editor is told when the drag really starts, so a plain click keeps its usual single select.
+    if (!draggable(tid)) return;
+    if (e.shiftKey || e.metaKey || e.ctrlKey) {
+      current.selection = [...current.selection.filter((t) => t !== tid), tid];
+      current.selected = tid;
+      showTime();
+      announceSelect = { tid, shift: true, meta: e.metaKey || e.ctrlKey };
+      if (current.selection.length > 1) return startGroupDrag(e);
+    } else {
+      current.selection = [tid];
+      current.selected = tid;
+      showTime();
+      announceSelect = { tid, shift: false, meta: false };
+    }
+    startDrag(tid, e);
   },
   true,
 );
-document.addEventListener('pointermove', (e) => (resize ? moveResize(e) : drag ? moveDrag(e) : groupDrag ? moveGroupDrag(e) : marquee ? moveMarquee(e) : undefined), true);
+document.addEventListener(
+  'pointermove',
+  (e) => {
+    if (resize) return moveResize(e);
+    if (drag) return scheduleDragMove(e);
+    if (groupDrag) return moveGroupDrag(e);
+    if (marquee) return moveMarquee(e);
+  },
+  true,
+);
 document.addEventListener('pointerup', (e) => (resize ? endResize() : drag ? endDrag(e) : groupDrag ? endGroupDrag(e) : marquee ? endMarquee(e) : undefined), true);
+// a cancelled pointer (the browser took the gesture, the tab lost it) ends the gesture as Escape does
+document.addEventListener(
+  'pointercancel',
+  (e) => (resize ? endResize(true) : drag ? endDrag(e, true) : groupDrag ? endGroupDrag(e, true) : marquee ? endMarquee(e, true) : undefined),
+  true,
+);
 window.addEventListener('blur', () => {
   if (resize) endResize(true);
   else if (drag) endDrag(new PointerEvent('pointerup'), true);
@@ -1135,9 +1222,10 @@ document.addEventListener(
       const tid = tidOf(e.target);
       current.selected = tid;
       // a plain click is a selection of one right away; with a modifier the editor answers with the new set
-      if (!e.shiftKey && !e.metaKey && !e.ctrlKey) current.selection = tid === null ? [] : [tid];
+      const sel = selectionModifiers(e);
+      if (!sel.additive) current.selection = tid === null ? [] : [tid];
       showTime();
-      post({ dc: 'select', tid, shift: e.shiftKey, meta: e.metaKey || e.ctrlKey, x: e.clientX, y: e.clientY });
+      post({ dc: 'select', tid, shift: sel.shift, meta: sel.toggle, x: e.clientX, y: e.clientY });
       return;
     }
     // play mode: a hotspot, or (canvas) a hand-written <a href>
@@ -1260,13 +1348,19 @@ document.addEventListener(
   'keydown',
   (e) => {
     if (current.editing) {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        commitText(textCtx);
-      } else if (e.key === 'Escape') {
+      // an IME's own Enter/Escape belongs to the composition, not to this edit
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         commitText(textCtx, true);
+      } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        // a deliberate keyboard finish; a plain Enter inserts a line break instead
+        e.preventDefault();
+        commitText(textCtx);
       }
+      // Enter (and Shift+Enter) inserts a line break: the browser writes it in the
+      // editable, and the commit turns each line into a real `<br>` in the file.
+      // Blur or a click elsewhere commits; Escape cancels; ⌘/Ctrl+Enter commits.
       return;
     }
     if (drag && e.key === 'Escape') {

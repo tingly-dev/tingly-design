@@ -12,6 +12,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { boardFilesFor, parseMotion, sceneFile } from '@dc/core';
 import { Clock, type ExportReport } from '@dc/export/timing';
 import { findChrome, launchBrowser } from './chrome';
+import { CONFIG } from './config';
 import { logInfo } from './log';
 
 export interface RenderCapabilities {
@@ -20,9 +21,9 @@ export interface RenderCapabilities {
 }
 
 let ffmpegChecked: Promise<boolean> | null = null;
-/** ffmpeg on PATH (or DC_FFMPEG). Asked once. */
+/** ffmpeg on PATH (or `tools.ffmpeg`). Asked once. */
 export function ffmpegPath(): string {
-  return process.env.DC_FFMPEG || 'ffmpeg';
+  return CONFIG.tools.ffmpeg || 'ffmpeg';
 }
 function hasFfmpeg(): Promise<boolean> {
   ffmpegChecked ??= new Promise((ok) => execFile(ffmpegPath(), ['-version'], (err) => ok(!err)));

@@ -11,13 +11,13 @@ About 68k lines of TS/TSX/CSS (hand-written, data files excluded): editor 32k, c
 ## Findings
 
 ### A. Dead code and unused dependencies (knip)
-- 45 unused exports and 31 unused exported types, mostly in `apps/editor` (`theme.ts`, `store.ts`, `fastedit.ts`, `host.ts`, `i18n.ts`, palettes under `tingly-box/`) and `apps/server` (`render.ts`, `pageExport.ts`, `commands.ts`, `store.ts`).
+- 45 unused exports and 31 unused exported types, mostly in `apps/editor` (`theme.ts`, `store.ts`, `host.ts`, `i18n.ts`, palettes under `tingly-box/`) and `apps/server` (`render.ts`, `pageExport.ts`, `commands.ts`, `store.ts`).
 - `@floating-ui/dom` in `apps/editor` is not imported anywhere.
 - knip needs its entries configured (sandbox IIFEs are built by esbuild, `scripts/*.mjs` are entries) before it can gate CI; with that, its "unused files" list is mostly false positives, and the sandbox "unused dependencies" are false positives too (d3 is used by `sandbox/src/dash.ts`).
 - Candidate: wire `knip` into CI with a config (reuse the library instead of a homegrown script).
 
 ### B. Oversized modules
-- `apps/server/src/app.ts` (1010 lines, ~50 routes) holds design systems, import-from-project, assets, dashboards, fast edit, AI settings, images, delegate, render, git and MCP routes in one file, already divided by banner comments. Split into per-area Hono sub-apps mounted by `app.ts`.
+- `apps/server/src/app.ts` (1010 lines, ~50 routes) holds design systems, import-from-project, assets, dashboards, AI settings, images, delegate, render, git and MCP routes in one file, already divided by banner comments. Split into per-area Hono sub-apps mounted by `app.ts`.
 - `apps/server/src/commands.ts` (763): command data, option types and per-kind `switch`es together.
 - `packages/sandbox/src/runtime.tsx` (1488): template renderer, selection overlay, drag, resize, snapping and message handling in one IIFE source. Split into modules; esbuild still emits one IIFE.
 - `apps/editor/src/store.ts` (759, 41 exports): shared by every kind; split by concern (files/sync, selection, history, pending edits).

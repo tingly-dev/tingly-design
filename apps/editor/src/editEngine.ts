@@ -35,7 +35,7 @@ import {
 import { api } from './api';
 import { previewReadOnly } from './preview';
 import { t } from './i18n';
-import { canvasOf, deckOf, display, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type State } from './store';
+import { canvasOf, deckOf, display, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type Sel, type State } from './store';
 
 // the store and this file import each other: nothing here may touch `useStore` while the modules load
 const get = () => useStore.getState();
@@ -367,6 +367,7 @@ export function undo(): void {
     if (item.batch) batchRemove(item.batch);
     else edit(item.file, (src) => rebaseSwap(src, item.after, item.before), { actor: 'undo', summary: 'undo', undoable: false });
   }
+  pruneSelection();
 }
 
 export function redo(): void {
@@ -377,6 +378,29 @@ export function redo(): void {
     if (item.batch) batchRestore(item.batch);
     else edit(item.file, (src) => rebaseSwap(src, item.before, item.after), { actor: 'undo', summary: 'redo', undoable: false });
   }
+  pruneSelection();
+}
+
+/**
+ * Keep only selections whose target the files still hold: undoing a creation (a
+ * note, a pasted element) leaves nothing selected, so the inspector and the
+ * store agree before the next key. A vanished primary hands over to a member of
+ * the set that remains.
+ */
+function pruneSelection(): void {
+  const s = get();
+  if (!s.selection && !s.selected.length) return;
+  const c = canvasOf(s);
+  const holds = (sel: Sel): boolean => {
+    if (sel.kind === 'note') return !!c.notes[sel.id];
+    if (sel.kind === 'board') return s.kind === 'design' ? !!c.boards[sel.file] : display(s, sel.file) !== undefined;
+    const src = display(s, sel.file);
+    return src !== undefined && !!parsed(src).elements[sel.tid];
+  };
+  const selected = s.selected.filter(holds);
+  const selection = s.selection && holds(s.selection) ? s.selection : (selected.at(-1) ?? null);
+  if (selection === s.selection && selected.length === s.selected.length) return;
+  set({ selected, selection });
 }
 
 /** True while the last step of undo is this group's, so undoing it is undoing exactly that action. */

@@ -5,7 +5,7 @@ fresh projects folder, and serves a host page from another origin that frames th
 import os, asyncio, json, shutil, subprocess, tempfile, threading, time, urllib.request, urllib.error
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from playwright.async_api import async_playwright, expect
-from common import checker
+from common import checker, write_config
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUNDLE = os.path.join(REPO, 'dist', 'tingly-design')
@@ -16,11 +16,12 @@ PROTOCOL = 2
 CAPS = sorted(['saveFile', 'openExternal', 'notify', 'selection', 'runState', 'theme', 'language'])
 
 check, results = checker()
-def launch(projects, prefix=PREFIX, **env):
+def launch(projects, prefix=PREFIX, config=None, **env):
     """Start the bundle as a host would: PORT=0, a base path, its own projects folder; wait for the ready line."""
+    cfg = write_config(os.path.join(os.path.dirname(os.path.abspath(projects)), 'config.json'), ai={}, tools={'chrome': CHROME} if CHROME else None, **(config or {}))
     proc = subprocess.Popen(
         ['node', os.path.join(BUNDLE, 'server.mjs')],
-        env={**os.environ, 'PORT': '0', 'DC_BASE_PATH': prefix, 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1', **env},
+        env={**os.environ, 'PORT': '0', 'DC_BASE_PATH': prefix, 'DC_PROJECTS': projects, 'DC_EXIT_WITH_STDIN': '1', 'DC_CONFIG': cfg, **env},
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     t = time.time()
@@ -158,6 +159,7 @@ async def main():
         r = next(m for m in got if m['type'] == 'tingly-design:ready')
         check('the editor tells its host it is ready, with version and protocol', r['version'] == manifest['version'] and r['protocol'] == PROTOCOL and r['project'] is None, str(r))
         check('…and the host capabilities it understands', sorted(r.get('capabilities') or []) == CAPS, str(r))
+        check('…and the product surface it shows, which is the portal with no project', r.get('surface') == 'portal' and 'kind' not in r, str(r))
         check('…and the theme the host asked for by URL', any(m['type'] == 'tingly-design:theme-changed' and m['theme']['id'] == 'dark' for m in got), str(got))
 
         # a hello the host sends once the frame is up; a malformed one and an unknown message change nothing
@@ -171,12 +173,18 @@ async def main():
 
         await pg.evaluate('got.length = 0; send({ type: "tingly-design:open", project: "tingly-design-intro-slides" })')
         await pg.wait_for_function('got.some(m => m.type === "tingly-design:ready" && m.project === "tingly-design-intro-slides")')
+        r = next(m for m in await pg.evaluate('got') if m['type'] == 'tingly-design:ready' and m.get('project') == 'tingly-design-intro-slides')
+        check('a console tells its host the console surface and the project\'s kind', r.get('surface') == 'console' and r.get('kind') == 'slides', str(r))
         check('the host can open a project', True)
         await fr.locator('.thumb[data-slide="box"]').click()
         await pg.wait_for_function('got.some(m => m.type === "tingly-design:location" && m.search.includes("s=box"))')
         loc = [m for m in await pg.evaluate('got') if m['type'] == 'tingly-design:location'][-1]
         check('moving inside a project tells the host the new address', loc['project'] == 'tingly-design-intro-slides' and 'p=tingly-design-intro-slides' in loc['search'], str(loc))
         await pg.screenshot(path=OUT + 'embed-host-slides.png')
+
+        await pg.evaluate('got.length = 0; send({ type: "tingly-design:open", surface: "console" }); send({ type: "tingly-design:open", surface: "preview" })')
+        await pg.wait_for_timeout(600)
+        check('a surface this build cannot show is left alone (a console needs a project; preview has no route)', await pg.evaluate('got.length') == 0 and await fr.locator('.thumb').count() == 8)
 
         await pg.evaluate('got.length = 0; send({ type: "tingly-design:open", project: "../etc" })')
         await pg.wait_for_timeout(600)
@@ -186,10 +194,13 @@ async def main():
         await pg.wait_for_function('got.some(m => m.type === "tingly-design:ready" && m.project === "tingly-design-guide-doc")')
         r = next(m for m in await pg.evaluate('got') if m['type'] == 'tingly-design:ready')
         check('the host can restore a full address it mirrored', 't=workflow' in r['search'], str(r))
+        check('…and the restored console names its kind', r.get('surface') == 'console' and r.get('kind') == 'docs', str(r))
 
         await pg.evaluate('got.length = 0; send({ type: "tingly-design:open", project: null })')
         await pg.wait_for_function('got.some(m => m.type === "tingly-design:ready" && m.project === null)')
         await fr.locator('.lcard[data-project]').first.wait_for()
+        r = next(m for m in await pg.evaluate('got') if m['type'] == 'tingly-design:ready' and m.get('project') is None)
+        check('back at the launcher the host hears the portal surface again', r.get('surface') == 'portal' and 'kind' not in r, str(r))
         check('…or send it back to the launcher', True)
 
         await pg.evaluate('send({ type: "tingly-design:set-theme", theme: { palette: { mode: "light", primary: { main: "#D97757" } } } })')
@@ -230,7 +241,7 @@ async def main():
     os.makedirs(multi_projects, exist_ok=True)
     for name in samples:
         shutil.copytree(os.path.join(REPO, 'projects', name), os.path.join(multi_projects, name), ignore=shutil.ignore_patterns('.*', 'renders'))
-    proc3, ready3 = launch(multi_projects, prefix=multi, DC_FRAME_ANCESTORS="'self' http://localhost:*")
+    proc3, ready3 = launch(multi_projects, prefix=multi, config={'server': {'frameAncestors': "'self' http://localhost:*"}})
     root3 = f'http://127.0.0.1:{ready3["port"]}'
     check('a multi-segment prefix is named by the ready line', ready3['basePath'] == multi and ready3['protocol'] == PROTOCOL, str(ready3))
     status, body, _ = get(root3 + multi + '/api/health')

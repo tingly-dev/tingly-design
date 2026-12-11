@@ -1,42 +1,24 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
-import { BOX_KEY_FIELD, KEY_FIELDS, TINGLY_BOX_URL, cleanUrl, migrateSaved, resolveAi, sanitizeSaved, type AiEnv, type AiResolved, type AiSaved, type KeyFrom } from '@dc/core';
-import { CONFIG_FILE } from './layout';
+import { BOX_KEY_FIELD, KEY_FIELDS, TINGLY_BOX_URL, cleanUrl, resolveAi, sanitizeSaved, type AiEnv, type AiResolved, type AiSaved, type KeyFrom } from '@dc/core';
+import { CONFIG, saveAiSection, type ConfigAi } from './config';
 
 /**
- * The server's side of the AI settings (.design/ai-settings.md): reads the environment and the saved
- * file, hands out the model client and the environment for `claude`, and keeps the key to itself.
- * The logic of which value wins is in packages/core/src/aiConfig.ts.
+ * The server's side of the AI settings (.design/ai-settings.md): reads the config file and the
+ * model keys a deployment injects, hands out the model client and the environment for `claude`,
+ * and keeps the key to itself. The logic of which value wins is in packages/core/src/aiConfig.ts.
+ *
+ * Everything non-secret lives in the config's `ai` section (`.design/config-env.md`); only the
+ * keys stay in the environment: `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` for the host's
+ * gateway, `DC_CLAUDE_API_KEY` for Claude Code's own endpoint, `DC_IMAGE_API_KEY` for ImageGen.
  */
-
-const FILE = CONFIG_FILE;
 
 const env = (): AiEnv => ({
   baseUrl: process.env.ANTHROPIC_BASE_URL,
   key: process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY,
-  claudeBaseUrl: process.env.DC_CLAUDE_BASE_URL,
-  claudeKey: process.env.DC_CLAUDE_API_KEY || process.env.DC_CLAUDE_AUTH_TOKEN,
-  claudeModel: process.env.DC_DELEGATE_MODEL,
-  claudeCommand: process.env.DC_CLAUDE_COMMAND || process.env.DC_CLAUDE_BIN,
-  imageBaseUrl: process.env.DC_IMAGE_BASE_URL,
+  claudeKey: process.env.DC_CLAUDE_API_KEY,
   imageKey: process.env.DC_IMAGE_API_KEY,
-  imageModel: process.env.DC_IMAGE_MODEL,
-  imageEnabled: process.env.DC_IMAGE_ENABLED,
 });
 
-let saved: AiSaved | null = null;
-
-async function loadSaved(): Promise<AiSaved> {
-  if (saved) return saved;
-  try {
-    // a file the first dialog wrote (one shared connection) is read as three cards; it is rewritten on the next save
-    saved = migrateSaved(JSON.parse(await readFile(FILE, 'utf8')));
-  } catch {
-    saved = {};
-  }
-  return saved;
-}
-await loadSaved();
+let saved: ConfigAi = CONFIG.ai;
 
 type KeyField = (typeof KEY_FIELDS)[number];
 /** The address each saved key was given for (the Tingly Box token has Box's own, fixed). */
@@ -49,7 +31,7 @@ const keptKey = (f: KeyField, next: AiSaved): string => {
 
 /** A draft is the dialog's whole state (a blank field is a default), so only the keys it does not carry come from the saved file. */
 export const aiResolved = (draft?: AiSaved): AiResolved =>
-  resolveAi(env(), draft ? { ...Object.fromEntries(KEY_FIELDS.filter((f) => keptKey(f, draft)).map((f) => [f, keptKey(f, draft)])), ...draft } : { ...saved });
+  resolveAi(env(), draft ? { delegateModel: saved.delegateModel, ...Object.fromEntries(KEY_FIELDS.filter((f) => keptKey(f, draft)).map((f) => [f, keptKey(f, draft)])), ...draft } : { ...saved });
 
 /** A draft with the tokens its `keyFrom` hands over: a card takes another card's token (typed in the dialog, or already saved). */
 export function withKeyFrom(draft: AiSaved, keyFrom: KeyFrom = {}): AiSaved {
@@ -67,19 +49,18 @@ export function withKeyFrom(draft: AiSaved, keyFrom: KeyFrom = {}): AiSaved {
 const hostKey = (): string => (env().key ?? '').trim();
 const secret = (field: KeyField, draft?: AiSaved): string => (draft ? draft[field] || keptKey(field, draft) : saved?.[field]) || '';
 
-/** Write the file (the keys are in it: only the owner reads it) and make the next request read the new settings. */
-async function persist(next: AiSaved): Promise<void> {
+/** Write the `ai` section into the config file (it can hold keys: the file is owner-only) and make the next request read it. */
+async function persist(next: ConfigAi): Promise<void> {
   saved = next;
-  await mkdir(dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
-  await rename(tmp, FILE);
+  saveAiSection(next);
 }
 
 /** `reset` forgets every saved value, tokens too; otherwise a token the save does not carry is kept (the dialog never reads one back). */
 export async function saveAi(next: AiSaved, opts: { reset?: boolean; keyFrom?: KeyFrom } = {}): Promise<void> {
-  const clean = sanitizeSaved(withKeyFrom(next, opts.keyFrom));
+  const clean = sanitizeSaved(withKeyFrom(next, opts.keyFrom)) as ConfigAi;
   if (!opts.reset) for (const f of KEY_FIELDS) if (!clean[f] && keptKey(f, clean)) clean[f] = keptKey(f, clean);
+  // a default model for every tab is configuration, not a field of the dialog: keep it across saves
+  if (!clean.delegateModel && saved.delegateModel) clean.delegateModel = saved.delegateModel;
   await persist(clean);
 }
 
@@ -88,7 +69,7 @@ const CLAUDE_FIELDS = ['claudeMode', 'claudeBaseUrl', 'claudeKey', 'claudeBoxKey
 
 /** Forget the Claude Code connection and let it resolve again: the command, which belongs to this machine, stays. */
 export async function resetClaude(): Promise<void> {
-  const next: AiSaved = { ...saved };
+  const next: ConfigAi = { ...saved };
   for (const f of CLAUDE_FIELDS) delete next[f];
   await persist(next);
 }
@@ -102,14 +83,14 @@ export function imageEndpoint(draft?: AiSaved): { baseUrl: string; key: string; 
   return { baseUrl: r.baseUrl.value, key, model: r.model.value };
 }
 
-/** The key a host gave for Claude Code itself (`DC_CLAUDE_API_KEY` / `DC_CLAUDE_AUTH_TOKEN`). */
-const claudeEnvKey = (): string => (process.env.DC_CLAUDE_API_KEY || process.env.DC_CLAUDE_AUTH_TOKEN || '').trim();
+/** The key a host gave for Claude Code itself (`DC_CLAUDE_API_KEY`). */
+const claudeEnvKey = (): string => (process.env.DC_CLAUDE_API_KEY || '').trim();
 
 /** What `claude` is started with, by the tab chosen: its own sign-in leaves the environment alone, the others point it at an address with a key. */
 export function claudeLaunch(): { env: Record<string, string>; unset: string[]; model: string } {
   const c = aiResolved().claude;
-  // a model the host named is passed on even to the sign-in; the tabs' own defaults only make sense through their connection
-  const model = c.mode.value === 'local' ? (c.model.source === 'env' ? c.model.value : '') : c.model.value;
+  // a model the config names is passed on even to the sign-in; a tab's own model only makes sense through its connection
+  const model = c.model.value;
   // the sign-in is the claude command's own: a key or address in this server's environment must not take its place
   if (c.mode.value === 'local') return { env: {}, unset: ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'], model };
   const out: Record<string, string> = {};

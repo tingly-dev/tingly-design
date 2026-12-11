@@ -313,6 +313,8 @@ export function isTextEditable(el: DcElement): boolean {
   let hasText = false;
   for (const c of el.children) {
     if (c.kind === 'el') {
+      // a line break an in-place edit put there is fine; the retype rebuilds the whole text
+      if (c.ns === 'html' && c.tag === 'br') continue;
       // inline formatting inside text is fine to keep, but then we can't retype it as plain text
       return false;
     }
@@ -345,6 +347,8 @@ export function templateText(el: DcElement): string {
   let s = '';
   const walk = (n: DcNode) => {
     if (n.kind === 'text') s += n.text;
+    // a real line break is a `<br>` in the file, and a newline in the text it stands for
+    else if (n.kind === 'el' && n.tag === 'br' && n.ns === 'html') s += '\n';
     else if (n.kind === 'el' && !RAW_TEXT_ELEMENTS.has(n.tag)) n.children.forEach(walk);
   };
   el.children.forEach(walk);

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDetail, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
+import { CONFIG } from './config';
 import { publish, record } from './hub';
 import { logInfo } from './log';
 import { entryRel, isSubSkipped, isTracked, kindOfSync, projectDir, removeFile, withLock, writeAtomic } from './store';
@@ -31,14 +32,10 @@ const FORMAT = 1;
 /** `2026-12-04T12-34-56-789Z`, the doc-tab snapshots' readable shape, plus a short suffix for same-millisecond writes. */
 const VERSION_ID = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z(?:-[a-z0-9]{4})?$/;
 
-const number = (raw: string | undefined, fallback: number): number => {
-  const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? n : fallback;
-};
-const everyMs = () => number(process.env.DC_VERSIONS_EVERY_MS, 5 * 60_000);
-const debounceMs = () => number(process.env.DC_VERSIONS_DEBOUNCE_MS, 1500);
-const keepN = () => Math.floor(number(process.env.DC_VERSIONS_KEEP, 30));
-const keepDays = () => number(process.env.DC_VERSIONS_DAYS, 30);
+const everyMs = () => CONFIG.versions.everyMs ?? 5 * 60_000;
+const debounceMs = () => CONFIG.versions.debounceMs ?? 1500;
+const keepN = () => Math.floor(CONFIG.versions.keep ?? 30);
+const keepDays = () => CONFIG.versions.days ?? 30;
 
 const rootOf = (project: string) => join(projectDir(project), '.history');
 const versionsDir = (project: string) => join(rootOf(project), 'versions');

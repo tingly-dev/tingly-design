@@ -22,6 +22,7 @@ The suites edit the sample projects in place and put them back with `git checkou
 start when projects/ has uncommitted changes. DC_CHROME defaults to Playwright's chromium_headless_shell
 when it is installed: full Chromium in headless mode misplaces clicks inside a zoomed artboard."""
 import glob, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
+from common import write_config_from_env
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -33,16 +34,17 @@ IMAGES_PORT = MOCK_PORT + 1  # the OpenAI-style images mock (image_gen)
 
 # suite -> group. A group is what has to be running before the suite starts.
 SUITES = {
-    'e2e': 'dev', 'slides': 'dev', 'slide_layouts': 'dev', 'present': 'dev', 'ds': 'dev', 'dash': 'dev', 'docs': 'dev', 'motion': 'dev', 'layers': 'dev', 'multi_select': 'dev', 'expand': 'dev', 'tweak_text': 'dev', 'template_values': 'dev', 'theme_switch': 'dev', 'design_system_theme': 'dev', 'files': 'dev', 'image_crop': 'dev', 'gif': 'dev', 'canvas_scale': 'dev',
+    'e2e': 'dev', 'slides': 'dev', 'slide_layouts': 'dev', 'present': 'dev', 'ds': 'dev', 'dash': 'dev', 'docs': 'dev', 'motion': 'dev', 'layers': 'dev', 'multi_select': 'dev', 'modifiers': 'dev', 'expand': 'dev', 'tweak_text': 'dev', 'template_values': 'dev', 'theme_switch': 'dev', 'design_system_theme': 'dev', 'files': 'dev', 'image_crop': 'dev', 'gif': 'dev', 'canvas_scale': 'dev',
     'prototype': 'dev',
-    'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev', 'palette': 'dev', 'versions': 'dev', 'preview': 'dev',
+    'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'menus': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev', 'palette': 'dev', 'versions': 'dev', 'preview': 'dev',
     'export_menu': 'dev', 'wechat': 'dev', 'doc_theme': 'dev', 'export_image': 'dev', 'export': 'dev', 'pptx': 'dev', 'pptx_edit': 'dev', 'archive': 'dev', 'claude_design': 'dev', 'copy_png': 'dev', 'block_bar': 'dev',
     'slide_to_motion': 'dev',
+    'post': 'dev',
     'cross_kind_pages': 'dev',
     'element_move': 'dev',
     'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
     'ai_settings': 'dev-bare', 'image_gen': 'dev-bare',
-    'conversation': 'fake-claude', 'follow_up': 'fake-claude', 'folder_groups': 'fake-claude', 'agent_project': 'fake-claude', 'review': 'fake-claude', 'slides_look': 'fake-claude', 'chat_interject': 'fake-claude',
+    'conversation': 'fake-claude', 'follow_up': 'fake-claude', 'folder_groups': 'fake-claude', 'agent_project': 'fake-claude', 'review': 'fake-claude', 'slides_look': 'fake-claude', 'canvas_look': 'fake-claude', 'chat_interject': 'fake-claude',
     'attach': 'build', 'run_feed': 'build', 'ds_ask': 'build', 'chat_panel': 'build', 'chat_copy': 'build', 'side_resize': 'build', 'import_here': 'build', 'import_board': 'build', 'linked_page': 'build',
     'check_snapshots': 'build',
     'embed': 'bundle',
@@ -53,15 +55,16 @@ SUITES = {
 # The per-PR subset: open, edit and save in every kind, plus the cross-kind chrome every kind shares
 # (project search, the command palette, the request bar's run feed).
 SMOKE = ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']
-# Seconds per suite measured on the nightly run of 2026-12-07 (four slices); they balance the slices
-# (an unlisted suite counts WEIGHT_DEFAULT). Re-measure when suites get noticeably faster or slower.
-WEIGHTS = {'baseline': 408, 'pptx': 82, 'export_menu': 81, 'copy_png': 69, 'prototype': 68, 'archive': 54,
+# Seconds per suite measured on the nightly run of 2026-12-07 (four slices); baseline was re-measured locally on
+# 2026-12-10 after recording each project once and running the looks side by side (e2e/baseline.py).
+# They balance the slices (an unlisted suite counts WEIGHT_DEFAULT). Re-measure when suites get noticeably faster or slower.
+WEIGHTS = {'baseline': 60, 'pptx': 82, 'export_menu': 81, 'copy_png': 69, 'prototype': 68, 'archive': 54,
            'launcher': 53, 'chat_panel': 51, 'external_edit': 49, 'export': 48, 'claude_design': 48,
            'pointer': 46, 'run_feed': 45, 'chat_interject': 43, 'check_snapshots': 38, 'linked_page': 38,
            'export_image': 37, 'folders': 36, 'chat_copy': 35, 'side_resize': 33, 'folder_groups': 32,
            'i18n': 31, 'ds': 30, 'element_move': 30, 'e2e': 27, 'dialogs': 27, 'docs': 26, 'perf': 26,
            'import_here': 24, 'design_system_theme': 22, 'multi_select': 22, 'search': 21, 'palette': 20,
-           'cross_kind_pages': 20, 'preview': 25}
+           'cross_kind_pages': 20, 'post': 30, 'preview': 25}
 WEIGHT_DEFAULT = 15
 GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'real', 'perf']
 
@@ -115,14 +118,18 @@ def stop(proc):
 
 
 def base_env(tmp):
-    env = {k: v for k, v in os.environ.items() if not k.startswith('ANTHROPIC_')}
+    # the server's own settings are the config file; only the launch contract and the model keys stay in the environment
+    moved = ('DC_THEME', 'DC_LANG', 'DC_LINKS', 'DC_FRAME_ANCESTORS', 'DC_LOG_LEVEL', 'DC_LOG_FORMAT', 'DC_FFMPEG', 'DC_DELEGATE_MODEL')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('ANTHROPIC_', 'DC_IMAGE_', 'DC_CLAUDE_', 'DC_VERSIONS_')) and k not in moved}
     if not env.get('DC_CHROME'):
         # where Playwright puts its headless shell: this container's /opt/pw-browsers, or its cache on a runner (two layouts)
         shell = sorted(p for root in ('/opt/pw-browsers', os.path.expanduser('~/.cache/ms-playwright'))
                        for p in glob.glob(f'{root}/chromium_headless_shell-*/chrome-linux/headless_shell')
                        + glob.glob(f'{root}/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell'))
         if shell: env['DC_CHROME'] = shell[-1]
-    env['DC_CONFIG'] = os.path.join(tmp, 'ai.json')  # never the person's own saved model settings
+    # `DC_CHROME` / `DC_CHROME_SANDBOX` are the runner's own knobs; they become `tools` in the config.
+    # The moved `DC_*` values are still in os.environ: they are translated into the file, then stripped from the child.
+    env['DC_CONFIG'] = write_config_from_env(os.path.join(tmp, 'config.json'), {**os.environ, **env})
     env.update(DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}', DC_E2E_OFFSET=str(OFFSET))
     return env
 
@@ -151,7 +158,6 @@ class Group:
             if self.name == 'dev-bare':
                 self.procs.append(start([sys.executable, os.path.join(HERE, 'mock_images.py'), os.path.join(OUT, 'mock-images.log'), str(IMAGES_PORT)], self.env, self.log('mock-images')))
                 self.env.update(DC_MOCK_IMAGES_URL=f'http://127.0.0.1:{IMAGES_PORT}', DC_MOCK_URL=f'http://127.0.0.1:{MOCK_PORT}', DC_MOCK_LOG=os.path.join(OUT, 'mock-images.log'))
-            self.env['DC_CONFIG'] = os.path.join(self.tmp, f'ai-{self.name}.json')
             if self.name == 'fake-claude':
                 # a stand-in `claude` first on PATH, so no real model is called and every call is recorded
                 self.env['PATH'] = os.path.join(HERE, 'fake-claude') + os.pathsep + self.env['PATH']

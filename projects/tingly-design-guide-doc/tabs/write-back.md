@@ -10,7 +10,7 @@ Canvas artboards and slides are HTML. parse5 parses the source with locations, a
 - only text changed: that text is replaced;
 - children were added, removed or reordered: the parent's inside is rewritten, copying untouched children from the original text.
 
-Styles are edited as text, so a declaration with a template hole such as `background:{{r.bg}}` is never lost. Direct edits, fast AI and replays after a conflict all go through this one engine in `packages/core/src/copy.ts`.
+Styles are edited as text, so a declaration with a template hole such as `background:{{r.bg}}` is never lost. Direct edits, Claude Code and replays after a conflict all go through this one engine in `packages/core/src/copy.ts`.
 
 ## Docs are merged block by block
 
@@ -22,4 +22,4 @@ Each file's version is a hash of its content. A save names the version it was ba
 
 ## The journal
 
-The journal records who changed what and when: direct edits, jQuery, fast AI, Claude Code, outside edits and undo. It is pushed live to every open editor and is part of the fast AI context, which is why a follow-up like "one more" or "a bit less" is understood.
+The journal records who changed what and when: direct edits, jQuery, Claude Code, outside edits and undo. It is pushed live to every open editor and is part of the context a request carries, which is why a follow-up like "one more" or "a bit less" is understood.

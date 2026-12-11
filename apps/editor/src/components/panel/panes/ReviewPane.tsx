@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { type Remark, resolveRemark } from '@dc/core';
 import { display, parsed, togglePane, useStore } from '../../../store';
 import { clearRemarks, focusRemark, placeOf, removeRemark, sendable, sendRemarks, setRemarkText } from '../../../review';
+import { Button } from '@mui/material';
 import { LOCATE } from '../../../locate';
 import { Close } from '../../icons';
 import { IconButton } from '../../ui/IconButton';
+import { EmptyState, SidebarHeader } from '../../../ui/sidebar';
 import { SideResizer } from '../../SideResizer';
 
 /** One remark: its number (the pin's), what it points at, the person's words. */
@@ -87,27 +89,32 @@ export function ReviewPane() {
   return (
     <aside className="panel review" aria-label={t('review.title')}>
       <SideResizer id="inspector" edge="start" name={t('review.title')} />
-      <div className="rvhead">
-        <h3>{t('review.title')}</h3>
-        <span className="hint">{remarks.length ? t('review.count', { count: remarks.length }) : t('review.countNone')}</span>
-        {remarks.length > 0 && (
-          <button className="btn ghost sm" onClick={clearRemarks}>
-            {t('review.clear')}
-          </button>
-        )}
-        <IconButton className="x" label={t('review.close')} onClick={() => togglePane('review')}>
-          <Close />
-        </IconButton>
-      </div>
+      <SidebarHeader
+        className="rvhead"
+        title={t('review.title')}
+        hint={remarks.length ? t('review.count', { count: remarks.length }) : t('review.countNone')}
+        actions={
+          <>
+            {remarks.length > 0 && (
+              <Button size="small" variant="text" onClick={clearRemarks} sx={{ px: 1 }}>
+                {t('review.clear')}
+              </Button>
+            )}
+            <IconButton className="x" label={t('review.close')} onClick={() => togglePane('review')}>
+              <Close />
+            </IconButton>
+          </>
+        }
+      />
       <div className="rvlist">
         {remarks.length === 0 ? (
-          <div className="rvempty">
-            <span className="rvnum">1</span>
-            <p>
-              <b>{t('review.empty.title')}</b> {t('review.empty.body')}
-            </p>
-            <p className="hint">{t('review.empty.more')}</p>
-          </div>
+          <EmptyState
+            className="rvempty"
+            icon={<span className="rvnum">1</span>}
+            title={t('review.empty.title')}
+            description={t('review.empty.body')}
+            hint={t('review.empty.more')}
+          />
         ) : (
           remarks.map((r, i) => <Card key={r.id} remark={r} n={i + 1} />)
         )}

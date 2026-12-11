@@ -4,7 +4,7 @@
 
 ## 1. 问题
 
-宿主（Tingly Box）按嵌入约定把它的网关设进 `ANTHROPIC_BASE_URL`，还带一个令牌。这个地址是给**快速 AI** 用的 `…/tingly/anthropic`；Claude Code 也有自己的一套路由 `…/tingly/claude_code`（Box 为它单独记规则、用量和额度，配置档也挂在这里）。原来的实现把宿主给的那个字面地址原样交给 `claude`，于是整件事能被做，但绕开了 Box 为 Claude Code 准备的那套：额度记到了别处，配置档用不上。
+宿主（Tingly Box）按嵌入约定把它的网关设进 `ANTHROPIC_BASE_URL`，还带一个令牌。这个地址原本是 `…/tingly/anthropic`，旧的编辑器用它直接调用模型；现在模型路径只有 Claude Code，它有自己的一套路由 `…/tingly/claude_code`（Box 为它单独记规则、用量和额度，配置档也挂在这里）。原来的实现把宿主给的那个字面地址原样交给 `claude`，于是整件事能被做，但绕开了 Box 为 Claude Code 准备的那套：额度记到了别处，配置档用不上。
 
 同时，人在设置里看不到"claude 到底会被指到哪"，也没法在不删掉全部设置的情况下回到默认，更没法在保存前知道这个地址通不通。
 
@@ -14,14 +14,13 @@ Claude Code 的 endpoint 和另外两张卡分开解析（`packages/core/src/aiC
 
 | 顺序 | 来源 | 在哪设 | 怎么识别 |
 |---|---|---|---|
-| 1 | 显式保存的选择 | **AI 模型设置** → Claude Code 的标签（本地登录 / Tingly Box / 自定义地址） | 存过的 `claudeMode` |
-| 2 | Claude Code 自己的环境变量 | `DC_CLAUDE_BASE_URL`，密钥 `DC_CLAUDE_API_KEY` / `DC_CLAUDE_AUTH_TOKEN` | 有 `DC_CLAUDE_BASE_URL` |
-| 3 | Tingly Box 的默认 | 无（宿主设网关即可） | `ANTHROPIC_BASE_URL` 是 Box 的地址（`/tingly/` 下，或 `http://localhost:12580`）且有令牌 |
-| 4 | 其他宿主网关 | `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` | 有 `ANTHROPIC_BASE_URL` 但不是 Box |
-| 5 | 直连 Anthropic | 环境里只有密钥 | 有密钥、没有地址 |
-| 6 | 本地登录 | 无（默认） | 以上都没有 |
+| 1 | 显式保存的选择 | **AI 模型设置** → Claude Code 的标签（本地登录 / Tingly Box / 自定义地址），存在配置的 `ai` 分区 | 存过的 `ai.claudeMode`（自定义地址另有 `ai.claudeBaseUrl`） |
+| 2 | Tingly Box 的默认 | 无（宿主设网关即可） | `ANTHROPIC_BASE_URL` 是 Box 的地址（`/tingly/` 下，或 `http://localhost:12580`）且有令牌 |
+| 3 | 其他宿主网关 | `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` | 有 `ANTHROPIC_BASE_URL` 但不是 Box |
+| 4 | 直连 Anthropic | 环境里只有密钥（`ANTHROPIC_API_KEY`） | 有密钥、没有地址 |
+| 5 | 本地登录 | 无（默认） | 以上都没有 |
 
-**为什么保存的选择压过环境变量。** 快速 AI、ImageGen 仍然是环境变量优先：宿主给的连接不该被随手改掉。Claude Code 是"把整件事交出去"，人明确选了一个 endpoint 就是明确要它；宿主的网关只该是**没有选择时**的默认。这是与 [ai-settings.md](./ai-settings.md) §3 的差异，那一节对另外两张卡仍然成立。
+**为什么保存的选择压过环境变量。** ImageGen 仍然是环境变量优先：宿主给的连接不该被随手改掉。Claude Code 是"把整件事交出去"，人明确选了一个 endpoint 就是明确要它；宿主的网关只该是**没有选择时**的默认。这是与 [ai-settings.md](./ai-settings.md) §3 的差异，那一节对 ImageGen 仍然成立。
 
 **Tingly Box 的默认怎么认。** `boxGatewayRoot`（core）把宿主给的地址归一化：路径在 `/tingly/` 下，或整个 origin 就是 `http://localhost:12580`（`127.0.0.1` 视为同一个），就返回它的 origin。于是 `<origin>/tingly/claude_code` 就是 `claude` 的 base，模型默认是 Box 的 `cc`，令牌用宿主那一个。非默认端口的 Box（`http://box.lan:9/tingly/anthropic`）同样成立，因为 origin 来自宿主给的实际地址，而不是写死 12580。
 
@@ -29,13 +28,13 @@ Claude Code 的 endpoint 和另外两张卡分开解析（`packages/core/src/aiC
 
 ## 3. 启动 `claude` 时落到哪些变量
 
-`apps/server/src/aiconfig.ts` 的 `claudeLaunch` 把解析结果变成子进程环境，每个新请求现算，保存后下一个请求就生效，不需要重启（改环境变量才需要重启服务器）：
+`apps/server/src/aiconfig.ts` 的 `claudeLaunch` 把解析结果变成子进程环境，每个新请求现算，保存后下一个请求就生效，不需要重启（改配置文件才需要重启服务器）：
 
 | 解析出的值 | 给 `claude` 的 |
 |---|---|
 | 本地登录 | 去掉 `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_API_KEY` |
 | Box 的 claude_code 地址 | `ANTHROPIC_BASE_URL=<box>/tingly/claude_code[:profile]`，有令牌就 `ANTHROPIC_AUTH_TOKEN`，模型 `--model` |
-| 自定义地址 / `DC_CLAUDE_BASE_URL` | `ANTHROPIC_BASE_URL=<地址>`，令牌同上；空地址就是 Anthropic 官方，此时密钥走 `ANTHROPIC_API_KEY` |
+| 自定义地址（`ai.claudeMode: custom`） | `ANTHROPIC_BASE_URL=<地址>`，令牌同上；空地址就是 Anthropic 官方，此时密钥走 `ANTHROPIC_API_KEY` |
 | 每个标签 | 没设的那几个 `ANTHROPIC_*` 从子进程环境里去掉，宿主的令牌不会被带到另一个地址 |
 
 `DC_CLAUDE_API_KEY` 不是 `claude` 认的名字，所以服务端把它改写成 `ANTHROPIC_AUTH_TOKEN` 再交给子进程；宿主原来就在环境里的 `ANTHROPIC_*` 则原样继承。

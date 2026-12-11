@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import type { ProjectCard, ProjectKind } from '@dc/core';
-import { api } from './api';
+import { api, type Health } from './api';
 import { canvasOf, openProject, toast, useStore } from './store';
 import { fitAll, focusBoard } from './components/canvas/view';
 import { installShortcuts } from './shortcuts';
@@ -65,25 +65,27 @@ function useLoadedComponent(load: (() => Promise<{ default: ComponentType }>) | 
   return Comp;
 }
 
-/** The health probe every surface makes: theme and language defaults, capabilities to the host. */
-function useServerHealth(presenter: boolean): void {
+/** The health probe every surface makes: theme and language defaults, and the health a ready reports. */
+function useServerHealth(): { settled: boolean; health: Health | null } {
+  const [result, setResult] = useState<{ settled: boolean; health: Health | null }>({ settled: false, health: null });
   useEffect(() => {
     api.health().then(
       (health) => {
         useStore.setState({ health });
         serverDefault(health.theme);
         serverLanguage(health.lang);
-        if (!presenter) announceReady(health);
+        setResult({ settled: true, health });
       },
       () => {
         toast(t('errors.serverUnreachable'), 'error');
-        if (!presenter) announceReady(null);
+        setResult({ settled: true, health: null });
       },
     );
-  }, [presenter]);
+  }, []);
+  return result;
 }
 
-/** The portal (no `?p=`) or a project's console; both share the conversation slot and the search dialog. */
+/** The portal (no `?p=`), a kind preview, or a project's console; all share the conversation slot and the search dialog. */
 export function App() {
   return (
     <ChatSlotsProvider>
@@ -93,19 +95,25 @@ export function App() {
   );
 }
 
+type HealthState = { settled: boolean; health: Health | null };
+
 function Surface() {
   const params = new URLSearchParams(location.search);
   const project = params.get('p');
   const preview = previewRoute();
+  const health = useServerHealth();
   // a second window opened for a two-screen presentation is the speaker's console, even when it
   // copied a preview address; everything else with preview=1 is a kind preview
-  if (preview.active && params.get('presenter') !== '1') return <Preview route={preview} />;
-  return project ? <Console project={project} /> : <Portal />;
+  if (preview.active && params.get('presenter') !== '1') return <Preview route={preview} healthState={health} />;
+  return project ? <Console project={project} healthState={health} /> : <Portal healthState={health} />;
 }
 
 /** The portal: the home page. It reads the server's capabilities, never a project's editor state. */
-function Portal() {
-  useServerHealth(false);
+function Portal({ healthState }: { healthState: HealthState }) {
+  const { settled, health } = healthState;
+  useEffect(() => {
+    if (settled) announceReady(health, 'portal');
+  }, [settled, health]);
   return (
     <>
       <Launcher />
@@ -121,9 +129,10 @@ const kindName = (kind: ProjectKind): string => t(`launcher.kind.${kind}.name`);
  * may name a project (`&p=<name>`); without one the newest project of that kind is opened.
  * Nothing is created, and the window is read-only (`.design/suite-architecture.md` §2.3).
  */
-function Preview({ route }: { route: PreviewRoute }) {
+function Preview({ route, healthState }: { route: PreviewRoute; healthState: HealthState }) {
+  const { settled, health } = healthState;
   const [target, setTarget] = useState<string | null>(route.project);
-  const [finding, setFinding] = useState(!route.project);
+  const [finding, setFinding] = useState(!route.project && !!route.kind);
   const [none, setNone] = useState(false);
 
   useEffect(() => {
@@ -152,6 +161,14 @@ function Preview({ route }: { route: PreviewRoute }) {
     };
   }, [route.kind, route.project]);
 
+  // a preview with no editor on screen (no project to open, a kind that does not exist, a project of
+  // another kind) still says which surface it is; once a console mounts, that one announces
+  const showingConsole = !!target;
+  useEffect(() => {
+    if (!settled || showingConsole || finding) return;
+    announceReady(health, 'preview', route.kind ?? undefined);
+  }, [settled, health, showingConsole, finding, route.kind]);
+
   if (!route.kind) {
     return (
       <PreviewNotice
@@ -161,7 +178,7 @@ function Preview({ route }: { route: PreviewRoute }) {
   }
   if (none) return <PreviewNotice text={t('app.preview.none', { kind: kindName(route.kind) })} />;
   if (!target) return <Loading kind={route.kind} finding={finding} />;
-  return <Console project={target} expectedKind={route.kind} />;
+  return <Console project={target} expectedKind={route.kind} healthState={healthState} surface="preview" />;
 }
 
 /** The project of `kind` that changed last: a preview with no project named opens something current. */
@@ -198,7 +215,17 @@ function Loading({ kind, finding }: { kind: ProjectKind; finding: boolean }) {
 }
 
 /** One project in the editor: the shared shell around whichever kind it holds. */
-function Console({ project, expectedKind }: { project: string; expectedKind?: ProjectKind }) {
+function Console({
+  project,
+  expectedKind,
+  healthState,
+  surface = 'console',
+}: {
+  project: string;
+  expectedKind?: ProjectKind;
+  healthState: HealthState;
+  surface?: 'console' | 'preview';
+}) {
   // a second window opened for a two-screen presentation: it is the speaker's console
   const presenter = new URLSearchParams(location.search).get('presenter') === '1';
   const loaded = useStore((s) => s.loaded);
@@ -208,8 +235,14 @@ function Console({ project, expectedKind }: { project: string; expectedKind?: Pr
   const mismatch = !!expectedKind && loaded && kind !== expectedKind;
   const loader = loaded && !mismatch ? (presenter ? PRESENTER_LOADER : KIND_LOADERS[kind ?? 'design']) : null;
   const KindApp = useLoadedComponent(loader);
+  const { settled, health } = healthState;
 
-  useServerHealth(presenter);
+  // one ready per page load, once the server answered and the project's kind is known (or opening
+  // failed): the host learns the surface and, when there is one, the kind
+  useEffect(() => {
+    if (presenter || !settled || (!loaded && !failed)) return;
+    announceReady(health, surface, loaded ? kind ?? undefined : undefined);
+  }, [presenter, settled, health, surface, loaded, kind, failed]);
 
   useEffect(() => {
     setFailed(null);

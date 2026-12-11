@@ -1,6 +1,6 @@
 # 命令行 `tingly-design`
 
-已实施（第 1 步：`open`、`serve`、`new`、`list`、`check`、动效的 `export`；整个项目的 `export --as zip` 和 `import`。第 2 步：找到正在运行的编辑器、`history`。第 3 步：每种类型通过编辑器页面的 `export`，`check --snapshots`。第 4 步：MCP（服务端 `/mcp`、`tingly-design mcp`）和 `skills`。第 5 步：`prompt`，默认交给 Claude Code，`--fast` 用快速 AI）；§6 是还开着的和考虑过暂不做的。调研和同类产品对比在 `.research/cli-service.md`。
+已实施（第 1 步：`open`、`serve`、`new`、`list`、`check`、动效的 `export`；整个项目的 `export --as zip` 和 `import`。第 2 步：找到正在运行的编辑器、`history`。第 3 步：每种类型通过编辑器页面的 `export`，`check --snapshots`。第 4 步：MCP（服务端 `/mcp`、`tingly-design mcp`）和 `skills`。第 5 步：`prompt`，交给 Claude Code）；§6 是还开着的和考虑过暂不做的。调研和同类产品对比在 `.research/cli-service.md`。
 
 ## 1. 问题
 
@@ -27,13 +27,13 @@
 | `new <kind> <name 或文件夹>` | 和新建对话框一样（`createProject`），`--title`、`--size WxH`；只给名字建在当前目录的同名文件夹，给的是路径建在那里，两种都登记；`--global` 才建到项目目录；编辑器在运行时交给它建 | 已实施 |
 | `new -i` | 一问一答地新建（见 §4 末尾“交互式新建”）：类型、标题、文件夹、尺寸；命令行已给的不问；建好后问是否打开 | 已实施 |
 | `list [project]` | 不带项目：启动页上的项目；带项目：里面有什么（画板、幻灯片、场景、标签页、数据集、令牌） | 已实施 |
-| `check [project]` | 带项目：编辑器会报的问题，有错时退出码 1；`--snapshots` 再把每个画板、幻灯片、标签页、视图或封面画一遍，画不出来的算错，图留下来看；不带：这台机器能做什么（Chrome、ffmpeg、`claude`、快速 AI） | 已实施 |
+| `check [project]` | 带项目：编辑器会报的问题，有错时退出码 1；`--snapshots` 再把每个画板、幻灯片、标签页、视图或封面画一遍，画不出来的算错，图留下来看；不带：这台机器能做什么（Chrome、ffmpeg、`claude`） | 已实施 |
 | `export <project> --as <fmt>` | 和导出菜单同名同做法；每种类型都有 `zip`（整个项目，`--files-only` 不带改动记录和设计系统，见 [project-archive.md](./project-archive.md)）；画布 `png`，幻灯片 `pdf`、`png`、`html`、`md`、`notes`，文档 `pdf`、`html`、`md`、`png`，设计系统和看板 `png`（由编辑器的页面画，见 §4）；动效 `mp4`、`gif`、`png`（封面，由 `render.ts` 画）、`html`（单文件播放器，不用 Chrome）；`--scale 2` 画布出 @2x，动效每帧按 2 倍画再由 ffmpeg 缩回；`--board`、`--slide`、`--tab`、`--view` 只要一个 | 已实施 |
 | `import <file.zip>` | 和启动页的“导入项目（.zip）”同名同做法 | 已实施；导入 HTML、SVG 还没有 |
 | `history <project>` | 改动记录：时间、谁改的、哪个文件、改了什么；`--since` 接一条记录的编号、一个时间或多久以前 | 已实施 |
 | `skills [add [folder]]` | 列出每种类型的格式 skill；`add` 复制到一个文件夹的 `.claude/skills/`，内容不同的副本留着，`--force` 才换 | 已实施 |
 | `mcp` | 上面这些命令作为 stdio 上的 MCP 服务（正在运行的编辑器在 `/mcp` 也提供同一份），见 §4 | 已实施 |
-| `prompt <project> <请求>` | 请求栏的“交给 Claude Code”：编辑器跑 Claude Code 改文件，命令等它跑完，输出它最后说的话、改动记录里多出的条目和接着说用的会话（`--continue`）；`--file` 说请求针对哪个文件；Ctrl+C 和停止按钮一样；`--fast` 用请求栏的快速 AI（画布、幻灯片、动效） | 已实施 |
+| `prompt <project> <请求>` | 请求栏的“交给 Claude Code”：编辑器跑 Claude Code 改文件，命令等它跑完，输出它最后说的话、改动记录里多出的条目和接着说用的会话（`--continue`）；`--file` 说请求针对哪个文件；Ctrl+C 和停止按钮一样 | 已实施 |
 
 一个项目可以是启动页上的名字，也可以是文件夹路径。`list`、`check`、`export` 读路径时就地读，不登记链接，免得一次检查在启动页上多出一张卡。
 
@@ -50,7 +50,7 @@
 
 **`server.mjs` 就是 `tingly-design serve`。** bundle 只打一个入口 `cli.mjs`（带 shebang，`package.json` 的 `bin`）；`server.mjs` 是三行的包装，把参数换成 `serve` 再导入 `cli.mjs`。考虑过打两个 bundle，体积翻倍、两份可能不同步；也考虑过 esbuild 拆包，`layout.ts` 的路径计算依赖文件所在位置，拆开后要处处改。包装最省，宿主的约定（环境变量、就绪行、`DC_EXIT_WITH_STDIN`）一字不变（[embedding](../docs/zh/embedding.md)）。
 
-**核心给数据，命令行给措辞。** `outlineProject`、`checkProject` 在 `packages/core/src/project.ts`，输入是项目文件（路径 → 内容），输出是数据：大纲项、问题码加参数。各类型自己的检查器（`checkSlide`、`checkScene`、`resolveTokens`）已经写好的英文原样带上。文字在 `@dc/i18n` 的 `cli` 区域，中英两份；语言取 `DC_LANG`，再看 `LC_ALL`、`LANG`。MCP 也读同一份数据。
+**核心给数据，命令行给措辞。** `outlineProject`、`checkProject` 在 `packages/core/src/project.ts`，输入是项目文件（路径 → 内容），输出是数据：大纲项、问题码加参数。各类型自己的检查器（`checkSlide`、`checkScene`、`resolveTokens`）已经写好的英文原样带上。文字在 `@dc/i18n` 的 `cli` 区域，中英两份；语言取配置的 `editor.lang`，再看 `LC_ALL`、`LANG`。MCP 也读同一份数据。
 
 **命令是数据，命令行和 MCP 各自给形状。** `commands.ts` 是每个命令真正做的事：收普通参数，返回找到或做出来的东西，出错时抛 `CommandError`（措辞已经是调用方的语言，带退出码）。`cli.ts` 把结果排成表格、`--json` 和退出码，`mcp.ts` 把它变成工具结果；两边不会各写一套、慢慢走样。
 
@@ -107,15 +107,14 @@
 
 **`skills`。** 格式 skill 是给 agent 读的说明，原来只在这个仓库和 bundle 里。`skills` 列出它们（类型、名字、什么时候读），`skills add [文件夹]` 复制到那个文件夹的 `.claude/skills/<名字>/SKILL.md`（连同它指向的参考页 `reference/*.md`；MCP 的 `read_skill` 带 `page` 读其中一篇），别的仓库里的 Claude Code 就认得 Tingly Design 的文件。已有的同名副本内容不同时留着、提示 `--force`，免得盖掉别人改过的版本；一样的报"已是最新"。skill 里"怎么运行"的那段写全三种情形：bundle 里 `node cli.mjs`，仓库里 `pnpm tingly-design`，别处是装好的 `tingly-design`，连着 MCP 时用它的 `check`、`export`。
 
-**`prompt`。** 交给 Claude Code 的活由编辑器来跑（`POST …/delegate`），命令不自己起 `claude`：这样改动在改动记录里记成 Claude（监听靠 `activeDelegates` 认），打开着的编辑器实时看到，运行列表、停止按钮也都是同一个。命令先订阅项目的改动流（短的运行可能在启动请求返回前就结束），再发请求，按编号跟着这次运行的步骤，终端里一步一行（措辞用请求栏的 `prompt.step`），结束后稍等监听记完最后的写入，再读改动记录里这之后 Claude 的条目。用哪个编辑器和导出一样（`withEditor`，只是不需要页面）；没有在运行的就在进程里起一个，跑完关掉。MCP 也有同名的 `prompt` 工具，说明里让 agent 能自己改文件时就自己改。默认交给 Claude Code 而不是快速 AI：脚本和 agent 要的是把事做完，不是即时回答；它本来就在服务端跑，不需要页面；看板也只收 Claude Code。
+**`prompt`。** 交给 Claude Code 的活由编辑器来跑（`POST …/delegate`），命令不自己起 `claude`：这样改动在改动记录里记成 Claude（监听靠 `activeDelegates` 认），打开着的编辑器实时看到，运行列表、停止按钮也都是同一个。命令先订阅项目的改动流（短的运行可能在启动请求返回前就结束），再发请求，按编号跟着这次运行的步骤，终端里一步一行（措辞用请求栏的 `prompt.step`），结束后稍等监听记完最后的写入，再读改动记录里这之后 Claude 的条目。用哪个编辑器和导出一样（`withEditor`，只是不需要页面）；没有在运行的就在进程里起一个，跑完关掉。MCP 也有同名的 `prompt` 工具，说明里让 agent 能自己改文件时就自己改。它本来就在服务端跑，不需要页面；看板也只收 Claude Code。
 
-`--fast` 是请求栏的快速 AI。它的编辑在页面里落到文件上（模型回的是 jQuery 语句，页面逐句执行、出错重试、检查幻灯片子集，再像人的编辑一样存回去），所以和导出一样让 Chrome 打开编辑器：`PromptBar` 把"没指定时请求发给哪个文件"交给 `headless.ts`（`offerPrompt`），`window.tinglyDesign.fast` 跑 `runFastEdit`，等它存完再返回执行过的语句。没有请求栏快速 AI 的类型（文档、设计系统、看板）直接说不支持，不悄悄改成 Claude Code。模型自己判断要交给 Claude Code 时（`askClaude()`），编辑器照常起那次运行，命令从改动流里按请求原文认出它，接着跟到结束；结果里 `by` 说是谁改的。考虑过在服务端重写一遍快速 AI 的执行（要搬沙箱和 jQuery 执行器，和请求栏会走样），没选。
 
 一个顺带修的问题：监听第一次扫描时，文件的 `add` 事件先读文件再看 `ready`，读得慢的文件会在 `ready` 之后才判断，被记成"外部新建文件"。命令每次在进程里起服务都会触发，现在在事件到达时就记下是不是第一次扫描。
 
 **`history`。** 编辑器里叫“改动记录”，同步状态的提示说“打开改动历史”；命令行用 `history`，和调研里定的一致。默认列最近 20 条，最新的在最后，和终端里往上翻的习惯一致；`--json` 每条带编号。agent 把最后一条的编号记下，下次 `history <p> --since <编号>` 就是“我走开以后这个人改了什么”，这是双向编辑里交接的那一半。编号找不到（改动记录只留最近 500 条）时报错、退出码 1，不当成“没有改动”，免得 agent 以为什么都没变。时间解析在核心（`parseSince`、`journalSince`），措辞和谁改的叫法（`app.actor`）在 `@dc/i18n`。
 
-**新建落在哪里。** 问题：`new canvas foo` 原来建在用户看不见的全局项目目录，`new canvas ./foo` 建在当前目录，同一个动作两种去向，且建完不知道放哪了。同类工具（`git init`、`cargo new`、`npm create`）名字都是当前目录下的文件夹。选项：保持现状只改提示；只给名字也建在当前目录并登记；按所在目录猜（项目仓库里本地，别处全局）。决定第二种：文件就在眼前，登记让 `open <名字>` 仍然全局可用；猜测的做法结果不可预测，不选。要全局时显式 `--global`；宿主用 `DC_LINKS=0` 关掉登记时，当前目录的文件夹登记不了，只给名字就照旧建到项目目录。`new -i` 检查名字是否被占用，看的也是名字将要落到的地方（当前目录或项目目录）。项目的身份是它所在的文件夹，名字不是唯一键：登记表里的名字只是给 `?p=` 和命令用的短名，由文件夹名和路径算出的短码组成（`foo-3f9a1c`），撞不撞名都一样，标题仍是用户起的名字。所以当前目录建 `foo` 即使全局已有 `foo` 也不拒绝；只有 `--global`（目的就是占项目目录里的名字）才拒绝。短名由登记表和项目目录共同避让，是历史上“全放全局所以名字唯一”留下的约束；彻底改成按路径寻址（`?p=` 和接口都用路径）还没做。已有的全局项目不迁移，按名字解析的规则（`open`、`check`、`export`、`prompt`）不变。项目参数默认是路径，按名字要 `--name`（[project-identity.md](./project-identity.md)）。MCP 的 `new` 仍然是名字建到项目目录（连上的 agent 不一定在用户的当前目录），路径照旧。
+**新建落在哪里。** 问题：`new canvas foo` 原来建在用户看不见的全局项目目录，`new canvas ./foo` 建在当前目录，同一个动作两种去向，且建完不知道放哪了。同类工具（`git init`、`cargo new`、`npm create`）名字都是当前目录下的文件夹。选项：保持现状只改提示；只给名字也建在当前目录并登记；按所在目录猜（项目仓库里本地，别处全局）。决定第二种：文件就在眼前，登记让 `open <名字>` 仍然全局可用；猜测的做法结果不可预测，不选。要全局时显式 `--global`；宿主用 `server.links: false` 关掉登记时，当前目录的文件夹登记不了，只给名字就照旧建到项目目录。`new -i` 检查名字是否被占用，看的也是名字将要落到的地方（当前目录或项目目录）。项目的身份是它所在的文件夹，名字不是唯一键：登记表里的名字只是给 `?p=` 和命令用的短名，由文件夹名和路径算出的短码组成（`foo-3f9a1c`），撞不撞名都一样，标题仍是用户起的名字。所以当前目录建 `foo` 即使全局已有 `foo` 也不拒绝；只有 `--global`（目的就是占项目目录里的名字）才拒绝。短名由登记表和项目目录共同避让，是历史上“全放全局所以名字唯一”留下的约束；彻底改成按路径寻址（`?p=` 和接口都用路径）还没做。已有的全局项目不迁移，按名字解析的规则（`open`、`check`、`export`、`prompt`）不变。项目参数默认是路径，按名字要 `--name`（[project-identity.md](./project-identity.md)）。MCP 的 `new` 仍然是名字建到项目目录（连上的 agent 不一定在用户的当前目录），路径照旧。
 
 ## 5. 对 agent 和 skill
 

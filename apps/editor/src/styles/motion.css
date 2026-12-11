@@ -470,6 +470,15 @@
   font-weight: 500;
 }
 
+/* a scene clip dragged onto another one: before or after it */
+.mscene.drop-before {
+  box-shadow: inset 3px 0 0 0 var(--accent);
+}
+
+.mscene.drop-after {
+  box-shadow: inset -3px 0 0 0 var(--accent);
+}
+
 
 .mscene .mlen {
   font-size: 10px;
@@ -679,7 +688,7 @@
   bottom: auto;
   transform: none;
   margin: 0 auto;
-  width: min(640px, 100%);
+  width: min(720px, 100%);
   flex: none;
 }
 

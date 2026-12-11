@@ -4,7 +4,7 @@
  *
  * At start-up, the first of these that names a language we ship wins: a `?lang=` URL parameter
  * (kept for the tab, the way `?theme=` is), the person's own pick in the appearance menu, the
- * server's DC_LANG, the browser's languages, then English. After start-up the newest of the
+ * server's `editor.lang`, the browser's languages, then English. After start-up the newest of the
  * menu, `window.tinglyDesign.setLanguage()` and a host's `tingly-design:set-language` (routed by
  * host.ts) wins. See .design/i18n.md and docs/en/embedding.md.
  */
@@ -80,7 +80,7 @@ export function setLanguage(tag: string): Language | null {
   return lang;
 }
 
-/** The server's DC_LANG, used only when neither the URL nor the person chose. */
+/** The config's `editor.lang`, used only when neither the URL nor the person chose. */
 export function serverLanguage(tag: unknown): void {
   if (source !== 'default' && source !== 'browser') return;
   const lang = typeof tag === 'string' ? matchLanguage(tag) : null;

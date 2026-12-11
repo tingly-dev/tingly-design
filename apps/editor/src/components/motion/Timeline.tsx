@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sceneFile, snapSceneMs, type MotionJson, type motionTimeline } from '@dc/core';
-import { addCover, addScene, deleteScene, duplicateScene, moveScene, removeCover, setCoverAt, setSceneDuration } from './motion';
+import { addCover, addScene, deleteScene, duplicateScene, moveScene, moveSceneBefore, moveSceneTo, removeCover, setCoverAt, setSceneDuration } from './motion';
 import { LaneLabels, LaneRows, useLanes, type BarDraft } from './ElementLanes';
 import { listenDrag } from './drag';
 import { ItemMenuItems } from '../ItemMenu';
@@ -65,6 +65,44 @@ export function Timeline(p: {
   // a scene just made or copied: once it is on the axis, the playhead goes to its start
   const [pending, setPending] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  // a scene clip being dragged to another place on the ruler
+  const [sceneDrop, setSceneDrop] = useState<{ id: string; where: 'before' | 'after' } | null>(null);
+  /** a pointerup that ended a clip drag is not also a click (which would seek) */
+  const sceneDragged = useRef(false);
+  /** Drag a clip over another: the press must move 4px first, so a click still seeks. */
+  const startSceneDrag = (e: React.PointerEvent, id: string) => {
+    if (e.button !== 0) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let active = false;
+    let target: { id: string; where: 'before' | 'after' } | null = null;
+    const move = (ev: PointerEvent) => {
+      if (!active && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+      active = true;
+      const under = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+      const row = under?.closest<HTMLElement>('[data-scene-id]');
+      if (row?.dataset.sceneId && row.dataset.sceneId !== id) {
+        const r = row.getBoundingClientRect();
+        target = { id: row.dataset.sceneId, where: ev.clientX < r.left + r.width / 2 ? 'before' : 'after' };
+      } else target = null;
+      setSceneDrop(target);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      setSceneDrop(null);
+      if (!active) return;
+      sceneDragged.current = true;
+      setTimeout(() => (sceneDragged.current = false), 0);
+      if (!target) return;
+      const i = motion.order.indexOf(target.id);
+      moveSceneBefore(id, target.where === 'before' ? target.id : (motion.order[i + 1] ?? null));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
   useEffect(() => {
     if (!pending) return;
     const w = timeline.scenes.find((x) => x.id === pending);
@@ -286,9 +324,14 @@ export function Timeline(p: {
               return (
                 <Fragment key={w.id}>
                   <button
-                    className={`mscene${!cover && current?.id === w.id ? ' on' : ''}${w.transition.kind !== 'cut' ? ' blend' : ''}`}
+                    className={`mscene${!cover && current?.id === w.id ? ' on' : ''}${w.transition.kind !== 'cut' ? ' blend' : ''}${sceneDrop?.id === w.id ? ` drop-${sceneDrop.where}` : ''}`}
                     style={{ left: `${(w.start / axisMs) * 100}%`, width: `${((end - w.start) / axisMs) * 100}%` }}
-                    onClick={() => seek(w.start / rate)}
+                    data-scene-id={w.id}
+                    onPointerDown={(e) => startSceneDrag(e, w.id)}
+                    onClick={() => {
+                      if (sceneDragged.current) return;
+                      seek(w.start / rate);
+                    }}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       setMenu({ x: e.clientX, y: e.clientY, id: w.id });
@@ -366,6 +409,7 @@ export function Timeline(p: {
                 onLater={motion.order.at(-1) === menu.id ? null : () => moveScene(menu.id, 1)}
                 extra={
                   <>
+                    <MenuItem label={t('common.item.moveToEnd')} disabled={motion.order.at(-1) === menu.id} onSelect={() => (setMenu(null), moveSceneTo(menu.id, 'last'))} />
                     <MenuItem label={t('crossKind.copyPage')} onSelect={() => (setMenu(null), copyPageById(menu.id))} />
                     <SendToItems page={menu.id} close={() => setMenu(null)} />
                   </>

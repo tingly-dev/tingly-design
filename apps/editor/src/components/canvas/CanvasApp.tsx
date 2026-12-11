@@ -1,7 +1,6 @@
 import { useStore } from '../../store';
 import { Canvas } from './Canvas';
 import { CanvasTopBar, LeftBar, RightBar } from './Bars';
-import { FilesPane } from './FilesPane';
 import { PromptBar } from '../PromptBar';
 import { FocusView, MoveToBoardMenu, NoteFormatBar } from '../Overlays';
 import { SendToDialog } from '../SendTo';
@@ -28,7 +27,6 @@ export function CanvasApp() {
           <KindJournal />
         </main>
         <KindPanel when={(pane === 'inspector' || pane === 'review') && mode === 'edit'} />
-        {pane === 'files' && mode === 'edit' && <FilesPane />}
         <KindContext />
         <SendToDialog />
         <MoveToBoardMenu />

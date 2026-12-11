@@ -42,22 +42,60 @@ pnpm bundle        # 先构建，再写出 dist/tingly-design/
 
 | 变量 | 宿主设成 |
 |---|---|
-| `PORT` | `0` 让服务端自己挑空闲端口（从就绪行读出来），或固定端口。 |
-| `DC_HOST` | 不用设：服务端只监听 `127.0.0.1`，对外的是宿主。 |
+| `PORT` | `0` 让服务端自己挑空闲端口（从就绪行读出来），或固定端口；配置里的 `server.port` 是默认值。 |
+| `DC_HOST` | 不用设：服务端只监听 `127.0.0.1`（或配置里的 `server.host`），对外的是宿主。 |
 | `DC_BASE_PATH` | 挂载的前缀，如 `/design`。可以是多段（`/apps/design/<key>`）；所有路由、编辑器和资源都挪到完整前缀下面；只访问前缀本身会跳到 `前缀/`。转发时路径原样保留。 |
 | `DC_PROJECTS` | 宿主数据目录里的一个文件夹，如 `~/.tingly-box/design/projects`。不存在时会建一个空文件夹；服务端从不往里放项目。不设时，包把项目放在 `~/.tingly-design/projects`，不放在包自己的文件夹里（升级会替换它）。运行期间服务端会在那里放一个 `.server.json`，同一个文件夹上的 `tingly-design open` 和 `new` 会交给它（见[命令行](./cli.md#编辑器已经打开时)）。 |
-| `DC_LINKS` | 设为 `0` 时所有项目都只在 `DC_PROJECTS` 里。否则可以在启动页打开这台机器上任意位置的项目文件夹，或在那里新建；这些文件夹记在 `DC_PROJECTS/.links.json`，留在原处。 |
-| `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` | 宿主的模型网关和它的令牌。当网关是 Tingly Box 时，「交给 Claude Code」用同一个令牌让 `claude` 走 Box 的 `claude_code` 路由（`<box>/tingly/claude_code`），Box 的配置档、用量和额度才生效。人在 **AI 模型设置** 里显式保存的选择优先于它。 |
-| `DC_CLAUDE_BASE_URL`、`DC_CLAUDE_API_KEY`（也接受 `DC_CLAUDE_AUTH_TOKEN`） | 给 Claude Code 单独的 endpoint，用于它不该跟随宿主网关或 Box 路由的时候；优先于上面的网关，低于已保存的选择。 |
-| `DC_DELEGATE_MODEL` | 网关给 Claude Code 用的模型名。 |
-| `DC_CLAUDE_COMMAND` | `claude` 命令的位置（路径或名字）；`DC_CLAUDE_BIN` 是别名。不设时服务端在 PATH（Windows 按 `PATHEXT`）和常见安装目录里找。 |
-| `DC_IMAGE_BASE_URL`、`DC_IMAGE_MODEL`、`DC_IMAGE_API_KEY`、`DC_IMAGE_ENABLED` | 可选：OpenAI 风格的图片网关（`<base>/images/generations`、`<base>/images/edits`）、它的模型名和密钥。Tingly Box 的是 `http://localhost:12580/tingly/imagegen/v1`。不设时，ImageGen 那张卡有自己的地址和密钥，和 Claude Code 那张卡一样；只有宿主的 `ANTHROPIC_BASE_URL` 是 Tingly Box 时，图片用 Box 的图片地址和 `ANTHROPIC_AUTH_TOKEN`。 `DC_IMAGE_ENABLED=0` 对所有项目关闭图像生成，设置原样保留。|
-| `DC_LOG_LEVEL`、`DC_LOG_FORMAT` | 服务端日志：`error`、`warn`、`info`（默认）、`debug` 或 `silent`；`json` 表示 stderr 每行一个对象。见[开发](./development.md#服务端日志)。 |
-| `DC_CONFIG` | 编辑器“AI 模型设置”保存到哪个文件（默认是 `DC_PROJECTS` 旁边的 `.tingly-design/ai.json`；没设 `DC_PROJECTS` 时是 `~/.tingly-design/ai.json`）。宿主在上面设的值优先于它，设置对话框里那一项显示为“由宿主设定”，不可改。 |
-| `DC_THEME` | 用户还没挑主题时的默认外观（预设名或 JSON，见[主题](theming.md)）。 |
-| `DC_LANG` | 链接和用户都没定语言时的界面语言（`en` 或 `zh`，也认 `zh-CN` 这类写法）。不设时跟随浏览器，再退回英文。 |
-| `DC_EXIT_WITH_STDIN` | 设为 `1`，并把 stdin 接成宿主一直开着的管道：管道一关服务端就退出，宿主崩溃也不会留下孤儿进程。 |
-| `DC_FRAME_ANCESTORS` | 可选：CSP `frame-ancestors` 列表，如 `'self' https://box.example`。设了才拒绝未点名的嵌入方；不设不发这个头。 |
+| `DC_CONFIG` | 唯一的配置文件（见下）。默认是 `DC_PROJECTS` 旁边的 `.tingly-design/config.json`；没设 `DC_PROJECTS` 时是 `~/.tingly-design/config.json`。 |
+| `DC_EXIT_WITH_STDIN` | 设为 `1`，并把 stdin 接成宿主一直开着的管道：管道一关服务端就退出，宿主崩溃也不会留下孤儿进程（配置里的 `server.exitWithStdin` 是默认值）。 |
+| `DC_ROOT` | 很少用：包不在 `server.mjs` 所在目录时，指到包目录。 |
+| `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` | 宿主的模型网关和它的令牌。当网关是 Tingly Box 时，「交给 Claude Code」用同一个令牌让 `claude` 走 Box 的 `claude_code` 路由，Box 的配置档、用量和额度才生效。 |
+| `DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY` | 部署注入的 Claude Code 自己的 endpoint 密钥和 ImageGen 密钥；配置的 `ai` 分区也能存，环境变量优先。 |
+
+其余设置——编辑器的主题和语言、日志、Chrome 和 ffmpeg、版本保留、AI 连接和模型——都在 `DC_CONFIG` 里。旧的 `DC_THEME`、`DC_LANG`、`DC_LINKS`、`DC_FRAME_ANCESTORS`、`DC_LOG_*`、`DC_CHROME*`、`DC_FFMPEG`、`DC_VERSIONS_*`、`DC_CLAUDE_*`（密钥除外）和 `DC_IMAGE_*`（密钥除外）已经不再读取：改到文件里。
+
+## 配置文件
+
+`DC_CONFIG` 是一个 JSON 文件。启动契约字段（`PORT`、`DC_HOST`、`DC_BASE_PATH`、`DC_EXIT_WITH_STDIN`）和注入的密钥以环境为准，其余都来自文件。
+
+```json
+{
+  "version": 1,
+  "editor": { "theme": "dark", "lang": "zh" },
+  "server": {
+    "links": true,
+    "frameAncestors": "'self' https://box.example",
+    "port": 8787,
+    "host": "127.0.0.1",
+    "basePath": "/design",
+    "exitWithStdin": true
+  },
+  "log": { "level": "info", "format": "text" },
+  "tools": { "chrome": "/usr/bin/chromium", "chromeSandbox": true, "ffmpeg": "ffmpeg" },
+  "versions": { "everyMs": 300000, "debounceMs": 1500, "keep": 30, "days": 30 },
+  "ai": {
+    "claudeMode": "box",
+    "claudeBoxKey": "…",
+    "claudeBoxModel": "cc",
+    "claudeProfile": "",
+    "claudeCommand": "/usr/local/bin/claude",
+    "imageBaseUrl": "http://localhost:12580/tingly/imagegen/v1",
+    "imageKey": "…",
+    "imageModel": "tingly",
+    "imageEnabled": true,
+    "delegateModel": "cc"
+  }
+}
+```
+
+- **`editor`**：`theme` 是预设名、内联 JSON 或 `.json` 文件路径；`lang` 是 `en`、`zh` 或 `zh-CN` 这类标签。
+- **`server`**：`links: false` 让所有项目都只在 `DC_PROJECTS` 里；`frameAncestors` 是 CSP 列表；其余四项是启动默认值，环境变量优先。
+- **`log`**：`level` 是 `error`、`warn`、`info`（默认）、`debug` 或 `silent`；`format: "json"` 让 stderr 每行一个对象。见[开发](./development.md#服务端日志)。
+- **`tools`**：Chrome / Edge、是否使用它的沙箱、ffmpeg；没设时按常见目录和 PATH 找。
+- **`versions`**：项目版本历史的保留；默认 5 分钟、1.5 秒、30 个版本、30 天。
+- **`ai`**：AI 模型设置（和设置对话框写的是同一份值），外加 `delegateModel`——所有 Claude Code 标签都没有自己的模型时用它。部署注入的 `ANTHROPIC_*` 和密钥变量优先。
+
+首启时 `DC_CONFIG` 不存在会写一份带全部默认分区的文件（`ai` 为空）；旧版扁平的 `ai.json` 会迁移一次到 `ai` 并重写。设置对话框只写 `ai`，其它分区原样保留。文件可能含密钥，所以只有所有者可读。宿主把它挂成只读时服务照常跑，密钥改从环境变量来。
 
 开始监听时它打印一行：
 
@@ -83,7 +121,7 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 
 | 消息 | 作用 |
 |---|---|
-| `{ type: 'tingly-design:open', project: 'tingly-box-console-canvas' }` | 打开一个项目；`project: null` 回到启动页。 |
+| `{ type: 'tingly-design:open', project: 'tingly-box-console-canvas', surface: 'console' }` | 打开一个项目；`project: null` 回到启动页。可选的 `surface`（`portal`、`console`、`preview`）说明宿主指的是哪个产品面：完整的 `search` 优先，合法的 `project` 打开它的控制台，没有项目则回门户。这一版展示不了的面（没有项目的 `console`、还没有路由的 `preview`）保持不动；不认识的值忽略。 |
 | `{ type: 'tingly-design:open', search: '?p=tingly-design-intro-slides&s=box' }` | 还原宿主记下的完整地址（见下面的 `location`）。 |
 | `{ type: 'tingly-design:set-theme', theme }` | 应用一个主题直到页面刷新；`theme` 是预设名、令牌或 Tingly Box 的调色板（见[主题](theming.md)）。 |
 | `{ type: 'tingly-design:set-language', language: 'zh' }` | 切换界面语言直到页面刷新；认 `zh-CN`、`en-US` 这类标签，不认识的语言忽略。也可以在嵌入地址上带 `?lang=zh`。 |
@@ -93,10 +131,12 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 
 | 消息 | 时机 |
 |---|---|
-| `{ type: 'tingly-design:ready', version, protocol, project, search, language, capabilities }` | 每次页面加载：启动页（`project: null`）或某个项目；`language` 是当前界面语言，`capabilities` 是这一版编辑器认识的宿主能力。 |
+| `{ type: 'tingly-design:ready', version, protocol, project, search, language, capabilities, surface, kind? }` | 每次页面加载：启动页（`project: null`，`surface: 'portal'`）或某个项目（`surface: 'console'`，项目文件能认出类型时带 `kind`）；`language` 是当前界面语言，`capabilities` 是这一版编辑器认识的宿主能力。 |
 | `{ type: 'tingly-design:location', project, search }` | 项目里的地址变了（换了幻灯片、标签页、视图）。 |
 | `{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }` | 任何主题变化，包括用户自己挑的。 |
 | `{ type: 'tingly-design:language-changed', language }` | 任何语言变化，包括用户在外观菜单里选的。 |
+
+`ready.surface` 说明这一帧挂的是哪个产品面：`portal`（首页）、`console`（一个项目的编辑器），或 `preview`（预留给预览路由，这一版没有，不会发出）。`kind` 是 `design`、`slides`、`design-system`、`dashboard`、`docs`、`motion` 之一；没有打开项目、或项目文件认不出类型时省略。控制台在项目的类型确定（或打开失败）之后才发 `ready`，所以每次页面加载仍只有一条，信息是完整的。忽略这些字段的旧宿主行为与以前完全一致。
 
 宿主把 `search` 记进自己的地址（`/design?p=tingly-design-intro-slides&s=box`），返回键、刷新和分享链接就都能用：加载时嵌入 `<前缀>/` 加上这段 search 即可。
 
@@ -112,7 +152,7 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 - **安全上下文。** 用 HTTPS 或 localhost；剪贴板和全屏需要。
 - **存储。** 第三方 iframe 的存储可能被分区或拒绝；编辑器照常工作，只是记得少一些。
 - **流式响应。** `<前缀>/api/projects/<p>/events` 不要缓冲。
-- **嵌入策略。** 设置 `DC_FRAME_ANCESTORS` 为宿主的源；不设就不发 CSP 头。
+- **嵌入策略。** 在配置里设置 `server.frameAncestors` 为宿主的源；不设就不发 CSP 头。
 - **一个项目文件夹一个服务器进程。** 同一 `DC_PROJECTS` 上两个进程会争 watcher 和 `.server.json`。
 
 ## 6. 独立运行与嵌入
@@ -131,7 +171,7 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 
 ## 版本
 
-`protocol`（清单、就绪行和 `/api/health` 里都有）在加入 `hello` 握手和 `ready` 的 `capabilities` 后升到 **2**。不发 `hello` 的宿主仍能工作，走浏览器行为；但宿主遇到不认识的 protocol 应拒绝启动。老宿主可以忽略的新增不改这个数。
+`protocol`（清单、就绪行和 `/api/health` 里都有）在加入 `hello` 握手和 `ready` 的 `capabilities` 后升到 **2**。不发 `hello` 的宿主仍能工作，走浏览器行为；但宿主遇到不认识的 protocol 应拒绝启动。老宿主可以忽略的新增不改这个数：`ready` 上的 `surface` / `kind` 和 `open` 上可选的 `surface` 就是这样加的。
 
 ---
 

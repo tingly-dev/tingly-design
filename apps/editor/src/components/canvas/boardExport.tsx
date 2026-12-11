@@ -48,7 +48,7 @@ export async function exportPng(file: string, scale = 2, tid?: number): Promise<
 }
 
 /** An artboard as it is drawn now: a standalone page and its size. */
-async function snapshotBoard(file: string): Promise<{ html: string; size: [number, number] }> {
+export async function snapshotBoard(file: string): Promise<{ html: string; size: [number, number] }> {
   ensureBoard(file);
   await frameReady(file);
   const id = Math.random().toString(36).slice(2);

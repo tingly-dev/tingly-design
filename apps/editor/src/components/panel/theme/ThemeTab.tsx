@@ -7,6 +7,7 @@ import { DsInstall } from './DsInstall';
 import { DsUpdateBadge } from './DsUpdateBadge';
 import { useDsUpdates } from './dsSync';
 import { applyTheme, themeName, useThemeInputs, type ThemeScope } from './themeApply';
+import { SidebarSubheading } from '../../../ui/sidebar';
 
 /**
  * The Theme tab of a canvas or deck (`.design/project-theme.md`): every theme of every installed design system as a
@@ -32,7 +33,7 @@ export function ThemeTab() {
 
   return (
     <div className="sec themetab">
-      <h3>{t('panel.theme.title')}</h3>
+      <SidebarSubheading>{t('panel.theme.title')}</SidebarSubheading>
       <p className="hint" style={{ margin: 0 }}>
         {t(slides ? 'panel.theme.introSlides' : 'panel.theme.introDesign')}
       </p>
@@ -130,7 +131,7 @@ function Palette({ sys, theme, deck }: { sys: ThemeSystem; theme: string; deck: 
   const families = Object.entries(sys.tokens.families);
   return (
     <>
-      <h3>{t('panel.theme.colours')}</h3>
+      <SidebarSubheading>{t('panel.theme.colours')}</SidebarSubheading>
       {groups.map(({ g, colours }) => (
         <div key={g} className="th-group" data-group={g}>
           <div className="th-gt">{t(`panel.theme.groups.${g}`)}</div>
@@ -146,7 +147,7 @@ function Palette({ sys, theme, deck }: { sys: ThemeSystem; theme: string; deck: 
       ))}
       {checks.length > 0 && (
         <>
-          <h3>{t('panel.theme.contrast')}</h3>
+          <SidebarSubheading>{t('panel.theme.contrast')}</SidebarSubheading>
           <ul className="th-contrast">
             {checks.map((c) => (
               <li key={`${c.text}/${c.on}`} className={c.ok ? 'ok' : 'low'} title={c.ok ? undefined : t('panel.theme.contrastLow', { need: c.need })}>
@@ -159,7 +160,7 @@ function Palette({ sys, theme, deck }: { sys: ThemeSystem; theme: string; deck: 
       )}
       {families.length > 0 && (
         <>
-          <h3>{t('panel.theme.fonts')}</h3>
+          <SidebarSubheading>{t('panel.theme.fonts')}</SidebarSubheading>
           {families.map(([k, v]) => (
             <div key={k} className="th-font" style={{ fontFamily: v }}>
               <span>{v.split(',')[0].replace(/["']/g, '')}</span>

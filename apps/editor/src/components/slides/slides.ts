@@ -418,10 +418,12 @@ export { parseDc, deckOf };
 export function resizeDeck(w: number, h: number, scale: boolean): void {
   const s = get();
   const from = deckSize(deckOf(s));
+  // every slide's layout and the deck's size are one change: one Undo takes all of them back
+  const group = scale ? newUndoGroup() : undefined;
   if (scale) {
     for (const id of slideIds(s)) {
-      edit(slideFile(id), (src) => adaptSize(src, from, [w, h], { root: false }), { actor: 'human', summary: t('slides.journal.slideScaled', { id, size: `${w}×${h}` }), undoable: true });
+      edit(slideFile(id), (src) => adaptSize(src, from, [w, h], { root: false }), { actor: 'human', summary: t('slides.journal.slideScaled', { id, size: `${w}×${h}` }), undoable: true, ...(group ? { group } : {}) });
     }
   }
-  editDeck((d) => void (d.size = [w, h]), t('slides.journal.deckSize', { size: `${w}×${h}` }));
+  editDeck((d) => void (d.size = [w, h]), t('slides.journal.deckSize', { size: `${w}×${h}` }), true, undefined, group);
 }

@@ -60,11 +60,13 @@ export function beginText(ctx: TextCtx, el: HTMLElement): void {
 export function commitText(ctx: TextCtx, cancel = false): void {
   const el = ctx.editing;
   if (!el) return;
+  // read the text while the element is still editable: the browser's own `white-space: pre-wrap`
+  // is what keeps the line breaks in `innerText`, and it goes away with the attribute
+  const text = el.innerText.replace(/\n$/, '');
   ctx.setEditing(null);
   el.contentEditable = 'inherit';
   el.style.outline = '';
   el.style.outlineOffset = '';
-  const text = el.innerText.replace(/\n$/, '');
   const tid = Number(el.getAttribute('data-dc-tid'));
   const item = el.hasAttribute('data-dc-item') ? Number(el.getAttribute('data-dc-item')) : null;
   const doc = docFor(ctx.source);

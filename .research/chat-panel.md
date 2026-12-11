@@ -8,7 +8,7 @@ Evidence: real-browser screenshots (1280×800, plus 760 wide and en/dark) of eve
 
 One component family for all six kinds (`AgentBar.tsx`, used by `PromptBar.tsx` and `AskClaude.tsx`; `RunFeed.tsx` draws the run). The bar is a fixed-height strip floating at the bottom centre of the stage. The run card and the history list are absolutely positioned above it, up to `min(60vh, 380px)`. The bar folds to a pill. History is a list of the requests of this editor session.
 
-What a person sees, left to right in the bar header: the scope chip ("Whole artboard Team settings"), the context chip ("Continues: <last request>" / "New conversation"), the engine switch (Fast AI / Claude Code; only canvas, slides, motion), the history button, the fold button.
+What a person sees, left to right in the bar header: the scope chip ("Whole artboard Team settings"), the context chip ("Continues: <last request>" / "New conversation"), the history button, the fold button.
 
 ## 2. What I saw, per moment
 
@@ -29,13 +29,13 @@ Things that work and should stay: the request echoed above the card, folded step
 | # | Principle | Verdict | Why |
 |---|---|---|---|
 | 1 | Organise around the user's question | partial | The card answers "what is it doing" well. After the run the person's questions are "did it do the right thing" (needs the result in view) and "what did you say" (needs the answer to stay). Neither is served |
-| 2 | Eliminate mode pickers | partial | Fast AI / Claude Code is chosen before typing. It is a real difference (seconds vs minutes, one artboard vs the whole project), but the person is asked to pick by model name. A smart default exists (fast for in-place edits, Claude Code for cross-file work) but is not applied |
-| 3 | One word, one meaning | partial | "New conversation / Continues" names a Claude Code session; "history" lists requests; "Fast AI" has no conversation at all, so the word "conversation" means different things in two modes. "Chat panel" in the issue is a third word for it |
-| 4 | Orthogonal axes | fail | Scope, context and engine are three axes in one row, rendered as three similar-looking chips |
+| 2 | Eliminate mode pickers | pass | Every request goes to Claude Code, so there is no mode to pick before typing. |
+| 3 | One word, one meaning | partial | "New conversation / Continues" names a Claude Code session; "history" lists requests. "Chat panel" in the issue is a third word for it |
+| 4 | Orthogonal axes | fail | Scope and context are two axes in one row, rendered as two similar-looking chips |
 | 5 | Concrete values over aliases | pass | Real file names in steps and chips, the real request text |
 | 6 | Smart defaults | pass | Continue the last successful run by default, steps folded by default |
 | 7 | Diagnostics on the real path | n/a | |
-| 8 | Education in the product | partial | The chip tooltips explain fast AI vs Claude Code; nothing shows what a failed `--resume` means |
+| 8 | Education in the product | partial | The chip tooltips explain the conversation; nothing shows what a failed `--resume` means |
 | 9 | Less visual noise | fail | Header with five controls, the request text shown three times (echo, context chip, history row), a card as tall as half the screen for a one-line answer |
 | 10 | Done is not locked | fail | The answer and steps are lost on ✕, on refresh, on project switch; history keeps only the prompt |
 | 11 | Hand over the artifact for the next action | partial | File chips and "Keep as note" (#78) do; the file chip opens a file, which is not the same as showing *where the change is* on the stage (not verified what `onOpen` does per kind) |

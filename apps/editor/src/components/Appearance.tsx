@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconDeviceDesktop, IconMoon, IconSun } from '@tabler/icons-react';
 import { Language } from './icons';
-import { Menu } from './Menu';
+import { Menu, MenuHeading, MenuItem } from './Menu';
 import { PRESETS, THEME_MODES, currentTheme, onTheme, pickTheme, type Tokens } from '../theme';
 import { SUPPORTED_LANGUAGES, chooseLanguage, currentLanguage } from '../i18n';
 
@@ -50,30 +50,38 @@ export function Appearance({ className = 'btn' }: { className?: string }) {
       </button>
       {at && (
         <Menu x={at.x} y={at.y} align="right" label={t('appearance.title')} onClose={() => setAt(null)}>
-          <div className="head">{t('appearance.theme')}</div>
+          <MenuHeading>{t('appearance.theme')}</MenuHeading>
           {mode === 'custom' && (
-            <button className="mi amode" role="menuitemradio" aria-checked="true" data-mode="custom" onClick={() => setAt(null)}>
-              <Swatch tokens={tokens} />
-              <span className="al">{name}</span>
-              <span className="k">{theme.source === 'host' || theme.source === 'url' || theme.source === 'server' ? t(`appearance.source.${theme.source}`) : ''}</span>
-            </button>
+            <MenuItem
+              className="amode"
+              role="menuitemradio"
+              aria-checked="true"
+              selected
+              data-mode="custom"
+              icon={<Swatch tokens={tokens} />}
+              label={<span className="al">{name}</span>}
+              keys={theme.source === 'host' || theme.source === 'url' || theme.source === 'server' ? t(`appearance.source.${theme.source}`) : ''}
+              onSelect={() => setAt(null)}
+            />
           )}
           {THEME_MODES.map((m) => (
-            <button
+            <MenuItem
               key={m}
-              className="mi amode"
+              className="amode"
               role="menuitemradio"
               aria-checked={mode === m}
+              selected={mode === m}
               data-mode={m}
-              onClick={() => {
+              icon={
+                <Swatch tokens={PRESETS[m === 'system' ? 'light' : m].tokens} split={m === 'system' ? PRESETS.dark.tokens : undefined} />
+              }
+              label={<span className="al">{t(`appearance.mode.${m}`)}</span>}
+              keys={m === 'system' ? t('appearance.mode.systemHint') : ''}
+              onSelect={() => {
                 pickTheme(m);
                 setAt(null);
               }}
-            >
-              <Swatch tokens={PRESETS[m === 'system' ? 'light' : m].tokens} split={m === 'system' ? PRESETS.dark.tokens : undefined} />
-              <span className="al">{t(`appearance.mode.${m}`)}</span>
-              {m === 'system' && <span className="k">{t('appearance.mode.systemHint')}</span>}
-            </button>
+            />
           ))}
         </Menu>
       )}
@@ -110,20 +118,20 @@ export function LanguageMenu({ className = 'btn' }: { className?: string }) {
       {at && (
         <Menu x={at.x} y={at.y} align="right" label={t('appearance.language')} onClose={() => setAt(null)}>
           {SUPPORTED_LANGUAGES.map((l) => (
-            <button
+            <MenuItem
               key={l.code}
-              className="mi alang"
+              className="alang"
               role="menuitemradio"
               aria-checked={lang === l.code}
+              selected={lang === l.code}
               data-lang={l.code}
               lang={l.code}
-              onClick={() => {
+              label={<span className="al">{l.label}</span>}
+              onSelect={() => {
                 chooseLanguage(l.code);
                 setAt(null);
               }}
-            >
-              <span className="al">{l.label}</span>
-            </button>
+            />
           ))}
         </Menu>
       )}

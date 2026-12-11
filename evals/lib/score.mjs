@@ -1,7 +1,7 @@
 // Scores what an agent left behind, as a person would: through Tingly Design's own command line, never by
 // reading its source. `td(args)` runs the command line against the projects folder and returns { code, out }.
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 const TEXT = /\.(html|md|json|css|txt)$/i;
 
@@ -22,6 +22,12 @@ export async function missingWords(dir, words) {
   return words.filter((w) => !text.includes(w.toLowerCase()));
 }
 
+/** Which of the words are present in the project's text files (case-insensitive). */
+export async function presentWords(dir, words) {
+  const text = (await Promise.all((await walk(dir)).filter((f) => TEXT.test(f)).map((f) => readFile(f, 'utf8').catch(() => '')))).join('\n').toLowerCase();
+  return words.filter((w) => text.includes(w.toLowerCase()));
+}
+
 /** The pictures the task asked to export: files under renders/ (not renders/check) newer than `since`. */
 export async function exportedFiles(dir, ext, since) {
   const all = await walk(join(dir, 'renders'), (name) => name === 'check');
@@ -38,6 +44,32 @@ export function countItems(outline) {
   const n = {};
   for (const i of outline?.items ?? []) n[i.type] = (n[i.type] ?? 0) + 1;
   return n;
+}
+
+/** The project files a run changed, relative to the project, leaving out renders and the editor's dot files. */
+export async function changedFiles(dir, since) {
+  const out = [];
+  for (const f of await walk(dir, (name) => name === 'renders' || name === '.history' || name.startsWith('.'))) {
+    const s = await stat(f).catch(() => null);
+    if (s && s.mtimeMs >= since) out.push(relative(dir, f));
+  }
+  return out.sort();
+}
+
+/** The newest turn the server kept for the project, or null. */
+async function lastTurn(dir) {
+  const text = await readFile(join(dir, '.transcript.jsonl'), 'utf8').catch(() => '');
+  const byId = new Map();
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const t = JSON.parse(line);
+      if (t && typeof t.id === 'string') byId.set(t.id, t);
+    } catch {
+      // a half-written line
+    }
+  }
+  return [...byId.values()].at(-1) ?? null;
 }
 
 const json = (text) => {
@@ -70,6 +102,35 @@ export async function score(task, { dir, td, since }) {
 
   const missing = await missingWords(dir, task.mustContain ?? []);
   add('holds what the brief named', missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : '');
+  if (task.mustNotContain) {
+    const held = await presentWords(dir, task.mustNotContain);
+    add('leaves out what the brief excluded', held.length === 0, held.join(', '));
+  }
+
+  // what the run touched: only the named files, none of the named ones, or nothing at all
+  const touched = await changedFiles(dir, since);
+  if (task.onlyFiles) {
+    const stray = touched.filter((f) => !task.onlyFiles.includes(f));
+    add('changed only the files the brief named', stray.length === 0, stray.join(', '));
+  }
+  if (task.unchanged) {
+    const hit = task.unchanged.filter((f) => touched.includes(f));
+    add('left the named files alone', hit.length === 0, hit.join(', '));
+  }
+  if (task.noChanges) add('changed no file', touched.length === 0, touched.join(', '));
+
+  // the delegated run's own answer: did it check what it drew?
+  if (task.verification || task.toolErrors) {
+    const turn = await lastTurn(dir);
+    if (task.verification) {
+      const state = turn?.verification?.state ?? null;
+      add('verification', state === task.verification, `${state ?? 'none'}${turn?.verification?.reason ? `: ${turn.verification.reason}` : ''}`);
+    }
+    if (task.toolErrors) {
+      const failed = (turn?.steps ?? []).filter((e) => e.toolError);
+      add('a failed tool call is recorded', failed.length > 0, failed.map((e) => `${e.toolError.tool}: ${e.toolError.message}`).join('; ').slice(0, 200));
+    }
+  }
 
   const looked = await td(['check', dir, '--snapshots', '--json']);
   const result = json(looked.out);

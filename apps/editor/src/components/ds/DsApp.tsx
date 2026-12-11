@@ -21,6 +21,7 @@ import { ReadmeDesigned } from './ReadmeDesigned';
 import { DocView } from './DocView';
 import { replaceUrl } from '../../host';
 import { useTranslation } from 'react-i18next';
+import { CountBadge, SidebarRow } from '../../ui/sidebar';
 
 type View = DsViewId;
 
@@ -235,18 +236,19 @@ export function DsApp() {
       <nav className="dsnav" aria-label={tr('ds.app.label')}>
         <SideResizer id="dsnav" edge="end" name={tr('ds.app.label')} />
         <div className="hint ns">window.{index.namespace}</div>
-        {VIEWS.map((v) => (
-          <button key={v} className="navi" aria-current={view === v ? 'page' : undefined} onClick={() => setView(v)}>
-            {tr(`ds.nav.${v}`)}
-            <span className="cnt">
-              {v === 'colors' ? t.colors.length : v === 'type' ? t.groups.reduce((n, g) => n + g.styles.length, 0) : v === 'space' ? t.others.reduce((n, f) => n + f.tokens.length, 0) : ''}
-            </span>
-          </button>
-        ))}
+        {VIEWS.map((v) => {
+          const count = v === 'colors' ? t.colors.length : v === 'type' ? t.groups.reduce((n, g) => n + g.styles.length, 0) : v === 'space' ? t.others.reduce((n, f) => n + f.tokens.length, 0) : 0;
+          return (
+            <SidebarRow key={v} className="navi" selected={view === v} aria-current={view === v ? 'page' : undefined} sx={{ justifyContent: 'space-between' }} onClick={() => setView(v)}>
+              {tr(`ds.nav.${v}`)}
+              {count > 0 && <CountBadge className="cnt">{count}</CountBadge>}
+            </SidebarRow>
+          );
+        })}
         {t.issues.length > 0 && (
-          <button className="navi warn" aria-current={view === 'issues' ? 'page' : undefined} onClick={() => setView('issues')}>
-            {tr('ds.nav.issues')} <span className="cnt">{t.issues.length}</span>
-          </button>
+          <SidebarRow className="navi warn" selected={view === 'issues'} aria-current={view === 'issues' ? 'page' : undefined} sx={{ justifyContent: 'space-between', color: 'error.main' }} onClick={() => setView('issues')}>
+            {tr('ds.nav.issues')} <CountBadge className="cnt">{t.issues.length}</CountBadge>
+          </SidebarRow>
         )}
       </nav>
       <main className="dsmain">
