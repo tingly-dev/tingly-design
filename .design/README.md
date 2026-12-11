@@ -152,7 +152,7 @@
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
-| [suite-architecture.md](./suite-architecture.md) | 套件架构：把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、五期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）与 HTTP 契约测试已实施；`Transport`（P2）与门户 store 解耦（P6）为方案/进行中；可替换后端整体仍为方案 |
+| [suite-architecture.md](./suite-architecture.md) | 套件架构：把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、五期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、HTTP 契约测试与 `Transport`（P2）已实施；P6 第一步（Launcher 由 Portal 传入 health）已落地，store-free 门户待续；可替换后端整体（第二个实现）仍为方案 |
 
 ## 宿主与 Tingly Box
 
