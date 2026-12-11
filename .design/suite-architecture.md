@@ -1,6 +1,6 @@
 # 套件架构：门户、控制台与可替换的后端契约
 
-状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。第 1 期（API 契约类型层）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）、第 3 期第一版（kind 预览，只读）与第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量）已实施；第 5 期（可替换后端）仍为方案、未实施。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
+状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。已落地：第 1 期（API 契约类型层 + `API_ROUTES` / `projectRoute` 路由构造器）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量），以及第 5 期中的 HTTP 契约一致性测试。仍未落地：`Transport` 可替换传输层（P2，方案，独立线程）与门户脱离编辑器 store（P6，进行中/方案，独立线程）；“可替换后端”整体仍为方案。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
 
 ## 0. 术语：先把“控制台”和“kind”分开
 
@@ -218,10 +218,11 @@ export type ApiError = { status: number; code?: string; message: string };
 
 每一期独立合入、行为保持、可单独回退；每期都跑 `pnpm typecheck`、`pnpm test`、`pnpm knip`、`pnpm depcheck`，涉及界面的加 `pnpm e2e --smoke` 与相关套件。第一期尽量小。
 
-### 第 1 期：抽出 API 契约层（纯类型，行为不变）
+### 第 1 期：抽出 API 契约层（纯类型与路由构造器，行为不变，已实施）
 
 - **改什么**：新增 `packages/core/src/apiContract.ts`（操作名、请求/响应、`ApiClient`、错误码，纯类型与字符串构造）；`apps/editor/src/api.ts` 的每个方法标注实现 `ApiClient`；`apiTypes.ts` 里已有的 DTO 归位。不新增、不改任何路由。
 - **为什么先做**：它是后面所有期的基础，也是“后端可替换”的最小承诺；纯类型改动风险最低。
+- **路由构造器**：`API_ROUTES` / `projectRoute` 是服务端路径的唯一拼法，`api.ts` 只经它们发请求（#746）；契约形状与路径在同一处维护。
 - **验证**：`typecheck`、`test`、`knip`、`depcheck`；`api.ts` 的调用方零改动；`pnpm e2e launcher` + 任一 kind 冒烟。
 - **风险/回退**：只有类型；单 commit `git revert` 即回。
 
@@ -238,9 +239,9 @@ export type ApiError = { status: number; code?: string; message: string };
 - **画布打开后的定位与 `fitAll`** 从 `openProject().then` 移到 `KindApp` 挂载后的 effect；否则 chunk 稍晚到达时 fit 发生在舞台挂载之前，画布的框选 / 拖拽坐标会偏。
 - 首屏仍是一个 `index.html`、同一个 `?p=`、同样的 DOM；`pnpm build` 为每种 kind 产出自己的 chunk（`CanvasApp-*`、`DocsApp-*`……），入口 `index-*` 不再包含它们。
 
-### 第 3 期：kind 预览（真正能“单独预览使用”，第一版已实施）
+### 第 3 期：kind 预览（真正能“单独预览使用”，第一版已实施：对磁盘只读、内存内可编辑）
 
-- **改了什么**：`?kind=<k>&preview=1`（可带 `&p=<项目>`）挂载单一 kind 的编辑器；用**真实项目 + 预览参数**（§2.3 方案 A），没有 `p` 时挑该 kind 最近改过的项目。写入默认关闭：改动只留在本窗口，全部写请求被拒绝（§2.3 的“已实施的第一版”）。
+- **改了什么**：`?kind=<k>&preview=1`（可带 `&p=<项目>`）挂载单一 kind 的编辑器；用**真实项目 + 预览参数**（§2.3 方案 A），没有 `p` 时挑该 kind 最近改过的项目。写入默认关闭：编辑器的改动在内存里可见、可撤销，但不排队、不 PUT，刷新即消失——即**对磁盘只读、内存内可编辑**（§2.3 的“已实施的第一版”）。
 - **验证**：`e2e/preview.py`（六种 kind 的渲染与基本操作、只读、不加载门户、宿主 iframe）；`embed` 冒烟；typecheck / test / knip / depcheck。
 - **风险/回退**：预览的“能不能写”边界由 `previewReadOnly()` 一处控制；第一版不写任何东西。回退到普通 `?p=` 路径只需删掉 `Preview` 分支和写保护。
 
@@ -251,11 +252,16 @@ export type ApiError = { status: number; code?: string; message: string };
 - **验证**：`e2e embed` 的 mock 宿主断言 `ready.surface`（门户 / 控制台 / 回门户）与 `kind`，并断言展示不了的面不导航；旧宿主（不发 `hello`）行为不变。
 - **风险/回退**：宿主钉死旧消息；新增字段可忽略，回退只需去掉字段。
 
-### 第 5 期：可替换后端（可选，等真有第二个实现再做）
+### 第 5 期：可替换后端（HTTP 契约测试已实施；`Transport` 与整体替换仍为方案）
 
-- **改什么**：`Transport` 接口与一个远端实现草案；一套**契约一致性测试**（只打 HTTP，覆盖 `ApiClient` 的每个资源组：健康与发现、项目与文件 409、事件与日志、委托生命周期、项目版本、资源/上传与文件面板、设计系统、链接页面、页面与 deck 转换、复制资源、git 与阶段、AI 配置与图像开关、文档标签历史；需要本机 Chrome / ffmpeg / PPTX / 编辑器窗口的路由留给各自的 e2e），本地实现先跑通，第二个实现按同一套测试验收。测试与覆盖清单见 `apps/server/test/contract.test.ts`。
-- **验证**：契约测试对本地 serve 全绿；不改变现有行为。
-- **风险/回退**：契约测试变成第二个真相来源；只把已实现的行为写成测试，不发明新接口。
+- **契约测试（已实施）**：一套只打 HTTP 的**契约一致性测试**覆盖 `ApiClient` 的每个资源组：健康与发现、项目与文件 409、事件与日志、委托生命周期、项目版本、资源/上传与文件面板、设计系统、链接页面、页面与 deck 转换、复制资源、git 与阶段、AI 配置与图像开关、文档标签历史；需要本机 Chrome / ffmpeg / PPTX / 编辑器窗口的路由留给各自的 e2e。测试与覆盖清单见 `apps/server/test/contract.test.ts`，本地实现已全绿。
+- **`Transport`（未实施，P2）**：`api.ts` 目前仍是 `fetch` / `EventSource` 直连；把 `call()` 与 SSE 收成可注入的 `Transport`、再给第二个实现，是独立线程的下一步。第二个实现（远端或另一后端）按同一套契约测试验收。
+- **风险/回退**：契约测试变成第二个真相来源；只把已实现的行为写成测试，不发明新接口。`Transport` 抽出前不需要改任何路由。
+
+### 仍在进行 / 未落地
+
+- **P2 可替换传输层（`Transport`）**：方案，独立线程；`apiContract.ts` 的请求 / 响应形状已稳定，`api.ts` 仍是默认 `fetch` / `EventSource`。
+- **P6 门户脱离编辑器 store**：进行中 / 方案，独立线程；门户目前仍从 `useStore` 读 `health`（`links`），尚未解耦。
 
 ### 分期与诉求的对应
 
@@ -280,12 +286,11 @@ export type ApiError = { status: number; code?: string; message: string };
 
 术语读法已于 2026-12-11 确认（控制台 = 产品面，另设 kind 预览），不再列为问题。其余：
 
-1. **第一期的范围**：只做 API 契约层（第 1 期），还是连入口拆分（第 2 期）一起？后者有视觉回归成本，但能立刻回答“门户能否独立”。
-2. **是否拆仓库 / 包 / 构建**：本阶段建议不拆；如果目标里包含“td 与 tb 分开发版、各自独立安装”，则第 2 期要改成“两份构建”，计划要重排。
-3. **门户的部署形态**：门户是同一份 bundle 的首页路由（推荐，成本最低），还是必须能单独部署成一个站点/进程？后者影响第 2 期。
-4. **kind 预览的写入语义**：预览默认只读、可写临时副本、还是可写真实项目？第一版按用户要求**先只读**（改动停在内存，不写项目）；以后是否允许保存、写到临时副本还是真实项目，仍待拍板。第 3 期其余部分不受影响。
-5. **后端替换的目标形态**：同机另一进程、远程 HTTP、还是离线单机？是否需要契约层带会话/鉴权？这决定第 5 期的边界。
-6. **身份归属**：未来 tb 控制台的身份由 TB（宿主）提供、还是产品面自己持有？本文沿用宿主负责。
+1. **是否拆仓库 / 包 / 构建**：本阶段建议不拆；如果目标里包含“td 与 tb 分开发版、各自独立安装”，则第 2 期要改成“两份构建”，计划要重排。
+2. **门户的部署形态**：门户是同一份 bundle 的首页路由（推荐，成本最低），还是必须能单独部署成一个站点/进程？后者影响第 2 期。
+3. **kind 预览的写入语义**：第一版是**对磁盘只读、内存内可编辑**；以后是否允许保存、写到临时副本还是真实项目，仍待拍板。第 3 期其余部分不受影响。
+4. **后端替换的目标形态**：同机另一进程、远程 HTTP、还是离线单机？是否需要契约层带会话/鉴权？这决定第 5 期的边界。
+5. **身份归属**：未来 tb 控制台的身份由 TB（宿主）提供、还是产品面自己持有？本文沿用宿主负责。
 
 ## 6. 与既有 embedding-platform / tingly-box-integration 的关系
 
