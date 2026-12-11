@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { IconFileImport, IconPlus, IconSearch } from '@tabler/icons-react';
 import { type ProjectCard, type ProjectKind, type TrashedProject } from '@dc/core';
 import { api } from '../../api';
-import { toast, useStore } from '../../store';
+import { toast } from '../../store';
 import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '../icons';
 import { chooseProjectArchive, importProjectFile, isProjectImportFile } from '../../projectArchive';
 import { Menu, MenuDivider, MenuItem } from '../Menu';
@@ -55,7 +55,15 @@ function arrowNav(e: React.KeyboardEvent<HTMLElement>) {
   best?.focus();
 }
 
-export function Launcher() {
+/** What the portal knows from the server's health: the launcher reads it from its surface, not the editor store. */
+export interface LauncherProps {
+  /** the host allows a folder outside the projects folder (the server's `links`) */
+  linksOn: boolean;
+  /** open the AI model settings dialog, which the shell mounts once for every surface */
+  onOpenAiSettings: () => void;
+}
+
+export function Launcher({ linksOn, onOpenAiSettings }: LauncherProps) {
   const { t } = useTranslation();
   const [list, setList] = useState<ProjectCard[] | null>(null);
   const [tab, setTab] = useState<ProjectKind | 'all'>('all');
@@ -69,7 +77,6 @@ export function Launcher() {
   const [creating, setCreating] = useState<ProjectKind | null>(null);
   const [createAt, setCreateAt] = useState<string | undefined>(undefined);
   const [opening, setOpening] = useState(false);
-  const linksOn = useStore((s) => s.health?.links !== false);
   const [importing, setImporting] = useState<{ picked?: Picked } | null>(null);
   const [dropping, setDropping] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -265,7 +272,7 @@ export function Launcher() {
         </div>
         <div className="tools">
           <LanguageMenu className="btn lbtn" />
-          <button className="btn lbtn" aria-label={t('aiSettings.title')} title={t('aiSettings.title')} onClick={() => useStore.setState({ aiSettingsOpen: true })}>
+          <button className="btn lbtn" aria-label={t('aiSettings.title')} title={t('aiSettings.title')} onClick={onOpenAiSettings}>
             <Sliders />
           </button>
           <Appearance className="btn lbtn" />
