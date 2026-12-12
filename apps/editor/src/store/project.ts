@@ -1,7 +1,7 @@
 import { projectKind, type ProjectKind, type Remark, type Turn } from '@dc/core';
 import { api, type ServerEvent } from '../api';
 import type { StoreApi } from 'zustand';
-import type { ProjectState } from './files';
+import type { CanvasState } from './canvas';
 import type { ReviewState } from './review';
 import type { SelectionState } from './selection';
 import type { UiState } from './ui';
@@ -9,9 +9,9 @@ import type { SlidesState } from '../components/slides/state';
 import type { MotionState } from '../components/motion/state';
 import type { AgentState } from './agent';
 import type { PaneId, PanelTab } from '../panes';
-import { deckOf, slideIds, type FileEntry } from './files';
+import { deckOf, slideIds, type ProjectState, type FileEntry } from './files';
 
-type OpeningState = { pane: PaneId | null; panelTab: PanelTab; chatOpen: boolean } & { moveDrag: import('./selection').MoveDrag | null; moveMenu: { x: number; y: number } | null; cropping: string | null } & ProjectState & AgentState & ReviewState & SelectionState & UiState & SlidesState & MotionState;
+type OpeningState = { pane: PaneId | null; panelTab: PanelTab; chatOpen: boolean } & CanvasState & ProjectState & AgentState & ReviewState & SelectionState & UiState & SlidesState & MotionState;
 
 /** Opening a project coordinates the slices in two phases: reset before I/O, install after. */
 export interface ProjectCtx {

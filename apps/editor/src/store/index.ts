@@ -6,7 +6,8 @@ import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentS
 import { openProjectIn, type ProjectCtx } from './project';
 import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
 import { handleEvent, type EventCtx } from './events';
-import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState, type MoveDrag } from './selection';
+import { canvasInitial, type CanvasState } from './canvas';
+import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState } from './selection';
 import { dismissFollowUpIn, forgetChangeIn, openChatAtIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchPanes, type RequestCtx } from './request';
 import { uiInitial, type UiState } from './ui';
 import { slidesInitial, type SlidesState } from '../components/slides/state';
@@ -21,36 +22,15 @@ export { parsed } from '../parseDoc';
 import { toast as showToast } from '../toasts';
 export { toast } from '../toasts';
 export { sameSel, selKey } from './selection';
-export type { MoveDrag, Sel, Selection, Tool } from './selection';
+export type { MoveDrag } from './canvas';
+export type { Sel, Selection, Tool } from './selection';
 
-export interface State extends ProjectState, AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState, SelectionState {
+export interface State extends ProjectState, AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState, CanvasState, SelectionState {
   /** the side pane open in the right column (inspector, data sources, code, comments), or none; see panes.ts */
   pane: PaneId | null;
   /** the conversation column on the left, open beside the kind's own list and the right pane */
   chatOpen: boolean;
   panelTab: PanelTab;
-  /** rendered instances per tid, per artboard (for "Repeating group · N items") */
-  counts: Record<string, Record<number, number>>;
-  /** layer-tree hover, mirrored as an outline inside the artboard */
-  layerHover: { file: string; tid: number } | null;
-  /** current page id ('' = the first page) */
-  page: string;
-  /** an artboard opened full window */
-  focused: string | null;
-  /** a note being retyped on the canvas */
-  editingNote: string | null;
-  /** an image item whose framing is being cropped on the canvas (the frame is the crop window) */
-  cropping: string | null;
-  menu: { x: number; y: number } | null;
-  /** an element dragged out of its artboard, drawn and landed by the canvas (`.design/element-move.md`) */
-  moveDrag: MoveDrag | null;
-  /** the "Move to artboard…" list, at a screen point */
-  moveMenu: { x: number; y: number } | null;
-  /** the form for what the selected element holds (a picture's source, a link's address, a card's parts), opened by a double-click or Enter; see expand.ts */
-  expand: { file: string; tid: number; x: number; y: number; near?: string } | null;
-  view: { x: number; y: number; zoom: number };
-  viewport: { w: number; h: number };
-  runtimeErrors: Record<string, string | null>;
   /** jQuery typed by hand in the Code tab (also filled from the run feed) */
   jqDraft: string;
 }
@@ -60,19 +40,7 @@ export const useStore = create<State>(() => ({
   pane: null,
   chatOpen: false,
   panelTab: 'props',
-  counts: {},
-  layerHover: null,
-  page: '',
-  focused: null,
-  editingNote: null,
-  cropping: null,
-  menu: null,
-  moveDrag: null,
-  moveMenu: null,
-  expand: null,
-  view: { x: 80, y: 120, zoom: 0.5 },
-  viewport: { w: 1000, h: 700 },
-  runtimeErrors: {},
+  ...canvasInitial(),
   jqDraft: '',
   ...agentInitial(),
   ...reviewInitial(),
