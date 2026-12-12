@@ -44,6 +44,9 @@ import type {
  *
  * The server reads DC_PROJECTS, DC_CONFIG and DC_BASE_PATH once, when it is imported, so they are
  * set before the dynamic import in `beforeAll`; the fake `claude` is named in the config file.
+ * Nothing here depends on the machine's own git identity, `~/.gitconfig` or a `claude` install: the
+ * suite gives git a commit identity and an empty global config, and points every AI route at its
+ * fake command, so it behaves the same on a developer's machine and a clean CI runner.
  */
 
 type Layout = typeof import('../src/layout');
@@ -98,6 +101,24 @@ let server: NodeServer;
 let layout: Layout;
 /** the fake `claude` the config names, so a test never reaches the machine's own command */
 let fakeCommand: string;
+
+/**
+ * The environment the suite gives the git commands it starts, so a clean CI runner (no `user.name`, no
+ * `user.email`, no `~/.gitconfig`) behaves like a developer's machine. Identity comes from the variables
+ * rather than any config file, and the global and system configs are switched off so a signing rule or a
+ * hook from the host cannot reach these commits.
+ */
+const GIT_ENV = {
+  GIT_AUTHOR_NAME: 'Contract Test',
+  GIT_AUTHOR_EMAIL: 'contract-test@example.invalid',
+  GIT_COMMITTER_NAME: 'Contract Test',
+  GIT_COMMITTER_EMAIL: 'contract-test@example.invalid',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_TERMINAL_PROMPT: '0',
+} as const;
+/** Variables an outer git context (a hook running the tests, an IDE) may set; they would point the commands at another repository. */
+const GIT_CONTEXT_VARS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'];
+const savedEnv: Record<string, string | undefined> = {};
 
 /** A request against the running server; `base` has no trailing slash. */
 function http(method: string, path: string, body?: unknown): Promise<Response> {
@@ -195,6 +216,16 @@ beforeAll(async () => {
   await mkdir(join(root, 'bin'), { recursive: true });
   await mkdir(projectsDir, { recursive: true });
 
+  // git: an identity of the suite's own and no host config, so `commitFolder` works on a runner with no
+  // `user.name`/`user.email` and cannot pick up a developer's signing rule, template or hook (see GIT_ENV)
+  const gitConfig = join(root, 'gitconfig');
+  await writeFile(gitConfig, '', 'utf8');
+  for (const k of [...Object.keys(GIT_ENV), 'GIT_CONFIG_GLOBAL', ...GIT_CONTEXT_VARS]) {
+    savedEnv[k] = process.env[k];
+    delete process.env[k];
+  }
+  Object.assign(process.env, GIT_ENV, { GIT_CONFIG_GLOBAL: gitConfig });
+
   process.env.DC_PROJECTS = projectsDir;
   process.env.DC_CONFIG = join(root, 'ai.json');
   process.env.DC_BASE_PATH = '';
@@ -237,6 +268,11 @@ afterAll(async () => {
   delete process.env.DC_BASE_PATH;
   delete process.env.DC_LOG_LEVEL;
   delete process.env.DC_API_TOKEN;
+  // give the git environment back as it was found
+  for (const [k, v] of Object.entries(savedEnv)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
 });
 
 describe('discovery', () => {
@@ -1059,7 +1095,9 @@ describe('AI configuration', () => {
     if (missing.ok) expect(missing.path).not.toBe(notThere);
     else expect(missing.path).toBeNull();
 
-    const tested = await json<ClaudeEndpointTest>(await http('POST', '/api/ai-config/test-claude', { claudeMode: 'local' }), 'test the local sign-in');
+    // the command is a field of this card, so the dialog's own state carries it; without it the route would
+    // look for `claude` on the PATH, which a clean CI runner does not have (the fake is the whole point)
+    const tested = await json<ClaudeEndpointTest>(await http('POST', '/api/ai-config/test-claude', { claudeMode: 'local', claudeCommand: fake }), 'test the local sign-in');
     expect(tested).toMatchObject({ ok: true, local: true });
     expect(typeof tested.ms).toBe('number');
 
