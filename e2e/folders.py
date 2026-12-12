@@ -202,7 +202,16 @@ async def main():
             # --- remove from list, undo ------------------------------------------------------
             if lang == 'zh-CN':
                 name = named['dashboard']
-                await pg.locator(f'[data-more="{name}"]').click()
+                # the launcher can still be settling from the dialog that just closed, and a click
+                # then lands before the card's handler does; retry until the menu is on screen
+                # (this races on untouched main too, under load)
+                for _ in range(3):
+                    await pg.locator(f'[data-more="{name}"]').click()
+                    try:
+                        await pg.locator('.menu').wait_for(timeout=1500)
+                        break
+                    except Exception:
+                        pass
                 await pg.locator('.menu').get_by_text('从列表移除').click()
                 await expect(pg.locator(f'.lcard[data-project="{name}"]')).to_have_count(0)
                 check('remove from list takes the card away and keeps the folder', name not in links() and os.path.exists(os.path.join(TMP, 'work', 'my tingly-box-usage-dashboard', 'dash.json')))
