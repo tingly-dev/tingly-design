@@ -120,6 +120,8 @@ answerPptxCapture(mount, () => committedSource);
 function Committed({ source }: { source: string }) {
   React.useLayoutEffect(() => {
     committedSource = source;
+    // the DOM holds this source now: an export may take it (the runtime's `ready` only says it runs)
+    post({ dc: 'rendered', file: current.file, source });
     if (!boardReady && window.parent !== window && !current.slide && timeSpec(docFor(source).props)) {
       // a moving artboard inside an embed: its host may seek it now
       boardReady = true;

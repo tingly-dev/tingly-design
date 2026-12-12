@@ -176,7 +176,9 @@ export default {
   export: {
     boardLabel: '导出 {{title}}',
     source: '源文件 (.dc.html)',
-    timeout: '导出超时',
+    frameTimeout: '画板的框架没有及时就绪',
+    drawTimeout: '画板没有及时画完',
+    timeout: '绘制图片超时',
     failed: '导出失败',
   },
   note: {

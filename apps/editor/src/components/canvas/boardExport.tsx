@@ -1,4 +1,4 @@
-import { boardFileStem, canvasBoardStems, canvasExportStem, exportStem } from '@dc/core';
+import { boardFileStem, boardPictureWaitMs, canvasBoardStems, canvasExportStem, exportStem } from '@dc/core';
 import { canvasOf, display, toast, useStore } from '../../store';
 import { t as tr } from '../../i18n';
 import { downloadUrl } from '../../local';
@@ -7,7 +7,7 @@ import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
 import { CopyPicture, FilePdf, FileText, Picture } from '../icons';
 import type { ExportItem } from '../exportTypes';
 import { post } from './frameBridge';
-import { ensureBoard, frameReady } from './boardFrames';
+import { boardDrawn, ensureBoard, frameReady } from './boardFrames';
 import { esc, exportTargets } from './boardRead';
 import { focusBoard } from './view';
 
@@ -20,6 +20,8 @@ import { focusBoard } from './view';
 
 const exports = new Map<string, (r: { dataUrl?: string; error?: string }) => void>();
 const snapshots = new Map<string, (r: { html?: string; size?: [number, number]; error?: string }) => void>();
+/** Frames that have answered a picture request: their html-to-image is loaded, so later pictures get the short wait. */
+const warmed = new Set<string>();
 
 /**
  * The file stem an artboard's exports use: the canvas's title, then the artboard's title (or its
@@ -44,14 +46,30 @@ export function settleSnapshot(id: string, r: { html?: string; size?: [number, n
   snapshots.delete(id);
 }
 
-export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
+/**
+ * Waits until a picture can be taken of this artboard: its frame runs, and the board itself is drawn
+ * in it. `ready` alone is not enough — a board added or changed while the page is open is not in the
+ * frame's DOM until its render commits, and a picture asked too early finds nothing to take. Each
+ * step has its own error, so a failure says whether the frame, the drawing or the picture stopped it.
+ */
+async function readyToExport(file: string): Promise<void> {
   ensureBoard(file);
-  await frameReady(file);
+  if (!(await frameReady(file))) throw new Error(tr('canvas.export.frameTimeout'));
+  const source = display(useStore.getState(), file);
+  if (source === undefined || !(await boardDrawn(file, source))) throw new Error(tr('canvas.export.drawTimeout'));
+}
+
+export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
+  await readyToExport(file);
   const id = Math.random().toString(36).slice(2);
+  // the picture's wait starts here, with the frame ready and the board drawn; the first picture also
+  // loads html-to-image in the frame, so it gets the longer cold wait
+  const budget = boardPictureWaitMs(!warmed.has(file));
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => (exports.delete(id), reject(new Error(tr('canvas.export.timeout')))), 20000);
+    const timer = setTimeout(() => (exports.delete(id), reject(new Error(tr('canvas.export.timeout')))), budget);
     exports.set(id, (r) => {
       clearTimeout(timer);
+      warmed.add(file);
       if (r.dataUrl) resolve(r.dataUrl);
       else reject(new Error(r.error ?? tr('canvas.export.failed')));
     });
@@ -61,8 +79,7 @@ export async function exportPng(file: string, scale = 2, tid?: number): Promise<
 
 /** An artboard as it is drawn now: a standalone page and its size. */
 export async function snapshotBoard(file: string): Promise<{ html: string; size: [number, number] }> {
-  ensureBoard(file);
-  await frameReady(file);
+  await readyToExport(file);
   const id = Math.random().toString(36).slice(2);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => (snapshots.delete(id), reject(new Error(tr('canvas.export.timeout')))), 20000);
@@ -192,6 +209,11 @@ export async function pickBoard(what: string): Promise<boolean> {
   focusBoard(file);
   ensureBoard(file);
   useStore.setState({ selection: { kind: 'board', file } });
-  await frameReady(file);
+  // the command line's export runs right after this, so wait for the board itself to be drawn, not just for the frame to run
+  try {
+    await readyToExport(file);
+  } catch {
+    return false;
+  }
   return true;
 }

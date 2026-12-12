@@ -24,7 +24,7 @@ import { t as tr, htmlLang } from '../../i18n';
 import { installedFaces, useInstalled } from '../ds/ds';
 import { applyFrameMessage } from '../frameMessage';
 import { boardImports, EDGES, MAX_SIDE, MIN_SIDE, snap, type Corner, type Edge } from './boardRead';
-import { isBoardLive, listenBoard, markReady, requestBoard, unmarkReady } from './boardFrames';
+import { isBoardLive, listenBoard, markDrawn, markReady, requestBoard, unmarkReady } from './boardFrames';
 
 import { exportBoard, settleExport, settleSnapshot } from './boardExport';
 
@@ -106,6 +106,10 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         case 'ready':
           markReady(file);
           setReady(true);
+          break;
+        case 'rendered':
+          // the frame committed this source: an export asked now finds the board in its DOM
+          markDrawn(file, m.source);
           break;
         case 'select': {
           // reviewing: a click leaves a remark and selects nothing

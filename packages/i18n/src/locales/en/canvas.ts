@@ -175,7 +175,9 @@ export default {
   export: {
     boardLabel: 'Export {{title}}',
     source: 'Source file (.dc.html)',
-    timeout: 'Export timed out',
+    frameTimeout: 'The artboard’s frame did not become ready in time',
+    drawTimeout: 'The artboard did not finish drawing in time',
+    timeout: 'Taking the picture timed out',
     failed: 'Export failed',
   },
   note: {
