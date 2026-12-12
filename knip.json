@@ -4,7 +4,6 @@
     ".research/**",
     "packages/core/test/fixtures/**",
     "projects/**",
-    "apps/editor/src/components/icons.tsx",
     "packages/ui/src/components/**"
   ],
   "ignoreExportsUsedInFile": true,

@@ -1,0 +1,49 @@
+{
+  "name": "@dc/editor-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Store-free editor primitives every surface shares: menus, dialogs, icons, toasts, appearance, storage, import and project-archive helpers.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./components/*": "./src/components/*.tsx",
+    "./hooks": "./src/hooks.ts",
+    "./i18n": "./src/i18n.ts",
+    "./theme": "./src/theme.ts",
+    "./local": "./src/local.ts",
+    "./headlessSink": "./src/headlessSink.ts",
+    "./toasts": "./src/toasts.ts",
+    "./links": "./src/links.ts",
+    "./projectName": "./src/projectName.ts",
+    "./importer": "./src/importer.ts",
+    "./newProject": "./src/newProject.ts",
+    "./projectArchive": "./src/projectArchive.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dc/core": "workspace:*",
+    "@dc/i18n": "workspace:*",
+    "@dc/import": "workspace:*",
+    "@dc/ui": "workspace:*",
+    "@mui/material": "^9.5.0",
+    "@tabler/icons-react": "3.49.0",
+    "fflate": "^0.8.3",
+    "i18next": "^26.4.4",
+    "react-i18next": "^17.0.16",
+    "zustand": "^5.0.15"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}

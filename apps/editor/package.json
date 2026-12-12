@@ -13,6 +13,7 @@
     "@ant-design/x-markdown": "2.9.0",
     "@dc/api-client": "workspace:*",
     "@dc/core": "workspace:*",
+    "@dc/editor-kit": "workspace:*",
     "@dc/export": "workspace:*",
     "@dc/i18n": "workspace:*",
     "@dc/import": "workspace:*",
