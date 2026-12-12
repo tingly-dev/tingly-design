@@ -60,6 +60,7 @@ packages/core       格式解析、DOM 副本、最小补丁回写、人工操�
 packages/export     在浏览器里导出、不装东西：DOM 画成图、帧编成 MP4 或 WebM 和 GIF、混音、内联网页字体、原生对象的 PowerPoint、由 Markdown 生成的 Word（.docx），以及各浏览器能写什么（.design/export.md）
 packages/i18n       界面文字的英文和中文（locales/<语言>/<区域>.ts）、语言匹配、服务端和导入器用的翻译函数（.design/i18n.md）
 packages/api-client 契约客户端（`createApi`），套在一个 `Transport` 之上：编辑器对服务端执行的每个操作，按资源分组；浏览器里的 fetch / EventSource 接缝与请求头留在 `apps/editor/src/api.ts`（契约本身在 `packages/core/src/apiContract.ts`，.design/suite-architecture.md §2.4）
+packages/editor-kit 各产品面共用的、不依赖 store 的编辑器原语：菜单、对话框、图标、toast、外观、浏览器存储、HTML/SVG 导入与项目压缩包辅助；契约客户端与结果对话框由调用方传入，因此它从不引用编辑器或它的 store
 packages/sandbox    画板运行时（模板 → React、选中、就地改字）、看板运行时（dash API + d3）和 jQuery 执行器，esbuild 打成 IIFE
 packages/ui         Tingly Box 自己的 MUI 主题，以及从它的 `@tingly/ui` 与 Projects transcript 按需复制的原语（`@dc/ui`）；用 `packages/ui/scripts/sync-tingly-box.mjs` 刷新（这些文件是 MPL-2.0，见 .design/design-ui.md）
 apps/server         Hono：文件读写与版本、SSE、journal、文件监听、委托 claude CLI（一个项目一份对话）、用本机的 Chrome 和 ffmpeg 精确渲染动效、一键 PDF、git 提交、项目 .zip 导入导出、图像生成、看板的数据连接器；`tingly-design` 命令（cli.ts、commands.ts）和同一份命令作为 MCP 工具（mcp.ts）
@@ -73,7 +74,7 @@ docs/               使用指南与工作原理：docs/en/ 英文，docs/zh/ 中
 e2e/                Playwright 端到端测试和给 AI 设置测试用的模拟 endpoint
 ```
 
-包之间的依赖只有一个方向：`core`、`export`、`i18n`、`ui` 不引用其他包；`api-client` 用 `core` 和 `export`；`import` 用 `core` 和 `i18n`；`sandbox` 用 `core` 和 `export`；服务端用 `core`、`export`、`i18n`；编辑器用这些再加 `import`、`ui` 和 `api-client`。`pnpm depcheck`（`.dependency-cruiser.cjs`）在 CI 里拦住源码里任何其他方向（测试不检查；`sandbox` 只以构建出的 IIFE 被使用，不被引用）。服务端里，`app.ts` 放核心路由并挂载 `routes/` 下每个区域一个文件，`chrome.ts` 是启动本机 Chrome（渲染、PDF、页面导出）的唯一地方。
+包之间的依赖只有一个方向：`core`、`export`、`i18n`、`ui` 不引用其他包；`api-client` 用 `core` 和 `export`；`editor-kit` 用 `core`、`i18n`、`import` 和 `ui`；`import` 用 `core` 和 `i18n`；`sandbox` 用 `core` 和 `export`；服务端用 `core`、`export`、`i18n`；编辑器用这些再加 `import`、`ui`、`api-client` 和 `editor-kit`。`pnpm depcheck`（`.dependency-cruiser.cjs`）在 CI 里拦住源码里任何其他方向（测试不检查；`sandbox` 只以构建出的 IIFE 被使用，不被引用）。服务端里，`app.ts` 放核心路由并挂载 `routes/` 下每个区域一个文件，`chrome.ts` 是启动本机 Chrome（渲染、PDF、页面导出）的唯一地方。
 
 ---
 

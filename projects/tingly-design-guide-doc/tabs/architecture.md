@@ -20,6 +20,7 @@ A file is parsed with source positions into a DOM copy. After an edit the copy i
 | `packages/export` | Browser-side export: pictures, MP4, WebM, GIF, audio, fonts, PowerPoint |
 | `packages/i18n` | Every UI string, in English and Chinese |
 | `packages/api-client` | The contract client over one transport: every operation the editor performs against a server, grouped by resource |
+| `packages/editor-kit` | Store-free primitives every editor surface shares: menus, dialogs, icons, toasts, appearance, import and project-archive helpers |
 | `packages/sandbox` | Artboard, dashboard and motion runtimes and the jQuery executor, run in sandboxed iframes |
 | `packages/import` | HTML and SVG into a canvas |
 | `apps/server` | Files and versions, SSE, journal, Claude Code delegation, rendering, PDF, git, zip, the `tingly-design` command and MCP |
