@@ -11,7 +11,7 @@ import type { AgentState } from './agent';
 import type { PaneId, PanelTab } from '../panes';
 import { deckOf, slideIds, type ProjectState, type FileEntry } from './files';
 
-type OpeningState = { pane: PaneId | null; panelTab: PanelTab; chatOpen: boolean } & CanvasState & ProjectState & AgentState & ReviewState & SelectionState & UiState & SlidesState & MotionState;
+type OpeningState = CanvasState & ProjectState & AgentState & ReviewState & SelectionState & UiState & SlidesState & MotionState;
 
 /** Opening a project coordinates the slices in two phases: reset before I/O, install after. */
 export interface ProjectCtx {

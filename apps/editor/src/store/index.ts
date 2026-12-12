@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { initialChatOpen, initialPane, initialPanelTab, type PaneId, type PanelTab } from '../panes';
+import { initialChatOpen, initialPane, initialPanelTab } from '../panes';
 import { turnOfDelegate } from '../turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './review';
 import { agentInitial, agentReset, delegateEventPatch, endTurnPatch, type AgentState, type DelegateState } from './agent';
@@ -8,8 +8,8 @@ import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from '.
 import { handleEvent, type EventCtx } from './events';
 import { canvasInitial, type CanvasState } from './canvas';
 import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState } from './selection';
-import { dismissFollowUpIn, forgetChangeIn, openChatAtIn, openPaneIn, recordChangeIn, setBarCollapsedIn, toggleChatIn, togglePaneIn, watchPanes, type RequestCtx } from './request';
-import { uiInitial, type UiState } from './ui';
+import { dismissFollowUpIn, forgetChangeIn, recordChangeIn, setBarCollapsedIn, type RequestCtx } from './request';
+import { paneActions, watchPanes, uiInitial, type UiState } from './ui';
 import { slidesInitial, type SlidesState } from '../components/slides/state';
 import { motionInitial, type MotionState } from '../components/motion/state';
 import type { CanvasJson, DeckJson, ConfigChange, Turn } from '@dc/core';
@@ -26,20 +26,12 @@ export type { MoveDrag } from './canvas';
 export type { Sel, Selection, Tool } from './selection';
 
 export interface State extends ProjectState, AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState, CanvasState, SelectionState {
-  /** the side pane open in the right column (inspector, data sources, code, comments), or none; see panes.ts */
-  pane: PaneId | null;
-  /** the conversation column on the left, open beside the kind's own list and the right pane */
-  chatOpen: boolean;
-  panelTab: PanelTab;
   /** jQuery typed by hand in the Code tab (also filled from the run feed) */
   jqDraft: string;
 }
 
 export const useStore = create<State>(() => ({
   ...projectInitial(),
-  pane: null,
-  chatOpen: false,
-  panelTab: 'props',
   ...canvasInitial(),
   jqDraft: '',
   ...agentInitial(),
@@ -126,7 +118,6 @@ const requestCtx: RequestCtx = {
   get: () => get(),
   set: (patch) => set(patch as Partial<State>),
   update: (fn) => set((s) => fn(s) as Partial<State>),
-  subscribe: (fn) => useStore.subscribe((s, prev) => fn(s, prev)),
   endTurn: (turn) => endTurn(turn),
 };
 
@@ -139,28 +130,8 @@ function creditedRun(list: DelegateState[]): number {
   return -1;
 }
 
-// remember which pane is open, per kind and browser; the conversation is one setting for every kind
-watchPanes(requestCtx);
-
-/** Open or close the conversation column on the left; a window too narrow to hold it stays closed. */
-export function toggleChat(): void {
-  toggleChatIn(requestCtx);
-}
-
-/** Open the conversation column at one turn (a record in the bottom feed, a history row): detail is read there. */
-export function openChatAt(turn: string): void {
-  openChatAtIn(turn, requestCtx);
-}
-
-/** Show a pane (a request, a link from a file chip or a comment): never closes it. */
-export function openPane(id: PaneId): void {
-  openPaneIn(id, requestCtx);
-}
-
-/** Open a pane, or close it when it is the one open. */
-export function togglePane(id: PaneId): void {
-  togglePaneIn(id, requestCtx);
-}
+export const { toggleChat, openChatAt, openPane, togglePane } = paneActions(set);
+watchPanes(useStore.subscribe);
 
 const selectionCtx: SelectionCtx = {
   get: () => get(),

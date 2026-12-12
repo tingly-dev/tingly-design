@@ -1,6 +1,5 @@
 import { changeScope, followUpFor, isStream, mergeChange, type ConfigChange, type ProjectKind, type Turn } from '@dc/core';
 import { api } from '../api';
-import { chatFits, KIND_PANE_IDS, rememberChat, rememberPane, type PaneId } from '../panes';
 import { writePref } from '../local';
 /**
  * The request bar and conversation, and the shell around them: settings changed by hand and the
@@ -17,8 +16,6 @@ export interface RequestState {
   project: string | null;
   delegates: RequestDelegate[];
   kind: ProjectKind | null;
-  pane: PaneId | null;
-  chatOpen: boolean;
 }
 
 /** A run as undo touches it: what it changed, before and after. */
@@ -33,7 +30,6 @@ export interface RequestCtx {
   get(): RequestState;
   set(patch: Record<string, unknown>): void;
   update(fn: (s: RequestState) => Record<string, unknown>): void;
-  subscribe(fn: (s: RequestState, prev: RequestState) => void): void;
   endTurn(turn: Turn): void;
 }
 
@@ -69,45 +65,4 @@ export function dismissFollowUpIn(ctx: RequestCtx): void {
 export function setBarCollapsedIn(on: boolean, ctx: RequestCtx): void {
   writePref('dc.barCollapsed', on ? '1' : '0');
   ctx.set({ barCollapsed: on, historyOpen: false });
-}
-
-// remember which pane is open, per kind and browser; the conversation is one setting for every kind
-export function watchPanes(ctx: RequestCtx): void {
-  ctx.subscribe((st, prev) => {
-    if (st.kind && st.kind === prev.kind && st.pane !== prev.pane) rememberPane(st.kind, st.pane);
-    if (st.chatOpen !== prev.chatOpen) rememberChat(st.chatOpen);
-  });
-}
-
-/** Open or close the conversation column on the left; a window too narrow to hold it stays closed. */
-export function toggleChatIn(ctx: RequestCtx): void {
-  ctx.update((s) => {
-    if (!s.kind) return {};
-    if (s.chatOpen) return { chatOpen: false };
-    // opening reads the record and may bring a new result; it is on screen from now on
-    return chatFits(s.kind, s.pane) ? { chatOpen: true, chatNote: null } : {};
-  });
-}
-
-/**
- * Open the conversation column on a turn, the bottom feed's way of handing detail over:
- * the column opens (when the window holds it), the record scrolls to that turn, and the
- * request history above the bar closes because the bar is now in the column.
- */
-export function openChatAtIn(turn: string, ctx: RequestCtx): void {
-  ctx.update((s) => {
-    if (!s.kind || !chatFits(s.kind, s.pane)) return {};
-    return { chatOpen: true, chatNote: null, chatFocus: turn, historyOpen: false };
-  });
-}
-
-/** Show a pane (a request, a link from a file chip or a comment): never closes it. */
-export function openPaneIn(id: PaneId, ctx: RequestCtx): void {
-  ctx.update((s) => (s.kind && KIND_PANE_IDS[s.kind].includes(id) ? { pane: id } : {}));
-}
-
-/** Open a pane, or close it when it is the one open. */
-export function togglePaneIn(id: PaneId, ctx: RequestCtx): void {
-  // leaving a review brings the inspector back: it is the mode that was put on top of it
-  ctx.update((s) => (s.kind && KIND_PANE_IDS[s.kind].includes(id) ? { pane: s.pane === id ? (id === 'review' ? 'inspector' : null) : id } : {}));
 }
