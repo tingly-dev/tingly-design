@@ -22,6 +22,53 @@ function exportError(err: unknown): string {
   return typeof err === 'string' && err ? err : 'the picture could not be made';
 }
 
+/** How long the timer behind a picture's animation frame waits, when the frame itself does not run. */
+const FRAME_FALLBACK_MS = 100;
+
+/**
+ * html-to-image waits for an animation frame after it has decoded the picture it drew. A frame that
+ * is off screen — an artboard panned out of view, or one just mounted and not painted yet — may not
+ * get one for a long time, and the export would sit there until its timeout. The picture only needs
+ * the decode, not the visual frame, so give each wait a timer as well: on a visible frame the real
+ * animation frame still comes first, and on one that is not painted the timer takes over.
+ */
+async function withFrameFallback<T>(run: () => Promise<T>): Promise<T> {
+  const raf = window.requestAnimationFrame;
+  const caf = window.cancelAnimationFrame;
+  const pending = new Map<number, { timer: ReturnType<typeof setTimeout>; done: boolean }>();
+  window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    const entry = { timer: 0 as unknown as ReturnType<typeof setTimeout>, done: false };
+    const fire = (time: number) => {
+      if (entry.done) return;
+      entry.done = true;
+      clearTimeout(entry.timer);
+      pending.delete(id);
+      cb(time);
+    };
+    const id = raf.call(window, fire);
+    entry.timer = setTimeout(() => fire(performance.now()), FRAME_FALLBACK_MS);
+    pending.set(id, entry);
+    return id;
+  }) as typeof window.requestAnimationFrame;
+  window.cancelAnimationFrame = ((id: number) => {
+    const entry = pending.get(id);
+    if (entry) {
+      entry.done = true;
+      clearTimeout(entry.timer);
+      pending.delete(id);
+    }
+    caf.call(window, id);
+  }) as typeof window.cancelAnimationFrame;
+  try {
+    return await run();
+  } finally {
+    for (const entry of pending.values()) clearTimeout(entry.timer);
+    pending.clear();
+    window.requestAnimationFrame = raf;
+    window.cancelAnimationFrame = caf;
+  }
+}
+
 export async function exportPng(ctx: ExportCtx, id: string, scale: number, tid?: number): Promise<void> {
   const prevSel = ctx.selected;
   try {
@@ -32,7 +79,7 @@ export async function exportPng(ctx: ExportCtx, id: string, scale: number, tid?:
     const { toPng } = await import('html-to-image');
     ctx.setSelected(null);
     ctx.overlay.innerHTML = '';
-    const dataUrl = await toPng(node, { pixelRatio: scale, skipFonts: true, cacheBust: false });
+    const dataUrl = await withFrameFallback(() => toPng(node, { pixelRatio: scale, skipFonts: true, cacheBust: false }));
     post({ dc: 'exported', id, dataUrl });
   } catch (err) {
     post({ dc: 'exported', id, error: exportError(err) });

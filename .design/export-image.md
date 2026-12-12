@@ -46,11 +46,22 @@
 
 画布的画板框架例外地留了一个口子：`connect-src` 只开服务端的 `/api/`（文件带 CORS 头），因为 html-to-image 要读每张 `<img>` 的字节来内联，`uploads/` 里的 PNG、SVG 都走这条路；外网图片仍然取不到。取不到时错误里写出是哪张图（html-to-image 自己只抛一个没有 message 的 load Event，会显示成 `[object Event]`）。
 
-## 4. 画不到的
+## 4. 画板导出的等待与失败
+
+画板的图片是向画板自己的 iframe 要的，而一个帧要走过三步：运行时起来（`ready`）、把画板的源画进 DOM（`rendered`）、把图片画出来（`exported`）。只等第一步是不够的：页面打开期间新建或刚改过的画板还没提交渲染，`export` 到达时帧里没有可画的内容；而跨源 iframe 不在视口内时，浏览器可能很久不给动画帧，html-to-image 解码后等的正是这一帧。
+
+现在的做法（等待与预算的唯一来源是 core 的 `boardExport.ts`，每个帧说了什么由编辑器的 `boardFrames.ts` 记着）：
+
+- 先等帧就绪（20 s，失败提示 `canvas.export.frameTimeout`），再等该帧画出当前源（20 s，`canvas.export.drawTimeout`）；两步都过了才开始给“画图片”计时。计时起点因此是“帧就绪且画板已画好”，不是点击的时刻。
+- 画图片本身的等待：一个帧的第一次是 60 s（这一次还要加载 html-to-image），之后是 20 s（`canvas.export.timeout`）。
+- 导出期间给 `requestAnimationFrame` 加一个 100 ms 的定时器兜底（`packages/sandbox/src/runtime/export.ts`）：可见帧仍然先用真正的动画帧，视口外或还没绘制的帧则由定时器接手。这样画布平移走的画板也能导出，不需要先把它滚进视野，也不需要“先点一下让它可见”。
+- 三条失败提示分别写明停在哪一步：帧未就绪、画板未画完、画图片超时。静态画板的两步立即通过，画图片仍是几十毫秒。
+
+## 5. 画不到的
 
 foreignObject 画不到：`<x-embed>`（单独的框架）、`<video>` 层、WebGL 和 WebGPU 的 canvas、个别 CSS（backdrop-filter、少数混合模式）；设计系统的组件预览在各自的沙箱框架里，图片里是空白。没有像视频那样自动改走服务端，因为一张图的代价小、空白也一眼看得出来。
 
-## 5. 还开着的
+## 6. 还开着的
 
 - 画布整页（所有画板）一张图，幻灯片"每一页"打成 zip。
 - 让 embed、video 和组件预览进图（要么服务端的 Chrome 截图，要么让沙箱框架自己回一张图）。

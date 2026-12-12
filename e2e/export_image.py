@@ -1,7 +1,7 @@
 """End-to-end checks for saving a project as a PNG image, in every kind: canvas (artboard menu),
 slides (this slide, every slide), docs (this tab), dashboard, design system, motion (frame at the playhead).
 Run with `pnpm dev` up: python3 e2e/export_image.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
-import os, glob, struct, asyncio, json, shutil
+import os, glob, struct, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
 from common import checker
 
@@ -118,6 +118,31 @@ async def main():
         await pg.get_by_role('menuitem', name='PNG', exact=True).click()
         await expect(pg.get_by_text('missing.png').first).to_be_visible(timeout=10000)
         check('canvas: a missing picture is named in the error', True)
+
+        # a board added while the page is open, panned out of view, exported at once: the export must wait for
+        # the new frame to draw it, and the picture must not wait for a frame the browser never paints (#775)
+        await pg.locator('[data-board="Main.dc.html"] .strip .t').click(force=True)
+        await pg.keyboard.press('Shift+2')
+        await pg.wait_for_timeout(800)
+        await pg.keyboard.press('Control+k')
+        await pg.locator('.search-input').fill('new artboard')
+        await pg.locator('.srow[data-cmd="new.artboard"]').click()
+        new = pg.locator('[data-board="Board.dc.html"]')
+        await expect(new).to_be_attached(timeout=10000)
+        box = await new.bounding_box()
+        onscreen = box and box['x'] < 1440 and box['y'] < 1000 and box['x'] + box['width'] > 0 and box['y'] + box['height'] > 0
+        check('new artboard: the board is outside the view it was added from', box and not onscreen, box)
+        for item, size, name in (('PNG image', (1200, 760), 'img-canvas-new.png'), ('PNG image @2x', (2400, 1520), 'img-canvas-new-2x.png')):
+            t0 = time.time()
+            async with pg.expect_download(timeout=30000) as dl:
+                await pg.locator('button[aria-label="Import / Export"]').first.click()
+                await pg.get_by_role('menuitem', name=item, exact=True).click()
+            d = await dl.value
+            took = time.time() - t0
+            path = OUT + name
+            await d.save_as(path)
+            actual = png_size(path)
+            check(f'new artboard: {item} downloads at once and at its size ({took:.1f}s)', actual == size and took < 10, (actual, size, took))
         # leave the board before deleting it: the open page and the server's watcher write to it, and a late write
         # puts a folder back that the next suites (embed's copy of the samples) would list
         await pg.goto('about:blank')

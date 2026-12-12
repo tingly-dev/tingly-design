@@ -120,6 +120,8 @@ export interface MotionStageInfo {
 
 export type FromRuntime =
   | { dc: 'ready' }
+  /** the frame committed a render: its DOM holds `source` now, so a picture can be taken of it */
+  | { dc: 'rendered'; file: string; source: string }
   | { dc: 'select'; tid: number | null; shift: boolean; meta: boolean; x: number; y: number }
   /** a marquee released on empty stage space: the elements it touched (tids in this file) */
   | { dc: 'marquee'; tids: number[]; shift: boolean; meta: boolean }

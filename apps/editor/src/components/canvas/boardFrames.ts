@@ -1,12 +1,14 @@
 /**
  * The canvas artboard iframes: which are mounted, which wait to be, the listeners that wake when one
- * mounts, and which runtimes have said they are ready. `Board.tsx` owns the frame elements and every
- * message; this module only holds the sets and the mount queue, so their order and timing stay the
- * same wherever they are read.
+ * mounts, and what each frame's runtime has told the editor (it is ready, and the source it has
+ * drawn). `Board.tsx` owns the frame elements and every message; this module only holds the sets and
+ * the mount queue, so their order and timing stay the same wherever they are read.
  */
 
-/** Frames whose runtime has said it is ready, so a picture asked of them gets an answer. */
-const readyFrames = new Set<string>();
+import { BOARD_DRAW_WAIT_MS, BOARD_FRAME_WAIT_MS, BoardFrameStates } from '@dc/core';
+
+/** What each frame has said: its runtime is ready, and the source it has drawn. */
+const states = new BoardFrameStates();
 
 // An artboard's iframe is created a few at a time instead of all in one commit: a large canvas
 // (hundreds of artboards) otherwise blocks the main thread for about a second while React mounts
@@ -66,15 +68,34 @@ export function listenBoard(file: string, fn: () => void): () => void {
 
 /** The frame's runtime said it is ready: a message to it is heard from here on. */
 export function markReady(file: string): void {
-  readyFrames.add(file);
+  states.markReady(file);
 }
 
-/** The frame is gone: a message to it is not heard until it says it is ready again. */
+/** The frame committed a render: its DOM holds `source`, so a picture can be taken of it. */
+export function markDrawn(file: string, source: string): void {
+  states.markDrawn(file, source);
+}
+
+/** The frame is gone: a message to it is not heard until it says it is ready again, and what it drew is gone too. */
 export function unmarkReady(file: string): void {
-  readyFrames.delete(file);
+  states.forget(file);
 }
 
-/** Waits until the artboard's frame has said it is ready (`pickBoard` does the same), so a message to it is heard. */
-export async function frameReady(file: string): Promise<void> {
-  for (const until = Date.now() + 20_000; !readyFrames.has(file) && Date.now() < until; ) await new Promise((ok) => setTimeout(ok, 50));
+/** Waits until `pred` holds, polling; false when the wait ran out. */
+async function waitFor(pred: () => boolean, ms: number): Promise<boolean> {
+  for (const until = Date.now() + ms; !pred() && Date.now() < until; ) await new Promise((ok) => setTimeout(ok, 50));
+  return pred();
+}
+
+/** Waits until the artboard's frame has said it is ready, so a message to it is heard; false when it never did. */
+export function frameReady(file: string): Promise<boolean> {
+  return waitFor(() => states.isReady(file), BOARD_FRAME_WAIT_MS);
+}
+
+/**
+ * Waits until the frame has drawn `source`: `ready` only says the runtime runs, and a board just added
+ * or just changed may not be in the frame's DOM yet. An export must not be asked of a blank frame.
+ */
+export function boardDrawn(file: string, source: string): Promise<boolean> {
+  return waitFor(() => states.isDrawn(file, source), BOARD_DRAW_WAIT_MS);
 }
