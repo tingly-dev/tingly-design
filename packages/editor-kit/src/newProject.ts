@@ -28,7 +28,7 @@ export async function checkDataFile(file: File): Promise<{ rows: number } | { er
 }
 
 /** Apply the options to a project that exists. Each step reports its own failure and the rest still run. */
-export async function applyNewOptions(api: ApiClient, project: string, opts: NewOptions): Promise<string[]> {
+export async function applyNewOptions(api: Pick<ApiClient, 'installDs' | 'upload' | 'put'>, project: string, opts: NewOptions): Promise<string[]> {
   const failed: string[] = [];
   if (opts.designSystem) {
     try {

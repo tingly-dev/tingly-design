@@ -16,6 +16,7 @@ export default {
     undo: 'Undo',
   },
   open: {
+    excluded: 'This workspace cannot open {{kind}} projects.',
     loading: 'Opening {{name}}…',
     failed: 'This project couldn\'t be opened: {{error}}',
     home: 'All projects',

@@ -10,10 +10,12 @@ import { initTheme } from './theme';
 import { MuiProvider } from './ui/MuiProvider';
 import { applySideWidths } from './sideWidth';
 import { applyBandHeights } from './bandHeight';
+import { route } from './surface';
 import { hostAdapter } from './host';
 import './headless';
 import './styles.css';
 
+if (route.definition.brand) document.title = route.definition.brand;
 initLanguage();
 initTheme();
 applySideWidths();

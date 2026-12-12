@@ -1,6 +1,6 @@
 # 门户包：`packages/portal` 的抽取方案
 
-状态：**第一刀已实施**（`Launcher` / `ProjectCards` / `TrashDialog` / `kinds` / `recent` 已进 `@dc/portal`，编辑器以 slots 注入）；第二刀以后仍为方案。相关背景见 [suite-architecture.md](./suite-architecture.md)（产品面与 kind 的分层）和 [launcher.md](./launcher.md)（今天的启动页）。
+状态：**第一刀和注入边界已实施**（`Launcher` / `ProjectCards` / `TrashDialog` / `kinds` / `recent` 已进 `@dc/portal`，编辑器以 slots 注入）；第二刀以后仍为方案。相关背景见 [suite-architecture.md](./suite-architecture.md)（产品面与 kind 的分层）和 [launcher.md](./launcher.md)（今天的启动页）。
 
 ## 1. 目标与约束
 
@@ -42,34 +42,15 @@ packages/portal/
 
 依赖只允许 `@dc/editor-kit`、`@dc/core`、`@dc/i18n`；`api` 以参数传入。`tsconfig` 与 `package.json` 照 `@dc/editor-kit` 的先例。
 
-### 门户的注入面
+### 门户的注入面（已实施）
 
-```ts
-export interface PortalDeps {
-  /** 本窗口的契约客户端；portal 不自己构造 Transport */
-  api: ApiClient;
-  /** 服务端健康里门户要用的三项，与今天 LauncherProps 相同 */
-  linksOn: boolean;
-  projectsPath: string;
-  projectsInRepo: boolean;
-  /** 打开 AI 模型设置；外壳由编辑器持有 */
-  onOpenAiSettings: () => void;
-  /** 打开一个项目（今天 recent.ts 里的 host.goTo） */
-  openProject: (name: string) => void;
-  /** 项目卡片与模板卡片的缩略图；kind 渲染留在编辑器 */
-  renderPreview: (project: ProjectCard, width: number) => ReactNode;
-  /** 编辑器的新建对话框与 HTML/SVG 导入对话框 */
-  NewProjectDialog: ComponentType<NewProjectDialogProps>;
-  ImportMaterialDialog: ComponentType<ImportMaterialDialogProps>;
-  /** projectArchive 报告 PowerPoint 结果时用的对话框 */
-  showPptxResult: ShowPptxResult;
-}
-```
+`packages/portal/src/deps.tsx` 的 `PortalDeps` 是门户完成工作所需的最小接口，不是编辑器的服务容器：
 
-- `Launcher` 在内部用 `createImporter(api)` / `createProjectArchive(api, showPptxResult)` 得到导入与项目包操作；这两个已经是 editor-kit 的 factory（见 `packages/editor-kit/src/{importer,projectArchive}.ts`）。
-- `ProjectCards`、`TrashDialog` 接收 `renderPreview`，不 import 编辑器的 `Preview`。
-- `NewProjectDialog` 与 `ImportMaterialDialog` 的 props 由 portal 定义最小接口（打开/关闭、初始 kind、位置、导入结果），编辑器实现它们。
-- `recent.ts` 保留 `dc:recent-projects` key 与读写；`open(name)` 改为调用 deps 的 `openProject`。
+- `api` 只声明项目发现、文件夹、分组、链接、回收站操作，以及 `createProjectArchive` 用于项目包和表格导入的客户端子集。调用方可传同一个客户端；这是编译期边界，不是权限隔离。`PortalProvider` 自己构造 `archive`，并把记住最近项目和 `openProject` 合成 `open`。
+- `linksOn`、`projectsPath`、`projectsInRepo` 是新建与打开所需的事实，不传完整 health。`onOpenAiSettings` 仅打开设置，不传设置状态。
+- `renderPreview`、`NewProjectDialog`、`OpenFolderDialog`、`ImportMaterialDialog` 和 `showPptxResult` 是缩略图、对话框和导入结果的插槽；门户定义最小参数，编辑器实现 kind 细节。
+
+**增长规则**：先指出具体门户动作，能在门户内用已有依赖合成就不新增。跨界只加最窄的事实、回调或插槽，补上消费点和相应 launcher 测试；不得透传 store、选择、撤销、会话、kind loader 或通用命令分发器。品牌、身份、外层导航、宿主能力探测属于产品面的 Frame，不能借 `PortalDeps` 下沉。改接口同步本节并验证门户入口仍不加载编辑器。
 
 ### 编辑器侧接线
 
@@ -83,8 +64,7 @@ export interface PortalDeps {
 
 1. **NewDialog 的 kind 字段**：把 `newKinds` 做成 `Record<ProjectKind, KindNewFields>` 注入，或把 `NewDialog` 移入 portal 并注入 `SizePicker` / `DesignSystemPicker` / `TemplatePicker`；`motionSizes`（纯数据 + `local`）可进 editor-kit。
 2. **Preview 的 kind 渲染**：若 portal 还要承担模板/卡片预览，评估 `Specimen` / `previewDoc` / `MotionFrame` 是进 editor-kit 还是继续作为 slot；图片与 iframe 预览需要 `base`，保持注入更安全。
-3. **入口组合**：`App.tsx` 只做 `Portal` / `Console` 的组合，门户成为可单独挂载的 surface（`?` 首页）；仍然同一份构建。
-4. **可选**：门户自己的 `serverHealth`（`useServerHealth`）是否也进 portal；第一刀先由 `App.tsx` 持有健康探测并传三项，保持行为不变。
+3. **可选**：门户自己的 `serverHealth`（`useServerHealth`）是否也进 portal；第一刀先由 `App.tsx` 持有健康探测并传三项，保持行为不变。
 
 ## 5. 验证
 
