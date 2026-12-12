@@ -29,12 +29,12 @@ import {
 } from '@tabler/icons-react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { DOC_FULL_COLUMN, DOC_WIDTHS, docColumnOf, docDecorCss, docLookCss, docLookVars, docsViewContext, captionsAsFigures, lookFontCss, outlineOf, tabFile, tabOrder, wordCount, type DocJson, type DocWidth } from '@dc/core';
+import { DOC_FULL_COLUMN, DOC_WIDTHS, docColumnOf, docDecorCss, docLookCss, docLookVars, docsViewContext, captionsAsFigures, lookFontCss, outlineOf, pageStems, tabFile, tabOrder, wordCount, type DocJson, type DocWidth } from '@dc/core';
 import { api, type DeletedTabGroup } from '../../api';
 import { display, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
 import { addTab, deleteTab, duplicateTab, docsImport, editDoc, moveTab, openTab, renameTab, restoreDeletedTab, useComments, useCurrentTab, useDocIndex, useDocs } from './docs';
-import { htmlToPng } from '../../imageExport';
+import { htmlToPng, fileStem } from '../../imageExport';
 import { Versions } from './Versions';
 import { AskClaude } from '../AskClaude';
 import { DocEditor, docEditor, pickImage } from './DocEditor';
@@ -269,7 +269,10 @@ function Toolbar() {
 
 /** What the menu offers for a doc: the PDF first, then the text formats, then the picture. */
 function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null): ExportItem[] {
-  const name = d.title.replace(/[\\/:*?"<>|]+/g, '-');
+  const name = fileStem(d.title, 'doc');
+  // a tab's exports name the tab too: one doc saved tab by tab writes distinct files, not the same one again
+  const tabStems = pageStems(d.tabs.map((x) => ({ id: x.id, name: x.title })), 'tab');
+  const tabName = tab ? `${name}-${tabStems.get(tab) ?? tab}` : name;
   // the same measure the page draws: a text column, or (full) a page of its own for the picture
   const column = docColumnOf(d.settings.width, currentDocLook().look.column);
   return [
@@ -301,7 +304,7 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
       hint: tNow('common.transfer.hint.docMdTab'),
       icon: <FileText />,
       disabled: !tab,
-      run: () => saveDocMarkdown(name, tab!),
+      run: () => saveDocMarkdown(tabName, tab!),
     },
     {
       id: 'wechat',
@@ -316,7 +319,7 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
       hint: tNow('common.transfer.hint.docWechatTab'),
       icon: <Wechat />,
       disabled: !tab,
-      run: () => exportWechat(`${name}-wechat`, tab!, d.tabs.find((x) => x.id === tab)?.title),
+      run: () => exportWechat(`${tabName}-wechat`, tab!, d.tabs.find((x) => x.id === tab)?.title),
     },
     {
       id: 'copy-md',
@@ -324,10 +327,10 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
       hint: tNow('common.transfer.hint.docCopyMd'),
       icon: <CopyPicture />,
       disabled: !tab,
-      run: () => copyDocMarkdown(name, tab!),
+      run: () => copyDocMarkdown(tabName, tab!),
     },
     { id: 'html', label: tNow('common.transfer.label.html'), hint: tNow('common.transfer.hint.docPage'), icon: <FileText />, run: () => download(`${name}.html`, docHtml(d), 'text/html') },
-    ...imageExportItems({ hint: tNow('common.transfer.hint.docTab'), name: `${name}.png`, disabled: !tab, rule: true, make: () => htmlToPng(docHtml(d, tab!), { width: (column ?? DOC_FULL_COLUMN) + 48 }) }),
+    ...imageExportItems({ hint: tNow('common.transfer.hint.docTab'), name: `${tabName}.png`, disabled: !tab, rule: true, make: () => htmlToPng(docHtml(d, tab!), { width: (column ?? DOC_FULL_COLUMN) + 48 }) }),
   ];
 }
 

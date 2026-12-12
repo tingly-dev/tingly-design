@@ -3,14 +3,16 @@
  * the editor's own page hands over a node (`nodeToPng`), one that has its page as HTML
  * hands over the markup (`htmlToPng`), and one that runs in a sandboxed frame asks the
  * frame (each runtime answers with a data URL or a blob). Saving and failing look the
- * same everywhere: one toast, a file named after the project.
+ * same everywhere: one toast, a file named after the work and the page it shows.
  */
 import { canvasPng, fontCss, rasterize } from '@dc/export';
+import { safeFileStem } from '@dc/core';
 import { download } from './local';
 import { t } from './i18n';
 import { toast } from './store';
 
-export const fileStem = (title: string, fallback: string) => (title || fallback).replace(/[\\/:*?"<>|]+/g, '-').trim() || fallback;
+/** A work's or page's name as a file stem: unsafe characters removed, Chinese kept (core's `safeFileStem`, the one naming rule every export follows). */
+export const fileStem = (title: string, fallback: string) => safeFileStem(title, fallback);
 
 /** The web fonts a document names: its stylesheet links (fetched, cut to `text` and inlined by `fontCss`) plus the faces its inline styles declare. */
 async function fontEmbedCss(doc: Document, text: string): Promise<string> {

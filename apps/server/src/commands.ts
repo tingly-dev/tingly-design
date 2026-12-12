@@ -7,8 +7,8 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, resolve } from 'node:path';
-import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, WIZARD_KINDS, type WizardGiven, type AgentStep, outlineProject, settingsProject, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
+import { basename, resolve, sep } from 'node:path';
+import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, WIZARD_KINDS, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -702,13 +702,37 @@ async function runPage(ctx: Ctx, p: Project, jobs: PageJob[], dir: string, onOpe
   await mkdir(dir, { recursive: true });
   const files: string[] = [];
   const failed: { what: string; error: string }[] = [];
+  // Names written by this run, so two items that would save the same file keep both (compared without case:
+  // Windows and macOS would let one replace the other). A name already on disk is this project's own when it
+  // is inside the project (`renders/`) or already carries this project's prefix; outside the project it is
+  // only overwritten when the bytes are the same, so two projects exporting to one `--out` never erase each other.
   const taken = new Set<string>();
+  const inProject = dir === p.dir || dir.startsWith(p.dir + sep);
+  const prefix = safeFileStem(p.name, 'project');
+  const withSuffix = (name: string, suffix: string) => name.replace(/(\.[^.]+)?$/, (ext) => `-${suffix}${ext}`);
+  const sameBytes = async (at: string, data: Buffer) => {
+    const old = await readFile(at).catch(() => undefined);
+    return !!old && old.length === data.length && old.equals(data);
+  };
   for (const r of results) {
     for (const f of r.files) {
-      // the menu names a doc's picture after the doc; with one per tab, the tab tells them apart
+      // the editor names the file after the work and the page or board (`.design/export-image.md` §2);
+      // the command line only keeps a second file of the same run, or another project's file, from replacing it
       let name = basename(f.name);
-      if (taken.has(name) && r.pick) name = name.replace(/(\.[^.]+)?$/, (ext) => `-${r.pick!.replace(/[\\/:*?"<>|]+/g, '-')}${ext}`);
-      taken.add(name);
+      const free = async (candidate: string) => {
+        if (taken.has(candidate.toLowerCase())) return false;
+        const at = resolve(dir, candidate);
+        if (inProject || !existsSync(at)) return true;
+        // a name this project made in an explicit folder is its own, even when the picture changed
+        if (candidate.toLowerCase().startsWith(`${prefix.toLowerCase()}-`)) return true;
+        return sameBytes(at, f.data);
+      };
+      if (!(await free(name)) && taken.has(name.toLowerCase()) && r.pick) name = withSuffix(name, safeFileStem(r.pick, 'page'));
+      // another project left this file in an explicit `--out`: this one goes under its own prefix rather than replace it
+      if (!(await free(name)) && !inProject && existsSync(resolve(dir, name)) && !name.toLowerCase().startsWith(`${prefix.toLowerCase()}-`)) name = `${prefix}-${name}`;
+      const base = name;
+      for (let n = 2; !(await free(name)); n++) name = withSuffix(base, String(n));
+      taken.add(name.toLowerCase());
       const out = resolve(dir, name);
       await writeFile(out, f.data);
       files.push(out);
