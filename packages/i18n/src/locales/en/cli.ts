@@ -32,7 +32,8 @@ projects folder, open and new go through it: no second server, and the launcher 
 Exports other than zip and motion are drawn by the editor in Chrome: the one already open, or one
 started for the export and stopped after it. Chrome is found on this machine (CHROME_PATH,
 PUPPETEER_EXECUTABLE_PATH, Playwright's cache, the usual install folders, the PATH) unless --chrome,
-TD_CHROME or tools.chrome in the configuration file names one.
+TD_CHROME or tools.chrome in the configuration file names one. Where the sandbox cannot start, the
+first launch is retried once with --no-sandbox and the log says so.
 
 Options:
   --projects <folder>   the projects folder (default: {{projects}})
@@ -58,6 +59,7 @@ Options:
   --print-plan          assemble: print the resolved cue times and gains, do not render
   --files-only          export --as zip: leave out the change log and the design systems it installed
   --chrome <path>       export, check: the Chrome or Edge to draw with (default: find one on this machine)
+  --chrome-arg=<flag>   export, check: one more Chrome flag, repeatable (e.g. --chrome-arg=--no-sandbox)
   --speed, --fps, --quality low|medium|high, --width, --height   export: video settings
   --since <id or time>  history: after an entry id (from --json), a time, or how long ago (30m, 2h, 1d)
   --limit <n>           history: the last n entries (default 20, all with --since)

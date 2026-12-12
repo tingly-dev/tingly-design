@@ -33,7 +33,7 @@ export default {
 open 和 new 交给它来做：不会再起一个服务，启动页上马上能看到。
 除了 zip 和动效，导出由编辑器在 Chrome 里画：用已经打开的编辑器，或者为这次导出起一个、导完就停。Chrome 会自动在这台机器上找
 （CHROME_PATH、PUPPETEER_EXECUTABLE_PATH、Playwright 的缓存、常见安装目录、PATH）；也可以用 --chrome、TD_CHROME，或配置文件的
-tools.chrome 指定。
+tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败后会带 --no-sandbox 重试一次，并在日志里说明。
 
 选项：
   --projects <文件夹>   项目文件夹（默认：{{projects}}）
@@ -59,6 +59,7 @@ tools.chrome 指定。
   --print-plan          assemble：打印解析后的时间与音量，不渲染
   --files-only          export --as zip：不带改动记录和装进来的设计系统
   --chrome <路径>       export、check：用来绘制的 Chrome 或 Edge（默认：在本机自动找）
+  --chrome-arg=<参数>   export、check：再加一个 Chrome 参数，可重复（例如 --chrome-arg=--no-sandbox）
   --speed、--fps、--quality low|medium|high、--width、--height   export：视频设置
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
   --limit <n>           history：最近 n 条（默认 20，带 --since 时全部）
