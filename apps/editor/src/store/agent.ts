@@ -1,5 +1,5 @@
 // The request bar and the conversation: jQuery typed by hand, Claude Code's runs, the stored turns and where the prompt lives.
-// Pure: it holds the types, the initial values and the patches; `store.ts` composes them into the one `useStore`.
+// Pure: it holds the types, the initial values and the patches; `store/index.ts` composes them into the one `useStore`.
 import type { ConfigChange, Conversation, Turn, TurnEntry, Verification } from '@dc/core';
 import type { ServerEvent } from '../api';
 import { readPref } from '../local';
@@ -55,6 +55,8 @@ export interface DelegateState {
 export type LastRun = { kind: 'jq' } | { kind: 'delegate'; id: string } | null;
 
 export interface AgentState {
+  /** jQuery typed by hand in the Code tab (also filled from the run feed) */
+  jqDraft: string;
   jq: JqState;
   delegates: DelegateState[];
   /** the run the feed above the prompt shows, and whether the person closed it */
@@ -83,6 +85,7 @@ export interface AgentState {
 }
 
 export const agentInitial = (): AgentState => ({
+  jqDraft: '',
   jq: { status: 'idle', lines: [] },
   delegates: [],
   conversation: null,
@@ -162,4 +165,26 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
   // the server keeps the conversation from the moment a run reports its session, whatever the run's end
   const conversation = e.session ? { session: e.session, prompt: d.prompt, at: now } : s.conversation;
   return { delegates: list.slice(-5), conversation, ...(fresh ? { lastRun: { kind: 'delegate', id: e.id } as LastRun, runHidden: false } : {}) };
+}
+
+/** The run a Claude write belongs to: the newest one running, or one that ended a moment ago (its last writes arrive late). */
+function creditedRun(list: DelegateState[]): number {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const d = list[i];
+    if (d.state === 'start' || d.state === 'progress' || (d.endedAt && Date.now() - d.endedAt < 2000)) return i;
+  }
+  return -1;
+}
+
+/** Kept in the file event's single update so undo sees the same version as the editor. */
+export function creditWrite(list: DelegateState[], path: string, before: string | null, content: string): Partial<AgentState> {
+  const run = creditedRun(list);
+  if (run < 0) return {};
+  const delegates = [...list];
+  const d = { ...delegates[run] };
+  if (!(path in d.before)) d.before = { ...d.before, [path]: before };
+  d.after = { ...d.after, [path]: content };
+  if (!d.files.includes(path)) d.files = [...d.files, path];
+  delegates[run] = d;
+  return { delegates };
 }
