@@ -47,7 +47,7 @@ pnpm tingly-design …              # 在本仓库里
 
 Chrome 不配置也会自动找，顺序是：`--chrome` / `TD_CHROME`、`DC_CHROME`、配置文件（`DC_CONFIG`）里的 `tools.chrome`、`CHROME_PATH`、`PUPPETEER_EXECUTABLE_PATH`、Playwright 的缓存（`chromium_headless_shell-*` 和 `chromium-*`，服务器和 CI 上通常只有这个）、常见安装目录，最后是 PATH。显式指定的路径不存在时直接报错，不会悄悄换另一个浏览器来画。
 
-Chrome 用自己短的临时目录（`/tmp` 下的 `td-…`）作为 profile 和 `TMPDIR`，所以 `TMPDIR` 再深也不会把 Chromium 的单实例 socket 路径撑爆；`TD_TMPDIR` 可以覆盖，但太长会被拒绝。机器不允许沙箱时（`No usable sandbox`，容器和 Ubuntu 23.10+ 很常见），第一次启动会带 `--no-sandbox` 重试一次，日志里有一行警告；设 `tools.chromeArgs: ["--no-sandbox"]`（或 `--chrome-arg=--no-sandbox`）就固定下来，不再先失败一次。
+Chrome 用自己短的临时目录（`/tmp` 下的 `td-…`）作为 profile 和 `TMPDIR`，所以 `TMPDIR` 再深也不会把 Chromium 的单实例 socket 路径撑爆；`TD_TMPDIR` 可以覆盖，但太长会被拒绝。机器不允许沙箱时（`No usable sandbox`，容器和 Ubuntu 23.10+ 很常见），第一次启动会带 `--no-sandbox` 重试一次，日志里有一行警告；`tools.chromeSandbox: false` 从一开始就关掉沙箱，设 `tools.chromeArgs: ["--no-sandbox"]`（或 `--chrome-arg=--no-sandbox`）也可以，这样不会先失败一次。
 
 同样的设置可以写进配置文件；在 AI 设置对话框里保存时，这一节会原样保留：
 
