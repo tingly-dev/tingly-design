@@ -251,6 +251,12 @@ export function createApi(transport: Transport, server: string) {
     logExport: (p: string, report: ExportReport, why?: string) =>
       void call(projectRoute(p).exportReport, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ report, why }) }).catch(() => {}),
     renderedUrl: (p: string, file: string) => `${server}/${projectRoute(p).rendered(file)}`,
+    /** A server-rendered file's bytes through the transport, so the request carries the client's token. */
+    renderedBlob: async (p: string, file: string, signal?: AbortSignal): Promise<Blob> => {
+      const res = await call(projectRoute(p).rendered(file), { signal });
+      if (!res.ok) await json(res);
+      return res.blob();
+    },
     /** The open page's report for Claude Code (`.runs.json`): a dashboard's, or a deck's self-check. */
     writeRuns: (p: string, report: unknown) => call(projectRoute(p).runs, { method: 'PUT', body: JSON.stringify(report, null, 1) }).then((r) => json<{ ok: true }>(r)),
     /** One dashboard dataset call: the connector's answer, or why it failed, as the server sent it. */

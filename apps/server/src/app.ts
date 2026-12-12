@@ -3,10 +3,11 @@
  * the server entry both start it through serve.ts (`startServer`).
  */
 import { Hono } from 'hono';
+import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { DS_TOKENS, PROJECT_KINDS, cleanParticipant, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
+import { DS_TOKENS, PROJECT_KINDS, bearerToken, cleanParticipant, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
 import { HttpError, LINKS_ON, folderGroups, openFolderGroup, closeFolderGroup, readRefs, writeRefs, createProject, createProjectIn, inspectFolder, browseFolder, showPath, linkFolder, unlinkProject, isProjectName, kindOf, listProjects, readGroups, resolveKey, setGroup, projectDir, readOne, readProject, removeFile, safeRel, withLock, writeAtomic } from './store';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash';
 import { lineDiffSummary, publish, record } from './hub';
@@ -66,6 +67,35 @@ app.onError((err, c) => {
   if (err instanceof HttpError) return c.json({ error: trOf(c)(`errors.${err.key}`, err.params), code: err.key }, err.status as 400);
   logError('request.failed', { method: c.req.method, path: c.req.path, error: err.message });
   return c.json({ error: err.message }, 500);
+});
+
+/** Constant-time comparison, so a token cannot be guessed a character at a time from response timing. */
+function tokenMatches(expected: string, given: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * DC_API_TOKEN: when a deployment sets one, every API request must carry it, as
+ * `Authorization: Bearer <token>` (`bearerToken`) or — for the project event stream, which
+ * `EventSource` opens without headers — as `?token=`. Unset, every route answers exactly as it did
+ * before. A missing or wrong token is HTTP 401 with the stable `unauthorized` code.
+ *
+ * Two GET addresses stay open because the browser loads them without being able to add a header: a
+ * project's raw assets (`/raw/*`: `<img>`, fonts, sandboxed frames) and the files pane's preview
+ * (`/entry`). `/sandbox/*` is static and open as before. Read per request so a test can turn the
+ * token on and off on one running server.
+ */
+app.use('*', async (c, next) => {
+  const expected = process.env.DC_API_TOKEN?.trim();
+  if (!expected) return next();
+  const path = c.req.path;
+  if (path !== '/mcp' && !path.startsWith('/api/')) return next();
+  if (c.req.method === 'GET' && /^\/api\/projects\/[^/]+\/(raw|entry)(\/|$)/.test(path)) return next();
+  const given = bearerToken(c.req.header('authorization')) ?? (path.endsWith('/events') ? (c.req.query('token') || null) : null);
+  if (!given || !tokenMatches(expected, given)) throw new HttpError(401, 'unauthorized');
+  return next();
 });
 
 app.get('/api/health', async (c) => {

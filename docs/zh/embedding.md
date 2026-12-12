@@ -51,6 +51,7 @@ pnpm bundle        # 先构建，再写出 dist/tingly-design/
 | `DC_ROOT` | 很少用：包不在 `server.mjs` 所在目录时，指到包目录。 |
 | `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` | 宿主的模型网关和它的令牌。当网关是 Tingly Box 时，「交给 Claude Code」用同一个令牌让 `claude` 走 Box 的 `claude_code` 路由，Box 的配置档、用量和额度才生效。 |
 | `DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY` | 部署注入的 Claude Code 自己的 endpoint 密钥和 ImageGen 密钥；配置的 `ai` 分区也能存，环境变量优先。 |
+| `DC_API_TOKEN` | 可选。设置后每个 API 请求都要带上它（`Authorization: Bearer <token>`）；不设时请求和以前逐字一致。见[API token](#api-token)。 |
 
 其余设置——编辑器的主题和语言、日志、Chrome 和 ffmpeg、版本保留、AI 连接和模型——都在 `DC_CONFIG` 里。旧的 `DC_THEME`、`DC_LANG`、`DC_LINKS`、`DC_FRAME_ANCESTORS`、`DC_LOG_*`、`DC_CHROME*`、`DC_FFMPEG`、`DC_VERSIONS_*`、`DC_CLAUDE_*`（密钥除外）和 `DC_IMAGE_*`（密钥除外）已经不再读取：改到文件里。
 
@@ -112,6 +113,24 @@ Claude Code 在包的文件夹里运行，从那里找到格式说明；项目�
 把 `<前缀>/*` 转发到 `http://127.0.0.1:<端口><前缀>/*`，路径、查询串和请求体原样不动，响应不要缓冲：`<前缀>/api/projects/<p>/events` 是 SSE 流。
 
 服务端自己没有登录。宿主有登录的话，在转发层检查。画板跑在不透明源的沙箱 iframe 里，它们的请求不带 cookie：`GET <前缀>/sandbox/*`（开源的运行时）和 `GET <前缀>/api/projects/<p>/raw/*`（项目的图片和字体）要免检放行，否则画布画不出来。
+
+### API token
+
+`DC_API_TOKEN` 是给想要一层防护的部署准备的可选开关，不是登录：背后没有会话、账号或页面。不设（默认）时什么都不变——编辑器不发 token 请求头，所有地址都和以前一样。设了以后，每个 `/api/*` 请求和 `/mcp` 都要带上：
+
+```http
+Authorization: Bearer <token>
+```
+
+缺失或错误时返回 `401`，带稳定的 `code` 和一句可读的说明，和其他拒绝的响应形状一致：
+
+```json
+{ "error": "这个服务端需要 API token。请在 Authorization: Bearer 请求头里带上它。", "code": "unauthorized" }
+```
+
+有两个 GET 地址保持开放，因为浏览器加载它们时加不了请求头：`GET <前缀>/api/projects/<p>/raw/*`（图片、字体、沙箱 iframe）和 `GET <前缀>/api/projects/<p>/entry`（文件面板的预览和缩略图）。`GET <前缀>/sandbox/*` 是静态资源，和以前一样开放。项目事件流（`…/events`）还接受 `?token=<token>`，因为 `EventSource` 设不了请求头；编辑器只有带 token 时才附加它。
+
+客户端这边 token 是可注入的数据，不是写死的常量：`apps/editor/src/api.ts` 的 `browserTransport({ token })` 把它加到每个请求上（契约客户端 `createApi(transport, server)` 在 `@dc/api-client`，不关心认证）；自己构建包的宿主在第一个请求之前设置 `apiAuth.token`。没有 token 时这个请求头就不存在。命令行和走 stdio 的 MCP 在进程内直接调用服务端，不走这层校验；走 HTTP 的 MCP 和其他请求一样带请求头。
 
 ## 4. 和嵌入的编辑器通信
 

@@ -125,6 +125,7 @@ Everything the server can be told lives in one JSON file, `DC_CONFIG`; only the 
 | `DC_BASE_PATH` | The path prefix it answers under (such as `/design`, for a host that mounts it); unset, the root. |
 | `DC_EXIT_WITH_STDIN` | `1` with stdin a pipe the host holds open: the server exits when the pipe closes. |
 | `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`, `DC_CLAUDE_API_KEY`, `DC_IMAGE_API_KEY` | A host's model gateway and keys; they win over the config's `ai` section. |
+| `DC_API_TOKEN` | Optional: when set, every API request must carry `Authorization: Bearer <token>`; unset, nothing changes. See [the API token](docs/en/embedding.md#the-api-token). |
 
 The file's sections are `editor` (theme, language), `server` (links, frame-ancestors, launch defaults), `log`, `tools` (Chrome, its sandbox, ffmpeg), `versions` (history retention) and `ai` (the AI model settings, keys included). A first start writes a small default; the settings dialog writes only `ai`.
 
