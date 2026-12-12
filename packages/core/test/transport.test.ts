@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   API_ROUTES,
+  authHeaders,
   projectRoute,
   requestJson,
   requestWrite,
@@ -77,6 +78,16 @@ describe('a transport in memory', () => {
 
     await expect(requestJson(m.transport, projectRoute('proj').files)).resolves.toEqual(files);
     expect(m.calls[0]!.path).toBe('api/projects/proj/files');
+  });
+
+  it('carries a token as an Authorization header, and no header when there is none', async () => {
+    const withToken = memory({ [API_ROUTES.health()]: () => json({ ok: true }) });
+    await requestJson(withToken.transport, API_ROUTES.health(), { headers: authHeaders({ token: 's3cret' }) });
+    expect(new Headers(withToken.calls[0]!.init.headers).get('authorization')).toBe('Bearer s3cret');
+
+    const withoutToken = memory({ [API_ROUTES.health()]: () => json({ ok: true }) });
+    await requestJson(withoutToken.transport, API_ROUTES.health(), { headers: authHeaders({}) });
+    expect(new Headers(withoutToken.calls[0]!.init.headers).has('authorization')).toBe(false);
   });
 
   it('writes a file with a versioned PUT and reads the new version', async () => {

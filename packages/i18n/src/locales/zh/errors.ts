@@ -97,6 +97,7 @@ export default {
   delegateRunning: 'Claude Code 还在这个项目上运行，等它结束再跳回阶段。',
   rebaseConflict: '这段内容之后又被改过，没法自动撤销。',
   serverUnreachable: '连不上服务端，确认 pnpm dev 在运行。',
+  unauthorized: '这个服务端需要 API token。请在 Authorization: Bearer 请求头里带上它。',
   convertPageNoKind: '只有画布、幻灯片或动效的页面才能发送到另一种类型。',
   convertPageNoPage: '这个项目里没有名为 {{page}} 的页面。',
   convertPageBadTarget: '页面可以发送到幻灯片、动效或画布。',

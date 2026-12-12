@@ -99,8 +99,8 @@ export function useMotionExport(p: {
         toast(t('motion.export.viaServer', { scenes: viaServer.join(', ') }));
         const ext = o.format === 'gif' ? 'gif' : 'mp4';
         const { file, report } = await api.renderMotion(project, fmt, { container: ext, width: o.width === W0 ? undefined : o.width, height: o.height === H0 ? undefined : o.height, fps: o.fps === info.fps ? undefined : o.fps, quality: o.quality, from: o.from, to: o.to, cover: !!cover, coverFirst: !!cover && o.coverFirst === true }, progress, ctl.signal);
-        download(name(ext), await (await fetch(api.renderedUrl(project, file), { signal: ctl.signal })).blob());
-        toast(doneMessage(name(ext), report));
+        download(name(ext), await api.renderedBlob(project, file, ctl.signal));
+        toast(doneMessage(name(ext), report as ExportReport));
       } else {
         const inputs = await exportInputs(motion, fontScenes, base);
         // the cover is embedded as the file's cover picture; the box in the dialog adds it as frame 0 too

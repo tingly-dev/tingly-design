@@ -125,6 +125,7 @@ pnpm dev            # 编辑器 http://localhost:5173 ，服务端 :8787
 | `DC_BASE_PATH` | 挂载前缀（如 `/design`，宿主把服务挂在某个路径下时）；不设就是根。 |
 | `DC_EXIT_WITH_STDIN` | 设为 `1` 且 stdin 是宿主保持打开的管道：管道关闭时服务退出。 |
 | `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`、`DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY` | 宿主的模型网关和密钥；优先于配置文件里的 `ai` 分区。 |
+| `DC_API_TOKEN` | 可选：设置后每个 API 请求都要带 `Authorization: Bearer <token>`；不设时行为不变。见 [API token](docs/zh/embedding.md#api-token)。 |
 
 文件分区是 `editor`（主题、语言）、`server`（链接、frame-ancestors、启动默认值）、`log`、`tools`（Chrome、沙箱、ffmpeg）、`versions`（版本保留）和 `ai`（AI 模型设置，含密钥）。首启会写一份很小的默认文件；设置对话框只写 `ai`。
 

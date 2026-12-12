@@ -51,6 +51,7 @@ Run `node <bundle>/server.mjs` with these variables:
 | `DC_ROOT` | Rarely: the bundle folder, when it is not where `server.mjs` sits. |
 | `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` | The host's model gateway and a token for it. When the gateway is Tingly Box, "hand to Claude Code" starts `claude` on Box's `claude_code` routing with the same token, so Box's profile, usage and limits apply. |
 | `DC_CLAUDE_API_KEY`, `DC_IMAGE_API_KEY` | The keys a deployment injects for Claude Code's own endpoint and ImageGen; the config's `ai` section can hold them too, and these win. |
+| `DC_API_TOKEN` | Optional. When set, every API request must carry it as `Authorization: Bearer <token>`; unset, requests are exactly as before. See [the token](#the-api-token). |
 
 Everything else — the editor's theme and language, the log, Chrome and ffmpeg, version-history retention, the AI connection and models — lives in `DC_CONFIG`. The old `DC_THEME`, `DC_LANG`, `DC_LINKS`, `DC_FRAME_ANCESTORS`, `DC_LOG_*`, `DC_CHROME*`, `DC_FFMPEG`, `DC_VERSIONS_*`, `DC_CLAUDE_*` (except the key) and `DC_IMAGE_*` (except the key) variables are no longer read: set them in the file instead.
 
@@ -112,6 +113,24 @@ Claude Code runs in the bundle folder, where it finds its format references, and
 Forward `<prefix>/*` to `http://127.0.0.1:<port><prefix>/*` with the path, query and body unchanged, and without buffering responses: `<prefix>/api/projects/<p>/events` is a server-sent event stream.
 
 The server has no login of its own. If the host has one, check it in the forwarding layer. Artboards run in sandboxed frames with an opaque origin, so their requests carry no cookies: let `GET <prefix>/sandbox/*` (the open-source runtime) and `GET <prefix>/api/projects/<p>/raw/*` (a project's images and fonts) through without it, or the canvas cannot draw.
+
+### The API token
+
+`DC_API_TOKEN` is an optional guard for a deployment that wants one, not a login: there are no sessions, accounts or pages behind it. Unset (the default), nothing changes — the editor sends no token header and every address is what it was. Set, every `/api/*` request and `/mcp` must carry it:
+
+```http
+Authorization: Bearer <token>
+```
+
+A missing or wrong token is `401` with a stable `code` and a readable message, in the same shape as every other refusal:
+
+```json
+{ "error": "This server needs its API token. Send it as the Authorization: Bearer header.", "code": "unauthorized" }
+```
+
+Two GET addresses stay open, because the browser loads them without being able to add a header: `GET <prefix>/api/projects/<p>/raw/*` (pictures, fonts, sandboxed frames) and `GET <prefix>/api/projects/<p>/entry` (the files pane's preview and thumbnails). `GET <prefix>/sandbox/*` is static and open as before. The project event stream (`…/events`) accepts the token as `?token=<token>` as well, because `EventSource` cannot set a header; the editor appends it only when it has a token.
+
+On the client side the token is optional data, never a constant: `createApi({ token })` in `apps/editor/src/api.ts` hands it to the browser transport, and a host that builds its own bundle sets `apiAuth.token` (read before the first request). With no token the header is simply absent. The command line and MCP over stdio talk to the server in-process and do not go through this check; MCP over HTTP takes the header like any other request.
 
 ## 4. Talking to the framed editor
 
