@@ -4,17 +4,18 @@
  *   core              imports no other package
  *   export, i18n      import no other package
  *   api-client        core, export
+ *   editor-kit        core, i18n, import, ui
  *   import            core, i18n
  *   sandbox           core, export
  *   server            core, export, i18n
- *   editor            core, export, i18n, import, ui, api-client
+ *   editor            core, export, i18n, import, ui, api-client, editor-kit
  *   ui                no other package (MUI, emotion, Tabler only)
  * Nothing imports sandbox: it is used as its built IIFEs. Tests are not checked.
  * `pnpm depcheck` runs it; CI fails on a new arrow or a new cycle (see .design/import-cycles.md).
  */
-const sources = ['apps/editor', 'apps/server', 'packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/sandbox', 'packages/ui', 'packages/api-client'];
+const sources = ['apps/editor', 'apps/server', 'packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/sandbox', 'packages/ui', 'packages/api-client', 'packages/editor-kit'];
 const allowed = {
-  'apps/editor': ['packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/ui', 'packages/api-client'],
+  'apps/editor': ['packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/ui', 'packages/api-client', 'packages/editor-kit'],
   'apps/server': ['packages/core', 'packages/export', 'packages/i18n'],
   'packages/core': [],
   'packages/export': [],
@@ -23,6 +24,7 @@ const allowed = {
   'packages/sandbox': ['packages/core', 'packages/export'],
   'packages/ui': [],
   'packages/api-client': ['packages/core', 'packages/export'],
+  'packages/editor-kit': ['packages/core', 'packages/i18n', 'packages/import', 'packages/ui'],
 };
 
 module.exports = {
