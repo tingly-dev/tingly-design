@@ -130,7 +130,7 @@ Authorization: Bearer <token>
 
 有两个 GET 地址保持开放，因为浏览器加载它们时加不了请求头：`GET <前缀>/api/projects/<p>/raw/*`（图片、字体、沙箱 iframe）和 `GET <前缀>/api/projects/<p>/entry`（文件面板的预览和缩略图）。`GET <前缀>/sandbox/*` 是静态资源，和以前一样开放。项目事件流（`…/events`）还接受 `?token=<token>`，因为 `EventSource` 设不了请求头；编辑器只有带 token 时才附加它。
 
-客户端这边 token 是可注入的数据，不是写死的常量：`apps/editor/src/api.ts` 的 `createApi({ token })` 把它交给浏览器 transport；自己构建包的宿主在第一个请求之前设置 `apiAuth.token`。没有 token 时这个请求头就不存在。命令行和走 stdio 的 MCP 在进程内直接调用服务端，不走这层校验；走 HTTP 的 MCP 和其他请求一样带请求头。
+客户端这边 token 是可注入的数据，不是写死的常量：`apps/editor/src/api.ts` 的 `browserTransport({ token })` 把它加到每个请求上（契约客户端 `createApi(transport, server)` 在 `@dc/api-client`，不关心认证）；自己构建包的宿主在第一个请求之前设置 `apiAuth.token`。没有 token 时这个请求头就不存在。命令行和走 stdio 的 MCP 在进程内直接调用服务端，不走这层校验；走 HTTP 的 MCP 和其他请求一样带请求头。
 
 ## 4. 和嵌入的编辑器通信
 

@@ -130,7 +130,7 @@ A missing or wrong token is `401` with a stable `code` and a readable message, i
 
 Two GET addresses stay open, because the browser loads them without being able to add a header: `GET <prefix>/api/projects/<p>/raw/*` (pictures, fonts, sandboxed frames) and `GET <prefix>/api/projects/<p>/entry` (the files pane's preview and thumbnails). `GET <prefix>/sandbox/*` is static and open as before. The project event stream (`…/events`) accepts the token as `?token=<token>` as well, because `EventSource` cannot set a header; the editor appends it only when it has a token.
 
-On the client side the token is optional data, never a constant: `createApi({ token })` in `apps/editor/src/api.ts` hands it to the browser transport, and a host that builds its own bundle sets `apiAuth.token` (read before the first request). With no token the header is simply absent. The command line and MCP over stdio talk to the server in-process and do not go through this check; MCP over HTTP takes the header like any other request.
+On the client side the token is optional data, never a constant: `browserTransport({ token })` in `apps/editor/src/api.ts` adds it to every request (the contract client, `createApi(transport, server)` in `@dc/api-client`, stays transport-agnostic), and a host that builds its own bundle sets `apiAuth.token` (read before the first request). With no token the header is simply absent. The command line and MCP over stdio talk to the server in-process and do not go through this check; MCP over HTTP takes the header like any other request.
 
 ## 4. Talking to the framed editor
 

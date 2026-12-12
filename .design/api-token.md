@@ -9,7 +9,7 @@
 ## 2. 契约
 
 - 凭证只有一种形状：`Authorization: Bearer <token>`。core 提供 `authHeaders({ token })` 生成这个头（空 token 什么都不加），`bearerToken(header)` 反向读出（scheme 大小写不敏感）。服务端校验用常量时间比较。
-- 客户端把 token 当数据注入：`createApi({ token })` 交给浏览器 transport；`createApi({ tokenSource })` 用于会变化的来源；默认的单例 `api` 读 `apiAuth.token`（宿主或自定义构建在第一个请求前设置），默认无。
+- 客户端把 token 当数据注入：`browserTransport({ token })`（`apps/editor/src/api.ts`）给每个请求加头；`browserTransport({ tokenSource })` 用于会变化的来源；默认的单例 `api` 读 `apiAuth.token`（宿主或自定义构建在第一个请求前设置），默认无。`@dc/api-client` 的 `createApi(transport, server)` 保持与认证无关，换一个 transport 就换一种凭证。
 - 没有 token 时不发这个头；路径、URL、请求体、响应形状都不变。
 - 服务端 `DC_API_TOKEN` 每次请求读取（测试可以在同一个进程里开关）。未设置 → 一律放行；设置 → `/api/*` 和 `/mcp` 缺 token 或 token 错都返回 `401`，body 沿用 `HttpError` 的形状：`{ error, code: 'unauthorized' }`，`errors.unauthorized` 有中英文。
 
@@ -36,6 +36,6 @@
 
 ## 6. 还开着的
 
-- 打包后的编辑器自己不会凭空拿到 token：需要宿主集成或自定义构建去设置 `apiAuth.token`（或在自己的构建里 `createApi({ token })`）。Tingly Box 的“前缀即凭证”方案不依赖它，见 [tingly-box-integration.md](./tingly-box-integration.md) §4.2。
+- 打包后的编辑器自己不会凭空拿到 token：需要宿主集成或自定义构建去设置 `apiAuth.token`，或直接构造 `browserTransport({ token })` 交给 `createApi`。Tingly Box 的“前缀即凭证”方案不依赖它，见 [tingly-box-integration.md](./tingly-box-integration.md) §4.2。
 - 命令行里需要打开 Chrome 跑编辑器菜单的导出（`check --snapshots`、PPTX/PDF 等）用的是同一个窗口；服务端设了 token 时，这个窗口也必须拿到 token，否则它自己的 API 调用会被拒绝。进程内的命令（`open` / `new` / `check` / `list`）不受影响。交给 Claude Code 的脚本（`image-gen.mjs`、`new-project.mjs`）从继承的 `DC_API_TOKEN` 取 token，已经带上。
 - token 轮换需要重启服务端或重设客户端；没有刷新机制。
