@@ -60,6 +60,7 @@ Options:
   --files-only          export --as zip: leave out the change log and the design systems it installed
   --chrome <path>       export, check: the Chrome or Edge to draw with (default: find one on this machine)
   --chrome-arg=<flag>   export, check: one more Chrome flag, repeatable (e.g. --chrome-arg=--no-sandbox)
+  --keep-temp           export, check: keep Chrome's temporary folder, to look at it
   --speed, --fps, --quality low|medium|high, --width, --height   export: video settings
   --since <id or time>  history: after an entry id (from --json), a time, or how long ago (30m, 2h, 1d)
   --limit <n>           history: the last n entries (default 20, all with --since)

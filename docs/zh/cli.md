@@ -47,6 +47,14 @@ pnpm tingly-design …              # 在本仓库里
 
 Chrome 不配置也会自动找，顺序是：`--chrome` / `TD_CHROME`、`DC_CHROME`、配置文件（`DC_CONFIG`）里的 `tools.chrome`、`CHROME_PATH`、`PUPPETEER_EXECUTABLE_PATH`、Playwright 的缓存（`chromium_headless_shell-*` 和 `chromium-*`，服务器和 CI 上通常只有这个）、常见安装目录，最后是 PATH。显式指定的路径不存在时直接报错，不会悄悄换另一个浏览器来画。
 
+Chrome 用自己短的临时目录（`/tmp` 下的 `td-…`）作为 profile 和 `TMPDIR`，所以 `TMPDIR` 再深也不会把 Chromium 的单实例 socket 路径撑爆；`TD_TMPDIR` 可以覆盖，但太长会被拒绝。机器不允许沙箱时（`No usable sandbox`，容器和 Ubuntu 23.10+ 很常见），第一次启动会带 `--no-sandbox` 重试一次，日志里有一行警告；设 `tools.chromeArgs: ["--no-sandbox"]`（或 `--chrome-arg=--no-sandbox`）就固定下来，不再先失败一次。
+
+同样的设置可以写进配置文件；在 AI 设置对话框里保存时，这一节会原样保留：
+
+```json
+{ "tools": { "chrome": "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell", "chromeArgs": ["--no-sandbox"] } }
+```
+
 不带项目的 `tingly-design check` 会打印找到的浏览器、来源和版本；找不到时打印查找过的所有位置，导出失败时也会给出同样的列表和两种指定浏览器的方法。
 
 ## 作为 MCP 服务
@@ -68,6 +76,8 @@ claude mcp add --transport http tingly-design http://127.0.0.1:8787/mcp   # 用�
 | `--json` | 输出数据而不是表格，给脚本或 agent 读。进度写到 stderr，结果写到 stdout。 |
 | `--port <n>`、`--host <地址>` | `open`、`serve`：监听在哪。`open` 要的端口被占用时换一个空闲端口。 |
 | `--chrome <路径>` | `export`、`check`：用来绘制的 Chrome 或 Edge。默认：在本机自动找（见上）。 |
+| `--chrome-arg=<参数>` | `export`、`check`：再加一个 Chrome 参数，可重复（`--chrome-arg=--no-sandbox`）。 |
+| `--keep-temp` | `export`、`check`：保留 Chrome 的临时目录，方便查看。 |
 | `-v`、`--version`；`-h`、`--help` | |
 
 提示语言按配置里的 `editor.lang`，再看 `LC_ALL` / `LANG`（`en` 或 `zh`）。退出码：`0` 完成，`1` 完成但有问题或失败，`2` 命令没看懂。

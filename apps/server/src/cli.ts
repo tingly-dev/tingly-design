@@ -68,6 +68,7 @@ const { values: opts, positionals } = (() => {
         limit: { type: 'string' },
         chrome: { type: 'string' },
         'chrome-arg': { type: 'string', multiple: true },
+        'keep-temp': { type: 'boolean' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -80,7 +81,7 @@ const { values: opts, positionals } = (() => {
 })();
 
 if (opts.projects) process.env.DC_PROJECTS = resolve(expandHome(opts.projects));
-// the browser and its flags have to be in the environment before the server's modules read them
+// the browser flags have to be in the environment before the server's modules read them
 if (opts.chrome) process.env.TD_CHROME = opts.chrome;
 if (opts['chrome-arg']?.length) {
   let kept: string[] = [];
@@ -92,6 +93,7 @@ if (opts['chrome-arg']?.length) {
   }
   process.env.TD_CHROME_ARGS = JSON.stringify([...kept, ...opts['chrome-arg']]);
 }
+if (opts['keep-temp']) process.env.TD_KEEP_TEMP = '1';
 const [command = 'open', ...rest] = positionals;
 // run from the repository, the command serves the built editor too (there is no Vite beside it)
 // (export and check --snapshots may start one to draw pages in)

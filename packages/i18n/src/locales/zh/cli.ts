@@ -60,6 +60,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   --files-only          export --as zip：不带改动记录和装进来的设计系统
   --chrome <路径>       export、check：用来绘制的 Chrome 或 Edge（默认：在本机自动找）
   --chrome-arg=<参数>   export、check：再加一个 Chrome 参数，可重复（例如 --chrome-arg=--no-sandbox）
+  --keep-temp           export、check：保留 Chrome 的临时目录，方便查看
   --speed、--fps、--quality low|medium|high、--width、--height   export：视频设置
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
   --limit <n>           history：最近 n 条（默认 20，带 --since 时全部）

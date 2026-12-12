@@ -5,12 +5,11 @@
  * headless.ts), so the file is the one the button saves. Used by `tingly-design export` and
  * `check --snapshots`; see .design/cli.md §4.
  */
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type LayoutFinding, layoutProbe } from '@dc/core';
 import { log } from './log';
 import { findChrome, launchBrowser } from './chrome';
+import { makeTempDir } from './chromeTemp';
 
 /** A PowerPoint export keeps its own deadline in the page (it grows with the deck, up to ten minutes); this only catches a page that stopped answering. */
 const PPTX_DEADLINE = 660_000;
@@ -111,7 +110,7 @@ export async function exportFromPage(o: PageOptions & { jobs: PageJob[]; layout?
 export async function withPage<T>(o: PageOptions, fn: (page: Page) => Promise<T>): Promise<T> {
   const chrome = findChrome();
   if (!chrome) throw new PageExportError('no-chrome');
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-page-'));
+  const tmp = makeTempDir('page');
   const run = launchBrowser({ chrome, tmp, signal: o.signal });
   try {
     const { cdp } = run;

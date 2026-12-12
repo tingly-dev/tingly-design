@@ -1,14 +1,15 @@
 /**
  * Starting the Chrome or Edge this machine has, over its own debugging pipe: the flags it is
  * given, the protocol client, and one way to open it for a job and close it again. Rendering,
- * PDF printing and the page exports (`render.ts`, `pdf.ts`, `pageExport.ts`) share it. Where the
- * browser is: `chromeFind.ts`; `.design/chrome-launch.md` is the design.
+ * PDF printing and the page exports share it. Where the browser is (`chromeFind.ts`) and where
+ * it runs (`chromeTemp.ts`) are their own files; `.design/chrome-launch.md` is the design.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { toolsConfig, type ToolsConfig } from './config';
 import { log } from './log';
+import { chromeTempFits, keepChromeTemp, makeTempDir } from './chromeTemp';
 import type { ChromeEnv } from './chromeFind';
 
 export { describeSearch, describeSearchLines, findChrome, findOnPath, probeChrome, probeChromeCached, SOURCE_LABEL, versionOf } from './chromeFind';
@@ -156,34 +157,45 @@ export class Cdp {
   }
 }
 
-
 export interface BrowserRun {
   browser: ChildProcess;
   cdp: Cdp;
+  /** The short folder Chrome runs in (its profile and TMPDIR); kept with `TD_KEEP_TEMP=1`. */
+  temp: string;
   /** Kills Chrome (and whatever `onStop` adds). Safe to call more than once. */
   stop: () => void;
   /** A new page, attached: commands go to it through `send`. */
   page: () => Promise<{ sessionId: string; send: <T = any>(method: string, params?: object) => Promise<T> }>;
-  /** Stops Chrome, waits until it has gone and removes the folder it ran in. */
+  /** Stops Chrome, waits until it has gone and removes the folders it ran in. */
   close: () => Promise<void>;
 }
 
 /**
- * Starts Chrome for one job in `tmp`, a folder the job owns: `close()` removes it.
+ * Starts Chrome for one job in `tmp`, a folder the job owns: `close()` removes it. Chrome's own
+ * profile and TMPDIR go in `tmp` when its path is short enough, otherwise in a short `td-…`
+ * folder of their own, so a deep caller TMPDIR cannot make the socket path too long.
  *
  * If Chrome dies saying `No usable sandbox` (Ubuntu 23.10+ and most containers), it is tried
  * once more with `--no-sandbox`, and a log line says why; this is a local, headless render.
  * `signal` and `timeoutMs` stop it; `onStop` stops what else belongs to the job (an encoder).
  */
 export function launchBrowser(o: { chrome: string; tmp: string; signal?: AbortSignal; timeoutMs?: number; onStop?: () => void; args?: string[] }): BrowserRun {
-  const { tmp } = o;
+  const own = chromeTempFits(o.tmp) ? null : makeTempDir('chrome');
+  const temp = own ?? o.tmp;
+  mkdirSync(join(temp, 'tmp'), { recursive: true });
+  mkdirSync(join(temp, 'profile'), { recursive: true });
   const tools = toolsConfig();
   const extra = [...chromeExtraArgs(process.env, tools), ...(o.args ?? [])];
   let noSandbox = sandboxOff(tools) || extra.includes('--no-sandbox');
   let retried = false;
   let stopped = false;
 
-  const start = (): ChildProcess => spawn(o.chrome, chromeArgs(join(tmp, 'profile'), extra, noSandbox), { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  const start = (): ChildProcess =>
+    spawn(o.chrome, chromeArgs(join(temp, 'profile'), extra, noSandbox), {
+      // Chrome's own TMPDIR is short even when the caller's is not
+      env: { ...process.env, TMPDIR: join(temp, 'tmp'), TMP: join(temp, 'tmp'), TEMP: join(temp, 'tmp') },
+      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+    });
 
   let child = start();
   const cdp = new Cdp(child);
@@ -206,7 +218,7 @@ export function launchBrowser(o: { chrome: string; tmp: string; signal?: AbortSi
 
   /** `No usable sandbox` stayed even though the sandbox was already off: passing --no-sandbox again will not help. */
   const sandboxHelp = (why: string): Error =>
-    new Error(`${why}\nChrome's sandbox cannot start on this machine, even with --no-sandbox. Use another Chrome or Edge (--chrome <path>, or tools.chrome), or look at the log.`);
+    new Error(`${why}\nChrome's sandbox cannot start on this machine, even with --no-sandbox. Use another Chrome or Edge (--chrome <path>, or tools.chrome), or look at the log with --keep-temp.`);
 
   const page = async () => {
     try {
@@ -242,6 +254,7 @@ export function launchBrowser(o: { chrome: string; tmp: string; signal?: AbortSi
       return child;
     },
     cdp,
+    temp,
     stop,
     page,
     async close() {
@@ -254,11 +267,17 @@ export function launchBrowser(o: { chrome: string; tmp: string; signal?: AbortSi
       stop();
       await exited;
       await new Promise((r) => setTimeout(r, 300));
+      if (keepChromeTemp()) {
+        log('warn', 'chrome.temp.kept', { temp, job: o.tmp });
+        return;
+      }
       // Chrome may still be flushing its profile for a moment; leftovers in the temp folder are not worth failing a job for
-      try {
-        rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-      } catch {
-        /* the system clears its temp folder */
+      for (const dir of own ? [temp, o.tmp] : [o.tmp]) {
+        try {
+          rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        } catch {
+          /* the system clears its temp folder */
+        }
       }
     },
   };
