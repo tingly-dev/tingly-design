@@ -182,8 +182,8 @@ export function runStateToHost(state: RunState): void;
 
 | 方向 | 消息 | 字段 | 规则 |
 |---|---|---|---|
-| 编辑器 → 宿主 | `tingly-design:ready` | 现有字段 + `surface: 'portal' \| 'console' \| 'preview'` + 可选 `kind` | `surface` 是当前挂的产品面：没有项目为 `portal`，有项目为 `console`；`kind` 是六种项目类型之一，项目文件认不出类型时省略。`preview` 预留给尚未实现的预览路由，本版不会上报。控制台等项目的 kind 确定（或打开失败）后才发 `ready`，所以每次页面加载仍只有一条，且信息完整。 |
-| 宿主 → 编辑器 | `tingly-design:open` | `{ project?, search?, surface? }` | 完整 `search` 优先；其次合法 `project` 打开它的控制台；没有项目时回门户。本版展示不了的面（没有项目的 `console`、还没有路由的 `preview`）不动作，宿主从下一条 `ready` 得知实际 `surface`；未知 `surface` 值按缺省处理。 |
+| 编辑器 → 宿主 | `tingly-design:ready` | 现有字段 + `surface: 'portal' \| 'console' \| 'preview'` + 可选 `kind` | `surface` 是当前挂的产品面：没有项目为 `portal`，有项目为 `console`；`kind` 是六种项目类型之一，项目文件认不出类型时省略。`?kind=<kind>&preview=1` 上报 `preview`。控制台等项目的 kind 确定（或打开失败）后才发 `ready`，所以每次页面加载仍只有一条，且信息完整。 |
+| 宿主 → 编辑器 | `tingly-design:open` | `{ project?, search?, surface? }` | 完整 `search` 优先；其次合法 `project` 打开它的控制台；没有项目时回门户。本版展示不了的面（没有项目的 `console`、缺少预览地址的 `preview`）不动作，宿主从下一条 `ready` 得知实际 `surface`；未知 `surface` 值按缺省处理。 |
 
 兼容：旧宿主不发 `surface` 时行为不变；旧编辑器只按 `type` 分发，忽略新字段。名字表与判断在 core 的 `embed.ts`（`SURFACES` / `isSurface`），只做纯校验。
 

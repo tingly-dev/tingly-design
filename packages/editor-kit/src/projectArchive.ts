@@ -31,7 +31,7 @@ const importAccept: Record<ProjectImportFormat, string> = {
  * The contract client is passed in because this module is shared by every surface, and the
  * PowerPoint result dialog stays the host's (`.design/suite-architecture.md`).
  */
-export function createProjectArchive(api: ApiClient, showPptxResult: ShowPptxResult) {
+export function createProjectArchive(api: Pick<ApiClient, 'archive' | 'claudeDesign' | 'projects' | 'createProject' | 'importArchive'> & Parameters<typeof applyNewOptions>[0], showPptxResult: ShowPptxResult) {
   async function saveProjectArchive(name: string, full: boolean): Promise<void> {
     const file = full ? `${name}.zip` : `${name}-files.zip`;
     try {

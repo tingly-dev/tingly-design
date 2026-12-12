@@ -1,6 +1,6 @@
 # 套件架构：门户、控制台与可替换的后端契约
 
-状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。已落地：第 1 期（API 契约类型层 + `API_ROUTES` / `projectRoute` 路由构造器）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量）、第 5 期中的 HTTP 契约一致性测试与 `Transport` 可替换传输层（P2，#752），以及 P6（store-free 门户：门户入口的构建图不再包含 `store/index.ts`，#754）。仍未落地：“可替换后端”整体（第二个实现）仍为方案。** 本文只做梳理与分期，不改产品代码、不改后端实现、不改线协议。相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
+状态：**术语读法已确认（2026-12-11）：控制台 = 产品面，另设 kind 预览。已落地：产品面定义与薄包装接入（§2.3）、第 1 期（API 契约类型层 + `API_ROUTES` / `projectRoute` 路由构造器）、第 2 期（门户/编辑器入口拆分 + kind 懒加载）、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、第 4 期（宿主 `ready.surface` / `ready.kind` / `open.surface`，纯增量）、第 5 期中的 HTTP 契约一致性测试与 `Transport` 可替换传输层（P2，#752），以及 P6（store-free 门户：门户入口的构建图不再包含 `store/index.ts`，#754）。仍未落地：“可替换后端”整体（第二个实现）仍为方案。** 相关的现行契约见 [embedding-platform.md](./embedding-platform.md)（宿主边界，protocol 2）、[tingly-box-integration.md](./tingly-box-integration.md)（未来在 TB 里接入）、[launcher.md](./launcher.md)（今天的首页）、[project-kinds.md](./project-kinds.md)（六种项目类型）。
 
 ## 0. 术语：先把“控制台”和“kind”分开
 
@@ -14,7 +14,7 @@
 
 **本文采用的读法（已确认 2026-12-11）**：用户说的“各个 kind 控制台”同时包含两件事——(1) 套件级的**产品面**（门户、td 控制台、tb 控制台及未来新增），(2) 单个 **kind 可以单独预览使用**。前者按“产品面”处理，后者按“kind 预览”处理。二者都要能被门户接入。
 
-## 1. 现状与硬假设（为什么现在还不“能拆开”）
+## 1. 历史基线与硬假设（为什么现在还不“能拆开”）
 
 今天整个产品是一个 Vite 应用加一个 Hono 服务：`main.tsx` 永远渲染同一个 `App`，`App` 用 URL 上的 `?p=` 决定画首页还是某个 kind 的编辑器；服务端用 `serveStatic` 把同一个 `index.html` 回给所有路径。门户、六种编辑器、后端因此共享一个入口、一个 store、一个静态资源根和一个 `?p=` 地址模型。下面是需要拆开的连接点，按层列，带文件证据。
 
@@ -121,7 +121,14 @@
 
 ### 2.3 控制台（Console）与 kind 预览
 
-**产品面**：td 控制台就是今天这套“首页 + 六种编辑器”的外壳；tb 控制台是将来在 TB 里的同一层。一个产品面至少提供：
+**现行契约**：core 的 `surface.ts` 用 `SurfaceDefinition` 区分本地产品 `id` 和协议 2 的 `mount`。不把品牌写进协议，也不按产品复制编辑器。`resolveSurface` 先选挂载目标，再按登记顺序选该目标下 `matches(query)` 命中的产品，未命中使用内置定义：
+
+- `preview=1` 优先，即使 kind 无效也保留只读提示；`presenter=1` 例外，沿用地址的只读保护。其次非空 `p` 选 `console`，否则 `portal`。门户不加载编辑器；控制台和有效预览共用懒加载 Console。`kinds` 限制可挂载的编辑器，预览在查找项目前检查，控制台按文件确认后再加载 kind；这不是服务端鉴权。
+- `surfaceSearch` 将宿主 `open` 转成上述地址：有效 search（合法项目或有 kind 的预览）优先，合法 project 次之；缺少目标的 console/preview 和非法项目不导航；没有项目且提示缺失、未知或 portal 时回首页。`ready.surface` 始终报实际挂载类型，不报本地 id。
+- `apps/editor/src/surface.ts` 每页只解析一次。新增 td/tb 控制台，在 `variants` 登记 `{ ...BUILTIN_SURFACES.console, id, matches, brand, identity, capabilities, Frame }`。`brand` 是初始标题，`theme` / `language` 替代服务端默认值，不盖过 URL、个人选择和宿主设置。内置面继承 HTML 标题与既有默认值，匿名、服务端能力、全部 kind。薄包装按 `identity` / `capabilities` 选择自己的身份接入和能力来源，接收 `host`、`health` 和 `children`；协议没有身份消息，不从 URL 信任身份。内置面没有包装。宿主身份实现和具体品牌导航尚未接入。
+- 门户只通过 [PortalDeps](./portal-package.md) 收项目操作、导入导出、预览、对话框和必要事实。新依赖需有门户消费点，优先由已有能力组合；不接收 store、身份或编辑器内部状态。`TopBar`、`RequestBar` 和六种 kind 始终共享。
+
+**后续目标**：**产品面**：td 控制台就是今天这套“首页 + 六种编辑器”的外壳；tb 控制台是将来在 TB 里的同一层。一个产品面至少提供：
 
 | 关注点 | 做法 | 复用 |
 |---|---|---|
@@ -210,7 +217,7 @@ export type ApiError = { status: number; code?: string; message: string };
 | 消息 | 现在 | 第 4 期（已实施，纯增量） |
 |---|---|---|
 | 宿主 → 编辑器 `hello` | `{protocol, capabilities}` | 不变 |
-| 编辑器 → 宿主 `ready` | `{version, protocol, project, search, language, capabilities}` | 追加 `surface: 'portal' \| 'console' \| 'preview'` 与可选 `kind`；无项目为 `portal`，有项目为 `console` 并在 kind 确定后带上它；`preview` 预留、本版不发 |
+| 编辑器 → 宿主 `ready` | `{version, protocol, project, search, language, capabilities}` | 追加 `surface: 'portal' \| 'console' \| 'preview'` 与可选 `kind`；无项目为 `portal`，有项目为 `console` 并在 kind 确定后带上它；预览报 `preview` |
 | 宿主 → 编辑器 `open` | `{project?, search?}` | 追加可选 `surface`；完整地址优先，其次项目，没有项目回门户；本版展示不了的面不动作，旧宿主不发就按整应用处理 |
 | `set-theme` / `set-language` / `location` / `theme-changed` / `language-changed` | 已有 | 不变 |
 
@@ -250,7 +257,7 @@ export type ApiError = { status: number; code?: string; message: string };
 ### 第 4 期：宿主契约扩展产品面（已实施，纯增量）
 
 - **改什么**：`ready` 追加 `surface` / 可选 `kind`；`open` 接受可选 `surface`；`host.ts` 分发；`docs/*/embedding.md`、[embedding-platform.md](./embedding-platform.md) §2.6 与协议兼容策略更新。`PROTOCOL` 不变（可忽略新增）。
-- **现行做法**：`Surface` 与 `isSurface` 在 core 的 `embed.ts`；`Portal` 发 `ready` 时带 `surface: 'portal'`，`Console` 等项目的 kind 确定（或打开失败）后再发，保证每次页面加载一条完整 `ready`。`open` 的 `surface` 只做校验与路由提示：完整 `search` > 合法 `project` > 无项目回门户；本版没有的 `preview` 与无项目的 `console` 不动作。
+- **现行做法**：`Surface` 与 `isSurface` 在 core 的 `embed.ts`；`Portal` 发 `ready` 时带 `surface: 'portal'`，`Console` 等项目的 kind 确定（或打开失败）后再发，保证每次页面加载一条完整 `ready`。`open` 的 `surface` 只做校验与路由提示：完整 `search` > 合法 `project` > 无项目回门户；缺地址的 `preview` 与无项目的 `console` 不动作。
 - **验证**：`e2e embed` 的 mock 宿主断言 `ready.surface`（门户 / 控制台 / 回门户）与 `kind`，并断言展示不了的面不导航；旧宿主（不发 `hello`）行为不变。
 - **风险/回退**：宿主钉死旧消息；新增字段可忽略，回退只需去掉字段。
 

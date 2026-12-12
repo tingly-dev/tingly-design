@@ -140,7 +140,7 @@ From the host:
 
 | Message | Does |
 |---|---|
-| `{ type: 'tingly-design:open', project: 'tingly-box-console-canvas', surface: 'console' }` | Opens a project; `project: null` goes back to the launcher. The optional `surface` (`portal`, `console`, `preview`) names the product surface the host means; a full `search` wins, a named `project` opens its console, and no project opens the portal. A surface this build cannot show (`console` without a project, `preview` until the preview route exists) is left alone; an unknown value is ignored. |
+| `{ type: 'tingly-design:open', project: 'tingly-box-console-canvas', surface: 'console' }` | Opens a project; `project: null` goes back to the launcher. The optional `surface` (`portal`, `console`, `preview`) names the product surface the host means; a full `search` wins, a named `project` opens its console, and no project opens the portal. A surface this build cannot show (`console` without a project, `preview` without a preview address) is left alone; an unknown value is ignored. |
 | `{ type: 'tingly-design:open', search: '?p=tingly-design-intro-slides&s=box' }` | Restores a full address the host mirrored (see `location` below). |
 | `{ type: 'tingly-design:set-theme', theme }` | Applies a theme until the page reloads; `theme` is a preset name, tokens or a Tingly Box palette ([Themes](theming.md)). |
 | `{ type: 'tingly-design:set-language', language: 'zh' }` | Switches the UI language until the page reloads; tags such as `zh-CN` or `en-US` work, unknown languages are ignored. `?lang=zh` on the framed address does the same at load. |
@@ -155,7 +155,7 @@ From the editor:
 | `{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }` | Any theme change, including the person's own pick. |
 | `{ type: 'tingly-design:language-changed', language }` | Any language change, including the person's pick in the appearance menu. |
 
-`ready.surface` says which product surface the frame shows: `portal` (the home page), `console` (one project in its editor), or `preview` (reserved for the preview route, which this version does not have, so it never sends it). `kind` is one of `design`, `slides`, `design-system`, `dashboard`, `docs` or `motion`; it is left out when no project is open or its files name no known kind. A console sends its `ready` once the project's kind is known, or once opening failed, so one `ready` per page load still carries the whole picture. Old hosts that ignore these fields behave exactly as before.
+`ready.surface` says which product surface the frame shows: `portal` (the home page), `console` (one project in its editor), or `preview` (`?kind=<kind>&preview=1`). `kind` is one of `design`, `slides`, `design-system`, `dashboard`, `docs` or `motion`; it is left out when no project is open or its files name no known kind. A console sends its `ready` once the project's kind is known, or once opening failed, so one `ready` per page load still carries the whole picture. Old hosts that ignore these fields behave exactly as before.
 
 A host that keeps `search` in its own URL (`/design?p=tingly-design-intro-slides&s=box`) gives people working back buttons, reloads and links: on load, frame `<prefix>/` + that search.
 

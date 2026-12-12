@@ -17,6 +17,7 @@ export default {
     undo: '撤销',
   },
   open: {
+    excluded: '此工作区无法打开{{kind}}项目。',
     loading: '正在打开 {{name}}…',
     failed: '这个项目打不开：{{error}}',
     home: '全部项目',
