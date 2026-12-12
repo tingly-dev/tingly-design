@@ -8,7 +8,24 @@
 
 ## 2. 决定
 
-- **默认 2 倍清晰度，不弹格式和倍率的选择**（幻灯片和动效按自身尺寸，已经很大）。文件名是作品名加页面或尺寸，成功一条提示，失败一条带原因的提示。
+- **默认 2 倍清晰度，不弹格式和倍率的选择**（幻灯片和动效按自身尺寸，已经很大）。成功一条提示，失败一条带原因的提示。
+- **文件名是作品名，再是页 / 画板名，再是变体，最后扩展名**：`作品名-页或画板名-变体.ext`。同一份文件在编辑器的下载、`tingly-design export`（写进 `renders/` 或 `--out`）和 MCP 的 `export` 里都是这个名字。名字的唯一实现是 core 的 `exportName.ts`（`safeFileStem`、`exportStem`、`pageStems`、`canvasBoardStems`），三种入口都读它，不各写一份。
+
+  | 类型 | 文件名 | 例子 |
+  |---|---|---|
+  | 画布 PNG（一个画板） | `<画布标题或项目名>-<画板标题或画板文件名>.png`；`@2x` 在扩展名前 | `AgentBoot 架构-Main@2x.png` |
+  | 画布 PNG（这一页每个画板） | 每个画板同上；同名画板用各自的文件名区分 | `提案-首页.png`、`提案-one-Home.png` |
+  | 画布 PDF | `<画布标题或项目名>.pdf`（一份 PDF 含这一页的每个画板） | `AgentBoot 架构.pdf` |
+  | 画布源文件 | 与图片同一前缀，`.dc.html` | `AgentBoot 架构-Main.dc.html` |
+  | 画布里的元素 / 图片 | 画板名后接元素 id，`@2x` 在扩展名前 | `AgentBoot 架构-Main-12@2x.png` |
+  | 幻灯片 | 保留现有 i18n 写法：`<deck>-slide-<n>.png` / 中文 `<deck>-第<n>页.png`；PDF / HTML / Markdown / 备注用 `<deck>` | `Quarterly review-slide-2.png` |
+  | PPTX | `<deck>.pptx`（只导部分页时加页范围） | `Quarterly review.pptx` |
+  | 文档整篇 | `<文档标题>`。逐 tab 的 PNG / Markdown / 微信稿在标题后加 tab 名，同名 tab 用 id 区分 | `发布说明-更新记录.png` |
+  | 看板 / 设计系统 / 动效 | `<作品标题>`（设计系统加视图名；动效加格式与高度） | `用量看板.png`、`Acme-系统-colors.png`、`promo-wide-720p.mp4` |
+
+- **跨项目写进同一个 `--out` 不静默覆盖**：命令行的 `runPage` 记住本次运行写过的名字（大小写不敏感）；目标文件已在磁盘上时，项目自己的 `renders/` 或已带本项目前缀的名字可以覆盖，项目之外的目录里内容不同的同名文件会加上项目名前缀（再撞上才加 `-2`）。编辑器的下载由浏览器自己加序号。
+- **名字一定是能落盘的**：路径分隔符和 Windows / macOS 拒绝的字符换成 `-`，控制字符删掉，结尾的点和空格去掉，Windows 的设备名（`CON`、`LPT1`…）前加 `_`，过长的名字按字符截断（不切开 emoji 或中文），中文字符原样保留。
+
 - **能在用户自己的浏览器里做，就在浏览器里做**，不依赖服务端和本机的 Chrome。画的办法是把一棵 DOM 放进 SVG foreignObject 让浏览器画（html-to-image），封装在独立的包 `@dc/export`（`rasterize`、`fontCss`、`download`、`canvasPng`），不依赖编辑器、服务端和 core。
 - **入口是各类型栏里共用的导入 / 导出菜单**（[export-menu.md](./export-menu.md)）；画法、保存和提示共用 `apps/editor/src/imageExport.ts`（`nodeToPng`、`htmlToPng`、`saveImage`），不按类型复制。
 
