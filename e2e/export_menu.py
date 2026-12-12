@@ -22,6 +22,17 @@ def markdown_of(path):
 def pages(path):
     return len(re.findall(rb'/Type\s*/Page[^s]', open(path, 'rb').read()))
 
+async def hint(pg, name):
+    """The detail a menu entry shows on hover: the info tooltip the menu shell draws (an `.mh` line before the
+    MUI menu). Empty when no tooltip shows."""
+    await pg.get_by_role('menuitem', name=name).hover()
+    tip = pg.get_by_role('tooltip')
+    try:
+        await expect(tip).to_be_visible(timeout=3000)
+        return (await tip.inner_text()).strip()
+    except AssertionError:
+        return ''
+
 # kind → (project, the exports it offers, by the name a person reads)
 KINDS = {
     'canvas': ('tingly-box-console-canvas', ['PDF', 'PNG image', 'PNG image @2x', 'Copy as PNG', 'PNG images', 'Source file']),
@@ -175,7 +186,8 @@ async def main():
         await pg.goto(f'{BASE}/?p=tingly-design-intro-slides')
         await pg.wait_for_timeout(3500)
         await pg.locator('button[aria-label="Import / Export"]').first.click()
-        check('without Chrome the PDF item says it opens the print dialog', await pg.get_by_role('menuitem', name=re.compile('^PDF')).locator('.mh', has_text='print dialog').count() == 1)
+        detail = await hint(pg, re.compile('^PDF'))
+        check('without Chrome the PDF item says it opens the print dialog', 'print dialog' in detail, detail)
         async with ctx.expect_page() as popup:
             await pg.get_by_role('menuitem', name=re.compile('^PDF')).click()
         w = await popup.value
@@ -185,7 +197,8 @@ async def main():
         await pg.goto(f'{BASE}/?p=tingly-box-usage-dashboard')
         await pg.wait_for_timeout(3500)
         await pg.locator('button[aria-label="Import / Export"]').first.click()
-        check('without Chrome the dashboard PDF item says so too', await pg.get_by_role('menuitem', name=re.compile('^PDF')).locator('.mh', has_text='print dialog').count() == 1)
+        detail = await hint(pg, re.compile('^PDF'))
+        check('without Chrome the dashboard PDF item says so too', 'print dialog' in detail, detail)
         async with ctx.expect_page() as popup:
             await pg.get_by_role('menuitem', name=re.compile('^PDF')).click()
         w = await popup.value

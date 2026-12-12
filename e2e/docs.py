@@ -406,9 +406,19 @@ async def main():
                 await route.fulfill(status=200, content_type='application/json', body='{"id":"e2e-ctx"}')
             await pg.route('**/api/projects/*/delegate', grab)
             await pg.locator('.tabname', has_text='Workflow').click()
+            await expect(body.locator('h1')).to_have_text('Workflow')
             await body.locator('p').first.click()
+            # the request is given the editor's live selection when Send is pressed: let the new tab and the
+            # click's selection settle in one of its paragraphs before sending
+            await pg.wait_for_function("""() => {
+                const n = getSelection() && getSelection().anchorNode;
+                const el = n && (n.nodeType === 1 ? n : n.parentElement);
+                return !!el && !!el.closest('.docbody p');
+            }""")
             await pg.locator('.dsask textarea').fill('what is here?')
-            await pg.locator('.dsask button[aria-label="发送"]').click()
+            send = pg.locator('.dsask button[aria-label="发送"]')
+            await expect(send).to_be_enabled()
+            await send.click()
             await wait_for(lambda: sent)
             ctx = (sent[0].get('context') or '') if sent else ''
             check('Claude Code is told the open tab and the block the cursor is in', 'tabs/workflow.md' in ctx and 'The cursor is in this paragraph' in ctx, ctx[:300])
