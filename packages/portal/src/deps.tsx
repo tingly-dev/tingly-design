@@ -36,7 +36,11 @@ export interface ImportMaterialDialogProps {
  * kind previews and dialogs; the portal package never imports the editor or its store.
  */
 export interface PortalDeps {
-  api: ApiClient;
+  // Only project management and the archive workflow, not the editor's full API.
+  api: Pick<ApiClient,
+    'projects' | 'trash' | 'closeFolder' | 'openFolder' | 'patchProject' | 'unlink' | 'link' |
+    'trashProject' | 'restoreTrashed' | 'purgeTrashed'
+  > & Parameters<typeof createProjectArchive>[0];
   /** the host allows a folder outside the projects folder (the server's `links`) */
   linksOn: boolean;
   /** the projects folder, for the New dialog's location field */

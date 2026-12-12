@@ -1,4 +1,4 @@
-import { HOST_CAPABILITIES, isHostMessage, isSurface, parseHello, type HostCapability, type HostCapabilities, type ProjectKind, type Surface } from '@dc/core';
+import { HOST_CAPABILITIES, isHostMessage, surfaceSearch, parseHello, type HostCapability, type HostCapabilities, type ProjectKind, type Surface } from '@dc/core';
 import { at } from './base';
 import { currentLanguage, setLanguage } from './i18n';
 import { setTheme, type ThemeInput } from './theme';
@@ -46,7 +46,7 @@ export type ToHost =
       search: string;
       language: string;
       capabilities: HostCapability[];
-      /** Which product surface this frame shows; `preview` is reserved for a route not built yet. */
+      /** Which product surface this frame shows. */
       surface: Surface;
       /** The kind of the open project, when one is open and its files name a kind. */
       kind?: ProjectKind;
@@ -97,37 +97,6 @@ export function goTo(project: string | null): void {
   location.href = project ? `${at('')}?p=${encodeURIComponent(project)}` : at('');
 }
 
-const PROJECT_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-
-/**
- * The host may open a project, or the launcher, from its own navigation. It may also name the
- * surface it means (`.design/suite-architecture.md` §2.5): a full address wins, then a project name
- * opens that project's console, then no project opens the portal. A surface with no address to go to
- * is left alone — a `preview` needs its `?kind=…&preview=1` in `search`, and a `console` needs a
- * project — and the next `ready` reports the surface the editor really shows. An invalid project
- * name is still ignored.
- */
-function openFromHost(project: string | null | undefined, search: string | undefined, surface: Surface | undefined): void {
-  // a preview has no project to name, only its address (`?kind=…&preview=1`)
-  const previewSearch = (search: string): boolean => {
-    const q = new URLSearchParams(search);
-    return q.get('preview') === '1' && !!q.get('kind');
-  };
-  if (typeof search === 'string' && search.startsWith('?') && (PROJECT_NAME.test(projectOf(search) ?? '') || previewSearch(search))) {
-    location.href = at('') + search;
-    return;
-  }
-  if (typeof project === 'string' && PROJECT_NAME.test(project)) {
-    goTo(project);
-    return;
-  }
-  if (project == null || project === '') {
-    if (surface === 'preview' || surface === 'console') return;
-    goTo(null);
-  }
-  // a project name that is not one: ignored, as before
-}
-
 /** One message from the host: the four it may ask of us, and its capability declaration. */
 function onHostMessage(e: MessageEvent): void {
   if (e.source !== window.parent && e.source !== window.opener) return;
@@ -136,8 +105,11 @@ function onHostMessage(e: MessageEvent): void {
   const d: unknown = e.data;
   if (!isHostMessage(d)) return;
   switch (d.type) {
-    case 'tingly-design:open':
-      return openFromHost(d.project, d.search, isSurface(d.surface) ? d.surface : undefined);
+    case 'tingly-design:open': {
+      const search = surfaceSearch(d);
+      if (search !== null) location.href = at('') + search;
+      return;
+    }
     case 'tingly-design:set-theme':
       if (d.theme) setTheme(d.theme as ThemeInput);
       return;

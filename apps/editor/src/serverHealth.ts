@@ -1,3 +1,4 @@
+import type { SurfaceDefinition } from '@dc/core';
 import { useEffect, useState } from 'react';
 import type { Health } from './api';
 import { api } from './api';
@@ -19,13 +20,13 @@ export interface HealthProbe extends HealthState {
   setHealth: (health: Health) => void;
 }
 
-export function useServerHealth(): HealthProbe {
+export function useServerHealth({ theme, language }: SurfaceDefinition): HealthProbe {
   const [result, setResult] = useState<HealthState>({ settled: false, health: null });
   useEffect(() => {
     api.health().then(
       (health) => {
-        serverDefault(health.theme);
-        serverLanguage(health.lang);
+        serverDefault(theme ?? health.theme);
+        serverLanguage(language ?? health.lang);
         setResult({ settled: true, health });
       },
       () => {
@@ -33,6 +34,6 @@ export function useServerHealth(): HealthProbe {
         setResult({ settled: true, health: null });
       },
     );
-  }, []);
+  }, [theme, language]);
   return { ...result, setHealth: (health) => setResult((r) => ({ ...r, health })) };
 }

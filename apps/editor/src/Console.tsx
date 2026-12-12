@@ -13,6 +13,7 @@ import { AiSettingsHost } from './components/AiSettingsHost';
 import { announceReady } from './host';
 import { t } from './i18n';
 import { editorUrl } from './preview';
+import { route } from './surface';
 import { useLoadedComponent } from './useLoaded';
 import type { HealthState } from './serverHealth';
 
@@ -62,8 +63,9 @@ export function Console({ project, expectedKind, healthState, surface = 'console
   const kind = useStore((s) => s.kind);
   const [failed, setFailed] = useState<string | null>(null);
   // a preview declares its kind up front: a project of another kind is refused rather than drawn as its own
+  const excluded = loaded && !route.definition.kinds.includes(kind ?? 'design');
   const mismatch = !!expectedKind && loaded && kind !== expectedKind;
-  const loader = loaded && !mismatch ? (presenter ? PRESENTER_LOADER : KIND_LOADERS[kind ?? 'design']) : null;
+  const loader = loaded && !excluded && !mismatch ? (presenter ? PRESENTER_LOADER : KIND_LOADERS[kind ?? 'design']) : null;
   const KindApp = useLoadedComponent(loader);
   const { settled, health } = healthState;
 
@@ -87,7 +89,7 @@ export function Console({ project, expectedKind, healthState, surface = 'console
 
   // the presenter console handles its own keys and must not answer the editor's shortcuts; nor may an
   // editor that is not the kind the preview asked for
-  useEffect(() => (presenter || mismatch ? undefined : installShortcuts()), [presenter, mismatch]);
+  useEffect(() => (presenter || excluded || mismatch ? undefined : installShortcuts()), [presenter, excluded, mismatch]);
 
   // the canvas editor is loaded: restore the page the launch state asked for and fit the boards
   useEffect(() => {
@@ -103,7 +105,14 @@ export function Console({ project, expectedKind, healthState, surface = 'console
   }, [KindApp, kind, mismatch]);
 
   let body: ReactNode;
-  if (mismatch) {
+  if (excluded) {
+    body = (
+      <div className="project-loading" role="alert">
+        <p>{t('app.open.excluded', { kind: kindName(kind ?? 'design') })}</p>
+        <a className="btn outline" href="?">{t('app.open.home')}</a>
+      </div>
+    );
+  } else if (mismatch) {
     // a preview naming a kind this project does not hold says so, and the way out
     body = (
       <div className="project-loading" data-preview-mismatch="">

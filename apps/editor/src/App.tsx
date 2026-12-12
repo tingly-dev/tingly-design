@@ -8,9 +8,9 @@ import { ImportDialog } from './components/ImportDialog';
 import { NewDialog, OpenFolderDialog } from './components/launcher/NewDialog';
 import { Preview as ProjectPreview } from './components/launcher/Preview';
 import { showPptxResult } from './components/ProjectImportResult';
-import { announceReady, goTo } from './host';
+import { announceReady, goTo, hostAdapter } from './host';
 import { t } from './i18n';
-import { previewRoute, type PreviewRoute } from './preview';
+import { route, type PreviewRoute } from './surface';
 import { useLoadedComponent } from './useLoaded';
 import { useServerHealth, type HealthProbe, type HealthState } from './serverHealth';
 import type { ConsoleProps } from './Console';
@@ -28,14 +28,15 @@ export function App() {
 }
 
 function Surface() {
-  const params = new URLSearchParams(location.search);
-  const project = params.get('p');
-  const preview = previewRoute();
-  const health = useServerHealth();
-  // a second window opened for a two-screen presentation is the speaker's console, even when it
-  // copied a preview address; everything else with preview=1 is a kind preview
-  if (preview.active && params.get('presenter') !== '1') return <Preview route={preview} healthState={health} />;
-  return project ? <ConsoleRoute project={project} healthState={health} /> : <Portal healthState={health} />;
+  const { definition, project } = route;
+  const health = useServerHealth(definition);
+  const Frame = route.Frame;
+  const content = {
+    portal: <Portal healthState={health} />,
+    console: <ConsoleRoute project={project!} healthState={health} />,
+    preview: <Preview route={route} healthState={health} />,
+  }[definition.mount];
+  return Frame ? <Frame definition={definition} host={hostAdapter} health={health.health}>{content}</Frame> : content;
 }
 
 /** The portal: the home page. It reads the server's capabilities, never a project's editor state. */
@@ -135,12 +136,13 @@ function Preview({ route, healthState }: { route: PreviewRoute; healthState: Hea
 
   // a preview with no editor on screen (no project to open, a kind that does not exist, a project of
   // another kind) still says which surface it is; once a console mounts, that one announces
-  const showingConsole = !!target;
+  const showingConsole = !!target && !route.excluded;
   useEffect(() => {
     if (!settled || showingConsole || finding) return;
     announceReady(health, 'preview', route.kind ?? undefined);
   }, [settled, health, showingConsole, finding, route.kind]);
 
+  if (route.excluded) return <PreviewNotice text={t('app.open.excluded', { kind: route.requested })} />;
   if (!route.kind) {
     return (
       <PreviewNotice
