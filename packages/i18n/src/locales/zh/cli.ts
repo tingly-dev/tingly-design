@@ -31,7 +31,9 @@ export default {
 
 项目由它的文件夹决定：给路径（export、prompt、history 不给就是所在的文件夹），或加 -n 按名字找。编辑器已经在这个项目文件夹上打开时，
 open 和 new 交给它来做：不会再起一个服务，启动页上马上能看到。
-除了 zip 和动效，导出由编辑器在 Chrome 里画：用已经打开的编辑器，或者为这次导出起一个、导完就停。
+除了 zip 和动效，导出由编辑器在 Chrome 里画：用已经打开的编辑器，或者为这次导出起一个、导完就停。Chrome 会自动在这台机器上找
+（CHROME_PATH、PUPPETEER_EXECUTABLE_PATH、Playwright 的缓存、常见安装目录、PATH）；也可以用 --chrome、TD_CHROME，或配置文件的
+tools.chrome 指定。
 
 选项：
   --projects <文件夹>   项目文件夹（默认：{{projects}}）
@@ -56,6 +58,7 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   --check               assemble：检查 cue 和文件，不渲染
   --print-plan          assemble：打印解析后的时间与音量，不渲染
   --files-only          export --as zip：不带改动记录和装进来的设计系统
+  --chrome <路径>       export、check：用来绘制的 Chrome 或 Edge（默认：在本机自动找）
   --speed、--fps、--quality low|medium|high、--width、--height   export：视频设置
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
   --limit <n>           history：最近 n 条（默认 20，带 --since 时全部）
@@ -182,8 +185,11 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   machine: {
     title: '这台机器上的 Tingly Design {{version}}',
     projects: '项目文件夹：{{dir}}',
-    chrome: 'Chrome 或 Edge：{{path}}',
-    noChrome: '没有 Chrome 或 Edge：请安装一个，或在配置文件（DC_CONFIG）里设置 tools.chrome。导出图片、PDF 和视频都需要它。',
+    chrome: 'Chrome 或 Edge：{{path}}{{source}}{{version}}',
+    chromeSource: '（来自 {{source}}）',
+    chromeVersion: ' · {{version}}',
+    noChrome: '没有 Chrome 或 Edge。查找过：{{searched}}',
+    chromeMissingAt: '{{from}}={{value}} 处没有可运行的 Chrome 或 Edge。查找过：{{searched}}',
     ffmpeg: 'ffmpeg：已找到',
     noFfmpeg: '没有 ffmpeg：请安装，或在配置文件（DC_CONFIG）里设置 tools.ffmpeg。导出视频需要它。',
     claude: 'Claude Code（claude）：已找到',
@@ -195,7 +201,12 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   exportAs: '{{kind}}不能导出 --as {{as}}，请用 {{formats}}。',
   needAs: '请说明导出什么：tingly-design export {{project}} --as <格式>（任何项目都可以用 zip；各类型的格式见 tingly-design --help）',
   opening: '正在 Chrome 里打开编辑器…',
-  noChrome: '这种导出由编辑器在 Chrome 或 Edge 里画，这台机器上两个都没有。请安装一个，或在配置文件（DC_CONFIG）里设置 tools.chrome。',
+  noChrome: `图片、PDF 和视频由 Chrome 或 Edge 绘制，这台机器上没有。
+  查找过：
+  {{searched}}
+  两种改法任选：
+    tingly-design export <项目> --as <格式> --chrome /path/to/chrome
+    或把 {"tools":{"chrome":"/path/to/chrome"}} 放进 {{config}}（DC_CONFIG 指向的文件）。`,
   noEditorBuild: '这种导出由编辑器的页面来画，这里还没有构建。请运行 pnpm build，或者打开编辑器（pnpm dev）后再导出。',
   noEditorPage: '编辑器没能在 Chrome 里打开（{{detail}}）。',
   noPick: '这个项目里没有 {{what}}',

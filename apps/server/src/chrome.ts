@@ -1,35 +1,16 @@
 /**
- * The Chrome or Edge already on the machine, driven over its own debugging pipe: where it is,
- * how it is started, the protocol client, and one way to open it for a job and close it again.
- * Rendering, PDF printing and the page exports (`render.ts`, `pdf.ts`, `pageExport.ts`) share it.
+ * Starting the Chrome or Edge this machine has, over its own debugging pipe: the flags it is
+ * given, the protocol client, and one way to open it for a job and close it again. Rendering,
+ * PDF printing and the page exports (`render.ts`, `pdf.ts`, `pageExport.ts`) share it. Where the
+ * browser is: `chromeFind.ts`; `.design/chrome-launch.md` is the design.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG } from './config';
 
-/** The first Chrome-family browser we can run: `tools.chrome`, then the usual places on each system, then Playwright's own. */
-export function findChrome(): string | null {
-  const fromConfig = CONFIG.tools.chrome;
-  if (fromConfig) return existsSync(fromConfig) ? fromConfig : null;
-  const home = process.env.HOME ?? '';
-  const pf = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean) as string[];
-  const candidates =
-    process.platform === 'darwin'
-      ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Chromium.app/Contents/MacOS/Chromium', join(home, 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome')]
-      : process.platform === 'win32'
-        ? pf.flatMap((d) => [join(d, 'Google/Chrome/Application/chrome.exe'), join(d, 'Microsoft/Edge/Application/msedge.exe'), join(d, 'Chromium/Application/chrome.exe')])
-        : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge', '/snap/bin/chromium', '/opt/google/chrome/chrome'];
-  for (const c of candidates) if (existsSync(c)) return c;
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (existsSync(root)) {
-    for (const d of readdirSync(root).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse()) {
-      const p = join(root, d, 'chrome-linux', 'chrome');
-      if (existsSync(p)) return p;
-    }
-  }
-  return null;
-}
+export { describeSearch, describeSearchLines, findChrome, findOnPath, probeChrome, probeChromeCached, SOURCE_LABEL, versionOf } from './chromeFind';
+export type { ChromeProbe, ChromeSource } from './chromeFind';
 
 /**
  * How we start Chrome: headless, driven over its debugging pipe. Its sandbox needs
