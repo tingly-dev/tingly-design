@@ -322,3 +322,74 @@ export type ApiError = { status: number; code?: string; message: string };
 ---
 
 相关：[architecture.md](../docs/en/architecture.md)（现行结构）、[embedding.md](../docs/en/embedding.md)（宿主契约）、[project-kinds.md](./project-kinds.md)（六种类型的登记与矩阵）。
+
+## 附录 A：当前实现架构图（2026-12-12）
+
+以下是 main 上当前实现的模块与调用关系，不是分期提案；图中的文件、消息和参数以代码为准，只描述现状。
+
+```
+宿主 / 普通浏览器
+  │  URL: ?p=<project> · ?kind=<kind>&preview=1 · ?presenter=1
+  │  postMessage(protocol 2): hello · open(project?, surface?) · set-theme · set-language
+  │  ← ready(surface, kind?) · location · theme-changed · language-changed
+  ▼
+apps/editor (Vite SPA)
+  main.tsx —— 不静态 import 编辑器 store（仅 DEV 下动态 import './store' 取 __dc）
+    └─ App.tsx : Surface
+         ├─ Portal（没有 ?p=）
+         │    ├─ launcher/*：项目卡片、分组/文件夹、回收站、新建/导入
+         │    │   （health/links 等事实由 Portal 以 props 传入，Portal 不读编辑器 store）
+         │    ├─ Toasts（components/Toasts.tsx，读自己的 toasts store）
+         │    └─ AiSettings（门户自己的入口；控制台从请求栏 / 项目菜单打开）
+         ├─ ConsoleRoute（?p=<project>）→ import("./Console") 动态加载
+         │    ├─ Console.tsx 宿主：ChatSlots · SearchHost · ShortcutsHost
+         │    │                     · VersionHistoryHost · AiSettingsHost · Toasts
+         │    ├─ 各 kind 的 App：TopBar · ProjectMenu · RequestBar · Inspector / 侧栏
+         │    ├─ KIND_LOADERS[canvas|slides|design-system|dashboard|docs|motion] 按需 import
+         │    └─ 编辑器 store（zustand，只在这个 chunk 的模块图里）
+         └─ Preview（?kind=<kind>&preview=1）
+              └─ 同一套 KIND_LOADERS，只挂一种 kind；对磁盘只读
+                 编辑只写 store.previewEdits，写请求被拒（403 preview-readonly）
+  页面运行时：sandbox iframe（画板 / 幻灯片 / 动效），postMessage 协议
+
+        │ 组件不 import apps/server；所有 HTTP 只经过契约客户端
+        ▼
+contracts（packages/core）
+  apiContract.ts
+    ApiClient（86 个操作）· ApiError
+    API_ROUTES / projectRoute(p) —— 纯字符串路由，URL 与旧实现逐字一致
+    Transport { call(path, init), events(path, onData, onStatus) }
+    requestJson / requestWrite(baseVersion→409) / subscribeEvents
+  apiTypes.ts —— 线上 DTO（FileState、ServerEvent、Turn、Health …）
+  embed.ts    —— SURFACES / isSurface / protocol 2
+
+        │ apps/editor/src/api.ts: createApi(transport = browserTransport())
+        │ browserTransport = 默认 fetch + EventSource（可替换；内存 transport 见 core 测试）
+        ▼ HTTP /api/... + SSE
+
+implementation A：apps/server（Hono）
+  app.ts
+    /api/health · /api/projects · /api/folders · /api/links · /api/trash
+    /api/projects/:p/file（baseVersion → 409）· versions · journal/SSE
+    delegate（claude CLI，每项目一条会话）· transcript/conversation
+    render/export（本机 Chrome、ffmpeg）· git/stages · archive/import
+    design systems · linked pages · conversions · assets/uploads · ai-config
+  routes/* 按资源分文件 · store/* 文件系统项目发现
+  AI 密钥只在服务端（契约保证浏览器拿不到）
+
+        ▼
+projects/<name>/ 纯文件即真相：canvas.json + *.dc.html · deck.json + slides/ ·
+                 design-system.json + tokens.json · dash.json + datasets/ ·
+                 doc.json + tabs/ · motion.json + scenes/
+```
+
+**四条边界**
+
+- **门户不 import 编辑器**：`App.tsx` 的 `Portal` 只用 `launcher/*`、`Toasts`、`AiSettings` 与 `api`；编辑器 store 不在门户的模块图里（#754）。
+- **编辑器不 import 门户**：`Console.tsx` 不 import `launcher/*`；打开一个项目或一种 kind 只需要 `?p=` / `?kind=<k>&preview=1` 与契约客户端。
+- **控制台只做外壳**：`Console.tsx` 负责项目加载、共享宿主（`ChatSlots` / `SearchHost` / `ShortcutsHost` / `VersionHistoryHost` / `AiSettingsHost` / `Toasts`）、`KIND_LOADERS` 与预览/演讲者的分流；每种 kind 自己的栏与面板留在该 kind 的 App 里。
+- **前端只依赖契约**：组件不 import `apps/server`；HTTP 与 SSE 只经 `apiContract.ts` 的 `ApiClient` / `Transport`，`apps/server` 是其中一个实现。
+
+**一次典型路径**
+
+`Portal` 打开一张卡片 → `?p=<project>` → `ConsoleRoute` 动态 import `./Console` → `KIND_LOADERS[<kind>]` 挂载该 kind 的编辑器 → 舞台上的 sandbox iframe 画页面 → 一次编辑 `PUT /api/projects/:p/file`（带 `baseVersion`；版本不符回 409 与当前内容，编辑器重放）→ 服务端广播 `file` SSE 事件，所有打开的项目窗口更新。
