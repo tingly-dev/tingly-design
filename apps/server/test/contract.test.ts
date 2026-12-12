@@ -199,6 +199,8 @@ beforeAll(async () => {
   process.env.DC_CONFIG = join(root, 'ai.json');
   process.env.DC_BASE_PATH = '';
   process.env.DC_LOG_LEVEL = 'silent';
+  // the suite exercises the unguarded server first; the token tests turn the variable on themselves
+  delete process.env.DC_API_TOKEN;
 
   // the fake claude: a script on Linux/macOS, a .cmd shim on Windows (the server runs batch files through cmd.exe)
   fakeCommand = join(root, 'bin', process.platform === 'win32' ? 'fake-claude.mjs' : 'claude');
@@ -234,6 +236,7 @@ afterAll(async () => {
   delete process.env.DC_CONFIG;
   delete process.env.DC_BASE_PATH;
   delete process.env.DC_LOG_LEVEL;
+  delete process.env.DC_API_TOKEN;
 });
 
 describe('discovery', () => {
