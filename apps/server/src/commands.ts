@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, WIZARD_KINDS, type WizardGiven, type AgentStep, outlineProject, settingsProject, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
-import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST } from './layout';
+import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
 import { call, findEditor, ownEditor } from './running';
 import { createProject, isProjectName, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
@@ -382,7 +382,7 @@ async function snapshots(ctx: Ctx, p: Project, problems: ProjectProblem[], out?:
         const seek = await checkSeek({ dir: p.dir, runtime, format });
         if (!seek.ok && seek.worst) problems.push({ level: 'warning', file: `motion.json#${format}`, code: 'seek', params: { count: seek.total - seek.same, total: seek.total, at: Math.round(seek.worst.at) } });
       } catch (e) {
-        if (e instanceof RenderError && e.code === 'no-renderer') throw new CommandError(t('errors.noRenderer'), 1);
+        if (e instanceof RenderError && e.code === 'no-renderer') throw await noRenderer(t);
         fail(`motion.json#${format}`, (e as Error).message);
       }
     }
@@ -559,7 +559,7 @@ async function exportMotion(ctx: Ctx, p: Project, as: 'mp4' | 'gif' | 'png', o: 
       });
       done.push({ format, file: r.file, ...(r.coverFile ? { cover: r.coverFile } : {}) });
     } catch (e) {
-      if (e instanceof RenderError && e.code === 'no-renderer') throw new CommandError(t('errors.noRenderer'), 1);
+      if (e instanceof RenderError && e.code === 'no-renderer') throw await noRenderer(t);
       throw new CommandError(t('errors.renderFailed', { detail: (e as Error).message }), 1);
     }
   }
@@ -608,7 +608,7 @@ async function exportPostFolder(ctx: Ctx, p: Project, o: ExportOptions): Promise
     const files = [video, written.timing, written.post];
     return { files, failed: [], formats: [{ format, file: video }], post: { dir, files, starter: written.starter } };
   } catch (e) {
-    if (e instanceof RenderError && e.code === 'no-renderer') throw new CommandError(t('errors.noRenderer'), 1);
+    if (e instanceof RenderError && e.code === 'no-renderer') throw await noRenderer(t);
     if (e instanceof CommandError) throw e;
     throw new CommandError(t('errors.renderFailed', { detail: (e as Error).message }), 1);
   }
@@ -686,6 +686,18 @@ async function withEditor<T>(ctx: Ctx, p: Project, page: boolean, fn: (at: { api
   }
 }
 
+/** The error for a machine with no Chrome: what was looked in, and the two ways to point at one. */
+async function noChrome(t: ReturnType<typeof translator>): Promise<CommandError> {
+  const { describeSearchLines, probeChromeCached } = await import('./chrome');
+  return new CommandError(t('cli.noChrome', { searched: describeSearchLines(probeChromeCached()), config: CONFIG_FILE }), 1);
+}
+
+/** A renderer that is not there: Chrome's absence is the one with a fix of its own; otherwise ffmpeg is missing. */
+async function noRenderer(t: ReturnType<typeof translator>): Promise<CommandError> {
+  const { findChrome } = await import('./chrome');
+  return findChrome() ? new CommandError(t('errors.noRenderer'), 1) : noChrome(t);
+}
+
 /** The files the menu's items made, written to `dir`; what failed, in words. */
 async function runPage(ctx: Ctx, p: Project, jobs: PageJob[], dir: string, onOpening?: () => void, look?: { fixed: boolean; page?: boolean; slide?: boolean }): Promise<ExportResult & { layout?: PageLayout[] }> {
   const t = translator(ctx.lang);
@@ -695,7 +707,7 @@ async function runPage(ctx: Ctx, p: Project, jobs: PageJob[], dir: string, onOpe
   try {
     ({ results, issues, layout } = await withEditor(ctx, p, true, (at) => exportFromPage({ editor: at.page, project: at.name, lang: ctx.lang, jobs, layout: look })));
   } catch (e) {
-    if (e instanceof PageExportError && e.code === 'no-chrome') throw new CommandError(t('cli.noChrome'), 1);
+    if (e instanceof PageExportError && e.code === 'no-chrome') throw await noChrome(t);
     if (e instanceof PageExportError && e.code === 'no-editor') throw new CommandError(t('cli.noEditorPage', { detail: e.message }), 1);
     throw e;
   }
