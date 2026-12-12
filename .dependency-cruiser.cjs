@@ -2,17 +2,19 @@
  * Which package may import which (docs/en/architecture.md): the arrows only go one way.
  *   export, i18n      import no other package
  *   core              imports no other package
+ *   export, i18n      import no other package
+ *   api-client        core, export
  *   import            core, i18n
  *   sandbox           core, export
  *   server            core, export, i18n
- *   editor            core, export, i18n, import, ui
+ *   editor            core, export, i18n, import, ui, api-client
  *   ui                no other package (MUI, emotion, Tabler only)
  * Nothing imports sandbox: it is used as its built IIFEs. Tests are not checked.
  * `pnpm depcheck` runs it; CI fails on a new arrow or a new cycle (see .design/import-cycles.md).
  */
-const sources = ['apps/editor', 'apps/server', 'packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/sandbox', 'packages/ui'];
+const sources = ['apps/editor', 'apps/server', 'packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/sandbox', 'packages/ui', 'packages/api-client'];
 const allowed = {
-  'apps/editor': ['packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/ui'],
+  'apps/editor': ['packages/core', 'packages/export', 'packages/i18n', 'packages/import', 'packages/ui', 'packages/api-client'],
   'apps/server': ['packages/core', 'packages/export', 'packages/i18n'],
   'packages/core': [],
   'packages/export': [],
@@ -20,6 +22,7 @@ const allowed = {
   'packages/import': ['packages/core', 'packages/i18n'],
   'packages/sandbox': ['packages/core', 'packages/export'],
   'packages/ui': [],
+  'packages/api-client': ['packages/core', 'packages/export'],
 };
 
 module.exports = {
