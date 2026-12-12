@@ -1,6 +1,6 @@
 # 门户包：`packages/portal` 的抽取方案
 
-状态：**方案（未实施）**。本文只定下一步 `packages/portal` 的边界与分期；实现前不改产品代码。相关背景见 [suite-architecture.md](./suite-architecture.md)（产品面与 kind 的分层）和 [launcher.md](./launcher.md)（今天的启动页）。
+状态：**第一刀已实施**（`Launcher` / `ProjectCards` / `TrashDialog` / `kinds` / `recent` 已进 `@dc/portal`，编辑器以 slots 注入）；第二刀以后仍为方案。相关背景见 [suite-architecture.md](./suite-architecture.md)（产品面与 kind 的分层）和 [launcher.md](./launcher.md)（今天的启动页）。
 
 ## 1. 目标与约束
 
@@ -77,7 +77,9 @@ export interface PortalDeps {
 - `components/launcher/Launcher.tsx` 只保留一行 re-export（或删除并改 `App.tsx` 的唯一 import）；`NewDialog` 的 `kinds` import 改到 `@dc/portal/kinds`，其余不动。
 - 不移动 `NewDialog` / `newKinds` / `Preview` / `FolderPicker` / `TemplatePicker` / `BoardSizePicker` / `LookPicker` / `Ratio` / `motionSizes` / `ImportDialog`。
 
-## 4. 后续分期（待第一刀确认后）
+第一刀已实施：`Launcher` 以 `deps` 接收注入面，`ProjectCards` / `TrashDialog` 通过 `PortalProvider` 取 api 与预览；`App.tsx` 从 `@dc/portal` 取 `Launcher` 并传入编辑器自己的 `Preview` / `NewDialog` / `OpenFolderDialog` / `ImportDialog` / `showPptxResult` / `goTo`。
+
+## 4. 后续分期（第一刀之后）
 
 1. **NewDialog 的 kind 字段**：把 `newKinds` 做成 `Record<ProjectKind, KindNewFields>` 注入，或把 `NewDialog` 移入 portal 并注入 `SizePicker` / `DesignSystemPicker` / `TemplatePicker`；`motionSizes`（纯数据 + `local`）可进 editor-kit。
 2. **Preview 的 kind 渲染**：若 portal 还要承担模板/卡片预览，评估 `Specimen` / `previewDoc` / `MotionFrame` 是进 editor-kit 还是继续作为 slot；图片与 iframe 预览需要 `base`，保持注入更安全。
