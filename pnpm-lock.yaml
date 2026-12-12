@@ -32,6 +32,9 @@ importers:
       '@ant-design/x-markdown':
         specifier: 2.9.0
         version: 2.9.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@dc/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@dc/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -172,6 +175,15 @@ importers:
       vitest:
         specifier: ^5.0.3
         version: 5.0.3(@types/node@24.19.2)(happy-dom@20.14.6)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/api-client:
+    dependencies:
+      '@dc/core':
+        specifier: workspace:*
+        version: link:../core
+      '@dc/export':
+        specifier: workspace:*
+        version: link:../export
 
   packages/core:
     dependencies:
