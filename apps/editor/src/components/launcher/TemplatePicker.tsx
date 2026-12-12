@@ -20,7 +20,7 @@ import {
 import { chatMarkdown } from '../../chatMarkdown';
 import { currentLanguage } from '../../i18n';
 import { useElementSize } from '../../hooks';
-import { KindIcon } from './kinds';
+import { KindIcon } from '@dc/portal/kinds';
 import { Preview } from './Preview';
 
 interface Info {

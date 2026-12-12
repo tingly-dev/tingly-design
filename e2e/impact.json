@@ -574,7 +574,7 @@
         "apps/server/src/paths.ts",
         "apps/server/src/running.ts",
         "apps/editor/src/components/launcher/FolderPicker.tsx",
-        "apps/editor/src/components/launcher/kinds.tsx"
+        "packages/portal/src/kinds.tsx"
       ],
       "suites": [
         "folders",

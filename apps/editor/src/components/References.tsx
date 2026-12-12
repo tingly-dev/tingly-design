@@ -6,7 +6,7 @@ import { toast, useStore } from '../store';
 import { Dialog } from './Dialog';
 import { Chip } from './ui/Chip';
 import { FolderOpen } from './icons';
-import { KindIcon } from './launcher/kinds';
+import { KindIcon } from '@dc/portal/kinds';
 
 /** One thing that can be consulted: where it is, what to call it, and what it is. */
 interface Choice {

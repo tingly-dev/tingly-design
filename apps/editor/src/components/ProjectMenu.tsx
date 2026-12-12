@@ -9,7 +9,7 @@ import { updateAllLinked, useChangedCount } from '../linkedPages';
 import { ReferencesDialog } from './References';
 import { Menu, MenuDivider, MenuHeading, MenuItem } from './Menu';
 import { open, readRecent } from './launcher/recent';
-import { KindIcon } from './launcher/kinds';
+import { KindIcon } from '@dc/portal/kinds';
 import { NewDialog } from './launcher/NewDialog';
 
 const SHOWN = 8;

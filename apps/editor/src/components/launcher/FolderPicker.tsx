@@ -4,7 +4,7 @@ import { IconArrowUp, IconHome } from '@tabler/icons-react';
 import { api, type BrowseResult } from '../../api';
 import { Dialog } from '../Dialog';
 import { GroupFolder } from '../icons';
-import { KindIcon } from './kinds';
+import { KindIcon } from '@dc/portal/kinds';
 
 /** A path is read from its end, where the folder's own name is: a box that is not being typed in shows that end. */
 export const showEnd = (e: { currentTarget: HTMLInputElement }) => {

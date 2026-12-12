@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type TrashedProject } from '@dc/core';
-import { api } from '../../api';
-import { toast } from '../../toasts';
-import { Dialog } from '../Dialog';
-import { askConfirm } from '../ConfirmDialog';
+import { toast } from '@dc/editor-kit/toasts';
+import { Dialog } from '@dc/editor-kit/components/Dialog';
+import { askConfirm } from '@dc/editor-kit/components/ConfirmDialog';
+import { usePortal } from './deps';
 import { KIND, KindIcon } from './kinds';
 import { ago } from './ProjectCards';
 
 /** Deleted projects: each can come back whole, or be deleted for good (the one step that asks). */
 export function TrashDialog({ initial, onClose, onChanged }: { initial: TrashedProject[]; onClose: () => void; onChanged: () => void }) {
   const { t } = useTranslation();
+  const { api } = usePortal();
   const [items, setItems] = useState<TrashedProject[]>(initial);
   useEffect(() => {
     if (!items.length) onClose();

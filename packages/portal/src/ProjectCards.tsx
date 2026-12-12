@@ -2,13 +2,11 @@ import { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { type ProjectCard, type ProjectKind } from '@dc/core';
-import { FileZip, GroupFolder, More, Plus, Rename, Trash, Unlink } from '../icons';
-import { saveProjectArchive } from '../../projectArchive';
-import { Menu, MenuDivider, MenuItem } from '../Menu';
-import { useElementSize } from '../../hooks';
-import { Preview } from './Preview';
+import { FileZip, GroupFolder, More, Plus, Rename, Trash, Unlink } from '@dc/editor-kit/components/icons';
+import { Menu, MenuDivider, MenuItem } from '@dc/editor-kit/components/Menu';
+import { useElementSize } from '@dc/editor-kit/hooks';
+import { usePortal } from './deps';
 import { KIND, KindIcon } from './kinds';
-import { open } from './recent';
 
 export function ago(t: TFunction, iso: string | null): string {
   if (!iso) return '';
@@ -33,13 +31,14 @@ function MoreButton({ p, onMore }: { p: ProjectCard; onMore: (name: string, at: 
 
 export function Card({ p, recent, flat, onMore }: { p: ProjectCard; recent: boolean; flat: boolean; onMore: (name: string, at: DOMRect) => void }) {
   const { t } = useTranslation();
+  const { open, renderPreview } = usePortal();
   const [ref, { w: width }] = useElementSize<HTMLButtonElement>();
   const k = KIND[p.kind];
   const kindName = t(`launcher.kind.${p.kind}.name`);
   return (
     <div className="lcell">
       <button ref={ref} className={`lcard t-${k.tone}`} data-project={p.name} data-kind={p.kind} onClick={() => open(p.name)} aria-label={t('launcher.card.open', { title: p.title, kind: kindName })}>
-        <Preview p={p.preview} project={p.name} width={width} />
+        {renderPreview(p, width)}
         <div className="lbody">
           <div className="ltitle">
             <span className="name">{p.title || p.name}</span>
@@ -69,6 +68,7 @@ export function Card({ p, recent, flat, onMore }: { p: ProjectCard; recent: bool
 /** One project as a line: no preview, so a long list stays light. */
 export function Row({ p, recent, onMore }: { p: ProjectCard; recent: boolean; onMore: (name: string, at: DOMRect) => void }) {
   const { t } = useTranslation();
+  const { open } = usePortal();
   const k = KIND[p.kind];
   const kindName = t(`launcher.kind.${p.kind}.name`);
   return (
@@ -116,6 +116,7 @@ function MenuInput({ value, onChange, onEnter, label, placeholder }: { value: st
 /** What a project's ⋯ opens: its actions, then the rename box or the group list. */
 export function ProjectActions({ p, at, groups, onClose, onRename, onMove, onSub, onUnlink, onDelete }: { p: ProjectCard; at: { x: number; y: number }; groups: string[]; onClose: () => void; onRename: (title: string) => void; onMove: (group: string) => void; onSub?: () => void; onUnlink: () => void; onDelete: () => void }) {
   const { t } = useTranslation();
+  const { archive } = usePortal();
   const [step, setStep] = useState<'menu' | 'rename' | 'group'>('menu');
   const [text, setText] = useState(p.title || p.name);
   const typed = text.trim();
@@ -129,7 +130,7 @@ export function ProjectActions({ p, at, groups, onClose, onRename, onMove, onSub
           <MenuItem label={t('launcher.rename.menu')} icon={<Rename />} onSelect={() => setStep('rename')} />
           <MenuItem label={t('launcher.group.moveTo')} icon={<GroupFolder />} onSelect={() => (setText(''), setStep('group'))} />
           {onSub && <MenuItem label={t('launcher.sub.menu')} icon={<Plus />} onSelect={() => (onSub(), onClose())} />}
-          <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), void saveProjectArchive(p.name, true))} />
+          <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), void archive.saveProjectArchive(p.name, true))} />
           {!p.path && (
             <>
               <MenuDivider />
