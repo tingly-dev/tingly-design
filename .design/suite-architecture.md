@@ -330,8 +330,8 @@ export type ApiError = { status: number; code?: string; message: string };
 ```
 宿主 / 普通浏览器
   │  URL: ?p=<project> · ?kind=<kind>&preview=1 · ?presenter=1
-  │  postMessage(protocol 2): hello · open(project?, surface?) · set-theme · set-language
-  │  ← ready(surface, kind?) · location · theme-changed · language-changed
+  │  postMessage(protocol 2): hello · open(project?, surface?) · set-theme · set-language（host → app）
+  │  ← ready(surface, kind?) · location（app → host）
   ▼
 apps/editor (Vite SPA)
   main.tsx —— 不静态 import 编辑器 store（仅 DEV 下动态 import './store' 取 __dc）
