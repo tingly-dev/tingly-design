@@ -50,6 +50,9 @@ importers:
       '@dc/import':
         specifier: workspace:*
         version: link:../../packages/import
+      '@dc/portal':
+        specifier: workspace:*
+        version: link:../../packages/portal
       '@dc/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -327,6 +330,37 @@ importers:
       vitest:
         specifier: ^5.0.3
         version: 5.0.3(@types/node@26.6.5)(happy-dom@20.14.6)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/portal:
+    dependencies:
+      '@dc/core':
+        specifier: workspace:*
+        version: link:../core
+      '@dc/editor-kit':
+        specifier: workspace:*
+        version: link:../editor-kit
+      '@tabler/icons-react':
+        specifier: 3.49.0
+        version: 3.49.0(react@19.3.0)
+      i18next:
+        specifier: ^26.4.4
+        version: 26.4.4(typescript@5.9.3)
+      react-i18next:
+        specifier: ^17.0.16
+        version: 17.0.16(i18next@26.4.4(typescript@5.9.3))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.3.0(@types/react@19.3.0)
+      react:
+        specifier: ^19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: ^19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/sandbox:
     dependencies:

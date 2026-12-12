@@ -7,7 +7,7 @@ import { NAME_RE, freeName, slugOf } from '../../projectName';
 import { readSizes, type Size } from '../motion/motionSizes';
 import { applyNewOptions } from '../../newProject';
 import { Dialog } from '../Dialog';
-import { KINDS, KindIcon } from './kinds';
+import { KINDS, KindIcon } from '@dc/portal/kinds';
 import { KIND_NEW, type NewState } from './newKinds';
 import { TemplatePicker } from './TemplatePicker';
 import { open } from './recent';

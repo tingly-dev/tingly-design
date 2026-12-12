@@ -111,7 +111,7 @@
         "apps/editor/src/components/RowMenu.tsx",
         "apps/editor/src/components/Segmented.tsx",
         "apps/editor/src/components/InlineRename.tsx",
-        "apps/editor/src/components/Appearance.tsx",
+        "packages/editor-kit/src/components/Appearance.tsx",
         "apps/editor/src/components/PreviewAs.tsx",
         "apps/editor/src/components/SyncStatus.tsx",
         "apps/editor/src/shortcutHelp.ts",
@@ -574,7 +574,7 @@
         "apps/server/src/paths.ts",
         "apps/server/src/running.ts",
         "apps/editor/src/components/launcher/FolderPicker.tsx",
-        "apps/editor/src/components/launcher/kinds.tsx"
+        "packages/portal/src/kinds.tsx"
       ],
       "suites": [
         "folders",

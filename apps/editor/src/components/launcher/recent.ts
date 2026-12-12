@@ -1,21 +1,9 @@
 import { goTo } from '../../host';
+import { rememberOpen, readRecent } from '@dc/portal/recent';
 
-const RECENT_KEY = 'dc:recent-projects';
-
-export function readRecent(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-export function open(name: string) {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([name, ...readRecent().filter((n) => n !== name)].slice(0, 20)));
-  } catch {
-    // private mode: nothing to remember
-  }
+/** The portal remembers recents; opening one is this app's navigation (host.goTo). */
+export { readRecent };
+export function open(name: string): void {
+  rememberOpen(name);
   goTo(name);
 }

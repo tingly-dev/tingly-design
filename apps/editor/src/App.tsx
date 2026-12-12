@@ -1,10 +1,14 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import type { ProjectCard, ProjectKind } from '@dc/core';
+import { Launcher, type PortalDeps } from '@dc/portal';
 import { api } from './api';
-import { Launcher } from './components/launcher/Launcher';
 import { Toasts } from './components/Toasts';
 import { AiSettings } from './components/AiSettings';
-import { announceReady } from './host';
+import { ImportDialog } from './components/ImportDialog';
+import { NewDialog, OpenFolderDialog } from './components/launcher/NewDialog';
+import { Preview as ProjectPreview } from './components/launcher/Preview';
+import { showPptxResult } from './components/ProjectImportResult';
+import { announceReady, goTo } from './host';
 import { t } from './i18n';
 import { previewRoute, type PreviewRoute } from './preview';
 import { useLoadedComponent } from './useLoaded';
@@ -41,15 +45,24 @@ function Portal({ healthState }: { healthState: HealthProbe }) {
   useEffect(() => {
     if (settled) announceReady(health, 'portal');
   }, [settled, health]);
+  // health is the portal's own fact: hand it down rather than let the launcher subscribe to the editor store.
+  // The editor keeps the kind-specific pieces (previews, New, material import) and passes them in.
+  const deps: PortalDeps = {
+    api,
+    linksOn: health?.links !== false,
+    projectsPath: health?.projectsPath ?? '',
+    projectsInRepo: !!health?.projectsInRepo,
+    onOpenAiSettings: () => setAiSettingsOpen(true),
+    openProject: goTo,
+    renderPreview: (project, width) => <ProjectPreview p={project.preview} project={project.name} width={width} />,
+    NewProjectDialog: NewDialog,
+    OpenFolderDialog,
+    ImportMaterialDialog: ImportDialog,
+    showPptxResult,
+  };
   return (
     <>
-      {/* health is the portal's own fact: hand it down rather than let the launcher subscribe to the editor store */}
-      <Launcher
-        linksOn={health?.links !== false}
-        projectsPath={health?.projectsPath ?? ''}
-        projectsInRepo={!!health?.projectsInRepo}
-        onOpenAiSettings={() => setAiSettingsOpen(true)}
-      />
+      <Launcher deps={deps} />
       {aiSettingsOpen && <AiSettings onClose={() => setAiSettingsOpen(false)} onSaved={setHealth} />}
       <Toasts />
     </>

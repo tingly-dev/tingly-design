@@ -2,21 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconFileImport, IconPlus, IconSearch } from '@tabler/icons-react';
 import { type ProjectCard, type ProjectKind, type TrashedProject } from '@dc/core';
-import { api } from '../../api';
-import { toast } from '../../toasts';
-import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '../icons';
-import { chooseProjectArchive, importProjectFile, isProjectImportFile } from '../../projectArchive';
-import { Menu, MenuDivider, MenuItem } from '../Menu';
-import { Appearance, LanguageMenu } from '../Appearance';
-import { ISSUES_URL, REPO_URL } from '../../links';
-import { ImportDialog } from '../ImportDialog';
-import { droppedFiles, pickedFromText, readPicked, type Picked } from '../../importer';
-import { readPref, writePref } from '../../local';
-import { NewDialog, OpenFolderDialog } from './NewDialog';
+import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '@dc/editor-kit/components/icons';
+import { Menu, MenuDivider, MenuItem } from '@dc/editor-kit/components/Menu';
+import { Appearance, LanguageMenu } from '@dc/editor-kit/components/Appearance';
+import { ISSUES_URL, REPO_URL } from '@dc/editor-kit/links';
+import { readPref, writePref } from '@dc/editor-kit/local';
+import { toast } from '@dc/editor-kit/toasts';
+import { PortalProvider, usePortal, type PortalDeps } from './deps';
 import { Card, NewTile, ProjectActions, Row } from './ProjectCards';
 import { TrashDialog } from './TrashDialog';
 import { KIND, KINDS, KindIcon } from './kinds';
-import { open, readRecent } from './recent';
+import { readRecent } from './recent';
+import { droppedFiles, pickedFromText, readPicked, type Picked } from '@dc/editor-kit/importer';
 
 const VIEW_KEY = 'dc:launcher-view';
 const FOLDED_KEY = 'dc:launcher-folded-groups';
@@ -55,20 +52,20 @@ function arrowNav(e: React.KeyboardEvent<HTMLElement>) {
   best?.focus();
 }
 
-/** What the portal knows from the server's health: the launcher reads it from its surface, not the editor store. */
-export interface LauncherProps {
-  /** the host allows a folder outside the projects folder (the server's `links`) */
-  linksOn: boolean;
-  /** the projects folder, for the New dialog's location field */
-  projectsPath: string;
-  /** the projects folder is itself inside a git repository */
-  projectsInRepo: boolean;
-  /** open the AI model settings dialog, which the shell mounts once for every surface */
-  onOpenAiSettings: () => void;
+/** The launcher page; `deps` is what the surface supplies (`.design/portal-package.md`). */
+export function Launcher({ deps }: { deps: PortalDeps }) {
+  return (
+    <PortalProvider deps={deps}>
+      <LauncherBody />
+    </PortalProvider>
+  );
 }
 
-export function Launcher({ linksOn, projectsPath, projectsInRepo, onOpenAiSettings }: LauncherProps) {
+function LauncherBody() {
   const { t } = useTranslation();
+  const {
+    api, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open,
+  } = usePortal();
   const [list, setList] = useState<ProjectCard[] | null>(null);
   const [tab, setTab] = useState<ProjectKind | 'all'>('all');
   const [q, setQ] = useState('');
@@ -253,8 +250,8 @@ export function Launcher({ linksOn, projectsPath, projectsInRepo, onOpenAiSettin
         const material = droppedFiles(e.dataTransfer);
         void (async () => {
           const dropped = await material;
-          if (files.length === 1 && await isProjectImportFile(files[0])) {
-            const name = await importProjectFile(files[0]);
+          if (files.length === 1 && await archive.isProjectImportFile(files[0])) {
+            const name = await archive.importProjectFile(files[0]);
             if (name) open(name);
             return;
           }
@@ -435,7 +432,7 @@ export function Launcher({ linksOn, projectsPath, projectsInRepo, onOpenAiSettin
                     {format === 'zip' ? <FileZip /> : <IconFileImport size={14} stroke={1.7} aria-hidden="true" />}
                   </span>
                 }
-                onSelect={() => (setNewMenu(null), void chooseProjectArchive(format).then((name) => name && open(name)))} />
+                onSelect={() => (setNewMenu(null), void archive.chooseProjectArchive(format).then((name) => name && open(name)))} />
             </div>
           ))}
           {linksOn && (
@@ -452,9 +449,9 @@ export function Launcher({ linksOn, projectsPath, projectsInRepo, onOpenAiSettin
       )}
       {acting && acted && <ProjectActions key={acting.name} p={acted} at={acting} groups={groups} onClose={() => setActing(null)} onRename={(title) => apply(acting.name, { title })} onMove={(group) => apply(acting.name, { group })} onSub={linksOn ? () => setSubOf(acted) : undefined} onUnlink={() => unlink(acted)} onDelete={() => remove(acted)} />}
       {trashOpen && <TrashDialog initial={trashed} onClose={() => setTrashOpen(false)} onChanged={() => (reload(), loadTrash())} />}
-      {importing && <ImportDialog initial={importing.picked} taken={taken} onClose={() => setImporting(null)} onDone={open} />}
-      {creating && <NewDialog initial={creating} taken={taken} at={createAt} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => (setCreating(null), setCreateAt(undefined))} />}
-      {subOf && <NewDialog initial={subOf.kind} taken={taken} under={{ name: subOf.name, path: subOf.path, title: subOf.title || subOf.name }} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setSubOf(null)} />}
+      {importing && <ImportMaterialDialog initial={importing.picked} taken={taken} onClose={() => setImporting(null)} onDone={open} />}
+      {creating && <NewProjectDialog initial={creating} taken={taken} at={createAt} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => (setCreating(null), setCreateAt(undefined))} />}
+      {subOf && <NewProjectDialog initial={subOf.kind} taken={taken} under={{ name: subOf.name, path: subOf.path, title: subOf.title || subOf.name }} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setSubOf(null)} />}
       {opening && <OpenFolderDialog onClose={() => setOpening(false)} onOpened={() => (setOpening(false), reload())} onCreateHere={(path) => (setOpening(false), setCreateAt(path), setCreating('design'))} />}
     </div>
   );
