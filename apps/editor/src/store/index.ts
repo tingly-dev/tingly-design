@@ -11,79 +11,19 @@ import { dismissFollowUpIn, forgetChangeIn, openChatAtIn, openPaneIn, recordChan
 import { uiInitial, type UiState } from './ui';
 import { slidesInitial, type SlidesState } from '../components/slides/state';
 import { motionInitial, type MotionState } from '../components/motion/state';
-import {
-  parseCanvas,
-  parseDc,
-  type DcDoc,
-  CANVAS_FILE,
-  type Actor,
-  type Turn,
-  type CanvasJson,
-  type JournalEntry,
-  DECK_FILE,
-  deckOrder,
-  parseDeck,
-  type DeckJson,
-  type ProjectKind,
-  type ConfigChange,
-} from '@dc/core';
-import { type FileState, type Health, type ServerEvent } from '../api';
+import type { CanvasJson, DeckJson, ConfigChange, Turn } from '@dc/core';
+import type { ServerEvent } from '../api';
+import { canvasOf, deckOf, projectInitial, slideIds, type ProjectState } from './files';
+export { canvasOf, deckOf, display, slideIds, type Pending, type FileEntry } from './files';
 import { clearPointers, pointChange, showPointer } from '../pointers';
 import { emitAssetsChanged, emitDataChanged } from '../fileEvents';
-import { parsed } from '../parseDoc';
+export { parsed } from '../parseDoc';
 import { toast as showToast } from '../toasts';
 export { toast } from '../toasts';
 export { sameSel, selKey } from './selection';
 export type { MoveDrag, Sel, Selection, Tool } from './selection';
 
-/**
- * Editor state. Each file has the last version the server confirmed and a
- * queue of pending edits. What the canvas shows is the newest pending
- * result (optimistic), so edits appear instantly; the queue then saves them
- * one by one against the server's version. On a 409 the edit is replayed on
- * the newer file — which is why every edit is kept as a function of the
- * source, not as a finished string.
- */
-
-
-export interface Pending {
-  id: number;
-  basis: string;
-  optimistic: string;
-  apply: (src: string) => string | Promise<string>;
-  actor: Actor;
-  summary: string;
-  prompt?: string;
-}
-
-export interface FileEntry {
-  server: FileState | null;
-  pending: Pending[];
-}
-
-
-interface UndoItem {
-  file: string;
-  before: string;
-  after: string;
-  /** a change spanning files (a PPTX appended to this deck): its undo removes exactly these slides */
-  batch?: { ids: string[]; sources: Record<string, string> };
-  /** items of one group are undone and redone together */
-  group?: number;
-}
-
-export interface State extends AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState, SelectionState {
-  project: string | null;
-  /** design canvas or slide deck, from the project's files */
-  kind: ProjectKind | null;
-  health: Health | null;
-  connected: boolean;
-  loaded: boolean;
-  files: Record<string, FileEntry>;
-  drafts: Record<string, string>;
-  /** a preview window's changes: shown and undone like any edit, never saved (see preview.ts) */
-  previewEdits: Record<string, string>;
-  journal: JournalEntry[];
+export interface State extends ProjectState, AgentState, ReviewState, UiState, SlidesState, MotionState, AssetsState, SelectionState {
   /** the side pane open in the right column (inspector, data sources, code, comments), or none; see panes.ts */
   pane: PaneId | null;
   /** the conversation column on the left, open beside the kind's own list and the right pane */
@@ -113,20 +53,10 @@ export interface State extends AgentState, ReviewState, UiState, SlidesState, Mo
   runtimeErrors: Record<string, string | null>;
   /** jQuery typed by hand in the Code tab (also filled from the run feed) */
   jqDraft: string;
-  undo: UndoItem[];
-  redo: UndoItem[];
 }
 
 export const useStore = create<State>(() => ({
-  project: null,
-  kind: null,
-  health: null,
-  connected: false,
-  loaded: false,
-  files: {},
-  drafts: {},
-  previewEdits: {},
-  journal: [],
+  ...projectInitial(),
   pane: null,
   chatOpen: false,
   panelTab: 'props',
@@ -151,8 +81,6 @@ export const useStore = create<State>(() => ({
   ...motionInitial(),
   ...assetsInitial(),
   ...selectionInitial(),
-  undo: [],
-  redo: [],
 }));
 
 const get = useStore.getState;
@@ -160,45 +88,8 @@ const set = useStore.setState;
 
 // ----------------------------------------------------------------- reading
 
-export function display(s: State, file: string): string | undefined {
-  const d = s.drafts[file];
-  if (d !== undefined) return d;
-  // a preview's change is the work on screen, though the file on disk never heard of it
-  const p = s.previewEdits[file];
-  if (p !== undefined) return p;
-  const e = s.files[file];
-  if (!e) return undefined;
-  return e.pending.length ? e.pending[e.pending.length - 1].optimistic : e.server?.content;
-}
-
-let canvasCache: { text: string | undefined; canvas: CanvasJson } = { text: undefined, canvas: parseCanvas(undefined) };
-export function canvasOf(s: State): CanvasJson {
-  const text = display(s, CANVAS_FILE);
-  if (text !== canvasCache.text) canvasCache = { text, canvas: parseCanvas(text) };
-  return canvasCache.canvas;
-}
-
-/** Parsed artboard source, cached by content (selectors run on every pan and zoom). */
-export { parsed };
-
-let deckCache: { text: string | undefined; deck: DeckJson } = { text: undefined, deck: parseDeck(undefined) };
-export function deckOf(s: State): DeckJson {
-  const text = display(s, DECK_FILE);
-  if (text !== deckCache.text) deckCache = { text, deck: parseDeck(text) };
-  return deckCache.deck;
-}
-
 export function useDeck(): DeckJson {
   return useStore((s) => deckOf(s));
-}
-
-let idsCache: { deck: DeckJson | null; keys: string; ids: string[] } = { deck: null, keys: '', ids: [] };
-/** Slide ids in deck order (files `order` leaves out come last), stable between renders. */
-export function slideIds(s: State): string[] {
-  const deck = deckOf(s);
-  const keys = Object.keys(s.files).filter((f) => f.startsWith('slides/') && (s.files[f].server || s.files[f].pending.length)).join('|');
-  if (idsCache.deck !== deck || idsCache.keys !== keys) idsCache = { deck, keys, ids: deckOrder(deck, keys ? keys.split('|') : []) };
-  return idsCache.ids;
 }
 
 export function useSlideIds(): string[] {
@@ -209,26 +100,13 @@ export function useCanvas(): CanvasJson {
   return useStore((s) => canvasOf(s));
 }
 
-// ----------------------------------------------------------------- toasts
-
-/** The toast queue itself is `toasts.ts`, outside this store; re-exported here for the editor's callers. */
-
 // ----------------------------------------------------------------- loading
 
 const projectCtx: ProjectCtx = {
-  get: () => get(),
-  set: (patch) => set(patch as Partial<State>),
-  update: (fn) => set((s) => fn(s) as Partial<State>),
-  toast: (text) => showToast(text),
-  slideIds: (s) => slideIds(s as State),
-  deckOf: (s) => deckOf(s as State),
+  get, set, toast: showToast,
   onEvent: (e) => onEvent(e),
-  agentReset: () => agentReset(),
-  remarks: (name) => readRemarks(name),
-  clearPointers: () => clearPointers(),
-  initialPane: (kind) => initialPane(kind),
-  initialPanelTab: (kind) => initialPanelTab(kind),
-  initialChatOpen: (kind, pane) => initialChatOpen(kind, pane as PaneId | null),
+  agentReset, remarks: readRemarks, clearPointers,
+  initialPane, initialPanelTab, initialChatOpen,
 };
 
 export const openProject = (name: string): Promise<void> => openProjectIn(name, projectCtx);
