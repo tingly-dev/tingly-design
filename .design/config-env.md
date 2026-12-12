@@ -81,8 +81,8 @@
 | `DC_LINKS` | `server.links` |
 | `DC_FRAME_ANCESTORS` | `server.frameAncestors` |
 | `DC_LOG_LEVEL`、`DC_LOG_FORMAT` | `log.level`、`log.format` |
-| `DC_CHROME` | `tools.chrome` |
-| `DC_CHROME_SANDBOX=0` | `tools.chromeSandbox: false` |
+| `DC_CHROME` | `tools.chrome`（配置文件；命令行和脚本仍可用 `--chrome` / `TD_CHROME` / `DC_CHROME` 临时指定，见 [chrome-launch.md](./chrome-launch.md)） |
+| `DC_CHROME_SANDBOX=0` | `tools.chromeSandbox: false`（`DC_CHROME_SANDBOX=0` 仍作为兼容回退） |
 | `DC_FFMPEG` | `tools.ffmpeg` |
 | `DC_VERSIONS_EVERY_MS` / `DEBOUNCE_MS` / `KEEP` / `DAYS` | `versions.everyMs` / `debounceMs` / `keep` / `days` |
 | `DC_CLAUDE_BASE_URL` | `ai.claudeMode: "custom"` + `ai.claudeBaseUrl` |
@@ -95,7 +95,7 @@
 
 **内部/派生变量保留**（不是用户配置）：`DC_SERVER_URL`（服务端写进环境给 `scripts/image-gen.mjs` / `new-project.mjs`）、`DC_EDITOR_URL`（`pnpm dev` 下 Vite 地址）、`DC_SERVER_PORT`（Vite 代理）、`DC_PROJECT_ARG`（委托的 Claude Code 按名字读项目）、`NODE_ENV`。
 
-**测试/开发变量**（不进入产品配置）：`DC_E2E_OFFSET`、`DC_URL`、`DC_API`、`DC_MOCK_URL` / `DC_MOCK_IMAGES_URL` / `DC_MOCK_LOG`、`DC_SHOTS`、`DC_BASELINES`、`DC_RECORD`、`DC_ONLY`、`DC_PROJECT`、`DC_PERF_PROJECTS`、`DC_PPTX_CLI_ROOT`。`DC_CHROME` / `DC_CHROME_SANDBOX` 也留在测试和开发脚本里，但服务端不再读它们：e2e runner 把它们写进配置的 `tools`。
+**测试/开发变量**（不进入产品配置）：`DC_E2E_OFFSET`、`DC_URL`、`DC_API`、`DC_MOCK_URL` / `DC_MOCK_IMAGES_URL` / `DC_MOCK_LOG`、`DC_SHOTS`、`DC_BASELINES`、`DC_RECORD`、`DC_ONLY`、`DC_PROJECT`、`DC_PERF_PROJECTS`、`DC_PPTX_CLI_ROOT`。`DC_CHROME` / `DC_CHROME_SANDBOX` 也留在测试和开发脚本里：runner 把它们写进配置的 `tools`，服务端也仍接受它们作为显式提示（查找顺序见 [chrome-launch.md](./chrome-launch.md)）。
 
 ## 5. e2e 与脚本
 

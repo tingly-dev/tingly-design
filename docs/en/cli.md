@@ -43,6 +43,20 @@ A running server writes `.server.json` in its projects folder and removes it whe
 
 Pictures, PDFs, PPTX, HTML and Markdown (everything but zip and motion) are made by the editor's page: Chrome or Edge opens the editor on the project, in light and in the command's language, waits for its data and pictures to load, and runs the Export menu's own items. It uses the editor already running on the projects folder, or starts one for the export and stops it after (that one does not announce itself, and a folder given by its path is not added to the launcher). Run from this repository, that needs the editor built (`pnpm build`) unless `pnpm dev` is running. `log.level: debug` in the config file prints what the page logged.
 
+### Chrome
+
+Chrome is found without configuration, in this order: `--chrome` / `TD_CHROME`, `DC_CHROME`, then `tools.chrome` in the configuration file (`DC_CONFIG`), then `CHROME_PATH`, `PUPPETEER_EXECUTABLE_PATH`, Playwright's cache (`chromium_headless_shell-*` and `chromium-*`, where a server or CI runner usually has one), then the usual install folders and the PATH. An explicit setting that points nowhere is an error rather than skipped, so a typo does not silently draw with another browser.
+
+Chrome gets a short temporary folder of its own (`td-…` under `/tmp`), as its profile and its `TMPDIR`, so a deep `TMPDIR` cannot break Chromium's single-instance socket; `TD_TMPDIR` overrides it and is refused when it would be too long. Where the sandbox cannot start (`No usable sandbox`, common in containers and on Ubuntu 23.10+), the first launch is retried once with `--no-sandbox` and a warning line says so; `tools.chromeSandbox: false` turns the sandbox off from the start, and `tools.chromeArgs: ["--no-sandbox"]` (or `--chrome-arg=--no-sandbox`) makes it the default without the failed attempt.
+
+The same settings can be saved in the configuration file; a save from the AI settings dialog keeps this section:
+
+```json
+{ "tools": { "chrome": "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell", "chromeArgs": ["--no-sandbox"] } }
+```
+
+`tingly-design check` with no project prints the browser it found, where it came from and its version; when there is none, it prints everything it looked in, and an export says the same and gives the two ways to point at one.
+
 ## As an MCP server
 
 An agent that speaks MCP gets one tool per step of the work: `projects` (what exists), `open` (enter a project, or make one when you give `kind`; returns its folder, outline, current settings (sizes, installed design systems, formats, fps and speed, doc look, dataset sources, design-system themes and tokens) and the uri of its format reference), `check` (the problems, as text, fast), `look` (draws the work and hands the pictures back, scaled to 1000 pixels on the longer side; `pick` draws one board, slide, tab or view, otherwise the first 6 come back and the rest stay on disk in `renders/check/`), `export` (`pick` names the one board, slide, tab or view), `history` and `prompt`. Each kind's format reference, and the reference pages it names, are resources (`tingly-design://skills/<kind>` and `…/<kind>/<page>`), and the prompts `make` and `edit` start the work with the reference already included. The agent edits a project's files with its own file tools; exports go to the project's `renders/`.
@@ -61,6 +75,9 @@ In a client that takes a JSON config (Claude Desktop, an IDE): `{"mcpServers": {
 | `--projects <folder>` | The projects folder. Default: `projects/` in this repository, `~/.tingly-design/projects` when installed from npm, or `DC_PROJECTS`. |
 | `--json` | Print data instead of a table, for a script or an agent. Progress goes to stderr, results to stdout. |
 | `--port <n>`, `--host <addr>` | `open`, `serve`: where to listen. `open` moves to a free port when the one asked for is taken. |
+| `--chrome <path>` | `export`, `check`: the Chrome or Edge to draw with. Default: found on this machine (see above). |
+| `--chrome-arg=<flag>` | `export`, `check`: one more flag for Chrome, repeatable (`--chrome-arg=--no-sandbox`). |
+| `--keep-temp` | `export`, `check`: keep Chrome's temporary folder, to look at it. |
 | `-v`, `--version`; `-h`, `--help` | |
 
 Messages follow the config's `editor.lang`, then `LC_ALL` / `LANG` (`en` or `zh`). Exit codes: `0` done, `1` done with problems or failed, `2` the command was not understood.

@@ -66,6 +66,9 @@ const { values: opts, positionals } = (() => {
         name: { type: 'boolean', short: 'n' },
         since: { type: 'string' },
         limit: { type: 'string' },
+        chrome: { type: 'string' },
+        'chrome-arg': { type: 'string', multiple: true },
+        'keep-temp': { type: 'boolean' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -78,6 +81,19 @@ const { values: opts, positionals } = (() => {
 })();
 
 if (opts.projects) process.env.DC_PROJECTS = resolve(expandHome(opts.projects));
+// the browser flags have to be in the environment before the server's modules read them
+if (opts.chrome) process.env.TD_CHROME = opts.chrome;
+if (opts['chrome-arg']?.length) {
+  let kept: string[] = [];
+  try {
+    const parsed = JSON.parse(process.env.TD_CHROME_ARGS || '[]');
+    if (Array.isArray(parsed)) kept = parsed.filter((a): a is string => typeof a === 'string');
+  } catch {
+    // a malformed environment value is dropped; the flags typed here still count
+  }
+  process.env.TD_CHROME_ARGS = JSON.stringify([...kept, ...opts['chrome-arg']]);
+}
+if (opts['keep-temp']) process.env.TD_KEEP_TEMP = '1';
 const [command = 'open', ...rest] = positionals;
 // run from the repository, the command serves the built editor too (there is no Vite beside it)
 // (export and check --snapshots may start one to draw pages in)
@@ -280,17 +296,30 @@ async function check(arg: string | undefined): Promise<number> {
 /** What this machine can do: the diagnostics the editor shows across its dialogs, in one place. */
 async function machine(): Promise<number> {
   const { renderCapabilities } = await import('./render');
-  const { findChrome } = await import('./chrome');
+  const { describeSearch, probeChromeCached, SOURCE_LABEL, versionOf } = await import('./chrome');
   const { claudeAvailable } = await import('./delegate');
-  const chrome = findChrome();
+  const probe = probeChromeCached();
+  const chrome = probe.path;
+  const chromeVersion = chrome ? await versionOf(chrome) : null;
   const { ffmpeg } = await renderCapabilities();
   const claude = claudeAvailable();
   const running = await editor();
-  if (opts.json) return print({ version: layout.VERSION, projects: layout.PROJECTS_DIR, chrome, ffmpeg, claude, editor: running ? { url: running.editor, pid: running.pid, version: running.version } : null }), 0;
+  if (opts.json) return print({ version: layout.VERSION, projects: layout.PROJECTS_DIR, chrome, chromeSource: probe.source, chromeVersion, chromeSearched: probe.searched, ffmpeg, claude, editor: running ? { url: running.editor, pid: running.pid, version: running.version } : null }), 0;
   const line = (ok: boolean, text: string) => console.log(`${ok ? '✓' : '✗'} ${text}`);
   console.log(t('cli.machine.title', { version: layout.VERSION }));
   console.log(`  ${t('cli.machine.projects', { dir: layout.PROJECTS_DIR })}`);
-  line(!!chrome, chrome ? t('cli.machine.chrome', { path: chrome }) : t('cli.machine.noChrome'));
+  line(
+    !!chrome,
+    chrome
+      ? t('cli.machine.chrome', {
+          path: chrome,
+          source: probe.source ? t('cli.machine.chromeSource', { source: SOURCE_LABEL[probe.source] }) : '',
+          version: chromeVersion ? t('cli.machine.chromeVersion', { version: chromeVersion }) : '',
+        })
+      : probe.explicit
+        ? t('cli.machine.chromeMissingAt', { from: probe.explicit.from, value: probe.explicit.value, searched: describeSearch(probe) })
+        : t('cli.machine.noChrome', { searched: describeSearch(probe) }),
+  );
   line(ffmpeg, t(ffmpeg ? 'cli.machine.ffmpeg' : 'cli.machine.noFfmpeg'));
   line(claude, t(claude ? 'cli.machine.claude' : 'cli.machine.noClaude'));
   console.log(`  ${running ? t('cli.machine.running', { url: running.editor, pid: running.pid }) : t('cli.machine.notRunning')}`);

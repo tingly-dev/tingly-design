@@ -6,12 +6,12 @@
  * driven over its own debugging pipe. See .design/export.md.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { boardFilesFor, parseMotion, sceneFile } from '@dc/core';
 import { Clock, type ExportReport } from '@dc/export/timing';
 import { findChrome, launchBrowser } from './chrome';
+import { makeTempDir } from './chromeTemp';
 import { CONFIG } from './config';
 import { logInfo } from './log';
 
@@ -191,7 +191,7 @@ export async function renderMotion(o: RenderOptions): Promise<RenderResult> {
   if (!format) throw new RenderError('no-format');
   const [w, h] = motion.formats[format].size;
   const scale = Math.max(1, Math.min(4, Math.round(o.scale ?? 1)));
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-render-'));
+  const tmp = makeTempDir('render');
   const page = join(tmp, 'page.html');
   writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style></head><body><div id="root"></div><div id="cover" style="position:absolute;left:0;top:0"></div><script>${runtime}</script></body></html>`);
   const out = o.out ? resolve(o.out) : join(o.dir, 'renders');
@@ -324,7 +324,7 @@ export async function checkSeek(o: { dir: string; runtime: string; format: strin
   const { motion, scenes, files, boardRuntime, runtime } = loadPiece(o.dir, o.runtime, false);
   if (!motion.formats[o.format]) throw new RenderError('no-format');
   const [w, h] = motion.formats[o.format].size;
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-seek-'));
+  const tmp = makeTempDir('seek');
   const page = join(tmp, 'page.html');
   writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style></head><body><div id="root"></div><script>${runtime}</script></body></html>`);
   const run = launchBrowser({ chrome, tmp, signal: o.signal });
@@ -383,7 +383,7 @@ export async function checkSeek(o: { dir: string; runtime: string; format: strin
 export async function shrinkPictures(pngs: Buffer[], max: number): Promise<Buffer[]> {
   const chrome = findChrome();
   if (!chrome || !pngs.length) return pngs;
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-shrink-'));
+  const tmp = makeTempDir('shrink');
   const run = launchBrowser({ chrome, tmp });
   try {
     const { send } = await run.page();

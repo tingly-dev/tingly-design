@@ -43,6 +43,20 @@ pnpm tingly-design …              # 在本仓库里
 
 图片、PDF、PPTX、HTML 和 Markdown（除了 zip 和动效）由编辑器的页面来做：Chrome 或 Edge 打开编辑器里的项目（浅色、命令的语言），等数据和图片加载完，再跑“导出”菜单自己的项。用的是这个项目文件夹上已经在运行的编辑器；没有就为这次导出起一个、导完就停（它不登记自己，按路径给的文件夹也不会加到启动页上）。在本仓库里运行时，没开 `pnpm dev` 就要先构建编辑器（`pnpm build`）。配置文件里的 `log.level: debug` 会打印页面里的日志。
 
+### Chrome
+
+Chrome 不配置也会自动找，顺序是：`--chrome` / `TD_CHROME`、`DC_CHROME`、配置文件（`DC_CONFIG`）里的 `tools.chrome`、`CHROME_PATH`、`PUPPETEER_EXECUTABLE_PATH`、Playwright 的缓存（`chromium_headless_shell-*` 和 `chromium-*`，服务器和 CI 上通常只有这个）、常见安装目录，最后是 PATH。显式指定的路径不存在时直接报错，不会悄悄换另一个浏览器来画。
+
+Chrome 用自己短的临时目录（`/tmp` 下的 `td-…`）作为 profile 和 `TMPDIR`，所以 `TMPDIR` 再深也不会把 Chromium 的单实例 socket 路径撑爆；`TD_TMPDIR` 可以覆盖，但太长会被拒绝。机器不允许沙箱时（`No usable sandbox`，容器和 Ubuntu 23.10+ 很常见），第一次启动会带 `--no-sandbox` 重试一次，日志里有一行警告；`tools.chromeSandbox: false` 从一开始就关掉沙箱，设 `tools.chromeArgs: ["--no-sandbox"]`（或 `--chrome-arg=--no-sandbox`）也可以，这样不会先失败一次。
+
+同样的设置可以写进配置文件；在 AI 设置对话框里保存时，这一节会原样保留：
+
+```json
+{ "tools": { "chrome": "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell", "chromeArgs": ["--no-sandbox"] } }
+```
+
+不带项目的 `tingly-design check` 会打印找到的浏览器、来源和版本；找不到时打印查找过的所有位置，导出失败时也会给出同样的列表和两种指定浏览器的方法。
+
 ## 作为 MCP 服务
 
 能说 MCP 的 agent 拿到的是工作流程里每一步一个工具：`projects`（有哪些项目）、`open`（进入项目，给了 `kind` 就是新建；返回文件夹、大纲、当前设置（尺寸、已装的设计系统、格式、帧率和速度、文档外观、数据集来源、设计系统的主题和 tokens）和格式说明的 uri）、`check`（只查问题，文字，很快）、`look`（把作品画出来，图缩到长边 1000 像素放在结果里；`pick` 只画一个画板、幻灯片、标签页或视图，不给时前 6 张放进结果，其余留在 `renders/check/`）、`export`（`pick` 指定要哪一个画板、幻灯片、标签页或视图）、`history` 和 `prompt`。每种类型的格式说明和它点名的参考页是资源（`tingly-design://skills/<类型>`、`…/<类型>/<页>`），提示 `make`、`edit` 带着格式说明开始干活。agent 用自己的文件工具改项目文件；导出写到项目的 `renders/`。
@@ -61,6 +75,9 @@ claude mcp add --transport http tingly-design http://127.0.0.1:8787/mcp   # 用�
 | `--projects <文件夹>` | 项目文件夹。默认：本仓库里是 `projects/`，从 npm 装的是 `~/.tingly-design/projects`，或者 `DC_PROJECTS`。 |
 | `--json` | 输出数据而不是表格，给脚本或 agent 读。进度写到 stderr，结果写到 stdout。 |
 | `--port <n>`、`--host <地址>` | `open`、`serve`：监听在哪。`open` 要的端口被占用时换一个空闲端口。 |
+| `--chrome <路径>` | `export`、`check`：用来绘制的 Chrome 或 Edge。默认：在本机自动找（见上）。 |
+| `--chrome-arg=<参数>` | `export`、`check`：再加一个 Chrome 参数，可重复（`--chrome-arg=--no-sandbox`）。 |
+| `--keep-temp` | `export`、`check`：保留 Chrome 的临时目录，方便查看。 |
 | `-v`、`--version`；`-h`、`--help` | |
 
 提示语言按配置里的 `editor.lang`，再看 `LC_ALL` / `LANG`（`en` 或 `zh`）。退出码：`0` 完成，`1` 完成但有问题或失败，`2` 命令没看懂。

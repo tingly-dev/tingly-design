@@ -14,15 +14,19 @@ def deck(): return json.loads(open(os.path.join(DECK, 'deck.json'), encoding='ut
 def restore():
     restore_project('projects/tingly-design-intro-slides')
 
-def skip_when_presenting(ids):
-    """Mark the given slides `hidden`, the same attribute the strip's "Skip when presenting" writes."""
+def set_skipped(ids, skipped=True):
+    """Write or clear the `hidden` attribute on a slide's `<section>`, the same attribute the strip's
+    "Skip when presenting" / "Stop skipping" writes."""
     for i in ids:
         path = os.path.join(DECK, 'slides', i + '.html')
         text = open(path, encoding='utf-8').read()
-        end = text.find('>', text.find('<section'))
-        head = text[text.find('<section'):end]
-        if ' hidden' not in head:
+        start = text.find('<section')
+        end = text.find('>', start)
+        head = text[start:end]
+        if skipped and ' hidden' not in head:
             open(path, 'w', encoding='utf-8').write(text[:end] + ' hidden' + text[end:])
+        elif not skipped and ' hidden' in head:
+            open(path, 'w', encoding='utf-8').write(text[:start] + head.replace(' hidden', '', 1) + text[end:])
 
 async def wait_until(pred, timeout=6.0):
     t = time.time()
@@ -277,18 +281,17 @@ async def main():
         ids = deck()['order']
         async def skipped_is(n):
             return await pg.locator('.thumb.skipped').count() == n
-        skip_when_presenting(ids)
+        set_skipped(ids)
         check('all slides marked skipped', await wait_until(lambda: skipped_is(len(ids))))
         await pg.keyboard.press('F5')
         await pg.wait_for_timeout(300)
         check('a deck with nothing to present enters nothing', await pg.locator('.present').count() == 0)
         check('and says there is nothing to present', await pg.locator('.toast', has_text='没有可以放映的幻灯片').count() > 0)
 
-        restore()
-        # let the editor reload the restored deck before marking slides again, or the two writes race and
-        # the strip can keep the old skip state on a loaded runner
-        await wait_until(lambda: skipped_is(0))
-        skip_when_presenting([i for i in ids if i != 'team'])
+        # one slide left to present: un-skip it from the all-skipped state just confirmed. (Restoring the deck
+        # and hiding the others again was two writes racing the file watch, and the strip could keep the old
+        # skip state when the second landed before the editor saw the first.)
+        set_skipped(['team'], skipped=False)
         check('one slide left to present', await wait_until(lambda: skipped_is(len(ids) - 1), timeout=10))
         await pg.keyboard.press('F5')
         await expect(pg.locator('.present')).to_be_visible()
