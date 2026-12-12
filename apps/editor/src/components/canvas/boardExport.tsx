@@ -1,3 +1,4 @@
+import { boardFileStem, canvasBoardStems, canvasExportStem, exportStem } from '@dc/core';
 import { canvasOf, display, toast, useStore } from '../../store';
 import { t as tr } from '../../i18n';
 import { downloadUrl } from '../../local';
@@ -19,6 +20,17 @@ import { focusBoard } from './view';
 
 const exports = new Map<string, (r: { dataUrl?: string; error?: string }) => void>();
 const snapshots = new Map<string, (r: { html?: string; size?: [number, number]; error?: string }) => void>();
+
+/**
+ * The file stem an artboard's exports use: the canvas's title, then the artboard's title (or its
+ * file name). It is the same rule the command line and the MCP tool read through the menu, so a
+ * download and the file written to `renders/` name the board alike (`.design/export-image.md` §2).
+ */
+function boardStem(file: string): string {
+  const s = useStore.getState();
+  const c = canvasOf(s);
+  return canvasBoardStems(c, s.project ?? '').get(file) ?? exportStem([canvasExportStem(c, s.project ?? ''), boardFileStem(file)]);
+}
 
 /** The frame answered a picture request: settle it and forget it. */
 export function settleExport(id: string, r: { dataUrl?: string; error?: string }): void {
@@ -90,8 +102,9 @@ async function canvasPdfHtml(files: string[], title: string, print = false): Pro
 
 /** The PDF of the artboards on this page: saved by the server's Chrome, or the print window when there is none. */
 async function exportCanvasPdf(files: string[]): Promise<void> {
-  const c = canvasOf(useStore.getState());
-  const name = (c.title || 'canvas').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'canvas';
+  const s = useStore.getState();
+  const c = canvasOf(s);
+  const name = canvasExportStem(c, s.project ?? '');
   try {
     await savePdf(`${name}.pdf`, {
       html: () => canvasPdfHtml(files, name),
@@ -110,22 +123,20 @@ async function exportCanvasPdf(files: string[]): Promise<void> {
  * image on the clipboard the picture is downloaded instead and the toast says so.
  */
 export async function copyPng(file: string, tid?: number): Promise<void> {
-  const stem = file.replace(/\.dc\.html$/, '');
-  await copyImage(`${stem}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
+  await copyImage(`${boardStem(file)}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
 }
 
 /** The same picture the copy gives, as a file: an artboard, or one element in it. */
 export async function savePng(file: string, tid?: number): Promise<void> {
-  const stem = file.replace(/\.dc\.html$/, '');
-  await saveImage(`${stem}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
+  await saveImage(`${boardStem(file)}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
 }
 
 export async function exportBoard(file: string, kind: 'png1' | 'png2' | 'source') {
-  const stem = file.replace(/\.dc\.html$/, '');
+  const stem = boardStem(file);
   if (kind === 'source') {
     const src = display(useStore.getState(), file) ?? '';
     const url = URL.createObjectURL(new Blob([src], { type: 'text/html' }));
-    downloadUrl(file, url);
+    downloadUrl(`${stem}.dc.html`, url);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     return;
   }

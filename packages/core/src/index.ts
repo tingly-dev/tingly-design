@@ -71,3 +71,4 @@ export * from './versions';
 export * from './prototype';
 export * from './embed';
 export * from './modifiers';
+export * from './exportName';

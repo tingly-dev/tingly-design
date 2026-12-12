@@ -131,7 +131,7 @@ def base_env(tmp):
     # `DC_CHROME` / `DC_CHROME_SANDBOX` are the runner's own knobs; they become `tools` in the config.
     # The moved `DC_*` values are still in os.environ: they are translated into the file, then stripped from the child.
     env['DC_CONFIG'] = write_config_from_env(os.path.join(tmp, 'config.json'), {**os.environ, **env})
-    env.update(DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}', DC_E2E_OFFSET=str(OFFSET))
+    env.update(DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}', DC_EDITOR_URL=f'http://localhost:{EDITOR_PORT}/', DC_E2E_OFFSET=str(OFFSET))
     return env
 
 
