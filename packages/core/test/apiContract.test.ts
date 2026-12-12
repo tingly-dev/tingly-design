@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { API_ROUTES, projectRoute } from '../src';
+import { API_ROUTES, authHeaders, bearerToken, projectRoute, withTokenQuery } from '../src';
 
 const enc = encodeURIComponent;
 
@@ -148,5 +148,38 @@ describe('projectRoute', () => {
     expect(odd.file('x y.html')).toBe(`${prefix}/file?path=x%20y.html`);
     expect(odd.raw('a b/c.html')).toBe(`${prefix}/raw/a%20b/c.html`);
     expect(odd.delegateMessage('a b')).toBe(`${prefix}/delegate/a%20b/message`);
+  });
+});
+
+/**
+ * The optional token (`.design/api-token.md`): one header on requests, one query on the event
+ * stream, and nothing at all when no token is given — so a client with none is byte for byte the
+ * client that predates the token.
+ */
+describe('the API token', () => {
+  it('sends Authorization: Bearer <token> when there is one, and no header when there is not', () => {
+    expect(authHeaders({ token: 's3cret' })).toEqual({ Authorization: 'Bearer s3cret' });
+    expect(authHeaders({ token: '  s3cret  ' })).toEqual({ Authorization: 'Bearer s3cret' });
+    expect(authHeaders({})).toEqual({});
+    expect(authHeaders()).toEqual({});
+    expect(authHeaders({ token: '   ' })).toEqual({});
+  });
+
+  it('reads the token back from a header, whatever the scheme case, and nothing else', () => {
+    expect(bearerToken('Bearer s3cret')).toBe('s3cret');
+    expect(bearerToken('bearer   s3cret')).toBe('s3cret');
+    expect(bearerToken('  BEARER s3cret  ')).toBe('s3cret');
+    expect(bearerToken('Basic s3cret')).toBeNull();
+    expect(bearerToken('Bearer')).toBeNull();
+    expect(bearerToken('Bearer   ')).toBeNull();
+    expect(bearerToken(null)).toBeNull();
+  });
+
+  it('adds the token to an event stream address only when there is one', () => {
+    const events = projectRoute('proj').events;
+    expect(withTokenQuery(events, {})).toBe(events);
+    expect(withTokenQuery(events)).toBe(events);
+    expect(withTokenQuery(events, { token: 's3cret' })).toBe(`${events}?token=s3cret`);
+    expect(withTokenQuery('api/thing?x=1', { token: 'a b' })).toBe('api/thing?x=1&token=a%20b');
   });
 });

@@ -161,6 +161,45 @@ export function projectRoute(p: string) {
   } as const;
 }
 
+/**
+ * How a client proves it may reach a server that asks for a token. Optional throughout: with no
+ * token every request is sent exactly as before, and a server that validates nothing ignores it.
+ */
+export interface ApiAuth {
+  /** the bearer token; absent, empty or whitespace sends no header at all */
+  token?: string;
+}
+
+/**
+ * The header a token travels in: `Authorization: Bearer <token>`. No token (or a blank one) adds
+ * nothing, so a request with no token is byte for byte what it was before. A server that validates
+ * answers a missing or wrong one with HTTP 401 and the stable `unauthorized` code.
+ */
+export function authHeaders(auth?: ApiAuth | null): Record<string, string> {
+  const token = auth?.token?.trim();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/**
+ * The token in an `Authorization` header, or null: what a server implementing this contract reads.
+ * The scheme is case-insensitive and surrounding whitespace is ignored.
+ */
+export function bearerToken(header: string | null | undefined): string | null {
+  const match = /^Bearer[ \t]+(.+)$/i.exec(header?.trim() ?? '');
+  return match ? match[1]!.trim() || null : null;
+}
+
+/**
+ * An address with the token as its `token` query parameter, for the one request that cannot carry
+ * a header: `EventSource` takes a URL and nothing else. With no token the address is unchanged, so
+ * ordinary traffic keeps its exact URLs; an encoded path (as `projectRoute` builds) is untouched.
+ */
+export function withTokenQuery(path: string, auth?: ApiAuth | null): string {
+  const token = auth?.token?.trim();
+  if (!token) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}token=${enc(token)}`;
+}
+
 /** The shape of a failed request: the HTTP status, the server's stable message key, and the parsed body. */
 export interface ApiError {
   /** HTTP status */
@@ -180,6 +219,10 @@ export interface ApiError {
  * it over its own protocol, and neither `ApiClient` nor a request or response shape changes.
  * Paths are server-relative (`api/…`, every argument already encoded); adding the origin and base
  * path, the editor's headers and its read-only preview guard belong to the implementation.
+ *
+ * A token, when there is one, is the transport's business too: it sends `Authorization: Bearer
+ * <token>` (`authHeaders`) on every request and the same token as `?token=` on the event stream
+ * (`withTokenQuery`, since `EventSource` cannot set a header). With no token neither is added.
  */
 export interface Transport {
   /** Perform one request, resolving its response whatever the status. */
@@ -384,6 +427,8 @@ export interface ApiClient {
   ): Promise<{ file: string; report: unknown }>;
   logExport(p: string, report: unknown, why?: string): void;
   renderedUrl(p: string, file: string): string;
+  /** A server-rendered file's bytes, through the transport so the request carries the client's token. */
+  renderedBlob(p: string, file: string, signal?: AbortSignal): Promise<Blob>;
   writeRuns(p: string, report: unknown): Promise<{ ok: true }>;
   putSlidePicture(p: string, id: string, png: Blob): Promise<{ ok: true; path: string }>;
 

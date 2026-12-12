@@ -19,6 +19,7 @@
 | `DC_PROJECTS` | 数据根；默认配置路径由它推出，不能反过来由文件决定。 |
 | `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` | 宿主的模型网关和密钥；部署注入。 |
 | `DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY` | 部署注入的 Claude Code 和 ImageGen 密钥。 |
+| `DC_API_TOKEN` | 可选：部署注入的 API 访问令牌，设了才校验 `/api` 与 `/mcp`；见 [api-token.md](./api-token.md)。 |
 
 其余（主题、语言、链接、frame-ancestors、日志、AI 非密钥项、Chrome/ffmpeg、版本保留）都在文件里；文件里也可以写启动默认值（`server.port` / `host` / `basePath` / `exitWithStdin`），环境变量仍然优先。
 

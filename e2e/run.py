@@ -120,7 +120,8 @@ def stop(proc):
 def base_env(tmp):
     # the server's own settings are the config file; only the launch contract and the model keys stay in the environment
     moved = ('DC_THEME', 'DC_LANG', 'DC_LINKS', 'DC_FRAME_ANCESTORS', 'DC_LOG_LEVEL', 'DC_LOG_FORMAT', 'DC_FFMPEG', 'DC_DELEGATE_MODEL')
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('ANTHROPIC_', 'DC_IMAGE_', 'DC_CLAUDE_', 'DC_VERSIONS_')) and k not in moved}
+    # a token in the developer's shell would otherwise make every request of a test 401
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('ANTHROPIC_', 'DC_IMAGE_', 'DC_CLAUDE_', 'DC_VERSIONS_')) and k not in moved and k != 'DC_API_TOKEN'}
     if not env.get('DC_CHROME'):
         # where Playwright puts its headless shell: this container's /opt/pw-browsers, or its cache on a runner (two layouts)
         shell = sorted(p for root in ('/opt/pw-browsers', os.path.expanduser('~/.cache/ms-playwright'))

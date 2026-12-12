@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type {
   AiConfig,
   ClaudeCommandCheck,
@@ -199,6 +199,8 @@ beforeAll(async () => {
   process.env.DC_CONFIG = join(root, 'ai.json');
   process.env.DC_BASE_PATH = '';
   process.env.DC_LOG_LEVEL = 'silent';
+  // the suite exercises the unguarded server first; the token tests turn the variable on themselves
+  delete process.env.DC_API_TOKEN;
 
   // the fake claude: a script on Linux/macOS, a .cmd shim on Windows (the server runs batch files through cmd.exe)
   fakeCommand = join(root, 'bin', process.platform === 'win32' ? 'fake-claude.mjs' : 'claude');
@@ -234,6 +236,7 @@ afterAll(async () => {
   delete process.env.DC_CONFIG;
   delete process.env.DC_BASE_PATH;
   delete process.env.DC_LOG_LEVEL;
+  delete process.env.DC_API_TOKEN;
 });
 
 describe('discovery', () => {
@@ -1151,6 +1154,75 @@ describe('doc tab history', () => {
     });
     const after = await json<DeletedTabGroup[]>(await http('GET', `/api/projects/${p}/history/deleted`), 'deleted tabs after');
     expect(after.some((g) => g.id === 'extra')).toBe(false);
+  });
+});
+
+/**
+ * The optional token (`DC_API_TOKEN`, `.design/api-token.md`). The middleware reads the variable
+ * per request, so one running server can stand in for both a server that asks for a token and one
+ * that does not; every test here leaves the variable as it found it.
+ */
+describe('the API token', () => {
+  afterEach(() => {
+    delete process.env.DC_API_TOKEN;
+  });
+
+  it('is not asked for when the server has none', async () => {
+    const res = await fetch(`${base}/api/projects`);
+    expect(res.status).toBe(200);
+  });
+
+  it('answers 401 with a stable code when it is missing or wrong, and 200 when it is right', async () => {
+    process.env.DC_API_TOKEN = 's3cret';
+
+    const missing = await fetch(`${base}/api/projects`);
+    expect(missing.status).toBe(401);
+    expect(await missing.json()).toMatchObject({ code: 'unauthorized' });
+
+    const wrong = await fetch(`${base}/api/projects`, { headers: { authorization: 'Bearer nope' } });
+    expect(wrong.status).toBe(401);
+    expect(await wrong.json()).toMatchObject({ code: 'unauthorized' });
+
+    const right = await fetch(`${base}/api/projects`, { headers: { authorization: 'Bearer s3cret' } });
+    expect(right.status).toBe(200);
+    expect(Array.isArray(await right.json())).toBe(true);
+  });
+
+  it('guards /mcp as well', async () => {
+    process.env.DC_API_TOKEN = 's3cret';
+    const res = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ code: 'unauthorized' });
+  });
+
+  it('lets the event stream carry the token as a query, since EventSource cannot send a header', async () => {
+    const p = await newProject('contract-api-token-events');
+    process.env.DC_API_TOKEN = 's3cret';
+
+    const missing = await fetch(`${base}/api/projects/${p}/events`, { headers: { accept: 'text/event-stream' } });
+    expect(missing.status).toBe(401);
+
+    const ac = new AbortController();
+    const ok = await fetch(`${base}/api/projects/${p}/events?token=s3cret`, { headers: { accept: 'text/event-stream' }, signal: ac.signal });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('content-type') ?? '').toContain('text/event-stream');
+    ac.abort();
+    await ok.body?.cancel().catch(() => undefined);
+  });
+
+  it('keeps the file bytes a browser loads without a header open', async () => {
+    const p = await newProject('contract-api-token-files');
+    process.env.DC_API_TOKEN = 's3cret';
+
+    // raw assets and the files pane's preview are opened by <img>, fonts and sandboxed frames
+    const raw = await fetch(`${base}/api/projects/${p}/raw/nope.png`);
+    expect(raw.status).not.toBe(401);
+    const entry = await fetch(`${base}/api/projects/${p}/entry?path=nope.json`);
+    expect(entry.status).not.toBe(401);
+
+    // the JSON API around them is still guarded
+    const entries = await fetch(`${base}/api/projects/${p}/entries`);
+    expect(entries.status).toBe(401);
   });
 });
 
