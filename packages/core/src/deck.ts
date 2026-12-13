@@ -167,9 +167,24 @@ export function deckOrder(deck: DeckJson, files: Iterable<string>): string[] {
     const id = slideIdOf(f);
     if (id) have.add(id);
   }
-  const out = deck.order.filter((id) => have.has(id));
-  for (const id of [...have].sort()) if (!out.includes(id)) out.push(id);
-  return out;
+  return reconcileSlideOrder(deck.order, [...have].sort());
+}
+
+/** Keep indexed slides still present, then unlisted ones in the caller's snapshot order. */
+export function reconcileSlideOrder(order: readonly string[], ids: readonly string[]): string[] {
+  const remaining = new Set(ids);
+  const out = order.filter((id) => remaining.has(id));
+  for (const id of out) remaining.delete(id);
+  return out.concat([...remaining]);
+}
+
+/** Slides and scenes: new pages append if the anchor disappeared; copies of unlisted pages go first. */
+export function insertPageAfter(ids: readonly string[], id: string, after: string | null, missing: 'first' | 'last' = 'last'): string[] {
+  const order = ids.slice();
+  const anchor = after === null ? -1 : order.indexOf(after);
+  if (missing === 'last' && (!after || anchor < 0)) order.push(id);
+  else order.splice(anchor + 1, 0, id);
+  return order;
 }
 
 /** The section each slide falls in: a section runs from its `start` to the next section's start. */
