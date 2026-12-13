@@ -122,8 +122,12 @@ func (s *Handler) serveProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Pattern == eventRoute {
-		ch := state.subscribe()
+		ch, err := state.subscribe(s, name, dir)
 		s.releaseProject(dir)
+		if err != nil {
+			fail(w, 500, "readFailed")
+			return
+		}
 		state.stream(w, r, s.done, ch)
 		return
 	}
