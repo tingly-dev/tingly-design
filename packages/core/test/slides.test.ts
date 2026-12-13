@@ -5,6 +5,7 @@ import {
   checkSlide,
   deckOrder,
   insertPageAfter,
+  pageInsertIndex,
   reconcileSlideOrder,
   newSlideSource,
   parseDc,
@@ -44,6 +45,15 @@ describe('slide and scene insertion', () => {
     expect(insertPageAfter(ids, 'x', 'a')).toEqual(['a', 'x', 'a', 'b']);
     expect(insertPageAfter(ids, 'x', null)).toEqual(['a', 'a', 'b', 'x']);
     expect(insertPageAfter([], 'x', null)).toEqual(['x']);
+  });
+
+  it('keeps the original scene slot on replay, while slides locate after deduplication', () => {
+    const replay = Object.freeze(['copy', 'a', 'b']);
+    const unique = replay.filter((id) => id !== 'copy');
+    expect(pageInsertIndex(replay, 'a')).toBe(2);
+    expect(insertPageAfter(unique, 'copy', 'a')).toEqual(['a', 'copy', 'b']);
+    expect(pageInsertIndex(replay, 'gone')).toBe(replay.length);
+    expect(pageInsertIndex(replay, null)).toBe(replay.length);
   });
 
   it('appends new pages but prepends copies of an unlisted source', () => {
