@@ -78,9 +78,11 @@ or global config. Handler → project session → scoped filesystem. No alternat
 wire protocol: compare `apps/server/test/contract.test.ts` and the shared
 backend verifier. Unsupported routes return 404, not fake successes.
 
-- Health declares protocol 2, write and events; browser assets as above.
-  Agent, git, export and history are off. No project provisioning, aliases,
-  linked folders, system installation, upload or file browser.
+- Health advertises the [operation matrix](../docs/integration/backend-contract.md):
+  project discovery, managed blank creation, title changes, trash and restore,
+  file writes, events, journal, entries, asset inventory and uploads. Browser
+  raw access (`assets`) is separate and off with a token. No purge, aliases,
+  linked folders, system installation, agent, Git, export or version history.
 - List and resolve recognize existing project folders by regular index file,
   in core priority order. `files` and writes share a per-kind allowlist:
 
@@ -114,8 +116,8 @@ backend verifier. Unsupported routes return 404, not fake successes.
   A journal failure does not roll back a completed save (`journalSaved:false`);
   the file event still goes out but no journal frame is sent. Not restorable history.
 - `os.Root` scopes paths. Symlinks, nested projects and hidden paths are
-  excluded. Raw images/fonts only below assets, uploads and fonts; ETag and
-  conditional reads supported. Limits: 32 MiB per asset, 8 MiB per text file,
+  excluded. Raw supports allowed media, dashboard data and uploads, with ETag and
+  conditional reads. Limits: 20 MiB per upload, 32 MiB per raw read, 8 MiB per text file,
   12 MiB JSON request and 512 KiB for index writes and card projection.
 - `card.js` adapts the pure ordering and minimap portion of core `parseCanvas`
   and `CARD.design`, plus motion formats and overlapping scene durations.
