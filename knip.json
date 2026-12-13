@@ -18,6 +18,9 @@
         "apps/server-go/card.js"
       ]
     },
+    "examples/sdk-host": {
+      "ignoreBinaries": ["vite"]
+    },
     "apps/editor": {
       "entry": [
         "src/headless.ts"
