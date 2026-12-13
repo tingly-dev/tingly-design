@@ -244,10 +244,15 @@ export function leaveField(): void {
   if (!typingIn(a)) window.getSelection()?.removeAllRanges();
 }
 
+import { host } from './sdk/runtime';
+
 export function installShortcuts(): () => void {
   // a ⌘V waiting for its paste event; browsers that send none for a page with no text field get the in-app paste anyway
   let waiting = 0;
+  let paste = 0;
+  const outside = (e: Event) => host && !host.root.contains(e.target as Node);
   const onKey = (e: KeyboardEvent) => {
+    if (outside(e)) return;
     // Cmd/Ctrl+K belongs to search even while typing in the editor; with the dialog open it closes it
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
       const s = useStore.getState();
@@ -271,11 +276,12 @@ export function installShortcuts(): () => void {
     if (handleKey(e.key, e.metaKey || e.ctrlKey, e.shiftKey, e.altKey)) e.preventDefault();
   };
   const onPaste = (e: ClipboardEvent) => {
+    if (outside(e)) return;
     clearTimeout(waiting);
     if (typingIn(e.target) || typingIn(document.activeElement)) return;
     const files = !!e.clipboardData?.files.length;
     // after every listener has run: whatever the import did not take is the in-app clipboard's
-    setTimeout(() => {
+    paste = window.setTimeout(() => {
       if (!e.defaultPrevented && !files) handleKey('v', true, false);
     });
   };
@@ -288,6 +294,8 @@ export function installShortcuts(): () => void {
   window.addEventListener('keydown', onKey);
   window.addEventListener('paste', onPaste);
   return () => {
+    clearTimeout(paste);
+    clearTimeout(waiting);
     document.removeEventListener('fullscreenchange', onFullscreen);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('paste', onPaste);

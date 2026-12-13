@@ -1,3 +1,4 @@
+import { editorQuery } from '../../sdk/runtime';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api';
@@ -18,7 +19,7 @@ export const CONVERT_TOAST_KEY = 'dc.convertToast';
  */
 export function ConvertToMotionDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const project = new URLSearchParams(location.search).get('p') ?? 'deck';
+  const project = editorQuery().get('p') ?? 'deck';
   const [name, setName] = useState(`${project}-motion`.slice(0, 64));
   const [busy, setBusy] = useState(false);
   const valid = NAME_RE.test(name.trim());

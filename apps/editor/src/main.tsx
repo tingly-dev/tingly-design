@@ -12,10 +12,11 @@ import { applySideWidths } from './sideWidth';
 import { applyBandHeights } from './bandHeight';
 import { route } from './surface';
 import { hostAdapter } from './host';
-import './headless';
+import { installHeadless } from './headless';
 import './styles.css';
 
 if (route.definition.brand) document.title = route.definition.brand;
+installHeadless();
 initLanguage();
 initTheme();
 applySideWidths();

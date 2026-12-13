@@ -1,3 +1,4 @@
+import { editorQuery } from '../sdk/runtime';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast, useStore } from '../store';
@@ -75,7 +76,7 @@ export function FileMenu({
     }
   };
   const name = t('common.transfer.button');
-  const project = new URLSearchParams(location.search).get('p');
+  const project = editorQuery().get('p');
   const own = pos ? (typeof items === 'function' ? items() : items) : [];
   // the whole project, the same two items in every kind (.design/project-archive.md)
   const list: ExportItem[] =

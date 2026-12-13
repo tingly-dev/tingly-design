@@ -1,12 +1,13 @@
+import { host, supports } from './sdk/runtime';
 import { createApi } from '@dc/api-client';
-import type { ApiAuth, Transport } from '@dc/core';
+import type { ApiAuth, ApiClient, Transport } from '@dc/core';
 import { authHeaders, withTokenQuery } from '@dc/core';
 import { at, SERVER } from './base';
 import { currentLanguage, t } from './i18n';
 import { previewReadOnly } from './preview';
 
 /** This window, as the server stamps the files it saves: the other windows show where it worked (`.design/live-pointers.md`). */
-export const CLIENT_ID = Math.random().toString(36).slice(2, 10);
+export let CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
 /** Requests a read-only preview still makes: drawing the work out, and checks that answer without writing. */
 const PREVIEW_ALLOWED = [
@@ -80,4 +81,33 @@ export type {
 export const apiAuth: ApiAuth = {};
 
 /** The client this window uses: the contract client over the browser's transport, reading the token above. */
-export const api = createApi(browserTransport({ tokenSource: () => apiAuth.token }), SERVER);
+export let api: ApiClient = createApi(browserTransport({ tokenSource: () => apiAuth.token }), SERVER);
+
+/** An explicit backend capability set is an allowlist, including for commands invoked by key. */
+function allowed(method: keyof ApiClient): boolean {
+  if (!host) return true;
+  switch (method) {
+    case 'health': case 'files': case 'rawBase': case 'rawUrl': case 'frameBase': case 'entryUrl': case 'renderedUrl': return true;
+    case 'put': case 'remove': return supports('write');
+    case 'events': return supports('events');
+    case 'journal': case 'history': case 'versions': case 'versionDetail': case 'historyItem': case 'historyDeleted': return supports('history');
+    case 'git': case 'stages': return supports('git');
+    case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': case 'archive': case 'claudeDesign': return supports('export');
+    case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
+    case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
+    default: return host.capabilities === undefined;
+  }
+}
+
+export function bindClient(client: ApiClient & { readonly clientId?: string }): () => void {
+  const previous = api;
+  const id = CLIENT_ID;
+  CLIENT_ID = client.clientId ?? id;
+  api = new Proxy(client, {
+    get(target, key) {
+      if (!allowed(key as keyof ApiClient)) return () => Promise.reject(new Error(t('app.preview.readOnly')));
+      return Reflect.get(target, key);
+    },
+  });
+  return () => { api = previous; CLIENT_ID = id; };
+}

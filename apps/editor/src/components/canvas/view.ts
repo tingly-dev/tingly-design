@@ -71,10 +71,14 @@ export function dropLiveView(): void {
   endWriter?.();
 }
 
-if (typeof window !== 'undefined') {
+export function watchViewGestures(): () => void {
   // anything that acts on the view (a click, a key) must see the gesture's end state, not the last commit
   window.addEventListener('pointerdown', flushView, { capture: true });
   window.addEventListener('keydown', flushView, { capture: true });
+  return () => {
+    window.removeEventListener('pointerdown', flushView, true);
+    window.removeEventListener('keydown', flushView, true);
+  };
 }
 
 export function setView(v: Partial<View>): void {

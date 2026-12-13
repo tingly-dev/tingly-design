@@ -16,7 +16,7 @@ import { useServerHealth, type HealthProbe, type HealthState } from './serverHea
 import type { ConsoleProps } from './Console';
 
 /** The console chunk: the editor and everything that belongs to a project, fetched only when one opens. */
-const CONSOLE_LOADER = (): Promise<{ default: ComponentType<ConsoleProps> }> => import('./Console').then((m) => ({ default: m.Console }));
+const CONSOLE_LOADER = (): Promise<{ default: ComponentType<ConsoleProps> }> => import('./sdk/react').then((m) => ({ default: m.SpaEditor }));
 
 /**
  * The portal (no `?p=`), a kind preview, or a project's console. The portal draws from its own facts

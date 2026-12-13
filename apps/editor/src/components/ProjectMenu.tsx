@@ -1,3 +1,4 @@
+import { host, editorQuery } from '../sdk/runtime';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProjectCard } from '@dc/core';
@@ -34,7 +35,7 @@ function nextUp(list: ProjectCard[], current: string | null): ProjectCard[] {
 export function ProjectMenu() {
   const { t } = useTranslation();
   const kind = useStore((st) => st.kind);
-  const current = new URLSearchParams(location.search).get('p');
+  const current = editorQuery().get('p');
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [list, setList] = useState<ProjectCard[] | null>(null);
   const [all, setAll] = useState<ProjectCard[]>([]);
@@ -61,6 +62,7 @@ export function ProjectMenu() {
       () => setList([]),
     );
   };
+  if (host) return <button className="tb" aria-label={t('launcher.projectMenu.home')} onClick={() => host?.navigate(null)}><Home /></button>;
   return (
     <span className="pmenu">
       <a className="tb" href={at('')} aria-label={t('launcher.projectMenu.home')} title={t('launcher.projectMenu.home')}>

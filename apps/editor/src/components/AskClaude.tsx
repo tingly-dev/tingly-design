@@ -1,3 +1,4 @@
+import { supports } from '../sdk/runtime';
 import { useTranslation } from 'react-i18next';
 import { delegateToClaude } from '../claude';
 import { useStore } from '../store';
@@ -21,6 +22,7 @@ export function AskClaude({
 }) {
   const { t } = useTranslation();
   const { noCli, busyRun, busyText, interjectable, onInterject } = useKindRequest();
+  if (!supports('agent')) return null;
   return (
     <RequestBar
       variant="dsask"

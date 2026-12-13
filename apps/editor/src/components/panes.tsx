@@ -1,3 +1,4 @@
+import { supports } from '../sdk/runtime';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -79,7 +80,7 @@ export function PaneToggles({ kind }: { kind: ProjectKind }) {
   const fits = chatFits(kind, pane, width);
   return (
     <>
-      <BarButton
+      {supports('agent') && <BarButton
         icon={CHAT_DEF.icon}
         label={CHAT_DEF.label(t)}
         title={fits ? CHAT_DEF.hint?.(t) : t('common.pane.chatNarrow')}
@@ -88,8 +89,8 @@ export function PaneToggles({ kind }: { kind: ProjectKind }) {
         badge={CHAT_DEF.Badge ? <CHAT_DEF.Badge /> : null}
         onClick={toggleChat}
         data-pane="chat"
-      />
-      {KIND_PANE_IDS[kind].map((id) => {
+      />}
+      {KIND_PANE_IDS[kind].filter((id) => id !== 'review' || supports('agent')).map((id) => {
         const def = PANE_DEF[id];
         return (
           <BarButton

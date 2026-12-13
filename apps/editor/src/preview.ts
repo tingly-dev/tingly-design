@@ -1,3 +1,4 @@
+import { host, supports } from './sdk/runtime';
 import { route } from './surface';
 
 /**
@@ -12,7 +13,7 @@ import { route } from './surface';
 
 /** This window previews one kind, so it never saves. */
 export function previewReadOnly(): boolean {
-  return route.active;
+  return host ? !supports('write') : route.active;
 }
 
 /** The same address with the preview parameters taken off: the project, opened for editing. */

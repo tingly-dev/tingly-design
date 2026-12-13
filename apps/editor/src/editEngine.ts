@@ -48,7 +48,7 @@ function errorText(e: unknown): string {
 }
 
 let pendingId = 0;
-const pumping = new Set<string>();
+const pumping = new Map<string, symbol>();
 
 function patchEntry(file: string, fn: (e: FileEntry) => FileEntry): void {
   set((s) => ({ files: { ...s.files, [file]: fn(s.files[file] ?? { server: null, pending: [] }) } }));
@@ -146,8 +146,10 @@ export function editDeck(mutate: (d: DeckJson) => void, summary: string, undoabl
 }
 
 async function pump(file: string): Promise<void> {
-  if (pumping.has(file)) return;
-  pumping.add(file);
+  // Only a pump that still owns this queue may apply a response (also on reopening the same name).
+  if (pumping.has(file) && get().files[file]?.pending.length > 1) return;
+  const owner = Symbol(file);
+  pumping.set(file, owner);
   try {
     for (;;) {
       const entry = get().files[file];
@@ -158,16 +160,19 @@ async function pump(file: string): Promise<void> {
       for (;;) {
         const server = get().files[file]?.server ?? null;
         const base = server?.content ?? '';
+        const stale = () => get().files[file]?.pending[0] !== item;
         let next: string;
         try {
           next = base === item.basis ? item.optimistic : await item.apply(base);
         } catch (e) {
+          if (stale()) return;
           toast(t('app.save.editFailed', { file, error: errorText(e) }), 'error');
           dropFirst(file);
           break;
         }
         let r: Awaited<ReturnType<typeof api.put>>;
         try {
+          if (stale()) return;
           r = await api.put(project, file, {
             content: next,
             baseVersion: server?.version ?? null,
@@ -176,10 +181,12 @@ async function pump(file: string): Promise<void> {
             prompt: item.prompt,
           });
         } catch (e) {
+          if (stale()) return;
           toast(t('app.save.failed', { file, error: (e as Error).message }), 'error');
           dropFirst(file);
           break;
         }
+        if (stale()) return;
         if ('version' in r) {
           patchEntry(file, (e) => ({ server: { content: next, version: r.version }, pending: e.pending.slice(1) }));
           break;
@@ -194,7 +201,7 @@ async function pump(file: string): Promise<void> {
       }
     }
   } finally {
-    pumping.delete(file);
+    if (pumping.get(file) === owner) pumping.delete(file);
   }
 }
 

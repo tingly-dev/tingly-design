@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { commandsFor, type CommandRow, type ProjectCard, type ProjectKind } from '@dc/core';
 import { addBoard, addPage } from './actions';
-import { at } from './base';
+import { goTo } from './host';
 import { addTab } from './components/docs/docs';
 import { open } from './components/launcher/recent';
 import { startPresent } from './components/slides/presentState';
@@ -137,7 +137,7 @@ export function executeCommand(id: string, t: TFunction): void | Promise<void> {
       useStore.setState({ shortcutsOpen: true });
       return;
     case 'project.switch':
-      location.href = at('');
+      goTo(null);
       return;
     default:
       break;

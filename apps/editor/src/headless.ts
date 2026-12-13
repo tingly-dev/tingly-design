@@ -99,4 +99,6 @@ const api = {
   },
 };
 
-(window as unknown as { tinglyDesign: typeof api }).tinglyDesign = api;
+export function installHeadless(): void {
+  (window as unknown as { tinglyDesign: typeof api }).tinglyDesign = api;
+}

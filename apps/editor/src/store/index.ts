@@ -3,8 +3,8 @@ import { initialChatOpen, initialPane, initialPanelTab } from '../panes';
 import { turnOfDelegate } from '../turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './review';
 import { agentInitial, agentReset, endTurnPatch, type AgentState } from './agent';
-import { openProjectIn, type ProjectCtx } from './project';
-import { assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
+import { stopProject, openProjectIn, type ProjectCtx } from './project';
+import { cancelAssetRev, assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
 import { handleEvent, type EventCtx } from './events';
 import { canvasInitial, type CanvasState } from './canvas';
 import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState } from './selection';
@@ -19,7 +19,7 @@ export { canvasOf, deckOf, display, slideIds, type Pending, type FileEntry } fro
 import { clearPointers, pointChange, showPointer } from '../pointers';
 import { emitAssetsChanged, emitDataChanged } from '../fileEvents';
 export { parsed } from '../parseDoc';
-import { toast as showToast } from '../toasts';
+import { toast as showToast, useToastStore } from '../toasts';
 export { toast } from '../toasts';
 export { sameSel, selKey } from './selection';
 export type { MoveDrag } from './canvas';
@@ -66,6 +66,14 @@ const projectCtx: ProjectCtx = {
 };
 
 export const openProject = (name: string): Promise<void> => openProjectIn(name, projectCtx);
+
+export function closeProject(): void {
+  stopProject();
+  cancelAssetRev();
+  clearPointers();
+  useToastStore.setState({ toasts: [] });
+  set(useStore.getInitialState(), true);
+}
 
 const assetsCtx: AssetsCtx = {
   bump: () => set((s) => ({ assetRev: s.assetRev + 1 })),

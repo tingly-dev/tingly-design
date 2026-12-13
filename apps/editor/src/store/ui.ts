@@ -42,7 +42,7 @@ export function uiInitial(): UiState {
 export function watchPanes(subscribe: StoreApi<PaneState>['subscribe']): void {
   subscribe((st, prev) => {
     if (st.kind && st.kind === prev.kind && st.pane !== prev.pane) rememberPane(st.kind, st.pane);
-    if (st.chatOpen !== prev.chatOpen) rememberChat(st.chatOpen);
+    if (st.kind && st.chatOpen !== prev.chatOpen) rememberChat(st.chatOpen);
   });
 }
 
