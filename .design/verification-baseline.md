@@ -17,7 +17,7 @@
 
 | 词 | 含义 |
 |---|---|
-| 验证基准（verification baseline） | 这个仓库要求一个改动通过的**全部检查**：`pnpm test`、typecheck、knip、depcheck、bundle、相关 e2e、版面检查、性能阈值、截图比对。不是单指截图。 |
+| 验证基准（verification baseline） | 这个仓库要求一个改动通过的**全部检查**：`pnpm test`、typecheck、knip、depcheck、architecture、bundle、相关 e2e、版面检查、性能阈值、截图比对。不是单指截图。 |
 | 截图基线（screenshot baseline） | `e2e/baseline.py` 的 60 张黄金图，存在 `e2e-baselines` 分支。 |
 | 改动链接（impact link） | 从“改了哪些路径/哪个区域”推导出“必须跑哪些检查、是否影响截图基线”的机器可读映射。 |
 
@@ -36,6 +36,7 @@
 | `pnpm test` | core/import/i18n/export/server 单元测试、i18n 键与占位符、覆盖矩阵与套件表一致、evals 自身测试 | 每个 PR、每次发布 | 是 | 自动 | 缺配置契约用例、e2e helper 的静态检查 |
 | `pnpm typecheck` | 全仓类型 | 每个 PR、每次发布 | 是 | 自动 | — |
 | `pnpm knip` | 未使用的文件/导出/依赖 | 每个 PR | 是 | 自动 | — |
+| `script/check/architecture` | 首屏、按需加载、浏览器、工作区与 SDK 边界 | 每个 PR | 是 | 自动 | — |
 | `pnpm depcheck` | 包边界、`no-circular` | 每个 PR | 是 | 自动 | — |
 | `pnpm bundle` + `smoke-bundle.sh` + `npm pack --dry-run` | 宿主拿到的包能启动 | 每个 PR、每次发布 | 是 | 自动 | — |
 | e2e smoke（`SMOKE`，11 个） | 每种类型打开/编辑/写回，加搜索、命令面板、运行反馈 | 改了 `apps/`、`packages/`、`e2e/`、`projects/` 的 PR | 是，但集合固定 | 自动 | 与 diff 无关，窄区域改动容易被漏 |
@@ -138,7 +139,7 @@
 
 | 命令 | 作用 |
 |---|---|
-| `pnpm verify --changed` | 解析改动（工作区 + 已暂存 + 相对 `--base`），打印计划，跑 `pnpm test` / typecheck / knip / depcheck，再跑命中的 e2e 套件；最后指出基线影响（债务用 `baseline-debt`） |
+| `pnpm verify --changed` | 解析改动（工作区 + 已暂存 + 相对 `--base`），打印计划，跑 `pnpm test` / typecheck / knip / depcheck / architecture，再跑命中的 e2e 套件；最后指出基线影响（债务用 `baseline-debt`） |
 | `pnpm verify --changed --dry-run`（或 `--plan`） | 只打印计划：每个文件命中哪条规则、兜底、套件、基线影响、预算 |
 | `pnpm verify --changed --json` | 同一份计划输出为 JSON，给脚本用 |
 | `pnpm verify --changed --list-suites` | 只输出一行套件名（包含 smoke 的并集） |

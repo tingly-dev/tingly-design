@@ -5,9 +5,10 @@
 // it runs, times it, reports every failure and exits non-zero if one failed.
 //
 //   script/check/all               typecheck, unit tests + coverage, knip,
-//                                  depcheck, bundle, host start, npm pack
+//                                  depcheck, architecture, bundle, host start, SDK install
 //   script/check/type              pnpm typecheck
 //   script/check/unit              pnpm test (unit tests + the coverage check)
+//   script/check/architecture      source graph and public SDK boundary checks
 //   script/check/lint-deps         pnpm knip, then pnpm depcheck
 //   script/check/bundle            pnpm bundle, start it like a host, npm pack
 //   script/check/e2e [suites…]     python3 e2e/run.py with the flags given
@@ -41,11 +42,12 @@ const bold = (s) => (COLOR ? `\x1b[1m${s}\x1b[0m` : s);
 const USAGE = `Usage: script/check/<entry> [options] [arguments]
 
 Entries:
-  all                  typecheck, unit tests + coverage, knip, depcheck, bundle
+  all                  typecheck, unit tests + coverage, knip, depcheck, architecture, bundle
                        (with the host start and offline SDK install) — the CI check job
   type                 pnpm typecheck
   unit                 pnpm test (unit tests, the coverage/matrix check and
                        the impact-map check)
+  architecture         Portal, lazy kinds, browser, workspace and SDK boundaries
   lint-deps            pnpm knip, then pnpm depcheck
   bundle               pnpm bundle, start it like a host, offline SDK install
   e2e [suites…]        python3 e2e/run.py; flags go through (--smoke, --shard I/N,
@@ -265,6 +267,9 @@ function buildSteps(command, flags, rest) {
     case 'lint-deps':
       requireNoArgs(rest, 'lint-deps');
       return [pnpm('dead code (knip)', 'knip'), pnpm('package boundaries (depcheck)', 'depcheck')];
+    case 'architecture':
+      requireNoArgs(rest, 'architecture');
+      return [{ name: 'architecture', cmd: process.execPath, args: ['script/check/arch/index.mjs'] }];
     case 'bundle':
       requireNoArgs(rest, 'bundle');
       return bundleSteps(flags);
@@ -278,6 +283,7 @@ function buildSteps(command, flags, rest) {
         ...buildSteps('type', flags, []),
         ...buildSteps('unit', flags, []),
         ...buildSteps('lint-deps', flags, []),
+        ...buildSteps('architecture', flags, []),
         ...buildSteps('bundle', flags, []),
       ];
       if (flags.e2eSmoke) steps.push(...e2eSteps(['--smoke']));

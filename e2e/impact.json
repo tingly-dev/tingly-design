@@ -919,6 +919,7 @@
         "knip.json",
         ".dependency-cruiser.cjs",
         ".github/**",
+        "script/check/**",
         "scripts/**"
       ],
       "suites": [],
