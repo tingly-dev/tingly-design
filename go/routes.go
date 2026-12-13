@@ -40,6 +40,7 @@ func (s *Handler) handler() http.Handler {
 		})
 	})
 	mux.HandleFunc("GET /api/projects", s.list)
+	s.registerLifecycle(mux)
 	for _, route := range []string{
 		"GET /api/resolve/{p}", "GET /api/projects/{p}/files",
 		"GET /api/projects/{p}/journal", eventRoute,
