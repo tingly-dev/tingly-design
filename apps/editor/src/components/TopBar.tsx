@@ -1,3 +1,4 @@
+import { host, supports } from '../sdk/runtime';
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ISSUES_URL, REPO_URL } from '../links';
@@ -113,6 +114,7 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
   const project = useStore((s) => s.project);
   // a kind preview says so where every kind already shows what this window is, and offers the real editor
   const preview = previewReadOnly();
+  if (host && !host.topBar) return null;
   return (
     <header className="topbar dashbar" role="banner" aria-label={t('common.topbar.label')}>
       <ProjectMenu />
@@ -124,16 +126,16 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
       {title}
       <div className="grow" />
       {children}
-      {preview && project && (
+      {!host && preview && project && (
         <a className="tb previewopen" href={editorUrl(project)} title={t('app.preview.readOnly')} data-preview-open="">
           {t('app.preview.open')}
         </a>
       )}
       {kind && <BarButton icon={<SearchIcon />} label={t('common.search')} title={t('search.title')} onClick={openSearch} data-search="" />}
       {kind && <PaneToggles kind={kind} />}
-      <SyncStatus />
+      {supports('history') && <SyncStatus />}
       <span className="tsep" />
-      <MoreMenu />
+      {!host && <MoreMenu />}
     </header>
   );
 }

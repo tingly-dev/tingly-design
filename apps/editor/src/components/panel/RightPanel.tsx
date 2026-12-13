@@ -1,3 +1,4 @@
+import { host } from '../../sdk/runtime';
 import { SideResizer } from '../SideResizer';
 import { ShortcutLine } from '../Shortcuts';
 import type React from 'react';
@@ -40,7 +41,9 @@ function Inspector() {
   const motion = useStore((s) => s.kind === 'motion');
   const isCanvas = useStore((s) => s.kind === 'design');
   // the Theme tab is the canvas's and the deck's; a motion piece opened after one falls back to Properties
-  const tab: PanelTab = rawTab === 'theme' && !(slides || isCanvas) ? 'props' : rawTab === 'files' && !isCanvas ? 'props' : rawTab;
+  const themeAvailable = (slides || isCanvas) && !host?.capabilities;
+  const filesAvailable = isCanvas && !host?.capabilities;
+  const tab: PanelTab = rawTab === 'theme' && !themeAvailable ? 'props' : rawTab === 'files' && !filesAvailable ? 'props' : rawTab;
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
   const onStage = useStore((s) =>
     s.kind === 'slides' && s.layout
@@ -177,7 +180,7 @@ function Inspector() {
         </div>
         {isCanvas && <TemplateValues />}
         <div className="sec">
-          <DsInstall />
+          {!host?.capabilities && <DsInstall />}
           <SidebarSection dense title={t('panel.canvas.shortcuts')} sx={{ gap: 1 }}>
             <ShortcutLine kind="design" />
             <p className="hint" style={{ margin: 0 }}>
@@ -193,8 +196,8 @@ function Inspector() {
     { id: 'props', label: t('panel.tabs.props') },
     { id: 'code', label: t('panel.tabs.code') },
     ...(slides || motion ? [] : [{ id: 'tweaks' as const, label: t('panel.tabs.tweaks') }]),
-    ...(slides || isCanvas ? [{ id: 'theme' as const, label: t('panel.tabs.theme') }] : []),
-    ...(isCanvas ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
+    ...(themeAvailable ? [{ id: 'theme' as const, label: t('panel.tabs.theme') }] : []),
+    ...(filesAvailable ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
   ];
   return (
     <aside className="panel" aria-label={t('common.pane.inspector')}>

@@ -1,3 +1,4 @@
+import { editorQuery } from '../../sdk/runtime';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import DOMPurify from 'dompurify';
@@ -264,6 +265,6 @@ export const useDsView = create<{ view: DsViewId }>(() => ({ view: dsViewFromUrl
 
 /** The page the address names, or the overview; read again each time a design system opens. */
 export function dsViewFromUrl(): DsViewId {
-  const v = new URLSearchParams(location.search).get('v');
+  const v = editorQuery().get('v');
   return (DS_VIEW_IDS as readonly string[]).includes(v ?? '') ? (v as DsViewId) : 'overview';
 }

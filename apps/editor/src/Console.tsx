@@ -1,3 +1,4 @@
+import { host } from './sdk/runtime';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { ProjectKind } from '@dc/core';
 import { canvasOf, openProject, toast, useStore } from './store';
@@ -58,12 +59,13 @@ export interface ConsoleProps {
 
 export function Console({ project, expectedKind, healthState, surface = 'console' }: ConsoleProps) {
   // a second window opened for a two-screen presentation: it is the speaker's console
-  const presenter = new URLSearchParams(location.search).get('presenter') === '1';
+  const presenter = !host && new URLSearchParams(location.search).get('presenter') === '1';
   const loaded = useStore((s) => s.loaded);
   const kind = useStore((s) => s.kind);
+  const [attempt, retry] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   // a preview declares its kind up front: a project of another kind is refused rather than drawn as its own
-  const excluded = loaded && !route.definition.kinds.includes(kind ?? 'design');
+  const excluded = !host && loaded && !route.definition.kinds.includes(kind ?? 'design');
   const mismatch = !!expectedKind && loaded && kind !== expectedKind;
   const loader = loaded && !excluded && !mismatch ? (presenter ? PRESENTER_LOADER : KIND_LOADERS[kind ?? 'design']) : null;
   const KindApp = useLoadedComponent(loader);
@@ -77,15 +79,24 @@ export function Console({ project, expectedKind, healthState, surface = 'console
   // one ready per page load, once the server answered and the project's kind is known (or opening
   // failed): the host learns the surface and, when there is one, the kind
   useEffect(() => {
-    if (presenter || !settled || (!loaded && !failed)) return;
+    if (host || presenter || !settled || (!loaded && !failed)) return;
     announceReady(health, surface, loaded ? kind ?? undefined : undefined);
   }, [presenter, settled, health, surface, loaded, kind, failed]);
 
   useEffect(() => {
     setFailed(null);
     // files first; the canvas opens its launch page and fits its boards once it is mounted (below)
-    openProject(project).catch((e) => (useStore.getState().loaded ? toast((e as Error).message, 'error') : setFailed((e as Error).message)));
-  }, [project]);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      openProject(project).catch((e: Error) => {
+        if (!active) return;
+        if (useStore.getState().loaded) toast(e.message, 'error');
+        else setFailed(e.message);
+      });
+    });
+    return () => { active = false; };
+  }, [project, attempt]);
 
   // the presenter console handles its own keys and must not answer the editor's shortcuts; nor may an
   // editor that is not the kind the preview asked for
@@ -144,16 +155,13 @@ export function Console({ project, expectedKind, healthState, surface = 'console
           {failed ? (
             <div role="alert">
               <p>{t('app.open.failed', { error: failed })}</p>
-              <a className="btn outline" href="?">
-                {t('app.open.home')}
-              </a>
+              {host ? <button className="btn outline" onClick={() => retry(attempt + 1)}>{t('common.retry')}</button>
+                : <a className="btn outline" href="?">{t('app.open.home')}</a>}
             </div>
           ) : (
             <div className="slow">
               <p>{t('app.open.loading', { name: project })}</p>
-              <a className="btn ghost" href="?">
-                {t('app.open.home')}
-              </a>
+              {!host && <a className="btn ghost" href="?">{t('app.open.home')}</a>}
             </div>
           )}
         </div>

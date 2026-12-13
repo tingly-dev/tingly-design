@@ -1,3 +1,4 @@
+import { editorQuery } from '../../sdk/runtime';
 import { Box } from '@mui/material';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
@@ -375,7 +376,7 @@ export function DocsApp() {
   const words = useMemo(() => wordCount(source), [source]);
 
   useEffect(() => {
-    const id = new URLSearchParams(location.search).get('t');
+    const id = editorQuery().get('t');
     if (id) useDocs.setState({ tab: id });
   }, []);
 

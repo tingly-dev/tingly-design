@@ -20,6 +20,12 @@ const boardWaiting = new Set<string>();
 const boardListeners = new Map<string, Set<() => void>>();
 let boardPump = false;
 
+export function clearBoardFrames(): void {
+  boardWaiting.clear();
+  for (const file of boardLive) states.forget(file);
+  boardLive.clear();
+}
+
 function mountNow(file: string): void {
   if (boardLive.has(file)) return;
   boardLive.add(file);

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { bindWindowDrag } from '../windowDrag';
 import { addBoard, addNote } from '../../actions';
 import { useCanvas, useStore } from '../../store';
-import { dropLiveView, flushView, handleWheel, liveView, onPage, setViewWriter, toCanvas } from './view';
+import { watchViewGestures, dropLiveView, flushView, handleWheel, liveView, onPage, setViewWriter, toCanvas } from './view';
 import { BoardView } from './Board';
 import { CanvasItem } from './Item';
 import { watchCanvas } from './selfCheck';
@@ -79,6 +79,7 @@ export function Canvas() {
   useLayoutEffect(() => {
     applyView();
     applyZoom(useStore.getState().view.zoom);
+    const stop = watchViewGestures();
     setViewWriter(writeView, endGesture);
     const unsub = useStore.subscribe((s, prev) => {
       if (s.view === prev.view) return;
@@ -91,6 +92,7 @@ export function Canvas() {
     });
     return () => {
       unsub();
+      stop();
       setViewWriter(null);
       dropLiveView();
       endGesture();

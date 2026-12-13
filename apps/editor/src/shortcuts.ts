@@ -1,3 +1,4 @@
+import { outsideEditor, supports } from './sdk/runtime';
 import { nudgeStep } from '@dc/core';
 import {
   copySelection,
@@ -121,7 +122,7 @@ export function handleKey(key: string, meta: boolean, shift: boolean, alt = fals
     else if (k === '-') zoomAt(0.8, s.viewport.w / 2, s.viewport.h / 2);
     else if (k === '0') useStore.setState({ view: { ...s.view, zoom: 1 } });
     else if (k === '\\') togglePane('inspector');
-    else if (k === 'h' && shift) useStore.setState({ versionsOpen: true });
+    else if (k === 'h' && shift && supports('history')) useStore.setState({ versionsOpen: true });
     else return false;
     return true;
   }
@@ -247,7 +248,9 @@ export function leaveField(): void {
 export function installShortcuts(): () => void {
   // a ⌘V waiting for its paste event; browsers that send none for a page with no text field get the in-app paste anyway
   let waiting = 0;
+  let paste = 0;
   const onKey = (e: KeyboardEvent) => {
+    if (outsideEditor(e)) return;
     // Cmd/Ctrl+K belongs to search even while typing in the editor; with the dialog open it closes it
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
       const s = useStore.getState();
@@ -271,11 +274,12 @@ export function installShortcuts(): () => void {
     if (handleKey(e.key, e.metaKey || e.ctrlKey, e.shiftKey, e.altKey)) e.preventDefault();
   };
   const onPaste = (e: ClipboardEvent) => {
+    if (outsideEditor(e)) return;
     clearTimeout(waiting);
     if (typingIn(e.target) || typingIn(document.activeElement)) return;
     const files = !!e.clipboardData?.files.length;
     // after every listener has run: whatever the import did not take is the in-app clipboard's
-    setTimeout(() => {
+    paste = window.setTimeout(() => {
       if (!e.defaultPrevented && !files) handleKey('v', true, false);
     });
   };
@@ -288,6 +292,7 @@ export function installShortcuts(): () => void {
   window.addEventListener('keydown', onKey);
   window.addEventListener('paste', onPaste);
   return () => {
+    clearTimeout(paste);
     document.removeEventListener('fullscreenchange', onFullscreen);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('paste', onPaste);

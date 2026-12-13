@@ -1,3 +1,4 @@
+import { editorQuery } from '../sdk/runtime';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, type ImageState } from '../api';
@@ -13,7 +14,7 @@ export function ImageToggle() {
   const { t } = useTranslation();
   const kind = useStore((st) => st.kind);
   const settingsOpen = useStore((st) => st.aiSettingsOpen);
-  const project = new URLSearchParams(location.search).get('p');
+  const project = editorQuery().get('p');
   const [state, setState] = useState<ImageState | null>(null);
   const skip = !project || kind === 'dashboard' || kind === 'design-system';
   // read again when the settings dialog closes: it may have configured or paused image generation

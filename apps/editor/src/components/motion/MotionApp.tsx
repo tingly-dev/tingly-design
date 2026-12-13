@@ -1,3 +1,4 @@
+import { editorQuery } from '../../sdk/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MOTION_FILE, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
@@ -82,7 +83,7 @@ export function MotionApp() {
   const formats = Object.keys(motion.formats);
   const primary = primaryFormat(motion);
   const [format, setFormat] = useState(() => {
-    const f = new URLSearchParams(location.search).get('f');
+    const f = editorQuery().get('f');
     return f && f in motion.formats ? f : primary;
   });
   const viewFormat = useStore((s) => s.motionView?.format);

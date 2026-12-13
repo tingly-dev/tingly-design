@@ -1,7 +1,8 @@
+import { supports } from './sdk/runtime';
 import type { TFunction } from 'i18next';
 import { commandsFor, type CommandRow, type ProjectCard, type ProjectKind } from '@dc/core';
 import { addBoard, addPage } from './actions';
-import { at } from './base';
+import { goTo } from './host';
 import { addTab } from './components/docs/docs';
 import { open } from './components/launcher/recent';
 import { startPresent } from './components/slides/presentState';
@@ -95,7 +96,11 @@ export function commandRows(ctx: CommandContext): CommandRow[] {
       enabled: true,
     });
   }
-  return rows;
+  return rows.filter(({ id }) => {
+    if (id === 'view.chat' || id === 'app.settings') return supports('agent');
+    if (id.startsWith('export.')) return supports('export');
+    return true;
+  });
 }
 
 /** What a command publishes as soon as it runs; a thrown error (or a rejected promise) becomes a toast. */
@@ -137,7 +142,7 @@ export function executeCommand(id: string, t: TFunction): void | Promise<void> {
       useStore.setState({ shortcutsOpen: true });
       return;
     case 'project.switch':
-      location.href = at('');
+      goTo(null);
       return;
     default:
       break;

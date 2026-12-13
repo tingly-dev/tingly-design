@@ -1,3 +1,4 @@
+import { host } from './sdk/runtime';
 import { HOST_CAPABILITIES, isHostMessage, surfaceSearch, parseHello, type HostCapability, type HostCapabilities, type ProjectKind, type Surface } from '@dc/core';
 import { at } from './base';
 import { currentLanguage, setLanguage } from './i18n';
@@ -88,12 +89,14 @@ export function announceReady(health: { version?: string; protocol?: number } | 
 
 /** history.replaceState for the editor's own address (slide, tab, view), told to the host. */
 export function replaceUrl(url: URL): void {
+  if (host) return;
   history.replaceState(null, '', url);
   tell({ type: 'tingly-design:location', project: projectOf(url.search), search: url.search });
 }
 
 /** Go to a project, or back to the launcher. A page load, like following a link. */
 export function goTo(project: string | null): void {
+  if (host) return host.navigate?.(project);
   location.href = project ? `${at('')}?p=${encodeURIComponent(project)}` : at('');
 }
 

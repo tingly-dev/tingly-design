@@ -1,3 +1,4 @@
+import { replaceUrl } from './host';
 /**
  * Page-level copy and paste across kinds (.design/cross-kind-pages.md).
  *
@@ -119,7 +120,7 @@ async function addSlide(source: string, id: string): Promise<void> {
   useStore.setState({ slide: id, selection: { kind: 'board', file: slideFile(id) } });
   const url = new URL(location.href);
   url.searchParams.set('s', id);
-  history.replaceState(history.state, '', url);
+  replaceUrl(url);
 }
 
 function addScene(source: string, id: string): void {
