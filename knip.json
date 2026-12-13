@@ -33,6 +33,7 @@
     },
     "packages/core": {
       "entry": [
+        "src/contract.ts",
         "test/**/*.test.ts"
       ]
     },
