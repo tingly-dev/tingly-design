@@ -129,22 +129,19 @@ async def settled(pg):
         except Exception:
             pass
 
-async def opened(pg):
-    """A project page is open: its files have arrived (`window.__dc` is the dev store; a built editor falls
-    back to the top bar being there), and its fonts and pictures are drawn."""
-    try:
-        await pg.wait_for_function(
-            """() => {
-                const s = window.__dc && window.__dc.getState ? window.__dc.getState() : null;
-                return s ? (s.project ? s.loaded : true) : !!document.querySelector('.topbar');
-            }""", timeout=15000)
-    except Exception:
-        pass
+async def opened(pg, project):
+    """The dev store can exist before a project is selected or its lazy editor mounts.
+    Require the rendered editor in both builds; a timeout must stop recording."""
+    await pg.wait_for_function(
+        """project => {
+            const s = window.__dc?.getState?.();
+            return (!s || (s.project === project && s.loaded)) && !!document.querySelector('.topbar');
+        }""", arg=project, timeout=15000)
     await settled(pg)
 
-async def project_ready(pg):
+async def project_ready(pg, project):
     """The loaded project, its frames, and a short settle for the fit/zoom that follows the first layout."""
-    await opened(pg)
+    await opened(pg, project)
     await pg.wait_for_timeout(120)
 
 
@@ -209,7 +206,10 @@ async def main():
                 await pg.add_init_script(f"try {{ localStorage.removeItem('dc.barMode'); localStorage.removeItem('dc.pane.{kind}'); localStorage.setItem('dc.chat', '0') }} catch (e) {{}}")
                 await pg.goto(f'{BASE}/?lang={lang}&p={project}')
                 await pg.add_style_tag(content=STILL)
-                await project_ready(pg)
+                await project_ready(pg, project)
+                # Independent capture guard: never accept a loading screen as a first view.
+                if not await pg.locator('[data-pane="chat"]').is_visible():
+                    raise AssertionError(f'{project}: editor controls missing before first screenshot')
                 for shot_screen, setup in shots_of(screen):
                     name = f'{shot_screen}-{scheme}-{lang}.png'
                     if setup == 'chat':

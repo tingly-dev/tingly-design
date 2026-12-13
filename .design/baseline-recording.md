@@ -101,7 +101,7 @@ P1–P3 已实施；P4、P6 没做。
 
 ## 实现记录
 
-- **就绪**：`opened(pg)` 等 `window.__dc.getState().loaded`（生产构建没有 `__dc` 时等 `.topbar`）；`settled(pg)` 对页面和每个 frame 等 `document.fonts.ready`、未完成的图片和两帧布局，每个 frame 有 1.5 s / 1.5 s / 0.5 s 的单项上限和 4 s 的总上限，一张永远加载不完的图不会拖住整次录制。`project_ready` 再加 120 ms，让首屏布局后的 fit/zoom 跑完。
+- **就绪**：`opened(pg, project)` 等 `.topbar` 挂载，开发环境还要求 store 的 `project` 与目标一致且 `loaded` 为真。空 store 不是就绪信号；超时或首屏缺少对话按钮直接失败，不录入加载页；`settled(pg)` 对页面和每个 frame 等 `document.fonts.ready`、未完成的图片和两帧布局，每个 frame 有 1.5 s / 1.5 s / 0.5 s 的单项上限和 4 s 的总上限，一张永远加载不完的图不会拖住整次录制。`project_ready` 再加 120 ms，让首屏布局后的 fit/zoom 跑完。
 - **启动页**：仍按 `goto` → `networkidle`（≤3 s）→ 注入 `STILL` → 按名称排序 → 2500 ms 的顺序；`networkidle` 必须紧跟 `goto`，放在样式/排序之后会立即返回，截到另一种预览状态。
 - **一页多状态**：每个 look 里启动页一张 page，每个项目一张 page；项目页依次截 base、打开的状态、对话列。画布的顺序是 base → Theme 标签 → 快捷键 → 对话列：打开对话列会让请求栏变窄并保留长高的高度，菜单状态必须在它之前截；打开对话列后按 `Shift+1` 重新 fit，点击留下的焦点环用 `blur()` 去掉。Theme 截完点回 Properties，快捷键截完按 Escape。
 - **并行**：`asyncio.gather` 跑四个 look，`asyncio.Semaphore(DC_BASELINE_WORKERS)` 限并发；每个 look 有自己的 diff 页。启动时打印 `NOTE recording 4 looks with N worker(s)`。
