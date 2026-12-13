@@ -17,6 +17,8 @@ export default {
     boardHint: 'This is the artboard\'s source file. The canvas updates live when the file changes (by hand, Claude Code, git).',
   },
   empty: {
+    selectForCode: 'Select an artboard or element to view its code.',
+    selectForTweaks: 'Select an artboard or element to adjust its template values.',
     goneFromScene: 'This element is no longer in the scene.',
     goneFromDesign: 'This element is no longer in the design.',
     nothingSelected: 'Nothing selected',
