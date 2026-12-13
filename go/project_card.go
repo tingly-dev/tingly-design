@@ -128,7 +128,7 @@ func summary(dir *os.Root, kind string, b []byte) (object, error) {
 				add(e.Name())
 			}
 		}
-		p["components"], p["glance"], p["cover"] = names, object{}, cardFile(dir, "components/Cover/preview.html")
+		p["components"], p["glance"], p["cover"] = names, systemGlance(dir), cardFile(dir, "components/Cover/preview.html")
 		p["colors"], p["fonts"], p["hosted"] = []string{}, []string{}, []string{}
 	}
 	return object{"title": idx.Title, "count": count, "preview": p}, nil
@@ -191,3 +191,57 @@ func cardFile(dir *os.Root, file string) bool {
 	info, err := dir.Lstat(file)
 	return err == nil && info.Mode().IsRegular()
 }
+
+// DsGlance has five required fields even without a cover or a usable token
+// file. Keep optional style values absent rather than inventing a theme.
+func systemGlance(dir *os.Root) object {
+	themes := []string{}
+	colors, styles, tokens := 0, 0, 0
+	shadow := false
+	var families map[string]json.RawMessage
+	if json.Unmarshal(cardPrefix(dir, "tokens.json", maxIndex), &families) == nil {
+		for key, raw := range families {
+			var family struct {
+				Themes []struct{ ID, Name string }
+				Tokens []json.RawMessage
+				Groups []struct{ Styles []json.RawMessage }
+			}
+			if json.Unmarshal(raw, &family) != nil {
+				continue
+			}
+			switch key {
+			case "color":
+				seen := map[string]bool{}
+				for _, theme := range family.Themes {
+					id := strings.ToLower(theme.ID)
+					if !themeID.MatchString(id) || seen[id] {
+						continue
+					}
+					seen[id] = true
+					if theme.Name == "" {
+						theme.Name = id
+					}
+					themes = append(themes, theme.Name)
+					if len(themes) == 8 {
+						break
+					}
+				}
+				colors = len(family.Tokens)
+			case "type":
+				for _, group := range family.Groups {
+					styles += len(group.Styles)
+				}
+			case "name", "version", "meta", "$schema", "doc":
+				continue
+			default:
+				tokens += len(family.Tokens)
+				if key == "shadow" {
+					shadow = len(family.Tokens) > 0
+				}
+			}
+		}
+	}
+	return object{"themes": themes, "shadow": shadow, "colors": colors, "typeStyles": styles, "tokens": tokens}
+}
+
+var themeID = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,63}$`)

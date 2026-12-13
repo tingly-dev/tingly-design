@@ -7,14 +7,14 @@ pnpm test           # 单元测试：core（解析、回写、jQuery 会话、�
 pnpm typecheck
 pnpm knip           # 死代码：没用到的文件、导出和依赖
 pnpm depcheck       # 哪个包可以引用哪个包
-pnpm check          # 本地 CI：typecheck、测试与覆盖率、knip、depcheck、bundle、像宿主一样启动一次（与 CI 跑的相同）
+pnpm check          # 本地 CI：typecheck、测试与覆盖率、knip、depcheck、architecture、bundle、像宿主一样启动一次（与 CI 跑的相同）
 pnpm verify --changed   # 这次改动必须跑的检查：smoke ∪ impact（e2e/impact.json）、为什么跑、预算；另有 --dry-run、--json、--list-suites、--all 和显式套件。见 .design/verification-baseline.md
 pnpm tingly-design --help   # 从源码运行命令行（文档：cli.md）
 ```
 
 ## 按改动验证
 
-`pnpm verify --changed` 读相对 `origin/main`（或 `--base`）的 diff，把每个改动路径对照 [`e2e/impact.json`](../../e2e/impact.json)，加上 smoke 子集，打印套件、加入原因和预算（900 秒 / 8 个 impact 套件；超预算是警告，不失败）。然后依次跑 `pnpm test`、`pnpm typecheck`、`pnpm knip`、`pnpm depcheck` 和这些 e2e 套件；`--dry-run` / `--json` 只打印计划，`--list-suites` 是给 CI 脚本用的机器可读行。没有规则的路径退回完整 smoke 并明确打出来，缺口不会被悄悄跳过。`pnpm verify baseline-debt` 只读：列出上次截图录制以来触及基线路径的提交并区域汇总；录制本身仍然手动。PR 的 e2e 作业用同一份计划（`script/check/e2e --from-impact`），并把 `pnpm verify --changed --markdown` 写进作业摘要，所以在运行页能看到套件、原因、兜底和预算。
+`pnpm verify --changed` 读相对 `origin/main`（或 `--base`）的 diff，把每个改动路径对照 [`e2e/impact.json`](../../e2e/impact.json)，加上 smoke 子集，打印套件、加入原因和预算（900 秒 / 8 个 impact 套件；超预算是警告，不失败）。然后依次跑 `pnpm test`、`pnpm typecheck`、`pnpm knip`、`pnpm depcheck`、`script/check/architecture` 和这些 e2e 套件；`--dry-run` / `--json` 只打印计划，`--list-suites` 是给 CI 脚本用的机器可读行。没有规则的路径退回完整 smoke 并明确打出来，缺口不会被悄悄跳过。`pnpm verify baseline-debt` 只读：列出上次截图录制以来触及基线路径的提交并区域汇总；录制本身仍然手动。PR 的 e2e 作业用同一份计划（`script/check/e2e --from-impact`），并把 `pnpm verify --changed --markdown` 写进作业摘要，所以在运行页能看到套件、原因、兜底和预算。
 
 ## 本地检查
 
@@ -22,13 +22,16 @@ pnpm tingly-design --help   # 从源码运行命令行（文档：cli.md）
 
 | 入口 | 跑什么 | CI |
 |---|---|---|
-| `script/check/all`（`pnpm check`） | typecheck、单元测试与覆盖率、knip、depcheck、bundle、像宿主那样启动 bundle、`npm pack --dry-run` | `ci.yml` 的 `check` 作业 |
+| `script/check/all`（`pnpm check`） | typecheck、单元测试与覆盖率、knip、depcheck、architecture、bundle、像宿主那样启动 bundle、`npm pack --dry-run` | `ci.yml` 的 `check` 作业 |
 | `script/check/type` | `pnpm typecheck` | 包含在 `all` 里 |
 | `script/check/unit` | `pnpm test`：单元测试、覆盖率/矩阵检查和影响映射校验 | 发布构建 |
+| `script/check/architecture` | 门户静态路径、按需加载的类型入口、浏览器依赖、工作区声明与 SDK 导出名 | `all` 和 `pnpm verify` |
 | `script/check/lint-deps` | `pnpm knip`，再 `pnpm depcheck` | 包含在 `all` 里 |
 | `script/check/bundle` | `pnpm bundle`、`.github/scripts/smoke-bundle.sh`、`npm pack --dry-run`；`--expect-version X` 还会核对宿主 ready 行报告的版本 | 发布构建 |
 | `script/check/e2e [套件…]` | 把套件和参数交给 `python3 e2e/run.py`（`--smoke`、`--shard I/N`、`--skip S`、`--jobs N`、`--timeout N`、`--offset N` 对应 `DC_E2E_OFFSET`）；`--from-impact [--base REF]` 让影响映射算出这次 diff 需要的套件，原样打印它的计划后跑这些套件，计划失败时退回 `--smoke` 并警告 | e2e workflow（PR 用 `--from-impact`） |
 | `script/check/changed` | 把 `pnpm verify --changed` 当作一步来跑：上面的影响映射决定检查，verify 负责执行；`--dry-run` 打印 verify 的 JSON 计划；带 `--json`、`--list-suites`、`--markdown` 或 `--dry-run` 时 stdout 只保留结果，进度行改走 stderr | 本地 |
+
+`architecture` 报告规则与依赖链。检查解析工作区导出和共享 TypeScript 别名，不展开第三方源码。显式类型导入只计入依赖声明；动态导入计入浏览器安全检查，不计入首屏静态加载。源码图不预测最终分块。新增 SDK 公开名时需审阅 `script/check/arch/rules/sdk.mjs`。
 
 `all` 加 `--e2e-smoke` 会在静态检查后接着跑 PR 的冒烟子集。环境变量原样传递：`PLAYWRIGHT_BROWSERS_PATH`、`DC_CHROME`、`DC_CHROME_SANDBOX`、`DC_E2E_OFFSET` 按 `pnpm e2e` 的读法设置即可。入口是 POSIX `sh`，执行 `script/check/check.mjs`，所以 macOS（包括 bash 3.2）和 Linux 行为一致；Windows 请在 Git Bash 或 WSL 里跑。
 
