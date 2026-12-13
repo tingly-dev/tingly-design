@@ -1,10 +1,5 @@
-import { CANVAS_FILE } from './canvas';
-import { DASH_INDEX } from './dash';
-import { DECK_FILE } from './deck';
-import { DS_INDEX } from './designSystem';
-import { DOC_INDEX } from './docs';
 import type { ProjectKind } from './kinds';
-import { MOTION_FILE } from './motion';
+import { INDEX_FILE } from './launcher';
 
 /**
  * A whole project as one .zip, to hand to someone, move to another machine or
@@ -39,18 +34,11 @@ export interface ArchiveOptions {
 }
 
 /** Which kind a folder is, from the files at its top, in the order the server checks them. */
-const KIND_FILES: [string, ProjectKind][] = [
-  [DECK_FILE, 'slides'],
-  [DASH_INDEX, 'dashboard'],
-  [DOC_INDEX, 'docs'],
-  [MOTION_FILE, 'motion'],
-  [CANVAS_FILE, 'design'],
-  [DS_INDEX, 'design-system'],
-];
+export const INDEX_PRIORITY = ['slides', 'dashboard', 'docs', 'motion', 'design', 'design-system'] as const satisfies readonly ProjectKind[];
 
 export function kindOfFiles(files: Iterable<string>): ProjectKind | null {
   const top = new Set(files);
-  for (const [file, kind] of KIND_FILES) if (top.has(file)) return kind;
+  for (const kind of INDEX_PRIORITY) if (top.has(INDEX_FILE[kind])) return kind;
   return null;
 }
 

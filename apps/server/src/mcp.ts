@@ -11,7 +11,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { hasClaudeDesign } from '@dc/core';
+import { hasClaudeDesign, KIND_WORD, WIZARD_KINDS } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { check, CommandError, create, looksLikePath, exportProject, FORMATS, history, KINDS, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
 import { VERSION } from './layout';
@@ -50,7 +50,7 @@ const TOOLS = [
   },
   {
     name: 'open',
-    description: `Enter a project: its folder, outline (boards, slides, scenes, tabs, datasets), its current settings (sizes, installed design systems, motion formats, fps and speed, doc look, dataset sources, design-system themes and tokens: look here instead of guessing from the files) and the resource uri of its format reference, which you read before editing its files. With \`kind\`, creates the project first: \`project\` is then a launcher name or a path to a folder to create it in. Kinds: ${Object.keys(KINDS).filter((k) => k !== 'docs').join(', ')}.`,
+    description: `Enter a project: its folder, outline (boards, slides, scenes, tabs, datasets), its current settings (sizes, installed design systems, motion formats, fps and speed, doc look, dataset sources, design-system themes and tokens: look here instead of guessing from the files) and the resource uri of its format reference, which you read before editing its files. With \`kind\`, creates the project first: \`project\` is then a launcher name or a path to a folder to create it in. Kinds: ${WIZARD_KINDS.join(', ')}.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -127,7 +127,6 @@ const json = (v: unknown): Content[] => [{ type: 'text', text: JSON.stringify(v)
 
 /** The uri of a kind's format reference, and of one of its pages. */
 const skillUri = (word: string, page?: string) => `tingly-design://skills/${word}${page ? `/${page}` : ''}`;
-const wordOf = (kind: string) => Object.entries(KINDS).find(([w, k]) => k === kind && w !== 'docs')?.[0] ?? kind;
 
 async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
   switch (name) {
@@ -185,8 +184,8 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
 
 /** A project entered: where it is, what is in it, and which format reference to read before editing it. */
 async function opened(p: Project): Promise<Content[]> {
-  const uri = skillUri(wordOf(p.kind));
-  return [...json({ ...(await outline(p)), kind: p.kind, formatReference: uri }), { type: 'resource_link', uri, name: `${wordOf(p.kind)} format reference`, mimeType: 'text/markdown' }];
+  const uri = skillUri(KIND_WORD[p.kind]);
+  return [...json({ ...(await outline(p)), kind: p.kind, formatReference: uri }), { type: 'resource_link', uri, name: `${KIND_WORD[p.kind]} format reference`, mimeType: 'text/markdown' }];
 }
 
 class RpcError extends Error {
@@ -221,7 +220,7 @@ const PROMPTS = [
     name: 'make',
     description: 'Make a new project of a kind and fill it from a brief, with the kind\'s format reference included.',
     arguments: [
-      { name: 'kind', description: Object.keys(KINDS).filter((k) => k !== 'docs').join(', '), required: true },
+      { name: 'kind', description: WIZARD_KINDS.join(', '), required: true },
       { name: 'name', description: 'A launcher name, or a path to a folder to create it in.', required: true },
       { name: 'brief', description: 'What to make.', required: true },
     ],
@@ -249,15 +248,15 @@ async function getPrompt(ctx: Ctx, name: string, a: Record<string, unknown>) {
     if (!k) throw new CommandError(t('cli.badKind', { kind: str(a.kind) ?? '' }));
     if (!str(a.name)) throw new RpcError(-32602, 'Missing argument: name');
     kind = k;
-    lead = `Make a new ${wordOf(k)} project: call \`open\` with project "${str(a.name)}" and kind "${wordOf(k)}", then fill it. ${STEPS}`;
+    lead = `Make a new ${KIND_WORD[k]} project: call \`open\` with project "${str(a.name)}" and kind "${KIND_WORD[k]}", then fill it. ${STEPS}`;
   } else if (name === 'edit') {
     const p = await resolveProject(ctx, str(a.project), 'list', 'name');
     kind = p.kind;
-    lead = `Change the project "${p.name}" (a ${wordOf(p.kind)}, folder ${p.dir}). Call \`open\` first to see what is in it. ${STEPS}`;
+    lead = `Change the project "${p.name}" (a ${KIND_WORD[p.kind]}, folder ${p.dir}). Call \`open\` first to see what is in it. ${STEPS}`;
   } else {
     throw new RpcError(-32602, `Unknown prompt ${name}`);
   }
-  const uri = skillUri(wordOf(kind));
+  const uri = skillUri(KIND_WORD[kind]);
   const text = (await readResource(uri)) ?? '';
   return {
     description: PROMPTS.find((x) => x.name === name)?.description,

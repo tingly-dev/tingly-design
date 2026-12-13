@@ -5,6 +5,7 @@
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { runNewWizard, type WizardGiven, type WizardIO } from '@dc/core';
+import { KINDS } from './commands';
 
 export class Cancelled extends Error {}
 
@@ -29,9 +30,9 @@ export function terminalWizard(t: T, input: Readable, output: Writable, where = 
     });
 
   const label = (id: string, value: string, size?: readonly [number, number]) => {
-    const name = id === 'kind' ? t(`launcher.kind.${value === 'canvas' ? 'design' : value === 'doc' ? 'docs' : value}.name`) : id === 'group' ? (value === 'custom' ? t('launcher.new.sizeCustom') : t(`canvas.boardGroup.${value}`)) : value === 'custom' ? t('launcher.new.sizeCustom') : t(`canvas.boardSize.${value}`);
+    const name = id === 'kind' ? t(`launcher.kind.${KINDS[value]}.name`) : id === 'group' ? (value === 'custom' ? t('launcher.new.sizeCustom') : t(`canvas.boardGroup.${value}`)) : value === 'custom' ? t('launcher.new.sizeCustom') : t(`canvas.boardSize.${value}`);
     const dims = size ? ` (${size[0]}×${size[1]})` : '';
-    const note = id === 'kind' ? t(`launcher.kind.${value === 'canvas' ? 'design' : value === 'doc' ? 'docs' : value}.blurb`) : id === 'size' ? t(`canvas.boardFor.${value}`) : '';
+    const note = id === 'kind' ? t(`launcher.kind.${KINDS[value]}.blurb`) : id === 'size' ? t(`canvas.boardFor.${value}`) : '';
     return { name, dims, note };
   };
 

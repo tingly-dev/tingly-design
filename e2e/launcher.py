@@ -29,8 +29,16 @@ async def main():
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and 'ERR_TUNNEL' not in m.text and errs.append(m.text))
+        editor = []
+        def watch_editor(request):
+            if '/src/store/' in request.url or '/src/Console.tsx' in request.url:
+                editor.append(request.url)
+        pg.on('request', watch_editor)
         await pg.goto(BASE + '/')
         await pg.locator('.lcard[data-project]').first.wait_for()
+
+        pg.remove_listener('request', watch_editor)
+        check('the portal loads neither the editor store nor Console', not editor, str(editor))
 
         # --- every kind and every project ----------------------------------------------------
         tabs = await pg.locator('.ltabs [role=tab]').evaluate_all('ts => ts.map(t => t.dataset.tab)')
