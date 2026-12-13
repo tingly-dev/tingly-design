@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast, useStore } from '../store';
 import { SHOW_VIEW } from '../views';
-import { ImportHere, importFilesLabel, type ImportControls, type ImportTarget } from './ImportHere';
+import { ImportHere, importFilesLabel, materialOf, type ImportControls, type ImportTarget } from './ImportHere';
 import { Menu, MenuDivider, MenuHeading, MenuHint, MenuItem } from './Menu';
 import { offerExports } from '../headless';
 import { saveClaudeDesign, saveProjectArchive } from '../projectArchive';
@@ -68,7 +68,18 @@ export function FileMenu({
   // the command line shows a part of the work through the kind's `SHOW_VIEW` before it runs an item
   const show = kind ? (SHOW_VIEW[kind] ?? undefined) : undefined;
   useEffect(() => showExports() ? offerExports(items, show) : undefined);
-  const imports = canImportFiles();
+  // Upload is not a grant for folders, converters, or linked pages. Reuse just the
+  // image picker and drop handler, passing only images to the kind's importer.
+  const fullImport = canImportFiles();
+  const imports = fullImport || (supports('upload') && supports('write') && target.accepts.includes('image'));
+  if (imports && !fullImport) {
+    const original = target;
+    target = {
+      accepts: ['image'], what: t('importer.material.image'),
+      run: (picked, at) => original.run({ ...picked, entry: '', pages: [], files: picked.files.filter(f => materialOf(f.path) === 'image') }, at),
+    };
+    label = t('importer.material.image');
+  }
   if (!showExports()) return imports ? <ImportHere target={target} label={label} button={button === 'text' ? 'text' : 'icon'} /> : null;
   const run = async (item: ExportItem) => {
     close();

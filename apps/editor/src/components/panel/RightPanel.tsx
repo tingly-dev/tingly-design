@@ -1,5 +1,5 @@
 import { canReadEntries } from '../../sdk/actions';
-import { host } from '../../sdk/runtime';
+import { legacyBackend } from '../../sdk/runtime';
 import { SideResizer } from '../SideResizer';
 import { ShortcutLine } from '../Shortcuts';
 import type React from 'react';
@@ -42,7 +42,7 @@ function Inspector() {
   const motion = useStore((s) => s.kind === 'motion');
   const isCanvas = useStore((s) => s.kind === 'design');
   // the Theme tab is the canvas's and the deck's; a motion piece opened after one falls back to Properties
-  const themeAvailable = (slides || isCanvas) && !host?.capabilities;
+  const themeAvailable = (slides || isCanvas) && legacyBackend();
   const filesAvailable = isCanvas && canReadEntries();
   const tab: PanelTab = rawTab === 'theme' && !themeAvailable ? 'props' : rawTab === 'files' && !filesAvailable ? 'props' : rawTab;
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
@@ -185,7 +185,7 @@ function Inspector() {
         </div>
         {isCanvas && <TemplateValues />}
         <div className="sec">
-          {!host?.capabilities && <DsInstall />}
+          {legacyBackend() && <DsInstall />}
           <SidebarSection dense title={t('panel.canvas.shortcuts')} sx={{ gap: 1 }}>
             <ShortcutLine kind="design" />
             <p className="hint" style={{ margin: 0 }}>

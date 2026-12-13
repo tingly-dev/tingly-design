@@ -176,11 +176,15 @@ const PREVIEW: { [K in ProjectPreview['kind']]: (p: PreviewOf<K>, c: PreviewCtx)
 
 export function Preview({ p, project, width, files }: { p: ProjectPreview; project: string; width: number; files?: Record<string, string> }) {
   const { t } = useTranslation();
-  const hosted = p.kind === 'design-system' ? p.hosted.join('\n') : '';
+  const hosted = p.kind === 'design-system' ? (p.hosted ?? []).join('\n') : '';
   useHostedFonts(hosted);
   const [ref, near] = useNear<HTMLDivElement>();
   const source = p.kind === 'slides' ? p.cover?.source : p.kind === 'motion' ? p.still?.source : undefined;
   const embeds = useMemo(() => (source && files ? boardFilesFor([source], (path) => files[path]) : undefined), [source, files]);
+  // Earlier hosts returned an empty or absent glance for systems without a cover.
+  if (p.kind === 'design-system' && !Array.isArray(p.glance?.themes)) {
+    p = { ...p, colors: p.colors ?? [], glance: { ...p.glance, themes: [] } };
+  }
   const draw = PREVIEW[p.kind] as (p: ProjectPreview, c: PreviewCtx) => ReactNode;
   return (
     <div ref={ref} className={`lpreview k-${p.kind}`}>

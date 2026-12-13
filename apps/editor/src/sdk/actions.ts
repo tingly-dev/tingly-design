@@ -1,4 +1,4 @@
-import { builtinEnabled, host, supports } from './runtime';
+import { builtinEnabled, host, legacyBackend, supports } from './runtime';
 
 type Action = 'home' | 'switchProject' | 'openFolder' | 'git' | 'chat';
 type Run = () => void | Promise<void>;
@@ -20,7 +20,7 @@ function resolve(action: Action): Run | 'builtin' | null {
       return navigate ? () => navigate(null) : null;
     }
     case 'openFolder': {
-      if (!session) return 'builtin';
+      if (!session) return legacyBackend() ? 'builtin' : null;
       const open = session.onOpenFolder;
       return open ? () => open(context()) : null;
     }
@@ -47,17 +47,17 @@ export function dispatchAction(action: Action, builtin?: Run): void | Promise<vo
   return run === 'builtin' ? builtin?.() : run?.();
 }
 
-// Neither discovery endpoint is in the explicit HTTP capability set.
+// Listing needs a destination as well as backend discovery.
 export function canListProjects(): boolean {
-  return !host || (host.capabilities === undefined && !!host.navigate && !host.onOpenProject);
+  return supports('projects') && (!host || (!!host.navigate && !host.onOpenProject));
 }
 
 export function canReadEntries(): boolean {
-  return !host || host.capabilities === undefined;
+  return supports('entries');
 }
 
 // File/folder imports keep originals via upload; linked pages and conversions
 // need separate project routes. None are advertised by the explicit contract.
 export function canImportFiles(): boolean {
-  return host?.capabilities === undefined;
+  return legacyBackend();
 }
