@@ -46,13 +46,13 @@ func uploadName(folder, name string, data []byte) string {
 // A kept folder must not inject a nested project marker or a board into
 // the editor's text snapshot. Ordinary HTML attachments are still allowed.
 func reservedUpload(name string) bool {
-	base := strings.ToLower(path.Base(name))
+	name = strings.ToLower(name)
 	for kind, index := range indexByKind {
-		if base == index || tracked(kind, strings.ToLower(name)) {
+		if strings.Contains(name+"/", "/"+index+"/") || tracked(kind, name) {
 			return true
 		}
 	}
-	return strings.HasSuffix(base, ".dc.html")
+	return strings.HasSuffix(name, ".dc.html")
 }
 
 func (h *Handler) uploadAsset(w http.ResponseWriter, r *http.Request) {
@@ -108,8 +108,8 @@ func (h *Handler) uploadAsset(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "notFound")
 		return
 	}
+	defer h.releaseProject(dir)
 	err = s.storeResource(dir, rel, data)
-	h.releaseProject(dir)
 	if errors.Is(err, fs.ErrInvalid) {
 		fail(w, 400, refusal)
 		return

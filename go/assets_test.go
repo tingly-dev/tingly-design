@@ -14,7 +14,7 @@ func assetFixture(t *testing.T, token string) (*Handler, string) {
 	t.Helper()
 	root := t.TempDir()
 	dir := filepath.Join(root, "demo")
-	for _, name := range []string{"canvas.json", ".secret", ".go-journal.jsonl", ".go-journal.jsonl.1", "notes/index.html", "uploads/site/main.js", "assets/Logo/a.svg", "ds/base/fonts/a.ttc", "child/doc.json", "child/private.txt", "node_modules/private.txt"} {
+	for _, name := range []string{"canvas.json", ".secret", ".history/go-journal.json", ".history/nested/internal.png", "notes/index.html", "uploads/site/main.js", "assets/Logo/a.svg", "ds/base/fonts/a.ttc", "child/doc.json", "child/private.txt", "node_modules/private.txt"} {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
 			t.Fatal(err)
@@ -39,7 +39,7 @@ func TestResourceReads(t *testing.T) {
 	}
 	w := get("entries")
 	check(t, w, 200, "uploads/site/main.js")
-	for _, s := range []string{"child/", "node_modules", ".secret", ".go-journal"} {
+	for _, s := range []string{"child/", "node_modules", ".secret", ".history"} {
 		if strings.Contains(w.Body.String(), s) {
 			t.Fatal(w.Body.String())
 		}
@@ -72,11 +72,11 @@ func TestResourceReads(t *testing.T) {
 			t.Fatal(w.Header())
 		}
 	}
-	for _, name := range []string{".secret", ".go-journal.jsonl", ".go-journal.jsonl.1", "../file", "node_modules/private.txt", "notes/.hidden", "/etc/passwd"} {
+	for _, name := range []string{".secret", ".history/go-journal.json", ".history/nested/internal.png", "../file", "node_modules/private.txt", "notes/.hidden", "/etc/passwd"} {
 		check(t, get("entry?path="+url.QueryEscape(name)), 400, "notProjectFile")
 	}
 	check(t, get("entry?path=child/private.txt"), 404, "notFound")
-	for _, p := range []string{".go-journal.jsonl", ".go-journal.jsonl.1"} {
+	for _, p := range []string{".history/go-journal.json", ".history/nested/internal.png"} {
 		check(t, get("raw/"+p), 404, "notFound")
 	}
 
@@ -114,10 +114,12 @@ func TestResourceRefusals(t *testing.T) {
 		{"POST", "assets?name=x.ttf&dir=uploads", "x", "unsupportedFileType"},
 		{"POST", "assets?name=x.png&dir=../x", "x", "notAssetPath"},
 		{"POST", "assets?name=x.png&dir=ds/base/assets", "x", "notAssetPath"},
-		{"PUT", "uploads?path=.go-journal.jsonl.1", "x", "cannotKeep"},
+		{"PUT", "uploads?path=.history/go-journal.json", "x", "cannotKeep"},
+		{"PUT", "uploads?path=uploads/.history/go-journal.json", "x", "cannotKeep"},
 		{"PUT", "uploads?path=uploads/linked/a/x.dash.json", "x", "cannotKeep"},
 		{"PUT", "uploads?path=canvas.json", "x", "cannotKeep"},
 		{"PUT", "uploads?path=uploads/.x/a.js", "x", "cannotKeep"},
+		{"PUT", "uploads?path=uploads/doc.json/a.txt", "x", "cannotKeep"},
 		{"PUT", "uploads?path=uploads/doc.json", "x", "cannotKeep"},
 		{"PUT", "uploads?path=uploads/a.dc.html", "x", "cannotKeep"},
 		{"PUT", "uploads?path=uploads/node_modules/x.js", "x", "cannotKeep"},
