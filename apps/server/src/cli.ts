@@ -334,9 +334,16 @@ async function machine(): Promise<number> {
 
 async function exportProject(arg: string | undefined): Promise<number> {
   const p = await project(arg, 'export');
+  if (p.kind === 'design' && opts.as?.toLowerCase() === 'png' && opts.scale !== undefined && !['1', '2'].includes(opts.scale)) throw new CliError(t('cli.pngScale'));
+  const stop = new AbortController();
+  const cancel = () => stop.abort();
+  if (p.kind === 'design' && opts.as?.toLowerCase() === 'png') {
+    process.once('SIGINT', cancel);
+    process.once('SIGTERM', cancel);
+  }
   const num = (v: string | undefined) => (v !== undefined && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
   const r = await cmd
-    .exportProject(ctx, p, {
+    .exportProject({ ...ctx, signal: stop.signal }, p, {
       as: opts.as,
       out: opts.out,
       post: opts.post,
@@ -355,7 +362,7 @@ async function exportProject(arg: string | undefined): Promise<number> {
       onProgress: tty() ? (format, done, total) => process.stderr.write(`\r${t('cli.rendering', { format, done, total })}`) : undefined,
       onOpening: opening,
     })
-    .finally(clearLine);
+    .finally(() => { process.off('SIGINT', cancel); process.off('SIGTERM', cancel); clearLine(); });
   if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.post ? { files: r.files, post: r.post } : r.vector ? { formats: r.formats, vector: r.vector } : r.formats ? r.formats : { files: r.files, failed: r.failed });
   else {
     for (const f of r.files) console.log(t('cli.wrote', { file: show(f) }));
@@ -554,6 +561,19 @@ async function mcp(): Promise<void> {
   console.log = console.error;
   const write = (v: unknown) => process.stdout.write(JSON.stringify(v) + '\n');
   const pending = new Set<Promise<void>>();
+  const requests = new Map<string | number, AbortController>();
+  const dispatch = async (message: import('./mcp').JsonRpc) => {
+    const id = message?.id;
+    if (message?.method === 'notifications/cancelled') {
+      const target = message.params?.requestId;
+      if (typeof target === 'number' || typeof target === 'string') requests.get(target)?.abort();
+    }
+    if (id == null || message?.method !== 'tools/call' || message.params?.name !== 'export') return handleMcp(message, lang, false);
+    const controller = new AbortController();
+    requests.set(id, controller);
+    try { return await handleMcp(message, lang, false, controller.signal); }
+    finally { requests.delete(id); }
+  };
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
     if (!line.trim()) continue;
     let m: unknown;
@@ -564,7 +584,7 @@ async function mcp(): Promise<void> {
       continue;
     }
     // a long export must not hold up a ping
-    const job = Promise.all((Array.isArray(m) ? m : [m]).map((x) => handleMcp(x, lang, false))).then((rs) => {
+    const job = Promise.all((Array.isArray(m) ? m : [m]).map(dispatch)).then((rs) => {
       const replies = rs.filter((r) => r !== null);
       if (replies.length) write(Array.isArray(m) ? replies : replies[0]);
     });

@@ -222,6 +222,10 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
   needAs: '请说明导出什么：tingly-design export {{project}} --as <格式>（任何项目都可以用 zip；各类型的格式见 tingly-design --help）',
   opening: '正在 Chrome 里打开编辑器…',
   chromeSandboxBlocked: 'Chrome 启动失败（{{path}}）：沙箱不可用（No usable sandbox），尚未打开编辑器。请用 --chrome /path/to/chrome 或 tools.chrome 指定允许使用且沙箱可用的 Chrome 或 Edge。也可以换到支持沙箱的机器运行命令，或在受支持的浏览器中打开编辑器导出 PNG。',
+  pngScale: '画布 PNG 的倍率只能是 1 或 2。',
+  pngCancelled: '画布 PNG 导出已取消。',
+  pngTimeout: '画布 PNG 导出超时。',
+  pngStages: '画布 PNG 导出失败：本机 Chrome（{{stage}}）；已授权编辑器（{{reason}}）。未保存文件。',
   noChrome: `图片、PDF 和视频由 Chrome 或 Edge 绘制，这台机器上没有。
   查找过：
   {{searched}}

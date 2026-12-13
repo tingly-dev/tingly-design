@@ -83,7 +83,7 @@ export type ToRuntime =
   | { dc: 'align'; tids: number[]; axis: 'x' | 'y'; where: 'start' | 'center' | 'end'; group: number }
   | { dc: 'distribute'; tids: number[]; axis: 'x' | 'y'; group: number }
   | { dc: 'mode'; mode: Mode }
-  | { dc: 'export'; id: string; scale: number; tid?: number }
+  | { dc: 'export'; id: string; scale: number; tid?: number; waitForAssets?: boolean }
   /** the artboard as drawn, as a standalone page (the canvas's PDF) */
   | { dc: 'snapshot'; id: string }
   /** start retyping an element's text in place */

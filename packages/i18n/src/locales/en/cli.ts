@@ -222,6 +222,10 @@ Options:
   needAs: 'Say what to export: tingly-design export {{project}} --as <format> (zip for any project; tingly-design --help lists each kind’s)',
   opening: 'Opening the editor in Chrome…',
   chromeSandboxBlocked: 'Chrome startup failed ({{path}}): No usable sandbox. The editor did not open. Retry with --chrome /path/to/chrome or set tools.chrome to an approved Chrome or Edge with a working sandbox. Otherwise run the command on another machine or export PNG from the editor in a supported browser.',
+  pngScale: 'Canvas PNG scale must be 1 or 2.',
+  pngCancelled: 'Canvas PNG cancelled.',
+  pngTimeout: 'Canvas PNG timed out.',
+  pngStages: 'Canvas PNG failed: local Chrome ({{stage}}); authorized editor ({{reason}}). No file saved.',
   noChrome: `Pictures, PDFs and video are drawn by Chrome or Edge, and there is none on this machine.
   Looked in:
   {{searched}}

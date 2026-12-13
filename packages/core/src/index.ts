@@ -13,6 +13,7 @@ export * from './layoutProbe';
 export * from './protocol';
 export * from './apiTypes';
 export * from './apiContract';
+export * from './pngWorker';
 export * from './rebase';
 export * from './layers';
 export * from './elementMove';

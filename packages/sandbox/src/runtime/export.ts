@@ -69,11 +69,16 @@ async function withFrameFallback<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function exportPng(ctx: ExportCtx, id: string, scale: number, tid?: number): Promise<void> {
+export async function exportPng(ctx: ExportCtx, id: string, scale: number, tid?: number, waitForAssets = false): Promise<void> {
   const prevSel = ctx.selected;
   try {
     const node = (tid === undefined ? ctx.mount.querySelector('[data-dc-tid]') : ctx.instances(tid)[0]) as HTMLElement | null;
     if (!node) throw new Error('nothing to export');
+    if (waitForAssets) {
+      // A fresh worker frame commits before its images and fonts have necessarily loaded.
+      void node.offsetWidth;
+      await Promise.all([document.fonts.ready, ...Array.from(node.querySelectorAll('img[src]'), img => (img as HTMLImageElement).decode())]);
+    }
     const broken = [...node.querySelectorAll('img')].find((i) => i.complete && !i.naturalWidth && i.getAttribute('src'));
     if (broken) throw new Error(`could not load the picture ${broken.getAttribute('src')!.slice(0, 120)}`);
     const { toPng } = await import('html-to-image');

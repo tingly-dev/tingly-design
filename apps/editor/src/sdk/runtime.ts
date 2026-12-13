@@ -1,4 +1,4 @@
-import { backendSupports, type BackendCapabilities } from '@dc/core';
+import { backendSupports, type PngWorker, type BackendCapabilities } from '@dc/core';
 
 // Keep the runtime independent of the React entry and its Console imports.
 type Open = (context: { project: string; readOnly: boolean }) => void | Promise<void>;
@@ -9,6 +9,7 @@ export interface EditorHost {
   onOpenFolder?: Open;
   onOpenGit?: Open;
   onOpenChat?: Open;
+  pngWorker?: PngWorker;
   root: HTMLElement;
   portals?: HTMLElement;
   project: string;

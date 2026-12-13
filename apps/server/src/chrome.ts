@@ -81,14 +81,14 @@ export class Cdp {
   private closed: Error | null = null;
   /** What Chrome said last, to say why it stopped; reading it also keeps the pipe from filling. */
   private said = '';
+  sandboxBlocked = false;
 
   constructor(private readonly child: ChildProcess, lang?: string) {
-    let sandboxBlocked = false;
     let starting = true;
     child.stdio[2]?.on('data', (d: Buffer) => {
       // Chromium can append a long stack trace to the fatal line, even in the same chunk.
       const text = this.said + d.toString();
-      if (starting && sandboxFailure.test(text)) sandboxBlocked = true;
+      if (starting && sandboxFailure.test(text)) this.sandboxBlocked = true;
       this.said = text.slice(-600);
     });
     // a Chrome that dies at once resets the pipes: that is a failed render, not a crash
@@ -115,7 +115,7 @@ export class Cdp {
     });
     child.on('close', () => {
       const why = this.said.trim().split('\n').slice(-3).join(' ');
-      this.closed = starting && sandboxBlocked
+      this.closed = starting && this.sandboxBlocked
         ? new Error(translator(matchLanguage(lang) ?? undefined)('cli.chromeSandboxBlocked', { path: child.spawnfile }))
         : new Error(why ? `Chrome closed: ${why}` : 'Chrome closed');
       for (const w of this.waiting.values()) w.fail(this.closed);
@@ -157,17 +157,19 @@ export interface BrowserRun {
  *
  * `signal` and `timeoutMs` stop it; `onStop` stops what else belongs to the job (an encoder).
  */
-export function launchBrowser(o: { chrome: string; tmp: string; lang?: string; signal?: AbortSignal; timeoutMs?: number; onStop?: () => void; args?: string[] }): BrowserRun {
+export function launchBrowser(o: { requireSandbox?: boolean; chrome: string; tmp: string; lang?: string; signal?: AbortSignal; timeoutMs?: number; onStop?: () => void; args?: string[] }): BrowserRun {
   const own = chromeTempFits(o.tmp) ? null : makeTempDir('chrome');
   const temp = own ?? o.tmp;
   mkdirSync(join(temp, 'tmp'), { recursive: true });
   mkdirSync(join(temp, 'profile'), { recursive: true });
   const tools = toolsConfig();
-  const extra = [...chromeExtraArgs(process.env, tools), ...(o.args ?? [])];
-  const noSandbox = tools.chromeSandbox === false || /^(0|false|off|no)$/i.test(process.env.DC_CHROME_SANDBOX?.trim() ?? '');
+  // The automatic Canvas chain ignores every configured opt-out: no extra flags, never --no-sandbox.
+  const extra = o.requireSandbox ? [] : [...chromeExtraArgs(process.env, tools), ...(o.args ?? [])];
+  const noSandbox = !o.requireSandbox && (tools.chromeSandbox === false || /^(0|false|off|no)$/i.test(process.env.DC_CHROME_SANDBOX?.trim() ?? ''));
   let stopped = false;
+  const { DC_PNG_WORKER_KEY: _worker, DC_PNG_CALLER_KEY: _caller, ...browserEnv } = process.env;
   const child = spawn(o.chrome, chromeArgs(join(temp, 'profile'), extra, noSandbox), {
-    env: { ...process.env, TMPDIR: join(temp, 'tmp'), TMP: join(temp, 'tmp'), TEMP: join(temp, 'tmp') },
+    env: { ...browserEnv, TMPDIR: join(temp, 'tmp'), TMP: join(temp, 'tmp'), TEMP: join(temp, 'tmp') },
     stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
   });
   const cdp = new Cdp(child, o.lang);
