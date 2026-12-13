@@ -1,7 +1,6 @@
 package design
 
 import (
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,7 +14,6 @@ import (
 // One critical section per project orders CAS, rename and event publication.
 type session struct {
 	mu        sync.Mutex
-	journal   []object
 	listeners map[chan []byte]bool
 }
 
@@ -81,7 +79,7 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 		u.Actor = "human"
 	}
 	event := object{"path": name, "actor": u.Actor}
-	entry := object{"id": rand.Text(), "at": time.Now().UTC().Format(time.RFC3339Nano), "actor": u.Actor, "file": name}
+	var v string
 	result := object{}
 	if del {
 		err = dir.Remove(name)
@@ -94,9 +92,8 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 			return 200, object{"version": cur.Version, "unchanged": true}
 		}
 		err = replace(dir, name, text)
-		v := version([]byte(text))
+		v = version([]byte(text))
 		result["version"] = v
-		entry["version"] = v
 		event["type"] = "file"
 		event["content"] = text
 		event["version"] = v
@@ -110,13 +107,9 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 	if err != nil {
 		return 500, object{"error": "writeFailed"}
 	}
-	entry["summary"] = short(u.Summary)
-	if u.Prompt != "" {
-		entry["prompt"] = short(u.Prompt)
-	}
-	s.journal = append(s.journal, entry)
-	if len(s.journal) > 100 {
-		s.journal = s.journal[1:]
+	entry := newEntry(u.Actor, name, u.Summary, v)
+	if saveJournal(dir, []journalEntry{entry}) != nil {
+		result["journalSaved"] = false
 	}
 	s.publish(event)
 	s.publish(object{"type": "journal", "entry": entry})
