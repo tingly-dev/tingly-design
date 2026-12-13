@@ -72,6 +72,7 @@ export function ProjectMenu() {
     const folder = actionSource('openFolder');
     const versions = supports('history');
     const menu = change || folder || versions;
+    const label = t(change ? 'launcher.projectMenu.switch' : folder ? 'launcher.folder.menu' : 'versions.menu');
     const select = (command: string) => () => {
       setPos(null);
       runCommand(command, t);
@@ -80,9 +81,9 @@ export function ProjectMenu() {
     return (
       <span className="pmenu">
         {home && <BarButton icon={<Home />} label={t('launcher.projectMenu.home')} onClick={() => runCommand('project.home', t)} />}
-        {menu && <BarButton icon={<FolderOpen />} menu btnRef={btn} on={!!pos} label={t('launcher.projectMenu.switch')} onClick={toggle} />}
+        {menu && <BarButton icon={change || folder ? <FolderOpen /> : <VersionsIcon />} menu btnRef={btn} on={!!pos} label={label} onClick={toggle} />}
         {menu && pos && (
-          <Menu {...pos} onClose={() => setPos(null)} label={t('launcher.projectMenu.switch')}>
+          <Menu {...pos} onClose={() => setPos(null)} label={label}>
             {change && <MenuItem label={t('palette.cmd.project.switch')} onSelect={select('project.switch')} />}
             {folder && <MenuItem label={t('launcher.folder.menu')} onSelect={select('project.folder')} />}
             {canListProjects() && others.map(p => (

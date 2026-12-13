@@ -18,6 +18,8 @@ with sync_playwright() as pw:
         requests.append((req.method, path))
         if path == 'health':
             return route.fulfill(json={'ok': True, 'backendCapabilities': caps})
+        if caps.get('agent') and path.endswith(('/conversation','/transcript','/image-gen','/references')):
+            return route.fulfill(json=[] if path.endswith('/transcript') else {'references': []})
         if path.endswith('/journal') and caps.get('history'):
             return route.fulfill(json=[])
         if path.endswith('/git/stages') and caps.get('git'):
@@ -180,6 +182,19 @@ with sync_playwright() as pw:
         assert bool(page.locator('[data-stages], [data-jtab=stages]').count()) == git
         assert (('GET','projects/two/journal') in requests) == history
         stop()
+    # A host chat action doesn't take over or move an existing backend composer.
+    caps = {'agent': True, 'git': True, 'write': True}
+    start('callbacks')
+    expect(page.locator('.composer-card').first).to_be_visible()
+    before = requests.copy()
+    page.locator('[data-pane=chat]').click()
+    search.press('Control+k')
+    query.fill('chat')
+    query.press('Enter')
+    page.wait_for_function('calls.length === 10')
+    assert not page.locator('.chat-pane').count() and requests == before, requests
+    expect(page.locator('.composer-card').first).to_be_visible()
+    stop()
     start('{...callbacks,features:{git:false,agent:false}}')
     assert not page.locator('[data-git], [data-pane=chat]').count()
     stop()

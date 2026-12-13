@@ -483,9 +483,10 @@ export function JournalPopover() {
     if (open && tab === 'stages') loadStages();
   }, [open, tab, loadStages]);
   // the dialogs outlive the popover: a click in them counts as outside the popover, which closes it
-  const dialog =
+  const dialog = git && write && (
     (committing && project && createPortal(<CommitDialog project={project} onClose={closeCommit} />, document.body)) ||
-    (stage && project && createPortal(<StageDialog project={project} stage={stage} onClose={closeStage} onDone={loadStages} />, document.body));
+    (stage && project && createPortal(<StageDialog project={project} stage={stage} onClose={closeStage} onDone={loadStages} />, document.body))
+  );
   if (!open || (!history && !git)) return dialog || null;
   return (
     <section className="journal-pop" aria-label={title}>
@@ -493,16 +494,16 @@ export function JournalPopover() {
       <header>
         {title}
         {git && history && (
-        <Segmented
-          value={tab}
-          data="jtab"
-          label={t('canvas.journal.title')}
-          options={[
-            { value: 'changes', label: t('canvas.journal.changeTab') },
-            { value: 'stages', label: t('canvas.journal.stageTab') },
-          ]}
-          onChange={(value) => useStore.setState({ journalOpen: value === 'stages' ? 'stages' : true })}
-        />
+          <Segmented
+            value={tab}
+            data="jtab"
+            label={t('canvas.journal.title')}
+            options={[
+              { value: 'changes', label: t('canvas.journal.changeTab') },
+              { value: 'stages', label: t('canvas.journal.stageTab') },
+            ]}
+            onChange={(value) => useStore.setState({ journalOpen: value === 'stages' ? 'stages' : true })}
+          />
         )}
         {git && write && <button className="btn" title={t('canvas.journal.commitHint')} data-commit="" onClick={() => setCommitting(true)}>
           {t('canvas.journal.commit')}
