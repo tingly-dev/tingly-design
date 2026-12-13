@@ -15,12 +15,20 @@ import { useDocs } from '../components/docs/docs';
 import { useDash } from '../components/dash/dash';
 import { attachHost, type EditorHost } from './runtime';
 
+/** Opens a host surface, never authorizes a write. */
+export type DesignHostAction = (context: { project: string; readOnly: boolean }) => void | Promise<void>;
+
 export interface DesignProviderProps {
   client: ApiClient & { readonly clientId?: string };
   /** Deployment root containing sandbox/, independent of the client's HTTP base. */
   assetBase?: string;
   onNavigate?: (project: string | null) => void;
-  features?: { topBar?: boolean; agent?: boolean };
+  /** Pick a project without having to return home or query a project list. */
+  onOpenProject?: DesignHostAction;
+  onOpenFolder?: DesignHostAction;
+  onOpenGit?: DesignHostAction;
+  onOpenChat?: DesignHostAction;
+  features?: { topBar?: boolean; agent?: boolean; git?: boolean };
   children: ReactNode;
 }
 export interface DesignEditorProps { project: string }
@@ -38,19 +46,33 @@ export function DesignEditor({ project }: DesignEditorProps) {
   return <Mount key={project} project={project} {...config} />;
 }
 
-function Mount({ project, client, assetBase = '/', onNavigate, features }: DesignEditorProps & Config) {
+function Mount({ project, client, assetBase = '/', onNavigate, features, ...actions }: DesignEditorProps & Config) {
   const root = useRef<HTMLDivElement>(null);
-  const navigate = useRef(onNavigate);
-  useLayoutEffect(() => { navigate.current = onNavigate; });
+  // Publish only committed callbacks. Refresh consumers when availability changes,
+  // not for each new inline handler, and never restart the project to change one.
+  const callbacks = { navigate: onNavigate, ...actions };
+  const current = useRef(callbacks);
+  const [, refresh] = useState(0);
+  useLayoutEffect(() => {
+    const previous = current.current;
+    current.current = callbacks;
+    const keys = Object.keys({ ...previous, ...callbacks }) as (keyof typeof callbacks)[];
+    if (keys.some(key => !!previous[key] !== !!callbacks[key])) refresh(n => n + 1);
+  });
   const topBar = features?.topBar !== false;
+  const git = features?.git !== false;
   const agent = features?.agent !== false;
   const [attempt, retry] = useState(0);
   const [state, setState] = useState<ConsoleProps['healthState'] | null>(null);
   const probe = useRef<{ client: ApiClient; attempt: number; result: ReturnType<ApiClient['health']> } | null>(null);
   const [error, setError] = useState<string>();
   useLayoutEffect(() => {
-    const session: EditorHost = { root: root.current!, project, topBar, agent,
-      get navigate() { return navigate.current; },
+    const session: EditorHost = { root: root.current!, project, topBar, agent, git, capabilities: {},
+      get navigate() { return current.current.navigate; },
+      get onOpenProject() { return current.current.onOpenProject; },
+      get onOpenFolder() { return current.current.onOpenFolder; },
+      get onOpenGit() { return current.current.onOpenGit; },
+      get onOpenChat() { return current.current.onOpenChat; },
     };
     const detach = attachHost(session);
     let restoreAssets: () => void;
@@ -83,7 +105,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features }: Desig
       restoreAssets();
       detach();
     };
-  }, [client, assetBase, project, topBar, agent, attempt]);
+  }, [client, assetBase, project, topBar, agent, git, attempt]);
   return (
     <div ref={root} data-design-editor="" style={{ height: '100%', contain: 'layout paint', ...(!topBar && { '--topbar-h': '0px' }) }}>
       <MuiProvider>

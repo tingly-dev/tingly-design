@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { actionSource, canListProjects, canReadEntries, dispatchAction } from '../src/sdk/actions';
+import { attachHost, supports, type EditorHost } from '../src/sdk/runtime';
+
+function mount(options: Partial<EditorHost> = {}) {
+  const session: EditorHost = { project: 'p', root: {} as HTMLElement, topBar: true, agent: true, git: true, capabilities: {}, ...options };
+  return { session, detach: attachHost(session) };
+}
+
+test('SPA and legacy Node keep builtins; navigation does not grant listing', (t) => {
+  assert.equal(actionSource('chat'), 'builtin');
+  assert.equal(actionSource('switchProject'), 'builtin');
+  assert.ok(canListProjects() && canReadEntries());
+  const { session, detach } = mount({ capabilities: undefined, navigate: () => {} });
+  t.after(detach);
+  assert.ok(canListProjects() && canReadEntries());
+  assert.equal(actionSource('git'), 'builtin');
+  assert.equal(actionSource('openFolder'), null);
+  session.onOpenProject = () => {};
+  assert.equal(canListProjects(), false);
+  session.capabilities = { assets: true };
+  delete session.onOpenProject;
+  assert.equal(canListProjects(), false);
+  assert.equal(canReadEntries(), false);
+});
+
+test('history, git, write and agent are independent; unknown keys grant nothing', (t) => {
+  const { session, detach } = mount({ capabilities: { history: true } });
+  t.after(detach);
+  assert.equal(actionSource('git'), null);
+  session.capabilities = { git: true };
+  assert.equal(actionSource('git'), 'builtin');
+  assert.ok(!supports('history') && !supports('write'));
+  let calls = 0;
+  dispatchAction('git', () => { calls++; });
+  session.capabilities = JSON.parse('{"chat":true,"git":"true"}');
+  assert.equal(actionSource('chat'), null);
+  dispatchAction('git', () => { calls++; });
+  assert.equal(actionSource('unknown' as never), null);
+  assert.equal(calls, 1);
+});
+
+test('host pickers need no router; home remains distinct', (t) => {
+  const seen: unknown[] = [];
+  const { session, detach } = mount({ onOpenProject: ctx => { seen.push(ctx); }, onOpenFolder: ctx => { seen.push(ctx); } });
+  t.after(detach);
+  assert.equal(actionSource('home'), null);
+  dispatchAction('openFolder');
+  session.navigate = id => { seen.push(id); };
+  dispatchAction('switchProject');
+  dispatchAction('home');
+  delete session.onOpenProject;
+  dispatchAction('switchProject');
+  assert.deepEqual(seen, [{ project: 'p', readOnly: true }, { project: 'p', readOnly: true }, null, null]);
+});
+
+test('host takes precedence without granting HTTP, errors never retry, feature veto wins', async (t) => {
+  const fail = () => assert.fail('unexpected fallback');
+  const { session, detach } = mount({ onOpenGit: ctx => assert.equal(ctx.readOnly, true), onOpenChat: fail });
+  t.after(detach);
+  assert.equal(actionSource('git'), 'host');
+  dispatchAction('git', fail);
+  assert.ok(!supports('git') && !supports('agent'));
+  session.capabilities = { git: true, agent: true, write: true };
+  session.onOpenChat = async ctx => { assert.equal(ctx.readOnly, false); throw Error('cancelled'); };
+  await assert.rejects(async () => dispatchAction('chat', fail), /cancelled/);
+  session.agent = session.git = false;
+  assert.ok(!supports('git') && !supports('agent'));
+  for (const action of ['git', 'chat'] as const) {
+    assert.equal(actionSource(action), null);
+    await dispatchAction(action, fail);
+  }
+});
