@@ -2,6 +2,39 @@
 
 This example owns `/content#cover`, `/content#poster` and `/content#content`. The last route unmounts the editor. No Portal, source aliases or editor server are needed in Go mode. Node runs the front-end build and preview in both modes.
 
+## Repeatable acceptance from a checkout
+
+Use Node 22.12+, npm, the repository's pnpm and Go versions, and Python 3 with Playwright and Chromium installed. Run from the repository root after `pnpm install --frozen-lockfile`:
+
+```sh
+out=$(mktemp -d)
+pnpm bundle
+node scripts/check-sdk.mjs "$out"  # npm pack the unscoped variant; no publish
+go build -C apps/server-go -o "$out/server-go" .
+python3 -I examples/sdk-host/script/accept.py "$out"/tingly-design-*.tgz \
+  "$out/server-go" script/fixtures/backend-canvas "$out/shots"
+```
+
+Keep the system temporary directory outside the checkout. The runner installs the tarball and host dependencies via npm (set `npm_config_offline=true` with a primed npm cache), checks the dependency tree, then builds **one** production preview. It runs Go and the installed Node server in succession on loopback with separate tokens and fresh copies of the two projects. It prints the package hash, versions, health capabilities and browser API requests per scenario. The last argument is an optional directory for light screenshots. Only the temporary installations, projects and server processes created by the runner are cleaned up.
+
+## What to open
+
+| Route | Expected behavior |
+| --- | --- |
+| `/content#cover` | Original editor only, below Studio navigation. |
+| `/content?workspace=host#cover` | Shared top bar. Home uses `onNavigate(null)` to return to Content. Switch project uses `onOpenProject` to choose a known Studio project without listing server projects. Open folder shows the host's fixed collection, not the machine's filesystem. |
+| `/content?workspace=host&deny#cover` | Studio rejects Git. No retry through the server. |
+| `/content?workspace=disabled#cover` | `git: false` and `agent: false` veto the supplied handlers and server actions. |
+| `/content?workspace=backend#cover` | No action handlers. On Go there is no Git or conversation; on Node the editor can use its own services. |
+
+Two focused checks omit `onNavigate` so there is no switch action. `?workspace=folder#cover` on Go shows only Open a folder; `?workspace=versions#cover` on Node shows only Version history in that menu. The latter checks the built-in Git commit preview from the change log on a writable disposable project, reads status and stages, then cancels. Neither server supplies a Git-enabled read-only profile in this run.
+
+The Git and conversation dialogs demonstrate **host callbacks only**: they show the current project and access context, never commit, run an agent or give Go new capabilities. Their counter uses fresh host state without reopening the editor. The query string is for comparing integrations, not an authorization boundary. Studio owns the URL and the two project IDs. Wait for saves before leaving; unmounting is not a save.
+
+`onOpenChat` handles **opening** the conversation, not sending requests. On the legacy Node server the built-in request bar remains visible, reads conversation and transcript on mount, and would send to the server's `POST /api/projects/:project/delegate`, not to Studio. The check never submits a prompt. Go advertises no agent: no request bar or conversation prefetch. `agent: false` suppresses both the built-in bar and the host conversation action. The runner compares requests before and after the toolbar, menu and Ctrl+K commands: Node may refresh file entries for search; no action should fetch the project list, Git or agent data. This is separate from background requests when loading a project.
+
+## Manual setup
+
 Copy this directory outside the repository. Supply an **unscoped** SDK tarball with React, CSS and sandbox exports. Use Node 22.12+ and npm. In the copy:
 
 ```sh
@@ -50,4 +83,4 @@ Open `http://127.0.0.1:48320/content#cover`. Double-click **Before**, type **Aft
 python3 -I script/check.py http://127.0.0.1:48320
 ```
 
-The check writes to `cover`. It verifies the browser path only. For a separate persistence check, switch to Content, restart Go with the same projects and reopen Cover. For a stale-write check, retain the initial board version before editing, then PUT with that version after saving: expect 409 and the current board, not a second save.
+The check edits `cover` from Before to After in bare mode and to Saved in Studio with the top bar, reloading after each save. The full runner also checks the final file on disk. For a separate persistence check, switch to Content, restart Go with the same projects and reopen Cover. For a stale-write check, retain the initial board version before editing, then PUT with that version after saving: expect 409 and the current board, not a second save.
