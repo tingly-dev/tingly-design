@@ -1,0 +1,81 @@
+# Canvas HTTP backend (Go + Goja)
+
+An independent, single-process implementation of the Canvas slice of
+`packages/core/src/apiContract.ts` and `apiTypes.ts`. No Node, Hono, npm build,
+Box service or JS installation is needed. It does not serve the editor itself.
+
+## Run
+
+From `apps/server-go` with Go 1.26+ (dependencies pinned in go.mod/go.sum):
+
+```sh
+go test ./...  # uses the repository's existing Canvas sample
+go test -race ./... && go vet ./...
+export DC_PROJECTS="$(mktemp -d)"
+cp -R ../../projects/tingly-box-console-canvas "$DC_PROJECTS/demo"
+go run . -addr 127.0.0.1:4319
+```
+
+Point the host at `http://127.0.0.1:4319` and project `demo`. Set
+`DC_BASE_PATH=/td` to mount under `/td` (also append it to the host URL,
+not `/api`). `DC_PROJECTS` must be an existing directory of existing project
+folders. Writes are real; use disposable copies. Stop with Ctrl+C.
+
+`DC_API_TOKEN` is optional. When set, all endpoints require `Authorization:
+Bearer …`, except EventSource can instead supply `?token=…` on `/events`.
+Never put it in resource URLs. Keep access logs free of query strings.
+Browser assets are advertised only without a token. In private mode use a
+same-origin host adapter that authorizes resource requests and adds the header
+server-side; this binary neither trusts proxy headers nor detects that setup.
+Use loopback and a trusted projects tree. For a remote deployment put TLS,
+origin checks, user authorization and quotas at the host. This is one shared
+credential, not per-project access control. No general cross-origin API access.
+
+## Boundaries
+
+Like Box's `internal/server/server_webui_api.go` and `internal/middleware/auth.go`,
+configuration enters at startup, routes share authentication and failures carry
+stable codes. Go's standard HTTP mux suffices here; no Box-specific JWT, Gin
+or global config. Handler → project session → scoped filesystem. No alternate
+wire protocol: compare `apps/server/test/contract.test.ts` and the shared
+backend verifier. Unsupported routes return 404, not fake successes.
+
+- Health declares protocol 2, write and events; browser assets as above.
+  Agent, git, export and history are off. No project provisioning, aliases,
+  linked folders, installed systems, upload, file browser or other kinds.
+- Project list returns Canvas summaries; resolve accepts existing names only.
+  `files` reads `canvas.json` and board sources. PUT creates with null or
+  replaces with the current SHA-256 prefix; stale writes return 409 and current
+  state (null if absent). DELETE is for boards, never the index. A project
+  mutex covers check, atomic rename and publication. Use a single writer
+  process: no cross-process locking or filesystem watch. External edits are
+  visible on reread. No multi-file transaction or crash-durability guarantee.
+- SSE sends hello, file/delete and journal events for this process, without
+  replay. Slow subscribers disconnect; reread files on reconnect. Journal
+  keeps the last 100 mutations per project in memory, not restorable history.
+- `os.Root` scopes paths. Symlinks, nested projects and hidden paths are
+  excluded. Raw images/fonts only below assets, uploads and fonts; ETag and
+  conditional reads supported. Limits: 32 MiB per asset, 8 MiB per board,
+  12 MiB JSON request and 512 KiB for index writes and card projection.
+- `card.js` adapts the pure ordering and minimap portion of core `parseCanvas`
+  and `CARD.design`: title, count and first 24 boxes, no board source or mtime.
+  `card.go` loads `card.js` via `//go:embed`, not a JavaScript import, so
+  the root Knip workspace lists this file explicitly as an entry point.
+  Only this embedded program is compiled. A fresh Goja VM gets the index as
+  a string, never executable input, no host functions, filesystem or network.
+  Two active VMs maximum, stack 64, 100 ms interrupt. This is not a hard heap
+  quota or preemption of native builtins. Invalid JSON or budget failure fails
+  listing, not file reads; no VM is involved in saves.
+
+## Shared HTTP acceptance
+
+With the shared `script/backend-contract.py` and its Python dependencies in
+place, copy `../../script/fixtures/backend-canvas` into a fresh `DC_PROJECTS`
+as `p=sdk-contract-$(openssl rand -hex 12)` (use `"$DC_PROJECTS/$p"`). Run
+one command per **fresh** copy and matching server configuration, using the
+same token environment as the private server:
+
+```sh
+python3 -I ../../script/backend-contract.py http://127.0.0.1:4319 --write "$p" --events --journal --assets
+python3 -I ../../script/backend-contract.py http://127.0.0.1:4319/td --write "$p" --events --journal --auth --private-assets
+```
