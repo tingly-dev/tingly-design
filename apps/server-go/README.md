@@ -59,6 +59,8 @@ backend verifier. Unsupported routes return 404, not fake successes.
   12 MiB JSON request and 512 KiB for index writes and card projection.
 - `card.js` adapts the pure ordering and minimap portion of core `parseCanvas`
   and `CARD.design`: title, count and first 24 boxes, no board source or mtime.
+  `card.go` loads `card.js` via `//go:embed`, not a JavaScript import, so
+  the root Knip workspace lists this file explicitly as an entry point.
   Only this embedded program is compiled. A fresh Goja VM gets the index as
   a string, never executable input, no host functions, filesystem or network.
   Two active VMs maximum, stack 64, 100 ms interrupt. This is not a hard heap

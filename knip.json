@@ -14,7 +14,8 @@
     ".": {
       "entry": [
         "scripts/*.mjs",
-        "script/check/*.mjs"
+        "script/check/*.mjs",
+        "apps/server-go/card.js"
       ]
     },
     "apps/editor": {
