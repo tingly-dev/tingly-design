@@ -25,7 +25,7 @@ hostAdapter.install();
 
 // handy in devtools and for the end-to-end tests; loaded on demand so the portal's first chunk
 // never pulls the editor store (a project's console is its own chunk)
-if (import.meta.env.DEV)
+if (import.meta.env.DEV && route.definition.mount !== 'portal')
   void import('./store').then((m) => {
     (window as unknown as { __dc: typeof m.useStore }).__dc = m.useStore;
   });

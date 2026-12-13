@@ -8,16 +8,20 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
-import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, WIZARD_KINDS, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
+import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
 import { call, findEditor, ownEditor } from './running';
 import { createProject, isProjectName, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
 
-export type Kind = 'design' | 'slides' | 'design-system' | 'dashboard' | 'docs' | 'motion';
-/** The launcher's words for the kinds, as typed, and the internal names they map to. */
-export const KINDS: Record<string, Kind> = { canvas: 'design', slides: 'slides', 'design-system': 'design-system', dashboard: 'dashboard', doc: 'docs', docs: 'docs', motion: 'motion' };
+export type Kind = ProjectKind;
+/** Keep the accepted docs alias next to doc in the MCP enum, never in the wizard. */
+export const KINDS: Record<string, Kind> = {};
+for (const kind of PROJECT_KINDS) {
+  KINDS[KIND_WORD[kind]] = kind;
+  if (kind === 'docs') KINDS.docs = kind;
+}
 /** Each kind's format reference under `.claude/skills/`. */
 export const SKILLS: Record<Kind, string> = { design: 'dc-canvas', slides: 'slides', 'design-system': 'design-system', dashboard: 'dashboard', docs: 'docs', motion: 'motion' };
 
@@ -304,7 +308,7 @@ export async function create(ctx: Ctx, o: { kind: string | undefined; target: st
 /** What `new -i` was already told on the command line, checked, for the wizard to skip those questions. */
 export async function wizardGiven(ctx: Ctx, o: { kind: string | undefined; target: string | undefined; title?: string; size?: string }): Promise<WizardGiven> {
   const t = translator(ctx.lang);
-  const kind = o.kind ? WIZARD_KINDS.find((w) => KINDS[w] === KINDS[o.kind!]) : undefined;
+  const kind = o.kind ? KIND_WORD[KINDS[o.kind]] : undefined;
   if (o.kind && !kind) throw new CommandError(t('cli.badKind', { kind: o.kind }));
   // only a canvas, a deck and a motion piece have a size to ask for
   const size = o.size && KIND_CLI[KINDS[kind ?? 'canvas']].size ? sizeFor(ctx, o.size) : undefined;
@@ -911,14 +915,13 @@ async function waitFor<T>(get: () => T | undefined, ms: number): Promise<T | und
 /** Each kind's format reference: the file, the name and the one line that says when to read it. */
 export async function skills() {
   const out: { kind: Kind; word: string; name: string; description: string; dir: string; file: string; text: string }[] = [];
-  const words = Object.fromEntries(Object.entries(KINDS).filter(([w]) => w !== 'docs').map(([w, k]) => [k, w])) as Record<Kind, string>;
   for (const [kind, dir] of Object.entries(SKILLS) as [Kind, string][]) {
     const file = resolve(ROOT, '.claude', 'skills', dir, 'SKILL.md');
     const text = await readFile(file, 'utf8').catch(() => '');
     if (!text) continue;
     const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
     const field = (k: string) => new RegExp(`^${k}:\\s*(.*)$`, 'm').exec(front)?.[1]?.trim() ?? '';
-    out.push({ kind, word: words[kind], name: field('name') || dir, description: field('description'), dir, file, text });
+    out.push({ kind, word: KIND_WORD[kind], name: field('name') || dir, description: field('description'), dir, file, text });
   }
   return out;
 }

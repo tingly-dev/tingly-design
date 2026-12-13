@@ -1,4 +1,5 @@
 import { BOARD_GROUPS, BOARD_SIZES, DEFAULT_BOARD_SIZE, parseBoardSize, validSize, type BoardGroup } from './boardSizes';
+import { PROJECT_KINDS, type ProjectKind } from './kinds';
 import { freeName } from './projectArchive';
 
 /**
@@ -7,7 +8,10 @@ import { freeName } from './projectArchive';
  * The flow is here so it can be tested without a terminal; the words are not: a question is an id the terminal
  * turns into a sentence, and an answer is raw text that is checked here.
  */
-export const WIZARD_KINDS = ['canvas', 'slides', 'design-system', 'dashboard', 'doc', 'motion'] as const;
+export const KIND_WORD = {
+  design: 'canvas', slides: 'slides', 'design-system': 'design-system', dashboard: 'dashboard', docs: 'doc', motion: 'motion',
+} as const satisfies Record<ProjectKind, string>;
+export const WIZARD_KINDS: readonly (typeof KIND_WORD)[ProjectKind][] = PROJECT_KINDS.map(kind => KIND_WORD[kind]);
 
 export const FOLDER_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
