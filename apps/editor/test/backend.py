@@ -130,6 +130,12 @@ def run(browser, backend):
         page.on('response', lambda r: errors.append((r.status, r.url)) if '/api/' in r.url and r.status >= 400 else None)
         # Only static sandbox files are supplied by the host. All API traffic hits the real process.
         page.route('**/sandbox/*', lambda route: route.fulfill(path=ROOT / 'packages/sandbox/dist' / Path(route.request.url).name))
+        if backend == 'go':
+            caps = page.request.get(base + '/api/health').json()['backendCapabilities']
+            expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'renameProject',
+                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload'}
+            enabled = {k for k, v in caps.items() if v is True}
+            assert enabled == expected, (expected - enabled, enabled - expected)
         title = page.locator('h1.dashtitle')
 
         def save(name, index, value):
@@ -257,6 +263,6 @@ def run(browser, backend):
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        for target in sys.argv[1:] or ['node']:
+        for target in sys.argv[1:] or ['node', 'go']:
             run(browser, target)
         browser.close()

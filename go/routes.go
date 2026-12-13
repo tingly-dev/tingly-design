@@ -30,8 +30,12 @@ func (s *Handler) handler() http.Handler {
 			"ok": true, "protocol": 2, "basePath": s.base, "version": "go-dev",
 			"projectsDir": "", "links": false, "imageGen": false, "claudeCli": false,
 			"backendCapabilities": object{
-				"write": true, "events": true, "assets": s.token == "",
-				"agent": false, "git": false, "export": false, "history": false,
+				"projects": true, "write": true, "events": true, "journal": true,
+				"createProject": true, "renameProject": true,
+				"trashProject": true, "trash": true, "restoreTrashed": true,
+				"entries": true, "assetList": true, "upload": true, "keepUpload": true,
+				"assets": s.token == "",
+				"agent":  false, "git": false, "export": false, "history": false,
 			},
 		})
 	})
