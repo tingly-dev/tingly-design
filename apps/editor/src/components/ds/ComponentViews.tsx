@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '../ConfirmDialog';
 import { componentNames, parseCardMarker, type DsIndex, type DsTokens } from '@dc/core';
-import { api } from '../../api';
+import { api, canCallApi } from '../../api';
 import { FONT_RE, IMAGE_RE, markdown, previewDoc, rawUrl, uploadTo, useAssets, assetsChanged, type AssetFile } from './ds';
 import { display, toast, useStore } from '../../store';
 import { edit } from '../../editEngine';
@@ -248,6 +248,12 @@ export function AssetsView({ index }: { index: DsIndex }) {
     }
     return [...m.entries()];
   }, [assets, index.groups, files]);
+  if (!canCallApi('assets')) return (
+    <section className="dsview" aria-label={tr('ds.assets.title')}>
+      <h2>{tr('ds.assets.title')}</h2>
+      <p className="hint">{tr('ds.assets.unavailable')}</p>
+    </section>
+  );
   const pick = (dir: string) => {
     target.current = dir;
     input.current?.click();

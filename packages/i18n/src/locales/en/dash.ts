@@ -89,6 +89,8 @@ export default {
     downloadCsv: 'Download CSV',
   },
   dataset: {
+    noQuery: 'Live queries aren’t available here.',
+    noFile: 'Data files can’t be read here.',
     shownAs: 'Shown on the page as {{value}}',
     stale: 'Data is out of date: last updated {{ago}}, past the {{hours}}-hour limit.',
     editQuery: 'Edit query',
@@ -146,6 +148,7 @@ export default {
     pauseCut: "The results were cut off, so they can't be saved as a file.",
   },
   import: {
+    unavailable: 'Data uploads aren’t available here.',
     what: 'Each CSV, TSV or JSON table becomes a new dataset, its file kept in data/ and opened in Sources.',
     tooLarge: '{{name}} is over 8 MB, too large for a dashboard to read. No files were imported.',
     notTable: "{{name}} doesn't read as a table (JSON must be an array of objects, or {columns, rows}). No files were imported.",

@@ -95,6 +95,7 @@ export default {
     bundleHint: 'components/bundle.js 定义 window.{{name}}；每个预览都会先加载它和 tokens.css、bundle.css。',
   },
   assets: {
+    unavailable: '这里无法列出或上传资源。',
     fontSample: 'Aa 字',
     download: '下载',
     downloadName: '下载 {{name}}',

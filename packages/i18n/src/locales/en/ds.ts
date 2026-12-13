@@ -134,6 +134,7 @@ export default {
     bundleHint: 'components/bundle.js defines window.{{name}}; every preview loads it, tokens.css and bundle.css first.',
   },
   assets: {
+    unavailable: 'You can’t list or upload assets here.',
     fontSample: 'Aa',
     download: 'Download',
     downloadName: 'Download {{name}}',

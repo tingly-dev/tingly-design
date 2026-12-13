@@ -53,6 +53,8 @@ Passing `onOpenChat` alone still redirects the button and command **without** ta
 
 Feature values are session configuration; changing them reopens the editor, unlike swapping callbacks. The shared menu and command palette use the same export items. Keyboard activation goes through the command dispatcher; there is no second chat/Git/export key binding. Check availability at invocation as well as when presenting a row. The host-only case needs no additional source picker or capability protocol.
 
+The editor's `canCallApi` is the same allowlist the bound client checks, not an SDK export. URL helpers construct addresses, not permissions. A protected image can still display through an authorized same-origin proxy even when a backend does not advertise public raw reads. Dashboard data files are an **active** fetch, so require `assets` on explicit backends. This does not allow asset management, query execution or writing reports. Design systems explain unavailable management instead of reporting an empty library; dashboards keep source metadata and saved files but omit live controls where unsupported. Download CSV uses already loaded rows and follows local export visibility.
+
 Neither project discovery nor directory browsing follows from reading project files, assets or navigation. `canReadEntries()` permits the SPA and legacy Node only; `canListProjects()` additionally requires SDK navigation and no host project picker for legacy Node. An explicit capability object advertises neither endpoint today.
 
 ## Session and backend
@@ -64,3 +66,5 @@ Probe health before opening files. `backendSupports` preserves legacy servers wh
 ## Verification
 
 Run `node --import tsx --test apps/editor/test/actions.test.ts` for the action matrix. Build `pnpm --filter @dc/sandbox build`, start `pnpm --filter @dc/editor dev --port 24691 --strictPort`, then `python3 apps/editor/test/host.py http://localhost:24691`. This independent React root uses the real Canvas, sandbox and write engine with a small intercepted HTTP fixture and a counted event transport. It checks Strict Mode, host-only actions with a saved open column, minimal requests, a local PNG download without server export, editing, read-only operation, delayed reads and writes, navigation, retries, unmount and remount. `pnpm e2e launcher preview e2e embed` checks the official routes. A real installed-package host, authenticated EventSource and Node/Go parity belong to integration acceptance, not this fixture.
+
+On the same Vite server, `python3 -I apps/editor/test/resources.py http://localhost:24691` checks the resource and query boundary under legacy, empty and partial grants, including CSV visibility and an image through a host route.

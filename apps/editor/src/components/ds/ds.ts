@@ -17,7 +17,7 @@ import {
   type DsIndex,
   type DsTokens,
 } from '@dc/core';
-import { api } from '../../api';
+import { api, canCallApi } from '../../api';
 import { display, recordChange, toast, useStore } from '../../store';
 import { edit, editParsed } from '../../editEngine';
 import { SERVER } from '../../base';
@@ -114,7 +114,7 @@ export function useAssets(): AssetFile[] {
     return () => void assetListeners.delete(f);
   }, []);
   useEffect(() => {
-    if (!project) return;
+    if (!project || !canCallApi('assets')) return;
     api.assets(project).then(setList, (e) => toast(e.message, 'error'));
   }, [project, v]);
   return list;
@@ -123,6 +123,7 @@ export function useAssets(): AssetFile[] {
 export async function uploadTo(dir: string, files: FileList | File[]): Promise<string[]> {
   const project = get().project;
   if (!project) return [];
+  if (!canCallApi('upload')) throw new Error(t('ds.assets.unavailable'));
   const out: string[] = [];
   for (const f of Array.from(files)) {
     try {

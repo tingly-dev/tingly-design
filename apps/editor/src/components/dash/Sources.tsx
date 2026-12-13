@@ -15,8 +15,10 @@ import {
   type FileSource,
   type QuerySource,
 } from '@dc/core';
-import { ago, editDataset, load, pauseQuery, postFrame, rawUrl, resumeQuery, runQuery, staleOf, useDash, useDatasets, type DatasetEntry } from './dash';
+import { ago, editDataset, load, pauseQuery, postFrame, rawUrl, resumeQuery, runQuery, sourceUnavailable, staleOf, useDash, useDatasets, type DatasetEntry } from './dash';
 import { toast } from '../../store';
+import { canCallApi } from '../../api';
+import { showExports } from '../../sdk/runtime';
 import { download } from '../../local';
 
 function Dot({ s }: { s: DataState | undefined }) {
@@ -201,6 +203,7 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
   }, [picked, s, entry.id]);
   if (!d) return <p className="hint badline">{entry.error}</p>;
   const src = d.source;
+  const unavailable = sourceUnavailable(src);
   const cellValue = picked?.field && lit?.length === 1 && s ? s.rows[lit[0]][picked.field] : undefined;
   return (
     <>
@@ -214,7 +217,7 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
           {picked.shown && picked.shown !== cellText(cellValue) && <div className="hint">{t('dash.dataset.shownAs', { value: picked.shown })}</div>}
         </div>
       )}
-      {s && s.status !== 'ok' && s.status !== 'loading' && <p className="hint badline">{s.message ?? t(`dash.status.${s.status}`)}</p>}
+      {!unavailable && s && s.status !== 'ok' && s.status !== 'loading' && <p className="hint badline">{s.message ?? t(`dash.status.${s.status}`)}</p>}
       {staleOf(d) && <p className="hint warnline">{t('dash.dataset.stale', { ago: ago(d.updated?.at, t), hours: d.staleAfterHours })}</p>}
       {src.kind === 'query' && (
         <details open>
@@ -234,22 +237,24 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
               <p className="hint">
                 {(src as QuerySource).connector} · {(src as QuerySource).tool}
               </p>
-              <div className="row">
-                <button className="btn ghost" onClick={() => setEditing(true)}>
-                  {t('dash.dataset.editQuery')}
-                </button>
-                <button className="btn ghost" onClick={() => void load(entry.id, true)}>
-                  {t('dash.bar.refresh')}
-                </button>
-                <button
-                  className="btn ghost"
-                  disabled={paramsIn((src as QuerySource).args).length > 0}
-                  title={paramsIn((src as QuerySource).args).length ? t('dash.dataset.pauseTitleLive') : t('dash.dataset.pauseTitle')}
-                  onClick={() => void pauseQuery(entry.id).catch((e) => toast(e.message, 'error'))}
-                >
-                  {t('dash.dataset.pause')}
-                </button>
-              </div>
+              {!unavailable && (
+                <div className="row">
+                  <button className="btn ghost" onClick={() => setEditing(true)}>
+                    {t('dash.dataset.editQuery')}
+                  </button>
+                  <button className="btn ghost" onClick={() => void load(entry.id, true)}>
+                    {t('dash.bar.refresh')}
+                  </button>
+                  <button
+                    className="btn ghost"
+                    disabled={paramsIn((src as QuerySource).args).length > 0}
+                    title={paramsIn((src as QuerySource).args).length ? t('dash.dataset.pauseTitleLive') : t('dash.dataset.pauseTitle')}
+                    onClick={() => void pauseQuery(entry.id).catch((e) => toast(e.message, 'error'))}
+                  >
+                    {t('dash.dataset.pause')}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </details>
@@ -263,17 +268,21 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
               <pre className="code">
                 <Chips text={String(d.request.args.sql ?? JSON.stringify(d.request.args))} />
               </pre>
-              <div className="row">
-                <button className="btn ghost" onClick={() => resumeQuery(entry.id)}>
-                  {t('dash.dataset.resume')}
-                </button>
-              </div>
+              {canCallApi('query') && (
+                <div className="row">
+                  <button className="btn ghost" onClick={() => resumeQuery(entry.id)}>
+                    {t('dash.dataset.resume')}
+                  </button>
+                </div>
+              )}
             </>
           )}
           <p className="hint">
-            <a href={rawUrl((src as FileSource).url.replace(/^\.?\//, ''))} target="_blank" rel="noreferrer">
-              {(src as FileSource).name || (src as FileSource).url}
-            </a>
+            {!unavailable ? (
+              <a href={rawUrl((src as FileSource).url.replace(/^\.?\//, ''))} target="_blank" rel="noreferrer">
+                {(src as FileSource).name || (src as FileSource).url}
+              </a>
+            ) : ((src as FileSource).name || (src as FileSource).url)}
             {' · '}
             {d.updated?.at
               ? d.updated.by
@@ -292,15 +301,17 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
           <pre className="code">{loader.fn}</pre>
         </details>
       )}
-      <details open>
-        <summary>{t('dash.result.title')}</summary>
-        {s ? <ResultTable s={s} rows={lit} field={picked?.field} /> : <p className="hint">{t('dash.result.notRead')}</p>}
-        {s?.status === 'ok' && s.columns.length > 0 && (
-          <button className="btn ghost" onClick={() => download(`${entry.id}.csv`, tableToCsv({ columns: s.columns, rows: s.rows }), 'text/csv')}>
-            {t('dash.result.downloadCsv')}
-          </button>
-        )}
-      </details>
+      {unavailable ? <p className="hint">{t(unavailable)}</p> : (
+        <details open>
+          <summary>{t('dash.result.title')}</summary>
+          {s ? <ResultTable s={s} rows={lit} field={picked?.field} /> : <p className="hint">{t('dash.result.notRead')}</p>}
+          {showExports('local') && s?.status === 'ok' && s.columns.length > 0 && (
+            <button className="btn ghost" onClick={() => download(`${entry.id}.csv`, tableToCsv({ columns: s.columns, rows: s.rows }), 'text/csv')}>
+              {t('dash.result.downloadCsv')}
+            </button>
+          )}
+        </details>
+      )}
     </>
   );
 }
