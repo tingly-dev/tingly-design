@@ -62,7 +62,8 @@ export function ProjectMenu() {
       () => setList([]),
     );
   };
-  if (host) return <button className="tb" aria-label={t('launcher.projectMenu.home')} onClick={() => host?.navigate(null)}><Home /></button>;
+  if (host && !host.navigate) return null;
+  if (host) return <button className="tb" aria-label={t('launcher.projectMenu.home')} onClick={() => host?.navigate?.(null)}><Home /></button>;
   return (
     <span className="pmenu">
       <a className="tb" href={at('')} aria-label={t('launcher.projectMenu.home')} title={t('launcher.projectMenu.home')}>

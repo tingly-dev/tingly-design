@@ -92,6 +92,9 @@ function allowed(method: keyof ApiClient): boolean {
     case 'events': return supports('events');
     case 'journal': case 'history': case 'versions': case 'versionDetail': case 'historyItem': case 'historyDeleted': return supports('history');
     case 'git': case 'stages': return supports('git');
+    case 'commit': case 'restoreStage': return supports('git') && supports('write');
+    case 'keepVersion': case 'markTabDeleted': case 'forgetDeletedTab': case 'createVersion': case 'restoreVersion': return supports('history') && supports('write');
+    case 'logExport': return supports('export');
     case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': case 'archive': case 'claudeDesign': return supports('export');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
     case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
@@ -105,7 +108,8 @@ export function bindClient(client: ApiClient & { readonly clientId?: string }): 
   CLIENT_ID = client.clientId ?? id;
   api = new Proxy(client, {
     get(target, key) {
-      if (!allowed(key as keyof ApiClient)) return () => Promise.reject(new Error(t('app.preview.readOnly')));
+      if (key === 'logExport' && !supports('export')) return () => {};
+      if (typeof key === 'string' && !allowed(key as keyof ApiClient)) return () => Promise.reject(new Error(t('app.preview.readOnly')));
       return Reflect.get(target, key);
     },
   });

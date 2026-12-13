@@ -1,3 +1,4 @@
+import { supports } from '../sdk/runtime';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -485,6 +486,7 @@ export function JournalPopover() {
       {dialog}
       <header>
         {t('canvas.journal.title')}
+        {supports('git') && <>
         <Segmented
           value={tab}
           data="jtab"
@@ -498,6 +500,7 @@ export function JournalPopover() {
         <button className="btn" title={t('canvas.journal.commitHint')} data-commit="" onClick={() => setCommitting(true)}>
           {t('canvas.journal.commit')}
         </button>
+        </>}
         <button className="ib" aria-label={t('common.close')} onClick={() => useStore.setState({ journalOpen: false })}>
           <Close />
         </button>
@@ -506,10 +509,10 @@ export function JournalPopover() {
         <b>{t('canvas.journal.undoTitle')}</b> {t('canvas.journal.undoHelp')}
         <br />
         <b>{t('canvas.journal.lineTitle')}</b> {t('canvas.journal.lineHelp')}
-        <br />
+        {supports('git') && <><br />
         <b>{t('canvas.journal.commitTitle')}</b> {t('canvas.journal.commitHint')}
         <br />
-        <b>{t('canvas.journal.stageTitle')}</b> {t('canvas.journal.stageHelp')}
+        <b>{t('canvas.journal.stageTitle')}</b> {t('canvas.journal.stageHelp')}</>}
       </p>
       {tab === 'stages' ? (
         <div className="journal" aria-live="polite" data-stages="">

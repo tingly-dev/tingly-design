@@ -125,7 +125,7 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
       )}
       {title}
       <div className="grow" />
-      {supports('export') && children}
+      {children}
       {!host && preview && project && (
         <a className="tb previewopen" href={editorUrl(project)} title={t('app.preview.readOnly')} data-preview-open="">
           {t('app.preview.open')}

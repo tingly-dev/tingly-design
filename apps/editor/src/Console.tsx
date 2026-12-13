@@ -62,6 +62,7 @@ export function Console({ project, expectedKind, healthState, surface = 'console
   const presenter = !host && new URLSearchParams(location.search).get('presenter') === '1';
   const loaded = useStore((s) => s.loaded);
   const kind = useStore((s) => s.kind);
+  const [attempt, retry] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   // a preview declares its kind up front: a project of another kind is refused rather than drawn as its own
   const excluded = !host && loaded && !route.definition.kinds.includes(kind ?? 'design');
@@ -95,7 +96,7 @@ export function Console({ project, expectedKind, healthState, surface = 'console
       });
     });
     return () => { active = false; };
-  }, [project]);
+  }, [project, attempt]);
 
   // the presenter console handles its own keys and must not answer the editor's shortcuts; nor may an
   // editor that is not the kind the preview asked for
@@ -119,7 +120,7 @@ export function Console({ project, expectedKind, healthState, surface = 'console
     body = (
       <div className="project-loading" role="alert">
         <p>{t('app.open.excluded', { kind: kindName(kind ?? 'design') })}</p>
-        <a className="btn outline" href={host ? undefined : "?"} onClick={host ? () => host?.navigate(null) : undefined}>{t('app.open.home')}</a>
+        <a className="btn outline" href="?">{t('app.open.home')}</a>
       </div>
     );
   } else if (mismatch) {
@@ -137,7 +138,7 @@ export function Console({ project, expectedKind, healthState, surface = 'console
             <a className="btn outline" href={editorUrl(project)}>
               {t('app.preview.open')}
             </a>
-            <a className="btn ghost" href={host ? undefined : "?"} onClick={host ? () => host?.navigate(null) : undefined}>
+            <a className="btn ghost" href="?">
               {t('app.open.home')}
             </a>
           </div>
@@ -154,16 +155,13 @@ export function Console({ project, expectedKind, healthState, surface = 'console
           {failed ? (
             <div role="alert">
               <p>{t('app.open.failed', { error: failed })}</p>
-              <a className="btn outline" href={host ? undefined : "?"} onClick={host ? () => host?.navigate(null) : undefined}>
-                {t('app.open.home')}
-              </a>
+              {host ? <button className="btn outline" onClick={() => retry(attempt + 1)}>{t('common.retry')}</button>
+                : <a className="btn outline" href="?">{t('app.open.home')}</a>}
             </div>
           ) : (
             <div className="slow">
               <p>{t('app.open.loading', { name: project })}</p>
-              <a className="btn ghost" href={host ? undefined : "?"} onClick={host ? () => host?.navigate(null) : undefined}>
-                {t('app.open.home')}
-              </a>
+              {!host && <a className="btn ghost" href="?">{t('app.open.home')}</a>}
             </div>
           )}
         </div>

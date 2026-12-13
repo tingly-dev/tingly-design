@@ -96,7 +96,7 @@ export function replaceUrl(url: URL): void {
 
 /** Go to a project, or back to the launcher. A page load, like following a link. */
 export function goTo(project: string | null): void {
-  if (host) return host.navigate(project);
+  if (host) return host.navigate?.(project);
   location.href = project ? `${at('')}?p=${encodeURIComponent(project)}` : at('');
 }
 

@@ -1,4 +1,4 @@
-import { editorQuery } from '../sdk/runtime';
+import { editorQuery, supports } from '../sdk/runtime';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast, useStore } from '../store';
@@ -66,7 +66,8 @@ export function FileMenu({
   const kind = useStore((s) => s.kind);
   // the command line shows a part of the work through the kind's `SHOW_VIEW` before it runs an item
   const show = kind ? (SHOW_VIEW[kind] ?? undefined) : undefined;
-  useEffect(() => offerExports(items, show));
+  useEffect(() => supports('export') ? offerExports(items, show) : undefined);
+  if (!supports('export')) return null;
   const run = async (item: ExportItem) => {
     close();
     try {

@@ -1,3 +1,4 @@
+import { supports } from './sdk/runtime';
 import type { TFunction } from 'i18next';
 import { commandsFor, type CommandRow, type ProjectCard, type ProjectKind } from '@dc/core';
 import { addBoard, addPage } from './actions';
@@ -95,7 +96,11 @@ export function commandRows(ctx: CommandContext): CommandRow[] {
       enabled: true,
     });
   }
-  return rows;
+  return rows.filter(({ id }) => {
+    if (id === 'view.chat' || id === 'app.settings') return supports('agent');
+    if (id.startsWith('export.')) return supports('export');
+    return true;
+  });
 }
 
 /** What a command publishes as soon as it runs; a thrown error (or a rejected promise) becomes a toast. */

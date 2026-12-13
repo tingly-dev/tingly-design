@@ -248,5 +248,8 @@ useStore.subscribe((s) => {
   if (sig === seen) return;
   seen = sig;
   clearTimeout(timer);
-  timer = setTimeout(() => void checkLinks(), 400);
+  if (!s.project) {
+    ++checkSeq;
+    useLinks.setState(useLinks.getInitialState(), true);
+  } else timer = setTimeout(() => void checkLinks(), 400);
 });

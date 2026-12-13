@@ -1,3 +1,4 @@
+import { outsideEditor } from '../sdk/runtime';
 import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -140,7 +141,7 @@ export function ImportHere({ target, label, button = 'icon', controls }: { targe
       document.body.classList.remove('filedrag');
       setDropping(false);
     };
-    const files = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    const files = (e: DragEvent) => !outsideEditor(e) && !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
     const enter = (e: DragEvent) => {
       if (!files(e)) return;
       depth++;
@@ -165,7 +166,7 @@ export function ImportHere({ target, label, button = 'icon', controls }: { targe
       void droppedFiles(e.dataTransfer!).then((list) => takeList(list, at));
     };
     const paste = (e: ClipboardEvent) => {
-      if (e.defaultPrevented || typing(e.target) || typing(document.activeElement)) return;
+      if (outsideEditor(e) || e.defaultPrevented || typing(e.target) || typing(document.activeElement)) return;
       const cd = e.clipboardData;
       if (!cd) return;
       const list = [...cd.files].map((file, i) => ({ file, path: file.name || `pasted-${i + 1}.${file.type.split('/')[1] ?? 'bin'}` }));

@@ -48,7 +48,7 @@ function errorText(e: unknown): string {
 }
 
 let pendingId = 0;
-const pumping = new Map<string, symbol>();
+const pumping = new WeakSet<Pending>();
 
 function patchEntry(file: string, fn: (e: FileEntry) => FileEntry): void {
   set((s) => ({ files: { ...s.files, [file]: fn(s.files[file] ?? { server: null, pending: [] }) } }));
@@ -147,15 +147,16 @@ export function editDeck(mutate: (d: DeckJson) => void, summary: string, undoabl
 
 async function pump(file: string): Promise<void> {
   // Only a pump that still owns this queue may apply a response (also on reopening the same name).
-  if (pumping.has(file) && get().files[file]?.pending.length > 1) return;
-  const owner = Symbol(file);
-  pumping.set(file, owner);
+  let owner: Pending | undefined;
   try {
     for (;;) {
       const entry = get().files[file];
       const item = entry?.pending[0];
       const project = get().project;
-      if (!item || !project) break;
+      if (!item || !project || pumping.has(item)) break;
+      if (owner) pumping.delete(owner);
+      pumping.add(item);
+      owner = item;
       let attempts = 0;
       for (;;) {
         const server = get().files[file]?.server ?? null;
@@ -201,7 +202,7 @@ async function pump(file: string): Promise<void> {
       }
     }
   } finally {
-    if (pumping.get(file) === owner) pumping.delete(file);
+    if (owner) pumping.delete(owner);
   }
 }
 

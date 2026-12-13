@@ -1,3 +1,4 @@
+import { outsideEditor } from '../sdk/runtime';
 import { useEffect, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Turn } from '@dc/core';
@@ -13,6 +14,7 @@ import { Chevron, Done, Failed, History as HistoryIcon, Plus, Reuse, Sparkle, Sp
 export function useBarKeys(box: RefObject<HTMLTextAreaElement | null>): void {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      if (outsideEditor(e)) return;
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'j') return;
       e.preventDefault();
       if (useStore.getState().barCollapsed) setBarCollapsed(false);

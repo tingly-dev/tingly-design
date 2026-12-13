@@ -4,7 +4,7 @@ import { backendSupports, type BackendCapabilities } from '@dc/core';
 export interface EditorHost {
   root: HTMLElement;
   project: string;
-  navigate(project: string | null): void;
+  navigate?: (project: string | null) => void;
   topBar: boolean;
   agent: boolean;
   capabilities?: BackendCapabilities;
@@ -19,6 +19,10 @@ export function attachHost(next: EditorHost): () => void {
 
 export function supports(key: keyof BackendCapabilities): boolean {
   return (!host || key !== 'agent' || host.agent) && backendSupports(host?.capabilities, key);
+}
+
+export function outsideEditor(e: Event): boolean {
+  return !!host && (!(e.target instanceof Node) || !host.root.contains(e.target));
 }
 
 export const editorQuery = () => new URLSearchParams(host ? { p: host.project } : location.search);
