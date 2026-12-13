@@ -93,3 +93,11 @@ printf '%s\\n' "$*" > "$FAKE_PYTHON_ARGS"
     rmSync(bin, { recursive: true, force: true });
   }
 });
+
+test('all includes the standalone architecture gate once', () => {
+  for (const command of ['architecture', 'all']) {
+    const result = spawnSync(process.execPath, [CHECK, command, '--dry-run'], { cwd: ROOT, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.split('script/check/arch/index.mjs').length, 2);
+  }
+});

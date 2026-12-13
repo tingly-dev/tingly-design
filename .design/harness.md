@@ -74,7 +74,14 @@
 
 **写套件时容易不稳的地方。** 新开的标签页一开始是 `about:blank`，读 URL 之前要等它跳转完（`wait_for_url`），否则断言偏偏在跳转前读到空地址，慢一点的机器上才红。盖在页面上的东西（请求栏、菜单）和模态对话框的层级要由套件看住：`dialogs` 在每个对话框打开时检查浮动请求栏没有压在它上面。
 
-**检查的入口在 `script/check/`，本地和 CI 共用。** `all` 是 `ci.yml` 的 check 作业（typecheck、`pnpm test` 的单元与覆盖率、knip、depcheck、bundle、像宿主一样启动、`npm pack --dry-run`）；`type`、`unit`、`lint-deps`、`bundle` 是拆开的同几步；`e2e <套件…>` 把参数原样交给 `run.py`，CI 的 e2e 作业和发布构建都调这些入口，workflow 里不再各写一遍命令。入口是 POSIX sh 包一个 Node 脚本：逐步打印命令和耗时，失败列出全部并以非零退出，`--dry-run` 只列命令；环境变量（`DC_E2E_OFFSET`、`PLAYWRIGHT_BROWSERS_PATH`、`DC_CHROME_SANDBOX`）原样传递，不写死。`changed` 不自己解析 diff：等影响映射（`pnpm verify --changed`）就绪后直接转过去，现在会明确报"未接入"。这样"跑什么"仍由 `SUITES`、`pnpm test` 等现有表决定，"怎么跑、CI 怎么复用"只有这一处。
+**检查的入口在 `script/check/`，本地和 CI 共用。** `all` 是 `ci.yml` 的 check 作业（typecheck、`pnpm test` 的单元与覆盖率、knip、depcheck、architecture、bundle、像宿主一样启动、离线安装并消费 SDK）；`type`、`unit`、`lint-deps`、`architecture`、`bundle` 是拆开的同几步；`e2e <套件…>` 把参数原样交给 `run.py`，CI 的 e2e 作业和发布构建都调这些入口，workflow 里不再各写一遍命令。入口是 POSIX sh 包一个 Node 脚本：逐步打印命令和耗时，失败列出全部并以非零退出，`--dry-run` 只列命令；环境变量（`DC_E2E_OFFSET`、`PLAYWRIGHT_BROWSERS_PATH`、`DC_CHROME_SANDBOX`）原样传递，不写死。`changed` 不自己解析 diff：转给 `pnpm verify --changed`。这样"跑什么"仍由 `SUITES`、`pnpm test` 等现有表决定，"怎么跑、CI 怎么复用"只有这一处。
+
+**源码架构门禁。** `script/check/architecture` 与 `all`、`pnpm verify` 的静态步骤共用。包方向和环仍由 depcheck 管，未使用的依赖由 knip 管，安装后能否使用由 bundle 管。它们不回答“首屏沿哪条静态路径拉进了编辑器”，也不会拒绝 SDK 多导出的私有名字。`arch/graph.mjs` 复用 dependency-cruiser 的排除规则和解析器，额外启用 workspace 子路径导出和共享 tsconfig 路径。只从 JS 工作区的 `src` 建图，不解析第三方源码。
+
+- 从 SPA 主入口广度优先走运行时静态边，报到 store、Console、六个 Kind 应用入口的最短链；Console 必须能经动态边到达各入口，Kind 不静态带入另一个 Kind。只检查依赖，不判断动态调用时机或最终分块。
+- 编辑器与共享包不得加载 Node 内置模块或服务端，共享包不得加载应用。动态加载也算，类型边不算。导入工具的 `cli.ts` 可使用 Node，但浏览器不能引用它。workspace 声明检查包含类型边，私有包构建也会用开发依赖，故接受 dependencies、devDependencies 或 peerDependencies 中的 `workspace:`。
+- TypeScript 读取 React、client 和 contract 的公开名字，拒绝未列出的导出和星号转出。增加公开名须审阅 `arch/rules/sdk.mjs`，不替代类型签名或安装测试。`arch/test` 用临时工作区覆盖合法和违规路径。
+
 
 ## 没定的
 
