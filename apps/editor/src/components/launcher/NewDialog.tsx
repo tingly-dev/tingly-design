@@ -1,3 +1,4 @@
+import { legacyBackend } from '../../sdk/runtime';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_BOARD_SIZE, templateOf, templatesOf, type ProjectKind } from '@dc/core';
@@ -99,6 +100,7 @@ export function NewDialog({ initial, taken, onClose, at, under, linksOn, project
   // the title takes the focus as the dialog opens; React focuses it when the input mounts (the
   // dialog's box is mounted by MUI after this component's effects, so a ref effect would be too early)
   useEffect(() => {
+    if (!legacyBackend()) return;
     api.projects().then((l) => setSystems(l.filter((p) => p.kind === 'design-system')), () => setSystems([]));
   }, []);
   // the folder is a field of its own: it follows the title, falls back to the type's name for a title with no
@@ -118,7 +120,8 @@ export function NewDialog({ initial, taken, onClose, at, under, linksOn, project
   const info = useFolderInfo(path);
   const state: NewState = { size, setSize, board, setBoard, slideSize, setSlideSize, look, setLook, designSystem, setDesignSystem, systems, dataFile, setDataFile, dataError, setDataError };
   const here = KIND_NEW[kind];
-  const hasTemplates = templatesOf(kind).length > 0;
+  const fullOptions = legacyBackend();
+  const hasTemplates = fullOptions && templatesOf(kind).length > 0;
   const sizeBad = template ? false : here.bad(state);
   // a title a template filled in is the template's, not the person's: leaving the template clears it
   const sampleTitles = (k: ProjectKind) => new Set(templatesOf(k).map((d) => t(`templates.${d.root}.sampleTitle`)));
@@ -164,7 +167,7 @@ export function NewDialog({ initial, taken, onClose, at, under, linksOn, project
   const waiting = !!path && (info === null || info === 'checking');
   // a repository from the start is offered only where the project would not already be in one
   const inRepo = path ? !!info && info !== 'checking' && !('error' in info) && !!info.repo : projectsInRepo;
-  const offerGit = !inRepo && !waiting;
+  const offerGit = fullOptions && !inRepo && !waiting;
   const submit = async () => {
     if (!name || problem || waiting || busy || sizeBad) return;
     setBusy(true);
@@ -197,15 +200,15 @@ export function NewDialog({ initial, taken, onClose, at, under, linksOn, project
           ))}
         </div>
         <p className="kblurb">{t(`launcher.kind.${kind}.blurb`)}</p>
-        <TemplatePicker kind={kind} value={template} onChange={pickTemplate} />
+        {fullOptions && <TemplatePicker kind={kind} value={template} onChange={pickTemplate} />}
         {under && (
           <p className="kblurb" data-under={under.name}>
             {t('launcher.sub.newUnder', { parent: under.title })}
           </p>
         )}
         <input ref={titleRef} autoFocus className="input" placeholder={t(`launcher.kind.${kind}.example`)} aria-label={t('launcher.new.titleField')} value={title} onChange={(e) => setTitle(e.target.value)} />
-        {!template && here.Fields && <here.Fields key={kind} s={state} />}
-        {((!template && here.Options) || offerGit) && (
+        {(fullOptions || kind !== 'design-system') && !template && here.Fields && <here.Fields key={kind} s={state} />}
+        {fullOptions && ((!template && here.Options) || offerGit) && (
           <div className="nopts" data-options={kind}>
             <span className="nopt-h">{t('launcher.new.options')}</span>
             {!template && here.Options && <here.Options s={state} />}

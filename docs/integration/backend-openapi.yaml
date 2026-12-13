@@ -32,6 +32,17 @@ paths:
                       git: {type: boolean}
                       export: {type: boolean}
                       history: {type: boolean}
+                      projects: {type: boolean}
+                      createProject: {type: boolean}
+                      renameProject: {type: boolean}
+                      trashProject: {type: boolean}
+                      trash: {type: boolean}
+                      restoreTrashed: {type: boolean}
+                      entries: {type: boolean}
+                      assetList: {type: boolean}
+                      upload: {type: boolean}
+                      keepUpload: {type: boolean}
+                      journal: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/projects/{p}/files:
     parameters: [{$ref: '#/components/parameters/Project'}]

@@ -215,7 +215,7 @@ function Tile({ a }: { a: AssetFile }) {
         <a className="ib" href={rawUrl(a.path)} download={name} aria-label={tr('ds.assets.downloadName', { name })} title={tr('ds.assets.download')}>
           ↓
         </a>
-        <button
+        {canCallApi('removeAsset') && <button
           className="ib"
           aria-label={tr('ds.families.deleteName', { name })}
           title={tr('common.delete')}
@@ -226,7 +226,7 @@ function Tile({ a }: { a: AssetFile }) {
           }}
         >
           ×
-        </button>
+        </button>}
       </figcaption>
     </figure>
   );
@@ -263,7 +263,7 @@ export function AssetsView({ index }: { index: DsIndex }) {
       <header>
         <h2>{tr('ds.assets.title')}</h2>
         <span className="hint">{tr('ds.assets.hint')}</span>
-        <button
+        {canCallApi('upload') && <button
           className="btn outline"
           onClick={() => {
             const g = prompt(tr('ds.assets.groupPrompt'))?.trim();
@@ -271,7 +271,7 @@ export function AssetsView({ index }: { index: DsIndex }) {
           }}
         >
           {tr('ds.assets.newGroup')}
-        </button>
+        </button>}
       </header>
       <input
         ref={input}
@@ -289,7 +289,7 @@ export function AssetsView({ index }: { index: DsIndex }) {
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          if (e.dataTransfer.files.length) void uploadTo('assets/Other', e.dataTransfer.files);
+          if (canCallApi('upload') && e.dataTransfer.files.length) void uploadTo('assets/Other', e.dataTransfer.files);
         }}
       >
         {groups.map(([g, list]) => {
@@ -299,9 +299,9 @@ export function AssetsView({ index }: { index: DsIndex }) {
             <div key={g} className="dsgroup" data-group={g}>
               <h3>
                 {g} <span className="hint">{list.length}</span>
-                <button className="btn ghost" onClick={() => pick(dir)}>
+                {canCallApi('upload') && <button className="btn ghost" onClick={() => pick(dir)}>
                   {tr('ds.assets.upload')}
-                </button>
+                </button>}
               </h3>
               {readme && <Markdown text={readme.replace(/^#[^\n]*\n/, '')} />}
               <div className="tiles">

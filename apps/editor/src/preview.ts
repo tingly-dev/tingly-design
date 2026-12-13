@@ -13,7 +13,7 @@ import { route } from './surface';
 
 /** This window previews one kind, so it never saves. */
 export function previewReadOnly(): boolean {
-  return host ? !supports('write') : route.active;
+  return !supports('write') || (!host && route.active);
 }
 
 /** The same address with the preview parameters taken off: the project, opened for editing. */

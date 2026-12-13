@@ -22,6 +22,8 @@ export function ago(t: TFunction, iso: string | null): string {
 /** The ⋯ beside a card or row: it sits next to the card, not inside it, since a card is itself a button. */
 function MoreButton({ p, onMore }: { p: ProjectCard; onMore: (name: string, at: DOMRect) => void }) {
   const { t } = useTranslation();
+  const { can } = usePortal();
+  if (!can.legacy && !can.rename && (!can.remove || p.path)) return null;
   return (
     <button className="lmore" aria-label={t('launcher.rowMenu', { title: p.title || p.name })} data-more={p.name} onClick={(e) => onMore(p.name, e.currentTarget.getBoundingClientRect())}>
       <More />
@@ -116,7 +118,7 @@ function MenuInput({ value, onChange, onEnter, label, placeholder }: { value: st
 /** What a project's ⋯ opens: its actions, then the rename box or the group list. */
 export function ProjectActions({ p, at, groups, onClose, onRename, onMove, onSub, onUnlink, onDelete }: { p: ProjectCard; at: { x: number; y: number }; groups: string[]; onClose: () => void; onRename: (title: string) => void; onMove: (group: string) => void; onSub?: () => void; onUnlink: () => void; onDelete: () => void }) {
   const { t } = useTranslation();
-  const { archive } = usePortal();
+  const { can, archive } = usePortal();
   const [step, setStep] = useState<'menu' | 'rename' | 'group'>('menu');
   const [text, setText] = useState(p.title || p.name);
   const typed = text.trim();
@@ -127,17 +129,17 @@ export function ProjectActions({ p, at, groups, onClose, onRename, onMove, onSub
     <Menu x={at.x} y={at.y} align="right" onClose={onClose} label={label}>
       {step === 'menu' && (
         <>
-          <MenuItem label={t('launcher.rename.menu')} icon={<Rename />} onSelect={() => setStep('rename')} />
-          <MenuItem label={t('launcher.group.moveTo')} icon={<GroupFolder />} onSelect={() => (setText(''), setStep('group'))} />
+          {can.rename && <MenuItem label={t('launcher.rename.menu')} icon={<Rename />} onSelect={() => setStep('rename')} />}
+          {can.legacy && <MenuItem label={t('launcher.group.moveTo')} icon={<GroupFolder />} onSelect={() => (setText(''), setStep('group'))} />}
           {onSub && <MenuItem label={t('launcher.sub.menu')} icon={<Plus />} onSelect={() => (onSub(), onClose())} />}
-          <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), void archive.saveProjectArchive(p.name, true))} />
-          {!p.path && (
+          {can.legacy && <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), void archive.saveProjectArchive(p.name, true))} />}
+          {can.remove && !p.path && (
             <>
               <MenuDivider />
               <MenuItem label={t('launcher.trash.menu')} icon={<Trash />} danger onSelect={() => (onDelete(), onClose())} />
             </>
           )}
-          {p.path && !p.folderGroup && (
+          {can.legacy && p.path && !p.folderGroup && (
             <>
               <MenuDivider />
               <MenuItem label={t('launcher.folder.unlink')} icon={<Unlink />} onSelect={() => (onUnlink(), onClose())} />

@@ -11,7 +11,7 @@ import { ago } from './ProjectCards';
 /** Deleted projects: each can come back whole, or be deleted for good (the one step that asks). */
 export function TrashDialog({ initial, onClose, onChanged }: { initial: TrashedProject[]; onClose: () => void; onChanged: () => void }) {
   const { t } = useTranslation();
-  const { api } = usePortal();
+  const { api, can } = usePortal();
   const [items, setItems] = useState<TrashedProject[]>(initial);
   useEffect(() => {
     if (!items.length) onClose();
@@ -45,19 +45,19 @@ export function TrashDialog({ initial, onClose, onChanged }: { initial: TrashedP
               <span className="name">{p.title || p.name}</span>
               <span className="when">{t('launcher.trash.deletedAgo', { when: ago(t, p.deletedAt) })}</span>
             </span>
-            <button type="button" className="btn sm outline" data-restore={p.name} onClick={() => void restore(p)}>
+            {can.restore && <button type="button" className="btn sm outline" data-restore={p.name} onClick={() => void restore(p)}>
               {t('launcher.trash.restore')}
-            </button>
-            <button type="button" className="btn sm ghost danger" data-forever={p.name} onClick={() => void forever(p)}>
+            </button>}
+            {can.legacy && <button type="button" className="btn sm ghost danger" data-forever={p.name} onClick={() => void forever(p)}>
               {t('launcher.trash.forever')}
-            </button>
+            </button>}
           </li>
         ))}
       </ul>
       <footer>
-        <button type="button" className="btn ghost danger" onClick={() => void emptyAll()}>
+        {can.legacy && <button type="button" className="btn ghost danger" onClick={() => void emptyAll()}>
           {t('launcher.trash.emptyAll')}
-        </button>
+        </button>}
         <button type="button" className="btn outline" onClick={onClose}>
           {t('common.close')}
         </button>

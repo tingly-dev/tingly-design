@@ -64,7 +64,7 @@ export function Launcher({ deps }: { deps: PortalDeps }) {
 function LauncherBody() {
   const { t } = useTranslation();
   const {
-    api, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open,
+    can, api, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open,
   } = usePortal();
   const [list, setList] = useState<ProjectCard[] | null>(null);
   const [tab, setTab] = useState<ProjectKind | 'all'>('all');
@@ -84,15 +84,16 @@ function LauncherBody() {
   const recent = useMemo(readRecent, []);
 
   const reload = useCallback(() => {
+    if (!can.projects) return setList([]);
     api.projects().then(setList, (e) => {
       setList([]);
       toast(e.message, 'error');
     });
-  }, []);
+  }, [can.projects]);
   useEffect(reload, [reload]);
   const [trashed, setTrashed] = useState<TrashedProject[]>([]);
   const [trashOpen, setTrashOpen] = useState(false);
-  const loadTrash = useCallback(() => void api.trash().then(setTrashed, () => {}), []);
+  const loadTrash = useCallback(() => { if (can.trash) void api.trash().then(setTrashed, () => {}); }, [can.trash]);
   useEffect(loadTrash, [loadTrash]);
   // a folder of projects opened as a group is taken off again from its heading; the toast puts it back
   const closeFolder = (id: string, path: string) => {
@@ -115,7 +116,7 @@ function LauncherBody() {
     };
     // SVG on the clipboard (Figma: Copy as SVG) pasted onto the launcher opens the import with it
     const paste = (e: ClipboardEvent) => {
-      if (creating || importing || document.activeElement instanceof HTMLInputElement) return;
+      if (!can.legacy || creating || importing || document.activeElement instanceof HTMLInputElement) return;
       const picked = pickedFromText(e.clipboardData?.getData('text/plain') ?? '');
       if (!picked) return;
       e.preventDefault();
@@ -127,7 +128,7 @@ function LauncherBody() {
       window.removeEventListener('keydown', key);
       window.removeEventListener('paste', paste);
     };
-  }, [creating, importing]);
+  }, [creating, importing, can.legacy]);
 
   const counts = useMemo(() => {
     const c = { all: list?.length ?? 0 } as Record<ProjectKind | 'all', number>;
@@ -205,10 +206,10 @@ function LauncherBody() {
     api.trashProject(p.name).then(
       ({ id }) => {
         loadTrash();
-        toast(t('launcher.trash.moved', { title }), 'info', {
+        toast(t('launcher.trash.moved', { title }), 'info', can.restore ? {
           label: t('launcher.group.undo'),
           run: () => api.restoreTrashed(id).then(() => (reload(), loadTrash()), (e: Error) => toast(e.message, 'error')),
-        });
+        } : undefined);
       },
       (e: Error) => {
         setList((l) => l && [...l, p]);
@@ -235,7 +236,7 @@ function LauncherBody() {
       className={`launcher${dropping ? ' dropping' : ''}`}
       data-drop-hint={t('launcher.dropHint')}
       onDragOver={(e) => {
-        if (creating || importing || !e.dataTransfer.types.includes('Files')) return;
+        if (!can.legacy || creating || importing || !e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
         setDropping(true);
       }}
@@ -273,13 +274,13 @@ function LauncherBody() {
         </div>
         <div className="tools">
           <LanguageMenu className="btn lbtn" />
-          <button className="btn lbtn" aria-label={t('aiSettings.title')} title={t('aiSettings.title')} onClick={onOpenAiSettings}>
+          {can.agent && <button className="btn lbtn" aria-label={t('aiSettings.title')} title={t('aiSettings.title')} onClick={onOpenAiSettings}>
             <Sliders />
-          </button>
+          </button>}
           <Appearance className="btn lbtn" />
-          <button className="btn primary lnewbtn" aria-haspopup="menu" data-new-menu onClick={(e) => setNewMenu(e.currentTarget.getBoundingClientRect())}>
+          {can.create && <button className="btn primary lnewbtn" aria-haspopup="menu" data-new-menu onClick={(e) => setNewMenu(e.currentTarget.getBoundingClientRect())}>
             <IconPlus size={15} stroke={2} aria-hidden="true" /> {t('launcher.new.title')}
-          </button>
+          </button>}
         </div>
       </header>
 
@@ -361,7 +362,7 @@ function LauncherBody() {
               const key = sec.key || (sec.name ? '\u0000' : '');
               const shut = !!sec.name && folded.has(key);
               const last = i === sections.length - 1;
-              const tile = tab !== 'all' && <NewTile kind={tab} onClick={() => setCreating(tab)} />;
+              const tile = can.create && tab !== 'all' && <NewTile kind={tab} onClick={() => setCreating(tab)} />;
               return (
                 <div key={key} className="lsection" data-group={sec.name || undefined}>
                   {sec.name && (
@@ -371,7 +372,7 @@ function LauncherBody() {
                         <span className="gname">{sec.name}</span>
                         <span className="n">{sec.items.length}</span>
                       </button>
-                      {sec.folder && (
+                      {can.legacy && sec.folder && (
                         <>
                           <span className="gpath mono" title={sec.folder.path}>{sec.folder.path}</span>
                           <button className="btn ghost sm gclose" onClick={() => closeFolder(sec.folder!.id, sec.folder!.path)}>
@@ -391,7 +392,7 @@ function LauncherBody() {
                 </div>
               );
             })}
-            {view === 'list' && tab !== 'all' && <div className="lgrid ltail"><NewTile kind={tab} onClick={() => setCreating(tab)} /></div>}
+            {can.create && view === 'list' && tab !== 'all' && <div className="lgrid ltail"><NewTile kind={tab} onClick={() => setCreating(tab)} /></div>}
             {!shown.length && <div className="lhint">{q.trim() ? t('launcher.notFound', { q: q.trim() }) : tab === 'all' ? t('launcher.noProjects') : t(`launcher.kind.${tab}.empty`)}</div>}
           </section>
         )}
@@ -416,6 +417,7 @@ function LauncherBody() {
                 onSelect={() => (setNewMenu(null), setCreating(k.kind))} />
             </div>
           ))}
+          {can.legacy && <>
           <MenuDivider />
           <div data-new="import" className="mwrap">
             <MenuItem label={t('launcher.importTile.name')} icon={
@@ -435,6 +437,7 @@ function LauncherBody() {
                 onSelect={() => (setNewMenu(null), void archive.chooseProjectArchive(format).then((name) => name && open(name)))} />
             </div>
           ))}
+          </>}
           {linksOn && (
             <div data-new="folder" className="mwrap">
               <MenuItem label={t('launcher.folder.menu')} icon={

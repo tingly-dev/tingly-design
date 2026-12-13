@@ -45,10 +45,11 @@ class ContractTest(unittest.TestCase):
             if (!backendSupports(undefined, key)) throw Error('legacy: '+key);
             for (const value of [false, 1, 'true', null, undefined, true]) {
               const caps = {future: true, [key]: value};
-              for (const k of flags) if (backendSupports(caps, k) !== (k === key && value === true))
+              for (const k of flags) if (backendSupports(caps, k) !== ((k === key || (k === 'journal' && key === 'history')) && value === true))
                 throw Error('allowlist: '+key+' / '+k);
             }
           }
+          if (backendSupports({history:true, journal:false}, 'journal')) throw Error('journal veto');
           console.log(JSON.stringify({flags, kinds: PROJECT_KINDS, indexes: INDEX_FILE,
             methods: members('apiContract.ts', 'ApiClient'), client: Object.keys(createApi({}, ''))}));
         """
@@ -78,7 +79,7 @@ class ContractTest(unittest.TestCase):
         self.check_matrix(self.doc)
 
     def test_matrix_drift(self):
-        for original, changed in [('`put`', '`remove`'), ('`upload` ', ''), ('`events`', '`future`'),
+        for original, changed in [('`put`', '`remove`'), ('`entries` `entryBytes`', '`entries`'), ('`events`', '`future`'),
                                   ('`deck.json`', '`unknown.json`'), ('`git+write`', '`git+admin`')]:
             with self.subTest(original=original), self.assertRaises(AssertionError):
                 self.check_matrix(self.doc.replace(original, changed))

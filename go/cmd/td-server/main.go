@@ -2,7 +2,9 @@
 package main
 
 import (
+	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -21,8 +23,15 @@ func main() {
 
 func run(addr string) error {
 	opts := design.Options{ProjectsDir: os.Getenv("DC_PROJECTS"), BasePath: os.Getenv("DC_BASE_PATH"), APIToken: os.Getenv("DC_API_TOKEN")}
+	if opts.ProjectsDir == "" {
+		return errors.New("DC_PROJECTS must name an existing projects directory")
+	}
 	h, err := design.NewHandler(opts)
 	if err != nil {
+		var pathErr *os.PathError
+		if errors.As(err, &pathErr) {
+			return fmt.Errorf("DC_PROJECTS must name an existing projects directory: %w", err)
+		}
 		return err
 	}
 	defer h.Close()

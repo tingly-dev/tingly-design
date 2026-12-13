@@ -1,0 +1,262 @@
+"""Real Portal + SDK round trips. Run from repo root after building sandbox."""
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import ExitStack, contextmanager
+from urllib.request import Request, urlopen
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[3]
+SAMPLES = {
+    'design': ('script/fixtures/backend-canvas', 'canvas.json'),
+    'slides': ('projects/tingly-design-intro-slides', 'deck.json'),
+    'docs': ('projects/tingly-design-guide-doc', 'doc.json'),
+    'design-system': ('projects/tingly-design-system', 'design-system.json'),
+    'dashboard': ('projects/tingly-box-usage-dashboard', 'dash.json'),
+    'motion': ('projects/tingly-design-motion', 'motion.json'),
+}
+
+
+def port():
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+@contextmanager
+def service(command, cwd, probe, **settings):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('DC_', 'ANTHROPIC_'))}
+    with subprocess.Popen(command, cwd=cwd, env={**env, **settings}, stdout=subprocess.DEVNULL) as proc:
+        try:
+            for _ in range(200):
+                if proc.poll() is not None:
+                    raise RuntimeError(command)
+                try:
+                    headers = {'Authorization': 'Bearer ' + settings['DC_API_TOKEN']} if settings.get('DC_API_TOKEN') else {}
+                    with urlopen(Request(probe, headers=headers), timeout=1):
+                        break
+                except OSError:
+                    time.sleep(.1)
+            else:
+                raise TimeoutError(probe)
+            yield proc
+        finally:
+            proc.terminate()
+
+
+def watch(page, projects, sdk, save):
+    sdk('design')
+    page.evaluate("""async () => {
+      window.observed = [];
+      const {api} = await import('/src/api.ts');
+      await new Promise(resolve => api.events('design', e => observed.push(e), s => s === 'open' && resolve()));
+    }""")
+    save('design', 'canvas.json', 'By hand')
+    page.wait_for_function("observed.some(e => e.type === 'journal')")
+    index = projects / 'design/canvas.json'
+    index.write_text(json.dumps({**json.loads(index.read_text()), 'title': 'External'}))
+    expect(page.locator('h1.dashtitle')).to_have_text('External', timeout=15000)
+    page.wait_for_function("observed.some(e => e.entry?.actor === 'external')")
+    events = page.evaluate("observed.filter(e => ['journal','file'].includes(e.type)).map(e => [e.type,e.actor || e.entry.actor])")
+    print(events, flush=True)
+    assert events == [['file', 'human'], ['journal', 'human'], ['file', 'external'], ['journal', 'external']]
+
+
+def lifecycle(page, base, projects):
+    page.goto(base)
+    more = page.locator('[data-more="docs"]')
+    more.click()
+    items = page.get_by_role('menuitem')
+    expect(items).to_have_count(2)
+    items.first.click()
+    field = page.locator('.menu-form input')
+    field.fill('Recovered title')
+    with page.expect_response(lambda r: r.request.method == 'PATCH') as patch:
+        field.press('Enter')
+    assert patch.value.ok
+    more.click()
+    with page.expect_response(lambda r: r.request.method == 'DELETE') as removed:
+        items.last.click()
+    assert removed.value.ok
+    page.locator('[data-trash-open]').wait_for()
+    # Reuse the old key with another kind; restore must not overwrite it.
+    created = page.request.post(base + '/api/projects', data={'name': 'docs', 'kind': 'design', 'title': 'Replacement'})
+    assert created.ok
+    page.locator('[data-trash-open]').click()
+    expect(page.locator('[data-forever]')).to_have_count(0)
+    with page.expect_response(lambda r: r.url.endswith('/restore')) as restored:
+        page.locator('[data-restore="docs"]').click()
+    name = restored.value.json()['name']
+    assert name == 'docs-2' and (projects / 'docs/canvas.json').is_file()
+    page.locator(f'[data-project="{name}"]').click()
+    expect(page.locator('h1.dashtitle')).to_have_text('Recovered title')
+    page.goto(base + '/?p=docs')
+    expect(page.locator('h1.dashtitle')).to_have_text('Replacement')
+    print('rename, trash, collision, replacement and restored project OK', flush=True)
+
+
+def run(browser, backend):
+    with ExitStack() as stack:
+        work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        projects = work / 'projects'
+        for kind, (sample, _) in SAMPLES.items():
+            shutil.copytree(ROOT / sample, projects / kind, ignore=shutil.ignore_patterns('.*', 'renders'))
+        api, ui = port(), port()
+        base = f'http://127.0.0.1:{ui}'
+        if backend == 'go':
+            subprocess.run(['go', 'build', '-C', os.getenv('BACKEND_GO_DIR', 'go'), '-o', work / 'server', './cmd/td-server'], check=True)
+            command = [work / 'server', '-addr', f'127.0.0.1:{api}']
+        else:
+            assert backend == 'node'
+            command = ['node', '--import', 'tsx', 'apps/server/src/index.ts']
+        server = stack.enter_context(service(command, ROOT, f'http://127.0.0.1:{api}/api/health',
+                                    DC_PROJECTS=str(projects), PORT=str(api)))
+        stack.enter_context(service(['node_modules/.bin/vite', '--host', '127.0.0.1', '--strictPort'],
+                                    ROOT / 'apps/editor', base, PORT=str(ui), DC_SERVER_PORT=str(api)))
+        page = browser.new_page()
+        stack.callback(page.close)
+        page.set_default_timeout(15000)
+        errors = []
+        datasets = set()
+        page.on('response', lambda r: datasets.add(r.url.split('/')[-1]) if '/raw/data/' in r.url and r.ok else None)
+        page.on('pageerror', lambda err: errors.append(str(err)))
+        page.on('response', lambda r: errors.append((r.status, r.url)) if '/api/' in r.url and r.status >= 400 else None)
+        # Only static sandbox files are supplied by the host. All API traffic hits the real process.
+        page.route('**/sandbox/*', lambda route: route.fulfill(path=ROOT / 'packages/sandbox/dist' / Path(route.request.url).name))
+        title = page.locator('h1.dashtitle')
+
+        def save(name, index, value):
+            title.dblclick()
+            field = page.locator('input.dashtitle')
+            field.fill(value)
+            with page.expect_response(lambda r: '/file?path=' in r.url and r.request.method == 'PUT') as response:
+                field.press('Enter')
+            assert response.value.ok, response.value.text()
+            assert json.loads((projects / name / index).read_text())['title'] == value
+
+        def sdk(name):
+            page.goto(base + '/test/host.html')
+            page.evaluate('(p) => window.mountBackend(p)', name)
+            expect(title).to_be_visible(timeout=20000)
+
+        for kind, (_, index) in SAMPLES.items():
+            page.goto(base)
+            page.locator(f'[data-project="{kind}"]').click()
+            save(kind, index, 'Existing ' + kind)
+            page.reload()
+            expect(title).to_have_text('Existing ' + kind)
+            sdk(kind)
+            if kind == 'dashboard':
+                expect(page.frame_locator('.dashframe').locator('.tb-members')).to_contain_text('Ava', timeout=15000)
+            expect(title).to_have_text('Existing ' + kind)
+            page.goto(base)
+            page.locator('[data-new-menu]').click()
+            if backend == 'go':
+                expect(page.locator('[data-new]')).to_have_count(6)
+            page.locator(f'[data-new="{kind}"]').click()
+            dialog = page.get_by_role('dialog')
+            name = 'fresh-' + kind
+            dialog.locator('input.input').first.fill(name)
+            if backend == 'go':
+                expect(dialog.locator('[data-git], [data-options], .lookpicker')).to_have_count(0)
+            dialog.locator('button[type=submit]').click()
+            expect(title).to_have_text(name, timeout=15000)
+            sdk(name)
+            save(name, index, 'Edited ' + kind)
+            sdk(name)
+            expect(title).to_have_text('Edited ' + kind)
+            if kind == 'dashboard':
+                assert {'team.csv', 'budgets.json'} <= datasets, datasets
+            if kind == 'design-system':
+                cards = page.request.get(base + '/api/projects').json()
+                system = next(c['preview'] for c in cards if c['name'] == name)
+                assert not system.get('cover')
+                glance = system['glance']
+                assert [glance[k] for k in ['themes','colors','typeStyles','tokens','shadow']] == [['Light'],7,5,7,False], glance
+                print('DS wire:', glance, flush=True)
+                page.goto(base)
+                expect(page.locator(f'[data-project="{name}"] .specimen')).to_be_visible()
+            print(backend, kind, 'existing + new OK', errors, flush=True)
+        if backend == 'go':
+            if os.getenv('G5_SHOTS'):
+                for lang in ['en', 'zh']:
+                    for theme in ['light', 'dark']:
+                        page.goto(base + f'/?lang={lang}&theme={theme}')
+                        page.locator('[data-project="design"]').wait_for()
+                        page.locator('[data-new-menu]').click()
+                        page.locator('[data-new="motion"]').wait_for()
+                        page.screenshot(path=Path(os.environ['G5_SHOTS']) / f'g5-{lang}-{theme}.png', animations='disabled')
+            sdk('design')
+            with page.expect_response(lambda r: r.request.method == 'PUT' and '/file?path=canvas.json' in r.url) as saved:
+                page.locator('input[type=file][accept^="image/png"]').first.set_input_files(ROOT / 'script/fixtures/backend-canvas/assets/pixel.png')
+            assert saved.value.ok
+            sdk('design')
+            page.locator('[data-tab=files]').click()
+            expect(page.locator('.fname[title^="uploads/"]').first).to_be_visible()
+            lifecycle(page, base, projects)
+            watch(page, projects, sdk, save)
+        sdk('design')
+        page.evaluate("""async () => {
+          const {api} = await import('/src/api.ts');
+          const bytes = await (await fetch(api.rawUrl('design', 'assets/pixel.png'))).arrayBuffer();
+          const file = new File([bytes], 'copy.png', {type: 'image/png'});
+          const up = await api.upload('design', file, 'uploads');
+          if (!(await api.assets('design')).some(a => a.path === 'assets/pixel.png')) throw Error('inventory');
+          if (!(await api.entries('design')).entries.some(a => a.path === up.path)) throw Error('entries');
+          await api.keepUpload('design', 'uploads/original/copy.png', new Uint8Array(bytes));
+          const entries = (await api.entries('design')).entries;
+          if (entries.some(e => e.path.startsWith('.')) || !entries.some(e => e.path === 'uploads/original/copy.png')) throw Error('private entries');
+          const copy = new Uint8Array(await api.entryBytes('design', up.path));
+          if (!copy.length || copy.toString() !== new Uint8Array(bytes).toString()) throw Error('bytes');
+        }""")
+        if backend == 'node':
+            index = projects / 'design/canvas.json'
+            index.write_text(json.dumps({**json.loads(index.read_text()), 'title': 'External'}))
+            expect(title).to_have_text('External', timeout=15000)
+        else:
+            assert (projects / 'design/.history/go-journal.json').is_file()
+            page.goto('about:blank')
+            server.terminate()
+            server.wait(timeout=10)
+            stack.enter_context(service(command, ROOT, f'http://127.0.0.1:{api}/api/health',
+                                        DC_PROJECTS=str(projects), PORT=str(api), DC_API_TOKEN='isolated'))
+            page.goto(base + '/test/host.html')
+            # Native images cannot add Bearer headers. Supply an authenticated same-origin
+            # gateway while checking the direct anonymous addresses separately below.
+            def gateway(route):
+                assert 'token=' not in route.request.url
+                route.continue_(headers={**route.request.headers, 'Authorization': 'Bearer isolated'})
+            page.route(base + '/api/projects/design/raw/**', gateway)
+            page.evaluate("mountBackend('design', 'isolated')")
+            expect(title).to_have_text('External')
+            page.evaluate("""async () => {
+              const {api, canCallApi} = await import('/src/api.ts');
+              const caps = (await api.health()).backendCapabilities;
+              if (caps.assets || caps.history || ['query','git','removeAsset','purgeTrashed','delegate'].some(canCallApi)) throw Error('overgrant');
+              if (!(await api.journal('design')).some(e => e.actor === 'external')) throw Error('journal lost');
+              if (!(await api.entryBytes('design', 'assets/pixel.png')).byteLength) throw Error('private bytes');
+              if ((await api.entries('design')).entries.some(e => e.path.startsWith('.'))) throw Error('private files');
+            }""")
+            for path in ['entry?path=assets/pixel.png', 'raw/assets/pixel.png']:
+                assert page.request.get(base + '/api/projects/design/' + path).status == 401
+            for path in ['.history/go-journal.json', '.history/go-journal.json.1']:
+                result = page.request.get(base + '/api/projects/design/entry?path=' + path, headers={'Authorization': 'Bearer isolated'})
+                assert result.status in (400, 403, 404)
+            print('private Go + restart OK', flush=True)
+        assert not errors, errors
+        print(backend, 'inventory, upload, entry bytes, external update OK', flush=True)
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        for target in sys.argv[1:] or ['node']:
+            run(browser, target)
+        browser.close()

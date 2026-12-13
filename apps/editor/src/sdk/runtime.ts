@@ -28,9 +28,19 @@ export function attachHost(next: EditorHost): () => void {
   return () => { host = null; };
 }
 
+// The SPA has one health probe but no SDK host. Never fall through from an SDK session
+// with legacy health to capabilities from a previous surface.
+let spaCapabilities: BackendCapabilities | undefined;
+export function setSpaCapabilities(value: BackendCapabilities | undefined) {
+  spaCapabilities = value;
+}
+export function legacyBackend() {
+  return (host ? host.capabilities : spaCapabilities) === undefined;
+}
+
 export function supports(key: keyof BackendCapabilities): boolean {
   if (host && (key === 'agent' || key === 'git') && !host[key]) return false;
-  return backendSupports(host?.capabilities, key);
+  return backendSupports(host ? host.capabilities : spaCapabilities, key);
 }
 
 /** A host callback and the built-in surface are independent. Neither grants HTTP access. */

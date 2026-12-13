@@ -160,7 +160,7 @@
 | [sdk-package.md](./sdk-package.md) | SDK 的 HTTP 能力缺省与主包边界 | 能力契约、client、React、样式、sandbox 与离线安装验收已实施 |
 | [runtime-isolation.md](./runtime-isolation.md) | 运行时依赖归属与隔离成本：切项目、重挂、旧事件和确认框残留实测 | 研究 |
 | [api-token.md](./api-token.md) | 可选的 API token：`Authorization: Bearer` 的契约形状、`DC_API_TOKEN` 与服务端 401、`/raw` 与 `/entry` 为什么免检、事件流为什么用查询串、客户端怎么注入，以及不做登录体系的边界 | 已实施；打包后的 token 来源仍是集成方的事 |
-| [portal-package.md](./portal-package.md) | 门户包 `packages/portal` 的注入边界与增长规则：第一刀只抽启动页外壳（Launcher / ProjectCards / TrashDialog / kinds / recent），kind 预览、NewDialog、ImportDialog 由编辑器以 slot 注入；依赖方向、注入面、分期与验证 | 第一刀已实施；第二刀以后为方案 |
+| [portal-package.md](./portal-package.md) | 门户包 `packages/portal` 的注入边界、[与 SDK 共用的能力门控](./react-sdk.md)及增长规则：第一刀只抽启动页外壳（Launcher / ProjectCards / TrashDialog / kinds / recent），kind 预览、NewDialog、ImportDialog 由编辑器以 slot 注入；依赖方向、注入面、分期与验证 | 第一刀已实施；第二刀以后为方案 |
 
 ## 宿主与 Tingly Box
 
