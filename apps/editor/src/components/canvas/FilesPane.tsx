@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uniqueNoteId } from '@dc/core';
-import { api } from '../../api';
+import { api, canCallApi } from '../../api';
 import { toast, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
 import { RowMenu } from '../RowMenu';
@@ -22,6 +22,8 @@ interface Entry {
 
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'];
 const TEXT_EXTS = ['md', 'txt', 'json', 'csv', 'tsv', 'css', 'js', 'mjs', 'html', 'svg', 'xml', 'yml', 'yaml'];
+const direct = (path: string) => /^(uploads|assets|data|fonts|ds)\//.test(path);
+const canPlace = (path: string) => canCallApi('put') && (direct(path) || canCallApi('upload'));
 const IMAGE_MAX = 800;
 const TEXT_LIMIT = 200_000;
 
@@ -74,7 +76,7 @@ export function FilesPane() {
     let src = e.path;
     // a note's src is served by /raw/, which reaches the editor's folders: anything
     // else is copied into uploads/ first (named by content, so the same file is kept once)
-    if (!/^(uploads|assets|data|fonts|ds)\//.test(e.path)) {
+    if (!direct(e.path)) {
       const bytes = await api.entryBytes(s.project!, e.path);
       const up = await api.upload(s.project!, new File([bytes], name, { type: 'application/octet-stream' }), 'uploads');
       src = up.path;
@@ -106,13 +108,13 @@ export function FilesPane() {
   };
 
   // one section per folder, in path order; the root's files come first, with no heading
-  const groups: { dir: string; rows: React.ReactNode[] }[] = [];
+  const byFolder = new Map<string, React.ReactNode[]>();
   for (const e of entries ?? []) {
     const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')) : '';
-    let group = groups[groups.length - 1];
-    if (!group || group.dir !== dir) groups.push((group = { dir, rows: [] }));
+    const rows = byFolder.get(dir) ?? [];
+    byFolder.set(dir, rows);
     const name = e.path.split('/').pop()!;
-    group.rows.push(
+    rows.push(
       <div className="frow" key={e.path}>
         <button className="fname" onClick={() => setPreview(e)} title={e.path}>
           {IMAGE_EXTS.includes(ext(e.path)) ? (
@@ -130,7 +132,7 @@ export function FilesPane() {
         <RowMenu label={e.path}>
           {(close) => (
             <>
-              {IMAGE_EXTS.includes(ext(e.path)) && (
+              {IMAGE_EXTS.includes(ext(e.path)) && canPlace(e.path) && (
                 <MenuItem
                   label={t('files.menu.putOnCanvas')}
                   onSelect={() => {
@@ -175,9 +177,9 @@ export function FilesPane() {
         ) : entries && !entries.length ? (
           <EmptyState className="fempty" description={t('files.empty')} />
         ) : (
-          groups.map((g) => (
-            <SidebarSection key={g.dir ? `dir:${g.dir}` : 'root'} title={g.dir ? `${g.dir}/` : undefined}>
-              {g.rows}
+          [...byFolder].sort(([a], [b]) => a.localeCompare(b)).map(([dir, rows]) => (
+            <SidebarSection key={dir ? `dir:${dir}` : 'root'} title={dir ? `${dir}/` : undefined}>
+              {rows}
             </SidebarSection>
           ))
         )}
@@ -224,7 +226,7 @@ function FilePreview({ project, entry, onPlace, onDownload, onClose }: { project
       <div className="fp-foot">
         <span>{fmtSize(entry.size)}</span>
         <span style={{ flex: 1 }} />
-        {kind === 'image' && (
+        {kind === 'image' && canPlace(entry.path) && (
           <button className="btn sm" onClick={onPlace}>
             {t('files.menu.putOnCanvas')}
           </button>

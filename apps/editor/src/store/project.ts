@@ -44,7 +44,7 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   const current = generation;
   // an address from an older version names the project as it was named then: the server answers to
   // it, and the address is brought up to date once the project is open
-  if (!host) void api.resolve(name).then((r) => {
+  if (!host && supports('projects')) void api.resolve(name).then((r) => {
     if (generation !== current || r.name === name || editorQuery().get('p') !== name) return;
     const q = editorQuery();
     q.set('p', r.name);
@@ -54,7 +54,7 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   ctx.set({ project: name, loaded: false, files: {}, drafts: {}, previewEdits: {}, journal: [], selection: null, selected: [], lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...ctx.agentReset(), remarks: ctx.remarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null, send: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([
     api.files(name),
-    supports('history') ? api.journal(name) : [],
+    supports('journal') ? api.journal(name) : [],
     builtinEnabled('agent') ? api.conversation(name).catch(() => null) : null,
     builtinEnabled('agent') ? api.transcript(name).catch(() => [] as Turn[]) : [],
   ]);

@@ -104,6 +104,17 @@ export type ServerEvent =
 
 /** Optional HTTP operations, independent of iframe messaging. Reading files is required. */
 export interface BackendCapabilities {
+  projects?: boolean;
+  createProject?: boolean;
+  renameProject?: boolean;
+  trashProject?: boolean;
+  trash?: boolean;
+  restoreTrashed?: boolean;
+  entries?: boolean;
+  assetList?: boolean;
+  upload?: boolean;
+  keepUpload?: boolean;
+  journal?: boolean;
   write?: boolean;
   assets?: boolean;
   events?: boolean;
@@ -115,6 +126,8 @@ export interface BackendCapabilities {
 
 /** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */
 export function backendSupports(capabilities: BackendCapabilities | undefined, key: keyof BackendCapabilities): boolean {
+  // Before journal had its own flag, history included it. An explicit false still wins.
+  if (key === 'journal' && capabilities?.journal === undefined && capabilities?.history === true) return true;
   return capabilities === undefined || capabilities?.[key] === true;
 }
 

@@ -1,10 +1,10 @@
+import { setSpaCapabilities } from './sdk/runtime';
 import type { SurfaceDefinition } from '@dc/core';
 import { useEffect, useState } from 'react';
 import type { Health } from './api';
 import { api } from './api';
 import { serverDefault } from './theme';
-import { serverLanguage, t } from './i18n';
-import { toast } from './toasts';
+import { serverLanguage } from './i18n';
 
 /**
  * The health probe every surface makes: theme and language defaults, and the health a ready reports.
@@ -25,15 +25,16 @@ export function useServerHealth({ theme, language }: SurfaceDefinition): HealthP
   useEffect(() => {
     api.health().then(
       (health) => {
+        setSpaCapabilities(health.backendCapabilities);
         serverDefault(theme ?? health.theme);
         serverLanguage(language ?? health.lang);
         setResult({ settled: true, health });
       },
       () => {
-        toast(t('errors.serverUnreachable'), 'error');
+        setSpaCapabilities({});
         setResult({ settled: true, health: null });
       },
     );
   }, [theme, language]);
-  return { ...result, setHealth: (health) => setResult((r) => ({ ...r, health })) };
+  return { ...result, setHealth: (health) => { setSpaCapabilities(health.backendCapabilities); setResult((r) => ({ ...r, health })); } };
 }

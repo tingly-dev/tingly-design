@@ -26,6 +26,17 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | --- | --- |
 | `write` | Versioned file changes. The minimal test covers PUT, not every operation such as deleting pages. |
 | `assets` | Browser-readable project resources at `P/raw/…`, **not** upload, deletion, listing or Files pane support. |
+| `projects` | List project cards and resolve a project key. No filesystem browsing. |
+| `createProject` | With `write`, create a managed blank project, optional size. No path, look, template or Git initialization. |
+| `renameProject` | With `write`, patch only `title`, never the folder name or group. |
+| `trashProject` | With `write`, move a project to trash. No permanent deletion. |
+| `trash` | List trashed projects. |
+| `restoreTrashed` | With `write`, restore by id; use the returned name after a collision. |
+| `entries` | Directory inventory and `entryBytes`; native `entryUrl` still needs browser access. |
+| `assetList` | Asset inventory, not attachments under `uploads/`. Use `entries` for those. |
+| `upload` | With `write`, POST file bytes to assets. No deletion. |
+| `keepUpload` | With `write`, PUT bytes to a specified upload path. Independent of `upload`. |
+| `journal` | Read the change log. If omitted, inherits the old `history:true` grant for compatibility. Explicit false wins. |
 | `events` | `GET P/events`, `text/event-stream`. Close on switch/unmount. Without it refresh explicitly; save and conflict handling still work. |
 | `agent` | Agent requests, conversation, transcript and associated controls. No agent is needed to save by hand. |
 | `git` | Repository status, commits and stages. |
@@ -49,21 +60,29 @@ For **every** row, read = `health` + `files` including the index and referenced 
 
 Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, including URL builders. See [createApi](../../packages/api-client/src/api.ts) for verbs, parameters and bodies; [OpenAPI](backend-openapi.yaml) covers only the portable probe, **not** all rows. Node implements the server operations below (route presence, not unconditional availability). Go column = [registered routes](../../go/routes.go), not what the SDK necessarily calls. “No” means no such service. Go tracks `canvas.json` and allowed board paths; its raw allowlist is images/fonts under `uploads/`, `assets/` or `fonts/`.
 
-**Gate** describes the mounted [editor client proxy](../../apps/editor/src/api.ts) with an explicit capability object at `45069104`, not a permission check in the standalone HTTP client. `base` is mandatory, `+` requires both, `url` constructs a string without checking access, `extra` has no opt-in and the proxy rejects it **even with all flags true**. These labels are not new wire fields. The last column gives consequences, not a promise that every unsupported control is hidden.
+**Gate** describes the mounted [editor client proxy](../../apps/editor/src/api.ts) and the SPA with an explicit capability object, not a permission check in the standalone HTTP client. `base` is mandatory, `+` requires both, `url` constructs a string without checking access, `extra` has no opt-in and the proxy rejects it **even with all flags true**. These labels are not new wire fields. The last column gives consequences, not a promise that every unsupported control is hidden.
 
 | Group | Client members | Gate | Go | If unavailable / limits |
 | --- | --- | --- | --- | --- |
 | Open | `health` `files` | base | Yes | Stop on failure, including auth errors. |
-| Discovery | `projects` `resolve` | extra | Canvas list and key lookup | Supply canonical key; no Portal needed. |
-| Project lifecycle | `createProject` `patchProject` `importArchive` `trashProject` `trash` `restoreTrashed` `purgeTrashed` | extra | No | Manage projects outside the editor. |
+| Discovery | `projects` `resolve` | `projects` | Canvas list and key lookup | Supply canonical key; no Portal needed. |
+| Create | `createProject` | `createProject+write` | No | Managed blanks only. |
+| Rename | `patchProject` | `renameProject+write` | No | Title only. |
+| Recycle | `trashProject` | `trashProject+write` | No | No permanent deletion. |
+| Trash list | `trash` | `trash` | No | No Recently deleted view. |
+| Restore | `restoreTrashed` | `restoreTrashed+write` | No | No Undo or restore. |
+| Other lifecycle | `importArchive` `purgeTrashed` | extra | No | No package import or purge. |
 | Folders | `folder` `browse` `link` `unlink` `openFolder` `folders` `closeFolder` | extra | No | No built-in host filesystem management. |
 | Files | `put` `remove` | `write` | Yes, cannot delete index | No persistence. A successful PUT probe does not test DELETE. |
 | Resource addresses | `rawBase` `rawUrl` `frameBase` | url | Public or Bearer | `assets` describes browser reachability, not URL construction. Loads may still be attempted and fail. |
-| Inventory and bytes | `assets` `upload` `keepUpload` `removeAsset` | extra | No | No listing, new attachments or binary changes; neither `write` nor `assets` grants these. |
-| File tools | `entries` `entryBytes` | extra | No | No project folder inventory or byte copy through entry. |
+| Asset inventory | `assets` | `assetList` | No | No inventory. |
+| Asset upload | `upload` | `upload+write` | No | No new attachments. |
+| Keep original | `keepUpload` | `keepUpload+write` | No | No named originals. |
+| Asset deletion | `removeAsset` | extra | No | Never inferred from upload. |
+| File tools | `entries` `entryBytes` | `entries` | No | No project folder inventory or byte copy through entry. |
 | File address | `entryUrl` | url | No | Preview needs the separate entry route. |
 | Events | `events` | `events` | Yes | No live updates; reopen for changes. CAS still applies. |
-| Change log | `journal` | `history` | Memory only | Skipped when history is off; **required at open** when on. |
+| Change log | `journal` | `journal` | Memory only | Required at open if enabled; see history fallback above. |
 | Versions and tabs | `versions` `versionDetail` `history` `historyItem` `historyDeleted` | `history` | No | No earlier snapshots or tab history. |
 | History changes | `createVersion` `restoreVersion` `keepVersion` `markTabDeleted` `forgetDeletedTab` | `history+write` | No | No save/restore or deleted-tab tracking. |
 | Git reads | `git` `stages` | `git` | No | No built-in repository status or stages. |
@@ -83,7 +102,7 @@ Node also has routes outside this browser interface, e.g. connector discovery (`
 
 ### Compatibility and host control
 
-- **Legacy Node** omits the object. The SDK proxy then permits extras, and the [project loader](../../apps/editor/src/store/project.ts) awaits journal alongside files (`[]` suffices), attempts agent reads if enabled and opens SSE. The standalone SPA has no SDK host and assumes the traditional services; a minimal replacement targeting that path also needs journal. A successful explicit `{}` instead lets the mounted SDK open a snapshot without journal, conversation, transcript or SSE. Go returns `history:false` despite serving journal. Do not advertise history just to expose that array.
+- **Legacy Node** omits the object. The SDK proxy then permits extras, and the [project loader](../../apps/editor/src/store/project.ts) awaits journal alongside files (`[]` suffices), attempts agent reads if enabled and opens SSE. The SPA waits for successful health before opening the Portal or editor. Both surfaces use the same allowlist. A successful explicit `{}` instead lets the mounted SDK open a snapshot without journal, conversation, transcript or SSE. Go returns `history:false` despite serving journal. Do not advertise history just to expose that array.
 - **Host actions** choose a destination, not server rights. [Action routing](../../apps/editor/src/sdk/actions.ts) can invoke host chat/Git without that backend service, subject to host feature switches. A failed callback is not replayed as a built-in action. A callback alone does not disable background reads. A read-only hint is not authorization.
 - **Browser export** such as drawing a local PNG needs drawable content, not a server export job. Hiding an entry does not revoke access; showing one cannot authorize an archive or render.
 
@@ -95,7 +114,7 @@ Match the editor build, not the backend protocol. The right column describes spe
 | --- | --- | --- |
 | Host actions | Host callbacks and built-in surfaces can coexist. | `0ae9487c`: `features.builtinAgent:false` skips built-in chat restoration and conversation/transcript reads; `builtinGit:false` disables built-in Git. Host callbacks remain eligible unless `features.agent` or `features.git` respectively is false. |
 | Export | Shared menu and palette follow backend `export`, even for local items. | `0ae9487c`: `features.export:true` can expose local formats without server export; false hides export controls. If omitted, the shared default stays unchanged and standalone local actions remain visible. Server calls still require backend support. |
-| Design system | A rejected inventory request can surface an error. | `698b3d6d`: with explicit capabilities, skip the inventory request and explain that listing and upload are unavailable. This does not block images served through an authorized same-origin proxy, even with `assets:false`. |
+| Design system | A rejected inventory request can surface an error. | `698b3d6d`: without `assetList` on explicit backends, skip the inventory request and explain that listing and upload are unavailable. This does not block images served through an authorized same-origin proxy, even with `assets:false`. |
 | Dashboard | File reads use raw URLs; the proxy rejects unsupported queries and reports. | `698b3d6d`: with explicit capabilities, require `assets:true` before fetching file datasets, report unavailable connectors without querying and skip run reports. Legacy Node retains these calls. A readable proxy image alone does not enable dataset reads. |
 
 ## Browser and authorization boundary
@@ -155,3 +174,7 @@ For Go, build with `go build -C go -o "$work/backend" ./cmd/td-server` and run `
 - `python3 -I script/backend-contract-test.py` additionally needs Node and workspace dependencies: it compares methods, paths and query names to real `createApi` calls, checks schema syntax and local references, and rejects incomplete 409 responses. It also checks the tables above against the core kind/index registry, capability interface, actual `backendSupports` behavior and both typed and runtime client inventories. Keep one member per group assignment, separated by spaces. This catches omissions, duplicates and unknown gate names; group semantics, Go support and UI behavior are source reviews, not inferred or certified by this check. It is not a full OpenAPI linter.
 - `pnpm --filter @dc/server test test/contract.test.ts`: 36 Node reference tests, including broader project operations, file deletion, auth, assets/entry, SSE, journal, delegation, versions, git, conversions and AI settings. The suite owns its Node server and fixtures; it is **not** the portable test. Wire sources: `packages/core/src/{apiContract,apiTypes}.ts`, `packages/api-client/src/index.ts`, `apps/server/src/app.ts`, `routes/{assets,history,dashboards}.ts` and `store/paths.ts`.
 - The black box checks a fresh HTTP read, not restart durability, browser rendering or mounted editor lifecycle. It does not exercise sandbox delivery, concurrent races, event replay, Goja evaluation, tenant isolation, full CORS, Portal CRUD, uploads, optional services or six-kind UI parity. A passing minimal profile does not certify these.
+
+### Browser integration check
+
+Build `pnpm --filter @dc/sandbox build` and run `python3 -I apps/editor/test/backend.py node` from the repository root with Playwright Chromium installed. The test starts its own Vite and API processes on loopback, edits disposable copies of all six kinds and checks persisted titles on disk. `go` instead of `node` selects the full six-kind profile (including managed creation, resources, events and persistent journal); use `BACKEND_GO_DIR` for a candidate module. The original Canvas-only handler cannot pass that profile. The test mounts a separate React host using `createDesignClient`, and supplies browser access to private raw images through an authenticated gateway after restart. A successful dashboard file read says nothing about connector query support.

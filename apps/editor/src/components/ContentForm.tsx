@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { editFields, retypeKind, type EditField } from '@dc/core';
-import { api } from '../api';
+import { api, canCallApi } from '../api';
 import { closeExpand, commitField, firstField } from '../expand';
 import { display, parsed, toast, useStore } from '../store';
 import { Close } from './icons';
@@ -168,7 +168,7 @@ function PictureRow({ file, field, focus, onPut }: { file: string; field: EditFi
         <div className={`cpic-src ${readonly ? 'ro' : ''}`}>
           <Field value={field.value} numeric={false} label={t('expand.field.src')} onCommit={(v) => !readonly && onPut(v.trim())} />
         </div>
-        {!readonly && (
+        {!readonly && (canCallApi('entries') || canCallApi('upload')) && (
           <button className="btn sm outline" aria-expanded={open} onClick={() => setOpen(!open)}>
             {t('expand.picture.replace')}
           </button>
@@ -196,7 +196,7 @@ function PicturePicker({ current, onPick }: { current: string; onPick: (path: st
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!project) return;
+    if (!project || !canCallApi('entries')) return;
     let live = true;
     api
       .entries(project)
@@ -220,10 +220,12 @@ function PicturePicker({ current, onPick }: { current: string; onPick: (path: st
   };
   return (
     <div className="cpicker" role="listbox" aria-label={t('expand.picture.replace')}>
+      {canCallApi('upload') && <>
       <button className="tile up" disabled={busy} onClick={() => input.current?.click()}>
         {busy ? t('expand.picture.uploading') : t('expand.picture.upload')}
       </button>
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => e.currentTarget.files?.[0] && void upload(e.currentTarget.files[0])} />
+      </>}
       {(pics ?? []).map((p) => (
         <button key={p.path} className="tile" role="option" aria-selected={p.path === current} title={p.path} aria-label={t('expand.picture.pick', { name: p.path })} onClick={() => onPick(p.path)}>
           <img src={api.entryUrl(project!, p.path)} alt="" loading="lazy" draggable={false} />

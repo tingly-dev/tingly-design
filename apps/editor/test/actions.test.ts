@@ -103,3 +103,15 @@ test('builtins can be omitted without revoking backend access or host actions', 
   assert.equal(showExports(), false);
   assert.equal(actionSource('git'), null);
 });
+
+test('discovery and file inventory are independent opt-ins', (t) => {
+  const { session, detach } = mount({ navigate: () => {}, capabilities: { write: true, assets: true } });
+  t.after(detach);
+  assert.ok(!canListProjects() && !canReadEntries());
+  session.capabilities = { entries: true };
+  assert.ok(canReadEntries() && !canListProjects());
+  session.capabilities = { projects: true };
+  assert.ok(canListProjects() && !canReadEntries());
+  delete session.navigate;
+  assert.ok(!canListProjects());
+});

@@ -1,7 +1,7 @@
 import { actionSource, canListProjects } from '../sdk/actions';
 import { runCommand } from '../palette';
 import { BarButton } from './BarButton';
-import { host, supports, editorQuery } from '../sdk/runtime';
+import { host, legacyBackend, supports, editorQuery } from '../sdk/runtime';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProjectCard } from '@dc/core';
@@ -66,12 +66,13 @@ export function ProjectMenu() {
       () => setList([]),
     );
   };
-  if (host) {
+  if (host || !legacyBackend()) {
     const home = actionSource('home');
     const change = actionSource('switchProject');
     const folder = actionSource('openFolder');
     const versions = supports('history');
-    const menu = change || folder || versions;
+    const create = !host && supports('write') && supports('createProject');
+    const menu = change || folder || versions || create;
     const label = t(change ? 'launcher.projectMenu.switch' : folder ? 'launcher.folder.menu' : 'versions.menu');
     const select = (command: string) => () => {
       setPos(null);
@@ -89,9 +90,11 @@ export function ProjectMenu() {
             {canListProjects() && others.map(p => (
               <MenuItem key={p.name} label={p.title || p.name} onSelect={select(`project:${p.name}`)} />
             ))}
+            {create && <MenuItem label={t('launcher.new.title')} icon={<Plus />} onSelect={() => { setPos(null); setCreating('new'); }} />}
             {versions && <MenuItem label={t('versions.menu')} icon={<VersionsIcon />} onSelect={() => { setPos(null); useStore.setState({ versionsOpen: true }); }} />}
           </Menu>
         )}
+        {creating === 'new' && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map(p => p.name))} linksOn={false} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setCreating(false)} />}
       </span>
     );
   }

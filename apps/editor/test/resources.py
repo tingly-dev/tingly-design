@@ -110,4 +110,47 @@ with sync_playwright() as pw:
         assert not errors, errors
         print('PASS', caps, 'hide exports:', hide)
         page.close()
+
+    # A partially upgraded server must not take down neighboring cards. No
+    # optional management requests even when writes and raw reads are enabled.
+    page = browser.new_page()
+    calls, errors = [], []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    caps = {'projects': True, 'write': True, 'assets': True}
+    def portal(route):
+        path = route.request.url.split('/api/')[-1]
+        calls.append(path)
+        if path == 'health':
+            return route.fulfill(json={'ok': True, 'backendCapabilities': caps})
+        if path == 'projects':
+            return route.fulfill(json=[
+                dict(name='empty', title='Empty', kind='design-system', count=0, preview={'kind':'design-system', 'glance':{}}),
+                dict(name='missing', title='Missing', kind='design-system', count=0, preview={'kind':'design-system'}),
+                dict(name='canvas', title='Canvas', kind='design', count=0, preview={'kind':'design','boards':[]}),
+            ])
+        return route.abort()
+    page.route('**/api/**', portal)
+    page.goto(sys.argv[1])
+    expect(page.locator('.specimen')).to_have_count(2)
+    expect(page.locator('[data-new-menu], [data-more]')).to_have_count(0)
+    page.locator('[data-tab=design]').click()
+    expect(page.locator('[data-project=canvas]')).to_be_visible()
+    assert calls == ['health', 'projects'] and not errors, (calls, errors)
+    for grant, allowed in [({'upload':True}, []), ({'write':True, 'upload':True}, ['upload']),
+                           ({'write':True, 'keepUpload':True}, ['keepUpload']),
+                           ({'write':True, 'renameProject':True}, ['patchProject']),
+                           ({'write':True, 'restoreTrashed':True}, ['restoreTrashed']),
+                           ({'entries':True}, ['entries','entryBytes']), ({'assetList':True}, ['assets']),
+                           ({'journal':True}, ['journal']), ({'write':True, 'assets':True}, [])]:
+        caps = grant
+        page.goto(sys.argv[1])
+        page.locator('.launcher').wait_for()
+        actual = page.evaluate("""async () => {
+          const {canCallApi} = await import('/src/api.ts');
+          return ['entries','entryBytes','assets','upload','keepUpload','removeAsset','query','git','journal',
+                  'createProject','patchProject','trashProject','restoreTrashed','purgeTrashed'].filter(canCallApi);
+        }""")
+        assert actual == allowed, (grant, actual)
+    assert not errors, errors
     browser.close()
+    print('PASS partial Portal and operation gates')

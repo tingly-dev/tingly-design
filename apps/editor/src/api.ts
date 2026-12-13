@@ -1,4 +1,4 @@
-import { host, supports } from './sdk/runtime';
+import { legacyBackend, supports } from './sdk/runtime';
 import { createApi } from '@dc/api-client';
 import type { ApiAuth, ApiClient, Transport } from '@dc/core';
 import { authHeaders, withTokenQuery } from '@dc/core';
@@ -81,16 +81,24 @@ export type {
 export const apiAuth: ApiAuth = {};
 
 /** The client this window uses: the contract client over the browser's transport, reading the token above. */
-export let api: ApiClient = createApi(browserTransport({ tokenSource: () => apiAuth.token }), SERVER);
+export let api: ApiClient = gated(createApi(browserTransport({ tokenSource: () => apiAuth.token }), SERVER));
 
 /** An explicit backend capability set is an allowlist, including for commands invoked by key. */
 export function canCallApi(method: keyof ApiClient): boolean {
-  if (!host) return true;
+  if (legacyBackend()) return true;
   switch (method) {
     case 'health': case 'files': case 'rawBase': case 'rawUrl': case 'frameBase': case 'entryUrl': case 'renderedUrl': return true;
     case 'put': case 'remove': return supports('write');
     case 'events': return supports('events');
-    case 'journal': case 'history': case 'versions': case 'versionDetail': case 'historyItem': case 'historyDeleted': return supports('history');
+    case 'projects': case 'resolve': return supports('projects');
+    case 'journal': return supports('journal');
+    case 'createProject': case 'trashProject': case 'restoreTrashed': case 'upload': case 'keepUpload':
+      return supports(method) && supports('write');
+    case 'patchProject': return supports('renameProject') && supports('write');
+    case 'trash': return supports('trash');
+    case 'entries': case 'entryBytes': return supports('entries');
+    case 'assets': return supports('assetList');
+    case 'history': case 'versions': case 'versionDetail': case 'historyItem': case 'historyDeleted': return supports('history');
     case 'git': case 'stages': return supports('git');
     case 'commit': case 'restoreStage': return supports('git') && supports('write');
     case 'keepVersion': case 'markTabDeleted': case 'forgetDeletedTab': case 'createVersion': case 'restoreVersion': return supports('history') && supports('write');
@@ -98,7 +106,7 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': case 'archive': case 'claudeDesign': return supports('export');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
     case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
-    default: return host.capabilities === undefined;
+    default: return false;
   }
 }
 
@@ -106,12 +114,25 @@ export function bindClient(client: ApiClient & { readonly clientId?: string }): 
   const previous = api;
   const id = CLIENT_ID;
   CLIENT_ID = client.clientId ?? id;
-  api = new Proxy(client, {
+  api = gated(client);
+  return () => { api = previous; CLIENT_ID = id; };
+}
+
+function gated(client: ApiClient): ApiClient {
+  return new Proxy(client, {
     get(target, key) {
       if (key === 'logExport' && !supports('export')) return () => {};
       if (typeof key === 'string' && !canCallApi(key as keyof ApiClient)) return () => Promise.reject(new Error(t('app.preview.readOnly')));
+      if (!legacyBackend() && key === 'patchProject') return (name: string, patch: { title?: string }) =>
+        typeof patch.title === 'string' && Object.keys(patch).length === 1
+          ? target.patchProject(name, patch) : Promise.reject(new Error(t('app.preview.readOnly')));
+      if (!legacyBackend() && key === 'createProject') return (...args: Parameters<ApiClient['createProject']>) => {
+        const [where, , , , options] = args;
+        if (typeof where !== 'string' || options?.git || options?.look || options?.template)
+          return Promise.reject(new Error(t('app.preview.readOnly')));
+        return target.createProject(...args);
+      };
       return Reflect.get(target, key);
     },
   });
-  return () => { api = previous; CLIENT_ID = id; };
 }

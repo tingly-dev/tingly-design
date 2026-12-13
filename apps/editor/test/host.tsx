@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createApi } from '@dc/api-client';
+import { createApi, createDesignClient } from '@dc/api-client';
 import { DesignProvider, DesignEditor, type DesignProviderProps } from '../src/sdk';
 import '../src/styles.css';
 
@@ -30,6 +30,10 @@ const client = createApi({
 }, location.origin + '/service');
 Object.assign(window, {
   streams,
+  mountBackend(project: string, token?: string) {
+    const client = createDesignClient({ baseUrl: location.origin, token });
+    root.render(<DesignProvider client={client}><DesignEditor project={project} /></DesignProvider>);
+  },
   startTracking: () => listeners.clear(),
   leaks: () => [...listeners].filter(([name, fns]) => fns.size && /:(keydown|keyup|paste|message|pointerdown|pointerup|pointermove|fullscreenchange)$/.test(name)).map(([name]) => name),
   mount(project: string | null, options: Partial<DesignProviderProps> = {}) {

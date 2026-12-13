@@ -31,6 +31,13 @@ function Surface() {
   const { definition, project } = route;
   const health = useServerHealth(definition);
   const Frame = route.Frame;
+  if (!health.settled) return <Toasts />;
+  if (!health.health) return (
+    <div className="project-loading" role="alert">
+      <p>{t('errors.serverUnreachable')}</p>
+      <button className="btn outline" onClick={() => location.reload()}>{t('common.retry')}</button>
+    </div>
+  );
   const content = {
     portal: <Portal healthState={health} />,
     console: <ConsoleRoute project={project!} healthState={health} />,
@@ -50,7 +57,8 @@ function Portal({ healthState }: { healthState: HealthProbe }) {
   // The editor keeps the kind-specific pieces (previews, New, material import) and passes them in.
   const deps: PortalDeps = {
     api,
-    linksOn: health?.links !== false,
+    capabilities: health?.backendCapabilities,
+    linksOn: health?.backendCapabilities === undefined && health?.links !== false,
     projectsPath: health?.projectsPath ?? '',
     projectsInRepo: !!health?.projectsInRepo,
     onOpenAiSettings: () => setAiSettingsOpen(true),
