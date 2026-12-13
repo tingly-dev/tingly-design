@@ -30,7 +30,9 @@ type update struct {
 func (s *session) write(w http.ResponseWriter, r *http.Request, dir *os.Root) {
 	name := r.URL.Query().Get("path")
 	del := r.Method == "DELETE"
-	if !tracked(name) || del && name == "canvas.json" {
+	kind := projectKind(dir)
+	index := name == indexByKind[kind]
+	if !tracked(kind, name) || del && index {
 		fail(w, 400, "notProjectFile")
 		return
 	}
@@ -44,7 +46,7 @@ func (s *session) write(w http.ResponseWriter, r *http.Request, dir *os.Root) {
 			fail(w, 400, "contentMissing")
 			return
 		}
-		if len(*u.Content) > maxText || name == "canvas.json" && len(*u.Content) > maxIndex {
+		if len(*u.Content) > maxText || index && len(*u.Content) > maxIndex {
 			fail(w, 413, "tooLarge")
 			return
 		}
@@ -85,7 +87,7 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 		err = dir.Remove(name)
 		event["type"] = "delete"
 		result["ok"] = true
-		u.Summary = "artboard file deleted"
+		u.Summary = name
 	} else {
 		text := *u.Content
 		if cur != nil && cur.Content == text {
@@ -139,7 +141,7 @@ func (s *session) publish(event object) {
 	}
 }
 
-func (s *session) stream(w http.ResponseWriter, r *http.Request, done <-chan struct{}) {
+func (s *session) subscribe() chan []byte {
 	ch := make(chan []byte, 8)
 	s.mu.Lock()
 	if s.listeners == nil {
@@ -147,6 +149,10 @@ func (s *session) stream(w http.ResponseWriter, r *http.Request, done <-chan str
 	}
 	s.listeners[ch] = true
 	s.mu.Unlock()
+	return ch
+}
+
+func (s *session) stream(w http.ResponseWriter, r *http.Request, done <-chan struct{}, ch chan []byte) {
 	defer func() { s.mu.Lock(); delete(s.listeners, ch); s.mu.Unlock() }()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")

@@ -73,6 +73,8 @@ func (s *Handler) handler() http.Handler {
 }
 
 func (s *Handler) list(w http.ResponseWriter, r *http.Request) {
+	s.lifecycle.RLock()
+	defer s.lifecycle.RUnlock()
 	entries, err := fs.ReadDir(s.root.FS(), ".")
 	if err != nil {
 		fail(w, 500, "readFailed")
@@ -84,35 +86,48 @@ func (s *Handler) list(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		b, err := read(dir, "canvas.json", maxIndex)
+		data, err := s.projectCard(dir, e.Name())
 		dir.Close()
 		if err != nil {
-			fail(w, 422, "invalidCanvas")
-			return
+			continue
 		}
-		data, err := s.card(string(b))
-		if err != nil {
-			fail(w, 422, "invalidCanvas")
-			return
-		}
-		data["kind"] = "design"
-		data["name"] = e.Name()
-		data["updatedAt"] = nil
 		cards = append(cards, data)
 	}
 	reply(w, 200, cards)
 }
 
+// openProject pins the name until releaseProject. Never reacquire lifecycle
+// from within a project operation (including while holding session.mu).
+func (s *Handler) openProject(name string) (*os.Root, *session, error) {
+	s.lifecycle.RLock()
+	dir, err := project(s.root, name)
+	if err != nil {
+		s.lifecycle.RUnlock()
+		return nil, nil, err
+	}
+	value, _ := s.sessions.LoadOrStore(name, new(session))
+	return dir, value.(*session), nil
+}
+
+func (s *Handler) releaseProject(dir *os.Root) {
+	dir.Close()
+	s.lifecycle.RUnlock()
+}
+
 func (s *Handler) serveProject(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("p")
-	dir, err := project(s.root, name)
+	dir, state, err := s.openProject(name)
 	if err != nil {
 		fail(w, 404, "notFound")
 		return
 	}
-	defer dir.Close()
-	value, _ := s.sessions.LoadOrStore(name, new(session))
-	state := value.(*session)
+	if r.Pattern == eventRoute {
+		ch := state.subscribe()
+		s.releaseProject(dir)
+		state.stream(w, r, s.done, ch)
+		return
+	}
+	defer s.releaseProject(dir)
 	switch r.Pattern {
 	case "GET /api/resolve/{p}":
 		reply(w, 200, object{"name": name})
@@ -130,8 +145,6 @@ func (s *Handler) serveProject(w http.ResponseWriter, r *http.Request) {
 		entries := append([]object{}, state.journal...)
 		state.mu.Unlock()
 		reply(w, 200, entries)
-	case eventRoute:
-		state.stream(w, r, s.done)
 	case "GET /api/projects/{p}/raw/{rel...}":
 		raw(w, r, dir)
 	default:

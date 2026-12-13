@@ -1,4 +1,4 @@
-// Package design serves existing Canvas projects over HTTP without a Node server.
+// Package design serves existing design projects over HTTP without a Node server.
 package design
 
 import (
@@ -21,7 +21,8 @@ type Options struct {
 type Handler struct {
 	root        *os.Root
 	token, base string
-	sessions    sync.Map // project name -> *session
+	lifecycle   sync.RWMutex // acquire before session.mu; never held across an SSE stream
+	sessions    sync.Map     // project name -> *session
 	slots       chan struct{}
 	routes      http.Handler
 	done        chan struct{}
@@ -57,3 +58,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // Close signals event streams to stop and closes the project root. It is
 // idempotent; the host remains responsible for draining its HTTP server.
 func (h *Handler) Close() error { return h.closeRoot() }
+
+// dropSession detaches the old project before its name can be reused.
+// The caller holds lifecycle for writing.
+func (h *Handler) dropSession(name string) {
+	if value, ok := h.sessions.LoadAndDelete(name); ok {
+		state := value.(*session)
+		state.mu.Lock()
+		defer state.mu.Unlock()
+		for ch := range state.listeners {
+			delete(state.listeners, ch)
+			close(ch)
+		}
+	}
+}
