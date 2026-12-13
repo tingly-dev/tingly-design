@@ -20,9 +20,22 @@ const useAsk = create<{ ask: Ask | null }>(() => ({ ask: null }));
  * (`undoRemove.ts`), so this is rare. Resolves true when confirmed; the window's `confirm()` is
  * not used, so the question has the editor's look, its keyboard and the language.
  */
-export function askConfirm(label: string, action?: string, body?: string): Promise<boolean> {
+export function askConfirm(label: string, action?: string, body?: string, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
   useAsk.getState().ask?.resolve(false);
-  return new Promise((resolve) => useAsk.setState({ ask: { label, action, body, resolve } }));
+  return new Promise((resolve) => {
+    const cancel = () => done(false);
+    const done = (ok: boolean) => {
+      // A replaced question must never dismiss its successor.
+      if (useAsk.getState().ask !== ask) return;
+      signal?.removeEventListener('abort', cancel);
+      useAsk.setState({ ask: null });
+      resolve(ok);
+    };
+    const ask = { label, action, body, resolve: done };
+    signal?.addEventListener('abort', cancel);
+    useAsk.setState({ ask });
+  });
 }
 
 /** The one place a question from `askConfirm` is drawn; mounted once, next to the toasts. */
@@ -30,10 +43,7 @@ export function ConfirmHost() {
   const { t } = useTranslation();
   const ask = useAsk((s) => s.ask);
   if (!ask) return null;
-  const done = (ok: boolean) => {
-    useAsk.setState({ ask: null });
-    ask.resolve(ok);
-  };
+  const done = ask.resolve;
   return (
     <Dialog
       label={ask.label}
