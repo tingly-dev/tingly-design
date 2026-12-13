@@ -1,5 +1,5 @@
 # 套件架构：宿主、编辑器与可替换后端
-状态：**部分实施**。官方 SPA、产品面、预览、契约客户端和 Node 服务已实施；[SDK 总体契约与联合验收](./design-sdk.md)是目标，不是已发布接口。
+状态：**已实施**。官方 SPA 与 React 宿主共用项目编辑器；Node 为完整参考实现，Go + Goja 支持已有 Canvas 子集。见 [SDK 总体契约与联合验收](./design-sdk.md)。
 
 宿主应能只取一个项目的编辑器，自己做内容页、导航、身份和存储。判据是同一编辑器既供官方 SPA 使用，又能装进仓库外的 React 页面，接独立 Go + Goja 服务。只换启动页、包一层 iframe 或替换 `fetch` 都不能单独证明这一点。
 
@@ -11,13 +11,13 @@
 
 ### 1.2 门户与编辑器
 
-[App.tsx](../apps/editor/src/App.tsx) 选择产品面，门户入口不静态加载编辑器 store。`ConsoleRoute` 动态加载 [Console.tsx](../apps/editor/src/Console.tsx)，再按项目加载 kind。保留 `useLoadedComponent` 的异步挂载：缓存命中时同步挂载曾让文档在 view 就绪前读 DOM；画布定位也要等舞台挂载。
+[App.tsx](../apps/editor/src/App.tsx) 选择产品面，门户入口不静态加载编辑器 store。`ConsoleRoute` 动态加载 [SpaEditor](../apps/editor/src/sdk/react.tsx)，经 `DesignEditor` 复用 [Console](../apps/editor/src/Console.tsx)，再按项目加载 kind。保留 `useLoadedComponent` 的异步挂载：缓存命中时同步挂载曾让文档在 view 就绪前读 DOM；画布定位也要等舞台挂载。
 
-但能跳过门户不等于能作为组件使用。[store/project.ts](../apps/editor/src/store/project.ts) 的 `openProjectIn` 先清状态，再加载和接事件。`files` 与 `journal` 都必须成功，`conversation` / `transcript` 有失败回退，另有 `resolve` 和 `events`。切片仍组合为[单个 store](./store-slices.md)，不是实例工厂。直接把 Console 导出去不能保证切换时迟到的响应不覆盖新项目。
+[store/project.ts](../apps/editor/src/store/project.ts) 的 `openProjectIn` 以加载代次隔离迟到的响应和事件。组件宿主传入标准项目键，跳过 `resolve`，必读 `files`；`journal`、会话和事件分别受 `history`、`agent`、`events` 限制。官方 SPA 仍走原有解析和加载路径。切片仍组合为[单个 store](./store-slices.md)，[React 入口](./react-sdk.md)因此只允许一个活动编辑器。
 
 ### 1.3 地址和运行时
 
-[base.ts](../apps/editor/src/base.ts) 从构建模块地址推导前缀，用当前页面 origin 拼 `SERVER`。这对整页部署合理，但宿主页面、API、sandbox 不一定同址。除 API 请求外还有浏览器直接加载的 raw、entry、frame 和静态脚本，例如[幻灯片导出](../apps/editor/src/components/slides/exportDeck.tsx)直接取 sandbox runtime；只替换 transport 会遗漏它们。
+[base.ts](../apps/editor/src/base.ts) 从构建模块地址推导前缀，用当前页面 origin 拼 `SERVER`。这对整页部署合理，但宿主页面、API、sandbox 不一定同址。除 API 请求外还有浏览器直接加载的 raw、entry、frame 和静态脚本，例如[幻灯片导出](../apps/editor/src/components/slides/exportDeck.tsx)直接取 sandbox runtime；只替换 transport 会遗漏它们。 组件入口分别用 `bindClient` 和 `bindAssets` 绑定客户端与静态根，退出时恢复。
 
 ## 2. 当前边界
 
@@ -66,7 +66,7 @@
 
 - [apiTypes.ts](../packages/core/src/apiTypes.ts) 定义 `FileState`、`Health`、`ServerEvent` 等；[apiContract.ts](../packages/core/src/apiContract.ts) 定义 `ApiClient`、`Transport`、相对路径构造器 `API_ROUTES` / `projectRoute` 与响应处理。
 - [@dc/api-client](../packages/api-client/src/index.ts) 的 `createApi(transport, server)` 实现资源操作。`server` 是生成直接加载 URL 的服务根，不替代 `Transport.call` / `events` 自己的前缀处理。[api.ts](../apps/editor/src/api.ts) 组装单例、预览保护、语言与窗口头、可选凭据、fetch 和 EventSource。
-- [Hono 参考实现](../apps/server/src/app.ts) 的 health 有 `links`、`claudeCli`、`imageGen` 等事实；`protocol` 指宿主协议。`GET /api/resolve/:p` 单独返回 `{name}`。[HTTP 测试](../apps/server/test/contract.test.ts) 覆盖项目、文件、SSE、委托、版本、资源、转换和配置等，但夹具启动本地 app，不能直接当作任意服务的最小验收器。
+- [Hono 参考实现](../apps/server/src/app.ts) 的 health 有 `links`、`claudeCli`、`imageGen` 等事实；`protocol` 指宿主协议。`GET /api/resolve/:p` 单独返回 `{name}`。[HTTP 测试](../apps/server/test/contract.test.ts) 覆盖项目、文件、SSE、委托、版本、资源、转换和配置等，但夹具启动本地 app，不能直接当作任意服务的最小验收器。 跨实现子集见[HTTP 契约与探针](../docs/integration/backend-contract.md)。
 
 **四条不变量**（只对提供的操作要求对应行为）：
 
@@ -90,7 +90,7 @@
 
 ## 3. 下一阶段与非目标
 
-接口、依赖、Goja 执行边界、交接与回退以 [SDK 总体契约](./design-sdk.md) 为准。先用已有 Canvas 验证跨实现读写，再按实际使用扩面。官方门户不改客户端路由，不拆六套 UI，不改变项目文件格式、预览持久化策略或 protocol 2。是否给预览另存副本、是否需要多实例，均留到有明确场景时决定。
+接口、依赖、Goja 执行边界、交接与回退以 [SDK 总体契约](./design-sdk.md) 为准。现有 Canvas 已有[独立宿主页](../examples/sdk-host/README.md)，其余 kind 按实际使用扩面。官方门户不改客户端路由，不拆六套 UI，不改变项目文件格式、预览持久化策略或 protocol 2。是否给预览另存副本、是否需要多实例，均留到有明确场景时决定。
 
 ## 4. UX 原则自检
 
