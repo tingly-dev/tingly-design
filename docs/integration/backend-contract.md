@@ -42,7 +42,7 @@ For **every** row, read = `health` + `files` including the index and referenced 
 | `slides` | `deck.json` | Slide HTML, referenced layouts | Change slide; reorder in index | Media and installed fonts need raw. No PPTX append or cross-project conversion without their separate services. |
 | `motion` | `motion.json` | Scene HTML, timing and formats | Edit a scene or adjust format in index | Raw for audio, pictures and fonts. Exact server output needs export and a working renderer; playback is not that job. |
 | `docs` | `doc.json` | Markdown tabs, comments and installed look if used | Change tab Markdown or comments | Raw for pictures. Missing deleted-tab history falls back to an empty list; no recovery from that service. |
-| `design-system` | `design-system.json` | Tokens, README and component files | Change token source | Raw for previews; inventory uses a separate request that can surface an error. Generated derivatives require backend support beyond storing text. |
+| `design-system` | `design-system.json` | Tokens, README and component files | Change token source | Raw for previews; listing and uploading are separate services (see SDK versions below). Generated derivatives require backend support beyond storing text. |
 | `dashboard` | `dash.json` | `files/index.html` and dataset definitions | Update page or dataset text | File source needs browser fetch of raw `data/…`; connector source needs query even for viewing. Missing source means unavailable data, not a zero result. Replacing data also needs upload. |
 
 ## Operation inventory
@@ -84,8 +84,19 @@ Node also has routes outside this browser interface, e.g. connector discovery (`
 ### Compatibility and host control
 
 - **Legacy Node** omits the object. The SDK proxy then permits extras, and the [project loader](../../apps/editor/src/store/project.ts) awaits journal alongside files (`[]` suffices), attempts agent reads if enabled and opens SSE. The standalone SPA has no SDK host and assumes the traditional services; a minimal replacement targeting that path also needs journal. A successful explicit `{}` instead lets the mounted SDK open a snapshot without journal, conversation, transcript or SSE. Go returns `history:false` despite serving journal. Do not advertise history just to expose that array.
-- **Host actions** choose a destination, not server rights. At the baseline above, [action routing](../../apps/editor/src/sdk/actions.ts) can invoke host chat/Git even without that backend service, subject to host feature switches. Callback failure is not replayed as a built-in operation. A callback alone does not disable built-in background reads. Host UI switches (including any separate built-in or export visibility controls) are not HTTP capabilities. A read-only hint is not authorization.
-- **Browser export** such as drawing a local PNG needs drawable content, not a server export job. At this baseline `FileMenu` and export palette commands nevertheless use the backend export flag for visibility, including local items. This UI coupling is not a backend requirement. Hiding an entry does not revoke server access.
+- **Host actions** choose a destination, not server rights. [Action routing](../../apps/editor/src/sdk/actions.ts) can invoke host chat/Git without that backend service, subject to host feature switches. A failed callback is not replayed as a built-in action. A callback alone does not disable background reads. A read-only hint is not authorization.
+- **Browser export** such as drawing a local PNG needs drawable content, not a server export job. Hiding an entry does not revoke access; showing one cannot authorize an archive or render.
+
+### SDK versions and fallback behavior
+
+Match the editor build, not the backend protocol. The right column describes specific source revisions only, not a release or a requirement to implement more HTTP flags.
+
+| Surface | Baseline `45069104` | Builds containing the indicated change |
+| --- | --- | --- |
+| Host actions | Host callbacks and built-in surfaces can coexist. | `0ae9487c`: `features.builtinAgent:false` skips built-in chat restoration and conversation/transcript reads; `builtinGit:false` disables built-in Git. Host callbacks remain eligible unless `features.agent` or `features.git` respectively is false. |
+| Export | Shared menu and palette follow backend `export`, even for local items. | `0ae9487c`: `features.export:true` can expose local formats without server export; false hides export controls. If omitted, the shared default stays unchanged and standalone local actions remain visible. Server calls still require backend support. |
+| Design system | A rejected inventory request can surface an error. | `698b3d6d`: with explicit capabilities, skip the inventory request and explain that listing and upload are unavailable. This does not block images served through an authorized same-origin proxy, even with `assets:false`. |
+| Dashboard | File reads use raw URLs; the proxy rejects unsupported queries and reports. | `698b3d6d`: with explicit capabilities, require `assets:true` before fetching file datasets, report unavailable connectors without querying and skip run reports. Legacy Node retains these calls. A readable proxy image alone does not enable dataset reads. |
 
 ## Browser and authorization boundary
 
