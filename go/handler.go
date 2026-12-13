@@ -1,0 +1,59 @@
+// Package design serves existing Canvas projects over HTTP without a Node server.
+package design
+
+import (
+	"errors"
+	"net/http"
+	"os"
+	"path"
+	"strings"
+	"sync"
+)
+
+// Options configures one independent mount. No environment variables are read.
+type Options struct {
+	ProjectsDir string // Existing directory containing project folders.
+	BasePath    string // Full URL path prefix, empty or / for the root.
+	APIToken    string // Optional shared Bearer credential, including for raw assets.
+}
+
+// Handler owns its project root and sessions. Construct with NewHandler; do not copy.
+type Handler struct {
+	root        *os.Root
+	token, base string
+	sessions    sync.Map // project name -> *session
+	slots       chan struct{}
+	routes      http.Handler
+	done        chan struct{}
+	closeRoot   func() error
+}
+
+// NewHandler opens the projects directory. Mount without stripping BasePath.
+func NewHandler(opts Options) (*Handler, error) {
+	base := strings.TrimRight(opts.BasePath, "/")
+	if base != "" && (!strings.HasPrefix(base, "/") || path.Clean(base) != base || strings.ContainsAny(base, "?#")) {
+		return nil, errors.New("invalid base path")
+	}
+	root, err := os.OpenRoot(opts.ProjectsDir)
+	if err != nil {
+		return nil, err
+	}
+	h := &Handler{root: root, base: base, token: strings.TrimSpace(opts.APIToken), slots: make(chan struct{}, 2), done: make(chan struct{})}
+	h.routes = h.handler()
+	h.closeRoot = sync.OnceValue(func() error { close(h.done); return root.Close() })
+	return h, nil
+}
+
+// ServeHTTP accepts the original request path, including the mount prefix.
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	select {
+	case <-h.done:
+		fail(w, http.StatusServiceUnavailable, "closed")
+	default:
+		h.routes.ServeHTTP(w, r)
+	}
+}
+
+// Close signals event streams to stop and closes the project root. It is
+// idempotent; the host remains responsible for draining its HTTP server.
+func (h *Handler) Close() error { return h.closeRoot() }

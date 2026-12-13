@@ -1,4 +1,4 @@
-package main
+package design
 
 import (
 	_ "embed"
@@ -12,18 +12,17 @@ import (
 //go:embed card.js
 var cardSource string
 var cardProgram = goja.MustCompile("card.js", cardSource, true)
-var slots = make(chan struct{}, 2)
 
 const maxIndex = 512 << 10
 
 // Never compile input. Share immutable code only, not globals or host functions.
-func card(text string) (object, error) {
+func (s *Handler) card(text string) (object, error) {
 	if len(text) > maxIndex {
 		return nil, errors.New("index too large")
 	}
 	select {
-	case slots <- struct{}{}:
-		defer func() { <-slots }()
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
 	default:
 		return nil, errors.New("busy")
 	}

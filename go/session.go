@@ -1,4 +1,4 @@
-package main
+package design
 
 import (
 	"crypto/rand"
@@ -139,7 +139,7 @@ func (s *session) publish(event object) {
 	}
 }
 
-func (s *session) stream(w http.ResponseWriter, r *http.Request) {
+func (s *session) stream(w http.ResponseWriter, r *http.Request, done <-chan struct{}) {
 	ch := make(chan []byte, 8)
 	s.mu.Lock()
 	if s.listeners == nil {
@@ -158,6 +158,8 @@ func (s *session) stream(w http.ResponseWriter, r *http.Request) {
 	for rc.Flush() == nil {
 		rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
 		select {
+		case <-done:
+			return
 		case <-r.Context().Done():
 			return
 		case <-ticker.C:

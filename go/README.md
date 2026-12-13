@@ -4,16 +4,54 @@ An independent, single-process implementation of the Canvas slice of
 `packages/core/src/apiContract.ts` and `apiTypes.ts`. No Node, Hono, npm build,
 Box service or JS installation is needed. It does not serve the editor itself.
 
+## Import from another Go module
+
+The module root is package `design`, not a command. For a local checkout add
+these lines to the consumer's go.mod (adjust the relative path), import
+`"github.com/tingly-dev/tingly-design/go"` and run `go mod tidy`:
+
+```go
+require github.com/tingly-dev/tingly-design/go v0.0.0
+replace github.com/tingly-dev/tingly-design/go => ../tingly-design/go
+```
+
+```go
+h, err := design.NewHandler(design.Options{ProjectsDir: root, BasePath: "/design"})
+if err != nil { return err }
+defer h.Close() // in the server lifetime, not the route registration function
+mux := http.NewServeMux()
+mux.Handle("/design/", auth(h)) // your session middleware
+return http.ListenAndServe("127.0.0.1:4320", mux)
+```
+
+Pass the full path: the handler alone removes `/design`. For Gin use a group
+`g := router.Group("/design")`, `g.Use(authMiddleware)` and
+`g.Any("/*path", gin.WrapH(h))`. Protect **all** routes including events and raw;
+keep streaming flushes and request cancellation intact. `Options.APIToken` adds
+an independent Bearer check; omit it when host middleware handles access.
+The library reads no environment variables. Use separate project roots for
+independent writers. On shutdown stop accepting work, call `Close` to signal
+streams and release the root, and drain the host server. Close is idempotent.
+
+The [standalone consumer](../examples/go-host/) has its own go.mod. From the
+repository root run `go test -C examples/go-host -race ./...` separately and
+`go run -C examples/go-host . -projects "$DC_PROJECTS"` for the public loopback
+demo at `http://127.0.0.1:4320/design`.
+
 ## Run
 
-From `apps/server-go` with Go 1.26+ (dependencies pinned in go.mod/go.sum):
+Migration: replace `go run .` in `apps/server-go` with
+`go run -C go ./cmd/td-server` from the repository root. The old directory is
+removed. The environment and `-addr` are unchanged; use an absolute project path.
+
+From `go/` with Go 1.26+ (dependencies pinned in go.mod/go.sum):
 
 ```sh
 go test ./...  # uses the repository's existing Canvas sample
 go test -race ./... && go vet ./...
 export DC_PROJECTS="$(mktemp -d)"
-cp -R ../../projects/tingly-box-console-canvas "$DC_PROJECTS/demo"
-go run . -addr 127.0.0.1:4319
+cp -R ../projects/tingly-box-console-canvas "$DC_PROJECTS/demo"
+go run ./cmd/td-server -addr 127.0.0.1:4319
 ```
 
 Point the host at `http://127.0.0.1:4319` and project `demo`. Set
@@ -63,19 +101,19 @@ backend verifier. Unsupported routes return 404, not fake successes.
   the root Knip workspace lists this file explicitly as an entry point.
   Only this embedded program is compiled. A fresh Goja VM gets the index as
   a string, never executable input, no host functions, filesystem or network.
-  Two active VMs maximum, stack 64, 100 ms interrupt. This is not a hard heap
+  Two active VMs per handler maximum, stack 64, 100 ms interrupt. This is not a hard heap
   quota or preemption of native builtins. Invalid JSON or budget failure fails
   listing, not file reads; no VM is involved in saves.
 
 ## Shared HTTP acceptance
 
 With the shared `script/backend-contract.py` and its Python dependencies in
-place, copy `../../script/fixtures/backend-canvas` into a fresh `DC_PROJECTS`
+place, copy `../script/fixtures/backend-canvas` into a fresh `DC_PROJECTS`
 as `p=sdk-contract-$(openssl rand -hex 12)` (use `"$DC_PROJECTS/$p"`). Run
 one command per **fresh** copy and matching server configuration, using the
 same token environment as the private server:
 
 ```sh
-python3 -I ../../script/backend-contract.py http://127.0.0.1:4319 --write "$p" --events --journal --assets
-python3 -I ../../script/backend-contract.py http://127.0.0.1:4319/td --write "$p" --events --journal --auth --private-assets
+python3 -I ../script/backend-contract.py http://127.0.0.1:4319 --write "$p" --events --journal --assets
+python3 -I ../script/backend-contract.py http://127.0.0.1:4319/td --write "$p" --events --journal --auth --private-assets
 ```
