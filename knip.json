@@ -17,6 +17,9 @@
         "script/check/*.mjs"
       ]
     },
+    "examples/sdk-host": {
+      "ignoreBinaries": ["vite"]
+    },
     "apps/editor": {
       "entry": [
         "src/headless.ts"
