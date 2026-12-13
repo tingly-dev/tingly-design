@@ -1,4 +1,4 @@
-import { host, supports } from './runtime';
+import { builtinEnabled, host, supports } from './runtime';
 
 type Action = 'home' | 'switchProject' | 'openFolder' | 'git' | 'chat';
 type Run = () => void | Promise<void>;
@@ -30,7 +30,7 @@ function resolve(action: Action): Run | 'builtin' | null {
       if (session && !session[key]) return null;
       const open = action === 'git' ? session?.onOpenGit : session?.onOpenChat;
       if (open) return () => open(context());
-      return supports(key) ? 'builtin' : null;
+      return builtinEnabled(key) ? 'builtin' : null;
     }
     default: return null;
   }

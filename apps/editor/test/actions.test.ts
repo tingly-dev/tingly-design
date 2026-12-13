@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { actionSource, canListProjects, canReadEntries, dispatchAction } from '../src/sdk/actions';
-import { attachHost, supports, type EditorHost } from '../src/sdk/runtime';
+import { attachHost, builtinEnabled, showExports, supports, type EditorHost } from '../src/sdk/runtime';
 
 function mount(options: Partial<EditorHost> = {}) {
   const session: EditorHost = { project: 'p', root: {} as HTMLElement, topBar: true, agent: true, git: true, capabilities: {}, ...options };
@@ -71,4 +71,35 @@ test('host takes precedence without granting HTTP, errors never retry, feature v
     assert.equal(actionSource(action), null);
     await dispatchAction(action, fail);
   }
+});
+
+test('builtins can be omitted without revoking backend access or host actions', (t) => {
+  const fail = () => assert.fail('unexpected builtin');
+  const { session, detach } = mount({ capabilities: { agent: true, git: true, export: true },
+    builtinAgent: false, builtinGit: false, export: false });
+  t.after(detach);
+  for (const key of ['agent', 'git'] as const) {
+    assert.equal(supports(key), true);
+    assert.equal(builtinEnabled(key), false);
+  }
+  for (const action of ['chat', 'git'] as const) {
+    assert.equal(actionSource(action), null);
+    dispatchAction(action, fail);
+  }
+  assert.ok(supports('export') && !showExports());
+  session.onOpenChat = session.onOpenGit = ({ readOnly }) => assert.ok(readOnly);
+  for (const action of ['chat', 'git'] as const) {
+    assert.equal(actionSource(action), 'host');
+    dispatchAction(action, fail);
+  }
+  session.builtinGit = true;
+  delete session.onOpenGit;
+  assert.equal(actionSource('git'), 'builtin');
+  assert.equal(builtinEnabled('agent'), false);
+  session.capabilities = {};
+  session.export = true;
+  assert.ok(showExports() && !supports('export'));
+  delete session.export;
+  assert.equal(showExports(), false);
+  assert.equal(actionSource('git'), null);
 });
