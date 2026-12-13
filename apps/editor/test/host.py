@@ -18,6 +18,10 @@ with sync_playwright() as pw:
         requests.append((req.method, path))
         if path == 'health':
             return route.fulfill(json={'ok': True, 'backendCapabilities': caps})
+        if path.endswith('/journal') and caps.get('history'):
+            return route.fulfill(json=[])
+        if path.endswith('/git/stages') and caps.get('git'):
+            return route.fulfill(json={'repo': True, 'stages': [{'id':'abc', 'message':'Saved stage', 'at':1}]})
         project = path.split('/')[1]
         if project == 'fail' and requests.count(('GET', path)) == 1:
             return route.fulfill(status=403, json={'error': 'denied'})
@@ -79,7 +83,7 @@ with sync_playwright() as pw:
     delayed.pop()()
     page.wait_for_timeout(200)
     expect(text).to_have_text('two')
-    page.locator('.topbar > button').first.click()
+    page.locator('.pmenu button').first.click()
     assert page.evaluate('window.navigation === null')
     edit('unsaved')
     page.wait_for_timeout(200)
@@ -103,5 +107,82 @@ with sync_playwright() as pw:
     page.wait_for_timeout(200)
     assert not page.evaluate('leaks()'), page.evaluate('leaks()')
     assert page.url == url and not page.evaluate('streams.size || window.tinglyDesign') and not errors, errors
+    def start(options='{}'):
+        page.evaluate(f"mount('two', {options})")
+        expect(text).to_have_text('two')
+
+    def stop():
+        mount(None)
+        expect(page.locator('.app')).to_have_count(0)
+        requests.clear()
+
+    search = page.locator('[data-search]')
+    query = page.locator('.search-input')
+    caps = {'write': True, 'assets': True}
+    requests.clear()
+    start('{onNavigate: undefined}')
+    assert not page.locator('.pmenu, [data-tab=files], [data-git], [data-pane=chat], .syncchip').count()
+    search.press('?')
+    expect(page.locator('.shortcutsdlg')).to_be_visible()
+    expect(page.locator('.shortcutsdlg')).not_to_contain_text('⇧⌘H')
+    page.keyboard.press('Escape')
+    search.press('Control+Shift+h')
+    assert not page.locator('.versionsdlg').count()
+    search.press('Control+k')
+    query.fill('two')
+    expect(page.locator('.srow').first).to_be_visible()
+    query.fill('switch')
+    assert not page.locator('.searchfoot [role=alert], [data-cmd="project.switch"]').count()
+    page.evaluate("""() => {
+      window.calls = [];
+      const track = key => ctx => { calls.push([key,ctx]) };
+      window.callbacks = {onNavigate:track('home'), onOpenProject:track('project'),
+        onOpenFolder:track('folder'), onOpenGit:track('git'), onOpenChat:track('chat')};
+      mount('two', callbacks);
+    }""")
+    expect(page.locator('[data-cmd="project.switch"]')).to_be_visible()
+    query.press('Enter')
+    page.wait_for_function('calls.length === 1')
+    page.locator('.pmenu button').first.click()
+    page.locator('.pmenu [aria-haspopup]').click()
+    expect(page.locator('.menu .mi')).to_have_count(2)
+    if len(sys.argv) > 3:
+        page.locator('.menu').evaluate('(el) => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished))')
+        page.screenshot(path=sys.argv[3], animations='disabled')
+    page.locator('.menu .mi').last.click()
+    page.locator('[data-git]').click()
+    page.locator('[data-pane=chat]').click()
+    for key in ('folder', 'git', 'chat'):
+        search.press('Control+k')
+        query.fill(key)
+        query.press('Enter')
+    page.wait_for_function('calls.length === 8')
+    calls = page.evaluate('calls')
+    assert [k for k, _ in calls] == ['project','home','folder','git','chat','folder','git','chat'], calls
+    assert all(c == (None if k == 'home' else {'project':'two', 'readOnly':False}) for k,c in calls)
+    page.evaluate("mount('two', {...callbacks, onOpenGit:async () => {throw Error('denied git')}, onOpenChat:() => {throw Error('denied chat')}})")
+    for key, selector in [('git','[data-git]'), ('chat','[data-pane=chat]')]:
+        page.locator(selector).click()
+        expect(page.locator('.toast').filter(has_text='denied '+key)).to_be_visible()
+    assert not page.locator('.chat-pane, .journal-pop').count()
+    assert requests == [('GET','health'), ('GET','projects/two/files')], requests
+    stop()
+    for caps in ({'git':True}, {'git':True,'history':True}, {'git':True,'write':True}, {'history':True}):
+        start()
+        git, history, write = (bool(caps.get(k)) for k in ('git','history','write'))
+        page.locator('.syncchip' if history else '[data-git]').click()
+        if history and git:
+            page.locator('[data-jtab=stages]').click()
+        if git:
+            expect(page.locator('.sline')).to_contain_text('Saved stage')
+        assert bool(page.locator('[data-commit]').count()) == write
+        assert bool(page.locator('[data-jump]').count()) == write
+        assert bool(page.locator('[data-stages], [data-jtab=stages]').count()) == git
+        assert (('GET','projects/two/journal') in requests) == history
+        stop()
+    start('{...callbacks,features:{git:false,agent:false}}')
+    assert not page.locator('[data-git], [data-pane=chat]').count()
+    stop()
+    assert not errors, errors
     browser.close()
     print('React host OK')

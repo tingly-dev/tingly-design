@@ -72,6 +72,10 @@ export function ProjectMenu() {
     const folder = actionSource('openFolder');
     const versions = supports('history');
     const menu = change || folder || versions;
+    const select = (command: string) => () => {
+      setPos(null);
+      runCommand(command, t);
+    };
     if (!home && !menu) return null;
     return (
       <span className="pmenu">
@@ -79,12 +83,12 @@ export function ProjectMenu() {
         {menu && <BarButton icon={<FolderOpen />} menu btnRef={btn} on={!!pos} label={t('launcher.projectMenu.switch')} onClick={toggle} />}
         {menu && pos && (
           <Menu {...pos} onClose={() => setPos(null)} label={t('launcher.projectMenu.switch')}>
-            {change && <MenuItem label={t('palette.cmd.project.switch')} onSelect={() => runCommand('project.switch', t)} />}
-            {folder && <MenuItem label={t('launcher.folder.menu')} onSelect={() => runCommand('project.folder', t)} />}
+            {change && <MenuItem label={t('palette.cmd.project.switch')} onSelect={select('project.switch')} />}
+            {folder && <MenuItem label={t('launcher.folder.menu')} onSelect={select('project.folder')} />}
             {canListProjects() && others.map(p => (
-              <MenuItem key={p.name} label={p.title || p.name} onSelect={() => runCommand(`project:${p.name}`, t)} />
+              <MenuItem key={p.name} label={p.title || p.name} onSelect={select(`project:${p.name}`)} />
             ))}
-            {versions && <MenuItem label={t('versions.menu')} icon={<VersionsIcon />} onSelect={() => useStore.setState({ versionsOpen: true })} />}
+            {versions && <MenuItem label={t('versions.menu')} icon={<VersionsIcon />} onSelect={() => { setPos(null); useStore.setState({ versionsOpen: true }); }} />}
           </Menu>
         )}
       </span>

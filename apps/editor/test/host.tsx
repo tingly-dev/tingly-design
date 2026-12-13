@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createApi } from '@dc/api-client';
-import { DesignProvider, DesignEditor } from '../src/sdk';
+import { DesignProvider, DesignEditor, type DesignProviderProps } from '../src/sdk';
 import '../src/styles.css';
 
 const root = createRoot(document.querySelector('#mount')!);
@@ -32,8 +32,8 @@ Object.assign(window, {
   streams,
   startTracking: () => listeners.clear(),
   leaks: () => [...listeners].filter(([name, fns]) => fns.size && /:(keydown|keyup|paste|message|pointerdown|pointerup|pointermove|fullscreenchange)$/.test(name)).map(([name]) => name),
-  mount(project: string | null) {
-    root.render(project && <StrictMode><DesignProvider client={client} assetBase="/static" features={{topBar: project === 'two'}} onNavigate={id => Object.assign(window, { navigation: id })}>
+  mount(project: string | null, options: Partial<DesignProviderProps> = {}) {
+    root.render(project && <StrictMode><DesignProvider client={client} assetBase="/static" features={{topBar: project === 'two'}} onNavigate={id => Object.assign(window, { navigation: id })} {...options}>
       <DesignEditor project={project} />
     </DesignProvider></StrictMode>);
   },
