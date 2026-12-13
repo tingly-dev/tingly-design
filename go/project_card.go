@@ -2,8 +2,10 @@ package design
 
 import (
 	"encoding/json"
+	"io"
 	"io/fs"
 	"os"
+	"regexp"
 	"strings"
 )
 
@@ -21,6 +23,8 @@ func (h *Handler) projectCard(dir *os.Root, name string) (object, error) {
 	var card object
 	if kind == "design" {
 		card, err = h.card(string(b))
+	} else if kind == "motion" {
+		card, err = h.motionCard(dir, b)
 	} else {
 		card, err = summary(dir, kind, b)
 	}
@@ -43,6 +47,9 @@ func summary(dir *os.Root, kind string, b []byte) (object, error) {
 	if err := json.Unmarshal(b, &idx); err != nil {
 		return nil, err
 	}
+	if idx.Title == "" {
+		idx.Title = map[string]string{"docs": "Untitled", "slides": "Untitled deck", "dashboard": "Dashboard", "design-system": "Untitled system"}[kind]
+	}
 	p := object{"kind": kind}
 	count := 0
 	switch kind {
@@ -54,9 +61,14 @@ func summary(dir *os.Root, kind string, b []byte) (object, error) {
 		}
 	case "docs":
 		tabs := []object{}
+		seen := map[string]bool{}
 		for _, tab := range idx.Tabs {
-			if !docTab.MatchString("tabs/" + tab.ID + ".md") {
+			if seen[tab.ID] || !docTab.MatchString("tabs/"+tab.ID+".md") {
 				continue
+			}
+			seen[tab.ID] = true
+			if strings.TrimSpace(tab.Title) == "" {
+				tab.Title = tab.ID
 			}
 			count++
 			if len(tabs) < 6 {
@@ -78,37 +90,90 @@ func summary(dir *os.Root, kind string, b []byte) (object, error) {
 			if datasetText.MatchString(file) && checkPath(dir, file) == nil {
 				count++
 				if len(sets) < 6 {
-					sets = append(sets, strings.TrimSuffix(e.Name(), ".json"))
+					var ds struct{ Title string }
+					if json.Unmarshal(cardPrefix(dir, file, 64<<10), &ds) != nil || strings.TrimSpace(ds.Title) == "" {
+						ds.Title = strings.TrimSuffix(e.Name(), ".json")
+					}
+					sets = append(sets, ds.Title)
 				}
 			}
 		}
 		p["datasets"] = sets
 	case "design-system":
 		names := []string{}
+		seen := map[string]bool{}
+		add := func(name string) {
+			if name != "" && !seen[name] {
+				seen[name] = true
+				count++
+				if len(names) < 8 {
+					names = append(names, name)
+				}
+			}
+		}
+		if m := bundleHeader.FindSubmatch(cardPrefix(dir, "components/bundle.js", 64<<10)); m != nil {
+			var header struct{ Components []struct{ Name string } }
+			if json.Unmarshal(m[1], &header) == nil {
+				for _, c := range header.Components {
+					add(c.Name)
+				}
+			}
+		}
 		for _, e := range cardEntries(dir, "components") {
 			if !e.IsDir() || e.Name() == "Cover" {
 				continue
 			}
 			base := "components/" + e.Name() + "/"
 			if componentText.MatchString(base+"preview.html") && (cardFile(dir, base+"preview.html") || cardFile(dir, base+"README.md")) {
-				count++
-				if len(names) < 8 {
-					names = append(names, e.Name())
-				}
+				add(e.Name())
 			}
 		}
 		p["components"], p["glance"], p["cover"] = names, object{}, cardFile(dir, "components/Cover/preview.html")
 		p["colors"], p["fonts"], p["hosted"] = []string{}, []string{}, []string{}
-	case "motion":
-		for _, id := range idx.Order {
-			file := "scenes/" + id + ".html"
-			if sceneText.MatchString(file) && cardFile(dir, file) {
-				count++
-			}
-		}
-		p["formats"], p["seconds"] = []object{}, 0
 	}
 	return object{"title": idx.Title, "count": count, "preview": p}, nil
+}
+
+// Read only a bounded prefix; never evaluate bundle code or scene HTML.
+var bundleHeader = regexp.MustCompile(`(?s)^\s*/\*\s*@ds-bundle:\s*(\{.*?\})\s*\*/`)
+
+func cardPrefix(dir *os.Root, file string, limit int64) []byte {
+	if !cardFile(dir, file) {
+		return nil
+	}
+	f, err := dir.Open(file)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	b, _ := io.ReadAll(io.LimitReader(f, limit))
+	return b
+}
+
+var sectionTag = regexp.MustCompile(`(?i)<section\b[^>]*>`)
+
+func (h *Handler) motionCard(dir *os.Root, b []byte) (object, error) {
+	var idx struct{ Order []string }
+	if err := json.Unmarshal(b, &idx); err != nil {
+		return nil, err
+	}
+	tags := map[string]string{}
+	budget := maxIndex
+	for _, id := range idx.Order {
+		file := "scenes/" + id + ".html"
+		if _, ok := tags[id]; ok || !sceneText.MatchString(file) {
+			continue
+		}
+		if data := cardPrefix(dir, file, 4096); data != nil {
+			tag := sectionTag.Find(data)
+			budget -= len(tag)
+			if budget < 0 {
+				return nil, fs.ErrInvalid
+			}
+			tags[id] = string(tag)
+		}
+	}
+	return h.projectSummary(string(b), tags)
 }
 
 func cardEntries(dir *os.Root, folder string) []fs.DirEntry {

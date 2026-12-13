@@ -1,5 +1,5 @@
 # Tingly Design SDK：宿主与独立后端的总体契约
-状态：**已有 Canvas 子集已实施**。见[套件架构](./suite-architecture.md)、[主包分发](./sdk-package.md)、[React 接入](./react-sdk.md)与[独立宿主](../examples/sdk-host/README.md)。下文区分源码能力与验收要求，不表示已对外发布。
+状态：**Go 已支持六类已有工程的文本快照与版本化写入**。见[套件架构](./suite-architecture.md)、[主包分发](./sdk-package.md)、[React 接入](./react-sdk.md)与[独立宿主](../examples/sdk-host/README.md)。下文区分源码能力与验收要求，不表示已对外发布。
 
 ## 1. 宿主拿到什么
 
@@ -43,9 +43,11 @@
 
 [Go 模块](../go/README.md)以 `design.NewHandler(Options)` 返回标准 HTTP Handler，供[独立宿主](../examples/go-host/)和 `cmd/td-server` 共用。根包不依赖路由框架，也不读环境或监听端口。宿主将完整路径交给 Handler，只在内部剥一次 `BasePath`；鉴权中间件包住整个挂载点，覆盖 SSE 和 raw。每个实例独立持有项目根、会话和执行并发预算，宿主调用 `Close` 停止流并释放目录。
 
-Handler 负责 HTTP、路径约束、版本比较、原子写、资源和事件。[Goja](../go/card.go) 只在列项目时执行嵌入的可信 `card.js`，从 Canvas 索引生成卡片，不参与保存；每次新建 VM，限制并发、栈和时间，不执行项目脚本。验证 Goja 要实际请求列表，不能只测 PUT。开启 token 后 Go 不声明浏览器直读 assets，私有资源由宿主代理授权。无需 Node 或 Hono，浏览器 sandbox 仍负责绘制。
+六类工程按 core `INDEX_PRIORITY` 的首个普通索引文件识别，快照只暴露该类允许的文本和受支持的嵌入，不把 Node 的全局路径并集开放给每个项目。目录生命周期锁先于会话锁；事件流登记后即释放目录和读锁，避免长连接阻塞项目移除。`dropSession` 在独占锁下断开旧订阅，防止同名项目继承旧会话。
 
-用同一组 HTTP 样例约束实现，而不是把 TypeScript 接口逐个翻译成 Go 接口或引入通用插件框架。Node 保持完整参考实现和官方 CLI；不要求 Go 首期支持全部 kind、AI、Git、Chrome/ffmpeg 或 MCP。不设计登录系统、多租户协作、同时多编辑器或另一套文件格式。
+Handler 负责 HTTP、路径约束、版本比较、原子写、资源和事件。[Goja](../go/card.go) 只在列项目时执行嵌入的可信 `card.js`，从 Canvas 索引或 Motion 索引与场景起始标签计算摘要，不参与保存；每次新建 VM，限制并发、栈和时间，不执行项目脚本。验证 Goja 要实际请求列表，不能只测 PUT。开启 token 后 Go 不声明浏览器直读 assets，私有资源由宿主代理授权。无需 Node 或 Hono，浏览器 sandbox 仍负责绘制。
+
+用同一组 HTTP 样例约束实现，而不是把 TypeScript 接口逐个翻译成 Go 接口或引入通用插件框架。Node 保持完整参考实现和官方 CLI；不要求 Go 支持 AI、Git、Chrome/ffmpeg 或 MCP。不设计登录系统、多租户协作、同时多编辑器或另一套文件格式。
 
 ## 5. 合入与联合验收
 

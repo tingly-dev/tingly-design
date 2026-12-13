@@ -1,6 +1,6 @@
-# Canvas HTTP backend (Go + Goja)
+# Project HTTP backend (Go + Goja)
 
-An independent, single-process implementation of the Canvas slice of
+An independent, single-process implementation of the project file subset of
 `packages/core/src/apiContract.ts` and `apiTypes.ts`. No Node, Hono, npm build,
 Box service or JS installation is needed. It does not serve the editor itself.
 
@@ -47,7 +47,7 @@ removed. The environment and `-addr` are unchanged; use an absolute project path
 From `go/` with Go 1.26+ (dependencies pinned in go.mod/go.sum):
 
 ```sh
-go test ./...  # uses the repository's existing Canvas sample
+go test ./...  # uses the repository samples of all six kinds
 go test -race ./... && go vet ./...
 export DC_PROJECTS="$(mktemp -d)"
 cp -R ../projects/tingly-box-console-canvas "$DC_PROJECTS/demo"
@@ -80,11 +80,26 @@ backend verifier. Unsupported routes return 404, not fake successes.
 
 - Health declares protocol 2, write and events; browser assets as above.
   Agent, git, export and history are off. No project provisioning, aliases,
-  linked folders, installed systems, upload, file browser or other kinds.
-- Project list returns Canvas summaries; resolve accepts existing names only.
-  `files` reads `canvas.json` and board sources. PUT creates with null or
+  linked folders, system installation, upload or file browser.
+- List and resolve recognize existing project folders by regular index file,
+  in core priority order. `files` and writes share a per-kind allowlist:
+
+  | Kind | Index | Additional text |
+  | --- | --- | --- |
+  | slides | deck.json | slides, layouts, imported boards, frozen dashboards, installed tokens and README |
+  | dashboard | dash.json | datasets and page files (not raw data) |
+  | docs | doc.json | Markdown tabs, comments, installed tokens and README |
+  | motion | motion.json | scenes and imported boards |
+  | design | canvas.json | board sources, installed tokens and README |
+  | design-system | design-system.json | tokens, CSS, Markdown, component previews, bundles and declarations |
+
+  Project JS is stored as text only. Token edits do not regenerate CSS or documentation.
+  Cards summarize title and count, not full source thumbnails, timestamps,
+  theme swatches or document excerpts. Dataset titles and component headers use
+  the first 64 KiB; motion timing uses section tags in the first 4 KiB per scene.
+- PUT creates with null or
   replaces with the current SHA-256 prefix; stale writes return 409 and current
-  state (null if absent). DELETE is for boards, never the index. A project
+  state (null if absent). DELETE excludes the index. A project
   mutex covers check, atomic rename and publication. Use a single writer
   process: no cross-process locking or filesystem watch. External edits are
   visible on reread. No multi-file transaction or crash-durability guarantee.
@@ -93,17 +108,15 @@ backend verifier. Unsupported routes return 404, not fake successes.
   keeps the last 100 mutations per project in memory, not restorable history.
 - `os.Root` scopes paths. Symlinks, nested projects and hidden paths are
   excluded. Raw images/fonts only below assets, uploads and fonts; ETag and
-  conditional reads supported. Limits: 32 MiB per asset, 8 MiB per board,
+  conditional reads supported. Limits: 32 MiB per asset, 8 MiB per text file,
   12 MiB JSON request and 512 KiB for index writes and card projection.
 - `card.js` adapts the pure ordering and minimap portion of core `parseCanvas`
-  and `CARD.design`: title, count and first 24 boxes, no board source or mtime.
+  and `CARD.design`, plus motion formats and overlapping scene durations.
   `card.go` loads `card.js` via `//go:embed`, not a JavaScript import, so
   the root Knip workspace lists this file explicitly as an entry point.
-  Only this embedded program is compiled. A fresh Goja VM gets the index as
-  a string, never executable input, no host functions, filesystem or network.
+  Only this embedded program is compiled. A fresh Goja VM gets JSON text, never executable input, no host functions, filesystem or network.
   Two active VMs per handler maximum, stack 64, 100 ms interrupt. This is not a hard heap
-  quota or preemption of native builtins. Invalid JSON or budget failure fails
-  listing, not file reads; no VM is involved in saves.
+  quota or preemption of native builtins. An unreadable or over-budget card is skipped, not a failure for other projects; no VM is involved in saves.
 
 ## Shared HTTP acceptance
 

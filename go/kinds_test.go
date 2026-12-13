@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -47,7 +48,7 @@ func TestExistingProjects(t *testing.T) {
 				return w.Body.Bytes()
 			}
 			check(t, request(h, "GET", prefix+"files", "", ""), 401, "unauthorized")
-			get("/td/api/resolve/demo")
+			check(t, request(h, "GET", "/td/api/resolve/demo", "", "secret"), 200, `"name":"demo"`)
 			snapshot := func() map[string]fileState {
 				var r struct{ Files map[string]fileState }
 				if err := json.Unmarshal(get(prefix+"files"), &r); err != nil {
@@ -59,6 +60,14 @@ func TestExistingProjects(t *testing.T) {
 			if files[tc.index].Content == "" || files[tc.file].Content == "" || files[tc.other].Content != "" {
 				t.Fatal("wrong snapshot scope")
 			}
+			var cards []struct {
+				Kind, Title string
+				Count       int
+				Preview     struct{ Kind string }
+			}
+			if err := json.Unmarshal(get("/td/api/projects"), &cards); err != nil || len(cards) != 1 || cards[0].Kind != tc.kind || cards[0].Preview.Kind != tc.kind || cards[0].Count != tc.count || cards[0].Title == "" {
+				t.Fatalf("cards: %+v %v", cards, err)
+			}
 			target := prefix + "file?path=" + url.QueryEscape(tc.file)
 			check(t, request(h, "PUT", prefix+"file?path="+tc.other, `{"content":"x","baseVersion":null}`, "secret"), 400, "notProjectFile")
 			check(t, request(h, "DELETE", prefix+"file?path="+tc.index, "", "secret"), 400, "notProjectFile")
@@ -68,14 +77,58 @@ func TestExistingProjects(t *testing.T) {
 			if snapshot()[tc.file].Content != "changed" {
 				t.Fatal("save lost")
 			}
-			var cards []struct {
-				Kind, Title string
-				Count       int
-				Preview     struct{ Kind string }
-			}
-			if err := json.Unmarshal(get("/td/api/projects"), &cards); err != nil || len(cards) != 1 || cards[0].Kind != tc.kind || cards[0].Preview.Kind != tc.kind || cards[0].Count != tc.count || cards[0].Title == "" {
-				t.Fatalf("cards: %+v %v", cards, err)
-			}
+
 		})
+	}
+}
+
+func TestKindBoundaries(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"ordinary", "alias", "mixed", "mixed/slides"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, file := range []string{"ordinary/README.md", "mixed/doc.json", "mixed/deck.json", "mixed/slides/dash.json", "mixed/slides/leak.html", "mixed/.go-journal.jsonl"} {
+		if err := os.WriteFile(filepath.Join(root, file), []byte(`{}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("../mixed/doc.json", filepath.Join(root, "alias", "doc.json")); err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHandler(Options{ProjectsDir: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	for _, name := range []string{"ordinary", "alias"} {
+		check(t, request(h, "GET", "/api/resolve/"+name, "", ""), 404, "notFound")
+	}
+	w := request(h, "GET", "/api/projects/mixed/files", "", "")
+	check(t, w, 200, "deck.json")
+	for _, name := range []string{"doc.json", "leak.html", ".go-journal"} {
+		if strings.Contains(w.Body.String(), name) {
+			t.Fatalf("unexpected %s", name)
+		}
+	}
+	for _, file := range []string{"slides/new.html", "doc.json", ".go-journal.jsonl"} {
+		check(t, request(h, "PUT", "/api/projects/mixed/file?path="+file, `{"content":"no","baseVersion":null}`, ""), 400, "notProjectFile")
+	}
+}
+
+func TestKindVocabulary(t *testing.T) {
+	for kind, paths := range map[string][]string{
+		"slides":        {"layouts/body.html", "uploads/linked/a1/report.dash.json", "uploads/import/demo.dc.html"},
+		"motion":        {"scenes/a-b.html", "uploads/project/board.dc.html"},
+		"docs":          {"comments.json", "ds/brand/tokens.json", "ds/brand/README.md"},
+		"dashboard":     {"datasets/foo.json", "files/data.js", "files/theme.css"},
+		"design-system": {"tokens.css", "components/Button/preview.html", "components/lib/app.js", "assets/Marks/README.md"},
+	} {
+		for _, file := range paths {
+			if !tracked(kind, file) {
+				t.Errorf("missing %s %s", kind, file)
+			}
+		}
 	}
 }
