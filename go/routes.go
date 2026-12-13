@@ -1,16 +1,12 @@
 package design
 
 import (
-	"bytes"
 	"crypto/subtle"
 	"encoding/json"
 	"io/fs"
-	"mime"
 	"net/http"
 	"os"
-	"path"
 	"strings"
-	"time"
 )
 
 type object = map[string]any
@@ -48,6 +44,7 @@ func (s *Handler) handler() http.Handler {
 	} {
 		mux.HandleFunc(route, s.serveProject)
 	}
+	s.registerAssets(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "notFound") })
 	return http.StripPrefix(s.base, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -150,22 +147,4 @@ func (s *Handler) serveProject(w http.ResponseWriter, r *http.Request) {
 	default:
 		state.write(w, r, dir)
 	}
-}
-
-func raw(w http.ResponseWriter, r *http.Request, dir *os.Root) {
-	name := r.PathValue("rel")
-	if !mediaName.MatchString(name) || checkPath(dir, name) != nil {
-		fail(w, 404, "notFound")
-		return
-	}
-	data, err := read(dir, name, 32<<20)
-	if err != nil {
-		fail(w, 404, "notFound")
-		return
-	}
-	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
-	w.Header().Set("ETag", `"`+version(data)+`"`)
-	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 }
