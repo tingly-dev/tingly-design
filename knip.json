@@ -25,7 +25,8 @@
       "entry": [
         "src/headless.ts",
         "src/sdk/index.ts",
-        "test/host.tsx"
+        "test/host.tsx",
+        "vite.sdk.config.ts"
       ]
     },
     "apps/server": {

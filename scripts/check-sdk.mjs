@@ -1,12 +1,13 @@
-// Run after pnpm bundle. Only the compiler and bundler come from the checkout.
+// Run after pnpm bundle. The checkout supplies build tools and locked host peers, never SDK sources.
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
@@ -22,6 +23,7 @@ try {
   const json = join(bundle, 'package.json');
   writeFileSync(json, JSON.stringify({ ...JSON.parse(readFileSync(json, 'utf8')), name: 'tingly-design' }));
   const [pack] = Object.values(JSON.parse(run('npm', ['pack', '--json', '--pack-destination', cwd], bundle)));
+  if (process.argv[2]) cpSync(join(cwd, pack.filename), join(resolve(process.argv[2]), pack.filename));
   console.log(`packed ${pack.size} bytes, unpacked ${pack.unpackedSize} bytes`);
   writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
   run('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', `./${pack.filename}`]);
@@ -85,6 +87,66 @@ try {
     assert(file === 'host.ts' || file.startsWith(`node_modules/${pack.name}/sdk/`), file);
   }
   console.log(`browser ${result.outputFiles[0].contents.length} bytes`);
+
+  // Use only the host peer packages locked by the official editor, without linking
+  // the installed consumer back to the workspace or contacting a registry.
+  const editor = createRequire(join(root, 'apps/editor/package.json'));
+  for (const [name, parent] of [['react'], ['react-dom'], ['@types/react'], ['@types/react-dom'],
+    ['scheduler', 'react-dom'], ['csstype', '@types/react']]) {
+    const from = parent ? createRequire(editor.resolve(`${parent}/package.json`)) : editor;
+    cpSync(dirname(from.resolve(`${name}/package.json`)), join(cwd, 'node_modules', name), { recursive: true });
+  }
+  const host = createRequire(join(cwd, 'package.json'));
+  for (const name of ['react', 'react-dom']) {
+    assert.equal(createRequire(join(installed, 'sdk/react.js')).resolve(name), host.resolve(name));
+  }
+  for (const asset of ['runtime.js', 'dash.js', 'motion.js', 'executor.js', 'export.js', 'embed.html']) {
+    assert(readFileSync(host.resolve(`tingly-design/sandbox/${asset}`)).length);
+  }
+  writeFileSync(join(cwd, 'editor.tsx'), `
+    import { createRoot } from 'react-dom/client';
+    import { createDesignClient } from 'tingly-design/client';
+    import { DesignProvider, DesignEditor } from 'tingly-design/react';
+    import 'tingly-design/styles.css';
+    const client = createDesignClient({ baseUrl: '/design' });
+    const health = client.health;
+    client.health = () => {
+      document.documentElement.dataset.sdkReady = 'yes';
+      return health();
+    };
+    createRoot(document.body).render(<DesignProvider client={client} assetBase="/design">
+      <DesignEditor project="deck" />
+    </DesignProvider>);
+  `);
+  run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'editor.tsx']);
+  const { metafile } = await build({ absWorkingDir: cwd, entryPoints: ['editor.tsx'], platform: 'browser', format: 'esm',
+    bundle: true, splitting: true, outdir: 'dist', minify: true, metafile: true, write: false });
+  assert(metafile.outputs['dist/editor.css'].bytes);
+  const imports = Object.values(metafile.inputs).flatMap(input => input.imports);
+  for (const kind of ['Canvas', 'Slides', 'Ds', 'Dash', 'Docs', 'Motion']) {
+    const edges = imports.filter(edge => edge.path.startsWith(`node_modules/tingly-design/sdk/${kind}App-`));
+    assert(edges.some(edge => edge.kind === 'dynamic-import'), `${kind} should be lazy`);
+  }
+  if (env.SDK_CHROME) {
+    writeFileSync(join(cwd, 'index.html'), `<script>window.onerror = msg => document.title = msg</script>
+      <script type="module" src="/editor.tsx"></script><body></body>`);
+    const vite = await import(pathToFileURL(editor.resolve('vite')));
+    await vite.build({ root: cwd, configFile: false, logLevel: 'error', build: { outDir: 'preview' } });
+    const preview = await vite.preview({ root: cwd, configFile: false, build: { outDir: 'preview' }, preview: { port: 0, host: '127.0.0.1' } });
+    try {
+      const chrome = spawn(env.SDK_CHROME, ['--headless', '--disable-gpu', '--dump-dom',
+        '--virtual-time-budget=2500', preview.resolvedUrls.local[0]], { cwd, timeout: 30000 });
+      let html = '';
+      chrome.stdout.on('data', chunk => { html += chunk; });
+      chrome.stderr.pipe(process.stderr);
+      const [code] = await once(chrome, 'close');
+      assert.equal(code, 0);
+      assert(html.includes('data-sdk-ready'), html.slice(0, 450));
+    } finally {
+      await preview.close();
+    }
+  }
+  console.log('React host compiled with six lazy kinds, shared React, CSS and sandbox assets');
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }

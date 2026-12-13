@@ -81,6 +81,8 @@ writeFileSync(
       license: pkg.license,
       type: 'module',
       // `td` is the short alias for the same file; npx still picks the bin named like the package
+      peerDependencies: { react: '^19.0.0', 'react-dom': '^19.0.0' },
+      peerDependenciesMeta: { react: { optional: true }, 'react-dom': { optional: true } },
       exports: await buildSdk(root, join(out, 'sdk')),
       bin: { 'tingly-design': 'cli.mjs', td: 'cli.mjs' },
       engines: pkg.engines,

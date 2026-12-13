@@ -198,7 +198,7 @@ pnpm typecheck
 pnpm knip           # dead code: unused files, exports and dependencies (knip.json; CI fails on new ones)
 pnpm depcheck       # which package may import which (.dependency-cruiser.cjs; the same table as docs/en/architecture.md)
 pnpm build
-node scripts/check-sdk.mjs # after bundle: offline tarball install, CLI, HTTP, types and browser build (.design/sdk-package.md)
+node scripts/check-sdk.mjs # after bundle: offline tarball install, CLI, HTTP, React, types and browser build; SDK_CHROME runs production preview (.design/sdk-package.md)
 pnpm bundle         # dist/tingly-design/, the folder a host ships (and the npm package)
 pnpm tingly-design  # the command line from source; the bundle's cli.mjs is the npm `bin`, server.mjs is `serve`
 ```

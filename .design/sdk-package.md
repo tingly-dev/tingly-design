@@ -1,12 +1,19 @@
 # SDK distribution
-Status: HTTP capability contract and client package implemented.
+Status: HTTP client, React entry and assets implemented.
 
 File reads are mandatory. `Health.backendCapabilities` describes optional HTTP operations, not iframe messages or authorization. An absent object preserves the original Node paths; an explicit object enables only keys set to true (`backendSupports` in core). Defaulting missing keys to true would send requests to endpoints a smaller backend never implemented. Servers must still enforce access themselves.
 
 ## One artifact
 
-Keep the two existing npm names for the same CLI bundle. No workspace package is published. The browser build uses a separate esbuild graph with no Node, React or server dependencies. The TypeScript compiler emits the shared contract tree instead of publishing a second copy of the wire interfaces. Explicit ESM subpaths only: no root barrel, editor or private source paths.
+Keep the two existing npm names for the same CLI bundle. No workspace package is published. The HTTP build uses a separate esbuild graph with no Node, React or server dependencies. The TypeScript compiler emits the shared contract tree instead of publishing a second copy of the wire interfaces. Explicit ESM subpaths only: no root barrel or private source paths.
 
-`tingly-design/client` exports `createDesignClient({baseUrl, token?})`. Use an absolute deployment root such as `https://example.org/design/` (or `/design` in a browser), before `api/`. Each client has its own ID. Fetch sends Bearer to this backend, EventSource uses `?token=` (protect access logs), raw and entry URLs carry no credentials. `tingly-design/contract` provides the route builders, capability helper and wire types. React, styles and sandbox exports await the editor entry.
+`tingly-design/client` exports `createDesignClient({baseUrl, token?})`. Use an absolute deployment root such as `https://example.org/design/` (or `/design` in a browser), before `api/`. Each client has its own ID. Fetch sends Bearer to this backend, EventSource uses `?token=` (protect access logs), raw and entry URLs carry no credentials. `tingly-design/contract` provides the route builders, capability helper and wire types.
+## React host
+
+The host supplies React and ReactDOM 19. They are optional peers so installing the CLI alone does not fetch them. `tingly-design/react` exports `DesignProvider` and `DesignEditor`; import `tingly-design/styles.css` once. Copy the complete `node_modules/tingly-design/sandbox/` to a web root such as `public/design/sandbox/`, then pass `assetBase="/design"` to the provider. A bundler may also resolve individual files through `tingly-design/sandbox/*`.
+
+Vite library mode keeps the six console imports lazy. CommonJS dependencies must also use the host's React through ESM imports: externalizing React alone leaves runtime require calls that build successfully and fail on first load. CSS includes the editor's global rules and inlined fonts; isolation from host CSS is not guaranteed. The independent SPA is built separately.
 
 `pnpm bundle` then `node scripts/check-sdk.mjs` packs the unscoped variant, installs it offline outside the workspace, exercises its CLI, checks authenticated reads, writes and stale versions against the installed server and compiles a strict NodeNext browser consumer without workspace aliases.
+
+The installation check also compiles a React host with locked peers and verifies its dynamic imports and assets. Set `SDK_CHROME` to a working Chrome executable to run a Vite production preview and check that React mounts through the provider's health call. Pass an existing output folder to keep the packed file for host testing.
