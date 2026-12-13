@@ -62,7 +62,19 @@ func TestExternalEvents(t *testing.T) {
 	h := fixture(t, "")
 	first := subscribe(t, h)
 	f := subscribe(t, h)
-	first.Close()
+	dir, state, err := h.openProject("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slow, err := state.subscribe(h, "demo", dir)
+	h.releaseProject(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.unsubscribe(slow)
+	for len(slow) < cap(slow) {
+		slow <- []byte("queued")
+	}
 	const file = "outside.dc.html"
 	for _, text := range []string{"one", "two", ""} {
 		kind := "file"
@@ -78,6 +90,19 @@ func TestExternalEvents(t *testing.T) {
 		}
 		f.expect(t, kind, "external", file, text)
 		f.expect(t, "journal", "external", file, "")
+		if text != "" {
+			first.expect(t, kind, "external", file, text)
+			first.expect(t, "journal", "external", file, "")
+		}
+		if text == "two" {
+			first.Close()
+		}
+		state.mu.Lock()
+		stuck := state.listeners[slow]
+		state.mu.Unlock()
+		if stuck {
+			t.Fatal("slow subscriber not evicted")
+		}
 	}
 }
 
