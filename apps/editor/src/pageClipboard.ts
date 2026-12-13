@@ -11,6 +11,7 @@ import {
   convertPage,
   deckSize,
   nextBoardPosition,
+  pageInsertIndex,
   primaryFormat,
   sceneFile,
   sceneIdOf,
@@ -107,8 +108,7 @@ async function addSlide(source: string, id: string): Promise<void> {
   try {
     editDeck((d) => {
       const order = d.order.filter((x) => x !== id);
-      const at2 = at ? order.indexOf(at) + 1 : order.length;
-      order.splice(at2 > 0 ? at2 : order.length, 0, id);
+      order.splice(pageInsertIndex(order, at), 0, id);
       d.order = order;
       if (!d.cover) d.cover = id;
     }, t('slides.journal.slideAdded', { id }), true, { ids: [id], sources: { [id]: source } });
@@ -124,13 +124,13 @@ async function addSlide(source: string, id: string): Promise<void> {
 
 function addScene(source: string, id: string): void {
   const s = useStore.getState();
-  const order = motionOf(s).order.slice();
   edit(sceneFile(id), () => source, { actor: 'human', summary: t('motion.journal.sceneCreated'), undoable: false });
   editMotion((raw) => {
     const cur = Array.isArray(raw.order) ? (raw.order as string[]) : [];
-    const at = s.motionView?.scene ? cur.indexOf(s.motionView.scene) + 1 : cur.length;
+    // Unlike slides, replay preserves the slot measured before removing a previous copy.
+    const at = pageInsertIndex(cur, s.motionView?.scene ?? null);
     const next = cur.filter((x) => x !== id);
-    next.splice(at > 0 ? at : next.length, 0, id);
+    next.splice(at, 0, id);
     raw.order = next;
   }, t('motion.journal.sceneAdded', { id }));
   useStore.setState({

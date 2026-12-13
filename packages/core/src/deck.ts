@@ -178,12 +178,17 @@ export function reconcileSlideOrder(order: readonly string[], ids: readonly stri
   return out.concat([...remaining]);
 }
 
+/** Locate on the supplied snapshot: paste may remove an existing id before or after this step. */
+export function pageInsertIndex(ids: readonly string[], after: string | null, missing: 'first' | 'last' = 'last'): number {
+  if (missing === 'first') return after === null ? 0 : ids.indexOf(after) + 1;
+  const anchor = after ? ids.indexOf(after) : -1;
+  return anchor < 0 ? ids.length : anchor + 1;
+}
+
 /** Slides and scenes: new pages append if the anchor disappeared; copies of unlisted pages go first. */
 export function insertPageAfter(ids: readonly string[], id: string, after: string | null, missing: 'first' | 'last' = 'last'): string[] {
   const order = ids.slice();
-  const anchor = after === null ? -1 : order.indexOf(after);
-  if (missing === 'last' && (!after || anchor < 0)) order.push(id);
-  else order.splice(anchor + 1, 0, id);
+  order.splice(pageInsertIndex(ids, after, missing), 0, id);
   return order;
 }
 
