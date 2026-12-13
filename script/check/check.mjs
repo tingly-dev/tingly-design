@@ -42,12 +42,12 @@ const USAGE = `Usage: script/check/<entry> [options] [arguments]
 
 Entries:
   all                  typecheck, unit tests + coverage, knip, depcheck, bundle
-                       (with the host start and npm pack --dry-run) — the CI check job
+                       (with the host start and offline SDK install) — the CI check job
   type                 pnpm typecheck
   unit                 pnpm test (unit tests, the coverage/matrix check and
                        the impact-map check)
   lint-deps            pnpm knip, then pnpm depcheck
-  bundle               pnpm bundle, start it like a host, npm pack --dry-run
+  bundle               pnpm bundle, start it like a host, offline SDK install
   e2e [suites…]        python3 e2e/run.py; flags go through (--smoke, --shard I/N,
                        --skip S, --jobs N, --timeout N, --list, --real, --force)
   e2e --from-impact    ask the impact map (pnpm verify --changed --json) which
@@ -121,7 +121,7 @@ function bundleSteps(flags) {
   return [
     pnpm('bundle', 'bundle'),
     smoke,
-    { name: 'list the npm package contents', cmd: 'npm', args: ['pack', '--dry-run'], cwd: 'dist/tingly-design' },
+    { name: 'install and consume the packed SDK offline', cmd: process.execPath, args: ['scripts/check-sdk.mjs'], ...(IS_WINDOWS && { skip: 'installed POSIX bin smoke' }) },
   ];
 }
 
