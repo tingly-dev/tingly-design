@@ -86,7 +86,26 @@ def scenario(browser, mode, before, after=None):
             assert calls['GET', 'projects/cover/' + op] == calls['GET', 'projects/cover/files'], op
     else:
         expect(page.locator('.composer-card, .agent-dock')).to_have_count(0)
-    if mode:
+    if mode in ('folder', 'versions'):
+        label = 'Open a folder…' if mode == 'folder' else 'Version history…'
+        button = bar.locator('.pmenu button')
+        expect(button).to_have_accessible_name(label)
+        button.click()
+        menu = page.get_by_role('menu')
+        expect(menu).to_have_accessible_name(label)
+        expect(menu.get_by_text(label)).to_be_visible()
+        expect(menu.get_by_text('Open another project…')).to_have_count(0)
+        shot(mode)
+        page.keyboard.press('Escape')
+        if mode == 'versions':
+            # Real writable Node, no host Git callback. Inspect, never submit.
+            bar.locator('.syncchip').click()
+            page.locator('[data-jtab=stages]').click()
+            page.locator('[data-commit]').click()
+            expect(page.locator('.commit-where[data-state=new]')).to_be_visible()
+            shot('commit-preview')
+            page.keyboard.press('Escape')
+    elif mode:
         startup = calls.copy()
         print('before toolbar', sorted(startup.items()), flush=True)
         chat = bar.locator('[data-pane=chat]')
@@ -134,6 +153,7 @@ def scenario(browser, mode, before, after=None):
                 dialog.get_by_text('Close').click()
             else:
                 page.keyboard.press('Escape')
+        expect(switch).to_have_accessible_name('Switch project')
         switch.click()
         menu = page.get_by_role('menu')
         expect(menu).to_be_visible()
@@ -150,6 +170,7 @@ def scenario(browser, mode, before, after=None):
         if native_agent:
             expect(draft).to_have_value('Unsent draft')
             draft.fill('')
+        expect(page.locator('[data-commit], .lcommit, [data-jump]')).to_have_count(0)
         extra = calls - startup
         print('toolbar + palette delta', sorted(extra.items()), flush=True)
         # Legacy Node refreshes file search when opening Ctrl+K, not project discovery.
@@ -186,6 +207,9 @@ def scenario(browser, mode, before, after=None):
                 for op in ('events', 'files', 'file', 'raw/assets/pixel.png')}, path
         if path.split('/')[-1] in agent_reads:
             assert native_agent and method == 'GET', path
+        if mode == 'versions' and path in ('projects/cover/git', 'projects/cover/git/stages'):
+            assert method == 'GET'
+            continue
         assert not any(part in path.split('/') for part in ('git', 'delegate', 'agent')), path
     assert not errors, errors
     page.close()
@@ -200,5 +224,8 @@ with sync_playwright() as pw:
     scenario(browser, 'disabled', 'Saved in Studio')
     if os.environ.get('CHECK_BACKEND') == 'go':
         scenario(browser, 'backend', 'Saved in Studio')
+        scenario(browser, 'folder', 'Saved in Studio')
+    elif os.environ.get('CHECK_BACKEND') == 'node':
+        scenario(browser, 'versions', 'Saved in Studio')
     browser.close()
     print('PASS')

@@ -31,13 +31,14 @@ function Workspace({ id }) {
     onOpenFolder: open('Studio folder'),
     onOpenGit: open('Git'),
     onOpenChat: open('Conversation'),
-  } : {};
+  } : workspace === 'folder' ? { onOpenFolder: open('Studio folder') } : {};
   const features = !workspace ? { topBar: false, agent: false, git: false }
     : workspace === 'disabled' ? { topBar: true, agent: false, git: false }
+    : ['folder', 'versions'].includes(workspace) ? { topBar: true, agent: false }
     : { topBar: true };
   return (
     <>
-      <DesignProvider client={client} assetBase="/design" features={features} onNavigate={navigate} {...actions}>
+      <DesignProvider client={client} assetBase="/design" features={features} onNavigate={['folder', 'versions'].includes(workspace) ? undefined : navigate} {...actions}>
         <DesignEditor project={id} />
       </DesignProvider>
       {panel && (
