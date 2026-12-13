@@ -102,8 +102,25 @@ export type ServerEvent =
 // The routes below used to be declared inside `apps/editor/src/api.ts`; they move here so the server and
 // the editor share one description of what each route answers (`.design/suite-architecture.md` §2.4).
 
+/** Optional HTTP operations, independent of iframe messaging. Reading files is required. */
+export interface BackendCapabilities {
+  write?: boolean;
+  assets?: boolean;
+  events?: boolean;
+  agent?: boolean;
+  git?: boolean;
+  export?: boolean;
+  history?: boolean;
+}
+
+/** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */
+export function backendSupports(capabilities: BackendCapabilities | undefined, key: keyof BackendCapabilities): boolean {
+  return capabilities === undefined || capabilities?.[key] === true;
+}
+
 /** What the editor learns about the server and its capabilities on load (`GET /api/health`). */
 export interface Health {
+  backendCapabilities?: BackendCapabilities;
   ok: boolean;
   /** image generation is set up (the server's /images route works) */
   imageGen?: boolean;
