@@ -25,10 +25,6 @@ type fileState struct {
 
 func version(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b))[:12] }
 
-func tracked(name string) bool {
-	return name == "canvas.json" || boardName.MatchString(name) && !strings.Contains(name, "..")
-}
-
 func project(root *os.Root, name string) (*os.Root, error) {
 	if !projectName.MatchString(name) {
 		return nil, fs.ErrInvalid
@@ -41,7 +37,7 @@ func project(root *os.Root, name string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	if f, e := dir.Lstat("canvas.json"); e != nil || !f.Mode().IsRegular() {
+	if projectKind(dir) == "" {
 		dir.Close()
 		return nil, fs.ErrNotExist
 	}
@@ -78,7 +74,7 @@ func checkDirs(dir *os.Root, d string) error {
 		if err != nil || !info.IsDir() {
 			return fs.ErrInvalid
 		}
-		for _, index := range []string{"canvas.json", "deck.json", "motion.json", "doc.json", "dash.json", "design-system.json"} {
+		for _, index := range indexByKind {
 			if _, err := dir.Lstat(d + "/" + index); !os.IsNotExist(err) {
 				return fs.ErrInvalid
 			}
@@ -112,6 +108,7 @@ func current(dir *os.Root, name string) (*fileState, error) {
 }
 
 func files(dir *os.Root) (map[string]*fileState, error) {
+	kind := projectKind(dir)
 	out := map[string]*fileState{}
 	err := fs.WalkDir(dir.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -123,7 +120,7 @@ func files(dir *os.Root) (map[string]*fileState, error) {
 			}
 			return nil
 		}
-		if tracked(name) && d.Type().IsRegular() && checkPath(dir, name) == nil {
+		if tracked(kind, name) && d.Type().IsRegular() && checkPath(dir, name) == nil {
 			f, err := current(dir, name)
 			if err != nil {
 				return err

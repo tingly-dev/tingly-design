@@ -64,7 +64,7 @@ packages/editor-kit 各产品面共用的、不依赖 store 的编辑器原语�
 packages/portal   各产品面都能挂载的启动页：项目发现、卡片、分组、回收站与导入；API 客户端、kind 预览、新建对话框与素材导入对话框由调用方传入，因此它从不引用编辑器或它的 store
 packages/sandbox    画板运行时（模板 → React、选中、就地改字）、看板运行时（dash API + d3）和 jQuery 执行器，esbuild 打成 IIFE
 packages/ui         Tingly Box 自己的 MUI 主题，以及从它的 `@tingly/ui` 与 Projects transcript 按需复制的原语（`@dc/ui`）；用 `packages/ui/scripts/sync-tingly-box.mjs` 刷新（这些文件是 MPL-2.0，见 .design/design-ui.md）
-go                  Canvas HTTP 处理器（Go + Goja）；cmd/td-server 独立启动，examples/go-host 以外部模块导入。
+go                  六类已有工程的 HTTP 处理器（Go + Goja）；cmd/td-server 独立启动，examples/go-host 以外部模块导入。
 apps/server         Hono：文件读写与版本、SSE、journal、文件监听、委托 claude CLI（一个项目一份对话）、用本机的 Chrome 和 ffmpeg 精确渲染动效、一键 PDF、git 提交、项目 .zip 导入导出、图像生成、看板的数据连接器；`tingly-design` 命令（cli.ts、commands.ts）和同一份命令作为 MCP 工具（mcp.ts）
 apps/editor         React + Vite + zustand 的编辑器：各类型共用的部件在 components/ 根下；每种类型的编辑器和它的状态在 components/<kind>/（canvas、slides、ds、dash、docs、motion）
 projects/           示例项目：tingly-box-console-canvas（画布）、tingly-design-intro-slides（幻灯片）、tingly-design-system（设计系统）、tingly-box-usage-dashboard（看板）、tingly-design-guide-doc（文档，含一个“架构”页签）、tingly-design-wechat-doc（含所有要素的文档，用来核对微信公众号导出）、tingly-design-motion（动效）；tingly-design-ui-canvas 是编辑器自己的设计画布
