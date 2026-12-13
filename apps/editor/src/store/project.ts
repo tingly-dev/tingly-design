@@ -1,35 +1,32 @@
-import { projectKind, type Conversation, type DeckJson, type ProjectKind, type Remark, type Turn } from '@dc/core';
-import { api, type FileState, type ServerEvent } from '../api';
+import { projectKind, type ProjectKind, type Remark, type Turn } from '@dc/core';
+import { api, type ServerEvent } from '../api';
+import type { StoreApi } from 'zustand';
+import type { CanvasState } from './canvas';
+import type { ReviewState } from './review';
+import type { SelectionState } from './selection';
+import type { UiState } from './ui';
+import type { SlidesState } from '../components/slides/state';
+import type { MotionState } from '../components/motion/state';
+import type { AgentState } from './agent';
+import type { PaneId, PanelTab } from '../panes';
+import { deckOf, slideIds, type ProjectState, type FileEntry } from './files';
 
-/**
- * Opening a project: the address, the cleared stage, the files / journal / transcript load, the
- * resulting kind and panes, a deck's wanted slide, and the server-event subscription. The store
- * supplies `get`, `set`, `toast`, the two deck selectors and the event handler as `ProjectCtx`, so
- * this module never imports `store.ts` and the loading and reset order stays exactly as it was.
- */
+type OpeningState = CanvasState & ProjectState & AgentState & ReviewState & SelectionState & UiState & SlidesState & MotionState;
 
-/** What this module reads or sets through the store; only the fields opening touches. */
-export interface ProjectState {
-  conversation: Conversation | null;
-  turns: Turn[];
-}
-
+/** Opening a project coordinates the slices in two phases: reset before I/O, install after. */
 export interface ProjectCtx {
   get(): ProjectState;
-  set(patch: Record<string, unknown>): void;
-  update(fn: (s: ProjectState) => Record<string, unknown>): void;
+  set: StoreApi<OpeningState>['setState'];
   toast(text: string): void;
-  slideIds(s: ProjectState): string[];
-  deckOf(s: ProjectState): DeckJson;
   onEvent(e: ServerEvent): void;
   /** the fields a newly opened project starts from, and the remarks this browser keeps for it */
-  agentReset(): Record<string, unknown>;
+  agentReset(): Partial<AgentState>;
   remarks(name: string): Remark[];
   clearPointers(): void;
-  initialPane(kind: ProjectKind): string | null;
+  initialPane(kind: ProjectKind): PaneId | null;
   /** the inspector tab the project opens on (the files list used to be a pane of its own) */
-  initialPanelTab(kind: ProjectKind): string;
-  initialChatOpen(kind: ProjectKind, pane: string | null): boolean;
+  initialPanelTab(kind: ProjectKind): PanelTab;
+  initialChatOpen(kind: ProjectKind, pane: PaneId | null): boolean;
 }
 
 let stopEvents: (() => void) | null = null;
@@ -47,18 +44,18 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   ctx.clearPointers();
   ctx.set({ project: name, loaded: false, files: {}, drafts: {}, previewEdits: {}, journal: [], selection: null, selected: [], lastScale: null, moveDrag: null, moveMenu: null, undo: [], redo: [], cropping: null, ...ctx.agentReset(), remarks: ctx.remarks(name), remarkFocus: null, slide: null, layout: null, present: null, motionView: null, send: null });
   const [{ files }, journal, conversation, turns] = await Promise.all([api.files(name), api.journal(name), api.conversation(name).catch(() => null), api.transcript(name).catch(() => [] as Turn[])]);
-  const entries: Record<string, { server: FileState | null; pending: unknown[] }> = {};
+  const entries: Record<string, FileEntry> = {};
   for (const [path, st] of Object.entries(files)) entries[path] = { server: st, pending: [] };
   const kind = projectKind(Object.keys(files));
   // read the saved tab before initialPane settles the pane (an old `files` pane becomes its tab once)
   const panelTab = kind ? ctx.initialPanelTab(kind) : 'props';
   const pane = kind ? ctx.initialPane(kind) : null;
-  ctx.update((s) => ({ files: entries, journal, loaded: true, kind, pane, panelTab, chatOpen: kind ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
+  ctx.set((s) => ({ files: entries, journal, loaded: true, kind, pane, panelTab, chatOpen: kind ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
   if (kind === 'slides') {
-    const ids = ctx.slideIds(ctx.get());
+    const ids = slideIds(ctx.get());
     const want = new URLSearchParams(location.search).get('s');
     const wantLayout = new URLSearchParams(location.search).get('l');
-    const deck = ctx.deckOf(ctx.get());
+    const deck = deckOf(ctx.get());
     const layout = wantLayout && deck.layouts?.[wantLayout] && Object.keys(files).includes(`layouts/${wantLayout}.html`) ? wantLayout : null;
     ctx.set({ slide: want && ids.includes(want) ? want : ids[0] ?? null, layout });
   }
