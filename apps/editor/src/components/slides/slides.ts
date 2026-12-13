@@ -9,6 +9,8 @@ import {
   slideFile,
   layoutFile,
   uniqueSectionKey,
+  insertPageAfter,
+  reconcileSlideOrder,
   uniqueSlideId,
   withSlideId,
   type DcElement,
@@ -88,11 +90,7 @@ export function addSlide(after: string | null = get().slide): string {
     group,
   });
   editDeck((d) => {
-    const order = d.order.filter((x) => ids.includes(x));
-    for (const x of ids) if (!order.includes(x)) order.push(x);
-    const at = after ? order.indexOf(after) + 1 : order.length;
-    order.splice(at > 0 ? at : order.length, 0, id);
-    d.order = order;
+    d.order = insertPageAfter(reconcileSlideOrder(d.order, ids), id, after);
   }, t('slides.journal.slideAdded', { id }), true, undefined, group);
   renumberSlides(group);
   goToSlide(id);
@@ -108,10 +106,7 @@ export function duplicateSlide(id: string): string | null {
   const group = newUndoGroup();
   edit(slideFile(copy), () => withSlideId(src, copy), { actor: 'human', summary: t('slides.journal.slideDuplicated', { id }), undoable: false, group });
   editDeck((d) => {
-    const order = d.order.filter((x) => ids.includes(x));
-    for (const x of ids) if (!order.includes(x)) order.push(x);
-    order.splice(order.indexOf(id) + 1, 0, copy);
-    d.order = order;
+    d.order = insertPageAfter(reconcileSlideOrder(d.order, ids), copy, id, 'first');
   }, t('slides.journal.slideAdded', { id: copy }), true, undefined, group);
   renumberSlides(group);
   goToSlide(copy);

@@ -2,7 +2,7 @@
  * Motion pieces in the editor: motion.json edits that keep what the file has,
  * the piece's formats (sizes), and where the stage stands.
  */
-import { attr, changeScope, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
+import { attr, changeScope, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../insert';
 import { filesOf, type ImportTarget } from '../ImportHere';
@@ -292,10 +292,7 @@ export function addScene(after: string | null = null): string {
   const src = newSlideSource(id, { size: m.formats[primaryFormat(m)]?.size, like: root ? attr(root, 'style') : undefined, title: t('starter.sceneTitle'), body: t('starter.sceneHint') });
   edit(sceneFile(id), () => src.replace('<section ', `<section data-duration="${formatTime(DEFAULT_SCENE_MS)}" `), { actor: 'human', summary: t('motion.journal.sceneCreated'), undoable: false });
   editMotion((raw) => {
-    const order = ids.slice();
-    const at = after ? order.indexOf(after) + 1 : order.length;
-    order.splice(at > 0 ? at : order.length, 0, id);
-    raw.order = order;
+    raw.order = insertPageAfter(ids, id, after);
   }, t('motion.journal.sceneAdded', { id }));
   return id;
 }
@@ -307,9 +304,7 @@ export function duplicateScene(id: string): string | null {
   const copy = uniqueSlideId(sceneFiles().map((f) => sceneIdOf(f)!), id + '-copy');
   edit(sceneFile(copy), () => withSlideId(src, copy), { actor: 'human', summary: t('motion.journal.sceneDuplicated', { id }), undoable: false });
   editMotion((raw) => {
-    const order = ids.slice();
-    order.splice(order.indexOf(id) + 1, 0, copy);
-    raw.order = order;
+    raw.order = insertPageAfter(ids, copy, id, 'first');
   }, t('motion.journal.sceneAdded', { id: copy }));
   return copy;
 }
