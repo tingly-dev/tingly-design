@@ -20,6 +20,8 @@ export default {
     boardHint: '这是画板的源文件。改文件（手改、Claude Code、git）后画布会实时更新。',
   },
   empty: {
+    selectForCode: '请选择画板或元素以查看代码。',
+    selectForTweaks: '请选择画板或元素以调整模板值。',
     goneFromScene: '这个元素已经不在场景里了。',
     goneFromDesign: '这个元素已经不在设计里了。',
     nothingSelected: '未选中任何内容',

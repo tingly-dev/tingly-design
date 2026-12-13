@@ -70,6 +70,10 @@ function Inspector() {
   // the theme is the whole work's, not the selection's: it shows whatever is selected
   if (tab === 'files' && isCanvas) {
     body = <FilesPane />;
+  } else if (isCanvas && !file && tab === 'code') {
+    body = <div className="empty">{t('panel.empty.selectForCode')}</div>;
+  } else if (isCanvas && !file && tab === 'tweaks') {
+    body = sel ? <div className="empty">{t('panel.empty.selectForTweaks')}</div> : <TemplateValues />;
   } else if (multi && tab === 'props') {
     body = <MultiProps />;
   } else if (tab === 'theme' && (slides || isCanvas)) {
