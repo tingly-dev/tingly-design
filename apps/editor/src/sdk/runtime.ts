@@ -15,6 +15,9 @@ export interface EditorHost {
   topBar: boolean;
   agent: boolean;
   git: boolean;
+  builtinAgent?: boolean;
+  builtinGit?: boolean;
+  export?: boolean;
   capabilities?: BackendCapabilities;
 }
 export let host: EditorHost | null = null;
@@ -28,6 +31,16 @@ export function attachHost(next: EditorHost): () => void {
 export function supports(key: keyof BackendCapabilities): boolean {
   if (host && (key === 'agent' || key === 'git') && !host[key]) return false;
   return backendSupports(host?.capabilities, key);
+}
+
+/** A host callback and the built-in surface are independent. Neither grants HTTP access. */
+export function builtinEnabled(key: 'agent' | 'git'): boolean {
+  return (key === 'agent' ? host?.builtinAgent : host?.builtinGit) !== false && supports(key);
+}
+
+/** Legacy shared menu followed server export; standalone browser actions were always available. */
+export function showExports(surface: 'shared' | 'local' = 'shared'): boolean {
+  return host?.export ?? (surface === 'local' || supports('export'));
 }
 
 export function outsideEditor(e: Event): boolean {

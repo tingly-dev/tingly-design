@@ -1,3 +1,4 @@
+import { canImportFiles } from '../../sdk/actions';
 import { useRef, useState } from 'react';
 import { IconTable } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -101,7 +102,7 @@ export function SlidesTopBar() {
       }}
     >
       <BarButton btnRef={playBtn} icon={<Presentation />} label={t('slides.toolbar.present')} menu on={menu === 'play'} onClick={() => setMenu('play')} />
-      <FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={() => slidesExportItems(direct, () => setConverting(true))} />
+      <FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={() => slidesExportItems(direct, canImportFiles() ? () => setConverting(true) : undefined)} />
       <PptxExportDialog />
       {menu === 'play' && (
         <Menu {...at(playBtn.current)} onClose={() => setMenu(null)} label={t('slides.toolbar.present')}>

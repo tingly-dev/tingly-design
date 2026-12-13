@@ -1,4 +1,4 @@
-import { host, supports, editorQuery } from '../sdk/runtime';
+import { builtinEnabled, host, supports, editorQuery } from '../sdk/runtime';
 import { projectKind, type ProjectKind, type Remark, type Turn } from '@dc/core';
 import { api, type ServerEvent } from '../api';
 import type { StoreApi } from 'zustand';
@@ -55,8 +55,8 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   const [{ files }, journal, conversation, turns] = await Promise.all([
     api.files(name),
     supports('history') ? api.journal(name) : [],
-    supports('agent') ? api.conversation(name).catch(() => null) : null,
-    supports('agent') ? api.transcript(name).catch(() => [] as Turn[]) : [],
+    builtinEnabled('agent') ? api.conversation(name).catch(() => null) : null,
+    builtinEnabled('agent') ? api.transcript(name).catch(() => [] as Turn[]) : [],
   ]);
   if (generation !== current) return;
   const entries: Record<string, FileEntry> = {};
@@ -65,7 +65,7 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   // read the saved tab before initialPane settles the pane (an old `files` pane becomes its tab once)
   const panelTab = kind ? ctx.initialPanelTab(kind) : 'props';
   const pane = kind ? ctx.initialPane(kind) : null;
-  ctx.set((s) => ({ files: entries, journal, loaded: true, kind, pane, panelTab, chatOpen: kind && supports('agent') ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
+  ctx.set((s) => ({ files: entries, journal, loaded: true, kind, pane, panelTab, chatOpen: kind && builtinEnabled('agent') ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
   if (kind === 'slides') {
     const ids = slideIds(ctx.get());
     const want = editorQuery().get('s');

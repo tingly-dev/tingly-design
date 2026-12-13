@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { inlineFontLinks } from '@dc/export';
 import { download } from './local';
+import { showExports, supports } from './sdk/runtime';
 import { api } from './api';
 import { t } from './i18n';
 import { toast } from './store';
@@ -13,6 +14,7 @@ import { toast } from './store';
 const chrome = new WeakMap<typeof api, Promise<boolean>>();
 /** Does the machine behind the server have a Chrome or Edge to print with? Asked once. */
 function hasChrome(): Promise<boolean> {
+  if (!supports('export')) return Promise.resolve(false);
   const pending = chrome.get(api);
   if (pending) return pending;
   const result = api.renderCapabilities().then((c) => c.chrome, () => false);
@@ -24,6 +26,7 @@ function hasChrome(): Promise<boolean> {
 export function useDirectPdf(): boolean | null {
   const [v, setV] = useState<boolean | null>(null);
   useEffect(() => {
+    if (!showExports()) return;
     let live = true;
     void hasChrome().then((c) => live && setV(c));
     return () => {

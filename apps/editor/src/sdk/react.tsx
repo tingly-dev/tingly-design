@@ -28,7 +28,17 @@ export interface DesignProviderProps {
   onOpenFolder?: DesignHostAction;
   onOpenGit?: DesignHostAction;
   onOpenChat?: DesignHostAction;
-  features?: { topBar?: boolean; agent?: boolean; git?: boolean };
+  features?: {
+    topBar?: boolean;
+    /** false vetoes both built-in and host destinations. */
+    agent?: boolean;
+    git?: boolean;
+    /** Omit the built-in surface without suppressing the corresponding host action. */
+    builtinAgent?: boolean;
+    builtinGit?: boolean;
+    /** Show browser exports even without server export, or hide export entry points. */
+    export?: boolean;
+  };
   children: ReactNode;
 }
 export interface DesignEditorProps { project: string }
@@ -62,12 +72,15 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, ...acti
   const topBar = features?.topBar !== false;
   const git = features?.git !== false;
   const agent = features?.agent !== false;
+  const builtinAgent = features?.builtinAgent !== false;
+  const builtinGit = features?.builtinGit !== false;
+  const showExport = features?.export;
   const [attempt, retry] = useState(0);
   const [state, setState] = useState<ConsoleProps['healthState'] | null>(null);
   const probe = useRef<{ client: ApiClient; attempt: number; result: ReturnType<ApiClient['health']> } | null>(null);
   const [error, setError] = useState<string>();
   useLayoutEffect(() => {
-    const session: EditorHost = { root: root.current!, project, topBar, agent, git, capabilities: {},
+    const session: EditorHost = { root: root.current!, project, topBar, agent, git, builtinAgent, builtinGit, export: showExport, capabilities: {},
       get navigate() { return current.current.navigate; },
       get onOpenProject() { return current.current.onOpenProject; },
       get onOpenFolder() { return current.current.onOpenFolder; },
@@ -105,7 +118,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, ...acti
       restoreAssets();
       detach();
     };
-  }, [client, assetBase, project, topBar, agent, git, attempt]);
+  }, [client, assetBase, project, topBar, agent, git, builtinAgent, builtinGit, showExport, attempt]);
   return (
     <div ref={root} data-design-editor="" style={{ height: '100%', contain: 'layout paint', ...(!topBar && { '--topbar-h': '0px' }) }}>
       <MuiProvider>

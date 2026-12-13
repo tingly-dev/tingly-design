@@ -1,4 +1,4 @@
-import { host, supports } from './runtime';
+import { builtinEnabled, host, supports } from './runtime';
 
 type Action = 'home' | 'switchProject' | 'openFolder' | 'git' | 'chat';
 type Run = () => void | Promise<void>;
@@ -30,7 +30,7 @@ function resolve(action: Action): Run | 'builtin' | null {
       if (session && !session[key]) return null;
       const open = action === 'git' ? session?.onOpenGit : session?.onOpenChat;
       if (open) return () => open(context());
-      return supports(key) ? 'builtin' : null;
+      return builtinEnabled(key) ? 'builtin' : null;
     }
     default: return null;
   }
@@ -54,4 +54,10 @@ export function canListProjects(): boolean {
 
 export function canReadEntries(): boolean {
   return !host || host.capabilities === undefined;
+}
+
+// File/folder imports keep originals via upload; linked pages and conversions
+// need separate project routes. None are advertised by the explicit contract.
+export function canImportFiles(): boolean {
+  return host?.capabilities === undefined;
 }

@@ -1,6 +1,6 @@
 import { actionSource } from '../sdk/actions';
 import { runCommand } from '../palette';
-import { supports } from '../sdk/runtime';
+import { builtinEnabled } from '../sdk/runtime';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -93,7 +93,7 @@ export function PaneToggles({ kind }: { kind: ProjectKind }) {
         onClick={() => runCommand('view.chat', t)}
         data-pane="chat"
       />}
-      {KIND_PANE_IDS[kind].filter((id) => id !== 'review' || supports('agent')).map((id) => {
+      {KIND_PANE_IDS[kind].filter((id) => id !== 'review' || builtinEnabled('agent')).map((id) => {
         const def = PANE_DEF[id];
         return (
           <BarButton

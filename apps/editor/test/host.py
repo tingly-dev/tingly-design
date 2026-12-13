@@ -18,12 +18,17 @@ with sync_playwright() as pw:
         requests.append((req.method, path))
         if path == 'health':
             return route.fulfill(json={'ok': True, 'backendCapabilities': caps})
+        if path == 'render' and caps.get('export'):
+            return route.fulfill(json={'chrome':False,'ffmpeg':False})
         if caps.get('agent') and path.endswith(('/conversation','/transcript','/image-gen','/references')):
             return route.fulfill(json=[] if path.endswith('/transcript') else {'references': []})
         if path.endswith('/journal') and caps.get('history'):
             return route.fulfill(json=[])
         if path.endswith('/git/stages') and caps.get('git'):
             return route.fulfill(json={'repo': True, 'stages': [{'id':'abc', 'message':'Saved stage', 'at':1}]})
+        if not path.startswith('projects/'):
+            errors.append(path)
+            return route.abort()
         project = path.split('/')[1]
         if project == 'fail' and requests.count(('GET', path)) == 1:
             return route.fulfill(status=403, json={'error': 'denied'})
@@ -195,8 +200,44 @@ with sync_playwright() as pw:
     assert not page.locator('.chat-pane').count() and requests == before, requests
     expect(page.locator('.composer-card').first).to_be_visible()
     stop()
+    # Host-only actions, even on a full backend with a remembered open conversation.
+    caps = {'agent': True, 'git': True, 'export': True}
+    page.evaluate("localStorage.setItem('dc.chat','1')")
+    start('{...callbacks,features:{builtinAgent:false,builtinGit:false,export:false}}')
+    assert not page.locator('.chat-pane,.composer-card,[data-pane=review],[aria-label="Export A"],[aria-label="Export"]').count()
+    page.locator('[data-pane=chat]').click()
+    page.locator('[data-git]').click()
+    assert page.evaluate('calls.slice(-2)') == [[key, {'project':'two','readOnly':True}] for key in ('chat','git')]
+    search.press('Control+k')
+    for term, selector in [('export','[data-cmd^="export."]'), ('settings','[data-cmd="app.settings"]')]:
+        query.fill(term)
+        assert not page.locator(selector).count()
+    query.fill('chat')
+    expect(page.locator('[data-cmd="view.chat"]')).to_be_visible()
+    page.evaluate("mount('two', {features:{builtinAgent:false,builtinGit:false,export:false}})")
+    expect(page.locator('[data-cmd="view.chat"],[data-pane=chat],[data-git]')).to_have_count(0)
+    assert requests == [('GET','health'), ('GET','projects/two/files')], requests
+    stop()
     start('{...callbacks,features:{git:false,agent:false}}')
-    assert not page.locator('[data-git], [data-pane=chat]').count()
+    expect(page.locator('[aria-label="Export"]').first).to_be_visible()
+    assert not page.locator('[data-git], [data-pane=chat], .composer-card, .chat-pane').count()
+    assert requests == [('GET','health'), ('GET','projects/two/files'), ('GET','render')], requests
+    stop()
+    caps = {}
+    start('{features:{export:true}}')
+    page.locator('[aria-label="Export"]').click()
+    expect(page.locator('.menu')).to_contain_text('PNG image')
+    expect(page.locator('.menu')).not_to_contain_text('.zip')
+    expect(page.locator('.menu')).not_to_contain_text('Import')
+    page.keyboard.press('Escape')
+    search.press('Control+k')
+    query.fill('export')
+    expect(page.locator('[data-cmd="export.png"]')).to_be_visible()
+    assert not page.locator('[data-cmd="export.project"]').count()
+    with page.expect_download() as download:
+        page.locator('[data-cmd="export.png"]').click()
+    assert download.value.suggested_filename.endswith('.png')
+    assert requests == [('GET','health'), ('GET','projects/two/files')], requests
     stop()
     assert not errors, errors
     browser.close()

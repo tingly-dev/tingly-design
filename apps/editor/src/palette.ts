@@ -1,5 +1,5 @@
 import { actionSource, canListProjects, dispatchAction } from './sdk/actions';
-import { supports } from './sdk/runtime';
+import { builtinEnabled, showExports, supports } from './sdk/runtime';
 import type { TFunction } from 'i18next';
 import { commandsFor, type CommandRow, type ProjectCard, type ProjectKind } from '@dc/core';
 import { addBoard, addPage } from './actions';
@@ -103,18 +103,22 @@ export function commandRows(ctx: CommandContext): CommandRow[] {
       enabled: true,
     });
   }
-  return rows.filter(({ id }) => {
-    if (id === 'view.chat') return !!actionSource('chat');
-    if (id === 'project.switch') return !!actionSource('switchProject');
-    if (id.startsWith('new.')) return supports('write');
-    if (id === 'app.settings') return supports('agent');
-    if (id.startsWith('export.')) return supports('export');
-    return true;
-  });
+  return rows.filter(({ id }) => commandAllowed(id));
+}
+
+// Check again when invoked: a command may outlive the row that offered it.
+function commandAllowed(id: string): boolean {
+  if (id === 'view.chat') return !!actionSource('chat');
+  if (id === 'project.switch') return !!actionSource('switchProject');
+  if (id.startsWith('new.')) return supports('write');
+  if (id === 'app.settings') return builtinEnabled('agent');
+  if (id.startsWith('export.')) return showExports() && (id !== 'export.project' || supports('export'));
+  return true;
 }
 
 /** What a command publishes as soon as it runs; a thrown error (or a rejected promise) becomes a toast. */
 export function executeCommand(id: string, t: TFunction): void | Promise<void> {
+  if (!commandAllowed(id)) return;
   switch (id) {
     case 'new.tab':
       addTab(t('docs.tab.newTitle'));
@@ -163,7 +167,7 @@ export function executeCommand(id: string, t: TFunction): void | Promise<void> {
   }
   if (EXPORT_ITEM[id]) {
     const item = offered(EXPORT_ITEM[id]);
-    if (!item) throw new Error(t('palette.reason.noTarget'));
+    if (!item || item.disabled) throw new Error(t('palette.reason.noTarget'));
     return item.run();
   }
   if (canListProjects() && id.startsWith('project:')) {

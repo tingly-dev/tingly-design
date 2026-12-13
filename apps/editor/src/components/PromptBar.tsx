@@ -1,4 +1,4 @@
-import { supports } from '../sdk/runtime';
+import { builtinEnabled } from '../sdk/runtime';
 import { useTranslation } from 'react-i18next';
 import { elementLabel, attr, type Attachment } from '@dc/core';
 import { display, parsed, useCanvas, useStore } from '../store';
@@ -51,7 +51,7 @@ export function PromptBar() {
     return delegateToClaude(file, tid, req, files);
   };
 
-  if (!supports('agent')) return null;
+  if (!builtinEnabled('agent')) return null;
   return (
     <RequestBar
       variant="prompt"
