@@ -10,9 +10,9 @@ Use Node 22.12+, npm, the repository's pnpm and Go versions, and Python 3 with P
 out=$(mktemp -d)
 pnpm bundle
 node scripts/check-sdk.mjs "$out"  # npm pack the unscoped variant; no publish
-go build -C apps/server-go -o "$out/server-go" .
+go build -C go -o "$out/td-server" ./cmd/td-server
 python3 -I examples/sdk-host/script/accept.py "$out"/tingly-design-*.tgz \
-  "$out/server-go" script/fixtures/backend-canvas "$out/shots"
+  "$out/td-server" script/fixtures/backend-canvas "$out/shots"
 ```
 
 Keep the system temporary directory outside the checkout. The runner installs the tarball and host dependencies via npm (set `npm_config_offline=true` with a primed npm cache), checks the dependency tree, then builds **one** production preview. It runs Go and the installed Node server in succession on loopback with separate tokens and fresh copies of the two projects. It prints the package hash, versions, health capabilities and browser API requests per scenario. The last argument is an optional directory for light screenshots. Only the temporary installations, projects and server processes created by the runner are cleaned up.
@@ -61,7 +61,7 @@ p.write_text(p.read_text().replace('Before</h1>', 'Poster</h1><img src="assets/p
 PY
 export DC_API_TOKEN="$(openssl rand -hex 32)"
 
-# Go: set GO_SERVER to the standalone executable built from apps/server-go.
+# Go: set GO_SERVER to the standalone executable built from go/cmd/td-server.
 export BACKEND=http://127.0.0.1:48319/td
 DC_BASE_PATH=/td "$GO_SERVER" -addr 127.0.0.1:48319 &
 backend_pid=$!

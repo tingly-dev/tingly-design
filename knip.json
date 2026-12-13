@@ -15,7 +15,7 @@
       "entry": [
         "scripts/*.mjs",
         "script/check/*.mjs",
-        "apps/server-go/card.js"
+        "go/card.js"
       ]
     },
     "examples/sdk-host": {

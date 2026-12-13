@@ -1,45 +1,19 @@
-package main
+package design
 
 import (
 	"bytes"
 	"crypto/subtle"
 	"encoding/json"
-	"flag"
 	"io/fs"
-	"log"
 	"mime"
 	"net/http"
 	"os"
 	"path"
 	"strings"
-	"sync"
 	"time"
 )
 
 type object = map[string]any
-type server struct {
-	root        *os.Root
-	token, base string
-	sessions    sync.Map // project name -> *session
-}
-
-func main() {
-	addr := flag.String("addr", "127.0.0.1:4319", "HTTP listen address")
-	flag.Parse()
-	root, err := os.OpenRoot(os.Getenv("DC_PROJECTS"))
-	if err != nil {
-		log.Fatal("DC_PROJECTS must name an existing projects directory")
-	}
-	defer root.Close()
-	base := strings.TrimRight(os.Getenv("DC_BASE_PATH"), "/")
-	if base != "" && (!strings.HasPrefix(base, "/") || path.Clean(base) != base) {
-		log.Fatal("invalid DC_BASE_PATH")
-	}
-	s := server{root: root, token: strings.TrimSpace(os.Getenv("DC_API_TOKEN")), base: base}
-	h := http.Server{Addr: *addr, Handler: s.handler(), ReadTimeout: 15 * time.Second, IdleTimeout: time.Minute}
-	log.Printf("listening on %s%s", *addr, base)
-	log.Fatal(h.ListenAndServe())
-}
 
 func reply(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -53,7 +27,7 @@ func fail(w http.ResponseWriter, status int, code string) {
 
 const eventRoute = "GET /api/projects/{p}/events"
 
-func (s *server) handler() http.Handler {
+func (s *Handler) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, object{
@@ -98,7 +72,7 @@ func (s *server) handler() http.Handler {
 	}))
 }
 
-func (s *server) list(w http.ResponseWriter, r *http.Request) {
+func (s *Handler) list(w http.ResponseWriter, r *http.Request) {
 	entries, err := fs.ReadDir(s.root.FS(), ".")
 	if err != nil {
 		fail(w, 500, "readFailed")
@@ -116,7 +90,7 @@ func (s *server) list(w http.ResponseWriter, r *http.Request) {
 			fail(w, 422, "invalidCanvas")
 			return
 		}
-		data, err := card(string(b))
+		data, err := s.card(string(b))
 		if err != nil {
 			fail(w, 422, "invalidCanvas")
 			return
@@ -129,7 +103,7 @@ func (s *server) list(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, cards)
 }
 
-func (s *server) serveProject(w http.ResponseWriter, r *http.Request) {
+func (s *Handler) serveProject(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("p")
 	dir, err := project(s.root, name)
 	if err != nil {
@@ -157,7 +131,7 @@ func (s *server) serveProject(w http.ResponseWriter, r *http.Request) {
 		state.mu.Unlock()
 		reply(w, 200, entries)
 	case eventRoute:
-		state.stream(w, r)
+		state.stream(w, r, s.done)
 	case "GET /api/projects/{p}/raw/{rel...}":
 		raw(w, r, dir)
 	default:

@@ -47,7 +47,7 @@ For **every** row, read = `health` + `files` including the index and referenced 
 
 ## Operation inventory
 
-Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, including URL builders. See [createApi](../../packages/api-client/src/api.ts) for verbs, parameters and bodies; [OpenAPI](backend-openapi.yaml) covers only the portable probe, **not** all rows. Node implements the server operations below (route presence, not unconditional availability). Go column = [registered routes](../../apps/server-go/main.go), not what the SDK necessarily calls. “No” means no such service. Go tracks `canvas.json` and allowed board paths; its raw allowlist is images/fonts under `uploads/`, `assets/` or `fonts/`.
+Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, including URL builders. See [createApi](../../packages/api-client/src/api.ts) for verbs, parameters and bodies; [OpenAPI](backend-openapi.yaml) covers only the portable probe, **not** all rows. Node implements the server operations below (route presence, not unconditional availability). Go column = [registered routes](../../go/routes.go), not what the SDK necessarily calls. “No” means no such service. Go tracks `canvas.json` and allowed board paths; its raw allowlist is images/fonts under `uploads/`, `assets/` or `fonts/`.
 
 **Gate** describes the mounted [editor client proxy](../../apps/editor/src/api.ts) with an explicit capability object at `45069104`, not a permission check in the standalone HTTP client. `base` is mandatory, `+` requires both, `url` constructs a string without checking access, `extra` has no opt-in and the proxy rejects it **even with all flags true**. These labels are not new wire fields. The last column gives consequences, not a promise that every unsupported control is hidden.
 
@@ -140,7 +140,7 @@ Stop only your own process and discard the temporary files. For each run use a f
 
 ## Evidence and limits
 
-At `45069104`, the three profiles below were rechecked under `/sdk` on isolated fixtures (Node 22.23.2, Go 1.27.3). `go test -C apps/server-go -count=1 ./...` separately covers access, scope, conditional writes, events, Goja and health. These implementation tests are not portable probes.
+At `45069104`, the three profiles below were rechecked under `/sdk` on isolated fixtures (Node 22.23.2, Go 1.27.3). `go test -C go -count=1 ./...` separately covers access, scope, conditional writes, events, Goja and health. These implementation tests are not portable probes.
 
 Original evidence: the same `--write "$p" --events --journal` run passed on each isolated target below. All three returned a file event with the client ID, rejected stale and missing-file bases with `current`, preserved the version on a no-op and returned the edited snapshot on reopen.
 
@@ -150,7 +150,7 @@ Original evidence: the same `--write "$p" --events --journal` run passed on each
 | Go 1.27.3, `55962754` | root `--assets` | Declared capabilities, public PNG |
 | Same Go build | `/td` `--auth --private-assets` | Anonymous 401, Bearer PNG, `assets:false` |
 
-For Go, build with `go build -C apps/server-go -o "$work/backend" .` and run `"$work/backend" -addr 127.0.0.1:14319` with the environment above and corresponding `DC_BASE_PATH`. The Go journal is in memory; `history:false` is intentional.
+For Go, build with `go build -C go -o "$work/backend" ./cmd/td-server` and run `"$work/backend" -addr 127.0.0.1:14319` with the environment above and corresponding `DC_BASE_PATH`. The Go journal is in memory; `history:false` is intentional.
 
 - `python3 -I script/backend-contract-test.py` additionally needs Node and workspace dependencies: it compares methods, paths and query names to real `createApi` calls, checks schema syntax and local references, and rejects incomplete 409 responses. It also checks the tables above against the core kind/index registry, capability interface, actual `backendSupports` behavior and both typed and runtime client inventories. Keep one member per group assignment, separated by spaces. This catches omissions, duplicates and unknown gate names; group semantics, Go support and UI behavior are source reviews, not inferred or certified by this check. It is not a full OpenAPI linter.
 - `pnpm --filter @dc/server test test/contract.test.ts`: 36 Node reference tests, including broader project operations, file deletion, auth, assets/entry, SSE, journal, delegation, versions, git, conversions and AI settings. The suite owns its Node server and fixtures; it is **not** the portable test. Wire sources: `packages/core/src/{apiContract,apiTypes}.ts`, `packages/api-client/src/index.ts`, `apps/server/src/app.ts`, `routes/{assets,history,dashboards}.ts` and `store/paths.ts`.

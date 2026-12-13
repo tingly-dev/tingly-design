@@ -1,4 +1,4 @@
-package main
+package design
 
 import (
 	"bufio"
@@ -18,11 +18,11 @@ import (
 
 const prefix = "/td/api/projects/demo/"
 
-func fixture(t *testing.T, token string) *server {
+func fixture(t *testing.T, token string) *Handler {
 	t.Helper()
 	root := t.TempDir()
 	dir := filepath.Join(root, "demo")
-	if err := os.CopyFS(dir, os.DirFS("../../projects/tingly-box-console-canvas")); err != nil {
+	if err := os.CopyFS(dir, os.DirFS("../projects/tingly-box-console-canvas")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(filepath.Join(dir, "uploads"), 0700); err != nil {
@@ -31,12 +31,12 @@ func fixture(t *testing.T, token string) *server {
 	if err := os.WriteFile(filepath.Join(dir, "uploads", "a b.png"), []byte("picture"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	d, err := os.OpenRoot(root)
+	d, err := NewHandler(Options{ProjectsDir: root, BasePath: "/td", APIToken: token})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	return &server{root: d, base: "/td", token: token}
+	return d
 }
 
 func request(h http.Handler, method, path, body, token string) *httptest.ResponseRecorder {
@@ -57,7 +57,7 @@ func check(t *testing.T, w *httptest.ResponseRecorder, status int, contains stri
 }
 
 func TestAccess(t *testing.T) {
-	h := fixture(t, "secret").handler()
+	h := fixture(t, "secret")
 	for _, path := range []string{"/td/api/health", prefix + "files", prefix + "raw/uploads/a%20b.png"} {
 		for _, token := range []string{"", "wrong"} {
 			check(t, request(h, "GET", path+"?token=secret", "", token), 401, "unauthorized")
@@ -71,7 +71,7 @@ func TestAccess(t *testing.T) {
 
 func TestScope(t *testing.T) {
 	s := fixture(t, "")
-	h := s.handler()
+	h := s
 	for _, p := range []string{"demo/child/canvas.json", "demo/child/hidden.dc.html", "private.dc.html"} {
 		if err := s.root.MkdirAll(filepath.Dir(p), 0700); err != nil {
 			t.Fatal(err)
@@ -101,7 +101,7 @@ func TestScope(t *testing.T) {
 
 func TestCAS(t *testing.T) {
 	s := fixture(t, "")
-	h := s.handler()
+	h := s
 	target := prefix + "file?path=sub%2Ftest.dc.html"
 	check(t, request(h, "PUT", target, `{}`, ""), 400, "contentMissing")
 	check(t, request(h, "PUT", target, `{"content":"x","baseVersion":"stale"}`, ""), 409, `"current":null`)
@@ -117,7 +117,11 @@ func TestCAS(t *testing.T) {
 	if a, b := <-results, <-results; a+b != 609 {
 		t.Fatalf("concurrent saves: %d %d", a, b)
 	}
-	reopened := (&server{root: s.root, base: s.base}).handler()
+	reopened, err := NewHandler(Options{ProjectsDir: s.root.Name(), BasePath: s.base})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
 	w := request(reopened, "GET", prefix+"files", "", "")
 	var data struct{ Files map[string]fileState }
 	if err := json.Unmarshal(w.Body.Bytes(), &data); err != nil {
@@ -132,7 +136,7 @@ func TestCAS(t *testing.T) {
 }
 
 func TestEvents(t *testing.T) {
-	h := fixture(t, "secret").handler()
+	h := fixture(t, "secret")
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 	client := &http.Client{Timeout: 3 * time.Second}
@@ -160,15 +164,15 @@ func TestEvents(t *testing.T) {
 }
 
 func TestGoja(t *testing.T) {
-	h := fixture(t, "").handler()
+	h := fixture(t, "")
 	w := request(h, "GET", "/td/api/projects", "", "")
 	check(t, w, 200, `"count":5`)
 	check(t, w, 200, `"boards":[{"h":760,"title":"Team settings"`)
-	c, err := card(`{"title":"throw Error()","order":["missing","b"],"boards":{"a":{},"b":{}}}`)
+	c, err := h.card(`{"title":"throw Error()","order":["missing","b"],"boards":{"a":{},"b":{}}}`)
 	if err != nil || c["count"] != float64(2) || c["title"] != "throw Error()" {
 		t.Fatal(c, err)
 	}
-	if _, err := card(strings.Repeat(" ", maxIndex+1)); err == nil {
+	if _, err := h.card(strings.Repeat(" ", maxIndex+1)); err == nil {
 		t.Fatal("index limit")
 	}
 	if _, err := runJS(goja.MustCompile("test", "for(;;){}", true), "", time.Millisecond); err == nil {
@@ -181,10 +185,39 @@ func TestGoja(t *testing.T) {
 }
 
 func TestHealth(t *testing.T) {
-	h := fixture(t, "").handler()
+	h := fixture(t, "")
 	w := request(h, "GET", "/td/api/health", "", "")
 	for _, field := range []string{`"ok":true`, `"protocol":2`, `"basePath":"/td"`, `"claudeCli":false`, `"projectsDir":""`, `"links":false`, `"write":true`, `"assets":true`, `"events":true`, `"history":false`} {
 		check(t, w, 200, field)
 	}
 	check(t, request(h, "GET", "/td/api/ai-config", "", ""), 404, "notFound")
+}
+
+func TestHandlerOptions(t *testing.T) {
+	root := t.TempDir()
+	for _, opts := range []Options{{}, {ProjectsDir: root, BasePath: "relative"}, {ProjectsDir: root, BasePath: "/a/../b"}} {
+		if h, err := NewHandler(opts); err == nil {
+			h.Close()
+			t.Fatalf("accepted %+v", opts)
+		}
+	}
+	t.Setenv("DC_API_TOKEN", "not-a-library-option")
+	h, err := NewHandler(Options{ProjectsDir: root, BasePath: "/nested/td/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	check(t, request(h, "GET", "/nested/td/api/health", "", ""), 200, `"basePath":"/nested/td"`)
+	check(t, request(h, "GET", "/api/health", "", ""), 404, "")
+}
+
+func TestGojaCapacityPerHandler(t *testing.T) {
+	a, b := fixture(t, ""), fixture(t, "")
+	for range cap(a.slots) {
+		a.slots <- struct{}{}
+	}
+	if _, err := a.card(`{}`); err == nil {
+		t.Fatal("expected busy handler")
+	}
+	check(t, request(b, "GET", "/td/api/projects", "", ""), 200, `"count":5`)
 }
