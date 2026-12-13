@@ -1,3 +1,6 @@
+import { IconGitBranch } from '@tabler/icons-react';
+import { runCommand } from '../palette';
+import { actionSource } from '../sdk/actions';
 import { host, supports } from '../sdk/runtime';
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -114,6 +117,7 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
   const project = useStore((s) => s.project);
   // a kind preview says so where every kind already shows what this window is, and offers the real editor
   const preview = previewReadOnly();
+  const git = actionSource('git');
   if (host && !host.topBar) return null;
   return (
     <header className="topbar dashbar" role="banner" aria-label={t('common.topbar.label')}>
@@ -134,8 +138,10 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
       {kind && <BarButton icon={<SearchIcon />} label={t('common.search')} title={t('search.title')} onClick={openSearch} data-search="" />}
       {kind && <PaneToggles kind={kind} />}
       {supports('history') && <SyncStatus />}
-      <span className="tsep" />
-      {!host && <MoreMenu />}
+      {(git === 'host' || (git && !supports('history'))) && (
+        <BarButton icon={<IconGitBranch size={16} />} label={t('canvas.journal.git')} data-git="" onClick={() => runCommand('project.git', t)} />
+      )}
+      {!host && <><span className="tsep" /><MoreMenu /></>}
     </header>
   );
 }

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { ProjectKind } from '@dc/core';
+import { supports } from '../sdk/runtime';
 import { COMMON_SHORTCUTS, KIND_SHORTCUTS, type Shortcut } from '../shortcutHelp';
 import { useStore } from '../store';
 import { Dialog } from './Dialog';
@@ -29,7 +30,7 @@ export function ShortcutsHost() {
   return (
     <Dialog label={t('common.shortcut.title')} className="shortcutsdlg" onClose={() => useStore.setState({ shortcutsOpen: false })}>
       <h3>{t('common.shortcut.everywhere')}</h3>
-      <Rows rows={COMMON_SHORTCUTS} />
+      <Rows rows={COMMON_SHORTCUTS.filter(r => r.id !== 'versions' || supports('history'))} />
       <h3>{t('common.shortcut.inThisKind')}</h3>
       <Rows rows={KIND_SHORTCUTS[kind]} />
     </Dialog>

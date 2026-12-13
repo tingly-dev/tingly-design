@@ -13,7 +13,7 @@ export interface UiState {
   panelTab: PanelTab;
   /** the AI settings dialog (components/AiSettings.tsx), opened from the launcher, the project menu and the prompt bar */
   aiSettingsOpen: boolean;
-  journalOpen: boolean;
+  journalOpen: boolean | 'stages';
   /** the "Keyboard shortcuts" dialog */
   shortcutsOpen: boolean;
   /** the project-wide search dialog (components/Search.tsx), opened with Cmd/Ctrl+K or the bar's button */

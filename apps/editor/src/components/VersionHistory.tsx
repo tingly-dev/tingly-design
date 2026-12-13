@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VersionMeta } from '@dc/core';
 import { api, type VersionDetail } from '../api';
+import { previewReadOnly } from '../preview';
+import { supports } from '../sdk/runtime';
 import { fmtDateTime, fmtSize } from '../format';
 import { isSaving, waitForSaves } from '../editEngine';
 import { toast, useStore } from '../store';
@@ -119,9 +121,10 @@ function VersionHistory({ project, onClose }: { project: string; onClose: () => 
   const changed = detail?.changes.filter((f) => f.status !== 'same') ?? [];
   const shown = changed.slice(0, SHOWN);
 
+  const write = supports('write') && !previewReadOnly();
   return (
     <Dialog label={t('versions.title')} className="versionsdlg" onClose={onClose}>
-      <form
+      {write && <form
         className="vnew"
         onSubmit={(e) => {
           e.preventDefault();
@@ -140,7 +143,7 @@ function VersionHistory({ project, onClose }: { project: string; onClose: () => 
         <button className="btn primary sm" type="submit" disabled={busy} data-versions-save="">
           {t('versions.save')}
         </button>
-      </form>
+      </form>}
       <p className="hint vusage">
         {t('versions.usage', { count: versions?.length ?? 0, size: fmtSize(usage?.bytes ?? 0) })}
       </p>
@@ -192,10 +195,10 @@ function VersionHistory({ project, onClose }: { project: string; onClose: () => 
                   {changed.length > shown.length && <p className="hint">{t('versions.more', { count: changed.length - shown.length })}</p>}
                 </>
               )}
-              <p className="hint">{t('versions.restoreHint')}</p>
+              {write && <><p className="hint">{t('versions.restoreHint')}</p>
               <button className="btn primary" type="button" disabled={busy || changed.length === 0} onClick={() => void restore()} data-versions-restore="">
                 {t('versions.restore')}
-              </button>
+              </button></>}
             </>
           )}
         </section>

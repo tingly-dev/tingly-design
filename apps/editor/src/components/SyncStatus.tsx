@@ -20,7 +20,7 @@ export function SyncStatus() {
   return (
     <button
       className="tb syncchip"
-      aria-pressed={open}
+      aria-pressed={!!open}
       aria-label={t('common.sync.label', { state: word })}
       title={t(`common.sync.${state}Hint`)}
       data-state={state}

@@ -1,3 +1,5 @@
+import { actionSource } from '../sdk/actions';
+import { previewReadOnly } from '../preview';
 import { supports } from '../sdk/runtime';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -461,7 +463,11 @@ export function JournalPopover() {
   const open = useStore((s) => s.journalOpen);
   const journal = useStore((s) => s.journal);
   const project = useStore((s) => s.project);
-  const [tab, setTab] = useState<'changes' | 'stages'>('changes');
+  const git = actionSource('git') === 'builtin';
+  const history = supports('history');
+  const write = supports('write') && !previewReadOnly();
+  const tab = git && (!history || open === 'stages') ? 'stages' : 'changes';
+  const title = t(history ? 'canvas.journal.title' : 'canvas.journal.stageTab');
   const [stages, setStages] = useState<{ repo: boolean; list: Stage[] } | null>(null);
   const [committing, setCommitting] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
@@ -477,46 +483,48 @@ export function JournalPopover() {
     if (open && tab === 'stages') loadStages();
   }, [open, tab, loadStages]);
   // the dialogs outlive the popover: a click in them counts as outside the popover, which closes it
-  const dialog =
+  const dialog = git && write && (
     (committing && project && createPortal(<CommitDialog project={project} onClose={closeCommit} />, document.body)) ||
-    (stage && project && createPortal(<StageDialog project={project} stage={stage} onClose={closeStage} onDone={loadStages} />, document.body));
-  if (!open) return dialog || null;
+    (stage && project && createPortal(<StageDialog project={project} stage={stage} onClose={closeStage} onDone={loadStages} />, document.body))
+  );
+  if (!open || (!history && !git)) return dialog || null;
   return (
-    <section className="journal-pop" aria-label={t('canvas.journal.title')}>
+    <section className="journal-pop" aria-label={title}>
       {dialog}
       <header>
-        {t('canvas.journal.title')}
-        {supports('git') && <>
-        <Segmented
-          value={tab}
-          data="jtab"
-          label={t('canvas.journal.title')}
-          options={[
-            { value: 'changes', label: t('canvas.journal.changeTab') },
-            { value: 'stages', label: t('canvas.journal.stageTab') },
-          ]}
-          onChange={setTab}
-        />
-        <button className="btn" title={t('canvas.journal.commitHint')} data-commit="" onClick={() => setCommitting(true)}>
+        {title}
+        {git && history && (
+          <Segmented
+            value={tab}
+            data="jtab"
+            label={t('canvas.journal.title')}
+            options={[
+              { value: 'changes', label: t('canvas.journal.changeTab') },
+              { value: 'stages', label: t('canvas.journal.stageTab') },
+            ]}
+            onChange={(value) => useStore.setState({ journalOpen: value === 'stages' ? 'stages' : true })}
+          />
+        )}
+        {git && write && <button className="btn" title={t('canvas.journal.commitHint')} data-commit="" onClick={() => setCommitting(true)}>
           {t('canvas.journal.commit')}
-        </button>
-        </>}
+        </button>}
         <button className="ib" aria-label={t('common.close')} onClick={() => useStore.setState({ journalOpen: false })}>
           <Close />
         </button>
       </header>
-      <p className="jhelp">
+      {write && <p className="jhelp">
+        {history && <>
         <b>{t('canvas.journal.undoTitle')}</b> {t('canvas.journal.undoHelp')}
         <br />
-        <b>{t('canvas.journal.lineTitle')}</b> {t('canvas.journal.lineHelp')}
-        {supports('git') && <><br />
+        <b>{t('canvas.journal.lineTitle')}</b> {t('canvas.journal.lineHelp')}</>}
+        {git && <>{history && <br /> }
         <b>{t('canvas.journal.commitTitle')}</b> {t('canvas.journal.commitHint')}
         <br />
         <b>{t('canvas.journal.stageTitle')}</b> {t('canvas.journal.stageHelp')}</>}
-      </p>
+      </p>}
       {tab === 'stages' ? (
         <div className="journal" aria-live="polite" data-stages="">
-          {(!stages || stages.list.length === 0) && <div className="empty">{stages === null ? t('canvas.journal.commitChecking') : t('canvas.journal.stageEmpty')}</div>}
+          {(!stages || stages.list.length === 0) && <div className="empty">{stages === null ? t('canvas.journal.commitChecking') : t(write ? 'canvas.journal.stageEmpty' : 'canvas.journal.noCommits')}</div>}
           {stages?.list.map((s) => (
             <div className="sline" key={s.id}>
               <div className="who">
@@ -526,9 +534,9 @@ export function JournalPopover() {
                   <span>{time(s.at)}</span>
                 </div>
               </div>
-              <button className="btn sm" data-jump={s.id} onClick={() => setStage(s)}>
+              {write && <button className="btn sm" data-jump={s.id} onClick={() => setStage(s)}>
                 {t('canvas.journal.stageJump')}
-              </button>
+              </button>}
             </div>
           ))}
         </div>

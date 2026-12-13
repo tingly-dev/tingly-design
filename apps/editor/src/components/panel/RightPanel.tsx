@@ -1,3 +1,4 @@
+import { canReadEntries } from '../../sdk/actions';
 import { host } from '../../sdk/runtime';
 import { SideResizer } from '../SideResizer';
 import { ShortcutLine } from '../Shortcuts';
@@ -42,7 +43,7 @@ function Inspector() {
   const isCanvas = useStore((s) => s.kind === 'design');
   // the Theme tab is the canvas's and the deck's; a motion piece opened after one falls back to Properties
   const themeAvailable = (slides || isCanvas) && !host?.capabilities;
-  const filesAvailable = isCanvas && !host?.capabilities;
+  const filesAvailable = isCanvas && canReadEntries();
   const tab: PanelTab = rawTab === 'theme' && !themeAvailable ? 'props' : rawTab === 'files' && !filesAvailable ? 'props' : rawTab;
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
   const onStage = useStore((s) =>
