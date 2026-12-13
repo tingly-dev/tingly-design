@@ -1,4 +1,14 @@
 export default {
+  pngRequest: {
+    title: 'Download this artboard?',
+    detail: '{{project}} · {{file}} · {{scale}}×. Only this browser receives the PNG. Nothing is sent back to the terminal.',
+    download: 'Download PNG',
+    busy: 'Drawing PNG…',
+    invalid: 'This request is invalid or needs a different editor version.',
+    expired: 'The request expired. Generate a new one in the terminal.',
+    changed: 'Open the same project and page and check that the artboard and canvas match the saved version.',
+    secure: 'Use a secure editor page (localhost or HTTPS) to check the request.',
+  },
   /** scaling a selection's content, like Figma's Scale tool (`.design/content-scale.md`) */
   scale: {
     range: 'Content scale stays between {{min}}% and {{max}}%.',

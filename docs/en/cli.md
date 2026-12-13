@@ -44,6 +44,14 @@ A running server writes `.server.json` in its projects folder and removes it whe
 
 Pictures, PDFs, PPTX, HTML and Markdown (everything but zip and motion) are made by the editor's page: Chrome or Edge opens the editor on the project, in light and in the command's language, waits for its data and pictures to load, and runs the Export menu's own items. It uses the editor already running on the projects folder, or starts one for the export and stops it after (that one does not announce itself, and a folder given by its path is not added to the launcher). Run from this repository, that needs the editor built (`pnpm build`) unless `pnpm dev` is running. `log.level: debug` in the config file prints what the page logged.
 
+### Download one artboard in an open editor
+
+```sh
+tingly-design export ./poster --as png --board Main.dc.html --scale 2 --png-request
+```
+
+Use the same build and saved project in both places. On localhost or HTTPS, open the page containing the visible artboard. Within five minutes paste the `td-png:` line on the canvas, outside text fields. Check the project, file and scale and click **Download PNG**. Cancel or Esc discards the result. Every paste requires a new confirmation. The terminal only produces a request (`--json` returns `request`, not a file); the browser downloads the PNG locally. Use the exact board filename, scale 1 (default) or 2, and no `--out`. The request matches the project key, canvas index and board text, not font or image bytes. Check those in the editor. This does not run snapshots or produce a PDF.
+
 ### Chrome
 
 Chrome is found without configuration, in this order: `--chrome` / `TD_CHROME`, `DC_CHROME`, then `tools.chrome` in the configuration file (`DC_CONFIG`), then `CHROME_PATH`, `PUPPETEER_EXECUTABLE_PATH`, Playwright's cache (`chromium_headless_shell-*` and `chromium-*`, where a server or CI runner usually has one), then the usual install folders and the PATH. An explicit setting that points nowhere is an error rather than skipped, so a typo does not silently draw with another browser.

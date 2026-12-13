@@ -56,6 +56,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   --format <a,b>        export：要渲染的动效画幅（默认：全部）
   --board、--slide、--tab、--view <名字>   export：只导出一个画板（文件名或标题）、一页幻灯片（编号或第几页）、
                         一个标签页（编号或标题）或设计系统的一个视图，而不是全部
+  --png-request         生成 5 分钟内可粘贴到已打开画布的 PNG 请求，不在终端写入图片。
   --scale 2             导出画布：PNG @2x；动效：每帧按 2 倍画再缩回（文字更清晰）
   --snapshots           check：另外把每个画板、幻灯片、标签页、视图或封面画一遍，报告画不出来的，
                         图留在 renders/check/（或 --out）里可以看
@@ -221,6 +222,8 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   exportAs: '{{kind}}不能导出 --as {{as}}，请用 {{formats}}。',
   needAs: '请说明导出什么：tingly-design export {{project}} --as <格式>（任何项目都可以用 zip；各类型的格式见 tingly-design --help）',
   opening: '正在 Chrome 里打开编辑器…',
+  pngRequestUsage: '请使用 export <canvas> --as png --board Main.dc.html --scale 1|2 --png-request，指定可见画板文件，不传 --out。',
+  pngRequestPaste: '请在 5 分钟内将下一行粘贴到 {{project}} 的画布上，确认后由浏览器下载 PNG。目前还没有导出文件。',
   noChrome: `图片、PDF 和视频由 Chrome 或 Edge 绘制，这台机器上没有。
   查找过：
   {{searched}}

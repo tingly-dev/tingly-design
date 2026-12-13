@@ -88,6 +88,26 @@ async def main():
         await pg.get_by_label('Export Main').click()
         await save(pg, 'img-canvas.png', lambda: pg.get_by_role('menuitem', name='PNG', exact=True).click(), 400, 300, want='zz-Main.png')
 
+        # The CLI describes one download only; a real paste and approval happen in this browser.
+        code, raw = await cli('export', 'zz-export-board', '-n', '--as', 'png', '--board', 'Main.dc.html', '--scale', '2', '--png-request', '--json')
+        check('request generated without an export', code == 0 and 'request' in raw and 'files' not in raw, raw)
+        request = json.loads(raw)['request']
+        await pg.context.grant_permissions(['clipboard-read', 'clipboard-write'])
+        await pg.evaluate('code => navigator.clipboard.writeText(code)', request)
+        dialog = pg.get_by_role('dialog', name='Download this artboard?')
+        downloads = []
+        pg.on('download', downloads.append)
+        await pg.keyboard.press('Control+v')
+        await expect(dialog).to_be_visible()
+        await dialog.get_by_role('button', name='Cancel').click()
+        await expect(dialog).not_to_be_visible()
+        await pg.keyboard.press('Control+v')
+        await expect(dialog).to_be_visible()
+        check('cancel and paste do not authorize a download', not downloads)
+        await save(pg, 'img-request.png', lambda: dialog.get_by_role('button', name='Download PNG').click(), 800, 600, want='zz-Main@2x.png')
+        check('one native PNG at twice the board size', len(downloads) == 1 and png_size(OUT + 'img-request.png') == (800, 600))
+        await pg.context.clear_permissions()
+
         # every board of the canvas: one file each, named after the canvas and the board, none overwriting another
         got = []
         pg.on('download', lambda d: got.append(d.suggested_filename))

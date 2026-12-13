@@ -44,6 +44,14 @@ pnpm tingly-design …              # 在本仓库里
 
 图片、PDF、PPTX、HTML 和 Markdown（除了 zip 和动效）由编辑器的页面来做：Chrome 或 Edge 打开编辑器里的项目（浅色、命令的语言），等数据和图片加载完，再跑“导出”菜单自己的项。用的是这个项目文件夹上已经在运行的编辑器；没有就为这次导出起一个、导完就停（它不登记自己，按路径给的文件夹也不会加到启动页上）。在本仓库里运行时，没开 `pnpm dev` 就要先构建编辑器（`pnpm build`）。配置文件里的 `log.level: debug` 会打印页面里的日志。
 
+### 在已打开的编辑器中下载一个画板
+
+```sh
+tingly-design export ./poster --as png --board Main.dc.html --scale 2 --png-request
+```
+
+两端使用同一版本和同一个已保存项目。在 localhost 或 HTTPS 打开目标画板所在页面，确保画板可见。5 分钟内将 `td-png:` 那一行粘贴到画布上（不要粘贴到输入框），核对项目、文件和倍率后点击**下载 PNG**。取消或 Esc 会丢弃结果。每次粘贴都要重新确认。终端只生成请求（`--json` 返回 `request`，不是文件）；PNG 在当前浏览器下载。必须使用准确的画板文件名，倍率为 1（默认）或 2，不支持 `--out`。请求核对项目键、画布索引和画板文本，不核对图片和字体字节，请在编辑器里检查。不能替代快照检查或 PDF 导出。
+
 ### Chrome
 
 Chrome 不配置也会自动找，顺序是：`--chrome` / `TD_CHROME`、`DC_CHROME`、配置文件（`DC_CONFIG`）里的 `tools.chrome`、`CHROME_PATH`、`PUPPETEER_EXECUTABLE_PATH`、Playwright 的缓存（`chromium_headless_shell-*` 和 `chromium-*`，服务器和 CI 上通常只有这个）、常见安装目录，最后是 PATH。显式指定的路径不存在时直接报错，不会悄悄换另一个浏览器来画。

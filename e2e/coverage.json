@@ -549,6 +549,7 @@
   "导入 / 导出": {
     "design": [
       "export_menu",
+      "export_image",
       "copy_png"
     ],
     "slides": [

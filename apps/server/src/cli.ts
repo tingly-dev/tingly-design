@@ -56,6 +56,7 @@ const { values: opts, positionals } = (() => {
         tab: { type: 'string' },
         view: { type: 'string' },
         scale: { type: 'string' },
+        'png-request': { type: 'boolean' },
         snapshots: { type: 'boolean' },
         force: { type: 'boolean' },
         file: { type: 'string' },
@@ -334,6 +335,21 @@ async function machine(): Promise<number> {
 
 async function exportProject(arg: string | undefined): Promise<number> {
   const p = await project(arg, 'export');
+  if (opts['png-request']) {
+    const { isBoardFile, makePngRequest, parseCanvas } = await import('@dc/core');
+    const { readFile } = await import('node:fs/promises');
+    const file = opts.board;
+    if (p.kind !== 'design' || opts.as !== 'png' || !file || !isBoardFile(file) || !['1', '2'].includes(opts.scale ?? '1') || opts.out !== undefined)
+      throw new CliError(t('cli.pngRequestUsage'));
+    const canvas = await readFile(resolve(p.dir, 'canvas.json'), 'utf8');
+    const target = parseCanvas(canvas).boards[file];
+    if (!target || target.hidden) throw new CliError(t('cli.pngRequestUsage'));
+    const board = await readFile(resolve(p.dir, file), 'utf8');
+    const request = await makePngRequest(file, opts.scale === '2' ? 2 : 1, { project: p.name, canvas, board });
+    if (opts.json) print({ request });
+    else console.log(t('cli.pngRequestPaste', { project: p.name }) + '\n' + request);
+    return 0;
+  }
   const num = (v: string | undefined) => (v !== undefined && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
   const r = await cmd
     .exportProject(ctx, p, {
@@ -604,6 +620,7 @@ async function importProject(arg: string | undefined): Promise<void> {
 async function main(): Promise<number> {
   if (opts.version) return console.log(layout.VERSION), 0;
   if (opts.help || command === 'help') return console.log(t('cli.help', { version: layout.VERSION, projects: show(layout.PROJECTS_DIR) })), 0;
+  if (opts['png-request'] && command !== 'export') throw new CliError(t('cli.pngRequestUsage'));
   switch (command) {
     case 'open':
       await open(rest[0]);

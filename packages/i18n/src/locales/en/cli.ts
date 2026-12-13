@@ -57,6 +57,7 @@ Options:
   --format <a,b>        export: the motion formats to render (default: all)
   --board, --slide, --tab, --view <name>   export: one board (file or title), slide (id or number),
                         tab (id or title) or design-system view, instead of all of them
+  --png-request         Print a 5-minute Canvas PNG request to paste into the open editor; no file is written here.
   --scale 2             export a canvas: PNG @2x; motion: draw each frame at 2× and scale it down (sharper type)
   --snapshots           check: also draw every board, slide, tab, view or cover, report what fails,
                         and keep the pictures (in renders/check/, or --out) to look at
@@ -222,6 +223,8 @@ Options:
   exportAs: '--as {{as}} is not something a {{kind}} exports. Use {{formats}}.',
   needAs: 'Say what to export: tingly-design export {{project}} --as <format> (zip for any project; tingly-design --help lists each kind’s)',
   opening: 'Opening the editor in Chrome…',
+  pngRequestUsage: 'Use export <canvas> --as png --board Main.dc.html --scale 1|2 --png-request with a visible artboard file and no --out.',
+  pngRequestPaste: 'Paste the next line on the canvas in {{project}} within 5 minutes. Confirm there to download the PNG. No file has been exported yet.',
   noChrome: `Pictures, PDFs and video are drawn by Chrome or Edge, and there is none on this machine.
   Looked in:
   {{searched}}

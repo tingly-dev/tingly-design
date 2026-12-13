@@ -95,6 +95,8 @@ A picture item on a canvas is cropped in place, non-destructively: `crop: {x,y,w
 
 The project folder itself is listed in the canvas right panel's **Files** tab (`canvas/FilesPane.tsx`, a `PanelTab` beside Properties / Code / Tweaks / Theme, canvas only on purpose): every file beside the editor's own (dot files and `node_modules` are never listed, `uploads/` shows like any folder), sizes and a thumbnail on pictures, live via the `entries` server event, click to preview (pictures drawn, text read-only), and a row menu with put on canvas (a picture goes in by its folder path, one outside the editor's folders is copied into `uploads/` first), download (through `local.ts`'s `download`) and copy path. Server side: `GET /api/projects/:p/entries` (`listProjectEntries` in `store.ts`) and the read-only `GET /api/projects/:p/entry` (`entryRel`/`entryType` in `store/paths.ts`), mounted in `routes/assets.ts`; `/raw/` still serves only `assetRel` paths. See `.design/files-pane.md`, `.design/right-panel.md`; drawn on the UI canvas's Files board.
 
+A Canvas PNG request (`export --as png --board Main.dc.html --png-request`) is a five-minute clipboard description, not an export result. `PngRequestDialog` requires a paste and confirmation for each browser-local download; no connection to the CLI (`.design/export-image.md`).
+
 ## Slides
 
 ### Presenting and the presenter view

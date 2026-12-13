@@ -88,20 +88,20 @@ export function unmarkReady(file: string): void {
 }
 
 /** Waits until `pred` holds, polling; false when the wait ran out. */
-async function waitFor(pred: () => boolean, ms: number): Promise<boolean> {
-  for (const until = Date.now() + ms; !pred() && Date.now() < until; ) await new Promise((ok) => setTimeout(ok, 50));
-  return pred();
+async function waitFor(pred: () => boolean, ms: number, signal?: AbortSignal): Promise<boolean> {
+  for (const until = Date.now() + ms; !signal?.aborted && !pred() && Date.now() < until; ) await new Promise((ok) => setTimeout(ok, 50));
+  return !signal?.aborted && pred();
 }
 
 /** Waits until the artboard's frame has said it is ready, so a message to it is heard; false when it never did. */
-export function frameReady(file: string): Promise<boolean> {
-  return waitFor(() => states.isReady(file), BOARD_FRAME_WAIT_MS);
+export function frameReady(file: string, signal?: AbortSignal): Promise<boolean> {
+  return waitFor(() => states.isReady(file), BOARD_FRAME_WAIT_MS, signal);
 }
 
 /**
  * Waits until the frame has drawn `source`: `ready` only says the runtime runs, and a board just added
  * or just changed may not be in the frame's DOM yet. An export must not be asked of a blank frame.
  */
-export function boardDrawn(file: string, source: string): Promise<boolean> {
-  return waitFor(() => states.isDrawn(file, source), BOARD_DRAW_WAIT_MS);
+export function boardDrawn(file: string, source: string, signal?: AbortSignal): Promise<boolean> {
+  return waitFor(() => states.isDrawn(file, source), BOARD_DRAW_WAIT_MS, signal);
 }

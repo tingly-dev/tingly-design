@@ -54,6 +54,7 @@ export * from './claudeLocate';
 export * from './winCmd';
 export * from './boardEmbed';
 export * from './boardExport';
+export * from './pngRequest';
 export * from './textRetype';
 export * from './expand';
 export * from './projectArchive';

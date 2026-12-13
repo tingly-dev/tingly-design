@@ -82,6 +82,8 @@
 
 考虑过、没做的：只问类型和名字、其余全用默认（对画布来说，尺寸正是最需要问的一步）；一次列出二十多个尺寸（对话框把它们分成五类就是为了不用这样看）；`-i` 以外再加 `--wizard` 之类的别名。装上之后的完整路径是 `npm i -g tingly-design` → `td new -i` → 回答 → 回车打开；`td open <名字>` 和 `td serve` 照旧。
 
+**只生成请求。** `export --as png --board Main.dc.html --png-request` 只给画布输出一行可粘贴的请求，不启动 Chrome，不等待文件，见 [export-image.md](./export-image.md)。
+
 **导出走编辑器的页面。** 画板、幻灯片、文档、看板、设计系统的图和 PDF 都是编辑器在浏览器里画的（沙箱框架、`htmlToPng`、排好版的 HTML 交给服务端打印），命令行要的是和菜单按钮一模一样的文件，所以不在服务端另写一套，而是让本机的 Chrome 打开编辑器、跑导出菜单自己的项：
 
 - 编辑器这边是 `headless.ts`：每种类型的 `FileMenu` 渲染时把自己的导出项（和"先显示哪一个"的 `pick`：画板、幻灯片、标签页、设计系统视图）登记给它，页面上挂 `window.tinglyDesign`（`exports`、`pick`、`run`）。项运行时，交给人的文件（`local.ts` 的 `download`，编辑器里所有存文件都走它）和报错的提示被截下来，不点链接、不弹提示，原样返回。

@@ -2,6 +2,16 @@ import type en from '../en/canvas';
 import type { Locale } from '../../types';
 
 export default {
+  pngRequest: {
+    title: '下载这个画板？',
+    detail: '{{project}} · {{file}} · {{scale}}×。PNG 只下载到当前浏览器，不会传回终端。',
+    download: '下载 PNG',
+    busy: '正在绘制 PNG…',
+    invalid: '请求无效，或需要其他版本的编辑器。',
+    expired: '请求已过期，请在终端重新生成。',
+    changed: '请打开同一项目和页面，确认画板和画布与保存的版本一致。',
+    secure: '请在安全页面（localhost 或 HTTPS）中打开编辑器以核对请求。',
+  },
   /** 和 Figma 的 Scale 工具一样缩放所选内容（`.design/content-scale.md`） */
   scale: {
     range: '内容缩放在 {{min}}%–{{max}}% 之间。',

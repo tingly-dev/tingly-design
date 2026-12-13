@@ -28,7 +28,7 @@ const warmed = new Set<string>();
  * file name). It is the same rule the command line and the MCP tool read through the menu, so a
  * download and the file written to `renders/` name the board alike (`.design/export-image.md` §2).
  */
-function boardStem(file: string): string {
+export function boardStem(file: string): string {
   const s = useStore.getState();
   const c = canvasOf(s);
   return canvasBoardStems(c, s.project ?? '').get(file) ?? exportStem([canvasExportStem(c, s.project ?? ''), boardFileStem(file)]);
@@ -52,23 +52,31 @@ export function settleSnapshot(id: string, r: { html?: string; size?: [number, n
  * frame's DOM until its render commits, and a picture asked too early finds nothing to take. Each
  * step has its own error, so a failure says whether the frame, the drawing or the picture stopped it.
  */
-async function readyToExport(file: string): Promise<void> {
+async function readyToExport(file: string, signal?: AbortSignal): Promise<void> {
   ensureBoard(file);
-  if (!(await frameReady(file))) throw new Error(tr('canvas.export.frameTimeout'));
+  if (!(await frameReady(file, signal))) throw new Error(tr('canvas.export.frameTimeout'));
   const source = display(useStore.getState(), file);
-  if (source === undefined || !(await boardDrawn(file, source))) throw new Error(tr('canvas.export.drawTimeout'));
+  if (source === undefined || !(await boardDrawn(file, source, signal))) throw new Error(tr('canvas.export.drawTimeout'));
 }
 
-export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
-  await readyToExport(file);
+export async function exportPng(file: string, scale = 2, tid?: number, signal?: AbortSignal): Promise<string> {
+  await readyToExport(file, signal);
+  signal?.throwIfAborted();
   const id = Math.random().toString(36).slice(2);
   // the picture's wait starts here, with the frame ready and the board drawn; the first picture also
   // loads html-to-image in the frame, so it gets the longer cold wait
   const budget = boardPictureWaitMs(!warmed.has(file));
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => (exports.delete(id), reject(new Error(tr('canvas.export.timeout')))), budget);
-    exports.set(id, (r) => {
+    const clear = () => {
+      exports.delete(id);
       clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+    };
+    const cancel = () => { clear(); reject(signal?.reason); };
+    const timer = setTimeout(() => { clear(); reject(new Error(tr('canvas.export.timeout'))); }, budget);
+    signal?.addEventListener('abort', cancel, { once: true });
+    exports.set(id, (r) => {
+      clear();
       warmed.add(file);
       if (r.dataUrl) resolve(r.dataUrl);
       else reject(new Error(r.error ?? tr('canvas.export.failed')));

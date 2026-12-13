@@ -1,4 +1,5 @@
 import { useStore } from '../../store';
+import { PngRequestDialog } from './PngRequestDialog';
 import { Canvas } from './Canvas';
 import { CanvasTopBar, LeftBar, RightBar } from './Bars';
 import { PromptBar } from '../PromptBar';
@@ -16,6 +17,7 @@ export function CanvasApp() {
   return (
     <>
       <CanvasTopBar />
+      {mode === 'edit' && <PngRequestDialog />}
       <div className={`app ${mode}`} data-tool={tool} data-mode={mode}>
         <main className="stage">
           <Canvas />
