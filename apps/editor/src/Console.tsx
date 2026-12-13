@@ -1,5 +1,5 @@
 import { host } from './sdk/runtime';
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import type { ProjectKind } from '@dc/core';
 import { canvasOf, openProject, toast, useStore } from './store';
 import { fitAll, focusBoard } from './components/canvas/view';
@@ -98,10 +98,6 @@ export function Console({ project, expectedKind, healthState, surface = 'console
     return () => { active = false; };
   }, [project, attempt]);
 
-  // the presenter console handles its own keys and must not answer the editor's shortcuts; nor may an
-  // editor that is not the kind the preview asked for
-  useEffect(() => (presenter || excluded || mismatch ? undefined : installShortcuts()), [presenter, excluded, mismatch]);
-
   // the canvas editor is loaded: restore the page the launch state asked for and fit the boards
   useEffect(() => {
     if (!KindApp || kind !== 'design' || mismatch) return;
@@ -115,17 +111,17 @@ export function Console({ project, expectedKind, healthState, surface = 'console
     return () => cancelAnimationFrame(frame);
   }, [KindApp, kind, mismatch]);
 
-  let body: ReactNode;
   if (excluded) {
-    body = (
+    return (
       <div className="project-loading" role="alert">
         <p>{t('app.open.excluded', { kind: kindName(kind ?? 'design') })}</p>
         <a className="btn outline" href="?">{t('app.open.home')}</a>
       </div>
     );
-  } else if (mismatch) {
+  }
+  if (mismatch) {
     // a preview naming a kind this project does not hold says so, and the way out
-    body = (
+    return (
       <div className="project-loading" data-preview-mismatch="">
         <div role="alert">
           <p>
@@ -146,10 +142,11 @@ export function Console({ project, expectedKind, healthState, surface = 'console
         <Toasts />
       </div>
     );
-  } else if (!loaded || !KindApp) {
+  }
+  if (!loaded || !KindApp) {
     // until the files say what kind of project this is, draw no editor: the canvas one would flash
     // in front of every other kind, and anything clicked in it is gone once the real one mounts
-    body = (
+    return (
       <>
         <div className="project-loading" aria-busy={!failed}>
           {failed ? (
@@ -168,14 +165,17 @@ export function Console({ project, expectedKind, healthState, surface = 'console
         <Toasts />
       </>
     );
-  } else {
-    body = <KindApp />;
   }
-  // the shell every kind shares: the conversation slot, search, the shortcuts and version dialogs,
-  // and the AI settings the project menu and the prompt bar open
+  return presenter ? <KindApp /> : <Workspace Editor={KindApp} />;
+}
+
+/** Only an active editor owns project shortcuts and dialog hosts. The optional
+ * top bar is part of the kind's layout, not a condition for these services. */
+function Workspace({ Editor }: { Editor: ComponentType }) {
+  useEffect(installShortcuts, []);
   return (
     <ChatSlotsProvider>
-      {body}
+      <Editor />
       <SearchHost />
       <ShortcutsHost />
       <VersionHistoryHost />

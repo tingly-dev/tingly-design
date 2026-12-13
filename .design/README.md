@@ -44,6 +44,7 @@
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
 | [self-design.md](./self-design.md) | 自身设计稿：用一个画布项目（`projects/tingly-design-ui-canvas`）画 Tingly Design 自己的界面——整体结构、外壳、启动页、六种类型、顶栏和菜单、请求栏、主题 token；画到什么程度，先画再改代码，代码变了同一个 PR 里重画 | 已实施；§5 是没定的 |
+| [workspace-boundary.md](./workspace-boundary.md) | 宿主导航、Console、工作台服务与各编辑器布局的职责和生命周期 | 已实施 |
 | [top-bar.md](./top-bar.md) | 顶栏：宿主动作与能力过滤、六种类型共用的一条栏——项目名、同步状态、导入 / 导出放哪，反馈、点星、语言、外观为什么在最右；浮栏只留工具 | 已实施 |
 | [right-panel.md](./right-panel.md) | 右侧栏：只把画布的文件列表收进右栏作为一个 Files 页签（MUI scrollable Tabs）；顶栏少一个 14px 的 Files 图标，右栏这一组保持 16px / 1.6、选中态不变；Comments、Review、Git 提交与时钟 / Changes / Stages、导入导出、看板 Sources/Code、文档 Earlier versions 都不动；状态迁移、宽度合并与 e2e | 已实施（2026-12-10） |
 | [editor-themes.md](./editor-themes.md) | 编辑器外壳的主题：一份注册表（`THEMES`）推出预设、外观菜单和脚本 API，名字只在 i18n；调色板一份预设一份文件、同步脚本按文件夹拷贝；首屏由 `base.css` 兜底 | 已实施 |

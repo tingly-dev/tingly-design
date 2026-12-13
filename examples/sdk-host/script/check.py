@@ -51,6 +51,7 @@ def scenario(browser, mode, before, after=None):
     def check(project, text):
         expect(page).to_have_url(f'{url}#{project}')
         expect(nav).to_be_visible()
+        expect(page.locator('[data-design-editor]')).to_have_count(1)
         expect(heading).to_have_text(text)
         expect(bar).to_have_count(int(bool(mode)))
         expect(page.locator('.launcher')).to_have_count(0)
@@ -59,7 +60,17 @@ def scenario(browser, mode, before, after=None):
         if output:
             page.screenshot(path=output / f'studio-{backend}-{label}.png')
 
+    if not mode:
+        # Pause the real response: an editor that hasn't opened must not own keys.
+        pending = []
+        page.route('**/api/projects/cover/files', lambda route: pending.append(route), times=1)
     page.goto(url + '#cover')
+    if not mode:
+        loading = page.locator('[data-design-editor] .project-loading')
+        expect(loading).to_be_visible()
+        assert loading.evaluate("el => el.dispatchEvent(new KeyboardEvent('keydown', "
+                                "{key: '?', bubbles: true, cancelable: true}))"), 'loading consumed ?'
+        pending.pop().continue_()
     check('cover', before)
     backend = 'go' if health['basePath'] == '/td' else 'node'
     assert backend == os.environ.get('CHECK_BACKEND', backend)
@@ -151,6 +162,7 @@ def scenario(browser, mode, before, after=None):
                 page.keyboard.press('Enter')
                 expect(dialog.locator('h2')).to_have_text(title)
                 dialog.get_by_text('Close').click()
+                expect(dialog).to_have_count(0)
             else:
                 page.keyboard.press('Escape')
         expect(switch).to_have_accessible_name('Switch project')
@@ -185,15 +197,26 @@ def scenario(browser, mode, before, after=None):
         if not mode:
             nav.locator('[href="#poster"]').click()
         check('poster', 'Poster')
+        # Host navigation never owns an editor shortcut. The stage still does,
+        # even without the shared top bar, and unmount removes the dialog.
+        nav.locator('[href="#cover"]').press('Control+k')
+        expect(page.locator('.search-input')).to_have_count(0)
+        stage = page.locator('[data-design-editor] .stage').first
+        stage.dispatch_event('keydown', {'key': 'k', 'ctrlKey': True})
+        expect(page.locator('.search-input')).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(page.locator('.search-input')).to_have_count(0)
         image = frame.locator('img[alt="Sample"]')
         expect(image).to_be_visible()
         assert image.evaluate('async img => { await img.decode(); return img.naturalWidth === 1 }')
         if mode:
             home.click()
         else:
-            nav.locator('[href="#content"]').click()
+            page.locator('.stage').first.dispatch_event('keydown', {'key': '?'})
+            expect(page.locator('.shortcutsdlg')).to_be_visible()
+            page.evaluate("location.hash = 'content'")
         expect(page).to_have_url(url + '#content')
-        expect(page.locator('[data-design-editor], iframe, .topbar')).to_have_count(0)
+        expect(page.locator('[data-design-editor], iframe, .topbar, .shortcutsdlg, .search-input')).to_have_count(0)
         expect(page.locator('article')).to_be_visible()
         nav.locator('[href="#cover"]').click()
         check('cover', after)
