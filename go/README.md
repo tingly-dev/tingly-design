@@ -101,11 +101,18 @@ backend verifier. Unsupported routes return 404, not fake successes.
   replaces with the current SHA-256 prefix; stale writes return 409 and current
   state (null if absent). DELETE excludes the index. A project
   mutex covers check, atomic rename and publication. Use a single writer
-  process: no cross-process locking or filesystem watch. External edits are
-  visible on reread. No multi-file transaction or crash-durability guarantee.
-- SSE sends hello, file/delete and journal events for this process, without
-  replay. Slow subscribers disconnect; reread files on reconnect. Journal
-  keeps the last 100 mutations per project in memory, not restorable history.
+  process: no cross-process locking, multi-file transaction or crash-durability guarantee.
+- SSE sends hello, file/delete and journal events without replay. Only projects
+  with subscribers poll the `files` snapshot (one shared 400 ms ticker). The
+  first snapshot is silent. External text edits use `actor: external`; changes
+  between scans can coalesce. Slow subscribers disconnect. Reread on reconnect;
+  changes while disconnected, raw assets and untracked files are not monitored.
+- GET journal returns the latest 100 changes, oldest first. Go atomically
+  replaces `.history/go-journal.json` (1 MiB limit), separate from Node's
+  `.journal.jsonl`. Summaries are visible to project readers; never include
+  secrets. No prompts, file bodies, credentials or client IDs are recorded.
+  A journal failure does not roll back a completed save (`journalSaved:false`);
+  the file event still goes out but no journal frame is sent. Not restorable history.
 - `os.Root` scopes paths. Symlinks, nested projects and hidden paths are
   excluded. Raw images/fonts only below assets, uploads and fonts; ETag and
   conditional reads supported. Limits: 32 MiB per asset, 8 MiB per text file,

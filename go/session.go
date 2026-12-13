@@ -1,7 +1,6 @@
 package design
 
 import (
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,7 +14,7 @@ import (
 // One critical section per project orders CAS, rename and event publication.
 type session struct {
 	mu        sync.Mutex
-	journal   []object
+	watch     *projectWatch
 	listeners map[chan []byte]bool
 }
 
@@ -62,6 +61,7 @@ func (s *session) write(w http.ResponseWriter, r *http.Request, dir *os.Root) {
 func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by string) (int, object) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.detachReplaced(dir)
 	if checkPath(dir, name) != nil {
 		return 400, object{"code": "notProjectFile", "error": "notProjectFile"}
 	}
@@ -81,7 +81,7 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 		u.Actor = "human"
 	}
 	event := object{"path": name, "actor": u.Actor}
-	entry := object{"id": rand.Text(), "at": time.Now().UTC().Format(time.RFC3339Nano), "actor": u.Actor, "file": name}
+	var v string
 	result := object{}
 	if del {
 		err = dir.Remove(name)
@@ -94,9 +94,8 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 			return 200, object{"version": cur.Version, "unchanged": true}
 		}
 		err = replace(dir, name, text)
-		v := version([]byte(text))
+		v = version([]byte(text))
 		result["version"] = v
-		entry["version"] = v
 		event["type"] = "file"
 		event["content"] = text
 		event["version"] = v
@@ -110,16 +109,22 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 	if err != nil {
 		return 500, object{"error": "writeFailed"}
 	}
-	entry["summary"] = short(u.Summary)
-	if u.Prompt != "" {
-		entry["prompt"] = short(u.Prompt)
+	if s.watch != nil {
+		if del {
+			delete(s.watch.versions, name)
+		} else {
+			s.watch.versions[name] = v
+		}
 	}
-	s.journal = append(s.journal, entry)
-	if len(s.journal) > 100 {
-		s.journal = s.journal[1:]
+	entry := newEntry(u.Actor, name, u.Summary, v)
+	saved := saveJournal(dir, []journalEntry{entry}) == nil
+	if !saved {
+		result["journalSaved"] = false
 	}
 	s.publish(event)
-	s.publish(object{"type": "journal", "entry": entry})
+	if saved {
+		s.publish(object{"type": "journal", "entry": entry})
+	}
 	return 200, result
 }
 
@@ -141,19 +146,15 @@ func (s *session) publish(event object) {
 	}
 }
 
-func (s *session) subscribe() chan []byte {
-	ch := make(chan []byte, 8)
-	s.mu.Lock()
-	if s.listeners == nil {
-		s.listeners = make(map[chan []byte]bool)
-	}
-	s.listeners[ch] = true
-	s.mu.Unlock()
-	return ch
-}
-
 func (s *session) stream(w http.ResponseWriter, r *http.Request, done <-chan struct{}, ch chan []byte) {
-	defer func() { s.mu.Lock(); delete(s.listeners, ch); s.mu.Unlock() }()
+	defer s.unsubscribe(ch)
+	s.mu.Lock()
+	watch := s.watch
+	active := s.listeners[ch]
+	s.mu.Unlock()
+	if !active {
+		return
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
 	rc := http.NewResponseController(w)
@@ -164,6 +165,10 @@ func (s *session) stream(w http.ResponseWriter, r *http.Request, done <-chan str
 	for rc.Flush() == nil {
 		rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
 		select {
+		case <-watch.ticker.C:
+			if !watch.handler.poll(watch.name, s, ch) {
+				return
+			}
 		case <-done:
 			return
 		case <-r.Context().Done():

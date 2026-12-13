@@ -82,7 +82,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | File tools | `entries` `entryBytes` | `entries` | No | No project folder inventory or byte copy through entry. |
 | File address | `entryUrl` | url | No | Preview needs the separate entry route. |
 | Events | `events` | `events` | Yes | No live updates; reopen for changes. CAS still applies. |
-| Change log | `journal` | `journal` | Memory only | Required at open if enabled; see history fallback above. |
+| Change log | `journal` | `journal` | Last 100 entries on disk | Required at open if enabled; see history fallback above. |
 | Versions and tabs | `versions` `versionDetail` `history` `historyItem` `historyDeleted` | `history` | No | No earlier snapshots or tab history. |
 | History changes | `createVersion` `restoreVersion` `keepVersion` `markTabDeleted` `forgetDeletedTab` | `history+write` | No | No save/restore or deleted-tab tracking. |
 | Git reads | `git` `stages` | `git` | No | No built-in repository status or stages. |
@@ -169,7 +169,7 @@ Original evidence: the same `--write "$p" --events --journal` run passed on each
 | Go 1.27.3, `55962754` | root `--assets` | Declared capabilities, public PNG |
 | Same Go build | `/td` `--auth --private-assets` | Anonymous 401, Bearer PNG, `assets:false` |
 
-For Go, build with `go build -C go -o "$work/backend" ./cmd/td-server` and run `"$work/backend" -addr 127.0.0.1:14319` with the environment above and corresponding `DC_BASE_PATH`. The Go journal is in memory; `history:false` is intentional.
+For Go, build with `go build -C go -o "$work/backend" ./cmd/td-server` and run `"$work/backend" -addr 127.0.0.1:14319` with the environment above and corresponding `DC_BASE_PATH`. Go persists project change metadata, not snapshots; `history:false` is intentional.
 
 - `python3 -I script/backend-contract-test.py` additionally needs Node and workspace dependencies: it compares methods, paths and query names to real `createApi` calls, checks schema syntax and local references, and rejects incomplete 409 responses. It also checks the tables above against the core kind/index registry, capability interface, actual `backendSupports` behavior and both typed and runtime client inventories. Keep one member per group assignment, separated by spaces. This catches omissions, duplicates and unknown gate names; group semantics, Go support and UI behavior are source reviews, not inferred or certified by this check. It is not a full OpenAPI linter.
 - `pnpm --filter @dc/server test test/contract.test.ts`: 36 Node reference tests, including broader project operations, file deletion, auth, assets/entry, SSE, journal, delegation, versions, git, conversions and AI settings. The suite owns its Node server and fixtures; it is **not** the portable test. Wire sources: `packages/core/src/{apiContract,apiTypes}.ts`, `packages/api-client/src/index.ts`, `apps/server/src/app.ts`, `routes/{assets,history,dashboards}.ts` and `store/paths.ts`.
