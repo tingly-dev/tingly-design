@@ -23,7 +23,9 @@
     },
     "apps/editor": {
       "entry": [
-        "src/headless.ts"
+        "src/headless.ts",
+        "src/sdk/index.ts",
+        "test/host.tsx"
       ]
     },
     "apps/server": {
