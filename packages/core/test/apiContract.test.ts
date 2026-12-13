@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { API_ROUTES, authHeaders, bearerToken, projectRoute, withTokenQuery } from '../src';
+import { API_ROUTES, backendSupports, authHeaders, bearerToken, projectRoute, withTokenQuery } from '../src';
 
 const enc = encodeURIComponent;
 
@@ -181,5 +181,16 @@ describe('the API token', () => {
     expect(withTokenQuery(events)).toBe(events);
     expect(withTokenQuery(events, { token: 's3cret' })).toBe(`${events}?token=s3cret`);
     expect(withTokenQuery('api/thing?x=1', { token: 'a b' })).toBe('api/thing?x=1&token=a%20b');
+  });
+});
+
+
+describe('backend capabilities', () => {
+  it('keeps legacy defaults only when the entire object is absent', () => {
+    expect(backendSupports(undefined, 'write')).toBe(true);
+    expect(backendSupports({}, 'write')).toBe(false);
+    expect(backendSupports({ write: false }, 'write')).toBe(false);
+    expect(backendSupports({ write: true }, 'write')).toBe(true);
+    expect(backendSupports({ write: true }, 'agent')).toBe(false);
   });
 });
