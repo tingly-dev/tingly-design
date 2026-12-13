@@ -154,13 +154,13 @@
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
-| [react-sdk.md](./react-sdk.md) | React 项目入口、单活动实例、Portal 与 SDK 能力门控、资源与查询权限及清理 | 已实施 |
+| [react-sdk.md](./react-sdk.md) | React 项目入口、单活动实例、导航、资源与查询权限及清理 | 已实施 |
 | [design-sdk.md](./design-sdk.md) | 当前套件架构与 SDK 总体契约：React 宿主、可嵌入的 Go + Goja 后端与独立 CLI、主包与联合验收 | Canvas 双后端已实施；下行分期为 SDK 前的历史基线 |
 | [suite-architecture.md](./suite-architecture.md) | 套件架构：产品面定义、匹配和薄包装已实施；把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、分期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、HTTP 契约测试与 `Transport`（P2）、P6（store-free 门户，#754，入口构建图不含 store）已实施；可替换后端整体（第二个实现）仍为方案 |
 | [sdk-package.md](./sdk-package.md) | SDK 的 HTTP 能力缺省与主包边界 | 能力契约、client、React、样式、sandbox 与离线安装验收已实施 |
 | [runtime-isolation.md](./runtime-isolation.md) | 运行时依赖归属与隔离成本：切项目、重挂、旧事件和确认框残留实测 | 研究 |
 | [api-token.md](./api-token.md) | 可选的 API token：`Authorization: Bearer` 的契约形状、`DC_API_TOKEN` 与服务端 401、`/raw` 与 `/entry` 为什么免检、事件流为什么用查询串、客户端怎么注入，以及不做登录体系的边界 | 已实施；打包后的 token 来源仍是集成方的事 |
-| [portal-package.md](./portal-package.md) | 门户包 `packages/portal` 的注入边界与增长规则：第一刀只抽启动页外壳（Launcher / ProjectCards / TrashDialog / kinds / recent），kind 预览、NewDialog、ImportDialog 由编辑器以 slot 注入；依赖方向、注入面、分期与验证 | 第一刀已实施；第二刀以后为方案 |
+| [portal-package.md](./portal-package.md) | 门户包 `packages/portal` 的注入边界、[与 SDK 共用的能力门控](./react-sdk.md)及增长规则：第一刀只抽启动页外壳（Launcher / ProjectCards / TrashDialog / kinds / recent），kind 预览、NewDialog、ImportDialog 由编辑器以 slot 注入；依赖方向、注入面、分期与验证 | 第一刀已实施；第二刀以后为方案 |
 
 ## 宿主与 Tingly Box
 
