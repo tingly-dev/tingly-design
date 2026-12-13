@@ -7,7 +7,7 @@
 第一次在一台别人的机器上导出时，最容易撞上的三件事（#763、#764、#765）：
 
 - **有 Chrome，但没找到。** 服务器和 CI 上常常只有 Playwright 缓存里的 `chrome-headless-shell`，以前的查找只看 `/opt/pw-browsers/chromium-*/chrome-linux/chrome`，既漏了新的 `chrome-linux64`、`chrome-headless-shell-linux64`，也漏了 `~/.cache/ms-playwright` 和 PATH 上的 `chromium`。
-- **找到了，但启动不了。** Ubuntu 23.10+ 的 AppArmor 和大多数容器不允许非特权 user namespace，Chrome 打一行 `No usable sandbox` 就退出。以前只能用包装脚本把 `--no-sandbox` 塞进去。
+- **找到了，但启动不了。** Ubuntu 23.10+ 的 AppArmor 和大多数容器不允许非特权 user namespace，Chrome 打一行 `No usable sandbox` 就退出。
 - **能启动，但 socket 路径太长。** Chromium 的单实例 socket 建在 `TMPDIR` 下，路径上限约 100 字节；调用方的 `TMPDIR` 常常在好几层 library 下面。
 
 这三件都不该要人先读源码才能解决。
@@ -32,7 +32,7 @@
 同一个配置文件（`DC_CONFIG`，默认 `.tingly-design/config.json`，见 [config-env.md](./config-env.md)）里多一节 `tools`：
 
 ```json
-{ "tools": { "chrome": "/path/to/chrome", "chromeArgs": ["--no-sandbox"] } }
+{ "tools": { "chrome": "/path/to/chrome" } }
 ```
 
 - `tools.chrome`：路径，或 PATH 上的名字。
@@ -44,10 +44,8 @@ AI 设置对话框写的是同一个文件，但只改 `ai` 一节：`config.ts`
 
 ## 4. 沙箱
 
-- 已经是 root，或 `tools.chromeSandbox: false`，启动时就带 `--no-sandbox`（`DC_CHROME_SANDBOX=0` 仍作为命令行的兼容写法）；第一次启动如果遇到 `No usable sandbox`，按下一行处理。
-- 否则第一次启动如果 Chrome 打印 `No usable sandbox` 并退出，就**只重试一次**，这次带 `--no-sandbox`，并打一行 `chrome.sandbox.retry`，写明为什么（本地、无头、降级）。重试也失败时，错误里写清楚是 `--no-sandbox` 仍不行，以及 `tools.chromeArgs` / `--chrome-arg` 怎么固定。
-- 一次成功重试后，这个进程后面的启动直接带 `--no-sandbox`，不再先失败一次。
-- 只处理本地、无头的渲染路径；远程 / 嵌入行为不变，也没有对别的失败原因做猜测性重试。
+- 默认保留沙箱，包括 root。只尊重已有的显式关闭配置（`tools.chromeSandbox: false`、`DC_CHROME_SANDBOX=0` 或浏览器参数）。启动失败不能改变本次或以后任务的隔离边界：同一进程可以切换浏览器、打开不同来源的项目，因此不降级重试、不缓存失败决策。
+- 首次调试管道响应前，逐块识别沙箱启动错误，截断 stderr **前**记住原因。完整 Chromium 的栈可能远长于诊断尾部，不能只看末行。报告启动阶段、路径和安全出路（指定受支持的浏览器、换机器、在浏览器编辑器保存 PNG）。版本探测不能证明能启动。
 
 ## 5. 短临时目录
 
@@ -62,5 +60,4 @@ AI 设置对话框写的是同一个文件，但只改 `ai` 一节：`config.ts`
 
 - 不下载浏览器：找不到就报错并给出改法，不悄悄 `npx playwright install`。
 - Windows 只验证了“不要用 TMPDIR 这条 socket 上限”的分支，没在 Windows 上实测。
-- 完整 Chromium 如果因为别的沙箱问题崩溃（不是那行 `No usable sandbox`），不会自动重试；用 `--chrome-arg=--no-sandbox` 解决。
 - 版本只在 `check`（不带项目）里取：`--version` 要起一次进程，不在每次探测时付这个成本。

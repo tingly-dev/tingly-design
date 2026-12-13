@@ -39,8 +39,7 @@ projects folder, open and new go through it: no second server, and the launcher 
 Exports other than zip and motion are drawn by the editor in Chrome: the one already open, or one
 started for the export and stopped after it. Chrome is found on this machine (CHROME_PATH,
 PUPPETEER_EXECUTABLE_PATH, Playwright's cache, the usual install folders, the PATH) unless --chrome,
-TD_CHROME or tools.chrome in the configuration file names one. Where the sandbox cannot start, the
-first launch is retried once with --no-sandbox and the log says so.
+TD_CHROME or tools.chrome in the configuration file names one. A sandbox failure stops the launch; use a browser with a working sandbox.
 
 Options:
   --projects <folder>   the projects folder (default: {{projects}})
@@ -66,7 +65,7 @@ Options:
   --print-plan          assemble: print the resolved cue times and gains, do not render
   --files-only          export --as zip: leave out the change log and the design systems it installed
   --chrome <path>       export, check: the Chrome or Edge to draw with (default: find one on this machine)
-  --chrome-arg=<flag>   export, check: one more Chrome flag, repeatable (e.g. --chrome-arg=--no-sandbox)
+  --chrome-arg=<flag>   export, check: one more Chrome flag, repeatable (e.g. --chrome-arg=--lang=en-US)
   --keep-temp           export, check: keep Chrome's temporary folder, to look at it
   --at <t,t>            motion sample: the times to look at (1200 is milliseconds; 1.2s, 500ms)
   --only <a,b>          motion sample: only these elements (ids or outline indexes)
@@ -222,6 +221,7 @@ Options:
   exportAs: '--as {{as}} is not something a {{kind}} exports. Use {{formats}}.',
   needAs: 'Say what to export: tingly-design export {{project}} --as <format> (zip for any project; tingly-design --help lists each kind’s)',
   opening: 'Opening the editor in Chrome…',
+  chromeSandboxBlocked: 'Chrome startup failed ({{path}}): No usable sandbox. The editor did not open. Retry with --chrome /path/to/chrome or set tools.chrome to an approved Chrome or Edge with a working sandbox. Otherwise run the command on another machine or export PNG from the editor in a supported browser.',
   noChrome: `Pictures, PDFs and video are drawn by Chrome or Edge, and there is none on this machine.
   Looked in:
   {{searched}}
