@@ -1,3 +1,5 @@
+import { actionSource } from '../sdk/actions';
+import { runCommand } from '../palette';
 import { supports } from '../sdk/runtime';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +7,7 @@ import type { TFunction } from 'i18next';
 import type { ProjectKind } from '@dc/core';
 import { useWindowWidth } from '../hooks';
 import { chatFits, KIND_PANE_IDS, type PaneId } from '../panes';
-import { toggleChat, togglePane, useStore } from '../store';
+import { togglePane, useStore } from '../store';
 import { useDash } from './dash/dash';
 import { useComments, useCurrentTab } from './docs/docs';
 import { CodeI, Conversation, Database, Message, Panel, ReviewI, Spinner } from './icons';
@@ -77,17 +79,18 @@ export function PaneToggles({ kind }: { kind: ProjectKind }) {
   const chatOpen = useStore((s) => s.chatOpen);
   const width = useWindowWidth();
   // the conversation needs room beside the kind's list and right pane; too narrow says why instead of moving it
-  const fits = chatFits(kind, pane, width);
+  const chat = actionSource('chat');
+  const fits = chat === 'host' || chatFits(kind, pane, width);
   return (
     <>
-      {supports('agent') && <BarButton
+      {chat && <BarButton
         icon={CHAT_DEF.icon}
         label={CHAT_DEF.label(t)}
-        title={fits ? CHAT_DEF.hint?.(t) : t('common.pane.chatNarrow')}
-        on={chatOpen}
+        title={chat === 'host' ? t('palette.showChat') : fits ? CHAT_DEF.hint?.(t) : t('common.pane.chatNarrow')}
+        on={chat === 'host' ? undefined : chatOpen}
         disabled={!fits && !chatOpen}
-        badge={CHAT_DEF.Badge ? <CHAT_DEF.Badge /> : null}
-        onClick={toggleChat}
+        badge={chat === 'builtin' && CHAT_DEF.Badge ? <CHAT_DEF.Badge /> : null}
+        onClick={() => runCommand('view.chat', t)}
         data-pane="chat"
       />}
       {KIND_PANE_IDS[kind].filter((id) => id !== 'review' || supports('agent')).map((id) => {

@@ -1,4 +1,7 @@
-import { host, editorQuery } from '../sdk/runtime';
+import { actionSource, canListProjects } from '../sdk/actions';
+import { runCommand } from '../palette';
+import { BarButton } from './BarButton';
+import { host, supports, editorQuery } from '../sdk/runtime';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProjectCard } from '@dc/core';
@@ -53,7 +56,8 @@ export function ProjectMenu() {
     if (pos) return setPos(null);
     const r = btn.current?.getBoundingClientRect();
     setPos({ x: r?.left ?? 0, y: (r?.bottom ?? 0) + 8 });
-    if (current) api.references(current).then((r) => setRefCount(r.length), () => {});
+    if (!canListProjects()) return;
+    if (!host && current) api.references(current).then((r) => setRefCount(r.length), () => {});
     api.projects().then(
       (l) => {
         setList(l);
@@ -62,8 +66,30 @@ export function ProjectMenu() {
       () => setList([]),
     );
   };
-  if (host && !host.navigate) return null;
-  if (host) return <button className="tb" aria-label={t('launcher.projectMenu.home')} onClick={() => host?.navigate?.(null)}><Home /></button>;
+  if (host) {
+    const home = actionSource('home');
+    const change = actionSource('switchProject');
+    const folder = actionSource('openFolder');
+    const versions = supports('history');
+    const menu = change || folder || versions;
+    if (!home && !menu) return null;
+    return (
+      <span className="pmenu">
+        {home && <BarButton icon={<Home />} label={t('launcher.projectMenu.home')} onClick={() => runCommand('project.home', t)} />}
+        {menu && <BarButton icon={<FolderOpen />} menu btnRef={btn} on={!!pos} label={t('launcher.projectMenu.switch')} onClick={toggle} />}
+        {menu && pos && (
+          <Menu {...pos} onClose={() => setPos(null)} label={t('launcher.projectMenu.switch')}>
+            {change && <MenuItem label={t('palette.cmd.project.switch')} onSelect={() => runCommand('project.switch', t)} />}
+            {folder && <MenuItem label={t('launcher.folder.menu')} onSelect={() => runCommand('project.folder', t)} />}
+            {canListProjects() && others.map(p => (
+              <MenuItem key={p.name} label={p.title || p.name} onSelect={() => runCommand(`project:${p.name}`, t)} />
+            ))}
+            {versions && <MenuItem label={t('versions.menu')} icon={<VersionsIcon />} onSelect={() => useStore.setState({ versionsOpen: true })} />}
+          </Menu>
+        )}
+      </span>
+    );
+  }
   return (
     <span className="pmenu">
       <a className="tb" href={at('')} aria-label={t('launcher.projectMenu.home')} title={t('launcher.projectMenu.home')}>

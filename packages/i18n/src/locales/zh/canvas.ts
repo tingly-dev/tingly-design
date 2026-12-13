@@ -278,6 +278,8 @@ export default {
     stageTab: '阶段',
     stageTitle: '阶段：',
     stageHelp: '是这个项目的提交，新的在上。跳回把那个阶段的文件作为一批新改动写回来——不会丢东西，跳回也记进上面的记录，提示条上的撤销能整批退回（二进制资产除外）。Claude Code 运行中要先等它结束。',
+    git: '打开 Git',
+    noCommits: '还没有提交。',
     stageEmpty: '阶段是这个项目的提交。先在上面提交一次，就有第一个阶段。',
     stageJump: '跳回',
     stageJumpTitle: '跳回到早先的阶段',

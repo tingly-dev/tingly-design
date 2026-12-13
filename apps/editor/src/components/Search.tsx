@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { actionSource, canListProjects, canReadEntries } from '../sdk/actions';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { matchCommands, type CommandHit, type CommandRow, type ProjectCard, type ProjectKind, type SearchHit } from '@dc/core';
@@ -153,14 +154,17 @@ function SearchBox({ project, kind, onFile }: { project: string; kind: ProjectKi
   // filtering is an in-memory scan; it runs on every key, with no debounce, so a result is never later than a keystroke
   const q = query;
 
+  const listProjects = canListProjects();
   // the folder may have gained a file since last time (a tool wrote one): list it again
   useEffect(() => {
+    if (!canReadEntries()) return;
     useSearchFiles.setState({ project: null });
     useSearchFiles.getState().load(project);
   }, [project, assetRev]);
 
   // the other projects, for "Open [project]"; loaded beside the list, never blocking the dialog
   useEffect(() => {
+    if (!listProjects) return;
     let live = true;
     api.projects().then(
       (all) => {
@@ -180,14 +184,18 @@ function SearchBox({ project, kind, onFile }: { project: string; kind: ProjectKi
     return () => {
       live = false;
     };
-  }, []);
+  }, [listProjects]);
 
   // the index is built once on first paint, then reused until a file changes (the cache in search.ts)
   const built = useMemo(() => projectIndex(), [project, filesRef, draftsRef, disk, version]);
 
+  const chat = actionSource('chat');
+  const git = actionSource('git');
+  const switchProject = actionSource('switchProject');
+  const folder = actionSource('openFolder');
   const rows = useMemo(
     () => commandRows({ kind, pane, chatOpen, width, projects, current: project, t }),
-    [kind, pane, chatOpen, width, projects, project, t],
+    [kind, pane, chatOpen, width, projects, project, t, chat, git, switchProject, folder, listProjects],
   );
 
   // commands and content in one measured pass; the first screen adds the index build it just paid for

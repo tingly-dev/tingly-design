@@ -278,6 +278,8 @@ export default {
     stageTab: 'Stages',
     stageTitle: 'Stages:',
     stageHelp: 'the commits of this project, newest first. Jump back writes that stage’s files over the project as one new change — nothing is thrown away, the jump lands in the log, and the toast’s Undo takes the whole batch back (binary assets are not covered). A Claude Code run has to finish first.',
+    git: 'Open Git',
+    noCommits: 'No commits yet.',
     stageEmpty: 'Stages are this project’s commits. Commit above to make the first one.',
     stageJump: 'Jump back',
     stageJumpTitle: 'Jump back to a stage',

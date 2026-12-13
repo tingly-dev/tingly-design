@@ -163,7 +163,6 @@ export function openSearch(): void {
   const s = useStore.getState();
   if (!s.kind || s.present) return;
   if (document.querySelector('[role=dialog]')) return;
-  useSearchFiles.getState().load(s.project!);
   useStore.setState({ searchOpen: true });
 }
 
