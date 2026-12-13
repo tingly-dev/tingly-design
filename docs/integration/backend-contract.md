@@ -32,18 +32,71 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `export` | Backend export/render jobs, not client-side drawing. |
 | `history` | History tools such as versions/restore and applicable tab history. A journal alone does not qualify. |
 
-**Compatibility with the original SPA:** `apps/editor/src/store/project.ts` (`openProjectIn`, baseline `24308ddc`) awaits both `files` and `GET P/journal` (array, `[]` suffices); it tolerates failures of `GET /api/resolve/{p}`, `P/conversation` and `P/transcript`, then opens events unconditionally. Provide a journal shim to that client. A capability-aware host can skip these extras. References, image settings and linked pages can trigger further background reads. A missing optional service should disable its action rather than turn a saved document into an error. The preview route is intentionally not the writable console.
+## What a project needs
 
-All six kinds share the snapshot and conditional writes. These are **additional paths by content/action**, not a claim that a Canvas-only server supports six kinds:
+For **every** row, read = `health` + `files` including the index and referenced text; edit = read + `write` for conditional `put` of each changed file (also `remove` for file deletion). Without a usable snapshot the project cannot open; without write, use read-only. This describes persistence, not whether the UI offers a particular edit. Assets are conditional on the actual references. The host must also serve the editor and its sandbox separately. Node handles all six formats; standalone Go handles **only existing Canvas projects**.
 
-| Kind / index | Evidence in `apps/editor/src/components` and requests beyond plain text |
-| --- | --- |
-| Canvas `design` / `canvas.json` | `canvas/boardView.tsx`, `Item.tsx`: frame base, pictures and fonts use `raw/`; `FilesPane.tsx` uses `entries` and `entry?path=…` only for file tools. |
-| Slides / `deck.json` | `slides/` stage reads slide HTML from files; media and installed fonts use `raw/`. PPTX import, conversion and `selfCheck.ts` run reports are separate actions. |
-| Motion / `motion.json` | Scene HTML and formats in files, media under `raw/`; `motion/useMotionExport.ts` checks render capabilities for exact output. |
-| Docs / `doc.json` | Markdown tabs and comments in files; `docs/docEditing.ts` uses `raw/`; `DocsApp.tsx` tolerates missing `history/deleted`, `Versions.tsx` reads `history` and `history/item`. |
-| Design system / `design-system.json` | Tokens, README and components in files; `ds/ds.ts` uses `GET P/assets` for inventory, `POST P/assets` to upload, `raw/` for previews. Inventory is not guaranteed by `assets:true`. |
-| Dashboard / `dash.json` | `dash/dash.ts` loads dataset definitions from files; file sources require `raw/data/…`, query sources `POST P/query`. Run reports use `PUT P/runs`. Without the relevant source the data cannot render. |
+| Kind | Index | Read from snapshot | Example edit | Additional dependencies / missing behavior |
+| --- | --- | --- | --- | --- |
+| `design` | `canvas.json` | Artboards (`*.dc.html`), notes in index | Retype board text; move a note in index | Pictures and fonts need browser raw access; Files needs entries separately. No inventory needed for text. |
+| `slides` | `deck.json` | Slide HTML, referenced layouts | Change slide; reorder in index | Media and installed fonts need raw. No PPTX append or cross-project conversion without their separate services. |
+| `motion` | `motion.json` | Scene HTML, timing and formats | Edit a scene or adjust format in index | Raw for audio, pictures and fonts. Exact server output needs export and a working renderer; playback is not that job. |
+| `docs` | `doc.json` | Markdown tabs, comments and installed look if used | Change tab Markdown or comments | Raw for pictures. Missing deleted-tab history falls back to an empty list; no recovery from that service. |
+| `design-system` | `design-system.json` | Tokens, README and component files | Change token source | Raw for previews; listing and uploading are separate services (see SDK versions below). Generated derivatives require backend support beyond storing text. |
+| `dashboard` | `dash.json` | `files/index.html` and dataset definitions | Update page or dataset text | File source needs browser fetch of raw `data/…`; connector source needs query even for viewing. Missing source means unavailable data, not a zero result. Replacing data also needs upload. |
+
+## Operation inventory
+
+Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, including URL builders. See [createApi](../../packages/api-client/src/api.ts) for verbs, parameters and bodies; [OpenAPI](backend-openapi.yaml) covers only the portable probe, **not** all rows. Node implements the server operations below (route presence, not unconditional availability). Go column = [registered routes](../../apps/server-go/main.go), not what the SDK necessarily calls. “No” means no such service. Go tracks `canvas.json` and allowed board paths; its raw allowlist is images/fonts under `uploads/`, `assets/` or `fonts/`.
+
+**Gate** describes the mounted [editor client proxy](../../apps/editor/src/api.ts) with an explicit capability object at `45069104`, not a permission check in the standalone HTTP client. `base` is mandatory, `+` requires both, `url` constructs a string without checking access, `extra` has no opt-in and the proxy rejects it **even with all flags true**. These labels are not new wire fields. The last column gives consequences, not a promise that every unsupported control is hidden.
+
+| Group | Client members | Gate | Go | If unavailable / limits |
+| --- | --- | --- | --- | --- |
+| Open | `health` `files` | base | Yes | Stop on failure, including auth errors. |
+| Discovery | `projects` `resolve` | extra | Canvas list and key lookup | Supply canonical key; no Portal needed. |
+| Project lifecycle | `createProject` `patchProject` `importArchive` `trashProject` `trash` `restoreTrashed` `purgeTrashed` | extra | No | Manage projects outside the editor. |
+| Folders | `folder` `browse` `link` `unlink` `openFolder` `folders` `closeFolder` | extra | No | No built-in host filesystem management. |
+| Files | `put` `remove` | `write` | Yes, cannot delete index | No persistence. A successful PUT probe does not test DELETE. |
+| Resource addresses | `rawBase` `rawUrl` `frameBase` | url | Public or Bearer | `assets` describes browser reachability, not URL construction. Loads may still be attempted and fail. |
+| Inventory and bytes | `assets` `upload` `keepUpload` `removeAsset` | extra | No | No listing, new attachments or binary changes; neither `write` nor `assets` grants these. |
+| File tools | `entries` `entryBytes` | extra | No | No project folder inventory or byte copy through entry. |
+| File address | `entryUrl` | url | No | Preview needs the separate entry route. |
+| Events | `events` | `events` | Yes | No live updates; reopen for changes. CAS still applies. |
+| Change log | `journal` | `history` | Memory only | Skipped when history is off; **required at open** when on. |
+| Versions and tabs | `versions` `versionDetail` `history` `historyItem` `historyDeleted` | `history` | No | No earlier snapshots or tab history. |
+| History changes | `createVersion` `restoreVersion` `keepVersion` `markTabDeleted` `forgetDeletedTab` | `history+write` | No | No save/restore or deleted-tab tracking. |
+| Git reads | `git` `stages` | `git` | No | No built-in repository status or stages. |
+| Git changes | `commit` `restoreStage` | `git+write` | No | No commit or stage restore (including planning through this method). |
+| Agent reads | `conversation` `transcript` `imageState` `references` `aiConfig` | `agent` | No | No built-in context; failed conversation/transcript reads at open fall back to null/empty. |
+| Agent controls | `delegate` `delegateMessage` `stopDelegate` `forgetConversation` `setImageState` `setReferences` | `agent+write` | No | No built-in run or context changes. Check CLI/image configuration separately; live progress needs events. |
+| AI administration | `saveAiConfig` `checkClaudeCommand` `testClaudeEndpoint` `resetClaudeEndpoint` | extra | No | No built-in connection management through these methods. |
+| Export | `archive` `claudeDesign` `renderCapabilities` `renderPdf` `renderMotion` `renderedBlob` `logExport` | `export` | No | No server packages/render; logging becomes a no-op. Check Chrome/ffmpeg availability separately. |
+| Output address | `renderedUrl` | url | No | String alone cannot retrieve a render. |
+| Dashboard | `query` | extra | No | No connector results; Node also needs a configured connector. |
+| Run diagnostics | `writeRuns` `putSlidePicture` | extra | No | Cannot persist reports or slide checks; not a file-save acknowledgement. |
+| System installation | `installDs` `uninstallDs` `dsCheck` `dsSource` | extra | No | No install or source checks; existing snapshot is independent. |
+| Linked pages | `linkSources` `linkPage` `linkPoster` `linkCheck` `linkRefresh` `linkUndo` `linkUnlink` | extra | No | Existing copies may display; no link management. |
+| Import and conversion | `pptxSlides` `convertMotion` `convertPage` `copyAssets` | extra | No | No server conversion or copying across projects. |
+
+Node also has routes outside this browser interface, e.g. connector discovery (`GET /api/connectors`), project creation by an agent (`POST P/new-project`), image generation (`POST P/images`) and pointer announcements (`POST P/pointer`). None is a Go requirement or a new capability.
+
+### Compatibility and host control
+
+- **Legacy Node** omits the object. The SDK proxy then permits extras, and the [project loader](../../apps/editor/src/store/project.ts) awaits journal alongside files (`[]` suffices), attempts agent reads if enabled and opens SSE. The standalone SPA has no SDK host and assumes the traditional services; a minimal replacement targeting that path also needs journal. A successful explicit `{}` instead lets the mounted SDK open a snapshot without journal, conversation, transcript or SSE. Go returns `history:false` despite serving journal. Do not advertise history just to expose that array.
+- **Host actions** choose a destination, not server rights. [Action routing](../../apps/editor/src/sdk/actions.ts) can invoke host chat/Git without that backend service, subject to host feature switches. A failed callback is not replayed as a built-in action. A callback alone does not disable background reads. A read-only hint is not authorization.
+- **Browser export** such as drawing a local PNG needs drawable content, not a server export job. Hiding an entry does not revoke access; showing one cannot authorize an archive or render.
+
+### SDK versions and fallback behavior
+
+Match the editor build, not the backend protocol. The right column describes specific source revisions only, not a release or a requirement to implement more HTTP flags.
+
+| Surface | Baseline `45069104` | Builds containing the indicated change |
+| --- | --- | --- |
+| Host actions | Host callbacks and built-in surfaces can coexist. | `0ae9487c`: `features.builtinAgent:false` skips built-in chat restoration and conversation/transcript reads; `builtinGit:false` disables built-in Git. Host callbacks remain eligible unless `features.agent` or `features.git` respectively is false. |
+| Export | Shared menu and palette follow backend `export`, even for local items. | `0ae9487c`: `features.export:true` can expose local formats without server export; false hides export controls. If omitted, the shared default stays unchanged and standalone local actions remain visible. Server calls still require backend support. |
+| Design system | A rejected inventory request can surface an error. | `698b3d6d`: with explicit capabilities, skip the inventory request and explain that listing and upload are unavailable. This does not block images served through an authorized same-origin proxy, even with `assets:false`. |
+| Dashboard | File reads use raw URLs; the proxy rejects unsupported queries and reports. | `698b3d6d`: with explicit capabilities, require `assets:true` before fetching file datasets, report unavailable connectors without querying and skip run reports. Legacy Node retains these calls. A readable proxy image alone does not enable dataset reads. |
 
 ## Browser and authorization boundary
 
@@ -87,7 +140,9 @@ Stop only your own process and discard the temporary files. For each run use a f
 
 ## Evidence and limits
 
-The same `--write "$p" --events --journal` run passed on each isolated target below. All three returned a file event with the client ID, rejected stale and missing-file bases with `current`, preserved the version on a no-op and returned the edited snapshot on reopen.
+At `45069104`, the three profiles below were rechecked under `/sdk` on isolated fixtures (Node 22.23.2, Go 1.27.3). `go test -C apps/server-go -count=1 ./...` separately covers access, scope, conditional writes, events, Goja and health. These implementation tests are not portable probes.
+
+Original evidence: the same `--write "$p" --events --journal` run passed on each isolated target below. All three returned a file event with the client ID, rejected stale and missing-file bases with `current`, preserved the version on a no-op and returned the edited snapshot on reopen.
 
 | Reference build | Base path and extra probe flags | Observed resource policy |
 | --- | --- | --- |
@@ -97,6 +152,6 @@ The same `--write "$p" --events --journal` run passed on each isolated target be
 
 For Go, build with `go build -C apps/server-go -o "$work/backend" .` and run `"$work/backend" -addr 127.0.0.1:14319` with the environment above and corresponding `DC_BASE_PATH`. The Go journal is in memory; `history:false` is intentional.
 
-- `python3 -I script/backend-contract-test.py` additionally needs Node and workspace dependencies: it compares methods, paths and query names to real `createApi` calls, checks schema syntax and local references, and rejects incomplete 409 responses. It is not a full OpenAPI linter.
+- `python3 -I script/backend-contract-test.py` additionally needs Node and workspace dependencies: it compares methods, paths and query names to real `createApi` calls, checks schema syntax and local references, and rejects incomplete 409 responses. It also checks the tables above against the core kind/index registry, capability interface, actual `backendSupports` behavior and both typed and runtime client inventories. Keep one member per group assignment, separated by spaces. This catches omissions, duplicates and unknown gate names; group semantics, Go support and UI behavior are source reviews, not inferred or certified by this check. It is not a full OpenAPI linter.
 - `pnpm --filter @dc/server test test/contract.test.ts`: 36 Node reference tests, including broader project operations, file deletion, auth, assets/entry, SSE, journal, delegation, versions, git, conversions and AI settings. The suite owns its Node server and fixtures; it is **not** the portable test. Wire sources: `packages/core/src/{apiContract,apiTypes}.ts`, `packages/api-client/src/index.ts`, `apps/server/src/app.ts`, `routes/{assets,history,dashboards}.ts` and `store/paths.ts`.
 - The black box checks a fresh HTTP read, not restart durability, browser rendering or mounted editor lifecycle. It does not exercise sandbox delivery, concurrent races, event replay, Goja evaluation, tenant isolation, full CORS, Portal CRUD, uploads, optional services or six-kind UI parity. A passing minimal profile does not certify these.
