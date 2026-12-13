@@ -27,6 +27,7 @@ import { applyFrameMessage } from '../frameMessage';
 import { boardImports, EDGES, MAX_SIDE, MIN_SIDE, snap, type Corner, type Edge } from './boardRead';
 import { isBoardLive, listenBoard, markDrawn, markReady, requestBoard, unmarkReady } from './boardFrames';
 
+import { showExports } from '../../sdk/runtime';
 import { exportBoard, settleExport, settleSnapshot } from './boardExport';
 
 export const BoardView = memo(function BoardView({ file, entry }: { file: string; entry: BoardEntry }) {
@@ -473,7 +474,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         <button className="ib sm sb" aria-label={t('canvas.board.fullscreenLabel', { title })} title={t('canvas.board.fullscreen')} onClick={() => useStore.setState({ focused: file })}>
           <Expand />
         </button>
-        <button
+        {showExports('local') && <button
           className="ib sm sb"
           aria-label={t('canvas.export.boardLabel', { title })}
           title={t('common.transfer.export')}
@@ -483,7 +484,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           }}
         >
           <Download />
-        </button>
+        </button>}
       </div>
       <div className="frame" style={{ borderRadius: entry.radius ?? 0 }}>
         {live && <iframe ref={frame} title={title} sandbox="allow-scripts allow-popups" srcDoc={srcdoc} />}

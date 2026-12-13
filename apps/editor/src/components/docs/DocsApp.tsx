@@ -1,4 +1,4 @@
-import { editorQuery } from '../../sdk/runtime';
+import { editorQuery, showExports } from '../../sdk/runtime';
 import { Box } from '@mui/material';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
@@ -239,7 +239,7 @@ function Toolbar() {
           {b(i(IconColumnInsertRight), false, () => e.chain().focus().addColumnAfter().run(), t('docs.toolbar.colRight'))}
           {b(i(IconRowRemove), false, () => e.chain().focus().deleteRow().run(), t('docs.toolbar.deleteRow'))}
           {b(i(IconColumnRemove), false, () => e.chain().focus().deleteColumn().run(), t('docs.toolbar.deleteCol'))}
-          {b(i(IconFileTypeCsv), false, () => downloadTableCsv(e), t('docs.toolbar.tableCsv'))}
+          {showExports('local') && b(i(IconFileTypeCsv), false, () => downloadTableCsv(e), t('docs.toolbar.tableCsv'))}
         </>
       )}
       {b(i(IconPhoto), false, () => pickImage(e), t('docs.block.image'))}
@@ -446,7 +446,7 @@ export function DocsApp() {
             <div className="empty docempty">{t('docs.app.empty')}</div>
           )}
         </div>
-        <BlockBar />
+        {showExports('local') && <BlockBar />}
         <AskClaude
           file={tab ? tabFile(tab) : undefined}
           placeholder={t('docs.app.askPlaceholder')}

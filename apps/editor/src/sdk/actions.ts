@@ -55,3 +55,9 @@ export function canListProjects(): boolean {
 export function canReadEntries(): boolean {
   return !host || host.capabilities === undefined;
 }
+
+// File/folder imports keep originals via upload; linked pages and conversions
+// need separate project routes. None are advertised by the explicit contract.
+export function canImportFiles(): boolean {
+  return host?.capabilities === undefined;
+}

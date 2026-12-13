@@ -31,10 +31,27 @@ The SDK already mounts the shared Console. `features.topBar` controls its visibi
 | `home` | `onNavigate(null)` only; known names still use `onNavigate(name)` |
 | `switchProject` | `onOpenProject`, otherwise home |
 | `openFolder` | `onOpenFolder` only; the host chooses and authorizes paths |
-| `git` | `onOpenGit`, otherwise backend `git`, independent of `history` |
-| `chat` | `onOpenChat`, otherwise backend `agent` |
+| `git` | `onOpenGit`, otherwise built-in if `builtinGit` and backend `git`, independent of `history` |
+| `chat` | `onOpenChat`, otherwise built-in if `builtinAgent` and backend `agent` |
 
 Each optional `onOpen…` prop is a `DesignHostAction`: `({ project, readOnly }) => void | Promise<void>`. The host presents its own view and changes the controlled project if appropriate. Replacing handlers takes effect on commit without reopening the project. `features.agent: false` and `features.git: false` veto both destinations for their action. A missing backend route does not preclude a separate host view. A callback never grants an API capability: read-only Git inspection is distinct from commit/restore, and opening chat is not delegation. Hosts must respect `readOnly` and independently enforce authorization.
+
+### Host-only actions and local exports
+
+Passing `onOpenChat` alone still redirects the button and command **without** taking away a backend composer's request bar or remembered column. To own the whole conversation surface while retaining the workbench button:
+
+```tsx
+<DesignProvider client={client} onOpenChat={openChat} onOpenGit={openGit}
+  features={{ builtinAgent: false, builtinGit: false, export: false }}>
+  <DesignEditor project={id} />
+</DesignProvider>
+```
+
+- Both `builtin…` flags default to true. Turning one off leaves its callback eligible; removing that callback then leaves no destination. `builtinAgent: false` skips conversation/transcript reads and chat restoration, request bars, Review and AI settings. It does not clear the saved preference. `builtinGit: false` removes the built-in stages and commit controls, not the journal. Neither flag changes `supports` or the host context. Use the older `agent: false` or `git: false` for a veto including callbacks and SDK HTTP access.
+- `features.export` is **visibility**, not the backend's `export` bit. Omitted preserves the shared menu/command gate (server export) and independent local controls. False hides export entries and skips the PDF probe; true offers browser formats even with `{}` capabilities (for example Canvas PNG and browser print). Only server export enables archives, server PDF and exact server rendering. Local export still needs its source material; this does not enable raw assets. Hiding a button cannot prevent copying content already in the browser.
+- Import is independent: the SPA and legacy Node keep import even with exports hidden. Explicit capabilities advertise neither upload/keeping originals, linked-page copy nor conversion, even with `assets`, `write` and `export` true. Don't offer these routes. A host callback is not a substitute for a missing file operation.
+
+Feature values are session configuration; changing them reopens the editor, unlike swapping callbacks. The shared menu and command palette use the same export items. Keyboard activation goes through the command dispatcher; there is no second chat/Git/export key binding. Check availability at invocation as well as when presenting a row. The host-only case needs no additional source picker or capability protocol.
 
 Neither project discovery nor directory browsing follows from reading project files, assets or navigation. `canReadEntries()` permits the SPA and legacy Node only; `canListProjects()` additionally requires SDK navigation and no host project picker for legacy Node. An explicit capability object advertises neither endpoint today.
 
@@ -46,4 +63,4 @@ Probe health before opening files. `backendSupports` preserves legacy servers wh
 
 ## Verification
 
-Run `node --import tsx --test apps/editor/test/actions.test.ts` for the action matrix. Build `pnpm --filter @dc/sandbox build`, start `pnpm --filter @dc/editor dev --port 24691 --strictPort`, then `python3 apps/editor/test/host.py http://localhost:24691`. This independent React root uses the real Canvas, sandbox and write engine with a small intercepted HTTP fixture and a counted event transport. It checks Strict Mode, minimal requests, editing, read-only operation, delayed reads and writes, navigation, retries, unmount and remount. `pnpm e2e launcher preview e2e embed` checks the official routes. A real installed-package host, authenticated EventSource and Node/Go parity belong to integration acceptance, not this fixture.
+Run `node --import tsx --test apps/editor/test/actions.test.ts` for the action matrix. Build `pnpm --filter @dc/sandbox build`, start `pnpm --filter @dc/editor dev --port 24691 --strictPort`, then `python3 apps/editor/test/host.py http://localhost:24691`. This independent React root uses the real Canvas, sandbox and write engine with a small intercepted HTTP fixture and a counted event transport. It checks Strict Mode, host-only actions with a saved open column, minimal requests, a local PNG download without server export, editing, read-only operation, delayed reads and writes, navigation, retries, unmount and remount. `pnpm e2e launcher preview e2e embed` checks the official routes. A real installed-package host, authenticated EventSource and Node/Go parity belong to integration acceptance, not this fixture.
