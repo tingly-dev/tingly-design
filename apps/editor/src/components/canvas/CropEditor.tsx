@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { bindWindowDrag } from '../windowDrag';
 import { clampCrop, coverCrop, isFullCrop, nudgeStep, FULL_CROP, type CropRect, type NoteEntry } from '@dc/core';
 import { updateNote } from '../../actions';
 import { useStore } from '../../store';
@@ -120,12 +121,7 @@ export function CropEditor({ id, note, natural, src }: { id: string; note: NoteE
         y: Math.min(Math.max(0, base.y - d.y / (nh * live.current.scale)), 1 - base.h),
       });
     };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    const detach = bindWindowDrag({ move, up: () => detach() });
   };
 
   /** Drag one of the eight handles: the frame edge moves over the picture (the picture itself stays put). */
@@ -192,12 +188,7 @@ export function CropEditor({ id, note, natural, src }: { id: string; note: NoteE
       setFrame(nextFrame);
       setRect(clampCrop(nextRect, 1e-4));
     };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    const detach = bindWindowDrag({ move, up: () => detach() });
   };
 
   /** Zoom the framing: a smaller rectangle of the picture in the same frame. */

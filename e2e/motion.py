@@ -3,7 +3,7 @@
 Run with `pnpm dev` up: python3 e2e/motion.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, re, asyncio, subprocess
 from playwright.async_api import async_playwright, expect
-from common import checker
+from common import checker, drag_listeners
 from common import wait_for as _wait_for
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -226,6 +226,17 @@ async def main():
         grip = pg.locator('.mgrip').nth(await pg.locator('.mscene').evaluate_all("els => els.findIndex(e => e.textContent.includes('kind-slides'))"))
         gb = await grip.bounding_box()
         gx, gy = gb['x'] + gb['width'] / 2, gb['y'] + gb['height'] / 2
+        listeners = await drag_listeners(pg)
+        await pg.mouse.move(gx, gy)
+        await pg.mouse.down()
+        await pg.mouse.move(gx + 30, gy, steps=5)
+        check('duration drag listens for move, release and Escape only',
+              await drag_listeners(pg) == [n + d for n, d in zip(listeners, (1, 1, 0, 0, 1))])
+        await pg.keyboard.press('Escape')
+        check('Escape removes duration listeners before release', await drag_listeners(pg) == listeners)
+        await pg.mouse.move(gx + 60, gy)
+        await pg.mouse.up()
+        check('cancelled duration stays unchanged', 'data-duration="3s"' in read('scenes/kind-slides.html'))
         await pg.mouse.move(gx, gy)
         await pg.mouse.down()
         await pg.mouse.move(gx + 30, gy, steps=5)
@@ -233,6 +244,7 @@ async def main():
         await pg.mouse.up()
         await pg.wait_for_timeout(700)
         check('dragging a clip edge changes its length', 'data-duration="3s"' not in read('scenes/kind-slides.html') and 'data-duration=' in read('scenes/kind-slides.html'), read('scenes/kind-slides.html')[:160])
+        check('release after cancellation removes drag listeners', await drag_listeners(pg) == listeners)
 
         # --- the element timeline: one bar per animated element of the scene under the playhead ----------
         await pg.locator('.mscene', has_text='kind-slides').click()

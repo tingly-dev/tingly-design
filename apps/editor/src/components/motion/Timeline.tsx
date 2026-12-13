@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { bindWindowDrag } from '../windowDrag';
 import { sceneFile, snapSceneMs, type MotionJson, type motionTimeline } from '@dc/core';
 import { addCover, addScene, deleteScene, duplicateScene, moveScene, moveSceneBefore, moveSceneTo, removeCover, setCoverAt, setSceneDuration } from './motion';
 import { LaneLabels, LaneRows, useLanes, type BarDraft } from './ElementLanes';
@@ -88,9 +89,7 @@ export function Timeline(p: {
       setSceneDrop(target);
     };
     const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
+      detach();
       setSceneDrop(null);
       if (!active) return;
       sceneDragged.current = true;
@@ -99,9 +98,7 @@ export function Timeline(p: {
       const i = motion.order.indexOf(target.id);
       moveSceneBefore(id, target.where === 'before' ? target.id : (motion.order[i + 1] ?? null));
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    const detach = bindWindowDrag({ move, up, cancel: up });
   };
   useEffect(() => {
     if (!pending) return;

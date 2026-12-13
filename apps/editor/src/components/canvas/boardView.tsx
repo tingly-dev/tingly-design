@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { InlineRename } from '../InlineRename';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
+import { bindWindowDrag } from '../windowDrag';
 import { roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, lockAxis, readModifiers, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, parsed, toast, useStore } from '../../store';
 import { edit, editElement, retypeText } from '../../editEngine';
@@ -401,10 +402,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
       setDrag(last);
     };
     const finish = (commit: boolean) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('blur', cancel);
+      detach();
       document.querySelector('.app')?.classList.remove('dragging');
       setDrag(null);
       setScalePreview(null);
@@ -434,10 +432,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
     };
     const up = () => finish(true);
     const cancel = () => finish(false);
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
-    window.addEventListener('blur', cancel);
+    const detach = bindWindowDrag({ move, up, cancel, blur: cancel });
   };
 
   const x = entry.x + (drag?.x ?? 0);

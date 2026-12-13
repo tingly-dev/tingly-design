@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { bindWindowDrag } from '../windowDrag';
 import { BOARD_GROUPS, BOARD_SIZES, type Size } from '@dc/core';
 import { addBoardOfSize, addPage, deletePage, movePage, renamePage, shiftPage } from '../../actions';
 import { useCanvas, useStore, type Tool } from '../../store';
@@ -109,9 +110,7 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
       setDrop(target);
     };
     const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
+      detach();
       if (!active) return;
       justDragged.current = true;
       setTimeout(() => (justDragged.current = false), 0);
@@ -119,9 +118,7 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
       setDrop(null);
       if (before !== undefined) movePage(id, before);
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    const detach = bindWindowDrag({ move, up, cancel: up });
   };
   return (
     <Menu x={x} y={y} onClose={onClose} label={t('app.pages.label')}>

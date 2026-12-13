@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { readModifiers } from '@dc/core';
 import { useTranslation } from 'react-i18next';
+import { bindWindowDrag } from '../windowDrag';
 import { addBoard, addNote } from '../../actions';
 import { useCanvas, useStore } from '../../store';
 import { dropLiveView, flushView, handleWheel, liveView, onPage, setViewWriter, toCanvas } from './view';
@@ -146,10 +147,7 @@ export function Canvas() {
       liveView({ ...start.view, x: start.view.x + dx, y: start.view.y + dy });
     };
     const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('blur', cancel);
+      detach();
       flushView();
       setPanning(false);
       document.querySelector('.app')?.classList.remove('dragging');
@@ -157,18 +155,12 @@ export function Canvas() {
     };
     // a lost pointer or a blurred window stops the pan where it is, without treating it as a click
     const cancel = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('blur', cancel);
+      detach();
       flushView();
       setPanning(false);
       document.querySelector('.app')?.classList.remove('dragging');
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
-    window.addEventListener('blur', cancel);
+    const detach = bindWindowDrag({ move, up, cancel, blur: cancel });
   };
 
   const create = (e: React.PointerEvent) => {
@@ -206,25 +198,16 @@ export function Canvas() {
       setDraft(d);
     };
     const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('blur', cancel);
+      detach();
       setDraft(null);
       finish(d);
     };
     // a cancelled drawing leaves nothing behind
     const cancel = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('blur', cancel);
+      detach();
       setDraft(null);
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
-    window.addEventListener('blur', cancel);
+    const detach = bindWindowDrag({ move, up, cancel, blur: cancel });
   };
 
   const finish = (d: Draft) => {

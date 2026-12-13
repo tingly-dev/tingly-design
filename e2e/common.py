@@ -132,3 +132,19 @@ def checker():
         print(('PASS ' if ok else 'FAIL ') + name + (f'  :: {extra}' if extra and not ok else ''), flush=True)
 
     return check, results
+
+
+async def drag_listeners(page):
+    """Count live window listeners without patching the editor's event handling."""
+    session = await page.context.new_cdp_session(page)
+    try:
+        result = await session.send('Runtime.evaluate', {
+            'includeCommandLineAPI': True, 'returnByValue': True,
+            'expression': """(() => {
+                const all = getEventListeners(window);
+                return ['pointermove', 'pointerup', 'pointercancel', 'blur', 'keydown'].map(k => all[k]?.length ?? 0);
+            })()""",
+        })
+        return result['result']['value']
+    finally:
+        await session.detach()

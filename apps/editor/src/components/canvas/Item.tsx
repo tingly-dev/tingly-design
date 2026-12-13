@@ -1,5 +1,6 @@
 import { memo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { bindWindowDrag } from '../windowDrag';
 import { NOTE_SIZES, isShape, lockAxis, noteBox, readModifiers, type NoteEntry } from '@dc/core';
 import { canvasOf, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
@@ -272,10 +273,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       pending = null;
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('blur', cancel);
+      detach();
       window.removeEventListener('keydown', key);
       if (captured) {
         try {
@@ -335,10 +333,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
       release();
     };
 
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
-    window.addEventListener('blur', cancel);
+    const detach = bindWindowDrag({ move, up, cancel, blur: cancel });
     window.addEventListener('keydown', key);
   };
 
