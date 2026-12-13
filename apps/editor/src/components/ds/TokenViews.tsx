@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { shadowIn, styleDeclarations, type DsColor, type DsTokens, type DsTypeGroup, type DsTypeStyle } from '@dc/core';
+import { canCallApi } from '../../api';
 import { addFonts, editTokens, familyList, typeOf } from './ds';
 import { contrastRatio, toHex } from '../panel/fields';
 import { useTranslation } from 'react-i18next';
@@ -340,21 +341,25 @@ export function TypeView({ t }: { t: DsTokens }) {
           </div>
         ))}
         {!t.fonts.length && !t.hosted.length && <p className="hint">{tr('ds.type.noFonts')}</p>}
-        <button className="btn ghost" onClick={() => fontInput.current?.click()}>
-          {tr('ds.type.uploadFonts')}
-        </button>
-        <input
-          ref={fontInput}
-          type="file"
-          hidden
-          accept=".woff2,.woff,.ttf,.otf,.ttc"
-          onChange={async (e) => {
-            const files = e.currentTarget.files;
-            if (!files?.length) return;
-            await addFonts(files);
-            e.currentTarget.value = '';
-          }}
-        />
+        {canCallApi('upload') && (
+          <>
+            <button className="btn ghost" onClick={() => fontInput.current?.click()}>
+              {tr('ds.type.uploadFonts')}
+            </button>
+            <input
+              ref={fontInput}
+              type="file"
+              hidden
+              accept=".woff2,.woff,.ttf,.otf,.ttc"
+              onChange={async (e) => {
+                const files = e.currentTarget.files;
+                if (!files?.length) return;
+                await addFonts(files);
+                e.currentTarget.value = '';
+              }}
+            />
+          </>
+        )}
       </div>
     </section>
   );

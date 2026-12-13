@@ -84,7 +84,7 @@ export const apiAuth: ApiAuth = {};
 export let api: ApiClient = createApi(browserTransport({ tokenSource: () => apiAuth.token }), SERVER);
 
 /** An explicit backend capability set is an allowlist, including for commands invoked by key. */
-function allowed(method: keyof ApiClient): boolean {
+export function canCallApi(method: keyof ApiClient): boolean {
   if (!host) return true;
   switch (method) {
     case 'health': case 'files': case 'rawBase': case 'rawUrl': case 'frameBase': case 'entryUrl': case 'renderedUrl': return true;
@@ -109,7 +109,7 @@ export function bindClient(client: ApiClient & { readonly clientId?: string }): 
   api = new Proxy(client, {
     get(target, key) {
       if (key === 'logExport' && !supports('export')) return () => {};
-      if (typeof key === 'string' && !allowed(key as keyof ApiClient)) return () => Promise.reject(new Error(t('app.preview.readOnly')));
+      if (typeof key === 'string' && !canCallApi(key as keyof ApiClient)) return () => Promise.reject(new Error(t('app.preview.readOnly')));
       return Reflect.get(target, key);
     },
   });

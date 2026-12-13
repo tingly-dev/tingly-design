@@ -153,7 +153,7 @@
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
-| [react-sdk.md](./react-sdk.md) | React 项目入口、单活动实例、导航与清理 | 已实施 |
+| [react-sdk.md](./react-sdk.md) | React 项目入口、单活动实例、导航、资源与查询权限及清理 | 已实施 |
 | [design-sdk.md](./design-sdk.md) | 当前套件架构与 SDK 总体契约：React 宿主、Go + Goja、主包与联合验收 | Canvas 双后端已实施；下行分期为 SDK 前的历史基线 |
 | [suite-architecture.md](./suite-architecture.md) | 套件架构：产品面定义、匹配和薄包装已实施；把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、分期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、HTTP 契约测试与 `Transport`（P2）、P6（store-free 门户，#754，入口构建图不含 store）已实施；可替换后端整体（第二个实现）仍为方案 |
 | [sdk-package.md](./sdk-package.md) | SDK 的 HTTP 能力缺省与主包边界 | 能力契约、client、React、样式、sandbox 与离线安装验收已实施 |

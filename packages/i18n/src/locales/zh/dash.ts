@@ -84,6 +84,8 @@ export default {
     downloadCsv: '下载 CSV',
   },
   dataset: {
+    noQuery: '这里不支持实时查询。',
+    noFile: '这里无法读取数据文件。',
     shownAs: '页面上显示为 {{value}}',
     stale: '数据过期了：上次更新在 {{ago}}，超过 {{hours}} 小时。',
     editQuery: '编辑查询',
@@ -139,6 +141,7 @@ export default {
     pauseCut: '结果被截断了，不能保存成文件。',
   },
   import: {
+    unavailable: '这里不支持上传数据文件。',
     what: '每个 CSV、TSV 或 JSON 表格变成一个新的数据集，文件存进 data/，在"数据来源"里打开。',
     tooLarge: '{{name}} 超过 8 MB，看板读不了这么大的文件，没有导入任何文件。',
     notTable: '{{name}} 读不出表格（JSON 需要是一组对象，或 {columns, rows}），没有导入任何文件。',

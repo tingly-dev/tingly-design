@@ -14,6 +14,7 @@ import {
   resetDash,
   runQuery,
   scheduleRuns,
+  sourceUnavailable,
   setFrame,
   setMode,
   setParams,
@@ -309,6 +310,7 @@ export function DashApp() {
   const side = useStore((s) => s.pane);
   const chatOpen = useStore((s) => s.chatOpen);
   const direct = useDirectPdf();
+  const refreshable = useDatasets().some(({ dataset }) => dataset && !sourceUnavailable(dataset.source));
 
   useEffect(() => {
     resetDash();
@@ -331,7 +333,7 @@ export function DashApp() {
       <KindChat when={chatOpen} />
       <KindTopBar title={{ value: index.title, label: t('dash.title.nameLabel'), hint: t('dash.title.renameHint'), onRename: (v) => editDash((d) => (d.title = v), 'dashboard renamed') }}>
         <Filters />
-        <BarButton icon={<Refresh />} label={t('dash.bar.refresh')} title={t('dash.bar.refreshAllTitle')} onClick={refreshAll} />
+        {refreshable && <BarButton icon={<Refresh />} label={t('dash.bar.refresh')} title={t('dash.bar.refreshAllTitle')} onClick={refreshAll} />}
         <BarButton icon={<Target />} label={t('dash.bar.dataMode')} title={t('dash.bar.dataModeTitle')} on={mode === 'data'} onClick={() => setMode(mode === 'data' ? 'page' : 'data')} />
         <PreviewAs icon={theme === 'dark' ? <Moon /> : <Sun />} options={[{ id: 'light', label: t('dash.bar.light') }, { id: 'dark', label: t('dash.bar.dark') }]} value={theme} onChange={(v) => setTheme(v as 'light' | 'dark')} />
         <FileMenu
