@@ -178,6 +178,8 @@ artifact/         private reference material; never publish
 
 # Embedding
 
+Before changing the SDK, backend capability contract or package exports, read `.design/design-sdk.md` (target and integration gates) and `.design/suite-architecture.md` (current seams). Keep workspace packages private; a proposed subpath is not a shipped API.
+
 Register a product in `apps/editor/src/surface.ts` with a core `SurfaceDefinition` and a thin, store-free Frame (brand, navigation, identity). Keep the protocol mount distinct from the product id. Reuse Console, TopBar, RequestBar and the kind loaders. `PortalDeps` is for portal actions and slots only, never editor state. Read `.design/suite-architecture.md` §2.3 and `.design/portal-package.md` before extending either.
 
 A single kind can also be opened without the portal at `?kind=<kind>&preview=1` (optionally `&p=<name>`; without it the newest project of that kind opens): `App.tsx`'s `Surface`/`Preview` mounts only that kind's loader, `TopBar` shows a "Preview" chip and an "Edit" link, and it works framed by a host like any page. A preview is read-only against its real project: changes are shown and undone from `store.previewEdits` and never saved, and `api.ts`'s `call()` refuses every write except the work's own render/PDF/export and its two read-only checks (`apps/editor/src/preview.ts`, `.design/suite-architecture.md` §2.3; `pnpm e2e preview`). A preview reports `surface: 'preview'` in `ready`. Whether a preview may ever save is still open.
