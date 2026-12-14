@@ -144,6 +144,34 @@ def local_transfers(page, projects, sdk):
     assert next(folder.glob('uploads/pptx-*/source.pptx')).read_bytes() == pptx.read_bytes()
 
 
+def protected_board(page, base, projects, token='isolated'):
+    """Canvas artboard pictures on a backend whose raw files need Bearer: no gateway.
+    The opaque frame gets host-read data, so attributes, url() and {{holes}} all decode."""
+    root = projects / 'board-pics'
+    (root / 'uploads').mkdir(parents=True)
+    shutil.copy(ROOT / 'script/fixtures/backend-canvas/canvas.json', root / 'canvas.json')
+    png = (ROOT / 'script/fixtures/backend-canvas/assets/pixel.png').read_bytes()
+    (root / 'uploads/photo-1a2b3c4d.png').write_bytes(png)
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60"/></svg>'
+    (root / 'uploads/hole-9c0d1e2f.svg').write_text(svg)
+    (root / 'Main.dc.html').write_text('<x-dc><div style="width:640px;height:360px">'
+        '<img id="png" src="./uploads/photo-1a2b3c4d.png" alt=""><img id="hole" src="{{art}}" alt="">'
+        '<div id="bg" style="width:8px;height:8px;background:url(uploads/photo-1a2b3c4d.png)"></div></div></x-dc>'
+        '<script type="text/x-dc" data-dc-script data-props=\'{"art":{"default":"uploads/hole-9c0d1e2f.svg"}}\'>'
+        'class Component extends DCLogic { renderVals() { return { art: this.props.art }; } }</script>')
+    for _ in range(2):  # the second mount is a reload: nothing cached in the frame
+        page.goto(base + '/test/host.html')
+        page.wait_for_function('!!window.mountBackend')
+        page.evaluate('(token) => mountBackend("board-pics", token)', token)
+        frame = page.frame_locator('[data-board] iframe')
+        decode = 'async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight, i.src.slice(0, 5)] }'
+        assert frame.locator('#png').evaluate(decode) == [1, 1, 'data:']
+        assert frame.locator('#hole').evaluate(decode) == [80, 60, 'data:']
+        expect(frame.locator('#bg')).to_have_css('background-image', re.compile(r'^url\("data:image/png'))
+    for path in ['raw/uploads/photo-1a2b3c4d.png', 'raw/uploads/hole-9c0d1e2f.svg']:
+        assert page.request.get(base + '/api/projects/board-pics/' + path).status == 401
+
+
 def protected_slides(page, base, projects, token='isolated', prefix=''):
     """No raw gateway. Test both the PNG fallback and a primary SVG after a full reload."""
     folder = projects / 'fresh-slides'
@@ -377,6 +405,7 @@ def run(browser, backend):
             server.wait(timeout=10)
             stack.enter_context(service(command, ROOT, f'http://127.0.0.1:{api}/api/health',
                                         DC_PROJECTS=str(projects), PORT=str(api), DC_API_TOKEN='isolated'))
+            protected_board(page, base, projects)
             path = protected_slides(page, base, projects)
             assert page.request.get(base + '/api/projects/fresh-slides/raw/' + path).status == 401
             assert page.request.get(base + '/api/projects/fresh-slides/entry?path=' + path).status == 401

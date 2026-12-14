@@ -20,6 +20,7 @@ import { useRuntimePointers } from '../../pointers';
 import { Download, Expand } from '../icons';
 import { Menu, MenuDivider, MenuItem } from '../Menu';
 import { SERVER } from '../../base';
+import { useBoardImages } from '../slides/slideImages';
 import { api } from '../../api';
 import { t as tr, htmlLang } from '../../i18n';
 import { installedFaces, useInstalled } from '../ds/ds';
@@ -65,6 +66,8 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const pins = usePins(file);
   const pointers = useRuntimePointers(file);
   const imports = useStore(useShallow((s) => boardImports(s, source)));
+  // a protected host: the frame cannot send its cookie or Bearer, so pictures arrive as data (slideImages.ts)
+  const images = useBoardImages(project, [source, ...Object.values(imports)], assetRev);
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
 
   // join the queue that mounts the page's iframes a few at a time; ask for it once the board is in
@@ -265,13 +268,13 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
 
   // keep the frame rendering the current source
   useEffect(() => {
-    if (!ready || source === undefined) return;
-    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined, faces });
+    if (!ready || source === undefined || images === null) return;
+    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined, images, faces });
     if (pendingEdit.current !== null) {
       post(file, { dc: 'edit', tid: pendingEdit.current });
       pendingEdit.current = null;
     }
-  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev, faces]);
+  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev, faces, images]);
 
   useEffect(() => {
     if (ready) post(file, { dc: 'hover', tid: hover });

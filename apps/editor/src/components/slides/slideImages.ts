@@ -26,6 +26,23 @@ export function useSlideImages(project: string | null, source: string | undefine
     const src = el.tag === 'img' && attr(el, 'src');
     return src && projectPicture(src) ? [src] : [];
   }) : [])].join('\n'), [source]);
+  return useImageMap(project, paths, revision);
+}
+
+// A board names pictures in attributes, CSS url()s and template defaults ({{holes}}).
+// Only literal project-picture paths qualify (projectPicture checks every match).
+const PICTURE = /(?:\.\/)?(?:uploads|assets|ds)\/[^"'()\s<>{}]+?\.(?:png|jpe?g|gif|webp|svg|avif)(?=["'()\s<>]|$)/gi;
+
+/** Canvas: the pictures of an artboard and the boards it imports, keyed by project path. */
+export function useBoardImages(project: string | null, sources: (string | undefined)[], revision: number) {
+  const text = sources.join('\n');
+  const paths = useMemo(() => !host ? '' : [...new Set([...text.matchAll(PICTURE)]
+    .map(m => m[0].replace(/^\.\//, '')).filter(p => projectPicture(p)))].join('\n'), [text]);
+  return useImageMap(project, paths, revision);
+}
+
+/** undefined: nothing to read (unprotected or no pictures); null: reading; else data URLs by path. */
+function useImageMap(project: string | null, paths: string, revision: number) {
   const request = useMemo(() => ({ read: slideImageReader(project), paths: paths ? paths.split('\n') : [] }), [project, paths, revision]);
   const [loaded, setLoaded] = useState<{ request: typeof request; images: Record<string, string> }>();
   useEffect(() => {
