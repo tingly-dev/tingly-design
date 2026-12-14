@@ -234,3 +234,32 @@ export function easeAt(easing: string, p: number): number {
   }
   return x;
 }
+
+// ------------------------------------------------------------------ tokens
+
+/** The easing words a motion file may write, and the CSS each stands for. */
+export const EASING_CSS: Readonly<Record<string, string>> = {
+  linear: 'linear',
+  ease: 'ease',
+  'ease-in': 'ease-in',
+  'ease-out': 'ease-out',
+  'ease-in-out': 'ease-in-out',
+  // named curves that read better than numbers
+  smooth: 'cubic-bezier(.2,.8,.2,1)',
+  snap: 'cubic-bezier(.7,0,.2,1)',
+  spring: 'cubic-bezier(.3,1.6,.5,1)',
+};
+
+/**
+ * A CSS easing for a token, or null. Accepts the names above, cubic-bezier(…) and steps(…),
+ * and the springs (`gentle`, `snappy`, `bouncy`, `spring(bounce)`, `spring(k,c[,m])`, compiled
+ * to `linear()`), written without spaces.
+ */
+export function easingOf(token: string): string | null {
+  if (Object.prototype.hasOwnProperty.call(EASING_CSS, token)) return EASING_CSS[token];
+  const spring = springEasingOf(token);
+  if (spring) return spring;
+  if (/^cubic-bezier\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)$/.test(token)) return token;
+  if (/^steps\(\s*\d+\s*(,\s*(start|end|jump-none|jump-both|jump-start|jump-end)\s*)?\)$/.test(token)) return token;
+  return null;
+}

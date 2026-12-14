@@ -2,7 +2,7 @@
  * Motion pieces in the editor: motion.json edits that keep what the file has,
  * the piece's formats (sizes), and where the stage stands.
  */
-import { attr, changeScope, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
+import { attr, changeScope, FORMAT_TIMING, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../insert';
 import { filesOf, type ImportTarget } from '../ImportHere';
@@ -73,7 +73,7 @@ export function addFormat(name: string, size: [number, number]): boolean {
 
 /** Attributes in a scene that belong to one format. */
 function formatAttrs(name: string): RegExp {
-  return new RegExp(`^data-(?:(?:in|out|keys|duration|transition)-)?${name}$`);
+  return new RegExp(`^data-(?:(?:${FORMAT_TIMING.join('|')})-)?${name}$`);
 }
 
 /** Every scene file in the project, in order and not. */

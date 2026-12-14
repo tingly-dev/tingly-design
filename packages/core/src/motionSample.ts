@@ -14,35 +14,66 @@
  * replaced by a `replace` animation and added to by an `add` one, as in the browser.
  */
 import type { AnimPlan, ScenePlan } from './motion';
-import { countText } from './motion';
+import { countText, pieceDelays } from './motion';
 import { easeAt } from './motionEase';
+import { formatColor, mixColor, parseColor } from './motionVocab';
 
-export interface MotionValues {
+/** What one piece of a split text (`data-split`, `type caret`) shows. */
+export interface PieceValues {
   opacity: number;
-  /** Translation in px. */
   x: number;
   y: number;
   scale: number;
-  /** Degrees. */
   rotate: number;
-  /** Blur radius in px. */
   blur: number;
-  /** Right inset of the clip, 0 (all shown) to 100 (all hidden), for `wipe` and `type`. */
   clip: number;
+}
+
+/**
+ * An element's values: translation in px (`x`, `y`), scale, rotation in
+ * degrees, blur radius in px, right clip inset 0 (all shown) to 100 (all
+ * hidden) for `wipe` and `type`, and what the vocabulary of layer 02 adds.
+ */
+export interface MotionValues extends PieceValues {
   /** Progress of a `count` (0…1, eased) when the element counts. */
   count?: number;
+  /** Colours, radius and size a key track or a state change sets; absent = as the style draws it. Colours as the browser reports them. */
+  color?: string;
+  background?: string;
+  radius?: number;
+  width?: number;
+  height?: number;
+  /** The text a `data-to` step has put in place. */
+  text?: string;
+  /** One entry per piece when the text is split (characters or words; lines only when `lines` says how many). */
+  parts?: PieceValues[];
+  /** Where a caret stands (after `at` pieces) and whether it is lit; absent when it is not on screen. */
+  caret?: { at: number; on: boolean };
 }
 
 export const NEUTRAL: Readonly<MotionValues> = Object.freeze({ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0, blur: 0, clip: 0 });
+const NEUTRAL_PIECE: Readonly<PieceValues> = NEUTRAL;
 
-/** The fill the runtime gives a plan: an exit (and a replacing key track) must not hold its first frame before it starts. */
-export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'>): 'both' | 'forwards' {
-  return plan.kind === 'out' || (plan.kind === 'keys' && plan.composite === 'replace') ? 'forwards' : 'both';
+/** How long a caret is lit, then dark, while nothing is typed. */
+export const CARET_BLINK_MS = 530;
+
+/**
+ * The fill the runtime gives a plan: an exit, a state change, a path and a
+ * replacing key track must not hold their first frame before they start; a
+ * text crossfade only dips while it plays.
+ */
+export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'> & { text?: string }): 'both' | 'forwards' | 'none' {
+  if (plan.kind === 'to' && plan.text != null) return 'none';
+  return plan.kind === 'out' || plan.kind === 'to' || plan.kind === 'path' || (plan.kind === 'keys' && plan.composite === 'replace') ? 'forwards' : 'both';
 }
 
-type Channels = Partial<Omit<MotionValues, 'count'>>;
+type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'rotate' | 'blur' | 'clip' | 'radius' | 'width' | 'height';
+type Channels = Partial<Record<NumKey, number>> & { color?: string; background?: string };
+const COLOR_KEYS = new Set(['color', 'background']);
+/** Channels a plan sets outright even when it composites by adding (CSS adds only lengths, angles and factors here). */
+const REPLACED = new Set(['opacity', 'blur', 'clip', 'radius', 'width', 'height', 'color', 'background']);
 
-/** One keyframe's properties as numbers. */
+/** One keyframe's properties as numbers (and colours). */
 export function keyframeChannels(kf: Record<string, string | number>): Channels {
   const out: Channels = {};
   for (const [prop, raw] of Object.entries(kf)) {
@@ -60,45 +91,122 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
     } else if (prop === 'clipPath') {
       const m = /inset\(\s*[\d.]+px\s+(-?[\d.]+)%/.exec(v);
       if (m) out.clip = Number(m[1]);
-    }
+    } else if (prop === 'color' || prop === 'backgroundColor') {
+      const c = parseColor(v);
+      if (c) out[prop === 'color' ? 'color' : 'background'] = formatColor(c);
+    } else if (prop === 'borderRadius') out.radius = parseFloat(v);
+    else if (prop === 'width' || prop === 'height') out[prop] = parseFloat(v);
   }
   return out;
 }
 
 /**
  * Iteration progress of a plan at scene time `t`, or null when it is not in
- * effect: before its delay without a backwards fill. `rest` draws it landed,
- * the way the stage does for a selected element (an entrance done, an exit not begun).
+ * effect (outside its fill). `rest` draws an entrance or exit landed, the way
+ * the stage does for a selected element (an entrance done, an exit not begun);
+ * key tracks, state changes and paths still follow `t`.
  */
 export function planProgress(plan: AnimPlan, t: number, rest = false): number | null {
   const fill = fillOf(plan);
-  if (rest && plan.kind !== 'keys') return plan.kind === 'out' ? null : 1;
+  if (rest && (plan.kind === 'in' || plan.kind === 'out')) return plan.kind === 'out' ? null : 1;
   const local = t - plan.delay;
   if (local < 0) return fill === 'both' ? 0 : null;
-  if (local >= plan.duration) return 1;
+  if (local >= plan.duration) return fill === 'none' ? null : 1;
   return local / plan.duration;
 }
 
-/** The channels a plan's keyframes give at iteration progress `p` (its timing easing applied here). */
-export function planChannels(plan: AnimPlan, p: number): Channels {
+/** The keyframe offsets Web Animations computes: missing first / last are 0 / 1, others spaced evenly between known ones. */
+function computedOffsets(kfs: Record<string, string | number>[]): number[] {
+  const offs: (number | null)[] = kfs.map((k) => (typeof k.offset === 'number' ? k.offset : null));
+  if (kfs.length === 1) return [offs[0] ?? 1];
+  if (offs[0] == null) offs[0] = 0;
+  if (offs[offs.length - 1] == null) offs[offs.length - 1] = 1;
+  for (let i = 1; i < offs.length; i++) {
+    if (offs[i] != null) continue;
+    let j = i;
+    while (offs[j] == null) j++;
+    const a = offs[i - 1]!;
+    const b = offs[j]!;
+    for (let k = i; k < j; k++) offs[k] = a + ((b - a) * (k - i + 1)) / (j - i + 1);
+  }
+  return offs as number[];
+}
+
+const NEUTRAL_OF: Record<string, Channels> = {
+  translate: { x: 0, y: 0 },
+  scale: { scale: 1 },
+  rotate: { rotate: 0 },
+  opacity: { opacity: 1 },
+  filter: { blur: 0 },
+  clipPath: { clip: 0 },
+};
+
+/** What a property's channels are underneath, for an implicit keyframe. */
+function underOf(prop: string, under: Channels | undefined, add: boolean): Channels {
+  if (add) return NEUTRAL_OF[prop] ?? {};
+  const probe = keyframeChannels({ [prop]: prop === 'translate' ? '0px 0px' : prop === 'color' || prop === 'backgroundColor' ? '#000' : '0' });
+  const out: Channels = {};
+  for (const k of Object.keys(probe) as (keyof Channels)[]) {
+    const v = under?.[k] ?? (NEUTRAL as unknown as Channels)[k];
+    if (v != null) (out as Record<string, unknown>)[k] = v;
+  }
+  return out;
+}
+
+function lerpChannels(a: Channels, b: Channels, p: number): Channels {
+  const out: Record<string, number | string> = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Channels>) {
+    const from = a[k];
+    const to = b[k];
+    if (from == null) {
+      // a starting value nobody knows (a colour the style draws): only the arrival is certain
+      if (to != null && p >= 1) out[k] = to;
+      continue;
+    }
+    if (to == null) out[k] = from;
+    else if (COLOR_KEYS.has(k)) {
+      const ca = parseColor(String(from));
+      const cb = parseColor(String(to));
+      if (ca && cb) {
+        const m = mixColor(ca, cb, p);
+        const c = (x: number) => Math.min(255, Math.max(0, x));
+        out[k] = formatColor({ r: c(m.r), g: c(m.g), b: c(m.b), a: Math.min(1, Math.max(0, m.a)) });
+      }
+    } else out[k] = (from as number) + ((to as number) - (from as number)) * p;
+  }
+  return out as Channels;
+}
+
+/**
+ * The channels a plan's keyframes give at iteration progress `p` (its timing
+ * easing applied here), property by property as Web Animations does: a
+ * property missing from the first or last keyframe starts or ends at what is
+ * underneath (`under`, the values so far; neutral for an additive plan).
+ */
+export function planChannels(plan: AnimPlan, p: number, under?: Channels): Channels {
   const kfs = plan.keyframes;
   if (!kfs.length) return {};
   const eased = easeAt(plan.easing, p);
-  const offsets = kfs.map((k, i) => (typeof k.offset === 'number' ? k.offset : kfs.length === 1 ? 1 : i / (kfs.length - 1)));
-  let i = 0;
-  while (i < kfs.length - 2 && eased >= offsets[i + 1]) i++;
-  if (kfs.length === 1) return keyframeChannels(strip(kfs[0]));
-  const a = keyframeChannels(strip(kfs[i]));
-  const b = keyframeChannels(strip(kfs[i + 1]));
-  const span = offsets[i + 1] - offsets[i];
-  let local = span > 0 ? (eased - offsets[i]) / span : 1;
-  // WAAPI eases the segment leaving a keyframe with that keyframe's own easing
-  if (typeof kfs[i].easing === 'string') local = easeAt(String(kfs[i].easing), local);
+  const offs = computedOffsets(kfs);
+  const props = new Set(kfs.flatMap((k) => Object.keys(strip(k))));
   const out: Channels = {};
-  for (const k of Object.keys(a) as (keyof Channels)[]) {
-    const from = a[k]!;
-    const to = b[k] ?? from;
-    out[k] = from + (to - from) * local;
+  for (const prop of props) {
+    const frames: { o: number; ch: Channels; easing?: string }[] = [];
+    kfs.forEach((k, i) => {
+      if (prop in k) frames.push({ o: offs[i], ch: keyframeChannels({ [prop]: k[prop] }), easing: typeof k.easing === 'string' ? k.easing : undefined });
+    });
+    const implicit = () => underOf(prop, under, plan.composite === 'add');
+    if (frames[0].o > 0) frames.unshift({ o: 0, ch: implicit() });
+    if (frames[frames.length - 1].o < 1) frames.push({ o: 1, ch: implicit() });
+    let i = 0;
+    while (i < frames.length - 2 && eased >= frames[i + 1].o) i++;
+    const a = frames[i];
+    const b = frames[i + 1];
+    const span = b.o - a.o;
+    let local = span > 0 ? (eased - a.o) / span : 1;
+    // WAAPI eases the segment leaving a keyframe with that keyframe's own easing
+    if (a.easing) local = easeAt(a.easing, local);
+    Object.assign(out, lerpChannels(a.ch, b.ch, local));
   }
   return out;
 }
@@ -108,12 +216,102 @@ function strip(kf: Record<string, string | number>): Record<string, string | num
   return rest;
 }
 
+/** A plan's channels at `t` stacked onto `v` (replace sets, add stacks: translate and rotate add, scale multiplies). */
+function apply(v: PieceValues & Channels, p: AnimPlan, t: number, landed: boolean) {
+  const prog = planProgress(p, t, landed);
+  if (prog == null) return;
+  const ch = planChannels(p, prog, v);
+  for (const [k, val] of Object.entries(ch) as [keyof Channels, number | string][]) {
+    const bag = v as unknown as Record<string, number | string>;
+    if (p.composite === 'replace' || REPLACED.has(k)) bag[k] = val;
+    else if (k === 'scale') v.scale *= val as number;
+    else bag[k] = (bag[k] as number) + (val as number);
+  }
+}
+
+/**
+ * A `path` plan as ordinary additive moves once each target's offset from the
+ * element is known (`resolve`: the target's centre minus the element's anchor,
+ * in px, or null when it cannot be measured; that stop is skipped).
+ */
+export function pathPlans(plan: AnimPlan, resolve: (target: string) => { dx: number; dy: number } | null): AnimPlan[] {
+  const out: AnimPlan[] = [];
+  let px = 0;
+  let py = 0;
+  for (const s of plan.path?.stops ?? []) {
+    const d = resolve(s.target);
+    if (!d) continue;
+    out.push({
+      index: plan.index,
+      kind: 'path',
+      keyframes: [{ translate: '0px 0px' }, { translate: `${d.dx - px}px ${d.dy - py}px` }],
+      delay: s.delay,
+      duration: s.duration,
+      easing: s.easing,
+      composite: 'add',
+    });
+    px = d.dx;
+    py = d.dy;
+  }
+  return out;
+}
+
+/** The text a `to` plan has put in place at `t`, if any: swapped half way through a crossfade, at once without one. */
+function toTextAt(p: AnimPlan, t: number): string | undefined {
+  return p.kind === 'to' && p.text != null && t >= p.delay + p.duration / 2 ? p.text : undefined;
+}
+
+/** The text one element's `data-to` steps show at `t` (scene time), or undefined while it is the written text. */
+export function textAt(plans: AnimPlan[], t: number): string | undefined {
+  let out: string | undefined;
+  for (const p of plans) out = toTextAt(p, t) ?? out;
+  return out;
+}
+
+/**
+ * Where one element's caret stands at `t` (after `at` pieces) and whether it
+ * is lit: solid while typing or erasing, blinking otherwise, from the moment
+ * typing starts until erasing ends. Null when it has no caret or is off screen.
+ */
+export function caretAt(plans: AnimPlan[], t: number, landed: boolean, count: number): { at: number; on: boolean } | null {
+  const tin = plans.find((p) => p.kind === 'in' && p.pieces?.caret);
+  const tout = plans.find((p) => p.kind === 'out' && p.pieces?.caret);
+  if (!tin && !tout) return null;
+  if (landed) return { at: count, on: true };
+  const inP = plans.find((p) => p.kind === 'in' && p.pieces);
+  const outP = plans.find((p) => p.kind === 'out' && p.pieces);
+  const inD = inP ? pieceDelays(inP, count) : [];
+  const outD = outP ? pieceDelays(outP, count) : [];
+  const end = (p: AnimPlan | undefined, d: number[]) => (p ? Math.max(...d) + p.duration : -Infinity);
+  const inEnd = end(inP, inD);
+  const outEnd = end(outP, outD);
+  const from = tin ? tin.delay : tout!.delay;
+  if (t < from || (tout && t >= outEnd)) return null;
+  let at = 0;
+  for (let i = 0; i < count; i++) {
+    const shown = (!inP || t >= inD[i] + inP.duration) && !(outP && t >= outD[i] + outP.duration);
+    if (shown) at = i + 1;
+  }
+  const typing = (tin && t < inEnd) || (tout && t >= tout.delay);
+  if (typing) return { at, on: true };
+  const since = tin && t >= inEnd ? inEnd : from;
+  return { at, on: Math.floor((t - since) / CARET_BLINK_MS) % 2 === 0 };
+}
+
+export interface SampleOptions {
+  /** A path target's offset from element `index`'s anchor, in px; without it paths are left out. */
+  path?: (index: number, target: string, anchor: 'center' | 'tip') => { dx: number; dy: number } | null;
+  /** How many lines element `index` breaks into; without it line pieces are left out. */
+  lines?: (index: number) => number | null;
+}
+
 /**
  * Every element's values at scene time `t` (ms from the scene's start).
  * `count` is the number of elements the plan indexes; `rest` holds indexes drawn landed.
  */
-export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: number, rest?: ReadonlySet<number>): MotionValues[] {
+export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: number, rest?: ReadonlySet<number>, opts: SampleOptions = {}): MotionValues[] {
   const out: MotionValues[] = Array.from({ length: count }, () => ({ ...NEUTRAL }));
+  const pieceCounts = new Map<number, number>();
   for (const p of plan.plans) {
     const v = out[p.index];
     if (!v) continue;
@@ -122,25 +320,43 @@ export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: nu
       v.count = landed ? 1 : easeAt(p.easing, (t - p.delay) / p.duration);
       continue;
     }
-    const prog = planProgress(p, t, landed);
-    if (prog == null) continue;
-    const ch = planChannels(p, prog);
-    for (const [k, val] of Object.entries(ch) as [keyof Channels, number][]) {
-      if (p.composite === 'replace' || k === 'opacity' || k === 'blur' || k === 'clip') v[k] = val;
-      else if (k === 'scale') v.scale *= val;
-      else v[k] += val;
+    if (p.kind === 'path') {
+      const resolve = opts.path;
+      if (resolve) for (const q of pathPlans(p, (target) => resolve(p.index, target, p.path!.anchor))) apply(v, q, t, landed);
+      continue;
     }
+    if (p.kind === 'to') v.text = toTextAt(p, t) ?? v.text;
+    if (p.pieces) {
+      const n = p.pieces.count ?? opts.lines?.(p.index) ?? null;
+      if (n == null) continue;
+      pieceCounts.set(p.index, n);
+      const parts = (v.parts ??= Array.from({ length: n }, () => ({ ...NEUTRAL_PIECE })));
+      pieceDelays(p, n).forEach((delay, i) => apply(parts[i], { ...p, delay }, t, landed));
+      continue;
+    }
+    apply(v, p, t, landed);
+  }
+  for (const [index, n] of pieceCounts) {
+    const caret = caretAt(
+      plan.plans.filter((p) => p.index === index),
+      t,
+      rest?.has(index) ?? false,
+      n,
+    );
+    if (caret) out[index].caret = caret;
   }
   // what CSS clamps when it computes the value: a spring may overshoot opacity, never the screen
-  for (const v of out) {
-    v.opacity = Math.min(1, Math.max(0, v.opacity));
-    v.blur = Math.max(0, v.blur);
-    v.clip = Math.min(100, Math.max(0, v.clip));
-  }
+  for (const v of out) for (const x of [v, ...(v.parts ?? [])]) clamp(x);
   return out;
 }
 
-/** The text a counting element shows for its sampled values (its written text when it does not count). */
+function clamp(v: PieceValues) {
+  v.opacity = Math.min(1, Math.max(0, v.opacity));
+  v.blur = Math.max(0, v.blur);
+  v.clip = Math.min(100, Math.max(0, v.clip));
+}
+
+/** The text an element shows for its sampled values: a state change's text, a count's number, else its written text. */
 export function sampledText(text: string, v: MotionValues): string {
-  return v.count == null ? text : countText(text, v.count);
+  return v.text ?? (v.count == null ? text : countText(text, v.count));
 }

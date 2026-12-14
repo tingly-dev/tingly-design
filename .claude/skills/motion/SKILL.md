@@ -48,16 +48,27 @@ On any element:
 
 - `data-in="<preset> [duration] [@start] [easing]"` — how it enters, e.g. `rise 600ms @0.4s ease-out`. Without `@start`, entrances are staggered in source order from 0.2 s, 0.15 s apart.
 - `data-out="<preset> [duration] [@start]"` — how it leaves; without `@start`, at the end of the scene.
-- Presets: `fade rise drop left right scale pop zoom slam spin blur wipe type count`. `type` reveals text left to right in steps; `count` counts a number up (keeps grouping, decimals and units).
-- `data-keys="x: 0@0 120@2s ease-in-out; scale: 1@2s 1.2@3s"` — keyframe tracks on `x`, `y` (px), `scale`, `rotate` (deg) and `opacity`; the easing after a key eases the segment arriving at it; `steps(1)` makes a jump.
+- Presets: `fade rise drop left right scale pop zoom slam spin blur wipe type erase count`. `type` reveals text left to right in steps, `erase` (an exit) takes it away from the end; `count` counts a number up (keeps grouping, decimals and units).
+- `data-keys="x: 0@0 120@2s ease-in-out; scale: 1@2s 1.2@3s"` — keyframe tracks on `x`, `y` (px), `scale`, `rotate` (deg), `opacity`, `blur` (px), `radius` (border radius, px), `width`, `height` (px), `color` and `background` (hex or `rgb()`, e.g. `background: #ffffff@0 #16a34a@1s`); the easing after a key eases the segment arriving at it; `steps(1)` makes a jump. `x`, `y`, `scale`, `rotate` add to the entrance; the others replace what the style draws while the track plays.
 - Times are `500ms`, `0.5s` or `2` (seconds), measured from the start of the scene.
 - Easings (one word, no spaces): `linear ease ease-in ease-out ease-in-out smooth snap spring`, `cubic-bezier(a,b,c,d)`, `steps(n)`, and real springs: `gentle` (no bounce), `snappy` (a little), `bouncy` (visible overshoot), `spring(0.3)` (bounce −1…1) or `spring(170,26)` (stiffness, damping[, mass]). A spring keeps the written duration and only shapes the motion: entrances `snappy`, playful pops `bouncy`, camera moves `gentle`; keep bounce off text that must be read.
+
+### Choreography, text, states and paths
+
+Say the rhythm once instead of writing a time on every element:
+
+- `data-stagger="80ms [from-center|from-end|from-edges] [@1s] [ease-in]"` on a parent — its children whose `data-in` has no `@start` enter this far apart, in that order. The group starts with the parent's own entrance (or at `@…`, or else at the next automatic slot), so moving the parent's start moves them all; a child with its own `@start` keeps it. Give each child its `data-in`; the stagger only spaces them.
+- `data-split="chars|words|lines [60ms] [from-center]"` on an element holding only text — its entrance and exit play on each character, word or line, that far apart (defaults 30 ms, 80 ms, 150 ms), e.g. `data-in="rise 500ms" data-split="words"`. The file keeps the plain text.
+- `data-in="type caret 1.2s"` types character by character with a caret (`data-split="words"` types by word); `data-out="erase caret 600ms @3s"` deletes from the end. The caret blinks while nothing is typed. A `type` without `caret` or `data-split` keeps the older left-to-right clip.
+- `data-to="@2s text:Done; background:#16a34a"` — a change of state at a time, instead of a second copy faded in over the first. Steps separated by `|`, each `@time [duration] [easing]` then `prop:value` pairs separated by `;`: `text` (on an element holding only text; quote it, `text:'a; b'`, when it holds `;` or `|`), and `opacity x y scale rotate blur radius width height color background`. Without a duration it cuts; with one, styles move over it and text crossfades. Colours move from the element's own inline style, so write the starting colour there.
+- `data-path="[tip] #btn [600ms] [@1.4s] [smooth], #cta @2.6s"` — move onto other elements of the scene, in order: each stop is an `id`, how long the move takes (600 ms), when it starts (`@`, else when the previous move or the entrance ends) and its easing. The element's centre lands on the target's centre; with `tip` its top-left corner does (a cursor's point). Targets are measured after layout in each format, so moving the button moves the path; a target's own animation is not followed.
+- Each has a per-format form like the other timing attributes: `data-stagger-tall`, `data-split-tall`, `data-to-tall`, `data-path-tall`.
 
 A scene's note is one `<aside>`, the section's last child, plain text up to 4000 characters, the same as speaker notes in a slide (see the slides skill). It is the person's note on that scene: the editor never draws or renders it, so it is safe to keep, and you read it as context, not as extra tasks.
 
 `data-hide` hides an element for the whole scene (in every format, the player and the render too) and `data-lock` stops it being picked or moved on the stage; they are the layers panel's eye and lock, set by hand or by the editor. Keep them.
 
-The editor lists problems it finds: an exit before the entry, text on screen under 0.8 s, an `<x-embed>` without `data-seek` (it cannot be exported).
+The editor lists problems it finds: an exit before the entry, text on screen under 0.8 s, an `<x-embed>` without `data-seek` (it cannot be exported), a `data-stagger` with nothing to stagger, a `data-split` or a `text:` change on an element that holds more than text, a `data-path` stop naming an element that is not in the scene (in that format), moves that overlap, and any word these attributes do not know.
 
 ## Artboards imported from a canvas (effects)
 

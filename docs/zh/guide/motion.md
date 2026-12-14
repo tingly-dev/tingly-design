@@ -31,7 +31,7 @@ projects/<name>/
 
 - **解说与字幕**：成片可以在后期单独加旁白和字幕，不用把编辑器变成剪辑软件。用命令行 `tingly-design export <name> --as mp4 --post <文件夹>` 写一个可搬走的文件夹：`video.mp4`、`timing.json`（每个场景在成片里的起止、文字、这种画幅的帧率和尺寸、作品自己的声音）和一份起始 `post.json`。把解说文件放进文件夹的 `audio/`，再填 `post.json`：每条 cue 写文字、在成片上的 `start`，可选 `audio`、`offset`、`duration`（一条长音轨可以切成多条 cue，指向同一个文件）。`tingly-design assemble <文件夹> --check` 用 `cues[i].field` 指出文件缺失、重叠、超出片尾或字幕太长；`--print-plan` 打印它算出的时间；`tingly-design assemble <文件夹>` 按 `existingGain` 压低成片原有的声音、混入解说、烧入字幕和/或另存 `.srt` / `.vtt`，写出 `out/*.mp4`。只要有一个 `post.json`，对任何 MP4 都能用，背后不需要项目或 `timing.json`。编辑器的时间轴仍然只管画面和作品自己的声音；解说和字幕在 `post.json` 里改，不占第二条轨道。见[命令行](../cli.md)。
 
-时间写在元素上：`<section>` 上的 `data-duration`、`data-transition`，以及里面任意元素的 `data-in` / `data-out` 预设（`rise`、`drop`、`type`、`count`…）和 `data-keys` 关键帧。
+时间写在元素上：`<section>` 上的 `data-duration`、`data-transition`，以及里面任意元素的 `data-in` / `data-out` 预设（`rise`、`drop`、`type`、`count`…）和 `data-keys` 关键帧（位置、缩放、旋转、透明度、模糊、圆角、尺寸和颜色）。父元素上的 `data-stagger` 让子元素依次错开入场，`data-split` 让入场按词（或按字、按行）进行，`type caret` 与 `erase caret` 带光标打字和删除，`data-to` 在某一时刻改变元素的文字或样式，`data-path` 让元素移到其他元素上（例如光标移到按钮上），每种画幅各自测量位置。
 
 格式说明：[`.claude/skills/motion/SKILL.md`](../../../.claude/skills/motion/SKILL.md) · 设计方案：[`.design/motion.md`](../../../.design/motion.md)
 

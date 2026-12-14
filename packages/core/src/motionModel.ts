@@ -22,7 +22,8 @@ import {
   motionTimeline,
   speedOf,
 } from './motion';
-import { sampleScene, type MotionValues } from './motionSample';
+import { sampleScene, type MotionValues, type SampleOptions } from './motionSample';
+import { parsePath, parseSplit, parseStagger, parseTo, type PathSpec, type SplitSpec, type StaggerSpec, type ToStep } from './motionVocab';
 import { parseDc } from './parse';
 
 export interface ModelElement {
@@ -38,6 +39,16 @@ export interface ModelElement {
   in?: AnimSpec;
   out?: AnimSpec;
   keys: KeyTrack[];
+  /** Index of the parent element (absent for the section). */
+  parent?: number;
+  /** `data-stagger` on this element: how its children's automatic entrances are spaced. */
+  stagger?: StaggerSpec;
+  /** `data-split`: the pieces its entrance and exit play on. */
+  split?: SplitSpec;
+  /** `data-to`: its changes of state. */
+  states?: ToStep[];
+  /** `data-path`: the elements it moves to. */
+  path?: PathSpec;
 }
 
 export interface ModelScene {
@@ -92,6 +103,10 @@ export function buildMotionModel(motion: MotionJson, sources: Record<string, str
         const inSpec = parseAnim(el.attrs['data-in'], 'in');
         const outSpec = parseAnim(el.attrs['data-out'], 'out');
         const keys = parseKeys(el.attrs['data-keys']);
+        const stagger = parseStagger(el.attrs['data-stagger']);
+        const split = parseSplit(el.attrs['data-split']);
+        const to = parseTo(el.attrs['data-to']);
+        const path = parsePath(el.attrs['data-path']);
         return {
           index,
           tag: el.tag ?? '',
@@ -102,6 +117,11 @@ export function buildMotionModel(motion: MotionJson, sources: Record<string, str
           ...(inSpec && !('error' in inSpec) ? { in: inSpec } : {}),
           ...(outSpec && !('error' in outSpec) ? { out: outSpec } : {}),
           keys: 'error' in keys ? [] : keys,
+          ...(el.parent != null ? { parent: el.parent } : {}),
+          ...(stagger && !('error' in stagger) ? { stagger } : {}),
+          ...(split && !('error' in split) ? { split } : {}),
+          ...(!('error' in to) && to.length ? { states: to } : {}),
+          ...(path && !('error' in path) ? { path } : {}),
         };
       }),
     };
@@ -134,9 +154,10 @@ export function authoredAt(model: Pick<MotionModel, 'speed'>, videoMs: number): 
 /**
  * What is on screen at authored time `t`: the scene under it (two during a
  * transition, the leaving one first) with every element's values. The piece's
- * last frame holds after its end.
+ * last frame holds after its end. `opts` hands a scene (by id) what only
+ * layout knows: path offsets and line counts.
  */
-export function samplePiece(model: MotionModel, t: number): { t: number; scenes: SampledScene[] } {
+export function samplePiece(model: MotionModel, t: number, opts: Record<string, SampleOptions> = {}): { t: number; scenes: SampledScene[] } {
   const at = Math.min(Math.max(0, t), model.duration);
   const out: SampledScene[] = [];
   model.scenes.forEach((s, i) => {
@@ -144,7 +165,7 @@ export function samplePiece(model: MotionModel, t: number): { t: number; scenes:
     const last = i === model.scenes.length - 1;
     if (at < s.start || at > end || (at === end && !last)) return;
     const local = at - s.start;
-    const scene: SampledScene = { id: s.id, local, values: sampleScene(s.plan, s.elements.length, local) };
+    const scene: SampledScene = { id: s.id, local, values: sampleScene(s.plan, s.elements.length, local, undefined, opts[s.id]) };
     const trStart = end - s.transition.duration;
     if (s.transition.duration > 0 && at >= trStart) scene.leaving = { kind: s.transition.kind, p: (at - trStart) / s.transition.duration };
     out.push(scene);

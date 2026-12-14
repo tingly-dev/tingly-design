@@ -1,6 +1,6 @@
 # Motion, first class: what we borrow, the model, and the branch stack
 
-Status: **方案 + 第 01 层已实施** (springs and the CSS easing evaluator, the pure sampler and the piece model, §4 and §10). Everything from layer 02 on is a proposal. This note sits on top of [motion.md](./motion.md) (the format), [motion-editing.md](./motion-editing.md) (the stage and the timeline), [motion-effects.md](./motion-effects.md), [motion-taste.md](./motion-taste.md), [motion-video-model.md](./motion-video-model.md) and [motion-postproduction.md](./motion-postproduction.md); read those for what exists. It does not change their decisions (format E: timing as attributes on the element, one clock, compiled to paused Web Animations); it fills the gaps between "a scene that plays itself" and a motion tool people and agents reach for first.
+Status: **方案 + 第 01、02a 层已实施** (springs and the CSS easing evaluator, the pure sampler and the piece model; the choreography and state vocabulary of §4.3 with the Chrome-vs-sampler agreement test of §5). The magic move of 02b and everything from layer 03 on is a proposal. This note sits on top of [motion.md](./motion.md) (the format), [motion-editing.md](./motion-editing.md) (the stage and the timeline), [motion-effects.md](./motion-effects.md), [motion-taste.md](./motion-taste.md), [motion-video-model.md](./motion-video-model.md) and [motion-postproduction.md](./motion-postproduction.md); read those for what exists. It does not change their decisions (format E: timing as attributes on the element, one clock, compiled to paused Web Animations); it fills the gaps between "a scene that plays itself" and a motion tool people and agents reach for first.
 
 ## 1. Where we stand
 
@@ -80,23 +80,35 @@ A spring is compiled to a CSS `linear()` easing (Motion One's approach): the dam
 
 `easeAt(css, p)` evaluates any easing the planner emits (keywords, `cubic-bezier` by Newton/bisection, `steps` with every jump position, `linear()` points) so hand-stepped effects (`count`) and the sampler follow the browser exactly.
 
-### 4.3 Vocabulary added in layer 02 (proposal)
+### 4.3 Vocabulary of layer 02a (implemented)
 
 | Attribute / token | Borrowed from | Meaning |
 |---|---|---|
-| `data-stagger="80ms [from-center\|from-end\|from-edges] [ease]"` on a parent | GSAP / Framer `staggerChildren` | Children with an automatic `data-in` start this far apart, in that order; the planner writes nothing into the children, so moving the parent's start moves them all |
-| `data-in="type caret 1.2s"`, `erase`, `data-split="chars\|words\|lines"` | GSAP SplitText, kinetic type | Reveal by character / word / line in reading order, with a caret; the runtime splits at plan time, the source keeps the plain text |
-| `data-to="@2s text:Done; background:#16a34a"` | Framer variants, AE hold keys | A change of state at a time: text and / or style applied from `t` (with an optional crossfade duration), one attribute instead of an overlay copy |
-| `data-path="#btn @1.4s, #cta @2.6s smooth"` | AE motion paths, motion.md §11 finding | Move to other elements' anchors, resolved after layout in each format |
-| `data-keys` properties `blur`, `color`, `background`, `radius`, `width`, `height` | AE / Smart Animate | More animatable properties, each with a sampler rule |
-| `data-transition="magic 600ms snappy"` really interpolating | Keynote Magic Move, Figma Smart Animate | Same `id` (or `data-match`) in both scenes: position, size, rotation, opacity, colours and radius tweened across the overlap; others fade |
+| `data-stagger="80ms [from-center\|from-end\|from-edges] [@1s] [ease]"` on a parent | GSAP / Framer `staggerChildren` | Children whose `data-in` has no `@start` start this far apart, in that order (an easing spreads the same total unevenly). Nothing is written into the children |
+| `data-split="chars\|words\|lines [each] [from-…]"` | GSAP SplitText | The element's entrance and exit play on each piece, `each` apart (30 / 80 / 150 ms) |
+| `type caret`, `erase [caret]` | kinetic type | Type character by character (or by word with `data-split="words"`) with a caret that blinks while idle; `erase` is the exit that deletes from the end |
+| `data-to="@2s [300ms] [ease]; text:Done; background:#16a34a \| @3s …"` | Framer variants, AE hold keys | Changes of state at a time: text (crossfaded half way when the step has a duration) and the key properties below |
+| `data-path="[tip] #btn [600ms] [@1.4s] [ease], #cta …"` | AE motion paths, motion.md §11 | Moves onto other elements' centres (the element's centre, or its top-left corner with `tip`), measured after layout in each format |
+| `data-keys` on `blur`, `radius`, `width`, `height`, `color`, `background` | AE / Smart Animate | More animatable properties; colours are hex or `rgb()` and move premultiplied in sRGB as CSS does |
+
+All of them have a `data-<name>-<format>` override (`FORMAT_TIMING`). Parsing lives in `motionVocab.ts` (no import of `motion.ts`, so the two do not import each other; `EASING_CSS` / `easingOf` moved to `motionEase.ts` for the same reason); `planScene` turns them into plans.
+
+Decisions and why:
+
+- **Stagger base.** The group starts at the stagger's own `@`, else the parent's entrance start, else the next automatic slot; only in the last case are later automatic entrances pushed past its last child. So dragging the parent's start moves the group, and a stagger never shifts things outside it unless it took their slot. `SceneElement.parent` (an index into the same list) is what the planner groups by; every caller (`sceneElements`, `checkScene`, `sceneAnim.ts`) fills it.
+- **Pieces in the plan, not as elements.** A split is `AnimPlan.pieces` (`by`, `each`, `from`, `count`, `caret`), not new indexes: the scene's element list stays the source's, so tids, selection and the timeline are untouched. Piece `i` starts `pieceDelays(plan)[i]`; the sampler returns `MotionValues.parts`. Both sides count pieces with the same `splitWords` / `graphemes` (white space is never a piece; graphemes by `Intl.Segmenter`). Lines need layout: the plan's `count` is null, the runtime groups word spans by `offsetTop`, and the sampler takes a line count from its caller (`SampleOptions.lines`).
+- **Typing.** With pieces, `type` gives each piece `steps(1, end)` over `duration / count`, so piece `i` appears at the end of its step exactly as the old `steps(n, end)` clip revealed it; without caret or split the old clip is kept (back compatible). The caret is not a Web Animation: `caretAt` (core) says where it stands and whether it is lit, and the runtime moves one zero-width inline (holding an absolutely placed bar) after that piece. It never takes room and goes back to a fixed place when off, so a frame never depends on the frame before (the seek check found exactly that).
+- **The runtime keeps the renderer's text node.** Splitting empties the leaf's own text node and appends spans after it; `clear()` removes them and restores the text only if nobody wrote new text meanwhile, so React (the stage) still owns its node.
+- **`data-to`** compiles per step into a `to` plan carrying the text (its crossfade is one keyframe `opacity: 0` at offset 0.5 with `fill: none`, so it never holds over a later exit), one additive plan of transform deltas (so steps stack like keys) and one replacing plan whose first keyframe is what the previous step or the element's inline style left; a colour nobody knows is left implicit and the browser moves from what is drawn (the sampler then reports only the arrival). Fill is `forwards`, so nothing shows before its time.
+- **`data-path`** is a `path` plan with stop targets and times; positions are resolved by whoever plays it (`pathPlans(plan, resolve)`): the runtime measures layout boxes with `offsetLeft/Top` (transforms ignored), the sampler takes offsets through `SampleOptions.path`. A missing target (also when `data-only` leaves it out of a format) is a check error. The first move waits for the entrance unless it says `@`; moves may not overlap each other. Targets are measured once per plan: a target's own animation, or a size change by key tracks, is not followed.
+- **Additive vs replacing.** `x y scale rotate` add (as before); `opacity blur radius width height color background` replace. The sampler applies these rules per channel and implements Web Animations' property-specific keyframes, computed offsets and implicit start / end keyframes from the underlying value.
 
 ## 5. Runtime and playback
 
-- **Browser runtime** (sandbox): unchanged contract. Springs need no runtime code (`linear()` goes straight into `el.animate`). Layer 02 adds plan kinds (`split`, `to`, `path`, `magic`) that `sceneAnim.ts` applies; each also gets a sampler rule.
+- **Browser runtime** (sandbox): unchanged contract. Springs need no runtime code (`linear()` goes straight into `el.animate`). Layer 02a added the plan kinds `to` and `path` and the `pieces` of a split plan, which `sceneAnim.ts` applies and the sampler follows (§4.3); 02b's `magic` is to come.
 - **Pure player** (core, layer 01): `sampleScene` emulates WAAPI's model for the plans: effects in creation order, fill modes (`both` / `forwards`), `replace` vs `add` composites per property (translate adds, scale multiplies, rotate adds, opacity / filter / clip replace), keyframe offsets with per-segment easing. `samplePiece` places scenes with `motionTimeline` and returns which scenes are on screen at `t` (two during a transition, with its progress).
 - **Measured agreement** (layer 01): a `bouncy` `pop` entrance, `snappy` x/y keys, a `gentle` rotate track and an `ease-in` exit, sampled at 13 moments in headless Chromium 1243 against `sampleScene`, agree within 0.001 px / 0.0001 in opacity, once opacity is clamped to 0…1 as CSS clamps it (a spring overshoots the number, never the screen).
-- **Determinism checks**: layer 02 adds a test that runs the same plans through Chrome (`check --snapshots`' seek check already exists) and compares `getComputedStyle` values to `sampleScene` at sampled times, so the two players are held together by a test, not by hope.
+- **Agreement test** (`packages/sandbox/test/agreement.test.ts`, part of `pnpm test`): the real `sceneAnim.ts`, bundled with esbuild, plays a scene with every word of §4.3 in headless Chromium; at 18 moments and once landed, every element's computed opacity, `translate` / `scale` / `rotate` (read individually: `transform` reads `none` when only those are animated), blur, colours, radius, width, text, each piece and the caret must match `sampleScene` within 0.5 px / 0.005 / 1.5 per colour channel, and the path must land on its target. It uses `CHROME` / `DC_CHROME` or Playwright's browsers folder (headless shell first) and skips with a note when there is none; a full Chrome aborts under a very long TMPDIR. Removing one keyframe-easing rule from the sampler makes it fail, so it is a real check. What it cannot see: code both players share (`caretAt`, `pieceDelays`, `textAt`) is checked by the unit tests instead.
 
 ## 6. Editor (layer 04, proposal)
 
@@ -129,7 +141,7 @@ The agent already edits the files; what it lacks is a model to read and typed op
 ## 9. Testing approach
 
 - **Unit (core)**: easing evaluator against reference values; spring curves (start 0, end 1, overshoot ∝ bounce, monotone for bounce ≤ 0); token round trips through `formatAnim` / `formatKeys`; sampler against hand-computed frames for every preset, fills, composites, x/y folding, camera keys; piece sampling across transitions; every new vocabulary item gets a sampler test in the layer that adds it.
-- **Agreement**: layer 02 adds a browser test that the sampler and Chrome's computed styles agree within 0.5 px / 0.005 opacity at sampled times for the sample projects.
+- **Agreement**: `packages/sandbox/test/agreement.test.ts` (§5) holds the runtime and the sampler together on a scene using every 02a word; a later layer that adds vocabulary adds it to that scene.
 - **Agent ops**: each `motion_edit` op is a pure function over source text, tested by source in / source out; an eval case in `evals/` ("make the title bounce in and stagger the cards") scores the tool route.
 - **Editor / export e2e**: `pnpm e2e motion` extended per layer; vector exports checked by parsing the output (Lottie schema, frame count, a few sampled values) rather than by eye.
 - Always: `pnpm test`, `pnpm typecheck`, `pnpm knip`, `pnpm depcheck` per layer; existing motion samples render the same frames (no new `check --snapshots` warnings).
@@ -141,7 +153,7 @@ All branches are local (no push, no PR, no merge into main until the owner says 
 | # | Branch | Base | Scope | Acceptance | Parallel |
 |---|---|---|---|---|---|
 | 01 | `motion/01-foundation` | `main` (b1100f98) | `motionEase.ts` (springs → `linear()`, `easeAt`), `motionSample.ts` (pure WAAPI-semantics player), `motionModel.ts` (`MotionModel`, `samplePiece`), easing tokens wired into `easingOf` / `easingTokenOf` / `easeProgress`, skill lines for the new tokens | Unit tests for all of §9's first bullet; `pnpm test` and `pnpm typecheck` pass; old tokens unchanged | — |
-| 02a | `motion/02a-vocabulary` | 01 | `data-stagger`, `type caret` / `erase` / `data-split`, `data-to`, `data-path`, more `data-keys` properties; planner + `sceneAnim.ts` + sampler rule + skill + checker for each | Each item: parser tests, sampler tests, a scene in a sample project using it, `check --snapshots` clean; Chrome-vs-sampler agreement test | with 02b, 03, 05 |
+| 02a ✓ | `motion/02a-vocabulary` | 01 | `data-stagger`, `type caret` / `erase` / `data-split`, `data-to`, `data-path`, more `data-keys` properties; planner + `sceneAnim.ts` + sampler rule + skill + checker for each | Each item: parser tests, sampler tests, a scene in a sample project using it, `check --snapshots` clean; Chrome-vs-sampler agreement test | with 02b, 03, 05 |
 | 02b | `motion/02b-magic-move` | 01 | Real `magic` transition: identity matching (`id`, `data-match`), a `magic` plan kind over the transition overlap, sampler rule, editor marker shows pairs | Unit tests for matching and interpolation; sample scene pair; seek check clean; fade fallback for unmatched elements | with 02a, 03, 05 |
 | 03 | `motion/03-ai-tools` | 01 | `motion outline` / `sample` / `edit` in `commands.ts` (CLI + MCP), pure edit ops in core, taste warnings, skill + `delegate.ts` prompt | Op tests source-in/source-out; CLI and MCP tool tests; an `evals/` case; ops reject bad input with i18n'd errors | with 02a, 02b, 05 |
 | 04 | `motion/04-editor` | 02a | Curve / spring editor, preset hover preview, stagger from multi-select, timeline zoom, motion path overlay, magic-pair marker (needs 02b merged into the stack top) | e2e in `motion` suite; screenshots light, both languages; UI canvas board redrawn; i18n keys en + zh | after 02a (and 02b for the marker) |
@@ -152,8 +164,9 @@ Later layers that add vocabulary rebase on 02a and add their Lottie / editor map
 
 ## 11. Open
 
+- 02a leaves for later: lines measured once per plan (a font that loads afterwards can regroup them only on the next plan), `data-split` on an element with inline children, paths following a moving target, and the editor's view of pieces, states and paths (layer 04).
+
 - Whether the named springs should replace `spring`'s old curve in a future format version (kept for compatibility now).
-- How `data-to` interacts with per-format overrides (a format-specific state change): probably `data-to-<format>` like the other timing overrides.
 - Whether `motion_edit` should also be offered to the editor's prompt bar as structured actions, or the agent keeps writing attributes directly and the tool is for external agents only.
 - Lottie text: glyph outlines (opentype.js, a new dependency) or Lottie's text layer with a font reference.
 
