@@ -86,6 +86,11 @@ export function chatRestWidth(kind: ProjectKind, pane: PaneId | null): number {
 }
 
 /** The narrowest window in which the conversation column can open beside this kind's columns and work. */
+/** A docked inspector must leave the same working area as the conversation does. */
+export function needsCompactInspector(kind: ProjectKind, width: number): boolean {
+  return MAIN_PANE[kind] === 'inspector' && width < MIN_WORK[kind] + chatRestWidth(kind, 'inspector');
+}
+
 function chatNeed(kind: ProjectKind, pane: PaneId | null): number {
   return SIDES.chat.min + chatRestWidth(kind, pane) + MIN_WORK[kind];
 }

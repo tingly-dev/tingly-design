@@ -64,7 +64,7 @@ export function Launcher({ deps }: { deps: PortalDeps }) {
 function LauncherBody() {
   const { t } = useTranslation();
   const {
-    can, api, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open,
+    can, api, actions, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open,
   } = usePortal();
   const [list, setList] = useState<ProjectCard[] | null>(null);
   const [tab, setTab] = useState<ProjectKind | 'all'>('all');
@@ -93,7 +93,7 @@ function LauncherBody() {
   useEffect(reload, [reload]);
   const [trashed, setTrashed] = useState<TrashedProject[]>([]);
   const [trashOpen, setTrashOpen] = useState(false);
-  const loadTrash = useCallback(() => { if (can.trash) void api.trash().then(setTrashed, () => {}); }, [can.trash]);
+  const loadTrash = useCallback(() => { void actions.trash?.().then(setTrashed, () => {}); }, [actions.trash]);
   useEffect(loadTrash, [loadTrash]);
   // a folder of projects opened as a group is taken off again from its heading; the toast puts it back
   const closeFolder = (id: string, path: string) => {
@@ -167,9 +167,11 @@ function LauncherBody() {
   const apply = (name: string, patch: { title?: string; group?: string }) => {
     const before = list?.find((p) => p.name === name);
     if (!before) return;
+    const request = patch.title === undefined ? api.patchProject(name, patch) : actions.forProject(before).rename?.(patch.title);
+    if (!request) return;
     const next = (p: ProjectCard, v: { title?: string; group?: string }): ProjectCard => ({ ...p, ...(v.title !== undefined ? { title: v.title } : {}), ...(v.group !== undefined ? { group: v.group || undefined } : {}) });
     setList((l) => l && l.map((p) => (p.name === name ? next(p, patch) : p)));
-    api.patchProject(name, patch).then(
+    request.then(
       () => {
         if (patch.group === undefined) return;
         const title = before.title || before.name;
@@ -201,14 +203,16 @@ function LauncherBody() {
   };
   // the folder moves to the trash and the toast's Undo brings it back whole
   const remove = (p: ProjectCard) => {
+    const { remove } = actions.forProject(p);
+    if (!remove) return;
     const title = p.title || p.name;
     setList((l) => l && l.filter((x) => x.name !== p.name));
-    api.trashProject(p.name).then(
+    remove().then(
       ({ id }) => {
         loadTrash();
-        toast(t('launcher.trash.moved', { title }), 'info', can.restore ? {
+        toast(t('launcher.trash.moved', { title }), 'info', actions.restore ? {
           label: t('launcher.group.undo'),
-          run: () => api.restoreTrashed(id).then(() => (reload(), loadTrash()), (e: Error) => toast(e.message, 'error')),
+          run: () => actions.restore?.(id).then(() => (reload(), loadTrash()), (e: Error) => toast(e.message, 'error')),
         } : undefined);
       },
       (e: Error) => {
@@ -238,11 +242,12 @@ function LauncherBody() {
     card?.scrollIntoView({ block: 'nearest' });
     setReveal(undefined);
   }, [reveal]);
-  const duplicate = async (source: string) => {
-    if (copying) return;
+  const duplicate = async (source: ProjectCard) => {
+    const { duplicate } = actions.forProject(source);
+    if (copying || !duplicate) return;
     setCopying(true);
     try {
-      const { name } = await api.duplicateProject(source);
+      const { name } = await duplicate();
       toast(t('launcher.duplicated', { name }), 'info', { label: t('launcher.openCopy'), run: () => open(name) });
       const cards = await api.projects();
       setList(cards);
@@ -365,7 +370,7 @@ function LauncherBody() {
                     </button>
                   ))}
                 </div>
-                {trashed.length > 0 && (
+                {actions.trash && trashed.length > 0 && (
                   <button className="btn ghost sm ltrash" data-trash-open onClick={() => setTrashOpen(true)}>
                     <Trash />
                     {t('launcher.trash.title')}
@@ -484,8 +489,8 @@ function LauncherBody() {
           )}
         </Menu>
       )}
-      {acting && acted && <ProjectActions key={acting.name} p={acted} at={acting} groups={groups} onClose={() => setActing(null)} copying={copying} onDuplicate={() => void duplicate(acted.name)} onRename={(title) => apply(acting.name, { title })} onMove={(group) => apply(acting.name, { group })} onSub={linksOn ? () => setSubOf(acted) : undefined} onUnlink={() => unlink(acted)} onDelete={() => remove(acted)} />}
-      {trashOpen && <TrashDialog initial={trashed} onClose={() => setTrashOpen(false)} onChanged={() => (reload(), loadTrash())} />}
+      {acting && acted && <ProjectActions key={acting.name} p={acted} at={acting} groups={groups} onClose={() => setActing(null)} copying={copying} onDuplicate={() => void duplicate(acted)} onRename={(title) => apply(acting.name, { title })} onMove={(group) => apply(acting.name, { group })} onSub={linksOn ? () => setSubOf(acted) : undefined} onUnlink={() => unlink(acted)} onDelete={() => remove(acted)} />}
+      {actions.trash && trashOpen && <TrashDialog initial={trashed} onClose={() => setTrashOpen(false)} onChanged={() => (reload(), loadTrash())} />}
       {importing && <ImportMaterialDialog initial={importing.picked} taken={taken} onClose={() => setImporting(null)} onDone={open} />}
       {creating && <NewProjectDialog initial={creating} taken={taken} at={createAt} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => (setCreating(null), setCreateAt(undefined))} />}
       {subOf && <NewProjectDialog initial={subOf.kind} taken={taken} under={{ name: subOf.name, path: subOf.path, title: subOf.title || subOf.name }} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setSubOf(null)} />}

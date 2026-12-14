@@ -14,6 +14,13 @@
 }
 
 
+.panel[data-compact] {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(100%, var(--panel-w));
+  z-index: 40;
+}
+
 .panel .tabs {
   display: flex;
   align-items: center;

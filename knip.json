@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": [
     ".research/**",
+    "apps/editor/test/preview-host.tsx",
     "packages/core/test/fixtures/**",
     "projects/**",
     "packages/ui/src/components/**"
@@ -26,7 +27,9 @@
       "entry": [
         "src/headless.ts",
         "src/sdk/index.ts",
+        "src/sdk/preview.tsx",
         "test/host.tsx",
+        "test/preview.test.tsx",
         "vite.sdk.config.ts"
       ]
     },

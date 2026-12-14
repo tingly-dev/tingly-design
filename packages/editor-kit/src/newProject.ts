@@ -1,6 +1,6 @@
 import { DASH_DATA_MAX, datasetFile, parseDataFile, type DatasetJson } from '@dc/core';
 import type { ApiClient, DesignSystemChoice } from '@dc/core';
-import { t } from './i18n';
+import { t as defaultT } from './i18n';
 
 /** What a person can choose while creating a project, all of it skippable. The server writes the starter; this adds what was picked. */
 export interface NewOptions {
@@ -15,7 +15,7 @@ const FORMATS = { csv: 'csv', tsv: 'tsv', json: 'json' } as const;
 export const dataFormatOf = (name: string): 'csv' | 'tsv' | 'json' | null => FORMATS[name.slice(name.lastIndexOf('.') + 1).toLowerCase() as keyof typeof FORMATS] ?? null;
 
 /** Read a data file before anything is created: the table's row count, or why it cannot be used. */
-export async function checkDataFile(file: File): Promise<{ rows: number } | { error: string }> {
+export async function checkDataFile(file: File, t = defaultT): Promise<{ rows: number } | { error: string }> {
   const format = dataFormatOf(file.name);
   const bad = { error: t('launcher.new.dataBad', { name: file.name }) };
   if (!format || file.size > DASH_DATA_MAX) return bad;
@@ -28,7 +28,7 @@ export async function checkDataFile(file: File): Promise<{ rows: number } | { er
 }
 
 /** Apply the options to a project that exists. Each step reports its own failure and the rest still run. */
-export async function applyNewOptions(api: Pick<ApiClient, 'installDs' | 'upload' | 'put'>, project: string, opts: NewOptions): Promise<string[]> {
+export async function applyNewOptions(api: Pick<ApiClient, 'installDs' | 'upload' | 'put'>, project: string, opts: NewOptions, t = defaultT): Promise<string[]> {
   const failed: string[] = [];
   if (opts.designSystem) {
     try {
@@ -45,7 +45,7 @@ export async function applyNewOptions(api: Pick<ApiClient, 'installDs' | 'upload
       const id = stem.normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 36).replace(/-+$/, '') || 'data';
       const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
       const up = await api.upload(project, new File([opts.dataFile], `${id}.${ext}`, { type: opts.dataFile.type }), 'data');
-      const rows = (await checkDataFile(opts.dataFile)) as { rows: number };
+      const rows = (await checkDataFile(opts.dataFile, t)) as { rows: number };
       const dataset: DatasetJson = {
         title: stem,
         description: t('dash.import.description', { name, count: rows.rows }),

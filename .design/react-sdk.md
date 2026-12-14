@@ -1,9 +1,24 @@
 # React project editor
 Status: implemented in editor source; package distribution and cross-backend acceptance are separate.
 
+## Managed creation without an editor
+
+A card is a starting kind, not a second form. `sdk/create.tsx` exports `DesignCreateProjectDialog` and its props via both React entries ([example](../docs/en/embedding.md#react-creation-dialog)). The narrow entry avoids the editor’s static imports. `components/launcher/CreateForm` owns one draft, `KIND_NEW`, validation, POST and post-create boundary for both surfaces. Portal `NewDialog` supplies its existing template gallery (and therefore Preview), optional steps, warnings and navigation. The managed entry passes its client directly and owns an i18next instance and a body-level MUI container; no editor lease, global recent list, store, URL routing or host language mutation. Host card selection and navigation stay outside TD.
+
+| Kind | Blank / managed | Extra standalone Node choices |
+| --- | --- | --- |
+| design | 1200×760 (default omitted from POST) | templates, install a system |
+| slides | 1920×1080 | templates, install a system |
+| motion | last size or 1920×1080 | — |
+| docs | no size | templates |
+| design-system | blank | starting look |
+| dashboard | optional CSV, TSV or JSON with upload and write | same data import |
+
+Both surfaces keep separate visual sizes (integer sides 1–7680) and slug or kind fallback, editable folder, duplicate check and suffix. A managed `projectName` instead fixes the folder, hides it and skips discovery; the blank title then defaults to the localized kind. `projects` allows discovery, not creation. Explicit capabilities require **both** `createProject` and `write`; legacy health preserves Node compatibility. The SDK creates a managed blank. A dashboard with `upload` and `write` can then import a validated file; failure shows that creation succeeded, with Open or Retry (only the import). Neither an allowlist nor Git/upload flags grant the standalone extensions, location browser, external paths, nested creation or repository initialization. Standalone templates replace blank settings, not Git; Git is offered outside existing repos. Failed creation leaves the draft open. Once the server answers success, optional failures are warnings and navigation receives the actual name, never a retry of creation.
+
 ## Host boundary
 
-A content page already knows the project. It should not need discovery, an iframe protocol handshake, or a second router. `apps/editor/src/sdk/index.ts` exports two browser components and their prop types. The package-facing usage is:
+A content page already knows the project. It should not need discovery, an iframe protocol handshake, or a second router. `apps/editor/src/sdk/index.ts` exports browser components and their prop types. The package-facing usage is:
 
 ```tsx
 import { DesignProvider, DesignEditor } from 'tingly-design/react';
@@ -59,11 +74,19 @@ Neither project discovery nor directory browsing follows from reading project fi
 
 ## Session and backend
 
-A context alone cannot isolate module-level commands and the existing Zustand store. Rather than fork them, one mounted editor leases the client and asset root. A second simultaneous mount is an error. Changing project or client tears down the old session. The file queue checks pending item identity, not just the filename; late reads and events check an opening generation. Closing unsubscribes and resets the stores, live gestures, frame queue and pointers. It does not roll back writes already sent; wait for saves before navigating. Preferences and the cross-project page clipboard intentionally survive. The stylesheet and body portals are shared document resources, not Shadow DOM isolation.
+A context alone cannot isolate module-level commands and the existing Zustand store. Rather than fork them, one mounted editor leases the client and asset root. A second simultaneous mount is an error. Changing project or client tears down the old session. The file queue checks pending item identity, not just the filename; late reads and events check an opening generation. Closing unsubscribes and resets the stores, live gestures, frame queue and pointers. It does not roll back writes already sent; wait for saves before navigating. Preferences and the cross-project page clipboard intentionally survive. The installed SDK is a same-document editor. Its Vite build scopes selectors to `[data-design-editor]` and `[data-design-portals]` with `:where()` (no native `@scope` requirement), and namespaces font families and keyframes. The standalone SPA keeps its own page rules. Import the matching CSS once; never import the SPA stylesheet into a host. This keeps SDK CSS off host controls, not the reverse: broad host selectors can still reach the editor. This is not Shadow DOM or a security boundary.
+
+`Mount` owns one body-level portal container for the session. Keeping it outside the contained editor preserves viewport coordinates for anchored controls. MUI defaults and direct portals use it, without locking host scrolling or hiding body siblings. Dialog focus and backdrops are still modal. The editor itself owns resize variables and drag classes. On unmount the portal container is removed even if a dialog was open. In the SPA the helpers fall back to body and documentElement.
 
 Probe health before opening files. `backendSupports` preserves legacy servers when the whole object is absent. Otherwise only explicitly advertised operations are available. `write` off means local preview edits, not persistence. Events, journal and agent context are optional. Raw resource support is not directory listing or upload permission. The minimum target is a text Canvas, not all features of all kinds. Host features can hide the bar and disable agent access; they never grant backend permission. The server must authorize every request.
 
+## Inspector in a narrow slot
+
+Canvas, slides and motion measure the SDK root, not the window: a host sidebar can leave a phone-sized slot on a desktop. Before the first fit and on root resize, reserve the kind’s `MIN_WORK`, its left list and saved inspector width. Below that sum the inspector starts closed; the same toggle opens it over the work, without resizing the work or writing desktop preferences. Only a threshold crossing resets this temporary choice. Widening restores the saved pane; Review stays active. The canvas follows the initial fit until the view is changed. No host DOM integration or standalone layout change is required.
+
 ## Verification
+
+Run `python3 -I apps/editor/test/host_styles.py <external-consumer>` with the scoped npm tarball and React 19 peers installed in that directory. It checks the packaged SPA, then the host before and after import, during editing, with menus, dialogs and a direct portal, and across unmount/remount. This checks Chromium, not every embedded WebView.
 
 Run `node --import tsx --test apps/editor/test/actions.test.ts` for the action matrix. Build `pnpm --filter @dc/sandbox build`, start `pnpm --filter @dc/editor dev --port 24691 --strictPort`, then `python3 apps/editor/test/host.py http://localhost:24691`. This independent React root uses the real Canvas, sandbox and write engine with a small intercepted HTTP fixture and a counted event transport. It checks Strict Mode, host-only actions with a saved open column, minimal requests, a local PNG download without server export, editing, read-only operation, delayed reads and writes, navigation, retries, unmount and remount. `pnpm e2e launcher preview e2e embed` checks the official routes. A real installed-package host, authenticated EventSource and Node/Go parity belong to integration acceptance, not this fixture.
 

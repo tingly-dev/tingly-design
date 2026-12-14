@@ -1,3 +1,4 @@
+import { editorBody } from '../sdk/runtime';
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dragSideWidth, keepSideWidth, resetSideWidth, SIDES, sideWidth, type SideId } from '../sideWidth';
@@ -20,7 +21,7 @@ export function SideResizer({ id, edge, name }: { id: SideId; edge: 'start' | 'e
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { x: e.clientX, w: width() };
-    document.body.classList.add('resizing-side');
+    editorBody().classList.add('resizing-side');
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current) dragSideWidth(id, drag.current.w + sign * (e.clientX - drag.current.x));
@@ -29,7 +30,7 @@ export function SideResizer({ id, edge, name }: { id: SideId; edge: 'start' | 'e
     if (!drag.current) return;
     keepSideWidth(id, drag.current.w + sign * (e.clientX - drag.current.x));
     drag.current = null;
-    document.body.classList.remove('resizing-side');
+    editorBody().classList.remove('resizing-side');
   };
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 48 : 16;

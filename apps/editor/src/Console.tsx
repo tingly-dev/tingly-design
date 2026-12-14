@@ -2,7 +2,8 @@ import { host } from './sdk/runtime';
 import { useEffect, useState, type ComponentType } from 'react';
 import type { ProjectKind } from '@dc/core';
 import { canvasOf, openProject, toast, useStore } from './store';
-import { fitAll, focusBoard } from './components/canvas/view';
+import { initialPane, MAIN_PANE, needsCompactInspector } from './panes';
+import { currentView, fitAll, focusBoard } from './components/canvas/view';
 import { installShortcuts } from './shortcuts';
 import { ChatSlotsProvider } from './components/ChatPane';
 import { SendToDialog } from './components/SendTo';
@@ -98,17 +99,41 @@ export function Console({ project, expectedKind, healthState, surface = 'console
     return () => { active = false; };
   }, [project, attempt]);
 
+  useEffect(() => {
+    if (!host || !kind || MAIN_PANE[kind] !== 'inspector') return;
+    const { root } = host;
+    const observer = new ResizeObserver(() => {
+      const compactInspector = needsCompactInspector(kind, root.clientWidth);
+      const state = useStore.getState();
+      if (state.kind !== kind || state.compactInspector === compactInspector) return;
+      // Only change the default on a breakpoint crossing, never on each resize.
+      useStore.setState({ compactInspector, pane: state.pane === 'review' ? 'review' : compactInspector ? null : initialPane(kind) });
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [kind]);
+
   // the canvas editor is loaded: restore the page the launch state asked for and fit the boards
   useEffect(() => {
     if (!KindApp || kind !== 'design' || mismatch) return;
+    let unsubscribe: (() => void) | undefined;
     const frame = requestAnimationFrame(() => {
       if (useStore.getState().kind !== 'design') return;
       const c = canvasOf(useStore.getState());
       if (c.pages.length) useStore.setState({ page: c.launch.page ?? c.pages[0].id });
-      if (c.launch.view === 'focused' && c.launch.file) focusBoard(c.launch.file);
-      else fitAll();
+      const file = c.launch.view === 'focused' && c.launch.file;
+      const fit = () => file ? focusBoard(file) : fitAll();
+      fit();
+      if (!host) return;
+      // Keep the launch fit across host resizes only until the person pans or zooms.
+      let fitted = currentView();
+      unsubscribe = useStore.subscribe((s, prev) => {
+        if (s.viewport === prev.viewport || currentView() !== fitted || !s.viewport.w || !s.viewport.h) return;
+        fit();
+        fitted = currentView();
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); unsubscribe?.(); };
   }, [KindApp, kind, mismatch]);
 
   if (excluded) {

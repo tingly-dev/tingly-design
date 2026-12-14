@@ -17,20 +17,45 @@ export async function buildSdk(root, outdir) {
   }
 
   execFileSync('pnpm', ['--filter', '@dc/editor', 'exec', 'vite', 'build', '--config', 'vite.sdk.config.ts'], { cwd: root, stdio: 'inherit' });
+  // Sidebar entry: no editor chunks, React belongs to the host. Core's kinds.d.ts is
+  // already part of the HTTP contract tree; don't shadow it with the UI declaration.
+  const projectKinds = join(root, 'packages/editor-kit/src/components/ProjectKinds.tsx');
+  await build({ entryPoints: [projectKinds], outdir, platform: 'browser', bundle: true,
+    external: ['react'], format: 'esm', target: 'es2022', minify: true });
+  const preview = join(root, 'apps/editor/src/sdk/preview.tsx');
+  const cards = await build({
+    absWorkingDir: root, entryPoints: [preview], outdir, bundle: true, platform: 'browser', format: 'esm',
+    target: 'es2022', splitting: true, metafile: true, minify: true, external: ['react'],
+    chunkNames: 'preview-[hash]',
+    // Importing the barrel from both entries hoists even the lazy parsers into the initial graph.
+    plugins: [{ name: 'preview-core', setup(build) {
+      build.onResolve({ filter: /^@dc\/core$/ }, ({ importer }) => ({
+        path: join(root, 'packages/core/src', importer.endsWith('previewFiles.ts') ? 'launcher.ts' : 'slideBase.ts'),
+      }));
+    } }],
+  });
+  for (const output of Object.values(cards.metafile.outputs)) {
+    for (const file of Object.keys(output.inputs)) {
+      if (!/^(apps\/editor\/src\/(sdk\/preview(Files)?\.tsx?|components\/launcher\/PreviewParts\.tsx)|packages\/core\/|node_modules\/)/.test(file)) {
+        throw new Error(`Unexpected card preview dependency: ${file}`);
+      }
+    }
+  }
   const reactEntry = join(root, 'apps/editor/src/sdk/index.ts');
   const react = join(root, 'apps/editor/src/sdk/react.tsx');
+  const create = join(root, 'apps/editor/src/sdk/create.tsx');
   // Emit only the HTTP contract's dependency tree, not the entire core barrel.
   const config = ts.readConfigFile(join(root, 'tsconfig.base.json'), ts.sys.readFile);
   const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
-  const program = ts.createProgram([...Object.values(entryPoints).map(file => join(root, file)), reactEntry], {
+  const program = ts.createProgram([...Object.values(entryPoints).map(file => join(root, file)), projectKinds, reactEntry, preview], {
     ...options, noEmit: false, declaration: true, emitDeclarationOnly: true, outDir: outdir,
   });
   const result = program.emit(undefined, (file, contents, _bom, _error, sources) => {
     const source = sources[0].fileName;
-    if (source !== react && !source.startsWith(join(root, 'packages/core/src/')) && source !== join(root, entryPoints.client)) return;
+    if (source !== preview && source !== projectKinds && source !== react && source !== create && !source.startsWith(join(root, 'packages/core/src/')) && source !== join(root, entryPoints.client)) return;
     // NodeNext requires extensions. The client shares the contract's ApiClient.
     // The SPA-only wrapper shares the implementation file, not the public entry.
-    if (source === react) {
+    if (source === react || source === create) {
       const declarations = ts.createSourceFile(file, contents, ts.ScriptTarget.Latest);
       const checker = program.getTypeChecker();
       const surface = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(reactEntry)));
@@ -38,8 +63,10 @@ export async function buildSdk(root, outdir) {
       const keep = declarations.statements.filter(node => ts.isImportDeclaration(node)
         ? ['react', '@dc/core'].includes(node.moduleSpecifier.text) : names.has(node.name?.text));
       contents = ts.createPrinter().printFile(ts.factory.updateSourceFile(declarations, keep));
+      if (source === react) contents += "export { DesignCreateProjectDialog, type DesignCreateProjectDialogProps } from './create';\n";
     }
-    const text = contents.replace(/(['"])@dc\/core\1/g, "'./contract'")
+    if (source === preview) contents = contents.replace("from '@dc/core'", "from './launcher'");
+    const text = contents.replace(/(['"])@dc\/core\/kinds\1/g, "'./kinds'").replace(/(['"])@dc\/core\1/g, "'./contract'")
       .replace(/(from |import\()(['"])(\.\/[^'"]+)\2/g, '$1$2$3.js$2');
     if (/['"]@dc\//.test(text)) throw new Error(`Private type in ${file}`);
     writeFileSync(join(outdir, basename(file)), text);
@@ -50,6 +77,9 @@ export async function buildSdk(root, outdir) {
   }]));
   return {
     ...entries,
+    './kinds': { types: './sdk/ProjectKinds.d.ts', import: './sdk/ProjectKinds.js' },
+    './react/create': { types: './sdk/create.d.ts', import: './sdk/create.js' },
+    './react/preview': { types: './sdk/preview.d.ts', import: './sdk/preview.js' },
     './react': { types: './sdk/react.d.ts', import: './sdk/react.js' },
     './styles.css': './sdk/styles.css',
     './sandbox/*': './sandbox/*',

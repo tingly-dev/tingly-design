@@ -1,9 +1,19 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { changeScope, checkProject, describeChange, mergeChange, withoutSent, followUpFor, journalSince, outlineProject, parseSince, projectKind, settingsProject, type ProjectFiles } from '../src';
 
 const SAMPLES = join(__dirname, '../../../projects');
+
+/** The samples this repository tracks; a person's own projects in the same folder are theirs to check. */
+function trackedSamples(): string[] {
+  const root = join(SAMPLES, '..');
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', 'projects'], { cwd: root, encoding: 'utf8' }).split('\0');
+  return [...new Set(tracked.filter(Boolean).map((f) => f.split('/')[1]))].filter(
+    (d) => d && statSync(join(SAMPLES, d)).isDirectory(),
+  );
+}
 
 /** A sample project's text files, as the server reads them. */
 function read(dir: string): ProjectFiles {
@@ -23,7 +33,7 @@ function read(dir: string): ProjectFiles {
 /** Samples that still break the subset; `tingly-design check` lists what to fix. */
 const KNOWN_PROBLEMS = new Set<string>();
 
-const samples = readdirSync(SAMPLES).filter((d) => !d.startsWith('.') && statSync(join(SAMPLES, d)).isDirectory());
+const samples = trackedSamples();
 
 describe('outlineProject and checkProject on the samples', () => {
   it('covers every kind', () => {

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -54,11 +54,13 @@ describe('the temporary folder', () => {
   it.skipIf(!posix)('gives the process a short TMPDIR, not the caller’s long one, and cleans up', async () => {
     const log = join(ROOT, 'argv.log');
     const script = fake(`#!/bin/sh\n{\n  echo CALL\n  printf '%s\\n' "$@"\n  echo TMPDIR\n  printf '%s\\n' "$TMPDIR"\n} >> "$ARGV_LOG"\nexit 1\n`);
-    const job = mkdtempSync(join(tmpdir(), 'td-job-'));
     const long = '/tmp/' + 'very-deep/'.repeat(20);
     const before = { TMPDIR: process.env.TMPDIR, ARGV_LOG: process.env.ARGV_LOG };
     process.env.TMPDIR = long;
     process.env.ARGV_LOG = log;
+    // the job folder the caller hands in lives under that deep TMPDIR, so it cannot hold Chrome's socket
+    mkdirSync(long, { recursive: true });
+    const job = mkdtempSync(join(long, 'td-job-'));
     let temp = '';
     try {
       const run = launchBrowser({ chrome: script, tmp: job, args: ['--window-size=800,600'] });
@@ -82,5 +84,6 @@ describe('the temporary folder', () => {
     expect(seen).not.toContain('very-deep');
     expect(existsSync(job)).toBe(false);
     expect(existsSync(temp)).toBe(false);
+    rmSync(long, { recursive: true, force: true });
   });
 });

@@ -1,4 +1,4 @@
-import { outsideEditor } from '../sdk/runtime';
+import { editorBody, outsideEditor } from '../sdk/runtime';
 import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -136,9 +136,11 @@ export function ImportHere({ target, label, button = 'icon', controls }: { targe
     };
   }, [controls]);
   useEffect(() => {
+    // Passive cleanup can run after the SDK session has detached. Keep its own target.
+    const body = editorBody();
     let depth = 0;
     const end = () => {
-      document.body.classList.remove('filedrag');
+      body.classList.remove('filedrag');
       setDropping(false);
     };
     const files = (e: DragEvent) => !outsideEditor(e) && !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
@@ -146,7 +148,7 @@ export function ImportHere({ target, label, button = 'icon', controls }: { targe
       if (!files(e)) return;
       depth++;
       // frames (artboards, the slide, the dashboard page) would swallow the drop
-      document.body.classList.add('filedrag');
+      body.classList.add('filedrag');
       setDropping(true);
     };
     const leave = (e: DragEvent) => {

@@ -544,7 +544,7 @@
         "apps/editor/src/styles/launcher.css",
         "apps/editor/src/styles/launcher-new.css",
         "apps/editor/src/styles/templates.css",
-        "apps/editor/src/newProject.ts",
+        "packages/editor-kit/src/newProject.ts",
         "apps/editor/src/projectName.ts",
         "packages/core/src/launcher.ts",
         "packages/core/src/templates.ts",

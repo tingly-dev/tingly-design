@@ -1,3 +1,4 @@
+import { portalContainer } from '../../sdk/runtime';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -263,7 +264,7 @@ export function EditorWithImageControls({ editor }: { editor: Editor }) {
   // the form is taller when the picture is a linked page: its source, whether it is current, the actions
   const height = isLinkedPicture(linkedPath) ? 168 : 76;
   const set = (attrs: { title?: string | null; alt?: string | null }) => editor.chain().updateAttributes('image', attrs).run();
-  // on document.body: the column around the page puts a containing block on `fixed` (a transform), which
+  // on portalContainer(): the column around the page puts a containing block on `fixed` (a transform), which
   // would draw the form beside the page's own corner instead of beside the picture on screen
   const panel = createPortal(
     <div
@@ -289,7 +290,7 @@ export function EditorWithImageControls({ editor }: { editor: Editor }) {
       </label>
       {isLinkedPicture(linkedPath) && <LinkedPanel path={linkedPath} compact />}
     </div>,
-    document.body,
+    portalContainer(),
   );
   return <>{content}{panel}</>;
 }

@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_BOARD_SIZE, type ProjectKind } from '@dc/core';
 import type { DesignSystemChoice } from '../../api';
-import { checkDataFile, type NewOptions } from '../../newProject';
+import { checkDataFile, type NewOptions } from '@dc/editor-kit/newProject';
 import { SizePicker } from '../motion/SizePicker';
 import { rememberSize, sameSize, type Size } from '../motion/motionSizes';
 import { DesignSystemPicker } from '../DesignSystemPicker';
@@ -24,6 +24,8 @@ export interface NewState {
   systems: { name: string; title: string }[];
   dataFile: { file: File; rows: number } | null;
   setDataFile: (v: { file: File; rows: number } | null) => void;
+  checkingData: boolean;
+  setCheckingData: (pending: boolean) => void;
   dataError: string;
   setDataError: (v: string) => void;
 }
@@ -67,12 +69,15 @@ const DataRow = ({ s }: { s: NewState }) => {
           <input
             type="file"
             hidden
+            disabled={s.checkingData}
             accept=".csv,.tsv,.json"
             onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
               if (!f) return;
-              const r = await checkDataFile(f);
+              s.setCheckingData(true);
+              const r = await checkDataFile(f, t);
+              s.setCheckingData(false);
               if ('error' in r) return s.setDataError(r.error), s.setDataFile(null);
               s.setDataError('');
               s.setDataFile({ file: f, rows: r.rows });
@@ -88,7 +93,7 @@ const DataRow = ({ s }: { s: NewState }) => {
           </>
         )}
       </span>
-      {dataError && <span className="nopt-err">{dataError}</span>}
+      {dataError && <span className="nopt-err">{dataError} <button type="button" className="linkish" onClick={() => s.setDataError('')}>{t('common.remove')}</button></span>}
     </div>
   );
 };
@@ -130,6 +135,6 @@ export const KIND_NEW: Record<ProjectKind, KindNew> = {
     },
   },
   'design-system': { ...plain, Fields: ({ s }) => <LookPicker value={s.look} onChange={s.setLook} />, look: (s) => s.look || undefined },
-  dashboard: { ...plain, Options: DataRow, after: (s) => ({ dataFile: s.dataFile?.file }) },
+  dashboard: { ...plain, bad: s => s.checkingData || !!s.dataError, Options: DataRow, after: (s) => ({ dataFile: s.dataFile?.file }) },
   docs: plain,
 };

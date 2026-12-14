@@ -34,6 +34,8 @@ test('report the chain for every violated boundary in one pass', () => {
   assert.match(stderr, /browser-safe.*theme.ts.*path/);
   assert.match(stderr, /browser-safe.*theme.ts.*apps\/editor/);
   assert.match(stderr, /workspace-declared.*theme.ts.*@dc\/missing/);
+  assert.match(stderr, /sdk-public.*sdk\/create.tsx.*Private/);
+  assert.match(stderr, /sdk-public.*sdk\/preview.tsx.*Private/);
   assert.match(stderr, /sdk-public.*sdk\/index.ts.*Private/);
   assert.match(stderr, /sdk-public.*contract.ts.*theme/);
 });

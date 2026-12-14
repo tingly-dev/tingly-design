@@ -1,3 +1,4 @@
+import { editorRoot } from './sdk/runtime';
 /**
  * How wide each side column is, as the person left it (a drag on its edge). The width is a CSS
  * variable on the page (`--w-<id>`), which the column's rule reads with its old width as the
@@ -34,7 +35,7 @@ export function sideWidth(id: SideId): number {
 }
 
 function paint(id: SideId, px: number | null) {
-  const root = document.documentElement.style;
+  const root = editorRoot().style;
   if (px === null) root.removeProperty(`--w-${id}`);
   else root.setProperty(`--w-${id}`, `${px}px`);
 }

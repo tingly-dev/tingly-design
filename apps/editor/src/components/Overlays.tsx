@@ -1,6 +1,6 @@
 import { actionSource } from '../sdk/actions';
 import { previewReadOnly } from '../preview';
-import { showExports, supports } from '../sdk/runtime';
+import { portalContainer, showExports, supports } from '../sdk/runtime';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -484,8 +484,8 @@ export function JournalPopover() {
   }, [open, tab, loadStages]);
   // the dialogs outlive the popover: a click in them counts as outside the popover, which closes it
   const dialog = git && write && (
-    (committing && project && createPortal(<CommitDialog project={project} onClose={closeCommit} />, document.body)) ||
-    (stage && project && createPortal(<StageDialog project={project} stage={stage} onClose={closeStage} onDone={loadStages} />, document.body))
+    (committing && project && createPortal(<CommitDialog project={project} onClose={closeCommit} />, portalContainer())) ||
+    (stage && project && createPortal(<StageDialog project={project} stage={stage} onClose={closeStage} onDone={loadStages} />, portalContainer()))
   );
   if (!open || (!history && !git)) return dialog || null;
   return (
