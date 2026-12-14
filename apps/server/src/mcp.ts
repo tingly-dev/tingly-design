@@ -11,9 +11,9 @@
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { hasClaudeDesign, KIND_WORD, WIZARD_KINDS } from '@dc/core';
+import { hasClaudeDesign, KEY_PROPS, KIND_WORD, MOTION_EDIT_OPS, MOTION_PRESETS, TRANSITION_KINDS, WIZARD_KINDS } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
-import { check, CommandError, create, looksLikePath, exportProject, FORMATS, history, KINDS, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
+import { check, CommandError, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
 import { VERSION } from './layout';
 import { log } from './log';
 import { HttpError } from './store';
@@ -36,6 +36,7 @@ export interface JsonRpc {
 
 const INSTRUCTIONS = `Tingly Design keeps canvases, slides, design systems, dashboards, docs and motion pieces as plain files in project folders; the editor shows every change live.
 Work in this order, one tool per step: \`projects\` (what exists) → \`open\` (enter a project, or make one with kind; returns its folder, outline and the uri of its format reference) → read that reference (a resource) → edit the files in the folder with your own file tools → \`check\` after each edit → \`look\` to see what was drawn → \`export\` for the finished file.
+For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing without a browser and \`motion_edit\` changes it with typed ops instead of hand-written attributes.
 The prompts \`make\` and \`edit\` start this order with the format reference already included.`;
 
 const project = { type: 'string', description: 'A project name from `projects`, or the path to a project folder.' };
@@ -108,6 +109,59 @@ const TOOLS = [
     },
   },
   {
+    name: 'motion_outline',
+    description:
+      'A motion piece resolved without a browser: format, size, fps, speed and length, then each scene (start, duration, transition) with its elements: index, tag, id, text, when it is on screen (ms from the scene start) and its timing as the attributes write it (in, out, keys, stagger, split, states (data-to), path, the parent index of a staggered child, the section\'s camera, an element\'s origin and screen: true for the screen layer), the scene\'s beats, for a scene leaving by magic move the pairs of element indexes it carries into the next scene, plus the problems and motion-taste warnings the editor would show, and "cuts" when the piece has more scene changes that carry nothing over than reads as one continuous piece. The index (0 is the section, whose keys are the camera) and the id are how `motion_edit` and `motion_sample` name an element.',
+    inputSchema: { type: 'object', properties: { project, format: { type: 'string', description: 'A format of the piece (default: the primary one).' } }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'motion_sample',
+    description:
+      'What is on screen at given moments of a motion piece, from the same plans the player runs, without a browser: for each time, the scene(s) showing (two during a transition, with its progress) and each element\'s values that differ from rest (opacity, x, y in px, scale, rotate in deg, blur in px, clip 0–100, count progress, and when set: colours, radius, width, height, a state\'s text, how many split pieces are shown, the caret) and whether it is visible. Path moves, the camera and morphs need the layout, so they are left out here (check them in the editor or with look). Use it to answer "is the title fully in by 1.2 s?" before and after an edit. Times are authored time (before speed).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project,
+        at: { type: 'array', items: { type: ['number', 'string'] }, description: 'Times from the start of the piece: numbers are milliseconds, strings may say 1.2s or 500ms.' },
+        only: { type: 'array', items: { type: ['number', 'string'] }, description: 'Only these elements: ids or outline indexes (default: every element with an id, text or timing).' },
+        format: { type: 'string', description: 'A format of the piece (default: the primary one).' },
+      },
+      required: ['project', 'at'],
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'motion_edit',
+    description: `Typed timing edits on a motion piece, applied in order, all or nothing, written as the same attributes a person drags (so they stay editable) and shown live in an open editor. Refused while the editor's own Claude Code is working on the project. Returns each attribute changed (before → after) and the problems and taste warnings of each changed scene. Every op has "op" and "scene" (the scene id); an element is "target": its id or its index from \`motion_outline\` (0 or "section" is the section). Numbers are milliseconds; strings take the attributes' units ("600ms", "1.2s"). Easings: linear, ease, ease-in, ease-out, ease-in-out, smooth, snap, gentle, snappy, bouncy, spring(bounce), spring(stiffness,damping[,mass]), cubic-bezier(a,b,c,d), steps(n). Ops:
+- setEntrance / setExit {target, preset?, duration?, start? (null = automatic), easing?, caret?, caretUntil?, remove?, format?}: only the fields given change; preset is one of ${MOTION_PRESETS.join(', ')} (erase only as an exit) and is needed when there is none yet; caret: true types (type) or erases (erase) the text with a caret, false takes it away, and "type caret" as the preset says the same.
+- setKeys {target, prop (${KEY_PROPS.join(', ')}), keys: [{t, v (a colour string on color / background), easing?}] | null} or {target, value: "x: 0@0 120@2s; scale: 1@0 1.1@4s" | null}, format?.
+- retime {targets? (default: the whole scene, its duration too when scaling), shift?, scale?, anchor?}: new time = anchor + (time − anchor) × scale + shift; durations × scale; entrances, exits, keys, state changes, path moves and split gaps alike, and a staggered child moves with its group (the parent's data-stagger).
+- stagger {targets (in order), each, start?, from? (start, end, center, edges), preset? (for targets with no entrance), explicit?}: when the targets are all the entering children of one parent, listed in source order, the parent gets data-stagger and the children lose their own @start (so they move as a group); otherwise, or with explicit: true, each gets an @start.
+- setStagger {target (a parent), each?, from?, start? (null = with the parent's entrance), easing? (null = evenly), remove?, format?}: data-stagger, how the children's automatic entrances are spaced.
+- setSplit {target (holds only text), by? (chars, words, lines), each? (null = 30/80/150 ms), from?, remove?, format?}: data-split, the entrance and exit play on each piece.
+- setStates {target, steps: [{at, duration? (0 = a cut), easing?, text?, morph?, set?: {opacity, x, y, scale, rotate, blur, color, background, radius, width, height}}] | null} or {target, value: "@2s 300ms; text:Done | @3s; background:#16a34a" | null}, format?: data-to, changes of state at a time.
+- setPath {target, anchor? (center, tip), stops: [{target (an id in the scene), duration?, start? (null = when the move before ends), easing?}] | null} or {target, value: "tip #btn @1.4s, #cta" | null}, format?: data-path, moves onto other elements.
+- setEasing {target or targets, easing, on? (in, out, keys, to, path, all)}.
+- setTransition {kind (${TRANSITION_KINDS.join(', ')}), duration?, easing? (null drops it), format?}: how this scene hands over to the next; a kind change keeps the duration and easing written; magic carries elements with the same data-match (or id) in both scenes.
+- setSceneDuration {duration, format?}.
+- setBeats {beats: [{name, at}] | null} or {value: "hook 0, turn 2.4s" | null}, format?: data-beats, the scene's named moments (its story structure; "end" is predefined).
+- setCamera {shots: [{target (an id, or "all" for the whole frame), zoom? (a factor, or "fit" to fill 80% of the frame with the element), duration?, start?, easing?}] | null} or {value: "all, #chart fit 1.2s @turn gentle" | null}, format?: data-camera on the section, a camera over the layout (it may be larger than the frame).
+- setOrigin {target, origin (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right) | null}: data-origin, where width / height changes grow from and clip keys reveal from.
+- setScreen {target (a child of the section), screen: true | false}: data-screen, the element stays where it stands on screen while the camera (data-camera, the section's keys) moves the world: grain, a vignette, a glow, a caption. Its own entrance, exit and keys still play.
+Every start (start, at, t, caretUntil) also takes a reference instead of ms: "@turn+200ms" (a beat), "#title" (with its entrance), "#title.end-100ms" (when it lands), "#title.out" (when it starts to leave); references keep their anchor through retime. setStates steps take morph: "#id" (take on that element's place, size, corner and colours); setKeys takes the prop clip (percent hidden, from the origin); setEntrance takes caretUntil (when a typed caret goes out). Prefer one scene with beats, a camera and elements that change over many scenes with cuts.
+With "format", the format's own override (data-in-<format> …) is written instead of the shared value.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project,
+        ops: { type: 'array', items: { type: 'object', properties: { op: { type: 'string', enum: [...MOTION_EDIT_OPS] }, scene: { type: 'string' } }, required: ['op', 'scene'] } },
+        dryRun: { type: 'boolean', description: 'Report what would change and write nothing.' },
+      },
+      required: ['project', 'ops'],
+    },
+  },
+  {
     name: 'history',
     description: "A project's change log, newest last: who changed which file (person, jQuery, Claude Code, outside edit) and how.",
     inputSchema: {
@@ -172,6 +226,17 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
       const r = await prompt(ctx, p, { text: str(a.prompt), file: str(a.file), resume: session === 'new' ? undefined : session, fresh: session === 'new', source: 'mcp' });
       // a run that failed or was stopped still says so in `outcome`, with what it changed before it ended
       return json(r);
+    }
+    case 'motion_outline':
+      return json(await motionOutline(ctx, await resolveProject(ctx, str(a.project), 'motion', 'name'), { format: str(a.format) }));
+    case 'motion_sample': {
+      const p = await resolveProject(ctx, str(a.project), 'motion', 'name');
+      const list = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? undefined : [v]);
+      return json(await motionSample(ctx, p, { at: list(a.at), format: str(a.format), only: list(a.only)?.map(String) }));
+    }
+    case 'motion_edit': {
+      const p = await resolveProject(ctx, str(a.project), 'motion', 'name');
+      return json(await motionEdit(ctx, p, { ops: a.ops, dry: a.dryRun === true }));
     }
     case 'history': {
       const p = await resolveProject(ctx, str(a.project), 'history', 'name');

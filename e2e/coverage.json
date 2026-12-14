@@ -577,7 +577,8 @@
     "motion": [
       "export_menu",
       "export",
-      "copy_png"
+      "copy_png",
+      "motion_flow"
     ]
   },
   "命令行和 MCP": {
@@ -588,7 +589,9 @@
     "design-system": "the command line is checked by unit tests and by hand, not by e2e",
     "dashboard": "the command line is checked by unit tests and by hand, not by e2e",
     "docs": "the command line is checked by unit tests and by hand, not by e2e",
-    "motion": "the command line is checked by unit tests and by hand, not by e2e"
+    "motion": [
+      "motion_flow"
+    ]
   },
   "放映 / 播放": {
     "design": [
@@ -598,7 +601,8 @@
       "slides"
     ],
     "motion": [
-      "motion"
+      "motion",
+      "motion_flow"
     ]
   },
   "原型连线": {

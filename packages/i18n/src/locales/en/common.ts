@@ -146,6 +146,10 @@ export default {
       video: 'Video…',
       gif: 'GIF…',
       cover: 'Cover picture',
+      lottie: 'Lottie (.json)',
+      dotLottie: 'dotLottie (.lottie)',
+      svg: 'Animated SVG',
+      webmAlpha: 'Transparent WebM',
     },
     hint: {
       project: 'Every file, with the change log and design systems · import it again from the home page',
@@ -178,6 +182,11 @@ export default {
       motionFrame: 'The frame at the playhead',
       motionCover: 'The picture that stands for the video, also its first frame',
       motionCoverNone: 'No cover set yet, so the video’s first frame',
+      motionLottie: 'Layers and keyframes for apps and the web · springs baked to frames, text as pictures',
+      motionDotLottie: 'The same Lottie, zipped for the dotLottie players',
+      motionSvg: 'One SVG that plays itself with CSS, no script',
+      motionWebm: 'VP9 with alpha, drawn by this machine’s Chrome · what no scene paints is see-through, for an overlay',
+      motionWebmNone: 'Needs Chrome and ffmpeg on the machine running Tingly Design',
     },
   },
   image: {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { sandboxDoc, type MotionJson, type SceneWindow } from '@dc/core';
+import { sandboxDoc, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
 import { SERVER } from '../../base';
 
 export interface MotionInfo {
@@ -67,6 +67,8 @@ export interface MotionControl {
   snapshot(req: { t: number; scale?: number; fontCss?: string }): Promise<Blob>;
   /** The cover as a PNG, drawn in the frame; with none, the first frame. */
   cover(req: { cover?: MotionCoverSpec; scale?: number; fontCss?: string }): Promise<Blob>;
+  /** Every scene measured for the Lottie and SVG writers, then sought back to `back` (played ms). */
+  layers(req: { scale?: number; fontCss?: string; back?: number }): Promise<VectorCapture>;
 }
 
 /**
@@ -116,6 +118,7 @@ export function MotionFrame({
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'motion'), []);
   const cb = useRef({ onLoaded, onTime, onEnded, onError, onEffectError });
   const snaps = useRef(new Map<string, { ok: (b: Blob) => void; fail: (e: Error) => void }>());
+  const captures = useRef(new Map<string, { ok: (c: VectorCapture) => void; fail: (e: Error) => void }>());
   cb.current = { onLoaded, onTime, onEnded, onError, onEffectError };
   const atRef = useRef(at);
   atRef.current = at;
@@ -139,6 +142,8 @@ export function MotionFrame({
       else if (m.dcm === 'exported') exports.current.get(String(m.id))?.ok(m as unknown as MotionExportResult);
       else if (m.dcm === 'export-error') exports.current.get(String(m.id))?.fail(new MotionExportError(m.code as MotionExportError['code'], String(m.message ?? '')));
       else if (m.dcm === 'snapshot-done') snaps.current.get(String(m.id))?.ok(m.blob as Blob);
+      else if (m.dcm === 'layers-done') captures.current.get(String(m.id))?.ok(m.capture as VectorCapture);
+      else if (m.dcm === 'layers-error') captures.current.get(String(m.id))?.fail(new Error(String(m.message ?? '')));
       else if (m.dcm === 'snapshot-error') snaps.current.get(String(m.id))?.fail(new Error(String(m.message ?? '')));
     };
     window.addEventListener('message', onMsg);
@@ -174,6 +179,12 @@ export function MotionFrame({
         }),
       snapshot: (req) => picture({ dcm: 'snapshot', ...req }),
       cover: (req) => picture({ dcm: 'cover', ...req }),
+      layers: (req) =>
+        new Promise<VectorCapture>((resolve, reject) => {
+          const id = Math.random().toString(36).slice(2);
+          captures.current.set(id, { ok: (c) => (captures.current.delete(id), resolve(c)), fail: (e) => (captures.current.delete(id), reject(e)) });
+          post({ dcm: 'layers', id, ...req });
+        }),
     };
     return () => {
       control.current = null;

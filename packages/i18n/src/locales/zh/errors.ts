@@ -95,6 +95,8 @@ export default {
   nothingToCommit: '没有需要提交的改动。',
   notGitRepo: '文件夹 {{dir}} 不在 git 仓库里，没有可提交的地方。',
   badStage: '那个阶段不是这个项目的提交。',
+  motionOnly: 'motion 改动只用于动效。',
+  motionRunning: 'Claude Code 正在这个项目上工作，等它这一轮结束再用 motion edit 改时间。',
   delegateRunning: 'Claude Code 还在这个项目上运行，等它结束再跳回阶段。',
   rebaseConflict: '这段内容之后又被改过，没法自动撤销。',
   serverUnreachable: '连不上服务端，确认 pnpm dev 在运行。',

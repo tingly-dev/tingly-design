@@ -31,6 +31,7 @@
 | `export <project> --as <fmt>` | 和导出菜单同名同做法；每种类型都有 `zip`（整个项目，`--files-only` 不带改动记录和设计系统，见 [project-archive.md](./project-archive.md)）；画布 `png`，幻灯片 `pdf`、`png`、`html`、`md`、`notes`，文档 `pdf`、`html`、`md`、`png`，设计系统和看板 `png`（由编辑器的页面画，见 §4）；动效 `mp4`、`gif`、`png`（封面，由 `render.ts` 画）、`html`（单文件播放器，不用 Chrome）；`--scale 2` 画布出 @2x，动效每帧按 2 倍画再由 ffmpeg 缩回；`--board`、`--slide`、`--tab`、`--view` 只要一个 | 已实施 |
 | `import <file.zip>` | 和启动页的“导入项目（.zip）”同名同做法 | 已实施；导入 HTML、SVG 还没有 |
 | `history <project>` | 改动记录：时间、谁改的、哪个文件、改了什么；`--since` 接一条记录的编号、一个时间或多久以前 | 已实施 |
+| `motion <outline\|sample\|edit> [project]` | 动效的时间模型和类型化改动（[motion-stack.md](./motion-stack.md) §7）：`outline` 返回 `outlineMotion`，`sample --at` 返回纯采样器 `sampleMotion` 的结果，`edit --ops` 走 core 的 `editMotion`，经运行中的编辑器的 `POST /api/projects/:p/motion/edit` 写（没有编辑器时本进程写）；MCP 上是 `motion_outline`、`motion_sample`、`motion_edit` | 已实施 |
 | `skills [add [folder]]` | 列出每种类型的格式 skill；`add` 复制到一个文件夹的 `.claude/skills/`，内容不同的副本留着，`--force` 才换 | 已实施 |
 | `mcp` | 上面这些命令作为 stdio 上的 MCP 服务（正在运行的编辑器在 `/mcp` 也提供同一份），见 §4 | 已实施 |
 | `prompt <project> <请求>` | 请求栏的“交给 Claude Code”：编辑器跑 Claude Code 改文件，命令等它跑完，输出它最后说的话、改动记录里多出的条目和接着说用的会话（`--continue`）；`--file` 说请求针对哪个文件；Ctrl+C 和停止按钮一样 | 已实施 |

@@ -1,9 +1,11 @@
 /** Types shared by the motion runtime and its exporter (the exporter is built as its own file). */
 
 import type { AudioClip, Container, VideoResult } from '@dc/export';
-import type { SceneWindow } from '@dc/core';
+import type { SceneElement, SceneWindow } from '@dc/core';
 
 export interface MotionStage {
+  /** The format the stage is laid out in. */
+  format: string;
   width: number;
   height: number;
   fps: number;
@@ -23,6 +25,10 @@ export interface MotionStage {
   play(from?: number, onTime?: (ms: number) => void): void;
   pause(): void;
   destroy(): void;
+  /** Each scene's host, its section and the elements its plans index (the section first), for the vector exporter. */
+  parts: { id: string; host: HTMLElement; els: Element[]; elements: SceneElement[]; duration: number }[];
+  /** Cancel every animation, so the page is as written; the next `seek` brings the time back. */
+  clear(): void;
 }
 
 export interface ExportRequest {

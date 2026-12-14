@@ -334,8 +334,9 @@ async def main():
         await pg.wait_for_timeout(700)
         keys_op = re.search(r'data-keys="([^"]+)"', read('scenes/kind-slides.html')).group(1)
         check('with a track, the panel opacity edit writes the key at the playhead', '0.5@' in keys_op and keys_op != keys_after, keys_op)
-        preset = pg.locator('.manim select').first
-        await preset.select_option('fade')
+        # the preset is a button opening a grid of presets (pointing at one previews it; a click writes it)
+        await pg.locator('.manim .mpreset-btn').first.click()
+        await pg.locator('.mpreset-grid .chip', has_text=re.compile(r'^fade$')).first.click()
         await pg.wait_for_timeout(700)
         check('the Animation section rewrites the same attribute', '<h2 data-in="fade' in read('scenes/kind-slides.html'), read('scenes/kind-slides.html')[:200])
         await pg.screenshot(path=OUT + 'motion-lanes.png')

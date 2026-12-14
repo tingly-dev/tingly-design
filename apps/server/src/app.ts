@@ -34,6 +34,7 @@ import { registerExport } from './routes/export';
 import { registerHistory } from './routes/history';
 import { registerGit } from './routes/git';
 import { registerVersions } from './routes/versions';
+import { registerMotion } from './routes/motion';
 import { afterTokens, claudeCliReady } from './routes/shared';
 
 const ACTORS: Actor[] = ['human', 'jquery', 'claude', 'external', 'undo'];
@@ -416,6 +417,7 @@ registerDelegate(app);
 registerExport(app);
 registerGit(app);
 registerVersions(app);
+registerMotion(app);
 
 // ---------------------------------------------------------------- MCP
 

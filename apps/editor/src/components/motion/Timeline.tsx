@@ -4,18 +4,21 @@ import { bindWindowDrag } from '../windowDrag';
 import { sceneFile, snapSceneMs, type MotionJson, type motionTimeline } from '@dc/core';
 import { addCover, addScene, deleteScene, duplicateScene, moveScene, moveSceneBefore, moveSceneTo, removeCover, setCoverAt, setSceneDuration } from './motion';
 import { LaneLabels, LaneRows, useLanes, type BarDraft } from './ElementLanes';
+import { TransitionMarker } from './TransitionMarker';
+import { BeatMarkers } from './BeatMarkers';
 import { listenDrag } from './drag';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
 import { SendToItems } from '../SendTo';
 import { copyPageById } from '../../pageClipboard';
 import { notesOf } from '../slides/slides';
-import { Chevron, PauseFilled, Picture, PlayFilled } from '../icons';
+import { Chevron, PauseFilled, Picture, PlayFilled, ZoomIn, ZoomOut } from '../icons';
 import { useElementSize } from '../../hooks';
 import { BandResizer } from '../BandResizer';
 import { readPref, writePref } from '../../local';
 
 const LANES_KEY = 'dc.motionLanes';
+const ZOOM_KEY = 'dc.motionZoom';
 
 export const secs = (ms: number) => (ms / 1000).toFixed(1);
 
@@ -111,11 +114,34 @@ export function Timeline(p: {
     if (id) setPending(id);
   };
 
+  const formats = useMemo(() => Object.keys(motion.formats), [motion.formats]);
+  // zoomed to the scene under the playhead: the axis spans that scene's clip instead of the piece
+  const [zoom, setZoom] = useState(() => readPref(ZOOM_KEY) === 'scene');
+  const toggleZoom = () => {
+    writePref(ZOOM_KEY, zoom ? 'piece' : 'scene');
+    setZoom(!zoom);
+  };
+  const zoomed = zoom && !cover && !!current;
+  const curIdx = current ? timeline.scenes.findIndex((x) => x.id === current.id) : -1;
+  /** The visible window of the axis in authored ms. */
+  const viewFrom = zoomed ? current!.start : 0;
+  const viewSpan = zoomed ? Math.max(1, (timeline.scenes[curIdx + 1]?.start ?? timeline.duration) - current!.start) : Math.max(1, axisMs);
+  const at = (ms: number) => `${((ms - viewFrom) / viewSpan) * 100}%`;
+  const span = (ms: number) => `${(ms / viewSpan) * 100}%`;
+  // the same window in played ms, for the ruler and the playhead
+  const pFrom = viewFrom / rate;
+  const pSpan = zoomed ? viewSpan / rate : Math.max(1, axis);
+
   // ruler: a labelled tick at least ~64 px apart, four minor ticks between labels
   const [lanesRef, lanes] = useElementSize<HTMLDivElement>();
-  const labelStep = [1000, 2000, 5000, 10_000, 15_000, 30_000, 60_000, 120_000, 300_000].find((st) => (st / Math.max(1, axis)) * lanes.w >= 64) ?? 600_000;
-  const tickStep = labelStep / (labelStep === 2000 || labelStep === 120_000 ? 4 : 5);
-  const ticks = useMemo(() => (lanes.w > 0 ? Array.from({ length: Math.floor(axis / tickStep) + 1 }, (_, i) => i * tickStep) : []), [axis, tickStep, lanes.w]);
+  const labelStep = [100, 200, 500, 1000, 2000, 5000, 10_000, 15_000, 30_000, 60_000, 120_000, 300_000].find((st) => (st / pSpan) * lanes.w >= 64) ?? 600_000;
+  const tickStep = labelStep / (labelStep === 2000 || labelStep === 200 || labelStep === 120_000 ? 4 : 5);
+  const ticks = useMemo(() => {
+    if (lanes.w <= 0) return [];
+    const first = Math.ceil(pFrom / tickStep - 1e-6);
+    const last = Math.floor((pFrom + pSpan) / tickStep + 1e-6);
+    return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => Math.round((first + i) * tickStep));
+  }, [pFrom, pSpan, tickStep, lanes.w]);
 
   // a clip's right edge: drag to set the scene's length in 0.1 s steps, written once on release; Esc cancels, arrows nudge
   const dragEdge = (e: React.PointerEvent, id: string, d0: number) => {
@@ -123,7 +149,7 @@ export function Timeline(p: {
     e.stopPropagation();
     const x0 = e.clientX;
     const total = timeline.duration;
-    const perMs = lanes.w / Math.max(1, total);
+    const perMs = lanes.w / viewSpan;
     let last = d0;
     const move = (ev: PointerEvent) => {
       last = snapSceneMs(d0 + (ev.clientX - x0) / perMs);
@@ -141,12 +167,12 @@ export function Timeline(p: {
     e.stopPropagation();
     pause();
     const rect = (e.currentTarget.closest('.maxis') as HTMLElement).getBoundingClientRect();
-    const at = (x: number) => Math.max(0, Math.min(timeline.duration, ((x - rect.left) / Math.max(1, rect.width)) * axisMs));
-    let last = at(e.clientX);
+    const msAt = (x: number) => Math.max(0, Math.min(timeline.duration, viewFrom + ((x - rect.left) / Math.max(1, rect.width)) * viewSpan));
+    let last = msAt(e.clientX);
     setPinMs(last);
     seek(last / rate);
     const move = (ev: PointerEvent) => {
-      last = at(ev.clientX);
+      last = msAt(ev.clientX);
       setPinMs(last);
       seek(last / rate);
     };
@@ -226,6 +252,16 @@ export function Timeline(p: {
           <Chevron open={lanesOpen} />
           {t('motion.lanes.toggle', { count: elementLanes.length })}
         </button>
+        <button
+          className={`btn ghost sm mzoom${zoomed ? ' on' : ''}`}
+          aria-pressed={zoomed}
+          disabled={cover || !current}
+          onClick={toggleZoom}
+          title={zoomed ? t('motion.zoom.pieceHint') : t('motion.zoom.sceneHint')}
+        >
+          {zoomed ? <ZoomOut /> : <ZoomIn />}
+          {zoomed ? t('motion.zoom.piece') : t('motion.zoom.scene')}
+        </button>
         {!cover && current && !onCoverFrame && (
           <button className="btn ghost sm mcoverset" onClick={() => (pause(), setCoverAt(time * rate))} title={t('motion.stage.coverFrameHint')}>
             <Picture />
@@ -302,14 +338,14 @@ export function Timeline(p: {
             </div>
           )}
         </div>
-        <div className="maxis" ref={lanesRef}>
+        <div className={`maxis${zoomed ? ' zoomed' : ''}`} ref={lanesRef}>
           <div className="mruler">
             {ticks.map((ms) => (
-              <i key={ms} className={ms % labelStep === 0 ? 'major' : undefined} style={{ left: `${(ms / axis) * 100}%` }}>
-                {ms % labelStep === 0 && <span>{ms / 1000}s</span>}
+              <i key={ms} className={ms % labelStep === 0 ? 'major' : undefined} style={{ left: `${((ms - pFrom) / pSpan) * 100}%` }}>
+                {ms % labelStep === 0 && <span>{+(ms / 1000).toFixed(1)}s</span>}
               </i>
             ))}
-            <input className="mscrub" type="range" min={0} max={Math.max(1, Math.round(duration))} step={1} value={Math.round(time)} onChange={(e) => seek(Number(e.target.value))} aria-label={t('motion.stage.time')} />
+            <input className="mscrub" type="range" min={Math.round(pFrom)} max={Math.max(Math.round(pFrom) + 1, Math.round(zoomed ? pFrom + pSpan : duration))} step={1} value={Math.round(time)} onChange={(e) => seek(Number(e.target.value))} aria-label={t('motion.stage.time')} />
           </div>
           <div className="mscenes" aria-label={t('motion.stage.scenes')}>
             {timeline.scenes.map((w, i) => {
@@ -322,7 +358,7 @@ export function Timeline(p: {
                 <Fragment key={w.id}>
                   <button
                     className={`mscene${!cover && current?.id === w.id ? ' on' : ''}${w.transition.kind !== 'cut' ? ' blend' : ''}${sceneDrop?.id === w.id ? ` drop-${sceneDrop.where}` : ''}`}
-                    style={{ left: `${(w.start / axisMs) * 100}%`, width: `${((end - w.start) / axisMs) * 100}%` }}
+                    style={{ left: at(w.start), width: span(end - w.start) }}
                     data-scene-id={w.id}
                     onPointerDown={(e) => startSceneDrag(e, w.id)}
                     onClick={() => {
@@ -355,7 +391,7 @@ export function Timeline(p: {
                     tabIndex={0}
                     aria-label={t('motion.stage.sceneEdge', { scene: w.id })}
                     title={t('motion.stage.sceneEdge', { scene: w.id })}
-                    style={{ left: `${(end / axisMs) * 100}%` }}
+                    style={{ left: at(end) }}
                     onPointerDown={(e) => dragEdge(e, w.id, w.duration)}
                     onKeyDown={(e) => {
                       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -364,6 +400,31 @@ export function Timeline(p: {
                       setSceneDuration(w.id, snapSceneMs(w.duration + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1000 : 100)));
                     }}
                   />
+                  <BeatMarkers
+                    scene={w.id}
+                    source={scenes[w.id]}
+                    start={w.start}
+                    at={at}
+                    rate={rate}
+                    msAt={(x, axis) => {
+                      const r = axis.getBoundingClientRect();
+                      return viewFrom + ((x - r.left) / Math.max(1, r.width)) * viewSpan;
+                    }}
+                    onSeek={(ms) => (pause(), seek(ms / rate))}
+                  />
+                  {w.transition.kind !== 'cut' && timeline.scenes[i + 1] && (
+                    <TransitionMarker
+                      from={w}
+                      to={timeline.scenes[i + 1]}
+                      scenes={scenes}
+                      format={p.format}
+                      formats={formats}
+                      rate={rate}
+                      left={at(timeline.scenes[i + 1].start)}
+                      width={span(Math.max(0, w.start + w.duration - timeline.scenes[i + 1].start))}
+                      onSeek={(ms) => (pause(), seek(ms / rate))}
+                    />
+                  )}
                 </Fragment>
               );
             })}
@@ -377,8 +438,9 @@ export function Timeline(p: {
                   file={sceneFile(current.id)}
                   sceneStart={current.start}
                   sceneDur={current.duration}
-                  axisMs={axisMs}
-                  perMs={lanes.w / Math.max(1, axisMs)}
+                  axisMs={viewSpan}
+                  viewFrom={viewFrom}
+                  perMs={lanes.w / viewSpan}
                   playAt={playAt}
                   open={openLane}
                   setOpen={setOpenLane}
@@ -415,9 +477,9 @@ export function Timeline(p: {
               />
             </Menu>
           )}
-          {!cover && axis > 0 && <div className="mhead" style={{ left: `${(time / axis) * 100}%` }} />}
+          {!cover && axis > 0 && <div className="mhead" style={{ left: `${((time - pFrom) / pSpan) * 100}%` }} />}
           {coverAt !== null && axisMs > 0 && (
-            <div className={`mcoverpin${pinMs !== null ? ' dragging' : ''}`} style={{ left: `${(coverAt / axisMs) * 100}%` }}>
+            <div className={`mcoverpin${pinMs !== null ? ' dragging' : ''}`} style={{ left: at(coverAt) }}>
               <span
                 role="slider"
                 tabIndex={0}

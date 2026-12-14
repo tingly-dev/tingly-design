@@ -4,6 +4,8 @@
  * clipboard keep reading and writing the same single store.
  */
 
+import type { MotionPreview } from '@dc/core';
+
 export interface MotionView {
   format: string;
   primary: string;
@@ -18,8 +20,10 @@ export interface MotionState {
    * primary one go to that format's `data-<format>` override.
    */
   motionView: MotionView | null;
+  /** A preset tried on the stage while it is hovered in the Animation section; nothing is written (`.design/motion-stack.md` §6). */
+  motionPreview: (MotionPreview & { file: string }) | null;
 }
 
 export function motionInitial(): MotionState {
-  return { motionView: null };
+  return { motionView: null, motionPreview: null };
 }

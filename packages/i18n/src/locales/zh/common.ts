@@ -149,6 +149,10 @@ export default {
       video: '视频…',
       gif: 'GIF…',
       cover: '封面图片',
+      lottie: 'Lottie（.json）',
+      dotLottie: 'dotLottie（.lottie）',
+      svg: '动画 SVG',
+      webmAlpha: '透明 WebM',
     },
     hint: {
       project: '所有文件，含改动记录和设计系统 · 可在首页重新导入',
@@ -181,6 +185,11 @@ export default {
       motionFrame: '播放头所在的那一帧',
       motionCover: '代表这段视频的那张图，也是视频的第一帧',
       motionCoverNone: '还没设封面，用视频的第一帧',
+      motionLottie: '图层和关键帧，给应用和网页用 · 弹簧按帧烘焙，文字是图片',
+      motionDotLottie: '同一份 Lottie，打包给 dotLottie 播放器',
+      motionSvg: '一个用 CSS 自己播放的 SVG，不带脚本',
+      motionWebm: '带透明通道的 VP9，由这台机器的 Chrome 绘制 · 场景没画的地方透明，可叠加',
+      motionWebmNone: '需要运行 Tingly Design 的机器上有 Chrome 和 ffmpeg',
     },
   },
   image: {

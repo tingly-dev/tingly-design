@@ -37,6 +37,8 @@ import {
   IconHistory,
   IconVersions,
   IconGif,
+  IconFileTypeSvg,
+  IconBackground,
   IconInfoCircle,
   IconMovie,
   IconLayoutAlignBottom,
@@ -62,6 +64,9 @@ import {
   IconPaperclip,
   IconPencil,
   IconPhoto,
+  IconZoomIn,
+  IconArrowsRightLeft,
+  IconZoomOut,
   IconCopy,
   IconPlayerPauseFilled,
   IconPlayerPlay,
@@ -213,6 +218,9 @@ export const TextJustify = tabler(IconAlignJustified, 14);
 export const NoneI = tabler(IconBan, 14);
 export const Picture = tabler(IconPhoto);
 export const CopyPicture = tabler(IconCopy);
+export const ZoomIn = tabler(IconZoomIn);
+export const ZoomOut = tabler(IconZoomOut);
+export const MagicMove = tabler(IconArrowsRightLeft);
 export const Clip = tabler(IconPaperclip);
 export const FileText = tabler(IconFileText, 14);
 export const Search = tabler(IconSearch, 16);
@@ -220,6 +228,9 @@ export const ImportI = tabler(IconFileImport);
 export const Transfer = tabler(IconArrowsExchange);
 export const Film = tabler(IconMovie, 14);
 export const Gif = tabler(IconGif, 14);
+export const VectorI = tabler(IconVector, 14);
+export const FileSvg = tabler(IconFileTypeSvg, 14);
+export const Alpha = tabler(IconBackground, 14);
 export const Info = tabler(IconInfoCircle, 14);
 export const FilePdf = tabler(IconFileTypePdf, 14);
 export const FileWord = tabler(IconFileTypeDocx, 14);

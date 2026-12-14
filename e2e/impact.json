@@ -423,10 +423,20 @@
         "packages/core/src/motionFx.ts",
         "packages/core/src/motionTime.ts",
         "packages/sandbox/src/motion*.ts",
-        "packages/sandbox/src/sceneAnim.ts"
+        "packages/sandbox/src/sceneAnim.ts",
+        "packages/core/src/motionEditor.ts",
+        "packages/core/src/motionEdit.ts",
+        "packages/core/src/motionModel.ts",
+        "packages/core/src/motionVector.ts",
+        "packages/core/src/motionVocab.ts",
+        "packages/core/src/motionMagic.ts",
+        "packages/sandbox/src/magicSnapshot.ts",
+        "packages/sandbox/src/runtime/motionPath.ts"
       ],
       "suites": [
         "motion",
+        "motion_editor",
+        "motion_flow",
         "export",
         "export_menu",
         "gif",

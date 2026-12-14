@@ -119,3 +119,19 @@ test('scoring reads the project through the command line and the files', async (
   const untouched = await score({ ...task, noChanges: true }, { dir, td, since: 0 });
   assert.equal(untouched.pass, false);
 });
+
+test('motion checks read the outline: an entrance by pattern, a stagger by its gaps', async () => {
+  const { motionChecks } = await import('../lib/score.mjs');
+  const outline = {
+    scenes: [
+      { id: 'intro', elements: [{ index: 1, id: 'title', from: 300, in: 'rise 600ms @300ms bouncy' }] },
+      { id: 'cards', elements: [{ index: 1, id: 'a', from: 400 }, { index: 2, id: 'b', from: 520 }, { index: 3, id: 'c', from: 640 }] },
+    ],
+  };
+  const spec = { entrances: [{ scene: 'intro', element: 'title', easing: 'bouncy|spring\\(' }], stagger: [{ scene: 'cards', elements: ['a', 'b', 'c'], minGap: 80, maxGap: 200 }] };
+  assert.deepEqual(motionChecks(spec, outline).map((c) => c.ok), [true, true]);
+  outline.scenes[1].elements[2].from = 520;
+  outline.scenes[0].elements[0].in = 'fade';
+  assert.deepEqual(motionChecks(spec, outline).map((c) => c.ok), [false, false]);
+  assert.deepEqual(motionChecks(spec, null).map((c) => c.ok), [false, false]);
+});

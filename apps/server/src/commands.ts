@@ -8,12 +8,12 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
-import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
+import { DASH_PAGE, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
-import { call, findEditor, ownEditor } from './running';
-import { createProject, isProjectName, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
+import { call, EditorError, findEditor, ownEditor } from './running';
+import { createProject, HttpError, isProjectName, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
 
 export type Kind = ProjectKind;
 /** Keep the accepted docs alias next to doc in the MCP enum, never in the wizard. */
@@ -151,7 +151,7 @@ const KIND_CLI: Record<Kind, KindCli> = {
     // the one page as drawn: nothing is shown first
     jobs: async (_p, as) => [{ item: as === 'pdf' ? 'pdf' : 'png' }],
   },
-  motion: { formats: ['mp4', 'gif', 'png', 'html'], size: true, fixed: false, page: false, deck: false, frameFiles: noFrameFiles, jobs: pngOnly },
+  motion: { formats: ['mp4', 'gif', 'png', 'html', 'webm', 'lottie', 'dotlottie', 'svg'], size: true, fixed: false, page: false, deck: false, frameFiles: noFrameFiles, jobs: pngOnly },
 };
 
 /** What `export --as` takes for each kind besides `zip`: the Import / Export menu's formats, by their names. */
@@ -508,6 +508,8 @@ export interface ExportResult {
   zip?: { files: number; systems: string[] };
   /** `export --post`: the folder handed to the post step, and whether its post.json is a fresh starter */
   post?: { dir: string; files: string[]; starter: boolean };
+  /** a Lottie / SVG export: what could not go as it plays in the video (`vectorCheck`; the command line words them) */
+  vector?: VectorIssue[];
   /** a Claude Design package: what to know before publishing it (the command line words them) */
   notes?: ClaudeDesignNote[];
 }
@@ -531,12 +533,13 @@ export async function exportProject(ctx: Ctx, p: Project, o: ExportOptions): Pro
     if (as !== 'mp4') throw new CommandError(t('cli.postMp4'));
     return exportPostFolder(ctx, p, o);
   }
-  if (p.kind === 'motion') return as === 'html' ? exportPlayer(ctx, p, o) : exportMotion(ctx, p, as as 'mp4' | 'gif' | 'png', o);
+  if (p.kind === 'motion' && (as === 'lottie' || as === 'dotlottie' || as === 'svg')) return exportVector(ctx, p, as, o);
+  if (p.kind === 'motion') return as === 'html' ? exportPlayer(ctx, p, o) : exportMotion(ctx, p, as as 'mp4' | 'gif' | 'webm' | 'png', o);
   const dir = o.out ? resolve(expandHome(o.out)) : resolve(p.dir, 'renders');
   return runPage(ctx, p, await pageJobs(p, as, o), dir, o.onOpening);
 }
 
-async function exportMotion(ctx: Ctx, p: Project, as: 'mp4' | 'gif' | 'png', o: ExportOptions): Promise<ExportResult> {
+async function exportMotion(ctx: Ctx, p: Project, as: 'mp4' | 'gif' | 'webm' | 'png', o: ExportOptions): Promise<ExportResult> {
   const t = translator(ctx.lang);
   const { RenderError, renderMotion } = await import('./render');
   const motion = parseMotion(await readFile(resolve(p.dir, 'motion.json'), 'utf8'));
@@ -616,6 +619,46 @@ async function exportPostFolder(ctx: Ctx, p: Project, o: ExportOptions): Promise
     if (e instanceof CommandError) throw e;
     throw new CommandError(t('errors.renderFailed', { detail: (e as Error).message }), 1);
   }
+}
+
+/**
+ * The piece as Lottie JSON, a dotLottie or one animated SVG, per format: the page measured in
+ * this machine's Chrome, the frames written by core's pure writers (.design/motion-vector-export.md).
+ */
+async function exportVector(ctx: Ctx, p: Project, as: 'lottie' | 'dotlottie' | 'svg', o: ExportOptions): Promise<ExportResult> {
+  const t = translator(ctx.lang);
+  const { RenderError, captureMotionVector } = await import('./render');
+  const motion = parseMotion(await readFile(resolve(p.dir, 'motion.json'), 'utf8'));
+  const all = Object.keys(motion.formats);
+  const formats = o.format?.length ? o.format : all;
+  for (const f of formats) if (!all.includes(f)) throw new CommandError(t('cli.noFormat', { format: f, formats: all.join(', ') }));
+  const dir = o.out ? resolve(expandHome(o.out)) : resolve(p.dir, 'renders');
+  await mkdir(dir, { recursive: true });
+  const files = await texts(p.dir);
+  const sources = Object.fromEntries(motion.order.map((id) => [id, files[sceneFile(id)]]));
+  const done: { format: string; file: string }[] = [];
+  const vector: VectorIssue[] = [];
+  for (const format of formats) {
+    for (const i of vectorCheck(motion, sources, format)) if (!vector.some((v) => JSON.stringify(v) === JSON.stringify(i))) vector.push(i);
+    try {
+      const { capture } = await captureMotionVector({ dir: p.dir, runtime: resolve(SANDBOX_DIST, 'motion.js'), format, scale: o.scale });
+      const model = vectorModel(motion, capture);
+      const opts = { title: motion.title, background: motion.background, loop: motion.loop };
+      const stem = resolve(dir, `${basename(p.dir)}-${format}`);
+      let file: string;
+      if (as === 'svg') await writeFile((file = `${stem}.svg`), motionSvg(model, capture, opts));
+      else {
+        const lottie = motionLottie(model, capture, opts);
+        if (as === 'lottie') await writeFile((file = `${stem}.json`), JSON.stringify(lottie));
+        else await writeFile((file = `${stem}.lottie`), motionDotLottie(lottie));
+      }
+      done.push({ format, file });
+    } catch (e) {
+      if (e instanceof RenderError && e.code === 'no-renderer') throw await noRenderer(t);
+      throw new CommandError(t('errors.renderFailed', { detail: (e as Error).message }), 1);
+    }
+  }
+  return { files: done.map((d) => d.file), failed: [], formats: done, ...(vector.length ? { vector } : {}) };
 }
 
 /** The piece as one HTML player anyone can open: every format, a scrubber, the speeds, its pictures and fonts inside. */
@@ -908,6 +951,87 @@ async function waitFor<T>(get: () => T | undefined, ms: number): Promise<T | und
     if (v !== undefined || Date.now() > until) return v;
     await new Promise((r) => setTimeout(r, 100));
   }
+}
+
+// ---------------------------------------------------------------- motion
+
+/** A time as the attributes write it (`1.2s`, `400ms`), for the command line's tables. */
+export { formatTime as formatTimeOf } from '@dc/core';
+
+/** The most times one `motion sample` takes. */
+export const MAX_SAMPLE_TIMES = 200;
+
+function needMotion(ctx: Ctx, p: Project): void {
+  const t = translator(ctx.lang);
+  if (p.kind !== 'motion') throw new CommandError(t('cli.motionOnly', { name: p.name, kind: t(`cli.kind.${p.kind}`) }), 1);
+}
+
+async function motionFiles(ctx: Ctx, p: Project, format?: string): Promise<Record<string, string>> {
+  const t = translator(ctx.lang);
+  needMotion(ctx, p);
+  const files = await texts(p.dir);
+  const all = Object.keys(parseMotion(files['motion.json']).formats);
+  if (format && !all.includes(format)) throw new CommandError(t('cli.noFormat', { format, formats: all.join(', ') }));
+  return files;
+}
+
+/** `motion outline`: the piece as an agent reads it (`.design/motion-stack.md` §7): scenes, windows, elements with their timing and the indexes edits take. */
+export async function motionOutline(ctx: Ctx, p: Project, o: { format?: string } = {}) {
+  return { name: p.name, ...outlineMotion(await motionFiles(ctx, p, o.format), o.format) };
+}
+
+/** A time typed for `motion sample`: a number is milliseconds, a string takes the attributes' units. */
+function sampleTime(ctx: Ctx, v: unknown): number {
+  const ms = typeof v === 'number' ? v : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : typeof v === 'string' ? parseTime(v.trim()) : null;
+  if (ms == null || !Number.isFinite(ms) || ms < 0) throw new CommandError(translator(ctx.lang)('cli.badAt', { value: String(v) }));
+  return ms;
+}
+
+/** `motion sample`: what is on screen at each time, from the pure sampler (no browser). */
+export async function motionSample(ctx: Ctx, p: Project, o: { at: unknown[] | undefined; format?: string; only?: string[] }) {
+  const t = translator(ctx.lang);
+  const files = await motionFiles(ctx, p, o.format);
+  if (!o.at?.length) throw new CommandError(t('cli.needAt'));
+  if (o.at.length > MAX_SAMPLE_TIMES) throw new CommandError(t('cli.tooManyAt', { max: MAX_SAMPLE_TIMES }));
+  const times = o.at.map((v) => sampleTime(ctx, v));
+  return { name: p.name, frames: sampleMotion(files, times, { format: o.format, only: o.only }) };
+}
+
+/**
+ * `motion edit`: typed timing edits, all or nothing. Inside the editor's server, or through an editor
+ * already running on this projects folder, they go through its write path (live, in the change log,
+ * refused while Claude Code works on the project); with no editor running, this process writes them.
+ */
+export async function motionEdit(ctx: Ctx, p: Project, o: { ops: unknown; dry?: boolean }) {
+  const t = translator(ctx.lang);
+  needMotion(ctx, p);
+  const { applyMotionEdit, motionEditMessage } = await import('./routes/motion');
+  const known = nameOfFolder(p.dir);
+  const local = async (name: string) => {
+    try {
+      return await applyMotionEdit(name, o.ops, { dry: o.dry });
+    } catch (e) {
+      if (e instanceof HttpError) throw new CommandError(t(`errors.${e.key}`, e.params), 1);
+      throw e;
+    }
+  };
+  let r: MotionEditResult;
+  if (ctx.inServer) {
+    if (!known) throw new CommandError(t('cli.notListed', { path: p.dir }), 1);
+    r = await local(known);
+  } else {
+    const running = known ? await findEditor() : null;
+    if (running) {
+      try {
+        r = await call<MotionEditResult>(running, `api/projects/${encodeURIComponent(known!)}/motion/edit`, ctx.lang, { ops: o.ops, dry: !!o.dry });
+      } catch (e) {
+        if (e instanceof EditorError) throw new CommandError(e.message, 1);
+        throw e;
+      }
+    } else r = await local(known ?? (await visitFolder(p.dir)));
+  }
+  if (!r.ok) throw new CommandError(motionEditMessage(t, r.error), 1);
+  return { name: p.name, dry: !!o.dry, files: Object.keys(r.files), changes: r.changes, issues: r.issues };
 }
 
 // ---------------------------------------------------------------- skills

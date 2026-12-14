@@ -14,12 +14,19 @@ Usage: tingly-design [command] [options]
   export <project> --as <format>   export, as the Export menu does: any project as zip (the whole project);
                                    claude-design: the original Claude type's files (canvas, slides, design system, dashboard);
                                    canvas pdf, png; slides pdf, pptx, png, html, md, notes; doc pdf, docx, html, md, wechat, png;
-                                   design system png; dashboard pdf, png; motion mp4, gif, png (its cover), html (a player)
+                                   design system png; dashboard pdf, png; motion mp4, gif, png (its cover), html (a player),
+                                   webm (transparent), lottie, dotlottie, svg (animated)
   import <file.zip or folder>      a project from a .zip made by export --as zip (or a zipped project folder), a Claude
                                    Design package (the .zip, or the folder Claude Code saved) or a Claude Docs .md export
   prompt <project> <request>       hand a request to Claude Code, as the request bar does: it edits the
                                    files, the open editor shows it live; prints what it changed
   history <project>                the change history: who changed which file, newest last
+  motion outline [project]         a motion piece's scenes and elements with their timing, the indexes edits take
+  motion sample [project] --at <t> what is on screen at those times (opacity, move, scale…), no browser needed
+  motion edit [project] --ops <f>  typed timing edits (setEntrance, setExit, setKeys, retime, stagger, setStagger,
+                                   setSplit, setStates, setPath, setEasing, setTransition, setSceneDuration,
+                                   setBeats, setCamera, setOrigin)
+                                   from a JSON list; --dry-run shows them only
   skills [add [folder]]            the format references an agent reads before editing a project;
                                    add copies them into the folder's .claude/skills/ (default: here)
   mcp                              these commands as an MCP server on stdio, for an agent to start
@@ -61,6 +68,10 @@ Options:
   --chrome <path>       export, check: the Chrome or Edge to draw with (default: find one on this machine)
   --chrome-arg=<flag>   export, check: one more Chrome flag, repeatable (e.g. --chrome-arg=--no-sandbox)
   --keep-temp           export, check: keep Chrome's temporary folder, to look at it
+  --at <t,t>            motion sample: the times to look at (1200 is milliseconds; 1.2s, 500ms)
+  --only <a,b>          motion sample: only these elements (ids or outline indexes)
+  --ops <file|-|json>   motion edit: the edits, as a JSON list of ops
+  --dry-run             motion edit: show what would change, write nothing
   --speed, --fps, --quality low|medium|high, --width, --height   export: video settings
   --since <id or time>  history: after an entry id (from --json), a time, or how long ago (30m, 2h, 1d)
   --limit <n>           history: the last n entries (default 20, all with --since)
@@ -129,6 +140,7 @@ Options:
     missingFile: 'lists {{ref}}, which is missing',
     unlisted: 'is not listed in {{ref}}, so the editor does not show it',
     badCover: 'the cover scene {{ref}} is missing',
+    cuts: '{{count}} scene changes carry nothing over, so the piece may read as a slideshow: tell it as one scene with beats (data-beats), a camera (data-camera) and elements that change (data-to), or carry elements across with a magic transition',
     badFile: '{{message}}',
     issue: '{{message}}',
     badDataset: '{{message}}',
@@ -254,6 +266,61 @@ Options:
   postError: 'error',
   postWarning: 'warning',
   postSummary: '{{errors}} errors, {{warnings}} warnings',
+  motionOnly: '{{name}} is a {{kind}}; motion commands work on motion pieces.',
+  motionUsage: 'Usage: tingly-design motion <outline|sample|edit> [project] (sample takes --at, edit takes --ops)',
+  needAt: 'Say when to look: --at 0,1.2s,2.5s (numbers are milliseconds)',
+  badAt: '“{{value}}” is not a time: write 1200 (milliseconds), 1.2s or 500ms',
+  tooManyAt: 'At most {{max}} times at once.',
+  needOps: 'Give the edits: --ops <file.json>, --ops - for standard input, or the JSON itself',
+  badOpsJson: 'The edits are not JSON: {{detail}}',
+  motionOutline: '{{name}} · {{format}} {{width}}×{{height}} · {{fps}} fps · {{duration}}',
+  motionScene: 'scene {{id}} · {{start}} +{{duration}}{{transition}}',
+  motionSampleAt: 'at {{t}}',
+  motionHidden: 'hidden',
+  motionMagic: '  magic move carries {{pairs}} into the next scene',
+  motionBeats: '  beats: {{beats}}',
+  motionEdited: '{{count}} change(s) in {{files}} file(s).',
+  motionDry: '{{count}} change(s) would be made (dry run, nothing written).',
+  motionNoChange: 'Nothing to change: the files already say that.',
+  motionEdit: {
+    op: 'Edit {{n}}: {{message}}',
+    badOps: 'The edits are a non-empty JSON list of ops.',
+    unknownOp: '“{{name}}” is not an op. Ops: {{ops}}',
+    needScene: 'Each op names its scene (“scene”: the scene id).',
+    noScene: 'There is no scene “{{scene}}”. Scenes: {{scenes}}',
+    noTarget: 'Scene {{scene}} has no element “{{target}}” (give its id, or its index from motion outline).',
+    ambiguousTarget: '{{count}} elements in scene {{scene}} have the id “{{target}}”; give the index from motion outline instead.',
+    duplicateTarget: '{{element}} is listed twice.',
+    needTargets: '{{op}} needs “targets”, a list of elements.',
+    badTime: '{{field}} “{{value}}” is not a time: give milliseconds as a number, or a string like 1.2s or 500ms.',
+    negativeTime: '{{field}} would be {{value}}, before the scene starts.',
+    badDuration: 'A duration has to be longer than 0 (got {{value}}).',
+    badPreset: '“{{preset}}” is not a preset. Presets: {{presets}}',
+    badCaret: 'A caret goes with type (an entrance) or erase (an exit), not with {{preset}}.',
+    needPreset: '{{element}} has no entrance yet: give a “preset”.',
+    needPresetOut: '{{element}} has no exit yet: give a “preset”.',
+    badEasing: '“{{easing}}” is not an easing: use linear, ease-out, smooth, snappy, bouncy, gentle, spring(0.3), cubic-bezier(…) or steps(n).',
+    badProp: '“{{prop}}” cannot have keyframes. Properties: {{props}}',
+    badKeys: 'The keyframes do not work: {{detail}}',
+    badValue: 'The element’s {{attr}} cannot be read ({{detail}}); write it whole with a preset.',
+    badFormat: '“{{format}}” is not a format of this piece. Formats: {{formats}}',
+    badScale: 'scale is a number above 0 (got {{value}}).',
+    nothingToRetime: 'retime needs a shift or a scale.',
+    badFrom: '“{{from}}” is not a stagger order: start, end, center or edges.',
+    badOn: '“{{on}}” is not a part: in, out, keys, to, path or all.',
+    nothingToEase: '{{element}} has no {{on}} timing to ease.',
+    badTransition: '“{{kind}}” is not a transition. Transitions: {{kinds}}',
+    badSceneDuration: 'A scene lasts between {{min}} and {{max}} (got {{value}}).',
+    needEach: 'The element has no data-stagger yet: give “each”, the gap between two children.',
+    notLeaf: '{{element}} holds other elements; {{attr}} works on an element that holds only text.',
+    badSplit: '“{{by}}” is not a way to split text: {{kinds}}.',
+    badStates: 'The changes of state do not work: {{detail}}',
+    badPath: 'The path does not work: {{detail}}',
+    badBeats: 'The beats do not work: {{detail}}',
+    badCamera: 'The camera does not work: {{detail}}',
+    badOrigin: 'Origin “{{origin}}” is not one of {{origins}}.',
+    badScreen: 'The screen layer does not work: {{detail}}',
+  },
   post: {
     noPost: 'there is no post.json in this folder',
     badFolder: 'the post folder could not be read',

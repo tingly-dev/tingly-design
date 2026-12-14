@@ -41,20 +41,26 @@ function cliArgv(): string[] | null {
   }
 }
 
-/** The launcher written into the workspace: `node tingly-design.mjs check|export …`, nothing else. */
+/** The launcher written into the workspace: `node tingly-design.mjs check|export|motion outline|motion sample …`, nothing else. */
 const LAUNCHER = (argv: string[]) => `#!/usr/bin/env node
-// Written by the Tingly Design server for one delegated run: only check and export, only the options that read and draw
-// inside the project, and only the command line this server runs. The agent's permission rules allow
-// 'node tingly-design.mjs check:*' and '… export:*' and no other shell.
+// Written by the Tingly Design server for one delegated run: only check, export and motion's two read-only
+// commands (outline, sample), only the options that read and draw inside the project, and only the command
+// line this server runs. The agent's permission rules allow 'node tingly-design.mjs check:*', '… export:*'
+// and, for a motion piece, '… motion:*', and no other shell.
 import { spawn } from 'node:child_process';
 const CLI = ${JSON.stringify(argv)};
 const FLAGS = {
   check: ['--json', '--snapshots', '--board', '--slide', '--tab', '--view', '--format'],
   export: ['--as', '--board', '--slide', '--tab', '--view', '--format', '--scale', '--speed', '--fps', '--quality', '--width', '--height', '--files-only'],
+  outline: ['--json', '--format'],
+  sample: ['--json', '--format', '--at', '--only'],
 };
-const [sub, ...args] = process.argv.slice(2);
-const usage = () => console.error('usage: node tingly-design.mjs <check|export> <project> [options]');
-if (sub !== 'check' && sub !== 'export') {
+const argvIn = process.argv.slice(2);
+// motion's edit is left out on purpose: a run edits the scene files itself, and the edit command refuses while it runs
+const motion = argvIn[0] === 'motion';
+const [sub, ...args] = motion ? argvIn.slice(1) : argvIn;
+const usage = () => console.error('usage: node tingly-design.mjs <check|export> <project> [options], or motion <outline|sample> <project> [options]');
+if (motion ? sub !== 'outline' && sub !== 'sample' : sub !== 'check' && sub !== 'export') {
   usage();
   process.exit(2);
 }
@@ -70,7 +76,7 @@ for (const option of rest) {
     process.exit(2);
   }
 }
-const child = spawn(CLI[0], [...CLI.slice(1), sub, project, ...rest], { stdio: 'inherit', env: process.env });
+const child = spawn(CLI[0], [...CLI.slice(1), ...(motion ? ['motion'] : []), sub, project, ...rest], { stdio: 'inherit', env: process.env });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
 child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 `;

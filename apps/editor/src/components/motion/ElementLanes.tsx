@@ -7,6 +7,8 @@ import {
   halfFrameMs,
   layerTree,
   parseTime,
+  planScene,
+  sceneElements,
   sceneFile,
   withKeyTime,
   within,
@@ -59,6 +61,14 @@ export function useLanes(motion: MotionJson, fmt: string, sceneId: string | null
     const lanes: Lane[] = [];
     let auto = 0;
     const duration = parseTime(Object.fromEntries(section.attrs.map((a) => [a.name, a.value]))['data-duration']) ?? 4000;
+    // automatic starts as the planner places them (a parent's data-stagger included), so a bar stands where it plays
+    const shownEls = sceneElements(doc, fmt, formats);
+    const planned = new Map<number, number>();
+    for (const p of planScene(
+      shownEls.map((x) => x.element),
+      duration,
+    ).plans)
+      if (p.kind === 'in' && !planned.has(shownEls[p.index].el.tid)) planned.set(shownEls[p.index].el.tid, p.delay);
     for (const el of doc.elements) {
       if (el !== section && !within(el, section)) continue;
       const raw = Object.fromEntries(el.attrs.map((a) => [a.name, a.value]));
@@ -72,7 +82,8 @@ export function useLanes(motion: MotionJson, fmt: string, sceneId: string | null
       let autoIn = false;
       if (shown.inSpec) {
         if (shown.inSpec.start == null) {
-          inStart = AUTO_START_MS + AUTO_STAGGER_MS * auto++;
+          inStart = planned.get(el.tid) ?? AUTO_START_MS + AUTO_STAGGER_MS * auto;
+          auto++;
           autoIn = true;
         } else inStart = shown.inSpec.start;
       }
@@ -138,6 +149,8 @@ export function LaneRows(p: {
   sceneStart: number;
   sceneDur: number;
   axisMs: number;
+  /** Where the visible axis starts (authored ms): the scene's start when the timeline is zoomed to it. */
+  viewFrom?: number;
   perMs: number;
   /** The playhead within the scene (authored ms). */
   playAt: number;
@@ -155,7 +168,8 @@ export function LaneRows(p: {
   const sel = useStore((s) => s.selection);
   const [snapAt, setSnapAt] = useState<number | null>(null);
   const tol = halfFrameMs(p.motion.fps);
-  const pct = (ms: number) => `${(ms / axisMs) * 100}%`;
+  const viewFrom = p.viewFrom ?? 0;
+  const pct = (ms: number) => `${((ms - viewFrom) / axisMs) * 100}%`;
   const select = (l: Lane) => {
     useStore.setState({ selection: { kind: 'el', file, tid: l.tid } });
     // picking what cannot be seen goes to the moment it has settled (§3.3)
@@ -178,7 +192,7 @@ export function LaneRows(p: {
     const rect = p.axisRect();
     if (!rect) return;
     const x0 = e.clientX;
-    const at = (x: number) => (x - rect.left) / perMs - sceneStart;
+    const at = (x: number) => (x - rect.left) / perMs + viewFrom - sceneStart;
     const t0 = at(x0);
     let free = e.altKey;
     const dIn: AnimSpec | null = l.timing.inSpec ? { ...l.timing.inSpec } : null;
@@ -239,7 +253,7 @@ export function LaneRows(p: {
     if (!rect) return;
     const track = l.timing.tracks.find((x) => x.prop === prop);
     if (!track) return;
-    const at = (x: number) => (x - rect.left) / perMs - sceneStart;
+    const at = (x: number) => (x - rect.left) / perMs + viewFrom - sceneStart;
     const latest = { current: at(e.clientX) };
     const move = (ev: PointerEvent) => {
       latest.current = at(ev.clientX);
@@ -268,7 +282,7 @@ export function LaneRows(p: {
                 tabIndex={0}
                 aria-label={t('motion.stage.laneRow', { name: l.label, from: laneSecs(g.inStart), to: laneSecs(g.outEnd) })}
                 title={t('motion.stage.laneHint')}
-                style={{ left: pct(sceneStart + g.inStart), width: pct(g.outEnd - g.inStart) }}
+                style={{ left: pct(sceneStart + g.inStart), width: `${((g.outEnd - g.inStart) / axisMs) * 100}%` }}
                 onClick={() => select(l)}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), select(l))}
                 onPointerDown={(e) => dragBar(e, l, 'shift')}

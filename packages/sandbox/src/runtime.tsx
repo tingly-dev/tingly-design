@@ -30,6 +30,7 @@ import {
   type FromRuntime,
   type Inspect,
   type Mode,
+  type MotionPreview,
   type MotionStageInfo,
   type ReviewPin,
   type RuntimePointer,
@@ -47,6 +48,7 @@ import { alignSets, box, distributeSets, handleSpots, marqueeHits, moveSets, out
 import { BLUE, drawBoxes, drawPointers, type OverlayCtx, type PointerNode } from './runtime/overlay';
 import { beginText, commitText, editableTids, textUnder, type TextCtx } from './runtime/text';
 import { exportPng, snapshot, type ExportCtx } from './runtime/export';
+import { pathOf, pathSvg } from './runtime/motionPath';
 
 // an artboard embedded in a slide or scene hands the page a picture of itself when it exports (.design/export.md)
 answerSnaps();
@@ -191,6 +193,7 @@ function render() {
   if (!current.motion) return root.render(tree);
   // a scene's animations hold the page in a state React didn't write: put it back first,
   // and commit at once so no frame shows the scene without its timing
+  stopPreview(false);
   sceneAnim?.clear();
   sceneAnim = null;
   flushSync(() => root.render(tree));
@@ -205,6 +208,7 @@ const MOTION_CSS = '[data-dc-off]{pointer-events:none}[data-dc-rest]{pointer-eve
 let sceneAnim: SceneAnim | null = null;
 let sceneVisible: { el: Element; from: number; to: number }[] = [];
 let sceneEls: Element[] = [];
+let sceneDuration = DEFAULT_SCENE_MS;
 
 /** Attach the scene's animations to what React just committed, then show the playhead's time. */
 function animate() {
@@ -214,6 +218,7 @@ function animate() {
   const els = [section, ...Array.from(section.querySelectorAll('*'))];
   const duration = parseTime(section.getAttribute('data-duration') ?? undefined) ?? DEFAULT_SCENE_MS;
   sceneEls = els;
+  sceneDuration = duration;
   sceneAnim = animateScene(els, 0, duration);
   sceneVisible = sceneAnim.visible;
   showTime();
@@ -230,6 +235,7 @@ function showTime() {
   const rest = new Set<Element>(
     m.landed ? sceneEls : current.mode === 'edit' && current.selection.length ? current.selection.flatMap((t) => instances(t)) : [],
   );
+  if (preview) return;
   sceneAnim.setTime(m.t, rest);
   for (const { el, from, to } of sceneVisible) {
     const off = !m.landed && (m.t < from || m.t > to);
@@ -241,6 +247,113 @@ function showTime() {
   for (const f of Array.from(mount.querySelectorAll('x-embed[data-seek] > iframe')) as HTMLIFrameElement[]) {
     f.contentWindow?.postMessage({ dcMotion: 'seek', t: m.t, n: -1 }, '*');
   }
+  drawPath();
+}
+
+// ------------------------------------------------------------ motion path
+
+/** The selected element's motion path (`runtime/motionPath.ts`), above the selection so its key dots take the pointer. */
+const pathLayer = document.createElement('div');
+pathLayer.setAttribute('aria-hidden', 'true');
+pathLayer.dataset.dcPath = '';
+pathLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647';
+/** What the path drew last: the element and its key times, for a drag on a dot. */
+let pathShown: { tid: number; keys: { t: number }[]; k: number } | null = null;
+
+function drawPath() {
+  const m = current.motion;
+  const tid = current.selection.length === 1 ? current.selection[0] : null;
+  const el = tid != null ? (instances(tid)[0] ?? null) : null;
+  const section = sceneEls[0] as HTMLElement | undefined;
+  const d = m && el && section && current.mode === 'edit' && !preview && !current.editing ? pathOf(sceneEls, el, sceneDuration, m.landed ? 0 : m.t) : null;
+  if (!d || !section || tid == null) {
+    pathShown = null;
+    if (pathLayer.innerHTML) pathLayer.innerHTML = '';
+    return;
+  }
+  const r = section.getBoundingClientRect();
+  const k = section.offsetWidth ? r.width / section.offsetWidth : 1;
+  pathShown = { tid, keys: d.keys, k };
+  pathLayer.innerHTML = pathSvg(d, k, r.left, r.top, review.unit || 1, m?.pathEditable !== false, BLUE);
+}
+
+// a key dot drags before the stage's own gestures see the press (window capture runs first)
+window.addEventListener(
+  'pointerdown',
+  (e) => {
+    const dot = (e.target as Element | null)?.closest?.('[data-dc-pathkey]');
+    if (!dot || !pathShown || e.button !== 0) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const key = pathShown.keys[Number(dot.getAttribute('data-dc-pathkey'))];
+    const { tid, k } = pathShown;
+    if (!key) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const base = { x: Number(dot.getAttribute('x')), y: Number(dot.getAttribute('y')) };
+    const move = (ev: PointerEvent) => {
+      ev.stopImmediatePropagation();
+      dot.setAttribute('x', String(base.x + ev.clientX - x0));
+      dot.setAttribute('y', String(base.y + ev.clientY - y0));
+      dot.removeAttribute('transform');
+    };
+    const up = (ev: PointerEvent) => {
+      ev.stopImmediatePropagation();
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      suppressClick = true;
+      const dx = (ev.clientX - x0) / k;
+      const dy = (ev.clientY - y0) / k;
+      if (Math.abs(dx) + Math.abs(dy) >= 0.5) post({ dc: 'pathKey', tid, t: key.t, dx: Math.round(dx), dy: Math.round(dy) });
+      else drawPath();
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+  },
+  true,
+);
+
+// ------------------------------------------------------------ preset preview
+
+/** A preset being tried on the stage: the attribute it stands in for, put back when it ends. */
+let preview: (MotionPreview & { saved: [Element, string | null][]; frame: number }) | null = null;
+const PREVIEW_HOLD_MS = 450;
+
+function startPreview(p: MotionPreview) {
+  stopPreview(false);
+  const els = instances(p.tid);
+  if (!els.length || !current.motion) return;
+  const saved: [Element, string | null][] = els.map((el) => [el, el.getAttribute(p.name)]);
+  for (const el of els) el.setAttribute(p.name, p.value);
+  preview = { ...p, saved, frame: 0 };
+  animate();
+  if (!sceneAnim) return stopPreview(true);
+  const anim = sceneAnim;
+  // everything else stands landed, so only the tried element moves
+  const moving = new Set<Element>(els.flatMap((el) => [el, ...Array.from(el.querySelectorAll('*'))]));
+  const rest = new Set(sceneEls.filter((el) => !moving.has(el)));
+  for (const el of sceneEls) el.removeAttribute('data-dc-off');
+  const span = Math.max(1, p.to - p.from);
+  const t0 = performance.now();
+  pathLayer.innerHTML = '';
+  const tick = () => {
+    if (!preview || sceneAnim !== anim) return;
+    const local = (performance.now() - t0) % (span + PREVIEW_HOLD_MS);
+    anim.setTime(p.from + Math.min(span, local), rest);
+    preview.frame = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function stopPreview(redraw: boolean) {
+  if (!preview) return;
+  cancelAnimationFrame(preview.frame);
+  for (const [el, v] of preview.saved) {
+    if (v == null) el.removeAttribute(preview.name);
+    else el.setAttribute(preview.name, v);
+  }
+  preview = null;
+  if (redraw) animate();
 }
 
 // a seekable embed that just loaded draws the playhead's time
@@ -255,6 +368,7 @@ const overlay = document.createElement('div');
 overlay.setAttribute('aria-hidden', 'true');
 overlay.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647';
 document.documentElement.appendChild(overlay);
+document.documentElement.appendChild(pathLayer);
 
 let externalHover: number | null = null;
 /** Review mode: clicks leave remarks, so nothing is selected, dragged or retyped, and the remarks hang as numbered pins. */
@@ -1458,12 +1572,16 @@ function onMessage(m: ToRuntime) {
   } else if (m.dc === 'seek') {
     if (current.motion) current.motion = { ...current.motion, t: m.t, landed: m.landed };
     showTime();
+  } else if (m.dc === 'motionPreview') {
+    if (m.preview) startPreview(m.preview);
+    else stopPreview(true);
   } else if (m.dc === 'hover') {
     externalHover = m.tid;
   } else if (m.dc === 'review') {
     review.on = m.on;
     review.pins = m.pins;
     review.unit = m.unit;
+    drawPath();
     document.documentElement.style.cursor = m.on ? 'crosshair' : '';
   } else if (m.dc === 'pointers') {
     pointers.list = m.pointers;
