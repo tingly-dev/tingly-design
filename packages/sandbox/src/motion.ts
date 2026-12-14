@@ -249,6 +249,7 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     async seek(ms, o) {
       const t = Math.max(0, Math.min(ms * speed, timeline.duration));
       setTime(t);
+      redraw();
       await Promise.all([...liveAt(t).map((e) => seekEmbed(e.frame, t - e.sceneStart)), ...anims.map((a) => a.settled())]);
       // the frame after next is the first one painted with the new time on every layer
       if (o?.painted !== false) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
@@ -296,6 +297,23 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
       const h = hosts.find((h) => h.win.start === e.sceneStart);
       return h && t >= h.win.start && t <= h.win.start + h.win.duration;
     });
+  }
+
+  /**
+   * Draw the scenes on screen afresh, so a sought frame is the same whatever was shown before it.
+   * Under a scale (the camera, a scaled section or element) Chrome re-rasters only the part of a
+   * layer that changed and keeps the rest from the frame before, and a blurred shadow clipped to
+   * that part comes out a little different from the same frame drawn whole (`check --snapshots`'
+   * seek check, test/seekRaster.test.ts). Taking each section out of the layout for a moment gives
+   * it new layers, rastered whole. Script animations, embeds and their frames are kept. Only on
+   * seek (renders, exports, the check): live playback changes every frame anyway.
+   */
+  function redraw() {
+    const shown = hosts.filter((h) => h.host.style.visibility === 'visible');
+    const display = shown.map((h) => h.section.style.display);
+    for (const h of shown) h.section.style.display = 'none';
+    void root.offsetWidth;
+    shown.forEach((h, i) => (h.section.style.display = display[i]));
   }
 
   function setTime(t: number) {
