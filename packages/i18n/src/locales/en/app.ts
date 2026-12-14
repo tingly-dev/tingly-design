@@ -1,4 +1,5 @@
 export default {
+  duplicateProjectTitle: '{{title}} (copy)',
   /** who made a change, in the journal (core's Actor) */
   actor: {
     human: 'By hand',
