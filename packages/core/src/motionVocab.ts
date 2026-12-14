@@ -11,6 +11,79 @@
 import { easeAt, easingOf } from './motionEase';
 import { parseTime } from './motionTime';
 
+// ------------------------------------------------------------------ relative times (§11.3)
+
+/**
+ * A start written relative to something else instead of in ms: a beat of the
+ * scene (`@turn`, `@turn+200ms`) or another element (`@#title` with its
+ * entrance, `@#title.end` when it has landed, `@#title.out` when it starts to
+ * leave). `resolveRefs` (motion.ts) turns them into ms before planning.
+ */
+export interface TimeRef {
+  beat?: string;
+  id?: string;
+  /** For an element: its entrance start, its landing, or its exit start. */
+  edge: 'start' | 'end' | 'out';
+  /** Ms added (negative: before). */
+  offset: number;
+}
+
+const BEAT_NAME = /^[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
+const REF_ID = /^#([A-Za-z][\w-]*?)(?:\.(end|out))?$/;
+
+/** `turn`, `turn+200ms`, `#title.end-0.1s` (no `@`), or null when it is not a reference. An offset needs its unit. */
+export function parseRef(s: string): TimeRef | null {
+  const m = /^(.+?)(?:([+-])(\d+(?:\.\d+)?|\.\d+)(ms|s))?$/.exec(s.trim());
+  if (!m) return null;
+  const offset = m[2] ? (m[2] === '-' ? -1 : 1) * Math.round(Number(m[3]) * (m[4] === 's' ? 1000 : 1)) : 0;
+  const id = REF_ID.exec(m[1]);
+  if (id) return { id: id[1], edge: (id[2] as 'end' | 'out' | undefined) ?? 'start', offset };
+  if (BEAT_NAME.test(m[1])) return { beat: m[1], edge: 'start', offset };
+  return null;
+}
+
+/** A reference back to text, without the `@`. */
+export function formatRef(r: TimeRef): string {
+  const head = r.beat ?? `#${r.id}${r.edge === 'start' ? '' : `.${r.edge}`}`;
+  return r.offset ? `${head}${r.offset > 0 ? '+' : '-'}${fmtMs(Math.abs(r.offset))}` : head;
+}
+
+/** What follows an `@`: ms, or a reference kept as written (canonical form). */
+export function parseAt(tok: string): { t: number } | { ref: string } | null {
+  const t = parseTime(tok);
+  if (t != null) return t < 0 ? null : { t };
+  const r = parseRef(tok);
+  return r ? { ref: formatRef(r) } : null;
+}
+
+export interface Beat {
+  name: string;
+  /** Ms from the scene's start. */
+  at: number;
+}
+
+/** `data-beats="hook 0, turn 2.4s, payoff 6s"` on a section: the named moments of the scene. `end` is predefined. */
+export function parseBeats(v: string | undefined): Beat[] | { error: string } {
+  const out: Beat[] = [];
+  if (!v?.trim()) return out;
+  for (const part of v.split(',')) {
+    const toks = part.trim().split(/\s+/).filter(Boolean);
+    if (!toks.length) continue;
+    const [name, time, ...rest] = toks;
+    if (!BEAT_NAME.test(name)) return { error: `bad beat name "${name}" (lower case letters, digits and -)` };
+    if (name === 'end') return { error: '"end" is the scene\'s end already' };
+    const t = parseTime((time ?? '').replace(/^@/, ''));
+    if (t == null || t < 0 || rest.length) return { error: `beat "${name}" needs one time, as "${name} 2s"` };
+    if (out.some((b) => b.name === name)) return { error: `beat "${name}" is named twice` };
+    out.push({ name, at: t });
+  }
+  return out;
+}
+
+export function formatBeats(beats: Beat[]): string {
+  return beats.map((b) => `${b.name} ${fmtMs(b.at)}`).join(', ');
+}
+
 // ------------------------------------------------------------------ order
 
 export const STAGGER_FROM = ['start', 'center', 'end', 'edges'] as const;
@@ -53,6 +126,8 @@ export interface StaggerSpec {
   start: number | null;
   /** Spreads the starts along a curve; null = evenly. */
   easing: string | null;
+  /** The start as a reference (`@turn`), kept as written; `start` is then null until resolved. */
+  startRef?: string;
 }
 
 /** `data-stagger="80ms [from-center] [@1s] [ease-in]"` on a parent. */
@@ -61,9 +136,10 @@ export function parseStagger(v: string | undefined): StaggerSpec | { error: stri
   const spec: StaggerSpec = { each: DEFAULT_STAGGER_MS, from: 'start', start: null, easing: null };
   for (const tok of v.trim().split(/\s+/)) {
     if (tok.startsWith('@')) {
-      const t = parseTime(tok.slice(1));
-      if (t == null || t < 0) return { error: `bad start "${tok}"` };
-      spec.start = t;
+      const at = parseAt(tok.slice(1));
+      if (!at) return { error: `bad start "${tok}"` };
+      if ('ref' in at) spec.startRef = at.ref;
+      else spec.start = at.t;
       continue;
     }
     const t = parseTime(tok);
@@ -88,7 +164,8 @@ export function parseStagger(v: string | undefined): StaggerSpec | { error: stri
 export function formatStagger(s: StaggerSpec, token: (css: string) => string = (c) => c): string {
   const out = [fmtMs(s.each)];
   if (s.from !== 'start') out.push(`from-${s.from}`);
-  if (s.start != null) out.push(`@${fmtMs(s.start)}`);
+  if (s.startRef) out.push(`@${s.startRef}`);
+  else if (s.start != null) out.push(`@${fmtMs(s.start)}`);
   if (s.easing) out.push(token(s.easing));
   return out.join(' ');
 }
@@ -214,8 +291,10 @@ export type ToProp = (typeof TO_PROPS)[number];
 export const COLOR_PROPS = ['color', 'background'] as const;
 
 export interface ToStep {
-  /** Ms from the scene's start. */
+  /** Ms from the scene's start (0 while `atRef` is unresolved). */
   at: number;
+  /** The time as a reference (`@turn`), kept as written. */
+  atRef?: string;
   /** 0 = a cut; otherwise styles move over it and text crossfades (swapped half way). */
   duration: number;
   easing: string;
@@ -226,7 +305,7 @@ export interface ToStep {
 export const DEFAULT_TO_EASING = 'ease-in-out';
 
 /** Split on `sep` outside single or double quotes. */
-function splitOutside(s: string, sep: string): string[] {
+export function splitOutside(s: string, sep: string): string[] {
   const out: string[] = [];
   let q = '';
   let cur = '';
@@ -264,9 +343,10 @@ export function parseTo(v: string | undefined): ToStep[] | { error: string } {
     const first = decls[0].trim();
     const head = /^(@\S+)((?:\s+[^\s:;'"]+(?=\s|$))*)\s*(.*)$/.exec(first);
     if (!head) return { error: `a step starts with its time, "@2s", not "${first}"` };
-    const at = parseTime(head[1].slice(1));
-    if (at == null || at < 0) return { error: `bad time "${head[1]}"` };
-    const step: ToStep = { at, duration: 0, easing: DEFAULT_TO_EASING, set: {} };
+    const when = parseAt(head[1].slice(1));
+    if (!when) return { error: `bad time "${head[1]}"` };
+    const at = 't' in when ? when.t : 0;
+    const step: ToStep = { at, duration: 0, easing: DEFAULT_TO_EASING, set: {}, ...('ref' in when ? { atRef: when.ref } : {}) };
     for (const tok of head[2].trim().split(/\s+/).filter(Boolean)) {
       const t = parseTime(tok);
       if (t != null && t >= 0) step.duration = t;
@@ -294,7 +374,8 @@ export function parseTo(v: string | undefined): ToStep[] | { error: string } {
         step.set[prop] = Number(n[1]);
       }
     }
-    if (out.length && at < out[out.length - 1].at) return { error: `step at ${head[1]} goes back in time` };
+    // a step at a reference is checked once it is resolved (planScene)
+    if (out.length && !step.atRef && !out[out.length - 1].atRef && at < out[out.length - 1].at) return { error: `step at ${head[1]} goes back in time` };
     out.push(step);
   }
   return out;
@@ -309,9 +390,11 @@ export interface PathStop {
   /** The `id` of the element to move to. */
   target: string;
   duration: number;
-  /** When the move starts, from the scene; null = as the previous move ends. */
+  /** When the move starts, from the scene; null = as the previous move ends (or when `startRef` says). */
   start: number | null;
   easing: string;
+  /** The start as a reference (`@turn`), kept as written. */
+  startRef?: string;
 }
 
 export interface PathSpec {
@@ -333,9 +416,10 @@ export function parsePath(v: string | undefined): PathSpec | { error: string } |
     const stop: PathStop = { target: target.slice(1), duration: DEFAULT_PATH_MS, start: null, easing: DEFAULT_PATH_EASING };
     for (const tok of toks) {
       if (tok.startsWith('@')) {
-        const t = parseTime(tok.slice(1));
-        if (t == null || t < 0) return { error: `bad start "${tok}"` };
-        stop.start = t;
+        const at = parseAt(tok.slice(1));
+        if (!at) return { error: `bad start "${tok}"` };
+        if ('ref' in at) stop.startRef = at.ref;
+        else stop.start = at.t;
         continue;
       }
       const t = parseTime(tok);
@@ -373,7 +457,7 @@ function quoteText(t: string): string {
 export function formatTo(steps: ToStep[], token: (css: string) => string = (c) => c): string {
   return steps
     .map((s) => {
-      let head = `@${fmtMs(s.at)}`;
+      let head = `@${s.atRef ?? fmtMs(s.at)}`;
       if (s.duration > 0) head += ` ${fmtMs(s.duration)}`;
       if (s.easing !== DEFAULT_TO_EASING && s.easing !== easingOf(DEFAULT_TO_EASING)) head += ` ${token(s.easing)}`;
       const decls: string[] = [];
@@ -392,8 +476,106 @@ export function formatPath(p: PathSpec, token: (css: string) => string = (c) => 
       if (i === 0 && p.anchor === 'tip') out.push('tip');
       out.push(`#${s.target}`);
       if (s.duration !== DEFAULT_PATH_MS) out.push(fmtMs(s.duration));
-      if (s.start != null) out.push(`@${fmtMs(s.start)}`);
+      if (s.startRef) out.push(`@${s.startRef}`);
+      else if (s.start != null) out.push(`@${fmtMs(s.start)}`);
       if (s.easing !== DEFAULT_PATH_EASING && s.easing !== easingOf(DEFAULT_PATH_EASING)) out.push(token(s.easing));
+      return out.join(' ');
+    })
+    .join(', ');
+}
+
+// ------------------------------------------------------------------ camera (§11.3)
+
+export const DEFAULT_CAMERA_MS = 1000;
+export const DEFAULT_CAMERA_EASING = 'ease-in-out';
+/** How much of the frame a `fit` shot gives the element's box. */
+export const CAMERA_FIT = 0.8;
+
+export interface CameraShot {
+  /** The `id` the shot frames (its centre), or null for the whole frame (`all`). */
+  target: string | null;
+  /** A zoom factor, or `fit`: the box fills `CAMERA_FIT` of the frame. */
+  zoom: number | 'fit';
+  /** When the move starts; null = as the shot before ends (the first: at 0). */
+  start: number | null;
+  startRef?: string;
+  /** Null = the default: 0 for the first shot (it holds from the start), `DEFAULT_CAMERA_MS` after. */
+  duration: number | null;
+  /** Null = `DEFAULT_CAMERA_EASING`. */
+  easing: string | null;
+}
+
+/** Split on `,` outside parentheses (`cubic-bezier(.2,.8,.2,1)` stays whole). */
+function splitTop(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of s) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    if (ch === ',' && !depth) {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** `data-camera="all, #chart fit 1200ms @turn gentle, all 0.9 @end-1.5s"` on a section: shots in order. */
+export function parseCamera(v: string | undefined): CameraShot[] | { error: string } | null {
+  if (v == null || !v.trim()) return null;
+  const shots: CameraShot[] = [];
+  for (const part of splitTop(v)) {
+    const toks = part.trim().split(/\s+/).filter(Boolean);
+    const target = toks.shift();
+    if (!target || (target !== 'all' && !/^#[A-Za-z][\w-]*$/.test(target))) return { error: `a shot frames "#id" or "all", not "${target ?? ''}"` };
+    const shot: CameraShot = { target: target === 'all' ? null : target.slice(1), zoom: 1, start: null, duration: null, easing: null };
+    for (const tok of toks) {
+      if (tok === 'fit') {
+        if (shot.target == null) return { error: '"fit" frames an element, not "all"' };
+        shot.zoom = 'fit';
+        continue;
+      }
+      if (/^\d*\.?\d+x?$/.test(tok)) {
+        const z = parseFloat(tok);
+        if (!(z > 0) || z > 20) return { error: `bad zoom "${tok}"` };
+        shot.zoom = z;
+        continue;
+      }
+      if (tok.startsWith('@')) {
+        const at = parseAt(tok.slice(1));
+        if (!at) return { error: `bad start "${tok}"` };
+        if ('ref' in at) shot.startRef = at.ref;
+        else shot.start = at.t;
+        continue;
+      }
+      const t = parseTime(tok);
+      if (t != null) {
+        if (t < 0) return { error: `bad duration "${tok}"` };
+        shot.duration = t;
+        continue;
+      }
+      const e = easingOf(tok);
+      if (e) shot.easing = e;
+      else return { error: `unknown word "${tok}"` };
+    }
+    shots.push(shot);
+  }
+  return shots;
+}
+
+/** `data-camera` back to its attribute (`all, #chart fit 1.2s @turn gentle`). */
+export function formatCamera(shots: CameraShot[], token: (css: string) => string = (c) => c): string {
+  return shots
+    .map((s) => {
+      const out: string[] = [s.target == null ? 'all' : `#${s.target}`];
+      if (s.zoom === 'fit') out.push('fit');
+      else if (s.zoom !== 1) out.push(String(+s.zoom.toFixed(3)));
+      if (s.duration != null) out.push(fmtMs(s.duration));
+      if (s.startRef) out.push(`@${s.startRef}`);
+      else if (s.start != null) out.push(`@${fmtMs(s.start)}`);
+      if (s.easing) out.push(token(s.easing));
       return out.join(' ');
     })
     .join(', ');

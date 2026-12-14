@@ -180,7 +180,69 @@ All branches are local (no push, no PR, no merge into main until the owner says 
 
 A later layer that adds vocabulary adds it to the agreement scene (§5), to `motionEdit.ts` / the outline when an agent should write or read it, and to the vector capture when layout has something to say about it.
 
-## 11. Open
+## 11. Continuity: one shot instead of a slideshow (layer 08)
+
+Status: **已实施** on `motion/08-continuous` (beats, relative times, the camera, the continuity warnings, the agent surface and the editor's beat markers); §11.6 lists what is left.
+
+### 11.1 The problem
+
+A piece made with layers 01–06 by an agent reads like a deck: a scene per idea, everything enters, holds, leaves, a fade or push, the next scene starts from nothing. Each scene is good motion; the piece is a slideshow. The vocabulary already holds most of what continuity needs (`data-to` keeps one element alive through changes of state, magic move carries elements across a boundary), but nothing makes one shot the *natural* way to write: the only structure a piece has is the scene, every time is an absolute number (so one late element means retyping every start after it), and there is no camera that can travel over a layout larger than the frame.
+
+### 11.2 What the references do
+
+| Source | How it keeps continuity | Taken |
+|---|---|---|
+| **After Effects** | One comp with layer markers; a camera layer (or a null parented to everything) that pans, pushes and frames a point of interest; layers persist and are keyed through states | A **camera** that frames an element (point of interest) or the whole frame, keyed in time; **markers** as named beats |
+| **GSAP timelines** | Labels (`"reveal"`) and the position parameter: `"reveal+=0.2"`, `"<"` (with the previous), `">"` (after it), `"-=0.1"` (overlap) | **Relative times**: `@reveal+200ms`, `@#title` (with it), `@#title.end-100ms` (overlapping its landing), `@#title.out` (as it starts to leave) |
+| **Claude Design motion** | One `<Stage>` with `useTime()`, named chapters inside one clock rather than separate slides | Beats are chapters inside a scene; the scene stays the unit only where a real cut is wanted |
+| **Rive** | One artboard, a state machine moving the same objects between states | Persistent elements: `data-to` (already there) is the state change; the skill now leads with it |
+| **Framer Motion `layout` / `layoutId`** | The same element animates to its new layout; a shared id morphs one element into another place | Within a scene, `data-to` (position, size, radius, colour, text) and `data-path` onto another element's place; across a boundary, magic move. A dedicated in-scene `layoutId` morph is left open (§11.6) |
+| **Apple keynote product films** | One continuous camera move over a product, type arriving in rhythm with it, nothing cut until the chapter ends | The demo's shape: one sentence, one surface, a camera that travels, two or three beats |
+
+What none of them do, and we do not either: a timeline per object with its own clock (Rive's nested artboards, AE precomps). One clock per scene stays.
+
+### 11.3 Vocabulary
+
+| Attribute / token | Where | Meaning |
+|---|---|---|
+| `data-beats="hook 0, turn 2.4s, payoff 6s"` | the `<section>` | Named moments of the scene, its story structure. `end` is predefined (the scene's end). The timeline draws them on the ruler; dragging one moves everything anchored to it |
+| `@<beat>[±time]` | wherever a start is written (`data-in`, `data-out`, a `data-to` step, a `data-path` stop, `data-stagger`, a key in `data-keys`, a camera shot) | At that beat, plus or minus an offset (the offset needs its unit: `@turn-200ms`, `@payoff+1s`) |
+| `@#id[.end\|.out][±time]` | the same places | Relative to another element: `#id` when its entrance starts (with it), `#id.end` when it has landed (after it), `#id.out` when its exit starts (a hand-over). An element with no entrance counts as there from 0; with no exit, as leaving at the scene's end |
+| `data-camera="all, #chart fit 1200ms @turn gentle, all 0.9 @end-1.5s"` | the `<section>` | Shots, in order: each frames an element (`#id`, its centre; `fit` zooms until its box fills 80 % of the frame, a number is a zoom factor) or the whole frame (`all`), moving from the shot before over its duration (the first shot holds from 0 unless it says otherwise). Measured after layout, so each format reframes itself |
+
+Decisions and why:
+
+- **Relative times are resolved before planning, as text.** `resolveRefs` (core `motion.ts`) reads every timing attribute of the scene, computes each referenced moment (beats; entrance starts with the automatic slots and staggers as `planScene` places them; landings with pieces counted; exits), and hands `planScene` the attributes with every reference replaced by milliseconds. Nothing downstream changes: the runtime, the sampler, the checker, the vector exports and the editor's lanes all see numbers, so they cannot disagree. Entrances that wait for other entrances are solved by fixed-point iteration (a stagger group whose parent waits for something moves with it); a reference that waits for itself is an error and the start falls back to automatic.
+- **The parsers keep the reference.** `parseAnim` (`at`), `parseTo` (`atRef`), `parsePath` (`startRef`), `parseStagger` (`startRef`), `parseKeys` (`ref`) and `parseCamera` read a reference without resolving it, and every formatter writes it back, so what an agent reads (`motion outline`) and passes back (`motion edit`) keeps the anchor. An edit that moves an anchored time keeps the anchor and changes its offset.
+- **Offsets carry a unit.** `@scene-2` is a beat named `scene-2`; `@scene-2s` is two seconds before the beat `scene`.
+- **The camera is the section's transform, aimed by layout.** A shot becomes additive `translate` / `scale` steps on the section (as `data-to` steps stack), around the frame's centre: to centre point `C` at zoom `Z`, the section moves by `Z·(F − C)` and scales by `Z`. Targets are measured like path stops (`layoutBox`, transforms ignored) by whoever plays it: the runtime from the page, the sampler through `SampleOptions.camera`, the vector capture records them. `data-keys` on the section (the older camera) still adds on top.
+- **A world larger than the frame.** A section with `data-camera` does not clip (`overflow: visible`, the scene's host clips at the frame) and the host is painted with the section's background colour, so what the camera reveals beyond the section's box is the same surface. A gradient or picture background ends at the box: give it to a large child instead.
+- **Why not a separate camera element or a world wrapper.** A wrapper would change the element list every tid, selection and plan index relies on, and the section's own flex layout would need copying onto it. The section already is the camera (`data-keys`), so the aim is added to it.
+
+### 11.4 Taste for continuity
+
+Two warnings join `TASTE` (worded as "may", never errors):
+
+- **Hard cuts** (piece level, `motion` check and `outline`): more than `TASTE.maxCuts` (2) scene changes that carry nothing (any transition but `magic`). The message points at beats, the camera and `data-to`.
+- **A slide change inside a scene** (`planScene`): at least `TASTE.relayCount` (3) exits ending within one `TASTE.relayMs` (400 ms) window and as many entrances starting within the 800 ms after it: everything leaves and something new arrives, the deck pattern without a scene boundary. Let one element carry across with `data-to`, or move the camera.
+
+The motion skill and `MOTION_SYSTEM` now open with continuity: storyboard one sentence first, one scene by default, beats for structure, relative times instead of absolute ones, `data-to` for an element that changes, the camera for a change of place, scene cuts only for a real change of place or time.
+
+### 11.5 Surfaces
+
+- **Agent**: `motion outline` lists each scene's `beats` and the section's `camera` (as written) and reports the piece's hard cuts; `motion edit` gains `setBeats` (`{beats: [{name, at}] | null}` or `{value}`) and `setCamera` (`{shots: [{target, zoom?, duration?, start?, easing?}] | null}` or `{value}`); every start field accepts a reference string (`"@turn+200ms"`, `"#title.end"`); `retime` keeps references and shifts their offsets (and, for a whole scene, moves the beats).
+- **Editor**: the timeline ruler draws the scene's beats as named markers; dragging one rewrites `data-beats` (one undo step), so everything anchored to it moves. Camera shots draw as markers on the section's lane. The scene panel shows `data-beats` and `data-camera` as editable values.
+- **Exports**: MP4 / GIF / HTML play the runtime. The vector capture records the camera's target boxes, so Lottie and SVG bake the camera; what lies beyond the section's box shows the piece's background there (a `camera` warning of the Lottie-safe check).
+- **Agreement**: the Chrome scene uses beats, every kind of reference and a camera with an element shot, a `fit` shot and `all`; the section's computed `translate` / `scale` must match the sampler.
+
+### 11.6 Open
+
+- An in-scene shared-element morph (`layoutId`): element A becoming element B's box and look within one scene, without writing B's numbers into A's `data-to`.
+- A text morph that keeps the shared letters (today a text change crossfades through nothing).
+- Camera roll (rotation) and depth (parallax by layer): the shot grammar has room for both.
+- Dragging a camera shot on the stage, as path keys drag.
+
+## 12. Open
 
 - 02a leaves for later: lines measured once per plan (a font that loads afterwards can regroup them only on the next plan), `data-split` on an element with inline children, paths following a moving target, and the editor's view of pieces, states and paths (layer 04).
 
