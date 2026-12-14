@@ -9,7 +9,7 @@ import type { UiState } from './ui';
 import type { SlidesState } from '../components/slides/state';
 import type { MotionState } from '../components/motion/state';
 import type { AgentState } from './agent';
-import type { PaneId, PanelTab } from '../panes';
+import { needsCompactInspector, type PaneId, type PanelTab } from '../panes';
 import { deckOf, slideIds, type ProjectState, type FileEntry } from './files';
 
 type OpeningState = CanvasState & ProjectState & AgentState & ReviewState & SelectionState & UiState & SlidesState & MotionState;
@@ -64,8 +64,9 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   const kind = projectKind(Object.keys(files));
   // read the saved tab before initialPane settles the pane (an old `files` pane becomes its tab once)
   const panelTab = kind ? ctx.initialPanelTab(kind) : 'props';
-  const pane = kind ? ctx.initialPane(kind) : null;
-  ctx.set((s) => ({ files: entries, journal, loaded: true, kind, pane, panelTab, chatOpen: kind && builtinEnabled('agent') ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
+  const compactInspector = !!host && !!kind && needsCompactInspector(kind, host.root.clientWidth);
+  const pane = kind && !compactInspector ? ctx.initialPane(kind) : null;
+  ctx.set((s) => ({ files: entries, journal, loaded: true, kind, pane, compactInspector, panelTab, chatOpen: kind && builtinEnabled('agent') ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
   if (kind === 'slides') {
     const ids = slideIds(ctx.get());
     const want = editorQuery().get('s');

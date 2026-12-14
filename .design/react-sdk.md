@@ -65,6 +65,10 @@ A context alone cannot isolate module-level commands and the existing Zustand st
 
 Probe health before opening files. `backendSupports` preserves legacy servers when the whole object is absent. Otherwise only explicitly advertised operations are available. `write` off means local preview edits, not persistence. Events, journal and agent context are optional. Raw resource support is not directory listing or upload permission. The minimum target is a text Canvas, not all features of all kinds. Host features can hide the bar and disable agent access; they never grant backend permission. The server must authorize every request.
 
+## Inspector in a narrow slot
+
+Canvas, slides and motion measure the SDK root, not the window: a host sidebar can leave a phone-sized slot on a desktop. Before the first fit and on root resize, reserve the kind’s `MIN_WORK`, its left list and saved inspector width. Below that sum the inspector starts closed; the same toggle opens it over the work, without resizing the work or writing desktop preferences. Only a threshold crossing resets this temporary choice. Widening restores the saved pane; Review stays active. The canvas follows the initial fit until the view is changed. No host DOM integration or standalone layout change is required.
+
 ## Verification
 
 Run `python3 -I apps/editor/test/host_styles.py <external-consumer>` with the scoped npm tarball and React 19 peers installed in that directory. It checks the packaged SPA, then the host before and after import, during editing, with menus, dialogs and a direct portal, and across unmount/remount. This checks Chromium, not every embedded WebView.
