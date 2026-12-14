@@ -1,3 +1,4 @@
+import { editorRoot } from './sdk/runtime';
 /**
  * How tall each resizable band is, as the person left it (a drag on its bottom edge): the
  * counterpart of `sideWidth.ts` for the rows under a canvas of content. The height is a CSS
@@ -29,7 +30,7 @@ export function bandHeight(id: BandId): number {
 }
 
 function paint(id: BandId, px: number | null) {
-  const root = document.documentElement;
+  const root = editorRoot();
   // `data-h-<id>` marks a height the person set, for a band whose CSS is otherwise content-sized
   if (px === null) {
     root.style.removeProperty(`--h-${id}`);

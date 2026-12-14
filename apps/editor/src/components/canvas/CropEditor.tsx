@@ -1,3 +1,4 @@
+import { portalContainer } from '../../sdk/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -397,7 +398,7 @@ export function CropEditor({ id, note, natural, src }: { id: string; note: NoteE
           {t('common.apply')}
         </button>
         </div>,
-        document.body,
+        portalContainer(),
       )}
     </>
   );

@@ -10,6 +10,7 @@ export interface EditorHost {
   onOpenGit?: Open;
   onOpenChat?: Open;
   root: HTMLElement;
+  portals?: HTMLElement;
   project: string;
   navigate?: (project: string | null) => void;
   topBar: boolean;
@@ -56,8 +57,13 @@ export function showExports(surface: 'shared' | 'local' = 'shared'): boolean {
   return host?.export ?? (surface === 'local' || supports('export'));
 }
 
+/** Body-level coordinates without styling, locking or hiding the host's other children. */
+export const portalContainer = () => host?.portals ?? document.body;
+export const editorBody = () => host?.root ?? document.body;
+export const editorRoot = () => host?.root ?? document.documentElement;
+
 export function outsideEditor(e: Event): boolean {
-  return !!host && (!(e.target instanceof Node) || !host.root.contains(e.target));
+  return !!host && (!(e.target instanceof Node) || (!host.root.contains(e.target) && !host.portals?.contains(e.target)));
 }
 
 export const editorQuery = () => new URLSearchParams(host ? { p: host.project } : location.search);

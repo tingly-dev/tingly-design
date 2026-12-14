@@ -1,3 +1,4 @@
+import { portalContainer } from '../../../sdk/runtime';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { LOCK_ATTR, attr, elementSource, isRepeated, pathTo, roleOf, rootElement, type CanvasJson, type DcDoc, type HumanOp, type Where } from '@dc/core';
@@ -93,7 +94,7 @@ export function useTreeDrag(ctx: DragCtx, tree: TreeSelection, sel: Selection): 
     if (!tagEl.current) {
       const el = document.createElement('div');
       el.className = 'drag-tag';
-      document.body.appendChild(el);
+      portalContainer().appendChild(el);
       tagEl.current = el;
     }
     tagEl.current.textContent = tr('canvas.move.drag', { count });

@@ -3,6 +3,40 @@ import { defineConfig } from 'vite';
 // Separate from the SPA: the host owns React, routing and stylesheet loading.
 export default defineConfig({
   base: './',
+  // Prefix at build time rather than requiring @scope support from the host WebView.
+  css: { postcss: { plugins: [{
+    postcssPlugin: 'design-sdk-scope',
+    Once(root) {
+      const scope = ':where([data-design-editor], [data-design-portals])';
+      // @font-face and @keyframes register names globally even with scoped selectors.
+      root.walkDecls(/^font(-family)?$/, decl => {
+        decl.value = decl.value.replace(/Inter Variable|KaTeX_\w+/g, name => `TD-${name}`);
+      });
+      const animations = new Set<string>();
+      root.walkAtRules('keyframes', rule => {
+        animations.add(rule.params);
+        rule.params = `td-sdk-${rule.params}`;
+      });
+      root.walkDecls(/^animation(-name)?$/, decl => {
+        decl.value = decl.value.replace(/[\w-]+/g, name => animations.has(name) ? `td-sdk-${name}` : name);
+      });
+      root.walkRules(rule => {
+        if (rule.parent?.type === 'atrule' && rule.parent.name.endsWith('keyframes')) return;
+        // Portals need the tokens and typography, not the full-page background or dimensions.
+        if (rule.selector === 'body') {
+          const typography = rule.cloneBefore({ selector: scope });
+          typography.walkDecls(d => { if (['overflow', 'background'].includes(d.prop)) d.remove(); });
+          rule.selector = '[data-design-editor]';
+          return;
+        }
+        rule.selectors = [...new Set(rule.selectors.map(selector => {
+          if (['html', '#root', 'body'].includes(selector)) return '[data-design-editor]';
+          if (/^(:root|body)\b/.test(selector)) return selector.replace(/^(:root|body)\b/, scope);
+          return `${scope} ${selector}`;
+        }))];
+      });
+    },
+  }] } },
   define: { 'process.env.NODE_ENV': '"production"' },
   build: {
     outDir: '../../dist/tingly-design/sdk',
@@ -14,6 +48,7 @@ export default defineConfig({
       plugins: [{
         name: 'sdk-browser-entry',
         transform(code, id) {
+          if (id.endsWith('/packages/ui/src/theme/fonts.ts')) return code.replaceAll('Inter Variable', 'TD-Inter Variable');
           // CommonJS dependencies otherwise emit a browser-time require of external peers.
           if (id.includes('/node_modules/') && /\.[cm]?js$/.test(id)) {
             const imports = new Map<string, string>();
