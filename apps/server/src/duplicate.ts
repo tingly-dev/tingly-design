@@ -3,24 +3,34 @@ import { lstat, mkdir, mkdtemp, open, readdir, realpath, rename, rm, writeFile }
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import {
-  archiveKeeps, INDEX_FILE, INDEX_PRIORITY, isBoardFile, isDashFile, isDocFile, isDsTextFile,
+  archiveKeeps, INDEX_FILE, kindOfFiles, isBoardFile, isDashBundlePath, isDashFile, isDocFile, isDsTextFile,
   isLayoutFile, isMotionFile, isSlideFile, type ProjectKind,
 } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
 import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, projectDir, resolveKey, withLock } from './store';
 
+const embeddedBoard = (rel: string) => rel.startsWith('uploads/') && isBoardFile(rel);
 const text: Record<ProjectKind, (rel: string) => boolean> = {
   design: isBoardFile,
-  slides: rel => isSlideFile(rel) || isLayoutFile(rel),
-  motion: isMotionFile,
+  slides: rel => isSlideFile(rel) || isLayoutFile(rel) || isDashBundlePath(rel) || embeddedBoard(rel),
+  motion: rel => isMotionFile(rel) || embeddedBoard(rel),
   docs: isDocFile,
   dashboard: isDashFile,
   'design-system': isDsTextFile,
 };
 
-function keep(kind: ProjectKind, rel: string): boolean {
+// This is a filename guard, not an attempt to identify secrets in arbitrary project content.
+const credential = /(^|[._ -])(credentials?|secrets?|tokens?|api[-_]?key|auth)([._ -]|$)/i;
+const installed = /^ds\/[a-z0-9][a-z0-9_-]{0,63}\/(tokens\.json|README\.md)$/;
+function restricted(kind: ProjectKind, rel: string): boolean {
+  if (kind === 'design-system' && (rel === 'tokens.json' || rel === 'tokens.css')) return false;
+  const parts = rel.split('/');
+  if (installed.test(rel)) parts.pop();
+  return parts.some(s => credential.test(s));
+}
+
+function asset(kind: ProjectKind, rel: string): boolean {
   if (rel.startsWith('data/') && kind !== 'dashboard') return false;
-  if (text[kind](rel) || /^ds\/[a-z0-9][a-z0-9_-]{0,63}\/(tokens\.json|README\.md)$/.test(rel)) return true;
   try {
     return assetRel(rel) === rel;
   } catch {
@@ -64,24 +74,31 @@ async function regular(path: string) {
 
 async function copyFiles(src: string, stage: string, kind: ProjectKind, base = ''): Promise<void> {
   const dir = join(src, base);
+  if (await realpath(dir) !== dir) throw new HttpError(500, 'writeFailed');
   const entries = await readdir(dir, { withFileTypes: true });
   // Unlike an archive, never include a sub-project, even inside an asset folder.
-  if (base && entries.some(e => INDEX_PRIORITY.some(k => INDEX_FILE[k] === e.name))) return;
+  if (base && kindOfFiles(entries.map(e => e.name))) return;
   for (const e of entries) {
-    if (!archiveKeeps(e.name, { journal: false }) || e.name.includes('\\') || /^(credentials?|secrets?|tokens?|api[-_]?key|auth)(\.|$)/i.test(e.name) && e.name !== 'tokens.json' && e.name !== 'tokens.css') continue;
+    if (!archiveKeeps(e.name, { journal: false }) || e.name.includes('\\')) continue;
     const rel = base ? `${base}/${e.name}` : e.name;
+    if (rel === INDEX_FILE[kind]) continue;
     if (e.isDirectory()) {
       await copyFiles(src, stage, kind, rel);
-    } else if (e.isFile() && rel !== INDEX_FILE[kind] && keep(kind, rel)) {
-      const file = await regular(join(src, rel));
-      if (!file) continue;
-      try {
-        const out = join(stage, rel);
-        await mkdir(dirname(out), { recursive: true });
-        await pipeline(file.createReadStream(), createWriteStream(out, { flags: 'wx' }));
-      } finally {
-        await file.close();
-      }
+      continue;
+    }
+    const body = text[kind](rel) || installed.test(rel);
+    if (!body && !asset(kind, rel)) continue;
+    const file = e.isFile() && !restricted(kind, rel) && await regular(join(src, rel));
+    if (!file) {
+      if (body) throw new HttpError(500, 'writeFailed');
+      continue;
+    }
+    try {
+      const out = join(stage, rel);
+      await mkdir(dirname(out), { recursive: true });
+      await pipeline(file.createReadStream(), createWriteStream(out, { flags: 'wx' }));
+    } finally {
+      await file.close();
     }
   }
 }
@@ -115,8 +132,7 @@ export async function duplicateProject(source: string, body: string, t: TFunctio
   try {
     if (!(await inspect(dir))?.isDirectory()) throw missing;
     const src = join(await realpath(PROJECTS_DIR), source);
-    const names = new Set(await readdir(src));
-    const kind = INDEX_PRIORITY.find(k => names.has(INDEX_FILE[k]));
+    const kind = kindOfFiles(await readdir(src));
     if (!kind) throw missing;
     const index = INDEX_FILE[kind];
     const file = await regular(join(src, index));
