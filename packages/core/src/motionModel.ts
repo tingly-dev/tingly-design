@@ -20,6 +20,7 @@ import {
   type KeyTrack,
   type MotionIssue,
   type MotionJson,
+  type SceneElement,
   type ScenePlan,
   type SceneWindow,
   motionTimeline,
@@ -27,7 +28,7 @@ import {
 } from './motion';
 import { NEUTRAL, sampleScene, type MotionValues, type SampleOptions } from './motionSample';
 import { parsePath, parseSplit, parseStagger, parseTo, type PathSpec, type SplitSpec, type StaggerSpec, type ToStep } from './motionVocab';
-import { planMagic, type MagicElement, type MagicPair } from './motionMagic';
+import { planMagic, type MagicPair, type MagicSnapshot } from './motionMagic';
 import { parseDc } from './parse';
 
 export interface ModelElement {
@@ -85,18 +86,32 @@ export interface MotionModel {
 export function buildMotionModel(motion: MotionJson, sources: Record<string, string | undefined>, format?: string): MotionModel {
   const formats = Object.keys(motion.formats);
   const fmt = format && formats.includes(format) ? format : primaryFormat(motion);
-  const parsed = motion.order
+  const scenes = motion.order
     .filter((id) => sources[id] != null)
-    .map((id) => {
-      const shown = sceneElements(parseDc(sources[id]!), fmt, formats);
-      const section = shown[0]?.element.attrs ?? {};
-      return { id, shown, duration: section['data-duration'], transition: section['data-transition'] };
-    });
-  const timeline = motionTimeline(parsed);
-  const scenes: ModelScene[] = parsed.map((s, i) => {
+    .map((id) => ({ id, elements: sceneElements(parseDc(sources[id]!), fmt, formats).map((x) => x.element) }));
+  return motionModelOf(motion, fmt, scenes);
+}
+
+/** What a magic move reads of an element when its layout is known (the runtime measures it). */
+export type MagicMeasure = (scene: string, side: 'out' | 'in', index: number) => MagicSnapshot;
+
+/**
+ * The model from scenes already read into elements (the section first, then its
+ * descendants in source order with `parent` filled, the list `planScene` indexes).
+ * The runtime hands its own lists here (a vector export measures the page it plays),
+ * so the plans index exactly the elements it drew; `measure` then gives magic moves
+ * the measured boxes instead of the inline styles that stand in for layout.
+ */
+export function motionModelOf(
+  motion: Pick<MotionJson, 'formats' | 'fps' | 'speed'>,
+  format: string,
+  input: { id: string; elements: SceneElement[] }[],
+  measure?: MagicMeasure,
+): MotionModel {
+  const timeline = motionTimeline(input.map((s) => ({ id: s.id, duration: s.elements[0]?.attrs['data-duration'], transition: s.elements[0]?.attrs['data-transition'] })));
+  const scenes: ModelScene[] = input.map((s, i) => {
     const win = timeline.scenes[i];
-    const elements = s.shown.map((x) => x.element);
-    const plan = planScene(elements, win.duration);
+    const plan = planScene(s.elements, win.duration);
     return {
       id: s.id,
       start: win.start,
@@ -104,7 +119,7 @@ export function buildMotionModel(motion: MotionJson, sources: Record<string, str
       transition: win.transition,
       plan,
       issues: plan.issues,
-      elements: elements.map((el, index) => {
+      elements: s.elements.map((el, index) => {
         const vis = plan.visible[index];
         const inSpec = parseAnim(el.attrs['data-in'], 'in');
         const outSpec = parseAnim(el.attrs['data-out'], 'out');
@@ -132,26 +147,20 @@ export function buildMotionModel(motion: MotionJson, sources: Record<string, str
       }),
     };
   });
-  // a magic move adds its plans to both scenes; inline styles stand in for the layout the browser would measure
+  // a magic move adds its plans to both scenes; without `measure`, inline styles stand in for the layout the browser would measure
   scenes.forEach((s, i) => {
     const next = scenes[i + 1];
     if (s.transition.kind !== 'magic' || !next) return;
-    const els = (k: number): MagicElement[] => {
-      const shown = parsed[k].shown;
-      return shown.map((x) => {
-        const parent = x.el.parent ? shown.findIndex((y) => y.el === x.el.parent) : -1;
-        return parent >= 0 ? { ...x.element, parent } : x.element;
-      });
-    };
-    const m = planMagic(els(i), els(i + 1), s.duration, s.transition);
+    const snap = measure ? (side: 'out' | 'in', index: number) => measure(side === 'out' ? s.id : next.id, side, index) : undefined;
+    const m = planMagic(input[i].elements, input[i + 1].elements, s.duration, s.transition, snap);
     s.magic = m.pairs;
     s.plan.plans.push(...m.out);
     next.plan.plans.push(...m.in);
     for (const { scene, ...issue } of m.issues) (scene === 'out' ? s : next).issues.push(issue);
   });
   return {
-    format: fmt,
-    size: motion.formats[fmt]?.size ?? [1920, 1080],
+    format,
+    size: motion.formats[format]?.size ?? [1920, 1080],
     fps: motion.fps,
     speed: speedOf(motion.speed),
     duration: timeline.duration,

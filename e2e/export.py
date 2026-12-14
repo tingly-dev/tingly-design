@@ -55,6 +55,29 @@ async def main():
         menu = pg.locator('button[aria-label="Import / Export"]')
         await expect(menu).to_be_enabled(timeout=15000)
 
+        # vector exports: the frame measures the piece, core writes Lottie / dotLottie / SVG (.design/motion-vector-export.md)
+        async def vector(label):
+            await menu.click()
+            async with pg.expect_download(timeout=60000) as dl:
+                await pg.get_by_role('menuitem', name=label).click()
+            d = await dl.value
+            path = OUT + 'vector-' + d.suggested_filename
+            await d.save_as(path)
+            return d.suggested_filename, path
+        name, path = await vector('Lottie (.json)')
+        lottie = json.load(open(path))
+        layers = [l for a in lottie.get('assets', []) if 'layers' in a for l in a['layers']]
+        pics = [a for a in lottie.get('assets', []) if str(a.get('p', '')).startswith('data:image/png')]
+        check('Lottie export: a document the size and rate of the piece', name.endswith('-wide.json') and lottie.get('w') == 1920 and lottie.get('fr') == 30 and lottie.get('op') == 60, (name, lottie.get('w'), lottie.get('op')))
+        check('…the title and line are picture layers with keyframes', len(pics) >= 2 and sum(1 for l in layers if l.get('ty') == 2 and l['ks']['o'].get('a') == 1) >= 2, (len(pics), [l.get('nm') for l in layers]))
+        name, path = await vector('dotLottie (.lottie)')
+        import zipfile
+        with zipfile.ZipFile(path) as z:
+            check('dotLottie export: a manifest and the animation', 'manifest.json' in z.namelist() and json.loads(z.read('a/main.json'))['op'] == 60, z.namelist())
+        name, path = await vector('Animated SVG')
+        svg = open(path).read()
+        check('Animated SVG export: one SVG with CSS keyframes and the scene', svg.startswith('<svg') and '@keyframes' in svg and 'data-scene="title"' in svg and svg.count('<image') >= 2, svg[:120])
+
         async def start(extra=None):
             """Import / Export → Video… → (options) → Export; the dialog opens on one summary line and the options folded."""
             await menu.click()

@@ -37,6 +37,8 @@ import {
   IconHistory,
   IconVersions,
   IconGif,
+  IconFileTypeSvg,
+  IconBackground,
   IconInfoCircle,
   IconMovie,
   IconLayoutAlignBottom,
@@ -226,6 +228,9 @@ export const ImportI = tabler(IconFileImport);
 export const Transfer = tabler(IconArrowsExchange);
 export const Film = tabler(IconMovie, 14);
 export const Gif = tabler(IconGif, 14);
+export const VectorI = tabler(IconVector, 14);
+export const FileSvg = tabler(IconFileTypeSvg, 14);
+export const Alpha = tabler(IconBackground, 14);
 export const Info = tabler(IconInfoCircle, 14);
 export const FilePdf = tabler(IconFileTypePdf, 14);
 export const FileWord = tabler(IconFileTypeDocx, 14);

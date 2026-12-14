@@ -142,7 +142,7 @@ The agent already edits the files; what it lacked was a model to read and typed 
 - **Skill and system prompt**: the motion skill gains the rhythm table, the taste warnings and the three commands with every op's fields; `MOTION_SYSTEM` gets a taste line, and a delegated motion run is told how to call outline and sample.
 - **Tests**: core `motionEdit.test.ts` (each op source in → source out, refusals, taste rules, outline and sample), server `motionTools.test.ts` (MCP tools, the route, the command line, en and zh errors, the refusal while a run works), the launcher in `agentWorkspace.test.ts`, and the `motion-bounce` eval ("make the title bounce in and stagger the cards"), scored through `motion outline`.
 
-## 8. Export (layer 05, proposal)
+## 8. Export (layer 05, implemented: [motion-vector-export.md](./motion-vector-export.md))
 
 | Output | From | Notes |
 |---|---|---|

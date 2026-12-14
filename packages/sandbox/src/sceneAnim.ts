@@ -58,6 +58,8 @@ export interface SceneAnim {
   setTime(t: number, rest?: ReadonlySet<Element>): void;
   /** Cancel every animation and put split and counted text back, so the page is as written. */
   clear(): void;
+  /** Cancel the animations and put counted text back, GIFs left as they are: the next `setTime` brings them back. */
+  pause(): void;
   /** The scene's GIFs are decoded; until then they play on their own. Notes about those that could not be are in `late` by then. */
   ready: Promise<void>;
   late: { index: number; level: string; message: string }[];
@@ -178,6 +180,10 @@ export function animateScene(els: Element[], start: number, duration: number): S
         const c = caretAt(split.plans, t - start, rest?.has(els[index]) ?? false, split.pieces.length);
         moveCaret(split, c);
       }
+    },
+    pause() {
+      for (const { anim } of placed) anim.cancel();
+      for (const c of counters) setText(c.el, c.text);
     },
     clear() {
       gifs.clear();

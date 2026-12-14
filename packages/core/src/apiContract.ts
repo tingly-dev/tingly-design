@@ -285,7 +285,7 @@ export function subscribeEvents(
 
 /** How a motion render is asked for (the fields `POST …/render` takes). */
 interface MotionRenderOptions {
-  container?: 'mp4' | 'gif';
+  container?: 'mp4' | 'gif' | 'webm';
   width?: number;
   height?: number;
   fps?: number;

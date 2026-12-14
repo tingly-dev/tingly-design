@@ -356,7 +356,7 @@ async function exportProject(arg: string | undefined): Promise<number> {
       onOpening: opening,
     })
     .finally(clearLine);
-  if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.post ? { files: r.files, post: r.post } : r.formats ? r.formats : { files: r.files, failed: r.failed });
+  if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.post ? { files: r.files, post: r.post } : r.vector ? { formats: r.formats, vector: r.vector } : r.formats ? r.formats : { files: r.files, failed: r.failed });
   else {
     for (const f of r.files) console.log(t('cli.wrote', { file: show(f) }));
     if (r.post) {
@@ -365,6 +365,7 @@ async function exportProject(arg: string | undefined): Promise<number> {
     }
     for (const f of r.failed) console.error(t('cli.exportFailed', f));
     for (const n of r.notes ?? []) console.log(`  ${t(`claudeDesign.note.${n.key}`, n.params)}`);
+    for (const v of r.vector ?? []) console.error(`  ${t(v.level === 'error' ? 'cli.postError' : 'cli.postWarning')} ${v.scene ? `${v.scene}${v.tag ? ` <${v.tag}${v.id ? `#${v.id}` : ''}>` : ''} ` : ''}${t(`motion.vector.${v.code}`)}`);
   }
   return r.failed.length ? 1 : 0;
 }

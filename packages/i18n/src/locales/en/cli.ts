@@ -14,7 +14,8 @@ Usage: tingly-design [command] [options]
   export <project> --as <format>   export, as the Export menu does: any project as zip (the whole project);
                                    claude-design: the original Claude type's files (canvas, slides, design system, dashboard);
                                    canvas pdf, png; slides pdf, pptx, png, html, md, notes; doc pdf, docx, html, md, wechat, png;
-                                   design system png; dashboard pdf, png; motion mp4, gif, png (its cover), html (a player)
+                                   design system png; dashboard pdf, png; motion mp4, gif, png (its cover), html (a player),
+                                   webm (transparent), lottie, dotlottie, svg (animated)
   import <file.zip or folder>      a project from a .zip made by export --as zip (or a zipped project folder), a Claude
                                    Design package (the .zip, or the folder Claude Code saved) or a Claude Docs .md export
   prompt <project> <request>       hand a request to Claude Code, as the request bar does: it edits the
