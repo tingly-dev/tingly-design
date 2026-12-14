@@ -550,6 +550,18 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
           </div>
         </Row>
       )}
+      {el.parent?.tag === 'section' && (
+        <Row label={t('motion.anim.screen')} title={t('motion.anim.screenHint')}>
+          <input
+            type="checkbox"
+            className="mscreen"
+            checked={raw['data-screen'] != null}
+            aria-label={t('motion.anim.screen')}
+            title={t('motion.anim.screenHint')}
+            onChange={(e) => editElement(file, [{ kind: 'attr', tid: el.tid, name: 'data-screen', value: e.target.checked ? '' : null }])}
+          />
+        </Row>
+      )}
       <p className="hint" style={{ margin: 0 }}>
         {t('motion.anim.hint')}
       </p>

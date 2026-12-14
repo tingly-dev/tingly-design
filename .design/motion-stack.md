@@ -253,6 +253,28 @@ The motion skill and `MOTION_SYSTEM` now open with continuity: storyboard one se
 - Camera roll (rotation) and depth (parallax by layer): the shot grammar has room for both.
 - Dragging a camera shot on the stage, as path keys drag.
 
+### 11.7 The screen layer
+
+Status: **已实施**.
+
+Under a camera everything in the section is the world: it moves and zooms. Some things belong to the lens instead — film grain and a vignette over the whole frame, an ambient glow, a caption or HUD text. Without a way to say so, authors oversized the grain embed so a zoom-out never showed its edge and anchored glows in the world.
+
+`data-screen` on a **child of the section** keeps that element where it stands on screen while the section's transform (the camera and any section `data-keys`) changes. Its own entrance, exit, keys, states and path still play on top.
+
+Options weighed:
+
+- **Move the element out of the section at run time** (into the scene's host). Simple for the browser, but the editor's stage is React's DOM, the vector capture rasterizes the section only, the element's stacking and flow change, and the planner's element list would no longer be the page's.
+- **Apply the camera to every other child instead of the section.** A child's own moves would then be scaled about the wrong point; nothing short of a wrapper (rejected in §11.3) makes it exact.
+- **A counter-transform on the screen element (chosen).** The section maps a point p to F + T + A·(p − F) (F the frame's centre, T its translate, A its rotation and scale); the element adds A⁻¹ on top of its own transform and the move that puts its own centre back where it would be with no section transform (`screenCounter` in `motionSample.ts`). It is not a WAAPI keyframe track (1/scale of an eased scale is not an eased value), so the planner emits a `screen` plan with no keyframes, the sampler applies the counter last for that element from the section's and the element's own sampled values and the boxes, and the runtime creates one additive animation per screen element after all the others and sets its single keyframe at every `setTime` from the same sampler (fed only the section's and the screen elements' plans). Exact for a uniform section scale (the camera's); a section scaled unevenly and turned at once is approximate.
+
+Consequences: a screen element turns round its own centre (write no `transform-origin` on it); it needs the boxes (`SampleOptions.box`), so `motion sample` without layout leaves it as it is, like the camera; the vector capture measures its box and every screen element becomes a layer, parented to the section like any other, so Lottie and SVG bake the counter with the camera. The writers keep a scale key until the layer's edge is within the export's tolerance in px (a scale error moves an edge by the error times its distance from the centre), so a counter-scaled full-frame layer does not drift between kept keys. Only a direct child takes it: a deeper element moves with parents the camera moves. The checker refuses it elsewhere (`data-screen goes on a child of the section`); `motion outline` lists `screen: true`, `motion edit` has `setScreen`, and the element panel has an "On screen" box. `packages/sandbox/test/screenAgreement.test.ts` plays a camera with a turning section in Chrome and checks the sampler's values and that every screen element's box on screen equals its box with no camera at all.
+
+### 11.8 A sought frame is drawn whole
+
+`check --snapshots` seeks frames forwards and back and compares them byte for byte. On the one-shot piece a frame came out up to 11/255 different depending on what was shown before: nothing read the clock; Chrome, under a scaled layer (the camera, a section or element scale), re-rasters only the part that changed and keeps the rest from the previous frame, and a blurred box-shadow clipped to that part rasters a little differently from the same frame drawn whole. It needs a scale, a blurred shadow and a paint change (the pill's width) together (`packages/sandbox/test/seekRaster.test.ts`).
+
+The player's `seek` therefore takes each on-screen section out of layout for a moment (`display: none`, a forced layout, back), which gives it new layers rastered whole. Weighed: `will-change: transform` makes it steady by freezing the raster scale, which blurs every zoomed frame (up to 227/255 off a fresh draw); loosening the seek check's tolerance would hide real nondeterminism of the same size. The redraw costs nothing measurable on a render (the camera re-rasters whole frames anyway) and runs only on `seek` (renders, exports, the check), not on live playback or the editor's stage, which stay as fast as before and may differ by those few levels.
+
 ## 12. Open
 
 - 02a leaves for later: lines measured once per plan (a font that loads afterwards can regroup them only on the next plan), `data-split` on an element with inline children, paths following a moving target, and the editor's view of pieces, states and paths (layer 04).

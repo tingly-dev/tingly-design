@@ -77,6 +77,8 @@ export interface ModelElement {
   camera?: CameraShot[];
   /** `data-origin`: where sizes grow from and clips reveal from. */
   origin?: string;
+  /** `data-screen`: a child of the section the camera does not move. */
+  screen?: boolean;
 }
 
 export interface ModelScene {
@@ -177,6 +179,7 @@ export function motionModelOf(
           ...(path && !('error' in path) ? { path } : {}),
           ...(camera && !('error' in camera) ? { camera } : {}),
           ...(el.attrs['data-origin']?.trim() ? { origin: el.attrs['data-origin'].trim() } : {}),
+          ...(el.attrs['data-screen'] != null ? { screen: true } : {}),
         };
       }),
     };
@@ -280,6 +283,8 @@ export interface OutlineElement {
   /** `data-camera` on the section. */
   camera?: string;
   origin?: string;
+  /** `data-screen`: stays on screen while the camera moves the world. */
+  screen?: boolean;
 }
 
 /** A magic move's pair as the outline lists it: the element index in the leaving and the arriving scene. */
@@ -336,7 +341,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
         const el = s.elements[i];
         return el?.id ? `#${el.id}` : `<${el?.tag ?? '?'}> ${i}`;
       };
-      const said = (el: ModelElement) => el.index === 0 || !!(el.id || el.text || el.in || el.out || el.keys.length || el.stagger || el.split || el.states || el.path || el.origin);
+      const said = (el: ModelElement) => el.index === 0 || !!(el.id || el.text || el.in || el.out || el.keys.length || el.stagger || el.split || el.states || el.path || el.origin || el.screen);
       const listed = new Set(s.elements.filter(said).map((el) => el.index));
       // a staggered parent stays listed: its children's start comes from it
       for (const el of s.elements) if (el.stagger) listed.add(el.index);
@@ -366,6 +371,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
             ...(el.path ? { path: formatPath(el.path, easingTokenOf) } : {}),
             ...(el.camera ? { camera: formatCamera(el.camera, easingTokenOf) } : {}),
             ...(el.origin ? { origin: el.origin } : {}),
+            ...(el.screen ? { screen: true } : {}),
           })),
         issues: s.issues.map((i) => ({ ...i, element: name(i.index) })),
       };

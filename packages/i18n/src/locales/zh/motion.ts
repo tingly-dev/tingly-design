@@ -147,6 +147,8 @@ export default {
     trackDrop: '删除 {{prop}} 轨道',
     frames_one: '{{count}} 帧',
     frames_other: '{{count}} 帧',
+    screen: '固定在画面上',
+    screenHint: '运镜时它停在画面上不动，不随场景缩放移动（data-screen）：颗粒、暗角、光晕、字幕',
     hint: '有轨道（◆）的属性写在播放头处的关键帧上，而不是样式。时间永远由所有尺寸共享。',
   },
   /** layer 04: the curve / spring editor under an easing */

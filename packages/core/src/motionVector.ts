@@ -378,6 +378,16 @@ type LottieValue = { a: 0; k: number | number[] } | { a: 1; k: { t: number; s: n
 
 const LINEAR = { i: { x: [1], y: [1] }, o: { x: [0], y: [0] } };
 
+/**
+ * How far a kept scale may stray from a sampled one (a factor): a scale error moves the layer's
+ * edge by the error times its distance from the centre, so a large layer (a full-frame screen
+ * layer counter-scaled under the camera) gets keys until its edge is within `eps` px; a small one
+ * keeps the older 0.1·eps.
+ */
+function scaleEps(l: VectorLayer, eps: number): number {
+  return Math.min(eps / 10, eps / Math.max(1, Math.hypot(l.box[2], l.box[3]) / 2));
+}
+
 /** A Lottie property from per-frame values: static when it never changes, else the kept frames as linear keys. */
 function lottieProp(values: number[][], eps: number, scalar: boolean): LottieValue {
   const first = values[0];
@@ -482,7 +492,7 @@ export function motionLottie(model: MotionModel, capture: VectorCapture, o: Vect
           r: lottieProp(column.map((v) => [v.rotate]), eps, true),
           p: lottieProp(column.map((v) => [cx - px + v.x, cy - py + v.y, 0]), eps, false),
           a: { a: 0, k: [round(cx - ox), round(cy - oy), 0] },
-          s: lottieProp(column.map((v) => [v.scale * 100, v.scaleY * 100, 100]), eps * 10, false),
+          s: lottieProp(column.map((v) => [v.scale * 100, v.scaleY * 100, 100]), scaleEps(l, eps) * 100, false),
         },
         ao: 0,
         ip: 0,
@@ -663,7 +673,7 @@ export function motionSvg(model: MotionModel, capture: VectorCapture, o: VectorO
       const statics = [
         track(column.map((v) => [v.x, v.y]), eps, (v) => `translate:${round(v[0])}px ${round(v[1])}px`, (v) => !v[0] && !v[1]),
         track(column.map((v) => [v.rotate]), eps, (v) => `rotate:${round(v[0])}deg`, (v) => !v[0]),
-        track(column.map((v) => [v.scale, v.scaleY]), eps / 10, (v) => (v[0] === v[1] ? `scale:${round(v[0], 4)}` : `scale:${round(v[0], 4)} ${round(v[1], 4)}`), (v) => v[0] === 1 && v[1] === 1),
+        track(column.map((v) => [v.scale, v.scaleY]), scaleEps(l, eps), (v) => (v[0] === v[1] ? `scale:${round(v[0], 4)}` : `scale:${round(v[0], 4)} ${round(v[1], 4)}`), (v) => v[0] === 1 && v[1] === 1),
         track(column.map((v) => [v.opacity]), eps / 10, (v) => `opacity:${round(v[0])}`, (v) => v[0] === 1),
         track(column.map((v) => [v.blur]), eps, (v) => `filter:blur(${round(v[0])}px)`, (v) => !v[0]),
       ].filter(Boolean);

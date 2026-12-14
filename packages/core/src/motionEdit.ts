@@ -201,9 +201,10 @@ export type MotionEditOp =
       value?: string | null;
       format?: string;
     }
-  | { op: 'setOrigin'; scene: string; target: MotionTarget; /** `null` = the top-left (sizes) and the left (clips). */ origin: string | null; format?: string };
+  | { op: 'setOrigin'; scene: string; target: MotionTarget; /** `null` = the top-left (sizes) and the left (clips). */ origin: string | null; format?: string }
+  | { op: 'setScreen'; scene: string; /** A child of the section. */ target: MotionTarget; /** `true` keeps it on screen while the camera moves the world (`data-screen`); `false` puts it back in the world. */ screen: boolean };
 
-export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin'] as const;
+export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen'] as const;
 
 /** What `setEasing` reaches: entrance, exit, key tracks, state changes, path moves; `all` is every one of them. */
 const EASE_ON = ['in', 'out', 'keys', 'to', 'path', 'all'] as const;
@@ -973,6 +974,14 @@ function setOrigin(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setOrigin' }>, 
   write(writes, el, index, attrName('data-origin', format), op.origin ?? null);
 }
 
+function setScreen(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setScreen' }>, writes: Writes): void {
+  const { el, index } = resolveTarget(s, op.target, undefined);
+  if (typeof op.screen !== 'boolean') fail('badScreen', { detail: 'give “screen”: true or false' });
+  // only a child of the section: deeper elements move with their parents, which the camera moves
+  if (index === 0 || shownIn(s, undefined)[index]?.element.parent !== 0) fail('badScreen', { detail: 'data-screen goes on a child of the section' });
+  write(writes, el, index, 'data-screen', op.screen ? '' : null);
+}
+
 // ------------------------------------------------------------------ the run
 
 /** Whether two values of a timing attribute say the same (`@0.4s` and `@400ms`), so a no-op rewrites nothing. */
@@ -1070,6 +1079,9 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
           break;
         case 'setOrigin':
           setOrigin(s, op, writes);
+          break;
+        case 'setScreen':
+          setScreen(s, op, writes);
           break;
       }
       const edits: { start: number; end: number; text: string }[] = [];

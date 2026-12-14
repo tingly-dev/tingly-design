@@ -287,7 +287,7 @@ export async function exportLayers(stage: MotionStage, req: { scale?: number; fo
         }
         if (p.pieces?.by === 'lines' && p.pieces.count == null) (out.lines ??= {})[p.index] = piecesOf(part.els[p.index], 'lines').length;
         // the camera frames boxes (the section's is the frame); a morph goes from its box to its target's
-        const need = p.kind === 'camera' ? [0, ...(p.camera?.shots ?? []).map((sh) => sh.index)] : p.morph ? [p.index, p.morph.target] : [];
+        const need = p.kind === 'camera' ? [0, ...(p.camera?.shots ?? []).map((sh) => sh.index)] : p.morph ? [p.index, p.morph.target] : p.kind === 'screen' ? [0, p.index] : [];
         for (const i of need) {
           if (i == null || out.boxes?.[i]) continue;
           const b = layoutBox(part.els[i], section);

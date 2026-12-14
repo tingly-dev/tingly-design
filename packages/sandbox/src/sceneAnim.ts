@@ -16,6 +16,8 @@ import {
   pathPlans,
   pieceDelays,
   planScene,
+  sampleScene,
+  screenCounter,
   splitWords,
   textAt,
   type AnimPlan,
@@ -126,9 +128,10 @@ export function animateScene(els: Element[], start: number, duration: number): S
   // the boxes the camera and morphs aim at, read before any animation changes a size
   const boxes = new Map<number, ReturnType<typeof layoutBox>>();
   for (const p of plan.plans) {
-    const need = p.kind === 'camera' ? [0, ...(p.camera?.shots ?? []).map((s) => s.index)] : p.morph ? [p.index, p.morph.target] : [];
+    const need = p.kind === 'camera' ? [0, ...(p.camera?.shots ?? []).map((s) => s.index)] : p.morph ? [p.index, p.morph.target] : p.kind === 'screen' ? [0, p.index] : [];
     for (const i of need) if (i != null && !boxes.has(i) && els[i]) boxes.set(i, layoutBox(els[i], els[0]));
   }
+  const boxOf = (i: number) => boxes.get(i) ?? null;
   for (const p of plan.plans) {
     const el = els[p.index];
     if (p.kind === 'count') {
@@ -141,10 +144,10 @@ export function animateScene(els: Element[], start: number, duration: number): S
       continue;
     }
     if (p.kind === 'camera' || p.morph) {
-      const box = (i: number) => boxes.get(i) ?? null;
-      for (const q of p.kind === 'camera' ? cameraPlans(p, box) : morphPlans(p, box)) place(el, q);
+      for (const q of p.kind === 'camera' ? cameraPlans(p, boxOf) : morphPlans(p, boxOf)) place(el, q);
       continue;
     }
+    if (p.kind === 'screen') continue;
     if (p.pieces) {
       let split = splits.get(p.index);
       if (!split) {
@@ -160,6 +163,32 @@ export function animateScene(els: Element[], start: number, duration: number): S
     }
     place(el, p);
   }
+  // the screen layer (motion-stack.md §11.7): one additive animation per screen element, created last so it
+  // composes on top of everything else it does, its keyframe the counter of the section's transform at each moment
+  const screenIdx = plan.plans.filter((p) => p.kind === 'screen').map((p) => p.index);
+  const screens = screenIdx.map((index) => {
+    const still = { translate: '0px 0px', scale: '1', rotate: '0deg' };
+    const anim = els[index].animate([still, still], { duration: 1, fill: 'both', composite: 'add' });
+    anim.pause();
+    return { index, anim };
+  });
+  // what the counter reads: the section's plans and the screen elements' own, sampled as Chrome plays them (agreement tests)
+  const screenOwn = { plans: plan.plans.filter((p) => p.kind !== 'screen' && (p.index === 0 || screenIdx.includes(p.index))) };
+  const screenOpts = { box: boxOf, path: (i: number, target: string, anchor: 'center' | 'tip') => pathOffset(els[i], els[0], target, anchor) };
+  const placeScreens = (t: number, rest: ReadonlySet<Element> | undefined) => {
+    if (!screens.length) return;
+    const restIdx = new Set<number>();
+    if (rest) els.forEach((el, i) => rest.has(el) && restIdx.add(i));
+    const v = sampleScene(screenOwn, els.length, t - start, restIdx, screenOpts);
+    const frame = boxOf(0);
+    for (const { index, anim } of screens) {
+      const b = boxOf(index);
+      const c = frame && b ? screenCounter(v[0], v[index], frame, b) : { x: 0, y: 0, scale: 1, rotate: 0 };
+      const kf = { translate: `${c.x}px ${c.y}px`, scale: c.scaleY != null ? `${c.scale} ${c.scaleY}` : String(c.scale), rotate: `${c.rotate}deg` };
+      (anim.effect as KeyframeEffect).setKeyframes([kf, kf]);
+      anim.currentTime = 0;
+    }
+  };
   // a camera travels over a surface larger than the frame: the host paints the section's colour round it (motion-stack.md §11.3)
   const host = plan.plans.some((p) => p.kind === 'camera') ? (els[0] as HTMLElement).parentElement : null;
   const hostBg = host?.style.backgroundColor ?? '';
@@ -185,6 +214,7 @@ export function animateScene(els: Element[], start: number, duration: number): S
           anim.currentTime = kind === 'in' ? Number(timing?.endTime ?? 0) : 0;
         } else anim.currentTime = t;
       }
+      placeScreens(t, rest);
       for (const c of counters) setText(c.el, rest?.has(c.el) ? c.text : countText(c.text, easeProgress(c.easing, (t - c.start) / c.duration)));
       for (const [index, list] of states) {
         const el = els[index];
@@ -199,14 +229,14 @@ export function animateScene(els: Element[], start: number, duration: number): S
       }
     },
     pause() {
-      for (const { anim } of placed) anim.cancel();
+      for (const { anim } of [...placed, ...screens]) anim.cancel();
       for (const c of counters) setText(c.el, c.text);
       // the text as written (a state change puts its own back on the next setTime); splits and the caret stay
       for (const [el, text] of written) setText(el, text);
     },
     clear() {
       gifs.clear();
-      for (const { anim } of placed) anim.cancel();
+      for (const { anim } of [...placed, ...screens]) anim.cancel();
       for (const c of counters) setText(c.el, c.text);
       for (const [el, text] of written) setText(el, text);
       for (const split of splits.values()) split.undo();
