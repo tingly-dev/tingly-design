@@ -651,9 +651,12 @@ export interface AnimPlan {
    * number (stepped by hand), `to` a state change (`data-to`), `path` moves to
    * other elements (`data-path`, keyframes made once positions are known),
    * `magic` carries a matched element across a magic transition (core
-   * motionMagic.ts; no effect outside the transition).
+   * motionMagic.ts; no effect outside the transition), `camera` the section's
+   * shots (`data-camera`), `screen` keeps a child of the section out of the
+   * section's transform (`data-screen`: no keyframes of its own, the counter-
+   * transform is made at each moment by `screenCounter`).
    */
-  kind: 'in' | 'out' | 'keys' | 'count' | 'to' | 'path' | 'magic' | 'camera';
+  kind: 'in' | 'out' | 'keys' | 'count' | 'to' | 'path' | 'magic' | 'camera' | 'screen';
   keyframes: Record<string, string | number>[];
   /** Milliseconds from the start of the scene. */
   delay: number;
@@ -1055,6 +1058,11 @@ export function planScene(written: SceneElement[], sceneDuration: number): Scene
         const cam = planCamera(el, idIndex, issues);
         if (cam) plans.push(cam);
       }
+    }
+    // the screen layer (motion-stack.md §11.7): a child of the section that the camera does not move
+    if (a['data-screen'] != null) {
+      if (index === 0 || el.parent !== 0) issues.push({ index, level: 'error', message: 'data-screen goes on a child of the section' });
+      else plans.push({ index, kind: 'screen', keyframes: [], delay: 0, duration: sceneDuration, easing: 'linear', composite: 'add' });
     }
     const origin = parseOrigin(a['data-origin']);
     if (origin && 'error' in origin) issues.push({ index, level: 'error', message: `data-origin: ${origin.error}` });

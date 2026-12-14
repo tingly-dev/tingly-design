@@ -342,6 +342,49 @@ export function cameraPlans(plan: AnimPlan, box: (index: number) => Box | null):
 }
 
 /**
+ * What keeps a screen element (`data-screen`, a child of the section) where it stands without the
+ * section's transform: an additive translate, scale and rotation for it at one moment, given the
+ * section's values (`section`, round the frame's centre), the element's own (`own`, round its
+ * box's centre), the frame and its layout box. The section maps a point p to F + T + A·(p − F)
+ * with A its rotation and scale; the element takes the inverse A⁻¹ on top of its own transform and
+ * the move that puts its own centre back. Exact for a uniform scale (the camera's); a section
+ * scaled unevenly and turned at once is left approximate.
+ */
+export function screenCounter(section: MotionValues, own: MotionValues, frame: Box, box: Box): { x: number; y: number; scale: number; scaleY?: number; rotate: number } {
+  const sx = section.scale;
+  const sy = section.scaleY ?? section.scale;
+  if (!sx || !sy) return { x: 0, y: 0, scale: 1, rotate: 0 };
+  const fx = frame.x + frame.w / 2;
+  const fy = frame.y + frame.h / 2;
+  const ox = box.x + box.w / 2;
+  const oy = box.y + box.h / 2;
+  // where the element's centre must stand in the section, so the section puts it back on screen where it was
+  const px = ox + own.x - fx - section.x;
+  const py = oy + own.y - fy - section.y;
+  const r = (-section.rotate * Math.PI) / 180;
+  const qx = (px * Math.cos(r) - py * Math.sin(r)) / sx;
+  const qy = (px * Math.sin(r) + py * Math.cos(r)) / sy;
+  const zero = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v);
+  return {
+    x: zero(qx + fx - ox - own.x),
+    y: zero(qy + fy - oy - own.y),
+    scale: 1 / sx,
+    ...(sy !== sx ? { scaleY: 1 / sy } : {}),
+    rotate: zero(-section.rotate),
+  };
+}
+
+/** Add a screen counter-transform to an element's values (CSS adds translate and rotate, multiplies scale). */
+export function withScreen(v: MotionValues, c: ReturnType<typeof screenCounter>): void {
+  const sy = (v.scaleY ?? v.scale) * (c.scaleY ?? c.scale);
+  v.x += c.x;
+  v.y += c.y;
+  v.scale *= c.scale;
+  if (v.scaleY != null || c.scaleY != null) v.scaleY = sy;
+  v.rotate += c.rotate;
+}
+
+/**
  * A `morph:#id` step as plans once both boxes are known: one additive move from where the
  * element stands onto the target's top-left (scale and rotation back to none), one replacing
  * change of size to the target's and of corner and colours to the target's own.
@@ -439,9 +482,14 @@ export interface SampleOptions {
 export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: number, rest?: ReadonlySet<number>, opts: SampleOptions = {}): MotionValues[] {
   const out: MotionValues[] = Array.from({ length: count }, () => ({ ...NEUTRAL }));
   const pieceCounts = new Map<number, number>();
+  const screens: AnimPlan[] = [];
   for (const p of plan.plans) {
     const v = out[p.index];
     if (!v) continue;
+    if (p.kind === 'screen') {
+      screens.push(p);
+      continue;
+    }
     const landed = rest?.has(p.index) ?? false;
     if (p.kind === 'count') {
       v.count = landed ? 1 : easeAt(p.easing, (t - p.delay) / p.duration);
@@ -476,6 +524,15 @@ export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: nu
       n,
     );
     if (caret) out[index].caret = caret;
+  }
+  // the screen layer goes last, on top of everything else the element does (the runtime creates it last)
+  const box = opts.box;
+  const frame = box?.(0);
+  if (box && frame) {
+    for (const p of screens) {
+      const b = box(p.index);
+      if (b) withScreen(out[p.index], screenCounter(out[0], out[p.index], frame, b));
+    }
   }
   // what CSS clamps when it computes the value: a spring may overshoot opacity, never the screen
   for (const v of out) for (const x of [v, ...(v.parts ?? [])]) clamp(x);

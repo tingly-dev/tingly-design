@@ -318,6 +318,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
     badBeats: '节拍写得不对：{{detail}}',
     badCamera: '镜头写得不对：{{detail}}',
     badOrigin: '原点“{{origin}}”不在 {{origins}} 之中。',
+    badScreen: '屏幕层写得不对：{{detail}}',
   },
   post: {
     noPost: '这个文件夹里没有 post.json',

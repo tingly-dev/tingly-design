@@ -145,6 +145,8 @@ export default {
     trackDrop: 'Remove the {{prop}} track',
     frames_one: '{{count}} key',
     frames_other: '{{count}} keys',
+    screen: 'On screen',
+    screenHint: 'Stays where it is on screen while the camera moves the world (data-screen): grain, a vignette, a glow, a caption',
     hint: 'A property with a track (◆) is written as the key at the playhead, not as style. Timing is shared by every size.',
   },
   /** layer 04: the curve / spring editor under an easing */
