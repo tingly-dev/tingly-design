@@ -31,7 +31,7 @@ func (s *Handler) handler() http.Handler {
 			"projectsDir": "", "links": false, "imageGen": false, "claudeCli": false,
 			"backendCapabilities": object{
 				"projects": true, "write": true, "events": true, "journal": true,
-				"createProject": true, "renameProject": true,
+				"createProject": true, "duplicateProject": true, "renameProject": true,
 				"trashProject": true, "trash": true, "restoreTrashed": true,
 				"entries": true, "assetList": true, "upload": true, "keepUpload": true,
 				"assets": s.token == "",

@@ -8,6 +8,17 @@ const root = await mkdtemp(join(tmpdir(), 'blank-'));
 process.env.DC_PROJECTS = root;
 try {
   const { createProject } = await import('../../apps/server/src/store/create.ts');
+  const titles = {};
+  for (const lang of ['en', 'zh']) {
+    const app = (await import(`../../packages/i18n/src/locales/${lang}/app.ts`)).default;
+    if (!app.duplicateProjectTitle) throw new Error('Missing app.duplicateProjectTitle');
+    titles[lang] = app.duplicateProjectTitle;
+  }
+  const titleFile = new URL('../copy_titles.json', import.meta.url);
+  const titleText = JSON.stringify(titles, null, 2) + '\n';
+  if (process.argv.includes('--check')) {
+    if (await readFile(titleFile, 'utf8') !== titleText) throw new Error('Regenerate Go project titles');
+  } else await writeFile(titleFile, titleText);
   const seeds = {};
   for (const kind of ['design', 'slides', 'motion', 'docs', 'dashboard', 'design-system']) {
     const files = seeds[kind] = {};
