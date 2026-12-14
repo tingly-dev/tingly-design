@@ -14,6 +14,12 @@ Tingly Design 可以跑在别的应用里，就像 Tingly Box 把它挂成自己
                                                        └───────────────────────────────────┘
 ```
 
+## React 编辑器导入导出
+
+浏览器导出默认可见。`features={{ export: false }}` 隐藏导出入口，不影响导入。使用 npm `0.261214.1700` 时，后端不提供服务端导出需显式设 `export: true` 才能打开本地导出菜单。这不会启用服务端 PDF、项目归档或精确视频渲染；PDF 可通过浏览器打印保存。
+
+新版编辑器按存储权限开放本地文件导入。例如，向打开的幻灯片追加 PowerPoint 只需 `write` 和 `keepUpload`（Go v0.1.0 单文件上传上限 20 MiB，包括原件）。这不会给宿主自建的门户增加项目导入入口。
+
 ## React 新建弹窗
 
 使用 React 19 的宿主可以从小卡片直接打开原生弹窗。保持 client 实例稳定，不用挂载编辑器、Provider 或 iframe，也不用部署 sandbox。`tingly-design/react` 同样导出该组件及其属性类型。
@@ -240,3 +246,10 @@ const rows = PROJECT_KINDS.map(kind => (
 ## 静态项目卡片
 
 宿主自绘项目卡片时，从 `tingly-design/react/preview` 导入 `ProjectPreview` 和 `projectPreviewFromFiles`。卡片可见时在已定尺寸的容器内挂载 `<ProjectPreview kind={card.kind} preview={card.preview} fallback={icon} />`。摘要不全时可改传 `await projectPreviewFromFiles(card.kind, (await client.files(card.name)).files)` 的结果，失败则保留列表预览。无需 Provider、编辑器样式或沙箱文件；静态预览不执行脚本、不播放动画、不加载外部资源。
+
+## 项目 ZIP
+
+用 `tingly-design/contract` 的 `backendSupports(health.backendCapabilities, key)` 判断能力。整张能力表缺失时兼容旧 Node；有表时每项单独授权。React 宿主设置 `features.export: true` 即可显示共享菜单，无需打开后端 `export`。
+
+- `archive`：`client.archive(name, false)` 只下载项目文件。`archiveFull`：`client.archive(name, true)` 还带改动记录和设计系统。命令面板优先用完整包，不支持时只下载文件。
+- `importArchive` 同时要求 `write`。调用 `client.importArchive(file, uuid)`，自动命名时省略 `uuid`。按返回的 `name` 打开项目，不要假定请求名生效。展示 `notes` 中跳过改动记录（`archiveJournalSkipped`）、独立设计系统（`archiveSystemsSkipped`）和文件（`archiveFilesSkipped`，数量为 `params.count`）的提示，保留原有 Claude Design 提示。

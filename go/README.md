@@ -82,7 +82,34 @@ backend verifier. Unsupported routes return 404, not fake successes.
   project discovery, managed blank creation, duplication, title changes, trash and restore,
   file writes, events, journal, entries, asset inventory and uploads. Browser
   raw access (`assets`) is separate and off with a token. No purge, aliases,
-  linked folders, system installation, agent, Git, export or version history.
+  linked folders, system installation, agent, Git, general export or version history.
+- Project ZIP is separate: `archive:true`, `archiveFull:false`,
+  `importArchive:true`, `export:false`. Hosts must authorize the source for
+  reads and require creation/write permission on import. Both use the normal
+  Bearer middleware, not the EventSource query-token exception.
+  - `GET /api/projects/{p}/archive?journal=0&systems=0` returns a format-1
+    `application/zip` (`archive(p,false)`). Full/default and partial requests
+    return 501, never a silently downgraded download. Only managed folders,
+    with the duplication allowlist and credential-name filter below. No
+    content-level secret scanning; review user-authored text and uploads.
+  - `POST /api/archive?file=example.zip` takes raw ZIP bytes. Optional
+    `&projectName=<managed-id>` requires exactly that unused name (409 if
+    taken, including links); otherwise the name comes from the manifest,
+    single enclosing folder or file name, adding `-2`, `-3`, … as needed.
+    Six kinds, one project only. Returns `{name,systems:[],notes}`. A Node
+    full archive retains installed `ds/` snapshots but not standalone systems
+    or journals: notes have `key` `archiveSystemsSkipped`, `archiveJournalSkipped`
+    or `archiveFilesSkipped` (with `params.count` for filtered files). No
+    Office, Markdown or Claude Design conversion. Index must be a JSON object;
+    HTML, scripts and project semantics are not validated or executed here.
+  - Two archive requests at once per handler; 128 MiB ZIP, 256 MiB expanded,
+    10,000 entries, 8 MiB directory read budget; 512 KiB index/manifest,
+    8 MiB text, 20 MiB per resource. Reject unsafe paths, links, ambiguous
+    names and conflicting file trees. Temporary ZIPs are private; extract
+    into a new hidden directory and publish under the lifecycle lock only
+    after all writes succeed. Same trusted, single-writer root as duplication.
+    Run `node --import tsx go/script/archive-roundtrip.mjs` from the repo
+    root with dependencies installed for Node → Go → Node sample checks.
 - `POST /api/projects/{p}/duplicate` requires its own `duplicateProject` grant
   plus `write`. Empty body or `{}` allocates `name-copy`, `name-copy-2`, …;
   `{"name":"target"}` chooses a free managed name (409 if taken). The response

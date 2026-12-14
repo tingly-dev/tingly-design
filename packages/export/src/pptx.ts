@@ -33,7 +33,7 @@ export async function writePptx(deck: PptxDeck): Promise<Uint8Array> {
   /** PowerPoint's own naming: the kind of object and a number counting that kind on the slide (4.0.1 escapes names). */
   const named = (name: string) => { counts[name] = (counts[name] ?? 0) + 1; return `${name} ${counts[name]}`; };
   const assets = new Map(Object.entries(drawing.assets ?? {}).map(([id, a], index) => [id, {
-    ...a, data: `${a.mime};base64,${base64(a.bytes)}`,
+    ...a, data: `data:${a.mime};base64,${base64(a.bytes)}`,
     // PptxGenJS 4.0.1 deduplicates by path within a slide, even with data.
     // This is an internal key, never a caller path. Data is always provided, so no IO.
     path: `dc-asset-${index}.${a.mime === 'image/png' ? 'png' : a.mime === 'image/jpeg' ? 'jpeg' : 'svg'}`,

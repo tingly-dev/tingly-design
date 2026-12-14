@@ -24,6 +24,7 @@ type Handler struct {
 	lifecycle   sync.RWMutex // acquire before session.mu; never held across an SSE stream
 	sessions    sync.Map     // project name -> *session
 	slots       chan struct{}
+	archives    chan struct{}
 	routes      http.Handler
 	done        chan struct{}
 	closeRoot   func() error
@@ -39,7 +40,7 @@ func NewHandler(opts Options) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &Handler{root: root, base: base, token: strings.TrimSpace(opts.APIToken), slots: make(chan struct{}, 2), done: make(chan struct{})}
+	h := &Handler{root: root, base: base, token: strings.TrimSpace(opts.APIToken), slots: make(chan struct{}, 2), archives: make(chan struct{}, 2), done: make(chan struct{})}
 	h.routes = h.handler()
 	h.closeRoot = sync.OnceValue(func() error { close(h.done); return root.Close() })
 	return h, nil

@@ -18,6 +18,12 @@ with sync_playwright() as pw:
         requests.append((req.method, path))
         if path == 'health':
             return route.fulfill(json={'ok': True, 'backendCapabilities': caps})
+        if path == 'projects/two/archive?journal=0&systems=0' and caps.get('archive'):
+            return route.fulfill(body=b'zip', content_type='application/zip')
+        if path == 'archive?file=a%20b.zip' and caps.get('importArchive') and caps.get('write'):
+            assert req.method == 'POST' and req.post_data_buffer == b'raw' and req.headers['content-type'] == 'application/zip'
+            return route.fulfill(json={'name':'actual-2','systems':[], 'notes':[
+                {'key':'archiveJournalSkipped'}, {'key':'archiveSystemsSkipped'}, {'key':'archiveFilesSkipped','params':{'count':7}}]})
         if path == 'render' and caps.get('export'):
             return route.fulfill(json={'chrome':False,'ffmpeg':False})
         if caps.get('agent') and path.endswith(('/conversation','/transcript','/image-gen','/references')):
@@ -53,7 +59,7 @@ with sync_playwright() as pw:
     page.route('**/service/api/**', service)
     url = sys.argv[1] + '/test/host.html?p=host&preview=1&presenter=1#keep'
     page.goto(url)
-    page.wait_for_function('!!window.mount')
+    page.wait_for_function('typeof window.mount === "function"')
     def mount(name):
         page.evaluate('p => window.mount(p)', name)
     text = page.frame_locator('[data-board] iframe').locator('p')
@@ -95,6 +101,49 @@ with sync_playwright() as pw:
     edit('unsaved')
     page.wait_for_timeout(200)
     assert 'two' not in saved and page.evaluate('streams.size') == 1
+    # No agent or write capability. A simulated host can read a target, not execute it.
+    page.evaluate("""() => {
+      window.contextRef = {current:null};
+      window.inspectProject = p => mount(p, {contextRef, features:{agent:false}});
+      inspectProject('inspect-a');
+    }""")
+    expect(text).to_have_text('inspect-a')
+    assert page.evaluate('!!contextRef.current'), 'missing read-only context reader'
+    text.click()
+    page.wait_for_function('contextRef.current.read()?.pointed?.tag === "p"')
+    snap = page.evaluate('contextRef.current.read()')
+    assert snap['project'] == 'inspect-a' and snap['readOnly'] and snap['file'] == 'A.dc.html'
+    assert snap['version'] == '1' and 'inspect-a' in snap['pointed']['snippet']
+    page.evaluate("""() => {
+      window.received = [];
+      window.mockRun = lease => {
+        const controller = new AbortController(), target = lease.read();
+        return {stop: () => controller.abort(), finish: () => {
+          if (!lease.signal.aborted && !controller.signal.aborted) received.push(target.project);
+        }};
+      };
+      window.lateFile = emitFile;
+      window.oldLease = contextRef.current;
+      window.firstRun = mockRun(oldLease);
+      inspectProject('inspect-b');
+    }""")
+    expect(text).to_have_text('inspect-b')
+    assert page.evaluate('oldLease.signal.aborted && oldLease.read() === null')
+    assert page.evaluate('contextRef.current.read().pointed') is None
+    assert page.evaluate("""() => {
+      const cancelled = mockRun(contextRef.current), live = mockRun(contextRef.current);
+      cancelled.stop(); firstRun.finish(); cancelled.finish(); live.finish(); return received;
+    }""") == ['inspect-b']
+    page.evaluate("lateFile('<x-dc><p>stale</p></x-dc>')")
+    assert page.evaluate('contextRef.current.read().version') == '1'
+    page.evaluate("emitFile('<x-dc><p>external</p></x-dc>')")
+    expect(text).to_have_text('external')
+    assert page.evaluate('contextRef.current.read().version') == '2'
+    assert [(method,path) for method,path in requests if 'inspect-' in path] == [
+        ('GET','projects/inspect-a/files'), ('GET','projects/inspect-b/files')]
+    page.evaluate('mount(null)')
+    expect(page.locator('.app')).to_have_count(0)
+    assert page.evaluate('contextRef.current === null')
     mount('fail')
     expect(page.locator('[role=alert]')).to_be_visible()
     assert not page.evaluate('streams.size')
@@ -238,6 +287,40 @@ with sync_playwright() as pw:
         page.locator('[data-cmd="export.png"]').click()
     assert download.value.suggested_filename.endswith('.png')
     assert requests == [('GET','health'), ('GET','projects/two/files')], requests
+    stop()
+    caps = {'archive': True, 'archiveFull': False, 'importArchive': True, 'write': False, 'export': False}
+    start('{features:{export:true}}')
+    page.locator('[aria-label="Export"]').click()
+    menu = page.locator('.menu')
+    expect(menu).to_contain_text('Project files only (.zip)')
+    expect(menu).not_to_contain_text('Whole project')
+    expect(menu).not_to_contain_text('Claude Design package')
+    with page.expect_download() as download:
+        menu.get_by_text('Project files only (.zip)').click()
+    assert download.value.suggested_filename == 'two-files.zip'
+    search.press('Control+k')
+    query.fill('export')
+    with page.expect_download() as download:
+        page.locator('[data-cmd="export.project"]').click()
+    assert download.value.suggested_filename == 'two-files.zip'
+    assert page.evaluate("""async () => {
+        const {api,canCallApi} = await import('/src/api.ts');
+        const blocked = await Promise.allSettled([api.archive('two',true),api.importArchive(new File([], 'x.zip'))]);
+        return !canCallApi('importArchive') && blocked.every(r => r.status === 'rejected');
+    }""")
+    assert requests == [('GET','health'), ('GET','projects/two/files')] + [('GET','projects/two/archive?journal=0&systems=0')]*2, requests
+    stop()
+    caps = {'write': True, 'importArchive': True}
+    start()
+    for lang in ['en', 'zh']:
+        name, success, history, systems, files = page.evaluate('lang => importZip(lang)', lang)
+        assert name == 'actual-2' and name in success
+        assert '7' in files and all('archive' not in text for text in [history, systems, files])
+        if lang == 'en':
+            assert 'change log' in history and 'design system' in systems and 'skipped' in files
+            english = [history, systems, files]
+        else:
+            assert all(a != b for a, b in zip(english, [history, systems, files]))
     stop()
     assert not errors, errors
     browser.close()

@@ -34,6 +34,7 @@ func (s *Handler) handler() http.Handler {
 				"createProject": true, "duplicateProject": true, "renameProject": true,
 				"trashProject": true, "trash": true, "restoreTrashed": true,
 				"entries": true, "assetList": true, "upload": true, "keepUpload": true,
+				"archive": true, "archiveFull": false, "importArchive": true,
 				"assets": s.token == "",
 				"agent":  false, "git": false, "export": false, "history": false,
 			},
@@ -41,6 +42,8 @@ func (s *Handler) handler() http.Handler {
 	})
 	mux.HandleFunc("GET /api/projects", s.list)
 	s.registerLifecycle(mux)
+	mux.HandleFunc("GET /api/projects/{p}/archive", s.archive)
+	mux.HandleFunc("POST /api/archive", s.importArchive)
 	for _, route := range []string{
 		"GET /api/resolve/{p}", "GET /api/projects/{p}/files",
 		"GET /api/projects/{p}/journal", eventRoute,

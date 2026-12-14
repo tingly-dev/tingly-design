@@ -14,6 +14,12 @@ Tingly Design can run inside another app, the way Tingly Box mounts it as a page
                                                        └───────────────────────────────────┘
 ```
 
+## React editor file transfers
+
+Browser exports are visible by default. `features={{ export: false }}` hides them without disabling imports. With npm `0.261214.1700`, explicitly set `export: true` to show local exports on a backend without server export. This does not enable server PDF, project archives or exact video rendering. PDF falls back to browser print.
+
+With the updated editor, an open project accepts local files according to its storage permissions. In particular, PowerPoint can be appended to an open deck with `write` and `keepUpload` alone (Go v0.1.0 limits each upload, including the original, to 20 MiB). This does not add a project importer to a host’s own launcher.
+
 ## React creation dialog
 
 React 19 hosts can open the native dialog directly from their cards. Use a stable client. No iframe, sandbox files, editor or provider are needed. The same component and props are also available from `tingly-design/react`.
@@ -240,3 +246,10 @@ const rows = PROJECT_KINDS.map(kind => (
 ## Static project cards
 
 For host-owned project cards, import `ProjectPreview` and `projectPreviewFromFiles` from `tingly-design/react/preview`. Mount `<ProjectPreview kind={card.kind} preview={card.preview} fallback={icon} />` in a sized container when visible. For incomplete summaries, pass the result of `await projectPreviewFromFiles(card.kind, (await client.files(card.name)).files)` instead, keeping the list preview on failure. No provider, editor stylesheet or sandbox files are needed. Static previews omit scripts, animation and external resources.
+
+## Project ZIPs
+
+Use `backendSupports(health.backendCapabilities, key)` from `tingly-design/contract`. An absent capability object keeps legacy Node behavior; an explicit object grants each operation separately. Set `features.export: true` on the React provider to show the shared menu without enabling backend `export`.
+
+- `archive`: `client.archive(name, false)` downloads project files only. `archiveFull`: `client.archive(name, true)` also includes history and design systems. The palette uses full when available, otherwise files only.
+- `importArchive` requires `write`. Send `client.importArchive(file, uuid)` (omit `uuid` for automatic naming). Open the returned `name`, not the requested one. Show `notes` for skipped history (`archiveJournalSkipped`), separate systems (`archiveSystemsSkipped`) and files (`archiveFilesSkipped`, `params.count`). Keep handling existing Claude Design notes.

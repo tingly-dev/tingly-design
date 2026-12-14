@@ -305,7 +305,7 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
         <details open>
           <summary>{t('dash.result.title')}</summary>
           {s ? <ResultTable s={s} rows={lit} field={picked?.field} /> : <p className="hint">{t('dash.result.notRead')}</p>}
-          {showExports('local') && s?.status === 'ok' && s.columns.length > 0 && (
+          {showExports() && s?.status === 'ok' && s.columns.length > 0 && (
             <button className="btn ghost" onClick={() => download(`${entry.id}.csv`, tableToCsv({ columns: s.columns, rows: s.rows }), 'text/csv')}>
               {t('dash.result.downloadCsv')}
             </button>

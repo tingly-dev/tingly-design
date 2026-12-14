@@ -52,9 +52,9 @@ export function builtinEnabled(key: 'agent' | 'git'): boolean {
   return (key === 'agent' ? host?.builtinAgent : host?.builtinGit) !== false && supports(key);
 }
 
-/** Legacy shared menu followed server export; standalone browser actions were always available. */
-export function showExports(surface: 'shared' | 'local' = 'shared'): boolean {
-  return host?.export ?? (surface === 'local' || supports('export'));
+/** Browser downloads need no server renderer. The host may hide all export controls. */
+export function showExports(): boolean {
+  return host?.export !== false;
 }
 
 /** Body-level coordinates without styling, locking or hiding the host's other children. */

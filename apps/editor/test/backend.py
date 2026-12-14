@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from contextlib import ExitStack, contextmanager
 from urllib.request import Request, urlopen
 
@@ -104,6 +105,43 @@ def lifecycle(page, base, projects):
     print('rename, trash, collision, replacement and restored project OK', flush=True)
 
 
+def local_transfers(page, projects, sdk):
+    """Use the actual SDK picker, converter and downloads, not just capability flags."""
+    def pick(file, url):
+        page.locator('[aria-label="Import / Export"]').click()
+        with page.expect_file_chooser() as picker:
+            page.locator('.menu [role=menuitem]').first.click()
+        with page.expect_response(lambda r: r.request.method == 'PUT' and url in r.url) as saved:
+            picker.value.set_files(file)
+        assert saved.value.ok
+
+    def download(label):
+        page.locator('[aria-label="Import / Export"]').click()
+        with page.expect_download(timeout=45000) as result:
+            page.locator('.menu').get_by_text(label, exact=True).click()
+        return result.value.path()
+
+    sdk('fresh-docs')
+    pick({'name': 'proof.md', 'mimeType': 'text/markdown', 'buffer': b'# Transfer proof'}, '/file?path=doc.json')
+    sdk('fresh-docs')
+    assert 'Transfer proof' in download('Markdown').read_text()
+    sdk('fresh-slides')
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="blue"/></svg>'
+    pick({'name': 'proof.svg', 'mimeType': 'image/svg+xml', 'buffer': svg}, '/file?path=slides')
+    sdk('fresh-slides')
+    pptx = download('PowerPoint (.pptx)')
+    with zipfile.ZipFile(pptx) as archive:
+        assert archive.testzip() is None and any(n.endswith('.svg') for n in archive.namelist()), archive.namelist()
+    sdk('fresh-slides')
+    pick({'name': 'proof.pptx', 'mimeType': 'application/octet-stream', 'buffer': pptx.read_bytes()}, '/file?path=slides%2Fpptx-')
+    folder = projects / 'fresh-slides'
+    order = json.loads((folder / 'deck.json').read_text())['order']
+    assert len(order) == 2
+    slide = (folder / 'slides' / (order[-1] + '.html')).read_text()
+    assert 'fresh-slides' in slide and '<img ' in slide
+    assert next(folder.glob('uploads/pptx-*/source.pptx')).read_bytes() == pptx.read_bytes()
+
+
 def run(browser, backend):
     with ExitStack() as stack:
         work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -135,7 +173,7 @@ def run(browser, backend):
         if backend == 'go':
             caps = page.request.get(base + '/api/health').json()['backendCapabilities']
             expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'duplicateProject', 'renameProject',
-                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload'}
+                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive'}
             enabled = {k for k, v in caps.items() if v is True}
             assert enabled == expected, (expected - enabled, enabled - expected)
         else:
@@ -229,6 +267,7 @@ def run(browser, backend):
                 expect(page.locator(f'[data-project="{name}"] .specimen')).to_be_visible()
             print(backend, kind, 'existing + new OK', errors, flush=True)
         if backend == 'go':
+            local_transfers(page, projects, sdk)
             if os.getenv('G5_SHOTS'):
                 for lang in ['en', 'zh']:
                     for theme in ['light', 'dark']:
@@ -239,7 +278,7 @@ def run(browser, backend):
                         page.screenshot(path=Path(os.environ['G5_SHOTS']) / f'g5-{lang}-{theme}.png', animations='disabled')
             sdk('design')
             with page.expect_response(lambda r: r.request.method == 'PUT' and '/file?path=canvas.json' in r.url) as saved:
-                page.locator('input[type=file][accept^="image/png"]').first.set_input_files(ROOT / 'script/fixtures/backend-canvas/assets/pixel.png')
+                page.locator('input[type=file][accept*="image/png"]').first.set_input_files(ROOT / 'script/fixtures/backend-canvas/assets/pixel.png')
             assert saved.value.ok
             sdk('design')
             page.locator('[data-tab=files]').click()

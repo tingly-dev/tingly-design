@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { actionSource, canListProjects, canReadEntries, dispatchAction } from '../src/sdk/actions';
+import { actionSource, canImportMaterial, canListProjects, canReadEntries, dispatchAction } from '../src/sdk/actions';
 import { attachHost, builtinEnabled, showExports, supports, type EditorHost } from '../src/sdk/runtime';
 
 function mount(options: Partial<EditorHost> = {}) {
@@ -100,7 +100,7 @@ test('builtins can be omitted without revoking backend access or host actions', 
   session.export = true;
   assert.ok(showExports() && !supports('export'));
   delete session.export;
-  assert.equal(showExports(), false);
+  assert.ok(showExports() && !supports('export'));
   assert.equal(actionSource('git'), null);
 });
 
@@ -114,4 +114,22 @@ test('discovery and file inventory are independent opt-ins', (t) => {
   assert.ok(canListProjects() && !canReadEntries());
   delete session.navigate;
   assert.ok(!canListProjects());
+});
+
+test('local imports follow their storage requirements, including local PPTX conversion', (t) => {
+  const { session, detach } = mount({ capabilities: { upload: true }, export: false });
+  t.after(detach);
+  assert.ok(!canImportMaterial('slides', 'image'));
+  session.capabilities = { write: true, upload: true };
+  assert.ok(canImportMaterial('slides', 'drawing') && canImportMaterial('motion', 'drawing'));
+  assert.ok(canImportMaterial('design-system', 'font') && canImportMaterial('docs', 'image'));
+  assert.ok(!canImportMaterial('design', 'drawing') && !canImportMaterial('docs', 'markdown'));
+  assert.ok(!canImportMaterial('slides', 'pptx'));
+  session.capabilities.keepUpload = session.capabilities.assetList = true;
+  assert.ok(canImportMaterial('design', 'page') && canImportMaterial('docs', 'markdown'));
+  assert.ok(!canImportMaterial('dashboard', 'data'));
+  session.capabilities.assets = true;
+  assert.ok(canImportMaterial('dashboard', 'data') && canImportMaterial('slides', 'pptx'));
+  session.capabilities = undefined;
+  assert.ok(canImportMaterial('slides', 'pptx'));
 });

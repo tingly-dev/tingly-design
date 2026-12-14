@@ -6,7 +6,7 @@ const surface = {
   'apps/editor/src/sdk/create.tsx': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps'],
   'apps/editor/src/sdk/preview.tsx': ['ProjectPreview', 'ProjectPreviewProps', 'ProjectPreviewData', 'projectPreviewFromFiles'],
   'packages/editor-kit/src/components/ProjectKinds.tsx': ['PROJECT_KINDS', 'ProjectKind', 'getProjectKindInfo', 'ProjectKindIcon'],
-  'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps'],
+  'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps', 'DesignContextReader'],
   'packages/api-client/src/client.ts': ['DesignClientOptions', 'DesignClient', 'createDesignClient'],
   'packages/core/src/contract.ts': ['API_ROUTES', 'projectRoute', 'ApiClient', 'ApiError', 'ApiAuth', 'Transport',
     'projectActions', 'backendSupports', 'BackendCapabilities', 'FileState', 'Health', 'ServerEvent'],

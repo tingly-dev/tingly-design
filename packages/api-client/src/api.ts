@@ -1,8 +1,8 @@
 import type {
-  Actor, AiConfig, AiDraft, ApiClient, BrowseResult, ClaudeCommandCheck, ClaudeDesignKind, ClaudeDesignNote,
+  Actor, AiConfig, AiDraft, ApiClient, BrowseResult, ClaudeCommandCheck, ClaudeDesignNote,
   ClaudeEndpointTest, Conversation, DashQueryRequest, DashQueryResult, DeletedTabGroup, DesignSystemChoice, DocTab, DsUpdate,
   FileState, FolderGroup, FolderInfo, GitState, Health, ImageState, JournalEntry, LinkCheck, LinkMode, LinkSource,
-  LinkedPage, PptxAppendPlan, PptxDiagnostic, PptxReport, ProjectCard, ProjectKind, Reference, ServerEvent, Stage,
+  LinkedPage, PptxAppendPlan, ProjectCard, ProjectKind, Reference, ServerEvent, Stage,
   StagePlan, Transport, TrashedProject, Turn, VersionDetail, VersionList, VersionMeta, VersionRestore,
 } from '@dc/core';
 import { API_ROUTES, projectRoute, readJson, requestJson, requestWrite, subscribeEvents } from '@dc/core';
@@ -87,8 +87,9 @@ export function createApi(transport: Transport, server: string) {
       return { blob: await res.blob(), notes: JSON.parse(decodeURIComponent(res.headers.get('x-dc-notes') ?? '[]')) };
     },
     /** a project from a .zip, a Claude Design package or a Claude Docs .md; the name it was given (and the design systems or notes that came with it) come back */
-    importArchive: (file: File) =>
-      call(API_ROUTES.archiveImport(file.name), { method: 'POST', headers: { 'content-type': 'application/zip' }, body: file }).then((r) => json<{ name: string; systems: string[]; claudeDesign?: ClaudeDesignKind | 'docs'; notes: ClaudeDesignNote[]; pptx?: { report: string; source: string; diagnostics: PptxDiagnostic[]; slides: PptxReport['slides'] } }>(r)),
+    importArchive: (file: File, projectName?: string) =>
+      call(API_ROUTES.archiveImport(file.name, projectName), { method: 'POST', headers: { 'content-type': 'application/zip' }, body: file })
+        .then((r) => json<Awaited<ReturnType<ApiClient['importArchive']>>>(r)),
     /** rename a project's title and/or file it under a launcher group ('' takes it out of its group) */
     patchProject: (p: string, patch: { title?: string; group?: string }) =>
       call(projectRoute(p).base, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }).then((r) => json<{ ok: true }>(r)),
