@@ -5,7 +5,7 @@
  * stage (runtime.tsx, the scene under the playhead) both use this, so what
  * you edit and what you export are drawn by the same rules.
  */
-import { countText, easeProgress, planScene, type SceneElement } from '@dc/core';
+import { countText, easeProgress, fillOf, planScene, type SceneElement } from '@dc/core';
 import { syncGifs } from './gifSync';
 
 interface Counter {
@@ -65,8 +65,8 @@ export function animateScene(els: Element[], start: number, duration: number): S
       delay: start + p.delay,
       duration: p.duration,
       easing: p.easing,
-      // an exit must not hold its first frame over the entrance before it
-      fill: p.kind === 'out' || (p.kind === 'keys' && p.composite === 'replace') ? 'forwards' : 'both',
+      // an exit must not hold its first frame over the entrance before it (the pure sampler reads the same rule)
+      fill: fillOf(p),
       composite: p.composite,
     });
     anim.pause();

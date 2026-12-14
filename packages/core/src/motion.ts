@@ -20,6 +20,7 @@ import type { HumanOp } from './ops';
 import { attr, type DcDoc, type DcElement } from './parse';
 import { formatNameOf, MAX_FORMAT_PX, sizeName, validSize } from './boardSizes';
 import { fxIssues } from './motionFx';
+import { easeAt, springEasingOf, springTokenOf } from './motionEase';
 import { checkSlide, type SlideIssue } from './slides';
 import { parseStyle } from './style';
 import { parseTime } from './motionTime';
@@ -211,9 +212,15 @@ const EASINGS: Record<string, string> = {
   spring: 'cubic-bezier(.3,1.6,.5,1)',
 };
 
-/** A CSS easing for a token, or null. Accepts the names above, cubic-bezier(…) and steps(…), written without spaces. */
+/**
+ * A CSS easing for a token, or null. Accepts the names above, cubic-bezier(…) and steps(…),
+ * and the springs (`gentle`, `snappy`, `bouncy`, `spring(bounce)`, `spring(k,c[,m])`, compiled
+ * to `linear()` by motionEase.ts), written without spaces.
+ */
 export function easingOf(token: string): string | null {
   if (EASINGS[token]) return EASINGS[token];
+  const spring = springEasingOf(token);
+  if (spring) return spring;
   if (/^cubic-bezier\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)$/.test(token)) return token;
   if (/^steps\(\s*\d+\s*(,\s*(start|end|jump-none|jump-both|jump-start|jump-end)\s*)?\)$/.test(token)) return token;
   return null;
@@ -321,7 +328,7 @@ export function animDefaults(preset: MotionPreset, dir: 'in' | 'out'): { duratio
 /** The named curve for a CSS easing, or the easing itself (cubic-bezier(…) round-trips). */
 export function easingTokenOf(easing: string): string {
   for (const [token, css] of Object.entries(EASINGS)) if (css === easing) return token;
-  return easing;
+  return springTokenOf(easing) ?? easing;
 }
 
 /** Back to the attribute: `rise 500ms @0.2s ease-out`, leaving out what the preset defaults to. */
@@ -671,11 +678,7 @@ export function countText(text: string, p: number): string {
 
 /** Progress through an easing, for the few things the runtime steps by hand (`count`). */
 export function easeProgress(easing: string, p: number): number {
-  const x = Math.min(1, Math.max(0, p));
-  if (easing === 'linear') return x;
-  if (easing === 'ease-in') return x * x * x;
-  if (easing === 'ease-in-out') return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  return 1 - Math.pow(1 - x, 3); // ease-out and the rest
+  return easeAt(easing, p);
 }
 
 // ------------------------------------------------------------------ formats
@@ -846,25 +849,41 @@ export function within(el: DcElement, root: DcElement): boolean {
  * When each element of a scene file is on screen, in one format: tid → its
  * window relative to the scene. The section itself is always on screen.
  */
-export function sceneVisibility(
-  doc: DcDoc,
-  format: string,
-  formats: string[],
-): { duration: number; windows: Map<number, { from: number; to: number }>; settled: number } {
+/**
+ * A scene file's section and its descendants as one format shows them: what
+ * `data-only` leaves out is dropped, overrides are merged. The list `planScene`
+ * indexes into, with each entry's element in the parsed file.
+ */
+export function sceneElements(doc: DcDoc, format: string, formats: string[]): { el: DcElement; element: SceneElement }[] {
   const section = doc.elements.find((e) => e.tag === 'section' && !e.parent);
-  const windows = new Map<number, { from: number; to: number }>();
-  if (!section) return { duration: DEFAULT_SCENE_MS, windows, settled: 0 };
-  const shown: { el: DcElement; attrs: Record<string, string> }[] = [];
+  if (!section) return [];
+  const shown: { el: DcElement; element: SceneElement }[] = [];
   for (const e of doc.elements) {
     if (e !== section && !within(e, section)) continue;
     let gone = false;
     for (let p: DcElement | null = e; p; p = p.parent) if (!attrsForFormat(Object.fromEntries(p.attrs.map((a) => [a.name, a.value])), format, formats)) gone = true;
     if (gone) continue;
-    shown.push({ el: e, attrs: attrsForFormat(Object.fromEntries(e.attrs.map((a) => [a.name, a.value])), format, formats)! });
+    const attrs = attrsForFormat(Object.fromEntries(e.attrs.map((a) => [a.name, a.value])), format, formats)!;
+    shown.push({ el: e, element: { tag: e.tag, attrs, text: e.children.some((c) => c.kind === 'el') ? undefined : e.children.map((c) => (c.kind === 'text' ? c.text : '')).join('') } });
   }
-  const duration = parseTime(shown[0]?.attrs['data-duration']) ?? DEFAULT_SCENE_MS;
+  return shown;
+}
+
+/**
+ * When each element of a scene file is on screen, in one format: tid → its
+ * window relative to the scene. The section itself is always on screen.
+ */
+export function sceneVisibility(
+  doc: DcDoc,
+  format: string,
+  formats: string[],
+): { duration: number; windows: Map<number, { from: number; to: number }>; settled: number } {
+  const windows = new Map<number, { from: number; to: number }>();
+  const shown = sceneElements(doc, format, formats);
+  if (!shown.length) return { duration: DEFAULT_SCENE_MS, windows, settled: 0 };
+  const duration = parseTime(shown[0].element.attrs['data-duration']) ?? DEFAULT_SCENE_MS;
   const plan = planScene(
-    shown.map(({ el, attrs }) => ({ tag: el.tag, attrs, text: el.children.some((c) => c.kind === 'el') ? undefined : el.children.map((c) => (c.kind === 'text' ? c.text : '')).join('') })),
+    shown.map((x) => x.element),
     duration,
   );
   for (const v of plan.visible) windows.set(shown[v.index].el.tid, { from: v.from, to: v.to });

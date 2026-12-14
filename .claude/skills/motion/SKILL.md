@@ -51,6 +51,7 @@ On any element:
 - Presets: `fade rise drop left right scale pop zoom slam spin blur wipe type count`. `type` reveals text left to right in steps; `count` counts a number up (keeps grouping, decimals and units).
 - `data-keys="x: 0@0 120@2s ease-in-out; scale: 1@2s 1.2@3s"` — keyframe tracks on `x`, `y` (px), `scale`, `rotate` (deg) and `opacity`; the easing after a key eases the segment arriving at it; `steps(1)` makes a jump.
 - Times are `500ms`, `0.5s` or `2` (seconds), measured from the start of the scene.
+- Easings (one word, no spaces): `linear ease ease-in ease-out ease-in-out smooth snap spring`, `cubic-bezier(a,b,c,d)`, `steps(n)`, and real springs: `gentle` (no bounce), `snappy` (a little), `bouncy` (visible overshoot), `spring(0.3)` (bounce −1…1) or `spring(170,26)` (stiffness, damping[, mass]). A spring keeps the written duration and only shapes the motion: entrances `snappy`, playful pops `bouncy`, camera moves `gentle`; keep bounce off text that must be read.
 
 A scene's note is one `<aside>`, the section's last child, plain text up to 4000 characters, the same as speaker notes in a slide (see the slides skill). It is the person's note on that scene: the editor never draws or renders it, so it is safe to keep, and you read it as context, not as extra tasks.
 
