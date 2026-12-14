@@ -2,6 +2,7 @@ import type en from '../en/app';
 import type { Locale } from '../../types';
 
 export default {
+  duplicateProjectTitle: '{{title}}（副本）',
   actor: {
     human: '手改',
     jquery: 'jQuery',
