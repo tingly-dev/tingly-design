@@ -7,7 +7,9 @@
  * transition (keyed colour, rotation, translation, scale and a `data-to`
  * colour), so the move must start from what those left on screen: at every
  * moment of the overlap the two copies lie on each other in the same colour,
- * and Chrome agrees with the sampler.
+ * and Chrome agrees with the sampler. A third carried element morphs onto another's
+ * box at a beat-relative time (`@turn`), so the move also starts from where the
+ * continuity layer's references and measured boxes left it.
  *
  * The browser is found as in `agreement.test.ts`; without one the test is skipped.
  */
@@ -17,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { chromium, type Browser } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { motionModelOf, motionTimeline, parseColor, sampleScene, type MagicSnapshot, type SceneElement, type SceneWindow } from '@dc/core';
+import { motionModelOf, motionTimeline, parseColor, sampleScene, type Box, type MagicSnapshot, type SceneElement, type SceneWindow } from '@dc/core';
 
 const chrome = [process.env.CHROME, process.env.DC_CHROME, safe(() => chromium.executablePath()), ...installed()].find((p): p is string => !!p && existsSync(p));
 if (!chrome) console.warn('magic agreement skipped: no Chrome (set CHROME or PLAYWRIGHT_BROWSERS_PATH)');
@@ -40,15 +42,18 @@ function safe<T>(f: () => T): T | undefined {
 
 const box = (l: number, t: number, w: number, h: number, more = '') => `position:absolute;left:${l}px;top:${t}px;width:${w}px;height:${h}px;margin:0${more}`;
 const SCENE_A = `
-<section id="a" data-duration="3.5s" data-transition="magic 900ms" style="position:relative;width:1280px;height:720px;font:40px/1.2 sans-serif;background:#fff">
+<section id="a" data-beats="turn 1.2s" data-duration="3.5s" data-transition="magic 900ms" style="position:relative;width:1280px;height:720px;font:40px/1.2 sans-serif;background:#fff">
   <div id="mark" style="${box(100, 100, 200, 200, ';background:#c6f432;border-radius:0px')}"
     data-keys="background: #c6f432@1.5s #7c5cff@2.6s; rotate: 0@0 30@1s; x: 0@0 120@1s; y: 0@0 -40@1s; scale: 1@0 1.25@1s"></div>
   <p id="label" style="${box(100, 450, 300, 60, ';color:#000000')}" data-to="@1s 300ms; color:#ff0000">Hello</p>
+  <div id="chip" style="${box(500, 120, 80, 80, ';background:#ff8800;border-radius:0px')}" data-to="@turn+100ms 600ms; morph:#slot"></div>
+  <div id="slot" style="${box(900, 300, 240, 120, ';background:#2563eb;border-radius:0px')}"></div>
 </section>`;
 const SCENE_B = `
 <section id="b" data-duration="2s" style="position:relative;width:1280px;height:720px;font:40px/1.2 sans-serif;background:#fff">
   <div id="mark" style="${box(800, 200, 300, 300, ';background:#7c5cff;border-radius:0px')}"></div>
   <p id="label" style="${box(700, 600, 300, 60, ';color:#0000ff')}">Hello</p>
+  <div id="chip" style="${box(200, 500, 160, 90, ';background:#16a34a;border-radius:0px')}"></div>
 </section>`;
 
 const timeline = motionTimeline([
@@ -76,6 +81,8 @@ interface Read {
 interface PageResult {
   elements: SceneElement[][];
   snaps: Record<string, MagicSnapshot>[];
+  /** Layout boxes by scene and element, as the player measures them for the camera and morphs. */
+  boxes: (Box | null)[][];
   /** reads[time][scene][element] */
   reads: Read[][][];
 }
@@ -103,7 +110,7 @@ beforeAll(async () => {
   result = await page.evaluate(
     ({ times, wins }) => {
       type M = typeof import('../src/sceneAnim') & typeof import('../src/magicSnapshot');
-      const { animateScene, sceneElementsOf, planMagicMoves, playMagicMoves, snapshot } = (window as unknown as { Magic: M }).Magic;
+      const { animateScene, sceneElementsOf, layoutBox, planMagicMoves, playMagicMoves, snapshot } = (window as unknown as { Magic: M }).Magic;
       const sections = ['a', 'b'].map((id) => document.getElementById(id)!);
       const lists = sections.map((s) => [s, ...Array.from(s.querySelectorAll('*'))]);
       const elements = lists.map((els) => sceneElementsOf(els));
@@ -117,6 +124,7 @@ beforeAll(async () => {
         const sr = els[0].getBoundingClientRect();
         return Object.fromEntries(els.map((el, i) => [i, snapshot(el, sr, 1)]));
       });
+      const boxes = lists.map((els) => els.map((el) => layoutBox(el, els[0])));
       const planned = planMagicMoves([[hosts[0], hosts[1]]], 1280);
       all.forEach((a, i) => (a.effect = effects[i]));
       const magic = playMagicMoves(planned);
@@ -147,7 +155,7 @@ beforeAll(async () => {
         for (const a of magic) a.currentTime = t;
         return lists.map(read);
       });
-      return { elements, snaps, reads };
+      return { elements, snaps, boxes, reads };
     },
     { times: TIMES, wins: timeline.scenes },
   );
@@ -173,12 +181,14 @@ describe.skipIf(!chrome)('magic move: chrome agrees with the sampler', () => {
       'wide',
       ['a', 'b'].map((id, i) => ({ id, elements: result.elements[i] })),
       (scene, _side, index) => result.snaps[scene === 'a' ? 0 : 1][index],
+      (scene) => ({ box: (index) => result.boxes[scene === 'a' ? 0 : 1][index] ?? null }),
     );
   const MARK = 1;
   const LABEL = 2;
+  const CHIP = 3;
 
   it('pairs the mark and the label', () => {
-    expect(model().scenes[0].magic?.map((p) => p.key)).toEqual(['mark', 'label']);
+    expect(model().scenes[0].magic?.map((p) => p.key)).toEqual(['mark', 'label', 'chip']);
   });
 
   it('the two copies lie on each other from the first frame of the transition, in the colour on screen', () => {
@@ -187,6 +197,7 @@ describe.skipIf(!chrome)('magic move: chrome agrees with the sampler', () => {
       for (const [i, prop] of [
         [MARK, 'background'],
         [LABEL, 'color'],
+        [CHIP, 'background'],
       ] as const) {
         const at = `t=${t} #${i}`;
         near(`${at} cx`, a[i].cx, b[i].cx, 1);
@@ -204,6 +215,11 @@ describe.skipIf(!chrome)('magic move: chrome agrees with the sampler', () => {
     sameColor('label at the start', atStart[LABEL].color, '#ff0000');
     near('mark centre held', atStart[MARK].cx, before[MARK].cx, 1);
     near('mark rotation held', atStart[MARK].rotate, 30, 0.1);
+    // the chip starts from the slot it morphed onto, in the slot's colour and size
+    sameColor('chip morphed', atStart[CHIP].background, '#2563eb');
+    near('chip centre held', atStart[CHIP].cx, before[CHIP].cx, 1);
+    near('chip on the slot', atStart[CHIP].cx, 900 + 120, 1);
+    near('chip width', atStart[CHIP].w, 240, 1);
   });
 
   it('every value Chrome draws is what the sampler says', () => {
@@ -212,8 +228,8 @@ describe.skipIf(!chrome)('magic move: chrome agrees with the sampler', () => {
       m.scenes.forEach((s, si) => {
         const local = t - s.start;
         if (local < 0 || local > s.duration) return;
-        const want = sampleScene(s.plan, s.elements.length, local);
-        for (const i of [MARK, LABEL]) {
+        const want = sampleScene(s.plan, s.elements.length, local, undefined, { box: (index) => result.boxes[si][index] ?? null });
+        for (const i of [MARK, LABEL, CHIP]) {
           const g = result.reads[k][si][i];
           const v = want[i];
           const at = `t=${t} ${s.id} #${i}`;

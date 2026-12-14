@@ -4,7 +4,7 @@
  * same snapshots to the Lottie and SVG writers so they plan the same moves.
  */
 import { alignOf, fillOf, planMagic, planScene, type AnimPlan, type MagicElement, type MagicPlan, type MagicSnapshot, type SceneWindow } from '@dc/core';
-import { pathOffset } from './sceneAnim';
+import { layoutBox, pathOffset } from './sceneAnim';
 
 /** What a magic move reads of an element: its layout box in scene px (centre as drawn), and its look as computed. */
 export function snapshot(el: Element, sectionRect: DOMRect, k: number): MagicSnapshot {
@@ -47,7 +47,7 @@ export interface MagicHost {
  * Plan the magic moves between each scene and the next (`jobs`, in timeline
  * order) the way core's `motionModelOf` does: snapshots measured in the page
  * (call with every animation set aside, so they are the elements as written), and
- * each scene's own plans, with the path offsets measured here, sampled at the
+ * each scene's own plans, with the path offsets and layout boxes measured here, sampled at the
  * transition's start and end so a move starts from what keys, states and paths
  * left on screen. A scene that arrives by a magic move keeps those plans in its own.
  */
@@ -61,7 +61,11 @@ export function planMagicMoves(jobs: (readonly [MagicHost, MagicHost])[], width:
   };
   const sceneOf = (h: MagicHost) => ({
     plan: { plans: [...planScene(h.elements, h.win.duration).plans, ...(arrived.get(h) ?? [])] },
-    opts: { path: (index: number, target: string, anchor: 'center' | 'tip') => pathOffset(h.els[index], h.els[0], target, anchor) },
+    opts: {
+      path: (index: number, target: string, anchor: 'center' | 'tip') => pathOffset(h.els[index], h.els[0], target, anchor),
+      // the camera and morphs aim at layout boxes, read here as `animateScene` reads them
+      box: (index: number) => (h.els[index] ? layoutBox(h.els[index], h.els[0]) : null),
+    },
   });
   return jobs.map(([a, b]) => {
     const mOut = measure(a);
