@@ -377,3 +377,42 @@ describe('vector export of the 02a vocabulary and magic move', () => {
     expect(issues.map((i) => i.code)).toEqual(['caret', 'look']);
   });
 });
+
+describe('vector export of a magic move after keys and a path', () => {
+  const m: MotionJson = { ...motion, formats: { wide: { size: [400, 200] } }, order: ['p', 'q'] };
+  const src = {
+    p: '<section id="p" data-duration="2s" data-transition="magic 500ms linear"><div id="dot" style="position:absolute;left:0px;top:0px;width:20px;height:20px;background:#c6f432" data-keys="background: #c6f432@0.2s #7c5cff@0.8s; rotate: 0@0 45@1s" data-path="#to @0s 600ms"></div><b id="to" style="position:absolute;left:200px;top:100px;width:10px;height:10px"></b></section>',
+    q: '<section id="q" data-duration="2s"><div id="dot" style="position:absolute;left:300px;top:20px;width:40px;height:40px;background:#7c5cff"></div></section>',
+  };
+  const els = (id: 'p' | 'q') => sceneElements(parseDc(src[id]), 'wide', ['wide']).map((x) => x.element);
+  const cap = (): VectorCapture => ({
+    format: 'wide',
+    size: [400, 200],
+    scale: 1,
+    scenes: [
+      {
+        id: 'p',
+        elements: els('p'),
+        layers: [],
+        // the dot's centre (10, 10) onto the target's (205, 105)
+        paths: [{ index: 1, target: 'to', anchor: 'center', dx: 195, dy: 95 }],
+        magic: { 1: { box: { x: 0, y: 0, w: 20, h: 20 }, opacity: 1, rotate: 0, background: 'rgb(198, 244, 50)' } },
+      },
+      { id: 'q', elements: els('q'), layers: [], magic: { 1: { box: { x: 300, y: 20, w: 40, h: 40 }, opacity: 1, rotate: 0, background: 'rgb(124, 92, 255)' } } },
+    ],
+  });
+
+  it('starts the move where the path and the keys left the element, in the keyed colour', () => {
+    const model = vectorModel(m, cap());
+    const sample = (si: number, t: number) => sampleScene(model.scenes[si].plan, model.scenes[si].elements.length, t, undefined, vectorSampleOptions(cap().scenes[si]))[1];
+    const out = sample(0, 1500);
+    const inn = sample(1, 0);
+    expect(out).toMatchObject({ x: 195, y: 95, background: 'rgb(124, 92, 255)' });
+    expect(out.rotate).toBeCloseTo(45, 6);
+    // the arriving copy (centre 320, 40, twice the size) lies on the leaving one (centre 205, 105)
+    expect(320 + inn.x).toBeCloseTo(205, 3);
+    expect(40 + inn.y).toBeCloseTo(105, 3);
+    expect(inn.scale).toBeCloseTo(0.5, 3);
+    expect(inn.rotate).toBeCloseTo(45, 6);
+  });
+});

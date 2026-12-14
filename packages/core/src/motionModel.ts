@@ -101,13 +101,16 @@ export type MagicMeasure = (scene: string, side: 'out' | 'in', index: number) =>
  * descendants in source order with `parent` filled, the list `planScene` indexes).
  * The runtime hands its own lists here (a vector export measures the page it plays),
  * so the plans index exactly the elements it drew; `measure` then gives magic moves
- * the measured boxes instead of the inline styles that stand in for layout.
+ * the measured boxes instead of the inline styles that stand in for layout, and
+ * `layout` the path offsets and line counts a scene's sampler needs, so a magic
+ * move starts from where a path left its element.
  */
 export function motionModelOf(
   motion: Pick<MotionJson, 'formats' | 'fps' | 'speed'>,
   format: string,
   input: { id: string; elements: SceneElement[] }[],
   measure?: MagicMeasure,
+  layout?: (scene: string) => SampleOptions | undefined,
 ): MotionModel {
   const timeline = motionTimeline(input.map((s) => ({ id: s.id, duration: s.elements[0]?.attrs['data-duration'], transition: s.elements[0]?.attrs['data-transition'] })));
   const scenes: ModelScene[] = input.map((s, i) => {
@@ -153,7 +156,11 @@ export function motionModelOf(
     const next = scenes[i + 1];
     if (s.transition.kind !== 'magic' || !next) return;
     const snap = measure ? (side: 'out' | 'in', index: number) => measure(side === 'out' ? s.id : next.id, side, index) : undefined;
-    const m = planMagic(input[i].elements, input[i + 1].elements, s.duration, s.transition, snap);
+    // the move starts from what each scene's own plans leave on screen (sampled with the layout the caller knows)
+    const m = planMagic(input[i].elements, input[i + 1].elements, s.duration, s.transition, snap, {
+      out: { plan: { plans: [...s.plan.plans] }, opts: layout?.(s.id) },
+      in: { plan: { plans: [...next.plan.plans] }, opts: layout?.(next.id) },
+    });
     s.magic = m.pairs;
     s.plan.plans.push(...m.out);
     next.plan.plans.push(...m.in);

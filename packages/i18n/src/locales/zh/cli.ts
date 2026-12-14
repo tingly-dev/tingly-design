@@ -293,6 +293,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
     negativeTime: '{{field}} 会变成 {{value}}，早于场景开始。',
     badDuration: '时长必须大于 0（给的是 {{value}}）。',
     badPreset: '“{{preset}}”不是预设。预设有：{{presets}}',
+    badCaret: '光标只能配 type（入场）或 erase（退场），不能配 {{preset}}。',
     needPreset: '{{element}} 还没有进场：给一个 “preset”。',
     needPresetOut: '{{element}} 还没有退场：给一个 “preset”。',
     badEasing: '“{{easing}}”不是缓动：可用 linear、ease-out、smooth、snappy、bouncy、gentle、spring(0.3)、cubic-bezier(…) 或 steps(n)。',

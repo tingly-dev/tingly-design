@@ -17,9 +17,13 @@
  * Pure: matching reads attributes; the plans take a snapshot of each element
  * (its box and appearance). The runtime measures the snapshot in the page; the
  * model (no layout) reads it from inline styles, which knows an absolutely
- * placed box and leaves geometry out otherwise.
+ * placed box and leaves geometry out otherwise. A snapshot is the element as
+ * written; when the scenes' own plans are given, what they leave on screen at
+ * the transition's start and end (key tracks, state changes, paths) is laid
+ * over it (`snapshotAt`), so a keyed colour or rotation is where the move starts.
  */
-import type { AnimPlan, MotionIssue, SceneElement, SceneWindow } from './motion';
+import type { AnimPlan, MotionIssue, SceneElement, ScenePlan, SceneWindow } from './motion';
+import { planProgress, sampleScene, type MotionValues, type SampleOptions } from './motionSample';
 import { parseStyle } from './style';
 
 /** The easing of a transition that names none (the fade's old curve). */
@@ -205,6 +209,38 @@ export function snapshotOf(el: SceneElement): MagicSnapshot {
   return out;
 }
 
+/** Whether a plan in effect at `t` sets element `index`'s opacity (the sampler reports 1 when nothing does). */
+function opacityAnimated(plans: AnimPlan[], index: number, t: number): boolean {
+  return plans.some((p) => p.index === index && !p.pieces && p.keyframes.some((k) => 'opacity' in k) && planProgress(p, t) != null);
+}
+
+/**
+ * The snapshot of an element as written with its sampled values `v` laid over
+ * it: translation moves the box, scale (and a keyed width / height) resizes it
+ * round where it is drawn, rotation adds, and a colour, a corner or an opacity
+ * an animation sets replaces the written one. `opacity` says whether an
+ * animation sets the opacity at all.
+ */
+export function snapshotAt(snap: MagicSnapshot, v: MotionValues, opacity = true): MagicSnapshot {
+  const out: MagicSnapshot = { ...snap };
+  const sx = v.scale;
+  const sy = v.scaleY ?? v.scale;
+  if (snap.box) {
+    const w = v.width ?? snap.box.w;
+    const h = v.height ?? snap.box.h;
+    const cx = snap.box.x + w / 2 + v.x;
+    const cy = snap.box.y + h / 2 + v.y;
+    out.box = { x: cx - (w * sx) / 2, y: cy - (h * sy) / 2, w: w * sx, h: h * sy };
+  }
+  if (snap.fontSize != null) out.fontSize = snap.fontSize * sy;
+  out.rotate = (snap.rotate ?? 0) + v.rotate;
+  if (opacity) out.opacity = v.opacity;
+  if (v.color) out.color = v.color;
+  if (v.background) out.background = v.background;
+  if (v.radius != null) out.radius = v.radius;
+  return out;
+}
+
 // ------------------------------------------------------------------ plans
 
 export interface MagicTiming {
@@ -219,15 +255,8 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 /** Keyframes a scaled corner is drawn through: the written radius is divided by the scale of the moment, so the corner on screen stays round. */
 export const RADIUS_STEPS = 12;
 
-/**
- * The plans that carry one pair: in each scene up to two `magic` plans, one
- * for the transform (added on what the element already does) and one for its
- * appearance (replacing it only inside the transition). Empty when the two are alike.
- */
-export function planMagicPair(pair: MagicPair, a: MagicSnapshot, b: MagicSnapshot, timing: MagicTiming): { out: AnimPlan[]; in: AnimPlan[] } {
-  const res: { out: AnimPlan[]; in: AnimPlan[] } = { out: [], in: [] };
-  const base = { kind: 'magic' as const, duration: timing.duration, easing: timing.easing };
-  // transform: the arriving copy starts where the leaving one is; the leaving copy ends where the arriving one is
+/** How a pair's copies move: the arriving copy from `a`'s place onto `b`, the leaving copy from its own onto `b`'s. */
+function movesOf(a: MagicSnapshot, b: MagicSnapshot) {
   const moveIn: Record<string, string> = {};
   const moveOut: Record<string, string> = {};
   const restIn: Record<string, string> = {};
@@ -275,19 +304,40 @@ export function planMagicPair(pair: MagicPair, a: MagicSnapshot, b: MagicSnapsho
     moveOut.rotate = `${fmt(b.rotate - a.rotate)}deg`;
     restOut.rotate = '0deg';
   }
-  if (Object.keys(moveIn).length) {
-    res.in.push({ ...base, index: pair.to, keyframes: [moveIn, restIn], delay: 0, composite: 'add' });
-    res.out.push({ ...base, index: pair.from, keyframes: [restOut, moveOut], delay: timing.outDelay, composite: 'add' });
-  }
+  return { moveIn, moveOut, restIn, restOut, scaled };
+}
+
+/**
+ * The plans that carry one pair: in each scene up to two `magic` plans, one
+ * for the transform (added on what the element already does) and one for its
+ * appearance (replacing it only inside the transition). Empty when the two are alike.
+ *
+ * `a` and `b` are the two copies as the transition starts; `ends` as it ends,
+ * when what the scenes animate underneath changes them meanwhile (by default the
+ * same). The arriving copy is moved from `a` onto `b`, the leaving copy's added
+ * move is reckoned at the end so it lands on the arriving one, and the
+ * appearance goes from the leaving copy's start to the arriving copy's end.
+ */
+export function planMagicPair(pair: MagicPair, a: MagicSnapshot, b: MagicSnapshot, timing: MagicTiming, ends?: { a: MagicSnapshot; b: MagicSnapshot }): { out: AnimPlan[]; in: AnimPlan[] } {
+  const res: { out: AnimPlan[]; in: AnimPlan[] } = { out: [], in: [] };
+  const base = { kind: 'magic' as const, duration: timing.duration, easing: timing.easing };
+  const aEnd = ends?.a ?? a;
+  const bEnd = ends?.b ?? b;
+  // transform: the arriving copy starts where the leaving one is; the leaving copy ends where the arriving one is
+  const start = movesOf(a, b);
+  const end = ends ? movesOf(aEnd, bEnd) : start;
+  if (Object.keys(start.moveIn).length) res.in.push({ ...base, index: pair.to, keyframes: [start.moveIn, start.restIn], delay: 0, composite: 'add' });
+  if (Object.keys(end.moveOut).length) res.out.push({ ...base, index: pair.from, keyframes: [end.restOut, end.moveOut], delay: timing.outDelay, composite: 'add' });
   // appearance: both copies wear the same in-between values
   const from: Record<string, string | number> = {};
   const to: Record<string, string | number> = {};
-  if (a.opacity != null && b.opacity != null && !near(a.opacity, b.opacity)) ((from.opacity = a.opacity), (to.opacity = b.opacity));
-  if (a.color && b.color && parseRgba(a.color)?.join() !== parseRgba(b.color)?.join()) ((from.color = a.color), (to.color = b.color));
-  if (a.background && b.background && parseRgba(a.background)?.join() !== parseRgba(b.background)?.join())
-    ((from.backgroundColor = a.background), (to.backgroundColor = b.background));
-  const rounded = a.radius != null && b.radius != null && (a.radius > 0 || b.radius > 0);
-  if (rounded && !scaled && !near(a.radius!, b.radius!)) ((from.borderRadius = `${fmt(a.radius!)}px`), (to.borderRadius = `${fmt(b.radius!)}px`));
+  if (a.opacity != null && bEnd.opacity != null && !near(a.opacity, bEnd.opacity)) ((from.opacity = a.opacity), (to.opacity = bEnd.opacity));
+  if (a.color && bEnd.color && parseRgba(a.color)?.join() !== parseRgba(bEnd.color)?.join()) ((from.color = a.color), (to.color = bEnd.color));
+  if (a.background && bEnd.background && parseRgba(a.background)?.join() !== parseRgba(bEnd.background)?.join())
+    ((from.backgroundColor = a.background), (to.backgroundColor = bEnd.background));
+  const rounded = a.radius != null && bEnd.radius != null && (a.radius > 0 || bEnd.radius > 0);
+  const scaled = start.scaled ?? end.scaled;
+  if (rounded && !scaled && !near(a.radius!, bEnd.radius!)) ((from.borderRadius = `${fmt(a.radius!)}px`), (to.borderRadius = `${fmt(bEnd.radius!)}px`));
   if (Object.keys(from).length) {
     res.in.push({ ...base, index: pair.to, keyframes: [from, to], delay: 0, composite: 'replace' });
     res.out.push({ ...base, index: pair.from, keyframes: [{ ...from }, { ...to }], delay: timing.outDelay, composite: 'replace' });
@@ -295,16 +345,17 @@ export function planMagicPair(pair: MagicPair, a: MagicSnapshot, b: MagicSnapsho
   // a scaled box would stretch its corners: each copy writes the radius divided by its scale of the moment
   // (Framer Motion's correction), so both draw the same round corner while the box changes shape
   if (rounded && scaled && !a.text && !b.text) {
-    const { sx, sy } = scaled;
     const steps = (scaleAt: (u: number) => [number, number]) =>
       Array.from({ length: RADIUS_STEPS + 1 }, (_, i) => {
         const u = i / RADIUS_STEPS;
-        const r = a.radius! + (b.radius! - a.radius!) * u;
+        const r = a.radius! + (bEnd.radius! - a.radius!) * u;
         const [kx, ky] = scaleAt(u);
         return { borderRadius: `${fmt(r / kx)}px / ${fmt(r / ky)}px`, offset: u };
       });
-    res.in.push({ ...base, index: pair.to, keyframes: steps((u) => [sx + (1 - sx) * u, sy + (1 - sy) * u]), delay: 0, composite: 'replace' });
-    res.out.push({ ...base, index: pair.from, keyframes: steps((u) => [1 + (1 / sx - 1) * u, 1 + (1 / sy - 1) * u]), delay: timing.outDelay, composite: 'replace' });
+    const si = start.scaled ?? { sx: 1, sy: 1 };
+    const so = end.scaled ?? { sx: 1, sy: 1 };
+    res.in.push({ ...base, index: pair.to, keyframes: steps((u) => [si.sx + (1 - si.sx) * u, si.sy + (1 - si.sy) * u]), delay: 0, composite: 'replace' });
+    res.out.push({ ...base, index: pair.from, keyframes: steps((u) => [1 + (1 / so.sx - 1) * u, 1 + (1 / so.sy - 1) * u]), delay: timing.outDelay, composite: 'replace' });
   }
   return res;
 }
@@ -318,10 +369,19 @@ export interface MagicPlan {
   issues: MagicIssue[];
 }
 
+/** A scene's own plans (before this transition's are added) and what its sampler needs from layout. */
+export interface MagicScenePlan {
+  plan: Pick<ScenePlan, 'plans'>;
+  opts?: SampleOptions;
+}
+
 /**
  * Everything a `magic` transition adds to its two scenes. `outDuration` is the
- * leaving scene's length; `snap` says what each element looks like (inline
- * styles by default, a measurement in the browser).
+ * leaving scene's length; `snap` says what each element looks like as written
+ * (inline styles by default, a measurement in the browser). With `scenes`, the
+ * two scenes' own plans are sampled at the transition's start and end and laid
+ * over the snapshots, so the move starts from what is on screen (a keyed
+ * colour, rotation, translation, scale or opacity), not from the written style.
  */
 export function planMagic(
   out: MagicElement[],
@@ -329,13 +389,29 @@ export function planMagic(
   outDuration: number,
   transition: Pick<SceneWindow['transition'], 'duration' | 'easing'>,
   snap: (scene: 'out' | 'in', index: number, el: MagicElement) => MagicSnapshot = (_s, _i, el) => snapshotOf(el),
+  scenes?: { out: MagicScenePlan; in: MagicScenePlan },
 ): MagicPlan {
   const { pairs, issues } = matchMagic(out, inn);
   const timing: MagicTiming = { outDelay: outDuration - transition.duration, duration: transition.duration, easing: transition.easing ?? TRANSITION_EASING };
   const res: MagicPlan = { pairs, out: [], in: [], issues };
   if (transition.duration <= 0) return res;
+  const cache = new Map<string, MotionValues[]>();
+  const at = (side: 'out' | 'in', index: number, t: number, written: MagicSnapshot): MagicSnapshot => {
+    const s = scenes?.[side];
+    if (!s) return written;
+    const k = `${side}@${t}`;
+    let values = cache.get(k);
+    if (!values) cache.set(k, (values = sampleScene(s.plan, (side === 'out' ? out : inn).length, t, undefined, s.opts)));
+    return snapshotAt(written, values[index], opacityAnimated(s.plan.plans, index, t));
+  };
+  const t0 = timing.outDelay;
+  const t1 = timing.outDelay + timing.duration;
   for (const p of pairs) {
-    const plans = planMagicPair(p, snap('out', p.from, out[p.from]), snap('in', p.to, inn[p.to]), timing);
+    const a = snap('out', p.from, out[p.from]);
+    const b = snap('in', p.to, inn[p.to]);
+    const plans = scenes
+      ? planMagicPair(p, at('out', p.from, t0, a), at('in', p.to, 0, b), timing, { a: at('out', p.from, t1, a), b: at('in', p.to, timing.duration, b) })
+      : planMagicPair(p, a, b, timing);
     res.out.push(...plans.out);
     res.in.push(...plans.in);
   }

@@ -105,7 +105,16 @@ export function vectorModel(
       const s = scenes.find((x) => x.id === scene);
       return s?.magic?.[index] ?? snapshotOf(s?.elements[index] ?? { tag: 'div', attrs: {} });
     });
-  return motionModelOf(motion, capture.format, scenes.map((s) => ({ id: s.id, elements: s.elements })), read);
+  return motionModelOf(
+    motion,
+    capture.format,
+    scenes.map((s) => ({ id: s.id, elements: s.elements })),
+    read,
+    (id) => {
+      const s = scenes.find((x) => x.id === id);
+      return s ? vectorSampleOptions(s) : undefined;
+    },
+  );
 }
 
 /** What the sampler needs from layout for a captured scene: its measured path offsets and line counts. */

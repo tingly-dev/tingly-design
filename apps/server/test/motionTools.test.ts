@@ -111,6 +111,16 @@ describe('MCP motion tools', () => {
     expect(await readFile(join(dir, 'scenes/one.html'), 'utf8')).toBe(before);
   });
 
+  it('writes a typing caret, and words a caret on another preset in both languages', async () => {
+    const dir = await fresh('m5');
+    const done = (await tool('motion_edit', { project: 'm5', ops: [{ op: 'setEntrance', scene: 'one', target: 1, preset: 'type', caret: true }] })).json();
+    expect(done.changes.map((c: { attr: string; after: string }) => [c.attr, c.after])).toEqual([['data-in', 'type caret 400ms @0s']]);
+    expect(await readFile(join(dir, 'scenes/one.html'), 'utf8')).toContain('data-in="type caret 400ms @0s"');
+    const bad = [{ op: 'setEntrance', scene: 'one', target: 1, preset: 'fade', caret: true }];
+    expect((await tool('motion_edit', { project: 'm5', ops: bad })).text).toBe('Edit 1: A caret goes with type (an entrance) or erase (an exit), not with fade.');
+    expect((await tool('motion_edit', { project: 'm5', ops: bad }, 'zh')).text).toMatch(/^第 1 个改动：光标只能配 type/);
+  });
+
   it('refuses to edit while Claude Code works on the project, and refuses other kinds', async () => {
     await fresh('m4');
     const { activeDelegates } = await import('../src/delegate');

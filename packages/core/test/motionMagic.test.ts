@@ -284,3 +284,52 @@ describe('magic in the MotionModel', () => {
     expect(m.scenes[1].plan.plans.map((p) => [p.kind, p.composite])).toEqual([['magic', 'replace']]);
   });
 });
+
+describe('magic starts from what the leaving scene shows', () => {
+  const motion: MotionJson = { v: 1, title: 't', formats: { wide: { size: [1920, 1080] } }, fps: 30, order: ['a', 'b'], audio: [], faces: {} };
+  const box = (l: number, t: number, w: number, h: number, more = '') => `position:absolute;left:${l}px;top:${t}px;width:${w}px;height:${h}px${more}`;
+  const sources = {
+    a: `<section id="a" data-duration="3.5s" data-transition="magic 900ms linear"><div id="mark" style="${box(100, 100, 200, 200, ';background:#c6f432')}" data-keys="background: #c6f432@1.5s #7c5cff@2.6s; rotate: 0@0 30@1s; x: 0@0 120@1s; scale: 1@0 1.5@1s"></div></section>`,
+    b: `<section id="b" data-duration="2s"><div id="mark" style="${box(1000, 500, 400, 400, ';background:#7c5cff')}"></div></section>`,
+  };
+  const T0 = 3500 - 900;
+
+  it('takes keyed colour, rotation, translation and scale over instead of the written style', () => {
+    const m = buildMotionModel(motion, sources);
+    // just before the transition: the keys' values
+    const before = samplePiece(m, T0 - 1).scenes[0].values[1];
+    expect(parseRgba(before.background)?.slice(0, 3).map(Math.round)).toEqual([124, 92, 255]);
+    // at its start, the leaving copy still wears the keyed violet (not the written lime) and the arriving copy lies on it
+    for (const t of [T0, T0 + 300, T0 + 450, T0 + 899]) {
+      const [a, b] = samplePiece(m, t).scenes;
+      const va = a.values[1];
+      const vb = b.values[1];
+      expect(parseRgba(va.background)?.slice(0, 3).map(Math.round), `t=${t}`).toEqual([124, 92, 255]);
+      // the arriving copy wears its written violet (nothing to tween): the same colour
+      expect(parseRgba(vb.background ?? '#7c5cff')?.slice(0, 3).map(Math.round), `t=${t}`).toEqual([124, 92, 255]);
+      close(va.rotate, vb.rotate);
+      // centres: leaving 200 + x, arriving 1200 + x; sizes 200·scale vs 400·scale
+      close(200 + va.x, 1200 + vb.x);
+      close(200 + va.y, 700 + vb.y);
+      close(200 * va.scale, 400 * vb.scale, 0.2); // keyframes carry three decimals
+    }
+    const [a0, b0] = samplePiece(m, T0).scenes;
+    close(a0.values[1].rotate, 30);
+    close(a0.values[1].x, 120);
+    close(b0.values[1].rotate, 30);
+    close(1200 + b0.values[1].x, 320);
+    close(400 * b0.values[1].scale, 300);
+    // landed: the arriving scene as written
+    expect(samplePiece(m, 3600).scenes[0].values[1]).toMatchObject({ x: 0, y: 0, scale: 1, rotate: 0 });
+  });
+
+  it('keyed opacity on the leaving copy is where the fade of the pair starts', () => {
+    const m = buildMotionModel(motion, {
+      a: sources.a.replace('data-keys="', 'data-keys="opacity: 1@0 0.4@1s; '),
+      b: sources.b,
+    });
+    const [a, b] = samplePiece(m, T0).scenes;
+    close(a.values[1].opacity, 0.4);
+    close(b.values[1].opacity, 0.4);
+  });
+});
