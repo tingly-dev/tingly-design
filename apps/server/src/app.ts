@@ -9,6 +9,7 @@ import { join, relative } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { DS_TOKENS, PROJECT_KINDS, bearerToken, cleanParticipant, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
 import { HttpError, LINKS_ON, folderGroups, openFolderGroup, closeFolderGroup, readRefs, writeRefs, createProject, createProjectIn, inspectFolder, browseFolder, showPath, linkFolder, unlinkProject, isProjectName, kindOf, listProjects, readGroups, resolveKey, setGroup, projectDir, readOne, readProject, removeFile, safeRel, withLock, writeAtomic } from './store';
+import { duplicateProject } from './duplicate';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash';
 import { lineDiffSummary, publish, record } from './hub';
 import { commitFolder, initRepo, repoOf } from './git';
@@ -101,6 +102,8 @@ app.use('*', async (c, next) => {
 app.get('/api/health', async (c) => {
   return c.json({
     ok: true,
+    // Keep legacy Node extras enabled: a partial backendCapabilities would disable them.
+    duplicateProject: true,
     imageGen: aiResolved().image.active,
     claudeCli: claudeCliReady(),
     projectsDir: fromRoot(PROJECTS_DIR),
@@ -113,6 +116,12 @@ app.get('/api/health', async (c) => {
     protocol: PROTOCOL,
     basePath: BASE_PATH,
   });
+});
+
+// Do not redirect legacy linked names: duplication accepts managed sources only.
+app.post('/api/projects/:p/duplicate', async (c) => {
+  const name = await duplicateProject(c.req.param('p'), await c.req.text(), trOf(c));
+  return c.json({ name });
 });
 
 /** A request that names a project by a name an earlier version gave it goes to the project's current name, so the hub, the journal and the runs only ever see one key. */
