@@ -306,6 +306,9 @@ export default {
     noMatch: 'Nothing matches that.',
     loading: 'Looking…',
   },
+  duplicate: 'Duplicate project',
+  openCopy: 'Open copy',
+  duplicated: 'Created {{name}}',
   rowMenu: 'More for {{title}}',
   list: {
     name: 'Name',

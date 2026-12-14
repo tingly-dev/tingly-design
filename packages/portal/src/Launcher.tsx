@@ -228,6 +228,40 @@ function LauncherBody() {
       writePref(FOLDED_KEY, [...n].join('\n'));
       return n;
     });
+  const main = useRef<HTMLElement>(null);
+  const [copying, setCopying] = useState(false);
+  const [reveal, setReveal] = useState<string>();
+  useEffect(() => {
+    if (!reveal) return;
+    const card = main.current?.querySelector<HTMLElement>(`[data-project="${CSS.escape(reveal)}"]`);
+    card?.focus();
+    card?.scrollIntoView({ block: 'nearest' });
+    setReveal(undefined);
+  }, [reveal]);
+  const duplicate = async (source: string) => {
+    if (copying) return;
+    setCopying(true);
+    try {
+      const { name } = await api.duplicateProject(source);
+      toast(t('launcher.duplicated', { name }), 'info', { label: t('launcher.openCopy'), run: () => open(name) });
+      const cards = await api.projects();
+      setList(cards);
+      const copy = cards.find((p) => p.name === name);
+      if (!copy) return;
+      setQ('');
+      setTab((current) => current === copy.kind ? current : 'all');
+      setFolded((prev) => {
+        const next = new Set(prev);
+        next.delete(copy.group || '\u0000');
+        return next;
+      });
+      setReveal(name);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setCopying(false);
+    }
+  };
   const onMore = (name: string, r: DOMRect) => setActing({ name, x: r.right, y: r.bottom + 4 });
   const acted = acting ? list?.find((p) => p.name === acting.name) : undefined;
 
@@ -294,7 +328,7 @@ function LauncherBody() {
         ))}
       </nav>
 
-      <main className="lmain" onKeyDown={arrowNav}>
+      <main ref={main} className="lmain" onKeyDown={arrowNav}>
         {list === null && <div className="lhint">{t('launcher.loading')}</div>}
         {list !== null && !q.trim() && lastOpened && (tab === 'all' || list.find((p) => p.name === lastOpened)?.kind === tab) && (
           <div className="lcontinue">
@@ -450,7 +484,7 @@ function LauncherBody() {
           )}
         </Menu>
       )}
-      {acting && acted && <ProjectActions key={acting.name} p={acted} at={acting} groups={groups} onClose={() => setActing(null)} onRename={(title) => apply(acting.name, { title })} onMove={(group) => apply(acting.name, { group })} onSub={linksOn ? () => setSubOf(acted) : undefined} onUnlink={() => unlink(acted)} onDelete={() => remove(acted)} />}
+      {acting && acted && <ProjectActions key={acting.name} p={acted} at={acting} groups={groups} onClose={() => setActing(null)} copying={copying} onDuplicate={() => void duplicate(acted.name)} onRename={(title) => apply(acting.name, { title })} onMove={(group) => apply(acting.name, { group })} onSub={linksOn ? () => setSubOf(acted) : undefined} onUnlink={() => unlink(acted)} onDelete={() => remove(acted)} />}
       {trashOpen && <TrashDialog initial={trashed} onClose={() => setTrashOpen(false)} onChanged={() => (reload(), loadTrash())} />}
       {importing && <ImportMaterialDialog initial={importing.picked} taken={taken} onClose={() => setImporting(null)} onDone={open} />}
       {creating && <NewProjectDialog initial={creating} taken={taken} at={createAt} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => (setCreating(null), setCreateAt(undefined))} />}

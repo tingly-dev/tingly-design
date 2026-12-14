@@ -106,6 +106,7 @@ export type ServerEvent =
 export interface BackendCapabilities {
   projects?: boolean;
   createProject?: boolean;
+  duplicateProject?: boolean;
   renameProject?: boolean;
   trashProject?: boolean;
   trash?: boolean;
@@ -125,7 +126,11 @@ export interface BackendCapabilities {
 }
 
 /** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */
-export function backendSupports(capabilities: BackendCapabilities | undefined, key: keyof BackendCapabilities): boolean {
+export function backendSupports(capabilities: BackendCapabilities | undefined, key: keyof BackendCapabilities, legacyDuplicate?: boolean): boolean {
+  // New operations must not inherit the legacy blanket grant.
+  if (key === 'duplicateProject') return capabilities === undefined
+    ? legacyDuplicate === true
+    : capabilities?.duplicateProject === true && capabilities.write === true;
   // Before journal had its own flag, history included it. An explicit false still wins.
   if (key === 'journal' && capabilities?.journal === undefined && capabilities?.history === true) return true;
   return capabilities === undefined || capabilities?.[key] === true;
@@ -133,6 +138,8 @@ export function backendSupports(capabilities: BackendCapabilities | undefined, k
 
 /** What the editor learns about the server and its capabilities on load (`GET /api/health`). */
 export interface Health {
+  /** Legacy opt-in only when backendCapabilities is absent. */
+  duplicateProject?: boolean;
   backendCapabilities?: BackendCapabilities;
   ok: boolean;
   /** image generation is set up (the server's /images route works) */

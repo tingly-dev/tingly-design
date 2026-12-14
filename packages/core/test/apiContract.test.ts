@@ -46,6 +46,7 @@ describe('projectRoute', () => {
   const encodedPath = 'slides%2Fone.html';
 
   it('addresses the project itself and its settings', () => {
+    expect(r.duplicate).toBe('api/projects/proj/duplicate');
     expect(r.base).toBe('api/projects/proj');
     expect(r.imageGen).toBe('api/projects/proj/image-gen');
     expect(r.references).toBe('api/projects/proj/references');
@@ -193,4 +194,17 @@ describe('backend capabilities', () => {
     expect(backendSupports({ write: true }, 'write')).toBe(true);
     expect(backendSupports({ write: true }, 'agent')).toBe(false);
   });
+});
+
+it('requires explicit project duplication and write, even on legacy servers', () => {
+  const allowed = (caps?: Parameters<typeof backendSupports>[0], legacy?: boolean) =>
+    backendSupports(caps, 'duplicateProject', legacy);
+  expect(allowed()).toBe(false);
+  expect(allowed(undefined, true)).toBe(true);
+  expect(allowed({ createProject: true, write: true })).toBe(false);
+  expect(allowed({ duplicateProject: true })).toBe(false);
+  expect(allowed({ duplicateProject: true, write: false }, true)).toBe(false);
+  expect(allowed({ write: true, duplicateProject: false }, true)).toBe(false);
+  expect(allowed({ write: true }, true)).toBe(false);
+  expect(allowed({ write: true, duplicateProject: true }, false)).toBe(true);
 });

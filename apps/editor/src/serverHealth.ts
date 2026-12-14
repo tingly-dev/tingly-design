@@ -25,7 +25,7 @@ export function useServerHealth({ theme, language }: SurfaceDefinition): HealthP
   useEffect(() => {
     api.health().then(
       (health) => {
-        setSpaCapabilities(health.backendCapabilities);
+        setSpaCapabilities(health.backendCapabilities, health.duplicateProject);
         serverDefault(theme ?? health.theme);
         serverLanguage(language ?? health.lang);
         setResult({ settled: true, health });
@@ -36,5 +36,5 @@ export function useServerHealth({ theme, language }: SurfaceDefinition): HealthP
       },
     );
   }, [theme, language]);
-  return { ...result, setHealth: (health) => { setSpaCapabilities(health.backendCapabilities); setResult((r) => ({ ...r, health })); } };
+  return { ...result, setHealth: (health) => { setSpaCapabilities(health.backendCapabilities, health.duplicateProject); setResult((r) => ({ ...r, health })); } };
 }

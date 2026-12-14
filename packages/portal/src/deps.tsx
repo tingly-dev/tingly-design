@@ -37,10 +37,11 @@ export interface ImportMaterialDialogProps {
  */
 export interface PortalDeps {
   capabilities?: BackendCapabilities;
+  legacyDuplicate?: boolean;
   // Only project management and the archive workflow, not the editor's full API.
   api: Pick<ApiClient,
     'projects' | 'trash' | 'closeFolder' | 'openFolder' | 'patchProject' | 'unlink' | 'link' |
-    'trashProject' | 'restoreTrashed' | 'purgeTrashed'
+    'duplicateProject' | 'trashProject' | 'restoreTrashed' | 'purgeTrashed'
   > & Parameters<typeof createProjectArchive>[0];
   /** the host allows a folder outside the projects folder (the server's `links`) */
   linksOn: boolean;
@@ -61,9 +62,10 @@ export interface PortalDeps {
   showPptxResult: ShowPptxResult;
 }
 
-function permissions(caps: BackendCapabilities | undefined) {
+function permissions(caps: BackendCapabilities | undefined, legacyDuplicate?: boolean) {
   const has = (key: keyof BackendCapabilities) => backendSupports(caps, key);
   return {
+    duplicate: backendSupports(caps, 'duplicateProject', legacyDuplicate),
     legacy: caps === undefined, projects: has('projects'), agent: has('agent'),
     create: has('write') && has('createProject'), rename: has('write') && has('renameProject'),
     trash: has('trash'), remove: has('write') && has('trashProject'), restore: has('write') && has('restoreTrashed'),
@@ -88,7 +90,7 @@ export function PortalProvider({ deps, children }: { deps: PortalDeps; children:
     };
     return {
       ...deps,
-      can: permissions(deps.capabilities),
+      can: permissions(deps.capabilities, deps.legacyDuplicate),
       linksOn: deps.capabilities === undefined && deps.linksOn,
       archive: createProjectArchive(deps.api, deps.showPptxResult),
       open,

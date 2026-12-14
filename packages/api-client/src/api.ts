@@ -68,6 +68,7 @@ export function createApi(transport: Transport, server: string) {
     /** take a linked project off the launcher; its folder stays as it is */
     unlink: (p: string) => call(API_ROUTES.unlink(p), { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
     /** delete a project: its folder goes to the trash (`id`), from where `restoreTrashed` brings it back */
+    duplicateProject: (p: string, name?: string) => post(projectRoute(p).duplicate, { name }).then((r) => json<{ name: string }>(r)),
     trashProject: (p: string) => call(projectRoute(p).base, { method: 'DELETE' }).then((r) => json<{ id: string }>(r)),
     trash: () => call(API_ROUTES.trash()).then((r) => json<TrashedProject[]>(r)),
     restoreTrashed: (id: string) => call(API_ROUTES.trashRestore(id), { method: 'POST' }).then((r) => json<{ name: string }>(r)),
