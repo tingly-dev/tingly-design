@@ -33,7 +33,9 @@ import {
   sizeName,
   styleInFormat,
   trackValueAt,
+  transitionEasingToken,
   withKeyAt,
+  withTransition,
   type AnimSpec,
   type DcDoc,
   type DcElement,
@@ -41,12 +43,14 @@ import {
 } from '@dc/core';
 import { display, parsed, recordChange, toast, useStore } from '../../store';
 import { editElement } from '../../editEngine';
-import { addFormat, editMotion, setSpeed, motionOf, removeFormat, setFormatSize, setKeys, setTiming, timingOf } from './motion';
+import { addFormat, editMotion, setSpeed, motionOf, removeFormat, setFormatSize, setKeys, setTiming, staggerSelection, timingOf } from './motion';
 import { useLanes } from './ElementLanes';
 import { ColorField, Field, Row, Select } from '../panel/fields';
 import { SizePicker } from './SizePicker';
 import { rememberSize, sameSize, type Size } from './motionSizes';
 import { ElementLayers } from '../panel/layers/LayerTree';
+import { EaseCurve } from './EaseCurve';
+import { PresetPicker } from './Presets';
 
 
 function useMotion() {
@@ -142,9 +146,10 @@ export function SceneProps({ file }: { file: string }) {
   const style = attr(root, 'style') ?? '';
   const set = (prop: string, value: string | null) => editElement(file, [{ kind: 'style', tid: root.tid, prop, value }]);
   const setAttr = (name: string, value: string | null) => editElement(file, [{ kind: 'attr', tid: root.tid, name, value }]);
-  const tr = (attr(root, 'data-transition') ?? '').trim().split(/\s+/);
-  const trKind = tr[0] || 'cut';
-  const trMs = tr[1] ?? '';
+  const trRaw = attr(root, 'data-transition') ?? '';
+  const trKind = trRaw.trim().split(/\s+/)[0] || 'cut';
+  const trMs = trRaw.trim().split(/\s+/).slice(1).find((x) => parseTime(x) != null) ?? '';
+  const trEase = transitionEasingToken(trRaw);
   return (
     <SidebarSection dense className="sec" title={t('motion.sceneProps.heading')}>
       <Row label={t('motion.sceneProps.id')}>
@@ -168,7 +173,7 @@ export function SceneProps({ file }: { file: string }) {
         <Select
           value={trKind}
           options={TRANSITION_KINDS.map((k) => ({ value: k, label: t(`motion.transition.${k}`) }))}
-          onChange={(v) => setAttr('data-transition', v === 'cut' ? null : `${v}${trMs ? ' ' + trMs : ''}`)}
+          onChange={(v) => setAttr('data-transition', withTransition(trRaw, v, undefined))}
           label={t('motion.sceneProps.transition')}
         />
       </Row>
@@ -181,8 +186,17 @@ export function SceneProps({ file }: { file: string }) {
             label={t('motion.sceneProps.transitionDuration')}
             onCommit={(v) => {
               const ms = parseTime(/^\d+$/.test(v.trim()) ? `${v.trim()}ms` : v.trim());
-              setAttr('data-transition', ms ? `${trKind} ${formatTime(ms)}` : trKind);
+              setAttr('data-transition', withTransition(trRaw, null, ms ?? null));
             }}
+          />
+        </Row>
+      )}
+      {trKind !== 'cut' && (
+        <Row label={t('motion.marker.easing')}>
+          <EaseCurve
+            token={trEase ?? 'cubic-bezier(.4,0,.2,1)'}
+            label={t('motion.marker.easing')}
+            onChange={(v) => setAttr('data-transition', withTransition(trRaw, null, undefined, v))}
           />
         </Row>
       )}
@@ -333,8 +347,6 @@ export function MotionLayers() {
   return <ElementLayers file={file} away={away} />;
 }
 
-const EASES = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out', 'smooth', 'snap', 'spring'];
-
 /** The value an element has for a keyframe prop before any track: its style, or the neutral default. */
 function keyValueNow(raw: Record<string, string>, fmt: string, prop: KeyProp): number {
   if (prop === 'opacity') {
@@ -370,18 +382,32 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
   const lane = useLanes(m, fmt, sceneIdOf(file)).find((l) => l.tid === el.tid);
   const put = (part: { inSpec?: AnimSpec | null; outSpec?: AnimSpec | null }) => setTiming(file, el.tid, { ...part, inName: nameOf('in'), outName: nameOf('out') });
   const secs = (ms: number) => String(+(ms / 1000).toFixed(2));
-  const easingRow = (dir: 'in' | 'out', spec: AnimSpec) => (
-    <Select
-      narrow
-      value={easingTokenOf(spec.easing)}
-      options={[...EASES, ...(!EASES.includes(easingTokenOf(spec.easing)) ? [easingTokenOf(spec.easing)] : [])].map((e) => ({ value: e, label: e }))}
-      onChange={(v) => {
-        const css = easingOf(v);
-        if (css) put(dir === 'in' ? { inSpec: { ...spec, easing: css } } : { outSpec: { ...spec, easing: css } });
-      }}
-      label={t('motion.anim.easing')}
-    />
-  );
+  const [curveOpen, setCurveOpen] = useState<'in' | 'out' | null>(null);
+  const easingRow = (dir: 'in' | 'out', spec: AnimSpec) => {
+    const token = easingTokenOf(spec.easing);
+    return (
+      <button
+        className={`sel-inp narrow mease-btn${curveOpen === dir ? ' on' : ''}`}
+        aria-expanded={curveOpen === dir}
+        aria-label={t('motion.curve.open', { token })}
+        title={t('motion.curve.open', { token })}
+        onClick={() => setCurveOpen(curveOpen === dir ? null : dir)}
+      >
+        {token}
+      </button>
+    );
+  };
+  const curveRow = (dir: 'in' | 'out', spec: AnimSpec) =>
+    curveOpen === dir && (
+      <EaseCurve
+        token={easingTokenOf(spec.easing)}
+        label={t('motion.anim.easing')}
+        onChange={(v) => {
+          const css = easingOf(v);
+          if (css) put(dir === 'in' ? { inSpec: { ...spec, easing: css } } : { outSpec: { ...spec, easing: css } });
+        }}
+      />
+    );
   const lengthRow = (dir: 'in' | 'out', spec: AnimSpec) => (
     <Field
       value={String(spec.duration)}
@@ -408,17 +434,21 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
       />
     );
   };
+  const startOf = (dir: 'in' | 'out', spec: AnimSpec | null) =>
+    spec?.start ?? (dir === 'in' ? (lane?.inStart ?? AUTO_START_MS) : (lane?.outStart ?? Math.max(0, dur - (spec?.duration ?? 500))));
   const presetRow = (dir: 'in' | 'out', spec: AnimSpec | null) => (
-    <Select
-      value={spec?.preset ?? ''}
-      options={[{ value: '', label: t('motion.anim.none') }, ...MOTION_PRESETS.map((p) => ({ value: p, label: p }))]}
-      onChange={(v) => {
+    <PresetPicker
+      dir={dir}
+      spec={spec}
+      file={file}
+      tid={el.tid}
+      start={startOf(dir, spec)}
+      onPick={(v) => {
         if (!v) return put(dir === 'in' ? { inSpec: null } : { outSpec: null });
-        const d = animDefaults(v as AnimSpec['preset'], dir);
-        const next: AnimSpec = { preset: v as AnimSpec['preset'], duration: d.duration, start: spec?.start ?? null, easing: d.easing };
+        const d = animDefaults(v, dir);
+        const next: AnimSpec = { preset: v, duration: d.duration, start: spec?.start ?? null, easing: d.easing };
         put(dir === 'in' ? { inSpec: next } : { outSpec: next });
       }}
-      label={dir === 'in' ? t('motion.anim.enter') : t('motion.anim.leave')}
     />
   );
   return (
@@ -430,6 +460,7 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
             {lengthRow('in', shown.inSpec)}
             {easingRow('in', shown.inSpec)}
           </Row>
+          {curveRow('in', shown.inSpec)}
           <Row label={t('motion.anim.start')} title={shown.inSpec.start == null ? t('motion.anim.autoStart', { time: secs(lane?.inStart ?? AUTO_START_MS) }) : undefined}>
             {startRow('in', shown.inSpec)}
           </Row>
@@ -450,6 +481,7 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
             {lengthRow('out', shown.outSpec)}
             {easingRow('out', shown.outSpec)}
           </Row>
+          {curveRow('out', shown.outSpec)}
           <Row label={t('motion.anim.start')} title={shown.outSpec.start == null ? t('motion.anim.autoStart', { time: secs(lane?.outStart ?? Math.max(0, dur - shown.outSpec.duration)) }) : undefined}>
             {startRow('out', shown.outSpec)}
           </Row>
@@ -503,6 +535,48 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
       <p className="hint" style={{ margin: 0 }}>
         {t('motion.anim.hint')}
       </p>
+    </SidebarSection>
+  );
+}
+
+/**
+ * Stagger from a multi-selection (`.design/motion-stack.md` §6): the selected elements of one
+ * scene enter one after another, `gap` apart, in source order: `data-stagger` on their common
+ * parent when they are all its entering children, explicit starts otherwise; one undo step.
+ */
+export function MotionStagger({ els }: { els: { file: string; tid: number }[] }) {
+  const { t } = useTranslation();
+  const [gap, setGap] = useState('120');
+  const files = [...new Set(els.map((e) => e.file))];
+  const one = files.length === 1 && !!sceneIdOf(files[0]);
+  const ms = (() => {
+    const v = gap.trim();
+    return parseTime(/^\d+(\.\d+)?$/.test(v) ? `${v}ms` : v);
+  })();
+  return (
+    <SidebarSection dense className="sec mstagger" title={t('motion.stagger.heading')}>
+      {one ? (
+        <>
+          <Row label={t('motion.stagger.gap')}>
+            <Field value={gap} unit="ms" numeric={false} label={t('motion.stagger.gap')} onCommit={(v) => setGap(v)} />
+            <button
+              className="btn outline sm"
+              title={t('motion.stagger.applyHint')}
+              disabled={els.length < 2 || ms == null}
+              onClick={() => ms != null && staggerSelection(files[0], els.map((e) => e.tid), ms)}
+            >
+              {t('motion.stagger.apply')}
+            </button>
+          </Row>
+          <p className="hint" style={{ margin: 0 }}>
+            {t('motion.stagger.hint')}
+          </p>
+        </>
+      ) : (
+        <p className="hint" style={{ margin: 0 }}>
+          {t('motion.stagger.otherScenes')}
+        </p>
+      )}
     </SidebarSection>
   );
 }

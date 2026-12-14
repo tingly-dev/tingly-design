@@ -130,6 +130,62 @@ export default {
     frames_other: '{{count}} 帧',
     hint: '有轨道（◆）的属性写在播放头处的关键帧上，而不是样式。时间永远由所有尺寸共享。',
   },
+  /** layer 04: the curve / spring editor under an easing */
+  curve: {
+    open: '编辑 {{token}} 的曲线',
+    graph: '{{token}} 的曲线：横向是时间，纵向是走过的距离',
+    chips: '曲线',
+    bounce: '弹性',
+    bounceHint: '把曲线上的手柄往上拖，回弹更多；往下拖，不回弹。写入 spring(b)',
+    bounceField: '弹性，0 到 0.8',
+    custom: '手写的：{{token}}',
+    hint: '这条线就是实际播放的曲线。选一条曲线，或拖动弹性手柄。',
+  },
+  /** layer 04: trying presets on the stage */
+  presets: {
+    pick: '选择入场',
+    pickLeave: '选择出场',
+    hint: '鼠标停在预设上，舞台上就试播一遍；点一下才用上。',
+    current: '{{preset}}（正在用）',
+  },
+  /** layer 04: stagger a multi-selection */
+  stagger: {
+    heading: '依次入场',
+    gap: '间隔',
+    apply: '按顺序依次入场',
+    applyHint: '按源码顺序一个接一个入场，间隔这么长，一步撤销',
+    hint: '共用一个父元素时，在父元素上写 data-stagger，拖父元素整组跟着走；否则给每个元素写开始时间。',
+    otherScenes: '只能对同一个场景里的元素依次入场。',
+    doneParent: '{{count}} 个元素每隔 {{each}} 入场（写在父元素的 data-stagger 上）',
+    doneStarts: '{{count}} 个元素每隔 {{each}} 入场（已写开始时间）',
+    error: {
+      few: '至少选两个元素才能依次入场。',
+      section: '场景本身不能依次入场，请选场景里的元素。',
+      bad: '间隔要是 0 或更长的时间。',
+    },
+  },
+  /** layer 04: timeline zoom */
+  zoom: {
+    scene: '放大到场景',
+    sceneHint: '时间轴整幅只显示播放头所在的场景',
+    piece: '整部作品',
+    pieceHint: '重新显示整部作品',
+  },
+  /** layer 04: the marker on a transition between two scenes */
+  marker: {
+    label: '{{kind}} {{time}} 秒，进入 {{next}}',
+    magicPairs_one: '神奇移动进入 {{next}}：{{count}} 对',
+    magicPairs_other: '神奇移动进入 {{next}}：{{count}} 对',
+    heading: '{{from}} → {{to}}',
+    pairs: '移过去的',
+    none: '没有元素会移过去：在两个场景里给同一个元素相同的 data-match（或 id）。其余的都淡入淡出。',
+    notes: '没移过去的',
+    pairShow: '在 {{next}} 里选中 {{key}}',
+    easing: '曲线',
+    length: '时长',
+    rest: '没配对的元素淡入淡出。',
+    edit: '编辑这个转场',
+  },
   /** a shader layer (WebGL2 embed) that could not draw; the piece plays on without it */
   effect: {
     noWebgl2: '{{scenes}} 里的特效没有生效：这个浏览器无法启动 WebGL2。请在 Chrome 的“设置 › 系统”里打开“使用图形加速”后刷新。作品会在没有特效的情况下继续播放。',

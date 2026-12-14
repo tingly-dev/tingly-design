@@ -23,6 +23,8 @@ export interface SceneStage {
   file: string;
   faces: DeckJson['faces'];
   info: MotionStageInfo;
+  /** a motion path's key dot was dragged on the stage */
+  onPathKey?: (m: { tid: number; t: number; dx: number; dy: number }) => void;
 }
 
 /**
@@ -69,11 +71,15 @@ export const SlideFrame = memo(function SlideFrame({
   const deckW = useStore((s) => deckSize(deckOf(s))[0]);
   const deckH = useStore((s) => deckSize(deckOf(s))[1]);
   const [W, H] = scene?.info.size ?? [deckW, deckH];
-  const drawn = scene ? JSON.stringify([scene.info.format, scene.info.formats, scene.info.size]) : '';
+  const drawn = scene ? JSON.stringify([scene.info.format, scene.info.formats, scene.info.size, scene.info.pathEditable]) : '';
   const t = scene?.info.t ?? 0;
   const landed = !!scene?.info.landed;
   const info = useRef(scene?.info);
   info.current = scene?.info;
+  const onPathKey = useRef(scene?.onPathKey);
+  onPathKey.current = scene?.onPathKey;
+  // a preset tried on the stage while it is hovered in the panel
+  const preview = useStore((s) => (use === 'stage' && scene && s.motionPreview?.file === file ? s.motionPreview : null));
   const selected = useStore((s) => (use === 'stage' && s.selection?.kind === 'el' && s.selection.file === file ? s.selection.tid : null));
   const selectionArr = useStore(
     useShallow((s) => (use === 'stage' ? s.selected.filter((x) => x.kind === 'el' && x.file === file).map((x) => (x as { tid: number }).tid) : [])),
@@ -174,6 +180,9 @@ export const SlideFrame = memo(function SlideFrame({
           editElement(file, ops);
           break;
         }
+        case 'pathKey':
+          onPathKey.current?.(m);
+          break;
         case 'error':
           useStore.setState((st) => (st.runtimeErrors[file] === m.message ? {} : { runtimeErrors: { ...st.runtimeErrors, [file]: m.message } }));
           break;
@@ -197,6 +206,12 @@ export const SlideFrame = memo(function SlideFrame({
   useEffect(() => {
     if (ready && drawn) frame.current?.contentWindow?.postMessage({ dc: 'seek', t, landed }, '*');
   }, [ready, t, landed, drawn]);
+
+  useEffect(() => {
+    if (!ready || !drawn) return;
+    const { file: _f, ...p } = preview ?? { file: '' };
+    frame.current?.contentWindow?.postMessage({ dc: 'motionPreview', preview: preview ? p : null }, '*');
+  }, [ready, drawn, preview]);
 
   useEffect(() => {
     if (ready && use === 'present') frame.current?.contentWindow?.postMessage({ dc: 'step', step }, '*');

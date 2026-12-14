@@ -62,6 +62,9 @@ import {
   IconPaperclip,
   IconPencil,
   IconPhoto,
+  IconZoomIn,
+  IconArrowsRightLeft,
+  IconZoomOut,
   IconCopy,
   IconPlayerPauseFilled,
   IconPlayerPlay,
@@ -213,6 +216,9 @@ export const TextJustify = tabler(IconAlignJustified, 14);
 export const NoneI = tabler(IconBan, 14);
 export const Picture = tabler(IconPhoto);
 export const CopyPicture = tabler(IconCopy);
+export const ZoomIn = tabler(IconZoomIn);
+export const ZoomOut = tabler(IconZoomOut);
+export const MagicMove = tabler(IconArrowsRightLeft);
 export const Clip = tabler(IconPaperclip);
 export const FileText = tabler(IconFileText, 14);
 export const Search = tabler(IconSearch, 16);

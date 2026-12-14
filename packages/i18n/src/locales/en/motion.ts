@@ -128,6 +128,62 @@ export default {
     frames_other: '{{count}} keys',
     hint: 'A property with a track (◆) is written as the key at the playhead, not as style. Timing is shared by every size.',
   },
+  /** layer 04: the curve / spring editor under an easing */
+  curve: {
+    open: 'Edit the curve of {{token}}',
+    graph: 'Curve of {{token}}: how far the move has got (up) over its time (right)',
+    chips: 'Curves',
+    bounce: 'Bounce',
+    bounceHint: 'Drag the handle on the curve up for more overshoot, down for none; writes spring(b)',
+    bounceField: 'Bounce, 0 to 0.8',
+    custom: 'Written by hand: {{token}}',
+    hint: 'The line is the curve exactly as it plays. Pick a curve or drag the bounce handle.',
+  },
+  /** layer 04: trying presets on the stage */
+  presets: {
+    pick: 'Choose an entrance',
+    pickLeave: 'Choose an exit',
+    hint: 'Point at a preset to watch it on the stage; click to use it.',
+    current: '{{preset}} (in use)',
+  },
+  /** layer 04: stagger a multi-selection */
+  stagger: {
+    heading: 'Stagger',
+    gap: 'Gap',
+    apply: 'Stagger in order',
+    applyHint: 'Enter one after another in source order, this far apart, as one undo step',
+    hint: 'Elements that share a parent get data-stagger on it, so moving the parent moves the group; others get their own start times.',
+    otherScenes: 'Select elements of one scene to stagger them.',
+    doneParent: '{{count}} elements enter {{each}} apart (data-stagger on their parent)',
+    doneStarts: '{{count}} elements enter {{each}} apart (start times written)',
+    error: {
+      few: 'Select at least two elements to stagger.',
+      section: 'The scene itself cannot be staggered; select elements inside it.',
+      bad: 'The gap must be a time of 0 or more.',
+    },
+  },
+  /** layer 04: timeline zoom */
+  zoom: {
+    scene: 'Zoom to scene',
+    sceneHint: 'Show only the scene under the playhead across the whole timeline width',
+    piece: 'Whole piece',
+    pieceHint: 'Show the whole piece again',
+  },
+  /** layer 04: the marker on a transition between two scenes */
+  marker: {
+    label: '{{kind}} {{time}} s into {{next}}',
+    magicPairs_one: 'Magic move into {{next}}: {{count}} pair',
+    magicPairs_other: 'Magic move into {{next}}: {{count}} pairs',
+    heading: '{{from}} → {{to}}',
+    pairs: 'Carried across',
+    none: 'Nothing is carried: give an element the same data-match (or id) in both scenes. Everything else fades.',
+    notes: 'Not carried',
+    pairShow: 'Select {{key}} in {{next}}',
+    easing: 'Curve',
+    length: 'Length',
+    rest: 'Everything without a pair fades.',
+    edit: 'Edit this transition',
+  },
   /** a shader layer (WebGL2 embed) that could not draw; the piece plays on without it */
   effect: {
     noWebgl2: 'The effect in {{scenes}} is off: this browser could not start WebGL2. In Chrome, turn on “Use graphics acceleration” (Settings › System) and reload. The piece plays without it.',

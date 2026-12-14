@@ -90,6 +90,8 @@ export type ToRuntime =
   | { dc: 'step'; step: number }
   /** a motion scene: show this time (ms from the scene's start) without rendering again */
   | { dc: 'seek'; t: number; landed?: boolean }
+  /** a motion scene: replay one element with an entrance or exit it does not have yet (a hovered preset), until null; nothing is written */
+  | { dc: 'motionPreview'; preview: MotionPreview | null }
   /** where the artboard's root element is drawn and positioned, for a cross-artboard drop (`.design/element-move.md`) */
   | { dc: 'measureRoot'; id: string };
 
@@ -106,6 +108,15 @@ export interface RootMeasure {
   position: string;
 }
 
+/** A preset tried on the stage (`.design/motion-stack.md` §6): the element plays `value` in place of its `name` attribute, looping from `from` to `to` (scene ms). */
+export interface MotionPreview {
+  tid: number;
+  name: string;
+  value: string;
+  from: number;
+  to: number;
+}
+
 /** How a motion scene is drawn on the editor stage. */
 export interface MotionStageInfo {
   format: string;
@@ -116,6 +127,8 @@ export interface MotionStageInfo {
   t: number;
   /** draw every element landed, the scene read as a page: the playhead sits on the scene's first moment */
   landed?: boolean;
+  /** the selected element's motion path takes drags (its key dots write `x` / `y` keys); false draws it only */
+  pathEditable?: boolean;
 }
 
 export type FromRuntime =
@@ -123,6 +136,8 @@ export type FromRuntime =
   /** the frame committed a render: its DOM holds `source` now, so a picture can be taken of it */
   | { dc: 'rendered'; file: string; source: string }
   | { dc: 'select'; tid: number | null; shift: boolean; meta: boolean; x: number; y: number }
+  /** a motion path's key dot was dragged: move the element's `x` / `y` keys at scene time `t` by `dx` / `dy` stage px */
+  | { dc: 'pathKey'; tid: number; t: number; dx: number; dy: number }
   /** a marquee released on empty stage space: the elements it touched (tids in this file) */
   | { dc: 'marquee'; tids: number[]; shift: boolean; meta: boolean }
   /** the declarations a batch command worked out for one file, written as one undo group (`group` when the editor asked for it) */

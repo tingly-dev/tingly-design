@@ -2,7 +2,7 @@
  * Motion pieces in the editor: motion.json edits that keep what the file has,
  * the piece's formats (sizes), and where the stage stands.
  */
-import { attr, changeScope, FORMAT_TIMING, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
+import { attr, changeScope, FORMAT_TIMING, halfFrameMs, staggerPlan, withPathKeyMoved, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../insert';
 import { filesOf, type ImportTarget } from '../ImportHere';
@@ -417,3 +417,31 @@ export function setKeys(file: string, tid: number, tracks: KeyTrack[] | null): b
  * player and the timeline live in `MotionApp`, which sets this while it is mounted.
  */
 export const motionLocator: { current: ((file: string) => boolean) | null } = { current: null };
+
+/** A motion path's key dot dragged on the stage: the element's `x` / `y` keys at `t` move by the drag (one edit). */
+export function movePathKey(file: string, tid: number, at: number, dx: number, dy: number): boolean {
+  const src = display(get(), file);
+  const el = src ? parsed(src).elements[tid] : undefined;
+  if (!el) return false;
+  const tracks = parseKeys(attr(el, 'data-keys'));
+  if ('error' in tracks) return false;
+  return setKeys(file, tid, withPathKeyMoved(tracks, at, dx, dy, halfFrameMs(motionOf().fps)));
+}
+
+/**
+ * Stagger the selected elements of one scene `each` ms apart (core `staggerPlan`): `data-stagger`
+ * on their common parent when they are all of its entering children, explicit starts otherwise;
+ * one edit, so one Undo. Says why when it cannot.
+ */
+export function staggerSelection(file: string, tids: number[], each: number): boolean {
+  const src = display(get(), file);
+  if (!src) return false;
+  const view = get().motionView;
+  const m = motionOf();
+  const formats = Object.keys(m.formats);
+  const plan = staggerPlan(parsed(src), tids, each, view?.format ?? primaryFormat(m), formats);
+  if ('error' in plan) return void toast(t(`motion.stagger.error.${plan.error}`), 'error'), false;
+  const ok = editElement(file, plan.ops);
+  if (ok) toast(t(plan.via === 'parent' ? 'motion.stagger.doneParent' : 'motion.stagger.doneStarts', { count: tids.length, each: formatTime(each) }));
+  return ok;
+}

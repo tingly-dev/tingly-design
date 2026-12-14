@@ -1,6 +1,6 @@
 # Magic move between motion scenes
 
-Status: **已实施** (matching, the `magic` plan kind, the sampler rule, the browser runtime, the sample `projects/tingly-design-magic-motion/`). The editor's pair marker on the transition is open (§6). Layer 02b of [motion-stack.md](./motion-stack.md).
+Status: **已实施** (matching, the `magic` plan kind, the sampler rule, the browser runtime, the sample `projects/tingly-design-magic-motion/`). The editor's pair marker on the transition is implemented with layer 04 ([motion-stack.md](./motion-stack.md) §6). Layer 02b of [motion-stack.md](./motion-stack.md).
 
 ## 1. Problem
 
@@ -54,7 +54,7 @@ Considered and left: a clone layer above both scenes (needs every inherited styl
 
 ## 6. Open
 
-- **Editor marker** (layer 04): draw the pairs on the transition marker from `ModelScene.magic`; the transition panel must keep an easing written after the duration (it rewrites `kind duration` today).
+- **Editor marker** (layer 04, implemented): the timeline's transition marker lists the pairs (core `magicPairsOf`, the same `matchMagic` on the scene element lists) and the notes on what is not carried; picking a pair selects its element in the arriving scene; the scene panel keeps an easing written after the duration (`withTransition`).
 - Flow elements in the model have no geometry (only the browser knows their layout); an agent tool reading the model sees their look tweened but not their move.
 - Text whose content differs crossfades between the two strings; per-character morphing is not attempted.
 - A non-uniform scale on an element that also carries a static `transform: rotate()` skews it mid-way.

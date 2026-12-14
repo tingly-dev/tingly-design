@@ -64,6 +64,7 @@ export * from './motionSample';
 export * from './motionModel';
 export * from './motionVocab';
 export * from './motionMagic';
+export * from './motionEditor';
 export * from './pptx';
 export * from './theme';
 export * from './review';

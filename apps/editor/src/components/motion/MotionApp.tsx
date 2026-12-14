@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MOTION_FILE, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
 import { api } from '../../api';
-import { editMotion, motionImport, motionLocator, setSpeed } from './motion';
+import { editMotion, motionImport, motionLocator, movePathKey, setSpeed } from './motion';
 import { watchMotion } from './selfCheck';
 import { notesOf } from '../slides/slides';
 import { FileMenu } from '../FileMenu';
@@ -364,7 +364,12 @@ export function MotionApp() {
                     id={stage.id}
                     scale={scale}
                     use="stage"
-                    scene={{ file: sceneFile(stage.id), faces: motion.faces, info: { format: fmt, formats, size: [W, H], t: stage.at, landed: stage.landed } }}
+                    scene={{
+                      file: sceneFile(stage.id),
+                      faces: motion.faces,
+                      info: { format: fmt, formats, size: [W, H], t: stage.at, landed: stage.landed, pathEditable: true },
+                      onPathKey: (m) => movePathKey(sceneFile(stage.id!), m.tid, m.t, m.dx, m.dy),
+                    }}
                   />
                 </div>
               )}
