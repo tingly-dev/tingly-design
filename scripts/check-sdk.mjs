@@ -64,6 +64,22 @@ try {
     const current = (await api.files('deck')).files['deck.json'];
     assert.equal(current.content, edit.content);
     assert.deepEqual((await api.put('deck', 'deck.json', edit)).conflict, current);
+
+    const { projectActions } = await import(pathToFileURL(join(installed, 'sdk/contract.js')));
+    const actions = projectActions(api, await api.health());
+    const deck = actions.forProject((await api.projects()).find(p => p.name === 'deck'));
+    await deck.rename('  Source  ');
+    const copy = await deck.duplicate();
+    assert.notEqual(copy.name, 'deck');
+    const { id } = await deck.remove();
+    assert((await actions.trash()).some(item => item.id === id));
+    await api.createProject('deck', 'Replacement', 'slides');
+    const restored = await actions.restore(id);
+    assert.notEqual(restored.name, 'deck');
+    const cards = await api.projects();
+    assert(cards.some(p => p.name === copy.name));
+    assert.equal(cards.find(p => p.name === restored.name)?.title, 'Source');
+    await assert.rejects(actions.restore(id), { status: 404 });
   } finally {
     if (server.exitCode === null && server.signalCode === null) {
       const closed = once(server, 'close');
@@ -74,11 +90,13 @@ try {
 
   writeFileSync(join(cwd, 'host.ts'), `
     import { createDesignClient } from '${pack.name}/client';
-    import { backendSupports, projectRoute, type ApiClient, type Health } from '${pack.name}/contract';
+    import { backendSupports, projectActions, projectRoute, type ApiClient, type Health } from '${pack.name}/contract';
     const api: ApiClient = createDesignClient({ baseUrl: 'https://example.org/design/' });
     export async function read(project: string) {
       const health: Health = await api.health();
-      return [backendSupports(health.backendCapabilities, 'write'), projectRoute(project).files, await api.files(project)];
+      const actions = projectActions(api, health);
+      const row = actions.forProject((await api.projects())[0]);
+      return [row.duplicate, backendSupports(health.backendCapabilities, 'write'), projectRoute(project).files, await api.files(project)];
     }
   `);
   run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', 'host.ts']);
@@ -96,6 +114,35 @@ try {
     const from = parent ? createRequire(editor.resolve(`${parent}/package.json`)) : editor;
     cpSync(dirname(from.resolve(`${name}/package.json`)), join(cwd, 'node_modules', name), { recursive: true });
   }
+  // Consume the same subpath a sidebar imports, without a document, CSS or an editor mount.
+  writeFileSync(join(cwd, 'kinds.tsx'), `
+    function check(ok: unknown) { if (!ok) throw new Error('kind assertion failed'); }
+    import { renderToStaticMarkup } from 'react-dom/server';
+    import { PROJECT_KINDS, ProjectKindIcon, getProjectKindInfo, type ProjectKind } from 'tingly-design/kinds';
+    const kinds: readonly ProjectKind[] = PROJECT_KINDS;
+    check(kinds.join() === 'design,slides,design-system,dashboard,docs,motion');
+    const icons = ['canvas-easel', 'presentation', 'palette', 'chart-bar', 'file-text', 'movie'];
+    for (const [i, kind] of kinds.entries()) {
+      const en = getProjectKindInfo(kind);
+      const zh = getProjectKindInfo(kind, {locale: 'zh-CN'});
+      check(en.label && zh.label && en.label !== zh.label);
+      check(en.description && zh.description && en.description !== zh.description);
+      check(en.kind === kind);
+      check(en.tone === zh.tone);
+      const svg = renderToStaticMarkup(<ProjectKindIcon kind={kind} size={19} className="host" />);
+      check(svg.includes(icons[i]) && svg.includes('host') && svg.includes('width="19"') && svg.includes('aria-hidden="true"'));
+    }
+    const custom = getProjectKindInfo('docs', {label: 'Custom', description: ''});
+    check(custom.label === 'Custom');
+    check(custom.description === '');
+    check(getProjectKindInfo('docs').label !== 'Custom');
+    const Icon = ({size}: {size: number}) => <i data-size={size}/>;
+    check(renderToStaticMarkup(<ProjectKindIcon kind="docs" icon={Icon} />) === '<i data-size="16"></i>');
+  `);
+  const kinds = await build({ absWorkingDir: cwd, entryPoints: ['kinds.tsx'], bundle: true, format: 'esm',
+    platform: 'node', jsx: 'automatic', external: ['react', 'react-dom'], metafile: true, outfile: 'kinds.mjs' });
+  assert.deepEqual(Object.keys(kinds.metafile.inputs).sort(), ['kinds.tsx', 'node_modules/tingly-design/sdk/ProjectKinds.js']);
+  run(process.execPath, ['kinds.mjs']);
   const host = createRequire(join(cwd, 'package.json'));
   for (const name of ['react', 'react-dom']) {
     assert.equal(createRequire(join(installed, 'sdk/react.js')).resolve(name), host.resolve(name));
@@ -103,12 +150,24 @@ try {
   for (const asset of ['runtime.js', 'dash.js', 'motion.js', 'executor.js', 'export.js', 'embed.html']) {
     assert(readFileSync(host.resolve(`tingly-design/sandbox/${asset}`)).length);
   }
+  cpSync(join(root, 'apps/editor/test/preview-host.tsx'), join(cwd, 'cards.tsx'));
+  const cards = await build({ absWorkingDir: cwd, entryPoints: ['cards.tsx'], platform: 'browser', format: 'esm',
+    bundle: true, splitting: true, outdir: 'cards', minify: true, metafile: true, jsx: 'automatic' });
+  for (const file of Object.keys(cards.metafile.inputs)) {
+    assert(file === 'cards.tsx' || /^node_modules\/(react(-dom)?|scheduler)\//.test(file) ||
+      /^node_modules\/tingly-design\/sdk\/preview(-[A-Z0-9]+)?\.js$/.test(file), file);
+  }
+  const initial = cards.metafile.outputs['cards/cards.js'];
+  assert(initial.imports.some(edge => edge.kind === 'dynamic-import'));
+  if (env.SDK_CARDS_OUT) cpSync(join(cwd, 'cards'), env.SDK_CARDS_OUT, { recursive: true });
+  console.log('Independent card host built with lazy file parsing');
   writeFileSync(join(cwd, 'editor.tsx'), `
     import { createRoot } from 'react-dom/client';
     import { createDesignClient } from 'tingly-design/client';
-    import { DesignProvider, DesignEditor } from 'tingly-design/react';
+    import { DesignProvider, DesignEditor, type DesignCreateProjectDialogProps } from 'tingly-design/react';
     import 'tingly-design/styles.css';
     const client = createDesignClient({ baseUrl: '/design' });
+    const props: DesignCreateProjectDialogProps = {client, initialKind:'motion', onCancel(){}, onCreated(name){ name.toUpperCase() }};
     const health = client.health;
     client.health = () => {
       document.documentElement.dataset.sdkReady = 'yes';
@@ -118,7 +177,7 @@ try {
       <DesignEditor project="deck" />
     </DesignProvider>);
   `);
-  run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'editor.tsx']);
+  run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'editor.tsx', 'kinds.tsx', 'cards.tsx']);
   const { metafile } = await build({ absWorkingDir: cwd, entryPoints: ['editor.tsx'], platform: 'browser', format: 'esm',
     bundle: true, splitting: true, outdir: 'dist', minify: true, metafile: true, write: false });
   assert(metafile.outputs['dist/editor.css'].bytes);
@@ -127,6 +186,29 @@ try {
     const edges = imports.filter(edge => edge.path.startsWith(`node_modules/tingly-design/sdk/${kind}App-`));
     assert(edges.some(edge => edge.kind === 'dynamic-import'), `${kind} should be lazy`);
   }
+  // Build an unrelated consumer that imports only creation, not the editor entry.
+  writeFileSync(join(cwd, 'create.tsx'), `
+    import { StrictMode } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { createDesignClient } from 'tingly-design/client';
+    import { DesignCreateProjectDialog } from 'tingly-design/react/create';
+    import 'tingly-design/styles.css';
+    const client = createDesignClient({baseUrl:'/design'});
+    const root = createRoot(document.querySelector('#slot')!);
+    function done(name: string) { document.body.dataset.done = name; root.render(null); }
+    Object.assign(window, { show: (props: object) => {
+      delete document.body.dataset.done;
+      root.render(<StrictMode><DesignCreateProjectDialog client={client} onCancel={() => done('cancel')}
+        onCreated={done} {...props} /></StrictMode>);
+    }});
+  `);
+  run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'create.tsx']);
+  const creation = await build({ absWorkingDir: cwd, entryPoints: ['create.tsx'], platform: 'browser', format: 'esm',
+    jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, bundle: true, outdir: 'dist', minify: true, metafile: true });
+  const loaded = Object.keys(creation.metafile.inputs).filter(file => file.includes('/tingly-design/sdk/'));
+  assert(!loaded.some(file => /\/(react|\w+App-[^/]+)\.js$/.test(file)), loaded.join(', '));
+  console.log('creation consumer', creation.metafile.outputs['dist/create.js'].bytes, loaded);
+  if (env.SDK_CREATE_SERVER) console.log(run('python3', ['-I', join(root, 'apps/editor/test/create_dialog.py'), resolve(env.SDK_CREATE_SERVER)]));
   if (env.SDK_CHROME) {
     writeFileSync(join(cwd, 'index.html'), `<script>window.onerror = msg => document.title = msg</script>
       <script type="module" src="/editor.tsx"></script><body></body>`);

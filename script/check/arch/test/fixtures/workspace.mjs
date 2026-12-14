@@ -18,6 +18,9 @@ export function fixture(broken) {
   put(`${editor}/App.tsx`, `import '@dc/core/theme'; void import('./sdk/react'); ${broken ? "import '~/bridge'" : ''}`);
   put(`${editor}/bridge.ts`, `export * from './store'`);
   put(`${editor}/sdk/react.tsx`, `import '../Console'; export const DesignEditor = 1, SpaEditor = 2`);
+  for (const entry of ['create', 'preview']) {
+    put(`${editor}/sdk/${entry}.tsx`, broken ? 'export const Private = 1' : 'export {}');
+  }
   put(`${editor}/sdk/index.ts`, `export { DesignEditor${broken ? ', SpaEditor as Private' : ''} } from './react'`);
   const loaders = ['canvas/Canvas','slides/Slides','docs/Docs','dash/Dash','motion/Motion','ds/Ds'].map(name => {
     const path = `components/${name}App`;
@@ -27,6 +30,7 @@ export function fixture(broken) {
   put(`${editor}/Console.tsx`, loaders.join(';'));
   put('packages/core/src/theme.ts', broken ? `void import('node:fs'); import 'path'; import type { X } from '@dc/missing'; import '../../../apps/editor/src/sdk/react'` : `import type { Stats } from 'node:fs'`);
   put('packages/core/src/contract.ts', broken ? `export * from './theme'` : `export interface Health {}`);
+  put('packages/editor-kit/src/components/ProjectKinds.tsx', 'export function ProjectKindIcon() {}');
   put('packages/api-client/package.json', '{"name":"@dc/api-client"}');
   put('packages/api-client/src/client.ts', 'export function createDesignClient() {}');
 }

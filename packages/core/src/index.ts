@@ -74,3 +74,4 @@ export * from './embed';
 export * from './surface';
 export * from './modifiers';
 export * from './exportName';
+export { projectActions } from './projectActions';

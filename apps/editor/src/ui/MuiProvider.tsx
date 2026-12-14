@@ -14,7 +14,7 @@ import { buildMuiTheme } from './muiTheme';
  * so the existing per-area CSS still wins where both may touch the same element; a
  * MUI component is styled by this theme and by nothing else.
  */
-export function MuiProvider({ children, embedded }: { children: ReactNode; embedded?: boolean }) {
+export function MuiProvider({ children, embedded, container }: { children: ReactNode; embedded?: boolean; container?: HTMLElement }) {
   // `theme.ts` replaces the resolved object on every change, so its identity is the snapshot.
   const resolved = useSyncExternalStore(onTheme, () => currentTheme()?.theme ?? null, () => null);
   const { i18n } = useTranslation();
@@ -27,12 +27,12 @@ export function MuiProvider({ children, embedded }: { children: ReactNode; embed
       const components = value.components ??= {};
       for (const key of ['MuiModal', 'MuiDialog', 'MuiMenu', 'MuiPopover', 'MuiPopper'] as const) {
         const component = components[key] ??= {};
-        component.defaultProps = { ...component.defaultProps, container: portalContainer,
+        component.defaultProps = { ...component.defaultProps, container: container ?? portalContainer,
           ...(key !== 'MuiPopper' && { disableScrollLock: true }) };
       }
     }
     return value;
-  }, [resolved, language, light, embedded]);
+  }, [resolved, language, light, embedded, container]);
   return (
     <StyledEngineProvider injectFirst>
       <ThemeProvider theme={theme}>{children}</ThemeProvider>

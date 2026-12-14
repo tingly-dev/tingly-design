@@ -22,8 +22,9 @@ export function ago(t: TFunction, iso: string | null): string {
 /** The ⋯ beside a card or row: it sits next to the card, not inside it, since a card is itself a button. */
 function MoreButton({ p, onMore }: { p: ProjectCard; onMore: (name: string, at: DOMRect) => void }) {
   const { t } = useTranslation();
-  const { can } = usePortal();
-  if (!can.legacy && !can.rename && (!(can.remove || can.duplicate) || p.path)) return null;
+  const { can, actions } = usePortal();
+  const { rename, remove, duplicate } = actions.forProject(p);
+  if (!can.legacy && !rename && !remove && !duplicate) return null;
   return (
     <button className="lmore" aria-label={t('launcher.rowMenu', { title: p.title || p.name })} data-more={p.name} onClick={(e) => onMore(p.name, e.currentTarget.getBoundingClientRect())}>
       <More />
@@ -118,7 +119,8 @@ function MenuInput({ value, onChange, onEnter, label, placeholder }: { value: st
 /** What a project's ⋯ opens: its actions, then the rename box or the group list. */
 export function ProjectActions({ p, at, groups, onClose, onRename, onDuplicate, copying, onMove, onSub, onUnlink, onDelete }: { p: ProjectCard; at: { x: number; y: number }; groups: string[]; onClose: () => void; onDuplicate: () => void; copying: boolean; onRename: (title: string) => void; onMove: (group: string) => void; onSub?: () => void; onUnlink: () => void; onDelete: () => void }) {
   const { t } = useTranslation();
-  const { can, archive } = usePortal();
+  const { can, archive, actions } = usePortal();
+  const { rename, remove, duplicate } = actions.forProject(p);
   const [step, setStep] = useState<'menu' | 'rename' | 'group'>('menu');
   const [text, setText] = useState(p.title || p.name);
   const typed = text.trim();
@@ -129,14 +131,14 @@ export function ProjectActions({ p, at, groups, onClose, onRename, onDuplicate, 
     <Menu x={at.x} y={at.y} align="right" onClose={onClose} label={label}>
       {step === 'menu' && (
         <>
-          {can.rename && <MenuItem label={t('launcher.rename.menu')} icon={<Rename />} onSelect={() => setStep('rename')} />}
-          {can.duplicate && !p.path && (
+          {rename && <MenuItem label={t('launcher.rename.menu')} icon={<Rename />} onSelect={() => setStep('rename')} />}
+          {duplicate && (
             <MenuItem label={t('launcher.duplicate')} icon={<CopyPicture />} disabled={copying} onSelect={() => (onClose(), onDuplicate())} />
           )}
           {can.legacy && <MenuItem label={t('launcher.group.moveTo')} icon={<GroupFolder />} onSelect={() => (setText(''), setStep('group'))} />}
           {onSub && <MenuItem label={t('launcher.sub.menu')} icon={<Plus />} onSelect={() => (onSub(), onClose())} />}
           {can.legacy && <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), void archive.saveProjectArchive(p.name, true))} />}
-          {can.remove && !p.path && (
+          {remove && (
             <>
               <MenuDivider />
               <MenuItem label={t('launcher.trash.menu')} icon={<Trash />} danger onSelect={() => (onDelete(), onClose())} />

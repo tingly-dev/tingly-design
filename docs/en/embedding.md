@@ -14,6 +14,35 @@ Tingly Design can run inside another app, the way Tingly Box mounts it as a page
                                                        └───────────────────────────────────┘
 ```
 
+## React creation dialog
+
+React 19 hosts can open the native dialog directly from their cards. Use a stable client. No iframe, sandbox files, editor or provider are needed. The same component and props are also available from `tingly-design/react`.
+
+```tsx
+import { useState } from 'react';
+import { createDesignClient } from 'tingly-design/client';
+import { DesignCreateProjectDialog, type DesignCreateProjectDialogProps } from 'tingly-design/react/create';
+import 'tingly-design/styles.css';
+
+const client = createDesignClient({ baseUrl: '/design' });
+type Kind = NonNullable<DesignCreateProjectDialogProps['initialKind']>;
+
+function Cards({ cards, open }: { cards: { kind: Kind; label: string }[]; open(name: string): void }) {
+  const [draft, setDraft] = useState<{ kind: Kind; id: string }>();
+  return <>
+    {cards.map(({ kind, label }) => <button key={kind} type="button"
+      onClick={() => setDraft({ kind, id: crypto.randomUUID() })}>{label}</button>)}
+    {draft && <DesignCreateProjectDialog client={client} initialKind={draft.kind}
+      projectName={draft.id} language="en" onCancel={() => setDraft(undefined)}
+      onCreated={name => { setDraft(undefined); open(name); }} />}
+  </>;
+}
+```
+
+`initialKind` defaults to `design`; other values are `slides`, `motion`, `docs`, `dashboard`, `design-system`. `language` controls the dialog (`en` by default or `zh`), not HTTP localization. Omit `projectName` for the editable native folder field and duplicate checks when listing is allowed. A fixed name uses 1–64 ASCII letters, digits, hyphens or underscores, starting with a letter or digit. It stays independent of the title.
+
+The dialog checks health, submits a managed blank and keeps input on failure. With a capability list, `createProject` and `write` must both be true. Only canvas, slides and motion have size controls (integer pixels 1–7680). With upload and write permission a dashboard can import CSV, TSV or JSON. If that fails after creation, Retry repeats the import only; Open continues with the created dashboard. Templates, paths, Git, looks and system installation are standalone options. Unmount on cancel or success. Use the **returned** name; never submit again to navigate.
+
 ## 1. The bundle
 
 ```bash
@@ -195,3 +224,19 @@ Each frame has its own window and store. Frames that share an origin share local
 ---
 
 Back to the [README](../../README.md)
+
+## Project types without the editor
+
+A sidebar can use `tingly-design/kinds` with React alone, without mounting an editor or importing its styles. `PROJECT_KINDS` follows the launcher order and `ProjectKind` is the client’s type. `getProjectKindInfo(kind, { locale, label, description })` returns `kind`, `label`, `description` and a semantic `tone`. All options are optional: Chinese locales use Chinese, others default to English. Override the text per call or supply your own `icon` component accepting `size`, `className` and `aria-hidden`. Label the surrounding control.
+
+```tsx
+import { PROJECT_KINDS, ProjectKindIcon, getProjectKindInfo } from 'tingly-design/kinds';
+
+const rows = PROJECT_KINDS.map(kind => (
+  <li key={kind}><ProjectKindIcon kind={kind} /> {getProjectKindInfo(kind).label}</li>
+));
+```
+
+## Static project cards
+
+For host-owned project cards, import `ProjectPreview` and `projectPreviewFromFiles` from `tingly-design/react/preview`. Mount `<ProjectPreview kind={card.kind} preview={card.preview} fallback={icon} />` in a sized container when visible. For incomplete summaries, pass the result of `await projectPreviewFromFiles(card.kind, (await client.files(card.name)).files)` instead, keeping the list preview on failure. No provider, editor stylesheet or sandbox files are needed. Static previews omit scripts, animation and external resources.

@@ -60,6 +60,13 @@ packages/portal/
 
 第一刀已实施：`Launcher` 以 `deps` 接收注入面，`ProjectCards` / `TrashDialog` 通过 `PortalProvider` 取 api 与预览；`App.tsx` 从 `@dc/portal` 取 `Launcher` 并传入编辑器自己的 `Preview` / `NewDialog` / `OpenFolderDialog` / `ImportDialog` / `showPptxResult` / `goTo`。
 
+### 不挂门户时的项目操作（已实施）
+
+`tingly-design/contract` 的 `projectActions(api, health)` 绑定已有客户端和一次成功的 health；门户与外部宿主共享，不依赖 React、Provider 或 store。只给能力判断会让每个宿主再拼一次写权限和项目来源条件，而另起请求层又重复 `ApiClient`。因此以函数是否存在同时表示可用性与调用入口，能力刷新后重新绑定。宿主仍可进一步限制。
+
+- `forProject(card)` 传原卡片，保留 `path`。`rename` 只改标题（去首尾空白，空标题本地拒绝），`duplicate` 和 `remove` 只给受管项目。`trash` 可只读，`restore(id)` 不依赖列出权限，以便撤销。每项写入要求 `write` 及自己的能力；显式表缺项拒绝，整表缺失沿用旧 Node，复制仍需顶层显式授权。
+- 复制和恢复返回服务端实际 `{name}`，移入回收站返回 `{id}`。请求失败保留原错误（包括 409）；刷新失败只重试刷新，不重放写操作。确认、导航、刷新、通知、布局以及旧 Node 专属的分组、解除链接、永久删除都留在宿主。新建、预览和元信息不在此契约内。
+
 ## 4. 后续分期（第一刀之后）
 
 1. **NewDialog 的 kind 字段**：把 `newKinds` 做成 `Record<ProjectKind, KindNewFields>` 注入，或把 `NewDialog` 移入 portal 并注入 `SizePicker` / `DesignSystemPicker` / `TemplatePicker`；`motionSizes`（纯数据 + `local`）可进 editor-kit。

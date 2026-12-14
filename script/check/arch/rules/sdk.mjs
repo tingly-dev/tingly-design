@@ -1,12 +1,15 @@
 import ts from 'typescript';
 
-// The three public entry files in scripts/sdk.mjs. Check names, including type exports,
+// The public entry files in scripts/sdk.mjs. Check names, including type exports,
 // before packing: a successfully installed tarball can still expose private helpers.
 const surface = {
-  'apps/editor/src/sdk/index.ts': ['DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps'],
+  'apps/editor/src/sdk/create.tsx': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps'],
+  'apps/editor/src/sdk/preview.tsx': ['ProjectPreview', 'ProjectPreviewProps', 'ProjectPreviewData', 'projectPreviewFromFiles'],
+  'packages/editor-kit/src/components/ProjectKinds.tsx': ['PROJECT_KINDS', 'ProjectKind', 'getProjectKindInfo', 'ProjectKindIcon'],
+  'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps'],
   'packages/api-client/src/client.ts': ['DesignClientOptions', 'DesignClient', 'createDesignClient'],
   'packages/core/src/contract.ts': ['API_ROUTES', 'projectRoute', 'ApiClient', 'ApiError', 'ApiAuth', 'Transport',
-    'backendSupports', 'BackendCapabilities', 'FileState', 'Health', 'ServerEvent'],
+    'projectActions', 'backendSupports', 'BackendCapabilities', 'FileState', 'Health', 'ServerEvent'],
 };
 
 export function sdkPublic(_, fail) {

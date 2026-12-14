@@ -9,6 +9,7 @@
 |---|---|---|
 | `tingly-design/contract` | 共享 DTO、能力判断、路径与传输契约 | 从 core 挑选；不加载 React、DOM、Node 或服务器 |
 | `tingly-design/client` | 公开薄工厂 `createDesignClient({baseUrl, token?})`，内部调用 `createApi(transport, server)` | 复用 `@dc/api-client` 和契约；无编辑器状态，导入不读页面地址 |
+| `tingly-design/kinds` | 项目类型顺序、名称、简介、色调与图标 | 与独立门户共用，只有 React peer，不需要会话或 DOM |
 | `tingly-design/react` | 具名 `DesignProvider`、`DesignEditor` | 入口 `apps/editor/src/sdk/index.ts`；复用客户端、编辑器和 kind loaders，不启动 SPA 或门户 |
 | `tingly-design/styles.css`、`tingly-design/sandbox/*` | 样式引入一次，复制完整 sandbox 目录 | React 与 ReactDOM 19 由宿主提供；同页嵌入，SDK 样式仅作用于编辑器和专属浮层，宿主全局规则仍可能影响编辑器 |
 

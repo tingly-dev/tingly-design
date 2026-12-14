@@ -1,3 +1,4 @@
+import { BoardMap, DatasetLine, Outline } from './PreviewParts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -46,21 +47,9 @@ function LiveFrame({ file, source, w, h, width, slide, base, files }: { file: st
   );
 }
 
-function Minimap({ boards }: { boards: { x: number; y: number; w: number; h: number; title: string }[] }) {
+function Minimap({ boards }: { boards: PreviewOf<'design'>['boards'] }) {
   const { t } = useTranslation();
-  if (!boards.length) return <div className="lp-empty">{t('launcher.preview.emptyCanvas')}</div>;
-  const x0 = Math.min(...boards.map((b) => b.x));
-  const y0 = Math.min(...boards.map((b) => b.y));
-  const x1 = Math.max(...boards.map((b) => b.x + b.w));
-  const y1 = Math.max(...boards.map((b) => b.y + b.h));
-  const pad = Math.max(x1 - x0, y1 - y0) * 0.06;
-  return (
-    <svg className="lp-mini" viewBox={`${x0 - pad} ${y0 - pad} ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      {boards.map((b, i) => (
-        <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx={(x1 - x0) / 120} />
-      ))}
-    </svg>
-  );
+  return boards.length ? <BoardMap boards={boards} /> : <div className="lp-empty">{t('launcher.preview.emptyCanvas')}</div>;
 }
 
 /** The typefaces a system's sample is set in, loaded once for the launcher page. */
@@ -132,9 +121,7 @@ const PREVIEW: { [K in ProjectPreview['kind']]: (p: PreviewOf<K>, c: PreviewCtx)
   ),
   dashboard: (p, { t }) => (
     <div className="lp-dash">
-      <svg viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 30 L12 26 L24 28 L36 20 L48 22 L60 14 L72 17 L84 9 L96 12 L108 5 L120 7" />
-      </svg>
+      <DatasetLine />
       <ul>
         {p.datasets.map((d) => (
           <li key={d}>{d}</li>
@@ -161,13 +148,7 @@ const PREVIEW: { [K in ProjectPreview['kind']]: (p: PreviewOf<K>, c: PreviewCtx)
   docs: (p) => (
     <div className="lp-doc">
       <div className="page" lang={p.lang}>
-        <ul>
-          {p.tabs.map((tab, i) => (
-            <li key={i} style={{ paddingLeft: tab.depth * 10 }}>
-              {tab.title}
-            </li>
-          ))}
-        </ul>
+        <Outline p={p} />
         {p.excerpt && <p>{p.excerpt}</p>}
       </div>
     </div>

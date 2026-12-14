@@ -31,18 +31,8 @@ export type Role =
   | 'Table'
   | 'Notes';
 
-/**
- * Hide and lock, as the layers tree writes them: boolean attributes on the
- * element itself, so a hand edit, Claude Code and the editor all see the same
- * state. Hidden is not drawn anywhere (stage, play, export); locked can't be
- * picked, dragged, resized or retyped on the stage, and the panel shows its
- * properties read-only.
- * Both apply to everything inside the element.
- */
-export const HIDE_ATTR = 'data-hide';
-export const LOCK_ATTR = 'data-lock';
-/** The stylesheet half of hide, shared by every runtime and the deck export. */
-export const HIDE_CSS = `[${HIDE_ATTR}]{display:none!important}`;
+import { HIDE_ATTR, LOCK_ATTR } from './slideBase';
+export { HIDE_ATTR, LOCK_ATTR, HIDE_CSS } from './slideBase';
 
 export interface Layer {
   tid: number;

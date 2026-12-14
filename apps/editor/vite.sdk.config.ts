@@ -41,7 +41,7 @@ export default defineConfig({
   build: {
     outDir: '../../dist/tingly-design/sdk',
     emptyOutDir: false,
-    lib: { entry: 'src/sdk/index.ts', formats: ['es'], fileName: () => 'react.js', cssFileName: 'styles' },
+    lib: { entry: { react: 'src/sdk/index.ts', create: 'src/sdk/create.tsx' }, formats: ['es'], fileName: (_, entry) => `${entry}.js`, cssFileName: 'styles' },
     rolldownOptions: {
       onwarn(warning, warn) { if (warning.code !== 'MODULE_LEVEL_DIRECTIVE') warn(warning); },
       external: /^react(?:-dom)?(?:\/|$)/,
