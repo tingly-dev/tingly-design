@@ -329,7 +329,9 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
       };
       const mOut = measure(a);
       const mIn = measure(b);
-      const plan = planMagic(magicElementsOf(a.els), magicElementsOf(b.els), a.win.duration, a.win.transition, (scene, index) => (scene === 'out' ? mOut : mIn)(scene, index));
+      // the element lists as read before any text was split, the ones the vector capture plans from too
+      const listOf = (h: (typeof hosts)[number]) => parts.find((p) => p.host === h.host)?.elements ?? magicElementsOf(h.els);
+      const plan = planMagic(listOf(a), listOf(b), a.win.duration, a.win.transition, (scene, index) => (scene === 'out' ? mOut : mIn)(scene, index));
       for (const is of plan.issues) {
         const h = is.scene === 'out' ? a : b;
         issues.push({ scene: h.win.id, level: is.level, message: `<${h.els[is.index].tagName.toLowerCase()}> ${is.message}` });
