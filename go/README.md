@@ -79,10 +79,23 @@ wire protocol: compare `apps/server/test/contract.test.ts` and the shared
 backend verifier. Unsupported routes return 404, not fake successes.
 
 - Health advertises the [operation matrix](../docs/integration/backend-contract.md):
-  project discovery, managed blank creation, title changes, trash and restore,
+  project discovery, managed blank creation, duplication, title changes, trash and restore,
   file writes, events, journal, entries, asset inventory and uploads. Browser
   raw access (`assets`) is separate and off with a token. No purge, aliases,
   linked folders, system installation, agent, Git, export or version history.
+- `POST /api/projects/{p}/duplicate` requires its own `duplicateProject` grant
+  plus `write`. Empty body or `{}` allocates `name-copy`, `name-copy-2`, …;
+  `{"name":"target"}` chooses a free managed name (409 if taken). The response
+  is `{name}`. The title uses `x-dc-lang` or `Accept-Language`; refresh the
+  embedded strings from the i18n bundles with `node --import tsx go/script/blank.mjs`.
+  Copies retain kind-specific text, allowed assets, uploads, installed system
+  files and dashboard data. No links, nested projects, local state, Git, history
+  or sessions. Obvious credential names are filtered, not the contents of
+  arbitrary files. Restricted project text aborts the copy instead of silently
+  dropping a document. An exclusive lifecycle lock and hidden staging folder
+  protect publication within this single writer. The 512 KiB index limit still
+  applies; other files stream without an aggregate quota. Go preserves token
+  derivatives as-is; Node may regenerate the title comment in `tokens.css`.
 - List and resolve recognize existing project folders by regular index file,
   in core priority order. `files` and writes share a per-kind allowlist:
 

@@ -10,6 +10,7 @@ import (
 
 func (h *Handler) registerLifecycle(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects", h.createBlank)
+	mux.HandleFunc("POST /api/projects/{p}/duplicate", h.duplicateProject)
 	mux.HandleFunc("PATCH /api/projects/{p}", h.renameProject)
 	mux.HandleFunc("DELETE /api/projects/{p}", h.moveToTrash)
 	mux.HandleFunc("GET /api/trash", h.listTrash)
@@ -22,13 +23,7 @@ func (h *Handler) createBlank(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, code)
 		return
 	}
-	lang := r.Header.Get("x-dc-lang")
-	if lang == "" {
-		lang = r.Header.Get("Accept-Language")
-	}
-	if strings.HasPrefix(strings.ToLower(lang), "zh") {
-		lang = "zh"
-	}
+	lang := requestLanguage(r)
 	files := blankFiles(req.Kind, req.Name, req.Title, lang, req.Size)
 	h.lifecycle.Lock()
 	err := publishBlank(h.root, req.Name, files)
@@ -94,4 +89,15 @@ func (h *Handler) retitle(name, title string) (int, object) {
 		return status, result
 	}
 	return 200, object{"ok": true, "groups": groups}
+}
+
+func requestLanguage(r *http.Request) string {
+	lang := r.Header.Get("x-dc-lang")
+	if lang == "" {
+		lang = r.Header.Get("Accept-Language")
+	}
+	if strings.HasPrefix(strings.ToLower(lang), "zh") {
+		lang = "zh"
+	}
+	return lang
 }
