@@ -71,6 +71,8 @@ interface State {
   /** a canvas artboard: the font faces of the project's installed design systems */
   faces: string;
   base: string;
+  /** a canvas board: project pictures the host read, by path */
+  images: Record<string, string> | undefined;
   /** present mode: how far a slide's builds have played */
   step: number;
   /** a motion scene on the editor stage */
@@ -94,6 +96,7 @@ const current: State = {
   slide: null,
   faces: '',
   base: '',
+  images: undefined,
   step: 0,
   motion: null,
   time: null,
@@ -105,6 +108,7 @@ const current: State = {
       mode: this.mode,
       slide: this.slide ? { base: this.slide.base, images: this.slide.images, source: this.source, still: this.slide.still } : undefined,
       base: this.slide ? undefined : this.base || undefined,
+      images: this.slide ? undefined : this.images,
       motion: this.slide && this.motion ? { format: this.motion.format, formats: this.motion.formats } : undefined,
     };
   },
@@ -1558,9 +1562,10 @@ function onMessage(m: ToRuntime) {
       JSON.stringify(slide) !== JSON.stringify(current.slide) ||
       (m.faces ?? '') !== current.faces ||
       (m.base ?? '') !== current.base ||
+      m.images !== current.images ||
       drawn(motion) !== drawn(current.motion);
     if (m.mode !== current.mode || m.source !== current.source) current.step = 0;
-    Object.assign(current, { file: m.file, source: m.source, files: m.files, props: m.props, mode: m.mode, selected: m.selected, selection: m.selection ?? (m.selected != null ? [m.selected] : []), slide, faces: m.faces ?? '', base: m.base ?? '', motion });
+    Object.assign(current, { file: m.file, source: m.source, files: m.files, props: m.props, mode: m.mode, selected: m.selected, selection: m.selection ?? (m.selected != null ? [m.selected] : []), slide, faces: m.faces ?? '', base: m.base ?? '', images: m.images, motion });
     document.documentElement.dataset.mode = m.mode;
     if (changed) render();
     else showTime();

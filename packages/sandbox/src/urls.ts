@@ -11,11 +11,17 @@ export function resolveSrc(src: unknown, base: string): unknown {
   return dir + src.replace(/^\.?\//, '') + (query && !src.includes('?') ? '?' + query : '');
 }
 
+/** A project picture the host already read (opaque frames send no cookie or Bearer), else the address under `base`. */
+export function resolveAsset(src: unknown, base: string, images?: Record<string, string>): unknown {
+  const key = typeof src === 'string' ? src.replace(/^\.\//, '') : '';
+  return images && key && Object.hasOwn(images, key) ? images[key] : resolveSrc(src, base);
+}
+
 /** The relative url()s in a CSS text, resolved against `base`. */
-export function urlsAgainst(css: string, base: string): string {
+export function urlsAgainst(css: string, base: string, images?: Record<string, string>): string {
   if (!css.includes('url(')) return css;
   return css.replace(/url\(\s*(['"]?)([^'")]*)\1\s*\)/g, (m, q: string, u: string) => {
-    const r = u ? resolveSrc(u, base) : u;
+    const r = u ? resolveAsset(u, base, images) : u;
     return r === u ? m : `url(${q}${r}${q})`;
   });
 }

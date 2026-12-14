@@ -64,6 +64,8 @@ export type ToRuntime =
       faces?: string;
       /** a canvas board: where the project's files are served, for relative paths such as assets/logo.png */
       base?: string;
+      /** a canvas board: project pictures the host already read (a protected backend), by path, used before `base` */
+      images?: Record<string, string>;
       /** a motion scene (with `slide`): drawn in one format, stopped at a time */
       motion?: MotionStageInfo;
     }

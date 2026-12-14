@@ -7,7 +7,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { attrsForFormat, fxMarkup, isFxEmbed, FX_STILL_MS, embedProps, isBoardEmbedPath, isDashBundlePath, paintLayer, textBoxIndent, parseDc, styleObject, VOID_ELEMENTS, type DcDoc, type DcElement, type DcNode, type Mode } from '@dc/core';
 import { XArt, XBoard, XDash, XEmbed, innerSource, resolveSrc } from './slide';
-import { urlsAgainst } from './urls';
+import { resolveAsset, urlsAgainst } from './urls';
 import { SEEK_BRIDGE } from './sceneAnim';
 import { msg } from './msg';
 import { post } from './post';
@@ -99,6 +99,8 @@ export interface Ctx {
   slide?: { base: string; images?: Record<string, string>; source: string; still?: boolean };
   /** a canvas board: relative paths (assets/…) in src and url() resolve against this */
   base?: string;
+  /** a canvas board: project pictures the host read for this frame, by path */
+  images?: Record<string, string>;
   /** a motion scene: the format it is drawn in */
   motion?: { format: string; formats: string[] };
 }
@@ -136,7 +138,7 @@ function toProps(el: DcElement, scope: Scope, ctx: Ctx, key: React.Key): Record<
     const v = interp(a.value, scope);
     if (name === 'style') {
       const text = v === null || v === undefined ? '' : String(v);
-      p.style = styleObject(ctx.base ? urlsAgainst(text, ctx.base) : text);
+      p.style = styleObject(ctx.base ? urlsAgainst(text, ctx.base, ctx.images) : text);
       continue;
     }
     if (BOOLEAN.has(lower) && el.ns === 'html') {
@@ -146,10 +148,10 @@ function toProps(el: DcElement, scope: Scope, ctx: Ctx, key: React.Key): Record<
     if (el.ns === 'svg' || el.ns === 'math') {
       const k = name === 'class' ? 'className' : name.startsWith('data-') || name.startsWith('aria-') ? name : camel(name);
       // an <image> drawing a project file, like <img src>
-      p[k] = ctx.base && lower === 'href' && (el.tag === 'image' || el.tag === 'feImage') ? resolveSrc(v, ctx.base) : v;
+      p[k] = ctx.base && lower === 'href' && (el.tag === 'image' || el.tag === 'feImage') ? resolveAsset(v, ctx.base, ctx.images) : v;
       continue;
     }
-    p[HTML_ATTRS[lower] ?? name] = ctx.base && (lower === 'src' || lower === 'poster') ? resolveSrc(v, ctx.base) : v;
+    p[HTML_ATTRS[lower] ?? name] = ctx.base && (lower === 'src' || lower === 'poster') ? resolveAsset(v, ctx.base, ctx.images) : v;
   }
   // form controls without handlers keep their initial value, as written
   if ((el.tag === 'input' || el.tag === 'textarea' || el.tag === 'select') && !handlers.has('onChange') && !handlers.has('onInput')) {
@@ -336,7 +338,7 @@ function renderNode(n: DcNode, scope: Scope, ctx: Ctx, key: React.Key, docSrc: s
   }
   if (el.tag === 'style' && ctx.base) {
     const css = el.children.map((c) => (c.kind === 'text' ? String(interp(c.text, scope) ?? '') : '')).join('');
-    return React.createElement('style', { key }, urlsAgainst(css, ctx.base));
+    return React.createElement('style', { key }, urlsAgainst(css, ctx.base, ctx.images));
   }
   const props = toProps(el, scope, ctx, key);
   if (VOID_ELEMENTS.has(el.tag) && el.ns === 'html') return React.createElement(el.tag, props);
