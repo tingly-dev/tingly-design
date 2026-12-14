@@ -14,7 +14,7 @@ import { DS_INDEX, DS_TOKENS, parseDsIndex, resolveTokens } from './designSystem
 import { themeRecordOf } from './theme';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';
 import { INDEX_FILE } from './launcher';
-import { MOTION_FILE, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene } from './motion';
+import { MOTION_FILE, hardCuts, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene } from './motion';
 import { parseDc } from './parse';
 import { checkSlide, type IssueLevel } from './slides';
 import { slidePlaceholders } from './deckCheck';
@@ -53,7 +53,7 @@ export interface ProjectOutline {
   duration?: number;
 }
 
-export type ProblemCode = 'badIndex' | 'missingFile' | 'unlisted' | 'badFile' | 'issue' | 'badDataset' | 'badTokens' | 'badCover' | 'canvas' | 'snapshot' | 'seek' | 'pageError' | 'notLoaded' | 'layout' | 'slides';
+export type ProblemCode = 'badIndex' | 'missingFile' | 'unlisted' | 'badFile' | 'issue' | 'badDataset' | 'badTokens' | 'badCover' | 'canvas' | 'snapshot' | 'seek' | 'pageError' | 'notLoaded' | 'layout' | 'slides' | 'cuts';
 
 export interface ProjectProblem {
   level: Exclude<IssueLevel, 'note'>;
@@ -304,6 +304,9 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
       else issues(f, checkScene(parseDc(files[f]), id));
     }
     if (m.cover && 'scene' in m.cover && files[sceneFile(m.cover.scene)] === undefined) out.push({ level: 'error', file: MOTION_FILE, code: 'badCover', ref: m.cover.scene });
+    // continuity (`.design/motion-stack.md` §11.4): a piece of scenes that share nothing reads as slides
+    const cuts = hardCuts(motionTimeline(m.order.filter((id) => files[sceneFile(id)] !== undefined).map((id) => ({ id, ...sceneTiming(files[sceneFile(id)]) }))).scenes);
+    if (cuts) out.push({ level: 'warning', file: MOTION_FILE, code: 'cuts', params: { count: cuts.count } });
   },
   docs({ files, missing }) {
     const d = parseDoc(files[DOC_INDEX]);

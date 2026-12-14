@@ -139,6 +139,7 @@ Options:
     missingFile: 'lists {{ref}}, which is missing',
     unlisted: 'is not listed in {{ref}}, so the editor does not show it',
     badCover: 'the cover scene {{ref}} is missing',
+    cuts: '{{count}} scene changes carry nothing over, so the piece may read as a slideshow: tell it as one scene with beats (data-beats), a camera (data-camera) and elements that change (data-to), or carry elements across with a magic transition',
     badFile: '{{message}}',
     issue: '{{message}}',
     badDataset: '{{message}}',
@@ -313,6 +314,9 @@ Options:
     badSplit: '“{{by}}” is not a way to split text: {{kinds}}.',
     badStates: 'The changes of state do not work: {{detail}}',
     badPath: 'The path does not work: {{detail}}',
+    badBeats: 'The beats do not work: {{detail}}',
+    badCamera: 'The camera does not work: {{detail}}',
+    badOrigin: 'Origin “{{origin}}” is not one of {{origins}}.',
   },
   post: {
     noPost: 'there is no post.json in this folder',

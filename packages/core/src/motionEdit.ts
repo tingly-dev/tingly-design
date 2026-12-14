@@ -22,10 +22,12 @@ import {
   MIN_SCENE_MS,
   MOTION_FILE,
   MOTION_PRESETS,
+  ORIGINS,
   parseAnim,
   parseKeys,
   parseMotion,
   planScene,
+  resolveRefs,
   sceneElements,
   sceneFile,
   TRANSITION_KINDS,
@@ -56,6 +58,15 @@ import {
   type StaggerSpec,
   type ToStep,
   parseColor,
+  formatBeats,
+  formatCamera,
+  formatRef,
+  parseAt,
+  parseBeats,
+  parseCamera,
+  parseRef,
+  type Beat,
+  type CameraShot,
 } from './motionVocab';
 import { withTransition } from './motionEditor';
 import { attr, parseDc, type DcElement } from './parse';
@@ -74,6 +85,8 @@ interface AnimFields {
   easing?: string;
   /** `type caret` / `erase caret`: a caret follows the text as it is typed or erased; `false` takes it away. */
   caret?: boolean;
+  /** When a typed caret goes out (`caret@…`): ms or a reference; `null` = it blinks until the element leaves. */
+  caretUntil?: MotionTime | null;
   /** Take the entrance or exit away. */
   remove?: boolean;
   /** Write the format's own override (`data-in-<format>`) instead of the shared value. */
@@ -150,7 +163,7 @@ export type MotionEditOp =
       scene: string;
       target: MotionTarget;
       /** The changes of state, in time order, or `null` to drop them all. */
-      steps?: { at: MotionTime; duration?: MotionTime; easing?: string; text?: string; set?: Record<string, number | string> }[] | null;
+      steps?: { at: MotionTime; duration?: MotionTime; easing?: string; text?: string; /** Take on this element's place, size, corner and colours. */ morph?: string; set?: Record<string, number | string> }[] | null;
       /** The whole attribute as written (`"@2s 300ms; text:Done | @3s; background:#16a34a"`), or `null`. */
       value?: string | null;
       format?: string;
@@ -169,9 +182,28 @@ export type MotionEditOp =
     }
   | { op: 'setEasing'; scene: string; target?: MotionTarget; targets?: MotionTarget[]; easing: string; on?: EaseOn }
   | { op: 'setTransition'; scene: string; kind: string; duration?: MotionTime; easing?: string | null; format?: string }
-  | { op: 'setSceneDuration'; scene: string; duration: MotionTime; format?: string };
+  | { op: 'setSceneDuration'; scene: string; duration: MotionTime; format?: string }
+  | {
+      op: 'setBeats';
+      scene: string;
+      /** The scene's named moments, or `null` to drop them. */
+      beats?: { name: string; at: MotionTime }[] | null;
+      /** The whole attribute as written (`"hook 0, turn 2.4s"`), or `null`. */
+      value?: string | null;
+      format?: string;
+    }
+  | {
+      op: 'setCamera';
+      scene: string;
+      /** Shots in order: `target` an element id or `"all"`; `zoom` a factor or `"fit"`; or `null` to drop the camera. */
+      shots?: { target: string; zoom?: number | 'fit'; duration?: MotionTime; start?: MotionTime | null; easing?: string }[] | null;
+      /** The whole attribute as written (`"all, #chart fit 1.2s @turn gentle"`), or `null`. */
+      value?: string | null;
+      format?: string;
+    }
+  | { op: 'setOrigin'; scene: string; target: MotionTarget; /** `null` = the top-left (sizes) and the left (clips). */ origin: string | null; format?: string };
 
-export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration'] as const;
+export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin'] as const;
 
 /** What `setEasing` reaches: entrance, exit, key tracks, state changes, path moves; `all` is every one of them. */
 const EASE_ON = ['in', 'out', 'keys', 'to', 'path', 'all'] as const;
@@ -229,6 +261,24 @@ function timeOf(v: unknown, field: string): number {
 }
 
 const round10 = (ms: number) => Math.round(ms / 10) * 10;
+
+/**
+ * A start in an op: ms (a number, or a string with units), or a reference kept as written
+ * (`"turn+200ms"`, `"@#title.end"`, motion-stack.md §11.3).
+ */
+function whenOf(v: unknown, field: string): { t: number } | { ref: string } {
+  if (typeof v === 'string') {
+    const raw = v.trim().replace(/^@/, '');
+    const at = parseAt(raw);
+    if (at) return at;
+    const t = parseTime(raw);
+    if (t != null && t < 0) fail('negativeTime', { field, value: v });
+    fail('badTime', { field, value: v });
+  }
+  const t = timeOf(v, field);
+  if (t < 0) fail('negativeTime', { field, value: String(v) });
+  return { t };
+}
 
 function easingFor(token: unknown): string {
   const css = typeof token === 'string' ? easingOf(token.trim()) : null;
@@ -378,6 +428,7 @@ function setAnim(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setEntrance' | 's
     spec = {
       ...fresh,
       start: before?.start ?? null,
+      ...(before?.at ? { at: before.at } : {}),
       ...(before && old && before.duration !== old.duration ? { duration: before.duration } : {}),
       ...(before && old && before.easing !== old.easing ? { easing: before.easing } : {}),
       // a caret stays with a preset that types
@@ -396,8 +447,27 @@ function setAnim(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setEntrance' | 's
     spec.duration = d;
   }
   if (op.start !== undefined) {
-    spec.start = op.start === null ? null : timeOf(op.start, 'start');
-    if (spec.start != null && spec.start < 0) fail('negativeTime', { field: 'start', value: String(op.start) });
+    delete spec.at;
+    spec.start = null;
+    if (op.start !== null) {
+      const w = whenOf(op.start, 'start');
+      if ('ref' in w) spec.at = w.ref;
+      else spec.start = w.t;
+    }
+  }
+  if (op.caretUntil !== undefined) {
+    delete spec.caretUntil;
+    delete spec.caretRef;
+    if (op.caretUntil !== null) {
+      if (!spec.caret || dir !== 'in') fail('badCaret', { preset: spec.preset });
+      const w = whenOf(op.caretUntil, 'caretUntil');
+      if ('ref' in w) spec.caretRef = w.ref;
+      else spec.caretUntil = w.t;
+    }
+  }
+  if (!spec.caret) {
+    delete spec.caretUntil;
+    delete spec.caretRef;
   }
   if (op.easing !== undefined) spec.easing = easingFor(op.easing);
   write(writes, el, index, name, formatAnim(spec, dir));
@@ -419,17 +489,18 @@ function setKeys(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setKeys' }>, writ
     if (!Array.isArray(op.keys) || op.keys.length < 2) fail('badKeys', { detail: `track "${op.prop}" needs at least two keys` });
     const colour = (COLOR_KEY_PROPS as readonly string[]).includes(op.prop!);
     const keys = op.keys!.map((k, i) => {
-      const t = timeOf(k?.t, `keys[${i}].t`);
-      if (t < 0) fail('negativeTime', { field: `keys[${i}].t`, value: String(k.t) });
+      const w = whenOf(k?.t, `keys[${i}].t`);
+      const t = 't' in w ? w.t : 0;
+      const ref = 'ref' in w ? { ref: w.ref } : {};
       const easing = k.easing !== undefined ? { easing: easingFor(k.easing) } : {};
       if (colour) {
         if (typeof k.v !== 'string' || !parseColor(k.v)) fail('badKeys', { detail: `keys[${i}].v is not a colour` });
-        return { t, v: 0, c: (k.v as string).trim(), ...easing };
+        return { t, v: 0, c: (k.v as string).trim(), ...easing, ...ref };
       }
       if (typeof k.v !== 'number' || !Number.isFinite(k.v)) fail('badKeys', { detail: `keys[${i}].v is not a number` });
-      return { t, v: k.v as number, ...easing };
+      return { t, v: k.v as number, ...easing, ...ref };
     });
-    for (let i = 1; i < keys.length; i++) if (keys[i].t < keys[i - 1].t) fail('badKeys', { detail: `track "${op.prop}" goes back in time` });
+    for (let i = 1; i < keys.length; i++) if (!('ref' in keys[i]) && !('ref' in keys[i - 1]) && keys[i].t < keys[i - 1].t) fail('badKeys', { detail: `track "${op.prop}" goes back in time` });
     // the order of tracks is the order they were written, a new track goes last
     const all = parseTracks(readIn(el, 'data-keys', s, format), name);
     const at = all.findIndex((t) => t.prop === op.prop);
@@ -460,6 +531,20 @@ function retime(s: SceneCtx, op: Extract<MotionEditOp, { op: 'retime' }>, writes
   const picked = whole ? shown.map((x, index) => ({ el: x.el, index })) : op.targets!.map((t) => resolveTarget(s, t));
   const starts = entranceStarts(s);
   const pickedTids = new Set(picked.map((p) => p.el.tid));
+  // a reference keeps its anchor: its offset takes the change (scaled with a whole scene, whose beats move too)
+  const resolved = resolveRefs(
+    shown.map((x) => x.element),
+    parseTime(shown[0]?.element.attrs['data-duration']) ?? 4000,
+  ).elements;
+  const moveRef = (ref: string, at: number, field: string, who: string): string => {
+    const r = parseRef(ref)!;
+    r.offset = whole ? round10(r.offset * scale) : r.offset + map(at, field, who) - at;
+    return formatRef(r);
+  };
+  const resolvedOf = <T>(index: number, name: string, parse: (v: string | undefined) => T | { error: string } | null): T | null => {
+    const v = parse(resolved[index]?.attrs[name]);
+    return v && !('error' in (v as object)) ? (v as T) : null;
+  };
   const indexOf = new Map(shown.map((x, i) => [x.el.tid, i]));
   /** A parent's stagger, when it spaces this element's automatic entrance. */
   const staggerOf = (el: DcElement): StaggerSpec | null => {
@@ -472,7 +557,9 @@ function retime(s: SceneCtx, op: Extract<MotionEditOp, { op: 'retime' }>, writes
   for (const { el, index } of picked) {
     const who = label(el, index);
     const inSpec = parseSpec(attr(el, 'data-in'), 'in', 'data-in');
-    if (inSpec) {
+    if (inSpec?.at) {
+      write(writes, el, index, 'data-in', formatAnim({ ...inSpec, at: moveRef(inSpec.at, starts.get(index)?.start ?? 0, 'data-in', who), duration: len(inSpec.duration) }, 'in'));
+    } else if (inSpec) {
       if (inSpec.start == null && staggerOf(el)) {
         // a staggered child keeps its automatic start: its group (the parent's data-stagger) moves instead
         groups.set(el.parent!.tid, el.parent!);
@@ -486,14 +573,78 @@ function retime(s: SceneCtx, op: Extract<MotionEditOp, { op: 'retime' }>, writes
     const outSpec = parseSpec(attr(el, 'data-out'), 'out', 'data-out');
     if (outSpec) {
       // an exit with no start stays tied to the scene's end
-      write(writes, el, index, 'data-out', formatAnim({ ...outSpec, start: outSpec.start == null ? null : map(outSpec.start, 'data-out', who), duration: len(outSpec.duration) }, 'out'));
+      const rOut = outSpec.at ? resolvedOf(index, 'data-out', (v) => parseAnim(v, 'out')) : null;
+      const at = outSpec.at ? { at: moveRef(outSpec.at, rOut?.start ?? 0, 'data-out', who) } : {};
+      write(writes, el, index, 'data-out', formatAnim({ ...outSpec, ...at, start: outSpec.start == null ? null : map(outSpec.start, 'data-out', who), duration: len(outSpec.duration) }, 'out'));
     }
     const tracks = parseTracks(attr(el, 'data-keys'), 'data-keys');
-    if (tracks.length) write(writes, el, index, 'data-keys', formatKeys(tracks.map((tr) => ({ ...tr, keys: tr.keys.map((k) => ({ ...k, t: map(k.t, 'data-keys', who) })) }))));
+    const rTracks = resolvedOf(index, 'data-keys', parseKeys);
+    if (tracks.length)
+      write(
+        writes,
+        el,
+        index,
+        'data-keys',
+        formatKeys(tracks.map((tr, ti) => ({ ...tr, keys: tr.keys.map((k, ki) => (k.ref ? { ...k, ref: moveRef(k.ref, rTracks?.[ti]?.keys[ki]?.t ?? 0, 'data-keys', who) } : { ...k, t: map(k.t, 'data-keys', who) })) }))),
+      );
     const steps = readTo(attr(el, 'data-to'), 'data-to');
-    if (steps.length) write(writes, el, index, 'data-to', formatTo(steps.map((st) => ({ ...st, at: map(st.at, 'data-to', who), duration: st.duration ? len(st.duration) : 0 })), easingTokenOf));
+    const rSteps = resolvedOf(index, 'data-to', parseTo);
+    if (steps.length)
+      write(
+        writes,
+        el,
+        index,
+        'data-to',
+        formatTo(
+          steps.map((st, i) => ({ ...st, ...(st.atRef ? { atRef: moveRef(st.atRef, rSteps?.[i]?.at ?? 0, 'data-to', who) } : { at: map(st.at, 'data-to', who) }), duration: st.duration ? len(st.duration) : 0 })),
+          easingTokenOf,
+        ),
+      );
     const path = readPath(attr(el, 'data-path'), 'data-path');
-    if (path) write(writes, el, index, 'data-path', formatPath({ ...path, stops: path.stops.map((st) => ({ ...st, start: st.start == null ? null : map(st.start, 'data-path', who), duration: len(st.duration) })) }, easingTokenOf));
+    const rPath = resolvedOf(index, 'data-path', parsePath);
+    if (path)
+      write(
+        writes,
+        el,
+        index,
+        'data-path',
+        formatPath(
+          {
+            ...path,
+            stops: path.stops.map((st, i) => ({
+              ...st,
+              ...(st.startRef ? { startRef: moveRef(st.startRef, rPath?.stops[i]?.start ?? 0, 'data-path', who) } : {}),
+              start: st.start == null ? null : map(st.start, 'data-path', who),
+              duration: len(st.duration),
+            })),
+          },
+          easingTokenOf,
+        ),
+      );
+    if (whole && index === 0) {
+      const beats = parseBeats(attr(el, 'data-beats'));
+      if (!('error' in beats) && beats.length) write(writes, el, index, 'data-beats', formatBeats(beats.map((b) => ({ ...b, at: map(b.at, 'data-beats', who) }))));
+    }
+    if (index === 0) {
+      const cam = parseCamera(attr(el, 'data-camera'));
+      const rCam = resolvedOf(index, 'data-camera', parseCamera);
+      if (cam && !('error' in cam))
+        write(
+          writes,
+          el,
+          index,
+          'data-camera',
+          formatCamera(
+            cam.map((sh, i) => ({
+              ...sh,
+              ...(sh.startRef ? { startRef: moveRef(sh.startRef, rCam?.[i]?.start ?? 0, 'data-camera', who) } : {}),
+              start: sh.start == null ? null : map(sh.start, 'data-camera', who),
+              duration: sh.duration == null ? null : len(sh.duration),
+            })),
+            easingTokenOf,
+          ),
+        );
+    }
     const split = readSplit(attr(el, 'data-split'), 'data-split');
     if (split && scale !== 1) write(writes, el, index, 'data-split', formatSplit({ ...split, each: gap(split.each ?? SPLIT_EACH[split.by]) }));
     if (attr(el, 'data-stagger')) groups.set(el.tid, el);
@@ -510,6 +661,11 @@ function retime(s: SceneCtx, op: Extract<MotionEditOp, { op: 'retime' }>, writes
     const who = label(parent, pIndex);
     const parentMoves = pickedTids.has(parent.tid) && !!parseSpec(attr(parent, 'data-in'), 'in', 'data-in');
     let start = st.start;
+    if (st.startRef) {
+      const rSt = resolvedOf(pIndex, 'data-stagger', parseStagger);
+      write(writes, parent, pIndex, 'data-stagger', formatStagger({ ...st, each: gap(st.each), startRef: moveRef(st.startRef, rSt?.start ?? 0, 'data-stagger', who) }, easingTokenOf));
+      continue;
+    }
     if (start != null) start = map(start, 'data-stagger', who);
     else if (!parentMoves) {
       const kids = shown.map((x, i) => ({ x, i })).filter(({ x, i }) => x.el.parent?.tid === parent.tid && starts.has(i));
@@ -579,8 +735,13 @@ function setStagger(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setStagger' }>
   } else if (!before) fail('needEach');
   if (op.from !== undefined) spec.from = checkFrom(op.from);
   if (op.start !== undefined) {
-    spec.start = op.start === null ? null : timeOf(op.start, 'start');
-    if (spec.start != null && spec.start < 0) fail('negativeTime', { field: 'start', value: String(op.start) });
+    spec.start = null;
+    delete spec.startRef;
+    if (op.start !== null) {
+      const w = whenOf(op.start, 'start');
+      if ('ref' in w) spec.startRef = w.ref;
+      else spec.start = w.t;
+    }
   }
   if (op.easing !== undefined) spec.easing = op.easing === null ? null : easingFor(op.easing);
   write(writes, el, index, name, formatStagger(spec, easingTokenOf));
@@ -622,22 +783,25 @@ function setStates(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setStates' }>, 
     if (op.steps === null) return write(writes, el, index, name, null);
     if (!Array.isArray(op.steps) || !op.steps.length) fail('badStates', { detail: 'give “steps”, a list of changes, or “value”' });
     steps = op.steps!.map((st, i) => {
-      const at = timeOf(st?.at, `steps[${i}].at`);
-      if (at < 0) fail('negativeTime', { field: `steps[${i}].at`, value: String(st.at) });
+      const w = whenOf(st?.at, `steps[${i}].at`);
+      const at = 't' in w ? w.t : 0;
       const duration = st.duration === undefined ? 0 : timeOf(st.duration, `steps[${i}].duration`);
       if (duration < 0) fail('negativeTime', { field: `steps[${i}].duration`, value: String(st.duration) });
       const set: ToStep['set'] = {};
       for (const [k, v] of Object.entries(st.set ?? {})) {
-        if (k === 'text' || !(TO_PROPS as readonly string[]).includes(k)) fail('badStates', { detail: `“${k}” cannot change; properties: ${TO_PROPS.filter((p) => p !== 'text').join(', ')}` });
+        if (k === 'text' || k === 'morph' || !(TO_PROPS as readonly string[]).includes(k)) fail('badStates', { detail: `“${k}” cannot change; properties: ${TO_PROPS.filter((p) => p !== 'text' && p !== 'morph').join(', ')}` });
         set[k as keyof ToStep['set']] = v;
       }
-      return { at, duration, easing: st.easing === undefined ? 'ease-in-out' : easingFor(st.easing), ...(st.text != null ? { text: String(st.text) } : {}), set };
+      const morph = st.morph == null ? {} : { morph: String(st.morph).replace(/^#/, '') };
+      return { at, ...('ref' in w ? { atRef: w.ref } : {}), duration, easing: st.easing === undefined ? 'ease-in-out' : easingFor(st.easing), ...(st.text != null ? { text: String(st.text) } : {}), ...morph, set };
     });
     // what is written must read back: the parser checks colours, numbers and the order
     const again = parseTo(formatTo(steps, easingTokenOf));
     if ('error' in again) fail('badStates', { detail: again.error });
   }
   if (steps.some((st) => st.text != null) && el.children.some((c) => c.kind === 'el')) fail('notLeaf', { element: label(el, index), attr: 'data-to text' });
+  const ids = sceneIds(s, format);
+  for (const st of steps) if (st.morph != null && !ids.has(st.morph)) fail('noTarget', { target: `#${st.morph}`, scene: s.id });
   write(writes, el, index, name, formatTo(steps, easingTokenOf));
 }
 
@@ -662,9 +826,8 @@ function setPath(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setPath' }>, writ
         if (!/^[A-Za-z][\w-]*$/.test(target)) fail('badPath', { detail: `stops[${i}].target is an element id, not “${st?.target}”` });
         const duration = st.duration === undefined ? 600 : timeOf(st.duration, `stops[${i}].duration`);
         if (duration <= 0) fail('badDuration', { value: String(st.duration) });
-        const start = st.start == null ? null : timeOf(st.start, `stops[${i}].start`);
-        if (start != null && start < 0) fail('negativeTime', { field: `stops[${i}].start`, value: String(st.start) });
-        return { target, duration, start, easing: st.easing === undefined ? 'ease-in-out' : easingFor(st.easing) };
+        const w = st.start == null ? null : whenOf(st.start, `stops[${i}].start`);
+        return { target, duration, start: w && 't' in w ? w.t : null, ...(w && 'ref' in w ? { startRef: w.ref } : {}), easing: st.easing === undefined ? 'ease-in-out' : easingFor(st.easing) };
       }),
     };
   }
@@ -740,13 +903,83 @@ function setSceneDuration(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setScene
   write(writes, el, 0, attrName('data-duration', format), formatTime(d));
 }
 
+function setBeats(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setBeats' }>, writes: Writes): void {
+  const format = checkFormat(s, op.format);
+  const { el } = resolveTarget(s, 0, format);
+  const name = attrName('data-beats', format);
+  let beats: Beat[];
+  if (op.value !== undefined) {
+    if (op.value === null || !String(op.value).trim()) return write(writes, el, 0, name, null);
+    const parsed = parseBeats(String(op.value));
+    if ('error' in parsed) return fail('badBeats', { detail: parsed.error });
+    beats = parsed;
+  } else {
+    if (op.beats === null) return write(writes, el, 0, name, null);
+    if (!Array.isArray(op.beats) || !op.beats.length) fail('badBeats', { detail: 'give “beats”, a list of {name, at}, or “value”' });
+    beats = op.beats!.map((b, i) => {
+      const at = timeOf(b?.at, `beats[${i}].at`);
+      if (at < 0) fail('negativeTime', { field: `beats[${i}].at`, value: String(b.at) });
+      return { name: String(b?.name ?? ''), at };
+    });
+  }
+  beats.sort((a, b) => a.at - b.at);
+  const text = formatBeats(beats);
+  const again = parseBeats(text);
+  if ('error' in again) fail('badBeats', { detail: again.error });
+  write(writes, el, 0, name, text);
+}
+
+function setCamera(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setCamera' }>, writes: Writes): void {
+  const format = checkFormat(s, op.format);
+  const { el } = resolveTarget(s, 0, format);
+  const name = attrName('data-camera', format);
+  let shots: CameraShot[];
+  if (op.value !== undefined) {
+    if (op.value === null || !String(op.value).trim()) return write(writes, el, 0, name, null);
+    const parsed = parseCamera(String(op.value));
+    if (!parsed || 'error' in parsed) return fail('badCamera', { detail: parsed && 'error' in parsed ? parsed.error : 'empty' });
+    shots = parsed;
+  } else {
+    if (op.shots === null) return write(writes, el, 0, name, null);
+    if (!Array.isArray(op.shots) || !op.shots.length) fail('badCamera', { detail: 'give “shots”, a list of {target, zoom?, duration?, start?, easing?}, or “value”' });
+    shots = op.shots!.map((sh, i) => {
+      const t = String(sh?.target ?? '').trim().replace(/^#/, '');
+      if (t !== 'all' && !/^[A-Za-z][\w-]*$/.test(t)) fail('badCamera', { detail: `shots[${i}].target is an element id or “all”, not “${sh?.target}”` });
+      const zoom = sh.zoom === undefined ? 1 : sh.zoom;
+      if (zoom !== 'fit' && !(typeof zoom === 'number' && zoom > 0 && zoom <= 20)) fail('badCamera', { detail: `shots[${i}].zoom is a factor (0–20) or “fit”, not “${sh.zoom}”` });
+      if (zoom === 'fit' && t === 'all') fail('badCamera', { detail: '“fit” frames an element, not “all”' });
+      const duration = sh.duration === undefined ? null : timeOf(sh.duration, `shots[${i}].duration`);
+      if (duration != null && duration < 0) fail('negativeTime', { field: `shots[${i}].duration`, value: String(sh.duration) });
+      const w = sh.start == null ? null : whenOf(sh.start, `shots[${i}].start`);
+      return {
+        target: t === 'all' ? null : t,
+        zoom,
+        start: w && 't' in w ? w.t : null,
+        ...(w && 'ref' in w ? { startRef: w.ref } : {}),
+        duration,
+        easing: sh.easing === undefined ? null : easingFor(sh.easing),
+      };
+    });
+  }
+  const ids = sceneIds(s, format);
+  for (const sh of shots) if (sh.target != null && !ids.has(sh.target)) fail('noTarget', { target: `#${sh.target}`, scene: s.id });
+  write(writes, el, 0, name, formatCamera(shots, easingTokenOf));
+}
+
+function setOrigin(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setOrigin' }>, writes: Writes): void {
+  const format = checkFormat(s, op.format);
+  const { el, index } = resolveTarget(s, op.target, format);
+  if (op.origin != null && !(ORIGINS as readonly string[]).includes(op.origin)) fail('badOrigin', { origin: String(op.origin), origins: ORIGINS.join(', ') });
+  write(writes, el, index, attrName('data-origin', format), op.origin ?? null);
+}
+
 // ------------------------------------------------------------------ the run
 
 /** Whether two values of a timing attribute say the same (`@0.4s` and `@400ms`), so a no-op rewrites nothing. */
 function sameValue(name: string, a: string | null, b: string | null): boolean {
   if (a === b) return true;
   if (a == null || b == null) return false;
-  const base = /^data-(in|out|keys|duration|stagger|split|to|path)(?:-[a-z][a-z0-9]*)?$/.exec(name)?.[1];
+  const base = /^data-(in|out|keys|duration|stagger|split|to|path|beats|camera)(?:-[a-z][a-z0-9]*)?$/.exec(name)?.[1];
   if (base === 'in' || base === 'out') {
     const x = parseAnim(a, base);
     const y = parseAnim(b, base);
@@ -767,6 +1000,8 @@ function sameValue(name: string, a: string | null, b: string | null): boolean {
   if (base === 'split') return same(parseSplit, formatSplit);
   if (base === 'to') return same(parseTo, (v) => formatTo(v, easingTokenOf));
   if (base === 'path') return same(parsePath, (v) => formatPath(v, easingTokenOf));
+  if (base === 'beats') return same(parseBeats, formatBeats);
+  if (base === 'camera') return same(parseCamera, (v) => formatCamera(v, easingTokenOf));
   return false;
 }
 
@@ -826,6 +1061,15 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
           break;
         case 'setSceneDuration':
           setSceneDuration(s, op, writes);
+          break;
+        case 'setBeats':
+          setBeats(s, op, writes);
+          break;
+        case 'setCamera':
+          setCamera(s, op, writes);
+          break;
+        case 'setOrigin':
+          setOrigin(s, op, writes);
           break;
       }
       const edits: { start: number; end: number; text: string }[] = [];

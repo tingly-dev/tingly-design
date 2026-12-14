@@ -8,6 +8,7 @@
  * Times are authored time (before `speed`), like every time in the files.
  */
 import {
+  hardCuts,
   easingTokenOf,
   formatAnim,
   formatKeys,
@@ -28,7 +29,24 @@ import {
   speedOf,
 } from './motion';
 import { NEUTRAL, sampleScene, type MotionValues, type SampleOptions } from './motionSample';
-import { formatPath, formatSplit, formatStagger, formatTo, parsePath, parseSplit, parseStagger, parseTo, type PathSpec, type SplitSpec, type StaggerSpec, type ToStep } from './motionVocab';
+import {
+  formatCamera,
+  formatPath,
+  formatSplit,
+  formatStagger,
+  formatTo,
+  parseCamera,
+  parsePath,
+  parseSplit,
+  parseStagger,
+  parseTo,
+  type Beat,
+  type CameraShot,
+  type PathSpec,
+  type SplitSpec,
+  type StaggerSpec,
+  type ToStep,
+} from './motionVocab';
 import { planMagic, type MagicPair, type MagicSnapshot } from './motionMagic';
 import { parseDc } from './parse';
 
@@ -55,6 +73,10 @@ export interface ModelElement {
   states?: ToStep[];
   /** `data-path`: the elements it moves to. */
   path?: PathSpec;
+  /** `data-camera` (the section only): its shots, as written. */
+  camera?: CameraShot[];
+  /** `data-origin`: where sizes grow from and clips reveal from. */
+  origin?: string;
 }
 
 export interface ModelScene {
@@ -68,6 +90,8 @@ export interface ModelScene {
   issues: MotionIssue[];
   /** When this scene leaves by magic move: which of its elements (`from`) become which of the next scene's (`to`). */
   magic?: MagicPair[];
+  /** The scene's named beats (`data-beats`), resolved. */
+  beats?: Beat[];
 }
 
 export interface MotionModel {
@@ -78,6 +102,8 @@ export interface MotionModel {
   /** Authored length of the piece, ms. */
   duration: number;
   scenes: ModelScene[];
+  /** More scene changes that carry nothing over than taste allows (`.design/motion-stack.md` §11.4). */
+  cuts?: { count: number; message: string };
 }
 
 /**
@@ -123,6 +149,7 @@ export function motionModelOf(
       transition: win.transition,
       plan,
       issues: plan.issues,
+      ...(plan.beats ? { beats: plan.beats } : {}),
       elements: s.elements.map((el, index) => {
         const vis = plan.visible[index];
         const inSpec = parseAnim(el.attrs['data-in'], 'in');
@@ -132,6 +159,7 @@ export function motionModelOf(
         const split = parseSplit(el.attrs['data-split']);
         const to = parseTo(el.attrs['data-to']);
         const path = parsePath(el.attrs['data-path']);
+        const camera = index === 0 ? parseCamera(el.attrs['data-camera']) : null;
         return {
           index,
           tag: el.tag ?? '',
@@ -147,6 +175,8 @@ export function motionModelOf(
           ...(split && !('error' in split) ? { split } : {}),
           ...(!('error' in to) && to.length ? { states: to } : {}),
           ...(path && !('error' in path) ? { path } : {}),
+          ...(camera && !('error' in camera) ? { camera } : {}),
+          ...(el.attrs['data-origin']?.trim() ? { origin: el.attrs['data-origin'].trim() } : {}),
         };
       }),
     };
@@ -166,7 +196,9 @@ export function motionModelOf(
     next.plan.plans.push(...m.in);
     for (const { scene, ...issue } of m.issues) (scene === 'out' ? s : next).issues.push(issue);
   });
+  const cuts = hardCuts(timeline.scenes);
   return {
+    ...(cuts ? { cuts } : {}),
     format,
     size: motion.formats[format]?.size ?? [1920, 1080],
     fps: motion.fps,
@@ -245,6 +277,9 @@ export interface OutlineElement {
   /** `data-to`. */
   states?: string;
   path?: string;
+  /** `data-camera` on the section. */
+  camera?: string;
+  origin?: string;
 }
 
 /** A magic move's pair as the outline lists it: the element index in the leaving and the arriving scene. */
@@ -270,8 +305,12 @@ export interface MotionOutline {
     elements: OutlineElement[];
     /** When this scene leaves by magic move: which of its elements become which of the next scene's. */
     magic?: OutlineMagicPair[];
+    /** `data-beats` as written back (`hook 0s, turn 2.4s`), and each beat's time. */
+    beats?: { name: string; at: number }[];
     issues: (MotionIssue & { element: string })[];
   }[];
+  /** The piece reads as a slideshow: how many scene changes carry nothing over, and what to do. */
+  cuts?: { count: number; message: string };
 }
 
 const TEXT_MAX = 80;
@@ -285,6 +324,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
   const motion = parseMotion(files['motion.json']);
   const model = buildMotionModel(motion, sourcesOf(files), format);
   return {
+    ...(model.cuts ? { cuts: model.cuts } : {}),
     format: model.format,
     formats: Object.keys(motion.formats),
     size: model.size,
@@ -296,7 +336,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
         const el = s.elements[i];
         return el?.id ? `#${el.id}` : `<${el?.tag ?? '?'}> ${i}`;
       };
-      const said = (el: ModelElement) => el.index === 0 || !!(el.id || el.text || el.in || el.out || el.keys.length || el.stagger || el.split || el.states || el.path);
+      const said = (el: ModelElement) => el.index === 0 || !!(el.id || el.text || el.in || el.out || el.keys.length || el.stagger || el.split || el.states || el.path || el.origin);
       const listed = new Set(s.elements.filter(said).map((el) => el.index));
       // a staggered parent stays listed: its children's start comes from it
       for (const el of s.elements) if (el.stagger) listed.add(el.index);
@@ -306,6 +346,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
         duration: s.duration,
         transition: s.transition,
         ...(s.magic ? { magic: s.magic.map((p) => ({ key: p.key, by: p.by, from: p.from, to: p.to })) } : {}),
+        ...(s.beats ? { beats: s.beats.map((b) => ({ name: b.name, at: b.at })) } : {}),
         elements: s.elements
           .filter((el) => listed.has(el.index))
           .map((el) => ({
@@ -323,6 +364,8 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
             ...(el.split ? { split: formatSplit(el.split) } : {}),
             ...(el.states ? { states: formatTo(el.states, easingTokenOf) } : {}),
             ...(el.path ? { path: formatPath(el.path, easingTokenOf) } : {}),
+            ...(el.camera ? { camera: formatCamera(el.camera, easingTokenOf) } : {}),
+            ...(el.origin ? { origin: el.origin } : {}),
           })),
         issues: s.issues.map((i) => ({ ...i, element: name(i.index) })),
       };
@@ -369,7 +412,7 @@ export function sampleMotion(files: Record<string, string | undefined>, times: n
           const out: SampledElement = { index: i, ...(el.id ? { id: el.id } : {}), visible: sc.local >= el.from && sc.local <= el.to && v.opacity > 0.001 && v.clip < 99.999 };
           for (const k of ['opacity', 'x', 'y', 'scale', 'rotate', 'blur', 'clip'] as const) if (Math.abs(v[k] - NEUTRAL[k]) > 1e-4) out[k] = r3(v[k]);
           if (v.count !== undefined) out.count = r3(v.count);
-          for (const k of ['scaleY', 'radius', 'radiusY', 'width', 'height'] as const) if (v[k] !== undefined) out[k] = r3(v[k]!);
+          for (const k of ['scaleY', 'radius', 'radiusY', 'width', 'height', 'clipTop', 'clipBottom', 'clipLeft'] as const) if (v[k] !== undefined) out[k] = r3(v[k]!);
           for (const k of ['color', 'background', 'text'] as const) if (v[k] !== undefined) out[k] = v[k];
           if (v.parts) out.pieces = { shown: v.parts.filter((q) => q.opacity > 0.001 && q.clip < 99.999).length, of: v.parts.length };
           if (v.caret) out.caret = v.caret;

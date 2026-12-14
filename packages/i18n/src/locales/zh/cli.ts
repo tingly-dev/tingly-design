@@ -139,6 +139,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
     missingFile: '列出了 {{ref}}，但这个文件不存在',
     unlisted: '没有列在 {{ref}} 里，编辑器不会显示它',
     badCover: '封面场景 {{ref}} 不存在',
+    cuts: '有 {{count}} 次换场没有任何元素延续，作品可能像幻灯片：改成一个场景，用节拍（data-beats）、镜头（data-camera）和随时间变化的元素（data-to）来讲，或用 magic 转场把元素带过去',
     badFile: '{{message}}',
     issue: '{{message}}',
     badDataset: '{{message}}',
@@ -313,6 +314,9 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
     badSplit: '“{{by}}”不是拆分文字的方式：{{kinds}}。',
     badStates: '状态变化写得不对：{{detail}}',
     badPath: '路径写得不对：{{detail}}',
+    badBeats: '节拍写得不对：{{detail}}',
+    badCamera: '镜头写得不对：{{detail}}',
+    badOrigin: '原点“{{origin}}”不在 {{origins}} 之中。',
   },
   post: {
     noPost: '这个文件夹里没有 post.json',
