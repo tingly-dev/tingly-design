@@ -184,7 +184,7 @@ A later layer that adds vocabulary adds it to the agreement scene (§5), to `mot
 
 ## 11. Continuity: one shot instead of a slideshow (layer 08)
 
-Status: **已实施** on `motion/08-continuous` (beats, relative times, the camera, the continuity warnings, the agent surface and the editor's beat markers); §11.6 lists what is left.
+Status: **已实施** on `motion/08-continuous` (beats, relative times, the camera, in-scene morph, origins, clip keys, held key tracks, a caret that goes out, the continuity warnings, the agent surface and the editor's beat markers); §11.6 lists what is left. The proof piece is `projects/tingly-design-one-shot`.
 
 ### 11.1 The problem
 
@@ -198,7 +198,7 @@ A piece made with layers 01–06 by an agent reads like a deck: a scene per idea
 | **GSAP timelines** | Labels (`"reveal"`) and the position parameter: `"reveal+=0.2"`, `"<"` (with the previous), `">"` (after it), `"-=0.1"` (overlap) | **Relative times**: `@reveal+200ms`, `@#title` (with it), `@#title.end-100ms` (overlapping its landing), `@#title.out` (as it starts to leave) |
 | **Claude Design motion** | One `<Stage>` with `useTime()`, named chapters inside one clock rather than separate slides | Beats are chapters inside a scene; the scene stays the unit only where a real cut is wanted |
 | **Rive** | One artboard, a state machine moving the same objects between states | Persistent elements: `data-to` (already there) is the state change; the skill now leads with it |
-| **Framer Motion `layout` / `layoutId`** | The same element animates to its new layout; a shared id morphs one element into another place | Within a scene, `data-to` (position, size, radius, colour, text) and `data-path` onto another element's place; across a boundary, magic move. A dedicated in-scene `layoutId` morph is left open (§11.6) |
+| **Framer Motion `layout` / `layoutId`** | The same element animates to its new layout; a shared id morphs one element into another place | Within a scene, `data-to`'s `morph:#id` takes an element onto another element's box and look (measured, like a path); across a boundary, magic move |
 | **Apple keynote product films** | One continuous camera move over a product, type arriving in rhythm with it, nothing cut until the chapter ends | The demo's shape: one sentence, one surface, a camera that travels, two or three beats |
 
 What none of them do, and we do not either: a timeline per object with its own clock (Rive's nested artboards, AE precomps). One clock per scene stays.
@@ -211,6 +211,12 @@ What none of them do, and we do not either: a timeline per object with its own c
 | `@<beat>[±time]` | wherever a start is written (`data-in`, `data-out`, a `data-to` step, a `data-path` stop, `data-stagger`, a key in `data-keys`, a camera shot) | At that beat, plus or minus an offset (the offset needs its unit: `@turn-200ms`, `@payoff+1s`) |
 | `@#id[.end\|.out][±time]` | the same places | Relative to another element: `#id` when its entrance starts (with it), `#id.end` when it has landed (after it), `#id.out` when its exit starts (a hand-over). An element with no entrance counts as there from 0; with no exit, as leaving at the scene's end |
 | `data-camera="all, #chart fit 1200ms @turn gentle, all 0.9 @end-1.5s"` | the `<section>` | Shots, in order: each frames an element (`#id`, its centre; `fit` zooms until its box fills 80 % of the frame, a number is a zoom factor) or the whole frame (`all`), moving from the shot before over its duration (the first shot holds from 0 unless it says otherwise). Measured after layout, so each format reframes itself |
+| `data-to="@build 1.2s gentle; morph:#poster"` | any element | Take on another element's place (its layout box's top-left), size, corner radius and colours (from the target's inline style) over the step; the target is usually an invisible placeholder (`opacity:0`). Place and size then belong to the morph: that step and later ones may not set `x y scale rotate width height` |
+| `data-origin="center"` (`top-left` default, edges, corners) | any element | Where `width` / `height` keys and `data-to` sizes grow from (the planner adds a translate of the growth's share, so the layout's top-left growth looks anchored there) and where a `clip` key reveals from |
+| `data-keys="clip: 100@turn 0@turn+600ms"` | any element | A reveal: the percentage hidden, as an `inset()` placed by the origin (from the left without one) |
+| `type caret@#words.end+700ms` | `data-in` | The caret goes out then, instead of blinking until the element leaves |
+
+Two older rules changed with this layer, because the one-shot demo's author had to work around both: a replacing key track (`opacity`, `blur`, `radius`, `width`, `height`, colours, `clip`) now **holds its first key from the start of the scene** (WAAPI fill `both`, `AnimPlan.hold`) unless the element's own entrance or exit animates that property, where the track still waits for its first key so it cannot override the entrance; and size growth has an origin. Pieces that relied on a replacing track showing the written style before its first key draw differently; none of the sample projects did.
 
 Decisions and why:
 
@@ -219,6 +225,7 @@ Decisions and why:
 - **Offsets carry a unit.** `@scene-2` is a beat named `scene-2`; `@scene-2s` is two seconds before the beat `scene`.
 - **The camera is the section's transform, aimed by layout.** A shot becomes additive `translate` / `scale` steps on the section (as `data-to` steps stack), around the frame's centre: to centre point `C` at zoom `Z`, the section moves by `Z·(F − C)` and scales by `Z`. Targets are measured like path stops (`layoutBox`, transforms ignored) by whoever plays it: the runtime from the page, the sampler through `SampleOptions.camera`, the vector capture records them. `data-keys` on the section (the older camera) still adds on top.
 - **A world larger than the frame.** A section with `data-camera` does not clip (`overflow: visible`, the scene's host clips at the frame) and the host is painted with the section's background colour, so what the camera reveals beyond the section's box is the same surface. A gradient or picture background ends at the box: give it to a large child instead.
+- **Morph is measured, not guessed.** A `morph` step is a `to` plan carrying `MorphPlan` (target index, what the steps before left, the target's look); `morphPlans(plan, box)` turns it into one additive move and one replacing size/look change once boxes are known. The runtime measures every box the camera and morphs need before it creates any animation, so a key track that changes a size (the pill growing from its centre in the demo) cannot skew the measurement. A morphing element in a moving parent inherits the parent's motion; keep the parent still or morph a sibling.
 - **Why not a separate camera element or a world wrapper.** A wrapper would change the element list every tid, selection and plan index relies on, and the section's own flex layout would need copying onto it. The section already is the camera (`data-keys`), so the aim is added to it.
 
 ### 11.4 Taste for continuity
@@ -233,14 +240,16 @@ The motion skill and `MOTION_SYSTEM` now open with continuity: storyboard one se
 ### 11.5 Surfaces
 
 - **Agent**: `motion outline` lists each scene's `beats` and the section's `camera` (as written) and reports the piece's hard cuts; `motion edit` gains `setBeats` (`{beats: [{name, at}] | null}` or `{value}`) and `setCamera` (`{shots: [{target, zoom?, duration?, start?, easing?}] | null}` or `{value}`); every start field accepts a reference string (`"@turn+200ms"`, `"#title.end"`); `retime` keeps references and shifts their offsets (and, for a whole scene, moves the beats).
-- **Editor**: the timeline ruler draws the scene's beats as named markers; dragging one rewrites `data-beats` (one undo step), so everything anchored to it moves. Camera shots draw as markers on the section's lane. The scene panel shows `data-beats` and `data-camera` as editable values.
+- **Editor**: the timeline draws each scene's beats as named markers over its clip (`BeatMarkers.tsx`); a click goes there, dragging one (or the arrow keys) rewrites `data-beats` in one undo step, so everything anchored to it moves. The scene panel shows `data-beats` and `data-camera` as editable values. The stage plays all of it through `sceneAnim.ts`.
 - **Exports**: MP4 / GIF / HTML play the runtime. The vector capture records the camera's target boxes, so Lottie and SVG bake the camera; what lies beyond the section's box shows the piece's background there (a `camera` warning of the Lottie-safe check).
-- **Agreement**: the Chrome scene uses beats, every kind of reference and a camera with an element shot, a `fit` shot and `all`; the section's computed `translate` / `scale` must match the sampler.
+- **Agreement** (`packages/sandbox/test/continuityAgreement.test.ts`): a Chrome scene with beats, every kind of reference, a camera (an element shot, a `fit` shot, `all` below 1), a morph, sizes round a centre origin, `clip` keys from two origins, a held opacity track and a caret that goes out; at 19 moments every element's computed opacity, translate, scale, background, radius, width, height, the four clip insets, text and caret must match `sampleScene` given the boxes the page measured, the host is painted in the section's colour, and the morph lands on its target. What it cannot see is code both players share (`cameraPlans`, `morphPlans`, `fillOf`); the unit tests (`motionContinuity.test.ts`) pin those.
 
 ### 11.6 Open
 
-- An in-scene shared-element morph (`layoutId`): element A becoming element B's box and look within one scene, without writing B's numbers into A's `data-to`.
 - A text morph that keeps the shared letters (today a text change crossfades through nothing).
+- The vector capture measures camera and morph boxes from the page as it stands when the capture runs; a size key active at that moment skews them (the runtime measures before animating). Lottie draws a `clip` from the left only (a warning).
+- Camera shots as markers on the timeline, and the camera's path drawn on the stage.
+- `motion sample` leaves the camera and morphs out (they need layout), like paths.
 - Camera roll (rotation) and depth (parallax by layer): the shot grammar has room for both.
 - Dragging a camera shot on the stage, as path keys drag.
 

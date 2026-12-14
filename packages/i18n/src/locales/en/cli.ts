@@ -24,7 +24,8 @@ Usage: tingly-design [command] [options]
   motion outline [project]         a motion piece's scenes and elements with their timing, the indexes edits take
   motion sample [project] --at <t> what is on screen at those times (opacity, move, scale…), no browser needed
   motion edit [project] --ops <f>  typed timing edits (setEntrance, setExit, setKeys, retime, stagger, setStagger,
-                                   setSplit, setStates, setPath, setEasing, setTransition, setSceneDuration)
+                                   setSplit, setStates, setPath, setEasing, setTransition, setSceneDuration,
+                                   setBeats, setCamera, setOrigin)
                                    from a JSON list; --dry-run shows them only
   skills [add [folder]]            the format references an agent reads before editing a project;
                                    add copies them into the folder's .claude/skills/ (default: here)

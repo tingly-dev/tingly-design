@@ -27,7 +27,7 @@ export default {
   motion sample [项目] --at <t>    这些时刻画面上是什么（透明度、位移、缩放…），不需要浏览器
   motion edit [项目] --ops <f>     按 JSON 列表做类型化的时间改动（setEntrance、setExit、setKeys、retime、
                                    stagger、setStagger、setSplit、setStates、setPath、setEasing、
-                                   setTransition、setSceneDuration）；--dry-run 只显示
+                                   setTransition、setSceneDuration、setBeats、setCamera、setOrigin）；--dry-run 只显示
   skills [add [文件夹]]            agent 改项目前要读的格式说明；
                                    add 把它们复制到文件夹的 .claude/skills/ 里（默认：当前文件夹）
   mcp                              以 stdio 上的 MCP 服务提供这些命令，给 agent 启动用

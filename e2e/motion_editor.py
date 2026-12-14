@@ -1,7 +1,7 @@
 """End-to-end checks for the motion editor's layer-04 controls (`.design/motion-stack.md` §6): the
 curve / spring editor, trying presets on the stage before picking one, staggering a multi-selection,
-zooming the timeline to a scene, the magic-move marker on a transition and the motion path drawn on
-the stage. Works on a scratch piece it writes itself (`projects/zz-motion-editor`) and removes after.
+zooming the timeline to a scene, the magic-move marker on a transition, the motion path drawn on
+the stage and a scene's beats on the timeline (layer 08). Works on a scratch piece it writes itself (`projects/zz-motion-editor`) and removes after.
 Run with `pnpm dev` up: python3 e2e/motion_editor.py  (or `pnpm e2e motion_editor`)."""
 import json, os, re, shutil, asyncio
 from playwright.async_api import async_playwright, expect
@@ -17,7 +17,7 @@ DIR = os.path.join(REPO, 'projects', NAME)
 SHOTS = os.environ.get('DC_SHOTS')  # a folder: keep the review screenshots there too
 
 MOTION = {'v': 1, 'title': 'Motion editor', 'formats': {'wide': {'size': [1920, 1080]}}, 'fps': 30, 'order': ['intro', 'pick'], 'audio': []}
-INTRO = """<section id="intro" data-duration="3s" data-transition="magic 600ms snappy" style="background:#f7f7f4;color:#16181d;font-family:Arial, sans-serif">
+INTRO = """<section id="intro" data-duration="3s" data-transition="magic 600ms snappy" data-beats="cards 0.4s" style="background:#f7f7f4;color:#16181d;font-family:Arial, sans-serif">
 <h1 id="title" data-match="title" data-in="rise 500ms @0.1s" style="position:absolute;left:120px;top:100px;width:1200px;height:110px;margin:0;font-size:96px;line-height:110px;font-weight:900">Three plans</h1>
 <div id="row" style="position:absolute;left:120px;top:320px;width:1680px;height:400px">
 <div id="c1" data-in="rise @0.4s" style="position:absolute;left:0px;top:0px;width:520px;height:400px;background:#ffffff;border-radius:24px"></div>
@@ -211,6 +211,16 @@ async def run_lang(pg, lang):
         check(f'[{lang}] changing the transition length keeps its easing', ok, read('scenes/intro.html')[:160])
     else:
         check(f'[{lang}] the scene panel has a transition length field', False, 'not found')
+
+    # --- a scene's beats on the timeline (motion-stack.md §11.5) -----------------------------------
+    beats = pg.locator('.mbeat')
+    check(f'[{lang}] the scene panel shows its beats as a value', await pg.locator('input[aria-label="%s"]' % L('Beats', '节拍')).count() == 1)
+    check(f'[{lang}] a scene’s beat stands on the timeline with its name', await beats.count() == 1 and (await beats.first.inner_text()).strip() == 'cards', str(await beats.count()))
+    await beats.first.focus()
+    await beats.first.press('ArrowRight')
+    ok = await _wait_for(lambda: 'data-beats="cards 500ms"' in read('scenes/intro.html'))
+    check(f'[{lang}] the arrow key moves the beat and writes data-beats', ok, tag(read('scenes/intro.html'), 'intro'))
+    await shot(pg, f'motion-editor-beats-{lang}.png')
 
 
 async def main():
