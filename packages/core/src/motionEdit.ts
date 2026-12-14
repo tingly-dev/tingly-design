@@ -72,6 +72,8 @@ interface AnimFields {
   /** `null` goes back to the automatic start (entrances staggered in source order, exits at the scene's end). */
   start?: MotionTime | null;
   easing?: string;
+  /** `type caret` / `erase caret`: a caret follows the text as it is typed or erased; `false` takes it away. */
+  caret?: boolean;
   /** Take the entrance or exit away. */
   remove?: boolean;
   /** Write the format's own override (`data-in-<format>`) instead of the shared value. */
@@ -351,6 +353,9 @@ function write(writes: Writes, el: DcElement, index: number, name: string, value
 
 // ------------------------------------------------------------------ the ops
 
+/** The presets a caret goes with. */
+const TYPING: ReadonlySet<string> = new Set(['type', 'erase']);
+
 function setAnim(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setEntrance' | 'setExit' }>, writes: Writes): void {
   const dir = op.op === 'setEntrance' ? 'in' : 'out';
   const format = checkFormat(s, op.format);
@@ -359,9 +364,15 @@ function setAnim(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setEntrance' | 's
   if (op.remove) return write(writes, el, index, name, null);
   const before = parseSpec(readIn(el, `data-${dir}`, s, format), dir, name);
   let spec: AnimSpec;
+  // a preset may carry its caret as the attribute writes it (`type caret`)
+  const words = op.preset === undefined ? [] : String(op.preset).trim().split(/\s+/);
+  const presetCaret = words.length > 1 && words.slice(1).every((w) => w === 'caret') ? true : undefined;
+  const caret = op.caret !== undefined ? op.caret : presetCaret;
   if (op.preset !== undefined) {
-    if (!(MOTION_PRESETS as readonly string[]).includes(op.preset)) fail('badPreset', { preset: String(op.preset), presets: MOTION_PRESETS.join(', ') });
-    const fresh = parseAnim(op.preset, dir) as AnimSpec;
+    const presets = MOTION_PRESETS.filter((p) => !(dir === 'in' && p === 'erase'));
+    const preset = words[0] ?? '';
+    if (!(presets as readonly string[]).includes(preset) || (words.length > 1 && !presetCaret)) fail('badPreset', { preset: String(op.preset), presets: presets.join(', ') });
+    const fresh = parseAnim(preset, dir) as AnimSpec;
     // a new preset keeps the timing already written, but not a default that belonged to the old preset
     const old = before && (parseAnim(before.preset, dir) as AnimSpec);
     spec = {
@@ -369,9 +380,16 @@ function setAnim(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setEntrance' | 's
       start: before?.start ?? null,
       ...(before && old && before.duration !== old.duration ? { duration: before.duration } : {}),
       ...(before && old && before.easing !== old.easing ? { easing: before.easing } : {}),
+      // a caret stays with a preset that types
+      ...(before?.caret && TYPING.has(fresh.preset) ? { caret: true } : {}),
     };
   } else if (before) spec = { ...before };
   else return fail(dir === 'in' ? 'needPreset' : 'needPresetOut', { element: label(el, index) });
+  if (caret === true) {
+    if (!TYPING.has(spec.preset)) fail('badCaret', { preset: spec.preset });
+    if (el.children.some((c) => c.kind === 'el')) fail('notLeaf', { element: label(el, index), attr: `data-${dir} caret` });
+    spec.caret = true;
+  } else if (caret === false) delete spec.caret;
   if (op.duration !== undefined) {
     const d = timeOf(op.duration, 'duration');
     if (d <= 0) fail('badDuration', { value: String(op.duration) });

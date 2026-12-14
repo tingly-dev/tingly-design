@@ -293,6 +293,7 @@ Options:
     negativeTime: '{{field}} would be {{value}}, before the scene starts.',
     badDuration: 'A duration has to be longer than 0 (got {{value}}).',
     badPreset: '“{{preset}}” is not a preset. Presets: {{presets}}',
+    badCaret: 'A caret goes with type (an entrance) or erase (an exit), not with {{preset}}.',
     needPreset: '{{element}} has no entrance yet: give a “preset”.',
     needPresetOut: '{{element}} has no exit yet: give a “preset”.',
     badEasing: '“{{easing}}” is not an easing: use linear, ease-out, smooth, snappy, bouncy, gentle, spring(0.3), cubic-bezier(…) or steps(n).',

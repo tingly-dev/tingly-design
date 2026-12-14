@@ -80,6 +80,40 @@ describe('editMotion: setEntrance / setExit', () => {
   });
 });
 
+describe('editMotion: the typing caret', () => {
+  it('writes type caret and erase caret, keeps the caret through other edits and takes it away', () => {
+    const r = run([
+      { op: 'setEntrance', scene: 'intro', target: 'title', preset: 'type', caret: true },
+      { op: 'setExit', scene: 'intro', target: 'title', preset: 'erase', caret: true, start: '3s', duration: 600 },
+      { op: 'setEntrance', scene: 'intro', target: 'sub', preset: 'type caret', duration: '1.2s' },
+    ]);
+    expect(line(r.files['scenes/intro.html'], 'title')).toBe('<h1 id="title" data-in="type caret 600ms @400ms" data-out="erase caret 600ms @3s">Hello</h1>');
+    expect(line(r.files['scenes/intro.html'], 'sub')).toBe('<p id="sub" data-in="type caret 1.2s">Subtitle</p>');
+    // the planner reads it back as a caret on pieces
+    expect(r.issues.filter((i) => i.level === 'error')).toEqual([]);
+    const files = { ...FILES, 'scenes/intro.html': r.files['scenes/intro.html'] };
+    // a timing change leaves the caret; a preset change to another typing preset keeps it; caret: false takes it away
+    const kept = run([{ op: 'setEntrance', scene: 'intro', target: 'title', duration: 900 }], files);
+    expect(line(kept.files['scenes/intro.html'], 'title')).toContain('data-in="type caret 900ms @400ms"');
+    const off = run([{ op: 'setEntrance', scene: 'intro', target: 'title', caret: false }], files);
+    expect(line(off.files['scenes/intro.html'], 'title')).toContain('data-in="type 600ms @400ms"');
+    // another preset has no caret: it is dropped with it
+    const fade = run([{ op: 'setEntrance', scene: 'intro', target: 'title', preset: 'fade' }], files);
+    expect(line(fade.files['scenes/intro.html'], 'title')).toContain('data-in="fade 600ms @400ms"') // the written length was not type's default, so it stays;
+    // and the outline says it back the way the op takes it
+    const o = outlineMotion(files);
+    expect(o.scenes[0].elements.find((e) => e.id === 'title')).toMatchObject({ in: 'type caret 600ms @400ms', out: 'erase caret 600ms @3s' });
+  });
+
+  it('refuses a caret where it cannot go', () => {
+    expect(err([{ op: 'setEntrance', scene: 'intro', target: 'title', preset: 'fade', caret: true }]).code).toBe('badCaret');
+    expect(err([{ op: 'setEntrance', scene: 'intro', target: 'title', caret: true }]).code).toBe('badCaret');
+    expect(err([{ op: 'setEntrance', scene: 'intro', target: 'title', preset: 'erase' }]).code).toBe('badPreset');
+    expect(err([{ op: 'setEntrance', scene: 'intro', target: 'title', preset: 'type wobble' }]).code).toBe('badPreset');
+    expect(err([{ op: 'setEntrance', scene: 'intro', target: 'section', preset: 'type', caret: true }]).code).toBe('notLeaf');
+  });
+});
+
 describe('editMotion: setKeys', () => {
   it('replaces one track, adds another after it, and drops one', () => {
     const r = run([

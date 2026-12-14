@@ -7,9 +7,9 @@
  * window.dcMotion.mount({ motion, scenes, format, root }) → Promise<MotionStage>
  */
 import { resolveSrc, urlsAgainst } from './urls';
-import { TRANSITION_EASING, fillOf, planMagic, type MagicSnapshot, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDc, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
+import { TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDc, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
 import { animateScene, magicElementsOf, sceneElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
-import { snapshot } from './magicSnapshot';
+import { planMagicMoves, playMagicMoves, type MagicHost } from './magicSnapshot';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
 import type { AudioClip } from '@dc/export';
 
@@ -315,43 +315,26 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
    * every animation set aside (the layout and look as written) and carry each pair across the overlap.
    */
   function magicMoves(): Animation[] {
-    const out: Animation[] = [];
     const jobs = hosts.flatMap((h, i) => (h.win.transition.kind === 'magic' && hosts[i + 1] ? [[h, hosts[i + 1]] as const] : []));
-    if (!jobs.length) return out;
+    if (!jobs.length) return [];
     const all = root.getAnimations({ subtree: true });
     const effects = all.map((a) => a.effect);
     for (const a of all) a.effect = null;
-    const planned = jobs.map(([a, b]) => {
-      const measure = (h: (typeof hosts)[number]) => {
-        const sr = h.section.getBoundingClientRect();
-        const k = sr.width / (h.section.offsetWidth || W) || 1;
-        return (_s: 'out' | 'in', index: number): MagicSnapshot => snapshot(h.els[index], sr, k);
-      };
-      const mOut = measure(a);
-      const mIn = measure(b);
-      // the element lists as read before any text was split, the ones the vector capture plans from too
-      const listOf = (h: (typeof hosts)[number]) => parts.find((p) => p.host === h.host)?.elements ?? magicElementsOf(h.els);
-      const plan = planMagic(listOf(a), listOf(b), a.win.duration, a.win.transition, (scene, index) => (scene === 'out' ? mOut : mIn)(scene, index));
+    // the element lists as read before any text was split, the ones the vector capture plans from too
+    const magicHost = (h: (typeof hosts)[number]): MagicHost => ({ win: h.win, els: h.els, elements: parts.find((p) => p.host === h.host)?.elements ?? magicElementsOf(h.els) });
+    const byHost = new Map(hosts.map((h) => [h, magicHost(h)]));
+    const planned = planMagicMoves(
+      jobs.map(([a, b]) => [byHost.get(a)!, byHost.get(b)!] as const),
+      W,
+    );
+    for (const { a, b, plan } of planned) {
       for (const is of plan.issues) {
         const h = is.scene === 'out' ? a : b;
         issues.push({ scene: h.win.id, level: is.level, message: `<${h.els[is.index].tagName.toLowerCase()}> ${is.message}` });
       }
-      return { a, b, plan };
-    });
-    all.forEach((a, i) => (a.effect = effects[i]));
-    for (const { a, b, plan } of planned) {
-      for (const [h, plans] of [
-        [a, plan.out],
-        [b, plan.in],
-      ] as const) {
-        for (const p of plans) {
-          const anim = h.els[p.index].animate(p.keyframes as Keyframe[], { delay: h.win.start + p.delay, duration: p.duration, easing: p.easing, fill: fillOf(p), composite: p.composite });
-          anim.pause();
-          out.push(anim);
-        }
-      }
     }
-    return out;
+    all.forEach((a, i) => (a.effect = effects[i]));
+    return playMagicMoves(planned);
   }
 
   await stage.seek(0);
