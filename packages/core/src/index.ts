@@ -62,6 +62,7 @@ export * from './motionFx';
 export * from './motionEase';
 export * from './motionSample';
 export * from './motionModel';
+export * from './motionVector';
 export * from './pptx';
 export * from './theme';
 export * from './review';

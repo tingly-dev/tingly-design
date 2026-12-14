@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
-import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
+import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -151,7 +151,7 @@ const KIND_CLI: Record<Kind, KindCli> = {
     // the one page as drawn: nothing is shown first
     jobs: async (_p, as) => [{ item: as === 'pdf' ? 'pdf' : 'png' }],
   },
-  motion: { formats: ['mp4', 'gif', 'png', 'html'], size: true, fixed: false, page: false, deck: false, frameFiles: noFrameFiles, jobs: pngOnly },
+  motion: { formats: ['mp4', 'gif', 'png', 'html', 'webm', 'lottie', 'dotlottie', 'svg'], size: true, fixed: false, page: false, deck: false, frameFiles: noFrameFiles, jobs: pngOnly },
 };
 
 /** What `export --as` takes for each kind besides `zip`: the Import / Export menu's formats, by their names. */
@@ -508,6 +508,8 @@ export interface ExportResult {
   zip?: { files: number; systems: string[] };
   /** `export --post`: the folder handed to the post step, and whether its post.json is a fresh starter */
   post?: { dir: string; files: string[]; starter: boolean };
+  /** a Lottie / SVG export: what could not go as it plays in the video (`vectorCheck`; the command line words them) */
+  vector?: VectorIssue[];
   /** a Claude Design package: what to know before publishing it (the command line words them) */
   notes?: ClaudeDesignNote[];
 }
@@ -531,12 +533,13 @@ export async function exportProject(ctx: Ctx, p: Project, o: ExportOptions): Pro
     if (as !== 'mp4') throw new CommandError(t('cli.postMp4'));
     return exportPostFolder(ctx, p, o);
   }
-  if (p.kind === 'motion') return as === 'html' ? exportPlayer(ctx, p, o) : exportMotion(ctx, p, as as 'mp4' | 'gif' | 'png', o);
+  if (p.kind === 'motion' && (as === 'lottie' || as === 'dotlottie' || as === 'svg')) return exportVector(ctx, p, as, o);
+  if (p.kind === 'motion') return as === 'html' ? exportPlayer(ctx, p, o) : exportMotion(ctx, p, as as 'mp4' | 'gif' | 'webm' | 'png', o);
   const dir = o.out ? resolve(expandHome(o.out)) : resolve(p.dir, 'renders');
   return runPage(ctx, p, await pageJobs(p, as, o), dir, o.onOpening);
 }
 
-async function exportMotion(ctx: Ctx, p: Project, as: 'mp4' | 'gif' | 'png', o: ExportOptions): Promise<ExportResult> {
+async function exportMotion(ctx: Ctx, p: Project, as: 'mp4' | 'gif' | 'webm' | 'png', o: ExportOptions): Promise<ExportResult> {
   const t = translator(ctx.lang);
   const { RenderError, renderMotion } = await import('./render');
   const motion = parseMotion(await readFile(resolve(p.dir, 'motion.json'), 'utf8'));
@@ -616,6 +619,46 @@ async function exportPostFolder(ctx: Ctx, p: Project, o: ExportOptions): Promise
     if (e instanceof CommandError) throw e;
     throw new CommandError(t('errors.renderFailed', { detail: (e as Error).message }), 1);
   }
+}
+
+/**
+ * The piece as Lottie JSON, a dotLottie or one animated SVG, per format: the page measured in
+ * this machine's Chrome, the frames written by core's pure writers (.design/motion-vector-export.md).
+ */
+async function exportVector(ctx: Ctx, p: Project, as: 'lottie' | 'dotlottie' | 'svg', o: ExportOptions): Promise<ExportResult> {
+  const t = translator(ctx.lang);
+  const { RenderError, captureMotionVector } = await import('./render');
+  const motion = parseMotion(await readFile(resolve(p.dir, 'motion.json'), 'utf8'));
+  const all = Object.keys(motion.formats);
+  const formats = o.format?.length ? o.format : all;
+  for (const f of formats) if (!all.includes(f)) throw new CommandError(t('cli.noFormat', { format: f, formats: all.join(', ') }));
+  const dir = o.out ? resolve(expandHome(o.out)) : resolve(p.dir, 'renders');
+  await mkdir(dir, { recursive: true });
+  const files = await texts(p.dir);
+  const sources = Object.fromEntries(motion.order.map((id) => [id, files[sceneFile(id)]]));
+  const done: { format: string; file: string }[] = [];
+  const vector: VectorIssue[] = [];
+  for (const format of formats) {
+    for (const i of vectorCheck(motion, sources, format)) if (!vector.some((v) => JSON.stringify(v) === JSON.stringify(i))) vector.push(i);
+    try {
+      const { capture } = await captureMotionVector({ dir: p.dir, runtime: resolve(SANDBOX_DIST, 'motion.js'), format, scale: o.scale });
+      const model = vectorModel(motion, capture);
+      const opts = { title: motion.title, background: motion.background, loop: motion.loop };
+      const stem = resolve(dir, `${basename(p.dir)}-${format}`);
+      let file: string;
+      if (as === 'svg') await writeFile((file = `${stem}.svg`), motionSvg(model, capture, opts));
+      else {
+        const lottie = motionLottie(model, capture, opts);
+        if (as === 'lottie') await writeFile((file = `${stem}.json`), JSON.stringify(lottie));
+        else await writeFile((file = `${stem}.lottie`), motionDotLottie(lottie));
+      }
+      done.push({ format, file });
+    } catch (e) {
+      if (e instanceof RenderError && e.code === 'no-renderer') throw await noRenderer(t);
+      throw new CommandError(t('errors.renderFailed', { detail: (e as Error).message }), 1);
+    }
+  }
+  return { files: done.map((d) => d.file), failed: [], formats: done, ...(vector.length ? { vector } : {}) };
 }
 
 /** The piece as one HTML player anyone can open: every format, a scrubber, the speeds, its pictures and fonts inside. */

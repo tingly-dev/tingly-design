@@ -14,7 +14,7 @@ import { isSaving } from '../../editEngine';
 import { ExpandPanel } from '../ContentForm';
 import { KindChat, KindContext, KindJournal, KindPanel } from '../KindOverlays';
 import { PromptBar } from '../PromptBar';
-import { Checklist, Film, Gif as GifIcon, CopyPicture, Note, Picture } from '../icons';
+import { Alpha, Checklist, Film, FileSvg, Gif as GifIcon, CopyPicture, Note, Picture, VectorI } from '../icons';
 import { replaceUrl } from '../../host';
 import { motionKeys } from '../../shortcuts';
 import { SlideFrame } from '../slides/SlideFrame';
@@ -247,7 +247,18 @@ export function MotionApp() {
 
   // the file name of a stretch: the scene it starts in
   const sceneName = (from: number) => timeline.scenes.findLast((w) => w.start / rate <= from + 1)?.id ?? 'scene';
-  const { exporting, cancel, where, exportDialog, setExportDialog, openExportDialog, exportVideo, saveFrame, copyFrame, saveCover } = useMotionExport({ motion, fmt, info, playScenes, base, project, control, at: tRef, pause, sceneName, cover: coverSpec });
+  const { exportVector, exportAlpha, exporting, cancel, where, exportDialog, setExportDialog, openExportDialog, exportVideo, saveFrame, copyFrame, saveCover } = useMotionExport({ motion, fmt, info, playScenes, base, project, control, at: tRef, pause, sceneName, cover: coverSpec });
+
+  // a see-through WebM is drawn by the server's Chrome and ffmpeg: offered when this machine has them
+  const [alphaOk, setAlphaOk] = useState(false);
+  useEffect(() => {
+    if (!project) return;
+    let live = true;
+    api.renderCapabilities().then((c) => live && setAlphaOk(!!c.chrome && !!c.ffmpeg), () => {});
+    return () => {
+      live = false;
+    };
+  }, [project]);
 
   // the scene under the playhead as a range the dialog may offer (not on the cover, which is before the video)
   const scenePick: ScenePick | null = !cover && current ? { name: current.id, from: current.start / rate, to: (current.start + current.duration) / rate } : null;
@@ -314,6 +325,10 @@ export function MotionApp() {
           items={[
             { id: 'video', label: t('common.transfer.label.video'), hint: t('common.transfer.hint.motionVideo', { size: `${W}×${H}`, fps: info?.fps ?? motion.fps }), icon: <Film />, disabled: !info || !!exporting, run: () => void openExportDialog() },
             { id: 'gif', label: t('common.transfer.label.gif'), hint: t('common.transfer.hint.motionGif'), icon: <GifIcon />, disabled: !info || !!exporting, run: () => void openExportDialog('gif') },
+            { id: 'webm-alpha', label: t('common.transfer.label.webmAlpha'), hint: alphaOk ? t('common.transfer.hint.motionWebm') : t('common.transfer.hint.motionWebmNone'), icon: <Alpha />, disabled: !info || !!exporting || !alphaOk, run: () => void exportAlpha() },
+            { id: 'lottie', label: t('common.transfer.label.lottie'), hint: t('common.transfer.hint.motionLottie'), icon: <VectorI />, disabled: !info || !!exporting, rule: true, run: () => void exportVector('lottie') },
+            { id: 'dotlottie', label: t('common.transfer.label.dotLottie'), hint: t('common.transfer.hint.motionDotLottie'), icon: <VectorI />, disabled: !info || !!exporting, run: () => void exportVector('dotlottie') },
+            { id: 'svg', label: t('common.transfer.label.svg'), hint: t('common.transfer.hint.motionSvg'), icon: <FileSvg />, disabled: !info || !!exporting, run: () => void exportVector('svg') },
             { id: 'cover', label: t('common.transfer.label.cover'), hint: coverSpec ? t('common.transfer.hint.motionCover') : t('common.transfer.hint.motionCoverNone'), icon: <Picture />, disabled: !info, rule: true, run: saveCover },
             { id: 'frame', label: t('common.transfer.label.png'), hint: t('common.transfer.hint.motionFrame'), icon: <Picture />, disabled: !info, run: saveFrame },
             { id: 'copy-png', label: t('common.transfer.label.copyPng'), hint: t('common.transfer.hint.motionFrame'), icon: <CopyPicture />, disabled: !info, run: copyFrame },

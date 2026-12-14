@@ -17,6 +17,7 @@ import {
   type KeyTrack,
   type MotionIssue,
   type MotionJson,
+  type SceneElement,
   type ScenePlan,
   type SceneWindow,
   motionTimeline,
@@ -68,51 +69,55 @@ export interface MotionModel {
 export function buildMotionModel(motion: MotionJson, sources: Record<string, string | undefined>, format?: string): MotionModel {
   const formats = Object.keys(motion.formats);
   const fmt = format && formats.includes(format) ? format : primaryFormat(motion);
-  const parsed = motion.order
+  const scenes = motion.order
     .filter((id) => sources[id] != null)
-    .map((id) => {
-      const shown = sceneElements(parseDc(sources[id]!), fmt, formats);
-      const section = shown[0]?.element.attrs ?? {};
-      return { id, shown, duration: section['data-duration'], transition: section['data-transition'] };
-    });
-  const timeline = motionTimeline(parsed);
-  const scenes: ModelScene[] = parsed.map((s, i) => {
-    const win = timeline.scenes[i];
-    const elements = s.shown.map((x) => x.element);
-    const plan = planScene(elements, win.duration);
-    return {
-      id: s.id,
-      start: win.start,
-      duration: win.duration,
-      transition: win.transition,
-      plan,
-      issues: plan.issues,
-      elements: elements.map((el, index) => {
-        const vis = plan.visible[index];
-        const inSpec = parseAnim(el.attrs['data-in'], 'in');
-        const outSpec = parseAnim(el.attrs['data-out'], 'out');
-        const keys = parseKeys(el.attrs['data-keys']);
-        return {
-          index,
-          tag: el.tag ?? '',
-          ...(el.attrs.id ? { id: el.attrs.id } : {}),
-          ...(el.text?.trim() ? { text: el.text.trim() } : {}),
-          from: vis?.from ?? 0,
-          to: vis?.to ?? win.duration,
-          ...(inSpec && !('error' in inSpec) ? { in: inSpec } : {}),
-          ...(outSpec && !('error' in outSpec) ? { out: outSpec } : {}),
-          keys: 'error' in keys ? [] : keys,
-        };
-      }),
-    };
-  });
+    .map((id) => ({ id, elements: sceneElements(parseDc(sources[id]!), fmt, formats).map((x) => x.element) }));
+  return motionModelOf(motion, fmt, scenes);
+}
+
+/**
+ * The model from scenes already read into elements (the section first, then its
+ * descendants in source order, the list `planScene` indexes). The runtime hands
+ * its own lists here (a vector export measures the page it plays), so the plans
+ * index exactly the elements it drew.
+ */
+export function motionModelOf(motion: Pick<MotionJson, 'formats' | 'fps' | 'speed'>, format: string, scenes: { id: string; elements: SceneElement[] }[]): MotionModel {
+  const timeline = motionTimeline(scenes.map((s) => ({ id: s.id, duration: s.elements[0]?.attrs['data-duration'], transition: s.elements[0]?.attrs['data-transition'] })));
   return {
-    format: fmt,
-    size: motion.formats[fmt]?.size ?? [1920, 1080],
+    format,
+    size: motion.formats[format]?.size ?? [1920, 1080],
     fps: motion.fps,
     speed: speedOf(motion.speed),
     duration: timeline.duration,
-    scenes,
+    scenes: scenes.map((s, i) => {
+      const win = timeline.scenes[i];
+      const plan = planScene(s.elements, win.duration);
+      return {
+        id: s.id,
+        start: win.start,
+        duration: win.duration,
+        transition: win.transition,
+        plan,
+        issues: plan.issues,
+        elements: s.elements.map((el, index) => {
+          const vis = plan.visible[index];
+          const inSpec = parseAnim(el.attrs['data-in'], 'in');
+          const outSpec = parseAnim(el.attrs['data-out'], 'out');
+          const keys = parseKeys(el.attrs['data-keys']);
+          return {
+            index,
+            tag: el.tag ?? '',
+            ...(el.attrs.id ? { id: el.attrs.id } : {}),
+            ...(el.text?.trim() ? { text: el.text.trim() } : {}),
+            from: vis?.from ?? 0,
+            to: vis?.to ?? win.duration,
+            ...(inSpec && !('error' in inSpec) ? { in: inSpec } : {}),
+            ...(outSpec && !('error' in outSpec) ? { out: outSpec } : {}),
+            keys: 'error' in keys ? [] : keys,
+          };
+        }),
+      };
+    }),
   };
 }
 

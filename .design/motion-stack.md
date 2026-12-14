@@ -1,6 +1,6 @@
 # Motion, first class: what we borrow, the model, and the branch stack
 
-Status: **方案 + 第 01 层已实施** (springs and the CSS easing evaluator, the pure sampler and the piece model, §4 and §10). Everything from layer 02 on is a proposal. This note sits on top of [motion.md](./motion.md) (the format), [motion-editing.md](./motion-editing.md) (the stage and the timeline), [motion-effects.md](./motion-effects.md), [motion-taste.md](./motion-taste.md), [motion-video-model.md](./motion-video-model.md) and [motion-postproduction.md](./motion-postproduction.md); read those for what exists. It does not change their decisions (format E: timing as attributes on the element, one clock, compiled to paused Web Animations); it fills the gaps between "a scene that plays itself" and a motion tool people and agents reach for first.
+Status: **方案 + 第 01、05 层已实施** (springs and the CSS easing evaluator, the pure sampler and the piece model, §4 and §10; vector export, §8 and [motion-vector-export.md](./motion-vector-export.md)). Everything from layer 02 on is a proposal. This note sits on top of [motion.md](./motion.md) (the format), [motion-editing.md](./motion-editing.md) (the stage and the timeline), [motion-effects.md](./motion-effects.md), [motion-taste.md](./motion-taste.md), [motion-video-model.md](./motion-video-model.md) and [motion-postproduction.md](./motion-postproduction.md); read those for what exists. It does not change their decisions (format E: timing as attributes on the element, one clock, compiled to paused Web Animations); it fills the gaps between "a scene that plays itself" and a motion tool people and agents reach for first.
 
 ## 1. Where we stand
 
@@ -117,7 +117,7 @@ The agent already edits the files; what it lacks is a model to read and typed op
 - **Taste**: the two warnings of motion-taste.md (entrance duration out of range, too many entrances at once) plus "spring with bounce > 0.5 on text" join `planScene`'s issues; the skill gets the rhythm table and the easing / spring vocabulary.
 - **Skill and system prompt**: `.claude/skills/motion/SKILL.md` and the motion prompt in `delegate.ts` learn each token in the same layer that adds it (layer 01 already documents springs).
 
-## 8. Export (layer 05, proposal)
+## 8. Export (layer 05, implemented: [motion-vector-export.md](./motion-vector-export.md))
 
 | Output | From | Notes |
 |---|---|---|

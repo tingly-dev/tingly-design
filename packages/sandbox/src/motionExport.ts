@@ -6,6 +6,7 @@
  * (`snapFrames`); one that gives none is reported, not hidden.
  */
 import { Clock, FrameRasterizer, canvasPng, encodeGif, encodeVideo, mixAudio, snapFrames } from '@dc/export';
+import { vectorLayerIndexes, type SceneElement, type VectorCapture, type VectorLayer, type VectorShape } from '@dc/core';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
 
 // Built as its own file (dist/export.js) and loaded when someone exports, so the player doesn't carry the encoder.
@@ -148,4 +149,155 @@ export async function exportFrame(stage: MotionStage, root: HTMLElement, req: { 
   }
 }
 
-(window as unknown as { dcMotionExport: unknown }).dcMotionExport = { exportVideo, exportFrame, exportCover };
+
+// ---------------------------------------------------------------- vector capture
+
+/** Room round an element's box for what it paints outside it (a shadow, a glow). */
+const BLEED = 48;
+const VEC_CSS = `[data-dc-vec],[data-dc-vec] *{visibility:hidden!important}
+[data-dc-vec-on],[data-dc-vec-on] *{visibility:visible!important}
+[data-dc-vec-off],[data-dc-vec-off] *{visibility:hidden!important}
+[data-dc-vec-up],[data-dc-vec-on]{opacity:1!important}`;
+const REPLACED = new Set(['img', 'svg', 'video', 'canvas', 'iframe', 'x-embed', 'x-shape', 'x-icon', 'x-connector', 'input', 'textarea', 'select', 'picture', 'object', 'embed']);
+
+/** The element list as the planner reads it (the same as `animateScene`'s). */
+function sceneElementOf(el: Element): SceneElement {
+  return { tag: el.tagName.toLowerCase(), attrs: Object.fromEntries(Array.from(el.attributes).map((a) => [a.name, a.value])), text: el.children.length ? undefined : (el.textContent ?? '') };
+}
+
+/** A plain box (one background colour, one uniform border, one radius, nothing else painted) as a vector shape; null otherwise. */
+function plainShape(el: Element, layers: Set<Element>, w: number, h: number): VectorShape | null {
+  if (REPLACED.has(el.tagName.toLowerCase())) return null;
+  if (Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) return null;
+  if (Array.from(el.children).some((c) => !layers.has(c))) return null;
+  const cs = getComputedStyle(el);
+  if (cs.backgroundImage !== 'none' || cs.boxShadow !== 'none' || cs.filter !== 'none' || cs.clipPath !== 'none' || (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0)) return null;
+  if (cs.getPropertyValue('mask-image') && cs.getPropertyValue('mask-image') !== 'none') return null;
+  const sides = ['top', 'right', 'bottom', 'left'].map((s) => ({ w: parseFloat(cs.getPropertyValue(`border-${s}-width`)) || 0, style: cs.getPropertyValue(`border-${s}-style`), color: cs.getPropertyValue(`border-${s}-color`) }));
+  const drawn = sides.filter((s) => s.w > 0 && s.style !== 'none' && s.style !== 'hidden');
+  if (drawn.length && (drawn.length < 4 || drawn.some((s) => s.style !== 'solid' || s.w !== drawn[0].w || s.color !== drawn[0].color))) return null;
+  const corners = ['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((c) => cs.getPropertyValue(`border-${c}-radius`).trim());
+  if (corners.some((c) => c !== corners[0]) || corners[0].includes(' ')) return null;
+  let radius = parseFloat(corners[0]) || 0;
+  if (corners[0].endsWith('%')) {
+    if (Math.abs(w - h) > 0.5) return null;
+    radius = (w * radius) / 100;
+  }
+  return { fill: cs.backgroundColor, radius: Math.min(radius, w / 2, h / 2), ...(drawn.length ? { stroke: { color: drawn[0].color, width: drawn[0].w } } : {}) };
+}
+
+/** The painted pixels of a canvas region, trimmed of transparent edges: where they lie (in canvas pixels) or null when nothing is painted. */
+function painted(c: HTMLCanvasElement, x0: number, y0: number, x1: number, y1: number): { x: number; y: number; w: number; h: number } | null {
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  const w = x1 - x0, h = y1 - y0;
+  if (w <= 0 || h <= 0) return null;
+  const { data } = g.getImageData(x0, y0, w, h);
+  let left = w, top = h, right = -1, bottom = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] === 0) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+    }
+  }
+  return right < 0 ? null : { x: x0 + left, y: y0 + top, w: right - left + 1, h: bottom - top + 1 };
+}
+
+/**
+ * Every scene measured for the vector exports (`@dc/core` motionVector): the
+ * animations cancelled so the page is as written, each layer's box, written
+ * opacity, and a plain box's shape or a picture of what it paints itself (its
+ * animated descendants hidden, its ancestors' opacity left out). The stage is
+ * sought back to `back` afterwards.
+ */
+export async function exportLayers(stage: MotionStage, req: { scale?: number; fontCss?: string; back?: number }): Promise<VectorCapture> {
+  const scale = Math.max(1, Math.min(4, req.scale ?? 1));
+  stage.pause();
+  stage.clear();
+  const style = document.createElement('style');
+  style.textContent = VEC_CSS;
+  document.head.appendChild(style);
+  const hosts = stage.parts.map((p) => [p.host, p.host.style.visibility] as const);
+  const scenes: VectorCapture['scenes'] = [];
+  try {
+    for (const part of stage.parts) {
+      for (const [h] of hosts) h.style.visibility = h === part.host ? 'visible' : 'hidden';
+      const section = part.els[0] as HTMLElement;
+      const elements = part.els.map(sceneElementOf);
+      const indexes = vectorLayerIndexes(elements, part.duration);
+      const set = new Set(indexes.map((i) => part.els[i]));
+      const page = section.getBoundingClientRect();
+      const W = section.offsetWidth || stage.width;
+      const H = section.offsetHeight || stage.height;
+      // the section may be drawn scaled (the editor shrinks its frame): everything is read back in the scene's own px
+      const k = page.width ? page.width / W : 1;
+      const rasterizer = new FrameRasterizer({ width: W, height: H, fontEmbedCSS: req.fontCss ?? '' });
+      const layers: VectorLayer[] = [];
+      try {
+        for (const index of indexes) {
+          const el = part.els[index];
+          let parent = -1;
+          for (let p = el.parentElement; p && index !== 0; p = p.parentElement) {
+            if (set.has(p)) {
+              parent = part.els.indexOf(p);
+              break;
+            }
+          }
+          const r = el.getBoundingClientRect();
+          const box: [number, number, number, number] = index === 0 ? [0, 0, W, H] : [(r.left - page.left) / k, (r.top - page.top) / k, r.width / k, r.height / k];
+          const layer: VectorLayer = { index, parent, box, opacity: Number(getComputedStyle(el).opacity) || 0 };
+          const shape = box[2] > 0 && box[3] > 0 ? plainShape(el, set, box[2], box[3]) : null;
+          if (shape) {
+            const fill = shape.fill && !/rgba\([^)]*,\s*0\)$|transparent/.test(shape.fill);
+            if (fill || shape.stroke) layer.shape = shape;
+          } else {
+            // only this layer's own paint: everything else hidden (visibility keeps the layout), its ancestors at full opacity
+            section.setAttribute('data-dc-vec', '');
+            el.setAttribute('data-dc-vec-on', '');
+            const off = part.els.filter((x) => x !== el && set.has(x) && el.contains(x));
+            for (const x of off) x.setAttribute('data-dc-vec-off', '');
+            const up: Element[] = [];
+            for (let p = el.parentElement; p && section.contains(p); p = p.parentElement) up.push(p), p.setAttribute('data-dc-vec-up', '');
+            let canvas: HTMLCanvasElement;
+            try {
+              const frame = await rasterizer.begin(section);
+              await frame.ready;
+              canvas = document.createElement('canvas');
+              canvas.width = Math.round(W * scale);
+              canvas.height = Math.round(H * scale);
+              frame.draw(canvas);
+            } finally {
+              section.removeAttribute('data-dc-vec');
+              el.removeAttribute('data-dc-vec-on');
+              for (const x of off) x.removeAttribute('data-dc-vec-off');
+              for (const p of up) p.removeAttribute('data-dc-vec-up');
+            }
+            const clampX = (v: number) => Math.max(0, Math.min(canvas.width, Math.round(v * scale)));
+            const clampY = (v: number) => Math.max(0, Math.min(canvas.height, Math.round(v * scale)));
+            const area = index === 0 ? painted(canvas, 0, 0, canvas.width, canvas.height) : painted(canvas, clampX(box[0] - BLEED), clampY(box[1] - BLEED), clampX(box[0] + box[2] + BLEED), clampY(box[1] + box[3] + BLEED));
+            if (area) {
+              const cut = document.createElement('canvas');
+              cut.width = area.w;
+              cut.height = area.h;
+              cut.getContext('2d')!.drawImage(canvas, area.x, area.y, area.w, area.h, 0, 0, area.w, area.h);
+              layer.image = { x: area.x / scale, y: area.y / scale, w: area.w / scale, h: area.h / scale, src: cut.toDataURL('image/png') };
+            }
+          }
+          layers.push(layer);
+        }
+      } finally {
+        rasterizer.dispose();
+      }
+      scenes.push({ id: part.id, elements, layers });
+    }
+  } finally {
+    style.remove();
+    for (const [h, v] of hosts) h.style.visibility = v;
+    await stage.seek(req.back ?? 0);
+  }
+  return { format: stage.format, size: [stage.width, stage.height], scale, scenes };
+}
+
+(window as unknown as { dcMotionExport: unknown }).dcMotionExport = { exportVideo, exportFrame, exportCover, exportLayers };
