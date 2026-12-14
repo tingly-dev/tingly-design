@@ -1,6 +1,6 @@
 /** The screen layer (`data-screen`, `.design/motion-stack.md` §11.7): planning, the counter-transform, sampling and the agent's surface. */
 import { describe, expect, it } from 'vitest';
-import { editMotion, outlineMotion, planScene, sampleScene, screenCounter, vectorLayerIndexes, type Box, type MotionValues, type SceneElement } from '../src';
+import { editMotion, motionLottie, outlineMotion, parseDc, planScene, sampleScene, sceneElements, screenCounter, vectorLayerIndexes, vectorModel, type Box, type MotionJson, type MotionValues, type SceneElement, type VectorCapture } from '../src';
 
 const el = (attrs: Record<string, string>, extra: Partial<SceneElement> = {}): SceneElement => ({ tag: 'div', attrs, parent: 0, ...extra });
 const section = (attrs: Record<string, string> = {}): SceneElement => ({ tag: 'section', attrs });
@@ -109,5 +109,63 @@ describe('the agent surface', () => {
     expect(off.ok && off.files['scenes/a.html']).toContain('<div id="grain"></div>');
     const bad = editMotion(files, [{ op: 'setScreen', scene: 'a', target: 0, screen: true }]);
     expect(bad.ok ? null : bad.error.code).toBe('badScreen');
+  });
+});
+
+describe('vector export', () => {
+  it('keeps a full-frame screen layer on the frame in Lottie through a camera zoom', () => {
+    const motion: MotionJson = { v: 1, title: 'S', formats: { wide: { size: [1280, 720] } }, fps: 10, order: ['a'], audio: [] } as unknown as MotionJson;
+    const src = '<section data-duration="2s" data-camera="all, #card 2 800ms @0.3s gentle"><div id="card"></div><div id="frame" data-screen></div></section>';
+    const elements = sceneElements(parseDc(src), 'wide', ['wide']).map((x) => x.element);
+    const cap: VectorCapture = {
+      format: 'wide',
+      size: [1280, 720],
+      scale: 1,
+      scenes: [
+        {
+          id: 'a',
+          elements,
+          layers: [
+            { index: 0, parent: -1, box: [0, 0, 1280, 720], opacity: 1 },
+            { index: 2, parent: 0, box: [20, 20, 1240, 680], opacity: 1, shape: { radius: 0, stroke: { color: 'rgb(0, 0, 0)', width: 4 } } },
+          ],
+          boxes: { 0: { x: 0, y: 0, w: 1280, h: 720 }, 1: { x: 800, y: 400, w: 200, h: 120 }, 2: { x: 20, y: 20, w: 1240, h: 680 } },
+        },
+      ],
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const lottie = motionLottie(vectorModel(motion, cap), cap) as any;
+    const layers = lottie.assets[0].layers;
+    const sec = layers.find((l: { nm: string }) => l.nm === 'section 0' || l.ind === 1);
+    const fr = layers.find((l: { nm: string }) => l.nm === 'frame');
+    expect(fr.parent).toBe(sec.ind);
+    type K = { t: number; s: number[] };
+    const at = (prop: { a: number; k: number[] | K[] }, f: number): number[] => {
+      if (!prop.a) return prop.k as number[];
+      const ks = prop.k as K[];
+      if (f <= ks[0].t) return ks[0].s;
+      for (let i = 0; i + 1 < ks.length; i++) {
+        const [a, b] = [ks[i], ks[i + 1]];
+        if (f >= a.t && f <= b.t) return a.s.map((x, d) => x + (b.s[d] - x) * ((f - a.t) / (b.t - a.t || 1)));
+      }
+      return ks[ks.length - 1].s;
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const put = (l: any, [x, y]: number[], f: number) => {
+      const [ax, ay] = at(l.ks.a, f);
+      const [px, py] = at(l.ks.p, f);
+      const [sx, sy] = at(l.ks.s, f);
+      return [((x - ax) * sx) / 100 + px, ((y - ay) * sy) / 100 + py];
+    };
+    for (let f = 0; f <= 20; f++) {
+      for (const q of [
+        [0, 0],
+        [1240, 680],
+      ]) {
+        const [x, y] = put(sec, put(fr, q, f), f);
+        expect(Math.abs(x - (20 + q[0])), `frame ${f}`).toBeLessThan(0.5);
+        expect(Math.abs(y - (20 + q[1])), `frame ${f}`).toBeLessThan(0.5);
+      }
+    }
   });
 });
