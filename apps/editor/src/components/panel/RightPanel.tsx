@@ -34,6 +34,7 @@ import { SidebarSection } from '../../ui/sidebar';
 /** Layers on top; Properties / Code / Tweaks for whatever is selected below. */
 function Inspector() {
   const { t } = useTranslation();
+  const compact = useStore((s) => s.compactInspector);
   const rawTab = useStore((s) => s.panelTab);
   const sel = useStore((s) => s.selection);
   const canvas = useCanvas();
@@ -205,8 +206,8 @@ function Inspector() {
     ...(filesAvailable ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
   ];
   return (
-    <aside className="panel" aria-label={t('common.pane.inspector')}>
-      <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />
+    <aside className="panel" data-compact={compact || undefined} aria-label={t('common.pane.inspector')}>
+      {!compact && <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />}
       <div className="tabs">
         <Tabs
           value={tab}

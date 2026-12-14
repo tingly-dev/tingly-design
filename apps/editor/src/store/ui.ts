@@ -8,6 +8,8 @@ type PaneState = UiState & Pick<ProjectState, 'kind'> & Pick<AgentState, 'chatNo
 export interface UiState {
   /** the side pane open in the right column (inspector, data sources, code, comments), or none; see panes.ts */
   pane: PaneId | null;
+  /** SDK only: the inspector floats and its visibility is temporary. */
+  compactInspector: boolean;
   /** the conversation column on the left, open beside the kind's own list and the right pane */
   chatOpen: boolean;
   panelTab: PanelTab;
@@ -27,6 +29,7 @@ export interface UiState {
 export function uiInitial(): UiState {
   return {
     pane: null,
+    compactInspector: false,
     chatOpen: false,
     panelTab: 'props',
     aiSettingsOpen: false,
@@ -41,7 +44,7 @@ export function uiInitial(): UiState {
 // remember which pane is open, per kind and browser; the conversation is one setting for every kind
 export function watchPanes(subscribe: StoreApi<PaneState>['subscribe']): void {
   subscribe((st, prev) => {
-    if (st.kind && st.kind === prev.kind && st.pane !== prev.pane) rememberPane(st.kind, st.pane);
+    if (st.kind && st.kind === prev.kind && !st.compactInspector && !prev.compactInspector && st.pane !== prev.pane) rememberPane(st.kind, st.pane);
     if (st.kind && st.chatOpen !== prev.chatOpen) rememberChat(st.chatOpen);
   });
 }

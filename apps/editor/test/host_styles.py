@@ -58,8 +58,76 @@ def search(page, samples=None):
     expect(dialog).to_have_count(0)
 
 
+def check_inspector(page, samples):
+    # Resize only the host slot; the browser remains desktop-sized throughout.
+    slot = page.locator('#slot')
+    def resize(width):
+        slot.evaluate("(el,w) => Object.assign(el.style, {width:w+'px', height:'680px'})", width)
+
+    def capture(name):
+        if out := os.getenv('SDK_SCREENSHOTS'):
+            slot.screenshot(path=Path(out) / (name + '.png'))
+
+    resize(390)
+    page.evaluate("mount('Field-notes')")
+    canvas = page.locator('.canvas')
+    panel = page.locator('.panel')
+    toggle = page.locator('[data-pane=inspector]')
+    zoom = page.locator('.zoomval')
+    expect(canvas).to_have_css('width', '390px')
+    expect(panel).to_have_count(0)
+    expect(zoom).to_have_text('22%')  # (390 - 2 * 64) / 1200
+    capture('narrow')
+    toggle.click()
+    expect(panel).to_be_visible()
+    expect(canvas).to_have_css('width', '390px')
+    capture('open')
+    search(page, samples)
+    resize(400)
+    expect(canvas).to_have_css('width', '400px')
+    panel.locator('.tabs .x').click()
+    expect(panel).to_have_count(0)
+    assert page.evaluate("localStorage.getItem('dc.pane.design')") is None
+    resize(1100)
+    expect(panel).to_have_css('width', '312px')
+    expect(canvas).to_have_css('width', '788px')
+    expect(zoom).to_have_text('55%')
+    capture('wide')
+    resize(390)
+    expect(panel).to_have_count(0)
+    expect(zoom).to_have_text('22%')
+    resize(1100)
+    expect(panel).to_be_visible()
+    toggle.click()
+    expect(panel).to_have_count(0)
+    resize(390)
+    expect(zoom).to_have_text('22%')
+    toggle.click()
+    expect(panel).to_be_visible()
+    resize(1100)
+    expect(panel).to_have_count(0)
+    assert page.evaluate("localStorage.getItem('dc.pane.design')") == 'none'
+    page.evaluate('unmount()')
+    resize(390)
+    for project in ('deck', 'clip'):
+        page.evaluate('project => mount(project)', project)
+        expect(toggle).to_be_visible()
+        expect(panel).to_have_count(0)
+        toggle.click()
+        expect(panel).to_be_visible()
+        toggle.click()
+        expect(panel).to_have_count(0)
+        page.evaluate('unmount()')
+    slot.evaluate("el => el.style.cssText='height:450px'")
+    samples['after resizing'] = measure(page)
+
+
 def check(browser, url, dist):
     page = browser.new_page()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.goto(url + '/design/?p=Field-notes')
+    expect(page.locator('.panel')).to_have_css('width', '312px')
+    page.set_viewport_size({'width': 1280, 'height': 720})
     page.goto(url + '/design/?p=deck')
     search(page)
     assert page.evaluate('''() => getComputedStyle(document.body).overflow === 'hidden' &&
@@ -77,6 +145,7 @@ def check(browser, url, dist):
     page.add_script_tag(type='module', url='/dist/editor.js')
     page.wait_for_function('!!window.mount')
     samples = {'imported': measure(page)}
+    check_inspector(page, samples)
     page.evaluate('mount()')
     expect(page.locator('[data-design-editor] [data-search]').first).to_be_visible()
     samples['mounted'] = measure(page)
@@ -135,6 +204,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     subprocess.run(['node', pkg / 'cli.mjs', 'new', 'slides', 'deck', '--global'],
                    cwd=tmp, env=env, check=True)
     subprocess.run(['node', pkg / 'cli.mjs', 'new', 'docs', 'notes', '--global'],
+                   cwd=tmp, env=env, check=True)
+    subprocess.run(['node', pkg / 'cli.mjs', 'new', 'canvas', 'Field-notes', '--global', '--size', '1200x720'],
+                   cwd=tmp, env=env, check=True)
+    subprocess.run(['node', pkg / 'cli.mjs', 'new', 'motion', 'clip', '--global'],
                    cwd=tmp, env=env, check=True)
     tab = next((Path(tmp) / 'projects/notes/tabs').glob('*.md'))
     tab.write_text('| A | B |\n| --- | --- |\n| 1 | 2 |\n')
