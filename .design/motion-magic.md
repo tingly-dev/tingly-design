@@ -1,6 +1,6 @@
 # Magic move between motion scenes
 
-Status: **已实施** (matching, the `magic` plan kind, the sampler rule, the browser runtime, the sample `projects/tingly-design-magic-motion/`). The editor's pair marker on the transition is implemented with layer 04 ([motion-stack.md](./motion-stack.md) §6). Layer 02b of [motion-stack.md](./motion-stack.md).
+Status: **已实施** (matching, the `magic` plan kind, the sampler rule, the browser runtime, the sample `projects/tingly-design-magic-motion/`). The editor's pair marker on the transition is implemented with layer 04 ([motion-stack.md](./motion-stack.md) §6). Layer 02b of [motion-stack.md](./motion-stack.md). The agent tools list its pairs (`motion outline`) and the vector exports carry them, planned from the boxes the runtime measured ([motion-vector-export.md](./motion-vector-export.md)).
 
 ## 1. Problem
 

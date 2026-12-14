@@ -118,7 +118,7 @@ const verifyNote = (cli: string | null, project: string) =>
 
 /** A motion run reads its timing as the player runs it, without a browser (.design/motion-stack.md §7); it still edits the attributes itself. */
 const motionToolsNote = (cli: string, project: string) =>
-  `To read the piece's timing as the player runs it, without a browser: ${cli} motion outline "${project}" --json lists each scene and element with when it is on screen and its data-in / data-out / data-keys, plus the problems and motion-taste warnings; ${cli} motion sample "${project}" --at 1200,2.5s --json says each element's opacity, move, scale, rotation, blur and clip at those times (numbers are milliseconds from the start of the piece). Use them to confirm a timing change does what was asked; write the attributes with Edit as usual.`;
+  `To read the piece's timing as the player runs it, without a browser: ${cli} motion outline "${project}" --json lists each scene and element with when it is on screen and its data-in / data-out / data-keys / data-stagger / data-split / data-to / data-path, and the pairs a magic move carries, plus the problems and motion-taste warnings; ${cli} motion sample "${project}" --at 1200,2.5s --json says each element's opacity, move, scale, rotation, blur and clip at those times, and its colours, size, state text, split pieces shown and caret when set (numbers are milliseconds from the start of the piece; path moves need layout and are left out). Use them to confirm a timing change does what was asked; write the attributes with Edit as usual.`;
 
 /**
  * Said with a message the person sends into a running turn (model-facing, English). The CLI
