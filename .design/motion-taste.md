@@ -44,7 +44,7 @@ OpenDesign 的动效 skill 和 motion-anything 的规格各写了一份"品味"�
 | 硬切太多（作品级，`check` 的 `cuts` 和 outline 的 `cuts`） | 换场里不是 `magic` 的超过 `TASTE.maxCuts`（2）次 | 每个场景从零开始，整支片读起来就是幻灯片；提示改用节拍、镜头和 `data-to` |
 | 场内换页（`planScene`） | 同一 400 ms 内至少 3 个元素退场结束，之后 800 ms 内又至少 3 个进场 | 没有场景边界的"换一页"；时长不超过 40 ms 的瞬间出现（逐字打出）和拆成碎片的文字不算 |
 
-校准：场内换页在 `projects/` 的示例上零警告（`tingly-design-motion` 的 edit 场景是用 `fade 1ms` 逐字打出的，所以排除瞬间出现）。硬切这一条**故意**在两个按场景罗列功能的参考示例上报出（`tingly-design-motion` 11 次、`tingly-design-shader-effects-motion` 12 次）：它们本来就是一场一个功能的目录，这个提醒说的是实话；新的连贯示例 `tingly-design-one-shot` 零警告。
+校准：场内换页在 `projects/` 的示例上零警告（`tingly-design-motion` 的 edit 场景是用 `fade 1ms` 逐字打出的，所以排除瞬间出现）。硬切这一条**故意**在两个按场景罗列功能的参考示例上报出（`tingly-design-motion` 11 次、`tingly-design-shader-effects-motion` 12 次）：它们本来就是一场一个功能的目录，这个提醒说的是实话；连贯示例 `tingly-design-one-sentence` 零警告。
 
 ### 3.3 不做的
 

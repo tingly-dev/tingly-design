@@ -184,7 +184,7 @@ A later layer that adds vocabulary adds it to the agreement scene (§5), to `mot
 
 ## 11. Continuity: one shot instead of a slideshow (layer 08)
 
-Status: **已实施** on `motion/08-continuous` (beats, relative times, the camera, in-scene morph, origins, clip keys, held key tracks, a caret that goes out, the continuity warnings, the agent surface and the editor's beat markers); §11.6 lists what is left. The proof piece is `projects/tingly-design-one-shot`.
+Status: **已实施** on `motion/08-continuous` (beats, relative times, the camera, in-scene morph, origins, clip keys, held key tracks, a caret that goes out, the continuity warnings, the agent surface and the editor's beat markers); §11.6 lists what is left. The proof piece is `projects/tingly-design-one-sentence`: one 21 s shot in which a typed sentence becomes a poster, the poster a campaign set, and a second sentence turns the set to night, told with beats, references, the camera, morphs and a screen layer instead of absolute times and hand-keyed moves.
 
 ### 11.1 The problem
 
@@ -271,7 +271,7 @@ Consequences: a screen element turns round its own centre (write no `transform-o
 
 ### 11.8 A sought frame is drawn whole
 
-`check --snapshots` seeks frames forwards and back and compares them byte for byte. On the one-shot piece a frame came out up to 11/255 different depending on what was shown before: nothing read the clock; Chrome, under a scaled layer (the camera, a section or element scale), re-rasters only the part that changed and keeps the rest from the previous frame, and a blurred box-shadow clipped to that part rasters a little differently from the same frame drawn whole. It needs a scale, a blurred shadow and a paint change (the pill's width) together (`packages/sandbox/test/seekRaster.test.ts`).
+`check --snapshots` seeks frames forwards and back and compares them byte for byte. On a camera piece a frame came out up to 11/255 different depending on what was shown before: nothing read the clock; Chrome, under a scaled layer (the camera, a section or element scale), re-rasters only the part that changed and keeps the rest from the previous frame, and a blurred box-shadow clipped to that part rasters a little differently from the same frame drawn whole. It needs a scale, a blurred shadow and a paint change (the pill's width) together (`packages/sandbox/test/seekRaster.test.ts`).
 
 The player's `seek` therefore takes each on-screen section out of layout for a moment (`display: none`, a forced layout, back), which gives it new layers rastered whole. Weighed: `will-change: transform` makes it steady by freezing the raster scale, which blurs every zoomed frame (up to 227/255 off a fresh draw); loosening the seek check's tolerance would hide real nondeterminism of the same size. The redraw costs nothing measurable on a render (the camera re-rasters whole frames anyway) and runs only on `seek` (renders, exports, the check), not on live playback or the editor's stage, which stay as fast as before and may differ by those few levels.
 
