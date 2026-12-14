@@ -26,7 +26,8 @@ export default {
   motion outline [项目]            动效的场景和元素及其时间，改动要用的序号
   motion sample [项目] --at <t>    这些时刻画面上是什么（透明度、位移、缩放…），不需要浏览器
   motion edit [项目] --ops <f>     按 JSON 列表做类型化的时间改动（setEntrance、setExit、setKeys、retime、
-                                   stagger、setEasing、setTransition、setSceneDuration）；--dry-run 只显示
+                                   stagger、setStagger、setSplit、setStates、setPath、setEasing、
+                                   setTransition、setSceneDuration）；--dry-run 只显示
   skills [add [文件夹]]            agent 改项目前要读的格式说明；
                                    add 把它们复制到文件夹的 .claude/skills/ 里（默认：当前文件夹）
   mcp                              以 stdio 上的 MCP 服务提供这些命令，给 agent 启动用
@@ -274,6 +275,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   motionScene: '场景 {{id}} · {{start}} +{{duration}}{{transition}}',
   motionSampleAt: '{{t}} 时',
   motionHidden: '不可见',
+  motionMagic: '  magic move 把 {{pairs}} 带进下一个场景',
   motionEdited: '{{files}} 个文件里有 {{count}} 处改动。',
   motionDry: '将会有 {{count}} 处改动（试运行，什么都没写）。',
   motionNoChange: '没有要改的：文件里已经是这样。',
@@ -301,10 +303,15 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
     badScale: 'scale 是大于 0 的数（给的是 {{value}}）。',
     nothingToRetime: 'retime 需要 shift 或 scale。',
     badFrom: '“{{from}}”不是错开顺序：start、end、center 或 edges。',
-    badOn: '“{{on}}”不是可选部分：in、out、keys 或 all。',
+    badOn: '“{{on}}”不是可选部分：in、out、keys、to、path 或 all。',
     nothingToEase: '{{element}} 没有可以改缓动的 {{on}} 时间。',
     badTransition: '“{{kind}}”不是转场。转场有：{{kinds}}',
     badSceneDuration: '场景时长在 {{min}} 到 {{max}} 之间（给的是 {{value}}）。',
+    needEach: '这个元素还没有 data-stagger：请给出 “each”，即两个子元素之间的间隔。',
+    notLeaf: '{{element}} 里还有其他元素；{{attr}} 只用于只含文字的元素。',
+    badSplit: '“{{by}}”不是拆分文字的方式：{{kinds}}。',
+    badStates: '状态变化写得不对：{{detail}}',
+    badPath: '路径写得不对：{{detail}}',
   },
   post: {
     noPost: '这个文件夹里没有 post.json',

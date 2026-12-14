@@ -184,6 +184,8 @@ export function animateScene(els: Element[], start: number, duration: number): S
     pause() {
       for (const { anim } of placed) anim.cancel();
       for (const c of counters) setText(c.el, c.text);
+      // the text as written (a state change puts its own back on the next setTime); splits and the caret stay
+      for (const [el, text] of written) setText(el, text);
     },
     clear() {
       gifs.clear();

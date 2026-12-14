@@ -9,7 +9,11 @@ import {
   motionLottie,
   motionSvg,
   parseDc,
+  planScene,
   sampleScene,
+  easeAt,
+  TRANSITION_EASING,
+  vectorSampleOptions,
   sceneElements,
   vectorCheck,
   vectorLayerIndexes,
@@ -77,7 +81,7 @@ function valueAt(prop: { a: number; k: number | number[] | Kf[] }, f: number): n
 describe('vector capture helpers', () => {
   it('picks the section and every animated element as layers', () => {
     const els = sceneElements(parseDc(sources.a), 'wide', ['wide']).map((x) => x.element);
-    expect(vectorLayerIndexes(els, 2000)).toEqual([0, 1, 2, 4]);
+    expect(vectorLayerIndexes(planScene(els, 2000), els.length)).toEqual([0, 1, 2, 4]);
   });
 
   it('reads CSS colours', () => {
@@ -133,7 +137,8 @@ describe('Lottie', () => {
     expect(valueAt(b.ks.p, 16)[0]).toBe(600);
     expect(valueAt(b.ks.p, 20)[0]).toBe(200);
     expect(valueAt(a.ks.p, 20)[0]).toBe(-200);
-    expect(b.ks.p.k[0].o).toEqual({ x: [0.4], y: [0] });
+    // eased as the runtime eases a transition (baked, so a spring would come out right too)
+    expect(valueAt(b.ks.p, 18)[0]).toBeCloseTo(600 - 400 * easeAt(TRANSITION_EASING, 0.5), 0);
   });
 
   it('agrees with the sampler at every frame', () => {
@@ -224,7 +229,6 @@ describe('vectorCheck', () => {
       x: '<section data-transition="magic"><x-embed data-seek src="e.html"></x-embed><video src="v.mp4"></video><p data-in="count">100</p><img src="uploads/a.gif"><div style="mix-blend-mode: multiply"></div></section>',
     });
     expect(issues.map((i) => [i.level, i.code])).toEqual([
-      ['warning', 'magic'],
       ['error', 'embed'],
       ['error', 'video'],
       ['warning', 'count'],
@@ -241,5 +245,135 @@ describe('vectorCheck', () => {
     const b = vectorModel(motion, capture());
     expect(b.scenes.map((s) => [s.start, s.duration])).toEqual(a.scenes.map((s) => [s.start, s.duration]));
     expect(b.duration).toBe(a.duration);
+  });
+});
+
+// ------------------------------------------------------------------ the vocabulary of layer 02a and magic move
+
+describe('vector export of the 02a vocabulary and magic move', () => {
+  const m: MotionJson = { ...motion, background: undefined, order: ['v', 'w'] };
+  const src = {
+    v: '<section data-duration="2s" data-transition="magic 400ms linear">' +
+      '<h1 id="t" data-in="rise 300ms @0 linear" data-split="words 200ms">Two words</h1>' +
+      '<button id="btn" data-to="@1s; text:Done">Send</button>' +
+      '<div id="box" data-keys="background: #ff0000@0 #0000ff@1s; width: 100@0 200@1s"></div>' +
+      '<div id="ptr" data-path="#btn 500ms @0 linear"></div>' +
+      '<div id="badge" data-match="b"></div></section>',
+    w: '<section data-duration="1s"><div id="badge2" data-match="b"></div></section>',
+  };
+  const img = 'data:image/png;base64,iVBORw0KGgo=';
+  const els = (id: 'v' | 'w') => sceneElements(parseDc(src[id]), 'wide', ['wide']).map((x) => x.element);
+  const cap = (): VectorCapture => ({
+    format: 'wide',
+    size: [400, 200],
+    scale: 1,
+    scenes: [
+      {
+        id: 'v',
+        elements: els('v'),
+        layers: [
+          { index: 0, parent: -1, box: [0, 0, 400, 200], opacity: 1 },
+          { index: 1, parent: 0, box: [10, 10, 200, 40], opacity: 1 },
+          { index: 1, parent: 0, piece: 0, box: [10, 10, 80, 40], opacity: 1, image: { x: 10, y: 10, w: 80, h: 40, src: img } },
+          { index: 1, parent: 0, piece: 1, box: [100, 10, 100, 40], opacity: 1, image: { x: 100, y: 10, w: 100, h: 40, src: img } },
+          { index: 2, parent: 0, state: null, box: [10, 100, 60, 30], opacity: 1, image: { x: 10, y: 100, w: 60, h: 30, src: img } },
+          { index: 2, parent: 0, state: 'Done', box: [10, 100, 60, 30], opacity: 1, image: { x: 10, y: 100, w: 60, h: 30, src: img } },
+          { index: 3, parent: 0, box: [100, 100, 100, 50], opacity: 1, shape: { fill: 'rgb(255, 0, 0)', radius: 0 } },
+          { index: 4, parent: 0, box: [300, 150, 20, 20], opacity: 1, image: { x: 300, y: 150, w: 20, h: 20, src: img } },
+          { index: 5, parent: 0, box: [20, 160, 20, 20], opacity: 1, shape: { fill: 'rgb(0, 128, 0)', radius: 0 } },
+        ],
+        paths: [{ index: 4, target: 'btn', anchor: 'center', dx: -270, dy: -45 }],
+        magic: { 5: { box: { x: 20, y: 160, w: 20, h: 20 }, opacity: 1, rotate: 0 } },
+      },
+      {
+        id: 'w',
+        elements: els('w'),
+        layers: [
+          { index: 0, parent: -1, box: [0, 0, 400, 200], opacity: 1 },
+          { index: 1, parent: 0, box: [300, 20, 40, 40], opacity: 1, shape: { fill: 'rgb(0, 128, 0)', radius: 0 } },
+        ],
+        magic: { 1: { box: { x: 300, y: 20, w: 40, h: 40 }, opacity: 1, rotate: 0 } },
+      },
+    ],
+  });
+  const model = vectorModel(m, cap());
+  const lottie = motionLottie(model, cap()) as any;
+  const scene = (id: string) => lottie.assets.find((x: any) => x.nm === id);
+  const layer = (id: string, nm: string) => scene(id).layers.find((l: any) => l.nm === nm);
+  const values = (t: number) => sampleScene(model.scenes[0].plan, model.scenes[0].elements.length, t, undefined, vectorSampleOptions(cap().scenes[0]));
+
+  it('moves each split piece by its own values, under the element', () => {
+    const one = layer('v', 't piece 1');
+    const two = layer('v', 't piece 2');
+    expect(one.parent).toBe(layer('v', 't').ind);
+    for (let f = 0; f <= 6; f++) {
+      const v = values(f * 100)[1].parts!;
+      expect(valueAt(one.ks.o, f)[0]).toBeCloseTo(v[0].opacity * 100, 0);
+      expect(valueAt(two.ks.o, f)[0]).toBeCloseTo(v[1].opacity * 100, 0);
+    }
+    // the second word starts 200 ms after the first
+    expect(valueAt(two.ks.o, 1)[0]).toBe(0);
+    expect(valueAt(one.ks.o, 2)[0]).toBeGreaterThan(50);
+  });
+
+  it('swaps the picture of a state change’s text at its time', () => {
+    const before = layer('v', 'btn');
+    const after = layer('v', 'btn “Done”');
+    expect([valueAt(before.ks.o, 9)[0], valueAt(after.ks.o, 9)[0]]).toEqual([100, 0]);
+    expect([valueAt(before.ks.o, 11)[0], valueAt(after.ks.o, 11)[0]]).toEqual([0, 100]);
+  });
+
+  it('animates a plain box’s fill and size from key tracks', () => {
+    const fill = layer('v', 'box').shapes.find((g: any) => g.nm === 'fill');
+    const rc = fill.it[0];
+    const fl = fill.it[1];
+    expect(valueAt(rc.s, 0)[0]).toBeCloseTo(100, 0);
+    expect(valueAt(rc.s, 10)[0]).toBeCloseTo(200, 0);
+    expect(valueAt(fl.c, 0).slice(0, 3)).toEqual([1, 0, 0]);
+    expect(valueAt(fl.c, 10).slice(0, 3)).toEqual([0, 0, 1]);
+  });
+
+  it('follows a path to its measured target', () => {
+    const ptr = layer('v', 'ptr');
+    expect(valueAt(ptr.ks.p, 0)[0]).toBeCloseTo(310, 1);
+    expect(valueAt(ptr.ks.p, 5)[0]).toBeCloseTo(310 - 270, 1);
+    expect(valueAt(ptr.ks.p, 5)[1]).toBeCloseTo(160 - 45, 1);
+  });
+
+  it('carries a magic pair across the overlap from the measured boxes', () => {
+    expect(model.scenes[0].magic).toEqual([expect.objectContaining({ key: 'b', from: 5, to: 1 })]);
+    const leaving = layer('v', 'badge');
+    const arriving = layer('w', 'badge2');
+    // the overlap is the last 4 frames of v (16…20) and the first 4 of w
+    const f = 18;
+    const v = values(f * 100)[5];
+    expect(valueAt(leaving.ks.p, f)[0]).toBeCloseTo(30 + v.x, 1);
+    expect(v.x).toBeGreaterThan(50);
+    expect(valueAt(leaving.ks.s, f)[0]).toBeGreaterThan(100);
+    // the arriving copy starts on the leaving one's place and lands on its own
+    expect(valueAt(arriving.ks.p, 0)[0]).toBeCloseTo(30, 0);
+    expect(valueAt(arriving.ks.p, 4)[0]).toBeCloseTo(320, 0);
+    // the scene under it fades in as a fade transition does
+    const w = lottie.layers.find((l: any) => l.nm === 'w');
+    expect(valueAt(w.ks.o, 16)[0]).toBe(0);
+    expect(valueAt(w.ks.o, 20)[0]).toBe(100);
+  });
+
+  it('writes the same in the animated SVG', () => {
+    const svg = motionSvg(model, cap());
+    const doc = new new Window().DOMParser().parseFromString(svg, 'image/svg+xml');
+    // pieces nest in the element's group; the text pictures stand side by side
+    expect(doc.querySelectorAll('#v-t > g image').length).toBe(2);
+    expect(doc.querySelectorAll('[id="v-btn"]').length).toBe(2);
+    const style = doc.querySelector('style')!.textContent!;
+    expect(style).toMatch(/width:200px;height:50px;rx:0px;ry:0px;fill:#0000ff/);
+    expect(style).toMatch(/scale:1\.\d+ 1\.\d+|scale:[\d.]+[;}]/);
+  });
+
+  it('warns about the caret and a picture’s look, and no longer about magic move', () => {
+    const issues = vectorCheck(m, {
+      v: '<section data-transition="magic"><h1 data-in="type caret">Hi</h1><p data-to="@1s; color:#f00">x</p></section>',
+    });
+    expect(issues.map((i) => i.code)).toEqual(['caret', 'look']);
   });
 });

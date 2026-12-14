@@ -352,3 +352,49 @@ export function parsePath(v: string | undefined): PathSpec | { error: string } |
   }
   return spec;
 }
+
+// ------------------------------------------------------------------ back to the attributes
+
+/** `data-split` back to its attribute, leaving out the defaults. */
+export function formatSplit(s: SplitSpec): string {
+  const out: string[] = [s.by];
+  if (s.each != null) out.push(fmtMs(s.each));
+  if (s.from !== 'start') out.push(`from-${s.from}`);
+  return out.join(' ');
+}
+
+/** A `data-to` text, quoted when it would not read back as written. */
+function quoteText(t: string): string {
+  if (t === t.trim() && !/[;|"']/.test(t) && t !== '') return t;
+  return t.includes('"') ? `'${t}'` : `"${t}"`;
+}
+
+/** `data-to` back to its attribute (`@2s 300ms smooth; text:Done; x:40 | @3s; background:#16a34a`). */
+export function formatTo(steps: ToStep[], token: (css: string) => string = (c) => c): string {
+  return steps
+    .map((s) => {
+      let head = `@${fmtMs(s.at)}`;
+      if (s.duration > 0) head += ` ${fmtMs(s.duration)}`;
+      if (s.easing !== DEFAULT_TO_EASING && s.easing !== easingOf(DEFAULT_TO_EASING)) head += ` ${token(s.easing)}`;
+      const decls: string[] = [];
+      if (s.text != null) decls.push(`text:${quoteText(s.text)}`);
+      for (const [k, v] of Object.entries(s.set)) if (v != null) decls.push(`${k}:${v}`);
+      return [head, ...decls].join('; ');
+    })
+    .join(' | ');
+}
+
+/** `data-path` back to its attribute (`tip #btn @1.4s, #cta 800ms smooth`). */
+export function formatPath(p: PathSpec, token: (css: string) => string = (c) => c): string {
+  return p.stops
+    .map((s, i) => {
+      const out: string[] = [];
+      if (i === 0 && p.anchor === 'tip') out.push('tip');
+      out.push(`#${s.target}`);
+      if (s.duration !== DEFAULT_PATH_MS) out.push(fmtMs(s.duration));
+      if (s.start != null) out.push(`@${fmtMs(s.start)}`);
+      if (s.easing !== DEFAULT_PATH_EASING && s.easing !== easingOf(DEFAULT_PATH_EASING)) out.push(token(s.easing));
+      return out.join(' ');
+    })
+    .join(', ');
+}

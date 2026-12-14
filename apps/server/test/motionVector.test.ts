@@ -69,4 +69,58 @@ describe('motion vector export from the command line', () => {
     },
     120_000,
   );
+
+  it.skipIf(!ready)(
+    'measures the 02a vocabulary and magic move in the page: pieces, state texts, path targets and magic boxes',
+    async () => {
+      const v = await mkdtemp(join(tmpdir(), 'td-vec2-'));
+      try {
+        await mkdir(join(v, 'scenes'));
+        await writeFile(join(v, 'motion.json'), JSON.stringify({ v: 1, title: 'Vocab', formats: { wide: { size: [320, 180] } }, fps: 20, order: ['a', 'b'], audio: [], faces: {} }));
+        const abs = (l: number, t: number, w: number, h: number) => `position:absolute;left:${l}px;top:${t}px;width:${w}px;height:${h}px;margin:0`;
+        await writeFile(
+          join(v, 'scenes/a.html'),
+          `<section data-duration="1.5s" data-transition="magic 300ms linear" style="background:#ffffff">` +
+            `<h1 id="t" data-in="rise 300ms @0" data-split="words 100ms" style="position:absolute;left:10px;top:10px;margin:0;font-size:20px">Two words</h1>` +
+            `<p id="s" data-to="@0.8s; text:Done" style="position:absolute;left:10px;top:60px;margin:0;font-size:16px">Send</p>` +
+            `<div id="dot" data-path="#goal 400ms @0 linear" style="${abs(10, 120, 10, 10)};background:#0000ff"></div>` +
+            `<div id="goal" style="${abs(200, 120, 20, 20)};background:#cccccc"></div>` +
+            `<div id="m" data-match="m" style="${abs(250, 20, 20, 20)};background:#00aa00"></div></section>`,
+        );
+        await writeFile(join(v, 'scenes/b.html'), `<section data-duration="1s"><div id="m2" data-match="m" style="${abs(40, 100, 40, 40)};background:#00aa00"></div></section>`);
+        const r = await exportProject(ctx, { name: 'vocab', dir: v, kind: 'motion' }, { as: 'lottie', out: join(v, 'out') });
+        expect(r.vector ?? []).toEqual([]);
+        const lottie = JSON.parse(await readFile(r.files[0], 'utf8'));
+        const a = lottie.assets.find((x: { nm?: string }) => x.nm === 'a');
+        const names = a.layers.map((l: { nm: string }) => l.nm);
+        // one picture per word, one per text the paragraph says
+        expect(names).toEqual(expect.arrayContaining(['t', 't piece 1', 't piece 2', 's', 's “Done”', 'dot', 'm']));
+        const at = (prop: { a: number; k: any }, f: number) => {
+          if (prop.a === 0) return prop.k as number[];
+          const k = prop.k as { t: number; s: number[] }[];
+          let i = k.findIndex((x) => x.t >= f);
+          if (i <= 0) return k[Math.max(0, i)].s;
+          const p = (f - k[i - 1].t) / (k[i].t - k[i - 1].t);
+          return k[i].s.map((x, d) => k[i - 1].s[d] + (x - k[i - 1].s[d]) * p);
+        };
+        // the dot lands on the goal's centre, measured in the page
+        const dot = a.layers.find((l: { nm: string }) => l.nm === 'dot');
+        expect(at(dot.ks.p, 10)[0]).toBeCloseTo(210, 0);
+        expect(at(dot.ks.p, 10)[1]).toBeCloseTo(130, 0);
+        // the magic pair moves from (260, 30) toward the next scene's (60, 120) over the last 6 frames of a (linear: half way at frame 27)
+        const m = a.layers.find((l: { nm: string }) => l.nm === 'm');
+        expect(at(m.ks.p, 24)[0]).toBeCloseTo(260, 0);
+        expect(at(m.ks.p, 27)[0]).toBeCloseTo(160, 0);
+        expect(at(m.ks.p, 27)[1]).toBeCloseTo(75, 0);
+        // the state text swaps at 0.8 s
+        const before = a.layers.find((l: { nm: string }) => l.nm === 's');
+        const after = a.layers.find((l: { nm: string }) => l.nm === 's “Done”');
+        expect([at(before.ks.o, 15)[0], at(after.ks.o, 15)[0]]).toEqual([100, 0]);
+        expect([at(before.ks.o, 17)[0], at(after.ks.o, 17)[0]]).toEqual([0, 100]);
+      } finally {
+        await rm(v, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
 });

@@ -79,7 +79,7 @@ describe('MCP motion tools', () => {
     const before = await readFile(join(dir, 'scenes/one.html'), 'utf8');
     const ops = [
       { op: 'setEntrance', scene: 'one', target: 1, easing: 'snappy' },
-      { op: 'stagger', scene: 'two', targets: [1, 2], each: 200, start: 100 },
+      { op: 'stagger', scene: 'two', targets: [1, 2], each: 200, start: 100, explicit: true },
     ];
     const dry = (await tool('motion_edit', { project: 'm2', ops, dryRun: true })).json();
     expect(dry).toMatchObject({ dry: true, files: ['scenes/one.html', 'scenes/two.html'] });

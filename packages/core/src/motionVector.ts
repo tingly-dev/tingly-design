@@ -16,11 +16,12 @@
  * Everything here is pure: tests parse the output, the CLI and the editor share it.
  */
 import { strToU8, zipSync } from 'fflate';
-import { planScene, sceneElements, primaryFormat, type MotionJson, type SceneElement, type ScenePlan } from './motion';
+import { parseAnim, parseKeys, sceneElements, primaryFormat, type MotionJson, type SceneElement, type ScenePlan } from './motion';
 import { easeAt } from './motionEase';
-import { TRANSITION_EASING } from './motionMagic';
+import { snapshotOf, TRANSITION_EASING, type MagicSnapshot } from './motionMagic';
 import { motionModelOf, type MotionModel, type ModelScene } from './motionModel';
-import { sampleScene } from './motionSample';
+import { NEUTRAL, sampleScene, type MotionValues, type SampleOptions } from './motionSample';
+import { parseTo } from './motionVocab';
 import { parseDc } from './parse';
 
 // ------------------------------------------------------------------ capture
@@ -46,6 +47,19 @@ export interface VectorLayer {
   /** What the element paints itself, as a picture: where it lies and a PNG data URL. */
   image?: { x: number; y: number; w: number; h: number; src: string };
   shape?: VectorShape;
+  /** One piece of a split element (`data-split`): the layer is that piece, moved by `MotionValues.parts[piece]`, under the element's own layer. */
+  piece?: number;
+  /** A picture of the element showing this text (null: the text as written), drawn only while its `data-to` text is that one. */
+  state?: string | null;
+}
+
+/** A `data-path` target's offset as the runtime measured it (`pathOffset`). */
+export interface VectorPathOffset {
+  index: number;
+  target: string;
+  anchor: 'center' | 'tip';
+  dx: number;
+  dy: number;
 }
 
 export interface VectorScene {
@@ -53,6 +67,12 @@ export interface VectorScene {
   /** The runtime's element list for the scene, the one its plans index. */
   elements: SceneElement[];
   layers: VectorLayer[];
+  /** What only layout knows, measured by the runtime so the writers plan and sample as the page played. */
+  paths?: VectorPathOffset[];
+  /** Line count of each element split by lines, by element index. */
+  lines?: Record<number, number>;
+  /** What a magic move read of each element it pairs, by element index. */
+  magic?: Record<number, MagicSnapshot>;
 }
 
 export interface VectorCapture {
@@ -63,20 +83,45 @@ export interface VectorCapture {
   scenes: VectorScene[];
 }
 
-/** The elements that become layers: the section and every element something animates. */
-export function vectorLayerIndexes(elements: SceneElement[], duration: number): number[] {
-  const plan = planScene(elements, duration);
-  return [...new Set([0, ...plan.plans.map((p) => p.index)])].filter((i) => i < elements.length).sort((a, b) => a - b);
+/** The elements that become layers: the section and every element something animates (magic moves included). */
+export function vectorLayerIndexes(plan: Pick<ScenePlan, 'plans'>, count: number): number[] {
+  return [...new Set([0, ...plan.plans.map((p) => p.index)])].filter((i) => i < count).sort((a, b) => a - b);
 }
 
-/** The model of what was captured: the same plans the runtime played. */
-export function vectorModel(motion: Pick<MotionJson, 'formats' | 'fps' | 'speed'>, capture: VectorCapture): MotionModel {
-  return motionModelOf(motion, capture.format, capture.scenes.map((s) => ({ id: s.id, elements: s.elements })));
+/**
+ * The model of what was captured: the same plans the runtime played, magic
+ * moves planned from the snapshots the runtime measured (`measure` lets the
+ * runtime record them while it builds the capture).
+ */
+export function vectorModel(
+  motion: Pick<MotionJson, 'formats' | 'fps' | 'speed'>,
+  capture: Pick<VectorCapture, 'format' | 'scenes'>,
+  measure?: (scene: string, side: 'out' | 'in', index: number) => MagicSnapshot,
+): MotionModel {
+  const scenes = capture.scenes;
+  const read =
+    measure ??
+    ((scene: string, _side: 'out' | 'in', index: number): MagicSnapshot => {
+      const s = scenes.find((x) => x.id === scene);
+      return s?.magic?.[index] ?? snapshotOf(s?.elements[index] ?? { tag: 'div', attrs: {} });
+    });
+  return motionModelOf(motion, capture.format, scenes.map((s) => ({ id: s.id, elements: s.elements })), read);
+}
+
+/** What the sampler needs from layout for a captured scene: its measured path offsets and line counts. */
+export function vectorSampleOptions(scene: Pick<VectorScene, 'paths' | 'lines'>): SampleOptions {
+  return {
+    path: (index, target, anchor) => scene.paths?.find((p) => p.index === index && p.target === target && p.anchor === anchor) ?? null,
+    lines: (index) => scene.lines?.[index] ?? null,
+  };
 }
 
 // ------------------------------------------------------------------ the check
 
-export type VectorIssueCode = 'embed' | 'video' | 'blend' | 'count' | 'blur' | 'magic' | 'gif' | 'audio' | 'background';
+export type VectorIssueCode = 'embed' | 'video' | 'blend' | 'count' | 'blur' | 'caret' | 'look' | 'gif' | 'audio' | 'background';
+
+/** Properties a picture cannot change: a plain box follows them as a vector shape, anything else keeps its look. */
+const LOOK_PROPS = new Set(['color', 'background', 'radius', 'width', 'height']);
 
 export interface VectorIssue {
   level: 'error' | 'warning';
@@ -105,8 +150,6 @@ export function vectorCheck(motion: MotionJson, sources: Record<string, string |
     const src = sources[id];
     if (src == null) continue;
     const shown = sceneElements(parseDc(src), fmt, formats).map((x) => x.element);
-    const section = shown[0];
-    if (/^magic\b/.test(section?.attrs['data-transition'] ?? '')) add({ level: 'warning', code: 'magic', scene: id });
     for (const el of shown) {
       const a = el.attrs;
       const tag = el.tag ?? '';
@@ -115,11 +158,18 @@ export function vectorCheck(motion: MotionJson, sources: Record<string, string |
       if (tag === 'video') add({ level: 'error', code: 'video', ...who });
       if (/mix-blend-mode\s*:\s*(?!normal)/i.test(a.style ?? '')) add({ level: 'warning', code: 'blend', ...who });
       if (tag === 'img' && /\.gif(\?|#|$)/i.test(a.src ?? '')) add({ level: 'warning', code: 'gif', ...who });
-      for (const spec of [a['data-in'], a['data-out']]) {
-        const preset = spec?.trim().split(/\s+/)[0];
-        if (preset === 'count') add({ level: 'warning', code: 'count', ...who });
-        if (preset === 'blur') add({ level: 'warning', code: 'blur', ...who });
+      for (const [spec, dir] of [[a['data-in'], 'in'], [a['data-out'], 'out']] as const) {
+        const parsed = parseAnim(spec, dir);
+        if (!parsed || 'error' in parsed) continue;
+        if (parsed.preset === 'count') add({ level: 'warning', code: 'count', ...who });
+        if (parsed.preset === 'blur') add({ level: 'warning', code: 'blur', ...who });
+        if (parsed.caret) add({ level: 'warning', code: 'caret', ...who });
       }
+      // a colour, corner or size that changes: a vector rectangle follows it, a picture cannot
+      const keys = parseKeys(a['data-keys']);
+      const steps = parseTo(a['data-to']);
+      const looks = [...('error' in keys ? [] : keys.map((k) => k.prop)), ...('error' in steps ? [] : steps.flatMap((st) => Object.keys(st.set)))];
+      if (looks.some((p) => LOOK_PROPS.has(p))) add({ level: 'warning', code: 'look', ...who });
     }
   }
   if (motion.audio.length) add({ level: 'warning', code: 'audio' });
@@ -198,6 +248,8 @@ interface LayerFrame {
   x: number;
   y: number;
   scale: number;
+  /** vertical scale (a magic move between boxes of another shape); equal to `scale` otherwise */
+  scaleY: number;
   rotate: number;
   /** own opacity (the SVG nests groups, so a parent's fades its children) */
   opacity: number;
@@ -206,6 +258,11 @@ interface LayerFrame {
   blur: number;
   blurAll: number;
   clip: number;
+  /** a plain box's look when something changes it (key tracks, state changes, magic move); absent = as captured */
+  fill?: string;
+  radius?: number;
+  width?: number;
+  height?: number;
 }
 
 interface BakedScene {
@@ -225,6 +282,9 @@ function opacityAnimated(plan: Pick<ScenePlan, 'plans'>): Set<number> {
   return new Set(plan.plans.filter((p) => p.keyframes.some((k) => 'opacity' in k)).map((p) => p.index));
 }
 
+/** The layer an element's children hang from: its own (not a piece, not a picture of another text). */
+const ownLayer = (l: VectorLayer) => l.piece == null && !l.state;
+
 function bake(model: MotionModel, capture: VectorCapture): BakedScene[] {
   const fps = model.fps;
   const frameOf = (authored: number) => Math.round((authored / model.speed / 1000) * fps);
@@ -233,33 +293,54 @@ function bake(model: MotionModel, capture: VectorCapture): BakedScene[] {
     const startFrame = frameOf(scene.start);
     const last = si === model.scenes.length - 1;
     const endFrame = Math.max(startFrame + 1, frameOf(scene.start + scene.duration) + (last ? 1 : 0));
-    const byIndex = new Map(cap.layers.map((l, i) => [l.index, i]));
+    const byIndex = new Map<number, number>();
+    cap.layers.forEach((l, i) => ownLayer(l) && !byIndex.has(l.index) && byIndex.set(l.index, i));
     const animatedOpacity = opacityAnimated(scene.plan);
+    const opts = vectorSampleOptions(cap);
     const frames: LayerFrame[][] = [];
     for (let f = 0; f < endFrame - startFrame; f++) {
       const local = Math.min(scene.duration, ((f * 1000) / fps) * model.speed);
-      const values = sampleScene(scene.plan, scene.elements.length, local);
+      const values = sampleScene(scene.plan, scene.elements.length, local, undefined, opts);
       const row: LayerFrame[] = [];
       cap.layers.forEach((layer) => {
-        const v = values[layer.index] ?? { opacity: 1, x: 0, y: 0, scale: 1, rotate: 0, blur: 0, clip: 0 };
-        const opacity = animatedOpacity.has(layer.index) ? v.opacity : layer.opacity;
-        const up = layer.parent >= 0 ? row[byIndex.get(layer.parent) ?? -1] : undefined;
-        row.push({
+        const own: MotionValues = values[layer.index] ?? { ...NEUTRAL };
+        // a piece moves by its own values, under the element's layer (which carries the element's own moves)
+        const v = layer.piece != null ? { ...NEUTRAL, ...(own.parts?.[layer.piece] ?? {}) } : own;
+        let opacity = layer.piece != null ? v.opacity : animatedOpacity.has(layer.index) ? v.opacity : layer.opacity;
+        // a picture of one text shows while the element says that text (a state change swaps it half way)
+        if (layer.state !== undefined) opacity *= (own.text ?? null) === layer.state ? 1 : 0;
+        const parentAt = layer.piece != null ? byIndex.get(layer.index) : layer.parent >= 0 ? byIndex.get(layer.parent) : undefined;
+        const up = parentAt != null ? row[parentAt] : undefined;
+        const frame: LayerFrame = {
           x: v.x,
           y: v.y,
           scale: v.scale,
+          scaleY: layer.piece == null && own.scaleY != null ? own.scaleY : v.scale,
           rotate: v.rotate,
           opacity,
           opacityAll: opacity * (up?.opacityAll ?? 1),
           blur: v.blur,
           blurAll: v.blur + (up?.blurAll ?? 0),
           clip: v.clip,
-        });
+        };
+        if (layer.shape && layer.piece == null) {
+          if (own.background !== undefined) frame.fill = own.background;
+          if (own.radius !== undefined) frame.radius = own.radius;
+          if (own.width !== undefined) frame.width = own.width;
+          if (own.height !== undefined) frame.height = own.height;
+        }
+        row.push(frame);
       });
       frames.push(row);
     }
     return { scene, capture: cap, startFrame, endFrame, transitionFrames: last ? 0 : frameOf(scene.start + scene.duration) - frameOf(scene.start + scene.duration - scene.transition.duration), frames };
   });
+}
+
+/** A transition's progress at each of `n + 1` frames, eased as the runtime eases it. */
+function transitionCurve(b: BakedScene, n: number): number[] {
+  const easing = b.scene.transition.easing ?? TRANSITION_EASING;
+  return Array.from({ length: n + 1 }, (_, k) => easeAt(easing, n ? k / n : 1));
 }
 
 const totalFrames = (model: MotionModel) => Math.max(1, Math.round((model.duration / model.speed / 1000) * model.fps));
@@ -299,32 +380,58 @@ function rectPath(x0: number, y0: number, x1: number, y1: number) {
   return { i: [[0, 0], [0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0], [0, 0]], v: [[round(x0), round(y0)], [round(x1), round(y0)], [round(x1), round(y1)], [round(x0), round(y1)]], c: true };
 }
 
-function lottieShapes(l: VectorLayer) {
-  const [, , w, h] = l.box;
+/** A colour as Lottie's 0…1 channels plus alpha in percent. */
+const lottieColour = (c: string | undefined): { rgb: number[]; a: number } | null => {
+  const v = c ? cssColor(c) : null;
+  return v ? { rgb: [round(v[0]), round(v[1]), round(v[2]), 1], a: round(v[3] * 100) } : null;
+};
+
+/**
+ * A plain box as Lottie shape groups: a border and a fill rectangle in the layer's own space
+ * (its box's top-left at 0, 0). What a key track, a state change or a magic move does to its
+ * fill, corner or size becomes keys on the rectangle (the box grows from its top-left, as layout does).
+ */
+function lottieShapes(l: VectorLayer, column: LayerFrame[], eps: number) {
+  const [, , w0, h0] = l.box;
+  const shape = l.shape!;
   const groups: unknown[] = [];
   const tr = { ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 }, sk: { a: 0, k: 0 }, sa: { a: 0, k: 0 } };
-  const r = Math.min(l.shape!.radius, w / 2, h / 2);
-  const stroke = l.shape!.stroke && cssColor(l.shape!.stroke.color);
-  if (stroke && stroke[3] > 0 && l.shape!.stroke!.width > 0) {
-    const bw = l.shape!.stroke!.width;
+  const ws = column.map((v) => v.width ?? w0);
+  const hs = column.map((v) => v.height ?? h0);
+  const rs = column.map((v, f) => Math.min(v.radius ?? shape.radius, ws[f] / 2, hs[f] / 2));
+  const stroke = shape.stroke && cssColor(shape.stroke.color);
+  if (stroke && stroke[3] > 0 && shape.stroke!.width > 0) {
+    const bw = shape.stroke!.width;
     groups.push({
       ty: 'gr',
       nm: 'border',
       it: [
-        { ty: 'rc', d: 1, s: { a: 0, k: [round(w - bw), round(h - bw)] }, p: { a: 0, k: [round(w / 2), round(h / 2)] }, r: { a: 0, k: round(Math.max(0, r - bw / 2)) } },
+        {
+          ty: 'rc',
+          d: 1,
+          s: lottieProp(column.map((_, f) => [ws[f] - bw, hs[f] - bw]), eps, false),
+          p: lottieProp(column.map((_, f) => [ws[f] / 2, hs[f] / 2]), eps, false),
+          r: lottieProp(column.map((_, f) => [Math.max(0, rs[f] - bw / 2)]), eps, true),
+        },
         { ty: 'st', c: { a: 0, k: [round(stroke[0]), round(stroke[1]), round(stroke[2]), 1] }, o: { a: 0, k: round(stroke[3] * 100) }, w: { a: 0, k: round(bw) }, lc: 2, lj: 1, ml: 4 },
         tr,
       ],
     });
   }
-  const fill = l.shape!.fill && cssColor(l.shape!.fill);
-  if (fill && fill[3] > 0) {
+  const fills = column.map((v) => lottieColour(v.fill ?? shape.fill) ?? { rgb: [0, 0, 0, 1], a: 0 });
+  if (fills.some((c) => c.a > 0)) {
     groups.push({
       ty: 'gr',
       nm: 'fill',
       it: [
-        { ty: 'rc', d: 1, s: { a: 0, k: [round(w), round(h)] }, p: { a: 0, k: [round(w / 2), round(h / 2)] }, r: { a: 0, k: round(r) } },
-        { ty: 'fl', c: { a: 0, k: [round(fill[0]), round(fill[1]), round(fill[2]), 1] }, o: { a: 0, k: round(fill[3] * 100) }, r: 1 },
+        {
+          ty: 'rc',
+          d: 1,
+          s: lottieProp(column.map((_, f) => [ws[f], hs[f]]), eps, false),
+          p: lottieProp(column.map((_, f) => [ws[f] / 2, hs[f] / 2]), eps, false),
+          r: lottieProp(rs.map((r) => [r]), eps, true),
+        },
+        { ty: 'fl', c: lottieProp(fills.map((c) => c.rgb), 0.002, false), o: lottieProp(fills.map((c) => [c.a]), eps * 10, true), r: 1 },
         tr,
       ],
     });
@@ -342,25 +449,26 @@ export function motionLottie(model: MotionModel, capture: VectorCapture, o: Vect
   const rootLayers: Record<string, unknown>[] = [];
   baked.forEach((b, si) => {
     const sceneFrames = b.endFrame - b.startFrame;
-    const inds = new Map(b.capture.layers.map((l, i) => [l.index, i + 1]));
-    const byIndex = new Map(b.capture.layers.map((l) => [l.index, l]));
+    const inds = new Map(b.capture.layers.map((l, i) => [l, i + 1]));
+    const own = new Map<number, VectorLayer>();
+    for (const l of b.capture.layers) if (ownLayer(l) && !own.has(l.index)) own.set(l.index, l);
     const layers = b.capture.layers.map((l, li) => {
       const column = b.frames.map((row) => row[li]);
-      const parent = l.parent >= 0 ? byIndex.get(l.parent) : undefined;
+      const parent = l.piece != null ? own.get(l.index) : l.parent >= 0 ? own.get(l.parent) : undefined;
       const [px, py] = parent ? originOf(parent) : [0, 0];
       const [cx, cy] = centreOf(l);
       const [ox, oy] = originOf(l);
       const layer: Record<string, unknown> = {
         ddd: 0,
         ind: li + 1,
-        nm: b.scene.elements[l.index]?.id ?? `${b.scene.elements[l.index]?.tag ?? 'el'} ${l.index}`,
+        nm: `${b.scene.elements[l.index]?.id ?? `${b.scene.elements[l.index]?.tag ?? 'el'} ${l.index}`}${l.piece != null ? ` piece ${l.piece + 1}` : ''}${l.state ? ` “${l.state}”` : ''}`,
         sr: 1,
         ks: {
           o: lottieProp(column.map((v) => [v.opacityAll * 100]), eps * 10, true),
           r: lottieProp(column.map((v) => [v.rotate]), eps, true),
           p: lottieProp(column.map((v) => [cx - px + v.x, cy - py + v.y, 0]), eps, false),
           a: { a: 0, k: [round(cx - ox), round(cy - oy), 0] },
-          s: lottieProp(column.map((v) => [v.scale * 100, v.scale * 100, 100]), eps * 10, false),
+          s: lottieProp(column.map((v) => [v.scale * 100, v.scaleY * 100, 100]), eps * 10, false),
         },
         ao: 0,
         ip: 0,
@@ -368,12 +476,12 @@ export function motionLottie(model: MotionModel, capture: VectorCapture, o: Vect
         st: 0,
         bm: 0,
       };
-      if (parent) layer.parent = inds.get(parent.index);
+      if (parent) layer.parent = inds.get(parent);
       if (l.image) {
-        const id = `img_${si}_${l.index}`;
+        const id = `img_${si}_${li}`;
         assets.push({ id, w: round(l.image.w, 2), h: round(l.image.h, 2), u: '', p: l.image.src, e: 1 });
         Object.assign(layer, { ty: 2, refId: id });
-      } else if (l.shape) Object.assign(layer, { ty: 4, shapes: lottieShapes(l) });
+      } else if (l.shape) Object.assign(layer, { ty: 4, shapes: lottieShapes(l, column, eps) });
       else layer.ty = 3;
       if (column.some((v) => v.clip > 0)) {
         // the wipe / type reveal: a rectangle mask over the box, its right edge moving in
@@ -416,14 +524,20 @@ export function motionLottie(model: MotionModel, capture: VectorCapture, o: Vect
     // the scene on the piece's timeline, and how the next one comes in over it
     const prev = baked[si - 1];
     const ks: Record<string, unknown> = { o: { a: 0, k: 100 }, r: { a: 0, k: 0 }, a: { a: 0, k: [W / 2, H / 2, 0] }, s: { a: 0, k: [100, 100, 100] }, p: { a: 0, k: [W / 2, H / 2, 0] } };
-    const EASE = { o: { x: [0.4], y: [0] }, i: { x: [0.2], y: [1] } };
-    const ramp = (a: number[], z: number[], from: number, len: number): LottieValue => ({ a: 1, k: [{ t: from, s: a, ...EASE }, { t: from + len, s: z }] });
+    // the transition's own easing (a spring as much as a bezier), baked like every other move
+    const ramp = (owner: BakedScene, a: number[], z: number[], from: number, len: number): LottieValue => {
+      const curve = transitionCurve(owner, len);
+      const vals = curve.map((p) => a.map((x, d) => x + (z[d] - x) * p));
+      const kept = keepFrames(vals, eps);
+      return { a: 1, k: kept.map((f, j) => ({ t: from + f, s: vals[f].map((x) => round(x)), ...(j < kept.length - 1 ? LINEAR : {}) })) };
+    };
     if (prev && prev.transitionFrames > 0) {
       const kind = prev.scene.transition.kind;
-      if (kind === 'push') ks.p = ramp([W * 1.5, H / 2, 0], [W / 2, H / 2, 0], b.startFrame, prev.transitionFrames);
-      else ks.o = ramp([0], [100], b.startFrame, prev.transitionFrames);
+      if (kind === 'push') ks.p = ramp(prev, [W * 1.5, H / 2, 0], [W / 2, H / 2, 0], b.startFrame, prev.transitionFrames);
+      // fade, and the crossfade a magic move plays under the elements it carries
+      else ks.o = ramp(prev, [0], [100], b.startFrame, prev.transitionFrames);
     }
-    if (b.transitionFrames > 0 && b.scene.transition.kind === 'push') ks.p = ramp([W / 2, H / 2, 0], [-W / 2, H / 2, 0], b.endFrame - b.transitionFrames, b.transitionFrames);
+    if (b.transitionFrames > 0 && b.scene.transition.kind === 'push') ks.p = ramp(b, [W / 2, H / 2, 0], [-W / 2, H / 2, 0], b.endFrame - b.transitionFrames, b.transitionFrames);
     rootLayers.push({ ddd: 0, ind: si + 1, ty: 0, nm: b.scene.id, refId: `scene_${si}`, sr: 1, ks, ao: 0, w: W, h: H, ip: b.startFrame, op: b.endFrame, st: b.startFrame, bm: 0 });
   });
   rootLayers.reverse();
@@ -493,9 +607,11 @@ export function motionSvg(model: MotionModel, capture: VectorCapture, o: VectorO
     const sceneName = `s${si}`;
     const op: [string, string][] = [];
     const tx: [string, string][] = [];
-    const eased = (from: number, len: number, a: number, z: number, decl: (v: number) => string, into: [string, string][]) => {
+    // a transition eased as the runtime eases it (its own easing, else the default curve), one stop per frame
+    const eased = (owner: BakedScene, from: number, len: number, a: number, z: number, decl: (v: number) => string, into: [string, string][]) => {
       const steps = Math.max(1, Math.round(len / frameMs));
-      for (let k = 0; k <= steps; k++) into.push([pct(from + (len * k) / steps, total), decl(a + (z - a) * easeAt(TRANSITION_EASING, k / steps))]);
+      const curve = transitionCurve(owner, steps);
+      for (let k = 0; k <= steps; k++) into.push([pct(from + (len * k) / steps, total), decl(a + (z - a) * curve[k])]);
     };
     // a jump is two stops a hair apart: far enough to stay two stops at the percentages' precision
     const gap = total * 1e-5;
@@ -503,16 +619,20 @@ export function motionSvg(model: MotionModel, capture: VectorCapture, o: VectorO
     const translate = (v: number) => `translate:${round(v)}px 0px`;
     if (start > 0) op.push(['0%', opacity(0)], [pct(start - gap, total), opacity(0)]);
     const trIn = prev && prev.transitionFrames > 0 ? prev.transitionFrames * frameMs : 0;
-    if (trIn && prev!.scene.transition.kind !== 'push') eased(start, trIn, 0, 1, opacity, op);
+    if (trIn && prev!.scene.transition.kind !== 'push') eased(prev!, start, trIn, 0, 1, opacity, op);
     else op.push([pct(start, total), opacity(1)]);
-    if (trIn && prev!.scene.transition.kind === 'push') eased(start, trIn, W, 0, translate, tx);
-    if (b.transitionFrames > 0 && b.scene.transition.kind === 'push') eased(end - b.transitionFrames * frameMs, b.transitionFrames * frameMs, 0, -W, translate, tx);
+    if (trIn && prev!.scene.transition.kind === 'push') eased(prev!, start, trIn, W, 0, translate, tx);
+    if (b.transitionFrames > 0 && b.scene.transition.kind === 'push') eased(b, end - b.transitionFrames * frameMs, b.transitionFrames * frameMs, 0, -W, translate, tx);
     if (end < total && !near(end, total)) op.push([pct(end - gap, total), opacity(1)], [pct(end, total), opacity(0)], ['100%', opacity(0)]);
     css.push(keyframesCss(sceneName, [{ stops: op }, { stops: tx }]), `.${sceneName}{animation-name:${sceneName}}`);
-    const byIndex = new Map(b.capture.layers.map((l, i) => [l.index, i]));
+    // an element's own layer carries its children and its pieces; a picture of another text stands beside it
+    const byIndex = new Map<number, number>();
+    b.capture.layers.forEach((l, i) => ownLayer(l) && !byIndex.has(l.index) && byIndex.set(l.index, i));
+    const hangsFrom = (l: VectorLayer) => (l.piece != null ? l.index : l.parent);
     const children = new Map<number, number[]>();
     b.capture.layers.forEach((l, i) => {
-      if (l.parent >= 0 && byIndex.has(l.parent)) children.set(l.parent, [...(children.get(l.parent) ?? []), i]);
+      const p = hangsFrom(l);
+      if (p >= 0 && byIndex.has(p) && byIndex.get(p) !== i) children.set(p, [...(children.get(p) ?? []), i]);
     });
     const at = (f: number) => pct(start + f * frameMs, total);
     const drawLayer = (li: number): string => {
@@ -529,7 +649,7 @@ export function motionSvg(model: MotionModel, capture: VectorCapture, o: VectorO
       const statics = [
         track(column.map((v) => [v.x, v.y]), eps, (v) => `translate:${round(v[0])}px ${round(v[1])}px`, (v) => !v[0] && !v[1]),
         track(column.map((v) => [v.rotate]), eps, (v) => `rotate:${round(v[0])}deg`, (v) => !v[0]),
-        track(column.map((v) => [v.scale]), eps / 10, (v) => `scale:${round(v[0], 4)}`, (v) => v[0] === 1),
+        track(column.map((v) => [v.scale, v.scaleY]), eps / 10, (v) => (v[0] === v[1] ? `scale:${round(v[0], 4)}` : `scale:${round(v[0], 4)} ${round(v[1], 4)}`), (v) => v[0] === 1 && v[1] === 1),
         track(column.map((v) => [v.opacity]), eps / 10, (v) => `opacity:${round(v[0])}`, (v) => v[0] === 1),
         track(column.map((v) => [v.blur]), eps, (v) => `filter:blur(${round(v[0])}px)`, (v) => !v[0]),
       ].filter(Boolean);
@@ -553,19 +673,32 @@ export function motionSvg(model: MotionModel, capture: VectorCapture, o: VectorO
         const fill = l.shape.fill ? cssColor(l.shape.fill) : null;
         const stroke = l.shape.stroke ? cssColor(l.shape.stroke.color) : null;
         const parts: string[] = [];
-        if (fill && fill[3] > 0) parts.push(`<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}"${r ? ` rx="${round(r)}"` : ''} fill="${hexOf(fill)}"${fill[3] < 1 ? ` fill-opacity="${round(fill[3])}"` : ''}/>`);
+        // what changes the box's look (fill, corner, size) moves the fill rectangle's own CSS (SVG 2 geometry properties)
+        const looks = column.some((v) => v.fill !== undefined || v.radius !== undefined || v.width !== undefined || v.height !== undefined);
+        let lookClass = '';
+        if (looks) {
+          const lname = `f${name}`;
+          const ws = column.map((v) => v.width ?? w);
+          const hs = column.map((v) => v.height ?? h);
+          const fills = column.map((v): [number, number, number, number] => cssColor(v.fill ?? l.shape!.fill ?? 'transparent') ?? [0, 0, 0, 0]);
+          const rs = column.map((v, f) => Math.min(v.radius ?? l.shape!.radius, ws[f] / 2, hs[f] / 2));
+          const kept = keepFrames(column.map((_, f) => [ws[f], hs[f], rs[f], ...fills[f].map((c) => c * 100)]), eps);
+          css.push(keyframesCss(lname, [{ stops: kept.map((f) => [at(f), `width:${round(ws[f])}px;height:${round(hs[f])}px;rx:${round(rs[f])}px;ry:${round(rs[f])}px;fill:${hexOf(fills[f])};fill-opacity:${round(fills[f][3])}`] as [string, string]) }]), `.${lname}{animation-name:${lname}}`);
+          lookClass = ` class="a ${lname}"`;
+        }
+        if ((fill && fill[3] > 0) || looks) parts.push(`<rect${lookClass} x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}"${r ? ` rx="${round(r)}"` : ''} fill="${fill ? hexOf(fill) : '#000000'}"${fill && fill[3] < 1 ? ` fill-opacity="${round(fill[3])}"` : !fill ? ' fill-opacity="0"' : ''}/>`);
         if (stroke && stroke[3] > 0 && l.shape.stroke!.width > 0) {
           const bw = l.shape.stroke!.width;
           parts.push(`<rect x="${round(x + bw / 2)}" y="${round(y + bw / 2)}" width="${round(w - bw)}" height="${round(h - bw)}"${r ? ` rx="${round(Math.max(0, r - bw / 2))}"` : ''} fill="none" stroke="${hexOf(stroke)}"${stroke[3] < 1 ? ` stroke-opacity="${round(stroke[3])}"` : ''} stroke-width="${round(bw)}"/>`);
         }
         content = parts.length ? (clipClass ? `<g${clipClass}>${parts.join('')}</g>` : parts.join('')) : '';
       }
-      const inner = (children.get(l.index) ?? []).map(drawLayer).join('');
+      const inner = (byIndex.get(l.index) === li ? (children.get(l.index) ?? []) : []).map(drawLayer).join('');
       const style = [`transform-origin:${round(cx)}px ${round(cy)}px`, ...statics].join(';');
       const id = b.scene.elements[l.index]?.id;
       return `<g${id ? ` id="${esc(`${b.scene.id}-${id}`)}"` : ''}${animated ? ` class="a ${name}"` : ''} style="${style}">${content}${inner}</g>`;
     };
-    const roots = b.capture.layers.map((l, i) => (l.parent < 0 || !byIndex.has(l.parent) ? i : -1)).filter((i) => i >= 0);
+    const roots = b.capture.layers.map((l, i) => (hangsFrom(l) < 0 || !byIndex.has(hangsFrom(l)) ? i : -1)).filter((i) => i >= 0);
     body.push(`<g class="a ${sceneName}" data-scene="${esc(b.scene.id)}">${roots.map(drawLayer).join('')}</g>`);
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-duration="${round(total, 1)}" data-fps="${fps}"><title>${esc(o.title ?? 'motion')}</title><style>${css.join('\n')}</style>${body.join('')}</svg>`;

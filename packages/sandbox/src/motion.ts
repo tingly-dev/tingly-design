@@ -7,8 +7,9 @@
  * window.dcMotion.mount({ motion, scenes, format, root }) → Promise<MotionStage>
  */
 import { resolveSrc, urlsAgainst } from './urls';
-import { TRANSITION_EASING, alignOf, fillOf, planMagic, type MagicSnapshot, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDc, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
-import { animateScene, magicElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
+import { TRANSITION_EASING, fillOf, planMagic, type MagicSnapshot, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDc, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
+import { animateScene, magicElementsOf, sceneElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
+import { snapshot } from './magicSnapshot';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
 import type { AudioClip } from '@dc/export';
 
@@ -150,8 +151,10 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     host.appendChild(section);
 
     const els = [section, ...Array.from(section.querySelectorAll('*'))];
+    // read before the runtime splits text into pieces: the list the planner reads from the source
+    const elements = sceneElementsOf(els);
     const anim = animateScene(els, win.start, win.duration);
-    parts.push({ id, host, els, duration: win.duration });
+    parts.push({ id, host, els, elements, duration: win.duration });
     for (const is of anim.issues) issues.push({ scene: id, level: is.level, message: `<${els[is.index].tagName.toLowerCase()}> ${is.message}` });
     anims.push(anim);
     for (const [x, html] of embedHtml) {
@@ -353,33 +356,6 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
   return stage;
 }
 
-/** What a magic move reads of an element: its layout box in scene px (centre as drawn), and its look as computed. */
-function snapshot(el: Element, sectionRect: DOMRect, k: number): MagicSnapshot {
-  const r = el.getBoundingClientRect();
-  const cx = (r.left + r.width / 2 - sectionRect.left) / k;
-  const cy = (r.top + r.height / 2 - sectionRect.top) / k;
-  const html = el instanceof HTMLElement;
-  const w = html ? el.offsetWidth : r.width / k;
-  const h = html ? el.offsetHeight : r.height / k;
-  const cs = getComputedStyle(el);
-  let rotate = parseFloat(cs.rotate) || 0;
-  const m = /^matrix\(([^)]*)\)$/.exec(cs.transform);
-  if (m) {
-    const [a, b] = m[1].split(',').map(Number);
-    rotate += (Math.atan2(b, a) * 180) / Math.PI;
-  }
-  const text = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim());
-  return {
-    box: { x: cx - w / 2, y: cy - h / 2, w, h },
-    opacity: Number(cs.opacity),
-    rotate,
-    color: cs.color,
-    background: cs.backgroundColor,
-    radius: parseFloat(cs.borderTopLeftRadius) || 0,
-    fontSize: parseFloat(cs.fontSize) || undefined,
-    ...(text ? { text, align: alignOf(cs.textAlign) } : {}),
-  };
-}
 
 /**
  * Load every face the scenes use before the first frame. `document.fonts.ready`

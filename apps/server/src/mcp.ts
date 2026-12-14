@@ -111,14 +111,14 @@ const TOOLS = [
   {
     name: 'motion_outline',
     description:
-      'A motion piece resolved without a browser: format, size, fps, speed and length, then each scene (start, duration, transition) with its elements: index, tag, id, text, when it is on screen (ms from the scene start) and its timing as the attributes write it (in, out, keys), plus the problems and motion-taste warnings the editor would show. The index (0 is the section, whose keys are the camera) and the id are how `motion_edit` and `motion_sample` name an element.',
+      'A motion piece resolved without a browser: format, size, fps, speed and length, then each scene (start, duration, transition) with its elements: index, tag, id, text, when it is on screen (ms from the scene start) and its timing as the attributes write it (in, out, keys, stagger, split, states (data-to), path, and the parent index of a staggered child), for a scene leaving by magic move the pairs of element indexes it carries into the next scene, plus the problems and motion-taste warnings the editor would show. The index (0 is the section, whose keys are the camera) and the id are how `motion_edit` and `motion_sample` name an element.',
     inputSchema: { type: 'object', properties: { project, format: { type: 'string', description: 'A format of the piece (default: the primary one).' } }, required: ['project'] },
     annotations: { readOnlyHint: true },
   },
   {
     name: 'motion_sample',
     description:
-      'What is on screen at given moments of a motion piece, from the same plans the player runs, without a browser: for each time, the scene(s) showing (two during a transition, with its progress) and each element\'s values that differ from rest (opacity, x, y in px, scale, rotate in deg, blur in px, clip 0–100, count progress) and whether it is visible. Use it to answer "is the title fully in by 1.2 s?" before and after an edit. Times are authored time (before speed).',
+      'What is on screen at given moments of a motion piece, from the same plans the player runs, without a browser: for each time, the scene(s) showing (two during a transition, with its progress) and each element\'s values that differ from rest (opacity, x, y in px, scale, rotate in deg, blur in px, clip 0–100, count progress, and when set: colours, radius, width, height, a state\'s text, how many split pieces are shown, the caret) and whether it is visible. Path moves need the layout, so they are left out here (check them in the editor or with look). Use it to answer "is the title fully in by 1.2 s?" before and after an edit. Times are authored time (before speed).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -135,11 +135,15 @@ const TOOLS = [
     name: 'motion_edit',
     description: `Typed timing edits on a motion piece, applied in order, all or nothing, written as the same attributes a person drags (so they stay editable) and shown live in an open editor. Refused while the editor's own Claude Code is working on the project. Returns each attribute changed (before → after) and the problems and taste warnings of each changed scene. Every op has "op" and "scene" (the scene id); an element is "target": its id or its index from \`motion_outline\` (0 or "section" is the section). Numbers are milliseconds; strings take the attributes' units ("600ms", "1.2s"). Easings: linear, ease, ease-in, ease-out, ease-in-out, smooth, snap, gentle, snappy, bouncy, spring(bounce), spring(stiffness,damping[,mass]), cubic-bezier(a,b,c,d), steps(n). Ops:
 - setEntrance / setExit {target, preset?, duration?, start? (null = automatic), easing?, remove?, format?}: only the fields given change; preset is one of ${MOTION_PRESETS.join(', ')} and is needed when there is none yet.
-- setKeys {target, prop (${KEY_PROPS.join(', ')}), keys: [{t, v, easing?}] | null} or {target, value: "x: 0@0 120@2s; scale: 1@0 1.1@4s" | null}, format?.
-- retime {targets? (default: the whole scene, its duration too when scaling), shift?, scale?, anchor?}: new time = anchor + (time − anchor) × scale + shift; durations × scale.
-- stagger {targets (in order), each, start?, from? (start, end, center, edges), preset? (for targets with no entrance)}.
-- setEasing {target or targets, easing, on? (in, out, keys, all)}.
-- setTransition {kind (${TRANSITION_KINDS.join(', ')}), duration?, format?}: how this scene hands over to the next.
+- setKeys {target, prop (${KEY_PROPS.join(', ')}), keys: [{t, v (a colour string on color / background), easing?}] | null} or {target, value: "x: 0@0 120@2s; scale: 1@0 1.1@4s" | null}, format?.
+- retime {targets? (default: the whole scene, its duration too when scaling), shift?, scale?, anchor?}: new time = anchor + (time − anchor) × scale + shift; durations × scale; entrances, exits, keys, state changes, path moves and split gaps alike, and a staggered child moves with its group (the parent's data-stagger).
+- stagger {targets (in order), each, start?, from? (start, end, center, edges), preset? (for targets with no entrance), explicit?}: when the targets are all the entering children of one parent, listed in source order, the parent gets data-stagger and the children lose their own @start (so they move as a group); otherwise, or with explicit: true, each gets an @start.
+- setStagger {target (a parent), each?, from?, start? (null = with the parent's entrance), easing? (null = evenly), remove?, format?}: data-stagger, how the children's automatic entrances are spaced.
+- setSplit {target (holds only text), by? (chars, words, lines), each? (null = 30/80/150 ms), from?, remove?, format?}: data-split, the entrance and exit play on each piece.
+- setStates {target, steps: [{at, duration? (0 = a cut), easing?, text?, set?: {opacity, x, y, scale, rotate, blur, color, background, radius, width, height}}] | null} or {target, value: "@2s 300ms; text:Done | @3s; background:#16a34a" | null}, format?: data-to, changes of state at a time.
+- setPath {target, anchor? (center, tip), stops: [{target (an id in the scene), duration?, start? (null = when the move before ends), easing?}] | null} or {target, value: "tip #btn @1.4s, #cta" | null}, format?: data-path, moves onto other elements.
+- setEasing {target or targets, easing, on? (in, out, keys, to, path, all)}.
+- setTransition {kind (${TRANSITION_KINDS.join(', ')}), duration?, easing? (null drops it), format?}: how this scene hands over to the next; a kind change keeps the duration and easing written; magic carries elements with the same data-match (or id) in both scenes.
 - setSceneDuration {duration, format?}.
 With "format", the format's own override (data-in-<format> …) is written instead of the shared value.`,
     inputSchema: {

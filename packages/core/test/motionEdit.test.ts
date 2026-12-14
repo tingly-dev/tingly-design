@@ -139,7 +139,7 @@ describe('editMotion: stagger', () => {
   });
 
   it('staggers from the centre, gives a preset to a target with no entrance, and refuses one without', () => {
-    const r = run([{ op: 'stagger', scene: 'cards', targets: ['a', 'b', 'c', 'd'], each: '100ms', start: '1s', from: 'center', preset: 'rise' }]);
+    const r = run([{ op: 'stagger', scene: 'cards', targets: ['a', 'b', 'c', 'd'], each: '100ms', start: '1s', from: 'center', preset: 'rise', explicit: true }]);
     const src = r.files['scenes/cards.html'];
     expect(line(src, 'a')).toBe('<div id="a" data-in="pop @1.15s">A</div>');
     expect(line(src, 'b')).toBe('<div id="b" data-in="pop @1.05s">B</div>');
@@ -248,5 +248,170 @@ describe('outlineMotion and sampleMotion', () => {
     // two scenes during the transition... intro has none (a cut), so the second scene alone after 4 s
     const [late] = sampleMotion(FILES, [4100]);
     expect(late.scenes.map((s) => s.id)).toEqual(['cards']);
+  });
+});
+
+// ------------------------------------------------------------------ the vocabulary of layer 02a and magic move
+
+const GROUP = `<section id="group" data-duration="4s" data-transition="magic 600ms">
+<ul id="list" data-stagger="80ms @1s">
+<li id="i1" data-in="rise">One</li>
+<li id="i2" data-in="rise">Two</li>
+<li id="i3" data-in="rise">Three</li>
+</ul>
+<h2 id="head" data-in="type caret 1s @0.2s" data-split="words">Ship it today</h2>
+<button id="btn" data-to="@2s 300ms; text:Done; background:#16a34a" style="background:#2563eb;color:#fff">Send</button>
+<div id="cursor" data-path="tip #btn @1.4s">▲</div>
+<div id="badge" data-match="badge" style="position:absolute;left:100px;top:100px;width:80px;height:80px">B</div>
+</section>
+`;
+const NEXT = `<section id="next" data-duration="3s">
+<div id="badge2" data-match="badge" style="position:absolute;left:600px;top:300px;width:160px;height:160px">B</div>
+</section>
+`;
+const VOCAB = {
+  'motion.json': JSON.stringify({ v: 1, title: 'V', formats: { wide: { size: [1920, 1080] } }, fps: 30, order: ['group', 'next'], audio: [], faces: {} }),
+  'scenes/group.html': GROUP,
+  'scenes/next.html': NEXT,
+};
+const vrun = (ops: MotionEditOp[]) => run(ops, VOCAB);
+const verr = (ops: unknown) => {
+  const r = editMotion(VOCAB, ops);
+  if (r.ok) throw new Error('expected an error');
+  return r.error;
+};
+
+describe('editMotion: stagger on the parent', () => {
+  it('writes data-stagger on the common parent when the targets are all its entering children in source order', () => {
+    const r = run([{ op: 'stagger', scene: 'cards', targets: ['a', 'b', 'c'], each: 120, start: 500 }]);
+    const src = r.files['scenes/cards.html'];
+    expect(src.split('\n')[0]).toBe('<section id="cards" data-duration="5s" data-transition="fade 400ms" data-stagger="120ms @500ms">');
+    expect(line(src, 'a')).toBe('<div id="a" data-in="pop">A</div>');
+    // the planner now places them 120 ms apart from 500 ms
+    const o = outlineMotion({ ...FILES, ...r.files });
+    expect(o.scenes[1].elements.filter((e) => ['a', 'b', 'c'].includes(e.id!)).map((e) => e.from)).toEqual([500, 620, 740]);
+  });
+
+  it('drops the children’s own @start and keeps the group’s easing', () => {
+    const r = vrun([{ op: 'stagger', scene: 'group', targets: ['i1', 'i2', 'i3'], each: '50ms', from: 'end' }]);
+    const src = r.files['scenes/group.html'];
+    expect(line(src, 'list')).toBe('<ul id="list" data-stagger="50ms from-end @1s">');
+  });
+
+  it('setStagger edits the parent’s attribute field by field and removes it', () => {
+    const r = vrun([{ op: 'setStagger', scene: 'group', target: 'list', each: 120, from: 'center', easing: 'ease-in' }]);
+    expect(line(r.files['scenes/group.html'], 'list')).toBe('<ul id="list" data-stagger="120ms from-center @1s ease-in">');
+    const back = vrun([{ op: 'setStagger', scene: 'group', target: 'list', start: null }]);
+    expect(line(back.files['scenes/group.html'], 'list')).toBe('<ul id="list" data-stagger="80ms">');
+    expect(line(vrun([{ op: 'setStagger', scene: 'group', target: 'list', remove: true }]).files['scenes/group.html'], 'list')).toBe('<ul id="list">');
+    expect(verr([{ op: 'setStagger', scene: 'group', target: 'head' }]).code).toBe('needEach');
+    expect(verr([{ op: 'setStagger', scene: 'group', target: 'list', from: 'random' }]).code).toBe('badFrom');
+  });
+});
+
+describe('editMotion: setSplit, setStates, setPath, colour keys', () => {
+  it('splits text into pieces and refuses an element that holds others', () => {
+    const r = vrun([{ op: 'setSplit', scene: 'group', target: 'head', by: 'chars', each: 40 }]);
+    expect(line(r.files['scenes/group.html'], 'head')).toContain('data-split="chars 40ms"');
+    expect(line(vrun([{ op: 'setSplit', scene: 'group', target: 'head', each: null, from: 'center' }]).files['scenes/group.html'], 'head')).toContain('data-split="words from-center"');
+    expect(verr([{ op: 'setSplit', scene: 'group', target: 'list', by: 'words' }]).code).toBe('notLeaf');
+    expect(verr([{ op: 'setSplit', scene: 'group', target: 'btn', by: 'letters' }]).code).toBe('badSplit');
+  });
+
+  it('writes changes of state from steps or as text, quoting text that needs it', () => {
+    const r = vrun([
+      {
+        op: 'setStates',
+        scene: 'group',
+        target: 'btn',
+        steps: [
+          { at: 2000, duration: 300, text: 'Sent; thanks', set: { background: '#16a34a' } },
+          { at: '3s', easing: 'snappy', set: { scale: 1.1, x: 20 } },
+        ],
+      },
+    ]);
+    const v = /data-to="([^"]*)"/.exec(line(r.files['scenes/group.html'], 'btn'))![1].replace(/&quot;/g, '"');
+    expect(v).toBe('@2s 300ms; text:"Sent; thanks"; background:#16a34a | @3s snappy; scale:1.1; x:20');
+    expect(verr([{ op: 'setStates', scene: 'group', target: 'btn', steps: [{ at: 1000, set: { background: 'nope' } }] }]).code).toBe('badStates');
+    expect(verr([{ op: 'setStates', scene: 'group', target: 'btn', value: '@3s; x:1 | @1s; x:2' }]).code).toBe('badStates');
+    expect(verr([{ op: 'setStates', scene: 'group', target: 'list', value: '@1s; text:Hi' }]).code).toBe('notLeaf');
+    expect(line(vrun([{ op: 'setStates', scene: 'group', target: 'btn', value: null }]).files['scenes/group.html'], 'btn')).not.toContain('data-to');
+  });
+
+  it('writes path moves onto elements of the scene and refuses a missing one', () => {
+    const r = vrun([{ op: 'setPath', scene: 'group', target: 'cursor', anchor: 'tip', stops: [{ target: 'btn', start: 1400 }, { target: '#head', duration: 800, easing: 'smooth' }] }]);
+    expect(line(r.files['scenes/group.html'], 'cursor')).toContain('data-path="tip #btn @1.4s, #head 800ms smooth"');
+    expect(verr([{ op: 'setPath', scene: 'group', target: 'cursor', value: '#nowhere' }])).toMatchObject({ code: 'noTarget', params: { target: '#nowhere' } });
+  });
+
+  it('takes colours on colour tracks', () => {
+    const r = vrun([{ op: 'setKeys', scene: 'group', target: 'btn', prop: 'background', keys: [{ t: 0, v: '#2563eb' }, { t: 1000, v: '#16a34a', easing: 'smooth' }] }]);
+    expect(line(r.files['scenes/group.html'], 'btn')).toContain('data-keys="background: #2563eb@0s #16a34a@1s smooth"');
+    expect(verr([{ op: 'setKeys', scene: 'group', target: 'btn', prop: 'color', keys: [{ t: 0, v: 3 }, { t: 1000, v: '#fff' }] }]).code).toBe('badKeys');
+  });
+});
+
+describe('editMotion: retime and easing across the vocabulary', () => {
+  it('moves a staggered group by its parent, and shifts states, paths and typing alike', () => {
+    const r = vrun([{ op: 'retime', scene: 'group', shift: 500 }]);
+    const src = r.files['scenes/group.html'];
+    expect(line(src, 'list')).toBe('<ul id="list" data-stagger="80ms @1.5s">');
+    expect(line(src, 'i1')).toBe('<li id="i1" data-in="rise">One</li>');
+    expect(line(src, 'head')).toContain('data-in="type caret @700ms"');
+    expect(line(src, 'btn')).toContain('data-to="@2.5s 300ms; text:Done; background:#16a34a"');
+    expect(line(src, 'cursor')).toContain('data-path="tip #btn @1.9s"');
+  });
+
+  it('scales gaps and durations, and retiming one child moves its group', () => {
+    const r = vrun([{ op: 'retime', scene: 'group', targets: ['i2', 'head'], scale: 2 }]);
+    const src = r.files['scenes/group.html'];
+    expect(line(src, 'list')).toBe('<ul id="list" data-stagger="160ms @2s">');
+    expect(line(src, 'head')).toContain('data-split="words 160ms"');
+  });
+
+  it('eases state changes and path moves, alone or with everything', () => {
+    const r = vrun([{ op: 'setEasing', scene: 'group', targets: ['btn', 'cursor'], easing: 'snappy' }]);
+    const src = r.files['scenes/group.html'];
+    expect(line(src, 'btn')).toContain('data-to="@2s 300ms snappy; text:Done; background:#16a34a"');
+    expect(line(src, 'cursor')).toContain('data-path="tip #btn @1.4s snappy"');
+    expect(verr([{ op: 'setEasing', scene: 'group', target: 'btn', easing: 'snappy', on: 'path' }]).code).toBe('nothingToEase');
+  });
+
+  it('keeps a transition’s easing on a kind change and sets one when asked', () => {
+    const files = { ...VOCAB, 'scenes/group.html': GROUP.replace('magic 600ms', 'magic 600ms snappy') };
+    const a = run([{ op: 'setTransition', scene: 'group', kind: 'fade' }], files);
+    expect(a.files['scenes/group.html'].split('\n')[0]).toContain('data-transition="fade 600ms snappy"');
+    const b = run([{ op: 'setTransition', scene: 'group', kind: 'magic', duration: 800, easing: 'bouncy' }], files);
+    expect(b.files['scenes/group.html'].split('\n')[0]).toContain('data-transition="magic 800ms bouncy"');
+    expect(editMotion(files, [{ op: 'setTransition', scene: 'group', kind: 'magic', easing: 'wobbly' }])).toMatchObject({ ok: false, error: { code: 'badEasing' } });
+  });
+});
+
+describe('outlineMotion and sampleMotion over the vocabulary', () => {
+  it('outlines groups, splits, states, paths and magic pairs as the ops write them', () => {
+    const o = outlineMotion(VOCAB);
+    const by = (id: string) => o.scenes[0].elements.find((e) => e.id === id)!;
+    expect(by('list')).toMatchObject({ stagger: '80ms @1s' });
+    expect(by('i2')).toMatchObject({ parent: by('list').index, from: 1080 });
+    expect(by('head')).toMatchObject({ split: 'words', in: 'type caret @200ms' });
+    expect(by('btn')).toMatchObject({ states: '@2s 300ms; text:Done; background:#16a34a' });
+    expect(by('cursor')).toMatchObject({ path: 'tip #btn @1.4s' });
+    expect(o.scenes[0].magic).toEqual([{ key: 'badge', by: 'match', from: by('badge').index, to: 1 }]);
+    // what the outline writes is what the op takes back: nothing changes
+    expect(vrun([{ op: 'setStates', scene: 'group', target: 'btn', value: by('btn').states! }]).files).toEqual({});
+  });
+
+  it('samples state text and colours, typed pieces and the caret, and the magic move', () => {
+    const [mid, done] = sampleMotion(VOCAB, [700, 2500], { only: ['head', 'btn'] });
+    const head = mid.scenes[0].elements.find((e) => e.id === 'head')!;
+    expect(head.pieces).toEqual({ shown: 1, of: 3 });
+    expect(head.caret).toEqual({ at: 1, on: true });
+    const btn = done.scenes[0].elements.find((e) => e.id === 'btn')!;
+    expect(btn).toMatchObject({ text: 'Done', background: expect.stringMatching(/22,\s*163,\s*74|#16a34a/) });
+    // half way through the magic move the badge is between its two places
+    const [carry] = sampleMotion(VOCAB, [3700], { only: ['badge', 'badge2'] });
+    const leaving = carry.scenes.find((s) => s.id === 'group')!.elements[0];
+    expect(leaving.x).toBeGreaterThan(0);
+    expect(carry.scenes.map((s) => s.id)).toEqual(['group', 'next']);
   });
 });

@@ -23,8 +23,9 @@ Usage: tingly-design [command] [options]
   history <project>                the change history: who changed which file, newest last
   motion outline [project]         a motion piece's scenes and elements with their timing, the indexes edits take
   motion sample [project] --at <t> what is on screen at those times (opacity, move, scale…), no browser needed
-  motion edit [project] --ops <f>  typed timing edits (setEntrance, setExit, setKeys, retime, stagger, setEasing,
-                                   setTransition, setSceneDuration) from a JSON list; --dry-run shows them only
+  motion edit [project] --ops <f>  typed timing edits (setEntrance, setExit, setKeys, retime, stagger, setStagger,
+                                   setSplit, setStates, setPath, setEasing, setTransition, setSceneDuration)
+                                   from a JSON list; --dry-run shows them only
   skills [add [folder]]            the format references an agent reads before editing a project;
                                    add copies them into the folder's .claude/skills/ (default: here)
   mcp                              these commands as an MCP server on stdio, for an agent to start
@@ -274,6 +275,7 @@ Options:
   motionScene: 'scene {{id}} · {{start}} +{{duration}}{{transition}}',
   motionSampleAt: 'at {{t}}',
   motionHidden: 'hidden',
+  motionMagic: '  magic move carries {{pairs}} into the next scene',
   motionEdited: '{{count}} change(s) in {{files}} file(s).',
   motionDry: '{{count}} change(s) would be made (dry run, nothing written).',
   motionNoChange: 'Nothing to change: the files already say that.',
@@ -301,10 +303,15 @@ Options:
     badScale: 'scale is a number above 0 (got {{value}}).',
     nothingToRetime: 'retime needs a shift or a scale.',
     badFrom: '“{{from}}” is not a stagger order: start, end, center or edges.',
-    badOn: '“{{on}}” is not a part: in, out, keys or all.',
+    badOn: '“{{on}}” is not a part: in, out, keys, to, path or all.',
     nothingToEase: '{{element}} has no {{on}} timing to ease.',
     badTransition: '“{{kind}}” is not a transition. Transitions: {{kinds}}',
     badSceneDuration: 'A scene lasts between {{min}} and {{max}} (got {{value}}).',
+    needEach: 'The element has no data-stagger yet: give “each”, the gap between two children.',
+    notLeaf: '{{element}} holds other elements; {{attr}} works on an element that holds only text.',
+    badSplit: '“{{by}}” is not a way to split text: {{kinds}}.',
+    badStates: 'The changes of state do not work: {{detail}}',
+    badPath: 'The path does not work: {{detail}}',
   },
   post: {
     noPost: 'there is no post.json in this folder',
