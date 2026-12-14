@@ -160,6 +160,20 @@ describe('PPTX import conversion contract', () => {
     expect(html).toContain('font-size:32px');
     expect(html).toContain('padding:32px 0px 0px 0px');
   });
+  it('keeps a primary SVG as a picture without a PNG fallback and enforces media budgets', () => {
+    const p = parts(`<p:pic><p:nvPicPr><p:cNvPr id="8" name="Logo"/></p:nvPicPr><p:blipFill><a:blip r:embed="im"/></p:blipFill><p:spPr>${xfrm()}</p:spPr></p:pic>`);
+    p['ppt/slides/_rels/slide9.xml.rels'] = rels([['im', 'image', '../media/logo.svg']]);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60"><rect width="80" height="60"/></svg>';
+    p['ppt/media/logo.svg'] = svg;
+    const result = success(p);
+    expect(first(result)).toContain('src="uploads/test-import/media/image-1.svg"');
+    expect(result.files['uploads/test-import/media/image-1.svg']).toEqual(strToU8(svg));
+    failure(p, 'limit_exceeded', { mediaPixels: 4799 });
+    for (const bad of ['<script/>', '<foreignObject/>', '<image href="https://example.invalid/"/>', '<rect onload="run()"/>']) {
+      p['ppt/media/logo.svg'] = svg.replace('</svg>', bad + '</svg>');
+      expect(first(success(p))).not.toContain('<img');
+    }
+  });
   it('retains PNG media once and links local uploads, with rotation and hidden slides', () => {
     const pic = `<p:pic><p:nvPicPr><p:cNvPr id="8" name="A &amp; B"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="im"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm().replace('<a:xfrm>', '<a:xfrm rot="5400000">')}<a:prstGeom prst="rect"/></p:spPr></p:pic>`;
     const p = parts(pic + pic.replace('id="8"', 'id="9"'));

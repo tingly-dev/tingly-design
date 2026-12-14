@@ -45,7 +45,7 @@
 
 writer 默认：500 页、10k 对象、50k 段落/runs、总 2M UTF-16、单串 1M、256 图片、单图 32MiB/总 128MiB、40M pixels、物理页边 1–56in，并限制几何/字体/描边。图片检查头和尺寸，不完整解码。独立 DOM 更保守：200 页、10k elements/objects、200k 文字、100MiB 总媒体、30 秒；只能收紧。
 
-产品导出另有整次 60 秒截止、200 页/总源 2M 字符、单资源 32MiB/总资源 100MiB、单图片 40M pixels 等限制；框架消息等待和单页适配也各有截止。图片仅从本项目安全相对路径取 PNG/JPEG；显式字体只允许本地路径或受限 Google Fonts 地址，下载失败不静默忽略。可用系统字体与接收方 Office 的字体环境仍可能不同。
+产品导出另有整次 60 秒截止、200 页/总源 2M 字符、单资源 32MiB/总资源 100MiB、单图片 40M pixels 等限制；框架消息等待和单页适配也各有截止。图片只从项目安全相对路径读取；React SDK 的受保护图片由宿主读取（见 [React SDK](./react-sdk.md)），不向沙箱传递凭据。导入沿用 `a:blip` 主图片关系：PNG 与 `svgBlip` 并存时用 PNG，不按 alt 推断格式。主关系直接指向 SVG 时按 XML 和像素预算检查，只作为独立图片保留，不内插 XML；脚本、事件、外部 href、foreignObject 不接受。显式字体只允许本地路径或受限 Google Fonts 地址，下载失败不静默忽略。可用系统字体与接收方 Office 的字体环境仍可能不同。
 
 ### 精确版本 writer 的 schema normalization
 

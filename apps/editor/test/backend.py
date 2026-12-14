@@ -1,5 +1,7 @@
 """Real Portal + SDK round trips. Run from repo root after building sandbox."""
+import io
 import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -140,6 +142,57 @@ def local_transfers(page, projects, sdk):
     slide = (folder / 'slides' / (order[-1] + '.html')).read_text()
     assert 'fresh-slides' in slide and '<img ' in slide
     assert next(folder.glob('uploads/pptx-*/source.pptx')).read_bytes() == pptx.read_bytes()
+
+
+def protected_slides(page, base, projects, token='isolated', prefix=''):
+    """No raw gateway. Test both the PNG fallback and a primary SVG after a full reload."""
+    folder = projects / 'fresh-slides'
+    def mount():
+        page.goto(base + '/test/host.html')
+        page.wait_for_function('!!window.mountBackend')
+        page.evaluate('([token, prefix]) => mountBackend("fresh-slides", token, prefix)', [token, prefix])
+        page.locator('.thumb').last.click()
+
+    def decoded(mime):
+        image = page.frame_locator('.f-stage iframe').locator('img').first
+        expect(image).to_have_attribute('src', re.compile('^data:' + re.escape(mime) + ';base64,'))
+        assert image.evaluate('async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight] }') == [80, 60]
+
+    def menu():
+        page.locator('[aria-label="Import / Export"]').click()
+
+    mount()
+    decoded('image/png')
+    # Make the SVG the only picture relationship, not an optional extension.
+    package = io.BytesIO()
+    with zipfile.ZipFile(next(folder.glob('uploads/pptx-*/source.pptx'))) as original, zipfile.ZipFile(package, 'w') as out:
+        for name in original.namelist():
+            if name.endswith('.png'):
+                continue
+            data = original.read(name)
+            if name == 'ppt/slides/_rels/slide1.xml.rels':
+                data = re.sub(rb'<Relationship [^>]*Target="[^" ]+\.png"[^>]*/>', b'', data)
+            if name == 'ppt/slides/slide1.xml':
+                data = re.sub(rb'<a:blip .*?</a:blip>', b'<a:blip r:embed="rId2"/>', data, flags=re.S)
+            out.writestr(name, data)
+    menu()
+    with page.expect_file_chooser() as picker:
+        page.locator('.menu [role=menuitem]').first.click()
+    with page.expect_response(lambda r: r.request.method == 'PUT' and '/file?path=slides%2Fpptx-' in r.url) as saved:
+        picker.value.set_files({'name': 'vector.pptx', 'mimeType': 'application/octet-stream', 'buffer': package.getvalue()})
+    assert saved.value.ok
+    mount()
+    decoded('image/svg+xml')
+    last = json.loads((folder / 'deck.json').read_text())['order'][-1]
+    source = (folder / 'slides' / (last + '.html')).read_text()
+    path = re.search(r'<img src="(uploads/pptx-[a-f0-9]+/media/image-1.svg)"', source)[1]
+    assert 'data:image/' not in source and (not token or token not in source)
+    menu()
+    with page.expect_download(timeout=45000) as download:
+        page.locator('.menu').get_by_text('PowerPoint (.pptx)', exact=True).click()
+    with zipfile.ZipFile(download.value.path()) as result:
+        assert result.testzip() is None and any(name.endswith('.svg') for name in result.namelist())
+    return path
 
 
 def run(browser, backend):
@@ -310,6 +363,18 @@ def run(browser, backend):
             server.wait(timeout=10)
             stack.enter_context(service(command, ROOT, f'http://127.0.0.1:{api}/api/health',
                                         DC_PROJECTS=str(projects), PORT=str(api), DC_API_TOKEN='isolated'))
+            path = protected_slides(page, base, projects)
+            assert page.request.get(base + '/api/projects/fresh-slides/raw/' + path).status == 401
+            assert page.request.get(base + '/api/projects/fresh-slides/entry?path=' + path).status == 401
+            # A failed read must surface in the dialog, not silently drop the picture.
+            page.keyboard.press('Escape')
+            with page.expect_response(lambda r: '/fresh-slides/entry?' in r.url and r.status == 401):
+                page.route('**/fresh-slides/entry?*', lambda route: route.continue_(headers={
+                    key: value for key, value in route.request.headers.items() if key.lower() != 'authorization'}))
+                page.locator('[aria-label="Import / Export"]').click()
+                page.locator('.menu').get_by_text('PowerPoint (.pptx)', exact=True).click()
+            expect(page.locator('[data-testid=pptx-export] [role=alert]')).to_be_visible()
+            errors.remove(next(e for e in errors if e[0] == 401 and '/fresh-slides/entry?' in e[1]))
             page.goto(base + '/test/host.html')
             # Native images cannot add Bearer headers. Supply an authenticated same-origin
             # gateway while checking the direct anonymous addresses separately below.

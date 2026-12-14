@@ -61,7 +61,7 @@ For **every** row, read = `health` + `files` including the index and referenced 
 | Kind | Index | Read from snapshot | Example edit | Additional dependencies / missing behavior |
 | --- | --- | --- | --- | --- |
 | `design` | `canvas.json` | Artboards (`*.dc.html`), notes in index | Retype board text; move a note in index | Pictures and fonts need browser raw access; Files needs entries separately. No inventory needed for text. |
-| `slides` | `deck.json` | Slide HTML, referenced layouts | Change slide; reorder in index | Media and installed fonts need raw. No PPTX append or cross-project conversion without their separate services. |
+| `slides` | `deck.json` | Slide HTML, referenced layouts | Change slide; reorder in index | SlideFrame pictures use parent raw reads with `assets` or authenticated `entryBytes` with `entries`. Fonts still need raw. Local PPTX append requires `write` and `keepUpload`, not project conversion. |
 | `motion` | `motion.json` | Scene HTML, timing and formats | Edit a scene or adjust format in index | Raw for audio, pictures and fonts. Exact server output needs export and a working renderer; playback is not that job. |
 | `docs` | `doc.json` | Markdown tabs, comments and installed look if used | Change tab Markdown or comments | Raw for pictures. Missing deleted-tab history falls back to an empty list; no recovery from that service. |
 | `design-system` | `design-system.json` | Tokens, README and component files | Change token source | Raw for previews; listing and uploading are separate services (see SDK versions below). Generated derivatives require backend support beyond storing text. |

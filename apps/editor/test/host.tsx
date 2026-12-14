@@ -40,8 +40,8 @@ Object.assign(window, {
     return [name, ...useToastStore.getState().toasts.map(t => t.text)];
   },
   streams,
-  mountBackend(project: string, token?: string) {
-    const client = createDesignClient({ baseUrl: location.origin, token });
+  mountBackend(project: string, token?: string, prefix = '') {
+    const client = createDesignClient({ baseUrl: location.origin + prefix, token });
     root.render(<DesignProvider client={client}><DesignEditor project={project} /></DesignProvider>);
   },
   startTracking: () => listeners.clear(),

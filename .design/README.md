@@ -54,7 +54,7 @@
 | [command-palette.md](./command-palette.md) | 同一个搜索弹窗里的可执行命令：core 的注册表和匹配，编辑器按当前类型 / 状态启用并给禁用原因；首批新建页面、开关对话栏和侧栏、放映、导出、设置、快捷键和切换项目；导出复用 `FileMenu` 的条目，空查询不出现命令 | 已实施 |
 | [export-menu.md](./export-menu.md) | 导入 / 导出共用一个菜单：各类型放什么；PDF 一键（服务端 Chrome，没有就回到打印窗口）；视频默认一键、选项折起来；状态条 | 已实施；§7 是没做的 |
 | [chrome-launch.md](./chrome-launch.md) | 找 Chrome 并启动它：查找顺序（显式设置、环境约定、Playwright 缓存、系统目录 / PATH）、`tools.chrome` / `tools.chromeArgs` 与 `--chrome` / `--chrome-arg`、`No usable sandbox` 的一次降级重试、自己的短临时目录和 `TD_TMPDIR` 校验、找不到时的报告 | 已实施；不下载浏览器，Windows 只过了逻辑分支 |
-| [slides-pptx.md](./slides-pptx.md) | 幻灯片 PPTX 双向交换：新项目导入（包级严格、对象级尽力而为，74 种内置表格样式、经典与 Office 2016 图表重绘）、向已开 deck 整批追加（浏览器或服务端解析）、整份/范围可见 deck 导出（原生优先、原生表格、逐元素图片化、旋转/SVG/表格双线对角线竖排原生化）、opaque runtime 捕获、来源/报告与诊断、安全和验证门槛 | 独立模块与 launcher/API/CLI/FileMenu/MCP 接入已实施；聚焦产品 e2e 106/106 通过，导入方向曾以 LibreOffice 图像差分作保真度量，成品另经 python-pptx 独立读回，真实 PowerPoint 渲染未验收；未来提案单列 |
+| [slides-pptx.md](./slides-pptx.md) | 幻灯片 PPTX 双向交换：新项目导入（包级严格、对象级尽力而为，74 种内置表格样式、经典与 Office 2016 图表重绘）、向已开 deck 整批追加（浏览器或服务端解析，含纯 SVG 图片）、整份/范围可见 deck 导出（原生优先、原生表格、逐元素图片化、旋转/SVG/表格双线对角线竖排原生化）、opaque runtime 捕获、来源/报告与诊断、安全和验证门槛 | 独立模块与 launcher/API/CLI/FileMenu/MCP 接入已实施；聚焦产品 e2e 106/106 通过，导入方向曾以 LibreOffice 图像差分作保真度量，成品另经 python-pptx 独立读回，真实 PowerPoint 渲染未验收；未来提案单列 |
 | [research-pptx-skill.md](./research-pptx-skill.md) | 从 Anthropic 的 pptx 技能（Apache-2.0）学什么来提升 slides 的生成效果：它为什么好看（先定调与母题、每页有可看的东西、禁用清单、看图自查）、我们的差距与已吸收的准则、不让 deck 同质化、同题前后对比；附 PPTX 导出可编辑性的实测证据、编辑器内自检与 deck 级检查的缺口、不适用项与许可 | 研究；生成准则已进 slides 技能（#500），deck 级检查（#501）与编辑器内自检（#502）另行实施 |
 | [slides-pptx-editable.md](./slides-pptx-editable.md) | 导出的 PPTX 在 PowerPoint / Keynote 里好改：块级换行文本框与原生项目符号、换行余量上限、标题占位符、分节、推导主题、替代文字与命名、半透明表格分隔线、回退顺序；导入读回分节与标题；“幻灯片内部有限调整”清单 | 已实施；python-pptx 读回、浏览器回归与 `pnpm e2e pptx_edit` 通过，真实 PowerPoint / Keynote 未验收 |
 | [slides-variety.md](./slides-variety.md) | 幻灯片的样式多样性：薄 brief 下的方向选择与版式节奏（skill 与 `SLIDES_SYSTEM` 的分工）、新 deck 的识别（起始封面是空白起点）、装入设计系统时起始封面上色、示例 deck 的重排；设计系统承载版式与方向（模板与 prompt 作为素材）单列为方案 | 指导、识别、上色、示例 deck 已实施；版式库与 @ 引用是方案；调研在 `.research/slides-variety.md` |
@@ -154,7 +154,7 @@
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
-| [react-sdk.md](./react-sdk.md) | React 只读文件与主选区快照、项目 ZIP 能力与浏览器导入导出的能力边界、独立新建弹窗与项目入口、窄容器属性栏、同页样式与浮层隔离、单活动实例、导航、资源与查询权限及清理 | 已实施 |
+| [react-sdk.md](./react-sdk.md) | React 只读文件与主选区快照、项目 ZIP 能力、受保护幻灯片图片与浏览器导入导出的能力边界、独立新建弹窗与项目入口、窄容器属性栏、同页样式与浮层隔离、单活动实例、导航、资源与查询权限及清理 | 已实施 |
 | [design-sdk.md](./design-sdk.md) | 当前套件架构与 SDK 总体契约：项目复制授权、React 宿主、SSE 外部同步与本地变更日志、可嵌入的 Go + Goja 后端与独立 CLI、主包与联合验收 | Go 六类受管工程、资源与同步能力已实施；下行分期为 SDK 前的历史基线 |
 | [suite-architecture.md](./suite-architecture.md) | 套件架构：产品面定义、匹配和薄包装已实施；把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、分期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、HTTP 契约测试与 `Transport`（P2）、P6（store-free 门户，#754，入口构建图不含 store）已实施；可替换后端整体（第二个实现）仍为方案 |
 | [sdk-package.md](./sdk-package.md) | SDK 的 HTTP 能力缺省、轻量 `/kinds`、新建弹窗、独立静态卡片预览与主包边界 | 能力契约、client、React、样式、sandbox 与离线安装验收已实施 |

@@ -96,7 +96,7 @@ export interface Ctx {
   file: string;
   mode: Mode;
   /** rendering a slide: relative image paths resolve against `base` */
-  slide?: { base: string; source: string; still?: boolean };
+  slide?: { base: string; images?: Record<string, string>; source: string; still?: boolean };
   /** a canvas board: relative paths (assets/…) in src and url() resolve against this */
   base?: string;
   /** a motion scene: the format it is drawn in */
@@ -325,7 +325,8 @@ function renderNode(n: DcNode, scope: Scope, ctx: Ctx, key: React.Key, docSrc: s
       }
       case 'img': {
         const p = sp();
-        p.src = resolveSrc(p.src, ctx.slide.base);
+        const images = ctx.slide.images;
+        p.src = images && typeof p.src === 'string' && Object.hasOwn(images, p.src) ? images[p.src] : resolveSrc(p.src, ctx.slide.base);
         return React.createElement('img', p);
       }
     }

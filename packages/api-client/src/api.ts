@@ -151,7 +151,7 @@ export function createApi(transport: Transport, server: string) {
     entryUrl: (p: string, path: string) => `${server}/${projectRoute(p).entry(path)}`,
 
     /** One file of the folder, read-only, as bytes. */
-    entryBytes: (p: string, path: string) => call(projectRoute(p).entry(path)).then((r) => r.arrayBuffer()),
+    entryBytes: (p: string, path: string) => call(projectRoute(p).entry(path), { redirect: 'error' }).then((r) => r.ok ? r.arrayBuffer() : json<never>(r)),
 
     removeAsset: (p: string, path: string) =>
       call(projectRoute(p).removeAsset(path), { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
