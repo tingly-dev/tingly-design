@@ -71,6 +71,8 @@ def watch(page, projects, sdk, save):
 
 def lifecycle(page, base, projects):
     page.goto(base)
+    # Copies push the source below the fold; scrolling dismisses a card menu.
+    page.locator('.lsearch input').fill('docs')
     more = page.locator('[data-more="docs"]')
     more.click()
     items = page.get_by_role('menuitem')
@@ -115,7 +117,7 @@ def run(browser, backend):
             command = [work / 'server', '-addr', f'127.0.0.1:{api}']
         else:
             assert backend == 'node'
-            command = ['node', '--import', 'tsx', 'apps/server/src/index.ts']
+            command = ['node', '--import', 'tsx', os.getenv('BACKEND_NODE_ENTRY', 'apps/server/src/index.ts')]
         server = stack.enter_context(service(command, ROOT, f'http://127.0.0.1:{api}/api/health',
                                     DC_PROJECTS=str(projects), PORT=str(api)))
         stack.enter_context(service(['node_modules/.bin/vite', '--host', '127.0.0.1', '--strictPort'],
@@ -140,6 +142,14 @@ def run(browser, backend):
             health = page.request.get(base + '/api/health').json()
             assert health['duplicateProject'] is True and 'backendCapabilities' not in health
         title = page.locator('h1.dashtitle')
+
+        if shots := os.getenv('DUPLICATE_SHOTS'):
+            for lang in ('en', 'zh'):
+                for theme in ('light', 'dark'):
+                    page.goto(base + f'/?lang={lang}&theme={theme}')
+                    page.locator('[data-more="design"]').click()
+                    page.get_by_role('menuitem', name='Duplicate project' if lang == 'en' else '复制项目').wait_for()
+                    page.screenshot(path=Path(shots) / f'copy-{lang}-{theme}.png', animations='disabled')
 
         def save(name, index, value):
             title.dblclick()

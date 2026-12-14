@@ -22,6 +22,7 @@ paths:
                   basePath: {type: string}
                   projectsDir: {type: string}
                   claudeCli: {type: boolean}
+                  duplicateProject: {type: boolean, description: Legacy opt-in only without backendCapabilities}
                   backendCapabilities:
                     type: object
                     properties:
@@ -33,6 +34,7 @@ paths:
                       export: {type: boolean}
                       history: {type: boolean}
                       projects: {type: boolean}
+                      duplicateProject: {type: boolean}
                       createProject: {type: boolean}
                       renameProject: {type: boolean}
                       trashProject: {type: boolean}
@@ -44,6 +46,32 @@ paths:
                       keepUpload: {type: boolean}
                       journal: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/projects/{p}/duplicate:
+    parameters: [{$ref: '#/components/parameters/Project'}]
+    post:
+      operationId: duplicateProject
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: {type: string, minLength: 1, maxLength: 64}
+      responses:
+        '200':
+          description: Independent managed project
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name]
+                properties:
+                  name: {type: string}
+        '400': {description: 'badRequest, badProjectName or badIndex'}
+        '404': {description: noProject}
+        '409': {description: projectExists}
+        '500': {description: writeFailed}
   /api/projects/{p}/files:
     parameters: [{$ref: '#/components/parameters/Project'}]
     get:

@@ -92,7 +92,7 @@
 | [files-pane.md](./files-pane.md) | 画布的文件面板：项目文件夹里有什么（`entries` 路由、点文件不算内部、`uploads/` 要列）、列表、预览、下载、把图片放到画布、靠 `assetRev` 实时刷新；为什么不加页签、不扩展 `/files` 和 `/assets` | 第一期已实施（列表 + 预览 + 下载 + 插入，仅画布）；其余类型、文本编辑、拖放、在文件管理器里显示是没做的 |
 | [gif-images.md](./gif-images.md) | 动图（GIF）作为图片：动效里当时间轴上的片段（元素入场时开始、`seek(t)` 画那一时刻的帧、`data-gif` 盖过文件的循环次数；运行时解码，不改文件）；幻灯片和文档里是普通图片，文档收拖入、粘贴和导入的图片；导出是静帧 | 已实施；PPTX 原生嵌入 GIF 还开着 |
 | [export.md](./export.md) | 导出：独立的 `@dc/export` 包、动效视频与取帧路线、速度度量；其他格式的现行入口链接到专门契约 | 动效视频已实施；PNG/PDF/共用菜单见对应笔记，受限 PPTX 接入已实施，验证范围见 slides-pptx；未做项单列；调研在 `.research/export.md` |
-| [launcher.md](./launcher.md) | 启动页：项目卡片、实时预览、新建、画布/幻灯片/动效共用分类尺寸选择、PowerPoint / Markdown / 项目包直接导入、分组与列表视图 | 已实施 |
+| [launcher.md](./launcher.md) | 启动页：项目卡片、受管项目复制、实时预览、新建、画布/幻灯片/动效共用分类尺寸选择、PowerPoint / Markdown / 项目包直接导入、分组与列表视图 | 已实施 |
 | [templates.md](./templates.md) | 新建项目的起始模板：空白 / 模板同一创建路径，docs、slides、画布各三套真实内容与真渲染预览，空注册表降级，失败回滚 | 已实施（三种类型） |
 | [project-git.md](./project-git.md) | 项目和 git：只提交项目自己的文件夹、提交前写出仓库和分支、没有仓库时第一次提交顺带新建（或新建项目时勾选） | 已实施 |
 | [project-stages.md](./project-stages.md) | 跳回早先的阶段：阶段是一次提交，改动记录弹层里列出并跳回；只进不退的前向恢复（旧内容作为一批新改动写回，toast 带 Undo），恢复不跑 git 写命令、Claude Code 运行时拒绝 | 已实施 |
@@ -155,7 +155,7 @@
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
 | [react-sdk.md](./react-sdk.md) | React 项目入口、单活动实例、导航、资源与查询权限及清理 | 已实施 |
-| [design-sdk.md](./design-sdk.md) | 当前套件架构与 SDK 总体契约：React 宿主、SSE 外部同步与本地变更日志、可嵌入的 Go + Goja 后端与独立 CLI、主包与联合验收 | Go 六类受管工程、资源与同步能力已实施；下行分期为 SDK 前的历史基线 |
+| [design-sdk.md](./design-sdk.md) | 当前套件架构与 SDK 总体契约：项目复制授权、React 宿主、SSE 外部同步与本地变更日志、可嵌入的 Go + Goja 后端与独立 CLI、主包与联合验收 | Go 六类受管工程、资源与同步能力已实施；下行分期为 SDK 前的历史基线 |
 | [suite-architecture.md](./suite-architecture.md) | 套件架构：产品面定义、匹配和薄包装已实施；把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、分期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、HTTP 契约测试与 `Transport`（P2）、P6（store-free 门户，#754，入口构建图不含 store）已实施；可替换后端整体（第二个实现）仍为方案 |
 | [sdk-package.md](./sdk-package.md) | SDK 的 HTTP 能力缺省与主包边界 | 能力契约、client、React、样式、sandbox 与离线安装验收已实施 |
 | [runtime-isolation.md](./runtime-isolation.md) | 运行时依赖归属与隔离成本：切项目、重挂、旧事件和确认框残留实测 | 研究 |

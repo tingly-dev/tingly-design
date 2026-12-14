@@ -27,7 +27,7 @@
 | 资源与通知（`assets`、`events`） | 分开声明。验证真实文件字节、路径限制；事件验证 SSE 首帧、写入后的 `file`、关闭订阅与重连。未启用时不请求对应服务，不把断流显示成保存成功或失败。 |
 | 扩展（`agent`、`git`、`export`、`history`） | 分别约束委托、仓库、服务端导出、历史行为。未提供就不暴露依赖它的操作，不妨碍独立的浏览器功能。细分路由和测试夹具由 HTTP 契约统一维护。 |
 
-字段 `health.backendCapabilities` **可选**。缺字段时沿用旧端行为与既有健康事实；返回对象时仅显式 `true` 开启该项，`{}` 即只读，未知项忽略。探测失败不是旧端成功响应。宿主限制只能收窄能力，最终授权由后端执行。它不是 [protocol 2](./embedding-platform.md) 的 `hello` / `ready.capabilities`，也不改变 `Health.protocol`。最小端要显式返回对象。组件宿主按能力跳过可选请求；旧客户端的兼容要求见 HTTP 子集。
+字段 `health.backendCapabilities` **可选**。整项目复制是显式授权的例外：能力表存在时只认表内 `duplicateProject` 与 `write` 同为 true；整表缺失时才读顶层 `health.duplicateProject === true`，不破坏旧 Node 的链接和导入。详见[复制契约](../docs/integration/backend-contract.md#independent-managed-copies)。缺字段时沿用旧端行为与既有健康事实；返回对象时仅显式 `true` 开启该项，`{}` 即只读，未知项忽略。探测失败不是旧端成功响应。宿主限制只能收窄能力，最终授权由后端执行。它不是 [protocol 2](./embedding-platform.md) 的 `hello` / `ready.capabilities`，也不改变 `Health.protocol`。最小端要显式返回对象。组件宿主按能力跳过可选请求；旧客户端的兼容要求见 HTTP 子集。
 
 **身份**：宿主负责登录、续期和项目授权。无 token 不加头，有则 API 请求用 Bearer；401 交回宿主，不降级为匿名重试。现有 [Node 可选 token](./api-token.md) 是部署级凭据；EventSource 兼容 `?token=`，GET raw/entry 豁免。不能据此宣称资源私有。敏感部署需在代理或服务端保护直连资源和事件流；避免长期凭据进入 URL、日志、错误和页面存储。不得向静态资源域发送 API token。
 

@@ -42,10 +42,10 @@ class ContractTest(unittest.TestCase):
           }
           const flags = members('apiTypes.ts', 'BackendCapabilities');
           for (const key of flags) {
-            if (!backendSupports(undefined, key)) throw Error('legacy: '+key);
+            if (backendSupports(undefined, key) !== (key !== 'duplicateProject')) throw Error('legacy: '+key);
             for (const value of [false, 1, 'true', null, undefined, true]) {
               const caps = {future: true, [key]: value};
-              for (const k of flags) if (backendSupports(caps, k) !== ((k === key || (k === 'journal' && key === 'history')) && value === true))
+              for (const k of flags) if (backendSupports(caps, k) !== (k !== 'duplicateProject' && (k === key || (k === 'journal' && key === 'history')) && value === true))
                 throw Error('allowlist: '+key+' / '+k);
             }
           }
@@ -124,6 +124,10 @@ class ContractTest(unittest.TestCase):
           }, '');
           const p = 'fixture';
           for (name of ['health','files','journal']) await api[name](p);
+          name = 'duplicateProject'; await api.duplicateProject(p);
+          if (JSON.stringify(calls[name][2]) !== '{}') throw Error('automatic name');
+          await api.duplicateProject(p, 'custom');
+          if (calls[name][2].name !== 'custom') throw Error('explicit name');
           name = 'events'; api.events(p, () => {}, () => {})();
           name = 'put'; await api.put(p,'Main.dc.html',{actor:'human',content:'test',baseVersion:null});
           name = 'raw'; record(api.rawUrl(p,'assets/pixel.png').slice(1));

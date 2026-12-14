@@ -356,6 +356,14 @@
     "docs": "image_gen checks the route every kind shares; no e2e has Claude Code place a picture in this kind yet",
     "motion": "image_gen checks the route every kind shares; no e2e has Claude Code place a picture in this kind yet"
   },
+  "复制受管项目": {
+    "design": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "slides": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "design-system": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "dashboard": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "docs": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "motion": "Dual backend integration runs separately in apps/editor/test/backend.py"
+  },
   "启动页卡片和预览": {
     "design": [
       "launcher"
