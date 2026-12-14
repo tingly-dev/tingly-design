@@ -1,9 +1,24 @@
 # React project editor
 Status: implemented in editor source; package distribution and cross-backend acceptance are separate.
 
+## Managed creation without an editor
+
+A card is a starting kind, not a second form. `sdk/create.tsx` exports `DesignCreateProjectDialog` and its props via both React entries ([example](../docs/en/embedding.md#react-creation-dialog)). The narrow entry avoids the editor’s static imports. `components/launcher/CreateForm` owns one draft, `KIND_NEW`, validation, POST and post-create boundary for both surfaces. Portal `NewDialog` supplies its existing template gallery (and therefore Preview), optional steps, warnings and navigation. The managed entry passes its client directly and owns an i18next instance and a body-level MUI container; no editor lease, global recent list, store, URL routing or host language mutation. Host card selection and navigation stay outside TD.
+
+| Kind | Blank / managed | Extra standalone Node choices |
+| --- | --- | --- |
+| design | 1200×760 (default omitted from POST) | templates, install a system |
+| slides | 1920×1080 | templates, install a system |
+| motion | last size or 1920×1080 | — |
+| docs | no size | templates |
+| design-system | blank | starting look |
+| dashboard | optional CSV, TSV or JSON with upload and write | same data import |
+
+Both surfaces keep separate visual sizes (integer sides 1–7680) and slug or kind fallback, editable folder, duplicate check and suffix. A managed `projectName` instead fixes the folder, hides it and skips discovery; the blank title then defaults to the localized kind. `projects` allows discovery, not creation. Explicit capabilities require **both** `createProject` and `write`; legacy health preserves Node compatibility. The SDK creates a managed blank. A dashboard with `upload` and `write` can then import a validated file; failure shows that creation succeeded, with Open or Retry (only the import). Neither an allowlist nor Git/upload flags grant the standalone extensions, location browser, external paths, nested creation or repository initialization. Standalone templates replace blank settings, not Git; Git is offered outside existing repos. Failed creation leaves the draft open. Once the server answers success, optional failures are warnings and navigation receives the actual name, never a retry of creation.
+
 ## Host boundary
 
-A content page already knows the project. It should not need discovery, an iframe protocol handshake, or a second router. `apps/editor/src/sdk/index.ts` exports two browser components and their prop types. The package-facing usage is:
+A content page already knows the project. It should not need discovery, an iframe protocol handshake, or a second router. `apps/editor/src/sdk/index.ts` exports browser components and their prop types. The package-facing usage is:
 
 ```tsx
 import { DesignProvider, DesignEditor } from 'tingly-design/react';

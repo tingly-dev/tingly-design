@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ComponentType, type ReactNode } from 'react';
-import { backendSupports, type BackendCapabilities, type ApiClient, type ProjectCard, type ProjectKind } from '@dc/core';
+import { backendSupports, projectActions, type BackendCapabilities, type ApiClient, type ProjectCard, type ProjectKind } from '@dc/core';
 import type { Picked } from '@dc/editor-kit/importer';
 import { createProjectArchive, type ShowPptxResult } from '@dc/editor-kit/projectArchive';
 import { rememberOpen } from './recent';
@@ -62,19 +62,18 @@ export interface PortalDeps {
   showPptxResult: ShowPptxResult;
 }
 
-function permissions(caps: BackendCapabilities | undefined, legacyDuplicate?: boolean) {
+function permissions(caps: BackendCapabilities | undefined) {
   const has = (key: keyof BackendCapabilities) => backendSupports(caps, key);
   return {
-    duplicate: backendSupports(caps, 'duplicateProject', legacyDuplicate),
     legacy: caps === undefined, projects: has('projects'), agent: has('agent'),
-    create: has('write') && has('createProject'), rename: has('write') && has('renameProject'),
-    trash: has('trash'), remove: has('write') && has('trashProject'), restore: has('write') && has('restoreTrashed'),
+    create: has('write') && has('createProject'),
   };
 }
 
 /** What the provider hands down: the deps plus the factories built from its api client. */
 export interface PortalValue extends PortalDeps {
   can: ReturnType<typeof permissions>;
+  actions: ReturnType<typeof projectActions>;
   archive: ReturnType<typeof createProjectArchive>;
   /** remember the project and ask the surface to open it */
   open: (name: string) => void;
@@ -90,7 +89,8 @@ export function PortalProvider({ deps, children }: { deps: PortalDeps; children:
     };
     return {
       ...deps,
-      can: permissions(deps.capabilities, deps.legacyDuplicate),
+      can: permissions(deps.capabilities),
+      actions: projectActions(deps.api, { backendCapabilities: deps.capabilities, duplicateProject: deps.legacyDuplicate }),
       linksOn: deps.capabilities === undefined && deps.linksOn,
       archive: createProjectArchive(deps.api, deps.showPptxResult),
       open,

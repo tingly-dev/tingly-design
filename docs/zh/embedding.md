@@ -14,6 +14,35 @@ Tingly Design 可以跑在别的应用里，就像 Tingly Box 把它挂成自己
                                                        └───────────────────────────────────┘
 ```
 
+## React 新建弹窗
+
+使用 React 19 的宿主可以从小卡片直接打开原生弹窗。保持 client 实例稳定，不用挂载编辑器、Provider 或 iframe，也不用部署 sandbox。`tingly-design/react` 同样导出该组件及其属性类型。
+
+```tsx
+import { useState } from 'react';
+import { createDesignClient } from 'tingly-design/client';
+import { DesignCreateProjectDialog, type DesignCreateProjectDialogProps } from 'tingly-design/react/create';
+import 'tingly-design/styles.css';
+
+const client = createDesignClient({ baseUrl: '/design' });
+type Kind = NonNullable<DesignCreateProjectDialogProps['initialKind']>;
+
+function Cards({ cards, open }: { cards: { kind: Kind; label: string }[]; open(name: string): void }) {
+  const [draft, setDraft] = useState<{ kind: Kind; id: string }>();
+  return <>
+    {cards.map(({ kind, label }) => <button key={kind} type="button"
+      onClick={() => setDraft({ kind, id: crypto.randomUUID() })}>{label}</button>)}
+    {draft && <DesignCreateProjectDialog client={client} initialKind={draft.kind}
+      projectName={draft.id} language="zh" onCancel={() => setDraft(undefined)}
+      onCreated={name => { setDraft(undefined); open(name); }} />}
+  </>;
+}
+```
+
+`initialKind` 默认为 `design`，另有 `slides`、`motion`、`docs`、`dashboard`、`design-system`。`language` 只控制弹窗语言（默认 `en`，可选 `zh`），不改变 HTTP 请求语言。省略 `projectName` 时展示原生目录名字段，有列表权限才预查重名。传入时使用固定目录名，不读取列表，标题独立；名字由 1–64 个 ASCII 字母、数字、连字符或下划线组成，首字符为字母或数字。
+
+弹窗先检查服务能力，自行提交受管空白项目，失败保留输入供重试。有能力表时须同时允许 `createProject` 和 `write`。仅画布、幻灯片和动效可选尺寸（每边 1–7680 整数像素）。有上传和写入权限时，看板可导入 CSV、TSV 或 JSON。若创建后导入失败，可仅重试导入，或打开已创建的看板。模板、路径、Git、起始风格及安装设计系统仅在独立版按能力提供。取消或成功时由宿主卸载；用**返回的名称**打开项目，不要再次提交。
+
 ## 1. 打包
 
 ```bash
@@ -195,3 +224,19 @@ Authorization: Bearer <token>
 ---
 
 返回 [README](../../README.zh-CN.md)
+
+## 无需编辑器的项目类型
+
+侧栏只需 React 即可使用 `tingly-design/kinds`，不用挂载编辑器或导入其样式。`PROJECT_KINDS` 按启动页顺序排列，`ProjectKind` 与客户端共用。`getProjectKindInfo(kind, { locale, label, description })` 返回 `kind`、`label`、`description` 和语义色调 `tone`。选项均可省略，中文区域使用中文，其余默认英文。每次调用都可以覆盖文案；也可通过 `icon` 传入接收 `size`、`className` 和 `aria-hidden` 的组件。请给外层控件标注名称。
+
+```tsx
+import { PROJECT_KINDS, ProjectKindIcon, getProjectKindInfo } from 'tingly-design/kinds';
+
+const rows = PROJECT_KINDS.map(kind => (
+  <li key={kind}><ProjectKindIcon kind={kind} /> {getProjectKindInfo(kind).label}</li>
+));
+```
+
+## 静态项目卡片
+
+宿主自绘项目卡片时，从 `tingly-design/react/preview` 导入 `ProjectPreview` 和 `projectPreviewFromFiles`。卡片可见时在已定尺寸的容器内挂载 `<ProjectPreview kind={card.kind} preview={card.preview} fallback={icon} />`。摘要不全时可改传 `await projectPreviewFromFiles(card.kind, (await client.files(card.name)).files)` 的结果，失败则保留列表预览。无需 Provider、编辑器样式或沙箱文件；静态预览不执行脚本、不播放动画、不加载外部资源。
