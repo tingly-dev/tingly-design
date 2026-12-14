@@ -16,6 +16,7 @@
 import type { AnimPlan, ScenePlan } from './motion';
 import { countText } from './motion';
 import { easeAt } from './motionEase';
+import { mixColor } from './motionMagic';
 
 export interface MotionValues {
   opacity: number;
@@ -31,12 +32,24 @@ export interface MotionValues {
   clip: number;
   /** Progress of a `count` (0…1, eased) when the element counts. */
   count?: number;
+  /** Vertical scale when it differs from `scale` (then the horizontal one): a magic move between boxes of another shape. */
+  scaleY?: number;
+  /** Colours and corner radius (px) a magic move tweens; absent outside it. */
+  color?: string;
+  background?: string;
+  radius?: number;
+  /** Vertical corner radius when it differs (`rx / ry`, a scaled magic move's corner correction). */
+  radiusY?: number;
 }
 
 export const NEUTRAL: Readonly<MotionValues> = Object.freeze({ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0, blur: 0, clip: 0 });
 
-/** The fill the runtime gives a plan: an exit (and a replacing key track) must not hold its first frame before it starts. */
-export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'>): 'both' | 'forwards' {
+/**
+ * The fill the runtime gives a plan: an exit (and a replacing key track) must not hold its first frame before it starts;
+ * a magic move acts only inside its transition.
+ */
+export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'>): 'both' | 'forwards' | 'none' {
+  if (plan.kind === 'magic') return 'none';
   return plan.kind === 'out' || (plan.kind === 'keys' && plan.composite === 'replace') ? 'forwards' : 'both';
 }
 
@@ -52,7 +65,17 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
       const [x, y = '0'] = v.trim().split(/\s+/);
       out.x = parseFloat(x);
       out.y = parseFloat(y);
-    } else if (prop === 'scale') out.scale = parseFloat(v);
+    } else if (prop === 'scale') {
+      const [sx, sy] = v.trim().split(/\s+/);
+      out.scale = parseFloat(sx);
+      if (sy != null) out.scaleY = parseFloat(sy);
+    } else if (prop === 'color') out.color = v;
+    else if (prop === 'backgroundColor') out.background = v;
+    else if (prop === 'borderRadius') {
+      const [rx, ry] = v.split('/');
+      out.radius = parseFloat(rx);
+      if (ry != null) out.radiusY = parseFloat(ry);
+    }
     else if (prop === 'rotate') out.rotate = parseFloat(v);
     else if (prop === 'filter') {
       const m = /blur\((-?[\d.]+)px\)/.exec(v);
@@ -72,10 +95,10 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
  */
 export function planProgress(plan: AnimPlan, t: number, rest = false): number | null {
   const fill = fillOf(plan);
-  if (rest && plan.kind !== 'keys') return plan.kind === 'out' ? null : 1;
+  if (rest && plan.kind !== 'keys') return plan.kind === 'out' || plan.kind === 'magic' ? null : 1;
   const local = t - plan.delay;
   if (local < 0) return fill === 'both' ? 0 : null;
-  if (local >= plan.duration) return 1;
+  if (local >= plan.duration) return fill === 'none' ? null : 1;
   return local / plan.duration;
 }
 
@@ -94,13 +117,19 @@ export function planChannels(plan: AnimPlan, p: number): Channels {
   let local = span > 0 ? (eased - offsets[i]) / span : 1;
   // WAAPI eases the segment leaving a keyframe with that keyframe's own easing
   if (typeof kfs[i].easing === 'string') local = easeAt(String(kfs[i].easing), local);
-  const out: Channels = {};
+  const out: Record<string, number | string> = {};
   for (const k of Object.keys(a) as (keyof Channels)[]) {
     const from = a[k]!;
     const to = b[k] ?? from;
-    out[k] = from + (to - from) * local;
+    out[k] = typeof from === 'string' ? mixColor(from, String(to), local) : from + ((to as number) - from) * local;
   }
-  return out;
+  // a uniform scale meeting a two-axis one keeps its value on both axes
+  if (a.scaleY != null || b.scaleY != null) {
+    const ay = a.scaleY ?? a.scale ?? 1;
+    const by = b.scaleY ?? b.scale ?? ay;
+    out.scaleY = ay + (by - ay) * local;
+  }
+  return out as Channels;
 }
 
 function strip(kf: Record<string, string | number>): Record<string, string | number> {
@@ -125,9 +154,17 @@ export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: nu
     const prog = planProgress(p, t, landed);
     if (prog == null) continue;
     const ch = planChannels(p, prog);
-    for (const [k, val] of Object.entries(ch) as [keyof Channels, number][]) {
-      if (p.composite === 'replace' || k === 'opacity' || k === 'blur' || k === 'clip') v[k] = val;
-      else if (k === 'scale') v.scale *= val;
+    const yBefore = v.scaleY ?? v.scale;
+    for (const [k, val] of Object.entries(ch) as [keyof Channels, number & string][]) {
+      if (k === 'scaleY') continue;
+      if (k === 'color' || k === 'background' || k === 'radius' || k === 'radiusY') v[k] = val;
+      else if (k === 'scale') {
+        const y = ch.scaleY ?? val;
+        v.scale = p.composite === 'replace' ? val : v.scale * val;
+        const ny = p.composite === 'replace' ? y : yBefore * y;
+        if (ny !== v.scale) v.scaleY = ny;
+        else delete v.scaleY;
+      } else if (p.composite === 'replace' || k === 'opacity' || k === 'blur' || k === 'clip') v[k] = val;
       else v[k] += val;
     }
   }

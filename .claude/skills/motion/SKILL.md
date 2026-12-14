@@ -42,7 +42,16 @@ A new piece starts from a plain light title scene (and cover) holding only the t
 On the `<section>`:
 
 - `data-duration="4s"` — how long the scene lasts (default 4 s).
-- `data-transition="fade 500ms"` — how the **next** scene comes in: `cut` (default), `fade`, `push`, `magic` (falls back to fade for now).
+- `data-transition="fade 500ms"` — how the **next** scene comes in: `cut` (default), `fade`, `push`, `magic`. An easing may follow the duration: `magic 800ms snappy` (default a smooth ease-out).
+
+### Magic move
+
+`data-transition="magic 800ms"` carries elements across to the next scene instead of cutting them: an element with the same `data-match="name"` in both scenes (or, without one, the same `id`) moves from its old place and size to its new one, turning and changing opacity, colour, background and corner radius on the way; everything else crossfades. Nothing matched plays exactly as `fade`.
+
+- Name the pairs: give both copies the same `id` or `data-match` (use `data-match` when the ids must differ). A name used twice in one scene matches nothing, so it is never guessed.
+- A carried element has no `data-out` in the scene it leaves and no `data-in` in the scene it arrives in (with one, it leaves or enters on its own instead, and the check says so). Only the outermost matched element moves; matched children ride inside it.
+- Text keeps its shape: it scales by font size and moves by the edge its `text-align` sets it from, so a title can shrink into a header. Boxes change shape freely and keep round corners.
+- Absolutely placed elements (`position:absolute` with px `left`/`top`/`width`/`height`) move most predictably; elements in the flow move too, measured in the page.
 
 On any element:
 

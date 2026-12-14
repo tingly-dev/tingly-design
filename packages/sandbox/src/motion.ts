@@ -7,8 +7,8 @@
  * window.dcMotion.mount({ motion, scenes, format, root }) → Promise<MotionStage>
  */
 import { resolveSrc, urlsAgainst } from './urls';
-import { attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDc, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow } from '@dc/core';
-import { animateScene, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
+import { TRANSITION_EASING, alignOf, fillOf, planMagic, type MagicSnapshot, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDc, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow } from '@dc/core';
+import { animateScene, magicElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
 import type { AudioClip } from '@dc/export';
 
@@ -120,7 +120,7 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     parsed.map(({ id, section }) => ({ id, duration: section.getAttribute('data-duration') ?? undefined, transition: section.getAttribute('data-transition') ?? undefined })),
   );
 
-  const hosts: { host: HTMLElement; win: SceneWindow }[] = [];
+  const hosts: { host: HTMLElement; win: SceneWindow; section: HTMLElement; els: Element[] }[] = [];
   const anims: SceneAnim[] = [];
   const embeds: Embed[] = [];
   const issues: MotionStage['issues'] = [];
@@ -195,7 +195,7 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
       x.appendChild(frame);
       if (seekable) embeds.push({ frame, sceneStart: win.start, ready });
     }
-    hosts.push({ host, win });
+    hosts.push({ host, win, section: section as HTMLElement, els });
   });
 
   // scene transitions: the next scene comes in over the one leaving
@@ -203,12 +203,12 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     const next = hosts[i + 1];
     if (!next || win.transition.kind === 'cut') return;
     const at = next.win.start;
-    const opts2: KeyframeAnimationOptions = { delay: at, duration: win.transition.duration, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' };
+    const opts2: KeyframeAnimationOptions = { delay: at, duration: win.transition.duration, easing: win.transition.easing ?? TRANSITION_EASING, fill: 'both' };
     if (win.transition.kind === 'push') {
       next.host.animate([{ transform: `translateX(${W}px)` }, { transform: 'translateX(0px)' }], opts2).pause();
       hosts[i].host.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${-W}px)` }], { ...opts2, fill: 'forwards' }).pause();
     } else {
-      // fade; magic move falls back to it in the spike
+      // fade, and a magic move's crossfade under the elements it carries (added once the layout is final)
       next.host.animate([{ opacity: 0 }, { opacity: 1 }], opts2).pause();
     }
   });
@@ -221,6 +221,7 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
   });
   await Promise.all(faceLinks);
   await loadFonts(root);
+  const magicAnims = magicMoves();
 
   let raf = 0;
   const stage: MotionStage = {
@@ -281,6 +282,7 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     for (const a of anims) a.setTime(t);
     // scene transitions are on the hosts
     for (const { host } of hosts) for (const a of host.getAnimations()) a.currentTime = t;
+    for (const a of magicAnims) a.currentTime = t;
     for (const { host, win } of hosts) {
       const last = win === timeline.scenes[timeline.scenes.length - 1];
       const on = t >= win.start && (t < win.start + win.duration || (last && t <= win.start + win.duration));
@@ -288,8 +290,78 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     }
   }
 
+  /**
+   * Magic moves (core motionMagic.ts): pair the elements of each magic transition, measure both copies with
+   * every animation set aside (the layout and look as written) and carry each pair across the overlap.
+   */
+  function magicMoves(): Animation[] {
+    const out: Animation[] = [];
+    const jobs = hosts.flatMap((h, i) => (h.win.transition.kind === 'magic' && hosts[i + 1] ? [[h, hosts[i + 1]] as const] : []));
+    if (!jobs.length) return out;
+    const all = root.getAnimations({ subtree: true });
+    const effects = all.map((a) => a.effect);
+    for (const a of all) a.effect = null;
+    const planned = jobs.map(([a, b]) => {
+      const measure = (h: (typeof hosts)[number]) => {
+        const sr = h.section.getBoundingClientRect();
+        const k = sr.width / (h.section.offsetWidth || W) || 1;
+        return (_s: 'out' | 'in', index: number): MagicSnapshot => snapshot(h.els[index], sr, k);
+      };
+      const mOut = measure(a);
+      const mIn = measure(b);
+      const plan = planMagic(magicElementsOf(a.els), magicElementsOf(b.els), a.win.duration, a.win.transition, (scene, index) => (scene === 'out' ? mOut : mIn)(scene, index));
+      for (const is of plan.issues) {
+        const h = is.scene === 'out' ? a : b;
+        issues.push({ scene: h.win.id, level: is.level, message: `<${h.els[is.index].tagName.toLowerCase()}> ${is.message}` });
+      }
+      return { a, b, plan };
+    });
+    all.forEach((a, i) => (a.effect = effects[i]));
+    for (const { a, b, plan } of planned) {
+      for (const [h, plans] of [
+        [a, plan.out],
+        [b, plan.in],
+      ] as const) {
+        for (const p of plans) {
+          const anim = h.els[p.index].animate(p.keyframes as Keyframe[], { delay: h.win.start + p.delay, duration: p.duration, easing: p.easing, fill: fillOf(p), composite: p.composite });
+          anim.pause();
+          out.push(anim);
+        }
+      }
+    }
+    return out;
+  }
+
   await stage.seek(0);
   return stage;
+}
+
+/** What a magic move reads of an element: its layout box in scene px (centre as drawn), and its look as computed. */
+function snapshot(el: Element, sectionRect: DOMRect, k: number): MagicSnapshot {
+  const r = el.getBoundingClientRect();
+  const cx = (r.left + r.width / 2 - sectionRect.left) / k;
+  const cy = (r.top + r.height / 2 - sectionRect.top) / k;
+  const html = el instanceof HTMLElement;
+  const w = html ? el.offsetWidth : r.width / k;
+  const h = html ? el.offsetHeight : r.height / k;
+  const cs = getComputedStyle(el);
+  let rotate = parseFloat(cs.rotate) || 0;
+  const m = /^matrix\(([^)]*)\)$/.exec(cs.transform);
+  if (m) {
+    const [a, b] = m[1].split(',').map(Number);
+    rotate += (Math.atan2(b, a) * 180) / Math.PI;
+  }
+  const text = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim());
+  return {
+    box: { x: cx - w / 2, y: cy - h / 2, w, h },
+    opacity: Number(cs.opacity),
+    rotate,
+    color: cs.color,
+    background: cs.backgroundColor,
+    radius: parseFloat(cs.borderTopLeftRadius) || 0,
+    fontSize: parseFloat(cs.fontSize) || undefined,
+    ...(text ? { text, align: alignOf(cs.textAlign) } : {}),
+  };
 }
 
 /**

@@ -1,6 +1,6 @@
 # Motion, first class: what we borrow, the model, and the branch stack
 
-Status: **方案 + 第 01 层已实施** (springs and the CSS easing evaluator, the pure sampler and the piece model, §4 and §10). Everything from layer 02 on is a proposal. This note sits on top of [motion.md](./motion.md) (the format), [motion-editing.md](./motion-editing.md) (the stage and the timeline), [motion-effects.md](./motion-effects.md), [motion-taste.md](./motion-taste.md), [motion-video-model.md](./motion-video-model.md) and [motion-postproduction.md](./motion-postproduction.md); read those for what exists. It does not change their decisions (format E: timing as attributes on the element, one clock, compiled to paused Web Animations); it fills the gaps between "a scene that plays itself" and a motion tool people and agents reach for first.
+Status: **方案 + 第 01 层与 02b 层已实施** (springs and the CSS easing evaluator, the pure sampler and the piece model, §4 and §10; magic move, [motion-magic.md](./motion-magic.md)). Everything from layer 02 on is a proposal. This note sits on top of [motion.md](./motion.md) (the format), [motion-editing.md](./motion-editing.md) (the stage and the timeline), [motion-effects.md](./motion-effects.md), [motion-taste.md](./motion-taste.md), [motion-video-model.md](./motion-video-model.md) and [motion-postproduction.md](./motion-postproduction.md); read those for what exists. It does not change their decisions (format E: timing as attributes on the element, one clock, compiled to paused Web Animations); it fills the gaps between "a scene that plays itself" and a motion tool people and agents reach for first.
 
 ## 1. Where we stand
 
@@ -13,7 +13,7 @@ What is missing, measured against the tools in §2:
 | Physical motion | `spring` is one overshooting `cubic-bezier`; no bounce or stiffness to say | Everything moves on the same three curves; "make it bouncier" has no knob |
 | Choreography | Automatic stagger in source order only; a group cannot say "children 80 ms apart" | Agents write ten `@start`s by hand and they drift when one moves |
 | Change of state | A new state is a copy of the element fading in over the old (motion.md §11) | The commonest demo beat costs two elements and an exact overlay |
-| Smart Animate / Magic Move | `data-transition="magic"` falls back to a fade | The single most "designed" transition is missing |
+| Smart Animate / Magic Move | Implemented in layer 02b ([motion-magic.md](./motion-magic.md)); before it `magic` was a fade | — |
 | Text | `type` clips the width; no caret, no erase, no per-word / per-line | Kinetic type, the staple of promo video, is weak |
 | Paths | Cursor paths are measured pixel keys per format | Moving the button strands the cursor |
 | A model to reason about | Only the browser knows what is on screen at `t` | An agent, a checker or a Lottie writer cannot ask "what is this element's opacity at 1.2 s" without Chrome |
@@ -89,7 +89,7 @@ A spring is compiled to a CSS `linear()` easing (Motion One's approach): the dam
 | `data-to="@2s text:Done; background:#16a34a"` | Framer variants, AE hold keys | A change of state at a time: text and / or style applied from `t` (with an optional crossfade duration), one attribute instead of an overlay copy |
 | `data-path="#btn @1.4s, #cta @2.6s smooth"` | AE motion paths, motion.md §11 finding | Move to other elements' anchors, resolved after layout in each format |
 | `data-keys` properties `blur`, `color`, `background`, `radius`, `width`, `height` | AE / Smart Animate | More animatable properties, each with a sampler rule |
-| `data-transition="magic 600ms snappy"` really interpolating | Keynote Magic Move, Figma Smart Animate | Same `id` (or `data-match`) in both scenes: position, size, rotation, opacity, colours and radius tweened across the overlap; others fade |
+| `data-transition="magic 600ms snappy"` really interpolating (**implemented**, [motion-magic.md](./motion-magic.md)) | Keynote Magic Move, Figma Smart Animate | Same `data-match` (or `id`) in both scenes: position, size, rotation, opacity, colours and radius tweened across the overlap; others fade |
 
 ## 5. Runtime and playback
 

@@ -40,7 +40,7 @@ export default {
   loss: {
     renamed: 'Its id became “{{detail}}” for the target.',
     hiddenRemoved: 'It was marked hidden; the new page is visible.',
-    transitionMagic: 'A magic transition plays as a fade in motion.',
+    transitionMagic: 'A magic transition carries elements with the same id across in motion; the rest fade.',
     transitionUnknown: 'The transition “{{detail}}” is not known and was dropped.',
     buildsAsEntrances: '{{count}} build steps became timed entrances.',
     timingDropped: '{{count}} timing attributes were dropped.',

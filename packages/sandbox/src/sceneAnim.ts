@@ -5,7 +5,7 @@
  * stage (runtime.tsx, the scene under the playhead) both use this, so what
  * you edit and what you export are drawn by the same rules.
  */
-import { countText, easeProgress, fillOf, planScene, type SceneElement } from '@dc/core';
+import { countText, easeProgress, fillOf, planScene, type MagicElement, type SceneElement } from '@dc/core';
 import { syncGifs } from './gifSync';
 
 interface Counter {
@@ -19,7 +19,7 @@ interface Counter {
 interface Placed {
   el: Element;
   anim: Animation;
-  kind: 'in' | 'out' | 'keys';
+  kind: 'in' | 'out' | 'keys' | 'magic';
 }
 
 export interface SceneAnim {
@@ -46,12 +46,25 @@ export interface SceneAnim {
  * descendants in source order, the list `planScene` indexes into; `start` is
  * where the scene begins on the timeline.
  */
-export function animateScene(els: Element[], start: number, duration: number): SceneAnim {
-  const elements: SceneElement[] = els.map((el) => ({
+export function sceneElementsOf(els: Element[]): SceneElement[] {
+  return els.map((el) => ({
     tag: el.tagName.toLowerCase(),
     attrs: Object.fromEntries(Array.from(el.attributes).map((a) => [a.name, a.value])),
     text: el.children.length ? undefined : (el.textContent ?? ''),
   }));
+}
+
+/** The same list with each element's parent index, as a magic move matches it (core `matchMagic`). */
+export function magicElementsOf(els: Element[]): MagicElement[] {
+  const at = new Map(els.map((el, i) => [el, i]));
+  return sceneElementsOf(els).map((e, i) => {
+    const parent = i > 0 && els[i].parentElement ? at.get(els[i].parentElement!) : undefined;
+    return parent != null ? { ...e, parent } : e;
+  });
+}
+
+export function animateScene(els: Element[], start: number, duration: number): SceneAnim {
+  const elements = sceneElementsOf(els);
   const plan = planScene(elements, duration);
   const placed: Placed[] = [];
   const counters: Counter[] = [];
