@@ -58,6 +58,7 @@ function Portal({ healthState }: { healthState: HealthProbe }) {
   const deps: PortalDeps = {
     api,
     capabilities: health?.backendCapabilities,
+    legacyDuplicate: health?.duplicateProject,
     linksOn: health?.backendCapabilities === undefined && health?.links !== false,
     projectsPath: health?.projectsPath ?? '',
     projectsInRepo: !!health?.projectsInRepo,

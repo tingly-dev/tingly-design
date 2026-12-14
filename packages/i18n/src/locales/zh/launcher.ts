@@ -298,6 +298,9 @@ export default {
     noMatch: '没有匹配的内容。',
     loading: '正在查看…',
   },
+  duplicate: '复制项目',
+  openCopy: '打开副本',
+  duplicated: '已创建 {{name}}',
   rowMenu: '{{title}} 的更多操作',
   list: {
     name: '名称',

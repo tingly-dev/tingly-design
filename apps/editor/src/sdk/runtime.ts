@@ -19,6 +19,7 @@ export interface EditorHost {
   builtinGit?: boolean;
   export?: boolean;
   capabilities?: BackendCapabilities;
+  legacyDuplicate?: boolean;
 }
 export let host: EditorHost | null = null;
 
@@ -31,7 +32,9 @@ export function attachHost(next: EditorHost): () => void {
 // The SPA has one health probe but no SDK host. Never fall through from an SDK session
 // with legacy health to capabilities from a previous surface.
 let spaCapabilities: BackendCapabilities | undefined;
-export function setSpaCapabilities(value: BackendCapabilities | undefined) {
+let spaLegacyDuplicate: boolean | undefined;
+export function setSpaCapabilities(value: BackendCapabilities | undefined, legacyDuplicate?: boolean) {
+  spaLegacyDuplicate = legacyDuplicate;
   spaCapabilities = value;
 }
 export function legacyBackend() {
@@ -40,7 +43,7 @@ export function legacyBackend() {
 
 export function supports(key: keyof BackendCapabilities): boolean {
   if (host && (key === 'agent' || key === 'git') && !host[key]) return false;
-  return backendSupports(host ? host.capabilities : spaCapabilities, key);
+  return backendSupports(host ? host.capabilities : spaCapabilities, key, host ? host.legacyDuplicate : spaLegacyDuplicate);
 }
 
 /** A host callback and the built-in surface are independent. Neither grants HTTP access. */

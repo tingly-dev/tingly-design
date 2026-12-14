@@ -88,6 +88,7 @@ export function projectRoute(p: string) {
   return {
     /** PATCH, DELETE: rename/file a project, move it to the trash */
     base,
+    duplicate: `${base}/duplicate`,
     imageGen: `${base}/image-gen`,
     references: `${base}/references`,
     /** the whole project as a zip; `full: false` leaves out the journal and installed systems */
@@ -331,6 +332,7 @@ export interface ApiClient {
   references(p: string): Promise<Reference[]>;
   setReferences(p: string, paths: string[]): Promise<Reference[]>;
   unlink(p: string): Promise<{ ok: true }>;
+  duplicateProject(p: string, name?: string): Promise<{ name: string }>;
   trashProject(p: string): Promise<{ id: string }>;
   trash(): Promise<TrashedProject[]>;
   restoreTrashed(id: string): Promise<{ name: string }>;

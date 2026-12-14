@@ -85,6 +85,7 @@ export let api: ApiClient = gated(createApi(browserTransport({ tokenSource: () =
 
 /** An explicit backend capability set is an allowlist, including for commands invoked by key. */
 export function canCallApi(method: keyof ApiClient): boolean {
+  if (method === 'duplicateProject') return supports(method);
   if (legacyBackend()) return true;
   switch (method) {
     case 'health': case 'files': case 'rawBase': case 'rawUrl': case 'frameBase': case 'entryUrl': case 'renderedUrl': return true;

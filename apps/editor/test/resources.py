@@ -116,16 +116,24 @@ with sync_playwright() as pw:
     page = browser.new_page()
     calls, errors = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
+    legacy_copy = False
+    pending = []
     caps = {'projects': True, 'write': True, 'assets': True}
     def portal(route):
         path = route.request.url.split('/api/')[-1]
         calls.append(path)
         if path == 'health':
-            return route.fulfill(json={'ok': True, 'backendCapabilities': caps})
+            return route.fulfill(json={'ok': True, 'duplicateProject': legacy_copy,
+                                       **({} if caps is None else {'backendCapabilities': caps})})
+        if path == 'trash':
+            return route.fulfill(json=[])
+        if path == 'projects/canvas/duplicate':
+            pending.append(route)
+            return
         if path == 'projects':
             return route.fulfill(json=[
                 dict(name='empty', title='Empty', kind='design-system', count=0, preview={'kind':'design-system', 'glance':{}}),
-                dict(name='missing', title='Missing', kind='design-system', count=0, preview={'kind':'design-system'}),
+                dict(name='missing', path='/outside', title='Missing', kind='design-system', count=0, preview={'kind':'design-system'}),
                 dict(name='canvas', title='Canvas', kind='design', count=0, preview={'kind':'design','boards':[]}),
             ])
         return route.abort()
@@ -151,6 +159,40 @@ with sync_playwright() as pw:
                   'createProject','patchProject','trashProject','restoreTrashed','purgeTrashed'].filter(canCallApi);
         }""")
         assert actual == allowed, (grant, actual)
+    action = page.get_by_role('menuitem', name='Duplicate project')
+    more = page.locator('[data-more=canvas]')
+    for grant, legacy_copy, allowed in [
+        (None, False, False), (None, True, True),
+        ({'write': True, 'createProject': True}, False, False),
+        ({'duplicateProject': True}, True, False),
+        ({'duplicateProject': False, 'write': True}, True, False),
+        ({'duplicateProject': True, 'write': True}, False, True),
+    ]:
+        caps = None if grant is None else {'projects': True, **grant}
+        page.goto(sys.argv[1] + '/?lang=en')
+        page.locator('[data-project=canvas]').wait_for()
+        assert page.evaluate("async () => (await import('/src/api.ts')).canCallApi('duplicateProject')") == allowed
+        if grant is None:
+            page.locator('[data-more=missing]').click()
+            expect(action).to_have_count(0)
+            page.keyboard.press('Escape')
+            more.click()
+            expect(action).to_have_count(int(allowed))
+            expect(page.locator('[data-new-menu]')).to_be_visible()
+        else:
+            expect(page.locator('[data-more=missing]')).to_have_count(0)
+            expect(more).to_have_count(int(allowed))
+    more.click()
+    with page.expect_request('**/duplicate'):
+        action.click()
+    more.click()
+    expect(action).to_be_disabled()
+    assert len(pending) == 1
+    pending[0].fulfill(status=500, json={'error': 'Copy failed'})
+    expect(action).to_be_enabled()
+    expect(page.get_by_text('Copy failed', exact=True)).to_be_visible()
+    expect(page.locator('[data-project]')).to_have_count(3)
+    expect(page.locator('[data-project=canvas]')).to_contain_text('Canvas')
     assert not errors, errors
     browser.close()
     print('PASS partial Portal and operation gates')

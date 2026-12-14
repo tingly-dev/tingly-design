@@ -101,6 +101,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, ...acti
     }
     probe.current.result.then((health) => {
       if (!active) return;
+      session.legacyDuplicate = health.duplicateProject;
       session.capabilities = health.backendCapabilities;
       setState({ health, settled: true });
     }, (e: Error) => { if (active) setError(e.message); });

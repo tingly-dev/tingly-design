@@ -28,6 +28,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `assets` | Browser-readable project resources at `P/raw/…`, **not** upload, deletion, listing or Files pane support. |
 | `projects` | List project cards and resolve a project key. No filesystem browsing. |
 | `createProject` | With `write`, create a managed blank project, optional size. No path, look, template or Git initialization. |
+| `duplicateProject` | Requires `write` and an explicit grant. Never inferred from creation. See below for legacy health. |
 | `renameProject` | With `write`, patch only `title`, never the folder name or group. |
 | `trashProject` | With `write`, move a project to trash. No permanent deletion. |
 | `trash` | List trashed projects. |
@@ -42,6 +43,14 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `git` | Repository status, commits and stages. |
 | `export` | Backend export/render jobs, not client-side drawing. |
 | `history` | History tools such as versions/restore and applicable tab history. A journal alone does not qualify. |
+
+### Independent managed copies
+
+`backendSupports(health.backendCapabilities, 'duplicateProject', health.duplicateProject)` requires both `write` and `duplicateProject` exactly true in an explicit allowlist. Only when the whole object is absent does the top-level `duplicateProject: true` opt in under legacy write rules. Older servers grant no copy. Adding a one-key allowlist to Node would unintentionally turn off folder links and legacy operations.
+
+`duplicateProject(p, name?)` sends `POST /api/projects/{p}/duplicate`. An empty body or `{}` picks `-copy`, `-copy-2`, … truncating the source prefix to keep the key within 64 characters. Optional `{"name":"custom"}` selects a free managed key, never a path. Use the actual `200 {name}` to find the copy. Title: source title (or source key) plus ` (copy)` or `（副本）` per `x-dc-lang` / `Accept-Language`. Errors: 400 `badRequest` (including extra fields), `badProjectName` or `badIndex`; 404 `noProject` for missing, external or linked sources or symlink indexes; 409 `projectExists` on explicit collision; 500 `writeFailed` on unsafe tracked content or write failure. Failures clean up staging. Go retains its 512 KiB index limit; Node has no corresponding size cap.
+
+All six kinds copy tracked text and supported ordinary files in `uploads/`, `assets/`, `fonts/`, dashboard `data/` and installed `ds/<id>/` (tokens.json, README.md, assets, fonts). Design-system root tokens.json and tokens.css are content. Skip restricted attachments, nested projects, symlinks, hidden paths, local configuration, history, sessions, Git, node_modules and renders. Credential filtering matches obvious path segments, **not file contents**.
 
 ## What a project needs
 
@@ -67,6 +76,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Open | `health` `files` | base | Yes | Stop on failure, including auth errors. |
 | Discovery | `projects` `resolve` | `projects` | Six kinds and key lookup | Supply canonical key; no Portal needed. |
 | Create | `createProject` | `createProject+write` | Yes | Managed blanks only. |
+| Duplicate | `duplicateProject` | `duplicateProject+write` | Yes | Managed only; no fallback via export. |
 | Rename | `patchProject` | `renameProject+write` | Yes | Title only. |
 | Recycle | `trashProject` | `trashProject+write` | Yes | No permanent deletion. |
 | Trash list | `trash` | `trash` | Yes | No Recently deleted view. |
@@ -177,4 +187,4 @@ For Go, build with `go build -C go -o "$work/backend" ./cmd/td-server` and run `
 
 ### Browser integration check
 
-Build `pnpm --filter @dc/sandbox build` and run `python3 -I apps/editor/test/backend.py node` from the repository root with Playwright Chromium installed. The test starts its own Vite and API processes on loopback, edits disposable copies of all six kinds and checks persisted titles on disk. `go` instead of `node` selects the full six-kind profile (including managed creation, resources, events and persistent journal); use `BACKEND_GO_DIR` for a candidate module. With no arguments the test runs both profiles. The original Canvas-only handler cannot pass the Go profile. The test mounts a separate React host using `createDesignClient`, and supplies browser access to private raw images through an authenticated gateway after restart. A successful dashboard file read says nothing about connector query support.
+Build `pnpm --filter @dc/sandbox build` and run `python3 -I apps/editor/test/backend.py node` from the repository root with Playwright Chromium installed. The test starts its own Vite and API processes on loopback, edits disposable copies of all six kinds and checks collisions, localized copies, independent edits and persisted titles on disk. Set `BACKEND_NODE_ENTRY` for a candidate Node entry point, `DUPLICATE_SHOTS` for bilingual Portal screenshots. `go` instead of `node` selects the full six-kind profile (including managed creation, resources, events and persistent journal); use `BACKEND_GO_DIR` for a candidate module. With no arguments the test runs both profiles. The original Canvas-only handler cannot pass the Go profile. The test mounts a separate React host using `createDesignClient`, and supplies browser access to private raw images through an authenticated gateway after restart. A successful dashboard file read says nothing about connector query support.

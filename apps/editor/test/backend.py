@@ -71,10 +71,12 @@ def watch(page, projects, sdk, save):
 
 def lifecycle(page, base, projects):
     page.goto(base)
+    # Copies push the source below the fold; scrolling dismisses a card menu.
+    page.locator('.lsearch input').fill('docs')
     more = page.locator('[data-more="docs"]')
     more.click()
     items = page.get_by_role('menuitem')
-    expect(items).to_have_count(2)
+    expect(items).to_have_count(3)
     items.first.click()
     field = page.locator('.menu-form input')
     field.fill('Recovered title')
@@ -115,7 +117,7 @@ def run(browser, backend):
             command = [work / 'server', '-addr', f'127.0.0.1:{api}']
         else:
             assert backend == 'node'
-            command = ['node', '--import', 'tsx', 'apps/server/src/index.ts']
+            command = ['node', '--import', 'tsx', os.getenv('BACKEND_NODE_ENTRY', 'apps/server/src/index.ts')]
         server = stack.enter_context(service(command, ROOT, f'http://127.0.0.1:{api}/api/health',
                                     DC_PROJECTS=str(projects), PORT=str(api)))
         stack.enter_context(service(['node_modules/.bin/vite', '--host', '127.0.0.1', '--strictPort'],
@@ -132,11 +134,22 @@ def run(browser, backend):
         page.route('**/sandbox/*', lambda route: route.fulfill(path=ROOT / 'packages/sandbox/dist' / Path(route.request.url).name))
         if backend == 'go':
             caps = page.request.get(base + '/api/health').json()['backendCapabilities']
-            expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'renameProject',
+            expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'duplicateProject', 'renameProject',
                         'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload'}
             enabled = {k for k, v in caps.items() if v is True}
             assert enabled == expected, (expected - enabled, enabled - expected)
+        else:
+            health = page.request.get(base + '/api/health').json()
+            assert health['duplicateProject'] is True and 'backendCapabilities' not in health
         title = page.locator('h1.dashtitle')
+
+        if shots := os.getenv('DUPLICATE_SHOTS'):
+            for lang in ('en', 'zh'):
+                for theme in ('light', 'dark'):
+                    page.goto(base + f'/?lang={lang}&theme={theme}')
+                    page.locator('[data-more="design"]').click()
+                    page.get_by_role('menuitem', name='Duplicate project' if lang == 'en' else '复制项目').wait_for()
+                    page.screenshot(path=Path(shots) / f'copy-{lang}-{theme}.png', animations='disabled')
 
         def save(name, index, value):
             title.dblclick()
@@ -162,7 +175,32 @@ def run(browser, backend):
             if kind == 'dashboard':
                 expect(page.frame_locator('.dashframe').locator('.tb-members')).to_contain_text('Ava', timeout=15000)
             expect(title).to_have_text('Existing ' + kind)
-            page.goto(base)
+            # Reserve the first key through the SDK, then let the Portal request automatic naming.
+            first = page.evaluate("""async p => {
+              const {api} = await import('/src/api.ts');
+              return await api.duplicateProject(p, p + '-copy');
+            }""", kind)
+            assert first == {'name': kind + '-copy'}
+            collision = page.request.post(base + '/api/projects/' + kind + '/duplicate', data=first)
+            assert collision.status == 409
+            lang, action, suffix = ('zh', '复制项目', '（副本）') if kind == 'slides' else ('en', 'Duplicate project', ' (copy)')
+            page.goto(base + '/?lang=' + lang)
+            page.locator(f'[data-more="{kind}"]').click()
+            with page.expect_response(lambda r: r.url.endswith('/duplicate')) as copied:
+                page.get_by_role('menuitem', name=action).click()
+            assert copied.value.status == 200 and copied.value.request.post_data_json == {}
+            key = copied.value.json()['name']
+            assert key == kind + '-copy-2'
+            card = page.locator(f'[data-project="{key}"]')
+            expect(card).to_be_focused()
+            card.click()
+            expect(title).to_have_text('Existing ' + kind + suffix)
+            save(key, index, 'Independent ' + kind)
+            page.reload()
+            expect(title).to_have_text('Independent ' + kind)
+            sdk(kind)
+            expect(title).to_have_text('Existing ' + kind)
+            page.goto(base + '/?lang=en')
             page.locator('[data-new-menu]').click()
             if backend == 'go':
                 expect(page.locator('[data-new]')).to_have_count(6)

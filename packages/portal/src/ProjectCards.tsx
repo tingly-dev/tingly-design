@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { type ProjectCard, type ProjectKind } from '@dc/core';
-import { FileZip, GroupFolder, More, Plus, Rename, Trash, Unlink } from '@dc/editor-kit/components/icons';
+import { CopyPicture, FileZip, GroupFolder, More, Plus, Rename, Trash, Unlink } from '@dc/editor-kit/components/icons';
 import { Menu, MenuDivider, MenuItem } from '@dc/editor-kit/components/Menu';
 import { useElementSize } from '@dc/editor-kit/hooks';
 import { usePortal } from './deps';
@@ -23,7 +23,7 @@ export function ago(t: TFunction, iso: string | null): string {
 function MoreButton({ p, onMore }: { p: ProjectCard; onMore: (name: string, at: DOMRect) => void }) {
   const { t } = useTranslation();
   const { can } = usePortal();
-  if (!can.legacy && !can.rename && (!can.remove || p.path)) return null;
+  if (!can.legacy && !can.rename && (!(can.remove || can.duplicate) || p.path)) return null;
   return (
     <button className="lmore" aria-label={t('launcher.rowMenu', { title: p.title || p.name })} data-more={p.name} onClick={(e) => onMore(p.name, e.currentTarget.getBoundingClientRect())}>
       <More />
@@ -116,7 +116,7 @@ function MenuInput({ value, onChange, onEnter, label, placeholder }: { value: st
 }
 
 /** What a project's ⋯ opens: its actions, then the rename box or the group list. */
-export function ProjectActions({ p, at, groups, onClose, onRename, onMove, onSub, onUnlink, onDelete }: { p: ProjectCard; at: { x: number; y: number }; groups: string[]; onClose: () => void; onRename: (title: string) => void; onMove: (group: string) => void; onSub?: () => void; onUnlink: () => void; onDelete: () => void }) {
+export function ProjectActions({ p, at, groups, onClose, onRename, onDuplicate, copying, onMove, onSub, onUnlink, onDelete }: { p: ProjectCard; at: { x: number; y: number }; groups: string[]; onClose: () => void; onDuplicate: () => void; copying: boolean; onRename: (title: string) => void; onMove: (group: string) => void; onSub?: () => void; onUnlink: () => void; onDelete: () => void }) {
   const { t } = useTranslation();
   const { can, archive } = usePortal();
   const [step, setStep] = useState<'menu' | 'rename' | 'group'>('menu');
@@ -130,6 +130,9 @@ export function ProjectActions({ p, at, groups, onClose, onRename, onMove, onSub
       {step === 'menu' && (
         <>
           {can.rename && <MenuItem label={t('launcher.rename.menu')} icon={<Rename />} onSelect={() => setStep('rename')} />}
+          {can.duplicate && !p.path && (
+            <MenuItem label={t('launcher.duplicate')} icon={<CopyPicture />} disabled={copying} onSelect={() => (onClose(), onDuplicate())} />
+          )}
           {can.legacy && <MenuItem label={t('launcher.group.moveTo')} icon={<GroupFolder />} onSelect={() => (setText(''), setStep('group'))} />}
           {onSub && <MenuItem label={t('launcher.sub.menu')} icon={<Plus />} onSelect={() => (onSub(), onClose())} />}
           {can.legacy && <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), void archive.saveProjectArchive(p.name, true))} />}
