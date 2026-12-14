@@ -1,3 +1,4 @@
+import { editorBody } from '../sdk/runtime';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BANDS, bandHeight, bandHeightSet, dragBandHeight, keepBandHeight, resetBandHeight, restoreBandHeight, type BandId } from '../bandHeight';
@@ -30,14 +31,14 @@ export function BandResizer({
   const drag = useRef<{ y: number; h: number; moved: boolean } | null>(null);
   const [height, setHeight] = useState(() => bandHeight(id));
   // a drag cut short by the band closing must not leave the page dragging or the band painted unsaved
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const body = editorBody();
+    return () => {
       if (!drag.current) return;
-      document.body.classList.remove('resizing-band');
-      restoreBandHeight(id);
-    },
-    [id],
-  );
+      body.classList.remove('resizing-band');
+      if (body === editorBody()) restoreBandHeight(id);
+    };
+  }, [id]);
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -46,7 +47,7 @@ export function BandResizer({
     const h = current();
     setHeight(h);
     drag.current = { y: e.clientY, h, moved: false };
-    document.body.classList.add('resizing-band');
+    editorBody().classList.add('resizing-band');
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
@@ -59,7 +60,7 @@ export function BandResizer({
     const d = drag.current;
     if (!d) return;
     drag.current = null;
-    document.body.classList.remove('resizing-band');
+    editorBody().classList.remove('resizing-band');
     // a click without a move, or a cancelled drag, keeps (or gives back) the height it began with
     if (keep && d.moved) {
       // what is saved is what is shown: paint the final height, not only the last move's

@@ -1,3 +1,4 @@
+import { portalContainer } from '../sdk/runtime';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Menu, MenuItem } from './Menu';
@@ -109,6 +110,6 @@ export function CornerBar({ anchor, items, label, maxVisible = 3 }: {
         </Menu>
       )}
     </>,
-    document.body,
+    portalContainer(),
   );
 }

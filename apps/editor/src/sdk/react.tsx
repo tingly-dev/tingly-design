@@ -13,6 +13,8 @@ import { stopDrags } from '../components/windowDrag';
 import { resetSearchIndex, useSearchFiles } from '../search';
 import { useDocs } from '../components/docs/docs';
 import { useDash } from '../components/dash/dash';
+import { applySideWidths } from '../sideWidth';
+import { applyBandHeights } from '../bandHeight';
 import { attachHost, type EditorHost } from './runtime';
 
 /** Opens a host surface, never authorizes a write. */
@@ -80,7 +82,10 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, ...acti
   const probe = useRef<{ client: ApiClient; attempt: number; result: ReturnType<ApiClient['health']> } | null>(null);
   const [error, setError] = useState<string>();
   useLayoutEffect(() => {
-    const session: EditorHost = { root: root.current!, project, topBar, agent, git, builtinAgent, builtinGit, export: showExport, capabilities: {},
+    const portals = document.createElement('div');
+    portals.dataset.designPortals = '';
+    portals.style.display = 'contents';
+    const session: EditorHost = { portals, root: root.current!, project, topBar, agent, git, builtinAgent, builtinGit, export: showExport, capabilities: {},
       get navigate() { return current.current.navigate; },
       get onOpenProject() { return current.current.onOpenProject; },
       get onOpenFolder() { return current.current.onOpenFolder; },
@@ -92,6 +97,9 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, ...acti
     try { restoreAssets = bindAssets(assetBase); }
     catch (e) { detach(); throw e; }
     const restoreClient = bindClient(client);
+    document.body.append(portals);
+    applySideWidths();
+    applyBandHeights();
     let active = true;
     setState(null);
     setError(undefined);
@@ -115,6 +123,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, ...acti
       useSearchFiles.setState(useSearchFiles.getInitialState(), true);
       useDocs.setState(useDocs.getInitialState(), true);
       useDash.setState(useDash.getInitialState(), true);
+      portals.remove();
       restoreClient();
       restoreAssets();
       detach();
@@ -122,7 +131,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, ...acti
   }, [client, assetBase, project, topBar, agent, git, builtinAgent, builtinGit, showExport, attempt]);
   return (
     <div ref={root} data-design-editor="" style={{ height: '100%', contain: 'layout paint', ...(!topBar && { '--topbar-h': '0px' }) }}>
-      <MuiProvider>
+      <MuiProvider embedded>
         {error && <div role="alert">{t('app.open.failed', { error })} <button className="btn outline" onClick={() => retry(attempt + 1)}>{t('common.retry')}</button></div>}
         {state && <Console project={project} healthState={state} />}
         <ProjectImportResultHost />

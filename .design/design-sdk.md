@@ -10,7 +10,7 @@
 | `tingly-design/contract` | 共享 DTO、能力判断、路径与传输契约 | 从 core 挑选；不加载 React、DOM、Node 或服务器 |
 | `tingly-design/client` | 公开薄工厂 `createDesignClient({baseUrl, token?})`，内部调用 `createApi(transport, server)` | 复用 `@dc/api-client` 和契约；无编辑器状态，导入不读页面地址 |
 | `tingly-design/react` | 具名 `DesignProvider`、`DesignEditor` | 入口 `apps/editor/src/sdk/index.ts`；复用客户端、编辑器和 kind loaders，不启动 SPA 或门户 |
-| `tingly-design/styles.css`、`tingly-design/sandbox/*` | 样式引入一次，复制完整 sandbox 目录 | React 与 ReactDOM 19 由宿主提供；样式与 body 浮层共享文档，不保证 CSS 隔离 |
+| `tingly-design/styles.css`、`tingly-design/sandbox/*` | 样式引入一次，复制完整 sandbox 目录 | React 与 ReactDOM 19 由宿主提供；同页嵌入，SDK 样式仅作用于编辑器和专属浮层，宿主全局规则仍可能影响编辑器 |
 
 可选 `/core` 只在有独立消费者时暴露所需纯函数。不把私有 `@dc/*` 变成安装步骤，不把 store、Hono、CLI 或整套内部 API 变成稳定公共面。[bundle 脚本](../scripts/bundle.mjs)目前构造 CLI/服务与静态目录；[发布流程](../.github/workflows/release.yml)有同一主包的 scoped 和 unscoped 名称。SDK 以 `tingly-design` 为消费名，不新增独立发布物，也不在此改变现有发布通道。
 

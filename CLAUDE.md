@@ -180,7 +180,7 @@ artifact/         private reference material; never publish
 
 # Embedding
 
-Before changing the SDK, backend capability contract or package exports, read `.design/design-sdk.md` (target and integration gates) and `.design/suite-architecture.md` (current seams). Keep workspace packages private; a proposed subpath is not a shipped API.
+Before changing the SDK, backend capability contract or package exports, read `.design/design-sdk.md` (target and integration gates) and `.design/suite-architecture.md` (current seams). Keep workspace packages private; a proposed subpath is not a shipped API. The React SDK scopes its CSS at build time (`apps/editor/vite.sdk.config.ts`); use `portalContainer()` for editor body portals and `editorBody()` / `editorRoot()` for document styling, not host globals. See `.design/react-sdk.md` and `apps/editor/test/host_styles.py`.
 
 Register a product in `apps/editor/src/surface.ts` with a core `SurfaceDefinition` and a thin, store-free Frame (brand, navigation, identity). Keep the protocol mount distinct from the product id. Reuse Console, TopBar, RequestBar and the kind loaders. `PortalDeps` is for portal actions and slots only, never editor state. Read `.design/suite-architecture.md` §2.3 and `.design/portal-package.md` before extending either.
 

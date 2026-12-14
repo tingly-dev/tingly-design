@@ -12,7 +12,7 @@ Keep the two existing npm names for the same CLI bundle. No workspace package is
 
 The host supplies React and ReactDOM 19. They are optional peers so installing the CLI alone does not fetch them. `tingly-design/react` exports `DesignProvider` and `DesignEditor`; import `tingly-design/styles.css` once. Copy the complete `node_modules/tingly-design/sandbox/` to a web root such as `public/design/sandbox/`, then pass `assetBase="/design"` to the provider. A bundler may also resolve individual files through `tingly-design/sandbox/*`.
 
-Vite library mode keeps the six console imports lazy. CommonJS dependencies must also use the host's React through ESM imports: externalizing React alone leaves runtime require calls that build successfully and fail on first load. CSS includes the editor's global rules and inlined fonts; isolation from host CSS is not guaranteed. The independent SPA is built separately.
+Vite library mode keeps the six console imports lazy. CommonJS dependencies must also use the host's React through ESM imports: externalizing React alone leaves runtime require calls that build successfully and fail on first load. The SDK build scopes CSS to the editor and its portal container and namespaces fonts and animations. Host CSS can still affect descendants; see [React SDK](./react-sdk.md). The independent SPA is built separately.
 
 `pnpm bundle` then `node scripts/check-sdk.mjs` packs the unscoped variant, installs it offline outside the workspace, exercises its CLI, checks authenticated reads, writes and stale versions against the installed server and compiles a strict NodeNext browser consumer without workspace aliases.
 
