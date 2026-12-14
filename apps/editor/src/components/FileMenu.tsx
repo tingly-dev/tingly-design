@@ -1,5 +1,5 @@
-import { canImportFiles } from '../sdk/actions';
-import { editorQuery, showExports, supports } from '../sdk/runtime';
+import { canImportMaterial } from '../sdk/actions';
+import { editorQuery, legacyBackend, showExports, supports } from '../sdk/runtime';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast, useStore } from '../store';
@@ -68,17 +68,25 @@ export function FileMenu({
   // the command line shows a part of the work through the kind's `SHOW_VIEW` before it runs an item
   const show = kind ? (SHOW_VIEW[kind] ?? undefined) : undefined;
   useEffect(() => showExports() ? offerExports(items, show) : undefined);
-  // Upload is not a grant for folders, converters, or linked pages. Reuse just the
-  // image picker and drop handler, passing only images to the kind's importer.
-  const fullImport = canImportFiles();
-  const imports = fullImport || (supports('upload') && supports('write') && target.accepts.includes('image'));
-  if (imports && !fullImport) {
+  const accepts = target.accepts.filter(m => canImportMaterial(kind, m));
+  const imports = accepts.length > 0;
+  if (!legacyBackend()) {
     const original = target;
+    const partial = accepts.length !== original.accepts.length;
     target = {
-      accepts: ['image'], what: t('importer.material.image'),
-      run: (picked, at) => original.run({ ...picked, entry: '', pages: [], files: picked.files.filter(f => materialOf(f.path) === 'image') }, at),
+      accepts, // linked pages require a separate server operation
+      what: partial ? accepts.map(m => t(`importer.material.${m}`)).join(t('importer.listSeparator')) : original.what,
+      run: (picked, at) => {
+        // A drop can contain unsupported files too. Keep supporting files and
+        // entry paths for HTML/Markdown, never forward a hidden PPTX to Slides.
+        if (!partial) return original.run(picked, at);
+        const files = picked.files.filter(f => {
+          const material = materialOf(f.path);
+          return material && accepts.includes(material);
+        });
+        return original.run({ ...picked, entry: '', pages: [], files }, at);
+      },
     };
-    label = t('importer.material.image');
   }
   if (!showExports()) return imports ? <ImportHere target={target} label={label} button={button === 'text' ? 'text' : 'icon'} /> : null;
   const run = async (item: ExportItem) => {
@@ -92,16 +100,13 @@ export function FileMenu({
   const name = t(imports ? 'common.transfer.button' : 'common.transfer.export');
   const project = editorQuery().get('p');
   const own = pos ? (typeof items === 'function' ? items() : items) : [];
-  // the whole project, the same two items in every kind (.design/project-archive.md)
-  const list: ExportItem[] =
-    pos && project && supports('export')
-      ? [
-          ...own,
-          ...(claudeDesign ? [{ id: 'claude-design', rule: own.length > 0, label: t('common.transfer.label.claudeDesign'), hint: t('common.transfer.hint.claudeDesign'), icon: <FileZip />, run: () => saveClaudeDesign(project) }] : []),
-          { id: 'project', label: t('common.transfer.label.project'), hint: t('common.transfer.hint.project'), icon: <FileZip />, rule: !claudeDesign && own.length > 0, run: () => saveProjectArchive(project, true) },
-          { id: 'project-files', label: t('common.transfer.label.projectFiles'), hint: t('common.transfer.hint.projectFiles'), icon: <FileZip />, run: () => saveProjectArchive(project, false) },
-        ]
-      : own;
+  const list: ExportItem[] = [...own];
+  if (pos && project) {
+    const rule = () => list.length === own.length && own.length > 0;
+    if (claudeDesign && supports('export')) list.push({ id: 'claude-design', rule: rule(), label: t('common.transfer.label.claudeDesign'), hint: t('common.transfer.hint.claudeDesign'), icon: <FileZip />, run: () => saveClaudeDesign(project) });
+    if (supports('archiveFull')) list.push({ id: 'project', rule: rule(), label: t('common.transfer.label.project'), hint: t('common.transfer.hint.project'), icon: <FileZip />, run: () => saveProjectArchive(project, true) });
+    if (supports('archive')) list.push({ id: 'project-files', rule: rule(), label: t('common.transfer.label.projectFiles'), hint: t('common.transfer.hint.projectFiles'), icon: <FileZip />, run: () => saveProjectArchive(project, false) });
+  }
   return (
     <>
       <button

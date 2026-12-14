@@ -156,9 +156,10 @@ function xml(bytes: Uint8Array, limits: PptxLimits, part: string, total: { nodes
 }
 interface Relationship { type: string; target: string; external?: boolean }
 class Package {
+  readonly xmlTotal = { nodes: 0 };
   readonly parsed = new Map<string, X>(); readonly relations = new Map<string, Map<string, Relationship>>();
   constructor(readonly files: Map<string, Uint8Array>, readonly limits: PptxLimits) {
-    const total = { nodes: 0 };
+    const total = this.xmlTotal;
     for (const name of files.keys()) {
       // Macros and controls refuse the file. Embedded workbooks and OLE payloads are kept in the
       // original but never read or unpacked.
@@ -700,6 +701,29 @@ function placeText(text: Text, box: Box): string {
 }
 
 // ---- pictures -------------------------------------------------------------------------------
+// Some producers put SVG in the primary image relationship, not an svgBlip
+// extension alongside a raster fallback. Keep it as an image, never inline XML.
+function validateSvg(bytes: Uint8Array, part: string, c: Context) {
+  const root = xml(bytes, c.pkg.limits, part, c.pkg.xmlTotal);
+  const check = (node: X) => {
+    if (node.uri !== 'http://www.w3.org/2000/svg' || /^(script|foreignObject|animate.*|set|discard)$/i.test(node.name)) fail('invalid_media', c.loc);
+    for (const [key, value] of Object.entries(node.attrs)) {
+      const name = key.slice(key.lastIndexOf('}') + 1);
+      if (/^on/i.test(name) || (/^(href|src|base)$/i.test(name) && !value.startsWith('#'))) fail('invalid_media', c.loc);
+    }
+    node.children.forEach(check);
+  };
+  if (root.name !== 'svg') fail('invalid_media', c.loc);
+  check(root);
+  const box = at(root, 'viewBox')?.trim().split(/[\s,]+/).map(Number);
+  const dimension = (name: string, fallback: number) => {
+    const v = at(root, name)?.trim();
+    const n = v && !v.endsWith('%') ? Number(v.replace(/px$/, '')) : fallback;
+    if (!Number.isFinite(n) || n <= 0) fail('invalid_media', c.loc);
+    return Math.ceil(n);
+  };
+  budget(dimension('width', box?.[2] ?? 300) * dimension('height', box?.[3] ?? 150), c.pkg.limits.mediaPixels, 'mediaPixels', c.loc);
+}
 function imageInfo(bytes: Uint8Array, c: Context): { ext: string; width: number; height: number } {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let width = 0, height = 0, ext = '';
@@ -729,8 +753,11 @@ function picture(fill: X, box: Box, c: Context, alt: string, extra = ''): string
   const media = c.pkg.rel(blipPart.get(blip!) ?? c.loc.part!, id, 'image', c.loc);
   let target = c.media.get(media);
   if (!target) {
-    const bytes = c.pkg.files.get(media)!; const info = imageInfo(bytes, c);
-    target = `${c.prefix}/media/image-${c.media.size + 1}.${info.ext}`; c.media.set(media, target); c.files[target] = bytes.slice();
+    const bytes = c.pkg.files.get(media)!;
+    const svg = /\.svg$/i.test(media);
+    if (svg) validateSvg(bytes, media, c);
+    const ext = svg ? 'svg' : imageInfo(bytes, c).ext;
+    target = `${c.prefix}/media/image-${c.media.size + 1}.${ext}`; c.media.set(media, target); c.files[target] = bytes.slice();
   }
   const look: string[] = [];
   for (const e of blip?.children ?? []) {

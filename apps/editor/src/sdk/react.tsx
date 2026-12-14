@@ -8,6 +8,7 @@ import { ProjectImportResultHost } from '../components/ProjectImportResult';
 import { t } from '../i18n';
 import { closeExecutor } from '../executor';
 import { closeProject } from '../store';
+import { readContext } from './context';
 import { clearBoardFrames } from '../components/canvas/boardFrames';
 import { stopDrags } from '../components/windowDrag';
 import { resetSearchIndex, useSearchFiles } from '../search';
@@ -20,7 +21,22 @@ import { attachHost, type EditorHost } from './runtime';
 /** Opens a host surface, never authorizes a write. */
 export type DesignHostAction = (context: { project: string; readOnly: boolean }) => void | Promise<void>;
 
+/** A lease for this editor mount, not a grant to execute or change files. */
+export interface DesignContextReader {
+  readonly signal: AbortSignal;
+  read(): {
+    project: string;
+    kind: NonNullable<Parameters<ApiClient['createProject']>[2]>;
+    readOnly: boolean;
+    file?: string;
+    /** Null if the visible file differs from the last server version. */
+    version: string | null;
+    pointed: { handle: string; tag: string; label: string; snippet: string } | null;
+  } | null;
+}
+
 export interface DesignProviderProps {
+  contextRef?: { current: DesignContextReader | null };
   client: ApiClient & { readonly clientId?: string };
   /** Deployment root containing sandbox/, independent of the client's HTTP base. */
   assetBase?: string;
@@ -58,7 +74,7 @@ export function DesignEditor({ project }: DesignEditorProps) {
   return <Mount key={project} project={project} {...config} />;
 }
 
-function Mount({ project, client, assetBase = '/', onNavigate, features, ...actions }: DesignEditorProps & Config) {
+function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, ...actions }: DesignEditorProps & Config) {
   const root = useRef<HTMLDivElement>(null);
   // Publish only committed callbacks. Refresh consumers when availability changes,
   // not for each new inline handler, and never restart the project to change one.
@@ -79,6 +95,16 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, ...acti
   const showExport = features?.export;
   const [attempt, retry] = useState(0);
   const [state, setState] = useState<ConsoleProps['healthState'] | null>(null);
+  useLayoutEffect(() => {
+    if (!contextRef) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    contextRef.current = { signal, read: () => signal.aborted ? null : readContext(project) };
+    return () => {
+      contextRef.current = null;
+      controller.abort();
+    };
+  }, [contextRef, client, assetBase, project, topBar, agent, git, builtinAgent, builtinGit, showExport, attempt]);
   const probe = useRef<{ client: ApiClient; attempt: number; result: ReturnType<ApiClient['health']> } | null>(null);
   const [error, setError] = useState<string>();
   useLayoutEffect(() => {

@@ -239,7 +239,7 @@ function Toolbar() {
           {b(i(IconColumnInsertRight), false, () => e.chain().focus().addColumnAfter().run(), t('docs.toolbar.colRight'))}
           {b(i(IconRowRemove), false, () => e.chain().focus().deleteRow().run(), t('docs.toolbar.deleteRow'))}
           {b(i(IconColumnRemove), false, () => e.chain().focus().deleteColumn().run(), t('docs.toolbar.deleteCol'))}
-          {showExports('local') && b(i(IconFileTypeCsv), false, () => downloadTableCsv(e), t('docs.toolbar.tableCsv'))}
+          {showExports() && b(i(IconFileTypeCsv), false, () => downloadTableCsv(e), t('docs.toolbar.tableCsv'))}
         </>
       )}
       {b(i(IconPhoto), false, () => pickImage(e), t('docs.block.image'))}
@@ -446,7 +446,7 @@ export function DocsApp() {
             <div className="empty docempty">{t('docs.app.empty')}</div>
           )}
         </div>
-        {showExports('local') && <BlockBar />}
+        {showExports() && <BlockBar />}
         <AskClaude
           file={tab ? tabFile(tab) : undefined}
           placeholder={t('docs.app.askPlaceholder')}

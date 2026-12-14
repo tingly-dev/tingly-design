@@ -208,3 +208,22 @@ it('requires explicit project duplication and write, even on legacy servers', ()
   expect(allowed({ write: true }, true)).toBe(false);
   expect(allowed({ write: true, duplicateProject: true }, false)).toBe(true);
 });
+
+
+it('ZIP operations are independent and only imports require write', () => {
+  const grants = (caps?: Parameters<typeof backendSupports>[0]) =>
+    (['archive', 'archiveFull', 'importArchive', 'export'] as const).map(key => backendSupports(caps, key));
+  expect(grants()).toEqual([true, true, true, true]); // legacy Node
+  expect(grants({})).toEqual([false, false, false, false]);
+  expect(grants({ export: true })).toEqual([false, false, false, true]);
+  expect(grants({ archiveFull: true })).toEqual([false, true, false, false]);
+  const go = { archive: true, archiveFull: false, importArchive: true, export: false };
+  expect(grants(go)).toEqual([true, false, false, false]);
+  expect(grants({ ...go, write: false })).toEqual([true, false, false, false]);
+  expect(grants({ ...go, write: true })).toEqual([true, false, true, false]);
+  expect(grants({ write: true, importArchive: true })).toEqual([false, false, true, false]);
+});
+
+it('archive import preserves the old URL and encodes the requested project independently', () => {
+  expect(API_ROUTES.archiveImport('a b.zip', 'a&b')).toBe('api/archive?file=a%20b.zip&projectName=a%26b');
+});

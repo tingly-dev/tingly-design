@@ -85,6 +85,7 @@ export let api: ApiClient = gated(createApi(browserTransport({ tokenSource: () =
 
 /** An explicit backend capability set is an allowlist, including for commands invoked by key. */
 export function canCallApi(method: keyof ApiClient): boolean {
+  if (method === 'importArchive') return !previewReadOnly() && supports(method);
   if (method === 'duplicateProject') return supports(method);
   if (legacyBackend()) return true;
   switch (method) {
@@ -103,8 +104,9 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'git': case 'stages': return supports('git');
     case 'commit': case 'restoreStage': return supports('git') && supports('write');
     case 'keepVersion': case 'markTabDeleted': case 'forgetDeletedTab': case 'createVersion': case 'restoreVersion': return supports('history') && supports('write');
+    case 'archive': return supports('archive') || supports('archiveFull');
     case 'logExport': return supports('export');
-    case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': case 'archive': case 'claudeDesign': return supports('export');
+    case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': case 'claudeDesign': return supports('export');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
     case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
     default: return false;
@@ -123,6 +125,10 @@ function gated(client: ApiClient): ApiClient {
   return new Proxy(client, {
     get(target, key) {
       if (key === 'logExport' && !supports('export')) return () => {};
+      // Gate the actual variant at invocation, including callers outside the menu.
+      if (key === 'archive') return (name: string, full: boolean) =>
+        supports(full === false ? 'archive' : 'archiveFull')
+          ? target.archive(name, full) : Promise.reject(new Error(t('app.preview.readOnly')));
       if (typeof key === 'string' && !canCallApi(key as keyof ApiClient)) return () => Promise.reject(new Error(t('app.preview.readOnly')));
       if (!legacyBackend() && key === 'patchProject') return (name: string, patch: { title?: string }) =>
         typeof patch.title === 'string' && Object.keys(patch).length === 1

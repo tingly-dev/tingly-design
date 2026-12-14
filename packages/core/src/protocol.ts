@@ -59,7 +59,7 @@ export type ToRuntime =
       /** every selected element in this file, for the multi-select outlines; `selected` is the primary */
       selection?: number[];
       /** a slide file: the deck's typefaces and where its relative image paths live */
-      slide?: { head: string; base: string; still?: boolean; size?: [number, number] };
+      slide?: { head: string; base: string; images?: Record<string, string>; still?: boolean; size?: [number, number] };
       /** a canvas artboard: the font faces of the design systems installed in the project (links and @font-face), loaded beside its markup */
       faces?: string;
       /** a canvas board: where the project's files are served, for relative paths such as assets/logo.png */

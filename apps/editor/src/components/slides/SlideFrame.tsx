@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { deckSize, faceMarkup, retypeKind, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
+import { useSlideImages } from './slideImages';
 import { api } from '../../api';
 import { deckOf, display, parsed, toast, useStore } from '../../store';
 import { editElement } from '../../editEngine';
@@ -90,7 +91,8 @@ export const SlideFrame = memo(function SlideFrame({
   const pointers = useRuntimePointers(file);
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
   const mode = use === 'present' ? 'play' : 'edit';
-  const slide = useMemo(() => ({ head, base: project ? api.frameBase(project, assetRev) : '', still: use === 'thumb', size: [W, H] as [number, number] }), [head, project, use, assetRev, W, H]);
+  const images = useSlideImages(project, source, assetRev);
+  const slide = useMemo(() => ({ head, images: images ?? undefined, base: project ? api.frameBase(project, assetRev) : '', still: use === 'thumb', size: [W, H] as [number, number] }), [head, images, project, use, assetRev, W, H]);
   const stepsCb = useRef(onSteps);
   stepsCb.current = onSteps;
 
@@ -197,10 +199,10 @@ export const SlideFrame = memo(function SlideFrame({
   }, [file, use, scale]);
 
   useEffect(() => {
-    if (!ready || source === undefined) return;
+    if (!ready || source === undefined || images === null) return;
     const motion = drawn ? info.current : undefined;
     frame.current?.contentWindow?.postMessage({ dc: 'render', file, source, files: boards, props: {}, mode, selected, selection: selectionArr, slide, motion }, '*');
-  }, [ready, source, boards, mode, file, selected, selectionArr, slide, drawn]);
+  }, [ready, images, source, boards, mode, file, selected, selectionArr, slide, drawn]);
 
   // moving the playhead only seeks: the scene is not drawn again
   useEffect(() => {

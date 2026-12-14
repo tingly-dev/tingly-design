@@ -24,14 +24,24 @@ const client = createApi({
   events(path, data, status) {
     if (streams.size) throw Error('overlapping streams');
     streams.add(path);
+    Object.assign(window, { emitFile: (content: string) => data(JSON.stringify({ type: 'file', path: 'A.dc.html', content, version: '2', actor: 'external' })) });
     status('open');
     return () => streams.delete(path);
   },
 }, location.origin + '/service');
 Object.assign(window, {
+  async importZip(lang: string) {
+    const { createProjectArchive } = await import('@dc/editor-kit/projectArchive');
+    const { setLanguage } = await import('../src/i18n');
+    const { useToastStore } = await import('../src/toasts');
+    const { api } = await import('../src/api');
+    setLanguage(lang);
+    const name = await createProjectArchive(api, async () => false).importProjectFile(new File(['raw'], 'a b.zip'));
+    return [name, ...useToastStore.getState().toasts.map(t => t.text)];
+  },
   streams,
-  mountBackend(project: string, token?: string) {
-    const client = createDesignClient({ baseUrl: location.origin, token });
+  mountBackend(project: string, token?: string, prefix = '') {
+    const client = createDesignClient({ baseUrl: location.origin + prefix, token });
     root.render(<DesignProvider client={client}><DesignEditor project={project} /></DesignProvider>);
   },
   startTracking: () => listeners.clear(),

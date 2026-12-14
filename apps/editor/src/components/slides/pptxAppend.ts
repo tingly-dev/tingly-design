@@ -1,21 +1,38 @@
 import { adaptSize, deckSize, DECK_FILE, slideFile } from '@dc/core';
 import type { PptxDiagnostic } from '@dc/core';
 import { api, type PptxAppendPlan } from '../../api';
+import { legacyBackend } from '../../sdk/runtime';
 import { removeFileNow, savedUpTo } from '../../editEngine';
 import { t } from '../../i18n';
 import { deckOf, useStore } from '../../store';
 import { editDeck } from '../../editEngine';
 
-/** Appending a PowerPoint to the deck that is open: the server converts (nothing written),
+// Keep bytes as bytes locally; only the legacy HTTP plan uses base64.
+type AppendPlan = Omit<PptxAppendPlan, 'files'> & { files: Record<string, string | Uint8Array> };
+
+async function localPlan(bytes: Uint8Array, name: string): Promise<AppendPlan> {
+  const { importPptx } = await import('@dc/core/pptx');
+  const id = 'pptx-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+  const result = importPptx(bytes, { id, title: name.replace(/\.[^.]+$/, '') || 'deck' });
+  if (!result.ok) throw new Error(t('slides.append.refused', { name, count: result.diagnostics.length }));
+  const decoder = new TextDecoder();
+  return {
+    ok: true, id, size: result.report.size, diagnostics: result.diagnostics,
+    slides: result.report.slides.map(({ id }) => ({ id, source: decoder.decode(result.files[slideFile(id)]) })),
+    files: Object.fromEntries(Object.entries(result.files).filter(([path]) => path.startsWith(`uploads/${id}/`))),
+  };
+}
+
+/** Appending a PowerPoint to the deck that is open: convert first (nothing written),
  * then this transaction brings the batch in — uploads first (invisible), the deck order
  * second (so every page appears in its place as its file lands), then the page files, and
  * one undo that removes exactly this batch. A failure rolls the batch back. */
 export async function appendPptx(name: string, bytes: Uint8Array): Promise<string> {
   const project = useStore.getState().project;
   if (!project) throw new Error(t('slides.append.failed', { name }));
-  let plan: PptxAppendPlan;
+  let plan: AppendPlan;
   try {
-    plan = await api.pptxSlides(project, bytes, name);
+    plan = legacyBackend() ? await api.pptxSlides(project, bytes, name) : await localPlan(bytes, name);
   } catch (error) {
     const diagnostics = (error as { body?: { diagnostics?: PptxDiagnostic[] } }).body?.diagnostics;
     if (diagnostics) throw new Error(t('slides.append.refused', { name, count: diagnostics.length }));
@@ -29,7 +46,7 @@ export async function appendPptx(name: string, bytes: Uint8Array): Promise<strin
   }
   const ids = plan.slides.map((s) => s.id);
   // media and provenance are invisible files: they land first, and an abort leaves only orphans
-  for (const [path, base64] of Object.entries(plan.files)) await api.keepUpload(project, path, base64Bytes(base64));
+  for (const [path, data] of Object.entries(plan.files)) await api.keepUpload(project, path, typeof data === 'string' ? base64Bytes(data) : data);
   const landed: string[] = [];
   try {
     editDeck((d) => {

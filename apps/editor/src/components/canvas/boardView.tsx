@@ -474,7 +474,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         <button className="ib sm sb" aria-label={t('canvas.board.fullscreenLabel', { title })} title={t('canvas.board.fullscreen')} onClick={() => useStore.setState({ focused: file })}>
           <Expand />
         </button>
-        {showExports('local') && <button
+        {showExports() && <button
           className="ib sm sb"
           aria-label={t('canvas.export.boardLabel', { title })}
           title={t('common.transfer.export')}

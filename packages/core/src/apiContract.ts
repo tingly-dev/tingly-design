@@ -72,7 +72,8 @@ export const API_ROUTES = {
   trash: () => 'api/trash',
   trashItem: (id: string) => `api/trash/${enc(id)}`,
   trashRestore: (id: string) => `api/trash/${enc(id)}/restore`,
-  archiveImport: (file: string) => `api/archive?file=${enc(file)}`,
+  archiveImport: (file: string, projectName?: string) =>
+    `api/archive?file=${enc(file)}${projectName === undefined ? '' : `&projectName=${enc(projectName)}`}`,
 
   renderCapabilities: () => 'api/render',
   pdf: () => 'api/pdf',
@@ -283,6 +284,10 @@ export function subscribeEvents(
   );
 }
 
+export type ArchiveImportNote = ClaudeDesignNote
+  | { key: 'archiveJournalSkipped' | 'archiveSystemsSkipped'; params?: never }
+  | { key: 'archiveFilesSkipped'; params: { count: number } };
+
 /** How a motion render is asked for (the fields `POST …/render` takes). */
 interface MotionRenderOptions {
   container?: 'mp4' | 'gif' | 'webm';
@@ -339,11 +344,11 @@ export interface ApiClient {
   purgeTrashed(id?: string): Promise<{ ok: true }>;
   archive(p: string, full: boolean): Promise<Blob>;
   claudeDesign(p: string): Promise<{ blob: Blob; notes: ClaudeDesignNote[] }>;
-  importArchive(file: File): Promise<{
+  importArchive(file: File, projectName?: string): Promise<{
     name: string;
     systems: string[];
     claudeDesign?: ClaudeDesignKind | 'docs';
-    notes: ClaudeDesignNote[];
+    notes: ArchiveImportNote[];
     pptx?: { report: string; source: string; diagnostics: PptxDiagnostic[]; slides: PptxReport['slides'] };
   }>;
   patchProject(p: string, patch: { title?: string; group?: string }): Promise<{ ok: true }>;

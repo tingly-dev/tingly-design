@@ -112,7 +112,7 @@ function commandAllowed(id: string): boolean {
   if (id === 'project.switch') return !!actionSource('switchProject');
   if (id.startsWith('new.')) return supports('write');
   if (id === 'app.settings') return builtinEnabled('agent');
-  if (id.startsWith('export.')) return showExports() && (id !== 'export.project' || supports('export'));
+  if (id.startsWith('export.')) return showExports() && (id !== 'export.project' || supports('archiveFull') || supports('archive'));
   return true;
 }
 
@@ -146,7 +146,7 @@ export function executeCommand(id: string, t: TFunction): void | Promise<void> {
     case 'export.project': {
       const project = useStore.getState().project;
       if (!project) throw new Error(t('palette.reason.noTarget'));
-      return saveProjectArchive(project, true);
+      return saveProjectArchive(project, supports('archiveFull'));
     }
     case 'app.settings':
       useStore.setState({ aiSettingsOpen: true });

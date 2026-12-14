@@ -1,3 +1,5 @@
+import type { ProjectKind } from '@dc/core';
+import type { Material } from '../components/ImportHere';
 import { builtinEnabled, host, legacyBackend, supports } from './runtime';
 
 type Action = 'home' | 'switchProject' | 'openFolder' | 'git' | 'chat';
@@ -56,8 +58,17 @@ export function canReadEntries(): boolean {
   return supports('entries');
 }
 
-// File/folder imports keep originals via upload; linked pages and conversions
-// need separate project routes. None are advertised by the explicit contract.
-export function canImportFiles(): boolean {
-  return legacyBackend();
+// The kind supplies its own list. Narrow it by the operations a pick (including
+// a folder and its supporting files) can actually perform on this backend.
+export function canImportMaterial(kind: ProjectKind | null, material: Material): boolean {
+  if (legacyBackend()) return true;
+  if (!supports('write')) return false;
+  if (material === 'pptx') return supports('keepUpload');
+  if (!supports('upload')) return false;
+  switch (material) {
+    case 'data': return supports('assetList') && supports('assets');
+    case 'page': case 'markdown': return supports('keepUpload');
+    case 'drawing': return kind !== 'design' || supports('keepUpload');
+    case 'font': case 'image': return true;
+  }
 }

@@ -6,6 +6,7 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {
+    "./pptx": "./src/pptx.ts",
     "./kinds": "./src/kinds.ts",
     ".": "./src/index.ts"
   },

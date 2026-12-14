@@ -1,4 +1,4 @@
-import type { ApiClient, ClaudeDesignNote, PptxDiagnostic, PptxReport } from '@dc/core';
+import type { ApiClient, ArchiveImportNote, PptxDiagnostic, PptxReport } from '@dc/core';
 import { download } from './local';
 import { t } from './i18n';
 import { toast } from './toasts';
@@ -42,7 +42,7 @@ export function createProjectArchive(api: Pick<ApiClient, 'archive' | 'claudeDes
     }
   }
 
-  function toastNotes(notes: ClaudeDesignNote[]): void {
+  function toastNotes(notes: ArchiveImportNote[]): void {
     for (const n of notes) toast(t(`claudeDesign.note.${n.key}`, n.params));
   }
 

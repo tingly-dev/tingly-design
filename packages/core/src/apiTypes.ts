@@ -121,6 +121,9 @@ export interface BackendCapabilities {
   events?: boolean;
   agent?: boolean;
   git?: boolean;
+  archive?: boolean;
+  archiveFull?: boolean;
+  importArchive?: boolean;
   export?: boolean;
   history?: boolean;
 }
@@ -131,6 +134,7 @@ export function backendSupports(capabilities: BackendCapabilities | undefined, k
   if (key === 'duplicateProject') return capabilities === undefined
     ? legacyDuplicate === true
     : capabilities?.duplicateProject === true && capabilities.write === true;
+  if (key === 'importArchive' && capabilities !== undefined) return capabilities?.importArchive === true && capabilities.write === true;
   // Before journal had its own flag, history included it. An explicit false still wins.
   if (key === 'journal' && capabilities?.journal === undefined && capabilities?.history === true) return true;
   return capabilities === undefined || capabilities?.[key] === true;

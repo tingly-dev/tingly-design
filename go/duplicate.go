@@ -156,8 +156,8 @@ func copyContents(ctx context.Context, src, dst *os.Root, kind, index string) er
 			}
 			return nil
 		}
-		text := tracked(kind, name) || installedText.MatchString(name)
-		if !validEntry(name) || !text && (assetType(name) == "" || strings.HasPrefix(name, "data/") && kind != "dashboard") {
+		text, allowed := copyPolicy(kind, name)
+		if !allowed {
 			return nil
 		}
 		var in *os.File
@@ -189,7 +189,12 @@ func copyContents(ctx context.Context, src, dst *os.Root, kind, index string) er
 	})
 }
 
-var credentialName = regexp.MustCompile(`(?i)(^|[._ -])(credentials?|secrets?|tokens?|api[-_]?key|auth)([._ -]|$)`)
+func copyPolicy(kind, name string) (text, allowed bool) {
+	text = tracked(kind, name) || installedText.MatchString(name)
+	return text, validEntry(name) && (text || assetType(name) != "" && (!strings.HasPrefix(name, "data/") || kind == "dashboard"))
+}
+
+var credentialName = regexp.MustCompile(`(?i)(^|[._ -])(credentials?|secrets?|tokens?|api[-_ ]?key|private[-_ ]?key|passwords?|passwd|auth)([._ -]|$)`)
 
 func privateCopyPath(kind, name string) bool {
 	if kind == "design-system" && (name == "tokens.json" || name == "tokens.css") {

@@ -65,6 +65,13 @@ try {
     assert.equal(current.content, edit.content);
     assert.deepEqual((await api.put('deck', 'deck.json', edit)).conflict, current);
 
+    // Legacy Node: both downloads and the one-argument import survive packaging.
+    for (const full of [true, false]) {
+      const zip = await api.archive('deck', full);
+      const imported = await api.importArchive(new File([zip], 'deck copy.zip'));
+      assert.notEqual(imported.name, 'deck');
+      assert.equal((await api.files(imported.name)).files['deck.json'].content, current.content);
+    }
     const { projectActions } = await import(pathToFileURL(join(installed, 'sdk/contract.js')));
     const actions = projectActions(api, await api.health());
     const deck = actions.forProject((await api.projects()).find(p => p.name === 'deck'));

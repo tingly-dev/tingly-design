@@ -1,5 +1,7 @@
 import { deckToMarkdown, SLIDE_BASE_CSS, deckSize, sceneBaseCss, applyHumanOps, boardFilesFor, boardFrameDoc, boardSize, isBoardEmbedPath, isDashBundlePath, timeSpec, drawSlideArt, faceMarkup, paintLayer, parseDc, textBoxIndent, slideFile, EMBED_CSP, fxMarkup, FX_STILL_MS, type HumanOp } from '@dc/core';
 import { inertDocument } from '../../editEngine';
+import { imageData } from '../../projectPicture';
+import { slideImageReader } from './slideImages';
 import { api } from '../../api';
 import { deckOf, display, slideIds, toast, useStore } from '../../store';
 import { goToSlide, isHidden, notesOf, slideTitle } from './slides';
@@ -20,24 +22,8 @@ import { exportDeckPptx } from './PptxExportDialog';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-async function dataUrl(url: string): Promise<string | null> {
-  try {
-    const r = await fetch(url);
-    if (!r.ok) return null;
-    const b = await r.blob();
-    return await new Promise((resolve) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(String(fr.result));
-      fr.onerror = () => resolve(null);
-      fr.readAsDataURL(b);
-    });
-  } catch {
-    return null;
-  }
-}
-
 /** A slide's markup for a standalone page: relative images inlined, embeds as sandboxed srcdoc frames; built-in effects run on their own clock when `live`, else stand still. */
-async function standalone(source: string, base: string, live = false): Promise<string> {
+async function standalone(source: string, base: string, read: ReturnType<typeof slideImageReader>, live = false): Promise<string> {
   // the subset's paint order, written out as z-index, and text boxes' list indent
   const ops: HumanOp[] = [];
   for (const el of parseDc(source).elements) {
@@ -57,7 +43,8 @@ async function standalone(source: string, base: string, live = false): Promise<s
   const srcs = [...new Set([...out.matchAll(/<img\b[^>]*?\bsrc="([^"]+)"/g)].map((m) => m[1]))];
   for (const src of srcs) {
     if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) continue;
-    const d = await dataUrl(base + src.replace(/^\.?\//, ''));
+    const d = read ? await read(src).then(imageData).catch(() => { throw new Error(t('slides.pptx.asset')); })
+      : await fetch(base + src.replace(/^\.?\//, '')).then(imageData).catch(() => null);
     if (d) out = out.split(`src="${src}"`).join(`src="${d}"`);
   }
   // <x-embed src="uploads/…/X.dc.html"> → an empty frame the page's board script fills in (BOARDS)
@@ -164,6 +151,7 @@ async function buildHtml(mode: 'player' | 'print' | 'pdf'): Promise<string> {
   const deck = deckOf(s);
   const [W, H] = deckSize(deck);
   const base = s.project ? api.rawBase(s.project) : '';
+  const read = slideImageReader(s.project);
   const ids = slideIds(s).filter((id) => !isHidden(id));
   const parts: string[] = [];
   const sources: string[] = [];
@@ -171,7 +159,7 @@ async function buildHtml(mode: 'player' | 'print' | 'pdf'): Promise<string> {
     const src = display(s, slideFile(id));
     if (src) {
       sources.push(src);
-      parts.push(`<div class="dc-slide-host" data-slide="${esc(id)}">${await standalone(src, base, !print)}</div>`);
+      parts.push(`<div class="dc-slide-host" data-slide="${esc(id)}">${await standalone(src, base, read, !print)}</div>`);
     }
   }
   const boards = await boardData(sources);
@@ -241,7 +229,8 @@ export async function slidePng(id: string, scale: number, inspect?: (win: Window
   const src = display(s, slideFile(id));
   if (!src) throw new Error(id);
   const base = s.project ? api.rawBase(s.project) : '';
-  const html = `<!doctype html><html><head><meta charset="utf-8">${faceMarkup(deck)}<style>${sceneBaseCss(W, H, SLIDE_BASE_CSS)}html,body{margin:0;background:#fff}</style></head><body><div class="dc-slide-host">${await standalone(src, base)}</div></body></html>`;
+  const read = slideImageReader(s.project);
+  const html = `<!doctype html><html><head><meta charset="utf-8">${faceMarkup(deck)}<style>${sceneBaseCss(W, H, SLIDE_BASE_CSS)}html,body{margin:0;background:#fff}</style></head><body><div class="dc-slide-host">${await standalone(src, base, read)}</div></body></html>`;
   return htmlToPng(html, { width: W, height: H, scale, inspect });
 }
 

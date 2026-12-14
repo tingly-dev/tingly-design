@@ -67,7 +67,7 @@ interface State {
   hover: number | null;
   editing: HTMLElement | null;
   pending: Extract<ToRuntime, { dc: 'render' }> | null;
-  slide: { head: string; base: string; still?: boolean; size?: [number, number] } | null;
+  slide: { head: string; base: string; images?: Record<string, string>; still?: boolean; size?: [number, number] } | null;
   /** a canvas artboard: the font faces of the project's installed design systems */
   faces: string;
   base: string;
@@ -103,7 +103,7 @@ const current: State = {
       files: this.files,
       file: this.file,
       mode: this.mode,
-      slide: this.slide ? { base: this.slide.base, source: this.source, still: this.slide.still } : undefined,
+      slide: this.slide ? { base: this.slide.base, images: this.slide.images, source: this.source, still: this.slide.still } : undefined,
       base: this.slide ? undefined : this.base || undefined,
       motion: this.slide && this.motion ? { format: this.motion.format, formats: this.motion.formats } : undefined,
     };

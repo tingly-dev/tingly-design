@@ -41,7 +41,9 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `events` | `GET P/events`, `text/event-stream`. Close on switch/unmount. Without it refresh explicitly; save and conflict handling still work. |
 | `agent` | Agent requests, conversation, transcript and associated controls. No agent is needed to save by hand. |
 | `git` | Repository status, commits and stages. |
-| `export` | Backend export/render jobs, not client-side drawing. |
+| `archive`, `archiveFull` | Independent files-only and full project ZIP downloads, including on read-only backends. |
+| `importArchive` | Import a project ZIP with `write`. Does not promise other file converters. |
+| `export` | Backend export/render jobs, not client-side drawing or project ZIPs. |
 | `history` | History tools such as versions/restore and applicable tab history. A journal alone does not qualify. |
 
 ### Independent managed copies
@@ -59,7 +61,7 @@ For **every** row, read = `health` + `files` including the index and referenced 
 | Kind | Index | Read from snapshot | Example edit | Additional dependencies / missing behavior |
 | --- | --- | --- | --- | --- |
 | `design` | `canvas.json` | Artboards (`*.dc.html`), notes in index | Retype board text; move a note in index | Pictures and fonts need browser raw access; Files needs entries separately. No inventory needed for text. |
-| `slides` | `deck.json` | Slide HTML, referenced layouts | Change slide; reorder in index | Media and installed fonts need raw. No PPTX append or cross-project conversion without their separate services. |
+| `slides` | `deck.json` | Slide HTML, referenced layouts | Change slide; reorder in index | SlideFrame pictures use parent raw reads with `assets` or authenticated `entryBytes` with `entries`. Fonts still need raw. Local PPTX append requires `write` and `keepUpload`, not project conversion. |
 | `motion` | `motion.json` | Scene HTML, timing and formats | Edit a scene or adjust format in index | Raw for audio, pictures and fonts. Exact server output needs export and a working renderer; playback is not that job. |
 | `docs` | `doc.json` | Markdown tabs, comments and installed look if used | Change tab Markdown or comments | Raw for pictures. Missing deleted-tab history falls back to an empty list; no recovery from that service. |
 | `design-system` | `design-system.json` | Tokens, README and component files | Change token source | Raw for previews; listing and uploading are separate services (see SDK versions below). Generated derivatives require backend support beyond storing text. |
@@ -81,7 +83,9 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Recycle | `trashProject` | `trashProject+write` | Yes | No permanent deletion. |
 | Trash list | `trash` | `trash` | Yes | No Recently deleted view. |
 | Restore | `restoreTrashed` | `restoreTrashed+write` | Yes | No Undo or restore. |
-| Other lifecycle | `importArchive` `purgeTrashed` | extra | No | No package import or purge. |
+| Project ZIP | `archive(p, false)` / `archive(p, true)` | `archive` / `archiveFull` | Files only | Never request the default (full) route on a files-only backend. |
+| ZIP import | `importArchive(file, projectName?)` | `importArchive+write` | Yes | POST raw ZIP; use returned name, not the optional requested name. |
+| Other lifecycle | `purgeTrashed` | extra | No | No purge. |
 | Folders | `folder` `browse` `link` `unlink` `openFolder` `folders` `closeFolder` | extra | No | No built-in host filesystem management. |
 | Files | `put` `remove` | `write` | Yes, cannot delete index | No persistence. A successful PUT probe does not test DELETE. |
 | Resource addresses | `rawBase` `rawUrl` `frameBase` | url | Public or Bearer | `assets` describes browser reachability, not URL construction. Loads may still be attempted and fail. |
@@ -100,7 +104,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Agent reads | `conversation` `transcript` `imageState` `references` `aiConfig` | `agent` | No | No built-in context; failed conversation/transcript reads at open fall back to null/empty. |
 | Agent controls | `delegate` `delegateMessage` `stopDelegate` `forgetConversation` `setImageState` `setReferences` | `agent+write` | No | No built-in run or context changes. Check CLI/image configuration separately; live progress needs events. |
 | AI administration | `saveAiConfig` `checkClaudeCommand` `testClaudeEndpoint` `resetClaudeEndpoint` | extra | No | No built-in connection management through these methods. |
-| Export | `archive` `claudeDesign` `renderCapabilities` `renderPdf` `renderMotion` `renderedBlob` `logExport` | `export` | No | No server packages/render; logging becomes a no-op. Check Chrome/ffmpeg availability separately. |
+| Export | `claudeDesign` `renderCapabilities` `renderPdf` `renderMotion` `renderedBlob` `logExport` | `export` | No | No server packages/render; logging becomes a no-op. Check Chrome/ffmpeg availability separately. |
 | Output address | `renderedUrl` | url | No | String alone cannot retrieve a render. |
 | Dashboard | `query` | extra | No | No connector results; Node also needs a configured connector. |
 | Run diagnostics | `writeRuns` `putSlidePicture` | extra | No | Cannot persist reports or slide checks; not a file-save acknowledgement. |
@@ -123,7 +127,7 @@ Match the editor build, not the backend protocol. The right column describes spe
 | Surface | Baseline `45069104` | Builds containing the indicated change |
 | --- | --- | --- |
 | Host actions | Host callbacks and built-in surfaces can coexist. | `0ae9487c`: `features.builtinAgent:false` skips built-in chat restoration and conversation/transcript reads; `builtinGit:false` disables built-in Git. Host callbacks remain eligible unless `features.agent` or `features.git` respectively is false. |
-| Export | Shared menu and palette follow backend `export`, even for local items. | `0ae9487c`: `features.export:true` can expose local formats without server export; false hides export controls. If omitted, the shared default stays unchanged and standalone local actions remain visible. Server calls still require backend support. |
+| Export | Shared menu and palette follow backend `export`, even for local items. | `0ae9487c`: `features.export:true` can expose local formats without server export; false hides export controls. Current source also shows local formats by default in the shared menu and palette. Only `features.export:false` hides them. Server calls still require backend support. |
 | Design system | A rejected inventory request can surface an error. | `698b3d6d`: without `assetList` on explicit backends, skip the inventory request and explain that listing and upload are unavailable. This does not block images served through an authorized same-origin proxy, even with `assets:false`. |
 | Dashboard | File reads use raw URLs; the proxy rejects unsupported queries and reports. | `698b3d6d`: with explicit capabilities, require `assets:true` before fetching file datasets, report unavailable connectors without querying and skip run reports. Legacy Node retains these calls. A readable proxy image alone does not enable dataset reads. |
 
