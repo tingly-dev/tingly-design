@@ -123,6 +123,12 @@ export function animateScene(els: Element[], start: number, duration: number): S
     anim.pause();
     placed.push({ el, anim, kind: p.kind });
   };
+  // the boxes the camera and morphs aim at, read before any animation changes a size
+  const boxes = new Map<number, ReturnType<typeof layoutBox>>();
+  for (const p of plan.plans) {
+    const need = p.kind === 'camera' ? [0, ...(p.camera?.shots ?? []).map((s) => s.index)] : p.morph ? [p.index, p.morph.target] : [];
+    for (const i of need) if (i != null && !boxes.has(i) && els[i]) boxes.set(i, layoutBox(els[i], els[0]));
+  }
   for (const p of plan.plans) {
     const el = els[p.index];
     if (p.kind === 'count') {
@@ -135,7 +141,7 @@ export function animateScene(els: Element[], start: number, duration: number): S
       continue;
     }
     if (p.kind === 'camera' || p.morph) {
-      const box = (i: number) => (els[i] ? layoutBox(els[i], els[0]) : null);
+      const box = (i: number) => boxes.get(i) ?? null;
       for (const q of p.kind === 'camera' ? cameraPlans(p, box) : morphPlans(p, box)) place(el, q);
       continue;
     }

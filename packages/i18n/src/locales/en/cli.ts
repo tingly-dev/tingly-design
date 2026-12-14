@@ -277,6 +277,7 @@ Options:
   motionSampleAt: 'at {{t}}',
   motionHidden: 'hidden',
   motionMagic: '  magic move carries {{pairs}} into the next scene',
+  motionBeats: '  beats: {{beats}}',
   motionEdited: '{{count}} change(s) in {{files}} file(s).',
   motionDry: '{{count}} change(s) would be made (dry run, nothing written).',
   motionNoChange: 'Nothing to change: the files already say that.',

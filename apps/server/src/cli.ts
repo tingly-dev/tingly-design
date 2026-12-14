@@ -496,10 +496,12 @@ async function motionCommand(a: string | undefined, b: string | undefined): Prom
     console.log(t('cli.motionOutline', { name: o.name, format: o.format, width: o.size[0], height: o.size[1], fps: o.fps, duration: seconds(o.duration) }));
     for (const s of o.scenes) {
       console.log(t('cli.motionScene', { id: s.id, start: seconds(s.start), duration: seconds(s.duration), transition: s.transition.kind === 'cut' ? '' : ` · ${s.transition.kind} ${time(s.transition.duration)}` }));
-      table(s.elements.map((e) => [String(e.index), e.id ? `#${e.id}` : `<${e.tag}>`, `${time(e.from)}–${time(e.to)}`, [e.in && `in ${e.in}`, e.out && `out ${e.out}`, e.keys && `keys ${e.keys}`, e.stagger && `stagger ${e.stagger}`, e.split && `split ${e.split}`, e.states && `to ${e.states}`, e.path && `path ${e.path}`].filter(Boolean).join(' · '), e.text ?? '']), '  ');
+      table(s.elements.map((e) => [String(e.index), e.id ? `#${e.id}` : `<${e.tag}>`, `${time(e.from)}–${time(e.to)}`, [e.in && `in ${e.in}`, e.out && `out ${e.out}`, e.keys && `keys ${e.keys}`, e.stagger && `stagger ${e.stagger}`, e.split && `split ${e.split}`, e.states && `to ${e.states}`, e.path && `path ${e.path}`, e.camera && `camera ${e.camera}`, e.origin && `origin ${e.origin}`].filter(Boolean).join(' · '), e.text ?? '']), '  ');
+      if (s.beats?.length) console.log(t('cli.motionBeats', { beats: s.beats.map((b) => `${b.name} ${time(b.at)}`).join(', ') }));
       if (s.magic?.length) console.log(t('cli.motionMagic', { pairs: s.magic.map((m) => `${m.key} ${m.from}→${m.to}`).join(', ') }));
       for (const i of s.issues) console.log(`  ${i.level} ${i.element}: ${i.message}`);
     }
+    if (o.cuts) console.log(`warning: ${t('cli.problems.cuts', { count: o.cuts.count })}`);
     return 0;
   }
   if (sub === 'sample') {

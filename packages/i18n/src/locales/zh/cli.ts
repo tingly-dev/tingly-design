@@ -277,6 +277,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   motionSampleAt: '{{t}} 时',
   motionHidden: '不可见',
   motionMagic: '  magic move 把 {{pairs}} 带进下一个场景',
+  motionBeats: '  节拍：{{beats}}',
   motionEdited: '{{files}} 个文件里有 {{count}} 处改动。',
   motionDry: '将会有 {{count}} 处改动（试运行，什么都没写）。',
   motionNoChange: '没有要改的：文件里已经是这样。',

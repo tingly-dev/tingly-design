@@ -1099,11 +1099,14 @@ export function planScene(written: SceneElement[], sceneDuration: number): Scene
         // a size that grows round its origin: the layout grows from the top-left, so the element moves back by the share before it
         const f = tr.prop === 'width' ? originOk?.fx : tr.prop === 'height' ? originOk?.fy : 0;
         if (f) {
+          // round the size the style writes (the layout box), else round the first key
+          const written = styleBase(a.style)[tr.prop];
+          const rest = typeof written === 'number' ? written : keys[0].v;
           plans.push({
             index,
             kind: 'keys',
             keyframes: keys.map((k, i) => {
-              const d = -f * (k.v - keys[0].v);
+              const d = -f * (k.v - rest);
               return {
                 translate: tr.prop === 'width' ? `${d}px 0px` : `0px ${d}px`,
                 offset: (k.t - k0) / len,
@@ -1334,8 +1337,10 @@ function crowdedAt(plans: AnimPlan[]): { count: number; at: number; index: numbe
  * entrances starting in the `relayGapMs` after it. Null when the scene carries something across.
  */
 function relayAt(plans: AnimPlan[]): { out: number; in: number; at: number } | null {
-  const ends = plans.filter((p) => p.kind === 'out').map((p) => planEnd(p)).sort((a, b) => a - b);
-  const starts = plans.filter((p) => p.kind === 'in' || p.kind === 'count').map((p) => p.delay);
+  // an instant appearance is a typed character or a cut on purpose, not a slide changing
+  const real = (p: AnimPlan) => p.duration > TASTE.instantMs && !p.pieces;
+  const ends = plans.filter((p) => p.kind === 'out' && real(p)).map((p) => planEnd(p)).sort((a, b) => a - b);
+  const starts = plans.filter((p) => (p.kind === 'in' || p.kind === 'count') && real(p)).map((p) => p.delay);
   for (const e of ends) {
     const leaving = ends.filter((x) => x >= e && x <= e + TASTE.relayMs);
     if (leaving.length < TASTE.relayCount) continue;
