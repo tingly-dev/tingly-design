@@ -319,6 +319,7 @@ ${HIDE_CSS}
 .dc-slide-host section a{color:inherit}
 .dc-slide-host section aside{display:none}
 .dc-slide-host section[hidden]{display:flex}
+.dc-slide-host section[data-camera]{overflow:visible}
 .dc-slide-host x-shape,.dc-slide-host x-icon,.dc-slide-host x-embed{display:block}
 .dc-slide-host x-connector{display:block;position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
 `;

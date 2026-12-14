@@ -14,9 +14,9 @@
  * replaced by a `replace` animation and added to by an `add` one, as in the browser.
  */
 import type { AnimPlan, ScenePlan } from './motion';
-import { countText, pieceDelays } from './motion';
+import { countText, keyValue, pieceDelays } from './motion';
 import { easeAt } from './motionEase';
-import { formatColor, mixColor, parseColor } from './motionVocab';
+import { CAMERA_FIT, formatColor, mixColor, parseColor } from './motionVocab';
 
 /** What one piece of a split text (`data-split`, `type caret`) shows. */
 export interface PieceValues {
@@ -45,6 +45,10 @@ export interface MotionValues extends PieceValues {
   height?: number;
   /** Vertical scale when it differs from `scale` (then the horizontal one): a magic move between boxes of another shape. */
   scaleY?: number;
+  /** The other insets of a clip (%), when a `clip` key track reveals from somewhere other than the left; absent = 0. */
+  clipTop?: number;
+  clipBottom?: number;
+  clipLeft?: number;
   /** Vertical corner radius when it differs (`rx / ry`, a scaled magic move's corner correction). */
   radiusY?: number;
   /** The text a `data-to` step has put in place. */
@@ -66,16 +70,16 @@ export const CARET_BLINK_MS = 530;
  * replacing key track must not hold their first frame before they start; a
  * text crossfade only dips while it plays; a magic move acts only inside its transition.
  */
-export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'> & { text?: string }): 'both' | 'forwards' | 'none' {
+export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'> & { text?: string; hold?: boolean }): 'both' | 'forwards' | 'none' {
   if (plan.kind === 'magic' || (plan.kind === 'to' && plan.text != null)) return 'none';
-  return plan.kind === 'out' || plan.kind === 'to' || plan.kind === 'path' || (plan.kind === 'keys' && plan.composite === 'replace') ? 'forwards' : 'both';
+  return plan.kind === 'out' || plan.kind === 'to' || plan.kind === 'path' || (plan.kind === 'keys' && plan.composite === 'replace' && !plan.hold) ? 'forwards' : 'both';
 }
 
-type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'scaleY' | 'rotate' | 'blur' | 'clip' | 'radius' | 'radiusY' | 'width' | 'height';
+type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'scaleY' | 'rotate' | 'blur' | 'clip' | 'clipTop' | 'clipBottom' | 'clipLeft' | 'radius' | 'radiusY' | 'width' | 'height';
 type Channels = Partial<Record<NumKey, number>> & { color?: string; background?: string };
 const COLOR_KEYS = new Set(['color', 'background']);
 /** Channels a plan sets outright even when it composites by adding (CSS adds only lengths, angles and factors here). */
-const REPLACED = new Set(['opacity', 'blur', 'clip', 'radius', 'radiusY', 'width', 'height', 'color', 'background']);
+const REPLACED = new Set(['opacity', 'blur', 'clip', 'clipTop', 'clipBottom', 'clipLeft', 'radius', 'radiusY', 'width', 'height', 'color', 'background']);
 
 /** One keyframe's properties as numbers (and colours). */
 export function keyframeChannels(kf: Record<string, string | number>): Channels {
@@ -96,8 +100,14 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
       const m = /blur\((-?[\d.]+)px\)/.exec(v);
       if (m) out.blur = Number(m[1]);
     } else if (prop === 'clipPath') {
-      const m = /inset\(\s*[\d.]+px\s+(-?[\d.]+)%/.exec(v);
-      if (m) out.clip = Number(m[1]);
+      // inset(top right bottom left): `wipe` writes 0px for the sides it leaves, a clip track percentages
+      const m = /inset\(\s*(-?[\d.]+)(?:px|%)?\s+(-?[\d.]+)%\s+(-?[\d.]+)(?:px|%)?\s+(-?[\d.]+)(?:px|%)?\s*\)/.exec(v);
+      if (m) {
+        out.clip = Number(m[2]);
+        out.clipTop = Number(m[1]);
+        out.clipBottom = Number(m[3]);
+        out.clipLeft = Number(m[4]);
+      }
     } else if (prop === 'color' || prop === 'backgroundColor') {
       const c = parseColor(v);
       if (c) out[prop === 'color' ? 'color' : 'background'] = formatColor(c);
@@ -149,7 +159,7 @@ const NEUTRAL_OF: Record<string, Channels> = {
   rotate: { rotate: 0 },
   opacity: { opacity: 1 },
   filter: { blur: 0 },
-  clipPath: { clip: 0 },
+  clipPath: { clip: 0, clipTop: 0, clipBottom: 0, clipLeft: 0 },
 };
 
 /** What a property's channels are underneath, for an implicit keyframe. */
@@ -280,6 +290,94 @@ export function pathPlans(plan: AnimPlan, resolve: (target: string) => { dx: num
   return out;
 }
 
+/** A layout box in the scene's px (transforms left out), as `layoutBox` measures it. */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * The section's camera (`data-camera`) as additive moves once the boxes are known (`box(i)`:
+ * element i's layout box; box(0) is the frame). To centre point C at zoom Z the section moves by
+ * Z·(F − C) round its centre F and scales by Z; each shot adds the change from the shot before.
+ */
+export function cameraPlans(plan: AnimPlan, box: (index: number) => Box | null): AnimPlan[] {
+  const frame = box(0);
+  if (!frame || !plan.camera) return [];
+  const F = { x: frame.w / 2, y: frame.h / 2 };
+  const out: AnimPlan[] = [];
+  let tx = 0;
+  let ty = 0;
+  let z = 1;
+  for (const s of plan.camera.shots) {
+    let C = F;
+    let Z = s.zoom === 'fit' ? 1 : s.zoom;
+    if (s.index != null) {
+      const b = box(s.index);
+      if (!b) continue;
+      C = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+      if (s.zoom === 'fit') Z = b.w > 0 && b.h > 0 ? CAMERA_FIT * Math.min(frame.w / b.w, frame.h / b.h) : 1;
+    }
+    const nx = Z * (F.x - C.x);
+    const ny = Z * (F.y - C.y);
+    out.push({
+      index: plan.index,
+      kind: 'camera',
+      keyframes: [
+        { translate: '0px 0px', scale: '1' },
+        { translate: `${nx - tx}px ${ny - ty}px`, scale: String(Z / z) },
+      ],
+      delay: s.delay,
+      duration: s.duration,
+      easing: s.easing,
+      composite: 'add',
+    });
+    tx = nx;
+    ty = ny;
+    z = Z;
+  }
+  return out;
+}
+
+/**
+ * A `morph:#id` step as plans once both boxes are known: one additive move from where the
+ * element stands onto the target's top-left (scale and rotation back to none), one replacing
+ * change of size to the target's and of corner and colours to the target's own.
+ */
+export function morphPlans(plan: AnimPlan, box: (index: number) => Box | null): AnimPlan[] {
+  const m = plan.morph;
+  const own = box(plan.index);
+  const tb = m ? box(m.target) : null;
+  if (!m || !own || !tb) return [];
+  const f = m.from;
+  const base = { index: plan.index, kind: 'to' as const, delay: plan.delay, duration: plan.duration, easing: plan.easing };
+  const from: Record<string, string> = { width: `${f.width ?? own.w}px`, height: `${f.height ?? own.h}px` };
+  const to: Record<string, string> = { width: `${tb.w}px`, height: `${tb.h}px` };
+  if (m.look.radius != null) {
+    if (f.radius != null) Object.assign(from, keyValue('radius', f.radius));
+    Object.assign(to, keyValue('radius', m.look.radius));
+  }
+  for (const k of ['color', 'background'] as const) {
+    const c = m.look[k];
+    if (c == null) continue;
+    if (f[k] != null) Object.assign(from, keyValue(k, 0, f[k]));
+    Object.assign(to, keyValue(k, 0, c));
+  }
+  return [
+    {
+      ...base,
+      keyframes: [
+        { translate: '0px 0px', scale: '1', rotate: '0deg' },
+        { translate: `${tb.x - own.x - f.x}px ${tb.y - own.y - f.y}px`, scale: String(f.scale ? 1 / f.scale : 1), rotate: `${-f.rotate}deg` },
+      ],
+      composite: 'add',
+    },
+    { ...base, keyframes: [from, to], composite: 'replace' },
+  ];
+}
+
 /** The text a `to` plan has put in place at `t`, if any: swapped half way through a crossfade, at once without one. */
 function toTextAt(p: AnimPlan, t: number): string | undefined {
   return p.kind === 'to' && p.text != null && t >= p.delay + p.duration / 2 ? p.text : undefined;
@@ -318,6 +416,9 @@ export function caretAt(plans: AnimPlan[], t: number, landed: boolean, count: nu
   }
   const typing = (tin && t < inEnd) || (tout && t >= tout.delay);
   if (typing) return { at, on: true };
+  // `caret@…`: out from then until an erase takes it up again
+  const until = tin?.pieces?.caretUntil;
+  if (until != null && t >= until) return null;
   const since = tin && t >= inEnd ? inEnd : from;
   return { at, on: Math.floor((t - since) / CARET_BLINK_MS) % 2 === 0 };
 }
@@ -327,6 +428,8 @@ export interface SampleOptions {
   path?: (index: number, target: string, anchor: 'center' | 'tip') => { dx: number; dy: number } | null;
   /** How many lines element `index` breaks into; without it line pieces are left out. */
   lines?: (index: number) => number | null;
+  /** Element `index`'s layout box (0: the section, the frame); without it the camera and morphs are left out. */
+  box?: (index: number) => Box | null;
 }
 
 /**
@@ -347,6 +450,11 @@ export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: nu
     if (p.kind === 'path') {
       const resolve = opts.path;
       if (resolve) for (const q of pathPlans(p, (target) => resolve(p.index, target, p.path!.anchor))) apply(v, q, t, landed);
+      continue;
+    }
+    if (p.kind === 'camera' || p.morph) {
+      const box = opts.box;
+      if (box) for (const q of p.kind === 'camera' ? cameraPlans(p, box) : morphPlans(p, box)) apply(v, q, t, landed);
       continue;
     }
     if (p.kind === 'to') v.text = toTextAt(p, t) ?? v.text;
@@ -374,10 +482,17 @@ export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: nu
   return out;
 }
 
-function clamp(v: PieceValues) {
+function clamp(v: PieceValues & Pick<MotionValues, 'clipTop' | 'clipBottom' | 'clipLeft'>) {
   v.opacity = Math.min(1, Math.max(0, v.opacity));
   v.blur = Math.max(0, v.blur);
   v.clip = Math.min(100, Math.max(0, v.clip));
+  // the other insets are said only when they hide something
+  for (const k of ['clipTop', 'clipBottom', 'clipLeft'] as const) {
+    if (v[k] == null) continue;
+    const c = Math.min(100, Math.max(0, v[k]!));
+    if (c) v[k] = c;
+    else delete v[k];
+  }
 }
 
 /** The text an element shows for its sampled values: a state change's text, a count's number, else its written text. */

@@ -6,11 +6,13 @@
  * you edit and what you export are drawn by the same rules.
  */
 import {
+  cameraPlans,
   caretAt,
   countText,
   easeProgress,
   fillOf,
   graphemes,
+  morphPlans,
   pathPlans,
   pieceDelays,
   planScene,
@@ -132,6 +134,11 @@ export function animateScene(els: Element[], start: number, duration: number): S
       for (const q of pathPlans(p, (target) => pathOffset(el, els[0], target, p.path!.anchor))) place(el, q);
       continue;
     }
+    if (p.kind === 'camera' || p.morph) {
+      const box = (i: number) => (els[i] ? layoutBox(els[i], els[0]) : null);
+      for (const q of p.kind === 'camera' ? cameraPlans(p, box) : morphPlans(p, box)) place(el, q);
+      continue;
+    }
     if (p.pieces) {
       let split = splits.get(p.index);
       if (!split) {
@@ -147,6 +154,10 @@ export function animateScene(els: Element[], start: number, duration: number): S
     }
     place(el, p);
   }
+  // a camera travels over a surface larger than the frame: the host paints the section's colour round it (motion-stack.md §11.3)
+  const host = plan.plans.some((p) => p.kind === 'camera') ? (els[0] as HTMLElement).parentElement : null;
+  const hostBg = host?.style.backgroundColor ?? '';
+  if (host) host.style.backgroundColor = getComputedStyle(els[0]).backgroundColor;
   const visible = plan.visible.map((v) => ({ el: els[v.index], from: v.from, to: v.to }));
   // a GIF is a clip: it starts when its element comes on screen
   const gifs = syncGifs(els, start, (el) => visible.find((v) => v.el === el)?.from ?? 0);
@@ -193,6 +204,7 @@ export function animateScene(els: Element[], start: number, duration: number): S
       for (const c of counters) setText(c.el, c.text);
       for (const [el, text] of written) setText(el, text);
       for (const split of splits.values()) split.undo();
+      if (host) host.style.backgroundColor = hostBg;
     },
   };
 }

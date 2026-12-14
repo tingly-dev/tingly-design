@@ -286,7 +286,7 @@ export function mixColor(from: Rgba, to: Rgba, p: number): Rgba {
 // ------------------------------------------------------------------ state changes
 
 /** What a `data-to` step may change: the text, and the properties key tracks animate. */
-export const TO_PROPS = ['text', 'opacity', 'x', 'y', 'scale', 'rotate', 'blur', 'color', 'background', 'radius', 'width', 'height'] as const;
+export const TO_PROPS = ['text', 'morph', 'opacity', 'x', 'y', 'scale', 'rotate', 'blur', 'color', 'background', 'radius', 'width', 'height'] as const;
 export type ToProp = (typeof TO_PROPS)[number];
 export const COLOR_PROPS = ['color', 'background'] as const;
 
@@ -299,7 +299,9 @@ export interface ToStep {
   duration: number;
   easing: string;
   text?: string;
-  set: Partial<Record<Exclude<ToProp, 'text'>, number | string>>;
+  /** `morph:#id`: take on that element's place, size, corner and colours. */
+  morph?: string;
+  set: Partial<Record<Exclude<ToProp, 'text' | 'morph'>, number | string>>;
 }
 
 export const DEFAULT_TO_EASING = 'ease-in-out';
@@ -365,6 +367,10 @@ export function parseTo(v: string | undefined): ToStep[] | { error: string } {
       const value = m[2].trim();
       if (!(TO_PROPS as readonly string[]).includes(prop)) return { error: `unknown property "${m[1]}"` };
       if (prop === 'text') step.text = unquote(m[2]);
+      else if (prop === 'morph') {
+        if (!/^#[A-Za-z][\w-]*$/.test(value)) return { error: `morph names an element, "#id", not "${value}"` };
+        step.morph = value.slice(1);
+      }
       else if ((COLOR_PROPS as readonly string[]).includes(prop)) {
         if (!parseColor(value)) return { error: `bad colour "${value}"` };
         step.set[prop] = value;
@@ -462,6 +468,7 @@ export function formatTo(steps: ToStep[], token: (css: string) => string = (c) =
       if (s.easing !== DEFAULT_TO_EASING && s.easing !== easingOf(DEFAULT_TO_EASING)) head += ` ${token(s.easing)}`;
       const decls: string[] = [];
       if (s.text != null) decls.push(`text:${quoteText(s.text)}`);
+      if (s.morph != null) decls.push(`morph:#${s.morph}`);
       for (const [k, v] of Object.entries(s.set)) if (v != null) decls.push(`${k}:${v}`);
       return [head, ...decls].join('; ');
     })
