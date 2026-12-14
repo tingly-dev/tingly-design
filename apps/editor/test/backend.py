@@ -163,6 +163,20 @@ def protected_slides(page, base, projects, token='isolated', prefix=''):
 
     mount()
     decoded('image/png')
+    # Import selects the new picture. Both inspector and picker are in the host
+    # document, not the sandbox; neither native img can attach a Bearer header.
+    menu()
+    with page.expect_file_chooser() as picker:
+        page.locator('.menu [role=menuitem]').first.click()
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="green"/></svg>'
+    with page.expect_response(lambda r: r.request.method == 'PUT' and '/file?path=slides' in r.url) as saved:
+        picker.value.set_files({'name': 'thumbnail.svg', 'mimeType': 'image/svg+xml', 'buffer': svg})
+    assert saved.value.ok
+    decode = 'async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight] }'
+    assert page.locator('.cpic-head .thumb img').first.evaluate(decode) == [96, 72]
+    page.locator('.cpic-head button').first.click()
+    assert page.locator('.cpicker [title*=thumbnail] img').first.evaluate(decode) == [96, 72]
+    page.locator('.cpic-head button').first.click()
     # Make the SVG the only picture relationship, not an optional extension.
     package = io.BytesIO()
     with zipfile.ZipFile(next(folder.glob('uploads/pptx-*/source.pptx'))) as original, zipfile.ZipFile(package, 'w') as out:
