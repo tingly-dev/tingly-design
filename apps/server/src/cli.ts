@@ -69,6 +69,10 @@ const { values: opts, positionals } = (() => {
         chrome: { type: 'string' },
         'chrome-arg': { type: 'string', multiple: true },
         'keep-temp': { type: 'boolean' },
+        at: { type: 'string' },
+        only: { type: 'string' },
+        ops: { type: 'string' },
+        'dry-run': { type: 'boolean' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -451,6 +455,74 @@ async function promptCommand(arg: string | undefined, text: string | undefined):
   return r.outcome === 'done' ? 0 : 1;
 }
 
+// ---------------------------------------------------------------- motion
+
+const MOTION_SUBS = ['outline', 'sample', 'edit'];
+const list_ = (v: string | undefined) => v?.split(',').map((x) => x.trim()).filter(Boolean);
+
+/** The edits `--ops` names: a file, `-` for standard input, or the JSON itself. */
+async function readOps(arg: string | undefined): Promise<unknown> {
+  if (!arg) throw new CliError(t('cli.needOps'));
+  let text: string;
+  if (arg === '-') {
+    const chunks: Buffer[] = [];
+    for await (const c of process.stdin) chunks.push(c as Buffer);
+    text = Buffer.concat(chunks).toString('utf8');
+  } else if (/^\s*[[{]/.test(arg)) text = arg;
+  else {
+    const { readFile } = await import('node:fs/promises');
+    const path = resolve(expandHome(arg));
+    text = await readFile(path, 'utf8').catch(() => {
+      throw new CliError(t('cli.noFileAt', { path: show(path) }), 1);
+    });
+  }
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    throw new CliError(t('cli.badOpsJson', { detail: (e as Error).message }));
+  }
+}
+
+/** `motion <outline|sample|edit> [project]` (the project may also come first): the motion model and typed timing edits (.design/motion-stack.md §7). */
+async function motionCommand(a: string | undefined, b: string | undefined): Promise<number> {
+  const [sub, arg] = a && MOTION_SUBS.includes(a) ? [a, b] : b && MOTION_SUBS.includes(b) ? [b, a] : [undefined, undefined];
+  if (!sub) throw new CliError(t('cli.motionUsage'));
+  const p = await project(arg, 'motion');
+  const time = (ms: number) => cmd.formatTimeOf(ms);
+  if (sub === 'outline') {
+    const o = await cmd.motionOutline(ctx, p, { format: opts.format });
+    if (opts.json) return print(o), 0;
+    console.log(t('cli.motionOutline', { name: o.name, format: o.format, width: o.size[0], height: o.size[1], fps: o.fps, duration: seconds(o.duration) }));
+    for (const s of o.scenes) {
+      console.log(t('cli.motionScene', { id: s.id, start: seconds(s.start), duration: seconds(s.duration), transition: s.transition.kind === 'cut' ? '' : ` · ${s.transition.kind} ${time(s.transition.duration)}` }));
+      table(s.elements.map((e) => [String(e.index), e.id ? `#${e.id}` : `<${e.tag}>`, `${time(e.from)}–${time(e.to)}`, [e.in && `in ${e.in}`, e.out && `out ${e.out}`, e.keys && `keys ${e.keys}`].filter(Boolean).join(' · '), e.text ?? '']), '  ');
+      for (const i of s.issues) console.log(`  ${i.level} ${i.element}: ${i.message}`);
+    }
+    return 0;
+  }
+  if (sub === 'sample') {
+    const r = await cmd.motionSample(ctx, p, { at: list_(opts.at), format: opts.format, only: list_(opts.only) });
+    if (opts.json) return print(r), 0;
+    for (const f of r.frames) {
+      console.log(t('cli.motionSampleAt', { t: time(f.t) }));
+      for (const s of f.scenes) {
+        console.log(`  ${s.id} @${time(s.local)}${s.leaving ? ` (${s.leaving.kind} ${Math.round(s.leaving.p * 100)}%)` : ''}`);
+        table(s.elements.map(({ index, id, visible, ...v }) => [String(index), id ? `#${id}` : '', visible ? '' : t('cli.motionHidden'), Object.entries(v).map(([k, x]) => `${k} ${x}`).join(' ')]), '    ');
+      }
+    }
+    return 0;
+  }
+  const r = await cmd.motionEdit(ctx, p, { ops: await readOps(opts.ops), dry: opts['dry-run'] });
+  if (opts.json) return print(r), 0;
+  if (!r.changes.length) console.log(t('cli.motionNoChange'));
+  else {
+    table(r.changes.map((c) => [c.scene, c.element, c.attr, `${c.before ?? '—'} → ${c.after ?? '—'}`]), '  ');
+    console.log(t(r.dry ? 'cli.motionDry' : 'cli.motionEdited', { count: r.changes.length, files: r.files.length }));
+  }
+  for (const i of r.issues) console.log(`  ${i.level} ${i.scene} ${i.element}: ${i.message}`);
+  return 0;
+}
+
 // ---------------------------------------------------------------- skills
 
 /** The format references Claude Code reads, listed or copied into a folder's .claude/skills/. */
@@ -555,6 +627,8 @@ async function main(): Promise<number> {
       return 0;
     case 'prompt':
       return promptCommand(rest[0], rest.slice(1).join(' ') || undefined);
+    case 'motion':
+      return motionCommand(rest[0], rest[1]);
     case 'skills':
       await skillsCommand(rest[0], rest[1]);
       return 0;

@@ -77,7 +77,25 @@ A scene's note is one `<aside>`, the section's last child, plain text up to 4000
 
 `data-hide` hides an element for the whole scene (in every format, the player and the render too) and `data-lock` stops it being picked or moved on the stage; they are the layers panel's eye and lock, set by hand or by the editor. Keep them.
 
-The editor lists problems it finds: an exit before the entry, text on screen under 0.8 s, an `<x-embed>` without `data-seek` (it cannot be exported), a `data-stagger` with nothing to stagger, a `data-split` or a `text:` change on an element that holds more than text, a `data-path` stop naming an element that is not in the scene (in that format), moves that overlap, and any word these attributes do not know.
+The editor lists problems it finds: an exit before the entry, text on screen under 0.8 s, an `<x-embed>` without `data-seek` (it cannot be exported), a `data-stagger` with nothing to stagger, a `data-split` or a `text:` change on an element that holds more than text, a `data-path` stop naming an element that is not in the scene (in that format), moves that overlap, any word these attributes do not know, and three motion-taste warnings (worded "may", never blocking): an entrance under 100 ms or over 2 s (`slam`, `type`, `count` and an instant `1ms` cut excepted), more than four entrances starting within 100 ms of each other, and text on a spring with bounce over 0.5.
+
+## Rhythm and taste
+
+- **One beat per scene**: decide what the viewer must remember and who leads; one main action, the rest supporting it, later or smaller.
+- **Durations** (starting points for `data-in` and `data-keys`, not limits): small accents 120–220 ms, main elements entering 350–650 ms, shape changes 600–1200 ms, big reveals and camera moves 900–1800 ms.
+- **Easing by purpose**: entrances `ease-out` or a spring (`snappy`; `bouncy` for playful pops), exits `ease-in`, camera moves `gentle` or `ease-in-out`, mechanical motion `linear`; precise things (numbers, charts) don't bounce.
+- **Rest**: alternate motion and stillness, leave a pause before the most important beat, and hold text long enough to read.
+- **Fixes**: slide-like → carry one object through the change; crowded → pick the lead, delay or cut the rest; weightless → longer durations and a real easing; busy but empty → remove decoration, keep cause and effect.
+
+## Timing tools
+
+Without a browser, the command line (and the MCP tools of the same names) reads the timing the player runs:
+
+- `tingly-design motion outline <folder> --json` (`motion_outline`): every scene's start, length and transition, and each element's index, id, text, on-screen window and its `in` / `out` / `keys` as the attributes write them, with the problems and taste warnings.
+- `tingly-design motion sample <folder> --at 0,1.2s,2500 --json` (`motion_sample`): each element's opacity, x, y, scale, rotate, blur and clip at those times (numbers are ms from the start of the piece, before `speed`), and whether it is visible.
+- `tingly-design motion edit <folder> --ops ops.json [--dry-run]` (`motion_edit`): typed edits from a JSON list, all or nothing, written back as the same attributes. Each op has `op` and `scene`; an element is `target`, its id or its outline index (0 is the section, the camera). Numbers are ms, strings take the attribute units. Ops: `setEntrance` / `setExit` `{target, preset?, duration?, start? (null = automatic), easing?, remove?, format?}`, `setKeys` `{target, prop, keys: [{t, v, easing?}] | null}` or `{target, value}`, `retime` `{targets?, shift?, scale?, anchor?}` (no targets: the whole scene), `stagger` `{targets, each, start?, from?: start|end|center|edges, preset?}`, `setEasing` `{target(s), easing, on?: in|out|keys|all}`, `setTransition` `{kind, duration?}`, `setSceneDuration` `{duration}`. It is refused while the editor's Claude Code is working on the project; inside such a run, edit the attributes yourself and use outline and sample to confirm.
+
+Example: `[{"op":"setEntrance","scene":"intro","target":"title","preset":"pop","easing":"bouncy"},{"op":"stagger","scene":"cards","targets":["a","b","c"],"each":120}]`.
 
 ## Artboards imported from a canvas (effects)
 

@@ -93,6 +93,8 @@ export default {
   nothingToCommit: 'There are no changes to commit.',
   notGitRepo: 'The folder {{dir}} is not in a git repository, so there is nowhere to commit.',
   badStage: 'That stage is not a commit of this project.',
+  motionOnly: 'Motion edits work on motion pieces only.',
+  motionRunning: 'Claude Code is working on this project. Wait for its run to finish before editing the timing with motion edit.',
   delegateRunning: 'Claude Code is still running on this project. Wait for it to finish before jumping back to a stage.',
   rebaseConflict: 'This part was changed again afterwards, so it cannot be undone automatically.',
   serverUnreachable: 'Cannot reach the server. Check that pnpm dev is running.',

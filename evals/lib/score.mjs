@@ -72,6 +72,33 @@ async function lastTurn(dir) {
   return [...byId.values()].at(-1) ?? null;
 }
 
+/**
+ * A motion task's timing, read from `tingly-design motion outline --json` (the same model the player runs):
+ * `entrances` name an element whose entrance must match a pattern (`"bouncy|spring\\("`), `stagger` a list of
+ * elements that must enter in that order with gaps of at least `minGap` and at most `maxGap` ms, all alike
+ * within `tolerance` ms. Each rule is one check.
+ */
+export function motionChecks(spec, outline) {
+  const out = [];
+  const find = (scene, element) => {
+    const s = outline?.scenes?.find((x) => x.id === scene);
+    return s?.elements?.find((e) => e.id === String(element).replace(/^#/, '') || String(e.index) === String(element));
+  };
+  for (const rule of spec?.entrances ?? []) {
+    const el = find(rule.scene, rule.element);
+    const ok = !!el?.in && new RegExp(rule.easing).test(el.in);
+    out.push({ name: `${rule.scene} #${rule.element} enters as asked`, ok, detail: el?.in ?? 'no entrance' });
+  }
+  for (const rule of spec?.stagger ?? []) {
+    const starts = rule.elements.map((e) => find(rule.scene, e)?.from);
+    const gaps = starts.slice(1).map((v, i) => (v ?? NaN) - (starts[i] ?? NaN));
+    const tol = rule.tolerance ?? 20;
+    const ok = gaps.length > 0 && gaps.every((g) => g >= (rule.minGap ?? 1) && g <= (rule.maxGap ?? Infinity) && Math.abs(g - gaps[0]) <= tol);
+    out.push({ name: `${rule.scene} ${rule.elements.join(', ')} staggered`, ok, detail: `starts ${starts.join(', ')} ms` });
+  }
+  return out;
+}
+
 const json = (text) => {
   try {
     return JSON.parse(text);
@@ -98,6 +125,11 @@ export async function score(task, { dir, td, since }) {
   for (const [type, want] of Object.entries(task.expect ?? {})) {
     const have = countItems(outline)[type] ?? 0;
     add(`${type} count`, typeof want === 'number' ? have === want : have >= want.min, `${have}`);
+  }
+
+  if (task.motion) {
+    const timed = await td(['motion', 'outline', dir, '--json']);
+    for (const c of motionChecks(task.motion, timed.code === 0 ? json(timed.out) : null)) add(c.name, c.ok, c.detail);
   }
 
   const missing = await missingWords(dir, task.mustContain ?? []);

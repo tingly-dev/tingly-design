@@ -8,7 +8,10 @@
  * Times are authored time (before `speed`), like every time in the files.
  */
 import {
+  formatAnim,
+  formatKeys,
   parseAnim,
+  parseMotion,
   parseKeys,
   planScene,
   primaryFormat,
@@ -22,7 +25,7 @@ import {
   motionTimeline,
   speedOf,
 } from './motion';
-import { sampleScene, type MotionValues, type SampleOptions } from './motionSample';
+import { NEUTRAL, sampleScene, type MotionValues, type SampleOptions } from './motionSample';
 import { parsePath, parseSplit, parseStagger, parseTo, type PathSpec, type SplitSpec, type StaggerSpec, type ToStep } from './motionVocab';
 import { planMagic, type MagicElement, type MagicPair } from './motionMagic';
 import { parseDc } from './parse';
@@ -191,4 +194,131 @@ export function samplePiece(model: MotionModel, t: number, opts: Record<string, 
     out.push(scene);
   });
   return { t: at, scenes: out };
+}
+
+// ------------------------------------------------------------------ for agents
+
+/** The scene sources of a project's files, by scene id. */
+function sourcesOf(files: Record<string, string | undefined>): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [path, text] of Object.entries(files)) {
+    const m = /^scenes\/([a-z0-9][a-z0-9-]{0,63})\.html$/.exec(path);
+    if (m) out[m[1]] = text;
+  }
+  return out;
+}
+
+export interface OutlineElement {
+  index: number;
+  tag: string;
+  id?: string;
+  text?: string;
+  /** On screen, ms from the scene's start. */
+  from: number;
+  to: number;
+  /** The timing as an attribute would write it (`rise 600ms @0.4s snappy`): what an edit op takes back. */
+  in?: string;
+  out?: string;
+  keys?: string;
+}
+
+export interface MotionOutline {
+  format: string;
+  formats: string[];
+  size: [number, number];
+  fps: number;
+  speed: number;
+  duration: number;
+  scenes: { id: string; start: number; duration: number; transition: SceneWindow['transition']; elements: OutlineElement[]; issues: (MotionIssue & { element: string })[] }[];
+}
+
+const TEXT_MAX = 80;
+
+/**
+ * `motion outline`: the piece resolved in one format, as an agent reads it. The model without its
+ * compiled plans (a spring is 48 numbers), each timing written back as its attribute, and the
+ * leaves' text cut short; the element index is the one edit ops and `motion sample` take.
+ */
+export function outlineMotion(files: Record<string, string | undefined>, format?: string): MotionOutline {
+  const motion = parseMotion(files['motion.json']);
+  const model = buildMotionModel(motion, sourcesOf(files), format);
+  return {
+    format: model.format,
+    formats: Object.keys(motion.formats),
+    size: model.size,
+    fps: model.fps,
+    speed: model.speed,
+    duration: model.duration,
+    scenes: model.scenes.map((s) => {
+      const name = (i: number) => {
+        const el = s.elements[i];
+        return el?.id ? `#${el.id}` : `<${el?.tag ?? '?'}> ${i}`;
+      };
+      return {
+        id: s.id,
+        start: s.start,
+        duration: s.duration,
+        transition: s.transition,
+        elements: s.elements
+          .filter((el) => el.index === 0 || el.id || el.text || el.in || el.out || el.keys.length)
+          .map((el) => ({
+            index: el.index,
+            tag: el.tag,
+            ...(el.id ? { id: el.id } : {}),
+            ...(el.text ? { text: el.text.length > TEXT_MAX ? `${el.text.slice(0, TEXT_MAX - 1)}…` : el.text } : {}),
+            from: el.from,
+            to: el.to,
+            ...(el.in ? { in: formatAnim(el.in, 'in') } : {}),
+            ...(el.out ? { out: formatAnim(el.out, 'out') } : {}),
+            ...(el.keys.length ? { keys: formatKeys(el.keys) } : {}),
+          })),
+        issues: s.issues.map((i) => ({ ...i, element: name(i.index) })),
+      };
+    }),
+  };
+}
+
+export interface SampledElement extends Partial<MotionValues> {
+  index: number;
+  id?: string;
+  /** Inside its on-screen window, not fully transparent and not wholly clipped. */
+  visible: boolean;
+}
+
+export interface MotionSampleFrame {
+  /** Authored ms asked for, clamped to the piece. */
+  t: number;
+  scenes: { id: string; local: number; leaving?: SampledScene['leaving']; elements: SampledElement[] }[];
+}
+
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/**
+ * `motion sample`: what is on screen at each authored time, without a browser. Values that are
+ * neutral (opacity 1, no move, scale 1, no blur, no clip) are left out, so what is left is what is
+ * animating or held off its rest; `only` keeps the elements named by id or index.
+ */
+export function sampleMotion(files: Record<string, string | undefined>, times: number[], o: { format?: string; only?: (string | number)[] } = {}): MotionSampleFrame[] {
+  const model = buildMotionModel(parseMotion(files['motion.json']), sourcesOf(files), o.format);
+  const only = o.only?.length ? new Set(o.only.map((x) => String(x).replace(/^#/, ''))) : null;
+  return times.map((t) => {
+    const at = samplePiece(model, t);
+    return {
+      t: at.t,
+      scenes: at.scenes.map((sc) => {
+        const scene = model.scenes.find((s) => s.id === sc.id)!;
+        const elements: SampledElement[] = [];
+        sc.values.forEach((v, i) => {
+          const el = scene.elements[i];
+          if (only && !only.has(String(i)) && !(el.id && only.has(el.id))) return;
+          if (!only && i !== 0 && !el.id && !el.text && !el.in && !el.out && !el.keys.length) return;
+          const out: SampledElement = { index: i, ...(el.id ? { id: el.id } : {}), visible: sc.local >= el.from && sc.local <= el.to && v.opacity > 0.001 && v.clip < 99.999 };
+          for (const k of ['opacity', 'x', 'y', 'scale', 'rotate', 'blur', 'clip'] as const) if (Math.abs(v[k] - NEUTRAL[k]) > 1e-4) out[k] = r3(v[k]);
+          if (v.count !== undefined) out.count = r3(v.count);
+          elements.push(out);
+        });
+        return { id: sc.id, local: Math.round(sc.local), ...(sc.leaving ? { leaving: { kind: sc.leaving.kind, p: r3(sc.leaving.p) } } : {}), elements };
+      }),
+    };
+  });
 }
