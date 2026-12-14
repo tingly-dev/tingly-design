@@ -136,7 +136,7 @@ describe('vector export', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const lottie = motionLottie(vectorModel(motion, cap), cap) as any;
     const layers = lottie.assets[0].layers;
-    const sec = layers.find((l: { nm: string }) => l.nm === 'section 0' || l.ind === 1);
+    const sec = layers.find((l: { ind: number }) => l.ind === 1);
     const fr = layers.find((l: { nm: string }) => l.nm === 'frame');
     expect(fr.parent).toBe(sec.ind);
     type K = { t: number; s: number[] };

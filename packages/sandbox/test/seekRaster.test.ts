@@ -16,16 +16,16 @@ import * as esbuild from 'esbuild';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// the full Chrome first: the seek check draws with it (a headless shell composites differently)
-const chrome = [process.env.DC_CHROME, process.env.CHROME, ...installed()].find((p): p is string => !!p && existsSync(p));
+// a headless shell first (it reproduces the flake as the full Chrome the check uses does, and starts under a long TMPDIR)
+const chrome = [process.env.CHROME, ...installed(), process.env.DC_CHROME].find((p): p is string => !!p && existsSync(p));
 if (!chrome) console.warn('seek raster skipped: no Chrome (set DC_CHROME or PLAYWRIGHT_BROWSERS_PATH)');
 
 function installed(): string[] {
   const dir = process.env.PLAYWRIGHT_BROWSERS_PATH;
   if (!dir || !existsSync(dir)) return [];
   const names = readdirSync(dir).filter((n) => /^chromium(_headless_shell)?-\d+$/.test(n));
-  names.sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]) || Number(a.includes('shell')) - Number(b.includes('shell')));
-  return names.flatMap((n) => [join(dir, n, 'chrome-linux64', 'chrome'), join(dir, n, 'chrome-headless-shell-linux64', 'chrome-headless-shell')]);
+  names.sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]) || Number(b.includes('shell')) - Number(a.includes('shell')));
+  return names.flatMap((n) => [join(dir, n, 'chrome-headless-shell-linux64', 'chrome-headless-shell'), join(dir, n, 'chrome-linux64', 'chrome')]);
 }
 
 const W = 1920;
