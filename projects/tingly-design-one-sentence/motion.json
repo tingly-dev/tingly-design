@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "title": "One sentence",
+  "note": "A ten-second product film for tingly-design: one sentence is typed, and a finished poster assembles itself from it. One idea, one typeface, one accent.",
+  "formats": {
+    "wide": {
+      "size": [
+        1920,
+        1080
+      ]
+    }
+  },
+  "fps": 30,
+  "order": [
+    "film"
+  ],
+  "audio": [],
+  "faces": {
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"
+    }
+  }
+}
