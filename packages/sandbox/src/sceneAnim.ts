@@ -17,6 +17,7 @@ import {
   splitWords,
   textAt,
   type AnimPlan,
+  type MagicElement,
   type SceneElement,
   type SplitBy,
 } from '@dc/core';
@@ -79,9 +80,10 @@ const CARET_BAR_CSS = 'position:absolute;left:0;bottom:-0.12em;height:1em;border
  * descendants in source order, the list `planScene` indexes into; `start` is
  * where the scene begins on the timeline.
  */
-export function animateScene(els: Element[], start: number, duration: number): SceneAnim {
+/** Scene elements as `planScene` reads them, each with its parent's index (core `SceneElement.parent`). */
+export function sceneElementsOf(els: Element[]): SceneElement[] {
   const indexOf = new Map(els.map((el, i) => [el, i]));
-  const elements: SceneElement[] = els.map((el) => {
+  return els.map((el) => {
     const parent = el.parentElement ? indexOf.get(el.parentElement) : undefined;
     return {
       tag: el.tagName.toLowerCase(),
@@ -90,6 +92,15 @@ export function animateScene(els: Element[], start: number, duration: number): S
       ...(parent != null ? { parent } : {}),
     };
   });
+}
+
+/** The same list as a magic move matches it (core `matchMagic`): the parent indexes are already there. */
+export function magicElementsOf(els: Element[]): MagicElement[] {
+  return sceneElementsOf(els);
+}
+
+export function animateScene(els: Element[], start: number, duration: number): SceneAnim {
+  const elements = sceneElementsOf(els);
   const plan = planScene(elements, duration);
   const placed: Placed[] = [];
   const counters: Counter[] = [];

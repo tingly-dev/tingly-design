@@ -584,9 +584,11 @@ export interface AnimPlan {
   /**
    * `in` / `out` entrance and exit, `keys` a key track, `count` a counted
    * number (stepped by hand), `to` a state change (`data-to`), `path` moves to
-   * other elements (`data-path`, keyframes made once positions are known).
+   * other elements (`data-path`, keyframes made once positions are known),
+   * `magic` carries a matched element across a magic transition (core
+   * motionMagic.ts; no effect outside the transition).
    */
-  kind: 'in' | 'out' | 'keys' | 'count' | 'to' | 'path';
+  kind: 'in' | 'out' | 'keys' | 'count' | 'to' | 'path' | 'magic';
   keyframes: Record<string, string | number>[];
   /** Milliseconds from the start of the scene. */
   delay: number;
@@ -1062,14 +1064,35 @@ export interface SceneWindow {
   start: number;
   duration: number;
   /** How this scene leaves, overlapping the next one by `transition.duration`. */
-  transition: { kind: (typeof TRANSITION_KINDS)[number]; duration: number };
+  transition: { kind: (typeof TRANSITION_KINDS)[number]; duration: number; /** CSS easing when the attribute names one (`magic 600ms snappy`). */ easing?: string };
 }
 
+/** `fade 500ms`, `magic 600ms snappy`: the kind, then a duration and an easing token in either order. */
 export function parseTransition(v: string | undefined): SceneWindow['transition'] {
-  const [kind, dur] = (v ?? '').trim().split(/\s+/);
+  const [kind, ...rest] = (v ?? '').trim().split(/\s+/);
   if (!kind || !(TRANSITION_KINDS as readonly string[]).includes(kind) || kind === 'cut') return { kind: 'cut', duration: 0 };
-  const d = parseTime(dur);
-  return { kind: kind as SceneWindow['transition']['kind'], duration: d != null && d > 0 ? d : DEFAULT_TRANSITION_MS };
+  let d: number | null = null;
+  let easing: string | undefined;
+  for (const tok of rest) {
+    const t = parseTime(tok);
+    if (t != null && d == null) d = t;
+    else easing ??= easingOf(tok) ?? undefined;
+  }
+  return { kind: kind as SceneWindow['transition']['kind'], duration: d != null && d > 0 ? d : DEFAULT_TRANSITION_MS, ...(easing ? { easing } : {}) };
+}
+
+/** What in a `data-transition` value is not understood: an unknown kind or a word that is neither a duration nor an easing. */
+export function transitionError(v: string): string | null {
+  const [kind, ...rest] = v.trim().split(/\s+/);
+  if (!(TRANSITION_KINDS as readonly string[]).includes(kind)) return `data-transition is cut, fade, push or magic, not "${v}".`;
+  let times = 0;
+  let eases = 0;
+  for (const tok of rest) {
+    if (parseTime(tok) != null && !times) times++;
+    else if (easingOf(tok) && !eases) eases++;
+    else return `data-transition: "${tok}" is neither a duration nor an easing.`;
+  }
+  return null;
 }
 
 /** A scene file's own timing, read from its <section> tag without a DOM. */
@@ -1110,7 +1133,8 @@ export function checkScene(doc: DcDoc, id: string, duration?: number): SlideIssu
   const section = doc.elements.find((e) => e.tag === 'section' && !e.parent);
   if (!section) return out;
   const tr = attr(section, 'data-transition');
-  if (tr && !(TRANSITION_KINDS as readonly string[]).includes(tr.trim().split(/\s+/)[0])) out.push({ tid: section.tid, level: 'error', message: `data-transition is cut, fade, push or magic, not "${tr}".` });
+  const trError = tr?.trim() ? transitionError(tr) : null;
+  if (trError) out.push({ tid: section.tid, level: 'error', message: trError });
   const els = doc.elements.filter((e) => e === section || within(e, section));
   // `data-fx-tall` and the like replace the effect in one format, so they are read as data-fx is
   for (const e of els) for (const a of e.attrs) if (/^data-fx-[\w-]+$/.test(a.name)) for (const m of fxIssues(a.value)) out.push({ tid: e.tid, level: 'error', message: m.replace(/^data-fx/, a.name) });

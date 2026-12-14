@@ -37,12 +37,16 @@ export interface PieceValues {
 export interface MotionValues extends PieceValues {
   /** Progress of a `count` (0…1, eased) when the element counts. */
   count?: number;
-  /** Colours, radius and size a key track or a state change sets; absent = as the style draws it. Colours as the browser reports them. */
+  /** Colours, radius and size a key track, a state change or a magic move sets; absent = as the style draws it. Colours as the browser reports them. */
   color?: string;
   background?: string;
   radius?: number;
   width?: number;
   height?: number;
+  /** Vertical scale when it differs from `scale` (then the horizontal one): a magic move between boxes of another shape. */
+  scaleY?: number;
+  /** Vertical corner radius when it differs (`rx / ry`, a scaled magic move's corner correction). */
+  radiusY?: number;
   /** The text a `data-to` step has put in place. */
   text?: string;
   /** One entry per piece when the text is split (characters or words; lines only when `lines` says how many). */
@@ -60,18 +64,18 @@ export const CARET_BLINK_MS = 530;
 /**
  * The fill the runtime gives a plan: an exit, a state change, a path and a
  * replacing key track must not hold their first frame before they start; a
- * text crossfade only dips while it plays.
+ * text crossfade only dips while it plays; a magic move acts only inside its transition.
  */
 export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'> & { text?: string }): 'both' | 'forwards' | 'none' {
-  if (plan.kind === 'to' && plan.text != null) return 'none';
+  if (plan.kind === 'magic' || (plan.kind === 'to' && plan.text != null)) return 'none';
   return plan.kind === 'out' || plan.kind === 'to' || plan.kind === 'path' || (plan.kind === 'keys' && plan.composite === 'replace') ? 'forwards' : 'both';
 }
 
-type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'rotate' | 'blur' | 'clip' | 'radius' | 'width' | 'height';
+type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'scaleY' | 'rotate' | 'blur' | 'clip' | 'radius' | 'radiusY' | 'width' | 'height';
 type Channels = Partial<Record<NumKey, number>> & { color?: string; background?: string };
 const COLOR_KEYS = new Set(['color', 'background']);
 /** Channels a plan sets outright even when it composites by adding (CSS adds only lengths, angles and factors here). */
-const REPLACED = new Set(['opacity', 'blur', 'clip', 'radius', 'width', 'height', 'color', 'background']);
+const REPLACED = new Set(['opacity', 'blur', 'clip', 'radius', 'radiusY', 'width', 'height', 'color', 'background']);
 
 /** One keyframe's properties as numbers (and colours). */
 export function keyframeChannels(kf: Record<string, string | number>): Channels {
@@ -83,8 +87,11 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
       const [x, y = '0'] = v.trim().split(/\s+/);
       out.x = parseFloat(x);
       out.y = parseFloat(y);
-    } else if (prop === 'scale') out.scale = parseFloat(v);
-    else if (prop === 'rotate') out.rotate = parseFloat(v);
+    } else if (prop === 'scale') {
+      const [sx, sy] = v.trim().split(/\s+/);
+      out.scale = parseFloat(sx);
+      if (sy != null) out.scaleY = parseFloat(sy);
+    } else if (prop === 'rotate') out.rotate = parseFloat(v);
     else if (prop === 'filter') {
       const m = /blur\((-?[\d.]+)px\)/.exec(v);
       if (m) out.blur = Number(m[1]);
@@ -94,7 +101,11 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
     } else if (prop === 'color' || prop === 'backgroundColor') {
       const c = parseColor(v);
       if (c) out[prop === 'color' ? 'color' : 'background'] = formatColor(c);
-    } else if (prop === 'borderRadius') out.radius = parseFloat(v);
+    } else if (prop === 'borderRadius') {
+      const [rx, ry] = v.split('/');
+      out.radius = parseFloat(rx);
+      if (ry != null) out.radiusY = parseFloat(ry);
+    }
     else if (prop === 'width' || prop === 'height') out[prop] = parseFloat(v);
   }
   return out;
@@ -108,7 +119,7 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
  */
 export function planProgress(plan: AnimPlan, t: number, rest = false): number | null {
   const fill = fillOf(plan);
-  if (rest && (plan.kind === 'in' || plan.kind === 'out')) return plan.kind === 'out' ? null : 1;
+  if (rest && (plan.kind === 'in' || plan.kind === 'out' || plan.kind === 'magic')) return plan.kind === 'in' ? 1 : null;
   const local = t - plan.delay;
   if (local < 0) return fill === 'both' ? 0 : null;
   if (local >= plan.duration) return fill === 'none' ? null : 1;
@@ -154,6 +165,11 @@ function underOf(prop: string, under: Channels | undefined, add: boolean): Chann
 }
 
 function lerpChannels(a: Channels, b: Channels, p: number): Channels {
+  // a uniform scale meeting a two-axis one keeps its value on both axes
+  if (a.scaleY != null || b.scaleY != null) {
+    if (a.scale != null) a = { ...a, scaleY: a.scaleY ?? a.scale };
+    if (b.scale != null) b = { ...b, scaleY: b.scaleY ?? b.scale };
+  }
   const out: Record<string, number | string> = {};
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Channels>) {
     const from = a[k];
@@ -221,10 +237,18 @@ function apply(v: PieceValues & Channels, p: AnimPlan, t: number, landed: boolea
   const prog = planProgress(p, t, landed);
   if (prog == null) return;
   const ch = planChannels(p, prog, v);
+  const yBefore = v.scaleY ?? v.scale;
   for (const [k, val] of Object.entries(ch) as [keyof Channels, number | string][]) {
     const bag = v as unknown as Record<string, number | string>;
-    if (p.composite === 'replace' || REPLACED.has(k)) bag[k] = val;
-    else if (k === 'scale') v.scale *= val as number;
+    if (k === 'scaleY') continue;
+    if (k === 'scale') {
+      // the vertical factor follows the horizontal one unless a two-axis scale says otherwise
+      const y = ch.scaleY ?? (val as number);
+      v.scale = p.composite === 'replace' ? (val as number) : v.scale * (val as number);
+      const ny = p.composite === 'replace' ? y : yBefore * y;
+      if (ny !== v.scale) v.scaleY = ny;
+      else delete v.scaleY;
+    } else if (p.composite === 'replace' || REPLACED.has(k)) bag[k] = val;
     else bag[k] = (bag[k] as number) + (val as number);
   }
 }

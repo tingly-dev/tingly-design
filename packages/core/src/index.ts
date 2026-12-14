@@ -63,6 +63,7 @@ export * from './motionEase';
 export * from './motionSample';
 export * from './motionModel';
 export * from './motionVocab';
+export * from './motionMagic';
 export * from './pptx';
 export * from './theme';
 export * from './review';

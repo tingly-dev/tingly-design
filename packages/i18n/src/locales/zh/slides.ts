@@ -316,7 +316,7 @@ export default {
       skipHidden: '{{slide}} — 在幻灯片里被隐藏，所以没有生成场景。',
       skipEmpty: '{{slide}} — 文件里没有 <section>。',
       notes: '说明',
-      noteMagic: '{{slide}} — “magic”过渡在动效里以淡入淡出播放。',
+      noteMagic: '{{slide}} — “magic”过渡把 id 相同的元素带到下一个场景，其余淡入淡出。',
       noteUnknownTransition: '{{slide}} — 过渡“{{detail}}”动效不认识，改为硬切。',
       noteExternalImage: '{{slide}} — “{{detail}}”是网址而不是幻灯片里的文件，未复制。',
       noteRenamed: '{{slide}} — 场景 id 为“{{detail}}”；动效场景 id 用小写。',

@@ -319,7 +319,7 @@ export default {
       skipHidden: '{{slide}} — hidden on the deck, so it has no scene.',
       skipEmpty: '{{slide}} — the file has no <section>.',
       notes: 'Notes',
-      noteMagic: '{{slide}} — the “magic” transition plays as a fade in motion.',
+      noteMagic: '{{slide}} — the “magic” transition carries elements with the same id to the next scene; the rest fade.',
       noteUnknownTransition: '{{slide}} — the transition “{{detail}}” is not one motion knows; it cuts.',
       noteExternalImage: '{{slide}} — “{{detail}}” is a URL, not a file of the deck; it is not copied.',
       noteRenamed: '{{slide}} — the scene id is “{{detail}}”; motion scene ids are lowercase.',

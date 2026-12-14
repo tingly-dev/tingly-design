@@ -24,6 +24,7 @@ import {
 } from './motion';
 import { sampleScene, type MotionValues, type SampleOptions } from './motionSample';
 import { parsePath, parseSplit, parseStagger, parseTo, type PathSpec, type SplitSpec, type StaggerSpec, type ToStep } from './motionVocab';
+import { planMagic, type MagicElement, type MagicPair } from './motionMagic';
 import { parseDc } from './parse';
 
 export interface ModelElement {
@@ -60,6 +61,8 @@ export interface ModelScene {
   plan: ScenePlan;
   elements: ModelElement[];
   issues: MotionIssue[];
+  /** When this scene leaves by magic move: which of its elements (`from`) become which of the next scene's (`to`). */
+  magic?: MagicPair[];
 }
 
 export interface MotionModel {
@@ -125,6 +128,23 @@ export function buildMotionModel(motion: MotionJson, sources: Record<string, str
         };
       }),
     };
+  });
+  // a magic move adds its plans to both scenes; inline styles stand in for the layout the browser would measure
+  scenes.forEach((s, i) => {
+    const next = scenes[i + 1];
+    if (s.transition.kind !== 'magic' || !next) return;
+    const els = (k: number): MagicElement[] => {
+      const shown = parsed[k].shown;
+      return shown.map((x) => {
+        const parent = x.el.parent ? shown.findIndex((y) => y.el === x.el.parent) : -1;
+        return parent >= 0 ? { ...x.element, parent } : x.element;
+      });
+    };
+    const m = planMagic(els(i), els(i + 1), s.duration, s.transition);
+    s.magic = m.pairs;
+    s.plan.plans.push(...m.out);
+    next.plan.plans.push(...m.in);
+    for (const { scene, ...issue } of m.issues) (scene === 'out' ? s : next).issues.push(issue);
   });
   return {
     format: fmt,
