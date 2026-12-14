@@ -7,7 +7,7 @@
  */
 import { Clock, FrameRasterizer, canvasPng, encodeGif, encodeVideo, mixAudio, snapFrames } from '@dc/export';
 import { vectorLayerIndexes, vectorModel, type SplitBy, type VectorCapture, type VectorLayer, type VectorShape } from '@dc/core';
-import { pathOffset } from './sceneAnim';
+import { layoutBox, pathOffset } from './sceneAnim';
 import { snapshot } from './magicSnapshot';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
 
@@ -286,6 +286,13 @@ export async function exportLayers(stage: MotionStage, req: { scale?: number; fo
           }
         }
         if (p.pieces?.by === 'lines' && p.pieces.count == null) (out.lines ??= {})[p.index] = piecesOf(part.els[p.index], 'lines').length;
+        // the camera frames boxes (the section's is the frame); a morph goes from its box to its target's
+        const need = p.kind === 'camera' ? [0, ...(p.camera?.shots ?? []).map((sh) => sh.index)] : p.morph ? [p.index, p.morph.target] : [];
+        for (const i of need) {
+          if (i == null || out.boxes?.[i]) continue;
+          const b = layoutBox(part.els[i], section);
+          if (b) (out.boxes ??= {})[i] = b;
+        }
       }
       const rasterizer = new FrameRasterizer({ width: W, height: H, fontEmbedCSS: req.fontCss ?? '' });
       const boxOf = (els: Element[]): [number, number, number, number] => {

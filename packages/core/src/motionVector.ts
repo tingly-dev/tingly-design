@@ -20,7 +20,7 @@ import { parseAnim, parseKeys, sceneElements, primaryFormat, type MotionJson, ty
 import { easeAt } from './motionEase';
 import { snapshotOf, TRANSITION_EASING, type MagicSnapshot } from './motionMagic';
 import { motionModelOf, type MotionModel, type ModelScene } from './motionModel';
-import { NEUTRAL, sampleScene, type MotionValues, type SampleOptions } from './motionSample';
+import { NEUTRAL, sampleScene, type Box, type MotionValues, type SampleOptions } from './motionSample';
 import { parseTo } from './motionVocab';
 import { parseDc } from './parse';
 
@@ -73,6 +73,8 @@ export interface VectorScene {
   lines?: Record<number, number>;
   /** What a magic move read of each element it pairs, by element index. */
   magic?: Record<number, MagicSnapshot>;
+  /** Layout boxes the camera and morphs need (the section's is the frame), by element index. */
+  boxes?: Record<number, Box>;
 }
 
 export interface VectorCapture {
@@ -117,17 +119,18 @@ export function vectorModel(
   );
 }
 
-/** What the sampler needs from layout for a captured scene: its measured path offsets and line counts. */
-export function vectorSampleOptions(scene: Pick<VectorScene, 'paths' | 'lines'>): SampleOptions {
+/** What the sampler needs from layout for a captured scene: its measured path offsets, line counts and boxes. */
+export function vectorSampleOptions(scene: Pick<VectorScene, 'paths' | 'lines' | 'boxes'>): SampleOptions {
   return {
     path: (index, target, anchor) => scene.paths?.find((p) => p.index === index && p.target === target && p.anchor === anchor) ?? null,
     lines: (index) => scene.lines?.[index] ?? null,
+    box: (index) => scene.boxes?.[index] ?? null,
   };
 }
 
 // ------------------------------------------------------------------ the check
 
-export type VectorIssueCode = 'embed' | 'video' | 'blend' | 'count' | 'blur' | 'caret' | 'look' | 'gif' | 'audio' | 'background';
+export type VectorIssueCode = 'embed' | 'video' | 'blend' | 'count' | 'blur' | 'caret' | 'look' | 'gif' | 'audio' | 'background' | 'camera' | 'clip';
 
 /** Properties a picture cannot change: a plain box follows them as a vector shape, anything else keeps its look. */
 const LOOK_PROPS = new Set(['color', 'background', 'radius', 'width', 'height']);
@@ -177,7 +180,9 @@ export function vectorCheck(motion: MotionJson, sources: Record<string, string |
       // a colour, corner or size that changes: a vector rectangle follows it, a picture cannot
       const keys = parseKeys(a['data-keys']);
       const steps = parseTo(a['data-to']);
-      const looks = [...('error' in keys ? [] : keys.map((k) => k.prop)), ...('error' in steps ? [] : steps.flatMap((st) => Object.keys(st.set)))];
+      const looks = [...('error' in keys ? [] : keys.map((k) => k.prop)), ...('error' in steps ? [] : steps.flatMap((st) => [...Object.keys(st.set), ...(st.morph ? ['width'] : [])]))];
+      if (a['data-camera']?.trim() && tag === 'section') add({ level: 'warning', code: 'camera', ...who });
+      if (!('error' in keys) && keys.some((k) => k.prop === 'clip') && a['data-origin'] && !/^left$/.test(a['data-origin'].trim())) add({ level: 'warning', code: 'clip', ...who });
       if (looks.some((p) => LOOK_PROPS.has(p))) add({ level: 'warning', code: 'look', ...who });
     }
   }

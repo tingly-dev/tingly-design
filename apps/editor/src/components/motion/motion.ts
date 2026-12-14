@@ -2,7 +2,7 @@
  * Motion pieces in the editor: motion.json edits that keep what the file has,
  * the piece's formats (sizes), and where the stage stands.
  */
-import { attr, changeScope, FORMAT_TIMING, halfFrameMs, staggerPlan, withPathKeyMoved, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
+import { attr, changeScope, FORMAT_TIMING, halfFrameMs, staggerPlan, withPathKeyMoved, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, formatBeats, parseBeats, type Beat, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../insert';
 import { filesOf, type ImportTarget } from '../ImportHere';
@@ -147,6 +147,24 @@ export function setSceneDuration(id: string, ms: number): boolean {
   const root = rootElement(parsed(display(get(), f) ?? ''));
   if (!root) return false;
   return editElement(f, [{ kind: 'attr', tid: root.tid, name: 'data-duration', value: formatTime(snapSceneMs(ms, 1)) }]);
+}
+
+/** The scene's named beats (`data-beats`), as written in the shared attribute. */
+export function sceneBeats(id: string): Beat[] {
+  const root = rootElement(parsed(display(get(), sceneFile(id)) ?? ''));
+  const b = parseBeats(root ? attr(root, 'data-beats') : undefined);
+  return 'error' in b ? [] : b;
+}
+
+/** Move one beat of a scene: everything written relative to it follows (`.design/motion-stack.md` §11.5). */
+export function moveBeat(id: string, name: string, ms: number): boolean {
+  const f = sceneFile(id);
+  const root = rootElement(parsed(display(get(), f) ?? ''));
+  if (!root) return false;
+  const beats = sceneBeats(id);
+  const at = Math.max(0, Math.round(ms / 10) * 10);
+  const next = beats.map((b) => (b.name === name ? { ...b, at } : b)).sort((a, b) => a.at - b.at);
+  return editElement(f, [{ kind: 'attr', tid: root.tid, name: 'data-beats', value: formatBeats(next) }]);
 }
 
 /**

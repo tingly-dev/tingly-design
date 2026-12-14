@@ -200,6 +200,24 @@ export function SceneProps({ file }: { file: string }) {
           />
         </Row>
       )}
+      <Row label={t('motion.sceneProps.beats')} title={t('motion.sceneProps.beatsHint')}>
+        <Field
+          value={attr(root, 'data-beats') ?? ''}
+          placeholder="hook 0, turn 2.4s"
+          numeric={false}
+          label={t('motion.sceneProps.beats')}
+          onCommit={(v) => setAttr('data-beats', v.trim() || null)}
+        />
+      </Row>
+      <Row label={t('motion.sceneProps.camera')} title={t('motion.sceneProps.cameraHint')}>
+        <Field
+          value={attr(root, 'data-camera') ?? ''}
+          placeholder="all, #title fit 1s @turn"
+          numeric={false}
+          label={t('motion.sceneProps.camera')}
+          onCommit={(v) => setAttr('data-camera', v.trim() || null)}
+        />
+      </Row>
       <Row label={t('motion.sceneProps.background')}>
         <ColorField value={getStyle(style, 'background') ?? ''} onCommit={(v) => set('background', v || null)} label={t('motion.sceneProps.background')} allowNone={false} />
       </Row>

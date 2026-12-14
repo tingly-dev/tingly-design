@@ -5,6 +5,7 @@ import { sceneFile, snapSceneMs, type MotionJson, type motionTimeline } from '@d
 import { addCover, addScene, deleteScene, duplicateScene, moveScene, moveSceneBefore, moveSceneTo, removeCover, setCoverAt, setSceneDuration } from './motion';
 import { LaneLabels, LaneRows, useLanes, type BarDraft } from './ElementLanes';
 import { TransitionMarker } from './TransitionMarker';
+import { BeatMarkers } from './BeatMarkers';
 import { listenDrag } from './drag';
 import { ItemMenuItems } from '../ItemMenu';
 import { Menu, MenuItem } from '../Menu';
@@ -398,6 +399,18 @@ export function Timeline(p: {
                       e.stopPropagation();
                       setSceneDuration(w.id, snapSceneMs(w.duration + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1000 : 100)));
                     }}
+                  />
+                  <BeatMarkers
+                    scene={w.id}
+                    source={scenes[w.id]}
+                    start={w.start}
+                    at={at}
+                    rate={rate}
+                    msAt={(x, axis) => {
+                      const r = axis.getBoundingClientRect();
+                      return viewFrom + ((x - r.left) / Math.max(1, r.width)) * viewSpan;
+                    }}
+                    onSeek={(ms) => (pause(), seek(ms / rate))}
                   />
                   {w.transition.kind !== 'cut' && timeline.scenes[i + 1] && (
                     <TransitionMarker
