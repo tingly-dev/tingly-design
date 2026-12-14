@@ -44,7 +44,7 @@ import {
 import { translator, type Language, type TFunction } from '@dc/i18n';
 import { lookReadme, regenTokensCss } from './dsAssets';
 import { HttpError, isProjectName, kindOf, walk } from './paths';
-import { linkFolder, projectDir, resolveKey, unlinkProject } from './state';
+import { linkFolder, projectDir, resolveKey, unlinkProject, withLock } from './state';
 import { writeAtomic } from './write';
 
 /**
@@ -136,6 +136,10 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
 
 /** A new project, its starter copy in `lang`: the language of whoever created it. */
 export async function createProject(name: string, title: string, kind: ProjectKind = 'design', lang: Language = 'en', opts: { size?: [number, number]; look?: string; template?: string } = {}): Promise<void> {
+  return withLock(name, () => createLocked(name, title, kind, lang, opts));
+}
+
+async function createLocked(name: string, title: string, kind: ProjectKind, lang: Language, opts: Starter['opts']): Promise<void> {
   const t: TFunction = translator(lang);
   const dir = projectDir(name);
   if (await kindOf(dir)) throw new HttpError(409, 'projectExists', { name });
