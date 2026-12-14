@@ -20,7 +20,7 @@ import type { HumanOp } from './ops';
 import { attr, type DcDoc, type DcElement } from './parse';
 import { formatNameOf, MAX_FORMAT_PX, sizeName, validSize } from './boardSizes';
 import { fxIssues } from './motionFx';
-import { easeAt, springEasingOf, springTokenOf } from './motionEase';
+import { easeAt, springBounceOf, springEasingOf, springTokenOf } from './motionEase';
 import { checkSlide, type SlideIssue } from './slides';
 import { parseStyle } from './style';
 import { parseTime } from './motionTime';
@@ -626,9 +626,56 @@ export function planScene(elements: SceneElement[], sceneDuration: number): Scen
     if (el.tag === 'x-embed' && !('data-seek' in a)) {
       issues.push({ index, level: 'warning', message: 'embed has no data-seek: it plays in preview but cannot be exported' });
     }
+    tasteIssues(index, el, inSpec, outSpec, tracks, issues);
     visible.push({ index, from, to });
   });
+  const crowd = crowdedAt(plans);
+  if (crowd) issues.push({ index: crowd.index, level: 'warning', message: `${crowd.count} elements may be starting to enter at once around ${formatTime(crowd.at)}; let one lead and move the others later` });
   return { plans, issues, visible };
+}
+
+/** Motion taste (`.design/motion-taste.md` §3.2): heuristics, so warnings worded as "may", never errors. */
+export const TASTE = {
+  /** An entrance shorter than this is hard to see (a `slam` is meant to be quick). */
+  minEntranceMs: 100,
+  /** An entrance longer than this drags (`type` and `count` go at reading pace and are left out). */
+  maxEntranceMs: 2000,
+  /** More entrances starting within one beat (`beatMs`) than this leave the eye nothing to follow. */
+  maxEntering: 4,
+  beatMs: 100,
+  /** Up to a frame is an instant appearance on purpose (a cut, a typed character), not a quick entrance. */
+  instantMs: 40,
+  /** A spring with more bounce than this wobbles text that has to be read. */
+  maxTextBounce: 0.5,
+} as const;
+
+type Parsed<T> = T | { error: string } | null;
+
+function tasteIssues(index: number, el: SceneElement, inSpec: Parsed<AnimSpec>, outSpec: Parsed<AnimSpec>, tracks: KeyTrack[] | { error: string }, issues: MotionIssue[]): void {
+  if (inSpec && !('error' in inSpec)) {
+    if (inSpec.duration < TASTE.minEntranceMs && inSpec.duration > TASTE.instantMs && inSpec.preset !== 'slam') issues.push({ index, level: 'warning', message: `entrance of ${formatTime(inSpec.duration)} may be too quick to see (under ${formatTime(TASTE.minEntranceMs)})` });
+    if (inSpec.duration > TASTE.maxEntranceMs && inSpec.preset !== 'type' && inSpec.preset !== 'count') issues.push({ index, level: 'warning', message: `entrance of ${formatTime(inSpec.duration)} may drag (over ${formatTime(TASTE.maxEntranceMs)})` });
+  }
+  if (!el.text?.trim() || el.tag === 'section') return;
+  const easings: string[] = [];
+  for (const s of [inSpec, outSpec]) if (s && !('error' in s)) easings.push(s.easing);
+  if (!('error' in tracks)) for (const tr of tracks) for (const k of tr.keys) if (k.easing) easings.push(k.easing);
+  const bounce = Math.max(-1, ...easings.map((e) => springBounceOf(e) ?? -1));
+  if (bounce > TASTE.maxTextBounce) issues.push({ index, level: 'warning', message: `text on a spring with bounce ${+bounce.toFixed(2)} may be hard to read while it settles (keep it at ${TASTE.maxTextBounce} or less)` });
+}
+
+/**
+ * The first beat in which more than `TASTE.maxEntering` entrances start: how many, when, and the
+ * first element of them. Overlapping entrances are normal (the automatic stagger overlaps them);
+ * starting together is what leaves no lead.
+ */
+function crowdedAt(plans: AnimPlan[]): { count: number; at: number; index: number } | null {
+  const starts = plans.filter((p) => p.kind === 'in' || p.kind === 'count').sort((a, b) => a.delay - b.delay);
+  for (const p of starts) {
+    const count = starts.filter((q) => q.delay >= p.delay && q.delay < p.delay + TASTE.beatMs).length;
+    if (count > TASTE.maxEntering) return { count, at: p.delay, index: p.index };
+  }
+  return null;
 }
 
 /** x and y keys sampled on the union of their times, linearly in between. `v` = x, `w` = y. */

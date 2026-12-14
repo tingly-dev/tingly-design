@@ -1,0 +1,14 @@
+{
+  "id": "motion-bounce",
+  "kind": "motion",
+  "project": "motion-bounce",
+  "seed": "motion-bounce",
+  "brief": "In the motion piece, make the title “Meet Orbit” bounce in with a springy entrance, and stagger the three cards in the second scene (Plan, Share, Ship, in that order) so each enters about 120 ms after the one before. Keep the text and the look as they are, and change nothing else. Verify the timing with the tools when you are done.",
+  "motion": {
+    "entrances": [{ "scene": "intro", "element": "title", "easing": "bouncy|snappy|spring\\(" }],
+    "stagger": [{ "scene": "cards", "elements": ["card-plan", "card-share", "card-ship"], "minGap": 80, "maxGap": 200 }]
+  },
+  "mustContain": ["Meet Orbit", "Plans that keep up with you", "Plan", "Share", "Ship"],
+  "onlyFiles": ["scenes/intro.html", "scenes/cards.html"],
+  "rubric": "The title enters on a visible spring, the three cards follow one another evenly and quickly, nothing else changed."
+}

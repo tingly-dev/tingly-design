@@ -8,12 +8,12 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
-import { DASH_PAGE, checkProject, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
+import { DASH_PAGE, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
-import { call, findEditor, ownEditor } from './running';
-import { createProject, isProjectName, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
+import { call, EditorError, findEditor, ownEditor } from './running';
+import { createProject, HttpError, isProjectName, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
 
 export type Kind = ProjectKind;
 /** Keep the accepted docs alias next to doc in the MCP enum, never in the wizard. */
@@ -908,6 +908,87 @@ async function waitFor<T>(get: () => T | undefined, ms: number): Promise<T | und
     if (v !== undefined || Date.now() > until) return v;
     await new Promise((r) => setTimeout(r, 100));
   }
+}
+
+// ---------------------------------------------------------------- motion
+
+/** A time as the attributes write it (`1.2s`, `400ms`), for the command line's tables. */
+export { formatTime as formatTimeOf } from '@dc/core';
+
+/** The most times one `motion sample` takes. */
+export const MAX_SAMPLE_TIMES = 200;
+
+function needMotion(ctx: Ctx, p: Project): void {
+  const t = translator(ctx.lang);
+  if (p.kind !== 'motion') throw new CommandError(t('cli.motionOnly', { name: p.name, kind: t(`cli.kind.${p.kind}`) }), 1);
+}
+
+async function motionFiles(ctx: Ctx, p: Project, format?: string): Promise<Record<string, string>> {
+  const t = translator(ctx.lang);
+  needMotion(ctx, p);
+  const files = await texts(p.dir);
+  const all = Object.keys(parseMotion(files['motion.json']).formats);
+  if (format && !all.includes(format)) throw new CommandError(t('cli.noFormat', { format, formats: all.join(', ') }));
+  return files;
+}
+
+/** `motion outline`: the piece as an agent reads it (`.design/motion-stack.md` §7): scenes, windows, elements with their timing and the indexes edits take. */
+export async function motionOutline(ctx: Ctx, p: Project, o: { format?: string } = {}) {
+  return { name: p.name, ...outlineMotion(await motionFiles(ctx, p, o.format), o.format) };
+}
+
+/** A time typed for `motion sample`: a number is milliseconds, a string takes the attributes' units. */
+function sampleTime(ctx: Ctx, v: unknown): number {
+  const ms = typeof v === 'number' ? v : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : typeof v === 'string' ? parseTime(v.trim()) : null;
+  if (ms == null || !Number.isFinite(ms) || ms < 0) throw new CommandError(translator(ctx.lang)('cli.badAt', { value: String(v) }));
+  return ms;
+}
+
+/** `motion sample`: what is on screen at each time, from the pure sampler (no browser). */
+export async function motionSample(ctx: Ctx, p: Project, o: { at: unknown[] | undefined; format?: string; only?: string[] }) {
+  const t = translator(ctx.lang);
+  const files = await motionFiles(ctx, p, o.format);
+  if (!o.at?.length) throw new CommandError(t('cli.needAt'));
+  if (o.at.length > MAX_SAMPLE_TIMES) throw new CommandError(t('cli.tooManyAt', { max: MAX_SAMPLE_TIMES }));
+  const times = o.at.map((v) => sampleTime(ctx, v));
+  return { name: p.name, frames: sampleMotion(files, times, { format: o.format, only: o.only }) };
+}
+
+/**
+ * `motion edit`: typed timing edits, all or nothing. Inside the editor's server, or through an editor
+ * already running on this projects folder, they go through its write path (live, in the change log,
+ * refused while Claude Code works on the project); with no editor running, this process writes them.
+ */
+export async function motionEdit(ctx: Ctx, p: Project, o: { ops: unknown; dry?: boolean }) {
+  const t = translator(ctx.lang);
+  needMotion(ctx, p);
+  const { applyMotionEdit, motionEditMessage } = await import('./routes/motion');
+  const known = nameOfFolder(p.dir);
+  const local = async (name: string) => {
+    try {
+      return await applyMotionEdit(name, o.ops, { dry: o.dry });
+    } catch (e) {
+      if (e instanceof HttpError) throw new CommandError(t(`errors.${e.key}`, e.params), 1);
+      throw e;
+    }
+  };
+  let r: MotionEditResult;
+  if (ctx.inServer) {
+    if (!known) throw new CommandError(t('cli.notListed', { path: p.dir }), 1);
+    r = await local(known);
+  } else {
+    const running = known ? await findEditor() : null;
+    if (running) {
+      try {
+        r = await call<MotionEditResult>(running, `api/projects/${encodeURIComponent(known!)}/motion/edit`, ctx.lang, { ops: o.ops, dry: !!o.dry });
+      } catch (e) {
+        if (e instanceof EditorError) throw new CommandError(e.message, 1);
+        throw e;
+      }
+    } else r = await local(known ?? (await visitFolder(p.dir)));
+  }
+  if (!r.ok) throw new CommandError(motionEditMessage(t, r.error), 1);
+  return { name: p.name, dry: !!o.dry, files: Object.keys(r.files), changes: r.changes, issues: r.issues };
 }
 
 // ---------------------------------------------------------------- skills

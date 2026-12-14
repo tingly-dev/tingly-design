@@ -22,6 +22,10 @@ export default {
   prompt <项目> <请求>             把请求交给 Claude Code，和请求栏一样：它改文件，打开着的编辑器
                                    实时显示；最后列出改了什么
   history <项目>                   改动记录：谁改了哪个文件，最新的在最后
+  motion outline [项目]            动效的场景和元素及其时间，改动要用的序号
+  motion sample [项目] --at <t>    这些时刻画面上是什么（透明度、位移、缩放…），不需要浏览器
+  motion edit [项目] --ops <f>     按 JSON 列表做类型化的时间改动（setEntrance、setExit、setKeys、retime、
+                                   stagger、setEasing、setTransition、setSceneDuration）；--dry-run 只显示
   skills [add [文件夹]]            agent 改项目前要读的格式说明；
                                    add 把它们复制到文件夹的 .claude/skills/ 里（默认：当前文件夹）
   mcp                              以 stdio 上的 MCP 服务提供这些命令，给 agent 启动用
@@ -61,6 +65,10 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   --chrome <路径>       export、check：用来绘制的 Chrome 或 Edge（默认：在本机自动找）
   --chrome-arg=<参数>   export、check：再加一个 Chrome 参数，可重复（例如 --chrome-arg=--no-sandbox）
   --keep-temp           export、check：保留 Chrome 的临时目录，方便查看
+  --at <t,t>            motion sample：要看的时刻（1200 是毫秒；也可写 1.2s、500ms）
+  --only <a,b>          motion sample：只看这些元素（id 或 outline 序号）
+  --ops <文件|-|json>   motion edit：改动，一个 JSON 列表
+  --dry-run             motion edit：只显示会改什么，不写入
   --speed、--fps、--quality low|medium|high、--width、--height   export：视频设置
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
   --limit <n>           history：最近 n 条（默认 20，带 --since 时全部）
@@ -254,6 +262,49 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   postError: '错误',
   postWarning: '警告',
   postSummary: '{{errors}} 个错误，{{warnings}} 个警告',
+  motionOnly: '{{name}} 是{{kind}}；motion 命令只用于动效。',
+  motionUsage: '用法：tingly-design motion <outline|sample|edit> [项目]（sample 要 --at，edit 要 --ops）',
+  needAt: '说明看哪些时刻：--at 0,1.2s,2.5s（数字是毫秒）',
+  badAt: '“{{value}}”不是时间：写 1200（毫秒）、1.2s 或 500ms',
+  tooManyAt: '一次最多 {{max}} 个时刻。',
+  needOps: '给出改动：--ops <file.json>，--ops - 从标准输入读，或直接写 JSON',
+  badOpsJson: '改动不是 JSON：{{detail}}',
+  motionOutline: '{{name}} · {{format}} {{width}}×{{height}} · {{fps}} fps · {{duration}}',
+  motionScene: '场景 {{id}} · {{start}} +{{duration}}{{transition}}',
+  motionSampleAt: '{{t}} 时',
+  motionHidden: '不可见',
+  motionEdited: '{{files}} 个文件里有 {{count}} 处改动。',
+  motionDry: '将会有 {{count}} 处改动（试运行，什么都没写）。',
+  motionNoChange: '没有要改的：文件里已经是这样。',
+  motionEdit: {
+    op: '第 {{n}} 个改动：{{message}}',
+    badOps: '改动是一个非空的 JSON 列表。',
+    unknownOp: '“{{name}}”不是一种改动。可用：{{ops}}',
+    needScene: '每个改动都要写明场景（“scene”：场景 id）。',
+    noScene: '没有场景“{{scene}}”。场景有：{{scenes}}',
+    noTarget: '场景 {{scene}} 里没有元素“{{target}}”（给它的 id，或 motion outline 列出的序号）。',
+    ambiguousTarget: '场景 {{scene}} 里有 {{count}} 个元素的 id 都是“{{target}}”；改用 motion outline 列出的序号。',
+    duplicateTarget: '{{element}} 列了两次。',
+    needTargets: '{{op}} 需要 “targets”，一个元素列表。',
+    badTime: '{{field}} 的“{{value}}”不是时间：数字表示毫秒，字符串写成 1.2s 或 500ms。',
+    negativeTime: '{{field}} 会变成 {{value}}，早于场景开始。',
+    badDuration: '时长必须大于 0（给的是 {{value}}）。',
+    badPreset: '“{{preset}}”不是预设。预设有：{{presets}}',
+    needPreset: '{{element}} 还没有进场：给一个 “preset”。',
+    needPresetOut: '{{element}} 还没有退场：给一个 “preset”。',
+    badEasing: '“{{easing}}”不是缓动：可用 linear、ease-out、smooth、snappy、bouncy、gentle、spring(0.3)、cubic-bezier(…) 或 steps(n)。',
+    badProp: '“{{prop}}”不能加关键帧。属性有：{{props}}',
+    badKeys: '关键帧不成立：{{detail}}',
+    badValue: '这个元素的 {{attr}} 读不懂（{{detail}}）；带上 preset 整个重写。',
+    badFormat: '这个动效没有 {{format}} 画幅。画幅有：{{formats}}',
+    badScale: 'scale 是大于 0 的数（给的是 {{value}}）。',
+    nothingToRetime: 'retime 需要 shift 或 scale。',
+    badFrom: '“{{from}}”不是错开顺序：start、end、center 或 edges。',
+    badOn: '“{{on}}”不是可选部分：in、out、keys 或 all。',
+    nothingToEase: '{{element}} 没有可以改缓动的 {{on}} 时间。',
+    badTransition: '“{{kind}}”不是转场。转场有：{{kinds}}',
+    badSceneDuration: '场景时长在 {{min}} 到 {{max}} 之间（给的是 {{value}}）。',
+  },
   post: {
     noPost: '这个文件夹里没有 post.json',
     badFolder: '后期文件夹读不了',

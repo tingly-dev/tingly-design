@@ -46,6 +46,20 @@ describe('the agent workspace', () => {
       const exported = run(['export', project, '--as', 'png', '--out', join(tmp, 'elsewhere')]);
       expect(exported.status).toBe(2);
       expect(exported.stderr).toContain('option not allowed: --out');
+
+      // a motion run reads its timing through the launcher, but never edits through it
+      const piece = join(projects, 'piece');
+      mkdirSync(join(piece, 'scenes'), { recursive: true });
+      writeFileSync(join(piece, 'motion.json'), JSON.stringify({ v: 1, title: 'P', formats: { wide: { size: [1920, 1080] } }, fps: 30, order: ['a'], audio: [], faces: {} }));
+      writeFileSync(join(piece, 'scenes', 'a.html'), '<section id="a" data-duration="2s"><h1 id="t" data-in="rise">Hi</h1></section>\n');
+      const outline = run(['motion', 'outline', piece, '--json']);
+      expect(outline.status, outline.stderr).toBe(0);
+      expect(JSON.parse(outline.stdout).scenes[0].elements[1]).toMatchObject({ id: 't', in: 'rise' });
+      const sample = run(['motion', 'sample', piece, '--at', '0', '--json']);
+      expect(sample.status, sample.stderr).toBe(0);
+      const edit = run(['motion', 'edit', piece, '--ops', '[]']);
+      expect(edit.status).toBe(2);
+      expect(edit.stderr).toContain('usage');
     } finally {
       workspace.cleanup();
       rmSync(tmp, { recursive: true, force: true });

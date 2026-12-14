@@ -116,6 +116,21 @@ export function springTokenOf(css: string): string | null {
   return tokens.get(css) ?? null;
 }
 
+/**
+ * The bounce of a compiled spring (its CSS, as the planner emits it), or null when the easing is not
+ * a spring: the named ones by their value, `spring(b)` as written, and the physical form as
+ * `1 − ζ` (its damping ratio), which is what the bounce form maps to.
+ */
+export function springBounceOf(css: string): number | null {
+  const token = tokens.get(css);
+  if (!token) return null;
+  if (token in NAMED_SPRINGS) return NAMED_SPRINGS[token as SpringName];
+  const nums = (SPRING_FN.exec(token)?.slice(1) ?? []).filter((x) => x != null).map(Number);
+  if (nums.length === 1) return nums[0];
+  const [k, c, m = 1] = nums;
+  return k > 0 && c > 0 ? 1 - c / (2 * Math.sqrt(k * m)) : null;
+}
+
 // ------------------------------------------------------------------ evaluating
 
 const KEYWORD_BEZIER: Record<string, [number, number, number, number]> = {
