@@ -306,18 +306,10 @@ export default {
   openCopy: '打开副本',
   duplicated: '已创建 {{name}}',
   rowMenu: '{{title}} 的更多操作',
-  list: {
-    name: '名称',
-    folder: '文件夹',
-    group: '分组',
-    size: '内容',
-    modified: '修改时间',
-  },
   tabs: {
     label: '按类型筛选',
     all: '全部',
   },
-  continue: '继续上次的：',
   projects: '项目',
   allProjects: '全部项目',
   notFound: '没有找到“{{q}}”。',

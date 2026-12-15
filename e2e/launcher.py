@@ -35,9 +35,24 @@ async def main():
                 editor.append(request.url)
         pg.on('request', watch_editor)
         await pg.goto(BASE + '/')
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lrow[data-project]').first.wait_for()
 
         pg.remove_listener('request', watch_editor)
+        check('the launcher opens as a list, with no preview drawn until one is asked for',
+              await pg.locator('[data-view="list"][aria-pressed=true]').count() == 1 and await pg.locator('.lmain iframe').count() == 0)
+        await pg.locator('.lrow[data-project="tingly-design-intro-slides"]').hover()
+        peek = pg.frame_locator('.lpeek[data-peek="tingly-design-intro-slides"] .lframe iframe')
+        await expect(peek.locator('section#cover h1')).to_contain_text('Meet Tingly')
+        check('pointing at a row draws its preview beside it', True)
+        await pg.mouse.move(2, 2)
+        await expect(pg.locator('.lpeek')).to_have_count(0)
+        check('…and moving away takes it off again', True)
+        await pg.locator('.lrow[data-project="tingly-design-intro-slides"]').focus()
+        await pg.keyboard.press('ArrowDown')
+        await expect(pg.locator('.lpeek')).to_have_count(1)
+        check('keyboard focus on a row shows its preview too', True)
+        await pg.locator('[data-view="grid"]').click()
+        await pg.locator('.lcard[data-project]').first.wait_for()
         check('the portal loads neither the editor store nor Console', not editor, str(editor))
 
         # --- every kind and every project ----------------------------------------------------
@@ -57,6 +72,8 @@ async def main():
         check('cards say how big each project is', True)
 
         # --- previews -----------------------------------------------------------------------
+        # the grid is one narrow column of cards now; a tall window keeps every card near enough to draw
+        await pg.set_viewport_size({'width': 1440, 'height': 2600})
         cover = pg.frame_locator('.lcard[data-project="tingly-design-intro-slides"] .lframe iframe')
         await expect(cover.locator('section#cover h1')).to_contain_text('Meet Tingly')
         check('the deck card renders its cover slide', True)
@@ -75,6 +92,7 @@ async def main():
         check('the motion card stands on its cover with its length and sizes',
               '1920×1080' in await pg.locator('.lcard[data-project="tingly-design-motion"] .lp-mmeta').inner_text())
         await pg.screenshot(path=OUT + 'launcher.png', full_page=True)
+        await pg.set_viewport_size({'width': 1440, 'height': 900})
 
         # --- filter, search, keyboard -------------------------------------------------------
         await pg.locator('.ltabs [data-tab="slides"]').click()
@@ -98,8 +116,7 @@ async def main():
 
         await pg.goto(BASE + '/')
         await pg.locator('.lcard[data-project]').first.wait_for()
-        await expect(pg.locator('.lcontinue')).to_contain_text('Tingly Box Usage')
-        check('the last project opened is offered to continue', await pg.locator('.lcard[data-project="tingly-box-usage-dashboard"] .recent').count() == 1)
+        check('the last project opened is marked', await pg.locator('.lcard[data-project="tingly-box-usage-dashboard"] .recent').count() == 1)
         first = pg.locator('.lall .lcard[data-project]').first
         check('…and sorts first', await first.get_attribute('data-project') == 'tingly-box-usage-dashboard')
         await first.focus()
@@ -464,7 +481,7 @@ async def main():
         check('no sideways scroll at phone width', overflow <= 0, str(overflow))
         await pg.screenshot(path=OUT + 'launcher-narrow.png')
 
-        # the list view keeps a readable name and modified column at each narrow width, header included
+        # the list view keeps a readable name and modified time at each narrow width
         await pg.locator('[data-view="list"]').click()
         await pg.locator('.lrow[data-project]').first.wait_for()
         for width in (760, 700, 390):
@@ -476,21 +493,15 @@ async def main():
                 const name = e.querySelector('.name').getBoundingClientRect();
                 const when = e.querySelector('.c-when').getBoundingClientRect();
                 const more = e.closest('.lcell').querySelector('.lmore').getBoundingClientRect();
-                const head = document.querySelector('.lrowhead');
-                const ht = head.querySelector('.c-title').getBoundingClientRect();
-                const hw = head.querySelector('.c-when').getBoundingClientRect();
-                const hm = head.querySelector('.c-more').getBoundingClientRect();
                 const scroller = document.querySelector('.launcher');
                 return {rowW: r.width, titleW: title.width, nameW: name.width, whenW: when.width,
                         titleRight: title.right, whenLeft: when.left, whenRight: when.right, moreLeft: more.left,
-                        headTitleRight: ht.right, headWhenLeft: hw.left, headWhenRight: hw.right, headMoreLeft: hm.left,
                         scroll: scroller.scrollWidth - scroller.clientWidth};
             }""")
             check(f'list at {width}px: the name and the modified time keep a readable width',
                   cells['titleW'] > 100 and cells['nameW'] > 40 and cells['whenW'] > 40, str(cells))
             check(f'list at {width}px: title, time and the row menu do not overlap',
-                  cells['titleRight'] <= cells['whenLeft'] + 0.5 and cells['whenRight'] <= cells['moreLeft'] + 0.5
-                  and cells['headTitleRight'] <= cells['headWhenLeft'] + 0.5 and cells['headWhenRight'] <= cells['headMoreLeft'] + 0.5, str(cells))
+                  cells['titleRight'] <= cells['whenLeft'] + 0.5 and cells['whenRight'] <= cells['moreLeft'] + 0.5, str(cells))
             check(f'list at {width}px: no sideways scroll', cells['scroll'] <= 0, str(cells))
             await pg.screenshot(path=OUT + f'launcher-list-{width}.png')
 

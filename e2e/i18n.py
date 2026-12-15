@@ -42,7 +42,7 @@ async def main():
             ctx = await b.new_context(locale=locale, viewport={'width': 1280, 'height': 800})
             pg = await ctx.new_page()
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             got = await pg.evaluate('document.documentElement.lang')
             has = await pg.locator(f'button[aria-label="{label}"]').count()
             check(f'a {locale} browser opens in {want}', got == want and has == 1, got)
@@ -53,7 +53,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and 'ERR_TUNNEL' not in m.text and '409 (Conflict)' not in m.text and '400 (Bad Request)' not in m.text and errs.append(m.text))
         await pg.goto(BASE + '/')
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         han = await pg.evaluate(HAN)
         check('the English launcher has no Chinese left in it', not han, json.dumps(han[:8], ensure_ascii=False))
 
@@ -67,7 +67,7 @@ async def main():
 
         # --- the appearance menu -------------------------------------------------------------------
         await pg.goto(BASE + '/')
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         check('the language button shows the language in use', (await pg.locator('button[data-language]').inner_text()).strip() == 'English')
         await pg.locator('button[aria-label="Language"]').click()
         langs = await pg.locator('.menu .alang').evaluate_all('bs => bs.map(b => [b.dataset.lang, b.textContent.trim()])')
@@ -76,14 +76,14 @@ async def main():
         await expect(pg.locator('button[aria-label="外观"]')).to_have_count(1)
         check('picking 中文 switches at once, without a reload', await pg.evaluate('document.documentElement.lang') == 'zh-CN')
         await pg.reload()
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         check('the pick is remembered', await pg.locator('button[aria-label="外观"]').count() == 1)
         check('and the launcher reads in Chinese', len(await pg.evaluate(HAN)) > 5)
         await pg.screenshot(path=OUT + 'i18n-zh-launcher.png')
 
         # --- ?lang= wins for the tab, the script API ------------------------------------------------
         await pg.goto(BASE + '/?lang=en')
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         check('?lang=en wins over the pick', await pg.locator('button[aria-label="Appearance"]').count() == 1)
         got = await pg.evaluate('window.tinglyDesign.setLanguage("zh-TW")')
         check('tinglyDesign.setLanguage() takes a regional tag', got == 'zh' and await pg.evaluate('document.documentElement.lang') == 'zh-CN', str(got))
@@ -110,7 +110,7 @@ async def main():
         await host.set_content(f'<iframe id="f" src="{BASE}/?lang=zh" style="width:1200px;height:700px;border:0"></iframe>'
                                '<script>window.got=[];addEventListener("message",e=>e.data&&String(e.data.type).startsWith("tingly-design:")&&got.push(e.data))</script>')
         frame = host.frame_locator('#f')
-        await frame.locator('.lcard[data-project]').first.wait_for()
+        await frame.locator('.lmain [data-project]').first.wait_for()
         ready = await host.evaluate('window.got.find(m => m.type === "tingly-design:ready")')
         check('a host frames the editor in its language with ?lang=, and ready says so', ready and ready.get('language') == 'zh', json.dumps(ready))
         await host.evaluate('document.getElementById("f").contentWindow.postMessage({ type: "tingly-design:set-language", language: "en-US" }, "*")')

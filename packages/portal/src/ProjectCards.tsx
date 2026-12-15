@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { type ProjectCard, type ProjectKind } from '@dc/core';
@@ -36,11 +36,10 @@ export function Card({ p, recent, flat, onMore }: { p: ProjectCard; recent: bool
   const { t } = useTranslation();
   const { open, renderPreview } = usePortal();
   const [ref, { w: width }] = useElementSize<HTMLButtonElement>();
-  const k = KIND[p.kind];
   const kindName = t(`launcher.kind.${p.kind}.name`);
   return (
     <div className="lcell">
-      <button ref={ref} className={`lcard t-${k.tone}`} data-project={p.name} data-kind={p.kind} onClick={() => open(p.name)} aria-label={t('launcher.card.open', { title: p.title, kind: kindName })}>
+      <button ref={ref} className="lcard" data-project={p.name} data-kind={p.kind} onClick={() => open(p.name)} aria-label={t('launcher.card.open', { title: p.title, kind: kindName })}>
         {renderPreview(p, width)}
         <div className="lbody">
           <div className="ltitle">
@@ -49,7 +48,7 @@ export function Card({ p, recent, flat, onMore }: { p: ProjectCard; recent: bool
           </div>
           <div className="lmeta">
             <span className="kbadge">
-              <KindIcon kind={p.kind} size={12} />
+              <KindIcon kind={p.kind} size={13} />
               {kindName}
             </span>
             <span>{t(`launcher.kind.${p.kind}.count`, { count: p.count })}</span>
@@ -68,30 +67,113 @@ export function Card({ p, recent, flat, onMore }: { p: ProjectCard; recent: bool
   );
 }
 
-/** One project as a line: no preview, so a long list stays light. */
+const PEEK_W = 256;
+const PEEK_DELAY = 280;
+
+/** Where a row's preview floats: beside the list when there is room, else under (or over) the row. */
+function peekSpot(row: DOMRect, list: DOMRect | undefined): { left: number; top: number } | null {
+  const h = (PEEK_W * 10) / 16 + 12;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const right = (list ?? row).right + 20;
+  if (vw - right >= PEEK_W + 16) return { left: right, top: Math.max(12, Math.min(vh - h - 12, row.top + row.height / 2 - h / 2)) };
+  if (vw < PEEK_W + 32) return null;
+  const left = Math.max(16, Math.min(vw - PEEK_W - 16, row.right - PEEK_W - 48));
+  return row.bottom + h + 8 <= vh ? { left, top: row.bottom + 6 } : { left, top: Math.max(12, row.top - h - 6) };
+}
+
+/**
+ * One project as a line: title, then what it is and where it lives. Its preview is drawn only on demand,
+ * when the row is pointed at or focused, so a long list starts no frames at all.
+ */
 export function Row({ p, recent, onMore }: { p: ProjectCard; recent: boolean; onMore: (name: string, at: DOMRect) => void }) {
   const { t } = useTranslation();
-  const { open } = usePortal();
-  const k = KIND[p.kind];
+  const { open, renderPreview } = usePortal();
   const kindName = t(`launcher.kind.${p.kind}.name`);
+  const [peek, setPeek] = useState<{ left: number; top: number } | null>(null);
+  const timer = useRef<number>(undefined);
+  const show = (e: { currentTarget: HTMLElement }) => {
+    const el = e.currentTarget;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setPeek(peekSpot(el.getBoundingClientRect(), el.closest('.llist')?.getBoundingClientRect())), PEEK_DELAY);
+  };
+  const hide = () => {
+    window.clearTimeout(timer.current);
+    setPeek(null);
+  };
+  useEffect(() => {
+    if (!peek) return;
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+    };
+  }, [peek]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
     <div className="lcell lrowcell">
-      <button className={`lrow t-${k.tone}`} data-project={p.name} data-kind={p.kind} onClick={() => open(p.name)} aria-label={t('launcher.card.open', { title: p.title, kind: kindName })}>
+      <button
+        className="lrow"
+        data-project={p.name}
+        data-kind={p.kind}
+        onClick={() => open(p.name)}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && show(e)}
+        onPointerLeave={hide}
+        onFocus={(e) => e.currentTarget.matches(':focus-visible') && show(e)}
+        onBlur={hide}
+        aria-label={t('launcher.card.open', { title: p.title, kind: kindName })}
+      >
         <span className="c-title">
           <span className="kic" title={kindName}>
-            <KindIcon kind={p.kind} size={15} />
+            <KindIcon kind={p.kind} size={16} />
           </span>
-          <span className="name">{p.title || p.name}</span>
-          {recent && <span className="recent">{t('launcher.card.recent')}</span>}
+          <span className="c-text">
+            <span className="c-line">
+              <span className="name">{p.title || p.name}</span>
+              {recent && <span className="recent">{t('launcher.card.recent')}</span>}
+            </span>
+            <span className="c-sub">
+              <span className="c-size">{kindName} · {t(`launcher.kind.${p.kind}.count`, { count: p.count })}</span>
+              <span className={`c-path${p.path ? ' far' : ''}`} title={p.path}>
+                <bdi>{p.path ?? `projects/${p.name}`}</bdi>
+              </span>
+              {p.group && <span className="c-group">{p.group}</span>}
+            </span>
+          </span>
         </span>
-        <span className={`c-path${p.path ? ' far' : ''}`} title={p.path}>
-          <bdi>{p.path ?? `projects/${p.name}`}</bdi>
-        </span>
-        <span className="c-group">{p.group ?? ''}</span>
-        <span className="c-size">{t(`launcher.kind.${p.kind}.count`, { count: p.count })}</span>
         <span className="c-when">{p.updatedAt ? ago(t, p.updatedAt) : ''}</span>
       </button>
       <MoreButton p={p} onMore={onMore} />
+      {peek && (
+        <div className="lpeek" style={{ left: peek.left, top: peek.top, width: PEEK_W }} aria-hidden="true" data-peek={p.name}>
+          {renderPreview(p, PEEK_W)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The list's own way to make one of the kind it is filtered to: a row like the others, not a card. */
+export function NewRow({ kind, onClick }: { kind: ProjectKind; onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="lcell lrowcell">
+      <button className="lrow lnewrow" onClick={onClick} data-new={kind}>
+        <span className="c-title">
+          <span className="kic">
+            <Plus />
+          </span>
+          <span className="c-text">
+            <span className="c-line">
+              <span className="name">{t(`launcher.kind.${kind}.new`)}</span>
+            </span>
+            <span className="c-sub">
+              <span className="c-size">{t(`launcher.kind.${kind}.blurb`)}</span>
+            </span>
+          </span>
+        </span>
+      </button>
     </div>
   );
 }
