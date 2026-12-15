@@ -1,5 +1,5 @@
 import { CANVAS_FILE } from './canvas';
-import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
+import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, dashLang, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
 import { DECK_FILE } from './deck';
 import { DS_INDEX } from './designSystem';
 import { DEFAULT_SETTINGS, DOC_INDEX, stringifyDoc, tabFile, type DocJson } from './docs';
@@ -181,7 +181,8 @@ function dashboardFrom(here: Files, notes: ClaudeDesignNote[]): ClaudeDesignImpo
   const meta = json(pick('dash/meta'));
   const params = json(pick('dash/params'));
   const files: Files = {};
-  files[DASH_INDEX] = bytes(stringifyDash(parseDash(JSON.stringify({ title: meta?.title, params: params ?? {} }))));
+  const lang = meta ? dashLang(meta) : undefined;
+  files[DASH_INDEX] = bytes(stringifyDash(parseDash(JSON.stringify({ title: meta?.title, ...(lang ? { lang } : {}), params: params ?? {} }))));
 
   // the page: files/<name> documents are {text}; a plain file is taken as it is; a saved index.html at the top works too
   let hasPage = false;
@@ -306,7 +307,8 @@ function localSystems(index: Uint8Array | undefined): number {
 
 function dashboardTo(project: Files, out: Files, notes: ClaudeDesignNote[], queries: Record<string, Table>): void {
   const dash = parseDash(project[DASH_INDEX] ? text(project[DASH_INDEX]) : undefined);
-  out['dash/meta.json'] = bytes(JSON.stringify({ title: dash.title }, null, 2) + '\n');
+  const lang = dashLang(dash);
+  out['dash/meta.json'] = bytes(JSON.stringify({ title: dash.title, ...(lang ? { lang } : {}) }, null, 2) + '\n');
   if (Object.keys(dash.params).length) out['dash/params.json'] = bytes(JSON.stringify(dash.params, null, 2) + '\n');
   let sqlite = false;
   let materialized = 0;

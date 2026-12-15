@@ -203,12 +203,17 @@ export type FromExecutor =
 
 /** Messages between the dashboard editor and the frame its page runs in. */
 export type ToDash =
-  | { dc: 'dash-page'; files: Record<string, string>; datasets: string[]; params: Params; theme: 'light' | 'dark'; link: string; mode: 'page' | 'data' }
+  /** `lang`: the page's own language (dash.json `lang`), set on #dash-root; `hold`: start held (see `dash-hold`); `foot`: see `dash-foot` */
+  | { dc: 'dash-page'; files: Record<string, string>; datasets: string[]; params: Params; theme: 'light' | 'dark'; link: string; mode: 'page' | 'data'; lang?: string; hold?: boolean; foot?: number }
   /** datasets' data; a query with a loader comes as `raw` for the page's loader to turn into rows */
   | { dc: 'dash-data'; states: Record<string, DataState>; raw?: Record<string, { answer: unknown; args: Record<string, unknown> }> }
   | { dc: 'dash-params'; params: Params }
   | { dc: 'dash-theme'; theme: 'light' | 'dark' }
   | { dc: 'dash-mode'; mode: 'page' | 'data' }
+  /** the person is looking at the page's sources or code: a page that plays (a visual short) holds still (`#dash-root[data-dash-hold]`) */
+  | { dc: 'dash-hold'; on: boolean }
+  /** how much of the frame's foot the floating request bar covers, in px: `--dash-foot` on #dash-root, so a page that fits the frame (a visual short) stops above it */
+  | { dc: 'dash-foot'; px: number }
   /** light up the marks of these sources (Sources hovered or opened) */
   | { dc: 'dash-spot'; ids: string[] }
   | { dc: 'dash-call-result'; call: number; answer?: unknown; error?: string }

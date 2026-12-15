@@ -10,7 +10,7 @@ Canvases, slide decks, design systems, dashboards and documents are plain files 
 
 > Every edit writes back only the characters that changed, so the files stay reviewable in git and pleasant to write by hand.
 
-It pairs with [Tingly Box](https://github.com/tingly-dev/tingly-box), our open-source AI gateway that connects any agent to any model. Point Claude Code's connection in AI settings at Tingly Box (through its `claude_code` routing, or a custom address) and it runs on whichever model you route it to; *Workflow* has the settings.
+It pairs with [Tingly Box](https://github.com/tingly-dev/tingly-box), our open-source AI gateway that connects any agent to any model. Point Claude Code's connection in AI settings at Tingly Box (through its `claude_code` routing, or a custom address) and it runs on whichever model you route it to; [Workflow](workflow.md#model-settings) has the settings.
 
 ## Six project kinds
 
