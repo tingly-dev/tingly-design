@@ -221,9 +221,15 @@ export function Timeline(p: {
   return (
     <div className="mtimeline">
       <div className="mbar">
-        <button className="mplay" onClick={playing ? pause : play} disabled={!p.ready} title={p.ready ? undefined : p.notReadyReason} aria-label={playing ? t('motion.stage.pause') : t('motion.stage.play')}>
+        <button className="mplay" onClick={playing ? pause : play} disabled={!p.ready} aria-disabled={!p.ready} aria-describedby={p.ready ? undefined : 'mplay-why'} title={p.ready ? undefined : p.notReadyReason} aria-label={playing ? t('motion.stage.pause') : t('motion.stage.play')}>
           {playing ? <PauseFilled /> : <PlayFilled />}
         </button>
+        {/* a disabled Play must say why next to itself, not only in the hint over the stage */}
+        {!p.ready && (
+          <span className="mplaywhy" id="mplay-why" title={p.notReadyReason}>
+            {p.notReadyReason}
+          </span>
+        )}
         <span className="mtime">
           <b>{secs(time)}</b> / {secs(duration)} s
         </span>

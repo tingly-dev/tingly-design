@@ -534,6 +534,7 @@ async def main():
         await expect(pg.locator('.mplayererror')).to_be_visible(timeout=15000)
         check('a player script that cannot load is reported, not silent', await pg.locator('.mplayererror').get_attribute('data-player-error') == 'script')
         check('the play button is disabled and says why', await pg.locator('.mplay').is_disabled() and bool(await pg.locator('.mplay').get_attribute('title')))
+        check('and the reason stands beside the disabled Play', await pg.locator('.mplaywhy').count() == 1 and bool((await pg.locator('.mplaywhy').inner_text()).strip()))
         await pg.screenshot(path=OUT + 'motion-player-error.png')
         # the same state in the other language and look (the banner is tokens and copy, so both matter)
         for lang, theme in (('en', 'light'), ('zh', 'dark'), ('en', 'dark')):
