@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import {
   DOC_COMMENTS,
   DOC_INDEX,
+  docLinkTarget,
+  headingBySlug,
   mergeBlocks,
   newDocTab,
   parseComments,
@@ -42,6 +44,8 @@ interface DocsState {
   showResolved: boolean;
   /** something outside the app (the WeChat preview) asks for the Theme to be opened */
   themeAsked: boolean;
+  /** threads of the open tab whose words are no longer in it (the rail says so) */
+  unpinned: string[];
 }
 
 export const useDocs = create<DocsState>(() => ({
@@ -51,6 +55,7 @@ export const useDocs = create<DocsState>(() => ({
   settings: false,
   showResolved: false,
   themeAsked: false,
+  unpinned: [],
 }));
 
 export function useDocIndex(): DocJson {
@@ -103,6 +108,29 @@ export function openTab(id: string): void {
   const url = new URL(location.href);
   url.searchParams.set('t', id);
   replaceUrl(url);
+}
+
+/**
+ * Follows a link that points inside the doc (`#a-heading`, `other-tab.md`, `other-tab.md#a-heading`):
+ * opens the tab and scrolls to the heading. False for any other link, which opens as a web page does.
+ */
+export function followDocLink(href: string, from: string | null): boolean {
+  const target = docLinkTarget(href);
+  if (!target) return false;
+  const st = useStore.getState();
+  const tab = target.tab ?? from;
+  if (!tab || !tabOrder(parseDoc(display(st, DOC_INDEX))).some((x) => x.id === tab)) {
+    toast(t('docs.format.linkNoTab', { tab: target.tab ?? '' }), 'error');
+    return true;
+  }
+  const heading = target.slug ? headingBySlug(display(st, tabFile(tab)) ?? '', target.slug) : null;
+  if (target.slug && !heading) {
+    toast(t('docs.format.linkNoHeading', { slug: target.slug }), 'error');
+    return true;
+  }
+  if (tab !== from) openTab(tab);
+  if (heading) requestDocReveal(tab, heading.text);
+  return true;
 }
 
 export function editDoc(mutate: (d: DocJson) => void, summary: string): void {
@@ -308,6 +336,14 @@ export function react(thread: string, comment: string, emoji: string): void {
     const m = c.threads.find((x) => x.id === thread)?.comments.find((x) => x.id === comment);
     if (m) toggleReaction(m, emoji, reactor());
   }, 'comment reaction');
+}
+
+/** Records that the person handed a thread to Claude Code: the rail says so until Claude replies in it. */
+export function markAsked(thread: string): void {
+  editComments((c) => {
+    const t = c.threads.find((x) => x.id === thread);
+    if (t) t.asked = new Date().toISOString();
+  }, 'comment sent to Claude');
 }
 
 export function setResolved(thread: string, resolved: boolean): void {

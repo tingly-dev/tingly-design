@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { readModifiers } from '@dc/core';
+import { readModifiers, uniqueNoteId } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { bindWindowDrag } from '../windowDrag';
 import { addBoard, addNote } from '../../actions';
@@ -7,15 +7,17 @@ import { useCanvas, useStore } from '../../store';
 import { watchViewGestures, dropLiveView, flushView, handleWheel, liveView, onPage, setViewWriter, toCanvas } from './view';
 import { BoardView } from './Board';
 import { CanvasItem } from './Item';
+import { SectionItem } from './Section';
+import { editCanvas } from '../../editEngine';
 import { watchCanvas } from './selfCheck';
 
 /** Pan with a two-finger scroll or a drag on empty canvas; zoom with ctrl/⌘ + wheel or a pinch. */
 type Draft =
-  | { kind: 'box'; tool: 'frame' | 'rect' | 'oval'; x0: number; y0: number; x1: number; y1: number }
+  | { kind: 'box'; tool: 'frame' | 'section' | 'rect' | 'oval'; x0: number; y0: number; x1: number; y1: number }
   | { kind: 'line'; tool: 'line' | 'arrow'; x0: number; y0: number; x1: number; y1: number }
   | { kind: 'pen'; pts: [number, number][] };
 
-const CREATE = new Set(['frame', 'rect', 'oval', 'line', 'arrow', 'draw', 'note', 'text']);
+const CREATE = new Set(['frame', 'section', 'rect', 'oval', 'line', 'arrow', 'draw', 'note', 'text']);
 
 export function Canvas() {
   const { t } = useTranslation();
@@ -182,7 +184,7 @@ export function Canvas() {
         ? { kind: 'pen', pts: [[p.x, p.y]] }
         : tool === 'line' || tool === 'arrow'
           ? { kind: 'line', tool, x0: p.x, y0: p.y, x1: p.x, y1: p.y }
-          : { kind: 'box', tool: tool as 'frame' | 'rect' | 'oval', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+          : { kind: 'box', tool: tool as 'frame' | 'section' | 'rect' | 'oval', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
     let d = first;
     setDraft(d);
     const move = (ev: PointerEvent) => {
@@ -240,7 +242,7 @@ export function Canvas() {
       return;
     }
     const tiny = Math.abs(d.x1 - d.x0) < 6 && Math.abs(d.y1 - d.y0) < 6;
-    const def = d.tool === 'frame' ? [1200, 760] : d.tool === 'rect' ? [200, 120] : [120, 120];
+    const def = d.tool === 'frame' ? [1200, 760] : d.tool === 'section' ? [1600, 1000] : d.tool === 'rect' ? [200, 120] : [120, 120];
     const x = tiny ? d.x0 : Math.min(d.x0, d.x1);
     const y = tiny ? d.y0 : Math.min(d.y0, d.y1);
     const w = tiny ? def[0] : Math.abs(d.x1 - d.x0);
@@ -248,6 +250,18 @@ export function Canvas() {
     if (d.tool === 'frame') {
       addBoard({ x, y, w: Math.max(80, w), h: Math.max(80, h) });
       useStore.setState({ tool: 'select' });
+      return;
+    }
+    if (d.tool === 'section') {
+      // a section is named at once, after the sections already there, and selected (.design/canvas-sections.md)
+      let id = '';
+      const page = useStore.getState().page || undefined;
+      editCanvas((c) => {
+        id = uniqueNoteId(c, 'section');
+        const n = Object.values(c.notes).filter((x) => x.kind === 'section').length + 1;
+        c.notes[id] = { kind: 'section', x: r(x), y: r(y), w: r(Math.max(40, w)), h: r(Math.max(40, h)), name: t('canvas.section.defaultName', { n }), ...(page ? { page } : {}) };
+      }, 'section added');
+      useStore.setState({ selection: { kind: 'note', id }, tool: 'select' });
       return;
     }
     addNote({
@@ -285,13 +299,18 @@ export function Canvas() {
   return (
     <div ref={ref} className={cls} onPointerDown={onPointerDown} aria-label={t('canvas.surface.label')}>
       <div ref={layer} className="layer" style={{ transform: `translate(${startView.x}px, ${startView.y}px) scale(${startView.zoom})` }}>
+        {Object.entries(canvas.notes)
+          .filter(([, n]) => n.kind === 'section' && !n.hidden && onPage(canvas, n.page, page))
+          .map(([id, n]) => (
+            <SectionItem key={id} id={id} note={n} />
+          ))}
         {canvas.order
           .filter((f) => canvas.boards[f] && !canvas.boards[f].hidden && onPage(canvas, canvas.boards[f].page, page))
           .map((f) => (
             <BoardView key={f} file={f} entry={canvas.boards[f]} />
           ))}
         {Object.entries(canvas.notes)
-          .filter(([, n]) => !n.hidden && onPage(canvas, n.page, page))
+          .filter(([, n]) => n.kind !== 'section' && !n.hidden && onPage(canvas, n.page, page))
           .map(([id, n]) => (
             <CanvasItem key={id} id={id} note={n} />
           ))}

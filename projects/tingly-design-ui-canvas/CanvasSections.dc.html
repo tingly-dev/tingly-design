@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Canvas sections, link cards and picture slots</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
+</style>
+</helmet>
+<div style="width:1720px;height:940px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:20px;background:#f7f7f4">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <h2 style="margin:0;font-size:22px">Canvas sections, link cards and picture slots</h2>
+    <div style="font-size:14px;color:#4a4f5a;line-height:1.5;max-width:1100px">Three canvas.json and artboard shapes taken from the original Design: a named area that carries what it holds, a card that opens another work, and a box a dropped picture fills.</div>
+  </div>
+  <div style="display:flex;gap:36px;align-items:flex-start">
+    <div style="position:relative;width:1280px;height:800px;flex:none;box-sizing:border-box;background:#f8fafc;border:1px solid #d7d8dc;border-radius:10px;overflow:hidden">
+      <div style="position:absolute;left:60px;top:70px;width:760px;height:420px;box-sizing:border-box;border-radius:6px;background:rgba(232,232,229,0.55);box-shadow:inset 0 0 0 1px rgba(22,24,29,0.12)"></div>
+      <span style="position:absolute;left:60px;top:38px;padding:3px 8px;border-radius:6px;background:#ffffff;font-size:14px;font-weight:600;color:#2563eb;box-shadow:0 0 0 1.5px #2563eb">Checkout flow</span>
+      <div style="position:absolute;left:58px;top:68px;width:764px;height:424px;box-sizing:border-box;border:1.5px solid #2563eb;border-radius:6px"></div>
+      <div style="position:absolute;left:100px;top:130px;display:flex;flex-direction:column;gap:4px">
+        <div style="font-size:11px;color:#64748b">Cart</div>
+        <div style="width:300px;height:320px;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:2px;padding:14px;display:flex;flex-direction:column;gap:10px">
+          <div data-picture-slot style="width:100%;aspect-ratio:4 / 3;box-sizing:border-box;border-radius:6px;background:#e9e6df;display:grid;place-items:center;color:#5f5e59;font-size:13px;border:1.5px dashed #b6b0a7">Product photo</div>
+          <div style="height:8px;width:180px;border-radius:4px;background:#e2e8f0"></div>
+          <div style="height:8px;width:120px;border-radius:4px;background:#e2e8f0"></div>
+        </div>
+      </div>
+      <div style="position:absolute;left:460px;top:130px;display:flex;flex-direction:column;gap:4px">
+        <div style="font-size:11px;color:#64748b">Payment</div>
+        <div style="width:300px;height:320px;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:2px;padding:14px;display:flex;flex-direction:column;gap:10px">
+          <div style="width:100%;aspect-ratio:4 / 3;border-radius:6px;background:linear-gradient(135deg,#c7d7f5,#9fb8e8)"></div>
+          <div style="height:8px;width:200px;border-radius:4px;background:#e2e8f0"></div>
+          <div style="height:8px;width:140px;border-radius:4px;background:#e2e8f0"></div>
+        </div>
+      </div>
+      <div style="position:absolute;left:100px;top:612px;width:640px;height:112px;box-sizing:border-box;border-radius:12px;background:#ffffff;box-shadow:0 0 0 1px #e2e8f0,0 1px 3px rgba(22,24,29,0.1);display:flex;align-items:center;gap:20px;padding:0 28px">
+        <span style="width:56px;height:56px;border-radius:12px;background:#f1f5f9;display:grid;place-items:center;color:#2563eb;font-size:24px">▭</span>
+        <span style="flex:1;display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;color:#1e293b">Checkout walkthrough</span><span style="font-size:14px;color:#64748b">Slides</span></span>
+        <span style="padding:5px 12px;border:1px solid #e2e8f0;border-radius:6px;font-size:13px;color:#1e293b">Open</span>
+      </div>
+      <div style="position:absolute;left:880px;top:20px;width:380px;height:760px;box-sizing:border-box;background:#ffffff;border-left:1px solid #e2e8f0;display:flex;flex-direction:column">
+        <div style="height:40px;flex:none;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid #e2e8f0"><span style="padding:4px 6px;border-radius:6px;font-size:11px;background:#f6f6f7;color:#1e293b;font-weight:600">Properties</span><span style="padding:4px 6px;font-size:11px;color:#64748b">Code</span><span style="padding:4px 6px;font-size:11px;color:#64748b">Tweaks</span></div>
+        <div style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:12px;font-weight:600;color:#64748b">Section</div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#47505e"><span style="width:80px">Name</span><span style="flex:1;height:26px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;border:1px solid #e2e8f0;border-radius:6px;color:#1e293b">Checkout flow</span></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#47505e"><span style="width:80px">Fill</span><span style="display:flex;gap:4px"><span style="width:16px;height:16px;border-radius:4px;background:#e8e8e5;box-shadow:0 0 0 2px #2563eb"></span><span style="width:16px;height:16px;border-radius:4px;background:#fbd9d6"></span><span style="width:16px;height:16px;border-radius:4px;background:#d3efdb"></span><span style="width:16px;height:16px;border-radius:4px;background:#d8e4fc"></span><span style="width:16px;height:16px;border-radius:4px;background:#e6dcfb"></span></span></div>
+          <div style="font-size:12px;line-height:1.5;color:#64748b">Holds 3 artboards and items; they move with it.</div>
+        </div>
+        <div style="padding:12px;border-top:1px solid #e2e8f0;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:12px;font-weight:600;color:#64748b">Link card (when one is selected)</div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#47505e"><span style="width:80px">Opens</span><span style="flex:1;height:26px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;border:1px solid #e2e8f0;border-radius:6px;color:#1e293b">?p=checkout-walkthrough</span></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#47505e"><span style="width:80px">Kind</span><span style="flex:1;height:26px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;border:1px solid #e2e8f0;border-radius:6px;color:#1e293b">Slides ▾</span></div>
+        </div>
+      </div>
+      <span style="position:absolute;left:46px;top:28px;width:24px;height:24px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span>
+      <span style="position:absolute;left:90px;top:186px;width:24px;height:24px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span>
+      <span style="position:absolute;left:86px;top:600px;width:24px;height:24px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span>
+      <span style="position:absolute;left:866px;top:64px;width:24px;height:24px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">4</span>
+    </div>
+    <div style="width:340px;flex:none;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Section</b><br>Behind the artboards; its name is the handle. Drag the name: the section and every unlocked artboard and item with half of itself inside move together, one undo. Double-click renames. Drawn from the artboard menu (“Draw a section”) or ⇧S. Empty ground inside still pans.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Picture slot</b><br>A box marked data-picture-slot. One picture dropped from the computer, or an image item dragged onto it, fills it; another replaces it.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Link card</b><br>640×112, opens a project (?p=) or an address. “Send to…” on an artboard leaves one under it; Claude Code hands back a work it made from the artboards the same way.</div></div>
+      <div style="display:flex;gap:10px"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#e8590c;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">4</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Right panel</b><br>A section: name, fill and what it holds. A link card: where it goes and its kind, with Open.</div></div>
+      <div style="padding:12px;border-radius:10px;background:#fff4d6;font-size:13px;line-height:1.5;color:#5c4a12"><b>Open</b><br>Deleting a section keeps what it held (the original deletes it too). Wrapping the selected artboards in a section in one step, and lighting up a picture slot while a picture is dragged over it, are not built yet.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1720,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
