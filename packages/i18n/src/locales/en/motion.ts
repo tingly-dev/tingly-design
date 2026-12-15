@@ -32,6 +32,18 @@ export default {
     camera: 'where the camera shows past the scene’s edge, the piece’s background shows instead of the scene’s colour',
     clip: 'a clip that reveals from the top, bottom or a corner is drawn from the left',
   },
+  /** the player frame could not start or stopped answering: say why and offer a retry */
+  player: {
+    starting: 'The player is still starting. Try Play again in a moment.',
+    retry: 'Retry',
+    error: {
+      script: 'The player could not be loaded, so this piece cannot play. The server may be missing its player files, or the connection dropped.',
+      ready: 'The player loaded but did not start, so this piece cannot play.',
+      load: 'This piece could not be drawn: {{detail}}',
+      loadTimeout: 'This piece did not finish loading in time.',
+      play: 'The player stopped answering, so it cannot play.',
+    },
+  },
   export: {
     title: 'Export video',
     summary: '{{format}} · {{size}} · {{fps}} fps · {{range}} · {{length}}',

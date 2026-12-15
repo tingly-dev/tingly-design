@@ -46,6 +46,34 @@
 }
 
 
+/* the player is not running: what failed and how to start it again */
+.mplayererror {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 9px 10px 9px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--panel));
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--lift-shadow);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+
+.mplayererror span {
+  flex: 1;
+}
+
+
+
 .mstack {
   position: absolute;
   inset: 0;
@@ -116,6 +144,19 @@
   background: var(--panel-2);
   color: var(--faint);
   cursor: default;
+}
+
+
+/* why a disabled Play cannot start: beside it, one line, the full sentence on hover */
+.mplaywhy {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 360px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 
