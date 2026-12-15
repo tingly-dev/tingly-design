@@ -37,7 +37,10 @@ export function Timeline(p: {
   rate: number;
   time: number;
   duration: number;
+  /** the player is loaded and running: play can start */
   ready: boolean;
+  /** why play cannot start yet, for the button's tooltip while it is disabled */
+  notReadyReason: string;
   playing: boolean;
   cover: boolean;
   coverScene: string | null;
@@ -156,7 +159,7 @@ export function Timeline(p: {
   return (
     <div className="mtimeline">
       <div className="mbar">
-        <button className="mplay" onClick={playing ? pause : play} disabled={!p.ready} aria-label={playing ? t('motion.stage.pause') : t('motion.stage.play')}>
+        <button className="mplay" onClick={playing ? pause : play} disabled={!p.ready} title={p.ready ? undefined : p.notReadyReason} aria-label={playing ? t('motion.stage.pause') : t('motion.stage.play')}>
           {playing ? <PauseFilled /> : <PlayFilled />}
         </button>
         <span className="mtime">

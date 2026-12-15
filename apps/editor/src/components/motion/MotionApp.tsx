@@ -7,7 +7,7 @@ import { notesOf } from '../slides/slides';
 import { FileMenu } from '../FileMenu';
 import { VideoExportDialog, type ScenePick } from './VideoExportDialog';
 import { KindTopBar, BarButton } from '../TopBar';
-import { display, useStore } from '../../store';
+import { display, toast, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
 import { ExpandPanel } from '../ContentForm';
 import { KindChat, KindContext, KindJournal, KindPanel } from '../KindOverlays';
@@ -16,7 +16,7 @@ import { Checklist, Film, Gif as GifIcon, CopyPicture, Note, Picture } from '../
 import { replaceUrl } from '../../host';
 import { motionKeys } from '../../shortcuts';
 import { SlideFrame } from '../slides/SlideFrame';
-import { MotionFrame, type MotionControl, type MotionCoverSpec, type MotionInfo } from './MotionFrame';
+import { MotionFrame, type MotionControl, type MotionCoverSpec, type MotionInfo, type MotionPlayerFailure } from './MotionFrame';
 import { useBoardFiles } from '../../boards';
 import { useElementSize } from '../../hooks';
 import { Timeline } from './Timeline';
@@ -123,7 +123,11 @@ export function MotionApp() {
   const tRef = useRef(time);
   tRef.current = time;
   const [playing, setPlaying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // the player is not running, and why: shown over the stage with a retry, and as the play button's reason
+  const [failure, setFailure] = useState<MotionPlayerFailure | null>(null);
+  // changed by Retry to mount a fresh player frame (a script that never loaded, a runtime that stopped answering)
+  const [playerAttempt, setPlayerAttempt] = useState(0);
+  const failureText = failure ? t(`motion.player.error.${failure.code}`, { detail: 'detail' in failure ? failure.detail : '' }) : null;
   const [effectErrors, setEffectErrors] = useState<{ scene: string; code: string; detail: string }[]>([]);
   // one hint per cause, naming every scene it hits
   const effectErrorGroups = useMemo(() => {
@@ -182,8 +186,17 @@ export function MotionApp() {
   }, [stage.id]);
 
 
+  // a play that cannot start says why: the failure banner is already up, and a player still
+  // starting gets a hint (Space would otherwise look like it did nothing)
+  const startingHintAt = useRef(0);
   const play = () => {
-    if (!info) return;
+    if (!info || failure) {
+      if (!failure && Date.now() - startingHintAt.current > 2000) {
+        startingHintAt.current = Date.now();
+        toast(t('motion.player.starting'));
+      }
+      return;
+    }
     setOnCover(false);
     useStore.setState({ menu: null });
     const from = time >= duration - 1 ? 0 : time;
@@ -333,6 +346,7 @@ export function MotionApp() {
                   box={box}
                   title={t('motion.stage.playerTitle')}
                   control={control}
+                  reloadToken={playerAttempt}
                   onLoaded={(i) => {
                     // a piece whose cover is a frame opens on that frame, as one with a cover scene opens on it
                     if (!opened.current && coverAt !== null && !coverScene && tRef.current === 0) {
@@ -342,13 +356,15 @@ export function MotionApp() {
                     }
                     opened.current = true;
                     setInfo(i);
-                    setError(null);
                     setEffectErrors(i.effectErrors ?? []);
                     setPlaying(false);
                   }}
                   onTime={(v) => keys.current.playing && setTime(v)}
                   onEnded={() => setPlaying(false)}
-                  onError={setError}
+                  onPlayerFailure={(f) => {
+                    setFailure(f);
+                    if (f) setPlaying(false);
+                  }}
                   onEffectError={(e) => setEffectErrors((p) => (p.some((x) => x.scene === e.scene && x.code === e.code && x.detail === e.detail) ? p : [...p, e]))}
                 />
               </div>
@@ -366,7 +382,23 @@ export function MotionApp() {
               )}
             </div>
           )}
-          {error && <div className="dashhint">{error}</div>}
+          {failure && (
+            <div className="mplayererror" role="alert" data-player-error={failure.code}>
+              <span>{failureText}</span>
+              <button
+                className="btn sm"
+                data-player-retry=""
+                onClick={() => {
+                  setFailure(null);
+                  setInfo(null);
+                  setPlaying(false);
+                  setPlayerAttempt((n) => n + 1);
+                }}
+              >
+                {t('motion.player.retry')}
+              </button>
+            </div>
+          )}
           {effectErrorGroups.map((g) => (
             <div key={`${g.code}:${g.detail}`} className="dashhint">
               {t(g.code === 'fallback' ? 'motion.effect.fallback' : g.code === 'no-webgl2' ? 'motion.effect.noWebgl2' : g.code === 'shader' ? 'motion.effect.shader' : 'motion.effect.draw', { scenes: g.scenes.map((x) => `“${x}”`).join(', '), detail: g.detail })}
@@ -383,7 +415,8 @@ export function MotionApp() {
           rate={rate}
           time={time}
           duration={duration}
-          ready={!!info}
+          ready={!!info && !failure}
+          notReadyReason={failureText ?? t('motion.player.starting')}
           playing={playing}
           cover={cover}
           coverScene={coverScene}

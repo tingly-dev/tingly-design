@@ -17,6 +17,18 @@ export default {
     issuesHint: '时间上的问题',
     issues: '检查',
   },
+  /** 播放器框架没能启动，或者不再响应：说明原因并提供重试 */
+  player: {
+    starting: '播放器还在启动，请稍后再点播放。',
+    retry: '重试',
+    error: {
+      script: '播放器没能加载，这个作品无法播放。服务器上可能缺少播放器文件，或者连接断开了。',
+      ready: '播放器加载了但没有启动，这个作品无法播放。',
+      load: '这个作品没能画出来：{{detail}}',
+      loadTimeout: '这个作品没能在限定时间内加载完成。',
+      play: '播放器不再响应，无法播放。',
+    },
+  },
   export: {
     title: '导出视频',
     summary: '{{format}} · {{size}} · {{fps}} 帧/秒 · {{range}} · {{length}}',
