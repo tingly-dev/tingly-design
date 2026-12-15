@@ -66,3 +66,21 @@ test('a card is complete when it carries what its kind draws from', () => {
   assert.equal(previewCompleteness({ kind: 'motion', preview: { kind: 'motion', formats: [] } }).complete, false);
   assert.equal(previewCompleteness({ kind: 'docs', preview: { kind: 'dashboard' } }).complete, false);
 });
+
+test('host entries alone earn a ⋯; chips draw icon and name only', () => {
+  const extra = () => [{ id: 'zip', label: 'Download ZIP', onSelect: () => {} }];
+  assert.ok(renderToStaticMarkup(<ProjectList projects={[card()]} extraActions={extra} onOpen={() => {}} />).includes('tdp-more'));
+  assert.ok(!renderToStaticMarkup(<ProjectList projects={[card()]} extraActions={() => []} onOpen={() => {}} />).includes('tdp-more'));
+  const html = renderToStaticMarkup(<NewProjectMenu capabilities={{ write: true, createProject: true }} variant="chips" onSelect={() => {}} />);
+  assert.equal(html.match(/tdp-chip"/g)?.length, 6);
+  assert.ok(!html.includes('tdp-sub'));
+});
+
+test('a PowerPoint the converter refuses is a keyed ArchiveError, nothing is uploaded', async () => {
+  let uploaded = 0;
+  const helper = createArchiveHelper({ importArchive: async () => (uploaded++, {}) } as never, { capabilities: { importArchive: true, write: true, createProject: true } });
+  await assert.rejects(helper.importFile(new File([new Uint8Array([80, 75, 3, 4])], 'x.pptx')), (e: Error & { key?: string }) => e.name === 'ArchiveError' && e.key === 'pptxRefused');
+  assert.equal(uploaded, 0);
+  const off = createArchiveHelper({} as never, { capabilities: undefined });
+  await assert.rejects(off.importFile(new File([], 'x.zip')), (e: Error & { key?: string }) => e.key === 'unavailable');
+});

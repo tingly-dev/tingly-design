@@ -1,5 +1,6 @@
 """SDK_PORTAL_SERVER=<base url of a running server, ending /design> python3 -I apps/editor/test/portal_host.py <dir with portal-host.js>
 Drives the installed tarball's react/portal blocks in a plain React host (no editor, no styles.css) against a real backend."""
+import base64
 import json
 import re
 import sys
@@ -8,6 +9,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 url, dist = sys.argv[1].rstrip('/'), Path(sys.argv[2])
+pptx = Path(sys.argv[3]) if len(sys.argv) > 3 else None
 GO = False  # set below from /api/health: only the Go server honours the host's project name on import
 origin = re.match(r'https?://[^/]+', url).group(0)
 HTML = '''<!doctype html><html lang="en"><style>
@@ -95,14 +97,36 @@ with sync_playwright() as pw:
     page.get_by_role('button', name=re.compile('^Restore')).click()
     page.wait_for_function('log.some(e => e.type === "restored")')
     assert len([e for e in page.evaluate('log') if e.get('type') == 'restored']) == 1
+    # the host's own entry in the ⋯ menu, after the built-in ones
+    page.locator('[data-more="%s"]' % names[2]).click()
+    items = page.locator('.tdp-pop [role=menuitem]').all_inner_texts()
+    assert items[-1] == 'Download ZIP' and len(items) >= 2, items
+    page.get_by_role('menuitem', name='Download ZIP').click()
+    assert {'extra': 'zip', 'name': names[2]} in page.evaluate('log')
+    # a tap that opens and closes the menu leaves no lit button behind (touch has no hover)
+    page.locator('[data-more="%s"]' % names[2]).tap()
+    expect(page.locator('.tdp-pop')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('.tdp-pop')).to_have_count(0)
+    assert page.locator('[data-more="%s"]' % names[2]).evaluate('e => getComputedStyle(e).backgroundColor') == 'rgba(0, 0, 0, 0)'
     # six ways to start
     assert page.locator('#new [data-new]').count() == 6
     page.locator('#new [data-new=motion]').click()
     assert {'create': 'motion'} in page.evaluate('log')
+    # compact chips: icon and name only, two rows at most on a phone
+    boot(page, newVariant='chips')
+    chips = page.locator('#new [data-new]')
+    assert chips.count() == 6 and page.locator('#new .tdp-sub').count() == 0
+    assert page.locator('#new').bounding_box()['height'] < 230, page.locator('#new').bounding_box()
+    boot(page)
     # no grants, no menu and no creating
     boot(page, grants='none')
     expect(page.locator('#list [data-project]').first).to_be_visible()
-    assert page.locator('.tdp-more').count() == 0 and page.locator('#new [data-new]').count() == 0
+    assert page.locator('#new [data-new]').count() == 0
+    # only the host's own entry is left in the ⋯ menu: rename, copy and trash need grants
+    page.locator('.tdp-more').first.click()
+    assert page.locator('.tdp-pop [role=menuitem]').all_inner_texts() == ['Download ZIP']
+    page.keyboard.press('Escape')
     assert json.loads(page.locator('#can').inner_text()) == dict(exportZip=False, exportFull=False, exportClaudeDesign=False, **{'import': False})
     # Russian
     boot(page, locale='ru')
@@ -122,6 +146,19 @@ with sync_playwright() as pw:
     assert r['filename'] == names[0] + '-files.zip' and r['name'] != names[0] and (not GO or re.fullmatch(r'[0-9a-f-]{36}', r['name'])) and r['source'] == 'zip' and isinstance(r['notes'], list), r
     assert (r['full'] == 'allowed') == r['canFull'], r
     print('archive:', r)
+    # PowerPoint: converted in the browser, then imported as a project, whatever the server's own PowerPoint support
+    if pptx:
+        r = page.evaluate('''async ([b64, name]) => {
+          const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+          const imported = await archive.importFile(new File([bytes], name));
+          const files = Object.keys((await client.files(imported.name)).files);
+          return { name: imported.name, source: imported.source, slides: imported.pptx?.slides.length, kinds: files.filter(f => f.startsWith('slides/')).length, deck: files.includes('deck.json') };
+        }''', [base64.b64encode(pptx.read_bytes()).decode(), pptx.name])
+        assert r['source'] == 'pptx' and r['deck'] and r['slides'] and r['kinds'] == r['slides'], r
+        assert re.fullmatch(r'[0-9a-f-]{36}', r['name']) or not GO, r
+        print('pptx:', r)
+        refused = page.evaluate('''async () => { try { await archive.importFile(new File([new Uint8Array([80, 75, 3, 4, 0, 0])], 'broken.pptx')); return 'imported'; } catch (e) { return [e.name, e.key]; } }''')
+        assert refused == ['ArchiveError', 'pptxRefused'], refused
     # previews: a partial card is drawn from the project's files
     boot(page, previews='visible')
     expect(page.locator('[data-preview]').first).to_be_visible()

@@ -16,6 +16,15 @@ export type PortalChange =
   | { type: 'duplicated'; source: string; name: string }
   | { type: 'trashed'; name: string; id: string };
 
+/** An entry the host adds to a project's ⋯ menu, after the built-in ones (a download, a share, …). */
+export interface PortalExtraAction {
+  id: string;
+  label: string;
+  danger?: boolean;
+  disabled?: boolean;
+  onSelect: (project: ProjectCard) => void;
+}
+
 export interface PortalConfirmRequest {
   action: 'trash';
   project: ProjectCard;
@@ -34,8 +43,10 @@ export interface ProjectListProps extends PortalLook, PortalHostState {
   /** names to mark as recently opened */
   recent?: string[];
   onOpen: (project: ProjectCard) => void;
-  /** without it the ⋯ menu has nothing to offer and is not drawn */
+  /** without it (and without `extraActions`) the ⋯ menu has nothing to offer and is not drawn */
   actions?: PortalProjectActions;
+  /** host entries for a project's ⋯ menu, drawn after the built-in ones; the host owns what they do and say */
+  extraActions?: (project: ProjectCard) => readonly PortalExtraAction[];
   /** a name for a copy (a UUID, say), never derived from the title */
   newName?: () => string;
   /** asked before a project goes to the trash; without it nothing is asked (the host's Undo is the way back) */
@@ -103,7 +114,7 @@ function Item({ p, recent, look, labels, props, onMore, busy }: {
   }, [peek, hide]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const mine = props.actions?.forProject(p);
-  const hasMenu = !!mine && !!(mine.rename || mine.duplicate || mine.remove);
+  const hasMenu = !!mine && !!(mine.rename || mine.duplicate || mine.remove) || !!props.extraActions?.(p).length;
   const when = p.updatedAt ? agoText(p.updatedAt, props.locale) : '';
   return (
     <li className="tdp-item" data-project={p.name} data-kind={p.kind}>
@@ -170,6 +181,7 @@ export function ProjectList(props: ProjectListProps) {
     }
   };
   const mine = acting ? actions?.forProject(acting.p) : undefined;
+  const extras = acting ? props.extraActions?.(acting.p) ?? [] : [];
   return (
     <div className={`tdp${props.className ? ' ' + props.className : ''}`} style={tokenStyle(props.tokens)} aria-busy={busy || undefined}>
       {projects.length === 0 ? (
@@ -182,23 +194,23 @@ export function ProjectList(props: ProjectListProps) {
           ))}
         </ul>
       )}
-      {acting && mine && (
+      {acting && (mine || extras.length > 0) && (
         <PopMenu key={acting.p.name} at={acting} look={look} label={fill(labels.more, { title: titleOf(acting.p, labels.untitled) })} onClose={close}>
           {!renaming && (
             <>
-              {mine.rename && <MenuEntry label={labels.rename} onSelect={() => (setText(acting.p.title ?? ''), setRenaming(true))} />}
-              {mine.duplicate && (
+              {mine?.rename && <MenuEntry label={labels.rename} onSelect={() => (setText(acting.p.title ?? ''), setRenaming(true))} />}
+              {mine?.duplicate && (
                 <MenuEntry label={labels.duplicate} disabled={busy} onSelect={() => {
                   const p = acting.p;
-                  const copy = mine.duplicate!;
+                  const copy = mine!.duplicate!;
                   close();
                   void run('duplicate', p, () => copy(newName?.()), ({ name }) => onChanged?.({ type: 'duplicated', source: p.name, name }));
                 }} />
               )}
-              {mine.remove && (
+              {mine?.remove && (
                 <MenuEntry label={labels.trash} danger disabled={busy} onSelect={() => {
                   const p = acting.p;
-                  const remove = mine.remove!;
+                  const remove = mine!.remove!;
                   close();
                   void (async () => {
                     if (confirm && !(await confirm({ action: 'trash', project: p }))) return;
@@ -206,15 +218,22 @@ export function ProjectList(props: ProjectListProps) {
                   })();
                 }} />
               )}
+              {extras.map((x) => (
+                <MenuEntry key={x.id} label={x.label} danger={x.danger} disabled={x.disabled} onSelect={() => {
+                  const p = acting.p;
+                  close();
+                  x.onSelect(p);
+                }} />
+              ))}
             </>
           )}
-          {renaming && mine.rename && (
+          {renaming && mine?.rename && (
             <form className="tdp-form" onSubmit={(e) => {
               e.preventDefault();
               const title = text.trim();
               if (!title) return;
               const p = acting.p;
-              const rename = mine.rename!;
+              const rename = mine!.rename!;
               close();
               void run('rename', p, () => rename(title), () => onChanged?.({ type: 'renamed', name: p.name, title }));
             }}>

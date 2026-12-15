@@ -195,11 +195,11 @@ try {
     bundle: true, splitting: true, outdir: 'portal', minify: true, metafile: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' } });
   for (const file of Object.keys(portal.metafile.inputs)) {
     assert(file === 'portal-host.tsx' || /^node_modules\/(react(-dom)?|scheduler)\//.test(file) ||
-      /^node_modules\/tingly-design\/sdk\/(portal|preview(-[A-Za-z0-9_-]+)?|client|contract|launcher|chunk-[A-Z0-9]+)\.js$/.test(file), file);
+      /^node_modules\/tingly-design\/sdk\/(portal(-[A-Za-z0-9_-]+)?|preview(-[A-Za-z0-9_-]+)?|client|contract|launcher|chunk-[A-Z0-9]+)\.js$/.test(file), file);
   }
   const ssr = await build({ absWorkingDir: cwd, entryPoints: ['portal-ssr.tsx'], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic',
     external: ['react', 'react-dom'], metafile: true, outfile: 'portal-ssr.mjs' });
-  assert(Object.keys(ssr.metafile.inputs).filter(f => f.includes('/tingly-design/sdk/')).every(f => /\/(portal|ProjectKinds)\.js$/.test(f)));
+  assert(Object.keys(ssr.metafile.inputs).filter(f => f.includes('/tingly-design/sdk/')).every(f => /\/(portal(-[A-Za-z0-9_-]+)?|ProjectKinds)\.js$/.test(f)));
   run(process.execPath, ['portal-ssr.mjs']);
   console.log('portal blocks', readFileSync(join(installed, 'sdk/portal.js')).length, 'bytes, no editor chunk');
   if (env.SDK_PORTAL_PY) {
@@ -211,7 +211,7 @@ try {
       for await (const line of createInterface({ input: portalServer.stdout })) {
         if (line.startsWith('TINGLY_DESIGN_READY ')) { base = `http://127.0.0.1:${JSON.parse(line.slice(20)).port}/design`; break; }
       }
-      console.log(run('python3', ['-I', join(root, 'apps/editor/test/portal_host.py'), base, join(cwd, 'portal')]));
+      console.log(run('python3', ['-I', join(root, 'apps/editor/test/portal_host.py'), base, join(cwd, 'portal'), join(root, 'packages/core/test/fixtures/pptx-smoke/supported.pptx')]));
     } finally {
       const closed = once(portalServer, 'close');
       portalServer.kill();

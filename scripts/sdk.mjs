@@ -25,7 +25,7 @@ export async function buildSdk(root, outdir) {
   // Portal blocks: React (and react-dom's portal) belong to the host; no editor, no store, no MUI.
   const portal = join(root, 'apps/editor/src/sdk/portal.ts');
   const portalBuild = await build({
-    absWorkingDir: root, entryPoints: [portal], outfile: join(outdir, 'portal.js'), bundle: true, platform: 'browser', format: 'esm',
+    absWorkingDir: root, entryPoints: [portal], outdir, entryNames: 'portal', chunkNames: 'portal-[hash]', splitting: true, bundle: true, platform: 'browser', format: 'esm',
     target: 'es2022', minify: true, metafile: true, external: ['react', 'react-dom', 'react/jsx-runtime'],
     // the barrel would pull the whole domain; the blocks need only the capability check
     plugins: [{ name: 'portal-core', setup(b) { b.onResolve({ filter: /^@dc\/core$/ }, () => ({ path: join(root, 'packages/core/src/apiTypes.ts') })); } }], jsx: 'automatic',

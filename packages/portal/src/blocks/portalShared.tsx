@@ -58,7 +58,6 @@ export const PORTAL_CSS = `
 .tdp-item{position:relative;display:flex;align-items:stretch;min-width:0;border-bottom:1px solid ${V('line', '#e3e6ea')};background:${V('paper', 'transparent')}}
 .tdp-grid .tdp-item{flex-direction:column;border:1px solid ${V('line', '#e3e6ea')};border-radius:${V('radius', '8px')};overflow:hidden}
 .tdp-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:44px}
-.tdp-open:hover{background:${V('hover', 'rgba(0,0,0,.04)')}}
 .tdp-grid .tdp-open{flex-direction:column;align-items:stretch}
 .tdp-kic{flex:none;display:grid;place-items:center;width:24px;color:${V('text-2', '#59636e')}}
 .tdp-text{min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -69,24 +68,28 @@ export const PORTAL_CSS = `
 .tdp-grid .tdp-thumb{width:auto;border:0;border-radius:0;border-bottom:1px solid ${V('line', '#e3e6ea')}}
 .tdp-more{flex:none;align-self:center;display:grid;place-items:center;width:44px;height:44px;border-radius:${V('radius', '8px')};color:${V('text-2', '#59636e')}}
 .tdp-grid .tdp-more{position:absolute;top:4px;right:4px;background:${V('paper', '#fff')};border:1px solid ${V('line', '#e3e6ea')}}
-.tdp-more:hover{background:${V('hover', 'rgba(0,0,0,.06)')}}
 .tdp-peek{position:fixed;z-index:${V('z', '1300')};pointer-events:none;overflow:hidden;border:1px solid ${V('line', '#e3e6ea')};border-radius:${V('radius', '8px')};background:${V('paper', '#fff')};box-shadow:0 8px 28px rgba(0,0,0,.18)}
 .tdp-empty{padding:24px 12px;color:${V('text-2', '#59636e')}}
 .tdp-pop{position:fixed;z-index:${V('z', '1300')};min-width:180px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:4px;border:1px solid ${V('line', '#e3e6ea')};border-radius:${V('radius', '8px')};background:${V('paper', '#fff')};box-shadow:0 8px 28px rgba(0,0,0,.18)}
 .tdp-mi{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;border-radius:calc(${V('radius', '8px')} - 2px)}
-.tdp-mi:hover,.tdp-mi:focus-visible{background:${V('hover', 'rgba(0,0,0,.06)')}}
+.tdp-mi:focus-visible{background:${V('hover', 'rgba(0,0,0,.06)')}}
 .tdp-mi.tdp-danger{color:${V('danger', '#cf222e')}}
 .tdp-form{display:flex;flex-direction:column;gap:6px;padding:6px}
 .tdp-input{width:100%;min-height:36px;padding:6px 8px;font:inherit;color:inherit;background:${V('bg', '#fff')};border:1px solid ${V('line', '#c9ced4')};border-radius:calc(${V('radius', '8px')} - 2px)}
 .tdp-note{color:${V('text-2', '#59636e')};font-size:.85em}
 .tdp-btn{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border:1px solid ${V('line', '#c9ced4')};border-radius:${V('radius', '8px')}}
-.tdp-btn:hover{background:${V('hover', 'rgba(0,0,0,.06)')}}
 .tdp-trow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid ${V('line', '#e3e6ea')}}
 .tdp-trow .tdp-text{flex:1}
 .tdp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
 .tdp-kcard{display:flex;flex-direction:column;gap:4px;min-height:44px;padding:12px;border:1px solid ${V('line', '#e3e6ea')};border-radius:${V('radius', '8px')};background:${V('paper', 'transparent')}}
-.tdp-kcard:hover{background:${V('hover', 'rgba(0,0,0,.04)')}}
 .tdp-menu{display:flex;flex-direction:column}
+.tdp-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.tdp-chip{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid ${V('line', '#e3e6ea')};border-radius:${V('radius', '8px')};background:${V('paper', 'transparent')}}
+.tdp-chip .tdp-name{font-weight:500}
+/* a tap leaves :hover behind on touch screens, so a lit button would stay lit: hover is for a real pointer only */
+@media (hover:hover) and (pointer:fine){
+.tdp-open:hover,.tdp-mi:hover,.tdp-more:hover,.tdp-btn:hover,.tdp-kcard:hover,.tdp-chip:hover{background:${V('hover', 'rgba(0,0,0,.05)')}}
+}
 @media (pointer:coarse){.tdp-btn,.tdp-mi{min-height:44px}}
 `;
 

@@ -5,8 +5,8 @@ import ts from 'typescript';
 const surface = {
   'apps/editor/src/sdk/create.tsx': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps'],
   'apps/editor/src/sdk/preview.tsx': ['ProjectPreview', 'ProjectPreviewProps', 'ProjectPreviewData', 'projectPreviewFromFiles', 'loadProjectPreview'],
-  'apps/editor/src/sdk/portal.ts': ['ProjectList', 'ProjectTrash', 'NewProjectMenu', 'canCreateProject', 'createArchiveHelper', 'ArchiveError', 'ARCHIVE_NOTE_KEYS',
-    'previewCompleteness', 'isPreviewComplete', 'PORTAL_TOKENS', 'ProjectListProps', 'PortalChange', 'PortalConfirmRequest', 'PortalProjectActions', 'ProjectTrashProps',
+  'apps/editor/src/sdk/portal.ts': ['ProjectList', 'ProjectTrash', 'NewProjectMenu', 'canCreateProject', 'createArchiveHelper', 'ArchiveError', 'ARCHIVE_NOTE_KEYS', 'ARCHIVE_ERROR_KEYS', 'ArchiveErrorKey',
+    'previewCompleteness', 'isPreviewComplete', 'PORTAL_TOKENS', 'ProjectListProps', 'PortalChange', 'PortalExtraAction', 'PortalConfirmRequest', 'PortalProjectActions', 'ProjectTrashProps',
     'NewProjectMenuProps', 'ArchiveHelperOptions', 'ArchiveImportResult', 'PreviewCompleteness', 'PortalLook', 'PortalHostState', 'PortalTokens', 'PortalToken',
     'PortalError', 'PortalAction', 'PortalLabels', 'PortalLabelOverrides', 'PortalLocale'],
   'packages/editor-kit/src/components/ProjectKinds.tsx': ['PROJECT_KINDS', 'ProjectKind', 'getProjectKindInfo', 'ProjectKindIcon'],

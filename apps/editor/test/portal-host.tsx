@@ -25,7 +25,7 @@ function Preview({ card }: { card: Card }) {
   </div>;
 }
 
-function Host({ locale, view, previews, grants }: { locale: string; view: 'list' | 'grid'; previews: ProjectListProps['previews']; grants: 'server' | 'none' }) {
+function Host({ locale, view, previews, grants, newVariant = 'cards' }: { locale: string; view: 'list' | 'grid'; previews: ProjectListProps['previews']; grants: 'server' | 'none'; newVariant?: 'menu' | 'cards' | 'chips' }) {
   const [health, setHealth] = useState<Health>();
   const [cards, setCards] = useState<Card[]>([]);
   const [trash, setTrash] = useState<Trashed>([]);
@@ -50,13 +50,14 @@ function Host({ locale, view, previews, grants }: { locale: string; view: 'list'
     <section id="list">
       <ProjectList projects={cards} view={view} locale={locale} previews={previews} actions={actions} newName={() => crypto.randomUUID()}
         renderPreview={(card) => <Preview card={card} />} onOpen={(c) => log.push({ open: c.name })} onChanged={changed} onError={failed}
-        tokens={{ primary: '#7b1fa2', z: '2500' }} />
+        tokens={{ primary: '#7b1fa2', z: '2500' }}
+        extraActions={(card) => [{ id: 'zip', label: 'Download ZIP', onSelect: () => log.push({ extra: 'zip', name: card.name }) }]} />
     </section>
     <section id="trash">
       <ProjectTrash items={trash} locale={locale} actions={actions} onChanged={changed} onError={failed} />
     </section>
     <section id="new">
-      <NewProjectMenu capabilities={caps} locale={locale} variant="cards" onSelect={(kind) => log.push({ create: kind })} />
+      <NewProjectMenu capabilities={caps} locale={locale} variant={newVariant} onSelect={(kind) => log.push({ create: kind })} />
     </section>
     <output id="can">{JSON.stringify(archive.can)}</output>
   </main>;
