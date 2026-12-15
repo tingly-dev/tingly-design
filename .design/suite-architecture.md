@@ -11,7 +11,7 @@
 
 ### 1.2 门户与编辑器
 
-[App.tsx](../apps/editor/src/App.tsx) 选择产品面，门户入口不静态加载编辑器 store。`ConsoleRoute` 动态加载 [SpaEditor](../apps/editor/src/sdk/react.tsx)，经 `DesignEditor` 复用 [Console](../apps/editor/src/Console.tsx)，再按项目加载 kind。保留 `useLoadedComponent` 的异步挂载：缓存命中时同步挂载曾让文档在 view 就绪前读 DOM；画布定位也要等舞台挂载。
+[App.tsx](../apps/editor/src/App.tsx) 选择产品面，门户入口不静态加载编辑器 store。`ConsoleRoute` 动态加载 [SpaEditor](../apps/editor/src/sdk/react.tsx)，经 `DesignEditor` 复用 [Console](../apps/editor/src/Console.tsx)，再按项目加载 kind。保留 `useLoadedComponent` 的异步挂载：缓存命中时同步挂载曾让文档在 view 就绪前读 DOM；画布定位也要等舞台挂载。取 chunk 失败或 20 秒仍未完成时，`useLoadedComponent` 把浏览器给的信息交给共用的 `LoadFailed`（`app.open.load*` 文案），不再一直显示“正在打开”。浏览器会把失败的动态 import 缓存在当前页面里，所以重试从错误信息里取出脚本地址、加 `dc-retry` 查询重新取同一个文件，不刷新页面；console 与 kind 两个 chunk 共用这一处。
 
 [store/project.ts](../apps/editor/src/store/project.ts) 的 `openProjectIn` 以加载代次隔离迟到的响应和事件。组件宿主传入标准项目键，跳过 `resolve`，必读 `files`；`journal`、会话和事件分别受 `history`、`agent`、`events` 限制。官方 SPA 仍走原有解析和加载路径。切片仍组合为[单个 store](./store-slices.md)，[React 入口](./react-sdk.md)因此只允许一个活动编辑器。
 

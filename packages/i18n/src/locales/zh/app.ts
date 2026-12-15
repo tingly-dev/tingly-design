@@ -21,6 +21,9 @@ export default {
     excluded: '此工作区无法打开{{kind}}项目。',
     loading: '正在打开 {{name}}…',
     failed: '这个项目打不开：{{error}}',
+    loadFailed: '这个项目没能打开。',
+    loadTimedOut: '编辑器的脚本在 {{seconds}} 秒内没有加载到。',
+    loadHint: '可以重试（不用刷新页面），也可以返回全部项目。',
     home: '全部项目',
   },
   preview: {

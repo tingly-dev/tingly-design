@@ -949,6 +949,24 @@
       ],
       "suites": [],
       "baseline": false
+    },
+    {
+      "area": "editor/open",
+      "why": "Opening a project: the console and kind chunks, their failure, retry and timeout",
+      "baseline": false,
+      "paths": [
+        "apps/editor/src/App.tsx",
+        "apps/editor/src/Console.tsx",
+        "apps/editor/src/useLoaded.ts",
+        "apps/editor/src/components/LoadFailed.tsx",
+        "apps/editor/src/sdk/react.tsx",
+        "packages/i18n/src/locales/*/app.ts"
+      ],
+      "suites": [
+        "project_open",
+        "preview",
+        "launcher"
+      ]
     }
   ],
   "nightlyOnly": {
