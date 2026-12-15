@@ -1,4 +1,4 @@
-import { zipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import { backendSupports, type ApiClient, type BackendCapabilities } from '@dc/core';
 
 /**
@@ -26,6 +26,8 @@ export const ARCHIVE_ERROR_KEYS = [
   'unavailable',
   /** a PowerPoint file the converter would not take: `diagnostics` says why, per object */
   'pptxRefused',
+  /** a Claude Design package, which this server does not import (it reads project ZIPs only); nothing was uploaded */
+  'claudeDesignUnsupported',
 ] as const;
 export type ArchiveErrorKey = (typeof ARCHIVE_ERROR_KEYS)[number];
 
@@ -40,6 +42,13 @@ export class ArchiveError extends Error {
     this.key = options?.key;
   }
   readonly key: ArchiveErrorKey | undefined;
+}
+
+/** A file name from a person's title: folder separators and reserved characters become `-`. */
+function savedName(o: { title?: string; filename?: string }, folder: string, suffix: string): string {
+  if (o.filename?.trim()) return /\.zip$/i.test(o.filename) ? o.filename : `${o.filename}.zip`;
+  const title = o.title?.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return `${title || folder}${suffix}`;
 }
 
 export interface ArchiveHelperOptions {
@@ -65,14 +74,30 @@ export function createArchiveHelper(client: Pick<ApiClient, 'archive' | 'claudeD
     exportFull: caps?.archive === true && caps.archiveFull === true,
     /** a Claude Design package: a server export, so it needs `export` as well */
     exportClaudeDesign: caps?.archive === true && caps.export === true,
-    /** a ZIP, Claude Design package or PowerPoint deck becomes a new project */
+    /** a ZIP or PowerPoint deck becomes a new project */
     import: on('importArchive') && caps?.write === true && caps.createProject === true,
+    /** a Claude Design package becomes one too: the server must say so (`importClaudeDesign`); a server that advertises nothing is taken to */
+    importClaudeDesign: on('importArchive') && caps?.write === true && caps.createProject === true && on('importClaudeDesign'),
   };
   const accept = '.zip,.pptx,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation';
   const fail = (e: unknown): never => {
     const err = e as Error & { status?: number; body?: { diagnostics?: NonNullable<Imported['pptx']>['diagnostics'] } };
     throw new ArchiveError(err.message, typeof err.status === 'number' ? err.status : undefined, err.body?.diagnostics, { cause: e });
   };
+  /** A project ZIP of ours carries its manifest; otherwise the package's own index decides, as the Node server reads it. */
+  async function isClaudeDesignPackage(file: File): Promise<boolean> {
+    if (!/\.zip$/i.test(file.name) && !file.type.includes('zip')) return false;
+    try {
+      const names: string[] = [];
+      unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => (names.push(f.name), false) });
+      if (names.includes('tingly-design.json')) return false;
+      const { detectClaudeDesign } = await import('@dc/core/claudeDesign');
+      return detectClaudeDesign(names) !== null;
+    } catch {
+      // not readable here: the server says what it makes of it
+      return false;
+    }
+  }
   /** The deck is read here, the project's files go up as one ZIP: the server only has to import projects. */
   async function importPowerPoint(file: File): Promise<ArchiveImportResult> {
     const { importPptx } = await import('@dc/core/pptx');
@@ -93,19 +118,20 @@ export function createArchiveHelper(client: Pick<ApiClient, 'archive' | 'claudeD
     /** the `accept` of a file input, and the extensions it lists */
     accept,
     extensions: ['.zip', '.pptx'] as const,
-    async exportZip(name: string, options: { full?: boolean } = {}): Promise<{ blob: Blob; filename: string }> {
+    /** The saved file is `filename` when given, else named after `title`, else after the folder (`<name>.zip`, `<name>-files.zip` without the local state). */
+    async exportZip(name: string, options: { full?: boolean; title?: string; filename?: string } = {}): Promise<{ blob: Blob; filename: string }> {
       const full = options.full === true;
       if (!(full ? can.exportFull : can.exportZip)) throw new ArchiveError('archive export is not available', undefined, undefined, { key: 'unavailable' });
       try {
-        return { blob: await client.archive(name, full), filename: full ? `${name}.zip` : `${name}-files.zip` };
+        return { blob: await client.archive(name, full), filename: savedName(options, name, full ? '.zip' : '-files.zip') };
       } catch (e) {
         return fail(e);
       }
     },
-    async exportClaudeDesign(name: string): Promise<Exported & { filename: string }> {
+    async exportClaudeDesign(name: string, options: { title?: string; filename?: string } = {}): Promise<Exported & { filename: string }> {
       if (!can.exportClaudeDesign) throw new ArchiveError('Claude Design export is not available', undefined, undefined, { key: 'unavailable' });
       try {
-        return { ...(await client.claudeDesign(name)), filename: `${name}-claude-design.zip` };
+        return { ...(await client.claudeDesign(name)), filename: savedName(options, name, '-claude-design.zip') };
       } catch (e) {
         return fail(e);
       }
@@ -113,6 +139,7 @@ export function createArchiveHelper(client: Pick<ApiClient, 'archive' | 'claudeD
     /** Import one file. Rejects with `ArchiveError`; nothing is shown and nothing is refetched. */
     async importFile(file: File): Promise<ArchiveImportResult> {
       if (!can.import) throw new ArchiveError('archive import is not available', undefined, undefined, { key: 'unavailable' });
+      if (!can.importClaudeDesign && await isClaudeDesignPackage(file)) throw new ArchiveError('this server does not import Claude Design packages', undefined, undefined, { key: 'claudeDesignUnsupported' });
       if (pptxIn === 'browser' && (/\.pptx$/i.test(file.name) || file.type.includes('presentationml'))) return importPowerPoint(file);
       try {
         const r = await client.importArchive(file, newName?.());

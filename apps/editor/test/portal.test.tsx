@@ -51,8 +51,8 @@ test('creating needs both grants; Russian is built in', () => {
 
 test('archive gates are separate and a missing map opens none', () => {
   const gates = (caps: object | undefined) => createArchiveHelper({} as never, { capabilities: caps }).can;
-  assert.deepEqual(gates(undefined), { exportZip: false, exportFull: false, exportClaudeDesign: false, import: false });
-  assert.deepEqual(gates({ archive: true, importArchive: true, write: true, createProject: true }), { exportZip: true, exportFull: false, exportClaudeDesign: false, import: true });
+  assert.deepEqual(gates(undefined), { exportZip: false, exportFull: false, exportClaudeDesign: false, import: false, importClaudeDesign: false });
+  assert.deepEqual(gates({ archive: true, importArchive: true, write: true, createProject: true }), { exportZip: true, exportFull: false, exportClaudeDesign: false, import: true, importClaudeDesign: false });
   assert.equal(gates({ archive: true, archiveFull: true, export: true }).exportFull, true);
   assert.equal(gates({ importArchive: true, write: true }).import, false);
   assert.ok(ARCHIVE_NOTE_KEYS.includes('archiveJournalSkipped'));
@@ -83,4 +83,16 @@ test('a PowerPoint the converter refuses is a keyed ArchiveError, nothing is upl
   assert.equal(uploaded, 0);
   const off = createArchiveHelper({} as never, { capabilities: undefined });
   await assert.rejects(off.importFile(new File([], 'x.zip')), (e: Error & { key?: string }) => e.key === 'unavailable');
+});
+
+test('a Claude Design package needs the server to say it takes one; saved files are named by title', async () => {
+  const gates = (caps: object | undefined) => createArchiveHelper({} as never, { capabilities: caps }).can;
+  assert.equal(gates(undefined).importClaudeDesign, false);
+  assert.equal(gates({ importArchive: true, write: true, createProject: true }).importClaudeDesign, false);
+  assert.equal(gates({ importArchive: true, write: true, createProject: true, importClaudeDesign: true }).importClaudeDesign, true);
+  const helper = createArchiveHelper({ archive: async () => new Blob(['x']) } as never, { capabilities: { archive: true, archiveFull: true } });
+  assert.equal((await helper.exportZip('3f2a', { title: 'Q3: plan/2026' })).filename, 'Q3- plan-2026-files.zip');
+  assert.equal((await helper.exportZip('3f2a', { title: 'Q3', full: true })).filename, 'Q3.zip');
+  assert.equal((await helper.exportZip('3f2a', { filename: 'mine.ZIP' })).filename, 'mine.ZIP');
+  assert.equal((await helper.exportZip('3f2a')).filename, '3f2a-files.zip');
 });
