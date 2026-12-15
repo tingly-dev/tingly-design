@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { shadowIn, styleDeclarations, type DsColor, type DsTokens, type DsTypeGroup, type DsTypeStyle } from '@dc/core';
 import { canCallApi } from '../../api';
-import { addFonts, editTokens, familyList, typeOf } from './ds';
+import { addFonts, editTokens, familyList, typeOf, useDsLock } from './ds';
 import { contrastRatio, toHex } from '../panel/fields';
 import { useTranslation } from 'react-i18next';
 
@@ -44,6 +44,8 @@ function contrasts(t: DsTokens, c: DsColor, theme: string): { on: string; ratio:
 
 function TextInput({ value, onCommit, label, mono, area, placeholder }: { value: string; onCommit: (v: string) => void; label: string; mono?: boolean; area?: boolean; placeholder?: string }) {
   const [text, setText] = useState(value);
+  // a locked system is read here, not edited (its banner says why)
+  const locked = !!useDsLock();
   const last = useRef(value);
   if (last.current !== value) {
     last.current = value;
@@ -53,6 +55,7 @@ function TextInput({ value, onCommit, label, mono, area, placeholder }: { value:
     value: text,
     'aria-label': label,
     placeholder,
+    readOnly: locked,
     className: `dsin ${mono ? 'mono' : ''}`,
     onChange: (e: { target: { value: string } }) => setText(e.target.value),
     onBlur: () => text !== value && onCommit(text),
@@ -124,6 +127,7 @@ function ColorRow({ t, c, theme, open, onToggle }: { t: DsTokens; c: DsColor; th
               {th.name}
               <span className="cv">
                 <input
+                  className="ds-edit"
                   type="color"
                   aria-label={tr('ds.color.pick', { theme: th.name })}
                   value={isHex(c.values[th.id]) ? toHex(c.values[th.id]) : '#000000'}
@@ -138,7 +142,7 @@ function ColorRow({ t, c, theme, open, onToggle }: { t: DsTokens; c: DsColor; th
             <TextInput value={c.usage ?? ''} label={tr('ds.color.usageLabel')} area onCommit={(x) => editTokens((json) => void (at(json) && (at(json)!.usage = x.trim() || undefined)), `color ${c.name} usage`)} placeholder={tr('ds.color.usagePlaceholder')} />
           </label>
           <div className="acts">
-            <button className="btn outline danger" onClick={() => editTokens((json) => {
+            <button className="btn outline danger ds-edit" onClick={() => editTokens((json) => {
               const l = familyList(json, 'color');
               l.splice(l.findIndex((x) => x.name === c.name), 1);
             }, `color ${c.name} removed`)}>
@@ -174,7 +178,7 @@ export function ColorsView({ t, theme }: { t: DsTokens; theme: string }) {
       <header>
         <h2>{tr('ds.color.title')}</h2>
         <span className="hint">{tr('ds.color.summary', { count: t.colors.length, themes: t.themes.map((x) => x.name).join(' / ') })}</span>
-        <button className="btn outline" onClick={add}>
+        <button className="btn outline ds-edit" onClick={add}>
           {tr('ds.color.add')}
         </button>
       </header>
@@ -252,7 +256,7 @@ function StyleRow({ t, g, gi, s, open, onToggle }: { t: DsTokens; g: DsTypeGroup
             <TextInput value={s.usage ?? ''} label={tr('ds.type.usage')} area onCommit={(x) => set('usage', x.trim() || undefined)} />
           </label>
           <div className="acts">
-            <button className="btn outline danger" onClick={() => editTokens((json) => {
+            <button className="btn outline danger ds-edit" onClick={() => editTokens((json) => {
               const st = (json.type as { groups?: { styles?: Record<string, unknown>[] }[] })?.groups?.[gi]?.styles;
               if (st) st.splice(st.findIndex((x) => x.name === s.name), 1);
             }, `type style ${s.name} removed`)}>
@@ -296,13 +300,13 @@ export function TypeView({ t }: { t: DsTokens }) {
           {g.styles.map((s) => (
             <StyleRow key={s.name} t={t} g={g} gi={gi} s={s} open={open === s.name} onToggle={() => setOpen(open === s.name ? null : s.name)} />
           ))}
-          <button className="btn ghost" onClick={() => addStyle(gi)}>
+          <button className="btn ghost ds-edit" onClick={() => addStyle(gi)}>
             {tr('ds.type.addStyle')}
           </button>
         </div>
       ))}
       {!t.groups.length && (
-        <button className="btn outline" onClick={() => addStyle(0)}>
+        <button className="btn outline ds-edit" onClick={() => addStyle(0)}>
           {tr('ds.type.addFirst')}
         </button>
       )}
@@ -315,7 +319,7 @@ export function TypeView({ t }: { t: DsTokens }) {
           </div>
         ))}
         <button
-          className="btn ghost"
+          className="btn ghost ds-edit"
           onClick={() => {
             const k = prompt(tr('ds.type.familyPrompt'))?.trim().toLowerCase();
             if (k && /^[a-z0-9][a-z0-9_.-]{0,63}$/.test(k)) editTokens((json) => void (typeOf(json).families![k] = 'system-ui, sans-serif'), `family ${k} added`);
@@ -331,6 +335,9 @@ export function TypeView({ t }: { t: DsTokens }) {
             <span style={{ fontFamily: `"${f.family}"`, fontSize: 20 }}>{f.family}</span>
             <code className="hint">
               {f.file} · {f.weight ?? '400'}
+              {f.style && f.style !== 'normal' ? ` · ${f.style}` : ''}
+              {f.features ? ` · ${f.features}` : ''}
+              {f.unicodeRange ? ` · ${f.unicodeRange}` : ''}
             </code>
           </div>
         ))}
@@ -343,7 +350,7 @@ export function TypeView({ t }: { t: DsTokens }) {
         {!t.fonts.length && !t.hosted.length && <p className="hint">{tr('ds.type.noFonts')}</p>}
         {canCallApi('upload') && (
           <>
-            <button className="btn ghost" onClick={() => fontInput.current?.click()}>
+            <button className="btn ghost ds-edit" onClick={() => fontInput.current?.click()}>
               {tr('ds.type.uploadFonts')}
             </button>
             <input
@@ -370,13 +377,20 @@ export function TypeView({ t }: { t: DsTokens }) {
 const KNOWN = ['spacing', 'radius', 'shadow'] as const;
 const isKnown = (k: string): k is (typeof KNOWN)[number] => (KNOWN as readonly string[]).includes(k);
 
-export function FamiliesView({ t, theme }: { t: DsTokens; theme: string }) {
+/**
+ * One token family as a page of its own, as the original type shows them: Spacing, Corner radius
+ * and Shadows always (each with its empty state and Add), then a page per further `{tokens:[…]}`
+ * family of tokens.json, titled from its key.
+ */
+export function FamiliesView({ t, theme, family }: { t: DsTokens; theme: string; family: string }) {
   const { t: tr } = useTranslation();
-  const keys = ['spacing', 'radius', 'shadow', ...t.others.map((f) => f.key).filter((k) => !['spacing', 'radius', 'shadow'].includes(k))];
+  const keys = [family];
+  const known = isKnown(family);
+  const title = known ? tr(`ds.families.${family}`) : (t.others.find((f) => f.key === family)?.title ?? family);
   return (
-    <section className="dsview" aria-label={tr('ds.families.title')}>
+    <section className="dsview" aria-label={title} data-view-family={family}>
       <header>
-        <h2>{tr('ds.families.title')}</h2>
+        <h2>{title}</h2>
       </header>
       {keys.map((key) => {
         const fam = t.others.find((f) => f.key === key);
@@ -390,8 +404,8 @@ export function FamiliesView({ t, theme }: { t: DsTokens; theme: string }) {
           }, `${key} ${name} ${field}`);
         return (
           <div key={key} className="dsgroup" data-family={key}>
-            <h3>{isKnown(key) ? tr(`ds.families.${key}`) : (fam?.title ?? key)}</h3>
             {fam?.note && <p className="hint">{fam.note}</p>}
+            {!tokens.length && <p className="hint">{isKnown(key) ? tr(`ds.families.empty.${key}`) : tr('ds.families.empty.other', { name: title })}</p>}
             {tokens.map((x) => {
               const v = x.values?.[theme] ?? x.value;
               return (
@@ -408,7 +422,7 @@ export function FamiliesView({ t, theme }: { t: DsTokens; theme: string }) {
                   <code className="nm">{x.name}</code>
                   <TextInput value={v} label={tr('ds.families.value', { name: x.name })} mono onCommit={(nv) => set(x.name, 'value', nv.trim())} />
                   <TextInput value={x.usage ?? ''} label={tr('ds.families.usageLabel', { name: x.name })} placeholder={tr('ds.families.usagePlaceholder')} onCommit={(nv) => set(x.name, 'usage', nv.trim())} />
-                  <button className="ib" aria-label={tr('ds.families.deleteName', { name: x.name })} title={tr('common.delete')} onClick={() => editTokens((json) => {
+                  <button className="ib ds-edit" aria-label={tr('ds.families.deleteName', { name: x.name })} title={tr('common.delete')} onClick={() => editTokens((json) => {
                     const l = familyList(json, key);
                     l.splice(l.findIndex((y) => y.name === x.name), 1);
                   }, `${key} ${x.name} removed`)}>
@@ -418,7 +432,7 @@ export function FamiliesView({ t, theme }: { t: DsTokens; theme: string }) {
               );
             })}
             <button
-              className="btn ghost"
+              className="btn ghost ds-edit"
               onClick={() => {
                 const name = unique(t, key === 'spacing' ? 'space' : key);
                 editTokens((json) => void familyList(json, key).push({ name, value: key === 'shadow' ? '0 2px 8px rgba(0,0,0,0.12)' : key === 'spacing' || key === 'radius' ? '8px' : '1', usage: '' }), `${key} ${name} added`);

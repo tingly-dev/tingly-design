@@ -8,9 +8,9 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { serve } from '@hono/node-server';
 import chokidar from 'chokidar';
-import { DS_TOKENS, type Actor } from '@dc/core';
+import { type Actor } from '@dc/core';
 import { app } from './app';
-import { afterTokens } from './routes/shared';
+import { afterDsChange } from './routes/shared';
 import { CONFIG, CONFIG_WARNINGS, ensureConfigFile } from './config';
 import { activeDelegates, stopDelegates } from './delegate';
 import { lineDiffSummary, publish, record } from './hub';
@@ -205,6 +205,7 @@ function watchProjects() {
       if (!initial && (event === 'add' || event === 'change' || event === 'unlink')) {
         publish(at.project, { type: 'assets', path: at.rel });
         noteProjectWrite(at.project);
+        await afterDsChange(at.project, activeDelegates.has(at.project) ? 'claude' : 'external', at.rel);
       }
       return;
     }
@@ -213,6 +214,7 @@ function watchProjects() {
       seen.delete(key);
       publish(at.project, { type: 'delete', path: at.rel, actor: 'external' });
       noteProjectWrite(at.project);
+      await afterDsChange(at.project, 'external', at.rel);
       return;
     }
     if (event !== 'add' && event !== 'change') return;
@@ -232,7 +234,7 @@ function watchProjects() {
     publish(at.project, { type: 'file', path: at.rel, content, version, actor });
     await record(at.project, { actor, file: at.rel, summary: lineDiffSummary(before, content), version });
     noteProjectWrite(at.project);
-    if (at.rel === DS_TOKENS) await afterTokens(at.project, actor);
+    await afterDsChange(at.project, actor, at.rel);
   }
   // one failed event (a file gone mid-read, a race on tokens.css) must not take the server down
   watcher.on('all', (event, abs) => void onChange(event, abs).catch((e) => logError('watcher.failed', { file: abs, error: (e as Error).message })));

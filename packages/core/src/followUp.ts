@@ -73,7 +73,7 @@ const FOLLOW_UP: { [T in ConfigChange['type']]: (c: Extract<ConfigChange, { type
   tokens() {
     return {
       reason: { id: 'tokens' },
-      prompt: "The design tokens were edited by hand (see the changes listed above). Check this design system's components and make them follow the tokens: replace hard-coded colours, sizes and fonts that should use a variable, and fix what the new values break. Keep the components' structure and names.",
+      prompt: "The design tokens were edited by hand (see the changes listed above). Check this design system's components and make them follow the tokens: replace hard-coded colours, sizes and fonts that should use a variable, and fix what the new values break. Where README.md or another section gives or describes a changed token's old value, correct those words; keep the rest of the text as it is. Keep the components' structure and names.",
     };
   },
 };

@@ -31,7 +31,7 @@ export * from './docDecor';
 export * from './wechatHtml';
 export * from './slideArt';
 export * from './designSystem';
-export * from './dsGuide';
+export * from './dsGenerated';
 export * from './dash';
 export * from './drawnCheck';
 export * from './docs';

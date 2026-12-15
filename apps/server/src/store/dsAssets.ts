@@ -1,7 +1,8 @@
 import { rm, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { hasLookDescription, type TFunction } from '@dc/i18n';
-import { DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss, consumingGuide, lookOf, parseDsIndex, resolveTokens, withConsumingGuide } from '@dc/core';
+import { DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss, dsGenerated, dsGeneratedReads, lookOf, parseDsIndex, resolveTokens, withConsumingGuide } from '@dc/core';
+import { listProjectEntries, removeFile } from './files';
 import { assetRel } from './paths';
 import { projectDir } from './state';
 import { readOne, writeAtomic } from './write';
@@ -23,28 +24,61 @@ export function lookReadme(look: NonNullable<ReturnType<typeof lookOf>>, title: 
 }
 
 type Written = { content: string; version: string };
+/** A file the page wrote (`content`) or took away (`null`) while regenerating. */
+export type Generated = { path: string; content: string | null; version?: string };
 
 /**
- * tokens.css is generated from tokens.json (never written by hand): rebuilt
- * whenever tokens.json changes, from the editor, Claude Code or a terminal.
- * Returns each generated file's new content when it changed.
+ * Everything a design system's page writes from its sources (`.design/design-system-generated.md`):
+ * tokens.css from tokens.json, `manifest.json` and the `api/` cards from the index, tokens,
+ * components and assets, and the README's generated appendix (Consuming this system, Index).
+ * Rebuilt whenever a source changes, from the editor, Claude Code or a terminal; a card whose
+ * thing is gone is removed. Returns what changed. One run per project at a time; a change during
+ * a run asks for one more.
  */
-export async function regenTokensCss(name: string): Promise<{ css: Written | null; readme: Written | null } | null> {
-  const tokens = await readOne(name, DS_TOKENS);
-  if (!tokens) return null;
-  const index = await readOne(name, DS_INDEX);
-  const t = resolveTokens(tokens.content);
-  const css = compileTokensCss(t, { title: index ? parseDsIndex(index.content).title : t.name });
-  const cur = await readOne(name, DS_TOKENS_CSS);
-  const wroteCss = cur?.content === css ? null : { content: css, version: await writeAtomic(name, DS_TOKENS_CSS, css) };
-  // the README's "Consuming this system" appendix follows the tokens the same way (a system without a README gets none)
-  const wroteReadme = await regenGuide(name, t);
-  return { css: wroteCss, readme: wroteReadme };
+export async function regenDs(name: string): Promise<Generated[]> {
+  const cur = running.get(name);
+  if (cur) {
+    again.add(name);
+    return cur.then(() => (again.delete(name) ? regenDs(name) : []));
+  }
+  const run = regenOnce(name).finally(() => running.delete(name));
+  running.set(name, run);
+  return run;
+}
+const running = new Map<string, Promise<Generated[]>>();
+const again = new Set<string>();
+
+async function regenOnce(name: string): Promise<Generated[]> {
+  const indexFile = await readOne(name, DS_INDEX);
+  if (!indexFile) return [];
+  const index = parseDsIndex(indexFile.content);
+  const tokensFile = await readOne(name, DS_TOKENS);
+  const t = tokensFile ? resolveTokens(tokensFile.content) : undefined;
+  const out: Generated[] = [];
+  const put = async (path: string, content: string) => {
+    const was = await readOne(name, path);
+    if (was?.content === content) return;
+    out.push({ path, content, version: await writeAtomic(name, path, content) });
+  };
+  if (t) await put(DS_TOKENS_CSS, compileTokensCss(t, { title: index.title || t.name }));
+  const files = (await listProjectEntries(name)).map((e) => e.path);
+  const text: Record<string, string | undefined> = {};
+  for (const f of dsGeneratedReads(files)) text[f] = (await readOne(name, f))?.content;
+  const gen = dsGenerated({ index, tokens: t, text, files });
+  for (const [path, content] of Object.entries(gen.files)) await put(path, content);
+  for (const f of files) {
+    if (/^api\/.*\.md$/.test(f) && !(f in gen.files)) {
+      await removeFile(name, f);
+      out.push({ path: f, content: null });
+    }
+  }
+  const readme = await regenGuide(name, gen.guide);
+  if (readme) out.push({ path: DS_README, ...readme });
+  return out;
 }
 
-/** The README's appendix for `t`; the file is read again just before it is written so a brand-book edit made meanwhile is kept. */
-async function regenGuide(name: string, t: ReturnType<typeof resolveTokens>): Promise<Written | null> {
-  const guide = consumingGuide(t);
+/** The README's appendix; the file is read again just before it is written so a brand-book edit made meanwhile is kept (a system without a README gets none). */
+async function regenGuide(name: string, guide: string): Promise<Written | null> {
   for (let tries = 0; tries < 3; tries++) {
     const cur = await readOne(name, DS_README);
     if (!cur) return null;

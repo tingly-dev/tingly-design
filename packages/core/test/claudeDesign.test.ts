@@ -63,6 +63,73 @@ describe('fromClaudeDesign', () => {
     expect(r.files[`uploads/${id}.png`]).toBeDefined();
   });
 
+  it("drops the original page's generated README sections so ours is the only appendix", () => {
+    const readme = [
+      '# Acme',
+      '',
+      'The brand book.',
+      '',
+      '```md',
+      '## Consuming this system (generated — do not edit)',
+      '```',
+      '',
+      '## Moved to Claude',
+      '',
+      'Notes from the move.',
+      '',
+      '---',
+      '',
+      '## Consuming this system (generated — do not edit)',
+      '',
+      'Load project/tokens.css.',
+      '',
+      '## Index',
+      '',
+      '- api/tokens.md',
+      '',
+    ].join('\n');
+    const all: Files = { 'project/design-system.json': b('{}'), 'project/README.md': b(readme) };
+    const r = fromClaudeDesign(all, detectClaudeDesign(Object.keys(all))!);
+    const kept = t(r.files['README.md']);
+    expect(kept).toContain('## Moved to Claude\n\nNotes from the move.\n');
+    expect(kept).toContain('```md\n## Consuming this system (generated — do not edit)\n```');
+    expect(kept).not.toContain('## Index');
+    expect(kept).not.toContain('Load project/tokens.css');
+    expect(kept.endsWith('Notes from the move.\n')).toBe(true);
+  });
+
+  it('moves a design system\'s files from the original type\'s other names to its own paths', () => {
+    const all: Files = {
+      'project/design-system.json': b('{}'),
+      'project/readme.md': b('# Sys\n'),
+      'project/_ds_bundle.js': b('window.S={};'),
+      'project/styles.css': b('.a{}'),
+      'project/components.d.ts': b('export interface AProps {}'),
+      'project/components/Tag.html': b('<div></div>'),
+      'project/components/Tag.prompt.md': b('# Tag\n'),
+      'project/components/Forms/Field/Field.html': b('<!-- @dsCard height=80 -->\n<div></div>'),
+      'project/components/Forms/Field/Field.d.ts': b('export interface FieldProps {}'),
+      'project/components/Forms/Field/Field.prompt.md': b('# Field\n'),
+      'project/_ds_manifest.json': b('{}'),
+      'project/components/_preview/Field.js': b(''),
+    };
+    const r = fromClaudeDesign(all, detectClaudeDesign(Object.keys(all))!);
+    expect(Object.keys(r.files).sort()).toEqual([
+      'README.md',
+      'components/Field/Field.d.ts',
+      'components/Field/README.md',
+      'components/Field/preview.html',
+      'components/Tag/README.md',
+      'components/Tag/preview.html',
+      'components/bundle.css',
+      'components/bundle.js',
+      'components/index.d.ts',
+      'design-system.json',
+    ]);
+    expect(t(r.files['components/Field/preview.html'])).toMatch(/^<!-- @dsCard group="Forms" height=80 -->/);
+    expect(r.notes).toEqual([{ key: 'dsAliases', params: { count: 9 } }]);
+  });
+
   it('says how many pictures the package did not carry', () => {
     const all: Files = { 'project/canvas.json': b('{}'), 'project/Main.dc.html': b(`<img src="/_blob/${'b'.repeat(32)}">`) };
     const r = fromClaudeDesign(all, detectClaudeDesign(Object.keys(all))!);

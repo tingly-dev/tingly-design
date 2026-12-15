@@ -7,6 +7,7 @@ import {
   DS_INDEX,
   DS_TOKENS,
   compileTokensCss,
+  dsEditing,
   editTokensJson,
   faceMarkup,
   parseDsIndex,
@@ -14,6 +15,7 @@ import {
   stringifyDsIndex,
   type DeckFace,
   type DeckJson,
+  type DsEditing,
   type DsIndex,
   type DsTokens,
 } from '@dc/core';
@@ -56,15 +58,42 @@ export function useDsIndex(): DsIndex {
   });
 }
 
+/**
+ * Why the open system is not edited here (its index's `editing`, `.design/design-system-editing.md`), or
+ * undefined. A locked system is read like any other; every edit below refuses it with a toast, and the
+ * page shows the banner that says why and how to edit it after all (`unlockDs`).
+ */
+export function dsLock(s: ReturnType<typeof get> = get()): DsEditing | undefined {
+  return dsEditing(parseDsIndex(display(s, DS_INDEX)));
+}
+
+export function useDsLock(): DsEditing | undefined {
+  return useStore((s) => dsLock(s));
+}
+
+/** False, with a toast that says why, when the open system is locked. */
+export function canEditDs(): boolean {
+  const lock = dsLock();
+  if (lock) toast(t(`ds.locked.refused.${lock}`), 'info');
+  return !lock;
+}
+
+/** Take the lock off: the index loses `editing`, every other key kept; one ordinary edit, so ⌘Z puts it back. */
+export function unlockDs(): boolean {
+  return editDsIndex((d) => void delete d.editing, 'editing allowed', { unlock: true });
+}
+
 /** Change tokens.json as data; the server rebuilds tokens.css from it. */
 export function editTokens(fn: (json: Record<string, unknown>) => void, summary: string): boolean {
+  if (!canEditDs()) return false;
   const done = edit(DS_TOKENS, (src) => editTokensJson(src, fn), { actor: 'human', summary });
   // nothing to follow the tokens yet in a system without components: Claude is told, but nothing is offered
   if (done) recordChange({ type: 'tokens', edits: [summary] }, Object.keys(useStore.getState().files).some((f) => /^components\/[^/]+\.html$/.test(f)));
   return done;
 }
 
-export function editDsIndex(fn: (d: DsIndex) => void, summary: string): boolean {
+export function editDsIndex(fn: (d: DsIndex) => void, summary: string, opts: { unlock?: boolean } = {}): boolean {
+  if (!opts.unlock && !canEditDs()) return false;
   return editParsed(
     DS_INDEX,
     (src) => structuredClone(parseDsIndex(src)),
@@ -122,7 +151,7 @@ export function useAssets(): AssetFile[] {
 
 export async function uploadTo(dir: string, files: FileList | File[]): Promise<string[]> {
   const project = get().project;
-  if (!project) return [];
+  if (!project || !canEditDs()) return [];
   if (!canCallApi('upload')) throw new Error(t('ds.assets.unavailable'));
   const out: string[] = [];
   for (const f of Array.from(files)) {
@@ -258,8 +287,20 @@ export const dsImport: ImportTarget = {
   },
 };
 
-export const DS_VIEW_IDS = ['overview', 'colors', 'type', 'space', 'doc', 'components', 'assets', 'issues'] as const;
-export type DsViewId = (typeof DS_VIEW_IDS)[number];
+/**
+ * The pages of a design system, in the original type's order (Overview, Colors, Typography,
+ * Spacing, Corner radius, Shadows, a page per further token family, Components, Assets, Files)
+ * plus our Doc and Issues. A further family is `f:<key>` (`f:opacity`).
+ */
+export const DS_VIEW_IDS = ['overview', 'colors', 'type', 'spacing', 'radius', 'shadow', 'doc', 'components', 'assets', 'files', 'issues'] as const;
+export type DsViewId = (typeof DS_VIEW_IDS)[number] | `f:${string}`;
+
+/** A page id from an address, the command line or search: the old `space` (spacing, radius and shadows on one page) is `spacing`. */
+export function dsViewId(v: string | null | undefined): DsViewId | undefined {
+  if (v === 'space') return 'spacing';
+  if (v && /^f:[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v)) return v as DsViewId;
+  return (DS_VIEW_IDS as readonly string[]).includes(v ?? '') ? (v as DsViewId) : undefined;
+}
 
 /** Which page of the design system is showing (`?v=` in the address); the nav and `showView` both set it. */
 export const useDsView = create<{ view: DsViewId }>(() => ({ view: dsViewFromUrl() }));
@@ -267,5 +308,5 @@ export const useDsView = create<{ view: DsViewId }>(() => ({ view: dsViewFromUrl
 /** The page the address names, or the overview; read again each time a design system opens. */
 export function dsViewFromUrl(): DsViewId {
   const v = editorQuery().get('v');
-  return (DS_VIEW_IDS as readonly string[]).includes(v ?? '') ? (v as DsViewId) : 'overview';
+  return dsViewId(v) ?? 'overview';
 }

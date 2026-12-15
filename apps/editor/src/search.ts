@@ -17,7 +17,7 @@ import { fitTo, focusBoard } from './components/canvas/view';
 import { openTab, requestDocReveal, docFocus } from './components/docs/docs';
 import { motionLocator } from './components/motion/motion';
 import { useDash } from './components/dash/dash';
-import { useDsView, type DsViewId } from './components/ds/ds';
+import { dsViewId, useDsView } from './components/ds/ds';
 
 /**
  * The editor's half of project-wide search (.design/search.md): the index built
@@ -228,7 +228,7 @@ export function jumpTo(hit: SearchHit, query = ''): void {
       return;
     }
     case 'design-system': {
-      useDsView.setState({ view: (e.page || 'overview') as DsViewId });
+      useDsView.setState({ view: dsViewId(e.page) ?? 'overview' });
       return;
     }
     case 'dashboard': {

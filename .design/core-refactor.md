@@ -61,7 +61,7 @@
 | `localRef` | `crossKind.ts` vs `deckToMotion.ts` | 前者拒绝含 `..` 的路径，后者保留 |
 | `sceneIdFor` | `crossKind.ts` vs `deckToMotion.ts` | 参数与截断长度不同（60 vs 56），生成规则不同 |
 | `clamp` / `num` | `pptx.ts` vs `pptxChart.ts` | `clamp` 默认参数不同；`num` 舍入位数不同（1000 vs 100） |
-| `cell` / `table` | `dsGuide.ts` vs `slidesMarkdown.ts` | 一个生成 Markdown 表，一个把 `<table>` 读成 Markdown；`cell` 一个处理换行 |
+| `cell` / `table` | `dsGenerated.ts` vs `slidesMarkdown.ts` | 一个生成 Markdown 表，一个把 `<table>` 读成 Markdown；`cell` 一个处理换行 |
 | `tidy` | `docMarkdown.ts` vs `search.ts` | 一个是图片路径整理，一个是空白折叠 |
 
   唯一逐字相同的是 `contentScale.ts` 与 `sizeAdapt.ts` 的 `fmt`（3 行四舍五入）。为 3 行增加一个共享模块是负收益，**不做**。

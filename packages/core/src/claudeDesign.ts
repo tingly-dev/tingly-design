@@ -2,7 +2,8 @@ import { CANVAS_FILE } from './canvas';
 import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, dashLang, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
 import { DECK_FILE } from './deck';
 import { DECK_CSS } from './slideFormat';
-import { DS_INDEX } from './designSystem';
+import { DS_INDEX, DS_README } from './designSystem';
+import { withoutOriginalAppendix } from './dsGenerated';
 import { DEFAULT_SETTINGS, DOC_INDEX, stringifyDoc, tabFile, type DocJson } from './docs';
 import type { ProjectKind } from './kinds';
 import { archiveKeeps } from './projectArchive';
@@ -28,7 +29,7 @@ export function hasClaudeDesign(kind: ProjectKind): kind is ClaudeDesignKind {
 
 /** Something the person should know after an exchange; the editor and command line say it in words (`claudeDesign.note.<key>`). */
 export interface ClaudeDesignNote {
-  key: 'missingPictures' | 'missingData' | 'connector' | 'localSystem' | 'slidePictures' | 'sqlite' | 'queryData' | 'localLinks';
+  key: 'missingPictures' | 'missingData' | 'connector' | 'localSystem' | 'slidePictures' | 'sqlite' | 'queryData' | 'localLinks' | 'dsAliases';
   params?: Record<string, string | number>;
 }
 
@@ -150,12 +151,74 @@ export function fromClaudeDesign(all: Files, match: PackageMatch): ClaudeDesignI
     const r = rel.slice(PROJECT_DIR.length);
     if (r && archiveKeeps(r, { journal: false })) project[r] = d;
   }
+  if (match.kind === 'design-system') dsAliases(project, notes);
   const assets = assetsIn(here, (p) => p.startsWith(PROJECT_DIR) || OUTSIDE.test(p));
   bringPictures(project, assets, here, notes, match.kind === 'design-system');
+  // the original page's generated README sections give way to ours, rebuilt from tokens.json when the project is made
+  if (match.kind === 'design-system' && project[DS_README]) {
+    const readme = text(project[DS_README]);
+    const kept = withoutOriginalAppendix(readme);
+    if (kept !== readme) project[DS_README] = bytes(kept);
+  }
   if (match.kind === 'slides' && project[DECK_FILE]) project[DECK_FILE] = deckIndexIn(project[DECK_FILE]);
   if (match.kind === 'design') renameLock(project, 'data-locked', 'data-lock');
   const index = project[match.kind === 'design' ? CANVAS_FILE : match.kind === 'slides' ? DECK_FILE : DS_INDEX];
   return { kind: match.kind, files: project, title: titleOf(index), notes };
+}
+
+const COMP = '[A-Za-z_$][A-Za-z0-9_$]*';
+/** The original type's other names for a design system's files, and design-sync's two-level layout (`format.md`, Aliases). */
+const DS_ALIASES: [RegExp, (m: RegExpExecArray) => string][] = [
+  [/^readme\.md$/i, () => DS_README],
+  [/^(components\/)?(_ds_bundle|bundle)\.js$/, () => 'components/bundle.js'],
+  [/^(components\/)?(_ds_bundle\.css|styles\.css)$/, () => 'components/bundle.css'],
+  [/^(components\/)?(components|index)\.d\.ts$/, () => 'components/index.d.ts'],
+  [new RegExp(`^components\\/(${COMP})\\.html$`), (m) => `components/${m[1]}/preview.html`],
+  [new RegExp(`^components\\/(${COMP})\\/index\\.html$`), (m) => `components/${m[1]}/preview.html`],
+  [new RegExp(`^components\\/(${COMP})\\.prompt\\.md$`), (m) => `components/${m[1]}/README.md`],
+  [new RegExp(`^components\\/(${COMP})\\/usage\\.md$`), (m) => `components/${m[1]}/README.md`],
+];
+const TWO_LEVEL = new RegExp(`^components\\/([^/]+)\\/(${COMP})\\/\\2\\.(html|prompt\\.md|d\\.ts)$`);
+
+/**
+ * A design system's files under the paths the original type also reads them from, moved to the one
+ * path this kind keeps (a file already at its own path wins); design-sync's
+ * `components/<group>/<Comp>/<Comp>.html` keeps its group in the card marker. `_ds_manifest.json`
+ * and the runtime residue (`_vendor/`, `_preview/`) go; `manifest.json` and `api/` are rebuilt.
+ */
+function dsAliases(project: Files, notes: ClaudeDesignNote[]): void {
+  let moved = 0;
+  const move = (from: string, to: string, data: Uint8Array) => {
+    delete project[from];
+    if (project[to]) return;
+    project[to] = data;
+    moved++;
+  };
+  for (const [rel, data] of Object.entries(project)) {
+    if (rel === '_ds_manifest.json' || /(^|\/)_(vendor|preview)\//.test(rel)) {
+      delete project[rel];
+      continue;
+    }
+    const two = TWO_LEVEL.exec(rel);
+    if (two && two[1] !== two[2]) {
+      const [, group, comp, ext] = two;
+      if (ext === 'html') {
+        const html = text(data);
+        const m = /^\s*<!--\s*@dsCard\b([^]*?)-->/.exec(html);
+        const marked = m ? (/\bgroup\s*=/.test(m[1]) ? html : html.replace(/@dsCard\b/, `@dsCard group="${group.replace(/"/g, '')}"`)) : `<!-- @dsCard group="${group.replace(/"/g, '')}" -->\n${html}`;
+        move(rel, `components/${comp}/preview.html`, bytes(marked));
+      } else move(rel, `components/${comp}/${ext === 'd.ts' ? `${comp}.d.ts` : 'README.md'}`, data);
+      continue;
+    }
+    for (const [re, to] of DS_ALIASES) {
+      const m = re.exec(rel);
+      if (!m) continue;
+      const dest = to(m);
+      if (dest !== rel) move(rel, dest, data);
+      break;
+    }
+  }
+  if (moved) notes.push({ key: 'dsAliases', params: { count: moved } });
 }
 
 function titleOf(index: Uint8Array | undefined): string | undefined {
