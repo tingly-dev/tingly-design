@@ -1,6 +1,6 @@
 # Slides 的 HTML deck：普通 HTML/CSS、共用 deck.css、CSS 动画与 fragment
 
-状态：**已实施**（格式判定、`deck.css`、两种基础样式、检查、fragment 与 CSS 动画的放映、静态输出、HTML 播放器、新建默认、Claude Design 包互转、Go 后端、技能与提示词）；主题切换改写 `deck.css`、示例 deck 改写、实时 artifact 嵌入、`@media` 按尺寸读取是**未做**（§6）。
+状态：**已实施**（格式判定、`deck.css`、两种基础样式、检查、fragment 与 CSS 动画的放映、静态输出、HTML 播放器、新建默认、Claude Design 包互转、Go 后端、技能与提示词）、主题切换与设计系统同步改写 `deck.css`（§3.6）；示例 deck 改写、实时 artifact 嵌入、`@media` 按尺寸读取是**未做**（§6）。
 
 来源：原版 Slides type 2026-12-15 的刷新（`tingly-dev/claude-design-artifact` 的 `artifact/claude-slides/CHANGES-2026-12-15.md`、`type/SKILL.md`、`type/reference/format.md`）。
 
@@ -58,6 +58,7 @@ TD 原来只有内联子集：模型写的每页都是一长串重复的内联�
 - 编辑器里的改动仍写在那一个标签的 `style` 上（原版同样如此）；新加的页复制邻页 `<section>` 的 class（`newSlideSource` 的 `cls`），不带内联外观。
 - Claude Design 包：导出时 `format.shared` 写回 `project/deck.css`、`[1440,1080]` 写成 `"4:3"`；导入时反过来（`claudeDesign.ts` 的 `deckIndexIn` / `deckIndexOut`）。
 - 技能 `.claude/skills/slides/SKILL.md` 先看 `format` 再动笔，HTML deck 一节加上动效与 fragment 的写法，`reference/html.md` 是原版 `format.md` 的改写（丢什么、写什么、上限、动效细则、TD 多了什么）；`SLIDES_SYSTEM` 同样先分两种格式。
+- 主题切换和设计系统同步把 `deck.css` 当作计划里的又一个文件：core 的 `themeSourceOf` 把样式表读成一个 `<style>` 块（规划器本来就读 `<style>` 里的声明），`applyThemePlanTo` 改完再剥掉外壳写回纯 CSS；`:root` 里 `--变量` 的颜色值和普通声明一样按角色换。它和各页在同一个 undo 组里。只有“所有幻灯片”会改 `deck.css`；“这一页”不碰它，因为共用规则一改，别的页也跟着变。内联 deck 没有 `deck.css`，照旧。
 
 ## 4. 只适用于原版、这里没照搬的
 
@@ -73,7 +74,6 @@ TD 原来只有内联子集：模型写的每页都是一长串重复的内联�
 
 ## 6. 未做 / 待定
 
-- **主题切换**（`planTheme`）只改写各页内联样式里的颜色和字体；HTML deck 的颜色多在 `deck.css` 的变量里，切主题改不到。下一步：把 `deck.css` 作为主题计划的一个文件（同一个 undo 组），优先改 `:root` 变量。
 - **示例 deck**（`projects/tingly-design-intro-slides`）还是内联 deck：三十多个 e2e 套件按它的内联样式字符串定位元素和断言写回。改写脚本已验证等价，等相应套件改成按结构定位后再换。
 - **实时 artifact 嵌入**（原版 `<div data-artifact data-live>`）：TD 的对应物是链接页（`cross-kind-embedding.md`），不另加。
 - `@media` 原版按页面尺寸读取，这里按 frame 视口读取（frame 就是页面尺寸，结果一致；缩略图同样是全尺寸 frame 再缩放）。

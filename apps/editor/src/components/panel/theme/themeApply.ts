@@ -3,7 +3,10 @@ import { useShallow } from 'zustand/react/shallow';
 import {
   CANVAS_FILE,
   DECK_FILE,
-  applyThemePlan,
+  applyThemePlanTo,
+  DECK_CSS,
+  isHtmlDeck,
+  themeSourceOf,
   parseCanvas,
   parseDeck,
   stringifyCanvas,
@@ -34,12 +37,33 @@ type S = ReturnType<typeof useStore.getState>;
 
 const indexFile = (s: S) => (s.kind === 'slides' ? DECK_FILE : CANVAS_FILE);
 
-/** The files a switch rewrites: every artboard, every slide, or the open slide. */
+/**
+ * The files a switch rewrites: every artboard, every slide, or the open slide. An HTML deck's shared
+ * `deck.css` holds rules every slide wears, so a switch of the whole deck rewrites it too; a switch of
+ * one slide leaves it alone, since it would change the others (`.design/slides-html-css.md`).
+ */
 export function themeFiles(s: S, scope: ThemeScope): string[] {
-  if (s.kind === 'slides') return scope === 'one' ? (s.slide ? [slideFile(s.slide)] : []) : slideIds(s).map(slideFile);
+  if (s.kind === 'slides') {
+    if (scope === 'one') return s.slide ? [slideFile(s.slide)] : [];
+    const slides = slideIds(s).map(slideFile);
+    return sharedCss(s) ? [...slides, DECK_CSS] : slides;
+  }
   const c = canvasOf(s);
   return c.order.filter((f) => c.boards[f]);
 }
+
+/** Whether the open deck is an HTML deck with a `deck.css` to theme. */
+function sharedCss(s: S): boolean {
+  if (display(s, DECK_CSS) === undefined) return false;
+  try {
+    return isHtmlDeck(parseDeck(display(s, DECK_FILE) ?? '{}'));
+  } catch {
+    return false;
+  }
+}
+
+/** A file's text as the theme planner reads it (a stylesheet as one `<style>` block). */
+export const themeText = (s: S, file: string): string => themeSourceOf(file, display(s, file) ?? '');
 
 export function themeSystems(installed: Installed[]): ThemeSystem[] {
   return installed.map((x) => ({ namespace: x.record.namespace, title: x.record.title, tokens: x.tokens }));
@@ -59,7 +83,7 @@ export function useThemeInputs(scope: ThemeScope) {
   const systems = useMemo(() => themeSystems(installed), [installed]);
   const recordText = useStore((s) => JSON.stringify(themeRecord(s)));
   const record = useMemo(() => (JSON.parse(recordText) as ThemeRecord | null) ?? null, [recordText]);
-  const sources = useStore(useShallow((s) => themeFiles(s, scope).map((f) => display(s, f) ?? '')));
+  const sources = useStore(useShallow((s) => themeFiles(s, scope).map((f) => themeText(s, f))));
   const kind = useStore((s) => s.kind);
   return { kind, systems, record, sources };
 }
@@ -84,7 +108,7 @@ export function applyTheme(to: ThemeTarget | 'original', scope: ThemeScope): voi
   // a single slide reads the project's record (what it came from) but leaves it alone
   const whole = s.kind === 'design' || scope === 'all';
   const record = themeRecord(s);
-  const plan = planFor(s.kind, systems, files.map((f) => display(s, f) ?? ''), record, to);
+  const plan = planFor(s.kind, systems, files.map((f) => themeText(s, f)), record, to);
   const sys = to === 'original' ? undefined : systems.find((x) => x.namespace === to.system);
   const name = sys && to !== 'original' ? themeName(sys, to.theme) : '';
   if (!plan || !plan.changes) {
@@ -100,11 +124,11 @@ export function applyTheme(to: ThemeTarget | 'original', scope: ThemeScope): voi
   const after: Record<string, string> = {};
   files.forEach((f, i) => {
     const src = display(s, f) ?? '';
-    const next = applyThemePlan(src, plan.files[i]);
+    const next = applyThemePlanTo(f, src, plan.files[i]);
     if (next === src) return;
     before[f] = src;
     after[f] = next;
-    edit(f, (cur) => applyThemePlan(cur, plan.files[i]), { actor: 'human', summary, group });
+    edit(f, (cur) => applyThemePlanTo(f, cur, plan.files[i]), { actor: 'human', summary, group });
   });
   const setRecord = (r: ThemeRecord | null, grouped: boolean) => {
     if (!whole) return;

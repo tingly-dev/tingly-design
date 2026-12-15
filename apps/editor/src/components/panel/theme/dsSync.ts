@@ -3,7 +3,8 @@ import {
   CANVAS_FILE,
   DECK_FILE,
   DOC_INDEX,
-  applyThemePlan,
+  applyThemePlanTo,
+  themeSourceOf,
   detectTheme,
   filePlanChanges,
   parseCanvas,
@@ -116,18 +117,20 @@ export async function syncDesignSystem(namespace: string): Promise<void> {
   if (kind !== 'docs') {
     for (const f of themeFiles(s, 'all')) {
       const src = display(s, f) ?? '';
+      // an HTML deck's deck.css is read as one <style> block, like a slide's own
+      const read = themeSourceOf(f, src);
       // a deck can be half light and half dark: each file follows the theme it wears, or the project's
-      const worn = detectTheme(scanSources([src]), [oldSys], record?.system === namespace ? record : null);
+      const worn = detectTheme(scanSources([read]), [oldSys], record?.system === namespace ? record : null);
       const fromTheme = worn?.theme ?? baseTheme ?? inst.tokens.themes[0].id;
       const toTheme = after.themes.some((x) => x.id === fromTheme) ? fromTheme : newTheme;
-      const plan = planDsSync([src], oldSys, newSys, fromTheme, toTheme, { fonts: true })[0];
+      const plan = planDsSync([read], oldSys, newSys, fromTheme, toTheme, { fonts: true })[0];
       const n = filePlanChanges(plan);
-      const next = applyThemePlan(src, plan);
+      const next = applyThemePlanTo(f, src, plan);
       if (!n || next === src) continue;
       changes += n;
       before[f] = src;
       afterText[f] = next;
-      edit(f, (cur) => applyThemePlan(cur, plan), { actor: 'human', summary, group });
+      edit(f, (cur) => applyThemePlanTo(f, cur, plan), { actor: 'human', summary, group });
     }
   }
 
