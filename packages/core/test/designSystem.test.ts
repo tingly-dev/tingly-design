@@ -15,6 +15,8 @@ import {
   starterTokens,
   styleDeclarations,
   editTokensJson,
+  dsEditing,
+  parseDsIndex,
 } from '../src';
 
 const TOKENS = {
@@ -227,5 +229,39 @@ describe('dsViewContext', () => {
     const c = dsViewContext({ view: 'issues', issues: [{ at: 'color.brand', message: 'no value for dark' }] });
     expect(c).toContain('- color.brand: no value for dark');
     expect(dsViewContext({ view: 'colors', issues: [{ at: 'x', message: 'y' }] })).not.toContain('- x: y');
+  });
+});
+
+describe('font face descriptors', () => {
+  it('reads features and unicodeRange into the @font-face, and drops other forms with a reason', () => {
+    const t = resolveTokens({
+      type: {
+        fonts: [
+          { family: 'Acme Sans', file: 'acme.woff2', weight: '300 800', style: 'italic', features: '"dlig" 0, "pnum" 1', unicodeRange: 'U+0-A3, U+E140-10FFFF' },
+          { family: 'Acme Mono', file: 'mono.woff2', weight: 'heavy; color: red', style: 'slanted', features: 'dlig', unicodeRange: '0-FF' },
+        ],
+      },
+    });
+    expect(t.fonts[0]).toEqual({ family: 'Acme Sans', file: 'fonts/acme.woff2', weight: '300 800', style: 'italic', features: '"dlig" 0, "pnum" 1', unicodeRange: 'U+0-A3, U+E140-10FFFF' });
+    // the face stays; only the descriptors that are not in their CSS form go
+    expect(t.fonts[1]).toEqual({ family: 'Acme Mono', file: 'fonts/mono.woff2' });
+    expect(t.issues.map((i) => i.at)).toEqual(['type.fonts[1].weight', 'type.fonts[1].style', 'type.fonts[1].features', 'type.fonts[1].unicodeRange']);
+    const css = compileTokensCss(t);
+    expect(css).toContain('  font-weight: 300 800;\n  font-style: italic;\n  font-feature-settings: "dlig" 0, "pnum" 1;\n  unicode-range: U+0-A3, U+E140-10FFFF;\n  font-display: swap;');
+    expect(css).not.toContain('color: red');
+  });
+
+  it('refuses a feature tag that would leave the descriptor', () => {
+    const t = resolveTokens({ type: { fonts: [{ family: 'A', file: 'a.woff2', features: '"a;}b" 1' }] } });
+    expect(t.fonts[0].features).toBeUndefined();
+  });
+});
+
+describe('dsEditing', () => {
+  it('reads code and off from the index, and nothing else', () => {
+    expect(dsEditing(parseDsIndex('{"editing":"code"}'))).toBe('code');
+    expect(dsEditing(parseDsIndex('{"editing":"off"}'))).toBe('off');
+    expect(dsEditing(parseDsIndex('{"editing":"on"}'))).toBeUndefined();
+    expect(dsEditing(parseDsIndex('{}'))).toBeUndefined();
   });
 });

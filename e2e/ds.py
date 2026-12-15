@@ -226,6 +226,21 @@ async def main():
         await pg.get_by_role('dialog').get_by_role('button', name='删除').click()
         check('confirming it deletes the asset', await wait_for(lambda: not os.path.exists(dot)))
 
+        # --- a system synced from code: read-only with a line that says why, and "Edit here anyway" ----------
+        idx_path = os.path.join(DS, 'design-system.json')
+        idx = json.loads(read(idx_path))
+        idx['editing'] = 'code'
+        open(idx_path, 'w', encoding='utf-8').write(json.dumps(idx, ensure_ascii=False, indent=2) + '\n')
+        await pg.locator('.navi', has_text='颜色').click()
+        await expect(pg.locator('.dslock')).to_contain_text('/design-sync')
+        check('a synced system hides the controls that only edit', await pg.locator('.dsview header button', has_text='添加颜色').is_hidden())
+        await pg.locator('.dsrow[data-token="ink"] .dshead').click()
+        check('…and its fields read as text', await pg.locator('.dsrow[data-token="ink"] input[aria-label="颜色名称"]').get_attribute('readonly') is not None)
+        await pg.locator('.dslock button', has_text='仍在这里编辑').click()
+        ok = await wait_for(lambda: 'editing' not in json.loads(read(idx_path)) and json.loads(read(idx_path))['namespace'] == idx['namespace'])
+        await expect(pg.locator('.dslock')).to_have_count(0)
+        check('"Edit here anyway" takes the key out of the index and keeps the rest', ok)
+
         # --- issues from an outside edit -------------------------------------------------
         t = tokens()
         t['color']['tokens'].append({'name': 'oops', 'value': 'red'})

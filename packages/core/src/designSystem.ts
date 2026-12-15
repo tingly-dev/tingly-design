@@ -40,7 +40,20 @@ export interface DsIndex {
   blobs: Record<string, unknown>;
   docs: { readme: string; sections: unknown[] };
   lastChange?: { by: string; at: string; via?: string; note?: string };
+  /** who may change the system here; absent means anyone (`dsEditing`) */
+  editing?: unknown;
   [k: string]: unknown;
+}
+
+/**
+ * Why a system is not edited here, from the index's `editing` (the original type's key,
+ * `.design/design-system-editing.md`): `code` is a system kept in step with a codebase by
+ * Claude Code's `/design-sync`, which replaces every file on each run, so it is changed in its
+ * code; `off` is editing turned off by whoever made it. Anything else, or no key, is editable.
+ */
+export type DsEditing = 'code' | 'off';
+export function dsEditing(d: Pick<DsIndex, 'editing'>): DsEditing | undefined {
+  return d.editing === 'code' || d.editing === 'off' ? d.editing : undefined;
 }
 
 export function parseDsIndex(text: string | undefined): DsIndex {
@@ -182,6 +195,10 @@ export interface DsFont {
   file: string;
   weight?: string;
   style?: string;
+  /** the face's `font-feature-settings` descriptor: four-letter tags with numbers, `"dlig" 0, "pnum" 1` */
+  features?: string;
+  /** the face's `unicode-range` descriptor: `U+0-A3, U+E140-10FFFF` */
+  unicodeRange?: string;
 }
 
 /** Our extension (`type.hosted`): a face loaded from Google Fonts rather than a file. */
@@ -230,6 +247,11 @@ const ALIAS_RE = /^\{\s*([A-Za-z0-9][A-Za-z0-9_.-]{0,63})\s*\}$/;
 const LENGTH_RE = /^-?(\d+\.?\d*|\.\d+)(px|rem|em|%)?$/;
 const SHADOW_RE = /^[A-Za-z0-9 #%(),./+-]{1,400}$/;
 const PLAIN_RE = /^[A-Za-z0-9 #%(),./+_-]{1,200}$/;
+const FONT_WEIGHT_RE = /^(normal|bold|\d{1,4}( \d{1,4})?)$/;
+/** `font-feature-settings` as a face descriptor: `normal`, or `"tag" n` items separated by commas. */
+const FEATURES_RE = /^(normal|"[A-Za-z0-9]{4}"( (on|off|\d{1,3}))?( *, *"[A-Za-z0-9]{4}"( (on|off|\d{1,3}))?){0,63})$/;
+/** `unicode-range`: `U+` code points, ranges and wildcards, separated by commas. */
+const UNICODE_RANGE_RE = /^U\+[0-9A-F?]{1,6}(-[0-9A-F]{1,6})?( *, *U\+[0-9A-F?]{1,6}(-[0-9A-F]{1,6})?){0,127}$/i;
 
 const cleanName = (n: unknown) => (typeof n === 'string' ? n.trim().replace(/^(--|\.)/, '') : '');
 
@@ -395,7 +417,22 @@ export function resolveTokens(input: unknown): DsTokens {
       drop(`type.fonts[${i}]`, 'A font needs a family and a file under fonts/.');
       continue;
     }
-    fonts.push({ family, file: file.includes('/') ? file : `fonts/${file}`, weight: ff.weight ? String(ff.weight) : undefined, style: ff.style });
+    // the descriptors end up inside an @font-face rule: each in its own CSS form, or dropped with a reason (the face stays)
+    const font: DsFont = { family, file: file.includes('/') ? file : `fonts/${file}` };
+    const fr = f as Record<string, unknown>;
+    const weight = typeof fr.weight === 'number' ? String(fr.weight) : typeof fr.weight === 'string' ? fr.weight.trim() : '';
+    if (FONT_WEIGHT_RE.test(weight)) font.weight = weight;
+    else if (weight) drop(`type.fonts[${i}].weight`, `"${weight}" is not a font weight ("400", "300 800", normal or bold).`);
+    const style = typeof fr.style === 'string' ? fr.style.trim() : '';
+    if (style === 'normal' || style === 'italic' || style === 'oblique') font.style = style;
+    else if (style) drop(`type.fonts[${i}].style`, `"${style}" is not a font style (normal, italic or oblique).`);
+    const features = typeof fr.features === 'string' ? fr.features.trim() : '';
+    if (FEATURES_RE.test(features)) font.features = features;
+    else if (features) drop(`type.fonts[${i}].features`, `"${features}" is not a feature list (four-letter tags with numbers: "dlig" 0, "pnum" 1).`);
+    const range = typeof fr.unicodeRange === 'string' ? fr.unicodeRange.trim() : '';
+    if (UNICODE_RANGE_RE.test(range)) font.unicodeRange = range;
+    else if (range) drop(`type.fonts[${i}].unicodeRange`, `"${range}" is not a unicode range (U+0-A3, U+E140-10FFFF).`);
+    fonts.push(font);
   }
   const hosted: DsHostedFont[] = [];
   for (const [i, h] of (Array.isArray(type.hosted) ? type.hosted : []).entries()) {
@@ -674,7 +711,7 @@ export function compileTokensCss(t: DsTokens, opts: { title?: string; fontBase?:
     }
   for (const f of t.fonts) {
     out.push(
-      `@font-face {\n  font-family: "${f.family.replace(/"/g, '')}";\n  src: url("${(opts.fontBase ?? '') + f.file}") format("${fontFormat(f.file)}");\n${f.weight ? `  font-weight: ${f.weight};\n` : ''}${f.style ? `  font-style: ${f.style};\n` : ''}  font-display: swap;\n}`,
+      `@font-face {\n  font-family: "${f.family.replace(/"/g, '')}";\n  src: url("${(opts.fontBase ?? '') + f.file}") format("${fontFormat(f.file)}");\n${f.weight ? `  font-weight: ${f.weight};\n` : ''}${f.style ? `  font-style: ${f.style};\n` : ''}${f.features ? `  font-feature-settings: ${f.features};\n` : ''}${f.unicodeRange ? `  unicode-range: ${f.unicodeRange};\n` : ''}  font-display: swap;\n}`,
     );
   }
   return out.join('\n\n') + '\n';

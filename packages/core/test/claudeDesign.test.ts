@@ -63,6 +63,41 @@ describe('fromClaudeDesign', () => {
     expect(r.files[`uploads/${id}.png`]).toBeDefined();
   });
 
+  it("drops the original page's generated README sections so ours is the only appendix", () => {
+    const readme = [
+      '# Acme',
+      '',
+      'The brand book.',
+      '',
+      '```md',
+      '## Consuming this system (generated — do not edit)',
+      '```',
+      '',
+      '## Moved to Claude',
+      '',
+      'Notes from the move.',
+      '',
+      '---',
+      '',
+      '## Consuming this system (generated — do not edit)',
+      '',
+      'Load project/tokens.css.',
+      '',
+      '## Index',
+      '',
+      '- api/tokens.md',
+      '',
+    ].join('\n');
+    const all: Files = { 'project/design-system.json': b('{}'), 'project/README.md': b(readme) };
+    const r = fromClaudeDesign(all, detectClaudeDesign(Object.keys(all))!);
+    const kept = t(r.files['README.md']);
+    expect(kept).toContain('## Moved to Claude\n\nNotes from the move.\n');
+    expect(kept).toContain('```md\n## Consuming this system (generated — do not edit)\n```');
+    expect(kept).not.toContain('## Index');
+    expect(kept).not.toContain('Load project/tokens.css');
+    expect(kept.endsWith('Notes from the move.\n')).toBe(true);
+  });
+
   it('says how many pictures the package did not carry', () => {
     const all: Files = { 'project/canvas.json': b('{}'), 'project/Main.dc.html': b(`<img src="/_blob/${'b'.repeat(32)}">`) };
     const r = fromClaudeDesign(all, detectClaudeDesign(Object.keys(all))!);

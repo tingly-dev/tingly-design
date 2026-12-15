@@ -5,11 +5,11 @@ import { DS_COVER, DS_README, compileTokensCss, componentNames, dsGlance, dsView
 import { AskClaude } from '../AskClaude';
 import { display, toast, useStore } from '../../store';
 import { edit } from '../../editEngine';
-import { dsViewFromUrl, useDsView, type DsViewId, dsImport, editDsIndex, useDsIndex, useTokens } from './ds';
+import { canEditDs, dsViewFromUrl, useDsView, type DsViewId, dsImport, editDsIndex, unlockDs, useDsIndex, useDsLock, useTokens } from './ds';
 import { FileMenu, imageExportItems } from '../FileMenu';
 import { KindTopBar } from '../TopBar';
 import { PreviewAs } from '../PreviewAs';
-import { Palette } from '../icons';
+import { Lock, Palette } from '../icons';
 import { fileStem, nodeToPng } from '../../imageExport';
 import { ColorsView, FamiliesView, TypeView } from './TokenViews';
 import { AssetsView, ComponentsView, Markdown, Preview } from './ComponentViews';
@@ -68,7 +68,7 @@ function Section({ path, theme }: { path: string; theme: string }) {
             <button
               className="btn primary"
               onClick={() => {
-                if (draft !== text) edit(path, () => draft, { actor: 'human', summary: `${path} edited` });
+                if (draft !== text && canEditDs()) edit(path, () => draft, { actor: 'human', summary: `${path} edited` });
                 setEditing(false);
               }}
             >
@@ -76,7 +76,7 @@ function Section({ path, theme }: { path: string; theme: string }) {
             </button>
           </>
         ) : (
-          <button className="btn ghost" onClick={() => setEditing(true)}>
+          <button className="btn ghost ds-edit" onClick={() => canEditDs() && setEditing(true)}>
             {tr('common.edit')}
           </button>
         )}
@@ -163,6 +163,31 @@ function Overview({ theme }: { theme: string }) {
   );
 }
 
+/**
+ * A system its index says is not edited here (`editing`: synced from code, or turned off): it reads
+ * like any other, the editing controls are gone, and this line says why and offers the way to edit
+ * it after all, which takes `editing` out of the index as one undoable edit.
+ */
+function LockNote() {
+  const { t: tr } = useTranslation();
+  const lock = useDsLock();
+  if (!lock) return null;
+  return (
+    <div className="locknote dslock" role="status">
+      <Lock />
+      <span>{tr(`ds.locked.why.${lock}`)}</span>
+      <button
+        className="btn sm outline"
+        onClick={() => {
+          if (unlockDs()) toast(tr(`ds.locked.unlocked.${lock}`), 'info');
+        }}
+      >
+        {tr('ds.locked.unlock')}
+      </button>
+    </div>
+  );
+}
+
 function Issues() {
   const { t: tr } = useTranslation();
   const t = useTokens();
@@ -193,6 +218,7 @@ export function DsApp() {
   const view = useDsView((s) => s.view);
   const setView = (v: View) => useDsView.setState({ view: v });
   const chat = useStore((s) => s.chatOpen);
+  const lock = useDsLock();
   // a design system opens on the page its address names, not the one the last one was left on
   useEffect(() => useDsView.setState({ view: dsViewFromUrl() }), []);
   // previews open in the system's dark theme when the editor itself is dark
@@ -230,7 +256,7 @@ export function DsApp() {
         })}
       />
     </KindTopBar>
-    <div className={`app ds${chat ? ' with-chat' : ''}`} data-theme={theme}>
+    <div className={`app ds${chat ? ' with-chat' : ''}`} data-theme={theme} data-locked={lock}>
       <style>{pageCss}</style>
       <KindChat when={chat} />
       <nav className="dsnav" aria-label={tr('ds.app.label')}>
@@ -252,6 +278,7 @@ export function DsApp() {
         )}
       </nav>
       <main className="dsmain">
+        <LockNote />
         {view === 'overview' && <Overview theme={theme} />}
         {view === 'colors' && <ColorsView t={t} theme={theme} />}
         {view === 'type' && <TypeView t={t} />}

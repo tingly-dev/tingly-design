@@ -72,6 +72,21 @@ export default {
     noteSizes: '按穿着这套系统的文档画：它的颜色和字体。字号来自文档，因为这套系统没有文档文字样式。',
     noteAppendix: '生成的“Consuming this system”一节没有画出来。',
   },
+  locked: {
+    why: {
+      code: '这套系统跟着它的代码走：Claude Code 的 /design-sync 每次运行都会重写全部文件。请在代码里改，再运行一次 /design-sync。',
+      off: '这套系统关掉了编辑。',
+    },
+    refused: {
+      code: '这套系统从代码同步而来：请在代码里改并重新运行 /design-sync，或者点“仍在这里编辑”。',
+      off: '这套系统关掉了编辑：点“仍在这里编辑”打开它。',
+    },
+    unlock: '仍在这里编辑',
+    unlocked: {
+      code: '现在可以在这里编辑了。之后再运行 /design-sync 会覆盖这里的改动；撤销可以重新关掉编辑。',
+      off: '已经可以编辑。撤销可以重新关掉。',
+    },
+  },
   section: {
     editLabel: '编辑 {{path}}',
     empty: '在这里写品牌手册：内容原则、视觉基础、图标，配上真实的例子；用法规则要点名 token。',

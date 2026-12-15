@@ -157,3 +157,29 @@ export function withConsumingGuide(readme: string, guide: string): string {
   if (a >= 0) return readme.slice(0, a) + guide + readme.slice(b + END.length);
   return readme.replace(/\s*$/, '') + '\n\n' + guide + '\n';
 }
+
+/**
+ * `readme` without the sections the original Design System page generates at its end
+ * (from `## Consuming this system` or any heading ending “— do not edit)” to the end, its
+ * `## Index` included, with the `---` rule above), so a system brought in from Claude keeps one appendix, ours. They describe
+ * the original's own `api/` cards and stylesheet paths; ours is rebuilt from tokens.json.
+ * The author's text above them, and a migration's “## Moved to Claude” note, are kept.
+ */
+export function withoutOriginalAppendix(readme: string): string {
+  const { text } = withoutConsumingGuide(readme);
+  const lines = text.split('\n');
+  let fence = false;
+  let cut = -1;
+  for (const [i, line] of lines.entries()) {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (fence) continue;
+    if (/^##\s+(Consuming this system\b.*|.*—\s*do not edit\)\s*)$/.test(line)) {
+      cut = i;
+      break;
+    }
+  }
+  if (cut < 0) return readme;
+  let from = cut;
+  while (from > 0 && /^\s*(---+|\*\*\*+)?\s*$/.test(lines[from - 1])) from--;
+  return lines.slice(0, from).join('\n').replace(/\s*$/, '\n');
+}

@@ -11,7 +11,7 @@ A design system is a folder under `projects/<name>/`, laid out as the original D
 
 | path | what |
 |---|---|
-| `design-system.json` | the index: `{"v":3,"layout":"files","createdOnFiles":{…},"title","namespace","libraries":[],"sections":{},"groups":[…],"assetGroups":{…},"blobs":{},"docs":{"readme":"project/README.md","sections":[]},"lastChange":{…}}`. `title` is the system's name; `namespace` the global `components/bundle.js` assigns. Keep every key you are not changing. |
+| `design-system.json` | the index: `{"v":3,"layout":"files","createdOnFiles":{…},"title","namespace","libraries":[],"sections":{},"groups":[…],"assetGroups":{…},"blobs":{},"docs":{"readme":"project/README.md","sections":[]},"lastChange":{…}}`. `title` is the system's name; `namespace` the global `components/bundle.js` assigns. Keep every key you are not changing. `"editing": "code"` or `"off"` means the system is not edited here (see "A system synced from code"). |
 | `tokens.json` | the tokens (grammar below). JSON, two-space indentation. |
 | `tokens.css` | **generated** from tokens.json by the editor whenever tokens.json changes — never write it. |
 | `README.md`, other `*.md` | the brand book; other top-level `*.md` files are further sections. The end of `README.md` is the generated appendix "Consuming this system" between `<!-- consuming-this-system:begin -->` and `…:end` (how to use the tokens: stylesheet and where it goes, themes, each colour's variable and fallback, ramps, families, the type styles with italic and letter spacing, spacing, radius, shadow). The editor rewrites it with `tokens.css` whenever tokens.json changes; never write inside the markers, write the brand book above them, and read the appendix before building with the system. |
@@ -62,10 +62,22 @@ What the page reads (anything else drops, and the editor's 问题 view says why)
 - Names: `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, each used once across every family but type.
 - Colours: hex (`#rgb`, `#rrggbb`, with alpha too) or `rgb() rgba() hsl() oklch() oklab() lab() lch() color()` with plain numbers, or an alias `"{other-colour}"` of a colour that exists. No named colours, `var()`, `color-mix()`. A plain string is the first theme's value; a theme without a value inherits the first theme's — so put the primary theme first. At most 8 themes.
 - Lengths (`fontSize`, `letterSpacing`, spacing, radius): `px`, `rem`, `em`, `%` or a number (px). `lineHeight`: a length or a unitless number under 10. `fontWeight`: 1–1000, `"300 800"`, `normal`, `bold`.
-- `type.families`: font stacks ≤ 200 characters, no `; { } < > \` or functions. `type.fonts[].file` is a path under `fonts/`.
+- `type.families`: font stacks ≤ 200 characters, no `; { } < > \` or functions. `type.fonts[].file` is a path under `fonts/`; `weight` is `"400"`, `"300 800"`, `normal` or `bold`, `style` `normal`, `italic` or `oblique`, and a face may also carry its `@font-face` descriptors `features` (four-letter tags with numbers: `"\"dlig\" 0, \"pnum\" 1"`) and `unicodeRange` (`"U+0-A3, U+E140-10FFFF"`). A descriptor in another form is dropped (the face stays) and named on the Issues page.
 - `type.hosted` (this repository's extension; the original page keeps but ignores it): faces loaded from a `https://fonts.googleapis.com/css2?…` link. Installing the system into a deck turns them into the deck's typefaces.
 - `shadow`: a box-shadow per token (or per theme like colours). A colour of the system may appear as `var(--colour)` (only that exact form, only a colour token), so the shadow follows the theme: `0 0 24px var(--accent)`; any other `var()` or `url()` drops the token. Any other top-level `{tokens:[…]}` key (`opacity`, `zIndex`…) becomes its own section. There is no motion family.
 - Every token gets a `usage` note. A text colour's note names the surfaces it is legible on — "on surface and surface-raised" — and the editor shows the contrast on each.
+
+## Changing a system
+
+People edit the system in the editor while you work. Start from the files as they are now, never from a copy you read earlier, and change only what was asked.
+
+- Before you restyle or rewrite a whole file (the README, a component, tokens.json), compare it with what you wrote last: every difference (words, bold, a colour, a size, a deletion) is the person's own edit. Keep or adapt each one, overrule it only where the request calls for it, never put back your old words or what they deleted, and name each one you changed in your reply.
+- When you change a token's value, read `README.md` and the other sections: where they give or describe the old value ("the accent is #e85d2a"), correct those words to the new one and leave the rest as it is. tokens.css and the "Consuming this system" appendix follow tokens.json by themselves.
+- A re-sync from a codebase or a design tool updates what changed, adds what is new, keeps usage notes, README prose, fonts, assets and whatever was added in the editor, and lists the tokens the source no longer defines: ask before removing them.
+
+## A system synced from code
+
+`"editing": "code"` in design-system.json marks a system kept in step with a codebase by Claude Code's `/design-sync`, which writes every file, tokens.css included, each time it runs. The editor opens it read-only, with a line that says why. Read it, answer questions about it and design with it like any other system. Asked to change it (a token, a component, a guideline, a re-sync): say that it is changed in its code, and have the person edit the code and run `/design-sync` again; something that arrived wrong (a missing component, a broken preview) is for them to tell Claude Code at the next `/design-sync`. If they no longer sync it and want to edit it here, confirm that a later `/design-sync` would replace what they change, then remove `editing` from design-system.json, every other key kept (the editor's "Edit here anyway" does the same). When you are the one running `/design-sync`, follow its own steps and keep `"editing": "code"`. `"editing": "off"` is editing turned off by whoever made the system: ask before you change anything, and remove the key only when the person says so.
 
 ## preview.html
 

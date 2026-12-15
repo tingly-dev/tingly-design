@@ -110,6 +110,21 @@ export default {
     noteSizes: 'Drawn as a document wearing this system: its colours and faces. Type sizes come from the doc, because this system has no doc text styles.',
     noteAppendix: 'The generated “Consuming this system” section is left out.',
   },
+  locked: {
+    why: {
+      code: 'This system is kept in step with its code: Claude Code’s /design-sync writes every file each time it runs. Change it in the code and run /design-sync again.',
+      off: 'Editing is turned off for this system.',
+    },
+    refused: {
+      code: 'This system is synced from its code: change it there and run /design-sync again, or choose “Edit here anyway”.',
+      off: 'Editing is turned off for this system: choose “Edit here anyway” to turn it on.',
+    },
+    unlock: 'Edit here anyway',
+    unlocked: {
+      code: 'You can edit it here now. A later /design-sync replaces what you change here; Undo turns editing off again.',
+      off: 'Editing is on. Undo turns it off again.',
+    },
+  },
   section: {
     editLabel: 'Edit {{path}}',
     empty: 'Write the brand book here: content principles, visual foundations, iconography, with real examples; usage rules should name tokens.',

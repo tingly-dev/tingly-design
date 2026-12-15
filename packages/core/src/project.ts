@@ -10,7 +10,7 @@ import { checkCanvas } from './canvasCheck';
 import { DASH_INDEX, DASH_PAGE, datasetIdOf, parseDash, parseDataset } from './dash';
 import { DECK_FILE, deckOrder, deckSize, parseDeck, slideFile } from './deck';
 import type { ProjectKind } from './kinds';
-import { DS_INDEX, DS_TOKENS, parseDsIndex, resolveTokens } from './designSystem';
+import { DS_INDEX, DS_TOKENS, dsEditing, parseDsIndex, resolveTokens } from './designSystem';
 import { themeRecordOf } from './theme';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';
 import { INDEX_FILE } from './launcher';
@@ -178,6 +178,8 @@ export interface ProjectSettings {
   colors?: string[];
   colorCount?: number;
   fonts?: Record<string, string>;
+  /** Design system: set when the index says it is not edited here (`code`: synced from a codebase by `/design-sync`; `off`). */
+  editing?: 'code' | 'off';
 }
 
 const namespacesOf = (list: unknown): string[] => (Array.isArray(list) ? list : []).flatMap((r) => (isObject(r) && typeof r.namespace === 'string' ? [r.namespace] : []));
@@ -233,8 +235,11 @@ const SETTINGS: Record<ProjectKind, (index: string | undefined, files: ProjectFi
   },
   'design-system'(index, files) {
     const tokens = resolveTokens(json(files[DS_TOKENS]) ?? {});
+    const ds = parseDsIndex(index);
+    const editing = dsEditing(ds);
     return {
-      namespace: parseDsIndex(index).namespace,
+      namespace: ds.namespace,
+      ...(editing ? { editing } : {}),
       themes: tokens.themes.map((t) => t.id),
       colors: tokens.colors.slice(0, NAMES_MAX).map((c) => c.name),
       colorCount: tokens.colors.length,

@@ -1,7 +1,8 @@
 import { CANVAS_FILE } from './canvas';
 import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
 import { DECK_FILE } from './deck';
-import { DS_INDEX } from './designSystem';
+import { DS_INDEX, DS_README } from './designSystem';
+import { withoutOriginalAppendix } from './dsGuide';
 import { DEFAULT_SETTINGS, DOC_INDEX, stringifyDoc, tabFile, type DocJson } from './docs';
 import type { ProjectKind } from './kinds';
 import { archiveKeeps } from './projectArchive';
@@ -151,6 +152,12 @@ export function fromClaudeDesign(all: Files, match: PackageMatch): ClaudeDesignI
   }
   const assets = assetsIn(here, (p) => p.startsWith(PROJECT_DIR) || OUTSIDE.test(p));
   bringPictures(project, assets, here, notes, match.kind === 'design-system');
+  // the original page's generated README sections give way to ours, rebuilt from tokens.json when the project is made
+  if (match.kind === 'design-system' && project[DS_README]) {
+    const readme = text(project[DS_README]);
+    const kept = withoutOriginalAppendix(readme);
+    if (kept !== readme) project[DS_README] = bytes(kept);
+  }
   const index = project[match.kind === 'design' ? CANVAS_FILE : match.kind === 'slides' ? DECK_FILE : DS_INDEX];
   return { kind: match.kind, files: project, title: titleOf(index), notes };
 }

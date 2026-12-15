@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '../ConfirmDialog';
 import { componentNames, parseCardMarker, type DsIndex, type DsTokens } from '@dc/core';
 import { api, canCallApi } from '../../api';
-import { FONT_RE, IMAGE_RE, markdown, previewDoc, rawUrl, uploadTo, useAssets, assetsChanged, type AssetFile } from './ds';
+import { FONT_RE, IMAGE_RE, markdown, previewDoc, rawUrl, uploadTo, useAssets, useDsLock, canEditDs, assetsChanged, type AssetFile } from './ds';
 import { display, toast, useStore } from '../../store';
 import { edit } from '../../editEngine';
 import { useTranslation } from 'react-i18next';
@@ -100,13 +100,14 @@ function SourceEditor({ path, label }: { path: string; label: string }) {
   const source = useStore((s) => display(s, path)) ?? '';
   const [text, setText] = useState(source);
   const dirty = text !== source;
+  const locked = !!useDsLock();
   useEffect(() => setText(source), [source]);
   return (
     <div className="srcedit">
-      <textarea className="code" value={text} aria-label={label} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.stopPropagation()} spellCheck={false} />
+      <textarea className="code" value={text} aria-label={label} readOnly={locked} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.stopPropagation()} spellCheck={false} />
       <div className="acts">
         <span className="hint">{path}</span>
-        <button className="btn primary" disabled={!dirty} onClick={() => edit(path, () => text, { actor: 'human', summary: `${path} edited` })}>
+        <button className="btn primary ds-edit" disabled={!dirty} onClick={() => canEditDs() && edit(path, () => text, { actor: 'human', summary: `${path} edited` })}>
           {tr('common.save')}
         </button>
       </div>
@@ -131,7 +132,7 @@ export function ComponentsView({ t, index, theme }: { t: DsTokens; index: DsInde
   }, [names, files]);
   const add = () => {
     const n = prompt(tr('ds.components.namePrompt'))?.trim();
-    if (!n || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(n)) return;
+    if (!n || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(n) || !canEditDs()) return;
     edit(`components/${n}/README.md`, () => `# ${n}\n\n${tr('ds.components.readmeStub')}\n`, { actor: 'human', summary: `component ${n} added`, undoable: false });
     edit(`components/${n}/preview.html`, () => `<!-- @dsCard group="Components" height=120 -->\n<!doctype html>\n<html>\n<head><meta charset="utf-8"></head>\n<body>\n<div style="padding:16px;border-radius:var(--radius-m, 8px);background:var(--surface-raised, #fff);color:var(--ink, #1d1d1b)">${n}</div>\n</body>\n</html>\n`, { actor: 'human', summary: `component ${n} preview added`, undoable: false });
   };
@@ -143,7 +144,7 @@ export function ComponentsView({ t, index, theme }: { t: DsTokens; index: DsInde
           {tr('ds.components.count', { count: names.length })}
           {index.namespace ? ` · window.${index.namespace}` : ''}
         </span>
-        <button className="btn outline" onClick={add}>
+        <button className="btn outline ds-edit" onClick={add}>
           {tr('ds.components.add')}
         </button>
       </header>
@@ -216,11 +217,11 @@ function Tile({ a }: { a: AssetFile }) {
           ↓
         </a>
         {canCallApi('removeAsset') && <button
-          className="ib"
+          className="ib ds-edit"
           aria-label={tr('ds.families.deleteName', { name })}
           title={tr('common.delete')}
           onClick={async () => {
-            if (!project || !(await askConfirm(tr('ds.assets.confirmDelete', { path: a.path })))) return;
+            if (!project || !canEditDs() || !(await askConfirm(tr('ds.assets.confirmDelete', { path: a.path })))) return;
             await api.removeAsset(project, a.path).catch((e) => toast(e.message, 'error'));
             assetsChanged();
           }}
@@ -264,7 +265,7 @@ export function AssetsView({ index }: { index: DsIndex }) {
         <h2>{tr('ds.assets.title')}</h2>
         <span className="hint">{tr('ds.assets.hint')}</span>
         {canCallApi('upload') && <button
-          className="btn outline"
+          className="btn outline ds-edit"
           onClick={() => {
             const g = prompt(tr('ds.assets.groupPrompt'))?.trim();
             if (g && /^[A-Za-z0-9_][A-Za-z0-9_ -]{0,60}$/.test(g)) pick(`assets/${g}`);
@@ -299,7 +300,7 @@ export function AssetsView({ index }: { index: DsIndex }) {
             <div key={g} className="dsgroup" data-group={g}>
               <h3>
                 {g} <span className="hint">{list.length}</span>
-                {canCallApi('upload') && <button className="btn ghost" onClick={() => pick(dir)}>
+                {canCallApi('upload') && <button className="btn ghost ds-edit" onClick={() => pick(dir)}>
                   {tr('ds.assets.upload')}
                 </button>}
               </h3>
