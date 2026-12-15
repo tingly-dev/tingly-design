@@ -314,18 +314,10 @@ export default {
   openCopy: 'Open copy',
   duplicated: 'Created {{name}}',
   rowMenu: 'More for {{title}}',
-  list: {
-    name: 'Name',
-    folder: 'Folder',
-    group: 'Group',
-    size: 'Contents',
-    modified: 'Modified',
-  },
   tabs: {
     label: 'Filter by type',
     all: 'All',
   },
-  continue: 'Pick up where you left off:',
   projects: 'Projects',
   allProjects: 'All projects',
   notFound: 'Nothing found for “{{q}}”.',

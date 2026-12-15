@@ -11,7 +11,7 @@ import { toast } from '@dc/editor-kit/toasts';
 import { PortalProvider, usePortal, type PortalDeps } from './deps';
 import { Card, NewTile, ProjectActions, Row } from './ProjectCards';
 import { TrashDialog } from './TrashDialog';
-import { KIND, KINDS, KindIcon } from './kinds';
+import { KINDS, KindIcon } from './kinds';
 import { readRecent } from './recent';
 import { droppedFiles, pickedFromText, readPicked, type Picked } from '@dc/editor-kit/importer';
 
@@ -70,7 +70,7 @@ function LauncherBody() {
   const [tab, setTab] = useState<ProjectKind | 'all'>('all');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'recent' | 'name'>('recent');
-  const [view, setView] = useState<'grid' | 'list'>(() => (readPref(VIEW_KEY) === 'list' ? 'list' : 'grid'));
+  const [view, setView] = useState<'grid' | 'list'>(() => (readPref(VIEW_KEY) === 'grid' ? 'grid' : 'list'));
   const [folded, setFolded] = useState<Set<string>>(() => new Set(readPref(FOLDED_KEY).split('\n').filter(Boolean)));
   const [subOf, setSubOf] = useState<ProjectCard | null>(null);
   const [acting, setActing] = useState<{ name: string; x: number; y: number } | null>(null);
@@ -306,10 +306,7 @@ function LauncherBody() {
           <a className="mark" href={REPO_URL} target="_blank" rel="noopener noreferrer" title={t('launcher.brand.title')} aria-label={t('launcher.brand.title')}>
             <Mark />
           </a>
-          <div>
-            <h1>Tingly Design</h1>
-            <div className="sub">{list ? t('launcher.subtitle', { count: list.length }) : t('launcher.subtitleLoading')}</div>
-          </div>
+          <h1>Tingly Design</h1>
         </div>
         <div className="tools">
           <LanguageMenu className="btn lbtn" />
@@ -323,80 +320,61 @@ function LauncherBody() {
         </div>
       </header>
 
-      <nav className="ltabs" role="tablist" aria-label={t('launcher.tabs.label')}>
-        {(['all', ...KINDS.map((k) => k.kind)] as const).map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} data-tab={k} className={k === 'all' ? '' : `t-${KIND[k].tone}`} onClick={() => setTab(k)}>
-            {k !== 'all' && <KindIcon kind={k} size={14} />}
-            {k === 'all' ? t('launcher.tabs.all') : t(`launcher.kind.${k}.name`)}
-            <span className="n">{counts[k]}</span>
-          </button>
-        ))}
-      </nav>
-
       <main ref={main} className="lmain" onKeyDown={arrowNav}>
-        {list === null && <div className="lhint">{t('launcher.loading')}</div>}
-        {list !== null && !q.trim() && lastOpened && (tab === 'all' || list.find((p) => p.name === lastOpened)?.kind === tab) && (
-          <div className="lcontinue">
-            <span>{t('launcher.continue')}</span>
-            <button className="linkish" onClick={() => open(lastOpened)}>
-              {list.find((p) => p.name === lastOpened)?.title || lastOpened}
-            </button>
+        <div className="lbar">
+          <div className="ltop">
+            <h2>{tab === 'all' ? t('launcher.allProjects') : t(`launcher.kind.${tab}.name`)}</h2>
+            <div className="sub">{list ? t('launcher.subtitle', { count: list.length }) : t('launcher.subtitleLoading')}</div>
           </div>
-        )}
-        {list !== null && (
-          <section className={`lall${flat && groups.length ? '' : ' lnogroup'}`} aria-label={t('launcher.projects')}>
-            <div className="lbar">
-              <h2>{tab === 'all' ? t('launcher.allProjects') : t(`launcher.kind.${tab}.name`)}</h2>
-              <div className="ltools">
-                <label className="lsearch">
-                  <IconSearch size={15} stroke={1.7} aria-hidden="true" />
-                  <input
-                    ref={search}
-                    placeholder={t('launcher.search.placeholder')}
-                    aria-label={t('launcher.search.label')}
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && shown[0]) open(shown[0].name);
-                      if (e.key === 'Escape') setQ('');
-                    }}
-                  />
-                  <kbd>/</kbd>
-                </label>
-                <div className="lview" role="group" aria-label={t('launcher.view.label')}>
-                  {(['grid', 'list'] as const).map((v) => (
-                    <button key={v} data-view={v} aria-pressed={view === v} title={t(`launcher.view.${v}`)} aria-label={t(`launcher.view.${v}`)} onClick={() => setViewTo(v)}>
-                      {v === 'grid' ? <GridLayout /> : <ListLayout />}
-                    </button>
-                  ))}
-                </div>
-                {actions.trash && trashed.length > 0 && (
-                  <button className="btn ghost sm ltrash" data-trash-open onClick={() => setTrashOpen(true)}>
-                    <Trash />
-                    {t('launcher.trash.title')}
-                    <span className="n">{trashed.length}</span>
+          <label className="lsearch">
+            <IconSearch size={17} stroke={1.6} aria-hidden="true" />
+            <input
+              ref={search}
+              placeholder={t('launcher.search.placeholder')}
+              aria-label={t('launcher.search.label')}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && shown[0]) open(shown[0].name);
+                if (e.key === 'Escape') setQ('');
+              }}
+            />
+            <kbd>/</kbd>
+          </label>
+          <div className="lfilters">
+            <nav className="ltabs" role="tablist" aria-label={t('launcher.tabs.label')}>
+              {(['all', ...KINDS.map((k) => k.kind)] as const).map((k) => (
+                <button key={k} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => setTab(k)}>
+                  {k === 'all' ? t('launcher.tabs.all') : t(`launcher.kind.${k}.name`)}
+                  <span className="n">{counts[k]}</span>
+                </button>
+              ))}
+            </nav>
+            <div className="ltools">
+              {actions.trash && trashed.length > 0 && (
+                <button className="btn ghost sm ltrash" data-trash-open onClick={() => setTrashOpen(true)}>
+                  <Trash />
+                  {t('launcher.trash.title')}
+                  <span className="n">{trashed.length}</span>
+                </button>
+              )}
+              <select className="lsort" aria-label={t('launcher.sort.label')} value={sort} onChange={(e) => setSort(e.target.value as 'recent' | 'name')}>
+                <option value="recent">{t('launcher.sort.recent')}</option>
+                <option value="name">{t('launcher.sort.name')}</option>
+              </select>
+              <div className="lview" role="group" aria-label={t('launcher.view.label')}>
+                {(['list', 'grid'] as const).map((v) => (
+                  <button key={v} data-view={v} aria-pressed={view === v} title={t(`launcher.view.${v}`)} aria-label={t(`launcher.view.${v}`)} onClick={() => setViewTo(v)}>
+                    {v === 'grid' ? <GridLayout /> : <ListLayout />}
                   </button>
-                )}
-                <select className="lsort" aria-label={t('launcher.sort.label')} value={sort} onChange={(e) => setSort(e.target.value as 'recent' | 'name')}>
-                  <option value="recent">{t('launcher.sort.recent')}</option>
-                  <option value="name">{t('launcher.sort.name')}</option>
-                </select>
+                ))}
               </div>
             </div>
-            {view === 'list' && shown.length > 0 && (
-              <div className="lrowhead" aria-hidden="false">
-                <button className="c-title" data-sort="name" aria-pressed={sort === 'name'} onClick={() => setSort('name')}>
-                  {t('launcher.list.name')}
-                </button>
-                <span className="c-path">{t('launcher.list.folder')}</span>
-                <span className="c-group">{t('launcher.list.group')}</span>
-                <span className="c-size">{t('launcher.list.size')}</span>
-                <button className="c-when" data-sort="recent" aria-pressed={sort === 'recent'} onClick={() => setSort('recent')}>
-                  {t('launcher.list.modified')}
-                </button>
-                <span className="c-more" />
-              </div>
-            )}
+          </div>
+        </div>
+        {list === null && <div className="lhint">{t('launcher.loading')}</div>}
+        {list !== null && (
+          <section className={`lall${flat && groups.length ? '' : ' lnogroup'}`} aria-label={t('launcher.projects')}>
             {sections.map((sec, i) => {
               const key = sec.key || (sec.name ? '\u0000' : '');
               const shut = !!sec.name && folded.has(key);

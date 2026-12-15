@@ -169,7 +169,7 @@ async def main():
 
             # --- new project: optional repository from the start ---------------------------------
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             await pg.locator('.lnewbtn').click()
             await pg.locator('.menu [data-new="docs"] [role=menuitem], .menu [data-new="docs"] button').first.click()
             nd = pg.locator('.ldialog')

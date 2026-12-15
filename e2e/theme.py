@@ -34,7 +34,7 @@ async def main():
             pg = await ctx.new_page()
             pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             got = await pg.evaluate('[document.documentElement.dataset.theme, document.documentElement.dataset.scheme]')
             check(f'with nothing chosen, a {scheme} system gets the {want} theme', got == [want, want], str(got))
             await ctx.close()
@@ -44,7 +44,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and 'ERR_TUNNEL' not in m.text and errs.append(m.text))
         await pg.goto(BASE + '/')
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
 
         # --- the appearance menu --------------------------------------------------------------
         await pg.locator('button[aria-label="外观"]').click()
@@ -56,7 +56,7 @@ async def main():
         check('form controls switch to a dark colour scheme', await pg.evaluate('getComputedStyle(document.documentElement).colorScheme') == 'dark')
         await pg.screenshot(path=OUT + 'theme-dark-launcher.png')
         await pg.reload()
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         check('the pick is remembered', await pg.evaluate('document.documentElement.dataset.theme') == 'dark')
         await pg.locator('button[aria-label="外观"]').click()
         await expect(pg.locator('.menu .amode[aria-checked="true"]')).to_have_attribute('data-mode', 'dark')
@@ -74,15 +74,15 @@ async def main():
 
         # --- ?theme= ------------------------------------------------------------------------------
         await pg.goto(BASE + '/?theme=claude')
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         check('?theme=claude applies the Claude preset', await pg.evaluate(TOKEN.format('accent')) == '#d97757')
-        await pg.locator('.lcard[data-project="tingly-design-guide-doc"]').click()
+        await pg.locator('.lmain [data-project="tingly-design-guide-doc"]').click()
         await pg.wait_for_url('**/?p=tingly-design-guide-doc')
         check('the URL theme holds as you move around the tab', await pg.evaluate('document.documentElement.dataset.theme') == 'claude')
         await pg.screenshot(path=OUT + 'theme-claude-docs.png')
         custom = json.dumps({'base': 'dark', 'name': 'Rose', 'tokens': {'accent': '#e11d48'}})
         await pg.goto(BASE + '/?theme=' + custom.replace('#', '%23'))
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         soft = await pg.evaluate(TOKEN.format('accent-soft'))
         check('a JSON theme overrides one token on a dark base', await pg.evaluate(TOKEN.format('accent')) == '#e11d48' and await pg.evaluate(TOKEN.format('panel')) == '#11141c')
         check('tokens derived from the accent follow it', '#e11d48' in soft, soft)
@@ -92,7 +92,7 @@ async def main():
         check('a passed-in theme shows as its own row, saying where it came from', True)
         await pg.locator('.menu .amode[data-mode="light"]').click()
         await pg.goto(BASE + '/')
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         check('picking in the menu drops the URL theme', await pg.evaluate('document.documentElement.dataset.theme') == 'light')
 
         # --- the script API -------------------------------------------------------------------------
@@ -104,7 +104,7 @@ async def main():
         check('values that could load something are dropped, the rest kept', bad['accent'] == '#2563eb' and bad['panel'] == '#123456', json.dumps({k: bad[k] for k in ('accent', 'panel')}))
         check('getTheme() says where the theme came from', (await pg.evaluate('window.tinglyDesign.getTheme().source')) == 'host')
         await pg.reload()
-        await pg.locator('.lcard[data-project]').first.wait_for()
+        await pg.locator('.lmain [data-project]').first.wait_for()
         check('a script-set theme is not remembered', await pg.evaluate('document.documentElement.dataset.theme') == 'light')
 
         # --- a host page embedding the editor -----------------------------------------------------
@@ -114,7 +114,7 @@ async def main():
         await host.set_content(f'<iframe id="f" src="{BASE}/" style="width:1200px;height:700px;border:0"></iframe>'
                                '<script>window.got=[];addEventListener("message",e=>e.data&&e.data.type==="tingly-design:theme-changed"&&got.push(e.data.theme))</script>')
         frame = host.frame_locator('#f')
-        await frame.locator('.lcard[data-project]').first.wait_for()
+        await frame.locator('.lmain [data-project]').first.wait_for()
         await host.evaluate('document.getElementById("f").contentWindow.postMessage({ type: "tingly-design:set-theme", theme: "ds" }, "*")')
         await expect(frame.locator('html')).to_have_attribute('data-theme', 'ds')
         check('a host sets the theme with postMessage', True)
