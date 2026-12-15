@@ -1,6 +1,6 @@
 """End-to-end checks for the launcher (the project picker). Run with `pnpm dev` up: python3 e2e/launcher.py"""
 import os, asyncio, subprocess, json
-from playwright.async_api import async_playwright, expect
+from playwright.async_api import async_playwright, expect, TimeoutError as PlaywrightTimeout
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -439,16 +439,26 @@ async def main():
             await pg.keyboard.press('Escape')
         await pg.goto(f'{BASE}/?p=tingly-box-console-canvas')
         await pg.locator('.pmenu button.tb').click()
-        # the always-there items are All projects, New, Other work to consult and the AI settings; the list of other projects loads after
-        await pg.wait_for_function("document.querySelectorAll('.menu .mi').length > 4")
+        # the always-there items (All projects, New, New sub-project, Other work to consult, the AI settings) are drawn at
+        # once and already outnumber any count; the other projects load after, under their own heading, so wait for that
+        await expect(pg.locator('.menu .head', has_text='打开其他项目')).to_have_count(1)
+        await expect(pg.locator('.menu .head', has_text='读取中…')).to_have_count(0)
         items = await pg.locator('.menu .mi').all_inner_texts()
         check('the project menu lists other projects, new and the AI settings', len(items) >= 5 and not any('tingly-box-console-canvas' in i.lower() for i in items), str(items))
         await pg.locator('.menu .mi').nth(1).click()
         await pg.wait_for_function("location.search !== '?p=tingly-box-console-canvas'")
         check('picking a project in the menu switches to it without the launcher', True)
         await pg.locator('.pmenu').wait_for()
-        await pg.locator('.pmenu > button.tb').click()
-        await pg.locator('.menu .mi', has_text='新建项目').click()
+        # the project just opened may still redraw its bar once it has read its files, which closes a menu opened
+        # before that; open it again rather than wait out the click's 30 s on a menu that is gone
+        for attempt in range(3):
+            await pg.locator('.pmenu > button.tb').click()
+            try:
+                await pg.locator('.menu .mi', has_text='新建项目').click(timeout=5000)
+                break
+            except PlaywrightTimeout:
+                if attempt == 2: raise
+                await pg.keyboard.press('Escape')
         await expect(dlg).to_have_count(1)
         check('"new project" in the menu opens the same dialog', await dlg.locator('.kinds [role=radio][aria-checked=true]').count() == 1)
         await pg.keyboard.press('Escape')
@@ -502,4 +512,8 @@ async def main():
     print(f'\n{len(results) - len(failed)}/{len(results)} passed')
     if failed: raise SystemExit(1)
 
-asyncio.run(main())
+# a run stopped by an exception (a timed-out wait) must not leave its projects behind: the next run refuses a dirty projects/
+try:
+    asyncio.run(main())
+finally:
+    cleanup()

@@ -116,7 +116,12 @@ async def main():
         await size.press('Enter')
         ok = await wait_for(lambda: tokens()['type']['groups'][1]['styles'][2]['fontSize'] == '26px')
         check('editing a text style', ok)
-        await pg.locator('.navi', has_text='间距与圆角').click()
+        await pg.locator('.navi[data-view=spacing]').click()
+        await expect(pg.locator('.dsview[data-view-family=spacing] h2')).to_have_text('间距')
+        check('spacing has a page of its own', await pg.locator('input[aria-label="radius-card 的值"]').count() == 0 and await pg.locator('.dsview[data-view-family=spacing] .famrow').count() > 0)
+        await pg.locator('.navi[data-view=shadow]').click()
+        await expect(pg.locator('.dsview[data-view-family=shadow] h2')).to_have_text('阴影')
+        await pg.locator('.navi', has_text='圆角').click()
         rad = pg.locator('input[aria-label="radius-card 的值"]')
         await rad.fill('20px')
         await rad.press('Enter')
@@ -150,6 +155,7 @@ async def main():
         # --- components ----------------------------------------------------------------
         await pg.locator('.navi', has_text='组件').click()
         await expect(pg.locator('.comp')).to_have_count(4)
+        check('a component shows its props from index.d.ts', await pg.locator('.comp[data-comp="Button"] .dsprops tbody tr').count() == 3 and 'label' in (await pg.locator('.comp[data-comp="Button"] .dsprops tbody tr').first.text_content()))
         card = pg.frame_locator('.comp[data-comp="Card"] iframe')
         await expect(card.locator('.tg-card .tg-stat').first).to_have_text('< 1 ms')
         check('previews load the bundle and the edited tokens', await card.locator('.tg-card').first.evaluate("e => getComputedStyle(e).borderTopLeftRadius") == '20px')
@@ -203,6 +209,26 @@ async def main():
         stale, final = await pg.evaluate('window.__stale'), await card_radius()
         check('a preview that was loading an older version of the bundle does not take the stage', not stale and final == base, f'stale on show: {stale}, final {final} (want {base})')
 
+        # --- what the page generates: manifest.json, the api/ cards and the README's Index ------------------
+        manifest = json.loads(read(os.path.join(DS, 'manifest.json')))
+        check('manifest.json v3 is written from the system', manifest.get('manifestVersion') == 3 and [c['name'] for c in manifest['components']] == ['Button', 'Badge', 'Card', 'Eyebrow'], json.dumps(manifest)[:300])
+        card_md = read(os.path.join(DS, 'api/components/Button.md'))
+        check('a component card holds its use and props', '## Props (ButtonProps)' in card_md and '`label` *' in card_md and 'Tingly.Button(' in card_md)
+        check('the tokens card follows tokens.json', '`radius-card`' in read(os.path.join(DS, 'api/tokens.md')) and '`20px`' in read(os.path.join(DS, 'api/tokens.md')))
+        readme_md = read(os.path.join(DS, 'README.md'))
+        check('the README ends with Consuming this system, then an Index of the cards', readme_md.index('## Consuming this system') < readme_md.index('## Index (generated') and '`api/components/Button.md`' not in readme_md.split('## Index')[0] and '- `api/tokens.md`' in readme_md)
+        cdir = os.path.join(DS, 'components/Ghost')
+        os.makedirs(cdir, exist_ok=True)
+        open(os.path.join(cdir, 'README.md'), 'w', encoding='utf-8').write('# Ghost\n\nA test component that comes and goes.\n')
+        ok = await wait_for(lambda: os.path.exists(os.path.join(DS, 'api/components/Ghost.md')))
+        os.remove(os.path.join(cdir, 'README.md'))
+        os.rmdir(cdir)
+        ok = ok and await wait_for(lambda: not os.path.exists(os.path.join(DS, 'api/components/Ghost.md')) and 'Ghost' not in read(os.path.join(DS, 'manifest.json')))
+        check('a component written outside the editor gets its card, and loses it when it goes', ok)
+        await pg.locator('.navi[data-view=files]').click()
+        await expect(pg.locator('.dsfiles .frow').first).to_be_visible()
+        check('the Files page lists the folder and marks what is generated', await pg.locator('.dsfiles .frow', has=pg.locator('.fgen')).count() >= 3 and await pg.locator('.dsfiles .frow', has_text='tokens.json').locator('.fgen').count() == 0)
+
         # --- assets -------------------------------------------------------------------
         await pg.locator('.navi', has_text='资源').click()
         await expect(pg.locator('.tile[data-asset="assets/Marks/tingly-mark.svg"] img')).to_be_visible()
@@ -225,6 +251,30 @@ async def main():
         await pg.locator('.tile[data-asset="assets/Marks/dot.png"] button[aria-label^="删除"]').click()
         await pg.get_by_role('dialog').get_by_role('button', name='删除').click()
         check('confirming it deletes the asset', await wait_for(lambda: not os.path.exists(dot)))
+
+        # --- a system synced from code: read-only with a line that says why, and "Edit here anyway" ----------
+        idx_path = os.path.join(DS, 'design-system.json')
+        idx = json.loads(read(idx_path))
+        idx['editing'] = 'code'
+        open(idx_path, 'w', encoding='utf-8').write(json.dumps(idx, ensure_ascii=False, indent=2) + '\n')
+        await pg.locator('.navi', has_text='颜色').click()
+        await expect(pg.locator('.dslock')).to_contain_text('/design-sync')
+        check('a synced system hides the controls that only edit', await pg.locator('.dsview header button', has_text='添加颜色').is_hidden())
+        await pg.locator('.dsrow[data-token="ink"] .dshead').click()
+        check('…and its fields read as text', await pg.locator('.dsrow[data-token="ink"] input[aria-label="颜色名称"]').get_attribute('readonly') is not None)
+        await pg.locator('.dslock button', has_text='仍在这里编辑').click()
+        ok = await wait_for(lambda: 'editing' not in json.loads(read(idx_path)) and json.loads(read(idx_path))['namespace'] == idx['namespace'])
+        await expect(pg.locator('.dslock')).to_have_count(0)
+        check('"Edit here anyway" takes the key out of the index and keeps the rest', ok)
+
+        # --- the last change, and a pipeline's write ------------------------------------------
+        idx = json.loads(read(idx_path))
+        idx['lastChange'] = {'by': 'Ana', 'at': '2026-12-01T09:00:00Z', 'via': 'CI · acme/web@8dc01b2'}
+        open(idx_path, 'w', encoding='utf-8').write(json.dumps(idx, ensure_ascii=False, indent=2) + '\n')
+        await pg.locator('.navi', has_text='概览').click()
+        await expect(pg.locator('.dslast')).to_contain_text('Ana')
+        check('a pipeline\'s write says the next run may overwrite changes', 'acme/web@8dc01b2' in (await pg.locator('.dsci').text_content()))
+        check('…and manifest.json carries the last change', await wait_for(lambda: json.loads(read(os.path.join(DS, 'manifest.json'))).get('lastChange', {}).get('by') == 'Ana'))
 
         # --- issues from an outside edit -------------------------------------------------
         t = tokens()

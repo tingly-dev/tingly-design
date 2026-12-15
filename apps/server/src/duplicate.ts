@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import {
   archiveKeeps, INDEX_FILE, kindOfFiles, isBoardFile, isDashBundlePath, isDashFile, isDocFile, isDsTextFile,
-  isLayoutFile, isMotionFile, isSlideFile, type ProjectKind,
+  isLayoutFile, isMotionFile, isSlideFile, isDeckCss, type ProjectKind,
 } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
 import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, projectDir, resolveKey, withLock } from './store';
@@ -12,7 +12,7 @@ import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, proje
 const embeddedBoard = (rel: string) => rel.startsWith('uploads/') && isBoardFile(rel);
 const text: Record<ProjectKind, (rel: string) => boolean> = {
   design: isBoardFile,
-  slides: rel => isSlideFile(rel) || isLayoutFile(rel) || isDashBundlePath(rel) || embeddedBoard(rel),
+  slides: rel => isDeckCss(rel) || isSlideFile(rel) || isLayoutFile(rel) || isDashBundlePath(rel) || embeddedBoard(rel),
   motion: rel => isMotionFile(rel) || embeddedBoard(rel),
   docs: isDocFile,
   dashboard: isDashFile,
@@ -23,7 +23,8 @@ const text: Record<ProjectKind, (rel: string) => boolean> = {
 const credential = /(^|[._ -])(credentials?|secrets?|tokens?|api[-_]?key|auth)([._ -]|$)/i;
 const installed = /^ds\/[a-z0-9][a-z0-9_-]{0,63}\/(tokens\.json|README\.md)$/;
 function restricted(kind: ProjectKind, rel: string): boolean {
-  if (kind === 'design-system' && (rel === 'tokens.json' || rel === 'tokens.css')) return false;
+  // a design system's tokens, and the tokens card its page writes, are design files, not credentials
+  if (kind === 'design-system' && (rel === 'tokens.json' || rel === 'tokens.css' || rel === 'api/tokens.md')) return false;
   const parts = rel.split('/');
   if (installed.test(rel)) parts.pop();
   return parts.some(s => credential.test(s));

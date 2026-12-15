@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyThemePlan,
+  applyThemePlanTo,
   colourGroup,
   colourRoles,
   contrastRatio,
@@ -15,6 +16,7 @@ import {
   scanSources,
   themeContrast,
   themeRecordOf,
+  themeSourceOf,
   type ThemeSystem,
 } from '../src';
 
@@ -287,5 +289,38 @@ describe('syncing an installed design system (.design/design-system-unified.md)'
     const partial = resolveTokens(JSON.stringify({ color: { themes: [{ id: 'light', name: 'Light' }], tokens: [{ name: 'surface', value: '#fff' }, { name: 'ink', value: '#111' }] } }));
     expect(missingColourRoles(partial, 'light')).toEqual(['card', 'muted', 'faint', 'line', 'accent']);
     expect(missingColourRoles(TINGLY.tokens, 'light')).toEqual(['faint']);
+  });
+});
+
+describe("an HTML deck's deck.css (.design/slides-html-css.md)", () => {
+  const CSS = '.slide { background: #f7f7f4; color: #16181d; font-family: Inter, sans-serif }\n.card { background: #ffffff; border: 1px solid #e5e5e0 }\n.accent { color: #0f766e }\n';
+  const SLIDE = '<section class="slide"><h1 class="accent">Hi</h1></section>';
+
+  it('reads a stylesheet as one style block and writes it back as plain CSS', () => {
+    expect(themeSourceOf('deck.css', CSS)).toBe(`<style>${CSS}</style>`);
+    expect(themeSourceOf('slides/a.html', SLIDE)).toBe(SLIDE);
+    const sources = [themeSourceOf('deck.css', CSS), SLIDE];
+    const plan = planTheme(sources, [TINGLY], { system: 'tingly', theme: 'dark' }, null)!;
+    const out = applyThemePlanTo('deck.css', CSS, plan.files[0]);
+    expect(out).not.toContain('<style>');
+    expect(out).toContain('#111317');
+    expect(out).toContain('#eceef2');
+    expect(out).toContain('#2dd4bf');
+    expect(out).toContain('.card {');
+    expect(applyThemePlanTo('slides/a.html', SLIDE, plan.files[1])).toBe(SLIDE);
+  });
+
+  it('rewrites the colours a :root variable holds', () => {
+    const css = ':root { --bg: #f7f7f4; --ink: #16181d; --accent: #0f766e }\n.slide { background: var(--bg); color: var(--ink) }';
+    const plan = planTheme([themeSourceOf('deck.css', css)], [TINGLY], { system: 'tingly', theme: 'dark' }, null)!;
+    expect(applyThemePlanTo('deck.css', css, plan.files[0])).toBe(':root { --bg: #111317; --ink: #eceef2; --accent: #2dd4bf }\n.slide { background: var(--bg); color: var(--ink) }');
+  });
+
+  it('syncs the old tokens in deck.css to the new ones', () => {
+    const [plan] = planDsSync([themeSourceOf('deck.css', CSS)], TINGLY, TINGLY_V2, 'light', 'light');
+    const out = applyThemePlanTo('deck.css', CSS, plan);
+    expect(out).toContain('#ebe9e2');
+    expect(out).toContain('#ff6b35');
+    expect(out.startsWith('.slide {')).toBe(true);
   });
 });

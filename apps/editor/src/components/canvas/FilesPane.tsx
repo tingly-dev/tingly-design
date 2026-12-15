@@ -23,7 +23,7 @@ interface Entry {
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'];
 const TEXT_EXTS = ['md', 'txt', 'json', 'csv', 'tsv', 'css', 'js', 'mjs', 'html', 'svg', 'xml', 'yml', 'yaml'];
 const direct = (path: string) => /^(uploads|assets|data|fonts|ds)\//.test(path);
-const canPlace = (path: string) => canCallApi('put') && (direct(path) || canCallApi('upload'));
+const canPutOnCanvas = (path: string) => canCallApi('put') && (direct(path) || canCallApi('upload'));
 const IMAGE_MAX = 800;
 const TEXT_LIMIT = 200_000;
 
@@ -43,10 +43,12 @@ function sizeOfUrl(url: string): Promise<{ w: number; h: number }> {
  * The canvas's files list: the project folder as it is on disk — what the person
  * brought in, what a tool just wrote, beside the editor's own files. It is a tab of
  * the right panel (.design/files-pane.md): list, preview and copy path are
- * kind-neutral, "put on canvas" is the canvas step.
+ * kind-neutral, "put on canvas" is the canvas step. A design system shows the same list as its
+ * Files page (`place` off), with the files its page writes marked as generated.
  */
-export function FilesPane() {
+export function FilesPane({ place = true, generated }: { place?: boolean; generated?: (path: string) => boolean } = {}) {
   const { t } = useTranslation();
+  const canPlace = (path: string) => place && canPutOnCanvas(path);
   const project = useStore((s) => s.project);
   // the editor already merges every folder event (an edit, an upload, an outside write) into this number
   const assetRev = useStore((s) => s.assetRev);
@@ -127,6 +129,7 @@ export function FilesPane() {
             <FileText />
           )}
           <span className="fnn">{name}</span>
+          {generated?.(e.path) && <span className="fgen">{t('files.generated')}</span>}
         </button>
         <span className="fsize">{fmtSize(e.size)}</span>
         <RowMenu label={e.path}>
@@ -184,13 +187,13 @@ export function FilesPane() {
           ))
         )}
       </div>
-      {preview && <FilePreview project={project!} entry={preview} onPlace={() => void putOnCanvas(preview)} onDownload={() => void downloadEntry(preview)} onClose={() => setPreview(null)} />}
+      {preview && <FilePreview project={project!} entry={preview} onPlace={canPlace(preview.path) ? () => void putOnCanvas(preview) : undefined} onDownload={() => void downloadEntry(preview)} onClose={() => setPreview(null)} />}
     </div>
   );
 }
 
 /** A file opened from the list: pictures drawn, text read only, the rest pointed at a new window. */
-function FilePreview({ project, entry, onPlace, onDownload, onClose }: { project: string; entry: Entry; onPlace: () => void; onDownload: () => void; onClose: () => void }) {
+function FilePreview({ project, entry, onPlace, onDownload, onClose }: { project: string; entry: Entry; onPlace?: () => void; onDownload: () => void; onClose: () => void }) {
   const { t } = useTranslation();
   const name = entry.path.split('/').pop()!;
   const kind = IMAGE_EXTS.includes(ext(entry.path)) ? 'image' : TEXT_EXTS.includes(ext(entry.path)) ? 'text' : 'other';
@@ -226,7 +229,7 @@ function FilePreview({ project, entry, onPlace, onDownload, onClose }: { project
       <div className="fp-foot">
         <span>{fmtSize(entry.size)}</span>
         <span style={{ flex: 1 }} />
-        {kind === 'image' && canPlace(entry.path) && (
+        {kind === 'image' && onPlace && (
           <button className="btn sm" onClick={onPlace}>
             {t('files.menu.putOnCanvas')}
           </button>

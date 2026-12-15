@@ -8,6 +8,7 @@ import { TransitionMarker } from './TransitionMarker';
 import { BeatMarkers } from './BeatMarkers';
 import { listenDrag } from './drag';
 import { ItemMenuItems } from '../ItemMenu';
+import { sceneLink } from '../../pageLink';
 import { Menu, MenuItem } from '../Menu';
 import { SendToItems } from '../SendTo';
 import { copyPageById } from '../../pageClipboard';
@@ -473,6 +474,7 @@ export function Timeline(p: {
                     <SendToItems page={menu.id} close={() => setMenu(null)} />
                   </>
                 }
+                onCopyLink={sceneLink(menu.id)}
                 onDelete={() => void deleteScene(menu.id)}
               />
             </Menu>

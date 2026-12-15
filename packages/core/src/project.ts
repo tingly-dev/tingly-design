@@ -7,16 +7,17 @@
  */
 import { CANVAS_FILE, isBoardFile, parseCanvas } from './canvas';
 import { checkCanvas } from './canvasCheck';
-import { DASH_INDEX, DASH_PAGE, datasetIdOf, parseDash, parseDataset } from './dash';
+import { DASH_INDEX, DASH_PAGE, dashLang, datasetIdOf, parseDash, parseDataset } from './dash';
 import { DECK_FILE, deckOrder, deckSize, parseDeck, slideFile } from './deck';
 import type { ProjectKind } from './kinds';
-import { DS_INDEX, DS_TOKENS, parseDsIndex, resolveTokens } from './designSystem';
+import { DS_INDEX, DS_TOKENS, componentNames, dsEditing, parseDsIndex, resolveTokens } from './designSystem';
 import { themeRecordOf } from './theme';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';
 import { INDEX_FILE } from './launcher';
 import { MOTION_FILE, hardCuts, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene } from './motion';
 import { parseDc } from './parse';
 import { checkSlide, type IssueLevel } from './slides';
+import { checkDeckCss, deckFormat } from './slideFormat';
 import { slidePlaceholders } from './deckCheck';
 
 /** The project's text files, path → content, as the server reads them. */
@@ -135,10 +136,11 @@ const OUTLINE: Record<ProjectKind, (index: string | undefined, files: ProjectFil
     const items: OutlineItem[] = [
       ...tokens.colors.map((c) => ({ type: 'color', id: c.name })),
       ...Object.keys(tokens.families).map((id) => ({ type: 'font', id })),
-      ...Object.keys(files)
-        .filter((f) => /^components\/[^/]+\.html$/.test(f))
-        .sort()
-        .map((f) => ({ type: 'component', id: f.slice('components/'.length, -'.html'.length), file: f })),
+      ...componentNames(Object.keys(files), files['components/bundle.js']).map((id) => ({
+        type: 'component',
+        id,
+        file: files[`components/${id}/preview.html`] !== undefined ? `components/${id}/preview.html` : `components/${id}/README.md`,
+      })),
     ];
     return { title: ds.title, items };
   },
@@ -168,6 +170,8 @@ export interface ProjectSettings {
   speed?: number;
   /** Docs: the look of the whole doc. */
   look?: { headingFont: string; bodyFont: string; width: string; lang: string };
+  /** Dashboard: the language the page is written in (dash.json `lang`), when it names one. */
+  lang?: string;
   /** Dashboard: where each dataset's rows come from (a `data/` file or `connector/tool`), and whether it fails to read. */
   datasets?: { id: string; source?: string; broken?: boolean }[];
   /** Canvas, slides, docs, motion: the pages of other projects linked in (`.design/cross-kind-embedding.md`): copies, not to be edited by hand. */
@@ -178,6 +182,8 @@ export interface ProjectSettings {
   colors?: string[];
   colorCount?: number;
   fonts?: Record<string, string>;
+  /** Design system: set when the index says it is not edited here (`code`: synced from a codebase by `/design-sync`; `off`). */
+  editing?: 'code' | 'off';
 }
 
 const namespacesOf = (list: unknown): string[] => (Array.isArray(list) ? list : []).flatMap((r) => (isObject(r) && typeof r.namespace === 'string' ? [r.namespace] : []));
@@ -218,8 +224,10 @@ const SETTINGS: Record<ProjectKind, (index: string | undefined, files: ProjectFi
     const d = parseDoc(index);
     return { look: { ...d.settings }, designSystems: namespacesOf(d.designSystems), ...themeSetting(d), ...linkedSetting(index) };
   },
-  dashboard(_index, files) {
+  dashboard(index, files) {
+    const lang = dashLang(parseDash(index));
     return {
+      ...(lang ? { lang } : {}),
       datasets: Object.keys(files)
         .filter((f) => datasetIdOf(f))
         .sort()
@@ -233,8 +241,11 @@ const SETTINGS: Record<ProjectKind, (index: string | undefined, files: ProjectFi
   },
   'design-system'(index, files) {
     const tokens = resolveTokens(json(files[DS_TOKENS]) ?? {});
+    const ds = parseDsIndex(index);
+    const editing = dsEditing(ds);
     return {
-      namespace: parseDsIndex(index).namespace,
+      namespace: ds.namespace,
+      ...(editing ? { editing } : {}),
       themes: tokens.themes.map((t) => t.id),
       colors: tokens.colors.slice(0, NAMES_MAX).map((c) => c.name),
       colorCount: tokens.colors.length,
@@ -291,8 +302,14 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
   slides({ files, out, missing, issues }) {
     const d = parseDeck(files[DECK_FILE]);
     for (const id of d.order) if (files[slideFile(id)] === undefined) missing(DECK_FILE, slideFile(id));
+    // an HTML deck: its shared stylesheet must be there, and is checked like a slide
+    const format = deckFormat(d);
+    for (const css of format?.shared ?? []) {
+      if (files[css] === undefined) missing(DECK_FILE, css);
+      else for (const i of checkDeckCss(files[css])) if (i.level !== 'note') out.push({ level: i.level, file: css, code: 'issue', message: `line ${i.line}: ${i.message}` });
+    }
     for (const id of deckOrder(d, Object.keys(files))) {
-      issues(slideFile(id), checkSlide(parseDc(files[slideFile(id)]), id));
+      issues(slideFile(id), checkSlide(parseDc(files[slideFile(id)]), id, { html: !!format }));
       for (const f of slidePlaceholders(slideFile(id), files[slideFile(id)])) out.push({ level: 'warning', file: f.file, code: 'slides', rule: f.rule, params: { text: f.text } });
     }
   },

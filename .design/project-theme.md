@@ -59,7 +59,7 @@
 - 换完的 toast 带 Undo：栈顶还是这一步就等于 ⌘Z；之后又做了别的，就按换之前的内容把还保持着换完样子的文件写回（之后又被改过的不动，并说一声）。
 - "原样"在没有东西可回去时（作品打开时颜色就已经是某个系统的）是灰的，并说明原因；这时来回切换亮暗仍然是可逆的。
 
-**范围：** 画布永远是所有画板。幻灯片有一个"应用到：所有幻灯片 | 这一页"的选择，默认所有页；"这一页"只改当前页，不写 `theme` 记录（这一页和整套可以穿不同的主题，记录说的是整套）。
+**范围：** 画布永远是所有画板。幻灯片有一个"应用到：所有幻灯片 | 这一页"的选择，默认所有页；"这一页"只改当前页，不写 `theme` 记录（这一页和整套可以穿不同的主题，记录说的是整套）。HTML deck 的共用 `deck.css` 只在"所有幻灯片"时一起改写（读成一个 `<style>` 块，`:root` 变量的值同样按角色换；`themeSourceOf` / `applyThemePlanTo`，见 [slides-html-css.md](./slides-html-css.md) §3.6），设计系统同步也一样。
 
 **让 AI 知道：** 换主题通过 `recordChange` 告诉 Claude Code（[config-awareness.md](./config-awareness.md)）：`describeChange` 一句话说换成了什么、哪些没动；`settingsProject` 里带着现在的 `theme`；`.claude/skills` 里写明 `theme` 键是编辑器维护的，别删。
 

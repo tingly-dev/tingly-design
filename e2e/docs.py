@@ -202,9 +202,34 @@ async def main():
         await pg.locator('.bubble button[aria-label="评论"]').click()
         await pg.locator('.crail textarea').fill('Worth quoting on the first slide of the intro deck.')
         await pg.locator('.crail button', has_text='发送').first.click()
-        ok = await wait_for(lambda: len(threads()) == 3 and threads()[2]['tab'] == 'overview' and threads()[2]['quote'] == quote and quote in tab('overview'))
+        ok = await wait_for(lambda: len(threads()) == 4 and threads()[3]['tab'] == 'overview' and threads()[3]['quote'] == quote and quote in tab('overview'))
         check('a new comment pinned to the selected words', ok, json.dumps(threads()[-1], ensure_ascii=False)[:300])
         await expect(body.locator('.cmark')).to_have_count(1)
+        # a note on the whole tab: pinned to no words, listed above the threads on words
+        await pg.locator('.crail .cnote-add').click()
+        await pg.locator('.crail textarea').fill('Shorten the intro before the review.')
+        await pg.locator('.crail button', has_text='发送').first.click()
+        ok = await wait_for(lambda: len(threads()) == 5 and threads()[4]['quote'] == '' and threads()[4]['tab'] == 'overview')
+        check('a note on the whole tab is a thread with no words', ok, json.dumps(threads()[-1], ensure_ascii=False)[:300])
+        await expect(pg.locator('.crail .cgroup').first).to_have_text('整个标签页')
+        check('the note heads the rail and marks no words', await pg.locator('.crail .cthread').first.locator('.cquote').count() == 0 and await body.locator('.cmark').count() == 1)
+        # a thread whose words left the tab, handed to Claude and not answered yet: the rail says both
+        c = json.loads(read(os.path.join(DOC, 'comments.json')))
+        c['threads'].append({'id': 't-gone', 'tab': 'overview', 'quote': 'words no longer here', 'asked': '2026-12-15T10:00:00Z', 'comments': [{'id': 't-gone-1', 'author': 'Lena', 'text': 'Tighten this.', 'at': '2026-12-15T09:59:00Z'}]})
+        with open(os.path.join(DOC, 'comments.json'), 'w') as f: f.write(json.dumps(c, ensure_ascii=False, indent=2) + '\n')
+        gone = pg.locator('.crail .cthread[data-thread="t-gone"]')
+        await expect(gone.locator('.cquote.lost')).to_have_count(1)
+        check('a thread whose words are gone says so', await gone.locator('.cstate', has_text='已经不在本页').count() == 1)
+        check('a thread handed to Claude waits for its reply', await gone.locator('.cstate.asked').count() == 1)
+        c['threads'][-1]['comments'].append({'id': 't-gone-c2', 'author': 'Claude', 'text': 'Tightened.', 'at': '2026-12-15T10:02:00Z'})
+        with open(os.path.join(DOC, 'comments.json'), 'w') as f: f.write(json.dumps(c, ensure_ascii=False, indent=2) + '\n')
+        await expect(gone.locator('.cstate.asked')).to_have_count(0)
+        # a link to another tab's heading opens that tab (⌘/Ctrl-click, as any link)
+        await body.locator('a[href="workflow.md#model-settings"]').click(modifiers=['ControlOrMeta'])
+        await expect(body.locator('h1')).to_have_text('Workflow')
+        check('a link to another tab opens it', await pg.locator('.tabrow.on .tabname').inner_text() == 'Workflow' and len(pg.context.pages) == 1)
+        await pg.locator('.tabname', has_text='Overview').click()
+        await expect(body.locator('h1')).to_have_text('Tingly Design handbook')
 
         # --- tabs ---------------------------------------------------------------------------
         await pg.locator('.addtab').click()
@@ -231,7 +256,7 @@ async def main():
         # the tab menu's duplicate (the same entry every kind's list menu has): a copy of the text right after the tab
         await pg.locator('.tabrow', has_text='Overview').first.hover()
         await pg.locator('.tabrow', has_text='Overview').first.locator('.more').click()
-        await pg.locator('.menu .mi', has_text='复制').click()
+        await pg.get_by_role('menuitem', name='复制', exact=True).click()
         ok = await wait_for(lambda: len(index()['tabs']) == 6 and index()['tabs'][1]['title'] == 'Overview 副本' and tab(index()['tabs'][1]['id']) == tab('overview'))
         check('duplicating a tab copies its text right after it', ok, json.dumps(index()['tabs'], ensure_ascii=False))
         await pg.locator('.tabrow.on .more').click()
@@ -429,7 +454,8 @@ async def main():
         async with pg.expect_download() as dl:
             await pg.get_by_role('menuitem', name='HTML 网页').click()
         html = read(await (await dl.value).path())
-        check('export the whole doc as HTML', '<h1>Project kinds</h1>' in html and '<table>' in html and 'overflow-x:auto' in html)
+        check('export the whole doc as HTML', re.search(r'<h1 id="[^"]+">Project kinds</h1>', html) and '<table>' in html and 'overflow-x:auto' in html)
+        check('…headings carry their anchors and a link to another tab\'s heading points at it', '<h2 id="model-settings">Model settings</h2>' in html and 'href="#model-settings"' in html and 'workflow.md#' not in html)
         check('…and a picture with a caption is a figure under it', '<figure>' in html and '<figcaption>One write-back engine</figcaption>' in html, html[html.find('architecture.svg') - 80:html.find('architecture.svg') + 160])
 
         # --- a new doc ----------------------------------------------------------------------------

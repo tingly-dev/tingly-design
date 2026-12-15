@@ -6,6 +6,7 @@ export default {
     importedWithNote_one: 'Imported {{name}}: {{count}} artboard; a note beside it lists what didn\'t come across.',
     importedWithNote_other: 'Imported {{name}}: {{count}} artboards; a note beside them lists what didn\'t come across.',
     placedOne: 'Placed {{name}}.',
+    filledSlot: 'Put {{name}} in the picture slot.',
     placedImages_one: 'Placed {{count}} image.',
     placedImages_other: 'Placed {{count}} images.',
   },

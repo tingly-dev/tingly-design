@@ -131,6 +131,12 @@ describe('history --since', () => {
 });
 
 describe('settingsProject', () => {
+  it('says when a design system is not edited here', () => {
+    const files: ProjectFiles = { 'design-system.json': '{"title":"Acme","namespace":"Acme","editing":"code"}', 'tokens.json': '{}' };
+    expect(settingsProject('design-system', files).editing).toBe('code');
+    expect(settingsProject('design-system', { ...files, 'design-system.json': '{"namespace":"Acme"}' })).not.toHaveProperty('editing');
+  });
+
   it('reads each kind\'s settings as data', () => {
     const files = {
       'motion.json': JSON.stringify({ v: 1, title: 'T', formats: { wide: { size: [1920, 1080] }, tall: { size: [1080, 1920] } }, fps: 24, order: [], speed: 2 }),

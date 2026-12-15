@@ -7,6 +7,7 @@ export default {
     imported_other: '已导入 {{name}}：{{count}} 个画板。',
     importedWithNote_other: '已导入 {{name}}：{{count}} 个画板，旁边的便签写了没带过来的东西。',
     placedOne: '已放上 {{name}}。',
+    filledSlot: '已把 {{name}} 放进图片位。',
     placedImages_other: '已放上 {{count}} 张图片。',
   },
   needsScripts: '这个页面要运行脚本才会显示内容，编辑器里不运行导入页面的脚本。请在终端用 `pnpm dc-import html <文件>` 导入。',

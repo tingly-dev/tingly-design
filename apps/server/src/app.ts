@@ -7,7 +7,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { DS_TOKENS, PROJECT_KINDS, bearerToken, cleanParticipant, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
+import { PROJECT_KINDS, bearerToken, cleanParticipant, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
 import { HttpError, LINKS_ON, folderGroups, openFolderGroup, closeFolderGroup, readRefs, writeRefs, createProject, createProjectIn, inspectFolder, browseFolder, showPath, linkFolder, unlinkProject, isProjectName, kindOf, listProjects, readGroups, resolveKey, setGroup, projectDir, readOne, readProject, removeFile, safeRel, withLock, writeAtomic } from './store';
 import { duplicateProject } from './duplicate';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash';
@@ -35,7 +35,7 @@ import { registerHistory } from './routes/history';
 import { registerGit } from './routes/git';
 import { registerVersions } from './routes/versions';
 import { registerMotion } from './routes/motion';
-import { afterTokens, claudeCliReady } from './routes/shared';
+import { afterDsChange, claudeCliReady } from './routes/shared';
 
 const ACTORS: Actor[] = ['human', 'jquery', 'claude', 'external', 'undo'];
 /** The editor window a save came from (`x-dc-client`), passed on with its file event. */
@@ -334,8 +334,8 @@ app.patch('/api/projects/:p', async (c) => {
 
 app.get('/api/projects/:p/files', async (c) => {
   const p = c.req.param('p');
-  // a system made before the README's usage section existed gets it when it is opened
-  await afterTokens(p, 'human');
+  // a system made before its generated files existed (or changed while no server ran) gets them when it is opened
+  await afterDsChange(p, 'human');
   return c.json({ files: await readProject(p) });
 });
 
@@ -367,7 +367,7 @@ app.put('/api/projects/:p/file', async (c) => {
       prompt: body.prompt?.slice(0, 400),
       version,
     });
-    if (rel === DS_TOKENS) await afterTokens(p, actor);
+    await afterDsChange(p, actor, rel);
     return c.json({ version });
   });
 });
@@ -399,6 +399,7 @@ app.delete('/api/projects/:p/file', async (c) => {
     await removeFile(p, rel);
     publish(p, { type: 'delete', path: rel, actor: 'human' });
     await record(p, { actor: 'human', file: rel, summary: 'artboard file deleted' });
+    await afterDsChange(p, 'human', rel);
     return c.json({ ok: true });
   });
 });

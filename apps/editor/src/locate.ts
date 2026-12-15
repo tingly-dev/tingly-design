@@ -2,6 +2,7 @@ import { DASH_PAGE, slideIdOf, type ProjectKind } from '@dc/core';
 import { focusBoard } from './components/canvas/view';
 import { hasTab, openTab } from './components/docs/docs';
 import { motionLocator } from './components/motion/motion';
+import { goToSlide } from './components/slides/slides';
 import { useDash } from './components/dash/dash';
 import { canvasOf, openPane, slideIds, useStore } from './store';
 
@@ -22,7 +23,7 @@ export const LOCATE: Record<ProjectKind, ((file: string) => boolean) | null> = {
   slides: (file) => {
     const slide = slideIdOf(file);
     if (!slide || !slideIds(useStore.getState()).includes(slide)) return false;
-    useStore.setState({ slide });
+    goToSlide(slide);
     return true;
   },
   'design-system': null,

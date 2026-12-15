@@ -1,6 +1,7 @@
 import { editorQuery, showExports } from '../../sdk/runtime';
 import { Box } from '@mui/material';
 import { ItemMenuItems } from '../ItemMenu';
+import { tabLink } from '../../pageLink';
 import { Menu, MenuItem } from '../Menu';
 import { RowMenu } from '../RowMenu';
 import { InlineRename } from '../InlineRename';
@@ -30,7 +31,7 @@ import {
 } from '@tabler/icons-react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { DOC_FULL_COLUMN, DOC_WIDTHS, docColumnOf, docDecorCss, docLookCss, docLookVars, docsViewContext, captionsAsFigures, lookFontCss, outlineOf, pageStems, tabFile, tabOrder, wordCount, type DocJson, type DocWidth } from '@dc/core';
+import { DOC_FULL_COLUMN, DOC_WIDTHS, docColumnOf, docDecorCss, docLookCss, docLookVars, docsViewContext, captionsAsFigures, lineOfText, lookFontCss, outlineOf, pageStems, tabFile, tabOrder, wordCount, type DocJson, type DocWidth } from '@dc/core';
 import { api, type DeletedTabGroup } from '../../api';
 import { display, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
@@ -89,6 +90,7 @@ function TabRow({ id, title, sub, current, first, last }: { id: string; title: s
             onDuplicate={() => duplicateTab(id)}
             onEarlier={first ? null : () => moveTab(id, -1)}
             onLater={last ? null : () => moveTab(id, 1)}
+            onCopyLink={tabLink(id)}
             onRename={() => setRenaming(true)}
             onDelete={() => void deleteTab(id)}
           />
@@ -460,13 +462,17 @@ export function DocsApp() {
               });
             }
             const lit = rail ? comments.threads.find((x) => x.id === useDocs.getState().thread && !x.resolved) : undefined;
+            const selection = e && from !== to ? e.state.doc.textBetween(from, to, '\n') : '';
+            const block = $from?.parent.textContent;
+            const source = tab ? display(useStore.getState(), tabFile(tab)) : undefined;
             return docsViewContext({
               title: order.find((x) => x.id === tab)?.title,
               file: tab ? tabFile(tab) : undefined,
               heading,
-              selection: e && from !== to ? e.state.doc.textBetween(from, to, '\n') : '',
-              block: $from?.parent.textContent,
-              thread: lit?.quote,
+              selection,
+              block,
+              thread: lit ? { id: lit.id, quote: lit.quote } : undefined,
+              line: source ? lineOfText(source, selection.trim() ? selection : (block ?? '')) : null,
             });
           }}
         />

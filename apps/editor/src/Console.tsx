@@ -13,6 +13,7 @@ import { ShortcutsHost } from './components/Shortcuts';
 import { VersionHistoryHost } from './components/VersionHistory';
 import { AiSettingsHost } from './components/AiSettingsHost';
 import { announceReady } from './host';
+import { applyPageLink } from './pageLink';
 import { t } from './i18n';
 import { editorUrl } from './preview';
 import { route } from './surface';
@@ -112,6 +113,12 @@ export function Console({ project, expectedKind, healthState, surface = 'console
     observer.observe(root);
     return () => observer.disconnect();
   }, [kind]);
+
+  // an address naming one page (`?at=<file>`) shows that page once the kind's editor is up (.design/page-links.md)
+  useEffect(() => {
+    if (!KindApp || !kind || mismatch) return;
+    return applyPageLink(kind);
+  }, [KindApp, kind, mismatch]);
 
   // the canvas editor is loaded: restore the page the launch state asked for and fit the boards
   useEffect(() => {

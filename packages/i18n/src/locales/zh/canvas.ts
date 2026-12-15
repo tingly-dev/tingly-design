@@ -185,6 +185,19 @@ export default {
     titleLabel: '标题',
     contentLabel: '便签内容',
   },
+  section: {
+    untitled: '分区',
+    defaultName: '分区 {{n}}',
+    label: '分区 {{name}}',
+    nameLabel: '分区名称',
+    hint: '拖动会连同圈住的内容一起移动；双击改名',
+  },
+  link: {
+    open: '打开',
+    openHint: '打开这张卡片指向的作品',
+    missing: '{{name}}（找不到了）',
+    broken: '打不开任何东西的链接',
+  },
   menu: {
     savePng: '保存为 PNG',
     copyImage: '复制原图片',

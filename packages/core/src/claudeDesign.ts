@@ -1,7 +1,9 @@
 import { CANVAS_FILE } from './canvas';
-import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
+import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, dashLang, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
 import { DECK_FILE } from './deck';
-import { DS_INDEX } from './designSystem';
+import { DECK_CSS } from './slideFormat';
+import { DS_INDEX, DS_README } from './designSystem';
+import { withoutOriginalAppendix } from './dsGenerated';
 import { DEFAULT_SETTINGS, DOC_INDEX, stringifyDoc, tabFile, type DocJson } from './docs';
 import type { ProjectKind } from './kinds';
 import { archiveKeeps } from './projectArchive';
@@ -27,7 +29,7 @@ export function hasClaudeDesign(kind: ProjectKind): kind is ClaudeDesignKind {
 
 /** Something the person should know after an exchange; the editor and command line say it in words (`claudeDesign.note.<key>`). */
 export interface ClaudeDesignNote {
-  key: 'missingPictures' | 'missingData' | 'connector' | 'localSystem' | 'slidePictures' | 'sqlite' | 'queryData';
+  key: 'missingPictures' | 'missingData' | 'connector' | 'localSystem' | 'slidePictures' | 'sqlite' | 'queryData' | 'localLinks' | 'dsAliases';
   params?: Record<string, string | number>;
 }
 
@@ -149,10 +151,74 @@ export function fromClaudeDesign(all: Files, match: PackageMatch): ClaudeDesignI
     const r = rel.slice(PROJECT_DIR.length);
     if (r && archiveKeeps(r, { journal: false })) project[r] = d;
   }
+  if (match.kind === 'design-system') dsAliases(project, notes);
   const assets = assetsIn(here, (p) => p.startsWith(PROJECT_DIR) || OUTSIDE.test(p));
   bringPictures(project, assets, here, notes, match.kind === 'design-system');
+  // the original page's generated README sections give way to ours, rebuilt from tokens.json when the project is made
+  if (match.kind === 'design-system' && project[DS_README]) {
+    const readme = text(project[DS_README]);
+    const kept = withoutOriginalAppendix(readme);
+    if (kept !== readme) project[DS_README] = bytes(kept);
+  }
+  if (match.kind === 'slides' && project[DECK_FILE]) project[DECK_FILE] = deckIndexIn(project[DECK_FILE]);
+  if (match.kind === 'design') renameLock(project, 'data-locked', 'data-lock');
   const index = project[match.kind === 'design' ? CANVAS_FILE : match.kind === 'slides' ? DECK_FILE : DS_INDEX];
   return { kind: match.kind, files: project, title: titleOf(index), notes };
+}
+
+const COMP = '[A-Za-z_$][A-Za-z0-9_$]*';
+/** The original type's other names for a design system's files, and design-sync's two-level layout (`format.md`, Aliases). */
+const DS_ALIASES: [RegExp, (m: RegExpExecArray) => string][] = [
+  [/^readme\.md$/i, () => DS_README],
+  [/^(components\/)?(_ds_bundle|bundle)\.js$/, () => 'components/bundle.js'],
+  [/^(components\/)?(_ds_bundle\.css|styles\.css)$/, () => 'components/bundle.css'],
+  [/^(components\/)?(components|index)\.d\.ts$/, () => 'components/index.d.ts'],
+  [new RegExp(`^components\\/(${COMP})\\.html$`), (m) => `components/${m[1]}/preview.html`],
+  [new RegExp(`^components\\/(${COMP})\\/index\\.html$`), (m) => `components/${m[1]}/preview.html`],
+  [new RegExp(`^components\\/(${COMP})\\.prompt\\.md$`), (m) => `components/${m[1]}/README.md`],
+  [new RegExp(`^components\\/(${COMP})\\/usage\\.md$`), (m) => `components/${m[1]}/README.md`],
+];
+const TWO_LEVEL = new RegExp(`^components\\/([^/]+)\\/(${COMP})\\/\\2\\.(html|prompt\\.md|d\\.ts)$`);
+
+/**
+ * A design system's files under the paths the original type also reads them from, moved to the one
+ * path this kind keeps (a file already at its own path wins); design-sync's
+ * `components/<group>/<Comp>/<Comp>.html` keeps its group in the card marker. `_ds_manifest.json`
+ * and the runtime residue (`_vendor/`, `_preview/`) go; `manifest.json` and `api/` are rebuilt.
+ */
+function dsAliases(project: Files, notes: ClaudeDesignNote[]): void {
+  let moved = 0;
+  const move = (from: string, to: string, data: Uint8Array) => {
+    delete project[from];
+    if (project[to]) return;
+    project[to] = data;
+    moved++;
+  };
+  for (const [rel, data] of Object.entries(project)) {
+    if (rel === '_ds_manifest.json' || /(^|\/)_(vendor|preview)\//.test(rel)) {
+      delete project[rel];
+      continue;
+    }
+    const two = TWO_LEVEL.exec(rel);
+    if (two && two[1] !== two[2]) {
+      const [, group, comp, ext] = two;
+      if (ext === 'html') {
+        const html = text(data);
+        const m = /^\s*<!--\s*@dsCard\b([^]*?)-->/.exec(html);
+        const marked = m ? (/\bgroup\s*=/.test(m[1]) ? html : html.replace(/@dsCard\b/, `@dsCard group="${group.replace(/"/g, '')}"`)) : `<!-- @dsCard group="${group.replace(/"/g, '')}" -->\n${html}`;
+        move(rel, `components/${comp}/preview.html`, bytes(marked));
+      } else move(rel, `components/${comp}/${ext === 'd.ts' ? `${comp}.d.ts` : 'README.md'}`, data);
+      continue;
+    }
+    for (const [re, to] of DS_ALIASES) {
+      const m = re.exec(rel);
+      if (!m) continue;
+      const dest = to(m);
+      if (dest !== rel) move(rel, dest, data);
+      break;
+    }
+  }
+  if (moved) notes.push({ key: 'dsAliases', params: { count: moved } });
 }
 
 function titleOf(index: Uint8Array | undefined): string | undefined {
@@ -180,7 +246,8 @@ function dashboardFrom(here: Files, notes: ClaudeDesignNote[]): ClaudeDesignImpo
   const meta = json(pick('dash/meta'));
   const params = json(pick('dash/params'));
   const files: Files = {};
-  files[DASH_INDEX] = bytes(stringifyDash(parseDash(JSON.stringify({ title: meta?.title, params: params ?? {} }))));
+  const lang = meta ? dashLang(meta) : undefined;
+  files[DASH_INDEX] = bytes(stringifyDash(parseDash(JSON.stringify({ title: meta?.title, ...(lang ? { lang } : {}), params: params ?? {} }))));
 
   // the page: files/<name> documents are {text}; a plain file is taken as it is; a saved index.html at the top works too
   let hasPage = false;
@@ -250,6 +317,15 @@ export function toClaudeDesign(kind: ClaudeDesignKind, project: Files, title: st
     const index = project[kind === 'design' ? CANVAS_FILE : kind === 'slides' ? DECK_FILE : DS_INDEX];
     const local = localSystems(index);
     if (local) notes.push({ key: 'localSystem', params: { count: local } });
+    if (kind === 'slides' && project[DECK_FILE]) out[`${PROJECT_DIR}${DECK_FILE}`] = deckIndexOut(project[DECK_FILE]);
+    if (kind === 'design') {
+      const outFiles: Files = {};
+      for (const [p, d] of Object.entries(out)) if (p.startsWith(PROJECT_DIR)) outFiles[p.slice(PROJECT_DIR.length)] = d;
+      renameLock(outFiles, 'data-lock', 'data-locked');
+      for (const [rel, d] of Object.entries(outFiles)) out[`${PROJECT_DIR}${rel}`] = d;
+      const links = localLinks(index);
+      if (links) notes.push({ key: 'localLinks', params: { count: links } });
+    }
     if (kind === 'slides') {
       const pics = new Set<string>();
       for (const [rel, d] of Object.entries(project)) if (/^slides\/.+\.html$/.test(rel)) for (const m of text(d).matchAll(/\bsrc="(uploads\/[^"]+)"/g)) pics.add(m[1]);
@@ -258,6 +334,65 @@ export function toClaudeDesign(kind: ClaudeDesignKind, project: Files, title: st
   }
   out['README.md'] = bytes(readme(kind, title, Object.keys(out).filter((p) => p !== 'README.md'), notes));
   return { files: out, notes };
+}
+
+/**
+ * An HTML deck's index as the original writes it and as TD does (`.design/slides-html-css.md`): the
+ * original names its shared stylesheet `project/deck.css` and a 4:3 deck `"size":"4:3"`; here the deck
+ * folder is the project, so it is `deck.css`, and every size is `[w, h]`.
+ */
+function deckIndexIn(index: Uint8Array): Uint8Array {
+  return rewriteDeck(index, (d) => {
+    const f = d.format as { shared?: unknown } | undefined;
+    if (f && typeof f === 'object' && Array.isArray(f.shared)) f.shared = f.shared.map((p) => (typeof p === 'string' ? p.replace(/^\.?\/?project\//, '') : p));
+    if (d.size === '4:3') d.size = [1440, 1080];
+  });
+}
+
+function deckIndexOut(index: Uint8Array): Uint8Array {
+  return rewriteDeck(index, (d) => {
+    const f = d.format as { shared?: unknown } | undefined;
+    if (f && typeof f === 'object' && Array.isArray(f.shared)) f.shared = f.shared.map((p) => (p === DECK_CSS ? `${PROJECT_DIR}${DECK_CSS}` : p));
+    if (Array.isArray(d.size) && d.size[0] === 1440 && d.size[1] === 1080) d.size = '4:3';
+  });
+}
+
+function rewriteDeck(index: Uint8Array, change: (d: Record<string, unknown>) => void): Uint8Array {
+  try {
+    const d = JSON.parse(text(index));
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return index;
+    const before = JSON.stringify(d);
+    change(d);
+    return JSON.stringify(d) === before ? index : bytes(JSON.stringify(d, null, 2) + '\n');
+  } catch {
+    return index;
+  }
+}
+
+/**
+ * An element's lock: the original writes `data-locked`, this editor `data-lock` (the layers panel's
+ * lock, shared with slides and motion). Renamed in an artboard's tags both ways, so a lock survives
+ * the trip; text and scripts are left as written.
+ */
+function renameLock(files: Files, from: string, to: string): void {
+  const re = new RegExp(`(<[A-Za-z][^<>]*?\\s)${from}(?=[\\s=/>])`, 'g');
+  for (const [rel, d] of Object.entries(files)) {
+    if (!/\.dc\.html$/.test(rel)) continue;
+    const src = text(d);
+    if (!src.includes(from)) continue;
+    const next = src.replace(re, `$1${to}`);
+    if (next !== src) files[rel] = bytes(next);
+  }
+}
+
+/** Link cards that open a project of this editor (`?p=<name>`), which the original cannot follow. */
+function localLinks(index: Uint8Array | undefined): number {
+  try {
+    const notes = JSON.parse(text(index ?? new Uint8Array())).notes as Record<string, { kind?: string; href?: string }> | undefined;
+    return Object.values(notes ?? {}).filter((n) => n?.kind === 'link' && /^\?p=/.test(String(n.href ?? ''))).length;
+  } catch {
+    return 0;
+  }
 }
 
 function localSystems(index: Uint8Array | undefined): number {
@@ -271,7 +406,8 @@ function localSystems(index: Uint8Array | undefined): number {
 
 function dashboardTo(project: Files, out: Files, notes: ClaudeDesignNote[], queries: Record<string, Table>): void {
   const dash = parseDash(project[DASH_INDEX] ? text(project[DASH_INDEX]) : undefined);
-  out['dash/meta.json'] = bytes(JSON.stringify({ title: dash.title }, null, 2) + '\n');
+  const lang = dashLang(dash);
+  out['dash/meta.json'] = bytes(JSON.stringify({ title: dash.title, ...(lang ? { lang } : {}) }, null, 2) + '\n');
   if (Object.keys(dash.params).length) out['dash/params.json'] = bytes(JSON.stringify(dash.params, null, 2) + '\n');
   let sqlite = false;
   let materialized = 0;
@@ -345,6 +481,7 @@ function readme(kind: ClaudeDesignKind, title: string, files: string[], notes: C
   const hints: Partial<Record<ClaudeDesignNote['key'], string>> = {
     slidePictures: '- Pictures under `project/uploads/` are referenced by relative path. A slide may only use `/_blob/<id>` or a design system\'s file: upload them as assets and point each `<img src>` at the reply\'s `url` before publishing.',
     localSystem: '- `designSystems` still names a design system that lived in Tingly Design (`projects/<name>`). Install the real one as the SKILL.md says, or drop the record.',
+    localLinks: '- Some link cards in `notes` (`kind: "link"`) open a Tingly Design project (`href` `?p=<name>`). Publish that work as its own artifact and set `href` to its claude.ai link, or remove the card.',
     connector: '- Some datasets query a connector (`source.kind: "query"`) that may not exist in the artifact\'s workspace; point them at one that does or replace them with an attached file.',
     queryData: '- SQLite queries went out with their rows: each has a `blobs/<id>.csv`, its dataset points at it (`source.kind: "file"`) and keeps the call in `request`. Upload the CSV as an asset and set that dataset\'s `source.url` to the reply\'s `url`.',
     sqlite: '- The project read a local SQLite database; the database itself is not included, because the original Dashboard cannot read one. Queries whose rows could not be read are still `source.kind: "query"` — run them and attach the rows as a file.',

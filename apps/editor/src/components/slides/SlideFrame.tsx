@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { deckSize, faceMarkup, retypeKind, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
+import { DECK_CSS, deckSize, faceMarkup, isHtmlDeck, retypeKind, sandboxDoc, slideFile, slideHeadMarkup, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
 import { useSlideImages } from './slideImages';
 import { api } from '../../api';
 import { deckOf, display, parsed, toast, useStore } from '../../store';
@@ -66,7 +66,11 @@ export const SlideFrame = memo(function SlideFrame({
   const boards = useBoardFiles([file]);
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
-  const deckHead = useStore((s) => (scene ? '' : faceMarkup(deckOf(s))));
+  // the deck's typefaces and, in an HTML deck, its shared deck.css (read again when it changes)
+  const deckCss = useStore((s) => (scene ? undefined : display(s, DECK_CSS)));
+  const deck = useStore((s) => (scene ? null : deckOf(s)));
+  const deckHead = useMemo(() => (deck ? slideHeadMarkup(deck, (p) => (p === DECK_CSS ? deckCss : undefined)) : ''), [deck, deckCss]);
+  const html = !scene && isHtmlDeck(deck);
   const faces = scene?.faces;
   const head = useMemo(() => (faces ? faceMarkup({ faces } as DeckJson) : deckHead), [faces, deckHead]);
   const deckW = useStore((s) => deckSize(deckOf(s))[0]);
@@ -92,7 +96,7 @@ export const SlideFrame = memo(function SlideFrame({
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
   const mode = use === 'present' ? 'play' : 'edit';
   const images = useSlideImages(project, source, assetRev);
-  const slide = useMemo(() => ({ head, images: images ?? undefined, base: project ? api.frameBase(project, assetRev) : '', still: use === 'thumb', size: [W, H] as [number, number] }), [head, images, project, use, assetRev, W, H]);
+  const slide = useMemo(() => ({ head, images: images ?? undefined, base: project ? api.frameBase(project, assetRev) : '', still: use === 'thumb', size: [W, H] as [number, number], html }), [head, images, project, use, assetRev, W, H, html]);
   const stepsCb = useRef(onSteps);
   stepsCb.current = onSteps;
 

@@ -60,6 +60,11 @@ export default {
     right: 'From right',
     scale: 'Scale',
     pop: 'Pop',
+    /** an HTML deck's click step: class="fragment" on any element */
+    appears: 'Appears',
+    withSlide: 'With the slide',
+    onItsClick: 'On a click',
+    fragmentHint: 'How it looks before its click is the .fragment rule in deck.css; after it, .fragment.visible.',
   },
   /** deck layouts: reusable page skeletons a deck's slides are built from */
   layout: {

@@ -25,13 +25,14 @@
 | 我们的类型 | 原版 | 包里 | 导入时 |
 |---|---|---|---|
 | 画布 | Design | `project/canvas.json`、`project/*.dc.html` | `project/` 里的整个内容就是项目 |
-| 幻灯片 | Slides | `project/deck.json`、`project/slides/<id>.html` | 同上 |
+| 幻灯片 | Slides | `project/deck.json`、`project/deck.css`、`project/slides/<id>.html`（HTML deck 的 `format.shared` 在原版写 `project/deck.css`、4:3 写 `"size":"4:3"`，这里是 `deck.css` 和 `[1440, 1080]`，进出时改写，见 slides-html-css.md） | 同上 |
 | 设计系统 | Design System | `project/design-system.json`、`tokens.json`、`README.md`、`components/`、`assets/`、`fonts/` | 同上 |
 | 看板 | Dashboard | 存储文档一份一个文件：`dash/meta.json`、`dash/params.json`、`datasets/<id>.json`、`files/<名字>`；附加的数据放 `blobs/<名字>` | 合成 `dash.json`，页面放 `files/`，数据放 `data/` |
 | 文档 | Docs | 原版没有文件 | 原版的"导出为 Markdown"导入成一份新文档（一个标签页，标题取第一个 `#`）；导出走 Markdown 本身 |
 | 动效 | 无 | — | — |
 
 - **认类型**：看有没有 `project/` 下的 `deck.json`、`canvas.json`、`design-system.json`，有 `dash/meta` 就是看板；没有 `dash/meta` 时，同一层里有 `datasets/` 和页面（`index.html` 或 `files/index.html`）也算看板，但那一层有 `dash.json` 的是自己的看板文件夹（手工压的 zip、按文件夹导入），不认作原版；包可以被一层文件夹包着（Claude Code 存下来的目录）。有 `tingly-design.json` 的是自己的 .zip，先按它走，所以两种 .zip 共用同一个“导入项目包（.zip）…”，不冲突。
+- **画布的锁和卡片**：原版把元素的锁写成 `data-locked`，这里是图层面板的 `data-lock`（幻灯片、动效共用），导入时在画板的标签里改成 `data-lock`，导出时改回去，文字和脚本不动；`notes` 里的分区和链接卡片原样进出，指向这里项目（`?p=`）的卡片在导出说明里提醒换成作品链接（[canvas-sections.md](./canvas-sections.md)）。
 - **图片**：原版把图片放进素材库，引用写 `/_blob/<id>`，Claude Code 读素材时存成 `<id>.<扩展名>`。导入时在包里找这些文件，放进 `uploads/`（人带进来的东西放 `uploads/`，[import-into-project.md](./import-into-project.md)）并改写引用；找不到的不改，数一数告诉人。
 - **看板的数据**：原版的文件数据集指向 `/_blob/<id>`，按同样的办法在包里找；找不到的数据集原样保留，由检查器在"问题"里列出，接上文件即可。导出时数据放 `blobs/`，数据集的 `url` 指向它。SQLite 查询的数据集在导出时当场跑一遍（服务端读项目跑，跑不动的保持查询），行按 CSV 写成 `blobs/<数据集 id>.csv`，数据集改成指向它的文件数据集，原来的查询留在数据集的 `request` 里（编辑器"暂停的查询"本来就是这一对）；数据库本身仍不带，原版读不了。全部 SQLite 查询都带上了行时，不再为数据库本身打扰人。README 里写发布前要把这些 CSV 作为素材上传、把 `url` 换成返回的。
 - **导出不带**：改动记录、`.git`、`renders/`、本机的运行记录（和 [project-archive.md](./project-archive.md) 一致）；也不带本地的 SQLite 数据库：原版 Dashboard 读不了。

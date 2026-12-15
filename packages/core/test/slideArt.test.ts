@@ -33,9 +33,9 @@ describe('shapeArt', () => {
 });
 
 describe('iconArt', () => {
-  it('draws a known icon at 48px unless the style sizes it', () => {
+  it('draws a known icon, leaving its 48px default size to the base stylesheet so a class can size it', () => {
     const art = iconArt('Check', 'color:red');
-    expect(art.style).toEqual({ width: '48px', height: '48px' });
+    expect(art.style).toEqual({});
     expect(art.inner).toContain(`<path d="${ICON_PATHS.Check}"/>`);
     expect(iconArt('Check', 'width:24px;height:24px').style).toEqual({});
   });
@@ -86,7 +86,7 @@ describe('drawSlideArt', () => {
     const out = drawSlideArt(source);
     expect(out).toContain('<section><h1>Hi</h1>');
     expect(out).toContain('<x-shape kind="ellipse" style="background:#fff;border-radius:50%"></x-shape>');
-    expect(out).toContain('<x-icon name="Check" style="width:48px;height:48px"><svg');
+    expect(out).toContain('<x-icon name="Check" style=""><svg');
     expect(out).toContain('<x-connector x1="0" y1="0" x2="100" y2="0" style="position:absolute;');
     expect(out).toContain('<path d="M0 0L100 0"');
   });

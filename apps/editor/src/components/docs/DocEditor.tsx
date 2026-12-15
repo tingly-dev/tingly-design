@@ -9,9 +9,9 @@ import { TableKit } from '@tiptap/extension-table';
 import Highlight from '@tiptap/extension-highlight';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
-import { quoteAt, tabFile } from '@dc/core';
+import { docLinkTarget, quoteAt, tabFile } from '@dc/core';
 import { display, openPane, toast, useStore } from '../../store';
-import { dateLocale, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
+import { dateLocale, followDocLink, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
 import { useTranslation } from 'react-i18next';
 import { t as tModule } from '../../i18n';
 import { CommentMarks, commentsKey, docText } from './docText';
@@ -102,6 +102,8 @@ export function DocEditor({ tab }: { tab: string }) {
           // ⌘-click / Ctrl-click opens the link; a plain click keeps placing the cursor for editing
           if ((ev.metaKey || ev.ctrlKey) && ev.button === 0) {
             const a = el.closest?.('a');
+            const href = a?.getAttribute('href');
+            if (href && followDocLink(href, tab)) return true;
             if (a?.href) {
               window.open(a.href, '_blank', 'noopener,noreferrer');
               return true;
@@ -240,14 +242,14 @@ export function DocEditor({ tab }: { tab: string }) {
             <IconHighlight size={16} stroke={1.7} aria-hidden="true" />
           </button>
           <TextColorPicker editor={editor} />
-          <OpenLink editor={editor} />
+          <OpenLink editor={editor} tab={tab} />
           <button
             className={editor.isActive('link') ? 'on' : ''}
             aria-label={t('docs.format.link')}
             onClick={() => {
               if (editor.isActive('link')) return void editor.chain().focus().unsetLink().run();
               const href = prompt(t('docs.format.linkPrompt'), 'https://');
-              if (href && /^(https?:|mailto:|\/|#|\.)/.test(href)) editor.chain().focus().setLink({ href }).run();
+              if (href && (/^(https?:|mailto:|\/|#|\.)/.test(href) || docLinkTarget(href))) editor.chain().focus().setLink({ href }).run();
             }}
           >
             {t('docs.format.link')}

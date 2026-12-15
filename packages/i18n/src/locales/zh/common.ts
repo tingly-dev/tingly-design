@@ -53,6 +53,7 @@ export default {
     delete: '删除',
     order: '置底 / 置顶（Alt+↑ ↓ 移动一层）',
     moveToBoard: '把选中的元素移到另一张画板',
+    section: '画一个分区，把画板和便签圈在一起',
     parent: '选中上一级 / 下一级',
     deselect: '取消选择、退出工具',
     slideStep: '切换幻灯片（未选中元素时）',
@@ -103,6 +104,9 @@ export default {
     moveEarlier: '前移',
     moveLater: '后移',
     moveToEnd: '移到最后',
+    copyLink: '复制链接',
+    linkCopied: '链接已复制，打开时直接到这一页。',
+    linkNotFound: '这个项目里已经没有“{{file}}”这一页，所以从开头打开。',
   },
   topbar: {
     rename: '双击改名',

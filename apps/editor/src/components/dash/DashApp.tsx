@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DASH_PAGE, sandboxDoc, type FromDash, type QuerySource } from '@dc/core';
+import { DASH_INDEX, DASH_PAGE, dashLang, parseDash, sandboxDoc, type FromDash, type QuerySource } from '@dc/core';
 import { display, openPane, toast, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
 import {
@@ -39,6 +39,42 @@ import { KindChat, KindJournal } from '../KindOverlays';
 import { replaceUrl } from '../../host';
 import { SERVER } from '../../base';
 import { currentLanguage, htmlLang, t as tr } from '../../i18n';
+
+/** How much of the page's foot the floating request bar covers (none when it sits in the conversation column). */
+function footNow(): number {
+  const main = document.querySelector('.dashmain');
+  const bar = main?.querySelector(':scope > .dsask:not(.chat-composer)');
+  if (!main || !bar) return 0;
+  return Math.max(0, main.getBoundingClientRect().bottom - bar.getBoundingClientRect().top);
+}
+
+/** Keeps the page told how much the request bar covers, as the bar grows, shrinks or moves away. */
+function useFoot(): void {
+  useEffect(() => {
+    let last = -1;
+    const tell = () => {
+      const px = Math.round(footNow());
+      if (px !== last) postFrame({ dc: 'dash-foot', px: (last = px) });
+    };
+    const ro = new ResizeObserver(tell);
+    const mo = new MutationObserver(() => {
+      ro.disconnect();
+      const main = document.querySelector('.dashmain');
+      if (main) ro.observe(main);
+      const bar = main?.querySelector(':scope > .dsask');
+      if (bar) ro.observe(bar);
+      tell();
+    });
+    const main = document.querySelector('.dashmain');
+    if (main) mo.observe(main, { childList: true, subtree: false, attributes: true, attributeFilter: ['class'] });
+    mo.takeRecords();
+    if (main) ro.observe(main);
+    const bar = main?.querySelector(':scope > .dsask');
+    if (bar) ro.observe(bar);
+    tell();
+    return () => (ro.disconnect(), mo.disconnect());
+  }, []);
+}
 
 const imageWaits = new Map<string, { ok: (b: Blob) => void; fail: (e: Error) => void }>();
 
@@ -155,7 +191,8 @@ function PageFrame() {
         if (slot === st.pending) setFrame(w);
         // a frame on stage that loaded again by itself (a language change) is handed its page again; what the old one reported is gone
         else if (st.pending === null) useDash.setState({ report: null, derived: {} });
-        w.postMessage({ dc: 'dash-page', files: pageFiles(), datasets: ids.current, params: d.params, theme: d.theme, link: decodeURIComponent(location.hash.slice(1)), mode: d.mode }, '*');
+        const pane = useStore.getState().pane;
+        w.postMessage({ dc: 'dash-page', files: pageFiles(), datasets: ids.current, params: d.params, theme: d.theme, link: decodeURIComponent(location.hash.slice(1)), mode: d.mode, lang: dashLang(parseDash(display(useStore.getState(), DASH_INDEX))), hold: pane === 'sources' || pane === 'code', foot: footNow() }, '*');
         return;
       }
       if (m.dc === 'dash-declared') {
@@ -247,12 +284,16 @@ function PageFrame() {
 
 /** Reload the page when its files change; reload datasets whose source changed. */
 function Watch() {
-  const pageKey = useStore((s) =>
-    Object.keys(s.files)
-      .filter((p) => p.startsWith('files/'))
-      .sort()
-      .map((p) => p + '\n' + (display(s, p) ?? ''))
-      .join('\0'),
+  const pageKey = useStore(
+    (s) =>
+      Object.keys(s.files)
+        .filter((p) => p.startsWith('files/'))
+        .sort()
+        .map((p) => p + '\n' + (display(s, p) ?? ''))
+        .join('\0') +
+      // the page is told its language when it loads
+      '\0lang=' +
+      (dashLang(parseDash(display(s, DASH_INDEX))) ?? ''),
   );
   const datasets = useDatasets();
   const first = useRef(true);
@@ -315,6 +356,12 @@ export function DashApp() {
   useEffect(() => {
     resetDash();
   }, [project]);
+  useFoot();
+  // a page that plays (a visual short) holds still while its sources or code are open beside it
+  const looking = side === 'sources' || side === 'code';
+  useEffect(() => {
+    postFrame({ dc: 'dash-hold', on: looking });
+  }, [looking]);
   useEffect(() => {
     document.title = t('dash.bar.docTitle', { title: index.title });
   }, [index.title, t]);

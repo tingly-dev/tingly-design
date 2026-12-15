@@ -33,7 +33,7 @@ describe('checkCanvas', () => {
   });
 
   it('matches order and boards', () => {
-    const c = canvas({ boards: { 'Main.dc.html': { x: 0, y: 0, w: 400, h: 300 }, 'B.dc.html': { x: 0, y: 0, w: 400, h: 300 } }, order: ['Main.dc.html', 'Main.dc.html', 'Gone.dc.html'] });
+    const c = canvas({ boards: { 'Main.dc.html': { x: 0, y: 0, w: 400, h: 300 }, 'B.dc.html': { x: 480, y: 0, w: 400, h: 300 } }, order: ['Main.dc.html', 'Main.dc.html', 'Gone.dc.html'] });
     const files = { 'Main.dc.html': board(ROOT), 'B.dc.html': board(ROOT), 'Stray.dc.html': board(ROOT) };
     expect(run(c, files).sort()).toEqual(
       ['canvas.json:1 order-duplicate', 'canvas.json:1 order-missing', 'canvas.json:1 order-unknown', 'Stray.dc.html:1 board-unlisted'].sort(),

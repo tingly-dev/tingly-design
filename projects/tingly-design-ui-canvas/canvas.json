@@ -49,8 +49,8 @@
       "title": "Launcher"
     },
     "Menus.dc.html": {
-      "x": 2524,
-      "y": 2960,
+      "x": 0,
+      "y": 13920,
       "w": 1720,
       "h": 2400,
       "title": "Menus and dialogs"
@@ -119,8 +119,8 @@
       "title": "New project dialog"
     },
     "TemplateText.dc.html": {
-      "x": 7200,
-      "y": 4140,
+      "x": 1800,
+      "y": 13920,
       "w": 1720,
       "h": 940,
       "title": "Canvas template text and colours"
@@ -245,8 +245,8 @@
       "title": "Search and commands"
     },
     "Versions.dc.html": {
-      "x": 14400,
-      "y": 4140,
+      "x": 3600,
+      "y": 13920,
       "w": 1720,
       "h": 900,
       "title": "Project version history"
@@ -259,8 +259,8 @@
       "title": "Multi-select and batch editing"
     },
     "CrossKind.dc.html": {
-      "x": 5600,
-      "y": 7300,
+      "x": 5400,
+      "y": 13920,
       "w": 1720,
       "h": 960,
       "title": "Cross-kind pages"
@@ -271,6 +271,13 @@
       "w": 1400,
       "h": 1100,
       "title": "AI model settings"
+    },
+    "CanvasSections.dc.html": {
+      "x": 7200,
+      "y": 13920,
+      "w": 1720,
+      "h": 940,
+      "title": "Canvas sections, link cards and picture slots"
     }
   },
   "order": [
@@ -311,7 +318,8 @@
     "LinkedInsert.dc.html",
     "LinkedItem.dc.html",
     "Search.dc.html",
-    "CrossKind.dc.html"
+    "CrossKind.dc.html",
+    "CanvasSections.dc.html"
   ],
   "notes": {
     "t0": {
@@ -378,6 +386,13 @@
       "fill": "blue",
       "size": 18,
       "text": "Boards are drawn with the editor's light theme tokens (see Theme tokens). Text is placeholder where it is data: [name], [time]."
+    },
+    "t7": {
+      "kind": "title1",
+      "x": 0,
+      "y": 13620,
+      "text": "More boards",
+      "maxW": 9000
     }
   }
 }
