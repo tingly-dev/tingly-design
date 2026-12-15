@@ -19,6 +19,12 @@ export interface DocxOptions {
   images?: Map<string, Uint8Array | { bytes: Uint8Array; width: number; height: number }>;
   /** `<span data-color="name">` names and their colours (`#rrggbb`); a name not in here is left uncoloured */
   colors?: Record<string, string>;
+  /**
+   * The anchor a heading's text gives it (the caller's slug rule, GitHub's for a doc); with it, each
+   * top-level heading carries a bookmark and a link `#anchor` jumps to it inside the file. Equal
+   * anchors are numbered `-1`, `-2` in order, as a Markdown viewer numbers them.
+   */
+  slug?: (text: string) => string;
 }
 
 const A4 = { w: 11906, h: 16838, margin: 1440 };
@@ -63,6 +69,20 @@ function unescapeHtml(s: string): string {
 function hex(color: string | undefined): string | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(color ?? '');
   return m ? m[1]!.toUpperCase() : null;
+}
+
+/** A heading's words as a reader sees them (what its anchor is made from): markup and inline HTML dropped. */
+function plainText(tokens: Token[] | undefined): string {
+  if (!tokens) return '';
+  return tokens.map((t) => (t.type === 'html' ? '' : 'tokens' in t && t.tokens ? plainText(t.tokens as Token[]) : 'text' in t ? unescapeHtml(String(t.text)) : '')).join('');
+}
+
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }
 
 interface Fmt {
@@ -127,7 +147,28 @@ class Builder {
   private nextNum = 2;
   private nextDrawing = 1;
 
+  /** bookmark names by heading token, and by the anchor a `#anchor` link names */
+  private marks = new WeakMap<Token, string>();
+  private anchors = new Map<string, string>();
+
   constructor(private o: DocxOptions) {}
+
+  /** Names a bookmark for every top-level heading (Word hides bookmarks starting with `_`; names are short and plain, as Word wants). */
+  bookmark(tokens: Token[]): void {
+    if (!this.o.slug) return;
+    const used = new Map<string, number>();
+    let n = 0;
+    for (const t of tokens) {
+      if (t.type !== 'heading') continue;
+      const base = this.o.slug(plainText((t as Tokens.Heading).tokens));
+      const k = used.get(base) ?? 0;
+      used.set(base, k + 1);
+      const name = `_h${++n}`;
+      this.marks.set(t, name);
+      const anchor = k ? `${base}-${k}` : base;
+      if (!this.anchors.has(anchor)) this.anchors.set(anchor, name);
+    }
+  }
 
   private rel(type: string, target: string, external = false): string {
     const id = `rId${this.rels.length + 10}`;
@@ -168,6 +209,8 @@ class Builder {
           if (/^(https?:|mailto:)/i.test(l.href)) {
             const id = this.rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', l.href, true);
             x += `<w:hyperlink r:id="${id}">${this.inline(l.tokens, { ...fmt, link: true }, state)}</w:hyperlink>`;
+          } else if (l.href.startsWith('#') && this.anchors.has(safeDecode(l.href.slice(1)))) {
+            x += `<w:hyperlink w:anchor="${this.anchors.get(safeDecode(l.href.slice(1)))}" w:history="1">${this.inline(l.tokens, { ...fmt, link: true }, state)}</w:hyperlink>`;
           } else x += this.inline(l.tokens, fmt, state);
           break;
         }
@@ -251,7 +294,10 @@ class Builder {
       switch (t.type) {
         case 'heading': {
           const h = t as Tokens.Heading;
-          x += this.p(this.inline(h.tokens), { style: `Heading${Math.min(6, Math.max(1, h.depth))}` });
+          const mark = this.marks.get(t);
+          const runs = this.inline(h.tokens);
+          const id = mark ? mark.slice(2) : '';
+          x += this.p(mark ? `<w:bookmarkStart w:id="${id}" w:name="${mark}"/>${runs}<w:bookmarkEnd w:id="${id}"/>` : runs, { style: `Heading${Math.min(6, Math.max(1, h.depth))}` });
           break;
         }
         case 'paragraph':
@@ -382,7 +428,9 @@ function numberingXml(nums: Builder['nums']): string {
 
 export function markdownToDocx(markdown: string, o: DocxOptions = {}): Uint8Array {
   const b = new Builder(o);
-  const body = b.blocks(marked.lexer(markdown, { gfm: true }));
+  const tokens = marked.lexer(markdown, { gfm: true });
+  b.bookmark(tokens);
+  const body = b.blocks(tokens);
   const sect = `<w:sectPr><w:pgSz w:w="${A4.w}" w:h="${A4.h}"/><w:pgMar w:top="${A4.margin}" w:right="${A4.margin}" w:bottom="${A4.margin}" w:left="${A4.margin}" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;
   const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const rels =

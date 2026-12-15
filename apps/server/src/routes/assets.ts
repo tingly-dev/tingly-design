@@ -4,6 +4,7 @@ import { isKeptPath, isUploadPath, isDataPath } from '@dc/core';
 import { ASSET_TYPES, HttpError, assetType, entryRel, entryType, listAssets, listProjectEntries, readAsset, readEntry, removeAsset, projectDir, assetRel, writeAsset } from '../store';
 import { isPptxImportPath } from '@dc/core';
 import { publish } from '../hub';
+import { afterDsChange } from './shared';
 
 const MAX_ASSET = 20 * 1024 * 1024;
 
@@ -31,8 +32,10 @@ export function registerAssets(app: Hono): void {
 
   app.delete('/api/projects/:p/assets', async (c) => {
     const p = c.req.param('p');
-    await removeAsset(p, c.req.query('path') ?? '');
+    const rel = c.req.query('path') ?? '';
+    await removeAsset(p, rel);
     publish(p, { type: 'assets' });
+    await afterDsChange(p, 'human', rel);
     return c.json({ ok: true });
   });
 
@@ -59,6 +62,7 @@ export function registerAssets(app: Hono): void {
     }
     await writeAsset(p, rel, bytes);
     publish(p, { type: 'assets', path: rel });
+    await afterDsChange(p, 'human', rel);
     return c.json({ path: rel, size: bytes.length, type: assetType(rel) });
   });
 

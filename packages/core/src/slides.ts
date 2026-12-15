@@ -4,9 +4,12 @@ import { isBoardEmbedPath } from './boardEmbed';
 import { isDashBundlePath } from './dashBundle';
 import { fxIssues } from './motionFx';
 import { isSafeLinkUrl } from './prototype';
+import { DROPPED_PROPS, droppedValue, isFragmentClass } from './slideFormat';
 
 /**
- * The slide subset (the original Slides type's `format.md`), as a checker.
+ * A slide file, as a checker. An HTML deck (`deck.json` has `format`, see `slideFormat.ts`) is
+ * ordinary HTML and CSS, so the check is what the original drops or refuses (`opts.html`); an
+ * inline deck is the closed subset below (the original Slides type's `format.md`, No `format` key).
  *
  * The original editor parses each slide into a typed model and refuses
  * anything outside the subset (the slide opens read-only). Here the source
@@ -93,7 +96,15 @@ const HINTS: Record<string, string> = {
   pre: 'use a <p> with a monospace font-family',
 };
 
+/** HTML decks: tags the original reads as plain boxes and text; drawn as they are here. */
+const PLAIN_TAGS = new Set([
+  'h4', 'h5', 'h6', 'header', 'footer', 'main', 'article', 'nav', 'figure', 'figcaption', 'blockquote', 'dl', 'dt', 'dd',
+  'pre', 'code', 'strong', 'em', 'small', 'sup', 'sub', 's', 'mark', 'q', 'cite', 'time', 'abbr',
+]);
+
 const MAX_ELEMENTS = 200;
+const MAX_TEXT = 20000;
+const MAX_CELLS = 4000;
 const MAX_DIV_DEPTH = 15;
 const MAX_PINNED = 24;
 const MAX_EMBED = 16 * 1024;
@@ -114,7 +125,8 @@ export function isPinned(el: DcElement): boolean {
 }
 
 /** Check one slide file. `id` is the id its file name gives it. */
-export function checkSlide(doc: DcDoc, id?: string): SlideIssue[] {
+export function checkSlide(doc: DcDoc, id?: string, opts: { html?: boolean } = {}): SlideIssue[] {
+  const html = !!opts.html;
   const out: SlideIssue[] = [];
   const add = (el: DcElement | null, level: IssueLevel, message: string) => out.push({ tid: el?.tid ?? null, level, message });
 
@@ -133,17 +145,22 @@ export function checkSlide(doc: DcDoc, id?: string): SlideIssue[] {
     if (!sid) add(section, 'error', 'The <section> needs an id (the slide id, the same as its file name).');
     else if (id && sid !== id) add(section, 'error', `The <section> id "${sid}" differs from its file name (${id}.html).`);
     const ss = parseStyle(attr(section, 'style') ?? '');
-    if (!ss.some((d) => d.prop === 'background' || d.prop === 'background-color')) add(section, 'warning', 'Set a background on every slide.');
+    // an HTML deck may paint its slides from deck.css
+    if (!html && !ss.some((d) => d.prop === 'background' || d.prop === 'background-color')) add(section, 'warning', 'Set a background on every slide.');
     const tr = attr(section, 'data-transition');
     if (tr && !(TRANSITIONS as readonly string[]).includes(tr)) add(section, 'error', `data-transition is fade, push or magic, not "${tr}".`);
   }
 
   let count = 0;
   let embeds = 0;
+  let cells = 0;
   const visit = (el: DcElement, divDepth: number) => {
     count++;
     const tag = el.tag;
-    if (!SLIDE_TAGS.has(tag)) {
+    if (tag === 'td' || tag === 'th') cells++;
+    if (html && PLAIN_TAGS.has(tag)) {
+      add(el, 'note', `<${tag}> is drawn here, but the original Slides reads it as a plain box and text.`);
+    } else if (!SLIDE_TAGS.has(tag)) {
       add(el, 'error', `<${tag}> is not in the slide subset${HINTS[tag] ? `: ${HINTS[tag]}` : ''}.`);
       return;
     }
@@ -151,7 +168,9 @@ export function checkSlide(doc: DcDoc, id?: string): SlideIssue[] {
     for (const a of el.attrs) {
       const n = a.name.toLowerCase();
       if (/^on/.test(n)) add(el, 'error', `${a.name}= never runs on a slide; scripts live only inside <x-embed>.`);
-      else if (n === 'class') add(el, 'warning', 'class is ignored: every style is inline.');
+      else if (n === 'class') {
+        if (!html) add(el, 'warning', 'class is ignored in this deck: every style is inline (it has no deck.json "format").');
+      } else if (n === 'data-build-in' && html) add(el, 'warning', 'data-build-in plays only in a deck without "format": write class="fragment" for a click step.');
       else if (n === 'data-goto') {
         const v = a.value.trim();
         if (!v) add(el, 'error', 'data-goto is empty: give a slide id or an http(s) / mailto URL, or remove it.');
@@ -163,7 +182,8 @@ export function checkSlide(doc: DcDoc, id?: string): SlideIssue[] {
         }
       }
     }
-    if (tag !== 'svg') checkStyle(el, add);
+    if (!html && isFragmentClass(attr(el, 'class'))) add(el, 'warning', 'Fragments play only in an HTML deck (deck.json "format"): use data-build-in on a pinned child here.');
+    if (tag !== 'svg') (html ? checkHtmlStyle : checkStyle)(el, add);
 
     switch (tag) {
       case 'svg': {
@@ -235,15 +255,19 @@ export function checkSlide(doc: DcDoc, id?: string): SlideIssue[] {
         if (el.parent?.tag !== 'ul' && el.parent?.tag !== 'ol') add(el, 'error', '<li> belongs in a <ul> or <ol>.');
         break;
       case 'ul':
-      case 'ol':
-        for (let a = el.parent; a; a = a.parent) if (a.tag === 'li') add(el, 'error', 'Lists do not nest.');
+      case 'ol': {
+        let depth = 0;
+        for (let a = el.parent; a; a = a.parent) if (a.tag === 'li') depth++;
+        if (depth && !html) add(el, 'error', 'Lists do not nest.');
+        else if (depth > 8) add(el, 'error', 'Lists nest 9 levels at most.');
         break;
+      }
       case 'div':
         if (attr(el, 'data-text') !== undefined) checkTextBox(el, add);
         break;
       case 'span': {
         const st = parseStyle(attr(el, 'style') ?? '');
-        if (st.some((d) => d.prop === 'font-size' || d.prop === 'font-family')) add(el, 'warning', 'A <span> takes no size or font: use two blocks.');
+        if (attr(el, 'data-words') === undefined && st.some((d) => d.prop === 'font-size' || d.prop === 'font-family')) add(el, 'warning', 'A <span> takes no size or font: use two blocks.');
         break;
       }
     }
@@ -263,6 +287,11 @@ export function checkSlide(doc: DcDoc, id?: string): SlideIssue[] {
   if (section) visit(section, 0);
   if (count > MAX_ELEMENTS) add(section, 'error', `${count} elements: a slide holds at most ${MAX_ELEMENTS}.`);
   if (embeds > MAX_EMBEDS) add(section, 'error', `${embeds} <x-embed>s: at most ${MAX_EMBEDS} per slide.`);
+  if (html && section) {
+    if (cells > MAX_CELLS) add(section, 'error', `${cells} table cells: a slide holds at most ${MAX_CELLS}.`);
+    const text = doc.source.slice(section.range.start, section.range.end).replace(/<aside\b[\s\S]*?<\/aside>/i, '').replace(/<[^>]+>/g, '');
+    if (text.length > MAX_TEXT) add(section, 'error', `${text.length} characters of text: a slide holds at most ${MAX_TEXT}.`);
+  }
   return out;
 }
 
@@ -324,6 +353,29 @@ function checkStyle(el: DcElement, add: (el: DcElement, level: IssueLevel, messa
     if (d.prop === 'position' && !/^(absolute|relative)$/.test(v)) add(el, 'error', `position is absolute or relative, not ${v}.`);
     if (d.prop === 'display' && !/^(flex|grid|none)$/.test(v)) add(el, 'error', `display is flex, grid or none, not ${v}.`);
     if (d.prop === 'transform' && /matrix|perspective|rotate[XYZ3]|translate3d|scale3d/.test(v)) add(el, 'error', `transform: ${v} — 2D translate, rotate, scale and skew only.`);
+  }
+}
+
+/** An HTML deck's inline style: ordinary CSS, with what the original drops called out. */
+function checkHtmlStyle(el: DcElement, add: (el: DcElement, level: IssueLevel, message: string) => void): void {
+  const style = attr(el, 'style');
+  if (!style) return;
+  for (const d of parseStyle(style)) {
+    if (!d.prop) {
+      add(el, 'error', `"${d.value}" is not a declaration.`);
+      continue;
+    }
+    if (d.prop.startsWith('--')) continue;
+    const v = d.value.replace(/\s*!important$/, '');
+    const hint = DROPPED_PROPS[d.prop];
+    if (hint !== undefined) add(el, 'warning', `${d.prop} is dropped by Slides${hint ? `: ${hint}` : ''}.`);
+    const dropped = droppedValue(d.prop, v);
+    if (dropped) add(el, 'warning', `${dropped}.`);
+    if (d.prop === 'font-size') {
+      const n = px(v);
+      if (n !== null && n < 24) add(el, 'note', `font-size ${n}px: nothing on a slide goes under 24px.`);
+    }
+    if (d.prop === 'transform' && /matrix3d|perspective|rotate[XYZ3]|translate3d|scale3d/.test(v)) add(el, 'warning', `transform: ${v} — 3D functions are dropped by Slides.`);
   }
 }
 

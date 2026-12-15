@@ -11,6 +11,7 @@ export default {
     archiveJournalSkipped: '未导入改动记录。',
     archiveSystemsSkipped: '未导入独立的设计系统项目。',
     archiveFilesSkipped: '导入时跳过了 {{count}} 个文件。',
+    dsAliases: '有 {{count}} 个文件用的是原类型的别名路径，已移到这套设计系统使用的路径（bundle.js、预览、README、类型）。',
     missingPictures: '包里缺少 {{count}} 张图片，它们仍指向 /_blob 链接。把这件作品的素材存在 project/ 旁边，再导入一次。',
     missingData: '包里缺少 {{count}} 个数据文件，这些数据集在接上文件之前没有数据。',
     connector: '有数据集在查询 {{names}}，另一边未必有这个连接器。请换成附加的文件，或另一边有的连接器。',

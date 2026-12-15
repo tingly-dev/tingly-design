@@ -1,19 +1,25 @@
-import { DS_README, DS_TOKENS_CSS, type Actor } from '@dc/core';
+import { DS_TOKENS, isDsSource, type Actor } from '@dc/core';
 import { claudeAvailable } from '../delegate';
 import { publish, record } from '../hub';
-import { HttpError, kindOf, projectDir, readOne, regenTokensCss, writeAtomic } from '../store';
+import { HttpError, kindOf, projectDir, readOne, regenDs, writeAtomic } from '../store';
 
 /** Whether the Claude Code command is on this machine (looked for again when the setting changes, or a few seconds after it was not found). */
 export function claudeCliReady(): boolean {
   return claudeAvailable();
 }
 
-/** tokens.json changed in a design system: rebuild tokens.css and tell every editor. */
-export async function afterTokens(p: string, actor: Actor): Promise<void> {
+/**
+ * A design system's source changed (tokens.json, the index, a component's files, an asset, a
+ * section): rebuild what the page generates from them (tokens.css, manifest.json, the api/ cards,
+ * the README appendix) and tell every editor. `rel` undefined rebuilds unconditionally (opening).
+ */
+export async function afterDsChange(p: string, actor: Actor, rel?: string): Promise<void> {
+  if (rel !== undefined && rel !== DS_TOKENS && !isDsSource(rel)) return;
   if ((await kindOf(projectDir(p))) !== 'design-system') return;
-  const regen = await regenTokensCss(p);
-  if (regen?.css) publish(p, { type: 'file', path: DS_TOKENS_CSS, content: regen.css.content, version: regen.css.version, actor });
-  if (regen?.readme) publish(p, { type: 'file', path: DS_README, content: regen.readme.content, version: regen.readme.version, actor });
+  for (const g of await regenDs(p)) {
+    if (g.content === null) publish(p, { type: 'delete', path: g.path, actor });
+    else publish(p, { type: 'file', path: g.path, content: g.content, version: g.version!, actor });
+  }
 }
 
 /** Read a JSON index, change it, write it back as one versioned edit everyone sees. */

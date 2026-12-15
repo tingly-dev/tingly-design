@@ -34,4 +34,6 @@
 
 ## 4. 文档内链接
 
-原版的标题链接是 `[Intro](#<block id>)`，标签页之间用提及芯片。这里没有块 id，Markdown 里最自然的是 GitHub 的写法：`#slug` 指本页标题，`<tab>.md` / `<tab>.md#slug` 指另一页（相对路径正好和 `tabs/` 里文件的相对位置一致，在 GitHub 上看文件也能点）。slug 规则同 GitHub（小写、去标点、空格变 `-`、保留中日韩文字、重名加 `-1`），在 core 的 `headingSlug` / `headingBySlug` / `docLinkTarget`。编辑器里 ⌘/Ctrl 点击或选区菜单的打开按钮走 `followDocLink`：打开那一页并滚到标题，找不到页或标题就提示，不再开一个浏览器标签。还没做：导出的 HTML / PDF 里标题没有 `id`，这些链接在导出物里不跳；Word 和公众号文章也一样。
+原版的标题链接是 `[Intro](#<block id>)`，标签页之间用提及芯片。这里没有块 id，Markdown 里最自然的是 GitHub 的写法：`#slug` 指本页标题，`<tab>.md` / `<tab>.md#slug` 指另一页（相对路径正好和 `tabs/` 里文件的相对位置一致，在 GitHub 上看文件也能点）。slug 规则同 GitHub（小写、去标点、空格变 `-`、保留中日韩文字、重名加 `-1`），在 core 的 `headingSlug` / `headingBySlug` / `docLinkTarget`。编辑器里 ⌘/Ctrl 点击或选区菜单的打开按钮走 `followDocLink`：打开那一页并滚到标题，找不到页或标题就提示，不再开一个浏览器标签。导出时这些链接也跳：Markdown、HTML、PDF 和 Word 都把标签页合成一份，所以锚点按合成后的文件重算（core `docAnchors`：文档标题、每个标签页的节标题、它自己的标题依次按 GitHub 规则编号，两页同名的标题后一个得 `-1`），`relinkDoc` 把 `#slug`、`<tab>.md`、`<tab>.md#slug` 改成合成文件里的 `#锚点`（代码里的不动，指向导出里没有的东西的原样留着）。Markdown 导出里写的就是这个锚点，查看器自己给标题同样的 id；HTML / PDF 给标题写上 `id`（先写成 `data-anchor` 再换，因为净化器会删掉叫 `title`、`images` 这类名字的 `id`），没有 `# 标题` 的标签页由它的 `<section>` 带锚点；Word 给每个顶层标题一个隐藏书签（`_h1`…），`#锚点` 链接写成文件内跳转（`@dc/export/docx` 的 `slug` 选项，规则由调用方给，导出包不依赖 core）。只导出一个标签页时，指向别的标签页的链接原样保留。公众号文章不跟：平台没有页内锚点，站内链接照旧只留文字。
+
+标题文字按字符算 slug：`marked` 交出的文字里 `& < > " '` 是转义过的，`outlineOf` 先还原，否则 `## Risks & fallbacks` 的 slug 会算成 `risks-amp-fallbacks`，编辑器里的 `#risks--fallbacks` 也找不到它。

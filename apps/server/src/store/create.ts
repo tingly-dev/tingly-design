@@ -6,7 +6,10 @@ import {
   DASH_INDEX,
   DASH_PAGE,
   DASH_STARTER_PAGE,
+  DECK_CSS,
+  DECK_CSS_STARTER,
   DECK_FILE,
+  HTML_DECK_V,
   DOC_INDEX,
   DS_INDEX,
   DS_README,
@@ -22,6 +25,7 @@ import {
   newDocTab,
   newDsIndex,
   newMotion,
+  newDeckFormat,
   newSlideSource,
   parseCanvas,
   parseDash,
@@ -42,7 +46,7 @@ import {
   type ProjectKind,
 } from '@dc/core';
 import { translator, type Language, type TFunction } from '@dc/i18n';
-import { lookReadme, regenTokensCss } from './dsAssets';
+import { lookReadme, regenDs } from './dsAssets';
 import { HttpError, isProjectName, kindOf, walk } from './paths';
 import { linkFolder, projectDir, resolveKey, unlinkProject, withLock } from './state';
 import { writeAtomic } from './write';
@@ -80,8 +84,8 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
       const words = Object.fromEntries(LOOK_KIT_WORDS.map((k) => [k, t(`starter.lookKit.${k}`, { lib: ns })])) as Record<LookKitWord, string>;
       await Promise.all(Object.entries(lookKit(look, ns, title, words)).map(([path, text]) => writeAtomic(name, path, text)));
     }
-    await regenTokensCss(name);
     await writeAtomic(name, DS_INDEX, stringifyDsIndex(newDsIndex(title, ns)));
+    await regenDs(name);
   },
   async docs({ name, title, lang, t, opts }) {
     if (opts.template) return writeTemplateFiles({ name, title, lang, t, opts }, opts.template);
@@ -99,11 +103,13 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
   },
   async slides({ name, title, lang, t, opts }) {
     if (opts.template) return writeTemplateFiles({ name, title, lang, t, opts }, opts.template);
+    // a new deck is an HTML deck: ordinary HTML and CSS sharing deck.css (`.design/slides-html-css.md`)
     const deck = parseDeck(JSON.stringify({
-      v: 4,
+      v: HTML_DECK_V,
       ...(opts.size ? { size: opts.size } : {}),
       createdOnFiles: { v: 1, at: new Date().toISOString() },
       lists: 'css',
+      format: newDeckFormat(),
       title,
       cover: 'cover',
       order: ['cover'],
@@ -117,6 +123,7 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
       size: opts.size,
       titleSize: 112,
     }));
+    await writeAtomic(name, DECK_CSS, DECK_CSS_STARTER);
     await writeAtomic(name, DECK_FILE, stringifyDeck(deck));
   },
   async design({ name, title, lang, t, opts }) {
