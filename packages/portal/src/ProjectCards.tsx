@@ -154,6 +154,30 @@ export function Row({ p, recent, onMore }: { p: ProjectCard; recent: boolean; on
   );
 }
 
+/** The list's own way to make one of the kind it is filtered to: a row like the others, not a card. */
+export function NewRow({ kind, onClick }: { kind: ProjectKind; onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="lcell lrowcell">
+      <button className="lrow lnewrow" onClick={onClick} data-new={kind}>
+        <span className="c-title">
+          <span className="kic">
+            <Plus />
+          </span>
+          <span className="c-text">
+            <span className="c-line">
+              <span className="name">{t(`launcher.kind.${kind}.new`)}</span>
+            </span>
+            <span className="c-sub">
+              <span className="c-size">{t(`launcher.kind.${kind}.blurb`)}</span>
+            </span>
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
 /** A small text box inside a menu: rename a title, or name a group. */
 function MenuInput({ value, onChange, onEnter, label, placeholder }: { value: string; onChange: (v: string) => void; onEnter: () => void; label: string; placeholder?: string }) {
   return (

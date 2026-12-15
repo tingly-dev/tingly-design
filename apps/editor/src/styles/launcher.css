@@ -731,7 +731,8 @@
   min-height: 140px;
   padding: 16px;
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--line-2);
+  border: 1px dashed var(--line-2);
+  box-shadow: none;
 }
 
 
@@ -743,8 +744,9 @@
 
 
 .lgrid .lnew:hover {
-  background: color-mix(in srgb, var(--tone) 5%, transparent);
-  box-shadow: inset 0 0 0 1.5px var(--tone);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 30%, var(--line-2));
+  box-shadow: none;
   transform: none;
 }
 
@@ -1259,8 +1261,27 @@
 }
 
 
-.lgrid.ltail {
-  margin-top: 14px;
+.llist.ltail {
+  border-top: 0;
+}
+
+
+.lnewrow .name,
+.lnewrow .kic {
+  color: var(--muted);
+}
+
+
+.lnewrow:hover .name,
+.lnewrow:hover .kic {
+  color: var(--ink);
+}
+
+
+.lnewrow .kic {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  border: 0;
 }
 
 
@@ -1732,4 +1753,14 @@
   font-size: 12.5px;
   color: var(--faint);
   text-align: right;
+}
+
+
+/* the grid's "new" tile is quiet like the cards around it; the kinds keep their colours in the New dialog */
+
+
+.lgrid .lnew .ic {
+  background: var(--panel-2);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--hairline);
 }

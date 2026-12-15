@@ -9,7 +9,7 @@ import { ISSUES_URL, REPO_URL } from '@dc/editor-kit/links';
 import { readPref, writePref } from '@dc/editor-kit/local';
 import { toast } from '@dc/editor-kit/toasts';
 import { PortalProvider, usePortal, type PortalDeps } from './deps';
-import { Card, NewTile, ProjectActions, Row } from './ProjectCards';
+import { Card, NewRow, NewTile, ProjectActions, Row } from './ProjectCards';
 import { TrashDialog } from './TrashDialog';
 import { KINDS, KindIcon } from './kinds';
 import { readRecent } from './recent';
@@ -409,7 +409,7 @@ function LauncherBody() {
                 </div>
               );
             })}
-            {can.create && view === 'list' && tab !== 'all' && <div className="lgrid ltail"><NewTile kind={tab} onClick={() => setCreating(tab)} /></div>}
+            {can.create && view === 'list' && tab !== 'all' && <div className="llist ltail"><NewRow kind={tab} onClick={() => setCreating(tab)} /></div>}
             {!shown.length && <div className="lhint">{q.trim() ? t('launcher.notFound', { q: q.trim() }) : tab === 'all' ? t('launcher.noProjects') : t(`launcher.kind.${tab}.empty`)}</div>}
           </section>
         )}
