@@ -487,6 +487,15 @@
   white-space: nowrap;
 }
 
+.filespane .fgen {
+  flex: none;
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
 .filespane .fsize {
   flex: none;
   font-size: 10.5px;

@@ -1,6 +1,6 @@
 # 设计系统的编辑权与上游同步：从代码同步的系统、字体描述符、导入时的 README
 
-状态：**已实施**。核心在 `packages/core/src/designSystem.ts`（`dsEditing`、`type.fonts[]` 的描述符、`compileTokensCss`）、`dsGuide.ts`（`withoutOriginalAppendix`）和 `claudeDesign.ts`；编辑器在 `apps/editor/src/components/ds/`（`useDsLock`、`canEditDs`、`unlockDs`、`DsApp.tsx` 的 `LockNote`）；给 Claude 的话在 `.claude/skills/design-system/SKILL.md` 和 `delegate.ts` 的 `DS_SYSTEM`。上游参照：原版 Design System 类型 2026-12-15 版（`tingly-dev/claude-design-artifact` 的 `artifact/claude-design-system/CHANGES-2026-12-15.md`）。
+状态：**已实施**。核心在 `packages/core/src/designSystem.ts`（`dsEditing`、`type.fonts[]` 的描述符、`compileTokensCss`）、`dsGenerated.ts`（`withoutOriginalAppendix`）和 `claudeDesign.ts`；编辑器在 `apps/editor/src/components/ds/`（`useDsLock`、`canEditDs`、`unlockDs`、`DsApp.tsx` 的 `LockNote`）；给 Claude 的话在 `.claude/skills/design-system/SKILL.md` 和 `delegate.ts` 的 `DS_SYSTEM`。上游参照：原版 Design System 类型 2026-12-15 版（`tingly-dev/claude-design-artifact` 的 `artifact/claude-design-system/CHANGES-2026-12-15.md`）。
 
 ## 1. 上游这次改了什么，哪些和我们有关
 

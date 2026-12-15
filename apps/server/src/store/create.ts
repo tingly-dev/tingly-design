@@ -42,7 +42,7 @@ import {
   type ProjectKind,
 } from '@dc/core';
 import { translator, type Language, type TFunction } from '@dc/i18n';
-import { lookReadme, regenTokensCss } from './dsAssets';
+import { lookReadme, regenDs } from './dsAssets';
 import { HttpError, isProjectName, kindOf, walk } from './paths';
 import { linkFolder, projectDir, resolveKey, unlinkProject, withLock } from './state';
 import { writeAtomic } from './write';
@@ -80,8 +80,8 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
       const words = Object.fromEntries(LOOK_KIT_WORDS.map((k) => [k, t(`starter.lookKit.${k}`, { lib: ns })])) as Record<LookKitWord, string>;
       await Promise.all(Object.entries(lookKit(look, ns, title, words)).map(([path, text]) => writeAtomic(name, path, text)));
     }
-    await regenTokensCss(name);
     await writeAtomic(name, DS_INDEX, stringifyDsIndex(newDsIndex(title, ns)));
+    await regenDs(name);
   },
   async docs({ name, title, lang, t, opts }) {
     if (opts.template) return writeTemplateFiles({ name, title, lang, t, opts }, opts.template);

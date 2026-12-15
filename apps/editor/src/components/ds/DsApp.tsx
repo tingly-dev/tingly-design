@@ -1,7 +1,8 @@
 import { SideResizer } from '../SideResizer';
 import { KindChat, KindJournal } from '../KindOverlays';
 import { useEffect, useMemo, useState } from 'react';
-import { DS_COVER, DS_README, compileTokensCss, componentNames, dsGlance, dsViewContext, sectionFiles } from '@dc/core';
+import { DS_COVER, DS_README, compileTokensCss, componentNames, dsGlance, dsViewContext, isDsGenerated, sectionFiles, type DsTokens } from '@dc/core';
+import { FilesPane } from '../canvas/FilesPane';
 import { AskClaude } from '../AskClaude';
 import { display, toast, useStore } from '../../store';
 import { edit } from '../../editEngine';
@@ -25,7 +26,56 @@ import { CountBadge, SidebarRow } from '../../ui/sidebar';
 
 type View = DsViewId;
 
-const VIEWS: Exclude<View, 'issues'>[] = ['overview', 'colors', 'type', 'space', 'doc', 'components', 'assets'];
+const FAMILY_VIEWS = ['spacing', 'radius', 'shadow'] as const;
+
+/** The nav in the original type's order: Overview, Colors, Typography, Spacing, Corner radius, Shadows, a page per further family, then our Doc, Components, Assets, Files. */
+function navViews(t: DsTokens): View[] {
+  const extra = t.others.map((f) => f.key).filter((k) => !(FAMILY_VIEWS as readonly string[]).includes(k));
+  return ['overview', 'colors', 'type', ...FAMILY_VIEWS, ...extra.map((k) => `f:${k}` as View), 'doc', 'components', 'assets', 'files'];
+}
+
+/** The token family a page shows, if it is a family page. */
+const familyOf = (v: View): string | undefined => ((FAMILY_VIEWS as readonly string[]).includes(v) ? v : v.startsWith('f:') ? v.slice(2) : undefined);
+
+/**
+ * Who changed the system last and how (the index's `lastChange`), as the original page shows it;
+ * a `via` starting "CI" is a pipeline's write, which its next run may overwrite, so it says so.
+ */
+function LastChange() {
+  const { t: tr, i18n } = useTranslation();
+  const index = useDsIndex();
+  const lc = index.lastChange;
+  if (!lc || typeof lc.by !== 'string' || typeof lc.at !== 'string') return null;
+  const at = new Date(lc.at);
+  const when = Number.isNaN(at.getTime()) ? lc.at : at.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const via = typeof lc.via === 'string' && lc.via.trim() ? lc.via.trim() : undefined;
+  return (
+    <>
+      {via && /^CI\b/.test(via) && (
+        <div className="locknote dsci" role="status">
+          <span>{tr('ds.lastChange.ci', { via })}</span>
+        </div>
+      )}
+      <p className="hint dslast" title={typeof lc.note === 'string' ? lc.note : undefined}>
+        {via ? tr('ds.lastChange.lineVia', { by: lc.by, via, when }) : tr('ds.lastChange.line', { by: lc.by, when })}
+        {typeof lc.note === 'string' && lc.note ? ` · ${lc.note}` : ''}
+      </p>
+    </>
+  );
+}
+
+function FilesView() {
+  const { t: tr } = useTranslation();
+  return (
+    <section className="dsview dsfiles" aria-label={tr('ds.filesView.title')}>
+      <header>
+        <h2>{tr('ds.filesView.title')}</h2>
+      </header>
+      <p className="hint">{tr('ds.filesView.hint')}</p>
+      <FilesPane place={false} generated={(p) => isDsGenerated(p)} />
+    </section>
+  );
+}
 
 /** One brand-book section: rendered, or edited as markdown. */
 function Section({ path, theme }: { path: string; theme: string }) {
@@ -262,11 +312,12 @@ export function DsApp() {
       <nav className="dsnav" aria-label={tr('ds.app.label')}>
         <SideResizer id="dsnav" edge="end" name={tr('ds.app.label')} />
         <div className="hint ns">window.{index.namespace}</div>
-        {VIEWS.map((v) => {
-          const count = v === 'colors' ? t.colors.length : v === 'type' ? t.groups.reduce((n, g) => n + g.styles.length, 0) : v === 'space' ? t.others.reduce((n, f) => n + f.tokens.length, 0) : 0;
+        {navViews(t).map((v) => {
+          const fam = familyOf(v);
+          const count = v === 'colors' ? t.colors.length : v === 'type' ? t.groups.reduce((n, g) => n + g.styles.length, 0) : fam ? (t.others.find((f) => f.key === fam)?.tokens.length ?? 0) : 0;
           return (
-            <SidebarRow key={v} className="navi" selected={view === v} aria-current={view === v ? 'page' : undefined} sx={{ justifyContent: 'space-between' }} onClick={() => setView(v)}>
-              {tr(`ds.nav.${v}`)}
+            <SidebarRow key={v} className="navi" data-view={v} selected={view === v} aria-current={view === v ? 'page' : undefined} sx={{ justifyContent: 'space-between' }} onClick={() => setView(v)}>
+              {v.startsWith('f:') ? (t.others.find((f) => f.key === fam)?.title ?? fam) : tr(`ds.nav.${v as Exclude<View, `f:${string}`>}`)}
               {count > 0 && <CountBadge className="cnt">{count}</CountBadge>}
             </SidebarRow>
           );
@@ -279,13 +330,15 @@ export function DsApp() {
       </nav>
       <main className="dsmain">
         <LockNote />
+        {view === 'overview' && <LastChange />}
         {view === 'overview' && <Overview theme={theme} />}
         {view === 'colors' && <ColorsView t={t} theme={theme} />}
         {view === 'type' && <TypeView t={t} />}
-        {view === 'space' && <FamiliesView t={t} theme={theme} />}
+        {familyOf(view) && <FamiliesView key={view} t={t} theme={theme} family={familyOf(view)!} />}
         {view === 'doc' && <DocView t={t} theme={theme} />}
         {view === 'components' && <ComponentsView t={t} index={index} theme={theme} />}
         {view === 'assets' && <AssetsView index={index} />}
+        {view === 'files' && <FilesView />}
         {view === 'issues' && <Issues />}
         <AskClaude
           context={() => {

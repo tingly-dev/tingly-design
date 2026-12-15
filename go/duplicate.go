@@ -197,7 +197,7 @@ func copyPolicy(kind, name string) (text, allowed bool) {
 var credentialName = regexp.MustCompile(`(?i)(^|[._ -])(credentials?|secrets?|tokens?|api[-_ ]?key|private[-_ ]?key|passwords?|passwd|auth)([._ -]|$)`)
 
 func privateCopyPath(kind, name string) bool {
-	if kind == "design-system" && (name == "tokens.json" || name == "tokens.css") {
+	if kind == "design-system" && (name == "tokens.json" || name == "tokens.css" || name == "api/tokens.md") {
 		return false
 	}
 	if installedText.MatchString(name) {

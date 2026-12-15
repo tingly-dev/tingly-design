@@ -32,85 +32,43 @@ The shared look of the Tingly projects: [Tingly Box](https://github.com/tingly-d
 Text contrast: `ink`, `ink-muted`, `ink-faint`, `brand`, `positive`, `negative` and `warning` all hold 4.5:1 on `paper` and `surface` in both themes.
 
 <!-- consuming-this-system:begin -->
+---
+
 ## Consuming this system (generated — do not edit)
 
-Written from `tokens.json` each time it changes: change a value there, never here or in `tokens.css`.
+`components/bundle.js` defines `window.Tingly` (4 components); `components/bundle.css` is its stylesheet; `tokens.css` is every token as a CSS variable plus `@font-face` for the fonts. Build any UI from these components; never hand-build a control the system provides.
 
-### Use it
+- **Standalone page:** link `tokens.css` then `components/bundle.css`, then load `components/bundle.js` as a classic script (paths from the page to this system's folder). `light` is the default theme; `data-theme="<id>"` on the wrapping element picks another (`light`, `dark`).
+- **Design canvas:** install this system from the canvas's Theme panel (it is copied to `ds/<folder>/`). An artboard loads only inline styles and Google Fonts and cannot run the bundle: write each value from `api/tokens.md`, or copy the `:root { … }` blocks of `tokens.css` into the artboard's `<helmet><style>` to keep the variables; draw a component from its preview's markup.
+- **Slides deck:** install it the same way; a slide takes the token values (not `var()`) and the fonts below.
+- **Document:** a doc wears this system from its Theme menu and reads `tokens.json` only (colours, type and the `doc` family); nothing to copy.
 
-- A page: `<link rel="stylesheet" href="tokens.css">` (the path from the page to this system's `tokens.css`). It defines every colour, spacing, radius and shadow as a custom property, `--font-<key>` for each family, a class per text style, and the `@font-face` rules.
-- A canvas artboard or a slide cannot link a stylesheet (its frame loads only inline styles and Google Fonts), so there write each value from the tables below; to keep the variables, copy the `:root { … }` blocks of `tokens.css` into the artboard's `<helmet><style>`. A canvas or deck that installed this system also has its `tokens.json` at `ds/<folder>/tokens.json`.
-- Where `var()` cannot go (a chart's options, an SVG attribute such as `fill` which not every browser reads `var()` in), write the value from the tables below.
-- Themes: `light`, `dark`. `light` is the default (`:root`). For another theme put `data-theme="<id>"` on the element that wraps the page; the variables change, and the tables give each theme's value for the places a variable cannot go.
+**Fonts.**
 
-### Colours
+| family | how to fetch it |
+| --- | --- |
+| `Instrument Serif` | Google Fonts (https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap), loaded by `tokens.css` |
+| `Inter` | Google Fonts (https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap), loaded by `tokens.css` |
 
-Write a colour as `color: var(--paper, #f7f7f4)`: the variable first, the `light` value as the fallback, both from the same row.
+**Read, per thing:** `api/tokens.md`; `api/components/<Comp>.md` for a component; `api/assets/<Group>.md` for an asset group. After this README, read the cards you need together; none depends on another.
 
-| token | CSS | Light | Dark | use |
-| --- | --- | --- | --- | --- |
-| `paper` | `var(--paper, #f7f7f4)` | `#f7f7f4` | `#111317` | The page and slide background. |
-| `surface` | `var(--surface, #ffffff)` | `#ffffff` | `#1a1d23` | Cards, tables, panels and code blocks. |
-| `line` | `var(--line, #e5e5e0)` | `#e5e5e0` | `#2b2f37` | Hairlines: card borders, table rules, dividers. |
-| `ink` | `var(--ink, #16181d)` | `#16181d` | `#eceef2` | Titles and body text, on paper and surface. |
-| `ink-muted` | `var(--ink-muted, #4a4f5a)` | `#4a4f5a` | `#b3b8c3` | Secondary text and captions, on paper and surface. |
-| `ink-faint` | `var(--ink-faint, #696e79)` | `#696e79` | `#8b919d` | Footers, axis labels and timestamps, on paper and surface. |
-| `brand` | `var(--brand, #2563eb)` | `#2563eb` | `#6d9bff` | Primary actions, links and the one highlighted series, on paper and surface. |
-| `brand-soft` | `var(--brand-soft, #e9effd)` | `#e9effd` | `#1b2540` | Selected rows, chips and the tint behind brand text. |
-| `positive` | `var(--positive, #15803d)` | `#15803d` | `#4ade80` | Healthy, connected and on-target states, on paper and surface. |
-| `negative` | `var(--negative, #b91c1c)` | `#b91c1c` | `#f87171` | Errors and destructive actions, on paper and surface. |
-| `warning` | `var(--warning, #b45309)` | `#b45309` | `#f59e0b` | Degraded states and things to watch, on paper and surface. |
-| `accent` | `var(--accent, #2563eb)` | `#2563eb` | `#6d9bff` | The accent other surfaces pick up; an alias of brand. |
+**Two rules.** Before you use a thing (a component, a token, an icon, an asset) read its card from the index below; a value you did not read from a card is a guess. `tokens.json`, `manifest.json`, `components/index.d.ts`, `design-system.json` are sources for tools: hand them over by path, never copy their text.
 
-### Type
+## Index (generated — do not edit)
 
-Set text in one of the styles below: give the element the class (a style `body` is `class="body"`), or write the values from the Styles table. No literal sizes of your own.
+**Tokens**
 
-Families:
+- `api/tokens.md`: every token per theme with its variable (25 tokens, 2 themes).
 
-| family | CSS variable | stack |
-| --- | --- | --- |
-| `display` | `var(--font-display)` | `'Instrument Serif', Georgia, serif` |
-| `sans` | `var(--font-sans)` | `'Inter', Arial, sans-serif` |
+**Icons and assets**
 
-Styles:
+- `api/assets/Marks.md`: 2 files.
 
-| style | CSS | family | size | line height | weight | italic | letter spacing | use |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `cover-title` | `.cover-title` | `display` | `136px` | 1 | 400 |  | -2px | A deck's cover title, once. |
-| `slide-title` | `.slide-title` | `display` | `76px` | 1.05 | 400 |  | -1px | Every content slide's title, at the top margin; a full sentence that states the point. |
-| `stat` | `.stat` | `display` | `72px` | 1.1 | 400 |  | -1px | The one number a slide or card is about. |
-| `lead` | `.lead` | `sans` | `30px` | 1.55 | 400 |  |  | The paragraph under a slide title; ink-muted, at most three lines. |
-| `eyebrow` | `.eyebrow` | `sans` | `22px` | 1.4 | 600 |  | 3px | Product and topic above a title, in capitals, in brand. |
-| `body` | `.body` | `sans` | `24px` | 1.5 | 400 |  |  | Captions, table text and footers; the smallest size on a slide. |
+**Components** (`api/components/<Comp>.md`, 4)
 
-Faces:
-
-- `Instrument Serif`: Google Fonts, loaded by `tokens.css` (https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap)
-- `Inter`: Google Fonts, loaded by `tokens.css` (https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap)
-
-### Spacing
-
-| token | CSS | value | use |
-| --- | --- | --- | --- |
-| `space-card-gap` | `var(--space-card-gap)` | `10px` | Between a number and its caption inside a card. |
-| `space-stack` | `var(--space-stack)` | `28px` | Between eyebrow, title and lead. |
-| `space-card-x` | `var(--space-card-x)` | `32px` | A card's side padding (28px top and bottom). |
-| `space-margin` | `var(--space-margin)` | `128px` | The slide margin; 160px at the bottom where a footer sits. |
-
-### Radius
-
-| token | CSS | value | use |
-| --- | --- | --- | --- |
-| `radius-card` | `var(--radius-card)` | `14px` | Cards, panels, code blocks and charts. |
-| `radius-control` | `var(--radius-control)` | `10px` | Buttons, inputs and badges. |
-
-### Shadow
-
-| token | CSS | value (light) | use |
-| --- | --- | --- | --- |
-| `raised` | `var(--raised)` | `0 1px 2px rgba(16, 18, 24, 0.04), 0 12px 32px -12px rgba(16, 18, 24, 0.14)` | Menus, popovers and the one featured card on a page; other cards stay flat with a hairline. |
-
-`tokens.css` is the stylesheet; it never needs editing.
+- **Actions**: `Button`: An action, in four variants: primary (ink, one per view), brand (the one call to action on a marketing surface), secondary (hairline on surface) and danger (de…
+- **Status**: `Badge`: A short status label with a dot
+- **Data**: `Card`: A metric card: a label, the number in the stat style and one caption that says what it is compared with
+- **Text**: `Eyebrow`: The product and topic above a title, in capitals and brand: "TINGLY BOX · GATEWAY"
 
 <!-- consuming-this-system:end -->

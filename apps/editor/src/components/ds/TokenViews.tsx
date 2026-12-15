@@ -377,13 +377,20 @@ export function TypeView({ t }: { t: DsTokens }) {
 const KNOWN = ['spacing', 'radius', 'shadow'] as const;
 const isKnown = (k: string): k is (typeof KNOWN)[number] => (KNOWN as readonly string[]).includes(k);
 
-export function FamiliesView({ t, theme }: { t: DsTokens; theme: string }) {
+/**
+ * One token family as a page of its own, as the original type shows them: Spacing, Corner radius
+ * and Shadows always (each with its empty state and Add), then a page per further `{tokens:[…]}`
+ * family of tokens.json, titled from its key.
+ */
+export function FamiliesView({ t, theme, family }: { t: DsTokens; theme: string; family: string }) {
   const { t: tr } = useTranslation();
-  const keys = ['spacing', 'radius', 'shadow', ...t.others.map((f) => f.key).filter((k) => !['spacing', 'radius', 'shadow'].includes(k))];
+  const keys = [family];
+  const known = isKnown(family);
+  const title = known ? tr(`ds.families.${family}`) : (t.others.find((f) => f.key === family)?.title ?? family);
   return (
-    <section className="dsview" aria-label={tr('ds.families.title')}>
+    <section className="dsview" aria-label={title} data-view-family={family}>
       <header>
-        <h2>{tr('ds.families.title')}</h2>
+        <h2>{title}</h2>
       </header>
       {keys.map((key) => {
         const fam = t.others.find((f) => f.key === key);
@@ -397,8 +404,8 @@ export function FamiliesView({ t, theme }: { t: DsTokens; theme: string }) {
           }, `${key} ${name} ${field}`);
         return (
           <div key={key} className="dsgroup" data-family={key}>
-            <h3>{isKnown(key) ? tr(`ds.families.${key}`) : (fam?.title ?? key)}</h3>
             {fam?.note && <p className="hint">{fam.note}</p>}
+            {!tokens.length && <p className="hint">{isKnown(key) ? tr(`ds.families.empty.${key}`) : tr('ds.families.empty.other', { name: title })}</p>}
             {tokens.map((x) => {
               const v = x.values?.[theme] ?? x.value;
               return (

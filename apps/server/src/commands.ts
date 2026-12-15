@@ -26,7 +26,7 @@ for (const kind of PROJECT_KINDS) {
 export const SKILLS: Record<Kind, string> = { design: 'dc-canvas', slides: 'slides', 'design-system': 'design-system', dashboard: 'dashboard', docs: 'docs', motion: 'motion' };
 
 /** The views of a design system that have a picture (`issues` is a list, not a page). */
-const DS_VIEWS = ['overview', 'colors', 'type', 'space', 'components', 'assets'];
+const DS_VIEWS = ['overview', 'colors', 'type', 'spacing', 'radius', 'shadow', 'components', 'assets', 'files'];
 
 const readIn = (p: { dir: string }, f: string) => readFile(resolve(p.dir, f), 'utf8').catch(() => undefined);
 

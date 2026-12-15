@@ -522,7 +522,7 @@
         "apps/server/src/routes/designSystems.ts",
         "packages/core/src/designSystem.ts",
         "packages/core/src/looks*.ts",
-        "packages/core/src/dsGuide.ts",
+        "packages/core/src/dsGenerated.ts",
         "packages/core/src/docRoles.ts",
         "packages/core/src/theme.ts"
       ],

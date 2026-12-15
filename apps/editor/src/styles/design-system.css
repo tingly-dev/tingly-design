@@ -1188,3 +1188,57 @@ textarea.dsin {
   background: transparent;
   border-color: transparent;
 }
+
+
+/* the overview's last-change line, and the banner a pipeline's write brings */
+.dsmain .dslast {
+  max-width: 960px;
+  margin: -12px auto 16px;
+  font-size: 12px;
+}
+
+
+.dsmain .dsci {
+  max-width: 960px;
+  margin: -12px auto 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.45;
+}
+
+
+/* a component's props, read from its types */
+.comp .dsprops {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+
+.comp .dsprops th,
+.comp .dsprops td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+
+.comp .dsprops th {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+
+.comp .dsprops .req {
+  margin-left: 2px;
+  color: var(--danger, var(--muted));
+}
+
+
+/* the Files page: the files pane's list at the page's width */
+.dsfiles .filespane {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}

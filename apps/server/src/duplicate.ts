@@ -23,7 +23,8 @@ const text: Record<ProjectKind, (rel: string) => boolean> = {
 const credential = /(^|[._ -])(credentials?|secrets?|tokens?|api[-_]?key|auth)([._ -]|$)/i;
 const installed = /^ds\/[a-z0-9][a-z0-9_-]{0,63}\/(tokens\.json|README\.md)$/;
 function restricted(kind: ProjectKind, rel: string): boolean {
-  if (kind === 'design-system' && (rel === 'tokens.json' || rel === 'tokens.css')) return false;
+  // a design system's tokens, and the tokens card its page writes, are design files, not credentials
+  if (kind === 'design-system' && (rel === 'tokens.json' || rel === 'tokens.css' || rel === 'api/tokens.md')) return false;
   const parts = rel.split('/');
   if (installed.test(rel)) parts.pop();
   return parts.some(s => credential.test(s));

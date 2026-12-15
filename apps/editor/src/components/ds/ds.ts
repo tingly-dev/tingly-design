@@ -287,8 +287,20 @@ export const dsImport: ImportTarget = {
   },
 };
 
-export const DS_VIEW_IDS = ['overview', 'colors', 'type', 'space', 'doc', 'components', 'assets', 'issues'] as const;
-export type DsViewId = (typeof DS_VIEW_IDS)[number];
+/**
+ * The pages of a design system, in the original type's order (Overview, Colors, Typography,
+ * Spacing, Corner radius, Shadows, a page per further token family, Components, Assets, Files)
+ * plus our Doc and Issues. A further family is `f:<key>` (`f:opacity`).
+ */
+export const DS_VIEW_IDS = ['overview', 'colors', 'type', 'spacing', 'radius', 'shadow', 'doc', 'components', 'assets', 'files', 'issues'] as const;
+export type DsViewId = (typeof DS_VIEW_IDS)[number] | `f:${string}`;
+
+/** A page id from an address, the command line or search: the old `space` (spacing, radius and shadows on one page) is `spacing`. */
+export function dsViewId(v: string | null | undefined): DsViewId | undefined {
+  if (v === 'space') return 'spacing';
+  if (v && /^f:[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v)) return v as DsViewId;
+  return (DS_VIEW_IDS as readonly string[]).includes(v ?? '') ? (v as DsViewId) : undefined;
+}
 
 /** Which page of the design system is showing (`?v=` in the address); the nav and `showView` both set it. */
 export const useDsView = create<{ view: DsViewId }>(() => ({ view: dsViewFromUrl() }));
@@ -296,5 +308,5 @@ export const useDsView = create<{ view: DsViewId }>(() => ({ view: dsViewFromUrl
 /** The page the address names, or the overview; read again each time a design system opens. */
 export function dsViewFromUrl(): DsViewId {
   const v = editorQuery().get('v');
-  return (DS_VIEW_IDS as readonly string[]).includes(v ?? '') ? (v as DsViewId) : 'overview';
+  return dsViewId(v) ?? 'overview';
 }

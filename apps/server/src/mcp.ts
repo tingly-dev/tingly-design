@@ -40,7 +40,7 @@ For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing wit
 The prompts \`make\` and \`edit\` start this order with the format reference already included.`;
 
 const project = { type: 'string', description: 'A project name from `projects`, or the path to a project folder.' };
-const pick = { type: 'string', description: 'One board (file or title), slide (id or 1-based number; slides pptx also takes a range: 2, 2-4, 1,3-4), doc tab (id or title), design-system view (overview, colors, type, space, components, assets) or motion format; leave out for all.' };
+const pick = { type: 'string', description: 'One board (file or title), slide (id or 1-based number; slides pptx also takes a range: 2, 2-4, 1,3-4), doc tab (id or title), design-system view (overview, colors, type, spacing, radius, shadow, components, assets, files; f:<key> for a further token family) or motion format; leave out for all.' };
 
 const TOOLS = [
   {

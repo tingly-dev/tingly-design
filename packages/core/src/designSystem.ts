@@ -179,6 +179,8 @@ export interface DsTypeStyle {
   fontWeight?: string;
   letterSpacing?: string;
   fontStyle?: string;
+  /** a number, compiled to `font-variation-settings: 'opsz' N` */
+  opticalSize?: string;
   sample?: string;
   usage?: string;
 }
@@ -480,6 +482,7 @@ export function resolveTokens(input: unknown): DsTokens {
         fontWeight,
         letterSpacing: normLength(st.letterSpacing) ?? undefined,
         fontStyle: st.fontStyle === 'italic' ? 'italic' : undefined,
+        opticalSize: typeof st.opticalSize === 'number' && st.opticalSize > 0 && st.opticalSize < 1000 ? String(st.opticalSize) : typeof st.opticalSize === 'string' && /^\d{1,3}(\.\d+)?$/.test(st.opticalSize) ? st.opticalSize : undefined,
         sample: typeof st.sample === 'string' ? st.sample.slice(0, 200) : undefined,
         usage: typeof st.usage === 'string' ? st.usage.slice(0, 1000) : undefined,
       });
@@ -706,6 +709,7 @@ export function compileTokensCss(t: DsTokens, opts: { title?: string; fontBase?:
         s.fontWeight ? `  font-weight: ${s.fontWeight};` : '',
         s.letterSpacing ? `  letter-spacing: ${s.letterSpacing};` : '',
         s.fontStyle ? `  font-style: ${s.fontStyle};` : '',
+        s.opticalSize ? `  font-variation-settings: 'opsz' ${s.opticalSize};` : '',
       ].filter(Boolean);
       out.push(`.${s.name.replace(/\./g, '\\.')} {\n${lines.join('\n')}\n}`);
     }
@@ -831,6 +835,9 @@ export function isDsTextFile(path: string): boolean {
     path === DS_TOKENS ||
     path === DS_TOKENS_CSS ||
     /^[A-Za-z0-9_][A-Za-z0-9_ .-]{0,80}\.md$/.test(path) ||
+    path === 'manifest.json' ||
+    /^api\/(tokens|icons)\.md$/.test(path) ||
+    /^api\/(components|assets)\/[A-Za-z0-9_$][A-Za-z0-9_$ -]{0,80}\.md$/.test(path) ||
     /^components\/[A-Za-z_$][A-Za-z0-9_$]*\/(preview\.html|README\.md|[A-Za-z_$][A-Za-z0-9_$]*\.d\.ts)$/.test(path) ||
     /^components\/(bundle\.js|bundle\.css|index\.d\.ts)$/.test(path) ||
     /^components\/lib\/[A-Za-z0-9_.-]{1,80}\.js$/.test(path) ||

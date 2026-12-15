@@ -11,6 +11,7 @@ export default {
     archiveJournalSkipped: 'The change log was not imported.',
     archiveSystemsSkipped: 'Separate design system projects were not imported.',
     archiveFilesSkipped: 'Files skipped during import: {{count}}.',
+    dsAliases: 'Files at the original type’s other names ({{count}}) were moved to the paths this design system keeps (bundle.js, previews, READMEs, types).',
     missingPictures: 'Pictures the package does not carry: {{count}}. They keep their /_blob links; save the artifact’s assets next to project/ and import again.',
     missingData: 'Data files the package does not carry: {{count}}. Those datasets show no rows until a file is attached.',
     connector: 'Some datasets query {{names}}, which may not exist on the other side. Replace them with an attached file or a connector that does.',

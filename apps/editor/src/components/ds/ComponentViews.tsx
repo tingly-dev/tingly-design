@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '../ConfirmDialog';
-import { componentNames, parseCardMarker, type DsIndex, type DsTokens } from '@dc/core';
+import { componentNames, parseCardMarker, readProps, type DsIndex, type DsProp, type DsTokens } from '@dc/core';
 import { api, canCallApi } from '../../api';
 import { FONT_RE, IMAGE_RE, markdown, previewDoc, rawUrl, uploadTo, useAssets, useDsLock, canEditDs, assetsChanged, type AssetFile } from './ds';
 import { display, toast, useStore } from '../../store';
@@ -115,6 +115,40 @@ function SourceEditor({ path, label }: { path: string; label: string }) {
   );
 }
 
+/** A component's props as its types give them (`<Comp>Props` in its own .d.ts or index.d.ts), the table the original page shows beside the preview. */
+function PropsTable({ name }: { name: string }) {
+  const { t: tr } = useTranslation();
+  const own = useStore((s) => display(s, `components/${name}/${name}.d.ts`));
+  const all = useStore((s) => display(s, 'components/index.d.ts'));
+  const props: DsProp[] | null = useMemo(() => readProps(name, own, all)?.props ?? null, [name, own, all]);
+  if (!props?.length) return null;
+  return (
+    <table className="dsprops" aria-label={tr('ds.components.propsLabel', { name })}>
+      <thead>
+        <tr>
+          <th>{tr('ds.components.prop')}</th>
+          <th>{tr('ds.components.propType')}</th>
+          <th>{tr('ds.components.propNote')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {props.map((p) => (
+          <tr key={p.name}>
+            <td>
+              <code>{p.name}</code>
+              {p.required && <span className="req" title={tr('ds.components.required')}>*</span>}
+            </td>
+            <td>
+              <code>{p.type}</code>
+            </td>
+            <td>{p.note ?? ''}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function ComponentsView({ t, index, theme }: { t: DsTokens; index: DsIndex; theme: string }) {
   const { t: tr } = useTranslation();
   const files = useStore((s) => s.files);
@@ -166,6 +200,7 @@ export function ComponentsView({ t, index, theme }: { t: DsTokens; index: DsInde
                 </div>
                 {html ? <Preview comp={n} html={html} t={t} index={index} theme={theme} /> : <p className="hint">{tr('ds.components.noPreview')}</p>}
                 {readme && <Markdown text={readme.replace(new RegExp(`^#\\s*${n}\\s*\\n`), '')} className="guide" />}
+                <PropsTable name={n} />
                 {code === n && (
                   <>
                     <SourceEditor path={`components/${n}/preview.html`} label={tr('ds.components.sourceLabel', { name: n })} />
@@ -192,7 +227,7 @@ export function ComponentsView({ t, index, theme }: { t: DsTokens; index: DsInde
 
 function groupOf(path: string): string {
   const m = /^assets\/([^/]+)\/./.exec(path);
-  return m ? m[1] : path.startsWith('fonts/') ? 'Fonts' : 'Other';
+  return m ? m[1] : 'Other';
 }
 
 function Tile({ a }: { a: AssetFile }) {
@@ -235,7 +270,8 @@ function Tile({ a }: { a: AssetFile }) {
 
 export function AssetsView({ index }: { index: DsIndex }) {
   const { t: tr } = useTranslation();
-  const assets = useAssets().filter((a) => a.path.startsWith('assets/') || a.path.startsWith('fonts/'));
+  // fonts are not assets: Typography lists them (the original type's rule)
+  const assets = useAssets().filter((a) => a.path.startsWith('assets/'));
   const files = useStore((s) => s.files);
   const input = useRef<HTMLInputElement>(null);
   const target = useRef('assets/Other');
@@ -295,7 +331,7 @@ export function AssetsView({ index }: { index: DsIndex }) {
       >
         {groups.map(([g, list]) => {
           const readme = files[`assets/${g}/README.md`]?.server?.content;
-          const dir = g === 'Fonts' ? 'fonts' : g === 'Other' ? 'assets/Other' : `assets/${g}`;
+          const dir = g === 'Other' ? 'assets' : `assets/${g}`;
           return (
             <div key={g} className="dsgroup" data-group={g}>
               <h3>

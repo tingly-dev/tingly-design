@@ -10,7 +10,7 @@ import { checkCanvas } from './canvasCheck';
 import { DASH_INDEX, DASH_PAGE, datasetIdOf, parseDash, parseDataset } from './dash';
 import { DECK_FILE, deckOrder, deckSize, parseDeck, slideFile } from './deck';
 import type { ProjectKind } from './kinds';
-import { DS_INDEX, DS_TOKENS, dsEditing, parseDsIndex, resolveTokens } from './designSystem';
+import { DS_INDEX, DS_TOKENS, componentNames, dsEditing, parseDsIndex, resolveTokens } from './designSystem';
 import { themeRecordOf } from './theme';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';
 import { INDEX_FILE } from './launcher';
@@ -135,10 +135,11 @@ const OUTLINE: Record<ProjectKind, (index: string | undefined, files: ProjectFil
     const items: OutlineItem[] = [
       ...tokens.colors.map((c) => ({ type: 'color', id: c.name })),
       ...Object.keys(tokens.families).map((id) => ({ type: 'font', id })),
-      ...Object.keys(files)
-        .filter((f) => /^components\/[^/]+\.html$/.test(f))
-        .sort()
-        .map((f) => ({ type: 'component', id: f.slice('components/'.length, -'.html'.length), file: f })),
+      ...componentNames(Object.keys(files), files['components/bundle.js']).map((id) => ({
+        type: 'component',
+        id,
+        file: files[`components/${id}/preview.html`] !== undefined ? `components/${id}/preview.html` : `components/${id}/README.md`,
+      })),
     ];
     return { title: ds.title, items };
   },
