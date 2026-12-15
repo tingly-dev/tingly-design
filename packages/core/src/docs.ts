@@ -431,9 +431,12 @@ export interface Heading {
   block: number;
 }
 
+/** `marked` hands text back with `& < > " '` escaped; a heading's words (and so its slug) are the characters. */
+const unescape = (s: string) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_m, e: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[e]!);
+
 function plain(tokens: Token[] | undefined): string {
   if (!tokens) return '';
-  return tokens.map((t) => (t.type === 'html' ? '' : 'tokens' in t && t.tokens ? plain(t.tokens) : 'text' in t ? String(t.text) : '')).join('');
+  return tokens.map((t) => (t.type === 'html' ? '' : 'tokens' in t && t.tokens ? plain(t.tokens) : 'text' in t ? unescape(String(t.text)) : '')).join('');
 }
 
 export function outlineOf(source: string): Heading[] {

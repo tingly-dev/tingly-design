@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { outlineOf, wordCount, docColorCss, docToArticle, docToMarkdown, isDocColor, markdownToTab, captionsAsFigures } from '../src';
+import { outlineOf, wordCount, docColorCss, docToArticle, docToMarkdown, isDocColor, markdownToTab, captionsAsFigures, docAnchors, docAnchorOf, relinkDoc, headingBySlug } from '../src';
 
 const index = (title: string, tabs: object[]) => JSON.stringify({ title, tabs });
 const files = (m: Record<string, string>) => (id: string) => m[id];
@@ -137,5 +137,44 @@ describe('captionsAsFigures', () => {
   it('leaves an untitled picture, a picture among words and a titled inline mention alone', () => {
     expect(captionsAsFigures('<p><img src="a.png" alt="shot"></p>')).toBe('<p><img src="a.png" alt="shot"></p>');
     expect(captionsAsFigures('<p>see <img src="a.png" alt="shot" title="x"></p>')).toBe('<p>see <img src="a.png" alt="shot" title="x"></p>');
+  });
+});
+
+describe('docAnchors and links into the doc', () => {
+  const doc = index('Guide', [{ id: 'a', title: 'Guide' }, { id: 'b', title: 'Setup' }, { id: 'c', title: 'FAQ' }]);
+  const tabs = files({
+    a: '# Guide\n\nSee [install](b.md#install), [the FAQ](c.md) and [why](#why).\n\n## Why\n\n![pic](#why)\n',
+    b: '## Install\n\nBack to [why](a.md#why). `[code](#install)` and [web](https://x.dev/#install).\n\n## Install\n\nTwice.\n',
+    c: '# Questions\n\n## Why\n\n[missing](#nowhere) and [gone](zz.md#why)\n',
+  });
+
+  it('counts GitHub anchors over the joined file: doc title, tab headings, then their own', () => {
+    const a = docAnchors(doc, tabs);
+    expect(a.tabs).toEqual({ a: 'guide', b: 'setup', c: 'questions' });
+    expect(a.ids).toEqual({ a: ['guide', 'why'], b: ['install', 'install-1'], c: ['questions', 'why-1'] });
+    expect(a.local.b).toEqual(['install', 'install-1']);
+  });
+
+  it('points links at those anchors in the Markdown export and leaves the rest as written', () => {
+    const { markdown } = docToMarkdown(doc, tabs);
+    expect(markdown).toContain('See [install](#install), [the FAQ](#questions) and [why](#why).');
+    expect(markdown).toContain('![pic](#why)');
+    expect(markdown).toContain('Back to [why](#why). `[code](#install)` and [web](https://x.dev/#install).');
+    expect(markdown).toContain('[missing](#nowhere) and [gone](zz.md#why)');
+  });
+
+  it('a heading that repeats in another tab gets the next number', () => {
+    expect(docAnchorOf(docAnchors(doc, tabs), 'c', '#why')).toBe('#why-1');
+  });
+
+  it('one tab exported alone counts from its own title', () => {
+    const a = docAnchors(doc, tabs, 'c');
+    expect(a.ids).toEqual({ c: ['questions', 'why'] });
+    expect(relinkDoc('[a](#why) [b](b.md#install)', 'c', a)).toBe('[a](#why) [b](b.md#install)');
+  });
+
+  it('reads a heading with & and quotes as its characters', () => {
+    expect(outlineOf('## Risks & "fallbacks"\n')[0].text).toBe('Risks & "fallbacks"');
+    expect(headingBySlug('## Risks & fallbacks\n', 'risks--fallbacks')?.text).toBe('Risks & fallbacks');
   });
 });
