@@ -42,6 +42,19 @@
           "at": "2026-10-06T11:15:00Z"
         }
       ]
+    },
+    {
+      "id": "t-kinds-note",
+      "tab": "kinds",
+      "quote": "",
+      "comments": [
+        {
+          "id": "t-kinds-note-1",
+          "author": "Wei",
+          "text": "Each kind here should end with a link to its skill once the skills have pages of their own.",
+          "at": "2026-10-09T09:12:00Z"
+        }
+      ]
     }
   ]
 }
