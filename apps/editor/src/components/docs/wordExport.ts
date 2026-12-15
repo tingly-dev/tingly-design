@@ -1,4 +1,4 @@
-import { DOC_COLORS, DOC_INDEX, parseDoc } from '@dc/core';
+import { DOC_COLORS, DOC_INDEX, headingSlug, parseDoc } from '@dc/core';
 import { markdownToDocx, type DocxOptions } from '@dc/export/docx';
 import { download } from '../../local';
 import { t } from '../../i18n';
@@ -53,7 +53,7 @@ export async function saveDocWord(name: string): Promise<void> {
       else missing++;
     }),
   );
-  const bytes = markdownToDocx(markdown, { title: name, lang: settings.lang, headingFont: settings.headingFont, bodyFont: settings.bodyFont, images: pictures, colors: DOC_COLORS });
+  const bytes = markdownToDocx(markdown, { title: name, lang: settings.lang, headingFont: settings.headingFont, bodyFont: settings.bodyFont, images: pictures, colors: DOC_COLORS, slug: headingSlug });
   download(`${name}.docx`, new Blob([bytes as BlobPart], { type: DOCX }), DOCX);
   if (missing) toast(t('docs.export.missingWord', { count: missing }), 'error');
 }

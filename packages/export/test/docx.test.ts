@@ -85,4 +85,18 @@ describe('markdownToDocx', () => {
     expect(doc).not.toContain('\u0001');
     expect(doc).not.toContain('<script>');
   });
+
+  it('bookmarks headings and turns #anchor links into jumps inside the file when given a slug rule', () => {
+    const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-');
+    const { doc } = read('# Guide\n\nSee [why](#why), [again](#why-1) and [nothing](#none).\n\n## Why\n\n## Why & how\n\n## Why\n', { slug });
+    expect(doc).toContain('<w:bookmarkStart w:id="2" w:name="_h2"/>');
+    expect(doc).toContain('<w:hyperlink w:anchor="_h2" w:history="1">');
+    expect(doc).toContain('<w:hyperlink w:anchor="_h4" w:history="1">');
+    expect(doc).not.toContain('w:anchor="_h3"');
+    expect((doc.match(/<w:bookmarkStart/g) ?? []).length).toBe((doc.match(/<w:bookmarkEnd/g) ?? []).length);
+  });
+
+  it('writes no bookmarks without a slug rule', () => {
+    expect(read('# A\n\n[x](#a)').doc).not.toContain('bookmark');
+  });
 });
