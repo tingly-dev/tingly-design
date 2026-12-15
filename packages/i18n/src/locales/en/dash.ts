@@ -102,6 +102,7 @@ export default {
     resume: 'Make the query live again',
     updated: 'updated {{ago}}',
     updatedBy: 'updated {{ago}} ({{by}})',
+    original: 'Open where it comes from',
     noUpdated: 'no updated field',
     schedule: 'Updates: {{schedule}}',
     lastFailed: 'Last refresh failed: {{error}}',

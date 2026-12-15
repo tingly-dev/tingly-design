@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   cellText,
+  datasetLink,
   paramsIn,
   parseWhere,
   resolveMark,
@@ -204,11 +205,19 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
   if (!d) return <p className="hint badline">{entry.error}</p>;
   const src = d.source;
   const unavailable = sourceUnavailable(src);
+  const link = datasetLink(d);
   const cellValue = picked?.field && lit?.length === 1 && s ? s.rows[lit[0]][picked.field] : undefined;
   return (
     <>
       <h2>{d.title || entry.id}</h2>
       {d.description && <p className="sdesc">{d.description}</p>}
+      {link && (
+        <p className="hint">
+          <a href={link} target="_blank" rel="noreferrer noopener">
+            {t('dash.dataset.original')}
+          </a>
+        </p>
+      )}
       {entry.error && <p className="hint badline">{entry.error}</p>}
       {picked?.field && lit?.length === 1 && (
         <div className="scard">

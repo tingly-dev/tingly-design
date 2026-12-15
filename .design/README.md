@@ -76,6 +76,7 @@
 | [export-image.md](./export-image.md) | 每种类型保存为 PNG 图片：在浏览器里画，各类型的入口和画法，作品名 / 页 / 变体的统一文件名，画不到的东西 | 已实施；视频、PDF 和共用菜单未定 |
 | [selection-image.md](./selection-image.md) | 选中的元素存为图片：共用右键菜单里加 Save as PNG（`dc:'export'` 的 `tid` 一条路），`<img>` 再给复制 / 保存原文件（`src` 加 rawBase 拿原字节，剪贴板只保证 PNG） | 已实施（画布、幻灯片、动效）；多选未定 |
 | [drawn-check.md](./drawn-check.md) | 看板画出来的样子自查：`NaN`、空图表、标签重叠或被裁；同一段探针既在打开的页面里写进 `.runs.json` 的 `drawn`，也在 `check --snapshots` 里报成版面警告 | 已实施 |
+| [dashboard-visual-short.md](./dashboard-visual-short.md) | 看板跟进原版 Data：不改名的理由；会播放的“短片”是技能里的一种页面写法（`reference/visual-short.md`），运行时只加 `data-dash-hold`（看来源、数据模式、导出时停住）并按 `data-dash-spot` 翻章；跟进 `dash.json` 的 `lang`、数据集的 `link`、`.runs.json` 的 `figures`；认证查询、共享连接器、`store` 来源等为何不做 | 已实施 |
 | [deck-check.md](./deck-check.md) | 幻灯片的 deck 级检查：留下的占位、明显过小的字、拆行的单词和数字单位、只占上半页的内容页（版面探针），同类页标题位置漂移（跨页比较）；规则 id 加数值，措辞在命令行 | 已实施（命令行、MCP、编辑器内的自查回路） |
 | [slides-self-check.md](./slides-self-check.md) | 幻灯片的自查回路：Claude Code 在编辑器里改 deck 时，打开着的 deck 按导出画法画出改过的页、跑 `check --snapshots` 的版面探针，图片放 `renders/look/`、结果写 `.runs.json`，提示词让 Claude 读完再改；为什么不给它开命令行 | 已实施（幻灯片）；画布、动效未做 |
 | [present.md](./present.md) | 幻灯片的放映：观众视角（干净全屏、按真实尺寸留边）与讲者辅助（可开关的备注、按键帮助、短暂出现的进度条）；双屏讲者视图（第二窗口或 Window Management 摆到副屏、BroadcastChannel 同步、讲者视图里的页/备注/下一页/计时、被拦截时回退单屏）；翻页、首尾、数字跳页、黑屏、点击区域、触屏滑动、减少动效、退出恢复编辑状态 | 已实施（`pnpm e2e present`）；缩略图导航网格、元素级动画是方案 |
