@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SLIDE_BASE_CSS, SLIDE_H, SLIDE_W, type ProjectPreview as Data } from '@dc/core';
+import type { ApiClient } from '@dc/core/contract';
 import { BoardMap, DatasetLine, Outline } from '../components/launcher/PreviewParts';
 
 export type ProjectPreviewData = Data;
@@ -21,6 +22,18 @@ export async function projectPreviewFromFiles(kind: Data['kind'], files: Record<
     }
     const data = await projectPagePreview(kind, undefined, text);
     return draw(data) ? data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A card whose own preview is partial (`isPreviewComplete` says so) is drawn from the project's files:
+ * one `files()` read, then the same parsers as `projectPreviewFromFiles`. Undefined when it cannot be drawn.
+ */
+export async function loadProjectPreview(client: Pick<ApiClient, 'files'>, card: { name: string; kind: Data['kind'] }): Promise<Data | undefined> {
+  try {
+    return await projectPreviewFromFiles(card.kind, (await client.files(card.name)).files);
   } catch {
     return undefined;
   }

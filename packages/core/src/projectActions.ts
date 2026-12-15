@@ -22,7 +22,8 @@ export function projectActions(
           if (!title) throw new RangeError('title');
           return api.patchProject(name, { title });
         } : undefined,
-        duplicate: duplicate && !path ? () => api.duplicateProject(name) : undefined,
+        /** `newName` is the host's own folder name (a UUID, say); omitted, the server picks a free one. */
+        duplicate: duplicate && !path ? (newName?: string) => api.duplicateProject(name, newName) : undefined,
         remove: remove && !path ? () => api.trashProject(name) : undefined,
       };
     },

@@ -21,6 +21,20 @@ The live launcher's frames run project code. Instead, share `projectPagePreview`
 
 After bundling, `SDK_CARDS_OUT="$TMPDIR/cards" node scripts/check-sdk.mjs` exports the installed browser fixture. `python -I apps/editor/test/preview_host.py "$TMPDIR/cards"` checks the six samples in Chromium, including host styles, lazy parsing, resource isolation and malformed data. Source tests: `TSX_TSCONFIG_PATH=tsconfig.base.json node --import tsx --test apps/editor/test/preview.test.tsx`.
 
+## Portal blocks
+
+状态：已实施（`tingly-design/react/portal`，用户文档见 `docs/*/embedding.md`）。
+
+TB 想复用门户的项目列表、回收站、新建菜单和项目包导入导出，但不要整个启动页外壳。公开的是**部件**，不是 `Launcher`：`packages/portal/src/blocks/` 里的 `ProjectList`、`ProjectTrash`、`NewProjectMenu`、`createArchiveHelper`、`previewCompleteness`，入口 `apps/editor/src/sdk/portal.ts`（esbuild 单独打包，React 与 react-dom 外置，不含编辑器、store、MUI 或 editor-kit 的菜单）。
+
+- **权限只看宿主传入的 `actions` / `capabilities`。** 启动页用 `can.legacy`（没有能力表即全放行）；部件不继承这一点：⋯ 菜单只由 `actions.forProject(card)` 生成，新建要 `write` 与 `createProject` 都明示，归档三个门（`exportZip` / `exportFull` / `import`）分开，`exportClaudeDesign` 另需 `export`，所以 Go 上不会误开服务端导出，Go v0.2.0 没有完整 ZIP。
+- **和独立版共用什么。** 独立启动页的 `Row`、`Card`、`ProjectActions` 现在只收 props（`ProjectHost`、`MenuKit`），不再读 `PortalProvider`；`projectActions` 是两边同一个。SDK 的部件另有一份自带的样式与轻量菜单：独立版的 `launcher.css` 依赖 `.launcher` 祖先和编辑器令牌，无法安全地搬进宿主页面。取舍：行为和动作契约共用，样式各一份；以后再合并，需要先让 `launcher.css` 的行/卡片规则脱离 `.launcher`。
+- **样式隔离。** 一份样式表只注入一次（可带 `nonce`），所有规则都从 `.tdp` 根开始，重置用 `:where(.tdp)` 保持零优先级；外观是 `--tdp-*` 变量（有默认值，随祖先元素变化，不需重挂载），宿主用自己的 MUI 调色板映射。没有依赖 MUI 的运行时，所以也没有「接受宿主 MUI 主题」的 ThemeProvider，只接受值。
+- **文案不走全局 i18next。** 部件自带 en / zh / ru 的小词表（`portalLabels.ts`，宿主可用 `labels` 覆盖），相对时间用 `Intl.RelativeTimeFormat`；`getProjectKindInfo` 增加俄语名称与说明（`packages/i18n/src/kindNames/ru.ts`），其余 UI 仍只有 en / zh。
+- **没有 UI 副作用。** 归档 helper 不弹提示、不画 PowerPoint 结果，返回数据（`notes` 的 key 供宿主翻译，`pptx` 报告，`ArchiveError`）；列表只在成功后触发一次 `onChanged` 并带真实名称，从不自己重新拉取；名称由宿主的 `newName()` 给，从不由标题推导。UUID 文件夹名不显示：没有标题时读作「未命名」，标题等于生成 id 时也一样。
+- **预览是否完整。** `previewCompleteness(card)` 按 kind 看卡片是否带了绘制所需的内容（幻灯片封面、动效静帧、设计系统色板、有画板时的画板源码…）。Go v0.2.0 的列表缺这些（见下），宿主改用 `loadProjectPreview(client, card)`（`react/preview`）读文件。Go 要补的：幻灯片 `cover`（`source`、`head`、`size`）、`design` 的 `board.source`、动效 `still`、设计系统 `colors` / `fonts` / `hosted`、文档 `excerpt`、卡片 `updatedAt`；补上以后 Go 才能不靠文件回退；升级后 `previewCompleteness` 自然变为完整，无需改 SDK。
+- **验证。** `scripts/check-sdk.mjs` 在装好的 tgz 上编译宿主、服务端渲染、检查依赖图只有 `portal.js`；`SDK_PORTAL_PY=1` 再用 `apps/editor/test/portal_host.py` 在真实浏览器里对 tgz 里的服务端跑一遍（390×844、样式隔离、一次成功只报告一次、权限）；同一个脚本也可指向 Go 服务端（`SDK_PORTAL_OUT=<dir>` 留下宿主包）。单元测试 `apps/editor/test/portal.test.tsx`。
+
 ## React host
 
 The host supplies React and ReactDOM 19. They are optional peers so installing the CLI alone does not fetch them. `tingly-design/react` exports `DesignProvider`, `DesignEditor` and `DesignCreateProjectDialog`; import `tingly-design/styles.css` once. Copy the complete `node_modules/tingly-design/sandbox/` to a web root such as `public/design/sandbox/`, then pass `assetBase="/design"` to the provider. A bundler may also resolve individual files through `tingly-design/sandbox/*`.

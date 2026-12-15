@@ -4,6 +4,7 @@ import { IconFileImport, IconPlus, IconSearch } from '@tabler/icons-react';
 import { type ProjectCard, type ProjectKind, type TrashedProject } from '@dc/core';
 import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '@dc/editor-kit/components/icons';
 import { Menu, MenuDivider, MenuItem } from '@dc/editor-kit/components/Menu';
+import type { MenuKit, ProjectHost } from './blocksTypes';
 import { Appearance, LanguageMenu } from '@dc/editor-kit/components/Appearance';
 import { ISSUES_URL, REPO_URL } from '@dc/editor-kit/links';
 import { readPref, writePref } from '@dc/editor-kit/local';
@@ -15,6 +16,7 @@ import { KINDS, KindIcon } from './kinds';
 import { readRecent } from './recent';
 import { droppedFiles, pickedFromText, readPicked, type Picked } from '@dc/editor-kit/importer';
 
+const MENU_KIT: MenuKit = { Menu, MenuItem, MenuDivider };
 const VIEW_KEY = 'dc:launcher-view';
 const FOLDED_KEY = 'dc:launcher-folded-groups';
 
@@ -64,8 +66,15 @@ export function Launcher({ deps }: { deps: PortalDeps }) {
 function LauncherBody() {
   const { t } = useTranslation();
   const {
-    can, api, actions, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open,
+    can, api, actions, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open, renderPreview,
   } = usePortal();
+  const host = useMemo<ProjectHost>(() => ({
+    open, renderPreview,
+    hasMenu: (p) => {
+      const { rename, remove, duplicate } = actions.forProject(p);
+      return can.legacy || !!rename || !!remove || !!duplicate;
+    },
+  }), [open, renderPreview, actions, can.legacy]);
   const [list, setList] = useState<ProjectCard[] | null>(null);
   const [tab, setTab] = useState<ProjectKind | 'all'>('all');
   const [q, setQ] = useState('');
@@ -402,7 +411,7 @@ function LauncherBody() {
                   )}
                   {!shut && (
                     <div className={view === 'grid' ? 'lgrid' : 'llist'}>
-                      {sec.items.map((p) => (view === 'grid' ? <Card key={p.name} p={p} recent={p.name === lastOpened} flat={flat || !!q.trim()} onMore={onMore} /> : <Row key={p.name} p={p} recent={p.name === lastOpened} onMore={onMore} />))}
+                      {sec.items.map((p) => (view === 'grid' ? <Card key={p.name} p={p} recent={p.name === lastOpened} flat={flat || !!q.trim()} onMore={onMore} host={host} /> : <Row key={p.name} p={p} recent={p.name === lastOpened} onMore={onMore} host={host} />))}
                       {view === 'grid' && last && tile}
                     </div>
                   )}
@@ -467,7 +476,17 @@ function LauncherBody() {
           )}
         </Menu>
       )}
-      {acting && acted && <ProjectActions key={acting.name} p={acted} at={acting} groups={groups} onClose={() => setActing(null)} copying={copying} onDuplicate={() => void duplicate(acted)} onRename={(title) => apply(acting.name, { title })} onMove={(group) => apply(acting.name, { group })} onSub={linksOn ? () => setSubOf(acted) : undefined} onUnlink={() => unlink(acted)} onDelete={() => remove(acted)} />}
+      {acting && acted && (() => {
+        const mine = actions.forProject(acted);
+        return <ProjectActions key={acting.name} kit={MENU_KIT} p={acted} at={acting} groups={groups} onClose={() => setActing(null)} copying={copying}
+          onRename={mine.rename ? (title) => apply(acting.name, { title }) : undefined}
+          onDuplicate={mine.duplicate ? () => void duplicate(acted) : undefined}
+          onDelete={mine.remove ? () => remove(acted) : undefined}
+          onMove={can.legacy ? (group) => apply(acting.name, { group }) : undefined}
+          onSub={linksOn ? () => setSubOf(acted) : undefined}
+          onUnlink={can.legacy ? () => unlink(acted) : undefined}
+          onExport={can.legacy ? () => void archive.saveProjectArchive(acted.name, true) : undefined} />;
+      })()}
       {actions.trash && trashOpen && <TrashDialog initial={trashed} onClose={() => setTrashOpen(false)} onChanged={() => (reload(), loadTrash())} />}
       {importing && <ImportMaterialDialog initial={importing.picked} taken={taken} onClose={() => setImporting(null)} onDone={open} />}
       {creating && <NewProjectDialog initial={creating} taken={taken} at={createAt} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => (setCreating(null), setCreateAt(undefined))} />}

@@ -9,6 +9,7 @@
   "exports": {
     "./launcher/en": "./src/locales/en/launcher.ts",
     "./launcher/zh": "./src/locales/zh/launcher.ts",
+    "./launcher/ru": "./src/kindNames/ru.ts",
     ".": "./src/index.ts"
   },
   "scripts": {

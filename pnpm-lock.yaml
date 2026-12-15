@@ -339,6 +339,9 @@ importers:
       '@dc/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
+      '@dc/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@tabler/icons-react':
         specifier: 3.49.0
         version: 3.49.0(react@19.3.0)
