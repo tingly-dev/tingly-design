@@ -21,6 +21,7 @@ export * from './deck';
 export * from './crossKind';
 export * from './slideLayouts';
 export * from './slides';
+export * from './slideFormat';
 export * from './slidesMarkdown';
 export * from './docMarkdown';
 export * from './docColors';

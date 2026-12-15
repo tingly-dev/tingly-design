@@ -19,6 +19,7 @@ import {
   isDsTextFile,
   isKeptPath,
   isLayoutFile,
+  isDeckCss,
   isMotionFile,
   isPptxImportPath,
   isSlideFile,
@@ -68,7 +69,7 @@ export function showPath(abs: string): string {
 /** A path inside a project that the editor is allowed to read and write. */
 export function safeRel(rel: string): string {
   const r = rel.replace(/\\/g, '/').replace(/^\.\//, '');
-  if (r === CANVAS_FILE || isBoardFile(r) || r === DECK_FILE || isSlideFile(r) || isLayoutFile(r)) return r;
+  if (r === CANVAS_FILE || isBoardFile(r) || r === DECK_FILE || isDeckCss(r) || isSlideFile(r) || isLayoutFile(r)) return r;
   if (isDashFile(r) || isDocFile(r) || isMotionFile(r)) return r;
   // a dashboard frozen into a slide's folder: the one text file of a linked page that is not an artboard
   if (isDashBundlePath(r)) return r;

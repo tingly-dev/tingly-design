@@ -2,7 +2,8 @@
  * A slide deck: `deck.json` plus one `slides/<id>.html` per slide, the file
  * layout of the original Slides type (there under `project/`). Each slide file
  * is exactly one `<section id="<id>" …>` on the deck’s canvas (1920×1080 by default), written in
- * a closed subset of HTML and inline CSS (see `slides.ts`).
+ * ordinary HTML and CSS sharing `deck.css` (an HTML deck, `deck.json` has `format`), or, in decks made
+ * before that, a closed subset of HTML and inline CSS (see `slideFormat.ts` and `slides.ts`).
  */
 
 import { validSize } from './boardSizes';
@@ -46,6 +47,8 @@ export interface DeckJson {
   layouts?: Record<string, DeckLayout>;
   /** The layout the new-slide picker starts on, when the deck has one. */
   defaultLayout?: string;
+  /** Present in an HTML deck: its slides are ordinary HTML and CSS sharing `deck.css` (`slideFormat.ts`). Absent: the inline subset. */
+  format?: { v?: number; shared?: string[] };
   [k: string]: unknown;
 }
 
@@ -135,7 +138,8 @@ export function parseDeck(text: string | undefined): DeckJson {
   }
   const out: DeckJson = {
     ...raw,
-    size: validSize(raw.size) ?? undefined,
+    // the original writes a 4:3 deck as "size":"4:3" (1440×1080)
+    size: validSize(raw.size) ?? ((raw.size as unknown) === '4:3' ? ([1440, 1080] as [number, number]) : undefined),
     v: raw.v ?? 4,
     title: typeof raw.title === 'string' ? raw.title : 'Untitled deck',
     order: [...new Set(order)],
@@ -231,7 +235,34 @@ export interface SlidePaint {
 const cleanPaint = (v: string | undefined): string | undefined => (v && /^[^;"<>\\]+$/.test(v.trim()) ? v.trim() : undefined);
 
 /** A new slide. `like` is a neighbour's section style, so a new slide keeps the deck's look. `paint` restyles the default look from a design system. */
-export function newSlideSource(id: string, opts: { like?: string; title?: string; body?: string; size?: [number, number]; titleSize?: number; paint?: SlidePaint } = {}): string {
+export function newSlideSource(
+  id: string,
+  opts: {
+    like?: string;
+    /** an HTML deck: the neighbour's section classes; a slide that has some is drawn by `deck.css`, so the new one carries no look of its own */
+    cls?: string;
+    title?: string;
+    body?: string;
+    size?: [number, number];
+    titleSize?: number;
+    paint?: SlidePaint;
+  } = {},
+): string {
+  const cls = (opts.cls ?? '').replace(/[^A-Za-z0-9_ -]/g, '').trim().replace(/\s+/g, ' ');
+  if (cls) {
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const like = (opts.like ?? '')
+      .split(';')
+      .map((d) => d.trim())
+      .filter((d) => d && /^(background|color|font-family|padding|display|flex-direction|gap)\s*:/.test(d))
+      .join(';')
+      .replace(/"/g, "'");
+    const body = opts.body ?? 'Double-click to edit text, or ask AI below to change this slide.';
+    return `<section id="${id}" class="${cls}"${like ? ` style="${like}"` : ''}>
+<h2>${esc(opts.title ?? 'Title')}</h2>
+${body === '' ? '' : `<p>${esc(body)}</p>\n`}</section>
+`;
+  }
   const [w, h] = deckSize({ size: opts.size });
   const k = Math.min(w / SLIDE_W, h / SLIDE_H);
   const paint = opts.like ? undefined : opts.paint;

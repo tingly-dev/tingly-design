@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { classifyLink, slideFile } from '@dc/core';
+import { attr, classifyLink, fragmentGroups, fragmentIndex, isFragmentClass, slideFile } from '@dc/core';
 import { display, parsed, slideIds, toast, useStore, type Selection } from '../../store';
 import { isHidden } from './slides';
 import type { PresentCmd } from './presenterBus';
@@ -285,10 +285,14 @@ export function toggleHelp(): void {
 function buildCount(id: string | undefined): number {
   const src = id ? display(useStore.getState(), slideFile(id)) : undefined;
   if (!src) return 0;
-  return parsed(src).elements.filter((e) => {
+  const els = parsed(src).elements;
+  const builds = els.filter((e) => {
     const b = e.attrs.find((a) => a.name === 'data-build-in')?.value;
     return b !== undefined && !/\bauto\b/.test(b);
   }).length;
+  // an HTML deck's click steps: fragments, one step per data-fragment-index (as the runtime groups them)
+  const fragments = els.filter((e) => e.parent && isFragmentClass(attr(e, 'class')));
+  return builds + fragmentGroups(fragments.map((e) => ({ el: e, index: fragmentIndex(attr(e, 'data-fragment-index')) }))).length;
 }
 
 export function transitionOf(id: string | undefined): string {

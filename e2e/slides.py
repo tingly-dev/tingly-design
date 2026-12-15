@@ -32,6 +32,31 @@ async def wait_for_async(count, timeout=6.0):
         await asyncio.sleep(0.1)
     return False
 
+HTML_DECK = 'e2e-html-deck'
+HTML_DIR = os.path.join(REPO, 'projects', HTML_DECK)
+
+def make_html_deck():
+    """A small HTML deck: deck.json with format, deck.css, a slide with an arrival animation and a fragment."""
+    import shutil
+    shutil.rmtree(HTML_DIR, ignore_errors=True)
+    os.makedirs(os.path.join(HTML_DIR, 'slides'))
+    files = {
+        'deck.json': json.dumps({'v': 5, 'format': {'v': 1, 'shared': ['deck.css']}, 'title': 'HTML deck', 'cover': 'one', 'order': ['one', 'two'], 'sections': {}, 'faces': {}, 'designSystems': []}, indent=2),
+        'deck.css': ':root { --accent: #F2A541; }\n'
+                    'section { background: #10233F; color: #EEF2F7; padding: 128px; font-family: Arial, sans-serif; }\n'
+                    'section.statement h2 { color: var(--accent); font-size: 96px; animation: rise .6s ease both; }\n'
+                    '@keyframes rise { from { opacity: 0; transform: translateY(32px); } }\n'
+                    '.fragment { opacity: .2; }\n.fragment.visible { opacity: 1; }\n',
+        'slides/one.html': '<section id="one" class="statement">\n<h2>Changes</h2>\n<div class="plain"><p>First</p></div>\n<p class="fragment">Then this</p>\n</section>\n',
+        'slides/two.html': '<section id="two" class="statement">\n<h2>Next</h2>\n</section>\n',
+    }
+    for name, text in files.items():
+        with open(os.path.join(HTML_DIR, name), 'w', encoding='utf-8') as f: f.write(text)
+
+def remove_html_deck():
+    import shutil
+    shutil.rmtree(HTML_DIR, ignore_errors=True)
+
 check, results = checker()
 STAGE = '.sframe.f-stage'
 
@@ -242,6 +267,45 @@ async def main():
         html = open(path, encoding='utf-8').read()
         check('HTML export holds every slide, embeds sandboxed, images inline',
               html.count('class="dc-slide-host"') == 8 and 'sandbox="allow-scripts"' in html and 'z-index' in html)
+
+        # --- an HTML deck: deck.css, fragments and CSS animation (.design/slides-html-css.md) ---
+        make_html_deck()
+        try:
+            await pg.goto(BASE + f'/?p={HTML_DECK}&s=one')
+            await stage_ready(pg, 'one')
+            fr = pg.frame_locator(f'{STAGE} iframe')
+            color = await fr.locator('h2').evaluate('e => getComputedStyle(e).color')
+            check('deck.css styles the slide by its classes', color == 'rgb(242, 165, 65)', color)
+            block = await fr.locator('section > div.plain').evaluate('e => getComputedStyle(e).display')
+            check('an HTML deck draws a div as a browser does', block == 'block', block)
+            anim = await fr.locator('h2').evaluate('e => getComputedStyle(e).animationName')
+            check('the stage shows the finished look, no animation', anim == 'none', anim)
+            step = await fr.locator('.fragment').evaluate('e => [e.classList.contains("visible"), getComputedStyle(e).opacity]')
+            check('the stage shows every fragment as it ends up', step == [True, '1'], str(step))
+            issues = await pg.locator('.issues').count()
+            check('classes are no issue in an HTML deck', issues == 0)
+            await pg.keyboard.press('F5')
+            await expect(pg.locator('.present')).to_be_visible()
+            pf = pg.frame_locator('.pslide.in iframe')
+            await pf.locator('section#one').wait_for()
+            await pg.wait_for_timeout(300)
+            playing = await pf.locator('h2').evaluate('e => getComputedStyle(e).animationName')
+            check('presenting plays the arrival animation', playing == 'rise', playing)
+            before = await pf.locator('.fragment').evaluate('e => [e.classList.contains("visible"), getComputedStyle(e).opacity]')
+            await pg.keyboard.press('ArrowRight')
+            ok = await wait_for_async(lambda: pf.locator('.fragment.visible.current-fragment').count())
+            check('a fragment waits for its click, then is visible and current', before[0] is False and ok, str(before))
+            await pg.keyboard.press('ArrowRight')
+            await pg.wait_for_timeout(600)
+            check('after its fragments the next click turns the page', (await pg.locator('.pbar span').text_content()).startswith('2 /'))
+            await pg.keyboard.press('Escape')
+            await pg.locator('.topbar [aria-label="导入 / 导出"]').click()
+            async with pg.expect_download() as dl:
+                await pg.get_by_role('menuitem', name='HTML 网页').click()
+            html = open(await (await dl.value).path(), encoding='utf-8').read()
+            check('the HTML export carries deck.css and steps through fragments', '<style data-deck-css>' in html and 'current-fragment' in html and 'data-mode="play"' in html)
+        finally:
+            remove_html_deck()
 
         check('no page errors', not errs, '\n'.join(errs[:5]))
         await b.close()

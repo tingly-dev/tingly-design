@@ -61,6 +61,11 @@ export default {
     right: '从右',
     scale: '缩放',
     pop: '弹出',
+    /** HTML deck 的点击步骤：任意元素上的 class="fragment" */
+    appears: '出现',
+    withSlide: '随本页出现',
+    onItsClick: '点击时出现',
+    fragmentHint: '点击前的样子是 deck.css 里的 .fragment 规则，点击后是 .fragment.visible。',
   },
   /** 版式：一套 deck 里可复用的页面骨架 */
   layout: {

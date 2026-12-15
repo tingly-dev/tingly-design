@@ -6,7 +6,10 @@ import {
   DASH_INDEX,
   DASH_PAGE,
   DASH_STARTER_PAGE,
+  DECK_CSS,
+  DECK_CSS_STARTER,
   DECK_FILE,
+  HTML_DECK_V,
   DOC_INDEX,
   DS_INDEX,
   DS_README,
@@ -22,6 +25,7 @@ import {
   newDocTab,
   newDsIndex,
   newMotion,
+  newDeckFormat,
   newSlideSource,
   parseCanvas,
   parseDash,
@@ -99,11 +103,13 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
   },
   async slides({ name, title, lang, t, opts }) {
     if (opts.template) return writeTemplateFiles({ name, title, lang, t, opts }, opts.template);
+    // a new deck is an HTML deck: ordinary HTML and CSS sharing deck.css (`.design/slides-html-css.md`)
     const deck = parseDeck(JSON.stringify({
-      v: 4,
+      v: HTML_DECK_V,
       ...(opts.size ? { size: opts.size } : {}),
       createdOnFiles: { v: 1, at: new Date().toISOString() },
       lists: 'css',
+      format: newDeckFormat(),
       title,
       cover: 'cover',
       order: ['cover'],
@@ -117,6 +123,7 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
       size: opts.size,
       titleSize: 112,
     }));
+    await writeAtomic(name, DECK_CSS, DECK_CSS_STARTER);
     await writeAtomic(name, DECK_FILE, stringifyDeck(deck));
   },
   async design({ name, title, lang, t, opts }) {
