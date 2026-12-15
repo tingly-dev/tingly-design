@@ -6,6 +6,8 @@ export * from './stream';
 export * from './exec';
 export * from './canvas';
 export * from './canvasCheck';
+export * from './canvasSections';
+export * from './pictureSlot';
 export * from './deckCheck';
 export * from './layoutProbe';
 export * from './protocol';

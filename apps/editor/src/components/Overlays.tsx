@@ -196,7 +196,7 @@ function NoteFormatBarFor({ id }: { id: string }) {
   const canvas = useCanvas();
   const stage = useStageBox();
   const n = canvas.notes[id];
-  if (!stage || !n || n.locked || isShape(n)) return null;
+  if (!stage || !n || n.locked || isShape(n) || n.kind === 'section' || n.kind === 'link') return null;
   const left = stage.left + view.x + n.x * view.zoom;
   const top = stage.top + view.y + n.y * view.zoom - 46;
   const size = sizeOf(n);

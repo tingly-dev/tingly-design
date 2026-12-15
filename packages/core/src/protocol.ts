@@ -95,7 +95,8 @@ export type ToRuntime =
   /** a motion scene: replay one element with an entrance or exit it does not have yet (a hovered preset), until null; nothing is written */
   | { dc: 'motionPreview'; preview: MotionPreview | null }
   /** where the artboard's root element is drawn and positioned, for a cross-artboard drop (`.design/element-move.md`) */
-  | { dc: 'measureRoot'; id: string };
+  /** `at`, in the artboard's own px: also say which picture slot is under that point (a picture dropped there fills it) */
+  | { dc: 'measureRoot'; id: string; at?: { x: number; y: number } };
 
 /** The artboard root as the runtime measures it, for placing an element dropped in from another artboard. */
 export interface RootMeasure {
@@ -108,6 +109,8 @@ export interface RootMeasure {
   scrollTop: number;
   /** the root's computed position; static roots get position:relative before an absolute child goes in */
   position: string;
+  /** the tid of the `data-picture-slot` box under `at`, when asked and there is one drawn once */
+  slot?: number;
 }
 
 /** A preset tried on the stage (`.design/motion-stack.md` §6): the element plays `value` in place of its `name` attribute, looping from `from` to `to` (scene ms). */
