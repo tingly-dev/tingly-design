@@ -35,6 +35,7 @@ export * from './dsGenerated';
 export * from './dash';
 export * from './drawnCheck';
 export * from './docs';
+export * from './pageLink';
 export * from './launcher';
 export * from './templates';
 export * from './attachments';

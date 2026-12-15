@@ -22,6 +22,7 @@ export function ItemMenuItems({
   onEarlier,
   onLater,
   extra,
+  onCopyLink,
   onRename,
   onDelete,
 }: {
@@ -38,6 +39,8 @@ export function ItemMenuItems({
   onLater?: Verb;
   /** entries only this kind has (skip a slide, start a section) */
   extra?: ReactNode;
+  /** copies a link that opens the project at this item (.design/page-links.md) */
+  onCopyLink?: () => void;
   onRename?: () => void;
   onDelete?: () => void;
 }) {
@@ -53,6 +56,7 @@ export function ItemMenuItems({
       {move(t(v ? 'common.item.moveUp' : 'common.item.moveEarlier'), onEarlier)}
       {move(t(v ? 'common.item.moveDown' : 'common.item.moveLater'), onLater)}
       {extra}
+      {onCopyLink && <MenuItem label={t('common.item.copyLink')} onSelect={run(onCopyLink)} />}
       {onRename && <MenuItem label={t('common.rename')} onSelect={run(onRename)} />}
       {onDelete && (
         <>

@@ -54,6 +54,7 @@
 | [dialog.md](./dialog.md) | 对话框：所有模态框共用一个 MUI `Dialog`——遮罩、标题和关闭、焦点进出、Tab 留在框内、Esc 和菜单的先后 | 已实施 |
 | [menu.md](./menu.md) | 弹出菜单的焦点与高亮：打开时焦点进第一项但不画高亮，方向键 / Tab 才亮，hover 与键盘互斥，禁用项不参与；为什么 `:focus-visible` 在沙箱右键后会误判 | 已实施 |
 | [search.md](./search.md) | 项目级搜索：Cmd/Ctrl+K 的一个弹窗按类型分组找文档正文和标签页、幻灯片文字、画布便签 / 文字 / 画板名、动效场景、设计系统条目和文件名；在内存里按需建索引，命中片段高亮，跳转到标签页 / 页 / 元素 / 文件预览，最近打开 / 编辑和性能度量 | 已实施 |
+| [page-links.md](./page-links.md) | 页面链接：`?p=<项目>&at=<文件>` 在每种类型里打开某一页（文档用 `#锚点` 到标题），按文件指页、复用 `LOCATE`；复制链接；Claude Code 回答里的页面链接可点 | 已实施 |
 | [command-palette.md](./command-palette.md) | 同一个搜索弹窗里的可执行命令：core 的注册表和匹配，编辑器按当前类型 / 状态启用并给禁用原因；首批新建页面、开关对话栏和侧栏、放映、导出、设置、快捷键和切换项目；导出复用 `FileMenu` 的条目，空查询不出现命令 | 已实施 |
 | [export-menu.md](./export-menu.md) | 导入 / 导出共用一个菜单：各类型放什么；PDF 一键（服务端 Chrome，没有就回到打印窗口）；视频默认一键、选项折起来；状态条 | 已实施；§7 是没做的 |
 | [chrome-launch.md](./chrome-launch.md) | 找 Chrome 并启动它：查找顺序（显式设置、环境约定、Playwright 缓存、系统目录 / PATH）、`tools.chrome` / `tools.chromeArgs` 与 `--chrome` / `--chrome-arg`、`No usable sandbox` 的一次降级重试、自己的短临时目录和 `TD_TMPDIR` 校验、找不到时的报告 | 已实施；不下载浏览器，Windows 只过了逻辑分支 |

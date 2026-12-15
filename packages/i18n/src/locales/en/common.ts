@@ -101,6 +101,9 @@ export default {
     moveEarlier: 'Move earlier',
     moveLater: 'Move later',
     moveToEnd: 'Move to the end',
+    copyLink: 'Copy link',
+    linkCopied: 'Link copied. It opens this project at this page.',
+    linkNotFound: 'This project has no page “{{file}}” any more, so it opened at the start.',
   },
   topbar: {
     rename: 'Double-click to rename',

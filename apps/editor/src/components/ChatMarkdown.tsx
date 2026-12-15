@@ -2,6 +2,8 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Mouse
 import { useTranslation } from 'react-i18next';
 import type { ComponentProps as XProps, XMarkdownProps } from '@ant-design/x-markdown';
 import { chatMarkdown } from '../chatMarkdown';
+import { readPageHref } from '@dc/core';
+import { followPageLink } from '../pageLink';
 
 /**
  * What the AI answered, read as Markdown (.design/conversation-markdown.md): x-markdown
@@ -78,9 +80,18 @@ function CodeBlock({ domNode, children }: XProps) {
   );
 }
 
-/** Only http, https and mailto are followed; anything else stays plain text (a relative link would navigate the editor away). */
+/**
+ * Only http, https and mailto are followed, plus a page link (`?p=<project>&at=<file>`, which Claude Code
+ * is told to write when it names a page): that one shows the page in place. Anything else stays plain
+ * text (a relative link would navigate the editor away).
+ */
 function SafeLink({ domNode, children }: XProps) {
   const href = attribs(domNode).href ?? '';
+  if (readPageHref(href)) return (
+    <a href={href} className="md-page-link" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); followPageLink(href); }}>
+      {children}
+    </a>
+  );
   if (!/^(https?:|mailto:)/i.test(href)) return <span>{children}</span>;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
@@ -124,12 +135,19 @@ function Legacy({ text, bad, frame }: { text: string; bad?: boolean; frame: stri
       if (/^(https?|mailto):/i.test(a.getAttribute('href') ?? '')) {
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-      } else a.removeAttribute('href');
+      } else if (readPageHref(a.getAttribute('href') ?? '')) a.classList.add('md-page-link');
+      else a.removeAttribute('href');
     }
   }, [html, t]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    const page = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.md-page-link');
+    if (page && !(e.metaKey || e.ctrlKey || e.shiftKey)) {
+      e.preventDefault();
+      followPageLink(page.getAttribute('href') ?? '');
+      return;
+    }
     const button = (e.target as HTMLElement).closest<HTMLButtonElement>('.md-copy');
     if (!button || !box.current?.contains(button)) return;
     const code = button.closest('.md-code')?.querySelector('pre code');

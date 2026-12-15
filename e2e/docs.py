@@ -256,7 +256,7 @@ async def main():
         # the tab menu's duplicate (the same entry every kind's list menu has): a copy of the text right after the tab
         await pg.locator('.tabrow', has_text='Overview').first.hover()
         await pg.locator('.tabrow', has_text='Overview').first.locator('.more').click()
-        await pg.locator('.menu .mi', has_text='复制').click()
+        await pg.get_by_role('menuitem', name='复制', exact=True).click()
         ok = await wait_for(lambda: len(index()['tabs']) == 6 and index()['tabs'][1]['title'] == 'Overview 副本' and tab(index()['tabs'][1]['id']) == tab('overview'))
         check('duplicating a tab copies its text right after it', ok, json.dumps(index()['tabs'], ensure_ascii=False))
         await pg.locator('.tabrow.on .more').click()
