@@ -10,6 +10,7 @@ import { layoutName } from './layouts';
 import { LayoutPicker, SaveLayoutDialog } from './LayoutPicker';
 import { SlideFrame } from './SlideFrame';
 import { ItemMenuItems } from '../ItemMenu';
+import { slideLink } from '../../pageLink';
 import { Menu, MenuItem } from '../Menu';
 import { SendToItems } from '../SendTo';
 import { copyPageById } from '../../pageClipboard';
@@ -136,6 +137,7 @@ function Thumb({
                 <SendToItems page={id} close={() => setMenu(null)} />
               </>
             }
+            onCopyLink={slideLink(id)}
             onDelete={() => void deleteSlide(id)}
           />
         </Menu>

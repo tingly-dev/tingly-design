@@ -103,6 +103,9 @@ export default {
     moveEarlier: '前移',
     moveLater: '后移',
     moveToEnd: '移到最后',
+    copyLink: '复制链接',
+    linkCopied: '链接已复制，打开时直接到这一页。',
+    linkNotFound: '这个项目里已经没有“{{file}}”这一页，所以从开头打开。',
   },
   topbar: {
     rename: '双击改名',

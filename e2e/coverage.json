@@ -970,5 +970,22 @@
     "motion": [
       "preview"
     ]
+  },
+  "页面链接": {
+    "design": [
+      "page_links"
+    ],
+    "slides": [
+      "page_links"
+    ],
+    "dashboard": [
+      "page_links"
+    ],
+    "docs": [
+      "page_links"
+    ],
+    "motion": [
+      "page_links"
+    ]
   }
 }

@@ -260,6 +260,9 @@ function subNote(abs: string): string {
 }
 
 /** How Claude Code makes a project of its own for a separate artifact (.design/sub-projects.md §7). */
+/** How an answer points the person at a page (.design/page-links.md): the editor shows it in place. */
+export const pageLinkNote = (project: string) => `Pointing at a page. When your reply names a page you made or changed, link it so one click shows it: [the words](?p=${encodeURIComponent(project)}&at=<the page's file, relative to the folder>), e.g. &at=slides/s3.html for a slide, &at=<board>.dc.html for an artboard, &at=tabs/<id>.md for a doc tab (add #<heading anchor> for a heading), &at=scenes/<id>.html for a motion scene. Write the link exactly so, starting with ?p=; only for pages that exist.`;
+
 const newProjectNote = (project: string) => `New projects. When the request asks for a separate artifact (a figure, a doc, a motion piece) or cannot be done without one, make it as a project of its own instead of mixing it into this one; never for an ordinary edit. Run: node scripts/new-project.mjs ${project} <canvas|slides|design-system|dashboard|doc|motion> <folder-name> ["Title"] [--size WxH]. It makes the project in a folder inside this project's folder, listed like any project, and prints that folder: read .claude/skills/<its kind>/SKILL.md, then edit its files with Edit and Write. Its files are not this project's files.`;
 
 export function startDelegate(project: string, req: DelegateRequest, kind: ProjectKind = 'design', lang: Language = 'en', imageOn = false): string {
@@ -279,6 +282,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     refs.note,
     subNote(absProject),
     newProjectNote(project),
+    pageLinkNote(project),
     req.file ? `The person is looking at the ${profile.viewing} ${dir}/${req.file}.` : '',
     req.pointed
       ? `They pointed at ${req.pointed.handle} (<${req.pointed.tag}>${req.pointed.label ? `, "${req.pointed.label}"` : ''}).${req.pointed.snippet ? `\nIts source:\n${req.pointed.snippet}` : ''}`

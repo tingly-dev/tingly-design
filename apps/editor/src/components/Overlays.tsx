@@ -41,6 +41,7 @@ import { currentLanguage, htmlLang } from '../i18n';
 import { installedFaces, useInstalled } from './ds/ds';
 import { Dialog } from './Dialog';
 import { SendToItems } from './SendTo';
+import { copyLinkTo } from '../pageLink';
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
@@ -125,6 +126,7 @@ export function ContextMenu() {
       )}
       <MenuDivider />
       {pageArg && <SendToItems page={pageArg} close={close} />}
+      {sel.kind === 'board' && pageArg && copyLinkTo(sel.file) && <MenuItem label={t('common.item.copyLink')} onSelect={run(copyLinkTo(sel.file)!)} />}
       <MenuItem label={sel.kind === 'board' ? t('canvas.menu.deleteBoard') : t('common.delete')} keys="⌫" danger disabled={isRoot || lk} onSelect={run(() => deleteSelection())} />
     </Menu>
   );

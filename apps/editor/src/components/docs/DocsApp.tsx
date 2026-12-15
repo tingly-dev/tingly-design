@@ -1,6 +1,7 @@
 import { editorQuery, showExports } from '../../sdk/runtime';
 import { Box } from '@mui/material';
 import { ItemMenuItems } from '../ItemMenu';
+import { tabLink } from '../../pageLink';
 import { Menu, MenuItem } from '../Menu';
 import { RowMenu } from '../RowMenu';
 import { InlineRename } from '../InlineRename';
@@ -89,6 +90,7 @@ function TabRow({ id, title, sub, current, first, last }: { id: string; title: s
             onDuplicate={() => duplicateTab(id)}
             onEarlier={first ? null : () => moveTab(id, -1)}
             onLater={last ? null : () => moveTab(id, 1)}
+            onCopyLink={tabLink(id)}
             onRename={() => setRenaming(true)}
             onDelete={() => void deleteTab(id)}
           />
