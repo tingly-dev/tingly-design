@@ -494,6 +494,26 @@ function tidOf(target: EventTarget | null): number | null {
 /** Locked elements (and what's inside them) are not moved, resized or retyped on the stage. */
 const isLocked = (el: Element | undefined | null) => !!el?.closest(`[${LOCK_ATTR}]`);
 
+/**
+ * The picture slot under a point, for a picture dropped there (.design/picture-slots.md): the topmost
+ * `data-picture-slot` box, drawn once (a list row's copy is no one place), unlocked. Something opaque
+ * drawn over it (a picture, a filled box) keeps the drop for itself.
+ */
+function slotAt(x: number, y: number): { slot?: number } {
+  for (const el of document.elementsFromPoint(x, y)) {
+    const slot = el.closest('[data-picture-slot][data-dc-tid]');
+    if (slot) {
+      const tid = Number(slot.getAttribute('data-dc-tid'));
+      return instances(tid).length === 1 && !isLocked(slot) ? { slot: tid } : {};
+    }
+    if (/^(img|video|canvas)$/i.test(el.tagName)) return {};
+    const cs = getComputedStyle(el);
+    const alpha = /rgba?\([^)]*,\s*([\d.]+)\)$/.exec(cs.backgroundColor)?.[1];
+    if (cs.backgroundColor !== 'transparent' && (alpha === undefined || Number(alpha) >= 0.9) && Number(cs.opacity) >= 0.9 && el !== document.documentElement && el !== document.body) return {};
+  }
+  return {};
+}
+
 /** What the geometry module needs from this runtime; it holds no state of its own. */
 const geometry: GeometryCtx = {
   get source() {
@@ -1638,6 +1658,7 @@ function onMessage(m: ToRuntime) {
         scrollLeft: el?.scrollLeft ?? 0,
         scrollTop: el?.scrollTop ?? 0,
         position: cs?.position ?? 'static',
+        ...(m.at ? slotAt(m.at.x, m.at.y) : {}),
       },
     });
   } else if (m.dc === 'edit') {

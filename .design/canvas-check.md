@@ -16,7 +16,9 @@
 
 ## 规则
 
-`canvas-json`、`board-file-missing`、`board-unlisted`、`order-unknown`、`order-missing`、`order-duplicate`、`no-x-dc`、`no-support-script`、`root-missing`、`root-size-missing`、`root-size`、`preview-size`、`whole-svg`、`unquoted-attr`、`unclosed-tag`、`stray-close`。
+`canvas-json`、`board-file-missing`、`board-unlisted`、`order-unknown`、`order-missing`、`order-duplicate`、`no-x-dc`、`no-support-script`、`root-missing`、`root-size-missing`、`root-size`、`preview-size`、`whole-svg`、`unquoted-attr`、`unclosed-tag`、`stray-close`、`board-overlap`、`section-text`、`section-size`、`link-text`、`link-href`、`slot-in-loop`。
+
+`board-overlap` 是警告：同一页上两块可见、非整页（`expand: fill`）画板的框有重叠，一块会盖住另一块和它的名字条。分区、链接卡片和图片位的四条见 [canvas-sections.md](./canvas-sections.md)、[picture-slots.md](./picture-slots.md)。
 
 `whole-svg` 的判断：根元素下只有一个 `<svg>`，或者有一个 `<svg>` 的宽高都达到画板的 90%。画板里一个个小的箭头 `<svg>` 是允许的。
 

@@ -88,6 +88,7 @@ export default {
     text: '文字',
     frame: '画板',
     frameDraw: '画一块画板',
+    sectionDraw: '画一个分区',
     frameSame: '与「{{title}}」同尺寸',
     note: '便签',
     draw: '画笔',

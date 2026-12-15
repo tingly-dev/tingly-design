@@ -1,11 +1,12 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NOTE_SIZES, boardTweaks, formatTime, setPropDefault, timeSpec, type TimeSpec, type BoardEntry, type DcDoc, type NoteEntry, type NoteFill, type PropSpec } from '@dc/core';
+import { LINK_KINDS, NOTE_SIZES, boardTweaks, linkTarget, sectionMembers, formatTime, setPropDefault, timeSpec, type TimeSpec, type BoardEntry, type DcDoc, type NoteEntry, type NoteFill, type PropSpec } from '@dc/core';
 import { duplicateBoard, resetCrop, resizeBoard, scaleBoard, startCrop, updateBoard, updateNote } from '../../../actions';
 import { SendToButtons } from '../../SendTo';
 import { SizeRows } from '../SizeRows';
-import { display, useStore } from '../../../store';
+import { canvasOf, display, useStore } from '../../../store';
+import { openLink } from '../../canvas/LinkCard';
 import { deleteBoard, edit } from '../../../editEngine';
 import { TEXT_COLORS, sizeOf } from '../../canvas/Item';
 import { frames } from '../../canvas/frameBridge';
@@ -222,7 +223,66 @@ function TimeScrub({ file, spec }: { file: string; spec: TimeSpec }) {
 
 const FILLS: (NoteFill | 'default')[] = ['default', 'gray', 'red', 'orange', 'green', 'teal', 'blue', 'purple', 'pink'];
 
+/** A section: its name, its colour, and how much it holds (.design/canvas-sections.md). */
+function SectionProps({ id, note }: { id: string; note: NoteEntry }) {
+  const { t } = useTranslation();
+  const held = useStore((s) => {
+    const m = sectionMembers(canvasOf(s), id, { includeLocked: true });
+    return m.boards.length + m.notes.length;
+  });
+  const up = (p: Partial<NoteEntry>, what = 'changed') => updateNote(id, p, what);
+  return (
+    <SidebarSection dense className="sec" title={t('panel.item.section')}>
+      <Row label={t('panel.item.sectionName')}>
+        <Field value={note.name ?? ''} onCommit={(v) => up({ name: v.trim() || undefined }, 'renamed')} label={t('panel.item.sectionName')} />
+      </Row>
+      <Row label={t('panel.field.noteFill')}>
+        <div className="swatches">
+          {FILLS.map((f) => (
+            <button key={f} style={{ background: `var(--note-${f === 'default' ? 'gray' : f})` }} aria-label={t('panel.field.noteFillOf', { color: f })} aria-pressed={(note.color ?? 'default') === f} onClick={() => up({ color: f === 'default' ? undefined : f }, 'color')} />
+          ))}
+        </div>
+      </Row>
+      <p className="hint">{t('panel.item.sectionHolds', { count: held })}</p>
+    </SidebarSection>
+  );
+}
+
+/** A link card: where it goes and what kind of work it is; the card writes no title of its own. */
+function LinkProps({ id, note }: { id: string; note: NoteEntry }) {
+  const { t } = useTranslation();
+  const up = (p: Partial<NoteEntry>, what = 'changed') => updateNote(id, p, what);
+  const ok = !!linkTarget(note.href);
+  return (
+    <SidebarSection dense className="sec" title={t('panel.item.link')}>
+      <Row label={t('panel.item.linkHref')}>
+        <Field value={note.href ?? ''} onCommit={(v) => up({ href: v.trim() || undefined }, 'link')} label={t('panel.item.linkHref')} />
+      </Row>
+      <Row label={t('panel.item.linkKind')}>
+        <Select
+          value={note.linkKind ?? ''}
+          options={[{ value: '', label: t('common.none') }, ...LINK_KINDS.map((k) => ({ value: k, label: t(`panel.item.linkKinds.${k}`) }))]}
+          onChange={(v) => up({ linkKind: v || undefined }, 'link kind')}
+          label={t('panel.item.linkKind')}
+        />
+      </Row>
+      {!ok && <p className="hint">{t('panel.item.linkBroken')}</p>}
+      {ok && (
+        <button className="btn sm" onClick={() => openLink(note.href)}>
+          {t('canvas.link.open')}
+        </button>
+      )}
+    </SidebarSection>
+  );
+}
+
 export function ItemProps({ id, note }: { id: string; note: NoteEntry }) {
+  if (note.kind === 'section') return <SectionProps id={id} note={note} />;
+  if (note.kind === 'link') return <LinkProps id={id} note={note} />;
+  return <ShapeOrTextProps id={id} note={note} />;
+}
+
+function ShapeOrTextProps({ id, note }: { id: string; note: NoteEntry }) {
   const { t } = useTranslation();
   const up = (p: Partial<NoteEntry>, what = 'changed') => updateNote(id, p, what);
   const css = (k: string, v: string) =>

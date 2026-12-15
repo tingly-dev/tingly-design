@@ -32,6 +32,8 @@ export const DASH_DATA_MAX = 8 * 1024 * 1024;
 export interface DashJson {
   title: string;
   params: Params;
+  /** the page's own language, a BCP 47 tag (`"en"`, `"zh-CN"`): what its words are written in, set as `lang` on `#dash-root` */
+  lang?: string;
   [k: string]: unknown;
 }
 
@@ -53,6 +55,8 @@ export interface QuerySource {
 export interface DatasetJson {
   title: string;
   description?: string;
+  /** the https address of the sheet, file or table the data comes from, when the person or the source gave it; Sources links to it */
+  link?: string;
   source: FileSource | QuerySource | { kind: string; [k: string]: unknown };
   updated?: { at: string; by?: string };
   schedule?: string;
@@ -115,6 +119,24 @@ export function parseDash(text: string | undefined): DashJson {
     // an unreadable index reads as an empty one
   }
   return { ...raw, title: typeof raw.title === 'string' && raw.title.trim() ? raw.title : 'Dashboard', params: cleanParams(raw.params) ?? {} };
+}
+
+const LANG_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/;
+
+/** dash.json's `lang` when it is a language tag, else undefined (the page then says nothing about its language). */
+export function dashLang(d: { lang?: unknown }): string | undefined {
+  return typeof d.lang === 'string' && LANG_RE.test(d.lang.trim()) ? d.lang.trim() : undefined;
+}
+
+/** A dataset's `link` when it is an http(s) address a reader may open, else undefined. */
+export function datasetLink(d: { link?: unknown } | null | undefined): string | undefined {
+  if (!d || typeof d.link !== 'string') return undefined;
+  try {
+    const u = new URL(d.link.trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function stringifyDash(d: DashJson): string {
@@ -398,7 +420,22 @@ export interface DashReport {
   errors: PageError[];
   calcs: CalcInfo[];
   loaders: { id: string; description?: string; fn: string }[];
+  /** what each marked figure shows now (the original's `page` document, cut to its figures): read before and after a change to say which figures moved */
+  figures?: ShownFigure[];
 }
+
+/** One marked figure as the page shows it. `at` is the nearest id around it. */
+export interface ShownFigure {
+  source: string;
+  field?: string;
+  where?: string;
+  row?: number;
+  at?: string;
+  text: string;
+}
+
+/** How many figures a report carries at most. */
+export const FIGURES_MAX = 300;
 
 export const EMPTY_STATE: DataState = { status: 'missing', data: [], columns: [], rows: [], refreshing: false, meta: [] };
 

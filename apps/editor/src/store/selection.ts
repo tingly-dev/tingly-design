@@ -35,7 +35,7 @@ export function selKey(s: Sel): string {
   return s.kind === 'el' ? `${s.file}#${s.tid}` : s.kind === 'board' ? s.file : `note:${s.id}`;
 }
 
-export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow' | 'scale';
+export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'section' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow' | 'scale';
 
 export interface SelectionState {
   /** rendered instances per tid, per artboard (for "Repeating group · N items") */

@@ -54,6 +54,10 @@ export function itemName(t: TFunction, n: NoteEntry): string {
       return t('panel.item.pen');
     case 'image':
       return t('panel.item.image');
+    case 'section':
+      return n.name?.trim() || t('panel.item.section');
+    case 'link':
+      return t('panel.item.link');
     default:
       return t('panel.item.note');
   }
@@ -67,6 +71,8 @@ const ITEM_ICON: Record<string, string> = {
   arrow: 'Arrow',
   pen: 'Drawing',
   image: 'Image',
+  section: 'Frame',
+  link: 'Link',
 };
 
 /** The icon a canvas note wears, by its kind. */
