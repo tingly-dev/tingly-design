@@ -38,7 +38,7 @@ function Host({ locale, view, previews, grants, newVariant = 'cards' }: { locale
   useEffect(() => { void load(); Object.assign(window, { reload: load }); }, [load]);
   if (!health) return <p>loading</p>;
   // a server that advertises nothing (this repo's Node server) is the host's call; here it is told everything but the export routes
-  const caps = grants === 'none' ? {} : health.backendCapabilities ?? { projects: true, write: true, createProject: true, renameProject: true, trashProject: true, trash: true, restoreTrashed: true, duplicateProject: true, archive: true, archiveFull: true, importArchive: true };
+  const caps = grants === 'none' ? {} : health.backendCapabilities ?? { projects: true, write: true, createProject: true, renameProject: true, trashProject: true, trash: true, restoreTrashed: true, duplicateProject: true, archive: true, archiveFull: true, importArchive: true, importClaudeDesign: true };
   const actions = projectActions(client, { ...health, backendCapabilities: caps });
   const changed = (c: PortalChange | { type: 'restored'; id: string; name: string }) => { log.push(c); void load(); };
   const failed = (e: PortalError) => log.push({ error: { action: e.action, status: e.status, message: e.error.message } });

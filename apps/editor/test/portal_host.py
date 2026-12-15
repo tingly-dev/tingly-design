@@ -1,6 +1,8 @@
 """SDK_PORTAL_SERVER=<base url of a running server, ending /design> python3 -I apps/editor/test/portal_host.py <dir with portal-host.js>
 Drives the installed tarball's react/portal blocks in a plain React host (no editor, no styles.css) against a real backend."""
 import base64
+import io
+import zipfile
 import json
 import re
 import sys
@@ -100,7 +102,8 @@ with sync_playwright() as pw:
     # the host's own entry in the ⋯ menu, after the built-in ones
     page.locator('[data-more="%s"]' % names[2]).click()
     items = page.locator('.tdp-pop [role=menuitem]').all_inner_texts()
-    assert items[-1] == 'Download ZIP' and len(items) >= 2, items
+    # host entries come before the destructive one, which stays last
+    assert items[-2:] == ['Download ZIP', 'Move to trash'] and len(items) >= 3, items
     page.get_by_role('menuitem', name='Download ZIP').click()
     assert {'extra': 'zip', 'name': names[2]} in page.evaluate('log')
     # a tap that opens and closes the menu leaves no lit button behind (touch has no hover)
@@ -127,13 +130,36 @@ with sync_playwright() as pw:
     page.locator('.tdp-more').first.click()
     assert page.locator('.tdp-pop [role=menuitem]').all_inner_texts() == ['Download ZIP']
     page.keyboard.press('Escape')
-    assert json.loads(page.locator('#can').inner_text()) == dict(exportZip=False, exportFull=False, exportClaudeDesign=False, **{'import': False})
+    assert json.loads(page.locator('#can').inner_text()) == dict(exportZip=False, exportFull=False, exportClaudeDesign=False, importClaudeDesign=False, **{'import': False})
     # Russian
     boot(page, locale='ru')
     expect(page.locator('#new')).to_have_count(1)
     print('gates:', page.evaluate('JSON.stringify(archive.can)'))
     boot(page, locale='ru', view='grid')
     assert 'Новый' in page.locator('#new').inner_text() or page.locator('#new [data-new]').count() == 0
+    # a Claude Design package: turned away before upload where the server cannot take it, left to the server otherwise
+    claude = io.BytesIO()
+    with zipfile.ZipFile(claude, 'w') as z:
+        z.writestr('project/deck.json', '{"order":["cover"],"cover":"cover"}')
+        z.writestr('project/slides/cover.html', '<section><h1>From a package</h1></section>')
+    posts = []
+    page.on('request', lambda r: r.method == 'POST' and '/api/archive' in r.url and posts.append(r.url))
+    r = page.evaluate('''async (b64) => {
+      const file = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'package.zip');
+      try { await archive.importFile(file); return { ok: true }; } catch (e) { return { name: e.name, key: e.key, status: e.status }; }
+    }''', base64.b64encode(claude.getvalue()).decode())
+    can_claude = page.evaluate('archive.can.importClaudeDesign')
+    if GO:
+        assert not can_claude and r.get('name') == 'ArchiveError' and r.get('key') == 'claudeDesignUnsupported' and not r.get('status') and not posts, (r, posts)
+    else:
+        assert can_claude and posts, (can_claude, posts)
+    # the saved file is named by the title when the host gives one, or by its own choice
+    names_out = page.evaluate('''async (name) => [
+      (await archive.exportZip(name, { title: 'Quarterly: plan/2026' })).filename,
+      (await archive.exportZip(name, { filename: 'mine' })).filename,
+      (await archive.exportZip(name)).filename,
+    ]''', names[0])
+    assert names_out == ['Quarterly- plan-2026-files.zip', 'mine.zip', names[0] + '-files.zip'], names_out
     # the archive helper: a ZIP out and back in under the host's own UUID, gates that are off refuse
     boot(page)
     r = page.evaluate('''async (name) => {

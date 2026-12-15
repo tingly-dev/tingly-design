@@ -16,7 +16,7 @@ export type PortalChange =
   | { type: 'duplicated'; source: string; name: string }
   | { type: 'trashed'; name: string; id: string };
 
-/** An entry the host adds to a project's ⋯ menu, after the built-in ones (a download, a share, …). */
+/** An entry the host adds to a project's ⋯ menu, between the built-in ones and the destructive Move to trash, which stays last (a download, a share, …). */
 export interface PortalExtraAction {
   id: string;
   label: string;
@@ -45,7 +45,7 @@ export interface ProjectListProps extends PortalLook, PortalHostState {
   onOpen: (project: ProjectCard) => void;
   /** without it (and without `extraActions`) the ⋯ menu has nothing to offer and is not drawn */
   actions?: PortalProjectActions;
-  /** host entries for a project's ⋯ menu, drawn after the built-in ones; the host owns what they do and say */
+  /** host entries for a project's ⋯ menu, drawn after rename and duplicate and before Move to trash; the host owns what they do and say */
   extraActions?: (project: ProjectCard) => readonly PortalExtraAction[];
   /** a name for a copy (a UUID, say), never derived from the title */
   newName?: () => string;
@@ -207,6 +207,13 @@ export function ProjectList(props: ProjectListProps) {
                   void run('duplicate', p, () => copy(newName?.()), ({ name }) => onChanged?.({ type: 'duplicated', source: p.name, name }));
                 }} />
               )}
+              {extras.map((x) => (
+                <MenuEntry key={x.id} label={x.label} danger={x.danger} disabled={x.disabled} onSelect={() => {
+                  const p = acting.p;
+                  close();
+                  x.onSelect(p);
+                }} />
+              ))}
               {mine?.remove && (
                 <MenuEntry label={labels.trash} danger disabled={busy} onSelect={() => {
                   const p = acting.p;
@@ -218,13 +225,6 @@ export function ProjectList(props: ProjectListProps) {
                   })();
                 }} />
               )}
-              {extras.map((x) => (
-                <MenuEntry key={x.id} label={x.label} danger={x.danger} disabled={x.disabled} onSelect={() => {
-                  const p = acting.p;
-                  close();
-                  x.onSelect(p);
-                }} />
-              ))}
             </>
           )}
           {renaming && mine?.rename && (

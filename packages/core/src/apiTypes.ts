@@ -124,6 +124,8 @@ export interface BackendCapabilities {
   archive?: boolean;
   archiveFull?: boolean;
   importArchive?: boolean;
+  /** the import route also takes a Claude Design package (a server that reads only project ZIPs leaves it out) */
+  importClaudeDesign?: boolean;
   export?: boolean;
   history?: boolean;
 }
