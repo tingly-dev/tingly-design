@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { IconCopy, IconPencil, IconRefresh, IconStar, IconStarFilled, IconTrash } from '@tabler/icons-react';
 import { ShortcutLine } from '../Shortcuts';
 import { useTranslation } from 'react-i18next';
-import { BUILDS, deckSize, TRANSITIONS, attr, checkSlide, getStyle, googleFace, isLayoutFile, layerTree, layoutIdOf, rootElement, slideFile, slideIdOf, slideLayout, type Layer } from '@dc/core';
+import { BUILDS, deckSize, TRANSITIONS, attr, checkSlide, getStyle, googleFace, isLayoutFile, layerTree, layoutIdOf, rootElement, slideFile, slideIdOf, slideLayout, type Layer, isHtmlDeck } from '@dc/core';
 import { deckOf, display, parsed, useDeck, useStore } from '../../store';
 import { editDeck, editElement } from '../../editEngine';
 import { isHidden, resizeDeck, setSectionAttr, slideTitle, toggleHidden } from './slides';
@@ -27,8 +27,9 @@ export function SlideProps({ file }: { file: string }) {
   const source = useStore((s) => display(s, file));
   const doc = source ? parsed(source) : null;
   const root = doc ? rootElement(doc) : undefined;
-  const issues = useMemo(() => (doc ? checkSlide(doc, id) : []), [doc, id]);
   const deck = useDeck();
+  const html = isHtmlDeck(deck);
+  const issues = useMemo(() => (doc ? checkSlide(doc, id, { html }) : []), [doc, id, html]);
   const layoutId = source ? slideLayout(source) : null;
   const used = useStore((s) => (s.layout ? layoutUsage(s)[s.layout] ?? 0 : 0));
   const { t } = useTranslation();
@@ -94,8 +95,10 @@ export function SlideProps({ file }: { file: string }) {
 /** Builds on a pinned element (present mode only). */
 export function BuildRow({ file, tid }: { file: string; tid: number }) {
   const source = useStore((s) => display(s, file));
+  const html = useStore((s) => isHtmlDeck(deckOf(s)));
   const { t } = useTranslation();
   const el = source ? parsed(source).elements[tid] : undefined;
+  if (el && html) return <FragmentRow file={file} tid={tid} cls={attr(el, 'class') ?? ''} section={!el.parent} />;
   if (!el || !/position\s*:\s*absolute/.test(attr(el, 'style') ?? '')) return null;
   const cur = attr(el, 'data-build-in') ?? '';
   const effect = cur.split(/\s+/)[0] ?? '';
@@ -125,6 +128,34 @@ export function BuildRow({ file, tid }: { file: string; tid: number }) {
           />
         </Row>
       )}
+    </SidebarSection>
+  );
+}
+
+/** An HTML deck: any element but the slide itself can wait for a click, reveal.js's `class="fragment"`; how it looks before and after is deck.css's. */
+function FragmentRow({ file, tid, cls, section }: { file: string; tid: number; cls: string; section: boolean }) {
+  const { t } = useTranslation();
+  if (section) return null;
+  const words = cls.split(/\s+/).filter(Boolean);
+  const on = words.includes('fragment');
+  const write = (v: boolean) => {
+    const next = v ? [...words, 'fragment'] : words.filter((w) => w !== 'fragment' && w !== 'visible' && w !== 'current-fragment');
+    editElement(file, [{ kind: 'attr', tid, name: 'class', value: next.length ? next.join(' ') : null }]);
+  };
+  return (
+    <SidebarSection dense className="sec" title={t('slides.build.heading')}>
+      <Row label={t('slides.build.appears')}>
+        <Select
+          value={on ? 'click' : ''}
+          options={[
+            { value: '', label: t('slides.build.withSlide') },
+            { value: 'click', label: t('slides.build.onItsClick') },
+          ]}
+          onChange={(v) => write(v === 'click')}
+          label={t('slides.build.appears')}
+        />
+      </Row>
+      {on && <p className="hint">{t('slides.build.fragmentHint')}</p>}
     </SidebarSection>
   );
 }

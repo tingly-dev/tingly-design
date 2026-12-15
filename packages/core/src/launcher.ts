@@ -1,6 +1,7 @@
 import { CANVAS_FILE, parseCanvas } from './canvas';
 import { DASH_INDEX, parseDash } from './dash';
-import { DECK_FILE, deckSize, faceMarkup, parseDeck, slideFile } from './deck';
+import { DECK_FILE, deckSize, parseDeck, slideFile } from './deck';
+import { DECK_CSS, isHtmlDeck, slideHeadMarkup } from './slideFormat';
 import type { ProjectKind } from './kinds';
 import { DOC_INDEX, parseDoc, tabFile } from './docs';
 import { DS_COVER, DS_INDEX, DS_TOKENS, componentNames, dsGlance, type DsGlance, parseDsIndex, resolveTokens } from './designSystem';
@@ -69,7 +70,7 @@ export type ProjectPreview =
       /** the board the canvas opens on (or its first), rendered live */
       board?: { file: string; w: number; h: number; source: string };
     }
-  | { kind: 'slides'; cover?: { file: string; source: string; head: string; size?: [number, number] } }
+  | { kind: 'slides'; cover?: { file: string; source: string; head: string; size?: [number, number]; html?: boolean } }
   | {
       kind: 'design-system';
       colors: string[];
@@ -115,10 +116,13 @@ const CARD: Record<ProjectKind, (c: CardCtx) => Promise<CardBody>> = {
     const deck = parseDeck(await read(DECK_FILE));
     const id = page ?? (deck.cover && deck.order.includes(deck.cover) ? deck.cover : deck.order[0]);
     const source = id ? await small(slideFile(id)) : undefined;
+    const html = isHtmlDeck(deck);
+    const css = html ? await small(DECK_CSS) : undefined;
+    const head = slideHeadMarkup(deck, (p) => (p === DECK_CSS ? css : undefined));
     return {
       title: deck.title,
       count: deck.order.length,
-      preview: { kind: 'slides', cover: id && source !== undefined ? { file: slideFile(id), source, head: faceMarkup(deck), size: deckSize(deck) } : undefined },
+      preview: { kind: 'slides', cover: id && source !== undefined ? { file: slideFile(id), source, head, size: deckSize(deck), ...(html ? { html } : {}) } : undefined },
     };
   },
   async motion({ read, small }) {

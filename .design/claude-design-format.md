@@ -25,7 +25,7 @@
 | 我们的类型 | 原版 | 包里 | 导入时 |
 |---|---|---|---|
 | 画布 | Design | `project/canvas.json`、`project/*.dc.html` | `project/` 里的整个内容就是项目 |
-| 幻灯片 | Slides | `project/deck.json`、`project/slides/<id>.html` | 同上 |
+| 幻灯片 | Slides | `project/deck.json`、`project/deck.css`、`project/slides/<id>.html`（HTML deck 的 `format.shared` 在原版写 `project/deck.css`、4:3 写 `"size":"4:3"`，这里是 `deck.css` 和 `[1440, 1080]`，进出时改写，见 slides-html-css.md） | 同上 |
 | 设计系统 | Design System | `project/design-system.json`、`tokens.json`、`README.md`、`components/`、`assets/`、`fonts/` | 同上 |
 | 看板 | Dashboard | 存储文档一份一个文件：`dash/meta.json`、`dash/params.json`、`datasets/<id>.json`、`files/<名字>`；附加的数据放 `blobs/<名字>` | 合成 `dash.json`，页面放 `files/`，数据放 `data/` |
 | 文档 | Docs | 原版没有文件 | 原版的"导出为 Markdown"导入成一份新文档（一个标签页，标题取第一个 `#`）；导出走 Markdown 本身 |

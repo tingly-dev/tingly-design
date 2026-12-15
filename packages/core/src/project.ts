@@ -17,6 +17,7 @@ import { INDEX_FILE } from './launcher';
 import { MOTION_FILE, hardCuts, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene } from './motion';
 import { parseDc } from './parse';
 import { checkSlide, type IssueLevel } from './slides';
+import { checkDeckCss, deckFormat } from './slideFormat';
 import { slidePlaceholders } from './deckCheck';
 
 /** The project's text files, path → content, as the server reads them. */
@@ -295,8 +296,14 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
   slides({ files, out, missing, issues }) {
     const d = parseDeck(files[DECK_FILE]);
     for (const id of d.order) if (files[slideFile(id)] === undefined) missing(DECK_FILE, slideFile(id));
+    // an HTML deck: its shared stylesheet must be there, and is checked like a slide
+    const format = deckFormat(d);
+    for (const css of format?.shared ?? []) {
+      if (files[css] === undefined) missing(DECK_FILE, css);
+      else for (const i of checkDeckCss(files[css])) if (i.level !== 'note') out.push({ level: i.level, file: css, code: 'issue', message: `line ${i.line}: ${i.message}` });
+    }
     for (const id of deckOrder(d, Object.keys(files))) {
-      issues(slideFile(id), checkSlide(parseDc(files[slideFile(id)]), id));
+      issues(slideFile(id), checkSlide(parseDc(files[slideFile(id)]), id, { html: !!format }));
       for (const f of slidePlaceholders(slideFile(id), files[slideFile(id)])) out.push({ level: 'warning', file: f.file, code: 'slides', rule: f.rule, params: { text: f.text } });
     }
   },

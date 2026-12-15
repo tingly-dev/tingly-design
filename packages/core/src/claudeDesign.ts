@@ -1,6 +1,7 @@
 import { CANVAS_FILE } from './canvas';
 import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, dashLang, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
 import { DECK_FILE } from './deck';
+import { DECK_CSS } from './slideFormat';
 import { DS_INDEX } from './designSystem';
 import { DEFAULT_SETTINGS, DOC_INDEX, stringifyDoc, tabFile, type DocJson } from './docs';
 import type { ProjectKind } from './kinds';
@@ -151,6 +152,7 @@ export function fromClaudeDesign(all: Files, match: PackageMatch): ClaudeDesignI
   }
   const assets = assetsIn(here, (p) => p.startsWith(PROJECT_DIR) || OUTSIDE.test(p));
   bringPictures(project, assets, here, notes, match.kind === 'design-system');
+  if (match.kind === 'slides' && project[DECK_FILE]) project[DECK_FILE] = deckIndexIn(project[DECK_FILE]);
   if (match.kind === 'design') renameLock(project, 'data-locked', 'data-lock');
   const index = project[match.kind === 'design' ? CANVAS_FILE : match.kind === 'slides' ? DECK_FILE : DS_INDEX];
   return { kind: match.kind, files: project, title: titleOf(index), notes };
@@ -252,6 +254,7 @@ export function toClaudeDesign(kind: ClaudeDesignKind, project: Files, title: st
     const index = project[kind === 'design' ? CANVAS_FILE : kind === 'slides' ? DECK_FILE : DS_INDEX];
     const local = localSystems(index);
     if (local) notes.push({ key: 'localSystem', params: { count: local } });
+    if (kind === 'slides' && project[DECK_FILE]) out[`${PROJECT_DIR}${DECK_FILE}`] = deckIndexOut(project[DECK_FILE]);
     if (kind === 'design') {
       const outFiles: Files = {};
       for (const [p, d] of Object.entries(out)) if (p.startsWith(PROJECT_DIR)) outFiles[p.slice(PROJECT_DIR.length)] = d;
@@ -268,6 +271,39 @@ export function toClaudeDesign(kind: ClaudeDesignKind, project: Files, title: st
   }
   out['README.md'] = bytes(readme(kind, title, Object.keys(out).filter((p) => p !== 'README.md'), notes));
   return { files: out, notes };
+}
+
+/**
+ * An HTML deck's index as the original writes it and as TD does (`.design/slides-html-css.md`): the
+ * original names its shared stylesheet `project/deck.css` and a 4:3 deck `"size":"4:3"`; here the deck
+ * folder is the project, so it is `deck.css`, and every size is `[w, h]`.
+ */
+function deckIndexIn(index: Uint8Array): Uint8Array {
+  return rewriteDeck(index, (d) => {
+    const f = d.format as { shared?: unknown } | undefined;
+    if (f && typeof f === 'object' && Array.isArray(f.shared)) f.shared = f.shared.map((p) => (typeof p === 'string' ? p.replace(/^\.?\/?project\//, '') : p));
+    if (d.size === '4:3') d.size = [1440, 1080];
+  });
+}
+
+function deckIndexOut(index: Uint8Array): Uint8Array {
+  return rewriteDeck(index, (d) => {
+    const f = d.format as { shared?: unknown } | undefined;
+    if (f && typeof f === 'object' && Array.isArray(f.shared)) f.shared = f.shared.map((p) => (p === DECK_CSS ? `${PROJECT_DIR}${DECK_CSS}` : p));
+    if (Array.isArray(d.size) && d.size[0] === 1440 && d.size[1] === 1080) d.size = '4:3';
+  });
+}
+
+function rewriteDeck(index: Uint8Array, change: (d: Record<string, unknown>) => void): Uint8Array {
+  try {
+    const d = JSON.parse(text(index));
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return index;
+    const before = JSON.stringify(d);
+    change(d);
+    return JSON.stringify(d) === before ? index : bytes(JSON.stringify(d, null, 2) + '\n');
+  } catch {
+    return index;
+  }
 }
 
 /**

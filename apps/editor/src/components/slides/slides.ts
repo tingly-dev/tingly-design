@@ -10,6 +10,7 @@ import {
   layoutFile,
   uniqueSectionKey,
   insertPageAfter,
+  isHtmlDeck,
   reconcileSlideOrder,
   uniqueSlideId,
   withSlideId,
@@ -77,13 +78,21 @@ function sectionStyle(id: string | null): string | undefined {
   return root ? attr(root, 'style') : undefined;
 }
 
+/** An HTML deck: the neighbour's section classes (its look lives in deck.css), else nothing. */
+function sectionClass(id: string | null): string | undefined {
+  if (!id || !isHtmlDeck(deckOf(get()))) return undefined;
+  const src = display(get(), slideFile(id));
+  const root = src ? rootElement(parsed(src)) : undefined;
+  return root ? attr(root, 'class')?.replace(/(^|\s)(visible|current-fragment|fragment)(?=\s|$)/g, ' ').trim() || undefined : undefined;
+}
+
 /** A new slide after `after` (or at the end), in the look of its neighbour. */
 export function addSlide(after: string | null = get().slide): string {
   const s = get();
   const ids = slideIds(s);
   const id = uniqueSlideId(ids, 'slide-' + (ids.length + 1));
   const group = newUndoGroup();
-  edit(slideFile(id), () => newSlideSource(id, { size: deckSize(deckOf(s)), like: sectionStyle(after ?? ids.at(-1) ?? null), title: t('starter.slideTitle'), body: t('starter.slideHint') }), {
+  edit(slideFile(id), () => newSlideSource(id, { size: deckSize(deckOf(s)), like: sectionStyle(after ?? ids.at(-1) ?? null), cls: sectionClass(after ?? ids.at(-1) ?? null), title: t('starter.slideTitle'), body: t('starter.slideHint') }), {
     actor: 'human',
     summary: t('slides.journal.slideCreated'),
     undoable: false,

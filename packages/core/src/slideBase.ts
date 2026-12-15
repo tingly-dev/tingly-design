@@ -42,5 +42,6 @@ ${HIDE_CSS}
 .dc-slide-host section[hidden]{display:flex}
 .dc-slide-host section[data-camera]{overflow:visible}
 .dc-slide-host x-shape,.dc-slide-host x-icon,.dc-slide-host x-embed{display:block}
+.dc-slide-host x-icon{width:48px;height:48px}
 .dc-slide-host x-connector{display:block;position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
 `;

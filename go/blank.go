@@ -27,6 +27,9 @@ func init() {
 
 var namespaceWords = regexp.MustCompile(`[a-zA-Z0-9]+`)
 
+// The first `"v": N,` of a deck index, where its size goes.
+var blankDeckV = regexp.MustCompile(`^\{\n  "v": \d+,`)
+
 // Match namespaceOf in designSystem.ts, including reserved browser names.
 func blankNamespace(title string) string {
 	var ns string
@@ -96,7 +99,9 @@ func blankSize(kind, text string, w, h int) string {
 	case "design":
 		return strings.NewReplacer("1200", fmt.Sprint(w), "760", fmt.Sprint(h)).Replace(text)
 	case "slides":
-		text = strings.Replace(text, `"v": 4,`, fmt.Sprintf("\"v\": 4,\n  \"size\": [%d, %d],", w, h), 1)
+		if strings.HasPrefix(text, "{") {
+			text = blankDeckV.ReplaceAllString(text, fmt.Sprintf("$0\n  \"size\": [%d, %d],", w, h))
+		}
 	case "motion":
 		format := map[[2]int]string{{1920, 1080}: "wide", {1080, 1080}: "square", {1080, 1350}: "portrait", {1080, 1440}: "upright", {1080, 1920}: "tall", {1440, 1080}: "classic"}[[2]int{w, h}]
 		if format == "" {

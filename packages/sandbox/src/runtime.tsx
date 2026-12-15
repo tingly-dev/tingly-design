@@ -16,6 +16,9 @@ import {
   MAX_SCALE,
   MIN_SCALE,
   SLIDE_BASE_CSS,
+  SLIDE_HTML_BASE_CSS,
+  SLIDE_REDUCED_CSS,
+  SLIDE_STILL_CSS,
   boardTime,
   parseTime,
   timeSpec,
@@ -37,7 +40,7 @@ import {
   type StyleSet,
   type ToRuntime,
 } from '@dc/core';
-import { BUILD_CSS, showSteps } from './slide';
+import { BUILD_CSS, showAllFragments, showSteps } from './slide';
 import { animateScene, type SceneAnim } from './sceneAnim';
 import { answerSnaps } from '@dc/export/snap';
 import { answerPptxCapture } from './pptxCapture';
@@ -67,7 +70,7 @@ interface State {
   hover: number | null;
   editing: HTMLElement | null;
   pending: Extract<ToRuntime, { dc: 'render' }> | null;
-  slide: { head: string; base: string; images?: Record<string, string>; still?: boolean; size?: [number, number] } | null;
+  slide: { head: string; base: string; images?: Record<string, string>; still?: boolean; size?: [number, number]; html?: boolean } | null;
   /** a canvas artboard: the font faces of the project's installed design systems */
   faces: string;
   base: string;
@@ -133,7 +136,9 @@ function Committed({ source }: { source: string }) {
       boardReady = true;
       post({ dcMotion: 'embed-ready' } as unknown as FromRuntime);
     }
-    if (current.slide && current.mode === 'play') post({ dc: 'steps', total: showSteps(mount, current.step) });
+    // anything but presenting (a card's still included) draws an HTML deck's fragments as they end up
+    if (current.slide?.html && (current.mode !== 'play' || current.slide.still)) showAllFragments(mount);
+    else if (current.slide && current.mode === 'play') post({ dc: 'steps', total: showSteps(mount, current.step) });
     markLinks();
   }, [source]);
   return null;
@@ -165,8 +170,12 @@ function slideHead() {
     document.head.appendChild(slideStyles);
   }
   const size = current.motion?.size ?? current.slide?.size;
+  // an HTML deck: browser defaults, and its animations play only presenting (a still shows each box's plain rule, the finished look)
+  const html = !current.motion && !!current.slide?.html;
+  const base = html ? SLIDE_HTML_BASE_CSS : SLIDE_BASE_CSS;
+  const motionCss = html ? (current.mode === 'play' && !current.slide?.still ? SLIDE_REDUCED_CSS : SLIDE_STILL_CSS) : '';
   const css =
-    (size ? sceneBaseCss(size[0], size[1], SLIDE_BASE_CSS) : SLIDE_BASE_CSS) + (current.motion ? MOTION_CSS : BUILD_CSS) + 'html,body{background:transparent;overflow:hidden}';
+    (size ? sceneBaseCss(size[0], size[1], base) : base) + (current.motion ? MOTION_CSS : BUILD_CSS) + motionCss + 'html,body{background:transparent;overflow:hidden}';
   if (slideStyles.textContent !== css) slideStyles.textContent = css;
   injectFaces(current.slide?.head ?? '');
 }
