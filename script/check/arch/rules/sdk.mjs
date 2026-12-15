@@ -2,7 +2,7 @@ import ts from 'typescript';
 
 // The public entry files in scripts/sdk.mjs. Check names, including type exports,
 // before packing: a successfully installed tarball can still expose private helpers.
-const surface = {
+export const SDK_SURFACE = {
   'apps/editor/src/sdk/create.tsx': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps'],
   'apps/editor/src/sdk/preview.tsx': ['ProjectPreview', 'ProjectPreviewProps', 'ProjectPreviewData', 'projectPreviewFromFiles', 'loadProjectPreview'],
   'apps/editor/src/sdk/portal.ts': ['ProjectList', 'ProjectTrash', 'NewProjectMenu', 'canCreateProject', 'createArchiveHelper', 'ArchiveError', 'ARCHIVE_NOTE_KEYS', 'ARCHIVE_ERROR_KEYS', 'ArchiveErrorKey',
@@ -17,9 +17,9 @@ const surface = {
 };
 
 export function sdkPublic(_, fail) {
-  const program = ts.createProgram(Object.keys(surface), { noResolve: true, noLib: true, types: [] });
+  const program = ts.createProgram(Object.keys(SDK_SURFACE), { noResolve: true, noLib: true, types: [] });
   const checker = program.getTypeChecker();
-  for (const [file, names] of Object.entries(surface)) {
+  for (const [file, names] of Object.entries(SDK_SURFACE)) {
     const source = program.getSourceFile(file);
     const symbol = source && checker.getSymbolAtLocation(source);
     if (!symbol) {
