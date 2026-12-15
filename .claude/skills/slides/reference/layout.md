@@ -1,6 +1,6 @@
 # Layout — how slides, flow and pinning compose
 
-Adapted from the original Slides type's reference; rules here hold for Tingly Design's slide subset.
+Adapted from the original Slides type's reference. Examples are written inline, as an inline deck needs; in an HTML deck (`deck.json` has `format`) the same declarations go in `deck.css` classes, and `html.md` says what else ordinary CSS may use.
 
 SKILL.md shows the common slide. Read this page when a layout needs more than a column of blocks and a card row. This page explains:
 

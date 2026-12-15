@@ -3,7 +3,7 @@ import { InlineRename } from '../InlineRename';
 import { SidebarSection } from '../../ui/sidebar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deckSize, checkSlide, sectionsOf, slideFile, slideLayout } from '@dc/core';
+import { deckSize, checkSlide, sectionsOf, slideFile, slideLayout, isHtmlDeck } from '@dc/core';
 import { deckOf, display, parsed, useDeck, useSlideIds, useStore } from '../../store';
 import { addSection, deleteSlide, duplicateSlide, goToSlide, isHidden, moveSlide, removeSection, renameSection, shiftSlide, slideTitle, toggleHidden } from './slides';
 import { layoutName } from './layouts';
@@ -47,7 +47,8 @@ function Thumb({
   // plain box of the slide's size stands in until it is scrolled to.
   const [live, setLive] = useState(false);
   const hidden = useMemo(() => (live && source ? isHidden(id) : false), [live, source, id]);
-  const errors = useMemo(() => (live && source ? checkSlide(parsed(source), id).filter((i) => i.level === 'error').length : 0), [live, source, id]);
+  const html = useStore((s) => isHtmlDeck(deckOf(s)));
+  const errors = useMemo(() => (live && source ? checkSlide(parsed(source), id, { html }).filter((i) => i.level === 'error').length : 0), [live, source, id, html]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [over, setOver] = useState<'before' | 'after' | null>(null);
   const ref = useRef<HTMLDivElement>(null);

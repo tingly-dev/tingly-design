@@ -50,7 +50,7 @@ func tracked(kind, name string) bool {
 	case "design":
 		return boardName.MatchString(name) || installedText.MatchString(name)
 	case "slides":
-		return slideText.MatchString(name) || installedText.MatchString(name) || linkedDash.MatchString(name) || embeddedBoard(name)
+		return name == "deck.css" || slideText.MatchString(name) || installedText.MatchString(name) || linkedDash.MatchString(name) || embeddedBoard(name)
 	case "motion":
 		return sceneText.MatchString(name) || embeddedBoard(name)
 	case "docs":

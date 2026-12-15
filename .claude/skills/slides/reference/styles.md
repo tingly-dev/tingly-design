@@ -1,8 +1,8 @@
 # Paint, effects and what the canvas actually does
 
-Adapted from the original Slides type's reference; rules here hold for Tingly Design's slide subset.
+Adapted from the original Slides type's reference. Examples are written inline, as an inline deck needs; in an HTML deck (`deck.json` has `format`) the same declarations go in `deck.css` classes, and `html.md` says what else ordinary CSS may use.
 
-Read this if a slide needs more than color and a card border. It also explains exactly what the canvas does with each style. The formal grammar is the subset in SKILL.md. This page explains how to use those rules. The canvas does not support stylesheets, classes, hover effects, or keyframes. For motion effects (`data-transition`, `data-build-in`), see SKILL.md.
+Read this if a slide needs more than color and a card border. It also explains exactly what the canvas does with each style. The formal grammar is the subset in SKILL.md. This page explains how to use those rules. An inline deck has no stylesheets, classes or keyframes; an HTML deck has all three in `deck.css`, and nothing reacts to the pointer in either. For motion (`data-transition`, fragments, `@keyframes`, `data-build-in` in an inline deck), see SKILL.md and `html.md`.
 
 ## Paint and effects — taste
 

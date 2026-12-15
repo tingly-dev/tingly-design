@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import {
   archiveKeeps, INDEX_FILE, kindOfFiles, isBoardFile, isDashBundlePath, isDashFile, isDocFile, isDsTextFile,
-  isLayoutFile, isMotionFile, isSlideFile, type ProjectKind,
+  isLayoutFile, isMotionFile, isSlideFile, isDeckCss, type ProjectKind,
 } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
 import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, projectDir, resolveKey, withLock } from './store';
@@ -12,7 +12,7 @@ import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, proje
 const embeddedBoard = (rel: string) => rel.startsWith('uploads/') && isBoardFile(rel);
 const text: Record<ProjectKind, (rel: string) => boolean> = {
   design: isBoardFile,
-  slides: rel => isSlideFile(rel) || isLayoutFile(rel) || isDashBundlePath(rel) || embeddedBoard(rel),
+  slides: rel => isDeckCss(rel) || isSlideFile(rel) || isLayoutFile(rel) || isDashBundlePath(rel) || embeddedBoard(rel),
   motion: rel => isMotionFile(rel) || embeddedBoard(rel),
   docs: isDocFile,
   dashboard: isDashFile,
