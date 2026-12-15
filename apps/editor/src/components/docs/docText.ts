@@ -2,7 +2,8 @@ import { Extension } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { findQuote, type DocThread } from '@dc/core';
+import { findQuote, isTabNote, type DocThread } from '@dc/core';
+import { useDocs } from './docs';
 
 /**
  * A tab's text as one string (text blocks joined by newlines), with the
@@ -64,6 +65,7 @@ function decorate(doc: PMNode, threads: DocThread[], active: string | null): Dec
   const t = docText(doc);
   const out: Decoration[] = [];
   for (const th of threads) {
+    if (isTabNote(th)) continue;
     const at = findQuote(t.text, th);
     if (!at) continue;
     const from = t.posAt(at.from);
@@ -95,6 +97,20 @@ export const CommentMarks = Extension.create({
             return commentsKey.getState(state)?.deco ?? null;
           },
         },
+        // the rail says which threads lost their words: told after each change, only when the list changes
+        view: () => ({
+          update(view, prev) {
+            const s = commentsKey.getState(view.state);
+            if (!s || (prev.doc === view.state.doc && commentsKey.getState(prev)?.threads === s.threads)) return;
+            const t = docText(view.state.doc).text;
+            const lost = s.threads.filter((th) => !isTabNote(th) && !findQuote(t, th)).map((th) => th.id);
+            const was = useDocs.getState().unpinned;
+            if (lost.length !== was.length || lost.some((id, n) => id !== was[n])) useDocs.setState({ unpinned: lost });
+          },
+          destroy() {
+            useDocs.setState({ unpinned: [] });
+          },
+        }),
       }),
     ];
   },

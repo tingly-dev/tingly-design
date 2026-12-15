@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { IconBrandWechat, IconFolder, IconFolderOpen, IconLayoutList, IconUnlink } from '@tabler/icons-react';
+import { IconBrandWechat, IconFolder, IconFolderOpen, IconLayoutList, IconSection, IconUnlink } from '@tabler/icons-react';
 import {
   IconAlignCenter,
   IconFileZip,
@@ -131,6 +131,7 @@ export const ScaleI = tabler(IconArrowsDiagonal);
 export const Hand = tabler(IconHandStop);
 export const TextT = tabler(IconTypography);
 export const Frame = tabler(IconFrame);
+export const SectionI = tabler(IconSection);
 export const Linked = tabler(IconLink);
 export const Note = tabler(IconNote);
 export const Pen = tabler(IconPencil);

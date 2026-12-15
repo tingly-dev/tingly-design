@@ -90,6 +90,7 @@ export default {
     text: 'Text',
     frame: 'Artboard',
     frameDraw: 'Draw an artboard',
+    sectionDraw: 'Draw a section',
     frameSame: 'Same size as {{title}}',
     note: 'Sticky note',
     draw: 'Pen',

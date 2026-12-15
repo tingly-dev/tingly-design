@@ -19,3 +19,8 @@ projects/.server.json
 __pycache__/
 evals/out/
 scripts/pptx-fidelity/out/
+# Python tooling fetched while working (pip wheels, a venv for e2e or image tools) never belongs in the repository
+*.whl
+*.pyc
+.venv/
+venv/

@@ -84,8 +84,27 @@ export function findOnPath(name: string, env: ChromeEnv = process.env): string |
   return null;
 }
 
+/**
+ * The fixed folders of this machine that no environment variable moves: a container's shared
+ * Playwright folder and the browsers' install folders. An argument of `probeChrome`, so a test can
+ * describe a machine without them instead of finding the browser the test machine happens to have.
+ */
+export interface ChromeMachine {
+  /** Playwright caches outside the person's home, after the ones the environment names. */
+  playwrightRoots: string[];
+  /** Install folders tried before the PATH. */
+  installs: (env: ChromeEnv) => string[];
+}
+
+/** This machine, as the running server sees it. */
+export const THIS_MACHINE: ChromeMachine = {
+  // a container image may put Playwright's browsers here instead of the cache
+  playwrightRoots: process.platform === 'linux' ? ['/opt/pw-browsers'] : [],
+  installs: (env) => systemCandidates(env),
+};
+
 /** Playwright's cache roots, most specific first: one the person named, then this system's own. */
-function playwrightRoots(env: ChromeEnv): string[] {
+function playwrightRoots(env: ChromeEnv, machine: ChromeMachine): string[] {
   const out: string[] = [];
   const custom = env.PLAYWRIGHT_BROWSERS_PATH?.trim();
   // `0` keeps the browsers inside the package that installed them, which is not a cache we can look in
@@ -95,10 +114,9 @@ function playwrightRoots(env: ChromeEnv): string[] {
       ? join(home(env), 'Library', 'Caches', 'ms-playwright')
       : isWin
         ? join(env.LOCALAPPDATA || join(home(env), 'AppData', 'Local'), 'ms-playwright')
-        : // a container image may put them here instead of the cache
-          join(env.XDG_CACHE_HOME || join(home(env), '.cache'), 'ms-playwright'),
+        : join(env.XDG_CACHE_HOME || join(home(env), '.cache'), 'ms-playwright'),
   );
-  if (process.platform === 'linux') out.push('/opt/pw-browsers');
+  out.push(...machine.playwrightRoots);
   return [...new Set(out)];
 }
 
@@ -127,9 +145,9 @@ function playwrightExecutable(root: string, name: string, shell: boolean): strin
  * that is the build Playwright itself runs headless, and the full browser's headless mode has
  * proved the less reliable of the two.
  */
-function playwrightCandidates(env: ChromeEnv): string[] {
+function playwrightCandidates(roots: string[]): string[] {
   const found: { path: string; revision: number; shell: boolean }[] = [];
-  for (const root of playwrightRoots(env)) {
+  for (const root of roots) {
     let names: string[];
     try {
       names = readdirSync(root);
@@ -184,10 +202,10 @@ const short = (p: string): string => {
 };
 
 /**
- * Where Chrome is, without starting it. `env` and `tools` are arguments so a test can hand in a
- * made-up machine; the running server uses `probeChromeCached`, which notices a changed setting.
+ * Where Chrome is, without starting it. `env`, `tools` and `machine` are arguments so a test can
+ * hand in a made-up machine; the running server uses `probeChromeCached`, which notices a changed setting.
  */
-export function probeChrome(env: ChromeEnv = process.env, tools: ToolsConfig = toolsConfig()): ChromeProbe {
+export function probeChrome(env: ChromeEnv = process.env, tools: ToolsConfig = toolsConfig(), machine: ChromeMachine = THIS_MACHINE): ChromeProbe {
   const searched: string[] = [];
   // Explicit settings stop the search: someone who names a browser means that one, even if its path moved.
   const explicit: { from: string; value: string | undefined; source: ChromeSource }[] = [
@@ -221,13 +239,13 @@ export function probeChrome(env: ChromeEnv = process.env, tools: ToolsConfig = t
     if (path) return { path, source, searched };
   }
   // Playwright's cache: on a server or in CI this is often the only Chrome there is, and the headless shell is enough.
-  const roots = playwrightRoots(env);
+  const roots = playwrightRoots(env, machine);
   for (const root of roots) searched.push(`${short(root)}/chromium*-*/…`);
-  for (const path of playwrightCandidates(env)) {
+  for (const path of playwrightCandidates(roots)) {
     searched.push(`${short(path)} ✓`);
     return { path, source: 'playwright', searched };
   }
-  for (const c of systemCandidates(env)) {
+  for (const c of machine.installs(env)) {
     searched.push(short(c));
     if (isRunnable(c)) return { path: c, source: 'system', searched };
   }

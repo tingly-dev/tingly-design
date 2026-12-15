@@ -184,6 +184,19 @@ export default {
     titleLabel: 'Title',
     contentLabel: 'Note text',
   },
+  section: {
+    untitled: 'Section',
+    defaultName: 'Section {{n}}',
+    label: 'Section {{name}}',
+    nameLabel: 'Section name',
+    hint: 'Drag to move the section with what it holds; double-click to rename',
+  },
+  link: {
+    open: 'Open',
+    openHint: 'Open the work this card points to',
+    missing: '{{name}} (not found)',
+    broken: 'A link that opens nothing',
+  },
   menu: {
     savePng: 'Save as PNG',
     copyImage: 'Copy original image',
