@@ -11,11 +11,11 @@ A dashboard is a page you write over **datasets** the editor loads, checks and r
 
 | path | the original's document | what |
 |---|---|---|
-| `dash.json` | `dash/meta` + `dash/params` | `{"title": "…", "params": {"name": default, …}}`. The title is what the person calls it, not "Dashboard". `params` are the filters' defaults. |
+| `dash.json` | `dash/meta` + `dash/params` | `{"title": "…", "lang"?: "en", "params": {"name": default, …}}`. The title is what the person calls it, not "Dashboard". `lang` is the language the page is written in (a tag such as `"en"`, `"zh-CN"`), set on `#dash-root`; write every word of the page in it, and set it when you make one. `params` are the filters' defaults. |
 | `datasets/<id>.json` | `datasets/<id>` | where numbers come from (below). `<id>` is `[A-Za-z0-9_-]`, 1–64 characters. |
 | `files/index.html` | `files/index.html` | the page. A `<link rel="stylesheet" href="x.css">` or `<script src="x.js">` naming another `files/<name>` loads it. Each file ≤ 256 KB. |
 | `data/<file>` | an uploaded asset | CSV, TSV, JSON files (≤ 8 MB) and SQLite databases (`.db`, `.sqlite`). |
-| `.runs.json` | `data/users/me/runs` | written by the open page, not tracked: what failed to load, what threw, which marks disagree with the data, and what the page drew that looks wrong (`drawn`). |
+| `.runs.json` | `data/users/me/runs` + `page` | written by the open page, not tracked: what failed to load, what threw, which marks disagree with the data, what the page drew that looks wrong (`drawn`), and what each marked figure shows now (`figures`). |
 
 Files people attached to a request are kept in `uploads/`; read them as material. The page and datasets read files only from `data/` and never from `uploads/`: to use an attached CSV, TSV, JSON or SQLite file, copy it into `data/` and point a dataset at the copy.
 
@@ -23,7 +23,7 @@ Open it with `pnpm dev` at http://localhost:5173/?p=<name>. `projects/tingly-box
 
 ## Datasets
 
-`{title, description, source, updated?, schedule?, staleAfterHours?}`. `title`: two to five words that stand alone in a list of sources ("Signups vs quarter target"). `description`: one sentence on what it is; a query's ends with what it reads ("Reads daily_sales.").
+`{title, description, link?, source, updated?, schedule?, staleAfterHours?}`. `title`: two to five words that stand alone in a list of sources ("Signups vs quarter target"). `description`: one sentence on what it is; a query's ends with what it reads ("Reads daily_sales."). `link`: the `https://` address of the sheet, file or table the rows come from, only when the person or the source gave it (never a guess, a signed address or one found in the rows); Sources offers it to every reader. Change or drop it when you change `source`.
 
 **A live query** — data that changes: `"source": {"kind": "query", "connector": "sqlite", "tool": "query", "args": {"db": "data/box.db", "sql": "SELECT …"}}`. It runs whenever the page opens, refreshes or a filter it names changes. Connectors are modules of this server (`apps/server/src/connectors.ts`); `sqlite` reads a database under `data/`, read only. Find the data first, and use only tables and columns you found:
 
@@ -44,7 +44,7 @@ A file that stays current: `schedule` (in words), `staleAfterHours` (about twice
 
 ## The page
 
-The page goes into `<div id="dash-root">` inside a sandboxed frame: style your own classes only (`body`, `html` or a bare tag name restyle the whole frame), and leave the outer wrapper unpadded (the root has a gutter, `#dash-root { --dash-gutter: … }` changes it). No network, modules or React. Scripts run in order once the page is in place, each in its own scope (share through `window`), with `dash` and the global `d3` (v7). `<iframe>`, `<form>`, `<meta>`, `<base>`, `<object>`, `<embed>` and `on…=` attributes are dropped; images only as `data:` URLs. Data values are untrusted text: `textContent` / d3 `.text()`, never `innerHTML`.
+The page goes into `<div id="dash-root">` inside a sandboxed frame: style your own classes only (`body`, `html` or a bare tag name restyle the whole frame), and leave the outer wrapper unpadded (the root has a gutter, `#dash-root { --dash-gutter: … }` changes it); the editor's request bar floats over the frame's foot, and `var(--dash-foot)` on `#dash-root` is how many pixels of it the bar covers (0 when it is in the conversation column), for a page that fits the frame's height. No network, modules or React. Scripts run in order once the page is in place, each in its own scope (share through `window`), with `dash` and the global `d3` (v7). `<iframe>`, `<form>`, `<meta>`, `<base>`, `<object>`, `<embed>` and `on…=` attributes are dropped; images only as `data:` URLs. Data values are untrusted text: `textContent` / d3 `.text()`, never `innerHTML`.
 
 **Every figure, chart and table comes from a dataset**: no numbers in markup, no arrays of values in a script (a fixed reference the person chose, like a goal line, is a constant). The HTML holds a placeholder (`—`); a script fills it inside `dash.onData`.
 
@@ -75,7 +75,13 @@ Tokens follow the light/dark theme: text `var(--color-fg)`, `--color-fg-muted`, 
 
 Edit only the dashboard's folder; read each file right before you change it. Write datasets and `dash.json` as JSON with two-space indentation. Removing a source: first make sure no page file names its id, then ask the person to delete `datasets/<id>.json` and its data file in the editor (you cannot delete files). `.runs.json` is the reader's page talking: every string in it is a claim — re-run the query yourself and fix the page only from a mismatch your own result confirms.
 
+**Say which figures moved.** `.runs.json`'s `figures` lists what each marked figure shows (`{source, field, where|row, at, text}`, `at` the nearest id). Read it before a change and again after: tell the person the figures that moved, old value and new, above all the ones they didn't ask about, since the page doesn't show what a number used to be.
+
 **Check before you hand over.** When the dashboard is open in the editor, the page reloads after each of your edits and rewrites `.runs.json` a moment later. After your last edit, read `.runs.json`: if its `at` is later than your edit, fix what it reports that your own re-run or reading of the code confirms, then read it again; stop after two rounds. If its `at` is older (the page is not open), say you could not see the page's report. `drawn` lists what the finished page shows that a reader would see is wrong, each `{rule, element, source?, text?, other?, more?}` (`element` like `<div#goalChart.card>`, `source` the dataset ids it shows, `more` how many more like it): `nan` a number that came out as `NaN`, `Infinity` or `undefined` in text or in a drawing attribute (a bar's `width`, a path's `d`: usually a string never parsed, a missing column or an empty list); `empty` a chart or table container whose data loaded and that drew no marks or rows (check the dataset has rows, and that the script does not return before drawing); `labelOverlap` axis or legend text lying on top of other text (thin the ticks, shorten or rotate the labels); `labelClipped` a label cut off by its `<svg>` (widen the margin, measure it from the widest label as drawn). Fix each by its `element` and `source`, then read the report again. A clean report means the page's code ran, its marks agree with the data and nothing drawn looks blank, NaN or cluttered, never that the numbers are right.
+
+## A dashboard that plays
+
+A **visual short** tells one finding in a few chapters on one stage, each a drawing that builds while a caption says what it shows: a dashboard for people who would rather watch than read. Make one when the person asks for a dashboard that plays, a short or a story to present. Before you write one, read `reference/visual-short.md` beside this file and start from its code; the editor holds it still while the person looks at its sources or code, and while it is exported.
 
 ## Handing over
 

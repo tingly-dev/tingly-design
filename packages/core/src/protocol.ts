@@ -95,7 +95,8 @@ export type ToRuntime =
   /** a motion scene: replay one element with an entrance or exit it does not have yet (a hovered preset), until null; nothing is written */
   | { dc: 'motionPreview'; preview: MotionPreview | null }
   /** where the artboard's root element is drawn and positioned, for a cross-artboard drop (`.design/element-move.md`) */
-  | { dc: 'measureRoot'; id: string };
+  /** `at`, in the artboard's own px: also say which picture slot is under that point (a picture dropped there fills it) */
+  | { dc: 'measureRoot'; id: string; at?: { x: number; y: number } };
 
 /** The artboard root as the runtime measures it, for placing an element dropped in from another artboard. */
 export interface RootMeasure {
@@ -108,6 +109,8 @@ export interface RootMeasure {
   scrollTop: number;
   /** the root's computed position; static roots get position:relative before an absolute child goes in */
   position: string;
+  /** the tid of the `data-picture-slot` box under `at`, when asked and there is one drawn once */
+  slot?: number;
 }
 
 /** A preset tried on the stage (`.design/motion-stack.md` §6): the element plays `value` in place of its `name` attribute, looping from `from` to `to` (scene ms). */
@@ -200,12 +203,17 @@ export type FromExecutor =
 
 /** Messages between the dashboard editor and the frame its page runs in. */
 export type ToDash =
-  | { dc: 'dash-page'; files: Record<string, string>; datasets: string[]; params: Params; theme: 'light' | 'dark'; link: string; mode: 'page' | 'data' }
+  /** `lang`: the page's own language (dash.json `lang`), set on #dash-root; `hold`: start held (see `dash-hold`); `foot`: see `dash-foot` */
+  | { dc: 'dash-page'; files: Record<string, string>; datasets: string[]; params: Params; theme: 'light' | 'dark'; link: string; mode: 'page' | 'data'; lang?: string; hold?: boolean; foot?: number }
   /** datasets' data; a query with a loader comes as `raw` for the page's loader to turn into rows */
   | { dc: 'dash-data'; states: Record<string, DataState>; raw?: Record<string, { answer: unknown; args: Record<string, unknown> }> }
   | { dc: 'dash-params'; params: Params }
   | { dc: 'dash-theme'; theme: 'light' | 'dark' }
   | { dc: 'dash-mode'; mode: 'page' | 'data' }
+  /** the person is looking at the page's sources or code: a page that plays (a visual short) holds still (`#dash-root[data-dash-hold]`) */
+  | { dc: 'dash-hold'; on: boolean }
+  /** how much of the frame's foot the floating request bar covers, in px: `--dash-foot` on #dash-root, so a page that fits the frame (a visual short) stops above it */
+  | { dc: 'dash-foot'; px: number }
   /** light up the marks of these sources (Sources hovered or opened) */
   | { dc: 'dash-spot'; ids: string[] }
   | { dc: 'dash-call-result'; call: number; answer?: unknown; error?: string }

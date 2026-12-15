@@ -241,4 +241,8 @@ async def main():
     print(f"\n{len(results) - len(failed)}/{len(results)} passed")
     if failed: raise SystemExit(1)
 
-asyncio.run(main())
+# a run stopped by an exception (a timed-out wait) must not leave its projects behind: the next run refuses a dirty projects/
+try:
+    asyncio.run(main())
+finally:
+    cleanup()

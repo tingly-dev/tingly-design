@@ -50,6 +50,7 @@ export default {
     delete: 'Delete',
     order: 'Send to back / bring to front (Alt+↑ ↓: one step)',
     moveToBoard: 'Move the selected element to another artboard',
+    section: 'Draw a section round artboards and items',
     parent: 'Select parent / child',
     deselect: 'Deselect, leave the tool',
     slideStep: 'Change slide (with nothing selected)',

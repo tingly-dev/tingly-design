@@ -1,7 +1,7 @@
 import { memo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bindWindowDrag } from '../windowDrag';
-import { NOTE_SIZES, isShape, lockAxis, noteBox, readModifiers, type NoteEntry } from '@dc/core';
+import { LINK_CARD, NOTE_SIZES, isShape, lockAxis, noteBox, readModifiers, type NoteEntry } from '@dc/core';
 import { canvasOf, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
 import { addNote, startCrop, updateNote } from '../../actions';
@@ -9,6 +9,7 @@ import { api } from '../../api';
 import { boardAt, landNoteOnBoard } from '../../canvasMove';
 import { toCanvas } from './view';
 import { CropEditor } from './CropEditor';
+import { LinkCardBody, openLink } from './LinkCard';
 
 export const TEXT_COLORS: Record<string, string> = {
   default: '#2a2924',
@@ -107,6 +108,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
   const line = n.kind === 'line' || n.kind === 'arrow';
   const shape = isShape(n);
   const title = n.kind === 'title1';
+  const link = n.kind === 'link';
 
   /** Move or resize with the pointer; commits one edit on release. A move dropped on an artboard becomes its child. */
   const drag = (e: React.PointerEvent, handle: Handle | 'move') => {
@@ -162,7 +164,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
         }
         captured = true;
       }
-      if (handle === 'move' && canvasBox) {
+      if (handle === 'move' && canvasBox && !link) {
         const page = toCanvas(ev.clientX - canvasBox.left, ev.clientY - canvasBox.top);
         const target = boardAt(page.x, page.y, '');
         duplicate = mods.duplicate;
@@ -306,7 +308,8 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
         // the canvas item becomes markup in the target artboard; one undo group takes it back. Kept
         // dimmed until the write lands so the note does not flash at its old spot meanwhile.
         release(true);
-        void landNoteOnBoard(id, target, place, duplicate).then(() => setDimmed(false));
+        const pointer = canvasBox ? toCanvas(ev.clientX - canvasBox.left, ev.clientY - canvasBox.top) : undefined;
+        void landNoteOnBoard(id, target, place, duplicate, pointer).then(() => setDimmed(false));
         return;
       }
       release();
@@ -370,7 +373,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
     commitText(e.currentTarget.value, cancel);
   };
 
-  const handles: Handle[] = line ? ['p1', 'p2'] : shape ? ['nw', 'ne', 'sw', 'se'] : title ? [] : ['e'];
+  const handles: Handle[] = line ? ['p1', 'p2'] : shape ? ['nw', 'ne', 'sw', 'se'] : title || link ? [] : ['e'];
   // screen-constant sizes read `--z`; the canvas writes it on this note when it is selected, so a
   // zoom gesture does not re-render every note (`.design/performance.md`)
   const handleAt = (h: Handle): CSSProperties => {
@@ -446,6 +449,10 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
         <img src={src} alt={n.alt ?? ''} onLoad={loaded} style={{ width: '100%', height: '100%', objectFit: (n.css?.['object-fit'] as CSSProperties['objectFit']) ?? 'cover', display: 'block' }} draggable={false} />
       );
     }
+  } else if (link) {
+    cls += ' linkcard';
+    style = { ...style, width: LINK_CARD.w, height: LINK_CARD.h };
+    body = <LinkCardBody note={n} />;
   } else if (shape) {
     style = { ...style, width: n.w, height: n.h, ...shapeStyle(n), ...(n.kind === 'oval' ? { borderRadius: '50%' } : {}) };
   } else if (title) {
@@ -507,6 +514,7 @@ export const CanvasItem = memo(function CanvasItem({ id, note }: { id: string; n
         e.stopPropagation();
         if (mode !== 'edit' || note.locked || cropping) return;
         if (n.kind === 'image') startCrop(id);
+        else if (link) openLink(n.href);
         else if (!shape && !line) useStore.setState({ editingNote: id, selection: { kind: 'note', id } });
       }}
     >

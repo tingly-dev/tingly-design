@@ -1,5 +1,5 @@
 import { CANVAS_FILE } from './canvas';
-import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
+import { DASH_INDEX, DASH_PAGE, DATASET_ID_RE, dashLang, DASH_DATA_TYPES, parseDash, stringifyDash, tableToCsv, type DatasetJson, type Table } from './dash';
 import { DECK_FILE } from './deck';
 import { DS_INDEX } from './designSystem';
 import { DEFAULT_SETTINGS, DOC_INDEX, stringifyDoc, tabFile, type DocJson } from './docs';
@@ -27,7 +27,7 @@ export function hasClaudeDesign(kind: ProjectKind): kind is ClaudeDesignKind {
 
 /** Something the person should know after an exchange; the editor and command line say it in words (`claudeDesign.note.<key>`). */
 export interface ClaudeDesignNote {
-  key: 'missingPictures' | 'missingData' | 'connector' | 'localSystem' | 'slidePictures' | 'sqlite' | 'queryData';
+  key: 'missingPictures' | 'missingData' | 'connector' | 'localSystem' | 'slidePictures' | 'sqlite' | 'queryData' | 'localLinks';
   params?: Record<string, string | number>;
 }
 
@@ -151,6 +151,7 @@ export function fromClaudeDesign(all: Files, match: PackageMatch): ClaudeDesignI
   }
   const assets = assetsIn(here, (p) => p.startsWith(PROJECT_DIR) || OUTSIDE.test(p));
   bringPictures(project, assets, here, notes, match.kind === 'design-system');
+  if (match.kind === 'design') renameLock(project, 'data-locked', 'data-lock');
   const index = project[match.kind === 'design' ? CANVAS_FILE : match.kind === 'slides' ? DECK_FILE : DS_INDEX];
   return { kind: match.kind, files: project, title: titleOf(index), notes };
 }
@@ -180,7 +181,8 @@ function dashboardFrom(here: Files, notes: ClaudeDesignNote[]): ClaudeDesignImpo
   const meta = json(pick('dash/meta'));
   const params = json(pick('dash/params'));
   const files: Files = {};
-  files[DASH_INDEX] = bytes(stringifyDash(parseDash(JSON.stringify({ title: meta?.title, params: params ?? {} }))));
+  const lang = meta ? dashLang(meta) : undefined;
+  files[DASH_INDEX] = bytes(stringifyDash(parseDash(JSON.stringify({ title: meta?.title, ...(lang ? { lang } : {}), params: params ?? {} }))));
 
   // the page: files/<name> documents are {text}; a plain file is taken as it is; a saved index.html at the top works too
   let hasPage = false;
@@ -250,6 +252,14 @@ export function toClaudeDesign(kind: ClaudeDesignKind, project: Files, title: st
     const index = project[kind === 'design' ? CANVAS_FILE : kind === 'slides' ? DECK_FILE : DS_INDEX];
     const local = localSystems(index);
     if (local) notes.push({ key: 'localSystem', params: { count: local } });
+    if (kind === 'design') {
+      const outFiles: Files = {};
+      for (const [p, d] of Object.entries(out)) if (p.startsWith(PROJECT_DIR)) outFiles[p.slice(PROJECT_DIR.length)] = d;
+      renameLock(outFiles, 'data-lock', 'data-locked');
+      for (const [rel, d] of Object.entries(outFiles)) out[`${PROJECT_DIR}${rel}`] = d;
+      const links = localLinks(index);
+      if (links) notes.push({ key: 'localLinks', params: { count: links } });
+    }
     if (kind === 'slides') {
       const pics = new Set<string>();
       for (const [rel, d] of Object.entries(project)) if (/^slides\/.+\.html$/.test(rel)) for (const m of text(d).matchAll(/\bsrc="(uploads\/[^"]+)"/g)) pics.add(m[1]);
@@ -258,6 +268,32 @@ export function toClaudeDesign(kind: ClaudeDesignKind, project: Files, title: st
   }
   out['README.md'] = bytes(readme(kind, title, Object.keys(out).filter((p) => p !== 'README.md'), notes));
   return { files: out, notes };
+}
+
+/**
+ * An element's lock: the original writes `data-locked`, this editor `data-lock` (the layers panel's
+ * lock, shared with slides and motion). Renamed in an artboard's tags both ways, so a lock survives
+ * the trip; text and scripts are left as written.
+ */
+function renameLock(files: Files, from: string, to: string): void {
+  const re = new RegExp(`(<[A-Za-z][^<>]*?\\s)${from}(?=[\\s=/>])`, 'g');
+  for (const [rel, d] of Object.entries(files)) {
+    if (!/\.dc\.html$/.test(rel)) continue;
+    const src = text(d);
+    if (!src.includes(from)) continue;
+    const next = src.replace(re, `$1${to}`);
+    if (next !== src) files[rel] = bytes(next);
+  }
+}
+
+/** Link cards that open a project of this editor (`?p=<name>`), which the original cannot follow. */
+function localLinks(index: Uint8Array | undefined): number {
+  try {
+    const notes = JSON.parse(text(index ?? new Uint8Array())).notes as Record<string, { kind?: string; href?: string }> | undefined;
+    return Object.values(notes ?? {}).filter((n) => n?.kind === 'link' && /^\?p=/.test(String(n.href ?? ''))).length;
+  } catch {
+    return 0;
+  }
 }
 
 function localSystems(index: Uint8Array | undefined): number {
@@ -271,7 +307,8 @@ function localSystems(index: Uint8Array | undefined): number {
 
 function dashboardTo(project: Files, out: Files, notes: ClaudeDesignNote[], queries: Record<string, Table>): void {
   const dash = parseDash(project[DASH_INDEX] ? text(project[DASH_INDEX]) : undefined);
-  out['dash/meta.json'] = bytes(JSON.stringify({ title: dash.title }, null, 2) + '\n');
+  const lang = dashLang(dash);
+  out['dash/meta.json'] = bytes(JSON.stringify({ title: dash.title, ...(lang ? { lang } : {}) }, null, 2) + '\n');
   if (Object.keys(dash.params).length) out['dash/params.json'] = bytes(JSON.stringify(dash.params, null, 2) + '\n');
   let sqlite = false;
   let materialized = 0;
@@ -345,6 +382,7 @@ function readme(kind: ClaudeDesignKind, title: string, files: string[], notes: C
   const hints: Partial<Record<ClaudeDesignNote['key'], string>> = {
     slidePictures: '- Pictures under `project/uploads/` are referenced by relative path. A slide may only use `/_blob/<id>` or a design system\'s file: upload them as assets and point each `<img src>` at the reply\'s `url` before publishing.',
     localSystem: '- `designSystems` still names a design system that lived in Tingly Design (`projects/<name>`). Install the real one as the SKILL.md says, or drop the record.',
+    localLinks: '- Some link cards in `notes` (`kind: "link"`) open a Tingly Design project (`href` `?p=<name>`). Publish that work as its own artifact and set `href` to its claude.ai link, or remove the card.',
     connector: '- Some datasets query a connector (`source.kind: "query"`) that may not exist in the artifact\'s workspace; point them at one that does or replace them with an attached file.',
     queryData: '- SQLite queries went out with their rows: each has a `blobs/<id>.csv`, its dataset points at it (`source.kind: "file"`) and keeps the call in `request`. Upload the CSV as an asset and set that dataset\'s `source.url` to the reply\'s `url`.',
     sqlite: '- The project read a local SQLite database; the database itself is not included, because the original Dashboard cannot read one. Queries whose rows could not be read are still `source.kind: "query"` — run them and attach the rows as a file.',

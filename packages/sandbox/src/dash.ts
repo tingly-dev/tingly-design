@@ -21,11 +21,13 @@ import {
   type DashPick,
   type DashReport,
   type DataState,
+  FIGURES_MAX,
   type FromDash,
   type MarkProblem,
   type PageError,
   type Params,
   type Row,
+  type ShownFigure,
   type Table,
   type ToDash,
 } from '@dc/core';
@@ -127,7 +129,8 @@ function noteError(kind: PageError['kind'], e: unknown, file?: string): void {
   scheduleReport();
 }
 
-addEventListener('error', (e) => noteError('error', e.error ?? e.message));
+// a ResizeObserver whose callback resizes what it observes gets this notice from the browser: nothing threw, and the next frame delivers the rest
+addEventListener('error', (e) => (!e.error && /^ResizeObserver loop/.test(e.message) ? undefined : noteError('error', e.error ?? e.message)));
 addEventListener('unhandledrejection', (e) => noteError('rejection', e.reason));
 
 function stateOf(id: string): DataState {
@@ -383,8 +386,11 @@ function tableOf(s: DataState): Table | null {
   return toTable(s.data);
 }
 
+let figuresOut: ShownFigure[] = [];
+
 function stamp(): void {
   const problems: MarkProblem[] = [];
+  const figures: ShownFigure[] = [];
   marked.clear();
   let anyLoading = false;
   let anyError = false;
@@ -404,6 +410,10 @@ function stamp(): void {
     if (!ids.length) continue;
     const m = markOf({ source: el.getAttribute('data-source'), field: el.getAttribute('data-field'), where: el.getAttribute('data-where'), row: el.getAttribute('data-row') });
     const shown = (el.textContent ?? '').trim();
+    if (isCellMark(m) && el.tagName !== 'TABLE' && shown && figures.length < FIGURES_MAX) {
+      const w = el.getAttribute('data-where');
+      figures.push({ source: m.source, ...(m.field ? { field: m.field } : {}), ...(w !== null ? { where: w } : m.row !== undefined ? { row: m.row } : {}), ...(el.closest('[id]')?.id ? { at: el.closest('[id]')!.id } : {}), text: shown.slice(0, 120) });
+    }
     if (!st && isCellMark(m) && el.tagName !== 'TABLE' && (!shown || /^[—–-]$/.test(shown))) st = 'empty';
     if (st === 'loading') anyLoading = true;
     if (st === 'error') anyError = true;
@@ -443,6 +453,7 @@ function stamp(): void {
   stampRoot();
   flagged = problems.length;
   marksOut = problems.slice(0, 20);
+  figuresOut = figures;
   scheduleReport();
 }
 
@@ -526,6 +537,7 @@ function scheduleReport(): void {
       errors: [...errors.values()],
       calcs: [...calcs.values()].map((c) => c.info),
       loaders: [...loaders.entries()].map(([id, l]) => ({ id, description: l.description, fn: l.fn.toString() })),
+      figures: settled() ? figuresOut : [],
     };
     const derived: Record<string, DataState> = {};
     for (const id of calcs.keys()) derived[id] = trim(calcState(id));
@@ -547,12 +559,46 @@ function trim(s: DataState): DataState {
   return { ...s, rows: s.rows.slice(0, 1000), data: s.rows.slice(0, 1000), cut: true };
 }
 
+// ------------------------------------------------------------------- hold
+
+/**
+ * A page that plays (a visual short) holds still while the person looks at its data, and while it is
+ * drawn for a picture or a PDF: `data-dash-hold` on #dash-root names why, a page's own script watches it
+ * (`.claude/skills/dashboard/reference/visual-short.md`) and stands whole while it is there. Several reasons may hold at once.
+ */
+const holds = new Set<string>();
+function hold(why: string, on: boolean): void {
+  if (on) holds.add(why);
+  else holds.delete(why);
+  const v = [...holds].sort().join(' ');
+  if (v) {
+    if (root.getAttribute('data-dash-hold') !== v) root.setAttribute('data-dash-hold', v);
+  } else root.removeAttribute('data-dash-hold');
+}
+
+/** Hold for a picture or a PDF, and give the page two frames to stand whole first. */
+async function heldFor<T>(why: string, f: () => Promise<T>): Promise<T> {
+  hold(why, true);
+  try {
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return await f();
+  } finally {
+    hold(why, false);
+  }
+}
+
+/** The part of the frame's foot the editor's floating request bar covers. */
+function setFoot(px: number): void {
+  root.style.setProperty('--dash-foot', `${Math.max(0, Math.round(Number(px) || 0))}px`);
+}
+
 // --------------------------------------------------------------- data mode
 
 let dataMode = false;
 function setMode(mode: 'page' | 'data'): void {
   dataMode = mode === 'data';
   document.documentElement.classList.toggle('dash-data-mode', dataMode);
+  hold('data', dataMode);
 }
 
 document.addEventListener(
@@ -669,6 +715,7 @@ async function printPage(): Promise<{ html: string }> {
   // what only the editing session draws, and what never loaded in this frame
   copy.classList.remove('dash-data-mode');
   copy.querySelectorAll('[data-dash-flag], [data-dash-spot]').forEach((n) => (n.removeAttribute('data-dash-flag'), n.removeAttribute('data-dash-spot')));
+  mine.removeAttribute('data-dash-hold');
   copy.querySelectorAll('script, meta[http-equiv], link').forEach((n) => n.remove());
   const css = document.createElement('style');
   css.textContent = printCss(w, h);
@@ -690,7 +737,11 @@ addEventListener('message', (e) => {
       datasetIds = new Set(m.datasets);
       params = { ...m.params };
       document.documentElement.setAttribute('data-theme', m.theme);
+      // the page's own language, not the editor's (which <html lang> keeps for the frame's own words)
+      if (m.lang) root.setAttribute('lang', m.lang);
       setMode(m.mode);
+      hold('look', !!m.hold);
+      setFoot(m.foot ?? 0);
       if (m.link) {
         try {
           history.replaceState(null, '', '#' + m.link);
@@ -709,14 +760,14 @@ addEventListener('message', (e) => {
         break;
       }
       const bg = getComputedStyle(document.body).backgroundColor;
-      rasterize(node, { width: node.scrollWidth, height: node.scrollHeight, pixelRatio: m.scale, backgroundColor: bg === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : bg })
+      heldFor('export', () => rasterize(node, { width: node.scrollWidth, height: node.scrollHeight, pixelRatio: m.scale, backgroundColor: bg === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : bg }))
         .then(canvasPng)
         .then((blob) => post({ dc: 'dash-exported', id, blob }))
         .catch((err) => post({ dc: 'dash-exported', id, error: err instanceof Error ? err.message : String(err) }));
       break;
     }
     case 'dash-print':
-      printPage().then(
+      heldFor('print', printPage).then(
         ({ html }) => post({ dc: 'dash-printed', id: m.id, html }),
         (err) => post({ dc: 'dash-printed', id: m.id, error: err instanceof Error ? err.message : String(err) }),
       );
@@ -747,6 +798,12 @@ addEventListener('message', (e) => {
       break;
     case 'dash-mode':
       setMode(m.mode);
+      break;
+    case 'dash-hold':
+      hold('look', m.on);
+      break;
+    case 'dash-foot':
+      setFoot(m.px);
       break;
     case 'dash-spot':
       spot(m.ids);
