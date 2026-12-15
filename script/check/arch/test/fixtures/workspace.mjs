@@ -1,8 +1,12 @@
-// Miniature pnpm workspace. Both tests use actual TS sources and a linked package with subpath exports.
+// Miniature pnpm workspace. The tests use actual TS sources and a linked package with subpath exports.
 import { mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { SDK_SURFACE } from '../../rules/sdk.mjs';
 
-export function fixture(broken) {
+// `missing` names a file the fixture leaves out, to exercise the sdk-public
+// rule's "missing SDK module" branch without letting the fixture drift from
+// SDK_SURFACE (every other entry is written from that list below).
+export function fixture(broken, { missing } = {}) {
   function put(file, text) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
@@ -18,10 +22,13 @@ export function fixture(broken) {
   put(`${editor}/App.tsx`, `import '@dc/core/theme'; void import('./sdk/react'); ${broken ? "import '~/bridge'" : ''}`);
   put(`${editor}/bridge.ts`, `export * from './store'`);
   put(`${editor}/sdk/react.tsx`, `import '../Console'; export const DesignEditor = 1, SpaEditor = 2`);
-  for (const entry of ['create', 'preview']) {
-    put(`${editor}/sdk/${entry}.tsx`, broken ? 'export const Private = 1' : 'export {}');
+  const sdkIndex = `${editor}/sdk/index.ts`;
+  const contract = 'packages/core/src/contract.ts';
+  for (const entry of Object.keys(SDK_SURFACE)) {
+    if (entry === missing || entry === sdkIndex || entry === contract) continue;
+    put(entry, broken ? 'export const Private = 1' : 'export {}');
   }
-  put(`${editor}/sdk/index.ts`, `export { DesignEditor${broken ? ', SpaEditor as Private' : ''} } from './react'`);
+  put(sdkIndex, `export { DesignEditor${broken ? ', SpaEditor as Private' : ''} } from './react'`);
   const loaders = ['canvas/Canvas','slides/Slides','docs/Docs','dash/Dash','motion/Motion','ds/Ds'].map(name => {
     const path = `components/${name}App`;
     put(`${editor}/${path}.tsx`, 'export {}');
@@ -29,8 +36,6 @@ export function fixture(broken) {
   });
   put(`${editor}/Console.tsx`, loaders.join(';'));
   put('packages/core/src/theme.ts', broken ? `void import('node:fs'); import 'path'; import type { X } from '@dc/missing'; import '../../../apps/editor/src/sdk/react'` : `import type { Stats } from 'node:fs'`);
-  put('packages/core/src/contract.ts', broken ? `export * from './theme'` : `export interface Health {}`);
-  put('packages/editor-kit/src/components/ProjectKinds.tsx', 'export function ProjectKindIcon() {}');
+  if (contract !== missing) put(contract, broken ? `export * from './theme'` : `export interface Health {}`);
   put('packages/api-client/package.json', '{"name":"@dc/api-client"}');
-  put('packages/api-client/src/client.ts', 'export function createDesignClient() {}');
 }
