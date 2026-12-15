@@ -1,7 +1,7 @@
 import type { ProjectKind } from '@dc/core';
 import { pickBoard } from './components/canvas/Board';
 import { showTab } from './components/docs/docs';
-import { DS_VIEW_IDS, useDsView, type DsViewId } from './components/ds/ds';
+import { dsViewId, useDsView } from './components/ds/ds';
 import { pickSlide } from './components/slides/exportDeck';
 import type { Pick as ShowView } from './headless';
 
@@ -16,7 +16,11 @@ export const SHOW_VIEW: Record<ProjectKind, ShowView | null> = {
   design: (what) => pickBoard(what),
   slides: (what) => pickSlide(what),
   docs: (what) => showTab(what),
-  'design-system': (what) => (DS_VIEW_IDS.includes(what as DsViewId) ? (useDsView.setState({ view: what as DsViewId }), true) : false),
+  'design-system': (what) => {
+    const view = dsViewId(what);
+    if (view) useDsView.setState({ view });
+    return !!view;
+  },
   dashboard: null,
   motion: null,
 };

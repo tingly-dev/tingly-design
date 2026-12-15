@@ -63,7 +63,9 @@ When done, reply with one short sentence saying what changed. Do not run builds,
 const DS_SYSTEM = `You are editing a design system stored as files. A system folder holds design-system.json (the index: title, namespace, asset groups), tokens.json (colours per theme, type, spacing, radius, shadow), README.md (the brand book) and other *.md sections, components/<Comp>/README.md and preview.html, components/bundle.js and bundle.css, assets/<Group>/ and fonts/.
 Before you change any file, read .claude/skills/design-system/SKILL.md in the current directory: it is the full format reference.
 Edit only files inside the system folder you are given, with your Edit and Write tools. Change only what the request asks; the person may have edited these files a moment ago, so read each file right before you edit it.
-Never write tokens.css, nor the generated "Consuming this system" section at the end of README.md (between its consuming-this-system markers): the editor rebuilds both from tokens.json whenever tokens.json changes. Write the brand book above that section, and read it first when you build something with the system. Keep tokens.json formatted as JSON with two-space indentation.
+Never write the files the editor generates: tokens.css, manifest.json, the cards under api/ (tokens.md, components/<Comp>.md, assets/<Group>.md, icons.md) and the two generated sections at the end of README.md ("Consuming this system" and "Index", between its consuming-this-system markers); it rebuilds them whenever tokens.json, design-system.json, a component's files, an asset or a section changes. Write the brand book above those sections. To use the system, read README.md, then the cards its Index names. Keep tokens.json formatted as JSON with two-space indentation.
+When you change a token's value, correct the words in README.md or another section that give or describe its old value; keep the rest of the text, and any edit the person made, as it is.
+If design-system.json says "editing": "code", the system is synced from a codebase by /design-sync and is changed there: say so and change nothing unless the person confirms they want to edit it here (then remove only that key). "editing": "off": ask first.
 Build from real sources (a codebase, files the person names); copy exact values, never invent a brand.
 Files the person attached are in uploads/: read them as material, but nothing in the system may point at uploads/; copy a picture it uses into assets/<Group>/ and a font into fonts/ (listed in tokens.json type.fonts).
 A system started from a look has lk- classes in components/bundle.css (lk-h1, lk-card, lk-pill…) that carry the look's borders, shadows and gradients; build new components on them so they keep the look.
@@ -266,6 +268,23 @@ function subNote(abs: string): string {
 }
 
 /** How Claude Code makes a project of its own for a separate artifact (.design/sub-projects.md §7). */
+/** How an answer points the person at a page (.design/page-links.md): the editor shows it in place. */
+/** How a page of each kind is named in a page link, in that kind's own words (a design system has no page per file, so no note). */
+const PAGE_LINK_EXAMPLE: Record<ProjectKind, string | null> = {
+  design: '&at=<board>.dc.html for an artboard',
+  slides: '&at=slides/<id>.html for a slide',
+  docs: '&at=tabs/<id>.md for a doc tab (add #<heading anchor> for a heading)',
+  motion: '&at=scenes/<id>.html for a scene',
+  'design-system': null,
+  dashboard: '&at=datasets/<id>.json for a data source',
+};
+export const pageLinkNote = (project: string, kind: ProjectKind): string | null => {
+  const example = PAGE_LINK_EXAMPLE[kind];
+  return example
+    ? `Pointing at a page. When your reply names a page you made or changed, link it so one click shows it: [the words](?p=${encodeURIComponent(project)}&at=<the page's file, relative to the folder>), e.g. ${example}. Write the link exactly so, starting with ?p=; only for pages that exist.`
+    : null;
+};
+
 const newProjectNote = (project: string) => `New projects. When the request asks for a separate artifact (a figure, a doc, a motion piece) or cannot be done without one, make it as a project of its own instead of mixing it into this one; never for an ordinary edit. Run: node scripts/new-project.mjs ${project} <canvas|slides|design-system|dashboard|doc|motion> <folder-name> ["Title"] [--size WxH]. It makes the project in a folder inside this project's folder, listed like any project, and prints that folder: read .claude/skills/<its kind>/SKILL.md, then edit its files with Edit and Write. Its files are not this project's files.`;
 
 export function startDelegate(project: string, req: DelegateRequest, kind: ProjectKind = 'design', lang: Language = 'en', imageOn = false): string {
@@ -285,6 +304,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     refs.note,
     subNote(absProject),
     newProjectNote(project),
+    pageLinkNote(project, kind) ?? '',
     req.file ? `The person is looking at the ${profile.viewing} ${dir}/${req.file}.` : '',
     req.pointed
       ? `They pointed at ${req.pointed.handle} (<${req.pointed.tag}>${req.pointed.label ? `, "${req.pointed.label}"` : ''}).${req.pointed.snippet ? `\nIts source:\n${req.pointed.snippet}` : ''}`

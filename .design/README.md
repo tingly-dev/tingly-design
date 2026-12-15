@@ -54,6 +54,7 @@
 | [dialog.md](./dialog.md) | 对话框：所有模态框共用一个 MUI `Dialog`——遮罩、标题和关闭、焦点进出、Tab 留在框内、Esc 和菜单的先后 | 已实施 |
 | [menu.md](./menu.md) | 弹出菜单的焦点与高亮：打开时焦点进第一项但不画高亮，方向键 / Tab 才亮，hover 与键盘互斥，禁用项不参与；为什么 `:focus-visible` 在沙箱右键后会误判 | 已实施 |
 | [search.md](./search.md) | 项目级搜索：Cmd/Ctrl+K 的一个弹窗按类型分组找文档正文和标签页、幻灯片文字、画布便签 / 文字 / 画板名、动效场景、设计系统条目和文件名；在内存里按需建索引，命中片段高亮，跳转到标签页 / 页 / 元素 / 文件预览，最近打开 / 编辑和性能度量 | 已实施 |
+| [page-links.md](./page-links.md) | 页面链接：`?p=<项目>&at=<文件>` 在每种类型里打开某一页（文档用 `#锚点` 到标题），按文件指页、复用 `LOCATE`；复制链接；Claude Code 回答里的页面链接可点 | 已实施 |
 | [command-palette.md](./command-palette.md) | 同一个搜索弹窗里的可执行命令：core 的注册表和匹配，编辑器按当前类型 / 状态启用并给禁用原因；首批新建页面、开关对话栏和侧栏、放映、导出、设置、快捷键和切换项目；导出复用 `FileMenu` 的条目，空查询不出现命令 | 已实施 |
 | [export-menu.md](./export-menu.md) | 导入 / 导出共用一个菜单：各类型放什么；PDF 一键（服务端 Chrome，没有就回到打印窗口）；视频默认一键、选项折起来；状态条 | 已实施；§7 是没做的 |
 | [chrome-launch.md](./chrome-launch.md) | 找 Chrome 并启动它：查找顺序（显式设置、环境约定、Playwright 缓存、系统目录 / PATH）、`tools.chrome` / `tools.chromeArgs` 与 `--chrome` / `--chrome-arg`、`No usable sandbox` 的一次降级重试、自己的短临时目录和 `TD_TMPDIR` 校验、找不到时的报告 | 已实施；不下载浏览器，Windows 只过了逻辑分支 |
@@ -69,7 +70,7 @@
 | [doc-design-system.md](./doc-design-system.md) | 文档穿上设计系统：文件只存选择（`designSystems`、`theme`），画的时候从 tokens 解出一份 `DocLook`，编辑器的页面、HTML / PDF / PNG 和微信公众号读同一份；文档自己的页宽（窄 / 标准 / 宽 / 通栏，标准跟着系统的 `doc-column`）也走这份取值；顶栏“主题”、装入即穿上；公众号的样子是内置的 WeChat 风格（自带说明、`doc-*` 文字样式和栏宽）；设计系统的 README 可以“有设计 / 无设计”地看，设计系统有“文档”页（内置样例文档 + 每个文档角色是给定还是推出来的） | 已实施；Word、对比度没做 |
 | [doc-image-caption.md](./doc-image-caption.md) | 文档图片的替代文字和图片说明：alt 是 Markdown 的图片文字，说明用图片 title（`![alt](x.png "说明")`，没有新语法）；点图片浮出两格表单，编辑器画成 figure + figcaption，HTML / PDF / PNG 和微信公众号导出都跟随；mermaid、公式围栏不做 | 已实施；Word、混排文字的图注、说明里的格式没做 |
 | [doc-page-settings.md](./doc-page-settings.md) | 文档的页面设置放哪：主题留在顶栏，页宽（带当前值和标准的真实 px）进格式栏右端，字体归主题（自己的样子可改，穿主题时只读）；四个方案的权衡、和六种类型 / 窄屏 / 双语的对照 | 已实施；画布 / 幻灯片的页宽入口是开放的 |
-| [docs-comments.md](./docs-comments.md) | 文档评论的表情回应（固定六个、存在评论里、不算请求）、整页说明（空引用）、交给 Claude 后等回复（`asked`）、文字已不在的讨论、Claude 改文字时挪动讨论、文档内的标题 / 标签页链接，以及刻意不做的草稿 / 建议 / @提及 / 多人光标 | 已实施 |
+| [docs-comments.md](./docs-comments.md) | 文档评论的表情回应（固定六个、存在评论里、不算请求）、整页说明（空引用）、交给 Claude 后等回复（`asked`）、文字已不在的讨论、Claude 改文字时挪动讨论、文档内的标题 / 标签页链接（导出时按合成文件重算锚点），以及刻意不做的草稿 / 建议 / @提及 / 多人光标 | 已实施 |
 | [docs-history.md](./docs-history.md) | 文档的历史版本：写盘前存下被覆盖的标签页文本（本机、不进 zip 和提交），列表、预览、恢复走普通编辑 | 已实施 |
 | [project-archive.md](./project-archive.md) | 整个项目导出成一个 .zip（项目和它用到的设计系统并排、可选带改动记录），再从首页或命令行导入：带什么不带什么、怎么读手工打包的 zip、重名和安全 | 已实施（编辑器、启动页、命令行）；拖入导入是没做的 |
 | [claude-design-format.md](./claude-design-format.md) | 和原版 Claude Design 互相搬作品：包就是原版的文件布局（`project/…`，看板是存储文档），导入并进“导入项目”不选类型，导出挨着“整个项目”；图片和数据怎么对应、哪些类型没有 | 已实施（编辑器、启动页、命令行）；Docs 往返、查询数据集的数据是没做的 |
@@ -111,7 +112,8 @@
 | [project-identity.md](./project-identity.md) | 项目身份：文件夹决定是哪个项目，名字不要求唯一，句柄只是地址 | 方案 |
 | [cli.md](./cli.md) | 命令行 `tingly-design`：命令用编辑器里同一个词（`open`、`new`、`list`、`check`、`export`）；服务端拆成路由和启动；核心给数据、命令行给措辞；`server.mjs` 就是 `serve`；找到正在运行的编辑器（`.server.json`）、`history`；其他类型的导出由本机 Chrome 打开编辑器、跑导出菜单自己的项（`headless.ts`、`pageExport.ts`），`check --snapshots`；命令抽成数据（`commands.ts`），同一份作为 MCP 工具（`/mcp`、`tingly-design mcp`），`skills add`；`prompt` 交给编辑器跑 Claude Code；`new -i` 交互式新建（流程在核心、提问在终端） | 第 1–5 步已实施；§6 是还开着的和暂不做的 |
 | [design-system-looks.md](./design-system-looks.md) | 设计系统的起点：从 36 个风格（html-ppt 的主题，MIT）里选一个，按感觉分五组；新建对话框、`new design-system --look`；原始英文名，画布和幻灯片可直接从收起的“内置”组装入；颜色字体圆角阴影之外，还带原主题规则画的组件和封面；DESIGN.md 导入是下一步 | 已实施；§5 是还原度，§6 是没做的 |
-| [design-system-guide.md](./design-system-guide.md) | 设计系统的“怎么用”：README 末尾由 tokens.json 生成的使用说明（链接、主题、变量与备用值、色阶、字体族、文字样式），画布和幻灯片为什么只能用值，以及 `.ttc` 字体集合 | 已实施；开放问题是画板链接样式表 |
+| [design-system-guide.md](./design-system-guide.md) | 设计系统的生成文件，对齐原版布局：`manifest.json`（v3，从 design-system.json 和文件写出、只写不读）、`api/` 卡片（tokens、每个组件含从 `.d.ts` 读出的属性、每组素材、图标）、README 末尾的“Consuming this system”和“Index”；任何源文件变化都重写、过期卡片删除；画布和幻灯片为什么只能用值；`opsz`；`.ttc` 字体集合 | 已实施；开放问题是画板链接样式表 / 挂载 bundle |
+| [design-system-editing.md](./design-system-editing.md) | 设计系统跟上游 2026-12-15 版：索引的 `editing`（`code` 由 `/design-sync` 从代码同步，打开只读、说明原因，可“仍在这里编辑”）、`type.fonts[]` 的 `features` / `unicodeRange` 描述符和校验、导入原版包时剪掉它生成的 README 章节、改值时更正 README 里写旧值的句子；为什么生成文件仍只由服务端写 | 已实施 |
 | [design-system-glance.md](./design-system-glance.md) | 设计系统一眼看懂：样张、概览页和启动页卡片怎么说清"这套系统是什么、和另一套差在哪" | 已实施 |
 | [design-system-unified.md](./design-system-unified.md) | 一套设计系统在文档、幻灯片、画布里的统一落地：来源与快照、按角色的映射、套用、来源有更新时的一键同步（只改仍是旧 token 的值，单页覆盖保留）、缺 token / 来源不可达的回退、导出、画布字体；动效和看板是后续 | 第 1 期已实施（文档、幻灯片、画布；颜色与字体） |
 | [review-remarks.md](./review-remarks.md) | 批阅：在页面上给元素写批注（针脚 + 面板），写完一次交给 Claude Code；面板就是模式、批注怎么跟着元素走、为什么不是便签也不是评论 | 已实施（画布、幻灯片、动效）；§6 是没做的 |

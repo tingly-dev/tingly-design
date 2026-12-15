@@ -256,7 +256,7 @@ async def main():
         # the tab menu's duplicate (the same entry every kind's list menu has): a copy of the text right after the tab
         await pg.locator('.tabrow', has_text='Overview').first.hover()
         await pg.locator('.tabrow', has_text='Overview').first.locator('.more').click()
-        await pg.locator('.menu .mi', has_text='复制').click()
+        await pg.get_by_role('menuitem', name='复制', exact=True).click()
         ok = await wait_for(lambda: len(index()['tabs']) == 6 and index()['tabs'][1]['title'] == 'Overview 副本' and tab(index()['tabs'][1]['id']) == tab('overview'))
         check('duplicating a tab copies its text right after it', ok, json.dumps(index()['tabs'], ensure_ascii=False))
         await pg.locator('.tabrow.on .more').click()
@@ -454,7 +454,8 @@ async def main():
         async with pg.expect_download() as dl:
             await pg.get_by_role('menuitem', name='HTML 网页').click()
         html = read(await (await dl.value).path())
-        check('export the whole doc as HTML', '<h1>Project kinds</h1>' in html and '<table>' in html and 'overflow-x:auto' in html)
+        check('export the whole doc as HTML', re.search(r'<h1 id="[^"]+">Project kinds</h1>', html) and '<table>' in html and 'overflow-x:auto' in html)
+        check('…headings carry their anchors and a link to another tab\'s heading points at it', '<h2 id="model-settings">Model settings</h2>' in html and 'href="#model-settings"' in html and 'workflow.md#' not in html)
         check('…and a picture with a caption is a figure under it', '<figure>' in html and '<figcaption>One write-back engine</figcaption>' in html, html[html.find('architecture.svg') - 80:html.find('architecture.svg') + 160])
 
         # --- a new doc ----------------------------------------------------------------------------

@@ -163,6 +163,20 @@
       "baseline": true
     },
     {
+      "area": "editor/page-links",
+      "why": "Addresses that open a project at one page, Copy link, and page links in Claude Code's answers",
+      "paths": [
+        "apps/editor/src/pageLink.ts",
+        "apps/editor/src/locate.ts",
+        "packages/core/src/pageLink.ts"
+      ],
+      "suites": [
+        "page_links",
+        "run_feed"
+      ],
+      "baseline": false
+    },
+    {
       "area": "editor/palette",
       "why": "The command registry and what each command enables",
       "paths": [
@@ -523,7 +537,7 @@
         "apps/server/src/routes/designSystems.ts",
         "packages/core/src/designSystem.ts",
         "packages/core/src/looks*.ts",
-        "packages/core/src/dsGuide.ts",
+        "packages/core/src/dsGenerated.ts",
         "packages/core/src/docRoles.ts",
         "packages/core/src/theme.ts"
       ],

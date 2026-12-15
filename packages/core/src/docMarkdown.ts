@@ -1,4 +1,4 @@
-import { parseDoc, tabOrder } from './docs';
+import { docLinkTarget, headingSlug, outlineOf, parseDoc, tabOrder } from './docs';
 
 /**
  * A doc as one Markdown file for reading and sharing outside the editor. A tab's source
@@ -119,17 +119,90 @@ export function docToMarkdown(docSource: string | undefined, tabSource: (id: str
   const intro = !only && tabs.length && leadTitle(tabSource(tabs[0].id) ?? '')?.title.trim() === d.title.trim() ? tabs[0].id : null;
   if (!only) sections.push(head(1, d.title));
 
+  const anchors = docAnchors(docSource, tabSource, only);
   for (const t of tabs) {
     // where this tab's `#` lands: the doc title is level 1, so tabs are 2 and subtabs 3
     const level = only || t.id === intro ? 1 : t.parent ? 3 : 2;
     const raw = (tabSource(t.id) ?? '').replace(/\r\n?/g, '\n');
     const lead = leadTitle(raw);
-    const body = lead ? lead.rest : raw;
+    // a link to a heading or a tab of the doc points at that heading of this one file
+    const body = relinkDoc(lead ? lead.rest : raw, t.id, anchors);
     // the body's headings sit under the tab's heading: `##` right below it, a stray `#` too
     const shifted = tidy(shiftHeadings(body, topLevel(body) >= 2 ? level - 1 : level), images).replace(/^\n+|\s+$/g, '');
     sections.push([t.id === intro ? '' : head(level, lead ? lead.title : t.title), shifted].filter(Boolean).join('\n\n'));
   }
   return { markdown: sections.filter(Boolean).join('\n\n') + '\n', images: [...images] };
+}
+
+/**
+ * Where a doc's headings land once its tabs are one page (the Markdown, HTML, PDF and Word exports).
+ * A tab links to its own heading with `#slug` and to another tab's with `tab.md#slug` (`docLinkTarget`);
+ * joined into one file, those must become anchors of that file, and two tabs may have headings of
+ * the same name. So the anchors are GitHub's, counted over the joined file in its order (the doc's
+ * title, then each tab's section heading and its own headings), which is what a Markdown viewer gives
+ * the exported file and what the HTML and Word exports write.
+ */
+export interface DocAnchors {
+  /** each tab's anchor per heading, in the order `outlineOf` lists the tab's own source (its leading `# Title` included) */
+  ids: Record<string, string[]>;
+  /** the anchor a link to the tab itself lands on: its section heading */
+  tabs: Record<string, string>;
+  /** each tab's own slugs per heading (GitHub's, counted in the tab alone), the names its links use */
+  local: Record<string, string[]>;
+}
+
+export function docAnchors(docSource: string | undefined, tabSource: (id: string) => string | undefined, only?: string): DocAnchors {
+  const d = parseDoc(docSource);
+  const tabs = tabOrder(d).filter((t) => !only || t.id === only);
+  const used = new Map<string, number>();
+  const take = (text: string) => {
+    const base = headingSlug(text.replace(/\s+/g, ' '));
+    const n = used.get(base) ?? 0;
+    used.set(base, n + 1);
+    return n ? `${base}-${n}` : base;
+  };
+  const intro = !only && tabs.length && leadTitle(tabSource(tabs[0].id) ?? '')?.title.trim() === d.title.trim() ? tabs[0].id : null;
+  const docTitle = only ? '' : take(d.title);
+  const out: DocAnchors = { ids: {}, tabs: {}, local: {} };
+  for (const t of tabs) {
+    const raw = (tabSource(t.id) ?? '').replace(/\r\n?/g, '\n');
+    const lead = leadTitle(raw);
+    const outline = outlineOf(raw);
+    const head = t.id === intro ? docTitle : take(lead ? (outline[0]?.text ?? lead.title) : t.title);
+    out.tabs[t.id] = head;
+    out.ids[t.id] = outline.map((h, i) => (lead && i === 0 ? head : take(h.text)));
+    const seen = new Map<string, number>();
+    out.local[t.id] = outline.map((h) => {
+      const base = headingSlug(h.text);
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      return n ? `${base}-${n}` : base;
+    });
+  }
+  return out;
+}
+
+/** The `#anchor` a link in tab `from` lands on in the joined file, or null when it points outside the doc or at something not in this export. */
+export function docAnchorOf(anchors: DocAnchors, from: string, href: string): string | null {
+  const target = docLinkTarget(href);
+  if (!target) return null;
+  const tab = target.tab ?? from;
+  if (!anchors.ids[tab]) return null;
+  if (!target.slug) return target.tab ? `#${anchors.tabs[tab]}` : null;
+  const i = anchors.local[tab].indexOf(target.slug);
+  return i < 0 ? null : `#${anchors.ids[tab][i]}`;
+}
+
+/** A tab's Markdown with every link into the doc pointing at its anchor in the joined file (code left alone; a link to nothing in the export stays as written). */
+export function relinkDoc(source: string, from: string, anchors: DocAnchors): string {
+  return mapOutsideCode(source, (line) =>
+    outsideSpans(line, (text) =>
+      text.replace(/(?<!!)(\[[^\]]*\]\()(<[^>\n]+>|[^)\s]+)/g, (all, pre: string, href: string) => {
+        const to = docAnchorOf(anchors, from, href.replace(/^<|>$/g, ''));
+        return to ? pre + to : all;
+      }),
+    ),
+  );
 }
 
 /**

@@ -37,6 +37,8 @@ var (
 	componentText = regexp.MustCompile(`^components/([A-Za-z_$][A-Za-z0-9_$]*)/(preview\.html|README\.md|[A-Za-z_$][A-Za-z0-9_$]*\.d\.ts)$`)
 	systemBundle  = regexp.MustCompile(`^components/(bundle\.js|bundle\.css|index\.d\.ts|lib/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}\.js)$`)
 	assetDoc      = regexp.MustCompile(`^assets/[A-Za-z0-9_][A-Za-z0-9_ -]{0,60}/README\.md$`)
+	// what the page generates for readers of the original layout: manifest.json and the api/ cards
+	apiCard = regexp.MustCompile(`^api/((tokens|icons)\.md|(components|assets)/[A-Za-z0-9_$][A-Za-z0-9_$ -]{0,80}\.md)$`)
 )
 
 func tracked(kind, name string) bool {
@@ -58,7 +60,7 @@ func tracked(kind, name string) bool {
 	case "dashboard":
 		return datasetText.MatchString(name) || len(name) <= len("files/")+64 && dashPage.MatchString(name)
 	case "design-system":
-		return name == "tokens.json" || name == "tokens.css" || systemDoc.MatchString(name) || componentText.MatchString(name) || systemBundle.MatchString(name) || assetDoc.MatchString(name)
+		return name == "tokens.json" || name == "tokens.css" || name == "manifest.json" || apiCard.MatchString(name) || systemDoc.MatchString(name) || componentText.MatchString(name) || systemBundle.MatchString(name) || assetDoc.MatchString(name)
 	}
 	return false
 }

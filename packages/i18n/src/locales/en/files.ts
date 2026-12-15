@@ -1,5 +1,6 @@
 export default {
   empty: 'No files in the folder yet.',
+  generated: 'generated',
   loadFailed: 'Could not list the folder.',
   menu: {
     putOnCanvas: 'Put on canvas',
