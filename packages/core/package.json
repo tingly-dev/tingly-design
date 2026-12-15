@@ -8,6 +8,8 @@
   "exports": {
     "./pptx": "./src/pptx.ts",
     "./kinds": "./src/kinds.ts",
+    "./launcher": "./src/launcher.ts",
+    "./contract": "./src/contract.ts",
     ".": "./src/index.ts"
   },
   "scripts": {

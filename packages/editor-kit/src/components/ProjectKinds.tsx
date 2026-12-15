@@ -3,6 +3,7 @@ import { IconChartBar, IconFileText, IconMovie, IconPalette, IconPresentation } 
 import type { ProjectKind } from '@dc/core/kinds';
 import { kind as en } from '@dc/i18n/launcher/en';
 import { kind as zh } from '@dc/i18n/launcher/zh';
+import { kind as ru } from '@dc/i18n/launcher/ru';
 
 export { PROJECT_KINDS, type ProjectKind } from '@dc/core/kinds';
 
@@ -28,7 +29,8 @@ const META = {
 
 /** Per-call overrides: a host's wording never changes other surfaces or the global language. */
 export function getProjectKindInfo(kind: ProjectKind, options: { locale?: string; label?: string; description?: string } = {}) {
-  const copy = (/^zh(?:[-_]|$)/i.test(options.locale ?? '') ? zh : en)[kind];
+  const locale = options.locale ?? '';
+  const copy = (/^zh(?:[-_]|$)/i.test(locale) ? zh : /^ru(?:[-_]|$)/i.test(locale) ? ru : en)[kind];
   return { kind, tone: META[kind].tone, label: options.label ?? copy.name, description: options.description ?? copy.blurb };
 }
 

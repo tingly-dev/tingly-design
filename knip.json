@@ -3,6 +3,7 @@
   "ignore": [
     ".research/**",
     "apps/editor/test/preview-host.tsx",
+    "apps/editor/test/portal-host.tsx",
     "packages/core/test/fixtures/**",
     "projects/**",
     "packages/ui/src/components/**"
@@ -29,6 +30,7 @@
         "src/headless.ts",
         "src/sdk/index.ts",
         "src/sdk/preview.tsx",
+        "src/sdk/portal.ts",
         "test/host.tsx",
         "test/preview.test.tsx",
         "vite.sdk.config.ts"
@@ -41,7 +43,6 @@
     },
     "packages/core": {
       "entry": [
-        "src/contract.ts",
         "test/**/*.test.ts"
       ]
     },

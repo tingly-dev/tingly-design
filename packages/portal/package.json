@@ -9,7 +9,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./kinds": "./src/kinds.tsx",
-    "./recent": "./src/recent.ts"
+    "./recent": "./src/recent.ts",
+    "./blocks": "./src/blocks/portalIndex.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
@@ -19,7 +20,8 @@
     "@dc/editor-kit": "workspace:*",
     "@tabler/icons-react": "3.49.0",
     "i18next": "^26.4.4",
-    "react-i18next": "^17.0.16"
+    "react-i18next": "^17.0.16",
+    "@dc/i18n": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.3.0",

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
-import { writeFileSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { build } from 'esbuild';
 
@@ -22,6 +22,17 @@ export async function buildSdk(root, outdir) {
   const projectKinds = join(root, 'packages/editor-kit/src/components/ProjectKinds.tsx');
   await build({ entryPoints: [projectKinds], outdir, platform: 'browser', bundle: true,
     external: ['react'], format: 'esm', target: 'es2022', minify: true });
+  // Portal blocks: React (and react-dom's portal) belong to the host; no editor, no store, no MUI.
+  const portal = join(root, 'apps/editor/src/sdk/portal.ts');
+  const portalBuild = await build({
+    absWorkingDir: root, entryPoints: [portal], outfile: join(outdir, 'portal.js'), bundle: true, platform: 'browser', format: 'esm',
+    target: 'es2022', minify: true, metafile: true, external: ['react', 'react-dom', 'react/jsx-runtime'],
+    // the barrel would pull the whole domain; the blocks need only the capability check
+    plugins: [{ name: 'portal-core', setup(b) { b.onResolve({ filter: /^@dc\/core$/ }, () => ({ path: join(root, 'packages/core/src/apiTypes.ts') })); } }], jsx: 'automatic',
+  });
+  for (const file of Object.keys(portalBuild.metafile.inputs)) {
+    if (/^(apps\/editor\/src\/(?!sdk\/portal)|apps\/server|packages\/(sandbox|export|import|api-client|ui)\/)|node_modules\/@mui|node_modules\/@emotion/.test(file)) throw new Error(`Unexpected portal dependency: ${file}`);
+  }
   const preview = join(root, 'apps/editor/src/sdk/preview.tsx');
   const cards = await build({
     absWorkingDir: root, entryPoints: [preview], outdir, bundle: true, platform: 'browser', format: 'esm',
@@ -47,12 +58,15 @@ export async function buildSdk(root, outdir) {
   // Emit only the HTTP contract's dependency tree, not the entire core barrel.
   const config = ts.readConfigFile(join(root, 'tsconfig.base.json'), ts.sys.readFile);
   const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
-  const program = ts.createProgram([...Object.values(entryPoints).map(file => join(root, file)), projectKinds, reactEntry, preview], {
+  // files reached through the workspace link count as a library and are not emitted: name them
+  const blockFiles = readdirSync(join(root, 'packages/portal/src/blocks')).map(f => join(root, 'packages/portal/src/blocks', f));
+  const program = ts.createProgram([...Object.values(entryPoints).map(file => join(root, file)), projectKinds, reactEntry, preview, portal, ...blockFiles], {
     ...options, noEmit: false, declaration: true, emitDeclarationOnly: true, outDir: outdir,
   });
   const result = program.emit(undefined, (file, contents, _bom, _error, sources) => {
     const source = sources[0].fileName;
-    if (source !== preview && source !== projectKinds && source !== react && source !== create && !source.startsWith(join(root, 'packages/core/src/')) && source !== join(root, entryPoints.client)) return;
+    const inPortal = source === portal || source.startsWith(join(root, 'packages/portal/src/blocks/'));
+    if (!inPortal && source !== preview && source !== projectKinds && source !== react && source !== create && !source.startsWith(join(root, 'packages/core/src/')) && source !== join(root, entryPoints.client)) return;
     // NodeNext requires extensions. The client shares the contract's ApiClient.
     // The SPA-only wrapper shares the implementation file, not the public entry.
     if (source === react || source === create) {
@@ -66,7 +80,7 @@ export async function buildSdk(root, outdir) {
       if (source === react) contents += "export { DesignCreateProjectDialog, type DesignCreateProjectDialogProps } from './create';\n";
     }
     if (source === preview) contents = contents.replace("from '@dc/core'", "from './launcher'");
-    const text = contents.replace(/(['"])@dc\/core\/kinds\1/g, "'./kinds'").replace(/(['"])@dc\/core\1/g, "'./contract'")
+    const text = contents.replace(/(['"])@dc\/portal\/blocks\1/g, "'./portalIndex'").replace(/(['"])@dc\/core\/(kinds|launcher|contract)\1/g, "'./$2'").replace(/(['"])@dc\/core\1/g, "'./contract'")
       .replace(/(from |import\()(['"])(\.\/[^'"]+)\2/g, '$1$2$3.js$2');
     if (/['"]@dc\//.test(text)) throw new Error(`Private type in ${file}`);
     writeFileSync(join(outdir, basename(file)), text);
@@ -79,6 +93,7 @@ export async function buildSdk(root, outdir) {
     ...entries,
     './kinds': { types: './sdk/ProjectKinds.d.ts', import: './sdk/ProjectKinds.js' },
     './react/create': { types: './sdk/create.d.ts', import: './sdk/create.js' },
+    './react/portal': { types: './sdk/portal.d.ts', import: './sdk/portal.js' },
     './react/preview': { types: './sdk/preview.d.ts', import: './sdk/preview.js' },
     './react': { types: './sdk/react.d.ts', import: './sdk/react.js' },
     './styles.css': './sdk/styles.css',

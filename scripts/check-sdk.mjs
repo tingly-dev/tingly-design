@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -168,6 +168,56 @@ try {
   assert(initial.imports.some(edge => edge.kind === 'dynamic-import'));
   if (env.SDK_CARDS_OUT) cpSync(join(cwd, 'cards'), env.SDK_CARDS_OUT, { recursive: true });
   console.log('Independent card host built with lazy file parsing');
+
+  // Portal blocks: typed, light (React is the only package beside them), and usable without styles.css.
+  cpSync(join(root, 'apps/editor/test/portal-host.tsx'), join(cwd, 'portal-host.tsx'));
+  writeFileSync(join(cwd, 'portal-ssr.tsx'), `
+    function check(ok: unknown, what: string) { if (!ok) throw new Error(what); }
+    import { renderToStaticMarkup } from 'react-dom/server';
+    import { getProjectKindInfo, PROJECT_KINDS } from 'tingly-design/kinds';
+    import { ProjectList, ProjectTrash, NewProjectMenu, createArchiveHelper, isPreviewComplete, previewCompleteness, ARCHIVE_NOTE_KEYS, canCreateProject } from 'tingly-design/react/portal';
+
+    const card = { name: '3f2a', title: '', kind: 'slides', updatedAt: null, count: 2, preview: { kind: 'slides' } } as never;
+    const html = renderToStaticMarkup(<ProjectList projects={[card]} onOpen={() => {}} locale="ru" />);
+    check(html.includes('Без названия') && !html.includes('3f2a</') && html.includes('data-project="3f2a"') && !html.includes('tdp-more'), 'list markup');
+    check(!renderToStaticMarkup(<NewProjectMenu capabilities={undefined} onSelect={() => {}} />), 'no grants, no menu');
+    check(renderToStaticMarkup(<NewProjectMenu capabilities={{ write: true, createProject: true }} locale="ru" onSelect={() => {}} />).includes('Новый холст'), 'ru menu');
+    check(renderToStaticMarkup(<ProjectTrash items={[]} />).includes('The trash is empty.'), 'empty trash');
+    check(!canCreateProject({ createProject: true }) && !isPreviewComplete(card) && previewCompleteness(card).missing[0] === 'cover', 'gates');
+    check(ARCHIVE_NOTE_KEYS.includes('archiveFilesSkipped'), 'note keys');
+    const noop = createArchiveHelper({} as never, { capabilities: { archive: true, importArchive: true, write: true, createProject: true } });
+    check(noop.can.exportZip && !noop.can.exportFull && !noop.can.exportClaudeDesign && noop.can.import, 'archive gates');
+    check(!createArchiveHelper({} as never, { capabilities: undefined }).can.exportZip, 'no grants, no archive');
+    for (const kind of PROJECT_KINDS) check(getProjectKindInfo(kind, { locale: 'ru' }).label !== getProjectKindInfo(kind).label, 'ru kind ' + kind);
+  `);
+  run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'portal-host.tsx', 'portal-ssr.tsx']);
+  const portal = await build({ absWorkingDir: cwd, entryPoints: ['portal-host.tsx'], platform: 'browser', format: 'esm',
+    bundle: true, splitting: true, outdir: 'portal', minify: true, metafile: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' } });
+  for (const file of Object.keys(portal.metafile.inputs)) {
+    assert(file === 'portal-host.tsx' || /^node_modules\/(react(-dom)?|scheduler)\//.test(file) ||
+      /^node_modules\/tingly-design\/sdk\/(portal|preview(-[A-Za-z0-9_-]+)?|client|contract|launcher|chunk-[A-Z0-9]+)\.js$/.test(file), file);
+  }
+  const ssr = await build({ absWorkingDir: cwd, entryPoints: ['portal-ssr.tsx'], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic',
+    external: ['react', 'react-dom'], metafile: true, outfile: 'portal-ssr.mjs' });
+  assert(Object.keys(ssr.metafile.inputs).filter(f => f.includes('/tingly-design/sdk/')).every(f => /\/(portal|ProjectKinds)\.js$/.test(f)));
+  run(process.execPath, ['portal-ssr.mjs']);
+  console.log('portal blocks', readFileSync(join(installed, 'sdk/portal.js')).length, 'bytes, no editor chunk');
+  if (env.SDK_PORTAL_PY) {
+    const portalServer = spawn(process.execPath, [join(installed, 'server.mjs')], {
+      cwd, env: { ...env, PORT: '0', DC_BASE_PATH: '/design', DC_API_TOKEN: '' }, stdio: ['ignore', 'pipe', 'inherit'], timeout: 120000,
+    });
+    try {
+      let base;
+      for await (const line of createInterface({ input: portalServer.stdout })) {
+        if (line.startsWith('TINGLY_DESIGN_READY ')) { base = `http://127.0.0.1:${JSON.parse(line.slice(20)).port}/design`; break; }
+      }
+      console.log(run('python3', ['-I', join(root, 'apps/editor/test/portal_host.py'), base, join(cwd, 'portal')]));
+    } finally {
+      const closed = once(portalServer, 'close');
+      portalServer.kill();
+      await closed;
+    }
+  }
   writeFileSync(join(cwd, 'editor.tsx'), `
     import { createRoot } from 'react-dom/client';
     import { createDesignClient } from 'tingly-design/client';
@@ -237,5 +287,7 @@ try {
   }
   console.log('React host compiled with six lazy kinds, shared React, CSS and sandbox assets');
 } finally {
+  // SDK_PORTAL_OUT=<dir> keeps the portal host's bundle, for pointing portal_host.py at another backend (the Go server)
+  if (env.SDK_PORTAL_OUT && existsSync(join(cwd, 'portal'))) cpSync(join(cwd, 'portal'), resolve(env.SDK_PORTAL_OUT), { recursive: true });
   rmSync(cwd, { recursive: true, force: true });
 }

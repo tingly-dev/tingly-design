@@ -5,7 +5,7 @@
  *   export, i18n      import no other package
  *   api-client        core, export
  *   editor-kit        core, i18n, import, ui
- *   portal            core, editor-kit
+ *   portal            core, editor-kit, i18n
  *   import            core, i18n
  *   sandbox           core, export
  *   server            core, export, i18n
@@ -26,7 +26,7 @@ const allowed = {
   'packages/ui': [],
   'packages/api-client': ['packages/core', 'packages/export'],
   'packages/editor-kit': ['packages/core', 'packages/i18n', 'packages/import', 'packages/ui'],
-  'packages/portal': ['packages/core', 'packages/editor-kit'],
+  'packages/portal': ['packages/core', 'packages/editor-kit', 'packages/i18n'],
 };
 
 module.exports = {

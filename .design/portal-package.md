@@ -67,6 +67,8 @@ packages/portal/
 - `forProject(card)` 传原卡片，保留 `path`。`rename` 只改标题（去首尾空白，空标题本地拒绝），`duplicate` 和 `remove` 只给受管项目。`trash` 可只读，`restore(id)` 不依赖列出权限，以便撤销。每项写入要求 `write` 及自己的能力；显式表缺项拒绝，整表缺失沿用旧 Node，复制仍需顶层显式授权。
 - 复制和恢复返回服务端实际 `{name}`，移入回收站返回 `{id}`。请求失败保留原错误（包括 409）；刷新失败只重试刷新，不重放写操作。确认、导航、刷新、通知、布局以及旧 Node 专属的分组、解除链接、永久删除都留在宿主。新建、预览和元信息不在此契约内。
 
+> 部件的公开见 [sdk-package.md](./sdk-package.md) 的「Portal blocks」：`Row` / `Card` / `ProjectActions` 现在只收 props（`ProjectHost`、`MenuKit`）。
+
 ## 4. 后续分期（第一刀之后）
 
 1. **NewDialog 的 kind 字段**：把 `newKinds` 做成 `Record<ProjectKind, KindNewFields>` 注入，或把 `NewDialog` 移入 portal 并注入 `SizePicker` / `DesignSystemPicker` / `TemplatePicker`；`motionSizes`（纯数据 + `local`）可进 editor-kit。

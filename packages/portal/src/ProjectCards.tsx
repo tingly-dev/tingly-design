@@ -3,10 +3,9 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { type ProjectCard, type ProjectKind } from '@dc/core';
 import { CopyPicture, FileZip, GroupFolder, More, Plus, Rename, Trash, Unlink } from '@dc/editor-kit/components/icons';
-import { Menu, MenuDivider, MenuItem } from '@dc/editor-kit/components/Menu';
 import { useElementSize } from '@dc/editor-kit/hooks';
-import { usePortal } from './deps';
 import { KIND, KindIcon } from './kinds';
+import type { MenuKit, ProjectHost } from './blocksTypes';
 
 export function ago(t: TFunction, iso: string | null): string {
   if (!iso) return '';
@@ -20,11 +19,9 @@ export function ago(t: TFunction, iso: string | null): string {
 }
 
 /** The ⋯ beside a card or row: it sits next to the card, not inside it, since a card is itself a button. */
-function MoreButton({ p, onMore }: { p: ProjectCard; onMore: (name: string, at: DOMRect) => void }) {
+function MoreButton({ p, onMore, hasMenu }: { p: ProjectCard; onMore: (name: string, at: DOMRect) => void; hasMenu: boolean }) {
   const { t } = useTranslation();
-  const { can, actions } = usePortal();
-  const { rename, remove, duplicate } = actions.forProject(p);
-  if (!can.legacy && !rename && !remove && !duplicate) return null;
+  if (!hasMenu) return null;
   return (
     <button className="lmore" aria-label={t('launcher.rowMenu', { title: p.title || p.name })} data-more={p.name} onClick={(e) => onMore(p.name, e.currentTarget.getBoundingClientRect())}>
       <More />
@@ -32,15 +29,15 @@ function MoreButton({ p, onMore }: { p: ProjectCard; onMore: (name: string, at: 
   );
 }
 
-export function Card({ p, recent, flat, onMore }: { p: ProjectCard; recent: boolean; flat: boolean; onMore: (name: string, at: DOMRect) => void }) {
+export function Card({ p, recent, flat, onMore, host }: { p: ProjectCard; recent: boolean; flat: boolean; onMore: (name: string, at: DOMRect) => void; host: ProjectHost }) {
   const { t } = useTranslation();
-  const { open, renderPreview } = usePortal();
+  const { open, renderPreview } = host;
   const [ref, { w: width }] = useElementSize<HTMLButtonElement>();
   const kindName = t(`launcher.kind.${p.kind}.name`);
   return (
     <div className="lcell">
       <button ref={ref} className="lcard" data-project={p.name} data-kind={p.kind} onClick={() => open(p.name)} aria-label={t('launcher.card.open', { title: p.title, kind: kindName })}>
-        {renderPreview(p, width)}
+        {renderPreview?.(p, width)}
         <div className="lbody">
           <div className="ltitle">
             <span className="name">{p.title || p.name}</span>
@@ -62,7 +59,7 @@ export function Card({ p, recent, flat, onMore }: { p: ProjectCard; recent: bool
           </div>
         </div>
       </button>
-      <MoreButton p={p} onMore={onMore} />
+      <MoreButton p={p} onMore={onMore} hasMenu={host.hasMenu(p)} />
     </div>
   );
 }
@@ -86,9 +83,9 @@ function peekSpot(row: DOMRect, list: DOMRect | undefined): { left: number; top:
  * One project as a line: title, then what it is and where it lives. Its preview is drawn only on demand,
  * when the row is pointed at or focused, so a long list starts no frames at all.
  */
-export function Row({ p, recent, onMore }: { p: ProjectCard; recent: boolean; onMore: (name: string, at: DOMRect) => void }) {
+export function Row({ p, recent, onMore, host }: { p: ProjectCard; recent: boolean; onMore: (name: string, at: DOMRect) => void; host: ProjectHost }) {
   const { t } = useTranslation();
-  const { open, renderPreview } = usePortal();
+  const { open, renderPreview } = host;
   const kindName = t(`launcher.kind.${p.kind}.name`);
   const [peek, setPeek] = useState<{ left: number; top: number } | null>(null);
   const timer = useRef<number>(undefined);
@@ -144,10 +141,10 @@ export function Row({ p, recent, onMore }: { p: ProjectCard; recent: boolean; on
         </span>
         <span className="c-when">{p.updatedAt ? ago(t, p.updatedAt) : ''}</span>
       </button>
-      <MoreButton p={p} onMore={onMore} />
-      {peek && (
+      <MoreButton p={p} onMore={onMore} hasMenu={host.hasMenu(p)} />
+      {peek && renderPreview && (
         <div className="lpeek" style={{ left: peek.left, top: peek.top, width: PEEK_W }} aria-hidden="true" data-peek={p.name}>
-          {renderPreview(p, PEEK_W)}
+          {renderPreview?.(p, PEEK_W)}
         </div>
       )}
     </div>
@@ -198,11 +195,28 @@ function MenuInput({ value, onChange, onEnter, label, placeholder }: { value: st
   );
 }
 
-/** What a project's ⋯ opens: its actions, then the rename box or the group list. */
-export function ProjectActions({ p, at, groups, onClose, onRename, onDuplicate, copying, onMove, onSub, onUnlink, onDelete }: { p: ProjectCard; at: { x: number; y: number }; groups: string[]; onClose: () => void; onDuplicate: () => void; copying: boolean; onRename: (title: string) => void; onMove: (group: string) => void; onSub?: () => void; onUnlink: () => void; onDelete: () => void }) {
+/** What a project's ⋯ opens: its actions, then the rename box or the group list. Which actions exist is the caller's: a missing callback is a missing item. */
+export interface ProjectActionsProps {
+  p: ProjectCard;
+  at: { x: number; y: number };
+  onClose: () => void;
+  onRename?: (title: string) => void;
+  onDuplicate?: () => void;
+  copying?: boolean;
+  onDelete?: () => void;
+  /** only servers that keep groups, links and a zip of one project (the Node server) */
+  groups?: string[];
+  onMove?: (group: string) => void;
+  onSub?: () => void;
+  onUnlink?: () => void;
+  onExport?: () => void;
+  /** the menu's own parts; the editor's MUI menu by default */
+  kit: MenuKit;
+}
+
+export function ProjectActions({ p, at, groups = [], onClose, onRename, onDuplicate, copying, onMove, onSub, onUnlink, onExport, onDelete, kit }: ProjectActionsProps) {
   const { t } = useTranslation();
-  const { can, archive, actions } = usePortal();
-  const { rename, remove, duplicate } = actions.forProject(p);
+  const { Menu, MenuItem, MenuDivider } = kit;
   const [step, setStep] = useState<'menu' | 'rename' | 'group'>('menu');
   const [text, setText] = useState(p.title || p.name);
   const typed = text.trim();
@@ -213,20 +227,20 @@ export function ProjectActions({ p, at, groups, onClose, onRename, onDuplicate, 
     <Menu x={at.x} y={at.y} align="right" onClose={onClose} label={label}>
       {step === 'menu' && (
         <>
-          {rename && <MenuItem label={t('launcher.rename.menu')} icon={<Rename />} onSelect={() => setStep('rename')} />}
-          {duplicate && (
+          {onRename && <MenuItem label={t('launcher.rename.menu')} icon={<Rename />} onSelect={() => setStep('rename')} />}
+          {onDuplicate && (
             <MenuItem label={t('launcher.duplicate')} icon={<CopyPicture />} disabled={copying} onSelect={() => (onClose(), onDuplicate())} />
           )}
-          {can.legacy && <MenuItem label={t('launcher.group.moveTo')} icon={<GroupFolder />} onSelect={() => (setText(''), setStep('group'))} />}
+          {onMove && <MenuItem label={t('launcher.group.moveTo')} icon={<GroupFolder />} onSelect={() => (setText(''), setStep('group'))} />}
           {onSub && <MenuItem label={t('launcher.sub.menu')} icon={<Plus />} onSelect={() => (onSub(), onClose())} />}
-          {can.legacy && <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), void archive.saveProjectArchive(p.name, true))} />}
-          {remove && (
+          {onExport && <MenuItem label={t('launcher.archive.export')} icon={<FileZip />} onSelect={() => (onClose(), onExport())} />}
+          {onDelete && (
             <>
               <MenuDivider />
               <MenuItem label={t('launcher.trash.menu')} icon={<Trash />} danger onSelect={() => (onDelete(), onClose())} />
             </>
           )}
-          {can.legacy && p.path && !p.folderGroup && (
+          {onUnlink && p.path && !p.folderGroup && (
             <>
               <MenuDivider />
               <MenuItem label={t('launcher.folder.unlink')} icon={<Unlink />} onSelect={() => (onUnlink(), onClose())} />
@@ -236,7 +250,7 @@ export function ProjectActions({ p, at, groups, onClose, onRename, onDuplicate, 
       )}
       {step === 'rename' && (
         <div className="menu-form">
-          <MenuInput label={t('launcher.rename.label')} value={text} onChange={setText} onEnter={() => typed && (onRename(typed), onClose())} />
+          <MenuInput label={t('launcher.rename.label')} value={text} onChange={setText} onEnter={() => typed && (onRename?.(typed), onClose())} />
           <div className="menu-note">{t('launcher.rename.hint')}</div>
         </div>
       )}
@@ -248,14 +262,14 @@ export function ProjectActions({ p, at, groups, onClose, onRename, onDuplicate, 
               placeholder={t('launcher.group.pick')}
               value={text}
               onChange={setText}
-              onEnter={() => typed && (onMove(exact ?? typed), onClose())}
+              onEnter={() => typed && (onMove?.(exact ?? typed), onClose())}
             />
           </div>
           {matches.map((g) => (
-            <MenuItem key={g} label={g} icon={<GroupFolder />} checked={g === p.group} onSelect={() => (onMove(g), onClose())} />
+            <MenuItem key={g} label={g} icon={<GroupFolder />} checked={g === p.group} onSelect={() => (onMove?.(g), onClose())} />
           ))}
-          {typed && !exact && <MenuItem label={t('launcher.group.create', { name: typed })} icon={<GroupFolder />} onSelect={() => (onMove(typed), onClose())} />}
-          {p.group && !p.folderGroup?.derived && <MenuItem label={t('launcher.group.remove')} onSelect={() => (onMove(''), onClose())} />}
+          {typed && !exact && <MenuItem label={t('launcher.group.create', { name: typed })} icon={<GroupFolder />} onSelect={() => (onMove?.(typed), onClose())} />}
+          {p.group && !p.folderGroup?.derived && <MenuItem label={t('launcher.group.remove')} onSelect={() => (onMove?.(''), onClose())} />}
         </>
       )}
     </Menu>
