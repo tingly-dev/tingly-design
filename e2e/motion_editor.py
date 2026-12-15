@@ -222,6 +222,22 @@ async def run_lang(pg, lang):
     check(f'[{lang}] the arrow key moves the beat and writes data-beats', ok, tag(read('scenes/intro.html'), 'intro'))
     await shot(pg, f'motion-editor-beats-{lang}.png')
 
+    # a piece whose motion.json names a scene the folder does not hold: say so, and keep play off
+    missing = os.path.join(REPO, 'projects', NAME + '-missing')
+    shutil.rmtree(missing, ignore_errors=True)
+    os.makedirs(os.path.join(missing, 'scenes'))
+    json.dump({**MOTION, 'title': 'Missing scene', 'order': ['gone'], 'cover': None}, open(os.path.join(missing, 'motion.json'), 'w'), indent=2)
+    try:
+        await pg.goto(BASE + f'/?p={NAME}-missing&lang={lang}&theme=light')
+        hint = pg.locator('.lhint')
+        await expect(hint).to_be_visible(timeout=20000)
+        text = await hint.inner_text()
+        check(f'[{lang}] a scene file motion.json names but the folder lacks is named on the stage', 'scenes/gone.html' in text, text)
+        check(f'[{lang}] and play stays off while there is nothing to play', await pg.locator('.mplay').first.is_disabled())
+        await shot(pg, f'motion-editor-missing-scene-{lang}.png')
+    finally:
+        shutil.rmtree(missing, ignore_errors=True)
+
 
 async def main():
     os.makedirs(OUT, exist_ok=True)

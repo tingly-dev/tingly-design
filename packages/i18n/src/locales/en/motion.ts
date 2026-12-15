@@ -84,6 +84,7 @@ export default {
   },
   stage: {
     noScenes: 'There are no scenes in motion.json’s order yet.',
+    missingScenes: 'The scenes motion.json lists are missing: {{files}}.',
     playerTitle: 'Motion',
     pauseLabel: 'Pause and go back to editing',
     pauseHint: 'Click to pause and go back to editing',

@@ -86,6 +86,7 @@ export default {
   },
   stage: {
     noScenes: 'motion.json 的 order 里还没有场景。',
+    missingScenes: 'motion.json 里列出的场景文件不存在：{{files}}。',
     playerTitle: '动效',
     pauseLabel: '暂停并回到编辑',
     pauseHint: '点一下暂停，回到编辑',

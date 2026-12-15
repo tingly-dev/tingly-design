@@ -80,6 +80,8 @@ export function MotionApp() {
   const boardFiles = useBoardFiles(Object.keys(scenes).map(sceneFile));
   const motion = useMemo(() => parseMotion(motionText), [motionText]);
   const playScenes = useMemo(() => Object.fromEntries(motion.order.filter((id) => id in scenes).map((id) => [id, scenes[id]])), [motion, scenes]);
+  // a scene motion.json names but the folder does not hold: the piece would show 0.0 / 0.0 s and play would do nothing
+  const missingScenes = useMemo(() => motion.order.filter((id) => !(id in scenes)).map(sceneFile), [motion, scenes]);
   const formats = Object.keys(motion.formats);
   const primary = primaryFormat(motion);
   const [format, setFormat] = useState(() => {
@@ -337,7 +339,11 @@ export function MotionApp() {
       </KindTopBar>
       <main className="mmain">
         <div ref={stageRef} className="mstage" onPointerDown={(e) => e.target === e.currentTarget && useStore.setState({ selection: null })}>
-          {!motion.order.length && <div className="lhint">{t('motion.stage.noScenes')}</div>}
+          {!motion.order.length ? (
+            <div className="lhint">{t('motion.stage.noScenes')}</div>
+          ) : !timeline.scenes.length ? (
+            <div className="lhint">{t('motion.stage.missingScenes', { files: missingScenes.join(', ') })}</div>
+          ) : null}
           {box.w > 0 && motion.order.length > 0 && (
             <div className="mstack" onPointerDown={(e) => e.target === e.currentTarget && useStore.setState({ selection: null })}>
               <div className={`mlayer${playing || exporting ? ' on' : ''}`} aria-hidden={!playing && !exporting}>
@@ -407,7 +413,7 @@ export function MotionApp() {
           rate={rate}
           time={time}
           duration={duration}
-          ready={!!info}
+          ready={!!info && timeline.scenes.length > 0}
           playing={playing}
           cover={cover}
           coverScene={coverScene}
