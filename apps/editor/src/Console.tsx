@@ -17,7 +17,8 @@ import { applyPageLink } from './pageLink';
 import { t } from './i18n';
 import { editorUrl } from './preview';
 import { route } from './surface';
-import { useLoadedComponent } from './useLoaded';
+import { useLoadedComponent, type AnyChunk } from './useLoaded';
+import { LoadFailed } from './components/LoadFailed';
 import type { HealthState } from './serverHealth';
 
 /** Another kind's editor, with the toasts every kind shows. */
@@ -38,16 +39,19 @@ const withToasts = (App: ComponentType) =>
  * mount timing the same as the first load rather than letting `React.lazy` resolve synchronously
  * from a warm module cache.
  */
-const KIND_LOADERS: Record<ProjectKind, () => Promise<{ default: ComponentType }>> = {
-  design: () => import('./components/canvas/CanvasApp').then((m) => ({ default: m.CanvasApp })),
-  slides: () => import('./components/slides/SlidesApp').then((m) => ({ default: withToasts(m.SlidesApp) })),
-  'design-system': () => import('./components/ds/DsApp').then((m) => ({ default: withToasts(m.DsApp) })),
-  dashboard: () => import('./components/dash/DashApp').then((m) => ({ default: withToasts(m.DashApp) })),
-  docs: () => import('./components/docs/DocsApp').then((m) => ({ default: withToasts(m.DocsApp) })),
-  motion: () => import('./components/motion/MotionApp').then((m) => ({ default: withToasts(m.MotionApp) })),
+const KIND_CHUNKS: Record<ProjectKind, AnyChunk> = {
+  design: { load: () => import('./components/canvas/CanvasApp'), pick: (m) => m.CanvasApp },
+  slides: { load: () => import('./components/slides/SlidesApp'), pick: (m) => withToasts(m.SlidesApp) },
+  'design-system': { load: () => import('./components/ds/DsApp'), pick: (m) => withToasts(m.DsApp) },
+  dashboard: { load: () => import('./components/dash/DashApp'), pick: (m) => withToasts(m.DashApp) },
+  docs: { load: () => import('./components/docs/DocsApp'), pick: (m) => withToasts(m.DocsApp) },
+  motion: { load: () => import('./components/motion/MotionApp'), pick: (m) => withToasts(m.MotionApp) },
 };
 
-const PRESENTER_LOADER = () => import('./components/slides/PresenterConsole').then((m) => ({ default: m.PresenterConsole }));
+const PRESENTER_CHUNK: AnyChunk = {
+  load: () => import('./components/slides/PresenterConsole'),
+  pick: (m) => m.PresenterConsole,
+};
 
 const kindName = (kind: ProjectKind): string => t(`launcher.kind.${kind}.name`);
 
@@ -69,8 +73,8 @@ export function Console({ project, expectedKind, healthState, surface = 'console
   // a preview declares its kind up front: a project of another kind is refused rather than drawn as its own
   const excluded = !host && loaded && !route.definition.kinds.includes(kind ?? 'design');
   const mismatch = !!expectedKind && loaded && kind !== expectedKind;
-  const loader = loaded && !excluded && !mismatch ? (presenter ? PRESENTER_LOADER : KIND_LOADERS[kind ?? 'design']) : null;
-  const KindApp = useLoadedComponent(loader);
+  const chunk = loaded && !excluded && !mismatch ? (presenter ? PRESENTER_CHUNK : KIND_CHUNKS[kind ?? 'design']) : null;
+  const { Component: KindApp, failure: loadFailure, retry: retryLoad, loading } = useLoadedComponent(chunk);
   const { settled, health } = healthState;
 
   // the editor reads the server's capabilities from its store; the portal's probe handed them over
@@ -175,12 +179,13 @@ export function Console({ project, expectedKind, healthState, surface = 'console
       </div>
     );
   }
+  if (loadFailure) return <LoadFailed failure={loadFailure} onRetry={retryLoad} />;
   if (!loaded || !KindApp) {
     // until the files say what kind of project this is, draw no editor: the canvas one would flash
     // in front of every other kind, and anything clicked in it is gone once the real one mounts
     return (
       <>
-        <div className="project-loading" aria-busy={!failed}>
+        <div className="project-loading" aria-busy={!failed && loading}>
           {failed ? (
             <div role="alert">
               <p>{t('app.open.failed', { error: failed })}</p>

@@ -3,6 +3,7 @@ import type { ProjectCard, ProjectKind } from '@dc/core';
 import { Launcher, type PortalDeps } from '@dc/portal';
 import { api } from './api';
 import { Toasts } from './components/Toasts';
+import { LoadFailed } from './components/LoadFailed';
 import { AiSettings } from './components/AiSettings';
 import { ImportDialog } from './components/ImportDialog';
 import { NewDialog, OpenFolderDialog } from './components/launcher/NewDialog';
@@ -11,12 +12,15 @@ import { showPptxResult } from './components/ProjectImportResult';
 import { announceReady, goTo, hostAdapter } from './host';
 import { t } from './i18n';
 import { route, type PreviewRoute } from './surface';
-import { useLoadedComponent } from './useLoaded';
+import { useLoadedComponent, type Chunk } from './useLoaded';
 import { useServerHealth, type HealthProbe, type HealthState } from './serverHealth';
 import type { ConsoleProps } from './Console';
 
 /** The console chunk: the editor and everything that belongs to a project, fetched only when one opens. */
-const CONSOLE_LOADER = (): Promise<{ default: ComponentType<ConsoleProps> }> => import('./sdk/react').then((m) => ({ default: m.SpaEditor }));
+const CONSOLE_CHUNK: Chunk<{ SpaEditor: ComponentType<ConsoleProps> }, ConsoleProps> = {
+  load: () => import('./sdk/react'),
+  pick: (module) => module.SpaEditor,
+};
 
 /**
  * The portal (no `?p=`), a kind preview, or a project's console. The portal draws from its own facts
@@ -93,16 +97,18 @@ function ConsoleRoute({
   healthState: HealthState;
   surface?: 'console' | 'preview';
 }) {
-  const Console = useLoadedComponent(CONSOLE_LOADER);
-  if (!Console)
+  const { Component: Console, failure, retry, loading } = useLoadedComponent(CONSOLE_CHUNK);
+  if (!Console) {
+    if (failure) return <LoadFailed failure={failure} onRetry={retry} />;
     return (
-      <div className="project-loading" aria-busy="true">
+      <div className="project-loading" aria-busy={loading}>
         <div className="slow">
           <p>{t('app.open.loading', { name: project })}</p>
         </div>
         <Toasts />
       </div>
     );
+  }
   return <Console project={project} expectedKind={expectedKind} healthState={healthState} surface={surface} />;
 }
 

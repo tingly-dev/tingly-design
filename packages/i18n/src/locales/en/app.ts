@@ -20,6 +20,9 @@ export default {
     excluded: 'This workspace cannot open {{kind}} projects.',
     loading: 'Opening {{name}}…',
     failed: 'This project couldn\'t be opened: {{error}}',
+    loadFailed: 'This project couldn\'t be opened.',
+    loadTimedOut: 'The editor\'s script didn\'t arrive within {{seconds}} seconds.',
+    loadHint: 'Retry without reloading the page, or go back to all projects.',
     home: 'All projects',
   },
   /** a single kind opened without the portal at ?kind=<kind>&preview=1 (.design/suite-architecture.md §2.3) */
