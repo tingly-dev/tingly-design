@@ -4,6 +4,9 @@ import {
   checkMark,
   checkSql,
   cleanParams,
+  dashLang,
+  datasetLink,
+  settingsProject,
   fillArgs,
   isDashFile,
   isDataPath,
@@ -44,6 +47,16 @@ describe('dashboard files', () => {
     expect(parseDataset('{"title":"A","source":{"kind":"query","connector":"sqlite","tool":"query","args":{"sql":"SELECT 1"}}}').error).toBeUndefined();
     expect(parseDataset('{"title":"A","source":{"kind":"rows","rows":[]}}').error).toMatch(/old rows/);
     expect(parseDataset('nope').dataset).toBeNull();
+  });
+
+  it('reads the page language and a source link, refusing what is not one', () => {
+    expect(dashLang(parseDash('{"title":"A","lang":"pt-BR"}'))).toBe('pt-BR');
+    expect(dashLang(parseDash('{"title":"A","lang":"zh-Hans-CN"}'))).toBe('zh-Hans-CN');
+    for (const bad of ['', 'english please', '<x>', 3]) expect(dashLang({ lang: bad }), String(bad)).toBeUndefined();
+    expect(datasetLink({ link: 'https://docs.example.com/sheet/1' })).toBe('https://docs.example.com/sheet/1');
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'https://me:pw@example.com/', 'not a url', 7]) expect(datasetLink({ link: bad }), String(bad)).toBeUndefined();
+    expect(settingsProject('dashboard', { 'dash.json': '{"title":"A","lang":"en","params":{}}' }).lang).toBe('en');
+    expect(settingsProject('dashboard', { 'dash.json': '{"title":"A","params":{}}' })).not.toHaveProperty('lang');
   });
 });
 

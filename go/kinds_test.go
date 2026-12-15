@@ -119,7 +119,7 @@ func TestKindBoundaries(t *testing.T) {
 
 func TestKindVocabulary(t *testing.T) {
 	for kind, paths := range map[string][]string{
-		"slides":        {"layouts/body.html", "uploads/linked/a1/report.dash.json", "uploads/import/demo.dc.html"},
+		"slides":        {"deck.css", "layouts/body.html", "uploads/linked/a1/report.dash.json", "uploads/import/demo.dc.html"},
 		"motion":        {"scenes/a-b.html", "uploads/project/board.dc.html"},
 		"docs":          {"comments.json", "ds/brand/tokens.json", "ds/brand/README.md"},
 		"dashboard":     {"datasets/foo.json", "files/data.js", "files/theme.css"},

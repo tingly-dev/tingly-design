@@ -97,6 +97,7 @@ export default {
     resume: '恢复实时查询',
     updated: '更新于 {{ago}}',
     updatedBy: '更新于 {{ago}}（{{by}}）',
+    original: '打开数据的出处',
     noUpdated: '没写 updated',
     schedule: '更新方式：{{schedule}}',
     lastFailed: '上次刷新失败：{{error}}',

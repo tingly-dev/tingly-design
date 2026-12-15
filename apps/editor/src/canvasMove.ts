@@ -1,4 +1,4 @@
-import { applyHumanOps, insertElements, movedElementHtml, moveElementsAcross, noteElementHtml, parseDc, rootElement, type ElementPlacement, type HumanOp, type Where } from '@dc/core';
+import { applyHumanOps, fillPictureSlot, insertElements, movedElementHtml, moveElementsAcross, noteElementHtml, parseDc, rootElement, type ElementPlacement, type HumanOp, type Where } from '@dc/core';
 import { canvasOf, display, toast, useStore } from './store';
 import { editCanvas, enqueueResult, inertDocument, newUndoGroup } from './editEngine';
 import { measureRoot } from './components/canvas/frameBridge';
@@ -106,10 +106,18 @@ export async function landOnBoard(from: string, tid: number, to: string, page: {
  * the item becomes markup in the target file at the page spot it was dropped on, and `canvas.json`
  * loses it (Alt keeps it). Both writes share one undo group; the item is selected in its new artboard.
  */
-export async function landNoteOnBoard(id: string, to: string, page: { x: number; y: number }, copy: boolean): Promise<boolean> {
+export async function landNoteOnBoard(id: string, to: string, page: { x: number; y: number }, copy: boolean, pointer?: { x: number; y: number }): Promise<boolean> {
   const s = useStore.getState();
   const note = canvasOf(s).notes[id];
   if (!note) return false;
+  // a picture let go over a picture slot fills the slot instead of landing beside it
+  if (note.kind === 'image' && note.src && pointer) {
+    const group = newUndoGroup();
+    if (await fillSlotAt(to, pointer, note.src, note.alt ?? '', group)) {
+      if (!copy) editCanvas((c) => void delete c.notes[id], `filled a picture slot in ${to}`, true, group);
+      return true;
+    }
+  }
   const place = await placementIn(to, page.x, page.y);
   const target = rootTidOf(to);
   const to0 = display(useStore.getState(), to);
@@ -129,6 +137,24 @@ export async function landNoteOnBoard(id: string, to: string, page: { x: number;
   enqueueResult(to, to0, next.source, (src) => insertElements(src, target, 'last', html, document, place.relativeRoot).source, { actor: 'human', summary, group });
   if (!copy) editCanvas((c) => void delete c.notes[id], summary, true, group);
   useStore.setState({ selection: { kind: 'el', file: to, tid: next.tids[0] }, editingNote: null });
+  return true;
+}
+
+/**
+ * Fill the picture slot under a page point of an artboard with a picture already in the project
+ * (.design/picture-slots.md). False when no slot that may take one is there, and nothing is written.
+ */
+export async function fillSlotAt(board: string, pointer: { x: number; y: number }, src: string, alt: string, group?: number): Promise<boolean> {
+  const entry = canvasOf(useStore.getState()).boards[board];
+  if (!entry || entry.locked) return false;
+  const m = await measureRoot(board, { x: pointer.x - entry.x, y: pointer.y - entry.y });
+  const before = display(useStore.getState(), board);
+  if (m.slot === undefined || before === undefined) return false;
+  const next = fillPictureSlot(before, m.slot, src, alt);
+  if (next === null) return false;
+  const tid = m.slot;
+  enqueueResult(board, before, next, (cur) => fillPictureSlot(cur, tid, src, alt) ?? cur, { actor: 'human', summary: `picture slot filled with ${src}`, group: group ?? newUndoGroup() });
+  useStore.setState({ selection: { kind: 'el', file: board, tid }, editingNote: null });
   return true;
 }
 

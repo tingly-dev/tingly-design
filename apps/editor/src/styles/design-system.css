@@ -1160,3 +1160,90 @@ textarea.dsin {
 .rolesrc.derived {
   color: var(--muted);
 }
+
+
+/* A system its index says is not edited here (synced from code, or editing off): the line that says why
+   sits above the page, the controls that only edit are gone, and the fields read as text */
+.dsmain .dslock {
+  max-width: 960px;
+  margin: -12px auto 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.45;
+}
+
+
+.dslock > span {
+  flex: 1;
+}
+
+
+.app.ds[data-locked] .ds-edit {
+  display: none;
+}
+
+
+.app.ds[data-locked] .dsin {
+  cursor: default;
+  background: transparent;
+  border-color: transparent;
+}
+
+
+/* the overview's last-change line, and the banner a pipeline's write brings */
+.dsmain .dslast {
+  max-width: 960px;
+  margin: -12px auto 16px;
+  font-size: 12px;
+}
+
+
+.dsmain .dsci {
+  max-width: 960px;
+  margin: -12px auto 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.45;
+}
+
+
+/* a component's props, read from its types */
+.comp .dsprops {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+
+.comp .dsprops th,
+.comp .dsprops td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+
+.comp .dsprops th {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+
+.comp .dsprops .req {
+  margin-left: 2px;
+  color: var(--danger, var(--muted));
+}
+
+
+/* the Files page: the files pane's list at the page's width */
+.dsfiles .filespane {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+
+.dsmain .dsci + .dslast {
+  margin-top: 0;
+}

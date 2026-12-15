@@ -160,6 +160,7 @@ export function handleKey(key: string, meta: boolean, shift: boolean, alt = fals
   else if (shift && k === 'h') flipSelection('x');
   else if (shift && k === 'v') flipSelection('y');
   else if (shift && k === 'l') useStore.setState({ tool: 'arrow' });
+  else if (shift && k === 's' && s.kind === 'design') useStore.setState({ tool: 'section' });
   else if (shift && (k === '1' || k === '!')) fitAll();
   else if (shift && (k === '2' || k === '@')) zoomToSelection();
   else if (!shift && TOOL_KEYS[k]) useStore.setState({ tool: TOOL_KEYS[k] });

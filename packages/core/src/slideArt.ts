@@ -104,10 +104,10 @@ export function shapeArt(kind: string, style: string): ArtResult {
 }
 
 export function iconArt(name: string, style: string): ArtResult {
-  const s = styleMap(style);
   const d = ICON_PATHS[name] ?? 'M12 3a9 9 0 110 18 9 9 0 010-18zM12 8v5M12 16v.5';
   return {
-    style: { ...(s.width ? {} : { width: '48px' }), ...(s.height ? {} : { height: '48px' }) },
+    // the 48px default size is the base stylesheet's (`x-icon` in SLIDE_BASE_CSS), so a deck.css class can size an icon too
+    style: {},
     inner: `<svg width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="${d}"/></svg>`,
   };
 }

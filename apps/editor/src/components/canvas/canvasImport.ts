@@ -7,6 +7,7 @@ import { edit, editCanvas } from '../../editEngine';
 import { fitTo, toCanvas } from './view';
 import { readPage, writePage, type Picked } from '../../importer';
 import { filesOf, type ImportTarget } from '../ImportHere';
+import { boardAt, fillSlotAt } from '../../canvasMove';
 
 const get = () => useStore.getState();
 
@@ -78,11 +79,15 @@ async function addImages(picked: Picked, at?: { x: number; y: number }): Promise
   for (const [i, f] of files.entries()) {
     const file = new File([f.bytes as Uint8Array<ArrayBuffer>], f.path.split('/').pop()!, { type: f.type });
     const up = await api.upload(project, file, 'uploads');
+    const alt = file.name.replace(/\.[^.]+$/, '');
+    // one picture let go over an artboard's picture slot fills the slot (.design/picture-slots.md)
+    const board = files.length === 1 && at ? boardAt(origin.x, origin.y, '') : null;
+    if (board && (await fillSlotAt(board, origin, up.path, alt))) return t('importer.canvas.filledSlot', { name: file.name });
     const { w, h } = await sizeOf(file);
     const k = Math.min(1, IMAGE_MAX / w, IMAGE_MAX / h);
     const iw = Math.round(w * k);
     const ih = Math.round(h * k);
-    items.push({ kind: 'image', x: Math.round(origin.x - iw / 2 + i * 32), y: Math.round(origin.y - ih / 2 + i * 32), w: iw, h: ih, src: up.path, alt: file.name.replace(/\.[^.]+$/, ''), ...(get().page ? { page: get().page } : {}) });
+    items.push({ kind: 'image', x: Math.round(origin.x - iw / 2 + i * 32), y: Math.round(origin.y - ih / 2 + i * 32), w: iw, h: ih, src: up.path, alt, ...(get().page ? { page: get().page } : {}) });
   }
   const ids: string[] = [];
   editCanvas((c) => {

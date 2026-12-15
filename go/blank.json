@@ -12,8 +12,11 @@
     "slides/cover.html": {
       "en": "<section id=\"cover\" style=\"background:#fbfbf8;color:#1d1d1b;font-family:'Noto Sans SC', Arial, sans-serif;padding:128px;display:flex;flex-direction:column;gap:48px\">\n<h2 style=\"font-size:112px;font-weight:600;line-height:1.1\">BlankSeed</h2>\n</section>\n"
     },
+    "deck.css": {
+      "en": "/* Rules and --variables every slide of this deck shares (deck.json \"format\").\n   Style a slide by a class on its <section>, not an #id: a copied slide keeps its classes but gets a new id.\n   The plain rule is the finished look; animations start from `from` or @starting-style. */\n"
+    },
     "deck.json": {
-      "en": "{\n  \"v\": 4,\n  \"createdOnFiles\": {\n    \"v\": 1,\n    \"at\": \"SeedTime\"\n  },\n  \"lists\": \"css\",\n  \"title\": \"BlankSeed\",\n  \"cover\": \"cover\",\n  \"order\": [\n    \"cover\"\n  ],\n  \"sections\": {},\n  \"faces\": {},\n  \"designSystems\": []\n}\n"
+      "en": "{\n  \"v\": 5,\n  \"createdOnFiles\": {\n    \"v\": 1,\n    \"at\": \"SeedTime\"\n  },\n  \"lists\": \"css\",\n  \"format\": {\n    \"v\": 1,\n    \"shared\": [\n      \"deck.css\"\n    ]\n  },\n  \"title\": \"BlankSeed\",\n  \"cover\": \"cover\",\n  \"order\": [\n    \"cover\"\n  ],\n  \"sections\": {},\n  \"faces\": {},\n  \"designSystems\": []\n}\n"
     }
   },
   "motion": {
