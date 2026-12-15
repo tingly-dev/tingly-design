@@ -117,4 +117,8 @@ def main():
     print(f'\n{ok}/{len(results)} checks passed')
     raise SystemExit(0 if ok == len(results) else 1)
 
-main()
+# a run stopped by an exception (a timed-out wait) must not leave its projects behind: the next run refuses a dirty projects/
+try:
+    main()
+finally:
+    cleanup()
