@@ -2,7 +2,8 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findOnPath, probeChrome } from '../src/chromeFind';
+import { findOnPath, probeChrome as probeOn, type ChromeEnv, type ChromeMachine } from '../src/chromeFind';
+import type { ToolsConfig } from '../src/config';
 import { readToolsConfig } from '../src/config';
 
 /**
@@ -21,6 +22,13 @@ function fake(script = '#!/bin/sh\nexit 0\n'): string {
   chmodSync(p, 0o755);
   return p;
 }
+
+/**
+ * A machine with no fixed browser folders: what this machine really has installed (a container's
+ * `/opt/pw-browsers`, `/usr/bin/chromium`) must not decide what these tests find.
+ */
+const BARE: ChromeMachine = { playwrightRoots: [], installs: () => [] };
+const probeChrome = (e: ChromeEnv, tools: ToolsConfig) => probeOn(e, tools, BARE);
 
 const env = (o: Record<string, string | undefined> = {}) => ({ HOME: ROOT, PATH: '', ...o });
 const noTools = { chromeArgs: [], chromeSandbox: true };
@@ -78,6 +86,21 @@ describe('finding Chrome', () => {
     expect(at()).toMatchObject({ path: full, source: 'playwright' });
     rmSync(join(root, 'chromium-1243'), { recursive: true });
     expect(at()).toMatchObject({ path: oldShell, source: 'playwright' });
+  });
+
+  it.skipIf(!posix)('looks in the machine’s own Playwright folder and install folders after the caches the environment names', () => {
+    const shared = mkdtempSync(join(ROOT, 'shared-'));
+    const shell = join(shared, 'chromium_headless_shell-1300', 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+    mkdirSync(join(shell, '..'), { recursive: true });
+    writeFileSync(shell, '#!/bin/sh\nexit 0\n');
+    chmodSync(shell, 0o755);
+    const installed = fake();
+    const machine: ChromeMachine = { playwrightRoots: [shared], installs: () => [installed] };
+    const probe = probeOn(env({ PLAYWRIGHT_BROWSERS_PATH: join(ROOT, 'no-cache') }), noTools, machine);
+    expect(probe).toMatchObject({ path: shell, source: 'playwright' });
+    expect(probe.searched.join('\n')).toContain(`${shared}/chromium*-*/…`);
+    rmSync(join(shared, 'chromium_headless_shell-1300'), { recursive: true });
+    expect(probeOn(env(), noTools, machine)).toMatchObject({ path: installed, source: 'system' });
   });
 
   it('lists what it looked in when there is nothing', () => {
