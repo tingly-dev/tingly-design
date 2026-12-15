@@ -8,6 +8,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 url, dist = sys.argv[1].rstrip('/'), Path(sys.argv[2])
+GO = False  # set below from /api/health: only the Go server honours the host's project name on import
 origin = re.match(r'https?://[^/]+', url).group(0)
 HTML = '''<!doctype html><html lang="en"><style>
 button{font-size:25px;border:3px solid rgb(1,2,3)} body{font-family:Georgia;background:rgb(250,250,240)} h1{color:rgb(9,9,9)}
@@ -46,6 +47,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(8000)
     serve(page)
     boot(page)
+    GO = page.evaluate('client.health().then(h => h.version === "go-dev")')
     names = seed(page)
     page.evaluate('reload()')
     rows = page.locator('#list [data-project]')
@@ -117,7 +119,7 @@ with sync_playwright() as pw:
       try { await archive.exportZip(name, { full: true }); } catch (e) { full = e.name; }
       return { filename, name: imported.name, source: imported.source, notes: imported.notes, full, canFull: archive.can.exportFull };
     }''', names[0])
-    assert r['filename'] == names[0] + '-files.zip' and re.fullmatch(r'[0-9a-f-]{36}', r['name']) and r['source'] == 'zip' and isinstance(r['notes'], list), r
+    assert r['filename'] == names[0] + '-files.zip' and r['name'] != names[0] and (not GO or re.fullmatch(r'[0-9a-f-]{36}', r['name'])) and r['source'] == 'zip' and isinstance(r['notes'], list), r
     assert (r['full'] == 'allowed') == r['canFull'], r
     print('archive:', r)
     # previews: a partial card is drawn from the project's files

@@ -33,6 +33,7 @@
         "src/sdk/portal.ts",
         "test/host.tsx",
         "test/preview.test.tsx",
+        "test/portal.test.tsx",
         "vite.sdk.config.ts"
       ]
     },
