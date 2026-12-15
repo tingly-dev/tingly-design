@@ -1,7 +1,7 @@
 import { attr, describeChange, elementLabel, parseDc, withoutSent, type Attachment } from '@dc/core';
 import { api } from './api';
 import { t } from './i18n';
-import { display, toast, useStore } from './store';
+import { canvasOf, display, toast, useStore } from './store';
 import type { LastRun } from './store/agent';
 
 const get = useStore.getState;
@@ -45,6 +45,35 @@ export async function interjectDelegate(id: string, text: string): Promise<boole
   }
 }
 
+/**
+ * A canvas: the page in view when there are several (a request that names no place is for it), and a
+ * canvas item the person selected (a note, a section, a link card), by its id in canvas.json. Told to
+ * Claude Code, not echoed as the request (.design/canvas-sections.md).
+ */
+function canvasWhere(): string {
+  const s = get();
+  if (s.kind !== 'design') return '';
+  const c = canvasOf(s);
+  const lines: string[] = [];
+  if (c.pages.length > 1) {
+    const page = c.pages.find((p) => p.id === s.page) ?? c.pages[0];
+    lines.push(`Viewing page "${page.name}" (id ${page.id}) of ${c.pages.length}.`);
+  }
+  const notes = s.selected.filter((x) => x.kind === 'note').map((x) => (x as { id: string }).id);
+  if (s.selection?.kind === 'note' && !notes.includes(s.selection.id)) notes.push(s.selection.id);
+  const named = notes
+    .map((id) => {
+      const n = c.notes[id];
+      if (!n) return null;
+      const kind = n.kind ?? 'sticky';
+      const name = n.kind === 'section' ? n.name : n.kind === 'link' ? n.href : n.text?.slice(0, 60);
+      return `${id} (${kind}${name ? `: "${name}"` : ''})`;
+    })
+    .filter(Boolean);
+  if (named.length) lines.push(`Selected on the canvas (notes in canvas.json): ${named.join(', ')}.`);
+  return lines.join('\n');
+}
+
 export interface DelegateOptions {
   /** what the person was looking at, told to Claude Code before the request but not shown as part of it */
   context?: string;
@@ -70,7 +99,7 @@ export async function delegateToClaude(
     // settings the person changed by hand since the last run: Claude Code is told, whether or not they took the offer
     const changed = get().changes;
     const changes = changed.length ? `Settings the person changed since your last run:\n${changed.map((c) => `- ${describeChange(c)}`).join('\n')}` : '';
-    const context = [where, changes, opts.context].filter(Boolean).join('\n\n');
+    const context = [where || canvasWhere(), changes, opts.context].filter(Boolean).join('\n\n');
     // the server continues the project's conversation unless its marker was cleared with "New conversation"
     const { id } = await api.delegate(project, {
       prompt,

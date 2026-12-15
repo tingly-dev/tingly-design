@@ -14,6 +14,7 @@ import {
   Caret,
   Cursor,
   Frame,
+  SectionI,
   Hand,
   LineI,
   Note,
@@ -265,11 +266,11 @@ export function LeftBar() {
       <button
         ref={frameBtn}
         className="tb"
-        aria-pressed={tool === 'frame'}
+        aria-pressed={tool === 'frame' || tool === 'section'}
         aria-haspopup="menu"
         aria-label={t('app.tool.frame')}
         title={t('app.tool.withKeys', { label: t('app.tool.frame'), keys: 'A' })}
-        onClick={() => (tool === 'frame' ? useStore.setState({ tool: 'select' }) : setMenu('frame'))}
+        onClick={() => (tool === 'frame' || tool === 'section' ? useStore.setState({ tool: 'select' }) : setMenu('frame'))}
       >
         <Frame />
         <span className="caret">
@@ -305,6 +306,15 @@ export function LeftBar() {
             icon={<Frame />}
             onSelect={() => {
               useStore.setState({ tool: 'frame', mode: 'edit' });
+              setMenu(null);
+            }}
+          />
+          <MenuItem
+            label={t('app.tool.sectionDraw')}
+            keys="⇧S"
+            icon={<SectionI />}
+            onSelect={() => {
+              useStore.setState({ tool: 'section', mode: 'edit' });
               setMenu(null);
             }}
           />

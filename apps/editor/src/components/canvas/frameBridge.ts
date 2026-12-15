@@ -20,7 +20,7 @@ export function resolveRoot(id: string, measure: RootMeasure): void {
 }
 
 /** Ask an artboard where its root element is drawn; a cross-artboard drop needs it to keep the page position. */
-export async function measureRoot(file: string): Promise<RootMeasure> {
+export async function measureRoot(file: string, at?: { x: number; y: number }): Promise<RootMeasure> {
   const fallback: RootMeasure = { rect: { x: 0, y: 0, w: 0, h: 0 }, borderLeft: 0, borderTop: 0, scrollLeft: 0, scrollTop: 0, position: 'static' };
   const id = Math.random().toString(36).slice(2);
   return new Promise((resolve) => {
@@ -30,6 +30,6 @@ export async function measureRoot(file: string): Promise<RootMeasure> {
       rootWaits.delete(id);
       resolve(m);
     });
-    post(file, { dc: 'measureRoot', id });
+    post(file, at ? { dc: 'measureRoot', id, at } : { dc: 'measureRoot', id });
   });
 }
