@@ -18,10 +18,11 @@
   "dependencies": {
     "@dc/core": "workspace:*",
     "@dc/editor-kit": "workspace:*",
+    "@dc/i18n": "workspace:*",
     "@tabler/icons-react": "3.49.0",
+    "fflate": "^0.8.3",
     "i18next": "^26.4.4",
-    "react-i18next": "^17.0.16",
-    "@dc/i18n": "workspace:*"
+    "react-i18next": "^17.0.16"
   },
   "peerDependencies": {
     "react": "^19.3.0",

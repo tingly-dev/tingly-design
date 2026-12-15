@@ -11,8 +11,8 @@ export function canCreateProject(capabilities: BackendCapabilities | undefined):
 export interface NewProjectMenuProps extends PortalLook, PortalHostState {
   /** the host's `health.backendCapabilities` */
   capabilities: BackendCapabilities | undefined;
-  /** `menu`: a list the host puts in its own popover; `cards`: a grid of small cards */
-  variant?: 'menu' | 'cards';
+  /** `menu`: a list the host puts in its own popover; `cards`: a grid of cards with a line about each kind; `chips`: a compact grid of icon and name only */
+  variant?: 'menu' | 'cards' | 'chips';
   /** a subset or another order of the six kinds */
   kinds?: readonly ProjectKind[];
   /** hand it to `DesignCreateProjectDialog` as `initialKind` */
@@ -35,11 +35,11 @@ export function NewProjectMenu(props: NewProjectMenuProps) {
   };
   return (
     <div className={`tdp${props.className ? ' ' + props.className : ''}`} style={tokenStyle(props.tokens)}>
-      <div className={variant === 'cards' ? 'tdp-cards' : 'tdp-menu'} role={variant === 'menu' ? 'menu' : 'group'} aria-label={labels.newProject} onKeyDown={arrows}>
+      <div className={variant === 'cards' ? 'tdp-cards' : variant === 'chips' ? 'tdp-chips' : 'tdp-menu'} role={variant === 'menu' ? 'menu' : 'group'} aria-label={labels.newProject} onKeyDown={arrows}>
         {kinds.map((kind) => (
           <button key={kind} type="button" role={variant === 'menu' ? 'menuitem' : undefined} data-new={kind} disabled={off}
-            className={variant === 'cards' ? 'tdp-kcard' : 'tdp-mi'} onClick={() => onSelect(kind)}>
-            <KindMark kind={kind} size={variant === 'cards' ? 22 : 16} look={props} />
+            className={variant === 'cards' ? 'tdp-kcard' : variant === 'chips' ? 'tdp-chip' : 'tdp-mi'} onClick={() => onSelect(kind)}>
+            <KindMark kind={kind} size={variant === 'cards' ? 22 : variant === 'chips' ? 18 : 16} look={props} />
             <span className="tdp-text">
               <span className="tdp-name">{labels.kinds[kind].new}</span>
               {variant === 'cards' && <span className="tdp-sub">{labels.kinds[kind].blurb}</span>}
