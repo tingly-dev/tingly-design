@@ -524,6 +524,42 @@ async def main():
         check('emptying a note removes it', '<aside' not in read(f'scenes/{scene_id}.html'))
 
         check('no page errors', not errs, '\n'.join(errs[:5]))
+
+        # --- a player that cannot run says so, with a retry; pressing play is never silently ignored --------
+        # the player script missing (a deploy that missed it, a stale cache, a dropped connection)
+        async def abort_player(route):
+            await route.abort()
+        await pg.route('**/sandbox/motion.js', abort_player)
+        await pg.goto(BASE + '/?p=tingly-design-motion')
+        await expect(pg.locator('.mplayererror')).to_be_visible(timeout=15000)
+        check('a player script that cannot load is reported, not silent', await pg.locator('.mplayererror').get_attribute('data-player-error') == 'script')
+        check('the play button is disabled and says why', await pg.locator('.mplay').is_disabled() and bool(await pg.locator('.mplay').get_attribute('title')))
+        await pg.screenshot(path=OUT + 'motion-player-error.png')
+        # the same state in the other language and look (the banner is tokens and copy, so both matter)
+        for lang, theme in (('en', 'light'), ('zh', 'dark'), ('en', 'dark')):
+            await pg.goto(BASE + f'/?p=tingly-design-motion&lang={lang}&theme={theme}')
+            await expect(pg.locator('.mplayererror')).to_be_visible(timeout=15000)
+            await pg.screenshot(path=OUT + f'motion-player-error-{lang}-{theme}.png')
+        await pg.unroute('**/sandbox/motion.js')
+        await pg.locator('[data-player-retry]').click()
+        await expect(pg.locator('.mplayererror')).to_have_count(0)
+        await expect(pg.locator('.mplay')).to_be_enabled(timeout=20000)
+        await pg.locator('.mplay').click()
+        await pg.wait_for_timeout(1200)
+        check('Retry loads the player, and it plays', float((await pg.locator('.mtime').inner_text()).split('/')[0]) > 0.5)
+        await pg.locator('.mplay').click()
+
+        # the script loads but never says ready: its own wording, and its own retry
+        async def stub_player(route):
+            await route.fulfill(status=200, content_type='text/javascript', headers={'cache-control': 'no-store'}, body='')
+        await pg.route('**/sandbox/motion.js', stub_player)
+        await pg.goto(BASE + '/?p=tingly-design-motion')
+        await expect(pg.locator('.mplayererror[data-player-error="ready"]')).to_be_visible(timeout=25000)
+        await pg.unroute('**/sandbox/motion.js')
+        await pg.locator('[data-player-retry]').click()
+        await expect(pg.locator('.mplay')).to_be_enabled(timeout=20000)
+        check('a player that loads but never starts is told apart, and Retry recovers it', True)
+
         await b.close()
     restore()
     failed = [n for n, ok in results if not ok]
