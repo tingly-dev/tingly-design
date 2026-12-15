@@ -68,7 +68,7 @@
 | [doc-design-system.md](./doc-design-system.md) | 文档穿上设计系统：文件只存选择（`designSystems`、`theme`），画的时候从 tokens 解出一份 `DocLook`，编辑器的页面、HTML / PDF / PNG 和微信公众号读同一份；文档自己的页宽（窄 / 标准 / 宽 / 通栏，标准跟着系统的 `doc-column`）也走这份取值；顶栏“主题”、装入即穿上；公众号的样子是内置的 WeChat 风格（自带说明、`doc-*` 文字样式和栏宽）；设计系统的 README 可以“有设计 / 无设计”地看，设计系统有“文档”页（内置样例文档 + 每个文档角色是给定还是推出来的） | 已实施；Word、对比度没做 |
 | [doc-image-caption.md](./doc-image-caption.md) | 文档图片的替代文字和图片说明：alt 是 Markdown 的图片文字，说明用图片 title（`![alt](x.png "说明")`，没有新语法）；点图片浮出两格表单，编辑器画成 figure + figcaption，HTML / PDF / PNG 和微信公众号导出都跟随；mermaid、公式围栏不做 | 已实施；Word、混排文字的图注、说明里的格式没做 |
 | [doc-page-settings.md](./doc-page-settings.md) | 文档的页面设置放哪：主题留在顶栏，页宽（带当前值和标准的真实 px）进格式栏右端，字体归主题（自己的样子可改，穿主题时只读）；四个方案的权衡、和六种类型 / 窄屏 / 双语的对照 | 已实施；画布 / 幻灯片的页宽入口是开放的 |
-| [docs-comments.md](./docs-comments.md) | 文档评论的表情回应（固定六个、存在评论里、不算请求），以及刻意不做的草稿 / @提及 / 多人光标 | 已实施 |
+| [docs-comments.md](./docs-comments.md) | 文档评论的表情回应（固定六个、存在评论里、不算请求）、整页说明（空引用）、交给 Claude 后等回复（`asked`）、文字已不在的讨论、Claude 改文字时挪动讨论、文档内的标题 / 标签页链接，以及刻意不做的草稿 / 建议 / @提及 / 多人光标 | 已实施 |
 | [docs-history.md](./docs-history.md) | 文档的历史版本：写盘前存下被覆盖的标签页文本（本机、不进 zip 和提交），列表、预览、恢复走普通编辑 | 已实施 |
 | [project-archive.md](./project-archive.md) | 整个项目导出成一个 .zip（项目和它用到的设计系统并排、可选带改动记录），再从首页或命令行导入：带什么不带什么、怎么读手工打包的 zip、重名和安全 | 已实施（编辑器、启动页、命令行）；拖入导入是没做的 |
 | [claude-design-format.md](./claude-design-format.md) | 和原版 Claude Design 互相搬作品：包就是原版的文件布局（`project/…`，看板是存储文档），导入并进“导入项目”不选类型，导出挨着“整个项目”；图片和数据怎么对应、哪些类型没有 | 已实施（编辑器、启动页、命令行）；Docs 往返、查询数据集的数据是没做的 |
@@ -76,6 +76,7 @@
 | [export-image.md](./export-image.md) | 每种类型保存为 PNG 图片：在浏览器里画，各类型的入口和画法，作品名 / 页 / 变体的统一文件名，画不到的东西 | 已实施；视频、PDF 和共用菜单未定 |
 | [selection-image.md](./selection-image.md) | 选中的元素存为图片：共用右键菜单里加 Save as PNG（`dc:'export'` 的 `tid` 一条路），`<img>` 再给复制 / 保存原文件（`src` 加 rawBase 拿原字节，剪贴板只保证 PNG） | 已实施（画布、幻灯片、动效）；多选未定 |
 | [drawn-check.md](./drawn-check.md) | 看板画出来的样子自查：`NaN`、空图表、标签重叠或被裁；同一段探针既在打开的页面里写进 `.runs.json` 的 `drawn`，也在 `check --snapshots` 里报成版面警告 | 已实施 |
+| [dashboard-visual-short.md](./dashboard-visual-short.md) | 看板跟进原版 Data：不改名的理由；会播放的“短片”是技能里的一种页面写法（`reference/visual-short.md`），运行时只加 `data-dash-hold`（看来源、数据模式、导出时停住）并按 `data-dash-spot` 翻章；跟进 `dash.json` 的 `lang`、数据集的 `link`、`.runs.json` 的 `figures`；认证查询、共享连接器、`store` 来源等为何不做 | 已实施 |
 | [deck-check.md](./deck-check.md) | 幻灯片的 deck 级检查：留下的占位、明显过小的字、拆行的单词和数字单位、只占上半页的内容页（版面探针），同类页标题位置漂移（跨页比较）；规则 id 加数值，措辞在命令行 | 已实施（命令行、MCP、编辑器内的自查回路） |
 | [slides-self-check.md](./slides-self-check.md) | 幻灯片的自查回路：Claude Code 在编辑器里改 deck 时，打开着的 deck 按导出画法画出改过的页、跑 `check --snapshots` 的版面探针，图片放 `renders/look/`、结果写 `.runs.json`，提示词让 Claude 读完再改；为什么不给它开命令行 | 已实施（幻灯片）；画布、动效未做 |
 | [present.md](./present.md) | 幻灯片的放映：观众视角（干净全屏、按真实尺寸留边）与讲者辅助（可开关的备注、按键帮助、短暂出现的进度条）；双屏讲者视图（第二窗口或 Window Management 摆到副屏、BroadcastChannel 同步、讲者视图里的页/备注/下一页/计时、被拦截时回退单屏）；翻页、首尾、数字跳页、黑屏、点击区域、触屏滑动、减少动效、退出恢复编辑状态 | 已实施（`pnpm e2e present`）；缩略图导航网格、元素级动画是方案 |
@@ -87,6 +88,8 @@
 | [project-theme.md](./project-theme.md) | 画布和幻灯片的主题：右侧面板的“主题”页签，点一张卡把整个作品换成设计系统的某个主题；按角色换颜色（幻灯片连字体），“原样”和 Undo 回去，范围（所有页 / 这一页），对比度，为什么不是 `var()` | 已实施（画布、幻灯片）；§7 位置、画布字体、命令行未定 |
 | [canvas-template-values.md](./canvas-template-values.md) | 画布的模板值：什么都没选时，右侧面板按画板列出整个画布的 `data-props` 值，集中看、集中改；为什么不加页签、不放进图层树 | 已实施；同名值联动和脚本里未声明的值未定 |
 | [canvas-artboards.md](./canvas-artboards.md) | 画布里新建和调整画板：工具条的画板按钮开菜单（画一块 / 按具体尺寸添加 / 与选中同尺寸 / 我的尺寸），新画板放在右边并选中移入视野；画板四角四边都能拖，Shift 保持比例，拖动时显示尺寸；拖是调框、面板才换格式 | 已实施；仅画布 |
+| [canvas-sections.md](./canvas-sections.md) | 画布的分区和链接卡片：`notes` 里照原版字段的 `section`（画板后面的命名区域，拖名字连同圈住的内容一起移动）和 `link`（640×112 的卡片，打开 `?p=<项目>` 或网址）；“发送到…”在画布上留一张卡片；给 Claude Code 的页面和画布项上下文；删除只删分区本身的取舍 | 已实施；仅画布 |
+| [picture-slots.md](./picture-slots.md) | 图片位：`data-picture-slot` 盒子，从电脑拖一张图片或把画布上的图片项拖到上面就填进去（盒子不动、`<img>` 铺满或整张显示）；运行时判断指针下的图片位，核心做写回和拒绝的理由 | 已实施（画布）；幻灯片、动效未接 |
 | [content-scale.md](./content-scale.md) | 内容缩放（Figma 的 Scale 工具）：K 工具 + 百分比，把选中元素或整块画板的偏移、尺寸、字号、圆角、描边、阴影、内边距按同一比例改写；和视图缩放、换页面尺寸的分工；锚点、范围、撤销、锁定、嵌入和 SVG 的处理 | 已实施（画布）；多选、便签 / 形状、幻灯片 / 动效未做 |
 | [multi-select.md](./multi-select.md) | 多选与批量编辑：选择集合 + 主选中项、Shift/⌘ 点选、框选（相交规则）、⌘A 的范围、整组拖动 / 方向键 / Alt 复制、对齐与分布、右栏“混合”批量属性，一次操作一个撤销组；和跨画板移动、内容缩放、图片裁剪的边界 | 已实施（画布、幻灯片、动效舞台共用；`e2e/multi_select` 在画布上跑）；多选缩放、跨画板整组落地等未做 |
 | [input-modifiers.md](./input-modifiers.md) | 移动与缩放的按键协同：一张“手势 × 按键 → 行为”的规范表（拖动 Shift 轴锁 / Alt 复制，改尺寸 Shift 等比 / Alt 中心，方向键 1/10px，Alt+↑↓ 调序），core 的 `readModifiers` 纯函数如何被运行时、画板外框、便签、图层树和快捷键共用；以松手为准、一步撤销、指针取消清理与窗口监听的手势差异；未绑定项 | 已实施（画布、幻灯片、动效舞台；`e2e/modifiers`）；Alt+方向键 0.1px、树 Alt 复制、画板 Alt 复制未做 |

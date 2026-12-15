@@ -7,7 +7,7 @@
  */
 import { CANVAS_FILE, isBoardFile, parseCanvas } from './canvas';
 import { checkCanvas } from './canvasCheck';
-import { DASH_INDEX, DASH_PAGE, datasetIdOf, parseDash, parseDataset } from './dash';
+import { DASH_INDEX, DASH_PAGE, dashLang, datasetIdOf, parseDash, parseDataset } from './dash';
 import { DECK_FILE, deckOrder, deckSize, parseDeck, slideFile } from './deck';
 import type { ProjectKind } from './kinds';
 import { DS_INDEX, DS_TOKENS, componentNames, dsEditing, parseDsIndex, resolveTokens } from './designSystem';
@@ -169,6 +169,8 @@ export interface ProjectSettings {
   speed?: number;
   /** Docs: the look of the whole doc. */
   look?: { headingFont: string; bodyFont: string; width: string; lang: string };
+  /** Dashboard: the language the page is written in (dash.json `lang`), when it names one. */
+  lang?: string;
   /** Dashboard: where each dataset's rows come from (a `data/` file or `connector/tool`), and whether it fails to read. */
   datasets?: { id: string; source?: string; broken?: boolean }[];
   /** Canvas, slides, docs, motion: the pages of other projects linked in (`.design/cross-kind-embedding.md`): copies, not to be edited by hand. */
@@ -221,8 +223,10 @@ const SETTINGS: Record<ProjectKind, (index: string | undefined, files: ProjectFi
     const d = parseDoc(index);
     return { look: { ...d.settings }, designSystems: namespacesOf(d.designSystems), ...themeSetting(d), ...linkedSetting(index) };
   },
-  dashboard(_index, files) {
+  dashboard(index, files) {
+    const lang = dashLang(parseDash(index));
     return {
+      ...(lang ? { lang } : {}),
       datasets: Object.keys(files)
         .filter((f) => datasetIdOf(f))
         .sort()

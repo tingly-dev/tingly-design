@@ -1,6 +1,6 @@
 """End-to-end checks for dashboards: data, filters, data mode, Sources, editing.
 Run with `pnpm dev` up: python3 e2e/dash.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
-import os, asyncio, subprocess, time, json
+import os, re, asyncio, subprocess, time, json
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
 from common import checker
@@ -17,7 +17,7 @@ def dataset(id): return json.loads(read(os.path.join(DASH, f'datasets/{id}.json'
 def restore():
     subprocess.run(['git', 'checkout', '--', 'projects/tingly-box-usage-dashboard'], cwd=REPO)
     subprocess.run(['git', 'clean', '-fdq', '--', 'projects/tingly-box-usage-dashboard'], cwd=REPO)
-    subprocess.run(['rm', '-rf', os.path.join(REPO, 'projects/zz-dash')])
+    subprocess.run(['rm', '-rf', os.path.join(REPO, 'projects/zz-dash'), os.path.join(REPO, 'projects/zz-short')])
 
 async def wait_for(pred, timeout=6.0):
     return await _wait_for(pred, timeout)
@@ -230,6 +230,55 @@ dash.onData(() => {
         drawn = json.loads(read(runs)).get('drawn', []) if os.path.exists(runs) else []
         check('.runs.json carries what was drawn wrong, each naming its element', ok and {d['rule'] for d in drawn} >= {'nan', 'empty', 'labelOverlap'} and all(d['element'] for d in drawn), json.dumps(drawn)[:300])
         check('the empty chart names its dataset', any(d['rule'] == 'empty' and d.get('source') == 'none' for d in drawn), json.dumps(drawn)[:300])
+
+
+        # --- a visual short: the skill's own code, played, held, turned to a source, its figures reported -----------
+        short = os.path.join(REPO, 'projects/zz-short')
+        for d in ('data', 'datasets', 'files'): os.makedirs(os.path.join(short, d), exist_ok=True)
+        guide = read(os.path.join(REPO, '.claude/skills/dashboard/reference/visual-short.md'))
+        code = dict(zip(['index.html', 'vs.css', 'vs.js'], re.findall(r'```(?:html|css|js)\n(.*?)```', guide, re.S)))
+        write(os.path.join(short, 'dash.json'), json.dumps({'title': 'Orders, third quarter', 'lang': 'en', 'params': {}}))
+        write(os.path.join(short, 'data/orders.csv'), 'channel,orders\nEmail,812\nSearch,604\nSocial,331\nReferral,190\n')
+        write(os.path.join(short, 'datasets/orders.json'), json.dumps({'title': 'Orders by channel', 'description': 'Third-quarter orders per channel.', 'link': 'https://example.com/orders', 'source': {'kind': 'file', 'url': 'data/orders.csv', 'name': 'orders.csv'}, 'updated': {'at': '2026-10-01T09:00:00Z', 'by': 'Sample data'}}))
+        for name, text in code.items(): write(os.path.join(short, 'files', name), text)
+        check('the skill gives the three files of a visual short', len(code) == 3 and '.vs-ch' in code['vs.css'] and 'data-dash-hold' in code['vs.js'])
+        await pg.goto(BASE + '/?p=zz-short')
+        if await pg.locator('.dashbar button[data-pane=sources]').get_attribute('aria-pressed') == 'true': await pg.locator('.dashbar button[data-pane=sources]').click()
+        await expect(fr.locator('#ch-title .vs-big .vs-fig')).to_have_text('1,937')
+        check('the page says its own language', await fr.locator('#dash-root').get_attribute('lang') == 'en')
+        check('the piece rests on its title, whole', await fr.locator('.vs-ch.vs-on').get_attribute('id') == 'ch-title' and await fr.locator('#dash-root').get_attribute('data-dash-hold') is None)
+        check('the caption’s rounded figure comes from a calc', await fr.locator('.vs-cap .vs-fig').first.inner_text() == '1,900')
+        check('the running time is worked out from the captions', (await fr.locator('.vs-runs').inner_text()).isdigit())
+        short_runs = os.path.join(short, '.runs.json')
+        ok = await wait_for(lambda: os.path.exists(short_runs) and any(f.get('text') == '1,937' for f in json.loads(read(short_runs)).get('figures', [])), 10)
+        got = json.loads(read(short_runs)) if os.path.exists(short_runs) else {}
+        check('.runs.json lists the figures the page shows', ok, json.dumps(got.get('figures', []))[:300])
+        check('every figure of the piece agrees with its data, faded chapters too', ok and not got.get('marks') and not got.get('drawn'), json.dumps({'marks': got.get('marks'), 'drawn': got.get('drawn')})[:300])
+        await pg.screenshot(path=OUT + 'dash-short-title.png')
+        await fr.locator('.vs-next').click()
+        await expect(fr.locator('.vs-ch.vs-on')).to_have_id('ch-channels')
+        await pg.wait_for_timeout(300)
+        grow = await fr.locator('.vs-bar').first.evaluate('e => e.style.transform')
+        check('Next plays the next chapter, its bars growing', await fr.locator('.vs').evaluate("e => e.classList.contains('vs-playing')") and 'scaleX(' in grow and grow != 'scaleX(1)', grow)
+        await pg.locator('.dashbar button[data-pane=sources]').click()
+        await expect(fr.locator('#dash-root')).to_have_attribute('data-dash-hold', 'look')
+        await pg.wait_for_timeout(200)
+        whole = await fr.locator('.vs-bar').evaluate_all('es => es.map(e => e.style.transform)')
+        check('opening Sources holds the piece, whole', not await fr.locator('.vs').evaluate("e => e.classList.contains('vs-playing')") and all(w == 'scaleX(1)' for w in whole), str(whole))
+        check('Sources links to where a dataset comes from', await pg.locator('.srcrow', has_text='Orders by channel').count() == 1)
+        await pg.locator('.srcrow', has_text='Orders by channel').click()
+        check('…with its link', await pg.locator('.sview a[href="https://example.com/orders"]').count() == 1)
+        await pg.locator('.sview button', has_text='所有来源').click()
+        await pg.locator('.srcrow', has_text='Orders in all').hover()
+        await expect(fr.locator('.vs-ch.vs-on')).to_have_id('ch-title')
+        check('a source lit from Sources turns the piece to the chapter that shows it', True)
+        await pg.wait_for_timeout(500)
+        await pg.screenshot(path=OUT + 'dash-short-held.png')
+        await pg.locator('.dashbar button[data-pane=sources]').click()
+        await expect(fr.locator('#dash-root')).not_to_have_attribute('data-dash-hold', 'look')
+        check('closing Sources lets go of the piece', True)
+        await pg.wait_for_timeout(2500)
+        check('playing it reports nothing that threw', not json.loads(read(short_runs)).get('errors') and await pg.locator('.dashbar button[data-pane=sources] .badge').count() == 0, json.dumps(json.loads(read(short_runs)).get('errors'))[:300])
 
         check('no page errors', not errs, '\n'.join(errs[:5]))
         await b.close()

@@ -280,3 +280,19 @@ describe('docFromMarkdown', () => {
     expect(JSON.parse(t(docFromMarkdown('# Plan ##\n', 'x')['doc.json'])).title).toBe('Plan');
   });
 });
+
+describe('element locks and link cards across the trip', () => {
+  it('reads the original data-locked as data-lock and writes it back, and names cards that open a project here', () => {
+    const all: Files = {
+      'project/canvas.json': b('{"v":3,"title":"T","boards":{"Main.dc.html":{"x":0,"y":0,"w":10,"h":10}},"order":["Main.dc.html"],"notes":{}}'),
+      'project/Main.dc.html': b('<x-dc><div style="width:10px;height:10px"><p data-locked class="a">data-locked stays as text</p></div></x-dc>'),
+    };
+    const m = detectClaudeDesign(Object.keys(all))!;
+    const got = fromClaudeDesign(all, m);
+    expect(t(got.files['Main.dc.html'])).toBe('<x-dc><div style="width:10px;height:10px"><p data-lock class="a">data-locked stays as text</p></div></x-dc>');
+    got.files['canvas.json'] = b('{"v":3,"title":"T","boards":{},"order":[],"notes":{"d":{"kind":"link","x":0,"y":0,"href":"?p=deck"}}}');
+    const out = toClaudeDesign('design', got.files, 'T');
+    expect(t(out.files['project/Main.dc.html'])).toContain('<p data-locked class="a">');
+    expect(out.notes).toEqual([{ key: 'localLinks', params: { count: 1 } }]);
+  });
+});

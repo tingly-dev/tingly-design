@@ -75,6 +75,7 @@
 .board.creating iframe,
 .app[data-tool='hand'] .board iframe,
 .app[data-tool='frame'] .board iframe,
+.app[data-tool='section'] .board iframe,
 .app[data-tool='note'] .board iframe,
 .app[data-tool='draw'] .board iframe,
 .app[data-tool='rect'] .board iframe,
@@ -589,4 +590,134 @@
   pointer-events: none;
   border: 1.5px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+
+/* ------------------------------------------------------------- sections and link cards */
+
+/* A section is a named area behind the artboards it holds; its name is its handle, and the area lets the
+   pointer through so a drag on empty ground still pans (.design/canvas-sections.md). */
+
+:root[data-scheme='dark'] .item.section {
+  --section-mix: 16%;
+}
+
+.item.section {
+  pointer-events: none;
+  border-radius: calc(6px / var(--z, 1));
+  background: color-mix(in srgb, var(--note-gray) var(--section-mix, 45%), transparent);
+  box-shadow: inset 0 0 0 calc(1px / var(--z, 1)) color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.item.section[data-fill='red'] { background: color-mix(in srgb, var(--note-red) var(--section-mix, 45%), transparent); }
+.item.section[data-fill='orange'] { background: color-mix(in srgb, var(--note-orange) var(--section-mix, 45%), transparent); }
+.item.section[data-fill='green'] { background: color-mix(in srgb, var(--note-green) var(--section-mix, 45%), transparent); }
+.item.section[data-fill='teal'] { background: color-mix(in srgb, var(--note-teal) var(--section-mix, 45%), transparent); }
+.item.section[data-fill='blue'] { background: color-mix(in srgb, var(--note-blue) var(--section-mix, 45%), transparent); }
+.item.section[data-fill='purple'] { background: color-mix(in srgb, var(--note-purple) var(--section-mix, 45%), transparent); }
+.item.section[data-fill='pink'] { background: color-mix(in srgb, var(--note-pink) var(--section-mix, 45%), transparent); }
+
+.item.section .section-name {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  transform-origin: 0 100%;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  max-width: 480px;
+  pointer-events: auto;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.item.section .section-name .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  cursor: grab;
+}
+
+.item.section.selected .section-name .t {
+  color: var(--accent);
+}
+
+.item.section.locked .section-name .t {
+  cursor: default;
+}
+
+.item.section .section-name input {
+  height: 24px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0 6px;
+  font-size: 14px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.item.section .handle {
+  pointer-events: auto;
+}
+
+/* a link card opens another work: 640×112 as in the original, the work's icon, title and Open */
+
+.item.linkcard {
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--hairline), 0 1px 3px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.linkcard-face {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 100%;
+  padding: 0 28px;
+  color: var(--ink);
+}
+
+.linkcard-face .ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--accent);
+}
+
+.linkcard-face .txt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.linkcard-face .ttl {
+  font-size: 22px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkcard-face .sub {
+  font-size: 14px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkcard-face.broken .ttl {
+  color: var(--muted);
 }

@@ -447,6 +447,63 @@ export function outlineOf(source: string): Heading[] {
   return out;
 }
 
+/**
+ * The anchor GitHub gives a heading: lower case, punctuation dropped, spaces as hyphens; CJK and other
+ * letters kept. A link `[Intro](#intro)` in a tab points at the heading whose slug is `intro`.
+ */
+export function headingSlug(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')
+    .replace(/\s/g, '-');
+}
+
+/**
+ * Where a link in a tab points inside the doc: `#slug` (a heading of this tab), `<tab>.md` or
+ * `./<tab>.md#slug` (another tab, at a heading). Null for any other link (a web page, a file).
+ */
+export function docLinkTarget(href: string): { tab?: string; slug?: string } | null {
+  const m = /^(?:\.\/)?(?:([A-Za-z0-9_-]{1,64})\.md)?(?:#(.+))?$/.exec(href.trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  let slug: string | undefined;
+  try {
+    slug = m[2] ? decodeURIComponent(m[2]) : undefined;
+  } catch {
+    slug = m[2];
+  }
+  return { ...(m[1] ? { tab: m[1] } : {}), ...(slug ? { slug } : {}) };
+}
+
+/** The heading of a tab a slug names (the first of equal slugs, as GitHub numbers the later ones `-1`, `-2`). */
+export function headingBySlug(source: string, slug: string): Heading | null {
+  const seen = new Map<string, number>();
+  for (const h of outlineOf(source)) {
+    const base = headingSlug(h.text);
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    if ((n ? `${base}-${n}` : base) === slug) return h;
+  }
+  return null;
+}
+
+/**
+ * The 1-based line of a tab's Markdown where some words the person is looking at start, found by the
+ * first words of their first line (the file has markup the rendered words do not); null when not found.
+ */
+export function lineOfText(source: string, words: string): number | null {
+  const first = words.split('\n').map((l) => l.trim()).find(Boolean);
+  if (!first) return null;
+  const probe = first.slice(0, 40);
+  const lines = source.split('\n');
+  for (let n = 0; n < lines.length; n++) if (lines[n].includes(probe)) return n + 1;
+  // the words may cross markup (`**bold**`): try the start of them only, then give up
+  const short = probe.split(/\s+/).slice(0, 3).join(' ');
+  if (short.length < 6) return null;
+  for (let n = 0; n < lines.length; n++) if (lines[n].includes(short)) return n + 1;
+  return null;
+}
+
 /** Words as people count them: each CJK character is one, other runs of letters and digits are one. */
 export function wordCount(source: string): number {
   const text = source.replace(/```[\s\S]*?```/g, ' ').replace(/<\/?[a-z][^>\n]*>/gi, ' ').replace(/[#>*_`~|[\]()!-]/g, ' ');
@@ -488,7 +545,21 @@ export interface DocThread {
   prefix?: string;
   suffix?: string;
   resolved?: boolean;
+  /** when the thread was last handed to Claude Code (ISO time); it waits on Claude until a Claude comment comes after it */
+  asked?: string;
   comments: DocComment[];
+}
+
+/** A note on the tab as a whole: a thread pinned to no words (an empty `quote`), listed above the others. */
+export function isTabNote(t: DocThread): boolean {
+  return !t.quote;
+}
+
+/** The thread was handed to Claude Code and Claude has not replied in it since. */
+export function waitsOnClaude(t: DocThread): boolean {
+  if (!t.asked) return false;
+  const asked = Date.parse(t.asked);
+  return !t.comments.some((c) => c.author === 'Claude' && (!Number.isFinite(asked) || !(Date.parse(c.at) < asked)));
 }
 
 export interface DocComments {
@@ -520,6 +591,7 @@ export function parseComments(text: string | undefined): DocComments {
       ...(typeof t.prefix === 'string' ? { prefix: t.prefix } : {}),
       ...(typeof t.suffix === 'string' ? { suffix: t.suffix } : {}),
       ...(t.resolved === true ? { resolved: true } : {}),
+      ...(typeof t.asked === 'string' && t.asked ? { asked: t.asked } : {}),
       comments,
     });
   }
@@ -585,12 +657,21 @@ export function gridToCsv(grid: string[][], hasHeader: boolean): string {
 }
 
 /** What Claude Code is told about the doc the person is looking at, before their request. */
-export function docsViewContext(v: { title?: string; file?: string; heading?: string; selection?: string; block?: string; thread?: string }): string {
+export function docsViewContext(v: { title?: string; file?: string; heading?: string; selection?: string; block?: string; thread?: { id: string; quote: string }; line?: number | null }): string {
   const lines: string[] = [];
   if (v.file) lines.push(`The person has the tab "${v.title || v.file}" open (${v.file}).`);
   if (v.heading) lines.push(`The cursor is in the section "${v.heading}".`);
-  if (v.selection?.trim()) lines.push(`The person selected these words in the tab:\n"""\n${v.selection.slice(0, 1500)}\n"""`);
-  else if (v.block?.trim()) lines.push(`The cursor is in this paragraph:\n"""\n${v.block.slice(0, 500)}\n"""`);
-  if (v.thread) lines.push(`The comment thread in the right column is open, pinned to: "${v.thread}".`);
+  const at = v.line && v.file ? ` (from line ${v.line} of ${v.file})` : '';
+  if (v.selection?.trim())
+    lines.push(
+      `The person selected these words in the tab${at}:\n"""\n${v.selection.slice(0, 1500)}\n"""\nA request to change something means these words: change only them (and what they need around them to read well), unless the request asks for more.`,
+    );
+  else if (v.block?.trim()) lines.push(`The cursor is in this paragraph${at}:\n"""\n${v.block.slice(0, 500)}\n"""`);
+  if (v.thread)
+    lines.push(
+      v.thread.quote
+        ? `The comment thread "${v.thread.id}" in the right column is open, pinned to: "${v.thread.quote}".`
+        : `The comment thread "${v.thread.id}" in the right column is open; it is a note on the tab as a whole.`,
+    );
   return lines.join('\n');
 }

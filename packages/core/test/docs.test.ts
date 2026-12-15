@@ -3,6 +3,12 @@ import {
   blockKey,
   diffBlocks,
   docsViewContext,
+  docLinkTarget,
+  headingBySlug,
+  headingSlug,
+  isTabNote,
+  lineOfText,
+  waitsOnClaude,
   gridToCsv,
   findQuote,
   isDocFile,
@@ -211,5 +217,68 @@ describe('docsViewContext', () => {
   });
   it('leaves out an empty block and a missing thread', () => {
     expect(docsViewContext({ file: 'tabs/a.md', block: '  ' })).toBe('The person has the tab "tabs/a.md" open (tabs/a.md).');
+  });
+});
+
+describe('docsViewContext: where and what', () => {
+  it('gives the selection its line and keeps a change to those words', () => {
+    const c = docsViewContext({ file: 'tabs/plan.md', selection: 'ship it', line: 12 });
+    expect(c).toContain('(from line 12 of tabs/plan.md)');
+    expect(c).toContain('change only them');
+  });
+  it('names an open thread by id, and a note on the whole tab as such', () => {
+    expect(docsViewContext({ thread: { id: 't1', quote: 'the words' } })).toContain('"t1" in the right column is open, pinned to: "the words"');
+    expect(docsViewContext({ thread: { id: 't2', quote: '' } })).toContain('a note on the tab as a whole');
+  });
+});
+
+describe('heading links', () => {
+  it('slugs headings as GitHub does, CJK kept', () => {
+    expect(headingSlug('Risks & fallbacks')).toBe('risks--fallbacks');
+    expect(headingSlug('  What’s next? ')).toBe('whats-next');
+    expect(headingSlug('上线 计划')).toBe('上线-计划');
+  });
+  it('reads in-doc link targets and leaves other links alone', () => {
+    expect(docLinkTarget('#risks')).toEqual({ slug: 'risks' });
+    expect(docLinkTarget('notes.md')).toEqual({ tab: 'notes' });
+    expect(docLinkTarget('./notes.md#%E4%B8%8A%E7%BA%BF')).toEqual({ tab: 'notes', slug: '上线' });
+    expect(docLinkTarget('https://example.com/#a')).toBeNull();
+    expect(docLinkTarget('../assets/x.png')).toBeNull();
+    expect(docLinkTarget('#')).toBeNull();
+  });
+  it('finds the heading a slug names, numbering repeats', () => {
+    const src = '# Plan\n\n## Risks\n\ntext\n\n## Risks\n';
+    expect(headingBySlug(src, 'risks')?.block).toBe(1);
+    expect(headingBySlug(src, 'risks-1')?.block).toBe(3);
+    expect(headingBySlug(src, 'nope')).toBeNull();
+  });
+});
+
+describe('lineOfText', () => {
+  it('finds the line words start on, across markup when it has to', () => {
+    const src = '# Plan\n\nWe **ship** the connector to every workspace.\n\n- one\n- two';
+    expect(lineOfText(src, 'two')).toBe(6);
+    expect(lineOfText(src, 'We ship the connector to every workspace.')).toBeNull();
+    expect(lineOfText(src, 'the connector to every workspace')).toBe(3);
+    expect(lineOfText(src, '   ')).toBeNull();
+  });
+});
+
+describe('comment threads: tab notes and asks', () => {
+  const base = { id: 't', tab: 'a', comments: [] as { id: string; author: string; text: string; at: string }[] };
+  it('a thread with no words is a note on the tab', () => {
+    expect(isTabNote({ ...base, quote: '' })).toBe(true);
+    expect(isTabNote({ ...base, quote: 'x' })).toBe(false);
+  });
+  it('waits on Claude until Claude replies after the ask', () => {
+    const asked = { ...base, quote: 'x', asked: '2026-12-15T10:00:00Z' };
+    expect(waitsOnClaude({ ...base, quote: 'x' })).toBe(false);
+    expect(waitsOnClaude(asked)).toBe(true);
+    expect(waitsOnClaude({ ...asked, comments: [{ id: '1', author: 'Claude', text: 'old', at: '2026-12-15T09:00:00Z' }] })).toBe(true);
+    expect(waitsOnClaude({ ...asked, comments: [{ id: '1', author: 'Claude', text: 'done', at: '2026-12-15T10:01:00Z' }] })).toBe(false);
+  });
+  it('keeps asked through a round trip', () => {
+    const c = parseComments(JSON.stringify({ threads: [{ id: 't', tab: 'a', quote: '', asked: '2026-12-15T10:00:00Z', comments: [] }] }));
+    expect(c.threads[0]).toMatchObject({ quote: '', asked: '2026-12-15T10:00:00Z' });
   });
 });

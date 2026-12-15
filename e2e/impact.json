@@ -235,6 +235,7 @@
         "multi_select",
         "element_move",
         "image_crop",
+        "canvas_sections",
         "canvas_scale",
         "template_values",
         "tweak_text",

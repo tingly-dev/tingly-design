@@ -20,7 +20,7 @@ Datasets are files under `data/` or live read-only SQLite queries. The page is p
 
 ## Docs
 
-Tabs and subtabs of Markdown, comments anchored to the words they quote, AI rewrite of a selection, and export to Markdown, HTML or PDF. Hand a comment thread to Claude Code and it edits the doc and replies in the thread.
+Tabs and subtabs of Markdown, comments anchored to the words they quote (or notes on a whole tab), links between tabs and to headings, AI rewrite of a selection, and export to Markdown, HTML or PDF. Hand a comment thread to Claude Code and it edits the doc and replies in the thread.
 
 ## Motion
 

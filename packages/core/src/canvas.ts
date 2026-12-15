@@ -29,10 +29,14 @@ export interface CropRect {
 export const FULL_CROP: CropRect = { x: 0, y: 0, w: 1, h: 1 };
 
 export type ShapeKind = 'rect' | 'oval' | 'line' | 'arrow' | 'pen' | 'image';
+
+/** What a link card's artifact is, the icon it shows (`linkKind`); the original's set, `design` our canvas. */
+export type LinkCardKind = 'slides' | 'motion' | 'doc' | 'design' | 'dashboard' | 'whiteboard';
 export type ArrowHead = 'none' | 'open' | 'filled';
 
 /**
  * Everything on the canvas that isn't an artboard: sticky notes (no kind),
+ * sections (`section`, a named area behind artboards), link cards (`link`),
  * titles (`title1`) and shapes. Field names follow the original editor so
  * canvases move between the two.
  */
@@ -40,7 +44,7 @@ export interface NoteEntry {
   x: number;
   y: number;
   text?: string;
-  kind?: 'title1' | ShapeKind | string;
+  kind?: 'title1' | ShapeKind | 'section' | 'link' | string;
   /** shapes: box size (rect/oval/pen/image) */
   h?: number;
   /** line/arrow: the end point */
@@ -53,6 +57,11 @@ export interface NoteEntry {
   /** image */
   src?: string;
   alt?: string;
+  /** section: the name drawn above its top edge (a section has no `text`) */
+  name?: string;
+  /** link card: the work it opens, `?p=<project>` or an http(s) address, and what kind of work that is */
+  href?: string;
+  linkKind?: LinkCardKind | string;
   /** image: the part of the file shown, normalized to the picture; absent = the old cover fit over the whole picture */
   crop?: CropRect;
   rotate?: number;
@@ -95,8 +104,13 @@ export function isShape(n: NoteEntry): boolean {
   return n.kind === 'rect' || n.kind === 'oval' || n.kind === 'line' || n.kind === 'arrow' || n.kind === 'pen' || n.kind === 'image';
 }
 
+/** A link card is always drawn at this size, as in the original. */
+export const LINK_CARD = { w: 640, h: 112 } as const;
+
 /** Bounding box of any canvas item, in canvas px. */
 export function noteBox(n: NoteEntry): { x: number; y: number; w: number; h: number } {
+  if (n.kind === 'section') return { x: n.x, y: n.y, w: n.w ?? 0, h: n.h ?? 0 };
+  if (n.kind === 'link') return { x: n.x, y: n.y, w: LINK_CARD.w, h: LINK_CARD.h };
   if (n.kind === 'line' || n.kind === 'arrow') {
     const x2 = n.x2 ?? n.x;
     const y2 = n.y2 ?? n.y;
