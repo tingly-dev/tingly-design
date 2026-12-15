@@ -907,6 +907,31 @@
 }
 
 
+/* a quote whose words left the tab: struck through, with a line saying so */
+.cquote.lost {
+  text-decoration: line-through;
+  text-decoration-color: var(--line-2);
+}
+
+
+/* the state under a thread: its words are gone, or it waits on Claude */
+.cstate {
+  margin: 4px 0 2px;
+  font-size: 12px;
+}
+
+
+.cstate.asked {
+  color: var(--actor-claude);
+}
+
+
+/* the two groups of the rail: notes on the whole tab, then threads on words */
+.cgroup {
+  margin: 4px 0 8px;
+}
+
+
 .ccomment {
   position: relative;
   margin: 6px 0;

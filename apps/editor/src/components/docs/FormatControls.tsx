@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Editor } from '@tiptap/react';
 import { IconExternalLink, IconTypography, IconX } from '@tabler/icons-react';
 import { DOC_COLOR_NAMES } from '@dc/core';
+import { followDocLink } from './docs';
 
 /**
  * The doc toolbar's two controls that follow the selection: open the link the selection is in, and
@@ -11,7 +12,7 @@ import { DOC_COLOR_NAMES } from '@dc/core';
  */
 
 /** Opens the link the selection is in; visible only while a link is, so it subscribes itself (the editor does not re-render on selection moves). */
-export function OpenLink({ editor }: { editor: Editor }) {
+export function OpenLink({ editor, tab }: { editor: Editor; tab: string }) {
   const { t } = useTranslation();
   const [, force] = useState(0);
   useEffect(() => {
@@ -28,7 +29,7 @@ export function OpenLink({ editor }: { editor: Editor }) {
       title={t('docs.format.openLink')}
       onClick={() => {
         const href = editor.getAttributes('link').href;
-        if (href) window.open(String(href), '_blank', 'noopener,noreferrer');
+        if (href && !followDocLink(String(href), tab)) window.open(String(href), '_blank', 'noopener,noreferrer');
       }}
     >
       <IconExternalLink size={16} stroke={1.7} aria-hidden="true" />
