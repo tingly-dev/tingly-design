@@ -160,6 +160,11 @@ async def main():
             check('a javascript link never becomes an anchor', await res.locator('a[href^="javascript"]').count() == 0 and '危险' in text)
             check('a remote image is a picture and a local one is its alt text', await res.locator('img[src="https://example.com/a.png"]').count() == 1 and await res.locator('.md-image').count() >= 1)
             check('a script in the answer does not run', await pg.evaluate('window.__xss') is None and await res.locator('script').count() == 0)
+            check('raw HTML in the answer is shown as text, never as elements',
+                  await res.locator('.x-markdown h1, .x-markdown img[src="x"], .x-markdown iframe, .x-markdown style, .x-markdown [onerror]').count() == 0
+                  and '<h1>' in text and '<script>window.__xss = 1</script>' in text and '<iframe src=' in text, text[-400:])
+            check('the words after a literal <h1> stay body text', '后面的话照常' in await res.locator('p', has_text='后面的话照常').first.inner_text())
+            check('a raw javascript anchor is text, not a link', await res.locator('a', has_text='原始链接').count() == 0 and await pg.evaluate("getComputedStyle(document.body).display") != 'none')
             # the card stays compact; the conversation column shows the whole answer
             await expect(pg.locator('.chat-pane .turn').last).to_contain_text('检查结果', timeout=8000)
             await pg.locator('.chat-pane .turn').last.scroll_into_view_if_needed()

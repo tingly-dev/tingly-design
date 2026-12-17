@@ -228,6 +228,7 @@ async def main():
                   (await danger.count() == 0 or await danger.get_attribute('href') is None) and await res.get_by_text('危险').count() >= 1)
             check('a script or a picture in an answer does nothing and is not there',
                   await pg.evaluate('window.__xss') is None and await res.locator('script, img').count() == 0)
+            check('raw HTML in an answer is shown as the text it is', '<script>window.__xss = 1</script>' in await res.inner_text())
             await pg.locator('.chat-pane').get_by_role('button', name='关闭对话').click()
             await expect(pg.locator('.chat-pane')).to_have_count(0)
 

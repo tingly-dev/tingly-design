@@ -189,8 +189,14 @@ const answer = markdown
       'npm run build',
       '```',
       '',
+      '把标题改成一个 <h1>，后面的话照常。',
+      '',
       '<script>window.__xss = 1</script>',
       '<img src="x" onerror="window.__xss = 2">',
+      '',
+      '<iframe src="https://example.com"></iframe>',
+      '<style>body { display: none }</style>',
+      '<a href="javascript:window.__xss = 3">原始链接</a>',
     ].join('\n')
   : seen.length
     ? `收到 ${1 + seen.length} 条要求。with the inserted message: ${seen.join(' | ')}`

@@ -38,8 +38,9 @@
 解析器是 `@ant-design/x-markdown`（2.9，MIT；依赖 clsx、dompurify、html-react-parser、katex、marked，不牵进 antd）。它动态加载：页面开始时就 `import()`，chunk 没到或加载失败时用原来那份自写的 `chatMarkdown()`（marked 14 + DOMPurify）顶上，所以“没有 x-markdown 就降级”是真的，不是编译期的假设。
 
 - `config: { gfm: true, breaks: true }`。`breaks` 是刻意选的——原来一句只有换行的回答靠 `pre-wrap` 保持分行，换成 Markdown 后单换行必须变成 `<br>`，否则“第一句\n第二句”会被并成一行，是可见的退化。
-- DOMPurify 配置保留 html 基础档案，禁止 `style`、`form`、`input`、`svg`、`math`、`iframe`、`object`、`embed`、`video`、`audio`、`track`、`link`、`meta`、`base`、`script` 和行内的 `style` 属性。答案里可以出现原始 HTML，但脚本、事件处理属性和外来样式都活不下来（`<img onerror>` 也只剩图片）。
-- 链接：`components.a` 只认 `http`、`https`、`mailto`；其余协议（`javascript:`、`data:`、相对路径、锚点）不生成 `<a>`，只留文字。相对路径若可点，会把编辑器本身导航走，所以宁可不可点。
+- **原始 HTML 一律当文字**。Claude Code 谈的正是 HTML 设计文件，回答里常有字面的 `<h1>`、`<div class="card">`；当成标记就会把后面的话变成大号标题，`<style>` 能改掉整个编辑器（嵌在 Tingly Box 里时是宿主页面）的外形，`<img onerror>` 会替页面发请求。所以 Markdown 解析出的 `html` 记号不进 DOM：行内的原地转义，成块的变成一段文字、保留分行（`chatMarkdown.ts` 的 `rawHtmlAsText`，x-markdown 经 `config.renderer` 用同一个函数，另开 `escapeRawHtml`）。Markdown 自己的标题、列表、代码、链接照常；代码块和行内代码里的 HTML 本来就是转义的文本。没有“允许部分安全标签”的白名单：回答需要的结构 Markdown 都有，白名单只会让“这个 `<h1>` 显示成什么”取决于标签名。
+- DOMPurify 仍在后面兜底（html 基础档案，禁止 `style`、`form`、`input`、`svg`、`math`、`iframe`、`object`、`embed`、`video`、`audio`、`track`、`link`、`meta`、`base`、`script` 和行内的 `style` 属性），只防渲染器自己出错，不再是主要防线。两套渲染器的选项在 `chatMarkdown.ts` 一处（`CHAT_MARKDOWN`），`ChatMarkdown` 只加组件。
+- 链接：`components.a`（和退回渲染器）都问 `chatLink`，只认 `http`、`https`、`mailto` 和页面链接；其余协议（`javascript:`、`data:`、相对路径、锚点）不生成 `<a>`，只留文字。相对路径若可点，会把编辑器本身导航走，所以宁可不可点。
 - 图片：`components.img` 只加载 `http(s)`，带 `loading="lazy"` 和 `referrerpolicy="no-referrer"`；本地路径（`uploads/…`）或奇怪协议不生成 `<img>`，显示 alt 文字和地址。以前的版本完全不加载图片，现在按用户要求支持图片，但仍不让答案替页面向任意协议发请求。
 - 代码块：`components.pre` 输出 `.md-code`（语言标签 + `<pre><code>`）。“复制”按钮是 React 组件的一部分，不是答案 HTML 里能伪造的控件。点击复制 `pre` 的原文，按钮显示“复制 → 已复制”一秒多；剪贴板不可用（或页面没有焦点）时退化为选中这段代码，⌘C 仍然可用。
 
@@ -88,4 +89,5 @@
 - 加载不到 x-markdown 时退回 `chatMarkdown.ts`：一个模块级 `Marked` 实例 + `DOMPurify.sanitize` + `dangerouslySetInnerHTML`，复制按钮和链接的 `target/rel` 在 `useLayoutEffect` 里补。两套都可用，切换不改变 `.run-result` 的契约。
 - 复制失败时选中代码依赖 `document.createRange`，不依赖应用的选择状态，所以画布里选中的元素不受影响。
 - `agent.css` 里 `.run-result.md` 的规则按 `.run-result` 之后放置；`agent-dock.css` 的 `.turn-body .run-result`（限高与可选）继续生效。
-- e2e：`e2e/fake-claude` 在请求含 `MARKDOWN` 时回一段含标题、粗体、列表、表格、代码、安全/不安全链接、远程 / 本地图片和原始 `<script>` / `<img onerror>` 的答案；`chat_interject.py` 断言 x-markdown 的结构、复制、链接、图片、脚本不执行，以及流式块只出现一次；`chat_copy.py` 与 `chat_panel.py` 的选中、⌘C 和文本断言照旧通过。
+- 单测：`apps/editor/test/chatMarkdown.test.ts` 在 happy-dom 里对两套渲染器断言字面标签、脚本 / 事件属性 / iframe / style、`javascript:` 链接和代码块里的 HTML 都只是文字，Markdown 照常。
+- e2e：`e2e/fake-claude` 在请求含 `MARKDOWN` 时回一段含标题、粗体、列表、表格、代码、安全/不安全链接、远程 / 本地图片、字面 `<h1>` 和原始 `<script>` / `<img onerror>` / `<iframe>` / `<style>` / `javascript:` 锚点的答案；`chat_interject.py` 断言 x-markdown 的结构、复制、链接、图片、原始 HTML 显示为文字且不生效，以及流式块只出现一次；`chat_copy.py` 与 `chat_panel.py` 的选中、⌘C 和文本断言照旧通过。
