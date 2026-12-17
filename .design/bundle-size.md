@@ -18,7 +18,7 @@
    - `@dc/editor-kit`、`@dc/ui`、`@dc/portal` 没有声明：editor-kit 的 `i18n.ts` 在模块顶层初始化 i18next，`Dialog.tsx` 在顶层挂 focusin 监听，别处依赖这些已经发生。
 2. **字体只留 woff2**：`apps/editor/vite.config.ts` 的 `woff2Only` 在 `@font-face` 给了 woff2 时删掉其余格式。KaTeX 的 20 个字形各带 woff2、woff、ttf；编辑器支持的浏览器都读 woff2，另两种在 SPA 里从不被请求，却占包体；在 SDK 的库模式里（Vite 库模式把所有资源内联成 base64），它们原样进了 `styles.css`，每个宿主都得下载。SPA 与 SDK 用同一个插件。
 3. **都压缩**：`cli.mjs` 用 esbuild `minify` 加 `keepNames`（服务端的错误栈还能读出函数和类名）；SDK 的 Vite 库模式默认只改名不去空白，用 `rolldownOptions.output.minify: { codegen: true }` 补上，和 SDK 其余 esbuild 入口一致，`/*#__PURE__*/` 注释仍保留给宿主打包器摇树。sandbox 和 SPA 本来就压缩。
-4. **重复依赖靠覆盖收拢，只在同一大版本内**：`chevrotain` 把 `lodash-es` 钉在 4.17.21，mermaid 的其余依赖用 4.18.1，`pnpm-workspace.yaml` 的 `overrides` 把前者指向后者。跨大版本的重复不靠覆盖解决（见下）。
+4. **重复依赖靠覆盖收拢，只在同一大版本内**：需要时在 `pnpm-workspace.yaml` 的 `overrides` 把一个被钉死的旧补丁版本指向同大版本的新版（mermaid 11 时代的 `lodash-es` 就是这样，mermaid 13 后已不需要）。跨大版本的重复不靠覆盖解决（见下）。
 
 ## 数字
 
@@ -37,12 +37,12 @@
 
 ## 依赖版本
 
-- **marked 与 DOMPurify 跟随 x-markdown**：core、export 与编辑器用 marked 16、DOMPurify 3.5.1，和 x-markdown 2.10 同一份；剩下的 marked 13（mermaid 11.4）和 17（tiptap）不在我们手里。DOMPurify 3.3 起经 `Node.prototype` 的 `nodeName` 读节点名以防覆盖，happy-dom 只在子类上给出名字，所以 `chatMarkdown.test.ts` 让 happy-dom 的 Node 照浏览器那样回答；真 Chromium 里结果本来就对。
-- **mermaid 停在 11.4.1**：11.17 不再带 langium / chevrotain，但 `@mermaid-js/parser` 把所有图的语法打成一大块，编辑器与 SDK 各多约 1 MB（压缩后）；13 拆成按图注册的包，只装用得到的图可能更小，但会少支持图种，是产品取舍，待定。
+- **marked 与 DOMPurify 跟随 x-markdown**：core、export 与编辑器用 marked 16、DOMPurify 3.5.1，和 x-markdown 2.10 同一份；剩下的 marked 17 是 tiptap 的，不在我们手里。DOMPurify 3.3 起经 `Node.prototype` 的 `nodeName` 读节点名以防覆盖，happy-dom 只在子类上给出名字，所以 `chatMarkdown.test.ts` 让 happy-dom 的 Node 照浏览器那样回答；真 Chromium 里结果本来就对。
+- **mermaid 13**：13 把每种图拆成单独的包（`@mermaid-js/diagram-*`），`mermaid` 的默认入口按需加载，文档里出现哪种图才取那一块；cytoscape、langium、chevrotain、lodash-es 和 marked 13 都不再进来。代价是图种比 11 多（zenuml、wardley、json 等），包体（不是首屏）比 11.4 多约 0.4 MB。只装用得到的图（`mermaid/slim` 加 `registerPlugins`）可以再小，但会少支持图种，没做。
 - **SDK 不内联字体**：Vite 库模式强制内联，改成文件需要宿主额外伺服字体文件，是 SDK 契约的变化（[sdk-package.md](./sdk-package.md)）。
 
 ## 还开着的
 
 - **界面文案按语言懒加载**：`@dc/i18n` 把中英两套文案都打进首屏（未压缩约 300 KB）。只加载当前语言、切换时再取另一套，首屏还能少一截；要动 i18next 的同步初始化和服务端的 `trOf`。
 - **SDK 的 KaTeX 样式随公式懒加载**：SPA 里 KaTeX 的 CSS 跟着公式块一起懒加载；SDK 的库模式把所有 CSS 并进 `styles.css`，KaTeX 的 woff2 仍以 base64 占约 340 KB。
-- **mermaid**：未压缩约 1.6 MB（含 cytoscape、langium、chevrotain），已经只在文档里出现图表时才加载，只占包体不占首屏。
+- **mermaid 的图种**：要不要只注册文档里常用的几种图，换更小的包体。
