@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite';
+import { woff2Only } from './vite.config';
 
 // Separate from the SPA: the host owns React, routing and stylesheet loading.
 export default defineConfig({
   base: './',
   // Prefix at build time rather than requiring @scope support from the host WebView.
-  css: { postcss: { plugins: [{
+  css: { postcss: { plugins: [woff2Only, {
     postcssPlugin: 'design-sdk-scope',
     Once(root) {
       const scope = ':where([data-design-editor], [data-design-portals])';
@@ -45,6 +46,9 @@ export default defineConfig({
     rolldownOptions: {
       onwarn(warning, warn) { if (warning.code !== 'MODULE_LEVEL_DIRECTIVE') warn(warning); },
       external: /^react(?:-dom)?(?:\/|$)/,
+      // ES library mode mangles but keeps whitespace; drop it too, as the SDK's esbuild entries (client, portal,
+      // preview) already do. Comments still keep the pure annotations a host's bundler tree-shakes by.
+      output: { minify: { codegen: true } },
       plugins: [{
         name: 'sdk-browser-entry',
         transform(code, id) {
