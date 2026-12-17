@@ -28,12 +28,13 @@ import {
   type DcNode,
 } from './parse';
 import { SLIDE_TAGS } from './slides';
-import { sceneFile } from './motion';
-import { faceMarkup, googleFace, type DeckFace } from './deck';
+import { sceneFile, sceneIdOf } from './motion';
+import { faceMarkup, googleFace, slideFile, slideIdOf, type DeckFace } from './deck';
 import { convertSlide as convertSlideToScene, type ConvertNote } from './deckToMotion';
 import { applyTagEdits, editTag } from './tagEdit';
 
-export type PageKind = 'design' | 'slides' | 'motion';
+import type { PageKind } from './kinds';
+export type { PageKind };
 
 /** One page read from a project, with the size and faces its index gives it. */
 export interface PageUnit {
@@ -140,9 +141,21 @@ export function uniquePageId(kind: PageKind, stem: string, taken: Iterable<strin
   }
 }
 
+/** Where each page kind keeps a page: its file from its id, and its id from a file (null when not a page). */
+const PAGE_FILES: Record<PageKind, { path: (id: string) => string; id: (file: string) => string | null }> = {
+  design: { path: (id) => id, id: (file) => file },
+  slides: { path: slideFile, id: slideIdOf },
+  motion: { path: sceneFile, id: sceneIdOf },
+};
+
 /** The page file a kind writes. */
 export function pagePath(kind: PageKind, id: string): string {
-  return kind === 'slides' ? `slides/${id}.html` : kind === 'motion' ? sceneFile(id) : id;
+  return PAGE_FILES[kind].path(id);
+}
+
+/** The page id a page kind's file names, or null when the file is not one of its pages. */
+export function pageIdOf(kind: PageKind, file: string): string | null {
+  return PAGE_FILES[kind].id(file);
 }
 
 // ---------------------------------------------------------------- reading a page

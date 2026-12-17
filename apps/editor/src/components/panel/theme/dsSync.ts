@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  isDsKind,
   CANVAS_FILE,
   DECK_FILE,
   DOC_INDEX,
@@ -81,7 +82,7 @@ function setThemeRecord(kind: 'design' | 'slides' | 'docs', text: string, record
 export async function syncDesignSystem(namespace: string): Promise<void> {
   const s = useStore.getState();
   const project = s.project;
-  if (!project || (s.kind !== 'design' && s.kind !== 'slides' && s.kind !== 'docs')) return;
+  if (!project || !isDsKind(s.kind)) return;
   const kind = s.kind;
   const inst = installedOf(s).find((x) => x.record.namespace === namespace);
   if (!inst) return;

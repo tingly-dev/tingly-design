@@ -11,7 +11,7 @@ import { PROJECT_KINDS, type ProjectKind } from './kinds';
 import { SLIDE_W, SLIDE_H } from './slideBase';
 export { SLIDE_BASE_CSS, SLIDE_W, SLIDE_H } from './slideBase';
 
-export { PROJECT_KINDS, type ProjectKind } from './kinds';
+export { PROJECT_KINDS, KIND_TRAITS, isPageKind, isDsKind, type ProjectKind, type DsKind } from './kinds';
 
 export const DECK_FILE = 'deck.json';
 

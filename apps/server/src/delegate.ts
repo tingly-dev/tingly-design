@@ -230,13 +230,13 @@ export function forgetConversation(project: string): void {
 }
 
 /** What differs per kind in a Claude Code request: how the folder and the open file are named, the system prompt, the tools beyond reading and editing, and the kind's format reference. */
-const DELEGATE: Record<ProjectKind, { folder: string; viewing: string; system: string; tools: string[]; images: boolean; skill: string }> = {
-  design: { folder: 'Canvas', viewing: 'artboard', system: SYSTEM + LINKED_NOTE, tools: [], images: true, skill: 'dc-canvas' },
-  slides: { folder: 'Deck', viewing: 'slide', system: SLIDES_SYSTEM + LINKED_NOTE, tools: [], images: true, skill: 'slides' },
-  'design-system': { folder: 'Design system', viewing: 'file', system: DS_SYSTEM, tools: [], images: false, skill: 'design-system' },
-  dashboard: { folder: 'Dashboard', viewing: 'page file', system: DASH_SYSTEM, tools: ['Bash(node scripts/dash-query.mjs:*)'], images: false, skill: 'dashboard' },
-  docs: { folder: 'Doc', viewing: 'tab', system: DOCS_SYSTEM + LINKED_NOTE, tools: [], images: true, skill: 'docs' },
-  motion: { folder: 'Motion', viewing: 'scene', system: MOTION_SYSTEM + LINKED_NOTE, tools: [], images: true, skill: 'motion' },
+const DELEGATE: Record<ProjectKind, { folder: string; viewing: string; system: string; tools: string[]; images: boolean; skill: string; /** whether the editor's self-check writes .runs.json for it (slides says so in its own system text) */ runs: boolean }> = {
+  design: { folder: 'Canvas', viewing: 'artboard', system: SYSTEM + LINKED_NOTE, tools: [], images: true, skill: 'dc-canvas', runs: true },
+  slides: { folder: 'Deck', viewing: 'slide', system: SLIDES_SYSTEM + LINKED_NOTE, tools: [], images: true, skill: 'slides', runs: false },
+  'design-system': { folder: 'Design system', viewing: 'file', system: DS_SYSTEM, tools: [], images: false, skill: 'design-system', runs: false },
+  dashboard: { folder: 'Dashboard', viewing: 'page file', system: DASH_SYSTEM, tools: ['Bash(node scripts/dash-query.mjs:*)'], images: false, skill: 'dashboard', runs: false },
+  docs: { folder: 'Doc', viewing: 'tab', system: DOCS_SYSTEM + LINKED_NOTE, tools: [], images: true, skill: 'docs', runs: true },
+  motion: { folder: 'Motion', viewing: 'scene', system: MOTION_SYSTEM + LINKED_NOTE, tools: [], images: true, skill: 'motion', runs: true },
 };
 
 /**
@@ -324,7 +324,7 @@ export function delegateSystemText(kind: ProjectKind, skillFile: string, image: 
   const profile = DELEGATE[kind];
   // the format reference lives in this build, not in the run's own folder: name it absolutely
   const systemOf = profile.system.replace(/\.claude\/skills\/[\w-]+\/SKILL\.md in the current directory/g, skillFile).replace(/Do not run builds, servers or browsers\./g, NOT_BUILD);
-  const runsNote = kind === 'design' || kind === 'docs' || kind === 'motion' ? `\n${RUNS_NOTE}` : '';
+  const runsNote = profile.runs ? `\n${RUNS_NOTE}` : '';
   const motionNote = kind === 'motion' && cli ? `\n${motionToolsNote(cli, absProject)}` : '';
   return `${systemOf}${image ? '\n' + image : ''}\n${PUNCTUATION}\n${STEPWISE}${runsNote}\n${verifyNote(cli, absProject)}${motionNote}`;
 }

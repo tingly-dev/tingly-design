@@ -1,4 +1,4 @@
-import { LOCK_ATTR, attr, layoutFile, rootElement, sceneFile, slideFile, type DcElement, type HumanOp, type StyleSet } from '@dc/core';
+import { LOCK_ATTR, attr, layoutFile, rootElement, sceneFile, slideFile, type DcElement, type HumanOp, type ProjectKind, type StyleSet } from '@dc/core';
 import { canvasOf, display, parsed, sameSel, selKey, useStore, type Sel, type State } from './store';
 import { editElement } from './editEngine';
 
@@ -88,13 +88,31 @@ export function selectedElements(s: State = useStore.getState()): { file: string
   return out;
 }
 
+/**
+ * The one file a kind shows on its stage: the slide (or the layout being edited) of a deck, the scene
+ * of a motion piece. A canvas shows a page of many artboards and the other kinds no element file, so
+ * they have none.
+ */
+const STAGE_FILE: Record<ProjectKind, ((s: State) => string | null) | null> = {
+  slides: (s) => (s.layout ? layoutFile(s.layout) : s.slide ? slideFile(s.slide) : null),
+  motion: (s) => (s.motionView?.scene ? sceneFile(s.motionView.scene) : null),
+  design: null,
+  docs: null,
+  dashboard: null,
+  'design-system': null,
+};
+
+/** The file on stage in a deck or a motion piece, else null. */
+export function stageFile(s: State): string | null {
+  return (s.kind && STAGE_FILE[s.kind]?.(s)) || null;
+}
+
 /** The files Select all reaches: the artboard the selection is in, or the page / slide / scene on stage. */
 function selectAllTargets(s: State): string[] {
-  if (s.kind === 'slides') {
-    const file = s.layout ? layoutFile(s.layout) : s.slide ? slideFile(s.slide) : null;
+  if (s.kind && STAGE_FILE[s.kind]) {
+    const file = stageFile(s);
     return file ? [file] : [];
   }
-  if (s.kind === 'motion') return s.motionView?.scene ? [sceneFile(s.motionView.scene)] : [];
   const c = canvasOf(s);
   const page = s.page || c.pages[0]?.id || '';
   const one = s.selection && (s.selection.kind === 'el' || s.selection.kind === 'board') ? s.selection.file : null;
