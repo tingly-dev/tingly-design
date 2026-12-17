@@ -3,6 +3,3 @@ packages:
   - apps/*
 onlyBuiltDependencies:
   - esbuild
-overrides:
-  # chevrotain pins 4.17.21 exactly; mermaid's other dependencies take 4.18.1, so the editor carried both
-  lodash-es@4.17.21: 4.18.1

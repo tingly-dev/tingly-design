@@ -64,13 +64,12 @@ export async function drawDiagram(into: HTMLElement, source: string, light = fal
       startOnLoad: false,
       securityLevel: 'strict',
       theme: !light && document.documentElement.dataset.scheme === 'dark' ? 'dark' : 'default',
-      flowchart: { htmlLabels: false },
     });
     const id = `rc-${++counter}`;
     try {
       return (await mermaid.render(id, source)).svg;
     } finally {
-      // a failed render leaves its error drawing in the page
+      // mermaid 11 left a failed render's error drawing in the page; 13 does not, but nothing of a render may stay
       document.getElementById(id)?.remove();
       document.getElementById(`d${id}`)?.remove();
     }

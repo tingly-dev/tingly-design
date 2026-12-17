@@ -38,7 +38,7 @@
 | 标题 h1–h6、段落、粗体 / 斜体 / 删除线、行内代码、引用、列表（含任务项）、分割线、表格 | 带内联样式的同名标签，样式来自文档的 `DocLook`（没穿系统：文档自己的样子；穿了系统：它的页面、文字、线、卡片、强调色、字体和圆角，页面色随文章走一个 `background-color`，所以深色系统贴出去也是它的样子）；`code` 明确写出文档里的灰底（公众号编辑器会给裸 `<code>` 自己加一个）；**不写 `font-family`**（官方[开发规范](https://developers.weixin.qq.com/doc/service/guide/product/plugin_spec.html)明确不建议：平台有自己的默认字体栈，自设字体在 iOS 17+ 会不一致），标题粗细仍随 look 的 `headingWeight`；颜色名（`data-color`）用 `DOC_COLORS` 的浅色值，`<mark>` 写成带底色的 `span`；嵌套列表紧贴上一项，不带独立列表的间距 |
 | 链接 | 指向公众号文章（`mp.weixin.qq.com`）的保持 `<a>`；其他地址在文章里点不开，改成带编号的 `span[n]`，文末追加"参考链接"列表（同一地址一个号；链接文字就是地址本身的不再列）|
 | 本地图片 | 取回字节，宽度超过 1080 缩到 1080，大于 1MB 的存成 JPEG（0.85），SVG 画成 2 倍 PNG，GIF 原样；内联为 `data:`；读不到的留成文字说明并列进问题清单。远程图原样保留并提示（编辑器可能不加载）。**不写固定宽度**（官方规范不建议，窄屏会溢出/宽屏不居中），只有 `max-width:100%`，另按官方建议带 `data-w`（图片原始像素宽），平台校验器用它兜底 |
-| Mermaid、LaTeX 围栏 | 编辑器按浅色画成图片（Mermaid 用 `htmlLabels:false` 的 SVG 再画成 PNG，公式用 KaTeX 画在屏外节点再取图），2 倍，白底；画不出来的列进问题清单 |
+| Mermaid、LaTeX 围栏 | 编辑器按浅色画成图片（Mermaid 的 SVG（13 起文字默认就是 SVG 文本，不用 foreignObject）再画成 PNG，公式用 KaTeX 画在屏外节点再取图），2 倍，白底；画不出来的列进问题清单 |
 | CSV / TSV 围栏 | 真表格 |
 
 画 SVG 成图时一律走 `data:` 地址，不走 `blob:`：Mermaid 的标签里有 `foreignObject`，从 `blob:` 地址载入再画到画布会让画布“被污染”、取不出 PNG（做的时候真遇到了，那一块被当成画不出来而略去）。
