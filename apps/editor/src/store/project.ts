@@ -27,7 +27,6 @@ export interface ProjectCtx {
   initialPane(kind: ProjectKind): PaneId | null;
   /** the inspector tab the project opens on (the files list used to be a pane of its own) */
   initialPanelTab(kind: ProjectKind): PanelTab;
-  initialChatOpen(kind: ProjectKind, pane: PaneId | null): boolean;
 }
 
 let stopEvents: (() => void) | null = null;
@@ -66,7 +65,7 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   const panelTab = kind ? ctx.initialPanelTab(kind) : 'props';
   const compactInspector = !!host && !!kind && needsCompactInspector(kind, host.root.clientWidth);
   const pane = kind && !compactInspector ? ctx.initialPane(kind) : null;
-  ctx.set((s) => ({ files: entries, journal, loaded: true, kind, pane, compactInspector, panelTab, chatOpen: kind && builtinEnabled('agent') ? ctx.initialChatOpen(kind, pane) : false, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
+  ctx.set((s) => ({ files: entries, journal, loaded: true, kind, pane, compactInspector, panelTab, shortcutsOpen: false, searchOpen: false, versionsOpen: false, conversation: s.conversation ?? conversation, turns }));
   if (kind === 'slides') {
     const ids = slideIds(ctx.get());
     const want = editorQuery().get('s');

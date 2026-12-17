@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { layoutFile } from '@dc/core';
 import { deckOf, display, useSlideIds, useStore } from '../../store';
 import { goToSlide } from './slides';
-import { KindChat, KindContext, KindJournal, KindPanel } from '../KindOverlays';
+import { KindContext, KindJournal, KindPanel } from '../KindOverlays';
 import { PromptBar } from '../PromptBar';
 import { ExpandPanel } from '../ContentForm';
 import { Present } from './Present';
@@ -16,8 +16,7 @@ import { watchSlides } from './selfCheck';
 export function SlidesApp() {
   const loaded = useStore((s) => s.loaded);
   const pane = useStore((s) => s.pane);
-  const chatOpen = useStore((s) => s.chatOpen);
-  const panelOpen = pane === 'inspector' || pane === 'review';
+  const panelOpen = pane === 'inspector' || pane === 'review' || pane === 'chat';
   const present = useStore((s) => !!s.present);
   const slide = useStore((s) => s.slide);
   const layout = useStore((s) => s.layout);
@@ -53,8 +52,7 @@ export function SlidesApp() {
   return (
     <>
     {!present && <SlidesTopBar />}
-    <div className={`app slides${chatOpen && !present ? ' with-chat' : ''}`} data-mode={present ? 'play' : 'edit'}>
-      <KindChat when={chatOpen && !present} />
+    <div className="app slides" data-mode={present ? 'play' : 'edit'}>
       <Strip />
       <main className="stage">
         <TopLeft />

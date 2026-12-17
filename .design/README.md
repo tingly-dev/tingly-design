@@ -49,7 +49,7 @@
 | [self-design.md](./self-design.md) | 自身设计稿：用一个画布项目（`projects/tingly-design-ui-canvas`）画 Tingly Design 自己的界面——整体结构、外壳、启动页、六种类型、顶栏和菜单、请求栏、主题 token；画到什么程度，先画再改代码，代码变了同一个 PR 里重画 | 已实施；§5 是没定的 |
 | [workspace-boundary.md](./workspace-boundary.md) | 宿主导航、Console、工作台服务与各编辑器布局的职责和生命周期 | 已实施 |
 | [top-bar.md](./top-bar.md) | 顶栏：宿主动作与能力过滤、六种类型共用的一条栏——项目名、同步状态、导入 / 导出放哪，反馈、点星、语言、外观为什么在最右；浮栏只留工具 | 已实施 |
-| [right-panel.md](./right-panel.md) | 右侧栏：只把画布的文件列表收进右栏作为一个 Files 页签（MUI scrollable Tabs）；顶栏少一个 14px 的 Files 图标，右栏这一组保持 16px / 1.6、选中态不变；Comments、Review、Git 提交与时钟 / Changes / Stages、导入导出、看板 Sources/Code、文档 Earlier versions 都不动；状态迁移、宽度合并与 e2e | 已实施（2026-12-10） |
+| [right-panel.md](./right-panel.md) | 右侧栏：只把画布的文件列表收进右栏作为一个 Files 页签（MUI scrollable Tabs）；顶栏少一个 14px 的 Files 图标，右栏这一组保持 16px / 1.6、选中态不变；Comments、Review、Git 提交与时钟 / Changes / Stages、导入导出、看板 Sources/Code、文档 Earlier versions 都不动；状态迁移、宽度合并与 e2e ；对话页签共用同一条页签条（见 chat-panel.md） | 已实施（2026-12-10） |
 | [editor-themes.md](./editor-themes.md) | 编辑器外壳的主题：一份注册表（`THEMES`）推出预设、外观菜单和脚本 API，名字只在 i18n；调色板一份预设一份文件、同步脚本按文件夹拷贝；首屏由 `base.css` 兜底 | 已实施 |
 | [dialog.md](./dialog.md) | 对话框：所有模态框共用一个 MUI `Dialog`——遮罩、标题和关闭、焦点进出、Tab 留在框内、Esc 和菜单的先后 | 已实施 |
 | [menu.md](./menu.md) | 弹出菜单的焦点与高亮：打开时焦点进第一项但不画高亮，方向键 / Tab 才亮，hover 与键盘互斥，禁用项不参与；为什么 `:focus-visible` 在沙箱右键后会误判 | 已实施 |
@@ -121,13 +121,13 @@
 | [live-pointers.md](./live-pointers.md) | 实时编辑指针：谁在改、改到哪里（每个参与者一个带颜色和名字的鼠标光标，从改动推出位置或先声明，不动就淡出）；为什么不做跟随和 CRDT、为什么放在 core | 已实施（画布、幻灯片、动效、文档）；§7 是没做的 |
 | [agent-feedback.md](./agent-feedback.md) | 请求栏和 agent 执行反馈：底部紧凑摘要 + 单行记录、计时、停止、失败一行原因、撤销整次运行；详情在对话栏 | 已实施；§8 是没做的 |
 | [progressive-edit.md](./progressive-edit.md) | AI 编辑的渐进上屏：输入侧本来逐笔，渲染侧沙箱增量调和（类按脚本缓存、兄弟按开标签记名）、看板页面帧和设计系统预览双帧交接、委托提示的分笔落盘，以及仍整块刷新的地方和原因 | 已实施；§6 是没做的 |
-| [chat-panel.md](./chat-panel.md) | 对话面板：对话是最左边的一条独立栏，类型自己的列表整体右移，右侧属性 / 批注 / 数据来源照旧并可与对话同屏；栏里是一份能回头读的对话记录（每轮的请求、步骤、回答、改动），存在服务端，命令行和 MCP 的请求也在里面；窄窗口禁用而不是自动换；草稿跨开合 | 已实施；§7 是没做的 |
+| [chat-panel.md](./chat-panel.md) | 对话面板：对话是右侧栏页签条里的一个页签（排在每条页签条的第一个：画布 / 幻灯片 / 动效在检查器页签之前，文档在批注前，看板在数据来源、代码前，设计系统独占右栏），内建 Agent 可用时才有、不可用时不留空位；左列不动；页签里是一份能回头读的对话记录（每轮的请求、步骤、回答、改动），存在服务端，命令行和 MCP 的请求也在里面；草稿和运行跨页签 | 已实施；§7 是没做的 |
 | [chat-transcript.md](./chat-transcript.md) | 对话记录的呈现：一轮怎么读（右对齐气泡、全宽 Markdown、折叠的运行摘要、工具行、时间分隔与悬停的时间 / 复制）、运行中与失败 / 停止 / 撤销状态、空态与回到最新；尺寸颜色取自 MUI 主题的明暗两套；对话栏完整铺开，底部运行卡片只复用工具行与运行合计，做成紧凑 feed；从 Tingly Box 的 transcript 移植 | 已实施（对话栏完整；底部卡片紧凑；没做的见 §8） |
-| [chat-pane.md](./chat-pane.md) | 对话放在右侧一栏（被否掉的方案）：把左边还给类型自己的列表，删掉请求栏的位置菜单、外壳和 `ListColumn`；对话成为每种类型的一个右侧面板，代价是对话和属性不能同屏 | 未采纳；现行设计见 chat-panel.md |
+| [chat-pane.md](./chat-pane.md) | 对话放在右侧一栏（独立面板、顶掉右栏）：位置菜单、外壳和 `ListColumn` 的删除，各类型的数值与取舍 | 部分采纳：对话回到右侧，但作为右栏页签，见 chat-panel.md |
 | [conversation-markdown.md](./conversation-markdown.md) | 对话里的回答按 Markdown 读：共用的 `ChatMarkdown` 用 x-markdown（GFM + 消毒；加载不到退回首写的 marked + DOMPurify）、带语言和复制的代码框、只认 http/https/mailto 的链接、只加载 http(s) 的图片 | 已实施；§5 是没做的 |
 | [chat-interject.md](./chat-interject.md) | 运行中插入消息：stream-json stdin 把人的话在工具调用之间送进正在跑的一轮，`已插入 / 已读到 / 未送达 / 已排队` 四种状态来自 CLI 的回显；停止时未读的留在记录里可放回输入框；不支持流式输入的 claude 排队成为下一轮；`--include-partial-messages` 的增量回答流式渲染 | 已实施；§7 是没做的 |
-| [side-columns.md](./side-columns.md) | 边栏的宽度：对话栏、检查器、缩略图列、标签页、批注、导航、数据来源，每一列都能拖动边来调整宽度、方向键微调、双击恢复，各列分别记在本机 | 已实施；§5 是没做的；§6 底部条的固定高度与拖动（动效元素行） |
-| [agent-panel.md](./agent-panel.md) | 请求栏的位置：底部（默认，卡片平时一行）或最左边的对话栏、请求历史、明确的"新对话"按钮（清上下文、留历史）、项目的 Claude Code 对话由服务端保存 | 已实施；§5 是没做的 |
+| [side-columns.md](./side-columns.md) | 边栏的宽度：检查器（对话页签同宽）、缩略图列、标签页、批注、导航、数据来源，每一列都能拖动边来调整宽度、方向键微调、双击恢复，各列分别记在本机 | 已实施；§5 是没做的；§6 底部条的固定高度与拖动（动效元素行） |
+| [agent-panel.md](./agent-panel.md) | 请求栏的位置：底部（默认，卡片平时一行）或右栏的对话页签、请求历史、明确的"新对话"按钮（清上下文、留历史）、项目的 Claude Code 对话由服务端保存 | 已实施；§5 是没做的 |
 | [design-ui.md](./design-ui.md) | 编辑器的 UI 层：CSS token 为运行时真相，MUI 主题由同一份 token 映射；共存规则、token → MUI 映射表、体积、侧栏外壳原语、迁移顺序与明确不做 | 主题、请求栏、右侧栏页签与已迁移的侧栏（Review / 看板 Sources·Code / 文档评论 / 文档标签与大纲 / 幻灯片缩略图列 / 动效检查器标题 / 画布图层树与文件列表 / 检查器分区标题 / 设计系统左导航）已实施；其余侧栏与对话框按需迁移 |
 | [composer.md](./composer.md) | 请求栏的外形与交互：MUI 卡，头（目标 / 停靠 / 新对话 / 历史 / 折叠）、一条书写线（回形针 · 输入 · chips · 停止 / 发送）、窄列换行；底部运行卡片是请求一行回显 + 紧凑摘要 + 单行记录，点开在对话栏定位；移植 Tingly Box 的 composer 与 transcript 行，保留编辑器业务与文案；§6 是联网调研的对照 | 已实施（#668 停靠一并完成） |
 | [ai-settings.md](./ai-settings.md) | AI 模型设置：Claude Code（本地登录 / Tingly Box / 自定义地址）和 ImageGen 两张卡，各带自己的连接；令牌可在保存时取用另一张卡的；环境变量 > 已保存 > 默认；Tingly Box 为推荐；旧的共用连接文件读成这些卡 | 已实施；§6 是没做的 |

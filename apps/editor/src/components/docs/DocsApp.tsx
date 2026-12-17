@@ -6,7 +6,8 @@ import { Menu, MenuItem } from '../Menu';
 import { RowMenu } from '../RowMenu';
 import { InlineRename } from '../InlineRename';
 import { SideResizer } from '../SideResizer';
-import { KindChat, KindJournal } from '../KindOverlays';
+import { KindJournal } from '../KindOverlays';
+import { ChatColumn } from '../ChatPane';
 import { SidebarHeader, SidebarRow, SidebarSection } from '../../ui/sidebar';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import {
@@ -348,7 +349,7 @@ export function DocsApp() {
   const saving = useStore(isSaving);
   const journalOpen = useStore((s) => s.journalOpen);
   const rail = useStore((s) => s.pane === 'comments');
-  const chat = useStore((s) => s.chatOpen);
+  const chat = useStore((s) => s.pane === 'chat');
   const comments = useComments();
   const [pop, setPop] = useState<'versions' | 'theme' | null>(null);
   const { look, worn, tokens } = useDocLook();
@@ -400,8 +401,7 @@ export function DocsApp() {
 
   const order = tabOrder(d);
   return (
-    <div className={`app docs${rail ? ' with-rail' : ''}${chat ? ' with-chat' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
-      <KindChat when={chat} />
+    <div className={`app docs${rail || chat ? ' with-rail' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
       <KindTopBar title={{ value: d.title, label: t('docs.title.label'), hint: t('docs.title.renameHint'), onRename: (v) => editDoc((x) => (x.title = v), 'doc renamed') }}>
         <span className="hint">{t('docs.app.words', { count: words })}</span>
         <div className="popwrap">
@@ -478,6 +478,7 @@ export function DocsApp() {
         />
       </main>
       {rail && <CommentsRail />}
+      {chat && <ChatColumn kind="docs" />}
       <KindJournal />
     </div>
   );

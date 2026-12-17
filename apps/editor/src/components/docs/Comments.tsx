@@ -1,3 +1,4 @@
+import { ColumnTabs, columnTabbed } from '../panel/SideTabs';
 import { Box } from '@mui/material';
 import { SideResizer } from '../SideResizer';
 import { useState } from 'react';
@@ -179,8 +180,9 @@ export function CommentsRail() {
   return (
     <aside className="crail" aria-label={tr('docs.comments.title')}>
       <SideResizer id="docrail" edge="start" name={tr('docs.comments.title')} />
+      <ColumnTabs kind="docs" pane="comments" />
       <SidebarHeader
-        title={tr('docs.comments.title')}
+        title={columnTabbed('docs') ? '' : tr('docs.comments.title')}
         actions={
           <>
             {resolvedCount > 0 && (

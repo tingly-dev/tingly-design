@@ -1,5 +1,6 @@
 import { SideResizer } from '../SideResizer';
-import { KindChat, KindJournal } from '../KindOverlays';
+import { KindJournal } from '../KindOverlays';
+import { ChatColumn } from '../ChatPane';
 import { useEffect, useMemo, useState } from 'react';
 import { DS_COVER, DS_README, compileTokensCss, componentNames, dsGlance, dsViewContext, isDsGenerated, sectionFiles, type DsTokens } from '@dc/core';
 import { FilesPane } from '../canvas/FilesPane';
@@ -267,7 +268,7 @@ export function DsApp() {
   const index = useDsIndex();
   const view = useDsView((s) => s.view);
   const setView = (v: View) => useDsView.setState({ view: v });
-  const chat = useStore((s) => s.chatOpen);
+  const chat = useStore((s) => s.pane === 'chat');
   const lock = useDsLock();
   // a design system opens on the page its address names, not the one the last one was left on
   useEffect(() => useDsView.setState({ view: dsViewFromUrl() }), []);
@@ -306,9 +307,8 @@ export function DsApp() {
         })}
       />
     </KindTopBar>
-    <div className={`app ds${chat ? ' with-chat' : ''}`} data-theme={theme} data-locked={lock}>
+    <div className={`app ds${chat ? ' with-side' : ''}`} data-theme={theme} data-locked={lock}>
       <style>{pageCss}</style>
-      <KindChat when={chat} />
       <nav className="dsnav" aria-label={tr('ds.app.label')}>
         <SideResizer id="dsnav" edge="end" name={tr('ds.app.label')} />
         <div className="hint ns">window.{index.namespace}</div>
@@ -348,6 +348,7 @@ export function DsApp() {
         />
         <KindJournal />
       </main>
+      {chat && <ChatColumn kind="design-system" />}
     </div>
     </>
   );

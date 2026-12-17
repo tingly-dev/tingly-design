@@ -24,7 +24,7 @@
 
 `ChatMarkdown`（`apps/editor/src/components/ChatMarkdown.tsx`）画“一轮的回答”。谁都用它：
 
-- 左侧对话记录与服务端记录：`TurnBody`（`Transcript.tsx`）；
+- 对话页签里的记录与服务端记录：`TurnBody`（`Transcript.tsx`）；
 - 运行中还在写的回答块（`DelegateState.stream`）；
 - 底部运行卡片不再画回答：它的摘要和记录是纯文本，点开进对话栏读 Markdown；
 - 历史列表不再就地展开：行打开对话栏的那一轮，回答同样由 `TurnBody` 读。

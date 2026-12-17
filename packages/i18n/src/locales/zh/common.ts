@@ -88,8 +88,9 @@ export default {
   },
   pane: {
     chat: '对话',
-    chatHint: '对话在最左边，作品在旁边',
-    chatNarrow: '窗口再宽一点，或关掉右侧面板，才能把对话放在作品旁边。',
+    chatHint: '对话，右侧面板的一个标签页',
+    column: '右侧面板',
+    closeColumn: '关闭右侧面板',
     inspector: '属性面板',
     inspectorHint: '属性面板（⌘\\）',
   },

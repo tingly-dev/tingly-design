@@ -1,11 +1,11 @@
-"""End-to-end checks for the conversation pane (.design/chat-panel.md): the request bar at the bottom by
-default; the top bar's Conversation button opening the conversation as the leftmost column, with the kind's
-own list moved to its right and the right pane (Properties, Comments, Sources) staying where it is; the
+"""End-to-end checks for the conversation (.design/chat-panel.md): the request bar at the bottom by default;
+the conversation as the Agent tab of the right column in every kind (after the inspector's own tabs in canvas,
+slides and motion, beside Comments in docs, Sources and Code in dashboards, alone in design systems), opened
+from the top bar's Conversation button or the tab itself, with the kind's own list left where it is; the
 record kept as a transcript (every turn with its steps, answer and files, the same after a reload, requests
-from the command line included); undo on the newest turn only; the column's right edge dragged and
-remembered; a draft surviving the column opening and closing; a window too narrow disabling the button with
-an explanation instead of moving anything; the old left-column setting migrated once; two independent left
-columns in every kind; one run in every kind.
+from the command line included); undo on the newest turn only; a run and a draft surviving a switch to
+another tab; the column's left edge dragged and remembered; a narrow window opening it as any pane; the old
+left-column setting migrated once; one run in every kind.
 Run after `pnpm build`: python3 e2e/chat_panel.py  (DC_CHROME=/path/to/chrome to use another Chromium)
 Starts its own server (production mode, PORT=0) on a fresh projects folder, with the mock model and a
 stand-in `claude`, so it needs neither `pnpm dev` nor an API key."""
@@ -73,7 +73,9 @@ async def main():
                 if not await pane.count(): await pg.locator('[data-pane=chat]').click()
             panel_w = lambda: pane.evaluate('e => e.getBoundingClientRect().width')
             panel_left = lambda: pane.evaluate('e => e.getBoundingClientRect().left')
-            pane_pref = lambda: pg.evaluate("localStorage.getItem('dc.chat')")
+            panel_right = lambda: pane.evaluate('e => e.getBoundingClientRect().right')
+            view_w = lambda: pg.evaluate('innerWidth')
+            pane_pref = lambda kind='design': pg.evaluate(f"localStorage.getItem('dc.pane.{kind}')")
             send = lambda text: box.fill(text)
 
             await pg.goto(f'{base}/?p=tingly-box-console-canvas')
@@ -116,17 +118,26 @@ async def main():
             await pg.locator('.prompt:not(.chat-composer) textarea').fill('写到一半的话')
             await open_chat()
             await expect(pane).to_have_count(1)
-            check('the conversation opens at the left edge', abs(await panel_left()) < 2, await panel_left())
-            check('it is 340 wide by default', abs(await panel_w() - 340) < 2, await panel_w())
-            check('the work starts after the conversation', await pg.locator('.stage').evaluate('e => e.getBoundingClientRect().left') >= await panel_w() - 1)
-            check('the properties pane stays: the conversation and it are independent', await pg.locator('.panel').count() == 1)
-            check('the bar moved to the pane foot', await pg.locator('.prompt:not(.chat-composer)').count() == 0 and await pg.locator('.chat-composer').count() == 1)
-            check('the choice is remembered for every kind', await pane_pref() == '1')
-            check('the draft survived opening the pane', await box.input_value() == '写到一半的话')
+            check('the conversation opens at the right edge', abs(await panel_right() - await view_w()) < 2, (await panel_right(), await view_w()))
+            check('it is the right column, as wide as the inspector', abs(await panel_w() - 312) < 2 and await pg.locator('.panel.chat-pane').count() == 1, await panel_w())
+            check('nothing opens on the left', await pg.locator('.stage').evaluate('e => e.getBoundingClientRect().left') < 2)
+            check('the work ends where the conversation starts', await pg.locator('.stage').evaluate('e => e.getBoundingClientRect().right') <= await panel_left() + 1)
+            tabs = await pane.locator('[role=tab]').evaluate_all('els => els.map(e => e.dataset.tab)')
+            check('the Agent tab comes first, then the inspector\'s own tabs', tabs[0] == 'chat' and tabs[1:3] == ['props', 'code'], tabs)
+            check('and it is the one selected', await pane.locator('[data-tab=chat]').get_attribute('aria-selected') == 'true')
+            check('the bar moved to the tab foot', await pg.locator('.prompt:not(.chat-composer)').count() == 0 and await pg.locator('.chat-composer').count() == 1)
+            check('the tab is remembered for the kind', await pane_pref() == 'chat')
+            check('the draft survived opening the tab', await box.input_value() == '写到一半的话')
+            await pane.locator('[data-tab=props]').click()
+            await expect(pane).to_have_count(0)
+            check('another tab shows the inspector in the same column', await pg.locator('.panel [data-tab=props][aria-selected=true]').count() == 1)
+            check('and brings the bottom bar back with the same draft', await pg.locator('.prompt textarea').input_value() == '写到一半的话')
+            await pg.locator('.panel [data-tab=chat]').click()
+            await expect(pane).to_have_count(1)
             await pane.get_by_role('button', name='关闭对话').click()
             await expect(pane).to_have_count(0)
+            check('closing closes the right column', await pg.locator('.panel').count() == 0)
             check('closing brings the bottom bar back with the same draft', await pg.locator('.prompt textarea').input_value() == '写到一半的话')
-            check('closing moves nothing else by itself', await pg.locator('.panel').count() == 1)
             await pg.locator('.prompt textarea').fill('')
             await open_chat()
             await expect(pane).to_have_count(1)
@@ -143,6 +154,13 @@ async def main():
             await expect(pg.locator('.turn')).to_have_count(2)
             check('while it runs the pane says so and offers to stop', await pg.locator('.turn').last.get_attribute('data-state') == 'running' and await pg.locator('.turn').last.locator('[data-working]').count() == 1 and await pg.locator('.chat-composer .send.stop').count() == 1)
             check('the box becomes a stop button too', await pg.locator('.chat-composer .send.stop').count() == 1)
+            # leaving the tab while it runs loses nothing: the run goes on and the tab shows it again
+            await pane.locator('[data-tab=props]').click()
+            await expect(pane).to_have_count(0)
+            check('on another tab the running turn shows on the conversation button', await pg.locator('[data-pane=chat] .badge').count() == 1)
+            await pg.locator('.panel [data-tab=chat]').click()
+            await expect(pane).to_have_count(1)
+            check('back on the Agent tab the run is still going', await pg.locator('.turn').last.get_attribute('data-state') == 'running' and await pg.locator('.chat-composer .send.stop').count() == 1)
             await pg.locator('.chat-composer .send.stop').click()
             await expect(pg.locator('.turn').last).to_contain_text('已停止', timeout=10000)
             check('stopping leaves the turn in the record', True)
@@ -214,67 +232,77 @@ async def main():
             await pg.wait_for_function("(e => e.scrollHeight - e.scrollTop - e.clientHeight < 40)(document.querySelector('.chat-feed'))", timeout=5000)
             check('jump to latest puts the newest turn back in view and goes away', await pg.locator('.chat-jump').count() == 0)
 
-            # the conversation's width: dragged by its right edge, remembered, back with a double click
+            # the column's width: dragged by its left edge (the inspector's, shared), remembered, back with a double click
             sep = pg.get_by_role('separator', name='调整对话的宽度')
             bb = await sep.bounding_box()
-            await pg.mouse.move(bb['x'] + bb['width'] / 2, 300); await pg.mouse.down(); await pg.mouse.move(bb['x'] + 100, 300, steps=5); await pg.mouse.up()
+            await pg.mouse.move(bb['x'] + bb['width'] / 2, 300); await pg.mouse.down(); await pg.mouse.move(bb['x'] - 100, 300, steps=5); await pg.mouse.up()
             w = await panel_w()
-            check('dragging its right edge widens the conversation', 430 < w < 450, w)
+            check('dragging its left edge widens the conversation', 400 < w < 424, w)
             await pg.reload(); await pg.wait_for_selector('.chat-pane')
             check('the width is remembered', abs(await panel_w() - w) < 2)
-            await sep.focus(); await pg.keyboard.press('ArrowRight')
+            await pane.locator('[data-tab=props]').click()
+            check('the inspector keeps the same width: one column', abs(await pg.locator('.panel').evaluate('e => e.getBoundingClientRect().width') - w) < 2)
+            await pg.locator('.panel [data-tab=chat]').click()
+            await sep.focus(); await pg.keyboard.press('ArrowLeft')
             check('arrow keys move it too', await panel_w() > w)
             await sep.dblclick()
-            check('a double click gives it back its width', abs(await panel_w() - 340) < 2)
+            check('a double click gives it back its width', abs(await panel_w() - 312) < 2)
 
-            # a narrow window does not move anything by itself; once closed, the button says why it cannot open
+            # a narrow window treats the Agent tab as any pane: nothing is disabled or moved by itself
             await pg.set_viewport_size({'width': 1000, 'height': 760})
             await expect(pane).to_have_count(1)
-            check('a narrow window leaves the open conversation where it is', True)
             await pane.get_by_role('button', name='关闭对话').click()
             await expect(pane).to_have_count(0)
             check('the bar is back at the bottom', await pg.locator('.prompt:not(.chat-composer)').count() == 1)
             chat_btn = pg.locator('[data-pane=chat]')
-            check('the conversation button is disabled with an explanation', await chat_btn.is_disabled() and '窗口再宽一点' in (await chat_btn.get_attribute('title') or ''), await chat_btn.get_attribute('title'))
-            await pg.set_viewport_size({'width': 1440, 'height': 860})
             await expect(chat_btn).to_be_enabled()
-            await expect(pane).to_have_count(0)
-            check('widening restores the button but does not reopen the conversation', True)
+            await chat_btn.click()
+            await expect(pane).to_have_count(1)
+            check('a narrow window still opens the Agent tab', abs(await panel_right() - 1000) < 2)
+            await pg.set_viewport_size({'width': 1440, 'height': 860})
 
-            # the old left-column setting migrates once into the pane
-            await pg.evaluate("localStorage.setItem('dc.barMode', 'left'); localStorage.setItem('dc.chat', '0')")
+            # the old left-column setting migrates once into the Agent tab
+            await pg.evaluate("localStorage.setItem('dc.chat', '1'); localStorage.setItem('dc.pane.design', 'inspector')")
             await pg.reload(); await pg.wait_for_selector('.chat-pane')
-            check('the old left setting opens the conversation beside the work', True)
-            check('and is cleared after migrating', await pg.evaluate("localStorage.getItem('dc.barMode')") == '')
-            await pg.reload(); await pg.wait_for_selector('.chat-pane')
-            check('the conversation stays open after migrating, as a remembered choice', True)
-            await pg.evaluate("localStorage.setItem('dc.chat', '0')")
+            check('the old left column opens the Agent tab', abs(await panel_right() - await view_w()) < 2)
+            check('and is cleared after migrating', await pg.evaluate("localStorage.getItem('dc.chat')") == '')
+            await pg.evaluate("localStorage.setItem('dc.barMode', 'left'); localStorage.setItem('dc.pane.design', 'inspector')")
+            await pg.reload(); await pg.wait_for_selector('.panel [data-tab=props]')
+            await pg.wait_for_timeout(300)
+            check('the older bar position migrates the same way', await pane.count() == 1 and await pg.evaluate("localStorage.getItem('dc.barMode')") == '')
 
-            # every kind: the conversation at the far left, the kind's own list moved to its right
+            # every kind: the conversation is the right column's Agent tab, the kind's own list stays on the left
             await pg.goto(f'{base}/?p=tingly-box-console-canvas'); await pg.wait_for_timeout(300)
-            for proj, kind, lst, work in [
-                ('tingly-design-intro-slides', 'slides', '.strip', '.stage'),
-                ('tingly-design-system', 'design-system', '.dsnav', '.dsmain'),
-                ('tingly-design-guide-doc', 'docs', '.doctabs', '.docmain'),
-                ('tingly-box-usage-dashboard', 'dashboard', None, '.dashmain'),
-                ('tingly-design-motion', 'motion', None, '.mmain'),
+            for proj, kind, lst, work, own_tabs in [
+                ('tingly-design-intro-slides', 'slides', '.strip', '.stage', None),
+                ('tingly-design-system', 'design-system', '.dsnav', '.dsmain', []),
+                ('tingly-design-guide-doc', 'docs', '.doctabs', '.docmain', ['comments']),
+                ('tingly-box-usage-dashboard', 'dashboard', None, '.dashmain', ['sources', 'code']),
+                ('tingly-design-motion', 'motion', None, '.mmain', None),
             ]:
                 await pg.goto(f'{base}/?p={proj}')
                 await pg.wait_for_selector('.topbar', timeout=10000)
                 await pg.wait_for_timeout(500)
                 await open_chat()
                 await expect(pane).to_have_count(1)
-                check(f'{kind}: the conversation opens at the left edge', abs(await panel_left()) < 2)
+                check(f'{kind}: the conversation opens at the right edge', abs(await panel_right() - await view_w()) < 2)
+                tabs = await pane.locator('[role=tab]').evaluate_all('els => els.map(e => e.dataset.tab)')
+                check(f'{kind}: the Agent tab sits with the column\'s own tabs', tabs == ['chat'] + own_tabs if kind in ('docs', 'dashboard', 'design-system') else tabs[:2] == ['chat', 'props'], tabs)
                 if lst:
-                    check(f'{kind}: its own list is still there, moved to the right of the conversation', await pg.locator(lst).is_visible() and await pg.locator(lst).evaluate('e => e.getBoundingClientRect().left') >= await panel_w() - 1)
-                    check(f'{kind}: the list is not inside the conversation column', await pg.locator(f'.chat-pane {lst}').count() == 0)
+                    check(f'{kind}: its own list stays at the left edge', await pg.locator(lst).is_visible() and await pg.locator(lst).evaluate('e => e.getBoundingClientRect().left') < 2)
                 if await pg.locator(work).count():
-                    check(f'{kind}: the work sits between the kind\'s list and the right pane', await pg.locator(work).evaluate('e => e.getBoundingClientRect().left') >= await panel_w() - 1)
+                    check(f'{kind}: the work ends where the conversation starts', await pg.locator(work).evaluate('e => e.getBoundingClientRect().right') <= await panel_left() + 1)
                 if kind == 'motion':
                     check('motion: no empty slot under the timeline while the pane is open', await pg.locator('.mprompt').count() == 0 or not await pg.locator('.mprompt').is_visible())
                 await box.fill('把标题改短'); await box.press('Enter')
                 await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=25000)
                 check(f'{kind}: the run is in the pane\'s record', '把标题改短' in await pg.locator('.turn').last.inner_text())
+                for other in own_tabs or []:
+                    await pane.locator(f'[data-tab={other}]').click()
+                    await expect(pane).to_have_count(0)
+                    check(f'{kind}: the {other} tab shows its pane in the same column, Agent beside it', await pg.locator(f'[data-tab={other}][aria-selected=true]').count() == 1 and await pg.locator('[data-tab=chat]').count() == 1)
+                    await pg.locator('[data-tab=chat]').click()
+                    await expect(pane).to_have_count(1)
                 # a run from the command line while the pane is closed lights the button instead of opening it
                 await pane.get_by_role('button', name='关闭对话').click()
                 await expect(pane).to_have_count(0)
@@ -288,7 +316,7 @@ async def main():
                 check(f'{kind}: reading the pane clears the button', True)
 
             # a long record and a narrow column: still quick, pinned to the newest turn, nothing overflows sideways
-            await pg.evaluate("localStorage.setItem('dc.chat', '1'); localStorage.setItem('dc.w.chat', '280')")
+            await pg.evaluate("localStorage.setItem('dc.pane.design', 'chat'); localStorage.setItem('dc.w.inspector', '280')")
             canvas_dir = os.path.join(projects, 'tingly-box-console-canvas')
             now = int(time.time() * 1000)
             with open(os.path.join(canvas_dir, '.transcript.jsonl'), 'a') as f:
@@ -317,7 +345,7 @@ async def main():
             await pg.locator('.chat-jump').click()
             await pg.wait_for_function("(e => e.scrollHeight - e.scrollTop - e.clientHeight < 40)(document.querySelector('.chat-feed'))", timeout=8000)
             check('a long record still returns to its newest turn', await pg.locator('.chat-jump').count() == 0)
-            await pg.evaluate("localStorage.setItem('dc.w.chat', '340')")
+            await pg.evaluate("localStorage.setItem('dc.w.inspector', '312')")
 
             # canvas at the end: the pane opens and closes from the top bar, the menus stay inside the window
             await pg.set_viewport_size({'width': 1440, 'height': 800})

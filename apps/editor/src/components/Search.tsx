@@ -8,7 +8,6 @@ import { toast, useStore } from '../store';
 import { closeSearch, focusEditor, jumpTo, projectIndex, rememberRecent, resetSearchIndex, runSearch, useSearchFiles } from '../search';
 import { commandRows, commandReturnsToEditor, runCommand } from '../palette';
 import { readRecent } from './launcher/recent';
-import { useWindowWidth } from '../hooks';
 import { Dialog } from './Dialog';
 import { Database, FileText, Film, Frame, Home, Keyboard, Palette, Panel, Plus, Presentation, Search as SearchIcon, Sliders, Transfer, Close } from './icons';
 
@@ -140,8 +139,6 @@ function SearchBox({ project, kind, onFile }: { project: string; kind: ProjectKi
   const filesRef = useStore((s) => s.files);
   const draftsRef = useStore((s) => s.drafts);
   const pane = useStore((s) => s.pane);
-  const chatOpen = useStore((s) => s.chatOpen);
-  const width = useWindowWidth();
   const disk = useSearchFiles((s) => s.files);
   const filesLoading = useSearchFiles((s) => s.loading);
   const filesFailed = useSearchFiles((s) => s.failed);
@@ -194,8 +191,8 @@ function SearchBox({ project, kind, onFile }: { project: string; kind: ProjectKi
   const switchProject = actionSource('switchProject');
   const folder = actionSource('openFolder');
   const rows = useMemo(
-    () => commandRows({ kind, pane, chatOpen, width, projects, current: project, t }),
-    [kind, pane, chatOpen, width, projects, project, t, chat, git, switchProject, folder, listProjects],
+    () => commandRows({ kind, pane, projects, current: project, t }),
+    [kind, pane, projects, project, t, chat, git, switchProject, folder, listProjects],
   );
 
   // commands and content in one measured pass; the first screen adds the index build it just paid for

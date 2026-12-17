@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import type { TurnEntry, Verification } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { CircularProgress, Typography } from '@mui/material';
-import { chatFits } from '../panes';
 import { openChatAt, toast, useStore } from '../store';
 import { stopRun } from '../claude';
 import { undo, undoDelegate } from '../editEngine';
@@ -24,14 +23,9 @@ import { ArrowDown, Chevron, Close, Conversation, Done, Failed, Reuse, Spinner, 
  */
 export { elapsedLabel } from './agent/Conversation';
 
-/** Open the conversation column at a turn (or say why it cannot open beside the work). */
+/** Open the right column's Agent tab at a turn. */
 export function useOpenInChat(): (turn: string) => void {
-  const { t } = useTranslation();
-  return (turn) => {
-    const { kind, pane } = useStore.getState();
-    if (kind && !chatFits(kind, pane)) return void toast(t('common.pane.chatNarrow'), 'info');
-    openChatAt(turn);
-  };
+  return (turn) => openChatAt(turn);
 }
 
 export function RunFeed({ onReuse }: { onReuse?: (prompt: string) => void }) {

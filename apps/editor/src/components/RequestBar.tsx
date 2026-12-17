@@ -15,8 +15,6 @@ import { RunFeed, useAutoGrow } from './RunFeed';
 import { BarPill, BarTools, HistoryList, NewConversationButton, useBarKeys } from './AgentBar';
 import { useChat } from './ChatPane';
 import { BandResizer } from './BandResizer';
-import { chatFits } from '../panes';
-import { useWindowWidth } from '../hooks';
 import { elevation } from '@dc/ui/theme/elevation';
 import { fontSizes } from '@dc/ui/theme/fonts';
 import { radius } from '@dc/ui/theme/radius';
@@ -27,7 +25,7 @@ import { DockLeft, DockRight } from './icons';
  * The request bar every kind shares: the run feed (or the request history) above, a head row
  * (what the request is about and the bar's tools), attachments, the writing row and the hints
  * under it. Floating at the bottom of the work and folding to a pill, or, while the conversation
- * pane is open, only the input part at the pane's foot (the pane itself is `ChatPane`). What the
+ * tab is showing, only the input part at the tab's foot (the tab itself is `ChatBody`). What the
  * head says and where a request goes are the kind's: the canvas, deck and motion bar
  * (`PromptBar`) names what is pointed at; every kind hands the request to Claude Code.
  *
@@ -452,27 +450,23 @@ export function RequestBar({
 }
 
 /**
- * Moves the request bar between the bottom of the work and the conversation column's foot
- * (#668). The column's open state is the position, and `toggleChat` already remembers it in
+ * Moves the request bar between the bottom of the work and the foot of the right column's Agent
+ * tab (#668). Whether that tab is showing is the position, and the pane is remembered per kind in
  * this browser, so the bar comes back where the person left it.
  */
 function DockButton() {
   const { t } = useTranslation();
   const inPane = !!useChat().composer;
   const kind = useStore((s) => s.kind);
-  const pane = useStore((s) => s.pane);
-  const width = useWindowWidth();
   if (!kind) return null;
-  const fits = chatFits(kind, pane, width);
   const label = inPane ? t('prompt.bar.float') : t('prompt.bar.dock');
   return (
-    <Tooltip title={!inPane && !fits ? t('common.pane.chatNarrow') : label}>
+    <Tooltip title={label}>
       <span>
         <IconButton
           className="dock"
           size="small"
           aria-label={label}
-          disabled={!inPane && !fits}
           onClick={toggleChat}
           sx={{ p: 0, width: 26, height: 26 }}
         >

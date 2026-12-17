@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { initialChatOpen, initialPane, initialPanelTab } from '../panes';
+import { initialPane, initialPanelTab } from '../panes';
 import { turnOfDelegate } from '../turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './review';
 import { agentInitial, agentReset, endTurnPatch, type AgentState } from './agent';
@@ -62,7 +62,7 @@ const projectCtx: ProjectCtx = {
   get, set, toast: showToast,
   onEvent: (e) => onEvent(e),
   agentReset, remarks: readRemarks, clearPointers,
-  initialPane, initialPanelTab, initialChatOpen,
+  initialPane, initialPanelTab,
 };
 
 export const openProject = (name: string): Promise<void> => openProjectIn(name, projectCtx);
