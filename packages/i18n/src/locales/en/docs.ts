@@ -8,6 +8,15 @@ export default {
     empty: 'No pages yet. Click “+ Tab” to start one.',
     askPlaceholder: 'Hand to Claude Code: write a section, apply the comments, add a table, tidy the whole doc…',
   },
+  ask: {
+    tab: 'Tab {{name}}',
+    noTab: 'No tab',
+    words: '“{{words}}”',
+    wordsHint: 'Claude Code is told these selected words and changes only them: {{words}}',
+    dropWords: 'Leave the selected words out of this request',
+    thread: 'Comment on “{{quote}}”',
+    threadTab: 'Comment on the whole tab',
+  },
   versions: {
     button: 'Earlier versions',
     title: 'Earlier versions of this tab',

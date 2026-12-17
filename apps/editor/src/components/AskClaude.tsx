@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { builtinEnabled } from '../sdk/runtime';
 import { useTranslation } from 'react-i18next';
 import { delegateToClaude } from '../claude';
@@ -7,18 +8,21 @@ import { RequestBar } from './RequestBar';
 
 /**
  * The request bar of the kinds that hand work to Claude Code only (design
- * systems, dashboards, docs): the shared bar, with nothing in its head but
- * whether the request continues the last conversation.
+ * systems, dashboards, docs): the shared bar. Its head says what the request is about when the
+ * kind has something to point at (a doc's tab and selected words), and is empty otherwise.
  */
 export function AskClaude({
   placeholder,
   file,
   context,
+  head,
 }: {
   placeholder?: string;
   file?: string;
   /** what the person is looking at, told to Claude Code before the request */
   context?: () => string;
+  /** what the request is about, drawn from the same values as `context` (the head row's chips) */
+  head?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { noCli, busyRun, busyText, interjectable, onInterject } = useKindRequest();
@@ -27,7 +31,7 @@ export function AskClaude({
     <RequestBar
       variant="dsask"
       label={t('prompt.askClaude.label')}
-      head={null}
+      head={head ?? null}
       picker={noCli && <KindRequestSetup />}
       options={<KindRequestOptions />}
       placeholder={noCli ? t('prompt.bar.noClaudeCli') : (placeholder ?? t('prompt.askClaude.placeholder'))}

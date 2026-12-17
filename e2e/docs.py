@@ -447,6 +447,26 @@ async def main():
             await wait_for(lambda: sent)
             ctx = (sent[0].get('context') or '') if sent else ''
             check('Claude Code is told the open tab and the block the cursor is in', 'tabs/workflow.md' in ctx and 'The cursor is in this paragraph' in ctx, ctx[:300])
+            # the bar's head shows what the request carries: the tab, then the selected words, lit while the box types (issue #889)
+            head = pg.locator('.dsask .head')
+            await expect(head.locator('.target[data-ask="tab"]')).to_have_text('标签页 Workflow')
+            check('the bar names no words while nothing is selected', await head.locator('.target.picked').count() == 0)
+            await body.locator('p').first.dblclick()
+            word = (await pg.evaluate('getSelection().toString()')).strip()
+            await pg.locator('.dsask textarea').click()
+            await expect(head.locator('.target.picked')).to_contain_text(word[:40])
+            check('the selected words stay lit while the request box has the keyboard', await body.locator('.kept-sel').count() == 1 and (await body.locator('.kept-sel').inner_text()).strip() == word)
+            sent.clear()
+            await pg.locator('.dsask textarea').fill('shorter')
+            await pg.locator('.dsask button[aria-label="发送"]').click()
+            await wait_for(lambda: sent)
+            ctx = (sent[0].get('context') or '') if sent else ''
+            check('…and the request carries the words the head quotes', f'"""\n{word}\n"""' in ctx, ctx[:300])
+            await body.locator('p').first.dblclick()
+            await pg.locator('.dsask textarea').click()
+            await head.locator('.target.picked button').click()
+            await expect(head.locator('.target.picked')).to_have_count(0)
+            check('× leaves the words out and keeps the keyboard in the box', await body.locator('.kept-sel').count() == 0 and await pg.evaluate("document.activeElement.tagName") == 'TEXTAREA')
             await pg.unroute('**/api/projects/*/delegate')
 
         # --- export -------------------------------------------------------------------------------

@@ -115,3 +115,67 @@ export const CommentMarks = Extension.create({
     ];
   },
 });
+
+const keptKey = new PluginKey<boolean>('dc-kept-selection');
+
+/** The words a selection covers, as the request bar's head quotes them and `docsViewContext` sends them. */
+export const pickedText = (state: { doc: PMNode; selection: { from: number; to: number } }) => {
+  const { from, to } = state.selection;
+  return from === to ? '' : state.doc.textBetween(from, to, '\n').trim();
+};
+
+/**
+ * Keeps the selected words lit while the keyboard is elsewhere (the request bar's box): the browser
+ * stops drawing a selection the moment its editor loses focus, which made a request's words look
+ * dropped. Also tells the docs state which words are selected, for the request bar's head.
+ */
+export const KeptSelection = Extension.create({
+  name: 'dcKeptSelection',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<boolean>({
+        key: keptKey,
+        // true while the editor does not have the keyboard
+        state: {
+          init: () => false,
+          apply: (tr, blurred) => (tr.getMeta(keptKey) as boolean | undefined) ?? blurred,
+        },
+        props: {
+          decorations(state) {
+            const { from, to, empty } = state.selection;
+            if (!keptKey.getState(state) || empty) return null;
+            return DecorationSet.create(state.doc, [Decoration.inline(from, to, { class: 'kept-sel' })]);
+          },
+          handleDOMEvents: {
+            focus(view) {
+              if (keptKey.getState(view.state)) view.dispatch(view.state.tr.setMeta(keptKey, false).setMeta('addToHistory', false));
+              return false;
+            },
+            blur(view) {
+              if (!keptKey.getState(view.state)) view.dispatch(view.state.tr.setMeta(keptKey, true).setMeta('addToHistory', false));
+              return false;
+            },
+          },
+        },
+        view: (view) => {
+          const tell = (words: string) => {
+            if (useDocs.getState().picked !== words) useDocs.setState({ picked: words });
+          };
+          // the view can be made while React renders the editor: tell the store after that render
+          queueMicrotask(() => {
+            if (!view.isDestroyed) tell(pickedText(view.state));
+          });
+          return {
+            update(v, prev) {
+              if (prev.selection.eq(v.state.selection) && prev.doc === v.state.doc) return;
+              tell(pickedText(v.state));
+            },
+            destroy() {
+              tell('');
+            },
+          };
+        },
+      }),
+    ];
+  },
+});
