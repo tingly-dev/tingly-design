@@ -109,10 +109,18 @@ export async function sourcesFor(target: string, targetKind: ProjectKind): Promi
 /** What the editor's own export menu is asked for to draw one page: the same item the person would click. */
 function jobFor(kind: ProjectKind, page: string, files: Record<string, string>): PageJob {
   // a board is drawn at its own size (2x made a 5 MB picture of a full-HD board), as a slide is
-  if (kind === 'design' || kind === 'slides' || kind === 'docs') return { pick: page, item: 'png' };
-  if (kind === 'motion') return { item: parseMotion(files['motion.json']).cover ? 'cover' : 'frame' };
-  return { item: 'png' };
+  return PAGE_JOB[kind](page, files);
 }
+
+/** Per kind, the export item that draws one linked page. */
+const PAGE_JOB: Record<ProjectKind, (page: string, files: Record<string, string>) => PageJob> = {
+  design: (page) => ({ pick: page, item: 'png' }),
+  slides: (page) => ({ pick: page, item: 'png' }),
+  docs: (page) => ({ pick: page, item: 'png' }),
+  motion: (_page, files) => ({ item: parseMotion(files['motion.json']).cover ? 'cover' : 'frame' }),
+  dashboard: () => ({ item: 'png' }),
+  'design-system': () => ({ item: 'png' }),
+};
 
 let drawing: Promise<unknown> = Promise.resolve();
 

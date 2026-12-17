@@ -127,7 +127,7 @@ export function initialPane(kind: ProjectKind): PaneId | null {
   if (saved === 'none') return null;
   if (saved && (ids as string[]).includes(saved)) return saved as PaneId;
   // the inspector used to remember its own on / off
-  if (kind === 'design' || kind === 'slides' || kind === 'motion') return readPref('dc.panelOpen') === '0' ? null : 'inspector';
+  if (MAIN_PANE[kind] === 'inspector') return readPref('dc.panelOpen') === '0' ? null : 'inspector';
   return MAIN_PANE[kind];
 }
 

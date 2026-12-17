@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertPage, pagePath, parseDc, uniquePageId, type PageUnit } from '../src';
+import { KIND_TRAITS, PROJECT_KINDS, convertPage, isDsKind, isPageKind, pageIdOf, pagePath, parseDc, uniquePageId, type PageUnit } from '../src';
 
 const slide = (id: string, inner: string, attrs = '') =>
   `<section id="${id}" style="background:#ffffff;color:#111"${attrs}>\n${inner}\n</section>\n`;
@@ -192,5 +192,21 @@ describe('copies, ids and paths', () => {
     expect(pagePath('slides', 'intro')).toBe('slides/intro.html');
     expect(pagePath('motion', 'intro')).toBe('scenes/intro.html');
     expect(pagePath('design', 'Main.dc.html')).toBe('Main.dc.html');
+  });
+});
+
+describe('kind traits', () => {
+  it('names the page kinds and the kinds that install design systems', () => {
+    expect(PROJECT_KINDS.filter(isPageKind)).toEqual(['design', 'slides', 'motion']);
+    expect(PROJECT_KINDS.filter(isDsKind)).toEqual(['design', 'slides', 'docs']);
+    expect(isPageKind(null)).toBe(false);
+    expect(Object.keys(KIND_TRAITS).sort()).toEqual([...PROJECT_KINDS].sort());
+  });
+
+  it('reads a page id back from the file pagePath writes', () => {
+    expect(pageIdOf('slides', pagePath('slides', 's2'))).toBe('s2');
+    expect(pageIdOf('motion', pagePath('motion', 'intro'))).toBe('intro');
+    expect(pageIdOf('design', pagePath('design', 'hero.dc.html'))).toBe('hero.dc.html');
+    expect(pageIdOf('slides', 'scenes/intro.html')).toBeNull();
   });
 });

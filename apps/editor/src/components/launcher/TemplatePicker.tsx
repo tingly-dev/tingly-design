@@ -16,6 +16,7 @@ import {
   type ProjectKind,
   type ProjectPreview,
   type TemplateDef,
+  type TemplateKind,
 } from '@dc/core';
 import { chatMarkdown } from '../../chatMarkdown';
 import { currentLanguage } from '../../i18n';
@@ -29,6 +30,13 @@ interface Info {
   md?: string;
   count: number;
 }
+
+/** Per kind that ships templates: how many pages a template has, and what Blank says it starts with. */
+const TEMPLATE_KIND: Record<TemplateKind, { count: (files: Record<string, string>) => number; blank: 'templates.blankDesign' | 'templates.blankSlides' | 'templates.blankDocs' }> = {
+  design: { count: (files) => parseCanvas(files[CANVAS_FILE]).order.length, blank: 'templates.blankDesign' },
+  slides: { count: (files) => parseDeck(files[DECK_FILE]).order.length, blank: 'templates.blankSlides' },
+  docs: { count: (files) => parseDoc(files[DOC_INDEX]).tabs.length, blank: 'templates.blankDocs' },
+};
 
 /** A gallery of the kind's starter templates beside Blank. Selecting is `value`; arrow keys move and pick. */
 export function TemplatePicker({ kind, value, onChange }: { kind: ProjectKind; value: string; onChange: (id: string) => void }) {
@@ -49,12 +57,7 @@ export function TemplatePicker({ kind, value, onChange }: { kind: ProjectKind; v
           const title = tr(`templates.${def.root}.sampleTitle`);
           const files = templateFiles(def.id, { title, lang, t: tr });
           if (!files) continue;
-          const count =
-            def.kind === 'design'
-              ? parseCanvas(files[CANVAS_FILE]).order.length
-              : def.kind === 'slides'
-                ? parseDeck(files[DECK_FILE]).order.length
-                : parseDoc(files[DOC_INDEX]).tabs.length;
+          const count = TEMPLATE_KIND[def.kind].count(files);
           const preview = await projectPagePreview(def.kind, undefined, files);
           let md: string | undefined;
           if (def.kind === 'docs') {
@@ -87,7 +90,7 @@ export function TemplatePicker({ kind, value, onChange }: { kind: ProjectKind; v
     cards[j]?.focus();
     cards[j]?.click();
   };
-  const blankBlurb = t(`templates.blank${kind === 'design' ? 'Design' : kind === 'slides' ? 'Slides' : 'Docs'}`);
+  const blankBlurb = t(TEMPLATE_KIND[templates[0].kind].blank);
   return (
     <div className="tpl">
       <div className="tplhead">

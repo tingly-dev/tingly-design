@@ -1,14 +1,14 @@
 import type { Hono } from 'hono';
 import { editIndex } from './shared';
-import { CANVAS_FILE, DECK_FILE, DOC_INDEX, DS_INDEX, DS_TOKENS, deckSize, dsFolderOf, dsGlance, isStarterCover, newSlideSource, parseDeck, parseDsIndex, resolveTokens, slideFile, type DsFont, type DsHostedFont, type ProjectKind, type DsRecord, lookOf, lookTokens } from '@dc/core';
+import { CANVAS_FILE, DECK_FILE, DOC_INDEX, DS_INDEX, DS_TOKENS, deckSize, dsFolderOf, dsGlance, isStarterCover, newSlideSource, parseDeck, parseDsIndex, resolveTokens, slideFile, isDsKind, type DsKind, type DsFont, type DsHostedFont, type ProjectKind, type DsRecord, lookOf, lookTokens } from '@dc/core';
 import { HttpError, isProjectName, kindOf, projectDir, resolveKey, readAsset, readOne, removeFile, withLock, writeAsset, writeAtomic, versionOf, lookDescription } from '../store';
 import { publish, record } from '../hub';
 import { trOf } from '../i18n';
 
 /** The index each kind keeps its installed design systems in. */
-const INDEX_OF = { design: CANVAS_FILE, slides: DECK_FILE, docs: DOC_INDEX } as const;
-type InstallableKind = keyof typeof INDEX_OF;
-const installableKind = (kind: ProjectKind | null): kind is InstallableKind => kind === 'design' || kind === 'slides' || kind === 'docs';
+const INDEX_OF: Record<DsKind, string> = { design: CANVAS_FILE, slides: DECK_FILE, docs: DOC_INDEX };
+type InstallableKind = DsKind;
+const installableKind = isDsKind;
 
 /** The records a canvas, deck or doc keeps, read without going through the editor. */
 async function installedRecords(p: string, kind: keyof typeof INDEX_OF): Promise<DsRecord[]> {

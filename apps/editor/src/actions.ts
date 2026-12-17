@@ -29,7 +29,7 @@ import { copyPage, pastePage } from './pageClipboard';
 import { insertHtml } from './insert';
 import { deleteSlide, duplicateSlide, moveSlide } from './components/slides/slides';
 import { deleteScene, duplicateScene } from './components/motion/motion';
-import { sceneIdOf, slideIdOf } from '@dc/core';
+import { isPageKind, sceneIdOf, slideIdOf } from '@dc/core';
 import { currentLanguage, t } from './i18n';
 import { locked, lockOf } from './layerFlags';
 import { applyStyleSets, setSelection, selectedElements, clearSelection, type StyleSet } from './selection';
@@ -75,7 +75,7 @@ function byFileOf(els: { file: string; tid: number }[]): Map<string, number[]> {
 export function copySelection(): void {
   const s = get();
   // a whole page, scene or artboard selected in a page kind: copy the page, not an element inside it
-  if (s.selection?.kind === 'board' && (s.kind === 'slides' || s.kind === 'motion' || s.kind === 'design') && s.project) {
+  if (s.selection?.kind === 'board' && isPageKind(s.kind) && s.project) {
     if (copyPage()) return;
   }
   const els = selectedElements(s);

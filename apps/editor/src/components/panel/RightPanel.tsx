@@ -19,6 +19,7 @@ import { LinkedPanel } from './panes/LinkedPanel';
 import { LayerTree } from './layers/LayerTree';
 import { LockNotice } from './LockNotice';
 import { lockOf } from '../../layerFlags';
+import { stageFile } from '../../selection';
 import { BoardProps, ItemProps } from './props/OtherProps';
 import { Field, Row } from './fields';
 import { editCanvas } from '../../editEngine';
@@ -86,15 +87,7 @@ function Inspector() {
   const motion = useStore((s) => s.kind === 'motion');
   const isCanvas = useStore((s) => s.kind === 'design');
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
-  const onStage = useStore((s) =>
-    s.kind === 'slides' && s.layout
-      ? layoutFile(s.layout)
-      : s.kind === 'slides' && s.slide
-        ? `slides/${s.slide}.html`
-        : s.kind === 'motion' && s.motionView?.scene
-          ? `scenes/${s.motionView.scene}.html`
-          : null,
-  );
+  const onStage = useStore(stageFile);
   const file = sel?.kind === 'el' || sel?.kind === 'board' ? sel.file : !sel && tab === 'code' ? onStage : null;
   const source = useStore((s) => (file ? display(s, file) : undefined));
   const inspect = useStore((s) => s.inspect);

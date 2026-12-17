@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { fmtShortDateTime } from '../format';
-import { NOTE_SIZES, attr, isShape, sandboxDoc, sceneIdOf, slideIdOf, type FromRuntime, type ToRuntime } from '@dc/core';
+import { NOTE_SIZES, attr, isShape, sandboxDoc, isPageKind, pageIdOf, type FromRuntime, type ToRuntime } from '@dc/core';
 import {
   copySelection,
   cutSelection,
@@ -72,7 +72,7 @@ export function ContextMenu() {
   const base = project ? api.rawBase(project) : '';
   const clip = getClip();
   // a slide, scene or artboard selected on its own is a page: it can be copied or sent to another kind
-  const pageArg = sel.kind === 'board' && kind === 'design' ? sel.file : sel.kind === 'board' && kind === 'slides' ? slideIdOf(sel.file) : sel.kind === 'board' && kind === 'motion' ? sceneIdOf(sel.file) : null;
+  const pageArg = sel.kind === 'board' && isPageKind(kind) ? pageIdOf(kind, sel.file) : null;
   return (
     <Menu x={menu.x} y={menu.y} onClose={close} label={t('common.edit')}>
       <MenuItem label={t('canvas.menu.cut')} keys={`${mod}X`} disabled={isRoot || lk || sel.kind === 'board'} onSelect={run(cutSelection)} />

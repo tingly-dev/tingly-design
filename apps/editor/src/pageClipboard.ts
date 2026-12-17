@@ -9,6 +9,7 @@ import { replaceUrl } from './host';
  * page/scene/artboard. Same-kind pasting is a copy under a new id.
  */
 import {
+  isPageKind,
   convertPage,
   deckSize,
   nextBoardPosition,
@@ -30,7 +31,6 @@ import { edit, editCanvas, editDeck } from './editEngine';
 import { removeFileNow } from './editEngine';
 import { editMotion, motionOf } from './components/motion/motion';
 
-const PAGE_KINDS = new Set<string>(['design', 'slides', 'motion']);
 
 const KIND_TITLE: Record<PageKind, 'crossKind.kind.design' | 'crossKind.kind.slides' | 'crossKind.kind.motion'> = {
   design: 'crossKind.kind.design',
@@ -49,7 +49,7 @@ function sceneIds(): string[] {
 }
 
 function pageUnitFor(s: ReturnType<typeof useStore.getState>, wanted?: string): PageUnit | null {
-  if (!s.project || !s.kind || !PAGE_KINDS.has(s.kind)) return null;
+  if (!s.project || !isPageKind(s.kind)) return null;
   const file = s.selection?.kind === 'board' ? s.selection.file : null;
   if (s.kind === 'slides') {
     const id = wanted || (file && slideIdOf(file)) || s.slide;
@@ -167,7 +167,7 @@ export async function pastePage(): Promise<boolean> {
   const clip = getClip();
   if (clip?.kind !== 'page') return false;
   const s = useStore.getState();
-  if (!s.project || !s.kind || !PAGE_KINDS.has(s.kind)) return false;
+  if (!s.project || !isPageKind(s.kind)) return false;
   const target = s.kind as PageKind;
   const taken =
     target === 'slides' ? slideIdsOf(s) : target === 'motion' ? sceneIds() : Object.keys(canvasOf(s).boards);
