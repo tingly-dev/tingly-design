@@ -4,6 +4,7 @@ import { Window as HappyWindow } from 'happy-dom';
 import { jQueryFactory } from 'jquery/factory';
 import {
   parseDc,
+  parseDcProps,
   DesignCopy,
   applyHumanOps,
   setPropDefault,
@@ -325,5 +326,15 @@ describe('structural ops', () => {
       [false, true],
       [false, false],
     ]);
+  });
+});
+
+describe('parseDcProps', () => {
+  it('reads the same data-props parseDc does, with or without a template', () => {
+    const board = `<x-dc><div>{{a}}</div></x-dc><script data-dc-script data-props='{"a":{"type":"text","default":"x &amp; y"},"$size":[640,480]}'>class Component extends DCLogic {}</script>`;
+    expect(parseDcProps(board)).toEqual(parseDc(board).props);
+    expect(parseDcProps(board).$size).toEqual([640, 480]);
+    expect(parseDcProps('<p>no board</p>')).toEqual({});
+    expect(parseDcProps(`<script data-dc-script data-props='{oops'></script>`)).toEqual({});
   });
 });

@@ -5,7 +5,7 @@
  * so selection, dragging and the panel treat it like any other element.
  */
 import React from 'react';
-import { fragmentGroups, fragmentIndex, DASH_VIEW, EMPTY_STATE, boardFrameDoc, boardSize, connectorArt, coverFit, dashFrameDoc, iconArt, parseDashBundle, parseDc, parseStyle, shapeArt, styleObject, type FromDash, type ToDash } from '@dc/core';
+import { fragmentGroups, fragmentIndex, DASH_VIEW, EMPTY_STATE, boardFrameDoc, boardSize, connectorArt, coverFit, dashFrameDoc, iconArt, parseDashBundle, parseDcProps, parseStyle, shapeArt, styleObject, type FromDash, type ToDash } from '@dc/core';
 
 type Props = Record<string, unknown> & { style?: Record<string, string> };
 
@@ -112,7 +112,7 @@ export function XBoard({
   const [ready, setReady] = React.useState(false);
   const [box, setBox] = React.useState<[number, number]>([0, 0]);
   const source = files[src];
-  const size = React.useMemo(() => (source ? boardSize(parseDc(source).props) : null) ?? [1280, 720], [source]) as [number, number];
+  const size = React.useMemo(() => (source ? boardSize(parseDcProps(source)) : null) ?? [1280, 720], [source]) as [number, number];
   const doc = React.useMemo(() => boardFrameDoc({ src: `${RUNTIME_DIR}runtime.js` }), []);
   React.useEffect(() => {
     const el = host.current;
