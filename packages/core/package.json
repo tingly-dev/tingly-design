@@ -5,6 +5,7 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "sideEffects": false,
   "exports": {
     "./pptx": "./src/pptx.ts",
     "./kinds": "./src/kinds.ts",

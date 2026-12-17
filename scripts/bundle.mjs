@@ -41,6 +41,9 @@ await esbuild.build({
   format: 'esm',
   target: 'node20',
   legalComments: 'none',
+  // minified, with function and class names kept so a server stack trace still names where it came from
+  minify: true,
+  keepNames: true,
   // CommonJS dependencies call require(); give the ES module one
   banner: { js: "#!/usr/bin/env node\nimport { createRequire as __dcRequire } from 'node:module'; const require = __dcRequire(import.meta.url);" },
   // chokidar's optional macOS watcher is native; it falls back without it

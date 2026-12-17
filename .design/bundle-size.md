@@ -1,0 +1,48 @@
+# 发布包体积
+
+已实施（构建配置与包声明）；“还开着的”一节是方案。
+
+`pnpm bundle` 产出的 `dist/tingly-design/` 就是 npm 包和 GitHub release 的内容（[release.md](./release.md)）。它由四块组成，每块的体积来源不同，所以压缩的手段也不同：
+
+| 部分 | 是什么 | 谁加载 |
+|---|---|---|
+| `cli.mjs` | 命令行和服务端，esbuild 打成一个文件 | Node，启动时一次读完 |
+| `editor/` | 独立 SPA（Vite），按类型懒加载 | 浏览器，首屏只拿入口和共享块 |
+| `sandbox/` | 画板、看板、动效等运行时，各是一个 IIFE | 每个 iframe 各拿一个 |
+| `sdk/` | React SDK（Vite 库模式）加 esbuild 打的 client / portal / preview | 宿主的打包器 |
+
+## 规则
+
+1. **纯模块的工作区包声明 `"sideEffects": false`**：`@dc/core`、`@dc/i18n`、`@dc/import`、`@dc/api-client`。这些包的入口是 `export *` 的大桶，模块顶层只有声明。不声明时，打包器只要看到一个模块顶层有调用（`looks.ts` 由 `looks.data.ts` 算出的表、`wechatHtml.ts` 引入的 `marked` 顶层的 `new Marked()`、`pptx.ts` 引入的 `saxes`），就得把整个模块和它的依赖留下，哪怕入口一个导出都没用。sandbox 的 executor 只用 core 的解析和执行，却带着 36 套外观数据、marked 和 saxes。声明后，没用到导出的模块整个被略过。
+   - 新加的 core / i18n / import / api-client 模块不能靠“被 import 就生效”做事（注册表、改全局）；需要副作用的放进入口显式调用的函数里。
+   - `@dc/editor-kit`、`@dc/ui`、`@dc/portal` 没有声明：editor-kit 的 `i18n.ts` 在模块顶层初始化 i18next，`Dialog.tsx` 在顶层挂 focusin 监听，别处依赖这些已经发生。
+2. **字体只留 woff2**：`apps/editor/vite.config.ts` 的 `woff2Only` 在 `@font-face` 给了 woff2 时删掉其余格式。KaTeX 的 20 个字形各带 woff2、woff、ttf；编辑器支持的浏览器都读 woff2，另两种在 SPA 里从不被请求，却占包体；在 SDK 的库模式里（Vite 库模式把所有资源内联成 base64），它们原样进了 `styles.css`，每个宿主都得下载。SPA 与 SDK 用同一个插件。
+3. **都压缩**：`cli.mjs` 用 esbuild `minify` 加 `keepNames`（服务端的错误栈还能读出函数和类名）；SDK 的 Vite 库模式默认只改名不去空白，用 `rolldownOptions.output.minify: { codegen: true }` 补上，和 SDK 其余 esbuild 入口一致，`/*#__PURE__*/` 注释仍保留给宿主打包器摇树。sandbox 和 SPA 本来就压缩。
+4. **重复依赖靠覆盖收拢，只在同一大版本内**：`chevrotain` 把 `lodash-es` 钉在 4.17.21，mermaid 的其余依赖用 4.18.1，`pnpm-workspace.yaml` 的 `overrides` 把前者指向后者。跨大版本的重复不靠覆盖解决（见下）。
+
+## 数字
+
+同一提交前后，`pnpm bundle` 的产物：
+
+| | 之前 | 之后 |
+|---|---|---|
+| npm 包（压缩 / 解压） | 8.1 MB / 24.4 MB | 6.2 MB / 19.0 MB |
+| `cli.mjs` | 2.61 MB | 1.66 MB |
+| `sandbox/` | 2.63 MB | 1.82 MB（executor 406→248 KB，dash 515→339 KB，motion 421→275 KB，export 525→342 KB，runtime 749→606 KB） |
+| `editor/` | 7.75 MB | 6.90 MB |
+| `editor/` 首屏 JS+CSS | 2030 KB（gzip 651 KB） | 1847 KB（gzip 585 KB） |
+| `sdk/` | 10.7 MB | 7.8 MB（`styles.css` 2.04→0.95 MB） |
+
+测法：`npm pack --dry-run` 看包；首屏是 `editor/index.html` 引用的文件加上它们静态 import 的块（动态 import 不算）。
+
+## 考虑过、没做的
+
+- **DOMPurify 3.2.4 → 3.5.1**（和 x-markdown 共用一份，省约 40 KB 未压缩）：换上后 `apps/editor/test/chatMarkdown.test.ts` 的 marked + DOMPurify 兜底渲染器在 happy-dom 下丢了首个块级元素。这是对话回答的消毒路径，没在真浏览器里弄清之前不换。
+- **marked 14 → 15**（和 x-markdown 共用）：15 改了渲染器接口，同一个测试里兜底渲染器的标题和首段变了样。mermaid 要 13、tiptap 要 17，就算换了也还剩三份。
+- **SDK 不内联字体**：Vite 库模式强制内联，改成文件需要宿主额外伺服字体文件，是 SDK 契约的变化（[sdk-package.md](./sdk-package.md)）。
+
+## 还开着的
+
+- **界面文案按语言懒加载**：`@dc/i18n` 把中英两套文案都打进首屏（未压缩约 300 KB）。只加载当前语言、切换时再取另一套，首屏还能少一截；要动 i18next 的同步初始化和服务端的 `trOf`。
+- **SDK 的 KaTeX 样式随公式懒加载**：SPA 里 KaTeX 的 CSS 跟着公式块一起懒加载；SDK 的库模式把所有 CSS 并进 `styles.css`，KaTeX 的 woff2 仍以 base64 占约 340 KB。
+- **mermaid**：未压缩约 1.6 MB（含 cytoscape、langium、chevrotain），已经只在文档里出现图表时才加载，只占包体不占首屏。
