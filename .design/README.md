@@ -25,6 +25,7 @@
 |---|---|---|
 | [size-adapt.md](./size-adapt.md) | 加尺寸、换尺寸后内容怎么跟着变：问题、五种做法、共用的 `adaptSize` 和必要时交给 Claude 重排 | 画板已实施；幻灯片、动效是方案 |
 | [config-awareness.md](./config-awareness.md) | 配置变化与 AI：改尺寸、设计系统、格式等之后给人一条“让 Claude 跟进”的提议（共用部件 + 一张表，不自动跑），并让 AI 在 `open` 和每次委托里查到当前关键配置 | 第 1 期（配置事实）已实施；跟进提议是方案 |
+| [feature-map.md](./feature-map.md) | 每个跨文件功能在哪、承诺什么、该读哪几篇说明；根目录 `CLAUDE.md` 只留规则和指向这里的链接 | 现行索引 |
 | [project-kinds.md](./project-kinds.md) | 一种项目类型要在哪些地方登记；跨类型功能矩阵和已知缺口 | 现行契约 |
 | [kind-registry.md](./kind-registry.md) | 内部按层穷尽表：共享类型名、命令行词、目录判定和门户顺序；保留编辑器按需加载 | 已实施 |
 | [cross-kind-consistency.md](./cross-kind-consistency.md) | 六类交互原语、条目菜单、面板与定位；幻灯片和场景共用插入规则，保留各自的写入和舞台语义 | 分期实施 |
