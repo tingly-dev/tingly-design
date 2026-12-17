@@ -46,6 +46,8 @@ interface DocsState {
   themeAsked: boolean;
   /** threads of the open tab whose words are no longer in it (the rail says so) */
   unpinned: string[];
+  /** the words selected in the open tab ('' for none): what the request bar's head shows a request will carry */
+  picked: string;
 }
 
 export const useDocs = create<DocsState>(() => ({
@@ -56,6 +58,7 @@ export const useDocs = create<DocsState>(() => ({
   showResolved: false,
   themeAsked: false,
   unpinned: [],
+  picked: '',
 }));
 
 export function useDocIndex(): DocJson {

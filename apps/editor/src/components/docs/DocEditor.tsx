@@ -14,7 +14,7 @@ import { display, openPane, toast, useStore } from '../../store';
 import { dateLocale, followDocLink, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
 import { useTranslation } from 'react-i18next';
 import { t as tModule } from '../../i18n';
-import { CommentMarks, commentsKey, docText } from './docText';
+import { CommentMarks, commentsKey, docText, KeptSelection } from './docText';
 import { fence, imageSrc, revealInEditor } from './docEditing';
 import { EditorWithImageControls, ProjectImage, pickImage, putPictures } from './imageNode';
 import { choose, linkPicker, matches, SlashMenu, type SlashAt } from './SlashMenu';
@@ -61,6 +61,7 @@ export function DocEditor({ tab }: { tab: string }) {
         Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? tModule('docs.editor.headingPlaceholder') : tModule('docs.editor.placeholder')) }),
         Markdown.configure({ markedOptions: { gfm: true } }),
         CommentMarks,
+        KeptSelection,
       ],
       editorProps: {
         attributes: { class: 'docbody', spellcheck: 'false' },

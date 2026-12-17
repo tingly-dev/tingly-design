@@ -812,6 +812,13 @@
 }
 
 
+/* the selected words stay lit while the request bar has the keyboard: the request carries them */
+.docbody .kept-sel {
+  background: var(--accent-soft);
+  box-shadow: 0 1px 0 var(--accent);
+}
+
+
 .bubble {
   display: flex;
   align-items: center;

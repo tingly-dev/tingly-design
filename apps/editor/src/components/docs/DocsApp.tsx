@@ -45,7 +45,7 @@ import { useDocTransaction } from './useDocTransaction';
 import { BlockBar, downloadTableCsv } from './BlockBar';
 import { CommentsRail } from './Comments';
 import { FileMenu, imageExportItems, type ExportItem } from '../FileMenu';
-import { CopyPicture, FilePdf, FileText, FileWord, Palette, Wechat } from '../icons';
+import { Close, CopyPicture, FilePdf, FileText, FileWord, Palette, Wechat } from '../icons';
 import { DocTheme } from './DocTheme';
 import { currentDocLook, systemFontBase, useDocLook } from './docLookState';
 import { exportWechat, WechatPreview } from './WechatPreview';
@@ -338,6 +338,48 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
   ];
 }
 
+/**
+ * The request bar's head in a doc: what a request is about, drawn from the same values
+ * `docsViewContext` sends (the open tab, the selected words, the comment thread lit in the open
+ * rail), so the person sees what Claude Code will be told. The × leaves the words out by putting
+ * the cursor at their end, without taking the keyboard from the request box.
+ */
+function AskHead({ title, thread }: { title?: string; thread?: { quote: string } }) {
+  const { t } = useTranslation();
+  const picked = useDocs((x) => x.picked);
+  const words = picked.replace(/\s+/g, ' ');
+  return (
+    <>
+      <span className="target" data-ask="tab" title={title}>
+        {title === undefined ? t('docs.ask.noTab') : t('docs.ask.tab', { name: title })}
+      </span>
+      {words && (
+        <span className="target picked" data-ask="words" title={t('docs.ask.wordsHint', { words: words.slice(0, 300) })}>
+          <span className="picked-words">{t('docs.ask.words', { words: words.length > 80 ? words.slice(0, 80) + '…' : words })}</span>
+          <button
+            type="button"
+            className="ib sm"
+            aria-label={t('docs.ask.dropWords')}
+            title={t('docs.ask.dropWords')}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => {
+              const e = docEditor.current;
+              if (e) e.commands.setTextSelection(e.state.selection.to);
+            }}
+          >
+            <Close />
+          </button>
+        </span>
+      )}
+      {thread && (
+        <span className="target" data-ask="thread" title={thread.quote}>
+          {thread.quote ? t('docs.ask.thread', { quote: thread.quote.length > 40 ? thread.quote.slice(0, 40) + '…' : thread.quote }) : t('docs.ask.threadTab')}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function DocsApp() {
   const { t } = useTranslation();
   // while Claude Code works, an open doc draws what changed and writes .runs.json for it
@@ -400,6 +442,8 @@ export function DocsApp() {
   }, [d.title]);
 
   const order = tabOrder(d);
+  const litId = useDocs((x) => x.thread);
+  const litThread = rail ? comments.threads.find((x) => x.id === litId && !x.resolved) : undefined;
   return (
     <div className={`app docs${rail || chat ? ' with-rail' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
       <KindTopBar title={{ value: d.title, label: t('docs.title.label'), hint: t('docs.title.renameHint'), onRename: (v) => editDoc((x) => (x.title = v), 'doc renamed') }}>
@@ -452,6 +496,7 @@ export function DocsApp() {
         <AskClaude
           file={tab ? tabFile(tab) : undefined}
           placeholder={t('docs.app.askPlaceholder')}
+          head={<AskHead title={tab ? (order.find((x) => x.id === tab)?.title ?? tab) : undefined} thread={litThread} />}
           context={() => {
             const e = docEditor.current;
             const { from, to, $from } = e?.state.selection ?? { from: 0, to: 0, $from: null };

@@ -10,6 +10,15 @@ export default {
     empty: '还没有标签页。点“＋ 标签页”开始一页。',
     askPlaceholder: '交给 Claude Code：写一节、按评论改、加一张表、整理全文…',
   },
+  ask: {
+    tab: '标签页 {{name}}',
+    noTab: '没有标签页',
+    words: '“{{words}}”',
+    wordsHint: 'Claude Code 会收到这段选中的文字，只改这一段：{{words}}',
+    dropWords: '这次请求不带上选中的文字',
+    thread: '评论：“{{quote}}”',
+    threadTab: '整个标签页的评论',
+  },
   versions: {
     button: '早先版本',
     title: '这个标签页的早先版本',
