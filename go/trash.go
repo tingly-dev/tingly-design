@@ -116,12 +116,18 @@ func (h *Handler) moveToTrash(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "noProject")
 	case errors.Is(err, fs.ErrExist):
 		fail(w, 409, "notInProjects")
+	case errors.Is(err, errBusy):
+		fail(w, 409, "projectBusy")
 	case err != nil:
 		fail(w, 500, "writeFailed")
 	default:
 		reply(w, 200, object{"id": id})
 	}
 }
+
+// errBusy refuses to trash a project while Claude Code works in it.
+var errBusy = errors.New("projectBusy")
+
 func (h *Handler) trashProject(name string) (string, error) {
 	h.lifecycle.Lock()
 	defer h.lifecycle.Unlock()
@@ -130,6 +136,9 @@ func (h *Handler) trashProject(name string) (string, error) {
 		return "", fs.ErrNotExist
 	}
 	dir.Close()
+	if h.agentBusy(name) {
+		return "", errBusy
+	}
 	links, err := registry(h.root, ".links.json")
 	if err != nil {
 		return "", err

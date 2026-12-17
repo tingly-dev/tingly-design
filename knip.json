@@ -19,7 +19,8 @@
         "script/check/*.mjs",
         "go/card.js",
         "go/script/blank.mjs",
-        "go/script/archive-roundtrip.mjs"
+        "go/script/archive-roundtrip.mjs",
+        "go/script/agent.mjs"
       ]
     },
     "examples/sdk-host": {

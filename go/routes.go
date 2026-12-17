@@ -28,7 +28,7 @@ func (s *Handler) handler() http.Handler {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, object{
 			"ok": true, "protocol": 2, "basePath": s.base, "version": "go-dev",
-			"projectsDir": "", "links": false, "imageGen": false, "claudeCli": false,
+			"projectsDir": "", "links": false, "imageGen": false, "claudeCli": s.agent != nil,
 			"backendCapabilities": object{
 				"projects": true, "write": true, "events": true, "journal": true,
 				"createProject": true, "duplicateProject": true, "renameProject": true,
@@ -36,7 +36,7 @@ func (s *Handler) handler() http.Handler {
 				"entries": true, "assetList": true, "upload": true, "keepUpload": true,
 				"archive": true, "archiveFull": false, "importArchive": true,
 				"assets": s.token == "",
-				"agent":  false, "git": false, "export": false, "history": false,
+				"agent":  s.agent != nil, "git": false, "export": false, "history": false,
 			},
 		})
 	})
@@ -53,6 +53,9 @@ func (s *Handler) handler() http.Handler {
 		mux.HandleFunc(route, s.serveProject)
 	}
 	s.registerAssets(mux)
+	if s.agent != nil {
+		s.registerAgent(mux)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "notFound") })
 	return http.StripPrefix(s.base, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

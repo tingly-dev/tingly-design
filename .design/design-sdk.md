@@ -50,7 +50,7 @@ Handler 负责 HTTP、路径约束、版本比较、原子写、资源和事件�
 
 Go 的健康声明与[操作矩阵](../docs/integration/backend-contract.md)对应。`projects` 只负责发现；空白创建、改标题、回收、列出回收站与恢复逐项声明，不开放永久删除。`entries`、`assetList`、`upload`、`keepUpload` 互不推导，变更还要有 `write`。带凭据时 `assets` 为假，客户端仍可用 Bearer 读取条目。`journal` 不授予版本恢复能力。
 
-用同一组 HTTP 样例约束实现，而不是把 TypeScript 接口逐个翻译成 Go 接口或引入通用插件框架。Node 保持完整参考实现和官方 CLI；不要求 Go 支持 AI、Git、Chrome/ffmpeg 或 MCP。不设计登录系统、多租户协作、同时多编辑器或另一套文件格式。
+用同一组 HTTP 样例约束实现，而不是把 TypeScript 接口逐个翻译成 Go 接口或引入通用插件框架。Node 保持完整参考实现和官方 CLI；Go 不自带 AI：宿主可通过 `Options.Agent` 接入执行后台，编排与 Node 同格式（[go-agent.md](./go-agent.md)）；不要求 Go 支持 Git、Chrome/ffmpeg 或 MCP。不设计登录系统、多租户协作、同时多编辑器或另一套文件格式。
 
 ### Go 的外部同步与变更日志
 

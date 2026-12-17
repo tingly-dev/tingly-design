@@ -104,6 +104,10 @@ func (h *Handler) poll(name string, s *session, ch chan []byte) bool {
 	}
 	versions := s.watch.versions
 	var entries []journalEntry
+	actor := "external"
+	if h.agentBusy(name) {
+		actor = "claude"
+	}
 	for path, f := range snapshot {
 		old := versions[path]
 		if old == f.Version {
@@ -114,12 +118,12 @@ func (h *Handler) poll(name string, s *session, ch chan []byte) bool {
 			summary = "file created"
 		}
 		versions[path] = f.Version
-		entries = append(entries, newEntry("external", path, summary, f.Version))
+		entries = append(entries, newEntry(actor, path, summary, f.Version))
 	}
 	for path := range versions {
 		if snapshot[path] == nil {
 			delete(versions, path)
-			entries = append(entries, newEntry("external", path, "file deleted", ""))
+			entries = append(entries, newEntry(actor, path, "file deleted", ""))
 		}
 	}
 	if len(entries) == 0 {

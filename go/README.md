@@ -69,6 +69,31 @@ Use loopback and a trusted projects tree. For a remote deployment put TLS,
 origin checks, user authorization and quotas at the host. This is one shared
 credential, not per-project access control. No general cross-origin API access.
 
+## Agent
+
+Set `Options.Agent` to turn on the editor's built-in agent (request bar,
+conversation column, run card): health says `agent:true`, `claudeCli:true`
+and the handler serves `delegate`, `delegate/{id}` (stop), `delegate/{id}/message`,
+`transcript` and `conversation` as Node does. Nil changes nothing.
+
+The `AgentRunner` only executes one Claude Code turn: run it in `AgentRun.Dir`
+(the project folder) like `claude -p --output-format stream-json --verbose
+--input-format stream-json --replay-user-messages --include-partial-messages
+--permission-mode acceptEdits --allowedTools … --append-system-prompt …
+[--resume …] --add-dir …`, yield every stdout line from `Messages()`, take
+`Send` as a stream-json user message while the turn runs, end the turn after
+the final `result` (or on `Stop` / ctx), and report how it ended from `Wait()`.
+The handler writes the prompts, `.claude-session.json`, `.transcript.jsonl`
+and the SSE `delegate` events in Node's format, so either server continues the
+same conversation. Go has no `check` command, image generation or reference
+folders; see [.design/go-agent.md](../.design/go-agent.md).
+
+`go/agentfake` is a scripted runner for tests (no model): `go run ./cmd/td-server
+-fake-agent` serves it. After changing `apps/server/src/delegate.ts` or a skill,
+regenerate `agent.json` and `skills/` with `node --import tsx go/script/agent.mjs`
+from the repository root (`--check` reports drift). The browser check is
+`python3 -I apps/editor/test/backend_agent.py` after building the sandbox.
+
 ## Boundaries
 
 Like Box's `internal/server/server_webui_api.go` and `internal/middleware/auth.go`,

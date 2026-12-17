@@ -101,8 +101,8 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | History changes | `createVersion` `restoreVersion` `keepVersion` `markTabDeleted` `forgetDeletedTab` | `history+write` | No | No save/restore or deleted-tab tracking. |
 | Git reads | `git` `stages` | `git` | No | No built-in repository status or stages. |
 | Git changes | `commit` `restoreStage` | `git+write` | No | No commit or stage restore (including planning through this method). |
-| Agent reads | `conversation` `transcript` `imageState` `references` `aiConfig` | `agent` | No | No built-in context; failed conversation/transcript reads at open fall back to null/empty. |
-| Agent controls | `delegate` `delegateMessage` `stopDelegate` `forgetConversation` `setImageState` `setReferences` | `agent+write` | No | No built-in run or context changes. Check CLI/image configuration separately; live progress needs events. |
+| Agent reads | `conversation` `transcript` `imageState` `references` `aiConfig` | `agent` | With `Options.Agent`: `conversation` `transcript`; `imageState` and `references` answer off/empty; no `aiConfig` | No built-in context; failed conversation/transcript reads at open fall back to null/empty. |
+| Agent controls | `delegate` `delegateMessage` `stopDelegate` `forgetConversation` `setImageState` `setReferences` | `agent+write` | With `Options.Agent`: all but `setImageState` `setReferences` ([go-agent](../../.design/go-agent.md)) | No built-in run or context changes. Check CLI/image configuration separately; live progress needs events. |
 | AI administration | `saveAiConfig` `checkClaudeCommand` `testClaudeEndpoint` `resetClaudeEndpoint` | extra | No | No built-in connection management through these methods. |
 | Export | `claudeDesign` `renderCapabilities` `renderPdf` `renderMotion` `renderedBlob` `logExport` | `export` | No | No server packages/render; logging becomes a no-op. Check Chrome/ffmpeg availability separately. |
 | Output address | `renderedUrl` | url | No | String alone cannot retrieve a render. |
