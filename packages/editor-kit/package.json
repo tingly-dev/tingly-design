@@ -30,20 +30,20 @@
     "@dc/import": "workspace:*",
     "@dc/ui": "workspace:*",
     "@mui/material": "^9.5.0",
-    "@tabler/icons-react": "3.49.0",
-    "fflate": "^0.8.3",
+    "@tabler/icons-react": "3.59.0",
+    "fflate": "^0.8.4",
     "i18next": "^26.4.4",
     "react-i18next": "^17.0.16",
-    "zustand": "^5.0.15"
+    "zustand": "^5.1.0"
   },
   "peerDependencies": {
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

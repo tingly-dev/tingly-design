@@ -21,14 +21,14 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "gifenc": "^1.0.3",
     "html-to-image": "^1.11.13",
-    "marked": "14.1.4",
-    "mediabunny": "^1.61.4",
+    "marked": "16.4.2",
+    "mediabunny": "^1.66.8",
     "pptxgenjs": "4.0.1"
   },
   "devDependencies": {
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }

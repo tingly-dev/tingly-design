@@ -26,8 +26,8 @@
     "pixelmatch": "7.1.0",
     "playwright-core": "1.61.0",
     "pngjs": "7.0.0",
-    "vitest": "^5.0.3",
-    "happy-dom": "^20.9.0"
+    "vitest": "^5.1.2",
+    "happy-dom": "^21.0.4"
   },
   "dependencies": {
     "@dc/i18n": "workspace:*"
