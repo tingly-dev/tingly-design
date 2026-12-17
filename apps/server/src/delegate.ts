@@ -287,24 +287,17 @@ export const pageLinkNote = (project: string, kind: ProjectKind): string | null 
 
 const newProjectNote = (project: string) => `New projects. When the request asks for a separate artifact (a figure, a doc, a motion piece) or cannot be done without one, make it as a project of its own instead of mixing it into this one; never for an ordinary edit. Run: node scripts/new-project.mjs ${project} <canvas|slides|design-system|dashboard|doc|motion> <folder-name> ["Title"] [--size WxH]. It makes the project in a folder inside this project's folder, listed like any project, and prints that folder: read .claude/skills/<its kind>/SKILL.md, then edit its files with Edit and Write. Its files are not this project's files.`;
 
-export function startDelegate(project: string, req: DelegateRequest, kind: ProjectKind = 'design', lang: Language = 'en', imageOn = false): string {
-  const id = randomUUID().slice(0, 8);
-  const absProject = projectDir(project);
-  // a run gets a folder of its own, outside the product repository: no repository CLAUDE.md, skills or settings
-  const workspace = createAgentWorkspace();
-  const cli = workspace.cli;
-  const dir = absProject;
+/**
+ * The words of a request as Claude Code reads them, before the request itself: the folder, the
+ * notes this server adds (`notes`, in order), what the person looked at and pointed at, recent
+ * changes, settings, attachments and context. Pure, so the Go backend's copy is checked against
+ * it (go/script/agent.mjs).
+ */
+export function delegatePromptText(req: DelegateRequest, kind: ProjectKind, dir: string, lang: Language, notes: string[]): string {
   const profile = DELEGATE[kind];
-  const skillFile = join(ROOT, '.claude', 'skills', profile.skill, 'SKILL.md');
-  // a dashboard reads files only from data/ and a design system keeps its pictures in its own assets/: neither gets the tool
-  const images = imageOn && profile.images;
-  const refs = referenceArgs(absProject, readRefs(project));
-  const lines = [
+  return [
     `${profile.folder} folder: ${dir}/`,
-    refs.note,
-    subNote(absProject),
-    newProjectNote(project),
-    pageLinkNote(project, kind) ?? '',
+    ...notes,
     req.file ? `The person is looking at the ${profile.viewing} ${dir}/${req.file}.` : '',
     req.pointed
       ? `They pointed at ${req.pointed.handle} (<${req.pointed.tag}>${req.pointed.label ? `, "${req.pointed.label}"` : ''}).${req.pointed.snippet ? `\nIts source:\n${req.pointed.snippet}` : ''}`
@@ -317,19 +310,47 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     req.context?.trim() ? req.context.trim() : '',
     replyLanguage(lang),
     `Request: ${req.prompt}`,
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
 
-  const promptText = lines.join('\n\n');
+/**
+ * The system prompt a request is run with: the kind's instructions with its format reference named
+ * as `skillFile`, the image note when pictures can be made, and the notes every kind shares. Pure,
+ * so the Go backend's copy is generated from it (go/script/agent.mjs).
+ */
+export function delegateSystemText(kind: ProjectKind, skillFile: string, image: string, cli: string | null, absProject: string): string {
+  const profile = DELEGATE[kind];
+  // the format reference lives in this build, not in the run's own folder: name it absolutely
+  const systemOf = profile.system.replace(/\.claude\/skills\/[\w-]+\/SKILL\.md in the current directory/g, skillFile).replace(/Do not run builds, servers or browsers\./g, NOT_BUILD);
+  const runsNote = kind === 'design' || kind === 'docs' || kind === 'motion' ? `\n${RUNS_NOTE}` : '';
+  const motionNote = kind === 'motion' && cli ? `\n${motionToolsNote(cli, absProject)}` : '';
+  return `${systemOf}${image ? '\n' + image : ''}\n${PUNCTUATION}\n${STEPWISE}${runsNote}\n${verifyNote(cli, absProject)}${motionNote}`;
+}
+
+/** What a message sent into a running turn is wrapped in; exported for the Go backend's copy. */
+export { interjectNote };
+
+export function startDelegate(project: string, req: DelegateRequest, kind: ProjectKind = 'design', lang: Language = 'en', imageOn = false): string {
+  const id = randomUUID().slice(0, 8);
+  const absProject = projectDir(project);
+  // a run gets a folder of its own, outside the product repository: no repository CLAUDE.md, skills or settings
+  const workspace = createAgentWorkspace();
+  const cli = workspace.cli;
+  const dir = absProject;
+  const profile = DELEGATE[kind];
+  const skillFile = join(ROOT, '.claude', 'skills', profile.skill, 'SKILL.md');
+  // a dashboard reads files only from data/ and a design system keeps its pictures in its own assets/: neither gets the tool
+  const images = imageOn && profile.images;
+  const refs = referenceArgs(absProject, readRefs(project));
+  const promptText = delegatePromptText(req, kind, dir, lang, [refs.note, subNote(absProject), newProjectNote(project), pageLinkNote(project, kind) ?? '']);
 
   // On Windows cmd.exe cannot carry the multi-line prompt or system prompt in an argument: the prompt goes on
   // stdin and the system prompt in a file (.design/claude-locate.md §3.1). Elsewhere the one-shot argv form is
   // unchanged; streaming input always takes the prompt on stdin.
   const winText = process.platform === 'win32';
-  // the format reference lives in this build, not in the run's own folder: name it absolutely
-  const systemOf = profile.system.replace(/\.claude\/skills\/[\w-]+\/SKILL\.md in the current directory/g, skillFile).replace(/Do not run builds, servers or browsers\./g, NOT_BUILD);
-  const runsNote = kind === 'design' || kind === 'docs' || kind === 'motion' ? `\n${RUNS_NOTE}` : '';
-  const motionNote = kind === 'motion' && cli ? `\n${motionToolsNote(cli, absProject)}` : '';
-  const systemText = `${systemOf}${images ? '\n' + imageNote(project) : ''}\n${PUNCTUATION}\n${STEPWISE}${runsNote}\n${verifyNote(cli, absProject)}${motionNote}`;
+  const systemText = delegateSystemText(kind, skillFile, images ? imageNote(project) : '', cli, absProject);
   let systemFile: string | null = null;
   if (winText) {
     try {

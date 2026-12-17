@@ -15,6 +15,9 @@ type Options struct {
 	ProjectsDir string // Existing directory containing project folders.
 	BasePath    string // Full URL path prefix, empty or / for the root.
 	APIToken    string // Optional shared Bearer credential, including for raw assets.
+	// Agent, when set, serves the editor's built-in agent: Claude Code turns
+	// run by the host in the project folder (agent.go). Nil leaves it off.
+	Agent AgentRunner
 }
 
 // Handler owns its project root and sessions. Construct with NewHandler; do not copy.
@@ -28,6 +31,8 @@ type Handler struct {
 	routes      http.Handler
 	done        chan struct{}
 	closeRoot   func() error
+	agent       AgentRunner
+	agents      *agents
 }
 
 // NewHandler opens the projects directory. Mount without stripping BasePath.
@@ -41,8 +46,21 @@ func NewHandler(opts Options) (*Handler, error) {
 		return nil, err
 	}
 	h := &Handler{root: root, base: base, token: strings.TrimSpace(opts.APIToken), slots: make(chan struct{}, 2), archives: make(chan struct{}, 2), done: make(chan struct{})}
+	if opts.Agent != nil {
+		if h.agents, err = newAgents(opts.ProjectsDir); err != nil {
+			root.Close()
+			return nil, err
+		}
+		h.agent = opts.Agent
+	}
 	h.routes = h.handler()
-	h.closeRoot = sync.OnceValue(func() error { close(h.done); return root.Close() })
+	h.closeRoot = sync.OnceValue(func() error {
+		close(h.done)
+		if h.agents != nil {
+			h.agents.close()
+		}
+		return root.Close()
+	})
 	return h, nil
 }
 
