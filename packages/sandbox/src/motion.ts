@@ -7,7 +7,7 @@
  * window.dcMotion.mount({ motion, scenes, format, root }) → Promise<MotionStage>
  */
 import { resolveSrc, urlsAgainst } from './urls';
-import { TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDc, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
+import { TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDcProps, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
 import { animateScene, magicElementsOf, sceneElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
 import { planMagicMoves, playMagicMoves, type MagicHost } from './magicSnapshot';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
@@ -425,7 +425,7 @@ function mountBoard(x: HTMLElement, frame: HTMLIFrameElement, src: string, opts:
   const files = opts.files ?? {};
   const source = files[src];
   if (source === undefined) return null;
-  const size = boardSize(parseDc(source).props) ?? [1280, 720];
+  const size = boardSize(parseDcProps(source)) ?? [1280, 720];
   const box: [number, number] = [x.offsetWidth || parseFloat(x.style.width) || size[0], x.offsetHeight || parseFloat(x.style.height) || size[1]];
   const fit = coverFit(size, box);
   x.style.overflow = 'hidden';

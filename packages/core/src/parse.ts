@@ -186,19 +186,31 @@ interface P5Node {
   sourceCodeLocation?: P5Loc | null;
 }
 
+function readProps(source: string, propsValue: DcDoc['propsValue'], errors?: string[]): Record<string, PropSpec> {
+  if (!propsValue) return {};
+  try {
+    return JSON.parse(decodeEntities(source.slice(propsValue.range.start, propsValue.range.end)));
+  } catch (e) {
+    errors?.push('data-props is not valid JSON: ' + (e as Error).message);
+    return {};
+  }
+}
+
+/**
+ * Only the `data-props` of a `.dc.html` file, the same value `parseDc(source).props` gives, without
+ * parsing the template. For code that reads a board's size or defaults and never writes back: the
+ * motion player uses it, so its bundle carries no HTML parser.
+ */
+export function parseDcProps(source: string): Record<string, PropSpec> {
+  return readProps(source, findProps(source, findScript(source)?.openTag));
+}
+
 export function parseDc(source: string): DcDoc {
   const errors: string[] = [];
   const xdc = findXdc(source);
   const script = findScript(source);
   const propsValue = findProps(source, script?.openTag);
-  let props: Record<string, PropSpec> = {};
-  if (propsValue) {
-    try {
-      props = JSON.parse(decodeEntities(source.slice(propsValue.range.start, propsValue.range.end)));
-    } catch (e) {
-      errors.push('data-props is not valid JSON: ' + (e as Error).message);
-    }
-  }
+  const props = readProps(source, propsValue, errors);
   const title = decodeEntities(/<title>([\s\S]*?)<\/title>/i.exec(source)?.[1]?.trim() ?? '');
   const lang = /<html[^>]*\blang=["']?([\w-]+)/i.exec(source)?.[1] ?? 'en';
 

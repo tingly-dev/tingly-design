@@ -20,6 +20,8 @@
 3. **都压缩**：`cli.mjs` 用 esbuild `minify` 加 `keepNames`（服务端的错误栈还能读出函数和类名）；SDK 的 Vite 库模式默认只改名不去空白，用 `rolldownOptions.output.minify: { codegen: true }` 补上，和 SDK 其余 esbuild 入口一致，`/*#__PURE__*/` 注释仍保留给宿主打包器摇树。sandbox 和 SPA 本来就压缩。
 4. **重复依赖靠覆盖收拢，只在同一大版本内**：需要时在 `pnpm-workspace.yaml` 的 `overrides` 把一个被钉死的旧补丁版本指向同大版本的新版（mermaid 11 时代的 `lodash-es` 就是这样，mermaid 13 后已不需要）。跨大版本的重复不靠覆盖解决（见下）。
 
+5. **只读的地方不带 HTML 解析器**：parse5（连同 entities，约 170 KB）是写回引擎要的，因为它给出源码位置；只读一个画板的 `data-props`（尺寸、默认值）用 core 的 `parseDcProps`，它只扫开标签、不解析模板，结果和 `parseDc(source).props` 相同。动效播放器和幻灯片运行时都这样读嵌入画板的尺寸，动效播放器因此不再带 parse5（`motion.js` 297→121 KB）。parse5 与 entities 的 `package.json` 没有声明无副作用，sandbox 的 `build.mjs` 用一个小插件替它们声明，否则没用到它们导出的包仍留着约 24 KB 的表。画板运行时（`runtime.js`）要 tid 和源码范围，executor 要写回，二者都留着 parse5；换成 DOMParser 拿不到位置，tid 编号也可能和 parse5 不同（隐含的 `tbody`、`<template>`、外来内容），所以没有做。把公共部分拆成共享脚本也没有做：单文件导出和渲染都内联这些运行时，每条路径都得跟着改，只省磁盘不省运行时内存。
+
 ## 数字
 
 同一提交前后，`pnpm bundle` 的产物：
