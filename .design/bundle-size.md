@@ -35,10 +35,10 @@
 
 测法：`npm pack --dry-run` 看包；首屏是 `editor/index.html` 引用的文件加上它们静态 import 的块（动态 import 不算）。
 
-## 考虑过、没做的
+## 依赖版本
 
-- **DOMPurify 3.2.4 → 3.5.1**（和 x-markdown 共用一份，省约 40 KB 未压缩）：换上后 `apps/editor/test/chatMarkdown.test.ts` 的 marked + DOMPurify 兜底渲染器在 happy-dom 下丢了首个块级元素。这是对话回答的消毒路径，没在真浏览器里弄清之前不换。
-- **marked 14 → 15**（和 x-markdown 共用）：15 改了渲染器接口，同一个测试里兜底渲染器的标题和首段变了样。mermaid 要 13、tiptap 要 17，就算换了也还剩三份。
+- **marked 与 DOMPurify 跟随 x-markdown**：core、export 与编辑器用 marked 16、DOMPurify 3.5.1，和 x-markdown 2.10 同一份；剩下的 marked 13（mermaid 11.4）和 17（tiptap）不在我们手里。DOMPurify 3.3 起经 `Node.prototype` 的 `nodeName` 读节点名以防覆盖，happy-dom 只在子类上给出名字，所以 `chatMarkdown.test.ts` 让 happy-dom 的 Node 照浏览器那样回答；真 Chromium 里结果本来就对。
+- **mermaid 停在 11.4.1**：11.17 不再带 langium / chevrotain，但 `@mermaid-js/parser` 把所有图的语法打成一大块，编辑器与 SDK 各多约 1 MB（压缩后）；13 拆成按图注册的包，只装用得到的图可能更小，但会少支持图种，是产品取舍，待定。
 - **SDK 不内联字体**：Vite 库模式强制内联，改成文件需要宿主额外伺服字体文件，是 SDK 契约的变化（[sdk-package.md](./sdk-package.md)）。
 
 ## 还开着的

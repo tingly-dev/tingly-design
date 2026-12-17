@@ -8,6 +8,20 @@ import { Window } from 'happy-dom';
 
 // DOMPurify and x-markdown's renderer need a DOM; node has none
 const win = new Window();
+// DOMPurify (3.3 and later) reads a node's name through Node.prototype's own `nodeName` getter, where a browser
+// defines it, so a clobbered property cannot lie. happy-dom's Node getter answers '' and each subclass (Element,
+// Text, …) overrides it, so every node would read as unnamed and be dropped. Make Node's getter answer as the
+// node's own class does, as a browser's would.
+Object.defineProperty(win.Node.prototype, 'nodeName', {
+  configurable: true,
+  get(this: object) {
+    for (let proto = Object.getPrototypeOf(this); proto && proto !== win.Node.prototype; proto = Object.getPrototypeOf(proto)) {
+      const own = Object.getOwnPropertyDescriptor(proto, 'nodeName')?.get;
+      if (own) return own.call(this);
+    }
+    return '';
+  },
+});
 Object.assign(globalThis, { window: win, document: win.document, DOMParser: win.DOMParser, Node: win.Node, Element: win.Element, HTMLElement: win.HTMLElement });
 
 const { createElement } = await import('react');

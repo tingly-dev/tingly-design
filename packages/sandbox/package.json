@@ -12,18 +12,18 @@
   "dependencies": {
     "@dc/core": "workspace:*",
     "@dc/export": "workspace:*",
-    "d3": "7.9.0",
+    "d3": "7.9.2",
     "html-to-image": "^1.11.13",
-    "jquery": "^4.0.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "jquery": "^4.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/d3": "7.4.3",
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.0",
     "esbuild": "^0.28.2",
     "playwright-core": "1.61.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }
