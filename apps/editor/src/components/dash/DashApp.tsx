@@ -35,7 +35,8 @@ import { pdfHint, printWindow, savePdf, useDirectPdf } from '../../pdfExport';
 import { AskClaude } from '../AskClaude';
 import { SourcesPanel } from './Sources';
 import { CodePanel } from './CodePanel';
-import { KindChat, KindJournal } from '../KindOverlays';
+import { KindJournal } from '../KindOverlays';
+import { ChatColumn } from '../ChatPane';
 import { replaceUrl } from '../../host';
 import { SERVER } from '../../base';
 import { currentLanguage, htmlLang, t as tr } from '../../i18n';
@@ -349,7 +350,6 @@ export function DashApp() {
   const mode = useDash((s) => s.mode);
   const theme = useDash((s) => s.theme);
   const side = useStore((s) => s.pane);
-  const chatOpen = useStore((s) => s.chatOpen);
   const direct = useDirectPdf();
   const refreshable = useDatasets().some(({ dataset }) => dataset && !sourceUnavailable(dataset.source));
 
@@ -376,8 +376,7 @@ export function DashApp() {
   }, []);
 
   return (
-    <div className={`app dash${side === 'sources' || side === 'code' ? ' with-side' : ''}${chatOpen ? ' with-chat' : ''}`} data-mode={mode}>
-      <KindChat when={chatOpen} />
+    <div className={`app dash${side === 'sources' || side === 'code' || side === 'chat' ? ' with-side' : ''}`} data-mode={mode}>
       <KindTopBar title={{ value: index.title, label: t('dash.title.nameLabel'), hint: t('dash.title.renameHint'), onRename: (v) => editDash((d) => (d.title = v), 'dashboard renamed') }}>
         <Filters />
         {refreshable && <BarButton icon={<Refresh />} label={t('dash.bar.refresh')} title={t('dash.bar.refreshAllTitle')} onClick={refreshAll} />}
@@ -415,6 +414,7 @@ export function DashApp() {
       </main>
       {side === 'sources' && <SourcesPanel />}
       {side === 'code' && <CodePanel />}
+      {side === 'chat' && <ChatColumn kind="dashboard" />}
       <Watch />
       <KindJournal />
     </div>

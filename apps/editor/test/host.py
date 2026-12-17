@@ -248,12 +248,36 @@ with sync_playwright() as pw:
     page.wait_for_function('calls.length === 10')
     assert not page.locator('.chat-pane').count() and requests == before, requests
     expect(page.locator('.composer-card').first).to_be_visible()
+    def show_inspector():
+        if not page.locator('.panel').count():
+            page.locator('[data-pane=inspector]').click()
+        expect(page.locator('.panel [data-tab=props]')).to_be_visible()
+    # a host that keeps the chat gets no built-in Agent tab in the right column
+    show_inspector()
+    assert not page.locator('[data-tab=chat]').count()
+    stop()
+    # The built-in agent: the conversation is the right column's Agent tab, beside the inspector's own tabs.
+    caps = {'agent': True, 'write': True}
+    start()
+    show_inspector()
+    expect(page.locator('.panel [data-tab=chat]')).to_have_count(1)
+    page.locator('.panel [data-tab=chat]').click()
+    expect(page.locator('.panel.chat-pane .chat-composer')).to_be_visible()
+    assert page.locator('.panel.chat-pane [aria-selected=true]').get_attribute('data-tab') == 'chat'
+    page.locator('.chat-composer textarea').fill('half a request')
+    page.locator('.panel [data-tab=props]').click()
+    expect(page.locator('.chat-pane')).to_have_count(0)
+    expect(page.locator('.prompt:not(.chat-composer) textarea')).to_have_value('half a request')
+    page.locator('[data-pane=chat]').click()
+    expect(page.locator('.chat-composer textarea')).to_have_value('half a request')
     stop()
     # Host-only actions, even on a full backend with a remembered open conversation.
     caps = {'agent': True, 'git': True, 'export': True}
     page.evaluate("localStorage.setItem('dc.chat','1')")
     start('{...callbacks,features:{builtinAgent:false,builtinGit:false,export:false}}')
     assert not page.locator('.chat-pane,.composer-card,[data-pane=review],[aria-label="Export A"],[aria-label="Export"]').count()
+    show_inspector()
+    assert not page.locator('[data-tab=chat]').count()
     page.locator('[data-pane=chat]').click()
     page.locator('[data-git]').click()
     assert page.evaluate('calls.slice(-2)') == [[key, {'project':'two','readOnly':True}] for key in ('chat','git')]
@@ -270,6 +294,8 @@ with sync_playwright() as pw:
     start('{...callbacks,features:{git:false,agent:false}}')
     expect(page.locator('[aria-label="Export"]').first).to_be_visible()
     assert not page.locator('[data-git], [data-pane=chat], .composer-card, .chat-pane').count()
+    show_inspector()
+    assert not page.locator('[data-tab=chat]').count()
     assert requests == [('GET','health'), ('GET','projects/two/files'), ('GET','render')], requests
     stop()
     caps = {}

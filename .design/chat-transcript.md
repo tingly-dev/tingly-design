@@ -110,13 +110,13 @@ Tingly Box 的参照（`tingly-box@3489a4dd9`，`frontend/packages/projects/src/
 
 字号与字重：气泡和回答正文 14 / 1.65；工具行、运行摘要、文件行 12.5 / 1.55；等宽目标与 chip 12；时间分隔、来源、插入状态、消息时间 11.5；新对话分隔与气泡里的来源用 `caption`，新对话分隔 600。动词、标题、摘要里的“Read”用 600；其余正文 400。等宽字体读 MUI 的 `typography.fontFamilyMono`（Fira Code / Cascadia Code / ui-monospace …）。
 
-栏的宽度仍是对话栏自己的可拖动宽度（默认 340，280–560，见 [side-columns.md](./side-columns.md)）；这一层只按列宽排版，不另设宽度。
+栏的宽度是对话页签所在右栏的可拖动宽度（检查器 312、批注 320、数据来源 400，设计系统 340，见 [side-columns.md](./side-columns.md)）；这一层只按列宽排版，不另设宽度。
 
 ## 5. 与底部运行卡片的关系
 
 - 块是同一组：`components/agent/Conversation.tsx` 的 `UserBubble`、`AssistantBlock`、`ActivityRun`、`ToolRow`、`InterjectBubble`、`Notice`、`WorkingLine`、`TurnActions`、`TimeDivider`、`turnSegments`。对话栏把它们铺成一列；卡片只取其中的 `ToolRow` 与合计。
 - 卡片只取这组块里的两样：`ToolRow` 作为单行记录，`summarizeSteps` / `summaryText` 作为摘要；Claude 说的话和插入消息各占一行，用卡片自己的紧凑样式。请求气泡、回答 Markdown、文件 chips 和 `ActivityRun` 的展开都只在对话栏里画。
-- 卡片的头保留编辑器自己的东西：状态点、标题（工作中 / 已结束 / 失败 / 停止）、合计、耗时、打开对话栏、撤销整次运行 / 放回输入框（失败或停止时）/ 关闭。点摘要、任意记录或打开按钮，对话栏滚到这一轮；窗口太窄时用 toast 说明打不开。
+- 卡片的头保留编辑器自己的东西：状态点、标题（工作中 / 已结束 / 失败 / 停止）、合计、耗时、打开对话栏、撤销整次运行 / 放回输入框（失败或停止时）/ 关闭。点摘要、任意记录或打开按钮，对话页签滚到这一轮。
 - 卡片按运行轮次计：运行中插入的消息在轮次结束后仍留在记录里，未送达的不会消失；摘要与记录会跟到最新，人往上滚时暂停并给“回到最新”。运行中停止 / 失败保留一行可读原因（结果的第一行），完整内容在对话栏。
 - jQuery 的手打请求保留等宽气泡（`CodeAsk`），因为它是代码，不是自然语言。
 
@@ -148,7 +148,7 @@ Tingly Box 的参照（`tingly-box@3489a4dd9`，`frontend/packages/projects/src/
 ## 8. 没做的 / 还开着
 
 - 记录没有搜索、没有“跳到某一轮”、没有把更早的轮次折叠；很长的项目就是一直往下滚。要不要按天分组（sticky 日期头）也没定。
-- 对话栏头只写“对话”和关闭；运行状态在顶栏的对话按钮上（[chat-panel.md](./chat-panel.md) §3.1），不在栏头，也不在每一轮上重复。
+- 对话页签的头是右栏的页签条和关闭（“关闭对话”）；运行状态在顶栏的对话按钮和对话页签上（[chat-panel.md](./chat-panel.md) §3.1），不在每一轮上重复。
 - Copy 只复制一条消息，没有“复制整段对话”。
 - 触屏上时间是拿不到的细节；要不要在触屏的消息菜单里补一条时间，还没做。
 - 一轮的“改了什么”只列文件，不显示 diff；点文件是定位，不是预览改动。

@@ -1,3 +1,4 @@
+import { ColumnTabs, columnTabbed } from '../panel/SideTabs';
 import { Box } from '@mui/material';
 import { SideResizer } from '../SideResizer';
 import { SidebarHeader } from '../../ui/sidebar';
@@ -45,7 +46,7 @@ export function CodePanel() {
   return (
     <aside className="dashside code" aria-label={t('dash.code.label')}>
       <SideResizer id="dashside" edge="start" name={t('dash.code.label')} />
-      <SidebarHeader title={t('dash.code.label')} />
+      {columnTabbed('dashboard') ? <ColumnTabs kind="dashboard" pane="code" /> : <SidebarHeader title={t('dash.code.label')} />}
       <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, px: 1.5, pt: 1, pb: 1.5 }}>
         <div className="row">
           <select className="input" value={path} aria-label={t('dash.code.file')} onChange={(e) => setPath(e.target.value)}>

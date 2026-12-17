@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Conversation as a tab of the right panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div style="width:1720px;height:900px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:22px;background:#f7f7f4;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:#16181d">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <h2 style="margin:0;font-size:22px;font-weight:600">Conversation as a tab of the right panel</h2>
+    <div style="font-size:14px;line-height:1.5;color:#4a4f5a;max-width:1320px">The current layout: the conversation is the first tab of the right column, before the kind's own tabs (a narrow strip scrolls, and it stays in sight), present only while the built-in agent is there. The kind's own list stays at the left; the bottom bar is still the default and the input moves to the tab's foot while it is showing. See .design/chat-panel.md §3.1 / §3.5.</div>
+  </div>
+
+  <div style="display:flex;gap:24px">
+    <div style="width:520px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:600">1 · Canvas — Conversation first, then the inspector's tabs</div>
+      <div style="position:relative;width:520px;height:300px;overflow:hidden;border:1px solid #d7d8dc;border-radius:10px;background:#f8fafc">
+        <div style="position:absolute;left:0;top:0;width:520px;height:22px;display:flex;align-items:center;gap:6px;padding:0 8px;box-sizing:border-box;background:#fff;border-bottom:1px solid #e2e8f0;font-size:7px;font-weight:600;color:#1e293b">Tingly Box Console Canvas<span style="margin-left:auto;color:#2563eb">▣ Conversation</span><span style="color:#64748b">  ▤  ⋯</span></div>
+        <div style="position:absolute;left:0;top:22px;width:340px;height:278px;background:#eef2f7;display:grid;place-items:center;font-size:8px;color:#64748b">Stage keeps the width it had with Properties</div>
+        <div style="position:absolute;left:340px;top:22px;width:180px;height:278px;box-sizing:border-box;background:#fff;border-left:1px solid #e2e8f0">
+          <div style="display:flex;align-items:center;gap:7px;padding:6px 6px;border-bottom:1px solid #e2e8f0;font-size:6.5px;color:#64748b"><b style="color:#2563eb;border-bottom:1.5px solid #2563eb;padding-bottom:2px">Conversation</b><span>Properties</span><span>Code</span><span>Tweaks</span><span style="margin-left:auto">×</span></div>
+          <div style="padding:8px;display:flex;flex-direction:column;gap:6px;font-size:6px;color:#47505e"><div style="align-self:flex-end;background:#e8f0fe;border-radius:6px;padding:3px 5px">Shorten the title</div><div>Read 2 · changed 1 file</div><div>Shortened the title.</div></div>
+          <div style="position:absolute;left:6px;right:6px;bottom:6px;height:42px;box-sizing:border-box;border:1px solid #d7d8dc;border-radius:6px;background:#fff"><div style="padding:4px 5px;font-size:5px;color:#64748b">Ask Claude Code…</div><div style="position:absolute;right:4px;bottom:4px;width:9px;height:9px;border-radius:50%;background:#2563eb"></div></div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#4a4f5a;line-height:1.45">One column, one tab at a time. Picking Properties brings the inspector back and the request bar back to the bottom with its draft; a running turn keeps going and shows on the Conversation button.</div>
+    </div>
+
+    <div style="width:520px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:600">2 · Docs, dashboards, design systems</div>
+      <div style="position:relative;width:520px;height:300px;overflow:hidden;border:1px solid #d7d8dc;border-radius:10px;background:#f8fafc">
+        <div style="position:absolute;left:0;top:0;width:520px;height:22px;display:flex;align-items:center;padding:0 8px;box-sizing:border-box;background:#fff;border-bottom:1px solid #e2e8f0;font-size:7px;font-weight:600;color:#1e293b">Tingly Design Guide</div>
+        <div style="position:absolute;left:0;top:22px;width:90px;height:278px;box-sizing:border-box;background:#fff;border-right:1px solid #e2e8f0;padding:6px;font-size:6.5px;color:#1e293b"><b>Tabs</b><div style="margin-top:6px;color:#64748b">Overview<br>Getting started</div></div>
+        <div style="position:absolute;left:90px;top:22px;width:250px;height:278px;background:#eef2f7;display:grid;place-items:center;font-size:8px;color:#64748b">Page</div>
+        <div style="position:absolute;left:340px;top:22px;width:180px;height:278px;box-sizing:border-box;background:#fff;border-left:1px solid #e2e8f0">
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 6px;border-bottom:1px solid #e2e8f0;font-size:6.5px;color:#64748b"><b style="color:#2563eb;border-bottom:1.5px solid #2563eb;padding-bottom:2px">Conversation</b><span>Comments</span><span style="margin-left:auto">×</span></div>
+          <div style="padding:8px;font-size:6px;color:#64748b;line-height:1.5">Dashboard: Conversation · Sources · Code.<br>Design system: Conversation alone, in a right column of its own (340).</div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#4a4f5a;line-height:1.45">The same tab strip (SideTabs) on every right column. The column keeps its own width and edge, so switching tabs never jumps; the kind's list on the left is not touched.</div>
+    </div>
+
+    <div style="width:520px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:600">3 · No agent — no tab, no placeholder</div>
+      <div style="position:relative;width:520px;height:300px;overflow:hidden;border:1px solid #d7d8dc;border-radius:10px;background:#f8fafc">
+        <div style="position:absolute;left:0;top:0;width:520px;height:22px;display:flex;align-items:center;padding:0 8px;box-sizing:border-box;background:#fff;border-bottom:1px solid #e2e8f0;font-size:7px;font-weight:600;color:#1e293b">Embedded editor · features.agent: false<span style="margin-left:auto;color:#64748b">▤</span></div>
+        <div style="position:absolute;left:0;top:22px;width:340px;height:278px;background:#eef2f7;display:grid;place-items:center;font-size:8px;color:#64748b">Stage</div>
+        <div style="position:absolute;left:340px;top:22px;width:180px;height:278px;box-sizing:border-box;background:#fff;border-left:1px solid #e2e8f0">
+          <div style="display:flex;align-items:center;gap:7px;padding:6px 6px;border-bottom:1px solid #e2e8f0;font-size:6.5px;color:#64748b"><b style="color:#2563eb">Properties</b><span>Code</span><span>Tweaks</span><span style="margin-left:auto">×</span></div>
+          <div style="padding:8px;font-size:6px;color:#64748b">No Conversation tab, no top-bar button, no request bar.</div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#4a4f5a;line-height:1.45">The tab exists while the built-in agent does: host features.agent and builtinAgent not false, no host onOpenChat, backend agent capability. A narrow host slot floats the right column over the work; the Conversation tab floats with it.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+</body>
+</html>

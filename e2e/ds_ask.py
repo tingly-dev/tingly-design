@@ -1,6 +1,6 @@
 """End-to-end checks for a design system's request bar (it hands everything to Claude Code): a request from
 every page reaches Claude Code with the page that is open and the theme the previews are drawn in, from the
-bar at the bottom and from the conversation column on the left; the edit lands in the open page; and on a
+bar at the bottom and from the conversation's Agent tab on the right; the edit lands in the open page; and on a
 machine where the claude command is not found the bar says why and offers the AI settings, where a path typed
 by hand is tried as it is typed, saved, and from then on the requests are handed to it.
 Run after `pnpm build`: python3 e2e/ds_ask.py  (DC_CHROME=/path/to/chrome to use another Chromium)
@@ -65,7 +65,7 @@ async def main():
             errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'{base}/')
-            await pg.evaluate("localStorage.setItem('dc.chat', '0')")
+            await pg.evaluate("localStorage.setItem('dc.pane.design-system', 'none')")
 
             # the bar at the bottom of the colors page, previewing the dark theme
             await pg.goto(f'{base}/?p=tingly-design-system&v=colors')
@@ -85,7 +85,7 @@ async def main():
 
             # the conversation pane: a request from the components page
             await pg.goto(f'{base}/')
-            await pg.evaluate("localStorage.setItem('dc.chat', '1')")
+            await pg.evaluate("localStorage.setItem('dc.pane.design-system', 'chat')")
             await pg.goto(f'{base}/?p=tingly-design-system&v=components')
             await pg.wait_for_selector('.chat-composer textarea')
             await pg.locator('.chat-composer textarea').fill('加一个 Tag 组件')
@@ -110,7 +110,7 @@ async def main():
             b = await p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}))
             pg = await b.new_page(locale='zh-CN', viewport={'width': 1440, 'height': 860})
             await pg.goto(f'{base2}/')
-            await pg.evaluate("localStorage.setItem('dc.chat', '0')")
+            await pg.evaluate("localStorage.setItem('dc.pane.design-system', 'none')")
             await pg.goto(f'{base2}/?p=tingly-design-system')
             await pg.wait_for_selector('.dsask textarea')
             check('without the claude command the box says so', '找不到 claude 命令' in (await pg.locator('.dsask textarea').get_attribute('placeholder') or ''))

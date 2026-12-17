@@ -21,27 +21,6 @@
   z-index: 40;
 }
 
-.panel .tabs {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 6px 0 8px;
-  min-height: 40px;
-  border-bottom: 1px solid var(--line);
-}
-
-
-.panel .tabs .MuiTabs-root {
-  flex: 1;
-  min-width: 0;
-}
-
-
-.panel .tabs .x {
-  margin-left: auto;
-}
-
-
 .layers {
   max-height: 38%;
   min-height: 72px;

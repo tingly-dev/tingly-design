@@ -12,7 +12,7 @@ import { KindTopBar, BarButton } from '../TopBar';
 import { display, toast, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
 import { ExpandPanel } from '../ContentForm';
-import { KindChat, KindContext, KindJournal, KindPanel } from '../KindOverlays';
+import { KindContext, KindJournal, KindPanel } from '../KindOverlays';
 import { PromptBar } from '../PromptBar';
 import { Alpha, Checklist, Film, FileSvg, Gif as GifIcon, CopyPicture, Note, Picture, VectorI } from '../icons';
 import { replaceUrl } from '../../host';
@@ -68,10 +68,9 @@ export function MotionApp() {
   const saving = useStore(isSaving);
   const journalOpen = useStore((s) => s.journalOpen);
   const pane = useStore((s) => s.pane);
-  const panelOpen = pane === 'inspector' || pane === 'review';
-  const chatOpen = useStore((s) => s.chatOpen);
+  const panelOpen = pane === 'inspector' || pane === 'review' || pane === 'chat';
   const barCollapsed = useStore((s) => s.barCollapsed);
-  const barInPane = chatOpen;
+  const barInPane = pane === 'chat';
   const { t } = useTranslation();
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
@@ -281,8 +280,7 @@ export function MotionApp() {
   const scale = Math.max(0.01, Math.min(box.w / W, box.h / H));
 
   return (
-    <div className={`app dash motion${panelOpen ? ' with-panel' : ''}${chatOpen ? ' with-chat' : ''}`}>
-      <KindChat when={chatOpen} />
+    <div className={`app dash motion${panelOpen ? ' with-panel' : ''}`}>
       <KindTopBar
         title={{
           value: motion.title,

@@ -214,7 +214,7 @@
       "y": 11600,
       "w": 1720,
       "h": 960,
-      "title": "Conversation at the far left"
+      "title": "Conversation at the far left (superseded)"
     },
     "ChatTranscript.dc.html": {
       "x": 5400,
@@ -278,6 +278,13 @@
       "w": 1720,
       "h": 940,
       "title": "Canvas sections, link cards and picture slots"
+    },
+    "ChatTab.dc.html": {
+      "x": 3600,
+      "y": 12640,
+      "w": 1720,
+      "h": 900,
+      "title": "Conversation as a right-panel tab"
     }
   },
   "order": [
@@ -314,6 +321,7 @@
     "ChatSide.dc.html",
     "ChatPane.dc.html",
     "ChatLeft.dc.html",
+    "ChatTab.dc.html",
     "ChatTranscript.dc.html",
     "LinkedInsert.dc.html",
     "LinkedItem.dc.html",

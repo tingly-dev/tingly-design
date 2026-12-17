@@ -95,14 +95,14 @@ COMPARE = """async ([a, b, pixel]) => {
 # the card's own is taken out of the line (not only hidden), or a longer "2 hours ago" wraps the line and the card grows
 STILL = ('*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}'
          '.lmeta>span:last-child:not(.kbadge){display:none!important}.c-when{visibility:hidden!important}')
-# the conversation column keeps every turn of a project on the server, so what an earlier suite sent to a sample
-# would show in the picture; the column is drawn empty here and its turns are the chat_panel suite's
+# the conversation keeps every turn of a project on the server, so what an earlier suite sent to a sample
+# would show in the picture; the Agent tab is drawn empty here and its turns are the chat_panel suite's
 NO_TURNS = '**/api/projects/*/transcript'
 
 def shots_of(screen):
     """The pictures of one project, in the order they are taken. The names, and therefore the files on the
     baseline branch, stay the same as when every picture loaded the project again. A kind with open states
-    takes them before its conversation column: opening that column narrower the request bar, and the bar keeps
+    takes them before its conversation tab: opening that tab narrows the request bar, and the bar keeps
     the height it grew to, which a fresh load of the state would not have."""
     states = [(s, v[1]) for s, v in STATES.items() if v[0] == SCREENS[screen]]
     if states:
@@ -196,14 +196,14 @@ async def main():
             await shoot(pg, f'launcher-{scheme}-{lang}.png', scratch)
             await pg.close()
 
-            # one page per project per look: its first screen, the conversation column, then the open states
+            # one page per project per look: its first screen, the conversation tab, then the open states
             for screen, project in SCREENS.items():
                 if not project: continue
                 kind = KIND[screen]
                 pg = await ctx.new_page()
                 await pg.route(NO_TURNS, lambda route: route.fulfill(json=[]) if route.request.method == 'GET' else route.continue_())
                 # a page's own frames are sandboxed and have no storage, so the write is guarded
-                await pg.add_init_script(f"try {{ localStorage.removeItem('dc.barMode'); localStorage.removeItem('dc.pane.{kind}'); localStorage.setItem('dc.chat', '0') }} catch (e) {{}}")
+                await pg.add_init_script(f"try {{ localStorage.removeItem('dc.barMode'); localStorage.removeItem('dc.pane.{kind}'); localStorage.removeItem('dc.chat') }} catch (e) {{}}")
                 await pg.goto(f'{BASE}/?lang={lang}&p={project}')
                 await pg.add_style_tag(content=STILL)
                 await project_ready(pg, project)
@@ -215,14 +215,14 @@ async def main():
                     if setup == 'chat':
                         await pg.locator('[data-pane="chat"]').click()
                         await pg.wait_for_selector('.chat-pane')
-                        # the canvas fits its artboards into the stage it has; opening the column changes that
+                        # the canvas fits its artboards into the stage it has; the tab may change that
                         # stage, and the boot-time picture was fitted with the column already open
                         if screen == 'canvas':
                             await pg.keyboard.press('Shift+1')
                         await pg.wait_for_timeout(150)
                         # the click leaves its focus ring on the button; a page loaded with the column open has none
                         await pg.evaluate('document.activeElement && document.activeElement.blur()')
-                        check(f'{name}: the conversation column is open at the left', await pg.locator('.chat-pane').count() == 1 and await pg.locator('.chat-pane').evaluate('e => e.getBoundingClientRect().left') == 0)
+                        check(f'{name}: the conversation is open as the right column\'s Agent tab', await pg.locator('.chat-pane').count() == 1 and await pg.locator('.chat-pane').evaluate('e => Math.abs(e.getBoundingClientRect().right - innerWidth) < 2'))
                     elif setup == 'theme':
                         await pg.get_by_role('tab', name=re.compile('^(Theme|主题)$')).click()
                         await pg.wait_for_timeout(500)

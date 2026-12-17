@@ -1,3 +1,4 @@
+import { ColumnTabs, columnTabbed } from '../panel/SideTabs';
 import { Box } from '@mui/material';
 import { SideResizer } from '../SideResizer';
 import { CountBadge, EmptyState, SidebarHeader, SidebarRow, SidebarSection } from '../../ui/sidebar';
@@ -431,6 +432,7 @@ export function SourcesPanel() {
   return (
     <aside className="dashside" aria-label={t('dash.sources.label')}>
       <SideResizer id="dashside" edge="start" name={t('dash.sources.label')} />
+      <ColumnTabs kind="dashboard" pane="sources" />
       {open && (entry || calc) ? (
         <div className="sview">
           <button className="btn ghost" onClick={() => useDash.setState({ open: null, pick: null })}>
@@ -440,7 +442,7 @@ export function SourcesPanel() {
         </div>
       ) : (
         <>
-          <SidebarHeader title={t('dash.sources.label')} />
+          {!columnTabbed('dashboard') && <SidebarHeader title={t('dash.sources.label')} />}
           {!datasets.length && <EmptyState description={t('dash.sources.empty')} />}
           <Box sx={{ px: 1.5, pt: 1 }}>
             <SidebarSection>

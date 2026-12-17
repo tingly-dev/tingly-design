@@ -9,7 +9,7 @@ import { open } from './components/launcher/recent';
 import { startPresent } from './components/slides/presentState';
 import { addSlide } from './components/slides/slides';
 import { offeredExportItems, type HeadlessItem } from './headless';
-import { MAIN_PANE, chatFits, type PaneId } from './panes';
+import { MAIN_PANE, type PaneId } from './panes';
 import { saveProjectArchive } from './projectArchive';
 import { toast, toggleChat, togglePane, useStore } from './store';
 
@@ -34,14 +34,12 @@ const PANE_KEY = {
   sources: 'dash.sources.label',
   code: 'dash.bar.code',
   comments: 'docs.comments.title',
+  chat: 'common.pane.chat',
 } as const satisfies Record<PaneId, string>;
 
 export interface CommandContext {
   kind: ProjectKind;
   pane: PaneId | null;
-  chatOpen: boolean;
-  /** the window width, for whether the conversation column fits */
-  width: number;
   /** the other projects, already ordered the way the launcher orders them */
   projects: ProjectCard[];
   /** the open project's name */
@@ -61,11 +59,10 @@ function offered(ids: string[]): HeadlessItem | undefined {
  * is not.
  */
 export function commandRows(ctx: CommandContext): CommandRow[] {
-  const { kind, pane, chatOpen, width, projects, current, t } = ctx;
+  const { kind, pane, projects, current, t } = ctx;
   const rows = commandsFor(kind, (id) => t(`palette.cmd.${id}`)).map((row): CommandRow => {
     if (row.id === 'view.chat') {
-      const fits = actionSource('chat') === 'host' || chatOpen || chatFits(kind, pane, width);
-      return { ...row, title: t(actionSource('chat') === 'host' ? 'palette.showChat' : chatOpen ? 'palette.hideChat' : 'palette.showChat'), enabled: fits, ...(fits ? {} : { reason: 'narrow' as const }) };
+      return { ...row, title: t(actionSource('chat') !== 'host' && pane === 'chat' ? 'palette.hideChat' : 'palette.showChat') };
     }
     if (row.id === 'view.pane') {
       const main = MAIN_PANE[kind];

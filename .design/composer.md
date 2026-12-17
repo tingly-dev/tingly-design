@@ -75,7 +75,7 @@ TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行
 - **摘要一行**：状态图标 + 状态词（`Claude Code 正在处理 / 完成 / 没能完成 / 已停止`）+ 合计 + 用时。合计直接复用 TB transcript 的 `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`，i18n 的 `prompt.run.summary.*`）：`读了 2 个文件，搜索 1 次，改了 1 个文件`；还没有步骤时写“读请求、准备动手…”。
 - **逐条记录**：工具调用用 TB 的 `ToolRow`（一行、图标 + 动词 + 目标）；Claude 说的话和运行中插入的消息各占一行（插入的四种状态、未送达的“放回输入框”保留）；超出省略。列表约三行高、内部滚动；新记录跟到底，人往上滚就暂停跟随并出现“回到最新”。
 - **不显示**：请求气泡、流式 / 最终回答的 Markdown、文件名片、可展开的步骤。这些在对话列里，点开就有。
-- **展开**：点摘要、任意一条记录、或“在对话中查看”按钮，打开左侧对话栏（`chatOpen`）并把记录滚到这一轮（最新一轮滚到末尾，看回答）；窗口太窄放不下时用 toast 说明原因（`common.pane.chatNarrow`），不打开。历史列表的每一行也一样：打开对话栏定位，不在栏下就地展开。
+- **展开**：点摘要、任意一条记录、或“在对话中查看”按钮，打开右栏的对话页签（`pane: 'chat'`）并把记录滚到这一轮（最新一轮滚到末尾，看回答）。历史列表的每一行也一样：打开对话栏定位，不在栏下就地展开。
 - **失败与停止**：卡片留一行可读的原因（`d.result` 的第一行，或“已停止…”），用 TB 的 `Notice` 但只显示一行；完整内容在对话栏。撤销整次运行、放回输入框、收起在摘要行右侧，以 `ib sm` 图标按钮出现（无障碍名不变）。
 - 手写的 jQuery 运行卡片不在此列：它本来就在“代码”面板里逐行给语句，没有对话记录可展开；请求同样按上面的一行回显显示，不再画气泡。
 - 点运行卡片不夺走输入框的焦点：否则 Enter 提示消失、卡片在 mousedown 与 mouseup 之间移动，点击会被吞掉（`useBarKeys` 对 `.runfeed` / `.run-history` 不 blur，卡片自身阻止 mousedown 的默认聚焦）。
@@ -140,7 +140,7 @@ TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行
   class 与角色名（`.prompt`、`.dsask`、`.chat-composer`、`.send`、`.send.stop`、`.attach`、
   `.attach-chip`、`.body [role=separator]`、`.runfeed`、`.run-request`、`.new-conversation`、`.run-open`、`.run-jump`）仍是契约，选择器不依赖层级。
 - 截图（PR 与线程回复，只 light）：无输入（新项目，无新对话按钮）、有输入回显（长请求，尾部省略）、运行中、
-  窄列（340px 对话栏）、新对话按钮（可点 / 运行中禁用）、点开后历史仍在。English 另出一张核对新增文案。
+  窄列（右栏宽度的对话页签）、新对话按钮（可点 / 运行中禁用）、点开后历史仍在。English 另出一张核对新增文案。
 
 UI 画布 `projects/tingly-design-ui-canvas/Composer.dc.html` 在同一 PR 里按本方案重画。
 
