@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState, type ComponentType } from 'react';
 import { createInstance } from 'i18next';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { I18N_OPTIONS } from '@dc/i18n';
@@ -6,6 +6,13 @@ import { backendSupports, type ApiClient } from '@dc/core';
 import { CreateForm } from '../components/launcher/CreateForm';
 import { Dialog } from '../components/Dialog';
 import { MuiProvider } from '../ui/MuiProvider';
+import type { TemplatesProps } from '../components/launcher/TemplatePicker';
+
+// The template gallery (its static previews, the template builders and the Markdown of a doc's page) is a
+// chunk of its own, fetched only for a backend that takes `template`; a host without it pays nothing.
+const loadTemplates = () => import('./createTemplates');
+const LazyTemplates = lazy(loadTemplates);
+const Templates: ComponentType<TemplatesProps> = props => <Suspense fallback={null}><LazyTemplates {...props} /></Suspense>;
 
 export interface DesignCreateProjectDialogProps {
   client: ApiClient;
@@ -45,7 +52,8 @@ async function prepare(client: ApiClient, fixed: boolean) {
   const { backendCapabilities: caps } = await client.health();
   if (!backendSupports(caps, 'createProject') || !backendSupports(caps, 'write')) return null;
   const cards = !fixed && backendSupports(caps, 'projects') ? await client.projects() : [];
-  return { taken: new Set(cards.map(card => card.name)), allowData: backendSupports(caps, 'upload') };
+  return { taken: new Set(cards.map(card => card.name)), allowData: backendSupports(caps, 'upload'),
+    templates: backendSupports(caps, 'templates') && await loadTemplates().then(() => true, () => false) ? Templates : undefined };
 }
 
 function ManagedDialog({ client, initialKind = 'design', projectName, onCancel, onCreated }: DesignCreateProjectDialogProps) {
@@ -63,7 +71,7 @@ function ManagedDialog({ client, initialKind = 'design', projectName, onCancel, 
     return () => { active = false; };
   }, [client, fixed, attempt]);
   const ready = state?.client === client && state.fixed === fixed ? state : undefined;
-  if (ready?.options) return <CreateForm initial={initialKind} {...ready.options} client={client} projectName={projectName}
+  if (ready?.options) return <CreateForm initial={initialKind} {...ready.options} native={false} client={client} projectName={projectName}
     linksOn={false} projectsPath="" projectsInRepo={false} onClose={onCancel} onCreated={onCreated} />;
   return <Dialog label={t('launcher.new.title')} onClose={onCancel}>
     {!ready ? <div role="status">{t('launcher.loading')}</div> : <div role="alert">{ready.error || t('launcher.new.unavailable')}</div>}

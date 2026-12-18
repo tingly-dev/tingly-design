@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_BOARD_SIZE, templateOf, templatesOf, type ProjectKind } from '@dc/core';
 import type { ApiClient, DesignSystemChoice, FolderInfo } from '@dc/core';
-import type { TemplatePicker } from './TemplatePicker';
+import type { TemplatesProps } from './TemplatePicker';
 import { NAME_RE, freeName, slugOf } from '../../projectName';
 import { readSizes, type Size } from '../motion/motionSizes';
 import { applyNewOptions } from '@dc/editor-kit/newProject';
@@ -73,7 +73,8 @@ export interface NewDialogProps {
 interface FormProps extends NewDialogProps {
   client: ApiClient;
   projectName?: string;
-  templates?: typeof TemplatePicker;
+  /** the template chooser; absent where the backend has no `templates` (Blank only) */
+  templates?: ComponentType<TemplatesProps>;
   /** the standalone server's extensions beside templates (a repository, looks, systems); defaults to having templates */
   native?: boolean;
   allowData?: boolean;

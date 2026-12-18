@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { translator } from '@dc/i18n';
+import { DEFAULT_LANGUAGE, isLanguage, translator } from '@dc/i18n';
 import {
   CANVAS_FILE,
   DECK_FILE,
@@ -19,10 +19,8 @@ import {
   type TemplateKind,
 } from '@dc/core';
 import { chatMarkdown } from '../../chatMarkdown';
-import { currentLanguage } from '../../i18n';
 import { useElementSize } from '../../hooks';
 import { KindIcon } from '@dc/portal/kinds';
-import { Preview } from './Preview';
 
 interface Info {
   preview?: ProjectPreview;
@@ -38,13 +36,27 @@ const TEMPLATE_KIND: Record<TemplateKind, { count: (files: Record<string, string
   docs: { count: (files) => parseDoc(files[DOC_INDEX]).tabs.length, blank: 'templates.blankDocs' },
 };
 
+/** What the New dialog hands its template chooser; `CreateForm` takes any component of this shape. */
+export interface TemplatesProps {
+  kind: ProjectKind;
+  value: string;
+  onChange: (id: string) => void;
+}
+
+/**
+ * How a canvas or slides template's picture is drawn, `width` being the card's. The standalone dialog
+ * runs it live in the sandbox (`launcher/Preview`); the SDK's create dialog draws the static, network-free
+ * `ProjectPreview`, so the gallery itself never pulls in the runtime. A doc template is its rendered page either way.
+ */
+export type TemplateArt = ComponentType<{ preview: ProjectPreview; width: number }>;
+
 /** A gallery of the kind's starter templates beside Blank. Selecting is `value`; arrow keys move and pick. */
-export function TemplatePicker({ kind, value, onChange }: { kind: ProjectKind; value: string; onChange: (id: string) => void }) {
-  const { t } = useTranslation();
-  const lang = currentLanguage();
+export function TemplatePicker({ kind, value, onChange, Art }: TemplatesProps & { Art: TemplateArt }) {
+  const { t, i18n } = useTranslation();
+  // the provider's language, not the editor's global one: the SDK dialog brings an i18next instance of its own
+  const lang = isLanguage(i18n.language) ? i18n.language : DEFAULT_LANGUAGE;
   const templates = useMemo(() => templatesOf(kind), [kind]);
   const [info, setInfo] = useState<Record<string, Info>>({});
-  const grid = useRef<HTMLDivElement>(null);
   // no templates for this kind: the chooser steps aside and Blank is what the dialog already is
   useEffect(() => {
     if (!templates.length) return;
@@ -96,7 +108,7 @@ export function TemplatePicker({ kind, value, onChange }: { kind: ProjectKind; v
       <div className="tplhead">
         <span>{t('templates.heading')}</span>
       </div>
-      <div ref={grid} className="tplgrid" role="radiogroup" aria-label={t('templates.heading')} onKeyDown={move}>
+      <div className="tplgrid" role="radiogroup" aria-label={t('templates.heading')} onKeyDown={move}>
         <button type="button" role="radio" aria-checked={value === ''} data-template="blank" className="tplcard tplblankcard" tabIndex={at === 0 ? 0 : -1} onClick={() => onChange('')}>
           <span className="tplblankart">
             <KindIcon kind={kind} size={22} />
@@ -105,14 +117,14 @@ export function TemplatePicker({ kind, value, onChange }: { kind: ProjectKind; v
           <span className="tpldesc">{blankBlurb}</span>
         </button>
         {templates.map((def, i) => (
-          <TemplateCard key={def.id} def={def} info={info[def.id]} selected={value === def.id} tabIndex={at === i + 1 ? 0 : -1} onSelect={() => onChange(def.id)} />
+          <TemplateCard key={def.id} def={def} Art={Art} info={info[def.id]} selected={value === def.id} tabIndex={at === i + 1 ? 0 : -1} onSelect={() => onChange(def.id)} />
         ))}
       </div>
     </div>
   );
 }
 
-function TemplateCard({ def, info, selected, tabIndex, onSelect }: { def: TemplateDef; info?: Info; selected: boolean; tabIndex: number; onSelect: () => void }) {
+function TemplateCard({ def, Art, info, selected, tabIndex, onSelect }: { def: TemplateDef; Art: TemplateArt; info?: Info; selected: boolean; tabIndex: number; onSelect: () => void }) {
   const { t } = useTranslation();
   const [art, { w }] = useElementSize<HTMLDivElement>();
   return (
@@ -123,7 +135,7 @@ function TemplateCard({ def, info, selected, tabIndex, onSelect }: { def: Templa
         ) : info.md !== undefined ? (
           <div className="tpl-docpage" dangerouslySetInnerHTML={{ __html: chatMarkdown(info.md) }} />
         ) : info.preview ? (
-          <Preview p={info.preview} project="" width={w} />
+          <Art preview={info.preview} width={w} />
         ) : (
           <div className="tpl-skel fail">{t('templates.previewFailed')}</div>
         )}

@@ -5,13 +5,18 @@ import { api } from '../../api';
 import { toast } from '../../toasts';
 import { Dialog } from '../Dialog';
 import { KindIcon } from '@dc/portal/kinds';
-import { TemplatePicker } from './TemplatePicker';
+import { TemplatePicker, type TemplateArt, type TemplatesProps } from './TemplatePicker';
+import { Preview } from './Preview';
 import { open } from './recent';
 import { FolderPicker, showEnd, useShowEnd } from './FolderPicker';
 import { CreateForm, isFolderPath, useFolderInfo, type NewDialogProps } from './CreateForm';
 
+/** The standalone gallery draws each template live in the sandbox runtime, as the launcher's cards do. */
+const LiveArt: TemplateArt = ({ preview, width }) => <Preview p={preview} project="" width={width} />;
+const LiveTemplates = (props: TemplatesProps) => <TemplatePicker {...props} Art={LiveArt} />;
+
 export function NewDialog(props: NewDialogProps) {
-  return <CreateForm {...props} client={api} templates={supports('templates') ? TemplatePicker : undefined} native={legacyBackend()}
+  return <CreateForm {...props} client={api} templates={supports('templates') ? LiveTemplates : undefined} native={legacyBackend()}
     onCreated={(name, warnings) => {
       for (const message of warnings) toast(message, 'error');
       open(name);
