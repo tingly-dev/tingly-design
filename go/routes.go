@@ -37,7 +37,7 @@ func (s *Handler) handler() http.Handler {
 				"archive": true, "archiveFull": false, "importArchive": true,
 				"assets": s.token == "",
 				"agent":  s.agent != nil, "git": false, "export": false, "history": true,
-				"query": sqliteReady(),
+				"query": sqliteReady(), "designSystems": true,
 			},
 		})
 	})
@@ -56,6 +56,7 @@ func (s *Handler) handler() http.Handler {
 	s.registerAssets(mux)
 	s.registerQuery(mux)
 	s.registerVersions(mux)
+	s.registerDesignSystems(mux)
 	if s.agent != nil {
 		s.registerAgent(mux)
 	}

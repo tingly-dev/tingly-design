@@ -441,6 +441,49 @@ ${HIDE_CSS}
     for (const id of out) remaining.delete(id);
     return out.concat([...remaining]);
   }
+  var DEFAULT_SECTION_STYLE = "background:#fbfbf8;color:#1d1d1b;font-family:'Noto Sans SC', Arial, sans-serif;padding:128px;display:flex;flex-direction:column;gap:48px";
+  var cleanPaint = (v2) => v2 && /^[^;"<>\\]+$/.test(v2.trim()) ? v2.trim() : void 0;
+  function newSlideSource(id, opts = {}) {
+    var _a2, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k;
+    const cls = ((_a2 = opts.cls) != null ? _a2 : "").replace(/[^A-Za-z0-9_ -]/g, "").trim().replace(/\s+/g, " ");
+    if (cls) {
+      const esc2 = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      const like = ((_b = opts.like) != null ? _b : "").split(";").map((d2) => d2.trim()).filter((d2) => d2 && /^(background|color|font-family|padding|display|flex-direction|gap)\s*:/.test(d2)).join(";").replace(/"/g, "'");
+      const body2 = (_c = opts.body) != null ? _c : "Double-click to edit text, or ask AI below to change this slide.";
+      return `<section id="${id}" class="${cls}"${like ? ` style="${like}"` : ""}>
+<h2>${esc2((_d = opts.title) != null ? _d : "Title")}</h2>
+${body2 === "" ? "" : `<p>${esc2(body2)}</p>
+`}</section>
+`;
+    }
+    const [w2, h] = deckSize({ size: opts.size });
+    const k2 = Math.min(w2 / SLIDE_W, h / SLIDE_H);
+    const paint = opts.like ? void 0 : opts.paint;
+    const style = ((_h = opts.like) != null ? _h : [
+      `background:${(_e2 = cleanPaint(paint == null ? void 0 : paint.background)) != null ? _e2 : "#fbfbf8"}`,
+      `color:${(_f = cleanPaint(paint == null ? void 0 : paint.color)) != null ? _f : "#1d1d1b"}`,
+      `font-family:${(_g = cleanPaint(paint == null ? void 0 : paint.family)) != null ? _g : "'Noto Sans SC', Arial, sans-serif"}`,
+      `padding:${Math.round(128 * k2)}px`,
+      "display:flex",
+      "flex-direction:column",
+      `gap:${Math.round(48 * k2)}px`
+    ].join(";")).split(";").map((d2) => d2.trim()).filter((d2) => d2 && /^(background|color|font-family|padding|display|flex-direction|gap)\s*:/.test(d2)).join(";");
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const body = (_i = opts.body) != null ? _i : "Double-click to edit text, or ask AI below to change this slide.";
+    return `<section id="${id}" style="${style.replace(/"/g, "'") || DEFAULT_SECTION_STYLE}">
+<h2 style="font-size:${Math.round(((_j = opts.titleSize) != null ? _j : 72) * k2)}px;font-weight:600;line-height:1.1">${esc((_k = opts.title) != null ? _k : "Title")}</h2>
+${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1.4;width:${Math.round(960 * k2)}px">${esc(body)}</p>
+`}</section>
+`;
+  }
+  function starterCoverSource(deck) {
+    var _a2;
+    const id = (_a2 = deck.cover) != null ? _a2 : deck.order[0];
+    return id ? newSlideSource(id, { title: deck.title, body: "", size: deckSize(deck), titleSize: 112 }) : "";
+  }
+  function isStarterCover(source, deck) {
+    return deck.order.length === 1 && !!source && source === starterCoverSource(deck);
+  }
 
   // packages/core/src/docDecor.ts
   var DOC_ELEMENTS = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "quote", "code", "pre", "img", "hr", "table", "th", "td", "a", "ul", "ol", "li", "mark", "strong"];
@@ -549,6 +592,9 @@ ${HIDE_CSS}
   var BROWSER_GLOBALS = new Set(
     "Array Audio Blob Boolean Date Document Element Error Event File Function Image Infinity Intl JSON Location Map Math NaN Node Number Object Option Promise Proxy Reflect RegExp Set String Symbol Text URL Window".split(" ")
   );
+  function dsFolderOf(namespace) {
+    return namespace.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[-_]+|-+$/g, "").slice(0, 64) || "ds";
+  }
   var NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
   var ID_RE = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
   var HEX_RE = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -861,6 +907,73 @@ ${HIDE_CSS}
       }
     }
     return { name: typeof json2.name === "string" ? json2.name : void 0, themes, colors, families, fonts, hosted, groups, others, docStyles, issues };
+  }
+  var saturation = (hex) => {
+    const m2 = /^#([0-9a-f]{6})/i.exec(hex);
+    if (!m2) return 0;
+    const [r, g, b2] = [0, 2, 4].map((i) => parseInt(m2[1].slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b2);
+    return max === 0 ? 0 : (max - Math.min(r, g, b2)) / max;
+  };
+  function dsGlance(t, themeId) {
+    var _a2, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+    const theme = themeId != null ? themeId : (_a2 = t.themes[0]) == null ? void 0 : _a2.id;
+    const value = (c) => {
+      var _a3;
+      return (_a3 = c && theme ? c.values[theme] : void 0) != null ? _a3 : c ? Object.values(c.values)[0] : void 0;
+    };
+    const find = (re2) => value(t.colors.find((c) => re2.test(c.name)));
+    const named_paper = (_b = find(/^(paper|background|bg|page|canvas|base)\b/i)) != null ? _b : find(/(paper|background|^bg)/i);
+    const paper = named_paper != null ? named_paper : find(/^surface$/i);
+    const surface = named_paper ? find(/^(surface|card|panel|elevated)\b/i) : find(/^(card|panel|elevated|surface-raised|raised)\b/i);
+    const ink = find(/^(ink|text|foreground|fg|content)(?!.*(muted|faint|soft|secondary|subtle))/i);
+    const named = find(/^(brand|primary|accent)$/i);
+    const accent = named != null ? named : t.colors.map(value).filter((v2) => !!v2).sort((a, b2) => saturation(b2) - saturation(a))[0];
+    const stacks = Object.values(t.families);
+    const groupFamily = (re2) => {
+      var _a3;
+      const g = t.groups.find((x2) => re2.test(x2.name));
+      return g ? styleFamily(t, (_a3 = g.styles[0]) != null ? _a3 : {}, g) : void 0;
+    };
+    const headingFont = (_e2 = (_d = (_c = t.families.display) != null ? _c : t.families.heading) != null ? _d : groupFamily(/display|head|title/i)) != null ? _e2 : stacks[0];
+    const bodyFont = (_i = (_h = (_g = (_f = t.families.sans) != null ? _f : t.families.body) != null ? _g : groupFamily(/body|text|ui/i)) != null ? _h : stacks[1]) != null ? _i : stacks[0];
+    const radius = (_k = (_j = t.others.find((f) => f.key === "radius")) == null ? void 0 : _j.tokens[0]) == null ? void 0 : _k.value;
+    const line = find(/^(line|border|stroke|outline|divider|hairline)(?!.*strong)/i);
+    const shadowToken = (_l = t.others.find((f) => f.key === "shadow")) == null ? void 0 : _l.tokens[0];
+    const shadowValue = shadowToken ? shadowIn(t, theme && ((_m = shadowToken.values) == null ? void 0 : _m[theme]) || shadowToken.value, theme) : void 0;
+    return {
+      paper,
+      surface,
+      ink,
+      accent,
+      headingFont,
+      bodyFont,
+      radius,
+      line,
+      shadowValue: shadowValue || void 0,
+      shadow: !!((_n = t.others.find((f) => f.key === "shadow")) == null ? void 0 : _n.tokens.length),
+      themes: t.themes.map((x2) => x2.name),
+      colors: t.colors.length,
+      typeStyles: t.groups.reduce((n, g) => n + g.styles.length, 0),
+      tokens: t.others.reduce((n, f) => n + f.tokens.length, 0)
+    };
+  }
+  function styleFamily(t, style, group) {
+    var _a2, _b;
+    const key = (_a2 = style.family) != null ? _a2 : group == null ? void 0 : group.family;
+    return key ? (_b = t.families[key]) != null ? _b : key : void 0;
+  }
+  function colorIn(t, name, theme) {
+    var _a2;
+    const c = t.colors.find((x2) => x2.name === name);
+    if (!c) return void 0;
+    return (_a2 = c.values[theme != null ? theme : t.themes[0].id]) != null ? _a2 : c.values[t.themes[0].id];
+  }
+  function shadowIn(t, value, theme) {
+    return value.replace(/var\(\s*--([A-Za-z0-9_-]+)\s*\)/g, (m2, name) => {
+      var _a2;
+      return (_a2 = colorIn(t, name, theme)) != null ? _a2 : m2;
+    });
   }
   function parseBundleHeader(js) {
     var _a2;
@@ -2286,10 +2399,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     scenes.forEach((s, i) => {
       const d2 = parseTime(s.duration);
       const duration = d2 != null && d2 > 0 ? d2 : DEFAULT_SCENE_MS;
-      const tr = i < scenes.length - 1 ? parseTransition(s.transition) : { kind: "cut", duration: 0 };
-      tr.duration = Math.min(tr.duration, duration / 2);
-      out.push({ id: s.id, start: t, duration, transition: tr });
-      t += duration - tr.duration;
+      const tr2 = i < scenes.length - 1 ? parseTransition(s.transition) : { kind: "cut", duration: 0 };
+      tr2.duration = Math.min(tr2.duration, duration / 2);
+      out.push({ id: s.id, start: t, duration, transition: tr2 });
+      t += duration - tr2.duration;
     });
     const last = out[out.length - 1];
     return { scenes: out, duration: last ? last.start + last.duration : 0 };
@@ -2419,7 +2532,2893 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return [...doomed];
   }
 
+  // packages/core/src/looks.data.ts
+  var LOOK_DATA = [
+    {
+      "id": "minimal-white",
+      "group": "clean",
+      "dark": false,
+      "colors": {
+        "surface": "#ffffff",
+        "surface-soft": "#fafafa",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f5f5f6",
+        "line": "rgba(17,18,22,.08)",
+        "line-strong": "rgba(17,18,22,.16)",
+        "ink": "#0c0d10",
+        "ink-muted": "#55596a",
+        "ink-faint": "#9ca1b0",
+        "accent": "#111216",
+        "accent-2": "#3b3f4a",
+        "accent-3": "#6b6f7a",
+        "good": "#1aaf6c",
+        "warn": "#c98500",
+        "bad": "#c13a3a",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "8px",
+        "14px",
+        "22px"
+      ],
+      "shadow": [
+        "0 1px 2px rgba(17,18,22,.04),0 8px 24px rgba(17,18,22,.06)",
+        "0 20px 60px rgba(17,18,22,.1)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised-2),var(--surface-raised))",
+        "letter-tight": "-.035em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "corporate-clean",
+      "group": "clean",
+      "dark": false,
+      "colors": {
+        "surface": "#ffffff",
+        "surface-soft": "#f5f7fa",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f0f3f7",
+        "line": "rgba(10,37,64,.12)",
+        "line-strong": "rgba(10,37,64,.28)",
+        "ink": "#0a2540",
+        "ink-muted": "#425466",
+        "ink-faint": "#8898aa",
+        "accent": "#0a2540",
+        "accent-2": "#1d4ed8",
+        "accent-3": "#64748b",
+        "good": "#0e9f6e",
+        "warn": "#d97706",
+        "bad": "#dc2626",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "4px",
+        "6px",
+        "10px"
+      ],
+      "shadow": [
+        "0 1px 3px rgba(10,37,64,.08),0 4px 12px rgba(10,37,64,.05)",
+        "0 4px 12px rgba(10,37,64,.1),0 16px 40px rgba(10,37,64,.08)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,#f0f4fb,#e4ecf7)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-card{border:1px solid var(--line)}\n.lk-divider-accent{background:var(--accent);height:3px;width:56px}\n.lk-kicker{color:var(--accent-2)}\n.lk-h1,.lk-h2{font-weight:700;color:var(--accent)}"
+    },
+    {
+      "id": "swiss-grid",
+      "group": "clean",
+      "dark": false,
+      "colors": {
+        "surface": "#ffffff",
+        "surface-soft": "#f4f4f4",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f4f4f4",
+        "line": "#111111",
+        "line-strong": "#111111",
+        "ink": "#111111",
+        "ink-muted": "#444444",
+        "ink-faint": "#888888",
+        "accent": "#d6001c",
+        "accent-2": "#111111",
+        "accent-3": "#888888",
+        "good": "#0f8a2f",
+        "warn": "#d38a00",
+        "bad": "#d6001c",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Inter','Helvetica Neue',Helvetica,'Noto Sans SC',sans-serif",
+        "display": "'Inter','Helvetica Neue',Helvetica,sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "0px",
+        "0px"
+      ],
+      "shadow": [
+        null,
+        null
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-soft),var(--surface-raised))",
+        "letter-tight": "-.04em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-card{border-top:2px solid var(--line-strong);border-bottom:1px solid var(--line-strong);border-left:none;border-right:none;box-shadow:none;background:var(--surface-raised)}\n.lk-page{background-image:linear-gradient(90deg,rgba(0,0,0,.04) 1px,transparent 1px);background-size:calc(100%/12) 100%}"
+    },
+    {
+      "id": "arctic-cool",
+      "group": "clean",
+      "dark": false,
+      "colors": {
+        "surface": "#f2f6fb",
+        "surface-soft": "#e7eef7",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#edf3fa",
+        "line": "rgba(40,70,110,.12)",
+        "line-strong": "rgba(40,70,110,.24)",
+        "ink": "#0e1f33",
+        "ink-muted": "#3a5778",
+        "ink-faint": "#6b819b",
+        "accent": "#1e6fb0",
+        "accent-2": "#17b1b1",
+        "accent-3": "#6f8aa6",
+        "good": "#1aaf84",
+        "warn": "#d19030",
+        "bad": "#c5485a",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "10px",
+        "14px",
+        "22px"
+      ],
+      "shadow": [
+        "0 10px 28px rgba(40,70,110,.12)",
+        "0 24px 60px rgba(40,70,110,.18)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 60%,#5fb9d6)",
+        "grad-soft": "linear-gradient(135deg,var(--surface-soft),#dff3f3)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "soft-pastel",
+      "group": "clean",
+      "dark": false,
+      "colors": {
+        "surface": "#fdf7fb",
+        "surface-soft": "#fbeef3",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#fdf0f5",
+        "line": "rgba(120,70,110,.12)",
+        "line-strong": "rgba(120,70,110,.22)",
+        "ink": "#3a1f33",
+        "ink-muted": "#6b4d62",
+        "ink-faint": "#a28a99",
+        "accent": "#f49bb8",
+        "accent-2": "#b5d5f0",
+        "accent-3": "#f7d08a",
+        "good": "#9dd9a3",
+        "warn": "#f7d08a",
+        "bad": "#ef9a9a",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "16px",
+        "24px",
+        "32px"
+      ],
+      "shadow": [
+        "0 8px 28px rgba(244,155,184,.18)",
+        "0 24px 70px rgba(181,213,240,.3)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 55%,#c4a0e8)",
+        "grad-soft": "linear-gradient(135deg,var(--surface-soft),#eaf4fc)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "xiaohongshu-white",
+      "group": "clean",
+      "dark": false,
+      "colors": {
+        "surface": "#fffdfb",
+        "surface-soft": "#fff6f1",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#fff1ea",
+        "line": "rgba(60,30,20,.1)",
+        "line-strong": "rgba(60,30,20,.22)",
+        "ink": "#1a1210",
+        "ink-muted": "#4f3a32",
+        "ink-faint": "#a08d85",
+        "accent": "#ff2742",
+        "accent-2": "#ff7a90",
+        "accent-3": "#ffb38a",
+        "good": "#3ba55c",
+        "warn": "#f5a524",
+        "bad": "#ff2742",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Noto Sans SC','Inter',sans-serif",
+        "display": "'Noto Serif SC','Playfair Display',serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Serif SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap"
+        },
+        {
+          "family": "Playfair Display",
+          "href": "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap"
+        }
+      ],
+      "radius": [
+        "14px",
+        "20px",
+        "28px"
+      ],
+      "shadow": [
+        "0 12px 30px rgba(255,39,66,.08)",
+        "0 24px 60px rgba(255,39,66,.14)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 55%,var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-soft),#ffeae0)",
+        "letter-tight": "-.02em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "pitch-deck-vc",
+      "group": "clean",
+      "dark": false,
+      "colors": {
+        "surface": "#ffffff",
+        "surface-soft": "#fafbfc",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f5f7fa",
+        "line": "rgba(20,30,50,.1)",
+        "line-strong": "rgba(20,30,50,.22)",
+        "ink": "#0b0d12",
+        "ink-muted": "#4a5270",
+        "ink-faint": "#8b93a8",
+        "accent": "#0070f3",
+        "accent-2": "#7928ca",
+        "accent-3": "#ff4ecb",
+        "good": "#0cce6b",
+        "warn": "#f5a524",
+        "bad": "#ee0000",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "8px",
+        "14px",
+        "22px"
+      ],
+      "shadow": [
+        "0 2px 8px rgba(20,30,50,.06),0 12px 32px rgba(20,30,50,.06)",
+        "0 8px 24px rgba(20,30,50,.1),0 30px 80px rgba(20,30,50,.1)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,#e8f0ff,#f3e8ff)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-page{padding:88px 120px}\n.lk-h1{font-weight:800;letter-spacing:-.035em}\n.lk-h1 .lk-gradient-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}\n.lk-card{border:1px solid var(--line)}\n.lk-divider-accent{background:var(--grad);height:4px;width:64px;border-radius:2px}\n.lk-kicker{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}"
+    },
+    {
+      "id": "editorial-serif",
+      "group": "editorial",
+      "dark": false,
+      "colors": {
+        "surface": "#faf7f2",
+        "surface-soft": "#f3efe6",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f7f2e8",
+        "line": "rgba(40,28,18,.12)",
+        "line-strong": "rgba(40,28,18,.24)",
+        "ink": "#1b1410",
+        "ink-muted": "#5c4a3e",
+        "ink-faint": "#8a7868",
+        "accent": "#8a2a1c",
+        "accent-2": "#c97a4a",
+        "accent-3": "#1b1410",
+        "good": "#3f7d4f",
+        "warn": "#b07a1f",
+        "bad": "#8a2a1c",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Playfair Display','Noto Serif SC',serif",
+        "display": "'Playfair Display','Noto Serif SC',serif",
+        "serif": "'Playfair Display','Noto Serif SC',serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Playfair Display",
+          "href": "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap"
+        },
+        {
+          "family": "Noto Serif SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap"
+        }
+      ],
+      "radius": [
+        "2px",
+        "4px",
+        "8px"
+      ],
+      "shadow": [
+        "0 2px 12px rgba(40,28,18,.06)",
+        "0 20px 50px rgba(40,28,18,.14)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,var(--surface),var(--surface-soft))",
+        "letter-tight": "-.02em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-h1,.lk-h2{font-style:italic;font-weight:600}"
+    },
+    {
+      "id": "magazine-bold",
+      "group": "editorial",
+      "dark": false,
+      "colors": {
+        "surface": "#f5efe2",
+        "surface-soft": "#ebe4d2",
+        "surface-raised": "#fbf6e8",
+        "surface-raised-2": "#ede5d0",
+        "line": "rgba(10,10,10,.16)",
+        "line-strong": "#0a0a0a",
+        "ink": "#0a0a0a",
+        "ink-muted": "#2a2a2a",
+        "ink-faint": "#6a6458",
+        "accent": "#ea5a1a",
+        "accent-2": "#0a0a0a",
+        "accent-3": "#c42a10",
+        "good": "#2a6a2a",
+        "warn": "#ea5a1a",
+        "bad": "#c42a10",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "Playfair Display",
+          "href": "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap"
+        },
+        {
+          "family": "Noto Serif SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "0px",
+        "2px"
+      ],
+      "shadow": [
+        null,
+        "6px 6px 0 var(--accent)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,#fbe4d0,#f5d6c0)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-h1{font-size:120px;line-height:.92;font-weight:900;letter-spacing:-.04em;font-family:var(--font-serif)}\n.lk-h2{font-size:72px;font-weight:800;font-family:var(--font-serif)}\n.lk-card{border:1.5px solid var(--ink)}\n.lk-divider-accent{background:var(--accent);height:6px;width:90px}\n.lk-kicker{color:var(--accent);text-transform:uppercase;font-weight:700;letter-spacing:.25em}"
+    },
+    {
+      "id": "academic-paper",
+      "group": "editorial",
+      "dark": false,
+      "colors": {
+        "surface": "#fdfcf8",
+        "surface-soft": "#f7f5ed",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f5f3ea",
+        "line": "rgba(20,20,20,.14)",
+        "line-strong": "rgba(20,20,20,.35)",
+        "ink": "#0a0a0a",
+        "ink-muted": "#333333",
+        "ink-faint": "#707070",
+        "accent": "#1a3a7a",
+        "accent-2": "#0a0a0a",
+        "accent-3": "#8a1a1a",
+        "good": "#1a5a2a",
+        "warn": "#8a6a1a",
+        "bad": "#8a1a1a",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Latin Modern Roman','Playfair Display','Noto Serif SC',Georgia,serif",
+        "display": "'Latin Modern Roman','Playfair Display','Noto Serif SC',Georgia,serif",
+        "serif": "'Latin Modern Roman','Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Playfair Display",
+          "href": "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap"
+        },
+        {
+          "family": "Noto Serif SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "0px",
+        "0px"
+      ],
+      "shadow": [
+        null,
+        "0 1px 2px rgba(0,0,0,.1)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,#e8edf8,var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{font-family:var(--font-serif)}\n.lk-h1,.lk-h2{font-weight:700;font-family:var(--font-serif)}\n.lk-card{border:1px solid var(--line);box-shadow:none}\n.lk-divider{background:var(--ink);height:1px}\n.lk-divider-accent{background:var(--ink);height:2px;width:100%}\n.lk-kicker{color:var(--accent);font-style:italic;text-transform:none;letter-spacing:0;font-weight:400}"
+    },
+    {
+      "id": "news-broadcast",
+      "group": "editorial",
+      "dark": false,
+      "colors": {
+        "surface": "#ffffff",
+        "surface-soft": "#f4f4f4",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#ececec",
+        "line": "rgba(0,0,0,.14)",
+        "line-strong": "#0a0a0a",
+        "ink": "#0a0a0a",
+        "ink-muted": "#3a3a3a",
+        "ink-faint": "#7a7a7a",
+        "accent": "#e11d2d",
+        "accent-2": "#0a0a0a",
+        "accent-3": "#ffd100",
+        "good": "#0e7c3a",
+        "warn": "#ffd100",
+        "bad": "#e11d2d",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Oswald','Inter','Noto Sans SC',sans-serif",
+        "display": "'Oswald','Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "0px",
+        "2px"
+      ],
+      "shadow": [
+        null,
+        "0 4px 0 var(--accent)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(90deg,var(--accent) 0%,var(--accent) 100%)",
+        "grad-soft": "linear-gradient(135deg,#fde5e7,var(--surface-soft))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": '.lk-h1,.lk-h2{font-weight:700;text-transform:uppercase;letter-spacing:-.01em}\n.lk-card{border:2px solid var(--ink);box-shadow:6px 6px 0 var(--accent)}\n.lk-divider-accent{background:var(--accent);height:6px;width:100%}\n.lk-kicker{background:var(--accent);color:var(--surface);padding:4px 12px;display:inline-block;letter-spacing:.15em}\n.lk-page::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--accent);z-index:3}'
+    },
+    {
+      "id": "japanese-minimal",
+      "group": "editorial",
+      "dark": false,
+      "colors": {
+        "surface": "#fafaf5",
+        "surface-soft": "#f2f0e6",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f5f3ea",
+        "line": "rgba(40,30,20,.1)",
+        "line-strong": "rgba(40,30,20,.3)",
+        "ink": "#1a1a18",
+        "ink-muted": "#5c564c",
+        "ink-faint": "#9c958a",
+        "accent": "#d93a2a",
+        "accent-2": "#1a1a18",
+        "accent-3": "#c9a961",
+        "good": "#4a6b3e",
+        "warn": "#c9a961",
+        "bad": "#d93a2a",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Noto Serif SC','Playfair Display',serif",
+        "serif": "'Noto Serif SC','Playfair Display',serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "Noto Serif SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap"
+        },
+        {
+          "family": "Playfair Display",
+          "href": "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "0px",
+        "2px"
+      ],
+      "shadow": [
+        null,
+        "0 1px 0 rgba(40,30,20,.12)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,#faeae6,var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-h1,.lk-h2{font-weight:500;letter-spacing:.04em}\n.lk-card{border:1px solid var(--line);box-shadow:none;padding:36px 40px}\n.lk-divider-accent{background:var(--accent);height:2px;width:48px}\n.lk-kicker{color:var(--accent);letter-spacing:.2em}\n.lk-page{padding:96px 128px}"
+    },
+    {
+      "id": "midcentury",
+      "group": "editorial",
+      "dark": false,
+      "colors": {
+        "surface": "#f3ead8",
+        "surface-soft": "#ebdfc4",
+        "surface-raised": "#f9f2e0",
+        "surface-raised-2": "#e8dcbe",
+        "line": "rgba(60,40,20,.18)",
+        "line-strong": "rgba(60,40,20,.4)",
+        "ink": "#201810",
+        "ink-muted": "#5a4830",
+        "ink-faint": "#9a8868",
+        "accent": "#d4902a",
+        "accent-2": "#2a7a7f",
+        "accent-3": "#c7502a",
+        "good": "#5a7a3a",
+        "warn": "#d4902a",
+        "bad": "#c7502a",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Playfair Display','Noto Serif SC',serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "Playfair Display",
+          "href": "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap"
+        },
+        {
+          "family": "Noto Serif SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "2px",
+        "4px"
+      ],
+      "shadow": [
+        "4px 4px 0 rgba(40,25,10,.12)",
+        "6px 6px 0 rgba(40,25,10,.2),0 10px 24px rgba(40,25,10,.14)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-3) 55%,var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,#f4e0b6,#eac7a8)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-card{border:1.5px solid var(--line-strong)}\n.lk-divider-accent{background:var(--accent-3);height:4px;width:80px}\n.lk-kicker{color:var(--accent-2)}\n.lk-h1{color:var(--accent-3)}"
+    },
+    {
+      "id": "bauhaus",
+      "group": "bold",
+      "dark": false,
+      "colors": {
+        "surface": "#f4efe3",
+        "surface-soft": "#e8e2d1",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f4efe3",
+        "line": "#111111",
+        "line-strong": "#111111",
+        "ink": "#111111",
+        "ink-muted": "#333333",
+        "ink-faint": "#666666",
+        "accent": "#e03c27",
+        "accent-2": "#f4c430",
+        "accent-3": "#1d4eaf",
+        "good": "#1b8c3c",
+        "warn": "#f4c430",
+        "bad": "#e03c27",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Space Grotesk','Inter','Noto Sans SC',sans-serif",
+        "display": "'Archivo Black',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Space Grotesk",
+          "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+        },
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "Archivo Black",
+          "href": "https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "0px",
+        "0px"
+      ],
+      "shadow": [
+        "4px 4px 0 #111",
+        "8px 8px 0 #111"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent) 0 33%,var(--accent-2) 33% 66%,var(--accent-3) 66% 100%)",
+        "grad-soft": "linear-gradient(135deg,var(--surface),var(--surface-soft))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-card{border:2px solid var(--line-strong)}"
+    },
+    {
+      "id": "memphis-pop",
+      "group": "bold",
+      "dark": false,
+      "colors": {
+        "surface": "#fef6e8",
+        "surface-soft": "#fdebc7",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#fff1d1",
+        "line": "#111111",
+        "line-strong": "#111111",
+        "ink": "#111111",
+        "ink-muted": "#333333",
+        "ink-faint": "#666666",
+        "accent": "#ff3d8b",
+        "accent-2": "#37c2d7",
+        "accent-3": "#ffcc00",
+        "good": "#6ac04c",
+        "warn": "#ffcc00",
+        "bad": "#ff3d8b",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Space Grotesk','Inter','Noto Sans SC',sans-serif",
+        "display": "'Archivo Black',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Space Grotesk",
+          "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+        },
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "Archivo Black",
+          "href": "https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap"
+        }
+      ],
+      "radius": [
+        "6px",
+        "10px",
+        "18px"
+      ],
+      "shadow": [
+        "5px 5px 0 #111",
+        "9px 9px 0 #111"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-3) 50%,var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-soft),var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-card{border:2.5px solid var(--line-strong)}\nbody{background-image: radial-gradient(circle at 10% 20%,var(--accent) 3px,transparent 4px), radial-gradient(circle at 80% 40%,var(--accent-2) 3px,transparent 4px), radial-gradient(circle at 30% 80%,var(--accent-3) 3px,transparent 4px); background-size:200px 200px,220px 220px,260px 260px}"
+    },
+    {
+      "id": "neo-brutalism",
+      "group": "bold",
+      "dark": false,
+      "colors": {
+        "surface": "#fffef0",
+        "surface-soft": "#fffbd0",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#fff38a",
+        "line": "#000000",
+        "line-strong": "#000000",
+        "ink": "#000000",
+        "ink-muted": "#222222",
+        "ink-faint": "#555555",
+        "accent": "#ffd400",
+        "accent-2": "#ff5ca8",
+        "accent-3": "#3a7cff",
+        "good": "#00b36b",
+        "warn": "#ff9900",
+        "bad": "#ff3a30",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Space Grotesk','Inter','Noto Sans SC',sans-serif",
+        "display": "'Archivo Black','Space Grotesk',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Space Grotesk",
+          "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+        },
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "Archivo Black",
+          "href": "https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap"
+        }
+      ],
+      "radius": [
+        "4px",
+        "6px",
+        "10px"
+      ],
+      "shadow": [
+        "6px 6px 0 #000",
+        "10px 10px 0 #000"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-soft),var(--surface-raised))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-card{border:3px solid var(--line-strong)}\n.lk-pill{border:2px solid var(--line-strong);background:var(--accent);color:var(--ink)}"
+    },
+    {
+      "id": "rainbow-gradient",
+      "group": "bold",
+      "dark": false,
+      "colors": {
+        "surface": "#ffffff",
+        "surface-soft": "#f8f8fb",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f4f4f8",
+        "line": "rgba(20,20,40,.08)",
+        "line-strong": "rgba(20,20,40,.2)",
+        "ink": "#0c0d10",
+        "ink-muted": "#4d5162",
+        "ink-faint": "#9096a8",
+        "accent": "#ff4d8b",
+        "accent-2": "#7a5cff",
+        "accent-3": "#36b6ff",
+        "good": "#1aaf6c",
+        "warn": "#f5a524",
+        "bad": "#e0445a",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "10px",
+        "16px",
+        "24px"
+      ],
+      "shadow": [
+        "0 12px 32px rgba(124,92,255,.1)",
+        "0 24px 60px rgba(124,92,255,.18)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(90deg,#ff0080,#ff4d00,#ff9900,#ffe600,#00c853,#0091ea,#6200ea,#ff0080)",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),var(--surface-soft))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-gradient-text{background-size:200% auto;animation:rbflow 6s linear infinite}\n@keyframes rbflow{to{background-position:200% 0}}"
+    },
+    {
+      "id": "sunset-warm",
+      "group": "bold",
+      "dark": false,
+      "colors": {
+        "surface": "#fff7ef",
+        "surface-soft": "#ffeedc",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#fff2e0",
+        "line": "rgba(120,60,20,.12)",
+        "line-strong": "rgba(120,60,20,.22)",
+        "ink": "#2a160a",
+        "ink-muted": "#6b4630",
+        "ink-faint": "#a28572",
+        "accent": "#e36a2d",
+        "accent-2": "#f2a341",
+        "accent-3": "#d94860",
+        "good": "#5ea35a",
+        "warn": "#f2a341",
+        "bad": "#d94860",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "12px",
+        "18px",
+        "28px"
+      ],
+      "shadow": [
+        "0 12px 32px rgba(227,106,45,.16)",
+        "0 24px 64px rgba(227,106,45,.22)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent-3),var(--accent) 50%,var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-soft),#ffe0d0)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "y2k-chrome",
+      "group": "bold",
+      "dark": false,
+      "colors": {
+        "surface": "#dfe4ec",
+        "surface-soft": "#eef1f6",
+        "surface-raised": "rgba(255,255,255,.72)",
+        "surface-raised-2": "rgba(255,255,255,.5)",
+        "line": "rgba(120,135,170,.32)",
+        "line-strong": "rgba(80,100,140,.55)",
+        "ink": "#1a1f2e",
+        "ink-muted": "#4a536a",
+        "ink-faint": "#8590a6",
+        "accent": "#8a5cff",
+        "accent-2": "#3ccfd8",
+        "accent-3": "#ff84c4",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Space Grotesk','Inter','Noto Sans SC',sans-serif",
+        "display": "'Space Grotesk','Inter',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Space Grotesk",
+          "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+        },
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "16px",
+        "26px",
+        "36px"
+      ],
+      "shadow": [
+        "0 12px 30px rgba(70,90,130,.22),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(80,100,140,.2)",
+        "0 24px 60px rgba(70,90,130,.35),inset 0 2px 0 rgba(255,255,255,.95)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,#b8c4d8 0%,#f5f7fb 30%,#8a9ab8 55%,#e8ecf4 80%,#6b7a95 100%)",
+        "grad-soft": "linear-gradient(135deg,#c9e4ff,#f5d6ff 50%,#d6fffa)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{background: linear-gradient(135deg,#c4cfe0 0%,#f0f3f8 25%,#aab8d0 50%,#f5f7fb 75%,#b8c4d8 100%)}\n.lk-h1{background:linear-gradient(180deg,#f8faff 0%,#9aa8c4 50%,#4a5670 100%); -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}\n.lk-card{backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%)}\n.lk-pill{background:linear-gradient(180deg,#fff,#d4dcec);border-color:rgba(120,135,170,.4)}"
+    },
+    {
+      "id": "vaporwave",
+      "group": "bold",
+      "dark": true,
+      "colors": {
+        "surface": "#1a0938",
+        "surface-soft": "#261050",
+        "surface-raised": "rgba(255,255,255,.06)",
+        "surface-raised-2": "rgba(255,255,255,.1)",
+        "line": "rgba(255,110,199,.28)",
+        "line-strong": "rgba(0,245,255,.5)",
+        "ink": "#fdf0ff",
+        "ink-muted": "#d4a8e8",
+        "ink-faint": "#8a6ba8",
+        "accent": "#ff6ec7",
+        "accent-2": "#00f5ff",
+        "accent-3": "#ffd166",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Space Grotesk','Inter','Noto Sans SC',sans-serif",
+        "display": "'Space Grotesk','Inter',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Space Grotesk",
+          "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+        },
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "10px",
+        "18px",
+        "28px"
+      ],
+      "shadow": [
+        "0 20px 60px rgba(255,110,199,.2),0 0 1px rgba(0,245,255,.6)",
+        "0 30px 80px rgba(255,110,199,.3),0 0 2px rgba(0,245,255,.8)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent) 0%,#c94fff 35%,var(--accent-2) 100%)",
+        "grad-soft": "linear-gradient(135deg,rgba(255,110,199,.25),rgba(0,245,255,.25))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{background: linear-gradient(180deg,var(--surface) 0%,#3a0f5c 45%,#7a1f6b 85%,#e85d9c 100%), radial-gradient(ellipse at 50% 80%,rgba(0,245,255,.3),transparent 60%)}\n.lk-h1{background:var(--grad);-webkit-background-clip:text;background-clip:text; -webkit-text-fill-color:transparent;color:transparent}\n.lk-card{backdrop-filter:blur(18px)}\n.lk-divider-accent{background:var(--grad);height:4px;width:120px;box-shadow:0 0 20px var(--accent)}"
+    },
+    {
+      "id": "blueprint",
+      "group": "tech",
+      "dark": true,
+      "colors": {
+        "surface": "#0b3a6f",
+        "surface-soft": "#0a3260",
+        "surface-raised": "rgba(255,255,255,.06)",
+        "surface-raised-2": "rgba(255,255,255,.1)",
+        "line": "rgba(190,220,255,.3)",
+        "line-strong": "rgba(190,220,255,.55)",
+        "ink": "#e8f3ff",
+        "ink-muted": "#b8d4f0",
+        "ink-faint": "#7da8cf",
+        "accent": "#ffffff",
+        "accent-2": "#aee1ff",
+        "accent-3": "#ffd27a",
+        "good": "#8ef0a6",
+        "warn": "#ffd27a",
+        "bad": "#ff8a96",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'JetBrains Mono','IBM Plex Mono',monospace",
+        "display": "'JetBrains Mono',monospace",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "JetBrains Mono",
+          "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap"
+        },
+        {
+          "family": "IBM Plex Mono",
+          "href": "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&display=swap"
+        }
+      ],
+      "radius": [
+        "2px",
+        "2px",
+        "4px"
+      ],
+      "shadow": [
+        null,
+        "0 16px 40px rgba(0,0,0,.3)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-soft),var(--surface))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{background: linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/40px 40px, linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px) 0 0/40px 40px, var(--surface)}\n.lk-card{border:1px dashed rgba(190,220,255,.45);background:rgba(255,255,255,.04)}"
+    },
+    {
+      "id": "engineering-whiteprint",
+      "group": "tech",
+      "dark": false,
+      "colors": {
+        "surface": "#ffffff",
+        "surface-soft": "#f8fafc",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f4f7fb",
+        "line": "rgba(10,30,70,.22)",
+        "line-strong": "#0a1e46",
+        "ink": "#0a1e46",
+        "ink-muted": "#3a4a6a",
+        "ink-faint": "#8090a8",
+        "accent": "#0a1e46",
+        "accent-2": "#1e5ac4",
+        "accent-3": "#c42a10",
+        "good": "#1a6a3a",
+        "warn": "#c47a10",
+        "bad": "#c42a10",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'JetBrains Mono','Inter',monospace",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "JetBrains Mono",
+          "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap"
+        },
+        {
+          "family": "IBM Plex Mono",
+          "href": "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "0px",
+        "0px"
+      ],
+      "shadow": [
+        null,
+        "0 0 0 1px var(--line-strong)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,#eaf0fb,var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{background: repeating-linear-gradient(0deg,rgba(10,30,70,.07) 0 1px,transparent 1px 40px), repeating-linear-gradient(90deg,rgba(10,30,70,.07) 0 1px,transparent 1px 40px), var(--surface-raised)}\n.lk-card{border:1px solid var(--line-strong);box-shadow:none;background:rgba(255,255,255,.85)}\n.lk-divider{background:var(--line-strong);height:1px}\n.lk-divider-accent{background:var(--line-strong);height:1px;width:100%}\n.lk-kicker{font-family:var(--font-mono);color:var(--accent-2);letter-spacing:.18em}\n.lk-h1,.lk-h2{font-weight:600}\n.lk-pill{font-family:var(--font-mono);border:1px solid var(--line-strong);border-radius:0}"
+    },
+    {
+      "id": "cyberpunk-neon",
+      "group": "tech",
+      "dark": true,
+      "colors": {
+        "surface": "#000000",
+        "surface-soft": "#0a0a12",
+        "surface-raised": "#0f0f1a",
+        "surface-raised-2": "#14141f",
+        "line": "rgba(255,0,170,.25)",
+        "line-strong": "rgba(0,240,255,.55)",
+        "ink": "#f5f7ff",
+        "ink-muted": "#b4b8d4",
+        "ink-faint": "#6b6e8a",
+        "accent": "#ff2bd6",
+        "accent-2": "#00f0ff",
+        "accent-3": "#f9f871",
+        "good": "#39ff14",
+        "warn": "#f9f871",
+        "bad": "#ff2bd6",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'JetBrains Mono','IBM Plex Mono',monospace",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "JetBrains Mono",
+          "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap"
+        },
+        {
+          "family": "IBM Plex Mono",
+          "href": "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&display=swap"
+        }
+      ],
+      "radius": [
+        "3px",
+        "6px",
+        "10px"
+      ],
+      "shadow": [
+        "0 0 0 1px rgba(255,43,214,.35),0 0 24px rgba(255,43,214,.35),0 0 48px rgba(0,240,255,.18)",
+        "0 0 0 1px rgba(0,240,255,.5),0 0 40px rgba(0,240,255,.45),0 0 80px rgba(255,43,214,.3)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),#7a00ff 50%,var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,rgba(255,43,214,.18),rgba(0,240,255,.18))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{background: radial-gradient(ellipse at 15% 0%,rgba(255,43,214,.22),transparent 60%), radial-gradient(ellipse at 85% 100%,rgba(0,240,255,.2),transparent 60%), var(--surface)}\n.lk-h1,.lk-h2{text-shadow:0 0 12px rgba(255,43,214,.6),0 0 30px rgba(0,240,255,.35)}\n.lk-kicker{color:var(--accent-2);text-shadow:0 0 8px rgba(0,240,255,.6)}\n.lk-card{background:rgba(15,15,26,.72);backdrop-filter:blur(8px)}\n.lk-divider-accent{background:var(--grad);box-shadow:0 0 12px var(--accent)}"
+    },
+    {
+      "id": "terminal-green",
+      "group": "tech",
+      "dark": true,
+      "colors": {
+        "surface": "#030a04",
+        "surface-soft": "#041308",
+        "surface-raised": "#0a1b10",
+        "surface-raised-2": "#0d2614",
+        "line": "rgba(0,255,120,.22)",
+        "line-strong": "rgba(0,255,120,.42)",
+        "ink": "#8cff9a",
+        "ink-muted": "#4bd17a",
+        "ink-faint": "#2f8a4d",
+        "accent": "#00ff88",
+        "accent-2": "#67ffd0",
+        "accent-3": "#b6ff6b",
+        "good": "#00ff88",
+        "warn": "#ffe066",
+        "bad": "#ff6464",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'JetBrains Mono','IBM Plex Mono',monospace",
+        "display": "'JetBrains Mono',monospace",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "JetBrains Mono",
+          "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap"
+        },
+        {
+          "family": "IBM Plex Mono",
+          "href": "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&display=swap"
+        }
+      ],
+      "radius": [
+        "2px",
+        "4px",
+        "8px"
+      ],
+      "shadow": [
+        "0 0 30px rgba(0,255,136,.15)",
+        "0 0 60px rgba(0,255,136,.28)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),var(--surface-raised-2))",
+        "letter-tight": "-.01em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{text-shadow:0 0 2px rgba(0,255,136,.5)}\n.lk-card{border:1px solid rgba(0,255,120,.3);background:rgba(10,27,16,.6)}"
+    },
+    {
+      "id": "retro-tv",
+      "group": "tech",
+      "dark": false,
+      "colors": {
+        "surface": "#f5ecd7",
+        "surface-soft": "#efe4c6",
+        "surface-raised": "#fbf5e2",
+        "surface-raised-2": "#efe3c2",
+        "line": "rgba(120,70,20,.22)",
+        "line-strong": "rgba(120,70,20,.45)",
+        "ink": "#2a1a08",
+        "ink-muted": "#6b4a22",
+        "ink-faint": "#a68656",
+        "accent": "#e67e14",
+        "accent-2": "#c73a1f",
+        "accent-3": "#f2b544",
+        "good": "#3e8940",
+        "warn": "#e67e14",
+        "bad": "#c73a1f",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Playfair Display','Noto Serif SC',serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        },
+        {
+          "family": "Playfair Display",
+          "href": "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap"
+        },
+        {
+          "family": "Noto Serif SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap"
+        }
+      ],
+      "radius": [
+        "6px",
+        "10px",
+        "16px"
+      ],
+      "shadow": [
+        "0 6px 0 rgba(80,40,0,.12),0 12px 28px rgba(80,40,0,.15)",
+        "0 10px 0 rgba(80,40,0,.15),0 24px 50px rgba(80,40,0,.2)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent-2),var(--accent) 55%,var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,#fde6c4,#fbd9a0)",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": 'body{background: repeating-linear-gradient(0deg,rgba(80,40,0,.06) 0 2px,transparent 2px 4px), radial-gradient(ellipse at center,#f7ecd0 0%,#e8d9b0 85%,#c9b888 100%)}\n.lk-page::before{content:"";position:absolute;inset:0;pointer-events:none; background:repeating-linear-gradient(0deg,rgba(0,0,0,.035) 0 2px,transparent 2px 4px);z-index:1}\n.lk-page > *{position:relative;z-index:2}\n.lk-h1{color:var(--accent-2)}'
+    },
+    {
+      "id": "sharp-mono",
+      "group": "tech",
+      "dark": false,
+      "colors": {
+        "surface": "#ffffff",
+        "surface-soft": "#ffffff",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#000000",
+        "line": "#000000",
+        "line-strong": "#000000",
+        "ink": "#000000",
+        "ink-muted": "#1a1a1a",
+        "ink-faint": "#4a4a4a",
+        "accent": "#000000",
+        "accent-2": "#000000",
+        "accent-3": "#ff2200",
+        "good": "#008800",
+        "warn": "#ff9900",
+        "bad": "#ff0000",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Archivo Black','Inter','Noto Sans SC',sans-serif",
+        "display": "'Archivo Black',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Archivo Black",
+          "href": "https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap"
+        },
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "0px",
+        "0px",
+        "0px"
+      ],
+      "shadow": [
+        "4px 4px 0 #000",
+        "8px 8px 0 #000"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),#222)",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),#eee)",
+        "letter-tight": "-.04em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ".lk-h1,.lk-h2{text-transform:uppercase}\n.lk-card{border:2px solid var(--line-strong)}"
+    },
+    {
+      "id": "glassmorphism",
+      "group": "tech",
+      "dark": true,
+      "colors": {
+        "surface": "#0b1024",
+        "surface-soft": "#0e1530",
+        "surface-raised": "rgba(255,255,255,.06)",
+        "surface-raised-2": "rgba(255,255,255,.1)",
+        "line": "rgba(255,255,255,.14)",
+        "line-strong": "rgba(255,255,255,.28)",
+        "ink": "#f2f4ff",
+        "ink-muted": "#c3c8e6",
+        "ink-faint": "#8287a8",
+        "accent": "#7dd3fc",
+        "accent-2": "#c084fc",
+        "accent-3": "#f0abfc",
+        "good": "#86efac",
+        "warn": "#fde68a",
+        "bad": "#fca5a5",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "14px",
+        "22px",
+        "30px"
+      ],
+      "shadow": [
+        "0 20px 60px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)",
+        "0 30px 80px rgba(0,0,0,.5)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 55%,var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,rgba(125,211,252,.18),rgba(192,132,252,.18))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{background: radial-gradient(60% 60% at 20% 20%,rgba(125,211,252,.3),transparent 60%), radial-gradient(50% 50% at 80% 30%,rgba(192,132,252,.28),transparent 60%), radial-gradient(60% 60% at 60% 90%,rgba(240,171,252,.25),transparent 60%), var(--surface)}\n.lk-card{backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%); background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18)}"
+    },
+    {
+      "id": "aurora",
+      "group": "tech",
+      "dark": true,
+      "colors": {
+        "surface": "#06091c",
+        "surface-soft": "#0a1130",
+        "surface-raised": "rgba(255,255,255,.05)",
+        "surface-raised-2": "rgba(255,255,255,.08)",
+        "line": "rgba(180,220,255,.14)",
+        "line-strong": "rgba(180,220,255,.28)",
+        "ink": "#e8f0ff",
+        "ink-muted": "#b4c4e4",
+        "ink-faint": "#6a7a9e",
+        "accent": "#5ef2c6",
+        "accent-2": "#7aa2ff",
+        "accent-3": "#c984ff",
+        "good": "#5ef2c6",
+        "warn": "#ffd27a",
+        "bad": "#ff8ab0",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "14px",
+        "20px",
+        "28px"
+      ],
+      "shadow": [
+        "0 20px 60px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08)",
+        "0 30px 80px rgba(0,0,0,.55)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 50%,var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,rgba(94,242,198,.2),rgba(201,132,255,.2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": "body{background: radial-gradient(60% 50% at 20% 10%,rgba(94,242,198,.35),transparent 70%), radial-gradient(55% 50% at 80% 20%,rgba(122,162,255,.32),transparent 70%), radial-gradient(70% 60% at 50% 100%,rgba(201,132,255,.3),transparent 70%), var(--surface)}\n.lk-card{backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%)}"
+    },
+    {
+      "id": "catppuccin-latte",
+      "group": "palette",
+      "dark": false,
+      "colors": {
+        "surface": "#eff1f5",
+        "surface-soft": "#e6e9ef",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#eef0f4",
+        "line": "rgba(76,79,105,.14)",
+        "line-strong": "rgba(76,79,105,.28)",
+        "ink": "#4c4f69",
+        "ink-muted": "#6c6f85",
+        "ink-faint": "#9ca0b0",
+        "accent": "#8839ef",
+        "accent-2": "#1e66f5",
+        "accent-3": "#ea76cb",
+        "good": "#40a02b",
+        "warn": "#df8e1d",
+        "bad": "#d20f39",
+        "on-accent": "#ffffff"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "10px",
+        "14px",
+        "22px"
+      ],
+      "shadow": [
+        "0 8px 24px rgba(76,79,105,.1)",
+        "0 20px 56px rgba(76,79,105,.16)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 50%,#04a5e5)",
+        "grad-soft": "linear-gradient(135deg,var(--surface),var(--surface-soft))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "catppuccin-mocha",
+      "group": "palette",
+      "dark": true,
+      "colors": {
+        "surface": "#1e1e2e",
+        "surface-soft": "#181825",
+        "surface-raised": "#313244",
+        "surface-raised-2": "#45475a",
+        "line": "rgba(205,214,244,.12)",
+        "line-strong": "rgba(205,214,244,.24)",
+        "ink": "#cdd6f4",
+        "ink-muted": "#a6adc8",
+        "ink-faint": "#7f849c",
+        "accent": "#cba6f7",
+        "accent-2": "#89b4fa",
+        "accent-3": "#f5c2e7",
+        "good": "#a6e3a1",
+        "warn": "#f9e2af",
+        "bad": "#f38ba8",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "10px",
+        "14px",
+        "22px"
+      ],
+      "shadow": [
+        "0 10px 30px rgba(0,0,0,.35)",
+        "0 24px 60px rgba(0,0,0,.5)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 50%,#94e2d5)",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "dracula",
+      "group": "palette",
+      "dark": true,
+      "colors": {
+        "surface": "#282a36",
+        "surface-soft": "#21222c",
+        "surface-raised": "#343746",
+        "surface-raised-2": "#44475a",
+        "line": "rgba(248,248,242,.12)",
+        "line-strong": "rgba(248,248,242,.24)",
+        "ink": "#f8f8f2",
+        "ink-muted": "#bdbde0",
+        "ink-faint": "#6272a4",
+        "accent": "#bd93f9",
+        "accent-2": "#ff79c6",
+        "accent-3": "#8be9fd",
+        "good": "#50fa7b",
+        "warn": "#f1fa8c",
+        "bad": "#ff5555",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "8px",
+        "12px",
+        "18px"
+      ],
+      "shadow": [
+        "0 10px 30px rgba(0,0,0,.4)",
+        "0 22px 60px rgba(0,0,0,.55)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 55%,var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "gruvbox-dark",
+      "group": "palette",
+      "dark": true,
+      "colors": {
+        "surface": "#282828",
+        "surface-soft": "#1d2021",
+        "surface-raised": "#3c3836",
+        "surface-raised-2": "#504945",
+        "line": "rgba(235,219,178,.14)",
+        "line-strong": "rgba(235,219,178,.28)",
+        "ink": "#ebdbb2",
+        "ink-muted": "#d5c4a1",
+        "ink-faint": "#928374",
+        "accent": "#fabd2f",
+        "accent-2": "#fe8019",
+        "accent-3": "#b8bb26",
+        "good": "#b8bb26",
+        "warn": "#fabd2f",
+        "bad": "#fb4934",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "4px",
+        "6px",
+        "12px"
+      ],
+      "shadow": [
+        "0 10px 30px rgba(0,0,0,.5)",
+        "0 24px 60px rgba(0,0,0,.65)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent-2),var(--accent) 55%,var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "nord",
+      "group": "palette",
+      "dark": true,
+      "colors": {
+        "surface": "#2e3440",
+        "surface-soft": "#272b35",
+        "surface-raised": "#3b4252",
+        "surface-raised-2": "#434c5e",
+        "line": "rgba(236,239,244,.12)",
+        "line-strong": "rgba(236,239,244,.24)",
+        "ink": "#eceff4",
+        "ink-muted": "#d8dee9",
+        "ink-faint": "#7b8394",
+        "accent": "#88c0d0",
+        "accent-2": "#81a1c1",
+        "accent-3": "#b48ead",
+        "good": "#a3be8c",
+        "warn": "#ebcb8b",
+        "bad": "#bf616a",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "8px",
+        "12px",
+        "20px"
+      ],
+      "shadow": [
+        "0 10px 30px rgba(0,0,0,.35)",
+        "0 22px 60px rgba(0,0,0,.5)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 50%,var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "rose-pine",
+      "group": "palette",
+      "dark": true,
+      "colors": {
+        "surface": "#191724",
+        "surface-soft": "#1f1d2e",
+        "surface-raised": "#26233a",
+        "surface-raised-2": "#2a2740",
+        "line": "rgba(224,222,244,.12)",
+        "line-strong": "rgba(224,222,244,.24)",
+        "ink": "#e0def4",
+        "ink-muted": "#c4b8d8",
+        "ink-faint": "#6e6a86",
+        "accent": "#ebbcba",
+        "accent-2": "#c4a7e7",
+        "accent-3": "#9ccfd8",
+        "good": "#31748f",
+        "warn": "#f6c177",
+        "bad": "#eb6f92",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "10px",
+        "14px",
+        "22px"
+      ],
+      "shadow": [
+        "0 10px 30px rgba(0,0,0,.4)",
+        "0 22px 58px rgba(0,0,0,.55)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 55%,var(--accent-3))",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "solarized-light",
+      "group": "palette",
+      "dark": false,
+      "colors": {
+        "surface": "#fdf6e3",
+        "surface-soft": "#eee8d5",
+        "surface-raised": "#ffffff",
+        "surface-raised-2": "#f5efd7",
+        "line": "rgba(88,110,117,.2)",
+        "line-strong": "rgba(88,110,117,.4)",
+        "ink": "#073642",
+        "ink-muted": "#586e75",
+        "ink-faint": "#93a1a1",
+        "accent": "#268bd2",
+        "accent-2": "#2aa198",
+        "accent-3": "#d33682",
+        "good": "#859900",
+        "warn": "#b58900",
+        "bad": "#dc322f",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "6px",
+        "10px",
+        "16px"
+      ],
+      "shadow": [
+        "0 6px 20px rgba(88,110,117,.14)",
+        "0 18px 50px rgba(88,110,117,.24)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 50%,#859900)",
+        "grad-soft": "linear-gradient(135deg,var(--surface),var(--surface-soft))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    },
+    {
+      "id": "tokyo-night",
+      "group": "palette",
+      "dark": true,
+      "colors": {
+        "surface": "#1a1b26",
+        "surface-soft": "#16161e",
+        "surface-raised": "#24283b",
+        "surface-raised-2": "#2f334d",
+        "line": "rgba(192,202,245,.12)",
+        "line-strong": "rgba(192,202,245,.24)",
+        "ink": "#c0caf5",
+        "ink-muted": "#a9b1d6",
+        "ink-faint": "#565f89",
+        "accent": "#7aa2f7",
+        "accent-2": "#bb9af7",
+        "accent-3": "#7dcfff",
+        "good": "#9ece6a",
+        "warn": "#e0af68",
+        "bad": "#f7768e",
+        "on-accent": "#111111"
+      },
+      "families": {
+        "sans": "'Inter','Noto Sans SC',sans-serif",
+        "display": "'Inter','Noto Sans SC',sans-serif",
+        "serif": "'Playfair Display','Noto Serif SC',Georgia,serif",
+        "mono": "'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace"
+      },
+      "hosted": [
+        {
+          "family": "Inter",
+          "href": "https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap"
+        },
+        {
+          "family": "Noto Sans SC",
+          "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap"
+        }
+      ],
+      "radius": [
+        "8px",
+        "12px",
+        "20px"
+      ],
+      "shadow": [
+        "0 10px 30px rgba(0,0,0,.45)",
+        "0 24px 62px rgba(0,0,0,.6)"
+      ],
+      "vars": {
+        "grad": "linear-gradient(135deg,var(--accent),var(--accent-2) 55%,#f7768e)",
+        "grad-soft": "linear-gradient(135deg,var(--surface-raised),var(--surface-raised-2))",
+        "letter-tight": "-.03em",
+        "letter-normal": "-.01em",
+        "ease": "cubic-bezier(.4,0,.2,1)"
+      },
+      "css": ""
+    }
+  ];
+
+  // packages/core/src/docRoles.ts
+  var DOC_ROLES = [
+    { name: "doc-heading", kind: "color", use: "Heading text in a document.", from: "ink" },
+    { name: "doc-link", kind: "color", use: "Links in a document.", from: "accent" },
+    { name: "doc-quote-bar", kind: "color", use: "The bar beside a quote.", from: "accent" },
+    { name: "doc-quote-bg", kind: "color", use: "The ground of a quote; none when absent.", from: "none" },
+    { name: "doc-code-bg", kind: "color", use: "The ground of code blocks and inline code.", from: "card" },
+    { name: "doc-code-ink", kind: "color", use: "Inline code text.", from: "ink" },
+    { name: "doc-table-head", kind: "color", use: "The ground of a table head.", from: "doc-code-bg" },
+    { name: "doc-mark", kind: "color", use: "The ground of highlighted text.", from: "doc" },
+    { name: "doc-rule", kind: "color", use: "Rules and table borders in a document.", from: "line" },
+    { name: "doc-h1", kind: "text", use: "A first-level heading; its weight and line height set every heading.", from: "doc" },
+    { name: "doc-h2", kind: "text", use: "A second-level heading.", from: "doc" },
+    { name: "doc-h3", kind: "text", use: "A third-level heading.", from: "doc" },
+    { name: "doc-h4", kind: "text", use: "A fourth-level heading; the smaller ones follow its size.", from: "doc-body" },
+    { name: "doc-body", kind: "text", use: "Running text: size and line height.", from: "doc" },
+    { name: "doc-code", kind: "text", use: "Code blocks: size and line height.", from: "doc" },
+    { name: "doc-column", kind: "space", use: "Width of the text column: what the doc\u2019s Standard page width means.", from: "doc" },
+    { name: "doc-gap", kind: "space", use: "Space between paragraphs.", from: "doc" },
+    { name: "doc-indent", kind: "space", use: "Indent of lists.", from: "doc" }
+  ];
+
+  // packages/core/src/looks.ts
+  var PLATFORM_LOOKS = [
+    {
+      id: "wechat",
+      group: "platform",
+      dark: false,
+      colors: {
+        surface: "#ffffff",
+        "surface-soft": "#f9f9f9",
+        "surface-raised": "#f6f8fa",
+        "surface-raised-2": "#f0f0f0",
+        line: "#dddddd",
+        "line-strong": "#bbbbbb",
+        ink: "#333333",
+        "ink-muted": "#666666",
+        "ink-faint": "#888888",
+        accent: "#07c160",
+        "accent-2": "#576b95",
+        "accent-3": "#fa5151",
+        good: "#07c160",
+        warn: "#ffc300",
+        bad: "#fa5151",
+        "on-accent": "#06311a"
+      },
+      families: {
+        sans: "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
+        display: "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
+        serif: "'Songti SC', 'Noto Serif SC', Georgia, serif",
+        mono: "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace"
+      },
+      hosted: [],
+      radius: ["4px", "6px", "8px"],
+      shadow: [null, null],
+      vars: {},
+      css: "",
+      // the reader's article, from the platform's phone view and the maintainer's own plugin: headings 24/20/18 bold at 1.4, 16px text at 1.8,
+      // a 677px column, green quote bar on a light ground. The code ink and the highlight are left to follow the generic roles.
+      doc: {
+        colors: {
+          "doc-heading": "#1a1a1a",
+          "doc-link": "#07c160",
+          "doc-quote-bar": "#07c160",
+          "doc-quote-bg": "#f9f9f9",
+          "doc-code-bg": "#f6f8fa",
+          "doc-table-head": "#f6f8fa",
+          "doc-rule": "#dddddd"
+        },
+        styles: [
+          { name: "doc-h1", size: 24, line: 1.4, weight: 700 },
+          { name: "doc-h2", size: 20, line: 1.4, weight: 700 },
+          { name: "doc-h3", size: 18, line: 1.4, weight: 700 },
+          { name: "doc-h4", size: 16, line: 1.4, weight: 700 },
+          { name: "doc-body", size: 16, line: 1.8, weight: 400 },
+          { name: "doc-code", size: 13, line: 1.6, weight: 400 }
+        ],
+        space: { "doc-column": 677, "doc-gap": 13, "doc-indent": 24 },
+        // our sample of a system that dresses elements: a green bar beside the first-level heading, and a picture in a photograph's white frame
+        decor: {
+          h1: "border-left: 6px solid {accent}; padding-left: 12px",
+          img: "box-sizing: border-box; background-color: #ffffff; padding: 10px 10px 36px; border: 1px solid {line}"
+        }
+      }
+    }
+  ];
+  var LOOKS = [...LOOK_DATA, ...PLATFORM_LOOKS];
+  function lookOf(id) {
+    return LOOKS.find((l3) => l3.id === id);
+  }
+  var COLOUR_USAGE = {
+    surface: "Page background.",
+    "surface-soft": "Quiet panels.",
+    "surface-raised": "Cards and panels.",
+    "surface-raised-2": "Nested cards.",
+    line: "Hairlines and card borders.",
+    "line-strong": "Emphasised borders.",
+    ink: "Primary text, on surface, surface-soft and surface-raised.",
+    "ink-muted": "Secondary text, on surface and surface-raised.",
+    "ink-faint": "Captions and labels, on surface; large text only.",
+    accent: "Primary accent: links, key numbers, rules.",
+    "accent-2": "Second accent for charts and highlights.",
+    "accent-3": "Third accent, used sparingly.",
+    good: "Positive status.",
+    warn: "Caution status.",
+    bad: "Negative status.",
+    "on-accent": "Text on an accent fill."
+  };
+  var DOC_ELEMENT_USE = { h1: "Added to every first-level heading.", img: "Added to every picture." };
+  var DOC_USE = Object.fromEntries(DOC_ROLES.map((r) => [r.name, r.use]));
+  function lookTokens(look, name) {
+    var _a2, _b, _c, _d, _e2;
+    const pick = (names, values, usage) => names.flatMap((n, i) => values[i] ? [{ name: n, value: values[i], usage: usage[i] }] : []);
+    return JSON.stringify(
+      __spreadProps(__spreadValues({
+        name,
+        version: 1,
+        color: {
+          themes: [look.dark ? { id: "dark", name: "Dark" } : { id: "light", name: "Light" }],
+          tokens: [
+            ...Object.entries(look.colors).map(([n, value]) => {
+              var _a3;
+              return { name: n, value, usage: (_a3 = COLOUR_USAGE[n]) != null ? _a3 : "" };
+            }),
+            ...Object.entries((_b = (_a2 = look.doc) == null ? void 0 : _a2.colors) != null ? _b : {}).map(([n, value]) => {
+              var _a3;
+              return { name: n, value, usage: (_a3 = DOC_USE[n]) != null ? _a3 : "" };
+            })
+          ]
+        },
+        type: {
+          fonts: [],
+          hosted: look.hosted,
+          families: look.families,
+          groups: [
+            {
+              name: "Text",
+              family: "sans",
+              styles: [
+                { name: "title", family: "display", fontSize: "72px", lineHeight: 1.05, fontWeight: 700, usage: "Slide titles." },
+                { name: "heading", family: "display", fontSize: "40px", lineHeight: 1.15, fontWeight: 600, usage: "Section headings." },
+                { name: "body", fontSize: "24px", lineHeight: 1.5, fontWeight: 400, usage: "Running text." },
+                { name: "caption", fontSize: "16px", lineHeight: 1.4, fontWeight: 500, usage: "Labels and captions." }
+              ]
+            },
+            ...look.doc ? [
+              {
+                name: "Doc",
+                family: "sans",
+                note: "Text styles for documents: a doc wearing this system takes its heading, body and code sizes, line heights and weights from here.",
+                styles: look.doc.styles.map((x2) => {
+                  var _a3, _b2;
+                  return __spreadProps(__spreadValues({
+                    name: x2.name
+                  }, x2.name.startsWith("doc-h") ? { family: "display" } : x2.name === "doc-code" ? { family: "mono" } : {}), {
+                    fontSize: `${x2.size}px`,
+                    lineHeight: x2.line,
+                    fontWeight: (_a3 = x2.weight) != null ? _a3 : 400,
+                    usage: (_b2 = DOC_USE[x2.name]) != null ? _b2 : ""
+                  });
+                })
+              }
+            ] : []
+          ]
+        },
+        spacing: {
+          tokens: [
+            ...[4, 8, 16, 32].map((n, i) => ({ name: `space-${i + 1}`, value: `${n}px`, usage: "Layout rhythm." })),
+            ...Object.entries((_d = (_c = look.doc) == null ? void 0 : _c.space) != null ? _d : {}).map(([n, v2]) => {
+              var _a3;
+              return { name: n, value: `${v2}px`, usage: (_a3 = DOC_USE[n]) != null ? _a3 : "" };
+            })
+          ]
+        }
+      }, ((_e2 = look.doc) == null ? void 0 : _e2.decor) ? { doc: { tokens: Object.entries(look.doc.decor).map(([name2, value]) => {
+        var _a3;
+        return { name: name2, value, usage: (_a3 = DOC_ELEMENT_USE[name2]) != null ? _a3 : "" };
+      }) } } : {}), {
+        // a theme that gives no radius at all draws square corners
+        radius: { tokens: pick(["radius-s", "radius-m", "radius-l"], look.radius.some(Boolean) ? look.radius : ["0px", "0px", "0px"], ["Chips and small controls.", "Cards.", "Large panels."]) },
+        shadow: { tokens: pick(["raised", "overlay"], look.shadow, ["Cards.", "Menus and dialogs."]) }
+      }),
+      null,
+      2
+    ) + "\n";
+  }
+
+  // packages/i18n/src/locales/en/ds.ts
+  var ds_default = {
+    builtIn: "Built-in",
+    builtInPicked: "Built-in \xB7 {{look}}",
+    look: {
+      "minimal-white": "Minimal white",
+      "corporate-clean": "Corporate clean",
+      "swiss-grid": "Swiss grid",
+      "arctic-cool": "Arctic cool",
+      "soft-pastel": "Soft pastel",
+      "xiaohongshu-white": "Xiaohongshu white",
+      "pitch-deck-vc": "Pitch deck",
+      "editorial-serif": "Editorial serif",
+      "magazine-bold": "Magazine bold",
+      "academic-paper": "Academic paper",
+      "news-broadcast": "News broadcast",
+      "japanese-minimal": "Japanese minimal",
+      "midcentury": "Midcentury",
+      "bauhaus": "Bauhaus",
+      "memphis-pop": "Memphis pop",
+      "neo-brutalism": "Neo-brutalism",
+      "rainbow-gradient": "Rainbow gradient",
+      "sunset-warm": "Sunset warm",
+      "y2k-chrome": "Y2K chrome",
+      "vaporwave": "Vaporwave",
+      "blueprint": "Blueprint",
+      "engineering-whiteprint": "Engineering whiteprint",
+      "cyberpunk-neon": "Cyberpunk neon",
+      "terminal-green": "Terminal green",
+      "retro-tv": "Retro TV",
+      "sharp-mono": "Sharp mono",
+      "glassmorphism": "Glassmorphism",
+      "aurora": "Aurora",
+      "catppuccin-latte": "Catppuccin Latte",
+      "catppuccin-mocha": "Catppuccin Mocha",
+      "dracula": "Dracula",
+      "gruvbox-dark": "Gruvbox Dark",
+      "nord": "Nord",
+      "rose-pine": "Ros\xE9 Pine",
+      "solarized-light": "Solarized Light",
+      "tokyo-night": "Tokyo Night",
+      wechat: "WeChat"
+    },
+    lookGroup: {
+      clean: "Clean and light",
+      editorial: "Editorial",
+      bold: "Bold and playful",
+      tech: "Technical",
+      palette: "Editor palettes",
+      platform: "Platforms"
+    },
+    nav: {
+      overview: "Overview",
+      colors: "Colors",
+      type: "Typography",
+      spacing: "Spacing",
+      radius: "Corner radius",
+      shadow: "Shadows",
+      doc: "Doc",
+      components: "Components",
+      assets: "Assets",
+      files: "Files",
+      issues: "Issues"
+    },
+    glance: {
+      specimen: "{{title}}: a sample card in this system's colors, fonts and corner radius",
+      sample: "The colors, type and shapes every piece shares.",
+      button: "Button",
+      what: "A design system is the set of colors, type, spacing and components that every canvas, slide and page in a project reuses. Change a value here and they all follow.",
+      palette: "Palette",
+      faces: "Typefaces",
+      heading: "Headings",
+      body: "Body text",
+      shape: "Shape",
+      radius: "Corner radius",
+      shadow: "Raised shadow",
+      none: "none",
+      themes: "Themes",
+      colorsN_one: "{{count}} color",
+      colorsN_other: "{{count}} colors",
+      typeN_one: "{{count}} type style",
+      typeN_other: "{{count}} type styles",
+      tokensN_one: "{{count}} spacing, radius or shadow value",
+      tokensN_other: "{{count}} spacing, radius and shadow values",
+      componentsN_one: "{{count}} component",
+      componentsN_other: "{{count}} components"
+    },
+    app: {
+      docTitle: "{{title}} \xB7 Design system",
+      label: "Design system",
+      nameLabel: "Design system name",
+      nothingToSave: "Nothing on screen to save.",
+      renameHint: "Double-click to rename"
+    },
+    doc: {
+      intro: "A sample document drawn wearing this system and theme: what a doc that installs it will look like.",
+      frameTitle: "A sample document in this design system",
+      rolesTitle: "What this system says for documents",
+      rolesHint: "Given: a token of that name is in tokens.json. Derived: the role follows another one; write the token to set it.",
+      kind: { color: "Colours", text: "Type", space: "Spacing", style: "Decoration" },
+      decorHint: "To dress an element beyond these values (a bar beside every h1, a frame round pictures), write a `doc` family in tokens.json: one token per element, its value a list of CSS declarations. A document reads tokens.json only, never the components\u2019 CSS.",
+      given: "given",
+      fromRole: "from {{role}}",
+      fromDoc: "the doc's own",
+      fromNone: "none",
+      sample: '# A document in this system\n\nA paragraph of running text with **bold**, *italic*, ~~strike~~, `inline code`, a [link](https://example.com), <mark>highlighted text</mark>, and <span data-color="red">red</span>, <span data-color="green">green</span> and <span data-color="blue">blue</span> words. A second sentence follows so the line height shows over more than one line, wrapping at the width of the text column.\n\n## A second-level heading\n\nText under a heading, then the smaller ones.\n\n### A third-level heading\n\n#### A fourth-level heading\n\n##### A fifth-level heading\n\n###### A sixth-level heading\n\n> A quote carries its bar and its ground, and the text colour of secondary text.\n>\n> > A quote inside a quote.\n\n- A bulleted list\n  - with a nested item\n  - and another\n- back at the first level\n\n1. A numbered list\n2. in order\n   1. with a nested step\n   2. and one more\n3. and out again\n\n| Name | Role | Used for |\n| --- | --- | --- |\n| Heading | `doc-heading` | titles |\n| Code ground | `doc-code-bg` | code blocks and inline code |\n| Table head | `doc-table-head` | the row above |\n\n```js\n// a code block\nconst doc = wear(system);\nconsole.log(doc.title);\n```\n\n---\n\n![A picture with the system\'s corner radius](data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgNjQwIDE1MCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeDI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzlhYTViOCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Q3ZGRlOCIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NDAiIGhlaWdodD0iMTUwIiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iNTIwIiBjeT0iNjAiIHI9IjM0IiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9Ii43Ii8+PHBhdGggZD0iTTAgMTUwIEwxNTAgNzAgTDI2MCAxMjAgTDM4MCA1MCBMNjQwIDE1MFoiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iLjU1Ii8+PC9zdmc+)\n'
+    },
+    readme: {
+      switchLabel: "How to read the README",
+      withDesign: "With design",
+      noDesign: "No design",
+      frameTitle: "The README in this design system",
+      noteDoc: "Drawn as a document wearing this system: its colours, faces, and the sizes of its doc text styles.",
+      noteSizes: "Drawn as a document wearing this system: its colours and faces. Type sizes come from the doc, because this system has no doc text styles.",
+      noteAppendix: "The generated \u201CConsuming this system\u201D section is left out."
+    },
+    locked: {
+      why: {
+        code: "This system is kept in step with its code: Claude Code\u2019s /design-sync writes every file each time it runs. Change it in the code and run /design-sync again.",
+        off: "Editing is turned off for this system."
+      },
+      refused: {
+        code: "This system is synced from its code: change it there and run /design-sync again, or choose \u201CEdit here anyway\u201D.",
+        off: "Editing is turned off for this system: choose \u201CEdit here anyway\u201D to turn it on."
+      },
+      unlock: "Edit here anyway",
+      unlocked: {
+        code: "You can edit it here now. A later /design-sync replaces what you change here; Undo turns editing off again.",
+        off: "Editing is on. Undo turns it off again."
+      }
+    },
+    section: {
+      editLabel: "Edit {{path}}",
+      empty: "Write the brand book here: content principles, visual foundations, iconography, with real examples; usage rules should name tokens."
+    },
+    issues: {
+      title: "Parts of tokens.json that could not be read",
+      none: "No issues: every token can be read."
+    },
+    components: {
+      propsLabel: "{{name}} props",
+      prop: "Prop",
+      propType: "Type",
+      propNote: "Note",
+      required: "Required",
+      previewTitle: "{{comp}} preview",
+      namePrompt: "Component name (an English identifier, e.g. Button)",
+      readmeStub: "One sentence on what it is and when to use it.",
+      count_one: "{{count}} component",
+      count_other: "{{count}} components",
+      add: "+ Add component",
+      hideSource: "Hide source",
+      source: "Source",
+      noPreview: "No preview.html.",
+      sourceLabel: "Preview source of {{name}}",
+      readmeLabel: "Usage notes for {{name}}",
+      empty: "No components yet. Generating components from a codebase and writing bundle.js and previews is a good job for Claude Code.",
+      bundleHint: "components/bundle.js defines window.{{name}}; every preview loads it, tokens.css and bundle.css first."
+    },
+    assets: {
+      unavailable: "You can\u2019t list or upload assets here.",
+      fontSample: "Aa",
+      download: "Download",
+      downloadName: "Download {{name}}",
+      confirmDelete: "Delete {{path}}?",
+      title: "Assets",
+      hint: "Logos, icons, images and fonts. Drag files here, or upload by group.",
+      groupPrompt: "New group name (e.g. Logos, Icons)",
+      newGroup: "+ New group",
+      upload: "+ Upload",
+      empty: "No assets yet. Drag files here."
+    },
+    color: {
+      contrastOn: "Contrast on {{name}}",
+      name: "Name",
+      nameLabel: "Color name",
+      pick: "Pick {{theme}} color",
+      value: "{{theme}} value",
+      valuePlaceholder: "#rrggbb, oklch()\u2026 or {another color}",
+      usage: "Usage",
+      usageLabel: "Usage notes",
+      usagePlaceholder: "Where it is used and which backgrounds it reads on: on surface and surface-raised",
+      remove: "Delete this color",
+      title: "Colors",
+      summary_one: "{{count}} color \xB7 themes {{themes}}",
+      summary_other: "{{count}} colors \xB7 themes {{themes}}",
+      add: "+ Add color",
+      empty: "No colors yet."
+    },
+    type: {
+      fontSize: "Size",
+      lineHeight: "Line height",
+      fontWeight: "Weight",
+      letterSpacing: "Letter spacing",
+      sample: "The quick brown fox jumps over the lazy dog",
+      family: "Font family",
+      followGroup: "Follow this group ({{family}})",
+      sampleText: "Sample text",
+      usage: "Usage",
+      removeStyle: "Delete this style",
+      title: "Type",
+      count_one: "{{count}} style",
+      count_other: "{{count}} styles",
+      addStyle: "+ Add style",
+      addFirst: "+ Add the first text style",
+      families: "Font families",
+      familyLabel: "Font family {{name}}",
+      familyPrompt: "Font family name (e.g. serif, display)",
+      addFamily: "+ Add font family",
+      fontFiles: "Font files",
+      noFonts: "No font files; the styles use system fonts.",
+      uploadFonts: "+ Upload font files"
+    },
+    lastChange: {
+      line: "Last change: {{by}} \xB7 {{when}}",
+      lineVia: "Last change: {{by}} via {{via}} \xB7 {{when}}",
+      ci: "A pipeline ({{via}}) writes this system: its next run may overwrite changes made here."
+    },
+    filesView: {
+      title: "Files",
+      hint: "Every file in this system\u2019s folder. Those marked generated (tokens.css, manifest.json, the cards under api/) are rewritten by the page from the others; never edit them by hand."
+    },
+    families: {
+      spacing: "Spacing",
+      radius: "Corner radius",
+      shadow: "Shadows",
+      empty: {
+        spacing: "No spacing values yet.",
+        radius: "No corner radii yet.",
+        shadow: "No shadows yet.",
+        other: "No {{name}} tokens yet."
+      },
+      value: "{{name}} value",
+      usageLabel: "{{name}} usage",
+      usagePlaceholder: "Usage",
+      deleteName: "Delete {{name}}",
+      add: "+ Add"
+    },
+    import: {
+      what: 'Font files go into fonts (registered in tokens.json); images and SVGs go into the "Other" asset group.',
+      noneAdded: "No files were added; the upload did not succeed.",
+      fonts_one: "{{count}} font",
+      fonts_other: "{{count}} fonts",
+      assets_one: "{{count}} asset",
+      assets_other: "{{count}} assets",
+      addedBoth: "Added {{fonts}} and {{assets}}.",
+      addedOne: "Added {{what}}.",
+      uploadFailed: "{{name}}: {{error}}"
+    }
+  };
+
+  // packages/i18n/src/locales/zh/ds.ts
+  var ds_default2 = {
+    builtIn: "\u5185\u7F6E",
+    builtInPicked: "\u5185\u7F6E \xB7 {{look}}",
+    // Template names identify the upstream themes and stay English in every UI language.
+    look: ds_default.look,
+    lookGroup: {
+      clean: "\u5E72\u51C0\u660E\u4EAE",
+      editorial: "\u7F16\u8F91\u51FA\u7248",
+      bold: "\u5927\u80C6\u6D3B\u6CFC",
+      tech: "\u79D1\u6280\u611F",
+      palette: "\u7F16\u8F91\u5668\u914D\u8272",
+      platform: "\u53D1\u5E03\u5E73\u53F0"
+    },
+    nav: {
+      overview: "\u6982\u89C8",
+      colors: "\u989C\u8272",
+      type: "\u6587\u5B57\u6392\u7248",
+      spacing: "\u95F4\u8DDD",
+      radius: "\u5706\u89D2",
+      shadow: "\u9634\u5F71",
+      doc: "\u6587\u6863",
+      components: "\u7EC4\u4EF6",
+      assets: "\u8D44\u6E90",
+      files: "\u6587\u4EF6",
+      issues: "\u95EE\u9898"
+    },
+    glance: {
+      specimen: "{{title}}\uFF1A\u7528\u8FD9\u5957\u7CFB\u7EDF\u7684\u989C\u8272\u3001\u5B57\u4F53\u548C\u5706\u89D2\u753B\u7684\u793A\u4F8B\u5361\u7247",
+      sample: "\u6BCF\u4E2A\u4F5C\u54C1\u5171\u7528\u7684\u989C\u8272\u3001\u6587\u5B57\u548C\u5F62\u72B6\u3002",
+      button: "\u6309\u94AE",
+      what: "\u8BBE\u8BA1\u7CFB\u7EDF\u662F\u4E00\u7EC4\u989C\u8272\u3001\u6587\u5B57\u3001\u95F4\u8DDD\u548C\u7EC4\u4EF6\uFF0C\u9879\u76EE\u91CC\u7684\u6BCF\u5F20\u753B\u5E03\u3001\u5E7B\u706F\u7247\u548C\u9875\u9762\u90FD\u590D\u7528\u5B83\uFF1B\u5728\u8FD9\u91CC\u6539\u4E00\u4E2A\u503C\uFF0C\u7528\u5230\u5B83\u7684\u5730\u65B9\u90FD\u4F1A\u8DDF\u7740\u53D8\u3002",
+      palette: "\u8C03\u8272\u677F",
+      faces: "\u5B57\u4F53",
+      heading: "\u6807\u9898",
+      body: "\u6B63\u6587",
+      shape: "\u5F62\u72B6",
+      radius: "\u5706\u89D2",
+      shadow: "\u6D6E\u8D77\u9634\u5F71",
+      none: "\u65E0",
+      themes: "\u4E3B\u9898",
+      colorsN_other: "{{count}} \u79CD\u989C\u8272",
+      typeN_other: "{{count}} \u4E2A\u6587\u5B57\u6837\u5F0F",
+      tokensN_other: "{{count}} \u4E2A\u95F4\u8DDD\u3001\u5706\u89D2\u548C\u9634\u5F71\u503C",
+      componentsN_other: "{{count}} \u4E2A\u7EC4\u4EF6"
+    },
+    app: {
+      docTitle: "{{title}} \xB7 \u8BBE\u8BA1\u7CFB\u7EDF",
+      label: "\u8BBE\u8BA1\u7CFB\u7EDF",
+      nameLabel: "\u8BBE\u8BA1\u7CFB\u7EDF\u540D\u79F0",
+      nothingToSave: "\u753B\u9762\u4E0A\u6CA1\u6709\u53EF\u4FDD\u5B58\u7684\u5185\u5BB9\u3002",
+      renameHint: "\u53CC\u51FB\u6539\u540D"
+    },
+    doc: {
+      intro: "\u4E00\u4EFD\u6837\u4F8B\u6587\u6863\uFF0C\u7A7F\u7740\u8FD9\u5957\u7CFB\u7EDF\u548C\u5F53\u524D\u4E3B\u9898\u753B\u51FA\u6765\uFF1A\u88C5\u5165\u5B83\u7684\u6587\u6863\u5C31\u662F\u8FD9\u4E2A\u6837\u5B50\u3002",
+      frameTitle: "\u8FD9\u5957\u8BBE\u8BA1\u7CFB\u7EDF\u91CC\u7684\u6837\u4F8B\u6587\u6863",
+      rolesTitle: "\u8FD9\u5957\u7CFB\u7EDF\u4E3A\u6587\u6863\u8BF4\u4E86\u4EC0\u4E48",
+      rolesHint: "\u7ED9\u5B9A\uFF1Atokens.json \u91CC\u6709\u8FD9\u4E2A\u540D\u5B57\u7684 token\u3002\u63A8\u51FA\uFF1A\u8FD9\u4E2A\u89D2\u8272\u8DDF\u7740\u53E6\u4E00\u4E2A\u89D2\u8272\uFF1B\u5199\u4E0A\u8FD9\u4E2A token \u5C31\u662F\u81EA\u5DF1\u5B9A\u3002",
+      kind: { color: "\u989C\u8272", text: "\u6587\u5B57", space: "\u95F4\u8DDD", style: "\u88C5\u9970" },
+      decorHint: "\u8981\u7ED9\u5143\u7D20\u52A0\u8FD9\u4E9B\u503C\u4E4B\u5916\u7684\u88C5\u9970\uFF08\u6BCF\u4E2A h1 \u65C1\u4E00\u9053\u8272\u6761\u3001\u56FE\u7247\u5916\u4E00\u5708\u8FB9\u6846\uFF09\uFF0C\u5728 tokens.json \u91CC\u5199 `doc` \u4E00\u65CF\uFF1A\u6BCF\u4E2A\u5143\u7D20\u4E00\u4E2A token\uFF0C\u503C\u662F\u4E00\u4E32 CSS \u58F0\u660E\u3002\u6587\u6863\u53EA\u8BFB tokens.json\uFF0C\u4E0D\u8BFB\u7EC4\u4EF6\u7684 CSS\u3002",
+      given: "\u7ED9\u5B9A",
+      fromRole: "\u6765\u81EA {{role}}",
+      fromDoc: "\u6587\u6863\u81EA\u5DF1\u7684",
+      fromNone: "\u65E0",
+      sample: '# \u8FD9\u5957\u7CFB\u7EDF\u91CC\u7684\u4E00\u4EFD\u6587\u6863\n\n\u4E00\u6BB5\u6B63\u6587\uFF0C\u6709**\u52A0\u7C97**\u3001*\u659C\u4F53*\u3001~~\u5220\u9664\u7EBF~~\u3001`\u884C\u5185\u4EE3\u7801`\u3001\u4E00\u4E2A[\u94FE\u63A5](https://example.com)\u3001<mark>\u9AD8\u4EAE\u7684\u6587\u5B57</mark>\uFF0C\u4EE5\u53CA<span data-color="red">\u7EA2</span>\u3001<span data-color="green">\u7EFF</span>\u3001<span data-color="blue">\u84DD</span>\u4E09\u79CD\u6587\u5B57\u989C\u8272\u3002\u518D\u5199\u4E00\u53E5\uFF0C\u8BA9\u884C\u8DDD\u5728\u4E0D\u6B62\u4E00\u884C\u91CC\u770B\u5F97\u51FA\u6765\uFF0C\u6309\u6B63\u6587\u680F\u7684\u5BBD\u5EA6\u6298\u884C\u3002\n\n## \u4E8C\u7EA7\u6807\u9898\n\n\u6807\u9898\u4E0B\u9762\u7684\u6587\u5B57\uFF0C\u7136\u540E\u662F\u66F4\u5C0F\u7684\u6807\u9898\u3002\n\n### \u4E09\u7EA7\u6807\u9898\n\n#### \u56DB\u7EA7\u6807\u9898\n\n##### \u4E94\u7EA7\u6807\u9898\n\n###### \u516D\u7EA7\u6807\u9898\n\n> \u5F15\u7528\u5E26\u7740\u81EA\u5DF1\u7684\u7AD6\u7EBF\u548C\u5E95\u8272\uFF0C\u6587\u5B57\u662F\u6B21\u8981\u6587\u5B57\u7684\u989C\u8272\u3002\n>\n> > \u5F15\u7528\u91CC\u9762\u7684\u5F15\u7528\u3002\n\n- \u4E00\u4E2A\u65E0\u5E8F\u5217\u8868\n  - \u91CC\u9762\u6709\u4E00\u5C42\n  - \u8FD8\u6709\u4E00\u9879\n- \u56DE\u5230\u7B2C\u4E00\u5C42\n\n1. \u4E00\u4E2A\u6709\u5E8F\u5217\u8868\n2. \u6309\u987A\u5E8F\n   1. \u91CC\u9762\u7684\u4E00\u6B65\n   2. \u518D\u4E00\u6B65\n3. \u518D\u56DE\u6765\n\n| \u540D\u79F0 | \u89D2\u8272 | \u7528\u5728 |\n| --- | --- | --- |\n| \u6807\u9898 | `doc-heading` | \u6807\u9898\u6587\u5B57 |\n| \u4EE3\u7801\u5E95 | `doc-code-bg` | \u4EE3\u7801\u5757\u548C\u884C\u5185\u4EE3\u7801 |\n| \u8868\u5934 | `doc-table-head` | \u4E0A\u9762\u8FD9\u4E00\u884C |\n\n```js\n// \u4E00\u4E2A\u4EE3\u7801\u5757\nconst doc = wear(system);\nconsole.log(doc.title);\n```\n\n---\n\n![\u4E00\u5F20\u56FE\u7247\uFF0C\u5706\u89D2\u8DDF\u7740\u8FD9\u5957\u7CFB\u7EDF](data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgNjQwIDE1MCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeDI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzlhYTViOCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Q3ZGRlOCIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NDAiIGhlaWdodD0iMTUwIiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iNTIwIiBjeT0iNjAiIHI9IjM0IiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9Ii43Ii8+PHBhdGggZD0iTTAgMTUwIEwxNTAgNzAgTDI2MCAxMjAgTDM4MCA1MCBMNjQwIDE1MFoiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iLjU1Ii8+PC9zdmc+)\n'
+    },
+    readme: {
+      switchLabel: "README \u7684\u770B\u6CD5",
+      withDesign: "\u6709\u8BBE\u8BA1",
+      noDesign: "\u65E0\u8BBE\u8BA1",
+      frameTitle: "\u8FD9\u5957\u8BBE\u8BA1\u7CFB\u7EDF\u91CC\u7684 README",
+      noteDoc: "\u6309\u7A7F\u7740\u8FD9\u5957\u7CFB\u7EDF\u7684\u6587\u6863\u753B\uFF1A\u5B83\u7684\u989C\u8272\u3001\u5B57\u4F53\uFF0C\u548C\u6587\u6863\u6587\u5B57\u6837\u5F0F\u7684\u5B57\u53F7\u3002",
+      noteSizes: "\u6309\u7A7F\u7740\u8FD9\u5957\u7CFB\u7EDF\u7684\u6587\u6863\u753B\uFF1A\u5B83\u7684\u989C\u8272\u548C\u5B57\u4F53\u3002\u5B57\u53F7\u6765\u81EA\u6587\u6863\uFF0C\u56E0\u4E3A\u8FD9\u5957\u7CFB\u7EDF\u6CA1\u6709\u6587\u6863\u6587\u5B57\u6837\u5F0F\u3002",
+      noteAppendix: "\u751F\u6210\u7684\u201CConsuming this system\u201D\u4E00\u8282\u6CA1\u6709\u753B\u51FA\u6765\u3002"
+    },
+    locked: {
+      why: {
+        code: "\u8FD9\u5957\u7CFB\u7EDF\u8DDF\u7740\u5B83\u7684\u4EE3\u7801\u8D70\uFF1AClaude Code \u7684 /design-sync \u6BCF\u6B21\u8FD0\u884C\u90FD\u4F1A\u91CD\u5199\u5168\u90E8\u6587\u4EF6\u3002\u8BF7\u5728\u4EE3\u7801\u91CC\u6539\uFF0C\u518D\u8FD0\u884C\u4E00\u6B21 /design-sync\u3002",
+        off: "\u8FD9\u5957\u7CFB\u7EDF\u5173\u6389\u4E86\u7F16\u8F91\u3002"
+      },
+      refused: {
+        code: "\u8FD9\u5957\u7CFB\u7EDF\u4ECE\u4EE3\u7801\u540C\u6B65\u800C\u6765\uFF1A\u8BF7\u5728\u4EE3\u7801\u91CC\u6539\u5E76\u91CD\u65B0\u8FD0\u884C /design-sync\uFF0C\u6216\u8005\u70B9\u201C\u4ECD\u5728\u8FD9\u91CC\u7F16\u8F91\u201D\u3002",
+        off: "\u8FD9\u5957\u7CFB\u7EDF\u5173\u6389\u4E86\u7F16\u8F91\uFF1A\u70B9\u201C\u4ECD\u5728\u8FD9\u91CC\u7F16\u8F91\u201D\u6253\u5F00\u5B83\u3002"
+      },
+      unlock: "\u4ECD\u5728\u8FD9\u91CC\u7F16\u8F91",
+      unlocked: {
+        code: "\u73B0\u5728\u53EF\u4EE5\u5728\u8FD9\u91CC\u7F16\u8F91\u4E86\u3002\u4E4B\u540E\u518D\u8FD0\u884C /design-sync \u4F1A\u8986\u76D6\u8FD9\u91CC\u7684\u6539\u52A8\uFF1B\u64A4\u9500\u53EF\u4EE5\u91CD\u65B0\u5173\u6389\u7F16\u8F91\u3002",
+        off: "\u5DF2\u7ECF\u53EF\u4EE5\u7F16\u8F91\u3002\u64A4\u9500\u53EF\u4EE5\u91CD\u65B0\u5173\u6389\u3002"
+      }
+    },
+    section: {
+      editLabel: "\u7F16\u8F91 {{path}}",
+      empty: "\u5728\u8FD9\u91CC\u5199\u54C1\u724C\u624B\u518C\uFF1A\u5185\u5BB9\u539F\u5219\u3001\u89C6\u89C9\u57FA\u7840\u3001\u56FE\u6807\uFF0C\u914D\u4E0A\u771F\u5B9E\u7684\u4F8B\u5B50\uFF1B\u7528\u6CD5\u89C4\u5219\u8981\u70B9\u540D token\u3002"
+    },
+    issues: {
+      title: "tokens.json \u91CC\u8BFB\u4E0D\u61C2\u7684\u90E8\u5206",
+      none: "\u6CA1\u6709\u95EE\u9898\uFF1A\u6BCF\u4E2A token \u90FD\u80FD\u8BFB\u3002"
+    },
+    components: {
+      propsLabel: "{{name}} \u7684\u5C5E\u6027",
+      prop: "\u5C5E\u6027",
+      propType: "\u7C7B\u578B",
+      propNote: "\u8BF4\u660E",
+      required: "\u5FC5\u586B",
+      previewTitle: "{{comp}} \u9884\u89C8",
+      namePrompt: "\u7EC4\u4EF6\u540D\uFF08\u82F1\u6587\u6807\u8BC6\u7B26\uFF0C\u5982 Button\uFF09",
+      readmeStub: "\u4E00\u53E5\u8BDD\u8BF4\u660E\u5B83\u662F\u4EC0\u4E48\u3001\u4EC0\u4E48\u65F6\u5019\u7528\u3002",
+      count_other: "{{count}} \u4E2A",
+      add: "+ \u6DFB\u52A0\u7EC4\u4EF6",
+      hideSource: "\u6536\u8D77\u6E90\u6587\u4EF6",
+      source: "\u6E90\u6587\u4EF6",
+      noPreview: "\u6CA1\u6709 preview.html\u3002",
+      sourceLabel: "{{name}} \u7684\u9884\u89C8\u6E90\u6587\u4EF6",
+      readmeLabel: "{{name}} \u7684\u4F7F\u7528\u8BF4\u660E",
+      empty: "\u8FD8\u6CA1\u6709\u7EC4\u4EF6\u3002\u4ECE\u4EE3\u7801\u5E93\u751F\u6210\u7EC4\u4EF6\u3001\u5199 bundle.js \u548C\u9884\u89C8\uFF0C\u9002\u5408\u4EA4\u7ED9 Claude Code\u3002",
+      bundleHint: "components/bundle.js \u5B9A\u4E49 window.{{name}}\uFF1B\u6BCF\u4E2A\u9884\u89C8\u90FD\u4F1A\u5148\u52A0\u8F7D\u5B83\u548C tokens.css\u3001bundle.css\u3002"
+    },
+    assets: {
+      unavailable: "\u8FD9\u91CC\u65E0\u6CD5\u5217\u51FA\u6216\u4E0A\u4F20\u8D44\u6E90\u3002",
+      fontSample: "Aa \u5B57",
+      download: "\u4E0B\u8F7D",
+      downloadName: "\u4E0B\u8F7D {{name}}",
+      confirmDelete: "\u5220\u9664 {{path}}\uFF1F",
+      title: "\u8D44\u6E90",
+      hint: "\u6807\u5FD7\u3001\u56FE\u6807\u3001\u56FE\u7247\u548C\u5B57\u4F53\u3002\u62D6\u6587\u4EF6\u5230\u8FD9\u91CC\uFF0C\u6216\u6309\u7EC4\u4E0A\u4F20\u3002",
+      groupPrompt: "\u65B0\u7684\u5206\u7EC4\u540D\uFF08\u5982 Logos\u3001Icons\uFF09",
+      newGroup: "+ \u65B0\u5206\u7EC4",
+      upload: "+ \u4E0A\u4F20",
+      empty: "\u8FD8\u6CA1\u6709\u8D44\u6E90\u3002\u628A\u6587\u4EF6\u62D6\u5230\u8FD9\u91CC\u3002"
+    },
+    color: {
+      contrastOn: "\u5728 {{name}} \u4E0A\u7684\u5BF9\u6BD4\u5EA6",
+      name: "\u540D\u79F0",
+      nameLabel: "\u989C\u8272\u540D\u79F0",
+      pick: "{{theme}} \u53D6\u8272",
+      value: "{{theme}} \u7684\u503C",
+      valuePlaceholder: "#rrggbb\u3001oklch()\u2026 \u6216 {\u522B\u7684\u989C\u8272}",
+      usage: "\u7528\u6CD5",
+      usageLabel: "\u7528\u6CD5\u8BF4\u660E",
+      usagePlaceholder: "\u5B83\u7528\u5728\u54EA\u91CC\u3001\u5728\u4EC0\u4E48\u5E95\u8272\u4E0A\u53EF\u8BFB\uFF1Aon surface and surface-raised",
+      remove: "\u5220\u9664\u8FD9\u4E2A\u989C\u8272",
+      title: "\u989C\u8272",
+      summary_other: "{{count}} \u4E2A \xB7 \u4E3B\u9898 {{themes}}",
+      add: "+ \u6DFB\u52A0\u989C\u8272",
+      empty: "\u8FD8\u6CA1\u6709\u989C\u8272\u3002"
+    },
+    type: {
+      fontSize: "\u5B57\u53F7",
+      lineHeight: "\u884C\u9AD8",
+      fontWeight: "\u5B57\u91CD",
+      letterSpacing: "\u5B57\u8DDD",
+      sample: "\u654F\u6377\u7684\u72D0\u72F8\u8DF3\u8FC7\u61D2\u72D7 The quick brown fox",
+      family: "\u5B57\u4F53\u65CF",
+      followGroup: "\u8DDF\u968F\u8FD9\u4E00\u7EC4\uFF08{{family}}\uFF09",
+      sampleText: "\u793A\u4F8B\u6587\u5B57",
+      usage: "\u7528\u6CD5",
+      removeStyle: "\u5220\u9664\u8FD9\u4E2A\u6837\u5F0F",
+      title: "\u6587\u5B57",
+      count_other: "{{count}} \u4E2A\u6837\u5F0F",
+      addStyle: "+ \u6DFB\u52A0\u6837\u5F0F",
+      addFirst: "+ \u6DFB\u52A0\u7B2C\u4E00\u4E2A\u6587\u5B57\u6837\u5F0F",
+      families: "\u5B57\u4F53\u65CF",
+      familyLabel: "\u5B57\u4F53\u65CF {{name}}",
+      familyPrompt: "\u5B57\u4F53\u65CF\u7684\u540D\u5B57\uFF08\u5982 serif\u3001display\uFF09",
+      addFamily: "+ \u6DFB\u52A0\u5B57\u4F53\u65CF",
+      fontFiles: "\u5B57\u4F53\u6587\u4EF6",
+      noFonts: "\u6CA1\u6709\u5B57\u4F53\u6587\u4EF6\uFF1B\u6837\u5F0F\u7528\u7684\u662F\u7CFB\u7EDF\u5B57\u4F53\u3002",
+      uploadFonts: "+ \u4E0A\u4F20\u5B57\u4F53\u6587\u4EF6"
+    },
+    lastChange: {
+      line: "\u6700\u8FD1\u4E00\u6B21\u4FEE\u6539\uFF1A{{by}} \xB7 {{when}}",
+      lineVia: "\u6700\u8FD1\u4E00\u6B21\u4FEE\u6539\uFF1A{{by}}\uFF0C\u7ECF\u7531 {{via}} \xB7 {{when}}",
+      ci: "\u8FD9\u5957\u7CFB\u7EDF\u7531\u6D41\u6C34\u7EBF\uFF08{{via}}\uFF09\u5199\u5165\uFF0C\u4E0B\u4E00\u6B21\u8FD0\u884C\u53EF\u80FD\u4F1A\u8986\u76D6\u8FD9\u91CC\u7684\u4FEE\u6539\u3002"
+    },
+    filesView: {
+      title: "\u6587\u4EF6",
+      hint: "\u8FD9\u5957\u7CFB\u7EDF\u6587\u4EF6\u5939\u91CC\u7684\u5168\u90E8\u6587\u4EF6\u3002\u6807\u7740\u201C\u751F\u6210\u201D\u7684\uFF08tokens.css\u3001manifest.json\u3001api/ \u4E0B\u7684\u5361\u7247\uFF09\u7531\u9875\u9762\u6839\u636E\u5176\u4ED6\u6587\u4EF6\u91CD\u5199\uFF0C\u4E0D\u8981\u624B\u6539\u3002"
+    },
+    families: {
+      spacing: "\u95F4\u8DDD",
+      radius: "\u5706\u89D2",
+      shadow: "\u9634\u5F71",
+      empty: {
+        spacing: "\u8FD8\u6CA1\u6709\u95F4\u8DDD\u503C\u3002",
+        radius: "\u8FD8\u6CA1\u6709\u5706\u89D2\u503C\u3002",
+        shadow: "\u8FD8\u6CA1\u6709\u9634\u5F71\u3002",
+        other: "\u8FD8\u6CA1\u6709 {{name}} \u4EE4\u724C\u3002"
+      },
+      value: "{{name}} \u7684\u503C",
+      usageLabel: "{{name}} \u7684\u7528\u6CD5",
+      usagePlaceholder: "\u7528\u6CD5",
+      deleteName: "\u5220\u9664 {{name}}",
+      add: "+ \u6DFB\u52A0"
+    },
+    import: {
+      what: '\u5B57\u4F53\u6587\u4EF6\u52A0\u8FDB\u5B57\u4F53\uFF08\u5199\u8FDB tokens.json\uFF09\uFF0C\u56FE\u7247\u548C SVG \u52A0\u8FDB\u7D20\u6750\u7684"Other"\u5206\u7EC4\u3002',
+      noneAdded: "\u6CA1\u6709\u52A0\u8FDB\u4EFB\u4F55\u6587\u4EF6\uFF0C\u4E0A\u4F20\u6CA1\u6709\u6210\u529F\u3002",
+      fonts_other: "{{count}} \u4E2A\u5B57\u4F53",
+      assets_other: "{{count}} \u4E2A\u7D20\u6750",
+      addedBoth: "\u5DF2\u52A0\u5165 {{fonts}}\u3001{{assets}}\u3002",
+      addedOne: "\u5DF2\u52A0\u5165 {{what}}\u3002",
+      uploadFailed: "{{name}}\uFF1A{{error}}"
+    }
+  };
+
+  // packages/i18n/src/locales/en/starter.ts
+  var starter_default = {
+    canvasHint: "Double-click to edit text, or ask AI below to change it.",
+    sceneTitle: "Scene title",
+    sceneHint: "Double-click to edit text, or ask AI below to change this scene.",
+    slideTitle: "Title",
+    slideHint: "Double-click to edit text, or ask AI below to change this slide.",
+    dashEmpty: "No data yet. Put CSV or JSON files in data/, or ask Claude Code to connect the data and write this dashboard.",
+    docTab: "Main",
+    dsReadme: "# {{title}}\n\nThe {{title}} design system. Fill it in from the brand's real sources (code, design files, brand guide), or ask Claude Code to.\n\n## Usage\n\nColours are semantic tokens (`surface`, `ink`, `accent`); each token's description says which background it is used on.\n",
+    // the description a built-in look carries when it has words of its own (not html-ppt's credit line), by look id: written into a new design system's README and next to the copy a doc keeps
+    lookDescription: {
+      wechat: "# {{title}}\n\nThe look of an article on the WeChat Official Account (\u516C\u4F17\u53F7). It is built in, so any doc, and any agent writing one, can wear it: a doc takes it from the top bar's Theme, and the article pasted into the platform's editor keeps it. Written by hand from the platform's own conventions, not a theme of the html-ppt set.\n\n## Colours\n\nSemantic tokens on a white page, as the platform's reader draws it.\n\n- `surface` #ffffff is the page; `ink` #333333 body text; `ink-muted` #666666 quotes and secondary text; `ink-faint` #888888 captions and the numbered links at the end.\n- `accent` #07c160 is the platform's green: links and the quote bar. Headings stay `ink`. `accent-2` #576b95 is the link blue of the platform's own interface; `accent-3` and `bad` #fa5151 the red for warnings.\n- `line` #dddddd draws rules and table borders; `surface-raised` #f6f8fa is the ground of code blocks, inline code and table heads.\n\n## Type and shape\n\nSans: PingFang SC, Hiragino Sans GB, Microsoft YaHei. Mono: SFMono-Regular, Consolas. Corner radii 4, 6 and 8 px. No shadows, no gradients. The `doc-*` tokens say how an article is set: `doc-h1`\u2026`doc-h4` at 24, 20, 18 and 16 px bold with line height 1.4, `doc-body` 16 px at 1.8, `doc-code` 13 px, the colours of quotes (green bar on a light ground), code, table heads and rules, and the spacing `doc-column` (677 px), `doc-gap` and `doc-indent`. A doc wearing the system takes them; the code ink and the highlight are left to follow the generic colours. It also dresses two elements through the `doc` family of tokens.json (a green bar beside every first-level heading, a photograph's white frame round every picture): a sample of how a system dresses elements, to copy and change. The other text styles are generic starting points.\n\n## Writing for the platform\n\n- The editor keeps only the `style` on each tag. No `<style>`, class, `var()`, position, float, flex, grid, transform or shadow: lay out in plain flow with headings, paragraphs, lists, quotes, tables and `section`.\n- The column is about 677 px on a phone. Keep pictures inside it; wide tables and code scroll sideways.\n- A link to another site cannot be followed from an article: write it as text, the export numbers it and lists it at the end. Only `mp.weixin.qq.com` articles stay links.\n- Pictures are pasted as data, so keep each under 1 MB. Diagrams and formulas become pictures on white.\n- The pasted article sets no font-family (the platform's specification asks exporters not to): its reader draws its own tuned stack. The families above dress the doc in the editor.\n\n## Making another look from this one\n\nCopy this system and change the tokens (`accent` for a brand's colour, the families for its typeface). Keep the rules above: a variant for another account differs in values, not in structure.\n"
+    },
+    dsLookReadme: "# {{title}}\n\nThe {{title}} design system, started from the {{look}} look: its colours, type families, corner radii and shadows. Text styles and spacing are generic starting points; adjust anything, or ask Claude Code to.\n\n## Usage\n\nColours are semantic tokens (`surface`, `ink`, `accent`); each token's description says which background it is used on.\n\n## Credits\n\nThe look comes from the `{{id}}` theme of the html-ppt template, MIT License, Copyright (c) 2026 lewis <sudolewis@gmail.com>, from the design templates of OpenDesign (https://github.com/nexu-io/open-design).\n",
+    lookKit: {
+      groupText: "Text",
+      groupSurfaces: "Surfaces",
+      groupLabels: "Labels",
+      readmeTitle: "A slide or page title in the display face, with an optional run in the look's gradient. Level 1 for the headline, level 2 for a section.\n\n```js\n{{lib}}.Title({ text: 'Quarterly review', accent: '2026' })\n```",
+      readmeKicker: "The small line above a title: `quiet` makes it an eyebrow in the faint ink. Put a lede (`lk-lede`) under the title for the one sentence that explains it.\n\n```js\n{{lib}}.Kicker({ text: 'Chapter 2' })\n```",
+      readmeCard: "A block of content on the raised surface, with the look's border, radius and shadow. `soft`, `outline` and `accent` are the quieter and louder versions.\n\n```js\n{{lib}}.Card({ title: 'Revenue', body: 'Up 18% on last quarter', variant: 'accent' })\n```",
+      readmePill: "A short label or tag. `accent` tints it with the accent colour for the one that matters.\n\n```js\n{{lib}}.Pill({ label: 'New', accent: true })\n```",
+      readmeDivider: "A rule between sections; `accent` draws it in the look's gradient.\n\n```js\n{{lib}}.Divider({ accent: true })\n```",
+      titleSample: "Quarterly review",
+      titleSampleAccent: "2026",
+      kickerSample: "Chapter 2",
+      eyebrowSample: "Quarterly review",
+      ledeSample: "One sentence under the title that says what this page is for.",
+      cardDefault: "Default",
+      cardSoft: "Soft",
+      cardOutline: "Outline",
+      cardAccent: "Accent",
+      cardBody: "A short paragraph in the muted ink.",
+      pillSample: "Tag",
+      pillAccentSample: "Featured",
+      coverKicker: "Design system",
+      coverLede: "Background, type, accent, radius and shadow all come from this system's tokens; change one and every page follows.",
+      coverPalette: "Palette",
+      coverKpi: "Key metric",
+      coverKpiValue: "+128%",
+      coverKpiCaption: "weekly active",
+      coverNote: "Accent card",
+      coverNoteBody: "For the one thing on the page that matters most.",
+      coverPillTokens: "tokens.css",
+      coverPillPrimary: "accent",
+      coverPillRadius: "radius",
+      coverPillShadow: "shadow"
+    }
+  };
+
+  // packages/i18n/src/locales/zh/starter.ts
+  var starter_default2 = {
+    canvasHint: "\u53CC\u51FB\u6539\u5B57\uFF0C\u6216\u5728\u4E0B\u65B9\u8BA9 AI \u4FEE\u6539\u3002",
+    sceneTitle: "\u573A\u666F\u6807\u9898",
+    sceneHint: "\u53CC\u51FB\u7F16\u8F91\u6587\u5B57\uFF0C\u6216\u8BA9\u4E0B\u9762\u7684 AI \u4FEE\u6539\u8FD9\u4E2A\u573A\u666F\u3002",
+    slideTitle: "\u6807\u9898",
+    slideHint: "\u53CC\u51FB\u6539\u5B57\uFF0C\u6216\u5728\u4E0B\u65B9\u8BA9 AI \u4FEE\u6539\u8FD9\u4E00\u9875\u3002",
+    dashEmpty: "\u8FD8\u6CA1\u6709\u6570\u636E\u3002\u628A CSV / JSON \u653E\u8FDB data/\uFF0C\u6216\u8005\u8BA9 Claude Code \u8FDE\u4E0A\u6570\u636E\u3001\u5199\u8FD9\u4E2A\u770B\u677F\u3002",
+    docTab: "\u6B63\u6587",
+    dsReadme: "# {{title}}\n\n{{title}} \u7684\u8BBE\u8BA1\u7CFB\u7EDF\u3002\u4ECE\u54C1\u724C\u7684\u771F\u5B9E\u6765\u6E90\uFF08\u4EE3\u7801\u5E93\u3001\u8BBE\u8BA1\u7A3F\u3001\u54C1\u724C\u624B\u518C\uFF09\u8865\u5168\u5B83\uFF0C\u6216\u8005\u8BA9 Claude Code \u6765\u505A\u3002\n\n## \u4F7F\u7528\n\n\u989C\u8272\u662F\u8BED\u4E49 token\uFF08`surface`\u3001`ink`\u3001`accent`\uFF09\uFF0C\u6BCF\u4E2A token \u7684\u8BF4\u660E\u5199\u660E\u5B83\u7528\u5728\u4EC0\u4E48\u5E95\u8272\u4E0A\u3002\n",
+    // 内置风格有自己的说明时（不是 html-ppt 的署名），按风格 id 放在这里：写进新设计系统的 README，也放在文档存的副本旁边
+    lookDescription: {
+      wechat: "# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u6587\u7AE0\u7684\u6837\u5B50\u3002\u5B83\u662F\u5185\u7F6E\u7684\uFF0C\u4EFB\u4F55\u6587\u6863\u3001\u4EFB\u4F55\u5199\u6587\u6863\u7684 agent \u90FD\u53EF\u4EE5\u7A7F\u4E0A\u5B83\uFF1A\u6587\u6863\u5728\u9876\u680F\u201C\u4E3B\u9898\u201D\u91CC\u9009\u5B83\uFF0C\u7C98\u8D34\u8FDB\u5E73\u53F0\u7F16\u8F91\u5668\u7684\u6587\u7AE0\u4E5F\u4FDD\u6301\u8FD9\u4E2A\u6837\u5B50\u3002\u6839\u636E\u5E73\u53F0\u81EA\u5DF1\u7684\u60EF\u4F8B\u624B\u5199\uFF0C\u4E0D\u662F html-ppt \u7684\u4E3B\u9898\u3002\n\n## \u989C\u8272\n\n\u8BED\u4E49 token\uFF0C\u767D\u5E95\u9875\u9762\uFF0C\u548C\u5E73\u53F0\u9605\u8BFB\u5668\u91CC\u4E00\u6837\u3002\n\n- `surface` #ffffff \u662F\u9875\u9762\uFF1B`ink` #333333 \u6B63\u6587\uFF1B`ink-muted` #666666 \u5F15\u7528\u548C\u6B21\u8981\u6587\u5B57\uFF1B`ink-faint` #888888 \u56FE\u6CE8\u548C\u6587\u672B\u7F16\u53F7\u94FE\u63A5\u3002\n- `accent` #07c160 \u662F\u5E73\u53F0\u7684\u7EFF\uFF1A\u94FE\u63A5\u548C\u5F15\u7528\u7684\u7AD6\u7EBF\u3002\u6807\u9898\u4ECD\u7528 `ink`\u3002`accent-2` #576b95 \u662F\u5E73\u53F0\u754C\u9762\u91CC\u7684\u94FE\u63A5\u84DD\uFF1B`accent-3` \u548C `bad` #fa5151 \u662F\u8B66\u793A\u7EA2\u3002\n- `line` #dddddd \u753B\u5206\u9694\u7EBF\u548C\u8868\u683C\u8FB9\u6846\uFF1B`surface-raised` #f6f8fa \u662F\u4EE3\u7801\u5757\u3001\u884C\u5185\u4EE3\u7801\u548C\u8868\u5934\u7684\u5E95\u8272\u3002\n\n## \u5B57\u4F53\u4E0E\u5F62\u72B6\n\n\u65E0\u886C\u7EBF\uFF1A\u82F9\u65B9\u3001\u51AC\u9752\u9ED1\u4F53\u3001\u5FAE\u8F6F\u96C5\u9ED1\u3002\u7B49\u5BBD\uFF1ASFMono-Regular\u3001Consolas\u3002\u5706\u89D2 4\u30016\u30018 px\u3002\u6CA1\u6709\u9634\u5F71\u548C\u6E10\u53D8\u3002`doc-*` \u8FD9\u4E9B token \u5B9A\u4E86\u6587\u7AE0\u7684\u6392\u7248\uFF1A`doc-h1`\u2026`doc-h4` \u4E3A 24\u300120\u300118\u300116 px \u7C97\u4F53\u3001\u884C\u8DDD 1.4\uFF0C`doc-body` 16 px\u3001\u884C\u8DDD 1.8\uFF0C`doc-code` 13 px\uFF0C\u5F15\u7528\uFF08\u7EFF\u8272\u7AD6\u7EBF\u3001\u6D45\u7070\u5E95\uFF09\u3001\u4EE3\u7801\u3001\u8868\u5934\u548C\u7EBF\u7684\u989C\u8272\uFF0C\u4EE5\u53CA\u95F4\u8DDD `doc-column`\uFF08677 px\uFF09\u3001`doc-gap`\u3001`doc-indent`\u3002\u7A7F\u7740\u8FD9\u5957\u7CFB\u7EDF\u7684\u6587\u6863\u4F1A\u7528\u5B83\u4EEC\uFF1B\u4EE3\u7801\u5B57\u8272\u548C\u9AD8\u4EAE\u7559\u7ED9\u901A\u7528\u989C\u8272\u53BB\u63A8\u3002\u5B83\u8FD8\u901A\u8FC7 tokens.json \u7684 `doc` \u4E00\u65CF\u7ED9\u4E24\u79CD\u5143\u7D20\u52A0\u4E86\u88C5\u9970\uFF08\u6BCF\u4E2A\u4E00\u7EA7\u6807\u9898\u65C1\u4E00\u9053\u7EFF\u8272\u7AD6\u6761\uFF0C\u6BCF\u5F20\u56FE\u7247\u5916\u4E00\u5708\u76F8\u7EB8\u5F0F\u767D\u6846\uFF09\uFF1A\u8FD9\u662F\u4E00\u4E2A\u7CFB\u7EDF\u600E\u4E48\u7ED9\u5143\u7D20\u52A0\u88C5\u9970\u7684\u6837\u4F8B\uFF0C\u53EF\u4EE5\u7167\u7740\u6539\u3002\u5176\u4F59\u6587\u5B57\u6837\u5F0F\u53EA\u662F\u901A\u7528\u8D77\u70B9\u3002\n\n## \u4E3A\u5E73\u53F0\u5199\n\n- \u7F16\u8F91\u5668\u53EA\u4FDD\u7559\u6BCF\u4E2A\u6807\u7B7E\u4E0A\u7684 `style`\u3002\u6CA1\u6709 `<style>`\u3001class\u3001`var()`\u3001position\u3001float\u3001flex\u3001grid\u3001transform\u3001\u9634\u5F71\uFF1A\u7528\u6807\u9898\u3001\u6BB5\u843D\u3001\u5217\u8868\u3001\u5F15\u7528\u3001\u8868\u683C\u548C `section` \u5728\u666E\u901A\u6D41\u91CC\u6392\u7248\u3002\n- \u624B\u673A\u4E0A\u6B63\u6587\u680F\u7EA6 677 px\u3002\u56FE\u7247\u653E\u5728\u680F\u5185\uFF1B\u5BBD\u8868\u683C\u548C\u4EE3\u7801\u6A2A\u5411\u6EDA\u52A8\u3002\n- \u6587\u7AE0\u91CC\u70B9\u4E0D\u5F00\u5176\u4ED6\u7F51\u7AD9\u7684\u94FE\u63A5\uFF1A\u5199\u6210\u6587\u5B57\uFF0C\u5BFC\u51FA\u65F6\u4F1A\u7F16\u53F7\u5E76\u5217\u5728\u6587\u672B\u3002\u53EA\u6709 `mp.weixin.qq.com` \u7684\u6587\u7AE0\u4FDD\u6301\u4E3A\u94FE\u63A5\u3002\n- \u56FE\u7247\u662F\u4EE5\u6570\u636E\u7C98\u8D34\u7684\uFF0C\u6BCF\u5F20\u63A7\u5236\u5728 1 MB \u5185\u3002\u56FE\u793A\u548C\u516C\u5F0F\u4F1A\u53D8\u6210\u767D\u5E95\u56FE\u7247\u3002\n- \u8D34\u51FA\u53BB\u7684\u6587\u7AE0\u4E0D\u5199\u5B57\u4F53\uFF08\u5B98\u65B9\u89C4\u8303\u4E0D\u5EFA\u8BAE\u8BBE font-family\uFF09\uFF1A\u9605\u8BFB\u7AEF\u7528\u5E73\u53F0\u81EA\u5DF1\u8C03\u597D\u7684\u5B57\u4F53\u6808\u3002\u4E0A\u9762\u7684\u5B57\u4F53\u65CF\u662F\u6587\u6863\u5728\u7F16\u8F91\u5668\u91CC\u7684\u6837\u5B50\u3002\n\n## \u4EE5\u5B83\u4E3A\u5E95\u505A\u53E6\u4E00\u4E2A\u98CE\u683C\n\n\u590D\u5236\u8FD9\u5957\u7CFB\u7EDF\uFF0C\u6539 token\uFF08\u54C1\u724C\u8272\u6539 `accent`\uFF0C\u5B57\u4F53\u6539 families\uFF09\u3002\u4FDD\u7559\u4E0A\u9762\u7684\u89C4\u5219\uFF1A\u53E6\u4E00\u4E2A\u8D26\u53F7\u7684\u53D8\u4F53\u53EA\u662F\u503C\u4E0D\u540C\uFF0C\u7ED3\u6784\u4E0D\u53D8\u3002\n"
+    },
+    dsLookReadme: "# {{title}}\n\n{{title}} \u7684\u8BBE\u8BA1\u7CFB\u7EDF\uFF0C\u4ECE\u300C{{look}}\u300D\u98CE\u683C\u5F00\u59CB\uFF1A\u5B83\u7684\u989C\u8272\u3001\u5B57\u4F53\u65CF\u3001\u5706\u89D2\u548C\u9634\u5F71\u3002\u6587\u5B57\u6837\u5F0F\u548C\u95F4\u8DDD\u662F\u901A\u7528\u7684\u8D77\u70B9\uFF1B\u90FD\u53EF\u4EE5\u6539\uFF0C\u4E5F\u53EF\u4EE5\u8BA9 Claude Code \u6765\u6539\u3002\n\n## \u4F7F\u7528\n\n\u989C\u8272\u662F\u8BED\u4E49 token\uFF08`surface`\u3001`ink`\u3001`accent`\uFF09\uFF0C\u6BCF\u4E2A token \u7684\u8BF4\u660E\u5199\u660E\u5B83\u7528\u5728\u4EC0\u4E48\u5E95\u8272\u4E0A\u3002\n\n## \u6765\u6E90\n\n\u8FD9\u4E2A\u98CE\u683C\u6765\u81EA html-ppt \u6A21\u677F\u7684 `{{id}}` \u4E3B\u9898\uFF0CMIT \u8BB8\u53EF\uFF0CCopyright (c) 2026 lewis <sudolewis@gmail.com>\uFF0C\u53D6\u81EA OpenDesign \u7684\u8BBE\u8BA1\u6A21\u677F\uFF08https://github.com/nexu-io/open-design\uFF09\u3002\n",
+    lookKit: {
+      groupText: "\u6587\u5B57",
+      groupSurfaces: "\u5BB9\u5668",
+      groupLabels: "\u6807\u7B7E",
+      readmeTitle: "\u5E7B\u706F\u7247\u6216\u9875\u9762\u7684\u6807\u9898\uFF0C\u7528\u5C55\u793A\u5B57\u4F53\uFF0C\u53EF\u4EE5\u5E26\u4E00\u6BB5\u8FD9\u4E2A\u98CE\u683C\u7684\u6E10\u53D8\u5B57\u3002level 1 \u662F\u5927\u6807\u9898\uFF0Clevel 2 \u662F\u5C0F\u8282\u6807\u9898\u3002\n\n```js\n{{lib}}.Title({ text: '\u5B63\u5EA6\u56DE\u987E', accent: '2026' })\n```",
+      readmeKicker: "\u6807\u9898\u4E0A\u65B9\u7684\u4E00\u884C\u5C0F\u5B57\uFF1B`quiet` \u8BA9\u5B83\u53D8\u6210\u66F4\u6DE1\u7684\u7709\u9898\u3002\u6807\u9898\u4E0B\u653E\u4E00\u6BB5\u5BFC\u8BED\uFF08`lk-lede`\uFF09\uFF0C\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u8FD9\u4E00\u9875\u3002\n\n```js\n{{lib}}.Kicker({ text: '\u7B2C\u4E8C\u7AE0' })\n```",
+      readmeCard: "\u653E\u5728\u51F8\u8D77\u5E95\u8272\u4E0A\u7684\u4E00\u5757\u5185\u5BB9\uFF0C\u5E26\u8FD9\u4E2A\u98CE\u683C\u7684\u63CF\u8FB9\u3001\u5706\u89D2\u548C\u9634\u5F71\u3002`soft`\u3001`outline`\u3001`accent` \u5206\u522B\u662F\u66F4\u5B89\u9759\u548C\u66F4\u9192\u76EE\u7684\u7248\u672C\u3002\n\n```js\n{{lib}}.Card({ title: '\u8425\u6536', body: '\u6BD4\u4E0A\u5B63\u5EA6\u589E\u957F 18%', variant: 'accent' })\n```",
+      readmePill: "\u4E00\u4E2A\u7B80\u77ED\u7684\u6807\u7B7E\u3002`accent` \u7528\u5F3A\u8C03\u8272\u7740\u8272\uFF0C\u7559\u7ED9\u6700\u91CD\u8981\u7684\u90A3\u4E2A\u3002\n\n```js\n{{lib}}.Pill({ label: '\u65B0', accent: true })\n```",
+      readmeDivider: "\u5C0F\u8282\u4E4B\u95F4\u7684\u5206\u9694\u7EBF\uFF1B`accent` \u7528\u8FD9\u4E2A\u98CE\u683C\u7684\u6E10\u53D8\u753B\u51FA\u6765\u3002\n\n```js\n{{lib}}.Divider({ accent: true })\n```",
+      titleSample: "\u5B63\u5EA6\u56DE\u987E",
+      titleSampleAccent: "2026",
+      kickerSample: "\u7B2C\u4E8C\u7AE0",
+      eyebrowSample: "\u5B63\u5EA6\u56DE\u987E",
+      ledeSample: "\u6807\u9898\u4E0B\u9762\u4E00\u53E5\u8BDD\uFF0C\u8BF4\u660E\u8FD9\u4E00\u9875\u8BB2\u4EC0\u4E48\u3002",
+      cardDefault: "\u9ED8\u8BA4",
+      cardSoft: "\u67D4\u548C",
+      cardOutline: "\u63CF\u8FB9",
+      cardAccent: "\u5F3A\u8C03",
+      cardBody: "\u4E00\u5C0F\u6BB5\u6B21\u8981\u989C\u8272\u7684\u6B63\u6587\u3002",
+      pillSample: "\u6807\u7B7E",
+      pillAccentSample: "\u7CBE\u9009",
+      coverKicker: "\u8BBE\u8BA1\u7CFB\u7EDF",
+      coverLede: "\u80CC\u666F\u3001\u5B57\u4F53\u3001\u5F3A\u8C03\u8272\u3001\u5706\u89D2\u548C\u9634\u5F71\u90FD\u6765\u81EA\u8FD9\u4E2A\u7CFB\u7EDF\u7684 token\uFF1B\u6539\u4E00\u4E2A\uFF0C\u6BCF\u4E00\u9875\u90FD\u8DDF\u7740\u53D8\u3002",
+      coverPalette: "\u8272\u677F",
+      coverKpi: "\u5173\u952E\u6307\u6807",
+      coverKpiValue: "+128%",
+      coverKpiCaption: "\u5468\u6D3B\u8DC3",
+      coverNote: "\u5F3A\u8C03\u5361\u7247",
+      coverNoteBody: "\u7559\u7ED9\u8FD9\u4E00\u9875\u4E0A\u6700\u91CD\u8981\u7684\u90A3\u4EF6\u4E8B\u3002",
+      coverPillTokens: "tokens.css",
+      coverPillPrimary: "\u5F3A\u8C03\u8272",
+      coverPillRadius: "\u5706\u89D2",
+      coverPillShadow: "\u9634\u5F71"
+    }
+  };
+
   // go/script/core-entry.ts
+  var LOCALE = { en: { ds: ds_default, starter: starter_default }, zh: { ds: ds_default2, starter: starter_default2 } };
+  function tr(lang, pick, key, vars = {}) {
+    var _a2;
+    const own = pick((_a2 = LOCALE[lang]) != null ? _a2 : LOCALE.en);
+    const text = Object.hasOwn(own, key) ? own[key] : Object.hasOwn(pick(LOCALE.en), key) ? pick(LOCALE.en)[key] : void 0;
+    return text == null ? void 0 : text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_2, k2) => {
+      var _a3;
+      return (_a3 = vars[k2]) != null ? _a3 : "";
+    });
+  }
+  function editIndex(text, fn) {
+    let json2 = {};
+    try {
+      json2 = text ? JSON.parse(text) : {};
+    } catch (e) {
+      return null;
+    }
+    fn(json2);
+    return JSON.stringify(json2, null, 2) + "\n";
+  }
+  function syncFaces(json2, folder, fonts, hosted, copied) {
+    const faces = json2.faces && typeof json2.faces === "object" ? json2.faces : {};
+    for (const [key2, f] of Object.entries(faces)) if (f && (f.ds === folder || typeof f.src === "string" && f.src.startsWith(`ds/${folder}/`))) delete faces[key2];
+    const key = (family) => family.toLowerCase().replace(/\s+/g, "-");
+    for (const f of fonts) {
+      if (!copied.includes(f.file)) continue;
+      const k2 = key(f.family);
+      if (!faces[k2] && Object.keys(faces).length < 4) faces[k2] = { family: f.family, src: `ds/${folder}/${f.file}`, ds: folder };
+    }
+    for (const h of hosted) {
+      const k2 = key(h.family);
+      if (!faces[k2] && Object.keys(faces).length < 4) faces[k2] = { family: h.family, href: h.href, ds: folder };
+    }
+    json2.faces = faces;
+  }
   var TD = {
     isDatabasePath,
     /** routes/dashboards.ts + connectors.ts: the SQL and values a sqlite query runs, or why not */
@@ -2449,6 +5448,93 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     },
     pruneVersions(input) {
       return pruneVersions(input.versions, input.now, input.keep, input.days);
+    },
+    /**
+     * routes/designSystems.ts install, first half: what the copy holds. A look's tokens and words in the
+     * person's language, or a project system's own; `versionText` is what the record's version hashes.
+     */
+    dsCopy(input) {
+      var _a2, _b;
+      const builtin = input.look !== void 0 ? lookOf(String(input.look)) : void 0;
+      if (input.look !== void 0 && !builtin) return { error: "badLook" };
+      const index = builtin ? { title: (_a2 = tr(input.lang, (l3) => l3.ds.look, builtin.id)) != null ? _a2 : builtin.id, namespace: `look-${builtin.id}` } : parseDsIndex((_b = input.fromIndex) != null ? _b : void 0);
+      const content = builtin ? lookTokens(builtin, index.title) : input.fromTokens;
+      if (content === null || content === void 0) return { error: "noTokens" };
+      const readme = builtin ? tr(input.lang, (l3) => l3.starter.lookDescription, builtin.id, { title: index.title }) : void 0;
+      const resolved = resolveTokens(content);
+      return {
+        title: index.title,
+        folder: dsFolderOf(index.namespace),
+        content,
+        readme: readme != null ? readme : null,
+        versionText: builtin ? lookTokens(builtin, "builtin") : content,
+        artifact: builtin ? `builtin:${builtin.id}` : null,
+        fonts: builtin ? [] : resolved.fonts.map((f) => f.file)
+      };
+    },
+    /** install, second half: the index with the record (and a deck's faces), and a deck's starter cover painted from the system. */
+    dsRecord(input) {
+      var _a2, _b, _c, _d;
+      const resolved = resolveTokens(input.tokens);
+      const folder = input.record.namespace;
+      const index = editIndex(input.index, (json2) => {
+        const list = Array.isArray(json2.designSystems) ? json2.designSystems : [];
+        const at = list.findIndex((r) => r && r.namespace === folder);
+        if (at >= 0) list[at] = input.record;
+        else list.push(input.record);
+        json2.designSystems = list;
+        if (input.kind === "slides") syncFaces(json2, folder, resolved.fonts, resolved.hosted, input.copied);
+      });
+      if (index === null) return { error: "invalidJson" };
+      let cover = null;
+      if (input.kind === "slides") {
+        const deck = parseDeck(index);
+        const id = (_a2 = deck.cover) != null ? _a2 : deck.order[0];
+        if (id && isStarterCover((_b = input.cover) != null ? _b : void 0, deck)) {
+          const glance = dsGlance(resolved);
+          const paint = { background: (_c = glance.paper) != null ? _c : glance.surface, color: glance.ink, family: (_d = glance.headingFont) != null ? _d : glance.bodyFont };
+          if (paint.background && paint.color) cover = { path: slideFile(id), content: newSlideSource(id, { title: deck.title, body: "", size: deckSize(deck), titleSize: 112, paint }) };
+        }
+      }
+      return { index, cover };
+    },
+    /** The deck's cover slide file, which `dsRecord` may repaint. */
+    deckCover(input) {
+      var _a2, _b;
+      const deck = parseDeck((_a2 = input.index) != null ? _a2 : "{}");
+      const id = (_b = deck.cover) != null ? _b : deck.order[0];
+      return id ? slideFile(id) : null;
+    },
+    /** The records an index keeps (installedRecords). */
+    dsRecords(input) {
+      var _a2, _b;
+      try {
+        const list = (_b = JSON.parse((_a2 = input.index) != null ? _a2 : "{}").designSystems) != null ? _b : [];
+        return (Array.isArray(list) ? list : []).filter(
+          (r) => !!r && typeof r === "object" && typeof r.namespace === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(r.namespace)
+        );
+      } catch (e) {
+        return [];
+      }
+    },
+    /** A built-in look's tokens under a copy's own title (dsSourceOf), or null for an unknown look. */
+    lookSource(input) {
+      const look = lookOf(input.id);
+      return look ? { content: lookTokens(look, input.title), id: look.id } : null;
+    },
+    /** A system's title from its index (parseDsIndex). */
+    dsTitle(input) {
+      var _a2;
+      return parseDsIndex((_a2 = input.index) != null ? _a2 : void 0).title;
+    },
+    /** uninstall: the index without the record (and a doc wearing it back to its own look). */
+    dsRemove(input) {
+      return editIndex(input.index, (json2) => {
+        var _a2;
+        const wearing = ((_a2 = json2.theme) == null ? void 0 : _a2.system) === input.folder;
+        if (wearing && input.kind === "docs") delete json2.theme;
+        json2.designSystems = (Array.isArray(json2.designSystems) ? json2.designSystems : []).filter((r) => (r == null ? void 0 : r.namespace) !== input.folder);
+      });
     }
   };
   globalThis.TD = TD;

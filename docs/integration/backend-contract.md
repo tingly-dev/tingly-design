@@ -47,6 +47,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `importClaudeDesign` | With `importArchive`, the import route also reads a Claude Design package. A Portal gate, not a client method's. |
 | `export` | Backend export/render jobs, not client-side drawing or project ZIPs. |
 | `history` | History tools such as versions/restore and applicable tab history. A journal alone does not qualify. |
+| `designSystems` | Install a project system or built-in look into a canvas, deck or doc, remove it, check it against its source and read the source for Sync (`P/design-systems`). With `write` for install and removal. Theme switching itself is the editor's own file edit. |
 | `query` | A dashboard's live queries (`POST P/query`) through the server's connectors: `sqlite` over databases under `data/`, read only, with core's SQL rules. Go grants it when its build can open SQLite (cgo). |
 
 ### Independent managed copies
@@ -111,7 +112,8 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Output address | `renderedUrl` | url | No | String alone cannot retrieve a render. |
 | Dashboard | `query` | `query` | `sqlite` connector (cgo builds) | No connector results: query datasets say live queries aren't available. |
 | Run diagnostics | `writeRuns` `putSlidePicture` | extra | No | Cannot persist reports or slide checks; not a file-save acknowledgement. |
-| System installation | `installDs` `uninstallDs` `dsCheck` `dsSource` | extra | No | No install or source checks; existing snapshot is independent. |
+| System sources | `dsCheck` `dsSource` | `designSystems` | Yes | No update check or Sync; the panel still lists what the project holds. |
+| System installation | `installDs` `uninstallDs` | `designSystems+write` | Yes, Node's files byte for byte | No install, removal or Theme tab. |
 | Linked pages | `linkSources` `linkPage` `linkPoster` `linkCheck` `linkRefresh` `linkUndo` `linkUnlink` | extra | No | Existing copies may display; no link management. |
 | Import and conversion | `pptxSlides` `convertMotion` `convertPage` `copyAssets` | extra | No | No server conversion or copying across projects. |
 

@@ -130,6 +130,8 @@ export interface BackendCapabilities {
   history?: boolean;
   /** a dashboard's live queries (`POST P/query`) through the server's connectors */
   query?: boolean;
+  /** design systems installed into a canvas, deck or doc: install, remove, check and read a source (`P/design-systems`) */
+  designSystems?: boolean;
 }
 
 /** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */
