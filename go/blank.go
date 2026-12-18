@@ -66,7 +66,7 @@ func blankFiles(kind, name, title, lang string, size []int) map[string]string {
 		switch {
 		case strings.HasSuffix(rel, ".json"):
 			ns := ""
-			if rel == "design-system.json" {
+			if rel == "design-system.json" || rel == "manifest.json" {
 				ns = blankNamespace(title)
 				if ns == "DS" {
 					ns = blankNamespace(name)

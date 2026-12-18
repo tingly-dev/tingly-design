@@ -14,7 +14,7 @@ import (
 
 func TestBlankFiles(t *testing.T) {
 	for kind, paths := range map[string]string{
-		"design": "canvas.json Main.dc.html", "slides": "deck.json deck.css slides/cover.html", "motion": "motion.json scenes/title.html", "docs": "doc.json tabs/main.md", "dashboard": "dash.json files/index.html", "design-system": "design-system.json tokens.json tokens.css README.md",
+		"design": "canvas.json Main.dc.html", "slides": "deck.json deck.css slides/cover.html", "motion": "motion.json scenes/title.html", "docs": "doc.json tabs/main.md", "dashboard": "dash.json files/index.html", "design-system": "design-system.json manifest.json tokens.json tokens.css README.md api/tokens.md",
 	} {
 		t.Run(kind, func(t *testing.T) {
 			title := `My <test> " & */ $&`
