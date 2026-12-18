@@ -1,4 +1,4 @@
-import { legacyBackend } from '../../sdk/runtime';
+import { canCallApi } from '../../api';
 import { useRef, useState } from 'react';
 import { IconTable } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -102,7 +102,7 @@ export function SlidesTopBar() {
       }}
     >
       <BarButton btnRef={playBtn} icon={<Presentation />} label={t('slides.toolbar.present')} menu on={menu === 'play'} onClick={() => setMenu('play')} />
-      <FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={() => slidesExportItems(direct, legacyBackend() ? () => setConverting(true) : undefined)} />
+      <FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={() => slidesExportItems(direct, canCallApi('convertMotion') ? () => setConverting(true) : undefined)} />
       <PptxExportDialog />
       {menu === 'play' && (
         <Menu {...at(playBtn.current)} onClose={() => setMenu(null)} label={t('slides.toolbar.present')}>

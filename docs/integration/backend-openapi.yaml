@@ -51,6 +51,9 @@ paths:
                       importClaudeDesign: {type: boolean}
                       query: {type: boolean}
                       designSystems: {type: boolean}
+                      templates: {type: boolean}
+                      convertMotion: {type: boolean}
+                      claudeDesign: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/projects/{p}/duplicate:
     parameters: [{$ref: '#/components/parameters/Project'}]

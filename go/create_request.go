@@ -13,6 +13,8 @@ type blankRequest struct {
 	Size  []float64 `json:"size"`
 	Sides []int     `json:"-"`
 	Git   bool      `json:"git"`
+	// Template is a starter template of the kind (core templates.ts), written instead of the blank seed.
+	Template string `json:"template"`
 }
 
 // Reject unsupported options rather than silently creating a different project.

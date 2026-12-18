@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { legacyBackend } from '../../sdk/runtime';
+import { legacyBackend, supports } from '../../sdk/runtime';
 import { api } from '../../api';
 import { toast } from '../../toasts';
 import { Dialog } from '../Dialog';
@@ -11,7 +11,7 @@ import { FolderPicker, showEnd, useShowEnd } from './FolderPicker';
 import { CreateForm, isFolderPath, useFolderInfo, type NewDialogProps } from './CreateForm';
 
 export function NewDialog(props: NewDialogProps) {
-  return <CreateForm {...props} client={api} templates={legacyBackend() ? TemplatePicker : undefined}
+  return <CreateForm {...props} client={api} templates={supports('templates') ? TemplatePicker : undefined} native={legacyBackend()}
     onCreated={(name, warnings) => {
       for (const message of warnings) toast(message, 'error');
       open(name);

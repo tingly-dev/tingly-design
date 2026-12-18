@@ -8,6 +8,15 @@ import { pruneVersions, sameFiles, versionDiff, type VersionFiles, type VersionM
 import { deckSize, isStarterCover, newSlideSource, parseDeck, slideFile } from '../../packages/core/src/deck';
 import { dsFolderOf, dsGlance, parseDsIndex, resolveTokens, type DsRecord } from '../../packages/core/src/designSystem';
 import { lookOf, lookTokens } from '../../packages/core/src/looks';
+import { templateFiles, templateOf } from '../../packages/core/src/templates';
+import enTemplates from '../../packages/i18n/src/locales/en/templates';
+import zhTemplates from '../../packages/i18n/src/locales/zh/templates';
+import { convertDeckToMotion, type ConvertNote, type ConvertReport } from '../../packages/core/src/deckToMotion';
+import { deckOrder } from '../../packages/core/src/deck';
+import { formatTime } from '../../packages/core/src/motion';
+import enSlides from '../../packages/i18n/src/locales/en/slides';
+import zhSlides from '../../packages/i18n/src/locales/zh/slides';
+import { toClaudeDesign, hasClaudeDesign, type ClaudeDesignKind } from '../../packages/core/src/claudeDesign';
 import enDs from '../../packages/i18n/src/locales/en/ds';
 import zhDs from '../../packages/i18n/src/locales/zh/ds';
 import enStarter from '../../packages/i18n/src/locales/en/starter';
@@ -52,7 +61,129 @@ function syncFaces(json: Record<string, unknown>, folder: string, fonts: { famil
   json.faces = faces;
 }
 
+/** A nested key of one locale area, `{{name}}` filled, zh falling back to en (i18next's defaults here). */
+function lookup(table: unknown, key: string): string | undefined {
+  let at: unknown = table;
+  for (const part of key.split('.')) at = at && typeof at === 'object' && Object.hasOwn(at, part) ? (at as Record<string, unknown>)[part] : undefined;
+  return typeof at === 'string' ? at : undefined;
+}
+function templateText(lang: string) {
+  return (key: string, params: Record<string, unknown> = {}) => {
+    const rest = key.replace(/^templates\./, '');
+    const text = lookup(lang === 'zh' ? zhTemplates : enTemplates, rest) ?? lookup(enTemplates, rest) ?? key;
+    return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => (params[k] === undefined ? '' : String(params[k])));
+  };
+}
+
+function areaText(en: unknown, zh: unknown, prefix: string, lang: string) {
+  return (key: string, params: Record<string, unknown> = {}) => {
+    const rest = key.startsWith(prefix + '.') ? key.slice(prefix.length + 1) : key;
+    const text = lookup(lang === 'zh' ? zh : en, rest) ?? lookup(en, rest) ?? key;
+    return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => (params[k] === undefined ? '' : String(params[k])));
+  };
+}
+
+// routes/deckMotion.ts, word for word: the report kept in a deck's new motion piece
+type T = (key: string, params?: Record<string, unknown>) => string;
+function duration(ms: number): string {
+  if (ms < 60_000) return formatTime(ms);
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}m ${s % 60}s`;
+}
+function noteText(t: T, n: ConvertNote): string {
+  const v = { slide: n.slide ?? '', detail: n.detail ?? '' };
+  switch (n.code) {
+    case 'magic':
+      return t('slides.convert.report.noteMagic', v);
+    case 'unknownTransition':
+      return t('slides.convert.report.noteUnknownTransition', v);
+    case 'externalImage':
+      return t('slides.convert.report.noteExternalImage', v);
+    case 'renamed':
+      return t('slides.convert.report.noteRenamed', v);
+    case 'embeddedSeek':
+      return t('slides.convert.report.noteEmbeddedSeek', v);
+    case 'missingAsset':
+      return t('slides.convert.report.noteMissingAsset', v);
+    case 'unreadable':
+      return t('slides.convert.report.noteUnreadable', v);
+  }
+}
+function renderReport(t: T, report: ConvertReport, extras: ConvertNote[]): string {
+  const notes = [...report.notes, ...extras];
+  const lines: string[] = [];
+  lines.push(`# ${t('slides.convert.report.title')}`, '');
+  lines.push(t('slides.convert.report.from', { deck: report.deckTitle, size: `${report.size[0]}×${report.size[1]}` }), '');
+  lines.push(t('slides.convert.report.totals', { count: report.scenes.length, duration: duration(report.durationMs) }), '');
+  lines.push(`## ${t('slides.convert.report.scenes')}`, '');
+  lines.push(t('slides.convert.report.sceneHeader'));
+  report.scenes.forEach((s, i) => {
+    const builds = s.builds.length
+      ? s.builds.map((b) => t(b.auto ? 'slides.convert.report.buildAuto' : 'slides.convert.report.buildItem', { time: formatTime(b.startMs), preset: b.preset })).join('; ')
+      : t('slides.convert.report.noBuilds');
+    lines.push(`| ${i + 1} | ${s.slide} | ${s.id} | ${duration(s.durationMs)} | ${s.transition} | ${builds} |`);
+  });
+  lines.push('');
+  if (report.skipped.length) {
+    lines.push(`## ${t('slides.convert.report.skipped')}`, '');
+    for (const s of report.skipped) lines.push(`- ${t(s.code === 'hidden' ? 'slides.convert.report.skipHidden' : 'slides.convert.report.skipEmpty', { slide: s.slide })}`);
+    lines.push('');
+  }
+  if (notes.length) {
+    lines.push(`## ${t('slides.convert.report.notes')}`, '');
+    for (const n of notes) lines.push(`- ${noteText(t, n)}`);
+    lines.push('');
+  }
+  if (report.assets.length) {
+    lines.push(`## ${t('slides.convert.report.assets')}`, '');
+    for (const a of report.assets) lines.push(`- \`${a}\``);
+    lines.push('');
+  }
+  if (!report.skipped.length && !notes.length) lines.push(t('slides.convert.report.nothing'), '');
+  return lines.join('\n');
+}
+
+// a binary file crosses into Goja as this tag and its bytes stay in Go
+const BIN = '\u0000TDBIN:';
+
 const TD = {
+  /** archive.ts packClaudeDesign: the project in the original type's layout. Text files as text, others as tags Go fills back in. */
+  claudeDesign(input: { kind: string; title: string; files: Record<string, { text?: string; bin?: true }>; queries: Record<string, { columns: string[]; rows: Record<string, unknown>[] }> }) {
+    if (!hasClaudeDesign(input.kind as never)) return { error: 'noClaudeDesign' };
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+    const project: Record<string, Uint8Array> = {};
+    for (const [rel, f] of Object.entries(input.files)) project[rel] = enc.encode(f.bin ? BIN + rel : (f.text ?? ''));
+    const pkg = toClaudeDesign(input.kind as ClaudeDesignKind, project, input.title, input.queries);
+    const files: Record<string, { text?: string; bin?: string }> = {};
+    for (const [path, d] of Object.entries(pkg.files)) {
+      const s = dec.decode(d);
+      files[path] = s.startsWith(BIN) ? { bin: s.slice(BIN.length) } : { text: s };
+    }
+    return { files, notes: pkg.notes };
+  },
+  /** The deck's slide order (deckOrder over the slide files present). */
+  deckOrder(input: { deck: string; files: string[] }) {
+    return deckOrder(parseDeck(input.deck), input.files);
+  },
+  /** routes/deckMotion.ts: a deck as a new motion piece — its motion.json, scenes and the files to copy. */
+  convertMotion(input: { deck: string; slides: { id: string; source: string }[]; lang: string }) {
+    const t = areaText(enSlides, zhSlides, 'slides', input.lang);
+    const deck = parseDeck(input.deck);
+    const result = convertDeckToMotion(deck, input.slides, { title: t('slides.convert.titleSuffix', { title: deck.title }) });
+    return { motion: JSON.stringify(result.motion, null, 2) + '\n', scenes: result.scenes, report: result.report };
+  },
+  /** The CONVERSION.md report, with what could not be copied. */
+  convertReport(input: { report: ConvertReport; extras: ConvertNote[]; lang: string }) {
+    return renderReport(areaText(enSlides, zhSlides, 'slides', input.lang), input.report, input.extras);
+  },
+  /** store/create.ts writeTemplateFiles: a starter template's files, or why not (badTemplate, templateKind). */
+  templateFiles(input: { id: string; kind: string; title: string; lang: string }) {
+    const def = templateOf(input.id);
+    if (!def) return { error: 'badTemplate' };
+    if (def.kind !== input.kind) return { error: 'templateKind' };
+    return { files: templateFiles(input.id, { title: input.title, lang: input.lang === 'zh' ? 'zh' : 'en', t: templateText(input.lang) }) };
+  },
   isDatabasePath,
   /** routes/dashboards.ts + connectors.ts: the SQL and values a sqlite query runs, or why not */
   sqliteQuery(input: { args: Record<string, unknown>; params: unknown }) {

@@ -3,7 +3,7 @@
 Status: **implemented**. The entry is Slides' Import / Export menu ("Convert to Motion…"), the
 conversion is a pure core function (`packages/core/src/deckToMotion.ts`), the server writes the
 result into a new project (`apps/server/src/routes/deckMotion.ts`), and a conversion report is kept
-in the new project as `CONVERSION.md`. Reverse conversion (motion → slides) is not part of this.
+in the new project as `CONVERSION.md`. Reverse conversion (motion → slides) is not part of this. The Go backend serves the same route under the `convertMotion` capability (core's `convertDeckToMotion` and the report run in Goja; the new project's files match Node's byte for byte).
 
 ## The problem
 

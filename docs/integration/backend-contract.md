@@ -27,7 +27,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `write` | Versioned file changes. The minimal test covers PUT, not every operation such as deleting pages. |
 | `assets` | Browser-readable project resources at `P/raw/…`, **not** upload, deletion, listing or Files pane support. |
 | `projects` | List project cards and resolve a project key. No filesystem browsing. |
-| `createProject` | With `write`, create a managed blank project, optional size. No path, look, template or Git initialization. A size is `[w, h]` for a canvas, deck or motion piece, each side rounded to a whole pixel from 1 to 7680 (else 400 `badSize`); any other kind refuses one (400 `sizeNotForKind`). |
+| `createProject` | With `write`, create a managed blank project, optional size. No path, look or Git initialization; a template needs `templates`. A size is `[w, h]` for a canvas, deck or motion piece, each side rounded to a whole pixel from 1 to 7680 (else 400 `badSize`); any other kind refuses one (400 `sizeNotForKind`). |
 | `duplicateProject` | Requires `write` and an explicit grant. Never inferred from creation. See below for legacy health. |
 | `renameProject` | With `write`, patch only `title`, never the folder name or group. |
 | `trashProject` | With `write`, move a project to trash. No permanent deletion. |
@@ -47,6 +47,9 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `importClaudeDesign` | With `importArchive`, the import route also reads a Claude Design package. A Portal gate, not a client method's. |
 | `export` | Backend export/render jobs, not client-side drawing or project ZIPs. |
 | `history` | History tools such as versions/restore and applicable tab history. A journal alone does not qualify. |
+| `templates` | With `createProject`, the create request's `template` (a starter template of the kind, core `templates.ts`) writes that template's files instead of the blank. 400 `badTemplate` / `templateKind`. |
+| `claudeDesign` | The project as a Claude Design package (`P/claude-design`, `.design/claude-design-format.md`), a read: canvas, slides, design system, dashboard (its SQLite queries as rows). Independent of `export`. |
+| `convertMotion` | With `write`, convert a deck into a new motion project (`P/convert-motion`, `.design/deck-to-motion.md`); the answer names the new project. |
 | `designSystems` | Install a project system or built-in look into a canvas, deck or doc, remove it, check it against its source and read the source for Sync (`P/design-systems`). With `write` for install and removal. Theme switching itself is the editor's own file edit. |
 | `query` | A dashboard's live queries (`POST P/query`) through the server's connectors: `sqlite` over databases under `data/`, read only, with core's SQL rules. Go grants it when its build can open SQLite (cgo). |
 
@@ -60,7 +63,7 @@ All six kinds copy tracked text and supported ordinary files in `uploads/`, `ass
 
 ## What a project needs
 
-For **every** row, read = `health` + `files` including the index and referenced text; edit = read + `write` for conditional `put` of each changed file (also `remove` for file deletion). Without a usable snapshot the project cannot open; without write, use read-only. This describes persistence, not whether the UI offers a particular edit. Assets are conditional on the actual references. The host must also serve the editor and its sandbox separately. Node and Go both read and write all six kinds. Go creates managed blanks, not templates or linked projects.
+For **every** row, read = `health` + `files` including the index and referenced text; edit = read + `write` for conditional `put` of each changed file (also `remove` for file deletion). Without a usable snapshot the project cannot open; without write, use read-only. This describes persistence, not whether the UI offers a particular edit. Assets are conditional on the actual references. The host must also serve the editor and its sandbox separately. Node and Go both read and write all six kinds. Go creates managed blanks and starter templates, not linked projects.
 
 | Kind | Index | Read from snapshot | Example edit | Additional dependencies / missing behavior |
 | --- | --- | --- | --- | --- |
@@ -87,7 +90,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Recycle | `trashProject` | `trashProject+write` | Yes | No permanent deletion. |
 | Trash list | `trash` | `trash` | Yes | No Recently deleted view. |
 | Restore | `restoreTrashed` | `restoreTrashed+write` | Yes | No Undo or restore. |
-| Project ZIP | `archive` | `archive` / `archiveFull` | Files only | `archive(p, false)` needs `archive`, `archive(p, true)` `archiveFull`. Never request the default (full) route on a files-only backend. |
+| Project ZIP | `archive` | `archive` / `archiveFull` | Both: full adds the change log as `.journal.jsonl` and installed system projects | `archive(p, false)` needs `archive`, `archive(p, true)` `archiveFull`. Never request the default (full) route on a files-only backend. |
 | ZIP import | `importArchive` | `importArchive+write` | Yes | POST raw ZIP; use returned name, not the optional requested name. |
 | Other lifecycle | `purgeTrashed` | extra | No | No purge. |
 | Folders | `folder` `browse` `link` `unlink` `openFolder` `folders` `closeFolder` | extra | No | No built-in host filesystem management. |
@@ -108,14 +111,16 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Agent reads | `conversation` `transcript` `imageState` `references` `aiConfig` | `agent` | With `Options.Agent`: `conversation` `transcript`; `imageState` and `references` answer off/empty; no `aiConfig` | No built-in context; failed conversation/transcript reads at open fall back to null/empty. |
 | Agent controls | `delegate` `delegateMessage` `stopDelegate` `forgetConversation` `setImageState` `setReferences` | `agent+write` | With `Options.Agent`: all but `setImageState` `setReferences` ([go-agent](../../.design/go-agent.md)) | No built-in run or context changes. Check CLI/image configuration separately; live progress needs events. |
 | AI administration | `saveAiConfig` `checkClaudeCommand` `testClaudeEndpoint` `resetClaudeEndpoint` | extra | No | No built-in connection management through these methods. |
-| Export | `claudeDesign` `renderCapabilities` `renderPdf` `renderMotion` `renderedBlob` `logExport` | `export` | No | No server packages/render; logging becomes a no-op. Check Chrome/ffmpeg availability separately. |
+| Claude Design package | `claudeDesign` | `claudeDesign` | Yes, Node's entries byte for byte; Go leaves credential-like files out as its project ZIP does | No package download. |
+| Export | `renderCapabilities` `renderPdf` `renderMotion` `renderedBlob` `logExport` | `export` | No | No server render; logging becomes a no-op. Check Chrome/ffmpeg availability separately. |
 | Output address | `renderedUrl` | url | No | String alone cannot retrieve a render. |
 | Dashboard | `query` | `query` | `sqlite` connector (cgo builds) | No connector results: query datasets say live queries aren't available. |
 | Run diagnostics | `writeRuns` `putSlidePicture` | extra | No | Cannot persist reports or slide checks; not a file-save acknowledgement. |
 | System sources | `dsCheck` `dsSource` | `designSystems` | Yes | No update check or Sync; the panel still lists what the project holds. |
 | System installation | `installDs` `uninstallDs` | `designSystems+write` | Yes, Node's files byte for byte | No install, removal or Theme tab. |
 | Linked pages | `linkSources` `linkPage` `linkPoster` `linkCheck` `linkRefresh` `linkUndo` `linkUnlink` | extra | No | Existing copies may display; no link management. |
-| Import and conversion | `pptxSlides` `convertMotion` `convertPage` `copyAssets` | extra | No | No server conversion or copying across projects. |
+| Deck to motion | `convertMotion` | `convertMotion+write` | Yes, Node's files byte for byte | No Convert to Motion. |
+| Import and conversion | `pptxSlides` `convertPage` `copyAssets` | extra | No | No server conversion or copying across projects. |
 
 Node also has routes outside this browser interface, e.g. connector discovery (`GET /api/connectors`), project creation by an agent (`POST P/new-project`), image generation (`POST P/images`) and pointer announcements (`POST P/pointer`). None is a Go requirement or a new capability.
 

@@ -74,6 +74,8 @@ interface FormProps extends NewDialogProps {
   client: ApiClient;
   projectName?: string;
   templates?: typeof TemplatePicker;
+  /** the standalone server's extensions beside templates (a repository, looks, systems); defaults to having templates */
+  native?: boolean;
   allowData?: boolean;
   onCreated(name: string, warnings: string[]): void;
 }
@@ -81,8 +83,8 @@ interface FormProps extends NewDialogProps {
 /** Both entry points share the fields, validation and submission. Only the standalone
  * adapter supplies the native extensions, including its sandbox-backed previews. */
 export function CreateForm({ initial, taken, onClose, at, under, linksOn, projectsPath, projectsInRepo,
-  client, projectName, allowData, templates: Templates, onCreated }: FormProps) {
-  const fullOptions = !!Templates;
+  client, projectName, allowData, templates: Templates, native, onCreated }: FormProps) {
+  const fullOptions = native ?? !!Templates;
   const [partial, setPartial] = useState<{ name: string; errors: string[] }>();
   const [checkingData, setCheckingData] = useState(false);
   const [failure, setFailure] = useState('');
@@ -137,7 +139,7 @@ export function CreateForm({ initial, taken, onClose, at, under, linksOn, projec
   const info = useFolderInfo(client, path);
   const state: NewState = { size, setSize, board, setBoard, slideSize, setSlideSize, look, setLook, designSystem, setDesignSystem, systems, dataFile, setDataFile, checkingData, setCheckingData, dataError, setDataError };
   const here = KIND_NEW[kind];
-  const hasTemplates = fullOptions && templatesOf(kind).length > 0;
+  const hasTemplates = !!Templates && templatesOf(kind).length > 0;
   const sizeBad = template ? false : here.bad(state);
   // a title a template filled in is the template's, not the person's: leaving the template clears it
   const sampleTitles = (k: ProjectKind) => new Set(templatesOf(k).map((d) => t(`templates.${d.root}.sampleTitle`)));
@@ -204,7 +206,7 @@ export function CreateForm({ initial, taken, onClose, at, under, linksOn, projec
         title.trim() || (projectName ? t(`launcher.kind.${kind}.name`) : path ? path.split(/[\\/]/).filter(Boolean).pop() || kind : name),
         kind,
         template ? undefined : here.size(state),
-        fullOptions ? { git: offerGit && git, look: template ? undefined : here.look(state), template: template || undefined } : undefined,
+        fullOptions ? { git: offerGit && git, look: template ? undefined : here.look(state), template: template || undefined } : template ? { template } : undefined,
       );
     } catch (err) {
       setBusy(false);

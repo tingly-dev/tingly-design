@@ -1,6 +1,6 @@
 # 新建项目的起始模板
 
-状态：已实施（docs、slides、画布三种类型；设计系统、看板、动效沿用原来的空白起点）。
+状态：已实施（docs、slides、画布三种类型；设计系统、看板、动效沿用原来的空白起点）。Go 后端以 `templates` 能力接受同一 `template` 字段，文件由 core 的 `templateFiles` 经 Goja 写出，与 Node 逐字节一致；嵌入版的 `DesignCreateProjectDialog` 仍不带模板画廊（它刻意不含 Preview）。
 
 ## 问题
 

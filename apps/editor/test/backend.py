@@ -287,6 +287,47 @@ def design_systems(page, projects, sdk):
     print('go design systems: install, check, theme switch OK', flush=True)
 
 
+def go_parity(page, base, projects, sdk):
+    """Templates, Convert to Motion and both packages on the Go backend, through the editor's own menus."""
+    def download(label):
+        page.locator('[aria-label="Import / Export"]').click()
+        with page.expect_download(timeout=45000) as result:
+            page.locator('.menu').get_by_text(label, exact=True).click()
+        return zipfile.ZipFile(result.value.path())
+
+    # a starter template from the New dialog
+    page.goto(base + '/?lang=en')
+    page.locator('[data-new-menu]').click()
+    page.locator('[data-new="slides"]').click()
+    dialog = page.get_by_role('dialog')
+    dialog.locator('[data-template="quarterly-review"]').click()
+    dialog.locator('input.input').first.fill('Quarter')
+    if shot := os.getenv('TEMPLATES_SHOT'):
+        page.screenshot(path=shot, animations='disabled')
+    with page.expect_response(lambda r: r.url.endswith('/api/projects') and r.request.method == 'POST') as made:
+        dialog.locator('button[type=submit]').click()
+    assert made.value.ok and made.value.request.post_data_json['template'] == 'quarterly-review'
+    name = made.value.request.post_data_json['name']  # the page navigates before the body can be read
+    assert (projects / name / 'slides/revenue.html').is_file()
+    expect(page.locator('h1.dashtitle')).to_have_text('Quarter', timeout=15000)
+    # both packages and the whole project
+    names = download('Claude Design package (.zip)').namelist()
+    assert 'project/deck.json' in names and 'README.md' in names, names
+    whole = download('Whole project (.zip)')
+    assert 'tingly-design.json' in whole.namelist() and json.loads(whole.read('tingly-design.json'))['journal'] is True
+    # the deck as a new motion piece
+    page.locator('[aria-label="Import / Export"]').click()
+    page.locator('.menu').get_by_text('Convert to Motion…', exact=True).click()
+    with page.expect_response(lambda r: r.url.endswith('/convert-motion')) as converted:
+        page.get_by_role('dialog').locator('button[type=submit]').click()
+    assert converted.value.ok
+    motion = converted.value.request.post_data_json['name']
+    assert (projects / motion / 'CONVERSION.md').is_file() and (projects / motion / 'motion.json').is_file()
+    expect(page).to_have_url(re.compile(r'[?&]p=' + re.escape(motion)), timeout=20000)
+    expect(page.locator('h1.dashtitle')).to_contain_text('Quarter', timeout=20000)
+    print('go templates, packages, convert to motion OK', flush=True)
+
+
 def run(browser, backend):
     with ExitStack() as stack:
         work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -318,7 +359,7 @@ def run(browser, backend):
         if backend == 'go':
             caps = page.request.get(base + '/api/health').json()['backendCapabilities']
             expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'duplicateProject', 'renameProject',
-                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive', 'query', 'history', 'designSystems'}
+                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive', 'query', 'history', 'designSystems', 'templates', 'convertMotion', 'claudeDesign', 'archiveFull'}
             enabled = {k for k, v in caps.items() if v is True}
             assert enabled == expected, (expected - enabled, enabled - expected)
         else:
@@ -422,6 +463,7 @@ def run(browser, backend):
         if backend == 'go':
             versions(page, projects, sdk, save, title)
             design_systems(page, projects, sdk)
+            go_parity(page, base, projects, sdk)
             local_transfers(page, projects, sdk)
             if os.getenv('G5_SHOTS'):
                 for lang in ['en', 'zh']:
