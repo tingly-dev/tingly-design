@@ -119,6 +119,17 @@ code in `go/core.js`. A restore keeps the current state as a version first,
 writes the files with the usual events and journal line, and is refused (409
 `delegateRunning`) while the host agent runs on the project.
 
+## Design systems
+
+Health grants `designSystems`: install a project design system or a built-in
+look into a canvas, deck or doc (`POST /api/projects/{p}/design-systems` with
+`{from}` or `{look}`), remove it (`DELETE …?namespace=`), check installed
+copies against their sources (`POST …/check`) and read a source for Sync
+(`GET …/source?namespace=`). The copy, the index record, a deck's typefaces and
+the painted starter cover are core's code (`dsCopy`, `dsRecord`, `dsRemove`
+in `go/core.js`); `testdata/ds.json` holds Node's files and answers, which Go
+reproduces byte for byte (times aside).
+
 ## Boundaries
 
 Like Box's `internal/server/server_webui_api.go` and `internal/middleware/auth.go`,
@@ -132,7 +143,7 @@ backend verifier. Unsupported routes return 404, not fake successes.
   project discovery, managed blank creation, duplication, title changes, trash and restore,
   file writes, events, journal, entries, asset inventory, uploads and dashboard queries. Browser
   raw access (`assets`) is separate and off with a token. No purge, aliases,
-  linked folders, system installation, Git or general export. The agent is the host's
+  linked folders, Git or general export. The agent is the host's
   (`Options.Agent`); version history is below.
 - Project ZIP is separate: `archive:true`, `archiveFull:false`,
   `importArchive:true`, `export:false`. Hosts must authorize the source for

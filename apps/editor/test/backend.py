@@ -264,6 +264,29 @@ def versions(page, projects, sdk, save, title):
     print('go versions: save, diff, restore OK', flush=True)
 
 
+def design_systems(page, projects, sdk):
+    """Install a design system into a deck on the Go backend and switch the deck to one of its themes."""
+    sdk('slides')
+    page.locator('[data-tab=theme]').click()
+    tab = page.locator('.themetab')
+    tab.locator('.faceadd select').select_option('design-system')
+    with page.expect_response(lambda r: r.url.endswith('/design-systems') and r.request.method == 'POST') as installed:
+        tab.locator('.faceadd button.btn').click()
+    assert installed.value.ok, installed.value.text()
+    record = installed.value.json()['record']
+    deck = json.loads((projects / 'slides/deck.json').read_text())
+    assert any(r['namespace'] == record['namespace'] for r in deck['designSystems']), deck.get('designSystems')
+    assert (projects / 'slides/ds' / record['namespace'] / 'tokens.json').is_file()
+    card = tab.locator(f'[data-theme-card^="{record["namespace"]}/"]').first
+    card.click()
+    page.locator('.toast', has_text='Switched to').wait_for(timeout=10000)
+    expect(card).to_have_attribute('aria-pressed', 'true')
+    expect(tab.locator(f'[data-ds="{record["namespace"]}"][data-update]')).to_have_attribute('data-update', 'current')
+    if shot := os.getenv('DS_SHOT'):
+        page.screenshot(path=shot, animations='disabled')
+    print('go design systems: install, check, theme switch OK', flush=True)
+
+
 def run(browser, backend):
     with ExitStack() as stack:
         work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -295,7 +318,7 @@ def run(browser, backend):
         if backend == 'go':
             caps = page.request.get(base + '/api/health').json()['backendCapabilities']
             expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'duplicateProject', 'renameProject',
-                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive', 'query', 'history'}
+                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive', 'query', 'history', 'designSystems'}
             enabled = {k for k, v in caps.items() if v is True}
             assert enabled == expected, (expected - enabled, enabled - expected)
         else:
@@ -398,6 +421,7 @@ def run(browser, backend):
             print(backend, kind, 'existing + new OK', errors, flush=True)
         if backend == 'go':
             versions(page, projects, sdk, save, title)
+            design_systems(page, projects, sdk)
             local_transfers(page, projects, sdk)
             if os.getenv('G5_SHOTS'):
                 for lang in ['en', 'zh']:

@@ -107,6 +107,8 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'archive': return supports('archive') || supports('archiveFull');
     case 'logExport': return supports('export');
     case 'query': return supports('query');
+    case 'dsCheck': case 'dsSource': return supports('designSystems');
+    case 'installDs': case 'uninstallDs': return supports('designSystems') && supports('write');
     case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': case 'claudeDesign': return supports('export');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
     case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');

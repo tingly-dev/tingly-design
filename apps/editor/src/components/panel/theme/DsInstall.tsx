@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, type DesignSystemChoice } from '../../../api';
+import { api, canCallApi, type DesignSystemChoice } from '../../../api';
 import { DesignSystemPicker } from '../../DesignSystemPicker';
 import { useInstalled } from '../../ds/ds';
 import { forgetChange, recordChange, toast, useStore } from '../../../store';
@@ -23,6 +23,8 @@ export function DsInstall({ heading = true }: { heading?: boolean } = {}) {
   const [systems, setSystems] = useState<{ name: string; title: string; aliases?: string[] }[]>([]);
   const [pick, setPick] = useState<DesignSystemChoice>('');
   const [busy, setBusy] = useState(false);
+  // a backend without design-system installs (no `designSystems`) still lists what the project holds
+  const can = canCallApi('installDs');
   useEffect(() => {
     api.projects().then((l) => setSystems(l.filter((p) => p.kind === 'design-system')), () => setSystems([]));
   }, []);
@@ -70,7 +72,7 @@ export function DsInstall({ heading = true }: { heading?: boolean } = {}) {
                 {gone ? t('panel.ds.sourceGone') : t('panel.ds.updateAvailable')}
               </p>
             )}
-            <div className="dsi-a">
+            {can && <div className="dsi-a">
               {systems.some((s) => s.name === from || s.aliases?.includes(from)) && (
                 <a className="btn ghost" href={`?p=${encodeURIComponent(from)}`} target="_blank" rel="noreferrer">
                   {t('common.open')}
@@ -102,16 +104,16 @@ export function DsInstall({ heading = true }: { heading?: boolean } = {}) {
               >
                 {t('common.remove')}
               </button>
-            </div>
+            </div>}
           </div>
         );
       })}
-      <div className="faceadd">
+      {can && <div className="faceadd">
         <DesignSystemPicker value={pick} onChange={setPick} systems={systems} label={t('panel.ds.pickLabel')} placeholder={t('panel.ds.pickPlaceholder')} disabled={busy} />
         <button className="btn outline" disabled={!pick || busy} onClick={() => install(pick)}>
           {t('panel.ds.install')}
         </button>
-      </div>
+      </div>}
     </>
   );
 }

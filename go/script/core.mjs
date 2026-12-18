@@ -21,7 +21,14 @@ if (process.argv.includes('--check')) {
 } else await writeFile(out, text);
 
 // What Node's own connector answers for sample queries, which go/query_test.go must match.
-process.env.DC_PROJECTS ??= new URL('../../projects', import.meta.url).pathname;
+// Node runs on throwaway copies of the samples the Go tests use (go/testdata/*.json records what it answered)
+const { cp, mkdtemp, rm } = await import('node:fs/promises');
+const { tmpdir } = await import('node:os');
+const { join } = await import('node:path');
+const work = await mkdtemp(join(tmpdir(), 'td-golden-'));
+const samples = new URL('../../projects/', import.meta.url).pathname;
+for (const [from, to] of [['tingly-box-usage-dashboard', 'tingly-box-usage-dashboard'], ['tingly-design-guide-doc', 'doc'], ['tingly-design-intro-slides', 'deck'], ['tingly-design-system', 'system']]) await cp(join(samples, from), join(work, to), { recursive: true });
+process.env.DC_PROJECTS = work;
 const { callTool, ConnectorError } = await import('../../apps/server/src/connectors.ts');
 const { fillArgs, cleanParams } = await import('../../packages/core/src/dash.ts');
 const P = 'tingly-box-usage-dashboard';
@@ -49,3 +56,38 @@ const goldenText = JSON.stringify(golden, null, 1) + '\n';
 if (process.argv.includes('--check')) {
   if ((await readFile(goldenFile, 'utf8').catch(() => '')) !== goldenText) throw new Error('Regenerate go/testdata/query.json: node --import tsx go/script/core.mjs');
 } else await writeFile(goldenFile, goldenText);
+
+// Design systems installed into a canvas, deck or doc: what Node writes, which go/ds_test.go must write too.
+const { app } = await import('../../apps/server/src/app.ts');
+const { createProject } = await import('../../apps/server/src/store/create.ts');
+await createProject('blank', 'Deck', 'slides', 'en');
+const call = async (method, path, body, lang = 'en') => {
+  const r = await app.request(path, { method, headers: { 'content-type': 'application/json', 'x-dc-lang': lang }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+};
+const read = async (p, rel) => readFile(join(work, p, rel), 'utf8').catch(() => null);
+// times differ between runs: every ISO time in a written file reads "*" (go/ds_test.go does the same)
+const stamp = (text) => text?.replace(/"\d{4}-\d{2}-\d{2}T[0-9:.]+Z"/g, '"*"');
+const ds = [];
+const step = async (label, method, path, body, lang, files) => {
+  const res = await call(method, path, body, lang);
+  if (res.body?.record) res.body.record.copiedAt = '*';
+  const p = path.split('/')[3];
+  const out = {};
+  for (const rel of files) out[rel] = stamp(await read(p, rel));
+  ds.push({ label, method, path, body, lang, status: res.status, answer: res.body.error ? { code: res.body.code ?? null } : res.body, files: out });
+};
+await step('look into a doc, in Chinese', 'POST', '/api/projects/doc/design-systems', { look: 'wechat' }, 'zh', ['doc.json', 'ds/look-wechat/tokens.json', 'ds/look-wechat/README.md']);
+await step('project system into a deck', 'POST', '/api/projects/deck/design-systems', { from: 'system' }, 'en', ['deck.json', 'ds/tingly/tokens.json']);
+await step('look into a blank deck paints the cover', 'POST', '/api/projects/blank/design-systems', { look: 'swiss-grid' }, 'en', ['deck.json', 'slides/cover.html', 'ds/look-swiss-grid/tokens.json']);
+await step('check', 'POST', '/api/projects/deck/design-systems/check', {}, 'en', []);
+await step('source', 'GET', '/api/projects/deck/design-systems/source?namespace=tingly', undefined, 'en', []);
+await step('unknown look', 'POST', '/api/projects/doc/design-systems', { look: 'nope' }, 'en', []);
+await step('remove the worn system from the doc', 'DELETE', '/api/projects/doc/design-systems?namespace=look-wechat', undefined, 'en', ['doc.json', 'ds/look-wechat/tokens.json']);
+const dsFile = new URL('../testdata/ds.json', import.meta.url);
+const dsText = JSON.stringify(ds, null, 1) + '\n';
+if (process.argv.includes('--check')) {
+  if ((await readFile(dsFile, 'utf8').catch(() => '')) !== dsText) throw new Error('Regenerate go/testdata/ds.json: node --import tsx go/script/core.mjs');
+} else await writeFile(dsFile, dsText);
+await rm(work, { recursive: true, force: true });
+process.exit(0);
