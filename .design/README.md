@@ -42,6 +42,7 @@
 | [deck-to-motion.md](./deck-to-motion.md) | 把一份幻灯片整份转换成新的动效项目：新开项目、页面→场景、build→定时入场、过渡/备注/隐藏页/图片的映射、转换报告、回滚与规模 | 已实施（顶栏入口 + 核心转换 + 服务端建项目 + `CONVERSION.md`；e2e `slide_to_motion`）|
 | [motion-video-model.md](./motion-video-model.md) | 从「PPT 动态化」到视频级 Motion：Vibe Motion 与同类的时间模型 / 渲染管线、我们现在的场景模型与证据、六个维度的差距矩阵、三条路线与第一阶段（声音与字幕） | 研究；外部链接与日期见 §9；不含实现 |
 | [motion-postproduction.md](./motion-postproduction.md) | 动效成片的解说与字幕：为什么放在导出后的独立后期；`timing.json` 时序契约 + `post.json` cue 清单 + `assemble`；三种架构对比、对齐模型、素材来源、agent 接口、人类边界、存储与验证 | 已实施（MVP：`export --post` + `assemble`，含 cue 校验、混音、烧字幕、SRT/VTT、`e2e/post`；只读后期面板、SRT 导入、TTS/ASR 未做） |
+| [motion-music.md](./motion-music.md) | 动效配乐：导入之上的来源与许可记录、服务端节拍分析让 agent 卡点、照 ImageGen 形状接入音乐生成（商用 API / 自定义本地地址，多候选）；商用 API、开源模型、曲库、节拍库的许可对比；旁白 / 音效与 slides / canvas 的边界；分期路线 | 研究 / 方案；导入 MVP 见 PR #705 的 motion-audio.md；未实施 |
 | [cross-kind-pages.md](./cross-kind-pages.md) | 跨类型页面互转：一页 / 一个场景 / 一块画板发送到 Slides / Motion / Canvas 或跨类型复制粘贴；六向矩阵、尺寸适配、元数据带什么丢什么、资源复制、报告、粘贴定位、重放与回滚 | 第 1 期已实施（页级六向 + Send to… + 跨类型复制粘贴 + `e2e/cross_kind_pages`）；整份 Motion → Slides 是第 2 期；需求 #572 |
 
 ## 编辑器功能
