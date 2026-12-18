@@ -34,10 +34,10 @@ func (s *Handler) handler() http.Handler {
 				"createProject": true, "duplicateProject": true, "renameProject": true,
 				"trashProject": true, "trash": true, "restoreTrashed": true,
 				"entries": true, "assetList": true, "upload": true, "keepUpload": true,
-				"archive": true, "archiveFull": false, "importArchive": true,
+				"archive": true, "archiveFull": true, "importArchive": true,
 				"assets": s.token == "",
 				"agent":  s.agent != nil, "git": false, "export": false, "history": true,
-				"query": sqliteReady(), "designSystems": true,
+				"query": sqliteReady(), "designSystems": true, "templates": true, "convertMotion": true, "claudeDesign": true,
 			},
 		})
 	})
@@ -57,6 +57,8 @@ func (s *Handler) handler() http.Handler {
 	s.registerQuery(mux)
 	s.registerVersions(mux)
 	s.registerDesignSystems(mux)
+	s.registerConvert(mux)
+	s.registerClaudeDesign(mux)
 	if s.agent != nil {
 		s.registerAgent(mux)
 	}

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api';
 import { NAME_RE } from '../../projectName';
-import { toast } from '../../store';
+import { toast, useStore } from '../../store';
 import { open } from '../launcher/recent';
 import { Dialog } from '../Dialog';
 import { ProjectNameField } from '../ProjectNameField';
@@ -19,7 +19,8 @@ export const CONVERT_TOAST_KEY = 'dc.convertToast';
  */
 export function ConvertToMotionDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const project = editorQuery().get('p') ?? 'deck';
+  // the open deck (a host mounts it without `?p=`)
+  const project = useStore((s) => s.project) ?? editorQuery().get('p') ?? 'deck';
   const [name, setName] = useState(`${project}-motion`.slice(0, 64));
   const [busy, setBusy] = useState(false);
   const valid = NAME_RE.test(name.trim());

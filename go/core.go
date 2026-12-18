@@ -15,7 +15,9 @@ import (
 //
 //go:embed core.js
 var coreSource string
-var coreProgram = goja.MustCompile("core.js", coreSource, false)
+
+// compiled on first use, not when a host imports the package
+var coreProgram = sync.OnceValue(func() *goja.Program { return goja.MustCompile("core.js", coreSource, false) })
 
 type coreVM struct {
 	vm               *goja.Runtime
@@ -26,7 +28,7 @@ type coreVM struct {
 var corePool = sync.Pool{New: func() any {
 	vm := goja.New()
 	vm.SetMaxCallStackSize(256)
-	if _, err := vm.RunProgram(coreProgram); err != nil {
+	if _, err := vm.RunProgram(coreProgram()); err != nil {
 		panic(err)
 	}
 	js := vm.Get("JSON").ToObject(vm)

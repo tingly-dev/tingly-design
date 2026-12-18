@@ -1,0 +1,98 @@
+[
+ {
+  "project": "canvas",
+  "status": 200,
+  "notes": [],
+  "files": {
+   "README.md": "21e45c0e8e926ef868e7d1443edd914fb4d821554a44b216497e54d36621d3e2",
+   "project/Agents.dc.html": "608817622222472e561f786508d1a12c18b89e8d66b4bc485280a9e56299ed75",
+   "project/Flow.dc.html": "bf05277d32c849bb2157530c0a1852d05155b0a97984151025712be19041dfcf",
+   "project/Glow.dc.html": "dbe8ae3b780f3984847bc08c350e86f31799c93386d1354645a14c9b5b667c16",
+   "project/Main.dc.html": "91ead4dfad16a3d2c45e8e6ed85e18b6320427f7fb7eba760258f27da88c4f22",
+   "project/Usage.dc.html": "7a1d4152f5d5f842094ca823ef3a18ba1e019240217c21de6470e17a4daaaf5f",
+   "project/canvas.json": "f1d690521c9ba0555d61224860cab02cda78cd1da5d2c2e7c52bb97de0ae04d9"
+  }
+ },
+ {
+  "project": "deck2",
+  "status": 200,
+  "notes": [],
+  "files": {
+   "README.md": "a90c8e9b0c02bf30a1563c630089c43802b3c1ea7931ee2010ffeabd9a4b42aa",
+   "project/deck.json": "34ba5ba5faf884b2a1307b01a3cf1fc3cedb89dbce2012348eda82f5d43ed9de",
+   "project/slides/box.html": "121acb9eeaffc89e70c168064edc9a99a50e323074de16d07bce8c5b9d691ff1",
+   "project/slides/cover.html": "ba6418372dc4f65f53d2b505a59ea45779801db947604a743be1509a293ced73",
+   "project/slides/design.html": "4d09085a64ffa95b91493f683b1e3602cccc03721caba7541dcc167aa00939c1",
+   "project/slides/powerups.html": "5241df635fcb446ee7ec2e99c26ce940894cb2b3fcfe4752afcb0a5c4d1d9d7a",
+   "project/slides/start.html": "1067f3077dca4327269d3b20c90538fc89c1e75cdd94dac6880df1e5a8a83835",
+   "project/slides/team.html": "cb8f6ba9ffb55bd13d9d502603dac547049bdf8b8a1cad464e64bd9aad5f8d5f",
+   "project/slides/together.html": "d81780e3bb6c4c9d6717e22780c2c5bc32825b14c21585ec68fa7906d96684ba",
+   "project/slides/writeback.html": "13eaf3f76ebfca92a3085276345e6da58092e50b60d8f0129f0feee469271d7c"
+  }
+ },
+ {
+  "project": "system",
+  "status": 200,
+  "notes": [],
+  "files": {
+   "README.md": "c69d7f6ec5325941b0b3967149d71edeb93af060d6cfb974b4c463d5dcdd597a",
+   "project/README.md": "5f3941e8be9977468e876a5553f30463131da9090a78e5f9c57f23b1224f083c",
+   "project/api/assets/Marks.md": "f468fa5dc278953f598d27ca28a92edac785d2a8baaf7a43a50bf6f43892f195",
+   "project/api/components/Badge.md": "7337fc6e52e13e0058e4f7eccf75c3477f4ea2241b6e4861e3d57cd52fc855b9",
+   "project/api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "project/api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "project/api/components/Eyebrow.md": "b45b139fdf15539bfd503cc35a1efbb841e94aa2595923429f8b823df0bab3e0",
+   "project/api/tokens.md": "b90488a02455f81a12f2135fb5fb222a33fb60baa3fc570f5ed68cee44d5d6de",
+   "project/assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "project/assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "project/assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "project/components/Badge/README.md": "bd53290eacdf824a4a54d9cd04fcd3a4d17912d58cac1935a7947ae894bd507e",
+   "project/components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "project/components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "project/components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "project/components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "project/components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "project/components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "project/components/Eyebrow/README.md": "f515170c78716d9bf9de4257ed69fa16323f9f37fe72fa25836c740c62cbd668",
+   "project/components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "project/components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "project/components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "project/components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "project/design-system.json": "f96a3ea01601ac44a0c0f0fdeef04630cd87b859142a18f2517122cd2b033bc6",
+   "project/manifest.json": "a1960dee69eafe3f72053cba73fd67092be41c9608fb94bf8e31e29995bdac71",
+   "project/tokens.css": "9502eea475a273b47f66a7217af1d575b21a4b080382ed6d4b6ea8bcbf68a4eb",
+   "project/tokens.json": "ae1824e857185d40bcf679e3547b0c1966b1aa4e180968257fe3b431a91db46a"
+  }
+ },
+ {
+  "project": "tingly-box-usage-dashboard",
+  "status": 200,
+  "notes": [
+   {
+    "key": "queryData",
+    "params": {
+     "count": 2
+    }
+   }
+  ],
+  "files": {
+   "README.md": "3bba573574768d573d6a2cf3de57b000a2d9b9fa2b8106e77c674fdf440a67c3",
+   "blobs/budgets.json": "3b8b4a45950f50241b95424ce2002766e90ba367cfc92fe2790c2836ceec201b",
+   "blobs/by_provider.csv": "00bf7b8420993b6e23b9b26a9e7f0709eb2de80eb4ccce0954a770973d0c1181",
+   "blobs/daily.csv": "79e759caccf602901ab83af22342ed5efedb3cf87179d54b75c0ebb69df979a6",
+   "blobs/team.csv": "cfdb6c91ee06f40c23f2c530c45f81699135f34b676217d60013e2a0b9a56524",
+   "dash/meta.json": "fcd605e4ba6a2a6cedb11cd924867f32f3194b531534563c77e06590b933c3ec",
+   "dash/params.json": "2057b46753a05b3257ef8ff950f83df29375bce0ea45ce647c087a7f17516340",
+   "datasets/budgets.json": "3aee1597bf30561f030505e587041845242f1ba8938f5e2629de3fe61e4b89ea",
+   "datasets/by_provider.json": "c5b88a56c8e3d26cfbeaa982e68155ca5d05c441bba367c82c95e6e32bab3dd5",
+   "datasets/daily.json": "db4758791777b6226b440beed03a23c90830b9cb47e45d25bb808696c8f28ce5",
+   "datasets/team.json": "365d6b95a192d337b4921cebf6a5f27feb9007b7d4dcae93888922c34a40ff1c",
+   "files/index.html": "7573a600396e8299eb934f1be90c4a24ff0942e5da8e75e0d3ceb3fcff1a895c"
+  }
+ },
+ {
+  "project": "doc",
+  "status": 400,
+  "code": "noClaudeDesign"
+ }
+]

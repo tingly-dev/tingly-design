@@ -132,6 +132,12 @@ export interface BackendCapabilities {
   query?: boolean;
   /** design systems installed into a canvas, deck or doc: install, remove, check and read a source (`P/design-systems`) */
   designSystems?: boolean;
+  /** with `createProject`, a new project may start from a starter template (`template` in the create request) */
+  templates?: boolean;
+  /** a deck converts into a new motion project (`P/convert-motion`) */
+  convertMotion?: boolean;
+  /** the project as a Claude Design package (`P/claude-design`), apart from render `export` jobs */
+  claudeDesign?: boolean;
 }
 
 /** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */

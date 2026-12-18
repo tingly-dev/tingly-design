@@ -145,13 +145,15 @@ backend verifier. Unsupported routes return 404, not fake successes.
   raw access (`assets`) is separate and off with a token. No purge, aliases,
   linked folders, Git or general export. The agent is the host's
   (`Options.Agent`); version history is below.
-- Project ZIP is separate: `archive:true`, `archiveFull:false`,
-  `importArchive:true`, `export:false`. Hosts must authorize the source for
+- Project ZIP is separate: `archive:true`, `archiveFull:true`,
+  `importArchive:true`, `claudeDesign:true`, `export:false`. Hosts must authorize the source for
   reads and require creation/write permission on import. Both use the normal
   Bearer middleware, not the EventSource query-token exception.
   - `GET /api/projects/{p}/archive?journal=0&systems=0` returns a format-1
-    `application/zip` (`archive(p,false)`). Full/default and partial requests
-    return 501, never a silently downgraded download. Only managed folders,
+    `application/zip` (`archive(p,false)`). The default (`archive(p,true)`)
+    adds the change log as Node's `.journal.jsonl` (a Node log first, then
+    Go's entries) and, for a canvas or deck, each installed design system
+    project as a folder beside it, named in the manifest. Only managed folders,
     with the duplication allowlist and credential-name filter below. No
     content-level secret scanning; review user-authored text and uploads.
   - `POST /api/archive?file=example.zip` takes raw ZIP bytes. Optional
@@ -164,6 +166,15 @@ backend verifier. Unsupported routes return 404, not fake successes.
     or `archiveFilesSkipped` (with `params.count` for filtered files). No
     Office, Markdown or Claude Design conversion. Index must be a JSON object;
     HTML, scripts and project semantics are not validated or executed here.
+  - `GET /api/projects/{p}/claude-design` is the project as a Claude Design
+    package (canvas, slides, design system, dashboard with its SQLite queries
+    as rows; 400 `noClaudeDesign` otherwise), core's `toClaudeDesign` run in
+    Goja, matching Node's entries byte for byte (`testdata/claude-design.json`)
+    except that credential-like files stay out as in the project ZIP.
+  - `POST /api/projects/{p}/convert-motion` makes a new motion project from a
+    deck (`convertMotion`), and `POST /api/projects` takes a starter
+    `template` (`templates`); both write Node's files byte for byte
+    (`testdata/convert.json`, `testdata/templates.json`).
   - Two archive requests at once per handler; 128 MiB ZIP, 256 MiB expanded,
     10,000 entries, 8 MiB directory read budget; 512 KiB index/manifest,
     8 MiB text, 20 MiB per resource. Reject unsafe paths, links, ambiguous

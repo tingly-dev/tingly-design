@@ -110,7 +110,7 @@ packages/portal     the launcher page every surface can mount; never imports the
 packages/sandbox    artboard, dashboard and motion runtimes and the jQuery executor, as IIFEs
 packages/import     HTML and SVG → canvas importer
 packages/ui         Tingly Box's UI layer copied on demand (`@dc/ui`); never edit the copied files
-go/                 the Go project backend (`NewHandler`), `go run -C go ./cmd/td-server` standalone
+go/                 the Go project backend (`NewHandler`), `go run -C go ./cmd/td-server` standalone; rules Go must share with Node run as core's own code in Goja (`go/core.js` from `go/script/core-entry.ts`, regenerated and checked by `node --import tsx go/script/core.mjs [--check]`, which also records Node's answers in `go/testdata/*.json` that Go tests must match); a new Go operation gets a `BackendCapabilities` key, never `legacyBackend()`
 apps/server         Hono server and the `tingly-design` command (CLI and MCP)
 apps/editor         React editors: one Zustand store (`store/`), shared components at `components/`, one kind per `components/<kind>/`
 projects/           sample projects, one per kind; `tingly-design-ui-canvas` is the editor's own design canvas

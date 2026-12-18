@@ -107,9 +107,11 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'archive': return supports('archive') || supports('archiveFull');
     case 'logExport': return supports('export');
     case 'query': return supports('query');
+    case 'convertMotion': return supports('convertMotion') && supports('write');
     case 'dsCheck': case 'dsSource': return supports('designSystems');
     case 'installDs': case 'uninstallDs': return supports('designSystems') && supports('write');
-    case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': case 'claudeDesign': return supports('export');
+    case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': return supports('export');
+    case 'claudeDesign': return supports('claudeDesign');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
     case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
     default: return false;
@@ -138,7 +140,7 @@ function gated(client: ApiClient): ApiClient {
           ? target.patchProject(name, patch) : Promise.reject(new Error(t('app.preview.readOnly')));
       if (!legacyBackend() && key === 'createProject') return (...args: Parameters<ApiClient['createProject']>) => {
         const [where, , , , options] = args;
-        if (typeof where !== 'string' || options?.git || options?.look || options?.template)
+        if (typeof where !== 'string' || options?.git || options?.look || (options?.template && !supports('templates')))
           return Promise.reject(new Error(t('app.preview.readOnly')));
         return target.createProject(...args);
       };

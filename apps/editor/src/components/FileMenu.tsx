@@ -103,7 +103,7 @@ export function FileMenu({
   const list: ExportItem[] = [...own];
   if (pos && project) {
     const rule = () => list.length === own.length && own.length > 0;
-    if (claudeDesign && supports('export')) list.push({ id: 'claude-design', rule: rule(), label: t('common.transfer.label.claudeDesign'), hint: t('common.transfer.hint.claudeDesign'), icon: <FileZip />, run: () => saveClaudeDesign(project) });
+    if (claudeDesign && supports('claudeDesign')) list.push({ id: 'claude-design', rule: rule(), label: t('common.transfer.label.claudeDesign'), hint: t('common.transfer.hint.claudeDesign'), icon: <FileZip />, run: () => saveClaudeDesign(project) });
     if (supports('archiveFull')) list.push({ id: 'project', rule: rule(), label: t('common.transfer.label.project'), hint: t('common.transfer.hint.project'), icon: <FileZip />, run: () => saveProjectArchive(project, true) });
     if (supports('archive')) list.push({ id: 'project-files', rule: rule(), label: t('common.transfer.label.projectFiles'), hint: t('common.transfer.hint.projectFiles'), icon: <FileZip />, run: () => saveProjectArchive(project, false) });
   }

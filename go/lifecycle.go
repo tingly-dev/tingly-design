@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+	"time"
 )
 
 func (h *Handler) registerLifecycle(mux *http.ServeMux) {
@@ -25,6 +26,27 @@ func (h *Handler) createBlank(w http.ResponseWriter, r *http.Request) {
 	}
 	lang := requestLanguage(r)
 	files := blankFiles(req.Kind, req.Name, req.Title, lang, req.Sides)
+	if req.Template != "" {
+		var made struct {
+			Error string
+			Files map[string]string
+		}
+		if err := runCore("templateFiles", object{"id": req.Template, "kind": req.Kind, "title": req.Title, "lang": lang}, &made, 3*time.Second); err != nil {
+			fail(w, 500, "writeFailed")
+			return
+		}
+		if made.Error != "" {
+			fail(w, 400, made.Error)
+			return
+		}
+		for rel := range made.Files {
+			if !tracked(req.Kind, rel) {
+				fail(w, 500, "writeFailed")
+				return
+			}
+		}
+		files = made.Files
+	}
 	h.lifecycle.Lock()
 	err := publishBlank(h.root, req.Name, files)
 	if err == nil {
