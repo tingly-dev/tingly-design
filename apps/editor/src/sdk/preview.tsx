@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { SLIDE_BASE_CSS, SLIDE_H, SLIDE_W, type ProjectPreview as Data } from '@dc/core';
+import { SIZE_RANGE, SLIDE_BASE_CSS, SLIDE_H, SLIDE_W, type ProjectPreview as Data } from '@dc/core';
 import type { ApiClient } from '@dc/core/contract';
 import { BoardMap, DatasetLine, Outline } from '../components/launcher/PreviewParts';
 
@@ -39,7 +39,7 @@ export async function loadProjectPreview(client: Pick<ApiClient, 'files'>, card:
   }
 }
 
-const dimension = (n: number) => Number.isFinite(n) && n > 0 && n <= 7680;
+const dimension = (n: number) => Number.isFinite(n) && n > 0 && n <= SIZE_RANGE.max;
 const text = (s: unknown): s is string => typeof s === 'string' && !!s.trim();
 const color = (s: unknown): s is string => text(s) && /^(?:#[\da-f]{3,4}|#[\da-f]{6}(?:[\da-f]{2})?|(?:rgb|hsl)a?\([\d.,% /+-]+\)|[a-z]+)$/i.test(s);
 

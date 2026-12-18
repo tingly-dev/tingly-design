@@ -1,4 +1,4 @@
-import { BOARD_GROUPS, BOARD_SIZES, DEFAULT_BOARD_SIZE, parseBoardSize, validSize, type BoardGroup } from './boardSizes';
+import { BOARD_GROUPS, BOARD_SIZES, DEFAULT_BOARD_SIZE, parseBoardSize, SIZE_RANGE, validSize, type BoardGroup } from './boardSizes';
 import { PROJECT_KINDS, type ProjectKind } from './kinds';
 import { freeName } from './projectArchive';
 
@@ -76,7 +76,7 @@ async function customSize(io: WizardIO, from: readonly [number, number]): Promis
   for (;;) {
     const size = validSize(((await io.text('custom', `${from[0]}x${from[1]}`)).trim() || `${from[0]}x${from[1]}`).split(/[x×,]/i).map(Number));
     if (size) return size;
-    io.complain('badSize');
+    io.complain('badSize', { min: String(SIZE_RANGE.min), max: String(SIZE_RANGE.max) });
   }
 }
 

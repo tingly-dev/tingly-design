@@ -1,0 +1,26 @@
+{
+  "min": 1,
+  "max": 7680,
+  "kinds": {
+    "design": [
+      1200,
+      760
+    ],
+    "slides": [
+      1920,
+      1080
+    ],
+    "motion": [
+      1920,
+      1080
+    ]
+  },
+  "motionFormats": {
+    "1920x1080": "wide",
+    "1080x1080": "square",
+    "1080x1350": "portrait",
+    "1080x1440": "upright",
+    "1080x1920": "tall",
+    "1440x1080": "classic"
+  }
+}

@@ -5,6 +5,7 @@
  * No wording here: a problem is a code with its parameters, plus the checker's
  * own message where a per-file checker already wrote one (see .design/cli.md).
  */
+import { SIZE_RANGE, validSize } from './boardSizes';
 import { CANVAS_FILE, isBoardFile, parseCanvas } from './canvas';
 import { checkCanvas } from './canvasCheck';
 import { DASH_INDEX, DASH_PAGE, dashLang, datasetIdOf, parseDash, parseDataset } from './dash';
@@ -54,7 +55,7 @@ export interface ProjectOutline {
   duration?: number;
 }
 
-export type ProblemCode = 'badIndex' | 'missingFile' | 'unlisted' | 'badFile' | 'issue' | 'badDataset' | 'badTokens' | 'badCover' | 'canvas' | 'snapshot' | 'seek' | 'pageError' | 'notLoaded' | 'layout' | 'slides' | 'cuts';
+export type ProblemCode = 'badIndex' | 'missingFile' | 'unlisted' | 'badFile' | 'issue' | 'badDataset' | 'badTokens' | 'badCover' | 'canvas' | 'snapshot' | 'seek' | 'pageError' | 'notLoaded' | 'layout' | 'slides' | 'cuts' | 'badSize';
 
 export interface ProjectProblem {
   level: Exclude<IssueLevel, 'note'>;
@@ -283,6 +284,14 @@ interface CheckCtx {
   issues: (file: string, list: { level: IssueLevel; message: string }[]) => void;
 }
 
+/**
+ * A size the index file wrote that the size model (`SIZE_RANGE`) refuses: the page is then drawn at a
+ * default (a deck, a motion format) or cannot leave the canvas at its size, so `check` says which and where.
+ */
+function badSize(out: ProjectProblem[], file: string, ref: string, size: unknown): void {
+  if (size !== undefined && !validSize(size)) out.push({ level: 'warning', file, code: 'badSize', ref, params: { size: Array.isArray(size) ? size.join('x') : String(size), min: SIZE_RANGE.min, max: SIZE_RANGE.max } });
+}
+
 /** What each kind checks beyond its index file reading: one entry per kind, like `OUTLINE`. */
 const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
   design({ files, out, missing }) {
@@ -292,6 +301,7 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
       else for (const e of parseDc(files[f]).errors) out.push({ level: 'error', file: f, code: 'badFile', message: e });
     }
     for (const f of Object.keys(files)) if (isBoardFile(f) && !f.includes('/') && !c.boards[f]) out.push({ level: 'warning', file: f, code: 'unlisted', ref: CANVAS_FILE });
+    for (const [f, b] of Object.entries(c.boards)) badSize(out, CANVAS_FILE, f, [b.w, b.h]);
     // the listing rules above already cover missing and unlisted boards
     const boards = Object.fromEntries(Object.entries(files).filter(([f]) => c.boards[f]));
     for (const i of checkCanvas({ canvas: files[CANVAS_FILE], boards })) {
@@ -302,6 +312,8 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
   slides({ files, out, missing, issues }) {
     const d = parseDeck(files[DECK_FILE]);
     for (const id of d.order) if (files[slideFile(id)] === undefined) missing(DECK_FILE, slideFile(id));
+    const rawSize = (json(files[DECK_FILE]) as { size?: unknown } | undefined)?.size;
+    if (rawSize !== '4:3') badSize(out, DECK_FILE, 'size', rawSize);
     // an HTML deck: its shared stylesheet must be there, and is checked like a slide
     const format = deckFormat(d);
     for (const css of format?.shared ?? []) {
@@ -315,6 +327,8 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
   },
   motion({ files, out, missing, issues }) {
     const m = parseMotion(files[MOTION_FILE]);
+    const formats = (json(files[MOTION_FILE]) as { formats?: unknown } | undefined)?.formats;
+    if (formats && typeof formats === 'object') for (const [name, f] of Object.entries(formats)) badSize(out, MOTION_FILE, `formats.${name}`, (f as { size?: unknown } | null)?.size ?? null);
     for (const id of m.order) {
       const f = sceneFile(id);
       if (files[f] === undefined) missing(MOTION_FILE, f);

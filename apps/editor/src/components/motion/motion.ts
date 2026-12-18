@@ -2,7 +2,7 @@
  * Motion pieces in the editor: motion.json edits that keep what the file has,
  * the piece's formats (sizes), and where the stage stands.
  */
-import { attr, changeScope, FORMAT_TIMING, halfFrameMs, staggerPlan, withPathKeyMoved, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, formatBeats, parseBeats, type Beat, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
+import { SIZE_RANGE, validSize, attr, changeScope, FORMAT_TIMING, halfFrameMs, staggerPlan, withPathKeyMoved, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, formatBeats, parseBeats, type Beat, type AnimSpec, type HumanOp, type KeyTrack, type MotionJson } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../insert';
 import { filesOf, type ImportTarget } from '../ImportHere';
@@ -41,8 +41,9 @@ export function editMotion(mutate: (raw: Record<string, unknown>) => void, summa
 const formatsOf = (raw: Record<string, unknown>) => ((raw.formats ??= {}) as Record<string, { size: [number, number] }>);
 
 export function setFormatSize(name: string, size: [number, number]): void {
-  const [w, h] = size.map((v) => Math.round(v));
-  if (!(w > 0 && h > 0 && w <= 7680 && h <= 7680)) return void toast(t('motion.toast.sizeRange'), 'error');
+  const ok = validSize(size);
+  if (!ok) return void toast(t('motion.toast.sizeRange', { ...SIZE_RANGE }), 'error');
+  const [w, h] = ok;
   editMotion((raw) => {
     const f = formatsOf(raw);
     f[name] = { ...(f[name] ?? {}), size: [w, h] };

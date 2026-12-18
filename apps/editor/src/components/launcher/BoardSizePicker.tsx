@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BOARD_GROUPS, BOARD_SIZES, type BoardGroup, boardSizeOf, validSize } from '@dc/core';
+import { BOARD_GROUPS, BOARD_SIZES, type BoardGroup, boardSizeOf, SIZE_RANGE, validSize } from '@dc/core';
 import { Ratio } from './Ratio';
 import { forgetSize, readSizes, sameSize, type Size } from '../motion/motionSizes';
 import { Close } from '../icons';
@@ -60,7 +60,7 @@ export function BoardSizePicker({ value, onChange, kind = 'design' }: { value: S
             <input className="input" inputMode="numeric" aria-label={t('launcher.new.sizeWidth')} value={custom?.w ?? String(value?.[0] ?? '')} onChange={(e) => edit({ w: e.target.value, h: custom?.h ?? String(value?.[1] ?? '') })} />
             <span>×</span>
             <input className="input" inputMode="numeric" aria-label={t('launcher.new.sizeHeight')} value={custom?.h ?? String(value?.[1] ?? '')} onChange={(e) => edit({ w: custom?.w ?? String(value?.[0] ?? ''), h: e.target.value })} />
-            <span className={`hint${custom && !typed ? ' bad' : ''}`}>{custom && !typed ? t('launcher.new.sizeInvalid') : t(kind === 'motion' ? 'launcher.new.sizeCustomFor' : 'launcher.new.boardCustomFor')}</span>
+            <span className={`hint${custom && !typed ? ' bad' : ''}`}>{custom && !typed ? t('launcher.new.sizeInvalid', { ...SIZE_RANGE }) : t(kind === 'motion' ? 'launcher.new.sizeCustomFor' : 'launcher.new.boardCustomFor', { ...SIZE_RANGE })}</span>
           </div>
         ) : tab === 'mine' ? (
           <div className="szrow" role="radiogroup" aria-label={t('launcher.new.sizeMineGroup')}>

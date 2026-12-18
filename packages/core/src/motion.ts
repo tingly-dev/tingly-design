@@ -18,7 +18,7 @@
 import type { DeckFace } from './deck';
 import type { HumanOp } from './ops';
 import { attr, decodeEntities, type DcDoc, type DcElement } from './parse';
-import { formatNameOf, MAX_FORMAT_PX, sizeName, validSize } from './boardSizes';
+import { formatNameOf, KIND_SIZE, sizeName, validSize } from './boardSizes';
 import { fxIssues } from './motionFx';
 import { easeAt, EASING_CSS, easingOf, springBounceOf, springEasingOf, springTokenOf } from './motionEase';
 import { checkSlide, type SlideIssue } from './slides';
@@ -131,7 +131,7 @@ export function newMotion(
   opts: { format?: string; size?: [number, number] } = {},
 ): { motion: MotionJson; scenes: Record<string, string> } {
   const safe = title.replace(/[<&>]/g, '');
-  const size = validSize(opts.size) ?? [1920, 1080];
+  const size = validSize(opts.size) ?? ([...KIND_SIZE.motion!] as [number, number]);
   const format = opts.format && FORMAT_NAME_RE.test(opts.format) ? opts.format : formatNameOf(size);
   // the starter's type and margins are drawn for a 1080 px short side
   const k = Math.min(size[0], size[1]) / 1080;
@@ -190,8 +190,8 @@ export function parseMotion(text: string | undefined): MotionJson {
   for (const [name, f] of Object.entries(raw.formats ?? {})) {
     const size = (f as MotionFormat)?.size;
     if (!FORMAT_NAME_RE.test(name) || !Array.isArray(size)) continue;
-    const [w, h] = size.map(Number);
-    if (w > 0 && h > 0 && w <= MAX_FORMAT_PX && h <= MAX_FORMAT_PX) formats[name] = { size: [Math.round(w), Math.round(h)] };
+    const ok = validSize(size);
+    if (ok) formats[name] = { size: ok };
   }
   if (!Object.keys(formats).length) formats.wide = { size: [1920, 1080] };
   const fps = Number(raw.fps);

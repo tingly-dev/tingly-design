@@ -27,7 +27,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `write` | Versioned file changes. The minimal test covers PUT, not every operation such as deleting pages. |
 | `assets` | Browser-readable project resources at `P/raw/…`, **not** upload, deletion, listing or Files pane support. |
 | `projects` | List project cards and resolve a project key. No filesystem browsing. |
-| `createProject` | With `write`, create a managed blank project, optional size. No path, look, template or Git initialization. |
+| `createProject` | With `write`, create a managed blank project, optional size. No path, look, template or Git initialization. A size is `[w, h]` for a canvas, deck or motion piece, each side rounded to a whole pixel from 1 to 7680 (else 400 `badSize`); any other kind refuses one (400 `sizeNotForKind`). |
 | `duplicateProject` | Requires `write` and an explicit grant. Never inferred from creation. See below for legacy health. |
 | `renameProject` | With `write`, patch only `title`, never the folder name or group. |
 | `trashProject` | With `write`, move a project to trash. No permanent deletion. |
