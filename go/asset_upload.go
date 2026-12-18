@@ -17,6 +17,9 @@ import (
 
 const maxUpload = 20 << 20
 
+// A motion piece's sound may be longer than a picture (core's AUDIO_MAX_BYTES).
+const maxAudioUpload = 50 << 20
+
 var unsafeStem = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 
 // Only the two single-file destinations get content-addressed names. Named
@@ -27,8 +30,11 @@ func uploadName(folder, name string, data []byte) string {
 	stem = stem[:min(len(stem), 40)]
 	if stem == "" {
 		stem = "file"
+		if folder == "audio" {
+			stem = "sound"
+		}
 	}
-	if folder == "" || folder == "uploads" {
+	if folder == "" || folder == "uploads" || folder == "audio" {
 		if folder == "" {
 			folder = "assets"
 		}
@@ -75,6 +81,8 @@ func (h *Handler) uploadAsset(w http.ResponseWriter, r *http.Request) {
 			allowed = attachmentExt.MatchString(ext)
 		case "data":
 			allowed = dataTypes[ext] != ""
+		case "audio":
+			allowed = audioTypes[ext] != ""
 		}
 		if !allowed {
 			fail(w, 400, "unsupportedFileType")
@@ -82,12 +90,16 @@ func (h *Handler) uploadAsset(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Read through the first excess byte so clients sending a full body can receive the 413.
-	data, err := io.ReadAll(io.LimitReader(r.Body, maxUpload+1))
+	limit := int64(maxUpload)
+	if !keep && folder == "audio" {
+		limit = maxAudioUpload
+	}
+	data, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err != nil {
 		fail(w, 400, "readFailed")
 		return
 	}
-	if len(data) > maxUpload {
+	if int64(len(data)) > limit {
 		fail(w, 413, "fileTooLarge")
 		return
 	}

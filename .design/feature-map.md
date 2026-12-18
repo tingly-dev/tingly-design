@@ -163,7 +163,7 @@ A finished deck converts into a **new motion piece** from Slides' Import / Expor
 
 ### Sound
 
-**Sound in motion** is one lane, not a mixer (`.design/motion-audio.md`, e2e `motion_audio`): `motion.json`'s `audio` is a flat array of clips — `{ src, start, duration?, offset?, volume?, fadeIn?, fadeOut?, muted? }` — whose files live under the project's `audio/` (mp3/m4a/wav/ogg/opus/flac, 50 MB, content-hashed; an agent adds or changes one in a single edit). The Sound lane drags and trims them, the inspector sets volume, fades and mute, the preview and both export routes read one plan (`packages/export/src/audio.ts`), and `check` names problems by `audio[i].field`. No waveform, split, multi-track, effects, captions or sound in the single-file HTML player until asked.
+**Sound in motion** is one lane, not a mixer (`.design/motion-audio.md`, e2e `motion_audio`): `motion.json`'s `audio` is a flat array of clips — `{ src, start, duration?, offset?, volume?, fadeIn?, fadeOut?, muted? }` — whose files live under the project's `audio/` (mp3/m4a/wav/ogg/opus/flac, 50 MB, content-hashed; an agent adds or changes one in a single edit). The Sound lane drags and trims them, the inspector sets volume, fades and mute, the preview and both export routes read one plan (`packages/export/src/audio.ts`), and `check` names problems by `audio[i].field`. Uploading into `audio/` is the backend capability `audio` (Node and Go have it; without it the lane offers no add and an empty lane is hidden); the server's MP4 and WebM both mix the same graph (`renderAudio.ts`). No waveform, split, multi-track, effects, captions or sound in the single-file HTML player until asked.
 
 ### Narration and captions after the video
 

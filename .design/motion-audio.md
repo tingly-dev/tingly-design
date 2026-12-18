@@ -152,6 +152,7 @@ audio[2].volume must be between 0 and 1
 - **格式**：mp3、m4a、wav、ogg / opus、flac（浏览器能解码、ffmpeg 也能读的交集）。服务端加 MIME 表；`/raw/` 带正确 `content-type` 与 `nosniff`，CORS 仍是 `*`。
 - **大小**：音频单文件上限 50 MB（现有 20 MB 是给图片的）；超过 5 分钟或 20 MB 时提示「较长」但不阻止。
 - **服务端改动**：`paths.ts` 接受 `audio/` 的 `assetRel` 与 MIME；`routes/assets.ts` 的 `dir=audio` 走同一上传，按扩展名放宽上限。不需要 Range（Web Audio 取整文件解码）；若以后改用 `<audio>` 流式播放再加。
+- **后端能力**：上传进 `audio/` 是一项单独的后端能力 `audio`（`BackendCapabilities.audio`）。Node 不列能力表，照旧全开；Go 后端实现同样的命名、50 MB 上限与 MIME，并在 `health` 里声明 `audio: true`；SDK 宿主自带能力表时不列 `audio` 就算没有。没有这项能力时，Sound 轨不给「添加」，空轨整条不画，导入菜单与拖放也不收音频（`canImportMaterial`），已写在 `motion.json` 里的片段只要 raw 能读到就照常试听和导出。这样嵌在 Tingly Box 里的旧版或更窄的后端不会出现一个点了就报错的按钮。
 - **导入 / 替换**：先落盘再写 `motion.json`；替换保留 `start / offset / volume / fades`，只换 `src`，新文件更短时把 `duration` 夹到可用长度。
 - **检查文件是否存在**：`checkProject` 需要一份完整文件清单（CLI 用 `walk` 的全部路径，编辑器用 `entries` / assets 列表）；`ProjectFiles` 只装文本，不能直接回答。
 
@@ -180,6 +181,8 @@ audio[2].volume must be between 0 and 1
   ```
 
   多片段 `amix=inputs=N:normalize=0`，再按片长 `atrim` / `apad`；起点用采样级 `adelay`（`all=1`），统一 48 kHz。编码沿用 AAC 192k / MP4；GIF 不配音（现有）。
+- **服务端 WebM**（透明底的 VP9）走同一条滤镜图，只是编码换成 Opus 160k；没有片段时不加音轨。
+- **Chrome 沙箱退回**：服务端渲染遇到 `No usable sandbox` 时只重启 Chrome（不带沙箱）重拍画面；声音由 ffmpeg 按计划从项目文件直接混，不经过 Chrome，所以退回路径上的成片与正常路径的声音相同。
 - **浏览器路线**：`OfflineAudioContext` 读同一计划，`encodeVideo` 接一条 `AudioBuffer`；不需要 Chrome / ffmpeg。没有音频编码器时退 WebM + Opus（现有提示）。
 - **混不了声音时**：浏览器没有音频编码器时，导出完成后的提示明确说这个文件是静音的（Chrome、Edge、Safari 可以写声音）；服务端路线只在 Chrome 与 ffmpeg 都在时才被提供，缺一个就不会被选。CLI 的 `export --as mp4` 缺 ffmpeg 时照旧报错并说明。
 - 没有音频的作品仍然写一条静音轨（平台兼容，现有行为）；文件缺失只跳过该片段并报错，不让整次导出失败。

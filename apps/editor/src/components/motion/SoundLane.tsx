@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AUDIO_ACCEPT, type MotionAudio, type MotionJson } from '@dc/core';
 import { useStore } from '../../store';
+import { canImportMaterial } from '../../sdk/actions';
 import { listenDrag } from './drag';
 import { addAudioFile, removeAudio, setAudio } from './motion';
 
@@ -43,6 +44,8 @@ export function SoundLane(p: {
   const [draft, setDraft] = useState<Draft | null>(null);
   const axisSec = Math.max(0.1, p.axisMs / p.rate / 1000);
   const clips = p.motion.audio;
+  // a backend that cannot keep `audio/` (an older or narrower host) offers no add button, and no empty lane
+  const canAdd = canImportMaterial('motion', 'audio');
   const lengthOf = (c: MotionAudio, index: number) => {
     if (draft?.index === index) return draft.duration;
     const own = Number(c.duration);
@@ -130,16 +133,17 @@ export function SoundLane(p: {
     listenDrag(move, end);
   };
 
+  if (!canAdd && clips.length === 0) return null;
   return (
     <div className="msound">
       <div className="msoundhead">
         <span>{t('motion.sound.lane')}</span>
-        {clips.length > 0 && (
+        {canAdd && clips.length > 0 && (
           <button className="msoundplus" onClick={() => fileRef.current?.click()} title={t('motion.sound.addHint')} aria-label={t('motion.sound.add')}>
             +
           </button>
         )}
-        <input ref={fileRef} type="file" accept={AUDIO_ACCEPT} multiple hidden onChange={(e) => void add(e.currentTarget.files)} aria-label={t('motion.sound.add')} />
+        {canAdd && <input ref={fileRef} type="file" accept={AUDIO_ACCEPT} multiple hidden onChange={(e) => void add(e.currentTarget.files)} aria-label={t('motion.sound.add')} />}
       </div>
       <div className="msoundaxis" aria-label={t('motion.sound.lane')}>
         {clips.length === 0 ? (

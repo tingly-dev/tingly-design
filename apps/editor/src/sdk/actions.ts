@@ -65,10 +65,12 @@ export function canImportMaterial(kind: ProjectKind | null, material: Material):
   if (!supports('write')) return false;
   if (material === 'pptx') return supports('keepUpload');
   if (!supports('upload')) return false;
+  // a motion piece's sound needs a backend that keeps and serves `audio/`
   switch (material) {
     case 'data': return supports('assetList') && supports('assets');
     case 'page': case 'markdown': return supports('keepUpload');
     case 'drawing': return kind !== 'design' || supports('keepUpload');
     case 'font': case 'image': return true;
+    case 'audio': return supports('audio');
   }
 }

@@ -90,6 +90,9 @@ func archiveLimit(kind, name string) int {
 	if tracked(kind, name) || installedText.MatchString(name) {
 		return maxText
 	}
+	if audioPath.MatchString(name) {
+		return maxAudioUpload
+	}
 	return maxUpload
 }
 

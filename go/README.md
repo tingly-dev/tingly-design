@@ -205,9 +205,12 @@ backend verifier. Unsupported routes return 404, not fake successes.
     deck (`convertMotion`), and `POST /api/projects` takes a starter
     `template` (`templates`); both write Node's files byte for byte
     (`testdata/convert.json`, `testdata/templates.json`).
+  - A motion piece's sound (`audio`): `POST …/assets?dir=audio` keeps an
+    mp3/m4a/wav/ogg/opus/flac file as `audio/<name>-<hash8>.<ext>` (50 MiB,
+    Node's name) and raw reads serve it with its audio type.
   - Two archive requests at once per handler; 128 MiB ZIP, 256 MiB expanded,
     10,000 entries, 8 MiB directory read budget; 512 KiB index/manifest,
-    8 MiB text, 20 MiB per resource. Reject unsafe paths, links, ambiguous
+    8 MiB text, 20 MiB per resource (50 MiB for `audio/`). Reject unsafe paths, links, ambiguous
     names and conflicting file trees. Temporary ZIPs are private; extract
     into a new hidden directory and publish under the lifecycle lock only
     after all writes succeed. Same trusted, single-writer root as duplication.
