@@ -252,7 +252,10 @@ export default {
       list: 'Repeats <{{tag}}>',
       script: 'Read by the artboard’s script',
       embed: 'Set by this embed',
+      text: 'The words of <{{tag}}>',
+      attr: 'An attribute of <{{tag}}>',
     },
+    unplaced: 'In content.json, on no page',
     goTo: 'Show it',
     problem: {
       missing: 'Missing: a hole draws {{name}}, and nothing gives it a value, so it shows blank.',
@@ -272,6 +275,10 @@ export default {
       badValue: 'That value does not fit {{id}}.',
       locked: 'The artboard is locked.',
       noProps: 'The artboard has no data-props to declare it in.',
+      noContent: 'This kind of work has no pages of words to take into content.json.',
+      noKey: 'There is no key {{id}} in content.json.',
+      keyTaken: 'The key {{id}} is already in content.json.',
+      badKey: '{{id}} is not a key: use lowercase words joined by dots, like cover.title.',
     },
     empty: {
       design: 'No artboard declares values yet. Add them to an artboard’s data-props, like "heading":{"default":"…"}, and they appear here with where each is used. Claude Code can also turn text and colours already on an artboard into values.',

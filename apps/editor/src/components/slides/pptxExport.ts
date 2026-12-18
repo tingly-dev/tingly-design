@@ -3,7 +3,7 @@ import type { PptxAsset, PptxDeck, PptxSection } from '@dc/export/pptx';
 import type { PptxDomDiagnostic, PptxDomResult } from '@dc/export/pptx-dom';
 
 /** `boards`: the artboards the slides embed (`<x-embed src="uploads/…">`), by path, as the slide frames get them. */
-export interface DeckSnapshot { title: string; faces: DeckJson['faces']; size: [number, number]; slides: { id: string; source: string }[]; sections?: PptxSection[]; boards?: Record<string, string>; base: string; runtimeOrigin: string }
+export interface DeckSnapshot { title: string; faces: DeckJson['faces']; size: [number, number]; slides: { id: string; source: string }[]; sections?: PptxSection[]; boards?: Record<string, string>; base: string; runtimeOrigin: string; /** an adopted deck's values by key, for the artboards its embeds show */ content?: Record<string, unknown> }
 
 /** The deck's sections over the slides being exported, in order: each exported slide belongs to the last section
  * starting at or before it in the deck (`order`, hidden slides included); slides before the first section go in one
@@ -204,7 +204,7 @@ export async function deckSnapshotToPptx(snapshot: DeckSnapshot, options: { sign
       check(); options.progress?.({ done: index, total: slides.length, slide: slide.id });
       const id = `pptx-${index}`;
       const pending = waitMessage<PptxDomResult>(data => data?.dcPptx === 'captured' && data.id === id ? data.result : undefined, 35000);
-      frame.contentWindow!.postMessage({ dc: 'render', file: `slides/${slide.id}.html`, source: slide.source, files: snapshot.boards ?? {}, props: {}, mode: 'edit', selected: null, slide: { head, base: '', still: false, size: [width, height] } }, '*');
+      frame.contentWindow!.postMessage({ dc: 'render', file: `slides/${slide.id}.html`, source: slide.source, files: snapshot.boards ?? {}, props: {}, mode: 'edit', selected: null, slide: { head, base: '', still: false, size: [width, height] }, content: snapshot.content }, '*');
       frame.contentWindow!.postMessage({ dcPptx: 'capture', id, source: slide.source, title: snapshot.title, images: slide.images, timeoutMs: 30000, widthIn }, '*');
       const result = await pending.catch(error => {
         check();

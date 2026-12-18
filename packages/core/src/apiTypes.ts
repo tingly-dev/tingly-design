@@ -142,6 +142,8 @@ export interface BackendCapabilities {
   claudeDesign?: boolean;
   /** pages of other projects linked in (`P/link-sources`, `P/link-page`, `P/link-check`, `P/link-refresh`, `P/link-poster`, `P/link-undo`, `P/link-unlink`); a Go backend has it with a host page renderer */
   linkedPages?: boolean;
+  /** an adopted work's `content.json` (copy and values by key, `.design/content-i18n.md` §13) is a project file it reads and writes */
+  content?: boolean;
 }
 
 /** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */

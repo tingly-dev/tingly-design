@@ -1,3 +1,4 @@
+import { boundKey, retypeKey, useContentValues } from '../../contentValues';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { InlineRename } from '../InlineRename';
 import { useShallow } from 'zustand/react/shallow';
@@ -66,6 +67,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const pins = usePins(file);
   const pointers = useRuntimePointers(file);
   const imports = useStore(useShallow((s) => boardImports(s, source)));
+  const content = useContentValues();
   // a protected host: the frame cannot send its cookie or Bearer, so pictures arrive as data (slideImages.ts)
   const images = useBoardImages(project, [source, ...Object.values(imports)], assetRev);
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
@@ -164,8 +166,11 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           const el = doc?.elements.find((e) => e.tid === m.tid);
           const prop = doc && el ? tweakTextBinding(doc, el) : null;
           const kind = doc && el ? retypeKind(doc, el) : null;
+          const key = boundKey(el);
+          // an adopted work's words live in content.json; the page only names the key
+          if (key) retypeKey(key, m.text);
           // a line break is a real `<br>` only in literal text; a hole's value has nowhere to keep it
-          if (kind !== 'literal' && /[\r\n]/.test(m.text)) toast(t('canvas.text.noedit.lines'));
+          else if (kind !== 'literal' && /[\r\n]/.test(m.text)) toast(t('canvas.text.noedit.lines'));
           else if (!prop && m.from !== undefined && doc && el && kind === 'mixed') retypeText(file, m.tid, m.from, m.text, m.item ?? null);
           else if (prop) edit(file, (cur) => setPropDefault(cur, prop, m.text).source, { actor: 'human', summary: `tweak ${prop} → ${JSON.stringify(m.text)}` });
           else editElement(file, [{ kind: 'text', tid: m.tid, text: m.text }]);
@@ -273,12 +278,12 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   // keep the frame rendering the current source
   useEffect(() => {
     if (!ready || source === undefined || images === null) return;
-    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined, images, faces });
+    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined, images, faces, content });
     if (pendingEdit.current !== null) {
       post(file, { dc: 'edit', tid: pendingEdit.current });
       pendingEdit.current = null;
     }
-  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev, faces, images]);
+  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev, faces, images, content]);
 
   useEffect(() => {
     if (ready) post(file, { dc: 'hover', tid: hover });

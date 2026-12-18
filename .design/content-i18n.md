@@ -1,6 +1,6 @@
 # 作品内容的多语言（内容 i18n）与模板值总览
 
-状态：§12 的第 1a 期（模板值总览：内容页签、core `content.ts`、`content list|set|check`）**已实施**；语言版本仍是**方案**。§13 是重新评估后的**规范化存储（已确认，实施中）**：它取代 §5.1–§5.2 的存储（以源文字为键的覆盖层），§5.3 以后的排版、字体、导出、AI 流程不变。界面语言是另一件事，见 [i18n.md](./i18n.md)。§12 是同一张「内容表」的另一半：模板值的总览管理，两者共用一个模型和一个页签。
+状态：§12 的第 1a 期（模板值总览：内容页签、core `content.ts`、`content list|set|check`）**已实施**；语言版本仍是**方案**。§13 是重新评估后的**规范化存储（已确认；存储层已实施，见 §13.7）**：它取代 §5.1–§5.2 的存储（以源文字为键的覆盖层），§5.3 以后的排版、字体、导出、AI 流程不变。界面语言是另一件事，见 [i18n.md](./i18n.md)。§12 是同一张「内容表」的另一半：模板值的总览管理，两者共用一个模型和一个页签。
 
 ## 1. 问题
 
@@ -501,3 +501,20 @@ setContentValue(kind, files, id, value) / dropContentValue(kind, files, id) → 
 2. 绑定了的元素在页面里只留键（推荐），还是保留源语言文字作为镜像？
 3. 模板值（颜色、开关）也搬进 `content.json`（推荐），还是只收文案、模板值留在 `data-props`？
 4. 文档用每种语言一份同路径文件（推荐），还是也按块进 `content.json`？
+
+### 13.7 存储层的实施（已实施）
+
+**按需，不强制。** 多语言是一个作品要了才有的东西：
+
+- 单语言作品没有 `content.json`、没有键，照旧把字写在页面上、把值写在 `data-props` 里，编辑、导出、命令行都和以前一样。没有任何路径会自动迁移或改写它：新建、模板、编辑、`content list|set|check` 都不碰 `content.json`。core 的 `contentStore.test.ts`（「a single-language project is not touched」「nothing starts multilingual」）、服务端的 `contentTools.test.ts`（「a single-language project never gets one」）和 e2e `content_values` 都检查这一点。
+- 只有人或 Claude Code 明确要求时才迁移：`content adopt`（命令行、MCP `content_adopt`；以后「加第一种语言」也走它）。编辑器里这一期没有迁移的按钮，也没有任何语言相关的界面或提示；内容页签对单语言作品照常列模板值和嵌入值。
+
+**实现。**
+
+- core `contentStore.ts`：`CONTENT_FILE`、`parseContent` / `stringifyContent`（键排序，`value` 在前，各语言按作品的语言顺序，一行一个）、`resolveContentKey`（当前语言 → `value` → 源语言）、`contentValues`、`isContentKey`、`fillContent`（给只认 HTML 的读者把键的字写进页面）。
+- core `content.ts`：`adoptContent`（每块只含字和行内格式、没有洞、不在 `<sc-for>` 里的元素得到 `data-t="<页>.<角色>"`，字搬进 `content.json`，页面里的元素变空；`alt` / `title` / `placeholder` / `aria-label` 得到 `data-t-<attr>`；画板声明的值和嵌入设的值改成 `"key"`；导入进来的画板副本属于原画布，不动；源语言不给时按文字推断；再跑一次只收还是字面量的；返回改了的文件，编辑器里是一步撤销）、`renameContentKey`（改 `content.json` 和所有引用）、`contentTable` 在有 `content.json` 时多出 `key:<键>` 行（用处是 `data-t` / `data-t-<attr>` 元素、绑定了键的值的洞和脚本、嵌入；问题是缺键和没人用的键，运行时报的空洞照旧算缺失），`setContentValue` / `dropContentValue` 对键行写 `content.json`。
+- 运行时：渲染消息多一个可选的 `content`（键 → 值），画板运行时（画布、幻灯片和动效的编辑舞台、演示、导出）据此画 `data-t` 元素、`data-t-<attr>` 属性、`data-props` 和嵌入里的 `"key"`；动效播放器（编辑器的播放、命令行的 MP4 / 矢量导出、单文件播放器）从随文件带来的 `content.json` 用 `fillContent` 写进场景；PPTX 导出先 `fillContent` 每页；启动页卡片读页面时同样写进字。单语言作品不带 `content`，什么都不变。
+- 编辑器：`contentValues.ts`（`useContentValues`、`contentValuesOf`、`retypeKey`）；在舞台上双击改一个绑定了键的元素，写的是 `content.json` 的源语言字段；内容页签的键行按第一次用到它的页分组。
+- 后端：Node 的 `safeRel` 与 Go 的 `tracked()` 对六类都放行根目录的 `content.json`；能力开关 `content`（Go 声明，Node 是旧式全开）；没有这个能力时编辑器不写键（`canWriteContent`）。`POST P/content/adopt`、`P/content/rename` 和 `P/content/set` 一样是只给命令行的路由。
+
+**还没做：** 语言列与「加一种语言」、导入导出格式（i18next / XLIFF / PO）、文档的每语言一份文件、看板的 `dash.t`、搜索和图层树显示键的字（现在它们读页面，绑定了的元素是空的）、自动画板 PNG 在只改了 `content.json` 时不重画、内容页签里键的富文本（现在是原样的 HTML 文本框）。

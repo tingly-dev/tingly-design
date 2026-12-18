@@ -11,6 +11,7 @@ import { resolveAsset, urlsAgainst } from './urls';
 import { SEEK_BRIDGE } from './sceneAnim';
 import { msg } from './msg';
 import { post } from './post';
+import { contentValuesNow, keyed } from './contentValues';
 
 function unset(): never {
   throw new Error('template: the runtime has not said what it draws with (host.mode, host.ctx)');
@@ -25,6 +26,7 @@ export const host: { mode: () => Mode; ctx: () => Ctx } = {
 // ------------------------------------------------------------------ holes
 
 type Scope = Record<string, unknown>;
+
 
 /**
  * The hole names the artboard being drawn read and found nothing for, so the editor's content table
@@ -173,6 +175,12 @@ function toProps(el: DcElement, scope: Scope, ctx: Ctx, key: React.Key): Record<
       delete p.checked;
     }
   }
+  // `data-t-alt="cover.image.alt"`: the attribute a person reads comes from content.json
+  for (const a of el.attrs)
+    if (a.name.startsWith('data-t-')) {
+      const v = contentValuesNow()[a.value];
+      if (v !== undefined && v !== null) p[HTML_ATTRS[a.name.slice(7)] ?? a.name.slice(7)] = String(v);
+    }
   if (ctx.tagged) p['data-dc-tid'] = el.tid;
   if (ctx.tagged && typeof scope.$index === 'number') p['data-dc-item'] = scope.$index;
   // Reserved export metadata must never be inherited from authored markup.
@@ -360,6 +368,12 @@ function renderNode(n: DcNode, scope: Scope, ctx: Ctx, key: React.Key, docSrc: s
     if (!('value' in props)) props.defaultValue = text;
     return React.createElement('textarea', props);
   }
+  // `data-t="cover.title"`: the element's words are the key's (inline formatting kept as written there)
+  const bound = el.attrs.find((a) => a.name === 'data-t');
+  if (bound && contentValuesNow()[bound.value] !== undefined && contentValuesNow()[bound.value] !== null) {
+    const v = String(contentValuesNow()[bound.value]);
+    return /[<&]/.test(v) ? React.createElement(el.tag, { ...props, dangerouslySetInnerHTML: { __html: v } }) : React.createElement(el.tag, props, v);
+  }
   return React.createElement(el.tag, props, ...renderNodes(el.children, scope, ctx, docSrc, el.tag));
 }
 
@@ -464,7 +478,8 @@ function defaultsOf(doc: DcDoc): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, spec] of Object.entries(doc.props)) {
     if (k.startsWith('$')) continue;
-    if (spec && typeof spec === 'object' && 'default' in spec) out[k] = spec.default;
+    if (spec && typeof spec === 'object' && typeof spec.key === 'string') out[k] = contentValuesNow()[spec.key];
+    else if (spec && typeof spec === 'object' && 'default' in spec) out[k] = spec.default;
   }
   return out;
 }
@@ -478,5 +493,6 @@ export function DcComponent(p: { source: string; file: string; props: Record<str
   }
   const Cls = compiled.cls;
   // `__dcSource` is the markup the class's render draws (the current source, whatever instance is mounted)
-  return <Cls {...defaultsOf(compiled.doc)} {...p.props} __ctx={p.ctx} __dcSource={p.source} />;
+  const given = Object.fromEntries(Object.entries(p.props).map(([k, v]) => [k, keyed(v)]));
+  return <Cls {...defaultsOf(compiled.doc)} {...given} __ctx={p.ctx} __dcSource={p.source} />;
 }

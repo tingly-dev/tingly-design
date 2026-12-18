@@ -33,6 +33,24 @@ class Component extends DCLogic {
 </body>
 </html>
 """
+ADOPT = 'e2e-content-adopted'
+ADIR = os.path.join(REPO, 'projects', ADOPT)
+ADOPTED_CARD = """<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Card</title></head>
+<body>
+<x-dc>
+<div style="width:400px;height:240px;box-sizing:border-box;padding:24px;background:#ffffff;color:{{accent}}"><h1 data-t="card.title" style="margin:0"></h1></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","key":"card.accent"},"$preview":{"width":400,"height":240}}'>
+class Component extends DCLogic {
+  renderVals() { return { accent: this.props.accent }; }
+}
+</script>
+</body>
+</html>
+"""
+ADOPTED = {'v': 1, 'source': 'en', 'locales': ['en'], 'keys': {'card.accent': {'value': '#e8590c'}, 'card.title': {'en': 'Ship <b>faster</b>'}}}
 EMBED = 'uploads/c-Card/Card.dc.html'
 TAG = f"""<x-embed src="{EMBED}" data-props='{{"accent":"#ff0000","ghost":1}}' style="position:absolute;left:100px;top:100px;width:400px;height:240px"></x-embed>"""
 
@@ -127,6 +145,8 @@ async def main():
             await capture(zh, os.path.join(OUT, 'content-values-canvas-zh-light.png'), SHOTS)
             await zh.close()
 
+            check('a single-language canvas never gets a content.json', not os.path.exists(os.path.join(CDIR, 'content.json')))
+
             # ---------------------------------------------------------------- slides
             await pg.goto(BASE + f'/?p={DECK}&theme=light')
             await expect(pg.locator('.panel [data-tab="content"]')).to_have_count(1, timeout=15000)
@@ -147,11 +167,50 @@ async def main():
             await pg.locator('.panel [data-tab="content"]').click()
             await expect(pg.locator('.panel .content-pane .crow')).to_have_count(5)
             check('a motion scene\'s embed is listed the same way', await pg.locator('.panel .content-pane [data-row="embed:scenes/one.html#0/accent"]').count() == 1)
+            # ---------------------------------------------------------------- an adopted canvas and deck
+            write(ADIR, {'Card.dc.html': ADOPTED_CARD, 'canvas.json': json.dumps({'v': 3, 'title': 'Adopted', 'boards': {'Card.dc.html': {'x': 0, 'y': 0, 'w': 400, 'h': 240, 'title': 'Card'}}, 'order': ['Card.dc.html'], 'notes': {}, 'pages': [], 'designSystems': []}), 'content.json': json.dumps(ADOPTED)})
+            await pg.goto(BASE + f'/?p={ADOPT}&theme=light')
+            h1 = pg.frame_locator('[data-board="Card.dc.html"] iframe').locator('h1')
+            await expect(h1).to_have_text('Ship faster', timeout=15000)
+            check('an adopted artboard draws its words from content.json', await h1.inner_html() == 'Ship <b>faster</b>')
+            await expect(h1.locator('xpath=..')).to_have_css('color', 'rgb(232, 89, 12)')
+            check('and its keyed value', True)
+            await pg.locator('.panel [data-tab="content"]').click()
+            pane = pg.locator('.panel .content-pane')
+            await expect(pane.locator('[data-row="key:card.title"]')).to_have_count(1)
+            check('the Content tab lists the keys', await pane.locator('[data-row="key:card.accent"]').count() == 1)
+            await capture(pg, os.path.join(OUT, 'content-values-adopted-en-light.png'), SHOTS)
+            title = pane.locator('[data-row="key:card.title"] input')
+            await title.fill('Ship sooner')
+            await title.press('Enter')
+            check('editing a key writes content.json only', await wait_for(lambda: json.loads(src(ADIR, 'content.json'))['keys']['card.title'] == {'en': 'Ship sooner'} and 'Ship' not in src(ADIR, 'Card.dc.html')))
+            await expect(h1).to_have_text('Ship sooner')
+            check('the artboard shows it', True)
+            await pg.evaluate('document.activeElement && document.activeElement.blur()')
+            await pg.locator('body').press('Control+z')
+            check('and it undoes', await wait_for(lambda: json.loads(src(ADIR, 'content.json'))['keys']['card.title'] == {'en': 'Ship <b>faster</b>'}))
+
+            write(DDIR, {'deck.json': json.dumps({'v': 1, 'title': 'Deck', 'order': ['cover']}), 'slides/cover.html': '<section id="cover" style="width:1920px;height:1080px;background:#ffffff"><h1 data-t="cover.title" style="margin:0;font-size:96px"></h1></section>\n', 'content.json': json.dumps({'v': 1, 'source': 'en', 'locales': ['en'], 'keys': {'cover.title': {'en': 'Hello deck'}}})})
+            await pg.goto(BASE + f'/?p={DECK}&theme=light')
+            stage = pg.frame_locator('.sframe.f-stage iframe').locator('h1')
+            try:
+                await expect(stage).to_have_text('Hello deck', timeout=15000)
+                check('an adopted slide draws its words from content.json', True)
+            except AssertionError:
+                check('an adopted slide draws its words from content.json', False)
+
+            write(MDIR, {'motion.json': json.dumps({'v': 1, 'title': 'Piece', 'formats': {'wide': {'size': [1280, 720]}}, 'order': ['one']}), 'scenes/one.html': '<section id="one" data-duration="3s" style="background:#ffffff"><h1 data-t="one.title" style="position:absolute;left:100px;top:100px;margin:0"></h1></section>\n', 'content.json': json.dumps({'v': 1, 'source': 'en', 'locales': ['en'], 'keys': {'one.title': {'en': 'Hello motion'}}})})
+            await pg.goto(BASE + f'/?p={MOTION}&theme=light')
+            try:
+                await expect(pg.frame_locator('.medit iframe').locator('section#one h1')).to_have_text('Hello motion', timeout=15000)
+                check('an adopted motion scene draws its words from content.json', True)
+            except AssertionError:
+                check('an adopted motion scene draws its words from content.json', False)
             await b.close()
         bad = [n for n, ok in results if not ok]
         print(f'\n{len(results) - len(bad)}/{len(results)} passed' + (f'; errors: {errs[:3]}' if errs else ''))
         raise SystemExit(1 if bad or errs else 0)
     finally:
-        for d in (CDIR, DDIR, MDIR): shutil.rmtree(d, ignore_errors=True)
+        for d in (CDIR, DDIR, MDIR, ADIR): shutil.rmtree(d, ignore_errors=True)
 
 asyncio.run(main())

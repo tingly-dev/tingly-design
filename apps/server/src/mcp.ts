@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { hasClaudeDesign, KEY_PROPS, KIND_WORD, MOTION_EDIT_OPS, MOTION_PRESETS, TRANSITION_KINDS, WIZARD_KINDS } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
-import { check, CommandError, contentList, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
+import { check, CommandError, contentAdopt, contentList, contentRename, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
 import { VERSION } from './layout';
 import { log } from './log';
 import { HttpError } from './store';
@@ -36,7 +36,7 @@ export interface JsonRpc {
 
 const INSTRUCTIONS = `Tingly Design keeps canvases, slides, design systems, dashboards, docs and motion pieces as plain files in project folders; the editor shows every change live.
 Work in this order, one tool per step: \`projects\` (what exists) → \`open\` (enter a project, or make one with kind; returns its folder, outline and the uri of its format reference) → read that reference (a resource) → edit the files in the folder with your own file tools → \`check\` after each edit → \`look\` to see what was drawn → \`export\` for the finished file.
-The values of a work (a canvas's template values, what artboard embeds set in slides and motion) are read with \`content_list\` / \`content_check\` and set with \`content_set\`, instead of hand-editing data-props JSON.
+The values of a work (a canvas's template values, what artboard embeds set in slides and motion) are read with \`content_list\` / \`content_check\` and set with \`content_set\`, instead of hand-editing data-props JSON; a work that gets a second language first moves its copy and values into content.json with \`content_adopt\` (only then: a single-language work does not need it), and \`content_rename\` renames a key everywhere.
 For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing without a browser and \`motion_edit\` changes it with typed ops instead of hand-written attributes.
 The prompts \`make\` and \`edit\` start this order with the format reference already included.`;
 
@@ -192,6 +192,17 @@ With "format", the format's own override (data-in-<format> …) is written inste
     },
   },
   {
+    name: 'content_adopt',
+    description:
+      'Move a work\'s copy and values into its content.json, keyed by stable keys, only when asked to or when it is to get a first language (a single-language work does not need it and keeps working as written): every literal text block gets data-t="<page>.<role>" and its words move to content.json, every alt / title / placeholder / aria-label a data-t-<attr>, every declared artboard value and every value an embed sets a "key". Holes, lists and scripts stay as written. Run again, it only takes what is still literal. Returns the files written. Refused while the editor\'s own Claude Code is working on the project.',
+    inputSchema: { type: 'object', properties: { project, source: { type: 'string', description: 'The language the work is written in (BCP 47, e.g. en, zh); guessed from the words when left out.' }, dryRun: { type: 'boolean', description: 'Say what would change, write nothing.' } }, required: ['project'] },
+  },
+  {
+    name: 'content_rename',
+    description: 'Rename a key of content.json, in the file and in every page that names it (data-t, data-t-<attr>, "key" in data-props). Keys are lowercase words joined by dots (cover.title).',
+    inputSchema: { type: 'object', properties: { project, from: { type: 'string' }, to: { type: 'string' }, dryRun: { type: 'boolean' } }, required: ['project', 'from', 'to'] },
+  },
+  {
     name: 'history',
     description: "A project's change log, newest last: who changed which file (person, jQuery, Claude Code, outside edit) and how.",
     inputSchema: {
@@ -280,6 +291,17 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
       if (!id) throw new RpcError(-32602, 'content_set needs an id');
       if (!('value' in a) && a.remove !== true) throw new RpcError(-32602, 'content_set needs a value or remove: true');
       return json(await contentSet(ctx, p, { id, value: a.value, remove: a.remove === true, dry: a.dryRun === true }));
+    }
+    case 'content_adopt': {
+      const p = await resolveProject(ctx, str(a.project), 'content', 'name');
+      return json(await contentAdopt(ctx, p, { source: str(a.source), dry: a.dryRun === true }));
+    }
+    case 'content_rename': {
+      const p = await resolveProject(ctx, str(a.project), 'content', 'name');
+      const from = str(a.from);
+      const to = str(a.to);
+      if (!from || !to) throw new RpcError(-32602, 'content_rename needs from and to');
+      return json(await contentRename(ctx, p, { from, to, dry: a.dryRun === true }));
     }
     case 'history': {
       const p = await resolveProject(ctx, str(a.project), 'history', 'name');

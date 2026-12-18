@@ -1,7 +1,7 @@
 import { editorQuery } from '../../sdk/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MOTION_FILE, audioIssues, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
+import { CONTENT_FILE, MOTION_FILE, audioIssues, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
 import { api } from '../../api';
 import { editMotion, motionImport, motionLocator, movePathKey, setSpeed } from './motion';
 import { watchMotion } from './selfCheck';
@@ -20,6 +20,7 @@ import { motionKeys } from '../../shortcuts';
 import { SlideFrame } from '../slides/SlideFrame';
 import { MotionFrame, type MotionControl, type MotionCoverSpec, type MotionInfo, type MotionPlayerFailure } from './MotionFrame';
 import { useBoardFiles } from '../../boards';
+import { useContentText } from '../../contentValues';
 import { useElementSize } from '../../hooks';
 import { Timeline } from './Timeline';
 import { MotionIssues, MotionNotes } from './MotionSidePanes';
@@ -79,6 +80,9 @@ export function MotionApp() {
   const base = project ? api.frameBase(project, assetRev) : '';
   const { motionText, scenes } = useSources();
   const boardFiles = useBoardFiles(Object.keys(scenes).map(sceneFile));
+  // an adopted piece's words ride with the files the player takes (.design/content-i18n.md §13)
+  const contentText = useContentText();
+  const playerFiles = useMemo(() => (contentText === undefined ? boardFiles : { ...boardFiles, [CONTENT_FILE]: contentText }), [boardFiles, contentText]);
   const motion = useMemo(() => parseMotion(motionText), [motionText]);
   const playScenes = useMemo(() => Object.fromEntries(motion.order.filter((id) => id in scenes).map((id) => [id, scenes[id]])), [motion, scenes]);
   const formats = Object.keys(motion.formats);
@@ -393,7 +397,7 @@ export function MotionApp() {
                   speed={rate}
                   at={playerAt}
                   base={base}
-                  files={boardFiles}
+                  files={playerFiles}
                   box={box}
                   title={t('motion.stage.playerTitle')}
                   control={control}

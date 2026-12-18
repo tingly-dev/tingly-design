@@ -5,6 +5,7 @@
  * so selection, dragging and the panel treat it like any other element.
  */
 import React from 'react';
+import { contentValuesNow } from './contentValues';
 import { fragmentGroups, fragmentIndex, DASH_VIEW, EMPTY_STATE, boardFrameDoc, boardSize, connectorArt, coverFit, dashFrameDoc, iconArt, parseDashBundle, parseDcProps, parseStyle, shapeArt, styleObject, type FromDash, type ToDash } from '@dc/core';
 
 type Props = Record<string, unknown> & { style?: Record<string, string> };
@@ -130,10 +131,11 @@ export function XBoard({
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, []);
+  const content = contentValuesNow();
   React.useEffect(() => {
     if (!ready || source === undefined) return;
-    ref.current?.contentWindow?.postMessage({ dc: 'render', file: src, source, files, props: tweaks, mode: 'play', selected: null, base: base || undefined }, '*');
-  }, [ready, src, source, files, tweaks, base]);
+    ref.current?.contentWindow?.postMessage({ dc: 'render', file: src, source, files, props: tweaks, mode: 'play', selected: null, base: base || undefined, content }, '*');
+  }, [ready, src, source, files, tweaks, base, content]);
   React.useEffect(() => {
     if (!ready || !live) return;
     const t0 = performance.now();

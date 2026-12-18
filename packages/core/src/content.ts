@@ -16,8 +16,10 @@ import { setPropDefault } from './ops';
 import { attr, decodeEntities, parseDc, type DcDoc, type DcElement, type PropSpec } from './parse';
 import { editTag } from './tagEdit';
 import type { ProjectKind } from './kinds';
+import { CONTENT_FILE, isContentKey, parseContent, resolveContentKey, stringifyContent, type ContentEntry } from './contentStore';
+import { tweakEditor } from './boardEmbed';
 
-export type ContentRowType = 'prop' | 'embed';
+export type ContentRowType = 'prop' | 'embed' | 'key';
 
 /**
  * - `missing`: a hole draws a name nothing gives it (it shows blank)
@@ -30,7 +32,7 @@ export type ContentProblem = 'missing' | 'unused' | 'embed-unknown';
 export interface ContentRef {
   file: string;
   tid?: number;
-  how: 'hole' | 'list' | 'script' | 'embed';
+  how: 'hole' | 'list' | 'script' | 'embed' | 'text' | 'attr';
 }
 
 /** A value's state in one language version (reserved: filled once language versions exist). */
@@ -40,7 +42,7 @@ export interface ContentLocaleCell {
 }
 
 export interface ContentRow {
-  /** `prop:<file>#<name>` or `embed:<file>#<n>/<name>` (the n-th artboard embed of that file) */
+  /** `prop:<file>#<name>`, `embed:<file>#<n>/<name>` (the n-th artboard embed of that file), or `key:<key>` in an adopted work's content.json */
   id: string;
   type: ContentRowType;
   name: string;
@@ -150,6 +152,8 @@ function boardRows(file: string, title: string, source: string, locked: boolean,
   ];
   const base = (name: string) => ({ id: `prop:${file}#${name}`, type: 'prop' as const, name, file, page: file, title, ...(locked ? { locked } : {}) });
   for (const [name, spec] of declared) {
+    // a value adopted into content.json is that key's row
+    if (typeof spec.key === 'string') continue;
     const refs = refsOf(name);
     const problems: ContentProblem[] = [];
     if (reported.has(name) && refs.some((r) => r.how !== 'script')) problems.push('missing');
@@ -191,6 +195,8 @@ function embedRows(file: string, page: string, source: string, files: Record<str
     const declared = new Set<string>();
     for (const [name, spec] of tweaks) {
       declared.add(name);
+      // adopted values (the artboard's or this embed's) are their keys' rows
+      if (typeof spec.key === 'string' || keyOf(e.set[name])) continue;
       const overridden = name in e.set;
       rows.push({ ...base(name), spec, value: overridden ? e.set[name] : spec.default, ...(overridden ? { overridden } : {}), problems: [] });
     }
@@ -198,6 +204,75 @@ function embedRows(file: string, page: string, source: string, files: Record<str
     if (board !== undefined)
       for (const [name, value] of Object.entries(e.set)) if (!declared.has(name) && !name.startsWith('$')) rows.push({ ...base(name), value, overridden: true, problems: ['embed-unknown'] });
   }
+  return rows;
+}
+
+/** `{"key": "a.b"}`: a value that lives in content.json. */
+function keyOf(v: unknown): string | null {
+  return v && typeof v === 'object' && !Array.isArray(v) && typeof (v as { key?: unknown }).key === 'string' ? (v as { key: string }).key : null;
+}
+
+/** Where an adopted work's pages name keys, and how each key is edited, in page order. */
+function keyUses(kind: ProjectKind, files: Record<string, string | undefined>, missing: ContentOptions['missing']) {
+  const uses = new Map<string, { refs: ContentRef[]; page: string; title?: string; spec?: PropSpec; missing?: boolean }>();
+  const use = (key: string, page: { page: string; title?: string }, ref: ContentRef, spec?: PropSpec) => {
+    const u = uses.get(key) ?? { refs: [], page: page.page, title: page.title };
+    u.refs.push(ref);
+    if (spec && !u.spec) u.spec = spec;
+    uses.set(key, u);
+  };
+  for (const p of pagesOf(kind, files)) {
+    const src = files[p.file];
+    if (src === undefined) continue;
+    const doc = parseDc(src);
+    for (const el of doc.elements)
+      for (const a of el.attrs) {
+        if (a.name === 'data-t') use(a.value, p, { file: p.file, tid: el.tid, how: 'text' });
+        else if (a.name.startsWith('data-t-')) use(a.value, p, { file: p.file, tid: el.tid, how: 'attr' });
+      }
+    if (kind === 'design') {
+      const holes = holesOf(doc);
+      const reads = scriptReads(doc.script?.code ?? '');
+      const reported = new Set(missing?.[p.file] ?? []);
+      for (const [name, spec] of boardTweaks(doc.props)) {
+        if (typeof spec.key !== 'string') continue;
+        const refs: ContentRef[] = [...holes.filter((h) => h.name === name).map((h) => ({ file: p.file, tid: h.tid, how: h.how })), ...(reads.has(name) ? [{ file: p.file, how: 'script' as const }] : [])];
+        const u = uses.get(spec.key) ?? { refs: [], page: p.page, title: p.title };
+        u.refs.push(...refs);
+        u.spec ??= { ...spec, editor: tweakEditor(spec) };
+        if (reported.has(name) && refs.some((r) => r.how !== 'script')) u.missing = true;
+        uses.set(spec.key, u);
+      }
+    }
+    for (const e of embedsOf(doc)) {
+      const board = files[e.src];
+      const tweaks = board === undefined ? [] : boardTweaks(parseDc(board).props);
+      for (const [name, v] of Object.entries(e.set)) {
+        const k = keyOf(v);
+        if (!k) continue;
+        const spec = tweaks.find(([n]) => n === name)?.[1];
+        use(k, p, { file: p.file, tid: e.el.tid, how: 'embed' }, spec ? { ...spec, editor: tweakEditor(spec) } : undefined);
+      }
+    }
+  }
+  return uses;
+}
+
+/** One row per key of content.json and per key a page names that it lacks. */
+function keyRows(kind: ProjectKind, files: Record<string, string | undefined>, o: ContentOptions): ContentRow[] {
+  const doc = parseContent(files[CONTENT_FILE]);
+  const uses = keyUses(kind, files, o.missing);
+  const rows: ContentRow[] = [];
+  const row = (key: string): ContentRow => {
+    const u = uses.get(key);
+    const has = key in doc.keys;
+    const value = resolveContentKey(doc, key);
+    const problems: ContentProblem[] = !has || u?.missing ? ['missing'] : !u?.refs.length ? ['unused'] : [];
+    const spec: PropSpec = u?.spec ?? (has && !('value' in doc.keys[key]) ? { editor: 'text' } : typeof value === 'string' || !has ? { editor: 'text' } : { default: value, editor: tweakEditor({ default: value }) });
+    return { id: `key:${key}`, type: 'key', name: key, file: CONTENT_FILE, page: u?.page ?? '', ...(u?.title ? { title: u.title } : {}), spec, value, refs: u?.refs ?? [], problems };
+  };
+  for (const key of uses.keys()) rows.push(row(key));
+  for (const key of Object.keys(doc.keys).sort()) if (!uses.has(key)) rows.push(row(key));
   return rows;
 }
 
@@ -230,6 +305,8 @@ export function contentTable(kind: ProjectKind, files: Record<string, string | u
     if (kind === 'design') rows.push(...boardRows(p.file, p.title ?? p.file, src, !!p.locked, o.missing?.[p.file], embedded));
     else rows.push(...embedRows(p.file, p.page, src, files));
   }
+  // only an adopted work has keys; a single-language work's table is the one above
+  if (files[CONTENT_FILE] !== undefined) rows.push(...keyRows(kind, files, o));
   return { rows, problems: rows.filter((r) => r.problems.length).length };
 }
 
@@ -237,7 +314,7 @@ export function contentRow(table: ContentTable, id: string): ContentRow | undefi
   return table.rows.find((r) => r.id === id);
 }
 
-export type ContentSetError = 'noRow' | 'badValue' | 'locked' | 'noProps';
+export type ContentSetError = 'noRow' | 'badValue' | 'locked' | 'noProps' | 'noContent' | 'noKey' | 'keyTaken' | 'badKey';
 export type ContentSetResult = { ok: true; file: string; source: string; summary: string } | { ok: false; code: ContentSetError; params?: Record<string, string> };
 
 /** Is `value` something this editor can hold? `null` is allowed only where it resets an embed. */
@@ -263,6 +340,16 @@ export function setContentValue(kind: ProjectKind, files: Record<string, string 
   const row = contentRow(contentTable(kind, files, o), id);
   if (!row) return { ok: false, code: 'noRow', params: { id } };
   if (row.locked) return { ok: false, code: 'locked', params: { id } };
+  if (row.type === 'key') {
+    if (value === null || !contentValueFits(row.spec, value)) return { ok: false, code: 'badValue', params: { id } };
+    const doc = parseContent(files[CONTENT_FILE]);
+    const e: ContentEntry = { ...(doc.keys[row.name] ?? {}) };
+    // a language-free value stays one; text is the source language's
+    if ('value' in e || (!(row.name in doc.keys) && typeof value !== 'string') || row.spec?.editor !== 'text') e.value = value;
+    else e[doc.source] = value;
+    doc.keys[row.name] = e;
+    return { ok: true, file: CONTENT_FILE, source: stringifyContent(doc), summary: `${row.name} → ${JSON.stringify(value)}` };
+  }
   const source = files[row.file]!;
   if (row.type === 'prop') {
     if (value === null || !contentValueFits(row.spec, value)) return { ok: false, code: 'badValue', params: { id } };
@@ -302,6 +389,12 @@ export function dropContentValue(kind: ProjectKind, files: Record<string, string
   if (!row) return { ok: false, code: 'noRow', params: { id } };
   if (row.locked) return { ok: false, code: 'locked', params: { id } };
   if (row.type === 'embed') return setContentValue(kind, files, id, null, o);
+  if (row.type === 'key') {
+    const doc = parseContent(files[CONTENT_FILE]);
+    if (!(row.name in doc.keys)) return { ok: false, code: 'noRow', params: { id } };
+    delete doc.keys[row.name];
+    return { ok: true, file: CONTENT_FILE, source: stringifyContent(doc), summary: `remove ${row.name}` };
+  }
   const source = files[row.file]!;
   const doc = parseDc(source);
   if (!row.spec || !doc.propsValue) return { ok: false, code: 'noRow', params: { id } };
@@ -315,3 +408,210 @@ function encodeProps(props: Record<string, PropSpec>, quote: string): string {
   const text = JSON.stringify(props).replace(/&/g, '&amp;');
   return quote === "'" ? text.replace(/'/g, '&#39;') : text.replace(/"/g, '&quot;');
 }
+
+// ------------------------------------------------------------ adopt and rename (.design/content-i18n.md §13)
+
+export type ContentWriteResult = { ok: true; files: Record<string, string>; summary: string } | { ok: false; code: ContentSetError; params?: Record<string, string> };
+
+/** Inline formatting a key's text may keep (`Pay <b>monthly</b>`); anything else makes the element a container. */
+const INLINE = new Set(['b', 'strong', 'i', 'em', 'u', 'a', 'span', 'br', 'code', 'small', 'sub', 'sup', 'mark', 's']);
+const SKIP = new Set(['script', 'style', 'helmet', 'title', 'x-embed', 'dc-import', 'aside', 'svg', 'textarea', 'select', 'option']);
+const ROLE: Record<string, string> = { h1: 'title', h2: 'heading', h3: 'subheading', h4: 'subheading', h5: 'subheading', h6: 'subheading', li: 'item', a: 'link', button: 'button', label: 'label', blockquote: 'quote', img: 'image', figcaption: 'caption', th: 'cell', td: 'cell' };
+const TEXT_ATTRS = ['alt', 'title', 'placeholder', 'aria-label'];
+
+const slug = (s: string) => s.toLowerCase().replace(/\.dc\.html$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'page';
+
+/** The language words are written in, by script: what an adopted work calls its source when none is given. */
+function guessLanguage(texts: string[]): string {
+  const all = texts.join(' ');
+  if (/[\u3040-\u30ff]/.test(all)) return 'ja';
+  if (/[\uac00-\ud7af]/.test(all)) return 'ko';
+  if (/[\u4e00-\u9fff]/.test(all)) return 'zh';
+  return 'en';
+}
+
+/** Can this element's whole content become one key's text: words, maybe with inline formatting, no holes? */
+function adoptable(el: DcElement): boolean {
+  if (SKIP.has(el.tag) || el.tag.startsWith('sc-') || el.ns !== 'html') return false;
+  if (el.attrs.some((a) => a.name === 'data-t')) return false;
+  for (let p = el.parent; p; p = p.parent) if (p.tag.startsWith('sc-') || SKIP.has(p.tag) || p.attrs.some((a) => a.name === 'data-t')) return false;
+  let text = false;
+  const walk = (n: DcElement): boolean => {
+    for (const c of n.children) {
+      if (c.kind === 'text') {
+        if (c.text.includes('{{')) return false;
+        if (c.text.trim()) text = true;
+      } else if (c.kind === 'el') {
+        if (!INLINE.has(c.tag) || c.attrs.some((a) => a.value.includes('{{'))) return false;
+        if (!walk(c)) return false;
+      }
+    }
+    return true;
+  };
+  return walk(el) && text;
+}
+
+/**
+ * Move a work's copy and values into content.json, on demand (adding a first language, or asked for
+ * by name): every literal text block gets a `data-t` key and leaves the page, every attribute a person
+ * reads (`alt`, `title`, `placeholder`, `aria-label`) a `data-t-<attr>`, every declared artboard value
+ * and every value an embed sets a `"key"`. Holes, lists and scripts stay as they are; an imported
+ * artboard's copy is the canvas's and is left alone. Run again, it takes only what is still literal.
+ * Returns only the files it changed (content.json among them), for one undo step.
+ */
+export function adoptContent(kind: ProjectKind, files: Record<string, string | undefined>, o: { source?: string } = {}): ContentWriteResult {
+  const pages = pagesOf(kind, files);
+  if (!pages.length) return { ok: false, code: 'noContent' };
+  const had = files[CONTENT_FILE] !== undefined;
+  const doc = parseContent(files[CONTENT_FILE]);
+  const taken = new Set(Object.keys(doc.keys));
+  const fresh = (base: string) => {
+    let k = base;
+    for (let n = 2; taken.has(k); n++) k = `${base}-${n}`;
+    taken.add(k);
+    return k;
+  };
+  const texts: string[] = [];
+  const pending: { key: string; text?: string; value?: unknown }[] = [];
+  const out: Record<string, string> = {};
+  for (const p of pages) {
+    const src = files[p.file];
+    if (src === undefined) continue;
+    const doc0 = parseDc(src);
+    const prefix = slug(kind === 'design' ? p.file.split('/').pop()! : p.page);
+    const edits: { start: number; end: number; text: string }[] = [];
+    const whole = new Set<DcElement>();
+    const insideWhole = (el: DcElement) => {
+      for (let q = el.parent; q; q = q.parent) if (whole.has(q)) return true;
+      return false;
+    };
+    for (const el of doc0.elements) {
+      // what sits inside a block that became one key goes with that key's text
+      if (insideWhole(el)) continue;
+      const set: Record<string, string | null> = {};
+      const role = (attr(el, 'id') && slug(attr(el, 'id')!)) || ROLE[el.tag] || 'text';
+      for (const name of TEXT_ATTRS) {
+        const v = attr(el, name);
+        if (v === undefined || !v.trim() || v.includes('{{') || attr(el, `data-t-${name}`) !== undefined) continue;
+        if (el.parent && [...(function* () { for (let q: DcElement | null = el.parent; q; q = q.parent) yield q; })()].some((q) => q.tag.startsWith('sc-'))) continue;
+        const key = fresh(`${prefix}.${role}.${name}`);
+        pending.push({ key, text: decodeEntities(v) });
+        texts.push(v);
+        set[name] = null;
+        set[`data-t-${name}`] = key;
+      }
+      const takes = !!el.inner && adoptable(el);
+      if (takes) {
+        whole.add(el);
+        const inner = src.slice(el.inner!.start, el.inner!.end).trim();
+        const key = fresh(`${prefix}.${role}`);
+        pending.push({ key, text: inner });
+        texts.push(inner);
+        set['data-t'] = key;
+      }
+      if (Object.keys(set).length) {
+        const tag = src.slice(el.startTag.start, el.startTag.end);
+        edits.push({ start: el.startTag.start, end: el.startTag.end, text: editTag(tag, set) });
+      }
+      if (takes) edits.push({ start: el.inner!.start, end: el.inner!.end, text: '' });
+    }
+    let next = src;
+    for (const e of [...edits].sort((a, b) => b.start - a.start)) next = next.slice(0, e.start) + e.text + next.slice(e.end);
+
+    // values: an artboard's own declarations, then what each embed sets
+    if (kind === 'design') {
+      const d = parseDc(next);
+      if (d.propsValue) {
+        const { range, quote } = d.propsValue;
+        const props = JSON.parse(decodeEntities(next.slice(range.start, range.end))) as Record<string, PropSpec>;
+        let changed = false;
+        for (const [name, spec] of boardTweaks(props)) {
+          if (typeof spec.key === 'string' || !('default' in spec)) continue;
+          const key = fresh(`${prefix}.${slug(name)}`);
+          const v = spec.default;
+          const textual = typeof v === 'string' && (!spec.editor || spec.editor === 'text');
+          pending.push(textual ? { key, text: v as string } : { key, value: v });
+          if (textual) texts.push(v as string);
+          const { default: _d, ...rest } = props[name];
+          void _d;
+          props[name] = { ...rest, ...(!rest.editor && !textual ? { editor: tweakEditor(spec) } : {}), key };
+          changed = true;
+        }
+        if (changed) next = next.slice(0, range.start) + encodeProps(props, quote) + next.slice(range.end);
+      }
+    }
+    const d2 = parseDc(next);
+    const tagEdits: { start: number; end: number; text: string }[] = [];
+    const seenBoards = new Map<string, number>();
+    for (const e of embedsOf(d2)) {
+      const entries = Object.entries(e.set).filter(([n, v]) => !n.startsWith('$') && !keyOf(v));
+      if (!entries.length) continue;
+      const boardSlug = slug(e.src.split('/').pop()!);
+      const n = (seenBoards.get(boardSlug) ?? 0) + 1;
+      seenBoards.set(boardSlug, n);
+      const base = `${prefix}.${boardSlug}${n > 1 ? `-${n}` : ''}`;
+      const set = { ...e.set };
+      for (const [name, v] of entries) {
+        const key = fresh(`${base}.${slug(name)}`);
+        pending.push(typeof v === 'string' && !/^#|^rgb|^hsl/i.test(v) ? { key, text: v } : { key, value: v });
+        set[name] = { key };
+      }
+      tagEdits.push({ start: e.el.startTag.start, end: e.el.startTag.end, text: editTag(next.slice(e.el.startTag.start, e.el.startTag.end), { 'data-props': JSON.stringify(set) }) });
+    }
+    for (const e of tagEdits.sort((a, b) => b.start - a.start)) next = next.slice(0, e.start) + e.text + next.slice(e.end);
+    if (next !== src) out[p.file] = next;
+  }
+  if (!pending.length) return { ok: true, files: {}, summary: 'nothing to adopt' };
+  if (!had) {
+    doc.source = o.source ?? guessLanguage(texts);
+    doc.locales = [doc.source];
+  }
+  for (const p of pending) doc.keys[p.key] = p.text !== undefined ? { [doc.source]: p.text } : { value: p.value };
+  out[CONTENT_FILE] = stringifyContent(doc);
+  return { ok: true, files: out, summary: `adopt ${pending.length} keys` };
+}
+
+/** Rename a key in content.json and in every page that names it (`data-t`, `data-t-<attr>`, `"key"` in data-props). */
+export function renameContentKey(kind: ProjectKind, files: Record<string, string | undefined>, from: string, to: string): ContentWriteResult {
+  const doc = parseContent(files[CONTENT_FILE]);
+  if (files[CONTENT_FILE] === undefined || !(from in doc.keys)) return { ok: false, code: 'noKey', params: { id: from } };
+  if (!isContentKey(to)) return { ok: false, code: 'badKey', params: { id: to } };
+  if (to in doc.keys) return { ok: false, code: 'keyTaken', params: { id: to } };
+  const out: Record<string, string> = {};
+  doc.keys[to] = doc.keys[from];
+  delete doc.keys[from];
+  for (const st of Object.values(doc.state ?? {}))
+    if (from in st) {
+      st[to] = st[from];
+      delete st[from];
+    }
+  out[CONTENT_FILE] = stringifyContent(doc);
+  const swap = (v: unknown): unknown => (keyOf(v) === from ? { ...(v as object), key: to } : v);
+  for (const p of pagesOf(kind, files)) {
+    const src = files[p.file];
+    if (src === undefined || !src.includes(from)) continue;
+    const d = parseDc(src);
+    const edits: { start: number; end: number; text: string }[] = [];
+    for (const el of d.elements) {
+      const set: Record<string, string> = {};
+      for (const a of el.attrs) if ((a.name === 'data-t' || a.name.startsWith('data-t-')) && a.value === from) set[a.name] = to;
+      if (el.tag === 'x-embed') {
+        const props = embedProps(attr(el, 'data-props'));
+        if (Object.values(props).some((v) => keyOf(v) === from)) set['data-props'] = JSON.stringify(Object.fromEntries(Object.entries(props).map(([k, v]) => [k, swap(v)])));
+      }
+      if (Object.keys(set).length) edits.push({ start: el.startTag.start, end: el.startTag.end, text: editTag(src.slice(el.startTag.start, el.startTag.end), set) });
+    }
+    let next = src;
+    for (const e of edits.sort((a, b) => b.start - a.start)) next = next.slice(0, e.start) + e.text + next.slice(e.end);
+    const dp = parseDc(next).propsValue;
+    if (dp) {
+      const props = JSON.parse(decodeEntities(next.slice(dp.range.start, dp.range.end))) as Record<string, PropSpec>;
+      let changed = false;
+      for (const spec of Object.values(props)) if (spec && typeof spec === 'object' && spec.key === from) ((spec.key = to), (changed = true));
+      if (changed) next = next.slice(0, dp.range.start) + encodeProps(props, dp.quote) + next.slice(dp.range.end);
+    }
+    if (next !== src) out[p.file] = next;
+  }
+  return { ok: true, files: out, summary: `rename ${from} → ${to}` };
+}
+

@@ -68,6 +68,8 @@ export type ToRuntime =
       images?: Record<string, string>;
       /** a motion scene (with `slide`): drawn in one format, stopped at a time */
       motion?: MotionStageInfo;
+      /** an adopted work: content.json's values by key in the language shown, for `data-t` and `"key"` (`.design/content-i18n.md` §13); none for a single-language work */
+      content?: Record<string, unknown>;
     }
   | { dc: 'select'; tid: number | null; selection?: number[] }
   | { dc: 'hover'; tid: number | null }

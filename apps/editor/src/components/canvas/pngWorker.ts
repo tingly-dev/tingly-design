@@ -6,6 +6,7 @@ import { htmlLang } from '../../i18n';
 import { dataUrlBlob } from '../../imageExport';
 import { host, supports } from '../../sdk/runtime';
 import { useStore } from '../../store';
+import { contentValuesOf } from '../../contentValues';
 import { installedFaces, installedOf } from '../ds/ds';
 import { fontsForBoards } from './boardExport';
 
@@ -45,7 +46,7 @@ async function draw(task: PngTask, signal: AbortSignal): Promise<Blob | 'changed
     function receive(e: MessageEvent<FromRuntime>) {
       if (e.source !== frame.contentWindow || !e.data) return;
       const m = e.data;
-      if (m.dc === 'ready') send({ dc: 'render', file, source, files, props: {}, mode: 'edit', selected: null, base, faces });
+      if (m.dc === 'ready') send({ dc: 'render', file, source, files, props: {}, mode: 'edit', selected: null, base, faces, content: contentValuesOf(useStore.getState()) });
       // The native runtime's exportPng, not the menu's download or any script supplied by the requester.
       if (!requested && m.dc === 'rendered' && m.file === file && m.source === source) {
         requested = true;

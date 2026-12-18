@@ -46,6 +46,10 @@ import { answerSnaps } from '@dc/export/snap';
 import { answerPptxCapture } from './pptxCapture';
 import { post } from './post';
 import { Boundary, DcComponent, host, docFor, type Ctx } from './template';
+import { setContentValues } from './contentValues';
+
+/** the content map of the last render, to tell a change of words from a repeat */
+const contentRef: { last: Record<string, unknown> | null } = { last: null };
 import type { Drag, Handle, MoveEntry, Resize } from './runtime/types';
 import { alignSets, box, distributeSets, handleSpots, marqueeHits, moveSets, outSet, placeSets, rectOf, spotAt, type GeometryCtx } from './runtime/geometry';
 import { BLUE, drawBoxes, drawPointers, type OverlayCtx, type PointerNode } from './runtime/overlay';
@@ -1592,7 +1596,10 @@ function onMessage(m: ToRuntime) {
       (m.faces ?? '') !== current.faces ||
       (m.base ?? '') !== current.base ||
       m.images !== current.images ||
-      drawn(motion) !== drawn(current.motion);
+      drawn(motion) !== drawn(current.motion) ||
+      (m.content ?? null) !== contentRef.last;
+    contentRef.last = m.content ?? null;
+    setContentValues(m.content);
     if (m.mode !== current.mode || m.source !== current.source) current.step = 0;
     Object.assign(current, { file: m.file, source: m.source, files: m.files, props: m.props, mode: m.mode, selected: m.selected, selection: m.selection ?? (m.selected != null ? [m.selected] : []), slide, faces: m.faces ?? '', base: m.base ?? '', images: m.images, motion });
     document.documentElement.dataset.mode = m.mode;
