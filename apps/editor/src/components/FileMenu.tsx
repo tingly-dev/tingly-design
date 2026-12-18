@@ -1,4 +1,5 @@
 import { canImportMaterial } from '../sdk/actions';
+import { canCallApi } from '../api';
 import { editorQuery, legacyBackend, showExports, supports } from '../sdk/runtime';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -74,7 +75,9 @@ export function FileMenu({
     const original = target;
     const partial = accepts.length !== original.accepts.length;
     target = {
-      accepts, // linked pages require a separate server operation
+      accepts,
+      // linked pages need the server's own operation (`linkedPages`)
+      ...(original.page && canCallApi('linkPage') ? { page: original.page } : {}),
       what: partial ? accepts.map(m => t(`importer.material.${m}`)).join(t('importer.listSeparator')) : original.what,
       run: (picked, at) => {
         // A drop can contain unsupported files too. Keep supporting files and

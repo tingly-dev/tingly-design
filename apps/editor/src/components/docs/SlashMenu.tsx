@@ -5,6 +5,7 @@ import { t as tModule } from '../../i18n';
 import { dateLocale } from './docs';
 import { fence } from './docEditing';
 import { pickImage } from './imageNode';
+import { canCallApi } from '../../api';
 
 /**
  * The doc editor's slash menu: the items it offers, the matching, the insertion and its placement under
@@ -18,6 +19,8 @@ export interface SlashItem {
   key: BlockKey;
   hint: string;
   run: (e: Editor) => void;
+  /** offered only while this answers true (a backend without the operation leaves it out) */
+  available?: () => boolean;
 }
 
 /** How the editor opens the page picker for the cursor; registered by the mounted `DocEditor`. */
@@ -39,7 +42,7 @@ export const SLASH: SlashItem[] = [
   { key: 'hr', hint: 'divider rule hr', run: (e) => e.chain().focus().setHorizontalRule().run() },
   { key: 'date', hint: 'date today', run: (e) => e.chain().focus().insertContent(new Date().toLocaleDateString(dateLocale(), { year: 'numeric', month: 'long', day: 'numeric' })).run() },
   { key: 'image', hint: 'image picture upload', run: (e) => pickImage(e) },
-  { key: 'link', hint: 'linked page project another canvas slide dashboard picture', run: (e) => linkPicker.current(e) },
+  { key: 'link', hint: 'linked page project another canvas slide dashboard picture', run: (e) => linkPicker.current(e), available: () => canCallApi('linkPage') },
 ];
 
 /** The slash typed so far and the cursor's line on screen. */
@@ -74,7 +77,8 @@ export function SlashMenu({ at, children }: { at: SlashAt; children: ReactNode }
 
 export function matches(q: string): SlashItem[] {
   const s = q.trim().toLowerCase();
-  return s ? SLASH.filter((i) => tModule(`docs.block.${i.key}`).toLowerCase().includes(s) || i.hint.includes(s) || i.key.startsWith(s)) : SLASH;
+  const offered = SLASH.filter((i) => !i.available || i.available());
+  return s ? offered.filter((i) => tModule(`docs.block.${i.key}`).toLowerCase().includes(s) || i.hint.includes(s) || i.key.startsWith(s)) : offered;
 }
 
 /** Insert the item at the cursor: the typed slash goes, the menu closes, then the item runs. */

@@ -94,6 +94,25 @@ regenerate `agent.json` and `skills/` with `node --import tsx go/script/agent.mj
 from the repository root (`--check` reports drift). The browser check is
 `python3 -I apps/editor/test/backend_agent.py` after building the sandbox.
 
+## Linked pages
+
+Set `Options.Pages` to turn on linked pages ("A page from another project…" in
+canvas, slides, motion and docs): health says `linkedPages:true` and the
+handler serves `link-sources`, `link-page`, `link-check`, `link-refresh`,
+`link-poster`, `link-undo` and `link-unlink` as Node does, with Node's records
+and file layout. Nil changes nothing.
+
+The `PageRenderer` only draws one page as a PNG: open your own editor at
+`<editor>?p=<Project>&lang=<Lang>` in a browser that carries the person's
+session (a cookie for the editor's address, never an extra header), wait for
+`window.tinglyDesign`, call `pick(Pick)` when Pick is set, then `run(Item)`,
+and return the `image/png` file it gave back. Keep the browser's sandbox on.
+The handler checks the bytes are a PNG, draws one page at a time, and holds no
+lock while you draw (the editor calls this API back). `examples/go-host`'s
+`ChromeRenderer` is a standard-library reference over
+`--remote-debugging-pipe`; see [.design/go-linked-pages.md](../.design/go-linked-pages.md).
+The browser check is `RENDER_CHROME=<chrome> python3 -I apps/editor/test/backend_linked.py`.
+
 ## Dashboard queries
 
 Health grants `query` when this build can open SQLite (`mattn/go-sqlite3`
@@ -154,7 +173,8 @@ backend verifier. Unsupported routes return 404, not fake successes.
   file writes, events, journal, entries, asset inventory, uploads and dashboard queries. Browser
   raw access (`assets`) is separate and off with a token. No purge, aliases,
   linked folders, Git or general export. The agent is the host's
-  (`Options.Agent`); version history is below.
+  (`Options.Agent`), and so is drawing linked pages (`Options.Pages`); version
+  history is below.
 - Project ZIP is separate: `archive:true`, `archiveFull:true`,
   `importArchive:true`, `claudeDesign:true`, `export:false`. Hosts must authorize the source for
   reads and require creation/write permission on import. Both use the normal

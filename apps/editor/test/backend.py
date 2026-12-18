@@ -465,6 +465,13 @@ def run(browser, backend):
             design_systems(page, projects, sdk)
             go_parity(page, base, projects, sdk)
             local_transfers(page, projects, sdk)
+            # no page renderer (td-server has none): no linked pages, in the menu or the doc's slash menu
+            page.goto(base + '/?p=docs&lang=en')
+            page.locator('button[aria-label="Import / Export"]').first.click()
+            expect(page.locator('.menu .mi').first).to_be_visible()
+            expect(page.locator('.menu .mi', has_text='A page from another project')).to_have_count(0)
+            page.keyboard.press('Escape')
+            print('go linked pages off without a renderer OK', flush=True)
             if os.getenv('G5_SHOTS'):
                 for lang in ['en', 'zh']:
                     for theme in ['light', 'dark']:
