@@ -32,7 +32,7 @@ const { tmpdir } = await import('node:os');
 const { join } = await import('node:path');
 const work = await mkdtemp(join(tmpdir(), 'td-golden-'));
 const samples = new URL('../../projects/', import.meta.url).pathname;
-for (const [from, to] of [['tingly-box-usage-dashboard', 'tingly-box-usage-dashboard'], ['tingly-design-guide-doc', 'doc'], ['tingly-design-intro-slides', 'deck'], ['tingly-design-intro-slides', 'deck2'], ['tingly-design-system', 'system'], ['tingly-box-console-canvas', 'canvas']]) await cp(join(samples, from), join(work, to), { recursive: true });
+for (const [from, to] of [['tingly-box-usage-dashboard', 'tingly-box-usage-dashboard'], ['tingly-design-guide-doc', 'doc'], ['tingly-design-intro-slides', 'deck'], ['tingly-design-intro-slides', 'deck2'], ['tingly-design-system', 'system'], ['tingly-box-console-canvas', 'canvas'], ['tingly-design-system', 'regen']]) await cp(join(samples, from), join(work, to), { recursive: true });
 process.env.DC_PROJECTS = work;
 const { callTool, ConnectorError } = await import('../../apps/server/src/connectors.ts');
 const { fillArgs, cleanParams } = await import('../../packages/core/src/dash.ts');
@@ -153,5 +153,58 @@ const cdText = JSON.stringify(cd, null, 1) + '\n';
 if (process.argv.includes('--check')) {
   if ((await readFile(cdFile, 'utf8').catch(() => '')) !== cdText) throw new Error('Regenerate go/testdata/claude-design.json: node --import tsx go/script/core.mjs');
 } else await writeFile(cdFile, cdText);
+// A design system's generated files rebuilt after each kind of source change (store/dsAssets.ts regenDs through
+// routes/shared.ts afterDsChange): every file of the project by hash, and the file events, after each step (go/regen_test.go).
+{
+  const { subscribe } = await import('../../apps/server/src/hub.ts');
+  const R = 'regen';
+  const dir = join(work, R);
+  // a system whose generated files were never written (or went stale while no server ran), with a card for a component that is gone
+  for (const f of ['tokens.css', 'manifest.json', 'api']) await rm(join(dir, f), { recursive: true, force: true });
+  const { mkdir } = await import('node:fs/promises');
+  await mkdir(join(dir, 'api/components'), { recursive: true });
+  await writeFile(join(dir, 'api/components/Gone.md'), '# Gone\n');
+  const versionOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 12);
+  const now = async (rel) => readFile(join(dir, rel), 'utf8').catch(() => null);
+  let events = [];
+  subscribe(R, (e) => {
+    if (e.type === 'file' || e.type === 'delete') events.push({ type: e.type, path: e.path, actor: e.actor });
+  });
+  const snapshot = async () => {
+    const files = {};
+    for (const e of (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile())) {
+      const rel = join(e.parentPath ?? e.path, e.name).slice(dir.length + 1).replaceAll('\\', '/');
+      if (rel.split('/').some((p) => p.startsWith('.'))) continue;
+      files[rel] = createHash('sha256').update(await readFile(join(dir, rel))).digest('hex');
+    }
+    return Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
+  };
+  const put = async (rel, content) => ({ method: 'PUT', path: `/api/projects/${R}/file?path=${encodeURIComponent(rel)}`, body: { content, baseVersion: (await now(rel)) === null ? null : versionOf(await now(rel)), actor: 'human' } });
+  const regen = [];
+  const run = async (label, req) => {
+    events = [];
+    const init = { method: req.method };
+    if (req.raw !== undefined) init.body = req.raw;
+    else if (req.body !== undefined) Object.assign(init, { headers: { 'content-type': 'application/json' }, body: JSON.stringify(req.body) });
+    const r = await app.request(req.path, init);
+    regen.push({ label, ...req, status: r.status, events, files: await snapshot() });
+  };
+  const tokens = await now('tokens.json');
+  const hex = /#[0-9a-fA-F]{6}\b/.exec(tokens)[0];
+  await run('open writes what is missing and removes a stale card', { method: 'GET', path: `/api/projects/${R}/files` });
+  await run('open again changes nothing', { method: 'GET', path: `/api/projects/${R}/files` });
+  await run('a token changes', await put('tokens.json', tokens.replace(hex, '#123456')));
+  await run('the index is retitled', await put('design-system.json', (await now('design-system.json')).replace(/"title":\s*"[^"]*"/, '"title": "Renamed <System>"')));
+  await run('a component README changes', await put('components/Badge/README.md', (await now('components/Badge/README.md')) + '\nA new closing line.\n'));
+  await run('a component README goes', { method: 'DELETE', path: `/api/projects/${R}/file?path=${encodeURIComponent('components/Eyebrow/README.md')}&baseVersion=${versionOf(await now('components/Eyebrow/README.md'))}` });
+  await run('an asset is uploaded', { method: 'POST', path: `/api/projects/${R}/assets?dir=assets/Marks&name=dot.svg`, raw: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><circle cx="1" cy="1" r="1"/></svg>' });
+  await run('the README is edited (not a source: nothing rebuilt)', await put('README.md', '# Only words\n'));
+  await run('a section is written', await put('Voice.md', '# Voice\n\nShort sentences.\n'));
+  const regenFile = new URL('../testdata/regen.json', import.meta.url);
+  const regenText = JSON.stringify(regen, null, 1) + '\n';
+  if (process.argv.includes('--check')) {
+    if ((await readFile(regenFile, 'utf8').catch(() => '')) !== regenText) throw new Error('Regenerate go/testdata/regen.json: node --import tsx go/script/core.mjs');
+  } else await writeFile(regenFile, regenText);
+}
 await rm(work, { recursive: true, force: true });
 process.exit(0);

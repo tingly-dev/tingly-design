@@ -75,7 +75,9 @@ func TestDuplicateProjects(t *testing.T) {
 				t.Fatal("wrong title")
 			}
 			for path, f := range orig {
-				if path != index && path != "renders/a.dc.html" && copy[path] != f {
+				// a system's generated files name its title, which the copy changed: opening rebuilds them
+				rebuilt := kind == "design-system" && (path == "tokens.css" || path == "manifest.json")
+				if path != index && path != "renders/a.dc.html" && !rebuilt && copy[path] != f {
 					t.Fatal("missing", path)
 				}
 			}

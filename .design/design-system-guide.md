@@ -1,6 +1,6 @@
 # 设计系统的生成文件：manifest.json、api/ 卡片与 README 末尾的两节
 
-状态：**已实施**。生成在 `packages/core/src/dsGenerated.ts`（`dsGenerated`、`readProps`、`tokensCard`、`componentCard`、`assetCard`、`dsManifest`、`withConsumingGuide`），写入在服务端 `regenDs`（`apps/server/src/store/dsAssets.ts`），触发在 `afterDsChange`（`apps/server/src/routes/shared.ts`）。上游参照：原版 Design System 类型 2026-12-15 版的 `format.md`（“manifest.json (generated, v3)”“Reading a published design system”）和页面代码里同名的生成段。
+状态：**已实施**。生成在 `packages/core/src/dsGenerated.ts`（`dsGenerated`、`readProps`、`tokensCard`、`componentCard`、`assetCard`、`dsManifest`、`withConsumingGuide`），写入在服务端 `regenDs`（`apps/server/src/store/dsAssets.ts`），触发在 `afterDsChange`（`apps/server/src/routes/shared.ts`）。Go 后端（`go/regen.go`）在同样的时机用同一份 core 代码（`go/core.js` 的 `dsRegenReads` / `dsRegen`）重建，逐字节对照 Node 的输出（`go/testdata/regen.json`）。上游参照：原版 Design System 类型 2026-12-15 版的 `format.md`（“manifest.json (generated, v3)”“Reading a published design system”）和页面代码里同名的生成段。
 
 ## 1. 要解决的问题
 

@@ -130,6 +130,16 @@ the painted starter cover are core's code (`dsCopy`, `dsRecord`, `dsRemove`
 in `go/core.js`); `testdata/ds.json` holds Node's files and answers, which Go
 reproduces byte for byte (times aside).
 
+A design-system project's generated files (`tokens.css`, `manifest.json`, the
+`api/` cards and the README's "Consuming this system" appendix) are rebuilt as
+Node's `regenDs` does, by core's code (`dsRegenReads`, `dsRegen`) and at the
+same moments: when its files are read (opening), after a write, delete or
+upload of a source (`tokens.json`, `design-system.json`, `components/`,
+`assets/`, `fonts/`, a section `*.md`) and when the watcher sees an outside
+change to one. Each rebuilt file is published as a `file` (or `delete`) event
+and not journaled. `testdata/regen.json` holds Node's files and events after
+each kind of change, which `regen_test.go` reproduces byte for byte.
+
 ## Boundaries
 
 Like Box's `internal/server/server_webui_api.go` and `internal/middleware/auth.go`,
@@ -194,8 +204,8 @@ backend verifier. Unsupported routes return 404, not fake successes.
   arbitrary files. Restricted project text aborts the copy instead of silently
   dropping a document. An exclusive lifecycle lock and hidden staging folder
   protect publication within this single writer. The 512 KiB index limit still
-  applies; other files stream without an aggregate quota. Go preserves token
-  derivatives as-is; Node may regenerate the title comment in `tokens.css`.
+  applies; other files stream without an aggregate quota. A design system's
+  generated files are rebuilt for the copy's title when it is first opened.
 - List and resolve recognize existing project folders by regular index file,
   in core priority order. `files` and writes share a per-kind allowlist:
 

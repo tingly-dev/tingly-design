@@ -140,6 +140,9 @@ func (s *session) storeResource(dir *os.Root, rel string, data []byte) error {
 	if created {
 		s.publish(object{"type": "assets", "path": rel})
 	}
+	if err == nil && dsSourceChanged(dir, rel) {
+		s.regenDs(dir, "human")
+	}
 	return err
 }
 

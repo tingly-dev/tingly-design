@@ -60,7 +60,8 @@ func (s *session) subscribe(h *Handler, name string, dir *os.Root) (chan []byte,
 		s.watch = &projectWatch{h, name, time.NewTicker(watchInterval), info, versions}
 		s.listeners = make(map[chan []byte]bool)
 	}
-	ch := make(chan []byte, 8)
+	// a design system's rebuild publishes a file per generated card in one burst
+	ch := make(chan []byte, 64)
 	s.listeners[ch] = true
 	return ch, nil
 }
@@ -140,6 +141,12 @@ func (h *Handler) poll(name string, s *session, ch chan []byte) bool {
 		s.publish(event)
 		if saved {
 			s.publish(object{"type": "journal", "entry": entry})
+		}
+	}
+	for _, entry := range entries {
+		if dsSourceChanged(dir, entry.File) {
+			s.regenDs(dir, actor)
+			break
 		}
 	}
 	return true
