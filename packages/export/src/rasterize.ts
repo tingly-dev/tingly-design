@@ -106,6 +106,47 @@ async function cutSheet(href: string, points: Set<number>): Promise<string | nul
 }
 
 /**
+ * Where a picture's fonts come from: a stylesheet's URL, one font file of a family, or a style block's own
+ * `@font-face` rules (descriptors kept) with the address their relative files resolve against.
+ */
+export type FontSource = string | { family: string; url: string } | { css: string; base: string };
+
+/** `url` against `base`; a base's query (`?v=3`, a cache buster) is not part of the folder. Null when it cannot be read. */
+function against(url: string, base: string): string | null {
+  try {
+    return new URL(url.replace(/&amp;/g, '&'), base.split('?')[0] || undefined).href;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The web fonts a piece of markup names, as `fontCss` takes them: every `<link rel="stylesheet">`, every
+ * sheet a `<style>` block `@import`s, and the `@font-face` rules the blocks declare themselves, relative
+ * addresses read against `base` (where the page's files are served). It reads the text, not a live
+ * document, so it serves a page drawn in a sandboxed frame the editor cannot look into: an artboard's
+ * `<helmet>` as well as a page of its own (`htmlToPng`).
+ */
+export function fontSources(markup: string, base: string): FontSource[] {
+  const sheets: string[] = [];
+  const faces: string[] = [];
+  const add = (url: string | undefined) => {
+    const href = url ? against(url.trim(), base) : null;
+    if (href && !sheets.includes(href)) sheets.push(href);
+  };
+  for (const [tag] of markup.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/\brel\s*=\s*["']?stylesheet\b/i.test(tag)) continue;
+    const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
+    add(href?.[1] ?? href?.[2] ?? href?.[3]);
+  }
+  for (const [, css] of markup.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    for (const m of css.matchAll(/@import\s+(?:url\(\s*(["']?)([^"')]+)\1\s*\)|(["'])([^"']+)\3)/gi)) add(m[2] ?? m[4]);
+    for (const [face] of css.matchAll(/@font-face\s*\{[^}]*\}/gi)) faces.push(face);
+  }
+  return faces.length ? [...sheets, { css: faces.join('\n'), base }] : sheets;
+}
+
+/**
  * `fontEmbedCSS` for web fonts named by stylesheet URLs (Google Fonts and the
  * like): each sheet is fetched, and each @font-face whose unicode-range covers
  * a character of `text` gets its file inlined as a data: URL; a Google Fonts
@@ -114,19 +155,25 @@ async function cutSheet(href: string, points: Set<number>): Promise<string | nul
  * is set in the fallback face. Run it where the network is reachable (the
  * editor, not a sandboxed frame), once per export.
  */
-export async function fontCss(sources: (string | { family: string; url: string })[], text = ''): Promise<string> {
+export async function fontCss(sources: FontSource[], text = ''): Promise<string> {
   const points = new Set(Array.from(text, (c) => c.codePointAt(0)!));
   points.add(0x20);
   const out: string[] = [];
+  const here = typeof location !== 'undefined' ? location.href : undefined;
   for (const source of sources) {
-    const href = new URL(typeof source === 'string' ? source : source.url, typeof location !== 'undefined' ? location.href : undefined).href;
+    let href: string;
     let css: string;
     if (typeof source === 'string') {
+      href = new URL(source, here).href;
       const cut = text && GOOGLE.test(href) ? await cutSheet(href, points) : null;
       const whole = cut ?? (await sheet(href));
       if (whole === null) continue;
       css = whole;
+    } else if ('css' in source) {
+      href = new URL(source.base.split('?')[0] || '.', here).href;
+      css = source.css;
     } else {
+      href = new URL(source.url, here).href;
       css = `@font-face{font-family:"${source.family.replace(/["\\]/g, '')}";src:url("${href}")}`;
     }
     for (const m of css.matchAll(/@font-face\s*\{[^}]*\}/g)) {

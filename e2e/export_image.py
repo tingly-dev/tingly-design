@@ -57,6 +57,68 @@ BOARD = os.path.join(REPO, 'projects/zz-export-board')
 BOARD2 = os.path.join(REPO, 'projects/zz-export-board-two')
 PNG1 = bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a5f645400000000049454e44ae426082')
 
+FONTS = os.path.join(REPO, 'projects/zz-export-fonts')
+MONOTON = 'https://fonts.googleapis.com/css2?family=Monoton'
+
+def differing(a, b):
+    """The share of pixels two pictures of one size draw differently."""
+    from PIL import Image, ImageChops
+    x, y = Image.open(a).convert('RGB'), Image.open(b).convert('RGB')
+    if x.size != y.size: return 1.0
+    diff = ImageChops.difference(x, y).convert('L').point(lambda v: 255 if v > 32 else 0)
+    return diff.histogram()[255] / (x.size[0] * x.size[1])
+
+async def fonts_in_artboards(pg):
+    """An artboard's web fonts are in its PNG (#903), whether its <helmet> names them with @import, a <link>,
+    or an @font-face of a file in the project: each picture is set in the wide Monoton, not in the fallback
+    face a board without the font is drawn in. From the editor's menu and from the command line alike."""
+    import urllib.request
+    shutil.rmtree(FONTS, ignore_errors=True)
+    os.makedirs(FONTS + '/fonts')
+    # the font file of the @font-face board, from the same sheet the other boards name
+    sheet = urllib.request.urlopen(urllib.request.Request(MONOTON, headers={'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'}), timeout=30).read().decode()
+    woff = sheet.split('url(')[-1].split(')')[0]
+    open(FONTS + '/fonts/monoton.woff2', 'wb').write(urllib.request.urlopen(woff, timeout=30).read())
+    text = lambda family: f'<div style="width:600px;height:160px;background:#fff"><p style="margin:0;padding:24px;font:64px {family};color:#111">FONTS 903</p></div>'
+    board = lambda helmet, family: f'<!doctype html><html><head><meta charset="utf-8"><script src="./support.js"></script></head><body><x-dc><helmet>{helmet}</helmet>{text(family)}</x-dc></body></html>'
+    boards = {
+        'Import': board(f'<style>@import url("{MONOTON}");</style>', "'Monoton',monospace"),
+        'Link': board(f'<link rel="stylesheet" href="{MONOTON}">', "'Monoton',monospace"),
+        'Face': board('<style>@font-face{font-family:"Local Mono";src:url(fonts/monoton.woff2) format("woff2")}</style>', "'Local Mono',monospace"),
+        'Plain': board('', 'monospace'),
+    }
+    for i, (name, src) in enumerate(boards.items()):
+        open(f'{FONTS}/{name}.dc.html', 'w').write(src)
+    open(FONTS + '/canvas.json', 'w').write(json.dumps({'v': 3, 'title': 'zf', 'launch': {'view': 'canvas'}, 'pages': [], 'boards': {
+        f'{n}.dc.html': {'x': 0, 'y': i * 220, 'w': 600, 'h': 160, 'title': n} for i, n in enumerate(boards)}}))
+    await pg.goto(BASE + '/?p=zz-export-fonts')
+    await pg.wait_for_selector('iframe', timeout=20000)
+    await pg.wait_for_timeout(3000)
+    shots = {}
+    for name in boards:
+        await pg.get_by_label(f'Export {name}').click()
+        shots[name] = await save(pg, f'img-font-{name}.png', lambda: pg.get_by_role('menuitem', name='PNG', exact=True).click(), 600, 160)
+    for name in ('Import', 'Link', 'Face'):
+        d = differing(shots[name], shots['Plain'])
+        check(f'editor: the {name} board’s PNG is set in its web font, not the fallback ({d:.1%} of pixels differ)', d > 0.03, d)
+    out = OUT + 'fonts-out'
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    for name in boards:
+        code, text_out = await cli('export', 'zz-export-fonts', '-n', '--as', 'png', '--board', name, '--out', out)
+        check(f'CLI: the {name} board exports', code == 0, text_out[-300:])
+    files = {n: os.path.join(out, f'zf-{n}.png') for n in boards}
+    if all(os.path.exists(f) for f in files.values()):
+        for name in ('Import', 'Link', 'Face'):
+            d = differing(files[name], files['Plain'])
+            check(f'CLI: the {name} board’s PNG is set in its web font, not the fallback ({d:.1%} of pixels differ)', d > 0.03, d)
+    else:
+        check('CLI: every font board was written', False, sorted(os.listdir(out)))
+    await pg.goto('about:blank')
+    await pg.wait_for_timeout(1000)
+    shutil.rmtree(FONTS, ignore_errors=True)
+    shutil.rmtree(out, ignore_errors=True)
+
 async def main():
     os.makedirs(OUT, exist_ok=True)
     shutil.rmtree(PIECE, ignore_errors=True)
@@ -150,6 +212,8 @@ async def main():
         shutil.rmtree(BOARD, ignore_errors=True)
         shutil.rmtree(BOARD2, ignore_errors=True)
         shutil.rmtree(shared, ignore_errors=True)
+
+        await fonts_in_artboards(pg)
 
         # docs: this tab
         await pg.goto(BASE + '/?p=tingly-design-guide-doc')

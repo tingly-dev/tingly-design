@@ -10,8 +10,18 @@ export const frames = new Map<string, HTMLIFrameElement>();
 /** Frames whose runtime is answering a root measurement, by request id. */
 const rootWaits = new Map<string, (m: RootMeasure) => void>();
 
+type Rendered = Extract<ToRuntime, { dc: 'render' }>;
+/** What each frame was last asked to draw beside its source: an export reads the fonts it loads from there. */
+const rendered = new Map<string, Pick<Rendered, 'files' | 'faces' | 'base'>>();
+
 export function post(file: string, msg: ToRuntime): void {
+  if (msg.dc === 'render') rendered.set(file, { files: msg.files, faces: msg.faces, base: msg.base });
   frames.get(file)?.contentWindow?.postMessage(msg, '*');
+}
+
+/** The imported boards, installed design-system faces and file address a frame last drew with. */
+export function lastRender(file: string): Pick<Rendered, 'files' | 'faces' | 'base'> | undefined {
+  return rendered.get(file);
 }
 
 /** A frame's answer to a `measureRoot` request. */

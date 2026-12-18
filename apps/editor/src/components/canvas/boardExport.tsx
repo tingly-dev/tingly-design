@@ -1,3 +1,4 @@
+import { fontCss, fontSources } from '@dc/export';
 import { boardFileStem, boardPictureWaitMs, canvasBoardStems, canvasExportStem, exportStem } from '@dc/core';
 import { canvasOf, display, toast, useStore } from '../../store';
 import { t as tr } from '../../i18n';
@@ -6,7 +7,7 @@ import { copyImage, dataUrlBlob, saveImage } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
 import { CopyPicture, FilePdf, FileText, Picture } from '../icons';
 import type { ExportItem } from '../exportTypes';
-import { post } from './frameBridge';
+import { lastRender, post } from './frameBridge';
 import { boardDrawn, ensureBoard, frameReady } from './boardFrames';
 import { esc, exportTargets } from './boardRead';
 import { focusBoard } from './view';
@@ -59,8 +60,44 @@ async function readyToExport(file: string): Promise<void> {
   if (source === undefined || !(await boardDrawn(file, source))) throw new Error(tr('canvas.export.drawTimeout'));
 }
 
+/** Font CSS already built, by its sources and characters: a page of boards that share a font fetches it once. */
+const builtFonts = new Map<string, Promise<string>>();
+/** How long a picture waits for its fonts; a network that does not answer leaves the fallback face, not a picture that never comes. */
+const FONT_WAIT_MS = 15000;
+/** Every printable ASCII character: text a script writes (a count, a date) is in no source, and these cost little. */
+const ASCII = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
+
+/**
+ * The web fonts a board's picture needs, with their files inlined: what its source, the boards it imports
+ * and the project's installed design systems name (a `<link>`, an `@import`, an `@font-face`), cut to the
+ * characters they can show. The frame loads these for itself, but a picture drawn in a foreignObject cannot,
+ * and the frame may not fetch them to inline them, so the editor does it, as it does for a motion frame.
+ */
+function boardFonts(file: string): Promise<string> {
+  const drawn = lastRender(file);
+  const boards = [display(useStore.getState(), file) ?? '', ...Object.values(drawn?.files ?? {})].join('\n');
+  const sources = fontSources(`${boards}\n${drawn?.faces ?? ''}`, drawn?.base ?? '');
+  if (!sources.length) return Promise.resolve('');
+  const text = [...new Set(ASCII + boards + boards.toUpperCase() + boards.toLowerCase())].join('');
+  const key = JSON.stringify(sources) + text;
+  let css = builtFonts.get(key);
+  if (!css) {
+    if (builtFonts.size > 16) builtFonts.clear();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    css = Promise.race([fontCss(sources, text).catch(() => ''), new Promise<string>((resolve) => (timer = setTimeout(() => resolve(''), FONT_WAIT_MS)))]).then((built) => {
+      clearTimeout(timer);
+      // a build that gave nothing (offline, timed out) is tried again by the next picture
+      if (!built) builtFonts.delete(key);
+      return built;
+    });
+    builtFonts.set(key, css);
+  }
+  return css;
+}
+
 export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
   await readyToExport(file);
+  const fonts = await boardFonts(file);
   const id = Math.random().toString(36).slice(2);
   // the picture's wait starts here, with the frame ready and the board drawn; the first picture also
   // loads html-to-image in the frame, so it gets the longer cold wait
@@ -73,7 +110,7 @@ export async function exportPng(file: string, scale = 2, tid?: number): Promise<
       if (r.dataUrl) resolve(r.dataUrl);
       else reject(new Error(r.error ?? tr('canvas.export.failed')));
     });
-    post(file, { dc: 'export', id, scale, tid });
+    post(file, { dc: 'export', id, scale, tid, fontCss: fonts || undefined });
   });
 }
 
