@@ -1,16 +1,18 @@
 # Motion 的配乐：导入、节拍、生成与来源
 
-状态：**研究 / 方案**（2026-12-18）。不含实现。导入的最小音轨已有一份实现与契约：PR #705（issue #702）带来的 `motion-audio.md`（合入前该文件只在那条分支上）；本说明不重复它，只回答它刻意没做的三件事：**一首曲子从哪来（导入 / 曲库 / 生成）、它的许可怎么记、画面怎么和音乐的节拍对上**，以及 slides / canvas 要不要声音。相邻说明：[motion-video-model.md](./motion-video-model.md)（视频化路线，§5.2 第一阶段是声音与字幕）、[motion-postproduction.md](./motion-postproduction.md)（旁白与字幕的后期契约）、[motion-stack.md](./motion-stack.md) §11（`data-beats`、连续镜头）、[image-generation.md](./image-generation.md)（生成能力接入 Claude Code 的现成形状）、[ai-settings.md](./ai-settings.md)。
+状态：**研究 / 方案**（2026-12-18）。不含实现。导入的最小音轨已实施，契约在 [motion-audio.md](./motion-audio.md)；本说明不重复它，只回答它刻意没做的三件事：**一首曲子从哪来（导入 / 曲库 / 生成）、它的许可怎么记、画面怎么和音乐的节拍对上**，以及 slides / canvas 要不要声音。相邻说明：[motion-video-model.md](./motion-video-model.md)（视频化路线，§5.2 第一阶段是声音与字幕）、[motion-postproduction.md](./motion-postproduction.md)（旁白与字幕的后期契约）、[motion-stack.md](./motion-stack.md) §11（`data-beats`、连续镜头）、[image-generation.md](./image-generation.md)（生成能力接入 Claude Code 的现成形状）、[ai-settings.md](./ai-settings.md)。
 
 ## 0. 结论先看
 
-- **导入**：按 #705 的单轨模型落地（`audio/` 存储、`{src,start,duration,offset,volume,fadeIn,fadeOut,muted}`、预览 + 两路导出同一份混音计划）。它是一切的前提，先把它 rebase 合入。在它之上只加两样小东西：**来源与许可记录**（`audio/.sources.json`，§4）和**一首曲子的节拍表**（§5）。
-- **生成**：不自建模型、不绑死一家。照 ImageGen 的形状做 **MusicGen 卡片**（AI 设置对话框里的第三张卡，一条 HTTP 适配层，配好才给 Claude Code 一个 `scripts/music-gen.mjs` 工具），默认一次出 **2–3 个候选**，落在 `audio/`，人在 Sound 轨上试听挑一个。先接一家商用 API（候选见 §6），本地开源模型作为「自定义地址」接入，不打包进产品。
+- **导入**：已实施（[motion-audio.md](./motion-audio.md) 的单轨模型：`audio/` 存储、`{src,start,duration,offset,volume,fadeIn,fadeOut,muted}`、预览 + 两路导出同一份混音计划）。在它之上只加两样小东西：**来源与许可记录**（`audio/.sources.json`，§4）和**一首曲子的节拍表**（§5）。
+- **生成**：**暂缓**（用户 2026-12-18 决定：先只支持导入，生成不急）。将来做时：不自建模型、不绑死一家。照 ImageGen 的形状做 **MusicGen 卡片**（AI 设置对话框里的第三张卡，一条 HTTP 适配层，配好才给 Claude Code 一个 `scripts/music-gen.mjs` 工具），默认一次出 **2–3 个候选**，落在 `audio/`，人在 Sound 轨上试听挑一个。先接一家商用 API（候选见 §6），本地开源模型作为「自定义地址」接入，不打包进产品。
 - **节拍对齐**：不让人手工卡点。导入或生成后由服务端算一次节拍（BPM、拍点、小节、段落强弱），写成 Claude Code 读得懂的「节拍表」；agent 用现有 `motion_edit` 的 `setSceneDuration` / `setBeats` / `retime` 把转场和关键动作挪到拍点上，人看结果、撤销或微调。这正是「AI 干活、人掌控」。
 - **旁白 / TTS 与音效**：共用同一个 `audio` 片段模型（片段多一个可选的 `role: music|voice|sfx`），但生成入口分开、分期做：旁白仍走 [motion-postproduction.md](./motion-postproduction.md) 的 cue 契约；音效是短片段，最后做。
 - **Slides / Canvas**：暂不做。理由见 §8。
 
-## 1. 现状（以 origin/main 为准）
+## 1. 调研时的现状（导入 MVP 合入前）
+
+下表是写这份调研时 main 的样子；其中格式、文件进项目、编辑器、两路导出的混音几行已由导入 MVP 补上，现行契约以 [motion-audio.md](./motion-audio.md) 为准。
 
 | 方面 | 现在 | 证据 |
 |---|---|---|
@@ -19,7 +21,7 @@
 | 编辑器 | 时间轴没有音轨、没有试听；人只能手改 JSON 或让 Claude Code 改 | `apps/editor/src/components/motion/` 里 `audio` 只出现在导出取文件 |
 | 浏览器导出 | `mixAudio`：`OfflineAudioContext` 按 `start` / `gain` 混一轨，交给 WebCodecs 编码 | `packages/export/src/audio.ts` |
 | 服务端导出（CLI / 编辑器的「精确渲染」） | Chrome 逐帧截图 → ffmpeg；音频 `adelay` / `atrim` / `volume` / `amix`；MP4 AAC 192k，WebM Opus，无声作品补 `anullsrc` 静音轨；GIF 无声 | `apps/server/src/render.ts`（`encodeArgs`） |
-| `speed` 与声音 | 渲染时音频起点按「阅读时间」直接用，未按 `speed` 换算；#705 定为「声音不随 speed 变速」并给检查警告 | `render.ts`、#705 的 motion-audio.md §4.1 |
+| `speed` 与声音 | 渲染时音频起点按「阅读时间」直接用，未按 `speed` 换算；导入 MVP 定为「声音不随 speed 变速」并给检查警告 | `render.ts`、motion-audio.md §4.1 |
 | 后期 | `export --post` 出 `timing.json` + `post.json`，`assemble` 混旁白、烧字幕；音乐只作为 cue 清单里的一行 | [motion-postproduction.md](./motion-postproduction.md) |
 | 单文件 HTML 播放器 / Lottie / SVG | 无声（矢量导出明确提示「sound is dropped」） | `motionVector.ts` 的 `audio` 警告、motion skill |
 | 节拍 | 画面侧已有命名节拍 `data-beats`、相对时间 `@turn+200ms`；**没有任何音频分析** | [motion-stack.md](./motion-stack.md) §11 |
@@ -28,11 +30,11 @@
 | Go 后端 | `export: false`（不渲染）；资源 MIME 表没有音频；agent 由宿主提供 | `go/routes.go`、`go/asset_paths.go` |
 | Tingly Box 网关 | 有 `imagegen` 路由；**没有**音乐 / TTS / 音效路由（只在 MiniMax 额度统计里出现 music 字样） | tingly-box `internal/client/codex_images.go`、`ai/quota/fetcher/minimax_shared.go` |
 
-PR #705 补的正是表中前四行（以及检查、e2e），但它停在旧 main 上，有冲突、CI 红，需要 rebase。**本说明所有后续阶段都以它合入为前提。**
+导入 MVP 补上了表中的这些缺口（以及检查、e2e），本说明的后续阶段都建立在它上面。
 
 ## 2. 要回答的问题
 
-1. 人手里有一首歌（mp3 / m4a / wav / ogg），怎么放进片子、对上画面、导出有声？——#705 的范围，加上本说明 §4、§5。
+1. 人手里有一首歌（mp3 / m4a / wav / ogg），怎么放进片子、对上画面、导出有声？——motion-audio.md 的范围，加上本说明 §4、§5。
 2. 人手里没有歌，怎么得到一首能商用的？——曲库或生成，§6。
 3. 歌的来源和许可证怎么跟着项目走，导出时怎么提醒？——§4。
 4. 画面怎么跟着音乐走（卡点），谁来做？——§5，agent 做。
@@ -42,9 +44,9 @@ PR #705 补的正是表中前四行（以及检查、e2e），但它停在旧 ma
 
 | | A. 只导入，配乐交给外部 | B. 导入 + 节拍 + 可插拔生成（推荐） | C. 内建完整音频工作台 |
 |---|---|---|---|
-| 做法 | 合入 #705；不做生成；skill 里告诉 agent 去哪找免版税曲子、怎么放进 `audio/` | #705 + 来源记录 + 服务端节拍分析给 agent；生成走一张 AI 设置卡片和一个 HTTP 适配层（商用 API 或自定义本地地址），一次多候选 | 多轨（音乐 / 旁白 / 音效）、波形精修、闪避、音量包络、循环拼接、内置本地模型、曲库浏览器 |
+| 做法 | 导入 MVP；不做生成；skill 里告诉 agent 去哪找免版税曲子、怎么放进 `audio/` | 导入 MVP + 来源记录 + 服务端节拍分析给 agent；生成走一张 AI 设置卡片和一个 HTTP 适配层（商用 API 或自定义本地地址），一次多候选 | 多轨（音乐 / 旁白 / 音效）、波形精修、闪避、音量包络、循环拼接、内置本地模型、曲库浏览器 |
 | 价值 | 有声片子能出；成本最低 | 「说一句话就有合适时长和情绪的配乐，并且画面卡在拍子上」，这是同类工具里少见、又最贴合「AI 干活」的体验 | 功能最全 |
-| 成本（估算，熟悉仓库的一人） | #705 rebase 2–3 天 | #705 + 约 3–5 周（分期，§9） | 数月，并持续维护模型 / 曲库 |
+| 成本（估算，熟悉仓库的一人） | 已完成 | 导入 MVP 之上约 3–5 周（分期，§9） | 数月，并持续维护模型 / 曲库 |
 | 风险 | 版权全靠人自觉；卡点要人手工 | 第三方 API 的价格与条款会变；节拍检测在非 4/4、无鼓的曲子上不准 | 滑向 NLE（[motion-video-model.md](./motion-video-model.md) 已明确不走）；GPU、模型许可、体积都压到产品上 |
 | 与产品定位 | 人做事，AI 只写 JSON | AI 选曲 / 生成 / 卡点，人挑候选、听、撤销 | 人做事的工具更多，AI 价值没变大 |
 
@@ -118,15 +120,15 @@ PR #705 补的正是表中前四行（以及检查、e2e），但它停在旧 ma
 ### 5.3 给人的形状
 
 - 请求栏一句「卡点」/「对上音乐」即可；agent 改完，人在时间轴看见转场移到了拍点上，播放听，⌘Z 撤销。
-- Sound 轨上画拍点刻度（小节线更粗），场景边缘拖动时吸附到拍点（#705 已有吸附到 0 / 播放头 / 场景边，加一类吸附目标即可）。手工吸附是次要能力，不先做。
+- Sound 轨上画拍点刻度（小节线更粗），场景边缘拖动时吸附到拍点（Sound 轨已有吸附到 0 / 播放头 / 场景边，加一类吸附目标即可）。手工吸附是次要能力，不先做。
 
 ### 5.4 波形
 
-#705 不画波形。节拍分析顺带产出降采样峰值（每秒几十个点，几 KB），轨上画一条小波形就几乎免费；不引入整个波形库。
+导入 MVP 不画波形。节拍分析顺带产出降采样峰值（每秒几十个点，几 KB），轨上画一条小波形就几乎免费；不引入整个波形库。
 
 ### 5.5 已知限制
 
-非 4/4、渐变速、无打击乐（钢琴、氛围）曲子的拍点不可靠：`confidence` 低时 outline 里注明，agent 退回按段落 / 能量对齐。`speed ≠ 1` 时画面相对声音移动（#705 的约定），卡点应在定好 `speed` 之后做，检查器已有提示。
+非 4/4、渐变速、无打击乐（钢琴、氛围）曲子的拍点不可靠：`confidence` 低时 outline 里注明，agent 退回按段落 / 能量对齐。`speed ≠ 1` 时画面相对声音移动（motion-audio.md 的约定），卡点应在定好 `speed` 之后做，检查器已有提示。
 
 ## 6. 生成与曲库
 
@@ -137,7 +139,7 @@ PR #705 补的正是表中前四行（以及检查、e2e），但它停在旧 ma
 - AI 设置对话框加第三张卡 **Music**（按 CLAUDE.md「新的用模型的功能进这个对话框」）：服务（下拉：几家已适配的商用 API / 自定义地址）、密钥、默认时长上限、每次候选数（默认 3）、总开关；Tingly Box 作为建议项**要等网关支持**（目前没有音乐路由，见 §1）。
 - 请求栏的选项行加一个项目级 **Music** 开关（和 ImageGen 并列，`.music.json` 本地状态，只记 `false`）。
 - 工具：`scripts/music-gen.mjs <项目> "<描述>" --seconds 24 [--bpm 112] [--instrumental] [--n 3]`，经 `POST /api/projects/:p/music` 调服务端的 `generateMusic`；服务端按服务适配请求、限时、限大小、识别格式、按内容命名写 `audio/`、写 `.sources.json`、触发节拍分析，打印候选路径和各自的 BPM / 时长。
-- 系统提示（`delegate.ts`）和 motion skill 各加一段：什么时候生成（请求要配乐而项目里没有合适的）；**先写提示词再生成**：从 `settingsProject` 的总时长、各场景时长与 `data-beats`、画面的情绪（文字、色彩、品牌）推出风格、速度、结构（例如「8 s 处起势，对应第二场景的揭示」），把提示词写进回复让人看见；生成后把**一个**候选放上 Sound 轨，其余候选列在回复里，人说「换第二个」即可替换（只改 `src`，#705 的替换保留位置与淡入淡出）。
+- 系统提示（`delegate.ts`）和 motion skill 各加一段：什么时候生成（请求要配乐而项目里没有合适的）；**先写提示词再生成**：从 `settingsProject` 的总时长、各场景时长与 `data-beats`、画面的情绪（文字、色彩、品牌）推出风格、速度、结构（例如「8 s 处起势，对应第二场景的揭示」），把提示词写进回复让人看见；生成后把**一个**候选放上 Sound 轨，其余候选列在回复里，人说「换第二个」即可替换（只改 `src`，Sound 轨的替换保留位置与淡入淡出）。
 - 只有 Claude Code 触发生成（和 ImageGen 一样）；编辑器里不加「生成音乐」按钮，避免一个绕开意图的入口。Sound 轨的「+」菜单可以有一项「让 Claude Code 配乐…」，它只是预填请求栏。
 
 适配层要小：每家一个 `{ request(prompt, seconds, opts) → bytes | url, meta }`，多数是「提交 → 轮询 → 下载」的异步任务。**自定义地址**用一个我们定义的最小 HTTP 形状（`POST {base}/music/generations {prompt, seconds, n}` → 音频或 URL），这样本地开源模型（§6.3）只需包一层就能接，产品不打包模型。
@@ -208,7 +210,7 @@ PR #705 补的正是表中前四行（以及检查、e2e），但它停在旧 ma
 
 ## 7. 旁白（TTS）与音效（SFX）
 
-- **同一个片段模型**：旁白、音效、音乐都是 `audio[]` 里的片段，渲染与预览共用一份计划；加一个可选 `role: "music" | "voice" | "sfx"`（缺省 `music`），以后闪避（音乐在旁白下压低）只需要按 role 做，不需要多轨结构。这符合 #705「一条轨、扁平字段」的约束。
+- **同一个片段模型**：旁白、音效、音乐都是 `audio[]` 里的片段，渲染与预览共用一份计划；加一个可选 `role: "music" | "voice" | "sfx"`（缺省 `music`），以后闪避（音乐在旁白下压低）只需要按 role 做，不需要多轨结构。这符合 motion-audio.md「一条轨、扁平字段」的约束。
 - **旁白生成**不在这里做：它和字幕、文稿、时序回填绑在一起，[motion-postproduction.md](./motion-postproduction.md) 已有 cue 契约和「写稿与发声分开」的结论；TTS 以后作为 AI 设置里的又一张卡（或同一张「Audio」卡的一种用途）接入那条后期路线。
 - **音效**是 0.5–5 s 的短片段，最适合卡在动作上（入场的「嗖」、计数的「嘀」），agent 可以按 `motion_outline` 的入场时刻放。它和音乐共用生成卡片（多数服务两样都有）是自然的，但价值低于配乐，排在最后。
 
@@ -222,13 +224,13 @@ PR #705 补的正是表中前四行（以及检查、e2e），但它停在旧 ma
 
 | 阶段 | 内容 | 估算 | 风险 |
 |---|---|---|---|
-| **0. 导入落地** | rebase 并合入 #705（单轨、`audio/`、试听、两路导出、检查、e2e）；量一次真实文件的音画同步（目标 ≤ 1 帧） | 2–4 天 | 旧分支与新 main 冲突多（右栏对话、版本历史、Go 后端都动过）；`speed` 约定要再确认 |
+| **0. 导入落地** | 已实施（单轨、`audio/`、试听、两路导出、检查、e2e）；仍待量一次真实音乐文件的音画同步（目标 ≤ 1 帧） | — | `speed` 约定要再确认 |
 | **1. MVP 配乐** | `.sources.json` 来源记录 + 片段上的许可标记 + `check` 警告 + 导出 `CREDITS.txt` / 元数据；skill 教 agent 写提示词、放 `audio/`、写来源；Go 后端接受 `audio/` 路径与 MIME（不渲染） | 1 周 | 人不填许可——只提醒不阻止，靠导出时的清单 |
 | **2. 节拍对齐** | 服务端节拍分析与缓存、`motion_outline` 的声音段、skill 的「卡点」写法、轨上拍点刻度与小波形、吸附目标；eval 一个「卡点」任务 | 1.5–2 周 | 检测在部分曲风不准（用 confidence 降级）；库许可 |
-| **3. 生成接入** | Music 卡片、适配层（一家商用 + 自定义地址）、`music-gen.mjs`、多候选、项目开关、e2e 用模拟网关（同 `e2e/mock_images.py`） | 1.5–2 周 | 价格与条款变化；异步任务超时；商用许可依赖付费档 |
+| **3. 生成接入（暂缓）** | Music 卡片、适配层（一家商用 + 自定义地址）、`music-gen.mjs`、多候选、项目开关、e2e 用模拟网关（同 `e2e/mock_images.py`） | 1.5–2 周 | 价格与条款变化；异步任务超时；商用许可依赖付费档 |
 | 4. 以后 | 音效（同卡片）、`role` 与闪避、循环 / 拼接到目标时长、曲库搜索工具、TTS 接后期路线、Tingly Box 网关的音乐路由 | 各 1–2 周 | 等真实需求 |
 
-**Node 后端**：上传与 `/raw/`（#705）、`.sources.json` 读写与检查、节拍分析（解码可直接用已有的 ffmpeg 输出 PCM，再跑纯 JS 分析）、生成路由与适配层、导出元数据。
+**Node 后端**：上传与 `/raw/`（已有）、`.sources.json` 读写与检查、节拍分析（解码可直接用已有的 ffmpeg 输出 PCM，再跑纯 JS 分析）、生成路由与适配层、导出元数据。
 **Go 后端**：接受 `audio/` 路径和音频 MIME、50 MB 上限（与 Node 一致），`.sources.json` 作为普通文件读写；不渲染（`export: false` 不变）；节拍与生成由 Node 侧或宿主提供——Go 的 `backendCapabilities` 不宣称 `music` 时，编辑器不显示卡片和开关，agent 不拿到工具。`go/script/agent.mjs` 生成的提示随之更新。
 **Tingly Box 嵌入**：首选让 Tingly Box 网关以后提供 `/tingly/music/v1`（和 imagegen 一样由它管密钥与路由），TD 侧适配层把它当一个服务；在那之前，嵌入时 Music 卡片只能用自定义地址或关闭。
 
@@ -237,11 +239,11 @@ PR #705 补的正是表中前四行（以及检查、e2e），但它停在旧 ma
 1. **生成服务先接哪一家**（§6.2：推荐 ElevenLabs Music 先接，Stable Audio 第二；国内可选 Mureka / 火山引擎），以及是否要求「可本地 / 离线」作为硬条件。
 2. **预算**：生成按次计费；是否设每项目 / 每天的上限，候选数默认 3 是否接受。
 3. **许可证政策**：导出时对 `unknown` / `NC` / 需署名只提醒（推荐），还是在「商用」导出时阻止；生成服务是否只选「输出可商用且归用户」的条款。
-4. `speed ≠ 1` 时声音不变速（#705 的约定）是否保留。
+4. `speed ≠ 1` 时声音不变速（motion-audio.md 的约定）是否保留。
 5. Slides / Canvas 暂不做是否同意。
 
 ## 11. 未验证
 
 - 各家 API 的价格与条款抓取于 2026-12-18，会变；未注册、未调用。
 - 节拍检测库的准确度没有在我们的样例上测过；阶段 2 的第一步是一个小 spike（几首不同曲风，人工标注对比）。
-- #705 在新 main 上是否仍通过 `e2e/motion_audio.py` 未验证（它停在旧 main）。
+- 真实音乐文件的端到端音画同步尚未测量。
