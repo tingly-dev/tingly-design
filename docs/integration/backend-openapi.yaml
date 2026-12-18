@@ -45,6 +45,11 @@ paths:
                       upload: {type: boolean}
                       keepUpload: {type: boolean}
                       journal: {type: boolean}
+                      archive: {type: boolean}
+                      archiveFull: {type: boolean}
+                      importArchive: {type: boolean}
+                      importClaudeDesign: {type: boolean}
+                      query: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/projects/{p}/duplicate:
     parameters: [{$ref: '#/components/parameters/Project'}]

@@ -268,7 +268,7 @@ def run(browser, backend):
         if backend == 'go':
             caps = page.request.get(base + '/api/health').json()['backendCapabilities']
             expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'duplicateProject', 'renameProject',
-                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive'}
+                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive', 'query'}
             enabled = {k for k, v in caps.items() if v is True}
             assert enabled == expected, (expected - enabled, enabled - expected)
         else:
@@ -307,6 +307,12 @@ def run(browser, backend):
             sdk(kind)
             if kind == 'dashboard':
                 expect(page.frame_locator('.dashframe').locator('.tb-members')).to_contain_text('Ava', timeout=15000)
+                # live queries: both query datasets answer through the backend's sqlite connector
+                expect(page.frame_locator('.dashframe').locator('table.tb-providers')).to_contain_text('Anthropic', timeout=15000)
+                expect(page.frame_locator('.dashframe').locator('#dailyChart svg').first).to_be_visible()
+                if shot := os.getenv('QUERY_SHOT'):
+                    page.wait_for_timeout(1500)
+                    page.screenshot(path=shot, animations='disabled')
             expect(title).to_have_text('Existing ' + kind)
             # Reserve the first key through the SDK, then let the Portal request automatic naming.
             first = page.evaluate("""async p => {
@@ -359,7 +365,8 @@ def run(browser, backend):
                 assert [glance[k] for k in ['themes','colors','typeStyles','tokens','shadow']] == [['Light'],7,5,7,False], glance
                 print('DS wire:', glance, flush=True)
                 page.goto(base)
-                expect(page.locator(f'[data-project="{name}"] .specimen')).to_be_visible()
+                page.locator('button[data-view=grid]').click()  # the list view draws no previews
+                expect(page.locator(f'[data-project="{name}"] .sp-pane')).to_be_visible()
             print(backend, kind, 'existing + new OK', errors, flush=True)
         if backend == 'go':
             local_transfers(page, projects, sdk)
@@ -430,7 +437,7 @@ def run(browser, backend):
             page.evaluate("""async () => {
               const {api, canCallApi} = await import('/src/api.ts');
               const caps = (await api.health()).backendCapabilities;
-              if (caps.assets || caps.history || ['query','git','removeAsset','purgeTrashed','delegate'].some(canCallApi)) throw Error('overgrant');
+              if (caps.assets || caps.history || ['git','removeAsset','purgeTrashed','delegate'].some(canCallApi) || !canCallApi('query')) throw Error('overgrant');
               if (!(await api.journal('design')).some(e => e.actor === 'external')) throw Error('journal lost');
               if (!(await api.entryBytes('design', 'assets/pixel.png')).byteLength) throw Error('private bytes');
               if ((await api.entries('design')).entries.some(e => e.path.startsWith('.'))) throw Error('private files');

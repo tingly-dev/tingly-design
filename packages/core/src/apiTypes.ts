@@ -128,6 +128,8 @@ export interface BackendCapabilities {
   importClaudeDesign?: boolean;
   export?: boolean;
   history?: boolean;
+  /** a dashboard's live queries (`POST P/query`) through the server's connectors */
+  query?: boolean;
 }
 
 /** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */

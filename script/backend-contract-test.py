@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import unittest
@@ -45,11 +46,12 @@ class ContractTest(unittest.TestCase):
             if (backendSupports(undefined, key) !== (key !== 'duplicateProject')) throw Error('legacy: '+key);
             for (const value of [false, 1, 'true', null, undefined, true]) {
               const caps = {future: true, [key]: value};
-              for (const k of flags) if (backendSupports(caps, k) !== (k !== 'duplicateProject' && (k === key || (k === 'journal' && key === 'history')) && value === true))
+              for (const k of flags) if (backendSupports(caps, k) !== (k !== 'duplicateProject' && k !== 'importArchive' && (k === key || (k === 'journal' && key === 'history')) && value === true))
                 throw Error('allowlist: '+key+' / '+k);
             }
           }
           if (backendSupports({history:true, journal:false}, 'journal')) throw Error('journal veto');
+          if (!backendSupports({importArchive:true, write:true}, 'importArchive')) throw Error('import with write');
           console.log(JSON.stringify({flags, kinds: PROJECT_KINDS, indexes: INDEX_FILE,
             methods: members('apiContract.ts', 'ApiClient'), client: Object.keys(createApi({}, ''))}));
         """
@@ -69,9 +71,9 @@ class ContractTest(unittest.TestCase):
         for group, names, gate, go, missing in table(doc, 'Group'):
             methods.extend(names.split())
             if gate not in ('base', 'extra', 'url'):
-                used.update(gate.split('+'))
-        # assets is a browser-delivery fact, never an SDK method gate.
-        self.assertEqual(used, set(flags) - {'assets'})
+                used.update(re.split(r'\+| / ', gate))
+        # assets is a browser-delivery fact and importClaudeDesign a Portal import gate, never SDK method gates.
+        self.assertEqual(used, set(flags) - {'assets', 'importClaudeDesign'})
         self.assertCountEqual(methods, self.core['methods'])
         self.assertCountEqual(methods, self.core['client'])
 

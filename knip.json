@@ -20,7 +20,10 @@
         "go/card.js",
         "go/script/blank.mjs",
         "go/script/archive-roundtrip.mjs",
-        "go/script/agent.mjs"
+        "go/script/agent.mjs",
+        "go/script/core.mjs",
+        "go/script/core-entry.ts",
+        "go/core.js"
       ]
     },
     "examples/sdk-host": {
