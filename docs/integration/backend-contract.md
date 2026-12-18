@@ -41,10 +41,13 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `events` | `GET P/events`, `text/event-stream`. Close on switch/unmount. Without it refresh explicitly; save and conflict handling still work. |
 | `agent` | Agent requests, conversation, transcript and associated controls. No agent is needed to save by hand. |
 | `git` | Repository status, commits and stages. |
-| `archive`, `archiveFull` | Independent files-only and full project ZIP downloads, including on read-only backends. |
+| `archive` | Files-only project ZIP download, including on read-only backends. Independent of `archiveFull`. |
+| `archiveFull` | Full project ZIP download (change log and installed systems), including on read-only backends. |
 | `importArchive` | Import a project ZIP with `write`. Does not promise other file converters. |
+| `importClaudeDesign` | With `importArchive`, the import route also reads a Claude Design package. A Portal gate, not a client method's. |
 | `export` | Backend export/render jobs, not client-side drawing or project ZIPs. |
 | `history` | History tools such as versions/restore and applicable tab history. A journal alone does not qualify. |
+| `query` | A dashboard's live queries (`POST P/query`) through the server's connectors: `sqlite` over databases under `data/`, read only, with core's SQL rules. Go grants it when its build can open SQLite (cgo). |
 
 ### Independent managed copies
 
@@ -83,8 +86,8 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Recycle | `trashProject` | `trashProject+write` | Yes | No permanent deletion. |
 | Trash list | `trash` | `trash` | Yes | No Recently deleted view. |
 | Restore | `restoreTrashed` | `restoreTrashed+write` | Yes | No Undo or restore. |
-| Project ZIP | `archive(p, false)` / `archive(p, true)` | `archive` / `archiveFull` | Files only | Never request the default (full) route on a files-only backend. |
-| ZIP import | `importArchive(file, projectName?)` | `importArchive+write` | Yes | POST raw ZIP; use returned name, not the optional requested name. |
+| Project ZIP | `archive` | `archive` / `archiveFull` | Files only | `archive(p, false)` needs `archive`, `archive(p, true)` `archiveFull`. Never request the default (full) route on a files-only backend. |
+| ZIP import | `importArchive` | `importArchive+write` | Yes | POST raw ZIP; use returned name, not the optional requested name. |
 | Other lifecycle | `purgeTrashed` | extra | No | No purge. |
 | Folders | `folder` `browse` `link` `unlink` `openFolder` `folders` `closeFolder` | extra | No | No built-in host filesystem management. |
 | Files | `put` `remove` | `write` | Yes, cannot delete index | No persistence. A successful PUT probe does not test DELETE. |
@@ -106,7 +109,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | AI administration | `saveAiConfig` `checkClaudeCommand` `testClaudeEndpoint` `resetClaudeEndpoint` | extra | No | No built-in connection management through these methods. |
 | Export | `claudeDesign` `renderCapabilities` `renderPdf` `renderMotion` `renderedBlob` `logExport` | `export` | No | No server packages/render; logging becomes a no-op. Check Chrome/ffmpeg availability separately. |
 | Output address | `renderedUrl` | url | No | String alone cannot retrieve a render. |
-| Dashboard | `query` | extra | No | No connector results; Node also needs a configured connector. |
+| Dashboard | `query` | `query` | `sqlite` connector (cgo builds) | No connector results: query datasets say live queries aren't available. |
 | Run diagnostics | `writeRuns` `putSlidePicture` | extra | No | Cannot persist reports or slide checks; not a file-save acknowledgement. |
 | System installation | `installDs` `uninstallDs` `dsCheck` `dsSource` | extra | No | No install or source checks; existing snapshot is independent. |
 | Linked pages | `linkSources` `linkPage` `linkPoster` `linkCheck` `linkRefresh` `linkUndo` `linkUnlink` | extra | No | Existing copies may display; no link management. |

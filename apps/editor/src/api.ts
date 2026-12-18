@@ -106,6 +106,7 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'keepVersion': case 'markTabDeleted': case 'forgetDeletedTab': case 'createVersion': case 'restoreVersion': return supports('history') && supports('write');
     case 'archive': return supports('archive') || supports('archiveFull');
     case 'logExport': return supports('export');
+    case 'query': return supports('query');
     case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': case 'claudeDesign': return supports('export');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
     case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');

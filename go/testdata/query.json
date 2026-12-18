@@ -1,0 +1,127 @@
+[
+ {
+  "tool": "query",
+  "args": {
+   "db": "data/box.db",
+   "sql": "SELECT provider, SUM(requests) AS n, ROUND(SUM(cost_usd), 2) AS cost FROM daily_usage WHERE provider IN {{ps}} GROUP BY provider ORDER BY provider;"
+  },
+  "params": {
+   "ps": [
+    "Anthropic",
+    "OpenAI",
+    "Self-hosted vLLM"
+   ]
+  },
+  "ok": true,
+  "answer": {
+   "columns": [
+    "provider",
+    "n",
+    "cost"
+   ],
+   "rows": [
+    {
+     "provider": "Anthropic",
+     "n": 163083,
+     "cost": 5407.01
+    },
+    {
+     "provider": "OpenAI",
+     "n": 74436,
+     "cost": 1224.01
+    },
+    {
+     "provider": "Self-hosted vLLM",
+     "n": 37584,
+     "cost": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "query",
+  "args": {
+   "db": "./data/box.db",
+   "sql": "SELECT COUNT(*) AS n, {{x}} AS x FROM daily_usage WHERE (CAST({{p}} AS TEXT) IS NULL OR provider = CAST({{p}} AS TEXT))"
+  },
+  "params": {
+   "x": true,
+   "p": null
+  },
+  "ok": true,
+  "answer": {
+   "columns": [
+    "n",
+    "x"
+   ],
+   "rows": [
+    {
+     "n": 460,
+     "x": 1
+    }
+   ]
+  }
+ },
+ {
+  "tool": "query",
+  "args": {
+   "db": "data/box.db",
+   "sql": "DELETE FROM daily_usage"
+  },
+  "params": {},
+  "ok": false,
+  "state": "refused",
+  "message": "the query is one SELECT or WITH statement"
+ },
+ {
+  "tool": "query",
+  "args": {
+   "db": "data/box.db",
+   "sql": "SELECT '{{x}}'"
+  },
+  "params": {},
+  "ok": false,
+  "state": "refused",
+  "message": "a {{filter}} fills one whole literal: CONCAT('%', {{q}}, '%'), not '{{x}}'"
+ },
+ {
+  "tool": "query",
+  "args": {
+   "db": "box.db",
+   "sql": "SELECT 1"
+  },
+  "params": {},
+  "ok": false,
+  "state": "failed",
+  "message": "args.db names a database under data/ (.db, .sqlite), not \"box.db\""
+ },
+ {
+  "tool": "query",
+  "args": {
+   "db": "data/none.db",
+   "sql": "SELECT 1"
+  },
+  "params": {},
+  "ok": false,
+  "state": "failed",
+  "message": "no database data/none.db"
+ },
+ {
+  "tool": "schema",
+  "args": {
+   "db": "data/box.db"
+  },
+  "params": {},
+  "ok": true,
+  "answer": [
+   {
+    "table": "daily_usage",
+    "columns": "day TEXT, provider TEXT, requests INTEGER, input_tokens INTEGER, cache_tokens INTEGER, output_tokens INTEGER, errors INTEGER, ttft_ms INTEGER, cost_usd REAL"
+   },
+   {
+    "table": "providers",
+    "columns": "provider TEXT, model TEXT, protocol TEXT, kind TEXT, added TEXT"
+   }
+  ]
+ }
+]

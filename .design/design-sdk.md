@@ -52,6 +52,12 @@ Go 的健康声明与[操作矩阵](../docs/integration/backend-contract.md)对�
 
 用同一组 HTTP 样例约束实现，而不是把 TypeScript 接口逐个翻译成 Go 接口或引入通用插件框架。Node 保持完整参考实现和官方 CLI；Go 不自带 AI：宿主可通过 `Options.Agent` 接入执行后台，编排与 Node 同格式（[go-agent.md](./go-agent.md)）；不要求 Go 支持 Git、Chrome/ffmpeg 或 MCP。不设计登录系统、多租户协作、同时多编辑器或另一套文件格式。
 
+### Go 运行 core 自身的纯函数（core.js）与看板查询
+
+Go 要与 Node 一致的规则（SQL 是否只读、`{{filter}}` 怎样绑定、路径是否在 `data/` 下）不逐行翻译成 Go，而是由 `go/script/core.mjs` 用 esbuild 把 `go/script/core-entry.ts` 引用的 core 函数打成 `go/core.js`，嵌入后在 Goja 里执行（`runCore`：输入只作 JSON 解析、不编译，限时，VM 池复用，出错的 VM 丢弃）。手写的 `card.js` 是更早的做法，规则少时保留。`--check` 比对生成物，同一脚本还用 Node 的 `connectors.ts` 跑一组样例写出 `go/testdata/query.json`，Go 测试逐条比对答案与报错原文，所以两端由同一份用例约束。Go 只做 I/O：打开数据库、执行、按列序拼行、8 MB 与 200 000 行上限。
+
+看板实时查询（`POST P/query`、`GET /api/connectors`）是 `query` 能力：Go 用 `mattn/go-sqlite3` 以 `mode=ro` 打开 `data/` 下的数据库，路径经与其它读取相同的 `checkPath`（不跟随链接、不进隐藏目录或嵌套工程）。该驱动需要 cgo；Go 在启动时试开内存库，打不开（`CGO_ENABLED=0` 的构建）就不声明 `query`，编辑器回到“这里不能实时查询”。选它而不是纯 Go 的 modernc 驱动，是因为主要宿主 Tingly Box 已链接同一版本，不再增加依赖。运行报告（`writeRuns`）仍是 Node 独有。
+
 ### Go 的外部同步与变更日志
 
 只监测有 SSE 订阅的项目。相较监测整个根目录或引入平台文件通知库，共享 400 ms 定时器复用 `files` 的边界与内容版本，代价是每轮读取受管文本、短时多次变更可能合并。首订阅在 hello 前建基线；每轮按 lifecycle → session 加锁，核对会话及目录身份，不跨轮保留目录句柄。服务写入在同一临界区更新基线，避免回声。最后退订停止；断开期间没有补录，重连重读文件。资源与普通条目不在此轮询内。
