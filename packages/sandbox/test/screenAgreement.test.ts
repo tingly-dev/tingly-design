@@ -43,10 +43,11 @@ const scene = (section: string) => `
   <div id="grain" data-screen style="position:absolute;inset:0;background:rgba(0,0,0,0.04)"></div>
   <p id="hud" data-screen style="position:absolute;left:40px;top:30px;margin:0" data-in="rise 500ms @1s" data-keys="x: 0@1.5s 120@3s; scale: 1@1.5s 1.4@3s; rotate: 0@1.5s 10@3s">Live</p>
   <div id="glow" data-screen style="position:absolute;left:900px;top:-100px;width:500px;height:500px;border-radius:250px;background:#ffd9b0" data-out="fade 400ms @3.4s"></div>
+  <svg id="mark" data-screen width="80" height="60" viewBox="0 0 80 60" style="position:absolute;left:1120px;top:600px"><rect width="80" height="60" fill="#333"/></svg>
 </section></div>`;
 
 const TIMES = [0, 300, 650, 900, 1250, 1500, 1800, 2200, 2500, 2900, 3300, 3700];
-const SCREEN = ['grain', 'hud', 'glow'];
+const SCREEN = ['grain', 'hud', 'glow', 'mark'];
 
 interface Read {
   x: number;
