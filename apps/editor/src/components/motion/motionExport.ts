@@ -2,17 +2,18 @@
  * What the motion exporter needs from outside its sandboxed frame, which has no
  * network: the project's fonts as inline CSS, and its audio files' bytes.
  */
-import type { AudioClip } from '@dc/export';
+import type { AudioFileClip } from '@dc/export';
 import type { MotionJson } from '@dc/core';
 import { frameFonts } from './motionImage';
 
-export async function exportInputs(motion: MotionJson, scenes: Record<string, string>, base: string): Promise<{ fontCss: string; audio: AudioClip[] }> {
-  const audio: AudioClip[] = [];
+export async function exportInputs(motion: MotionJson, scenes: Record<string, string>, base: string): Promise<{ fontCss: string; audio: AudioFileClip[] }> {
+  const audio: AudioFileClip[] = [];
   for (const a of motion.audio) {
     if (!/^[A-Za-z0-9_./-]+$/.test(a.src) || a.src.includes('..')) continue;
     try {
-      const r = await fetch(base + a.src);
-      if (r.ok) audio.push({ data: await r.arrayBuffer(), start: a.start ?? 0, gain: a.gain ?? 0 });
+      // base carries the asset revision as a query; resolving keeps `?v=…` in front of the path
+      const r = await fetch(new URL(a.src, base).href);
+      if (r.ok) audio.push({ ...a, src: a.src, data: await r.arrayBuffer() });
     } catch {
       /* a missing file leaves the video without it; the checker reports missing audio */
     }

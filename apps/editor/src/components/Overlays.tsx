@@ -24,6 +24,7 @@ import {
 } from '../actions';
 import { api, type GitState, type Stage, type StagePlan } from '../api';
 import { canvasOf, display, toast, useCanvas, useStore } from '../store';
+import { contentValuesOf } from '../contentValues';
 import { moveSelectionToBoard, moveTargets } from '../canvasMove';
 import { gotoBoard } from './canvas/view';
 import { restoreStage } from '../stageRestore';
@@ -285,7 +286,7 @@ export function FocusView() {
   useEffect(() => {
     if (!ready || !file || source === undefined) return;
     const project = useStore.getState().project;
-    const msg: ToRuntime = { dc: 'render', file, source, files: {}, props: {}, mode: 'play', selected: null, base: project ? api.rawBase(project) : undefined, faces };
+    const msg: ToRuntime = { dc: 'render', file, source, files: {}, props: {}, mode: 'play', selected: null, base: project ? api.rawBase(project) : undefined, faces, content: contentValuesOf(useStore.getState()) };
     frame.current?.contentWindow?.postMessage(msg, '*');
   }, [ready, file, source, faces]);
 

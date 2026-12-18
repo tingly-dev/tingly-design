@@ -53,6 +53,7 @@ paths:
                       designSystems: {type: boolean}
                       templates: {type: boolean}
                       convertMotion: {type: boolean}
+                      audio: {type: boolean}
                       claudeDesign: {type: boolean}
                       linkedPages: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}

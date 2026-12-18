@@ -8,12 +8,14 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { boardFilesFor, parseMotion, sceneFile, type VectorCapture } from '@dc/core';
+import { CONTENT_FILE, boardFilesFor, isAudioPath, parseMotion, sceneFile, type VectorCapture } from '@dc/core';
+import { audioPlan } from '@dc/export/audio';
 import { Clock, type ExportReport } from '@dc/export/timing';
 import { findChrome, launchBrowser } from './chrome';
 import { makeTempDir } from './chromeTemp';
 import { CONFIG } from './config';
 import { logInfo } from './log';
+import { audioFilters } from './renderAudio';
 
 export interface RenderCapabilities {
   chrome: boolean;
@@ -118,7 +120,7 @@ interface Encode {
   /** File size when it differs from the page's. */
   size?: [number, number];
   quality: keyof typeof CRF;
-  /** Mix the project's audio in (MP4 only). */
+  /** Mix the project's audio in (MP4 and WebM). */
   sound: boolean;
   /** Where the stretch starts on the piece's timeline in milliseconds; the sound is cut to match. */
   from?: number;
@@ -133,36 +135,26 @@ function encodeArgs(motion: ReturnType<typeof parseMotion>, dir: string, e: Enco
     a.push('-filter_complex', `[0:v]${scale}split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle[v]`, '-map', '[v]', '-loop', '0', '-t', e.seconds.toFixed(3), '-f', 'gif', file);
     return a;
   }
+  const specs = e.sound
+    ? motion.audio.filter((x) => isAudioPath(x.src) && existsSync(join(dir, x.src)))
+    : [];
+  const fromS = (e.from ?? 0) / 1000;
+  const plan = audioPlan(specs, { from: fromS, to: fromS + e.seconds });
+  for (const x of plan) a.push('-i', join(dir, x.src));
   if (e.container === 'webm') {
     // VP9 keeps the alpha the screenshots carry (yuva420p); alt-ref frames would drop it
-    const audio = e.sound ? motion.audio.filter((x) => /^[A-Za-z0-9_./-]+$/.test(x.src) && !x.src.includes('..') && existsSync(join(dir, x.src))) : [];
-    for (const x of audio) a.push('-i', join(dir, x.src));
-    const filters = [`[0:v]${scale}format=yuva420p[v]`];
-    audio.forEach((x, i) => {
-      const ms = Math.round((x.start ?? 0) * 1000) - Math.round(e.from ?? 0);
-      const place = ms >= 0 ? `adelay=${ms}|${ms}` : `atrim=start=${(-ms / 1000).toFixed(3)},asetpts=PTS-STARTPTS`;
-      filters.push(`[${i + 1}:a]${place},volume=${x.gain ?? 0}dB[a${i}]`);
-    });
-    if (audio.length) filters.push(`${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0[a]`);
+    const filters = [`[0:v]${scale}format=yuva420p[v]`, ...audioFilters(plan, e.seconds)];
     a.push('-filter_complex', filters.join(';'), '-map', '[v]');
-    if (audio.length) a.push('-map', '[a]', '-c:a', 'libopus', '-b:a', '160k');
+    if (plan.length) a.push('-map', '[a]', '-c:a', 'libopus', '-b:a', '160k');
     a.push('-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', '-b:v', '0', '-crf', String(CRF[e.quality] + 12), '-row-mt', '1', '-r', String(e.fps), '-t', e.seconds.toFixed(3), '-f', 'webm', file);
     return a;
   }
-  const audio = e.sound ? motion.audio.filter((x) => /^[A-Za-z0-9_./-]+$/.test(x.src) && !x.src.includes('..') && existsSync(join(dir, x.src))) : [];
-  for (const x of audio) a.push('-i', join(dir, x.src));
-  if (!audio.length) a.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
+  if (!plan.length) a.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
   const filters = [`[0:v]${scale}format=yuv420p[v]`];
-  audio.forEach((x, i) => {
-    // a clip that began before the stretch is cut at the stretch's start, one that begins inside it is delayed
-    const ms = Math.round((x.start ?? 0) * 1000) - Math.round(e.from ?? 0);
-    const place = ms >= 0 ? `adelay=${ms}|${ms}` : `atrim=start=${(-ms / 1000).toFixed(3)},asetpts=PTS-STARTPTS`;
-    filters.push(`[${i + 1}:a]${place},volume=${x.gain ?? 0}dB[a${i}]`);
-  });
-  if (audio.length) filters.push(`${audio.map((_, i) => `[a${i}]`).join('')}amix=inputs=${audio.length}:normalize=0[a]`);
+  filters.push(...audioFilters(plan, e.seconds));
   a.push('-filter_complex', filters.join(';'), '-map', '[v]');
   // a piece without sound still gets a silent track: some platforms refuse a video with no audio stream
-  if (audio.length) a.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
+  if (plan.length) a.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
   else a.push('-map', '1:a', '-c:a', 'aac', '-b:a', '128k');
   a.push('-c:v', 'libx264', '-preset', 'medium', '-crf', String(CRF[e.quality]), '-r', String(e.fps), '-t', e.seconds.toFixed(3), '-movflags', '+faststart', file);
   return a;
@@ -191,6 +183,9 @@ function loadPiece(dir: string, runtimeJs: string, withCover: boolean) {
   const files = Object.fromEntries(Object.entries(boardFilesFor([...Object.values(scenes), ...(coverHtml ? [coverHtml] : [])], raw)).map(([f, src]) => [f, inlineFiles(src, dir)]));
   const boardJs = join(dirname(runtimeJs), 'runtime.js');
   const boardRuntime = Object.keys(files).length && existsSync(boardJs) ? { inline: readFileSync(boardJs, 'utf8') } : undefined;
+  // an adopted piece's words, which the scenes name by key (.design/content-i18n.md §13)
+  const content = raw(CONTENT_FILE);
+  if (content !== undefined) files[CONTENT_FILE] = content;
   const runtime = readFileSync(runtimeJs, 'utf8').replace(/<\/script/gi, '<\\/script');
   return { motion, scenes, files, boardRuntime, cover, coverScene, coverHtml, runtime };
 }

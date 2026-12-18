@@ -48,6 +48,10 @@ func tracked(kind, name string) bool {
 	if name == indexByKind[kind] {
 		return true
 	}
+	// an adopted work's copy and values by key, any kind (core contentStore.ts CONTENT_FILE)
+	if name == "content.json" {
+		return true
+	}
 	switch kind {
 	case "design":
 		return boardName.MatchString(name) || installedText.MatchString(name)

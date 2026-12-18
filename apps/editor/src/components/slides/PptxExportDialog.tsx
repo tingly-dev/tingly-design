@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { boardFilesFor, deckSize, slideFile } from '@dc/core';
+import { boardFilesFor, deckSize, fillContent, slideFile } from '@dc/core';
+import { contentValuesOf } from '../../contentValues';
 import { slideImageReader } from './slideImages';
 import { api } from '../../api';
 import { SERVER } from '../../base';
@@ -81,12 +82,15 @@ export async function exportDeckPptx(range?: string): Promise<void> {
   // a range names slides of the visible deck; the strip numbers and jump links stay deck-wide
   const ids = slideIds(s);
   const chosen = range ? slidesForRange(range, visible) : visible;
+  // an adopted deck's words come from content.json: the PowerPoint text is the words, written in
+  const content = contentValuesOf(s);
+  const page = (src: string) => (content ? fillContent(src, content) : src);
   const snapshot = {
     title: deck.title, faces: structuredClone(deck.faces), size: deckSize(deck),
-    slides: chosen.map(id => ({ id, source: display(s, slideFile(id)) ?? '' })),
+    slides: chosen.map(id => ({ id, source: page(display(s, slideFile(id)) ?? '') })),
     sections: pptxSections(deck, ids, chosen),
     boards: boardFilesFor(chosen.map(id => display(s, slideFile(id))), p => display(s, p)),
-    base: s.project ? api.rawBase(s.project) : '', runtimeOrigin: SERVER,
+    base: s.project ? api.rawBase(s.project) : '', runtimeOrigin: SERVER, content,
   };
   const mine = new AbortController(); controller = mine;
   update({ status: 'running', ids });

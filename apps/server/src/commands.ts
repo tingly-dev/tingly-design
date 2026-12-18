@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
-import { DASH_PAGE, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
+import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -353,7 +353,7 @@ export async function history(ctx: Ctx, p: Project, o: { since?: string; limit?:
 
 /** The problems the editor would show; with `snapshots`, also a picture of everything, each one that fails added as a problem. */
 export async function check(ctx: Ctx, p: Project, o: { snapshots?: boolean; out?: string; pick?: Pick<ExportOptions, 'board' | 'slide' | 'tab' | 'view'>; format?: string[] } = {}) {
-  const problems = checkProject(p.kind, await texts(p.dir));
+  const problems = checkProject(p.kind, await texts(p.dir), { present: (rel) => existsSync(resolve(p.dir, rel)) });
   const pictures = o.snapshots ? await snapshots(ctx, p, problems, o.out, o.pick, o.format) : undefined;
   return { name: p.name, kind: p.kind, problems, errors: problems.filter((x) => x.level === 'error').length, ...(pictures ? { snapshots: pictures } : {}) };
 }
@@ -1042,6 +1042,106 @@ export async function motionEdit(ctx: Ctx, p: Project, o: { ops: unknown; dry?: 
   }
   if (!r.ok) throw new CommandError(motionEditMessage(t, r.error), 1);
   return { name: p.name, dry: !!o.dry, files: Object.keys(r.files), changes: r.changes, issues: r.issues };
+}
+
+// ---------------------------------------------------------------- content
+
+/** A row as an agent reads it: the table's row without the editor-only parts, with its problems said. */
+function contentRowOut(ctx: Ctx, r: ContentRow) {
+  const t = translator(ctx.lang) as unknown as (key: string, params?: Record<string, string>) => string;
+  return {
+    id: r.id,
+    type: r.type,
+    name: r.name,
+    page: r.page,
+    ...(r.title ? { title: r.title } : {}),
+    ...(r.spec?.editor ? { editor: r.spec.editor } : {}),
+    ...(r.spec?.options ? { options: r.spec.options } : {}),
+    value: r.value,
+    ...(r.overridden ? { overridden: true } : {}),
+    ...(r.embed ? { embed: r.embed.src } : {}),
+    ...(r.locked ? { locked: true } : {}),
+    uses: r.refs.map((x) => ({ file: x.file, how: x.how, ...(x.tid !== undefined ? { element: x.tid } : {}) })),
+    problems: r.problems.map((p) => ({ code: p, message: t(`panel.content.problem.${p}`, { name: r.name }) })),
+  };
+}
+
+/**
+ * `content list`: the work's content table (`.design/content-i18n.md` §12): every template value of
+ * a canvas and every value an artboard embed sets in slides and motion, with where each is used and
+ * its problems. Read from the files; a missing value the runtime alone can see (a script that does not
+ * pass a value on) shows in the editor.
+ */
+export async function contentList(ctx: Ctx, p: Project, o: { problems?: boolean } = {}) {
+  const table = contentTable(p.kind, await texts(p.dir));
+  const rows = o.problems ? table.rows.filter((r) => r.problems.length) : table.rows;
+  return { name: p.name, kind: p.kind, problems: table.problems, rows: rows.map((r) => contentRowOut(ctx, r)) };
+}
+
+/**
+ * `content set`: one value written where it lives, all or nothing. Through an editor running on this
+ * projects folder (live, in the change log, refused while Claude Code works on the project), else
+ * this process writes it; the same path as `motion edit`.
+ */
+export async function contentSet(ctx: Ctx, p: Project, o: { id: string; value?: unknown; remove?: boolean; dry?: boolean }) {
+  const { applyContentSet } = await import('./routes/content');
+  const req = { id: o.id, value: o.value, remove: !!o.remove, dry: !!o.dry };
+  const r = await viaEditor<{ ok: true; file: string; summary: string }>(ctx, p, 'content/set', req, (name) => applyContentSet(name, req));
+  return { name: p.name, id: o.id, dry: !!o.dry, file: r.file, summary: r.summary };
+}
+
+/**
+ * `content adopt`: move the work's copy and values into content.json (`.design/content-i18n.md` §13),
+ * only because it was asked for: a single-language work is never adopted on its own.
+ */
+export async function contentAdopt(ctx: Ctx, p: Project, o: { source?: string; dry?: boolean } = {}) {
+  const { applyContentAdopt } = await import('./routes/content');
+  const req = { source: o.source, dry: !!o.dry };
+  const r = await viaEditor<{ ok: true; files: string[] | Record<string, string>; summary: string }>(ctx, p, 'content/adopt', req, (name) => applyContentAdopt(name, req));
+  return { name: p.name, dry: !!o.dry, files: Array.isArray(r.files) ? r.files : Object.keys(r.files), summary: r.summary };
+}
+
+/** `content rename`: a key renamed in content.json and every page that names it. */
+export async function contentRename(ctx: Ctx, p: Project, o: { from: string; to: string; dry?: boolean }) {
+  const { applyContentRename } = await import('./routes/content');
+  const req = { from: o.from, to: o.to, dry: !!o.dry };
+  const r = await viaEditor<{ ok: true; files: string[] | Record<string, string>; summary: string }>(ctx, p, 'content/rename', req, (name) => applyContentRename(name, req));
+  return { name: p.name, dry: !!o.dry, files: Array.isArray(r.files) ? r.files : Object.keys(r.files), summary: r.summary };
+}
+
+/**
+ * A content write through an editor running on this projects folder (live, in the change log, refused
+ * while Claude Code works on the project), else in this process; the same path as `motion edit`.
+ */
+async function viaEditor<T>(ctx: Ctx, p: Project, route: string, req: unknown, local: (name: string) => Promise<{ ok: boolean } & object>): Promise<T> {
+  const t = translator(ctx.lang);
+  const { contentSetMessage } = await import('./routes/content');
+  const known = nameOfFolder(p.dir);
+  const here = async (name: string) => {
+    try {
+      return await local(name);
+    } catch (e) {
+      if (e instanceof HttpError) throw new CommandError(t(`errors.${e.key}`, e.params), 1);
+      throw e;
+    }
+  };
+  let r: { ok: boolean } & object;
+  if (ctx.inServer) {
+    if (!known) throw new CommandError(t('cli.notListed', { path: p.dir }), 1);
+    r = await here(known);
+  } else {
+    const running = known ? await findEditor() : null;
+    if (running) {
+      try {
+        r = await call<{ ok: true }>(running, `api/projects/${encodeURIComponent(known!)}/${route}`, ctx.lang, req);
+      } catch (e) {
+        if (e instanceof EditorError) throw new CommandError(e.message, 1);
+        throw e;
+      }
+    } else r = await here(known ?? (await visitFolder(p.dir)));
+  }
+  if (!r.ok) throw new CommandError(contentSetMessage(t, r as Parameters<typeof contentSetMessage>[1]), 1);
+  return r as T;
 }
 
 // ---------------------------------------------------------------- skills

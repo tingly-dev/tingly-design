@@ -28,9 +28,10 @@ import { BuildRow, DeckProps, SlideProps } from '../slides/SlidePanel';
 import { DsInstall } from './theme/DsInstall';
 import { ThemeTab } from './theme/ThemeTab';
 import { ReviewPane } from './panes/ReviewPane';
+import { ContentPane } from './panes/ContentPane';
 import { JQueryBox } from './panes/JQueryBox';
 import { TemplateValues, TweaksTab } from './props/TemplateValues';
-import { AnimRow, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
+import { AnimRow, AudioProps, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
 import { SidebarSection } from '../../ui/sidebar';
 
 /**
@@ -72,6 +73,8 @@ function useInspectorTabs(): { tab: PanelTab; tabs: { id: PanelTab; label: strin
     ...(slides || motion ? [] : [{ id: 'tweaks' as const, label: t('panel.tabs.tweaks') }]),
     ...(themeAvailable ? [{ id: 'theme' as const, label: t('panel.tabs.theme') }] : []),
     ...(filesAvailable ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
+    // every template value and embed value of the work in one list (.design/content-i18n.md §12)
+    { id: 'content' as const, label: t('panel.tabs.content') },
   ];
   return { tab, tabs };
 }
@@ -86,6 +89,7 @@ function Inspector() {
   const slides = useStore((s) => s.kind === 'slides');
   const layoutOpen = useStore((s) => s.layout);
   const motion = useStore((s) => s.kind === 'motion');
+  const audioIndex = useStore((s) => (s.kind === 'motion' ? s.motionView?.audio ?? null : null));
   const isCanvas = useStore((s) => s.kind === 'design');
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
   const onStage = useStore(stageFile);
@@ -113,7 +117,8 @@ function Inspector() {
   } else if (tab === 'theme' && (slides || isCanvas)) {
     body = <ThemeTab />;
   } else if (motion) {
-    if (file && tab === 'code') {
+    if (audioIndex != null && !sel) body = <AudioProps index={audioIndex} />;
+    else if (file && tab === 'code') {
       body = (
         <>
           <div className="sec">
@@ -235,9 +240,13 @@ function Inspector() {
     <aside className="panel" data-compact={compact || undefined} aria-label={t('common.pane.inspector')}>
       {!compact && <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />}
       <InspectorTabs chat={false} />
-      {motion ? <MotionLayers /> : tab === 'theme' || tab === 'files' ? null : <LayerTree />}
+      {tab === 'content' ? null : motion ? <MotionLayers /> : tab === 'theme' || tab === 'files' ? null : <LayerTree />}
       {tab === 'files' ? (
         <FilesPane />
+      ) : tab === 'content' ? (
+        <div className="pbody">
+          <ContentPane />
+        </div>
       ) : (
         <div className="pbody">
           <LockNotice />

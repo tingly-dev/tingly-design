@@ -45,6 +45,8 @@ export interface SelectionState {
   /** the form for what the selected element holds (a picture's source, a link's address, a card's parts), opened by a double-click or Enter; see expand.ts */
   expand: { file: string; tid: number; x: number; y: number; near?: string } | null;
   runtimeErrors: Record<string, string | null>;
+  /** per artboard file, the hole names its runtime drew empty (the content table's missing values) */
+  emptyHoles: Record<string, string[]>;
   selection: Selection;
   /** every selected thing; `selection` is the primary (last clicked) member of it */
   selected: Sel[];
@@ -62,6 +64,7 @@ export function selectionInitial(): SelectionState {
     layerHover: null,
     expand: null,
     runtimeErrors: {},
+    emptyHoles: {},
     selection: null, selected: [], tool: 'select', mode: 'edit', inspect: null, lastScale: null,
   };
 }

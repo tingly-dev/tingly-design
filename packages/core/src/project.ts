@@ -15,7 +15,8 @@ import { DS_INDEX, DS_TOKENS, componentNames, dsEditing, parseDsIndex, resolveTo
 import { themeRecordOf } from './theme';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';
 import { INDEX_FILE } from './launcher';
-import { MOTION_FILE, hardCuts, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene } from './motion';
+import { MOTION_FILE, hardCuts, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene, speedOf } from './motion';
+import { audioIssues } from './motionAudio';
 import { parseDc } from './parse';
 import { checkSlide, type IssueLevel } from './slides';
 import { checkDeckCss, deckFormat } from './slideFormat';
@@ -55,7 +56,7 @@ export interface ProjectOutline {
   duration?: number;
 }
 
-export type ProblemCode = 'badIndex' | 'missingFile' | 'unlisted' | 'badFile' | 'issue' | 'badDataset' | 'badTokens' | 'badCover' | 'canvas' | 'snapshot' | 'seek' | 'pageError' | 'notLoaded' | 'layout' | 'slides' | 'cuts' | 'badSize';
+export type ProblemCode = 'badIndex' | 'missingFile' | 'unlisted' | 'badFile' | 'issue' | 'badDataset' | 'badTokens' | 'badCover' | 'canvas' | 'snapshot' | 'seek' | 'pageError' | 'notLoaded' | 'layout' | 'slides' | 'cuts' | 'badSize' | 'audio';
 
 export interface ProjectProblem {
   level: Exclude<IssueLevel, 'note'>;
@@ -282,6 +283,8 @@ interface CheckCtx {
   out: ProjectProblem[];
   missing: (file: string, ref: string) => void;
   issues: (file: string, list: { level: IssueLevel; message: string }[]) => void;
+  /** Whether a project-relative file exists; checked only when the caller has the folder (the CLI does, unit tests may not). */
+  present?: (rel: string) => boolean;
 }
 
 /**
@@ -325,7 +328,7 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
       for (const f of slidePlaceholders(slideFile(id), files[slideFile(id)])) out.push({ level: 'warning', file: f.file, code: 'slides', rule: f.rule, params: { text: f.text } });
     }
   },
-  motion({ files, out, missing, issues }) {
+  motion({ files, out, missing, issues, present }) {
     const m = parseMotion(files[MOTION_FILE]);
     const formats = (json(files[MOTION_FILE]) as { formats?: unknown } | undefined)?.formats;
     if (formats && typeof formats === 'object') for (const [name, f] of Object.entries(formats)) badSize(out, MOTION_FILE, `formats.${name}`, (f as { size?: unknown } | null)?.size ?? null);
@@ -335,8 +338,18 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
       else issues(f, checkScene(parseDc(files[f]), id));
     }
     if (m.cover && 'scene' in m.cover && files[sceneFile(m.cover.scene)] === undefined) out.push({ level: 'error', file: MOTION_FILE, code: 'badCover', ref: m.cover.scene });
+    // sound: entries parseMotion cannot keep are still in the file, so they are read from the raw JSON
+    const raw = json(files[MOTION_FILE]);
+    const audio = isObject(raw) && Array.isArray(raw.audio) ? raw.audio : [];
+    audio.forEach((a, index) => {
+      if (!isObject(a) || typeof a.src !== 'string' || !a.src) out.push({ level: 'error', file: MOTION_FILE, code: 'audio', rule: 'audio-bad-item', params: { index } });
+    });
+    const line = motionTimeline(m.order.filter((id) => files[sceneFile(id)] !== undefined).map((id) => ({ id, ...sceneTiming(files[sceneFile(id)]) })));
+    for (const a of audioIssues(m, { present, pieceDuration: line.duration / speedOf(m.speed) })) {
+      out.push({ level: a.level, file: MOTION_FILE, code: 'audio', rule: a.code, params: { ...(a.params ?? {}), index: a.index } });
+    }
     // continuity (`.design/motion-stack.md` §11.4): a piece of scenes that share nothing reads as slides
-    const cuts = hardCuts(motionTimeline(m.order.filter((id) => files[sceneFile(id)] !== undefined).map((id) => ({ id, ...sceneTiming(files[sceneFile(id)]) }))).scenes);
+    const cuts = hardCuts(line.scenes);
     if (cuts) out.push({ level: 'warning', file: MOTION_FILE, code: 'cuts', params: { count: cuts.count } });
   },
   docs({ files, missing }) {
@@ -367,7 +380,7 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
  * own checker, datasets and tokens parse. Drawing problems (a picture that does not
  * load, an embed that throws) need a page and are not found here.
  */
-export function checkProject(kind: ProjectKind, files: ProjectFiles): ProjectProblem[] {
+export function checkProject(kind: ProjectKind, files: ProjectFiles, opts: { present?: (rel: string) => boolean } = {}): ProjectProblem[] {
   const out: ProjectProblem[] = [];
   const indexFile = INDEX_FILE[kind];
   if (!isObject(json(files[indexFile]))) {
@@ -378,7 +391,7 @@ export function checkProject(kind: ProjectKind, files: ProjectFiles): ProjectPro
   const issues = (file: string, list: { level: IssueLevel; message: string }[]) => {
     for (const i of list) if (i.level !== 'note') out.push({ level: i.level, file, code: 'issue', message: i.message });
   };
-  CHECK[kind]({ files, out, missing, issues });
+  CHECK[kind]({ files, out, missing, issues, present: opts.present });
   return out;
 }
 

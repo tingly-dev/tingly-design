@@ -7,11 +7,11 @@
  * window.dcMotion.mount({ motion, scenes, format, root }) → Promise<MotionStage>
  */
 import { resolveSrc, urlsAgainst } from './urls';
-import { TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDcProps, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
+import { CONTENT_FILE, contentValues, fillContent, parseContent, TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDcProps, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
 import { animateScene, magicElementsOf, sceneElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
 import { planMagicMoves, playMagicMoves, type MagicHost } from './magicSnapshot';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
-import type { AudioClip } from '@dc/export';
+import type { AudioFileClip } from '@dc/export';
 
 export interface MountOptions {
   motion: MotionJson;
@@ -23,7 +23,7 @@ export interface MountOptions {
   speed?: number;
   /** Where the project's files are served: relative src and url() (uploads/…) resolve against it. */
   base?: string;
-  /** Artboards the scenes embed (`<x-embed src="uploads/…/X.dc.html">`) and the siblings they mount, by path. */
+  /** Artboards the scenes embed (`<x-embed src="uploads/…/X.dc.html">`) and the siblings they mount, by path; and an adopted piece's `content.json`, whose words the scenes show. */
   files?: Record<string, string>;
   /** Where those artboards' runtime comes from: its URL (default: runtime.js beside this script) or its text, for a page that stands alone. */
   boardRuntime?: { src: string } | { inline: string };
@@ -109,12 +109,16 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     }
   }
 
+  // an adopted piece: its words come from content.json (.design/content-i18n.md §13)
+  const content = contentOf(opts);
+  const sceneHtml = (id: string) => (content ? fillContent(opts.scenes[id], content) : opts.scenes[id]);
+
   // read each scene's section (in this format) to learn durations and transitions first
   const parsed = motion.order
     .filter((id) => opts.scenes[id] != null)
     .map((id) => {
       const tpl = document.createElement('template');
-      tpl.innerHTML = drawSlideArt(opts.scenes[id]);
+      tpl.innerHTML = drawSlideArt(sceneHtml(id));
       const section = tpl.content.querySelector('section') ?? document.createElement('section');
       section.querySelectorAll('aside').forEach((a) => a.remove());
       applyFormat(section, format, formats);
@@ -416,6 +420,12 @@ function resolveUrls(section: Element, base: string) {
   }
 }
 
+/** content.json's values for an adopted piece (handed in `files`), or nothing: a single-language piece is played as written. */
+function contentOf(opts: MountOptions): Record<string, unknown> | undefined {
+  const text = opts.files?.[CONTENT_FILE];
+  return text === undefined ? undefined : contentValues(parseContent(text));
+}
+
 /**
  * An artboard embed: the artboard runtime in the frame, given the artboard and
  * the embed's tweaks once it is up, scaled to cover the embed. Resolves when it
@@ -436,7 +446,7 @@ function mountBoard(x: HTMLElement, frame: HTMLIFrameElement, src: string, opts:
       if (e.source !== frame.contentWindow) return;
       if (e.data?.dc === 'ready' && !rendered) {
         rendered = true;
-        frame.contentWindow?.postMessage({ dc: 'render', file: src, source, files, props: embedProps(x.getAttribute('data-props') ?? undefined), mode: 'play', selected: null, base: opts.base }, '*');
+        frame.contentWindow?.postMessage({ dc: 'render', file: src, source, files, props: embedProps(x.getAttribute('data-props') ?? undefined), mode: 'play', selected: null, base: opts.base, content: contentOf(opts) }, '*');
         // a still artboard never says embed-ready: give it a moment to draw
         setTimeout(resolve, 600);
       } else if (e.data?.dcMotion === 'embed-ready') {
@@ -484,7 +494,7 @@ type HostMsg =
   | { dcm: 'seek'; t: number }
   | { dcm: 'play'; from?: number }
   | { dcm: 'pause' }
-  | ({ dcm: 'export'; id: string; fontCss?: string; audio?: AudioClip[]; cover?: CoverSpec; coverFirst?: boolean } & Pick<ExportRequest, 'format' | 'width' | 'height' | 'fps' | 'quality' | 'from' | 'to'>)
+  | ({ dcm: 'export'; id: string; fontCss?: string; audio?: AudioFileClip[]; cover?: CoverSpec; coverFirst?: boolean } & Pick<ExportRequest, 'format' | 'width' | 'height' | 'fps' | 'quality' | 'from' | 'to'>)
   | { dcm: 'cover'; id: string; cover: CoverSpec; scale?: number; fontCss?: string }
   | { dcm: 'export-cancel'; id: string }
   | { dcm: 'snapshot'; id: string; t: number; scale?: number; fontCss?: string }

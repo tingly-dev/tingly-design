@@ -73,6 +73,13 @@ const { values: opts, positionals } = (() => {
         only: { type: 'string' },
         ops: { type: 'string' },
         'dry-run': { type: 'boolean' },
+        id: { type: 'string' },
+        value: { type: 'string' },
+        remove: { type: 'boolean' },
+        problems: { type: 'boolean' },
+        from: { type: 'string' },
+        to: { type: 'string' },
+        source: { type: 'string' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -287,7 +294,7 @@ async function check(arg: string | undefined): Promise<number> {
   if (opts.json) print({ name: r.name, kind: r.kind, problems: r.problems, ...(r.snapshots ? { snapshots: r.snapshots.files } : {}) });
   else if (!r.problems.length) console.log(t('cli.noProblems', { name: p.name }));
   else {
-    table(r.problems.map((x) => [x.file, x.level, x.code === 'canvas' || x.code === 'layout' || x.code === 'slides' ? t(`cli.${x.code}Rules.${x.rule}`, { ...x.params, defaultValue: x.rule ?? '' }) : t(`cli.problems.${x.code}`, { ...x.params, file: x.file, ref: x.ref ?? '', message: x.message ?? '' })]));
+    table(r.problems.map((x) => [x.file, x.level, x.code === 'canvas' || x.code === 'layout' || x.code === 'slides' || x.code === 'audio' ? t(`cli.${x.code}Rules.${x.rule}`, { ...x.params, defaultValue: x.rule ?? '' }) : t(`cli.problems.${x.code}`, { ...x.params, file: x.file, ref: x.ref ?? '', message: x.message ?? '' })]));
     console.log(t('cli.problemCount', { count: r.problems.length }));
   }
   if (r.snapshots && !opts.json) {
@@ -534,6 +541,53 @@ async function motionCommand(a: string | undefined, b: string | undefined): Prom
   return 0;
 }
 
+// ---------------------------------------------------------------- content
+
+const CONTENT_SUBS = ['list', 'set', 'check', 'adopt', 'rename'];
+
+/** A value typed for `content set --value`: JSON when it reads as JSON, else the text itself. */
+function typedValue(v: string): unknown {
+  try {
+    return JSON.parse(v);
+  } catch {
+    return v;
+  }
+}
+
+/** `content <list|set|check> [project]` (the project may also come first): the work's values (.design/content-i18n.md §12). */
+async function contentCommand(a: string | undefined, b: string | undefined): Promise<number> {
+  const [sub, arg] = a && CONTENT_SUBS.includes(a) ? [a, b] : b && CONTENT_SUBS.includes(b) ? [b, a] : [undefined, undefined];
+  if (!sub) throw new CliError(t('cli.contentUsage'));
+  const p = await project(arg, 'content');
+  if (sub === 'adopt' || sub === 'rename') {
+    if (sub === 'rename' && (!opts.from || !opts.to)) throw new CliError(t('cli.needRename'));
+    const r = sub === 'adopt' ? await cmd.contentAdopt(ctx, p, { source: opts.source, dry: opts['dry-run'] }) : await cmd.contentRename(ctx, p, { from: opts.from!, to: opts.to!, dry: opts['dry-run'] });
+    if (opts.json) return print(r), 0;
+    console.log(r.summary);
+    if (r.files.length) console.log(`  ${r.files.join(', ')}`);
+    return 0;
+  }
+  if (sub === 'set') {
+    if (!opts.id) throw new CliError(t('cli.needContentId'));
+    if (opts.value === undefined && !opts.remove) throw new CliError(t('cli.needContentValue'));
+    const r = await cmd.contentSet(ctx, p, { id: opts.id, value: opts.value === undefined ? undefined : typedValue(opts.value), remove: opts.remove, dry: opts['dry-run'] });
+    if (opts.json) return print(r), 0;
+    console.log(t('cli.contentSet', { id: r.id, summary: r.summary }));
+    return 0;
+  }
+  const o = await cmd.contentList(ctx, p, { problems: sub === 'check' || opts.problems });
+  if (opts.json) return print(o), 0;
+  const show = (v: unknown) => (v === undefined ? '—' : typeof v === 'string' ? v : JSON.stringify(v));
+  if (!o.rows.length) console.log(t(sub === 'check' ? 'cli.contentFine' : 'cli.contentNone', { name: o.name }));
+  for (const r of o.rows) {
+    console.log(`${r.id}  ${show(r.value)}${r.overridden ? ' *' : ''}  (${r.uses.length})`);
+    for (const x of r.problems) console.log(`  ${x.code}: ${x.message}`);
+  }
+  if (o.problems) console.log(t('cli.contentProblems', { count: o.problems }));
+  // check fails on what draws wrong: a missing value, an embed name the artboard does not take
+  return sub === 'check' && o.rows.some((r) => r.problems.some((x) => x.code !== 'unused')) ? 1 : 0;
+}
+
 // ---------------------------------------------------------------- skills
 
 /** The format references Claude Code reads, listed or copied into a folder's .claude/skills/. */
@@ -653,6 +707,8 @@ async function main(): Promise<number> {
       return promptCommand(rest[0], rest.slice(1).join(' ') || undefined);
     case 'motion':
       return motionCommand(rest[0], rest[1]);
+    case 'content':
+      return contentCommand(rest[0], rest[1]);
     case 'skills':
       await skillsCommand(rest[0], rest[1]);
       return 0;

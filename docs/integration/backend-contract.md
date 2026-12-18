@@ -37,6 +37,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `assetList` | Asset inventory, not attachments under `uploads/`. Use `entries` for those. |
 | `upload` | With `write`, POST file bytes to assets. No deletion. |
 | `keepUpload` | With `write`, PUT bytes to a specified upload path. Independent of `upload`. |
+| `audio` | With `upload`, a motion piece's sound: `POST P/assets?dir=audio` keeps an mp3/m4a/wav/ogg/opus/flac file as `audio/<name>-<hash8>.<ext>` (up to 50 MB) and raw reads serve it (`.design/motion-audio.md`). Without it the Sound lane offers no add, and an empty lane is not shown. |
 | `journal` | Read the change log. If omitted, inherits the old `history:true` grant for compatibility. Explicit false wins. |
 | `events` | `GET P/events`, `text/event-stream`. Close on switch/unmount. Without it refresh explicitly; save and conflict handling still work. |
 | `agent` | Agent requests, conversation, transcript and associated controls. No agent is needed to save by hand. |
@@ -52,6 +53,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `convertMotion` | With `write`, convert a deck into a new motion project (`P/convert-motion`, `.design/deck-to-motion.md`); the answer names the new project. |
 | `designSystems` | Install a project system or built-in look into a canvas, deck or doc, remove it, check it against its source and read the source for Sync (`P/design-systems`). With `write` for install and removal. Theme switching itself is the editor's own file edit. |
 | `linkedPages` | Pages of other projects linked in (`P/link-sources`, `P/link-page`, `P/link-check`, `P/link-refresh`, `P/link-poster`, `P/link-undo`, `P/link-unlink`, `.design/cross-kind-embedding.md`). With `write` for everything but sources and check. Go grants it only with a host page renderer (`Options.Pages`, `.design/go-linked-pages.md`). |
+| `content` | An adopted work's `content.json` (copy, template values and embed values by key, `.design/content-i18n.md` §13) is a project file of every kind: listed, read and, with `write`, written like the kind's own files. Without it the editor leaves a work's keys read-only; a single-language work never has the file. |
 | `query` | A dashboard's live queries (`POST P/query`) through the server's connectors: `sqlite` over databases under `data/`, read only, with core's SQL rules. Go grants it when its build can open SQLite (cgo). |
 
 ### Independent managed copies
@@ -100,6 +102,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Asset inventory | `assets` | `assetList` | Yes | No inventory. |
 | Asset upload | `upload` | `upload+write` | Yes | No new attachments. |
 | Keep original | `keepUpload` | `keepUpload+write` | Yes | No named originals. |
+| Motion sound | `upload` with `dir=audio` | `audio+upload+write` | Yes | No add in the Sound lane and no sound offered by import; clips already in `motion.json` still play and export when raw reads serve them. |
 | Asset deletion | `removeAsset` | extra | No | Never inferred from upload. |
 | File tools | `entries` `entryBytes` | `entries` | Yes | No project folder inventory or byte copy through entry. |
 | File address | `entryUrl` | url | Yes | Preview needs the separate entry route. |

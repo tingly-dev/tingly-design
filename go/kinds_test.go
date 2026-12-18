@@ -123,12 +123,19 @@ func TestKindVocabulary(t *testing.T) {
 		"motion":        {"scenes/a-b.html", "uploads/project/board.dc.html"},
 		"docs":          {"comments.json", "ds/brand/tokens.json", "ds/brand/README.md"},
 		"dashboard":     {"datasets/foo.json", "files/data.js", "files/theme.css"},
-		"design-system": {"tokens.css", "components/Button/preview.html", "components/lib/app.js", "assets/Marks/README.md"},
+		"design-system": {"tokens.css", "components/Button/preview.html", "components/lib/app.js", "assets/Marks/README.md", "content.json"},
+		"design":        {"content.json"},
 	} {
 		for _, file := range paths {
 			if !tracked(kind, file) {
 				t.Errorf("missing %s %s", kind, file)
 			}
+		}
+	}
+	// an adopted work's content.json, and only that name (.design/content-i18n.md §13)
+	for _, kind := range indexPriority {
+		if !tracked(kind, "content.json") || tracked(kind, "uploads/content.json") || tracked(kind, "content.json.bak") {
+			t.Errorf("content.json in %s", kind)
 		}
 	}
 }

@@ -126,6 +126,8 @@ A person can import an artboard of a canvas project into a piece (import menu â†
 
 - An artboard that declares `"$time"` is an effect: the player hands it the scene's time on every frame (`data-seek`), so it is drawn frame by frame and renders exactly. Keep `data-seek` on every such embed. A moving one usually fills the frame as the scene's first child, so the scene paints over it; it takes `data-in`/`data-out`/`data-keys` like any element.
 - `data-props` sets the artboard's tweaks; leave a key out for its default. Change the look through `data-props`, never by editing the copy under `uploads/` (importing again overwrites it). Reuse it in another scene with the same `src`; don't point `src` anywhere else.
+- `tingly-design content list <folder>` (MCP `content_list`) lists what every artboard embed sets (`embed:<file>#<n>/<name>`, `overridden` when set here rather than left at the artboard's default) and flags a key the artboard does not declare (`embed-unknown`); `content check` lists only the problems. The person sees the same table in the right panel's Content tab.
+- A deck or piece that was adopted for more languages has a `content.json` (a single-language one never does; never create it or run `content adopt` unless the person asks for another language): a bound element is written empty with `data-t="<key>"` (attributes `data-t-alt` â€¦), and its words are `content.json`'s `keys[<key>]` in the source language's field; an embed's adopted value is `{"key": "<key>"}`. Change words there (or `content set --id key:<key>`), add new copy as a key `<page>.<role>` and bind it with `data-t`, rename only with `content rename`. See the canvas skill's content.json section.
 
 ## Linked pages
 

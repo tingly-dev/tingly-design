@@ -128,6 +128,19 @@ The canvas edits these files in place: a person selects an element and changes i
 - Diagrams (boxes and arrows): one host `<div style="position:relative;width:…;height:…">`, every box an absolutely positioned `<div>` with its label as text, every straight arrow segment its own small `<svg>`. Never one big `<svg>`: the canvas would select it as a single block.
 - Sizes: phone screen 390×844; desktop screen or page width 1280–1440. A board's size is written in three places that must agree: the root element's `width`×`height` in its style (what is drawn), `w`×`h` in `canvas.json` (`check` reports a mismatch as an error) and `$preview` in `data-props` (the size used when another file embeds the board; `check` warns on a mismatch). Change all three together. The height is a guess until you have drawn the board: `check --snapshots` warns when a band of the board is empty, so set the height from the content, not the other way round.
 
+## Template values: list and check them
+
+`tingly-design content list <folder> --json` (MCP `content_list`) lists every value the artboards declare in `data-props`: its id (`prop:<file>#<name>`), editor, value, the elements whose holes, lists or script read it, and its problems: `missing` (a hole draws a name nothing gives a value, so it shows blank: declare it or fix the hole's name), `unused` (declared, read by nothing) and `embed-unknown`. `content check` lists only the problems; run it after you change holes or `data-props`. Outside a delegated run, `content set <folder> --id <id> --value <json|text>` (`--remove` takes an unused value out; MCP `content_set`) writes a value where it is declared instead of hand-editing the JSON; inside the editor's own run it is refused, so edit `data-props` directly there. The person sees the same table in the right panel's Content tab.
+
+## content.json (only for a work with more than one language)
+
+A single-language work has no `content.json`: write words and `data-props` defaults where they are drawn, as above. Only when the person asks for another language, or asks for it by name, run `tingly-design content adopt <folder>` (MCP `content_adopt`): it moves the copy and values into `content.json` by stable key and leaves the pages naming keys. Never adopt a work on your own initiative, and never create `content.json` by hand.
+
+In an adopted work (it has a `content.json`):
+- An element bound to a key is written `<h1 data-t="cover.title"></h1>`, empty: its words are `content.json`'s `keys["cover.title"]` (`{"en": "Ship <b>faster</b>"}`, the source language's field). An attribute a person reads is `data-t-alt="cover.image.alt"` (also `-title`, `-placeholder`, `-aria-label`). A declared value is `"accent": {"editor": "color", "key": "card.accent"}` with its value in `keys["card.accent"].value`; an embed's is `{"accent": {"key": "cover.glow.accent"}}`.
+- Change words and values in `content.json` (or with `content set --id key:<key>`), never by writing text into a bound element. New copy: add a key named `<page>.<role>` (lowercase words joined by dots) and bind the element with `data-t`. Rename a key only with `content rename --from <key> --to <key>`, which rewrites every page.
+- An element without `data-t` still shows its own words, so a few literal words in an adopted work are fine; `content adopt` again takes them.
+
 ## Hidden and locked elements
 
 `data-hide` on an element means it isn't drawn (it, and everything inside, stays in the file); `data-lock` means it can't be picked, moved, resized or retyped on the canvas. Both are plain boolean attributes, the layers panel's eye and lock, and they work the same in slides and motion scenes. Keep them when you rewrite an element; add `data-hide` rather than deleting something the user only asked to hide. A canvas brought in from Claude Design marks a lock `data-locked`; it is read as `data-lock`, and an export writes it back.

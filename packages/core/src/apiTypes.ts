@@ -134,12 +134,16 @@ export interface BackendCapabilities {
   designSystems?: boolean;
   /** with `createProject`, a new project may start from a starter template (`template` in the create request) */
   templates?: boolean;
+  /** a motion piece's sound: `P/assets?dir=audio` keeps a file in `audio/` (up to 50 MB) and `/raw/audio/…` serves it (`.design/motion-audio.md`) */
+  audio?: boolean;
   /** a deck converts into a new motion project (`P/convert-motion`) */
   convertMotion?: boolean;
   /** the project as a Claude Design package (`P/claude-design`), apart from render `export` jobs */
   claudeDesign?: boolean;
   /** pages of other projects linked in (`P/link-sources`, `P/link-page`, `P/link-check`, `P/link-refresh`, `P/link-poster`, `P/link-undo`, `P/link-unlink`); a Go backend has it with a host page renderer */
   linkedPages?: boolean;
+  /** an adopted work's `content.json` (copy and values by key, `.design/content-i18n.md` §13) is a project file it reads and writes */
+  content?: boolean;
 }
 
 /** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */

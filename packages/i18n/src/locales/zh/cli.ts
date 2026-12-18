@@ -28,6 +28,14 @@ export default {
   motion edit [项目] --ops <f>     按 JSON 列表做类型化的时间改动（setEntrance、setExit、setKeys、retime、
                                    stagger、setStagger、setSplit、setStates、setPath、setEasing、
                                    setTransition、setSceneDuration、setBeats、setCamera、setOrigin）；--dry-run 只显示
+  content list [项目]              作品的值：每个模板值和嵌入值，用在哪里、有什么问题
+                                   （--problems 只列有问题的）
+  content set [项目] --id <id>     改一个值（--value，JSON 或文字；null 让嵌入回到画板的值），
+                                   或 --remove 删掉未使用的值、嵌入不该设的名字
+  content check [项目]             只列问题：缺失的值、未使用的值、嵌入设置了画板没有的名字
+  content adopt [项目]              把文案和值按键收进 content.json：只给要做多语言的作品
+                                   （--source <语言>）；单语言作品不需要
+  content rename [项目]             在所有地方改一个键的名字：--from <键> --to <键>
   skills [add [文件夹]]            agent 改项目前要读的格式说明；
                                    add 把它们复制到文件夹的 .claude/skills/ 里（默认：当前文件夹）
   mcp                              以 stdio 上的 MCP 服务提供这些命令，给 agent 启动用
@@ -71,6 +79,12 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
   --only <a,b>          motion sample：只看这些元素（id 或 outline 序号）
   --ops <文件|-|json>   motion edit：改动，一个 JSON 列表
   --dry-run             motion edit：只显示会改什么，不写入
+  --id <id>             content set：要改的那一行，取 content list 给出的 id（prop:Board.dc.html#accent）
+  --value <json|文字>   content set：新的值
+  --remove              content set：改为删掉这个值
+  --problems            content list：只列有问题的行
+  --from, --to <键>     content rename：原来的键和新名字
+  --source <语言>       content adopt：作品是用哪种语言写的（默认按文字推断）
   --speed、--fps、--quality low|medium|high、--width、--height   export：视频设置
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
   --limit <n>           history：最近 n 条（默认 20，带 --since 时全部）
@@ -149,6 +163,21 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     pageError: '编辑器显示它时出错：{{message}}',
     notLoaded: '要用的东西没加载出来：{{message}}',
     seek: '{{total}} 帧里有 {{count}} 帧再次显示时画面不同（差得最多的在 {{at}} 毫秒）：某个场景读了时钟、随机绘制或自己在动，导出的视频会和预览对不上',
+  },
+  audioRules: {
+    'audio-bad-item': 'audio[{{index}}]：每一项都要有 src，例如 audio/music.mp3',
+    'audio-bad-src': 'audio[{{index}}]：{{src}} 不是 audio/music.mp3 这样的路径',
+    'audio-missing': 'audio[{{index}}]：项目里没有 {{src}}',
+    'audio-bad-start': 'audio[{{index}}].start 必须是 ≥ 0 的秒数',
+    'audio-bad-offset': 'audio[{{index}}].offset 必须是 ≥ 0 的秒数',
+    'audio-bad-duration': 'audio[{{index}}].duration 必须是大于 0 的秒数',
+    'audio-bad-volume': 'audio[{{index}}].volume 必须在 0 到 1 之间',
+    'audio-bad-fade': 'audio[{{index}}] 的 fadeIn / fadeOut 必须是 ≥ 0 的秒数',
+    'audio-fade-no-duration': 'audio[{{index}}]：写了 fadeOut 就要有 duration',
+    'audio-fade-overlap': 'audio[{{index}}]：淡入淡出共 {{fades}} 秒，比片段（{{clip}} 秒）还长',
+    'audio-past-end': 'audio[{{index}}]：从 {{start}} 秒开始，但作品在 {{end}} 秒就结束了',
+    'audio-gain-hot': 'audio[{{index}}].gain 是 {{gain}} dB；超过 0 dB 可能削波',
+    'audio-speed': '速度是 {{speed}}×；声音不跟着变速，场景会相对它移动',
   },
   player: { play: '播放', time: '时间', format: '尺寸', speed: '速度' },
   layoutRules: {
@@ -278,6 +307,14 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
   postWarning: '警告',
   postSummary: '{{errors}} 个错误，{{warnings}} 个警告',
   motionOnly: '{{name}} 是{{kind}}；motion 命令只用于动效。',
+  needRename: '指明要改的键和新名字：--from <键> --to <键>',
+  contentUsage: '用法：tingly-design content <list|set|check|adopt|rename> [项目]（set 要 --id，以及 --value 或 --remove；rename 要 --from 和 --to）',
+  needContentId: '指明是哪个值：--id <id>，取 content list 显示的',
+  needContentValue: '给出值：--value <json 或文字>，或 --remove',
+  contentNone: '{{name}} 里没有值。',
+  contentFine: '{{name}} 没有问题。',
+  contentSet: '{{id}}：{{summary}}',
+  contentProblems: '{{count}} 个问题',
   motionUsage: '用法：tingly-design motion <outline|sample|edit> [项目]（sample 要 --at，edit 要 --ops）',
   needAt: '说明看哪些时刻：--at 0,1.2s,2.5s（数字是毫秒）',
   badAt: '“{{value}}”不是时间：写 1200（毫秒）、1.2s 或 500ms',

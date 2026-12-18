@@ -1,3 +1,4 @@
+import { CONTENT_FILE, contentValues, fillContent, parseContent } from './contentStore';
 import { CANVAS_FILE, parseCanvas } from './canvas';
 import { DASH_INDEX, parseDash } from './dash';
 import { DECK_FILE, deckSize, parseDeck, slideFile } from './deck';
@@ -225,8 +226,20 @@ const CARD: Record<ProjectKind, (c: CardCtx) => Promise<CardBody>> = {
 };
 
 /** The same preview as on the launcher, scoped to the selected slide or doc tab. */
+/** A reader that hands an adopted work's pages over with their words written in (a card draws pages as plain HTML). */
+function withContent(files: string[], read: (rel: string) => Promise<string | undefined>): (rel: string) => Promise<string | undefined> {
+  if (!files.includes(CONTENT_FILE)) return read;
+  let values: Promise<Record<string, unknown>> | null = null;
+  return async (rel) => {
+    const text = await read(rel);
+    if (text === undefined || !rel.endsWith('.html')) return text;
+    values ??= read(CONTENT_FILE).then((c) => contentValues(parseContent(c)));
+    return fillContent(text, await values);
+  };
+}
+
 export async function projectPagePreview(kind: ProjectKind, page: string | undefined, files: Record<string, string>): Promise<ProjectPreview> {
-  const read = async (rel: string) => files[rel];
+  const read = withContent(Object.keys(files), async (rel: string) => files[rel]);
   const small = async (rel: string) => (files[rel]?.length <= MAX_PREVIEW_SOURCE ? files[rel] : undefined);
   return (await CARD[kind]({ page, files: Object.keys(files), read, small })).preview;
 }
@@ -236,9 +249,10 @@ export async function projectCard(
   name: string,
   kind: ProjectKind,
   files: string[],
-  read: (rel: string) => Promise<string | undefined>,
+  readRaw: (rel: string) => Promise<string | undefined>,
   updatedAt: string | null = null,
 ): Promise<ProjectCard> {
+  const read = withContent(files, readRaw);
   const small = async (rel: string) => {
     const s = await read(rel);
     return s !== undefined && s.length <= MAX_PREVIEW_SOURCE ? s : undefined;

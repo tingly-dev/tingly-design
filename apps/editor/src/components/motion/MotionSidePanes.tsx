@@ -40,16 +40,20 @@ export function MotionNotes({ motion, scenes, sceneId }: { motion: MotionJson; s
   );
 }
 
-/** What the player found wrong with the piece, scene by scene. */
-export function MotionIssues({ info }: { info: MotionInfo | null }) {
+/** What the player found wrong with the piece, scene by scene, and what is wrong with its sound. */
+export function MotionIssues({ info, sound = [] }: { info: MotionInfo | null; sound?: { level: string; message: string }[] }) {
   const { t } = useTranslation();
+  const items = [
+    ...(info?.issues ?? []).map((i) => ({ level: i.level, message: i.message, where: i.scene })),
+    ...sound.map((i) => ({ level: i.level, message: i.message, where: t('motion.stage.sound') })),
+  ];
   return (
     <div className="missues">
-      {info?.issues.length ? (
+      {items.length ? (
         <ul>
-          {info.issues.map((i, n) => (
+          {items.map((i, n) => (
             <li key={n} className={i.level}>
-              <b>{i.scene}</b> {i.message}
+              <b>{i.where}</b> {i.message}
             </li>
           ))}
         </ul>

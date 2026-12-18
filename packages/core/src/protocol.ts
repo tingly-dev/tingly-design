@@ -68,6 +68,8 @@ export type ToRuntime =
       images?: Record<string, string>;
       /** a motion scene (with `slide`): drawn in one format, stopped at a time */
       motion?: MotionStageInfo;
+      /** an adopted work: content.json's values by key in the language shown, for `data-t` and `"key"` (`.design/content-i18n.md` §13); none for a single-language work */
+      content?: Record<string, unknown>;
     }
   | { dc: 'select'; tid: number | null; selection?: number[] }
   | { dc: 'hover'; tid: number | null }
@@ -181,6 +183,8 @@ export type FromRuntime =
   | { dc: 'wheel'; dx: number; dy: number; ctrl: boolean; x: number; y: number }
   | { dc: 'key'; key: string; meta: boolean; shift: boolean; alt: boolean }
   | { dc: 'error'; message: string | null }
+  /** an artboard drew: the hole names it read and found nothing for (sorted), for the content table's missing values */
+  | { dc: 'holes'; file: string; missing: string[] }
   /** a slide in play mode: how many click steps its builds take */
   | { dc: 'steps'; total: number }
   | { dc: 'navigate'; href: string }

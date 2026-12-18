@@ -27,6 +27,15 @@ Usage: tingly-design [command] [options]
                                    setSplit, setStates, setPath, setEasing, setTransition, setSceneDuration,
                                    setBeats, setCamera, setOrigin)
                                    from a JSON list; --dry-run shows them only
+  content list [project]          the work's values: every template value and embed value, with
+                                   where each is used and its problems (--problems for those only)
+  content set [project] --id <id>  set one value (--value, JSON or text; null resets an embed's),
+                                   or --remove an unused one or a name an embed should not set
+  content check [project]          only the problems: missing values, unused values, unknown embed names
+  content adopt [project]          move the copy and values into content.json, by key: only for a work
+                                   that is to get more languages (--source <lang>); a single-language
+                                   work does not need it
+  content rename [project]         rename a key everywhere: --from <key> --to <key>
   skills [add [folder]]            the format references an agent reads before editing a project;
                                    add copies them into the folder's .claude/skills/ (default: here)
   mcp                              these commands as an MCP server on stdio, for an agent to start
@@ -71,6 +80,12 @@ Options:
   --only <a,b>          motion sample: only these elements (ids or outline indexes)
   --ops <file|-|json>   motion edit: the edits, as a JSON list of ops
   --dry-run             motion edit: show what would change, write nothing
+  --id <id>             content set: the row to set, as content list gives it (prop:Board.dc.html#accent)
+  --value <json|text>   content set: the new value
+  --remove              content set: take the value out instead
+  --problems            content list: only the rows with a problem
+  --from, --to <key>    content rename: the key and its new name
+  --source <lang>       content adopt: the language the work is written in (default: guessed)
   --speed, --fps, --quality low|medium|high, --width, --height   export: video settings
   --since <id or time>  history: after an entry id (from --json), a time, or how long ago (30m, 2h, 1d)
   --limit <n>           history: the last n entries (default 20, all with --since)
@@ -149,6 +164,21 @@ Options:
     pageError: 'threw while the editor showed it: {{message}}',
     notLoaded: 'asked for something that did not load: {{message}}',
     seek: '{{count}} of {{total}} frames come out different when shown again (most at {{at}} ms): something in a scene reads the clock, draws at random or animates on its own, so the video will not match the preview',
+  },
+  audioRules: {
+    'audio-bad-item': 'audio[{{index}}]: each entry needs a src, such as audio/music.mp3',
+    'audio-bad-src': 'audio[{{index}}]: {{src}} is not a path like audio/music.mp3',
+    'audio-missing': 'audio[{{index}}]: {{src}} is not in the project',
+    'audio-bad-start': 'audio[{{index}}].start must be a number of seconds ≥ 0',
+    'audio-bad-offset': 'audio[{{index}}].offset must be a number of seconds ≥ 0',
+    'audio-bad-duration': 'audio[{{index}}].duration must be a positive number of seconds',
+    'audio-bad-volume': 'audio[{{index}}].volume must be between 0 and 1',
+    'audio-bad-fade': 'audio[{{index}}].fadeIn and fadeOut must be numbers of seconds ≥ 0',
+    'audio-fade-no-duration': 'audio[{{index}}]: fadeOut needs a duration',
+    'audio-fade-overlap': 'audio[{{index}}]: fades ({{fades}} s) are longer than the clip ({{clip}} s)',
+    'audio-past-end': 'audio[{{index}}]: starts at {{start}} s, after the piece ends at {{end}} s',
+    'audio-gain-hot': 'audio[{{index}}].gain is {{gain}} dB; above 0 dB may clip',
+    'audio-speed': 'speed is {{speed}}×; sound does not follow speed, so scenes move against it',
   },
   player: { play: 'Play', time: 'Time', format: 'Format', speed: 'Speed' },
   layoutRules: {
@@ -278,6 +308,14 @@ Options:
   postWarning: 'warning',
   postSummary: '{{errors}} errors, {{warnings}} warnings',
   motionOnly: '{{name}} is a {{kind}}; motion commands work on motion pieces.',
+  needRename: 'Name the key and its new name: --from <key> --to <key>',
+  contentUsage: 'Usage: tingly-design content <list|set|check|adopt|rename> [project] (set takes --id and --value or --remove; rename takes --from and --to)',
+  needContentId: 'Name the value: --id <id>, as content list shows it',
+  needContentValue: 'Give the value: --value <json or text>, or --remove',
+  contentNone: 'No values in {{name}}.',
+  contentFine: 'No problems in {{name}}.',
+  contentSet: '{{id}}: {{summary}}',
+  contentProblems: '{{count}} problem(s)',
   motionUsage: 'Usage: tingly-design motion <outline|sample|edit> [project] (sample takes --at, edit takes --ops)',
   needAt: 'Say when to look: --at 0,1.2s,2.5s (numbers are milliseconds)',
   badAt: '“{{value}}” is not a time: write 1200 (milliseconds), 1.2s or 500ms',

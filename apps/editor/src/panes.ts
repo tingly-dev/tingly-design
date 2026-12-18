@@ -10,7 +10,7 @@ import { sideWidth, type SideId } from './sideWidth';
 export type PaneId = 'inspector' | 'review' | 'sources' | 'code' | 'comments' | 'chat';
 
 /** The views inside the right column's inspector: one tab each (.design/right-panel.md). */
-export type PanelTab = 'props' | 'code' | 'tweaks' | 'theme' | 'files';
+export type PanelTab = 'props' | 'code' | 'tweaks' | 'theme' | 'files' | 'content';
 
 /**
  * Which of its own panes a kind has. The state is one value in the store (`pane`), remembered per

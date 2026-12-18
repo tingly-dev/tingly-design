@@ -115,6 +115,8 @@ import {
   IconLanguage,
   IconExternalLink,
   IconAdjustmentsHorizontal,
+  IconVolume,
+  IconVolumeOff,
   type IconProps,
 } from '@tabler/icons-react';
 
@@ -134,6 +136,8 @@ export const Frame = tabler(IconFrame);
 export const SectionI = tabler(IconSection);
 export const Linked = tabler(IconLink);
 export const Note = tabler(IconNote);
+export const Volume = tabler(IconVolume);
+export const VolumeOff = tabler(IconVolumeOff);
 export const Pen = tabler(IconPencil);
 export const Shapes = tabler(IconShape);
 export const Rect = tabler(IconSquare);

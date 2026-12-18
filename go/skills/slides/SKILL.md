@@ -182,6 +182,8 @@ A person can import an artboard of a canvas project into a deck (import menu →
 - The artboard is drawn by the canvas runtime, scaled to cover the embed. An artboard that declares `"$time"` moves: it loops while presenting and stands at its still otherwise. A moving one usually fills the slide as the first child, so everything paints over it.
 - `data-props` sets the artboard's tweaks (the keys of its own `data-props`, without `$…`); leave a key out to use the artboard's default. Change the look through `data-props`, never by editing the copy under `uploads/`: importing again overwrites it.
 - To reuse an imported artboard on another slide, write another embed with the same `src`. Don't point `src` anywhere else; to bring in a new artboard, ask the person to import it.
+- `tingly-design content list <folder>` (MCP `content_list`) lists what every artboard embed sets (`embed:<file>#<n>/<name>`, `overridden` when set here rather than left at the artboard's default) and flags a key the artboard does not declare (`embed-unknown`); `content check` lists only the problems. The person sees the same table in the right panel's Content tab.
+- A deck or piece that was adopted for more languages has a `content.json` (a single-language one never does; never create it or run `content adopt` unless the person asks for another language): a bound element is written empty with `data-t="<key>"` (attributes `data-t-alt` …), and its words are `content.json`'s `keys[<key>]` in the source language's field; an embed's adopted value is `{"key": "<key>"}`. Change words there (or `content set --id key:<key>`), add new copy as a key `<page>.<role>` and bind it with `data-t`, rename only with `content rename`. See the canvas skill's content.json section.
 
 ## Linked pages
 

@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { ErrorKey } from '@dc/i18n';
 import {
+  AUDIO_TYPES,
   CANVAS_FILE,
   DASH_DATA_TYPES,
   INDEX_FILE,
@@ -21,9 +22,11 @@ import {
   isLayoutFile,
   isDeckCss,
   isMotionFile,
+  CONTENT_FILE,
   isPptxImportPath,
   isSlideFile,
   isUploadPath,
+  isAudioPath,
   type ProjectKind,
 } from '@dc/core';
 
@@ -71,6 +74,8 @@ export function safeRel(rel: string): string {
   const r = rel.replace(/\\/g, '/').replace(/^\.\//, '');
   if (r === CANVAS_FILE || isBoardFile(r) || r === DECK_FILE || isDeckCss(r) || isSlideFile(r) || isLayoutFile(r)) return r;
   if (isDashFile(r) || isDocFile(r) || isMotionFile(r)) return r;
+  // an adopted work's copy and values by key, any kind (.design/content-i18n.md §13)
+  if (r === CONTENT_FILE) return r;
   // a dashboard frozen into a slide's folder: the one text file of a linked page that is not an artboard
   if (isDashBundlePath(r)) return r;
   // a design system's text files, and a copy of one installed into a canvas, deck or doc (its tokens, and the description a built-in look carries)
@@ -97,6 +102,7 @@ export const ASSET_TYPES: Record<string, string> = {
 /** The media type a project's binary file is served with. */
 export function assetType(rel: string): string {
   const ext = rel.slice(rel.lastIndexOf('.') + 1).toLowerCase();
+  if (rel.startsWith('audio/')) return AUDIO_TYPES[ext] ?? 'application/octet-stream';
   if (rel.startsWith('uploads/')) return uploadType(ext);
   return (rel.startsWith('data/') ? DASH_DATA_TYPES[ext] : ASSET_TYPES[ext]) ?? 'application/octet-stream';
 }
@@ -114,6 +120,8 @@ function uploadType(ext: string): string {
 
 export function assetRel(rel: string): string {
   const r = rel.replace(/\\/g, '/');
+  // a motion piece's sound: `audio/<name>.<ext>`, one folder beside the scenes
+  if (isAudioPath(r)) return r;
   // a dashboard's data files: csv, tsv, json, SQLite
   if (isDataPath(r)) return r;
   // what people brought in: files attached to requests, folders they imported
