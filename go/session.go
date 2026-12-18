@@ -130,6 +130,9 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 	if saved {
 		s.publish(object{"type": "journal", "entry": entry})
 	}
+	if dsSourceChanged(dir, name) {
+		s.regenDs(dir, u.Actor)
+	}
 	return 200, result
 }
 

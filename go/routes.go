@@ -151,6 +151,8 @@ func (s *Handler) serveProject(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, object{"name": name})
 	case "GET /api/projects/{p}/files":
 		state.mu.Lock()
+		// a system made before its generated files existed (or changed while no server ran) gets them when it is opened
+		state.regenDs(dir, "human")
 		data, err := files(dir)
 		state.mu.Unlock()
 		if err != nil {

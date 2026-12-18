@@ -107,12 +107,12 @@ if (typeof TextEncoder === 'undefined') {
     const toks = tokenizeSql(sql);
     const open = toks.find((t) => t.open);
     if (open) return `an unclosed ${open.kind === "comment" ? "comment" : "quote"}`;
-    const code = toks.filter((t) => t.kind !== "space" && t.kind !== "comment");
-    const first = code[0];
+    const code2 = toks.filter((t) => t.kind !== "space" && t.kind !== "comment");
+    const first = code2[0];
     if (!first || first.kind !== "word" || !/^(SELECT|WITH)$/i.test(first.text)) return "the query is one SELECT or WITH statement";
-    const semi = code.findIndex((t) => t.text === ";");
-    if (semi >= 0 && semi !== code.length - 1) return "one statement only";
-    const bad = code.find((t) => t.kind === "word" && FORBIDDEN.has(t.text.toUpperCase()));
+    const semi = code2.findIndex((t) => t.text === ";");
+    if (semi >= 0 && semi !== code2.length - 1) return "one statement only";
+    const bad = code2.find((t) => t.kind === "word" && FORBIDDEN.has(t.text.toUpperCase()));
     if (bad) return `${bad.text.toUpperCase()} is not allowed in a dashboard query (backtick a column so named)`;
     for (const t of toks) if (t.kind === "string" && /\{\{\s*[A-Za-z_]/.test(t.text)) return `a {{filter}} fills one whole literal: CONCAT('%', {{q}}, '%'), not ${t.text}`;
     return null;
@@ -547,12 +547,12 @@ if (typeof TextEncoder === 'undefined') {
     get offset() {
       return this.droppedBufferSize + this.codePointStart;
     }
-    getError(code, cpOffset) {
+    getError(code2, cpOffset) {
       const { line, col, offset } = this;
       const startCol = col + cpOffset;
       const startOffset = offset + cpOffset;
       return {
-        code,
+        code: code2,
         startLine: line,
         endLine: line,
         startCol,
@@ -561,10 +561,10 @@ if (typeof TextEncoder === 'undefined') {
         endOffset: startOffset
       };
     }
-    _err(code) {
+    _err(code2) {
       if (this.handler.onParseError && this.lastErrOffset !== this.offset) {
         this.lastErrOffset = this.offset;
-        this.handler.onParseError(this.getError(code, 0));
+        this.handler.onParseError(this.getError(code2, 0));
       }
     }
     _addGap() {
@@ -641,8 +641,8 @@ if (typeof TextEncoder === 'undefined') {
         this.endOfChunkHit = !this.lastChunkWritten;
         return CODE_POINTS.EOF;
       }
-      const code = this.html.charCodeAt(pos);
-      return code === CODE_POINTS.CARRIAGE_RETURN ? CODE_POINTS.LINE_FEED : code;
+      const code2 = this.html.charCodeAt(pos);
+      return code2 === CODE_POINTS.CARRIAGE_RETURN ? CODE_POINTS.LINE_FEED : code2;
     }
     advance() {
       this.pos++;
@@ -785,12 +785,12 @@ if (typeof TextEncoder === 'undefined') {
   var PAIR_TABLE_SIZE = 1024;
   var CHAR_REMAP = (() => {
     const remap = new Uint8Array(128);
-    for (let code = 48; code <= 57; code++)
-      remap[code] = code - 47;
-    for (let code = 65; code <= 90; code++)
-      remap[code] = code - 54;
-    for (let code = 97; code <= 122; code++)
-      remap[code] = code - 60;
+    for (let code2 = 48; code2 <= 57; code2++)
+      remap[code2] = code2 - 47;
+    for (let code2 = 65; code2 <= 90; code2++)
+      remap[code2] = code2 - 54;
+    for (let code2 = 97; code2 <= 122; code2++)
+      remap[code2] = code2 - 60;
     return remap;
   })();
   function exactKey(text2, nameStart, length) {
@@ -877,14 +877,14 @@ if (typeof TextEncoder === 'undefined') {
   var CHAR_LOWER_X = 120;
   var CHAR_UPPER_A = 65;
   var TO_LOWER_BIT = 32;
-  function isNumber(code) {
-    return code - CHAR_ZERO >>> 0 <= 9;
+  function isNumber(code2) {
+    return code2 - CHAR_ZERO >>> 0 <= 9;
   }
-  function isAlphaNumeric(code) {
-    return isNumber(code) || (code | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
+  function isAlphaNumeric(code2) {
+    return isNumber(code2) || (code2 | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
   }
-  function isEntityInAttributeInvalidEnd(code) {
-    return code === CHAR_EQUALS || isAlphaNumeric(code);
+  function isEntityInAttributeInvalidEnd(code2) {
+    return code2 === CHAR_EQUALS || isAlphaNumeric(code2);
   }
   var DecodingMode;
   (function(DecodingMode2) {
@@ -1984,16 +1984,16 @@ if (typeof TextEncoder === 'undefined') {
   function isScriptDataDoubleEscapeSequenceEnd(cp) {
     return isWhitespace(cp) || cp === CODE_POINTS.SOLIDUS || cp === CODE_POINTS.GREATER_THAN_SIGN;
   }
-  function getErrorForNumericCharacterReference(code) {
-    if (code === CODE_POINTS.NULL) {
+  function getErrorForNumericCharacterReference(code2) {
+    if (code2 === CODE_POINTS.NULL) {
       return ERR.nullCharacterReference;
-    } else if (code > 1114111) {
+    } else if (code2 > 1114111) {
       return ERR.characterReferenceOutsideUnicodeRange;
-    } else if (isSurrogate(code)) {
+    } else if (isSurrogate(code2)) {
       return ERR.surrogateCharacterReference;
-    } else if (isUndefinedCodePoint(code)) {
+    } else if (isUndefinedCodePoint(code2)) {
       return ERR.noncharacterCharacterReference;
-    } else if (isControlCodePoint(code) || code === CODE_POINTS.CARRIAGE_RETURN) {
+    } else if (isControlCodePoint(code2) || code2 === CODE_POINTS.CARRIAGE_RETURN) {
       return ERR.controlCharacterReference;
     }
     return null;
@@ -2034,17 +2034,17 @@ if (typeof TextEncoder === 'undefined') {
         absenceOfDigitsInNumericCharacterReference: (consumed) => {
           this._err(ERR.absenceOfDigitsInNumericCharacterReference, this.entityStartPos - this.preprocessor.pos + consumed);
         },
-        validateNumericCharacterReference: (code) => {
-          const error = getErrorForNumericCharacterReference(code);
+        validateNumericCharacterReference: (code2) => {
+          const error = getErrorForNumericCharacterReference(code2);
           if (error)
             this._err(error, 1);
         }
       } : void 0);
     }
     //Errors
-    _err(code, cpOffset = 0) {
+    _err(code2, cpOffset = 0) {
       var _a2, _b;
-      (_b = (_a2 = this.handler).onParseError) === null || _b === void 0 ? void 0 : _b.call(_a2, this.preprocessor.getError(code, cpOffset));
+      (_b = (_a2 = this.handler).onParseError) === null || _b === void 0 ? void 0 : _b.call(_a2, this.preprocessor.getError(code2, cpOffset));
     }
     // NOTE: `offset` may never run across line boundaries.
     getCurrentLocation(offset) {
@@ -6154,13 +6154,13 @@ if (typeof TextEncoder === 'undefined') {
     }
     //Errors
     /** @internal */
-    _err(token, code, beforeToken) {
+    _err(token, code2, beforeToken) {
       var _a2;
       if (!this.onParseError)
         return;
       const loc = (_a2 = token.location) !== null && _a2 !== void 0 ? _a2 : BASE_LOC;
       const err = {
-        code,
+        code: code2,
         startLine: loc.startLine,
         startCol: loc.startCol,
         startOffset: loc.startOffset,
@@ -6623,10 +6623,10 @@ if (typeof TextEncoder === 'undefined') {
         };
       }
       if (tableIdx !== -1) {
-        const table = openElements.items[tableIdx];
-        const parent = this.treeAdapter.getParentNode(table);
+        const table2 = openElements.items[tableIdx];
+        const parent = this.treeAdapter.getParentNode(table2);
         if (parent) {
-          return { parent, beforeElement: table };
+          return { parent, beforeElement: table2 };
         }
         return { parent: openElements.items[openElements.slotBelow(tableIdx)], beforeElement: null };
       }
@@ -9592,6 +9592,7 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
   // packages/core/src/designSystem.ts
   var DS_INDEX = "design-system.json";
   var DS_TOKENS = "tokens.json";
+  var DS_TOKENS_CSS = "tokens.css";
   var DS_README = "README.md";
   function parseDsIndex(text2) {
     var _a2;
@@ -9873,7 +9874,7 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
           drop(at, NAME_RE.test(name) ? `"${name}" is used twice; names are shared by every family but type.` : `"${String((_k = tok == null ? void 0 : tok.name) != null ? _k : "")}" is not a token name.`);
           continue;
         }
-        const usage = typeof tok.usage === "string" ? tok.usage.slice(0, 1e3) : void 0;
+        const usage2 = typeof tok.usage === "string" ? tok.usage.slice(0, 1e3) : void 0;
         if (key === "shadow") {
           const per = {};
           if (typeof tok.value === "string") per[first] = tok.value.trim();
@@ -9893,7 +9894,7 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
             continue;
           }
           taken.add(name);
-          out.tokens.push({ name, value: per[first], values: per, usage });
+          out.tokens.push({ name, value: per[first], values: per, usage: usage2 });
           continue;
         }
         const length = key === "spacing" || key === "radius";
@@ -9903,7 +9904,7 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
           continue;
         }
         taken.add(name);
-        out.tokens.push({ name, value: v2, usage });
+        out.tokens.push({ name, value: v2, usage: usage2 });
       }
       others.push(out);
     }
@@ -9984,10 +9985,82 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
       tokens: t.others.reduce((n, f) => n + f.tokens.length, 0)
     };
   }
+  function cssVar(name) {
+    return "--" + name.replace(/\./g, "\\.");
+  }
   function styleFamily(t, style, group) {
     var _a2, _b;
     const key = (_a2 = style.family) != null ? _a2 : group == null ? void 0 : group.family;
     return key ? (_b = t.families[key]) != null ? _b : key : void 0;
+  }
+  function fontFormat(file) {
+    const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase();
+    return ext === "woff2" ? "woff2" : ext === "woff" ? "woff" : ext === "otf" ? "opentype" : ext === "ttc" ? "collection" : "truetype";
+  }
+  function compileTokensCss(t, opts = {}) {
+    var _a2, _b, _c, _d, _e2, _f;
+    const first = t.themes[0].id;
+    const out = [`/* ${(_b = (_a2 = opts.title) != null ? _a2 : t.name) != null ? _b : "Design system"} \u2014 generated from tokens.json */`];
+    for (const h of t.hosted) out.push(`@import url("${h.href}");`);
+    const decl = (name, v2) => `  ${cssVar(name)}: ${v2};`;
+    const colorValue = (c, theme) => c.alias[theme] ? `var(${cssVar(c.alias[theme])})` : c.raw[theme];
+    const shadows = (_d = (_c = t.others.find((f) => f.key === "shadow")) == null ? void 0 : _c.tokens) != null ? _d : [];
+    const head = [...t.colors.map((c) => decl(c.name, colorValue(c, first))), ...shadows.map((s) => {
+      var _a3, _b2;
+      return decl(s.name, (_b2 = (_a3 = s.values) == null ? void 0 : _a3[first]) != null ? _b2 : s.value);
+    })];
+    if (head.length) out.push(`:root, [data-theme="${first}"] {
+${head.join("\n")}
+}`);
+    for (const th of t.themes.slice(1)) {
+      const lines = [
+        ...t.colors.filter((c) => c.raw[th.id] !== c.raw[first] || c.alias[th.id]).map((c) => decl(c.name, colorValue(c, th.id))),
+        ...shadows.filter((s) => {
+          var _a3;
+          return ((_a3 = s.values) == null ? void 0 : _a3[th.id]) && s.values[th.id] !== s.value;
+        }).map((s) => decl(s.name, s.values[th.id]))
+      ];
+      if (lines.length) out.push(`[data-theme="${th.id}"] {
+${lines.join("\n")}
+}`);
+    }
+    const rootLines = [
+      ...t.others.filter((f) => f.key !== "shadow").flatMap((f) => f.tokens.map((x2) => decl(x2.name, x2.value))),
+      ...Object.entries(t.families).map(([k2, v2]) => `  --font-${k2}: ${v2};`)
+    ];
+    if (rootLines.length) out.push(`:root {
+${rootLines.join("\n")}
+}`);
+    for (const g of t.groups)
+      for (const s of g.styles) {
+        const fam = (_e2 = s.family) != null ? _e2 : g.family;
+        const lines = [
+          fam ? `  font-family: var(--font-${fam});` : "",
+          `  font-size: ${s.fontSize};`,
+          s.lineHeight ? `  line-height: ${s.lineHeight};` : "",
+          s.fontWeight ? `  font-weight: ${s.fontWeight};` : "",
+          s.letterSpacing ? `  letter-spacing: ${s.letterSpacing};` : "",
+          s.fontStyle ? `  font-style: ${s.fontStyle};` : "",
+          s.opticalSize ? `  font-variation-settings: 'opsz' ${s.opticalSize};` : ""
+        ].filter(Boolean);
+        out.push(`.${s.name.replace(/\./g, "\\.")} {
+${lines.join("\n")}
+}`);
+      }
+    for (const f of t.fonts) {
+      out.push(
+        `@font-face {
+  font-family: "${f.family.replace(/"/g, "")}";
+  src: url("${((_f = opts.fontBase) != null ? _f : "") + f.file}") format("${fontFormat(f.file)}");
+${f.weight ? `  font-weight: ${f.weight};
+` : ""}${f.style ? `  font-style: ${f.style};
+` : ""}${f.features ? `  font-feature-settings: ${f.features};
+` : ""}${f.unicodeRange ? `  unicode-range: ${f.unicodeRange};
+` : ""}  font-display: swap;
+}`
+      );
+    }
+    return out.join("\n\n") + "\n";
   }
   function colorIn(t, name, theme) {
     var _a2;
@@ -10000,6 +10073,21 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
       var _a2;
       return (_a2 = colorIn(t, name, theme)) != null ? _a2 : m2;
     });
+  }
+  function parseCardMarker(html) {
+    const m2 = /^\s*<!--\s*@dsCard\b([^]*?)-->/.exec(html);
+    if (!m2) return {};
+    const out = {};
+    for (const a of m2[1].matchAll(/([a-zA-Z]+)(?:\s*=\s*(?:"([^"]*)"|([^\s"]+)))?/g)) {
+      const [, k2, q2, b2] = a;
+      const v2 = q2 != null ? q2 : b2;
+      if (k2 === "group" || k2 === "subtitle" || k2 === "floor") out[k2] = v2;
+      else if (k2 === "height" || k2 === "width") {
+        const n = Number(v2);
+        if (Number.isFinite(n)) out[k2] = k2 === "height" ? Math.min(4e3, Math.max(40, n)) : n;
+      } else if (k2 === "page") out.page = true;
+    }
+    return out;
   }
   function parseBundleHeader(js) {
     var _a2;
@@ -10023,6 +10111,10 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
       }
     }
     return out;
+  }
+  function sectionFiles(files) {
+    const md = [...files].filter((f) => /\.md$/i.test(f) && !/^(components|archived|assets|api|ds)\//.test(f));
+    return [...md.filter((f) => f === DS_README), ...md.filter((f) => f !== DS_README).sort()].slice(0, 25);
   }
 
   // node_modules/.pnpm/marked@16.4.2/node_modules/marked/lib/marked.esm.js
@@ -13815,7 +13907,7 @@ ${HIDE_CSS}
   var DOC_USE = Object.fromEntries(DOC_ROLES.map((r) => [r.name, r.use]));
   function lookTokens(look, name) {
     var _a2, _b, _c, _d, _e2;
-    const pick = (names, values, usage) => names.flatMap((n, i) => values[i] ? [{ name: n, value: values[i], usage: usage[i] }] : []);
+    const pick = (names, values, usage2) => names.flatMap((n, i) => values[i] ? [{ name: n, value: values[i], usage: usage2[i] }] : []);
     return JSON.stringify(
       __spreadProps(__spreadValues({
         name,
@@ -15953,6 +16045,480 @@ We will use [option] for [scope], starting [when].
     }
   };
 
+  // packages/core/src/dsGenerated.ts
+  var DS_MANIFEST = "manifest.json";
+  var DS_API = "api/";
+  var GUIDE_HEADING = "## Consuming this system (generated \u2014 do not edit)";
+  var INDEX_HEADING = "## Index (generated \u2014 do not edit)";
+  var BEGIN = "<!-- consuming-this-system:begin -->";
+  var END = "<!-- consuming-this-system:end -->";
+  function isDsGenerated(path) {
+    return path === DS_MANIFEST || path === DS_TOKENS_CSS || path.startsWith(DS_API);
+  }
+  function isDsSource(path) {
+    if (isDsGenerated(path) || path === DS_README) return false;
+    return path === DS_TOKENS || path === DS_INDEX || /^(components|assets|fonts)\//.test(path) || /\.md$/i.test(path) && !/^archived\//.test(path);
+  }
+  var STATE_RE = /-(hover|active|pressed|focus|focused|disabled|selected|visited)$/;
+  var RAMP_RE = /^(.+?)-(\d{2,4})$/;
+  var cell = (s) => (s != null ? s : "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+  var code = (s) => "`" + s.replace(/`/g, "") + "`";
+  var table = (head, rows) => [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n");
+  var clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + "\u2026" : s;
+  var oneLine = (s) => s.replace(/\s+/g, " ").trim();
+  function ramps(colors) {
+    var _a2;
+    const by = /* @__PURE__ */ new Map();
+    for (const c of colors) {
+      const m2 = RAMP_RE.exec(c.name);
+      if (m2) by.set(m2[1], [...(_a2 = by.get(m2[1])) != null ? _a2 : [], c]);
+    }
+    return [...by.entries()].filter(([, v2]) => v2.length >= 3).map(([ramp, steps]) => ({ ramp, steps: steps.sort((a, b2) => Number(RAMP_RE.exec(a.name)[2]) - Number(RAMP_RE.exec(b2.name)[2])) }));
+  }
+  var withoutTitle = (md) => md.replace(/^\s*#\s[^\n]*\n+/, "");
+  function firstSentence(md) {
+    var _a2;
+    const text2 = oneLine(
+      (_a2 = withoutTitle(md).split(/\n\s*\n/).find((p) => p.trim() && !/^\s*(#|```|~~~|\||<|!\[|[-*+]\s|\d+[.)]\s|>)/.test(p))) != null ? _a2 : ""
+    ).replace(/[*_`]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+    const m2 = /^(.+?[.!?])(\s|$)/.exec(text2);
+    return clip((m2 ? m2[1] : text2).trim(), 160);
+  }
+  function sectionTitle(path, md) {
+    const h = md ? /^\s*#\s+(.+?)\s*#*\s*$/m.exec(md) : null;
+    return h ? h[1] : path.replace(/^.*\//, "").replace(/\.md$/i, "");
+  }
+  function declBody(dts, name) {
+    var _a2, _b;
+    const re2 = new RegExp(`(?:interface\\s+${name}\\b([^{]*)\\{|type\\s+${name}\\s*=\\s*([^{;]*?)\\{)`, "g");
+    const m2 = re2.exec(dts);
+    if (!m2) return null;
+    let depth = 1;
+    let i = m2.index + m2[0].length;
+    const start = i;
+    let quote = "";
+    for (; i < dts.length && depth > 0; i++) {
+      const c = dts[i];
+      if (quote) {
+        if (c === quote && dts[i - 1] !== "\\") quote = "";
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") quote = c;
+      else if (c === "{") depth++;
+      else if (c === "}") depth--;
+    }
+    if (depth) return null;
+    const head = ((_b = (_a2 = m2[1]) != null ? _a2 : m2[2]) != null ? _b : "").replace(/^\s*(<[^>]*>)?\s*extends\s*/, "").replace(/&\s*$/, "");
+    return { body: dts.slice(start, i - 1), extends: head.trim() ? head.split(/\s*[,&]\s*/).map((s) => s.trim()).filter(Boolean) : [] };
+  }
+  function members(body) {
+    const out = [];
+    let depth = 0;
+    let quote = "";
+    let cur = "";
+    let doc = "";
+    for (let i = 0; i < body.length; i++) {
+      const c = body[i];
+      if (!quote && depth === 0 && body.startsWith("/*", i)) {
+        const end = body.indexOf("*/", i + 2);
+        const comment = body.slice(i + 2, end < 0 ? body.length : end);
+        if (!cur.trim()) doc = comment;
+        i = end < 0 ? body.length : end + 1;
+        continue;
+      }
+      if (!quote && depth === 0 && body.startsWith("//", i)) {
+        const end = body.indexOf("\n", i);
+        i = end < 0 ? body.length : end;
+        if (cur.trim()) out.push({ doc, text: cur }), cur = "", doc = "";
+        continue;
+      }
+      if (quote) {
+        if (c === quote && body[i - 1] !== "\\") quote = "";
+      } else if (c === '"' || c === "'" || c === "`") quote = c;
+      else if ("{([<".includes(c)) depth++;
+      else if ("})]>".includes(c) && !(c === ">" && body[i - 1] === "=")) depth--;
+      else if (depth === 0 && (c === ";" || c === "," || c === "\n")) {
+        if (cur.trim()) out.push({ doc, text: cur }), cur = "", doc = "";
+        continue;
+      }
+      cur += c;
+    }
+    if (cur.trim()) out.push({ doc, text: cur });
+    return out;
+  }
+  var docText = (doc) => oneLine(
+    doc.split("\n").map((l3) => l3.replace(/^\s*\*\s?/, "")).filter((l3) => !/^\s*@/.test(l3)).join(" ")
+  );
+  function readProps2(comp, ...sources) {
+    var _a2, _b;
+    for (const dts of sources) {
+      if (!dts) continue;
+      const name = `${comp}Props`;
+      const d2 = declBody(dts, name);
+      if (!d2) continue;
+      const before = dts.slice(0, dts.search(new RegExp(`(interface|type)\\s+${name}\\b`)));
+      const lead = /\/\*\*((?:(?!\*\/)[^])*)\*\/\s*(export\s+)?$/.exec(before);
+      const props = [];
+      for (const m2 of members(d2.body)) {
+        const r = /^\s*(readonly\s+)?(["']?)([A-Za-z_$][\w$-]*)\2(\?)?\s*:\s*([^]+?)\s*$/.exec(m2.text);
+        if (!r) continue;
+        const def = (_b = (_a2 = /@default\s+([^\n*]+)/.exec(m2.doc)) == null ? void 0 : _a2[1]) == null ? void 0 : _b.trim();
+        const note = [docText(m2.doc), def ? `default ${code(def)}` : ""].filter(Boolean).join("; ");
+        props.push(__spreadValues({ name: r[3], type: oneLine(r[5]), required: !r[4] }, note ? { note } : {}));
+      }
+      return __spreadValues({ props, extends: d2.extends }, lead ? { summary: docText(lead[1]) } : {});
+    }
+    return null;
+  }
+  function iconNames(dts) {
+    const m2 = dts ? /type\s+IconName\s*=\s*([^;]+);/.exec(dts) : null;
+    return m2 ? [...m2[1].matchAll(/["']([^"']+)["']/g)].map((x2) => x2[1]) : [];
+  }
+  function dsComponents(s) {
+    const names = componentNames(s.files, s.text["components/bundle.js"]);
+    return names.map((name) => {
+      var _a2, _b, _c;
+      const marker = parseCardMarker((_a2 = s.text[`components/${name}/preview.html`]) != null ? _a2 : "");
+      const readme2 = s.text[`components/${name}/README.md`];
+      const types = readProps2(name, s.text[`components/${name}/${name}.d.ts`], s.text["components/index.d.ts"]);
+      const summary = readme2 && firstSentence(readme2) || (types == null ? void 0 : types.summary) || void 0;
+      return __spreadValues(__spreadProps(__spreadValues(__spreadValues(__spreadValues(__spreadValues({
+        name
+      }, marker.group ? { group: marker.group } : {}), summary ? { summary } : {}), marker.page ? { page: true } : {}), marker.subtitle ? { subtitle: marker.subtitle } : {}), {
+        props: (_b = types == null ? void 0 : types.props) != null ? _b : null,
+        extends: (_c = types == null ? void 0 : types.extends) != null ? _c : []
+      }), readme2 ? { readme: readme2 } : {});
+    });
+  }
+  function dsAssetGroups(index, files) {
+    var _a2;
+    const by = /* @__PURE__ */ new Map();
+    for (const g of index.groups) by.set(g, []);
+    for (const f of [...files].sort()) {
+      if (!f.startsWith("assets/")) continue;
+      const m2 = /^assets\/([^/]+)\/(.+)$/.exec(f);
+      const g = m2 ? m2[1] : "Other";
+      if (m2 && m2[2] === "README.md") {
+        if (!by.has(g)) by.set(g, []);
+        continue;
+      }
+      by.set(g, [...(_a2 = by.get(g)) != null ? _a2 : [], f]);
+    }
+    return [...by.entries()].map(([name, list]) => {
+      var _a3, _b;
+      const order = ((_b = (_a3 = index.assetGroups[name]) == null ? void 0 : _a3.order) != null ? _b : []).map((n) => `assets/${name}/${n}`);
+      const sorted = [...order.filter((p) => list.includes(p)), ...list.filter((p) => !order.includes(p))];
+      const readme2 = files.includes(`assets/${name}/README.md`) ? `assets/${name}/README.md` : void 0;
+      return __spreadValues({ name, files: sorted }, readme2 ? { readme: readme2 } : {});
+    });
+  }
+  function tokensCard(t) {
+    const first = t.themes[0].id;
+    const themed = t.themes.length > 1;
+    const out = ["# Tokens", "", "Every token of `tokens.json` with its CSS variable and value. Written from `tokens.json` each time it changes: change a value there, never here or in `tokens.css`.", ""];
+    if (themed) {
+      out.push(
+        `Themes: ${t.themes.map((th) => code(th.id)).join(", ")}. ${code(first)} is the default (\`:root\`); for another put \`data-theme="<id>"\` on the element that wraps the page. The tables give each theme's value for the places a variable cannot go.`,
+        ""
+      );
+    }
+    if (t.colors.length) {
+      const ramped = new Set(ramps(t.colors).flatMap((r) => r.steps.map((s) => s.name)));
+      const states = t.colors.filter((c) => !ramped.has(c.name) && STATE_RE.test(c.name));
+      const plain = t.colors.filter((c) => !ramped.has(c.name) && !STATE_RE.test(c.name));
+      const head = ["token", "CSS", ...themed ? t.themes.map((th) => th.name || th.id) : [], "use"];
+      const row = (c) => {
+        var _a2;
+        return [
+          code(c.name),
+          code(`var(${cssVar(c.name)}, ${c.values[first]})`),
+          ...themed ? t.themes.map((th) => {
+            var _a3, _b;
+            return code((_b = (_a3 = c.values[th.id]) != null ? _a3 : c.values[first]) != null ? _b : "");
+          }) : [],
+          (_a2 = c.usage) != null ? _a2 : ""
+        ];
+      };
+      out.push("## Colours", "");
+      out.push(`Write a colour as ${code(`color: var(${cssVar(t.colors[0].name)}, ${t.colors[0].values[first]})`)}: the variable first, the ${code(first)} value as the fallback, both from the same row.`, "");
+      if (plain.length) out.push(table(head, plain.map(row)), "");
+      if (states.length) out.push("Interaction states:", "", table(head, states.map(row)), "");
+      for (const r of ramps(t.colors)) {
+        const step = (x2) => RAMP_RE.exec(x2.name)[2];
+        const differs = themed && r.steps.some((x2) => t.themes.some((th) => x2.values[th.id] !== x2.values[first]));
+        const line = (th) => r.steps.map((x2) => {
+          var _a2, _b;
+          return `${step(x2)} ${code((_b = (_a2 = x2.values[th]) != null ? _a2 : x2.values[first]) != null ? _b : "")}`;
+        }).join(", ");
+        out.push(`Ramp ${code(r.ramp)}, variables ${code(`--${r.ramp.replace(/\./g, "\\.")}-<step>`)}:`, ...differs ? t.themes.map((th) => `- ${th.name || th.id}: ${line(th.id)}`) : [`- ${line(first)}`], "");
+      }
+    }
+    const styles = t.groups.flatMap((g) => g.styles.map((s) => ({ s, g })));
+    if (styles.length || Object.keys(t.families).length) {
+      out.push("## Type", "");
+      out.push('Set text in one of the styles below: give the element the class (a style `body` is `class="body"`), or write the values from the Styles table. No literal sizes of your own.', "");
+      const fams = Object.entries(t.families);
+      if (fams.length) out.push("Families:", "", table(["family", "CSS variable", "stack"], fams.map(([k2, v2]) => [code(k2), code(`var(--font-${k2})`), code(v2)])), "");
+      if (styles.length) {
+        out.push(
+          "Styles:",
+          "",
+          table(
+            ["style", "CSS", "family", "size", "line height", "weight", "italic", "letter spacing", "optical size", "use"],
+            styles.map(({ s, g }) => {
+              var _a2, _b, _c, _d, _e2, _f;
+              const fam = (_a2 = s.family) != null ? _a2 : g.family;
+              return [code(s.name), code(`.${s.name.replace(/\./g, "\\.")}`), fam ? code(fam) : "", code(s.fontSize), (_b = s.lineHeight) != null ? _b : "", (_c = s.fontWeight) != null ? _c : "", s.fontStyle === "italic" ? "yes" : "", (_d = s.letterSpacing) != null ? _d : "", (_e2 = s.opticalSize) != null ? _e2 : "", (_f = s.usage) != null ? _f : ""];
+            })
+          ),
+          ""
+        );
+      }
+    }
+    for (const f of t.others) {
+      if (!f.tokens.length) continue;
+      const shadow = f.key === "shadow";
+      out.push(`## ${f.title}`, "");
+      if (f.note) out.push(f.note, "");
+      out.push(
+        table(
+          ["token", "CSS", shadow && themed ? `value (${first})` : "value", "use"],
+          f.tokens.map((x2) => {
+            var _a2, _b, _c;
+            return [code(x2.name), code(`var(${cssVar(x2.name)})`), code(shadow ? (_b = (_a2 = x2.values) == null ? void 0 : _a2[first]) != null ? _b : x2.value : x2.value), (_c = x2.usage) != null ? _c : ""];
+          })
+        ),
+        ""
+      );
+    }
+    if (t.docStyles.length) {
+      out.push(
+        "## Document decorations",
+        "",
+        "A document wearing this system adds these declarations to its elements (it reads them from `tokens.json`, not from any CSS bundle); `{name}` is the colour or length of that name in the theme the document wears.",
+        "",
+        table(["element", "declarations"], t.docStyles.map((d2) => [code(d2.element), code(d2.css)])),
+        ""
+      );
+    }
+    return out.join("\n");
+  }
+  var usesReact = (index) => index.libraries.some((l3) => (l3 == null ? void 0 : l3.name) === "react");
+  function usage(ns, c, react) {
+    var _a2, _b;
+    const req = ((_a2 = c.props) != null ? _a2 : []).filter((p) => p.required && p.name !== "children").slice(0, 3);
+    const literal = (type) => {
+      var _a3;
+      return (_a3 = /^\s*("[^"]*"|'[^']*')/.exec(type)) == null ? void 0 : _a3[1].replace(/'/g, '"');
+    };
+    const children = ((_b = c.props) != null ? _b : []).some((p) => p.name === "children");
+    if (react) {
+      const attrs = req.map((p) => {
+        const lit = literal(p.type);
+        return " " + p.name + (lit ? "=" + lit : p.type === "string" ? '="\u2026"' : p.type === "number" ? "={0}" : p.type === "boolean" ? "" : "={\u2026}");
+      }).join("");
+      return children ? `<${ns}.${c.name}${attrs}>\u2026</${ns}.${c.name}>` : `<${ns}.${c.name}${attrs} />`;
+    }
+    const args = req.map((p) => {
+      const lit = literal(p.type);
+      return `${p.name}: ${lit != null ? lit : p.type === "string" ? '"\u2026"' : p.type === "number" ? "0" : p.type === "boolean" ? "true" : "\u2026"}`;
+    }).join(", ");
+    return `container.appendChild(${ns}.${c.name}(${args ? `{ ${args} }` : "{}"}));`;
+  }
+  function componentCard(index, c, hasBundle, ns = index.namespace) {
+    const out = [`# ${c.name}`, "", c.summary || `${c.name}.`, ""];
+    out.push([c.page ? "showcase page" : code(`${ns}.${c.name}`), c.group, c.subtitle].filter(Boolean).join(" \xB7 "), "");
+    out.push("## Use", "");
+    if (c.page) out.push("A showcase page, not a component the bundle exports: there is nothing to mount.", "");
+    else if (hasBundle) {
+      const react = usesReact(index);
+      out.push("In a page that loaded `components/bundle.js`" + (react ? " (after React)" : "") + ":", "", "```" + (react ? "jsx" : "js"), usage(ns, c, react), "```", "");
+      out.push(
+        `On a canvas artboard or a slide, which cannot run the bundle, draw it from its preview (${code(`components/${c.name}/preview.html`)}) with the token values of ${code("api/tokens.md")}.`,
+        ""
+      );
+    } else out.push(`Documentation only: this system ships no ${code("components/bundle.js")} to mount it from. Build to this card${c.readme ? ` and ${code(`components/${c.name}/README.md`)}` : ""}.`, "");
+    const notes = c.readme ? oneLine(withoutTitle(c.readme)) : "";
+    if (notes.length > 40) out.push("## Notes", "", clip(notes, 900), "");
+    if (!(c.page && !c.props)) {
+      out.push(`## Props${c.props ? ` (${c.name}Props)` : ""}`, "");
+      if (!c.props) out.push(`_No ${code(`${c.name}Props`)} in ${code("components/index.d.ts")}._`, "");
+      else if (!c.props.length) out.push(c.extends.length ? `_No props of its own; it takes what ${c.extends.map(code).join(", ")} takes._` : "_No props of its own._", "");
+      else {
+        out.push(
+          table(
+            ["prop", "type", "note"],
+            c.props.map((p) => {
+              var _a2;
+              return [code(p.name) + (p.required ? " *" : ""), code(clip(p.type, 300)), clip((_a2 = p.note) != null ? _a2 : "", 160)];
+            })
+          ),
+          "",
+          "`*` required.",
+          ""
+        );
+        if (c.extends.length) out.push(`_Also accepts: ${c.extends.map(code).join(", ")}._`, "");
+      }
+    }
+    return out.join("\n");
+  }
+  function assetCard(g, readme2) {
+    const out = [`# ${g.name}`, "", `${g.files.length} file${g.files.length === 1 ? "" : "s"} under ${code(`assets/${g.name === "Other" ? "" : g.name + "/"}`)}. Use each by its path; never redraw one.`, ""];
+    if (readme2 && withoutTitle(readme2).trim()) out.push("## Notes", "", withoutTitle(readme2).trim(), "");
+    if (g.files.length) out.push("## Files", "", ...g.files.map((f) => `- ${code(f)}`), "");
+    return out.join("\n");
+  }
+  function iconsCard(ns, icon, names, react) {
+    return [
+      "# Icons",
+      "",
+      `${names.length} named glyphs. Never draw an SVG icon the system has.`,
+      "",
+      "## Use",
+      "",
+      "```" + (react ? "jsx" : "js"),
+      react ? `<${ns}.${icon} name="${names[0]}" />` : `container.appendChild(${ns}.${icon}({ name: "${names[0]}" }));`,
+      "```",
+      "",
+      "## Names",
+      "",
+      [...names].sort().map(code).join(", "),
+      ""
+    ].join("\n");
+  }
+  function dsManifest(s, comps = dsComponents(s)) {
+    const ns = parseBundleHeader(s.text["components/bundle.js"]).namespace || s.index.namespace;
+    const sections = {};
+    for (const f of sectionFiles(s.files)) if (f !== DS_README) sections[f] = sectionTitle(f, s.text[f]);
+    const lastChange = s.index.lastChange && typeof s.index.lastChange.by === "string" && typeof s.index.lastChange.at === "string" ? s.index.lastChange : void 0;
+    const m2 = __spreadValues(__spreadProps(__spreadValues({
+      manifestVersion: 3,
+      name: s.index.title,
+      namespace: ns,
+      libraries: s.index.libraries.filter((l3) => l3 && typeof l3.name === "string").map((l3) => __spreadValues({}, l3)),
+      components: comps.map((c) => __spreadValues(__spreadValues(__spreadValues({ name: c.name }, c.group ? { group: c.group } : {}), c.summary ? { summary: c.summary } : {}), c.page ? { page: true } : {}))
+    }, lastChange ? { lastChange } : {}), {
+      assetGroups: dsAssetGroups(s.index, s.files).map((g) => {
+        var _a2;
+        const meta = s.index.assetGroups[g.name];
+        return __spreadValues(__spreadValues({ name: g.name }, (meta == null ? void 0 : meta.tile) ? { tile: meta.tile } : {}), ((_a2 = meta == null ? void 0 : meta.order) == null ? void 0 : _a2.length) ? { order: meta.order } : {});
+      })
+    }), Object.keys(sections).length ? { sections } : {});
+    return JSON.stringify(m2, null, 2) + "\n";
+  }
+  function appendix(s, comps, cards) {
+    var _a2, _b, _c, _d, _e2;
+    const t = s.tokens;
+    const ns = parseBundleHeader(s.text["components/bundle.js"]).namespace || s.index.namespace;
+    const hasBundle = s.files.includes("components/bundle.js");
+    const hasCss = s.files.includes("components/bundle.css");
+    const libs = s.index.libraries.filter((l3) => l3 && typeof l3.name === "string");
+    const out = [BEGIN, "---", "", GUIDE_HEADING, ""];
+    const live = comps.filter((c) => !c.page);
+    if (hasBundle && live.length) {
+      out.push(
+        `${code("components/bundle.js")} defines ${code(`window.${ns}`)} (${live.length} component${live.length === 1 ? "" : "s"})${hasCss ? `; ${code("components/bundle.css")} is its stylesheet` : ""}${t ? `; ${code(DS_TOKENS_CSS)} is every token as a CSS variable plus ${code("@font-face")} for the fonts` : ""}.${libs.length ? ` The bundle needs ${libs.map((l3) => code(`${l3.name}@${l3.version}`)).join(", ")}, loaded before it.` : ""} Build any UI from these components; never hand-build a control the system provides.`,
+        ""
+      );
+    } else if (comps.length) {
+      out.push(`${comps.length} component${comps.length === 1 ? " is" : "s are"} documented without a runnable ${code("components/bundle.js")}: read each one's card and build to it.`, "");
+    } else if (t) {
+      out.push("This system ships tokens" + (cards.assets.length ? " and assets" : "") + ", no components: take colours, type and fonts from the tokens card for any page, deck or canvas.", "");
+    } else out.push("This system has no readable tokens and no components yet: the text above is the whole guide.", "");
+    const sheets = [t ? code(DS_TOKENS_CSS) : "", hasCss ? code("components/bundle.css") : ""].filter(Boolean);
+    out.push(
+      `- **Standalone page:** link ${sheets.length ? sheets.join(" then ") : "nothing"}${hasBundle ? `, then load ${libs.length ? "the libraries and " : ""}${code("components/bundle.js")} as a classic script` : ""} (paths from the page to this system's folder).${t && t.themes.length > 1 ? ` ${code(t.themes[0].id)} is the default theme; \`data-theme="<id>"\` on the wrapping element picks another (${t.themes.map((th) => code(th.id)).join(", ")}).` : ""}`,
+      `- **Design canvas:** install this system from the canvas's Theme panel (it is copied to ${code("ds/<folder>/")}). An artboard loads only inline styles and Google Fonts and cannot run the bundle: write each value from ${code("api/tokens.md")}, or copy the \`:root { \u2026 }\` blocks of ${code(DS_TOKENS_CSS)} into the artboard's \`<helmet><style>\` to keep the variables; draw a component from its preview's markup.`,
+      `- **Slides deck:** install it the same way; a slide takes the token values (not \`var()\`) and the fonts below.`,
+      `- **Document:** a doc wears this system from its Theme menu and reads ${code(DS_TOKENS)} only (colours, type and the \`doc\` family); nothing to copy.`,
+      ""
+    );
+    if (t && (t.fonts.length || t.hosted.length || Object.keys(t.families).length)) {
+      const rows = [];
+      const seen = /* @__PURE__ */ new Set();
+      for (const f of t.fonts) {
+        if (seen.has(f.family)) continue;
+        seen.add(f.family);
+        const files = t.fonts.filter((x2) => x2.family === f.family).map((x2) => code(x2.file));
+        rows.push([code(f.family), `files ${files.join(", ")}${files.some((x2) => /\.ttc`$/i.test(x2)) ? " (a .ttc collection is kept as a file; browsers do not load it in `@font-face`)" : ""}; ${code(DS_TOKENS_CSS)} declares the faces`]);
+      }
+      for (const h of t.hosted) if (!seen.has(h.family)) seen.add(h.family), rows.push([code(h.family), `Google Fonts (${h.href}), loaded by ${code(DS_TOKENS_CSS)}`]);
+      for (const [k2, v2] of Object.entries(t.families)) {
+        const name = (_b = (_a2 = /^\s*["']?([^"',]+)/.exec(v2)) == null ? void 0 : _a2[1]) == null ? void 0 : _b.trim();
+        if (name && !seen.has(name)) seen.add(name), rows.push([code(name), `not shipped: the stack ${code(`--font-${k2}`)} falls back to ${code(v2.split(",").slice(1).join(",").trim() || "the browser default")}`]);
+      }
+      if (rows.length) out.push("**Fonts.**", "", table(["family", "how to fetch it"], rows), "");
+    }
+    const readFirst = [cards.tokens ? code(cards.tokens.path) : "", cards.components.length ? `${code("api/components/<Comp>.md")} for a component` : "", cards.assets.length ? `${code("api/assets/<Group>.md")} for an asset group` : "", cards.icons ? code(cards.icons.path) : ""].filter(Boolean);
+    if (readFirst.length) out.push(`**Read, per thing:** ${readFirst.join("; ")}. After this README, read the cards you need together; none depends on another.`, "");
+    out.push(
+      `**Two rules.** Before you use a thing (a component, a token, an icon, an asset) read its card from the index below; a value you did not read from a card is a guess. ${[t ? code(DS_TOKENS) : "", code(DS_MANIFEST), s.files.includes("components/index.d.ts") ? code("components/index.d.ts") : "", code(DS_INDEX)].filter(Boolean).join(", ")} are sources for tools: hand them over by path, never copy their text.`,
+      ""
+    );
+    out.push(INDEX_HEADING, "");
+    const line = (c) => `- ${code(c.path)}: ${c.purpose}`;
+    if (cards.tokens) out.push("**Tokens**", "", line(cards.tokens), "");
+    if (cards.icons || cards.assets.length) out.push("**Icons and assets**", "", ...[...cards.icons ? [cards.icons] : [], ...cards.assets].map(line), "");
+    const sections = sectionFiles(s.files).filter((f) => f !== DS_README);
+    if (sections.length) out.push("**Guidelines** (the rest of this brand book, a file each)", "", ...sections.map((f) => `- ${code(f)}: ${sectionTitle(f, s.text[f])}`), "");
+    if (comps.length) {
+      const pages = comps.filter((c) => c.page).length;
+      out.push(`**Components** (${code("api/components/<Comp>.md")}, ${comps.length}${pages ? `; ${pages} of them showcase pages` : ""})`, "");
+      const groups = /* @__PURE__ */ new Map();
+      for (const c of comps) groups.set((_c = c.group) != null ? _c : "", [...(_e2 = groups.get((_d = c.group) != null ? _d : "")) != null ? _e2 : [], c]);
+      for (const [g, list] of groups) out.push("- " + (g ? `**${g}**: ` : "") + list.map((c) => `${code(c.name)}${c.page ? " (showcase page)" : ""}: ${(c.summary || c.name).replace(/\.+$/, "")}`).join(" \xB7 "));
+      out.push("");
+    }
+    if (!cards.tokens && !cards.assets.length && !comps.length) out.push("No cards: this system has no tokens, components or assets yet.", "");
+    out.push(END);
+    return out.join("\n");
+  }
+  function dsGenerated(s) {
+    var _a2, _b, _c;
+    const comps = dsComponents(s);
+    const ns = parseBundleHeader(s.text["components/bundle.js"]).namespace || s.index.namespace;
+    const hasBundle = s.files.includes("components/bundle.js");
+    const react = usesReact(s.index);
+    const files = {};
+    const cards = { assets: [], components: [] };
+    if (s.tokens) {
+      files["api/tokens.md"] = tokensCard(s.tokens);
+      const t = s.tokens;
+      const n = t.colors.length + t.groups.reduce((a, g) => a + g.styles.length, 0) + t.others.reduce((a, f) => a + f.tokens.length, 0);
+      cards.tokens = { path: "api/tokens.md", purpose: `every token per theme with its variable (${n} tokens${t.themes.length > 1 ? `, ${t.themes.length} themes` : ""}).` };
+    }
+    const icons = iconNames(s.text["components/index.d.ts"]);
+    if (icons.length) {
+      const icon = (_b = (_a2 = comps.find((c) => /^Icon$/.test(c.name))) == null ? void 0 : _a2.name) != null ? _b : "Icon";
+      files["api/icons.md"] = iconsCard(ns, icon, icons, react);
+      cards.icons = { path: "api/icons.md", purpose: `${icons.length} icon names for ${code(icon)}.` };
+    }
+    for (const g of dsAssetGroups(s.index, s.files)) {
+      const path = `api/assets/${g.name}.md`;
+      files[path] = assetCard(g, g.readme ? s.text[g.readme] : void 0);
+      const note = g.readme ? firstSentence((_c = s.text[g.readme]) != null ? _c : "") : "";
+      cards.assets.push({ path, purpose: `${g.files.length} file${g.files.length === 1 ? "" : "s"}${note ? `; ${note.replace(/\.+$/, "")}` : ""}.` });
+    }
+    for (const c of comps) {
+      const path = `api/components/${c.name}.md`;
+      files[path] = componentCard(s.index, c, hasBundle, ns);
+      cards.components.push({ path, purpose: c.summary || c.name });
+    }
+    files[DS_MANIFEST] = dsManifest(s, comps);
+    return { files, guide: appendix(s, comps, cards) };
+  }
+  function dsGeneratedReads(files) {
+    return files.filter(
+      (f) => f === "components/bundle.js" || f === "components/index.d.ts" || /^components\/[A-Za-z_$][\w$]*\/(preview\.html|README\.md|[A-Za-z_$][\w$]*\.d\.ts)$/.test(f) || /^assets\/[^/]+\/README\.md$/.test(f) || sectionFiles(files).includes(f) && f !== DS_README
+    );
+  }
+  function withConsumingGuide(readme2, guide) {
+    const b2 = readme2.lastIndexOf(END);
+    const a = b2 >= 0 ? readme2.lastIndexOf(BEGIN, b2) : -1;
+    if (a >= 0) return readme2.slice(0, a) + guide + readme2.slice(b2 + END.length);
+    return readme2.replace(/\s*$/, "") + "\n\n" + guide + "\n";
+  }
+
   // packages/core/src/projectArchive.ts
   function archiveKeeps(rel, opts) {
     const parts = rel.split("/");
@@ -16738,8 +17304,8 @@ We will use [option] for [scope], starting [when].
     }
     json2.faces = faces;
   }
-  function lookup(table, key) {
-    let at = table;
+  function lookup(table2, key) {
+    let at = table2;
     for (const part of key.split(".")) at = at && typeof at === "object" && Object.hasOwn(at, part) ? at[part] : void 0;
     return typeof at === "string" ? at : void 0;
   }
@@ -16817,6 +17383,39 @@ We will use [option] for [scope], starting [when].
   }
   var BIN = "\0TDBIN:";
   var TD = {
+    /** routes/shared.ts afterDsChange: whether a change to this path rebuilds a design system's generated files. */
+    dsSource(input) {
+      return input.path === DS_TOKENS || isDsSource(input.path);
+    },
+    /**
+     * store/dsAssets.ts regenOnce, first half: the project's files in Node's listing order (listProjectEntries)
+     * and the ones whose text the generated files are built from, beside the index, tokens and README.
+     */
+    dsRegenReads(input) {
+      const files = [...input.files].sort((a, b2) => a.localeCompare(b2));
+      return { files, reads: [DS_INDEX, DS_TOKENS, DS_README, ...dsGeneratedReads(files)] };
+    },
+    /**
+     * regenOnce, second half: every generated file in the order Node writes it (tokens.css, manifest.json
+     * and the api/ cards), the api/ cards whose thing is gone, and the README with its appendix (null: none).
+     */
+    dsRegen(input) {
+      const text2 = {};
+      for (const [k2, v2] of Object.entries(input.text)) if (v2 !== null) text2[k2] = v2;
+      const indexText = text2[DS_INDEX];
+      if (indexText === void 0) return { write: [], remove: [], readme: null };
+      const index = parseDsIndex(indexText);
+      const t = text2[DS_TOKENS] !== void 0 ? resolveTokens(text2[DS_TOKENS]) : void 0;
+      const write = [];
+      if (t) write.push({ path: DS_TOKENS_CSS, content: compileTokensCss(t, { title: index.title || t.name }) });
+      const reads = {};
+      for (const f of dsGeneratedReads(input.files)) reads[f] = text2[f];
+      const gen = dsGenerated({ index, tokens: t, text: reads, files: input.files });
+      for (const [path, content] of Object.entries(gen.files)) write.push({ path, content });
+      const remove = input.files.filter((f) => /^api\/.*\.md$/.test(f) && !(f in gen.files));
+      const readme2 = text2[DS_README];
+      return { write, remove, readme: readme2 === void 0 ? null : withConsumingGuide(readme2, gen.guide) };
+    },
     /** archive.ts packClaudeDesign: the project in the original type's layout. Text files as text, others as tags Go fills back in. */
     claudeDesign(input) {
       var _a2;

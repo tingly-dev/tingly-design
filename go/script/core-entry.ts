@@ -19,6 +19,8 @@ import zhSlides from '../../packages/i18n/src/locales/zh/slides';
 import { toClaudeDesign, hasClaudeDesign, type ClaudeDesignKind } from '../../packages/core/src/claudeDesign';
 import enDs from '../../packages/i18n/src/locales/en/ds';
 import zhDs from '../../packages/i18n/src/locales/zh/ds';
+import { DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss } from '../../packages/core/src/designSystem';
+import { dsGenerated, dsGeneratedReads, isDsSource, withConsumingGuide } from '../../packages/core/src/dsGenerated';
 import enStarter from '../../packages/i18n/src/locales/en/starter';
 import zhStarter from '../../packages/i18n/src/locales/zh/starter';
 
@@ -147,6 +149,39 @@ function renderReport(t: T, report: ConvertReport, extras: ConvertNote[]): strin
 const BIN = '\u0000TDBIN:';
 
 const TD = {
+  /** routes/shared.ts afterDsChange: whether a change to this path rebuilds a design system's generated files. */
+  dsSource(input: { path: string }) {
+    return input.path === DS_TOKENS || isDsSource(input.path);
+  },
+  /**
+   * store/dsAssets.ts regenOnce, first half: the project's files in Node's listing order (listProjectEntries)
+   * and the ones whose text the generated files are built from, beside the index, tokens and README.
+   */
+  dsRegenReads(input: { files: string[] }) {
+    const files = [...input.files].sort((a, b) => a.localeCompare(b));
+    return { files, reads: [DS_INDEX, DS_TOKENS, DS_README, ...dsGeneratedReads(files)] };
+  },
+  /**
+   * regenOnce, second half: every generated file in the order Node writes it (tokens.css, manifest.json
+   * and the api/ cards), the api/ cards whose thing is gone, and the README with its appendix (null: none).
+   */
+  dsRegen(input: { files: string[]; text: Record<string, string | null> }) {
+    const text: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(input.text)) if (v !== null) text[k] = v;
+    const indexText = text[DS_INDEX];
+    if (indexText === undefined) return { write: [], remove: [], readme: null };
+    const index = parseDsIndex(indexText);
+    const t = text[DS_TOKENS] !== undefined ? resolveTokens(text[DS_TOKENS]!) : undefined;
+    const write: { path: string; content: string }[] = [];
+    if (t) write.push({ path: DS_TOKENS_CSS, content: compileTokensCss(t, { title: index.title || t.name }) });
+    const reads: Record<string, string | undefined> = {};
+    for (const f of dsGeneratedReads(input.files)) reads[f] = text[f];
+    const gen = dsGenerated({ index, tokens: t, text: reads, files: input.files });
+    for (const [path, content] of Object.entries(gen.files)) write.push({ path, content });
+    const remove = input.files.filter((f) => /^api\/.*\.md$/.test(f) && !(f in gen.files));
+    const readme = text[DS_README];
+    return { write, remove, readme: readme === undefined ? null : withConsumingGuide(readme, gen.guide) };
+  },
   /** archive.ts packClaudeDesign: the project in the original type's layout. Text files as text, others as tags Go fills back in. */
   claudeDesign(input: { kind: string; title: string; files: Record<string, { text?: string; bin?: true }>; queries: Record<string, { columns: string[]; rows: Record<string, unknown>[] }> }) {
     if (!hasClaudeDesign(input.kind as never)) return { error: 'noClaudeDesign' };
