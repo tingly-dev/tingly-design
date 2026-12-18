@@ -535,7 +535,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     try {
       child = spawnClaude(claudeCommand().path ?? 'claude', argsFor(mode, resumeId), {
         cwd: workspace.dir,
-        env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !launch.unset.includes(k))), ...launch.env, DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' },
+        env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'DC_PNG_WORKER_KEY' && k !== 'DC_PNG_CALLER_KEY' && !launch.unset.includes(k))), ...launch.env, DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' },
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (e) {

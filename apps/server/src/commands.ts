@@ -164,6 +164,8 @@ export interface Ctx {
   lang: Language;
   /** Called inside this editor's own server (its `/mcp`): pages are drawn by this editor, never by one started beside it. */
   inServer?: boolean;
+  signal?: AbortSignal;
+  pngKey?: string;
   /**
    * Starts a server for a command that runs outside one (the command line). Set by `cli.ts`, so
    * this module never imports `serve.ts`; the MCP path never needs it.
@@ -522,6 +524,7 @@ export async function exportProject(ctx: Ctx, p: Project, o: ExportOptions): Pro
   if (as === 'zip') return exportZip(p, o);
   if (as === 'claude-design') return exportClaudeDesign(ctx, p, o);
   if (!FORMATS[p.kind].includes(as)) throw new CommandError(t('cli.exportAs', { as: o.as, kind: t(`cli.kind.${p.kind}`), formats: [...FORMATS[p.kind], 'zip', ...(hasClaudeDesign(p.kind) ? ['claude-design'] : [])].join(', ') }));
+  if (p.kind === 'design' && as === 'png' && o.scale !== undefined && ![1, 2].includes(o.scale)) throw new CommandError(t('cli.pngScale'));
   if (p.kind === 'design' && as === 'pdf' && o.board) throw new CommandError(t('cli.pdfBoard'));
   if (p.kind === 'motion' && o.post) {
     if (as !== 'mp4') throw new CommandError(t('cli.postMp4'));
@@ -744,9 +747,21 @@ async function runPage(ctx: Ctx, p: Project, jobs: PageJob[], dir: string, onOpe
   const t = translator(ctx.lang);
   const { exportFromPage, PageExportError } = await import('./pageExport');
   onOpening?.();
-  let results, issues, layout;
+  let results, issues: PageIssue[], layout;
+  const canvasPng = !look && p.kind === 'design' && jobs.some(job => job.item === 'png' || job.item === 'png2');
+  const png = canvasPng && jobs.length === 1;
+  const local = (signal: AbortSignal | undefined = ctx.signal) => withEditor(ctx, p, true, at =>
+    exportFromPage({ editor: at.page, project: at.name, lang: ctx.lang, jobs, layout: look, signal, pngChain: canvasPng }));
   try {
-    ({ results, issues, layout } = await withEditor(ctx, p, true, (at) => exportFromPage({ editor: at.page, project: at.name, lang: ctx.lang, jobs, layout: look })));
+    if (png) {
+      const { automaticPng } = await import('./automaticPng');
+      results = await automaticPng(ctx, p, jobs[0], async signal => {
+        const { findChrome } = await import('./chrome');
+        if (!findChrome()) throw new PageExportError('no-chrome');
+        return (await local(signal)).results;
+      });
+      issues = [];
+    } else ({ results, issues, layout } = await local());
   } catch (e) {
     if (e instanceof PageExportError && e.code === 'no-chrome') throw await noChrome(t);
     if (e instanceof PageExportError && e.code === 'no-editor') throw new CommandError(t('cli.noEditorPage', { detail: e.message }), 1);
@@ -787,7 +802,8 @@ async function runPage(ctx: Ctx, p: Project, jobs: PageJob[], dir: string, onOpe
       for (let n = 2; !(await free(name)); n++) name = withSuffix(base, String(n));
       taken.add(name.toLowerCase());
       const out = resolve(dir, name);
-      await writeFile(out, f.data);
+      if (png) await (await import('./automaticPng')).commitPng(out, f.data, ctx.signal);
+      else await writeFile(out, f.data);
       files.push(out);
     }
     for (const e of r.errors) {

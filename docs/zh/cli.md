@@ -44,6 +44,14 @@ pnpm tingly-design …              # 在本仓库里
 
 图片、PDF、PPTX、HTML 和 Markdown（除了 zip 和动效）由编辑器的页面来做：Chrome 或 Edge 打开编辑器里的项目（浅色、命令的语言），等数据和图片加载完，再跑“导出”菜单自己的项。用的是这个项目文件夹上已经在运行的编辑器；没有就为这次导出起一个、导完就停（它不登记自己，按路径给的文件夹也不会加到启动页上）。在本仓库里运行时，没开 `pnpm dev` 就要先构建编辑器（`pnpm build`）。配置文件里的 `log.level: debug` 会打印页面里的日志。
 
+### 画布 PNG 自动兜底
+
+界面仍在当前页下载。普通 CLI/MCP 画布 PNG 先用本机 Chrome，不带额外启动参数，也不会自动关闭沙箱；只有运维显式关闭（`tools.chromeSandbox: false` 或 `DC_CHROME_SANDBOX=0`）时才不带沙箱，和其他导出一样。浏览器缺失、启动受限、断连或超时，且只导出一个画板时，自动交给同项目的空闲预授权 SDK 编辑器。拒绝、取消、输入错误或版本不符均停止。不弹窗、不复制、不在浏览器下载；调用方落盘（上限 32 MiB、3200 万像素）。PDF、快照和 Go 不变。
+
+在可信单用户环境一次性配置，两端保持相同构建、项目目录和字体。Node 服务设置 `DC_PNG_PROJECT=poster`、`DC_PNG_CALLER_KEY` 和 `DC_PNG_WORKER_KEY`（两把不同的随机密钥，各至少 32 字符，不能复用 API 令牌）。可信 SDK 宿主通过会话安全注入 `createDesignClient` 的 `pngWorker: { project: 'poster', key: workerKey }`，不要把密钥写进公开构建。在 HTTPS 或 localhost 挂载该项目的 `DesignEditor` 及同版本沙箱资源。仅打开普通页面不会授权。
+
+CLI/stdio MCP 进程只配调用密钥、显式的本机回环 Node 地址 `DC_SERVER_URL`（含挂载前缀），必要时另配 `DC_API_TOKEN`。HTTP MCP 在原有鉴权外通过 `x-dc-png-key` 提供调用密钥。不要将执行密钥传给命令。执行 `tingly-design export poster -n --as png --board Main.dc.html --scale 2 --json`。在一次性测试项目中指定不存在的 `--chrome` 路径验证兜底：应返回一个宽高各两倍的文件，无浏览器下载或选区变化。断开执行器再试，应非零退出，原文件不变。版本覆盖受跟踪的文本，不含二进制素材和系统字体。
+
 ### Chrome
 
 Chrome 不配置也会自动找，顺序是：`--chrome` / `TD_CHROME`、`DC_CHROME`、配置文件（`DC_CONFIG`）里的 `tools.chrome`、`CHROME_PATH`、`PUPPETEER_EXECUTABLE_PATH`、Playwright 的缓存（`chromium_headless_shell-*` 和 `chromium-*`，服务器和 CI 上通常只有这个）、常见安装目录，最后是 PATH。显式指定的路径不存在时直接报错，不会悄悄换另一个浏览器来画。

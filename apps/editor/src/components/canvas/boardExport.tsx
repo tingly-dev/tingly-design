@@ -75,8 +75,12 @@ const ASCII = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).
  */
 function boardFonts(file: string): Promise<string> {
   const drawn = lastRender(file);
-  const boards = [display(useStore.getState(), file) ?? '', ...Object.values(drawn?.files ?? {})].join('\n');
-  const sources = fontSources(`${boards}\n${drawn?.faces ?? ''}`, drawn?.base ?? '');
+  return fontsForBoards([display(useStore.getState(), file) ?? '', ...Object.values(drawn?.files ?? {})].join('\n'), drawn?.faces, drawn?.base);
+}
+
+/** The same fonts for any frame given what it draws: the board sources, installed faces and file address. */
+export function fontsForBoards(boards: string, faces?: string, base?: string): Promise<string> {
+  const sources = fontSources(`${boards}\n${faces ?? ''}`, base ?? '');
   if (!sources.length) return Promise.resolve('');
   const text = [...new Set(ASCII + boards + boards.toUpperCase() + boards.toLowerCase())].join('');
   const key = JSON.stringify(sources) + text;

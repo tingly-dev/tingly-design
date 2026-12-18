@@ -1,4 +1,5 @@
 import { useStore } from '../../store';
+import { usePngWorker } from './pngWorker';
 import { Canvas } from './Canvas';
 import { CanvasTopBar, LeftBar, RightBar } from './Bars';
 import { PromptBar } from '../PromptBar';
@@ -10,6 +11,7 @@ import { Toasts } from '../Toasts';
 
 /** The canvas editor: boards on a stage with the bars, the panel and the prompt. */
 export function CanvasApp() {
+  usePngWorker();
   const mode = useStore((s) => s.mode);
   const tool = useStore((s) => s.tool);
   const pane = useStore((s) => s.pane);
