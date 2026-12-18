@@ -20,6 +20,10 @@ Browser exports are visible by default. `features={{ export: false }}` hides the
 
 With the updated editor, an open project accepts local files according to its storage permissions. In particular, PowerPoint can be appended to an open deck with `write` and `keepUpload` alone (Go v0.1.0 limits each upload, including the original, to 20 MiB). This does not add a project importer to a host’s own launcher.
 
+## React editor language and page styles
+
+Pass the console's language as `language` (a BCP 47 tag such as `zh-CN`) on `DesignProvider`; the editor follows it while mounted, and an unknown tag keeps its own. Import `styles.css` after your global reset (a lazily loaded editor chunk does this by itself): the editor gives its controls back the browser's own margins and padding inside its box, uses its own copy of Inter, and keeps its keys and dialogs to itself, so it looks and answers as the standalone editor beside your navigation.
+
 ## React creation dialog
 
 React 19 hosts can open the native dialog directly from their cards. Use a stable client. No iframe, sandbox files, editor or provider are needed. The same component and props are also available from `tingly-design/react`.

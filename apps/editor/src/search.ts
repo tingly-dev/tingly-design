@@ -11,6 +11,7 @@ import {
   type SearchHit,
 } from '@dc/core';
 import { api } from './api';
+import { editorBody, portalContainer } from './sdk/runtime';
 import { canvasOf, display, openPane, useStore } from './store';
 import { readPref, writePref } from './local';
 import { fitTo, focusBoard } from './components/canvas/view';
@@ -162,7 +163,8 @@ export function runSearch(query: string): { hits: SearchHit[]; groups: { group: 
 export function openSearch(): void {
   const s = useStore.getState();
   if (!s.kind || s.present) return;
-  if (document.querySelector('[role=dialog]')) return;
+  // another of the editor's dialogs is open; a host's own beside an embedded editor does not count
+  if (portalContainer().querySelector('[role=dialog]') || editorBody().querySelector('[role=dialog]')) return;
   useStore.setState({ searchOpen: true });
 }
 

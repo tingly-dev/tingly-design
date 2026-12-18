@@ -89,7 +89,8 @@ export function Dialog({
       const el = box.current;
       if (!el || e.key !== 'Tab') return;
       // over another dialog (a picker opened from a form) only the one on top hears the keys
-      const dialogs = document.querySelectorAll('[role=dialog]');
+      // (a host's own dialogs beside an embedded editor are not ours to count)
+      const dialogs = (el.closest('[data-design-portals], [data-design-editor]') ?? document).querySelectorAll('[role=dialog]');
       if (dialogs[dialogs.length - 1] !== el) return;
       const at = document.activeElement as HTMLElement | null;
       // a menu opened from the dialog is drawn on the body: its own keys, not the dialog's

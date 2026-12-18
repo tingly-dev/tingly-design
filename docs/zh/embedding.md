@@ -20,6 +20,10 @@ Tingly Design 可以跑在别的应用里，就像 Tingly Box 把它挂成自己
 
 新版编辑器按存储权限开放本地文件导入。例如，向打开的幻灯片追加 PowerPoint 只需 `write` 和 `keepUpload`（Go v0.1.0 单文件上传上限 20 MiB，包括原件）。这不会给宿主自建的门户增加项目导入入口。
 
+## React 编辑器的语言与页面样式
+
+在 `DesignProvider` 上用 `language`（BCP 47 标签，如 `zh-CN`）传入控制台的语言；挂载期间编辑器跟随它，无法识别的标签保持编辑器自己的语言。请在宿主的全局重置之后引入 `styles.css`（懒加载的编辑器分块自然如此）：编辑器在自己的范围内恢复控件的浏览器默认外边距和内边距，使用自带的 Inter 副本，按键和对话框只在编辑器内生效，因此在宿主导航旁的表现与独立版一致。
+
 ## React 新建弹窗
 
 使用 React 19 的宿主可以从小卡片直接打开原生弹窗。保持 client 实例稳定，不用挂载编辑器、Provider 或 iframe，也不用部署 sandbox。`tingly-design/react` 同样导出该组件及其属性类型。

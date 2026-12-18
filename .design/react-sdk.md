@@ -27,7 +27,7 @@ import 'tingly-design/styles.css';
 
 const client = createDesignClient({ baseUrl: '/service', token });
 // Inside a parent with a definite height:
-<DesignProvider client={client} assetBase="/design" onNavigate={openProjectOrHome}
+<DesignProvider client={client} assetBase="/design" onNavigate={openProjectOrHome} language={hostLanguage}
   features={{ topBar: false, agent: false }}>
   <DesignEditor project={id} />
 </DesignProvider>
@@ -36,6 +36,20 @@ const client = createDesignClient({ baseUrl: '/service', token });
 Keep the client stable between renders. It owns HTTP, optional credentials, event subscriptions, browser resource URLs and the writer ID. The provider accepts the structural `ApiClient` plus optional `clientId`, not a second token or API configuration. `assetBase` defaults to `/`; copy the package's whole `sandbox` directory to `public/design/sandbox` in this example. Use a same-origin reverse proxy for the API: the Node bearer deployment does not support arbitrary cross-origin preflights. Private raw resources require a trusted proxy or cookie; never put a bearer in an image or frame URL. The sandbox's font and fetch CSP still assumes the asset root also serves `/api/`; proxy that prefix there for those uses.
 
 `onNavigate` receives a project name or `null` for home. The React surface doesn't install the SPA's message listener, headless global, history writes or project resolver. The SPA still owns the URL, preview guard, presenter and protocol 2. Both paths mount `DesignEditor` and `Console` with the same six kind loaders. Shared kind icons and recent-list helpers remain imports; the launcher app is not a mount dependency.
+
+## Looking and answering as standalone
+
+A host page is not a blank document: Tingly Box, like many MUI apps, resets every element (`* { margin: 0; padding: 0 }`), sets its own body font and keeps a navigation drawer that is a `role=dialog` the whole time. The embedded editor must still look and answer as the standalone one at the same width, so the SDK, not each host, carries these:
+
+- **Type.** `--ui` names Inter first in `base.css` (the standalone app also paints it from the theme; the SDK never paints `<html>`). The build renames the face to `TD-Inter Variable` in `font`/`font-family` and in custom properties, so the host's own Inter is untouched.
+- **The browser's own spacing.** The editor's controls rely on the browser's default margins and padding (a button's `1px 6px`, a checkbox's `3px`). The SDK stylesheet opens with `:where(scope) :where(*) { margin: revert; padding: revert }`: zero specificity, so every editor rule still wins and only a host's bare reset loses; it reaches nothing outside the editor and its portals. It relies on `styles.css` loading after the host's reset, as an editor chunk's CSS does.
+- **Placement in the editor's box.** The SDK root has `contain: layout paint`, so a `position: fixed` element is placed in the editor's box; placement uses `%` of that box, never `vw` (the design system's request bar).
+- **Keys.** Keys answer only to events inside the editor (`outsideEditor`), so a host's own shortcuts stay its own. A click on the editor's chrome or canvas lands on nothing focusable; the root is `tabIndex=-1` and takes the focus on such a press (and at mount when nothing else has it), so ⌘K, `?` and the kind's keys work after any click in the editor.
+- **Dialogs.** Whether another dialog is open (search, the Dialog Tab trap) counts only the editor's own dialogs, in its root and portals, never the host's.
+- **Menus.** The top bar keeps the "more" menu with Keyboard shortcuts only: the language and look are the host's, the report and star links are this project's.
+- **Language.** `DesignProvider`'s `language` (a BCP 47 tag) sets the editor's language while it is mounted; an unknown tag keeps the editor's own. The host's theme is not passed yet (light only).
+
+Operations a backend does not offer (a Go host's history, dashboard queries, design-system install, some exports) hide their controls; that is the capability contract, not a styling difference.
 
 ## Read-only target handoff
 
@@ -92,7 +106,7 @@ Canvas, slides and motion measure the SDK root, not the window: a host sidebar c
 
 ## Verification
 
-Run `python3 -I apps/editor/test/host_styles.py <external-consumer>` with the scoped npm tarball and React 19 peers installed in that directory. It checks the packaged SPA, then the host before and after import, during editing, with menus, dialogs and a direct portal, and across unmount/remount. This checks Chromium, not every embedded WebView.
+Run `python3 -I apps/editor/test/host_styles.py <external-consumer>` with the scoped npm tarball and React 19 peers installed in that directory. It checks the packaged SPA, then the host before and after import, during editing, with menus, dialogs and a direct portal, and across unmount/remount; then a second host with a global reset, its own font, a side navigation and a standing `role=dialog` checks the type, the controls' spacing, keys after a click, ⌘K, the shortcuts entry, `language` and the design system's request bar against standalone. This checks Chromium, not every embedded WebView.
 
 Run `node --import tsx --test apps/editor/test/actions.test.ts` for the action matrix. Build `pnpm --filter @dc/sandbox build`, start `pnpm --filter @dc/editor dev --port 24691 --strictPort`, then `python3 apps/editor/test/host.py http://localhost:24691`. This independent React root uses the real Canvas, sandbox and write engine with a small intercepted HTTP fixture and a counted event transport. It checks Strict Mode, host-only actions with a saved open column, minimal requests, a local PNG download without server export, editing, read-only operation, delayed reads and writes, navigation, retries, unmount and remount. `pnpm e2e launcher preview e2e embed` checks the official routes. A real installed-package host, authenticated EventSource and Node/Go parity belong to integration acceptance, not this fixture.
 
