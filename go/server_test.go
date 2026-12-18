@@ -187,7 +187,7 @@ func TestGoja(t *testing.T) {
 func TestHealth(t *testing.T) {
 	h := fixture(t, "")
 	w := request(h, "GET", "/td/api/health", "", "")
-	for _, field := range []string{`"ok":true`, `"protocol":2`, `"basePath":"/td"`, `"claudeCli":false`, `"projectsDir":""`, `"links":false`, `"write":true`, `"assets":true`, `"events":true`, `"history":false`} {
+	for _, field := range []string{`"ok":true`, `"protocol":2`, `"basePath":"/td"`, `"claudeCli":false`, `"projectsDir":""`, `"links":false`, `"write":true`, `"assets":true`, `"events":true`, `"history":true`} {
 		check(t, w, 200, field)
 	}
 	check(t, request(h, "GET", "/td/api/ai-config", "", ""), 404, "notFound")

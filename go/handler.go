@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Options configures one independent mount. No environment variables are read.
@@ -33,6 +34,7 @@ type Handler struct {
 	closeRoot   func() error
 	agent       AgentRunner
 	agents      *agents
+	versions    versions
 }
 
 // NewHandler opens the projects directory. Mount without stripping BasePath.
@@ -53,9 +55,11 @@ func NewHandler(opts Options) (*Handler, error) {
 		}
 		h.agent = opts.Agent
 	}
+	h.versions = versions{timers: map[string]*time.Timer{}, every: versionEvery, wait: versionDebounce}
 	h.routes = h.handler()
 	h.closeRoot = sync.OnceValue(func() error {
 		close(h.done)
+		h.versions.stop()
 		if h.agents != nil {
 			h.agents.close()
 		}
