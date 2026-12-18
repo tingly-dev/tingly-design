@@ -40,14 +40,19 @@ export async function buildSdk(root, outdir) {
     chunkNames: 'preview-[hash]',
     // Importing the barrel from both entries hoists even the lazy parsers into the initial graph.
     plugins: [{ name: 'preview-core', setup(build) {
-      build.onResolve({ filter: /^@dc\/core$/ }, ({ importer }) => ({
-        path: join(root, 'packages/core/src', importer.endsWith('previewFiles.ts') ? 'launcher.ts' : 'slideBase.ts'),
+      build.onResolve({ filter: /^@dc\/core$/ }, ({ importer }) => importer.endsWith('previewFiles.ts')
+        ? { path: join(root, 'packages/core/src/launcher.ts') }
+        : { path: 'card-core', namespace: 'preview-core' });
+      // The card needs the slide stylesheet and the size limit, not the barrel.
+      build.onLoad({ filter: /^card-core$/, namespace: 'preview-core' }, () => ({
+        resolveDir: join(root, 'packages/core/src'), loader: 'ts',
+        contents: "export * from './slideBase'; export { SIZE_RANGE } from './boardSizes';",
       }));
     } }],
   });
   for (const output of Object.values(cards.metafile.outputs)) {
     for (const file of Object.keys(output.inputs)) {
-      if (!/^(apps\/editor\/src\/(sdk\/preview(Files)?\.tsx?|components\/launcher\/PreviewParts\.tsx)|packages\/core\/|node_modules\/)/.test(file)) {
+      if (!/^(apps\/editor\/src\/(sdk\/preview(Files)?\.tsx?|components\/launcher\/PreviewParts\.tsx)|packages\/core\/|node_modules\/|preview-core:)/.test(file)) {
         throw new Error(`Unexpected card preview dependency: ${file}`);
       }
     }
