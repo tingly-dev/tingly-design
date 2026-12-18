@@ -7,6 +7,7 @@ import { dataUrlBlob } from '../../imageExport';
 import { host, supports } from '../../sdk/runtime';
 import { useStore } from '../../store';
 import { installedFaces, installedOf } from '../ds/ds';
+import { fontsForBoards } from './boardExport';
 
 /** Use a separate runtime with only committed files. Never pick a board, clear selection or read the live DOM. */
 async function draw(task: PngTask, signal: AbortSignal): Promise<Blob | 'changed' | 'failed'> {
@@ -23,6 +24,8 @@ async function draw(task: PngTask, signal: AbortSignal): Promise<Blob | 'changed
   const base = api.frameBase(project, state.assetRev);
   const committed = Object.fromEntries(Object.entries(saved).map(([path, server]) => [path, { server, pending: [] }]));
   const faces = installedFaces(installedOf({ ...state, files: committed, drafts: {}, previewEdits: {} }), base);
+  // The same inlined web fonts the menu's export hands its frame: a picture in a foreignObject loads none of its own.
+  const fontCss = await fontsForBoards([source, ...Object.values(files)].join('\n'), faces, base);
   signal.throwIfAborted();
   const frame = document.createElement('iframe');
   frame.sandbox.add('allow-scripts');
@@ -46,7 +49,7 @@ async function draw(task: PngTask, signal: AbortSignal): Promise<Blob | 'changed
       // The native runtime's exportPng, not the menu's download or any script supplied by the requester.
       if (!requested && m.dc === 'rendered' && m.file === file && m.source === source) {
         requested = true;
-        send({ dc: 'export', id, scale, waitForAssets: true });
+        send({ dc: 'export', id, scale, fontCss: fontCss || undefined, waitForAssets: true });
       }
       if (m.dc === 'error' && m.message) stop();
       if (m.dc === 'exported' && m.id === id) {

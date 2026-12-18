@@ -44,6 +44,8 @@
 
 沙箱框架没有网络，所以网页字体要由编辑器先内联成 data URL（`fontCss`，只取用到的 unicode-range）；离屏框架和编辑器页面本身可以直接取。
 
+画板也一样：框架自己按 `<helmet>` 加载字体来排版（`style-src` / `font-src` 放行了 Google Fonts 和服务端），但 foreignObject 里的图不会去取字体，框架的 `connect-src` 又不许它去取来内联，于是图里的字落到备用字体、排版却按真字体量过，标题压住下一行、胶囊溢出。所以画板的 PNG 也由编辑器准备字体：`fontSources` 从画板源码、它引入的画板和项目已装设计系统的字体标记里读出 `<link rel="stylesheet">`、`<style>` 里的 `@import` 和自带的 `@font-face`（整条规则连字重一起保留，相对地址按项目文件地址解析），`fontCss` 取来内联，随 `export` 消息交给框架（`fontCss` 字段，html-to-image 的 `fontEmbedCSS`）。读的是源码文本而不是框架的 DOM，因为编辑器看不进沙箱；脚本写出的字只能靠多带一份可打印 ASCII 兜底。命令行的 `export --as png` 和 `check --snapshots` 走的是同一个菜单项，所以一起修好。`htmlToPng` 的离屏页面也换成同一个 `fontSources`，`@import` 不再漏掉。
+
 画布的画板框架例外地留了一个口子：`connect-src` 只开服务端的 `/api/`（文件带 CORS 头），因为 html-to-image 要读每张 `<img>` 的字节来内联，`uploads/` 里的 PNG、SVG 都走这条路；外网图片仍然取不到。取不到时错误里写出是哪张图（html-to-image 自己只抛一个没有 message 的 load Event，会显示成 `[object Event]`）。
 
 ## 4. 画板导出的等待与失败

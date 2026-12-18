@@ -83,7 +83,8 @@ export type ToRuntime =
   | { dc: 'align'; tids: number[]; axis: 'x' | 'y'; where: 'start' | 'center' | 'end'; group: number }
   | { dc: 'distribute'; tids: number[]; axis: 'x' | 'y'; group: number }
   | { dc: 'mode'; mode: Mode }
-  | { dc: 'export'; id: string; scale: number; tid?: number; waitForAssets?: boolean }
+  /** a picture of the board or one element; `fontCss` is its web fonts inlined by the host (`fontCss`), since a picture drawn in a foreignObject cannot fetch them; `waitForAssets` waits for a fresh frame's pictures and fonts first */
+  | { dc: 'export'; id: string; scale: number; tid?: number; fontCss?: string; waitForAssets?: boolean }
   /** the artboard as drawn, as a standalone page (the canvas's PDF) */
   | { dc: 'snapshot'; id: string }
   /** start retyping an element's text in place */

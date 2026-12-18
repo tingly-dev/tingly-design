@@ -357,7 +357,8 @@ function moveCaret(split: Split, c: { at: number; on: boolean } | null) {
 
 /** An element's layout box in the scene, transforms left out (offsets ignore them). */
 export function layoutBox(el: Element, section: Element): { x: number; y: number; w: number; h: number } | null {
-  if (!(el instanceof HTMLElement) || !(section instanceof HTMLElement)) return null;
+  if (!(section instanceof HTMLElement)) return null;
+  if (!(el instanceof HTMLElement)) return foreignBox(el, section);
   const origin = (e: HTMLElement) => {
     let x = 0;
     let y = 0;
@@ -370,6 +371,31 @@ export function layoutBox(el: Element, section: Element): { x: number; y: number
   const a = origin(el);
   const s = origin(section);
   return { x: a.x - s.x, y: a.y - s.y, w: el.offsetWidth, h: el.offsetHeight };
+}
+
+/**
+ * An element with no offsets (an `<svg>` or a shape in one): its nearest HTML ancestor's layout box,
+ * plus where its client rect sits in that ancestor's, divided by the scale the transforms on the way
+ * put on the ancestor (so a camera already moving reads the same box as one at rest).
+ */
+function foreignBox(el: Element, section: HTMLElement): { x: number; y: number; w: number; h: number } | null {
+  // parentElement is typed HTMLElement but is an SVGElement inside an <svg>
+  let up: Element | null = el.parentElement;
+  while (up && !(up instanceof HTMLElement)) up = up.parentElement as Element | null;
+  const anchor = up;
+  if (!anchor) return null;
+  const base = anchor === section ? { x: 0, y: 0 } : layoutBox(anchor, section);
+  if (!base) return null;
+  const a = anchor.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const sx = anchor.offsetWidth && a.width ? a.width / anchor.offsetWidth : 1;
+  const sy = anchor.offsetHeight && a.height ? a.height / anchor.offsetHeight : 1;
+  return {
+    x: base.x + (r.left - a.left) / sx,
+    y: base.y + (r.top - a.top) / sy,
+    w: r.width / sx,
+    h: r.height / sy,
+  };
 }
 
 /** How far `el`'s anchor (centre, or top-left for `tip`) must move to land on the centre of the element with id `target`. */

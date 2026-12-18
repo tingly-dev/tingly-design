@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fontCss, inlineFontLinks } from '../src/rasterize';
+import { fontCss, fontSources, inlineFontLinks } from '../src/rasterize';
 
 const SHEET = `
 /* latin */
@@ -108,5 +108,44 @@ describe('inlineFontLinks', () => {
   it('keeps the link when the sheet cannot be fetched', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
     expect(await inlineFontLinks(GOOGLE_LINK, 'a')).toBe(GOOGLE_LINK);
+  });
+});
+
+describe('fontSources', () => {
+  const BASE = 'http://localhost:3001/api/projects/p/raw/?v=4';
+
+  it('names a stylesheet link, resolving a relative one against the base', () => {
+    const html = '<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter&amp;display=swap"><link rel="icon" href="x.png"><link href="type.css" rel="stylesheet"></helmet>';
+    expect(fontSources(html, BASE)).toEqual(['https://fonts.googleapis.com/css2?family=Inter&display=swap', 'http://localhost:3001/api/projects/p/raw/type.css']);
+  });
+
+  it('names the sheets a style block @imports, in either form', () => {
+    const html = `<style>
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap");
+@import 'https://fonts.googleapis.com/css2?family=JetBrains+Mono';
+body { color: red }
+</style>`;
+    expect(fontSources(html, BASE)).toEqual(['https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap', 'https://fonts.googleapis.com/css2?family=JetBrains+Mono']);
+  });
+
+  it('keeps a style block’s own faces whole (weight and style included) with the base their files resolve against', () => {
+    const html = `<style>@font-face { font-family: "Brand"; font-weight: 700; src: url(fonts/brand-bold.woff2) format("woff2"); } h1 { font-family: Brand }</style>`;
+    expect(fontSources(html, BASE)).toEqual([{ css: '@font-face { font-family: "Brand"; font-weight: 700; src: url(fonts/brand-bold.woff2) format("woff2"); }', base: BASE }]);
+  });
+
+  it('names each sheet once and nothing for markup without fonts', () => {
+    const link = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">';
+    expect(fontSources(link + link + '<style>@import url(https://fonts.googleapis.com/css2?family=Inter);</style>', BASE)).toEqual(['https://fonts.googleapis.com/css2?family=Inter']);
+    expect(fontSources('<div style="font-family: Arial">x</div>', BASE)).toEqual([]);
+  });
+});
+
+describe('fontCss with inline faces', () => {
+  it('inlines the files of a face given as CSS, keeping its descriptors', async () => {
+    network();
+    const css = await fontCss([{ css: '@font-face { font-family: "Brand"; font-weight: 700; src: url(fonts/brand.woff2) format("woff2"); }', base: 'https://files.example/p/raw/?v=2' }], 'a');
+    expect(css).toContain('font-weight: 700');
+    expect(css).toContain('url(data:font/woff2;base64,AQID)');
+    expect((fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => String(c[0]))).toContain('https://files.example/p/raw/fonts/brand.woff2');
   });
 });
