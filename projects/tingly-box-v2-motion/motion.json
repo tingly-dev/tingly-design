@@ -17,7 +17,16 @@
     "projects",
     "outro"
   ],
-  "audio": [],
+  "audio": [
+    {
+      "src": "audio/tingly-v2-theme.m4a",
+      "start": 0,
+      "duration": 40.4,
+      "volume": 0.8,
+      "fadeIn": 0.5,
+      "fadeOut": 1.5
+    }
+  ],
   "faces": {
     "instrument-serif": {
       "family": "Instrument Serif",

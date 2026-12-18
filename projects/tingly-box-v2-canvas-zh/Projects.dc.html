@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>项目</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&amp;family=Noto+Serif+SC:wght@500&amp;display=swap">
+<style>
+body{margin:0;font-family:Inter,'Noto Sans SC',system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
+</style>
+</helmet>
+<div style="width:1200px;height:1560px;box-sizing:border-box;display:flex;flex-direction:column;background:linear-gradient(180deg,#e8eefc 0px,#f7f7f4 520px);overflow:hidden">
+<div style="display:flex;flex-direction:column;gap:32px;padding:56px 64px;box-sizing:border-box;flex:1">
+  <div style="display:flex;flex-direction:row;align-items:center;gap:14px"><svg role="img" aria-label="Tingly Box logo" width="44" height="44" viewBox="0 0 88 88" style="flex:none"><rect width="88" height="88" rx="24" fill="#16181d"/><rect x="25" y="25" width="38" height="9" rx="2" fill="#ffffff"/><rect x="39.5" y="25" width="9" height="39" rx="2" fill="#ffffff"/></svg><div style="font-size:22px;font-weight:800">Tingly Box</div><div style="flex:1"></div><div style="padding:6px 14px;border-radius:999px;font-size:16px;font-weight:700;color:#2563eb;background:#e9effd;white-space:nowrap;flex:none">v2.0.0</div></div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-size:15px;font-weight:800;letter-spacing:3px;color:#2563eb">03 · 项目</div>
+    <div style="font-family:'Instrument Serif','Noto Serif SC',Georgia,serif;font-size:84px;line-height:1.05;letter-spacing:0px">一场对话，多个线程。</div>
+    <div style="font-size:22px;line-height:1.5;color:#4a4f5a;max-width:980px">在本地运行的多线程编码 Agent 工作台。你只和一个协调者对话，它把工作拆成并行线程，并告诉你哪些可以评审、哪些在等你。</div>
+  </div>
+  <div style="display:flex;flex-direction:column;background:#ffffff;border:1px solid #e5e5e0;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(22,24,29,0.14);"><div style="height:40px;flex:none;display:flex;flex-direction:row;align-items:center;gap:7px;padding:0 14px;background:#fbfbf9;border-bottom:1px solid #e5e5e0"><div style="width:10px;height:10px;border-radius:5px;background:#e5e5e0"></div><div style="width:10px;height:10px;border-radius:5px;background:#e5e5e0"></div><div style="width:10px;height:10px;border-radius:5px;background:#e5e5e0"></div><div style="padding-left:8px;font-size:15px;font-weight:700;color:#4a4f5a;white-space:nowrap">项目 → 项目对话，右侧是 Needs you</div></div><img src="uploads/tb-projects.png" alt="项目 → 项目对话，右侧是 Needs you" style="display:block;width:100%;height:auto"></div>
+  <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px"><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">一个入口收下所有工作</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">贴进任务清单或错误堆栈；协调者直接回答、每项开一个线程，或把追问转给对应线程。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">真实的 Claude Code 会话</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">每个线程有自己的 git worktree 和分支，彼此互不干扰。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">你始终掌控</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">决定、权限请求和提问都在「Needs you」里等你处理。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">评审与合并</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">概览按状态分组线程；查看 diff，合并回基础分支。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">常驻上下文</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">一句话目标、项目说明、记忆文件和共享文件库，每个线程都能用到。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">本地运行、多模型</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">运行在你的机器上；借助 Tingly Box，协调者和线程可以用不同的模型。</div></div></div>
+  <div style="flex:1"></div>
+  <div style="display:flex;flex-direction:row;align-items:center;gap:16px"><div style="font-family:'JetBrains Mono',ui-monospace,monospace;font-size:18px;font-weight:700;color:#ffffff;padding:12px 20px;background:#16181d;border-radius:12px;align-self:flex-start;flex:none">Tingly Box → 项目</div><div style="flex:1"></div><div style="font-size:16px;color:#696e79">截图为演示项目</div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
