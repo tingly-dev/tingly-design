@@ -323,6 +323,21 @@ describe('projects', () => {
     expect(await dup.json()).toMatchObject({ code: 'projectExists' });
   });
 
+  it('checks a new project\'s size against the shared size model', async () => {
+    const make = (name: string, kind: string, size: unknown) => http('POST', '/api/projects', { name, title: name, kind, size });
+    const big = await make('contract-size-big', 'design', [7681, 100]);
+    expect(big.status).toBe(400);
+    expect(await big.json()).toMatchObject({ code: 'badSize' });
+    const fluid = await make('contract-size-doc', 'docs', [800, 600]);
+    expect(fluid.status).toBe(400);
+    expect(await fluid.json()).toMatchObject({ code: 'sizeNotForKind' });
+    const ok = await make('contract-size-deck', 'slides', [1280.4, 720]);
+    expect(ok.status).toBe(200);
+    const { files } = await json<{ files: Record<string, FileState> }>(await http('GET', '/api/projects/contract-size-deck/files'), 'the deck\'s files');
+    const deck = JSON.parse(files['deck.json'].content);
+    expect(deck.size).toEqual([1280, 720]);
+  });
+
   it('answers the name a project goes by now and the name a new project was given', async () => {
     const p = await newProject('contract-resolve');
     expect(await json<{ name: string }>(await http('GET', `/api/resolve/${p}`), 'resolve a project')).toEqual({ name: p });

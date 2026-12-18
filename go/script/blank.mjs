@@ -19,6 +19,19 @@ try {
   if (process.argv.includes('--check')) {
     if (await readFile(titleFile, 'utf8') !== titleText) throw new Error('Regenerate Go project titles');
   } else await writeFile(titleFile, titleText);
+  // the size model (core boardSizes.ts), which Go checks a new project's size against
+  const core = await import('../../packages/core/src/boardSizes.ts');
+  const sizes = {
+    min: core.SIZE_RANGE.min,
+    max: core.SIZE_RANGE.max,
+    kinds: Object.fromEntries(Object.entries(core.KIND_SIZE).filter(([, v]) => v)),
+    motionFormats: core.MOTION_FORMAT_NAMES,
+  };
+  const sizesFile = new URL('../sizes.json', import.meta.url);
+  const sizesText = JSON.stringify(sizes, null, 2) + '\n';
+  if (process.argv.includes('--check')) {
+    if (await readFile(sizesFile, 'utf8') !== sizesText) throw new Error('Regenerate Go sizes: node --import tsx go/script/blank.mjs');
+  } else await writeFile(sizesFile, sizesText);
   const seeds = {};
   for (const kind of ['design', 'slides', 'motion', 'docs', 'dashboard', 'design-system']) {
     const files = seeds[kind] = {};

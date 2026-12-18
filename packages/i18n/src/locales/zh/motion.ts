@@ -287,7 +287,7 @@ export default {
     formatUndoLate: '尺寸 {{name}} 是在你最近一次改动之前删的，请先撤销那次改动（Ctrl/⌘ Z）。',
     speedRange: '速度在 {{min}}× 到 {{max}}× 之间',
     badJson: 'motion.json 不是合法的 JSON，先修好它再改',
-    sizeRange: '尺寸要在 1 到 7680 像素之间。',
+    sizeRange: '尺寸要在 {{min}} 到 {{max}} 像素之间。',
     badName: '尺寸的名字用小写字母开头，只含小写字母和数字，最多 16 个字符。',
     nameTaken: '已经有叫 {{name}} 的尺寸了。',
   },

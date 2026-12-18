@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
-import { DASH_PAGE, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
+import { DASH_PAGE, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -33,8 +33,6 @@ const readIn = (p: { dir: string }, f: string) => readFile(resolve(p.dir, f), 'u
 interface KindCli {
   /** What `export --as` takes besides `zip`: the Import / Export menu's formats, by their names. */
   formats: string[];
-  /** `new --size`: a canvas, a deck and a motion piece take a name from the New dialog's list (`wechat`) or a width and height, the others none. */
-  size: boolean;
   /** The option `--pick` fills: the one board, slide, tab or view to show first; dashboards and motion have none. */
   pick?: 'board' | 'slide' | 'tab' | 'view';
   /** `check --snapshots`: frames are their own size (text past the edge is lost), and the first one is a page of boards. */
@@ -57,7 +55,6 @@ const pngOnly = async (): Promise<PageJob[]> => [{ item: 'png' }];
 const KIND_CLI: Record<Kind, KindCli> = {
   design: {
     formats: ['pdf', 'png'],
-    size: true,
     pick: 'board',
     fixed: true,
     page: true,
@@ -79,7 +76,6 @@ const KIND_CLI: Record<Kind, KindCli> = {
   },
   slides: {
     formats: ['pdf', 'pptx', 'png', 'html', 'md', 'notes'],
-    size: true,
     pick: 'slide',
     fixed: true,
     page: false,
@@ -113,7 +109,6 @@ const KIND_CLI: Record<Kind, KindCli> = {
   },
   docs: {
     formats: ['pdf', 'docx', 'html', 'md', 'wechat', 'png'],
-    size: false,
     pick: 'tab',
     fixed: false,
     page: false,
@@ -129,7 +124,6 @@ const KIND_CLI: Record<Kind, KindCli> = {
   },
   'design-system': {
     formats: ['png'],
-    size: false,
     pick: 'view',
     fixed: false,
     page: false,
@@ -142,7 +136,6 @@ const KIND_CLI: Record<Kind, KindCli> = {
   },
   dashboard: {
     formats: ['pdf', 'png'],
-    size: false,
     fixed: false,
     page: false,
     deck: false,
@@ -151,7 +144,7 @@ const KIND_CLI: Record<Kind, KindCli> = {
     // the one page as drawn: nothing is shown first
     jobs: async (_p, as) => [{ item: as === 'pdf' ? 'pdf' : 'png' }],
   },
-  motion: { formats: ['mp4', 'gif', 'png', 'html', 'webm', 'lottie', 'dotlottie', 'svg'], size: true, fixed: false, page: false, deck: false, frameFiles: noFrameFiles, jobs: pngOnly },
+  motion: { formats: ['mp4', 'gif', 'png', 'html', 'webm', 'lottie', 'dotlottie', 'svg'], fixed: false, page: false, deck: false, frameFiles: noFrameFiles, jobs: pngOnly },
 };
 
 /** What `export --as` takes for each kind besides `zip`: the Import / Export menu's formats, by their names. */
@@ -259,7 +252,7 @@ function sizeFor(ctx: Ctx, text: string): [number, number] {
   const t = translator(ctx.lang);
   const size = parseBoardSize(text);
   if (size) return size;
-  throw new CommandError(t('cli.badBoardSize', { size: text, sizes: BOARD_SIZES.map((p) => `${p.id} (${p.size[0]}x${p.size[1]})`).join(', ') }));
+  throw new CommandError(t('cli.badBoardSize', { ...SIZE_RANGE, size: text, sizes: BOARD_SIZES.map((p) => `${p.id} (${p.size[0]}x${p.size[1]})`).join(', ') }));
 }
 
 /**
@@ -279,6 +272,7 @@ export async function create(ctx: Ctx, o: { kind: string | undefined; target: st
   if (!kind) throw new CommandError(t('cli.badKind', { kind: o.kind }));
   const target = o.target?.trim();
   if (!target) throw new CommandError(t('cli.needName', { kind: o.kind }));
+  if (o.size && !takesSize(kind)) throw new CommandError(t('errors.sizeNotForKind', { kind: o.kind }));
   const size = o.size ? sizeFor(ctx, o.size) : undefined;
   // a bare name is a folder of that name here, as `git init`, `cargo new` and `npm create` do; `global` keeps it in the projects folder
   if (o.global && looksLikePath(target)) throw new CommandError(t('cli.globalPath', { target }));
@@ -288,7 +282,7 @@ export async function create(ctx: Ctx, o: { kind: string | undefined; target: st
   const title = o.title?.trim() || (path ? basename(path) : target);
   if (o.look && kind !== 'design-system') throw new CommandError(t('cli.lookOnlyDs'));
   if (o.look && !lookOf(o.look)) throw new CommandError(t('cli.badLook', { look: o.look, looks: LOOKS.map((l) => l.id).join(', ') }));
-  const sized = { ...(size && KIND_CLI[kind].size ? { size } : {}), ...(o.look ? { look: o.look } : {}) };
+  const sized = { ...(size ? { size } : {}), ...(o.look ? { look: o.look } : {}) };
   // with an editor open on this folder, the editor creates it: a linked folder then lives in its list
   // of links too (it keeps them in memory and writes them back), and the launcher shows the card at once
   const running = ctx.inServer ? null : await findEditor();
@@ -311,7 +305,7 @@ export async function wizardGiven(ctx: Ctx, o: { kind: string | undefined; targe
   const kind = o.kind ? KIND_WORD[KINDS[o.kind]] : undefined;
   if (o.kind && !kind) throw new CommandError(t('cli.badKind', { kind: o.kind }));
   // only a canvas, a deck and a motion piece have a size to ask for
-  const size = o.size && KIND_CLI[KINDS[kind ?? 'canvas']].size ? sizeFor(ctx, o.size) : undefined;
+  const size = o.size && takesSize(KINDS[kind ?? 'canvas']) ? sizeFor(ctx, o.size) : undefined;
   return { kind, target: o.target, title: o.title, ...(size ? { size } : {}) };
 }
 

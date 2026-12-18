@@ -24,6 +24,7 @@ import { canvasOf, display, parsed, slideIds, toast, useStore } from './store';
 import { deleteBoard, deleteFile, edit, editCanvas, editElement, newUndoGroup } from './editEngine';
 import { offerUndo, putFiles } from './undoRemove';
 import { focusBoard, onPage } from './components/canvas/view';
+import { gestureSide } from './components/canvas/boardRead';
 import { getClip, setClip } from './clipboard';
 import { copyPage, pastePage } from './pageClipboard';
 import { insertHtml } from './insert';
@@ -522,9 +523,6 @@ export function resizeBoard(file: string, w: number, h: number, scale: boolean):
 
 // ---------------------------------------------------------------- content scaling
 
-/** Board sides the frame may take, matching the handles in `Board.tsx`. */
-const BOARD_MIN = 40;
-const BOARD_MAX = 8000;
 const clampScale = (k: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
 
 function scaleRangeToast(): void {
@@ -555,8 +553,8 @@ export function scaleBoard(file: string, kx: number, ky = kx, anchor: ScaleAncho
   const b = canvasOf(s).boards[file];
   const src = display(s, file);
   if (!b || src === undefined) return false;
-  const cw = Math.round(Math.min(BOARD_MAX, Math.max(BOARD_MIN, b.w * kx)));
-  const ch = Math.round(Math.min(BOARD_MAX, Math.max(BOARD_MIN, b.h * ky)));
+  const cw = gestureSide(b.w * kx);
+  const ch = gestureSide(b.h * ky);
   if (cw === b.w && ch === b.h) return false;
   const from = rootSize(src) ?? [b.w, b.h];
   const group = newUndoGroup();

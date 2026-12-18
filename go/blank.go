@@ -103,10 +103,7 @@ func blankSize(kind, text string, w, h int) string {
 			text = blankDeckV.ReplaceAllString(text, fmt.Sprintf("$0\n  \"size\": [%d, %d],", w, h))
 		}
 	case "motion":
-		format := map[[2]int]string{{1920, 1080}: "wide", {1080, 1080}: "square", {1080, 1350}: "portrait", {1080, 1440}: "upright", {1080, 1920}: "tall", {1440, 1080}: "classic"}[[2]int{w, h}]
-		if format == "" {
-			format = fmt.Sprintf("s%dx%d", w, h)
-		}
+		format := motionFormatName(w, h)
 		text = strings.NewReplacer(`"wide"`, `"`+format+`"`, "1920", fmt.Sprint(w), "1080", fmt.Sprint(h)).Replace(text)
 		k = float64(min(w, h)) / 1080
 		gap = 32

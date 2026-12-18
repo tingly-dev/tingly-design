@@ -44,6 +44,7 @@ import {
   templateOf,
   type LookKitWord,
   type ProjectKind,
+  DEFAULT_BOARD_SIZE,
 } from '@dc/core';
 import { translator, type Language, type TFunction } from '@dc/i18n';
 import { lookReadme, regenDs } from './dsAssets';
@@ -128,7 +129,7 @@ const STARTER: Record<ProjectKind, (c: Starter) => Promise<void>> = {
   },
   async design({ name, title, lang, t, opts }) {
     if (opts.template) return writeTemplateFiles({ name, title, lang, t, opts }, opts.template);
-    const [boardW, boardH] = opts.size ?? [1200, 760];
+    const [boardW, boardH] = opts.size ?? DEFAULT_BOARD_SIZE;
     const canvas = parseCanvas(JSON.stringify({
       v: 3,
       title,

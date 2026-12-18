@@ -23,6 +23,7 @@
 
 | 文档 | 内容 | 状态 / 阅读边界 |
 |---|---|---|
+| [page-size.md](./page-size.md) | 页面尺寸模型：画板、幻灯片、动效格式共用的范围（`SIZE_RANGE` 1–7680 整数像素）、按类型的默认尺寸（`KIND_SIZE`，文档 / 看板 / 设计系统没有）、编辑器手势下限、Node 与 Go（生成的 `go/sizes.json`）一致的校验、`check` 报越界 | 已实施 |
 | [size-adapt.md](./size-adapt.md) | 加尺寸、换尺寸后内容怎么跟着变：问题、五种做法、共用的 `adaptSize` 和必要时交给 Claude 重排 | 画板已实施；幻灯片、动效是方案 |
 | [config-awareness.md](./config-awareness.md) | 配置变化与 AI：改尺寸、设计系统、格式等之后给人一条“让 Claude 跟进”的提议（共用部件 + 一张表，不自动跑），并让 AI 在 `open` 和每次委托里查到当前关键配置 | 第 1 期（配置事实）已实施；跟进提议是方案 |
 | [feature-map.md](./feature-map.md) | 每个跨文件功能在哪、承诺什么、该读哪几篇说明；根目录 `CLAUDE.md` 只留规则和指向这里的链接 | 现行索引 |

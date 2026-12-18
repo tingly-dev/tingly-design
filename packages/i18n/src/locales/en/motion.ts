@@ -285,7 +285,7 @@ export default {
     formatUndoLate: 'Size {{name}} was deleted before your latest change; undo that first (Ctrl/⌘ Z).',
     speedRange: 'Speed is between {{min}}× and {{max}}×',
     badJson: 'motion.json is not valid JSON; fix it before editing',
-    sizeRange: 'Sizes must be between 1 and 7680 pixels.',
+    sizeRange: 'Sizes must be between {{min}} and {{max}} pixels.',
     badName: 'A size’s name starts with a lowercase letter and has only lowercase letters and digits, up to 16 characters.',
     nameTaken: 'There is already a size called {{name}}.',
   },

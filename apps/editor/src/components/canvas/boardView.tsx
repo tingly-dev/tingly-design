@@ -25,7 +25,7 @@ import { api } from '../../api';
 import { t as tr, htmlLang } from '../../i18n';
 import { installedFaces, useInstalled } from '../ds/ds';
 import { applyFrameMessage } from '../frameMessage';
-import { boardImports, EDGES, MAX_SIDE, MIN_SIDE, snap, type Corner, type Edge } from './boardRead';
+import { boardImports, EDGES, gestureSide, snap, type Corner, type Edge } from './boardRead';
 import { isBoardLive, listenBoard, markDrawn, markReady, requestBoard, unmarkReady } from './boardFrames';
 
 import { showExports } from '../../sdk/runtime';
@@ -396,8 +396,9 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           else if (kind.includes('e') || kind.includes('w')) h = w / ratio;
           else w = h * ratio;
         }
-        w = Math.round(Math.min(MAX_SIDE, Math.max(MIN_SIDE, w)));
-        h = Math.round(Math.min(MAX_SIDE, Math.max(MIN_SIDE, h)));
+        // only the side the drag changes is brought into range, so a legacy side past it stays as it is
+        if (w !== entry.w) w = gestureSide(w);
+        if (h !== entry.h) h = gestureSide(h);
         // Alt grows the frame from its centre; otherwise the opposite edge stays put
         const x = mods.fromCenter ? Math.round(entry.x + (entry.w - w) / 2) : entry.x + (kind.includes('w') ? entry.w - w : 0);
         const y = mods.fromCenter ? Math.round(entry.y + (entry.h - h) / 2) : entry.y + (kind.includes('n') ? entry.h - h : 0);
@@ -428,8 +429,9 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         {
           x: entry.x + last.x,
           y: entry.y + last.y,
-          w: Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.w + last.w)),
-          h: Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.h + last.h)),
+          // a move leaves the size as the file has it, even one from before the shared range
+          w: last.w ? gestureSide(entry.w + last.w) : entry.w,
+          h: last.h ? gestureSide(entry.h + last.h) : entry.h,
         },
         kind === 'move' ? 'moved' : 'resized',
       );
@@ -441,8 +443,8 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
 
   const x = entry.x + (drag?.x ?? 0);
   const y = entry.y + (drag?.y ?? 0);
-  const w = Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.w + (drag?.w ?? 0)));
-  const h = Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.h + (drag?.h ?? 0)));
+  const w = drag?.w ? gestureSide(entry.w + drag.w) : entry.w;
+  const h = drag?.h ? gestureSide(entry.h + drag.h) : entry.h;
   // screen-constant sizes read `--z`, which `Canvas` keeps current on the DOM instead of re-rendering
   // every artboard and note on each wheel event; this initial value covers the first render
   const z = useStore.getState().view.zoom;

@@ -1,4 +1,4 @@
-import type { CanvasJson } from '@dc/core';
+import { clampSide, type CanvasJson } from '@dc/core';
 import { display, type Selection, type State } from '../../store';
 import { onPage } from './view';
 
@@ -10,9 +10,10 @@ import { onPage } from './view';
 
 const EMPTY: Record<string, string> = {};
 const SNAP = 8;
-/** What an artboard may be stretched to (a side, in px). */
-export const MIN_SIDE = 40;
-export const MAX_SIDE = 8000;
+/** What an artboard may be stretched to (a side, in px): the shared `SIZE_RANGE`, with a 40 px floor so a drag cannot collapse a frame. */
+const MIN_SIDE = 40;
+/** A side a stretch or scale gesture lands on. */
+export const gestureSide = (n: number) => clampSide(n, MIN_SIDE);
 export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
 export type Corner = 'nw' | 'ne' | 'sw' | 'se';

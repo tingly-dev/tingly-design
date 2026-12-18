@@ -9,8 +9,10 @@ type blankRequest struct {
 	Name  string `json:"name"`
 	Title string `json:"title"`
 	Kind  string `json:"kind"`
-	Size  []int  `json:"size"`
-	Git   bool   `json:"git"`
+	// Size is the request's size as sent; Sides is it rounded and checked (sizes.go).
+	Size  []float64 `json:"size"`
+	Sides []int     `json:"-"`
+	Git   bool      `json:"git"`
 }
 
 // Reject unsupported options rather than silently creating a different project.
@@ -42,8 +44,15 @@ func parseBlank(body io.Reader) (blankRequest, string) {
 	if seeds[req.Kind] == nil {
 		return req, "badKind"
 	}
-	if size := req.Size; size != nil && (len(size) != 2 || min(size[0], size[1]) < 1 || max(size[0], size[1]) > 7680) {
-		return req, "badSize"
+	if req.Size != nil {
+		sides, ok := validSize(req.Size)
+		if !ok {
+			return req, "badSize"
+		}
+		if !takesSize(req.Kind) {
+			return req, "sizeNotForKind"
+		}
+		req.Sides = sides
 	}
 	return req, ""
 }

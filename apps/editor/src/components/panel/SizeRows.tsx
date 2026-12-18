@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BOARD_SIZES, MAX_FORMAT_PX, type Size } from '@dc/core';
+import { BOARD_SIZES, clampSide, type Size } from '@dc/core';
 import { recordChange } from '../../store';
 import { readPref, writePref } from '../../local';
 import { Close } from '../icons';
@@ -37,7 +37,7 @@ export function SizeRows({ size, onResize, file }: { size: Size; onResize: (w: n
     forgetSize(s);
     setMine(readSizes().mine);
   };
-  const n = (v: string) => (v.trim() !== '' && Number.isFinite(Number(v)) ? Math.min(MAX_FORMAT_PX, Math.max(40, Math.round(Number(v)))) : undefined);
+  const n = (v: string) => (v.trim() !== '' && Number.isFinite(Number(v)) ? clampSide(Number(v)) : undefined);
   return (
     <>
       <Row label={t('panel.field.size')}>

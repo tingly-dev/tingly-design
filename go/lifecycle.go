@@ -24,7 +24,7 @@ func (h *Handler) createBlank(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lang := requestLanguage(r)
-	files := blankFiles(req.Kind, req.Name, req.Title, lang, req.Size)
+	files := blankFiles(req.Kind, req.Name, req.Title, lang, req.Sides)
 	h.lifecycle.Lock()
 	err := publishBlank(h.root, req.Name, files)
 	if err == nil {

@@ -1,12 +1,46 @@
+import type { ProjectKind } from './kinds';
+
+/**
+ * The one size model for every page that has a fixed size: a canvas artboard, a deck's page and a motion
+ * format (`.design/page-size.md`). A size is a width and a height in CSS pixels, whole numbers, each within
+ * `SIZE_RANGE`; the editor's fields, the New dialog, the command line, the Node server and the Go server
+ * (through `go/sizes.json`, generated from here) all check this one range.
+ */
+export const SIZE_RANGE = { min: 1, max: 7680 } as const;
+
 /** The largest width or height a board, slide or motion format may have. */
-export const MAX_FORMAT_PX = 7680;
+export const MAX_FORMAT_PX = SIZE_RANGE.max;
 
 /** A size usable for a board, slide or motion format, rounded, or null. */
 export function validSize(size: unknown): [number, number] | null {
   if (!Array.isArray(size) || size.length !== 2) return null;
-  const [w, h] = size.map((v) => Math.round(Number(v)));
-  return w > 0 && h > 0 && w <= MAX_FORMAT_PX && h <= MAX_FORMAT_PX ? [w, h] : null;
+  const [w, h] = size.map((v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Math.round(Number(v)) : NaN));
+  return inRange(w) && inRange(h) ? [w, h] : null;
 }
+
+const inRange = (n: number) => Number.isInteger(n) && n >= SIZE_RANGE.min && n <= SIZE_RANGE.max;
+
+/** One side brought into the range and rounded; `floor` raises the low end (a drag handle keeps 40 px so a frame cannot collapse). */
+export function clampSide(n: number, floor: number = SIZE_RANGE.min): number {
+  return Math.round(Math.min(SIZE_RANGE.max, Math.max(SIZE_RANGE.min, floor, n)));
+}
+
+/**
+ * The size a new project of each kind starts with, or null for a kind whose page is fluid (a doc has its
+ * own column width setting, a dashboard and a design system fill the window). A kind with null takes no size
+ * when it is created: the servers refuse one (`sizeNotForKind`) rather than ignore it.
+ */
+export const KIND_SIZE: Record<ProjectKind, readonly [number, number] | null> = {
+  design: [1200, 760],
+  slides: [1920, 1080],
+  motion: [1920, 1080],
+  docs: null,
+  dashboard: null,
+  'design-system': null,
+};
+
+/** True when a project of this kind is made at a size. */
+export const takesSize = (kind: ProjectKind): boolean => KIND_SIZE[kind] !== null;
 
 /** The key a custom size gets in motion.json when its owner gives no name: `s1280x720`. */
 export function sizeName(size: readonly number[]): string {
@@ -92,6 +126,11 @@ export type BoardSizeId = (typeof BOARD_SIZES)[number]['id'];
 
 /** What a new canvas's first artboard is when no size is asked for. */
 export const DEFAULT_BOARD_SIZE: [number, number] = [1200, 760];
+
+/** The six legacy motion format names motion.json has always used, by size (`1080x1920` → `tall`). */
+export const MOTION_FORMAT_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
+  BOARD_SIZES.flatMap((p) => ('format' in p && p.format ? [[`${p.size[0]}x${p.size[1]}`, p.format] as const] : [])),
+);
 
 /** The preset whose size this is, if any. */
 export function boardSizeOf(size: readonly number[] | null | undefined): (typeof BOARD_SIZES)[number] | undefined {
