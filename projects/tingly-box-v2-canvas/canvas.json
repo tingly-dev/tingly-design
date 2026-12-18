@@ -49,9 +49,16 @@
       "href": "?p=tingly-box-v2-motion",
       "linkKind": "motion"
     },
-    "facts": {
+    "other": {
+      "kind": "link",
       "x": 2000,
       "y": 200,
+      "href": "?p=tingly-box-v2-canvas-zh",
+      "linkKind": "design"
+    },
+    "facts": {
+      "x": 2000,
+      "y": 400,
       "w": 520,
       "fill": "blue",
       "size": 18,
