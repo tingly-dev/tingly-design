@@ -64,6 +64,28 @@ exit 1
     }
   });
 
+  it.skipIf(!posix).each([
+    ['1', false],
+    ['0', true],
+  ])('the Canvas PNG chain drops extra flags and keeps the operator’s sandbox choice (DC_CHROME_SANDBOX=%s)', async (value, off) => {
+    const log = join(ROOT, `png-chain-${value}.log`);
+    const script = fake(`#!/bin/sh\nprintf '%s\\n' "$@" >> '${log}'\nexit 1\n`);
+    const job = mkdtempSync(join(ROOT, 'job-'));
+    const before = process.env.DC_CHROME_SANDBOX;
+    process.env.DC_CHROME_SANDBOX = value;
+    try {
+      const run = launchBrowser({ chrome: script, tmp: job, pngChain: true, args: ['--window-size=800,600'] });
+      await expect(run.page()).rejects.toThrow();
+      await run.close();
+      const args = readFileSync(log, 'utf8');
+      expect(args.includes('--no-sandbox')).toBe(off);
+      expect(args).not.toContain('--window-size=800,600');
+    } finally {
+      if (before === undefined) delete process.env.DC_CHROME_SANDBOX;
+      else process.env.DC_CHROME_SANDBOX = before;
+    }
+  });
+
   it('says what version a browser is', async () => {
     const script = fake('#!/bin/sh\necho "Fake Chrome 9.9"\n');
     expect(await versionOf(script)).toBe('Fake Chrome 9.9');

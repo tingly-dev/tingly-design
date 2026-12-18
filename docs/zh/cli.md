@@ -46,7 +46,7 @@ pnpm tingly-design …              # 在本仓库里
 
 ### 画布 PNG 自动兜底
 
-界面仍在当前页下载。普通 CLI/MCP 画布 PNG 先用本机沙箱 Chrome，不带额外启动参数，也不关闭沙箱。浏览器缺失、启动受限、断连或超时，且只导出一个画板时，自动交给同项目的空闲预授权 SDK 编辑器。拒绝、取消、输入错误或版本不符均停止。不弹窗、不复制、不在浏览器下载；调用方落盘（上限 32 MiB、3200 万像素）。PDF、快照和 Go 不变。
+界面仍在当前页下载。普通 CLI/MCP 画布 PNG 先用本机 Chrome，不带额外启动参数，也不会自动关闭沙箱；只有运维显式关闭（`tools.chromeSandbox: false` 或 `DC_CHROME_SANDBOX=0`）时才不带沙箱，和其他导出一样。浏览器缺失、启动受限、断连或超时，且只导出一个画板时，自动交给同项目的空闲预授权 SDK 编辑器。拒绝、取消、输入错误或版本不符均停止。不弹窗、不复制、不在浏览器下载；调用方落盘（上限 32 MiB、3200 万像素）。PDF、快照和 Go 不变。
 
 在可信单用户环境一次性配置，两端保持相同构建、项目目录和字体。Node 服务设置 `DC_PNG_PROJECT=poster`、`DC_PNG_CALLER_KEY` 和 `DC_PNG_WORKER_KEY`（两把不同的随机密钥，各至少 32 字符，不能复用 API 令牌）。可信 SDK 宿主通过会话安全注入 `createDesignClient` 的 `pngWorker: { project: 'poster', key: workerKey }`，不要把密钥写进公开构建。在 HTTPS 或 localhost 挂载该项目的 `DesignEditor` 及同版本沙箱资源。仅打开普通页面不会授权。
 

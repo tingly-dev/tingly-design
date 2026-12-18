@@ -64,7 +64,7 @@ export interface PageOptions {
   project: string;
   lang: string;
   signal?: AbortSignal;
-  requireSandbox?: boolean;
+  pngChain?: boolean;
   width?: number;
   height?: number;
 }
@@ -112,7 +112,7 @@ export async function withPage<T>(o: PageOptions, fn: (page: Page) => Promise<T>
   const chrome = findChrome();
   if (!chrome) throw new PageExportError('no-chrome');
   const tmp = makeTempDir('page');
-  const run = launchBrowser({ chrome, tmp, lang: o.lang, signal: o.signal, requireSandbox: o.requireSandbox });
+  const run = launchBrowser({ chrome, tmp, lang: o.lang, signal: o.signal, pngChain: o.pngChain });
   try {
     const { cdp } = run;
     const { sessionId, send: s } = await run.page();
@@ -237,7 +237,7 @@ export async function withPage<T>(o: PageOptions, fn: (page: Page) => Promise<T>
     };
     return await fn({ call, quiet, issues, layout });
   } catch (e) {
-    if (o.requireSandbox && (run.browser.exitCode !== null || run.browser.signalCode !== null || !run.browser.pid)) throw new PageExportError(run.cdp.sandboxBlocked ? 'sandbox' : 'disconnected');
+    if (o.pngChain && (run.browser.exitCode !== null || run.browser.signalCode !== null || !run.browser.pid)) throw new PageExportError(run.cdp.sandboxBlocked ? 'sandbox' : 'disconnected');
     log('warn', 'page.export.failed', { project: o.project, error: (e as Error).message });
     if (o.signal?.aborted) throw new PageExportError('failed', 'aborted');
     throw e instanceof PageExportError ? e : new PageExportError('failed', (e as Error).message);

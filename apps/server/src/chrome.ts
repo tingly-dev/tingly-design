@@ -157,15 +157,16 @@ export interface BrowserRun {
  *
  * `signal` and `timeoutMs` stop it; `onStop` stops what else belongs to the job (an encoder).
  */
-export function launchBrowser(o: { requireSandbox?: boolean; chrome: string; tmp: string; lang?: string; signal?: AbortSignal; timeoutMs?: number; onStop?: () => void; args?: string[] }): BrowserRun {
+export function launchBrowser(o: { pngChain?: boolean; chrome: string; tmp: string; lang?: string; signal?: AbortSignal; timeoutMs?: number; onStop?: () => void; args?: string[] }): BrowserRun {
   const own = chromeTempFits(o.tmp) ? null : makeTempDir('chrome');
   const temp = own ?? o.tmp;
   mkdirSync(join(temp, 'tmp'), { recursive: true });
   mkdirSync(join(temp, 'profile'), { recursive: true });
   const tools = toolsConfig();
-  // The automatic Canvas chain ignores every configured opt-out: no extra flags, never --no-sandbox.
-  const extra = o.requireSandbox ? [] : [...chromeExtraArgs(process.env, tools), ...(o.args ?? [])];
-  const noSandbox = !o.requireSandbox && (tools.chromeSandbox === false || /^(0|false|off|no)$/i.test(process.env.DC_CHROME_SANDBOX?.trim() ?? ''));
+  // The automatic Canvas chain drops free-form browser flags, but an operator's explicit sandbox opt-out
+  // (`tools.chromeSandbox: false`, `DC_CHROME_SANDBOX=0`) still holds, as it does for every other export.
+  const extra = o.pngChain ? [] : [...chromeExtraArgs(process.env, tools), ...(o.args ?? [])];
+  const noSandbox = tools.chromeSandbox === false || /^(0|false|off|no)$/i.test(process.env.DC_CHROME_SANDBOX?.trim() ?? '');
   let stopped = false;
   const { DC_PNG_WORKER_KEY: _worker, DC_PNG_CALLER_KEY: _caller, ...browserEnv } = process.env;
   const child = spawn(o.chrome, chromeArgs(join(temp, 'profile'), extra, noSandbox), {

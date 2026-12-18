@@ -751,7 +751,7 @@ async function runPage(ctx: Ctx, p: Project, jobs: PageJob[], dir: string, onOpe
   const canvasPng = !look && p.kind === 'design' && jobs.some(job => job.item === 'png' || job.item === 'png2');
   const png = canvasPng && jobs.length === 1;
   const local = (signal: AbortSignal | undefined = ctx.signal) => withEditor(ctx, p, true, at =>
-    exportFromPage({ editor: at.page, project: at.name, lang: ctx.lang, jobs, layout: look, signal, requireSandbox: canvasPng }));
+    exportFromPage({ editor: at.page, project: at.name, lang: ctx.lang, jobs, layout: look, signal, pngChain: canvasPng }));
   try {
     if (png) {
       const { automaticPng } = await import('./automaticPng');
