@@ -126,6 +126,7 @@ A person can import an artboard of a canvas project into a piece (import menu â†
 
 - An artboard that declares `"$time"` is an effect: the player hands it the scene's time on every frame (`data-seek`), so it is drawn frame by frame and renders exactly. Keep `data-seek` on every such embed. A moving one usually fills the frame as the scene's first child, so the scene paints over it; it takes `data-in`/`data-out`/`data-keys` like any element.
 - `data-props` sets the artboard's tweaks; leave a key out for its default. Change the look through `data-props`, never by editing the copy under `uploads/` (importing again overwrites it). Reuse it in another scene with the same `src`; don't point `src` anywhere else.
+- `tingly-design content list <folder>` (MCP `content_list`) lists what every artboard embed sets (`embed:<file>#<n>/<name>`, `overridden` when set here rather than left at the artboard's default) and flags a key the artboard does not declare (`embed-unknown`); `content check` lists only the problems. The person sees the same table in the right panel's Content tab.
 
 ## Linked pages
 

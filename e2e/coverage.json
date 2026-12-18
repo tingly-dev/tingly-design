@@ -736,6 +736,17 @@
       "template_values"
     ]
   },
+  "内容页签": {
+    "design": [
+      "content_values"
+    ],
+    "slides": [
+      "content_values"
+    ],
+    "motion": [
+      "content_values"
+    ]
+  },
   "画板里模板文字和颜色的原地编辑": {
     "design": [
       "tweak_text"

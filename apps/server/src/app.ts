@@ -36,6 +36,7 @@ import { registerHistory } from './routes/history';
 import { registerGit } from './routes/git';
 import { registerVersions } from './routes/versions';
 import { registerMotion } from './routes/motion';
+import { registerContent } from './routes/content';
 import { afterDsChange, claudeCliReady } from './routes/shared';
 
 const ACTORS: Actor[] = ['human', 'jquery', 'claude', 'external', 'undo'];
@@ -422,6 +423,7 @@ registerPng(app);
 registerGit(app);
 registerVersions(app);
 registerMotion(app);
+registerContent(app);
 
 // ---------------------------------------------------------------- MCP
 

@@ -241,6 +241,10 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         case 'error':
           useStore.setState((st) => (st.runtimeErrors[file] === m.message ? {} : { runtimeErrors: { ...st.runtimeErrors, [file]: m.message } }));
           break;
+        case 'holes':
+          // only this artboard's own holes: a component it mounts reports under its own file
+          if (m.file === file) useStore.setState((st) => (String(st.emptyHoles[file] ?? []) === String(m.missing) ? {} : { emptyHoles: { ...st.emptyHoles, [file]: m.missing } }));
+          break;
         case 'goto':
         case 'navigate': {
           gotoBoard((m.dc === 'goto' ? m.target : m.href).split('#')[0], file);

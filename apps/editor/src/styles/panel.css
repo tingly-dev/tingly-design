@@ -1247,3 +1247,53 @@ body.resizing-side iframe {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* the Content tab: every value of the work, its uses and its problems (.design/content-i18n.md §12) */
+.content-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.crow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.crow-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.crow-problem {
+  margin: 0;
+  font-size: 12px;
+  color: var(--warn);
+}
+
+.crow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.crefs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 12px;
+  list-style: none;
+}
+
+.cref {
+  font-weight: 400;
+}

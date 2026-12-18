@@ -285,6 +285,13 @@
       "w": 1720,
       "h": 900,
       "title": "Conversation as a right-panel tab"
+    },
+    "ContentTab.dc.html": {
+      "x": 16200,
+      "y": 4140,
+      "w": 1720,
+      "h": 940,
+      "title": "Content tab"
     }
   },
   "order": [
@@ -315,6 +322,7 @@
     "Expand.dc.html",
     "Versions.dc.html",
     "ElementMove.dc.html",
+    "ContentTab.dc.html",
     "MultiSelect.dc.html",
     "Review.dc.html",
     "LivePointers.dc.html",

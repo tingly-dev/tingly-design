@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { hasClaudeDesign, KEY_PROPS, KIND_WORD, MOTION_EDIT_OPS, MOTION_PRESETS, TRANSITION_KINDS, WIZARD_KINDS } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
-import { check, CommandError, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
+import { check, CommandError, contentList, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
 import { VERSION } from './layout';
 import { log } from './log';
 import { HttpError } from './store';
@@ -36,6 +36,7 @@ export interface JsonRpc {
 
 const INSTRUCTIONS = `Tingly Design keeps canvases, slides, design systems, dashboards, docs and motion pieces as plain files in project folders; the editor shows every change live.
 Work in this order, one tool per step: \`projects\` (what exists) → \`open\` (enter a project, or make one with kind; returns its folder, outline and the uri of its format reference) → read that reference (a resource) → edit the files in the folder with your own file tools → \`check\` after each edit → \`look\` to see what was drawn → \`export\` for the finished file.
+The values of a work (a canvas's template values, what artboard embeds set in slides and motion) are read with \`content_list\` / \`content_check\` and set with \`content_set\`, instead of hand-editing data-props JSON.
 For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing without a browser and \`motion_edit\` changes it with typed ops instead of hand-written attributes.
 The prompts \`make\` and \`edit\` start this order with the format reference already included.`;
 
@@ -162,6 +163,35 @@ With "format", the format's own override (data-in-<format> …) is written inste
     },
   },
   {
+    name: 'content_list',
+    description:
+      'The values of a work in one table: every template value a canvas artboard declares in its data-props (name, editor, value, the artboard), and every value an artboard embed sets in a slide or motion scene (over the artboard\'s default: overridden says it is set here). Each row has an id (prop:<artboard file>#<name>, embed:<file>#<n>/<name>) that content_set takes, its uses (the file and element index each hole, list, script line or embed reads it from) and its problems: missing (a hole draws a name nothing gives a value, so it shows blank), unused (declared, read by nothing), embed-unknown (an embed sets a name the artboard does not declare). Docs, dashboards and design systems have no values.',
+    inputSchema: { type: 'object', properties: { project, problems: { type: 'boolean', description: 'Only the rows with a problem.' } }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'content_check',
+    description: 'Only the problems of content_list: missing values, unused values and embed names the artboard does not declare, each with its id for content_set.',
+    inputSchema: { type: 'object', properties: { project }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'content_set',
+    description:
+      'Set one value of content_list, where it lives, as the editor\'s Content tab does: a template value\'s default in its artboard\'s data-props (a missing one is declared with it), or what an embed sets (null puts the artboard\'s default back). With remove: true, take an unused value out of the artboard, or drop a name an embed should not set. The value must fit its editor (a colour string, a number, true/false, one of the options, text, a list for a list). Shown live in an open editor; refused while the editor\'s own Claude Code is working on the project, and on a locked artboard.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project,
+        id: { type: 'string', description: 'The row id from content_list.' },
+        value: { description: 'The new value (any JSON).' },
+        remove: { type: 'boolean', description: 'Take the value out instead of setting it.' },
+        dryRun: { type: 'boolean', description: 'Check it and say what would change, write nothing.' },
+      },
+      required: ['project', 'id'],
+    },
+  },
+  {
     name: 'history',
     description: "A project's change log, newest last: who changed which file (person, jQuery, Claude Code, outside edit) and how.",
     inputSchema: {
@@ -238,6 +268,18 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
     case 'motion_edit': {
       const p = await resolveProject(ctx, str(a.project), 'motion', 'name');
       return json(await motionEdit(ctx, p, { ops: a.ops, dry: a.dryRun === true }));
+    }
+    case 'content_list':
+    case 'content_check': {
+      const p = await resolveProject(ctx, str(a.project), 'content', 'name');
+      return json(await contentList(ctx, p, { problems: name === 'content_check' || a.problems === true }));
+    }
+    case 'content_set': {
+      const p = await resolveProject(ctx, str(a.project), 'content', 'name');
+      const id = str(a.id);
+      if (!id) throw new RpcError(-32602, 'content_set needs an id');
+      if (!('value' in a) && a.remove !== true) throw new RpcError(-32602, 'content_set needs a value or remove: true');
+      return json(await contentSet(ctx, p, { id, value: a.value, remove: a.remove === true, dry: a.dryRun === true }));
     }
     case 'history': {
       const p = await resolveProject(ctx, str(a.project), 'history', 'name');

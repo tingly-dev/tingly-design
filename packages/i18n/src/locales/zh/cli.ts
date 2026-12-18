@@ -28,6 +28,11 @@ export default {
   motion edit [项目] --ops <f>     按 JSON 列表做类型化的时间改动（setEntrance、setExit、setKeys、retime、
                                    stagger、setStagger、setSplit、setStates、setPath、setEasing、
                                    setTransition、setSceneDuration、setBeats、setCamera、setOrigin）；--dry-run 只显示
+  content list [项目]              作品的值：每个模板值和嵌入值，用在哪里、有什么问题
+                                   （--problems 只列有问题的）
+  content set [项目] --id <id>     改一个值（--value，JSON 或文字；null 让嵌入回到画板的值），
+                                   或 --remove 删掉未使用的值、嵌入不该设的名字
+  content check [项目]             只列问题：缺失的值、未使用的值、嵌入设置了画板没有的名字
   skills [add [文件夹]]            agent 改项目前要读的格式说明；
                                    add 把它们复制到文件夹的 .claude/skills/ 里（默认：当前文件夹）
   mcp                              以 stdio 上的 MCP 服务提供这些命令，给 agent 启动用
@@ -71,6 +76,10 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
   --only <a,b>          motion sample：只看这些元素（id 或 outline 序号）
   --ops <文件|-|json>   motion edit：改动，一个 JSON 列表
   --dry-run             motion edit：只显示会改什么，不写入
+  --id <id>             content set：要改的那一行，取 content list 给出的 id（prop:Board.dc.html#accent）
+  --value <json|文字>   content set：新的值
+  --remove              content set：改为删掉这个值
+  --problems            content list：只列有问题的行
   --speed、--fps、--quality low|medium|high、--width、--height   export：视频设置
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
   --limit <n>           history：最近 n 条（默认 20，带 --since 时全部）
@@ -293,6 +302,13 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
   postWarning: '警告',
   postSummary: '{{errors}} 个错误，{{warnings}} 个警告',
   motionOnly: '{{name}} 是{{kind}}；motion 命令只用于动效。',
+  contentUsage: '用法：tingly-design content <list|set|check> [项目]（set 要 --id，以及 --value 或 --remove）',
+  needContentId: '指明是哪个值：--id <id>，取 content list 显示的',
+  needContentValue: '给出值：--value <json 或文字>，或 --remove',
+  contentNone: '{{name}} 里没有值。',
+  contentFine: '{{name}} 没有问题。',
+  contentSet: '{{id}}：{{summary}}',
+  contentProblems: '{{count}} 个问题',
   motionUsage: '用法：tingly-design motion <outline|sample|edit> [项目]（sample 要 --at，edit 要 --ops）',
   needAt: '说明看哪些时刻：--at 0,1.2s,2.5s（数字是毫秒）',
   badAt: '“{{value}}”不是时间：写 1200（毫秒）、1.2s 或 500ms',
