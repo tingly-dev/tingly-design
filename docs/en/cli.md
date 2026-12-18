@@ -48,12 +48,14 @@ Pictures, PDFs, PPTX, HTML and Markdown (everything but zip and motion) are made
 
 Chrome is found without configuration, in this order: `--chrome` / `TD_CHROME`, `DC_CHROME`, then `tools.chrome` in the configuration file (`DC_CONFIG`), then `CHROME_PATH`, `PUPPETEER_EXECUTABLE_PATH`, Playwright's cache (`chromium_headless_shell-*` and `chromium-*`, where a server or CI runner usually has one), then the usual install folders and the PATH. An explicit setting that points nowhere is an error rather than skipped, so a typo does not silently draw with another browser.
 
-Chrome gets a short temporary folder of its own (`td-…` under `/tmp`), as its profile and its `TMPDIR`, so a deep `TMPDIR` cannot break Chromium's single-instance socket; `TD_TMPDIR` overrides it and is refused when it would be too long. Where the sandbox cannot start (`No usable sandbox`, common in containers and on Ubuntu 23.10+), the first launch is retried once with `--no-sandbox` and a warning line says so; `tools.chromeSandbox: false` turns the sandbox off from the start, and `tools.chromeArgs: ["--no-sandbox"]` (or `--chrome-arg=--no-sandbox`) makes it the default without the failed attempt.
+Chrome gets a short temporary folder of its own (`td-…` under `/tmp`), as its profile and its `TMPDIR`, so a deep `TMPDIR` cannot break Chromium's single-instance socket; `TD_TMPDIR` overrides it and is refused when it would be too long.
+
+`check` without a project reports discovery and version, not launch readiness. If `check --snapshots` or `export` reports `No usable sandbox`, Chrome failed before the editor opened. There is no automatic sandbox downgrade, even as root. Use `--chrome /path/to/chrome` with an approved sandbox-capable Chrome or Edge, or run on a compatible machine. For Canvas PNG, you can also open the project in the editor in a supported browser and save at 2×. Existing explicit opt-outs (`tools.chromeSandbox: false`, `DC_CHROME_SANDBOX=0` or browser flags) weaken isolation; do not use them to work around host policy.
 
 The same settings can be saved in the configuration file; a save from the AI settings dialog keeps this section:
 
 ```json
-{ "tools": { "chrome": "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell", "chromeArgs": ["--no-sandbox"] } }
+{ "tools": { "chrome": "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell" } }
 ```
 
 `tingly-design check` with no project prints the browser it found, where it came from and its version; when there is none, it prints everything it looked in, and an export says the same and gives the two ways to point at one.
@@ -77,7 +79,7 @@ In a client that takes a JSON config (Claude Desktop, an IDE): `{"mcpServers": {
 | `--json` | Print data instead of a table, for a script or an agent. Progress goes to stderr, results to stdout. |
 | `--port <n>`, `--host <addr>` | `open`, `serve`: where to listen. `open` moves to a free port when the one asked for is taken. |
 | `--chrome <path>` | `export`, `check`: the Chrome or Edge to draw with. Default: found on this machine (see above). |
-| `--chrome-arg=<flag>` | `export`, `check`: one more flag for Chrome, repeatable (`--chrome-arg=--no-sandbox`). |
+| `--chrome-arg=<flag>` | `export`, `check`: one more flag for Chrome, repeatable (`--chrome-arg=--lang=en-US`). |
 | `--keep-temp` | `export`, `check`: keep Chrome's temporary folder, to look at it. |
 | `-v`, `--version`; `-h`, `--help` | |
 

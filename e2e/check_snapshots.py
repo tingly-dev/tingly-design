@@ -2,7 +2,7 @@
 the slide's edge, a line cut off by its box, a faint caption and an empty slide reports each as a layout warning, the
 deck-level rules (a placeholder, a broken word, a split unit, tiny text, a slide that stops early, a heading that moved) too,
 while the sample deck itself reports none. Runs the command line on its own projects folder; needs Chrome (DC_CHROME is written into the config)."""
-import os, sys, json, shutil, subprocess, tempfile
+import os, sys, json, shutil, struct, subprocess, tempfile
 from common import checker, write_config
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +20,24 @@ try:
     projects = os.path.join(tmp, 'projects')
     os.makedirs(projects)
     keep = shutil.ignore_patterns('.journal.jsonl', '.runs.json', 'renders')
+    # Both Canvas CLI paths use the same browser launch, but only export should select png2.
+    canvas = os.path.join(projects, 'zz-canvas')
+    shutil.copytree(os.path.join(REPO, 'projects', 'tingly-box-console-canvas'), canvas, ignore=keep)
+    board = 'Usage.dc.html'
+    meta = json.loads(open(os.path.join(canvas, 'canvas.json'), encoding='utf-8').read())
+    meta['order'] = [board]
+    meta['boards'] = {board: meta['boards'][board]}
+    with open(os.path.join(canvas, 'canvas.json'), 'w', encoding='utf-8') as f:
+        json.dump(meta, f)
+    check('Canvas snapshot drawn', len(run(projects, 'zz-canvas', config)['snapshots']) == 1)
+    out = os.path.join(tmp, 'png2')
+    subprocess.run(['pnpm', '-s', 'tingly-design', 'export', 'zz-canvas', '-n', '--as', 'png', '--scale', '2', '--out', out],
+                   cwd=REPO, env={**os.environ, 'DC_PROJECTS': projects, 'DC_CONFIG': config}, check=True, timeout=300)
+    png, = [name for name in os.listdir(out) if name.endswith('.png')]
+    with open(os.path.join(out, png), 'rb') as f:
+        header = f.read(24)
+    size = struct.unpack('>II', header[16:24])
+    check('Canvas exports a real 2x PNG', header.startswith(b'\x89PNG\r\n\x1a\n') and size == (2400, 1520), str(size))
     shutil.copytree(os.path.join(REPO, 'projects', 'tingly-design-intro-slides'), os.path.join(projects, 'zz-clean'), ignore=keep)
     bad = os.path.join(projects, 'zz-layout')
     shutil.copytree(os.path.join(REPO, 'projects', 'tingly-design-intro-slides'), bad, ignore=keep)

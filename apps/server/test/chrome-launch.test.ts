@@ -1,10 +1,10 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { chromeArgs, launchBrowser, versionOf } from '../src/chrome';
 
-/** The flags Chrome is handed (a fake Chrome records its argv), the one retry after `No usable sandbox`, and its version. */
+/** The flags Chrome is handed (a fake Chrome records its argv), no downgrade after `No usable sandbox`, and its version. */
 const ROOT = mkdtempSync(join(tmpdir(), 'dc-chrome-launch-'));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
@@ -35,27 +35,33 @@ describe('starting Chrome', () => {
     expect(rooted.filter((a) => a === '--no-sandbox')).toHaveLength(1);
   });
 
-  it.skipIf(!posix || process.getuid?.() === 0)('retries once with --no-sandbox after “No usable sandbox”, and says so', async () => {
-    const log = join(ROOT, 'sandbox.log');
-    const script = fake(`#!/bin/sh\n{\n  echo CALL\n  printf '%s\\n' "$@"\n} >> "$ARGV_LOG"\necho 'FATAL:zygote_host_impl_linux.cc:128] No usable sandbox! If you are running on Ubuntu 23.10+ …' >&2\nexit 1\n`);
-    const job = mkdtempSync(join(tmpdir(), 'td-job-'));
-    const before = { ARGV_LOG: process.env.ARGV_LOG, DC_CHROME_SANDBOX: process.env.DC_CHROME_SANDBOX };
-    process.env.ARGV_LOG = log;
+  it.skipIf(!posix).each([0, 4096])('retains sandbox failures before %i bytes of crash output without relaxing isolation', async (size) => {
+    const log = join(ROOT, `sandbox-${size}.log`);
+    const script = fake(`#!/bin/sh
+printf '%s\\n' "$@" >> '${log}'
+printf 'FATAL: No usable sand' >&2
+printf 'box!\\n${'x'.repeat(size)}' >&2
+exit 1
+`);
+    const job = mkdtempSync(join(ROOT, 'job-'));
+    const before = process.env.DC_CHROME_SANDBOX;
     process.env.DC_CHROME_SANDBOX = '1';
     try {
       const run = launchBrowser({ chrome: script, tmp: job });
-      await expect(run.page()).rejects.toThrow(/No usable sandbox/);
-      await run.close();
+      try {
+        await expect(run.page()).rejects.toThrow(/No usable sandbox.*--chrome/s);
+      } finally {
+        await run.close();
+      }
+      expect(existsSync(job)).toBe(false);
+      expect(existsSync(run.temp)).toBe(false);
+      const args = readFileSync(log, 'utf8');
+      expect(args.match(/--remote-debugging-pipe/g)).toHaveLength(1);
+      expect(args).not.toContain('--no-sandbox');
     } finally {
-      if (before.ARGV_LOG === undefined) delete process.env.ARGV_LOG;
-      else process.env.ARGV_LOG = before.ARGV_LOG;
-      if (before.DC_CHROME_SANDBOX === undefined) delete process.env.DC_CHROME_SANDBOX;
-      else process.env.DC_CHROME_SANDBOX = before.DC_CHROME_SANDBOX;
+      if (before === undefined) delete process.env.DC_CHROME_SANDBOX;
+      else process.env.DC_CHROME_SANDBOX = before;
     }
-    const calls = readFileSync(log, 'utf8').split('CALL').filter((c) => c.trim());
-    expect(calls).toHaveLength(2);
-    expect(calls[0]).not.toContain('--no-sandbox');
-    expect(calls[1]).toContain('--no-sandbox');
   });
 
   it('says what version a browser is', async () => {

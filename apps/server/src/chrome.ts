@@ -4,6 +4,7 @@
  * PDF printing and the page exports share it. Where the browser is (`chromeFind.ts`) and where
  * it runs (`chromeTemp.ts`) are their own files; `.design/chrome-launch.md` is the design.
  */
+import { matchLanguage, translator } from '@dc/i18n';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,16 +33,8 @@ export function chromeExtraArgs(env: ChromeEnv = process.env, tools: ToolsConfig
   return [...new Set(out)];
 }
 
-/** Whether the sandbox was already found unusable in this process: the next launch skips the failed attempt. */
-let sandboxUnavailable = false;
-
-/** Root, `tools.chromeSandbox: false` and `DC_CHROME_SANDBOX=0` turn it off from the start; a retry after `No usable sandbox` turns it off for the rest of the process. */
-function sandboxOff(tools: ToolsConfig, env: ChromeEnv = process.env): boolean {
-  return sandboxUnavailable || process.getuid?.() === 0 || tools.chromeSandbox === false || /^(0|false|off|no)$/i.test((env.DC_CHROME_SANDBOX ?? '').trim());
-}
-
-const NO_USABLE_SANDBOX = /no usable sandbox/i;
-const isSandboxFailure = (text: string): boolean => NO_USABLE_SANDBOX.test(text);
+// A failed launch must never relax isolation for this or a later job.
+const sandboxFailure = /no usable sandbox|running as root without --no-sandbox|failed to move to new namespace|SUID sandbox helper binary was found/i;
 
 /**
  * How we start Chrome: headless, driven over its debugging pipe. Our own flags come first, then
@@ -89,13 +82,14 @@ export class Cdp {
   /** What Chrome said last, to say why it stopped; reading it also keeps the pipe from filling. */
   private said = '';
 
-  constructor(private child: ChildProcess) {
-    this.watch(child);
-  }
-
-  private watch(child: ChildProcess) {
+  constructor(private readonly child: ChildProcess, lang?: string) {
+    let sandboxBlocked = false;
+    let starting = true;
     child.stdio[2]?.on('data', (d: Buffer) => {
-      if (this.child === child) this.said = (this.said + d.toString()).slice(-600);
+      // Chromium can append a long stack trace to the fatal line, even in the same chunk.
+      const text = this.said + d.toString();
+      if (starting && sandboxFailure.test(text)) sandboxBlocked = true;
+      this.said = text.slice(-600);
     });
     // a Chrome that dies at once resets the pipes: that is a failed render, not a crash
     (child.stdio[3] as NodeJS.WritableStream | null)?.on('error', () => {});
@@ -103,7 +97,7 @@ export class Cdp {
     input.on('error', () => {});
     input.setEncoding('utf8');
     input.on('data', (d: string) => {
-      if (this.child !== child) return;
+      starting = false;
       this.buf += d;
       let i: number;
       while ((i = this.buf.indexOf('\0')) >= 0) {
@@ -117,12 +111,13 @@ export class Cdp {
       }
     });
     child.on('error', (e) => {
-      if (this.child === child) this.said += `\n${e.message}`;
+      this.said += `\n${e.message}`;
     });
     child.on('close', () => {
-      if (this.child !== child) return;
       const why = this.said.trim().split('\n').slice(-3).join(' ');
-      this.closed = new Error(why ? `Chrome closed: ${why}` : 'Chrome closed');
+      this.closed = starting && sandboxBlocked
+        ? new Error(translator(matchLanguage(lang) ?? undefined)('cli.chromeSandboxBlocked', { path: child.spawnfile }))
+        : new Error(why ? `Chrome closed: ${why}` : 'Chrome closed');
       for (const w of this.waiting.values()) w.fail(this.closed);
       this.waiting.clear();
     });
@@ -139,21 +134,6 @@ export class Cdp {
       this.waiting.set(id, { ok, fail });
       (this.child.stdio[3] as NodeJS.WritableStream).write(JSON.stringify({ id, method, params, sessionId }) + '\0');
     });
-  }
-
-  /** Chrome said `No usable sandbox` and died; the last words say so. */
-  get lastWords(): string {
-    return this.said;
-  }
-
-  /** The same protocol, over a Chrome started again after the last one could not start: handlers and ids go on. */
-  restart(child: ChildProcess): void {
-    this.child = child;
-    this.buf = '';
-    this.said = '';
-    this.closed = null;
-    this.waiting.clear();
-    this.watch(child);
   }
 }
 
@@ -175,30 +155,22 @@ export interface BrowserRun {
  * profile and TMPDIR go in `tmp` when its path is short enough, otherwise in a short `td-…`
  * folder of their own, so a deep caller TMPDIR cannot make the socket path too long.
  *
- * If Chrome dies saying `No usable sandbox` (Ubuntu 23.10+ and most containers), it is tried
- * once more with `--no-sandbox`, and a log line says why; this is a local, headless render.
  * `signal` and `timeoutMs` stop it; `onStop` stops what else belongs to the job (an encoder).
  */
-export function launchBrowser(o: { chrome: string; tmp: string; signal?: AbortSignal; timeoutMs?: number; onStop?: () => void; args?: string[] }): BrowserRun {
+export function launchBrowser(o: { chrome: string; tmp: string; lang?: string; signal?: AbortSignal; timeoutMs?: number; onStop?: () => void; args?: string[] }): BrowserRun {
   const own = chromeTempFits(o.tmp) ? null : makeTempDir('chrome');
   const temp = own ?? o.tmp;
   mkdirSync(join(temp, 'tmp'), { recursive: true });
   mkdirSync(join(temp, 'profile'), { recursive: true });
   const tools = toolsConfig();
   const extra = [...chromeExtraArgs(process.env, tools), ...(o.args ?? [])];
-  let noSandbox = sandboxOff(tools) || extra.includes('--no-sandbox');
-  let retried = false;
+  const noSandbox = tools.chromeSandbox === false || /^(0|false|off|no)$/i.test(process.env.DC_CHROME_SANDBOX?.trim() ?? '');
   let stopped = false;
-
-  const start = (): ChildProcess =>
-    spawn(o.chrome, chromeArgs(join(temp, 'profile'), extra, noSandbox), {
-      // Chrome's own TMPDIR is short even when the caller's is not
-      env: { ...process.env, TMPDIR: join(temp, 'tmp'), TMP: join(temp, 'tmp'), TEMP: join(temp, 'tmp') },
-      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
-    });
-
-  let child = start();
-  const cdp = new Cdp(child);
+  const child = spawn(o.chrome, chromeArgs(join(temp, 'profile'), extra, noSandbox), {
+    env: { ...process.env, TMPDIR: join(temp, 'tmp'), TMP: join(temp, 'tmp'), TEMP: join(temp, 'tmp') },
+    stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+  });
+  const cdp = new Cdp(child, o.lang);
   const stop = () => {
     if (stopped) return;
     stopped = true;
@@ -216,47 +188,12 @@ export function launchBrowser(o: { chrome: string; tmp: string; signal?: AbortSi
     return { sessionId, send: <T = any>(method: string, params: object = {}) => cdp.send<T>(method, params, sessionId) };
   };
 
-  /** `No usable sandbox` stayed even though the sandbox was already off: passing --no-sandbox again will not help. */
-  const sandboxHelp = (why: string): Error =>
-    new Error(`${why}\nChrome's sandbox cannot start on this machine, even with --no-sandbox. Use another Chrome or Edge (--chrome <path>, or tools.chrome), or look at the log with --keep-temp.`);
-
-  const page = async () => {
-    try {
-      return await openPage();
-    } catch (e) {
-      const said = cdp.lastWords || (e as Error).message;
-      if (stopped || !isSandboxFailure(said)) throw e;
-      if (noSandbox || retried) throw sandboxHelp(said);
-      // Ubuntu 23.10+'s AppArmor rule, a container, CI: the sandbox cannot start, and this is a local headless render.
-      retried = true;
-      noSandbox = true;
-      log('warn', 'chrome.sandbox.retry', { chrome: o.chrome, why: 'No usable sandbox', fallback: '--no-sandbox', scope: 'local-headless' });
-      const gone = new Promise<void>((ok) => (child.exitCode !== null || child.signalCode !== null ? ok() : child.once('close', () => ok())));
-      child.kill('SIGKILL');
-      await gone;
-      if (stopped || o.signal?.aborted) throw e;
-      child = start();
-      cdp.restart(child);
-      try {
-        const opened = await openPage();
-        // the rest of this process's launches skip the failed attempt
-        sandboxUnavailable = true;
-        return opened;
-      } catch (again) {
-        const why = cdp.lastWords || (again as Error).message;
-        throw isSandboxFailure(why) ? sandboxHelp(why) : again;
-      }
-    }
-  };
-
-  const run: BrowserRun = {
-    get browser() {
-      return child;
-    },
+  return {
+    browser: child,
     cdp,
     temp,
     stop,
-    page,
+    page: openPage,
     async close() {
       if (timer) clearTimeout(timer);
       o.signal?.removeEventListener('abort', stop);
@@ -281,5 +218,4 @@ export function launchBrowser(o: { chrome: string; tmp: string; signal?: AbortSi
       }
     },
   };
-  return run;
 }

@@ -39,7 +39,7 @@ export default {
 open 和 new 交给它来做：不会再起一个服务，启动页上马上能看到。
 除了 zip 和动效，导出由编辑器在 Chrome 里画：用已经打开的编辑器，或者为这次导出起一个、导完就停。Chrome 会自动在这台机器上找
 （CHROME_PATH、PUPPETEER_EXECUTABLE_PATH、Playwright 的缓存、常见安装目录、PATH）；也可以用 --chrome、TD_CHROME，或配置文件的
-tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败后会带 --no-sandbox 重试一次，并在日志里说明。
+tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的浏览器。
 
 选项：
   --projects <文件夹>   项目文件夹（默认：{{projects}}）
@@ -65,7 +65,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   --print-plan          assemble：打印解析后的时间与音量，不渲染
   --files-only          export --as zip：不带改动记录和装进来的设计系统
   --chrome <路径>       export、check：用来绘制的 Chrome 或 Edge（默认：在本机自动找）
-  --chrome-arg=<参数>   export、check：再加一个 Chrome 参数，可重复（例如 --chrome-arg=--no-sandbox）
+  --chrome-arg=<参数>   export、check：再加一个 Chrome 参数，可重复（例如 --chrome-arg=--lang=en-US）
   --keep-temp           export、check：保留 Chrome 的临时目录，方便查看
   --at <t,t>            motion sample：要看的时刻（1200 是毫秒；也可写 1.2s、500ms）
   --only <a,b>          motion sample：只看这些元素（id 或 outline 序号）
@@ -221,6 +221,7 @@ tools.chrome 指定。机器不允许 Chrome 沙箱时，第一次启动失败�
   exportAs: '{{kind}}不能导出 --as {{as}}，请用 {{formats}}。',
   needAs: '请说明导出什么：tingly-design export {{project}} --as <格式>（任何项目都可以用 zip；各类型的格式见 tingly-design --help）',
   opening: '正在 Chrome 里打开编辑器…',
+  chromeSandboxBlocked: 'Chrome 启动失败（{{path}}）：沙箱不可用（No usable sandbox），尚未打开编辑器。请用 --chrome /path/to/chrome 或 tools.chrome 指定允许使用且沙箱可用的 Chrome 或 Edge。也可以换到支持沙箱的机器运行命令，或在受支持的浏览器中打开编辑器导出 PNG。',
   noChrome: `图片、PDF 和视频由 Chrome 或 Edge 绘制，这台机器上没有。
   查找过：
   {{searched}}

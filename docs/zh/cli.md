@@ -48,12 +48,14 @@ pnpm tingly-design …              # 在本仓库里
 
 Chrome 不配置也会自动找，顺序是：`--chrome` / `TD_CHROME`、`DC_CHROME`、配置文件（`DC_CONFIG`）里的 `tools.chrome`、`CHROME_PATH`、`PUPPETEER_EXECUTABLE_PATH`、Playwright 的缓存（`chromium_headless_shell-*` 和 `chromium-*`，服务器和 CI 上通常只有这个）、常见安装目录，最后是 PATH。显式指定的路径不存在时直接报错，不会悄悄换另一个浏览器来画。
 
-Chrome 用自己短的临时目录（`/tmp` 下的 `td-…`）作为 profile 和 `TMPDIR`，所以 `TMPDIR` 再深也不会把 Chromium 的单实例 socket 路径撑爆；`TD_TMPDIR` 可以覆盖，但太长会被拒绝。机器不允许沙箱时（`No usable sandbox`，容器和 Ubuntu 23.10+ 很常见），第一次启动会带 `--no-sandbox` 重试一次，日志里有一行警告；`tools.chromeSandbox: false` 从一开始就关掉沙箱，设 `tools.chromeArgs: ["--no-sandbox"]`（或 `--chrome-arg=--no-sandbox`）也可以，这样不会先失败一次。
+Chrome 用自己短的临时目录（`/tmp` 下的 `td-…`）作为 profile 和 `TMPDIR`，所以 `TMPDIR` 再深也不会把 Chromium 的单实例 socket 路径撑爆；`TD_TMPDIR` 可以覆盖，但太长会被拒绝。
+
+不带项目的 `check` 只检查浏览器路径和版本，不验证启动。`check --snapshots` 或 `export` 报 `No usable sandbox` 表示 Chrome 在打开编辑器之前启动失败。即便是 root 也不会自动关闭沙箱。用 `--chrome /path/to/chrome` 指定获准使用且沙箱可用的 Chrome 或 Edge，或换到支持沙箱的机器运行。画布也可以在受支持的浏览器里打开编辑器，保存 2× PNG。已有的显式关闭设置（`tools.chromeSandbox: false`、`DC_CHROME_SANDBOX=0` 或浏览器参数）会降低隔离性，不要用它们绕过主机策略。
 
 同样的设置可以写进配置文件；在 AI 设置对话框里保存时，这一节会原样保留：
 
 ```json
-{ "tools": { "chrome": "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell", "chromeArgs": ["--no-sandbox"] } }
+{ "tools": { "chrome": "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell" } }
 ```
 
 不带项目的 `tingly-design check` 会打印找到的浏览器、来源和版本；找不到时打印查找过的所有位置，导出失败时也会给出同样的列表和两种指定浏览器的方法。
@@ -77,7 +79,7 @@ claude mcp add --transport http tingly-design http://127.0.0.1:8787/mcp   # 用�
 | `--json` | 输出数据而不是表格，给脚本或 agent 读。进度写到 stderr，结果写到 stdout。 |
 | `--port <n>`、`--host <地址>` | `open`、`serve`：监听在哪。`open` 要的端口被占用时换一个空闲端口。 |
 | `--chrome <路径>` | `export`、`check`：用来绘制的 Chrome 或 Edge。默认：在本机自动找（见上）。 |
-| `--chrome-arg=<参数>` | `export`、`check`：再加一个 Chrome 参数，可重复（`--chrome-arg=--no-sandbox`）。 |
+| `--chrome-arg=<参数>` | `export`、`check`：再加一个 Chrome 参数，可重复（`--chrome-arg=--lang=en-US`）。 |
 | `--keep-temp` | `export`、`check`：保留 Chrome 的临时目录，方便查看。 |
 | `-v`、`--version`；`-h`、`--help` | |
 
