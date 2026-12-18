@@ -5,7 +5,7 @@ import { bindClient } from '../api';
 import { bindAssets } from '../base';
 import { MuiProvider } from '../ui/MuiProvider';
 import { ProjectImportResultHost } from '../components/ProjectImportResult';
-import { t } from '../i18n';
+import { setLanguage, t } from '../i18n';
 import { closeExecutor } from '../executor';
 import { closeProject } from '../store';
 import { readContext } from './context';
@@ -57,6 +57,8 @@ export interface DesignProviderProps {
     /** Show browser exports even without server export, or hide export entry points. */
     export?: boolean;
   };
+  /** The host's UI language as a BCP 47 tag (`zh-CN`, `en`); the editor follows it while mounted. Unknown tags keep the editor's own. */
+  language?: string;
   children: ReactNode;
 }
 export interface DesignEditorProps { project: string }
@@ -74,7 +76,10 @@ export function DesignEditor({ project }: DesignEditorProps) {
   return <Mount key={project} project={project} {...config} />;
 }
 
-function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, ...actions }: DesignEditorProps & Config) {
+function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, language, ...actions }: DesignEditorProps & Config) {
+  useLayoutEffect(() => {
+    if (language) setLanguage(language);
+  }, [language]);
   const root = useRef<HTMLDivElement>(null);
   // Publish only committed callbacks. Refresh consumers when availability changes,
   // not for each new inline handler, and never restart the project to change one.
@@ -124,6 +129,16 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
     catch (e) { detach(); throw e; }
     const restoreClient = bindClient(client);
     document.body.append(portals);
+    // The editor's keys answer only to events inside it (`outsideEditor`). A click on its chrome or
+    // canvas lands on nothing focusable, which leaves the focus on the host's <body>: hold it in
+    // the editor instead, so ⌘K, ? and the kind's keys work after any click in it, as standalone.
+    const editorRoot = root.current!;
+    const holdFocus = () => {
+      const active = document.activeElement;
+      if (!active || active === document.body || (!editorRoot.contains(active) && !portals.contains(active))) editorRoot.focus({ preventScroll: true });
+    };
+    editorRoot.addEventListener('pointerdown', holdFocus, true);
+    if (document.activeElement === document.body) editorRoot.focus({ preventScroll: true });
     applySideWidths();
     applyBandHeights();
     let active = true;
@@ -141,6 +156,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
     }, (e: Error) => { if (active) setError(e.message); });
     return () => {
       active = false;
+      editorRoot.removeEventListener('pointerdown', holdFocus, true);
       stopDrags();
       closeExecutor();
       clearBoardFrames();
@@ -156,7 +172,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
     };
   }, [client, assetBase, project, topBar, agent, git, builtinAgent, builtinGit, showExport, attempt]);
   return (
-    <div ref={root} data-design-editor="" style={{ height: '100%', contain: 'layout paint', ...(!topBar && { '--topbar-h': '0px' }) }}>
+    <div ref={root} data-design-editor="" tabIndex={-1} style={{ height: '100%', contain: 'layout paint', outline: 'none', ...(!topBar && { '--topbar-h': '0px' }) }}>
       <MuiProvider embedded>
         {error && <div role="alert">{t('app.open.failed', { error })} <button className="btn outline" onClick={() => retry(attempt + 1)}>{t('common.retry')}</button></div>}
         {state && <Console project={project} healthState={state} />}

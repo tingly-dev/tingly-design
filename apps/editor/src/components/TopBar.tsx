@@ -48,7 +48,8 @@ export function ProjectTitle({ value, label, hint, onRename }: { value: string; 
  * repository, the language and the look of the editor. A person who wants one knows what it is
  * called; the bar does not need four more icons to say so.
  */
-function MoreMenu() {
+/** In a host the language and the look are the host's, and the links are ours: only the keys stay. */
+function MoreMenu({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -78,6 +79,7 @@ function MoreMenu() {
       {pos && (
         <Menu x={pos.x} y={pos.y} align="right" label={t('common.more')} onClose={close}>
           <MenuItem icon={<Keyboard />} label={t('common.shortcut.title')} keys="?" onSelect={() => (useStore.setState({ shortcutsOpen: true }), close())} />
+          {!embedded && <>
           {link(ISSUES_URL, <Bug />, t('launcher.links.report'), 'report')}
           {link(REPO_URL, <Star />, t('launcher.links.star'), 'star')}
           <MenuDivider />
@@ -104,6 +106,7 @@ function MoreMenu() {
               ))}
             </>
           )}
+          </>}
         </Menu>
       )}
     </>
@@ -141,7 +144,7 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
       {(git === 'host' || (git && !supports('history'))) && (
         <BarButton icon={<IconGitBranch size={16} />} label={t('canvas.journal.git')} data-git="" onClick={() => runCommand('project.git', t)} />
       )}
-      {!host && <><span className="tsep" /><MoreMenu /></>}
+      <span className="tsep" /><MoreMenu embedded={!!host} />
     </header>
   );
 }

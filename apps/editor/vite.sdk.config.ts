@@ -10,7 +10,14 @@ export default defineConfig({
     Once(root) {
       const scope = ':where([data-design-editor], [data-design-portals])';
       // @font-face and @keyframes register names globally even with scoped selectors.
-      root.walkDecls(/^font(-family)?$/, decl => {
+      // Hosts commonly zero every element's margin and padding (`* { margin: 0; padding: 0 }`); the editor's
+      // controls rely on the browser's own (a button's 1px 6px, a checkbox's 3px). Give them back first, at
+      // zero specificity, so any rule of the editor still wins and only a host's bare reset loses.
+      if (root.source?.input.file?.endsWith('/src/styles.css')) root.prepend({ selector: ':where(*)', nodes: [
+        { prop: 'margin', value: 'revert' }, { prop: 'padding', value: 'revert' },
+      ] });
+      // Custom properties (`--ui`) carry font stacks too.
+      root.walkDecls(/^(font(-family)?|--[\w-]+)$/, decl => {
         decl.value = decl.value.replace(/Inter Variable|KaTeX_\w+/g, name => `TD-${name}`);
       });
       const animations = new Set<string>();
