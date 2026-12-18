@@ -1,0 +1,66 @@
+{
+  "v": 3,
+  "title": "Tingly Box 2.0: the family",
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-18T06:46:38.180Z"
+  },
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "Overview"
+    },
+    "Gateway.dc.html": {
+      "x": 0,
+      "y": 1200,
+      "w": 1200,
+      "h": 1560,
+      "title": "Tingly Box · Gateway"
+    },
+    "Design.dc.html": {
+      "x": 1280,
+      "y": 1200,
+      "w": 1200,
+      "h": 1340,
+      "title": "Tingly Design"
+    },
+    "Projects.dc.html": {
+      "x": 2560,
+      "y": 1200,
+      "w": 1200,
+      "h": 1560,
+      "title": "Tingly Projects"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Gateway.dc.html",
+    "Design.dc.html",
+    "Projects.dc.html"
+  ],
+  "notes": {
+    "motion": {
+      "kind": "link",
+      "x": 2000,
+      "y": 0,
+      "href": "?p=tingly-box-v2-motion",
+      "linkKind": "motion"
+    },
+    "facts": {
+      "x": 2000,
+      "y": 200,
+      "w": 520,
+      "fill": "blue",
+      "size": 18,
+      "text": "Copy is taken from the tingly-box README, projects/README and v2 commits (origin/main, 2026-12-18), and the tingly-design README. Screenshots: tingly-box docs/images (demo data) and tingly-design docs/images/readme."
+    }
+  },
+  "pages": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "designSystems": []
+}
