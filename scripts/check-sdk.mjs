@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
@@ -265,7 +265,10 @@ try {
   const loaded = Object.keys(creation.metafile.inputs).filter(file => file.includes('/tingly-design/sdk/'));
   assert(!loaded.some(file => /\/(react|\w+App-[^/]+)\.js$/.test(file)), loaded.join(', '));
   console.log('creation consumer', creation.metafile.outputs['dist/create.js'].bytes, loaded);
-  if (env.SDK_CREATE_SERVER) console.log(run('python3', ['-I', join(root, 'apps/editor/test/create_dialog.py'), resolve(env.SDK_CREATE_SERVER)]));
+  // one server or several (a td-server and the bundle's server.mjs), separated like PATH
+  for (const server of (env.SDK_CREATE_SERVER ?? '').split(delimiter).filter(Boolean)) {
+    console.log(run('python3', ['-I', join(root, 'apps/editor/test/create_dialog.py'), server === 'node' ? join(installed, 'server.mjs') : resolve(server)]));
+  }
   if (env.SDK_CHROME) {
     writeFileSync(join(cwd, 'index.html'), `<script>window.onerror = msg => document.title = msg</script>
       <script type="module" src="/editor.tsx"></script><body></body>`);

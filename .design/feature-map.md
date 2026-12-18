@@ -12,7 +12,7 @@ What a person brings into a project (chat attachments, an imported page or pictu
 
 ### Starter templates
 
-A new project starts Blank or, for canvas, slides and docs, from one of three starter templates: real files the same `createProject` path writes, previewed by the launcher's own `projectPagePreview`/`Preview` and chosen in the New dialog's `TemplatePicker`. The registry and file builders are core's `templates.ts` (`TEMPLATES`, `templatesOf`, `templateFiles`), the route takes `template`, the copy is the `templates` i18n area in both languages, and a failed create rolls its folder back; a kind with no templates shows Blank only. See `.design/templates.md`, `pnpm e2e templates`.
+A new project starts Blank or, for canvas, slides and docs, from one of three starter templates: real files the same `createProject` path writes, chosen in the New dialog's `TemplatePicker`, whose card art is a prop: the launcher's live `Preview` in the standalone dialog, the static `ProjectPreview` in the SDK's `DesignCreateProjectDialog` (a lazy chunk, only for a backend with `templates`). The registry and file builders are core's `templates.ts` (`TEMPLATES`, `templatesOf`, `templateFiles`), the route takes `template`, the copy is the `templates` i18n area in both languages, and a failed create rolls its folder back; a kind with no templates shows Blank only. See `.design/templates.md`, `pnpm e2e templates`.
 
 ### Projects anywhere on disk, git and stages
 
