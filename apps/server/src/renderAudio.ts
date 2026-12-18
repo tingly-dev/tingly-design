@@ -23,7 +23,9 @@ export function audioFilters(plan: AudioPlanClip[], seconds: number): string[] {
     out.push(`[${i + 1}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,${trim},asetpts=PTS-STARTPTS${fadeIn}${fadeOut},volume=${secs(x.volume)}${delay}[a${i}]`);
   });
   if (plan.length) {
-    out.push(`${plan.map((_, i) => `[a${i}]`).join('')}amix=inputs=${plan.length}:normalize=0:duration=longest,atrim=0:${secs(seconds)},aresample=48000[a]`);
+    // amix drops the silence adelay puts before the first clip (ffmpeg 8), so the track would start late and end
+    // with the last clip: fill it from 0 and pad it to the video's length, so the sound track is the whole video
+    out.push(`${plan.map((_, i) => `[a${i}]`).join('')}amix=inputs=${plan.length}:normalize=0:duration=longest,aresample=48000:async=1:first_pts=0,apad=whole_dur=${secs(seconds)},atrim=0:${secs(seconds)}[a]`);
   }
   return out;
 }

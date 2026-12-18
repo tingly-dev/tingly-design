@@ -180,7 +180,7 @@ audio[2].volume must be between 0 and 1
         [aN]
   ```
 
-  多片段 `amix=inputs=N:normalize=0`，再按片长 `atrim` / `apad`；起点用采样级 `adelay`（`all=1`），统一 48 kHz。编码沿用 AAC 192k / MP4；GIF 不配音（现有）。
+  多片段 `amix=inputs=N:normalize=0`，再用 `aresample=async=1:first_pts=0` 把第一个片段之前的静音补回（ffmpeg 8 的 `amix` 会丢掉 `adelay` 垫的开头），`apad` + `atrim` 到片长，音轨与画面一样长；起点用采样级 `adelay`（`all=1`），统一 48 kHz。编码沿用 AAC 192k / MP4；GIF 不配音（现有）。
 - **服务端 WebM**（透明底的 VP9）走同一条滤镜图，只是编码换成 Opus 160k；没有片段时不加音轨。
 - **Chrome 沙箱退回**：服务端渲染遇到 `No usable sandbox` 时只重启 Chrome（不带沙箱）重拍画面；声音由 ffmpeg 按计划从项目文件直接混，不经过 Chrome，所以退回路径上的成片与正常路径的声音相同。
 - **浏览器路线**：`OfflineAudioContext` 读同一计划，`encodeVideo` 接一条 `AudioBuffer`；不需要 Chrome / ffmpeg。没有音频编码器时退 WebM + Opus（现有提示）。
