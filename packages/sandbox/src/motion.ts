@@ -11,7 +11,7 @@ import { TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, 
 import { animateScene, magicElementsOf, sceneElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
 import { planMagicMoves, playMagicMoves, type MagicHost } from './magicSnapshot';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
-import type { AudioClip } from '@dc/export';
+import type { AudioFileClip } from '@dc/export';
 
 export interface MountOptions {
   motion: MotionJson;
@@ -484,7 +484,7 @@ type HostMsg =
   | { dcm: 'seek'; t: number }
   | { dcm: 'play'; from?: number }
   | { dcm: 'pause' }
-  | ({ dcm: 'export'; id: string; fontCss?: string; audio?: AudioClip[]; cover?: CoverSpec; coverFirst?: boolean } & Pick<ExportRequest, 'format' | 'width' | 'height' | 'fps' | 'quality' | 'from' | 'to'>)
+  | ({ dcm: 'export'; id: string; fontCss?: string; audio?: AudioFileClip[]; cover?: CoverSpec; coverFirst?: boolean } & Pick<ExportRequest, 'format' | 'width' | 'height' | 'fps' | 'quality' | 'from' | 'to'>)
   | { dcm: 'cover'; id: string; cover: CoverSpec; scale?: number; fontCss?: string }
   | { dcm: 'export-cancel'; id: string }
   | { dcm: 'snapshot'; id: string; t: number; scale?: number; fontCss?: string }

@@ -134,6 +134,8 @@ export interface BackendCapabilities {
   designSystems?: boolean;
   /** with `createProject`, a new project may start from a starter template (`template` in the create request) */
   templates?: boolean;
+  /** a motion piece's sound: `P/assets?dir=audio` keeps a file in `audio/` (up to 50 MB) and `/raw/audio/…` serves it (`.design/motion-audio.md`) */
+  audio?: boolean;
   /** a deck converts into a new motion project (`P/convert-motion`) */
   convertMotion?: boolean;
   /** the project as a Claude Design package (`P/claude-design`), apart from render `export` jobs */

@@ -5,7 +5,7 @@
  * cannot draw, so each one on screen is asked for a picture of itself first
  * (`snapFrames`); one that gives none is reported, not hidden.
  */
-import { Clock, FrameRasterizer, canvasPng, encodeGif, encodeVideo, mixAudio, snapFrames } from '@dc/export';
+import { Clock, FrameRasterizer, audioPlan, canvasPng, encodeGif, encodeVideo, mixAudio, snapFrames } from '@dc/export';
 import { vectorLayerIndexes, vectorModel, type SplitBy, type VectorCapture, type VectorLayer, type VectorShape } from '@dc/core';
 import { layoutBox, pathOffset } from './sceneAnim';
 import { snapshot } from './magicSnapshot';
@@ -47,7 +47,15 @@ export async function exportVideo(stage: MotionStage, root: HTMLElement, req: Ex
   const to = Math.min(stage.duration, req.to ?? stage.duration);
   const whole = from === 0 && to >= stage.duration;
   const fps = Math.max(1, Math.min(120, req.fps ?? stage.fps));
-  const audio = req.format !== 'gif' && req.audio?.length ? await clock.time('audio', () => mixAudio(req.audio!, (to - from) / 1000, 48000, from / 1000)) : null;
+  const audio = req.format !== 'gif' && req.audio?.length ? await clock.time('audio', () => {
+    const plan = audioPlan(req.audio!, { from: from / 1000, to: to / 1000 });
+    const data = new Map(req.audio!.map((c) => [c.src, c.data]));
+    const clips = plan.flatMap((c) => {
+      const bytes = data.get(c.src);
+      return bytes ? [{ ...c, data: bytes }] : [];
+    });
+    return mixAudio(clips, (to - from) / 1000);
+  }) : null;
   stage.pause();
   // the picture is vector: it is drawn at the file's size, so a small file is not a big one scaled down and a big one is not blown up
   let now = 0;

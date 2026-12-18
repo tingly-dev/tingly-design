@@ -446,12 +446,16 @@
         "packages/core/src/motionVocab.ts",
         "packages/core/src/motionMagic.ts",
         "packages/sandbox/src/magicSnapshot.ts",
-        "packages/sandbox/src/runtime/motionPath.ts"
+        "packages/sandbox/src/runtime/motionPath.ts",
+        "packages/core/src/motionAudio.ts",
+        "packages/export/src/audio.ts",
+        "apps/server/src/renderAudio.ts"
       ],
       "suites": [
         "motion",
         "motion_editor",
         "motion_flow",
+        "motion_audio",
         "export",
         "export_menu",
         "gif",

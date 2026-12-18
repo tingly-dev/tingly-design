@@ -85,13 +85,14 @@ func TestResourceReads(t *testing.T) {
 func TestResourceUpload(t *testing.T) {
 	h, _ := assetFixture(t, "")
 	for endpoint, result := range map[string]string{
-		"assets?name=Logo%20A.PNG":            "assets/Logo-A-ba7816bf.png",
-		"assets?name=photo.jpg&dir=uploads":   "uploads/photo-ba7816bf.jpg",
-		"assets?name=brief.pdf&dir=uploads":   "uploads/brief-ba7816bf.pdf",
-		"assets?name=x.svg&dir=assets/Icons":  "assets/Icons/x.svg",
-		"assets?name=x.ttc&dir=fonts":         "fonts/x.ttc",
-		"assets?dir=data&name=x.csv":          "data/x.csv",
-		"uploads?path=uploads/site/style.css": "uploads/site/style.css",
+		"assets?name=Logo%20A.PNG":               "assets/Logo-A-ba7816bf.png",
+		"assets?name=photo.jpg&dir=uploads":      "uploads/photo-ba7816bf.jpg",
+		"assets?name=brief.pdf&dir=uploads":      "uploads/brief-ba7816bf.pdf",
+		"assets?name=x.svg&dir=assets/Icons":     "assets/Icons/x.svg",
+		"assets?name=x.ttc&dir=fonts":            "fonts/x.ttc",
+		"assets?dir=data&name=x.csv":             "data/x.csv",
+		"assets?name=Theme%20Song.MP3&dir=audio": "audio/Theme-Song-ba7816bf.mp3",
+		"uploads?path=uploads/site/style.css":    "uploads/site/style.css",
 	} {
 		method := "POST"
 		if strings.HasPrefix(endpoint, "uploads?") {
@@ -112,6 +113,7 @@ func TestResourceRefusals(t *testing.T) {
 		{"POST", "assets?name=x.png", "", "emptyFile"},
 		{"POST", "assets?name=x.js", "x", "unsupportedFileType"},
 		{"POST", "assets?name=x.ttf&dir=uploads", "x", "unsupportedFileType"},
+		{"POST", "assets?name=x.png&dir=audio", "x", "unsupportedFileType"},
 		{"POST", "assets?name=x.png&dir=../x", "x", "notAssetPath"},
 		{"POST", "assets?name=x.png&dir=ds/base/assets", "x", "notAssetPath"},
 		{"PUT", "uploads?path=.history/go-journal.json", "x", "cannotKeep"},
@@ -128,6 +130,9 @@ func TestResourceRefusals(t *testing.T) {
 		check(t, request(h, tc.method, prefix+tc.path, tc.body, "secret"), 400, tc.code)
 	}
 	check(t, request(h, "POST", prefix+"assets?name=a.png", strings.Repeat("x", 20<<20+1), "secret"), 413, "fileTooLarge")
+	// a sound may be larger than a picture, up to 50 MB
+	check(t, request(h, "POST", prefix+"assets?name=a.mp3&dir=audio", strings.Repeat("x", 20<<20+1), "secret"), 200, "audio/a-")
+	check(t, request(h, "POST", prefix+"assets?name=b.mp3&dir=audio", strings.Repeat("x", 50<<20+1), "secret"), 413, "fileTooLarge")
 	if err := os.Symlink(filepath.Join(dir, "notes"), filepath.Join(dir, "uploads", "link")); err != nil {
 		t.Skip(err)
 	}

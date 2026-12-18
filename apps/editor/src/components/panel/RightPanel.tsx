@@ -30,7 +30,7 @@ import { ThemeTab } from './theme/ThemeTab';
 import { ReviewPane } from './panes/ReviewPane';
 import { JQueryBox } from './panes/JQueryBox';
 import { TemplateValues, TweaksTab } from './props/TemplateValues';
-import { AnimRow, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
+import { AnimRow, AudioProps, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
 import { SidebarSection } from '../../ui/sidebar';
 
 /**
@@ -86,6 +86,7 @@ function Inspector() {
   const slides = useStore((s) => s.kind === 'slides');
   const layoutOpen = useStore((s) => s.layout);
   const motion = useStore((s) => s.kind === 'motion');
+  const audioIndex = useStore((s) => (s.kind === 'motion' ? s.motionView?.audio ?? null : null));
   const isCanvas = useStore((s) => s.kind === 'design');
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
   const onStage = useStore(stageFile);
@@ -113,7 +114,8 @@ function Inspector() {
   } else if (tab === 'theme' && (slides || isCanvas)) {
     body = <ThemeTab />;
   } else if (motion) {
-    if (file && tab === 'code') {
+    if (audioIndex != null && !sel) body = <AudioProps index={audioIndex} />;
+    else if (file && tab === 'code') {
       body = (
         <>
           <div className="sec">
