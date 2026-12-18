@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "title": "Tingly Design Magic Move",
+  "formats": {
+    "wide": { "size": [1920, 1080] }
+  },
+  "fps": 30,
+  "order": ["grid", "focus", "done"],
+  "audio": []
+}

@@ -1,0 +1,14 @@
+#studio { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#studio > nav { display: flex; align-items: center; gap: 24px; padding: 16px 24px; background: #152940; color: white; }
+#studio > nav a { color: inherit; text-transform: capitalize; text-decoration: none; }
+#studio > nav [aria-current] { text-decoration: underline; text-underline-offset: 5px; }
+#studio > main { min-width: 0; }
+#studio > main > article { margin: 48px; }
+
+#studio dialog { margin: auto; width: min(380px, 90vw); padding: 24px; border: none; border-radius: 16px; color: #152940; background: white; }
+#studio dialog::backdrop { background: #15294044; }
+#studio dialog h2 { margin: 8px 0; }
+#studio dialog p { line-height: 1.6; margin: 16px 0; }
+#studio dialog a { margin-right: 20px; text-transform: capitalize; }
+#studio dialog form { text-align: right; }
+#studio dialog button { background: #152940; color: white; padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; }

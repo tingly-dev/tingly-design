@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { migrateSaved, sanitizeSaved, type AiSaved } from '@dc/core';
 import { CONFIG_FILE, LEGACY_AI_FILE } from './paths';
@@ -49,6 +49,8 @@ export interface Config {
   tools: {
     chrome?: string;
     chromeSandbox: boolean;
+    /** flags added to every Chrome launch (`--chrome-arg` is the command line's way, this the file's) */
+    chromeArgs?: string[];
     ffmpeg?: string;
   };
   versions: {
@@ -171,6 +173,10 @@ export function normalizeConfig(raw: unknown, warnings: string[] = []): { config
     tools: {
       chrome: text(tools.chrome),
       chromeSandbox: bool(tools.chromeSandbox) ?? true,
+      // only when there is something to pass: a file without flags keeps the shape it had
+      ...(Array.isArray(tools.chromeArgs) && tools.chromeArgs.some((a) => typeof a === 'string' && a.trim())
+        ? { chromeArgs: tools.chromeArgs.filter((a): a is string => typeof a === 'string').map((a) => a.trim()).filter((a) => a && !/[\r\n\0]/.test(a)).slice(0, 64) }
+        : {}),
       ffmpeg: text(tools.ffmpeg),
     },
     versions: {
@@ -296,3 +302,48 @@ export function saveAiSection(ai: ConfigAi): void {
 }
 
 export { CONFIG_FILE, LEGACY_AI_FILE };
+
+/** The `tools` settings a launch needs, read from the file as it is now. */
+export interface ToolsConfig {
+  chrome?: string;
+  chromeArgs: string[];
+  chromeSandbox: boolean;
+}
+
+/**
+ * Read the `tools` section without the rest of the config: Chrome can be pointed somewhere
+ * while the server runs, and the next probe should see it (the full config is read once at start).
+ */
+export function readToolsConfig(file: string = CONFIG_FILE): ToolsConfig {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return { chromeArgs: [], chromeSandbox: true };
+  }
+  const tools = isObject(raw) && isObject(raw.tools) ? raw.tools : {};
+  const chrome = text(tools.chrome);
+  const args = Array.isArray(tools.chromeArgs) ? tools.chromeArgs.filter((a): a is string => typeof a === 'string').map((a) => a.trim()).filter((a) => a && !/[\r\n\0]/.test(a)).slice(0, 64) : [];
+  return {
+    ...(chrome && !/[\r\n\0]/.test(chrome) ? { chrome } : {}),
+    chromeArgs: args,
+    chromeSandbox: bool(tools.chromeSandbox) ?? true,
+  };
+}
+
+let toolsRead: { version: string; value: ToolsConfig } | null = null;
+
+/** `readToolsConfig`, kept until the file changes. */
+export function toolsConfig(file: string = CONFIG_FILE): ToolsConfig {
+  let version = 'missing';
+  try {
+    const s = statSync(file);
+    version = `${s.mtimeMs}:${s.size}`;
+  } catch {
+    // no file: the defaults
+  }
+  if (toolsRead?.version === version) return toolsRead.value;
+  const value = readToolsConfig(file);
+  toolsRead = { version, value };
+  return value;
+}

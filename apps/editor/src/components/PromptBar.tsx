@@ -1,9 +1,11 @@
+import { builtinEnabled } from '../sdk/runtime';
 import { useTranslation } from 'react-i18next';
 import { elementLabel, attr, type Attachment } from '@dc/core';
 import { display, parsed, useCanvas, useStore } from '../store';
 import { delegateToClaude } from '../claude';
 import { KindRequestOptions, KindRequestSetup, useKindRequest } from './KindRequest';
 import { RequestBar } from './RequestBar';
+import { promptBoard } from './canvas/boardRead';
 
 /** The request bar of canvas, slides and motion: the pointed-at target, handed to Claude Code. */
 export function PromptBar() {
@@ -17,6 +19,7 @@ export function PromptBar() {
   const placeholder = slides ? t('prompt.placeholder.slides.claude') : motion ? t('prompt.placeholder.motion.claude') : t('prompt.placeholder.canvas.claude');
   const stageSlide = useStore((s) => s.slide);
   const stageScene = useStore((s) => s.motionView?.scene ?? null);
+  const page = useStore((s) => s.page);
   const file =
     sel?.kind === 'el' || sel?.kind === 'board'
       ? sel.file
@@ -28,7 +31,7 @@ export function PromptBar() {
           ? stageScene
             ? `scenes/${stageScene}.html`
             : undefined
-          : canvas.order[0];
+          : promptBoard(canvas, page);
   const tid = sel?.kind === 'el' ? sel.tid : null;
   const pointed = useStore((s) => {
     if (!file || tid === null) return null;
@@ -48,6 +51,7 @@ export function PromptBar() {
     return delegateToClaude(file, tid, req, files);
   };
 
+  if (!builtinEnabled('agent')) return null;
   return (
     <RequestBar
       variant="prompt"

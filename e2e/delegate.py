@@ -22,7 +22,6 @@ async def main():
         flow = pg.frame_locator('[data-board="Flow.dc.html"] iframe')
         await flow.locator('text=Translated').click()
         await expect(pg.locator('.prompt .target')).to_contain_text('Translated')
-        await pg.get_by_role('button', name='Claude Code', exact=True).click()
         await pg.locator('.prompt textarea').fill('Change this label to “Live translation” and make it bold')
         await pg.locator('.prompt .send').click()
         t = time.time()

@@ -16,6 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { buildSdk } from './sdk.mjs';
 import * as esbuild from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
@@ -40,6 +41,9 @@ await esbuild.build({
   format: 'esm',
   target: 'node20',
   legalComments: 'none',
+  // minified, with function and class names kept so a server stack trace still names where it came from
+  minify: true,
+  keepNames: true,
   // CommonJS dependencies call require(); give the ES module one
   banner: { js: "#!/usr/bin/env node\nimport { createRequire as __dcRequire } from 'node:module'; const require = __dcRequire(import.meta.url);" },
   // chokidar's optional macOS watcher is native; it falls back without it
@@ -80,6 +84,9 @@ writeFileSync(
       license: pkg.license,
       type: 'module',
       // `td` is the short alias for the same file; npx still picks the bin named like the package
+      peerDependencies: { react: '^19.0.0', 'react-dom': '^19.0.0' },
+      peerDependenciesMeta: { react: { optional: true }, 'react-dom': { optional: true } },
+      exports: await buildSdk(root, join(out, 'sdk')),
       bin: { 'tingly-design': 'cli.mjs', td: 'cli.mjs' },
       engines: pkg.engines,
       repository: pkg.repository,
@@ -97,6 +104,7 @@ writeFileSync(
   `# Tingly Design ${pkg.version}\n\n` +
     `Canvases, slides, design systems, dashboards, docs and motion pieces as plain files, with an editor.\n\n` +
     `\`\`\`\nnpx tingly-design            # open the editor\nnpx tingly-design --help     # new, list, check, export …\n\nnpm i -g tingly-design       # or install once: tingly-design and the short td are the same command\ntd new slides pitch\n\`\`\`\n\n` +
+    `Browser ESM: import { createDesignClient } from 'tingly-design/client'; use createDesignClient({ baseUrl: 'https://example.org/design/' }) before /api. HTTP routes and types: tingly-design/contract.\n\n` +
     `The command is described in [the command line guide](${pkg.homepage}/blob/main/docs/en/cli.md). ` +
     `A host such as Tingly Box runs \`node server.mjs\`; launch variables, the ready line and the host messages are in [Embedding](${pkg.homepage}/blob/main/docs/en/embedding.md).\n`,
 );
@@ -117,7 +125,7 @@ function thirdPartyNotices() {
 
 // The bundle is only what a host runs. Sample projects are a separate download and the repository's
 // development projects never ship, so a stray copy or a new dot-folder fails here rather than in a release.
-const ALLOWED = new Set(['cli.mjs', 'server.mjs', 'tingly-design.json', 'package.json', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_LICENSES.txt', 'editor', 'sandbox', 'scripts', '.claude']);
+const ALLOWED = new Set(['cli.mjs', 'server.mjs', 'tingly-design.json', 'package.json', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_LICENSES.txt', 'editor', 'sandbox', 'sdk', 'scripts', '.claude']);
 const stray = readdirSync(out).filter((n) => !ALLOWED.has(n));
 if (stray.length) throw new Error(`the bundle carries files it should not: ${stray.join(', ')}`);
 

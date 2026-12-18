@@ -6,7 +6,11 @@
   "description": "The editor's UI strings in every language it ships, and the one translator the editor, server and importer share.",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "sideEffects": false,
   "exports": {
+    "./launcher/en": "./src/locales/en/launcher.ts",
+    "./launcher/zh": "./src/locales/zh/launcher.ts",
+    "./launcher/ru": "./src/kindNames/ru.ts",
     ".": "./src/index.ts"
   },
   "scripts": {
@@ -18,6 +22,6 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }

@@ -21,6 +21,7 @@ import {
 } from '../../icons';
 import { ColorField, Field, Row, toLength } from '../fields';
 import { SidebarSection } from '../../../ui/sidebar';
+import { MotionStagger } from '../../motion/MotionPanel';
 
 /**
  * The inspector for a multi-selection (`.design/multi-select.md`): one field
@@ -31,6 +32,7 @@ import { SidebarSection } from '../../../ui/sidebar';
 export function MultiProps() {
   const { t } = useTranslation();
   const selected = useStore((s) => s.selected);
+  const motion = useStore((s) => s.kind === 'motion');
   const files = useStore((s) => s.files);
   const els = useMemo(() => selectedElements(useStore.getState()), [selected, files]);
   const state = useStore.getState();
@@ -117,6 +119,8 @@ export function MultiProps() {
           </button>
         </div>
       </div>
+
+      {motion && <MotionStagger els={editable} />}
 
       <fieldset className="pset" disabled={!editable.length}>
         <SidebarSection dense className="sec" title={t('panel.field.position')}>

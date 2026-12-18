@@ -5,7 +5,13 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "sideEffects": false,
   "exports": {
+    "./pptx": "./src/pptx.ts",
+    "./kinds": "./src/kinds.ts",
+    "./launcher": "./src/launcher.ts",
+    "./claudeDesign": "./src/claudeDesign.ts",
+    "./contract": "./src/contract.ts",
     ".": "./src/index.ts"
   },
   "scripts": {
@@ -13,14 +19,14 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "fflate": "^0.8.3",
-    "marked": "14.1.4",
-    "parse5": "^8.0.1",
+    "fflate": "^0.8.4",
+    "marked": "16.4.2",
+    "parse5": "^8.1.1",
     "saxes": "^6.0.0"
   },
   "devDependencies": {
-    "happy-dom": "^20.9.0",
-    "jquery": "^4.0.0",
-    "vitest": "^5.0.3"
+    "happy-dom": "^21.0.4",
+    "jquery": "^4.1.0",
+    "vitest": "^5.1.2"
   }
 }

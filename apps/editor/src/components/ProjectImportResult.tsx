@@ -4,7 +4,7 @@ import { PPTX_NOTES, pptxNote, type PptxDiagnostic, type PptxNote, type PptxRepo
 import { Dialog } from './Dialog';
 import { api } from '../api';
 import { download } from '../local';
-import { toast } from '../store';
+import { toast } from '../toasts';
 
 type Result = { name?: string; message?: string; diagnostics: PptxDiagnostic[]; report?: string; source?: string; slides?: PptxReport['slides']; finish: (open: boolean) => void };
 const useResult = create<{ result: Result | null }>(() => ({ result: null }));

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "title": "Launch teaser",
+  "formats": { "wide": { "size": [1920, 1080] } },
+  "fps": 30,
+  "order": ["intro", "cards"],
+  "audio": [],
+  "faces": {}
+}

@@ -108,18 +108,18 @@ async def main():
             pg.on('pageerror', lambda e: errs.append(str(e)))
             tag = f"{lang[:2]}-{scheme}"
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             if lang == 'zh-CN':
                 for kind, name in named.items():
                     await pg.goto(BASE + f'/?p={name}')
                     await pg.locator('header.topbar').wait_for(timeout=15000)
                     check(f'the linked {kind} project opens in its editor', await pg.locator('header.topbar').count() == 1)
                 await pg.goto(BASE + '/')
-                await pg.locator('.lcard[data-project]').first.wait_for()
-            card = pg.locator(f'.lcard[data-project="{named["design"]}"] .lpath')
+                await pg.locator('.lmain [data-project]').first.wait_for()
+            card = pg.locator(f'.lmain [data-project="{named["design"]}"] :is(.lpath, .c-path)')
             await expect(card).to_contain_text('/tmp/dc-folders-e2e/work/my tingly-box-console-canvas')
             check(f'[{tag}] a linked card shows its real folder', True)
-            await pg.locator(f'.lcard[data-project="{named["design"]}"]').scroll_into_view_if_needed()
+            await pg.locator(f'.lmain [data-project="{named["design"]}"]').scroll_into_view_if_needed()
             await pg.wait_for_timeout(2500)
             await shot(pg, f'card-{tag}')
 
@@ -127,6 +127,7 @@ async def main():
             target = os.path.join(TMP, f'brand-motion-{lang[:2]}')
             shutil.copytree(os.path.join(REPO, 'projects', 'tingly-design-motion'), target, ignore=shutil.ignore_patterns('.journal.jsonl', 'renders'))
             await pg.locator('.lnewbtn').click()
+            await pg.locator('.menu [data-new]').first.wait_for()
             news = await pg.locator('.menu [data-new]').evaluate_all('cs => cs.map(c => c.dataset.new)')
             check(f'[{tag}] the New project menu ends with open a folder', news[-1] == 'folder', str(news))
             await pg.locator('.menu [data-new="folder"] [role=menuitem], .menu [data-new="folder"] button').first.click()
@@ -145,7 +146,7 @@ async def main():
 
             # --- a folder with no project leads to New project, aimed there -------------------
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             fresh = os.path.join(TMP, f'site {lang[:2]}', 'design')
             await pg.locator('.lnewbtn').click()
             await pg.locator('.menu [data-new="folder"] [role=menuitem], .menu [data-new="folder"] button').first.click()
@@ -167,7 +168,7 @@ async def main():
 
             # --- a busy folder is refused before creating -------------------------------------
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             busy = os.path.join(TMP, 'busy')
             os.makedirs(busy, exist_ok=True)
             open(os.path.join(busy, 'notes.txt'), 'w').write('x')
@@ -202,12 +203,21 @@ async def main():
             # --- remove from list, undo ------------------------------------------------------
             if lang == 'zh-CN':
                 name = named['dashboard']
-                await pg.locator(f'[data-more="{name}"]').click()
+                # the launcher can still be settling from the dialog that just closed, and a click
+                # then lands before the card's handler does; retry until the menu is on screen
+                # (this races on untouched main too, under load)
+                for _ in range(3):
+                    await pg.locator(f'[data-more="{name}"]').click()
+                    try:
+                        await pg.locator('.menu').wait_for(timeout=1500)
+                        break
+                    except Exception:
+                        pass
                 await pg.locator('.menu').get_by_text('从列表移除').click()
-                await expect(pg.locator(f'.lcard[data-project="{name}"]')).to_have_count(0)
+                await expect(pg.locator(f'.lmain [data-project="{name}"]')).to_have_count(0)
                 check('remove from list takes the card away and keeps the folder', name not in links() and os.path.exists(os.path.join(TMP, 'work', 'my tingly-box-usage-dashboard', 'dash.json')))
                 await pg.locator('.toast button, .toasts button').first.click()
-                await expect(pg.locator(f'.lcard[data-project="{name}"]')).to_have_count(1)
+                await expect(pg.locator(f'.lmain [data-project="{name}"]')).to_have_count(1)
                 check('undo lists it again', name in links())
                 await pg.locator(f'[data-more="tingly-box-console-canvas"]').click()
                 check('a project in the projects folder has no remove from list', await pg.locator('.menu').get_by_text('从列表移除').count() == 0)
@@ -238,4 +248,8 @@ async def main():
     print(f"\n{len(results) - len(failed)}/{len(results)} passed")
     if failed: raise SystemExit(1)
 
-asyncio.run(main())
+# a run stopped by an exception (a timed-out wait) must not leave its projects behind: the next run refuses a dirty projects/
+try:
+    asyncio.run(main())
+finally:
+    cleanup()

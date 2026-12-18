@@ -58,12 +58,14 @@ export type ToRuntime =
       selected: number | null;
       /** every selected element in this file, for the multi-select outlines; `selected` is the primary */
       selection?: number[];
-      /** a slide file: the deck's typefaces and where its relative image paths live */
-      slide?: { head: string; base: string; still?: boolean; size?: [number, number] };
+      /** a slide file: the deck's typefaces (and, in an HTML deck, its shared `deck.css`) and where its relative image paths live; `html` draws it as ordinary HTML and CSS */
+      slide?: { head: string; base: string; images?: Record<string, string>; still?: boolean; size?: [number, number]; html?: boolean };
       /** a canvas artboard: the font faces of the design systems installed in the project (links and @font-face), loaded beside its markup */
       faces?: string;
       /** a canvas board: where the project's files are served, for relative paths such as assets/logo.png */
       base?: string;
+      /** a canvas board: project pictures the host already read (a protected backend), by path, used before `base` */
+      images?: Record<string, string>;
       /** a motion scene (with `slide`): drawn in one format, stopped at a time */
       motion?: MotionStageInfo;
     }
@@ -81,7 +83,8 @@ export type ToRuntime =
   | { dc: 'align'; tids: number[]; axis: 'x' | 'y'; where: 'start' | 'center' | 'end'; group: number }
   | { dc: 'distribute'; tids: number[]; axis: 'x' | 'y'; group: number }
   | { dc: 'mode'; mode: Mode }
-  | { dc: 'export'; id: string; scale: number; tid?: number }
+  /** a picture of the board or one element; `fontCss` is its web fonts inlined by the host (`fontCss`), since a picture drawn in a foreignObject cannot fetch them; `waitForAssets` waits for a fresh frame's pictures and fonts first */
+  | { dc: 'export'; id: string; scale: number; tid?: number; fontCss?: string; waitForAssets?: boolean }
   /** the artboard as drawn, as a standalone page (the canvas's PDF) */
   | { dc: 'snapshot'; id: string }
   /** start retyping an element's text in place */
@@ -90,8 +93,11 @@ export type ToRuntime =
   | { dc: 'step'; step: number }
   /** a motion scene: show this time (ms from the scene's start) without rendering again */
   | { dc: 'seek'; t: number; landed?: boolean }
+  /** a motion scene: replay one element with an entrance or exit it does not have yet (a hovered preset), until null; nothing is written */
+  | { dc: 'motionPreview'; preview: MotionPreview | null }
   /** where the artboard's root element is drawn and positioned, for a cross-artboard drop (`.design/element-move.md`) */
-  | { dc: 'measureRoot'; id: string };
+  /** `at`, in the artboard's own px: also say which picture slot is under that point (a picture dropped there fills it) */
+  | { dc: 'measureRoot'; id: string; at?: { x: number; y: number } };
 
 /** The artboard root as the runtime measures it, for placing an element dropped in from another artboard. */
 export interface RootMeasure {
@@ -104,6 +110,17 @@ export interface RootMeasure {
   scrollTop: number;
   /** the root's computed position; static roots get position:relative before an absolute child goes in */
   position: string;
+  /** the tid of the `data-picture-slot` box under `at`, when asked and there is one drawn once */
+  slot?: number;
+}
+
+/** A preset tried on the stage (`.design/motion-stack.md` §6): the element plays `value` in place of its `name` attribute, looping from `from` to `to` (scene ms). */
+export interface MotionPreview {
+  tid: number;
+  name: string;
+  value: string;
+  from: number;
+  to: number;
 }
 
 /** How a motion scene is drawn on the editor stage. */
@@ -116,11 +133,17 @@ export interface MotionStageInfo {
   t: number;
   /** draw every element landed, the scene read as a page: the playhead sits on the scene's first moment */
   landed?: boolean;
+  /** the selected element's motion path takes drags (its key dots write `x` / `y` keys); false draws it only */
+  pathEditable?: boolean;
 }
 
 export type FromRuntime =
   | { dc: 'ready' }
+  /** the frame committed a render: its DOM holds `source` now, so a picture can be taken of it */
+  | { dc: 'rendered'; file: string; source: string }
   | { dc: 'select'; tid: number | null; shift: boolean; meta: boolean; x: number; y: number }
+  /** a motion path's key dot was dragged: move the element's `x` / `y` keys at scene time `t` by `dx` / `dy` stage px */
+  | { dc: 'pathKey'; tid: number; t: number; dx: number; dy: number }
   /** a marquee released on empty stage space: the elements it touched (tids in this file) */
   | { dc: 'marquee'; tids: number[]; shift: boolean; meta: boolean }
   /** the declarations a batch command worked out for one file, written as one undo group (`group` when the editor asked for it) */
@@ -139,7 +162,7 @@ export type FromRuntime =
    * called off (`cancel`). Points are the artboard's own px; they go past its edges. The source element is
    * dimmed while the editor draws the shadow, and the editor decides which artboard it lands on.
    */
-  | { dc: 'elDrag'; phase: 'start' | 'move' | 'end' | 'cancel'; tid: number; rect: { x: number; y: number; w: number; h: number }; width: number; x: number; y: number; grab: { x: number; y: number }; alt: boolean; shift: boolean }
+  | { dc: 'elDrag'; phase: 'start' | 'move' | 'end' | 'cancel'; tid: number; rect: { x: number; y: number; w: number; h: number }; width: number; x: number; y: number; grab: { x: number; y: number }; duplicate: boolean; axisLock: boolean }
   /** the root measured after `measureRoot`, for a drop from another artboard */
   | { dc: 'rootRect'; id: string; measure: RootMeasure }
   /** the selected element resized by its handles: declarations to set (null removes one) */
@@ -181,12 +204,17 @@ export type FromExecutor =
 
 /** Messages between the dashboard editor and the frame its page runs in. */
 export type ToDash =
-  | { dc: 'dash-page'; files: Record<string, string>; datasets: string[]; params: Params; theme: 'light' | 'dark'; link: string; mode: 'page' | 'data' }
+  /** `lang`: the page's own language (dash.json `lang`), set on #dash-root; `hold`: start held (see `dash-hold`); `foot`: see `dash-foot` */
+  | { dc: 'dash-page'; files: Record<string, string>; datasets: string[]; params: Params; theme: 'light' | 'dark'; link: string; mode: 'page' | 'data'; lang?: string; hold?: boolean; foot?: number }
   /** datasets' data; a query with a loader comes as `raw` for the page's loader to turn into rows */
   | { dc: 'dash-data'; states: Record<string, DataState>; raw?: Record<string, { answer: unknown; args: Record<string, unknown> }> }
   | { dc: 'dash-params'; params: Params }
   | { dc: 'dash-theme'; theme: 'light' | 'dark' }
   | { dc: 'dash-mode'; mode: 'page' | 'data' }
+  /** the person is looking at the page's sources or code: a page that plays (a visual short) holds still (`#dash-root[data-dash-hold]`) */
+  | { dc: 'dash-hold'; on: boolean }
+  /** how much of the frame's foot the floating request bar covers, in px: `--dash-foot` on #dash-root, so a page that fits the frame (a visual short) stops above it */
+  | { dc: 'dash-foot'; px: number }
   /** light up the marks of these sources (Sources hovered or opened) */
   | { dc: 'dash-spot'; ids: string[] }
   | { dc: 'dash-call-result'; call: number; answer?: unknown; error?: string }

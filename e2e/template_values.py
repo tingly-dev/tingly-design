@@ -63,6 +63,18 @@ async def main():
             sec = pg.locator('.panel .tvals')
             await expect(sec.locator('h3')).to_have_text('Template values')
             check('nothing selected lists a section of template values', True)
+            # The tab indicator alone used to change; check the body after real clicks too.
+            canvas_name = pg.get_by_label('Canvas name', exact=True)
+            for tab in ('code', 'tweaks', 'props'):
+                button = pg.locator(f'.panel [data-tab="{tab}"]')
+                await button.click()
+                await expect(button).to_have_attribute('aria-selected', 'true')
+                if tab == 'code':
+                    await expect(pg.locator('.panel .pset')).to_have_text('Select an artboard or element to view its code.')
+                else:
+                    await expect(sec).to_be_visible()
+                await expect(canvas_name).to_have_count(1 if tab == 'props' else 0)
+            check('without selection each inspector tab shows its own content', True)
             groups = sec.locator('.tvgroup')
             check('one group per artboard that declares values, none for the plain one', await groups.count() == 2 and await sec.locator('[role=group][aria-label="Plain"]').count() == 0, await groups.count())
             check('groups follow the canvas order', await groups.nth(0).get_attribute('aria-label') == 'Cover' and await groups.nth(1).get_attribute('aria-label') == 'Poster')

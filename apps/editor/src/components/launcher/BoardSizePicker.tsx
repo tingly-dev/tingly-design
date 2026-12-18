@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BOARD_GROUPS, BOARD_SIZES, type BoardGroup, boardSizeOf, validSize } from '@dc/core';
+import { BOARD_GROUPS, BOARD_SIZES, type BoardGroup, boardSizeOf, SIZE_RANGE, validSize } from '@dc/core';
 import { Ratio } from './Ratio';
 import { forgetSize, readSizes, sameSize, type Size } from '../motion/motionSizes';
 import { Close } from '../icons';
@@ -17,11 +17,12 @@ export function BoardSizePicker({ value, onChange, kind = 'design' }: { value: S
   const [mine, setMine] = useState(() => readSizes().mine.filter((s) => !boardSizeOf(s)));
   const own = mine.some((s) => sameSize(s, value));
   const [custom, setCustom] = useState<{ w: string; h: string } | null>(null);
-  const typed = custom ? validSize([custom.w, custom.h]) : null;
-  const num = (v: string) => v.replace(/[^\d]/g, '').slice(0, 4);
+  // Don't silently turn a pasted decimal, negative or overlong value into another size.
+  const parse = ({ w, h }: { w: string; h: string }) => /^\d+$/.test(w) && /^\d+$/.test(h) ? validSize([w, h]) : null;
+  const typed = custom && parse(custom);
   const edit = (c: { w: string; h: string }) => {
     setCustom(c);
-    onChange(validSize([c.w, c.h]));
+    onChange(parse(c));
   };
   const [picked, setPicked] = useState<BoardGroup | 'mine' | 'custom'>(preset?.group ?? (own ? 'mine' : value ? 'custom' : 'screen'));
   const tab = picked;
@@ -56,10 +57,10 @@ export function BoardSizePicker({ value, onChange, kind = 'design' }: { value: S
         </div>
         {tab === 'custom' ? (
           <div className="szcustom">
-            <input className="input" inputMode="numeric" aria-label={t('launcher.new.sizeWidth')} value={custom?.w ?? String(value?.[0] ?? '')} onChange={(e) => edit({ w: num(e.target.value), h: custom?.h ?? String(value?.[1] ?? '') })} />
+            <input className="input" inputMode="numeric" aria-label={t('launcher.new.sizeWidth')} value={custom?.w ?? String(value?.[0] ?? '')} onChange={(e) => edit({ w: e.target.value, h: custom?.h ?? String(value?.[1] ?? '') })} />
             <span>×</span>
-            <input className="input" inputMode="numeric" aria-label={t('launcher.new.sizeHeight')} value={custom?.h ?? String(value?.[1] ?? '')} onChange={(e) => edit({ w: custom?.w ?? String(value?.[0] ?? ''), h: num(e.target.value) })} />
-            <span className={`hint${custom && !typed ? ' bad' : ''}`}>{custom && !typed ? t('launcher.new.sizeInvalid') : t(kind === 'motion' ? 'launcher.new.sizeCustomFor' : 'launcher.new.boardCustomFor')}</span>
+            <input className="input" inputMode="numeric" aria-label={t('launcher.new.sizeHeight')} value={custom?.h ?? String(value?.[1] ?? '')} onChange={(e) => edit({ w: custom?.w ?? String(value?.[0] ?? ''), h: e.target.value })} />
+            <span className={`hint${custom && !typed ? ' bad' : ''}`}>{custom && !typed ? t('launcher.new.sizeInvalid', { ...SIZE_RANGE }) : t(kind === 'motion' ? 'launcher.new.sizeCustomFor' : 'launcher.new.boardCustomFor', { ...SIZE_RANGE })}</span>
           </div>
         ) : tab === 'mine' ? (
           <div className="szrow" role="radiogroup" aria-label={t('launcher.new.sizeMineGroup')}>

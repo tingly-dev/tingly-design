@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { bindWindowDrag } from '../windowDrag';
 import { BOARD_GROUPS, BOARD_SIZES, type Size } from '@dc/core';
 import { addBoardOfSize, addPage, deletePage, movePage, renamePage, shiftPage } from '../../actions';
 import { useCanvas, useStore, type Tool } from '../../store';
@@ -13,6 +14,7 @@ import {
   Caret,
   Cursor,
   Frame,
+  SectionI,
   Hand,
   LineI,
   Note,
@@ -109,9 +111,7 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
       setDrop(target);
     };
     const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
+      detach();
       if (!active) return;
       justDragged.current = true;
       setTimeout(() => (justDragged.current = false), 0);
@@ -119,9 +119,7 @@ function PagesMenu({ onClose, x, y }: { onClose: () => void; x: number; y: numbe
       setDrop(null);
       if (before !== undefined) movePage(id, before);
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    const detach = bindWindowDrag({ move, up, cancel: up });
   };
   return (
     <Menu x={x} y={y} onClose={onClose} label={t('app.pages.label')}>
@@ -268,11 +266,11 @@ export function LeftBar() {
       <button
         ref={frameBtn}
         className="tb"
-        aria-pressed={tool === 'frame'}
+        aria-pressed={tool === 'frame' || tool === 'section'}
         aria-haspopup="menu"
         aria-label={t('app.tool.frame')}
         title={t('app.tool.withKeys', { label: t('app.tool.frame'), keys: 'A' })}
-        onClick={() => (tool === 'frame' ? useStore.setState({ tool: 'select' }) : setMenu('frame'))}
+        onClick={() => (tool === 'frame' || tool === 'section' ? useStore.setState({ tool: 'select' }) : setMenu('frame'))}
       >
         <Frame />
         <span className="caret">
@@ -308,6 +306,15 @@ export function LeftBar() {
             icon={<Frame />}
             onSelect={() => {
               useStore.setState({ tool: 'frame', mode: 'edit' });
+              setMenu(null);
+            }}
+          />
+          <MenuItem
+            label={t('app.tool.sectionDraw')}
+            keys="⇧S"
+            icon={<SectionI />}
+            onSelect={() => {
+              useStore.setState({ tool: 'section', mode: 'edit' });
               setMenu(null);
             }}
           />

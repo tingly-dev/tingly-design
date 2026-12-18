@@ -171,6 +171,39 @@
   overflow-y: auto;
 }
 
+
+/* A menu entry takes focus when the menu opens (Menu.tsx), but that focus is not a highlight: only
+   the keyboard's own navigation (`.nav`, set by the arrows or Tab) and the pointer light a row,
+   so the two never light together and the first paint has no highlighted row. A picked row keeps
+   its selected background either way; the theme's focus ring is left to the lit background. */
+
+.menu .mi:focus-visible,
+.menu .mi.Mui-focusVisible {
+  outline: none;
+}
+
+
+.menu:not(.nav) .mi:focus:not(.Mui-selected),
+.menu:not(.nav) .mi.Mui-focusVisible:not(.Mui-selected) {
+  background-color: transparent;
+}
+
+
+.menu.nav .mi:hover:not(.Mui-selected):not(:focus) {
+  background-color: transparent;
+}
+
+
+.menu.nav .mi:focus,
+.menu.nav .mi.Mui-focusVisible {
+  background-color: var(--hover);
+}
+
+
+.menu .mi.Mui-disabled:hover {
+  background-color: transparent;
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;
@@ -235,6 +268,21 @@
 }
 
 
+/* a chunk that did not arrive: the browser's own message and a hint, then the two ways out */
+.project-loading .detail {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+
+.project-loading .load-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+
 .project-loading a.btn {
   text-decoration: none;
 }
@@ -265,4 +313,12 @@
   background: var(--panel);
   border: 1px solid var(--line-2);
   box-shadow: var(--float-shadow);
+}
+
+
+/* a preview's notice (no project of the kind, or a project of another kind): its two ways out sit side by side */
+.project-loading .preview-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
 }

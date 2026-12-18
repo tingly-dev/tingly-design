@@ -29,7 +29,7 @@ const HELP = `Usage: pnpm verify [--changed|--all|baseline-debt] [options] [suit
   --json                 print the plan as JSON; run nothing
   --markdown             print the plan as a Markdown summary
   --list-suites          print the suite names on one line; run nothing
-  --no-core              do not run pnpm test/typecheck/knip/depcheck
+  --no-core              do not run pnpm test/typecheck/knip/depcheck/architecture
   --no-e2e               do not run the e2e suites
   baseline-debt          read-only list of baseline-affecting commits since the last recording
   -h, --help             this text`;
@@ -134,7 +134,9 @@ console.log(formatPlan(plan, { markdown: opts.markdown }));
 if (plan.budget.over) {
   const message = `verify: over budget (~${plan.budget.seconds}s / ${plan.budget.maxSeconds}s, ${plan.budget.impactSuites} / ${plan.budget.maxImpactSuites} impact suites); this is a warning, not a failure`;
   console.error(`WARNING: ${message}`);
-  if (process.env.GITHUB_ACTIONS === 'true') console.log(`::warning title=verify::${message}`);
+  // --markdown is appended to $GITHUB_STEP_SUMMARY, where a workflow command would be plain text;
+  // the budget line in the plan already says it is over, so keep the summary clean.
+  if (process.env.GITHUB_ACTIONS === 'true' && !opts.markdown) console.log(`::warning title=verify::${message}`);
 }
 if (opts.dryRun) process.exit(0);
 
@@ -150,6 +152,7 @@ if (!opts.noCore) {
   run('pnpm', ['typecheck']);
   run('pnpm', ['knip']);
   run('pnpm', ['depcheck']);
+  run(process.execPath, ['script/check/check.mjs', 'architecture']);
 }
 if (!opts.noE2e && plan.suites.length) {
   run(process.env.PYTHON ?? 'python3', ['e2e/run.py', ...plan.suites]);

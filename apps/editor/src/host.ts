@@ -1,4 +1,5 @@
-import { HOST_CAPABILITIES, isHostMessage, parseHello, type HostCapability, type HostCapabilities } from '@dc/core';
+import { host } from './sdk/runtime';
+import { HOST_CAPABILITIES, isHostMessage, surfaceSearch, parseHello, type HostCapability, type HostCapabilities, type ProjectKind, type Surface } from '@dc/core';
 import { at } from './base';
 import { currentLanguage, setLanguage } from './i18n';
 import { setTheme, type ThemeInput } from './theme';
@@ -38,7 +39,19 @@ function parentOrigin(): string | null {
 const TARGET_ORIGIN = EMBEDDED ? parentOrigin() : null;
 
 export type ToHost =
-  | { type: 'tingly-design:ready'; version: string | null; protocol: number | null; project: string | null; search: string; language: string; capabilities: HostCapability[] }
+  | {
+      type: 'tingly-design:ready';
+      version: string | null;
+      protocol: number | null;
+      project: string | null;
+      search: string;
+      language: string;
+      capabilities: HostCapability[];
+      /** Which product surface this frame shows. */
+      surface: Surface;
+      /** The kind of the open project, when one is open and its files name a kind. */
+      kind?: ProjectKind;
+    }
   | { type: 'tingly-design:location'; project: string | null; search: string };
 
 /** What the host declared in its hello; empty until one arrives. */
@@ -55,8 +68,12 @@ function tell(m: ToHost): void {
 
 const projectOf = (search: string) => new URLSearchParams(search).get('p');
 
-/** Loaded: the host learns our version, where we are, and the capabilities this version understands. */
-export function announceReady(health: { version?: string; protocol?: number } | null): void {
+/**
+ * Loaded: the host learns our version, where we are, which surface we show, and the capabilities
+ * this version understands. A console announces once its project's kind is known, so one `ready`
+ * per page load carries the complete picture.
+ */
+export function announceReady(health: { version?: string; protocol?: number } | null, surface: Surface, kind?: ProjectKind): void {
   tell({
     type: 'tingly-design:ready',
     version: health?.version ?? null,
@@ -65,33 +82,25 @@ export function announceReady(health: { version?: string; protocol?: number } | 
     search: location.search,
     language: currentLanguage(),
     capabilities: [...HOST_CAPABILITIES],
+    surface,
+    ...(kind ? { kind } : {}),
   });
 }
 
 /** history.replaceState for the editor's own address (slide, tab, view), told to the host. */
 export function replaceUrl(url: URL): void {
+  if (host) return;
   history.replaceState(null, '', url);
   tell({ type: 'tingly-design:location', project: projectOf(url.search), search: url.search });
 }
 
 /** Go to a project, or back to the launcher. A page load, like following a link. */
 export function goTo(project: string | null): void {
+  if (host) return host.navigate?.(project);
   location.href = project ? `${at('')}?p=${encodeURIComponent(project)}` : at('');
 }
 
-const PROJECT_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-
-/** The host may open a project, or the launcher, from its own navigation. */
-function openFromHost(project: string | null | undefined, search: string | undefined): void {
-  if (typeof search === 'string' && search.startsWith('?') && PROJECT_NAME.test(projectOf(search) ?? '')) {
-    location.href = at('') + search;
-    return;
-  }
-  if (project == null || project === '') goTo(null);
-  else if (typeof project === 'string' && PROJECT_NAME.test(project)) goTo(project);
-}
-
-/** One message from the host: the three it may ask of us, and its capability declaration. */
+/** One message from the host: the four it may ask of us, and its capability declaration. */
 function onHostMessage(e: MessageEvent): void {
   if (e.source !== window.parent && e.source !== window.opener) return;
   // with a known parent origin, only messages from it; without one, the source check above stands
@@ -99,8 +108,11 @@ function onHostMessage(e: MessageEvent): void {
   const d: unknown = e.data;
   if (!isHostMessage(d)) return;
   switch (d.type) {
-    case 'tingly-design:open':
-      return openFromHost(d.project, d.search);
+    case 'tingly-design:open': {
+      const search = surfaceSearch(d);
+      if (search !== null) location.href = at('') + search;
+      return;
+    }
     case 'tingly-design:set-theme':
       if (d.theme) setTheme(d.theme as ThemeInput);
       return;

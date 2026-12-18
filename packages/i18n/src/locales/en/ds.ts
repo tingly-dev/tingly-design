@@ -51,11 +51,14 @@ export default {
   nav: {
     overview: 'Overview',
     colors: 'Colors',
-    type: 'Type',
-    space: 'Spacing & radius',
+    type: 'Typography',
+    spacing: 'Spacing',
+    radius: 'Corner radius',
+    shadow: 'Shadows',
     doc: 'Doc',
     components: 'Components',
     assets: 'Assets',
+    files: 'Files',
     issues: 'Issues',
   },
   glance: {
@@ -110,6 +113,21 @@ export default {
     noteSizes: 'Drawn as a document wearing this system: its colours and faces. Type sizes come from the doc, because this system has no doc text styles.',
     noteAppendix: 'The generated “Consuming this system” section is left out.',
   },
+  locked: {
+    why: {
+      code: 'This system is kept in step with its code: Claude Code’s /design-sync writes every file each time it runs. Change it in the code and run /design-sync again.',
+      off: 'Editing is turned off for this system.',
+    },
+    refused: {
+      code: 'This system is synced from its code: change it there and run /design-sync again, or choose “Edit here anyway”.',
+      off: 'Editing is turned off for this system: choose “Edit here anyway” to turn it on.',
+    },
+    unlock: 'Edit here anyway',
+    unlocked: {
+      code: 'You can edit it here now. A later /design-sync replaces what you change here; Undo turns editing off again.',
+      off: 'Editing is on. Undo turns it off again.',
+    },
+  },
   section: {
     editLabel: 'Edit {{path}}',
     empty: 'Write the brand book here: content principles, visual foundations, iconography, with real examples; usage rules should name tokens.',
@@ -119,6 +137,11 @@ export default {
     none: 'No issues: every token can be read.',
   },
   components: {
+    propsLabel: '{{name}} props',
+    prop: 'Prop',
+    propType: 'Type',
+    propNote: 'Note',
+    required: 'Required',
     previewTitle: '{{comp}} preview',
     namePrompt: 'Component name (an English identifier, e.g. Button)',
     readmeStub: 'One sentence on what it is and when to use it.',
@@ -134,6 +157,7 @@ export default {
     bundleHint: 'components/bundle.js defines window.{{name}}; every preview loads it, tokens.css and bundle.css first.',
   },
   assets: {
+    unavailable: 'You can’t list or upload assets here.',
     fontSample: 'Aa',
     download: 'Download',
     downloadName: 'Download {{name}}',
@@ -186,11 +210,25 @@ export default {
     noFonts: 'No font files; the styles use system fonts.',
     uploadFonts: '+ Upload font files',
   },
+  lastChange: {
+    line: 'Last change: {{by}} · {{when}}',
+    lineVia: 'Last change: {{by}} via {{via}} · {{when}}',
+    ci: 'A pipeline ({{via}}) writes this system: its next run may overwrite changes made here.',
+  },
+  filesView: {
+    title: 'Files',
+    hint: 'Every file in this system’s folder. Those marked generated (tokens.css, manifest.json, the cards under api/) are rewritten by the page from the others; never edit them by hand.',
+  },
   families: {
-    title: 'Spacing, radius & shadow',
     spacing: 'Spacing',
-    radius: 'Radius',
-    shadow: 'Shadow',
+    radius: 'Corner radius',
+    shadow: 'Shadows',
+    empty: {
+      spacing: 'No spacing values yet.',
+      radius: 'No corner radii yet.',
+      shadow: 'No shadows yet.',
+      other: 'No {{name}} tokens yet.',
+    },
     value: '{{name}} value',
     usageLabel: '{{name}} usage',
     usagePlaceholder: 'Usage',

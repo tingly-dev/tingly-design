@@ -2,9 +2,10 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": [
     ".research/**",
+    "apps/editor/test/preview-host.tsx",
+    "apps/editor/test/portal-host.tsx",
     "packages/core/test/fixtures/**",
     "projects/**",
-    "apps/editor/src/components/icons.tsx",
     "packages/ui/src/components/**"
   ],
   "ignoreExportsUsedInFile": true,
@@ -15,12 +16,29 @@
     ".": {
       "entry": [
         "scripts/*.mjs",
-        "script/check/*.mjs"
+        "script/check/*.mjs",
+        "go/card.js",
+        "go/script/blank.mjs",
+        "go/script/archive-roundtrip.mjs",
+        "go/script/agent.mjs",
+        "go/script/core.mjs",
+        "go/script/core-entry.ts",
+        "go/core.js"
       ]
+    },
+    "examples/sdk-host": {
+      "ignoreBinaries": ["vite"]
     },
     "apps/editor": {
       "entry": [
-        "src/headless.ts"
+        "src/headless.ts",
+        "src/sdk/index.ts",
+        "src/sdk/preview.tsx",
+        "src/sdk/portal.ts",
+        "test/host.tsx",
+        "test/preview.test.tsx",
+        "test/portal.test.tsx",
+        "vite.sdk.config.ts"
       ]
     },
     "apps/server": {

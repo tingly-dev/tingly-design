@@ -1,6 +1,6 @@
 # 对话放在右侧一栏：把左边留给类型自己的列表
 
-状态：**未采纳**（保留取舍）。#465 曾选“对话在右侧、顶掉右侧面板”；用户判断那样会丢掉“对话和属性同屏”，最终改为 **对话固定最左、类型列表整体右移、右侧面板独立**，现行设计见 [chat-panel.md](./chat-panel.md)。位置菜单、外壳 `ChatShell`、`ListColumn` 都已删除；本文件里“右侧一栏”的部分只作为被否掉的方案保留。设计方案见 issue [#463](https://github.com/tingly-dev/tingly-design/issues/463)，板子在 `projects/tingly-design-ui-canvas` 的 “The conversation and the left side” 和 “The conversation pane”。
+状态：**部分采纳**。对话放在右侧这一点在 #882 回来了，但不是本文的“一个独立面板”，而是右栏页签条里的一个页签（现行设计见 [chat-panel.md](./chat-panel.md)）；本文的位置菜单、外壳 `ChatShell`、`ListColumn` 早已删除，下面的数值和“对话顶掉右侧面板”的布局只作为取舍保留。设计方案见 issue [#463](https://github.com/tingly-dev/tingly-design/issues/463)。
 
 ## 1. 问题
 
@@ -84,7 +84,7 @@
 
 ### 3.4 输入区
 
-- 仍然是同一个 `RequestBar`：作用范围、附件、输入、发送 / 停止、上下文标记都不变，只是容器从“底部卡片 / 左列脚下”换成“右栏脚下”。
+- 仍然是同一个 `RequestBar`：作用范围、附件、输入、发送 / 停止、新对话按钮都不变，只是容器从“底部卡片 / 左列脚下”换成“右栏脚下”。
 - 对话面板里不出现历史按钮和折叠按钮：记录本身就是历史；折叠只属于底部卡片。
 - **切面板不丢草稿**：草稿放进 store（或 portal 同一个输入框，不重建），底部 ↔ 面板来回时没发出的字还在。这条和 [#258](https://github.com/tingly-dev/tingly-design/issues/258) 的“换位置丢字”一起做；面板开合比原来的位置菜单更常发生，不能再留着。
 - `⌘/Ctrl+J` 在两种位置都把光标放进输入框；面板关着时先展开底部卡片。

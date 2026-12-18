@@ -14,6 +14,8 @@ import {
   slideLayout,
   starterLayoutSource,
   STARTER_LAYOUTS,
+  insertPageAfter,
+  reconcileSlideOrder,
   uniqueSlideId,
   withSlideId,
   type DeckJson,
@@ -188,11 +190,7 @@ export function addSlideFromLayout(after: string | null, layoutId: string | null
   edit(slideFile(id), () => source, { actor: 'human', summary: t('slides.journal.slideCreated'), undoable: false, group });
   editDeck(
     (d) => {
-      const order = d.order.filter((x) => ids.includes(x));
-      for (const x of ids) if (!order.includes(x)) order.push(x);
-      const at = after ? order.indexOf(after) + 1 : order.length;
-      order.splice(at > 0 ? at : order.length, 0, id);
-      d.order = order;
+      d.order = insertPageAfter(reconcileSlideOrder(d.order, ids), id, after);
     },
     t('slides.journal.slideAdded', { id }),
     true,

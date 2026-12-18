@@ -1,10 +1,13 @@
+import { editorQuery, showExports } from '../../sdk/runtime';
 import { Box } from '@mui/material';
 import { ItemMenuItems } from '../ItemMenu';
+import { tabLink } from '../../pageLink';
 import { Menu, MenuItem } from '../Menu';
 import { RowMenu } from '../RowMenu';
 import { InlineRename } from '../InlineRename';
 import { SideResizer } from '../SideResizer';
-import { KindChat, KindJournal } from '../KindOverlays';
+import { KindJournal } from '../KindOverlays';
+import { ChatColumn } from '../ChatPane';
 import { SidebarHeader, SidebarRow, SidebarSection } from '../../ui/sidebar';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import {
@@ -29,12 +32,12 @@ import {
 } from '@tabler/icons-react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { DOC_FULL_COLUMN, DOC_WIDTHS, docColumnOf, docDecorCss, docLookCss, docLookVars, docsViewContext, captionsAsFigures, lookFontCss, outlineOf, tabFile, tabOrder, wordCount, type DocJson, type DocWidth } from '@dc/core';
+import { DOC_FULL_COLUMN, DOC_WIDTHS, docColumnOf, docDecorCss, docLookCss, docLookVars, docsViewContext, captionsAsFigures, lineOfText, lookFontCss, outlineOf, pageStems, tabFile, tabOrder, wordCount, type DocJson, type DocWidth } from '@dc/core';
 import { api, type DeletedTabGroup } from '../../api';
 import { display, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
 import { addTab, deleteTab, duplicateTab, docsImport, editDoc, moveTab, openTab, renameTab, restoreDeletedTab, useComments, useCurrentTab, useDocIndex, useDocs } from './docs';
-import { htmlToPng } from '../../imageExport';
+import { htmlToPng, fileStem } from '../../imageExport';
 import { Versions } from './Versions';
 import { AskClaude } from '../AskClaude';
 import { DocEditor, docEditor, pickImage } from './DocEditor';
@@ -42,10 +45,12 @@ import { useDocTransaction } from './useDocTransaction';
 import { BlockBar, downloadTableCsv } from './BlockBar';
 import { CommentsRail } from './Comments';
 import { FileMenu, imageExportItems, type ExportItem } from '../FileMenu';
-import { CopyPicture, FilePdf, FileText, FileWord, Palette, Wechat } from '../icons';
+import { Close, CopyPicture, FilePdf, FileText, FileWord, Palette, Wechat } from '../icons';
 import { DocTheme } from './DocTheme';
 import { currentDocLook, systemFontBase, useDocLook } from './docLookState';
 import { exportWechat, WechatPreview } from './WechatPreview';
+import { docHtml } from './docHtml';
+import { watchDocs } from './selfCheck';
 import { t as tNow } from '../../i18n';
 import { copyDocMarkdown, saveDocMarkdown } from './markdownExport';
 import { saveDocWord } from './wordExport';
@@ -86,6 +91,7 @@ function TabRow({ id, title, sub, current, first, last }: { id: string; title: s
             onDuplicate={() => duplicateTab(id)}
             onEarlier={first ? null : () => moveTab(id, -1)}
             onLater={last ? null : () => moveTab(id, 1)}
+            onCopyLink={tabLink(id)}
             onRename={() => setRenaming(true)}
             onDelete={() => void deleteTab(id)}
           />
@@ -236,7 +242,7 @@ function Toolbar() {
           {b(i(IconColumnInsertRight), false, () => e.chain().focus().addColumnAfter().run(), t('docs.toolbar.colRight'))}
           {b(i(IconRowRemove), false, () => e.chain().focus().deleteRow().run(), t('docs.toolbar.deleteRow'))}
           {b(i(IconColumnRemove), false, () => e.chain().focus().deleteColumn().run(), t('docs.toolbar.deleteCol'))}
-          {b(i(IconFileTypeCsv), false, () => downloadTableCsv(e), t('docs.toolbar.tableCsv'))}
+          {showExports() && b(i(IconFileTypeCsv), false, () => downloadTableCsv(e), t('docs.toolbar.tableCsv'))}
         </>
       )}
       {b(i(IconPhoto), false, () => pickImage(e), t('docs.block.image'))}
@@ -265,37 +271,12 @@ function Toolbar() {
   );
 }
 
-/** The doc as one page of HTML: every tab in order, images from the project. */
-function docHtml(d: DocJson, only?: string): string {
-  const s = useStore.getState();
-  const project = s.project!;
-  const parts = tabOrder(d)
-    .filter((t) => !only || t.id === only)
-    .map((t) => {
-      const md = (display(s, tabFile(t.id)) ?? '').replace(/\]\((\.\.\/)?((?:assets|uploads)\/[^)\s]+)\)/g, (_m, _p, path) => `](${api.rawBase(project)}${path})`);
-      return `<section class="tab">${captionsAsFigures(DOMPurify.sanitize(marked.parse(md, { gfm: true, async: false }) as string))}</section>`;
-    });
-  // what the doc wears is what the page draws: the doc's own look, or the design system and theme it chose (.design/doc-design-system.md)
-  const { look, worn, tokens } = currentDocLook();
-  // the doc's width setting: a text column (a worn system's doc-column is what Standard means), or the whole page
-  const column = docColumnOf(d.settings.width, look.column);
-  const measure = column === null ? '' : `max-width:${column}px;`;
-  // the serif look names a hosted face: without the link the page (and every picture of it) draws a stand-in
-  const serif = !worn && (d.settings.headingFont === 'serif' || d.settings.bodyFont === 'serif');
-  const fonts = serif ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&display=swap">' : '';
-  // a system's faces: its hosted ones by @import (first in the sheet) and its font files from the project
-  const faces = worn && tokens ? lookFontCss(tokens, systemFontBase(worn.system)) : '';
-  return `<!doctype html><html lang="${d.settings.lang}"><head><meta charset="utf-8"><title>${d.title.replace(/[<&]/g, '')}</title>${fonts}<style>
-${faces}
-body{${measure}margin:40px auto;padding:0 24px}
-${docLookCss(look)}
-img{max-width:100%}.tab+.tab{border-top:1px solid ${look.rule};margin-top:48px;padding-top:24px}@media print{.tab+.tab{break-before:page;border:0}}
-</style></head><body>${parts.join('\n')}</body></html>`;
-}
-
 /** What the menu offers for a doc: the PDF first, then the text formats, then the picture. */
 function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null): ExportItem[] {
-  const name = d.title.replace(/[\\/:*?"<>|]+/g, '-');
+  const name = fileStem(d.title, 'doc');
+  // a tab's exports name the tab too: one doc saved tab by tab writes distinct files, not the same one again
+  const tabStems = pageStems(d.tabs.map((x) => ({ id: x.id, name: x.title })), 'tab');
+  const tabName = tab ? `${name}-${tabStems.get(tab) ?? tab}` : name;
   // the same measure the page draws: a text column, or (full) a page of its own for the picture
   const column = docColumnOf(d.settings.width, currentDocLook().look.column);
   return [
@@ -327,7 +308,7 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
       hint: tNow('common.transfer.hint.docMdTab'),
       icon: <FileText />,
       disabled: !tab,
-      run: () => saveDocMarkdown(name, tab!),
+      run: () => saveDocMarkdown(tabName, tab!),
     },
     {
       id: 'wechat',
@@ -342,7 +323,7 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
       hint: tNow('common.transfer.hint.docWechatTab'),
       icon: <Wechat />,
       disabled: !tab,
-      run: () => exportWechat(`${name}-wechat`, tab!, d.tabs.find((x) => x.id === tab)?.title),
+      run: () => exportWechat(`${tabName}-wechat`, tab!, d.tabs.find((x) => x.id === tab)?.title),
     },
     {
       id: 'copy-md',
@@ -350,15 +331,59 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
       hint: tNow('common.transfer.hint.docCopyMd'),
       icon: <CopyPicture />,
       disabled: !tab,
-      run: () => copyDocMarkdown(name, tab!),
+      run: () => copyDocMarkdown(tabName, tab!),
     },
     { id: 'html', label: tNow('common.transfer.label.html'), hint: tNow('common.transfer.hint.docPage'), icon: <FileText />, run: () => download(`${name}.html`, docHtml(d), 'text/html') },
-    ...imageExportItems({ hint: tNow('common.transfer.hint.docTab'), name: `${name}.png`, disabled: !tab, rule: true, make: () => htmlToPng(docHtml(d, tab!), { width: (column ?? DOC_FULL_COLUMN) + 48 }) }),
+    ...imageExportItems({ hint: tNow('common.transfer.hint.docTab'), name: `${tabName}.png`, disabled: !tab, rule: true, make: () => htmlToPng(docHtml(d, tab!), { width: (column ?? DOC_FULL_COLUMN) + 48 }) }),
   ];
+}
+
+/**
+ * The request bar's head in a doc: what a request is about, drawn from the same values
+ * `docsViewContext` sends (the open tab, the selected words, the comment thread lit in the open
+ * rail), so the person sees what Claude Code will be told. The × leaves the words out by putting
+ * the cursor at their end, without taking the keyboard from the request box.
+ */
+function AskHead({ title, thread }: { title?: string; thread?: { quote: string } }) {
+  const { t } = useTranslation();
+  const picked = useDocs((x) => x.picked);
+  const words = picked.replace(/\s+/g, ' ');
+  return (
+    <>
+      <span className="target" data-ask="tab" title={title}>
+        {title === undefined ? t('docs.ask.noTab') : t('docs.ask.tab', { name: title })}
+      </span>
+      {words && (
+        <span className="target picked" data-ask="words" title={t('docs.ask.wordsHint', { words: words.slice(0, 300) })}>
+          <span className="picked-words">{t('docs.ask.words', { words: words.length > 80 ? words.slice(0, 80) + '…' : words })}</span>
+          <button
+            type="button"
+            className="ib sm"
+            aria-label={t('docs.ask.dropWords')}
+            title={t('docs.ask.dropWords')}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => {
+              const e = docEditor.current;
+              if (e) e.commands.setTextSelection(e.state.selection.to);
+            }}
+          >
+            <Close />
+          </button>
+        </span>
+      )}
+      {thread && (
+        <span className="target" data-ask="thread" title={thread.quote}>
+          {thread.quote ? t('docs.ask.thread', { quote: thread.quote.length > 40 ? thread.quote.slice(0, 40) + '…' : thread.quote }) : t('docs.ask.threadTab')}
+        </span>
+      )}
+    </>
+  );
 }
 
 export function DocsApp() {
   const { t } = useTranslation();
+  // while Claude Code works, an open doc draws what changed and writes .runs.json for it
+  useEffect(() => watchDocs(), []);
   const d = useDocIndex();
   const tab = useCurrentTab();
   const direct = useDirectPdf();
@@ -366,7 +391,7 @@ export function DocsApp() {
   const saving = useStore(isSaving);
   const journalOpen = useStore((s) => s.journalOpen);
   const rail = useStore((s) => s.pane === 'comments');
-  const chat = useStore((s) => s.chatOpen);
+  const chat = useStore((s) => s.pane === 'chat');
   const comments = useComments();
   const [pop, setPop] = useState<'versions' | 'theme' | null>(null);
   const { look, worn, tokens } = useDocLook();
@@ -396,7 +421,7 @@ export function DocsApp() {
   const words = useMemo(() => wordCount(source), [source]);
 
   useEffect(() => {
-    const id = new URLSearchParams(location.search).get('t');
+    const id = editorQuery().get('t');
     if (id) useDocs.setState({ tab: id });
   }, []);
 
@@ -417,9 +442,10 @@ export function DocsApp() {
   }, [d.title]);
 
   const order = tabOrder(d);
+  const litId = useDocs((x) => x.thread);
+  const litThread = rail ? comments.threads.find((x) => x.id === litId && !x.resolved) : undefined;
   return (
-    <div className={`app docs${rail ? ' with-rail' : ''}${chat ? ' with-chat' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
-      <KindChat when={chat} />
+    <div className={`app docs${rail || chat ? ' with-rail' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
       <KindTopBar title={{ value: d.title, label: t('docs.title.label'), hint: t('docs.title.renameHint'), onRename: (v) => editDoc((x) => (x.title = v), 'doc renamed') }}>
         <span className="hint">{t('docs.app.words', { count: words })}</span>
         <div className="popwrap">
@@ -466,10 +492,11 @@ export function DocsApp() {
             <div className="empty docempty">{t('docs.app.empty')}</div>
           )}
         </div>
-        <BlockBar />
+        {showExports() && <BlockBar />}
         <AskClaude
           file={tab ? tabFile(tab) : undefined}
           placeholder={t('docs.app.askPlaceholder')}
+          head={<AskHead title={tab ? (order.find((x) => x.id === tab)?.title ?? tab) : undefined} thread={litThread} />}
           context={() => {
             const e = docEditor.current;
             const { from, to, $from } = e?.state.selection ?? { from: 0, to: 0, $from: null };
@@ -480,18 +507,23 @@ export function DocsApp() {
               });
             }
             const lit = rail ? comments.threads.find((x) => x.id === useDocs.getState().thread && !x.resolved) : undefined;
+            const selection = e && from !== to ? e.state.doc.textBetween(from, to, '\n') : '';
+            const block = $from?.parent.textContent;
+            const source = tab ? display(useStore.getState(), tabFile(tab)) : undefined;
             return docsViewContext({
               title: order.find((x) => x.id === tab)?.title,
               file: tab ? tabFile(tab) : undefined,
               heading,
-              selection: e && from !== to ? e.state.doc.textBetween(from, to, '\n') : '',
-              block: $from?.parent.textContent,
-              thread: lit?.quote,
+              selection,
+              block,
+              thread: lit ? { id: lit.id, quote: lit.quote } : undefined,
+              line: source ? lineOfText(source, selection.trim() ? selection : (block ?? '')) : null,
             });
           }}
         />
       </main>
       {rail && <CommentsRail />}
+      {chat && <ChatColumn kind="docs" />}
       <KindJournal />
     </div>
   );

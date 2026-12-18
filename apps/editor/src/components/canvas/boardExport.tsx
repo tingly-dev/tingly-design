@@ -1,3 +1,5 @@
+import { fontCss, fontSources } from '@dc/export';
+import { boardFileStem, boardPictureWaitMs, canvasBoardStems, canvasExportStem, exportStem } from '@dc/core';
 import { canvasOf, display, toast, useStore } from '../../store';
 import { t as tr } from '../../i18n';
 import { downloadUrl } from '../../local';
@@ -5,8 +7,8 @@ import { copyImage, dataUrlBlob, saveImage } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
 import { CopyPicture, FilePdf, FileText, Picture } from '../icons';
 import type { ExportItem } from '../exportTypes';
-import { post } from './frameBridge';
-import { ensureBoard, frameReady } from './boardFrames';
+import { lastRender, post } from './frameBridge';
+import { boardDrawn, ensureBoard, frameReady } from './boardFrames';
 import { esc, exportTargets } from './boardRead';
 import { focusBoard } from './view';
 
@@ -19,6 +21,19 @@ import { focusBoard } from './view';
 
 const exports = new Map<string, (r: { dataUrl?: string; error?: string }) => void>();
 const snapshots = new Map<string, (r: { html?: string; size?: [number, number]; error?: string }) => void>();
+/** Frames that have answered a picture request: their html-to-image is loaded, so later pictures get the short wait. */
+const warmed = new Set<string>();
+
+/**
+ * The file stem an artboard's exports use: the canvas's title, then the artboard's title (or its
+ * file name). It is the same rule the command line and the MCP tool read through the menu, so a
+ * download and the file written to `renders/` name the board alike (`.design/export-image.md` §2).
+ */
+function boardStem(file: string): string {
+  const s = useStore.getState();
+  const c = canvasOf(s);
+  return canvasBoardStems(c, s.project ?? '').get(file) ?? exportStem([canvasExportStem(c, s.project ?? ''), boardFileStem(file)]);
+}
 
 /** The frame answered a picture request: settle it and forget it. */
 export function settleExport(id: string, r: { dataUrl?: string; error?: string }): void {
@@ -32,25 +47,80 @@ export function settleSnapshot(id: string, r: { html?: string; size?: [number, n
   snapshots.delete(id);
 }
 
-export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
+/**
+ * Waits until a picture can be taken of this artboard: its frame runs, and the board itself is drawn
+ * in it. `ready` alone is not enough — a board added or changed while the page is open is not in the
+ * frame's DOM until its render commits, and a picture asked too early finds nothing to take. Each
+ * step has its own error, so a failure says whether the frame, the drawing or the picture stopped it.
+ */
+async function readyToExport(file: string): Promise<void> {
   ensureBoard(file);
-  await frameReady(file);
+  if (!(await frameReady(file))) throw new Error(tr('canvas.export.frameTimeout'));
+  const source = display(useStore.getState(), file);
+  if (source === undefined || !(await boardDrawn(file, source))) throw new Error(tr('canvas.export.drawTimeout'));
+}
+
+/** Font CSS already built, by its sources and characters: a page of boards that share a font fetches it once. */
+const builtFonts = new Map<string, Promise<string>>();
+/** How long a picture waits for its fonts; a network that does not answer leaves the fallback face, not a picture that never comes. */
+const FONT_WAIT_MS = 15000;
+/** Every printable ASCII character: text a script writes (a count, a date) is in no source, and these cost little. */
+const ASCII = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
+
+/**
+ * The web fonts a board's picture needs, with their files inlined: what its source, the boards it imports
+ * and the project's installed design systems name (a `<link>`, an `@import`, an `@font-face`), cut to the
+ * characters they can show. The frame loads these for itself, but a picture drawn in a foreignObject cannot,
+ * and the frame may not fetch them to inline them, so the editor does it, as it does for a motion frame.
+ */
+function boardFonts(file: string): Promise<string> {
+  const drawn = lastRender(file);
+  return fontsForBoards([display(useStore.getState(), file) ?? '', ...Object.values(drawn?.files ?? {})].join('\n'), drawn?.faces, drawn?.base);
+}
+
+/** The same fonts for any frame given what it draws: the board sources, installed faces and file address. */
+export function fontsForBoards(boards: string, faces?: string, base?: string): Promise<string> {
+  const sources = fontSources(`${boards}\n${faces ?? ''}`, base ?? '');
+  if (!sources.length) return Promise.resolve('');
+  const text = [...new Set(ASCII + boards + boards.toUpperCase() + boards.toLowerCase())].join('');
+  const key = JSON.stringify(sources) + text;
+  let css = builtFonts.get(key);
+  if (!css) {
+    if (builtFonts.size > 16) builtFonts.clear();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    css = Promise.race([fontCss(sources, text).catch(() => ''), new Promise<string>((resolve) => (timer = setTimeout(() => resolve(''), FONT_WAIT_MS)))]).then((built) => {
+      clearTimeout(timer);
+      // a build that gave nothing (offline, timed out) is tried again by the next picture
+      if (!built) builtFonts.delete(key);
+      return built;
+    });
+    builtFonts.set(key, css);
+  }
+  return css;
+}
+
+export async function exportPng(file: string, scale = 2, tid?: number): Promise<string> {
+  await readyToExport(file);
+  const fonts = await boardFonts(file);
   const id = Math.random().toString(36).slice(2);
+  // the picture's wait starts here, with the frame ready and the board drawn; the first picture also
+  // loads html-to-image in the frame, so it gets the longer cold wait
+  const budget = boardPictureWaitMs(!warmed.has(file));
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => (exports.delete(id), reject(new Error(tr('canvas.export.timeout')))), 20000);
+    const timer = setTimeout(() => (exports.delete(id), reject(new Error(tr('canvas.export.timeout')))), budget);
     exports.set(id, (r) => {
       clearTimeout(timer);
+      warmed.add(file);
       if (r.dataUrl) resolve(r.dataUrl);
       else reject(new Error(r.error ?? tr('canvas.export.failed')));
     });
-    post(file, { dc: 'export', id, scale, tid });
+    post(file, { dc: 'export', id, scale, tid, fontCss: fonts || undefined });
   });
 }
 
 /** An artboard as it is drawn now: a standalone page and its size. */
-async function snapshotBoard(file: string): Promise<{ html: string; size: [number, number] }> {
-  ensureBoard(file);
-  await frameReady(file);
+export async function snapshotBoard(file: string): Promise<{ html: string; size: [number, number] }> {
+  await readyToExport(file);
   const id = Math.random().toString(36).slice(2);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => (snapshots.delete(id), reject(new Error(tr('canvas.export.timeout')))), 20000);
@@ -90,8 +160,9 @@ async function canvasPdfHtml(files: string[], title: string, print = false): Pro
 
 /** The PDF of the artboards on this page: saved by the server's Chrome, or the print window when there is none. */
 async function exportCanvasPdf(files: string[]): Promise<void> {
-  const c = canvasOf(useStore.getState());
-  const name = (c.title || 'canvas').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'canvas';
+  const s = useStore.getState();
+  const c = canvasOf(s);
+  const name = canvasExportStem(c, s.project ?? '');
   try {
     await savePdf(`${name}.pdf`, {
       html: () => canvasPdfHtml(files, name),
@@ -110,22 +181,20 @@ async function exportCanvasPdf(files: string[]): Promise<void> {
  * image on the clipboard the picture is downloaded instead and the toast says so.
  */
 export async function copyPng(file: string, tid?: number): Promise<void> {
-  const stem = file.replace(/\.dc\.html$/, '');
-  await copyImage(`${stem}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
+  await copyImage(`${boardStem(file)}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
 }
 
 /** The same picture the copy gives, as a file: an artboard, or one element in it. */
 export async function savePng(file: string, tid?: number): Promise<void> {
-  const stem = file.replace(/\.dc\.html$/, '');
-  await saveImage(`${stem}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
+  await saveImage(`${boardStem(file)}${tid === undefined ? '' : `-${tid}`}@2x.png`, async () => dataUrlBlob(await exportPng(file, 2, tid)));
 }
 
 export async function exportBoard(file: string, kind: 'png1' | 'png2' | 'source') {
-  const stem = file.replace(/\.dc\.html$/, '');
+  const stem = boardStem(file);
   if (kind === 'source') {
     const src = display(useStore.getState(), file) ?? '';
     const url = URL.createObjectURL(new Blob([src], { type: 'text/html' }));
-    downloadUrl(file, url);
+    downloadUrl(`${stem}.dc.html`, url);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     return;
   }
@@ -181,6 +250,11 @@ export async function pickBoard(what: string): Promise<boolean> {
   focusBoard(file);
   ensureBoard(file);
   useStore.setState({ selection: { kind: 'board', file } });
-  await frameReady(file);
+  // the command line's export runs right after this, so wait for the board itself to be drawn, not just for the frame to run
+  try {
+    await readyToExport(file);
+  } catch {
+    return false;
+  }
   return true;
 }

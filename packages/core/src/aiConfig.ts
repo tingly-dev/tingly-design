@@ -56,6 +56,8 @@ export interface AiSaved {
   imageEnabled?: boolean;
   /** a model every Claude Code tab uses when it has none (configuration, not a dialog field) */
   delegateModel?: string;
+  /** let the delegated Claude Code see this machine's user-level Claude configuration (CLAUDE.md, skills, settings); off by default */
+  seeGlobalConfig?: boolean;
 }
 
 /** The saved fields that hold a secret: the server keeps them when a save does not carry a new one. */
@@ -100,6 +102,8 @@ export interface AiResolved {
     command: AiField<string>;
     /** where `claude` is pointed; empty for the sign-in of this machine, or Anthropic's own address */
     launchUrl: string;
+    /** start `claude` with the user's own Claude configuration; off means a clean run (no user CLAUDE.md, skills or settings) */
+    seeGlobalConfig: boolean;
     /** nothing is missing: the sign-in needs nothing, the other two need a key */
     ready: boolean;
   };
@@ -236,6 +240,7 @@ export function resolveAi(env: AiEnv, saved: AiSaved): AiResolved {
     model: active ? active.model : envModel ? { value: envModel, source: 'env' } : globalModel ? { value: globalModel, source: 'saved' } : { value: '', source: 'default' },
     command: pick(clean(env.claudeCommand), clean(saved.claudeCommand), ''),
     launchUrl: mode.value === 'box' ? boxClaudeUrl(boxRootField.value, profile.value) : mode.value === 'custom' ? customUrl.value : '',
+    seeGlobalConfig: saved.seeGlobalConfig === true,
     ready: active ? active.key.set : true,
   };
 
@@ -288,6 +293,7 @@ export function sanitizeSaved(input: unknown): AiSaved {
   if (clean(o.claudeProfile) && validProfile(clean(o.claudeProfile))) out.claudeProfile = clean(o.claudeProfile);
   if (clean(o.claudeCommand) && !/[\r\n]/.test(clean(o.claudeCommand))) out.claudeCommand = clean(o.claudeCommand);
   if (o.imageEnabled === false) out.imageEnabled = false;
+  if (o.seeGlobalConfig === true) out.seeGlobalConfig = true;
   if (o.claudeMode === 'local' || o.claudeMode === 'box' || o.claudeMode === 'custom') out.claudeMode = o.claudeMode;
   return out;
 }

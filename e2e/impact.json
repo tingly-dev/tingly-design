@@ -111,20 +111,25 @@
         "apps/editor/src/components/RowMenu.tsx",
         "apps/editor/src/components/Segmented.tsx",
         "apps/editor/src/components/InlineRename.tsx",
-        "apps/editor/src/components/Appearance.tsx",
+        "packages/editor-kit/src/components/Appearance.tsx",
         "apps/editor/src/components/PreviewAs.tsx",
         "apps/editor/src/components/SyncStatus.tsx",
         "apps/editor/src/shortcutHelp.ts",
         "apps/editor/src/shortcuts.ts",
         "apps/editor/src/styles/topbar.css",
-        "apps/editor/src/styles/shell.css"
+        "apps/editor/src/styles/shell.css",
+        "apps/editor/src/App.tsx",
+        "apps/editor/src/preview.ts",
+        "apps/editor/src/host.ts"
       ],
       "suites": [
         "dialogs",
         "theme",
         "launcher",
         "export_menu",
-        "i18n"
+        "i18n",
+        "menus",
+        "preview"
       ],
       "baseline": true
     },
@@ -156,6 +161,20 @@
         "palette"
       ],
       "baseline": true
+    },
+    {
+      "area": "editor/page-links",
+      "why": "Addresses that open a project at one page, Copy link, and page links in Claude Code's answers",
+      "paths": [
+        "apps/editor/src/pageLink.ts",
+        "apps/editor/src/locate.ts",
+        "packages/core/src/pageLink.ts"
+      ],
+      "suites": [
+        "page_links",
+        "run_feed"
+      ],
+      "baseline": false
     },
     {
       "area": "editor/palette",
@@ -230,6 +249,7 @@
         "multi_select",
         "element_move",
         "image_crop",
+        "canvas_sections",
         "canvas_scale",
         "template_values",
         "tweak_text",
@@ -238,7 +258,8 @@
         "files",
         "expand",
         "block_bar",
-        "delete"
+        "delete",
+        "canvas_look"
       ],
       "baseline": true
     },
@@ -418,12 +439,22 @@
         "packages/core/src/motionTime.ts",
         "packages/sandbox/src/motion*.ts",
         "packages/sandbox/src/sceneAnim.ts",
+        "packages/core/src/motionEditor.ts",
+        "packages/core/src/motionEdit.ts",
+        "packages/core/src/motionModel.ts",
+        "packages/core/src/motionVector.ts",
+        "packages/core/src/motionVocab.ts",
+        "packages/core/src/motionMagic.ts",
+        "packages/sandbox/src/magicSnapshot.ts",
+        "packages/sandbox/src/runtime/motionPath.ts",
         "packages/core/src/motionAudio.ts",
         "packages/export/src/audio.ts",
         "apps/server/src/renderAudio.ts"
       ],
       "suites": [
         "motion",
+        "motion_editor",
+        "motion_flow",
         "motion_audio",
         "export",
         "export_menu",
@@ -432,6 +463,28 @@
         "copy_png"
       ],
       "baseline": true
+    },
+    {
+      "area": "motion/post-production",
+      "why": "The portable post folder: timing manifest, cue checks, narration mix, burned and sidecar captions",
+      "paths": [
+        "packages/core/src/post.ts",
+        "packages/core/src/index.ts",
+        "packages/core/test/post.test.ts",
+        "apps/server/src/post.ts",
+        "apps/server/test/post.test.ts",
+        "apps/server/src/cli.ts",
+        "apps/server/src/commands.ts",
+        "packages/i18n/src/locales/en/cli.ts",
+        "packages/i18n/src/locales/zh/cli.ts",
+        "e2e/post.py"
+      ],
+      "suites": [
+        "post",
+        "motion",
+        "export"
+      ],
+      "baseline": false
     },
     {
       "area": "docs",
@@ -488,7 +541,7 @@
         "apps/server/src/routes/designSystems.ts",
         "packages/core/src/designSystem.ts",
         "packages/core/src/looks*.ts",
-        "packages/core/src/dsGuide.ts",
+        "packages/core/src/dsGenerated.ts",
         "packages/core/src/docRoles.ts",
         "packages/core/src/theme.ts"
       ],
@@ -510,7 +563,7 @@
         "apps/editor/src/styles/launcher.css",
         "apps/editor/src/styles/launcher-new.css",
         "apps/editor/src/styles/templates.css",
-        "apps/editor/src/newProject.ts",
+        "packages/editor-kit/src/newProject.ts",
         "apps/editor/src/projectName.ts",
         "packages/core/src/launcher.ts",
         "packages/core/src/templates.ts",
@@ -550,7 +603,7 @@
         "apps/server/src/paths.ts",
         "apps/server/src/running.ts",
         "apps/editor/src/components/launcher/FolderPicker.tsx",
-        "apps/editor/src/components/launcher/kinds.tsx"
+        "packages/portal/src/kinds.tsx"
       ],
       "suites": [
         "folders",
@@ -727,6 +780,31 @@
       "baseline": true
     },
     {
+      "area": "editor/input-modifiers",
+      "why": "The shared move/resize modifier reader and every gesture that uses it (drag, resize, Scale, nudge, row reorder)",
+      "paths": [
+        "packages/core/src/modifiers.ts",
+        "packages/sandbox/src/runtime.tsx",
+        "packages/sandbox/src/runtime/types.ts",
+        "apps/editor/src/shortcuts.ts",
+        "apps/editor/src/selectionCommands.ts",
+        "apps/editor/src/components/canvas/Canvas.tsx",
+        "apps/editor/src/components/canvas/Item.tsx",
+        "apps/editor/src/components/canvas/boardView.tsx",
+        "apps/editor/src/components/canvas/CropEditor.tsx",
+        "apps/editor/src/components/panel/layers/treeState.ts",
+        "apps/editor/src/components/panel/layers/treeDrag.ts"
+      ],
+      "suites": [
+        "modifiers",
+        "element_move",
+        "multi_select",
+        "canvas_scale",
+        "layers"
+      ],
+      "baseline": true
+    },
+    {
       "area": "sandbox",
       "why": "The artboard, dashboard and motion runtimes",
       "paths": [
@@ -800,7 +878,6 @@
       "area": "server/render",
       "why": "Chrome rendering, snapshots, PDF and page exports",
       "paths": [
-        "apps/server/src/render.ts",
         "apps/server/src/chrome.ts",
         "apps/server/src/layout.ts"
       ],
@@ -871,10 +948,29 @@
         "knip.json",
         ".dependency-cruiser.cjs",
         ".github/**",
+        "script/check/**",
         "scripts/**"
       ],
       "suites": [],
       "baseline": false
+    },
+    {
+      "area": "editor/open",
+      "why": "Opening a project: the console and kind chunks, their failure, retry and timeout",
+      "baseline": false,
+      "paths": [
+        "apps/editor/src/App.tsx",
+        "apps/editor/src/Console.tsx",
+        "apps/editor/src/useLoaded.ts",
+        "apps/editor/src/components/LoadFailed.tsx",
+        "apps/editor/src/sdk/react.tsx",
+        "packages/i18n/src/locales/*/app.ts"
+      ],
+      "suites": [
+        "project_open",
+        "preview",
+        "launcher"
+      ]
     }
   ],
   "nightlyOnly": {

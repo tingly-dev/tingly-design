@@ -1,22 +1,24 @@
+import { editorQuery } from '../../sdk/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MOTION_FILE, audioIssues, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
 import { api } from '../../api';
-import { editMotion, motionImport, motionLocator, setSpeed } from './motion';
+import { editMotion, motionImport, motionLocator, movePathKey, setSpeed } from './motion';
+import { watchMotion } from './selfCheck';
 import { notesOf } from '../slides/slides';
 import { FileMenu } from '../FileMenu';
 import { VideoExportDialog, type ScenePick } from './VideoExportDialog';
 import { KindTopBar, BarButton } from '../TopBar';
-import { display, useStore } from '../../store';
+import { display, toast, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
 import { ExpandPanel } from '../ContentForm';
-import { KindChat, KindContext, KindJournal, KindPanel } from '../KindOverlays';
+import { KindContext, KindJournal, KindPanel } from '../KindOverlays';
 import { PromptBar } from '../PromptBar';
-import { Checklist, Film, Gif as GifIcon, CopyPicture, Note, Picture } from '../icons';
+import { Alpha, Checklist, Film, FileSvg, Gif as GifIcon, CopyPicture, Note, Picture, VectorI } from '../icons';
 import { replaceUrl } from '../../host';
 import { motionKeys } from '../../shortcuts';
 import { SlideFrame } from '../slides/SlideFrame';
-import { MotionFrame, type MotionControl, type MotionCoverSpec, type MotionInfo } from './MotionFrame';
+import { MotionFrame, type MotionControl, type MotionCoverSpec, type MotionInfo, type MotionPlayerFailure } from './MotionFrame';
 import { useBoardFiles } from '../../boards';
 import { useElementSize } from '../../hooks';
 import { Timeline } from './Timeline';
@@ -62,14 +64,15 @@ function useSettled<T>(v: T, ms: number): T {
  * playhead, stopped at that time and editable like a slide.
  */
 export function MotionApp() {
+  // while Claude Code works, an open piece writes .runs.json for it
+  useEffect(() => watchMotion(), []);
   const connected = useStore((s) => s.connected);
   const saving = useStore(isSaving);
   const journalOpen = useStore((s) => s.journalOpen);
   const pane = useStore((s) => s.pane);
-  const panelOpen = pane === 'inspector' || pane === 'review';
-  const chatOpen = useStore((s) => s.chatOpen);
+  const panelOpen = pane === 'inspector' || pane === 'review' || pane === 'chat';
   const barCollapsed = useStore((s) => s.barCollapsed);
-  const barInPane = chatOpen;
+  const barInPane = pane === 'chat';
   const { t } = useTranslation();
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
@@ -81,7 +84,7 @@ export function MotionApp() {
   const formats = Object.keys(motion.formats);
   const primary = primaryFormat(motion);
   const [format, setFormat] = useState(() => {
-    const f = new URLSearchParams(location.search).get('f');
+    const f = editorQuery().get('f');
     return f && f in motion.formats ? f : primary;
   });
   const viewFormat = useStore((s) => s.motionView?.format);
@@ -125,7 +128,11 @@ export function MotionApp() {
   const tRef = useRef(time);
   tRef.current = time;
   const [playing, setPlaying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // the player is not running, and why: shown over the stage with a retry, and as the play button's reason
+  const [failure, setFailure] = useState<MotionPlayerFailure | null>(null);
+  // changed by Retry to mount a fresh player frame (a script that never loaded, a runtime that stopped answering)
+  const [playerAttempt, setPlayerAttempt] = useState(0);
+  const failureText = failure ? t(`motion.player.error.${failure.code}`, { detail: 'detail' in failure ? failure.detail : '' }) : null;
   const [effectErrors, setEffectErrors] = useState<{ scene: string; code: string; detail: string }[]>([]);
   // one hint per cause, naming every scene it hits
   const effectErrorGroups = useMemo(() => {
@@ -203,8 +210,17 @@ export function MotionApp() {
   }, [stage.id]);
 
 
+  // a play that cannot start says why: the failure banner is already up, and a player still
+  // starting gets a hint (Space would otherwise look like it did nothing)
+  const startingHintAt = useRef(0);
   const play = () => {
-    if (!info) return;
+    if (!info || failure) {
+      if (!failure && Date.now() - startingHintAt.current > 2000) {
+        startingHintAt.current = Date.now();
+        toast(t('motion.player.starting'));
+      }
+      return;
+    }
     setOnCover(false);
     useStore.setState({ menu: null });
     const from = time >= duration - 1 ? 0 : time;
@@ -276,7 +292,18 @@ export function MotionApp() {
 
   // the file name of a stretch: the scene it starts in
   const sceneName = (from: number) => timeline.scenes.findLast((w) => w.start / rate <= from + 1)?.id ?? 'scene';
-  const { exporting, cancel, where, exportDialog, setExportDialog, openExportDialog, exportVideo, saveFrame, copyFrame, saveCover } = useMotionExport({ motion, fmt, info, playScenes, base, project, control, at: tRef, pause, sceneName, cover: coverSpec });
+  const { exportVector, exportAlpha, exporting, cancel, where, exportDialog, setExportDialog, openExportDialog, exportVideo, saveFrame, copyFrame, saveCover } = useMotionExport({ motion, fmt, info, playScenes, base, project, control, at: tRef, pause, sceneName, cover: coverSpec });
+
+  // a see-through WebM is drawn by the server's Chrome and ffmpeg: offered when this machine has them
+  const [alphaOk, setAlphaOk] = useState(false);
+  useEffect(() => {
+    if (!project) return;
+    let live = true;
+    api.renderCapabilities().then((c) => live && setAlphaOk(!!c.chrome && !!c.ffmpeg), () => {});
+    return () => {
+      live = false;
+    };
+  }, [project]);
 
   // the scene under the playhead as a range the dialog may offer (not on the cover, which is before the video)
   const scenePick: ScenePick | null = !cover && current ? { name: current.id, from: current.start / rate, to: (current.start + current.duration) / rate } : null;
@@ -287,8 +314,7 @@ export function MotionApp() {
   const scale = Math.max(0.01, Math.min(box.w / W, box.h / H));
 
   return (
-    <div className={`app dash motion${panelOpen ? ' with-panel' : ''}${chatOpen ? ' with-chat' : ''}`}>
-      <KindChat when={chatOpen} />
+    <div className={`app dash motion${panelOpen ? ' with-panel' : ''}`}>
       <KindTopBar
         title={{
           value: motion.title,
@@ -344,6 +370,10 @@ export function MotionApp() {
           items={[
             { id: 'video', label: t('common.transfer.label.video'), hint: t('common.transfer.hint.motionVideo', { size: `${W}×${H}`, fps: info?.fps ?? motion.fps }), icon: <Film />, disabled: !info || !!exporting, run: () => void openExportDialog() },
             { id: 'gif', label: t('common.transfer.label.gif'), hint: t('common.transfer.hint.motionGif'), icon: <GifIcon />, disabled: !info || !!exporting, run: () => void openExportDialog('gif') },
+            { id: 'webm-alpha', label: t('common.transfer.label.webmAlpha'), hint: alphaOk ? t('common.transfer.hint.motionWebm') : t('common.transfer.hint.motionWebmNone'), icon: <Alpha />, disabled: !info || !!exporting || !alphaOk, run: () => void exportAlpha() },
+            { id: 'lottie', label: t('common.transfer.label.lottie'), hint: t('common.transfer.hint.motionLottie'), icon: <VectorI />, disabled: !info || !!exporting, rule: true, run: () => void exportVector('lottie') },
+            { id: 'dotlottie', label: t('common.transfer.label.dotLottie'), hint: t('common.transfer.hint.motionDotLottie'), icon: <VectorI />, disabled: !info || !!exporting, run: () => void exportVector('dotlottie') },
+            { id: 'svg', label: t('common.transfer.label.svg'), hint: t('common.transfer.hint.motionSvg'), icon: <FileSvg />, disabled: !info || !!exporting, run: () => void exportVector('svg') },
             { id: 'cover', label: t('common.transfer.label.cover'), hint: coverSpec ? t('common.transfer.hint.motionCover') : t('common.transfer.hint.motionCoverNone'), icon: <Picture />, disabled: !info, rule: true, run: saveCover },
             { id: 'frame', label: t('common.transfer.label.png'), hint: t('common.transfer.hint.motionFrame'), icon: <Picture />, disabled: !info, run: saveFrame },
             { id: 'copy-png', label: t('common.transfer.label.copyPng'), hint: t('common.transfer.hint.motionFrame'), icon: <CopyPicture />, disabled: !info, run: copyFrame },
@@ -367,6 +397,7 @@ export function MotionApp() {
                   box={box}
                   title={t('motion.stage.playerTitle')}
                   control={control}
+                  reloadToken={playerAttempt}
                   onLoaded={(i) => {
                     // a piece whose cover is a frame opens on that frame, as one with a cover scene opens on it
                     if (!opened.current && coverAt !== null && !coverScene && tRef.current === 0) {
@@ -376,7 +407,6 @@ export function MotionApp() {
                     }
                     opened.current = true;
                     setInfo(i);
-                    setError(null);
                     setEffectErrors(i.effectErrors ?? []);
                     setPlaying(false);
                     sound.pause();
@@ -386,7 +416,13 @@ export function MotionApp() {
                     setPlaying(false);
                     sound.pause();
                   }}
-                  onError={setError}
+                  onPlayerFailure={(f) => {
+                    setFailure(f);
+                    if (f) {
+                      setPlaying(false);
+                      sound.pause();
+                    }
+                  }}
                   onEffectError={(e) => setEffectErrors((p) => (p.some((x) => x.scene === e.scene && x.code === e.code && x.detail === e.detail) ? p : [...p, e]))}
                 />
               </div>
@@ -398,13 +434,34 @@ export function MotionApp() {
                     id={stage.id}
                     scale={scale}
                     use="stage"
-                    scene={{ file: sceneFile(stage.id), faces: motion.faces, info: { format: fmt, formats, size: [W, H], t: stage.at, landed: stage.landed } }}
+                    scene={{
+                      file: sceneFile(stage.id),
+                      faces: motion.faces,
+                      info: { format: fmt, formats, size: [W, H], t: stage.at, landed: stage.landed, pathEditable: true },
+                      onPathKey: (m) => movePathKey(sceneFile(stage.id!), m.tid, m.t, m.dx, m.dy),
+                    }}
                   />
                 </div>
               )}
             </div>
           )}
-          {error && <div className="dashhint">{error}</div>}
+          {failure && (
+            <div className="mplayererror" role="alert" data-player-error={failure.code}>
+              <span>{failureText}</span>
+              <button
+                className="btn sm"
+                data-player-retry=""
+                onClick={() => {
+                  setFailure(null);
+                  setInfo(null);
+                  setPlaying(false);
+                  setPlayerAttempt((n) => n + 1);
+                }}
+              >
+                {t('motion.player.retry')}
+              </button>
+            </div>
+          )}
           {effectErrorGroups.map((g) => (
             <div key={`${g.code}:${g.detail}`} className="dashhint">
               {t(g.code === 'fallback' ? 'motion.effect.fallback' : g.code === 'no-webgl2' ? 'motion.effect.noWebgl2' : g.code === 'shader' ? 'motion.effect.shader' : 'motion.effect.draw', { scenes: g.scenes.map((x) => `“${x}”`).join(', '), detail: g.detail })}
@@ -421,7 +478,8 @@ export function MotionApp() {
           rate={rate}
           time={time}
           duration={duration}
-          ready={!!info}
+          ready={!!info && !failure}
+          notReadyReason={failureText ?? t('motion.player.starting')}
           playing={playing}
           cover={cover}
           coverScene={coverScene}

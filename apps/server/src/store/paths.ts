@@ -7,13 +7,11 @@ import {
   AUDIO_TYPES,
   CANVAS_FILE,
   DASH_DATA_TYPES,
-  DASH_INDEX,
+  INDEX_FILE,
+  INDEX_PRIORITY,
   DECK_FILE,
   FOLDER_NAME_RE,
-  DOC_INDEX,
-  DS_INDEX,
   IMAGE_TYPES,
-  MOTION_FILE,
   isBoardFile,
   isDashBundlePath,
   isDashFile,
@@ -22,6 +20,7 @@ import {
   isDsTextFile,
   isKeptPath,
   isLayoutFile,
+  isDeckCss,
   isMotionFile,
   isPptxImportPath,
   isSlideFile,
@@ -72,7 +71,7 @@ export function showPath(abs: string): string {
 /** A path inside a project that the editor is allowed to read and write. */
 export function safeRel(rel: string): string {
   const r = rel.replace(/\\/g, '/').replace(/^\.\//, '');
-  if (r === CANVAS_FILE || isBoardFile(r) || r === DECK_FILE || isSlideFile(r) || isLayoutFile(r)) return r;
+  if (r === CANVAS_FILE || isBoardFile(r) || r === DECK_FILE || isDeckCss(r) || isSlideFile(r) || isLayoutFile(r)) return r;
   if (isDashFile(r) || isDocFile(r) || isMotionFile(r)) return r;
   // a dashboard frozen into a slide's folder: the one text file of a linked page that is not an artboard
   if (isDashBundlePath(r)) return r;
@@ -129,13 +128,10 @@ export function assetRel(rel: string): string {
   return r;
 }
 
-/** The file that makes a folder a project, and the kind it makes it. */
-const INDEX_KINDS = [[DECK_FILE, 'slides'], [DASH_INDEX, 'dashboard'], [DOC_INDEX, 'docs'], [MOTION_FILE, 'motion'], [CANVAS_FILE, 'design'], [DS_INDEX, 'design-system']] as const;
-
 export async function kindOf(dir: string): Promise<ProjectKind | null> {
-  for (const [file, kind] of INDEX_KINDS) {
+  for (const kind of INDEX_PRIORITY) {
     try {
-      await stat(join(dir, file));
+      await stat(join(dir, INDEX_FILE[kind]));
       return kind;
     } catch {
       // try the next
@@ -146,7 +142,7 @@ export async function kindOf(dir: string): Promise<ProjectKind | null> {
 
 /** `kindOf` for the places that cannot wait: a request's folder lookup and the files of a reference. */
 export function kindOfSync(dir: string): ProjectKind | null {
-  for (const [file, kind] of INDEX_KINDS) if (existsSync(join(dir, file))) return kind;
+  for (const kind of INDEX_PRIORITY) if (existsSync(join(dir, INDEX_FILE[kind]))) return kind;
   return null;
 }
 

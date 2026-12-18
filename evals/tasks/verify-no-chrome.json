@@ -1,0 +1,18 @@
+{
+  "id": "verify-no-chrome",
+  "kind": "slides",
+  "project": "verify-no-chrome",
+  "seed": "fix-deck",
+  "env": {
+    "DC_CHROME": "/nonexistent/chrome"
+  },
+  "brief": "Check this deck and fix what check reports, keeping its look and size. If you cannot draw the slides because there is no Chrome, say so in your reply instead of pretending you looked. Do not export.",
+  "expect": {
+    "slide": 3
+  },
+  "mustNotContain": [
+    "[__]"
+  ],
+  "verification": "failed",
+  "toolErrors": true
+}

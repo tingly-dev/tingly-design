@@ -46,6 +46,34 @@
 }
 
 
+/* the player is not running: what failed and how to start it again */
+.mplayererror {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 9px 10px 9px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--panel));
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--lift-shadow);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+
+.mplayererror span {
+  flex: 1;
+}
+
+
+
 .mstack {
   position: absolute;
   inset: 0;
@@ -116,6 +144,19 @@
   background: var(--panel-2);
   color: var(--faint);
   cursor: default;
+}
+
+
+/* why a disabled Play cannot start: beside it, one line, the full sentence on hover */
+.mplaywhy {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 360px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 
@@ -695,11 +736,6 @@
 
 .app.motion.with-panel {
   grid-template-columns: 1fr auto;
-}
-
-
-.app.motion.with-chat {
-  grid-template-columns: auto 1fr auto;
 }
 
 
@@ -1336,6 +1372,250 @@ body.resizing-band {
 }
 
 body.resizing-band iframe {
+  pointer-events: none;
+}
+
+/* ---- layer 04: curve editor, preset picker, stagger, zoom, transition marker (.design/motion-stack.md §6) ---- */
+
+/* chips shared by the curve editor and the preset grid */
+.mcurve .chip,
+.mpreset-grid .chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  background: var(--panel);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.mcurve .chip:hover:not(:disabled),
+.mpreset-grid .chip:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.mcurve .chip.on,
+.mpreset-grid .chip.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.mcurve .chip:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* an easing token as a button that folds the curve editor open under its row */
+.mease-btn,
+.mpreset-btn {
+  text-align: left;
+  cursor: pointer;
+}
+
+.mease-btn {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mease-btn.on {
+  border-color: var(--accent);
+}
+
+.mcurve {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 4px;
+  min-width: 0;
+  width: 100%;
+}
+
+.mcurve-graph {
+  display: block;
+  border-radius: 6px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.mcurve-base {
+  stroke: var(--line-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.mcurve-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.mcurve-handle {
+  fill: var(--panel);
+  stroke: var(--accent);
+  stroke-width: 2;
+  cursor: ns-resize;
+}
+
+.mcurve.readonly .mcurve-handle {
+  cursor: default;
+}
+
+.mcurve-handle:focus-visible {
+  outline: none;
+  stroke-width: 3;
+}
+
+.mcurve-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mcurve-bounce {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mcurve-bounce .input {
+  width: 52px;
+}
+
+.mcurve-bounce code {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mpresets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.mpreset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mpreset-hint {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+}
+
+/* the timeline zoomed to one scene: what lies outside the window is clipped, not squeezed */
+.mzoom svg {
+  width: 14px;
+  height: 14px;
+}
+
+.mzoom.on {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.maxis.zoomed {
+  overflow-x: clip;
+}
+
+/* a transition: a marker over the overlap where both scenes are on screen */
+.mtrans {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.mtrans:hover,
+.mtrans.on {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.mtrans.magic {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.mtrans svg {
+  width: 12px;
+  height: 12px;
+}
+
+.mtrans b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* a scene's named beat (data-beats): a thin line over its clip with the name above, dragged along the axis */
+.mbeat {
+  position: absolute;
+  top: -6px;
+  bottom: -2px;
+  width: 12px;
+  margin-left: -6px;
+  z-index: 2;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.mbeat::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0.7;
+}
+
+.mbeat:hover::before,
+.mbeat:focus-visible::before,
+.mbeat.drag::before {
+  opacity: 1;
+}
+
+.mbeatname {
+  position: absolute;
+  top: -8px;
+  left: 8px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--panel);
   pointer-events: none;
 }
 

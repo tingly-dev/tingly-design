@@ -6,7 +6,7 @@ import { SERVER } from '../base';
 import { htmlLang } from '../i18n';
 import { useStore } from '../store';
 import { Dialog } from './Dialog';
-import { KindIcon } from './launcher/kinds';
+import { KindIcon } from '@dc/portal/kinds';
 import { Preview } from './launcher/Preview';
 import { useNear } from '../hooks';
 

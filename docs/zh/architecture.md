@@ -36,6 +36,8 @@
 
 - **附件**：粘贴、拖入或选择到输入框里的图片、PDF 和文本文件，存进项目的 `uploads/`（按内容命名，同一个文件只存一份）。Claude Code 拿到每个文件的路径自己读。之后的请求还能用它们；幻灯片可以按路径（`uploads/…`）显示存下的图片，文档用 `../uploads/…`。
 - **文件夹和引用**：启动页的“打开文件夹…”可以打开一个并排放着多个项目的文件夹，它们一起列在以文件夹命名的分组下（在里面新建的项目自己会出现；关闭文件夹只是忘掉这个文件夹，不动里面的文件）。项目菜单里的“引用其他内容…”选出 Claude Code 改这个项目时可以读的项目或已打开的文件夹：每个都作为可读的文件夹交给它，并禁止编辑（`.design/folder-groups.md`）。选择存在项目自己的 `.references.json`，和 `.image.json` 一样只属于这台机器。
+- **不挂启动页的项目操作**：从 `tingly-design/contract` 导入 `projectActions`。健康检查成功后，`const actions = projectActions(api, health)` 分别提供 `trash()` 和 `restore(id)`。把保留 `path` 的原卡片传给 `actions.forProject(card)` 取得 `rename(title)`、`duplicate()` 和 `remove()`。不可用的函数为 `undefined`。复制、恢复用返回的实际 `name`，撤销回收用返回的 `id`。宿主负责确认、导航、错误提示和刷新；刷新失败不要重复已成功的写入。
+- **复制项目**：启动页卡片菜单创建独立副本，并聚焦服务端返回的项目名。需要写入和显式复制权限，不适用于外部文件夹。见[复制范围](../integration/backend-contract.md#independent-managed-copies)。
 - **子项目**：一个项目里面可以有自己的项目。在另一个项目的文件夹里建的项目（项目菜单或卡片菜单里的“新建子项目…”就是平常的新建对话框、位置预填好）是普通项目，外面的项目不把它当自己的文件、文件监听、git 改动和 Claude Code 请求；外面项目的 .zip 带着它，子项目自己的 .zip 只有它自己。它目前在启动页里是平的一张卡片（`.design/sub-projects.md`）。Claude Code 工作时也能新建项目，建在当前项目的文件夹里（它被允许的一个脚本 `scripts/new-project.mjs`，什么时候该建由请求和技能说明）。
 - **手改仍然走编辑器自己的回写**：DOM 副本、最小补丁和共享 journal 对每个写入者都一样。
 
@@ -59,8 +61,12 @@ packages/core       格式解析、DOM 副本、最小补丁回写、人工操�
                     看板的数据集、CSV 解析、SQL 检查与参数绑定、标注核对；文档的按块合并与重放、评论定位；启动页卡片、36 个设计系统风格、项目压缩包与 Claude Design 格式、PowerPoint 导入
 packages/export     在浏览器里导出、不装东西：DOM 画成图、帧编成 MP4 或 WebM 和 GIF、混音、内联网页字体、原生对象的 PowerPoint、由 Markdown 生成的 Word（.docx），以及各浏览器能写什么（.design/export.md）
 packages/i18n       界面文字的英文和中文（locales/<语言>/<区域>.ts）、语言匹配、服务端和导入器用的翻译函数（.design/i18n.md）
+packages/api-client 契约客户端（`createApi`），套在一个 `Transport` 之上：编辑器对服务端执行的每个操作，按资源分组；浏览器里的 fetch / EventSource 接缝与请求头留在 `apps/editor/src/api.ts`（契约本身在 `packages/core/src/apiContract.ts`，.design/suite-architecture.md §2.4）
+packages/editor-kit 各产品面共用的、不依赖 store 的编辑器原语：菜单、对话框、图标、toast、外观、浏览器存储、HTML/SVG 导入与项目压缩包辅助；契约客户端与结果对话框由调用方传入，因此它从不引用编辑器或它的 store
+packages/portal   各产品面都能挂载的启动页：项目发现、卡片、分组、回收站与导入，外加 `blocks/`（不依赖 store 的项目列表、回收站、新建菜单和归档 helper，由 `tingly-design/react/portal` 公开）；API 客户端、kind 预览、新建对话框与素材导入对话框由调用方传入，因此它从不引用编辑器或它的 store
 packages/sandbox    画板运行时（模板 → React、选中、就地改字）、看板运行时（dash API + d3）和 jQuery 执行器，esbuild 打成 IIFE
 packages/ui         Tingly Box 自己的 MUI 主题，以及从它的 `@tingly/ui` 与 Projects transcript 按需复制的原语（`@dc/ui`）；用 `packages/ui/scripts/sync-tingly-box.mjs` 刷新（这些文件是 MPL-2.0，见 .design/design-ui.md）
+go                  六类已有工程的 HTTP 处理器（Go + Goja）；cmd/td-server 独立启动，examples/go-host 以外部模块导入。
 apps/server         Hono：文件读写与版本、SSE、journal、文件监听、委托 claude CLI（一个项目一份对话）、用本机的 Chrome 和 ffmpeg 精确渲染动效、一键 PDF、git 提交、项目 .zip 导入导出、图像生成、看板的数据连接器；`tingly-design` 命令（cli.ts、commands.ts）和同一份命令作为 MCP 工具（mcp.ts）
 apps/editor         React + Vite + zustand 的编辑器：各类型共用的部件在 components/ 根下；每种类型的编辑器和它的状态在 components/<kind>/（canvas、slides、ds、dash、docs、motion）
 projects/           示例项目：tingly-box-console-canvas（画布）、tingly-design-intro-slides（幻灯片）、tingly-design-system（设计系统）、tingly-box-usage-dashboard（看板）、tingly-design-guide-doc（文档，含一个“架构”页签）、tingly-design-wechat-doc（含所有要素的文档，用来核对微信公众号导出）、tingly-design-motion（动效）；tingly-design-ui-canvas 是编辑器自己的设计画布
@@ -72,7 +78,7 @@ docs/               使用指南与工作原理：docs/en/ 英文，docs/zh/ 中
 e2e/                Playwright 端到端测试和给 AI 设置测试用的模拟 endpoint
 ```
 
-包之间的依赖只有一个方向：`core`、`export`、`i18n` 不引用其他包；`import` 用 `core` 和 `i18n`；`sandbox` 用 `core` 和 `export`；服务端用 `core`、`export`、`i18n`；编辑器用这些再加 `import`。`pnpm depcheck`（`.dependency-cruiser.cjs`）在 CI 里拦住源码里任何其他方向（测试不检查；`sandbox` 只以构建出的 IIFE 被使用，不被引用）。服务端里，`app.ts` 放核心路由并挂载 `routes/` 下每个区域一个文件，`chrome.ts` 是启动本机 Chrome（渲染、PDF、页面导出）的唯一地方。
+包之间的依赖只有一个方向：`core`、`export`、`i18n`、`ui` 不引用其他包；`api-client` 用 `core` 和 `export`；`editor-kit` 用 `core`、`i18n`、`import` 和 `ui`；`portal` 用 `core`、`editor-kit` 和 `i18n`；`import` 用 `core` 和 `i18n`；`sandbox` 用 `core` 和 `export`；服务端用 `core`、`export`、`i18n`；编辑器用这些再加 `import`、`ui`、`api-client`、`editor-kit` 和 `portal`。`pnpm depcheck`（`.dependency-cruiser.cjs`）在 CI 里拦住源码里任何其他方向（测试不检查；`sandbox` 只以构建出的 IIFE 被使用，不被引用）。服务端里，`app.ts` 放核心路由并挂载 `routes/` 下每个区域一个文件，`chrome.ts` 是启动本机 Chrome（渲染、PDF、页面导出）的唯一地方。
 
 ---
 

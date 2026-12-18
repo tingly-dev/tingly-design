@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { editFields, retypeKind, type EditField } from '@dc/core';
-import { api } from '../api';
+import { api, canCallApi } from '../api';
+import { imageData, pictureType, projectPicture } from '../projectPicture';
+import { host, supports } from '../sdk/runtime';
 import { closeExpand, commitField, firstField } from '../expand';
 import { display, parsed, toast, useStore } from '../store';
 import { Close } from './icons';
@@ -150,6 +152,29 @@ function useFocus(ref: React.RefObject<HTMLElement | null>, on: boolean) {
 
 // ---------------------------------------------------------------- pictures
 
+/** A native image can carry a same-origin cookie but cannot send the client's
+ * Bearer header. For private files use the authorized entry read, never the
+ * URL as a fallback. Only the picker may name files outside the media dirs. */
+function Thumbnail({ project, src, listed = false }: { project: string | null; src: string; listed?: boolean }) {
+  const rev = useStore(s => s.assetRev);
+  const relative = project && !ABSOLUTE.test(src);
+  const privateFile = relative && host && !supports('assets') && canCallApi('entryBytes');
+  const path = privateFile ? (listed ? src : projectPicture(src)?.path) : undefined;
+  const [preview, setPreview] = useState<string>();
+  useEffect(() => {
+    if (!project || !path) return;
+    const type = pictureType(path);
+    if (!type) return;
+    let live = true;
+    api.entryBytes(project, path)
+      .then(bytes => imageData(new Response(bytes, { headers: { 'content-type': type } })))
+      .then(url => { if (live) setPreview(url); }, () => { if (live) setPreview(undefined); });
+    return () => { live = false; };
+  }, [project, path, rev]);
+  const shown = privateFile ? preview : !relative ? src : listed ? api.entryUrl(project, src) : api.rawBase(project) + src;
+  return shown ? <img src={shown} alt="" loading={listed ? 'lazy' : undefined} draggable={false} /> : null;
+}
+
 /** A picture's source: its thumbnail, the address as written, and a picker of the project's own pictures. */
 function PictureRow({ file, field, focus, onPut }: { file: string; field: EditField; focus: boolean; onPut: (v: string) => void }) {
   const { t } = useTranslation();
@@ -158,17 +183,17 @@ function PictureRow({ file, field, focus, onPut }: { file: string; field: EditFi
   const readonly = field.binding.kind === 'readonly';
   const box = useRef<HTMLDivElement>(null);
   useFocus(box, focus);
-  const shown = field.value && !field.value.includes('{{') ? (ABSOLUTE.test(field.value) || !project ? field.value : api.rawBase(project) + field.value) : '';
+  const shown = field.value && !field.value.includes('{{');
   return (
     <div className="cpic" ref={box}>
       <div className="cpic-head">
         <span className="thumb" aria-hidden={!shown}>
-          {shown && <img src={shown} alt="" draggable={false} />}
+          {shown && <Thumbnail key={field.value} project={project} src={field.value} />}
         </span>
         <div className={`cpic-src ${readonly ? 'ro' : ''}`}>
           <Field value={field.value} numeric={false} label={t('expand.field.src')} onCommit={(v) => !readonly && onPut(v.trim())} />
         </div>
-        {!readonly && (
+        {!readonly && (canCallApi('entries') || canCallApi('upload')) && (
           <button className="btn sm outline" aria-expanded={open} onClick={() => setOpen(!open)}>
             {t('expand.picture.replace')}
           </button>
@@ -196,7 +221,7 @@ function PicturePicker({ current, onPick }: { current: string; onPick: (path: st
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!project) return;
+    if (!project || !canCallApi('entries')) return;
     let live = true;
     api
       .entries(project)
@@ -220,13 +245,15 @@ function PicturePicker({ current, onPick }: { current: string; onPick: (path: st
   };
   return (
     <div className="cpicker" role="listbox" aria-label={t('expand.picture.replace')}>
+      {canCallApi('upload') && <>
       <button className="tile up" disabled={busy} onClick={() => input.current?.click()}>
         {busy ? t('expand.picture.uploading') : t('expand.picture.upload')}
       </button>
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => e.currentTarget.files?.[0] && void upload(e.currentTarget.files[0])} />
+      </>}
       {(pics ?? []).map((p) => (
         <button key={p.path} className="tile" role="option" aria-selected={p.path === current} title={p.path} aria-label={t('expand.picture.pick', { name: p.path })} onClick={() => onPick(p.path)}>
-          <img src={api.entryUrl(project!, p.path)} alt="" loading="lazy" draggable={false} />
+          <Thumbnail project={project} src={p.path} listed />
         </button>
       ))}
       {pics && !pics.length && <p className="hint">{t('expand.picture.noneYet')}</p>}

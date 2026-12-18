@@ -1,0 +1,65 @@
+# Go 后端的宿主 Agent
+
+状态：已实施（`go/agent.go`、`go/agent_text.go`、`go/agentfake/`）。
+
+## 问题
+
+编辑器的内建 Agent（请求栏、对话栏、运行卡）只认一组 HTTP 契约：`POST P/delegate`、`DELETE P/delegate/{id}`、`POST P/delegate/{id}/message`、`GET P/transcript`、`GET|DELETE P/conversation`，回复走项目 SSE 的 `{type:'delegate', …}` 事件，开关是 health 的 `backendCapabilities.agent`。Node 在 `apps/server/src/delegate.ts` 里自己 spawn `claude -p`。Go 模块（v0.2.0）没有 Agent：Tingly Box 嵌入 Design 时，请求栏不出现。
+
+Tingly Box 已有自己的 Agent 运行时（agentboot）。要的不是第二套 Agent 产品，而是：**Claude Code 拿着设计项目自己的目录去改里面的文件**——与独立版 Design、与直接在项目目录里开 Claude Code 是同一件事。
+
+## 决定
+
+执行与编排分开。宿主只给一个执行后台，其余全在 Go 模块里：
+
+```go
+type Options struct{ …; Agent AgentRunner } // nil：与 v0.2.0 完全一致
+
+type AgentRunner interface {
+	Start(ctx context.Context, run AgentRun) (AgentTurn, error)
+}
+type AgentRun struct {
+	Dir          string   // 绝对项目目录 = 工作目录，由校验过的项目名算出
+	Prompt       string   // 第一条用户消息
+	SystemPrompt string   // --append-system-prompt
+	Resume       string   // 非空：--resume <session>
+	AllowedTools []string // Read, Edit, Write, Glob, Grep；acceptEdits
+	AddDirs      []string // 格式参考（skills）所在目录
+}
+type AgentTurn interface {
+	Messages() <-chan json.RawMessage // Claude Code stream-json 的每一行输出，轮次结束时关闭
+	Send(text string) error           // 运行中插话；出错即“现在收不了”，由 Go 排到下一轮
+	Stop()                            // 只停本轮，幂等
+	Wait() error                      // Messages 关闭后；nil = 正常结束，否则 error 文本说明原因
+}
+```
+
+- **Runner 只执行**：起进程（或 agentboot 会话）、转发 stream-json、在最终 `result` 后自行结束本轮、响应 Stop 和 ctx（Handler `Close` 时取消）。不管提示词、会话文件、transcript、事件。
+- **Go 管 TD 私有的部分**，与 Node 同一 wire 格式与文件：
+  - 提示词与系统提示：`go/agent.json` 由 `go/script/agent.mjs` 从 `delegate.ts` 的纯函数 `delegatePromptText` / `delegateSystemText` 生成，并带六个样例请求的期望全文；`TestAgentPromptMatchesNode` 逐字比对。`--check` 检出漂移。
+  - 格式参考：`.claude/skills/<kind>/` 复制到 `go/skills/`（同一脚本生成、嵌入），首个请求时解到一个临时目录的 `.claude/skills/` 下（保留 `readSkill` 步骤识别），`Close` 时删除。
+  - `.claude-session.json`（`{session, prompt, at}`）、`.transcript.jsonl`（每次更新一行，最后一行为准，超限压缩），格式与 Node 相同，两端可续接同一会话、读同一记录。
+  - 事件：`start`（`text/at/source/continued`）、`progress`（`session`、`step`、`text`、`stream`（90 ms 合并）、`toolError`、`interjection`、`continued:false`）、`done|error|stopped`（`text`（停止时省略）、`stream:''`、`verification`）。
+  - 步骤解析是 core `describeTool` 的移植（根目录 = 项目目录）；校验只读已打开编辑器写的 `.runs.json`（core `countRuns`），Go 没有 check 命令。
+  - 续接：显式 `resume` 优先，`fresh` 新开，否则续项目会话；Runner 报“会话不存在”时删掉会话文件、发 `continued:false`、以新会话重试一次。
+  - 插话：`Send` 成功 → `sent`，回显（`isReplay`）或本轮 `result` → `read`；收不下 → `queued`，本轮正常结束后作为同一会话的下一轮运行；停止或失败的轮次不代发。
+  - 运行中的项目：监视器把文件变化记为 `claude`（结束后 1.5 s 宽限），回收项目返回 409 `projectBusy`。并发再发起与 Node 一样各自独立运行。
+- 工作目录固定为项目目录（`ProjectsDir` 的真实路径 + 已校验名），与“在目录里用 Claude Code”一致；Node 另用一个临时工作区是为了避开产品仓库的 CLAUDE.md，Go 没有这个问题。
+- 鉴权、项目名与路径校验沿用现有路由；无 Runner 时这些路由都不注册（404）。health 的 `agent` 与 `claudeCli` 随 Runner 为真。
+- 编辑器打开项目时还会读 `image-gen` 与 `references`：Go 回答“未配置 / 空列表”，而不是 404。
+
+## 与 Node 的差异（有意）
+
+- 没有 `tingly-design check/export/motion` 命令行、图片生成、新建子项目脚本、引用目录、`settingsProject`：对应提示段落不出现，系统提示走 Node 在“无命令行”时的同一分支。仪表盘的 `dash-query` 不可用。
+- `aiConfig` 等 AI 设置接口不提供：模型与连接是宿主的事。
+- `setReferences` / `setImageState` 不提供，编辑器里对应操作会报错。
+
+## 验证
+
+- `go test -race ./...`：`go/agent_test.go` 用 `go/agentfake`（脚本化 Runner：`FAIL`、`HANG`、`WAIT`、`SLOW`、`EDIT <file>`、`Lost` 会话）对照 Node 契约测试覆盖事件序列、停止、插话、排队下一轮、续接、会话丢失重试、transcript、中断标记、会话清除、无 Runner 时不变。
+- `python3 -I apps/editor/test/backend_agent.py`：真实 Chromium + Vite 编辑器 + `td-server -fake-agent`：请求 → 流式 → Agent 写文件 → 文档实时刷新 → 对话栏 → 刷新后续接同一会话。
+
+## 未决
+
+- 是否要把 `settingsProject` 移到 Goja 或生成数据里，使 Go 提示也带“Project settings now”。
+- 宿主是否需要 `check` 一类自检工具（目前只有 `.runs.json`）。

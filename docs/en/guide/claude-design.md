@@ -7,7 +7,7 @@ Tingly Design's canvas, slides, design system and dashboard follow the files of 
 | Tingly Design | Claude's type | In the package |
 |---|---|---|
 | Canvas | Design | `project/canvas.json`, `project/*.dc.html` |
-| Slides | Slides | `project/deck.json`, `project/slides/<id>.html` |
+| Slides | Slides | `project/deck.json`, `project/deck.css`, `project/slides/<id>.html` (an HTML deck names `project/deck.css` in `format.shared` and a 4:3 deck `"size":"4:3"`; here they are `deck.css` and `[1440, 1080]`) |
 | Design system | Design System | `project/design-system.json`, `tokens.json`, `README.md`, `components/`, `assets/`, `fonts/` |
 | Dashboard | Dashboard | the store's documents as files: `dash/meta.json`, `dash/params.json`, `datasets/<id>.json`, `files/<name>`, and the attached data as `blobs/<name>` |
 | Doc | Docs | no files in the original (Docs live in a service): they go through Markdown |

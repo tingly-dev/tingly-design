@@ -8,14 +8,13 @@ import { toast, toggleChat, useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { stopRun } from '../claude';
 import { keepAttachments, useAttachments } from '../attachments';
+import { previewReadOnly } from '../preview';
 import { AttachButton, AttachTray } from './Attachments';
 import { FollowUp } from './FollowUp';
 import { RunFeed, useAutoGrow } from './RunFeed';
-import { BarPill, BarTools, HistoryList, useBarKeys } from './AgentBar';
+import { BarPill, BarTools, HistoryList, NewConversationButton, useBarKeys } from './AgentBar';
 import { useChat } from './ChatPane';
 import { BandResizer } from './BandResizer';
-import { chatFits } from '../panes';
-import { useWindowWidth } from '../hooks';
 import { elevation } from '@dc/ui/theme/elevation';
 import { fontSizes } from '@dc/ui/theme/fonts';
 import { radius } from '@dc/ui/theme/radius';
@@ -26,7 +25,7 @@ import { DockLeft, DockRight } from './icons';
  * The request bar every kind shares: the run feed (or the request history) above, a head row
  * (what the request is about and the bar's tools), attachments, the writing row and the hints
  * under it. Floating at the bottom of the work and folding to a pill, or, while the conversation
- * pane is open, only the input part at the pane's foot (the pane itself is `ChatPane`). What the
+ * tab is showing, only the input part at the tab's foot (the tab itself is `ChatBody`). What the
  * head says and where a request goes are the kind's: the canvas, deck and motion bar
  * (`PromptBar`) names what is pointed at; every kind hands the request to Claude Code.
  *
@@ -104,6 +103,9 @@ export function RequestBar({
   }, [inPane]);
 
   const busy = !!busyRun;
+  // a kind preview never runs a request: it would write the project through the server
+  const readOnly = previewReadOnly();
+  const off = disabled || readOnly;
   const canInterject = busy && busyRun?.kind === 'delegate' && !!onInterject && interjectable !== false;
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
@@ -181,11 +183,11 @@ export function RequestBar({
   // the Enter hint is quiet: it appears only while the box has the keyboard, in the head row where
   // it costs no height; the narrow conversation column omits it
   const [focused, setFocused] = useState(false);
-  const showEnterHint = !inPane && focused && !canInterject && !blocked && !text.includes('\n');
+  const showEnterHint = !inPane && focused && !canInterject && !blocked && !off && !text.includes('\n');
   const submit = async () => {
     const req = text.trim();
     const project = useStore.getState().project;
-    if (!req || !project || disabled || keeping || sendingRef.current) return;
+    if (!req || !project || off || keeping || sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
     try {
@@ -247,11 +249,11 @@ export function RequestBar({
     );
 
   const spin = sending || keeping;
-  const canSubmit = !!text.trim() && !disabled && !spin;
+  const canSubmit = !!text.trim() && !off && !spin;
 
   const bar = (
     <div
-      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}${disabled ? ' bar-disabled' : ''}`}
+      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}${off ? ' bar-disabled' : ''}`}
       role="region"
       aria-label={label}
       onDragOver={attach.handlers.onDragOver}
@@ -263,7 +265,7 @@ export function RequestBar({
         if (e.button === 0 && (e.target as HTMLElement).closest('button')) e.preventDefault();
       }}
     >
-      {!inPane && (historyOpen ? <HistoryList onReuse={reuse} onOpen={onOpen} /> : <RunFeed onReuse={reuse} onOpen={onOpen} />)}
+      {!inPane && (historyOpen ? <HistoryList onReuse={reuse} /> : <RunFeed onReuse={reuse} />)}
       <FollowUp onEdit={reuse} />
       <Paper
         variant="outlined"
@@ -311,6 +313,7 @@ export function RequestBar({
               </Box>
             )}
             <DockButton />
+            <NewConversationButton />
             <BarTools />
           </Box>
         </Box>
@@ -331,7 +334,7 @@ export function RequestBar({
             }}
           >
             <Box ref={attachRef} sx={{ gridArea: 'attach', display: 'inline-flex', justifySelf: 'start', minWidth: 0 }}>
-              <AttachButton onFiles={(f) => void attach.add(f)} disabled={disabled} />
+              <AttachButton onFiles={(f) => void attach.add(f)} disabled={off} />
             </Box>
             <Box sx={{ gridArea: 'input', minWidth: 0 }}>
               <InputBase
@@ -339,8 +342,8 @@ export function RequestBar({
                 inputComponent="textarea"
                 fullWidth
                 value={text}
-                placeholder={stacked && !disabled ? t('prompt.bar.request') : placeholder}
-                inputProps={{ rows: 1, 'aria-label': t('prompt.bar.request') }}
+                placeholder={readOnly ? t('app.preview.readOnly') : stacked && !disabled ? t('prompt.bar.request') : placeholder}
+                inputProps={{ rows: 1, 'aria-label': t('prompt.bar.request'), readOnly }}
                 onChange={(e) => setText(e.target.value)}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
@@ -447,27 +450,23 @@ export function RequestBar({
 }
 
 /**
- * Moves the request bar between the bottom of the work and the conversation column's foot
- * (#668). The column's open state is the position, and `toggleChat` already remembers it in
+ * Moves the request bar between the bottom of the work and the foot of the right column's Agent
+ * tab (#668). Whether that tab is showing is the position, and the pane is remembered per kind in
  * this browser, so the bar comes back where the person left it.
  */
 function DockButton() {
   const { t } = useTranslation();
   const inPane = !!useChat().composer;
   const kind = useStore((s) => s.kind);
-  const pane = useStore((s) => s.pane);
-  const width = useWindowWidth();
   if (!kind) return null;
-  const fits = chatFits(kind, pane, width);
   const label = inPane ? t('prompt.bar.float') : t('prompt.bar.dock');
   return (
-    <Tooltip title={!inPane && !fits ? t('common.pane.chatNarrow') : label}>
+    <Tooltip title={label}>
       <span>
         <IconButton
           className="dock"
           size="small"
           aria-label={label}
-          disabled={!inPane && !fits}
           onClick={toggleChat}
           sx={{ p: 0, width: 26, height: 26 }}
         >

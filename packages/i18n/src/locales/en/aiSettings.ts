@@ -39,6 +39,8 @@ export default {
   commandStale: '{{configured}} does not answer. Using {{path}} found automatically; clear the field to keep using it.',
   commandHelp: 'On Windows, run where claude in a terminal; on macOS or Linux, run which claude. Or install Claude Code:',
   commandInstall: 'Install Claude Code',
+  seeGlobal: 'Let Claude Code see my global configuration',
+  seeGlobalNote: 'Off, a request runs in a clean folder: it does not load your own CLAUDE.md, skills or settings from ~/.claude. Turn it on when your global instructions should apply to design work too.',
   profile: 'Profile',
   profileMain: 'Main Claude Code routing',
   profileNote: 'Leave empty for the routing you use with claude in Tingly Box, or type the name or id of one of its Claude Code profiles (for example p1).',

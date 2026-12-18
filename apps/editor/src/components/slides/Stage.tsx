@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deckSize, checkSlide, layoutFile, slideFile } from '@dc/core';
+import { deckSize, checkSlide, layoutFile, slideFile, isHtmlDeck } from '@dc/core';
 import { deckOf, display, parsed, useStore } from '../../store';
 import { notesOf, setNotes } from './slides';
 import { closeLayout, updateSlidesUsingLayout, useOpenLayout } from './layouts';
@@ -32,7 +32,8 @@ function Notes({ id }: { id: string }) {
 
 function Issues({ id, file }: { id: string; file: string }) {
   const source = useStore((s) => display(s, file));
-  const issues = useMemo(() => (source ? checkSlide(parsed(source), id).filter((i) => i.level !== 'note') : []), [source, id]);
+  const html = useStore((s) => isHtmlDeck(deckOf(s)));
+  const issues = useMemo(() => (source ? checkSlide(parsed(source), id, { html }).filter((i) => i.level !== 'note') : []), [source, id, html]);
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
   if (!issues.length) return null;

@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import type { PageKind } from '@dc/core';
+import { linkCardSpot, projectHref, uniqueNoteId, type PageKind } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { NAME_RE } from '../projectName';
-import { toast, useStore } from '../store';
+import { canvasOf, toast, useStore } from '../store';
+import { editCanvas, waitForSaves } from '../editEngine';
+import { forgetProjects } from './canvas/LinkCard';
 import { open } from './launcher/recent';
 import { Dialog } from './Dialog';
 import { MenuItem } from './Menu';
@@ -84,6 +86,16 @@ function SendToForm({ page, to, project, onClose }: { page: string; to: PageKind
         sessionStorage.setItem(TOAST_KEY, text);
       } catch {
         // private mode: the new project still opens, just without the summary toast
+      }
+      // a canvas keeps a card to the work made from it, under the artboard it came from (.design/canvas-sections.md)
+      const s = useStore.getState();
+      if (s.kind === 'design' && canvasOf(s).boards[page]) {
+        editCanvas((c) => {
+          const at = linkCardSpot(c, [page], c.boards[page]?.page);
+          c.notes[uniqueNoteId(c, 'link')] = { kind: 'link', ...at, href: projectHref(r.name), linkKind: to, ...(c.boards[page]?.page ? { page: c.boards[page].page } : {}) };
+        }, `link card to ${r.name}`);
+        forgetProjects();
+        await waitForSaves();
       }
       onClose();
       open(r.name);

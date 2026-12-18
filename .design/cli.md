@@ -31,6 +31,7 @@
 | `export <project> --as <fmt>` | 和导出菜单同名同做法；每种类型都有 `zip`（整个项目，`--files-only` 不带改动记录和设计系统，见 [project-archive.md](./project-archive.md)）；画布 `png`，幻灯片 `pdf`、`png`、`html`、`md`、`notes`，文档 `pdf`、`html`、`md`、`png`，设计系统和看板 `png`（由编辑器的页面画，见 §4）；动效 `mp4`、`gif`、`png`（封面，由 `render.ts` 画）、`html`（单文件播放器，不用 Chrome）；`--scale 2` 画布出 @2x，动效每帧按 2 倍画再由 ffmpeg 缩回；`--board`、`--slide`、`--tab`、`--view` 只要一个 | 已实施 |
 | `import <file.zip>` | 和启动页的“导入项目（.zip）”同名同做法 | 已实施；导入 HTML、SVG 还没有 |
 | `history <project>` | 改动记录：时间、谁改的、哪个文件、改了什么；`--since` 接一条记录的编号、一个时间或多久以前 | 已实施 |
+| `motion <outline\|sample\|edit> [project]` | 动效的时间模型和类型化改动（[motion-stack.md](./motion-stack.md) §7）：`outline` 返回 `outlineMotion`，`sample --at` 返回纯采样器 `sampleMotion` 的结果，`edit --ops` 走 core 的 `editMotion`，经运行中的编辑器的 `POST /api/projects/:p/motion/edit` 写（没有编辑器时本进程写）；MCP 上是 `motion_outline`、`motion_sample`、`motion_edit` | 已实施 |
 | `skills [add [folder]]` | 列出每种类型的格式 skill；`add` 复制到一个文件夹的 `.claude/skills/`，内容不同的副本留着，`--force` 才换 | 已实施 |
 | `mcp` | 上面这些命令作为 stdio 上的 MCP 服务（正在运行的编辑器在 `/mcp` 也提供同一份），见 §4 | 已实施 |
 | `prompt <project> <请求>` | 请求栏的“交给 Claude Code”：编辑器跑 Claude Code 改文件，命令等它跑完，输出它最后说的话、改动记录里多出的条目和接着说用的会话（`--continue`）；`--file` 说请求针对哪个文件；Ctrl+C 和停止按钮一样 | 已实施 |
@@ -81,12 +82,16 @@
 
 考虑过、没做的：只问类型和名字、其余全用默认（对画布来说，尺寸正是最需要问的一步）；一次列出二十多个尺寸（对话框把它们分成五类就是为了不用这样看）；`-i` 以外再加 `--wizard` 之类的别名。装上之后的完整路径是 `npm i -g tingly-design` → `td new -i` → 回答 → 回车打开；`td open <名字>` 和 `td serve` 照旧。
 
+**单画板 PNG** 在本机浏览器不可用时可自动交给预授权的 SDK 窗口，仍由命令原子落盘（[导出图片](./export-image.md)）。
+
 **导出走编辑器的页面。** 画板、幻灯片、文档、看板、设计系统的图和 PDF 都是编辑器在浏览器里画的（沙箱框架、`htmlToPng`、排好版的 HTML 交给服务端打印），命令行要的是和菜单按钮一模一样的文件，所以不在服务端另写一套，而是让本机的 Chrome 打开编辑器、跑导出菜单自己的项：
 
 - 编辑器这边是 `headless.ts`：每种类型的 `FileMenu` 渲染时把自己的导出项（和"先显示哪一个"的 `pick`：画板、幻灯片、标签页、设计系统视图）登记给它，页面上挂 `window.tinglyDesign`（`exports`、`pick`、`run`）。项运行时，交给人的文件（`local.ts` 的 `download`，编辑器里所有存文件都走它）和报错的提示被截下来，不点链接、不弹提示，原样返回。
 - 服务端是 `pageExport.ts`：和 PDF、视频同一个 Chrome 和调试管道，打开 `?p=<项目>&lang=<语言>&theme=light`（浅色、命令的语言：谁运行都是同一个文件），等页面的网络静下来（数据集、字体、图片、框架；一直开着的改动流不算）再跑每一项。页面里的 `console` 和异常写进 debug 日志，查空文件时看。
 - 用哪个编辑器：项目文件夹上已经有编辑器在运行就用它（`pnpm dev` 下是 Vite 的页面）；没有就在命令自己的进程里起一个、用完关掉，它不写 `.server.json`，免得盖掉或撤掉别人的。给的是没登记的文件夹路径时，这个临时服务只在内存里给它一个名字（`visitFolder`），启动页上不会多一张卡。从源码运行而编辑器还没构建时，直说要先 `pnpm build`。
 - 命令行只决定跑哪几项：画布不带 `--board` 时是每个没隐藏的画板（跨页），幻灯片是"PNG 多张"，文档的图是每个标签页一张（同名的加标签页编号），设计系统默认总览。
+
+用哪个 Chrome、它的参数、沙箱启动诊断和短临时目录见 [chrome-launch.md](./chrome-launch.md)；找不到时，错误和 `check`（不带项目）会列出查过的位置和两种指定浏览器的写法。
 
 考虑过、没选的：在服务端用核心的格式代码自己画（要把沙箱、字体、嵌入重写一遍，和编辑器画的会走样）；用 CDP 的下载行为接文件（拿不到项报的错，下载名和完成时机也要猜）。
 

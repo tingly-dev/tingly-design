@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boardFilesFor, deckSize, slideFile } from '@dc/core';
+import { slideImageReader } from './slideImages';
 import { api } from '../../api';
 import { SERVER } from '../../base';
 import { download } from '../../local';
@@ -90,7 +91,7 @@ export async function exportDeckPptx(range?: string): Promise<void> {
   const mine = new AbortController(); controller = mine;
   update({ status: 'running', ids });
   try {
-    const result = await deckSnapshotToPptx(snapshot, { signal: mine.signal, progress: progress => update({ status: 'running', progress, ids }) });
+    const result = await deckSnapshotToPptx(snapshot, { signal: mine.signal, readImage: slideImageReader(s.project), progress: progress => update({ status: 'running', progress, ids }) });
     if (mine.signal.aborted) return;
     const name = deck.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'deck';
     // a range export says which slides it holds, so two of them do not overwrite each other

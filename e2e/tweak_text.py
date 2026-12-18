@@ -1,4 +1,4 @@
-"""End-to-end checks for what an artboard's template manages: text that shows a text tweak ({{heading}}), copy that mixes literal text and holes (Hello {{name}}!), and a row of a list tweak inside <sc-for> are retyped in place and the holes stay; text fed by the script says why it cannot be; the Properties panel shows a colour set by a hole as the colour it is; the Tweaks tab lists every prop in data-props. Run with `pnpm dev` up: python3 e2e/tweak_text.py"""
+"""End-to-end checks for what an artboard's template manages: text that shows a text tweak ({{heading}}), copy that mixes literal text and holes (Hello {{name}}!), and a row of a list tweak inside <sc-for> are retyped in place and the holes stay; text fed by the script says why it cannot be; the Properties panel shows a colour set by a hole as the colour it is; the Tweaks tab lists every prop in data-props. A canvas note's textarea finishes like text edited in place: Enter writes a line break, ⌘/Ctrl+Enter finishes, Escape cancels, and an IME's confirming Enter stays with the composition. Run with `pnpm dev` up: python3 e2e/tweak_text.py"""
 import os, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
@@ -44,6 +44,19 @@ class Component extends DCLogic {
 CANVAS = {'v': 3, 'title': 'Tweak text', 'boards': {'Main.dc.html': {'x': 0, 'y': 0, 'w': 600, 'h': 300}}, 'order': ['Main.dc.html'], 'notes': {}, 'pages': [], 'launch': {'view': 'canvas'}, 'designSystems': []}
 
 def src(): return read_text(MAIN)
+
+def notes(): return list(json.loads(read_text(os.path.join(DIR, 'canvas.json')))['notes'].values())
+
+async def empty_point(pg):
+    """A point on the stage not over an artboard, item or floating bar."""
+    boxes = await pg.evaluate("""() => [...document.querySelectorAll('[data-board], [data-item], .bar, .prompt, .panel, .strip')]
+        .map(e => { const r = e.getBoundingClientRect(); return [r.left - 30, r.top - 30, r.right + 30, r.bottom + 30]; })""")
+    stage = await pg.locator('.stage').bounding_box()
+    for y in range(int(stage['y']) + 80, int(stage['y'] + stage['height']) - 120, 30):
+        for x in range(int(stage['x']) + 40, int(stage['x'] + stage['width']) - 60, 30):
+            if not any(a <= x <= c and b <= y <= d for a, b, c, d in boxes):
+                return x, y
+    raise RuntimeError('no empty point')
 
 async def wait_for(pred, timeout=6.0):
     return await _wait_for(pred, timeout)
@@ -134,6 +147,42 @@ async def main():
             check('a prop with no editor is edited as text', await wait_for(lambda: '"heading":{"default":"Again"}' in src()))
             await pg.locator('.panel input[type="checkbox"]').check()
             check('a boolean default is a switch', await wait_for(lambda: '"compact":{"default":true}' in src()))
+
+            # a canvas note's textarea finishes like text edited in place (`.design/text-editing.md`)
+            x, y = await empty_point(pg)
+            await pg.evaluate("document.activeElement && document.activeElement.blur()")
+            await pg.keyboard.press('Escape')
+            await pg.keyboard.press('n')
+            await pg.mouse.click(x, y)
+            ta = pg.locator('.item.note textarea')
+            await ta.wait_for(state='visible')
+            await pg.keyboard.type('one')
+            await pg.keyboard.press('Enter')
+            check('Enter in a note writes a line break, it does not finish', await ta.count() == 1)
+            await pg.keyboard.type('two')
+            await pg.keyboard.press('Control+Enter')
+            check('⌘/Ctrl+Enter finishes the note with its lines', await wait_for(lambda: any(n.get('text') == 'one\ntwo' for n in notes())), str(notes()))
+
+            await pg.keyboard.press('Escape')  # back to the select tool before opening the note again
+            item = pg.locator('.item.note', has_text='one')
+            await item.dblclick()
+            await pg.wait_for_timeout(300)
+            await pg.locator('.item.note textarea').fill('one changed')
+            await pg.keyboard.press('Escape')
+            check('Escape cancels the edit and leaves the note as it was', await wait_for(lambda: any(n.get('text') == 'one\ntwo' for n in notes())) and await pg.locator('.item.note textarea').count() == 0)
+
+            # an IME's confirming Enter (isComposing) belongs to the composition, never to the note
+            await item.dblclick()
+            await pg.wait_for_timeout(300)
+            ta = pg.locator('.item.note textarea')
+            cdp = await ctx.new_cdp_session(pg)
+            await cdp.send('Input.imeSetComposition', {'text': '中', 'selectionStart': 1, 'selectionEnd': 1})
+            await pg.keyboard.press('Enter')
+            check('an IME confirming Enter does not commit and close the note', await ta.count() == 1 and all(n.get('text') == 'one\ntwo' for n in notes()), str(notes()))
+            await cdp.send('Input.imeSetComposition', {'text': '', 'selectionStart': 0, 'selectionEnd': 0})
+            await cdp.detach()
+            await pg.keyboard.press('Escape')
+            check('the note is unchanged after the composition', all(n.get('text') == 'one\ntwo' for n in notes()), str(notes()))
             await b.close()
         bad = [n for n, ok in results if not ok]
         print(f'\n{len(results) - len(bad)}/{len(results)} passed' + (f'; errors: {errs[:3]}' if errs else ''))

@@ -1,6 +1,6 @@
 # 新建项目的起始模板
 
-状态：已实施（docs、slides、画布三种类型；设计系统、看板、动效沿用原来的空白起点）。
+状态：已实施（docs、slides、画布三种类型；设计系统、看板、动效沿用原来的空白起点）。Go 后端以 `templates` 能力接受同一 `template` 字段，文件由 core 的 `templateFiles` 经 Goja 写出，与 Node 逐字节一致；嵌入版的 `DesignCreateProjectDialog` 在后端声明 `templates` 时也显示同一个画廊，卡片用静态预览而不是沙箱运行时（见「嵌入版」）。
 
 ## 问题
 
@@ -57,11 +57,23 @@
 - 选模板时隐藏尺寸选择（模板自带页面尺寸）和设计系统安装选项（模板自带配色），只留位置与 git。
 - 模板卡和对话框滚动在 `prefers-reduced-motion: reduce` 下没有过渡与动画。
 
+### 嵌入版
+
+SDK 的新建弹窗（`tingly-design/react/create`）刻意不含启动页的 `Preview`：那会拉进沙箱运行时和整套启动页预览。所以画廊不是另写一套，而是把「画布/幻灯片模板卡上的图」做成 `TemplatePicker` 的一个参数 `Art`：
+
+- 原生 `NewDialog` 传实时的 `Preview`（沙箱运行时真渲染，同上）；
+- SDK 传 `sdk/preview.tsx` 的静态 `ProjectPreview`（`tingly-design/react/preview` 同一份：过滤后的静态标记放进 `sandbox=""`、CSP `default-src 'none'` 的 `srcdoc` 框，不跑脚本、不联网、不下字体），代价是没有动画与网页字体；
+- 文档模板两边一样，都是 `chatMarkdown` 渲染的缩小页面。
+
+卡片、单选组与按键、名称/简介/页数、选模板预填标题、隐藏尺寸与选项，全部是同一个组件和同一个 `CreateForm`。考虑过的另两条路：预生成 PNG（要按语言各出一份，随模板改动失效，包里多图片）和服务端出封面（多一个路由，Go 也得实现，还要浏览器渲染）；静态预览复用已有、已审过的隔离方案，两者都不需要。
+
+包体积：`create.tsx` 照旧先问 `health()`，只有 `backendSupports(caps, 'templates')` 才动态加载 `sdk/createTemplates` 这个分块（画廊、静态预览、`templateFiles` / `projectPagePreview` 及其解析器、Markdown 渲染），加载完再显示对话框，避免画廊晚到造成跳动。没有该能力的后端（Go v0.1.0、未列 `templates` 的显式白名单）看到的就是原来的对话框，基础分块不变。用不拆分的打包器（如未开 `splitting` 的 esbuild）的宿主会把这个分块并进来，那是宿主的选择。`CreateForm` 在 `native={false}` 下只多发一个 `template` 字段，不带尺寸，git、外观、设计系统等独立版选项照旧不出现。验证：`apps/editor/test/create_dialog.py` 在 Go `td-server` 与打包后的 Node `server.mjs` 上各从三种模板新建一次（`SDK_CREATE_SERVER` 可用 `:` 分隔多个，`node` 表示包内服务端）。
+
 ## 接口
 
 - core：`TEMPLATES`、`templatesOf(kind)`、`templateOf(id)`、`templateFiles(id, { title, lang, t })`。`t` 是 `(key, params) => string`，core 不依赖 `@dc/i18n`，和服务端已有的 starter 写法一致。
 - server：`POST /api/projects` 的 body 多 `template?: string`；`createProject(name, title, kind, lang, { template })`；`scripts/new-project.mjs` 和 `POST /api/projects/:p/new-project` 也可带 `--template`。
-- editor：`NewDialog` 里插入 `TemplatePicker`；预览用 `templateFiles` + `projectPagePreview`，不请求服务端。
+- editor：`TemplatePicker({ kind, value, onChange, Art })`；`NewDialog` 传 `Preview` 作 `Art`，SDK 的 `sdk/createTemplates.tsx` 传静态 `ProjectPreview`；预览用 `templateFiles` + `projectPagePreview`，不请求服务端。
 
 ## 还开着的
 

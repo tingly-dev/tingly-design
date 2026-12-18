@@ -14,21 +14,32 @@ Usage: tingly-design [command] [options]
   export <project> --as <format>   export, as the Export menu does: any project as zip (the whole project);
                                    claude-design: the original Claude type's files (canvas, slides, design system, dashboard);
                                    canvas pdf, png; slides pdf, pptx, png, html, md, notes; doc pdf, docx, html, md, wechat, png;
-                                   design system png; dashboard pdf, png; motion mp4, gif, png (its cover), html (a player)
+                                   design system png; dashboard pdf, png; motion mp4, gif, png (its cover), html (a player),
+                                   webm (transparent), lottie, dotlottie, svg (animated)
   import <file.zip or folder>      a project from a .zip made by export --as zip (or a zipped project folder), a Claude
                                    Design package (the .zip, or the folder Claude Code saved) or a Claude Docs .md export
   prompt <project> <request>       hand a request to Claude Code, as the request bar does: it edits the
                                    files, the open editor shows it live; prints what it changed
   history <project>                the change history: who changed which file, newest last
+  motion outline [project]         a motion piece's scenes and elements with their timing, the indexes edits take
+  motion sample [project] --at <t> what is on screen at those times (opacity, move, scale…), no browser needed
+  motion edit [project] --ops <f>  typed timing edits (setEntrance, setExit, setKeys, retime, stagger, setStagger,
+                                   setSplit, setStates, setPath, setEasing, setTransition, setSceneDuration,
+                                   setBeats, setCamera, setOrigin)
+                                   from a JSON list; --dry-run shows them only
   skills [add [folder]]            the format references an agent reads before editing a project;
                                    add copies them into the folder's .claude/skills/ (default: here)
   mcp                              these commands as an MCP server on stdio, for an agent to start
                                    (the running editor also serves them at <address>/mcp)
+  assemble <post folder>           mix narration and captions into a finished video:
+                                   --check validates, --print-plan prints the resolved times
 
 A project is its folder: give a path (none: the folder you are in, for export, prompt and history), or add -n for a name. With the editor already open on the
 projects folder, open and new go through it: no second server, and the launcher shows the change at once.
 Exports other than zip and motion are drawn by the editor in Chrome: the one already open, or one
-started for the export and stopped after it.
+started for the export and stopped after it. Chrome is found on this machine (CHROME_PATH,
+PUPPETEER_EXECUTABLE_PATH, Playwright's cache, the usual install folders, the PATH) unless --chrome,
+TD_CHROME or tools.chrome in the configuration file names one. A sandbox failure stops the launch; use a browser with a working sandbox.
 
 Options:
   --projects <folder>   the projects folder (default: {{projects}})
@@ -49,7 +60,17 @@ Options:
   --snapshots           check: also draw every board, slide, tab, view or cover, report what fails,
                         and keep the pictures (in renders/check/, or --out) to look at
   --out <folder>        export: where files go (default: the project's renders/; a zip goes to the current folder)
+  --post <folder>       export motion: write a post folder (video, timing.json, starter post.json)
+  --check               assemble: validate the cues and files, do not render
+  --print-plan          assemble: print the resolved cue times and gains, do not render
   --files-only          export --as zip: leave out the change log and the design systems it installed
+  --chrome <path>       export, check: the Chrome or Edge to draw with (default: find one on this machine)
+  --chrome-arg=<flag>   export, check: one more Chrome flag, repeatable (e.g. --chrome-arg=--lang=en-US)
+  --keep-temp           export, check: keep Chrome's temporary folder, to look at it
+  --at <t,t>            motion sample: the times to look at (1200 is milliseconds; 1.2s, 500ms)
+  --only <a,b>          motion sample: only these elements (ids or outline indexes)
+  --ops <file|-|json>   motion edit: the edits, as a JSON list of ops
+  --dry-run             motion edit: show what would change, write nothing
   --speed, --fps, --quality low|medium|high, --width, --height   export: video settings
   --since <id or time>  history: after an entry id (from --json), a time, or how long ago (30m, 2h, 1d)
   --limit <n>           history: the last n entries (default 20, all with --since)
@@ -66,7 +87,7 @@ Options:
   badPage: '{{page}} is not a reference page of this kind. Pages: {{pages}}',
   badLook: '--look {{look}} is not one of the looks: {{looks}}.',
   lookOnlyDs: '--look only applies to a design system.',
-  badBoardSize: '--size {{size}} is neither a width and height (1080x1440) nor one of the named sizes: {{sizes}}.',
+  badBoardSize: '--size {{size}} is neither a width and height each from {{min}} to {{max}} px (1080x1440) nor one of the named sizes: {{sizes}}.',
   needName: 'Name the project or give a folder: tingly-design new {{kind}} <name or folder>',
   globalPath: '--global keeps a project in the projects folder, so it takes a name, not a path: {{target}}',
   nameTaken: 'There is already a project called {{name}}. Pick another name, or give a path.',
@@ -101,7 +122,7 @@ Options:
       empty: 'Give it a title.',
       badName: 'A folder name can only use letters, digits, - and _, and must start with a letter or digit.',
       taken: '{{where}}/{{name}} already exists.',
-      badSize: 'Width and height are each from 1 to 7680 px, like 1080x1440.',
+      badSize: 'Width and height are each from {{min}} to {{max}} px, like 1080x1440.',
       badChoice: 'Not one of the choices.',
     },
   },
@@ -117,7 +138,9 @@ Options:
     badIndex: '{{file}} is not readable JSON',
     missingFile: 'lists {{ref}}, which is missing',
     unlisted: 'is not listed in {{ref}}, so the editor does not show it',
+    badSize: '{{ref}} has the size {{size}}, outside the size range (whole pixels from {{min}} to {{max}}), so it may be drawn at a default size or refused when exported',
     badCover: 'the cover scene {{ref}} is missing',
+    cuts: '{{count}} scene changes carry nothing over, so the piece may read as a slideshow: tell it as one scene with beats (data-beats), a camera (data-camera) and elements that change (data-to), or carry elements across with a magic transition',
     badFile: '{{message}}',
     issue: '{{message}}',
     badDataset: '{{message}}',
@@ -184,6 +207,12 @@ Options:
     'unquoted-attr': 'line {{line}}: {{attr}} on <{{tag}}> has no quotes around its value',
     'unclosed-tag': 'line {{line}}: <{{tag}}> is never closed',
     'stray-close': 'line {{line}}: </{{tag}}> closes nothing',
+    'board-overlap': '{{file}} covers {{other}}; move one to a free spot',
+    'section-text': 'the section {{id}} has text, which turns it into a sticky note; give it a name instead',
+    'section-size': 'the section {{id}} needs a width and height between {{min}} and {{max}}',
+    'link-text': 'the link card {{id}} has text, which turns it into a sticky note and loses the link',
+    'link-href': 'the link card {{id}} opens nothing: “{{href}}” is neither ?p=<project> nor an http(s) address',
+    'slot-in-loop': 'line {{line}}: a picture slot inside <sc-for> is drawn once per row, so a dropped picture cannot fill it',
   },
   noProblems: 'No problems in {{name}}.',
   problemCount_one: '{{count}} problem',
@@ -191,8 +220,11 @@ Options:
   machine: {
     title: 'Tingly Design {{version}} on this machine',
     projects: 'Projects folder: {{dir}}',
-    chrome: 'Chrome or Edge: {{path}}',
-    noChrome: 'No Chrome or Edge: install one, or set tools.chrome in the configuration file (DC_CONFIG). Exporting pictures, PDF and video needs it.',
+    chrome: 'Chrome or Edge: {{path}}{{source}}{{version}}',
+    chromeSource: ' (from {{source}})',
+    chromeVersion: ' · {{version}}',
+    noChrome: 'No Chrome or Edge. Looked in: {{searched}}',
+    chromeMissingAt: 'No Chrome or Edge at {{from}}={{value}}. Looked in: {{searched}}',
     ffmpeg: 'ffmpeg: found',
     noFfmpeg: 'No ffmpeg: install it, or set tools.ffmpeg in the configuration file (DC_CONFIG). Exporting video needs it.',
     claude: 'Claude Code (claude): found',
@@ -204,7 +236,17 @@ Options:
   exportAs: '--as {{as}} is not something a {{kind}} exports. Use {{formats}}.',
   needAs: 'Say what to export: tingly-design export {{project}} --as <format> (zip for any project; tingly-design --help lists each kind’s)',
   opening: 'Opening the editor in Chrome…',
-  noChrome: 'This export is drawn by the editor in Chrome or Edge, and there is neither on this machine. Install one, or set tools.chrome in the configuration file (DC_CONFIG).',
+  chromeSandboxBlocked: 'Chrome startup failed ({{path}}): No usable sandbox. The editor did not open. Retry with --chrome /path/to/chrome or set tools.chrome to an approved Chrome or Edge with a working sandbox. Otherwise run the command on another machine or export PNG from the editor in a supported browser.',
+  pngScale: 'Canvas PNG scale must be 1 or 2.',
+  pngCancelled: 'Canvas PNG cancelled.',
+  pngTimeout: 'Canvas PNG timed out.',
+  pngStages: 'Canvas PNG failed: local Chrome ({{stage}}); authorized editor ({{reason}}). No file saved.',
+  noChrome: `Pictures, PDFs and video are drawn by Chrome or Edge, and there is none on this machine.
+  Looked in:
+  {{searched}}
+  Fix it either way:
+    tingly-design export <project> --as <format> --chrome /path/to/chrome
+    or put {"tools":{"chrome":"/path/to/chrome"}} in {{config}} (the file DC_CONFIG names).`,
   noEditorBuild: 'This export is drawn by the editor’s page, which is not built here. Run pnpm build, or open the editor (pnpm dev) and export again.',
   noEditorPage: 'The editor did not open in Chrome ({{detail}}).',
   noPick: 'there is nothing called {{what}} in this project',
@@ -242,4 +284,103 @@ Options:
   wrote: 'Wrote {{file}}',
   serving: 'Tingly Design {{version}} on {{url}} (projects: {{dir}}). Press Ctrl+C to stop.',
   portBusy: 'Port {{port}} is in use; using {{free}} instead.',
+  postFolder: 'Post folder: {{dir}}',
+  postStarter: 'A starter post.json was written; add narration audio and fill each cue’s duration.',
+  postMp4: 'A post folder holds an MP4: use --as mp4 with --post.',
+  postOut: 'Give one of --post (a portable post folder) or --out (where the video goes), not both.',
+  postOneFormat: 'A post folder holds one format; give one name with --format.',
+  postError: 'error',
+  postWarning: 'warning',
+  postSummary: '{{errors}} errors, {{warnings}} warnings',
+  motionOnly: '{{name}} is a {{kind}}; motion commands work on motion pieces.',
+  motionUsage: 'Usage: tingly-design motion <outline|sample|edit> [project] (sample takes --at, edit takes --ops)',
+  needAt: 'Say when to look: --at 0,1.2s,2.5s (numbers are milliseconds)',
+  badAt: '“{{value}}” is not a time: write 1200 (milliseconds), 1.2s or 500ms',
+  tooManyAt: 'At most {{max}} times at once.',
+  needOps: 'Give the edits: --ops <file.json>, --ops - for standard input, or the JSON itself',
+  badOpsJson: 'The edits are not JSON: {{detail}}',
+  motionOutline: '{{name}} · {{format}} {{width}}×{{height}} · {{fps}} fps · {{duration}}',
+  motionScene: 'scene {{id}} · {{start}} +{{duration}}{{transition}}',
+  motionSampleAt: 'at {{t}}',
+  motionHidden: 'hidden',
+  motionMagic: '  magic move carries {{pairs}} into the next scene',
+  motionBeats: '  beats: {{beats}}',
+  motionEdited: '{{count}} change(s) in {{files}} file(s).',
+  motionDry: '{{count}} change(s) would be made (dry run, nothing written).',
+  motionNoChange: 'Nothing to change: the files already say that.',
+  motionEdit: {
+    op: 'Edit {{n}}: {{message}}',
+    badOps: 'The edits are a non-empty JSON list of ops.',
+    unknownOp: '“{{name}}” is not an op. Ops: {{ops}}',
+    needScene: 'Each op names its scene (“scene”: the scene id).',
+    noScene: 'There is no scene “{{scene}}”. Scenes: {{scenes}}',
+    noTarget: 'Scene {{scene}} has no element “{{target}}” (give its id, or its index from motion outline).',
+    ambiguousTarget: '{{count}} elements in scene {{scene}} have the id “{{target}}”; give the index from motion outline instead.',
+    duplicateTarget: '{{element}} is listed twice.',
+    needTargets: '{{op}} needs “targets”, a list of elements.',
+    badTime: '{{field}} “{{value}}” is not a time: give milliseconds as a number, or a string like 1.2s or 500ms.',
+    negativeTime: '{{field}} would be {{value}}, before the scene starts.',
+    badDuration: 'A duration has to be longer than 0 (got {{value}}).',
+    badPreset: '“{{preset}}” is not a preset. Presets: {{presets}}',
+    badCaret: 'A caret goes with type (an entrance) or erase (an exit), not with {{preset}}.',
+    needPreset: '{{element}} has no entrance yet: give a “preset”.',
+    needPresetOut: '{{element}} has no exit yet: give a “preset”.',
+    badEasing: '“{{easing}}” is not an easing: use linear, ease-out, smooth, snappy, bouncy, gentle, spring(0.3), cubic-bezier(…) or steps(n).',
+    badProp: '“{{prop}}” cannot have keyframes. Properties: {{props}}',
+    badKeys: 'The keyframes do not work: {{detail}}',
+    badValue: 'The element’s {{attr}} cannot be read ({{detail}}); write it whole with a preset.',
+    badFormat: '“{{format}}” is not a format of this piece. Formats: {{formats}}',
+    badScale: 'scale is a number above 0 (got {{value}}).',
+    nothingToRetime: 'retime needs a shift or a scale.',
+    badFrom: '“{{from}}” is not a stagger order: start, end, center or edges.',
+    badOn: '“{{on}}” is not a part: in, out, keys, to, path or all.',
+    nothingToEase: '{{element}} has no {{on}} timing to ease.',
+    badTransition: '“{{kind}}” is not a transition. Transitions: {{kinds}}',
+    badSceneDuration: 'A scene lasts between {{min}} and {{max}} (got {{value}}).',
+    needEach: 'The element has no data-stagger yet: give “each”, the gap between two children.',
+    notLeaf: '{{element}} holds other elements; {{attr}} works on an element that holds only text.',
+    badSplit: '“{{by}}” is not a way to split text: {{kinds}}.',
+    badStates: 'The changes of state do not work: {{detail}}',
+    badPath: 'The path does not work: {{detail}}',
+    badBeats: 'The beats do not work: {{detail}}',
+    badCamera: 'The camera does not work: {{detail}}',
+    badOrigin: 'Origin “{{origin}}” is not one of {{origins}}.',
+    badScreen: 'The screen layer does not work: {{detail}}',
+  },
+  post: {
+    noPost: 'there is no post.json in this folder',
+    badFolder: 'the post folder could not be read',
+    badPost: 'post.json could not be read: {{detail}}',
+    badVideo: 'must be a relative path inside the post folder',
+    badTiming: 'timing.json could not be read',
+    badCues: 'must be a list',
+    badCue: 'is not an object with a text and a start',
+    badId: 'needs a non-empty id',
+    duplicateId: 'repeats the id "{{id}}"',
+    badStart: 'must be a number of seconds ≥ 0',
+    badAudio: 'must be a relative path inside the post folder',
+    missingAudio: 'was not found: {{path}}',
+    badOffset: 'must be a number of seconds ≥ 0',
+    badDuration: 'must be a positive number of seconds',
+    noDuration: 'needs a duration (give duration, or audio whose length can be read)',
+    noText: 'needs text',
+    overlap: 'starts at {{start}}s, before cues[{{prev}}] ends at {{end}}s ({{overlap}}s overlap)',
+    pastEnd: 'ends at {{end}}s; the video is {{duration}}s',
+    long: 'is {{lines}} lines / {{chars}} characters (max {{maxLines}} lines, {{maxChars}} per line)',
+    fast: 'reads at {{cps}} characters/s (max {{max}})',
+    short: 'lasts {{duration}}s (min {{min}}s)',
+    longDuration: 'lasts {{duration}}s (max {{max}}s); split it',
+    badOutput: 'must be a relative path inside the post folder',
+    badSidecar: 'takes srt and vtt',
+    badGain: 'must be a number of decibels',
+    badLoudness: 'must be a number of LUFS',
+    badCaption: 'is not a valid caption setting',
+    sceneDrift: 'is labelled scene "{{scene}}", but that scene starts at {{start}}s (cue at {{cue}}s)',
+    durationDrift: 'the video is {{video}}s; timing.json says {{timing}}s',
+    videoMissing: 'was not found: {{path}}',
+    noVideoStream: 'has no video stream: {{path}}',
+    noFfprobe: 'ffprobe was not found; set tools.ffmpeg or DC_FFPROBE',
+    noFfmpeg: 'ffmpeg was not found; set tools.ffmpeg or DC_FFMPEG',
+    ffmpeg: 'ffmpeg failed: {{detail}}',
+  },
 };

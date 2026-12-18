@@ -1,0 +1,44 @@
+{
+  "manifestVersion": 3,
+  "name": "Tingly Design System",
+  "namespace": "Tingly",
+  "libraries": [],
+  "components": [
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "An action, in four variants: primary (ink, one per view), brand (the one call to action on a marketing surface), secondary (hairline on surface) and danger (de…"
+    },
+    {
+      "name": "Badge",
+      "group": "Status",
+      "summary": "A short status label with a dot."
+    },
+    {
+      "name": "Card",
+      "group": "Data",
+      "summary": "A metric card: a label, the number in the stat style and one caption that says what it is compared with."
+    },
+    {
+      "name": "Eyebrow",
+      "group": "Text",
+      "summary": "The product and topic above a title, in capitals and brand: \"TINGLY BOX · GATEWAY\"."
+    }
+  ],
+  "lastChange": {
+    "by": "Claude",
+    "at": "2026-10-12T09:00:00.000Z",
+    "via": "tingly-design",
+    "note": "brand values taken from the Tingly Box homepage and web UI"
+  },
+  "assetGroups": [
+    {
+      "name": "Marks",
+      "tile": "l",
+      "order": [
+        "tingly-mark.svg",
+        "tingly-wordmark.svg"
+      ]
+    }
+  ]
+}

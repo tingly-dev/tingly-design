@@ -46,11 +46,11 @@ async def main():
             await pg.wait_for_timeout(4000)
             check('with no Claude Code run, an edit writes no report', not os.path.exists(RUNS))
 
-            rel = f'projects/{NAME}'
+            # the run works in a folder of its own, so the files it writes are named absolutely
+            rel = DIR
             deck = json.dumps({'v': 4, 'title': 'Look back', 'cover': 'cover', 'order': ['cover', 'draft'], 'faces': {}, 'designSystems': []})
             request = (f'Add a slide.\nFAKE_WRITE: {rel}/slides/draft.html\n{DRAFT}\nFAKE_END\n'
                        f'FAKE_WRITE: {rel}/deck.json\n{deck}\nFAKE_END\nFAKE_WAIT: {rel}/.runs.json')
-            await pg.get_by_role('button', name='Claude Code', exact=True).click()
             await pg.locator('.prompt textarea').fill(request)
             await pg.locator('.prompt .send').click()
             t = time.time()
@@ -68,6 +68,8 @@ async def main():
             check('a placeholder left on a slide is listed under the deck', any(d['rule'] == 'placeholder' and d['file'] == 'slides/draft.html' for d in runs.get('deck', [])), json.dumps(runs.get('deck')))
             pic = os.path.join(DIR, slides.get('draft', {}).get('picture', '-'))
             check('a picture of the slide is kept where the report says', slides.get('draft', {}).get('picture') == 'renders/look/draft.png' and os.path.exists(pic) and open(pic, 'rb').read(8) == b'\x89PNG\r\n\x1a\n', pic)
+            await pg.locator('.run-verify[data-verify=verified]').wait_for(timeout=15000)
+            check('the run card says the run was checked', await pg.locator('.run-verify[data-verify=verified]').count() > 0)
             check('the editor threw nothing', not errs, '; '.join(errs)[:300])
             await b.close()
     finally:

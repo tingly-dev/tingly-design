@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI model settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
+</style>
+</helmet>
+<div style="width:1400px;height:1100px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:20px;background:#f7f7f4">
+<div style="display:flex;flex-direction:column;gap:6px"><h2 style="margin:0;font-size:22px">AI model settings</h2><div style="font-size:14px;color:#4a4f5a;line-height:1.5;max-width:1100px">One dialog, two cards that share nothing: Claude Code (its own sign-in, Tingly Box, or any address) and ImageGen. Opened from the launcher, the project menu and the request bar’s hint.</div></div>
+<div style="display:flex;gap:44px;align-items:flex-start;padding-left:14px">
+<div style="width:620px;flex:none;box-sizing:border-box;padding:20px;background:#ffffff;border-radius:12px;box-shadow:0 0 0 1px #e2e8f0,0 16px 40px rgba(15,23,42,0.12);display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:700">Claude Code</span><span style="font-size:12px;color:#64748b">Handed whole tasks: rewriting a slide, building a page.</span></div><span style="padding:3px 8px;border-radius:10px;background:#e6f5f0;color:#059669;font-size:11px;font-weight:600">Ready</span></div>
+<div style="display:flex;gap:2px;padding:3px;border-radius:9px;background:#f1f5f9;width:max-content"><span style="padding:5px 10px;border-radius:7px;background:#ffffff;font-size:12.5px;font-weight:600;box-shadow:0 0 0 1px #e2e8f0">Local sign-in</span><span style="padding:5px 10px;border-radius:7px;font-size:12.5px;color:#47505e">Tingly Box<span style="margin-left:6px;padding:1px 6px;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:600">suggested</span></span><span style="padding:5px 10px;border-radius:7px;font-size:12.5px;color:#47505e">Custom address</span></div>
+<div style="font-size:12.5px;color:#64748b;line-height:1.5">Uses the sign-in of the claude command on this machine. Nothing to fill in here.</div>
+<div style="display:flex;align-items:baseline;gap:8px;font-size:12px;color:#64748b"><span style="font-weight:600;color:#47505e">Endpoint</span><span>Local sign-in</span></div>
+<div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#47505e">Command</span><span style="height:32px;box-sizing:border-box;display:flex;align-items:center;padding:0 10px;border:1px solid #d7d8dc;border-radius:6px;font:12.5px ui-monospace,monospace;color:#1e293b">claude</span><span style="font-size:12px;color:#059669">Found /usr/local/bin/claude (2.1.337). Leave the field empty to let the editor find claude on the PATH.</span></div>
+<div style="display:flex;gap:10px;align-items:flex-start;padding-top:4px;border-top:1px solid #eef1f5">
+<span style="flex:none;width:16px;height:16px;box-sizing:border-box;border:1.5px solid #94a3b8;border-radius:4px;background:#ffffff;margin-top:1px"></span>
+<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px">Let Claude Code see my global configuration</span><span style="font-size:12px;color:#64748b;line-height:1.5">Off, a request runs in a clean folder: it does not load your own CLAUDE.md, skills or settings from ~/.claude. Turn it on when your global instructions should apply to design work too.</span></div>
+</div>
+<div style="display:flex;gap:8px;align-items:center;padding-top:4px"><span style="padding:5px 10px;border:1px solid #d7d8dc;border-radius:6px;font-size:12px;background:#ffffff">Test</span><span style="font-size:12px;color:#64748b">The claude command answers.</span></div>
+<div style="border-top:1px solid #eef1f5;padding-top:10px;display:flex;align-items:center;justify-content:space-between"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:700">ImageGen</span><span style="font-size:12px;color:#64748b">Pictures the agent may make; Tingly Box is suggested.</span></div><span style="padding:3px 8px;border-radius:10px;background:#e6f5f0;color:#059669;font-size:11px;font-weight:600">Ready</span></div>
+<div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px"><span style="padding:6px 12px;border:1px solid #e2e8f0;border-radius:6px;font-size:13px">Cancel</span><span style="padding:6px 12px;border-radius:6px;background:#2563eb;color:#ffffff;font-size:13px">Save</span></div>
+</div>
+<div style="width:540px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;gap:10px;align-items:flex-start"><span style="flex:none;width:20px;height:20px;border-radius:10px;background:#f97316;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Command.</b> Every tab runs it. Empty means find claude on the PATH and in the installers’ usual folders; a saved path that stopped answering falls back and says so.</div></div>
+<div style="display:flex;gap:10px;align-items:flex-start"><span style="flex:none;width:20px;height:20px;border-radius:10px;background:#f97316;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Clean run.</b> The new switch, off by default. A delegated run gets a folder of its own outside the repository: no project CLAUDE.md, no user skills, hooks or MCP servers. The model and gateway environment still reach it. On, the run loads the user’s own Claude configuration; it is a per-machine choice, saved in the AI settings file.</div></div>
+<div style="display:flex;gap:10px;align-items:flex-start"><span style="flex:none;width:20px;height:20px;border-radius:10px;background:#f97316;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span><div style="font-size:13px;line-height:1.5;color:#4a4f5a"><b style="color:#16181d">Verify loop.</b> A run may check what it drew with one command in its own folder; the run card then says “Checked · N errors · M warnings · K pictures”, “Not checked”, or “Check failed” with the reason. A failed check is never silent.</div></div>
+<div style="padding:10px 12px;background:#fef9c3;border:1px solid #facc15;border-radius:8px;font-size:12.5px;line-height:1.5;color:#4a4f5a"><b>Open</b> The switch is a preference, not a connection: it does not move between the Claude Code and ImageGen cards, and “Restore default” leaves it alone. The dialog is drawn at 620 px; the notes to its right are the design rationale, not part of the UI.</div>
+</div>
+</div>
+</div>
+</x-dc>
+</body>
+</html>

@@ -176,12 +176,27 @@ export default {
   export: {
     boardLabel: '导出 {{title}}',
     source: '源文件 (.dc.html)',
-    timeout: '导出超时',
+    frameTimeout: '画板的框架没有及时就绪',
+    drawTimeout: '画板没有及时画完',
+    timeout: '绘制图片超时',
     failed: '导出失败',
   },
   note: {
     titleLabel: '标题',
     contentLabel: '便签内容',
+  },
+  section: {
+    untitled: '分区',
+    defaultName: '分区 {{n}}',
+    label: '分区 {{name}}',
+    nameLabel: '分区名称',
+    hint: '拖动会连同圈住的内容一起移动；双击改名',
+  },
+  link: {
+    open: '打开',
+    openHint: '打开这张卡片指向的作品',
+    missing: '{{name}}（找不到了）',
+    broken: '打不开任何东西的链接',
   },
   menu: {
     savePng: '保存为 PNG',
@@ -227,6 +242,7 @@ export default {
     drag_one: '移动 {{count}} 个图层',
     drag_other: '移动 {{count}} 个图层',
     blocked: '锁定的图层不能移动，请先解锁。',
+    root: '画板的根元素不能移动，请移动整个画板。',
     none: '这一页没有别的画板',
   },
   format: {
@@ -275,6 +291,8 @@ export default {
     stageTab: '阶段',
     stageTitle: '阶段：',
     stageHelp: '是这个项目的提交，新的在上。跳回把那个阶段的文件作为一批新改动写回来——不会丢东西，跳回也记进上面的记录，提示条上的撤销能整批退回（二进制资产除外）。Claude Code 运行中要先等它结束。',
+    git: '打开 Git',
+    noCommits: '还没有提交。',
     stageEmpty: '阶段是这个项目的提交。先在上面提交一次，就有第一个阶段。',
     stageJump: '跳回',
     stageJumpTitle: '跳回到早先的阶段',

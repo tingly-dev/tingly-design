@@ -4,6 +4,7 @@ import {
   elementSource,
   getStyle,
   isShape,
+  isRepeated,
   newBoardSource,
   nextBoardPosition,
   rootElement,
@@ -23,12 +24,13 @@ import { canvasOf, display, parsed, slideIds, toast, useStore } from './store';
 import { deleteBoard, deleteFile, edit, editCanvas, editElement, newUndoGroup } from './editEngine';
 import { offerUndo, putFiles } from './undoRemove';
 import { focusBoard, onPage } from './components/canvas/view';
+import { gestureSide } from './components/canvas/boardRead';
 import { getClip, setClip } from './clipboard';
 import { copyPage, pastePage } from './pageClipboard';
 import { insertHtml } from './insert';
 import { deleteSlide, duplicateSlide, moveSlide } from './components/slides/slides';
 import { deleteScene, duplicateScene } from './components/motion/motion';
-import { sceneIdOf, slideIdOf } from '@dc/core';
+import { isPageKind, sceneIdOf, slideIdOf } from '@dc/core';
 import { currentLanguage, t } from './i18n';
 import { locked, lockOf } from './layerFlags';
 import { applyStyleSets, setSelection, selectedElements, clearSelection, type StyleSet } from './selection';
@@ -74,7 +76,7 @@ function byFileOf(els: { file: string; tid: number }[]): Map<string, number[]> {
 export function copySelection(): void {
   const s = get();
   // a whole page, scene or artboard selected in a page kind: copy the page, not an element inside it
-  if (s.selection?.kind === 'board' && (s.kind === 'slides' || s.kind === 'motion' || s.kind === 'design') && s.project) {
+  if (s.selection?.kind === 'board' && isPageKind(s.kind) && s.project) {
     if (copyPage()) return;
   }
   const els = selectedElements(s);
@@ -310,6 +312,20 @@ export function orderSelection(to: 'first' | 'last'): void {
   }
 }
 
+/**
+ * Move the selected element one step earlier or later among its source siblings (Alt+↑ / Alt+↓).
+ * The tree's drop rules refuse repeated rows; a keyboard move does the same. One element for now:
+ * stepping a whole set would need an order-preserving batch, which the tree's drag already offers.
+ */
+export function moveSelectionStep(dir: -1 | 1): boolean {
+  const s = get();
+  if (s.selected.length > 1 || s.selection?.kind !== 'el') return false;
+  if (locked()) return false;
+  const src = display(s, s.selection.file);
+  if (!src || isRepeated(parsed(src), s.selection.tid)) return false;
+  return elementOp((tid) => ({ kind: 'move', tid, dir }));
+}
+
 export const WRAP_STYLES = {
   group: '',
   flex: 'display:flex;gap:8px;align-items:center',
@@ -507,9 +523,6 @@ export function resizeBoard(file: string, w: number, h: number, scale: boolean):
 
 // ---------------------------------------------------------------- content scaling
 
-/** Board sides the frame may take, matching the handles in `Board.tsx`. */
-const BOARD_MIN = 40;
-const BOARD_MAX = 8000;
 const clampScale = (k: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
 
 function scaleRangeToast(): void {
@@ -540,8 +553,8 @@ export function scaleBoard(file: string, kx: number, ky = kx, anchor: ScaleAncho
   const b = canvasOf(s).boards[file];
   const src = display(s, file);
   if (!b || src === undefined) return false;
-  const cw = Math.round(Math.min(BOARD_MAX, Math.max(BOARD_MIN, b.w * kx)));
-  const ch = Math.round(Math.min(BOARD_MAX, Math.max(BOARD_MIN, b.h * ky)));
+  const cw = gestureSide(b.w * kx);
+  const ch = gestureSide(b.h * ky);
   if (cw === b.w && ch === b.h) return false;
   const from = rootSize(src) ?? [b.w, b.h];
   const group = newUndoGroup();

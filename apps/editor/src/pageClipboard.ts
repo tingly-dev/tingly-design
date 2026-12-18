@@ -1,3 +1,4 @@
+import { replaceUrl } from './host';
 /**
  * Page-level copy and paste across kinds (.design/cross-kind-pages.md).
  *
@@ -8,9 +9,11 @@
  * page/scene/artboard. Same-kind pasting is a copy under a new id.
  */
 import {
+  isPageKind,
   convertPage,
   deckSize,
   nextBoardPosition,
+  pageInsertIndex,
   primaryFormat,
   sceneFile,
   sceneIdOf,
@@ -28,7 +31,6 @@ import { edit, editCanvas, editDeck } from './editEngine';
 import { removeFileNow } from './editEngine';
 import { editMotion, motionOf } from './components/motion/motion';
 
-const PAGE_KINDS = new Set<string>(['design', 'slides', 'motion']);
 
 const KIND_TITLE: Record<PageKind, 'crossKind.kind.design' | 'crossKind.kind.slides' | 'crossKind.kind.motion'> = {
   design: 'crossKind.kind.design',
@@ -47,7 +49,7 @@ function sceneIds(): string[] {
 }
 
 function pageUnitFor(s: ReturnType<typeof useStore.getState>, wanted?: string): PageUnit | null {
-  if (!s.project || !s.kind || !PAGE_KINDS.has(s.kind)) return null;
+  if (!s.project || !isPageKind(s.kind)) return null;
   const file = s.selection?.kind === 'board' ? s.selection.file : null;
   if (s.kind === 'slides') {
     const id = wanted || (file && slideIdOf(file)) || s.slide;
@@ -107,8 +109,7 @@ async function addSlide(source: string, id: string): Promise<void> {
   try {
     editDeck((d) => {
       const order = d.order.filter((x) => x !== id);
-      const at2 = at ? order.indexOf(at) + 1 : order.length;
-      order.splice(at2 > 0 ? at2 : order.length, 0, id);
+      order.splice(pageInsertIndex(order, at), 0, id);
       d.order = order;
       if (!d.cover) d.cover = id;
     }, t('slides.journal.slideAdded', { id }), true, { ids: [id], sources: { [id]: source } });
@@ -119,18 +120,18 @@ async function addSlide(source: string, id: string): Promise<void> {
   useStore.setState({ slide: id, selection: { kind: 'board', file: slideFile(id) } });
   const url = new URL(location.href);
   url.searchParams.set('s', id);
-  history.replaceState(history.state, '', url);
+  replaceUrl(url);
 }
 
 function addScene(source: string, id: string): void {
   const s = useStore.getState();
-  const order = motionOf(s).order.slice();
   edit(sceneFile(id), () => source, { actor: 'human', summary: t('motion.journal.sceneCreated'), undoable: false });
   editMotion((raw) => {
     const cur = Array.isArray(raw.order) ? (raw.order as string[]) : [];
-    const at = s.motionView?.scene ? cur.indexOf(s.motionView.scene) + 1 : cur.length;
+    // Unlike slides, replay preserves the slot measured before removing a previous copy.
+    const at = pageInsertIndex(cur, s.motionView?.scene ?? null);
     const next = cur.filter((x) => x !== id);
-    next.splice(at > 0 ? at : next.length, 0, id);
+    next.splice(at, 0, id);
     raw.order = next;
   }, t('motion.journal.sceneAdded', { id }));
   useStore.setState({
@@ -166,7 +167,7 @@ export async function pastePage(): Promise<boolean> {
   const clip = getClip();
   if (clip?.kind !== 'page') return false;
   const s = useStore.getState();
-  if (!s.project || !s.kind || !PAGE_KINDS.has(s.kind)) return false;
+  if (!s.project || !isPageKind(s.kind)) return false;
   const target = s.kind as PageKind;
   const taken =
     target === 'slides' ? slideIdsOf(s) : target === 'motion' ? sceneIds() : Object.keys(canvasOf(s).boards);

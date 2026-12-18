@@ -2,6 +2,7 @@ import type en from '../en/app';
 import type { Locale } from '../../types';
 
 export default {
+  duplicateProjectTitle: '{{title}}（副本）',
   actor: {
     human: '手改',
     jquery: 'jQuery',
@@ -17,9 +18,24 @@ export default {
     undo: '撤销',
   },
   open: {
+    excluded: '此工作区无法打开{{kind}}项目。',
     loading: '正在打开 {{name}}…',
     failed: '这个项目打不开：{{error}}',
+    loadFailed: '这个项目没能打开。',
+    loadTimedOut: '编辑器的脚本在 {{seconds}} 秒内没有加载到。',
+    loadHint: '可以重试（不用刷新页面），也可以返回全部项目。',
     home: '全部项目',
+  },
+  preview: {
+    badge: '预览',
+    readOnly: '只读预览：改动不会保存',
+    open: '编辑',
+    finding: '正在找 {{kind}} 项目…',
+    none: '还没有可以预览的 {{kind}} 项目。',
+    noKind: '请在地址里写明要预览的类型：?kind=design、slides、design-system、dashboard、docs 或 motion。',
+    unknownKind: '没有叫“{{kind}}”的项目类型。请用 design、slides、design-system、dashboard、docs 或 motion。',
+    notAProject: '不是一个项目',
+    mismatch: '这个预览要的是{{wanted}}；这个项目是{{actual}}。',
   },
   delegate: {
     done: 'Claude Code 完成：{{text}}',
@@ -75,6 +91,7 @@ export default {
     text: '文字',
     frame: '画板',
     frameDraw: '画一块画板',
+    sectionDraw: '画一个分区',
     frameSame: '与「{{title}}」同尺寸',
     note: '便签',
     draw: '画笔',

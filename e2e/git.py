@@ -169,7 +169,7 @@ async def main():
 
             # --- new project: optional repository from the start ---------------------------------
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             await pg.locator('.lnewbtn').click()
             await pg.locator('.menu [data-new="docs"] [role=menuitem], .menu [data-new="docs"] button').first.click()
             nd = pg.locator('.ldialog')
@@ -195,4 +195,8 @@ async def main():
     print(f"\n{len(results) - len(failed)}/{len(results)} passed")
     if failed: raise SystemExit(1)
 
-asyncio.run(main())
+# a run stopped by an exception (a timed-out wait) must not leave its projects behind: the next run refuses a dirty projects/
+try:
+    asyncio.run(main())
+finally:
+    cleanup()

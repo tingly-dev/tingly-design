@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { judge, parseCli, run, runRoute } from './lib/drivers.mjs';
 import { summarize, toJson } from './lib/report.mjs';
-import { measure, parseLines, purity } from './lib/transcript.mjs';
+import { measure, measureTurns, parseLines, purity } from './lib/transcript.mjs';
 import { score } from './lib/score.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -48,8 +48,8 @@ if (!picked.length) {
   process.exit(2);
 }
 const routes = o.route.split(',').map((r) => r.trim());
-if (routes.some((r) => r !== 'skill' && r !== 'mcp')) {
-  console.error('Routes are skill and mcp.');
+if (routes.some((r) => r !== 'skill' && r !== 'mcp' && r !== 'delegate')) {
+  console.error('Routes are skill, mcp and delegate.');
   process.exit(2);
 }
 
@@ -67,7 +67,7 @@ for (const task of picked) {
       await mkdir(dir, { recursive: true });
       console.error(`▶ ${task.id} · ${route} #${n}`);
       const ran = await runRoute({ route, task, cli, dir, model: o.model, maxBudgetUsd: o['max-budget'] });
-      const metrics = measure(parseLines(await readFile(ran.transcript, 'utf8')), { cli: 'tingly-design' });
+      const metrics = route === 'delegate' ? measureTurns(parseLines(await readFile(ran.transcript, 'utf8'))) : measure(parseLines(await readFile(ran.transcript, 'utf8')), { cli: 'tingly-design' });
       const td = (args) => run(cli.cmd, [...cli.args, '--projects', ran.projects, ...args], { env: { DC_PROJECTS: ran.projects }, timeoutMs: 300_000 });
       const scored = await score(task, { dir: join(ran.projects, task.project), td, since: ran.started });
       const verdict = o.judge && scored.finals?.length ? await judge({ task, pictures: scored.finals, dir, model: o.model }) : undefined;

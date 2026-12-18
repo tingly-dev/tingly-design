@@ -174,6 +174,10 @@ export function formatPlan(plan, { markdown = false } = {}) {
     : `~${plan.budget.seconds}s / ${plan.budget.maxSeconds}s, ${plan.budget.impactSuites} / ${plan.budget.maxImpactSuites} impact suites`;
   if (markdown) {
     const lines = ['### Verification plan', '', `**Suites (${plan.suites.length}):** ${suites}`, '', `**Impact additions:** ${impact}`, '', `**Budget:** ${budget}`];
+    if (plan.impactSuites.length) {
+      const why = plan.impactSuites.map((suite) => `${suite} — ${(plan.reasons[suite] ?? ['impact map'])[0]}`).join('; ');
+      lines.push('', `**Why:** ${why}`);
+    }
     if (plan.files.length) {
       lines.push('', '| Changed file | Rule | Suites |', '|---|---|---|');
       for (const file of plan.files) {

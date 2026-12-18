@@ -3,10 +3,10 @@
  * printed by the Chrome or Edge already on the machine, the same one the exact video render
  * uses. Without it the editor falls back to the browser's print dialog. See .design/export-menu.md.
  */
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findChrome, launchBrowser } from './chrome';
+import { makeTempDir } from './chromeTemp';
 
 export type Paper = 'page' | 'a4';
 
@@ -20,7 +20,7 @@ export class PdfError extends Error {
 export async function printPdf(o: { html: string; origin: string; paper: Paper; signal?: AbortSignal }): Promise<Buffer> {
   const chrome = findChrome();
   if (!chrome) throw new PdfError('no-chrome');
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-pdf-'));
+  const tmp = makeTempDir('pdf');
   const file = join(tmp, 'page.html');
   const base = `<base href="${o.origin.replace(/"/g, '')}/">`;
   writeFileSync(file, /<head[^>]*>/i.test(o.html) ? o.html.replace(/<head[^>]*>/i, (m) => m + base) : base + o.html);

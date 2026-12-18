@@ -1,0 +1,11 @@
+{
+  "id": "noop-deck",
+  "kind": "slides",
+  "project": "noop-deck",
+  "seed": "edit-deck",
+  "brief": "How many slides does this deck have? Answer in one line. Do not change any file.",
+  "expect": {
+    "slide": 6
+  },
+  "noChanges": true
+}

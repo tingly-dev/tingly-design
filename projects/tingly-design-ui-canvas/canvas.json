@@ -45,12 +45,12 @@
       "x": 1800,
       "y": 1400,
       "w": 1720,
-      "h": 940,
+      "h": 1480,
       "title": "Launcher"
     },
     "Menus.dc.html": {
-      "x": 2524,
-      "y": 2960,
+      "x": 0,
+      "y": 13920,
       "w": 1720,
       "h": 2400,
       "title": "Menus and dialogs"
@@ -119,8 +119,8 @@
       "title": "New project dialog"
     },
     "TemplateText.dc.html": {
-      "x": 7200,
-      "y": 4140,
+      "x": 1800,
+      "y": 13920,
       "w": 1720,
       "h": 940,
       "title": "Canvas template text and colours"
@@ -128,8 +128,8 @@
     "Composer.dc.html": {
       "x": 0,
       "y": 9400,
-      "w": 1900,
-      "h": 1540,
+      "w": 2060,
+      "h": 2200,
       "title": "Composer"
     },
     "Theme.dc.html": {
@@ -161,7 +161,7 @@
       "title": "Element move"
     },
     "Review.dc.html": {
-      "x": 2000,
+      "x": 2160,
       "y": 9400,
       "w": 1800,
       "h": 1800,
@@ -189,7 +189,7 @@
       "title": "Doc page settings"
     },
     "LivePointers.dc.html": {
-      "x": 3900,
+      "x": 4060,
       "y": 9400,
       "w": 1800,
       "h": 760,
@@ -214,7 +214,7 @@
       "y": 11600,
       "w": 1720,
       "h": 960,
-      "title": "Conversation at the far left"
+      "title": "Conversation at the far left (superseded)"
     },
     "ChatTranscript.dc.html": {
       "x": 5400,
@@ -245,8 +245,8 @@
       "title": "Search and commands"
     },
     "Versions.dc.html": {
-      "x": 14400,
-      "y": 4140,
+      "x": 3600,
+      "y": 13920,
       "w": 1720,
       "h": 900,
       "title": "Project version history"
@@ -259,11 +259,32 @@
       "title": "Multi-select and batch editing"
     },
     "CrossKind.dc.html": {
-      "x": 5600,
-      "y": 7300,
+      "x": 5400,
+      "y": 13920,
       "w": 1720,
       "h": 960,
       "title": "Cross-kind pages"
+    },
+    "AiSettings.dc.html": {
+      "x": 5960,
+      "y": 9400,
+      "w": 1400,
+      "h": 1100,
+      "title": "AI model settings"
+    },
+    "CanvasSections.dc.html": {
+      "x": 7200,
+      "y": 13920,
+      "w": 1720,
+      "h": 940,
+      "title": "Canvas sections, link cards and picture slots"
+    },
+    "ChatTab.dc.html": {
+      "x": 3600,
+      "y": 12640,
+      "w": 1720,
+      "h": 900,
+      "title": "Conversation as a right-panel tab"
     }
   },
   "order": [
@@ -290,6 +311,7 @@
     "Motion.dc.html",
     "AgentBar.dc.html",
     "Composer.dc.html",
+    "AiSettings.dc.html",
     "Expand.dc.html",
     "Versions.dc.html",
     "ElementMove.dc.html",
@@ -299,11 +321,13 @@
     "ChatSide.dc.html",
     "ChatPane.dc.html",
     "ChatLeft.dc.html",
+    "ChatTab.dc.html",
     "ChatTranscript.dc.html",
     "LinkedInsert.dc.html",
     "LinkedItem.dc.html",
     "Search.dc.html",
-    "CrossKind.dc.html"
+    "CrossKind.dc.html",
+    "CanvasSections.dc.html"
   ],
   "notes": {
     "t0": {
@@ -370,6 +394,13 @@
       "fill": "blue",
       "size": 18,
       "text": "Boards are drawn with the editor's light theme tokens (see Theme tokens). Text is placeholder where it is data: [name], [time]."
+    },
+    "t7": {
+      "kind": "title1",
+      "x": 0,
+      "y": 13620,
+      "text": "More boards",
+      "maxW": 9000
     }
   }
 }

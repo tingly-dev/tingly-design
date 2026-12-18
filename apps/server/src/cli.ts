@@ -11,6 +11,7 @@ import { homedir } from 'node:os';
 import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_LANGUAGE, matchLanguage, translator, type Language } from '@dc/i18n';
+import type { PostIssue } from '@dc/core';
 import type { Ctx } from './commands';
 
 /** Before the config is read (a bad argument): the locale, then English. */
@@ -42,6 +43,9 @@ const { values: opts, positionals } = (() => {
         'files-only': { type: 'boolean' },
         format: { type: 'string' },
         out: { type: 'string' },
+        post: { type: 'string' },
+        check: { type: 'boolean' },
+        'print-plan': { type: 'boolean' },
         speed: { type: 'string' },
         fps: { type: 'string' },
         quality: { type: 'string' },
@@ -62,6 +66,13 @@ const { values: opts, positionals } = (() => {
         name: { type: 'boolean', short: 'n' },
         since: { type: 'string' },
         limit: { type: 'string' },
+        chrome: { type: 'string' },
+        'chrome-arg': { type: 'string', multiple: true },
+        'keep-temp': { type: 'boolean' },
+        at: { type: 'string' },
+        only: { type: 'string' },
+        ops: { type: 'string' },
+        'dry-run': { type: 'boolean' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -74,6 +85,19 @@ const { values: opts, positionals } = (() => {
 })();
 
 if (opts.projects) process.env.DC_PROJECTS = resolve(expandHome(opts.projects));
+// the browser flags have to be in the environment before the server's modules read them
+if (opts.chrome) process.env.TD_CHROME = opts.chrome;
+if (opts['chrome-arg']?.length) {
+  let kept: string[] = [];
+  try {
+    const parsed = JSON.parse(process.env.TD_CHROME_ARGS || '[]');
+    if (Array.isArray(parsed)) kept = parsed.filter((a): a is string => typeof a === 'string');
+  } catch {
+    // a malformed environment value is dropped; the flags typed here still count
+  }
+  process.env.TD_CHROME_ARGS = JSON.stringify([...kept, ...opts['chrome-arg']]);
+}
+if (opts['keep-temp']) process.env.TD_KEEP_TEMP = '1';
 const [command = 'open', ...rest] = positionals;
 // run from the repository, the command serves the built editor too (there is no Vite beside it)
 // (export and check --snapshots may start one to draw pages in)
@@ -276,17 +300,30 @@ async function check(arg: string | undefined): Promise<number> {
 /** What this machine can do: the diagnostics the editor shows across its dialogs, in one place. */
 async function machine(): Promise<number> {
   const { renderCapabilities } = await import('./render');
-  const { findChrome } = await import('./chrome');
+  const { describeSearch, probeChromeCached, SOURCE_LABEL, versionOf } = await import('./chrome');
   const { claudeAvailable } = await import('./delegate');
-  const chrome = findChrome();
+  const probe = probeChromeCached();
+  const chrome = probe.path;
+  const chromeVersion = chrome ? await versionOf(chrome) : null;
   const { ffmpeg } = await renderCapabilities();
   const claude = claudeAvailable();
   const running = await editor();
-  if (opts.json) return print({ version: layout.VERSION, projects: layout.PROJECTS_DIR, chrome, ffmpeg, claude, editor: running ? { url: running.editor, pid: running.pid, version: running.version } : null }), 0;
+  if (opts.json) return print({ version: layout.VERSION, projects: layout.PROJECTS_DIR, chrome, chromeSource: probe.source, chromeVersion, chromeSearched: probe.searched, ffmpeg, claude, editor: running ? { url: running.editor, pid: running.pid, version: running.version } : null }), 0;
   const line = (ok: boolean, text: string) => console.log(`${ok ? '✓' : '✗'} ${text}`);
   console.log(t('cli.machine.title', { version: layout.VERSION }));
   console.log(`  ${t('cli.machine.projects', { dir: layout.PROJECTS_DIR })}`);
-  line(!!chrome, chrome ? t('cli.machine.chrome', { path: chrome }) : t('cli.machine.noChrome'));
+  line(
+    !!chrome,
+    chrome
+      ? t('cli.machine.chrome', {
+          path: chrome,
+          source: probe.source ? t('cli.machine.chromeSource', { source: SOURCE_LABEL[probe.source] }) : '',
+          version: chromeVersion ? t('cli.machine.chromeVersion', { version: chromeVersion }) : '',
+        })
+      : probe.explicit
+        ? t('cli.machine.chromeMissingAt', { from: probe.explicit.from, value: probe.explicit.value, searched: describeSearch(probe) })
+        : t('cli.machine.noChrome', { searched: describeSearch(probe) }),
+  );
   line(ffmpeg, t(ffmpeg ? 'cli.machine.ffmpeg' : 'cli.machine.noFfmpeg'));
   line(claude, t(claude ? 'cli.machine.claude' : 'cli.machine.noClaude'));
   console.log(`  ${running ? t('cli.machine.running', { url: running.editor, pid: running.pid }) : t('cli.machine.notRunning')}`);
@@ -297,11 +334,19 @@ async function machine(): Promise<number> {
 
 async function exportProject(arg: string | undefined): Promise<number> {
   const p = await project(arg, 'export');
+  if (p.kind === 'design' && opts.as?.toLowerCase() === 'png' && opts.scale !== undefined && !['1', '2'].includes(opts.scale)) throw new CliError(t('cli.pngScale'));
+  const stop = new AbortController();
+  const cancel = () => stop.abort();
+  if (p.kind === 'design' && opts.as?.toLowerCase() === 'png') {
+    process.once('SIGINT', cancel);
+    process.once('SIGTERM', cancel);
+  }
   const num = (v: string | undefined) => (v !== undefined && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
   const r = await cmd
-    .exportProject(ctx, p, {
+    .exportProject({ ...ctx, signal: stop.signal }, p, {
       as: opts.as,
       out: opts.out,
+      post: opts.post,
       filesOnly: opts['files-only'],
       board: opts.board,
       slide: opts.slide,
@@ -317,14 +362,75 @@ async function exportProject(arg: string | undefined): Promise<number> {
       onProgress: tty() ? (format, done, total) => process.stderr.write(`\r${t('cli.rendering', { format, done, total })}`) : undefined,
       onOpening: opening,
     })
-    .finally(clearLine);
-  if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.formats ? r.formats : { files: r.files, failed: r.failed });
+    .finally(() => { process.off('SIGINT', cancel); process.off('SIGTERM', cancel); clearLine(); });
+  if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.post ? { files: r.files, post: r.post } : r.vector ? { formats: r.formats, vector: r.vector } : r.formats ? r.formats : { files: r.files, failed: r.failed });
   else {
     for (const f of r.files) console.log(t('cli.wrote', { file: show(f) }));
+    if (r.post) {
+      console.log(t('cli.postFolder', { dir: show(r.post.dir) }));
+      if (r.post.starter) console.log(t('cli.postStarter'));
+    }
     for (const f of r.failed) console.error(t('cli.exportFailed', f));
     for (const n of r.notes ?? []) console.log(`  ${t(`claudeDesign.note.${n.key}`, n.params)}`);
+    for (const v of r.vector ?? []) console.error(`  ${t(v.level === 'error' ? 'cli.postError' : 'cli.postWarning')} ${v.scene ? `${v.scene}${v.tag ? ` <${v.tag}${v.id ? `#${v.id}` : ''}>` : ''} ` : ''}${t(`motion.vector.${v.code}`)}`);
   }
   return r.failed.length ? 1 : 0;
+}
+
+// ---------------------------------------------------------------- assemble
+
+/** One issue as a person reads it: level, where (`cues[2].start`), and the wording for its code. */
+function postIssueLine(issue: PostIssue): string {
+  const where = issue.index !== undefined ? `cues[${issue.index}]${issue.field ? `.${issue.field}` : ''}` : (issue.field ?? '');
+  const message = t(`cli.post.${issue.code}`, issue.params as Record<string, string | number> | undefined);
+  const level = t(issue.level === 'error' ? 'cli.postError' : 'cli.postWarning');
+  return [level, where, message].filter(Boolean).join(' ');
+}
+
+/** `tingly-design assemble <post folder>`: check, print the resolved plan, or mix and caption the video. */
+async function assemble(arg: string | undefined): Promise<number> {
+  const dir = resolve(expandHome(arg ?? '.'));
+  const { postCheck, postPlan, postAssemble, PostError } = await import('./post');
+  const printIssues = (issues: PostIssue[]) => {
+    for (const issue of issues) console.error(postIssueLine(issue));
+    const errors = issues.filter((i) => i.level === 'error').length;
+    const warnings = issues.length - errors;
+    if (errors || warnings) console.error(t('cli.postSummary', { errors, warnings }));
+  };
+  try {
+    if (opts['print-plan']) {
+      const r = await postPlan(dir);
+      printIssues(r.issues);
+      if (opts.json) print(r);
+      else if (r.plan) print(r.plan);
+      return r.issues.some((i) => i.level === 'error') || !r.plan ? 1 : 0;
+    }
+    const c = await postCheck(dir);
+    if (opts.check) {
+      if (opts.json) print({ dir: c.dir, issues: c.issues, ...(c.plan ? { plan: c.plan } : {}), ...(c.video ? { video: c.video } : {}) });
+      else printIssues(c.issues);
+      return c.issues.some((i) => i.level === 'error') ? 1 : 0;
+    }
+    if (c.issues.some((i) => i.level === 'error')) {
+      printIssues(c.issues);
+      return 1;
+    }
+    if (c.issues.length) printIssues(c.issues);
+    const out = await postAssemble(dir, { ...(opts.out ? { out: resolve(expandHome(opts.out)) } : {}) });
+    if (opts.json) print(out);
+    else {
+      console.log(t('cli.wrote', { file: show(out.file) }));
+      for (const f of out.sidecarFiles) console.log('  ' + show(f));
+    }
+    return 0;
+  } catch (e) {
+    if (e instanceof PostError) {
+      printIssues(e.issues);
+      if (e.message && e.message !== 'post failed') console.error(e.message);
+      return 1;
+    }
+    throw e;
+  }
 }
 
 // ---------------------------------------------------------------- prompt
@@ -357,6 +463,77 @@ async function promptCommand(arg: string | undefined, text: string | undefined):
   return r.outcome === 'done' ? 0 : 1;
 }
 
+// ---------------------------------------------------------------- motion
+
+const MOTION_SUBS = ['outline', 'sample', 'edit'];
+const list_ = (v: string | undefined) => v?.split(',').map((x) => x.trim()).filter(Boolean);
+
+/** The edits `--ops` names: a file, `-` for standard input, or the JSON itself. */
+async function readOps(arg: string | undefined): Promise<unknown> {
+  if (!arg) throw new CliError(t('cli.needOps'));
+  let text: string;
+  if (arg === '-') {
+    const chunks: Buffer[] = [];
+    for await (const c of process.stdin) chunks.push(c as Buffer);
+    text = Buffer.concat(chunks).toString('utf8');
+  } else if (/^\s*[[{]/.test(arg)) text = arg;
+  else {
+    const { readFile } = await import('node:fs/promises');
+    const path = resolve(expandHome(arg));
+    text = await readFile(path, 'utf8').catch(() => {
+      throw new CliError(t('cli.noFileAt', { path: show(path) }), 1);
+    });
+  }
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    throw new CliError(t('cli.badOpsJson', { detail: (e as Error).message }));
+  }
+}
+
+/** `motion <outline|sample|edit> [project]` (the project may also come first): the motion model and typed timing edits (.design/motion-stack.md §7). */
+async function motionCommand(a: string | undefined, b: string | undefined): Promise<number> {
+  const [sub, arg] = a && MOTION_SUBS.includes(a) ? [a, b] : b && MOTION_SUBS.includes(b) ? [b, a] : [undefined, undefined];
+  if (!sub) throw new CliError(t('cli.motionUsage'));
+  const p = await project(arg, 'motion');
+  const time = (ms: number) => cmd.formatTimeOf(ms);
+  if (sub === 'outline') {
+    const o = await cmd.motionOutline(ctx, p, { format: opts.format });
+    if (opts.json) return print(o), 0;
+    console.log(t('cli.motionOutline', { name: o.name, format: o.format, width: o.size[0], height: o.size[1], fps: o.fps, duration: seconds(o.duration) }));
+    for (const s of o.scenes) {
+      console.log(t('cli.motionScene', { id: s.id, start: seconds(s.start), duration: seconds(s.duration), transition: s.transition.kind === 'cut' ? '' : ` · ${s.transition.kind} ${time(s.transition.duration)}` }));
+      table(s.elements.map((e) => [String(e.index), e.id ? `#${e.id}` : `<${e.tag}>`, `${time(e.from)}–${time(e.to)}`, [e.in && `in ${e.in}`, e.out && `out ${e.out}`, e.keys && `keys ${e.keys}`, e.stagger && `stagger ${e.stagger}`, e.split && `split ${e.split}`, e.states && `to ${e.states}`, e.path && `path ${e.path}`, e.camera && `camera ${e.camera}`, e.origin && `origin ${e.origin}`].filter(Boolean).join(' · '), e.text ?? '']), '  ');
+      if (s.beats?.length) console.log(t('cli.motionBeats', { beats: s.beats.map((b) => `${b.name} ${time(b.at)}`).join(', ') }));
+      if (s.magic?.length) console.log(t('cli.motionMagic', { pairs: s.magic.map((m) => `${m.key} ${m.from}→${m.to}`).join(', ') }));
+      for (const i of s.issues) console.log(`  ${i.level} ${i.element}: ${i.message}`);
+    }
+    if (o.cuts) console.log(`warning: ${t('cli.problems.cuts', { count: o.cuts.count })}`);
+    return 0;
+  }
+  if (sub === 'sample') {
+    const r = await cmd.motionSample(ctx, p, { at: list_(opts.at), format: opts.format, only: list_(opts.only) });
+    if (opts.json) return print(r), 0;
+    for (const f of r.frames) {
+      console.log(t('cli.motionSampleAt', { t: time(f.t) }));
+      for (const s of f.scenes) {
+        console.log(`  ${s.id} @${time(s.local)}${s.leaving ? ` (${s.leaving.kind} ${Math.round(s.leaving.p * 100)}%)` : ''}`);
+        table(s.elements.map(({ index, id, visible, ...v }) => [String(index), id ? `#${id}` : '', visible ? '' : t('cli.motionHidden'), Object.entries(v).map(([k, x]) => `${k} ${typeof x === 'object' ? JSON.stringify(x) : x}`).join(' ')]), '    ');
+      }
+    }
+    return 0;
+  }
+  const r = await cmd.motionEdit(ctx, p, { ops: await readOps(opts.ops), dry: opts['dry-run'] });
+  if (opts.json) return print(r), 0;
+  if (!r.changes.length) console.log(t('cli.motionNoChange'));
+  else {
+    table(r.changes.map((c) => [c.scene, c.element, c.attr, `${c.before ?? '—'} → ${c.after ?? '—'}`]), '  ');
+    console.log(t(r.dry ? 'cli.motionDry' : 'cli.motionEdited', { count: r.changes.length, files: r.files.length }));
+  }
+  for (const i of r.issues) console.log(`  ${i.level} ${i.scene} ${i.element}: ${i.message}`);
+  return 0;
+}
+
 // ---------------------------------------------------------------- skills
 
 /** The format references Claude Code reads, listed or copied into a folder's .claude/skills/. */
@@ -384,6 +561,19 @@ async function mcp(): Promise<void> {
   console.log = console.error;
   const write = (v: unknown) => process.stdout.write(JSON.stringify(v) + '\n');
   const pending = new Set<Promise<void>>();
+  const requests = new Map<string | number, AbortController>();
+  const dispatch = async (message: import('./mcp').JsonRpc) => {
+    const id = message?.id;
+    if (message?.method === 'notifications/cancelled') {
+      const target = message.params?.requestId;
+      if (typeof target === 'number' || typeof target === 'string') requests.get(target)?.abort();
+    }
+    if (id == null || message?.method !== 'tools/call' || message.params?.name !== 'export') return handleMcp(message, lang, false);
+    const controller = new AbortController();
+    requests.set(id, controller);
+    try { return await handleMcp(message, lang, false, controller.signal); }
+    finally { requests.delete(id); }
+  };
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
     if (!line.trim()) continue;
     let m: unknown;
@@ -394,7 +584,7 @@ async function mcp(): Promise<void> {
       continue;
     }
     // a long export must not hold up a ping
-    const job = Promise.all((Array.isArray(m) ? m : [m]).map((x) => handleMcp(x, lang, false))).then((rs) => {
+    const job = Promise.all((Array.isArray(m) ? m : [m]).map(dispatch)).then((rs) => {
       const replies = rs.filter((r) => r !== null);
       if (replies.length) write(Array.isArray(m) ? replies : replies[0]);
     });
@@ -451,6 +641,8 @@ async function main(): Promise<number> {
       return check(rest[0]);
     case 'export':
       return exportProject(rest[0]);
+    case 'assemble':
+      return assemble(rest[0]);
     case 'import':
       await importProject(rest[0]);
       return 0;
@@ -459,6 +651,8 @@ async function main(): Promise<number> {
       return 0;
     case 'prompt':
       return promptCommand(rest[0], rest.slice(1).join(' ') || undefined);
+    case 'motion':
+      return motionCommand(rest[0], rest[1]);
     case 'skills':
       await skillsCommand(rest[0], rest[1]);
       return 0;

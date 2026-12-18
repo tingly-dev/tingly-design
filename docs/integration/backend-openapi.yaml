@@ -1,0 +1,211 @@
+openapi: 3.1.0
+info:
+  title: Tingly Design project console (minimal HTTP profile)
+  version: 1.0.0
+  description: Paths relative to the deployment root. Core reads plus selectable probes, not the Portal or iframe protocol.
+security: [{bearer: []}, {}]
+paths:
+  /api/health:
+    get:
+      operationId: health
+      responses:
+        '200':
+          description: Server facts; absent backendCapabilities means legacy, an empty object means read-only.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, protocol, basePath, projectsDir, claudeCli]
+                properties:
+                  ok: {const: true}
+                  protocol: {const: 2}
+                  basePath: {type: string}
+                  projectsDir: {type: string}
+                  claudeCli: {type: boolean}
+                  duplicateProject: {type: boolean, description: Legacy opt-in only without backendCapabilities}
+                  backendCapabilities:
+                    type: object
+                    properties:
+                      write: {type: boolean}
+                      assets: {type: boolean}
+                      events: {type: boolean}
+                      agent: {type: boolean}
+                      git: {type: boolean}
+                      export: {type: boolean}
+                      history: {type: boolean}
+                      projects: {type: boolean}
+                      duplicateProject: {type: boolean}
+                      createProject: {type: boolean}
+                      renameProject: {type: boolean}
+                      trashProject: {type: boolean}
+                      trash: {type: boolean}
+                      restoreTrashed: {type: boolean}
+                      entries: {type: boolean}
+                      assetList: {type: boolean}
+                      upload: {type: boolean}
+                      keepUpload: {type: boolean}
+                      journal: {type: boolean}
+                      archive: {type: boolean}
+                      archiveFull: {type: boolean}
+                      importArchive: {type: boolean}
+                      importClaudeDesign: {type: boolean}
+                      query: {type: boolean}
+                      designSystems: {type: boolean}
+                      templates: {type: boolean}
+                      convertMotion: {type: boolean}
+                      claudeDesign: {type: boolean}
+                      linkedPages: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/projects/{p}/duplicate:
+    parameters: [{$ref: '#/components/parameters/Project'}]
+    post:
+      operationId: duplicateProject
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: {type: string, minLength: 1, maxLength: 64}
+      responses:
+        '200':
+          description: Independent managed project
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name]
+                properties:
+                  name: {type: string}
+        '400': {description: 'badRequest, badProjectName or badIndex'}
+        '404': {description: noProject}
+        '409': {description: projectExists}
+        '500': {description: writeFailed}
+  /api/projects/{p}/files:
+    parameters: [{$ref: '#/components/parameters/Project'}]
+    get:
+      operationId: files
+      responses:
+        '200':
+          description: Text snapshot keyed by relative file path
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files]
+                properties:
+                  files:
+                    type: object
+                    additionalProperties: {$ref: '#/components/schemas/FileState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/projects/{p}/file:
+    parameters:
+      - {$ref: '#/components/parameters/Project'}
+      - {name: path, in: query, required: true, schema: {type: string}}
+    put:
+      operationId: put
+      parameters:
+        - {name: x-dc-client, in: header, schema: {type: string, pattern: '^[A-Za-z0-9_-]{1,40}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content, baseVersion]
+              properties:
+                content: {type: string}
+                baseVersion: {type: [string, 'null']}
+                actor: {type: string, default: human}
+                summary: {type: string}
+                prompt: {type: string}
+      responses:
+        '200':
+          description: Saved, or same content at the same version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: {type: string, minLength: 1}
+                  unchanged: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: No write; current is null if the file no longer exists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, current]
+                properties:
+                  error: {const: conflict}
+                  current:
+                    oneOf:
+                      - {$ref: '#/components/schemas/FileState'}
+                      - {type: 'null'}
+  /api/projects/{p}/journal:
+    parameters: [{$ref: '#/components/parameters/Project'}]
+    get:
+      operationId: journal
+      responses:
+        '200':
+          description: Legacy boot dependency; an empty array suffices without a change log
+          content:
+            application/json:
+              schema: {type: array, items: {type: object}}
+  /api/projects/{p}/events:
+    parameters: [{$ref: '#/components/parameters/Project'}]
+    get:
+      operationId: events
+      security: [{eventToken: []}, {bearer: []}, {}]
+      responses:
+        '200':
+          description: hello followed by default message events containing JSON ServerEvent data
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/projects/{p}/raw/{asset}:
+    parameters:
+      - {$ref: '#/components/parameters/Project'}
+      - name: asset
+        in: path
+        required: true
+        description: Catch-all path; encode each segment separately, keeping the slashes.
+        schema: {type: string}
+    get:
+      operationId: raw
+      security: [{bearer: []}, {}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '200':
+          description: PNG bytes (public browser profile or protected fetch only)
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+components:
+  parameters:
+    Project: {name: p, in: path, required: true, schema: {type: string}}
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+    eventToken: {type: apiKey, in: query, name: token}
+  responses:
+    Unauthorized:
+      description: Missing or invalid credential in a protected deployment
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, error]
+            properties:
+              code: {const: unauthorized}
+              error: {type: string}
+  schemas:
+    FileState:
+      type: object
+      required: [content, version]
+      properties:
+        content: {type: string}
+        version: {type: string, minLength: 1}

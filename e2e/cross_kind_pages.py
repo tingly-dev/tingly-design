@@ -16,7 +16,7 @@ SRC_SLIDES = os.path.join(PROJECTS, 'zz-cross-slides')
 SRC_MOTION = os.path.join(PROJECTS, 'zz-cross-motion')
 SRC_CANVAS = os.path.join(PROJECTS, 'zz-cross-canvas')
 MADE = [f'zz-cross-{n}' for n in (
-    'slides-motion', 'slides-canvas', 'motion-slides', 'motion-canvas', 'canvas-slides', 'canvas-motion', 'rollback',
+    'slides-motion', 'slides-canvas', 'motion-slides', 'motion-canvas', 'canvas-slides', 'canvas-motion', 'paste-target', 'rollback',
 )]
 
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')
@@ -68,7 +68,7 @@ def make_fixtures():
     open(os.path.join(SRC_SLIDES, 'uploads', 'pic.png'), 'wb').write(PNG)
     write(os.path.join(SRC_SLIDES, 'deck.json'), json.dumps({
         'v': 4, 'title': 'Cross deck', 'size': [1920, 1080],
-        'order': ['intro', 'plain'], 'sections': {},
+        'order': ['intro', 'plain'], 'sections': {'s1': {'start': 'intro', 'description': 'Opening'}},
         'faces': {'inter': {'family': 'Inter', 'href': 'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap'}},
         'designSystems': [],
     }, indent=2) + '\n')
@@ -277,6 +277,19 @@ async def main():
         check('canvas → motion: one scene with the board size', cm['order'] == ['hero'] and list(cm['formats'].values())[0]['size'] == [1200, 760], str(cm['formats']))
         check('canvas → motion: the page gets a duration and keeps the baked copy', 'data-duration="3s"' in cscene and '>Hello board</h1>' in cscene, cscene[:300])
 
+        # Moving a section opener hands the section to its old successor, not the moved page.
+        await open_project(pg, 'zz-cross-slides', '.thumb')
+        def deck():
+            return json.loads(read(os.path.join(SRC_SLIDES, 'deck.json')))
+
+        await pg.locator('.thumb[data-slide="intro"]').click(button='right')
+        await pg.get_by_role('menuitem', name='Move down', exact=True).click()
+        check('move transfers the section start', await wait_until(lambda:
+              deck()['order'] == ['plain', 'intro'] and deck()['sections']['s1']['start'] == 'plain'))
+        await pg.keyboard.press('ControlOrMeta+Z')
+        check('undo restores order and section start together', await wait_until(lambda:
+              deck()['order'] == ['intro', 'plain'] and deck()['sections']['s1']['start'] == 'intro'))
+
         # --- copy/paste: same kind -------------------------------------------
         await open_project(pg, 'zz-cross-slides', '.thumb')
         await expect(pg.locator('.thumb')).to_have_count(2)
@@ -316,11 +329,29 @@ async def main():
         pasted = read(os.path.join(SRC_SLIDES, 'slides', 'one.html'))
         check('motion → slides paste: timing comes off and the transition stays', 'data-duration' not in pasted and 'data-transition="push"' in pasted, pasted)
         check('motion → slides paste: the picture is copied', open(os.path.join(SRC_SLIDES, 'uploads', 'mpic.png'), 'rb').read() == PNG)
-        await wait_until(lambda: 'one' in json.loads(read(os.path.join(SRC_SLIDES, 'deck.json')))['order'])
+        check('paste follows the current slide without moving its section', await wait_until(lambda:
+              deck()['order'] == ['intro', 'one', 'plain'] and deck()['sections']['s1']['start'] == 'intro'))
+        await expect(pg.locator('.thumb.on')).to_have_attribute('data-slide', 'one')
         await pg.evaluate('document.activeElement && document.activeElement.blur()')
         await pg.keyboard.press('ControlOrMeta+Z')
         await expect(pg.locator('.thumb')).to_have_count(before_thumbs, timeout=10000)
         check('a cross-kind paste is one undo step', not os.path.exists(os.path.join(SRC_SLIDES, 'slides', 'one.html')))
+
+        # A motion paste can leave the file after undo, so use a separate destination.
+        target = os.path.join(PROJECTS, 'zz-cross-paste-target')
+        shutil.copytree(SRC_MOTION, target)
+        await open_project(pg, 'zz-cross-slides', '.thumb')
+        await pg.locator('.thumb[data-slide="plain"]').click(button='right')
+        await pg.get_by_role('menuitem', name='Copy this page', exact=True).click()
+        await open_project(pg, 'zz-cross-paste-target', '.mscene')
+        await expect(pg.locator('.mscene')).to_have_count(2)
+        await pg.keyboard.press('ControlOrMeta+V')
+        def scene_order():
+            return json.loads(read(os.path.join(target, 'motion.json')))['order']
+
+        check('paste follows the current scene', await wait_until(lambda: scene_order() == ['one', 'plain', 'two']))
+        await pg.keyboard.press('ControlOrMeta+Z')
+        check('one undo restores play order', await wait_until(lambda: scene_order() == ['one', 'two']))
 
         # --- the report names what changed ----------------------------------
         report = read(os.path.join(PROJECTS, 'zz-cross-motion-slides', 'CONVERSION.md'))

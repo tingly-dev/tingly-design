@@ -3,7 +3,7 @@
 Status: **implemented**. The entry is Slides' Import / Export menu ("Convert to Motion…"), the
 conversion is a pure core function (`packages/core/src/deckToMotion.ts`), the server writes the
 result into a new project (`apps/server/src/routes/deckMotion.ts`), and a conversion report is kept
-in the new project as `CONVERSION.md`. Reverse conversion (motion → slides) is not part of this.
+in the new project as `CONVERSION.md`. Reverse conversion (motion → slides) is not part of this. The Go backend serves the same route under the `convertMotion` capability (core's `convertDeckToMotion` and the report run in Goja; the new project's files match Node's byte for byte).
 
 ## The problem
 
@@ -24,7 +24,7 @@ Taken by the owner before implementation; they are settled, not proposals.
 | New project or the same project? | A **new sibling project**, `<deck>-motion` (a suffix on a name already in use). The deck is only read. |
 | Build steps (`data-build-in`) | Kept, as **timed `data-in` entrances** at a default 1 s step; the scene grows with the number of steps. Listed in the report. |
 | Scene length | **3 s** with no builds, **plus 1 s per build step**. |
-| Transition | Mapped by its word: `fade 500ms`, `push 500ms`, `magic 500ms` (motion renders magic as a fade); none = cut. |
+| Transition | Mapped by its word: `fade 500ms`, `push 500ms`, `magic 500ms` (motion carries elements with the same id across, `.design/motion-magic.md`); none = cut. |
 | Hidden slides (`hidden` on the section) | **Skipped**, and named in the report. |
 | Speaker notes (`<aside>`) | Carried over unchanged as the scene note. |
 | Formats | **One primary format** at the deck's current size. |
@@ -42,7 +42,7 @@ Taken by the owner before implementation; they are settled, not proposals.
 | section `style` (background, colour, fonts, layout) | unchanged | Values are inline, so they survive verbatim. |
 | `deck.json` `faces` | `motion.json` `faces` | A face that points at a local file is copied into the new project. |
 | `<aside>` | `<aside>` | Same element, same 4 000-character limit. |
-| `data-transition="fade|push|magic"` | `data-transition="fade 500ms"` etc. | The slide's word already means "how this page leaves"; motion's scene transition is the same. Magic plays as a fade. |
+| `data-transition="fade|push|magic"` | `data-transition="fade 500ms"` etc. | The slide's word already means "how this page leaves"; motion's scene transition is the same. Magic carries same-id elements across and fades the rest. |
 | `data-build-in="<preset> [order N] [auto]"` | `data-in="<preset> @<time>"` | Preset names are identical (`fade|rise|drop|left|right|scale|pop`). Builds are grouped the way the presenter groups them: explicit `order N` first, `auto` joins the step before. |
 | `<x-embed>` | same tag **with `data-seek`** | The motion renderer seeks an embed frame by frame; a live artboard, a frozen dashboard and a built-in effect all become seekable. |
 | linked pages / imported artboards | same representation + `imports` records | The copy under `uploads/` travels whole, so a frozen dashboard and an artboard's siblings come along; the records let the new project keep checking the originals. |

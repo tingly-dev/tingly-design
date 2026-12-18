@@ -1,75 +1,64 @@
-/* The conversation column on the left (ChatPane.tsx) and the request bar's input inside it (RequestBar.tsx). Last, so the column wins over each kind's placement of the bar. */
+/* The conversation, the Agent tab of the right column (ChatPane.tsx), and the request bar's input inside it (RequestBar.tsx). Last, so the tab's foot wins over each kind's placement of the bar. */
 
-/* ------------------------------------------------------- the column
-   The leftmost column (.design/chat-panel.md): the kind's own list moves to its right and the right
-   pane stays where it is. The kinds put <ChatPane> first in their grid, so this file only draws the
-   column itself and its own edge. */
+/* ------------------------------------------------------- the Agent tab
+   One pane of the right column (.design/chat-panel.md): canvas, slides and motion draw it in the
+   inspector's `.panel` (its width and resizer); docs, dashboards and design systems in their own
+   right grid cell, whose resizer is placed against `.app` like every side column's. */
 
 
 .chat-pane {
-  position: relative;
-  z-index: 2;
-  width: min(var(--w-chat, 340px), max(280px, calc(100vw - var(--chat-rest, 0px) - var(--chat-min, 480px))));
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border-right: 1px solid var(--line);
+  border-left: 1px solid var(--line);
 }
 
 
 .side-resizer[data-side='chat'] {
-  left: auto;
-  right: -5px;
+  right: calc(var(--w-chat, 340px) - 5px);
 }
 
 
-/* the work (stage, main) after the conversation and the kind's own list */
-
-
-.app.with-chat {
-  grid-template-columns: auto 1fr auto;
+/* a design system has no right column of its own: the Agent tab adds one */
+.app.ds.with-side {
+  grid-template-columns: var(--w-dsnav, 220px) 1fr var(--w-chat, 340px);
 }
 
 
-/* A kind's own left list moves right of the conversation, but its resizer is placed against `.app`
-   by the column's width, so it must move with the conversation too; otherwise it lies over the
-   composer at the pane's foot and eats clicks there. */
-.app.with-chat .side-resizer[data-side='strip'] {
-  left: calc(var(--w-chat, 340px) + var(--w-strip, 216px) - 5px);
-}
-
-
-.app.with-chat .side-resizer[data-side='doctabs'] {
-  left: calc(var(--w-chat, 340px) + var(--w-doctabs, 220px) - 5px);
-}
-
-
-.app.with-chat .side-resizer[data-side='dsnav'] {
-  left: calc(var(--w-chat, 340px) + var(--w-dsnav, 220px) - 5px);
-}
-
-
-.chat-head {
-  flex: none;
-  height: 42px;
+/* the column's tab strip outside the inspector (a doc's Comments, a dashboard's Sources and Code) */
+.side-tabs {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px 0 12px;
+  gap: 2px;
+  flex: none;
+  padding: 0 6px 0 8px;
+  min-height: 40px;
   border-bottom: 1px solid var(--line);
 }
 
 
-.chat-head .x {
+.side-tabs .MuiTabs-root {
+  flex: 1;
+  min-width: 0;
+}
+
+
+.side-tabs .x {
   margin-left: auto;
 }
 
 
-.chat-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
+.side-tabs .tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+
+.side-tabs .tab-label .badge {
+  position: static;
 }
 
 
@@ -250,11 +239,5 @@
 }
 
 
-/* the floating bar's run card is one line (what it is doing, how it ended, undo) until the pointer is on the bar or the cursor is in the box:
-   the answer and steps are one hover away and stop covering the work the moment the person goes back to it */
-
-
-.prompt:not(.chat-composer):not(:hover):not(:has(:focus-visible)) > .runfeed > :not(.run-head),
-.dsask:not(.chat-composer):not(:hover):not(:has(:focus-visible)) > .runfeed > :not(.run-head) {
-  display: none;
-}
+/* the floating bar's run card is always compact: the records are a single-line list, never expanded in place;
+   the conversation column is where a run is read in full (clicking the summary or a record opens it) */

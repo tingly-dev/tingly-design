@@ -2,7 +2,7 @@
 import os, asyncio, subprocess, re, time, json
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
-from common import checker
+from common import checker, drag_listeners
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -195,7 +195,7 @@ async def main():
         await pg.keyboard.press('n')
         await pg.mouse.click(x, y)
         await pg.keyboard.type('一条便签')
-        await pg.keyboard.press('Escape')
+        await pg.keyboard.press('Control+Enter')
         check('note tool creates a sticky', await wait_for(lambda: any(n.get('text') == '一条便签' for n in canvas()['notes'].values())))
         await expect(pg.locator('.fmt')).to_be_visible()
         check('format bar shows for the note', True)
@@ -228,10 +228,20 @@ async def main():
         await pg.wait_for_timeout(800)
         edge = await pg.locator('.board.selected .edge.e').bounding_box()
         ex, ey = edge['x'] + edge['width'] / 2, edge['y'] + edge['height'] / 2
+        listeners = await drag_listeners(pg)
+        for event in ('pointercancel', 'blur'):
+            await pg.mouse.move(ex, ey); await pg.mouse.down(); await pg.mouse.move(ex + 60, ey, steps=6)
+            await expect(pg.locator('.size-badge')).to_have_count(1)
+            await pg.evaluate("type => window.dispatchEvent(new Event(type))", event)
+            check(f'{event} removes resize listeners before release', await drag_listeners(pg) == listeners)
+            await pg.mouse.move(ex + 90, ey); await pg.mouse.up()
+            await expect(pg.locator('.size-badge')).to_have_count(0)
+            check(f'{event} leaves the board size alone', any(b['w'] == 1440 and b['h'] == 900 for b in canvas()['boards'].values()))
         await pg.mouse.move(ex, ey); await pg.mouse.down(); await pg.mouse.move(ex + 60, ey, steps=6)
         check('resizing shows the size', await pg.locator('.size-badge').count() == 1)
         await pg.mouse.up()
         check('dragging an edge resizes the artboard', await wait_for(lambda: any(b['w'] > 1440 and b['h'] == 900 for b in canvas()['boards'].values())))
+        check('release after cancellation removes drag listeners', await drag_listeners(pg) == listeners)
 
         # text tool inside an artboard
         await pg.keyboard.press('Escape')

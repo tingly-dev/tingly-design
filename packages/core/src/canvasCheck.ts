@@ -4,7 +4,9 @@
  * browser. Core carries no wording: an issue is a rule id plus the values it
  * needs, and whoever shows it (the CLI, the editor) words it.
  */
-import { CANVAS_FILE, isBoardFile } from './canvas';
+import { CANVAS_FILE, isBoardFile, type NoteEntry } from './canvas';
+import { SECTION_MAX, SECTION_MIN, linkTarget } from './canvasSections';
+import { PICTURE_SLOT } from './pictureSlot';
 
 export type CanvasRule =
   | 'canvas-json'
@@ -22,7 +24,13 @@ export type CanvasRule =
   | 'whole-svg'
   | 'unquoted-attr'
   | 'unclosed-tag'
-  | 'stray-close';
+  | 'stray-close'
+  | 'board-overlap'
+  | 'section-text'
+  | 'section-size'
+  | 'link-text'
+  | 'link-href'
+  | 'slot-in-loop';
 
 export interface CanvasIssue {
   /** path in the canvas folder: `canvas.json` or a board file */
@@ -105,7 +113,12 @@ export function checkCanvas(files: CanvasFiles): CanvasIssue[] {
   const add = (file: string, line: number, rule: CanvasRule, level: CanvasIssue['level'], params?: CanvasIssue['params']) =>
     out.push(params ? { file, line, rule, level, params } : { file, line, rule, level });
 
-  let index: { boards?: Record<string, { w?: number; h?: number; expand?: string }>; order?: unknown } = {};
+  let index: {
+    boards?: Record<string, { x?: number; y?: number; w?: number; h?: number; expand?: string; page?: string; hidden?: boolean }>;
+    order?: unknown;
+    notes?: Record<string, NoteEntry>;
+    pages?: { id: string }[];
+  } = {};
   if (files.canvas !== undefined) {
     try {
       index = JSON.parse(files.canvas);
@@ -134,6 +147,35 @@ export function checkCanvas(files: CanvasFiles): CanvasIssue[] {
       seen.add(f);
     }
     for (const f of Object.keys(boards)) if (!seen.has(f)) add(CANVAS_FILE, lineOfKey('order'), 'order-missing', 'warning', { file: f });
+  }
+
+  // a frame that covers another hides it and its name strip; a person or Claude moving one never should
+  const firstPage = Array.isArray(index.pages) ? (index.pages[0]?.id ?? '') : '';
+  const placed = Object.entries(boards).filter(
+    ([, b]) => !b.hidden && b.expand !== 'fill' && [b.x, b.y, b.w, b.h].every((v) => typeof v === 'number'),
+  ) as [string, { x: number; y: number; w: number; h: number; page?: string }][];
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      const [fa, a] = placed[i];
+      const [fb, b] = placed[j];
+      if ((a.page || firstPage) !== (b.page || firstPage)) continue;
+      const ow = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const oh = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ow > 0 && oh > 0) add(CANVAS_FILE, lineOfKey(fb), 'board-overlap', 'warning', { file: fb, other: fa });
+    }
+  }
+
+  // sections and link cards lose what makes them one when they carry text: the original draws a sticky
+  for (const [id, n] of Object.entries(index.notes ?? {})) {
+    if (!n || typeof n !== 'object') continue;
+    if (n.kind === 'section') {
+      if (typeof n.text === 'string') add(CANVAS_FILE, lineOfKey(id), 'section-text', 'warning', { id });
+      const ok = (v: unknown) => typeof v === 'number' && v >= SECTION_MIN && v <= SECTION_MAX;
+      if (!ok(n.w) || !ok(n.h)) add(CANVAS_FILE, lineOfKey(id), 'section-size', 'warning', { id, min: SECTION_MIN, max: SECTION_MAX });
+    } else if (n.kind === 'link') {
+      if (typeof n.text === 'string') add(CANVAS_FILE, lineOfKey(id), 'link-text', 'warning', { id });
+      if (!linkTarget(n.href)) add(CANVAS_FILE, lineOfKey(id), 'link-href', 'error', { id, href: String(n.href ?? '') });
+    }
   }
 
   for (const [file, src] of Object.entries(files.boards)) checkBoard(file, src, boards[file], add);
@@ -184,6 +226,8 @@ function checkBoard(
     if (inX || t.name === 'x-dc') {
       for (const a of t.attrs) if (!a.quoted) add(file, lineAt(t.offset), 'unquoted-attr', 'error', { tag: t.name, attr: a.name });
     }
+    // a slot in a list row is one box drawn many times: a picture dropped on it cannot say which row it fills
+    if (inX && t.attrs.some((a) => a.name.toLowerCase() === PICTURE_SLOT) && stack.some((o) => o.name === 'sc-for')) add(file, lineAt(t.offset), 'slot-in-loop', 'warning');
     if (t.name === 'x-dc') sawX = true;
     if (inX && stack.length === inX && t.name !== 'helmet') {
       if (!root) root = { tag: t, depth: stack.length };

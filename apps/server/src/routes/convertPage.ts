@@ -3,6 +3,7 @@ import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { TFunction } from '@dc/i18n';
 import {
+  isPageKind,
   CANVAS_FILE,
   convertPage,
   DECK_FILE,
@@ -241,7 +242,7 @@ export function registerConvertPage(app: Hono): void {
   app.post('/api/projects/:p/convert-page', async (c) => {
     const p = c.req.param('p');
     const kind = await kindOf(projectDir(p));
-    if (kind !== 'slides' && kind !== 'motion' && kind !== 'design') throw new HttpError(400, 'convertPageNoKind');
+    if (!isPageKind(kind)) throw new HttpError(400, 'convertPageNoKind');
     const body = await c.req.json<{ page?: unknown; to?: unknown; name?: unknown }>().catch(() => ({}) as { page?: unknown; to?: unknown; name?: unknown });
     const pageArg = typeof body.page === 'string' ? body.page.trim() : '';
     const to = body.to;

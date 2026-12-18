@@ -47,6 +47,12 @@ export default {
     claudeProgress: 'Claude Code progress',
     elapsedSoFar: '{{took}} so far',
     took: 'Took {{took}}',
+    verified: 'Checked',
+    verifiedDetail: '{{errors}} errors · {{warnings}} warnings · {{pictures}} pictures',
+    unverified: 'Not checked',
+    unverifiedNote: 'This run left no check of what it drew.',
+    verifyFailed: 'Check failed',
+    toolFailed: '{{tool}} failed: {{message}}',
     steps_one: '{{count}} step',
     steps_other: '{{count}} steps',
     undoAllHint: 'Restore every file this run changed to how it was before',
@@ -94,6 +100,11 @@ export default {
       join: ', ',
     },
   },
+  /** the compact run feed above the request bar: single-line records that open the conversation for detail (the totals reuse prompt.run.summary) */
+  feed: {
+    records: 'What the run did',
+    expand: 'Open in the conversation',
+  },
   placeholder: {
     canvas: {
       claude: 'Hand to Claude Code: good for scripts, data, changes across artboards or new artboards',
@@ -114,7 +125,7 @@ export default {
     busyClaude: 'Claude Code is still working on the last request. Wait for it to finish or stop it first; what you wrote stays here.',
     fold: 'Collapse the prompt',
     unfold: 'Open the prompt',
-    dock: 'Move the prompt into the conversation column',
+    dock: 'Move the prompt into the conversation tab on the right',
     float: 'Move the prompt back to the bottom',
     enterHint: 'Enter to send, Shift + Enter for a new line',
   },
@@ -122,6 +133,10 @@ export default {
     close: 'Close the conversation',
     empty: 'Your requests, what the AI did and what it answered are kept here. Ask for something below.',
     newConversation: 'New conversation',
+    newHint: 'Start a new conversation. Earlier requests stay in the history.',
+    newWhileRunning: 'Wait for Claude Code to finish, or stop it, before starting a new conversation.',
+    newStarted: 'New conversation started. Earlier requests stay in the history.',
+    newFailed: 'Could not start a new conversation: {{error}}',
     jump: 'Jump to latest',
     jumpNew: 'Jump to latest, there is a new result',
     fromCli: 'From the command line',
@@ -154,12 +169,6 @@ export default {
     working: '{{who}} is working…',
     done: '{{who}} finished',
     failed: '{{who}} couldn\'t finish',
-  },
-  context: {
-    continues: 'Continues: {{prompt}}',
-    continuesHint: 'Claude Code remembers your last request and what it did. Click to start a new conversation instead.',
-    newHint: 'Claude Code starts fresh and sees only this folder and the recent changes. Click to continue your last conversation.',
-    newOnly: 'Claude Code starts fresh and sees only this folder and the recent changes.',
   },
   history: {
     title: 'Earlier requests',

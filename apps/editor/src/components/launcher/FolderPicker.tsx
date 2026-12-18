@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconArrowUp, IconHome } from '@tabler/icons-react';
-import { api, type BrowseResult } from '../../api';
+import type { ApiClient, BrowseResult } from '@dc/core';
 import { Dialog } from '../Dialog';
 import { GroupFolder } from '../icons';
-import { KindIcon } from './kinds';
+import { KindIcon } from '@dc/portal/kinds';
 
 /** A path is read from its end, where the folder's own name is: a box that is not being typed in shows that end. */
 export const showEnd = (e: { currentTarget: HTMLInputElement }) => {
@@ -23,7 +23,7 @@ export function useShowEnd(value: string) {
  * Browses the computer's folders (the server lists them; a browser cannot) and hands back the
  * one chosen, as a full path. Starts at `start` (a typed path, or the home folder when empty).
  */
-export function FolderPicker({ start, onPick, onClose }: { start: string; onPick: (path: string) => void; onClose: () => void }) {
+export function FolderPicker({ client, start, onPick, onClose }: { client: ApiClient; start: string; onPick: (path: string) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const [at, setAt] = useState<BrowseResult | null>(null);
   const [typed, setTyped] = useState('');
@@ -35,7 +35,7 @@ export function FolderPicker({ start, onPick, onClose }: { start: string; onPick
   const go = (path: string, own = false) => {
     if (own) typing.current = false;
     const mine = ++seq.current;
-    api.browse(path).then(
+    client.browse(path).then(
       (r) => {
         if (mine !== seq.current) return;
         setAt(r);

@@ -2,7 +2,7 @@
  * Motion pieces in the editor: motion.json edits that keep what the file has,
  * the piece's formats (sizes), and where the stage stands.
  */
-import { attr, changeScope, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, withoutAudioClip, withAudioClip, withAudioField, type AnimSpec, type HumanOp, type KeyTrack, type MotionAudio, type MotionJson } from '@dc/core';
+import { SIZE_RANGE, validSize, attr, changeScope, FORMAT_TIMING, halfFrameMs, staggerPlan, withPathKeyMoved, seedFormat, DEFAULT_SCENE_MS, MAX_SPEED, MIN_SPEED, speedOf, newSlideSource, withSlideId, MOTION_FILE, FORMAT_NAME_RE, formatAnim, formatKeys, formatTime, newCoverScene, snapSceneMs, insertPageAfter, uniqueSlideId, parseAnim, parseKeys, parseTime, sceneTiming, parseDc, parseMotion, primaryFormat, rootElement, sceneFile, sceneIdOf, formatBeats, parseBeats, withoutAudioClip, withAudioClip, withAudioField, type Beat, type AnimSpec, type HumanOp, type KeyTrack, type MotionAudio, type MotionJson } from '@dc/core';
 import { api } from '../../api';
 import { insertHtml } from '../../insert';
 import { filesOf, materialOf, type ImportTarget } from '../ImportHere';
@@ -41,8 +41,9 @@ export function editMotion(mutate: (raw: Record<string, unknown>) => void, summa
 const formatsOf = (raw: Record<string, unknown>) => ((raw.formats ??= {}) as Record<string, { size: [number, number] }>);
 
 export function setFormatSize(name: string, size: [number, number]): void {
-  const [w, h] = size.map((v) => Math.round(v));
-  if (!(w > 0 && h > 0 && w <= 7680 && h <= 7680)) return void toast(t('motion.toast.sizeRange'), 'error');
+  const ok = validSize(size);
+  if (!ok) return void toast(t('motion.toast.sizeRange', { ...SIZE_RANGE }), 'error');
+  const [w, h] = ok;
   editMotion((raw) => {
     const f = formatsOf(raw);
     f[name] = { ...(f[name] ?? {}), size: [w, h] };
@@ -73,7 +74,7 @@ export function addFormat(name: string, size: [number, number]): boolean {
 
 /** Attributes in a scene that belong to one format. */
 function formatAttrs(name: string): RegExp {
-  return new RegExp(`^data-(?:(?:in|out|keys|duration|transition)-)?${name}$`);
+  return new RegExp(`^data-(?:(?:${FORMAT_TIMING.join('|')})-)?${name}$`);
 }
 
 /** Every scene file in the project, in order and not. */
@@ -147,6 +148,24 @@ export function setSceneDuration(id: string, ms: number): boolean {
   const root = rootElement(parsed(display(get(), f) ?? ''));
   if (!root) return false;
   return editElement(f, [{ kind: 'attr', tid: root.tid, name: 'data-duration', value: formatTime(snapSceneMs(ms, 1)) }]);
+}
+
+/** The scene's named beats (`data-beats`), as written in the shared attribute. */
+export function sceneBeats(id: string): Beat[] {
+  const root = rootElement(parsed(display(get(), sceneFile(id)) ?? ''));
+  const b = parseBeats(root ? attr(root, 'data-beats') : undefined);
+  return 'error' in b ? [] : b;
+}
+
+/** Move one beat of a scene: everything written relative to it follows (`.design/motion-stack.md` §11.5). */
+export function moveBeat(id: string, name: string, ms: number): boolean {
+  const f = sceneFile(id);
+  const root = rootElement(parsed(display(get(), f) ?? ''));
+  if (!root) return false;
+  const beats = sceneBeats(id);
+  const at = Math.max(0, Math.round(ms / 10) * 10);
+  const next = beats.map((b) => (b.name === name ? { ...b, at } : b)).sort((a, b) => a.at - b.at);
+  return editElement(f, [{ kind: 'attr', tid: root.tid, name: 'data-beats', value: formatBeats(next) }]);
 }
 
 /**
@@ -364,10 +383,7 @@ export function addScene(after: string | null = null): string {
   const src = newSlideSource(id, { size: m.formats[primaryFormat(m)]?.size, like: root ? attr(root, 'style') : undefined, title: t('starter.sceneTitle'), body: t('starter.sceneHint') });
   edit(sceneFile(id), () => src.replace('<section ', `<section data-duration="${formatTime(DEFAULT_SCENE_MS)}" `), { actor: 'human', summary: t('motion.journal.sceneCreated'), undoable: false });
   editMotion((raw) => {
-    const order = ids.slice();
-    const at = after ? order.indexOf(after) + 1 : order.length;
-    order.splice(at > 0 ? at : order.length, 0, id);
-    raw.order = order;
+    raw.order = insertPageAfter(ids, id, after);
   }, t('motion.journal.sceneAdded', { id }));
   return id;
 }
@@ -379,9 +395,7 @@ export function duplicateScene(id: string): string | null {
   const copy = uniqueSlideId(sceneFiles().map((f) => sceneIdOf(f)!), id + '-copy');
   edit(sceneFile(copy), () => withSlideId(src, copy), { actor: 'human', summary: t('motion.journal.sceneDuplicated', { id }), undoable: false });
   editMotion((raw) => {
-    const order = ids.slice();
-    order.splice(order.indexOf(id) + 1, 0, copy);
-    raw.order = order;
+    raw.order = insertPageAfter(ids, copy, id, 'first');
   }, t('motion.journal.sceneAdded', { id: copy }));
   return copy;
 }
@@ -494,3 +508,31 @@ export function setKeys(file: string, tid: number, tracks: KeyTrack[] | null): b
  * player and the timeline live in `MotionApp`, which sets this while it is mounted.
  */
 export const motionLocator: { current: ((file: string) => boolean) | null } = { current: null };
+
+/** A motion path's key dot dragged on the stage: the element's `x` / `y` keys at `t` move by the drag (one edit). */
+export function movePathKey(file: string, tid: number, at: number, dx: number, dy: number): boolean {
+  const src = display(get(), file);
+  const el = src ? parsed(src).elements[tid] : undefined;
+  if (!el) return false;
+  const tracks = parseKeys(attr(el, 'data-keys'));
+  if ('error' in tracks) return false;
+  return setKeys(file, tid, withPathKeyMoved(tracks, at, dx, dy, halfFrameMs(motionOf().fps)));
+}
+
+/**
+ * Stagger the selected elements of one scene `each` ms apart (core `staggerPlan`): `data-stagger`
+ * on their common parent when they are all of its entering children, explicit starts otherwise;
+ * one edit, so one Undo. Says why when it cannot.
+ */
+export function staggerSelection(file: string, tids: number[], each: number): boolean {
+  const src = display(get(), file);
+  if (!src) return false;
+  const view = get().motionView;
+  const m = motionOf();
+  const formats = Object.keys(m.formats);
+  const plan = staggerPlan(parsed(src), tids, each, view?.format ?? primaryFormat(m), formats);
+  if ('error' in plan) return void toast(t(`motion.stagger.error.${plan.error}`), 'error'), false;
+  const ok = editElement(file, plan.ops);
+  if (ok) toast(t(plan.via === 'parent' ? 'motion.stagger.doneParent' : 'motion.stagger.doneStarts', { count: tids.length, each: formatTime(each) }));
+  return ok;
+}

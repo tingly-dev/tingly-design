@@ -20,7 +20,7 @@
     "dev": "pnpm --filter @dc/sandbox build && concurrently -k -n sandbox,server,editor -c magenta,blue,green \"pnpm --filter @dc/sandbox dev\" \"pnpm --filter @dc/server dev\" \"pnpm --filter @dc/editor dev\"",
     "build": "pnpm --filter @dc/sandbox build && pnpm --filter @dc/editor build",
     "start": "pnpm build && pnpm --filter @dc/server start",
-    "test": "pnpm --filter @dc/core --filter @dc/import --filter @dc/i18n --filter @dc/export --filter @dc/server test && node --test evals/test/evals.test.mjs && node --test scripts/verify.test.mjs && node scripts/check-coverage.mjs && node scripts/check-impact.mjs",
+    "test": "pnpm --filter @dc/core --filter @dc/import --filter @dc/i18n --filter @dc/export --filter @dc/server --filter @dc/sandbox test && node --test evals/test/evals.test.mjs && node --test scripts/verify.test.mjs && node --import tsx --test apps/editor/test/useLoaded.test.ts apps/editor/test/panes.test.ts apps/editor/test/chatMarkdown.test.ts && node --test script/check/check.test.mjs script/check/arch/test/*.test.mjs && node scripts/check-coverage.mjs && node scripts/check-impact.mjs",
     "typecheck": "pnpm -r typecheck",
     "knip": "knip --no-progress",
     "depcheck": "depcruise apps packages --config .dependency-cruiser.cjs",
@@ -39,7 +39,7 @@
     "dependency-cruiser": "^16.10.4",
     "esbuild": "^0.28.2",
     "knip": "^5.0.0",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }
 }

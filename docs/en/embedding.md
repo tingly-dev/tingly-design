@@ -14,6 +14,45 @@ Tingly Design can run inside another app, the way Tingly Box mounts it as a page
                                                        └───────────────────────────────────┘
 ```
 
+## React editor file transfers
+
+Browser exports are visible by default. `features={{ export: false }}` hides them without disabling imports. With npm `0.261214.1700`, explicitly set `export: true` to show local exports on a backend without server export. This does not enable server PDF, project archives or exact video rendering. PDF falls back to browser print.
+
+With the updated editor, an open project accepts local files according to its storage permissions. In particular, PowerPoint can be appended to an open deck with `write` and `keepUpload` alone (Go v0.1.0 limits each upload, including the original, to 20 MiB). This does not add a project importer to a host’s own launcher.
+
+## React editor language and page styles
+
+Pass the console's language as `language` (a BCP 47 tag such as `zh-CN`) on `DesignProvider`; the editor follows it while mounted, and an unknown tag keeps its own. Import `styles.css` after your global reset (a lazily loaded editor chunk does this by itself): the editor gives its controls back the browser's own margins and padding inside its box, uses its own copy of Inter, and keeps its keys and dialogs to itself, so it looks and answers as the standalone editor beside your navigation.
+
+## React creation dialog
+
+React 19 hosts can open the native dialog directly from their cards. Use a stable client. No iframe, sandbox files, editor or provider are needed. The same component and props are also available from `tingly-design/react`.
+
+```tsx
+import { useState } from 'react';
+import { createDesignClient } from 'tingly-design/client';
+import { DesignCreateProjectDialog, type DesignCreateProjectDialogProps } from 'tingly-design/react/create';
+import 'tingly-design/styles.css';
+
+const client = createDesignClient({ baseUrl: '/design' });
+type Kind = NonNullable<DesignCreateProjectDialogProps['initialKind']>;
+
+function Cards({ cards, open }: { cards: { kind: Kind; label: string }[]; open(name: string): void }) {
+  const [draft, setDraft] = useState<{ kind: Kind; id: string }>();
+  return <>
+    {cards.map(({ kind, label }) => <button key={kind} type="button"
+      onClick={() => setDraft({ kind, id: crypto.randomUUID() })}>{label}</button>)}
+    {draft && <DesignCreateProjectDialog client={client} initialKind={draft.kind}
+      projectName={draft.id} language="en" onCancel={() => setDraft(undefined)}
+      onCreated={name => { setDraft(undefined); open(name); }} />}
+  </>;
+}
+```
+
+`initialKind` defaults to `design`; other values are `slides`, `motion`, `docs`, `dashboard`, `design-system`. `language` controls the dialog (`en` by default or `zh`), not HTTP localization. Omit `projectName` for the editable native folder field and duplicate checks when listing is allowed. A fixed name uses 1–64 ASCII letters, digits, hyphens or underscores, starting with a letter or digit. It stays independent of the title.
+
+The dialog checks health, submits a managed blank and keeps input on failure. With a capability list, `createProject` and `write` must both be true. Only canvas, slides and motion have size controls (integer pixels 1–7680). With upload and write permission a dashboard can import CSV, TSV or JSON. If that fails after creation, Retry repeats the import only; Open continues with the created dashboard. When health grants `templates` (or advertises no list), canvas, slides and docs also offer the starter templates, drawn as static previews; picking one fills the title and hides the size. Paths, Git, looks and system installation are standalone options. Unmount on cancel or success. Use the **returned** name; never submit again to navigate.
+
 ## 1. The bundle
 
 ```bash
@@ -51,6 +90,7 @@ Run `node <bundle>/server.mjs` with these variables:
 | `DC_ROOT` | Rarely: the bundle folder, when it is not where `server.mjs` sits. |
 | `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` | The host's model gateway and a token for it. When the gateway is Tingly Box, "hand to Claude Code" starts `claude` on Box's `claude_code` routing with the same token, so Box's profile, usage and limits apply. |
 | `DC_CLAUDE_API_KEY`, `DC_IMAGE_API_KEY` | The keys a deployment injects for Claude Code's own endpoint and ImageGen; the config's `ai` section can hold them too, and these win. |
+| `DC_API_TOKEN` | Optional. When set, every API request must carry it as `Authorization: Bearer <token>`; unset, requests are exactly as before. See [the token](#the-api-token). |
 
 Everything else — the editor's theme and language, the log, Chrome and ffmpeg, version-history retention, the AI connection and models — lives in `DC_CONFIG`. The old `DC_THEME`, `DC_LANG`, `DC_LINKS`, `DC_FRAME_ANCESTORS`, `DC_LOG_*`, `DC_CHROME*`, `DC_FFMPEG`, `DC_VERSIONS_*`, `DC_CLAUDE_*` (except the key) and `DC_IMAGE_*` (except the key) variables are no longer read: set them in the file instead.
 
@@ -113,6 +153,24 @@ Forward `<prefix>/*` to `http://127.0.0.1:<port><prefix>/*` with the path, query
 
 The server has no login of its own. If the host has one, check it in the forwarding layer. Artboards run in sandboxed frames with an opaque origin, so their requests carry no cookies: let `GET <prefix>/sandbox/*` (the open-source runtime) and `GET <prefix>/api/projects/<p>/raw/*` (a project's images and fonts) through without it, or the canvas cannot draw.
 
+### The API token
+
+`DC_API_TOKEN` is an optional guard for a deployment that wants one, not a login: there are no sessions, accounts or pages behind it. Unset (the default), nothing changes — the editor sends no token header and every address is what it was. Set, every `/api/*` request and `/mcp` must carry it:
+
+```http
+Authorization: Bearer <token>
+```
+
+A missing or wrong token is `401` with a stable `code` and a readable message, in the same shape as every other refusal:
+
+```json
+{ "error": "This server needs its API token. Send it as the Authorization: Bearer header.", "code": "unauthorized" }
+```
+
+Two GET addresses stay open, because the browser loads them without being able to add a header: `GET <prefix>/api/projects/<p>/raw/*` (pictures, fonts, sandboxed frames) and `GET <prefix>/api/projects/<p>/entry` (the files pane's preview and thumbnails). `GET <prefix>/sandbox/*` is static and open as before. The project event stream (`…/events`) accepts the token as `?token=<token>` as well, because `EventSource` cannot set a header; the editor appends it only when it has a token.
+
+On the client side the token is optional data, never a constant: `browserTransport({ token })` in `apps/editor/src/api.ts` adds it to every request (the contract client, `createApi(transport, server)` in `@dc/api-client`, stays transport-agnostic), and a host that builds its own bundle sets `apiAuth.token` (read before the first request). With no token the header is simply absent. The command line and MCP over stdio talk to the server in-process and do not go through this check; MCP over HTTP takes the header like any other request.
+
 ## 4. Talking to the framed editor
 
 Frame `<prefix>/` (or `<prefix>/?p=<project>` to open one). Messages are plain objects with a `type`; the editor only listens to its parent (or the window that opened it).
@@ -121,7 +179,7 @@ From the host:
 
 | Message | Does |
 |---|---|
-| `{ type: 'tingly-design:open', project: 'tingly-box-console-canvas' }` | Opens a project; `project: null` goes back to the launcher. |
+| `{ type: 'tingly-design:open', project: 'tingly-box-console-canvas', surface: 'console' }` | Opens a project; `project: null` goes back to the launcher. The optional `surface` (`portal`, `console`, `preview`) names the product surface the host means; a full `search` wins, a named `project` opens its console, and no project opens the portal. A surface this build cannot show (`console` without a project, `preview` without a preview address) is left alone; an unknown value is ignored. |
 | `{ type: 'tingly-design:open', search: '?p=tingly-design-intro-slides&s=box' }` | Restores a full address the host mirrored (see `location` below). |
 | `{ type: 'tingly-design:set-theme', theme }` | Applies a theme until the page reloads; `theme` is a preset name, tokens or a Tingly Box palette ([Themes](theming.md)). |
 | `{ type: 'tingly-design:set-language', language: 'zh' }` | Switches the UI language until the page reloads; tags such as `zh-CN` or `en-US` work, unknown languages are ignored. `?lang=zh` on the framed address does the same at load. |
@@ -131,10 +189,12 @@ From the editor:
 
 | Message | When |
 |---|---|
-| `{ type: 'tingly-design:ready', version, protocol, project, search, language, capabilities }` | Every page load: the launcher (`project: null`) or a project; `language` is the UI language, `capabilities` the host capabilities this editor understands. |
+| `{ type: 'tingly-design:ready', version, protocol, project, search, language, capabilities, surface, kind? }` | Every page load: the portal (`project: null`, `surface: 'portal'`) or a project (`surface: 'console'`, with `kind` when the project's files name one); `language` is the UI language, `capabilities` the host capabilities this editor understands. |
 | `{ type: 'tingly-design:location', project, search }` | The address changed inside a project (a slide, a tab, a view). |
 | `{ type: 'tingly-design:theme-changed', theme: { id, mode, scheme, name } }` | Any theme change, including the person's own pick. |
 | `{ type: 'tingly-design:language-changed', language }` | Any language change, including the person's pick in the appearance menu. |
+
+`ready.surface` says which product surface the frame shows: `portal` (the home page), `console` (one project in its editor), or `preview` (`?kind=<kind>&preview=1`). `kind` is one of `design`, `slides`, `design-system`, `dashboard`, `docs` or `motion`; it is left out when no project is open or its files name no known kind. A console sends its `ready` once the project's kind is known, or once opening failed, so one `ready` per page load still carries the whole picture. Old hosts that ignore these fields behave exactly as before.
 
 A host that keeps `search` in its own URL (`/design?p=tingly-design-intro-slides&s=box`) gives people working back buttons, reloads and links: on load, frame `<prefix>/` + that search.
 
@@ -169,8 +229,44 @@ Each frame has its own window and store. Frames that share an origin share local
 
 ## Versioning
 
-`protocol` (in the manifest, the ready line and `/api/health`) is **2** since the `hello` handshake and `capabilities` on `ready` were added. A host that sends no `hello` still works and gets the browser behavior, but a host should refuse a bundle whose `protocol` it does not know. Additions that old hosts can ignore keep the number.
+`protocol` (in the manifest, the ready line and `/api/health`) is **2** since the `hello` handshake and `capabilities` on `ready` were added. A host that sends no `hello` still works and gets the browser behavior, but a host should refuse a bundle whose `protocol` it does not know. Additions that old hosts can ignore keep the number: that is how `surface` and `kind` on `ready` and the optional `surface` on `open` were added.
 
 ---
 
 Back to the [README](../../README.md)
+
+## Project types without the editor
+
+A sidebar can use `tingly-design/kinds` with React alone, without mounting an editor or importing its styles. `PROJECT_KINDS` follows the launcher order and `ProjectKind` is the client’s type. `getProjectKindInfo(kind, { locale, label, description })` returns `kind`, `label`, `description` and a semantic `tone`. All options are optional: Chinese locales use Chinese, others default to English. Override the text per call or supply your own `icon` component accepting `size`, `className` and `aria-hidden`. Label the surrounding control.
+
+```tsx
+import { PROJECT_KINDS, ProjectKindIcon, getProjectKindInfo } from 'tingly-design/kinds';
+
+const rows = PROJECT_KINDS.map(kind => (
+  <li key={kind}><ProjectKindIcon kind={kind} /> {getProjectKindInfo(kind).label}</li>
+));
+```
+
+## Static project cards
+
+For host-owned project cards, import `ProjectPreview` and `projectPreviewFromFiles` from `tingly-design/react/preview`. Mount `<ProjectPreview kind={card.kind} preview={card.preview} fallback={icon} />` in a sized container when visible. For incomplete summaries, pass the result of `await projectPreviewFromFiles(card.kind, (await client.files(card.name)).files)` instead, keeping the list preview on failure. No provider, editor stylesheet or sandbox files are needed. Static previews omit scripts, animation and external resources.
+
+## Project list, trash, new menu and ZIPs (`tingly-design/react/portal`)
+
+A host that keeps its own page can mount the portal's parts without the launcher shell, the editor, a provider or `styles.css`: `import { ProjectList, ProjectTrash, NewProjectMenu, createArchiveHelper, isPreviewComplete } from 'tingly-design/react/portal'`. React and `react-dom` are the only peers; the entry loads no editor chunk (`scripts/check-sdk.mjs` checks the import graph). The standalone launcher shares the same row, card and menu code (`packages/portal`).
+
+- **Permissions come only from what you pass.** Bind `projectActions(client, { backendCapabilities: caps ?? {} })` and hand the result to `actions`: a missing action is a missing ⋯ entry (a project outside the managed folder only renames), and a missing map grants nothing. `NewProjectMenu` needs `write` and `createProject`; `canCreateProject(caps)` says so.
+- **`ProjectList`** (`projects`, `view: 'list' | 'grid'`, `onOpen`, `actions`, `newName`, `confirm`, `onChanged`, `onError`, `disabled`, `busy`). The row shows the title, `Untitled` when it has none (a generated id as title reads as untitled), and never a name or path unless `showPath`; `renderMeta(card)` adds a line, and `extraActions(card)` adds your own entries (`{ id, label, danger?, disabled?, onSelect(card) }`, for a download or a share) after the built-in ones; a project with only host entries still gets its ⋯. `previews`: `'hover'` (a floating preview on mouse hover or keyboard focus), `'visible'` (a thumbnail once the row nears the viewport; works on touch) or `'none'`; `renderPreview(card, width)` draws it, for example `ProjectPreview`. The ⋯ button is always shown and 44 px; the menu is a popover kept inside the viewport. `onChanged` fires once per success with the real result (`renamed {name, title}` (only the title changes), `duplicated {source, name}`, `trashed {name, id}`) and the list never refetches; `onError({ action, status, error, name })` separates 401, 403 and 409. `confirm({ action: 'trash', project })` is asked only if you pass it (otherwise nothing is asked and your Undo is the way back). `newName()` supplies the folder name of a copy (a UUID, say); no name is derived from a title.
+- **`ProjectTrash`** takes `trash()` as it is and `actions.restore`; `onChanged({ type: 'restored', id, name })` carries the name the server gave. Deleting for good is left to the host.
+- **`NewProjectMenu`** (`capabilities`, `variant: 'menu' | 'cards' | 'chips'` (`chips` is icon and name only, two columns on a phone), `kinds`, `onSelect(kind)`): six kinds; pass the kind to `DesignCreateProjectDialog` as `initialKind`.
+- **`createArchiveHelper(client, { capabilities, newName })`** (`newName()` is the imported project's folder name; the Go server honours it, the Node server names the import itself) returns `can` (`exportZip` needs `archive`, `exportFull` also `archiveFull`, `exportClaudeDesign` also `export`, `import` needs `importArchive`, `write` and `createProject`, and `importClaudeDesign` also the server's `importClaudeDesign` flag, which a server that reads only project ZIPs leaves out), `accept`, `exportZip(name, { full, title, filename })` (the saved file is named after `title`, else the folder name), `exportClaudeDesign(name, { title, filename })` and `importFile(file)` for a project ZIP, a Claude Design package or a PowerPoint deck. A `.pptx` is converted in the page (the converter loads on first use) and imported as a project ZIP, so any server that imports project ZIPs takes it, the Go server included; `pptx: 'server'` sends the file as it is instead. It shows nothing and notifies nothing: `importFile` resolves with `{ name, source, systems, notes, pptx? }`, where `notes` are `{ key, params }` for you to say in your own words (the keys are `ARCHIVE_NOTE_KEYS`: `archiveJournalSkipped`, `archiveSystemsSkipped`, `archiveFilesSkipped {count}`, and the Claude Design ones) and `pptx` is the report with its diagnostics; failures reject with `ArchiveError` (`status`, a PowerPoint's `diagnostics`, and a `key` when the refusal is the helper's own: `unavailable`, `pptxRefused`, and `claudeDesignUnsupported` when the server cannot take a Claude Design package — the helper recognises one from its files and turns it away before uploading (`ARCHIVE_ERROR_KEYS`).
+- **Look.** The one stylesheet is injected once (`nonce` option) and every rule starts at the component's `.tdp` root, so nothing outside is restyled. The colours, radius, font and menu `z-index` are CSS variables with defaults, set on any ancestor or through `tokens`, so a theme switch needs no remount: `--tdp-bg`, `-paper`, `-hover`, `-text`, `-text-2`, `-line`, `-primary`, `-danger`, `-focus`, `-radius`, `-font`, `-font-size`, `-z`. Map your MUI palette onto them (`background.default`, `background.paper`, `action.hover`, `text.primary`, `text.secondary`, `divider`, `primary.main`, `error.main`, `shape.borderRadius`, `typography.fontFamily`, `zIndex.modal + 1`). `icon(kind, size)` replaces the kind icons. Hover styles apply to a real pointer only, so a tap on a touch screen leaves nothing lit.
+- **Words.** `locale` (`en`, `zh`, `ru`) and `labels` replace any built-in word; `getProjectKindInfo(kind, { locale: 'ru' })` answers in Russian too.
+- **Partial previews.** A server that only lists projects (Go v0.2.0 gives no slide cover, motion still, design-system colours or board source, no `updatedAt`) answers cards that are not complete: `isPreviewComplete(card)` says so (`previewCompleteness(card).missing` says what) and `loadProjectPreview(client, card)` from `tingly-design/react/preview` reads the files and returns the preview to draw.
+
+## Project ZIPs
+
+Use `backendSupports(health.backendCapabilities, key)` from `tingly-design/contract`. An absent capability object keeps legacy Node behavior; an explicit object grants each operation separately. Set `features.export: true` on the React provider to show the shared menu without enabling backend `export`.
+
+- `archive`: `client.archive(name, false)` downloads project files only. `archiveFull`: `client.archive(name, true)` also includes history and design systems. The palette uses full when available, otherwise files only.
+- `importArchive` requires `write`. Send `client.importArchive(file, uuid)` (omit `uuid` for automatic naming). Open the returned `name`, not the requested one. Show `notes` for skipped history (`archiveJournalSkipped`), separate systems (`archiveSystemsSkipped`) and files (`archiveFilesSkipped`, `params.count`). Keep handling existing Claude Design notes.

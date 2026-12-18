@@ -1,0 +1,82 @@
+[
+ {
+  "lang": "en",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "name": "deck2-motion",
+   "scenes": 8,
+   "skipped": 0,
+   "report": "# Converted from slides\n\nSource deck: **Tingly Design Intro Slides** · 1920×1080\n\n8 scenes · 21.5s\n\n## Scenes\n\n| # | Slide | Scene | Length | Transition | Builds |\n|---:|---|---|---:|---|---|\n| 1 | cover | cover | 3s | fade | — |\n| 2 | box | box | 4s | fade | 1s · rise |\n| 3 | team | team | 3s | fade | — |\n| 4 | powerups | powerups | 3s | fade | — |\n| 5 | design | design | 3s | fade | — |\n| 6 | writeback | writeback | 3s | fade | — |\n| 7 | together | together | 3s | fade | — |\n| 8 | start | start | 3s | fade | — |\n\n## Notes\n\n- box — the embed “x-embed” gained data-seek so exports can seek it.\n"
+  },
+  "files": {
+   "CONVERSION.md": "bb7f4533a100af4904b6ea1ddde9a67a9e6338e54d47447492d468780d7f67b8",
+   "motion.json": "788b5919d55ebe5d8d20ad6e2c306ed8cb46b11b34ffb6e31769c82d3efa5fa2",
+   "scenes/box.html": "455656e73c44617aa5eb68d237b20b58fe2c2acda2bd11147cb608a2378b1d17",
+   "scenes/cover.html": "19515439d8b90d042e16dd63b46193e2554295f913640613fdc8351a0dfc8d50",
+   "scenes/design.html": "af74befe6fd61874ee181a59a42bd8f2a196b2e44576e59ad4ff16e79afa65cc",
+   "scenes/powerups.html": "125a5d778c5fd6088a8094d990453f3a85283368771514adc58a28d88d71e0f1",
+   "scenes/start.html": "3ab896562e9593c1bbc2122d66a6b9b61bd8c2d5e667df80dd0cc39559f124b1",
+   "scenes/team.html": "9939921d9873e56fed2580460b5b0c79fd1cd9c691cb3ee60ed8e4a0db9b342f",
+   "scenes/together.html": "9b5131ca7ac12021531ee817299632c0244cacc37f2ac5bb44f0fc4c3bd712a7",
+   "scenes/writeback.html": "5c4d838013e973cf324582072370427f5024cf06dd80be563c4bae84d9f42b4f"
+  }
+ },
+ {
+  "lang": "zh",
+  "body": {
+   "name": "intro-motion"
+  },
+  "status": 200,
+  "answer": {
+   "name": "intro-motion",
+   "scenes": 8,
+   "skipped": 0,
+   "report": "# 从幻灯片转换而来\n\n来源幻灯片：**Tingly Design Intro Slides** · 1920×1080\n\n8 个场景 · 共 21.5s\n\n## 场景\n\n| # | 幻灯片 | 场景 | 时长 | 过渡 | Build |\n|---:|---|---|---:|---|---|\n| 1 | cover | cover | 3s | fade | — |\n| 2 | box | box | 4s | fade | 1s · rise |\n| 3 | team | team | 3s | fade | — |\n| 4 | powerups | powerups | 3s | fade | — |\n| 5 | design | design | 3s | fade | — |\n| 6 | writeback | writeback | 3s | fade | — |\n| 7 | together | together | 3s | fade | — |\n| 8 | start | start | 3s | fade | — |\n\n## 说明\n\n- box — 嵌入的“x-embed”加上了 data-seek，导出时才能逐帧定位。\n"
+  },
+  "files": {
+   "CONVERSION.md": "7b1e86ba4c0feaa32b4b3f41037a2d14d7b5b8061a01486b9e7b1d566c63c92a",
+   "motion.json": "400c540b29da72c8523685aa1038a5c3c666d374a770256340ce8ff1f4f0b85e",
+   "scenes/box.html": "455656e73c44617aa5eb68d237b20b58fe2c2acda2bd11147cb608a2378b1d17",
+   "scenes/cover.html": "19515439d8b90d042e16dd63b46193e2554295f913640613fdc8351a0dfc8d50",
+   "scenes/design.html": "af74befe6fd61874ee181a59a42bd8f2a196b2e44576e59ad4ff16e79afa65cc",
+   "scenes/powerups.html": "125a5d778c5fd6088a8094d990453f3a85283368771514adc58a28d88d71e0f1",
+   "scenes/start.html": "3ab896562e9593c1bbc2122d66a6b9b61bd8c2d5e667df80dd0cc39559f124b1",
+   "scenes/team.html": "9939921d9873e56fed2580460b5b0c79fd1cd9c691cb3ee60ed8e4a0db9b342f",
+   "scenes/together.html": "9b5131ca7ac12021531ee817299632c0244cacc37f2ac5bb44f0fc4c3bd712a7",
+   "scenes/writeback.html": "5c4d838013e973cf324582072370427f5024cf06dd80be563c4bae84d9f42b4f"
+  }
+ },
+ {
+  "lang": "en",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "name": "deck2-motion-2",
+   "scenes": 8,
+   "skipped": 0,
+   "report": "# Converted from slides\n\nSource deck: **Tingly Design Intro Slides** · 1920×1080\n\n8 scenes · 21.5s\n\n## Scenes\n\n| # | Slide | Scene | Length | Transition | Builds |\n|---:|---|---|---:|---|---|\n| 1 | cover | cover | 3s | fade | — |\n| 2 | box | box | 4s | fade | 1s · rise |\n| 3 | team | team | 3s | fade | — |\n| 4 | powerups | powerups | 3s | fade | — |\n| 5 | design | design | 3s | fade | — |\n| 6 | writeback | writeback | 3s | fade | — |\n| 7 | together | together | 3s | fade | — |\n| 8 | start | start | 3s | fade | — |\n\n## Notes\n\n- box — the embed “x-embed” gained data-seek so exports can seek it.\n"
+  },
+  "files": {
+   "CONVERSION.md": "bb7f4533a100af4904b6ea1ddde9a67a9e6338e54d47447492d468780d7f67b8",
+   "motion.json": "788b5919d55ebe5d8d20ad6e2c306ed8cb46b11b34ffb6e31769c82d3efa5fa2",
+   "scenes/box.html": "455656e73c44617aa5eb68d237b20b58fe2c2acda2bd11147cb608a2378b1d17",
+   "scenes/cover.html": "19515439d8b90d042e16dd63b46193e2554295f913640613fdc8351a0dfc8d50",
+   "scenes/design.html": "af74befe6fd61874ee181a59a42bd8f2a196b2e44576e59ad4ff16e79afa65cc",
+   "scenes/powerups.html": "125a5d778c5fd6088a8094d990453f3a85283368771514adc58a28d88d71e0f1",
+   "scenes/start.html": "3ab896562e9593c1bbc2122d66a6b9b61bd8c2d5e667df80dd0cc39559f124b1",
+   "scenes/team.html": "9939921d9873e56fed2580460b5b0c79fd1cd9c691cb3ee60ed8e4a0db9b342f",
+   "scenes/together.html": "9b5131ca7ac12021531ee817299632c0244cacc37f2ac5bb44f0fc4c3bd712a7",
+   "scenes/writeback.html": "5c4d838013e973cf324582072370427f5024cf06dd80be563c4bae84d9f42b4f"
+  }
+ },
+ {
+  "lang": "en",
+  "body": {},
+  "path": "/api/projects/doc/convert-motion",
+  "status": 400,
+  "answer": {
+   "code": "motionFromSlides"
+  }
+ }
+]

@@ -1,4 +1,4 @@
-import type { CanvasJson } from '@dc/core';
+import { clampSide, type CanvasJson } from '@dc/core';
 import { display, type Selection, type State } from '../../store';
 import { onPage } from './view';
 
@@ -10,9 +10,10 @@ import { onPage } from './view';
 
 const EMPTY: Record<string, string> = {};
 const SNAP = 8;
-/** What an artboard may be stretched to (a side, in px). */
-export const MIN_SIDE = 40;
-export const MAX_SIDE = 8000;
+/** What an artboard may be stretched to (a side, in px): the shared `SIZE_RANGE`, with a 40 px floor so a drag cannot collapse a frame. */
+const MIN_SIDE = 40;
+/** A side a stretch or scale gesture lands on. */
+export const gestureSide = (n: number) => clampSide(n, MIN_SIDE);
 export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
 export type Corner = 'nw' | 'ne' | 'sw' | 'se';
@@ -27,6 +28,11 @@ export function boardImports(s: State, source: string | undefined): Record<strin
   const out: Record<string, string> = {};
   for (const f of Object.keys(s.files)) if (f.endsWith('.dc.html')) out[f] = display(s, f) ?? '';
   return out;
+}
+
+/** The artboard a request with no selection points at: the first visible, unlocked board on this page. */
+export function promptBoard(c: CanvasJson, page: string): string | undefined {
+  return c.order.find((f) => c.boards[f] && onPage(c, c.boards[f].page, page) && !c.boards[f].hidden && !c.boards[f].locked);
 }
 
 /** The boards an export on this page targets: every visible board, and the one it is about. */

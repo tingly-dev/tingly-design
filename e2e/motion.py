@@ -3,7 +3,7 @@
 Run with `pnpm dev` up: python3 e2e/motion.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, re, asyncio, subprocess
 from playwright.async_api import async_playwright, expect
-from common import checker
+from common import checker, drag_listeners
 from common import wait_for as _wait_for
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -226,6 +226,17 @@ async def main():
         grip = pg.locator('.mgrip').nth(await pg.locator('.mscene').evaluate_all("els => els.findIndex(e => e.textContent.includes('kind-slides'))"))
         gb = await grip.bounding_box()
         gx, gy = gb['x'] + gb['width'] / 2, gb['y'] + gb['height'] / 2
+        listeners = await drag_listeners(pg)
+        await pg.mouse.move(gx, gy)
+        await pg.mouse.down()
+        await pg.mouse.move(gx + 30, gy, steps=5)
+        check('duration drag listens for move, release and Escape only',
+              await drag_listeners(pg) == [n + d for n, d in zip(listeners, (1, 1, 0, 0, 1))])
+        await pg.keyboard.press('Escape')
+        check('Escape removes duration listeners before release', await drag_listeners(pg) == listeners)
+        await pg.mouse.move(gx + 60, gy)
+        await pg.mouse.up()
+        check('cancelled duration stays unchanged', 'data-duration="3s"' in read('scenes/kind-slides.html'))
         await pg.mouse.move(gx, gy)
         await pg.mouse.down()
         await pg.mouse.move(gx + 30, gy, steps=5)
@@ -233,6 +244,7 @@ async def main():
         await pg.mouse.up()
         await pg.wait_for_timeout(700)
         check('dragging a clip edge changes its length', 'data-duration="3s"' not in read('scenes/kind-slides.html') and 'data-duration=' in read('scenes/kind-slides.html'), read('scenes/kind-slides.html')[:160])
+        check('release after cancellation removes drag listeners', await drag_listeners(pg) == listeners)
 
         # --- the element timeline: one bar per animated element of the scene under the playhead ----------
         await pg.locator('.mscene', has_text='kind-slides').click()
@@ -322,8 +334,9 @@ async def main():
         await pg.wait_for_timeout(700)
         keys_op = re.search(r'data-keys="([^"]+)"', read('scenes/kind-slides.html')).group(1)
         check('with a track, the panel opacity edit writes the key at the playhead', '0.5@' in keys_op and keys_op != keys_after, keys_op)
-        preset = pg.locator('.manim select').first
-        await preset.select_option('fade')
+        # the preset is a button opening a grid of presets (pointing at one previews it; a click writes it)
+        await pg.locator('.manim .mpreset-btn').first.click()
+        await pg.locator('.mpreset-grid .chip', has_text=re.compile(r'^fade$')).first.click()
         await pg.wait_for_timeout(700)
         check('the Animation section rewrites the same attribute', '<h2 data-in="fade' in read('scenes/kind-slides.html'), read('scenes/kind-slides.html')[:200])
         await pg.screenshot(path=OUT + 'motion-lanes.png')
@@ -511,6 +524,43 @@ async def main():
         check('emptying a note removes it', '<aside' not in read(f'scenes/{scene_id}.html'))
 
         check('no page errors', not errs, '\n'.join(errs[:5]))
+
+        # --- a player that cannot run says so, with a retry; pressing play is never silently ignored --------
+        # the player script missing (a deploy that missed it, a stale cache, a dropped connection)
+        async def abort_player(route):
+            await route.abort()
+        await pg.route('**/sandbox/motion.js', abort_player)
+        await pg.goto(BASE + '/?p=tingly-design-motion')
+        await expect(pg.locator('.mplayererror')).to_be_visible(timeout=15000)
+        check('a player script that cannot load is reported, not silent', await pg.locator('.mplayererror').get_attribute('data-player-error') == 'script')
+        check('the play button is disabled and says why', await pg.locator('.mplay').is_disabled() and bool(await pg.locator('.mplay').get_attribute('title')))
+        check('and the reason stands beside the disabled Play', await pg.locator('.mplaywhy').count() == 1 and bool((await pg.locator('.mplaywhy').inner_text()).strip()))
+        await pg.screenshot(path=OUT + 'motion-player-error.png')
+        # the same state in the other language and look (the banner is tokens and copy, so both matter)
+        for lang, theme in (('en', 'light'), ('zh', 'dark'), ('en', 'dark')):
+            await pg.goto(BASE + f'/?p=tingly-design-motion&lang={lang}&theme={theme}')
+            await expect(pg.locator('.mplayererror')).to_be_visible(timeout=15000)
+            await pg.screenshot(path=OUT + f'motion-player-error-{lang}-{theme}.png')
+        await pg.unroute('**/sandbox/motion.js')
+        await pg.locator('[data-player-retry]').click()
+        await expect(pg.locator('.mplayererror')).to_have_count(0)
+        await expect(pg.locator('.mplay')).to_be_enabled(timeout=20000)
+        await pg.locator('.mplay').click()
+        await pg.wait_for_timeout(1200)
+        check('Retry loads the player, and it plays', float((await pg.locator('.mtime').inner_text()).split('/')[0]) > 0.5)
+        await pg.locator('.mplay').click()
+
+        # the script loads but never says ready: its own wording, and its own retry
+        async def stub_player(route):
+            await route.fulfill(status=200, content_type='text/javascript', headers={'cache-control': 'no-store'}, body='')
+        await pg.route('**/sandbox/motion.js', stub_player)
+        await pg.goto(BASE + '/?p=tingly-design-motion')
+        await expect(pg.locator('.mplayererror[data-player-error="ready"]')).to_be_visible(timeout=25000)
+        await pg.unroute('**/sandbox/motion.js')
+        await pg.locator('[data-player-retry]').click()
+        await expect(pg.locator('.mplay')).to_be_enabled(timeout=20000)
+        check('a player that loads but never starts is told apart, and Retry recovers it', True)
+
         await b.close()
     restore()
     failed = [n for n, ok in results if not ok]

@@ -7,7 +7,7 @@ Tingly Design 的画布、幻灯片、设计系统和看板，文件格式跟着
 | Tingly Design | Claude 的类型 | 包里是什么 |
 |---|---|---|
 | 画布 | Design | `project/canvas.json`、`project/*.dc.html` |
-| 幻灯片 | Slides | `project/deck.json`、`project/slides/<id>.html` |
+| 幻灯片 | Slides | `project/deck.json`、`project/deck.css`、`project/slides/<id>.html`（HTML deck 在原版的 `format.shared` 里写 `project/deck.css`，4:3 写 `"size":"4:3"`；这里是 `deck.css` 和 `[1440, 1080]`） |
 | 设计系统 | Design System | `project/design-system.json`、`tokens.json`、`README.md`、`components/`、`assets/`、`fonts/` |
 | 看板 | Dashboard | 存储里的文档，一份一个文件：`dash/meta.json`、`dash/params.json`、`datasets/<id>.json`、`files/<名字>`，附加的数据放 `blobs/<名字>` |
 | 文档 | Docs | 原版没有文件（Docs 在独立的服务里）：走 Markdown |

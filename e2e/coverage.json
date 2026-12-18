@@ -42,10 +42,12 @@
   "交给 Claude Code": {
     "design": [
       "run_feed",
-      "chat_interject"
+      "chat_interject",
+      "canvas_look"
     ],
     "slides": [
-      "run_feed"
+      "run_feed",
+      "slides_look"
     ],
     "design-system": [
       "run_feed",
@@ -64,10 +66,12 @@
   "运行反馈": {
     "design": [
       "run_feed",
-      "chat_interject"
+      "chat_interject",
+      "canvas_look"
     ],
     "slides": [
-      "run_feed"
+      "run_feed",
+      "slides_look"
     ],
     "design-system": [
       "run_feed"
@@ -352,6 +356,14 @@
     "docs": "image_gen checks the route every kind shares; no e2e has Claude Code place a picture in this kind yet",
     "motion": "image_gen checks the route every kind shares; no e2e has Claude Code place a picture in this kind yet"
   },
+  "复制受管项目": {
+    "design": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "slides": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "design-system": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "dashboard": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "docs": "Dual backend integration runs separately in apps/editor/test/backend.py",
+    "motion": "Dual backend integration runs separately in apps/editor/test/backend.py"
+  },
   "启动页卡片和预览": {
     "design": [
       "launcher"
@@ -565,7 +577,8 @@
     "motion": [
       "export_menu",
       "export",
-      "copy_png"
+      "copy_png",
+      "motion_flow"
     ]
   },
   "命令行和 MCP": {
@@ -576,7 +589,9 @@
     "design-system": "the command line is checked by unit tests and by hand, not by e2e",
     "dashboard": "the command line is checked by unit tests and by hand, not by e2e",
     "docs": "the command line is checked by unit tests and by hand, not by e2e",
-    "motion": "the command line is checked by unit tests and by hand, not by e2e"
+    "motion": [
+      "motion_flow"
+    ]
   },
   "放映 / 播放": {
     "design": [
@@ -586,7 +601,8 @@
       "slides"
     ],
     "motion": [
-      "motion"
+      "motion",
+      "motion_flow"
     ]
   },
   "原型连线": {
@@ -933,6 +949,43 @@
     ],
     "motion": [
       "cross_kind_pages"
+    ]
+  },
+  "kind 预览": {
+    "design": [
+      "preview"
+    ],
+    "slides": [
+      "preview"
+    ],
+    "design-system": [
+      "preview"
+    ],
+    "dashboard": [
+      "preview"
+    ],
+    "docs": [
+      "preview"
+    ],
+    "motion": [
+      "preview"
+    ]
+  },
+  "页面链接": {
+    "design": [
+      "page_links"
+    ],
+    "slides": [
+      "page_links"
+    ],
+    "dashboard": [
+      "page_links"
+    ],
+    "docs": [
+      "page_links"
+    ],
+    "motion": [
+      "page_links"
     ]
   }
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importErrorText } from '@dc/import';
 import { IconFile, IconFileImport, IconFolder } from '@tabler/icons-react';
-import { toast } from '../store';
+import { toast } from '../toasts';
 import { NAME_RE, freeName, slugOf } from '../projectName';
 import { droppedFiles, importPicked, pickedFromText, readPicked, type ImportStep, type Picked } from '../importer';
 import { Dialog } from './Dialog';

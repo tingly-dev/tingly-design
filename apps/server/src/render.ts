@@ -6,13 +6,13 @@
  * driven over its own debugging pipe. See .design/export.md.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { boardFilesFor, isAudioPath, parseMotion, sceneFile } from '@dc/core';
+import { boardFilesFor, isAudioPath, parseMotion, sceneFile, type VectorCapture } from '@dc/core';
 import { audioPlan } from '@dc/export/audio';
 import { Clock, type ExportReport } from '@dc/export/timing';
 import { findChrome, launchBrowser } from './chrome';
+import { makeTempDir } from './chromeTemp';
 import { CONFIG } from './config';
 import { logInfo } from './log';
 import { audioFilters } from './renderAudio';
@@ -67,9 +67,11 @@ export interface RenderOptions {
   speed?: number;
   /**
    * The file to make: an MP4 (the default), a GIF (no sound, a 256-colour palette made for the
-   * whole loop), or a PNG of the cover (the frame at `from` when the piece names no cover).
+   * whole loop), a WebM with an alpha channel (VP9: the piece's background left out, so
+   * whatever no scene paints is see-through, for an overlay in an editing app), or a PNG
+   * of the cover (the frame at `from` when the piece names no cover).
    */
-  container?: 'mp4' | 'gif' | 'png';
+  container?: 'mp4' | 'gif' | 'webm' | 'png';
   /** Where the file goes; the project's renders/ folder when left out. */
   out?: string;
   /**
@@ -114,11 +116,11 @@ const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
 interface Encode {
   fps: number;
   seconds: number;
-  container: 'mp4' | 'gif';
+  container: 'mp4' | 'gif' | 'webm';
   /** File size when it differs from the page's. */
   size?: [number, number];
   quality: keyof typeof CRF;
-  /** Mix the project's audio in (MP4 only). */
+  /** Mix the project's audio in (MP4 and WebM). */
   sound: boolean;
   /** Where the stretch starts on the piece's timeline in milliseconds; the sound is cut to match. */
   from?: number;
@@ -139,6 +141,14 @@ function encodeArgs(motion: ReturnType<typeof parseMotion>, dir: string, e: Enco
   const fromS = (e.from ?? 0) / 1000;
   const plan = audioPlan(specs, { from: fromS, to: fromS + e.seconds });
   for (const x of plan) a.push('-i', join(dir, x.src));
+  if (e.container === 'webm') {
+    // VP9 keeps the alpha the screenshots carry (yuva420p); alt-ref frames would drop it
+    const filters = [`[0:v]${scale}format=yuva420p[v]`, ...audioFilters(plan, e.seconds)];
+    a.push('-filter_complex', filters.join(';'), '-map', '[v]');
+    if (plan.length) a.push('-map', '[a]', '-c:a', 'libopus', '-b:a', '160k');
+    a.push('-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', '-b:v', '0', '-crf', String(CRF[e.quality] + 12), '-row-mt', '1', '-r', String(e.fps), '-t', e.seconds.toFixed(3), '-f', 'webm', file);
+    return a;
+  }
   if (!plan.length) a.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
   const filters = [`[0:v]${scale}format=yuv420p[v]`];
   filters.push(...audioFilters(plan, e.seconds));
@@ -191,7 +201,7 @@ export async function renderMotion(o: RenderOptions): Promise<RenderResult> {
   if (!format) throw new RenderError('no-format');
   const [w, h] = motion.formats[format].size;
   const scale = Math.max(1, Math.min(4, Math.round(o.scale ?? 1)));
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-render-'));
+  const tmp = makeTempDir('render');
   const page = join(tmp, 'page.html');
   writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style></head><body><div id="root"></div><div id="cover" style="position:absolute;left:0;top:0"></div><script>${runtime}</script></body></html>`);
   const out = o.out ? resolve(o.out) : join(o.dir, 'renders');
@@ -211,6 +221,8 @@ export async function renderMotion(o: RenderOptions): Promise<RenderResult> {
     const { send: s } = await run.page();
     await s('Page.enable');
     await s('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: scale, mobile: false });
+    // a see-through WebM: the page draws on nothing, so a screenshot keeps the alpha
+    if (o.container === 'webm') await s('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     await s('Page.navigate', { url: `file://${page}` });
     const evalIn = async <T = any>(expression: string): Promise<T> => {
       const r = await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -221,6 +233,8 @@ export async function renderMotion(o: RenderOptions): Promise<RenderResult> {
     const info = await evalIn<{ duration: number; fps: number; speed: number }>(
       `(async()=>{window.__stage=await window.dcMotion.mount({motion:${json(motion)},scenes:${json(scenes)},files:${json(files)},boardRuntime:${json(boardRuntime ?? null)}||undefined,format:${json(format)},speed:${o.speed ? Number(o.speed) : 'undefined'},root:document.getElementById('root')});return{duration:window.__stage.duration,fps:window.__stage.fps,speed:window.__stage.speed}})()`,
     );
+    // the piece's own background (black unless motion.json says otherwise) is left out of a see-through WebM
+    if (o.container === 'webm') await evalIn(`document.getElementById('root').style.background='transparent'`);
     clock.add('launch', performance.now() - launched);
     const from = Math.max(0, o.from ?? 0);
     const to = Math.min(info.duration, o.to ?? info.duration);
@@ -259,7 +273,7 @@ export async function renderMotion(o: RenderOptions): Promise<RenderResult> {
     // one side given: the other keeps the piece's aspect ratio
     const outW = even(o.width ?? (o.height ? (o.height * w) / h : w));
     const outH = even(o.height ?? (o.width ? (o.width * h) / w : h));
-    const encode: Encode = { fps, seconds: length / 1000, container: o.container === 'gif' ? 'gif' : 'mp4', size: outW === w && outH === h && scale === 1 ? undefined : [outW, outH], quality: o.quality ?? 'high', sound: true, from };
+    const encode: Encode = { fps, seconds: length / 1000, container: o.container === 'gif' ? 'gif' : o.container === 'webm' ? 'webm' : 'mp4', size: outW === w && outH === h && scale === 1 ? undefined : [outW, outH], quality: o.quality ?? 'high', sound: true, from };
     ffmpeg = spawn(ffmpegPath(), encodeArgs(motion, o.dir, encode, partial), { stdio: ['pipe', 'ignore', 'pipe'] });
     ffmpeg.stderr!.on('data', (d) => (ffmpegErr = (ffmpegErr + d).slice(-2000)));
     const closed = new Promise<number | null>((ok) => ffmpeg!.on('close', ok));
@@ -271,7 +285,7 @@ export async function renderMotion(o: RenderOptions): Promise<RenderResult> {
       if (i === 0 && coverFirst) frame = coverPng!;
       else {
         await clock.time('seek', () => evalIn(`window.__stage.seek(${from + (i * 1000) / fps})`));
-        const { data } = await clock.time('capture', () => s('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true }));
+        const { data } = await clock.time('capture', () => s('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(o.container === 'webm' ? { fromSurface: true } : {}) }));
         frame = Buffer.from(data, 'base64');
       }
       // ffmpeg's input pipe is full when it is the slower side: this is time spent waiting on the encoder
@@ -324,7 +338,7 @@ export async function checkSeek(o: { dir: string; runtime: string; format: strin
   const { motion, scenes, files, boardRuntime, runtime } = loadPiece(o.dir, o.runtime, false);
   if (!motion.formats[o.format]) throw new RenderError('no-format');
   const [w, h] = motion.formats[o.format].size;
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-seek-'));
+  const tmp = makeTempDir('seek');
   const page = join(tmp, 'page.html');
   writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style></head><body><div id="root"></div><script>${runtime}</script></body></html>`);
   const run = launchBrowser({ chrome, tmp, signal: o.signal });
@@ -383,7 +397,7 @@ export async function checkSeek(o: { dir: string; runtime: string; format: strin
 export async function shrinkPictures(pngs: Buffer[], max: number): Promise<Buffer[]> {
   const chrome = findChrome();
   if (!chrome || !pngs.length) return pngs;
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-shrink-'));
+  const tmp = makeTempDir('shrink');
   const run = launchBrowser({ chrome, tmp });
   try {
     const { send } = await run.page();
@@ -435,4 +449,60 @@ fmt.onchange=spd.onchange=()=>{playing=false;play.textContent='▶';load(fmt.val
 play.onclick=()=>{uncover();playing=!playing;play.textContent=playing?'❚❚':'▶';if(playing){const from=+scrub.value>=stage.duration?0:+scrub.value;stage.play(from,t=>{show(t);if(t>=stage.duration&&!motion.loop){playing=false;play.textContent='▶'}})}else stage.pause()};
 scrub.oninput=()=>{uncover();playing=false;play.textContent='▶';stage.pause();stage.seek(+scrub.value);show(+scrub.value)};load(fmt.value);`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${css}</style></head><body><div id="wrap"><div id="root"></div><div id="dc-cover"></div></div><div id="bar"><button id="play" aria-label="${l.play}">▶</button><input id="scrub" type="range" min="0" step="1" value="0" aria-label="${l.time}"><span id="time">0.00 s</span><select id="fmt" aria-label="${l.format}"></select><select id="spd" aria-label="${l.speed}"></select></div><div id="issues"></div><script>${runtime}</script><script>${boot.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
+}
+
+/**
+ * The page measured for the vector exports (Lottie, dotLottie, animated SVG):
+ * the piece mounted in this machine's Chrome, each scene's layers taken by the
+ * runtime's own `exportLayers` (`.design/motion-vector-export.md`). The project's
+ * font files go into the pictures as @font-face rules; a web font named by
+ * address is drawn in the fallback face, since the picture cannot fetch it.
+ */
+export async function captureMotionVector(o: { dir: string; runtime: string; format?: string; scale?: number; signal?: AbortSignal }): Promise<{ capture: VectorCapture; motion: ReturnType<typeof parseMotion> }> {
+  const chrome = findChrome();
+  if (!chrome) throw new RenderError('no-renderer');
+  const { motion, scenes, files, boardRuntime, runtime } = loadPiece(o.dir, o.runtime, false);
+  const format = o.format && motion.formats[o.format] ? o.format : Object.keys(motion.formats)[0];
+  if (!format) throw new RenderError('no-format');
+  const [w, h] = motion.formats[format].size;
+  const exporter = readFileSync(join(dirname(o.runtime), 'export.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
+  const tmp = makeTempDir('vector');
+  const page = join(tmp, 'page.html');
+  writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style></head><body><div id="root"></div><script>${runtime}</script><script>${exporter}</script></body></html>`);
+  const run = launchBrowser({ chrome, tmp, signal: o.signal });
+  try {
+    const { send: s } = await run.page();
+    await s('Page.enable');
+    await s('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await s('Page.navigate', { url: `file://${page}` });
+    const evalIn = async <T = any>(expression: string): Promise<T> => {
+      const r = await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    };
+    await evalIn('new Promise(r => document.readyState === "complete" ? r() : addEventListener("load", r))');
+    const capture = await evalIn<VectorCapture>(
+      `(async()=>{const st=await window.dcMotion.mount({motion:${json(motion)},scenes:${json(scenes)},files:${json(files)},boardRuntime:${json(boardRuntime ?? null)}||undefined,format:${json(format)},root:document.getElementById('root')});return window.dcMotion.exportLayers(st,{scale:${Math.max(1, Math.min(4, Math.round(o.scale ?? 1)))},fontCss:${json(faceCss(o.dir, motion))}})})()`,
+    );
+    return { capture, motion };
+  } catch (e) {
+    if (o.signal?.aborted) throw new RenderError('aborted');
+    throw e instanceof RenderError ? e : new RenderError('failed', (e as Error).message);
+  } finally {
+    await run.close();
+  }
+}
+
+/** The project's own font files as @font-face rules with the bytes inside. */
+function faceCss(dir: string, motion: ReturnType<typeof parseMotion>): string {
+  const font: Record<string, string> = { woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf' };
+  return Object.values(motion.faces ?? {})
+    .flatMap((f) => {
+      if (!f.src || !/^[A-Za-z0-9_./-]+$/.test(f.src) || f.src.includes('..')) return [];
+      const p = resolve(dir, f.src);
+      const type = font[p.split('.').pop()!.toLowerCase()];
+      if (!type || !existsSync(p)) return [];
+      return [`@font-face{font-family:${JSON.stringify(f.family)};src:url(data:${type};base64,${readFileSync(p).toString('base64')})}`];
+    })
+    .join('\n');
 }

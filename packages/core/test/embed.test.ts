@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOST_CAPABILITIES, isHostCapability, isHostMessage, parseHello } from '../src';
+import { HOST_CAPABILITIES, SURFACES, isHostCapability, isHostMessage, isSurface, parseHello } from '../src';
 
 describe('parseHello', () => {
   it('keeps a positive whole protocol and only known capabilities set to true', () => {
@@ -35,9 +35,18 @@ describe('isHostCapability', () => {
   });
 });
 
+describe('isSurface', () => {
+  it('names exactly the surfaces in SURFACES', () => {
+    expect([...SURFACES]).toEqual(['portal', 'console', 'preview']);
+    for (const surface of SURFACES) expect(isSurface(surface), surface).toBe(true);
+    for (const value of ['Portal', 'kind', '', 7, null, undefined, {}]) expect(isSurface(value), String(value)).toBe(false);
+  });
+});
+
 describe('isHostMessage', () => {
   it('accepts only the types this version handles', () => {
     expect(isHostMessage({ type: 'tingly-design:open' })).toBe(true);
+    expect(isHostMessage({ type: 'tingly-design:open', surface: 'portal' })).toBe(true);
     expect(isHostMessage({ type: 'tingly-design:set-theme', theme: 'dark' })).toBe(true);
     expect(isHostMessage({ type: 'tingly-design:set-language', language: 'zh' })).toBe(true);
     expect(isHostMessage({ type: 'tingly-design:hello', protocol: 2 })).toBe(true);

@@ -1,0 +1,15 @@
+{
+  "name": "external-design-host",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "tingly-design": "file:./sdk.tgz"
+  },
+  "devDependencies": { "vite": "^8.0.0" }
+}

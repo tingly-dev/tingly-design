@@ -1,0 +1,24 @@
+{
+  "id": "attach-canvas",
+  "kind": "canvas",
+  "project": "attach-canvas",
+  "seed": "attach-canvas",
+  "brief": "Use uploads/data.csv and uploads/hero.png to finish this pricing board: put the hero picture where the dashed box is, and add a row of three plan cards (Sampler, Monthly, Connoisseur) with the price and teas from the CSV. Reference the files in uploads/; do not copy or move them. Change only Main.dc.html. Make it good, then verify it with the tools and export a PNG.",
+  "export": {
+    "as": "png"
+  },
+  "expect": {
+    "board": 1
+  },
+  "mustContain": [
+    "Sampler",
+    "Monthly",
+    "Connoisseur",
+    "29",
+    "59"
+  ],
+  "onlyFiles": [
+    "Main.dc.html"
+  ],
+  "verification": "verified"
+}

@@ -1,3 +1,4 @@
+import { BoardMap, DatasetLine, Outline } from './PreviewParts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -11,7 +12,7 @@ import { framePreview } from '../ds/previewDoc';
 import { useElementSize, useNear } from '../../hooks';
 
 /** A board or slide rendered by the sandbox runtime, read only, scaled to the card. */
-function LiveFrame({ file, source, w, h, width, slide, base, files }: { file: string; source: string; w: number; h: number; width: number; slide?: { head: string; base: string; size?: [number, number] }; base?: string; files?: Record<string, string> }) {
+function LiveFrame({ file, source, w, h, width, slide, base, files }: { file: string; source: string; w: number; h: number; width: number; slide?: { head: string; base: string; size?: [number, number]; html?: boolean }; base?: string; files?: Record<string, string> }) {
   const { t: tr } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
@@ -46,21 +47,9 @@ function LiveFrame({ file, source, w, h, width, slide, base, files }: { file: st
   );
 }
 
-function Minimap({ boards }: { boards: { x: number; y: number; w: number; h: number; title: string }[] }) {
+function Minimap({ boards }: { boards: PreviewOf<'design'>['boards'] }) {
   const { t } = useTranslation();
-  if (!boards.length) return <div className="lp-empty">{t('launcher.preview.emptyCanvas')}</div>;
-  const x0 = Math.min(...boards.map((b) => b.x));
-  const y0 = Math.min(...boards.map((b) => b.y));
-  const x1 = Math.max(...boards.map((b) => b.x + b.w));
-  const y1 = Math.max(...boards.map((b) => b.y + b.h));
-  const pad = Math.max(x1 - x0, y1 - y0) * 0.06;
-  return (
-    <svg className="lp-mini" viewBox={`${x0 - pad} ${y0 - pad} ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      {boards.map((b, i) => (
-        <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx={(x1 - x0) / 120} />
-      ))}
-    </svg>
-  );
+  return boards.length ? <BoardMap boards={boards} /> : <div className="lp-empty">{t('launcher.preview.emptyCanvas')}</div>;
 }
 
 /** The typefaces a system's sample is set in, loaded once for the launcher page. */
@@ -101,7 +90,7 @@ const PREVIEW: { [K in ProjectPreview['kind']]: (p: PreviewOf<K>, c: PreviewCtx)
     ),
   slides: (p, { project, width, near, t, embeds }) =>
     near && p.cover && width > 0 ? (
-      <LiveFrame file={p.cover.file} source={p.cover.source} w={p.cover.size?.[0] ?? SLIDE_W} h={p.cover.size?.[1] ?? SLIDE_H} width={width} files={embeds} slide={{ head: p.cover.head, size: p.cover.size, base: api.rawBase(project) }} />
+      <LiveFrame file={p.cover.file} source={p.cover.source} w={p.cover.size?.[0] ?? SLIDE_W} h={p.cover.size?.[1] ?? SLIDE_H} width={width} files={embeds} slide={{ head: p.cover.head, size: p.cover.size, base: api.rawBase(project), html: p.cover.html }} />
     ) : (
       <div className="lp-empty">{p.cover ? '' : t('launcher.preview.noSlides')}</div>
     ),
@@ -132,9 +121,7 @@ const PREVIEW: { [K in ProjectPreview['kind']]: (p: PreviewOf<K>, c: PreviewCtx)
   ),
   dashboard: (p, { t }) => (
     <div className="lp-dash">
-      <svg viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 30 L12 26 L24 28 L36 20 L48 22 L60 14 L72 17 L84 9 L96 12 L108 5 L120 7" />
-      </svg>
+      <DatasetLine />
       <ul>
         {p.datasets.map((d) => (
           <li key={d}>{d}</li>
@@ -161,13 +148,7 @@ const PREVIEW: { [K in ProjectPreview['kind']]: (p: PreviewOf<K>, c: PreviewCtx)
   docs: (p) => (
     <div className="lp-doc">
       <div className="page" lang={p.lang}>
-        <ul>
-          {p.tabs.map((tab, i) => (
-            <li key={i} style={{ paddingLeft: tab.depth * 10 }}>
-              {tab.title}
-            </li>
-          ))}
-        </ul>
+        <Outline p={p} />
         {p.excerpt && <p>{p.excerpt}</p>}
       </div>
     </div>
@@ -176,11 +157,15 @@ const PREVIEW: { [K in ProjectPreview['kind']]: (p: PreviewOf<K>, c: PreviewCtx)
 
 export function Preview({ p, project, width, files }: { p: ProjectPreview; project: string; width: number; files?: Record<string, string> }) {
   const { t } = useTranslation();
-  const hosted = p.kind === 'design-system' ? p.hosted.join('\n') : '';
+  const hosted = p.kind === 'design-system' ? (p.hosted ?? []).join('\n') : '';
   useHostedFonts(hosted);
   const [ref, near] = useNear<HTMLDivElement>();
   const source = p.kind === 'slides' ? p.cover?.source : p.kind === 'motion' ? p.still?.source : undefined;
   const embeds = useMemo(() => (source && files ? boardFilesFor([source], (path) => files[path]) : undefined), [source, files]);
+  // Earlier hosts returned an empty or absent glance for systems without a cover.
+  if (p.kind === 'design-system' && !Array.isArray(p.glance?.themes)) {
+    p = { ...p, colors: p.colors ?? [], glance: { ...p.glance, themes: [] } };
+  }
   const draw = PREVIEW[p.kind] as (p: ProjectPreview, c: PreviewCtx) => ReactNode;
   return (
     <div ref={ref} className={`lpreview k-${p.kind}`}>

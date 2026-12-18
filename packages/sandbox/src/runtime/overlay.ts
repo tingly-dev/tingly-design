@@ -92,6 +92,9 @@ export function drawBoxes(ctx: OverlayCtx): void {
       // a box round every selected element; the primary one is stronger and, alone, carries the resize handles
       const primary = ctx.selected;
       for (const tid of ctx.selection) {
+        // during a drag the picked element is drawn where the pointer put it: reading its box every
+        // frame would force a layout of the whole page, the one thing a drag must not do
+        if ((ctx.dragActive && tid === primary) || ctx.groupDragActive) continue;
         const els = ctx.instances(tid);
         for (const el of els) {
           const r = rectOf(el);

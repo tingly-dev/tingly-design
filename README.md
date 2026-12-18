@@ -98,6 +98,7 @@ Six sample projects introduce our own two projects, **Tingly Design** (this repo
 | [**Dashboard**](docs/en/guide/dashboard.md) | [`?p=tingly-box-usage-dashboard`](http://localhost:5173/?p=tingly-box-usage-dashboard) | A team's Tingly Box gateway usage for Q3 (demo data): two live SQLite queries, a CSV, a JSON file and a provider filter | `dash.json` + `datasets/` + `files/index.html` + `data/` |
 | [**Docs**](docs/en/guide/docs.md) | [`?p=tingly-design-guide-doc`](http://localhost:5173/?p=tingly-design-guide-doc) | The Tingly Design handbook: four tabs, a project-kinds table, a setup checklist, a code block and comments | `doc.json` + `tabs/<id>.md` + `comments.json` |
 | [**Motion**](docs/en/guide/motion.md) | [`?p=tingly-design-motion`](http://localhost:5173/?p=tingly-design-motion) | A 36 s promo for Tingly Design: an idea becomes a design, a person retypes a line, the AI carries on, then every kind in turn; 16:9 and 9:16 from the same scenes, with its own cover | `motion.json` + `scenes/<id>.html` |
+| [**Motion**](docs/en/guide/motion.md) | [`?p=tingly-design-one-sentence`](http://localhost:5173/?p=tingly-design-one-sentence) | One sentence, one 21 s shot with no cut: a typed request becomes a poster, the poster a campaign set, and "make it after midnight" turns the set to night; told with beats, a camera, morphs and a screen layer | `motion.json` + `scenes/film.html` |
 
 A design system can be installed into a canvas or a deck; after that, colour fields and the text-style menu offer its tokens.
 
@@ -125,6 +126,7 @@ Everything the server can be told lives in one JSON file, `DC_CONFIG`; only the 
 | `DC_BASE_PATH` | The path prefix it answers under (such as `/design`, for a host that mounts it); unset, the root. |
 | `DC_EXIT_WITH_STDIN` | `1` with stdin a pipe the host holds open: the server exits when the pipe closes. |
 | `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`, `DC_CLAUDE_API_KEY`, `DC_IMAGE_API_KEY` | A host's model gateway and keys; they win over the config's `ai` section. |
+| `DC_API_TOKEN` | Optional: when set, every API request must carry `Authorization: Bearer <token>`; unset, nothing changes. See [the API token](docs/en/embedding.md#the-api-token). |
 
 The file's sections are `editor` (theme, language), `server` (links, frame-ancestors, launch defaults), `log`, `tools` (Chrome, its sandbox, ffmpeg), `versions` (history retention) and `ai` (the AI model settings, keys included). A first start writes a small default; the settings dialog writes only `ai`.
 

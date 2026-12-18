@@ -1,3 +1,7 @@
+import { actionSource, canListProjects } from '../sdk/actions';
+import { runCommand } from '../palette';
+import { BarButton } from './BarButton';
+import { host, legacyBackend, supports, editorQuery } from '../sdk/runtime';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProjectCard } from '@dc/core';
@@ -9,7 +13,7 @@ import { updateAllLinked, useChangedCount } from '../linkedPages';
 import { ReferencesDialog } from './References';
 import { Menu, MenuDivider, MenuHeading, MenuItem } from './Menu';
 import { open, readRecent } from './launcher/recent';
-import { KindIcon } from './launcher/kinds';
+import { KindIcon } from '@dc/portal/kinds';
 import { NewDialog } from './launcher/NewDialog';
 
 const SHOWN = 8;
@@ -34,12 +38,14 @@ function nextUp(list: ProjectCard[], current: string | null): ProjectCard[] {
 export function ProjectMenu() {
   const { t } = useTranslation();
   const kind = useStore((st) => st.kind);
-  const current = new URLSearchParams(location.search).get('p');
+  const current = editorQuery().get('p');
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [list, setList] = useState<ProjectCard[] | null>(null);
   const [all, setAll] = useState<ProjectCard[]>([]);
   const [creating, setCreating] = useState<false | 'new' | 'sub'>(false);
   const linksOn = useStore((st) => st.health?.links !== false);
+  const projectsPath = useStore((st) => st.health?.projectsPath ?? '');
+  const projectsInRepo = useStore((st) => !!st.health?.projectsInRepo);
   const me = all.find((p) => p.name === current);
   const [referring, setReferring] = useState(false);
   const [refCount, setRefCount] = useState(0);
@@ -50,7 +56,8 @@ export function ProjectMenu() {
     if (pos) return setPos(null);
     const r = btn.current?.getBoundingClientRect();
     setPos({ x: r?.left ?? 0, y: (r?.bottom ?? 0) + 8 });
-    if (current) api.references(current).then((r) => setRefCount(r.length), () => {});
+    if (!canListProjects()) return;
+    if (!host && current) api.references(current).then((r) => setRefCount(r.length), () => {});
     api.projects().then(
       (l) => {
         setList(l);
@@ -59,6 +66,38 @@ export function ProjectMenu() {
       () => setList([]),
     );
   };
+  if (host || !legacyBackend()) {
+    const home = actionSource('home');
+    const change = actionSource('switchProject');
+    const folder = actionSource('openFolder');
+    const versions = supports('history');
+    const create = !host && supports('write') && supports('createProject');
+    const menu = change || folder || versions || create;
+    const label = t(change ? 'launcher.projectMenu.switch' : folder ? 'launcher.folder.menu' : 'versions.menu');
+    const select = (command: string) => () => {
+      setPos(null);
+      runCommand(command, t);
+    };
+    if (!home && !menu) return null;
+    return (
+      <span className="pmenu">
+        {home && <BarButton icon={<Home />} label={t('launcher.projectMenu.home')} onClick={() => runCommand('project.home', t)} />}
+        {menu && <BarButton icon={change || folder ? <FolderOpen /> : <VersionsIcon />} menu btnRef={btn} on={!!pos} label={label} onClick={toggle} />}
+        {menu && pos && (
+          <Menu {...pos} onClose={() => setPos(null)} label={label}>
+            {change && <MenuItem label={t('palette.cmd.project.switch')} onSelect={select('project.switch')} />}
+            {folder && <MenuItem label={t('launcher.folder.menu')} onSelect={select('project.folder')} />}
+            {canListProjects() && others.map(p => (
+              <MenuItem key={p.name} label={p.title || p.name} onSelect={select(`project:${p.name}`)} />
+            ))}
+            {create && <MenuItem label={t('launcher.new.title')} icon={<Plus />} onSelect={() => { setPos(null); setCreating('new'); }} />}
+            {versions && <MenuItem label={t('versions.menu')} icon={<VersionsIcon />} onSelect={() => { setPos(null); useStore.setState({ versionsOpen: true }); }} />}
+          </Menu>
+        )}
+        {creating === 'new' && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map(p => p.name))} linksOn={false} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setCreating(false)} />}
+      </span>
+    );
+  }
   return (
     <span className="pmenu">
       <a className="tb" href={at('')} aria-label={t('launcher.projectMenu.home')} title={t('launcher.projectMenu.home')}>
@@ -136,8 +175,8 @@ export function ProjectMenu() {
         </Menu>
       )}
       {referring && current && <ReferencesDialog project={current} onClose={() => setReferring(false)} onCount={setRefCount} />}
-      {creating === 'new' && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map((p) => p.name))} onClose={() => setCreating(false)} />}
-      {creating === 'sub' && me && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map((p) => p.name))} under={{ name: me.name, path: me.path, title: me.title || me.name }} onClose={() => setCreating(false)} />}
+      {creating === 'new' && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map((p) => p.name))} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setCreating(false)} />}
+      {creating === 'sub' && me && <NewDialog initial={kind ?? 'design'} taken={new Set(all.map((p) => p.name))} under={{ name: me.name, path: me.path, title: me.title || me.name }} linksOn={linksOn} projectsPath={projectsPath} projectsInRepo={projectsInRepo} onClose={() => setCreating(false)} />}
     </span>
   );
 }

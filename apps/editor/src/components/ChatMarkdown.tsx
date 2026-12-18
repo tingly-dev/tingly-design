@@ -1,7 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ComponentProps as XProps, XMarkdownProps } from '@ant-design/x-markdown';
-import { chatMarkdown } from '../chatMarkdown';
+import { CHAT_MARKDOWN, chatLink, chatMarkdown } from '../chatMarkdown';
+import { followPageLink } from '../pageLink';
 
 /**
  * What the AI answered, read as Markdown (.design/conversation-markdown.md): x-markdown
@@ -17,16 +18,6 @@ type XModule = typeof import('@ant-design/x-markdown');
 
 // started when the page loads, so an answer almost never waits for the chunk
 const xmd: Promise<XModule | null> = import('@ant-design/x-markdown').catch(() => null);
-
-/** Sanitizing: same policy as the fallback renderer, except images may load (http/https only, handled below). */
-const SANITIZE: NonNullable<XMarkdownProps['dompurifyConfig']> = {
-  USE_PROFILES: { html: true },
-  FORBID_TAGS: ['style', 'form', 'input', 'svg', 'math', 'iframe', 'object', 'embed', 'video', 'audio', 'track', 'link', 'meta', 'base', 'script'],
-  FORBID_ATTR: ['style'],
-  ADD_ATTR: ['target', 'rel', 'loading', 'referrerpolicy'],
-};
-
-const MD_CONFIG: NonNullable<XMarkdownProps['config']> = { gfm: true, breaks: true };
 
 type Dom = { attribs?: Record<string, string>; children?: Dom[]; type?: string; name?: string };
 
@@ -78,10 +69,20 @@ function CodeBlock({ domNode, children }: XProps) {
   );
 }
 
-/** Only http, https and mailto are followed; anything else stays plain text (a relative link would navigate the editor away). */
+/**
+ * Only http, https and mailto are followed, plus a page link (`?p=<project>&at=<file>`, which Claude Code
+ * is told to write when it names a page): that one shows the page in place. Anything else stays plain
+ * text (a relative link would navigate the editor away).
+ */
 function SafeLink({ domNode, children }: XProps) {
   const href = attribs(domNode).href ?? '';
-  if (!/^(https?:|mailto:)/i.test(href)) return <span>{children}</span>;
+  const kind = chatLink(href);
+  if (kind === 'page') return (
+    <a href={href} className="md-page-link" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); followPageLink(href); }}>
+      {children}
+    </a>
+  );
+  if (kind !== 'external') return <span>{children}</span>;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
@@ -121,15 +122,23 @@ function Legacy({ text, bad, frame }: { text: string; bad?: boolean; frame: stri
       head.append(button);
     }
     for (const a of el.querySelectorAll<HTMLAnchorElement>('a')) {
-      if (/^(https?|mailto):/i.test(a.getAttribute('href') ?? '')) {
+      const kind = chatLink(a.getAttribute('href') ?? '');
+      if (kind === 'external') {
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-      } else a.removeAttribute('href');
+      } else if (kind === 'page') a.classList.add('md-page-link');
+      else a.removeAttribute('href');
     }
   }, [html, t]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    const page = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.md-page-link');
+    if (page && !(e.metaKey || e.ctrlKey || e.shiftKey)) {
+      e.preventDefault();
+      followPageLink(page.getAttribute('href') ?? '');
+      return;
+    }
     const button = (e.target as HTMLElement).closest<HTMLButtonElement>('.md-copy');
     if (!button || !box.current?.contains(button)) return;
     const code = button.closest('.md-code')?.querySelector('pre code');
@@ -182,9 +191,8 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, bad, streaming, c
     <div className={`${frame} xmd`}>
       <X
         content={text}
-        config={MD_CONFIG}
+        {...CHAT_MARKDOWN}
         components={COMPONENTS}
-        dompurifyConfig={SANITIZE}
         openLinksInNewTab
         streaming={streaming ? { hasNextChunk: true, enableAnimation: false } : undefined}
       />

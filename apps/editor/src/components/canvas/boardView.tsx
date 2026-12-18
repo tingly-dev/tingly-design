@@ -2,7 +2,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { InlineRename } from '../InlineRename';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
-import { roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
+import { bindWindowDrag } from '../windowDrag';
+import { roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, lockAxis, readModifiers, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, parsed, toast, useStore } from '../../store';
 import { edit, editElement, retypeText } from '../../editEngine';
 import { currentView, flushView, gotoBoard } from './view';
@@ -19,13 +20,15 @@ import { useRuntimePointers } from '../../pointers';
 import { Download, Expand } from '../icons';
 import { Menu, MenuDivider, MenuItem } from '../Menu';
 import { SERVER } from '../../base';
+import { useBoardImages } from '../slides/slideImages';
 import { api } from '../../api';
 import { t as tr, htmlLang } from '../../i18n';
 import { installedFaces, useInstalled } from '../ds/ds';
 import { applyFrameMessage } from '../frameMessage';
-import { boardImports, EDGES, MAX_SIDE, MIN_SIDE, snap, type Corner, type Edge } from './boardRead';
-import { isBoardLive, listenBoard, markReady, requestBoard, unmarkReady } from './boardFrames';
+import { boardImports, EDGES, gestureSide, snap, type Corner, type Edge } from './boardRead';
+import { isBoardLive, listenBoard, markDrawn, markReady, requestBoard, unmarkReady } from './boardFrames';
 
+import { showExports } from '../../sdk/runtime';
 import { exportBoard, settleExport, settleSnapshot } from './boardExport';
 
 export const BoardView = memo(function BoardView({ file, entry }: { file: string; entry: BoardEntry }) {
@@ -63,6 +66,8 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const pins = usePins(file);
   const pointers = useRuntimePointers(file);
   const imports = useStore(useShallow((s) => boardImports(s, source)));
+  // a protected host: the frame cannot send its cookie or Bearer, so pictures arrive as data (slideImages.ts)
+  const images = useBoardImages(project, [source, ...Object.values(imports)], assetRev);
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
 
   // join the queue that mounts the page's iframes a few at a time; ask for it once the board is in
@@ -106,6 +111,10 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         case 'ready':
           markReady(file);
           setReady(true);
+          break;
+        case 'rendered':
+          // the frame committed this source: an export asked now finds the board in its DOM
+          markDrawn(file, m.source);
           break;
         case 'select': {
           // reviewing: a click leaves a remark and selects nothing
@@ -189,7 +198,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           if (m.phase === 'start') {
             const origin = { x: b.x + m.rect.x, y: b.y + m.rect.y };
             useStore.setState({
-              moveDrag: { from: file, tid: m.tid, rect: m.rect, width: m.width, at, grab: m.grab, origin, place: { x: at.x - m.grab.x, y: at.y - m.grab.y }, target: null, targetLocked: false, alt: m.alt, shift: m.shift },
+              moveDrag: { from: file, tid: m.tid, rect: m.rect, width: m.width, at, grab: m.grab, origin, place: { x: at.x - m.grab.x, y: at.y - m.grab.y }, target: null, targetLocked: false, duplicate: m.duplicate, axisLock: m.axisLock },
             });
             break;
           }
@@ -202,7 +211,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           // the grabbed point stays under the pointer; Shift keeps the movement on one axis
           let px = at.x - d.grab.x;
           let py = at.y - d.grab.y;
-          if (m.shift) {
+          if (m.axisLock) {
             if (Math.abs(px - d.origin.x) >= Math.abs(py - d.origin.y)) py = d.origin.y;
             else px = d.origin.x;
           }
@@ -210,8 +219,8 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           const target = boardAt(at.x, at.y, file);
           if (m.phase === 'end') {
             useStore.setState({ moveDrag: null });
-            if (target && !c.boards[target]?.locked) void landOnBoard(file, d.tid, target, place, d.width, m.alt);
-          } else useStore.setState({ moveDrag: { ...d, at, place, target, targetLocked: !!target && !!c.boards[target]?.locked, alt: m.alt, shift: m.shift } });
+            if (target && !c.boards[target]?.locked) void landOnBoard(file, d.tid, target, place, d.width, m.duplicate);
+          } else useStore.setState({ moveDrag: { ...d, at, place, target, targetLocked: !!target && !!c.boards[target]?.locked, duplicate: m.duplicate, axisLock: m.axisLock } });
           break;
         }
         case 'snapshotted':
@@ -259,13 +268,13 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
 
   // keep the frame rendering the current source
   useEffect(() => {
-    if (!ready || source === undefined) return;
-    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined, faces });
+    if (!ready || source === undefined || images === null) return;
+    post(file, { dc: 'render', file, source, files: imports, props: {}, mode, selected, selection: selectionArr, base: project ? api.frameBase(project, assetRev) : undefined, images, faces });
     if (pendingEdit.current !== null) {
       post(file, { dc: 'edit', tid: pendingEdit.current });
       pendingEdit.current = null;
     }
-  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev, faces]);
+  }, [ready, source, imports, mode, file, selected, selectionArr, project, assetRev, faces, images]);
 
   useEffect(() => {
     if (ready) post(file, { dc: 'hover', tid: hover });
@@ -339,6 +348,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
       const rawDx = (ev.clientX - sx) / z;
       const rawDy = (ev.clientY - sy) / z;
       if (scaling) {
+        const mods = readModifiers(ev, 'scale');
         const east = kind.includes('e');
         const west = kind.includes('w');
         const south = kind.includes('s');
@@ -354,14 +364,14 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           const rx = 1 + (east ? rawDx : -rawDx) / Math.max(1, entry.w);
           const ry = 1 + (south ? rawDy : -rawDy) / Math.max(1, entry.h);
           let k = Math.abs(rx - 1) >= Math.abs(ry - 1) ? rx : ry;
-          if (ev.altKey) k = 1 + (k - 1) * 2;
+          if (mods.fromCenter) k = 1 + (k - 1) * 2;
           kx = ky = fit(k);
         } else {
           if (east || west) kx = fit(1 + (east ? rawDx : -rawDx) / Math.max(1, entry.w));
           if (south || north) ky = fit(1 + (south ? rawDy : -rawDy) / Math.max(1, entry.h));
         }
         shown = { kx, ky };
-        shownAnchor = ev.altKey ? { x: 0.5, y: 0.5 } : anchor;
+        shownAnchor = mods.fromCenter ? { x: 0.5, y: 0.5 } : anchor;
         setScalePreview(shown);
         const el = viewRef.current;
         if (el) {
@@ -372,34 +382,32 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
       }
       const dx = snap(rawDx);
       const dy = snap(rawDy);
-      if (kind === 'move') last = { x: dx, y: dy, w: 0, h: 0 };
-      else {
-        last = { x: 0, y: 0, w: 0, h: 0 };
-        if (kind.includes('e')) last.w = dx;
-        if (kind.includes('s')) last.h = dy;
-        if (kind.includes('w')) {
-          last.x = dx;
-          last.w = -dx;
+      if (kind === 'move') {
+        const move = lockAxis(dx, dy, readModifiers(ev, 'move').axisLock);
+        last = { x: move.dx, y: move.dy, w: 0, h: 0 };
+      } else {
+        const mods = readModifiers(ev, 'resize');
+        const ratio = entry.w / entry.h;
+        let w = entry.w + (kind.includes('e') ? dx : kind.includes('w') ? -dx : 0);
+        let h = entry.h + (kind.includes('s') ? dy : kind.includes('n') ? -dy : 0);
+        // Shift keeps the frame's shape: a corner picks the axis the pointer moved further, an edge follows its own
+        if (mods.keepRatio && Number.isFinite(ratio) && ratio > 0) {
+          if (kind.length === 2) h = Math.abs(w / entry.w) >= Math.abs(h / entry.h) ? w / ratio : h * ratio;
+          else if (kind.includes('e') || kind.includes('w')) h = w / ratio;
+          else w = h * ratio;
         }
-        if (kind.includes('n')) {
-          last.y = dy;
-          last.h = -dy;
-        }
-        // Shift on a corner keeps the artboard's shape: the height follows the width
-        if (ev.shiftKey && kind.length === 2) {
-          const nw = Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.w + last.w));
-          const dh = Math.min(MAX_SIDE, Math.max(MIN_SIDE, Math.round((nw * entry.h) / entry.w))) - entry.h;
-          last.w = nw - entry.w;
-          last.x = kind.includes('w') ? entry.w - nw : 0;
-          last.h = dh;
-          last.y = kind.includes('n') ? -dh : 0;
-        }
+        // only the side the drag changes is brought into range, so a legacy side past it stays as it is
+        if (w !== entry.w) w = gestureSide(w);
+        if (h !== entry.h) h = gestureSide(h);
+        // Alt grows the frame from its centre; otherwise the opposite edge stays put
+        const x = mods.fromCenter ? Math.round(entry.x + (entry.w - w) / 2) : entry.x + (kind.includes('w') ? entry.w - w : 0);
+        const y = mods.fromCenter ? Math.round(entry.y + (entry.h - h) / 2) : entry.y + (kind.includes('n') ? entry.h - h : 0);
+        last = { x: x - entry.x, y: y - entry.y, w: w - entry.w, h: h - entry.h };
       }
       setDrag(last);
     };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
+    const finish = (commit: boolean) => {
+      detach();
       document.querySelector('.app')?.classList.remove('dragging');
       setDrag(null);
       setScalePreview(null);
@@ -408,6 +416,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         el.style.transform = '';
         el.style.transformOrigin = '';
       }
+      if (!commit) return;
       if (scaling) {
         if (shown.kx === 1 && shown.ky === 1) return;
         if (clamped) toast(t('canvas.scale.range', { min: Math.round(MIN_SCALE * 100), max: Math.round(MAX_SCALE * 100) }));
@@ -420,20 +429,22 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         {
           x: entry.x + last.x,
           y: entry.y + last.y,
-          w: Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.w + last.w)),
-          h: Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.h + last.h)),
+          // a move leaves the size as the file has it, even one from before the shared range
+          w: last.w ? gestureSide(entry.w + last.w) : entry.w,
+          h: last.h ? gestureSide(entry.h + last.h) : entry.h,
         },
         kind === 'move' ? 'moved' : 'resized',
       );
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    const up = () => finish(true);
+    const cancel = () => finish(false);
+    const detach = bindWindowDrag({ move, up, cancel, blur: cancel });
   };
 
   const x = entry.x + (drag?.x ?? 0);
   const y = entry.y + (drag?.y ?? 0);
-  const w = Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.w + (drag?.w ?? 0)));
-  const h = Math.min(MAX_SIDE, Math.max(MIN_SIDE, entry.h + (drag?.h ?? 0)));
+  const w = drag?.w ? gestureSide(entry.w + drag.w) : entry.w;
+  const h = drag?.h ? gestureSide(entry.h + drag.h) : entry.h;
   // screen-constant sizes read `--z`, which `Canvas` keeps current on the DOM instead of re-rendering
   // every artboard and note on each wheel event; this initial value covers the first render
   const z = useStore.getState().view.zoom;
@@ -468,7 +479,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
         <button className="ib sm sb" aria-label={t('canvas.board.fullscreenLabel', { title })} title={t('canvas.board.fullscreen')} onClick={() => useStore.setState({ focused: file })}>
           <Expand />
         </button>
-        <button
+        {showExports() && <button
           className="ib sm sb"
           aria-label={t('canvas.export.boardLabel', { title })}
           title={t('common.transfer.export')}
@@ -478,7 +489,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
           }}
         >
           <Download />
-        </button>
+        </button>}
       </div>
       <div className="frame" style={{ borderRadius: entry.radius ?? 0 }}>
         {live && <iframe ref={frame} title={title} sandbox="allow-scripts allow-popups" srcDoc={srcdoc} />}

@@ -5,6 +5,7 @@
  * rules here; the file and the processes are the server's.
  */
 import type { AgentStep } from './activity';
+import type { Verification } from './runs';
 
 /**
  * A message the person sent into a turn after it started (a chat interjection):
@@ -15,7 +16,12 @@ import type { AgentStep } from './activity';
  */
 export type InterjectionState = 'queued' | 'sent' | 'read' | 'failed';
 
-export type TurnEntry = { step: AgentStep; at: number } | { say: string; at: number } | { interject: string; state: InterjectionState; at: number } | { omitted: number };
+export type TurnEntry =
+  | { step: AgentStep; at: number }
+  | { say: string; at: number }
+  | { interject: string; state: InterjectionState; at: number }
+  | { toolError: { tool: string; message: string }; at: number }
+  | { omitted: number };
 
 export interface Turn {
   id: string;
@@ -33,6 +39,8 @@ export interface Turn {
   steps: TurnEntry[];
   /** the agent's final words */
   answer?: string;
+  /** whether the run checked what it drew, and what that check found */
+  verification?: Verification;
   /** project files the turn changed, in the order it first touched them */
   files: string[];
 }

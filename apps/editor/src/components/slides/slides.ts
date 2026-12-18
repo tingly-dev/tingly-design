@@ -9,6 +9,9 @@ import {
   slideFile,
   layoutFile,
   uniqueSectionKey,
+  insertPageAfter,
+  isHtmlDeck,
+  reconcileSlideOrder,
   uniqueSlideId,
   withSlideId,
   type DcElement,
@@ -75,24 +78,28 @@ function sectionStyle(id: string | null): string | undefined {
   return root ? attr(root, 'style') : undefined;
 }
 
+/** An HTML deck: the neighbour's section classes (its look lives in deck.css), else nothing. */
+function sectionClass(id: string | null): string | undefined {
+  if (!id || !isHtmlDeck(deckOf(get()))) return undefined;
+  const src = display(get(), slideFile(id));
+  const root = src ? rootElement(parsed(src)) : undefined;
+  return root ? attr(root, 'class')?.replace(/(^|\s)(visible|current-fragment|fragment)(?=\s|$)/g, ' ').trim() || undefined : undefined;
+}
+
 /** A new slide after `after` (or at the end), in the look of its neighbour. */
 export function addSlide(after: string | null = get().slide): string {
   const s = get();
   const ids = slideIds(s);
   const id = uniqueSlideId(ids, 'slide-' + (ids.length + 1));
   const group = newUndoGroup();
-  edit(slideFile(id), () => newSlideSource(id, { size: deckSize(deckOf(s)), like: sectionStyle(after ?? ids.at(-1) ?? null), title: t('starter.slideTitle'), body: t('starter.slideHint') }), {
+  edit(slideFile(id), () => newSlideSource(id, { size: deckSize(deckOf(s)), like: sectionStyle(after ?? ids.at(-1) ?? null), cls: sectionClass(after ?? ids.at(-1) ?? null), title: t('starter.slideTitle'), body: t('starter.slideHint') }), {
     actor: 'human',
     summary: t('slides.journal.slideCreated'),
     undoable: false,
     group,
   });
   editDeck((d) => {
-    const order = d.order.filter((x) => ids.includes(x));
-    for (const x of ids) if (!order.includes(x)) order.push(x);
-    const at = after ? order.indexOf(after) + 1 : order.length;
-    order.splice(at > 0 ? at : order.length, 0, id);
-    d.order = order;
+    d.order = insertPageAfter(reconcileSlideOrder(d.order, ids), id, after);
   }, t('slides.journal.slideAdded', { id }), true, undefined, group);
   renumberSlides(group);
   goToSlide(id);
@@ -108,10 +115,7 @@ export function duplicateSlide(id: string): string | null {
   const group = newUndoGroup();
   edit(slideFile(copy), () => withSlideId(src, copy), { actor: 'human', summary: t('slides.journal.slideDuplicated', { id }), undoable: false, group });
   editDeck((d) => {
-    const order = d.order.filter((x) => ids.includes(x));
-    for (const x of ids) if (!order.includes(x)) order.push(x);
-    order.splice(order.indexOf(id) + 1, 0, copy);
-    d.order = order;
+    d.order = insertPageAfter(reconcileSlideOrder(d.order, ids), copy, id, 'first');
   }, t('slides.journal.slideAdded', { id: copy }), true, undefined, group);
   renumberSlides(group);
   goToSlide(copy);

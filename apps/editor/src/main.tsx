@@ -5,30 +5,34 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter/wght.css';
 import { App } from './App';
 import { ProjectImportResultHost } from './components/ProjectImportResult';
-import { AiSettingsHost } from './components/AiSettings';
-import { useStore } from './store';
 import { initLanguage } from './i18n';
 import { initTheme } from './theme';
 import { MuiProvider } from './ui/MuiProvider';
 import { applySideWidths } from './sideWidth';
 import { applyBandHeights } from './bandHeight';
+import { route } from './surface';
 import { hostAdapter } from './host';
-import './headless';
+import { installHeadless } from './headless';
 import './styles.css';
 
+if (route.definition.brand) document.title = route.definition.brand;
+installHeadless();
 initLanguage();
 initTheme();
 applySideWidths();
 applyBandHeights();
 hostAdapter.install();
 
-// handy in devtools and for the end-to-end tests
-if (import.meta.env.DEV) (window as unknown as { __dc: typeof useStore }).__dc = useStore;
+// handy in devtools and for the end-to-end tests; loaded on demand so the portal's first chunk
+// never pulls the editor store (a project's console is its own chunk)
+if (import.meta.env.DEV && route.definition.mount !== 'portal')
+  void import('./store').then((m) => {
+    (window as unknown as { __dc: typeof m.useStore }).__dc = m.useStore;
+  });
 
 createRoot(document.getElementById('root')!).render(
   <MuiProvider>
     <App />
-    <AiSettingsHost />
     <ProjectImportResultHost />
   </MuiProvider>,
 );

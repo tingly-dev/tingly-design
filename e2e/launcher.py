@@ -1,6 +1,6 @@
 """End-to-end checks for the launcher (the project picker). Run with `pnpm dev` up: python3 e2e/launcher.py"""
 import os, asyncio, subprocess, json
-from playwright.async_api import async_playwright, expect
+from playwright.async_api import async_playwright, expect, TimeoutError as PlaywrightTimeout
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -29,8 +29,31 @@ async def main():
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: m.type == 'error' and 'ERR_TUNNEL' not in m.text and errs.append(m.text))
+        editor = []
+        def watch_editor(request):
+            if '/src/store/' in request.url or '/src/Console.tsx' in request.url:
+                editor.append(request.url)
+        pg.on('request', watch_editor)
         await pg.goto(BASE + '/')
+        await pg.locator('.lrow[data-project]').first.wait_for()
+
+        pg.remove_listener('request', watch_editor)
+        check('the launcher opens as a list, with no preview drawn until one is asked for',
+              await pg.locator('[data-view="list"][aria-pressed=true]').count() == 1 and await pg.locator('.lmain iframe').count() == 0)
+        await pg.locator('.lrow[data-project="tingly-design-intro-slides"]').hover()
+        peek = pg.frame_locator('.lpeek[data-peek="tingly-design-intro-slides"] .lframe iframe')
+        await expect(peek.locator('section#cover h1')).to_contain_text('Meet Tingly')
+        check('pointing at a row draws its preview beside it', True)
+        await pg.mouse.move(2, 2)
+        await expect(pg.locator('.lpeek')).to_have_count(0)
+        check('…and moving away takes it off again', True)
+        await pg.locator('.lrow[data-project="tingly-design-intro-slides"]').focus()
+        await pg.keyboard.press('ArrowDown')
+        await expect(pg.locator('.lpeek')).to_have_count(1)
+        check('keyboard focus on a row shows its preview too', True)
+        await pg.locator('[data-view="grid"]').click()
         await pg.locator('.lcard[data-project]').first.wait_for()
+        check('the portal loads neither the editor store nor Console', not editor, str(editor))
 
         # --- every kind and every project ----------------------------------------------------
         tabs = await pg.locator('.ltabs [role=tab]').evaluate_all('ts => ts.map(t => t.dataset.tab)')
@@ -49,6 +72,8 @@ async def main():
         check('cards say how big each project is', True)
 
         # --- previews -----------------------------------------------------------------------
+        # the grid is one narrow column of cards now; a tall window keeps every card near enough to draw
+        await pg.set_viewport_size({'width': 1440, 'height': 2600})
         cover = pg.frame_locator('.lcard[data-project="tingly-design-intro-slides"] .lframe iframe')
         await expect(cover.locator('section#cover h1')).to_contain_text('Meet Tingly')
         check('the deck card renders its cover slide', True)
@@ -67,6 +92,7 @@ async def main():
         check('the motion card stands on its cover with its length and sizes',
               '1920×1080' in await pg.locator('.lcard[data-project="tingly-design-motion"] .lp-mmeta').inner_text())
         await pg.screenshot(path=OUT + 'launcher.png', full_page=True)
+        await pg.set_viewport_size({'width': 1440, 'height': 900})
 
         # --- filter, search, keyboard -------------------------------------------------------
         await pg.locator('.ltabs [data-tab="slides"]').click()
@@ -90,8 +116,7 @@ async def main():
 
         await pg.goto(BASE + '/')
         await pg.locator('.lcard[data-project]').first.wait_for()
-        await expect(pg.locator('.lcontinue')).to_contain_text('Tingly Box Usage')
-        check('the last project opened is offered to continue', await pg.locator('.lcard[data-project="tingly-box-usage-dashboard"] .recent').count() == 1)
+        check('the last project opened is marked', await pg.locator('.lcard[data-project="tingly-box-usage-dashboard"] .recent').count() == 1)
         first = pg.locator('.lall .lcard[data-project]').first
         check('…and sorts first', await first.get_attribute('data-project') == 'tingly-box-usage-dashboard')
         await first.focus()
@@ -414,16 +439,26 @@ async def main():
             await pg.keyboard.press('Escape')
         await pg.goto(f'{BASE}/?p=tingly-box-console-canvas')
         await pg.locator('.pmenu button.tb').click()
-        # the always-there items are All projects, New, Other work to consult and the AI settings; the list of other projects loads after
-        await pg.wait_for_function("document.querySelectorAll('.menu .mi').length > 4")
+        # the always-there items (All projects, New, New sub-project, Other work to consult, the AI settings) are drawn at
+        # once and already outnumber any count; the other projects load after, under their own heading, so wait for that
+        await expect(pg.locator('.menu .head', has_text='打开其他项目')).to_have_count(1)
+        await expect(pg.locator('.menu .head', has_text='读取中…')).to_have_count(0)
         items = await pg.locator('.menu .mi').all_inner_texts()
         check('the project menu lists other projects, new and the AI settings', len(items) >= 5 and not any('tingly-box-console-canvas' in i.lower() for i in items), str(items))
         await pg.locator('.menu .mi').nth(1).click()
         await pg.wait_for_function("location.search !== '?p=tingly-box-console-canvas'")
         check('picking a project in the menu switches to it without the launcher', True)
         await pg.locator('.pmenu').wait_for()
-        await pg.locator('.pmenu > button.tb').click()
-        await pg.locator('.menu .mi', has_text='新建项目').click()
+        # the project just opened may still redraw its bar once it has read its files, which closes a menu opened
+        # before that; open it again rather than wait out the click's 30 s on a menu that is gone
+        for attempt in range(3):
+            await pg.locator('.pmenu > button.tb').click()
+            try:
+                await pg.locator('.menu .mi', has_text='新建项目').click(timeout=5000)
+                break
+            except PlaywrightTimeout:
+                if attempt == 2: raise
+                await pg.keyboard.press('Escape')
         await expect(dlg).to_have_count(1)
         check('"new project" in the menu opens the same dialog', await dlg.locator('.kinds [role=radio][aria-checked=true]').count() == 1)
         await pg.keyboard.press('Escape')
@@ -446,6 +481,30 @@ async def main():
         check('no sideways scroll at phone width', overflow <= 0, str(overflow))
         await pg.screenshot(path=OUT + 'launcher-narrow.png')
 
+        # the list view keeps a readable name and modified time at each narrow width
+        await pg.locator('[data-view="list"]').click()
+        await pg.locator('.lrow[data-project]').first.wait_for()
+        for width in (760, 700, 390):
+            await pg.set_viewport_size({'width': width, 'height': 800})
+            await pg.wait_for_timeout(250)
+            cells = await pg.locator('.lrow[data-project="tingly-box-usage-dashboard"]').evaluate("""e => {
+                const r = e.getBoundingClientRect();
+                const title = e.querySelector('.c-title').getBoundingClientRect();
+                const name = e.querySelector('.name').getBoundingClientRect();
+                const when = e.querySelector('.c-when').getBoundingClientRect();
+                const more = e.closest('.lcell').querySelector('.lmore').getBoundingClientRect();
+                const scroller = document.querySelector('.launcher');
+                return {rowW: r.width, titleW: title.width, nameW: name.width, whenW: when.width,
+                        titleRight: title.right, whenLeft: when.left, whenRight: when.right, moreLeft: more.left,
+                        scroll: scroller.scrollWidth - scroller.clientWidth};
+            }""")
+            check(f'list at {width}px: the name and the modified time keep a readable width',
+                  cells['titleW'] > 100 and cells['nameW'] > 40 and cells['whenW'] > 40, str(cells))
+            check(f'list at {width}px: title, time and the row menu do not overlap',
+                  cells['titleRight'] <= cells['whenLeft'] + 0.5 and cells['whenRight'] <= cells['moreLeft'] + 0.5, str(cells))
+            check(f'list at {width}px: no sideways scroll', cells['scroll'] <= 0, str(cells))
+            await pg.screenshot(path=OUT + f'launcher-list-{width}.png')
+
         check('no page errors', not errs, '\n'.join(errs[:5]))
         await b.close()
     cleanup()
@@ -453,4 +512,8 @@ async def main():
     print(f'\n{len(results) - len(failed)}/{len(results)} passed')
     if failed: raise SystemExit(1)
 
-asyncio.run(main())
+# a run stopped by an exception (a timed-out wait) must not leave its projects behind: the next run refuses a dirty projects/
+try:
+    asyncio.run(main())
+finally:
+    cleanup()

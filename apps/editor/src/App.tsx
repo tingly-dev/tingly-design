@@ -1,197 +1,204 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import type { ProjectKind } from '@dc/core';
+import type { ProjectCard, ProjectKind } from '@dc/core';
+import { Launcher, type PortalDeps } from '@dc/portal';
 import { api } from './api';
-import { canvasOf, openProject, toast, useStore } from './store';
-import { fitAll, focusBoard } from './components/canvas/view';
-import { installShortcuts } from './shortcuts';
-import { Canvas } from './components/canvas/Canvas';
-import { CanvasTopBar, LeftBar, RightBar } from './components/canvas/Bars';
-import { PromptBar } from './components/PromptBar';
-import { FocusView, MoveToBoardMenu, NoteFormatBar } from './components/Overlays';
-import { SendToDialog } from './components/SendTo';
-import { ExpandPanel } from './components/ContentForm';
-import { SlidesApp } from './components/slides/SlidesApp';
-import { PresenterConsole } from './components/slides/PresenterConsole';
-import { DsApp } from './components/ds/DsApp';
-import { DashApp } from './components/dash/DashApp';
-import { DocsApp } from './components/docs/DocsApp';
-import { MotionApp } from './components/motion/MotionApp';
-import { Launcher } from './components/launcher/Launcher';
-import { ChatSlotsProvider } from './components/ChatPane';
-import { KindChat, KindContext, KindJournal, KindPanel } from './components/KindOverlays';
-import { serverDefault } from './theme';
-import { ConfirmHost } from './components/ConfirmDialog';
-import { ShortcutsHost } from './components/Shortcuts';
-import { SearchHost } from './components/Search';
-import { VersionHistoryHost } from './components/VersionHistory';
-import { announceReady } from './host';
-import { serverLanguage, t } from './i18n';
+import { Toasts } from './components/Toasts';
+import { LoadFailed } from './components/LoadFailed';
+import { AiSettings } from './components/AiSettings';
+import { ImportDialog } from './components/ImportDialog';
+import { NewDialog, OpenFolderDialog } from './components/launcher/NewDialog';
+import { Preview as ProjectPreview } from './components/launcher/Preview';
+import { showPptxResult } from './components/ProjectImportResult';
+import { announceReady, goTo, hostAdapter } from './host';
+import { t } from './i18n';
+import { route, type PreviewRoute } from './surface';
+import { useLoadedComponent, type Chunk } from './useLoaded';
+import { useServerHealth, type HealthProbe, type HealthState } from './serverHealth';
+import type { ConsoleProps } from './Console';
 
-function Toasts() {
-  const toasts = useStore((s) => s.toasts);
+/** The console chunk: the editor and everything that belongs to a project, fetched only when one opens. */
+const CONSOLE_CHUNK: Chunk<{ SpaEditor: ComponentType<ConsoleProps> }, ConsoleProps> = {
+  load: () => import('./sdk/react'),
+  pick: (module) => module.SpaEditor,
+};
+
+/**
+ * The portal (no `?p=`), a kind preview, or a project's console. The portal draws from its own facts
+ * and the toast queue; a project's console is a separate chunk, so none of the editor store is in
+ * the portal's module graph (`.design/suite-architecture.md` §1.2).
+ */
+export function App() {
+  return <Surface />;
+}
+
+function Surface() {
+  const { definition, project } = route;
+  const health = useServerHealth(definition);
+  const Frame = route.Frame;
+  if (!health.settled) return <Toasts />;
+  if (!health.health) return (
+    <div className="project-loading" role="alert">
+      <p>{t('errors.serverUnreachable')}</p>
+      <button className="btn outline" onClick={() => location.reload()}>{t('common.retry')}</button>
+    </div>
+  );
+  const content = {
+    portal: <Portal healthState={health} />,
+    console: <ConsoleRoute project={project!} healthState={health} />,
+    preview: <Preview route={route} healthState={health} />,
+  }[definition.mount];
+  return Frame ? <Frame definition={definition} host={hostAdapter} health={health.health}>{content}</Frame> : content;
+}
+
+/** The portal: the home page. It reads the server's capabilities, never a project's editor state. */
+function Portal({ healthState }: { healthState: HealthProbe }) {
+  const { settled, health, setHealth } = healthState;
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (settled) announceReady(health, 'portal');
+  }, [settled, health]);
+  // health is the portal's own fact: hand it down rather than let the launcher subscribe to the editor store.
+  // The editor keeps the kind-specific pieces (previews, New, material import) and passes them in.
+  const deps: PortalDeps = {
+    api,
+    capabilities: health?.backendCapabilities,
+    legacyDuplicate: health?.duplicateProject,
+    linksOn: health?.backendCapabilities === undefined && health?.links !== false,
+    projectsPath: health?.projectsPath ?? '',
+    projectsInRepo: !!health?.projectsInRepo,
+    onOpenAiSettings: () => setAiSettingsOpen(true),
+    openProject: goTo,
+    renderPreview: (project, width) => <ProjectPreview p={project.preview} project={project.name} width={width} />,
+    NewProjectDialog: NewDialog,
+    OpenFolderDialog,
+    ImportMaterialDialog: ImportDialog,
+    showPptxResult,
+  };
   return (
     <>
-      <ConfirmHost />
-      <ShortcutsHost />
-      <VersionHistoryHost />
-      <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`}>
-            {t.text}
-            {t.action && (
-              <button
-                className="toast-act"
-                onClick={() => {
-                  t.action!.run();
-                  useStore.setState((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) }));
-                }}
-              >
-                {t.action.label}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      <Launcher deps={deps} />
+      {aiSettingsOpen && <AiSettings onClose={() => setAiSettingsOpen(false)} onSaved={setHealth} />}
+      <Toasts />
     </>
   );
 }
 
-/** The launcher, or a project in the editor that holds the conversation pane. */
-export function App() {
-  return (
-    <ChatSlotsProvider>
-      <Project />
-      <SearchHost />
-    </ChatSlotsProvider>
-  );
-}
+const kindName = (kind: ProjectKind): string => t(`launcher.kind.${kind}.name`);
 
-function Project() {
-  const params = new URLSearchParams(location.search);
-  const project = params.get('p');
-  // a second window opened for a two-screen presentation: it is the speaker's console
-  const presenter = params.get('presenter') === '1';
-  const loaded = useStore((s) => s.loaded);
-  const kind = useStore((s) => s.kind);
-  const [failed, setFailed] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.health().then(
-      (health) => {
-        useStore.setState({ health });
-        serverDefault(health.theme);
-        serverLanguage(health.lang);
-        if (!presenter) announceReady(health);
-      },
-      () => {
-        toast(t('errors.serverUnreachable'), 'error');
-        if (!presenter) announceReady(null);
-      },
-    );
-    if (!project) return;
-    setFailed(null);
-    openProject(project)
-      .then(() => {
-        requestAnimationFrame(() => {
-          if (useStore.getState().kind !== 'design') return;
-          const c = canvasOf(useStore.getState());
-          if (c.pages.length) useStore.setState({ page: c.launch.page ?? c.pages[0].id });
-          if (c.launch.view === 'focused' && c.launch.file) focusBoard(c.launch.file);
-          else fitAll();
-        });
-      })
-      // before the files arrive there is no editor to show a toast over: the page says it instead
-      .catch((e) => (useStore.getState().loaded ? toast((e as Error).message, 'error') : setFailed((e as Error).message)));
-    // the presenter console handles its own keys and must not answer the editor's shortcuts
-    return presenter ? undefined : installShortcuts();
-  }, [project, presenter]);
-
-  if (!project)
+/** The console of one project, fetched on first use; until its chunk is here, the project's loading screen. */
+function ConsoleRoute({
+  project,
+  expectedKind,
+  healthState,
+  surface,
+}: {
+  project: string;
+  expectedKind?: ProjectKind;
+  healthState: HealthState;
+  surface?: 'console' | 'preview';
+}) {
+  const { Component: Console, failure, retry, loading } = useLoadedComponent(CONSOLE_CHUNK);
+  if (!Console) {
+    if (failure) return <LoadFailed failure={failure} onRetry={retry} />;
     return (
-      <>
-        <Launcher />
-        <Toasts />
-      </>
-    );
-  // until the files say what kind of project this is, draw no editor: the canvas one would flash
-  // in front of every other kind, and anything clicked in it is gone once the real one mounts
-  if (!loaded)
-    return (
-      <>
-        <div className="project-loading" aria-busy={!failed}>
-          {failed ? (
-            <div role="alert">
-              <p>{t('app.open.failed', { error: failed })}</p>
-              <a className="btn outline" href="?">
-                {t('app.open.home')}
-              </a>
-            </div>
-          ) : (
-            <div className="slow">
-              <p>{t('app.open.loading', { name: project })}</p>
-              <a className="btn ghost" href="?">
-                {t('app.open.home')}
-              </a>
-            </div>
-          )}
+      <div className="project-loading" aria-busy={loading}>
+        <div className="slow">
+          <p>{t('app.open.loading', { name: project })}</p>
         </div>
         <Toasts />
-      </>
+      </div>
     );
-  if (presenter) return <PresenterConsole />;
-  const KindApp = KIND_APP[kind ?? 'design'];
-  return <KindApp />;
+  }
+  return <Console project={project} expectedKind={expectedKind} healthState={healthState} surface={surface} />;
 }
 
-/** The canvas editor: boards on a stage with the bars, the panel and the prompt. */
-function CanvasApp() {
-  const mode = useStore((s) => s.mode);
-  const tool = useStore((s) => s.tool);
-  const pane = useStore((s) => s.pane);
-  const chatOpen = useStore((s) => s.chatOpen);
+/**
+ * A kind preview: one kind's editor without the portal, at `?kind=<kind>&preview=1`. The address
+ * may name a project (`&p=<name>`); without one the newest project of that kind is opened.
+ * Nothing is created, and the window is read-only (`.design/suite-architecture.md` §2.3).
+ */
+function Preview({ route, healthState }: { route: PreviewRoute; healthState: HealthState }) {
+  const { settled, health } = healthState;
+  const [target, setTarget] = useState<string | null>(route.project);
+  const [finding, setFinding] = useState(!route.project && !!route.kind);
+  const [none, setNone] = useState(false);
+
+  useEffect(() => {
+    if (route.project || !route.kind) return;
+    let alive = true;
+    api.projects().then(
+      (list) => {
+        if (!alive) return;
+        const pick = newestOf(list, route.kind!);
+        setFinding(false);
+        if (!pick) return setNone(true);
+        // the address keeps naming it, so a reload opens the same project and "Edit" knows what to open
+        const q = new URLSearchParams(location.search);
+        q.set('p', pick.name);
+        history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
+        setTarget(pick.name);
+      },
+      () => {
+        if (!alive) return;
+        setFinding(false);
+        setNone(true);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [route.kind, route.project]);
+
+  // a preview with no editor on screen (no project to open, a kind that does not exist, a project of
+  // another kind) still says which surface it is; once a console mounts, that one announces
+  const showingConsole = !!target && !route.excluded;
+  useEffect(() => {
+    if (!settled || showingConsole || finding) return;
+    announceReady(health, 'preview', route.kind ?? undefined);
+  }, [settled, health, showingConsole, finding, route.kind]);
+
+  if (route.excluded) return <PreviewNotice text={t('app.open.excluded', { kind: route.requested })} />;
+  if (!route.kind) {
+    return (
+      <PreviewNotice
+        text={route.requested ? t('app.preview.unknownKind', { kind: route.requested }) : t('app.preview.noKind')}
+      />
+    );
+  }
+  if (none) return <PreviewNotice text={t('app.preview.none', { kind: kindName(route.kind) })} />;
+  if (!target) return <Loading kind={route.kind} finding={finding} />;
+  return <ConsoleRoute project={target} expectedKind={route.kind} healthState={healthState} surface="preview" />;
+}
+
+/** The project of `kind` that changed last: a preview with no project named opens something current. */
+function newestOf(list: ProjectCard[], kind: ProjectKind): ProjectCard | undefined {
+  return list
+    .filter((p) => p.kind === kind)
+    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.name.localeCompare(b.name))[0];
+}
+
+/** The preview's own screen while it finds a project or before any of that kind exists. */
+function PreviewNotice({ text }: { text: string }) {
   return (
-    <>
-      <CanvasTopBar />
-      <div className={`app ${mode}${chatOpen ? ' with-chat' : ''}`} data-tool={tool} data-mode={mode}>
-        <KindChat when={chatOpen && mode === 'edit'} />
-        <main className="stage">
-          <Canvas />
-          <LeftBar />
-          <RightBar />
-          {mode === 'edit' && <PromptBar />}
-          <KindJournal />
-        </main>
-        <KindPanel when={(pane === 'inspector' || pane === 'review') && mode === 'edit'} />
-        <KindContext />
-        <SendToDialog />
-        <MoveToBoardMenu />
-        {mode === 'edit' && <ExpandPanel />}
-        {mode === 'edit' && <NoteFormatBar />}
-        <FocusView />
-        <Toasts />
+    <div className="project-loading" data-preview-notice="">
+      <div role="alert">
+        <p>{text}</p>
+        <a className="btn outline" href="?">
+          {t('app.open.home')}
+        </a>
       </div>
-    </>
+      <Toasts />
+    </div>
   );
 }
 
-/** Another kind's editor, with the toasts every kind shows. */
-const withToasts = (App: ComponentType) =>
-  function KindShell() {
-    return (
-      <>
-        <App />
-        <SendToDialog />
-        <Toasts />
-      </>
-    );
-  };
-
-/** The editor each kind opens in: one entry per kind, so a kind added later fails to compile until it has one. */
-const KIND_APP: Record<ProjectKind, ComponentType> = {
-  design: CanvasApp,
-  slides: withToasts(SlidesApp),
-  'design-system': withToasts(DsApp),
-  dashboard: withToasts(DashApp),
-  docs: withToasts(DocsApp),
-  motion: withToasts(MotionApp),
-};
+function Loading({ kind, finding }: { kind: ProjectKind; finding: boolean }) {
+  return (
+    <div className="project-loading" aria-busy="true" data-preview-loading="">
+      <div className="slow">
+        <p>{finding ? t('app.preview.finding', { kind: kindName(kind) }) : t('app.open.loading', { name: kindName(kind) })}</p>
+      </div>
+      <Toasts />
+    </div>
+  );
+}

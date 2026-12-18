@@ -129,8 +129,12 @@ gap 仍由 `.sec` 管，字段行原样保留。
 两个共用外壳都换成了 MUI，调用点、class 契约和键盘行为不变；区域 CSS 只留布局。
 
 **菜单**（`components/Menu.tsx`）：`Menu` 是 MUI `Menu`，按屏幕坐标定位
-（`anchorReference="anchorPosition"`，`align="right"` 用 `transformOrigin` 对齐），翻转、
-限位、遮罩点击与出入动画由 MUI 负责。`.menu` 留在带 `role="menu"` 的列表上，`.mi` 留在每个
+（`anchorReference="anchorPosition"`，`align="right"` 用 `transformOrigin` 对齐），遮罩点击与
+出入动画由 MUI 负责。MUI 只在打开时排一次位置；之后菜单自己变宽变高（字体落定、条目增减、
+窗口或宿主面板变窄）它不会重排，菜单就挂在窗口右侧或底部之外。编辑器因此自己限位：从同一个
+指针点算起，按**可见视口**（有 `visualViewport` 就用它，那是宿主面板、缩放真正露出的范围）
+留 8 px 边距，并在 paper / 列表 / 视口尺寸变化时重算；窗口比菜单还窄时收缩 paper，条目文字
+省略号截断，而不是被裁掉。`.menu` 留在带 `role="menu"` 的列表上，`.mi` 留在每个
 MUI `MenuItem` 上，`aria-label`/`data-*`/`lang` 原样透传，所以 `.menu .mi`、
 `[data-new] .mi`、`[data-lang]`、`get_by_role('menuitem')` 等选择器不变。菜单的分组标题、
 说明和分隔线改用同文件导出的 `MenuHeading` / `MenuHint` / `MenuDivider`（MUI `Divider`），
@@ -138,8 +142,9 @@ MUI `MenuItem` 上，`aria-label`/`data-*`/`lang` 原样透传，所以 `.menu .
 `.mh` 浮层删除），快捷键 `.k` 与图标 `.ic` 仍在。高频自定义内容（改名输入框、主题色板、
 启动器的彩色图标块）保留手写。
 
-键盘仍归编辑器：打开时焦点落在第一个可操作项，坐标键在 `.mi` 之间循环，Esc / 外部点击 /
-窗口失焦关闭，Tab 离开而不关菜单。MUI `MenuList` 自己的方向键与 Tab 处理在 window 捕获阶段
+键盘仍归编辑器：打开时焦点落在第一个可操作项（禁用项 `aria-disabled`、不参与 Tab 也不接收
+焦点），坐标键在 `.mi` 之间循环，Esc / 外部点击 / 菜单外的滚动 / 窗口失焦关闭（菜单自身
+滚动不关），Tab 离开而不关菜单。MUI `MenuList` 自己的方向键与 Tab 处理在 window 捕获阶段
 被拦住，避免同一事件移动两次焦点。菜单不把焦点交还触发按钮（与迁移前一致）。
 
 **对话框**（`components/Dialog.tsx`）：`Dialog` 是 MUI `Dialog`，标题用 `DialogTitle`，

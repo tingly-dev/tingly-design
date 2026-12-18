@@ -1,3 +1,4 @@
+import { ColumnTabs, columnTabbed } from '../panel/SideTabs';
 import { Box } from '@mui/material';
 import { SideResizer } from '../SideResizer';
 import { CountBadge, EmptyState, SidebarHeader, SidebarRow, SidebarSection } from '../../ui/sidebar';
@@ -5,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   cellText,
+  datasetLink,
   paramsIn,
   parseWhere,
   resolveMark,
@@ -15,8 +17,10 @@ import {
   type FileSource,
   type QuerySource,
 } from '@dc/core';
-import { ago, editDataset, load, pauseQuery, postFrame, rawUrl, resumeQuery, runQuery, staleOf, useDash, useDatasets, type DatasetEntry } from './dash';
+import { ago, editDataset, load, pauseQuery, postFrame, rawUrl, resumeQuery, runQuery, sourceUnavailable, staleOf, useDash, useDatasets, type DatasetEntry } from './dash';
 import { toast } from '../../store';
+import { canCallApi } from '../../api';
+import { showExports } from '../../sdk/runtime';
 import { download } from '../../local';
 
 function Dot({ s }: { s: DataState | undefined }) {
@@ -201,11 +205,20 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
   }, [picked, s, entry.id]);
   if (!d) return <p className="hint badline">{entry.error}</p>;
   const src = d.source;
+  const unavailable = sourceUnavailable(src);
+  const link = datasetLink(d);
   const cellValue = picked?.field && lit?.length === 1 && s ? s.rows[lit[0]][picked.field] : undefined;
   return (
     <>
       <h2>{d.title || entry.id}</h2>
       {d.description && <p className="sdesc">{d.description}</p>}
+      {link && (
+        <p className="hint">
+          <a href={link} target="_blank" rel="noreferrer noopener">
+            {t('dash.dataset.original')}
+          </a>
+        </p>
+      )}
       {entry.error && <p className="hint badline">{entry.error}</p>}
       {picked?.field && lit?.length === 1 && (
         <div className="scard">
@@ -214,7 +227,7 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
           {picked.shown && picked.shown !== cellText(cellValue) && <div className="hint">{t('dash.dataset.shownAs', { value: picked.shown })}</div>}
         </div>
       )}
-      {s && s.status !== 'ok' && s.status !== 'loading' && <p className="hint badline">{s.message ?? t(`dash.status.${s.status}`)}</p>}
+      {!unavailable && s && s.status !== 'ok' && s.status !== 'loading' && <p className="hint badline">{s.message ?? t(`dash.status.${s.status}`)}</p>}
       {staleOf(d) && <p className="hint warnline">{t('dash.dataset.stale', { ago: ago(d.updated?.at, t), hours: d.staleAfterHours })}</p>}
       {src.kind === 'query' && (
         <details open>
@@ -234,22 +247,24 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
               <p className="hint">
                 {(src as QuerySource).connector} · {(src as QuerySource).tool}
               </p>
-              <div className="row">
-                <button className="btn ghost" onClick={() => setEditing(true)}>
-                  {t('dash.dataset.editQuery')}
-                </button>
-                <button className="btn ghost" onClick={() => void load(entry.id, true)}>
-                  {t('dash.bar.refresh')}
-                </button>
-                <button
-                  className="btn ghost"
-                  disabled={paramsIn((src as QuerySource).args).length > 0}
-                  title={paramsIn((src as QuerySource).args).length ? t('dash.dataset.pauseTitleLive') : t('dash.dataset.pauseTitle')}
-                  onClick={() => void pauseQuery(entry.id).catch((e) => toast(e.message, 'error'))}
-                >
-                  {t('dash.dataset.pause')}
-                </button>
-              </div>
+              {!unavailable && (
+                <div className="row">
+                  <button className="btn ghost" onClick={() => setEditing(true)}>
+                    {t('dash.dataset.editQuery')}
+                  </button>
+                  <button className="btn ghost" onClick={() => void load(entry.id, true)}>
+                    {t('dash.bar.refresh')}
+                  </button>
+                  <button
+                    className="btn ghost"
+                    disabled={paramsIn((src as QuerySource).args).length > 0}
+                    title={paramsIn((src as QuerySource).args).length ? t('dash.dataset.pauseTitleLive') : t('dash.dataset.pauseTitle')}
+                    onClick={() => void pauseQuery(entry.id).catch((e) => toast(e.message, 'error'))}
+                  >
+                    {t('dash.dataset.pause')}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </details>
@@ -263,17 +278,21 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
               <pre className="code">
                 <Chips text={String(d.request.args.sql ?? JSON.stringify(d.request.args))} />
               </pre>
-              <div className="row">
-                <button className="btn ghost" onClick={() => resumeQuery(entry.id)}>
-                  {t('dash.dataset.resume')}
-                </button>
-              </div>
+              {canCallApi('query') && (
+                <div className="row">
+                  <button className="btn ghost" onClick={() => resumeQuery(entry.id)}>
+                    {t('dash.dataset.resume')}
+                  </button>
+                </div>
+              )}
             </>
           )}
           <p className="hint">
-            <a href={rawUrl((src as FileSource).url.replace(/^\.?\//, ''))} target="_blank" rel="noreferrer">
-              {(src as FileSource).name || (src as FileSource).url}
-            </a>
+            {!unavailable ? (
+              <a href={rawUrl((src as FileSource).url.replace(/^\.?\//, ''))} target="_blank" rel="noreferrer">
+                {(src as FileSource).name || (src as FileSource).url}
+              </a>
+            ) : ((src as FileSource).name || (src as FileSource).url)}
             {' · '}
             {d.updated?.at
               ? d.updated.by
@@ -292,15 +311,17 @@ function DatasetView({ entry }: { entry: DatasetEntry }) {
           <pre className="code">{loader.fn}</pre>
         </details>
       )}
-      <details open>
-        <summary>{t('dash.result.title')}</summary>
-        {s ? <ResultTable s={s} rows={lit} field={picked?.field} /> : <p className="hint">{t('dash.result.notRead')}</p>}
-        {s?.status === 'ok' && s.columns.length > 0 && (
-          <button className="btn ghost" onClick={() => download(`${entry.id}.csv`, tableToCsv({ columns: s.columns, rows: s.rows }), 'text/csv')}>
-            {t('dash.result.downloadCsv')}
-          </button>
-        )}
-      </details>
+      {unavailable ? <p className="hint">{t(unavailable)}</p> : (
+        <details open>
+          <summary>{t('dash.result.title')}</summary>
+          {s ? <ResultTable s={s} rows={lit} field={picked?.field} /> : <p className="hint">{t('dash.result.notRead')}</p>}
+          {showExports() && s?.status === 'ok' && s.columns.length > 0 && (
+            <button className="btn ghost" onClick={() => download(`${entry.id}.csv`, tableToCsv({ columns: s.columns, rows: s.rows }), 'text/csv')}>
+              {t('dash.result.downloadCsv')}
+            </button>
+          )}
+        </details>
+      )}
     </>
   );
 }
@@ -411,6 +432,7 @@ export function SourcesPanel() {
   return (
     <aside className="dashside" aria-label={t('dash.sources.label')}>
       <SideResizer id="dashside" edge="start" name={t('dash.sources.label')} />
+      <ColumnTabs kind="dashboard" pane="sources" />
       {open && (entry || calc) ? (
         <div className="sview">
           <button className="btn ghost" onClick={() => useDash.setState({ open: null, pick: null })}>
@@ -420,7 +442,7 @@ export function SourcesPanel() {
         </div>
       ) : (
         <>
-          <SidebarHeader title={t('dash.sources.label')} />
+          {!columnTabbed('dashboard') && <SidebarHeader title={t('dash.sources.label')} />}
           {!datasets.length && <EmptyState description={t('dash.sources.empty')} />}
           <Box sx={{ px: 1.5, pt: 1 }}>
             <SidebarSection>

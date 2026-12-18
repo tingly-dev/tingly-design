@@ -2,6 +2,7 @@
 // the e2e-suite mapping and the budget. Run by `pnpm test`; the map's own validity is check-impact.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { globToRegExp, formatPlan, readManifest, readMap, resolvePlan } from './verify-lib.mjs';
@@ -12,10 +13,10 @@ const map = readMap(ROOT);
 const planFor = (files, extra = {}) => resolvePlan({ root: ROOT, map, manifest, files, ...extra });
 const suiteSet = (plan) => new Set(plan.suites);
 
-test('the manifest reads the 72 suites and the smoke subset', () => {
-  assert.equal(manifest.suites.size, 72);
+test('the manifest reads the 82 suites and the smoke subset', () => {
+  assert.equal(manifest.suites.size, 82);
   assert.deepEqual(manifest.smoke, ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']);
-  assert.equal(manifest.weights.get('baseline'), 408);
+  assert.equal(manifest.weights.get('baseline'), 60);
 });
 
 test('a RequestBar change selects attach and the chat/pane suites', () => {
@@ -33,6 +34,12 @@ test('a layer-tree change selects delete and layers (#695)', () => {
     assert.ok(suiteSet(plan).has(suite), `${suite} should run for a layer-tree change`);
   }
   assert.ok(plan.baseline.affected);
+});
+
+test('a preview change selects preview and the shell suites', () => {
+  const plan = planFor(['apps/editor/src/preview.ts']);
+  for (const suite of ['preview', 'launcher', 'i18n']) assert.ok(suiteSet(plan).has(suite), `${suite} should run for a preview change`);
+  assert.equal(plan.fallbackFiles.length, 0);
 });
 
 test('a docs change selects docs', () => {
@@ -89,6 +96,17 @@ test('the Markdown plan names the suites, the budget and the baseline', () => {
   const text = formatPlan(planFor(['apps/editor/src/components/RequestBar.tsx']), { markdown: true });
   assert.match(text, /### Verification plan/);
   assert.match(text, /attach/);
+  assert.match(text, /\*\*Why:\*\*/);
   assert.match(text, /Budget/);
   assert.match(text, /Baseline/);
+});
+
+test('a Markdown plan for CI keeps the annotation out of the job summary', () => {
+  const result = spawnSync(process.execPath, [
+    'scripts/verify.mjs', '--files', 'apps/editor/src/components/slides/SlidesApp.tsx', '--plan', '--markdown',
+  ], { cwd: ROOT, env: { ...process.env, GITHUB_ACTIONS: 'true' }, encoding: 'utf8' });
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /over budget \(warning only\)/);
+  assert.doesNotMatch(result.stdout, /::warning/);
+  assert.match(result.stderr, /over budget/);
 });

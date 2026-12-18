@@ -22,7 +22,9 @@ export interface AssetsCtx {
 let assetTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** An import or an agent can touch many pictures in a burst; the frames redraw once after it. */
+export function cancelAssetRev(): void { clearTimeout(assetTimer); }
+
 export function bumpAssetRev(ctx: AssetsCtx): void {
-  clearTimeout(assetTimer);
+  cancelAssetRev();
   assetTimer = setTimeout(ctx.bump, 150);
 }

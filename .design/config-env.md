@@ -19,6 +19,8 @@
 | `DC_PROJECTS` | 数据根；默认配置路径由它推出，不能反过来由文件决定。 |
 | `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` | 宿主的模型网关和密钥；部署注入。 |
 | `DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY` | 部署注入的 Claude Code 和 ImageGen 密钥。 |
+| `DC_PNG_PROJECT`、`DC_PNG_WORKER_KEY`、`DC_PNG_CALLER_KEY` | 单信任域内的项目绑定与两把独立部署密钥；命令只向显式给定的回环 `DC_SERVER_URL` 发起兜底请求。[画板导出](./export-image.md)。 |
+| `DC_API_TOKEN` | 可选：部署注入的 API 访问令牌，设了才校验 `/api` 与 `/mcp`；见 [api-token.md](./api-token.md)。 |
 
 其余（主题、语言、链接、frame-ancestors、日志、AI 非密钥项、Chrome/ffmpeg、版本保留）都在文件里；文件里也可以写启动默认值（`server.port` / `host` / `basePath` / `exitWithStdin`），环境变量仍然优先。
 
@@ -80,8 +82,8 @@
 | `DC_LINKS` | `server.links` |
 | `DC_FRAME_ANCESTORS` | `server.frameAncestors` |
 | `DC_LOG_LEVEL`、`DC_LOG_FORMAT` | `log.level`、`log.format` |
-| `DC_CHROME` | `tools.chrome` |
-| `DC_CHROME_SANDBOX=0` | `tools.chromeSandbox: false` |
+| `DC_CHROME` | `tools.chrome`（配置文件；命令行和脚本仍可用 `--chrome` / `TD_CHROME` / `DC_CHROME` 临时指定，见 [chrome-launch.md](./chrome-launch.md)） |
+| `DC_CHROME_SANDBOX=0` | `tools.chromeSandbox: false`（`DC_CHROME_SANDBOX=0` 仍作为兼容回退） |
 | `DC_FFMPEG` | `tools.ffmpeg` |
 | `DC_VERSIONS_EVERY_MS` / `DEBOUNCE_MS` / `KEEP` / `DAYS` | `versions.everyMs` / `debounceMs` / `keep` / `days` |
 | `DC_CLAUDE_BASE_URL` | `ai.claudeMode: "custom"` + `ai.claudeBaseUrl` |
@@ -94,7 +96,7 @@
 
 **内部/派生变量保留**（不是用户配置）：`DC_SERVER_URL`（服务端写进环境给 `scripts/image-gen.mjs` / `new-project.mjs`）、`DC_EDITOR_URL`（`pnpm dev` 下 Vite 地址）、`DC_SERVER_PORT`（Vite 代理）、`DC_PROJECT_ARG`（委托的 Claude Code 按名字读项目）、`NODE_ENV`。
 
-**测试/开发变量**（不进入产品配置）：`DC_E2E_OFFSET`、`DC_URL`、`DC_API`、`DC_MOCK_URL` / `DC_MOCK_IMAGES_URL` / `DC_MOCK_LOG`、`DC_SHOTS`、`DC_BASELINES`、`DC_RECORD`、`DC_ONLY`、`DC_PROJECT`、`DC_PERF_PROJECTS`、`DC_PPTX_CLI_ROOT`。`DC_CHROME` / `DC_CHROME_SANDBOX` 也留在测试和开发脚本里，但服务端不再读它们：e2e runner 把它们写进配置的 `tools`。
+**测试/开发变量**（不进入产品配置）：`DC_E2E_OFFSET`、`DC_URL`、`DC_API`、`DC_MOCK_URL` / `DC_MOCK_IMAGES_URL` / `DC_MOCK_LOG`、`DC_SHOTS`、`DC_BASELINES`、`DC_RECORD`、`DC_ONLY`、`DC_PROJECT`、`DC_PERF_PROJECTS`、`DC_PPTX_CLI_ROOT`。`DC_CHROME` / `DC_CHROME_SANDBOX` 也留在测试和开发脚本里：runner 把它们写进配置的 `tools`，服务端也仍接受它们作为显式提示（查找顺序见 [chrome-launch.md](./chrome-launch.md)）。
 
 ## 5. e2e 与脚本
 

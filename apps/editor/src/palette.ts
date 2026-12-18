@@ -1,13 +1,15 @@
+import { actionSource, canListProjects, dispatchAction } from './sdk/actions';
+import { builtinEnabled, showExports, supports } from './sdk/runtime';
 import type { TFunction } from 'i18next';
 import { commandsFor, type CommandRow, type ProjectCard, type ProjectKind } from '@dc/core';
 import { addBoard, addPage } from './actions';
-import { at } from './base';
+import { goTo } from './host';
 import { addTab } from './components/docs/docs';
 import { open } from './components/launcher/recent';
 import { startPresent } from './components/slides/presentState';
 import { addSlide } from './components/slides/slides';
 import { offeredExportItems, type HeadlessItem } from './headless';
-import { MAIN_PANE, chatFits, type PaneId } from './panes';
+import { MAIN_PANE, type PaneId } from './panes';
 import { saveProjectArchive } from './projectArchive';
 import { toast, toggleChat, togglePane, useStore } from './store';
 
@@ -32,14 +34,12 @@ const PANE_KEY = {
   sources: 'dash.sources.label',
   code: 'dash.bar.code',
   comments: 'docs.comments.title',
+  chat: 'common.pane.chat',
 } as const satisfies Record<PaneId, string>;
 
 export interface CommandContext {
   kind: ProjectKind;
   pane: PaneId | null;
-  chatOpen: boolean;
-  /** the window width, for whether the conversation column fits */
-  width: number;
   /** the other projects, already ordered the way the launcher orders them */
   projects: ProjectCard[];
   /** the open project's name */
@@ -59,11 +59,10 @@ function offered(ids: string[]): HeadlessItem | undefined {
  * is not.
  */
 export function commandRows(ctx: CommandContext): CommandRow[] {
-  const { kind, pane, chatOpen, width, projects, current, t } = ctx;
+  const { kind, pane, projects, current, t } = ctx;
   const rows = commandsFor(kind, (id) => t(`palette.cmd.${id}`)).map((row): CommandRow => {
     if (row.id === 'view.chat') {
-      const fits = chatOpen || chatFits(kind, pane, width);
-      return { ...row, title: t(chatOpen ? 'palette.hideChat' : 'palette.showChat'), enabled: fits, ...(fits ? {} : { reason: 'narrow' as const }) };
+      return { ...row, title: t(actionSource('chat') !== 'host' && pane === 'chat' ? 'palette.hideChat' : 'palette.showChat') };
     }
     if (row.id === 'view.pane') {
       const main = MAIN_PANE[kind];
@@ -85,7 +84,13 @@ export function commandRows(ctx: CommandContext): CommandRow[] {
     return row;
   });
   // the other projects, each one a way to switch; the list loads after the dialog opens
-  const others = projects.filter((p) => p.name !== current).slice(0, 8);
+  if (actionSource('openFolder') === 'host') {
+    rows.push({ id: 'project.folder', group: 'navigate', title: t('launcher.folder.menu'), keywords: ['open', 'folder'], enabled: true });
+  }
+  if (actionSource('git')) {
+    rows.push({ id: 'project.git', group: 'navigate', title: t('canvas.journal.git'), keywords: ['git', 'stages'], enabled: true });
+  }
+  const others = (canListProjects() ? projects : []).filter((p) => p.name !== current).slice(0, 8);
   for (const p of others) {
     rows.push({
       id: `project:${p.name}`,
@@ -95,11 +100,22 @@ export function commandRows(ctx: CommandContext): CommandRow[] {
       enabled: true,
     });
   }
-  return rows;
+  return rows.filter(({ id }) => commandAllowed(id));
+}
+
+// Check again when invoked: a command may outlive the row that offered it.
+function commandAllowed(id: string): boolean {
+  if (id === 'view.chat') return !!actionSource('chat');
+  if (id === 'project.switch') return !!actionSource('switchProject');
+  if (id.startsWith('new.')) return supports('write');
+  if (id === 'app.settings') return builtinEnabled('agent');
+  if (id.startsWith('export.')) return showExports() && (id !== 'export.project' || supports('archiveFull') || supports('archive'));
+  return true;
 }
 
 /** What a command publishes as soon as it runs; a thrown error (or a rejected promise) becomes a toast. */
 export function executeCommand(id: string, t: TFunction): void | Promise<void> {
+  if (!commandAllowed(id)) return;
   switch (id) {
     case 'new.tab':
       addTab(t('docs.tab.newTitle'));
@@ -114,8 +130,7 @@ export function executeCommand(id: string, t: TFunction): void | Promise<void> {
       addPage();
       return;
     case 'view.chat':
-      toggleChat();
-      return;
+      return dispatchAction('chat', toggleChat);
     case 'view.pane': {
       const kind = useStore.getState().kind;
       const main = kind ? MAIN_PANE[kind] : null;
@@ -128,7 +143,7 @@ export function executeCommand(id: string, t: TFunction): void | Promise<void> {
     case 'export.project': {
       const project = useStore.getState().project;
       if (!project) throw new Error(t('palette.reason.noTarget'));
-      return saveProjectArchive(project, true);
+      return saveProjectArchive(project, supports('archiveFull'));
     }
     case 'app.settings':
       useStore.setState({ aiSettingsOpen: true });
@@ -136,18 +151,23 @@ export function executeCommand(id: string, t: TFunction): void | Promise<void> {
     case 'app.shortcuts':
       useStore.setState({ shortcutsOpen: true });
       return;
+    case 'project.home':
+      return dispatchAction('home', () => goTo(null));
     case 'project.switch':
-      location.href = at('');
-      return;
+      return dispatchAction('switchProject', () => goTo(null));
+    case 'project.folder':
+      return dispatchAction('openFolder');
+    case 'project.git':
+      return dispatchAction('git', () => useStore.setState({ journalOpen: 'stages' }));
     default:
       break;
   }
   if (EXPORT_ITEM[id]) {
     const item = offered(EXPORT_ITEM[id]);
-    if (!item) throw new Error(t('palette.reason.noTarget'));
+    if (!item || item.disabled) throw new Error(t('palette.reason.noTarget'));
     return item.run();
   }
-  if (id.startsWith('project:')) {
+  if (canListProjects() && id.startsWith('project:')) {
     open(id.slice('project:'.length));
     return;
   }
@@ -155,6 +175,7 @@ export function executeCommand(id: string, t: TFunction): void | Promise<void> {
 
 /** Whether the palette should hand focus back to the editor after a command (a dialog takes its own). */
 export function commandReturnsToEditor(id: string): boolean {
+  if (id === 'view.chat' && actionSource('chat') === 'host') return false;
   return id.startsWith('new.') || id.startsWith('view.');
 }
 
@@ -163,9 +184,9 @@ export function runCommand(id: string, t: TFunction): void {
   try {
     const result = executeCommand(id, t);
     if (result && typeof result.then === 'function') {
-      void result.catch((e: unknown) => toast((e as Error).message, 'error'));
+      void result.catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'error'));
     }
   } catch (e) {
-    toast((e as Error).message, 'error');
+    toast(e instanceof Error ? e.message : String(e), 'error');
   }
 }

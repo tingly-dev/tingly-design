@@ -4,6 +4,7 @@ import { AUDIO_MAX_BYTES, audioStem, isAudioPath, isKeptPath, isUploadPath, isDa
 import { ASSET_TYPES, HttpError, assetType, entryRel, entryType, listAssets, listProjectEntries, readAsset, readEntry, removeAsset, projectDir, assetRel, writeAsset } from '../store';
 import { isPptxImportPath } from '@dc/core';
 import { publish } from '../hub';
+import { afterDsChange } from './shared';
 
 const MAX_ASSET = 20 * 1024 * 1024;
 
@@ -19,7 +20,7 @@ export function registerAssets(app: Hono): void {
     const p = c.req.param('p');
     const rel = entryRel(c.req.query('path') ?? '');
     const bytes = await readEntry(p, rel);
-    if (!bytes) return c.json({ error: 'not found' }, 404);
+    if (!bytes) throw new HttpError(404, 'notFound', { path: rel });
     return c.body(new Uint8Array(bytes), 200, {
       'content-type': entryType(rel),
       'cache-control': 'private, no-cache',
@@ -31,8 +32,10 @@ export function registerAssets(app: Hono): void {
 
   app.delete('/api/projects/:p/assets', async (c) => {
     const p = c.req.param('p');
-    await removeAsset(p, c.req.query('path') ?? '');
+    const rel = c.req.query('path') ?? '';
+    await removeAsset(p, rel);
     publish(p, { type: 'assets' });
+    await afterDsChange(p, 'human', rel);
     return c.json({ ok: true });
   });
 
@@ -65,6 +68,7 @@ export function registerAssets(app: Hono): void {
     }
     await writeAsset(p, rel, bytes);
     publish(p, { type: 'assets', path: rel });
+    await afterDsChange(p, 'human', rel);
     return c.json({ path: rel, size: bytes.length, type: assetType(rel) });
   });
 
@@ -90,7 +94,7 @@ export function registerAssets(app: Hono): void {
     const p = c.req.param('p');
     const rel = decodeURIComponent(c.req.path.replace(/^\/api\/projects\/[^/]+\/raw\//, ''));
     const bytes = await readAsset(p, rel);
-    if (!bytes) return c.json({ error: 'not found' }, 404);
+    if (!bytes) throw new HttpError(404, 'notFound', { path: rel });
     // a picture an outside edit replaced must show on the next load, so the browser asks each time and gets a 304 when it is unchanged
     const etag = `"${createHash('sha1').update(bytes).digest('hex').slice(0, 16)}"`;
     if (c.req.header('if-none-match') === etag) return c.body(null, 304, { etag, 'cache-control': 'private, no-cache', 'access-control-allow-origin': '*' });

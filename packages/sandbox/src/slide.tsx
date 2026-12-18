@@ -5,7 +5,7 @@
  * so selection, dragging and the panel treat it like any other element.
  */
 import React from 'react';
-import { DASH_VIEW, EMPTY_STATE, boardFrameDoc, boardSize, connectorArt, coverFit, dashFrameDoc, iconArt, parseDashBundle, parseDc, parseStyle, shapeArt, styleObject, type FromDash, type ToDash } from '@dc/core';
+import { fragmentGroups, fragmentIndex, DASH_VIEW, EMPTY_STATE, boardFrameDoc, boardSize, connectorArt, coverFit, dashFrameDoc, iconArt, parseDashBundle, parseDcProps, parseStyle, shapeArt, styleObject, type FromDash, type ToDash } from '@dc/core';
 
 type Props = Record<string, unknown> & { style?: Record<string, string> };
 
@@ -112,7 +112,7 @@ export function XBoard({
   const [ready, setReady] = React.useState(false);
   const [box, setBox] = React.useState<[number, number]>([0, 0]);
   const source = files[src];
-  const size = React.useMemo(() => (source ? boardSize(parseDc(source).props) : null) ?? [1280, 720], [source]) as [number, number];
+  const size = React.useMemo(() => (source ? boardSize(parseDcProps(source)) : null) ?? [1280, 720], [source]) as [number, number];
   const doc = React.useMemo(() => boardFrameDoc({ src: `${RUNTIME_DIR}runtime.js` }), []);
   React.useEffect(() => {
     const el = host.current;
@@ -313,7 +313,21 @@ html[data-mode=play] [data-build-in^=pop]:not(.dc-in){scale:.4}
 html[data-mode=play] [data-build-in^=pop].dc-in{transition:opacity .3s ease,scale .5s cubic-bezier(.3,1.6,.5,1)}
 `;
 
-/** Group a slide's builds into click steps: an `auto` build plays with the step before it. */
+/** An HTML deck's click steps: `.fragment`s by `data-fragment-index`, lowest first, then the rest in document order; one index shares a click. */
+export function fragmentSteps(root: ParentNode): Element[][] {
+  const els = Array.from(root.querySelectorAll('section .fragment'));
+  return fragmentGroups(els.map((el) => ({ el, index: fragmentIndex(el.getAttribute('data-fragment-index')) })));
+}
+
+/** Every fragment drawn as it ends up (the stage, thumbnails, exports): `visible`, none of them the newest. */
+export function showAllFragments(root: ParentNode): void {
+  for (const el of Array.from(root.querySelectorAll('section .fragment'))) {
+    el.classList.add('visible');
+    el.classList.remove('current-fragment');
+  }
+}
+
+/** Group a slide's builds into click steps: an `auto` build plays with the step before it. Fragments follow, one step per group. */
 export function buildSteps(root: ParentNode): Element[][] {
   const els = Array.from(root.querySelectorAll('[data-build-in]'));
   const sorted = els
@@ -324,14 +338,21 @@ export function buildSteps(root: ParentNode): Element[][] {
     if (b.auto) steps[steps.length - 1].push(b.el);
     else steps.push([b.el]);
   }
-  return steps;
+  return steps.concat(fragmentSteps(root));
 }
 
 /** Reveal builds up to `step` (0 = only the slide's automatic ones). Returns the number of click steps. */
 export function showSteps(root: ParentNode, step: number): number {
   const steps = buildSteps(root);
+  const last = Math.min(step, steps.length - 1);
   steps.forEach((group, i) => {
     for (const el of group) {
+      if (el.classList.contains('fragment')) {
+        // reveal.js's words: `visible` once its click came, `current-fragment` while it is the newest
+        el.classList.toggle('visible', i <= step);
+        el.classList.toggle('current-fragment', i > 0 && i === last);
+        continue;
+      }
       if (i <= step) {
         // stagger automatic builds a little so they read as a sequence
         const j = group.indexOf(el);

@@ -16,20 +16,30 @@ export default {
   export <项目> --as <格式>        导出，和"导出"菜单一样：任何项目都可导出 zip（整个项目）；
                                    claude-design：原版 Claude 类型的文件（画布、幻灯片、设计系统、看板）；
                                    画布 pdf、png；幻灯片 pdf、pptx、png、html、md、notes；文档 pdf、docx、html、md、wechat、png；
-                                   设计系统 png；看板 pdf、png；动效 mp4、gif、png（封面）、html（播放器）
+                                   设计系统 png；看板 pdf、png；动效 mp4、gif、png（封面）、html（播放器）、
+                                   webm（透明）、lottie、dotlottie、svg（动画）
   import <文件.zip或文件夹>        从 export --as zip 导出的 .zip（或压缩的项目文件夹）、Claude Design 包（.zip，或
                                    Claude Code 存下来的文件夹）、Claude Docs 导出的 .md 导入项目
   prompt <项目> <请求>             把请求交给 Claude Code，和请求栏一样：它改文件，打开着的编辑器
                                    实时显示；最后列出改了什么
   history <项目>                   改动记录：谁改了哪个文件，最新的在最后
+  motion outline [项目]            动效的场景和元素及其时间，改动要用的序号
+  motion sample [项目] --at <t>    这些时刻画面上是什么（透明度、位移、缩放…），不需要浏览器
+  motion edit [项目] --ops <f>     按 JSON 列表做类型化的时间改动（setEntrance、setExit、setKeys、retime、
+                                   stagger、setStagger、setSplit、setStates、setPath、setEasing、
+                                   setTransition、setSceneDuration、setBeats、setCamera、setOrigin）；--dry-run 只显示
   skills [add [文件夹]]            agent 改项目前要读的格式说明；
                                    add 把它们复制到文件夹的 .claude/skills/ 里（默认：当前文件夹）
   mcp                              以 stdio 上的 MCP 服务提供这些命令，给 agent 启动用
                                    （正在运行的编辑器也在 <地址>/mcp 提供）
+  assemble <后期文件夹>            把解说和字幕混成成片：
+                                   --check 只检查，--print-plan 打印解析后的时间
 
 项目由它的文件夹决定：给路径（export、prompt、history 不给就是所在的文件夹），或加 -n 按名字找。编辑器已经在这个项目文件夹上打开时，
 open 和 new 交给它来做：不会再起一个服务，启动页上马上能看到。
-除了 zip 和动效，导出由编辑器在 Chrome 里画：用已经打开的编辑器，或者为这次导出起一个、导完就停。
+除了 zip 和动效，导出由编辑器在 Chrome 里画：用已经打开的编辑器，或者为这次导出起一个、导完就停。Chrome 会自动在这台机器上找
+（CHROME_PATH、PUPPETEER_EXECUTABLE_PATH、Playwright 的缓存、常见安装目录、PATH）；也可以用 --chrome、TD_CHROME，或配置文件的
+tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的浏览器。
 
 选项：
   --projects <文件夹>   项目文件夹（默认：{{projects}}）
@@ -50,7 +60,17 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   --snapshots           check：另外把每个画板、幻灯片、标签页、视图或封面画一遍，报告画不出来的，
                         图留在 renders/check/（或 --out）里可以看
   --out <文件夹>        export：输出位置（默认：项目的 renders/；zip 放在当前文件夹）
+  --post <文件夹>       export motion：写出后期文件夹（video、timing.json、起始 post.json）
+  --check               assemble：检查 cue 和文件，不渲染
+  --print-plan          assemble：打印解析后的时间与音量，不渲染
   --files-only          export --as zip：不带改动记录和装进来的设计系统
+  --chrome <路径>       export、check：用来绘制的 Chrome 或 Edge（默认：在本机自动找）
+  --chrome-arg=<参数>   export、check：再加一个 Chrome 参数，可重复（例如 --chrome-arg=--lang=en-US）
+  --keep-temp           export、check：保留 Chrome 的临时目录，方便查看
+  --at <t,t>            motion sample：要看的时刻（1200 是毫秒；也可写 1.2s、500ms）
+  --only <a,b>          motion sample：只看这些元素（id 或 outline 序号）
+  --ops <文件|-|json>   motion edit：改动，一个 JSON 列表
+  --dry-run             motion edit：只显示会改什么，不写入
   --speed、--fps、--quality low|medium|high、--width、--height   export：视频设置
   --since <编号或时间>  history：某条记录（编号见 --json）、某个时间或多久以前（30m、2h、1d）之后的改动
   --limit <n>           history：最近 n 条（默认 20，带 --since 时全部）
@@ -67,7 +87,7 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   badPage: '{{page}} 不是这种类型的参考页。参考页有：{{pages}}',
   badLook: '--look {{look}} 不是已有的风格：{{looks}}。',
   lookOnlyDs: '--look 只用于设计系统。',
-  badBoardSize: '--size {{size}} 既不是宽x高（如 1080x1440），也不是已命名的尺寸：{{sizes}}。',
+  badBoardSize: '--size {{size}} 既不是宽x高（各在 {{min}} 到 {{max}} 像素之间，如 1080x1440），也不是已命名的尺寸：{{sizes}}。',
   needName: '请给项目起名或指定文件夹：tingly-design new {{kind}} <名字或文件夹>',
   globalPath: '--global 把项目放在项目目录里，所以只收名字，不收路径：{{target}}',
   nameTaken: '已经有叫 {{name}} 的项目了。换个名字，或者给一个路径。',
@@ -102,7 +122,7 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
       empty: '请给它一个标题。',
       badName: '文件夹名只能用字母、数字、- 和 _，并以字母或数字开头。',
       taken: '{{where}}/{{name}} 已经存在。',
-      badSize: '宽和高都要在 1 到 7680 像素之间，例如 1080x1440。',
+      badSize: '宽和高都要在 {{min}} 到 {{max}} 像素之间，例如 1080x1440。',
       badChoice: '不在可选项里。',
     },
   },
@@ -118,7 +138,9 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
     badIndex: '{{file}} 不是可读的 JSON',
     missingFile: '列出了 {{ref}}，但这个文件不存在',
     unlisted: '没有列在 {{ref}} 里，编辑器不会显示它',
+    badSize: '{{ref}} 的尺寸 {{size}} 超出尺寸范围（{{min}} 到 {{max}} 的整数像素），可能按默认尺寸绘制，或在导出时被拒绝',
     badCover: '封面场景 {{ref}} 不存在',
+    cuts: '有 {{count}} 次换场没有任何元素延续，作品可能像幻灯片：改成一个场景，用节拍（data-beats）、镜头（data-camera）和随时间变化的元素（data-to）来讲，或用 magic 转场把元素带过去',
     badFile: '{{message}}',
     issue: '{{message}}',
     badDataset: '{{message}}',
@@ -185,6 +207,12 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
     'unquoted-attr': '第 {{line}} 行：<{{tag}}> 的 {{attr}} 值没有加引号',
     'unclosed-tag': '第 {{line}} 行：<{{tag}}> 没有闭合',
     'stray-close': '第 {{line}} 行：</{{tag}}> 没有对应的开始标签',
+    'board-overlap': '{{file}} 压住了 {{other}}；把其中一个挪到空处',
+    'section-text': '分区 {{id}} 带了 text，会变成便签；请改用 name 给它起名',
+    'section-size': '分区 {{id}} 的宽高要在 {{min}} 到 {{max}} 之间',
+    'link-text': '链接卡片 {{id}} 带了 text，会变成便签，链接也就没了',
+    'link-href': '链接卡片 {{id}} 打不开任何东西：“{{href}}”既不是 ?p=<项目> 也不是 http(s) 地址',
+    'slot-in-loop': '第 {{line}} 行：<sc-for> 里的图片位每一行画一次，拖进来的图片填不进去',
   },
   noProblems: '{{name}} 没有问题。',
   problemCount_one: '{{count}} 个问题',
@@ -192,8 +220,11 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   machine: {
     title: '这台机器上的 Tingly Design {{version}}',
     projects: '项目文件夹：{{dir}}',
-    chrome: 'Chrome 或 Edge：{{path}}',
-    noChrome: '没有 Chrome 或 Edge：请安装一个，或在配置文件（DC_CONFIG）里设置 tools.chrome。导出图片、PDF 和视频都需要它。',
+    chrome: 'Chrome 或 Edge：{{path}}{{source}}{{version}}',
+    chromeSource: '（来自 {{source}}）',
+    chromeVersion: ' · {{version}}',
+    noChrome: '没有 Chrome 或 Edge。查找过：{{searched}}',
+    chromeMissingAt: '{{from}}={{value}} 处没有可运行的 Chrome 或 Edge。查找过：{{searched}}',
     ffmpeg: 'ffmpeg：已找到',
     noFfmpeg: '没有 ffmpeg：请安装，或在配置文件（DC_CONFIG）里设置 tools.ffmpeg。导出视频需要它。',
     claude: 'Claude Code（claude）：已找到',
@@ -205,7 +236,17 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   exportAs: '{{kind}}不能导出 --as {{as}}，请用 {{formats}}。',
   needAs: '请说明导出什么：tingly-design export {{project}} --as <格式>（任何项目都可以用 zip；各类型的格式见 tingly-design --help）',
   opening: '正在 Chrome 里打开编辑器…',
-  noChrome: '这种导出由编辑器在 Chrome 或 Edge 里画，这台机器上两个都没有。请安装一个，或在配置文件（DC_CONFIG）里设置 tools.chrome。',
+  chromeSandboxBlocked: 'Chrome 启动失败（{{path}}）：沙箱不可用（No usable sandbox），尚未打开编辑器。请用 --chrome /path/to/chrome 或 tools.chrome 指定允许使用且沙箱可用的 Chrome 或 Edge。也可以换到支持沙箱的机器运行命令，或在受支持的浏览器中打开编辑器导出 PNG。',
+  pngScale: '画布 PNG 的倍率只能是 1 或 2。',
+  pngCancelled: '画布 PNG 导出已取消。',
+  pngTimeout: '画布 PNG 导出超时。',
+  pngStages: '画布 PNG 导出失败：本机 Chrome（{{stage}}）；已授权编辑器（{{reason}}）。未保存文件。',
+  noChrome: `图片、PDF 和视频由 Chrome 或 Edge 绘制，这台机器上没有。
+  查找过：
+  {{searched}}
+  两种改法任选：
+    tingly-design export <项目> --as <格式> --chrome /path/to/chrome
+    或把 {"tools":{"chrome":"/path/to/chrome"}} 放进 {{config}}（DC_CONFIG 指向的文件）。`,
   noEditorBuild: '这种导出由编辑器的页面来画，这里还没有构建。请运行 pnpm build，或者打开编辑器（pnpm dev）后再导出。',
   noEditorPage: '编辑器没能在 Chrome 里打开（{{detail}}）。',
   noPick: '这个项目里没有 {{what}}',
@@ -243,4 +284,103 @@ open 和 new 交给它来做：不会再起一个服务，启动页上马上能�
   wrote: '已写入 {{file}}',
   serving: 'Tingly Design {{version}} 运行在 {{url}}（项目：{{dir}}）。按 Ctrl+C 停止。',
   portBusy: '端口 {{port}} 已被占用，改用 {{free}}。',
+  postFolder: '后期文件夹：{{dir}}',
+  postStarter: '已写出起始 post.json；把解说音频放进去，并给每条 cue 填上时长。',
+  postMp4: '后期文件夹装的是 MP4：用 --as mp4 配 --post。',
+  postOut: '--post（可搬走的后期文件夹）和 --out（视频写到哪里）给一个就好，不能同时给。',
+  postOneFormat: '一个后期文件夹只放一种画幅；--format 只给一个名字。',
+  postError: '错误',
+  postWarning: '警告',
+  postSummary: '{{errors}} 个错误，{{warnings}} 个警告',
+  motionOnly: '{{name}} 是{{kind}}；motion 命令只用于动效。',
+  motionUsage: '用法：tingly-design motion <outline|sample|edit> [项目]（sample 要 --at，edit 要 --ops）',
+  needAt: '说明看哪些时刻：--at 0,1.2s,2.5s（数字是毫秒）',
+  badAt: '“{{value}}”不是时间：写 1200（毫秒）、1.2s 或 500ms',
+  tooManyAt: '一次最多 {{max}} 个时刻。',
+  needOps: '给出改动：--ops <file.json>，--ops - 从标准输入读，或直接写 JSON',
+  badOpsJson: '改动不是 JSON：{{detail}}',
+  motionOutline: '{{name}} · {{format}} {{width}}×{{height}} · {{fps}} fps · {{duration}}',
+  motionScene: '场景 {{id}} · {{start}} +{{duration}}{{transition}}',
+  motionSampleAt: '{{t}} 时',
+  motionHidden: '不可见',
+  motionMagic: '  magic move 把 {{pairs}} 带进下一个场景',
+  motionBeats: '  节拍：{{beats}}',
+  motionEdited: '{{files}} 个文件里有 {{count}} 处改动。',
+  motionDry: '将会有 {{count}} 处改动（试运行，什么都没写）。',
+  motionNoChange: '没有要改的：文件里已经是这样。',
+  motionEdit: {
+    op: '第 {{n}} 个改动：{{message}}',
+    badOps: '改动是一个非空的 JSON 列表。',
+    unknownOp: '“{{name}}”不是一种改动。可用：{{ops}}',
+    needScene: '每个改动都要写明场景（“scene”：场景 id）。',
+    noScene: '没有场景“{{scene}}”。场景有：{{scenes}}',
+    noTarget: '场景 {{scene}} 里没有元素“{{target}}”（给它的 id，或 motion outline 列出的序号）。',
+    ambiguousTarget: '场景 {{scene}} 里有 {{count}} 个元素的 id 都是“{{target}}”；改用 motion outline 列出的序号。',
+    duplicateTarget: '{{element}} 列了两次。',
+    needTargets: '{{op}} 需要 “targets”，一个元素列表。',
+    badTime: '{{field}} 的“{{value}}”不是时间：数字表示毫秒，字符串写成 1.2s 或 500ms。',
+    negativeTime: '{{field}} 会变成 {{value}}，早于场景开始。',
+    badDuration: '时长必须大于 0（给的是 {{value}}）。',
+    badPreset: '“{{preset}}”不是预设。预设有：{{presets}}',
+    badCaret: '光标只能配 type（入场）或 erase（退场），不能配 {{preset}}。',
+    needPreset: '{{element}} 还没有进场：给一个 “preset”。',
+    needPresetOut: '{{element}} 还没有退场：给一个 “preset”。',
+    badEasing: '“{{easing}}”不是缓动：可用 linear、ease-out、smooth、snappy、bouncy、gentle、spring(0.3)、cubic-bezier(…) 或 steps(n)。',
+    badProp: '“{{prop}}”不能加关键帧。属性有：{{props}}',
+    badKeys: '关键帧不成立：{{detail}}',
+    badValue: '这个元素的 {{attr}} 读不懂（{{detail}}）；带上 preset 整个重写。',
+    badFormat: '这个动效没有 {{format}} 画幅。画幅有：{{formats}}',
+    badScale: 'scale 是大于 0 的数（给的是 {{value}}）。',
+    nothingToRetime: 'retime 需要 shift 或 scale。',
+    badFrom: '“{{from}}”不是错开顺序：start、end、center 或 edges。',
+    badOn: '“{{on}}”不是可选部分：in、out、keys、to、path 或 all。',
+    nothingToEase: '{{element}} 没有可以改缓动的 {{on}} 时间。',
+    badTransition: '“{{kind}}”不是转场。转场有：{{kinds}}',
+    badSceneDuration: '场景时长在 {{min}} 到 {{max}} 之间（给的是 {{value}}）。',
+    needEach: '这个元素还没有 data-stagger：请给出 “each”，即两个子元素之间的间隔。',
+    notLeaf: '{{element}} 里还有其他元素；{{attr}} 只用于只含文字的元素。',
+    badSplit: '“{{by}}”不是拆分文字的方式：{{kinds}}。',
+    badStates: '状态变化写得不对：{{detail}}',
+    badPath: '路径写得不对：{{detail}}',
+    badBeats: '节拍写得不对：{{detail}}',
+    badCamera: '镜头写得不对：{{detail}}',
+    badOrigin: '原点“{{origin}}”不在 {{origins}} 之中。',
+    badScreen: '屏幕层写得不对：{{detail}}',
+  },
+  post: {
+    noPost: '这个文件夹里没有 post.json',
+    badFolder: '后期文件夹读不了',
+    badPost: 'post.json 读不了：{{detail}}',
+    badVideo: '必须是后期文件夹里的相对路径',
+    badTiming: 'timing.json 读不了',
+    badCues: '必须是列表',
+    badCue: '不是带 text 和 start 的对象',
+    badId: '要有非空的 id',
+    duplicateId: '重复了 id "{{id}}"',
+    badStart: '必须是 ≥ 0 的秒数',
+    badAudio: '必须是后期文件夹里的相对路径',
+    missingAudio: '找不到：{{path}}',
+    badOffset: '必须是 ≥ 0 的秒数',
+    badDuration: '必须是正的秒数',
+    noDuration: '需要时长（给 duration，或给能读出长度的 audio）',
+    noText: '需要文字',
+    overlap: '从 {{start}}s 开始，但 cues[{{prev}}] 到 {{end}}s 才结束（重叠 {{overlap}}s）',
+    pastEnd: '到 {{end}}s 才结束；视频只有 {{duration}}s',
+    long: '是 {{lines}} 行 / {{chars}} 个字符（上限 {{maxLines}} 行、每行 {{maxChars}} 个）',
+    fast: '每秒读 {{cps}} 个字符（上限 {{max}}）',
+    short: '只有 {{duration}}s（下限 {{min}}s）',
+    longDuration: '有 {{duration}}s（上限 {{max}}s）；拆开',
+    badOutput: '必须是后期文件夹里的相对路径',
+    badSidecar: '只接受 srt 和 vtt',
+    badGain: '必须是分贝数',
+    badLoudness: '必须是 LUFS 数',
+    badCaption: '不是合法的字幕设置',
+    sceneDrift: '标了场景 "{{scene}}"，但该场景现在从 {{start}}s 开始（这条 cue 在 {{cue}}s）',
+    durationDrift: '视频是 {{video}}s，timing.json 说是 {{timing}}s',
+    videoMissing: '找不到：{{path}}',
+    noVideoStream: '没有视频流：{{path}}',
+    noFfprobe: '找不到 ffprobe；设置 tools.ffmpeg 或 DC_FFPROBE',
+    noFfmpeg: '找不到 ffmpeg；设置 tools.ffmpeg 或 DC_FFMPEG',
+    ffmpeg: 'ffmpeg 失败：{{detail}}',
+  },
 } satisfies Locale<typeof en>;

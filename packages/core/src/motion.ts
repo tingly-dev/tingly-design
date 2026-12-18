@@ -17,12 +17,36 @@
  */
 import type { DeckFace } from './deck';
 import type { HumanOp } from './ops';
-import { attr, type DcDoc, type DcElement } from './parse';
-import { formatNameOf, MAX_FORMAT_PX, sizeName, validSize } from './boardSizes';
+import { attr, decodeEntities, type DcDoc, type DcElement } from './parse';
+import { formatNameOf, KIND_SIZE, sizeName, validSize } from './boardSizes';
 import { fxIssues } from './motionFx';
+import { easeAt, EASING_CSS, easingOf, springBounceOf, springEasingOf, springTokenOf } from './motionEase';
 import { checkSlide, type SlideIssue } from './slides';
 import { parseStyle } from './style';
 import { parseTime } from './motionTime';
+import {
+  CAMERA_FIT,
+  COLOR_PROPS,
+  DEFAULT_CAMERA_EASING,
+  DEFAULT_CAMERA_MS,
+  parseAt,
+  parseBeats,
+  parseCamera,
+  parseColor,
+  parseRef,
+  splitOutside,
+  type Beat,
+  type TimeRef,
+  parsePath,
+  parseSplit,
+  parseStagger,
+  parseTo,
+  pieceCount,
+  SPLIT_EACH,
+  staggerOffsets,
+  type SplitBy,
+  type StaggerFrom,
+} from './motionVocab';
 
 export { parseTime } from './motionTime';
 
@@ -117,7 +141,7 @@ export function newMotion(
   opts: { format?: string; size?: [number, number] } = {},
 ): { motion: MotionJson; scenes: Record<string, string> } {
   const safe = title.replace(/[<&>]/g, '');
-  const size = validSize(opts.size) ?? [1920, 1080];
+  const size = validSize(opts.size) ?? ([...KIND_SIZE.motion!] as [number, number]);
   const format = opts.format && FORMAT_NAME_RE.test(opts.format) ? opts.format : formatNameOf(size);
   // the starter's type and margins are drawn for a 1080 px short side
   const k = Math.min(size[0], size[1]) / 1080;
@@ -176,8 +200,8 @@ export function parseMotion(text: string | undefined): MotionJson {
   for (const [name, f] of Object.entries(raw.formats ?? {})) {
     const size = (f as MotionFormat)?.size;
     if (!FORMAT_NAME_RE.test(name) || !Array.isArray(size)) continue;
-    const [w, h] = size.map(Number);
-    if (w > 0 && h > 0 && w <= MAX_FORMAT_PX && h <= MAX_FORMAT_PX) formats[name] = { size: [Math.round(w), Math.round(h)] };
+    const ok = validSize(size);
+    if (ok) formats[name] = { size: ok };
   }
   if (!Object.keys(formats).length) formats.wide = { size: [1920, 1080] };
   const fps = Number(raw.fps);
@@ -209,29 +233,11 @@ export function formatTime(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : ms < 1000 ? `${ms}ms` : `${+(ms / 1000).toFixed(3)}s`;
 }
 
-const EASINGS: Record<string, string> = {
-  linear: 'linear',
-  ease: 'ease',
-  'ease-in': 'ease-in',
-  'ease-out': 'ease-out',
-  'ease-in-out': 'ease-in-out',
-  // named curves that read better than numbers
-  smooth: 'cubic-bezier(.2,.8,.2,1)',
-  snap: 'cubic-bezier(.7,0,.2,1)',
-  spring: 'cubic-bezier(.3,1.6,.5,1)',
-};
-
-/** A CSS easing for a token, or null. Accepts the names above, cubic-bezier(…) and steps(…), written without spaces. */
-export function easingOf(token: string): string | null {
-  if (EASINGS[token]) return EASINGS[token];
-  if (/^cubic-bezier\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)$/.test(token)) return token;
-  if (/^steps\(\s*\d+\s*(,\s*(start|end|jump-none|jump-both|jump-start|jump-end)\s*)?\)$/.test(token)) return token;
-  return null;
-}
+const EASINGS = EASING_CSS;
 
 // ------------------------------------------------------------------ presets
 
-export const MOTION_PRESETS = ['fade', 'rise', 'drop', 'left', 'right', 'scale', 'pop', 'zoom', 'slam', 'spin', 'blur', 'wipe', 'type', 'count'] as const;
+export const MOTION_PRESETS = ['fade', 'rise', 'drop', 'left', 'right', 'scale', 'pop', 'zoom', 'slam', 'spin', 'blur', 'wipe', 'type', 'erase', 'count'] as const;
 export type MotionPreset = (typeof MOTION_PRESETS)[number];
 
 export const DEFAULT_ANIM_MS = 500;
@@ -245,9 +251,17 @@ export interface AnimSpec {
   /** Relative to the scene; null = automatic. */
   start: number | null;
   easing: string;
+  /** `type` / `erase` with a caret: the text is split into characters and a caret follows the last one shown. */
+  caret?: boolean;
+  /** `caret@<time>`: the caret goes out then (ms from the scene), instead of blinking until the element leaves. */
+  caretUntil?: number;
+  /** The same as a reference (`caret@#words.end+1s`), kept as written. */
+  caretRef?: string;
+  /** The start as a reference (`@turn+200ms`, `@#title.end`), kept as written; `start` is null until `resolveRefs`. */
+  at?: string;
 }
 
-/** `<preset> [duration] [@start] [easing]`, in any order after the preset. */
+/** `<preset> [duration] [@start] [easing] [caret]`, in any order after the preset. */
 export function parseAnim(v: string | undefined, dir: 'in' | 'out'): AnimSpec | { error: string } | null {
   if (v == null || !v.trim()) return null;
   const [preset, ...rest] = v.trim().split(/\s+/);
@@ -260,12 +274,26 @@ export function parseAnim(v: string | undefined, dir: 'in' | 'out'): AnimSpec | 
   };
   // a slam lands on the beat, so it is short by default
   if (preset === 'slam') spec.duration = 350;
-  if (preset === 'type' || preset === 'count') spec.duration = 1000;
+  if (preset === 'type' || preset === 'erase' || preset === 'count') spec.duration = 1000;
+  if (preset === 'erase' && dir === 'in') return { error: 'erase is an exit; enter with type' };
   for (const tok of rest) {
+    if (tok === 'caret' || tok.startsWith('caret@')) {
+      if (preset !== 'type' && preset !== 'erase') return { error: 'caret goes with type or erase' };
+      spec.caret = true;
+      if (tok !== 'caret') {
+        if (dir === 'out') return { error: 'an erase caret goes out with the text; caret@ ends a typed caret' };
+        const at = parseAt(tok.slice(6));
+        if (!at) return { error: `bad caret end "${tok}"` };
+        if ('ref' in at) spec.caretRef = at.ref;
+        else spec.caretUntil = at.t;
+      }
+      continue;
+    }
     if (tok.startsWith('@')) {
-      const t = parseTime(tok.slice(1));
-      if (t == null || t < 0) return { error: `bad start "${tok}"` };
-      spec.start = t;
+      const at = parseAt(tok.slice(1));
+      if (!at) return { error: `bad start "${tok}"` };
+      if ('ref' in at) spec.at = at.ref;
+      else spec.start = at.t;
       continue;
     }
     const t = parseTime(tok);
@@ -306,6 +334,7 @@ function presetHidden(preset: MotionPreset): Record<string, string> {
       return { opacity: '0', filter: 'blur(24px)' };
     case 'wipe':
     case 'type':
+    case 'erase':
       return { clipPath: 'inset(0px 100% 0px 0px)' };
     default:
       return { opacity: '0' };
@@ -331,29 +360,40 @@ export function animDefaults(preset: MotionPreset, dir: 'in' | 'out'): { duratio
 /** The named curve for a CSS easing, or the easing itself (cubic-bezier(…) round-trips). */
 export function easingTokenOf(easing: string): string {
   for (const [token, css] of Object.entries(EASINGS)) if (css === easing) return token;
-  return easing;
+  return springTokenOf(easing) ?? easing;
 }
 
 /** Back to the attribute: `rise 500ms @0.2s ease-out`, leaving out what the preset defaults to. */
 export function formatAnim(spec: AnimSpec, dir: 'in' | 'out'): string {
   const d = animDefaults(spec.preset, dir);
-  let out = spec.preset;
+  let out: string = spec.preset;
+  if (spec.caret) out += spec.caretRef ? ` caret@${spec.caretRef}` : spec.caretUntil != null ? ` caret@${formatTime(spec.caretUntil)}` : ' caret';
   if (spec.duration !== d.duration) out += ` ${formatTime(spec.duration)}`;
-  if (spec.start != null) out += ` @${formatTime(spec.start)}`;
+  if (spec.at) out += ` @${spec.at}`;
+  else if (spec.start != null) out += ` @${formatTime(spec.start)}`;
   if (spec.easing !== d.easing) out += ` ${easingTokenOf(spec.easing)}`;
   return out;
 }
 
 // ------------------------------------------------------------------ keyframes
 
-export const KEY_PROPS = ['x', 'y', 'scale', 'rotate', 'opacity'] as const;
+export const KEY_PROPS = ['x', 'y', 'scale', 'rotate', 'opacity', 'blur', 'color', 'background', 'radius', 'width', 'height', 'clip'] as const;
 export type KeyProp = (typeof KEY_PROPS)[number];
+/** Tracks whose keys are colours (`Key.c`), not numbers. */
+export const COLOR_KEY_PROPS: readonly KeyProp[] = COLOR_PROPS;
+/** Tracks that add to what the element already does (an entrance, a state change); the rest replace it. */
+export const ADDITIVE_KEY_PROPS: readonly KeyProp[] = ['x', 'y', 'scale', 'rotate'];
 
 export interface Key {
   t: number;
+  /** The value; 0 on a colour track, whose value is `c`. */
   v: number;
+  /** A colour track's value, as written (`#16a34a`, `rgb(…)`). */
+  c?: string;
   /** Easing of the segment that arrives at this key. */
   easing?: string;
+  /** The time as a reference (`120@turn`), kept as written; `t` is 0 until `resolveRefs`. */
+  ref?: string;
 }
 
 export interface KeyTrack {
@@ -365,19 +405,29 @@ export interface KeyTrack {
 export function parseKeys(v: string | undefined): KeyTrack[] | { error: string } {
   const out: KeyTrack[] = [];
   if (!v?.trim()) return out;
-  for (const part of v.split(';')) {
+  // `rgb(1, 2, 3)` and `cubic-bezier(.2, .8, .2, 1)` stay one word
+  const text = v.replace(/\(([^)]*)\)/g, (_, inner: string) => `(${inner.replace(/\s+/g, '')})`);
+  for (const part of text.split(';')) {
     if (!part.trim()) continue;
     const m = /^\s*([a-z]+)\s*:(.*)$/.exec(part);
     if (!m) return { error: `bad track "${part.trim()}"` };
     const prop = m[1] as KeyProp;
     if (!(KEY_PROPS as readonly string[]).includes(prop)) return { error: `unknown property "${m[1]}"` };
     const keys: Key[] = [];
+    const colour = COLOR_KEY_PROPS.includes(prop);
     for (const tok of m[2].trim().split(/\s+/)) {
-      const km = /^(-?[\d.]+)(?:deg|px)?@(.+)$/.exec(tok);
+      const cm = colour ? /^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|transparent|black|white)@(.+)$/.exec(tok) : null;
+      if (cm) {
+        const at = parseAt(cm[2]);
+        if (!at || !parseColor(cm[1])) return { error: `bad key "${tok}"` };
+        keys.push({ t: 't' in at ? at.t : 0, v: 0, c: cm[1], ...('ref' in at ? { ref: at.ref } : {}) });
+        continue;
+      }
+      const km = colour ? null : /^(-?[\d.]+)(?:deg|px)?@(.+)$/.exec(tok);
       if (km) {
-        const t = parseTime(km[2]);
-        if (t == null || t < 0 || Number.isNaN(Number(km[1]))) return { error: `bad key "${tok}"` };
-        keys.push({ t, v: Number(km[1]) });
+        const at = parseAt(km[2]);
+        if (!at || Number.isNaN(Number(km[1]))) return { error: `bad key "${tok}"` };
+        keys.push({ t: 't' in at ? at.t : 0, v: Number(km[1]), ...('ref' in at ? { ref: at.ref } : {}) });
         continue;
       }
       const e = easingOf(tok);
@@ -385,14 +435,51 @@ export function parseKeys(v: string | undefined): KeyTrack[] | { error: string }
       else return { error: `bad key "${tok}"` };
     }
     if (keys.length < 2) return { error: `track "${prop}" needs at least two keys` };
-    for (let i = 1; i < keys.length; i++) if (keys[i].t < keys[i - 1].t) return { error: `track "${prop}" goes back in time` };
+    // keys at references are checked once resolved (planScene)
+    for (let i = 1; i < keys.length; i++) if (!keys[i].ref && !keys[i - 1].ref && keys[i].t < keys[i - 1].t) return { error: `track "${prop}" goes back in time` };
     out.push({ prop, keys });
   }
   return out;
 }
 
-function keyValue(prop: KeyProp, v: number): Record<string, string> {
+/**
+ * `data-origin`: the point a size change grows from and a clip reveals from (motion-stack.md §11.3).
+ * `fx` / `fy` are its share of the width and height (0 left/top, 0.5 centre, 1 right/bottom).
+ */
+export const ORIGINS = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'] as const;
+export type OriginName = (typeof ORIGINS)[number];
+
+export function parseOrigin(v: string | undefined): { name: OriginName; fx: number; fy: number } | { error: string } | null {
+  if (v == null || !v.trim()) return null;
+  const name = v.trim() as OriginName;
+  if (!(ORIGINS as readonly string[]).includes(name)) return { error: `unknown origin "${v.trim()}" (${ORIGINS.join(', ')})` };
+  const fx = name.endsWith('left') ? 0 : name.endsWith('right') ? 1 : 0.5;
+  const fy = name.startsWith('top') ? 0 : name.startsWith('bottom') ? 1 : 0.5;
+  return { name, fx, fy };
+}
+
+/** A clip key's `inset()`: `v` % hidden, revealed from the origin (from the left when none is set). */
+export function clipInset(v: number, origin: OriginName = 'left'): string {
+  const h = `${v}%`;
+  const half = `${v / 2}%`;
+  const [t, r, b, l] =
+    origin === 'center' ? [half, half, half, half]
+    : origin === 'top' ? ['0%', '0%', h, '0%']
+    : origin === 'bottom' ? [h, '0%', '0%', '0%']
+    : origin === 'right' ? ['0%', '0%', '0%', h]
+    : origin === 'top-left' ? ['0%', h, h, '0%']
+    : origin === 'top-right' ? ['0%', '0%', h, h]
+    : origin === 'bottom-left' ? [h, h, '0%', '0%']
+    : origin === 'bottom-right' ? [h, '0%', '0%', h]
+    : ['0%', h, '0%', '0%'];
+  return `inset(${t} ${r} ${b} ${l})`;
+}
+
+/** The Web Animations keyframe properties for one key (`origin` places a clip). */
+export function keyValue(prop: KeyProp, v: number, c?: string, origin?: OriginName): Record<string, string> {
   switch (prop) {
+    case 'clip':
+      return { clipPath: clipInset(v, origin) };
     case 'x':
       return { translate: `${v}px 0px` };
     case 'y':
@@ -401,6 +488,18 @@ function keyValue(prop: KeyProp, v: number): Record<string, string> {
       return { rotate: `${v}deg` };
     case 'scale':
       return { scale: String(v) };
+    case 'blur':
+      return { filter: `blur(${v}px)` };
+    case 'color':
+      return { color: c ?? '' };
+    case 'background':
+      return { backgroundColor: c ?? '' };
+    case 'radius':
+      return { borderRadius: `${v}px` };
+    case 'width':
+      return { width: `${v}px` };
+    case 'height':
+      return { height: `${v}px` };
     default:
       return { opacity: String(v) };
   }
@@ -423,7 +522,7 @@ export function formatKeys(tracks: KeyTrack[]): string {
   return tracks
     .map((tr) => {
       const keys = tr.keys.map((k, i) => {
-        let tok = `${k.v}@${formatTime(k.t)}`;
+        let tok = `${k.c ?? k.v}@${k.ref ?? formatTime(k.t)}`;
         if (i > 0 && k.easing && k.easing !== 'linear') tok += ` ${easingTokenOf(k.easing)}`;
         return tok;
       });
@@ -439,14 +538,14 @@ export const halfFrameMs = (fps: number) => 500 / Math.max(1, fps);
  * `tracks` with the key for `prop` set — replaced when one stands within `tol`
  * of `t`, inserted between its neighbours otherwise. Times round to 10 ms.
  */
-export function withKeyAt(tracks: KeyTrack[], prop: KeyProp, t: number, v: number, tol: number): KeyTrack[] {
+export function withKeyAt(tracks: KeyTrack[], prop: KeyProp, t: number, v: number, tol: number, c?: string): KeyTrack[] {
   const at = Math.max(0, Math.round(t / 10) * 10);
   const track = tracks.find((x) => x.prop === prop);
   const keys = track ? track.keys.slice() : [];
   const near = keys.findIndex((k) => Math.abs(k.t - at) <= tol);
-  if (near >= 0) keys[near] = { ...keys[near], v };
+  if (near >= 0) keys[near] = { ...keys[near], v, ...(c != null ? { c } : {}) };
   else {
-    keys.push({ t: at, v });
+    keys.push({ t: at, v, ...(c != null ? { c } : {}) });
     keys.sort((a, b) => a.t - b.t);
   }
   const next: KeyTrack = { prop, keys };
@@ -471,6 +570,21 @@ export function newTrack(prop: KeyProp, t: number, v0: number, v1: number): KeyT
   return { prop, keys: [{ t: 0, v: v0 }, { t: Math.max(100, Math.round(t / 10) * 10), v: v1 }] };
 }
 
+/** The CSS property a style edit names → the key track it edits instead, when the element has one. */
+const STYLE_KEY: Record<string, KeyProp> = {
+  x: 'x',
+  y: 'y',
+  scale: 'scale',
+  rotate: 'rotate',
+  opacity: 'opacity',
+  width: 'width',
+  height: 'height',
+  color: 'color',
+  background: 'background',
+  'background-color': 'background',
+  'border-radius': 'radius',
+};
+
 /**
  * Style edits to a property that has a keyframe track are edits of the key at
  * the playhead, not of the style (`.design/motion-editing.md` §3.4): they come
@@ -479,24 +593,27 @@ export function newTrack(prop: KeyProp, t: number, v0: number, v1: number): KeyT
 export function keysForEdits(ops: HumanOp[], doc: DcDoc, t: number, tol: number): HumanOp[] {
   const pending = new Map<number, KeyTrack[]>();
   const out: HumanOp[] = [];
-  const hold = (tid: number, prop: KeyProp, v: number): boolean => {
+  const hold = (tid: number, style: string, value: string): boolean => {
+    const prop = STYLE_KEY[style];
     const el = doc.elements[tid];
-    if (!el) return false;
+    if (!el || !prop) return false;
     const parsed = parseKeys(attr(el, 'data-keys'));
     if ('error' in parsed || !parsed.some((tr) => tr.prop === prop)) return false;
-    const tracks = withKeyAt(pending.get(tid) ?? parsed, prop, t, v, tol);
+    const colour = COLOR_KEY_PROPS.includes(prop);
+    if (colour ? !parseColor(value) : !Number.isFinite(parseFloat(value))) return false;
+    const tracks = withKeyAt(pending.get(tid) ?? parsed, prop, t, colour ? 0 : parseFloat(value), tol, colour ? value.trim() : undefined);
     pending.set(tid, tracks);
     return true;
   };
   for (const op of ops) {
     if (op.kind === 'style') {
-      if (op.value != null && (KEY_PROPS as readonly string[]).includes(op.prop) && hold(op.tid, op.prop as KeyProp, Number(op.value))) continue;
+      if (op.value != null && hold(op.tid, op.prop, op.value)) continue;
       out.push(op);
     } else if (op.kind === 'styles') {
       const set: Record<string, string | null> = {};
       let split = false;
       for (const [prop, value] of Object.entries(op.set)) {
-        if (value != null && (KEY_PROPS as readonly string[]).includes(prop) && hold(op.tid, prop as KeyProp, Number(value))) split = true;
+        if (value != null && hold(op.tid, prop, value)) split = true;
         else set[prop] = value;
       }
       if (split) {
@@ -510,17 +627,79 @@ export function keysForEdits(ops: HumanOp[], doc: DcDoc, t: number, tol: number)
 
 // ------------------------------------------------------------------ plans
 
-/** One Web Animations call: `el.animate(keyframes, {delay, duration, easing, fill:'both', composite})`. */
+/**
+ * The pieces of an element's text a plan plays on (`data-split`, `type caret`,
+ * `erase`): piece `i` starts `pieceDelays` later than the plan; each runs the
+ * plan's keyframes, duration and easing. The source keeps the plain text.
+ */
+export interface PiecePlan {
+  by: SplitBy;
+  /** Ms between the starts of neighbouring pieces in the order `from` gives. */
+  each: number;
+  from: StaggerFrom;
+  /** Pieces in the text; null for lines, which only layout counts. */
+  count: number | null;
+  /** A caret follows the last piece shown (`type caret`, `erase caret`). */
+  caret?: boolean;
+  /** When a typed caret goes out (`caret@…`), ms from the scene. */
+  caretUntil?: number;
+}
+
+/** Moves to other elements' centres (`data-path`), resolved after layout. */
+export interface PathPlan {
+  /** Which point of the element lands on each target: its centre, or its top-left corner. */
+  anchor: 'center' | 'tip';
+  stops: { target: string; delay: number; duration: number; easing: string }[];
+}
+
+/** One Web Animations call: `el.animate(keyframes, {delay, duration, easing, fill: fillOf(plan), composite})`. */
 export interface AnimPlan {
   /** Index into the elements passed in. */
   index: number;
-  kind: 'in' | 'out' | 'keys' | 'count';
+  /**
+   * `in` / `out` entrance and exit, `keys` a key track, `count` a counted
+   * number (stepped by hand), `to` a state change (`data-to`), `path` moves to
+   * other elements (`data-path`, keyframes made once positions are known),
+   * `magic` carries a matched element across a magic transition (core
+   * motionMagic.ts; no effect outside the transition), `camera` the section's
+   * shots (`data-camera`), `screen` keeps a child of the section out of the
+   * section's transform (`data-screen`: no keyframes of its own, the counter-
+   * transform is made at each moment by `screenCounter`).
+   */
+  kind: 'in' | 'out' | 'keys' | 'count' | 'to' | 'path' | 'magic' | 'camera' | 'screen';
   keyframes: Record<string, string | number>[];
   /** Milliseconds from the start of the scene. */
   delay: number;
   duration: number;
   easing: string;
   composite: 'replace' | 'add';
+  /** Set when the keyframes play on the pieces of the text, not on the element. */
+  pieces?: PiecePlan;
+  /** A `to` plan's new text, shown from half way through it (at once when it has no duration). */
+  text?: string;
+  path?: PathPlan;
+  /** The section's camera shots (`data-camera`), keyframes made once the targets' boxes are known (`cameraPlans`). */
+  camera?: CameraPlan;
+  morph?: MorphPlan;
+  /** A replacing key track that shows its first key before it starts (nothing else of the element animates that property). */
+  hold?: boolean;
+}
+
+/** Shots of the camera with their times resolved; `target` null frames the whole frame. */
+export interface CameraPlan {
+  /** `index` is the framed element's index in the scene (null: the whole frame). */
+  shots: { target: string | null; index: number | null; zoom: number | 'fit'; delay: number; duration: number; easing: string }[];
+}
+
+/**
+ * A `data-to` step that takes on another element's place, size and look (`morph:#id`): the
+ * translate and size are made once both boxes are known (`morphPlans`); `from` is what the steps
+ * before left (offsets from the layout box, factors), `look` the target's own radius and colours.
+ */
+export interface MorphPlan {
+  target: number;
+  from: { x: number; y: number; scale: number; rotate: number; width?: number; height?: number; radius?: number; color?: string; background?: string };
+  look: { radius?: number; color?: string; background?: string };
 }
 
 export interface MotionIssue {
@@ -531,14 +710,18 @@ export interface MotionIssue {
 
 export interface SceneElement {
   attrs: Record<string, string>;
-  /** Text content, for `type`, `count` and the reading-time check. */
+  /** Text content, for `type`, `count` and the reading-time check. Set only on an element holding nothing but text. */
   text?: string;
   tag?: string;
+  /** Index of the parent in the same list (absent for the section): what `data-stagger` groups by. */
+  parent?: number;
 }
 
 export interface ScenePlan {
   plans: AnimPlan[];
   issues: MotionIssue[];
+  /** The scene's named beats (`data-beats`), when it has any. */
+  beats?: Beat[];
   /** When each element is on screen, relative to the scene. */
   visible: { index: number; from: number; to: number }[];
 }
@@ -546,55 +729,364 @@ export interface ScenePlan {
 /** Text shorter than this on screen is flagged: nobody can read it. */
 export const MIN_READ_MS = 800;
 
+/** How much later than its plan each of `count` pieces starts, in reading order. */
+export function pieceDelays(plan: Pick<AnimPlan, 'delay' | 'pieces'>, count: number): number[] {
+  if (!plan.pieces) return [plan.delay];
+  return staggerOffsets(count, plan.pieces.each, plan.pieces.from).map((o) => plan.delay + o);
+}
+
+/** When a plan has finished playing, its last piece included (lines, uncounted here, as if one). */
+export function planEnd(plan: Pick<AnimPlan, 'delay' | 'duration' | 'pieces'>): number {
+  const n = plan.pieces?.count ?? 1;
+  return Math.max(...pieceDelays(plan, Math.max(1, n))) + plan.duration;
+}
+
+/**
+ * When each element enters: its own `@start`, its parent's `data-stagger`, or
+ * the next automatic slot. A stagger group that takes the automatic slot pushes
+ * the automatic entrances after it past its last child.
+ */
+function entranceStarts(elements: SceneElement[], specs: (AnimSpec | { error: string } | null)[], issues: MotionIssue[]): (number | null)[] {
+  const starts: (number | null)[] = elements.map(() => null);
+  const staggers = elements.map((e) => parseStagger(e.attrs['data-stagger']));
+  const groups = new Map<number, Map<number, number>>();
+  const auto = (i: number) => {
+    const s = specs[i];
+    return !!s && !('error' in s) && s.start == null;
+  };
+  let cursor = AUTO_START_MS;
+  elements.forEach((el, i) => {
+    const spec = specs[i];
+    if (!spec || 'error' in spec) return;
+    if (spec.start != null) {
+      starts[i] = spec.start;
+      return;
+    }
+    const par = el.parent;
+    const st = par != null ? staggers[par] : null;
+    if (par != null && st && !('error' in st)) {
+      let group = groups.get(par);
+      if (!group) {
+        const members = elements.map((e, j) => j).filter((j) => j >= i && elements[j].parent === par && auto(j));
+        const fromCursor = st.start == null && starts[par] == null;
+        const base = st.start ?? starts[par] ?? cursor;
+        const offs = staggerOffsets(members.length, st.each, st.from, st.easing);
+        group = new Map(members.map((j, k) => [j, base + offs[k]]));
+        groups.set(par, group);
+        if (fromCursor) cursor = Math.max(...group.values()) + AUTO_STAGGER_MS;
+      }
+      starts[i] = group.get(i) ?? cursor;
+      return;
+    }
+    starts[i] = cursor;
+    cursor += AUTO_STAGGER_MS;
+  });
+  staggers.forEach((st, i) => {
+    if (st && 'error' in st) issues.push({ index: i, level: 'error', message: `data-stagger: ${st.error}` });
+    else if (st && !groups.has(i)) issues.push({ index: i, level: 'warning', message: 'data-stagger: no child enters without its own @start, so nothing is staggered' });
+  });
+  return starts;
+}
+
+/** The colour, background, radius and size an element's own style gives: where a `data-to` change moves from. */
+function styleBase(style: string | undefined): Record<string, number | string> {
+  const out: Record<string, number | string> = {};
+  for (const d of parseStyle(style ?? '')) {
+    const v = d.value.trim();
+    if (d.prop === 'color' && parseColor(v)) out.color = v;
+    else if ((d.prop === 'background-color' || d.prop === 'background') && parseColor(v)) out.background = v;
+    else if (d.prop === 'border-radius' && /^-?[\d.]+px$/.test(v)) out.radius = parseFloat(v);
+    else if ((d.prop === 'width' || d.prop === 'height') && /^-?[\d.]+px$/.test(v)) out[d.prop] = parseFloat(v);
+  }
+  return out;
+}
+
+const TO_NEUTRAL: Record<string, number> = { opacity: 1, x: 0, y: 0, scale: 1, rotate: 0, blur: 0 };
+
+// ------------------------------------------------------------------ relative times (motion-stack.md §11.3)
+
+/** The attributes that may hold `@` times, each read by `resolveRefs`. */
+const TIMED_ATTRS = ['data-in', 'data-out', 'data-stagger', 'data-to', 'data-path', 'data-keys', 'data-camera'] as const;
+const REF_TOKEN = /(\s?)@([#A-Za-z][^\s,;|]*)/g;
+
+/** Replace each `@<reference>` in a timing attribute by what `value` says (ms), or drop it (null). `data-to` only in its step heads. */
+function substituteRefs(name: string, v: string, value: (ref: string) => number | null): string {
+  const sub = (text: string) =>
+    text.replace(REF_TOKEN, (all, space: string, ref: string) => {
+      if (parseTime(ref) != null || !parseRef(ref)) return all;
+      const ms = value(ref);
+      return ms == null ? '' : `${space}@${Math.max(0, Math.round(ms))}ms`;
+    });
+  if (name !== 'data-to') return sub(v);
+  return splitOutside(v, '|')
+    .map((step) => {
+      const decls = splitOutside(step, ';');
+      decls[0] = decls[0].replace(/^(\s*)(@\S+)/, (_, sp: string, head: string) => sp + sub(head).trim());
+      return decls.join(';');
+    })
+    .join('|');
+}
+
+/** Every reference in an element's timing attributes. */
+function refsOf(attrs: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const name of TIMED_ATTRS) {
+    const v = attrs[name];
+    if (!v || !v.includes('@')) continue;
+    substituteRefs(name, v, (ref) => (out.push(ref), 0));
+  }
+  return out;
+}
+
+/** How long an entrance or exit takes from its first piece's start to its last piece's end. */
+function animSpan(spec: AnimSpec, el: SceneElement): number {
+  if (spec.preset === 'count' || spec.preset === 'type' || spec.preset === 'erase' || el.text == null) return spec.duration;
+  const split = parseSplit(el.attrs['data-split']);
+  if (!split || 'error' in split || split.by === 'lines') return spec.duration;
+  const n = pieceCount(el.text, split.by) ?? 1;
+  return spec.duration + (n > 1 ? Math.max(...staggerOffsets(n, split.each ?? SPLIT_EACH[split.by], split.from)) : 0);
+}
+
+/**
+ * A scene's elements with every relative time (`@turn+200ms`, `@#title.end`) replaced by ms, the
+ * beats it names, and what could not be resolved. Entrances that wait for other entrances are
+ * solved by iterating until nothing moves (automatic slots and staggers placed as `planScene`
+ * places them); a reference that never settles waits on itself and is dropped.
+ */
+export function resolveRefs(elements: SceneElement[], sceneDuration: number): { elements: SceneElement[]; beats: Beat[]; issues: MotionIssue[] } {
+  const issues: MotionIssue[] = [];
+  const parsedBeats = parseBeats(elements[0]?.attrs['data-beats']);
+  if ('error' in parsedBeats) issues.push({ index: 0, level: 'error', message: `data-beats: ${parsedBeats.error}` });
+  const beats = 'error' in parsedBeats ? [] : parsedBeats;
+  for (const b of beats) if (b.at > sceneDuration) issues.push({ index: 0, level: 'warning', message: `beat "${b.name}" at ${formatTime(b.at)} is after the scene ends (${formatTime(sceneDuration)})` });
+  const refs = elements.map((el) => refsOf(el.attrs));
+  if (!refs.some((r) => r.length)) return { elements, beats, issues };
+  const ids = new Map<string, number>();
+  elements.forEach((el, i) => {
+    if (el.attrs.id && !ids.has(el.attrs.id)) ids.set(el.attrs.id, i);
+  });
+  const beatAt = new Map(beats.map((b) => [b.name, b.at]));
+  // names nobody declared: said once, then dropped wherever they are written
+  const bad = new Set<string>();
+  refs.forEach((list, index) => {
+    for (const raw of list) {
+      const r = parseRef(raw)!;
+      if (r.beat != null && r.beat !== 'end' && !beatAt.has(r.beat)) {
+        if (!bad.has(raw)) issues.push({ index, level: 'error', message: `@${raw}: no beat "${r.beat}" in data-beats` });
+        bad.add(raw);
+      } else if (r.id != null && !ids.has(r.id)) {
+        if (!bad.has(raw)) issues.push({ index, level: 'error', message: `@${raw}: no element #${r.id} in this scene` });
+        bad.add(raw);
+      }
+    }
+  });
+  type Est = { start: (number | null)[]; end: (number | null)[]; out: (number | null)[] };
+  const valueIn = (est: Est | null) => (raw: string): number | null => {
+    if (bad.has(raw)) return null;
+    const r: TimeRef = parseRef(raw)!;
+    if (r.beat != null) return (r.beat === 'end' ? sceneDuration : beatAt.get(r.beat)!) + r.offset;
+    if (!est) return null;
+    const j = ids.get(r.id!)!;
+    const base = r.edge === 'out' ? (est.out[j] ?? sceneDuration) : r.edge === 'end' ? (est.end[j] ?? 0) : (est.start[j] ?? 0);
+    return base + r.offset;
+  };
+  const withTimes = (est: Est | null, names: readonly string[]) =>
+    elements.map((el) => {
+      let attrs = el.attrs;
+      for (const name of names) {
+        const v = el.attrs[name];
+        if (!v || !v.includes('@')) continue;
+        const next = substituteRefs(name, v, valueIn(est));
+        if (next !== v) attrs = { ...attrs, [name]: next };
+      }
+      return attrs === el.attrs ? el : { ...el, attrs };
+    });
+  const estimate = (els: SceneElement[]): Est => {
+    const specs = els.map((el) => parseAnim(el.attrs['data-in'], 'in'));
+    const starts = entranceStarts(els, specs, []);
+    const est: Est = { start: [], end: [], out: [] };
+    els.forEach((el, i) => {
+      const spec = specs[i];
+      const ok = spec && !('error' in spec) ? spec : null;
+      est.start[i] = ok ? (starts[i] ?? AUTO_START_MS) : null;
+      est.end[i] = ok ? est.start[i]! + animSpan(ok, el) : null;
+      const out = parseAnim(el.attrs['data-out'], 'out');
+      est.out[i] = out && !('error' in out) ? (out.start ?? Math.max(0, sceneDuration - animSpan(out, el))) : null;
+    });
+    return est;
+  };
+  const same = (a: Est, b: Est) => (['start', 'end', 'out'] as const).every((k) => a[k].every((v, i) => v === b[k][i]));
+  const ENTRY = ['data-in', 'data-out', 'data-stagger'] as const;
+  let est = estimate(withTimes(null, ENTRY));
+  let settled = false;
+  for (let n = 0; n < elements.length + 2; n++) {
+    const next = estimate(withTimes(est, ENTRY));
+    if (same(next, est)) {
+      settled = true;
+      break;
+    }
+    est = next;
+  }
+  if (!settled) {
+    // a loop: the references among entrances and exits are dropped (automatic again) and said once
+    refs.forEach((list, index) => {
+      for (const raw of list) {
+        const r = parseRef(raw)!;
+        if (r.id == null || bad.has(raw)) continue;
+        const where = (['data-in', 'data-out', 'data-stagger'] as const).some((a) => elements[index].attrs[a]?.includes(`@${raw}`));
+        if (!where) continue;
+        bad.add(raw);
+        issues.push({ index, level: 'error', message: `@${raw}: these times wait on each other in a loop` });
+      }
+    });
+    est = estimate(withTimes(null, ENTRY));
+    est = estimate(withTimes(est, ENTRY));
+  }
+  return { elements: withTimes(est, TIMED_ATTRS), beats, issues };
+}
+
+/**
+ * The section's camera (`data-camera`) as one plan: each shot's start (as the shot before ends,
+ * the first at 0) and length (the first holds at once unless it says) resolved; targets checked.
+ */
+function planCamera(el: SceneElement, ids: Map<string, number>, issues: MotionIssue[]): AnimPlan | null {
+  const shots = parseCamera(el.attrs['data-camera']);
+  if (shots && 'error' in shots) {
+    issues.push({ index: 0, level: 'error', message: `data-camera: ${shots.error}` });
+    return null;
+  }
+  if (!shots?.length) return null;
+  const out: CameraPlan['shots'] = [];
+  let prev = 0;
+  shots.forEach((s, i) => {
+    if (s.target != null && !ids.has(s.target)) {
+      issues.push({ index: 0, level: 'error', message: `data-camera: no element #${s.target} in this scene` });
+      return;
+    }
+    const delay = s.start ?? prev;
+    const duration = s.duration ?? (i === 0 ? 0 : DEFAULT_CAMERA_MS);
+    if (out.length && delay < prev) issues.push({ index: 0, level: 'error', message: `data-camera: the shot of ${s.target ? `#${s.target}` : 'all'} starts at ${formatTime(delay)}, before the shot before it ends` });
+    out.push({ target: s.target, index: s.target == null ? null : ids.get(s.target)!, zoom: s.zoom, delay, duration, easing: s.easing ?? DEFAULT_CAMERA_EASING });
+    prev = delay + duration;
+  });
+  if (!out.length) return null;
+  return { index: 0, kind: 'camera', keyframes: [], delay: out[0].delay, duration: prev - out[0].delay, easing: 'linear', composite: 'add', camera: { shots: out } };
+}
+
 /**
  * Plan a scene's animations. `elements[0]` is the `<section>` (its
  * `data-keys` is the camera); the rest are its descendants in source order.
  */
-export function planScene(elements: SceneElement[], sceneDuration: number): ScenePlan {
+export function planScene(written: SceneElement[], sceneDuration: number): ScenePlan {
   const plans: AnimPlan[] = [];
-  const issues: MotionIssue[] = [];
+  const resolved = resolveRefs(written, sceneDuration);
+  const elements = resolved.elements;
+  const issues: MotionIssue[] = [...resolved.issues];
   const visible: ScenePlan['visible'] = [];
-  let auto = 0;
+  const inSpecs = elements.map((el) => parseAnim(el.attrs['data-in'], 'in'));
+  const starts = entranceStarts(elements, inSpecs, issues);
+  const ids = new Set(elements.map((e) => e.attrs.id).filter(Boolean));
+  const idIndex = new Map<string, number>();
+  elements.forEach((e, i) => {
+    if (e.attrs.id && !idIndex.has(e.attrs.id)) idIndex.set(e.attrs.id, i);
+  });
   elements.forEach((el, index) => {
     const a = el.attrs;
-    const inSpec = parseAnim(a['data-in'], 'in');
+    const inSpec = inSpecs[index];
     const outSpec = parseAnim(a['data-out'], 'out');
+    const leaf = el.text != null;
+    const split = parseSplit(a['data-split']);
+    if (split && 'error' in split) issues.push({ index, level: 'error', message: `data-split: ${split.error}` });
+    else if (split && !leaf) issues.push({ index, level: 'error', message: 'data-split splits an element that holds only text' });
+    const splitOk = split && !('error' in split) && leaf ? split : null;
+    /** The pieces an entrance or exit plays on, if any. */
+    const piecesOf = (spec: AnimSpec, dir: 'in' | 'out'): PiecePlan | undefined => {
+      if (!splitOk && !spec.caret) return undefined;
+      if (!leaf) {
+        if (spec.caret) issues.push({ index, level: 'error', message: `data-${dir}: a caret types an element that holds only text` });
+        return undefined;
+      }
+      const typing = spec.preset === 'type' || spec.preset === 'erase';
+      const by: SplitBy = splitOk?.by ?? 'chars';
+      if (typing && by === 'lines') {
+        issues.push({ index, level: 'error', message: `data-${dir}: ${spec.preset} goes by characters or words, not lines` });
+        return undefined;
+      }
+      const count = pieceCount(el.text ?? '', by);
+      if (count === 0) return undefined;
+      if (typing) return { by, each: spec.duration / count!, from: spec.preset === 'erase' ? 'end' : 'start', count, ...(spec.caret ? { caret: true } : {}), ...(spec.caretUntil != null ? { caretUntil: spec.caretUntil } : {}) };
+      return { by, each: splitOk!.each ?? SPLIT_EACH[by], from: splitOk!.from, count };
+    };
     let from = 0;
     let to = sceneDuration;
+    let inEnd = 0;
+    let hasPieces = false;
     if (inSpec && 'error' in inSpec) issues.push({ index, level: 'error', message: `data-in: ${inSpec.error}` });
     else if (inSpec) {
-      const start = inSpec.start ?? AUTO_START_MS + AUTO_STAGGER_MS * auto++;
+      const start = starts[index] ?? AUTO_START_MS;
       from = start;
       if (inSpec.preset === 'count') {
         plans.push({ index, kind: 'count', keyframes: [], delay: start, duration: inSpec.duration, easing: inSpec.easing, composite: 'replace' });
+        inEnd = start + inSpec.duration;
       } else {
-        const easing = inSpec.preset === 'type' ? `steps(${Math.max(1, (el.text ?? '').trim().length)}, end)` : inSpec.easing;
-        plans.push({
-          index,
-          kind: 'in',
-          keyframes: [presetHidden(inSpec.preset), presetShown(inSpec.preset)],
-          delay: start,
-          duration: inSpec.duration,
-          easing,
-          composite: 'replace',
-        });
+        const pieces = piecesOf(inSpec, 'in');
+        let plan: AnimPlan;
+        if (pieces && inSpec.preset === 'type') {
+          // each character (or word) appears at the end of its step, as `steps(n, end)` reveals the clip
+          plan = { index, kind: 'in', keyframes: [{ opacity: '0' }, { opacity: '1' }], delay: start, duration: pieces.each, easing: 'steps(1, end)', composite: 'replace', pieces };
+        } else {
+          const easing = inSpec.preset === 'type' ? `steps(${Math.max(1, (el.text ?? '').trim().length)}, end)` : inSpec.easing;
+          plan = { index, kind: 'in', keyframes: [presetHidden(inSpec.preset), presetShown(inSpec.preset)], delay: start, duration: inSpec.duration, easing, composite: 'replace', ...(pieces ? { pieces } : {}) };
+        }
+        hasPieces ||= !!pieces;
+        plans.push(plan);
+        inEnd = planEnd(plan);
       }
     }
     if (outSpec && 'error' in outSpec) issues.push({ index, level: 'error', message: `data-out: ${outSpec.error}` });
     else if (outSpec) {
       const preset = outSpec.preset === 'count' || outSpec.preset === 'type' ? 'fade' : outSpec.preset;
-      const start = outSpec.start ?? Math.max(0, sceneDuration - outSpec.duration);
-      to = start + outSpec.duration;
+      const pieces = piecesOf(outSpec, 'out');
+      let plan: Omit<AnimPlan, 'delay'>;
+      if (pieces && preset === 'erase') {
+        plan = { index, kind: 'out', keyframes: [{ opacity: '1' }, { opacity: '0' }], duration: pieces.each, easing: 'steps(1, end)', composite: 'replace', pieces };
+      } else {
+        const easing = preset === 'erase' ? `steps(${Math.max(1, (el.text ?? '').trim().length)}, end)` : outSpec.easing;
+        plan = { index, kind: 'out', keyframes: [presetShown(preset), presetHidden(preset)], duration: outSpec.duration, easing, composite: 'replace', ...(pieces ? { pieces } : {}) };
+      }
+      hasPieces ||= !!pieces;
+      // what the exit takes from its first piece's start to its last piece's end
+      const span = planEnd({ ...plan, delay: 0 });
+      const start = outSpec.start ?? Math.max(0, sceneDuration - span);
+      to = start + span;
       if (start < from) issues.push({ index, level: 'error', message: `leaves at ${formatTime(start)}, before it enters at ${formatTime(from)}` });
-      plans.push({
-        index,
-        kind: 'out',
-        keyframes: [presetShown(preset), presetHidden(preset)],
-        delay: start,
-        duration: outSpec.duration,
-        easing: outSpec.easing,
-        composite: 'replace',
-      });
+      plans.push({ ...plan, delay: start });
+    }
+    if (a['data-camera'] != null) {
+      if (index !== 0) issues.push({ index, level: 'error', message: 'data-camera goes on the section' });
+      else {
+        const cam = planCamera(el, idIndex, issues);
+        if (cam) plans.push(cam);
+      }
+    }
+    // the screen layer (motion-stack.md §11.7): a child of the section that the camera does not move
+    if (a['data-screen'] != null) {
+      if (index === 0 || el.parent !== 0) issues.push({ index, level: 'error', message: 'data-screen goes on a child of the section' });
+      else plans.push({ index, kind: 'screen', keyframes: [], delay: 0, duration: sceneDuration, easing: 'linear', composite: 'add' });
+    }
+    const origin = parseOrigin(a['data-origin']);
+    if (origin && 'error' in origin) issues.push({ index, level: 'error', message: `data-origin: ${origin.error}` });
+    const originOk = origin && !('error' in origin) ? origin : null;
+    // what the entrance and exit animate themselves: a key track on those starts at its first key, not before
+    const shared = new Set<KeyProp>();
+    for (const sp of [inSpec, outSpec]) {
+      if (!sp || 'error' in sp) continue;
+      // pieces animate their own spans, not the element
+      const onPieces = !!splitOk || (!!sp.caret && leaf);
+      const hid = sp.preset === 'count' || onPieces ? {} : presetHidden(sp.preset);
+      if ('opacity' in hid) shared.add('opacity');
+      if ('filter' in hid) shared.add('blur');
+      if ('clipPath' in hid) shared.add('clip');
     }
     const tracks = parseKeys(a['data-keys']);
     if ('error' in tracks) issues.push({ index, level: 'error', message: `data-keys: ${tracks.error}` });
@@ -611,7 +1103,7 @@ export function planScene(elements: SceneElement[], sceneDuration: number): Scen
           index,
           kind: 'keys',
           keyframes: keys.map((k, i) => ({
-            ...(both ? { translate: `${k.v}px ${k.w ?? 0}px` } : keyValue(tr.prop, k.v)),
+            ...(both ? { translate: `${k.v}px ${k.w ?? 0}px` } : keyValue(tr.prop, k.v, k.c, originOk?.name)),
             offset: (k.t - k0) / len,
             // WAAPI eases the segment leaving a keyframe; ours is written on the key it arrives at
             ...(keys[i + 1]?.easing ? { easing: keys[i + 1].easing! } : {}),
@@ -619,8 +1111,55 @@ export function planScene(elements: SceneElement[], sceneDuration: number): Scen
           delay: k0,
           duration: len,
           easing: 'linear',
-          composite: tr.prop === 'opacity' ? 'replace' : 'add',
+          composite: ADDITIVE_KEY_PROPS.includes(tr.prop) ? 'add' : 'replace',
+          ...(!ADDITIVE_KEY_PROPS.includes(tr.prop) && !shared.has(tr.prop) ? { hold: true } : {}),
         });
+        // a size that grows round its origin: the layout grows from the top-left, so the element moves back by the share before it
+        const f = tr.prop === 'width' ? originOk?.fx : tr.prop === 'height' ? originOk?.fy : 0;
+        if (f) {
+          // round the size the style writes (the layout box), else round the first key
+          const written = styleBase(a.style)[tr.prop];
+          const rest = typeof written === 'number' ? written : keys[0].v;
+          plans.push({
+            index,
+            kind: 'keys',
+            keyframes: keys.map((k, i) => {
+              const d = -f * (k.v - rest);
+              return {
+                translate: tr.prop === 'width' ? `${d}px 0px` : `0px ${d}px`,
+                offset: (k.t - k0) / len,
+                ...(keys[i + 1]?.easing ? { easing: keys[i + 1].easing! } : {}),
+              };
+            }),
+            delay: k0,
+            duration: len,
+            easing: 'linear',
+            composite: 'add',
+          });
+        }
+      }
+    }
+    planTo(plans, issues, index, el, leaf, hasPieces, { ids: idIndex, elements, origin: originOk });
+    const path = parsePath(a['data-path']);
+    if (path && 'error' in path) issues.push({ index, level: 'error', message: `data-path: ${path.error}` });
+    else if (path) {
+      // the first move waits for the entrance unless it says when; only moves may not overlap each other
+      let prev = inEnd;
+      let last = -Infinity;
+      const stops: PathPlan['stops'] = [];
+      for (const s of path.stops) {
+        if (s.target === a.id) issues.push({ index, level: 'error', message: `data-path: #${s.target} is the element itself` });
+        else if (!ids.has(s.target)) issues.push({ index, level: 'error', message: `data-path: no element #${s.target} in this scene` });
+        else {
+          const delay = s.start ?? prev;
+          if (delay < last) issues.push({ index, level: 'error', message: `data-path: the move to #${s.target} starts at ${formatTime(delay)}, before the move before it ends` });
+          stops.push({ target: s.target, delay, duration: s.duration, easing: s.easing });
+          prev = delay + s.duration;
+          last = prev;
+        }
+      }
+      if (stops.length) {
+        plans.push({ index, kind: 'path', keyframes: [], delay: stops[0].delay, duration: prev - stops[0].delay, easing: 'linear', composite: 'add', path: { anchor: path.anchor, stops } });
       }
     }
     if (el.text?.trim() && el.tag !== 'section' && (inSpec || outSpec) && to - from < MIN_READ_MS) {
@@ -629,9 +1168,218 @@ export function planScene(elements: SceneElement[], sceneDuration: number): Scen
     if (el.tag === 'x-embed' && !('data-seek' in a)) {
       issues.push({ index, level: 'warning', message: 'embed has no data-seek: it plays in preview but cannot be exported' });
     }
+    tasteIssues(index, el, inSpec, outSpec, tracks, issues);
     visible.push({ index, from, to });
   });
-  return { plans, issues, visible };
+  const crowd = crowdedAt(plans);
+  if (crowd) issues.push({ index: crowd.index, level: 'warning', message: `${crowd.count} elements may be starting to enter at once around ${formatTime(crowd.at)}; let one lead and move the others later` });
+  const relay = relayAt(plans);
+  if (relay)
+    issues.push({
+      index: 0,
+      level: 'warning',
+      message: `${relay.out} elements leave and ${relay.in} enter around ${formatTime(relay.at)}: this may read as a slide change inside the scene; let one element carry across with data-to, or move the camera`,
+    });
+  return { plans, issues, visible, ...(resolved.beats.length ? { beats: resolved.beats } : {}) };
+}
+
+/**
+ * `data-to` as plans: a text change is a `to` plan carrying the text (with an
+ * opacity dip when it crossfades); style changes are one plan of additive
+ * transform deltas and one of replaced values per step, each moving from what
+ * the step before left (or the element's own style).
+ */
+function planTo(
+  plans: AnimPlan[],
+  issues: MotionIssue[],
+  index: number,
+  el: SceneElement,
+  leaf: boolean,
+  hasPieces: boolean,
+  ctx: { ids: Map<string, number>; elements: SceneElement[]; origin: { fx: number; fy: number } | null },
+) {
+  const steps = parseTo(el.attrs['data-to']);
+  if ('error' in steps) {
+    issues.push({ index, level: 'error', message: `data-to: ${steps.error}` });
+    return;
+  }
+  const cur: Record<string, number | string | undefined> = { ...TO_NEUTRAL, ...styleBase(el.attrs.style) };
+  let morphed = false;
+  let last = -Infinity;
+  for (const step of steps) {
+    if (step.at < last) issues.push({ index, level: 'error', message: `data-to: the step at ${formatTime(step.at)} goes back in time` });
+    last = step.at;
+    if (step.text != null) {
+      if (!leaf) issues.push({ index, level: 'error', message: 'data-to: text changes an element that holds only text' });
+      else if (hasPieces) issues.push({ index, level: 'error', message: 'data-to: text cannot change on an element split into pieces' });
+      else {
+        plans.push({
+          index,
+          kind: 'to',
+          text: step.text,
+          // a crossfade: down to nothing half way (the text swaps there) and back to what it was
+          keyframes: step.duration > 0 ? [{ opacity: '0', offset: 0.5 }] : [],
+          delay: step.at,
+          duration: step.duration,
+          easing: step.easing,
+          composite: 'replace',
+        });
+      }
+    }
+    const base = { index, kind: 'to' as const, delay: step.at, duration: step.duration, easing: step.easing };
+    const set = { ...step.set };
+    const placed = (['x', 'y', 'scale', 'rotate', 'width', 'height'] as const).filter((p) => set[p] != null);
+    if (step.morph != null) {
+      const j = ctx.ids.get(step.morph);
+      if (j == null) issues.push({ index, level: 'error', message: `data-to: no element #${step.morph} to morph into in this scene` });
+      else if (j === index) issues.push({ index, level: 'error', message: 'data-to: an element cannot morph into itself' });
+      else if (placed.length) issues.push({ index, level: 'error', message: `data-to: a morph sets the place and size, so ${placed.join(', ')} cannot change in the same step` });
+      else if (morphed) issues.push({ index, level: 'error', message: 'data-to: one morph per element; morph the target on instead' });
+      else {
+        const target = styleBase(ctx.elements[j].attrs.style);
+        const look: MorphPlan['look'] = {};
+        // a colour or corner written in the same step wins over the target's
+        if (typeof target.radius === 'number' && set.radius == null) look.radius = target.radius;
+        if (typeof target.background === 'string' && set.background == null) look.background = target.background;
+        if (typeof target.color === 'string' && set.color == null) look.color = target.color;
+        const num = (k: string) => (typeof cur[k] === 'number' ? (cur[k] as number) : undefined);
+        const str = (k: string) => (typeof cur[k] === 'string' ? (cur[k] as string) : undefined);
+        const from: MorphPlan['from'] = { x: num('x') ?? 0, y: num('y') ?? 0, scale: num('scale') ?? 1, rotate: num('rotate') ?? 0 };
+        for (const k of ['width', 'height', 'radius'] as const) if (num(k) != null) from[k] = num(k);
+        for (const k of ['color', 'background'] as const) if (str(k) != null) from[k] = str(k);
+        plans.push({ ...base, keyframes: [], composite: 'replace', morph: { target: j, from, look } });
+        morphed = true;
+        // where it is now depends on layout; the look is the target's
+        for (const k of ['x', 'y', 'width', 'height'] as const) cur[k] = undefined;
+        cur.scale = 1;
+        cur.rotate = 0;
+        Object.assign(cur, look);
+      }
+    } else if (morphed && placed.length) {
+      issues.push({ index, level: 'error', message: `data-to: after a morph, ${placed.join(', ')} cannot change (the place is the target's)` });
+      continue;
+    }
+    const add: [Record<string, string>, Record<string, string>] = [{}, {}];
+    const rep: [Record<string, string>, Record<string, string>] = [{}, {}];
+    // a size that grows round the origin moves the element back by that share of the growth
+    let dx = 0;
+    let dy = 0;
+    if (ctx.origin) {
+      if (set.width != null && typeof cur.width === 'number') dx = -ctx.origin.fx * ((set.width as number) - cur.width);
+      if (set.height != null && typeof cur.height === 'number') dy = -ctx.origin.fy * ((set.height as number) - cur.height);
+    }
+    if (set.x != null || set.y != null || dx || dy) {
+      const nx = ((set.x as number | undefined) ?? (cur.x as number)) + dx;
+      const ny = ((set.y as number | undefined) ?? (cur.y as number)) + dy;
+      add[0].translate = '0px 0px';
+      add[1].translate = `${nx - (cur.x as number)}px ${ny - (cur.y as number)}px`;
+      cur.x = nx;
+      cur.y = ny;
+    }
+    if (set.scale != null) {
+      add[0].scale = '1';
+      add[1].scale = String((cur.scale as number) === 0 ? 0 : (set.scale as number) / (cur.scale as number));
+      cur.scale = set.scale;
+    }
+    if (set.rotate != null) {
+      add[0].rotate = '0deg';
+      add[1].rotate = `${(set.rotate as number) - (cur.rotate as number)}deg`;
+      cur.rotate = set.rotate;
+    }
+    for (const prop of ['opacity', 'blur', 'color', 'background', 'radius', 'width', 'height'] as const) {
+      const v = set[prop];
+      if (v == null) continue;
+      const css = (x: number | string) => keyValue(prop, typeof x === 'number' ? x : 0, typeof x === 'string' ? x : undefined);
+      // an unknown starting value (no colour in the style) is left implicit: the browser moves from what is drawn
+      if (cur[prop] != null) Object.assign(rep[0], css(cur[prop]!));
+      Object.assign(rep[1], css(v));
+      cur[prop] = v;
+    }
+    if (Object.keys(add[1]).length) plans.push({ ...base, keyframes: add, composite: 'add' });
+    if (Object.keys(rep[1]).length) plans.push({ ...base, keyframes: Object.keys(rep[0]).length ? rep : [rep[1]], composite: 'replace' });
+  }
+}
+
+/** Motion taste (`.design/motion-taste.md` §3.2): heuristics, so warnings worded as "may", never errors. */
+export const TASTE = {
+  /** An entrance shorter than this is hard to see (a `slam` is meant to be quick). */
+  minEntranceMs: 100,
+  /** An entrance longer than this drags (`type` and `count` go at reading pace and are left out). */
+  maxEntranceMs: 2000,
+  /** More entrances starting within one beat (`beatMs`) than this leave the eye nothing to follow. */
+  maxEntering: 4,
+  beatMs: 100,
+  /** Up to a frame is an instant appearance on purpose (a cut, a typed character), not a quick entrance. */
+  instantMs: 40,
+  /** A spring with more bounce than this wobbles text that has to be read. */
+  maxTextBounce: 0.5,
+  /** More scene changes that carry nothing over (any transition but magic) than this read as a slideshow (piece level). */
+  maxCuts: 2,
+  /** This many exits ending within `relayMs`, then as many entrances within `relayGapMs`, is a slide change inside a scene. */
+  relayCount: 3,
+  relayMs: 400,
+  relayGapMs: 800,
+} as const;
+
+type Parsed<T> = T | { error: string } | null;
+
+function tasteIssues(index: number, el: SceneElement, inSpec: Parsed<AnimSpec>, outSpec: Parsed<AnimSpec>, tracks: KeyTrack[] | { error: string }, issues: MotionIssue[]): void {
+  if (inSpec && !('error' in inSpec)) {
+    if (inSpec.duration < TASTE.minEntranceMs && inSpec.duration > TASTE.instantMs && inSpec.preset !== 'slam') issues.push({ index, level: 'warning', message: `entrance of ${formatTime(inSpec.duration)} may be too quick to see (under ${formatTime(TASTE.minEntranceMs)})` });
+    if (inSpec.duration > TASTE.maxEntranceMs && inSpec.preset !== 'type' && inSpec.preset !== 'count') issues.push({ index, level: 'warning', message: `entrance of ${formatTime(inSpec.duration)} may drag (over ${formatTime(TASTE.maxEntranceMs)})` });
+  }
+  if (!el.text?.trim() || el.tag === 'section') return;
+  const easings: string[] = [];
+  for (const s of [inSpec, outSpec]) if (s && !('error' in s)) easings.push(s.easing);
+  if (!('error' in tracks)) for (const tr of tracks) for (const k of tr.keys) if (k.easing) easings.push(k.easing);
+  const bounce = Math.max(-1, ...easings.map((e) => springBounceOf(e) ?? -1));
+  if (bounce > TASTE.maxTextBounce) issues.push({ index, level: 'warning', message: `text on a spring with bounce ${+bounce.toFixed(2)} may be hard to read while it settles (keep it at ${TASTE.maxTextBounce} or less)` });
+}
+
+/**
+ * The first beat in which more than `TASTE.maxEntering` entrances start: how many, when, and the
+ * first element of them. Overlapping entrances are normal (the automatic stagger overlaps them);
+ * starting together is what leaves no lead.
+ */
+function crowdedAt(plans: AnimPlan[]): { count: number; at: number; index: number } | null {
+  const starts = plans.filter((p) => p.kind === 'in' || p.kind === 'count').sort((a, b) => a.delay - b.delay);
+  for (const p of starts) {
+    const count = starts.filter((q) => q.delay >= p.delay && q.delay < p.delay + TASTE.beatMs).length;
+    if (count > TASTE.maxEntering) return { count, at: p.delay, index: p.index };
+  }
+  return null;
+}
+
+/**
+ * The deck pattern inside one scene: `TASTE.relayCount` exits ending within one window and as many
+ * entrances starting in the `relayGapMs` after it. Null when the scene carries something across.
+ */
+function relayAt(plans: AnimPlan[]): { out: number; in: number; at: number } | null {
+  // an instant appearance is a typed character or a cut on purpose, not a slide changing
+  const real = (p: AnimPlan) => p.duration > TASTE.instantMs && !p.pieces;
+  const ends = plans.filter((p) => p.kind === 'out' && real(p)).map((p) => planEnd(p)).sort((a, b) => a - b);
+  const starts = plans.filter((p) => (p.kind === 'in' || p.kind === 'count') && real(p)).map((p) => p.delay);
+  for (const e of ends) {
+    const leaving = ends.filter((x) => x >= e && x <= e + TASTE.relayMs);
+    if (leaving.length < TASTE.relayCount) continue;
+    const last = leaving[leaving.length - 1];
+    const coming = starts.filter((x) => x >= e && x <= last + TASTE.relayGapMs);
+    if (coming.length >= TASTE.relayCount) return { out: leaving.length, in: coming.length, at: e };
+  }
+  return null;
+}
+
+/**
+ * Hard cuts in a piece (`.design/motion-stack.md` §11.4): scene changes that carry nothing over.
+ * A warning past `TASTE.maxCuts`, null otherwise.
+ */
+export function hardCuts(windows: Pick<SceneWindow, 'transition'>[]): { count: number; message: string } | null {
+  const count = windows.slice(0, -1).filter((w) => w.transition.kind !== 'magic').length;
+  if (count <= TASTE.maxCuts) return null;
+  return {
+    count,
+    message: `${count} scene changes carry nothing over: the piece may read as a slideshow; tell it as one scene with beats (data-beats), a camera (data-camera) and elements that change (data-to), or carry elements across with a magic transition`,
+  };
 }
 
 /** x and y keys sampled on the union of their times, linearly in between. `v` = x, `w` = y. */
@@ -681,14 +1429,13 @@ export function countText(text: string, p: number): string {
 
 /** Progress through an easing, for the few things the runtime steps by hand (`count`). */
 export function easeProgress(easing: string, p: number): number {
-  const x = Math.min(1, Math.max(0, p));
-  if (easing === 'linear') return x;
-  if (easing === 'ease-in') return x * x * x;
-  if (easing === 'ease-in-out') return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  return 1 - Math.pow(1 - x, 3); // ease-out and the rest
+  return easeAt(easing, p);
 }
 
 // ------------------------------------------------------------------ formats
+
+/** The timing attributes a `data-<name>-<format>` attribute replaces in one format. */
+export const FORMAT_TIMING = ['in', 'out', 'keys', 'duration', 'transition', 'fx', 'stagger', 'split', 'to', 'path', 'beats', 'camera'] as const;
 
 /**
  * The attributes an element has in one format: `style` with that format's
@@ -700,14 +1447,14 @@ export function attrsForFormat(attrs: Record<string, string>, format: string, fo
   if (only != null && only.trim() && !only.trim().split(/\s+/).includes(format)) return null;
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(attrs)) {
-    const m = /^data-(in|out|keys|duration|transition|fx)-([a-z][a-z0-9]*)$/.exec(k);
+    const m = /^data-(in|out|keys|duration|transition|fx|stagger|split|to|path)-([a-z][a-z0-9]*)$/.exec(k);
     if (m && formats.includes(m[2])) continue;
     if (k.startsWith('data-') && formats.includes(k.slice(5))) continue;
     out[k] = v;
   }
   const over = attrs[`data-${format}`];
   if (over) out.style = mergeStyle(attrs.style ?? '', over);
-  for (const p of ['in', 'out', 'keys', 'duration', 'transition', 'fx']) {
+  for (const p of FORMAT_TIMING) {
     const v = attrs[`data-${p}-${format}`];
     if (v != null) out[`data-${p}`] = v;
   }
@@ -787,14 +1534,35 @@ export interface SceneWindow {
   start: number;
   duration: number;
   /** How this scene leaves, overlapping the next one by `transition.duration`. */
-  transition: { kind: (typeof TRANSITION_KINDS)[number]; duration: number };
+  transition: { kind: (typeof TRANSITION_KINDS)[number]; duration: number; /** CSS easing when the attribute names one (`magic 600ms snappy`). */ easing?: string };
 }
 
+/** `fade 500ms`, `magic 600ms snappy`: the kind, then a duration and an easing token in either order. */
 export function parseTransition(v: string | undefined): SceneWindow['transition'] {
-  const [kind, dur] = (v ?? '').trim().split(/\s+/);
+  const [kind, ...rest] = (v ?? '').trim().split(/\s+/);
   if (!kind || !(TRANSITION_KINDS as readonly string[]).includes(kind) || kind === 'cut') return { kind: 'cut', duration: 0 };
-  const d = parseTime(dur);
-  return { kind: kind as SceneWindow['transition']['kind'], duration: d != null && d > 0 ? d : DEFAULT_TRANSITION_MS };
+  let d: number | null = null;
+  let easing: string | undefined;
+  for (const tok of rest) {
+    const t = parseTime(tok);
+    if (t != null && d == null) d = t;
+    else easing ??= easingOf(tok) ?? undefined;
+  }
+  return { kind: kind as SceneWindow['transition']['kind'], duration: d != null && d > 0 ? d : DEFAULT_TRANSITION_MS, ...(easing ? { easing } : {}) };
+}
+
+/** What in a `data-transition` value is not understood: an unknown kind or a word that is neither a duration nor an easing. */
+export function transitionError(v: string): string | null {
+  const [kind, ...rest] = v.trim().split(/\s+/);
+  if (!(TRANSITION_KINDS as readonly string[]).includes(kind)) return `data-transition is cut, fade, push or magic, not "${v}".`;
+  let times = 0;
+  let eases = 0;
+  for (const tok of rest) {
+    if (parseTime(tok) != null && !times) times++;
+    else if (easingOf(tok) && !eases) eases++;
+    else return `data-transition: "${tok}" is neither a duration nor an easing.`;
+  }
+  return null;
 }
 
 /** A scene file's own timing, read from its <section> tag without a DOM. */
@@ -835,16 +1603,23 @@ export function checkScene(doc: DcDoc, id: string, duration?: number): SlideIssu
   const section = doc.elements.find((e) => e.tag === 'section' && !e.parent);
   if (!section) return out;
   const tr = attr(section, 'data-transition');
-  if (tr && !(TRANSITION_KINDS as readonly string[]).includes(tr.trim().split(/\s+/)[0])) out.push({ tid: section.tid, level: 'error', message: `data-transition is cut, fade, push or magic, not "${tr}".` });
+  const trError = tr?.trim() ? transitionError(tr) : null;
+  if (trError) out.push({ tid: section.tid, level: 'error', message: trError });
   const els = doc.elements.filter((e) => e === section || within(e, section));
   // `data-fx-tall` and the like replace the effect in one format, so they are read as data-fx is
   for (const e of els) for (const a of e.attrs) if (/^data-fx-[\w-]+$/.test(a.name)) for (const m of fxIssues(a.value)) out.push({ tid: e.tid, level: 'error', message: m.replace(/^data-fx/, a.name) });
+  const at = new Map(els.map((e, i) => [e, i]));
   const plan = planScene(
-    els.map((e) => ({ tag: e.tag, attrs: Object.fromEntries(e.attrs.map((a) => [a.name, a.value])), text: e.children.some((c) => c.kind === 'el') ? undefined : e.children.map((c) => (c.kind === 'text' ? c.text : '')).join('') })),
+    els.map((e) => ({ tag: e.tag, attrs: Object.fromEntries(e.attrs.map((a) => [a.name, a.value])), text: leafText(e), ...(e.parent && at.has(e.parent) ? { parent: at.get(e.parent)! } : {}) })),
     duration ?? parseTime(attr(section, 'data-duration')) ?? DEFAULT_SCENE_MS,
   );
   for (const i of plan.issues) out.push({ tid: els[i.index].tid, level: i.level, message: `<${els[i.index].tag}> ${i.message}` });
   return out;
+}
+
+/** An element's text when it holds nothing but text (entities read as the browser reads them), else undefined. */
+function leafText(e: DcElement): string | undefined {
+  return e.children.some((c) => c.kind === 'el') ? undefined : decodeEntities(e.children.map((c) => (c.kind === 'text' ? c.text : '')).join(''));
 }
 
 export function within(el: DcElement, root: DcElement): boolean {
@@ -856,25 +1631,43 @@ export function within(el: DcElement, root: DcElement): boolean {
  * When each element of a scene file is on screen, in one format: tid → its
  * window relative to the scene. The section itself is always on screen.
  */
-export function sceneVisibility(
-  doc: DcDoc,
-  format: string,
-  formats: string[],
-): { duration: number; windows: Map<number, { from: number; to: number }>; settled: number } {
+/**
+ * A scene file's section and its descendants as one format shows them: what
+ * `data-only` leaves out is dropped, overrides are merged. The list `planScene`
+ * indexes into, with each entry's element in the parsed file.
+ */
+export function sceneElements(doc: DcDoc, format: string, formats: string[]): { el: DcElement; element: SceneElement }[] {
   const section = doc.elements.find((e) => e.tag === 'section' && !e.parent);
-  const windows = new Map<number, { from: number; to: number }>();
-  if (!section) return { duration: DEFAULT_SCENE_MS, windows, settled: 0 };
-  const shown: { el: DcElement; attrs: Record<string, string> }[] = [];
+  if (!section) return [];
+  const shown: { el: DcElement; element: SceneElement }[] = [];
+  const at = new Map<DcElement, number>();
   for (const e of doc.elements) {
     if (e !== section && !within(e, section)) continue;
     let gone = false;
     for (let p: DcElement | null = e; p; p = p.parent) if (!attrsForFormat(Object.fromEntries(p.attrs.map((a) => [a.name, a.value])), format, formats)) gone = true;
     if (gone) continue;
-    shown.push({ el: e, attrs: attrsForFormat(Object.fromEntries(e.attrs.map((a) => [a.name, a.value])), format, formats)! });
+    const attrs = attrsForFormat(Object.fromEntries(e.attrs.map((a) => [a.name, a.value])), format, formats)!;
+    at.set(e, shown.length);
+    shown.push({ el: e, element: { tag: e.tag, attrs, text: leafText(e), ...(e.parent && at.has(e.parent) ? { parent: at.get(e.parent)! } : {}) } });
   }
-  const duration = parseTime(shown[0]?.attrs['data-duration']) ?? DEFAULT_SCENE_MS;
+  return shown;
+}
+
+/**
+ * When each element of a scene file is on screen, in one format: tid → its
+ * window relative to the scene. The section itself is always on screen.
+ */
+export function sceneVisibility(
+  doc: DcDoc,
+  format: string,
+  formats: string[],
+): { duration: number; windows: Map<number, { from: number; to: number }>; settled: number } {
+  const windows = new Map<number, { from: number; to: number }>();
+  const shown = sceneElements(doc, format, formats);
+  if (!shown.length) return { duration: DEFAULT_SCENE_MS, windows, settled: 0 };
+  const duration = parseTime(shown[0].element.attrs['data-duration']) ?? DEFAULT_SCENE_MS;
   const plan = planScene(
-    shown.map(({ el, attrs }) => ({ tag: el.tag, attrs, text: el.children.some((c) => c.kind === 'el') ? undefined : el.children.map((c) => (c.kind === 'text' ? c.text : '')).join('') })),
+    shown.map((x) => x.element),
     duration,
   );
   for (const v of plan.visible) windows.set(shown[v.index].el.tid, { from: v.from, to: v.to });
@@ -882,7 +1675,7 @@ export function sceneVisibility(
   let arrived = 0;
   let leaving = duration;
   for (const p of plan.plans) {
-    if (p.kind === 'in' || p.kind === 'count') arrived = Math.max(arrived, p.delay + p.duration);
+    if (p.kind === 'in' || p.kind === 'count') arrived = Math.max(arrived, planEnd(p));
     if (p.kind === 'out') leaving = Math.min(leaving, p.delay);
   }
   const settled = Math.max(0, Math.min(arrived, leaving - 1, duration - 1));

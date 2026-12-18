@@ -17,11 +17,14 @@ export default {
   nav: {
     overview: '概览',
     colors: '颜色',
-    type: '文字',
-    space: '间距与圆角',
+    type: '文字排版',
+    spacing: '间距',
+    radius: '圆角',
+    shadow: '阴影',
     doc: '文档',
     components: '组件',
     assets: '资源',
+    files: '文件',
     issues: '问题',
   },
   glance: {
@@ -72,6 +75,21 @@ export default {
     noteSizes: '按穿着这套系统的文档画：它的颜色和字体。字号来自文档，因为这套系统没有文档文字样式。',
     noteAppendix: '生成的“Consuming this system”一节没有画出来。',
   },
+  locked: {
+    why: {
+      code: '这套系统跟着它的代码走：Claude Code 的 /design-sync 每次运行都会重写全部文件。请在代码里改，再运行一次 /design-sync。',
+      off: '这套系统关掉了编辑。',
+    },
+    refused: {
+      code: '这套系统从代码同步而来：请在代码里改并重新运行 /design-sync，或者点“仍在这里编辑”。',
+      off: '这套系统关掉了编辑：点“仍在这里编辑”打开它。',
+    },
+    unlock: '仍在这里编辑',
+    unlocked: {
+      code: '现在可以在这里编辑了。之后再运行 /design-sync 会覆盖这里的改动；撤销可以重新关掉编辑。',
+      off: '已经可以编辑。撤销可以重新关掉。',
+    },
+  },
   section: {
     editLabel: '编辑 {{path}}',
     empty: '在这里写品牌手册：内容原则、视觉基础、图标，配上真实的例子；用法规则要点名 token。',
@@ -81,6 +99,11 @@ export default {
     none: '没有问题：每个 token 都能读。',
   },
   components: {
+    propsLabel: '{{name}} 的属性',
+    prop: '属性',
+    propType: '类型',
+    propNote: '说明',
+    required: '必填',
     previewTitle: '{{comp}} 预览',
     namePrompt: '组件名（英文标识符，如 Button）',
     readmeStub: '一句话说明它是什么、什么时候用。',
@@ -95,6 +118,7 @@ export default {
     bundleHint: 'components/bundle.js 定义 window.{{name}}；每个预览都会先加载它和 tokens.css、bundle.css。',
   },
   assets: {
+    unavailable: '这里无法列出或上传资源。',
     fontSample: 'Aa 字',
     download: '下载',
     downloadName: '下载 {{name}}',
@@ -145,11 +169,25 @@ export default {
     noFonts: '没有字体文件；样式用的是系统字体。',
     uploadFonts: '+ 上传字体文件',
   },
+  lastChange: {
+    line: '最近一次修改：{{by}} · {{when}}',
+    lineVia: '最近一次修改：{{by}}，经由 {{via}} · {{when}}',
+    ci: '这套系统由流水线（{{via}}）写入，下一次运行可能会覆盖这里的修改。',
+  },
+  filesView: {
+    title: '文件',
+    hint: '这套系统文件夹里的全部文件。标着“生成”的（tokens.css、manifest.json、api/ 下的卡片）由页面根据其他文件重写，不要手改。',
+  },
   families: {
-    title: '间距、圆角与阴影',
     spacing: '间距',
     radius: '圆角',
     shadow: '阴影',
+    empty: {
+      spacing: '还没有间距值。',
+      radius: '还没有圆角值。',
+      shadow: '还没有阴影。',
+      other: '还没有 {{name}} 令牌。',
+    },
     value: '{{name}} 的值',
     usageLabel: '{{name}} 的用法',
     usagePlaceholder: '用法',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOC_ELEMENTS, DOC_TAG, consumingGuide, docDecorCss, docLookCss, docLookFromSystem, docRoleReport, markdownToWechat, parseDocDecls, resolveDocDecls, resolveTokens, wechatStyles } from '../src';
+import { DOC_ELEMENTS, DOC_TAG, tokensCard, docDecorCss, docLookCss, docLookFromSystem, docRoleReport, markdownToWechat, parseDocDecls, resolveDocDecls, resolveTokens, wechatStyles } from '../src';
 
 const tokens = (doc: unknown, extra: object = {}) =>
   resolveTokens({
@@ -104,9 +104,9 @@ describe('what a system adds to an element reaches every output the same', () =>
   });
 });
 
-describe('the README appendix', () => {
+describe('the tokens card', () => {
   it('lists what a document adds to its elements, so an agent reading it knows', () => {
-    expect(consumingGuide(tokens(decor))).toMatch(/### Document decorations[\s\S]*`h1`[\s\S]*border-left:6px solid \{accent\}/);
-    expect(consumingGuide(tokens(undefined))).not.toContain('Document decorations');
+    expect(tokensCard(tokens(decor))).toMatch(/## Document decorations[\s\S]*`h1`[\s\S]*border-left:6px solid \{accent\}/);
+    expect(tokensCard(tokens(undefined))).not.toContain('Document decorations');
   });
 });

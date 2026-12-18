@@ -24,11 +24,11 @@ import {
   type QuerySource,
   type ToDash,
 } from '@dc/core';
-import { api } from '../../api';
+import { api, canCallApi } from '../../api';
+import { supports } from '../../sdk/runtime';
 import { display, openPane, toast, useStore } from '../../store';
 import { edit, editParsed } from '../../editEngine';
 import { currentTheme, onTheme } from '../../theme';
-import { at } from '../../base';
 import { t } from '../../i18n';
 import { filesOf, type ImportTarget } from '../ImportHere';
 import { readPref, writePref } from '../../local';
@@ -172,6 +172,12 @@ function failed(message: string, status: DataState['status'] = 'error'): DataSta
   return { ...EMPTY_STATE, status, message, at: Date.now() };
 }
 
+/** Browser-readable data is not a grant to list files or execute a connector. */
+export function sourceUnavailable(src: DatasetJson['source']) {
+  if (src.kind === 'file') return supports('assets') ? null : 'dash.dataset.noFile';
+  return canCallApi('query') ? null : 'dash.dataset.noQuery';
+}
+
 async function fetchText(path: string): Promise<string> {
   const project = useStore.getState().project!;
   const res = await fetch(api.rawUrl(project, path), { cache: 'no-store' });
@@ -183,15 +189,9 @@ async function fetchText(path: string): Promise<string> {
 
 /** Run a query's call with the filters as they are: the answer, or why it failed. */
 export async function runQuery(src: QuerySource, params: Params): Promise<{ ok: true; answer: unknown; ms: number } | { ok: false; state: string; message: string }> {
-  const project = useStore.getState().project!;
-  const res = await fetch(at(`api/projects/${encodeURIComponent(project)}/query`), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ connector: src.connector, tool: src.tool, args: src.args, params }),
-  });
-  const body = await res.json().catch(() => ({ ok: false, state: 'failed', message: res.statusText }));
-  if (!res.ok && body.ok === undefined) return { ok: false, state: 'failed', message: body.error ?? res.statusText };
-  return body;
+  const unavailable = sourceUnavailable(src);
+  if (unavailable) return { ok: false, state: 'unsupported', message: t(unavailable) };
+  return api.query(useStore.getState().project!, { connector: src.connector, tool: src.tool, args: src.args, params });
 }
 
 export async function load(id: string, refresh = false): Promise<void> {
@@ -202,6 +202,8 @@ export async function load(id: string, refresh = false): Promise<void> {
   if (!entry.dataset || entry.error) return setState(id, failed(entry.error ?? 'unreadable'));
   const src = entry.dataset.source;
   loadedFrom[id] = JSON.stringify(src);
+  const unavailable = sourceUnavailable(src);
+  if (unavailable) return setState(id, failed(t(unavailable)));
   if (prev?.status === 'ok' && refresh) setState(id, { ...prev, refreshing: true });
   else setState(id, { ...EMPTY_STATE, status: 'loading' });
   const t0 = performance.now();
@@ -316,17 +318,19 @@ let runsTimer = 0;
 /** The original's runs document, written where Claude Code can read it: .runs.json in the dashboard folder. */
 export function scheduleRuns(): void {
   clearTimeout(runsTimer);
+  const client = api;
+  if (!canCallApi('writeRuns')) return;
   runsTimer = window.setTimeout(() => {
     const project = useStore.getState().project;
-    if (!project) return;
+    if (!project || client !== api) return;
     const { states, report, params, derived } = dget();
     const datasets: Record<string, unknown> = {};
     for (const [id, s] of Object.entries({ ...states, ...derived })) {
       if (s.status === 'loading') continue;
       datasets[id] = { status: s.status === 'ok' ? 'ok' : s.status === 'connect' ? 'absent' : 'failed', message: s.message, rows: s.rows.length || undefined, cut: s.cut, ms: s.ms, at: s.at ? new Date(s.at).toISOString() : undefined };
     }
-    const runs = { at: new Date().toISOString(), params, datasets, marks: report?.marks ?? [], drawn: report?.drawn ?? [], flagged: report?.flagged ?? 0, errors: report?.errors ?? [] };
-    void fetch(at(`api/projects/${encodeURIComponent(project)}/runs`), { method: 'PUT', body: JSON.stringify(runs, null, 1) }).catch(() => {});
+    const runs = { at: new Date().toISOString(), params, datasets, marks: report?.marks ?? [], drawn: report?.drawn ?? [], flagged: report?.flagged ?? 0, errors: report?.errors ?? [], figures: report?.figures ?? [] };
+    void api.writeRuns(project, runs).catch(() => {});
   }, 1500);
 }
 
@@ -374,6 +378,7 @@ export function setMode(mode: 'page' | 'data'): void {
 
 /** Keep a query's current answer as a file everyone sees; readers then never run the query. */
 export async function pauseQuery(id: string): Promise<void> {
+  if (!canCallApi('query') || !canCallApi('upload')) return;
   const project = useStore.getState().project!;
   const d = datasetsOf().find((x) => x.id === id)?.dataset;
   if (!d || d.source.kind !== 'query') return;
@@ -401,6 +406,7 @@ export async function pauseQuery(id: string): Promise<void> {
 }
 
 export function resumeQuery(id: string): void {
+  if (!canCallApi('query')) return;
   editDataset(
     id,
     (cur) => {
@@ -430,6 +436,7 @@ export const dashImport: ImportTarget = {
     return t('dash.import.what');
   },
   run: async (picked) => {
+    if (!canCallApi('assets') || !canCallApi('upload')) throw new Error(t('dash.import.unavailable'));
     const project = useStore.getState().project!;
     const files = filesOf(picked, 'data');
     const taken = new Set([...datasetsOf().map((d) => d.id), ...(await api.assets(project)).map((a) => a.path.replace(/^data\//, '').replace(/\.[^.]+$/, ''))]);

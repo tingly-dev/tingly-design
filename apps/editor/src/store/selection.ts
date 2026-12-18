@@ -35,35 +35,16 @@ export function selKey(s: Sel): string {
   return s.kind === 'el' ? `${s.file}#${s.tid}` : s.kind === 'board' ? s.file : `note:${s.id}`;
 }
 
-/**
- * An element being dragged out of its artboard (`.design/element-move.md`): the editor draws a shadow
- * at `place` (page px), highlights `target`, and lands the element there on release.
- */
-export interface MoveDrag {
-  from: string;
-  tid: number;
-  /** the element's own box in artboard px */
-  rect: { x: number; y: number; w: number; h: number };
-  /** the CSS width the element keeps */
-  width: number;
-  /** pointer in page px */
-  at: { x: number; y: number };
-  /** where inside the element the pointer grabbed it, so that point stays under the pointer */
-  grab: { x: number; y: number };
-  /** where the element started, for the Shift axis constraint */
-  origin: { x: number; y: number };
-  /** the element's top-left in page px after the axis constraint */
-  place: { x: number; y: number };
-  target: string | null;
-  /** the artboard under the pointer is locked: it shows, but the element cannot land there */
-  targetLocked: boolean;
-  alt: boolean;
-  shift: boolean;
-}
-
-export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow' | 'scale';
+export type Tool = 'select' | 'hand' | 'text' | 'frame' | 'section' | 'note' | 'draw' | 'rect' | 'oval' | 'line' | 'arrow' | 'scale';
 
 export interface SelectionState {
+  /** rendered instances per tid, per artboard (for "Repeating group · N items") */
+  counts: Record<string, Record<number, number>>;
+  /** layer-tree hover, mirrored as an outline inside the artboard */
+  layerHover: { file: string; tid: number } | null;
+  /** the form for what the selected element holds (a picture's source, a link's address, a card's parts), opened by a double-click or Enter; see expand.ts */
+  expand: { file: string; tid: number; x: number; y: number; near?: string } | null;
+  runtimeErrors: Record<string, string | null>;
   selection: Selection;
   /** every selected thing; `selection` is the primary (last clicked) member of it */
   selected: Sel[];
@@ -76,7 +57,13 @@ export interface SelectionState {
 }
 
 export function selectionInitial(): SelectionState {
-  return { selection: null, selected: [], tool: 'select', mode: 'edit', inspect: null, lastScale: null };
+  return {
+    counts: {},
+    layerHover: null,
+    expand: null,
+    runtimeErrors: {},
+    selection: null, selected: [], tool: 'select', mode: 'edit', inspect: null, lastScale: null,
+  };
 }
 
 export interface SelectionCtx {

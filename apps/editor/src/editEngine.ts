@@ -33,8 +33,9 @@ import {
   type HumanOp,
 } from '@dc/core';
 import { api } from './api';
+import { previewReadOnly } from './preview';
 import { t } from './i18n';
-import { canvasOf, deckOf, display, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type State } from './store';
+import { canvasOf, deckOf, display, parsed, slideIds, toast, useStore, type FileEntry, type Pending, type Sel, type State } from './store';
 
 // the store and this file import each other: nothing here may touch `useStore` while the modules load
 const get = () => useStore.getState();
@@ -47,7 +48,7 @@ function errorText(e: unknown): string {
 }
 
 let pendingId = 0;
-const pumping = new Set<string>();
+const pumping = new WeakSet<Pending>();
 
 function patchEntry(file: string, fn: (e: FileEntry) => FileEntry): void {
   set((s) => ({ files: { ...s.files, [file]: fn(s.files[file] ?? { server: null, pending: [] }) } }));
@@ -77,6 +78,16 @@ export function enqueueResult(
   opts: EditOptions,
 ): boolean {
   if (optimistic === basis) return false;
+  // a preview shows the change and keeps it here; nothing is queued and nothing is saved
+  if (previewReadOnly()) {
+    set((s) => ({
+      previewEdits: { ...s.previewEdits, [file]: optimistic },
+      ...(opts.undoable !== false
+        ? { undo: capUndo([...s.undo, { file, before: basis, after: optimistic, ...(opts.group ? { group: opts.group } : {}) }]), redo: [] }
+        : {}),
+    }));
+    return true;
+  }
   const item: Pending = { id: ++pendingId, basis, optimistic, apply, actor: opts.actor, summary: opts.summary, prompt: opts.prompt };
   patchEntry(file, (e) => ({ ...e, pending: [...e.pending, item] }));
   if (opts.undoable !== false) set((s) => ({ undo: capUndo([...s.undo, { file, before: basis, after: optimistic, ...(opts.batch ? { batch: opts.batch } : {}), ...(opts.group ? { group: opts.group } : {}) }]), redo: [] }));
@@ -135,28 +146,34 @@ export function editDeck(mutate: (d: DeckJson) => void, summary: string, undoabl
 }
 
 async function pump(file: string): Promise<void> {
-  if (pumping.has(file)) return;
-  pumping.add(file);
+  // Only a pump that still owns this queue may apply a response (also on reopening the same name).
+  let owner: Pending | undefined;
   try {
     for (;;) {
       const entry = get().files[file];
       const item = entry?.pending[0];
       const project = get().project;
-      if (!item || !project) break;
+      if (!item || !project || pumping.has(item)) break;
+      if (owner) pumping.delete(owner);
+      pumping.add(item);
+      owner = item;
       let attempts = 0;
       for (;;) {
         const server = get().files[file]?.server ?? null;
         const base = server?.content ?? '';
+        const stale = () => get().files[file]?.pending[0] !== item;
         let next: string;
         try {
           next = base === item.basis ? item.optimistic : await item.apply(base);
         } catch (e) {
+          if (stale()) return;
           toast(t('app.save.editFailed', { file, error: errorText(e) }), 'error');
           dropFirst(file);
           break;
         }
         let r: Awaited<ReturnType<typeof api.put>>;
         try {
+          if (stale()) return;
           r = await api.put(project, file, {
             content: next,
             baseVersion: server?.version ?? null,
@@ -165,10 +182,12 @@ async function pump(file: string): Promise<void> {
             prompt: item.prompt,
           });
         } catch (e) {
+          if (stale()) return;
           toast(t('app.save.failed', { file, error: (e as Error).message }), 'error');
           dropFirst(file);
           break;
         }
+        if (stale()) return;
         if ('version' in r) {
           patchEntry(file, (e) => ({ server: { content: next, version: r.version }, pending: e.pending.slice(1) }));
           break;
@@ -183,7 +202,7 @@ async function pump(file: string): Promise<void> {
       }
     }
   } finally {
-    pumping.delete(file);
+    if (owner) pumping.delete(owner);
   }
 }
 
@@ -356,6 +375,7 @@ export function undo(): void {
     if (item.batch) batchRemove(item.batch);
     else edit(item.file, (src) => rebaseSwap(src, item.after, item.before), { actor: 'undo', summary: 'undo', undoable: false });
   }
+  pruneSelection();
 }
 
 export function redo(): void {
@@ -366,6 +386,29 @@ export function redo(): void {
     if (item.batch) batchRestore(item.batch);
     else edit(item.file, (src) => rebaseSwap(src, item.before, item.after), { actor: 'undo', summary: 'redo', undoable: false });
   }
+  pruneSelection();
+}
+
+/**
+ * Keep only selections whose target the files still hold: undoing a creation (a
+ * note, a pasted element) leaves nothing selected, so the inspector and the
+ * store agree before the next key. A vanished primary hands over to a member of
+ * the set that remains.
+ */
+function pruneSelection(): void {
+  const s = get();
+  if (!s.selection && !s.selected.length) return;
+  const c = canvasOf(s);
+  const holds = (sel: Sel): boolean => {
+    if (sel.kind === 'note') return !!c.notes[sel.id];
+    if (sel.kind === 'board') return s.kind === 'design' ? !!c.boards[sel.file] : display(s, sel.file) !== undefined;
+    const src = display(s, sel.file);
+    return src !== undefined && !!parsed(src).elements[sel.tid];
+  };
+  const selected = s.selected.filter(holds);
+  const selection = s.selection && holds(s.selection) ? s.selection : (selected.at(-1) ?? null);
+  if (selection === s.selection && selected.length === s.selected.length) return;
+  set({ selected, selection });
 }
 
 /** True while the last step of undo is this group's, so undoing it is undoing exactly that action. */
@@ -438,6 +481,8 @@ export async function waitForSaves(ms = 5000): Promise<boolean> {
 
 /** True when the file is gone (or was never saved); false when it stayed because someone saved it in between. */
 export async function deleteFile(file: string): Promise<boolean> {
+  // a preview never deletes from the project; the kind's index change still shows here (see enqueueResult)
+  if (previewReadOnly()) return false;
   const project = get().project;
   if (!project) return false;
   await savedUpTo(file);

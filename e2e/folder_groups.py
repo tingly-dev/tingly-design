@@ -146,7 +146,10 @@ async def main():
         check(f"a {c['kind']} project's request gets its reference folder, read-only", sent and others in [a[i + 1] for i, x in enumerate(a) if x == '--add-dir'] and f'Edit(/{others}/**)' in a[a.index('--disallowedTools') + 1].split(','), str(a[-8:]))
         call('PUT', f'/api/projects/{n}/references', {'paths': []})
     plain = run_claude(brand, 'tidy')
-    check('a project with no references gets no extra folders', plain and '--disallowedTools' not in plain[0]['args'])
+    plain_args = plain[0]['args'] if plain else []
+    plain_deny = plain_args[plain_args.index('--disallowedTools') + 1].split(',') if '--disallowedTools' in plain_args else []
+    # the product's own source is always closed to edits; only reference paths tell a plain request apart
+    check('a project with no references gets no reference folders', plain and not any(STUDIO in d or ds_path in d for d in plain_deny), str(plain_deny))
 
     st, _ = call('PUT', f'/api/projects/{console}/references', {'paths': []})
     gone = os.path.join(TMP, 'elsewhere')
@@ -156,7 +159,9 @@ async def main():
     st, r = call('GET', f'/api/projects/{console}/references')
     check('a reference whose folder is gone is kept and marked', r['references'][0]['state'] == 'missing', str(r))
     s = run_claude(console, 'again')
-    check('and left out of the request', s and '--disallowedTools' not in s[0]['args'] and gone not in s[0]['args'])
+    s_args = s[0]['args'] if s else []
+    s_deny = s_args[s_args.index('--disallowedTools') + 1].split(',') if '--disallowedTools' in s_args else []
+    check('and left out of the request', s and gone not in s_args and not any(gone in d for d in s_deny), str(s_deny))
     call('PUT', f'/api/projects/{console}/references', {'paths': [ds_path, STUDIO]})
 
     # --- the launcher and the project menu ------------------------------------------------------
@@ -171,7 +176,7 @@ async def main():
             # close the group first so the dialog is what opens it
             for f in call('GET', '/api/folders')[1]['folders']: call('DELETE', f"/api/folders/{f['id']}")
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             await pg.locator('.lnewbtn').click()
             await pg.locator('.menu [data-new="folder"] [role=menuitem], .menu [data-new="folder"] button').first.click()
             dlg = pg.locator('.ldialog.lopen')
@@ -182,11 +187,11 @@ async def main():
             await dlg.locator('button[type=submit]').click()
             sec = pg.locator('.lsection[data-group="studio"]')
             await sec.wait_for()
-            check(f'[{tag}] the folder is a group of the launcher with its six projects and its path', await sec.locator('.lcard[data-project]').count() == 6 and 'dc-folder-groups-e2e/studio' in await sec.locator('.gpath').inner_text())
+            check(f'[{tag}] the folder is a group of the launcher with its six projects and its path', await sec.locator('[data-project]').count() == 6 and 'dc-folder-groups-e2e/studio' in await sec.locator('.gpath').inner_text())
             await sec.scroll_into_view_if_needed()
             await pg.wait_for_timeout(2000)
             await shot(pg, f'launcher-{tag}')
-            first = sec.locator('.lcard[data-project]').first.get_attribute('data-project')
+            first = sec.locator('[data-project]').first.get_attribute('data-project')
             await pg.locator(f'[data-more="{await first}"]').click()
             check(f'[{tag}] a member offers no remove from list', await pg.locator('.menu').get_by_text(re.compile('从列表移除|Remove from list')).count() == 0)
             await pg.keyboard.press('Escape')
@@ -236,4 +241,8 @@ async def main():
     print(f"\n{len(results) - len(failed)}/{len(results)} passed")
     if failed: raise SystemExit(1)
 
-asyncio.run(main())
+# a run stopped by an exception (a timed-out wait) must not leave its projects behind: the next run refuses a dirty projects/
+try:
+    asyncio.run(main())
+finally:
+    cleanup()

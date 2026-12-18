@@ -1,5 +1,6 @@
 export default {
   empty: '文件夹里还没有文件。',
+  generated: '生成',
   loadFailed: '无法列出文件夹内容。',
   menu: {
     putOnCanvas: '放到画布',

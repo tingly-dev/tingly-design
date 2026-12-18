@@ -1,12 +1,15 @@
+import { canReadEntries } from '../../sdk/actions';
+import { supports } from '../../sdk/runtime';
+import { canCallApi } from '../../api';
 import { SideResizer } from '../SideResizer';
 import { ShortcutLine } from '../Shortcuts';
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconButton, Tab, Tabs, Tooltip } from '@mui/material';
 import { attr, isLinkedPicture, layoutFile } from '@dc/core';
-import { display, parsed, useCanvas, useStore } from '../../store';
-import type { PanelTab } from '../../panes';
-import { Close } from '../icons';
+import { display, openPane, parsed, useCanvas, useStore } from '../../store';
+import { paneIds, type PanelTab } from '../../panes';
+import { ChatBody } from '../ChatPane';
+import { chatTab, SideTabs } from './SideTabs';
 import { FilesPane } from '../canvas/FilesPane';
 import { CodeTab } from './panes/CodeTab';
 import { ElementProps } from './props/ElementProps';
@@ -17,6 +20,7 @@ import { LinkedPanel } from './panes/LinkedPanel';
 import { LayerTree } from './layers/LayerTree';
 import { LockNotice } from './LockNotice';
 import { lockOf } from '../../layerFlags';
+import { stageFile } from '../../selection';
 import { BoardProps, ItemProps } from './props/OtherProps';
 import { Field, Row } from './fields';
 import { editCanvas } from '../../editEngine';
@@ -29,10 +33,54 @@ import { TemplateValues, TweaksTab } from './props/TemplateValues';
 import { AnimRow, AudioProps, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
 import { SidebarSection } from '../../ui/sidebar';
 
+/**
+ * The tabs of the canvas, deck and motion column: while the built-in agent is there the
+ * conversation's Agent tab first (the strip scrolls when narrow, and it must stay in sight), then
+ * the inspector's own (Properties, Code, Tweaks, Theme, Files, as the kind and the backend allow). Picking an inspector tab shows the inspector on it; picking
+ * Agent shows the conversation in the same column.
+ */
+function InspectorTabs({ chat }: { chat: boolean }) {
+  const { t } = useTranslation();
+  const { tab, tabs } = useInspectorTabs();
+  const agent = useStore((s) => !!s.kind && paneIds(s.kind).includes('chat'));
+  const all = [...(agent ? [chatTab(t)] : []), ...tabs];
+  return (
+    <SideTabs
+      tabs={all}
+      value={chat ? 'chat' : tab}
+      onChange={(v) => (v === 'chat' ? openPane('chat') : useStore.setState({ pane: 'inspector', panelTab: v as PanelTab }))}
+      label={t('common.pane.inspector')}
+      closeLabel={chat ? t('prompt.chat.close') : undefined}
+    />
+  );
+}
+
+/** Which inspector tabs the open kind and backend offer, and the one showing. */
+function useInspectorTabs(): { tab: PanelTab; tabs: { id: PanelTab; label: string }[] } {
+  const { t } = useTranslation();
+  const rawTab = useStore((s) => s.panelTab);
+  const slides = useStore((s) => s.kind === 'slides');
+  const motion = useStore((s) => s.kind === 'motion');
+  const isCanvas = useStore((s) => s.kind === 'design');
+  // the Theme tab is the canvas's and the deck's; a motion piece opened after one falls back to Properties
+  const themeAvailable = (slides || isCanvas) && supports('designSystems');
+  const filesAvailable = isCanvas && canReadEntries();
+  const tab: PanelTab = rawTab === 'theme' && !themeAvailable ? 'props' : rawTab === 'files' && !filesAvailable ? 'props' : rawTab;
+  const tabs: { id: PanelTab; label: string }[] = [
+    { id: 'props', label: t('panel.tabs.props') },
+    { id: 'code', label: t('panel.tabs.code') },
+    ...(slides || motion ? [] : [{ id: 'tweaks' as const, label: t('panel.tabs.tweaks') }]),
+    ...(themeAvailable ? [{ id: 'theme' as const, label: t('panel.tabs.theme') }] : []),
+    ...(filesAvailable ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
+  ];
+  return { tab, tabs };
+}
+
 /** Layers on top; Properties / Code / Tweaks for whatever is selected below. */
 function Inspector() {
   const { t } = useTranslation();
-  const rawTab = useStore((s) => s.panelTab);
+  const compact = useStore((s) => s.compactInspector);
+  const { tab } = useInspectorTabs();
   const sel = useStore((s) => s.selection);
   const canvas = useCanvas();
   const slides = useStore((s) => s.kind === 'slides');
@@ -40,18 +88,8 @@ function Inspector() {
   const motion = useStore((s) => s.kind === 'motion');
   const audioIndex = useStore((s) => (s.kind === 'motion' ? s.motionView?.audio ?? null : null));
   const isCanvas = useStore((s) => s.kind === 'design');
-  // the Theme tab is the canvas's and the deck's; a motion piece opened after one falls back to Properties
-  const tab: PanelTab = rawTab === 'theme' && !(slides || isCanvas) ? 'props' : rawTab === 'files' && !isCanvas ? 'props' : rawTab;
   // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
-  const onStage = useStore((s) =>
-    s.kind === 'slides' && s.layout
-      ? layoutFile(s.layout)
-      : s.kind === 'slides' && s.slide
-        ? `slides/${s.slide}.html`
-        : s.kind === 'motion' && s.motionView?.scene
-          ? `scenes/${s.motionView.scene}.html`
-          : null,
-  );
+  const onStage = useStore(stageFile);
   const file = sel?.kind === 'el' || sel?.kind === 'board' ? sel.file : !sel && tab === 'code' ? onStage : null;
   const source = useStore((s) => (file ? display(s, file) : undefined));
   const inspect = useStore((s) => s.inspect);
@@ -67,6 +105,10 @@ function Inspector() {
   // the theme is the whole work's, not the selection's: it shows whatever is selected
   if (tab === 'files' && isCanvas) {
     body = <FilesPane />;
+  } else if (isCanvas && !file && tab === 'code') {
+    body = <div className="empty">{t('panel.empty.selectForCode')}</div>;
+  } else if (isCanvas && !file && tab === 'tweaks') {
+    body = sel ? <div className="empty">{t('panel.empty.selectForTweaks')}</div> : <TemplateValues />;
   } else if (multi && tab === 'props') {
     body = <MultiProps />;
   } else if (tab === 'theme' && (slides || isCanvas)) {
@@ -179,7 +221,7 @@ function Inspector() {
         </div>
         {isCanvas && <TemplateValues />}
         <div className="sec">
-          <DsInstall />
+          {canCallApi('installDs') && <DsInstall />}
           <SidebarSection dense title={t('panel.canvas.shortcuts')} sx={{ gap: 1 }}>
             <ShortcutLine kind="design" />
             <p className="hint" style={{ margin: 0 }}>
@@ -191,37 +233,10 @@ function Inspector() {
     );
   }
 
-  const tabs: { id: PanelTab; label: string }[] = [
-    { id: 'props', label: t('panel.tabs.props') },
-    { id: 'code', label: t('panel.tabs.code') },
-    ...(slides || motion ? [] : [{ id: 'tweaks' as const, label: t('panel.tabs.tweaks') }]),
-    ...(slides || isCanvas ? [{ id: 'theme' as const, label: t('panel.tabs.theme') }] : []),
-    ...(isCanvas ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
-  ];
   return (
-    <aside className="panel" aria-label={t('common.pane.inspector')}>
-      <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />
-      <div className="tabs">
-        <Tabs
-          value={tab}
-          onChange={(_, v) => useStore.setState({ panelTab: v as PanelTab })}
-          variant="scrollable"
-          scrollButtons={false}
-          textColor="primary"
-          indicatorColor="primary"
-          aria-label={t('common.pane.inspector')}
-          sx={{ flex: 1, minWidth: 0, minHeight: 40, '& .MuiTab-root': { minHeight: 40, minWidth: 0, px: 1.25 } }}
-        >
-          {tabs.map((x) => (
-            <Tab key={x.id} value={x.id} label={x.label} data-tab={x.id} />
-          ))}
-        </Tabs>
-        <Tooltip title={t('panel.closeTitle')}>
-          <IconButton size="small" className="x" aria-label={t('panel.closeLabel')} onClick={() => useStore.setState({ pane: null })}>
-            <Close />
-          </IconButton>
-        </Tooltip>
-      </div>
+    <aside className="panel" data-compact={compact || undefined} aria-label={t('common.pane.inspector')}>
+      {!compact && <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />}
+      <InspectorTabs chat={false} />
       {motion ? <MotionLayers /> : tab === 'theme' || tab === 'files' ? null : <LayerTree />}
       {tab === 'files' ? (
         <FilesPane />
@@ -237,8 +252,25 @@ function Inspector() {
   );
 }
 
-/** The column on the right: the inspector, or the review's remarks while a review is open. */
+/**
+ * The conversation in the canvas, deck and motion column: the same tabs as the inspector with
+ * Agent picked, then the record and the request bar's input. In a narrow host slot it floats like
+ * the compact inspector does.
+ */
+function AgentPane() {
+  const { t } = useTranslation();
+  const compact = useStore((s) => s.compactInspector);
+  return (
+    <aside className="panel chat-pane" data-compact={compact || undefined} aria-label={t('common.pane.chat')}>
+      {!compact && <SideResizer id="inspector" edge="start" name={t('common.pane.chat')} />}
+      <InspectorTabs chat />
+      <ChatBody />
+    </aside>
+  );
+}
+
+/** The column on the right: the inspector, the conversation's Agent tab, or the review's remarks while a review is open. */
 export function RightPanel() {
-  const reviewing = useStore((s) => s.pane === 'review');
-  return reviewing ? <ReviewPane /> : <Inspector />;
+  const pane = useStore((s) => s.pane);
+  return pane === 'review' ? <ReviewPane /> : pane === 'chat' ? <AgentPane /> : <Inspector />;
 }

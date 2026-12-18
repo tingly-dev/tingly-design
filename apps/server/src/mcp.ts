@@ -11,9 +11,9 @@
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { hasClaudeDesign } from '@dc/core';
+import { hasClaudeDesign, KEY_PROPS, KIND_WORD, MOTION_EDIT_OPS, MOTION_PRESETS, TRANSITION_KINDS, WIZARD_KINDS } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
-import { check, CommandError, create, looksLikePath, exportProject, FORMATS, history, KINDS, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
+import { check, CommandError, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
 import { VERSION } from './layout';
 import { log } from './log';
 import { HttpError } from './store';
@@ -36,10 +36,11 @@ export interface JsonRpc {
 
 const INSTRUCTIONS = `Tingly Design keeps canvases, slides, design systems, dashboards, docs and motion pieces as plain files in project folders; the editor shows every change live.
 Work in this order, one tool per step: \`projects\` (what exists) → \`open\` (enter a project, or make one with kind; returns its folder, outline and the uri of its format reference) → read that reference (a resource) → edit the files in the folder with your own file tools → \`check\` after each edit → \`look\` to see what was drawn → \`export\` for the finished file.
+For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing without a browser and \`motion_edit\` changes it with typed ops instead of hand-written attributes.
 The prompts \`make\` and \`edit\` start this order with the format reference already included.`;
 
 const project = { type: 'string', description: 'A project name from `projects`, or the path to a project folder.' };
-const pick = { type: 'string', description: 'One board (file or title), slide (id or 1-based number; slides pptx also takes a range: 2, 2-4, 1,3-4), doc tab (id or title), design-system view (overview, colors, type, space, components, assets) or motion format; leave out for all.' };
+const pick = { type: 'string', description: 'One board (file or title), slide (id or 1-based number; slides pptx also takes a range: 2, 2-4, 1,3-4), doc tab (id or title), design-system view (overview, colors, type, spacing, radius, shadow, components, assets, files; f:<key> for a further token family) or motion format; leave out for all.' };
 
 const TOOLS = [
   {
@@ -50,7 +51,7 @@ const TOOLS = [
   },
   {
     name: 'open',
-    description: `Enter a project: its folder, outline (boards, slides, scenes, tabs, datasets), its current settings (sizes, installed design systems, motion formats, fps and speed, doc look, dataset sources, design-system themes and tokens: look here instead of guessing from the files) and the resource uri of its format reference, which you read before editing its files. With \`kind\`, creates the project first: \`project\` is then a launcher name or a path to a folder to create it in. Kinds: ${Object.keys(KINDS).filter((k) => k !== 'docs').join(', ')}.`,
+    description: `Enter a project: its folder, outline (boards, slides, scenes, tabs, datasets), its current settings (sizes, installed design systems, motion formats, fps and speed, doc look, dataset sources, design-system themes and tokens: look here instead of guessing from the files) and the resource uri of its format reference, which you read before editing its files. With \`kind\`, creates the project first: \`project\` is then a launcher name or a path to a folder to create it in. Kinds: ${WIZARD_KINDS.join(', ')}.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -108,6 +109,59 @@ const TOOLS = [
     },
   },
   {
+    name: 'motion_outline',
+    description:
+      'A motion piece resolved without a browser: format, size, fps, speed and length, then each scene (start, duration, transition) with its elements: index, tag, id, text, when it is on screen (ms from the scene start) and its timing as the attributes write it (in, out, keys, stagger, split, states (data-to), path, the parent index of a staggered child, the section\'s camera, an element\'s origin and screen: true for the screen layer), the scene\'s beats, for a scene leaving by magic move the pairs of element indexes it carries into the next scene, plus the problems and motion-taste warnings the editor would show, and "cuts" when the piece has more scene changes that carry nothing over than reads as one continuous piece. The index (0 is the section, whose keys are the camera) and the id are how `motion_edit` and `motion_sample` name an element.',
+    inputSchema: { type: 'object', properties: { project, format: { type: 'string', description: 'A format of the piece (default: the primary one).' } }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'motion_sample',
+    description:
+      'What is on screen at given moments of a motion piece, from the same plans the player runs, without a browser: for each time, the scene(s) showing (two during a transition, with its progress) and each element\'s values that differ from rest (opacity, x, y in px, scale, rotate in deg, blur in px, clip 0–100, count progress, and when set: colours, radius, width, height, a state\'s text, how many split pieces are shown, the caret) and whether it is visible. Path moves, the camera and morphs need the layout, so they are left out here (check them in the editor or with look). Use it to answer "is the title fully in by 1.2 s?" before and after an edit. Times are authored time (before speed).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project,
+        at: { type: 'array', items: { type: ['number', 'string'] }, description: 'Times from the start of the piece: numbers are milliseconds, strings may say 1.2s or 500ms.' },
+        only: { type: 'array', items: { type: ['number', 'string'] }, description: 'Only these elements: ids or outline indexes (default: every element with an id, text or timing).' },
+        format: { type: 'string', description: 'A format of the piece (default: the primary one).' },
+      },
+      required: ['project', 'at'],
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'motion_edit',
+    description: `Typed timing edits on a motion piece, applied in order, all or nothing, written as the same attributes a person drags (so they stay editable) and shown live in an open editor. Refused while the editor's own Claude Code is working on the project. Returns each attribute changed (before → after) and the problems and taste warnings of each changed scene. Every op has "op" and "scene" (the scene id); an element is "target": its id or its index from \`motion_outline\` (0 or "section" is the section). Numbers are milliseconds; strings take the attributes' units ("600ms", "1.2s"). Easings: linear, ease, ease-in, ease-out, ease-in-out, smooth, snap, gentle, snappy, bouncy, spring(bounce), spring(stiffness,damping[,mass]), cubic-bezier(a,b,c,d), steps(n). Ops:
+- setEntrance / setExit {target, preset?, duration?, start? (null = automatic), easing?, caret?, caretUntil?, remove?, format?}: only the fields given change; preset is one of ${MOTION_PRESETS.join(', ')} (erase only as an exit) and is needed when there is none yet; caret: true types (type) or erases (erase) the text with a caret, false takes it away, and "type caret" as the preset says the same.
+- setKeys {target, prop (${KEY_PROPS.join(', ')}), keys: [{t, v (a colour string on color / background), easing?}] | null} or {target, value: "x: 0@0 120@2s; scale: 1@0 1.1@4s" | null}, format?.
+- retime {targets? (default: the whole scene, its duration too when scaling), shift?, scale?, anchor?}: new time = anchor + (time − anchor) × scale + shift; durations × scale; entrances, exits, keys, state changes, path moves and split gaps alike, and a staggered child moves with its group (the parent's data-stagger).
+- stagger {targets (in order), each, start?, from? (start, end, center, edges), preset? (for targets with no entrance), explicit?}: when the targets are all the entering children of one parent, listed in source order, the parent gets data-stagger and the children lose their own @start (so they move as a group); otherwise, or with explicit: true, each gets an @start.
+- setStagger {target (a parent), each?, from?, start? (null = with the parent's entrance), easing? (null = evenly), remove?, format?}: data-stagger, how the children's automatic entrances are spaced.
+- setSplit {target (holds only text), by? (chars, words, lines), each? (null = 30/80/150 ms), from?, remove?, format?}: data-split, the entrance and exit play on each piece.
+- setStates {target, steps: [{at, duration? (0 = a cut), easing?, text?, morph?, set?: {opacity, x, y, scale, rotate, blur, color, background, radius, width, height}}] | null} or {target, value: "@2s 300ms; text:Done | @3s; background:#16a34a" | null}, format?: data-to, changes of state at a time.
+- setPath {target, anchor? (center, tip), stops: [{target (an id in the scene), duration?, start? (null = when the move before ends), easing?}] | null} or {target, value: "tip #btn @1.4s, #cta" | null}, format?: data-path, moves onto other elements.
+- setEasing {target or targets, easing, on? (in, out, keys, to, path, all)}.
+- setTransition {kind (${TRANSITION_KINDS.join(', ')}), duration?, easing? (null drops it), format?}: how this scene hands over to the next; a kind change keeps the duration and easing written; magic carries elements with the same data-match (or id) in both scenes.
+- setSceneDuration {duration, format?}.
+- setBeats {beats: [{name, at}] | null} or {value: "hook 0, turn 2.4s" | null}, format?: data-beats, the scene's named moments (its story structure; "end" is predefined).
+- setCamera {shots: [{target (an id, or "all" for the whole frame), zoom? (a factor, or "fit" to fill 80% of the frame with the element), duration?, start?, easing?}] | null} or {value: "all, #chart fit 1.2s @turn gentle" | null}, format?: data-camera on the section, a camera over the layout (it may be larger than the frame).
+- setOrigin {target, origin (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right) | null}: data-origin, where width / height changes grow from and clip keys reveal from.
+- setScreen {target (a child of the section), screen: true | false}: data-screen, the element stays where it stands on screen while the camera (data-camera, the section's keys) moves the world: grain, a vignette, a glow, a caption. Its own entrance, exit and keys still play.
+Every start (start, at, t, caretUntil) also takes a reference instead of ms: "@turn+200ms" (a beat), "#title" (with its entrance), "#title.end-100ms" (when it lands), "#title.out" (when it starts to leave); references keep their anchor through retime. setStates steps take morph: "#id" (take on that element's place, size, corner and colours); setKeys takes the prop clip (percent hidden, from the origin); setEntrance takes caretUntil (when a typed caret goes out). Prefer one scene with beats, a camera and elements that change over many scenes with cuts.
+With "format", the format's own override (data-in-<format> …) is written instead of the shared value.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project,
+        ops: { type: 'array', items: { type: 'object', properties: { op: { type: 'string', enum: [...MOTION_EDIT_OPS] }, scene: { type: 'string' } }, required: ['op', 'scene'] } },
+        dryRun: { type: 'boolean', description: 'Report what would change and write nothing.' },
+      },
+      required: ['project', 'ops'],
+    },
+  },
+  {
     name: 'history',
     description: "A project's change log, newest last: who changed which file (person, jQuery, Claude Code, outside edit) and how.",
     inputSchema: {
@@ -127,7 +181,6 @@ const json = (v: unknown): Content[] => [{ type: 'text', text: JSON.stringify(v)
 
 /** The uri of a kind's format reference, and of one of its pages. */
 const skillUri = (word: string, page?: string) => `tingly-design://skills/${word}${page ? `/${page}` : ''}`;
-const wordOf = (kind: string) => Object.entries(KINDS).find(([w, k]) => k === kind && w !== 'docs')?.[0] ?? kind;
 
 async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
   switch (name) {
@@ -162,6 +215,7 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
     }
     case 'export': {
       const p = await resolveProject(ctx, str(a.project), 'export', 'name');
+      if (p.kind === 'design' && str(a.as)?.toLowerCase() === 'png' && a.scale !== undefined && a.scale !== 1 && a.scale !== 2) throw new CommandError(translator(ctx.lang)('cli.pngScale'));
       const format = Array.isArray(a.format) ? a.format.map(String) : str(a.format)?.split(',').map((f) => f.trim());
       // files go next to the project, never wherever this process happens to run
       const r = await exportProject(ctx, p, { as: str(a.as), out: resolve(p.dir, 'renders'), ...pickFor(p.kind, str(a.pick)), format, scale: typeof a.scale === 'number' ? a.scale : undefined });
@@ -174,6 +228,17 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
       // a run that failed or was stopped still says so in `outcome`, with what it changed before it ended
       return json(r);
     }
+    case 'motion_outline':
+      return json(await motionOutline(ctx, await resolveProject(ctx, str(a.project), 'motion', 'name'), { format: str(a.format) }));
+    case 'motion_sample': {
+      const p = await resolveProject(ctx, str(a.project), 'motion', 'name');
+      const list = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? undefined : [v]);
+      return json(await motionSample(ctx, p, { at: list(a.at), format: str(a.format), only: list(a.only)?.map(String) }));
+    }
+    case 'motion_edit': {
+      const p = await resolveProject(ctx, str(a.project), 'motion', 'name');
+      return json(await motionEdit(ctx, p, { ops: a.ops, dry: a.dryRun === true }));
+    }
     case 'history': {
       const p = await resolveProject(ctx, str(a.project), 'history', 'name');
       return json(await history(ctx, p, { since: str(a.since), limit: typeof a.limit === 'number' ? a.limit : undefined }));
@@ -185,8 +250,8 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
 
 /** A project entered: where it is, what is in it, and which format reference to read before editing it. */
 async function opened(p: Project): Promise<Content[]> {
-  const uri = skillUri(wordOf(p.kind));
-  return [...json({ ...(await outline(p)), kind: p.kind, formatReference: uri }), { type: 'resource_link', uri, name: `${wordOf(p.kind)} format reference`, mimeType: 'text/markdown' }];
+  const uri = skillUri(KIND_WORD[p.kind]);
+  return [...json({ ...(await outline(p)), kind: p.kind, formatReference: uri }), { type: 'resource_link', uri, name: `${KIND_WORD[p.kind]} format reference`, mimeType: 'text/markdown' }];
 }
 
 class RpcError extends Error {
@@ -221,7 +286,7 @@ const PROMPTS = [
     name: 'make',
     description: 'Make a new project of a kind and fill it from a brief, with the kind\'s format reference included.',
     arguments: [
-      { name: 'kind', description: Object.keys(KINDS).filter((k) => k !== 'docs').join(', '), required: true },
+      { name: 'kind', description: WIZARD_KINDS.join(', '), required: true },
       { name: 'name', description: 'A launcher name, or a path to a folder to create it in.', required: true },
       { name: 'brief', description: 'What to make.', required: true },
     ],
@@ -249,15 +314,15 @@ async function getPrompt(ctx: Ctx, name: string, a: Record<string, unknown>) {
     if (!k) throw new CommandError(t('cli.badKind', { kind: str(a.kind) ?? '' }));
     if (!str(a.name)) throw new RpcError(-32602, 'Missing argument: name');
     kind = k;
-    lead = `Make a new ${wordOf(k)} project: call \`open\` with project "${str(a.name)}" and kind "${wordOf(k)}", then fill it. ${STEPS}`;
+    lead = `Make a new ${KIND_WORD[k]} project: call \`open\` with project "${str(a.name)}" and kind "${KIND_WORD[k]}", then fill it. ${STEPS}`;
   } else if (name === 'edit') {
     const p = await resolveProject(ctx, str(a.project), 'list', 'name');
     kind = p.kind;
-    lead = `Change the project "${p.name}" (a ${wordOf(p.kind)}, folder ${p.dir}). Call \`open\` first to see what is in it. ${STEPS}`;
+    lead = `Change the project "${p.name}" (a ${KIND_WORD[p.kind]}, folder ${p.dir}). Call \`open\` first to see what is in it. ${STEPS}`;
   } else {
     throw new RpcError(-32602, `Unknown prompt ${name}`);
   }
-  const uri = skillUri(wordOf(kind));
+  const uri = skillUri(KIND_WORD[kind]);
   const text = (await readResource(uri)) ?? '';
   return {
     description: PROMPTS.find((x) => x.name === name)?.description,
@@ -327,11 +392,11 @@ async function answer(ctx: Ctx, m: JsonRpc): Promise<unknown> {
 }
 
 /** One message in, its reply out; a notification or a client's reply gets none (null). */
-export async function handleMcp(m: JsonRpc, lang: Language, inServer: boolean): Promise<JsonRpc | null> {
+export async function handleMcp(m: JsonRpc, lang: Language, inServer: boolean, signal?: AbortSignal, pngKey?: string): Promise<JsonRpc | null> {
   if (!m || typeof m !== 'object' || m.jsonrpc !== '2.0') return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
   if (typeof m.method !== 'string' || m.id === undefined || m.id === null) return null;
   try {
-    return { jsonrpc: '2.0', id: m.id, result: await answer({ lang, inServer }, m) };
+    return { jsonrpc: '2.0', id: m.id, result: await answer({ lang, inServer, signal, pngKey }, m) };
   } catch (e) {
     const code = e instanceof RpcError ? e.code : -32603;
     return { jsonrpc: '2.0', id: m.id, error: { code, message: (e as Error).message } };

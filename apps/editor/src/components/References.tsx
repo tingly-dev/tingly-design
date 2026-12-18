@@ -1,3 +1,4 @@
+import { editorQuery } from '../sdk/runtime';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProjectCard } from '@dc/core';
@@ -6,7 +7,7 @@ import { toast, useStore } from '../store';
 import { Dialog } from './Dialog';
 import { Chip } from './ui/Chip';
 import { FolderOpen } from './icons';
-import { KindIcon } from './launcher/kinds';
+import { KindIcon } from '@dc/portal/kinds';
 
 /** One thing that can be consulted: where it is, what to call it, and what it is. */
 interface Choice {
@@ -110,7 +111,7 @@ export function ReferencesDialog({ project, onClose, onCount }: { project: strin
 /** The request bar's way in: a chip beside the request's other options, with how many places Claude may read, so the dialog is found where Claude is addressed. */
 export function ReferencesChip() {
   const { t } = useTranslation();
-  const project = new URLSearchParams(location.search).get('p');
+  const project = editorQuery().get('p');
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   useEffect(() => {

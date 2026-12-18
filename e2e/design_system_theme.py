@@ -155,7 +155,7 @@ async def main():
             pg.on('pageerror', lambda e: errs.append(str(e)))
             pg.on('console', lambda m: m.type == 'error' and 'ERR_TUNNEL' not in m.text and errs.append(m.text))
             await pg.goto(BASE + '/')
-            await pg.locator('.lcard[data-project]').first.wait_for()
+            await pg.locator('.lmain [data-project]').first.wait_for()
             for name in (CANVAS, DECK, DOC, PARTIAL_CANVAS):
                 install(name, **{'from': SRC if name != PARTIAL_CANVAS else PARTIAL})
 

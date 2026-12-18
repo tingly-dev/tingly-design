@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { deckSize, faceMarkup, retypeKind, sandboxDoc, slideFile, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
+import { DECK_CSS, deckSize, faceMarkup, isHtmlDeck, retypeKind, sandboxDoc, slideFile, slideHeadMarkup, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
+import { useSlideImages } from './slideImages';
 import { api } from '../../api';
 import { deckOf, display, parsed, toast, useStore } from '../../store';
 import { editElement } from '../../editEngine';
@@ -23,6 +24,8 @@ export interface SceneStage {
   file: string;
   faces: DeckJson['faces'];
   info: MotionStageInfo;
+  /** a motion path's key dot was dragged on the stage */
+  onPathKey?: (m: { tid: number; t: number; dx: number; dy: number }) => void;
 }
 
 /**
@@ -63,17 +66,25 @@ export const SlideFrame = memo(function SlideFrame({
   const boards = useBoardFiles([file]);
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
-  const deckHead = useStore((s) => (scene ? '' : faceMarkup(deckOf(s))));
+  // the deck's typefaces and, in an HTML deck, its shared deck.css (read again when it changes)
+  const deckCss = useStore((s) => (scene ? undefined : display(s, DECK_CSS)));
+  const deck = useStore((s) => (scene ? null : deckOf(s)));
+  const deckHead = useMemo(() => (deck ? slideHeadMarkup(deck, (p) => (p === DECK_CSS ? deckCss : undefined)) : ''), [deck, deckCss]);
+  const html = !scene && isHtmlDeck(deck);
   const faces = scene?.faces;
   const head = useMemo(() => (faces ? faceMarkup({ faces } as DeckJson) : deckHead), [faces, deckHead]);
   const deckW = useStore((s) => deckSize(deckOf(s))[0]);
   const deckH = useStore((s) => deckSize(deckOf(s))[1]);
   const [W, H] = scene?.info.size ?? [deckW, deckH];
-  const drawn = scene ? JSON.stringify([scene.info.format, scene.info.formats, scene.info.size]) : '';
+  const drawn = scene ? JSON.stringify([scene.info.format, scene.info.formats, scene.info.size, scene.info.pathEditable]) : '';
   const t = scene?.info.t ?? 0;
   const landed = !!scene?.info.landed;
   const info = useRef(scene?.info);
   info.current = scene?.info;
+  const onPathKey = useRef(scene?.onPathKey);
+  onPathKey.current = scene?.onPathKey;
+  // a preset tried on the stage while it is hovered in the panel
+  const preview = useStore((s) => (use === 'stage' && scene && s.motionPreview?.file === file ? s.motionPreview : null));
   const selected = useStore((s) => (use === 'stage' && s.selection?.kind === 'el' && s.selection.file === file ? s.selection.tid : null));
   const selectionArr = useStore(
     useShallow((s) => (use === 'stage' ? s.selected.filter((x) => x.kind === 'el' && x.file === file).map((x) => (x as { tid: number }).tid) : [])),
@@ -84,7 +95,8 @@ export const SlideFrame = memo(function SlideFrame({
   const pointers = useRuntimePointers(file);
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
   const mode = use === 'present' ? 'play' : 'edit';
-  const slide = useMemo(() => ({ head, base: project ? api.frameBase(project, assetRev) : '', still: use === 'thumb', size: [W, H] as [number, number] }), [head, project, use, assetRev, W, H]);
+  const images = useSlideImages(project, source, assetRev);
+  const slide = useMemo(() => ({ head, images: images ?? undefined, base: project ? api.frameBase(project, assetRev) : '', still: use === 'thumb', size: [W, H] as [number, number], html }), [head, images, project, use, assetRev, W, H, html]);
   const stepsCb = useRef(onSteps);
   stepsCb.current = onSteps;
 
@@ -174,6 +186,9 @@ export const SlideFrame = memo(function SlideFrame({
           editElement(file, ops);
           break;
         }
+        case 'pathKey':
+          onPathKey.current?.(m);
+          break;
         case 'error':
           useStore.setState((st) => (st.runtimeErrors[file] === m.message ? {} : { runtimeErrors: { ...st.runtimeErrors, [file]: m.message } }));
           break;
@@ -188,15 +203,21 @@ export const SlideFrame = memo(function SlideFrame({
   }, [file, use, scale]);
 
   useEffect(() => {
-    if (!ready || source === undefined) return;
+    if (!ready || source === undefined || images === null) return;
     const motion = drawn ? info.current : undefined;
     frame.current?.contentWindow?.postMessage({ dc: 'render', file, source, files: boards, props: {}, mode, selected, selection: selectionArr, slide, motion }, '*');
-  }, [ready, source, boards, mode, file, selected, selectionArr, slide, drawn]);
+  }, [ready, images, source, boards, mode, file, selected, selectionArr, slide, drawn]);
 
   // moving the playhead only seeks: the scene is not drawn again
   useEffect(() => {
     if (ready && drawn) frame.current?.contentWindow?.postMessage({ dc: 'seek', t, landed }, '*');
   }, [ready, t, landed, drawn]);
+
+  useEffect(() => {
+    if (!ready || !drawn) return;
+    const { file: _f, ...p } = preview ?? { file: '' };
+    frame.current?.contentWindow?.postMessage({ dc: 'motionPreview', preview: preview ? p : null }, '*');
+  }, [ready, drawn, preview]);
 
   useEffect(() => {
     if (ready && use === 'present') frame.current?.contentWindow?.postMessage({ dc: 'step', step }, '*');

@@ -13,6 +13,16 @@ const waiting = new Map<string, (m: FromExecutor) => void>();
 let chain: Promise<unknown> = Promise.resolve();
 let seq = 0;
 
+let listen: AbortController | undefined;
+export function closeExecutor(): void {
+  listen?.abort();
+  frame?.remove();
+  frame = ready = null;
+  for (const [id, finish] of waiting) finish({ dc: 'fail', id, error: t('app.executor.noResponse') });
+  waiting.clear();
+  chain = Promise.resolve();
+}
+
 function boot(): Promise<void> {
   if (ready) return ready;
   ready = new Promise<void>((resolve) => {
@@ -22,6 +32,7 @@ function boot(): Promise<void> {
     frame.tabIndex = -1;
     frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0;pointer-events:none';
     frame.srcdoc = sandboxDoc(SERVER, 'executor');
+    listen = new AbortController();
     window.addEventListener('message', (e) => {
       if (!frame || e.source !== frame.contentWindow) return;
       const m = e.data as FromExecutor;
@@ -33,7 +44,7 @@ function boot(): Promise<void> {
           fn(m);
         }
       }
-    });
+    }, { signal: listen.signal });
     document.body.appendChild(frame);
   });
   return ready;

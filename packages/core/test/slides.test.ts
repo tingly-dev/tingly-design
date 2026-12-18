@@ -4,6 +4,9 @@ import {
   applyHumanOps,
   checkSlide,
   deckOrder,
+  insertPageAfter,
+  pageInsertIndex,
+  reconcileSlideOrder,
   newSlideSource,
   parseDc,
   parseDeck,
@@ -30,6 +33,34 @@ const SLIDE = `<section id="plan" data-transition="fade" style="background:#fbfb
 <aside>Say hi.</aside>
 </section>
 `;
+
+describe('slide and scene insertion', () => {
+  it('keeps indexed slides and appends unlisted files in snapshot order', () => {
+    const order = Object.freeze(['gone', 'b', 'b', 'a']);
+    expect(reconcileSlideOrder(order, ['a', 'b', 'z', 'c', 'z'])).toEqual(['b', 'b', 'a', 'z', 'c']);
+  });
+
+  it('inserts after the first match without changing the replay snapshot', () => {
+    const ids = Object.freeze(['a', 'a', 'b']);
+    expect(insertPageAfter(ids, 'x', 'a')).toEqual(['a', 'x', 'a', 'b']);
+    expect(insertPageAfter(ids, 'x', null)).toEqual(['a', 'a', 'b', 'x']);
+    expect(insertPageAfter([], 'x', null)).toEqual(['x']);
+  });
+
+  it('keeps the original scene slot on replay, while slides locate after deduplication', () => {
+    const replay = Object.freeze(['copy', 'a', 'b']);
+    const unique = replay.filter((id) => id !== 'copy');
+    expect(pageInsertIndex(replay, 'a')).toBe(2);
+    expect(insertPageAfter(unique, 'copy', 'a')).toEqual(['a', 'copy', 'b']);
+    expect(pageInsertIndex(replay, 'gone')).toBe(replay.length);
+    expect(pageInsertIndex(replay, null)).toBe(replay.length);
+  });
+
+  it('appends new pages but prepends copies of an unlisted source', () => {
+    expect(insertPageAfter(['a'], 'x', 'gone')).toEqual(['a', 'x']);
+    expect(insertPageAfter(['a'], 'x', 'gone', 'first')).toEqual(['x', 'a']);
+  });
+});
 
 describe('deck.json', () => {
   it('parses and keeps unknown keys', () => {

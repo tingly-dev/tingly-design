@@ -46,7 +46,7 @@ const dataUrl = (bytes: Uint8Array, mime: string) => {
 
 /** Freeze resource bytes before rendering ANY page. No project URL survives into capture.
  * Reads ordinary runtime DOM exclusively through its bounded opaque-origin bridge. */
-export async function deckSnapshotToPptx(snapshot: DeckSnapshot, options: { signal?: AbortSignal; progress?: (p: DeckPptxProgress) => void } = {}): Promise<{ bytes: Uint8Array; diagnostics: { slide: string; diagnostic: PptxDomDiagnostic }[] }> {
+export async function deckSnapshotToPptx(snapshot: DeckSnapshot, options: { signal?: AbortSignal; readImage?: (src: string, signal: AbortSignal) => Promise<Response>; progress?: (p: DeckPptxProgress) => void } = {}): Promise<{ bytes: Uint8Array; diagnostics: { slide: string; diagnostic: PptxDomDiagnostic }[] }> {
   const controller = new AbortController();
   const abort = () => controller.abort();
   options.signal?.addEventListener('abort', abort, { once: true });
@@ -70,9 +70,9 @@ export async function deckSnapshotToPptx(snapshot: DeckSnapshot, options: { sign
       })]);
     } finally { if (aborted) signal.removeEventListener('abort', aborted); }
   };
-  const get = async (url: string): Promise<{ bytes: Uint8Array; type: string }> => {
+  const get = async (url: string, image?: string): Promise<{ bytes: Uint8Array; type: string }> => {
     check();
-    const response = await fetch(url, { signal, redirect: 'error' });
+    const response = image && options.readImage ? await bounded(options.readImage(image, signal)) : await fetch(url, { signal, redirect: 'error' });
     if (!response.ok || !response.body) throw new Error('resource');
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -128,7 +128,7 @@ export async function deckSnapshotToPptx(snapshot: DeckSnapshot, options: { sign
         if (!localPath(src)) fail(slide.id, 'local-images-only');
         let url = loaded.get(src);
         if (!url) {
-          const file = await get(snapshot.base + src).catch(() => { check(); return fail(slide.id, `image:${src}`); });
+          const file = await get(snapshot.base + src, src).catch(() => { check(); return fail(slide.id, `image:${src}`); });
           const png = file.bytes[0] === 137 && file.bytes[1] === 80;
           const jpeg = file.bytes[0] === 255 && file.bytes[1] === 216;
           if (!png && !jpeg) {
@@ -138,7 +138,7 @@ export async function deckSnapshotToPptx(snapshot: DeckSnapshot, options: { sign
             url = dataUrl(file.bytes, drawn);
             loaded.set(src, url);
             // an SVG keeps its vectors: the capture adds the picture of it readers without SVG show
-            if (drawn === 'image/svg+xml') images[url] = { bytes: file.bytes.slice(), mime: 'image/svg+xml', widthPx: 1, heightPx: 1 };
+            if (drawn === 'image/svg+xml') pageImages[url] = images[url] = { bytes: file.bytes.slice(), mime: 'image/svg+xml', widthPx: 1, heightPx: 1 };
             ops.push({ kind: 'attr', tid: el.tid, name: 'src', value: url });
             continue;
           }

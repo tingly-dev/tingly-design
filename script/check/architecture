@@ -1,0 +1,7 @@
+#!/bin/sh
+# Entry point for the local checks. The name of this file is the check it runs;
+# the logic (commands, timing, summary, --dry-run) is in check.mjs. POSIX sh on
+# purpose: macOS ships bash 3.2, so nothing here may need bash 5.
+set -eu
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+exec node "$DIR/check.mjs" "$(basename "$0")" "$@"

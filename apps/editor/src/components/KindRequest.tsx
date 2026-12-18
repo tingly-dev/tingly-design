@@ -2,14 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { interjectDelegate } from '../claude';
 import { useStore } from '../store';
 import type { LastRun } from '../store/agent';
-import { ContextChip } from './AgentBar';
 import { ImageToggle } from './ImageToggle';
 import { ReferencesChip } from './References';
 
 /**
  * The parts of the shared request bar that every kind handing work to Claude Code writes the same
  * way: the running turn a bar can stop or send a message into, the "set it up" button when this
- * machine has no command, and the options row (what the request is pointed at, references, ImageGen).
+ * machine has no command, and the options row (references and ImageGen).
  * Each kind keeps its own bar, target, placeholder and send; only this wiring is written once.
  */
 
@@ -28,11 +27,10 @@ export function useKindRequest() {
   };
 }
 
-/** The options row of a request bar: what this kind points at, the references, and ImageGen for Claude Code. */
+/** The options row of a request bar: references and ImageGen for Claude Code. */
 export function KindRequestOptions() {
   return (
     <>
-      <ContextChip />
       <ReferencesChip />
       <ImageToggle />
     </>

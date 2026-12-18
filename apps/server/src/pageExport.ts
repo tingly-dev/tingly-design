@@ -5,12 +5,11 @@
  * headless.ts), so the file is the one the button saves. Used by `tingly-design export` and
  * `check --snapshots`; see .design/cli.md §4.
  */
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type LayoutFinding, layoutProbe } from '@dc/core';
 import { log } from './log';
 import { findChrome, launchBrowser } from './chrome';
+import { makeTempDir } from './chromeTemp';
 
 /** A PowerPoint export keeps its own deadline in the page (it grows with the deck, up to ten minutes); this only catches a page that stopped answering. */
 const PPTX_DEADLINE = 660_000;
@@ -54,7 +53,7 @@ export interface PageLayout extends LayoutFinding {
 }
 
 export class PageExportError extends Error {
-  constructor(public code: 'no-chrome' | 'no-editor' | 'failed', message = '') {
+  constructor(public code: 'no-chrome' | 'no-editor' | 'sandbox' | 'disconnected' | 'failed', message = '') {
     super(message || code);
   }
 }
@@ -65,6 +64,7 @@ export interface PageOptions {
   project: string;
   lang: string;
   signal?: AbortSignal;
+  pngChain?: boolean;
   width?: number;
   height?: number;
 }
@@ -111,8 +111,8 @@ export async function exportFromPage(o: PageOptions & { jobs: PageJob[]; layout?
 export async function withPage<T>(o: PageOptions, fn: (page: Page) => Promise<T>): Promise<T> {
   const chrome = findChrome();
   if (!chrome) throw new PageExportError('no-chrome');
-  const tmp = mkdtempSync(join(tmpdir(), 'dc-page-'));
-  const run = launchBrowser({ chrome, tmp, signal: o.signal });
+  const tmp = makeTempDir('page');
+  const run = launchBrowser({ chrome, tmp, lang: o.lang, signal: o.signal, pngChain: o.pngChain });
   try {
     const { cdp } = run;
     const { sessionId, send: s } = await run.page();
@@ -237,6 +237,7 @@ export async function withPage<T>(o: PageOptions, fn: (page: Page) => Promise<T>
     };
     return await fn({ call, quiet, issues, layout });
   } catch (e) {
+    if (o.pngChain && (run.browser.exitCode !== null || run.browser.signalCode !== null || !run.browser.pid)) throw new PageExportError(run.cdp.sandboxBlocked ? 'sandbox' : 'disconnected');
     log('warn', 'page.export.failed', { project: o.project, error: (e as Error).message });
     if (o.signal?.aborted) throw new PageExportError('failed', 'aborted');
     throw e instanceof PageExportError ? e : new PageExportError('failed', (e as Error).message);

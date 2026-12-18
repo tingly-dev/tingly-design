@@ -618,3 +618,20 @@ export function applyThemePlan(source: string, plan: FilePlan | undefined): stri
     return out === value ? undefined : out;
   });
 }
+
+/**
+ * A file as the theme planner reads it. The planner reads declarations in `<style>` blocks and `style`
+ * attributes, so a stylesheet (an HTML deck's `deck.css`) is read as one `<style>` block; any other file
+ * as it is (`.design/slides-html-css.md` §theme).
+ */
+export function themeSourceOf(path: string, text: string): string {
+  return /\.css$/i.test(path) && !/<\/style/i.test(text) ? `<style>${text}</style>` : text;
+}
+
+/** One file with its part of a plan written over it, a stylesheet included (`themeSourceOf`). */
+export function applyThemePlanTo(path: string, text: string, plan: FilePlan | undefined): string {
+  const src = themeSourceOf(path, text);
+  if (src === text) return applyThemePlan(text, plan);
+  const out = applyThemePlan(src, plan);
+  return out.slice('<style>'.length, -'</style>'.length);
+}

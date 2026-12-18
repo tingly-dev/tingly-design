@@ -54,11 +54,15 @@ export function Field({
 }) {
   const [text, setText] = useState(value);
   const focused = useRef(false);
+  // bumped on every commit so the draft re-reads the value even when the commit changed nothing:
+  // a rejected or clamped input must not leave text the field never took (an artboard "abc" wide)
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     if (!focused.current) setText(value);
-  }, [value]);
+  }, [value, reads]);
   const commit = () => {
     if (text !== value) onCommit(text);
+    setReads((n) => n + 1);
   };
   return (
     <label className={`inp ${value === '' && placeholder ? 'computed' : ''}`} style={width ? { flex: `0 0 ${width}px` } : undefined}>

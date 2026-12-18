@@ -11,13 +11,14 @@ import {
   type SearchHit,
 } from '@dc/core';
 import { api } from './api';
+import { editorBody, portalContainer } from './sdk/runtime';
 import { canvasOf, display, openPane, useStore } from './store';
 import { readPref, writePref } from './local';
 import { fitTo, focusBoard } from './components/canvas/view';
 import { openTab, requestDocReveal, docFocus } from './components/docs/docs';
 import { motionLocator } from './components/motion/motion';
 import { useDash } from './components/dash/dash';
-import { useDsView, type DsViewId } from './components/ds/ds';
+import { dsViewId, useDsView } from './components/ds/ds';
 
 /**
  * The editor's half of project-wide search (.design/search.md): the index built
@@ -162,8 +163,8 @@ export function runSearch(query: string): { hits: SearchHit[]; groups: { group: 
 export function openSearch(): void {
   const s = useStore.getState();
   if (!s.kind || s.present) return;
-  if (document.querySelector('[role=dialog]')) return;
-  useSearchFiles.getState().load(s.project!);
+  // another of the editor's dialogs is open; a host's own beside an embedded editor does not count
+  if (portalContainer().querySelector('[role=dialog]') || editorBody().querySelector('[role=dialog]')) return;
   useStore.setState({ searchOpen: true });
 }
 
@@ -229,7 +230,7 @@ export function jumpTo(hit: SearchHit, query = ''): void {
       return;
     }
     case 'design-system': {
-      useDsView.setState({ view: (e.page || 'overview') as DsViewId });
+      useDsView.setState({ view: dsViewId(e.page) ?? 'overview' });
       return;
     }
     case 'dashboard': {

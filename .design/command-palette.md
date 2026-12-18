@@ -4,7 +4,7 @@
 
 ## 问题
 
-项目搜索（[search.md](./search.md)）解决了"这个东西在项目的哪里"，但熟练用户还有另一半问题："怎么不用去工具栏里找就能做这件事"。新建一页、开关对话栏、开始放映、导出、打开设置、看快捷键，今天都要先找到对应的按钮或菜单。Cmd/Ctrl+K 已经是"跳到任何地方"的手势，让它同时成为"做任何事"的手势，比再加一排工具栏更省注意力。
+项目搜索（[search.md](./search.md)）解决了"这个东西在项目的哪里"，但熟练用户还有另一半问题："怎么不用去工具栏里找就能做这件事"。新建一页、开关对话、开始放映、导出、打开设置、看快捷键，今天都要先找到对应的按钮或菜单。Cmd/Ctrl+K 已经是"跳到任何地方"的手势，让它同时成为"做任何事"的手势，比再加一排工具栏更省注意力。
 
 仓库里没有命令注册表或命令执行器：顶栏、菜单和各类动作都各自绑定在组件上。所以这里新增一个小的注册表和匹配器，而不是把各处的按钮改成命令。
 
@@ -21,14 +21,14 @@
 
 - core 的 `packages/core/src/palette.ts`：`COMMANDS`（id、分组、适用的类型、额外关键词）、`commandsFor(kind, title)` 把注册表变成带本地化标题的行、`matchCommands(rows, query)` 做纯匹配和排序。没有 DOM，也没有文案，`pnpm test` 直接测中英文标题、类型禁用、关键词、排序和空查询。
 - 编辑器 `apps/editor/src/palette.ts`：把当前状态翻译成启用 / 禁用（窗口宽度、右侧面板、当前 `FileMenu` 正在提供的导出项、其他项目列表），并执行命令。
-- 命令不可用有原因码：`kind`（当前类型不支持）、`narrow`（窗口放不下对话栏）、`no-target`（没有选中可导出的画板 / 标签页，或这个类型当前没有这种导出条目）、`blocked`。文案在 i18n 的 `palette.reason.*`。
+- 命令不可用有原因码：`kind`（当前类型不支持）、`narrow`（保留的原因码，现在没有命令用它）、`no-target`（没有选中可导出的画板 / 标签页，或这个类型当前没有这种导出条目）、`blocked`。文案在 i18n 的 `palette.reason.*`。
 
 **首批命令（按价值选，不求全）**
 
 | 命令 | 适用类型 | 动作 | 禁用规则 |
 |---|---|---|---|
 | 新建标签页 / 幻灯片 / 画板 / 页面 | docs / slides / canvas / canvas | `addTab`、`addSlide`、`addBoard`、`addPage` | 其他类型为 `kind` |
-| 显示 / 隐藏对话栏 | 全部 | `toggleChat` | 窗口放不下且当前关着 → `narrow` |
+| 显示 / 隐藏对话（右栏的对话页签） | 全部（内建 Agent 可用时；宿主接管时交给宿主） | `toggleChat` | — |
 | 显示 / 隐藏右侧面板 | canvas、slides、motion、dashboard、docs | `togglePane(MAIN_PANE[kind])` | 设计系统没有侧栏 → `kind` |
 | 开始放映 | slides | `startPresent(0)` | 其他类型 → `kind` |
 | 导出为 PDF / PowerPoint / PNG | 各类型支持时 | 调用 `FileMenu` 当前提供的同一项 | 类型不支持 → `kind`；没有可导出的内容 → `no-target` |

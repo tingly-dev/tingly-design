@@ -1,10 +1,11 @@
+import { actionSource } from '../sdk/actions';
+import { runCommand } from '../palette';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ProjectKind } from '@dc/core';
-import { useWindowWidth } from '../hooks';
-import { chatFits, KIND_PANE_IDS, type PaneId } from '../panes';
-import { toggleChat, togglePane, useStore } from '../store';
+import { paneIds, type PaneId } from '../panes';
+import { togglePane, useStore } from '../store';
 import { useDash } from './dash/dash';
 import { useComments, useCurrentTab } from './docs/docs';
 import { CodeI, Conversation, Database, Message, Panel, ReviewI, Spinner } from './icons';
@@ -40,8 +41,8 @@ function ReviewBadge() {
   return count ? <span className="badge blue">{count}</span> : null;
 }
 
-/** What the conversation is doing while its pane is closed: working, a new result or a failure. Opening the pane reads it. */
-function ChatBadge() {
+/** What the conversation is doing while its tab is not showing: working, a new result or a failure. Showing it reads it. */
+export function ChatBadge() {
   const { t } = useTranslation();
   const running = useStore((s) => s.jq.status === 'running' || s.delegates.some((d) => d.state === 'start' || d.state === 'progress'));
   const note = useStore((s) => s.chatNote);
@@ -54,7 +55,7 @@ function ChatBadge() {
   );
 }
 
-const PANE_DEF: Record<PaneId, PaneDef> = {
+const PANE_DEF: Record<Exclude<PaneId, 'chat'>, PaneDef> = {
   inspector: { icon: <Panel />, label: (t) => t('common.pane.inspector'), hint: (t) => t('common.pane.inspectorHint') },
   review: { icon: <ReviewI />, label: (t) => t('review.pane.label'), hint: (t) => t('review.pane.hint'), Badge: ReviewBadge },
   sources: { icon: <Database />, label: (t) => t('dash.sources.label'), Badge: SourcesBadge },
@@ -62,34 +63,37 @@ const PANE_DEF: Record<PaneId, PaneDef> = {
   comments: { icon: <Message />, label: (t) => t('docs.comments.title'), Badge: CommentsBadge },
 };
 
-/** The conversation column: every kind has it, on the left, and it is independent of the right pane. */
+/** The conversation: the Agent tab of every kind's right column while the built-in agent is there. */
 const CHAT_DEF: PaneDef = { icon: <Conversation />, label: (t) => t('common.pane.chat'), hint: (t) => t('common.pane.chatHint'), Badge: ChatBadge };
 
+/** A pane's name, as its top-bar button and its tab in the right column say it. */
+export function paneLabel(id: PaneId, t: TFunction): string {
+  return (id === 'chat' ? CHAT_DEF : PANE_DEF[id]).label(t);
+}
+
 /**
- * The buttons that open a kind's side panes: the conversation first (every kind has it, on the left),
- * then one per pane in the right column, in the same place and look in every kind that has one
- * (`KIND_PANE_IDS`). A kind adds a right pane by listing it there; the bar is not touched.
+ * The buttons that open a kind's right column: the conversation first (the Agent tab, in every kind
+ * while the agent is there, or the host's own chat), then one per pane of the kind, in the same place
+ * and look in every kind that has one (`KIND_PANE_IDS`). A kind adds a pane by listing it there; the
+ * bar is not touched.
  */
 export function PaneToggles({ kind }: { kind: ProjectKind }) {
   const { t } = useTranslation();
   const pane = useStore((s) => s.pane);
-  const chatOpen = useStore((s) => s.chatOpen);
-  const width = useWindowWidth();
-  // the conversation needs room beside the kind's list and right pane; too narrow says why instead of moving it
-  const fits = chatFits(kind, pane, width);
+  const chat = actionSource('chat');
   return (
     <>
-      <BarButton
+      {chat && <BarButton
         icon={CHAT_DEF.icon}
         label={CHAT_DEF.label(t)}
-        title={fits ? CHAT_DEF.hint?.(t) : t('common.pane.chatNarrow')}
-        on={chatOpen}
-        disabled={!fits && !chatOpen}
-        badge={CHAT_DEF.Badge ? <CHAT_DEF.Badge /> : null}
-        onClick={toggleChat}
+        title={chat === 'host' ? t('palette.showChat') : CHAT_DEF.hint?.(t)}
+        on={chat === 'host' ? undefined : pane === 'chat'}
+        badge={chat === 'builtin' && CHAT_DEF.Badge ? <CHAT_DEF.Badge /> : null}
+        onClick={() => runCommand('view.chat', t)}
         data-pane="chat"
-      />
-      {KIND_PANE_IDS[kind].map((id) => {
+      />}
+      {paneIds(kind).map((id) => {
+        if (id === 'chat') return null;
         const def = PANE_DEF[id];
         return (
           <BarButton

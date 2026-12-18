@@ -2,18 +2,18 @@
  * A slide deck: `deck.json` plus one `slides/<id>.html` per slide, the file
  * layout of the original Slides type (there under `project/`). Each slide file
  * is exactly one `<section id="<id>" …>` on the deck’s canvas (1920×1080 by default), written in
- * a closed subset of HTML and inline CSS (see `slides.ts`).
+ * ordinary HTML and CSS sharing `deck.css` (an HTML deck, `deck.json` has `format`), or, in decks made
+ * before that, a closed subset of HTML and inline CSS (see `slideFormat.ts` and `slides.ts`).
  */
 
 import { validSize } from './boardSizes';
 import { PROJECT_KINDS, type ProjectKind } from './kinds';
-import { HIDE_CSS } from './layers';
+import { SLIDE_W, SLIDE_H } from './slideBase';
+export { SLIDE_BASE_CSS, SLIDE_W, SLIDE_H } from './slideBase';
 
-export { PROJECT_KINDS, type ProjectKind } from './kinds';
+export { PROJECT_KINDS, KIND_TRAITS, isPageKind, isDsKind, type ProjectKind, type DsKind } from './kinds';
 
 export const DECK_FILE = 'deck.json';
-export const SLIDE_W = 1920;
-export const SLIDE_H = 1080;
 
 export interface DeckSection {
   description: string;
@@ -47,6 +47,8 @@ export interface DeckJson {
   layouts?: Record<string, DeckLayout>;
   /** The layout the new-slide picker starts on, when the deck has one. */
   defaultLayout?: string;
+  /** Present in an HTML deck: its slides are ordinary HTML and CSS sharing `deck.css` (`slideFormat.ts`). Absent: the inline subset. */
+  format?: { v?: number; shared?: string[] };
   [k: string]: unknown;
 }
 
@@ -136,7 +138,8 @@ export function parseDeck(text: string | undefined): DeckJson {
   }
   const out: DeckJson = {
     ...raw,
-    size: validSize(raw.size) ?? undefined,
+    // the original writes a 4:3 deck as "size":"4:3" (1440×1080)
+    size: validSize(raw.size) ?? ((raw.size as unknown) === '4:3' ? ([1440, 1080] as [number, number]) : undefined),
     v: raw.v ?? 4,
     title: typeof raw.title === 'string' ? raw.title : 'Untitled deck',
     order: [...new Set(order)],
@@ -167,9 +170,29 @@ export function deckOrder(deck: DeckJson, files: Iterable<string>): string[] {
     const id = slideIdOf(f);
     if (id) have.add(id);
   }
-  const out = deck.order.filter((id) => have.has(id));
-  for (const id of [...have].sort()) if (!out.includes(id)) out.push(id);
-  return out;
+  return reconcileSlideOrder(deck.order, [...have].sort());
+}
+
+/** Keep indexed slides still present, then unlisted ones in the caller's snapshot order. */
+export function reconcileSlideOrder(order: readonly string[], ids: readonly string[]): string[] {
+  const remaining = new Set(ids);
+  const out = order.filter((id) => remaining.has(id));
+  for (const id of out) remaining.delete(id);
+  return out.concat([...remaining]);
+}
+
+/** Locate on the supplied snapshot: paste may remove an existing id before or after this step. */
+export function pageInsertIndex(ids: readonly string[], after: string | null, missing: 'first' | 'last' = 'last'): number {
+  if (missing === 'first') return after === null ? 0 : ids.indexOf(after) + 1;
+  const anchor = after ? ids.indexOf(after) : -1;
+  return anchor < 0 ? ids.length : anchor + 1;
+}
+
+/** Slides and scenes: new pages append if the anchor disappeared; copies of unlisted pages go first. */
+export function insertPageAfter(ids: readonly string[], id: string, after: string | null, missing: 'first' | 'last' = 'last'): string[] {
+  const order = ids.slice();
+  order.splice(pageInsertIndex(ids, after, missing), 0, id);
+  return order;
 }
 
 /** The section each slide falls in: a section runs from its `start` to the next section's start. */
@@ -212,7 +235,34 @@ export interface SlidePaint {
 const cleanPaint = (v: string | undefined): string | undefined => (v && /^[^;"<>\\]+$/.test(v.trim()) ? v.trim() : undefined);
 
 /** A new slide. `like` is a neighbour's section style, so a new slide keeps the deck's look. `paint` restyles the default look from a design system. */
-export function newSlideSource(id: string, opts: { like?: string; title?: string; body?: string; size?: [number, number]; titleSize?: number; paint?: SlidePaint } = {}): string {
+export function newSlideSource(
+  id: string,
+  opts: {
+    like?: string;
+    /** an HTML deck: the neighbour's section classes; a slide that has some is drawn by `deck.css`, so the new one carries no look of its own */
+    cls?: string;
+    title?: string;
+    body?: string;
+    size?: [number, number];
+    titleSize?: number;
+    paint?: SlidePaint;
+  } = {},
+): string {
+  const cls = (opts.cls ?? '').replace(/[^A-Za-z0-9_ -]/g, '').trim().replace(/\s+/g, ' ');
+  if (cls) {
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const like = (opts.like ?? '')
+      .split(';')
+      .map((d) => d.trim())
+      .filter((d) => d && /^(background|color|font-family|padding|display|flex-direction|gap)\s*:/.test(d))
+      .join(';')
+      .replace(/"/g, "'");
+    const body = opts.body ?? 'Double-click to edit text, or ask AI below to change this slide.';
+    return `<section id="${id}" class="${cls}"${like ? ` style="${like}"` : ''}>
+<h2>${esc(opts.title ?? 'Title')}</h2>
+${body === '' ? '' : `<p>${esc(body)}</p>\n`}</section>
+`;
+  }
   const [w, h] = deckSize({ size: opts.size });
   const k = Math.min(w / SLIDE_W, h / SLIDE_H);
   const paint = opts.like ? undefined : opts.paint;
@@ -273,32 +323,3 @@ export function googleFace(family: string, weights = '400;700'): [string, DeckFa
   const href = `https://fonts.googleapis.com/css2?family=${family.trim().replace(/\s+/g, '+')}:wght@${weights}&display=swap`;
   return [key, { family: family.trim(), href }];
 }
-
-/** The base stylesheet for the slide subset: tag defaults and what "no display" means. */
-export const SLIDE_BASE_CSS = `
-${HIDE_CSS}
-.dc-slide-host{position:relative;width:${SLIDE_W}px;height:${SLIDE_H}px;overflow:hidden}
-.dc-slide-host section{position:relative;width:${SLIDE_W}px;height:${SLIDE_H}px;overflow:hidden;box-sizing:border-box;font-size:32px;line-height:1.4;font-weight:400}
-.dc-slide-host section *{box-sizing:border-box;margin:0}
-.dc-slide-host section:not([style*=display]),.dc-slide-host section div:not([style*=display]){display:flex;flex-direction:column}
-.dc-slide-host section div[style*=display]{display:flex}
-.dc-slide-host section h1{font-size:96px;font-weight:600;line-height:1.1}
-.dc-slide-host section h2{font-size:64px;font-weight:600;line-height:1.15}
-.dc-slide-host section h3{font-size:44px;font-weight:600;line-height:1.2}
-.dc-slide-host section h1,.dc-slide-host section h2,.dc-slide-host section h3,.dc-slide-host section p{overflow-wrap:break-word}
-.dc-slide-host section ul,.dc-slide-host section ol{padding-left:1.2em}
-.dc-slide-host section li+li{margin-top:.3em}
-.dc-slide-host section [data-text]{gap:.5em}
-.dc-slide-host section [data-text] ul,.dc-slide-host section [data-text] ol{padding-left:var(--dc-indent,1.2em)}
-.dc-slide-host section img{display:block;max-width:none}
-.dc-slide-host section svg{display:block}
-.dc-slide-host section table{border-collapse:collapse;width:100%}
-.dc-slide-host section th,.dc-slide-host section td{padding:.35em .6em;border-bottom:1px solid rgba(127,127,127,.35);text-align:left;vertical-align:top}
-.dc-slide-host section th{font-weight:600}
-.dc-slide-host section hr{border:0;border-top:2px solid currentColor;width:100%;height:0}
-.dc-slide-host section a{color:inherit}
-.dc-slide-host section aside{display:none}
-.dc-slide-host section[hidden]{display:flex}
-.dc-slide-host x-shape,.dc-slide-host x-icon,.dc-slide-host x-embed{display:block}
-.dc-slide-host x-connector{display:block;position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
-`;

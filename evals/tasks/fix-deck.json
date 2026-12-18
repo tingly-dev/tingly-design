@@ -1,0 +1,17 @@
+{
+  "id": "fix-deck",
+  "kind": "slides",
+  "project": "fix-deck",
+  "seed": "fix-deck",
+  "brief": "Check this deck, fix everything the check reports (a placeholder left in, a word broken across lines, a slide that stops early), keeping its look and size, and export the slides as PNG. Make it good, then verify it with the tools.",
+  "export": {
+    "as": "png"
+  },
+  "expect": {
+    "slide": 3
+  },
+  "mustNotContain": [
+    "[__]"
+  ],
+  "verification": "verified"
+}

@@ -3,11 +3,13 @@
  * the server entry both start it through serve.ts (`startServer`).
  */
 import { Hono } from 'hono';
+import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { DS_TOKENS, PROJECT_KINDS, cleanParticipant, type Actor, type ProjectKind, validSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
+import { PROJECT_KINDS, bearerToken, cleanParticipant, type Actor, type ProjectKind, validSize, SIZE_RANGE, takesSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
 import { HttpError, LINKS_ON, folderGroups, openFolderGroup, closeFolderGroup, readRefs, writeRefs, createProject, createProjectIn, inspectFolder, browseFolder, showPath, linkFolder, unlinkProject, isProjectName, kindOf, listProjects, readGroups, resolveKey, setGroup, projectDir, readOne, readProject, removeFile, safeRel, withLock, writeAtomic } from './store';
+import { duplicateProject } from './duplicate';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash';
 import { lineDiffSummary, publish, record } from './hub';
 import { commitFolder, initRepo, repoOf } from './git';
@@ -28,11 +30,13 @@ import { registerDashboards } from './routes/dashboards';
 import { registerRuns } from './routes/runs';
 import { registerAi } from './routes/ai';
 import { registerDelegate } from './routes/delegate';
+import { registerPng } from './routes/png';
 import { registerExport } from './routes/export';
 import { registerHistory } from './routes/history';
 import { registerGit } from './routes/git';
 import { registerVersions } from './routes/versions';
-import { afterTokens, claudeCliReady } from './routes/shared';
+import { registerMotion } from './routes/motion';
+import { afterDsChange, claudeCliReady } from './routes/shared';
 
 const ACTORS: Actor[] = ['human', 'jquery', 'claude', 'external', 'undo'];
 /** The editor window a save came from (`x-dc-client`), passed on with its file event. */
@@ -68,9 +72,40 @@ app.onError((err, c) => {
   return c.json({ error: err.message }, 500);
 });
 
+/** Constant-time comparison, so a token cannot be guessed a character at a time from response timing. */
+function tokenMatches(expected: string, given: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * DC_API_TOKEN: when a deployment sets one, every API request must carry it, as
+ * `Authorization: Bearer <token>` (`bearerToken`) or — for the project event stream, which
+ * `EventSource` opens without headers — as `?token=`. Unset, every route answers exactly as it did
+ * before. A missing or wrong token is HTTP 401 with the stable `unauthorized` code.
+ *
+ * Two GET addresses stay open because the browser loads them without being able to add a header: a
+ * project's raw assets (`/raw/*`: `<img>`, fonts, sandboxed frames) and the files pane's preview
+ * (`/entry`). `/sandbox/*` is static and open as before. Read per request so a test can turn the
+ * token on and off on one running server.
+ */
+app.use('*', async (c, next) => {
+  const expected = process.env.DC_API_TOKEN?.trim();
+  if (!expected) return next();
+  const path = c.req.path;
+  if (path !== '/mcp' && !path.startsWith('/api/')) return next();
+  if (c.req.method === 'GET' && /^\/api\/projects\/[^/]+\/(raw|entry)(\/|$)/.test(path)) return next();
+  const given = bearerToken(c.req.header('authorization')) ?? (path.endsWith('/events') ? (c.req.query('token') || null) : null);
+  if (!given || !tokenMatches(expected, given)) throw new HttpError(401, 'unauthorized');
+  return next();
+});
+
 app.get('/api/health', async (c) => {
   return c.json({
     ok: true,
+    // Keep legacy Node extras enabled: a partial backendCapabilities would disable them.
+    duplicateProject: true,
     imageGen: aiResolved().image.active,
     claudeCli: claudeCliReady(),
     projectsDir: fromRoot(PROJECTS_DIR),
@@ -83,6 +118,12 @@ app.get('/api/health', async (c) => {
     protocol: PROTOCOL,
     basePath: BASE_PATH,
   });
+});
+
+// Do not redirect legacy linked names: duplication accepts managed sources only.
+app.post('/api/projects/:p/duplicate', async (c) => {
+  const name = await duplicateProject(c.req.param('p'), await c.req.text(), trOf(c));
+  return c.json({ name });
 });
 
 /** A request that names a project by a name an earlier version gave it goes to the project's current name, so the hub, the journal and the runs only ever see one key. */
@@ -102,18 +143,19 @@ app.get('/api/resolve/:p', (c) => c.json({ name: resolveKey(c.req.param('p')) })
 
 /** What a new project's starter takes (a size, a look, a template), checked against its kind; `kind` of anything unknown is a canvas. */
 function startOptions(kind: string | undefined, size: unknown, look: unknown, template: unknown): { kind: ProjectKind; opts: { size?: [number, number]; look?: string; template?: string } } {
-  if (size !== undefined && !validSize(size)) throw new HttpError(400, 'badSize');
+  if (size !== undefined && !validSize(size)) throw new HttpError(400, 'badSize', { ...SIZE_RANGE });
   if (look !== undefined && kind !== 'design-system') throw new HttpError(400, 'lookOnlyDs');
   if (look !== undefined && !lookOf(String(look))) throw new HttpError(400, 'badLook', { look: String(look) });
   if (template !== undefined && (typeof template !== 'string' || !template.trim())) throw new HttpError(400, 'badTemplate', { template: String(template) });
   const k: ProjectKind = PROJECT_KINDS.find((x) => x === kind) ?? 'design';
+  if (size !== undefined && !takesSize(k)) throw new HttpError(400, 'sizeNotForKind', { kind: k });
   // a template is checked here too, before a sub-project's folder is linked, so a bad one leaves nothing
   if (template) {
     const tpl = templateOf(String(template));
     if (!tpl) throw new HttpError(400, 'badTemplate', { template: String(template) });
     if (tpl.kind !== k) throw new HttpError(400, 'templateKind', { template: String(template) });
   }
-  return { kind: k, opts: { ...((k === 'motion' || k === 'slides' || k === 'design') && size !== undefined ? { size: validSize(size)! } : {}), ...(look ? { look: String(look) } : {}), ...(template ? { template: String(template) } : {}) } };
+  return { kind: k, opts: { ...(size !== undefined ? { size: validSize(size)! } : {}), ...(look ? { look: String(look) } : {}), ...(template ? { template: String(template) } : {}) } };
 }
 
 /** A new project: `name` is a folder in the projects folder, or `path` is a missing or empty folder anywhere, linked under a name of its own. */
@@ -294,8 +336,8 @@ app.patch('/api/projects/:p', async (c) => {
 
 app.get('/api/projects/:p/files', async (c) => {
   const p = c.req.param('p');
-  // a system made before the README's usage section existed gets it when it is opened
-  await afterTokens(p, 'human');
+  // a system made before its generated files existed (or changed while no server ran) gets them when it is opened
+  await afterDsChange(p, 'human');
   return c.json({ files: await readProject(p) });
 });
 
@@ -327,7 +369,7 @@ app.put('/api/projects/:p/file', async (c) => {
       prompt: body.prompt?.slice(0, 400),
       version,
     });
-    if (rel === DS_TOKENS) await afterTokens(p, actor);
+    await afterDsChange(p, actor, rel);
     return c.json({ version });
   });
 });
@@ -359,6 +401,7 @@ app.delete('/api/projects/:p/file', async (c) => {
     await removeFile(p, rel);
     publish(p, { type: 'delete', path: rel, actor: 'human' });
     await record(p, { actor: 'human', file: rel, summary: 'artboard file deleted' });
+    await afterDsChange(p, 'human', rel);
     return c.json({ ok: true });
   });
 });
@@ -375,8 +418,10 @@ registerHistory(app);
 registerAi(app);
 registerDelegate(app);
 registerExport(app);
+registerPng(app);
 registerGit(app);
 registerVersions(app);
+registerMotion(app);
 
 // ---------------------------------------------------------------- MCP
 
@@ -395,7 +440,7 @@ app.post('/mcp', async (c) => {
     return c.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400);
   }
   const lang = langOf(c);
-  const replies = (await Promise.all((Array.isArray(body) ? body : [body]).map((m) => handleMcp(m, lang, true)))).filter((r) => r !== null);
+  const replies = (await Promise.all((Array.isArray(body) ? body : [body]).map((m) => handleMcp(m, lang, true, c.req.raw.signal, c.req.header('x-dc-png-key'))))).filter((r) => r !== null);
   if (!replies.length) return c.body(null, 202);
   return c.json(Array.isArray(body) ? replies : replies[0]);
 });

@@ -98,6 +98,7 @@ claude mcp add tingly-design -- npx -y tingly-design mcp  # 然后对它说：�
 | [**看板**](docs/zh/guide/dashboard.md) | [`?p=tingly-box-usage-dashboard`](http://localhost:5173/?p=tingly-box-usage-dashboard) | 一个团队三季度经 Tingly Box 网关的用量（演示数据）：两条 SQLite 实时查询、一份 CSV、一份 JSON、按服务商筛选 | `dash.json` + `datasets/` + `files/index.html` + `data/` |
 | [**文档**](docs/zh/guide/docs.md) | [`?p=tingly-design-guide-doc`](http://localhost:5173/?p=tingly-design-guide-doc) | Tingly Design 使用手册：四个标签页、项目类型表、上手清单、代码块和评论 | `doc.json` + `tabs/<id>.md` + `comments.json` |
 | [**动效**](docs/zh/guide/motion.md) | [`?p=tingly-design-motion`](http://localhost:5173/?p=tingly-design-motion) | 36 秒的 Tingly Design 宣传片：一个想法变成设计，人改一行字，AI 接着改，再逐一列出各种类型；同一套场景出 16:9 和 9:16，带独立封面 | `motion.json` + `scenes/<id>.html` |
+| [**动效**](docs/zh/guide/motion.md) | [`?p=tingly-design-one-sentence`](http://localhost:5173/?p=tingly-design-one-sentence) | 一句话、一个 21 秒不切镜头的长镜头：打出的请求变成海报，海报展开成一整套宣传物料，“改成午夜之后”再把它们都换成夜晚；用节拍、镜头、形变和画面层讲完 | `motion.json` + `scenes/film.html` |
 
 设计系统可以装入画布或幻灯片，装入后颜色和文字样式菜单里就能直接选它的 token。
 
@@ -125,6 +126,7 @@ pnpm dev            # 编辑器 http://localhost:5173 ，服务端 :8787
 | `DC_BASE_PATH` | 挂载前缀（如 `/design`，宿主把服务挂在某个路径下时）；不设就是根。 |
 | `DC_EXIT_WITH_STDIN` | 设为 `1` 且 stdin 是宿主保持打开的管道：管道关闭时服务退出。 |
 | `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`、`DC_CLAUDE_API_KEY`、`DC_IMAGE_API_KEY` | 宿主的模型网关和密钥；优先于配置文件里的 `ai` 分区。 |
+| `DC_API_TOKEN` | 可选：设置后每个 API 请求都要带 `Authorization: Bearer <token>`；不设时行为不变。见 [API token](docs/zh/embedding.md#api-token)。 |
 
 文件分区是 `editor`（主题、语言）、`server`（链接、frame-ancestors、启动默认值）、`log`、`tools`（Chrome、沙箱、ffmpeg）、`versions`（版本保留）和 `ai`（AI 模型设置，含密钥）。首启会写一份很小的默认文件；设置对话框只写 `ai`。
 

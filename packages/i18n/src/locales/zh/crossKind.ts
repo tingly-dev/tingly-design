@@ -40,7 +40,7 @@ export default {
   loss: {
     renamed: '为符合目标，id 改成了“{{detail}}”。',
     hiddenRemoved: '它原来被标记为隐藏，新页面是可见的。',
-    transitionMagic: 'magic 过渡在动效里按淡入播放。',
+    transitionMagic: 'magic 过渡在动效里把两边 id 相同的元素移过去，其余淡入淡出。',
     transitionUnknown: '过渡“{{detail}}”无法识别，已去掉。',
     buildsAsEntrances: '{{count}} 个 build 步骤变成了定时入场。',
     timingDropped: '去掉了 {{count}} 个时间属性。',

@@ -39,6 +39,8 @@ export default {
   commandStale: '{{configured}} 没有响应，正在使用自动找到的 {{path}}；清空这一栏即可固定使用它。',
   commandHelp: '在 Windows 终端运行 where claude，在 macOS / Linux 运行 which claude 可以查到路径；也可以安装 Claude Code：',
   commandInstall: '安装 Claude Code',
+  seeGlobal: '让 Claude Code 看到我的全局配置',
+  seeGlobalNote: '关闭时，请求在一个干净的文件夹里运行：不会加载你 ~/.claude 里的 CLAUDE.md、skill 和设置。全局规则也应该作用于设计时再打开。',
   profile: '配置档',
   profileMain: '主 Claude Code 路由',
   profileNote: '留空即用你在 Tingly Box 里给 claude 配的那一套；也可以填其中某个 Claude Code 配置档的名称或 ID（例如 p1）。',

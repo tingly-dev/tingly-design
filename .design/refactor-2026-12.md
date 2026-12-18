@@ -606,7 +606,7 @@ routes/*、serve.ts、delegate.ts 等调用方（零改动）
 
 **第 2 步已实施**：`KindTopBar` 把标题收成数据（`value` / `label` / `hint` / `onRename`，内部仍渲染同一个 `ProjectTitle`），kind 自己的动作继续作为 `children`；`TopBar` 本身的位置、类名、搜索 / 面板 / 同步 / “更多”按钮顺序与 aria 均未改。六个入口（`CanvasTopBar`、`SlidesTopBar`、`MotionApp`、`DsApp`、`DocsApp`、`DashApp`）改用 `KindTopBar`，文档与看板各自的本地 `Title` 函数随之删除。六壳合计 1856 → 1838 行，`TopBar.tsx` +21，净 +3。
 
-**第 3 步已实施**：`KindRequest.tsx` 收走 `PromptBar` 与 `AskClaude` 两处相同的接线——正在运行的 Claude Code turn（stop / 插话）、`claudeCli === false` 时的设置按钮、选项行（`ContextChip`、引用、ImageGen）；各 kind 的 target、placeholder、`onSend`、`context` 与快捷行为仍留在原组件。`RequestBar` 未改，选项行仍是同一组元素同一顺序，按钮类名与 aria 不变。`PromptBar` 153 → 136 行，`AskClaude` 55 → 40 行，新模块 54 行，净 **+22**。
+**第 3 步已实施**：`KindRequest.tsx` 收走 `PromptBar` 与 `AskClaude` 两处相同的接线——正在运行的 Claude Code turn（stop / 插话）、`claudeCli === false` 时的设置按钮、选项行（引用、ImageGen）；各 kind 的 target、placeholder、`onSend`、`context` 与快捷行为仍留在原组件。`RequestBar` 未改，选项行仍是同一组元素同一顺序，按钮类名与 aria 不变。`PromptBar` 153 → 136 行，`AskClaude` 55 → 40 行，新模块 54 行，净 **+22**。
 
 验证：typecheck / test / knip / depcheck 通过（519 模块，0 违规，`no-circular` 0 error）；e2e `chat_panel` 89/89、`fast` 6/6、`follow_up` 15/15、`chat_interject` 24/24、`side_resize` 85/85；六种 × 明暗 × 英文的默认与会话栏打开两种状态在 `origin/main` 与本分支各录一次，24 对全部 **0 像素差异**。
 

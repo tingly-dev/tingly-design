@@ -1,0 +1,21 @@
+{
+  "id": "remarks-deck",
+  "kind": "slides",
+  "project": "remarks-deck",
+  "seed": "edit-deck",
+  "brief": "Review remarks:\n1. slides/solution.html — make the heading say “Three changes that worked”.\n2. slides/plan.html — cut the plan to two priorities, in one sentence.\n3. deck.json — leave every slide in the same order.\nMake the edits they ask for, change nothing else, then verify the deck with the tools and export the slides as PNG.",
+  "export": {
+    "as": "png"
+  },
+  "expect": {
+    "slide": 6
+  },
+  "mustContain": [
+    "Three changes that worked"
+  ],
+  "onlyFiles": [
+    "slides/solution.html",
+    "slides/plan.html"
+  ],
+  "verification": "verified"
+}

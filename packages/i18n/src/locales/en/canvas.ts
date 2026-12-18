@@ -175,12 +175,27 @@ export default {
   export: {
     boardLabel: 'Export {{title}}',
     source: 'Source file (.dc.html)',
-    timeout: 'Export timed out',
+    frameTimeout: 'The artboard’s frame did not become ready in time',
+    drawTimeout: 'The artboard did not finish drawing in time',
+    timeout: 'Taking the picture timed out',
     failed: 'Export failed',
   },
   note: {
     titleLabel: 'Title',
     contentLabel: 'Note text',
+  },
+  section: {
+    untitled: 'Section',
+    defaultName: 'Section {{n}}',
+    label: 'Section {{name}}',
+    nameLabel: 'Section name',
+    hint: 'Drag to move the section with what it holds; double-click to rename',
+  },
+  link: {
+    open: 'Open',
+    openHint: 'Open the work this card points to',
+    missing: '{{name}} (not found)',
+    broken: 'A link that opens nothing',
   },
   menu: {
     savePng: 'Save as PNG',
@@ -226,6 +241,7 @@ export default {
     drag_one: 'Move {{count}} layer',
     drag_other: 'Move {{count}} layers',
     blocked: 'Locked layers stay put. Unlock them first.',
+    root: 'An artboard’s root element cannot move. Move the artboard instead.',
     none: 'No other artboard on this page',
   },
   format: {
@@ -275,6 +291,8 @@ export default {
     stageTab: 'Stages',
     stageTitle: 'Stages:',
     stageHelp: 'the commits of this project, newest first. Jump back writes that stage’s files over the project as one new change — nothing is thrown away, the jump lands in the log, and the toast’s Undo takes the whole batch back (binary assets are not covered). A Claude Code run has to finish first.',
+    git: 'Open Git',
+    noCommits: 'No commits yet.',
     stageEmpty: 'Stages are this project’s commits. Commit above to make the first one.',
     stageJump: 'Jump back',
     stageJumpTitle: 'Jump back to a stage',

@@ -1,0 +1,486 @@
+[
+ {
+  "label": "open writes what is missing and removes a stale card",
+  "method": "GET",
+  "path": "/api/projects/regen/files",
+  "status": 200,
+  "events": [
+   {
+    "type": "file",
+    "path": "tokens.css",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/tokens.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/assets/Marks.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/components/Button.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/components/Badge.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/components/Card.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/components/Eyebrow.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "manifest.json",
+    "actor": "human"
+   },
+   {
+    "type": "delete",
+    "path": "api/components/Gone.md",
+    "actor": "human"
+   }
+  ],
+  "files": {
+   "README.md": "5f3941e8be9977468e876a5553f30463131da9090a78e5f9c57f23b1224f083c",
+   "api/assets/Marks.md": "f468fa5dc278953f598d27ca28a92edac785d2a8baaf7a43a50bf6f43892f195",
+   "api/components/Badge.md": "7337fc6e52e13e0058e4f7eccf75c3477f4ea2241b6e4861e3d57cd52fc855b9",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "b45b139fdf15539bfd503cc35a1efbb841e94aa2595923429f8b823df0bab3e0",
+   "api/tokens.md": "b90488a02455f81a12f2135fb5fb222a33fb60baa3fc570f5ed68cee44d5d6de",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "bd53290eacdf824a4a54d9cd04fcd3a4d17912d58cac1935a7947ae894bd507e",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/README.md": "f515170c78716d9bf9de4257ed69fa16323f9f37fe72fa25836c740c62cbd668",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "f96a3ea01601ac44a0c0f0fdeef04630cd87b859142a18f2517122cd2b033bc6",
+   "manifest.json": "a1960dee69eafe3f72053cba73fd67092be41c9608fb94bf8e31e29995bdac71",
+   "tokens.css": "9502eea475a273b47f66a7217af1d575b21a4b080382ed6d4b6ea8bcbf68a4eb",
+   "tokens.json": "ae1824e857185d40bcf679e3547b0c1966b1aa4e180968257fe3b431a91db46a"
+  }
+ },
+ {
+  "label": "open again changes nothing",
+  "method": "GET",
+  "path": "/api/projects/regen/files",
+  "status": 200,
+  "events": [],
+  "files": {
+   "README.md": "5f3941e8be9977468e876a5553f30463131da9090a78e5f9c57f23b1224f083c",
+   "api/assets/Marks.md": "f468fa5dc278953f598d27ca28a92edac785d2a8baaf7a43a50bf6f43892f195",
+   "api/components/Badge.md": "7337fc6e52e13e0058e4f7eccf75c3477f4ea2241b6e4861e3d57cd52fc855b9",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "b45b139fdf15539bfd503cc35a1efbb841e94aa2595923429f8b823df0bab3e0",
+   "api/tokens.md": "b90488a02455f81a12f2135fb5fb222a33fb60baa3fc570f5ed68cee44d5d6de",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "bd53290eacdf824a4a54d9cd04fcd3a4d17912d58cac1935a7947ae894bd507e",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/README.md": "f515170c78716d9bf9de4257ed69fa16323f9f37fe72fa25836c740c62cbd668",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "f96a3ea01601ac44a0c0f0fdeef04630cd87b859142a18f2517122cd2b033bc6",
+   "manifest.json": "a1960dee69eafe3f72053cba73fd67092be41c9608fb94bf8e31e29995bdac71",
+   "tokens.css": "9502eea475a273b47f66a7217af1d575b21a4b080382ed6d4b6ea8bcbf68a4eb",
+   "tokens.json": "ae1824e857185d40bcf679e3547b0c1966b1aa4e180968257fe3b431a91db46a"
+  }
+ },
+ {
+  "label": "a token changes",
+  "method": "PUT",
+  "path": "/api/projects/regen/file?path=tokens.json",
+  "body": {
+   "content": "{\n  \"name\": \"Tingly Design System\",\n  \"version\": 1,\n  \"meta\": {\n    \"source\": \"The Tingly Box homepage and web UI, shared with Tingly Design's sample projects\"\n  },\n  \"color\": {\n    \"themes\": [\n      {\n        \"id\": \"light\",\n        \"name\": \"Light\"\n      },\n      {\n        \"id\": \"dark\",\n        \"name\": \"Dark\"\n      }\n    ],\n    \"tokens\": [\n      {\n        \"name\": \"paper\",\n        \"value\": {\n          \"light\": \"#123456\",\n          \"dark\": \"#111317\"\n        },\n        \"usage\": \"The page and slide background.\"\n      },\n      {\n        \"name\": \"surface\",\n        \"value\": {\n          \"light\": \"#ffffff\",\n          \"dark\": \"#1a1d23\"\n        },\n        \"usage\": \"Cards, tables, panels and code blocks.\"\n      },\n      {\n        \"name\": \"line\",\n        \"value\": {\n          \"light\": \"#e5e5e0\",\n          \"dark\": \"#2b2f37\"\n        },\n        \"usage\": \"Hairlines: card borders, table rules, dividers.\"\n      },\n      {\n        \"name\": \"ink\",\n        \"value\": {\n          \"light\": \"#16181d\",\n          \"dark\": \"#eceef2\"\n        },\n        \"usage\": \"Titles and body text, on paper and surface.\"\n      },\n      {\n        \"name\": \"ink-muted\",\n        \"value\": {\n          \"light\": \"#4a4f5a\",\n          \"dark\": \"#b3b8c3\"\n        },\n        \"usage\": \"Secondary text and captions, on paper and surface.\"\n      },\n      {\n        \"name\": \"ink-faint\",\n        \"value\": {\n          \"light\": \"#696e79\",\n          \"dark\": \"#8b919d\"\n        },\n        \"usage\": \"Footers, axis labels and timestamps, on paper and surface.\"\n      },\n      {\n        \"name\": \"brand\",\n        \"value\": {\n          \"light\": \"#2563eb\",\n          \"dark\": \"#6d9bff\"\n        },\n        \"usage\": \"Primary actions, links and the one highlighted series, on paper and surface.\"\n      },\n      {\n        \"name\": \"brand-soft\",\n        \"value\": {\n          \"light\": \"#e9effd\",\n          \"dark\": \"#1b2540\"\n        },\n        \"usage\": \"Selected rows, chips and the tint behind brand text.\"\n      },\n      {\n        \"name\": \"positive\",\n        \"value\": {\n          \"light\": \"#15803d\",\n          \"dark\": \"#4ade80\"\n        },\n        \"usage\": \"Healthy, connected and on-target states, on paper and surface.\"\n      },\n      {\n        \"name\": \"negative\",\n        \"value\": {\n          \"light\": \"#b91c1c\",\n          \"dark\": \"#f87171\"\n        },\n        \"usage\": \"Errors and destructive actions, on paper and surface.\"\n      },\n      {\n        \"name\": \"warning\",\n        \"value\": {\n          \"light\": \"#b45309\",\n          \"dark\": \"#f59e0b\"\n        },\n        \"usage\": \"Degraded states and things to watch, on paper and surface.\"\n      },\n      {\n        \"name\": \"accent\",\n        \"value\": \"{brand}\",\n        \"usage\": \"The accent other surfaces pick up; an alias of brand.\"\n      }\n    ]\n  },\n  \"type\": {\n    \"fonts\": [],\n    \"hosted\": [\n      {\n        \"family\": \"Instrument Serif\",\n        \"href\": \"https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap\"\n      },\n      {\n        \"family\": \"Inter\",\n        \"href\": \"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap\"\n      }\n    ],\n    \"families\": {\n      \"display\": \"'Instrument Serif', Georgia, serif\",\n      \"sans\": \"'Inter', Arial, sans-serif\"\n    },\n    \"groups\": [\n      {\n        \"name\": \"Display\",\n        \"family\": \"display\",\n        \"note\": \"Instrument Serif, regular: titles and headline numbers only.\",\n        \"styles\": [\n          {\n            \"name\": \"cover-title\",\n            \"fontSize\": \"136px\",\n            \"lineHeight\": 1,\n            \"fontWeight\": 400,\n            \"letterSpacing\": \"-2px\",\n            \"sample\": \"Meet Tingly\",\n            \"usage\": \"A deck's cover title, once.\"\n          },\n          {\n            \"name\": \"slide-title\",\n            \"fontSize\": \"76px\",\n            \"lineHeight\": 1.05,\n            \"fontWeight\": 400,\n            \"letterSpacing\": \"-1px\",\n            \"sample\": \"Any agent, any model, one endpoint\",\n            \"usage\": \"Every content slide's title, at the top margin; a full sentence that states the point.\"\n          },\n          {\n            \"name\": \"stat\",\n            \"fontSize\": \"72px\",\n            \"lineHeight\": 1.1,\n            \"fontWeight\": 400,\n            \"letterSpacing\": \"-1px\",\n            \"sample\": \"< 1 ms\",\n            \"usage\": \"The one number a slide or card is about.\"\n          }\n        ]\n      },\n      {\n        \"name\": \"Text\",\n        \"family\": \"sans\",\n        \"styles\": [\n          {\n            \"name\": \"lead\",\n            \"fontSize\": \"30px\",\n            \"lineHeight\": 1.55,\n            \"fontWeight\": 400,\n            \"sample\": \"Point every agent at one endpoint and pick any model behind it.\",\n            \"usage\": \"The paragraph under a slide title; ink-muted, at most three lines.\"\n          },\n          {\n            \"name\": \"eyebrow\",\n            \"fontSize\": \"22px\",\n            \"lineHeight\": 1.4,\n            \"fontWeight\": 600,\n            \"letterSpacing\": \"3px\",\n            \"sample\": \"TINGLY BOX · GATEWAY\",\n            \"usage\": \"Product and topic above a title, in capitals, in brand.\"\n          },\n          {\n            \"name\": \"body\",\n            \"fontSize\": \"24px\",\n            \"lineHeight\": 1.5,\n            \"fontWeight\": 400,\n            \"sample\": \"Protocols are translated both ways.\",\n            \"usage\": \"Captions, table text and footers; the smallest size on a slide.\"\n          }\n        ]\n      }\n    ]\n  },\n  \"spacing\": {\n    \"tokens\": [\n      {\n        \"name\": \"space-card-gap\",\n        \"value\": \"10px\",\n        \"usage\": \"Between a number and its caption inside a card.\"\n      },\n      {\n        \"name\": \"space-stack\",\n        \"value\": \"28px\",\n        \"usage\": \"Between eyebrow, title and lead.\"\n      },\n      {\n        \"name\": \"space-card-x\",\n        \"value\": \"32px\",\n        \"usage\": \"A card's side padding (28px top and bottom).\"\n      },\n      {\n        \"name\": \"space-margin\",\n        \"value\": \"128px\",\n        \"usage\": \"The slide margin; 160px at the bottom where a footer sits.\"\n      }\n    ]\n  },\n  \"radius\": {\n    \"tokens\": [\n      {\n        \"name\": \"radius-card\",\n        \"value\": \"14px\",\n        \"usage\": \"Cards, panels, code blocks and charts.\"\n      },\n      {\n        \"name\": \"radius-control\",\n        \"value\": \"10px\",\n        \"usage\": \"Buttons, inputs and badges.\"\n      }\n    ]\n  },\n  \"shadow\": {\n    \"tokens\": [\n      {\n        \"name\": \"raised\",\n        \"value\": {\n          \"light\": \"0 1px 2px rgba(16, 18, 24, 0.04), 0 12px 32px -12px rgba(16, 18, 24, 0.14)\",\n          \"dark\": \"0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.5)\"\n        },\n        \"usage\": \"Menus, popovers and the one featured card on a page; other cards stay flat with a hairline.\"\n      }\n    ]\n  }\n}\n",
+   "baseVersion": "ae1824e85718",
+   "actor": "human"
+  },
+  "status": 200,
+  "events": [
+   {
+    "type": "file",
+    "path": "tokens.json",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "tokens.css",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/tokens.md",
+    "actor": "human"
+   }
+  ],
+  "files": {
+   "README.md": "5f3941e8be9977468e876a5553f30463131da9090a78e5f9c57f23b1224f083c",
+   "api/assets/Marks.md": "f468fa5dc278953f598d27ca28a92edac785d2a8baaf7a43a50bf6f43892f195",
+   "api/components/Badge.md": "7337fc6e52e13e0058e4f7eccf75c3477f4ea2241b6e4861e3d57cd52fc855b9",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "b45b139fdf15539bfd503cc35a1efbb841e94aa2595923429f8b823df0bab3e0",
+   "api/tokens.md": "e09c46fbddb37df5b88b390f340d281df5d00c5195473370345e7c6a18b4ce9b",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "bd53290eacdf824a4a54d9cd04fcd3a4d17912d58cac1935a7947ae894bd507e",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/README.md": "f515170c78716d9bf9de4257ed69fa16323f9f37fe72fa25836c740c62cbd668",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "f96a3ea01601ac44a0c0f0fdeef04630cd87b859142a18f2517122cd2b033bc6",
+   "manifest.json": "a1960dee69eafe3f72053cba73fd67092be41c9608fb94bf8e31e29995bdac71",
+   "tokens.css": "6cd281a47adadaa1d95ea8172a54c5814a52185ddb9c2339ded5dabefb5e8518",
+   "tokens.json": "dace72c22a3d99942b1ab11ebd9cc429cb342bb819b0e0a0e3ab5ac325e1b239"
+  }
+ },
+ {
+  "label": "the index is retitled",
+  "method": "PUT",
+  "path": "/api/projects/regen/file?path=design-system.json",
+  "body": {
+   "content": "{\n  \"v\": 3,\n  \"layout\": \"files\",\n  \"createdOnFiles\": {\n    \"v\": 1,\n    \"at\": \"2026-10-12T09:00:00.000Z\"\n  },\n  \"title\": \"Renamed <System>\",\n  \"namespace\": \"Tingly\",\n  \"libraries\": [],\n  \"sections\": {},\n  \"groups\": [\n    \"Marks\"\n  ],\n  \"assetGroups\": {\n    \"Marks\": {\n      \"name\": \"Marks\",\n      \"tile\": \"l\",\n      \"order\": [\n        \"tingly-mark.svg\",\n        \"tingly-wordmark.svg\"\n      ],\n      \"files\": {}\n    }\n  },\n  \"blobs\": {},\n  \"docs\": {\n    \"readme\": \"project/README.md\",\n    \"sections\": []\n  },\n  \"lastChange\": {\n    \"by\": \"Claude\",\n    \"at\": \"2026-10-12T09:00:00.000Z\",\n    \"via\": \"tingly-design\",\n    \"note\": \"brand values taken from the Tingly Box homepage and web UI\"\n  }\n}\n",
+   "baseVersion": "f96a3ea01601",
+   "actor": "human"
+  },
+  "status": 200,
+  "events": [
+   {
+    "type": "file",
+    "path": "design-system.json",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "tokens.css",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "manifest.json",
+    "actor": "human"
+   }
+  ],
+  "files": {
+   "README.md": "5f3941e8be9977468e876a5553f30463131da9090a78e5f9c57f23b1224f083c",
+   "api/assets/Marks.md": "f468fa5dc278953f598d27ca28a92edac785d2a8baaf7a43a50bf6f43892f195",
+   "api/components/Badge.md": "7337fc6e52e13e0058e4f7eccf75c3477f4ea2241b6e4861e3d57cd52fc855b9",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "b45b139fdf15539bfd503cc35a1efbb841e94aa2595923429f8b823df0bab3e0",
+   "api/tokens.md": "e09c46fbddb37df5b88b390f340d281df5d00c5195473370345e7c6a18b4ce9b",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "bd53290eacdf824a4a54d9cd04fcd3a4d17912d58cac1935a7947ae894bd507e",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/README.md": "f515170c78716d9bf9de4257ed69fa16323f9f37fe72fa25836c740c62cbd668",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "b2f3cd4297954badbc295211e9ef968c830d8a891ac81cef35b000984ee5b5b6",
+   "manifest.json": "cc836dd3de3dd12f61f794cd1d9c40ecfc25ed8e555c74598e673e64446fe56a",
+   "tokens.css": "15369ffd156a784f3a3b5dff58c730ef31b6d5759a636eb7b25b9c6a4e54e096",
+   "tokens.json": "dace72c22a3d99942b1ab11ebd9cc429cb342bb819b0e0a0e3ab5ac325e1b239"
+  }
+ },
+ {
+  "label": "a component README changes",
+  "method": "PUT",
+  "path": "/api/projects/regen/file?path=components%2FBadge%2FREADME.md",
+  "body": {
+   "content": "# Badge\n\nA short status label with a dot. Tone follows meaning: brand for the current selection or plan, positive for healthy or connected, warning for degraded, negative for errors.\n\nA new closing line.\n",
+   "baseVersion": "bd53290eacdf",
+   "actor": "human"
+  },
+  "status": 200,
+  "events": [
+   {
+    "type": "file",
+    "path": "components/Badge/README.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/components/Badge.md",
+    "actor": "human"
+   }
+  ],
+  "files": {
+   "README.md": "5f3941e8be9977468e876a5553f30463131da9090a78e5f9c57f23b1224f083c",
+   "api/assets/Marks.md": "f468fa5dc278953f598d27ca28a92edac785d2a8baaf7a43a50bf6f43892f195",
+   "api/components/Badge.md": "fcd0808af104daddc5b0733ad47f6c277812bd5c2e233678b23f2ffb977559b4",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "b45b139fdf15539bfd503cc35a1efbb841e94aa2595923429f8b823df0bab3e0",
+   "api/tokens.md": "e09c46fbddb37df5b88b390f340d281df5d00c5195473370345e7c6a18b4ce9b",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "50940a8af983191d28427821b52326e45d9a4139bca30defe539fb6180dd3374",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/README.md": "f515170c78716d9bf9de4257ed69fa16323f9f37fe72fa25836c740c62cbd668",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "b2f3cd4297954badbc295211e9ef968c830d8a891ac81cef35b000984ee5b5b6",
+   "manifest.json": "cc836dd3de3dd12f61f794cd1d9c40ecfc25ed8e555c74598e673e64446fe56a",
+   "tokens.css": "15369ffd156a784f3a3b5dff58c730ef31b6d5759a636eb7b25b9c6a4e54e096",
+   "tokens.json": "dace72c22a3d99942b1ab11ebd9cc429cb342bb819b0e0a0e3ab5ac325e1b239"
+  }
+ },
+ {
+  "label": "a component README goes",
+  "method": "DELETE",
+  "path": "/api/projects/regen/file?path=components%2FEyebrow%2FREADME.md&baseVersion=f515170c7871",
+  "status": 200,
+  "events": [
+   {
+    "type": "delete",
+    "path": "components/Eyebrow/README.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "api/components/Eyebrow.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "manifest.json",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "actor": "human"
+   }
+  ],
+  "files": {
+   "README.md": "44bf7486e6218cd009e6b842f3fb88da9e43df94935b62e7f8e7ecc50564f54b",
+   "api/assets/Marks.md": "f468fa5dc278953f598d27ca28a92edac785d2a8baaf7a43a50bf6f43892f195",
+   "api/components/Badge.md": "fcd0808af104daddc5b0733ad47f6c277812bd5c2e233678b23f2ffb977559b4",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "4b0058aaea57041f371d76d9fcee669181cd4b40ff6cde0a0ec49cbd8640b455",
+   "api/tokens.md": "e09c46fbddb37df5b88b390f340d281df5d00c5195473370345e7c6a18b4ce9b",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "50940a8af983191d28427821b52326e45d9a4139bca30defe539fb6180dd3374",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "b2f3cd4297954badbc295211e9ef968c830d8a891ac81cef35b000984ee5b5b6",
+   "manifest.json": "69129348cb7f8fdc3c33721d4546c00e3c9e4da4ba728377f0dc3f08319dba25",
+   "tokens.css": "15369ffd156a784f3a3b5dff58c730ef31b6d5759a636eb7b25b9c6a4e54e096",
+   "tokens.json": "dace72c22a3d99942b1ab11ebd9cc429cb342bb819b0e0a0e3ab5ac325e1b239"
+  }
+ },
+ {
+  "label": "an asset is uploaded",
+  "method": "POST",
+  "path": "/api/projects/regen/assets?dir=assets/Marks&name=dot.svg",
+  "raw": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 2\"><circle cx=\"1\" cy=\"1\" r=\"1\"/></svg>",
+  "status": 200,
+  "events": [
+   {
+    "type": "file",
+    "path": "api/assets/Marks.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "actor": "human"
+   }
+  ],
+  "files": {
+   "README.md": "cadd8bcbdb6577a0b45859da2dc20618c254efcddaf5655a7209922ddbb8e635",
+   "api/assets/Marks.md": "acdcddf3fcb2cf45dbd38a38a5c2b0cad4ba21daabb1820a59e4719558db632f",
+   "api/components/Badge.md": "fcd0808af104daddc5b0733ad47f6c277812bd5c2e233678b23f2ffb977559b4",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "4b0058aaea57041f371d76d9fcee669181cd4b40ff6cde0a0ec49cbd8640b455",
+   "api/tokens.md": "e09c46fbddb37df5b88b390f340d281df5d00c5195473370345e7c6a18b4ce9b",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/dot.svg": "f6254f4b95a8ff7b21f01dc17aba91b9079e39e8aa2559a8d517a8ae5b3372ae",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "50940a8af983191d28427821b52326e45d9a4139bca30defe539fb6180dd3374",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "b2f3cd4297954badbc295211e9ef968c830d8a891ac81cef35b000984ee5b5b6",
+   "manifest.json": "69129348cb7f8fdc3c33721d4546c00e3c9e4da4ba728377f0dc3f08319dba25",
+   "tokens.css": "15369ffd156a784f3a3b5dff58c730ef31b6d5759a636eb7b25b9c6a4e54e096",
+   "tokens.json": "dace72c22a3d99942b1ab11ebd9cc429cb342bb819b0e0a0e3ab5ac325e1b239"
+  }
+ },
+ {
+  "label": "the README is edited (not a source: nothing rebuilt)",
+  "method": "PUT",
+  "path": "/api/projects/regen/file?path=README.md",
+  "body": {
+   "content": "# Only words\n",
+   "baseVersion": "cadd8bcbdb65",
+   "actor": "human"
+  },
+  "status": 200,
+  "events": [
+   {
+    "type": "file",
+    "path": "README.md",
+    "actor": "human"
+   }
+  ],
+  "files": {
+   "README.md": "51e16c48daa4dbef60d3c6aa59c798de3c7ce9b6d782197eaa0d8361263f87e8",
+   "api/assets/Marks.md": "acdcddf3fcb2cf45dbd38a38a5c2b0cad4ba21daabb1820a59e4719558db632f",
+   "api/components/Badge.md": "fcd0808af104daddc5b0733ad47f6c277812bd5c2e233678b23f2ffb977559b4",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "4b0058aaea57041f371d76d9fcee669181cd4b40ff6cde0a0ec49cbd8640b455",
+   "api/tokens.md": "e09c46fbddb37df5b88b390f340d281df5d00c5195473370345e7c6a18b4ce9b",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/dot.svg": "f6254f4b95a8ff7b21f01dc17aba91b9079e39e8aa2559a8d517a8ae5b3372ae",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "50940a8af983191d28427821b52326e45d9a4139bca30defe539fb6180dd3374",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "b2f3cd4297954badbc295211e9ef968c830d8a891ac81cef35b000984ee5b5b6",
+   "manifest.json": "69129348cb7f8fdc3c33721d4546c00e3c9e4da4ba728377f0dc3f08319dba25",
+   "tokens.css": "15369ffd156a784f3a3b5dff58c730ef31b6d5759a636eb7b25b9c6a4e54e096",
+   "tokens.json": "dace72c22a3d99942b1ab11ebd9cc429cb342bb819b0e0a0e3ab5ac325e1b239"
+  }
+ },
+ {
+  "label": "a section is written",
+  "method": "PUT",
+  "path": "/api/projects/regen/file?path=Voice.md",
+  "body": {
+   "content": "# Voice\n\nShort sentences.\n",
+   "baseVersion": null,
+   "actor": "human"
+  },
+  "status": 200,
+  "events": [
+   {
+    "type": "file",
+    "path": "Voice.md",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "manifest.json",
+    "actor": "human"
+   },
+   {
+    "type": "file",
+    "path": "README.md",
+    "actor": "human"
+   }
+  ],
+  "files": {
+   "README.md": "94f1a4378d530d2ddcbe60062b581c7b1ba0fcb12071a2878e24445bc87ec08e",
+   "Voice.md": "9b54c4dfb9ed0d4d030bd42b1071064fd68409745fefacb50528d347b74b163c",
+   "api/assets/Marks.md": "acdcddf3fcb2cf45dbd38a38a5c2b0cad4ba21daabb1820a59e4719558db632f",
+   "api/components/Badge.md": "fcd0808af104daddc5b0733ad47f6c277812bd5c2e233678b23f2ffb977559b4",
+   "api/components/Button.md": "a3893750198d1cad227d53ad72146e5c1dc7491c65f07062cfa3e8b140eacddd",
+   "api/components/Card.md": "887b9489fe5a195a1f8fc39c5a922a2da783191cd04fcc2517816a96bdc7f480",
+   "api/components/Eyebrow.md": "4b0058aaea57041f371d76d9fcee669181cd4b40ff6cde0a0ec49cbd8640b455",
+   "api/tokens.md": "e09c46fbddb37df5b88b390f340d281df5d00c5195473370345e7c6a18b4ce9b",
+   "assets/Marks/README.md": "1c0fc59cda15b07764d09a8033adbc5a019c8b8f6b308f37fc1e5931ece13166",
+   "assets/Marks/dot.svg": "f6254f4b95a8ff7b21f01dc17aba91b9079e39e8aa2559a8d517a8ae5b3372ae",
+   "assets/Marks/tingly-mark.svg": "ab08b47e34b2a1f5960f3c48ded18c08a6da9c2009286c5121c3e58d0be69c0a",
+   "assets/Marks/tingly-wordmark.svg": "1d0a7866e2f3fbc2d3212ce0e5cf03e8f2662f09f78318f2e98a2a487f397745",
+   "components/Badge/README.md": "50940a8af983191d28427821b52326e45d9a4139bca30defe539fb6180dd3374",
+   "components/Badge/preview.html": "143e02e716282532194dbb8a271dd3b62c9bc8dee90a5b8a97d5b6cc95ec6cc3",
+   "components/Button/README.md": "77d731e454ca46865d1a5c6c2b78fed1854016e062d4bbe56f1720e8fb816dbc",
+   "components/Button/preview.html": "d1fa0bd6a809037d9317fdd62954278871e7d88181adace87e04e60ed7fac0b9",
+   "components/Card/README.md": "d6d0eb55985c79e947866b759ee79552f6636f78008d11e6ae0763a4da935925",
+   "components/Card/preview.html": "f8f1e68f165faeacfd8719502ee90519e6facdb15891ebbeebf511d18442f079",
+   "components/Cover/preview.html": "312c5ba640d4b960713cb82b106f5b0a462861b65950310160c91969df12121b",
+   "components/Eyebrow/preview.html": "4dd848fba20dd2a89e46accfd0cea451e5f55a03d65e826ff7af08548dff9fbd",
+   "components/bundle.css": "bf974b7d665d1e61a42fe7aceb885b4b35621186a0aea3f9085cc42a40e52498",
+   "components/bundle.js": "60776f7d8e71f667b425ec5be39975ff88fe0f24e4ae78cdb0f3ecd1939ee1e7",
+   "components/index.d.ts": "78c8c7f8203584a13844a0991f2a5fac9a382edde90a41d937b6b643b27c3024",
+   "design-system.json": "b2f3cd4297954badbc295211e9ef968c830d8a891ac81cef35b000984ee5b5b6",
+   "manifest.json": "ec4e3056c1b8f60ac0523c433b9251759d58a1ef66e269d8a3724ba8a72703d3",
+   "tokens.css": "15369ffd156a784f3a3b5dff58c730ef31b6d5759a636eb7b25b9c6a4e54e096",
+   "tokens.json": "dace72c22a3d99942b1ab11ebd9cc429cb342bb819b0e0a0e3ab5ac325e1b239"
+  }
+ }
+]

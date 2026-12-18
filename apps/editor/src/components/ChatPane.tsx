@@ -1,21 +1,22 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { chatRestWidth, MIN_WORK } from '../panes';
-import { toggleChat, useStore } from '../store';
-import { Close } from './icons';
+import type { ProjectKind } from '@dc/core';
+import { useStore } from '../store';
+import type { SideId } from '../sideWidth';
+import { ColumnTabs } from './panel/SideTabs';
 import { SideResizer } from './SideResizer';
 import { Transcript } from './Transcript';
 
 /**
- * The conversation as the leftmost column (.design/chat-panel.md): the kind's own list moves to its
- * right, the work follows, and the kind's right pane (Properties, Comments, Sources) stays where it
- * is — the conversation and the right pane can be open together. The provider holds the slot the
- * bar's input portals into — no DOM and no containing block — so opening or closing the column never
- * rebuilds the work.
+ * The conversation as the Agent tab of the right column (.design/chat-panel.md): one pane among the
+ * kind's own (Properties, Comments, Sources, Code), shown only while the built-in agent is there.
+ * The provider holds the slot the bar's input portals into — no DOM and no containing block — so
+ * showing or leaving the tab never rebuilds the work, and the draft and a running turn live in the
+ * store, not here.
  */
 
 export interface ChatSlots {
-  /** where the request bar's input goes while the conversation column is open */
+  /** where the request bar's input goes while the Agent tab is showing */
   composer: HTMLElement | null;
   setComposer: (el: HTMLElement | null) => void;
   /** what the bar does with a file or a request taken out of the record */
@@ -25,7 +26,7 @@ export interface ChatSlots {
 const Slots = createContext<ChatSlots>({ composer: null, setComposer: () => {}, bridge: { current: {} } });
 export const useChat = () => useContext(Slots);
 
-/** The one provider around every kind's app: the column's slot for the request bar and the record's bridge. */
+/** The one provider around every kind's app: the Agent tab's slot for the request bar and the record's bridge. */
 export function ChatSlotsProvider({ children }: { children: ReactNode }) {
   const [composer, setComposer] = useState<HTMLElement | null>(null);
   const bridge = useRef<ChatSlots['bridge']['current']>({});
@@ -33,39 +34,63 @@ export function ChatSlotsProvider({ children }: { children: ReactNode }) {
   return <Slots.Provider value={slots}>{children}</Slots.Provider>;
 }
 
-/** The conversation column: its head, the record of every turn and the request bar at its foot. */
-export function ChatPane() {
-  const { t } = useTranslation();
-  const kind = useStore((s) => s.kind);
-  const pane = useStore((s) => s.pane);
+/** The Agent tab's content: the record of every turn and the request bar at its foot. */
+export function ChatBody() {
   const { setComposer, bridge } = useChat();
   const note = useStore((s) => s.chatNote);
+  const focus = useStore((s) => s.chatFocus);
+  const body = useRef<HTMLDivElement>(null);
 
   // looking at the conversation reads what it had to say
   useEffect(() => {
     if (note) useStore.setState({ chatNote: null });
   }, [note]);
 
+  // the bottom feed (or a history row) handed a turn over: scroll the record to it; the newest turn is read at its end
+  useEffect(() => {
+    if (!focus || !body.current) return;
+    const turns = Array.from(body.current.querySelectorAll<HTMLElement>('.turn'));
+    const target = turns.find((el) => el.dataset.turn === focus);
+    if (target) {
+      const feed = body.current.querySelector<HTMLElement>('.chat-feed');
+      if (target === turns[turns.length - 1] && feed) feed.scrollTop = feed.scrollHeight;
+      else target.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }
+    useStore.setState({ chatFocus: null });
+  }, [focus]);
+
   const onOpen = useCallback((f: string) => bridge.current.onOpen?.(f), [bridge]);
   const onReuse = useCallback((p: string) => bridge.current.onReuse?.(p), [bridge]);
 
   return (
-    <aside
-      className="chat-pane"
-      aria-label={t('common.pane.chat')}
-      style={kind ? ({ '--chat-rest': `${chatRestWidth(kind, pane)}px`, '--chat-min': `${MIN_WORK[kind]}px` } as CSSProperties) : undefined}
-    >
-      <header className="chat-head">
-        <b className="chat-title">{t('common.pane.chat')}</b>
-        <button className="ib x" aria-label={t('prompt.chat.close')} title={t('prompt.chat.close')} onClick={toggleChat}>
-          <Close />
-        </button>
-      </header>
-      <div className="chat-body">
+    <>
+      <div className="chat-body" ref={body}>
         <Transcript onOpen={onOpen} onReuse={onReuse} />
       </div>
       <div className="chat-composer-slot" ref={setComposer} />
-      <SideResizer id="chat" edge="end" name={t('prompt.chat.resizeName')} />
+    </>
+  );
+}
+
+/** Which width a kind's right column keeps, so the Agent tab is as wide as the pane beside it. */
+const COLUMN: Record<Exclude<ProjectKind, 'design' | 'slides' | 'motion'>, SideId> = {
+  docs: 'docrail',
+  dashboard: 'dashside',
+  'design-system': 'chat',
+};
+
+/**
+ * The right column showing the Agent tab in the kinds whose column is not the inspector (docs,
+ * dashboards, design systems): the column's tabs, then the conversation. Canvas, slides and motion
+ * draw the same body under the inspector's tabs (`RightPanel`).
+ */
+export function ChatColumn({ kind }: { kind: keyof typeof COLUMN }) {
+  const { t } = useTranslation();
+  return (
+    <aside className="chat-pane" aria-label={t('common.pane.chat')} data-kind={kind}>
+      <SideResizer id={COLUMN[kind]} edge="start" name={t('common.pane.chat')} />
+      <ColumnTabs kind={kind} pane="chat" />
+      <ChatBody />
     </aside>
   );
 }

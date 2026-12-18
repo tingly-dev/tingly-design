@@ -1,3 +1,7 @@
+import { IconGitBranch } from '@tabler/icons-react';
+import { runCommand } from '../palette';
+import { actionSource } from '../sdk/actions';
+import { host, supports } from '../sdk/runtime';
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ISSUES_URL, REPO_URL } from '../links';
@@ -12,6 +16,7 @@ import { PaneToggles } from './panes';
 import { ProjectMenu } from './ProjectMenu';
 import { SyncStatus } from './SyncStatus';
 import { BarButton } from './BarButton';
+import { editorUrl, previewReadOnly } from '../preview';
 
 export { BarButton };
 
@@ -43,7 +48,8 @@ export function ProjectTitle({ value, label, hint, onRename }: { value: string; 
  * repository, the language and the look of the editor. A person who wants one knows what it is
  * called; the bar does not need four more icons to say so.
  */
-function MoreMenu() {
+/** In a host the language and the look are the host's, and the links are ours: only the keys stay. */
+function MoreMenu({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -73,6 +79,7 @@ function MoreMenu() {
       {pos && (
         <Menu x={pos.x} y={pos.y} align="right" label={t('common.more')} onClose={close}>
           <MenuItem icon={<Keyboard />} label={t('common.shortcut.title')} keys="?" onSelect={() => (useStore.setState({ shortcutsOpen: true }), close())} />
+          {!embedded && <>
           {link(ISSUES_URL, <Bug />, t('launcher.links.report'), 'report')}
           {link(REPO_URL, <Star />, t('launcher.links.star'), 'star')}
           <MenuDivider />
@@ -99,6 +106,7 @@ function MoreMenu() {
               ))}
             </>
           )}
+          </>}
         </Menu>
       )}
     </>
@@ -109,17 +117,34 @@ function MoreMenu() {
 export function TopBar({ title, children }: { title: ReactNode; children?: ReactNode }) {
   const { t } = useTranslation();
   const kind = useStore((s) => s.kind);
+  const project = useStore((s) => s.project);
+  // a kind preview says so where every kind already shows what this window is, and offers the real editor
+  const preview = previewReadOnly();
+  const git = actionSource('git');
+  if (host && !host.topBar) return null;
   return (
     <header className="topbar dashbar" role="banner" aria-label={t('common.topbar.label')}>
       <ProjectMenu />
+      {preview && (
+        <span className="tb previewchip" data-preview="" title={t('app.preview.readOnly')}>
+          {t('app.preview.badge')}
+        </span>
+      )}
       {title}
       <div className="grow" />
       {children}
+      {!host && preview && supports('write') && project && (
+        <a className="tb previewopen" href={editorUrl(project)} title={t('app.preview.readOnly')} data-preview-open="">
+          {t('app.preview.open')}
+        </a>
+      )}
       {kind && <BarButton icon={<SearchIcon />} label={t('common.search')} title={t('search.title')} onClick={openSearch} data-search="" />}
       {kind && <PaneToggles kind={kind} />}
-      <SyncStatus />
-      <span className="tsep" />
-      <MoreMenu />
+      {supports('history') && <SyncStatus />}
+      {(git === 'host' || (git && !supports('history'))) && (
+        <BarButton icon={<IconGitBranch size={16} />} label={t('canvas.journal.git')} data-git="" onClick={() => runCommand('project.git', t)} />
+      )}
+      <span className="tsep" /><MoreMenu embedded={!!host} />
     </header>
   );
 }

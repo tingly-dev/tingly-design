@@ -110,7 +110,7 @@ async def main():
 
             # --- the conversation pane, canvas ---------------------------------------------
             await pg.goto(f'{base}/?p=tingly-box-console-canvas')
-            await pg.evaluate("localStorage.setItem('dc.chat', '1')")
+            await pg.evaluate("localStorage.setItem('dc.pane.design', 'chat')")
             await pg.goto(f'{base}/?p=tingly-box-console-canvas')
             await pg.wait_for_selector('.board')
             await pg.wait_for_timeout(800)
@@ -148,7 +148,7 @@ async def main():
             check('…and the element was not duplicated', count() == before, (before, count()))
 
             # --- the bottom bar: the run card and the history --------------------------------
-            await pg.evaluate("localStorage.setItem('dc.chat', '0')")
+            await pg.evaluate("localStorage.setItem('dc.pane.design', 'inspector')")
             await pg.goto(f'{base}/?p=tingly-box-console-canvas')
             await pg.wait_for_selector('.board')
             await pg.wait_for_timeout(800)
@@ -156,15 +156,22 @@ async def main():
             await bar.locator('textarea').fill('再改一次')
             await bar.locator('textarea').press('Enter')
             await expect(pg.locator('.runfeed')).to_contain_text('Claude Code 完成', timeout=20000)
-            await copy_checks('bottom bar', pg.locator('.runfeed'), ANSWER)
+            check('the bottom card keeps the answer out of it', await pg.locator('.runfeed .run-result').count() == 0)
+            # the card hands the answer to the conversation column, where it stays selectable and copyable
+            await pg.locator('.runfeed .run-open').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(1)
+            await copy_checks('bottom bar opens the conversation', pg.locator('.chat-pane .turn').last, ANSWER, '再改一次')
+            await pg.locator('.chat-pane').get_by_role('button', name='关闭对话').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(0)
             await bar.get_by_role('button', name='之前的请求').click()
             row = pg.locator('.run-history .hist').first
-            await row.locator('.hist-prompt').click()
-            await copy_checks('history', row, ANSWER)
+            await row.locator('.hist-open').click()
+            await expect(pg.locator('.chat-pane')).to_have_count(1)
+            await copy_checks('history opens the conversation', pg.locator('.chat-pane .turn').last, ANSWER, '再改一次')
 
             # --- every other kind: the pane's answer copies ---------------------------------
             for proj, kind in [('tingly-design-intro-slides', 'slides'), ('tingly-design-system', 'design-system'), ('tingly-design-guide-doc', 'docs'), ('tingly-box-usage-dashboard', 'dashboard'), ('tingly-design-motion', 'motion')]:
-                await pg.evaluate("localStorage.setItem('dc.chat', '1')")
+                await pg.evaluate(f"localStorage.setItem('dc.pane.{kind}', 'chat')")
                 await pg.goto(f'{base}/?p={proj}')
                 await pg.wait_for_selector('.chat-pane', timeout=10000)
                 await pg.wait_for_timeout(700)

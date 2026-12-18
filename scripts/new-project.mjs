@@ -32,9 +32,11 @@ if (!server) {
   console.error('DC_SERVER_URL is not set: this script is run by the Tingly Design server for Claude Code');
   process.exit(2);
 }
+// a server started with DC_API_TOKEN asks every API request for it; the run inherits the variable
+const token = process.env.DC_API_TOKEN?.trim();
 const res = await fetch(`${server}/api/projects/${encodeURIComponent(folder.includes('/') ? basename(folder.replace(/\/+$/, '')) : folder)}/new-project`, {
   method: 'POST',
-  headers: { 'content-type': 'application/json' },
+  headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
   body: JSON.stringify({ name, kind, title, size, look: flags.look, template: flags.template }),
 });
 const body = await res.json().catch(() => ({}));

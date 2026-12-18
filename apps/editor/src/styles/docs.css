@@ -17,16 +17,6 @@
 }
 
 
-.app.docs.with-chat {
-  grid-template-columns: auto var(--w-doctabs, 220px) 1fr;
-}
-
-
-.app.docs.with-chat.with-rail {
-  grid-template-columns: auto var(--w-doctabs, 220px) 1fr var(--w-docrail, 320px);
-}
-
-
 .dashbar .badge.blue {
   background: var(--accent);
 }
@@ -822,6 +812,13 @@
 }
 
 
+/* the selected words stay lit while the request bar has the keyboard: the request carries them */
+.docbody .kept-sel {
+  background: var(--accent-soft);
+  box-shadow: 0 1px 0 var(--accent);
+}
+
+
 .bubble {
   display: flex;
   align-items: center;
@@ -904,6 +901,31 @@
   font-size: 12.5px;
   max-height: 3.2em;
   overflow: hidden;
+}
+
+
+/* a quote whose words left the tab: struck through, with a line saying so */
+.cquote.lost {
+  text-decoration: line-through;
+  text-decoration-color: var(--line-2);
+}
+
+
+/* the state under a thread: its words are gone, or it waits on Claude */
+.cstate {
+  margin: 4px 0 2px;
+  font-size: 12px;
+}
+
+
+.cstate.asked {
+  color: var(--actor-claude);
+}
+
+
+/* the two groups of the rail: notes on the whole tab, then threads on words */
+.cgroup {
+  margin: 4px 0 8px;
 }
 
 
