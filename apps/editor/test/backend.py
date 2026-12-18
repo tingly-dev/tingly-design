@@ -237,6 +237,33 @@ def protected_slides(page, base, projects, token='isolated', prefix=''):
     return path
 
 
+def versions(page, projects, sdk, save, title):
+    """Version history on the Go backend: save one, change the doc, restore it from the dialog."""
+    sdk('docs')
+    before = title.inner_text()
+    made = page.evaluate("""async () => {
+      const {api} = await import('/src/api.ts');
+      return (await api.createVersion('docs', 'UI checkpoint')).version;
+    }""")
+    assert made and made['trigger'] == 'manual', made
+    assert (projects / 'docs/.history/versions' / (made['id'] + '.json')).is_file()
+    save('docs', 'doc.json', 'After checkpoint')
+    page.locator('.pmenu button.tb').last.click()
+    page.locator('.menu .mi', has_text='Version history').click()
+    dialog = page.locator('.versionsdlg')
+    dialog.locator('.vrow', has_text='UI checkpoint').click()
+    dialog.locator('[data-versions-restore]').wait_for()
+    expect(dialog.locator('.vsummary')).to_have_count(1)
+    if shot := os.getenv('VERSIONS_SHOT'):
+        page.screenshot(path=shot, animations='disabled')
+    dialog.locator('[data-versions-restore]').click()
+    page.locator('.confirmdlg .btn.danger').click()
+    page.locator('.toast', has_text='Version restored').wait_for(timeout=10000)
+    expect(title).to_have_text(before)
+    assert json.loads((projects / 'docs/doc.json').read_text())['title'] == before
+    print('go versions: save, diff, restore OK', flush=True)
+
+
 def run(browser, backend):
     with ExitStack() as stack:
         work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -268,7 +295,7 @@ def run(browser, backend):
         if backend == 'go':
             caps = page.request.get(base + '/api/health').json()['backendCapabilities']
             expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'duplicateProject', 'renameProject',
-                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive', 'query'}
+                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive', 'query', 'history'}
             enabled = {k for k, v in caps.items() if v is True}
             assert enabled == expected, (expected - enabled, enabled - expected)
         else:
@@ -295,6 +322,7 @@ def run(browser, backend):
 
         def sdk(name):
             page.goto(base + '/test/host.html')
+            page.wait_for_function('typeof window.mountBackend === "function"', timeout=30000)
             page.evaluate('(p) => window.mountBackend(p)', name)
             expect(title).to_be_visible(timeout=20000)
 
@@ -369,6 +397,7 @@ def run(browser, backend):
                 expect(page.locator(f'[data-project="{name}"] .sp-pane')).to_be_visible()
             print(backend, kind, 'existing + new OK', errors, flush=True)
         if backend == 'go':
+            versions(page, projects, sdk, save, title)
             local_transfers(page, projects, sdk)
             if os.getenv('G5_SHOTS'):
                 for lang in ['en', 'zh']:
@@ -437,7 +466,7 @@ def run(browser, backend):
             page.evaluate("""async () => {
               const {api, canCallApi} = await import('/src/api.ts');
               const caps = (await api.health()).backendCapabilities;
-              if (caps.assets || caps.history || ['git','removeAsset','purgeTrashed','delegate'].some(canCallApi) || !canCallApi('query')) throw Error('overgrant');
+              if (caps.assets || !caps.history || ['git','removeAsset','purgeTrashed','delegate'].some(canCallApi) || !canCallApi('query')) throw Error('overgrant');
               if (!(await api.journal('design')).some(e => e.actor === 'external')) throw Error('journal lost');
               if (!(await api.entryBytes('design', 'assets/pixel.png')).byteLength) throw Error('private bytes');
               if ((await api.entries('design')).entries.some(e => e.path.startsWith('.'))) throw Error('private files');

@@ -36,7 +36,7 @@ func (s *Handler) handler() http.Handler {
 				"entries": true, "assetList": true, "upload": true, "keepUpload": true,
 				"archive": true, "archiveFull": false, "importArchive": true,
 				"assets": s.token == "",
-				"agent":  s.agent != nil, "git": false, "export": false, "history": false,
+				"agent":  s.agent != nil, "git": false, "export": false, "history": true,
 				"query": sqliteReady(),
 			},
 		})
@@ -55,6 +55,7 @@ func (s *Handler) handler() http.Handler {
 	}
 	s.registerAssets(mux)
 	s.registerQuery(mux)
+	s.registerVersions(mux)
 	if s.agent != nil {
 		s.registerAgent(mux)
 	}
@@ -166,6 +167,8 @@ func (s *Handler) serveProject(w http.ResponseWriter, r *http.Request) {
 	case "GET /api/projects/{p}/raw/{rel...}":
 		raw(w, r, dir)
 	default:
-		state.write(w, r, dir)
+		if state.write(w, r, dir) {
+			s.noteWrite(name)
+		}
 	}
 }

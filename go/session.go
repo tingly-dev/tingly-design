@@ -26,14 +26,15 @@ type update struct {
 	Actor, Summary, Prompt string
 }
 
-func (s *session) write(w http.ResponseWriter, r *http.Request, dir *os.Root) {
+// write answers a PUT or DELETE of a project file; true when the file changed.
+func (s *session) write(w http.ResponseWriter, r *http.Request, dir *os.Root) bool {
 	name := r.URL.Query().Get("path")
 	del := r.Method == "DELETE"
 	kind := projectKind(dir)
 	index := name == indexByKind[kind]
 	if !tracked(kind, name) || del && index {
 		fail(w, 400, "notProjectFile")
-		return
+		return false
 	}
 	var u update
 	var base string
@@ -43,19 +44,20 @@ func (s *session) write(w http.ResponseWriter, r *http.Request, dir *os.Root) {
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 12<<20))
 		if dec.Decode(&u) != nil || dec.Decode(new(any)) != io.EOF || u.Content == nil {
 			fail(w, 400, "contentMissing")
-			return
+			return false
 		}
 		if len(*u.Content) > maxText || index && len(*u.Content) > maxIndex {
 			fail(w, 413, "tooLarge")
-			return
+			return false
 		}
 		if len(u.BaseVersion) == 0 || json.Unmarshal(u.BaseVersion, &base) != nil {
 			fail(w, 400, "baseVersionMissing")
-			return
+			return false
 		}
 	}
 	status, result := s.commit(dir, name, base, del, u, r.Header.Get("x-dc-client"))
 	reply(w, status, result)
+	return status == 200 && result["unchanged"] == nil
 }
 
 func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by string) (int, object) {
@@ -92,6 +94,9 @@ func (s *session) commit(dir *os.Root, name, base string, del bool, u update, by
 		text := *u.Content
 		if cur != nil && cur.Content == text {
 			return 200, object{"version": cur.Version, "unchanged": true}
+		}
+		if cur != nil {
+			tabSnapshot(dir, name, cur.Content, text)
 		}
 		err = replace(dir, name, text)
 		v = version([]byte(text))
