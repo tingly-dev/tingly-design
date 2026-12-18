@@ -53,6 +53,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `convertMotion` | With `write`, convert a deck into a new motion project (`P/convert-motion`, `.design/deck-to-motion.md`); the answer names the new project. |
 | `designSystems` | Install a project system or built-in look into a canvas, deck or doc, remove it, check it against its source and read the source for Sync (`P/design-systems`). With `write` for install and removal. Theme switching itself is the editor's own file edit. |
 | `linkedPages` | Pages of other projects linked in (`P/link-sources`, `P/link-page`, `P/link-check`, `P/link-refresh`, `P/link-poster`, `P/link-undo`, `P/link-unlink`, `.design/cross-kind-embedding.md`). With `write` for everything but sources and check. Go grants it only with a host page renderer (`Options.Pages`, `.design/go-linked-pages.md`). |
+| `content` | An adopted work's `content.json` (copy, template values and embed values by key, `.design/content-i18n.md` §13) is a project file of every kind: listed, read and, with `write`, written like the kind's own files. Without it the editor leaves a work's keys read-only; a single-language work never has the file. |
 | `query` | A dashboard's live queries (`POST P/query`) through the server's connectors: `sqlite` over databases under `data/`, read only, with core's SQL rules. Go grants it when its build can open SQLite (cgo). |
 
 ### Independent managed copies

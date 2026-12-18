@@ -5,6 +5,7 @@ import { edit } from '../../../editEngine';
 import { LOCATE } from '../../../locate';
 import { display, parsed, slideIds, toast, useStore, type State } from '../../../store';
 import { Chevron } from '../../icons';
+import { canWriteContent } from '../../../contentValues';
 import { Segmented } from '../../Segmented';
 import { TweakControl } from '../props/OtherProps';
 
@@ -71,7 +72,7 @@ export function ContentPane() {
   const query = q.trim().toLowerCase();
 
   const pageName = (r: ContentRow) =>
-    kind === 'design' ? (r.title ?? r.page) : kind === 'slides' ? t('panel.content.slide', { n: order.indexOf(r.page) + 1 }) : t('panel.content.scene', { name: r.page });
+    !r.page ? t('panel.content.unplaced') : kind === 'design' ? (r.title ?? r.page) : kind === 'slides' ? t('panel.content.slide', { n: order.indexOf(r.page) + 1 }) : t('panel.content.scene', { name: r.page });
   const groupName = (r: ContentRow) =>
     r.embed ? t('panel.content.embedOf', { page: pageName(r), board: r.embed.src.split('/').pop()!.replace(/\.dc\.html$/, '') }) : pageName(r);
   const text = (v: unknown) => (typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v));
@@ -84,7 +85,8 @@ export function ContentPane() {
   );
   const groups: { key: string; name: string; rows: ContentRow[] }[] = [];
   for (const r of rows) {
-    const key = r.embed ? `${r.file}#${r.embed.index}` : r.file;
+    // a key of content.json is filed under the page that uses it first
+    const key = r.embed ? `${r.file}#${r.embed.index}` : r.type === 'key' ? `page:${r.page}` : r.file;
     const g = groups.find((x) => x.key === key);
     if (g) g.rows.push(r);
     else groups.push({ key, name: groupName(r), rows: [r] });
@@ -135,14 +137,18 @@ export function ContentPane() {
       {groups.map((g) => (
         <div key={g.key} className="tvgroup cgroup" role="group" aria-label={g.name}>
           <div className="tvhead">
-            <button className="tvname" onClick={() => showRef(kind, g.rows[0].embed ? g.rows[0].refs[0] : { file: g.rows[0].file, how: 'script' })}>
+            <button className="tvname" onClick={() => {
+                const r0 = g.rows[0];
+                const file = r0.type === 'key' ? r0.refs[0]?.file : r0.file;
+                if (file) showRef(kind, r0.embed ? r0.refs[0] : { file, how: 'script' });
+              }}>
               {g.name}
             </button>
           </div>
           {g.rows.map((r) => {
             const usesOpen = !!open[r.id];
             return (
-              <fieldset key={r.id} className="crow" data-row={r.id} data-problems={r.problems.join(' ') || undefined} disabled={r.locked}>
+              <fieldset key={r.id} className="crow" data-row={r.id} data-problems={r.problems.join(' ') || undefined} disabled={r.locked || (r.type === 'key' && !canWriteContent())}>
                 {r.spec ? (
                   <TweakControl name={r.name} spec={r.spec} value={r.value} onSet={(v) => set(r, v)} />
                 ) : (

@@ -247,7 +247,10 @@ export default {
       list: '重复 <{{tag}}>',
       script: '画板脚本读取',
       embed: '由这个嵌入设置',
+      text: '<{{tag}}> 的文字',
+      attr: '<{{tag}}> 的属性',
     },
+    unplaced: '在 content.json 里，没有页面用到',
     goTo: '显示',
     problem: {
       missing: '缺失：有洞画 {{name}}，但没有任何地方给它值，所以显示为空白。',
@@ -267,6 +270,10 @@ export default {
       badValue: '这个值不适合 {{id}}。',
       locked: '画板已锁定。',
       noProps: '画板没有可以声明它的 data-props。',
+      noContent: '这类作品没有可以收进 content.json 的文字页面。',
+      noKey: 'content.json 里没有 {{id}} 这个键。',
+      keyTaken: 'content.json 里已经有 {{id}} 这个键。',
+      badKey: '{{id}} 不是合法的键：用小写单词加点连接，例如 cover.title。',
     },
     empty: {
       design: '还没有画板声明值。在画板的 data-props 里写上，例如 "heading":{"default":"…"}，它就会连同用在哪里一起出现在这里。也可以让 Claude Code 把画板上已有的文字和颜色改成值。',

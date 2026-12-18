@@ -109,6 +109,43 @@ describe('MCP content tools', () => {
   });
 });
 
+describe('content.json, on demand', () => {
+  it('a single-language project never gets one: list, check and set leave it out', async () => {
+    const dir = await canvas('c6');
+    await tool('content_list', { project: 'c6' });
+    await tool('content_check', { project: 'c6' });
+    await tool('content_set', { project: 'c6', id: 'prop:Card.dc.html#heading', value: 'Hi' });
+    await expect(readFile(join(dir, 'content.json'), 'utf8')).rejects.toThrow();
+    expect(await readFile(join(dir, 'Card.dc.html'), 'utf8')).not.toContain('data-t');
+  });
+
+  it('adopt moves copy and values into content.json; set and rename then work on keys', async () => {
+    const dir = await canvas('c7');
+    const adopted = (await tool('content_adopt', { project: 'c7' })).json();
+    expect(adopted.files.sort()).toEqual(['Card.dc.html', 'content.json']);
+    const content = JSON.parse(await readFile(join(dir, 'content.json'), 'utf8'));
+    expect(content.source).toBe('en');
+    expect(content.keys['card.accent']).toEqual({ value: '#2f6fed' });
+    expect(content.keys['card.heading']).toEqual({ en: 'Hello' });
+    const ids = (await tool('content_list', { project: 'c7' })).json().rows.map((r: { id: string }) => r.id);
+    expect(ids).toContain('key:card.accent');
+    await tool('content_set', { project: 'c7', id: 'key:card.heading', value: 'Bonjour' });
+    expect(JSON.parse(await readFile(join(dir, 'content.json'), 'utf8')).keys['card.heading']).toEqual({ en: 'Bonjour' });
+    const renamed = (await tool('content_rename', { project: 'c7', from: 'card.accent', to: 'brand.accent' })).json();
+    expect(renamed.files.sort()).toEqual(['Card.dc.html', 'content.json']);
+    expect(await readFile(join(dir, 'Card.dc.html'), 'utf8')).toContain('"key":"brand.accent"');
+    expect((await tool('content_rename', { project: 'c7', from: 'nope', to: 'x.y' })).text).toBe('There is no key nope in content.json.');
+    const journal = (await readFile(join(dir, '.journal.jsonl'), 'utf8')).trim().split('\n').map((l) => JSON.parse(l));
+    expect(journal.map((e) => e.summary)).toEqual([
+      'content adopt: adopt 3 keys',
+      'content adopt: adopt 3 keys',
+      'content set: card.heading → "Bonjour"',
+      'content rename: rename card.accent → brand.accent',
+      'content rename: rename card.accent → brand.accent',
+    ]);
+  });
+});
+
 describe('the editor route', () => {
   it('POST /api/projects/:p/content/set writes and answers errors with a 400', async () => {
     const dir = await canvas('c4');
@@ -151,5 +188,11 @@ describe('the command line', () => {
     // only an unused value is left: a warning, not a failure
     expect((await cli('content', 'check', dir)).code).toBe(0);
     expect((await cli('content', dir)).code).toBe(2);
+    const adopt = await cli('content', 'adopt', dir, '--json');
+    expect(adopt.code).toBe(0);
+    expect(JSON.parse(adopt.out).files).toContain('content.json');
+    const rename = await cli('content', 'rename', dir, '--from', 'card.heading', '--to', 'card.headline');
+    expect(rename.code).toBe(0);
+    expect(rename.out.split('\n')[0]).toBe('rename card.heading → card.headline');
   });
 });

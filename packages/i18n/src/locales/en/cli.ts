@@ -32,6 +32,10 @@ Usage: tingly-design [command] [options]
   content set [project] --id <id>  set one value (--value, JSON or text; null resets an embed's),
                                    or --remove an unused one or a name an embed should not set
   content check [project]          only the problems: missing values, unused values, unknown embed names
+  content adopt [project]          move the copy and values into content.json, by key: only for a work
+                                   that is to get more languages (--source <lang>); a single-language
+                                   work does not need it
+  content rename [project]         rename a key everywhere: --from <key> --to <key>
   skills [add [folder]]            the format references an agent reads before editing a project;
                                    add copies them into the folder's .claude/skills/ (default: here)
   mcp                              these commands as an MCP server on stdio, for an agent to start
@@ -80,6 +84,8 @@ Options:
   --value <json|text>   content set: the new value
   --remove              content set: take the value out instead
   --problems            content list: only the rows with a problem
+  --from, --to <key>    content rename: the key and its new name
+  --source <lang>       content adopt: the language the work is written in (default: guessed)
   --speed, --fps, --quality low|medium|high, --width, --height   export: video settings
   --since <id or time>  history: after an entry id (from --json), a time, or how long ago (30m, 2h, 1d)
   --limit <n>           history: the last n entries (default 20, all with --since)
@@ -302,7 +308,8 @@ Options:
   postWarning: 'warning',
   postSummary: '{{errors}} errors, {{warnings}} warnings',
   motionOnly: '{{name}} is a {{kind}}; motion commands work on motion pieces.',
-  contentUsage: 'Usage: tingly-design content <list|set|check> [project] (set takes --id and --value or --remove)',
+  needRename: 'Name the key and its new name: --from <key> --to <key>',
+  contentUsage: 'Usage: tingly-design content <list|set|check|adopt|rename> [project] (set takes --id and --value or --remove; rename takes --from and --to)',
   needContentId: 'Name the value: --id <id>, as content list shows it',
   needContentValue: 'Give the value: --value <json or text>, or --remove',
   contentNone: 'No values in {{name}}.',

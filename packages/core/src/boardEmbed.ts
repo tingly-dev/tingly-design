@@ -79,7 +79,7 @@ export function tweakEditor(spec: PropSpec): NonNullable<PropSpec['editor']> {
  */
 export function boardTweaks(props: Record<string, PropSpec> | undefined): [string, PropSpec][] {
   return Object.entries(props ?? {})
-    .filter(([k, s]) => !k.startsWith('$') && s && typeof s === 'object' && !Array.isArray(s) && (!!s.editor || 'default' in s))
+    .filter(([k, s]) => !k.startsWith('$') && s && typeof s === 'object' && !Array.isArray(s) && (!!s.editor || 'default' in s || typeof s.key === 'string'))
     .map(([k, s]): [string, PropSpec] => [k, { ...s, editor: tweakEditor(s) }]);
 }
 

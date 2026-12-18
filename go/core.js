@@ -11548,6 +11548,31 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return cjk + words;
   }
 
+  // packages/core/src/tagEdit.ts
+  function editTag(tag, set) {
+    let out = tag;
+    for (const [name, value] of Object.entries(set)) {
+      const re2 = new RegExp(`(\\s)${name}(?=[\\s=/>])(\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+))?`, "i");
+      if (value === null) {
+        out = out.replace(re2, "");
+        continue;
+      }
+      const written = value === "" ? name : `${name}="${value.replace(/"/g, "&quot;")}"`;
+      if (re2.test(out)) out = out.replace(re2, ` ${written}`);
+      else {
+        const close = /(\/?>)$/.exec(out);
+        out = close ? `${out.slice(0, close.index)} ${written}${close[1]}` : `${out} ${written}`;
+      }
+    }
+    return out;
+  }
+  function applyTagEdits(source, edits) {
+    const sorted = [...edits].sort((a, b2) => b2.start - a.start);
+    let out = source;
+    for (const e of sorted) out = out.slice(0, e.start) + e.text + out.slice(e.end);
+    return out;
+  }
+
   // packages/core/src/slideFormat.ts
   var DECK_CSS = "deck.css";
   var SLIDE_HTML_BASE_CSS = `
@@ -15420,31 +15445,6 @@ We will use [option] for [scope], starting [when].
       b2Note: "\u4E24\u4E2A\u65B9\u5411\u53EF\u4EE5\u5171\u7528\u540C\u4E00\u5957\u8272\u5361\uFF1B\u5DEE\u522B\u5728\u8282\u594F\uFF0C\u4E0D\u5728\u989C\u8272\u3002"
     }
   };
-
-  // packages/core/src/tagEdit.ts
-  function editTag(tag, set) {
-    let out = tag;
-    for (const [name, value] of Object.entries(set)) {
-      const re2 = new RegExp(`(\\s)${name}(?=[\\s=/>])(\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+))?`, "i");
-      if (value === null) {
-        out = out.replace(re2, "");
-        continue;
-      }
-      const written = value === "" ? name : `${name}="${value.replace(/"/g, "&quot;")}"`;
-      if (re2.test(out)) out = out.replace(re2, ` ${written}`);
-      else {
-        const close = /(\/?>)$/.exec(out);
-        out = close ? `${out.slice(0, close.index)} ${written}${close[1]}` : `${out} ${written}`;
-      }
-    }
-    return out;
-  }
-  function applyTagEdits(source, edits) {
-    const sorted = [...edits].sort((a, b2) => b2.start - a.start);
-    let out = source;
-    for (const e of sorted) out = out.slice(0, e.start) + e.text + out.slice(e.end);
-    return out;
-  }
 
   // packages/core/src/deckToMotion.ts
   var CONVERT_SCENE_MS = 3e3;

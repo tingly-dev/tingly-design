@@ -22,6 +22,7 @@ import {
   isLayoutFile,
   isDeckCss,
   isMotionFile,
+  CONTENT_FILE,
   isPptxImportPath,
   isSlideFile,
   isUploadPath,
@@ -73,6 +74,8 @@ export function safeRel(rel: string): string {
   const r = rel.replace(/\\/g, '/').replace(/^\.\//, '');
   if (r === CANVAS_FILE || isBoardFile(r) || r === DECK_FILE || isDeckCss(r) || isSlideFile(r) || isLayoutFile(r)) return r;
   if (isDashFile(r) || isDocFile(r) || isMotionFile(r)) return r;
+  // an adopted work's copy and values by key, any kind (.design/content-i18n.md §13)
+  if (r === CONTENT_FILE) return r;
   // a dashboard frozen into a slide's folder: the one text file of a linked page that is not an artboard
   if (isDashBundlePath(r)) return r;
   // a design system's text files, and a copy of one installed into a canvas, deck or doc (its tokens, and the description a built-in look carries)

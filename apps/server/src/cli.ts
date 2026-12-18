@@ -77,6 +77,9 @@ const { values: opts, positionals } = (() => {
         value: { type: 'string' },
         remove: { type: 'boolean' },
         problems: { type: 'boolean' },
+        from: { type: 'string' },
+        to: { type: 'string' },
+        source: { type: 'string' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -540,7 +543,7 @@ async function motionCommand(a: string | undefined, b: string | undefined): Prom
 
 // ---------------------------------------------------------------- content
 
-const CONTENT_SUBS = ['list', 'set', 'check'];
+const CONTENT_SUBS = ['list', 'set', 'check', 'adopt', 'rename'];
 
 /** A value typed for `content set --value`: JSON when it reads as JSON, else the text itself. */
 function typedValue(v: string): unknown {
@@ -556,6 +559,14 @@ async function contentCommand(a: string | undefined, b: string | undefined): Pro
   const [sub, arg] = a && CONTENT_SUBS.includes(a) ? [a, b] : b && CONTENT_SUBS.includes(b) ? [b, a] : [undefined, undefined];
   if (!sub) throw new CliError(t('cli.contentUsage'));
   const p = await project(arg, 'content');
+  if (sub === 'adopt' || sub === 'rename') {
+    if (sub === 'rename' && (!opts.from || !opts.to)) throw new CliError(t('cli.needRename'));
+    const r = sub === 'adopt' ? await cmd.contentAdopt(ctx, p, { source: opts.source, dry: opts['dry-run'] }) : await cmd.contentRename(ctx, p, { from: opts.from!, to: opts.to!, dry: opts['dry-run'] });
+    if (opts.json) return print(r), 0;
+    console.log(r.summary);
+    if (r.files.length) console.log(`  ${r.files.join(', ')}`);
+    return 0;
+  }
   if (sub === 'set') {
     if (!opts.id) throw new CliError(t('cli.needContentId'));
     if (opts.value === undefined && !opts.remove) throw new CliError(t('cli.needContentValue'));

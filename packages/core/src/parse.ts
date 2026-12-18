@@ -67,6 +67,8 @@ export interface PropSpec {
   tsType?: string;
   width?: number;
   height?: number;
+  /** the value lives in content.json under this key (an adopted work, `.design/content-i18n.md` §13) */
+  key?: string;
 }
 
 export interface DcDoc {

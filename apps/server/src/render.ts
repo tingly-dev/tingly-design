@@ -8,7 +8,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { boardFilesFor, isAudioPath, parseMotion, sceneFile, type VectorCapture } from '@dc/core';
+import { CONTENT_FILE, boardFilesFor, isAudioPath, parseMotion, sceneFile, type VectorCapture } from '@dc/core';
 import { audioPlan } from '@dc/export/audio';
 import { Clock, type ExportReport } from '@dc/export/timing';
 import { findChrome, launchBrowser } from './chrome';
@@ -183,6 +183,9 @@ function loadPiece(dir: string, runtimeJs: string, withCover: boolean) {
   const files = Object.fromEntries(Object.entries(boardFilesFor([...Object.values(scenes), ...(coverHtml ? [coverHtml] : [])], raw)).map(([f, src]) => [f, inlineFiles(src, dir)]));
   const boardJs = join(dirname(runtimeJs), 'runtime.js');
   const boardRuntime = Object.keys(files).length && existsSync(boardJs) ? { inline: readFileSync(boardJs, 'utf8') } : undefined;
+  // an adopted piece's words, which the scenes name by key (.design/content-i18n.md §13)
+  const content = raw(CONTENT_FILE);
+  if (content !== undefined) files[CONTENT_FILE] = content;
   const runtime = readFileSync(runtimeJs, 'utf8').replace(/<\/script/gi, '<\\/script');
   return { motion, scenes, files, boardRuntime, cover, coverScene, coverHtml, runtime };
 }

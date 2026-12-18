@@ -1,3 +1,4 @@
+import { boundKey, retypeKey, useContentValues } from '../../contentValues';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DECK_CSS, deckSize, faceMarkup, isHtmlDeck, retypeKind, sandboxDoc, slideFile, slideHeadMarkup, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
 import { useSlideImages } from './slideImages';
@@ -64,6 +65,7 @@ export const SlideFrame = memo(function SlideFrame({
   const [ready, setReady] = useState(0);
   const source = useStore((s) => (sourceProp !== undefined ? sourceProp : display(s, file)));
   const boards = useBoardFiles([file]);
+  const content = useContentValues();
   const project = useStore((s) => s.project);
   const assetRev = useStore((s) => s.assetRev);
   // the deck's typefaces and, in an HTML deck, its shared deck.css (read again when it changes)
@@ -164,8 +166,11 @@ export const SlideFrame = memo(function SlideFrame({
         case 'text': {
           const doc = src0();
           const el = doc?.elements[m.tid];
+          const key = boundKey(el);
+          // an adopted work's words live in content.json; the page only names the key
+          if (key) retypeKey(key, m.text);
           // a line break is a real `<br>` only in literal text; a hole's value has nowhere to keep it
-          if (el && retypeKind(doc!, el) !== 'literal' && /[\r\n]/.test(m.text)) toast(tr('canvas.text.noedit.lines'));
+          else if (el && retypeKind(doc!, el) !== 'literal' && /[\r\n]/.test(m.text)) toast(tr('canvas.text.noedit.lines'));
           else editElement(file, [{ kind: 'text', tid: m.tid, text: m.text }]);
           break;
         }
@@ -205,8 +210,8 @@ export const SlideFrame = memo(function SlideFrame({
   useEffect(() => {
     if (!ready || source === undefined || images === null) return;
     const motion = drawn ? info.current : undefined;
-    frame.current?.contentWindow?.postMessage({ dc: 'render', file, source, files: boards, props: {}, mode, selected, selection: selectionArr, slide, motion }, '*');
-  }, [ready, images, source, boards, mode, file, selected, selectionArr, slide, drawn]);
+    frame.current?.contentWindow?.postMessage({ dc: 'render', file, source, files: boards, props: {}, mode, selected, selection: selectionArr, slide, motion, content }, '*');
+  }, [ready, images, source, boards, mode, file, selected, selectionArr, slide, drawn, content]);
 
   // moving the playhead only seeks: the scene is not drawn again
   useEffect(() => {
