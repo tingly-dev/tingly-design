@@ -20,7 +20,7 @@ func TestIndependentMounts(t *testing.T) {
 		if err := os.CopyFS(filepath.Join(root, "demo"), os.DirFS("../../script/fixtures/backend-canvas")); err != nil {
 			t.Fatal(err)
 		}
-		h, err := mount(mux, root, prefix, func(next http.Handler) http.Handler {
+		h, err := mount(mux, root, prefix, nil, func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Header.Get("X-Session") != prefix {
 					w.WriteHeader(403)

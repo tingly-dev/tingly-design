@@ -168,6 +168,7 @@
 | [react-sdk.md](./react-sdk.md) | React 只读文件与主选区快照、项目 ZIP 能力、受保护幻灯片图片与浏览器导入导出的能力边界、独立新建弹窗与项目入口、窄容器属性栏、同页样式与浮层隔离、宿主全局重置下与独立版一致（字体、浏览器默认间距、按键焦点、对话框计数、宿主语言）、单活动实例、导航、资源与查询权限及清理 | 已实施 |
 | [design-sdk.md](./design-sdk.md) | 当前套件架构与 SDK 总体契约：项目复制授权、React 宿主、SSE 外部同步与本地变更日志、可嵌入的 Go + Goja 后端与独立 CLI、主包与联合验收 | Go 六类受管工程、资源与同步能力已实施；下行分期为 SDK 前的历史基线 |
 | [go-agent.md](./go-agent.md) | Go 后端的宿主 Agent：`Options.Agent` 只执行，提示词、会话文件、transcript、SSE delegate 事件在 Go 内与 Node 同格式；提示词由 Node 生成并逐字比对；与 Node 的有意差异 | 已实施 |
+| [go-linked-pages.md](./go-linked-pages.md) | Go 后端的关联页面：`Options.Pages` 由宿主把一页画成 PNG，七个 link 接口、记录与指纹在 Go 内与 Node 同格式；`linkedPages` 能力键；无标准库外依赖的参考 Chrome 渲染器；为何不用已授权编辑器绘制 | 已实施 |
 | [suite-architecture.md](./suite-architecture.md) | 套件架构：产品面定义、匹配和薄包装已实施；把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、分期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、HTTP 契约测试与 `Transport`（P2）、P6（store-free 门户，#754，入口构建图不含 store）已实施；可替换后端整体（第二个实现）仍为方案 |
 | [sdk-package.md](./sdk-package.md) | SDK 的 HTTP 能力缺省、轻量 `/kinds`、新建弹窗、独立静态卡片预览与主包边界 | 能力契约、client、React、样式、sandbox 与离线安装验收已实施 |
 | [runtime-isolation.md](./runtime-isolation.md) | 运行时依赖归属与隔离成本：切项目、重挂、旧事件和确认框残留实测 | 研究 |

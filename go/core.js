@@ -30,6 +30,100 @@ if (typeof TextEncoder === 'undefined') {
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
   // packages/core/src/tables.ts
+  function parseDelimited(text2, sep = ",") {
+    var _a2;
+    let s = text2.charCodeAt(0) === 65279 ? text2.slice(1) : text2;
+    if (!s.endsWith("\n")) s += "\n";
+    const records = [];
+    let row = [];
+    let i = 0;
+    while (i < s.length) {
+      let cell2;
+      let quoted = false;
+      if (s[i] === '"') {
+        quoted = true;
+        let out = "";
+        i++;
+        while (i < s.length) {
+          if (s[i] === '"') {
+            if (s[i + 1] === '"') {
+              out += '"';
+              i += 2;
+              continue;
+            }
+            i++;
+            break;
+          }
+          out += s[i++];
+        }
+        while (i < s.length && s[i] !== sep && s[i] !== "\n" && s[i] !== "\r") out += s[i++];
+        cell2 = out;
+      } else {
+        const start = i;
+        while (i < s.length && s[i] !== sep && s[i] !== "\n" && s[i] !== "\r") i++;
+        cell2 = s.slice(start, i);
+      }
+      row.push(cell2 === "" && !quoted ? null : cell2);
+      if (s[i] === sep) {
+        i++;
+        continue;
+      }
+      if (s[i] === "\r") i++;
+      if (s[i] === "\n") i++;
+      if (!(row.length === 1 && row[0] === null)) records.push(row);
+      row = [];
+    }
+    const head = (_a2 = records.shift()) != null ? _a2 : [];
+    const columns = [];
+    head.forEach((h, n) => {
+      let name = (h != null ? h : "").trim() || `column_${n + 1}`;
+      while (columns.includes(name)) name += "_";
+      columns.push(name);
+    });
+    const rows = records.map((r) => Object.fromEntries(columns.map((c, n) => {
+      var _a3;
+      return [c, (_a3 = r[n]) != null ? _a3 : null];
+    })));
+    return { columns, rows };
+  }
+  function isPlainRow(x2) {
+    return !!x2 && typeof x2 === "object" && !Array.isArray(x2);
+  }
+  function toTable(answer) {
+    let list = answer;
+    let columns;
+    let meta;
+    let cut;
+    if (isPlainRow(answer)) {
+      const key = ["rows", "data", "results"].find((k2) => Array.isArray(answer[k2]));
+      if (!key) return null;
+      list = answer[key];
+      const c = answer.columns;
+      if (Array.isArray(c) && c.every((x2) => typeof x2 === "string")) columns = c;
+      else if (Array.isArray(c) && c.every((x2) => isPlainRow(x2) && typeof x2.name === "string")) columns = c.map((x2) => x2.name);
+      const m2 = answer.meta;
+      if (Array.isArray(m2)) meta = m2.filter((x2) => isPlainRow(x2) && typeof x2.label === "string" && typeof x2.value === "string");
+      if (answer.cut === true) cut = true;
+    }
+    if (!Array.isArray(list) || !list.every(isPlainRow)) return null;
+    if (!columns) {
+      const seen = /* @__PURE__ */ new Set();
+      for (const r of list) for (const k2 of Object.keys(r)) seen.add(k2);
+      columns = [...seen];
+    }
+    const t = { columns, rows: list };
+    if (meta == null ? void 0 : meta.length) t.meta = meta;
+    if (cut) t.cut = cut;
+    return t;
+  }
+  function parseDataFile(text2, format) {
+    if (format === "json") {
+      const value = JSON.parse(text2.charCodeAt(0) === 65279 ? text2.slice(1) : text2);
+      return { table: toTable(value), value };
+    }
+    const table2 = parseDelimited(text2, format === "tsv" ? "	" : ",");
+    return { table: table2, value: table2.rows };
+  }
   function tableToCsv(t) {
     const q2 = (v2) => {
       if (v2 === null || v2 === void 0) return "";
@@ -245,92 +339,14 @@ if (typeof TextEncoder === 'undefined') {
     }
     return { dataset: __spreadProps(__spreadValues({}, d2), { title }) };
   }
-
-  // packages/core/src/boardSizes.ts
-  var SIZE_RANGE = { min: 1, max: 7680 };
-  var MAX_FORMAT_PX = SIZE_RANGE.max;
-  function validSize(size) {
-    if (!Array.isArray(size) || size.length !== 2) return null;
-    const [w2, h] = size.map((v2) => typeof v2 === "number" || typeof v2 === "string" && v2.trim() !== "" ? Math.round(Number(v2)) : NaN);
-    return inRange(w2) && inRange(h) ? [w2, h] : null;
+  function formatOf(src) {
+    if (src.format === "csv" || src.format === "tsv" || src.format === "json") return src.format;
+    const name = (src.name || src.url).toLowerCase();
+    if (/\.(tsv|tab)$/.test(name)) return "tsv";
+    if (/\.json$/.test(name)) return "json";
+    return "csv";
   }
-  var inRange = (n) => Number.isInteger(n) && n >= SIZE_RANGE.min && n <= SIZE_RANGE.max;
-  function sizeName(size) {
-    return `s${size[0]}x${size[1]}`;
-  }
-  var BOARD_SIZES = [
-    { id: "artboard", group: "screen", size: [1200, 760] },
-    { id: "desktop", group: "screen", size: [1440, 900] },
-    { id: "mobile", group: "screen", size: [390, 844] },
-    { id: "iphonese", group: "device", size: [375, 667] },
-    { id: "iphone15", group: "device", size: [393, 852] },
-    { id: "iphonemax", group: "device", size: [430, 932] },
-    { id: "pixel", group: "device", size: [412, 915] },
-    { id: "galaxys8", group: "device", size: [360, 740] },
-    { id: "galaxyfold", group: "device", size: [280, 653] },
-    { id: "ipadmini", group: "device", size: [768, 1024] },
-    { id: "ipadair", group: "device", size: [820, 1180] },
-    { id: "ipadpro11", group: "device", size: [834, 1194] },
-    { id: "ipadpro", group: "device", size: [1024, 1366] },
-    { id: "nesthub", group: "device", size: [1024, 600] },
-    { id: "laptop", group: "device", size: [1366, 768] },
-    { id: "macbook14", group: "device", size: [1512, 982] },
-    { id: "macbook16", group: "device", size: [1728, 1117] },
-    { id: "wechat", group: "wechat", size: [900, 383] },
-    { id: "wxsub", group: "wechat", size: [200, 200] },
-    { id: "wxguide", group: "wechat", size: [900, 500] },
-    { id: "wide", group: "slides", size: [1920, 1080], format: "wide" },
-    { id: "standard", group: "slides", size: [1600, 1200] },
-    { id: "square", group: "social", size: [1080, 1080], format: "square" },
-    { id: "portrait", group: "social", size: [1080, 1350], format: "portrait" },
-    { id: "tall", group: "social", size: [1080, 1440], format: "upright" },
-    { id: "story", group: "social", size: [1080, 1920], format: "tall" },
-    { id: "wxchannelh", group: "wechat", size: [1080, 608] },
-    { id: "og", group: "social", size: [1200, 630] },
-    { id: "thumbnail", group: "social", size: [1280, 720] },
-    { id: "wxchannelv", group: "wechat", size: [1080, 1260] },
-    { id: "bilibili", group: "cn", size: [1146, 717] },
-    { id: "dycover", group: "cn", size: [1242, 1660] },
-    { id: "dybg", group: "cn", size: [1125, 633] },
-    { id: "wbcover", group: "cn", size: [980, 300] },
-    { id: "wbheadline", group: "cn", size: [980, 560] },
-    { id: "wblong", group: "cn", size: [800, 2e3] },
-    { id: "xpost", group: "global", size: [1600, 900] },
-    { id: "xheader", group: "global", size: [1500, 500] },
-    { id: "igland", group: "global", size: [1080, 566] },
-    { id: "lishare", group: "global", size: [1200, 627] },
-    { id: "linkedin", group: "global", size: [1584, 396] },
-    { id: "licompany", group: "global", size: [1128, 191] },
-    { id: "fbcover", group: "global", size: [851, 315] },
-    { id: "fbevent", group: "global", size: [1920, 1005] },
-    { id: "pin", group: "global", size: [1e3, 1500] },
-    { id: "channelart", group: "global", size: [2560, 1440] },
-    { id: "mpu", group: "ads", size: [300, 250] },
-    { id: "leaderboard", group: "ads", size: [728, 90] },
-    { id: "billboard", group: "ads", size: [970, 250] },
-    { id: "halfpage", group: "ads", size: [300, 600] },
-    { id: "skyscraper", group: "ads", size: [160, 600] },
-    { id: "a4", group: "print", size: [794, 1123] },
-    { id: "letter", group: "print", size: [816, 1056] },
-    { id: "classic", group: "ratio", size: [1440, 1080], format: "classic" },
-    { id: "landscape32", group: "ratio", size: [1620, 1080] },
-    { id: "portrait23", group: "ratio", size: [1080, 1620] },
-    { id: "landscape21", group: "ratio", size: [2160, 1080] },
-    { id: "portrait12", group: "ratio", size: [1080, 2160] },
-    { id: "ultrawide", group: "ratio", size: [2520, 1080] },
-    { id: "cinema", group: "ratio", size: [2580, 1080] },
-    { id: "wide1610", group: "ratio", size: [1920, 1200] }
-  ];
-  var MOTION_FORMAT_NAMES = Object.fromEntries(
-    BOARD_SIZES.flatMap((p) => "format" in p && p.format ? [[`${p.size[0]}x${p.size[1]}`, p.format]] : [])
-  );
-  function boardSizeOf(size) {
-    return size ? BOARD_SIZES.find((p) => p.size[0] === size[0] && p.size[1] === size[1]) : void 0;
-  }
-  function formatNameOf(size) {
-    const p = boardSizeOf(size);
-    return p && "format" in p && p.format || sizeName(size);
-  }
+  var EMPTY_STATE = { status: "missing", data: [], columns: [], rows: [], refreshing: false, meta: [] };
 
   // packages/core/src/canvas.ts
   var CANVAS_FILE = "canvas.json";
@@ -358,6 +374,69 @@ if (typeof TextEncoder === 'undefined') {
   }
   function stringifyCanvas(c) {
     return JSON.stringify(c, null, 2) + "\n";
+  }
+  function isBoardFile(path) {
+    return /^[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\.dc\.html$/.test(path) && !path.includes("..");
+  }
+
+  // packages/core/src/dashBundle.ts
+  var DASH_BUNDLE_VERSION = 1;
+  var DASH_BUNDLE_MAX = 4 * 1024 * 1024;
+  var DASH_VIEW = [1280, 800];
+  function loaderIds(files) {
+    var _a2;
+    const ids = /* @__PURE__ */ new Set();
+    let dynamic = false;
+    for (const text2 of Object.values(files)) {
+      if (!/\bloader\s*\(/.test(text2)) continue;
+      let named = 0;
+      for (const m2 of text2.matchAll(/\bloader\s*\(\s*(['"`])([^'"`$]+)\1/g)) {
+        ids.add(m2[2]);
+        named++;
+      }
+      if (named < ((_a2 = text2.match(/\bloader\s*\(/g)) != null ? _a2 : []).length) dynamic = true;
+    }
+    return { ids: [...ids], dynamic };
+  }
+  function readyState(t, value, at) {
+    var _a2;
+    return t ? __spreadProps(__spreadValues({ status: "ok", data: t.rows, columns: t.columns, rows: t.rows, refreshing: false, meta: (_a2 = t.meta) != null ? _a2 : [] }, t.cut ? { cut: t.cut } : {}), { at }) : { status: "ok", data: value, columns: [], rows: [], refreshing: false, meta: [], at };
+  }
+  function queryDataset(answer, args, at, keepRaw) {
+    return __spreadValues({ state: readyState(toTable(answer), answer, at) }, keepRaw ? { raw: { answer, args } } : {});
+  }
+  function failedDataset(message, status = "error") {
+    return { state: __spreadProps(__spreadValues({}, EMPTY_STATE), { status, message }) };
+  }
+  var size = (v2) => {
+    var _a2, _b;
+    return (_b = (_a2 = JSON.stringify(v2)) == null ? void 0 : _a2.length) != null ? _b : 0;
+  };
+  function fitBundle(b2, max = DASH_BUNDLE_MAX) {
+    const cut = [];
+    for (let guard = 0; size(b2) > max && guard < 64; guard++) {
+      const biggest = Object.entries(b2.datasets).map(([id, d3]) => ({ id, n: size(d3), rows: d3.state.rows.length })).filter((x2) => x2.rows > 1).sort((a, c) => c.n - a.n)[0];
+      if (!biggest) break;
+      const d2 = b2.datasets[biggest.id];
+      const keep = Math.max(1, Math.floor(d2.state.rows.length / 2));
+      const rows = d2.state.rows.slice(0, keep);
+      d2.state = __spreadProps(__spreadValues({}, d2.state), { rows, data: Array.isArray(d2.state.data) ? rows : d2.state.data, cut: true });
+      delete d2.raw;
+      if (!cut.includes(biggest.id)) cut.push(biggest.id);
+    }
+    return cut;
+  }
+  function stringifyBundle(b2) {
+    return JSON.stringify(b2) + "\n";
+  }
+
+  // packages/core/src/motionTime.ts
+  function parseTime(v2) {
+    if (v2 == null) return null;
+    const m2 = /^(-?\d+(?:\.\d+)?|-?\.\d+)(ms|s)?$/.exec(v2.trim());
+    if (!m2) return null;
+    const n = Number(m2[1]);
+    return Math.round(m2[2] === "ms" ? n : n * 1e3);
   }
 
   // node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/unicode.js
@@ -9347,6 +9426,131 @@ if (typeof TextEncoder === 'undefined') {
     return alt != null ? alt : "";
   }
 
+  // packages/core/src/boardEmbed.ts
+  function isBoardEmbedPath(path) {
+    return path.startsWith("uploads/") && isBoardFile(path);
+  }
+  var ms = (v2) => {
+    if (typeof v2 === "number" && Number.isFinite(v2) && v2 >= 0) return Math.round(v2);
+    if (typeof v2 === "string") {
+      const t = parseTime(v2);
+      if (t != null && t >= 0) return t;
+    }
+    return void 0;
+  };
+  function timeSpec(props) {
+    var _a2;
+    const raw = props == null ? void 0 : props.$time;
+    if (raw === void 0 || raw === null || raw === false) return null;
+    const o = raw && typeof raw === "object" ? raw : {};
+    const loop = ms(o.loop);
+    return { loop: loop && loop > 0 ? loop : void 0, still: (_a2 = ms(o.still)) != null ? _a2 : 0 };
+  }
+  function boardDeps(source, file) {
+    const dir = file.includes("/") ? file.slice(0, file.lastIndexOf("/") + 1) : "";
+    const boards = /* @__PURE__ */ new Set();
+    for (const m2 of source.matchAll(/<dc-import\b[^>]*\bname\s*=\s*"([^"{}]+)"/g)) {
+      const name = m2[1].trim();
+      const target = name.startsWith("/") ? name.slice(1) + ".dc.html" : dir + name + ".dc.html";
+      if (isBoardFile(target)) boards.add(target);
+    }
+    const files = /* @__PURE__ */ new Set();
+    for (const m2 of source.matchAll(/(?:\b(?:src|href)\s*=\s*["']|url\(\s*["']?)((?:uploads|assets)\/[^"')\s]+)/g)) {
+      if (!m2[1].includes("..")) files.add(m2[1]);
+    }
+    return { boards: [...boards], files: [...files] };
+  }
+  function importedBoardDir(from, board) {
+    const stem = board.replace(/\.dc\.html$/, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "board";
+    return `uploads/${from}-${stem}`;
+  }
+
+  // packages/core/src/boardSizes.ts
+  var SIZE_RANGE = { min: 1, max: 7680 };
+  var MAX_FORMAT_PX = SIZE_RANGE.max;
+  function validSize(size2) {
+    if (!Array.isArray(size2) || size2.length !== 2) return null;
+    const [w2, h] = size2.map((v2) => typeof v2 === "number" || typeof v2 === "string" && v2.trim() !== "" ? Math.round(Number(v2)) : NaN);
+    return inRange(w2) && inRange(h) ? [w2, h] : null;
+  }
+  var inRange = (n) => Number.isInteger(n) && n >= SIZE_RANGE.min && n <= SIZE_RANGE.max;
+  function sizeName(size2) {
+    return `s${size2[0]}x${size2[1]}`;
+  }
+  var BOARD_SIZES = [
+    { id: "artboard", group: "screen", size: [1200, 760] },
+    { id: "desktop", group: "screen", size: [1440, 900] },
+    { id: "mobile", group: "screen", size: [390, 844] },
+    { id: "iphonese", group: "device", size: [375, 667] },
+    { id: "iphone15", group: "device", size: [393, 852] },
+    { id: "iphonemax", group: "device", size: [430, 932] },
+    { id: "pixel", group: "device", size: [412, 915] },
+    { id: "galaxys8", group: "device", size: [360, 740] },
+    { id: "galaxyfold", group: "device", size: [280, 653] },
+    { id: "ipadmini", group: "device", size: [768, 1024] },
+    { id: "ipadair", group: "device", size: [820, 1180] },
+    { id: "ipadpro11", group: "device", size: [834, 1194] },
+    { id: "ipadpro", group: "device", size: [1024, 1366] },
+    { id: "nesthub", group: "device", size: [1024, 600] },
+    { id: "laptop", group: "device", size: [1366, 768] },
+    { id: "macbook14", group: "device", size: [1512, 982] },
+    { id: "macbook16", group: "device", size: [1728, 1117] },
+    { id: "wechat", group: "wechat", size: [900, 383] },
+    { id: "wxsub", group: "wechat", size: [200, 200] },
+    { id: "wxguide", group: "wechat", size: [900, 500] },
+    { id: "wide", group: "slides", size: [1920, 1080], format: "wide" },
+    { id: "standard", group: "slides", size: [1600, 1200] },
+    { id: "square", group: "social", size: [1080, 1080], format: "square" },
+    { id: "portrait", group: "social", size: [1080, 1350], format: "portrait" },
+    { id: "tall", group: "social", size: [1080, 1440], format: "upright" },
+    { id: "story", group: "social", size: [1080, 1920], format: "tall" },
+    { id: "wxchannelh", group: "wechat", size: [1080, 608] },
+    { id: "og", group: "social", size: [1200, 630] },
+    { id: "thumbnail", group: "social", size: [1280, 720] },
+    { id: "wxchannelv", group: "wechat", size: [1080, 1260] },
+    { id: "bilibili", group: "cn", size: [1146, 717] },
+    { id: "dycover", group: "cn", size: [1242, 1660] },
+    { id: "dybg", group: "cn", size: [1125, 633] },
+    { id: "wbcover", group: "cn", size: [980, 300] },
+    { id: "wbheadline", group: "cn", size: [980, 560] },
+    { id: "wblong", group: "cn", size: [800, 2e3] },
+    { id: "xpost", group: "global", size: [1600, 900] },
+    { id: "xheader", group: "global", size: [1500, 500] },
+    { id: "igland", group: "global", size: [1080, 566] },
+    { id: "lishare", group: "global", size: [1200, 627] },
+    { id: "linkedin", group: "global", size: [1584, 396] },
+    { id: "licompany", group: "global", size: [1128, 191] },
+    { id: "fbcover", group: "global", size: [851, 315] },
+    { id: "fbevent", group: "global", size: [1920, 1005] },
+    { id: "pin", group: "global", size: [1e3, 1500] },
+    { id: "channelart", group: "global", size: [2560, 1440] },
+    { id: "mpu", group: "ads", size: [300, 250] },
+    { id: "leaderboard", group: "ads", size: [728, 90] },
+    { id: "billboard", group: "ads", size: [970, 250] },
+    { id: "halfpage", group: "ads", size: [300, 600] },
+    { id: "skyscraper", group: "ads", size: [160, 600] },
+    { id: "a4", group: "print", size: [794, 1123] },
+    { id: "letter", group: "print", size: [816, 1056] },
+    { id: "classic", group: "ratio", size: [1440, 1080], format: "classic" },
+    { id: "landscape32", group: "ratio", size: [1620, 1080] },
+    { id: "portrait23", group: "ratio", size: [1080, 1620] },
+    { id: "landscape21", group: "ratio", size: [2160, 1080] },
+    { id: "portrait12", group: "ratio", size: [1080, 2160] },
+    { id: "ultrawide", group: "ratio", size: [2520, 1080] },
+    { id: "cinema", group: "ratio", size: [2580, 1080] },
+    { id: "wide1610", group: "ratio", size: [1920, 1200] }
+  ];
+  var MOTION_FORMAT_NAMES = Object.fromEntries(
+    BOARD_SIZES.flatMap((p) => "format" in p && p.format ? [[`${p.size[0]}x${p.size[1]}`, p.format]] : [])
+  );
+  function boardSizeOf(size2) {
+    return size2 ? BOARD_SIZES.find((p) => p.size[0] === size2[0] && p.size[1] === size2[1]) : void 0;
+  }
+  function formatNameOf(size2) {
+    const p = boardSizeOf(size2);
+    return p && "format" in p && p.format || sizeName(size2);
+  }
+
   // packages/core/src/slideBase.ts
   var SLIDE_W = 1920;
   var SLIDE_H = 1080;
@@ -9381,6 +9585,9 @@ ${HIDE_CSS}
 .dc-slide-host x-icon{width:48px;height:48px}
 .dc-slide-host x-connector{display:block;position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
 `;
+
+  // packages/core/src/kinds.ts
+  var PROJECT_KINDS = ["design", "slides", "design-system", "dashboard", "docs", "motion"];
 
   // packages/core/src/deck.ts
   var DECK_FILE = "deck.json";
@@ -11456,15 +11663,6 @@ ${HIDE_CSS}
     return null;
   }
 
-  // packages/core/src/motionTime.ts
-  function parseTime(v2) {
-    if (v2 == null) return null;
-    const m2 = /^(-?\d+(?:\.\d+)?|-?\.\d+)(ms|s)?$/.exec(v2.trim());
-    if (!m2) return null;
-    const n = Number(m2[1]);
-    return Math.round(m2[2] === "ms" ? n : n * 1e3);
-  }
-
   // packages/core/src/slides.ts
   var BUILDS = ["fade", "rise", "drop", "left", "right", "scale", "pop"];
   var MAX_EMBED = 16 * 1024;
@@ -11499,9 +11697,9 @@ ${HIDE_CSS}
     }
     const formats = {};
     for (const [name, f] of Object.entries((_a2 = raw.formats) != null ? _a2 : {})) {
-      const size = f == null ? void 0 : f.size;
-      if (!FORMAT_NAME_RE.test(name) || !Array.isArray(size)) continue;
-      const ok = validSize(size);
+      const size2 = f == null ? void 0 : f.size;
+      if (!FORMAT_NAME_RE.test(name) || !Array.isArray(size2)) continue;
+      const ok = validSize(size2);
       if (ok) formats[name] = { size: ok };
     }
     if (!Object.keys(formats).length) formats.wide = { size: [1920, 1080] };
@@ -11522,8 +11720,8 @@ ${HIDE_CSS}
       coverFirstFrame: raw.coverFirstFrame === true ? true : void 0
     };
   }
-  function formatTime(ms) {
-    return ms % 1e3 === 0 ? `${ms / 1e3}s` : ms < 1e3 ? `${ms}ms` : `${+(ms / 1e3).toFixed(3)}s`;
+  function formatTime(ms2) {
+    return ms2 % 1e3 === 0 ? `${ms2 / 1e3}s` : ms2 < 1e3 ? `${ms2}ms` : `${+(ms2 / 1e3).toFixed(3)}s`;
   }
   var TRANSITION_KINDS = ["cut", "fade", "push", "magic"];
   var DEFAULT_SCENE_MS = 4e3;
@@ -11598,7 +11796,7 @@ ${HIDE_CSS}
       const speed = m2.speed && m2.speed > 0 ? m2.speed : 1;
       const ids = m2.order.filter((id) => files[sceneFile(id)] !== void 0);
       const t = motionTimeline(ids.map((id) => __spreadValues({ id }, sceneTiming(files[sceneFile(id)]))));
-      const at = (ms) => Math.round(ms / speed);
+      const at = (ms2) => Math.round(ms2 / speed);
       return {
         title: m2.title,
         duration: at(t.duration),
@@ -11656,6 +11854,111 @@ ${HIDE_CSS}
     const m2 = /<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/i.exec(src != null ? src : "");
     const text2 = m2 == null ? void 0 : m2[1].replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
     return text2 ? text2.slice(0, 80) : void 0;
+  }
+
+  // packages/core/src/linkedPage.ts
+  var SINGLE_PAGE = "index";
+  var LINKABLE = {
+    design: { design: ["image"], slides: ["image"], docs: ["image"], dashboard: ["image"], motion: ["image"] },
+    slides: { design: ["live", "image"], slides: ["image"], docs: ["image"], dashboard: ["live", "image"], motion: ["image"] },
+    docs: { design: ["image"], slides: ["image"], docs: ["image"], dashboard: ["image"], motion: ["image"] },
+    motion: { design: ["live", "image"], slides: ["image"], docs: ["image"], dashboard: ["image"], motion: ["image"] },
+    // a dashboard's page takes only data: pictures of at most 256 KB and drops frames; a design system's README is guidance, not a page to fill
+    dashboard: {},
+    "design-system": {}
+  };
+  function linkModes(from, into) {
+    var _a2;
+    return (_a2 = LINKABLE[into][from]) != null ? _a2 : [];
+  }
+  function pagesOf(kind, files) {
+    if (kind === "design-system") return [];
+    const o = outlineProject(kind, files);
+    if (kind === "dashboard" || kind === "motion") return [{ page: SINGLE_PAGE, title: o.title || "" }];
+    return o.items.filter((i) => i.type === "board" || i.type === "slide" || i.type === "tab").map((i) => __spreadValues({ page: i.type === "board" ? String(i.file) : String(i.id), title: i.title || String(i.id) }, i.size ? { size: i.size } : {}));
+  }
+  var REFS = /(?:\b(?:src|href)\s*=\s*["']|url\(\s*["']?)((?:uploads|assets)\/[^"')\s]+)/g;
+  var MD_REFS = /\]\(\s*(?:\.\.\/)?((?:uploads|assets)\/[^)\s"']+)/g;
+  var refs = (text2, re2) => [...new Set([...text2.matchAll(re2)].map((m2) => m2[1]).filter((p) => !p.includes("..")))];
+  function pageDeps(kind, page, files) {
+    var _a2, _b, _c, _d, _e2;
+    if (kind === "dashboard" || kind === "motion") return { files: [], extra: "", whole: true };
+    if (kind === "design") {
+      const todo = [page];
+      const seen = /* @__PURE__ */ new Set();
+      const assets = /* @__PURE__ */ new Set();
+      while (todo.length) {
+        const f = todo.pop();
+        if (seen.has(f)) continue;
+        seen.add(f);
+        const src2 = files[f];
+        if (src2 === void 0) continue;
+        const d2 = boardDeps(src2, f);
+        todo.push(...d2.boards);
+        for (const a of d2.files) assets.add(a);
+      }
+      let size2 = "";
+      try {
+        const b2 = (_b = JSON.parse((_a2 = files["canvas.json"]) != null ? _a2 : "{}").boards) == null ? void 0 : _b[page];
+        size2 = JSON.stringify([b2 == null ? void 0 : b2.w, b2 == null ? void 0 : b2.h]);
+      } catch (e) {
+      }
+      return { files: [...seen, ...assets], extra: size2 };
+    }
+    if (kind === "slides") {
+      const file2 = `slides/${page}.html`;
+      const src2 = (_c = files[file2]) != null ? _c : "";
+      const deck2 = parseDeck(files["deck.json"]);
+      return { files: [file2, ...refs(src2, REFS)], extra: JSON.stringify({ size: deckSize(deck2), faces: deck2.faces }) };
+    }
+    const file = `tabs/${page}.md`;
+    const src = (_d = files[file]) != null ? _d : "";
+    let look = "";
+    try {
+      const d2 = JSON.parse((_e2 = files["doc.json"]) != null ? _e2 : "{}");
+      look = JSON.stringify({ s: d2.settings, t: d2.theme, d: d2.designSystems });
+    } catch (e) {
+    }
+    return { files: [file, ...refs(src, MD_REFS), ...Object.keys(files).filter((f) => /^ds\/[^/]+\/tokens\.json$/.test(f))], extra: look };
+  }
+  function newLinkId(taken, random = Math.random) {
+    const used = new Set(taken);
+    for (; ; ) {
+      const id = Math.floor(random() * 36 ** 5).toString(36).padStart(5, "0");
+      if (!used.has(id)) return id;
+    }
+  }
+  function linkedStem(page) {
+    return page.replace(/\.dc\.html$/, "").replace(/\.[a-z]+$/i, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "page";
+  }
+  var isLinkedPicture = (path) => /^uploads\/linked\/[a-z0-9]{1,16}\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.png$/.test(path) && !path.includes("..");
+  var KINDS = PROJECT_KINDS;
+  function linkedPagesOf(index) {
+    const raw = index == null ? void 0 : index.imports;
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const r of raw) {
+      if (!r || typeof r !== "object" || typeof r.path !== "string" || typeof r.from !== "string") continue;
+      const copiedAt = typeof r.copiedAt === "string" ? r.copiedAt : "";
+      const legacyBoard = typeof r.board === "string" && isBoardEmbedPath(r.path);
+      const kind = KINDS.includes(r.kind) ? r.kind : legacyBoard ? "design" : null;
+      const page = typeof r.page === "string" ? r.page : legacyBoard ? r.board : null;
+      if (!kind || !page) continue;
+      const mode = r.mode === "live" || r.mode === "image" ? r.mode : legacyBoard ? "live" : "image";
+      out.push(__spreadProps(__spreadValues(__spreadValues(__spreadProps(__spreadValues({ path: r.path, from: r.from }, typeof r.rel === "string" && r.rel ? { rel: r.rel } : {}), { kind, page, mode }), typeof r.poster === "string" && isLinkedPicture(r.poster) ? { poster: r.poster } : {}), typeof r.at === "string" ? { at: r.at } : {}), { copiedAt }));
+    }
+    return out;
+  }
+  function putLinked(imports, rec) {
+    const list = Array.isArray(imports) ? [...imports] : [];
+    const at = list.findIndex((r) => r && r.path === rec.path);
+    const next = rec.kind === "design" && rec.mode === "live" ? __spreadProps(__spreadValues({}, rec), { board: rec.page }) : rec;
+    if (at >= 0) list[at] = __spreadValues(__spreadValues({}, list[at]), next);
+    else list.push(next);
+    return list;
+  }
+  function dropLinked(imports, path) {
+    return (Array.isArray(imports) ? imports : []).filter((r) => !(r && r.path === path));
   }
 
   // packages/core/src/versions.ts
@@ -15254,8 +15557,8 @@ We will use [option] for [scope], starting [when].
   }
   function convertDeckToMotion(deck2, slides, opts = {}) {
     var _a2, _b, _c, _d, _e2;
-    const size = deckSize(deck2);
-    const format = formatNameOf(size);
+    const size2 = deckSize(deck2);
+    const format = formatNameOf(size2);
     const sceneMs = (_a2 = opts.sceneMs) != null ? _a2 : CONVERT_SCENE_MS;
     const buildStepMs = (_b = opts.buildStepMs) != null ? _b : CONVERT_BUILD_STEP_MS;
     const byId = new Map(slides.map((s) => [s.id, s]));
@@ -15305,7 +15608,7 @@ We will use [option] for [scope], starting [when].
     const motion = {
       v: 1,
       title: (_d = opts.title) != null ? _d : deck2.title,
-      formats: { [format]: { size } },
+      formats: { [format]: { size: size2 } },
       fps: 30,
       order: sceneReports.map((s) => s.id),
       audio: [],
@@ -15317,7 +15620,7 @@ We will use [option] for [scope], starting [when].
       scenes,
       report: {
         deckTitle: deck2.title,
-        size,
+        size: size2,
         format,
         scenes: sceneReports,
         skipped,
@@ -17325,9 +17628,9 @@ We will use [option] for [scope], starting [when].
       return text2.replace(/\{\{\s*(\w+)\s*\}\}/g, (_2, k2) => params[k2] === void 0 ? "" : String(params[k2]));
     };
   }
-  function duration(ms) {
-    if (ms < 6e4) return formatTime(ms);
-    const s = Math.round(ms / 1e3);
+  function duration(ms2) {
+    if (ms2 < 6e4) return formatTime(ms2);
+    const s = Math.round(ms2 / 1e3);
     return `${Math.floor(s / 60)}m ${s % 60}s`;
   }
   function noteText(t, n) {
@@ -17569,6 +17872,111 @@ We will use [option] for [scope], starting [when].
         if (wearing && input.kind === "docs") delete json2.theme;
         json2.designSystems = (Array.isArray(json2.designSystems) ? json2.designSystems : []).filter((r) => (r == null ? void 0 : r.namespace) !== input.folder);
       });
+    },
+    // ---- linked pages (apps/server/src/routes/linkPage.ts, linkedPage.ts, linkedCopy.ts)
+    /** sourcesFor: the projects whose pages a project of `targetKind` can take, with their pages (no folder groups in Go). */
+    linkSources(input) {
+      const out = [];
+      for (const c of input.projects) {
+        const modes = linkModes(c.kind, input.targetKind);
+        if (!modes.length) continue;
+        let pages;
+        try {
+          pages = pagesOf(c.kind, c.files).map((p) => {
+            var _a2;
+            if (c.kind !== "design") return p;
+            const moving = !!timeSpec(parseDc((_a2 = c.files[p.page]) != null ? _a2 : "").props);
+            return moving ? __spreadProps(__spreadValues({}, p), { moving }) : p;
+          });
+        } catch (e) {
+          continue;
+        }
+        if (c.kind === "design") pages.sort((a, b2) => Number(!!b2.moving) - Number(!!a.moving));
+        if (!pages.length) continue;
+        out.push({ name: c.name, title: c.title, kind: c.kind, modes, pages });
+      }
+      return out.sort((a, b2) => a.title.localeCompare(b2.title));
+    },
+    /** One page of a project (pagesOf), or null; with the size a live copy is shown at and the export job that draws it. */
+    linkPage(input) {
+      var _a2;
+      const found = pagesOf(input.kind, input.files).find((x2) => x2.page === input.page);
+      if (!found) return null;
+      const item = input.kind === "motion" ? parseMotion(input.files["motion.json"]).cover ? "cover" : "frame" : "png";
+      const pick = input.kind === "design" || input.kind === "slides" || input.kind === "docs" ? input.page : "";
+      return { page: found.page, title: found.title, liveSize: input.kind === "design" ? (_a2 = found.size) != null ? _a2 : [1280, 720] : DASH_VIEW, modes: linkModes(input.kind, input.into), pick, item };
+    },
+    linkModes(input) {
+      return linkModes(input.from, input.into);
+    },
+    pageDeps(input) {
+      return pageDeps(input.kind, input.page, input.files);
+    },
+    /** The records an index keeps (linkedPagesOf), none when it is not JSON. */
+    linkRecords(input) {
+      try {
+        return linkedPagesOf(input.index ? JSON.parse(input.index) : void 0);
+      } catch (e) {
+        return [];
+      }
+    },
+    /** editIndex with putLinked or dropLinked: the index as it is written back, or null when it is not JSON. */
+    linkPut(input) {
+      return editIndex(input.index, (json2) => void (json2.imports = putLinked(json2.imports, input.record)));
+    },
+    linkDrop(input) {
+      return editIndex(input.index, (json2) => void (json2.imports = dropLinked(json2.imports, input.path)));
+    },
+    /** The names a new copy takes: a fresh folder id not among `taken`, the page's file stem, an artboard copy's folder. */
+    linkNames(input) {
+      return { id: newLinkId(input.taken), stem: linkedStem(input.stem), boardDir: input.board ? importedBoardDir(input.from, input.board) : "" };
+    },
+    boardDeps(input) {
+      return boardDeps(input.source, input.file);
+    },
+    /** freezeDashboard, first half: what each dataset needs read (a file of the project, a query through a connector), or why it cannot be. */
+    freezeNeeds(input) {
+      const dash = parseDash(input.files[DASH_INDEX]);
+      const needs = {};
+      for (const f of Object.keys(input.files)) {
+        const id = datasetIdOf(f);
+        if (!id) continue;
+        const { dataset, error } = parseDataset(input.files[f]);
+        if (!dataset || error) {
+          needs[id] = { error: error != null ? error : "unreadable" };
+          continue;
+        }
+        if (dataset.source.kind === "file") {
+          const src = dataset.source;
+          needs[id] = { file: src.url.replace(/^\.?\//, ""), format: formatOf(src) };
+        } else {
+          const q2 = dataset.source;
+          needs[id] = { connector: q2.connector, tool: q2.tool, args: fillArgs(q2.args, dash.params) };
+        }
+      }
+      return { needs, params: dash.params };
+    },
+    /** freezeDashboard, second half: the bundle from what was read, kept under its size; `cut` the datasets that lost rows. */
+    freezeBundle(input) {
+      var _a2, _b, _c;
+      const dash = parseDash(input.files[DASH_INDEX]);
+      const page = {};
+      for (const [f, content] of Object.entries(input.files)) if (f.startsWith("files/")) page[f.slice(6)] = content;
+      const loaders = loaderIds(page);
+      const datasets = {};
+      const failed = {};
+      for (const [id, g] of Object.entries(input.got)) {
+        if (g.error !== void 0) {
+          datasets[id] = failedDataset(g.error, (_a2 = g.status) != null ? _a2 : "error");
+          failed[id] = g.error;
+        } else if (g.text !== void 0) {
+          const { table: table2, value } = parseDataFile(g.text, (_b = g.format) != null ? _b : "json");
+          datasets[id] = { state: readyState(table2, value, input.now) };
+        } else datasets[id] = queryDataset(g.answer, (_c = g.args) != null ? _c : {}, input.now, loaders.dynamic || loaders.ids.includes(id));
+      }
+      const bundle = __spreadValues({ v: DASH_BUNDLE_VERSION, title: dash.title, files: page, datasets, params: dash.params, theme: "light", frozenAt: new Date(input.now).toISOString() }, Object.keys(failed).length ? { failed } : {});
+      const cut = fitBundle(bundle);
+      return { text: stringifyBundle(bundle), cut };
     }
   };
   globalThis.TD = TD;

@@ -58,7 +58,7 @@ Go 要与 Node 一致的规则（SQL 是否只读、`{{filter}}` 怎样绑定、
 
 看板实时查询（`POST P/query`、`GET /api/connectors`）是 `query` 能力：Go 用 `mattn/go-sqlite3` 以 `mode=ro` 打开 `data/` 下的数据库，路径经与其它读取相同的 `checkPath`（不跟随链接、不进隐藏目录或嵌套工程）。该驱动需要 cgo；Go 在启动时试开内存库，打不开（`CGO_ENABLED=0` 的构建）就不声明 `query`，编辑器回到“这里不能实时查询”。选它而不是纯 Go 的 modernc 驱动，是因为主要宿主 Tingly Box 已链接同一版本，不再增加依赖。运行报告（`writeRuns`）仍是 Node 独有。
 
-同一做法补齐了版本历史（`history`）、设计系统安装（`designSystems`）、起始模板（`templates`）、Convert to Motion（`convertMotion`）、Claude Design 包（`claudeDesign`）和整个项目 ZIP（`archiveFull`）；每项一个能力键，编辑器按能力显示，不再看 `legacyBackend()`。关联页面（`linkPage` 等）仍只有 Node：图片方式与海报都要服务端 Chrome 渲染，Go 不带浏览器，宿主若要它需提供渲染器，属于另一项设计。
+同一做法补齐了版本历史（`history`）、设计系统安装（`designSystems`）、起始模板（`templates`）、Convert to Motion（`convertMotion`）、Claude Design 包（`claudeDesign`）和整个项目 ZIP（`archiveFull`）；每项一个能力键，编辑器按能力显示，不再看 `legacyBackend()`。关联页面（`linkedPages`）由宿主提供渲染器（`Options.Pages`），协议仍在 Go 内，见 [go-linked-pages.md](./go-linked-pages.md)；没有渲染器时不声明。
 
 ### Go 的外部同步与变更日志
 

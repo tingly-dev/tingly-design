@@ -1,6 +1,12 @@
 // The pure core functions the Go backend runs in Goja, so a Go answer is Node's answer.
 // Bundled into go/core.js by go/script/core.mjs; each entry takes and returns JSON-able values.
 import { bindSql, cleanParams, fillArgs, isDatabasePath } from '../../packages/core/src/dash';
+import { boardDeps, importedBoardDir, timeSpec } from '../../packages/core/src/boardEmbed';
+import { dropLinked, linkModes, linkedPagesOf, linkedStem, newLinkId, pageDeps, pagesOf, putLinked, type LinkSource, type LinkedPage, type SourcePage } from '../../packages/core/src/linkedPage';
+import { parseDc } from '../../packages/core/src/parse';
+import { parseMotion } from '../../packages/core/src/motion';
+import { DASH_BUNDLE_VERSION, DASH_VIEW, failedDataset, fitBundle, loaderIds, queryDataset, readyState, stringifyBundle, type DashBundle, type FrozenDataset } from '../../packages/core/src/dashBundle';
+import { DASH_INDEX, datasetIdOf, fillArgs as fillDashArgs, formatOf, parseDash, parseDataFile, parseDataset, type FileSource, type QuerySource } from '../../packages/core/src/dash';
 import { outlineProject } from '../../packages/core/src/project';
 import type { ProjectKind } from '../../packages/core/src/kinds';
 import { pruneVersions, sameFiles, versionDiff, type VersionFiles, type VersionMeta } from '../../packages/core/src/versions';
@@ -329,6 +335,108 @@ const TD = {
       if (wearing && input.kind === 'docs') delete json.theme;
       json.designSystems = ((Array.isArray(json.designSystems) ? json.designSystems : []) as DsRecord[]).filter((r) => r?.namespace !== input.folder);
     });
+  },
+  // ---- linked pages (apps/server/src/routes/linkPage.ts, linkedPage.ts, linkedCopy.ts)
+  /** sourcesFor: the projects whose pages a project of `targetKind` can take, with their pages (no folder groups in Go). */
+  linkSources(input: { targetKind: ProjectKind; projects: { name: string; title: string; kind: ProjectKind; files: Record<string, string> }[] }) {
+    const out: LinkSource[] = [];
+    for (const c of input.projects) {
+      const modes = linkModes(c.kind, input.targetKind);
+      if (!modes.length) continue;
+      let pages: (SourcePage & { moving?: boolean })[];
+      try {
+        pages = pagesOf(c.kind, c.files).map((p): SourcePage & { moving?: boolean } => {
+          if (c.kind !== 'design') return p;
+          const moving = !!timeSpec(parseDc(c.files[p.page] ?? '').props);
+          return moving ? { ...p, moving } : p;
+        });
+      } catch {
+        continue;
+      }
+      if (c.kind === 'design') pages.sort((a, b) => Number(!!b.moving) - Number(!!a.moving));
+      if (!pages.length) continue;
+      out.push({ name: c.name, title: c.title, kind: c.kind, modes, pages });
+    }
+    return out.sort((a, b) => a.title.localeCompare(b.title));
+  },
+  /** One page of a project (pagesOf), or null; with the size a live copy is shown at and the export job that draws it. */
+  linkPage(input: { kind: ProjectKind; into: ProjectKind; page: string; files: Record<string, string> }) {
+    const found = pagesOf(input.kind, input.files).find((x) => x.page === input.page);
+    if (!found) return null;
+    const item = input.kind === 'motion' ? (parseMotion(input.files['motion.json']).cover ? 'cover' : 'frame') : 'png';
+    const pick = input.kind === 'design' || input.kind === 'slides' || input.kind === 'docs' ? input.page : '';
+    return { page: found.page, title: found.title, liveSize: input.kind === 'design' ? (found.size ?? [1280, 720]) : DASH_VIEW, modes: linkModes(input.kind, input.into), pick, item };
+  },
+  linkModes(input: { from: ProjectKind; into: ProjectKind }) {
+    return linkModes(input.from, input.into);
+  },
+  pageDeps(input: { kind: ProjectKind; page: string; files: Record<string, string> }) {
+    return pageDeps(input.kind, input.page, input.files);
+  },
+  /** The records an index keeps (linkedPagesOf), none when it is not JSON. */
+  linkRecords(input: { index: string | null }) {
+    try {
+      return linkedPagesOf(input.index ? JSON.parse(input.index) : undefined);
+    } catch {
+      return [];
+    }
+  },
+  /** editIndex with putLinked or dropLinked: the index as it is written back, or null when it is not JSON. */
+  linkPut(input: { index: string | null; record: LinkedPage }) {
+    return editIndex(input.index, (json) => void (json.imports = putLinked(json.imports, input.record)));
+  },
+  linkDrop(input: { index: string | null; path: string }) {
+    return editIndex(input.index, (json) => void (json.imports = dropLinked(json.imports, input.path)));
+  },
+  /** The names a new copy takes: a fresh folder id not among `taken`, the page's file stem, an artboard copy's folder. */
+  linkNames(input: { taken: string[]; stem: string; from: string; board: string }) {
+    return { id: newLinkId(input.taken), stem: linkedStem(input.stem), boardDir: input.board ? importedBoardDir(input.from, input.board) : '' };
+  },
+  boardDeps(input: { source: string; file: string }) {
+    return boardDeps(input.source, input.file);
+  },
+  /** freezeDashboard, first half: what each dataset needs read (a file of the project, a query through a connector), or why it cannot be. */
+  freezeNeeds(input: { files: Record<string, string> }) {
+    const dash = parseDash(input.files[DASH_INDEX]);
+    const needs: Record<string, { file?: string; format?: string; connector?: string; tool?: string; args?: Record<string, unknown>; error?: string }> = {};
+    for (const f of Object.keys(input.files)) {
+      const id = datasetIdOf(f);
+      if (!id) continue;
+      const { dataset, error } = parseDataset(input.files[f]);
+      if (!dataset || error) {
+        needs[id] = { error: error ?? 'unreadable' };
+        continue;
+      }
+      if (dataset.source.kind === 'file') {
+        const src = dataset.source as FileSource;
+        needs[id] = { file: src.url.replace(/^\.?\//, ''), format: formatOf(src) };
+      } else {
+        const q = dataset.source as QuerySource;
+        needs[id] = { connector: q.connector, tool: q.tool, args: fillDashArgs(q.args, dash.params) };
+      }
+    }
+    return { needs, params: dash.params };
+  },
+  /** freezeDashboard, second half: the bundle from what was read, kept under its size; `cut` the datasets that lost rows. */
+  freezeBundle(input: { files: Record<string, string>; got: Record<string, { text?: string; format?: 'csv' | 'tsv' | 'json'; answer?: unknown; args?: Record<string, unknown>; error?: string; status?: 'error' | 'connect' | 'missing' }>; now: number }) {
+    const dash = parseDash(input.files[DASH_INDEX]);
+    const page: Record<string, string> = {};
+    for (const [f, content] of Object.entries(input.files)) if (f.startsWith('files/')) page[f.slice(6)] = content;
+    const loaders = loaderIds(page);
+    const datasets: Record<string, FrozenDataset> = {};
+    const failed: Record<string, string> = {};
+    for (const [id, g] of Object.entries(input.got)) {
+      if (g.error !== undefined) {
+        datasets[id] = failedDataset(g.error, g.status ?? 'error');
+        failed[id] = g.error;
+      } else if (g.text !== undefined) {
+        const { table, value } = parseDataFile(g.text, g.format ?? 'json');
+        datasets[id] = { state: readyState(table, value, input.now) };
+      } else datasets[id] = queryDataset(g.answer, g.args ?? {}, input.now, loaders.dynamic || loaders.ids.includes(id));
+    }
+    const bundle: DashBundle = { v: DASH_BUNDLE_VERSION, title: dash.title, files: page, datasets, params: dash.params, theme: 'light', frozenAt: new Date(input.now).toISOString(), ...(Object.keys(failed).length ? { failed } : {}) };
+    const cut = fitBundle(bundle);
+    return { text: stringifyBundle(bundle), cut };
   },
 };
 (globalThis as unknown as { TD: typeof TD }).TD = TD;

@@ -138,6 +138,8 @@ export interface BackendCapabilities {
   convertMotion?: boolean;
   /** the project as a Claude Design package (`P/claude-design`), apart from render `export` jobs */
   claudeDesign?: boolean;
+  /** pages of other projects linked in (`P/link-sources`, `P/link-page`, `P/link-check`, `P/link-refresh`, `P/link-poster`, `P/link-undo`, `P/link-unlink`); a Go backend has it with a host page renderer */
+  linkedPages?: boolean;
 }
 
 /** Legacy servers advertise nothing. Once present, the object is an explicit allowlist. */

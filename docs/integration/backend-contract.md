@@ -51,6 +51,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `claudeDesign` | The project as a Claude Design package (`P/claude-design`, `.design/claude-design-format.md`), a read: canvas, slides, design system, dashboard (its SQLite queries as rows). Independent of `export`. |
 | `convertMotion` | With `write`, convert a deck into a new motion project (`P/convert-motion`, `.design/deck-to-motion.md`); the answer names the new project. |
 | `designSystems` | Install a project system or built-in look into a canvas, deck or doc, remove it, check it against its source and read the source for Sync (`P/design-systems`). With `write` for install and removal. Theme switching itself is the editor's own file edit. |
+| `linkedPages` | Pages of other projects linked in (`P/link-sources`, `P/link-page`, `P/link-check`, `P/link-refresh`, `P/link-poster`, `P/link-undo`, `P/link-unlink`, `.design/cross-kind-embedding.md`). With `write` for everything but sources and check. Go grants it only with a host page renderer (`Options.Pages`, `.design/go-linked-pages.md`). |
 | `query` | A dashboard's live queries (`POST P/query`) through the server's connectors: `sqlite` over databases under `data/`, read only, with core's SQL rules. Go grants it when its build can open SQLite (cgo). |
 
 ### Independent managed copies
@@ -118,7 +119,8 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Run diagnostics | `writeRuns` `putSlidePicture` | extra | No | Cannot persist reports or slide checks; not a file-save acknowledgement. |
 | System sources | `dsCheck` `dsSource` | `designSystems` | Yes | No update check or Sync; the panel still lists what the project holds. |
 | System installation | `installDs` `uninstallDs` | `designSystems+write` | Yes, Node's files byte for byte | No install, removal or Theme tab. |
-| Linked pages | `linkSources` `linkPage` `linkPoster` `linkCheck` `linkRefresh` `linkUndo` `linkUnlink` | extra | No | Existing copies may display; no link management. |
+| Linked page reads | `linkSources` `linkCheck` | `linkedPages` | With `Options.Pages` (the host draws a page as a PNG; [go-linked-pages](../../.design/go-linked-pages.md)); no folder groups or `rel` | Existing copies may display; nothing says whether the original changed. |
+| Linked page changes | `linkPage` `linkPoster` `linkRefresh` `linkUndo` `linkUnlink` | `linkedPages+write` | With `Options.Pages`, Node's records and files | No new links, update, undo or unlink. |
 | Deck to motion | `convertMotion` | `convertMotion+write` | Yes, Node's files byte for byte | No Convert to Motion. |
 | Import and conversion | `pptxSlides` `convertPage` `copyAssets` | extra | No | No server conversion or copying across projects. |
 

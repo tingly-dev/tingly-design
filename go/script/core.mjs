@@ -206,5 +206,42 @@ if (process.argv.includes('--check')) {
     if ((await readFile(regenFile, 'utf8').catch(() => '')) !== regenText) throw new Error('Regenerate go/testdata/regen.json: node --import tsx go/script/core.mjs');
   } else await writeFile(regenFile, regenText);
 }
+// Linked pages (go/linked_test.go): live copies, records, checks and refusals as Node writes them. A picture needs Chrome, so only
+// the live forms are recorded; a copy's random folder id reads "*", and so does every time.
+const linkedNorm = (text) => stamp(text)?.replace(/uploads\/linked\/[a-z0-9]+\//g, 'uploads/linked/*/').replace(/"(at|frozenAt)":\s*\d+/g, '"$1":0');
+const linked = [];
+// a fresh deck (the one above wears a design system now); the Go test copies the same samples under the same names
+await cp(join(samples, 'tingly-design-intro-slides'), join(work, 'linkdeck'), { recursive: true });
+const LINKED_PROJECTS = ['canvas', 'doc', 'tingly-box-usage-dashboard'];
+const sources = await call('GET', '/api/projects/linkdeck/link-sources');
+sources.body.sources = sources.body.sources.filter((x) => LINKED_PROJECTS.includes(x.name));
+linked.push({ label: 'sources', method: 'GET', path: '/api/projects/linkdeck/link-sources', status: sources.status, answer: JSON.parse(linkedNorm(JSON.stringify(sources.body))) });
+const board = sources.body.sources.find((x) => x.name === 'canvas').pages[0].page;
+const linkStep = async (label, method, path, body, files = []) => {
+  const res = await call(method, path, body);
+  const out = {};
+  for (const rel of files) out[rel] = linkedNorm(await read(path.split('/')[3], rel));
+  linked.push({ label, method, path, body, status: res.status, answer: res.body.error ? { code: res.body.code ?? null } : JSON.parse(linkedNorm(JSON.stringify(res.body))), files: out });
+  return res.body;
+};
+const live = await linkStep('artboard live into a deck', 'POST', '/api/projects/linkdeck/link-page', { from: 'canvas', page: board }, ['deck.json']);
+linked.at(-1).files[live.record.path] = await read('linkdeck', live.record.path);
+const dash = await linkStep('dashboard frozen into a deck', 'POST', '/api/projects/linkdeck/link-page', { from: 'tingly-box-usage-dashboard', page: 'index' }, ['deck.json']);
+const bundle = JSON.parse(await read('linkdeck', dash.record.path));
+linked.at(-1).bundle = { title: bundle.title, files: Object.keys(bundle.files).sort(), datasets: Object.fromEntries(Object.entries(bundle.datasets).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, d]) => [k, [d.state.status, d.state.rows.length, !!d.raw]])) };
+await linkStep('the same artboard again', 'POST', '/api/projects/linkdeck/link-page', { from: 'canvas', page: board }, ['deck.json']);
+await linkStep('check', 'POST', '/api/projects/linkdeck/link-check', {});
+await linkStep('unlink the artboard', 'POST', '/api/projects/linkdeck/link-unlink', { path: live.record.path }, ['deck.json']);
+await linkStep('take the unlink back', 'POST', '/api/projects/linkdeck/link-undo', { path: live.record.path }, ['deck.json']);
+await linkStep('nothing left to take back', 'POST', '/api/projects/linkdeck/link-undo', { path: live.record.path });
+await linkStep('itself', 'POST', '/api/projects/linkdeck/link-page', { from: 'linkdeck', page: 'x' });
+await linkStep('a dashboard into a doc, live', 'POST', '/api/projects/doc/link-page', { from: 'tingly-box-usage-dashboard', page: 'index', mode: 'live' });
+await linkStep('no such page', 'POST', '/api/projects/linkdeck/link-page', { from: 'canvas', page: 'nope.dc.html' });
+await linkStep('no such record', 'POST', '/api/projects/linkdeck/link-refresh', { path: 'uploads/none.png' });
+const linkedFile = new URL('../testdata/linked.json', import.meta.url);
+const linkedText = JSON.stringify(linked, null, 1) + '\n';
+if (process.argv.includes('--check')) {
+  if ((await readFile(linkedFile, 'utf8').catch(() => '')) !== linkedText) throw new Error('Regenerate go/testdata/linked.json: node --import tsx go/script/core.mjs');
+} else await writeFile(linkedFile, linkedText);
 await rm(work, { recursive: true, force: true });
 process.exit(0);

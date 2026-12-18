@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +20,9 @@ type Options struct {
 	// Agent, when set, serves the editor's built-in agent: Claude Code turns
 	// run by the host in the project folder (agent.go). Nil leaves it off.
 	Agent AgentRunner
+	// Pages, when set, draws a page of a project as a PNG (linked.go): it turns
+	// on linked pages ("A page from another project…"). Nil leaves them off.
+	Pages PageRenderer
 }
 
 // Handler owns its project root and sessions. Construct with NewHandler; do not copy.
@@ -34,6 +38,9 @@ type Handler struct {
 	closeRoot   func() error
 	agent       AgentRunner
 	agents      *agents
+	pages       PageRenderer
+	links       *links
+	absRoot     string
 	versions    versions
 }
 
@@ -54,6 +61,17 @@ func NewHandler(opts Options) (*Handler, error) {
 			return nil, err
 		}
 		h.agent = opts.Agent
+	}
+	if opts.Pages != nil {
+		abs, err := filepath.Abs(opts.ProjectsDir)
+		if err != nil {
+			root.Close()
+			return nil, err
+		}
+		if real, err := filepath.EvalSymlinks(abs); err == nil {
+			abs = real
+		}
+		h.pages, h.links, h.absRoot = opts.Pages, newLinks(), abs
 	}
 	h.versions = versions{timers: map[string]*time.Timer{}, every: versionEvery, wait: versionDebounce}
 	h.routes = h.handler()

@@ -112,6 +112,8 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'installDs': case 'uninstallDs': return supports('designSystems') && supports('write');
     case 'renderCapabilities': case 'renderPdf': case 'renderMotion': case 'renderedBlob': return supports('export');
     case 'claudeDesign': return supports('claudeDesign');
+    case 'linkSources': case 'linkCheck': return supports('linkedPages');
+    case 'linkPage': case 'linkPoster': case 'linkRefresh': case 'linkUndo': case 'linkUnlink': return supports('linkedPages') && supports('write');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
     case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
     default: return false;

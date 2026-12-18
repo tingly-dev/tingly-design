@@ -1,0 +1,371 @@
+[
+ {
+  "label": "sources",
+  "method": "GET",
+  "path": "/api/projects/linkdeck/link-sources",
+  "status": 200,
+  "answer": {
+   "sources": [
+    {
+     "name": "canvas",
+     "title": "Tingly Box Console Canvas",
+     "kind": "design",
+     "modes": [
+      "live",
+      "image"
+     ],
+     "pages": [
+      {
+       "page": "Glow.dc.html",
+       "title": "Glow backdrop (effect)",
+       "size": [
+        1920,
+        1080
+       ],
+       "moving": true
+      },
+      {
+       "page": "Main.dc.html",
+       "title": "Team settings",
+       "size": [
+        1200,
+        760
+       ]
+      },
+      {
+       "page": "Usage.dc.html",
+       "title": "Usage dashboard",
+       "size": [
+        1200,
+        760
+       ]
+      },
+      {
+       "page": "Agents.dc.html",
+       "title": "Connect an agent (interactive)",
+       "size": [
+        880,
+        560
+       ]
+      },
+      {
+       "page": "Flow.dc.html",
+       "title": "Request flow",
+       "size": [
+        1040,
+        520
+       ]
+      }
+     ]
+    },
+    {
+     "name": "tingly-box-usage-dashboard",
+     "title": "Tingly Box Usage Dashboard",
+     "kind": "dashboard",
+     "modes": [
+      "live",
+      "image"
+     ],
+     "pages": [
+      {
+       "page": "index",
+       "title": "Tingly Box Usage Dashboard"
+      }
+     ]
+    },
+    {
+     "name": "doc",
+     "title": "Tingly Design Handbook Doc",
+     "kind": "docs",
+     "modes": [
+      "image"
+     ],
+     "pages": [
+      {
+       "page": "overview",
+       "title": "Overview"
+      },
+      {
+       "page": "workflow",
+       "title": "Workflow"
+      },
+      {
+       "page": "write-back",
+       "title": "Write-back and sync"
+      },
+      {
+       "page": "kinds",
+       "title": "Project kinds"
+      },
+      {
+       "page": "architecture",
+       "title": "Architecture"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "label": "artboard live into a deck",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-page",
+  "body": {
+   "from": "canvas",
+   "page": "Glow.dc.html"
+  },
+  "status": 200,
+  "answer": {
+   "record": {
+    "path": "uploads/canvas-Glow/Glow.dc.html",
+    "from": "projects/canvas",
+    "kind": "design",
+    "page": "Glow.dc.html",
+    "mode": "live",
+    "poster": "uploads/linked/*/Glow.png",
+    "at": "sha1:462eb3bd55aa3302e55cba0abc05e421c8754238",
+    "copiedAt": "*"
+   },
+   "size": [
+    1920,
+    1080
+   ],
+   "title": "Glow backdrop (effect)"
+  },
+  "files": {
+   "deck.json": "{\n  \"v\": 4,\n  \"createdOnFiles\": {\n    \"v\": 1,\n    \"at\": \"*\"\n  },\n  \"lists\": \"css\",\n  \"title\": \"Tingly Design Intro Slides\",\n  \"cover\": \"cover\",\n  \"order\": [\n    \"cover\",\n    \"box\",\n    \"team\",\n    \"powerups\",\n    \"design\",\n    \"writeback\",\n    \"together\",\n    \"start\"\n  ],\n  \"sections\": {\n    \"s1\": {\n      \"description\": \"Opening: two projects for working with AI agents\",\n      \"start\": \"cover\"\n    },\n    \"s2\": {\n      \"description\": \"Tingly Box: the gateway, teams and power-ups\",\n      \"start\": \"box\"\n    },\n    \"s3\": {\n      \"description\": \"Tingly Design: the workspace and how it works\",\n      \"start\": \"design\"\n    },\n    \"s4\": {\n      \"description\": \"Together, and how to start\",\n      \"start\": \"together\"\n    }\n  },\n  \"faces\": {\n    \"instrument-serif\": {\n      \"family\": \"Instrument Serif\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap\"\n    },\n    \"inter\": {\n      \"family\": \"Inter\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap\"\n    }\n  },\n  \"designSystems\": [],\n  \"imports\": [\n    {\n      \"path\": \"uploads/canvas-Glow/Glow.dc.html\",\n      \"from\": \"projects/canvas\",\n      \"kind\": \"design\",\n      \"page\": \"Glow.dc.html\",\n      \"mode\": \"live\",\n      \"poster\": \"uploads/linked/*/Glow.png\",\n      \"at\": \"sha1:462eb3bd55aa3302e55cba0abc05e421c8754238\",\n      \"copiedAt\": \"*\",\n      \"board\": \"Glow.dc.html\"\n    }\n  ]\n}\n",
+   "uploads/canvas-Glow/Glow.dc.html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Glow backdrop</title>\n<script src=\"./support.js\"></script>\n</head>\n<body>\n<x-dc>\n<helmet>\n<style>\nbody{margin:0}\n</style>\n</helmet>\n<div style=\"position: relative; width: 1920px; height: 1080px; overflow: hidden; background: {{base}}\">\n  <sc-for list=\"{{blobs}}\" as=\"b\" hint-placeholder-count=\"3\">\n    <div style=\"position:absolute;left:{{b.x}}px;top:{{b.y}}px;width:{{b.r}}px;height:{{b.r}}px;border-radius:50%;background:radial-gradient(closest-side,{{b.c}},transparent);opacity:{{b.o}}\"></div>\n  </sc-for>\n  <sc-for list=\"{{dots}}\" as=\"d\" hint-placeholder-count=\"12\">\n    <div style=\"position:absolute;left:{{d.x}}px;top:{{d.y}}px;width:4px;height:4px;border-radius:2px;background:#ffffff;opacity:{{d.o}}\"></div>\n  </sc-for>\n</div>\n</x-dc>\n<script type=\"text/x-dc\" data-dc-script data-props='{\"accent\":{\"editor\":\"color\",\"default\":\"#2f6fed\",\"options\":[\"#2f6fed\",\"#7c3aed\",\"#0e9f6e\",\"#e8590c\"]},\"glow\":{\"editor\":\"color\",\"default\":\"#22d3ee\"},\"base\":{\"editor\":\"color\",\"default\":\"#0b1020\"},\"dots\":{\"editor\":\"boolean\",\"default\":true},\"$time\":{\"loop\":\"8s\",\"still\":\"2s\"},\"$preview\":{\"width\":1920,\"height\":1080}}'>\nclass Component extends DCLogic {\n  // drawn from this.props.time (ms) alone, so a motion piece can show any frame of it\n  renderVals() {\n    const t = (this.props.time ?? 2000) / 8000;\n    const turn = t * Math.PI * 2;\n    const blobs = [\n      { x: 360 + Math.cos(turn) * 260, y: 120 + Math.sin(turn) * 140, r: 1100, c: this.props.accent, o: 0.85 },\n      { x: 980 + Math.cos(turn + 2.1) * 300, y: 320 + Math.sin(turn * 2 + 1) * 120, r: 900, c: this.props.glow, o: 0.55 },\n      { x: -200 + Math.sin(turn + 4) * 220, y: 520 + Math.cos(turn + 4) * 160, r: 800, c: this.props.accent, o: 0.45 },\n    ].map((b) => ({ ...b, x: Math.round(b.x), y: Math.round(b.y) }));\n    const dots = [];\n    if (this.props.dots) {\n      for (let i = 0; i < 48; i++) {\n        const col = i % 12;\n        const row = Math.floor(i / 12);\n        const wave = Math.sin(turn + col * 0.5 + row * 0.9);\n        dots.push({ x: 180 + col * 140, y: 300 + row * 160 + Math.round(wave * 18), o: (0.18 + 0.32 * (wave + 1) / 2).toFixed(2) });\n      }\n    }\n    return { base: this.props.base, blobs, dots };\n  }\n}\n</script>\n</body>\n</html>\n"
+  }
+ },
+ {
+  "label": "dashboard frozen into a deck",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-page",
+  "body": {
+   "from": "tingly-box-usage-dashboard",
+   "page": "index"
+  },
+  "status": 200,
+  "answer": {
+   "record": {
+    "path": "uploads/linked/*/Tingly-Box-Usage-Dashboard.dash.json",
+    "from": "projects/tingly-box-usage-dashboard",
+    "kind": "dashboard",
+    "page": "index",
+    "mode": "live",
+    "poster": "uploads/linked/*/Tingly-Box-Usage-Dashboard.png",
+    "at": "sha1:4e0f87b5667186447b020d690e44fed0a764a132",
+    "copiedAt": "*"
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "title": "Tingly Box Usage Dashboard"
+  },
+  "files": {
+   "deck.json": "{\n  \"v\": 4,\n  \"createdOnFiles\": {\n    \"v\": 1,\n    \"at\": \"*\"\n  },\n  \"lists\": \"css\",\n  \"title\": \"Tingly Design Intro Slides\",\n  \"cover\": \"cover\",\n  \"order\": [\n    \"cover\",\n    \"box\",\n    \"team\",\n    \"powerups\",\n    \"design\",\n    \"writeback\",\n    \"together\",\n    \"start\"\n  ],\n  \"sections\": {\n    \"s1\": {\n      \"description\": \"Opening: two projects for working with AI agents\",\n      \"start\": \"cover\"\n    },\n    \"s2\": {\n      \"description\": \"Tingly Box: the gateway, teams and power-ups\",\n      \"start\": \"box\"\n    },\n    \"s3\": {\n      \"description\": \"Tingly Design: the workspace and how it works\",\n      \"start\": \"design\"\n    },\n    \"s4\": {\n      \"description\": \"Together, and how to start\",\n      \"start\": \"together\"\n    }\n  },\n  \"faces\": {\n    \"instrument-serif\": {\n      \"family\": \"Instrument Serif\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap\"\n    },\n    \"inter\": {\n      \"family\": \"Inter\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap\"\n    }\n  },\n  \"designSystems\": [],\n  \"imports\": [\n    {\n      \"path\": \"uploads/canvas-Glow/Glow.dc.html\",\n      \"from\": \"projects/canvas\",\n      \"kind\": \"design\",\n      \"page\": \"Glow.dc.html\",\n      \"mode\": \"live\",\n      \"poster\": \"uploads/linked/*/Glow.png\",\n      \"at\": \"sha1:462eb3bd55aa3302e55cba0abc05e421c8754238\",\n      \"copiedAt\": \"*\",\n      \"board\": \"Glow.dc.html\"\n    },\n    {\n      \"path\": \"uploads/linked/*/Tingly-Box-Usage-Dashboard.dash.json\",\n      \"from\": \"projects/tingly-box-usage-dashboard\",\n      \"kind\": \"dashboard\",\n      \"page\": \"index\",\n      \"mode\": \"live\",\n      \"poster\": \"uploads/linked/*/Tingly-Box-Usage-Dashboard.png\",\n      \"at\": \"sha1:4e0f87b5667186447b020d690e44fed0a764a132\",\n      \"copiedAt\": \"*\"\n    }\n  ]\n}\n"
+  },
+  "bundle": {
+   "title": "Tingly Box Usage Dashboard",
+   "files": [
+    "index.html"
+   ],
+   "datasets": {
+    "budgets": [
+     "ok",
+     4,
+     false
+    ],
+    "by_provider": [
+     "ok",
+     15,
+     false
+    ],
+    "daily": [
+     "ok",
+     92,
+     false
+    ],
+    "team": [
+     "ok",
+     10,
+     false
+    ]
+   }
+  }
+ },
+ {
+  "label": "the same artboard again",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-page",
+  "body": {
+   "from": "canvas",
+   "page": "Glow.dc.html"
+  },
+  "status": 200,
+  "answer": {
+   "record": {
+    "path": "uploads/canvas-Glow/Glow.dc.html",
+    "from": "projects/canvas",
+    "kind": "design",
+    "page": "Glow.dc.html",
+    "mode": "live",
+    "poster": "uploads/linked/*/Glow.png",
+    "at": "sha1:462eb3bd55aa3302e55cba0abc05e421c8754238",
+    "copiedAt": "*"
+   },
+   "size": [
+    1920,
+    1080
+   ],
+   "title": "Glow backdrop (effect)"
+  },
+  "files": {
+   "deck.json": "{\n  \"v\": 4,\n  \"createdOnFiles\": {\n    \"v\": 1,\n    \"at\": \"*\"\n  },\n  \"lists\": \"css\",\n  \"title\": \"Tingly Design Intro Slides\",\n  \"cover\": \"cover\",\n  \"order\": [\n    \"cover\",\n    \"box\",\n    \"team\",\n    \"powerups\",\n    \"design\",\n    \"writeback\",\n    \"together\",\n    \"start\"\n  ],\n  \"sections\": {\n    \"s1\": {\n      \"description\": \"Opening: two projects for working with AI agents\",\n      \"start\": \"cover\"\n    },\n    \"s2\": {\n      \"description\": \"Tingly Box: the gateway, teams and power-ups\",\n      \"start\": \"box\"\n    },\n    \"s3\": {\n      \"description\": \"Tingly Design: the workspace and how it works\",\n      \"start\": \"design\"\n    },\n    \"s4\": {\n      \"description\": \"Together, and how to start\",\n      \"start\": \"together\"\n    }\n  },\n  \"faces\": {\n    \"instrument-serif\": {\n      \"family\": \"Instrument Serif\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap\"\n    },\n    \"inter\": {\n      \"family\": \"Inter\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap\"\n    }\n  },\n  \"designSystems\": [],\n  \"imports\": [\n    {\n      \"path\": \"uploads/canvas-Glow/Glow.dc.html\",\n      \"from\": \"projects/canvas\",\n      \"kind\": \"design\",\n      \"page\": \"Glow.dc.html\",\n      \"mode\": \"live\",\n      \"poster\": \"uploads/linked/*/Glow.png\",\n      \"at\": \"sha1:462eb3bd55aa3302e55cba0abc05e421c8754238\",\n      \"copiedAt\": \"*\",\n      \"board\": \"Glow.dc.html\"\n    },\n    {\n      \"path\": \"uploads/linked/*/Tingly-Box-Usage-Dashboard.dash.json\",\n      \"from\": \"projects/tingly-box-usage-dashboard\",\n      \"kind\": \"dashboard\",\n      \"page\": \"index\",\n      \"mode\": \"live\",\n      \"poster\": \"uploads/linked/*/Tingly-Box-Usage-Dashboard.png\",\n      \"at\": \"sha1:4e0f87b5667186447b020d690e44fed0a764a132\",\n      \"copiedAt\": \"*\"\n    }\n  ]\n}\n"
+  }
+ },
+ {
+  "label": "check",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-check",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "links": [
+    {
+     "path": "uploads/canvas-Glow/Glow.dc.html",
+     "project": "canvas",
+     "title": "Tingly Box Console Canvas",
+     "page": "Glow backdrop (effect)",
+     "state": "current"
+    },
+    {
+     "path": "uploads/linked/*/Tingly-Box-Usage-Dashboard.dash.json",
+     "project": "tingly-box-usage-dashboard",
+     "title": "Tingly Box Usage Dashboard",
+     "page": "Tingly Box Usage Dashboard",
+     "state": "current"
+    }
+   ]
+  },
+  "files": {}
+ },
+ {
+  "label": "unlink the artboard",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-unlink",
+  "body": {
+   "path": "uploads/canvas-Glow/Glow.dc.html"
+  },
+  "status": 200,
+  "answer": {
+   "record": {
+    "path": "uploads/canvas-Glow/Glow.dc.html",
+    "from": "projects/canvas",
+    "kind": "design",
+    "page": "Glow.dc.html",
+    "mode": "live",
+    "poster": "uploads/linked/*/Glow.png",
+    "at": "sha1:462eb3bd55aa3302e55cba0abc05e421c8754238",
+    "copiedAt": "*"
+   }
+  },
+  "files": {
+   "deck.json": "{\n  \"v\": 4,\n  \"createdOnFiles\": {\n    \"v\": 1,\n    \"at\": \"*\"\n  },\n  \"lists\": \"css\",\n  \"title\": \"Tingly Design Intro Slides\",\n  \"cover\": \"cover\",\n  \"order\": [\n    \"cover\",\n    \"box\",\n    \"team\",\n    \"powerups\",\n    \"design\",\n    \"writeback\",\n    \"together\",\n    \"start\"\n  ],\n  \"sections\": {\n    \"s1\": {\n      \"description\": \"Opening: two projects for working with AI agents\",\n      \"start\": \"cover\"\n    },\n    \"s2\": {\n      \"description\": \"Tingly Box: the gateway, teams and power-ups\",\n      \"start\": \"box\"\n    },\n    \"s3\": {\n      \"description\": \"Tingly Design: the workspace and how it works\",\n      \"start\": \"design\"\n    },\n    \"s4\": {\n      \"description\": \"Together, and how to start\",\n      \"start\": \"together\"\n    }\n  },\n  \"faces\": {\n    \"instrument-serif\": {\n      \"family\": \"Instrument Serif\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap\"\n    },\n    \"inter\": {\n      \"family\": \"Inter\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap\"\n    }\n  },\n  \"designSystems\": [],\n  \"imports\": [\n    {\n      \"path\": \"uploads/linked/*/Tingly-Box-Usage-Dashboard.dash.json\",\n      \"from\": \"projects/tingly-box-usage-dashboard\",\n      \"kind\": \"dashboard\",\n      \"page\": \"index\",\n      \"mode\": \"live\",\n      \"poster\": \"uploads/linked/*/Tingly-Box-Usage-Dashboard.png\",\n      \"at\": \"sha1:4e0f87b5667186447b020d690e44fed0a764a132\",\n      \"copiedAt\": \"*\"\n    }\n  ]\n}\n"
+  }
+ },
+ {
+  "label": "take the unlink back",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-undo",
+  "body": {
+   "path": "uploads/canvas-Glow/Glow.dc.html"
+  },
+  "status": 200,
+  "answer": {
+   "record": {
+    "path": "uploads/canvas-Glow/Glow.dc.html",
+    "from": "projects/canvas",
+    "kind": "design",
+    "page": "Glow.dc.html",
+    "mode": "live",
+    "poster": "uploads/linked/*/Glow.png",
+    "at": "sha1:462eb3bd55aa3302e55cba0abc05e421c8754238",
+    "copiedAt": "*"
+   }
+  },
+  "files": {
+   "deck.json": "{\n  \"v\": 4,\n  \"createdOnFiles\": {\n    \"v\": 1,\n    \"at\": \"*\"\n  },\n  \"lists\": \"css\",\n  \"title\": \"Tingly Design Intro Slides\",\n  \"cover\": \"cover\",\n  \"order\": [\n    \"cover\",\n    \"box\",\n    \"team\",\n    \"powerups\",\n    \"design\",\n    \"writeback\",\n    \"together\",\n    \"start\"\n  ],\n  \"sections\": {\n    \"s1\": {\n      \"description\": \"Opening: two projects for working with AI agents\",\n      \"start\": \"cover\"\n    },\n    \"s2\": {\n      \"description\": \"Tingly Box: the gateway, teams and power-ups\",\n      \"start\": \"box\"\n    },\n    \"s3\": {\n      \"description\": \"Tingly Design: the workspace and how it works\",\n      \"start\": \"design\"\n    },\n    \"s4\": {\n      \"description\": \"Together, and how to start\",\n      \"start\": \"together\"\n    }\n  },\n  \"faces\": {\n    \"instrument-serif\": {\n      \"family\": \"Instrument Serif\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap\"\n    },\n    \"inter\": {\n      \"family\": \"Inter\",\n      \"href\": \"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap\"\n    }\n  },\n  \"designSystems\": [],\n  \"imports\": [\n    {\n      \"path\": \"uploads/linked/*/Tingly-Box-Usage-Dashboard.dash.json\",\n      \"from\": \"projects/tingly-box-usage-dashboard\",\n      \"kind\": \"dashboard\",\n      \"page\": \"index\",\n      \"mode\": \"live\",\n      \"poster\": \"uploads/linked/*/Tingly-Box-Usage-Dashboard.png\",\n      \"at\": \"sha1:4e0f87b5667186447b020d690e44fed0a764a132\",\n      \"copiedAt\": \"*\"\n    },\n    {\n      \"path\": \"uploads/canvas-Glow/Glow.dc.html\",\n      \"from\": \"projects/canvas\",\n      \"kind\": \"design\",\n      \"page\": \"Glow.dc.html\",\n      \"mode\": \"live\",\n      \"poster\": \"uploads/linked/*/Glow.png\",\n      \"at\": \"sha1:462eb3bd55aa3302e55cba0abc05e421c8754238\",\n      \"copiedAt\": \"*\",\n      \"board\": \"Glow.dc.html\"\n    }\n  ]\n}\n"
+  }
+ },
+ {
+  "label": "nothing left to take back",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-undo",
+  "body": {
+   "path": "uploads/canvas-Glow/Glow.dc.html"
+  },
+  "status": 409,
+  "answer": {
+   "code": "linkNothingToUndo"
+  },
+  "files": {}
+ },
+ {
+  "label": "itself",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-page",
+  "body": {
+   "from": "linkdeck",
+   "page": "x"
+  },
+  "status": 400,
+  "answer": {
+   "code": "linkSelf"
+  },
+  "files": {}
+ },
+ {
+  "label": "a dashboard into a doc, live",
+  "method": "POST",
+  "path": "/api/projects/doc/link-page",
+  "body": {
+   "from": "tingly-box-usage-dashboard",
+   "page": "index",
+   "mode": "live"
+  },
+  "status": 400,
+  "answer": {
+   "code": "linkNotTaken"
+  },
+  "files": {}
+ },
+ {
+  "label": "no such page",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-page",
+  "body": {
+   "from": "canvas",
+   "page": "nope.dc.html"
+  },
+  "status": 404,
+  "answer": {
+   "code": "linkNoPage"
+  },
+  "files": {}
+ },
+ {
+  "label": "no such record",
+  "method": "POST",
+  "path": "/api/projects/linkdeck/link-refresh",
+  "body": {
+   "path": "uploads/none.png"
+  },
+  "status": 404,
+  "answer": {
+   "code": "linkNoRecord"
+  },
+  "files": {}
+ }
+]

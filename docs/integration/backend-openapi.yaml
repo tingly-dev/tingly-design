@@ -54,6 +54,7 @@ paths:
                       templates: {type: boolean}
                       convertMotion: {type: boolean}
                       claudeDesign: {type: boolean}
+                      linkedPages: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/projects/{p}/duplicate:
     parameters: [{$ref: '#/components/parameters/Project'}]
