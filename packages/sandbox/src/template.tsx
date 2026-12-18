@@ -26,6 +26,13 @@ export const host: { mode: () => Mode; ctx: () => Ctx } = {
 
 type Scope = Record<string, unknown>;
 
+/**
+ * The hole names the artboard being drawn read and found nothing for, so the editor's content table
+ * can say which values are missing (`.design/content-i18n.md` §12.3). Set by a component's render
+ * around its own template; a nested component keeps its own.
+ */
+let emptyHoles: Set<string> | null = null;
+
 function lookup(expr: string, scope: Scope): unknown {
   const e = expr.trim();
   if (e === 'true') return true;
@@ -34,6 +41,8 @@ function lookup(expr: string, scope: Scope): unknown {
   if (e === 'undefined' || e === '') return undefined;
   if (/^-?\d+(\.\d+)?$/.test(e)) return Number(e);
   if (/^(['"]).*\1$/.test(e)) return e.slice(1, -1);
+  const root = e.split('.')[0].trim();
+  if (emptyHoles && root !== '$index' && /^[A-Za-z_$][\w$]*$/.test(root) && scope[root] === undefined) emptyHoles.add(root);
   let v: unknown = scope;
   for (const part of e.split('.')) {
     if (v === null || v === undefined) return undefined;
@@ -397,7 +406,14 @@ function compile(source: string, file: string): { cls: LogicClass; doc: DcDoc } 
       const ctx = (this.props.__ctx as Ctx) ?? host.ctx();
       const vals = this.renderVals() ?? {};
       const doc = docFor(this.props.__dcSource as string);
-      return <>{renderNodes(doc.children, vals, ctx, doc.source)}</>;
+      const outer = emptyHoles;
+      emptyHoles = new Set();
+      try {
+        const nodes = renderNodes(doc.children, vals, ctx, doc.source);
+        return <>{nodes}<HoleReport file={file} missing={[...emptyHoles].sort().join(',')} /></>;
+      } finally {
+        emptyHoles = outer;
+      }
     }
   }
   let cls: LogicClass = DCLogic as unknown as LogicClass;
@@ -412,6 +428,14 @@ function compile(source: string, file: string): { cls: LogicClass; doc: DcDoc } 
   if (classCache.size > 128) classCache.clear();
   classCache.set(file + '\0' + script, cls);
   return { cls, doc };
+}
+
+/** Tells the editor which holes of an artboard drew empty, each time that changes. */
+function HoleReport({ file, missing }: { file: string; missing: string }) {
+  React.useEffect(() => {
+    post({ dc: 'holes', file, missing: missing ? missing.split(',') : [] });
+  }, [file, missing]);
+  return null;
 }
 
 export class Boundary extends React.Component<{ children: React.ReactNode; file: string }, { error: Error | null }> {
