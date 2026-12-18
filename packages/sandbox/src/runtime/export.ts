@@ -69,7 +69,12 @@ async function withFrameFallback<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function exportPng(ctx: ExportCtx, id: string, scale: number, tid?: number): Promise<void> {
+/**
+ * `fontCss` is the board's web fonts with their files inlined, built by the editor: this frame may not
+ * fetch the sheets its <helmet> names, and a picture drawn in a foreignObject loads no font of its own,
+ * so without it the text is set in the fallback face while the layout keeps the real one's measure.
+ */
+export async function exportPng(ctx: ExportCtx, id: string, scale: number, tid?: number, fontCss?: string): Promise<void> {
   const prevSel = ctx.selected;
   try {
     const node = (tid === undefined ? ctx.mount.querySelector('[data-dc-tid]') : ctx.instances(tid)[0]) as HTMLElement | null;
@@ -79,7 +84,7 @@ export async function exportPng(ctx: ExportCtx, id: string, scale: number, tid?:
     const { toPng } = await import('html-to-image');
     ctx.setSelected(null);
     ctx.overlay.innerHTML = '';
-    const dataUrl = await withFrameFallback(() => toPng(node, { pixelRatio: scale, skipFonts: true, cacheBust: false }));
+    const dataUrl = await withFrameFallback(() => toPng(node, { pixelRatio: scale, skipFonts: true, fontEmbedCSS: fontCss, cacheBust: false }));
     post({ dc: 'exported', id, dataUrl });
   } catch (err) {
     post({ dc: 'exported', id, error: exportError(err) });
