@@ -1639,7 +1639,7 @@ function onMessage(m: ToRuntime) {
     current.step = m.step;
     post({ dc: 'steps', total: showSteps(mount, m.step) });
   } else if (m.dc === 'export') {
-    void exportPng(exportCtx, m.id, m.scale, m.tid, m.fontCss);
+    void exportPng(exportCtx, m.id, m.scale, m.tid, m.fontCss, m.waitForAssets);
   } else if (m.dc === 'snapshot') {
     snapshot(exportCtx, m.id);
   } else if (m.dc === 'measureRoot') {

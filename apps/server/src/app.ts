@@ -30,6 +30,7 @@ import { registerDashboards } from './routes/dashboards';
 import { registerRuns } from './routes/runs';
 import { registerAi } from './routes/ai';
 import { registerDelegate } from './routes/delegate';
+import { registerPng } from './routes/png';
 import { registerExport } from './routes/export';
 import { registerHistory } from './routes/history';
 import { registerGit } from './routes/git';
@@ -417,6 +418,7 @@ registerHistory(app);
 registerAi(app);
 registerDelegate(app);
 registerExport(app);
+registerPng(app);
 registerGit(app);
 registerVersions(app);
 registerMotion(app);
@@ -438,7 +440,7 @@ app.post('/mcp', async (c) => {
     return c.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400);
   }
   const lang = langOf(c);
-  const replies = (await Promise.all((Array.isArray(body) ? body : [body]).map((m) => handleMcp(m, lang, true)))).filter((r) => r !== null);
+  const replies = (await Promise.all((Array.isArray(body) ? body : [body]).map((m) => handleMcp(m, lang, true, c.req.raw.signal, c.req.header('x-dc-png-key'))))).filter((r) => r !== null);
   if (!replies.length) return c.body(null, 202);
   return c.json(Array.isArray(body) ? replies : replies[0]);
 });

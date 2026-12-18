@@ -215,6 +215,7 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
     }
     case 'export': {
       const p = await resolveProject(ctx, str(a.project), 'export', 'name');
+      if (p.kind === 'design' && str(a.as)?.toLowerCase() === 'png' && a.scale !== undefined && a.scale !== 1 && a.scale !== 2) throw new CommandError(translator(ctx.lang)('cli.pngScale'));
       const format = Array.isArray(a.format) ? a.format.map(String) : str(a.format)?.split(',').map((f) => f.trim());
       // files go next to the project, never wherever this process happens to run
       const r = await exportProject(ctx, p, { as: str(a.as), out: resolve(p.dir, 'renders'), ...pickFor(p.kind, str(a.pick)), format, scale: typeof a.scale === 'number' ? a.scale : undefined });
@@ -391,11 +392,11 @@ async function answer(ctx: Ctx, m: JsonRpc): Promise<unknown> {
 }
 
 /** One message in, its reply out; a notification or a client's reply gets none (null). */
-export async function handleMcp(m: JsonRpc, lang: Language, inServer: boolean): Promise<JsonRpc | null> {
+export async function handleMcp(m: JsonRpc, lang: Language, inServer: boolean, signal?: AbortSignal, pngKey?: string): Promise<JsonRpc | null> {
   if (!m || typeof m !== 'object' || m.jsonrpc !== '2.0') return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
   if (typeof m.method !== 'string' || m.id === undefined || m.id === null) return null;
   try {
-    return { jsonrpc: '2.0', id: m.id, result: await answer({ lang, inServer }, m) };
+    return { jsonrpc: '2.0', id: m.id, result: await answer({ lang, inServer, signal, pngKey }, m) };
   } catch (e) {
     const code = e instanceof RpcError ? e.code : -32603;
     return { jsonrpc: '2.0', id: m.id, error: { code, message: (e as Error).message } };

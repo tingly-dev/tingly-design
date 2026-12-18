@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { ApiClient } from '@dc/core';
+import type { ApiClient, PngWorker } from '@dc/core';
 import { Console, type ConsoleProps } from '../Console';
 import { bindClient } from '../api';
 import { bindAssets } from '../base';
@@ -37,7 +37,7 @@ export interface DesignContextReader {
 
 export interface DesignProviderProps {
   contextRef?: { current: DesignContextReader | null };
-  client: ApiClient & { readonly clientId?: string };
+  client: ApiClient & { readonly clientId?: string; readonly pngWorker?: PngWorker };
   /** Deployment root containing sandbox/, independent of the client's HTTP base. */
   assetBase?: string;
   onNavigate?: (project: string | null) => void;
@@ -116,7 +116,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
     const portals = document.createElement('div');
     portals.dataset.designPortals = '';
     portals.style.display = 'contents';
-    const session: EditorHost = { portals, root: root.current!, project, topBar, agent, git, builtinAgent, builtinGit, export: showExport, capabilities: {},
+    const session: EditorHost = { portals, root: root.current!, project, pngWorker: client.pngWorker, topBar, agent, git, builtinAgent, builtinGit, export: showExport, capabilities: {},
       get navigate() { return current.current.navigate; },
       get onOpenProject() { return current.current.onOpenProject; },
       get onOpenFolder() { return current.current.onOpenFolder; },

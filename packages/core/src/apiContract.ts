@@ -97,6 +97,7 @@ export function projectRoute(p: string) {
     claudeDesign: `${base}/claude-design`,
 
     files: `${base}/files`,
+    pngWorker: `${base}/png-worker/v1`,
     file: (path: string) => `${base}/file?path=${enc(path)}`,
     fileRemoval: (path: string, baseVersion: string) => `${base}/file?path=${enc(path)}&baseVersion=${enc(baseVersion)}`,
 
