@@ -20,6 +20,20 @@ Tingly Design 可以跑在别的应用里，就像 Tingly Box 把它挂成自己
 
 新版编辑器按存储权限开放本地文件导入。例如，向打开的幻灯片追加 PowerPoint 只需 `write` 和 `keepUpload`（Go v0.1.0 单文件上传上限 20 MiB，包括原件）。这不会给宿主自建的门户增加项目导入入口。
 
+## React 编辑器作为页面渲染器
+
+Go 服务端的关联页面（`Options.Pages`，见 `go/README.md`）需要一个页面：打开项目，并把导入 / 导出菜单作为 `window.tinglyDesign`（`exports()`、`pick(what)`、`run(id)`）提供出来。嵌入 React SDK 的宿主不必为此再托管独立版编辑器：给渲染器单独一个路由，在其中挂载带 `features.headless` 的 SDK 编辑器即可：
+
+```tsx
+// 例如 /design/render?p=<project>&lang=<lang>，只给渲染器的浏览器打开
+const q = new URLSearchParams(location.search);
+<DesignProvider client={client} language={q.get('lang') ?? undefined} features={{ headless: true, agent: false, git: false }}>
+  <DesignEditor project={q.get('p')!} />
+</DesignProvider>
+```
+
+把渲染器指向这个路由（参考实现 `ChromeRenderer` 的 `Editor`）；它会加上 `?p=` 与 `&lang=`，等 `window.tinglyDesign` 出现后运行菜单项。保留顶栏（菜单在顶栏里），`export` 不要设。`headless` 默认关闭：脚本 API 只在要求它的挂载存在期间可用，卸载即移除。它不带来任何新权限：菜单项就是菜单自己的那些，用页面已有的会话调用 API，作品仍在沙箱 frame 里绘制。这个路由与编辑器使用同一会话，不必放进导航。`apps/editor/test/render-host.tsx` 就是这样一个页面，`LINKED_EDITOR=sdk python3 -I apps/editor/test/backend_linked.py` 用 Go 服务端实测它。
+
 ## React 编辑器的语言与页面样式
 
 在 `DesignProvider` 上用 `language`（BCP 47 标签，如 `zh-CN`）传入控制台的语言；挂载期间编辑器跟随它，无法识别的标签保持编辑器自己的语言。请在宿主的全局重置之后引入 `styles.css`（懒加载的编辑器分块自然如此）：编辑器在自己的范围内恢复控件的浏览器默认外边距和内边距，使用自带的 Inter 副本，按键和对话框只在编辑器内生效，因此在宿主导航旁的表现与独立版一致。
@@ -259,7 +273,7 @@ const rows = PROJECT_KINDS.map(kind => (
 - **`ProjectList`**（`projects`、`view: 'list' | 'grid'`、`onOpen`、`actions`、`newName`、`confirm`、`onChanged`、`onError`、`disabled`、`busy`）。行里显示标题，没有标题时显示「未命名」（标题是生成的 id 时也按未命名），除非 `showPath`，不显示名称或路径；`renderMeta(card)` 可加一行，`extraActions(card)` 可在内置项之后加宿主自己的菜单项（`{ id, label, danger?, disabled?, onSelect(card) }`，用于下载、分享等）；只有宿主项的项目也会显示 ⋯。`previews`：`'hover'`（鼠标悬停或键盘聚焦时浮出预览）、`'visible'`（行接近视口时显示缩略图，触屏可用）或 `'none'`；预览由 `renderPreview(card, width)` 绘制，例如 `ProjectPreview`。⋯ 按钮常驻且为 44 px，菜单是不出视口的浮层。`onChanged` 每次成功只触发一次，并带真实结果（`renamed {name, title}`，只改标题；`duplicated {source, name}`；`trashed {name, id}`），列表自己不重新拉取；`onError({ action, status, error, name })` 区分 401、403、409。只有传了 `confirm({ action: 'trash', project })` 才会询问（否则不问，以宿主的撤销为退路）。`newName()` 提供副本的文件夹名（例如 UUID），名称从不由标题推导。
 - **`ProjectTrash`** 直接接收 `trash()` 的结果和 `actions.restore`；`onChanged({ type: 'restored', id, name })` 带服务端实际给的名称。永久删除留给宿主。
 - **`NewProjectMenu`**（`capabilities`、`variant: 'menu' | 'cards' | 'chips'`（`chips` 只有图标和名称，手机上两列）、`kinds`、`onSelect(kind)`）：六类入口；把 kind 作为 `initialKind` 传给 `DesignCreateProjectDialog`。
-- **`createArchiveHelper(client, { capabilities, newName })`**（`newName()` 是导入项目的文件夹名；Go 服务端采用它，Node 服务端自行命名）返回 `can`（`exportZip` 需要 `archive`，`exportFull` 还需要 `archiveFull`，`exportClaudeDesign` 还需要 `export`，`import` 需要 `importArchive`、`write` 和 `createProject`，`importClaudeDesign` 还需要服务端的 `importClaudeDesign`；只读项目 ZIP 的服务端没有这一位）、`accept`、`exportZip(name, { full })`、`exportZip(name, { full, title, filename })`（保存的文件按 `title` 命名，没有才用文件夹名）、`exportClaudeDesign(name, { title, filename })` 和 `importFile(file)`（项目 ZIP、Claude Design 包或 PowerPoint 演示稿）。`.pptx` 在页面里转换（转换器首次用到时才加载）后作为项目 ZIP 导入，所以任何能导入项目 ZIP 的服务端都能收，Go 服务端也不例外；`pptx: 'server'` 则原样上传。它不显示也不通知任何内容：`importFile` 返回 `{ name, source, systems, notes, pptx? }`，其中 `notes` 为 `{ key, params }`，由宿主用自己的话说明（键见 `ARCHIVE_NOTE_KEYS`：`archiveJournalSkipped`、`archiveSystemsSkipped`、`archiveFilesSkipped {count}` 以及 Claude Design 的各项），`pptx` 是带诊断的报告；失败时以 `ArchiveError`（含 `status`、PowerPoint 的 `diagnostics`，以及助手自己拒绝时的 `key`：`unavailable`、`pptxRefused`，服务端不收 Claude Design 包时是 `claudeDesignUnsupported`：助手从文件本身认出这种包，在上传前就拒绝；见 `ARCHIVE_ERROR_KEYS`）拒绝。
+- **`createArchiveHelper(client, { capabilities, newName })`**（`newName()` 是导入项目的文件夹名；Go 服务端采用它，Node 服务端自行命名）返回 `can`（`exportZip` 需要 `archive`，`exportFull` 还需要 `archiveFull`，`exportClaudeDesign` 需要 `claudeDesign`（没有这一位的旧能力表沿用 `archive` 加 `export`），`import` 需要 `importArchive`、`write` 和 `createProject`，`importClaudeDesign` 还需要服务端的 `importClaudeDesign`；只读项目 ZIP 的服务端没有这一位）、`accept`、`exportZip(name, { full })`、`exportZip(name, { full, title, filename })`（保存的文件按 `title` 命名，没有才用文件夹名）、`exportClaudeDesign(name, { title, filename })` 和 `importFile(file)`（项目 ZIP、Claude Design 包或 PowerPoint 演示稿）。`.pptx` 在页面里转换（转换器首次用到时才加载）后作为项目 ZIP 导入，所以任何能导入项目 ZIP 的服务端都能收，Go 服务端也不例外；`pptx: 'server'` 则原样上传。它不显示也不通知任何内容：`importFile` 返回 `{ name, source, systems, notes, pptx? }`，其中 `notes` 为 `{ key, params }`，由宿主用自己的话说明（键见 `ARCHIVE_NOTE_KEYS`：`archiveJournalSkipped`、`archiveSystemsSkipped`、`archiveFilesSkipped {count}` 以及 Claude Design 的各项），`pptx` 是带诊断的报告；失败时以 `ArchiveError`（含 `status`、PowerPoint 的 `diagnostics`，以及助手自己拒绝时的 `key`：`unavailable`、`pptxRefused`，服务端不收 Claude Design 包时是 `claudeDesignUnsupported`：助手从文件本身认出这种包，在上传前就拒绝；见 `ARCHIVE_ERROR_KEYS`）拒绝。
 - **外观。** 唯一的样式表只注入一次（可传 `nonce`），每条规则都从组件自己的 `.tdp` 根开始，不会改动外部元素。颜色、圆角、字体和菜单 `z-index` 是带默认值的 CSS 变量，可设在任意祖先元素上或通过 `tokens` 传入，切换主题无需重新挂载：`--tdp-bg`、`-paper`、`-hover`、`-text`、`-text-2`、`-line`、`-primary`、`-danger`、`-focus`、`-radius`、`-font`、`-font-size`、`-z`。可把 MUI 调色板映射到这些变量（`background.default`、`background.paper`、`action.hover`、`text.primary`、`text.secondary`、`divider`、`primary.main`、`error.main`、`shape.borderRadius`、`typography.fontFamily`、`zIndex.modal + 1`）。`icon(kind, size)` 可替换类型图标。悬停样式只对真实指针生效，触屏点按后不会留下高亮。
 - **文案。** `locale`（`en`、`zh`、`ru`）与 `labels` 可替换任何内置文字；`getProjectKindInfo(kind, { locale: 'ru' })` 也返回俄语。
 - **不完整的预览。** 只列出项目的服务端（Go v0.2.0 没有幻灯片封面、动效静帧、设计系统色板和画板源码，也没有 `updatedAt`）返回的卡片不完整：`isPreviewComplete(card)` 会告诉你（`previewCompleteness(card).missing` 说明缺什么），再用 `tingly-design/react/preview` 的 `loadProjectPreview(client, card)` 读取文件并得到可绘制的预览。

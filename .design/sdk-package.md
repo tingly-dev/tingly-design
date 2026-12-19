@@ -27,7 +27,7 @@ After bundling, `SDK_CARDS_OUT="$TMPDIR/cards" node scripts/check-sdk.mjs` expor
 
 TB 想复用门户的项目列表、回收站、新建菜单和项目包导入导出，但不要整个启动页外壳。公开的是**部件**，不是 `Launcher`：`packages/portal/src/blocks/` 里的 `ProjectList`、`ProjectTrash`、`NewProjectMenu`、`createArchiveHelper`、`previewCompleteness`，入口 `apps/editor/src/sdk/portal.ts`（esbuild 单独打包，React 与 react-dom 外置，不含编辑器、store、MUI 或 editor-kit 的菜单）。
 
-- **权限只看宿主传入的 `actions` / `capabilities`。** 启动页用 `can.legacy`（没有能力表即全放行）；部件不继承这一点：⋯ 菜单只由 `actions.forProject(card)` 生成，新建要 `write` 与 `createProject` 都明示，归档三个门（`exportZip` / `exportFull` / `import`）分开，`exportClaudeDesign` 另需 `export`，所以 Go 上不会误开服务端导出，Go v0.2.0 没有完整 ZIP。
+- **权限只看宿主传入的 `actions` / `capabilities`。** 启动页用 `can.legacy`（没有能力表即全放行）；部件不继承这一点：⋯ 菜单只由 `actions.forProject(card)` 生成，新建要 `write` 与 `createProject` 都明示，归档三个门（`exportZip` / `exportFull` / `import`）分开，`exportClaudeDesign` 看 `claudeDesign`（与编辑器 FileMenu 的 `supports('claudeDesign')` 一致：包是一次读取，与渲染 `export` 无关，Go 声明 `claudeDesign: true, export: false`）；能力表里没有 `claudeDesign` 这一位（早于它写成的 Node 宿主表）时沿用旧规则 `archive` 加 `export`，明示 `false` 则关闭。
 - **和独立版共用什么。** 独立启动页的 `Row`、`Card`、`ProjectActions` 现在只收 props（`ProjectHost`、`MenuKit`），不再读 `PortalProvider`；`projectActions` 是两边同一个。SDK 的部件另有一份自带的样式与轻量菜单：独立版的 `launcher.css` 依赖 `.launcher` 祖先和编辑器令牌，无法安全地搬进宿主页面。取舍：行为和动作契约共用，样式各一份；以后再合并，需要先让 `launcher.css` 的行/卡片规则脱离 `.launcher`。
 - **样式隔离。** 一份样式表只注入一次（可带 `nonce`），所有规则都从 `.tdp` 根开始，重置用 `:where(.tdp)` 保持零优先级；外观是 `--tdp-*` 变量（有默认值，随祖先元素变化，不需重挂载），宿主用自己的 MUI 调色板映射。没有依赖 MUI 的运行时，所以也没有「接受宿主 MUI 主题」的 ThemeProvider，只接受值。
 - **文案不走全局 i18next。** 部件自带 en / zh / ru 的小词表（`portalLabels.ts`，宿主可用 `labels` 覆盖），相对时间用 `Intl.RelativeTimeFormat`；`getProjectKindInfo` 增加俄语名称与说明（`packages/i18n/src/kindNames/ru.ts`），其余 UI 仍只有 en / zh。
