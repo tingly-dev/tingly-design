@@ -178,7 +178,8 @@ func TestDuplicateScopeAndRollback(t *testing.T) {
 	if err := h.root.Symlink("demo", "alias"); err != nil {
 		t.Fatal(err)
 	}
-	check(t, request(h, "POST", "/td/api/projects/alias/duplicate", "", ""), 404, "noProject")
+	// a symbolic link in the projects folder is the project it points at, with the same refusal
+	check(t, request(h, "POST", "/td/api/projects/alias/duplicate", "", ""), 500, "writeFailed")
 	if err := h.root.WriteFile(".links.json", []byte(`{"demo":"elsewhere"}`), 0600); err != nil {
 		t.Fatal(err)
 	}

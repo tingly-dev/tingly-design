@@ -50,7 +50,7 @@ export function ProjectTrash(props: ProjectTrashProps) {
                   <span className="tdp-name">{title}</span>
                   <span className="tdp-sub">
                     <span>{fill(labels.trashDeleted, { when: agoText(p.deletedAt, props.locale) })}</span>
-                    {props.showPath && <span>{p.path ?? `projects/${p.name}`}</span>}
+                    {props.showPath && <span>{p.path ?? p.symlink ?? `projects/${p.name}`}</span>}
                     {props.renderMeta?.(p)}
                   </span>
                 </span>

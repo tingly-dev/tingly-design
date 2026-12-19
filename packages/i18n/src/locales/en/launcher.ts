@@ -83,6 +83,7 @@ export default {
   card: {
     open: 'Open {{title}} ({{kind}})',
     recent: 'Recently opened',
+    symlink: 'projects/{{name}} is a link to {{path}}',
   },
   archive: {
     pptx: 'Import PowerPoint (.pptx)…',

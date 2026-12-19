@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -29,11 +30,7 @@ func project(root *os.Root, name string) (*os.Root, error) {
 	if !projectName.MatchString(name) {
 		return nil, fs.ErrInvalid
 	}
-	info, err := root.Lstat(name)
-	if err != nil || !info.IsDir() {
-		return nil, fs.ErrNotExist
-	}
-	dir, err := root.OpenRoot(name)
+	dir, err := openFolder(root, name)
 	if err != nil {
 		return nil, err
 	}
@@ -42,6 +39,67 @@ func project(root *os.Root, name string) (*os.Root, error) {
 		return nil, fs.ErrNotExist
 	}
 	return dir, nil
+}
+
+// openFolder opens a folder directly in root, or the folder a symbolic link
+// there points at (.design/project-folders.md §6): only this one level of link
+// is followed, and the returned Root is confined to the target's real path, so
+// a link inside the project cannot leave it. A broken link, a link to a file or
+// a loop is fs.ErrNotExist.
+func openFolder(root *os.Root, name string) (*os.Root, error) {
+	info, err := root.Lstat(name)
+	switch {
+	case err != nil:
+		return nil, fs.ErrNotExist
+	case info.IsDir():
+		return root.OpenRoot(name)
+	case info.Mode()&fs.ModeSymlink != 0:
+		real, ok := symlinkTarget(root, name)
+		if !ok {
+			return nil, fs.ErrNotExist
+		}
+		return os.OpenRoot(real)
+	}
+	return nil, fs.ErrNotExist
+}
+
+// symlinkTarget is the real path of the folder a symbolic link in root points at.
+func symlinkTarget(root *os.Root, name string) (string, bool) {
+	info, err := root.Lstat(name)
+	if err != nil || info.Mode()&fs.ModeSymlink == 0 {
+		return "", false
+	}
+	base, err := filepath.Abs(root.Name())
+	if err != nil {
+		return "", false
+	}
+	real, err := filepath.EvalSymlinks(filepath.Join(base, filepath.FromSlash(name)))
+	if err != nil {
+		return "", false
+	}
+	if info, err := os.Stat(real); err != nil || !info.IsDir() {
+		return "", false
+	}
+	return real, true
+}
+
+// projectPath is a project's absolute folder: the real target of a symbolic
+// link in the projects folder, else the folder under base.
+func (h *Handler) projectPath(base, name string) string {
+	if real, ok := symlinkTarget(h.root, name); ok {
+		return real
+	}
+	return filepath.Join(base, name)
+}
+
+// showPath writes a folder under the home folder as ~/…, like Node's showPath.
+func showPath(abs string) string {
+	if home, err := os.UserHomeDir(); err == nil {
+		if rel, err := filepath.Rel(home, abs); err == nil && rel != "." && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel) {
+			return "~/" + filepath.ToSlash(rel)
+		}
+	}
+	return abs
 }
 
 // os.Root confines actual opens. Also reject in-project aliases and nested projects.

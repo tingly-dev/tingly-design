@@ -36,6 +36,7 @@
 
 - **附件**：粘贴、拖入或选择到输入框里的图片、PDF 和文本文件，存进项目的 `uploads/`（按内容命名，同一个文件只存一份）。Claude Code 拿到每个文件的路径自己读。之后的请求还能用它们；幻灯片可以按路径（`uploads/…`）显示存下的图片，文档用 `../uploads/…`。
 - **文件夹和引用**：启动页的“打开文件夹…”可以打开一个并排放着多个项目的文件夹，它们一起列在以文件夹命名的分组下（在里面新建的项目自己会出现；关闭文件夹只是忘掉这个文件夹，不动里面的文件）。项目菜单里的“引用其他内容…”选出 Claude Code 改这个项目时可以读的项目或已打开的文件夹：每个都作为可读的文件夹交给它，并禁止编辑（`.design/folder-groups.md`）。选择存在项目自己的 `.references.json`，和 `.image.json` 一样只属于这台机器。
+- **符号链接**：项目文件夹里直接放的、指向一个项目文件夹的符号链接（`ln -s ~/work/site ~/.tingly-design/projects/site`）就是一个项目，名字是链接名，Node 服务端和 Go 后端一样。它的卡片上有一个小的链接标记和真实路径；打开、保存和监听都在链接目标里。移进回收站、恢复和彻底删除只动链接本身，绝不动它指向的文件夹；复制项目时把内容复制到项目文件夹里。坏链接、指向文件的链接和循环链接会被跳过（`.design/project-folders.md` §6）。
 - **不挂启动页的项目操作**：从 `tingly-design/contract` 导入 `projectActions`。健康检查成功后，`const actions = projectActions(api, health)` 分别提供 `trash()` 和 `restore(id)`。把保留 `path` 的原卡片传给 `actions.forProject(card)` 取得 `rename(title)`、`duplicate()` 和 `remove()`。不可用的函数为 `undefined`。复制、恢复用返回的实际 `name`，撤销回收用返回的 `id`。宿主负责确认、导航、错误提示和刷新；刷新失败不要重复已成功的写入。
 - **复制项目**：启动页卡片菜单创建独立副本，并聚焦服务端返回的项目名。需要写入和显式复制权限，不适用于外部文件夹。见[复制范围](../integration/backend-contract.md#independent-managed-copies)。
 - **子项目**：一个项目里面可以有自己的项目。在另一个项目的文件夹里建的项目（项目菜单或卡片菜单里的“新建子项目…”就是平常的新建对话框、位置预填好）是普通项目，外面的项目不把它当自己的文件、文件监听、git 改动和 Claude Code 请求；外面项目的 .zip 带着它，子项目自己的 .zip 只有它自己。它目前在启动页里是平的一张卡片（`.design/sub-projects.md`）。Claude Code 工作时也能新建项目，建在当前项目的文件夹里（它被允许的一个脚本 `scripts/new-project.mjs`，什么时候该建由请求和技能说明）。

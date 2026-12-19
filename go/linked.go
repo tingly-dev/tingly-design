@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -362,7 +361,7 @@ func (h *Handler) render(name, kind string, info *pageInfo, lang string) ([]byte
 		return nil, 503, "linkRenderFailed"
 	}
 	defer func() { <-h.links.render }()
-	png, err := h.pages.RenderPage(ctx, PageRender{Project: name, Dir: filepath.Join(h.absRoot, name), Kind: kind, Page: info.Page, Pick: info.Pick, Item: info.Item, Lang: lang})
+	png, err := h.pages.RenderPage(ctx, PageRender{Project: name, Dir: h.projectPath(h.absRoot, name), Kind: kind, Page: info.Page, Pick: info.Pick, Item: info.Item, Lang: lang})
 	if err != nil || len(png) > linkPNGMax || pngSize(png) == nil {
 		return nil, 502, "linkRenderFailed"
 	}

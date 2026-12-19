@@ -328,6 +328,40 @@ def go_parity(page, base, projects, sdk):
     print('go templates, packages, convert to motion OK', flush=True)
 
 
+def symlinked(page, base, work, title):
+    """A symbolic link in the projects folder opens as a project; trash moves the link, never its folder."""
+    outside = work / 'elsewhere' / 'linked-docs'
+    shutil.copytree(ROOT / SAMPLES['docs'][0], outside, ignore=shutil.ignore_patterns('.*', 'renders'))
+    link = work / 'projects' / 'linked'
+    link.symlink_to(outside, target_is_directory=True)
+    try:
+        page.goto(base + '/?lang=en')
+        card = page.locator('[data-project="linked"]')
+        expect(card.locator('.lsym')).to_be_visible()
+        expect(card).to_contain_text('linked-docs')
+        card.click()
+        title.dblclick()
+        field = page.locator('input.dashtitle')
+        field.fill('Linked by hand')
+        with page.expect_response(lambda r: '/file?path=' in r.url and r.request.method == 'PUT') as response:
+            field.press('Enter')
+        assert response.value.ok, response.value.text()
+        index = outside / 'doc.json'
+        assert json.loads(index.read_text())['title'] == 'Linked by hand' and link.is_symlink()
+        # an edit made in the folder itself reaches the open editor
+        index.write_text(json.dumps({**json.loads(index.read_text()), 'title': 'Linked from outside'}))
+        expect(title).to_have_text('Linked from outside', timeout=15000)
+        trashed = page.request.delete(base + '/api/projects/linked')
+        assert trashed.ok, trashed.text()
+        assert not os.path.lexists(link) and index.is_file()
+        restored = page.request.post(base + '/api/trash/' + trashed.json()['id'] + '/restore')
+        assert restored.json() == {'name': 'linked'} and link.is_symlink()
+        print('symbolic link: listed, opened, saved, watched, trashed and restored OK', flush=True)
+    finally:
+        if link.is_symlink():
+            link.unlink()
+
+
 def run(browser, backend):
     with ExitStack() as stack:
         work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -460,6 +494,7 @@ def run(browser, backend):
                 page.locator('button[data-view=grid]').click()  # the list view draws no previews
                 expect(page.locator(f'[data-project="{name}"] .sp-pane')).to_be_visible()
             print(backend, kind, 'existing + new OK', errors, flush=True)
+        symlinked(page, base, work, title)
         if backend == 'go':
             versions(page, projects, sdk, save, title)
             design_systems(page, projects, sdk)

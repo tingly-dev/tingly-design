@@ -97,7 +97,7 @@ it('rejects unauthorized, malformed, unmanaged and invalid sources without leavi
     [await copy('original', '{"path":"other"}'), 400, 'badRequest'],
     [await copy('original', '{"name":"../outside"}'), 400, 'badProjectName'],
     [await copy('original', '{"name":"redirect"}'), 409, 'projectExists'],
-    [await copy('redirect'), 404, 'noProject'], [await copy('linked-index'), 404, 'noProject'],
+    [await copy('linked-index'), 404, 'noProject'],
     [await copy('missing'), 404, 'noProject'], [await copy('broken'), 400, 'badIndex'],
   ] as const) {
     expect(response.status).toBe(status);

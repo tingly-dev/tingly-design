@@ -198,7 +198,7 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := randomID()
-	abs := filepath.Join(h.agents.absRoot, name)
+	abs := h.projectPath(h.agents.absRoot, name)
 	run := &agentRun{id: id, project: name, h: h}
 	resume := sessionFor(req, kept)
 	source := req.Source

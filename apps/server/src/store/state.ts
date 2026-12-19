@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, readdir, rename, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -19,13 +19,51 @@ import { HttpError, folderPath, isProjectName, isSubSkipped, kindOf, kindOfSync,
 /** Is this name already a project (a folder in the projects folder, a linked folder, or a group member)? */
 export function projectNameTaken(name: string): boolean {
   if (!isProjectName(name)) return true;
-  return links.has(name) || memberNames.has(name) || existsSync(join(PROJECTS_DIR, name));
+  return links.has(name) || memberNames.has(name) || existsSync(join(PROJECTS_DIR, name)) || isSymlinkEntry(name);
+}
+
+// ---------------------------------------------------------------- symbolic links in the projects folder
+
+/** Is there a symbolic link (working or not) of this name directly in the projects folder? */
+export function isSymlinkEntry(name: string): boolean {
+  try {
+    return lstatSync(join(PROJECTS_DIR, name)).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** The names of the symbolic links directly in the projects folder, working or not. */
+export function symlinkEntries(): string[] {
+  try {
+    return readdirSync(PROJECTS_DIR, { withFileTypes: true }).filter((e) => e.isSymbolicLink() && isProjectName(e.name)).map((e) => e.name);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A symbolic link directly in the projects folder (`ln -s ~/work/site <projects>/site`) that points at a
+ * folder is a project named by the link, rooted at the target's real path (.design/project-folders.md §6).
+ * Only links at this one level are trusted: a link inside a project keeps the rules every project has.
+ * A broken link, a link to a file or a loop gives null; the caller sees no project, never an error.
+ */
+export function symlinkTarget(name: string): string | null {
+  if (!isProjectName(name) || !isSymlinkEntry(name)) return null;
+  try {
+    const real = realpathSync(join(PROJECTS_DIR, name));
+    return statSync(real).isDirectory() ? real : null;
+  } catch {
+    return null;
+  }
 }
 
 export function projectDir(name: string): string {
   if (!isProjectName(name)) throw new HttpError(400, 'badProjectName');
   const known = links.get(name);
   if (known) return known;
+  const target = symlinkTarget(name);
+  if (target) return target;
   const inProjects = join(PROJECTS_DIR, name);
   // a project made in an opened folder a moment ago is not in the list yet
   if (folders.size && !existsSync(inProjects)) {
@@ -173,7 +211,8 @@ export function nameOfFolder(abs: string): string | undefined {
   const linked = linkedNameOf(abs);
   if (linked) return linked;
   if (dirname(abs) === PROJECTS_DIR && isProjectName(basename(abs))) return basename(abs);
-  return undefined;
+  // a folder already linked into the projects folder by a symbolic link answers to the link's name
+  return symlinkEntries().find((name) => symlinkTarget(name) === abs);
 }
 
 let linksWrite: Promise<unknown> = Promise.resolve();

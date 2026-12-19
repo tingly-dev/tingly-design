@@ -7,7 +7,7 @@ import {
   isLayoutFile, isMotionFile, isSlideFile, isDeckCss, type ProjectKind,
 } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
-import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, projectDir, resolveKey, withLock } from './store';
+import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, projectDir, resolveKey, symlinkTarget, withLock } from './store';
 
 const embeddedBoard = (rel: string) => rel.startsWith('uploads/') && isBoardFile(rel);
 const text: Record<ProjectKind, (rel: string) => boolean> = {
@@ -132,7 +132,8 @@ export async function duplicateProject(source: string, body: string, t: TFunctio
   let stage: string | undefined;
   try {
     if (!(await inspect(dir))?.isDirectory()) throw missing;
-    const src = join(await realpath(PROJECTS_DIR), source);
+    // a symbolic link in the projects folder copies its target's content (projectDir is already its real path)
+    const src = symlinkTarget(source) ?? join(await realpath(PROJECTS_DIR), source);
     const kind = kindOfFiles(await readdir(src));
     if (!kind) throw missing;
     const index = INDEX_FILE[kind];
