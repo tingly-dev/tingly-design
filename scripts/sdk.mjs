@@ -4,9 +4,11 @@ import { readdirSync, writeFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { build } from 'esbuild';
 
+const ENTRY_POINTS = { client: 'packages/api-client/src/client.ts', contract: 'packages/core/src/contract.ts' };
+
 /** Separate browser graph: never use the CLI build's platform, banner or externals. */
 export async function buildSdk(root, outdir) {
-  const entryPoints = { client: 'packages/api-client/src/client.ts', contract: 'packages/core/src/contract.ts' };
+  const entryPoints = ENTRY_POINTS;
   const { metafile } = await build({
     absWorkingDir: root, entryPoints, outdir, bundle: true, platform: 'browser', format: 'esm',
     target: 'es2022', splitting: true, metafile: true, minify: true,
@@ -57,6 +59,28 @@ export async function buildSdk(root, outdir) {
       }
     }
   }
+  emitSdkTypes(root, outdir);
+  const entries = Object.fromEntries(Object.keys(ENTRY_POINTS).map(name => [`./${name}`, {
+    types: `./sdk/${name}.d.ts`, import: `./sdk/${name}.js`,
+  }]));
+  return {
+    ...entries,
+    './kinds': { types: './sdk/ProjectKinds.d.ts', import: './sdk/ProjectKinds.js' },
+    './react/create': { types: './sdk/create.d.ts', import: './sdk/create.js' },
+    './react/portal': { types: './sdk/portal.d.ts', import: './sdk/portal.js' },
+    './react/preview': { types: './sdk/preview.d.ts', import: './sdk/preview.js' },
+    './react': { types: './sdk/react.d.ts', import: './sdk/react.js' },
+    './styles.css': './sdk/styles.css',
+    './sandbox/*': './sandbox/*',
+  };
+}
+
+/** Write the SDK's declarations into `outdir` and refuse a set a host cannot type-check. */
+export function emitSdkTypes(root, outdir) {
+  const entryPoints = ENTRY_POINTS;
+  const projectKinds = join(root, 'packages/editor-kit/src/components/ProjectKinds.tsx');
+  const portal = join(root, 'apps/editor/src/sdk/portal.ts');
+  const preview = join(root, 'apps/editor/src/sdk/preview.tsx');
   const reactEntry = join(root, 'apps/editor/src/sdk/index.ts');
   const react = join(root, 'apps/editor/src/sdk/react.tsx');
   const create = join(root, 'apps/editor/src/sdk/create.tsx');
@@ -68,6 +92,7 @@ export async function buildSdk(root, outdir) {
   const program = ts.createProgram([...Object.values(entryPoints).map(file => join(root, file)), projectKinds, reactEntry, preview, portal, ...blockFiles], {
     ...options, noEmit: false, declaration: true, emitDeclarationOnly: true, outDir: outdir,
   });
+  const written = [];
   const result = program.emit(undefined, (file, contents, _bom, _error, sources) => {
     const source = sources[0].fileName;
     const inPortal = source === portal || source.startsWith(join(root, 'packages/portal/src/blocks/'));
@@ -89,19 +114,31 @@ export async function buildSdk(root, outdir) {
       .replace(/(from |import\()(['"])(\.\/[^'"]+)\2/g, '$1$2$3.js$2');
     if (/['"]@dc\//.test(text)) throw new Error(`Private type in ${file}`);
     writeFileSync(join(outdir, basename(file)), text);
+    written.push(join(outdir, basename(file)));
   });
   if (result.diagnostics.length) throw new Error(result.diagnostics.map(d => d.messageText).join('\n'));
-  const entries = Object.fromEntries(Object.keys(entryPoints).map(name => [`./${name}`, {
-    types: `./sdk/${name}.d.ts`, import: `./sdk/${name}.js`,
-  }]));
-  return {
-    ...entries,
-    './kinds': { types: './sdk/ProjectKinds.d.ts', import: './sdk/ProjectKinds.js' },
-    './react/create': { types: './sdk/create.d.ts', import: './sdk/create.js' },
-    './react/portal': { types: './sdk/portal.d.ts', import: './sdk/portal.js' },
-    './react/preview': { types: './sdk/preview.d.ts', import: './sdk/preview.js' },
-    './react': { types: './sdk/react.d.ts', import: './sdk/react.js' },
-    './styles.css': './sdk/styles.css',
-    './sandbox/*': './sandbox/*',
-  };
+  checkSdkTypes(written);
+}
+
+/**
+ * The rewrite above points every `@dc/core` import at `./contract.js`, so a name the contract
+ * does not export only breaks when a host type-checks the installed package. Check the written
+ * declarations against each other here, so `pnpm bundle` and the unit tests catch it. Packages
+ * the host brings (react) are not installed beside them, so only links between our files count.
+ */
+function checkSdkTypes(files) {
+  const program = ts.createProgram(files, {
+    noEmit: true, strict: true, skipLibCheck: false, types: [], jsx: ts.JsxEmit.ReactJSX,
+    module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022,
+  });
+  const broken = ts.getPreEmitDiagnostics(program).filter(d => {
+    if (!d.file || !files.includes(d.file.fileName)) return false;
+    // no exported member / did you mean / cannot find a relative module (react is the host's)
+    if (d.code === 2305 || d.code === 2724 || d.code === 2614) return true;
+    return d.code === 2307 && /['"]\.\.?\//.test(ts.flattenDiagnosticMessageText(d.messageText, ''));
+  });
+  if (broken.length) {
+    throw new Error(`The SDK's declarations do not type-check for a host:\n${broken.map(d =>
+      `${basename(d.file.fileName)}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`).join('\n')}`);
+  }
 }

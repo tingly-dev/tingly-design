@@ -13,7 +13,7 @@ export const SDK_SURFACE = {
   'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps', 'DesignContextReader'],
   'packages/api-client/src/client.ts': ['DesignClientOptions', 'DesignClient', 'createDesignClient'],
   'packages/core/src/contract.ts': ['API_ROUTES', 'projectRoute', 'ApiClient', 'ApiError', 'ApiAuth', 'Transport',
-    'projectActions', 'backendSupports', 'BackendCapabilities', 'FileState', 'Health', 'ServerEvent'],
+    'projectActions', 'backendSupports', 'BackendCapabilities', 'FileState', 'Health', 'ServerEvent', 'PngTask', 'PngWorker'],
 };
 
 export function sdkPublic(_, fail) {
