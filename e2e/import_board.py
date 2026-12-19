@@ -76,7 +76,9 @@ async def main():
             slide = lambda: read('tingly-design-intro-slides', 'slides', f'{slide_id}.html')
             item = await pick_glow(pg)
             check('slides: the picker marks an artboard that moves', await item.locator('.badge', has_text='会动').count() == 1)
-            check('…and puts moving artboards first', await pg.locator('.bpick-group').first.locator('.bpick-item').first.get_attribute('data-pick') == 'Glow.dc.html')
+            # the picker lists pages project by project: the canvas's own block starts with its moving artboard
+            canvas_block = pg.locator('.bpick-project').filter(has=pg.locator('.bpick-item[data-pick="Glow.dc.html"]'))
+            check('…and puts moving artboards first', await canvas_block.locator('.bpick-item').first.get_attribute('data-pick') == 'Glow.dc.html')
             await item.hover()
             await pg.wait_for_timeout(1200)
             await pg.screenshot(path=OUT + 'import-board-picker.png')
