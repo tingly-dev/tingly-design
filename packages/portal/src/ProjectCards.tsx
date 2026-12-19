@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { type ProjectCard, type ProjectKind } from '@dc/core';
-import { CopyPicture, FileZip, GroupFolder, More, Plus, Rename, Trash, Unlink } from '@dc/editor-kit/components/icons';
+import { CopyPicture, FileZip, GroupFolder, Linked, More, Plus, Rename, Trash, Unlink } from '@dc/editor-kit/components/icons';
 import { useElementSize } from '@dc/editor-kit/hooks';
 import { KIND, KindIcon } from './kinds';
 import type { MenuKit, ProjectHost } from './blocksTypes';
@@ -51,9 +51,10 @@ export function Card({ p, recent, flat, onMore, host }: { p: ProjectCard; recent
             <span>{t(`launcher.kind.${p.kind}.count`, { count: p.count })}</span>
             {p.updatedAt && <span>{ago(t, p.updatedAt)}</span>}
           </div>
-          <div className={`lpath${p.path ? ' far' : ''}`} title={p.path}>
+          <div className={`lpath${p.path || p.symlink ? ' far' : ''}`} title={whereTitle(t, p)}>
+            {p.symlink && <SymlinkMark t={t} p={p} />}
             <span className="lfolder">
-              <bdi>{p.path ?? `projects/${p.name}`}</bdi>
+              <bdi>{whereOf(p)}</bdi>
             </span>
             {flat && p.group && <span className="lgroup">· {p.group}</span>}
           </div>
@@ -61,6 +62,19 @@ export function Card({ p, recent, flat, onMore, host }: { p: ProjectCard; recent
       </button>
       <MoreButton p={p} onMore={onMore} hasMenu={host.hasMenu(p)} />
     </div>
+  );
+}
+
+/** Where a card says its folder is: a registered folder's path, a symbolic link's real target, or its place in the projects folder. */
+const whereOf = (p: ProjectCard) => p.path ?? p.symlink ?? `projects/${p.name}`;
+const whereTitle = (t: TFunction, p: ProjectCard) => (p.symlink ? t('launcher.card.symlink', { name: p.name, path: p.symlink }) : p.path);
+
+/** The small mark of a project linked into the projects folder by a symbolic link. */
+function SymlinkMark({ t, p }: { t: TFunction; p: ProjectCard }) {
+  return (
+    <span className="lsym" role="img" aria-label={whereTitle(t, p)}>
+      <Linked />
+    </span>
   );
 }
 
@@ -132,8 +146,9 @@ export function Row({ p, recent, onMore, host }: { p: ProjectCard; recent: boole
             </span>
             <span className="c-sub">
               <span className="c-size">{kindName} · {t(`launcher.kind.${p.kind}.count`, { count: p.count })}</span>
-              <span className={`c-path${p.path ? ' far' : ''}`} title={p.path}>
-                <bdi>{p.path ?? `projects/${p.name}`}</bdi>
+              {p.symlink && <SymlinkMark t={t} p={p} />}
+              <span className={`c-path${p.path || p.symlink ? ' far' : ''}`} title={whereTitle(t, p)}>
+                <bdi>{whereOf(p)}</bdi>
               </span>
               {p.group && <span className="c-group">{p.group}</span>}
             </span>

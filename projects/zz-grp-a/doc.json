@@ -1,0 +1,15 @@
+{
+  "title": "ZZ Renamed",
+  "tabs": [
+    {
+      "id": "main",
+      "title": "Main"
+    }
+  ],
+  "settings": {
+    "headingFont": "sans",
+    "bodyFont": "sans",
+    "width": "standard",
+    "lang": "zh-CN"
+  }
+}

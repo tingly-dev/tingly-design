@@ -43,11 +43,7 @@ func trashed(trash *os.Root, id string) (trashMeta, *os.Root, error) {
 	if !trashID.MatchString(id) {
 		return m, nil, fs.ErrInvalid
 	}
-	info, err := trash.Lstat(id)
-	if err != nil || !info.IsDir() {
-		return m, nil, fs.ErrInvalid
-	}
-	info, err = trash.Lstat(id + ".json")
+	info, err := trash.Lstat(id + ".json")
 	if err != nil || !info.Mode().IsRegular() {
 		return m, nil, fs.ErrInvalid
 	}
@@ -55,9 +51,10 @@ func trashed(trash *os.Root, id string) (trashMeta, *os.Root, error) {
 	if err != nil || json.Unmarshal(b, &m) != nil || !projectName.MatchString(m.Name) {
 		return m, nil, fs.ErrInvalid
 	}
-	dir, err := trash.OpenRoot(id)
+	// a trashed symbolic link is read through to its folder
+	dir, err := openFolder(trash, id)
 	if err != nil {
-		return m, nil, err
+		return m, nil, fs.ErrInvalid
 	}
 	if projectKind(dir) == "" {
 		dir.Close()
@@ -90,7 +87,7 @@ func (h *Handler) trashCards() ([]object, error) {
 		return nil, err
 	}
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() && e.Type()&fs.ModeSymlink == 0 {
 			continue
 		}
 		m, dir, err := trashed(trash, e.Name())
@@ -170,9 +167,26 @@ func (h *Handler) trashProject(name string) (string, error) {
 	return id, nil
 }
 
+// move renames a project folder. A symbolic link is written anew, absolute, at
+// its new place (so a relative link still resolves from .trash) and the old
+// link removed: the folder it points at never moves.
+func (h *Handler) move(from, to string) error {
+	real, ok := symlinkTarget(h.root, from)
+	if !ok {
+		return h.root.Rename(from, to)
+	}
+	if err := h.root.Symlink(real, to); err != nil {
+		return err
+	}
+	if err := h.root.Remove(from); err != nil {
+		return errors.Join(err, h.root.Remove(to))
+	}
+	return nil
+}
+
 // Keep Node's optional group membership with the original name only.
 func (h *Handler) moveFolder(from, to, name string, groups map[string]string, group string) error {
-	if err := h.root.Rename(from, to); err != nil {
+	if err := h.move(from, to); err != nil {
 		return err
 	}
 	if groups[name] == group {
@@ -185,7 +199,7 @@ func (h *Handler) moveFolder(from, to, name string, groups map[string]string, gr
 	}
 	b, _ := json.MarshalIndent(groups, "", "  ")
 	if err := replace(h.root, ".groups.json", string(b)+"\n"); err != nil {
-		return errors.Join(err, h.root.Rename(to, from))
+		return errors.Join(err, h.move(to, from))
 	}
 	return nil
 }

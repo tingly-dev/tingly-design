@@ -261,8 +261,11 @@ backend verifier. Unsupported routes return 404, not fake successes.
   secrets. No prompts, file bodies, credentials or client IDs are recorded.
   A journal failure does not roll back a completed save (`journalSaved:false`);
   the file event still goes out but no journal frame is sent. Not restorable history.
-- `os.Root` scopes paths. Symlinks, nested projects and hidden paths are
-  excluded. Raw supports allowed media, dashboard data and uploads, with ETag and
+- `os.Root` scopes paths. Symlinks inside a project, nested projects and hidden
+  paths are excluded. A symbolic link directly in `ProjectsDir` that points at a
+  project folder is a project named by the link, opened as an `os.Root` on its
+  target's real path; trash and restore move only the link
+  (`.design/project-folders.md` §6). Raw supports allowed media, dashboard data and uploads, with ETag and
   conditional reads. Limits: 20 MiB per upload, 32 MiB per raw read, 8 MiB per text file,
   12 MiB JSON request and 512 KiB for index writes and card projection.
 - `card.js` adapts the pure ordering and minimap portion of core `parseCanvas`

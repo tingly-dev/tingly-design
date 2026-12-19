@@ -1,0 +1,26 @@
+{
+  "v": 5,
+  "size": [
+    1080,
+    1920
+  ],
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-19T02:43:00.032Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "deck.css"
+    ]
+  },
+  "title": "ZZ Launch deck",
+  "cover": "cover",
+  "order": [
+    "cover"
+  ],
+  "sections": {},
+  "faces": {},
+  "designSystems": []
+}

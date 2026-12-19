@@ -109,6 +109,9 @@ func (s *Handler) list(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
+		if real, ok := symlinkTarget(s.root, e.Name()); ok {
+			data["symlink"] = showPath(real)
+		}
 		cards = append(cards, data)
 	}
 	reply(w, 200, cards)

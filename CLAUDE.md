@@ -56,7 +56,7 @@ Every feature that spans files has a section in [`.design/feature-map.md`](.desi
 These come from the feature map's sections; they apply to every change, whatever feature it touches.
 
 - What a person brings in (attachments, an imported page, picture or Markdown file) is kept under `uploads/` and referenced from there, never copied; the exceptions are a dashboard's `data/` and a design system's own fonts and assets.
-- Reach a project's folder through `projectDir(name)`; never build a project or sub-project path by joining `PROJECTS_DIR` or the parent's path.
+- Reach a project's folder through `projectDir(name)` (it also resolves a symbolic link in the projects folder to its target's real path); never build a project or sub-project path by joining `PROJECTS_DIR` or the parent's path.
 - Local state (`.git`, `renders/`, `.runs.json`, `.claude-session.json`, `.transcript.jsonl`, `.image.json`, `.history/`) never goes into a project `.zip`.
 - A design system's generated files (`tokens.css`, `manifest.json`, `api/`, the README's appendix) are written by `regenDs`, never by hand.
 - A theme switch writes plain values into files, never `var()`; a doc keeps only `designSystems` and `theme`, never colours.

@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { cleanGroup, projectCard, type ProjectCard } from '@dc/core';
 import { PROJECTS_DIR } from '../layout';
 import { isProjectName, kindOf, showPath, walk } from './paths';
-import { aliasesOfDir, folderGroupOf, isLinked, linkedEntries, refreshMembers, resolveKey } from './state';
+import { aliasesOfDir, folderGroupOf, isLinked, linkedEntries, refreshMembers, resolveKey, symlinkTarget } from './state';
 
 /**
  * The launcher's project list and the groups projects are filed under. The server never creates a
@@ -55,9 +55,13 @@ export async function listProjects(): Promise<ProjectCard[]> {
     return f ? { group: basename(f.path), folderGroup: { ...f, derived: true } } : {};
   };
   const out: ProjectCard[] = [];
-  const found: { name: string; dir: string; path?: string }[] = [];
+  const found: { name: string; dir: string; path?: string; symlink?: string }[] = [];
   for (const e of await readdir(PROJECTS_DIR, { withFileTypes: true })) {
-    if (e.isDirectory() && isProjectName(e.name) && !isLinked(e.name)) found.push({ name: e.name, dir: join(PROJECTS_DIR, e.name) });
+    if (!isProjectName(e.name) || isLinked(e.name)) continue;
+    if (e.isDirectory()) found.push({ name: e.name, dir: join(PROJECTS_DIR, e.name) });
+    // a symbolic link to a folder is a project rooted at its target; a broken one is skipped
+    const target = e.isSymbolicLink() ? symlinkTarget(e.name) : null;
+    if (target) found.push({ name: e.name, dir: target, symlink: showPath(target) });
   }
   for (const [name, dir] of linkedEntries()) found.push({ name, dir, path: showPath(dir) });
   for (const e of found) {
@@ -76,7 +80,7 @@ export async function listProjects(): Promise<ProjectCard[]> {
         }
       }
       const read = (rel: string) => readFile(join(dir, rel), 'utf8').catch(() => undefined);
-      out.push({ ...(await projectCard(e.name, kind, files, read, newest ? new Date(newest).toISOString() : null)), ...groupOf(e.name), ...(e.path ? { path: e.path, ...(aliasesOfDir(e.dir).length ? { aliases: aliasesOfDir(e.dir) } : {}) } : {}) });
+      out.push({ ...(await projectCard(e.name, kind, files, read, newest ? new Date(newest).toISOString() : null)), ...groupOf(e.name), ...(e.symlink ? { symlink: e.symlink } : {}), ...(e.path ? { path: e.path, ...(aliasesOfDir(e.dir).length ? { aliases: aliasesOfDir(e.dir) } : {}) } : {}) });
     } catch {
       // unreadable index
     }

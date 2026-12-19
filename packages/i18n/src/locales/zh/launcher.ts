@@ -77,6 +77,7 @@ export default {
   card: {
     open: '打开 {{title}}（{{kind}}）',
     recent: '最近打开',
+    symlink: 'projects/{{name}} 是指向 {{path}} 的链接',
   },
   archive: {
     pptx: '导入 PowerPoint（.pptx）…',

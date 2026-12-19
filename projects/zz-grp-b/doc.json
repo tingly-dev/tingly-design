@@ -1,0 +1,15 @@
+{
+  "title": "ZZ zz-grp-b",
+  "tabs": [
+    {
+      "id": "main",
+      "title": "Main"
+    }
+  ],
+  "settings": {
+    "headingFont": "sans",
+    "bodyFont": "sans",
+    "width": "standard",
+    "lang": "zh-CN"
+  }
+}

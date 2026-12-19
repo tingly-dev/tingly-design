@@ -136,7 +136,7 @@ function Item({ p, recent, look, labels, props, onMore, busy }: {
           <span className="tdp-sub">
             <span>{info.name} · {countText(labels, p.kind, p.count, props.locale)}</span>
             {when && <span>{when}</span>}
-            {props.showPath && <span>{p.path ?? `projects/${p.name}`}</span>}
+            {props.showPath && <span>{p.path ?? p.symlink ?? `projects/${p.name}`}</span>}
             {props.renderMeta?.(p)}
           </span>
         </span>

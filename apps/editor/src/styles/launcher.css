@@ -703,6 +703,24 @@
 }
 
 
+/* a project linked in by a symbolic link: a small mark before its real path */
+
+
+.lsym {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.4ch;
+  color: var(--muted);
+}
+
+
+.lsym svg {
+  width: 11px;
+  height: 11px;
+}
+
+
 /* a folder elsewhere loses its start, not its own name, when it does not fit */
 
 

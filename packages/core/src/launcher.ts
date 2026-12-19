@@ -23,6 +23,8 @@ export interface ProjectCard {
   folderGroup?: { id: string; path: string; derived: boolean };
   /** where its folder is, when it lives outside the projects folder (`~/…` under the home folder) */
   path?: string;
+  /** the real folder a symbolic link in the projects folder points at (`~/…`); the project is the link's, so trash and duplicate act on the link and copy into the projects folder */
+  symlink?: string;
   /** names earlier versions gave it, which sources recorded in other projects may still carry */
   aliases?: string[];
   preview: ProjectPreview;
