@@ -1,0 +1,73 @@
+{
+  "v": 3,
+  "title": "Tingly Box 2.0：产品全家（中文）",
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-18T14:00:00.663Z"
+  },
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "总览"
+    },
+    "Gateway.dc.html": {
+      "x": 0,
+      "y": 1200,
+      "w": 1200,
+      "h": 1560,
+      "title": "Tingly Box · 智能网关"
+    },
+    "Design.dc.html": {
+      "x": 1280,
+      "y": 1200,
+      "w": 1200,
+      "h": 1340,
+      "title": "Tingly Design"
+    },
+    "Projects.dc.html": {
+      "x": 2560,
+      "y": 1200,
+      "w": 1200,
+      "h": 1560,
+      "title": "Tingly 项目"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Gateway.dc.html",
+    "Design.dc.html",
+    "Projects.dc.html"
+  ],
+  "notes": {
+    "motion": {
+      "kind": "link",
+      "x": 2000,
+      "y": 0,
+      "href": "?p=tingly-box-v2-motion-zh",
+      "linkKind": "motion"
+    },
+    "other": {
+      "kind": "link",
+      "x": 2000,
+      "y": 200,
+      "href": "?p=tingly-box-v2-canvas",
+      "linkKind": "design"
+    },
+    "facts": {
+      "x": 2000,
+      "y": 400,
+      "w": 520,
+      "fill": "blue",
+      "size": 18,
+      "text": "文案取自 tingly-box 的 README、projects/README 与 v2 提交（origin/main，2026-12-18）以及 tingly-design 的 README。截图来自两个仓库的文档图片（演示数据，界面为英文）。"
+    }
+  },
+  "pages": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "designSystems": []
+}
