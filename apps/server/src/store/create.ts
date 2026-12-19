@@ -49,7 +49,7 @@ import {
 import { translator, type Language, type TFunction } from '@dc/i18n';
 import { lookReadme, regenDs } from './dsAssets';
 import { HttpError, isProjectName, kindOf, walk } from './paths';
-import { linkFolder, projectDir, resolveKey, unlinkProject, withLock } from './state';
+import { isUnusableSymlink, linkFolder, projectDir, resolveKey, unlinkProject, withLock } from './state';
 import { writeAtomic } from './write';
 
 /**
@@ -149,6 +149,8 @@ export async function createProject(name: string, title: string, kind: ProjectKi
 
 async function createLocked(name: string, title: string, kind: ProjectKind, lang: Language, opts: Starter['opts']): Promise<void> {
   const t: TFunction = translator(lang);
+  // a symbolic link of that name that is not a project still holds the name
+  if (isUnusableSymlink(name)) throw new HttpError(409, 'projectExists', { name });
   const dir = projectDir(name);
   if (await kindOf(dir)) throw new HttpError(409, 'projectExists', { name });
   // a look is checked before anything is written, so a bad one leaves no folder behind

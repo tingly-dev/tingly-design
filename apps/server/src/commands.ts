@@ -13,7 +13,7 @@ import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
 import { call, EditorError, findEditor, ownEditor } from './running';
-import { createProject, HttpError, isProjectName, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
+import { createProject, HttpError, isProjectName, isSymlinkEntry, isUnusableSymlink, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
 
 export type Kind = ProjectKind;
 /** Keep the accepted docs alias next to doc in the MCP enum, never in the wizard. */
@@ -217,13 +217,13 @@ export async function resolveProject(ctx: Ctx, arg: string | undefined, command:
 
 /** The project called `name`: the one with that launcher name, else every one whose folder has that name. */
 async function projectsNamed(name: string): Promise<Project[]> {
-  const exact = isProjectName(name) ? projectDir(resolveKey(name)) : undefined;
+  const exact = isProjectName(name) && !isUnusableSymlink(resolveKey(name)) ? projectDir(resolveKey(name)) : undefined;
   const kind = exact && (await kindOf(exact));
   if (exact && kind) return [{ name: resolveKey(name), dir: exact, kind }];
   const out = new Map<string, Project>();
   const names = new Set([...linkedProjects().keys(), ...(await readdir(PROJECTS_DIR).catch(() => [] as string[]))]);
   for (const n of names) {
-    if (!isProjectName(n)) continue;
+    if (!isProjectName(n) || isUnusableSymlink(n)) continue;
     const dir = projectDir(n);
     if (basename(dir) !== name) continue;
     const k = await kindOf(dir);
@@ -279,7 +279,7 @@ export async function create(ctx: Ctx, o: { kind: string | undefined; target: st
   // a bare name is a folder of that name here, as `git init`, `cargo new` and `npm create` do; `global` keeps it in the projects folder
   if (o.global && looksLikePath(target)) throw new CommandError(t('cli.globalPath', { target }));
   const global = looksLikePath(target) ? false : await bareNamesGlobal(ctx, o.global);
-  if (global && isProjectName(target) && (await kindOf(projectDir(target)))) throw new CommandError(t('cli.nameTaken', { name: target }));
+  if (global && isProjectName(target) && (isSymlinkEntry(target) || (await kindOf(projectDir(target))))) throw new CommandError(t('cli.nameTaken', { name: target }));
   const path = global ? undefined : resolve(expandHome(target));
   const title = o.title?.trim() || (path ? basename(path) : target);
   if (o.look && kind !== 'design-system') throw new CommandError(t('cli.lookOnlyDs'));

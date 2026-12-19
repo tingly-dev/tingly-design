@@ -35,7 +35,7 @@ import {
   type QuerySource,
   type Table,
 } from '@dc/core';
-import { HttpError, PROJECTS_DIR, isProjectName, kindOf, linkedProjects, projectDir, resolveKey } from './store';
+import { HttpError, PROJECTS_DIR, isProjectName, isUnusableSymlink, kindOf, linkedProjects, projectDir, resolveKey } from './store';
 import { callTool } from './connectors';
 import type { TFunction } from '@dc/i18n';
 import { VERSION } from './layout';
@@ -268,7 +268,7 @@ export async function importFiles(files: Record<string, Uint8Array>, fileName: s
   const systems: string[] = [];
   for (const s of plan.systems) {
     // the same system is already here, unchanged: the project uses that one
-    const same = taken.has(s.name) && isProjectName(s.name) && (await kindOf(projectDir(s.name))) === 'design-system' && (await readFile(join(projectDir(s.name), DS_TOKENS), 'utf8').catch(() => null)) === (files[`${s.prefix}${DS_TOKENS}`] ? strFromU8(files[`${s.prefix}${DS_TOKENS}`]) : undefined);
+    const same = taken.has(s.name) && isProjectName(s.name) && !isUnusableSymlink(s.name) && (await kindOf(projectDir(s.name))) === 'design-system' && (await readFile(join(projectDir(s.name), DS_TOKENS), 'utf8').catch(() => null)) === (files[`${s.prefix}${DS_TOKENS}`] ? strFromU8(files[`${s.prefix}${DS_TOKENS}`]) : undefined);
     if (same) continue;
     const name = freeName(s.name, taken);
     await writeProject(files, s.prefix, name);

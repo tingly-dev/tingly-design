@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, readdir, rename, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -33,6 +33,11 @@ export function isSymlinkEntry(name: string): boolean {
   }
 }
 
+/** A symbolic link in the projects folder that is not followed: it holds its name but is no project. */
+export function isUnusableSymlink(name: string): boolean {
+  return isSymlinkEntry(name) && !symlinkTarget(name);
+}
+
 /** The names of the symbolic links directly in the projects folder, working or not. */
 export function symlinkEntries(): string[] {
   try {
@@ -46,13 +51,14 @@ export function symlinkEntries(): string[] {
  * A symbolic link directly in the projects folder (`ln -s ~/work/site <projects>/site`) that points at a
  * folder is a project named by the link, rooted at the target's real path (.design/project-folders.md §6).
  * Only links at this one level are trusted: a link inside a project keeps the rules every project has.
- * A broken link, a link to a file or a loop gives null; the caller sees no project, never an error.
+ * The link is resolved once: a target that is itself a link (a chain of hops), a broken link, a link to a file or a loop gives null; the caller sees no project, never an error.
  */
 export function symlinkTarget(name: string): string | null {
   if (!isProjectName(name) || !isSymlinkEntry(name)) return null;
   try {
-    const real = realpathSync(join(PROJECTS_DIR, name));
-    return statSync(real).isDirectory() ? real : null;
+    // resolved once, never recursively: the link's own target must be a real folder, not another link
+    const target = resolve(PROJECTS_DIR, readlinkSync(join(PROJECTS_DIR, name)));
+    return lstatSync(target).isDirectory() ? realpathSync(target) : null;
   } catch {
     return null;
   }
@@ -64,6 +70,8 @@ export function projectDir(name: string): string {
   if (known) return known;
   const target = symlinkTarget(name);
   if (target) return target;
+  // a link that is not followed (broken, to a file, a loop, or a link to another link) is no project: nothing is read or written through it
+  if (isSymlinkEntry(name)) throw new HttpError(404, 'noProject', { name });
   const inProjects = join(PROJECTS_DIR, name);
   // a project made in an opened folder a moment ago is not in the list yet
   if (folders.size && !existsSync(inProjects)) {

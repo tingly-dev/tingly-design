@@ -44,6 +44,11 @@ beforeAll(async () => {
   await symlink(join(projects, 'loop'), join(projects, 'loop'));
   await mkdir(join(outside, 'plain'));
   await symlink(join(outside, 'plain'), join(projects, 'plain'));
+  // resolved once only: a link to another link (two hops) is not a project
+  await symlink(join(outside, 'site'), join(outside, 'hop'));
+  await symlink(join(outside, 'hop'), join(projects, 'chain'));
+  // nor is a project folder reached by a link that is itself a link in the projects folder
+  await symlink(join(projects, 'site'), join(projects, 'again'));
   ({ app } = await import('../src/app'));
 });
 
@@ -84,11 +89,18 @@ describe('a symbolic link in the projects folder', () => {
     expect(Object.keys(files)).toContain('doc.json');
   });
 
-  it('answers a broken, file or looping link as no project, without an error', async () => {
-    for (const name of ['broken', 'file', 'loop', 'plain']) {
+  it('answers a broken, file, looping or two-hop link as no project, without an error', async () => {
+    for (const name of ['broken', 'file', 'loop', 'plain', 'chain', 'again']) {
       const res = await req(`/api/projects/${name}/files`);
       expect(res.status, name).toBe(404);
     }
+    // nothing is written through a link that is not followed, and its name stays taken
+    const put = await req('/api/projects/chain/file?path=tabs/x.md', { method: 'PUT', body: JSON.stringify({ content: 'x', baseVersion: null }) });
+    expect(put.status).toBe(404);
+    await expect(stat(join(outside, 'site', 'tabs', 'x.md'))).rejects.toThrow();
+    const made = await req('/api/projects', { method: 'POST', body: JSON.stringify({ name: 'broken', kind: 'docs', title: 'x' }) });
+    expect(made.status).toBe(409);
+    expect(lstatSync(join(projects, 'broken')).isSymbolicLink()).toBe(true);
   });
 
   it('roots the project at the real target', async () => {
