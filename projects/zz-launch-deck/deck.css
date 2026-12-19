@@ -1,3 +1,0 @@
-/* Rules and --variables every slide of this deck shares (deck.json "format").
-   Style a slide by a class on its <section>, not an #id: a copied slide keeps its classes but gets a new id.
-   The plain rule is the finished look; animations start from `from` or @starting-style. */

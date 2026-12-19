@@ -7,7 +7,7 @@ import {
   isLayoutFile, isMotionFile, isSlideFile, isDeckCss, type ProjectKind,
 } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
-import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, projectDir, resolveKey, symlinkTarget, withLock } from './store';
+import { assetRel, HttpError, isProjectName, linkedProjects, PROJECTS_DIR, isSymlinkEntry, projectDir, resolveKey, symlinkTarget, withLock } from './store';
 
 const embeddedBoard = (rel: string) => rel.startsWith('uploads/') && isBoardFile(rel);
 const text: Record<ProjectKind, (rel: string) => boolean> = {
@@ -109,8 +109,9 @@ async function publish(stage: string, source: string, requested?: string): Promi
     const suffix = n === 1 ? '-copy' : `-copy-${n}`;
     const name = requested ?? source.slice(0, 64 - suffix.length) + suffix;
     const moved = await withLock(name, async () => {
+      if (linkedProjects().has(name) || resolveKey(name) !== name || isSymlinkEntry(name)) return false;
       const target = projectDir(name);
-      if (linkedProjects().has(name) || resolveKey(name) !== name || await inspect(target)) return false;
+      if (await inspect(target)) return false;
       try {
         await rename(stage, target);
         return true;

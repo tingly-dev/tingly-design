@@ -28,6 +28,12 @@ func symlinkFixture(t *testing.T) (*Handler, string, string) {
 		"loop":   filepath.Join(root, "loop"),
 		"plain":  outside,
 	}
+	// resolved once only: a link to another link (two hops) is not a project
+	if err := os.Symlink(site, filepath.Join(outside, "hop")); err != nil {
+		t.Fatal(err)
+	}
+	links["chain"] = filepath.Join(outside, "hop")
+	links["again"] = filepath.Join(root, "ext")
 	for name, target := range links {
 		if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
 			t.Fatal(err)
@@ -60,8 +66,13 @@ func TestSymlinkListedAndOpened(t *testing.T) {
 	if !slices.Equal(names, []string{"demo", "ext"}) {
 		t.Fatal(names)
 	}
-	for _, name := range []string{"broken", "file", "loop", "plain"} {
+	for _, name := range []string{"broken", "file", "loop", "plain", "chain", "again"} {
 		check(t, request(h, "GET", "/td/api/projects/"+name+"/files", "", ""), 404, "")
+	}
+	// nothing is written through a link that is not followed
+	request(h, "PUT", "/td/api/projects/chain/file?path=Chain.dc.html", `{"content":"x","baseVersion":null}`, "")
+	if _, err := os.Stat(filepath.Join(site, "Chain.dc.html")); !os.IsNotExist(err) {
+		t.Fatal("wrote through a two-hop link", err)
 	}
 	ext := "/td/api/projects/ext/"
 	check(t, request(h, "GET", ext+"files", "", ""), 200, "Main.dc.html")

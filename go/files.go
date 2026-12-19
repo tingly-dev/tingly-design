@@ -63,7 +63,9 @@ func openFolder(root *os.Root, name string) (*os.Root, error) {
 	return nil, fs.ErrNotExist
 }
 
-// symlinkTarget is the real path of the folder a symbolic link in root points at.
+// symlinkTarget is the real path of the folder a symbolic link in root points
+// at. The link is followed one hop only: a target that is itself a link is not
+// a project.
 func symlinkTarget(root *os.Root, name string) (string, bool) {
 	info, err := root.Lstat(name)
 	if err != nil || info.Mode()&fs.ModeSymlink == 0 {
@@ -73,11 +75,21 @@ func symlinkTarget(root *os.Root, name string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	real, err := filepath.EvalSymlinks(filepath.Join(base, filepath.FromSlash(name)))
+	// Resolved once, never recursively: the link's own target must be a real
+	// folder, not another link.
+	raw, err := root.Readlink(name)
 	if err != nil {
 		return "", false
 	}
-	if info, err := os.Stat(real); err != nil || !info.IsDir() {
+	target := raw
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(base, filepath.Dir(filepath.FromSlash(name)), target)
+	}
+	if info, err := os.Lstat(target); err != nil || !info.IsDir() {
+		return "", false
+	}
+	real, err := filepath.EvalSymlinks(target)
+	if err != nil {
 		return "", false
 	}
 	return real, true
