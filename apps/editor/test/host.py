@@ -336,6 +336,23 @@ with sync_playwright() as pw:
     }""")
     assert requests == [('GET','health'), ('GET','projects/two/files')] + [('GET','projects/two/archive?journal=0&systems=0')]*2, requests
     stop()
+    # A host page renderer (Go Options.Pages) opts in to the script API for one mount only.
+    caps = {}
+    start('{features:{topBar:true}}')
+    assert not page.evaluate('window.tinglyDesign'), 'script API installed without opt-in'
+    stop()
+    start('{features:{topBar:true,headless:true}}')
+    page.wait_for_function('!!window.tinglyDesign')
+    items = page.evaluate('tinglyDesign.exports()')
+    assert any(i['id'] == 'png' and not i['disabled'] for i in items), items
+    got = page.evaluate('''async () => {
+        const r = await tinglyDesign.run('png');
+        return {errors: r.errors, files: r.files.map(f => [f.name, f.type, atob(f.data).startsWith('\\x89PNG')])};
+    }''')
+    assert not got['errors'] and len(got['files']) == 1 and got['files'][0][0].endswith('.png') and got['files'][0][2], got
+    assert not page.locator('.toast').count()
+    stop()
+    assert not page.evaluate('window.tinglyDesign'), 'script API outlived its mount'
     caps = {'write': True, 'importArchive': True}
     start()
     for lang in ['en', 'zh']:

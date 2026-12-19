@@ -9,7 +9,9 @@ Run from the repository root after building the sandbox (node packages/sandbox/b
   RENDER_CHROME=/path/to/chrome python3 -I apps/editor/test/backend_linked.py
 RENDER_TMP=<short folder> holds that Chrome's profiles (default /tmp; Chrome's socket path must stay short);
 RENDER_NO_SANDBOX=1 runs that Chrome without its sandbox where the system cannot give it one;
-LINKED_SHOTS=<dir> keeps a screenshot of each result."""
+LINKED_SHOTS=<dir> keeps a screenshot of each result;
+LINKED_EDITOR=sdk has the renderer open test/render-host.html instead, a host page that mounts the React SDK's
+editor with `features.headless` (what a host that embeds the SDK, not the standalone editor, serves to its renderer)."""
 import json
 import os
 from pathlib import Path
@@ -45,8 +47,9 @@ def run(browser):
         api, ui = port(), port()
         base = f'http://127.0.0.1:{ui}'
         subprocess.run(['go', 'build', '-C', 'examples/go-host', '-o', work / 'host', '.'], cwd=ROOT, check=True)
+        editor = base + ('/test/render-host.html' if os.getenv('LINKED_EDITOR') == 'sdk' else '/')
         command = [work / 'host', '-projects', projects, '-addr', f'127.0.0.1:{api}', '-prefix', '',
-                   '-editor', base + '/', '-chrome', chrome, '-sandbox', ROOT / 'packages/sandbox/dist']
+                   '-editor', editor, '-chrome', chrome, '-sandbox', ROOT / 'packages/sandbox/dist']
         if os.getenv('RENDER_TMP'):
             command += ['-chrome-tmp', os.environ['RENDER_TMP']]
         if os.getenv('RENDER_NO_SANDBOX'):

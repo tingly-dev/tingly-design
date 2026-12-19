@@ -55,6 +55,13 @@ test('archive gates are separate and a missing map opens none', () => {
   assert.deepEqual(gates({ archive: true, importArchive: true, write: true, createProject: true }), { exportZip: true, exportFull: false, exportClaudeDesign: false, import: true, importClaudeDesign: false });
   assert.equal(gates({ archive: true, archiveFull: true, export: true }).exportFull, true);
   assert.equal(gates({ importArchive: true, write: true }).import, false);
+  // Claude Design export is its own read (`claudeDesign`), apart from render `export`: the Go server's map
+  assert.equal(gates({ archive: true, export: false, claudeDesign: true }).exportClaudeDesign, true);
+  assert.equal(gates({ claudeDesign: true }).exportClaudeDesign, true);
+  assert.equal(gates({ archive: true, export: true, claudeDesign: false }).exportClaudeDesign, false);
+  // a map written before the flag (a Node host's) keeps the old rule
+  assert.equal(gates({ archive: true, export: true }).exportClaudeDesign, true);
+  assert.equal(gates({ export: true }).exportClaudeDesign, false);
   assert.ok(ARCHIVE_NOTE_KEYS.includes('archiveJournalSkipped'));
 });
 

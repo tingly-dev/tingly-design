@@ -111,7 +111,12 @@ The handler checks the bytes are a PNG, draws one page at a time, and holds no
 lock while you draw (the editor calls this API back). `examples/go-host`'s
 `ChromeRenderer` is a standard-library reference over
 `--remote-debugging-pipe`; see [.design/go-linked-pages.md](../.design/go-linked-pages.md).
-The browser check is `RENDER_CHROME=<chrome> python3 -I apps/editor/test/backend_linked.py`.
+A host that embeds the React SDK rather than the standalone editor serves the
+renderer a route that mounts `DesignEditor` with `features.headless` (see
+"React editor as a page renderer" in `docs/en/embedding.md`); there is no need
+to ship the standalone editor for it.
+The browser check is `RENDER_CHROME=<chrome> python3 -I apps/editor/test/backend_linked.py`
+(`LINKED_EDITOR=sdk` for the SDK page).
 
 ## Dashboard queries
 

@@ -17,6 +17,7 @@ import { useDash } from '../components/dash/dash';
 import { applySideWidths } from '../sideWidth';
 import { applyBandHeights } from '../bandHeight';
 import { attachHost, type EditorHost } from './runtime';
+import { installHeadless } from '../headless';
 
 /** Opens a host surface, never authorizes a write. */
 export type DesignHostAction = (context: { project: string; readOnly: boolean }) => void | Promise<void>;
@@ -56,6 +57,12 @@ export interface DesignProviderProps {
     builtinGit?: boolean;
     /** Show browser exports even without server export, or hide export entry points. */
     export?: boolean;
+    /**
+     * Put the Import / Export menu's script API on `window.tinglyDesign` (`exports`, `pick`, `run`) while this editor
+     * is mounted, for a host's page renderer (the Go server's `Options.Pages`). Off by default; needs the top bar,
+     * which holds the menu. It adds no permission: the items are the menu's own and run in the same sandboxed frames.
+     */
+    headless?: boolean;
   };
   /** The host's UI language as a BCP 47 tag (`zh-CN`, `en`); the editor follows it while mounted. Unknown tags keep the editor's own. */
   language?: string;
@@ -98,6 +105,8 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
   const builtinAgent = features?.builtinAgent !== false;
   const builtinGit = features?.builtinGit !== false;
   const showExport = features?.export;
+  const headless = features?.headless === true;
+  useEffect(() => headless ? installHeadless() : undefined, [headless]);
   const [attempt, retry] = useState(0);
   const [state, setState] = useState<ConsoleProps['healthState'] | null>(null);
   useLayoutEffect(() => {

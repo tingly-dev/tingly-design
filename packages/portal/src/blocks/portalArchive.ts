@@ -72,8 +72,11 @@ export function createArchiveHelper(client: Pick<ApiClient, 'archive' | 'claudeD
     exportZip: caps?.archive === true,
     /** the ZIP with its local state too (change log, installed design systems) */
     exportFull: caps?.archive === true && caps.archiveFull === true,
-    /** a Claude Design package: a server export, so it needs `export` as well */
-    exportClaudeDesign: caps?.archive === true && caps.export === true,
+    /**
+     * a Claude Design package: its own read (`claudeDesign`), apart from render `export`, as the editor's menu gates it;
+     * a map that leaves the flag out (written before it existed) keeps the old rule, `archive` and `export`
+     */
+    exportClaudeDesign: caps?.claudeDesign === undefined ? caps?.archive === true && caps.export === true : caps.claudeDesign === true,
     /** a ZIP or PowerPoint deck becomes a new project */
     import: on('importArchive') && caps?.write === true && caps.createProject === true,
     /** a Claude Design package becomes one too: the server must say so (`importClaudeDesign`); a server that advertises nothing is taken to */

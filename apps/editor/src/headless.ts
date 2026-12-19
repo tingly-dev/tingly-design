@@ -99,6 +99,15 @@ const api = {
   },
 };
 
-export function installHeadless(): void {
-  (window as unknown as { tinglyDesign: typeof api }).tinglyDesign = api;
+/**
+ * Put the script API on `window.tinglyDesign`. The standalone page installs it for good; an SDK mount
+ * only when its host opts in (`features.headless`), and calls what this returns when it unmounts, which
+ * removes the API unless something else has replaced it since.
+ */
+export function installHeadless(): () => void {
+  const w = window as unknown as { tinglyDesign?: typeof api };
+  w.tinglyDesign = api;
+  return () => {
+    if (w.tinglyDesign === api) delete w.tinglyDesign;
+  };
 }

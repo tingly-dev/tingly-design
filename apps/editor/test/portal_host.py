@@ -172,6 +172,17 @@ with sync_playwright() as pw:
     assert r['filename'] == names[0] + '-files.zip' and r['name'] != names[0] and (not GO or re.fullmatch(r'[0-9a-f-]{36}', r['name'])) and r['source'] == 'zip' and isinstance(r['notes'], list), r
     assert (r['full'] == 'allowed') == r['canFull'], r
     print('archive:', r)
+    # a Claude Design package out: the Go server advertises `claudeDesign` without render `export`; this host's map for
+    # the Node server (which advertises nothing) names neither, so it stays off there as before
+    can_cd = page.evaluate('archive.can.exportClaudeDesign')
+    assert can_cd == GO, can_cd
+    if GO:
+        cd = page.evaluate('''async (name) => {
+          const { blob, filename, notes } = await archive.exportClaudeDesign(name, { title: 'Quarterly deck' });
+          return { filename, size: blob.size, head: Array.from(new Uint8Array(await blob.slice(0, 2).arrayBuffer())), notes: Array.isArray(notes) };
+        }''', names[0])
+        assert cd['filename'] == 'Quarterly deck-claude-design.zip' and cd['size'] > 100 and cd['head'] == [0x50, 0x4b] and cd['notes'], cd
+        print('claude design:', cd)
     # PowerPoint: converted in the browser, then imported as a project, whatever the server's own PowerPoint support
     if pptx:
         r = page.evaluate('''async ([b64, name]) => {

@@ -33,7 +33,7 @@ type PageRender struct {
 
 `examples/go-host/render.go` 的 `ChromeRenderer` 只用标准库：通过 `--remote-debugging-pipe`（fd 3/4，以 NUL 分隔的 JSON）驱动无头 Chrome，不开端口，仅支持 Unix。每张图用一个新的 profile，放在一个较短的临时根目录下（默认 `/tmp`）：Chrome 的单实例 socket 路径不能超过约 108 字节，太深的 TMPDIR 会让它启动即崩溃，与 Node `chromeTemp.ts` 遇到的是同一个问题。`go run ./examples/go-host -editor <编辑器地址> -chrome <浏览器> [-sandbox dist] [-chrome-tmp 短目录]` 即可打开。
 
-Tingly Box 要做的是实现同一个接口，三件事：用它自己托管的编辑器地址；用它自己的 Chrome（或已有的浏览器服务）；把当前会话以 cookie 写给这个浏览器。不需要了解 TD 的任何文件格式。
+Tingly Box 要做的是实现同一个接口，三件事：用它自己托管的编辑器地址（嵌入 React SDK 的宿主给一个挂载 `DesignEditor` 并打开 `features.headless` 的渲染路由即可，不必另外托管包里的独立版编辑器；`apps/editor/test/render-host.tsx`，`LINKED_EDITOR=sdk` 跑 `backend_linked.py`）；用它自己的 Chrome（或已有的浏览器服务）；把当前会话以 cookie 写给这个浏览器。不需要了解 TD 的任何文件格式。
 
 ## 考虑过的其他做法
 
