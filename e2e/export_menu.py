@@ -157,7 +157,7 @@ async def main():
         # --- copy as Markdown: the tab on the clipboard ----------------------------------------------
         await ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
         await pg.locator('button[aria-label="Import / Export"]').first.click()
-        await pg.get_by_role('menuitem', name=re.compile('^Copy as Markdown')).click()
+        await pg.get_by_role('menuitem', name=re.compile(r'^Copy as Markdown \(this tab\)')).click()
         await pg.wait_for_timeout(500)
         clip = await pg.evaluate('navigator.clipboard.readText()')
         check('docs: Copy as Markdown puts the open tab on the clipboard, headed by its title', clip.startswith('# ') and len(clip) > 200, clip[:120])

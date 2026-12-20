@@ -11,7 +11,8 @@ import { canEditDs, dsViewFromUrl, useDsView, type DsViewId, dsImport, editDsInd
 import { FileMenu, imageExportItems } from '../FileMenu';
 import { KindTopBar } from '../TopBar';
 import { PreviewAs } from '../PreviewAs';
-import { Lock, Palette } from '../icons';
+import { CopyPicture, Lock, Palette } from '../icons';
+import { copyMarkdown } from '../../copyMarkdown';
 import { fileStem, nodeToPng } from '../../imageExport';
 import { ColorsView, FamiliesView, TypeView } from './TokenViews';
 import { AssetsView, ComponentsView, Markdown, Preview } from './ComponentViews';
@@ -295,7 +296,7 @@ export function DsApp() {
         claudeDesign
         target={dsImport}
         label={tr('ds.app.label')}
-        items={imageExportItems({
+        items={[...imageExportItems({
           hint: tr('common.transfer.hint.dsView'),
           name: `${fileStem(index.title, 'design-system')}-${view}.png`,
           make: async () => {
@@ -304,7 +305,16 @@ export function DsApp() {
             const bg = getComputedStyle(document.querySelector('.app.ds')!).backgroundColor;
             return nodeToPng(node, { backgroundColor: bg, width: node.offsetWidth, style: { margin: '0' } });
           },
-        })}
+        }),
+        {
+          id: 'copy-md',
+          label: tr('common.transfer.label.copyMarkdownReadme'),
+          hint: tr('common.transfer.hint.dsCopyReadme'),
+          icon: <CopyPicture />,
+          rule: true,
+          // the README is Markdown already: it goes as written (.design/copy-markdown.md)
+          run: async () => void (await copyMarkdown(display(useStore.getState(), DS_README) ?? '', `${fileStem(index.title, 'design-system')}-README`)),
+        }]}
       />
     </KindTopBar>
     <div className={`app ds${chat ? ' with-side' : ''}`} data-theme={theme} data-locked={lock}>

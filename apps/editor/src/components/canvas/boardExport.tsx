@@ -1,8 +1,9 @@
 import { fontCss, fontSources } from '@dc/export';
-import { boardFileStem, boardPictureWaitMs, canvasBoardStems, canvasExportStem, exportStem } from '@dc/core';
+import { boardFileStem, boardPictureWaitMs, canvasBoardStems, canvasExportStem, canvasToMarkdown, exportStem } from '@dc/core';
 import { canvasOf, display, toast, useStore } from '../../store';
 import { t as tr } from '../../i18n';
-import { downloadUrl } from '../../local';
+import { download, downloadUrl } from '../../local';
+import { copyMarkdown, withContentWords } from '../../copyMarkdown';
 import { copyImage, dataUrlBlob, saveImage } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, withWebFonts } from '../../pdfExport';
 import { CopyPicture, FilePdf, FileText, Picture } from '../icons';
@@ -205,6 +206,22 @@ export async function exportBoard(file: string, kind: 'png1' | 'png2' | 'source'
   }
 }
 
+/** The canvas (or one artboard) as Markdown: each artboard's text under its name, an adopted work's words written in. */
+function canvasMarkdown(only?: string): string {
+  const s = useStore.getState();
+  const words = withContentWords();
+  return canvasToMarkdown(canvasOf(s), (f) => {
+    const src = display(s, f);
+    return src === undefined ? undefined : words(src);
+  }, { only, fallbackTitle: s.project ?? '' });
+}
+
+/** The file stem the canvas's Markdown uses: the canvas's title. */
+function canvasStem(): string {
+  const s = useStore.getState();
+  return canvasExportStem(canvasOf(s), s.project ?? '');
+}
+
 /**
  * What the shared menu offers for a canvas: the selected artboard (or the only one on the page) as
  * a PNG at both sizes and as its source file, and every artboard on the page as PNG files.
@@ -234,6 +251,12 @@ export function canvasExportItems(direct: boolean | null = null): ExportItem[] {
     });
   }
   if (one) items.push({ id: 'source', label: tr('common.transfer.label.source'), hint: tr('common.transfer.hint.boardSource'), icon: <FileText />, rule: true, run: () => exportBoard(one, 'source') });
+  // the text of the work, for reading and pasting: every artboard of the canvas, not only this page's (.design/copy-markdown.md)
+  if (canvasOf(s).order.some((f) => canvasOf(s).boards[f])) {
+    items.push({ id: 'md', label: tr('common.transfer.label.markdown'), hint: tr('common.transfer.hint.boardsMarkdown'), icon: <FileText />, rule: !one, run: () => download(`${canvasStem()}.md`, canvasMarkdown(), 'text/markdown') });
+    if (one) items.push({ id: 'copy-md', label: tr('common.transfer.label.copyMarkdownBoard'), hint: tr('common.transfer.hint.boardCopyMd'), icon: <CopyPicture />, run: async () => void (await copyMarkdown(canvasMarkdown(one), boardStem(one))) });
+    items.push({ id: 'copy-md-all', label: tr('common.transfer.label.copyMarkdownAll'), hint: tr('common.transfer.hint.boardsCopyMdAll'), icon: <CopyPicture />, run: async () => void (await copyMarkdown(canvasMarkdown(), canvasStem())) });
+  }
   return items;
 }
 

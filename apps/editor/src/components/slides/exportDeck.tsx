@@ -1,4 +1,4 @@
-import { deckToMarkdown, SLIDE_BASE_CSS, SLIDE_HTML_BASE_CSS, SLIDE_REDUCED_CSS, SLIDE_STILL_CSS, DECK_CSS, isHtmlDeck, showFragments, slideHeadMarkup, deckSize, sceneBaseCss, applyHumanOps, boardFilesFor, boardFrameDoc, boardSize, isBoardEmbedPath, isDashBundlePath, timeSpec, drawSlideArt, paintLayer, parseDc, textBoxIndent, slideFile, EMBED_CSP, fxMarkup, FX_STILL_MS, type HumanOp } from '@dc/core';
+import { deckToMarkdown, slideToMarkdown, SLIDE_BASE_CSS, SLIDE_HTML_BASE_CSS, SLIDE_REDUCED_CSS, SLIDE_STILL_CSS, DECK_CSS, isHtmlDeck, showFragments, slideHeadMarkup, deckSize, sceneBaseCss, applyHumanOps, boardFilesFor, boardFrameDoc, boardSize, isBoardEmbedPath, isDashBundlePath, timeSpec, drawSlideArt, paintLayer, parseDc, textBoxIndent, slideFile, EMBED_CSP, fxMarkup, FX_STILL_MS, type HumanOp } from '@dc/core';
 import { inertDocument } from '../../editEngine';
 import { imageData } from '../../projectPicture';
 import { slideImageReader } from './slideImages';
@@ -12,6 +12,7 @@ import { pdfHint, printWindow, savePdf } from '../../pdfExport';
 import type { ExportItem } from '../exportTypes';
 import { CopyPicture, FileText, Film, FilePdf, Picture } from '../icons';
 import { download } from '../../local';
+import { copyMarkdown, withContentWords } from '../../copyMarkdown';
 import { exportDeckPptx } from './PptxExportDialog';
 
 /**
@@ -205,6 +206,27 @@ ${mode === 'print' ? '<script>addEventListener("load",function(){setTimeout(func
 `;
 }
 
+/** The whole deck as Markdown (the download and "Copy all as Markdown"), an adopted deck's words written in. */
+function deckMarkdown(): string {
+  const s = useStore.getState();
+  const words = withContentWords();
+  const slides = slideIds(s).flatMap((id) => {
+    const source = display(s, slideFile(id));
+    return source ? [{ id, source: words(source) }] : [];
+  });
+  return deckToMarkdown(deckOf(s), slides, { notesLabel: t('slides.export.mdNotes') });
+}
+
+/** The slide at `id` (null: the first), or the whole deck, on the clipboard as Markdown. */
+function copyDeckMarkdown(which: string | null | true): Promise<boolean> {
+  const s = useStore.getState();
+  const stem = fileStem(deckOf(s).title, 'deck');
+  if (which === true) return copyMarkdown(deckMarkdown(), stem);
+  const id = which ?? slideIds(s)[0];
+  const source = id ? display(s, slideFile(id)) : undefined;
+  return copyMarkdown(source ? slideToMarkdown(withContentWords()(source), { notesLabel: t('slides.export.mdNotes') }) : '', `${stem}-${id ?? 'slide'}`);
+}
+
 export async function exportDeck(kind: 'pdf' | 'html' | 'md' | 'notes'): Promise<void> {
   const s = useStore.getState();
   const deck = deckOf(s);
@@ -219,13 +241,7 @@ export async function exportDeck(kind: 'pdf' | 'html' | 'md' | 'notes'): Promise
         .join('\n');
       return download(t('slides.export.notesFile', { name }), new Blob([text], { type: 'text/plain;charset=utf-8' }));
     }
-    if (kind === 'md') {
-      const slides = slideIds(s).flatMap((id) => {
-        const source = display(s, slideFile(id));
-        return source ? [{ id, source }] : [];
-      });
-      return download(`${name}.md`, new Blob([deckToMarkdown(deck, slides, { notesLabel: t('slides.export.mdNotes') })], { type: 'text/markdown;charset=utf-8' }));
-    }
+    if (kind === 'md') return download(`${name}.md`, new Blob([deckMarkdown()], { type: 'text/markdown;charset=utf-8' }));
     if (kind === 'html') return download(`${name}.html`, new Blob([await buildHtml('player')], { type: 'text/html' }));
     // Chrome on the machine prints it and the file is saved; with none, the browser's print window opens and the person picks Save as PDF
     await savePdf(`${name}.pdf`, {
@@ -297,6 +313,8 @@ export function slidesExportItems(direct: boolean | null, onConvertMotion?: () =
     { id: 'pngs', label: t('common.transfer.label.pngs'), hint: t('common.transfer.hint.slidesEvery'), icon: <Picture />, run: () => exportSlideImages(true) },
     { id: 'html', label: t('common.transfer.label.html'), hint: t('common.transfer.hint.slidesHtml'), icon: <FileText />, rule: true, run: () => exportDeck('html') },
     { id: 'md', label: t('common.transfer.label.markdown'), hint: t('common.transfer.hint.slidesMarkdown'), icon: <FileText />, run: () => exportDeck('md') },
+    { id: 'copy-md', label: t('common.transfer.label.copyMarkdownSlide'), hint: t('common.transfer.hint.slideCopyMd'), icon: <CopyPicture />, run: async () => void (await copyDeckMarkdown(useStore.getState().slide)) },
+    { id: 'copy-md-all', label: t('common.transfer.label.copyMarkdownAll'), hint: t('common.transfer.hint.slidesCopyMdAll'), icon: <CopyPicture />, run: async () => void (await copyDeckMarkdown(true)) },
     { id: 'notes', label: t('common.transfer.label.notes'), hint: t('common.transfer.hint.slidesNotes'), icon: <FileText />, run: () => exportDeck('notes') },
     ...(onConvertMotion
       ? [{ id: 'convert-motion', label: t('slides.convert.button'), hint: t('slides.convert.buttonHint'), icon: <Film />, rule: true, run: onConvertMotion }]

@@ -333,6 +333,13 @@ function docsExportItems(d: DocJson, tab: string | null, direct: boolean | null)
       disabled: !tab,
       run: () => copyDocMarkdown(tabName, tab!),
     },
+    {
+      id: 'copy-md-all',
+      label: tNow('common.transfer.label.copyMarkdownAll'),
+      hint: tNow('common.transfer.hint.docCopyMdAll'),
+      icon: <CopyPicture />,
+      run: () => copyDocMarkdown(name),
+    },
     { id: 'html', label: tNow('common.transfer.label.html'), hint: tNow('common.transfer.hint.docPage'), icon: <FileText />, run: () => download(`${name}.html`, docHtml(d), 'text/html') },
     ...imageExportItems({ hint: tNow('common.transfer.hint.docTab'), name: `${tabName}.png`, disabled: !tab, rule: true, make: () => htmlToPng(docHtml(d, tab!), { width: (column ?? DOC_FULL_COLUMN) + 48 }) }),
   ];

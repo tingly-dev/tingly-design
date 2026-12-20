@@ -268,6 +268,8 @@ interface BakeCtx {
   events: { count: number };
   /** strip motion timing / editor attributes (page targets) */
   stripTiming: boolean;
+  /** every row of an `<sc-for>` (a reading of the artboard's text), not only the first (a page to keep editing) */
+  allRows?: boolean;
 }
 
 const PAGE_TAGS = new Set(SLIDE_TAGS);
@@ -370,8 +372,8 @@ function bakeElement(el: DcElement, scope: Record<string, unknown>, ctx: BakeCtx
     const list = listAttr ? resolveAttr(listAttr.value, scope, ctx) : [];
     const as = el.attrs.find((a) => a.name === 'as')?.value ?? 'item';
     ctx.logic.set('sc-for', (ctx.logic.get('sc-for') ?? 0) + 1);
-    const item = Array.isArray(list) ? list[0] : undefined;
-    return item === undefined ? '' : el.children.map((c) => bakeNode(c, { ...scope, [as]: item, $index: 0 }, ctx)).join('');
+    const rows = Array.isArray(list) ? (ctx.allRows ? list : list.slice(0, 1)) : [];
+    return rows.map((item, i) => el.children.map((c) => bakeNode(c, { ...scope, [as]: item, $index: i }, ctx)).join('')).join('');
   }
   if (el.tag === 'sc-if') {
     const v = el.attrs.find((a) => a.name === 'value');
@@ -409,6 +411,20 @@ function bakeTemplate(doc: DcDoc, root: DcElement, stripTiming: boolean): { html
   const scope = defaultsOf(doc);
   const ctx: BakeCtx = { doc, mapped: new Map(), holes: 0, logic: new Map(), events: { count: 0 }, stripTiming };
   return { html: root.children.map((c) => bakeNode(c, scope, ctx)).join(''), ctx };
+}
+
+/**
+ * An artboard's content as static markup for reading its text (core's `canvasMarkdown.ts`): the
+ * template filled from its props' defaults (and every row of a list), its scripts, helmet and logic
+ * left out, tags kept. Empty when the source has no artboard root.
+ */
+export function bakedBoardHtml(source: string): string {
+  const doc = parseDc(source);
+  const root = doc.children.filter(isEl).find((e) => e.tag !== 'helmet' && e.tag !== 'script' && e.tag !== 'style');
+  if (!root) return '';
+  const scope = defaultsOf(doc);
+  const ctx: BakeCtx = { doc, mapped: new Map(), holes: 0, logic: new Map(), events: { count: 0 }, stripTiming: false, allRows: true };
+  return root.children.map((c) => bakeNode(c, scope, ctx)).join('');
 }
 
 // ---------------------------------------------------------------- faces, assets

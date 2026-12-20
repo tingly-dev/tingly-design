@@ -24,6 +24,7 @@ export * from './slideLayouts';
 export * from './slides';
 export * from './slideFormat';
 export * from './slidesMarkdown';
+export * from './canvasMarkdown';
 export * from './docMarkdown';
 export * from './docColors';
 export * from './docLook';

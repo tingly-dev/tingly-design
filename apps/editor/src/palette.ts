@@ -25,7 +25,12 @@ const EXPORT_ITEM: Record<string, string[]> = {
   'export.pdf': ['pdf'],
   'export.pptx': ['pptx'],
   'export.png': ['png', 'frame'],
+  'copy.markdown': ['copy-md'],
+  'copy.markdownAll': ['copy-md-all'],
 };
+
+/** Commands named like the menu item they run: "Copy as Markdown", not "Export as Copy as Markdown". */
+const AS_ITEM = new Set(['copy.markdown', 'copy.markdownAll']);
 
 /** The words for a right pane, from the same keys the top bar uses. */
 const PANE_KEY = {
@@ -75,7 +80,7 @@ export function commandRows(ctx: CommandContext): CommandRow[] {
       if (!item) return { ...row, enabled: false, reason: row.enabled ? 'no-target' : 'kind' };
       return {
         ...row,
-        title: t('palette.exportAs', { format: item.label }),
+        title: AS_ITEM.has(row.id) ? item.label : t('palette.exportAs', { format: item.label }),
         keywords: [...row.keywords, item.label],
         enabled: !item.disabled,
         ...(item.disabled ? { reason: 'no-target' as const } : {}),
@@ -110,6 +115,7 @@ function commandAllowed(id: string): boolean {
   if (id.startsWith('new.')) return supports('write');
   if (id === 'app.settings') return builtinEnabled('agent');
   if (id.startsWith('export.')) return showExports() && (id !== 'export.project' || supports('archiveFull') || supports('archive'));
+  if (id.startsWith('copy.')) return showExports();
   return true;
 }
 

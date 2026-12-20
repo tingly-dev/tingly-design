@@ -492,6 +492,24 @@
       "baseline": false
     },
     {
+      "area": "copy-markdown",
+      "why": "Copy as Markdown in every kind that reads as text: the shared clipboard path, the Markdown builders and the palette commands",
+      "paths": [
+        "apps/editor/src/copyMarkdown.ts",
+        "packages/core/src/canvasMarkdown.ts",
+        "packages/core/src/slidesMarkdown.ts",
+        "apps/editor/src/components/docs/markdownExport.ts",
+        "apps/editor/src/components/canvas/boardExport.tsx",
+        "apps/editor/src/components/slides/exportDeck.tsx",
+        "e2e/copy_markdown.py"
+      ],
+      "suites": [
+        "copy_markdown",
+        "export_menu"
+      ],
+      "baseline": false
+    },
+    {
       "area": "docs",
       "why": "Doc tabs, Markdown editing, comments, themes and the WeChat article",
       "paths": [
