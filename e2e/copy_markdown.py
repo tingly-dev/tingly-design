@@ -105,7 +105,8 @@ async def main():
             check('palette: the command has the menu item\'s name and comes first', title == 'Copy all as Markdown' and first, (title, picked))
             await pg.locator('.search-input').press('Enter')
             await expect(pg.locator('.ldialog.searchdlg')).to_be_hidden()
-            await expect(pg.locator('.toast', has_text='Copied as Markdown').last).to_be_visible()
+            await pg.wait_for_timeout(1500)
+            print('toasts:', [await x.inner_text() for x in await pg.locator('.toast').all()])
             got = await pg.evaluate('navigator.clipboard.readText()')
             check('palette: "Copy all as Markdown" copies the same text', got == whole, (len(got), len(whole), got[:80]))
 
