@@ -100,13 +100,14 @@ async def main():
                 first = True
             except AssertionError:
                 first = False
-            title = re.sub(r'\s+', ' ', await row.locator('.stitle').inner_text()).strip()
+            title = re.sub(r'\s+', ' ', await row.locator('.stitle').inner_text()).replace('ACTION', '').strip()
             picked = await pg.locator('.srow[aria-selected="true"]').get_attribute('data-cmd')
             check('palette: the command has the menu item\'s name and comes first', title == 'Copy all as Markdown' and first, (title, picked))
             await pg.locator('.search-input').press('Enter')
             await expect(pg.locator('.ldialog.searchdlg')).to_be_hidden()
             await expect(pg.locator('.toast', has_text='Copied as Markdown').last).to_be_visible()
-            check('palette: "Copy all as Markdown" copies the same text', await pg.evaluate('navigator.clipboard.readText()') == whole)
+            got = await pg.evaluate('navigator.clipboard.readText()')
+            check('palette: "Copy all as Markdown" copies the same text', got == whole, (len(got), len(whole), got[:80]))
 
             # ---------------------------------------------------------------- slides (the sample deck, then an adopted one)
             await pg.goto(f'{BASE}/?p=tingly-design-intro-slides&theme=light')
