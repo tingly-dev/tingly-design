@@ -36,32 +36,3 @@ export function recordTurn(project: string, turn: Turn): void {
     logWarn('transcript.writeFailed', { project, error: (e as Error).message });
   }
 }
-
-/**
- * A running turn kept in step with the run: `touch` after each change writes it at most once a
- * second, `end` writes it now. Steps of a long run make a turn large; this keeps the writes few.
- */
-export class TurnWriter {
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  constructor(
-    private project: string,
-    readonly turn: Turn,
-  ) {
-    recordTurn(project, turn);
-  }
-  touch(): void {
-    if (this.timer) return;
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      recordTurn(this.project, this.turn);
-    }, 1000);
-  }
-  end(state: Turn['state'], answer?: string): void {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-    this.turn.state = state;
-    this.turn.endedAt = Date.now();
-    if (answer) this.turn.answer = answer;
-    recordTurn(this.project, this.turn);
-  }
-}
