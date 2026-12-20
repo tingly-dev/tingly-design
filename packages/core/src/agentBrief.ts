@@ -153,6 +153,14 @@ export const pageLinkNote = (project: string, kind: ProjectKind): string | null 
 
 export const newProjectNote = (project: string) => `New projects. When the request asks for a separate artifact (a figure, a doc, a motion piece) or cannot be done without one, make it as a project of its own instead of mixing it into this one; never for an ordinary edit. Run: node scripts/new-project.mjs ${project} <canvas|slides|design-system|dashboard|doc|motion> <folder-name> ["Title"] [--size WxH]. It makes the project in a folder inside this project's folder, listed like any project, and prints that folder: read .claude/skills/<its kind>/SKILL.md, then edit its files with Edit and Write. Its files are not this project's files.`;
 
+/**
+ * Told to a model with every request: the editor's language (its name as a model reads it, from
+ * @dc/i18n's `modelLanguageName`), so what it says back (and copy it invents) matches the screen
+ * unless the person wrote in another language.
+ */
+export const replyLanguageLine = (name: string): string =>
+  `The person's editor is in ${name}. Write what you say to them in the language of their request; if that is unclear, in ${name}. New placeholder copy you write into files follows the copy around it, else the same language.`;
+
 /** A request's own words and what the person was looking at; the prompt-relevant part of a delegate request. */
 export interface AgentAsk {
   prompt: string;

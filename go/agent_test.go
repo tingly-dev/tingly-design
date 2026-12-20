@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -216,10 +217,13 @@ func TestAgentTurn(t *testing.T) {
 	if last["state"] != "done" || last["text"] != agentfake.Answer || last["stream"] != "" || last["verification"].(map[string]any)["state"] != "unverified" {
 		t.Fatalf("done %v", last)
 	}
-	// the open editor hears the agent's write, credited to Claude
-	e.until(func(ev map[string]any) bool {
+	// the open editor hears the agent's write, credited to Claude: the watcher's poll may come before or after the end
+	credited := func(ev map[string]any) bool {
 		return ev["type"] == "file" && ev["path"] == "Main.dc.html" && ev["actor"] == "claude" && strings.Contains(ev["content"].(string), "fake agent")
-	})
+	}
+	if !slices.ContainsFunc(events, credited) {
+		e.until(credited)
+	}
 
 	turn := e.turn(id)
 	if turn["agent"] != "claude" || turn["prompt"] != "EDIT Main.dc.html" || turn["state"] != "done" || turn["answer"] != agentfake.Answer || turn["continued"] != false {
