@@ -9,6 +9,8 @@ import type { DelegateState, JqState } from '../store/agent';
 import { IconButton } from './ui/IconButton';
 import { Notice, ToolRow, elapsedLabel, summarizeSteps, summaryText } from './agent/Conversation';
 import { PendingRequests, RequestLine } from './agent/RequestCard';
+import { agentSlot } from '../sdk/runtime';
+import { useAgentSession } from '../agentSession';
 import { ArrowDown, Chevron, Close, Conversation, Done, Failed, Reuse, Spinner, StepSay, Undo, UndoAll } from './icons';
 
 /**
@@ -30,6 +32,18 @@ export function useOpenInChat(): (turn: string) => void {
 }
 
 export function RunFeed({ onReuse }: { onReuse?: (prompt: string) => void }) {
+  // a host may draw the run card itself, or none (`RunCard: null`)
+  const Hosted = agentSlot('RunCard');
+  if (Hosted === null) return null;
+  if (Hosted) return <HostRunCard Slot={Hosted} />;
+  return <OwnRunFeed onReuse={onReuse} />;
+}
+
+function HostRunCard({ Slot }: { Slot: NonNullable<ReturnType<typeof agentSlot<'RunCard'>>> }) {
+  return <Slot view={useAgentSession()} />;
+}
+
+function OwnRunFeed({ onReuse }: { onReuse?: (prompt: string) => void }) {
   const lastRun = useStore((s) => s.lastRun);
   const hidden = useStore((s) => s.runHidden);
   const jq = useStore((s) => s.jq);

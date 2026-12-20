@@ -6,6 +6,8 @@ import type { SideId } from '../sideWidth';
 import { ColumnTabs } from './panel/SideTabs';
 import { SideResizer } from './SideResizer';
 import { Transcript } from './Transcript';
+import { agentSlot } from '../sdk/runtime';
+import { useAgentSession } from '../agentSession';
 
 /**
  * The conversation as the Agent tab of the right column (.design/chat-panel.md): one pane among the
@@ -61,15 +63,21 @@ export function ChatBody() {
 
   const onOpen = useCallback((f: string) => bridge.current.onOpen?.(f), [bridge]);
   const onReuse = useCallback((p: string) => bridge.current.onReuse?.(p), [bridge]);
+  const HostedTranscript = agentSlot('Transcript');
 
   return (
     <>
       <div className="chat-body" ref={body}>
-        <Transcript onOpen={onOpen} onReuse={onReuse} />
+        {HostedTranscript ? <HostTranscript Slot={HostedTranscript} /> : <Transcript onOpen={onOpen} onReuse={onReuse} />}
       </div>
       <div className="chat-composer-slot" ref={setComposer} />
     </>
   );
+}
+
+/** A host's own record of turns, drawn from the same conversation the editor's would draw. */
+function HostTranscript({ Slot }: { Slot: NonNullable<ReturnType<typeof agentSlot<'Transcript'>>> }) {
+  return <Slot view={useAgentSession()} />;
 }
 
 /** Which width a kind's right column keeps, so the Agent tab is as wide as the pane beside it. */

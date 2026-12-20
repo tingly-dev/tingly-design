@@ -221,16 +221,20 @@ try {
   writeFileSync(join(cwd, 'editor.tsx'), `
     import { createRoot } from 'react-dom/client';
     import { createDesignClient } from 'tingly-design/client';
-    import { DesignProvider, DesignEditor, type DesignCreateProjectDialogProps } from 'tingly-design/react';
+    import { DesignProvider, DesignEditor, useAgentSession, type AgentSessionApi, type AgentSlots, type DesignCreateProjectDialogProps } from 'tingly-design/react';
     import 'tingly-design/styles.css';
     const client = createDesignClient({ baseUrl: '/design' });
+    // a host's own agent session and slots type-check (not mounted here: the server's agent stays)
+    export function HostChat() { const view = useAgentSession(); return <p>{view.turns.length} {view.pending[0]?.tool}</p>; }
+    const slots: AgentSlots = { RunCard: null, Transcript: HostChat, RequestCard: ({ request, respond }) => <button onClick={() => void respond({ allow: true, scope: 'run' })}>{request.tool}</button> };
+    const session: AgentSessionApi | undefined = (globalThis as { hostSession?: AgentSessionApi }).hostSession;
     const props: DesignCreateProjectDialogProps = {client, initialKind:'motion', onCancel(){}, onCreated(name){ name.toUpperCase() }};
     const health = client.health;
     client.health = () => {
       document.documentElement.dataset.sdkReady = 'yes';
       return health();
     };
-    createRoot(document.body).render(<DesignProvider client={client} assetBase="/design">
+    createRoot(document.body).render(<DesignProvider client={client} assetBase="/design" agent={session ? { session, slots } : undefined}>
       <DesignEditor project="deck" />
     </DesignProvider>);
   `);

@@ -1,6 +1,6 @@
 # 可自定义的 Agent 交互层：会话与 Agent 接入分离，每层只实现一次
 
-状态：**方案，分期实施中**。第 0–4 期已实施（见 §9.1；会话引擎实际是 `AgentSession` 对象，不是 §6.2 草案里的 `sessionStep` 纯函数）；会话协议扩展、`useAgentSession` 等还不存在；§2 写的是实施前的现状。
+状态：**方案，分期实施中**。TD 这边的第 0–4 期已实施（见 §9.1；会话引擎实际是 `AgentSession` 对象，不是 §6.2 草案里的 `sessionStep` 纯函数；§6.5 已按实现改写）；第 5 期（TB 的驱动）还没开始；§2 写的是实施前的现状。
 
 相关：[go-agent.md](./go-agent.md)、[react-sdk.md](./react-sdk.md)、[chat-panel.md](./chat-panel.md)、[agent-panel.md](./agent-panel.md)、[chat-interject.md](./chat-interject.md)、[live-pointers.md](./live-pointers.md)、[design-sdk.md](./design-sdk.md)、[api-token.md](./api-token.md)。
 
@@ -212,28 +212,32 @@ health 增加 `agentSession: { interject, approvals, profiles? }` 描述会话�
 ### 6.5 浏览器：一个客户端、一个 hook、几个插槽
 
 ```ts
-// 协议客户端就是今天 api-client 里的那组方法，不另造“内建 / 宿主”两种抽象。
-// 宿主实现了同一协议时，传自己的 transport（或 baseUrl）即可；在浏览器侧做适配的宿主，传一个满足同一接口的对象。
-export type AgentSessionApi = Pick<ApiClient, 'delegate' | 'delegateMessage' | 'stopDelegate' | 'respond' | 'transcript' | 'conversation' | 'forgetConversation'> & { events(p: string, on: (e: SessionEvent) => void): () => void };
+// 协议客户端就是 api-client 里的那组方法，不另造“内建 / 宿主”两种抽象（core apiContract.ts）。
+// 宿主实现了同一 HTTP 协议时，换 client 的 transport 即可；在浏览器侧自己接管会话的宿主，传一个满足同一接口的对象。
+export type DelegateEvent = Extract<ServerEvent, { type: 'delegate' }>;
+export interface AgentSessionApi extends Pick<ApiClient, 'delegate' | 'delegateMessage' | 'respondDelegate' | 'stopDelegate' | 'transcript' | 'conversation' | 'forgetConversation'> {
+  subscribe?(p: string, on: (e: DelegateEvent) => void): () => void;   // 运行的事件，服务器 delegate 事件的形状
+}
 
-<DesignProvider client={client} agent={{ api?: AgentSessionApi; slots?: AgentSlots }} />
+<DesignProvider client={client} agent={{ session?: AgentSessionApi; slots?: AgentSlots }} />
 
-export function useAgentSession(): {
-  caps; session; turns; running; pending: AgentRequest[];
-  draft; setDraft;
-  send(prompt: string, opts?: { attachments?; mode?; profile? }): Promise<void>;  // TD 补上当前目标（与 contextRef 同一读取）
-  interject(text: string): Promise<void>; stop(): void;
-  respond(id: string, d: AgentDecision): Promise<void>; newSession(): Promise<void>;
-};
+export function useAgentSession(): AgentSessionView;   // turns, running, pending, continues, draft / setDraft,
+                                                       // send(prompt)（TD 补上当前目标）, interject, stop, respond, newSession
 
 export interface AgentSlots {
-  Transcript?: ComponentType<{ view: ReturnType<typeof useAgentSession> }>;
-  RequestCard?: ComponentType<{ request: AgentRequest; respond(d: AgentDecision): void }>;
-  RunCard?: ComponentType<{ view: ReturnType<typeof useAgentSession> }> | null;
+  Transcript?: ComponentType<{ view: AgentSessionView }>;                  // 对话页签里的记录；输入框仍是 TD 的
+  RequestCard?: ComponentType<{ request; runId; respond(d): Promise<boolean> }>;  // 运行卡和对话里的那张卡
+  RunCard?: ComponentType<{ view: AgentSessionView }> | null;              // null：工作区上不画运行卡
 }
 ```
 
-TD 的默认请求栏、运行卡、对话页签、批阅一次发送、跟进提议都改为 `useAgentSession` 的消费者；`features.agent` / `builtinAgent` / `onOpenChat` / `contextRef` 语义不变。
+- **一个入口**：编辑器里所有关于 agent 的调用（发送、插话、停止、回答请求、新对话、打开项目时读记录与会话）都经 `agentApi()`：宿主给了 `agent.session` 就是它，否则是服务器的路由。请求栏、运行卡、对话页签、请求卡因此不分“内建 / 宿主”两套，画的是同一份 store。
+- **事件**：宿主会话的 `subscribe` 送来的事件按服务器 `delegate` 事件的形状进同一个 `onEvent`；项目关闭时退订。
+- **记录归宿主**：宿主接管会话时，服务器不跑 agent，也不写 `.transcript.jsonl` / `.claude-session.json`——这一点不靠开关，而是构造上成立：编辑器根本不向服务器发这些请求。记录由宿主的 `transcript` 返回。
+- **门控**：有 `agent.session` 时，内建 agent 的 UI 不再看服务器的 `agent` 能力，只看 `features.agent` / `builtinAgent`；服务器的其它 agent 功能（图片生成、引用、AI 设置）仍按服务器能力门控。`session` 换了会重开项目，`slots` 随时可换。
+- **插槽**：缺省的部分是 TD 自己的；插槽组件里用 `useAgentSession()` 读同一状态。
+
+`features.agent` / `builtinAgent` / `onOpenChat` / `contextRef` 语义不变。
 
 ## 7. 两条思路在这个分层里的位置
 
@@ -268,7 +272,7 @@ TD 的默认请求栏、运行卡、对话页签、批阅一次发送、跟进�
 | 1 | core `sessionStep` + `busy`；Node 的 delegate.ts 拆成 claude 驱动 + 薄壳 | 无 | 现有 delegate、run_feed、chat_panel、chat_interject e2e 不变 |
 | 2 | Go 改为 Goja 调 `agentBrief` / `decodeClaude` / `sessionStep`，删去 agent.go 的移植与 `go/agent.json` 文本表 | 无 | `go test -race`（`agentfake` 场景）、`backend_agent.py` |
 | 3 | 协议扩展：`respond`、`request` / `decision` 条目、`agent/brief`、`agent/lease`、health `agentSession` | 新增 | 路由测试（Node 与 Go 同一组样例） |
-| 4 | 浏览器：`useAgentSession`、插槽、默认审批卡；`agent.api` | 默认 UI 不变 | e2e：mock 协议实现 + 截图 |
+| 4 | 浏览器：`useAgentSession`、插槽、默认审批卡；`agent.session` | 默认 UI 不变 | e2e：mock 协议实现 + 截图 |
 | 5 | TB：驱动透传审批；之后可选的线程适配与 IM | TB 侧 | TB 的 design 浏览器测试 |
 
 ### 9.1 实施状态
@@ -280,7 +284,9 @@ TD 的默认请求栏、运行卡、对话页签、批阅一次发送、跟进�
   - **请求与回答**：core `AgentRequest`（`approval` / `ask`，带 `tool`、`input`、`reason`、`options`）与 `AgentDecision`（`allow`、`scope: once | run`、`message`、`answer`、`by: person | host | auto`）；`decodeClaude` 读 Claude Code 的 `control_request` / `can_use_tool`，`decodeAgentLine` 另读宿主 runner 的中立行 `{"td":1,"type":"request",…}`，`claudeControlResponse` 写回答（与 agentboot 同形）。`AgentSession` 记 `request` / `decision` 两种条目、在 `delegate` 事件上发 `request` / `decision`、等 5 分钟（`APPROVAL_WAIT_MS`）无人回答就拒绝、停止和结束时拒绝或记下没回答的、`scope: run` 让同一工具本次请求内不再问；没人能回答时（`approvals: deny`，命令行和 MCP 来的请求）立即拒绝。路由 `POST P/delegate/{id}/respond`（Node 与 Go），客户端 `respondDelegate`。
   - **Go 的执行接缝**：`AgentTurnRequests`（`Respond(requestID, AgentDecision)`），runner 的 turn 实现它就可以在 `Messages` 里发中立请求行；不实现的 turn 不会问。`agentfake` 有 `ASK <tool>`。
   - **brief 与 lease**：`POST P/agent/brief`（宿主自己的 agent 拿到与内建运行相同的提示、系统提示和工具，不带本服务的脚本和命令行；`{dir, prompt, systemPrompt, allowedTools, addDirs}`），`POST|DELETE P/agent/lease[/{id}]`（core `agentLease.ts`：一次一个、内建运行时拒绝、HTTP 的 1 s–5 min 过期、进程内的不过期；持有期间内建运行与等 agent 的外部编辑都答 409 `agentHeld`，变化记为 agent 的）。Go 不需要 `Options.Agent` 就提供这两项（health `agentBrief` / `agentLease`），进程内宿主用 `Handler.Brief` / `Handler.Lease`。
-- **第 4 期（已实施）**：独立版的审批卡。编辑器来的请求在流式运行时带 `--permission-prompt-tool stdio`（`approvalsFor(source)`；命令行、MCP 来的请求和退回一次性运行时不带，仍由 CLI 直接拒绝），Claude Code 的 `can_use_tool` 经会话层变成 `request`；运行卡在记录上方、对话里的这一轮各画同一张卡（`agent/RequestCard.tsx`：工具名、它要做的事、agent 的理由，三个按钮：允许 / 本次请求都允许 / 拒绝），回答走 `respondDelegate`，答过之后卡变成记录里的一行（已允许、本次请求已允许、已拒绝、已被自动拒绝、等你决定）。UI 画布 “Conversation transcript” 的第 6 节画了它；`e2e/agent_requests.py`。
+- **第 4 期（已实施）**：独立版的审批卡，和宿主接管会话。
+  - **审批卡**：编辑器来的请求在流式运行时带 `--permission-prompt-tool stdio`（`approvalsFor(source)`；命令行、MCP 来的请求和退回一次性运行时不带，仍由 CLI 直接拒绝），Claude Code 的 `can_use_tool` 经会话层变成 `request`；运行卡在记录上方、对话里的这一轮各画同一张卡（`agent/RequestCard.tsx`：工具名、它要做的事、agent 的理由，三个按钮：允许 / 本次请求都允许 / 拒绝），回答走 `respondDelegate`，答过之后卡变成记录里的一行（已允许、本次请求已允许、已拒绝、已被自动拒绝、等你决定）。UI 画布 “Conversation transcript” 的第 6 节画了它；`e2e/agent_requests.py`。
+  - **宿主接管会话**：按 §6.5 实现：`DesignProvider` 的 `agent={{ session, slots }}`、编辑器的 `agentApi()`（`apps/editor/src/agentApi.ts`）、`useAgentSession`（`agentSession.ts`）、三个插槽（`RunFeed`、`ChatBody`、`RequestCard` 各查一次 `agentSlot`）；SDK 导出 `useAgentSession`、`AgentSessionView`、`AgentSlots`、`AgentSessionApi`、`DelegateEvent`。`apps/editor/test/agent_host.py` 用页面里的假会话检查：默认 UI 走宿主会话（发送、请求卡、回答、记录）、宿主的记录与请求卡插槽、`RunCard: null`、关项目退订、服务器从没被问到 agent 的路由。
 - **Goja 的实测耗时**：一轮流式（965 个输入：40 段回答各 20 个流式片段、40 次工具调用与结果、结果与结束）在 Goja 里约 65–70 ms，平均每个输入约 70 µs，最慢约 1 ms（80 核主机、负载约 3）；同一轮在 Node 里约 4–5 ms。差十几倍，但比 agent 吐行的间隔（几十毫秒）小两个数量级，所以采用“每个请求一个常驻 VM、状态不出 VM”，不需要再优化。新建一个装好 core 的 VM 约 70 ms：Go 留着最多两个用过的 VM（`agents.vms`，不用 `sync.Pool`，因为它在 GC 时清空），并在 `NewHandler` 时预热一个，所以请求通常不等 VM。
 
 迁移说明：
