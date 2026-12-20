@@ -27,6 +27,13 @@ import enDs from '../../packages/i18n/src/locales/en/ds';
 import zhDs from '../../packages/i18n/src/locales/zh/ds';
 import { DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss } from '../../packages/core/src/designSystem';
 import { dsGenerated, dsGeneratedReads, isDsSource, withConsumingGuide } from '../../packages/core/src/dsGenerated';
+import { agentBrief, agentSkillName, replyLanguageLine, type AgentAsk } from '../../packages/core/src/agentBrief';
+import { AgentSession, type AgentSessionConfig, type AgentSessionInput } from '../../packages/core/src/agentSession';
+import { parseConversation, sessionFor } from '../../packages/core/src/conversation';
+import { compactTranscript, parseTranscript, trimTurn } from '../../packages/core/src/transcript';
+import { modelLanguageName, type Language } from '../../packages/i18n/src/languages';
+import enPrompt from '../../packages/i18n/src/locales/en/prompt';
+import zhPrompt from '../../packages/i18n/src/locales/zh/prompt';
 import enStarter from '../../packages/i18n/src/locales/en/starter';
 import zhStarter from '../../packages/i18n/src/locales/zh/starter';
 
@@ -437,6 +444,40 @@ const TD = {
     const bundle: DashBundle = { v: DASH_BUNDLE_VERSION, title: dash.title, files: page, datasets, params: dash.params, theme: 'light', frozenAt: new Date(input.now).toISOString(), ...(Object.keys(failed).length ? { failed } : {}) };
     const cut = fitBundle(bundle);
     return { text: stringifyBundle(bundle), cut };
+  },
+  // --- the built-in agent (.design/agent-host-integration.md): core's brief and session, so a Go run is a Node run ---
+
+  /** The words and tools of a Go run: no command line, image generation or scripts. `skillFile` names the kind's skill as @@SKILL@@. */
+  agentBrief(input: { kind: ProjectKind; project: string; dir: string; lang: Language; ask: AgentAsk; skillFile: string }) {
+    const { kind } = input;
+    return agentBrief({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace('@@SKILL@@', agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null });
+  },
+  /** A turn's session, kept in the VM for the whole turn; each step returns its effects as JSON. */
+  agentSession(cfg: AgentSessionConfig) {
+    const s = new AgentSession(cfg);
+    return {
+      step: (input: AgentSessionInput) => JSON.stringify(s.step(input)),
+      record: () => JSON.stringify(trimTurn(s.turn)),
+      count: () => s.interjectionCount,
+      state: (ref: number) => s.interjectionState(ref),
+    };
+  },
+  /** What the transcript says of a turn the server lost with its process. */
+  agentInterrupted(input: { lang: string }) {
+    return (input.lang === 'zh' ? zhPrompt : enPrompt).run.interrupted;
+  },
+  parseTranscript(input: { text: string; limit: number }) {
+    return parseTranscript(input.text, input.limit);
+  },
+  compactTranscript(input: { text: string; limit: number }) {
+    return compactTranscript(parseTranscript(input.text, input.limit));
+  },
+  parseConversation(input: { text: string }) {
+    return parseConversation(input.text);
+  },
+  /** The session a request continues ('' for a new one): `kept` is the conversation file's text. */
+  sessionFor(input: { req: { resume?: unknown; fresh?: unknown }; kept: string }) {
+    return sessionFor(input.req, parseConversation(input.kept)) ?? '';
   },
 };
 (globalThis as unknown as { TD: typeof TD }).TD = TD;

@@ -290,3 +290,12 @@ func addArchiveFolder(ctx context.Context, z *zip.Writer, dir *os.Root, name, ki
 	})
 	return index, err
 }
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}

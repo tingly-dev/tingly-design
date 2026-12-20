@@ -216,7 +216,7 @@ UX 原则对照（[ux-principles.md](./ux-principles.md)）：
 
 - **写入白名单**：Node `safeRel` 与 Go `tracked()` 都对六类加 `^locales/[a-z]{2,3}(-[A-Za-z0-9]{2,8})*\.json$`；`uploads/*.<lang>.*` 已经被允许。
 - **能力声明**：`Health.backendCapabilities` 加 `locales`；没声明的后端（旧 Go、未列入的白名单）编辑器隐藏语言菜单，和 `templates` 能力同一种做法。
-- **Go**：日志、版本、zip 按文件夹工作，自动带上；新建时「带另一种语言」走 core 经 Goja（模板已经这样做）；`content list/set/check` 的命令与 Go 的 agent 提示由 `go/script/agent.mjs` 生成，跟 Node 保持同一份；Go 的导出用宿主提供的页面渲染器，只需把 `locale` 参数透传。
+- **Go**：日志、版本、zip 按文件夹工作，自动带上；新建时「带另一种语言」走 core 经 Goja（模板已经这样做）；`content list/set/check` 的命令与 Go 的 agent 提示是 core `agentBrief`，Go 经 Goja 调用，跟 Node 是同一份；Go 的导出用宿主提供的页面渲染器，只需把 `locale` 参数透传。
 - **SDK**：`DesignProvider` 多一个 `contentLocale`（受控，可选），宿主可以用 `tingly-design:set-content-locale` 消息切换并收到 `content-locale-changed`；`tingly-design/react/preview` 的 `projectPreviewFromFiles(files, { locale })` 在静态预览里也合成（纯函数，不联网，符合它的约束）；`DesignContextReader` 报告当前语言版本。都是新增可选字段，协议号不变。
 
 ## 6. 不做的

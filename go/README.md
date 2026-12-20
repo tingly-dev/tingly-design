@@ -89,9 +89,11 @@ same conversation. Go has no `check` command, image generation or reference
 folders; see [.design/go-agent.md](../.design/go-agent.md).
 
 `go/agentfake` is a scripted runner for tests (no model): `go run ./cmd/td-server
--fake-agent` serves it. After changing `apps/server/src/delegate.ts` or a skill,
-regenerate `agent.json` and `skills/` with `node --import tsx go/script/agent.mjs`
-from the repository root (`--check` reports drift). The browser check is
+-fake-agent` serves it. The prompts and the turn's rules are core's
+(`packages/core/src/agentBrief.ts`, `agentSession.ts`), run in Goja: after changing
+them regenerate `core.js` with `node --import tsx go/script/core.mjs`; after changing
+a skill regenerate `skills/` and `testdata/agent.json` with
+`node --import tsx go/script/agent.mjs` (both take `--check`). The browser check is
 `python3 -I apps/editor/test/backend_agent.py` after building the sandbox.
 
 ## Linked pages

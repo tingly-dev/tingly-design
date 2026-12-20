@@ -1,37 +1,20 @@
-// Regenerate the Go backend's agent prompts and format references from Node's own:
+// The Go backend's agent: its format references, and samples of what core says for a Go run.
 //   node --import tsx go/script/agent.mjs          (from the repository root)
-//   node --import tsx go/script/agent.mjs --check  (fails when go/agent.json or go/skills/ is stale)
-// The system prompts, notes and the sample requests' expected words come from packages/core/src/agentBrief.ts,
-// so a Go run says exactly what a Node run says (.design/go-agent.md).
-import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+//   node --import tsx go/script/agent.mjs --check  (fails when go/skills/ or go/testdata/agent.json is stale)
+// The prompts are core's agentBrief and the turn's rules core's AgentSession; Go runs both in Goja
+// (go/core.js), so this only copies the skills the module cannot reach and records Node's answers
+// that go/agent_prompt_test.go must match (.design/go-agent.md).
+import { readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 
 const check = process.argv.includes('--check');
-process.env.DC_PROJECTS ??= await mkdtemp(join(tmpdir(), 'agent-'));
-const { agentPromptText, agentSystemText, pageLinkNote, interjectNote } = await import('../../packages/core/src/agentBrief.ts');
-const { replyLanguage } = await import('../../apps/server/src/i18n.ts');
+const { agentBrief, agentSkillName, replyLanguageLine } = await import('../../packages/core/src/agentBrief.ts');
+const { modelLanguageName } = await import('../../packages/i18n/src/languages.ts');
 
 const KINDS = ['design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'];
-const SKILL = { design: 'dc-canvas', slides: 'slides', 'design-system': 'design-system', dashboard: 'dashboard', docs: 'docs', motion: 'motion' };
-// what Go has not got: no command line to check with, no image generation; the skill path is filled in at run time
-const SKILL_MARK = '@@SKILL@@';
-const PROJECT_MARK = '__PROJECT__'; // encodeURIComponent keeps it as it is
-const TEXT_MARK = '@@TEXT@@';
+const stale = [];
 
-const out = { kinds: {}, replyLanguage: {}, interject: interjectNote(TEXT_MARK), interrupted: {}, samples: [] };
-// what the transcript says of a turn the server lost with its process (routes/delegate.ts)
-for (const lang of ['en', 'zh']) out.interrupted[lang] = (await import(`../../packages/i18n/src/locales/${lang}/prompt.ts`)).default.run.interrupted;
-for (const kind of KINDS) {
-  out.kinds[kind] = {
-    skill: SKILL[kind],
-    system: agentSystemText(kind, SKILL_MARK, '', null, '/unused'),
-    pageLink: pageLinkNote(PROJECT_MARK, kind) ?? '',
-  };
-}
-for (const lang of ['en', 'zh']) out.replyLanguage[lang] = replyLanguage(lang);
-
-// sample requests whose words Go must reproduce exactly (go/agent_prompt_test.go)
+// what core briefs a Go run with (no command line, no image generation, no scripts): Go's Goja copy must say the same
 const full = {
   prompt: 'Make the title “bigger”.',
   file: 'slides/a.html',
@@ -40,19 +23,22 @@ const full = {
   attachments: [{ name: 'shot "1".png', path: 'uploads/shot-1.png' }],
   context: '  Playhead at 1.2 s  ',
 };
+const samples = [];
 for (const [i, kind] of KINDS.entries()) {
-  const req = i % 2 ? { prompt: 'Only a request' } : full;
+  const ask = i % 2 ? { prompt: 'Only a request' } : full;
   const project = i === 4 ? 'my doc (2)' : `demo-${kind}`;
   const dir = `/projects/${project}`;
   const lang = i % 3 === 0 ? 'zh' : 'en';
-  out.samples.push({ kind, project, dir, lang, request: req, prompt: agentPromptText(req, kind, dir, replyLanguage(lang), [pageLinkNote(project, kind) ?? '']) });
+  const skillFile = '/skills/.claude/skills/@@SKILL@@/SKILL.md';
+  const brief = agentBrief({ kind, project, dir, absProject: dir, skillFile: skillFile.replace('@@SKILL@@', agentSkillName(kind)), ask, replyLanguage: replyLanguageLine(modelLanguageName(lang)), kindTools: false, newProject: false, images: false, cli: null });
+  samples.push({ kind, project, dir, lang, skillFile, ask, skill: agentSkillName(kind), brief });
 }
-
-const jsonFile = new URL('../agent.json', import.meta.url);
-const text = JSON.stringify(out, null, 2) + '\n';
-const stale = [];
+const interrupted = {};
+for (const lang of ['en', 'zh']) interrupted[lang] = (await import(`../../packages/i18n/src/locales/${lang}/prompt.ts`)).default.run.interrupted;
+const jsonFile = new URL('../testdata/agent.json', import.meta.url);
+const text = JSON.stringify({ samples, interrupted }, null, 1) + '\n';
 if (check) {
-  if ((await readFile(jsonFile, 'utf8').catch(() => '')) !== text) stale.push('go/agent.json');
+  if ((await readFile(jsonFile, 'utf8').catch(() => '')) !== text) stale.push('go/testdata/agent.json');
 } else await writeFile(jsonFile, text);
 
 // the format references, embedded in the Go module (the module cannot reach ../.claude)
@@ -60,7 +46,8 @@ const from = new URL('../../.claude/skills/', import.meta.url).pathname;
 const to = new URL('../skills/', import.meta.url).pathname;
 const list = async (root) => {
   const files = new Map();
-  for (const skill of Object.values(SKILL)) {
+  for (const kind of KINDS) {
+    const skill = agentSkillName(kind);
     const entries = await readdir(join(root, skill), { recursive: true, withFileTypes: true }).catch(() => []);
     for (const e of entries) if (e.isFile()) {
       const rel = join(e.parentPath ?? e.path, e.name).slice(root.length);

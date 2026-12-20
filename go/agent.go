@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dop251/goja"
 )
 
 // AgentRunner runs Claude Code for the host. Set Options.Agent to serve the
@@ -54,22 +56,19 @@ type AgentTurn interface {
 
 const agentTimeout = 15 * time.Minute
 
+// agentRun is one request: core's AgentSession (packages/core/src/agentSession.ts, run in a Goja
+// VM of its own) decides everything about the turn; this only carries out what it asks for.
 type agentRun struct {
-	id, project string
-	h           *Handler
-	mu          sync.Mutex
-	turn        AgentTurn // the attempt in flight, nil between attempts
-	stopped     bool
-	log         turn
-	logTimer    *time.Timer
-	interjects  []*interjection
-	stream      string
-	streamTimer *time.Timer
-}
-
-type interjection struct {
-	text  string
-	entry object
+	id, project, kind, lang string
+	h                       *Handler
+	spec                    AgentRun
+	mu                      sync.Mutex
+	turn                    AgentTurn // the attempt in flight, nil between attempts
+	core                    *coreVM
+	session                 *goja.Object
+	timers                  map[string]*time.Timer
+	logTimer                *time.Timer
+	ended                   bool
 }
 
 type agents struct {
@@ -78,6 +77,7 @@ type agents struct {
 	active   map[string]int // project -> runs, kept 1.5 s past their end so their writes are credited
 	appended map[string]int // transcript lines since the file was last compacted
 	skills   string
+	vms      chan *coreVM // Goja VMs kept for requests (sync.Pool drops its VMs at a GC)
 	ctx      context.Context
 	cancel   context.CancelFunc
 	absRoot  string
@@ -92,7 +92,10 @@ func newAgents(root string) (*agents, error) {
 		abs = real
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &agents{runs: map[string]*agentRun{}, active: map[string]int{}, appended: map[string]int{}, ctx: ctx, cancel: cancel, absRoot: abs}, nil
+	a := &agents{runs: map[string]*agentRun{}, active: map[string]int{}, appended: map[string]int{}, vms: make(chan *coreVM, 2), ctx: ctx, cancel: cancel, absRoot: abs}
+	// a request's prompts and turn run in core (Goja): ready one VM now, so the first request does not wait for it
+	go a.putVM(corePool.New().(*coreVM))
+	return a, nil
 }
 
 func (a *agents) close() {
@@ -109,6 +112,24 @@ func (a *agents) close() {
 	}
 	if skills != "" {
 		os.RemoveAll(skills)
+	}
+}
+
+// vm hands a request a Goja VM with core loaded: a kept one, else a new one.
+func (a *agents) vm() *coreVM {
+	select {
+	case c := <-a.vms:
+		return c
+	default:
+		return corePool.New().(*coreVM)
+	}
+}
+
+// putVM keeps a VM for the next request, or lets it go when enough are kept.
+func (a *agents) putVM(c *coreVM) {
+	select {
+	case a.vms <- c:
+	default:
 	}
 }
 
@@ -190,44 +211,46 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := projectKind(dir)
-	kept := readConversation(dir)
+	kept, _ := dir.ReadFile(conversationFile)
 	h.releaseProject(dir)
 	skills, err := h.agentSkills()
 	if err != nil {
 		fail(w, 500, "writeFailed")
 		return
 	}
-	id := randomID()
+	lang := agentLanguage(r)
 	abs := h.projectPath(h.agents.absRoot, name)
-	run := &agentRun{id: id, project: name, h: h}
-	resume := sessionFor(req, kept)
 	source := req.Source
 	if source != "cli" && source != "mcp" {
 		source = "editor"
 	}
+	id := randomID()
+	// one VM for the whole request: the brief, the session it continues and the turn's session
+	run := &agentRun{id: id, project: name, kind: kind, lang: lang, h: h, timers: map[string]*time.Timer{}, core: h.agents.vm()}
+	// the words and tools of the run: core's agentBrief, the copy the Node server uses
+	var brief struct {
+		Prompt       string   `json:"prompt"`
+		SystemPrompt string   `json:"systemPrompt"`
+		AllowedTools []string `json:"allowedTools"`
+	}
+	var resume string
+	start := now()
+	if run.json("agentBrief", object{"kind": kind, "project": name, "dir": abs, "lang": lang, "ask": req,
+		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md")}, &brief) != nil ||
+		run.json("sessionFor", object{"req": req, "kept": string(kept)}, &resume) != nil ||
+		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner"}) != nil {
+		h.agents.putVM(run.core)
+		fail(w, 500, "writeFailed")
+		return
+	}
+	run.spec = AgentRun{Dir: abs, Prompt: brief.Prompt, SystemPrompt: brief.SystemPrompt, AllowedTools: brief.AllowedTools, AddDirs: []string{filepath.Join(skills, ".claude", "skills")}}
 	h.agents.mu.Lock()
 	h.agents.runs[id] = run
 	h.agents.active[name]++
 	h.agents.mu.Unlock()
-	start := now()
-	continued := resume != ""
-	run.log = turn{ID: id, Agent: "claude", Prompt: req.Prompt, Source: source, State: "running", Continued: &continued, StartedAt: start, Steps: []object{}, Files: []string{}}
-	event := object{"type": "delegate", "id": id, "state": "start", "text": req.Prompt, "at": start, "source": source}
-	if continued {
-		event["continued"] = true
-	}
 	run.mu.Lock()
-	h.publishAgent(name, event)
-	run.record()
+	run.step(object{"type": "start"}, start)
 	run.mu.Unlock()
-	spec := AgentRun{
-		Dir:          abs,
-		Prompt:       agentPrompt(req, kind, abs, name, agentLanguage(r)),
-		SystemPrompt: agentSystem(kind, skills),
-		AllowedTools: []string{"Read", "Edit", "Write", "Glob", "Grep"},
-		AddDirs:      []string{filepath.Join(skills, ".claude", "skills")},
-	}
-	go run.attempts(spec, resume, req, kind, agentLanguage(r), start)
 	reply(w, 200, object{"id": id})
 }
 
@@ -279,26 +302,193 @@ func (h *Handler) withProject(name string, fn func(dir *os.Root)) {
 	fn(dir)
 }
 
-func (r *agentRun) progress(fields object) {
-	event := object{"type": "delegate", "id": r.id, "state": "progress"}
-	for k, v := range fields {
-		event[k] = v
-	}
-	r.h.publishAgent(r.project, event)
+// --- the session: core's rules in Goja, I/O here ---
+
+// agentEffect is what the session asks for (AgentSessionEffect in core).
+type agentEffect struct {
+	Type         string          `json:"type"`
+	Resume       string          `json:"resume"`
+	Ref          int             `json:"ref"`
+	Text         string          `json:"text"`
+	Name         string          `json:"name"`
+	MS           int             `json:"ms"`
+	Event        json.RawMessage `json:"event"` // an object for publish, a name for log
+	Now          bool            `json:"now"`
+	Conversation json.RawMessage `json:"conversation"`
+	Prompt       string          `json:"prompt"`
+	Source       string          `json:"source"`
 }
 
-// record writes the turn now; touch at most once a second (server transcript.ts TurnWriter).
-func (r *agentRun) record() {
-	b, err := json.Marshal(trimTurn(r.log))
+// json runs one of core's functions (TD[fn]) in the run's VM and decodes its answer into out.
+func (r *agentRun) json(fn string, arg, out any) error {
+	v, err := r.call(r.core.td, fn, arg)
+	if err != nil {
+		return err
+	}
+	v, err = r.core.stringify(goja.Undefined(), v)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal([]byte(v.String()), out)
+}
+
+// open makes the run's session in its VM, kept there for the whole turn.
+func (r *agentRun) open(cfg object) error {
+	v, err := r.call(r.core.td, "agentSession", cfg)
+	if err != nil {
+		return err
+	}
+	r.session = v.ToObject(r.core.vm)
+	return nil
+}
+
+// call runs fn on obj with arg (JSON-able), within the core budget.
+func (r *agentRun) call(obj *goja.Object, fn string, arg any) (goja.Value, error) {
+	c := r.core
+	f, ok := goja.AssertFunction(obj.Get(fn))
+	if !ok {
+		return nil, errors.New("no session function " + fn)
+	}
+	data, err := json.Marshal(arg)
+	if err != nil {
+		return nil, err
+	}
+	timer := time.AfterFunc(coreBudget, func() { c.vm.Interrupt("deadline") })
+	defer func() { timer.Stop(); c.vm.ClearInterrupt() }()
+	in, err := c.parse(goja.Undefined(), c.vm.ToValue(string(data)))
+	if err != nil {
+		return nil, err
+	}
+	return f(obj, in)
+}
+
+// step feeds one input to the session and carries out what it asks for. Called with r.mu held.
+func (r *agentRun) step(input object, at int64) {
+	if r.ended {
+		return
+	}
+	input["now"] = at
+	v, err := r.call(r.session, "step", input)
 	if err != nil {
 		return
 	}
+	var effects []agentEffect
+	if json.Unmarshal([]byte(v.String()), &effects) != nil {
+		return
+	}
+	for _, e := range effects {
+		r.apply(e)
+	}
+}
+
+func (r *agentRun) apply(e agentEffect) {
+	h := r.h
+	switch e.Type {
+	case "launch":
+		spec := r.spec
+		spec.Resume = e.Resume
+		go r.attempt(spec)
+	case "send":
+		ok := r.turn != nil && r.turn.Send(e.Text) == nil
+		r.step(object{"type": "delivery", "ref": e.Ref, "ok": ok}, now())
+	case "halt":
+		if t := r.turn; t != nil {
+			go t.Stop()
+		}
+	case "endInput":
+		// a runner ends its turn itself after the final result
+	case "timer":
+		if old := r.timers[e.Name]; old != nil {
+			old.Stop()
+		}
+		name := e.Name
+		var tm *time.Timer
+		tm = time.AfterFunc(time.Duration(e.MS)*time.Millisecond, func() {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if r.timers[name] == tm {
+				delete(r.timers, name)
+				r.step(object{"type": "timer", "name": name}, now())
+			}
+		})
+		r.timers[name] = tm
+	case "cancel":
+		if old := r.timers[e.Name]; old != nil {
+			old.Stop()
+			delete(r.timers, e.Name)
+		}
+	case "publish":
+		var event object
+		if json.Unmarshal(e.Event, &event) == nil {
+			h.publishAgent(r.project, event)
+		}
+	case "record":
+		if e.Now {
+			if r.logTimer != nil {
+				r.logTimer.Stop()
+				r.logTimer = nil
+			}
+			r.record()
+		} else if r.logTimer == nil {
+			// written at most once a second: steps of a long run make a turn large
+			r.logTimer = time.AfterFunc(time.Second, func() {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				if r.logTimer != nil {
+					r.logTimer = nil
+					r.record()
+				}
+			})
+		}
+	case "keep":
+		h.withProject(r.project, func(dir *os.Root) { replace(dir, conversationFile, string(e.Conversation)+"\n") })
+	case "forget":
+		h.withProject(r.project, func(dir *os.Root) { dir.Remove(conversationFile) })
+	case "next":
+		req := delegateRequest{Prompt: e.Prompt, Source: e.Source, Resume: e.Resume}
+		go h.startQueued(r.project, req, r.lang)
+	case "ended":
+		r.ended = true
+		for name, t := range r.timers {
+			t.Stop()
+			delete(r.timers, name)
+		}
+		if r.logTimer != nil {
+			r.logTimer.Stop()
+			r.logTimer = nil
+		}
+		// the turn is over: its VM goes back for other calls (nothing of this run touches it again)
+		r.session = nil
+		h.agents.putVM(r.core)
+		h.agents.mu.Lock()
+		delete(h.agents.runs, r.id)
+		h.agents.mu.Unlock()
+		time.AfterFunc(1500*time.Millisecond, func() {
+			h.agents.mu.Lock()
+			if h.agents.active[r.project]--; h.agents.active[r.project] <= 0 {
+				delete(h.agents.active, r.project)
+			}
+			h.agents.mu.Unlock()
+		})
+	}
+}
+
+// record appends the turn as it is now (core trims it) and compacts the file now and then.
+func (r *agentRun) record() {
+	if r.session == nil {
+		return
+	}
+	v, err := r.call(r.session, "record", nil)
+	if err != nil {
+		return
+	}
+	line := v.String()
 	r.h.withProject(r.project, func(dir *os.Root) {
 		f, err := dir.OpenFile(transcriptFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 		if err != nil {
 			return
 		}
-		f.Write(append(b, '\n'))
+		f.Write([]byte(line + "\n"))
 		f.Close()
 		r.h.agents.mu.Lock()
 		r.h.agents.appended[r.project]++
@@ -308,495 +498,98 @@ func (r *agentRun) record() {
 		}
 		r.h.agents.mu.Unlock()
 		if n >= transcriptTurns*2 {
-			compactTranscript(dir)
+			text, err := dir.ReadFile(transcriptFile)
+			var compact string
+			if err == nil && runCore("compactTranscript", object{"text": string(text), "limit": transcriptTurns}, &compact, coreBudget) == nil {
+				replace(dir, transcriptFile, compact)
+			}
 		}
 	})
 }
 
-func compactTranscript(dir *os.Root) {
-	text, err := dir.ReadFile(transcriptFile)
-	if err != nil {
-		return
-	}
-	var b strings.Builder
-	for _, raw := range parseTranscript(string(text), transcriptTurns) {
-		var t turn
-		if json.Unmarshal(raw, &t) != nil {
-			continue
-		}
-		line, _ := json.Marshal(trimTurn(t))
-		b.Write(line)
-		b.WriteByte('\n')
-	}
-	replace(dir, transcriptFile, b.String())
-}
-
-func (r *agentRun) touch() {
-	if r.logTimer != nil {
-		return
-	}
-	r.logTimer = time.AfterFunc(time.Second, func() {
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		if r.logTimer != nil {
-			r.logTimer = nil
-			r.record()
+// runs is the project's .runs.json as an open editor last wrote it, or nil.
+func (r *agentRun) runs() any {
+	var report any
+	r.h.withProject(r.project, func(dir *os.Root) {
+		if b, err := dir.ReadFile(".runs.json"); err == nil {
+			json.Unmarshal(b, &report)
 		}
 	})
-}
-
-func (r *agentRun) keepConversation(session, prompt string) {
-	b, _ := json.Marshal(conversation{session, prompt, now()})
-	r.h.withProject(r.project, func(dir *os.Root) { replace(dir, conversationFile, string(b)+"\n") })
+	return report
 }
 
 func (r *agentRun) stop() {
 	r.mu.Lock()
-	r.stopped = true
-	t := r.turn
-	r.mu.Unlock()
-	if t != nil {
-		t.Stop()
-	}
-}
-
-func (r *agentRun) mark(it *interjection, state string) {
-	it.entry["state"] = state
-	r.touch()
-	r.progress(object{"interjection": object{"text": it.text, "state": state, "at": now()}})
-}
-
-func (r *agentRun) open(state string) []*interjection {
-	var out []*interjection
-	for _, it := range r.interjects {
-		if it.entry["state"] == state {
-			out = append(out, it)
-		}
-	}
-	return out
+	defer r.mu.Unlock()
+	r.step(object{"type": "stop"}, now())
 }
 
 // send hands a message to the turn: sent into it, or queued for the next one.
 func (r *agentRun) send(text string) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	state := "queued"
-	if r.turn != nil && r.turn.Send(agentInterject(text)) == nil {
-		state = "sent"
+	if r.ended {
+		return "queued"
 	}
-	entry := object{"interject": text, "state": state, "at": now()}
-	r.log.Steps = append(r.log.Steps, entry)
-	r.interjects = append(r.interjects, &interjection{text, entry})
-	r.touch()
-	r.progress(object{"interjection": object{"text": text, "state": state, "at": now()}})
-	return state
+	count, err := r.call(r.session, "count", nil)
+	if err != nil {
+		return "queued"
+	}
+	ref := count.ToInteger()
+	r.step(object{"type": "interject", "text": text, "live": r.turn != nil}, now())
+	if r.ended {
+		// the turn ended meanwhile
+		return "queued"
+	}
+	state, err := r.call(r.session, "state", ref)
+	if err != nil || state.String() == "null" {
+		return "queued"
+	}
+	return state.String()
 }
 
-func (r *agentRun) flushStream() {
-	if r.streamTimer != nil {
-		return
-	}
-	r.streamTimer = time.AfterFunc(90*time.Millisecond, func() {
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		if r.streamTimer != nil {
-			r.streamTimer = nil
-			if r.stream != "" {
-				r.progress(object{"stream": r.stream})
-			}
-		}
-	})
-}
-
-func (r *agentRun) endStream() {
-	if r.streamTimer != nil {
-		r.streamTimer.Stop()
-		r.streamTimer = nil
-	}
-	if r.stream != "" {
-		r.stream = ""
-		r.progress(object{"stream": ""})
-	}
-}
-
-// attempts runs the turn; a resume Claude Code no longer has is retried once as a new conversation.
-func (r *agentRun) attempts(spec AgentRun, resume string, req delegateRequest, kind, lang string, started int64) {
-	h := r.h
-	spec.Resume = resume
-	ok, text, session := r.attempt(spec)
-	if resume != "" && session == "" && !ok && !r.isStopped() && resumeLost.MatchString(text) {
-		h.withProject(r.project, func(dir *os.Root) { dir.Remove(conversationFile) })
-		r.mu.Lock()
-		continued := false
-		r.log.Continued = &continued
-		for _, it := range r.open("sent") {
-			r.mark(it, "queued")
-		}
-		r.progress(object{"continued": false})
-		r.mu.Unlock()
-		spec.Resume = ""
-		ok, text, session = r.attempt(spec)
-	}
-	r.mu.Lock()
-	// messages written but never taken up did not reach the agent
-	for _, it := range r.open("sent") {
-		r.mark(it, "failed")
-	}
-	queued := r.open("queued")
-	stopped := r.stopped
-	if ok && session != "" {
-		r.keepConversation(session, req.Prompt)
-	}
-	if ok && !stopped {
-		for _, it := range queued {
-			r.mark(it, "read")
-		}
-	}
-	r.mu.Unlock()
-	if ok && text == "" {
-		text = "Done."
-	}
-	r.finish(ok, text, started)
-	if ok && !stopped && len(queued) > 0 {
-		texts := make([]string, len(queued))
-		for i, it := range queued {
-			texts[i] = it.text
-		}
-		next := delegateRequest{Prompt: strings.Join(texts, "\n\n"), Source: req.Source, Resume: session}
-		h.startQueued(r.project, next, kind, lang)
-	}
-}
-
-func (r *agentRun) isStopped() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.stopped
-}
-
-// attempt runs one turn to its end: whether it went well, its final words (or why it failed) and its session.
-func (r *agentRun) attempt(spec AgentRun) (ok bool, text, session string) {
+// attempt runs one attempt of the turn to its end, feeding the session what the runner says.
+func (r *agentRun) attempt(spec AgentRun) {
 	ctx, cancel := context.WithTimeout(r.h.agents.ctx, agentTimeout)
 	defer cancel()
 	t, err := r.h.agent.Start(ctx, spec)
 	if err != nil {
-		return false, err.Error(), ""
+		runs := r.runs()
+		r.mu.Lock()
+		r.step(object{"type": "exit", "ok": false, "stderr": err.Error(), "runs": runs}, now())
+		r.mu.Unlock()
+		return
 	}
 	r.mu.Lock()
 	r.turn = t
-	stopped := r.stopped
-	// a message that came in while the previous attempt was ending goes into this one
-	for _, it := range r.open("queued") {
-		if t.Send(agentInterject(it.text)) == nil {
-			r.mark(it, "sent")
-		}
-	}
+	r.step(object{"type": "launched"}, now())
 	r.mu.Unlock()
-	if stopped {
-		t.Stop()
-	}
 	go func() {
 		<-ctx.Done()
 		t.Stop()
 	}()
-	tools := map[string]string{} // tool call id -> tool name
-	var final, failure string
 	for line := range t.Messages() {
-		var msg struct {
-			Type      string `json:"type"`
-			SessionID string `json:"session_id"`
-			IsReplay  bool   `json:"isReplay"`
-			Message   struct {
-				Content json.RawMessage `json:"content"`
-			} `json:"message"`
-			Event struct {
-				Type         string `json:"type"`
-				ContentBlock struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-				} `json:"content_block"`
-				Delta struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-				} `json:"delta"`
-			} `json:"event"`
-			Result  json.RawMessage `json:"result"`
-			IsError bool            `json:"is_error"`
-		}
-		if json.Unmarshal(line, &msg) != nil {
-			continue
-		}
 		r.mu.Lock()
-		if session == "" && sessionID.MatchString(msg.SessionID) {
-			// kept as soon as it is known: even a stopped run leaves a conversation to continue
-			session = msg.SessionID
-			r.keepConversation(session, r.log.Prompt)
-			r.progress(object{"session": session})
-		}
-		switch msg.Type {
-		case "user":
-			if msg.IsReplay {
-				echo := contentText(msg.Message.Content)
-				for _, it := range r.open("sent") {
-					if strings.Contains(echo, it.text) {
-						r.mark(it, "read")
-					}
-				}
-				break
-			}
-			var parts []struct {
-				Type      string          `json:"type"`
-				ToolUseID string          `json:"tool_use_id"`
-				Content   json.RawMessage `json:"content"`
-				IsError   bool            `json:"is_error"`
-			}
-			json.Unmarshal(msg.Message.Content, &parts)
-			for _, p := range parts {
-				if p.Type != "tool_result" || !p.IsError {
-					continue
-				}
-				tool := tools[p.ToolUseID]
-				if tool == "" {
-					tool = "tool"
-				}
-				message := cut(strings.TrimSpace(contentText(p.Content)), 300)
-				if message == "" {
-					message = "failed"
-				}
-				te := object{"tool": tool, "message": message}
-				r.log.Steps = append(r.log.Steps, object{"toolError": te, "at": now()})
-				r.touch()
-				r.progress(object{"toolError": te})
-			}
-		case "stream_event":
-			if msg.Event.Type == "content_block_start" && msg.Event.ContentBlock.Type == "text" {
-				r.stream = msg.Event.ContentBlock.Text
-			} else if msg.Event.Type == "content_block_delta" && msg.Event.Delta.Type == "text_delta" {
-				r.stream += msg.Event.Delta.Text
-				r.flushStream()
-			}
-		case "assistant":
-			r.endStream()
-			var parts []struct {
-				Type  string          `json:"type"`
-				Text  string          `json:"text"`
-				ID    string          `json:"id"`
-				Name  string          `json:"name"`
-				Input json.RawMessage `json:"input"`
-			}
-			json.Unmarshal(msg.Message.Content, &parts)
-			for _, p := range parts {
-				if p.Type == "text" && strings.TrimSpace(p.Text) != "" {
-					say := cut(strings.TrimSpace(p.Text), 300)
-					r.log.Steps = append(r.log.Steps, object{"say": say, "at": now()})
-					r.touch()
-					r.progress(object{"text": say})
-				} else if p.Type == "tool_use" {
-					if p.ID != "" {
-						tools[p.ID] = p.Name
-					}
-					step := describeTool(p.Name, p.Input, spec.Dir)
-					r.log.Steps = append(r.log.Steps, object{"step": step, "at": now()})
-					if changed, _ := step["changed"].(string); changed != "" && !contains(r.log.Files, changed) {
-						r.log.Files = append(r.log.Files, changed)
-					}
-					r.touch()
-					r.progress(object{"step": step})
-				}
-			}
-		case "result":
-			var s string
-			json.Unmarshal(msg.Result, &s)
-			if s != "" {
-				if final != "" {
-					final += "\n\n"
-				}
-				final += s
-			}
-			if msg.IsError {
-				failure += s
-			}
-			// the turn is over: a message it holds was taken up, echoed or not
-			for _, it := range r.open("sent") {
-				r.mark(it, "read")
-			}
-		}
+		r.step(object{"type": "line", "line": string(line)}, now())
 		r.mu.Unlock()
 	}
 	err = t.Wait()
+	ok := err == nil && ctx.Err() == nil
+	stderr := ""
+	if err != nil {
+		stderr = err.Error()
+	} else if ctx.Err() != nil {
+		stderr = ctx.Err().Error()
+	}
+	runs := r.runs()
 	r.mu.Lock()
 	r.turn = nil
-	if r.streamTimer != nil {
-		r.streamTimer.Stop()
-		r.streamTimer = nil
-	}
+	r.step(object{"type": "exit", "ok": ok, "stderr": stderr, "runs": runs}, now())
 	r.mu.Unlock()
-	if err == nil && ctx.Err() == nil {
-		return true, final, session
-	}
-	why := failure
-	if err != nil && why == "" {
-		why = err.Error()
-	}
-	if why == "" {
-		why = final
-	}
-	if why == "" && ctx.Err() != nil {
-		why = ctx.Err().Error()
-	}
-	return false, cut(why, 800), session
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
-// contentText is the text of a stream-json content: a string, or text blocks.
-func contentText(raw json.RawMessage) string {
-	var s string
-	if json.Unmarshal(raw, &s) == nil {
-		return s
-	}
-	var parts []struct {
-		Text string `json:"text"`
-	}
-	json.Unmarshal(raw, &parts)
-	var b strings.Builder
-	for _, p := range parts {
-		b.WriteString(p.Text)
-	}
-	return b.String()
-}
-
-func (r *agentRun) finish(ok bool, text string, started int64) {
-	h := r.h
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.logTimer != nil {
-		r.logTimer.Stop()
-		r.logTimer = nil
-	}
-	h.agents.mu.Lock()
-	delete(h.agents.runs, r.id)
-	h.agents.mu.Unlock()
-	time.AfterFunc(1500*time.Millisecond, func() {
-		h.agents.mu.Lock()
-		if h.agents.active[r.project]--; h.agents.active[r.project] <= 0 {
-			delete(h.agents.active, r.project)
-		}
-		h.agents.mu.Unlock()
-	})
-	state := "error"
-	if r.stopped {
-		state = "stopped"
-	} else if ok {
-		state = "done"
-	}
-	verification := r.verification(ok, text, started)
-	r.log.State = state
-	r.log.EndedAt = now()
-	r.log.Verification = verification
-	event := object{"type": "delegate", "id": r.id, "state": state, "stream": "", "verification": verification}
-	if !r.stopped {
-		r.log.Answer = &text
-		event["text"] = text
-	}
-	r.record()
-	h.publishAgent(r.project, event)
-}
-
-// verification is what an open editor's .runs.json says of the run (core runs.ts); Go has no check command.
-func (r *agentRun) verification(ok bool, text string, started int64) object {
-	var report map[string]any
-	r.h.withProject(r.project, func(dir *os.Root) {
-		if b, err := dir.ReadFile(".runs.json"); err == nil {
-			json.Unmarshal(b, &report)
-		}
-	})
-	if at, _ := report["at"].(string); at != "" {
-		if when, err := time.Parse(time.RFC3339Nano, at); err == nil && when.UnixMilli() >= started-1000 {
-			if errs, warns, pics, known := countRuns(report); known {
-				v := object{"state": "verified", "errors": errs, "warnings": warns, "pictures": pics, "at": at}
-				if errs > 0 {
-					v["state"] = "failed"
-					v["reason"] = itoa(errs) + " error(s) in the report"
-				}
-				return v
-			}
-		}
-	}
-	if r.stopped {
-		return object{"state": "unverified", "reason": "stopped"}
-	}
-	if !ok {
-		reason := cut(strings.TrimSpace(text), 200)
-		if reason == "" {
-			reason = "the run ended with an error"
-		}
-		return object{"state": "unverified", "reason": reason}
-	}
-	return object{"state": "unverified"}
-}
-
-func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
-
-func countRuns(r map[string]any) (errors, warnings, pictures int, known bool) {
-	arr := func(v any) []any { a, _ := v.([]any); return a }
-	level := func(p any) string {
-		if m, ok := p.(map[string]any); ok {
-			if s, ok := m["level"].(string); ok {
-				return s
-			}
-		}
-		return "warning"
-	}
-	count := func(list []any) {
-		for _, p := range list {
-			if level(p) == "error" {
-				errors++
-			} else {
-				warnings++
-			}
-		}
-	}
-	_, hasProblems := r["problems"].([]any)
-	if looks := arr(r["looks"]); hasProblems || len(looks) > 0 {
-		count(arr(r["problems"]))
-		for _, l := range looks {
-			if m, ok := l.(map[string]any); ok {
-				if s, _ := m["picture"].(string); s != "" {
-					pictures++
-				}
-				count(arr(m["problems"]))
-			}
-		}
-		return errors, warnings, pictures, true
-	}
-	_, slides := r["slides"].([]any)
-	_, deck := r["deck"].([]any)
-	if slides || deck {
-		for _, s := range arr(r["slides"]) {
-			if m, ok := s.(map[string]any); ok {
-				warnings += len(arr(m["problems"]))
-				if p, _ := m["picture"].(string); p != "" {
-					pictures++
-				}
-			}
-		}
-		return 0, warnings + len(arr(r["deck"])), pictures, true
-	}
-	if e, ok := r["errors"].([]any); ok {
-		return len(e), len(arr(r["drawn"])), 0, true
-	}
-	return 0, 0, 0, false
 }
 
 // startQueued runs the messages a turn could not take as the next turn of its conversation.
-func (h *Handler) startQueued(name string, req delegateRequest, kind, lang string) {
+func (h *Handler) startQueued(name string, req delegateRequest, lang string) {
 	body, _ := json.Marshal(req)
 	r, _ := http.NewRequest("POST", "/", strings.NewReader(string(body)))
 	r.SetPathValue("p", name)
@@ -867,7 +660,12 @@ func (h *Handler) conversation(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, object{"ok": true})
 		return
 	}
-	reply(w, 200, readConversation(dir))
+	text, _ := dir.ReadFile(conversationFile)
+	var kept json.RawMessage
+	if runCore("parseConversation", object{"text": string(text)}, &kept, coreBudget) != nil {
+		kept = json.RawMessage("null")
+	}
+	reply(w, 200, kept)
 }
 
 func (h *Handler) transcript(w http.ResponseWriter, r *http.Request) {
@@ -878,27 +676,30 @@ func (h *Handler) transcript(w http.ResponseWriter, r *http.Request) {
 	}
 	text, _ := dir.ReadFile(transcriptFile)
 	h.releaseProject(dir)
-	turns := parseTranscript(string(text), 100)
-	lang := agentLanguage(r)
-	out := make([]json.RawMessage, len(turns))
-	for i, raw := range turns {
-		out[i] = raw
-		var t map[string]any
-		if json.Unmarshal(raw, &t) != nil || t["state"] != "running" {
+	var turns []map[string]any
+	if runCore("parseTranscript", object{"text": string(text), "limit": 100}, &turns, coreBudget) != nil {
+		turns = []map[string]any{}
+	}
+	var interrupted string
+	for _, t := range turns {
+		if t["state"] != "running" {
 			continue
 		}
 		at, _ := t["startedAt"].(float64)
+		id, _ := t["id"].(string)
 		h.agents.mu.Lock()
-		_, running := h.agents.runs[t["id"].(string)]
+		_, running := h.agents.runs[id]
 		h.agents.mu.Unlock()
 		// a turn lost with its process (a restart, a crash) is not still running
 		if !running && now()-int64(at) > 20_000 {
 			t["state"] = "error"
 			if _, has := t["answer"]; !has {
-				t["answer"] = agentText.Interrupted[lang]
+				if interrupted == "" {
+					runCore("agentInterrupted", object{"lang": agentLanguage(r)}, &interrupted, coreBudget)
+				}
+				t["answer"] = interrupted
 			}
-			out[i], _ = json.Marshal(t)
 		}
 	}
-	reply(w, 200, out)
+	reply(w, 200, turns)
 }
