@@ -51,6 +51,8 @@ export * from './followUp';
 export * from './looks';
 export * from './newWizard';
 export * from './activity';
+export * from './agentBrief';
+export * from './agentDecode';
 export * from './aiConfig';
 export * from './claudeLocate';
 export * from './winCmd';

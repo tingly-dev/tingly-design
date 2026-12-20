@@ -36,11 +36,11 @@ type AgentTurn interface {
 
 - **Runner 只执行**：起进程（或 agentboot 会话）、转发 stream-json、在最终 `result` 后自行结束本轮、响应 Stop 和 ctx（Handler `Close` 时取消）。不管提示词、会话文件、transcript、事件。
 - **Go 管 TD 私有的部分**，与 Node 同一 wire 格式与文件：
-  - 提示词与系统提示：`go/agent.json` 由 `go/script/agent.mjs` 从 `delegate.ts` 的纯函数 `delegatePromptText` / `delegateSystemText` 生成，并带六个样例请求的期望全文；`TestAgentPromptMatchesNode` 逐字比对。`--check` 检出漂移。
+  - 提示词与系统提示：`go/agent.json` 由 `go/script/agent.mjs` 从 core `agentBrief.ts` 的纯函数 `agentPromptText` / `agentSystemText` 生成，并带六个样例请求的期望全文；`TestAgentPromptMatchesNode` 逐字比对。`--check` 检出漂移。
   - 格式参考：`.claude/skills/<kind>/` 复制到 `go/skills/`（同一脚本生成、嵌入），首个请求时解到一个临时目录的 `.claude/skills/` 下（保留 `readSkill` 步骤识别），`Close` 时删除。
   - `.claude-session.json`（`{session, prompt, at}`）、`.transcript.jsonl`（每次更新一行，最后一行为准，超限压缩），格式与 Node 相同，两端可续接同一会话、读同一记录。
   - 事件：`start`（`text/at/source/continued`）、`progress`（`session`、`step`、`text`、`stream`（90 ms 合并）、`toolError`、`interjection`、`continued:false`）、`done|error|stopped`（`text`（停止时省略）、`stream:''`、`verification`）。
-  - 步骤解析是 core `describeTool` 的移植（根目录 = 项目目录）；校验只读已打开编辑器写的 `.runs.json`（core `countRuns`），Go 没有 check 命令。
+  - 步骤解析是 core `describeTool` 的移植（stream-json 的读法以 core `agentDecode.ts` 为准）（根目录 = 项目目录）；校验只读已打开编辑器写的 `.runs.json`（core `countRuns`），Go 没有 check 命令。
   - 续接：显式 `resume` 优先，`fresh` 新开，否则续项目会话；Runner 报“会话不存在”时删掉会话文件、发 `continued:false`、以新会话重试一次。
   - 插话：`Send` 成功 → `sent`，回显（`isReplay`）或本轮 `result` → `read`；收不下 → `queued`，本轮正常结束后作为同一会话的下一轮运行；停止或失败的轮次不代发。
   - 运行中的项目：监视器把文件变化记为 `claude`（结束后 1.5 s 宽限），回收项目返回 409 `projectBusy`。并发再发起与 Node 一样各自独立运行。
