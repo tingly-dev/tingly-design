@@ -1,6 +1,6 @@
 # 可自定义的 Agent 交互层：会话与 Agent 接入分离，每层只实现一次
 
-状态：**方案，分期实施中**。第 0–3 期已实施（见 §9.1；会话引擎实际是 `AgentSession` 对象，不是 §6.2 草案里的 `sessionStep` 纯函数）；会话协议扩展、`useAgentSession` 等还不存在；§2 写的是实施前的现状。
+状态：**方案，分期实施中**。第 0–4 期已实施（见 §9.1；会话引擎实际是 `AgentSession` 对象，不是 §6.2 草案里的 `sessionStep` 纯函数）；会话协议扩展、`useAgentSession` 等还不存在；§2 写的是实施前的现状。
 
 相关：[go-agent.md](./go-agent.md)、[react-sdk.md](./react-sdk.md)、[chat-panel.md](./chat-panel.md)、[agent-panel.md](./agent-panel.md)、[chat-interject.md](./chat-interject.md)、[live-pointers.md](./live-pointers.md)、[design-sdk.md](./design-sdk.md)、[api-token.md](./api-token.md)。
 
@@ -280,7 +280,7 @@ TD 的默认请求栏、运行卡、对话页签、批阅一次发送、跟进�
   - **请求与回答**：core `AgentRequest`（`approval` / `ask`，带 `tool`、`input`、`reason`、`options`）与 `AgentDecision`（`allow`、`scope: once | run`、`message`、`answer`、`by: person | host | auto`）；`decodeClaude` 读 Claude Code 的 `control_request` / `can_use_tool`，`decodeAgentLine` 另读宿主 runner 的中立行 `{"td":1,"type":"request",…}`，`claudeControlResponse` 写回答（与 agentboot 同形）。`AgentSession` 记 `request` / `decision` 两种条目、在 `delegate` 事件上发 `request` / `decision`、等 5 分钟（`APPROVAL_WAIT_MS`）无人回答就拒绝、停止和结束时拒绝或记下没回答的、`scope: run` 让同一工具本次请求内不再问；没人能回答时（`approvals: deny`，命令行和 MCP 来的请求）立即拒绝。路由 `POST P/delegate/{id}/respond`（Node 与 Go），客户端 `respondDelegate`。
   - **Go 的执行接缝**：`AgentTurnRequests`（`Respond(requestID, AgentDecision)`），runner 的 turn 实现它就可以在 `Messages` 里发中立请求行；不实现的 turn 不会问。`agentfake` 有 `ASK <tool>`。
   - **brief 与 lease**：`POST P/agent/brief`（宿主自己的 agent 拿到与内建运行相同的提示、系统提示和工具，不带本服务的脚本和命令行；`{dir, prompt, systemPrompt, allowedTools, addDirs}`），`POST|DELETE P/agent/lease[/{id}]`（core `agentLease.ts`：一次一个、内建运行时拒绝、HTTP 的 1 s–5 min 过期、进程内的不过期；持有期间内建运行与等 agent 的外部编辑都答 409 `agentHeld`，变化记为 agent 的）。Go 不需要 `Options.Agent` 就提供这两项（health `agentBrief` / `agentLease`），进程内宿主用 `Handler.Brief` / `Handler.Lease`。
-  - 独立版的 Node 在这一期还不向 Claude Code 要审批（不传 `--permission-prompt-tool`），行为不变；审批卡与打开它在第 4 期。
+- **第 4 期（已实施）**：独立版的审批卡。编辑器来的请求在流式运行时带 `--permission-prompt-tool stdio`（`approvalsFor(source)`；命令行、MCP 来的请求和退回一次性运行时不带，仍由 CLI 直接拒绝），Claude Code 的 `can_use_tool` 经会话层变成 `request`；运行卡在记录上方、对话里的这一轮各画同一张卡（`agent/RequestCard.tsx`：工具名、它要做的事、agent 的理由，三个按钮：允许 / 本次请求都允许 / 拒绝），回答走 `respondDelegate`，答过之后卡变成记录里的一行（已允许、本次请求已允许、已拒绝、已被自动拒绝、等你决定）。UI 画布 “Conversation transcript” 的第 6 节画了它；`e2e/agent_requests.py`。
 - **Goja 的实测耗时**：一轮流式（965 个输入：40 段回答各 20 个流式片段、40 次工具调用与结果、结果与结束）在 Goja 里约 65–70 ms，平均每个输入约 70 µs，最慢约 1 ms（80 核主机、负载约 3）；同一轮在 Node 里约 4–5 ms。差十几倍，但比 agent 吐行的间隔（几十毫秒）小两个数量级，所以采用“每个请求一个常驻 VM、状态不出 VM”，不需要再优化。新建一个装好 core 的 VM 约 70 ms：Go 留着最多两个用过的 VM（`agents.vms`，不用 `sync.Pool`，因为它在 GC 时清空），并在 `NewHandler` 时预热一个，所以请求通常不等 VM。
 
 迁移说明：
