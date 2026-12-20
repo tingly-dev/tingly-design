@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { agentBrief, agentFolderName, agentMakesImages, agentSkillName, countRuns, decodeClaude, describeTool, interjectNote, isCheck, parseCheck, parseConversation, resumeLost, runsSince, RUNS_FILE, sessionFor, type AgentAsk, type Conversation, type InterjectionState, type ProjectKind, type TurnEntry, type Verification } from '@dc/core';
+import { AgentSession, agentBrief, agentFolderName, agentMakesImages, agentSkillName, parseConversation, RUNS_FILE, sessionFor, type AgentAsk, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind } from '@dc/core';
 import type { Language } from '@dc/i18n';
 import { replyLanguage } from './i18n';
 import { PROJECTS_DIR, ROOT } from './layout';
@@ -11,12 +11,16 @@ import { publish } from './hub';
 import { logDebug, logInfo, logWarn } from './log';
 import { aiResolved, claudeLaunch } from './aiconfig';
 import { spawnClaude, claudeCommand } from './claudeBin';
-import { TurnWriter } from './transcript';
+import { recordTurn } from './transcript';
 import { createAgentWorkspace } from './agentWorkspace';
 
 /**
  * The slow agent: Claude Code, run headless in this repository (or the
  * bundle folder), where it finds .claude/skills and scripts/.
+ *
+ * This file is the I/O around it: the words come from core's agentBrief, the turn's rules
+ * (attempts, messages sent into it, its record and events) from core's AgentSession
+ * (.design/agent-host-integration.md); here are the process, the files and the timers.
  *
  * It edits the canvas files directly with its own tools. It never talks to
  * the editor: the file watcher notices each write and every open editor
@@ -27,14 +31,7 @@ export function claudeAvailable(): boolean {
   return claudeCommand().path !== null;
 }
 
-
-/** A message the person sent into a turn after it started, and its transcript entry. */
-interface Interjection {
-  text: string;
-  entry: Extract<TurnEntry, { interject: string }>;
-}
-
-type SendResult = 'sent' | 'queued' | 'failed';
+type SendResult = InterjectionState;
 
 /** Running Claude Code processes by run id, stopped with the server. One run may try more than once. */
 interface Run {
@@ -218,34 +215,17 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
 
   // the project's conversation is continued unless the request asks for a new one
   const resume = sessionFor(req, readConversation(project));
-
-  activeDelegates.set(project, (activeDelegates.get(project) ?? 0) + 1);
-  publish(project, { type: 'delegate', id, state: 'start', text: req.prompt, at: Date.now(), source: req.source === 'cli' || req.source === 'mcp' ? req.source : 'editor', ...(resume ? { continued: true } : {}) });
-
+  const source = req.source === 'cli' || req.source === 'mcp' ? req.source : 'editor';
   const started = Date.now();
-  const log = new TurnWriter(project, {
-    id,
-    agent: 'claude',
-    prompt: req.prompt,
-    source: req.source === 'cli' || req.source === 'mcp' ? req.source : 'editor',
-    state: 'running',
-    ...(resume ? { continued: true } : { continued: false }),
-    startedAt: started,
-    steps: [],
-    files: [],
-  });
-  let steps = 0;
+  // the turn's rules (attempts, messages sent into it, its record and events) are core's; this is only the I/O
+  const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin' });
   const meta = { run: id, project, kind, model: launch.model ?? 'default', promptChars: req.prompt.length, attachments: req.attachments?.length ?? 0, continued: !!resume };
-  logInfo('delegate.start', meta);
-  let stopped = false;
-  let finished = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const absDir = resolve(ROOT, dir);
-  /** The check that failed, and what the last successful one found: the run's evidence when `.runs.json` is not there. */
-  let checkFailure: string | undefined;
-  let lastCheck: Verification | null = null;
-  /** The tool calls of the process in flight, by id, so a result can be read as a check or another tool. */
-  const toolUses = new Map<string, { name: string; command?: string }>();
+  activeDelegates.set(project, (activeDelegates.get(project) ?? 0) + 1);
+
+  let child: ReturnType<typeof spawnClaude> | null = null;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let recordTimer: ReturnType<typeof setTimeout> | undefined;
+  const timers = new Map<AgentTimer, ReturnType<typeof setTimeout>>();
 
   /** The project's latest report, when an open editor has written one. */
   const readRuns = (): unknown => {
@@ -255,301 +235,151 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
       return null;
     }
   };
-
-  /** What a run can say about checking itself: a fresh report, the last successful check, or nothing. */
-  const verificationNow = (ok: boolean, text: string): Verification => {
-    if (checkFailure) return { state: 'failed', reason: checkFailure };
-    const report = readRuns();
-    if (report && runsSince(report, started)) {
-      const counted = countRuns(report);
-      if (counted) {
-        const at = typeof (report as { at?: unknown }).at === 'string' ? String((report as { at: string }).at) : undefined;
-        return counted.errors
-          ? { state: 'failed', ...counted, ...(at ? { at } : {}), reason: `${counted.errors} error(s) in the report` }
-          : { state: 'verified', ...counted, ...(at ? { at } : {}) };
-      }
-    }
-    if (lastCheck) return lastCheck;
-    if (stopped) return { state: 'unverified', reason: 'stopped' };
-    return { state: 'unverified', ...(ok ? {} : { reason: text.trim().slice(0, 200) || 'the run ended with an error' }) };
-  };
-
-  /** Every message sent into this turn, in order, so echoes can mark them read. */
-  const interjections: Interjection[] = [];
-  const mark = (it: Interjection, state: InterjectionState) => {
-    it.entry.state = state;
-    log.touch();
-    publish(project, { type: 'delegate', id, state: 'progress', interjection: { text: it.text, state, at: Date.now() } });
-  };
-  const open = () => interjections.filter((it) => it.entry.state === 'sent' || it.entry.state === 'queued');
-
-  /** Hold a message for the next turn: this claude takes no stream input, or an attempt is between processes. */
-  const queue = (text: string): SendResult => {
-    const entry = { interject: text, state: 'queued' as const, at: Date.now() };
-    log.turn.steps.push(entry);
-    interjections.push({ text, entry });
-    log.touch();
-    publish(project, { type: 'delegate', id, state: 'progress', interjection: { text, state: 'queued', at: Date.now() } });
-    return 'queued';
-  };
-
-  // the run outlives one process: a retry swaps the child underneath it, and a message sent meanwhile is queued
-  let currentChild: ReturnType<typeof spawnClaude> | null = null;
-  let currentSend: ((text: string) => SendResult) | null = null;
-  children.set(id, {
-    project,
-    stop: () => {
-      stopped = true;
-      currentChild?.kill('SIGTERM');
-    },
-    send: (text) => (currentSend ? currentSend(text) : queue(text)),
-  });
-
-  const finish = (ok: boolean, text: string) => {
-    if (finished) return;
-    finished = true;
-    clearTimeout(timer);
-    children.delete(id);
-    currentSend = null;
-    currentChild = null;
-    if (systemFile) {
-      try {
-        rmSync(systemFile, { force: true });
-      } catch {
-        // a leftover file in the system temp folder is harmless
-      }
-    }
-    // Keep this run counted until the watcher has credited its last writes. A new run may
-    // start during the grace period, so decrement the current count, not a captured one.
-    setTimeout(() => {
-      const n = (activeDelegates.get(project) ?? 1) - 1;
-      if (n <= 0) activeDelegates.delete(project);
-      else activeDelegates.set(project, n);
-    }, 1500);
-    const outcome = stopped ? 'stopped' : ok ? 'done' : 'error';
-    const verification = verificationNow(ok, text);
-    const fields = { ...meta, outcome, ms: Date.now() - started, steps, verification: verification.state };
-    if (outcome === 'error') logWarn('delegate.finish', { ...fields, error: text.slice(0, 300) });
-    else logInfo('delegate.finish', fields);
-    log.turn.verification = verification;
-    log.end(stopped ? 'stopped' : ok ? 'done' : 'error', stopped ? undefined : text);
-    publish(project, { type: 'delegate', id, state: stopped ? 'stopped' : ok ? 'done' : 'error', text: stopped ? undefined : text, stream: '', verification });
-    // the run's own working folder is no longer needed once it has ended
-    workspace.cleanup();
-  };
-
-  // one attempt; a resume Claude Code no longer has is retried once as a new conversation,
-  // and a claude that refuses stream input once more as a one-shot run
-  const attempt = (resumeId: string | undefined, mode: 'stream' | 'oneshot') => {
-    let child: ReturnType<typeof spawnClaude>;
+  /** Write a message into the process in flight; false when its input is gone. */
+  const write = (text: string): boolean => {
+    const stdin = child?.stdin;
+    if (!stdin || stdin.destroyed || !stdin.writable) return false;
     try {
-      child = spawnClaude(claudeCommand().path ?? 'claude', argsFor(mode, resumeId), {
+      stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const step = (input: AgentSessionInput): void => {
+    for (const e of session.step(input)) apply(e);
+  };
+  const apply = (e: AgentSessionEffect): void => {
+    switch (e.type) {
+      case 'launch':
+        return attempt(e.resume, e.mode);
+      case 'send':
+        return step({ type: 'delivery', ref: e.ref, ok: write(e.text), now: Date.now() });
+      case 'halt':
+        child?.kill('SIGTERM');
+        return;
+      case 'endInput':
+        try {
+          child?.stdin?.end();
+        } catch {
+          // already gone
+        }
+        return;
+      case 'timer':
+        clearTimeout(timers.get(e.name));
+        timers.set(e.name, setTimeout(() => (timers.delete(e.name), step({ type: 'timer', name: e.name, now: Date.now() })), e.ms));
+        return;
+      case 'cancel':
+        clearTimeout(timers.get(e.name));
+        timers.delete(e.name);
+        return;
+      case 'publish':
+        return publish(project, e.event);
+      case 'record':
+        // written at once when it starts and ends, else at most once a second: steps of a long run make a turn large
+        if (e.now) {
+          clearTimeout(recordTimer);
+          recordTimer = undefined;
+          recordTurn(project, session.turn);
+        } else if (!recordTimer) {
+          recordTimer = setTimeout(() => {
+            recordTimer = undefined;
+            recordTurn(project, session.turn);
+          }, 1000);
+        }
+        return;
+      case 'keep':
+        return keepConversation(project, e.conversation);
+      case 'forget':
+        return forgetConversation(project);
+      case 'log': {
+        const fields = { ...meta, ...e.fields };
+        if (e.level === 'warn') logWarn(e.event, fields);
+        else if (e.level === 'info') logInfo(e.event, fields);
+        else logDebug(e.event, fields);
+        return;
+      }
+      case 'next': {
+        const next: DelegateRequest = { prompt: e.prompt, source: e.source, ...(e.resume ? { resume: e.resume } : {}) };
+        setTimeout(() => startDelegate(project, next, kind, lang, imageOn), 50);
+        return;
+      }
+      case 'ended':
+        clearTimeout(timeout);
+        children.delete(id);
+        if (systemFile) {
+          try {
+            rmSync(systemFile, { force: true });
+          } catch {
+            // a leftover file in the system temp folder is harmless
+          }
+        }
+        // Keep this run counted until the watcher has credited its last writes. A new run may
+        // start during the grace period, so decrement the current count, not a captured one.
+        setTimeout(() => {
+          const n = (activeDelegates.get(project) ?? 1) - 1;
+          if (n <= 0) activeDelegates.delete(project);
+          else activeDelegates.set(project, n);
+        }, 1500);
+        // the run's own working folder is no longer needed once it has ended
+        workspace.cleanup();
+        return;
+    }
+  };
+
+  // one attempt of the turn: a retry (a lost conversation, a claude that takes no stream input) starts another
+  const attempt = (resumeId: string | undefined, mode: AgentLaunchMode) => {
+    let c: ReturnType<typeof spawnClaude>;
+    try {
+      c = spawnClaude(claudeCommand().path ?? 'claude', argsFor(mode, resumeId), {
         cwd: workspace.dir,
         env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'DC_PNG_WORKER_KEY' && k !== 'DC_PNG_CALLER_KEY' && !launch.unset.includes(k))), ...launch.env, DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' },
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (e) {
-      return finish(false, (e as Error).message);
+      return step({ type: 'exit', ok: false, stderr: (e as Error).message, runs: readRuns(), fatal: true, now: Date.now() });
     }
-    child.stdin!.on('error', () => {}); // the process may close its end first
-    const write = (text: string): boolean => {
-      if (child.stdin!.destroyed || !child.stdin!.writable) return false;
-      try {
-        child.stdin!.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    let closeTimer: ReturnType<typeof setTimeout> | undefined;
-    let echoGrace: ReturnType<typeof setTimeout> | undefined;
-    let closing = false;
-    const scheduleClose = () => {
-      if (mode !== 'stream' || closing || open().length) return;
-      clearTimeout(closeTimer);
-      closeTimer = setTimeout(() => {
-        closing = true;
-        try {
-          child.stdin!.end();
-        } catch {
-          // already gone
-        }
-      }, 400);
-    };
-    const send = (text: string): SendResult => {
-      if (mode === 'oneshot') return queue(text); // no stdin: keep it for the next turn, and say so
-      if (!write(interjectNote(text))) {
-        const entry = { interject: text, state: 'failed' as const, at: Date.now() };
-        log.turn.steps.push(entry);
-        log.touch();
-        publish(project, { type: 'delegate', id, state: 'progress', interjection: { text, state: 'failed', at: Date.now() } });
-        return 'failed';
-      }
-      const entry = { interject: text, state: 'sent' as const, at: Date.now() };
-      log.turn.steps.push(entry);
-      interjections.push({ text, entry });
-      log.touch();
-      publish(project, { type: 'delegate', id, state: 'progress', interjection: { text, state: 'sent', at: Date.now() } });
-      // a message arriving while the turn was about to end keeps the process open for its next turn
-      closing = false;
-      clearTimeout(closeTimer);
-      closeTimer = undefined;
-      return 'sent';
-    };
-    currentChild = child;
-    currentSend = send;
-    clearTimeout(timer);
-    timer = setTimeout(() => child.kill('SIGTERM'), 15 * 60 * 1000);
+    child = c;
+    c.stdin!.on('error', () => {}); // the process may close its end first
+    clearTimeout(timeout);
+    timeout = setTimeout(() => c.kill('SIGTERM'), 15 * 60 * 1000);
     // the first request goes in as the first user message when the process reads stdin
-    if (mode === 'stream') {
-      write(promptText);
-      // a message that came in while the previous attempt was dying goes into this one too
-      for (const it of interjections) if (it.entry.state === 'queued' && write(interjectNote(it.text))) mark(it, 'sent');
-    } else if (winText) {
-      // Windows one-shot: `claude -p` with no prompt argument reads the prompt from stdin
-      child.stdin!.on('error', () => {});
-      child.stdin!.end(promptText);
-    } else child.stdin!.end(); // one-shot reads its prompt from the arguments; leaving stdin open would wait for EOF
+    if (mode === 'stream') write(promptText);
+    else if (winText) c.stdin!.end(promptText); // Windows one-shot: `claude -p` with no prompt argument reads the prompt from stdin
+    else c.stdin!.end(); // one-shot reads its prompt from the arguments; leaving stdin open would wait for EOF
+    step({ type: 'launched', now: Date.now() });
     let buf = '';
-    let final = '';
     let stderr = '';
-    let session = '';
-    let streamBuf = '';
-    let streamTimer: ReturnType<typeof setTimeout> | undefined;
-    const emitStream = () => {
-      streamTimer = undefined;
-      if (streamBuf) publish(project, { type: 'delegate', id, state: 'progress', stream: streamBuf });
-    };
-    const flushStream = () => {
-      if (!streamTimer) streamTimer = setTimeout(emitStream, 90);
-    };
-    const endStream = () => {
-      clearTimeout(streamTimer);
-      streamTimer = undefined;
-      if (streamBuf) {
-        streamBuf = '';
-        publish(project, { type: 'delegate', id, state: 'progress', stream: '' });
-      }
-    };
-    child.stdout!.setEncoding('utf8');
-    child.stdout!.on('data', (chunk: string) => {
+    c.stdout!.setEncoding('utf8');
+    c.stdout!.on('data', (chunk: string) => {
       buf += chunk;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim();
         buf = buf.slice(i + 1);
-        if (!line) continue;
-        for (const ev of decodeClaude(line)) {
-          if (ev.type === 'session') {
-            // kept as soon as it is known: even a stopped or failed run leaves a conversation the next request can continue
-            if (session) continue;
-            session = ev.id;
-            keepConversation(project, { session, prompt: req.prompt, at: Date.now() });
-            publish(project, { type: 'delegate', id, state: 'progress', session });
-          } else if (ev.type === 'echo') {
-            // the CLI echoes a stdin message once it has taken it up: the person's message was read
-            for (const it of interjections) if (it.entry.state === 'sent' && ev.text.includes(it.text)) mark(it, 'read');
-          } else if (ev.type === 'toolResult') {
-            // a tool result: a failure is shown as its own line, and a check's answer is the run's evidence
-            const use = toolUses.get(ev.id);
-            if (ev.error) {
-              const tool = use?.name ?? 'tool';
-              const message = ev.text.slice(0, 300) || 'failed';
-              log.turn.steps.push({ toolError: { tool, message }, at: Date.now() });
-              log.touch();
-              publish(project, { type: 'delegate', id, state: 'progress', toolError: { tool, message } });
-              if (isCheck(use?.command)) checkFailure = message;
-            } else if (use?.name === 'Bash' && isCheck(use.command)) {
-              const found = parseCheck(ev.text);
-              if (found) lastCheck = found;
-            }
-          } else if (ev.type === 'streamStart') {
-            streamBuf = ev.text;
-          } else if (ev.type === 'streamDelta') {
-            streamBuf += ev.text;
-            flushStream();
-          } else if (ev.type === 'blockEnd') {
-            // the complete message follows its partial chunks: the answer block is done
-            endStream();
-          } else if (ev.type === 'say') {
-            log.turn.steps.push({ say: ev.text.slice(0, 300), at: Date.now() });
-            log.touch();
-            publish(project, { type: 'delegate', id, state: 'progress', text: ev.text.slice(0, 300) });
-          } else if (ev.type === 'tool') {
-            steps++;
-            if (ev.id) toolUses.set(ev.id, { name: ev.name, command: typeof ev.input.command === 'string' ? ev.input.command : undefined });
-            logDebug('delegate.step', { run: id, tool: ev.name, n: steps });
-            const step = describeTool(ev.name, ev.input, ROOT, absDir);
-            log.turn.steps.push({ step, at: Date.now() });
-            if (step.changed && !log.turn.files.includes(step.changed)) log.turn.files.push(step.changed);
-            log.touch();
-            publish(project, { type: 'delegate', id, state: 'progress', step });
-          } else if (ev.type === 'result') {
-            if (ev.text) final = final ? `${final}\n\n${ev.text}` : ev.text;
-            if (ev.error) stderr += ev.text;
-            if (mode === 'stream') {
-              if (!open().length) scheduleClose();
-              else {
-                // a CLI that does not echo still took the message (it would not finish while holding it)
-                clearTimeout(echoGrace);
-                echoGrace = setTimeout(() => {
-                  for (const it of interjections) if (it.entry.state === 'sent') mark(it, 'read');
-                  scheduleClose();
-                }, 3000);
-              }
-            }
-          }
-        }
+        if (line) step({ type: 'line', line, now: Date.now() });
       }
     });
-    child.stderr!.setEncoding('utf8');
-    child.stderr!.on('data', (c: string) => {
-      stderr += c;
+    c.stderr!.setEncoding('utf8');
+    c.stderr!.on('data', (s: string) => {
+      stderr += s;
     });
-    child.on('error', (e) => finish(false, e.message));
-    child.on('close', (code) => {
-      clearTimeout(closeTimer);
-      clearTimeout(echoGrace);
-      clearTimeout(streamTimer);
-      streamTimer = undefined;
-      const why = stderr || final || `claude exited with ${code}`;
-      const resuming = !!resumeId && !session && !stopped && resumeLost(why);
-      const fallback = mode === 'stream' && !session && !stopped && /--input-format|input format|stream-json/i.test(why);
-      if (currentChild === child) {
-        currentChild = null;
-        currentSend = null;
-      }
-      if (resuming || fallback) {
-        // this attempt is replaced: what came in meanwhile waits for the next one instead of failing
-        for (const it of open().filter((x) => x.entry.state === 'sent')) mark(it, 'queued');
-        if (resuming) {
-          logWarn('delegate.resumeLost', { run: id, project });
-          forgetConversation(project);
-          log.turn.continued = false;
-          publish(project, { type: 'delegate', id, state: 'progress', continued: false });
-          return attempt(undefined, mode);
-        }
-        logWarn('delegate.streamUnsupported', { run: id, project });
-        return attempt(resumeId, 'oneshot');
-      }
-      // messages written but never echoed did not reach the agent
-      for (const it of open().filter((x) => x.entry.state === 'sent')) mark(it, 'failed');
-      const queued = open().filter((x) => x.entry.state === 'queued');
-      if (code === 0) {
-        if (session) keepConversation(project, { session, prompt: req.prompt, at: Date.now() });
-        // a one-shot claude cannot take a mid-run message: the queued ones are the next turn
-        if (queued.length && !stopped) for (const it of queued) mark(it, 'read');
-        finish(true, final || 'Done.');
-        if (queued.length && !stopped) {
-          setTimeout(() => {
-            startDelegate(project, { prompt: queued.map((it) => it.text).join('\n\n'), source: req.source, ...(session ? { resume: session } : {}) }, kind, lang, imageOn);
-          }, 50);
-        }
-        return;
-      }
-      finish(false, why.slice(0, 800));
+    c.on('error', (e) => step({ type: 'exit', ok: false, stderr: e.message, runs: readRuns(), fatal: true, now: Date.now() }));
+    c.on('close', (code) => {
+      if (child === c) child = null;
+      step({ type: 'exit', ok: code === 0, stderr, code, runs: readRuns(), now: Date.now() });
     });
   };
-  attempt(resume, 'stream');
+
+  children.set(id, {
+    project,
+    stop: () => step({ type: 'stop', now: Date.now() }),
+    send: (text) => {
+      const ref = session.interjectionCount;
+      step({ type: 'interject', text, live: child !== null, now: Date.now() });
+      return session.interjectionState(ref) ?? 'failed';
+    },
+  });
+  step({ type: 'start', now: started });
   return id;
 }

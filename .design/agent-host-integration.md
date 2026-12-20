@@ -1,6 +1,6 @@
 # 可自定义的 Agent 交互层：会话与 Agent 接入分离，每层只实现一次
 
-状态：**方案，分期实施中**。第 0 期已实施（见 §9.1）；其余各节的 `decodeClaude` 以外的新接口（`sessionStep`、会话协议扩展、`useAgentSession` 等）还不存在；§2 写的是实施前的现状。
+状态：**方案，分期实施中**。第 0、1 期已实施（见 §9.1；会话引擎实际是 `AgentSession` 对象，不是 §6.2 草案里的 `sessionStep` 纯函数）；会话协议扩展、`useAgentSession` 等还不存在；§2 写的是实施前的现状。
 
 相关：[go-agent.md](./go-agent.md)、[react-sdk.md](./react-sdk.md)、[chat-panel.md](./chat-panel.md)、[agent-panel.md](./agent-panel.md)、[chat-interject.md](./chat-interject.md)、[live-pointers.md](./live-pointers.md)、[design-sdk.md](./design-sdk.md)、[api-token.md](./api-token.md)。
 
@@ -274,7 +274,8 @@ TD 的默认请求栏、运行卡、对话页签、批阅一次发送、跟进�
 ### 9.1 实施状态
 
 - **第 0 期（已实施）**：core `agentBrief.ts` 是提示词的唯一实现：`agentPromptText`（请求的文字）、`agentSystemText`（各类型的系统提示）、`agentTools`（按后端能力 `AgentAbilities` 列出的允许工具）、`agentBrief`（三者合一，宿主与后端共用的 brief），以及 `interjectNote`、`pageLinkNote`、`newProjectNote`、`imageNote`、`agentFolderName` 等；回复语言那一句由后端用 @dc/i18n 写好传入（core 不依赖别的包）。core `agentDecode.ts` 是 Claude stream-json 的唯一解码：`decodeClaude(line) → AgentEvent[]`（`session`、`echo`、`toolResult`、`streamStart`、`streamDelta`、`blockEnd`、`say`、`tool`、`result`），以及 `parseCheck` / `isCheck`。Node 的 `delegate.ts` 改为调用它们，编排暂时不动；`go/script/agent.mjs` 改从 core 生成 Go 的文本表，生成结果逐字不变（`--check` 通过）。
-- 第 1 期、第 2 期：见上表，未实施。
+- **第 1 期（已实施）**：core `agentSession.ts` 的 `AgentSession` 是一轮的唯一规则：输入（`start`、`launched`、`line` / `event`、`interject` + `delivery`、`stop`、`timer`、`exit`）进，副作用（`launch`、`send`、`halt`、`endInput`、`timer` / `cancel`、`publish`、`record`、`keep` / `forget`、`log`、`next`、`ended`）出，不做 I/O、不读时钟。状态留在对象里而不是每步传入传出（Go 在 Goja 里保留一个对象，免得每行都序列化整轮）。两种驱动只差几条规则（`driver`）：`stdin`（Node 自己的 `claude`：会话决定何时关输入、等回显 3 s、流式输入不受支持时退回一次性运行、写不进去的插话记为 `failed`）和 `runner`（宿主的 runner：最终结果即读到、收不下的插话排到下一轮）。Node 的 `delegate.ts` 只剩薄壳：起进程、写 stdin、按副作用发事件、写记录（至多每秒一次）、定时器。
+- 第 2 期：未实施。
 
 迁移说明：
 

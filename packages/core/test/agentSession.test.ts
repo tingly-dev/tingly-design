@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import { AgentSession, type AgentSessionConfig, type AgentSessionEffect, type AgentSessionInput } from '../src/agentSession';
+
+const S1 = '11111111-1111-4111-8111-111111111111';
+const S2 = '22222222-2222-4222-8222-222222222222';
+const cfg = (over: Partial<AgentSessionConfig> = {}): AgentSessionConfig => ({ id: 'r1', prompt: 'Make it blue', source: 'editor', startedAt: 1000, root: '/root', dir: '/p/deck', driver: 'stdin', ...over });
+const j = (o: unknown) => JSON.stringify(o);
+const init = j({ type: 'system', subtype: 'init', session_id: S1 });
+const result = (text = 'Blue now.', error = false) => j({ type: 'result', result: text, is_error: error });
+const tool = (id: string, name: string, input: unknown) => j({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
+
+/** An input without its time: the helper gives each the next tick. */
+type In = AgentSessionInput extends infer T ? (T extends unknown ? Omit<T, 'now'> & { now?: number } : never) : never;
+
+/** A session driven through inputs, keeping every effect it asked for. */
+function drive(c: AgentSessionConfig) {
+  const s = new AgentSession(c);
+  const all: AgentSessionEffect[] = [];
+  let now = c.startedAt;
+  const step = (input: In) => {
+    now = input.now ?? now + 10;
+    const out = s.step({ ...input, now } as AgentSessionInput);
+    all.push(...out);
+    return out;
+  };
+  const of = <T extends AgentSessionEffect['type']>(t: T) => all.filter((e): e is Extract<AgentSessionEffect, { type: T }> => e.type === t);
+  const events = () => of('publish').map((e) => e.event);
+  return { s, step, all, of, events };
+}
+
+describe('AgentSession', () => {
+  it('starts: publishes, records, launches the stream attempt', () => {
+    const d = drive(cfg({ resume: S1 }));
+    const out = d.step({ type: 'start', now: 1000 });
+    expect(out.map((e) => e.type)).toEqual(['publish', 'record', 'log', 'launch']);
+    expect(d.events()[0]).toEqual({ type: 'delegate', id: 'r1', state: 'start', text: 'Make it blue', at: 1000, source: 'editor', continued: true });
+    expect(out[3]).toEqual({ type: 'launch', resume: S1, mode: 'stream' });
+    expect(d.s.turn).toMatchObject({ id: 'r1', agent: 'claude', state: 'running', continued: true, steps: [], files: [] });
+  });
+
+  it('runs a turn: session kept at once, steps, the answer, then done with the conversation kept', () => {
+    const d = drive(cfg());
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    d.step({ type: 'line', line: init });
+    expect(d.of('keep')[0].conversation).toMatchObject({ session: S1, prompt: 'Make it blue' });
+    d.step({ type: 'line', line: tool('t1', 'Edit', { file_path: '/p/deck/slides/a.html' }) });
+    d.step({ type: 'line', line: j({ type: 'assistant', message: { content: [{ type: 'text', text: ' Done. ' }] } }) });
+    const r = d.step({ type: 'line', line: result() });
+    // nothing pending: the input closes a moment after the result
+    expect(r).toEqual([{ type: 'timer', name: 'close', ms: 400 }]);
+    expect(d.step({ type: 'timer', name: 'close' })).toEqual([{ type: 'endInput' }]);
+    d.step({ type: 'exit', ok: true, stderr: '', code: 0, runs: null });
+    expect(d.s.turn.state).toBe('done');
+    expect(d.s.turn.answer).toBe('Blue now.');
+    expect(d.s.turn.files).toEqual(['slides/a.html']);
+    expect(d.s.turn.steps.map((x) => Object.keys(x)[0])).toEqual(['step', 'say']);
+    expect(d.s.turn.verification).toEqual({ state: 'unverified' });
+    const last = d.events().at(-1)!;
+    expect(last).toMatchObject({ state: 'done', text: 'Blue now.', stream: '' });
+    expect(d.of('keep')).toHaveLength(2);
+    expect(d.all.at(-1)).toEqual({ type: 'ended' });
+    // a finished session takes nothing more
+    expect(d.step({ type: 'line', line: result() })).toEqual([]);
+  });
+
+  it('coalesces streamed answer chunks into one event per timer and clears them at the complete message', () => {
+    const d = drive(cfg());
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    d.step({ type: 'line', line: j({ type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'text', text: 'He' } } }) });
+    expect(d.step({ type: 'line', line: j({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'l' } } }) })).toEqual([{ type: 'timer', name: 'stream', ms: 90 }]);
+    expect(d.step({ type: 'line', line: j({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'lo' } } }) })).toEqual([]);
+    expect(d.step({ type: 'timer', name: 'stream' })).toMatchObject([{ type: 'publish', event: { stream: 'Hello' } }]);
+    const end = d.step({ type: 'line', line: j({ type: 'assistant', message: { content: [] } }) });
+    expect(end).toMatchObject([{ type: 'publish', event: { stream: '' } }]);
+  });
+
+  it('sends a message into the turn, marks it read on the echo, and keeps the input open for it', () => {
+    const d = drive(cfg());
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    const ref = d.s.interjectionCount;
+    const out = d.step({ type: 'interject', text: 'also bold', live: true });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ type: 'send', ref });
+    expect((out[0] as { text: string }).text).toMatch(/also bold$/);
+    d.step({ type: 'delivery', ref, ok: true });
+    expect(d.s.interjectionState(ref)).toBe('sent');
+    // a result while a message is pending waits for its echo instead of closing
+    expect(d.step({ type: 'line', line: result('first') })).toEqual([{ type: 'timer', name: 'echo', ms: 3000 }]);
+    d.step({ type: 'line', line: j({ type: 'user', isReplay: true, message: { content: 'also bold' } }) });
+    expect(d.s.interjectionState(ref)).toBe('read');
+    expect(d.events().filter((e) => e.interjection).map((e) => e.interjection!.state)).toEqual(['sent', 'read']);
+  });
+
+  it('a message the stdin process cannot take fails; one a runner cannot take waits for the next turn', () => {
+    const a = drive(cfg());
+    a.step({ type: 'start' });
+    a.step({ type: 'launched' });
+    const r = a.s.interjectionCount;
+    a.step({ type: 'interject', text: 'x', live: true });
+    a.step({ type: 'delivery', ref: r, ok: false });
+    expect(a.s.interjectionState(r)).toBeNull();
+    expect(a.s.turn.steps).toMatchObject([{ interject: 'x', state: 'failed' }]);
+
+    const b = drive(cfg({ driver: 'runner' }));
+    b.step({ type: 'start' });
+    b.step({ type: 'launched' });
+    b.step({ type: 'interject', text: 'y', live: true });
+    b.step({ type: 'delivery', ref: 0, ok: false });
+    expect(b.s.interjectionState(0)).toBe('queued');
+  });
+
+  it('queues a message while nothing runs, writes it into the next attempt, and runs leftovers as the next turn', () => {
+    const d = drive(cfg({ driver: 'runner' }));
+    d.step({ type: 'start' });
+    d.step({ type: 'interject', text: 'later', live: false });
+    expect(d.s.interjectionState(0)).toBe('queued');
+    const l = d.step({ type: 'launched' });
+    expect(l).toMatchObject([{ type: 'send', ref: 0 }]);
+    d.step({ type: 'delivery', ref: 0, ok: false });
+    expect(d.s.interjectionState(0)).toBe('queued');
+    d.step({ type: 'line', line: init });
+    d.step({ type: 'line', line: result() });
+    d.step({ type: 'exit', ok: true, stderr: '', runs: null });
+    expect(d.s.interjectionState(0)).toBe('read');
+    expect(d.of('next')).toEqual([{ type: 'next', prompt: 'later', source: 'editor', resume: S1 }]);
+  });
+
+  it('a runner reads a held message at the result, with no echo wait and no input to close', () => {
+    const d = drive(cfg({ driver: 'runner' }));
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    d.step({ type: 'interject', text: 'z', live: true });
+    d.step({ type: 'delivery', ref: 0, ok: true });
+    const r = d.step({ type: 'line', line: result() });
+    expect(r.filter((e) => e.type === 'timer')).toEqual([]);
+    expect(d.s.interjectionState(0)).toBe('read');
+  });
+
+  it('retries a conversation Claude Code no longer has once as a new one', () => {
+    const d = drive(cfg({ resume: S1 }));
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    const out = d.step({ type: 'exit', ok: false, stderr: 'No conversation found with session ID: x', code: 1, runs: null });
+    expect(out.map((e) => e.type)).toEqual(['log', 'forget', 'publish', 'launch']);
+    expect(out[3]).toEqual({ type: 'launch', mode: 'stream' });
+    expect(d.s.turn.continued).toBe(false);
+    d.step({ type: 'launched' });
+    d.step({ type: 'line', line: j({ type: 'system', session_id: S2 }) });
+    d.step({ type: 'exit', ok: true, stderr: '', code: 0, runs: null });
+    expect(d.s.turn.state).toBe('done');
+    expect(d.of('keep').at(-1)!.conversation.session).toBe(S2);
+  });
+
+  it('falls back to a one-shot run when claude takes no stream input, and queues messages there', () => {
+    const d = drive(cfg());
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    const out = d.step({ type: 'exit', ok: false, stderr: 'error: unknown option --input-format', code: 1, runs: null });
+    expect(out.at(-1)).toEqual({ type: 'launch', mode: 'oneshot' });
+    d.step({ type: 'launched' });
+    expect(d.step({ type: 'interject', text: 'q', live: true }).some((e) => e.type === 'send')).toBe(false);
+    expect(d.s.interjectionState(0)).toBe('queued');
+    // a runner never falls back
+    const r = drive(cfg({ driver: 'runner' }));
+    r.step({ type: 'start' });
+    r.step({ type: 'launched' });
+    r.step({ type: 'exit', ok: false, stderr: 'stream-json broke', runs: null });
+    expect(r.s.turn.state).toBe('error');
+  });
+
+  it('stops: halts the attempt, ends stopped with no answer, unverified', () => {
+    const d = drive(cfg());
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    expect(d.step({ type: 'stop' })).toEqual([{ type: 'halt' }]);
+    d.step({ type: 'exit', ok: false, stderr: '', code: null, runs: null });
+    expect(d.s.turn.state).toBe('stopped');
+    expect(d.s.turn.answer).toBeUndefined();
+    expect(d.s.turn.verification).toEqual({ state: 'unverified', reason: 'stopped' });
+    expect(d.events().at(-1)).not.toHaveProperty('text');
+    // stopped before the attempt was running: it is halted as soon as it is
+    const e = drive(cfg({ driver: 'runner' }));
+    e.step({ type: 'start' });
+    expect(e.step({ type: 'stop' })).toEqual([]);
+    expect(e.step({ type: 'launched' })).toEqual([{ type: 'halt' }]);
+  });
+
+  it('fails with why: stderr and the error result, cut to 800, and a tool error line', () => {
+    const d = drive(cfg());
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    d.step({ type: 'line', line: tool('t9', 'Write', { file_path: '/elsewhere/x' }) });
+    d.step({ type: 'line', line: j({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't9', is_error: true, content: 'Permission denied' }] } }) });
+    d.step({ type: 'line', line: result('boom', true) });
+    d.step({ type: 'exit', ok: false, stderr: 'warn: ', code: 2, runs: null });
+    expect(d.s.turn.state).toBe('error');
+    expect(d.s.turn.answer).toBe('warn: boom');
+    expect(d.s.turn.steps[1]).toMatchObject({ toolError: { tool: 'Write', message: 'Permission denied' } });
+    const r = drive(cfg({ driver: 'runner' }));
+    r.step({ type: 'start' });
+    r.step({ type: 'launched' });
+    r.step({ type: 'line', line: result('bad', true) });
+    r.step({ type: 'exit', ok: false, stderr: 'exit 1', runs: null });
+    expect(r.s.turn.answer).toBe('bad');
+    const n = drive(cfg());
+    n.step({ type: 'start' });
+    n.step({ type: 'launched' });
+    n.step({ type: 'exit', ok: false, stderr: '', code: 3, runs: null });
+    expect(n.s.turn.answer).toBe('claude exited with 3');
+  });
+
+  it('verifies from a fresh .runs.json, else a check the run made, else nothing', () => {
+    const fresh = drive(cfg());
+    fresh.step({ type: 'start' });
+    fresh.step({ type: 'launched' });
+    fresh.step({ type: 'exit', ok: true, stderr: '', code: 0, runs: { at: new Date(5000).toISOString(), problems: [{ level: 'error' }] } });
+    expect(fresh.s.turn.verification).toMatchObject({ state: 'failed', errors: 1, reason: '1 error(s) in the report' });
+    const check = drive(cfg({ startedAt: 4000 }));
+    check.step({ type: 'start' });
+    check.step({ type: 'launched' });
+    check.step({ type: 'line', line: tool('c1', 'Bash', { command: 'node tingly-design.mjs check "p" --json' }) });
+    check.step({ type: 'line', line: j({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'c1', content: '{"problems":[]}' }] } }) });
+    check.step({ type: 'exit', ok: true, stderr: '', code: 0, runs: { at: new Date(0).toISOString(), problems: [] }, now: 5000 });
+    expect(check.s.turn.verification).toEqual({ state: 'verified', errors: 0, warnings: 0, pictures: 0 });
+  });
+
+  it('a launch that never started ends at once', () => {
+    const d = drive(cfg({ resume: S1 }));
+    d.step({ type: 'start' });
+    d.step({ type: 'exit', ok: false, stderr: 'spawn ENOENT', runs: null, fatal: true });
+    expect(d.s.turn.state).toBe('error');
+    expect(d.s.turn.answer).toBe('spawn ENOENT');
+    expect(d.of('launch')).toHaveLength(1);
+  });
+});
