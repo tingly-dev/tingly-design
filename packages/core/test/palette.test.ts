@@ -30,6 +30,19 @@ describe('commandsFor', () => {
   });
 });
 
+describe('copy as Markdown', () => {
+  it('is offered where a work reads as text, and not for a dashboard or a motion piece', () => {
+    for (const kind of ['design', 'slides', 'docs', 'design-system'] as const) expect(commandsFor(kind, byId).find((r) => r.id === 'copy.markdown'), kind).toMatchObject({ enabled: true });
+    for (const kind of ['dashboard', 'motion'] as const) {
+      expect(commandsFor(kind, byId).find((r) => r.id === 'copy.markdown'), kind).toMatchObject({ enabled: false, reason: 'kind' });
+      expect(commandsFor(kind, byId).find((r) => r.id === 'copy.markdownAll'), kind).toMatchObject({ enabled: false, reason: 'kind' });
+    }
+    // a design system has one README to copy, no "all"
+    expect(commandsFor('design-system', byId).find((r) => r.id === 'copy.markdownAll')).toMatchObject({ enabled: false });
+    expect(matchCommands(commandsFor('docs', byId), 'markdown clipboard').map((h) => h.row.id)).toEqual(expect.arrayContaining(['copy.markdown', 'copy.markdownAll']));
+  });
+});
+
 describe('matchCommands', () => {
   it('matches the localized title, ignoring case', () => {
     const rows = commandsFor('slides', (id) => (id === 'new.slide' ? 'New slide' : id));

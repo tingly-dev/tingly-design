@@ -174,9 +174,9 @@ interface Rendered {
   notes: string;
 }
 
-function render(source: string, sub: number): Rendered | undefined {
+function render(source: string, sub: number, keepHidden = false): Rendered | undefined {
   const root = rootElement(parseDc(source));
-  if (!root || attr(root, 'hidden') !== undefined) return undefined;
+  if (!root || (!keepHidden && attr(root, 'hidden') !== undefined)) return undefined;
   const title = titleOf(root);
   const c: Ctx = { sub, blocks: [], title };
   walk(root, c);
@@ -245,3 +245,29 @@ export function deckToMarkdown(deck: DeckJson, slides: MarkdownSlide[], opts: Sl
   }
   return out.join('\n\n') + '\n';
 }
+
+/**
+ * One slide on its own, the one a person is looking at: its title as the document's heading, its text below,
+ * its speaker notes as a quote. A hidden slide still reads, because it was asked for by name.
+ */
+export function slideToMarkdown(source: string, opts: SlidesMarkdownOptions): string {
+  const r = render(source, 2, true);
+  if (!r) return '';
+  const out = [...(r.title ? [`# ${r.title}`] : []), ...r.body];
+  if (r.notes) out.push(quote(opts.notesLabel, r.notes));
+  return out.length ? out.join('\n\n') + '\n' : '';
+}
+
+/**
+ * Markup that is not a slide (an artboard's baked content, `canvasMarkdown.ts`) as Markdown blocks in reading
+ * order: headings at `level`, paragraphs, lists, tables and pictures, with nothing taken out as a title.
+ */
+export function markupBlocks(html: string, level: number): string[] {
+  const root = rootElement(parseDc(`<section>${html}</section>`));
+  if (!root) return [];
+  const c: Ctx = { sub: level, blocks: [] };
+  walk(root, c);
+  return c.blocks;
+}
+
+export { escapeText as escapeMarkdownText };

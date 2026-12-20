@@ -54,7 +54,7 @@ const pngOnly = async (): Promise<PageJob[]> => [{ item: 'png' }];
 /** What the command line and MCP do differently per kind: one entry per kind, so a kind added later fails to compile until it says. */
 const KIND_CLI: Record<Kind, KindCli> = {
   design: {
-    formats: ['pdf', 'png'],
+    formats: ['pdf', 'png', 'md'],
     pick: 'board',
     fixed: true,
     page: true,
@@ -68,6 +68,8 @@ const KIND_CLI: Record<Kind, KindCli> = {
     async jobs(p, as, o, one, every) {
       // one PDF holds the artboards on the open page, so nothing is shown first
       if (as === 'pdf') return [{ item: 'pdf' }];
+      // one Markdown file holds every artboard of the canvas
+      if (as === 'md') return [{ item: 'md' }];
       const c = parseCanvas(await readIn(p, 'canvas.json'));
       const board = one(o.board);
       const boards = board ? [board] : c.order.filter((f) => c.boards[f] && !c.boards[f].hidden);

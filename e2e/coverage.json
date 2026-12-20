@@ -1019,5 +1019,20 @@
     "motion": [
       "page_links"
     ]
+  },
+  "复制为 Markdown": {
+    "design": [
+      "copy_markdown"
+    ],
+    "slides": [
+      "copy_markdown"
+    ],
+    "design-system": [
+      "copy_markdown"
+    ],
+    "docs": [
+      "copy_markdown",
+      "export_menu"
+    ]
   }
 }

@@ -1,6 +1,7 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { DOC_INDEX, docToArticle, docToMarkdown, keptName, tabFile } from '@dc/core';
 import { api } from '../../api';
+import { copyMarkdown } from '../../copyMarkdown';
 import { download } from '../../local';
 import { t } from '../../i18n';
 import { display, toast, useStore } from '../../store';
@@ -56,14 +57,7 @@ export async function saveDocMarkdown(name: string, only?: string): Promise<void
   if (missing) toast(t('docs.export.missing', { count: missing }), 'error');
 }
 
-/** Puts the tab's Markdown on the clipboard; a browser that refuses gets the file instead, said in a toast. */
-export async function copyDocMarkdown(name: string, only: string): Promise<void> {
-  const { markdown } = docMarkdown(only);
-  try {
-    await navigator.clipboard.writeText(markdown);
-    toast(t('docs.export.copied'));
-  } catch {
-    download(`${name}.md`, markdown, 'text/markdown');
-    toast(t('docs.export.copyFallback'));
-  }
+/** Puts the doc (or one tab) on the clipboard as the same Markdown the download saves; pictures keep their project paths. */
+export async function copyDocMarkdown(name: string, only?: string): Promise<void> {
+  await copyMarkdown(docMarkdown(only).markdown, name);
 }

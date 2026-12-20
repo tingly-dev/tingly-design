@@ -80,6 +80,8 @@ export const COMMANDS = [
     kinds: ['design', 'slides', 'docs', 'dashboard', 'design-system', 'motion'],
     keywords: ['export', 'save', 'png', 'image', 'picture', 'download'],
   },
+  { id: 'copy.markdown', group: 'export', kinds: ['design', 'slides', 'docs', 'design-system'], keywords: ['copy', 'markdown', 'md', 'text', 'clipboard'] },
+  { id: 'copy.markdownAll', group: 'export', kinds: ['design', 'slides', 'docs'], keywords: ['copy', 'markdown', 'md', 'text', 'clipboard', 'all', 'whole'] },
   { id: 'export.project', group: 'export', keywords: ['export', 'project', 'zip', 'archive', 'download', 'backup'] },
   { id: 'project.switch', group: 'navigate', keywords: ['open', 'switch', 'project', 'another', 'launcher', 'home', 'go'] },
   { id: 'app.settings', group: 'app', keywords: ['settings', 'ai', 'model', 'claude', 'connection', 'setup', 'configure'] },

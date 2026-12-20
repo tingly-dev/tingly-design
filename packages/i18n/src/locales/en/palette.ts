@@ -27,6 +27,8 @@ export default {
     'export.pptx': 'Export as PowerPoint',
     'export.png': 'Export as PNG',
     'export.project': 'Export project (.zip)',
+    'copy.markdown': 'Copy as Markdown',
+    'copy.markdownAll': 'Copy all as Markdown',
     'project.switch': 'Open another project…',
     'app.settings': 'Open AI settings',
     'app.shortcuts': 'Keyboard shortcuts',

@@ -26,6 +26,8 @@ export default {
     'export.pdf': '导出为 PDF',
     'export.pptx': '导出为 PowerPoint',
     'export.png': '导出为 PNG',
+    'copy.markdown': '复制为 Markdown',
+    'copy.markdownAll': '全部复制为 Markdown',
     'export.project': '导出项目（.zip）',
     'project.switch': '打开另一个项目…',
     'app.settings': '打开 AI 设置',
