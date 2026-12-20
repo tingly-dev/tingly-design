@@ -80,6 +80,7 @@ async def main():
             if SHOTS:
                 os.makedirs(SHOTS, exist_ok=True)
                 await open_menu(pg)
+                await pg.wait_for_timeout(600)  # the menu's fade-in
                 await pg.screenshot(path=f'{SHOTS}/copy-md-docs-en-light.png')
                 await pg.keyboard.press('Escape')
             tab = await copy(pg, 'Copy as Markdown (this tab)')
@@ -88,12 +89,22 @@ async def main():
             check('docs: the whole doc is headed by its title with each tab a section', whole.startswith('# Tingly Design Handbook Doc\n') and whole.count('\n## ') >= 3 and len(whole) > len(tab), whole[:160])
 
             # the palette runs the same item under the same name
-            await pg.keyboard.press('Control+k')
-            await pg.keyboard.type('Copy all as Markdown')
-            opt = pg.get_by_role('option', name=re.compile('Copy all as Markdown'))
-            await expect(opt.first).to_be_visible()
             await pg.evaluate('navigator.clipboard.writeText("")')
-            await pg.keyboard.press('Enter')
+            await pg.locator('[data-search]').first.click()
+            await expect(pg.locator('.ldialog.searchdlg')).to_be_visible()
+            await pg.locator('.search-input').fill('copy all as markdown')
+            row = pg.locator('.sgroup-cmd .srow[data-cmd="copy.markdownAll"]')
+            await expect(row).to_be_visible(timeout=8000)
+            try:
+                await expect(row).to_have_attribute('aria-selected', 'true', timeout=3000)
+                first = True
+            except AssertionError:
+                first = False
+            title = re.sub(r'\s+', ' ', await row.locator('.stitle').inner_text()).strip()
+            picked = await pg.locator('.srow[aria-selected="true"]').get_attribute('data-cmd')
+            check('palette: the command has the menu item\'s name and comes first', title == 'Copy all as Markdown' and first, (title, picked))
+            await pg.locator('.search-input').press('Enter')
+            await expect(pg.locator('.ldialog.searchdlg')).to_be_hidden()
             await expect(pg.locator('.toast', has_text='Copied as Markdown').last).to_be_visible()
             check('palette: "Copy all as Markdown" copies the same text', await pg.evaluate('navigator.clipboard.readText()') == whole)
 
@@ -108,7 +119,7 @@ async def main():
             await pg.goto(f'{BASE}/?p={DECK}&theme=light&s=two')
             await pg.wait_for_timeout(2500)
             one = await copy(pg, 'Copy as Markdown (this slide)')
-            check('slides: the open slide alone, with its notes', one == '# Second\n\n- One\n- Two\n\n> **Notes** Say hi.\n', one)
+            check('slides: the open slide alone, with its notes', one == '# Second\n\n- One\n- Two\n\n> **Notes:** Say hi.\n', one)
             deck = await copy(pg, 'Copy all as Markdown')
             check('slides: an adopted deck copies the words content.json gives, not its keys', 'Hello **deck**' in deck and 'cover.title' not in deck, deck)
 
