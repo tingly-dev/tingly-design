@@ -17701,7 +17701,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
   var obj = (v2) => v2 && typeof v2 === "object" ? v2 : {};
   var list = (v2) => Array.isArray(v2) ? v2 : [];
   function decodeClaude(line) {
-    var _a2, _b, _c;
+    var _a2, _b, _c, _d;
     let msg;
     try {
       msg = obj(JSON.parse(line));
@@ -17734,6 +17734,12 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       }
     } else if (msg.type === "result") {
       out.push({ type: "result", text: typeof msg.result === "string" ? msg.result : "", error: !!msg.is_error });
+    } else if (msg.type === "control_request") {
+      const req = obj(msg.request);
+      if (req.subtype === "can_use_tool" && typeof msg.request_id === "string") {
+        const reason = [req.decision_reason, req.description].find((v2) => typeof v2 === "string" && !!v2.trim());
+        out.push({ type: "request", request: __spreadValues({ id: msg.request_id, kind: "approval", tool: String((_d = req.tool_name) != null ? _d : ""), input: obj(req.input) }, reason ? { reason: reason.trim() } : {}) });
+      }
     }
     return out;
   }
@@ -17761,6 +17767,29 @@ ${verifyNote(cli, absProject)}${motionNote}`;
     const warnings = Math.max(0, v2.problems.length - errors);
     const pictures = Array.isArray((_a2 = v2.snapshots) == null ? void 0 : _a2.files) ? v2.snapshots.files.filter((f) => typeof f === "string" && f.endsWith(".png")).length : 0;
     return errors ? { state: "failed", errors, warnings, pictures, reason: `${errors} error(s) reported by check` } : { state: "verified", errors: 0, warnings, pictures };
+  }
+  function decodeAgentLine(line) {
+    let v2;
+    try {
+      v2 = obj(JSON.parse(line));
+    } catch (e) {
+      return [];
+    }
+    if (v2.td !== 1) return decodeClaude(line);
+    const req = obj(v2.request);
+    if (v2.type === "request" && typeof req.id === "string" && (req.kind === "approval" || req.kind === "ask")) {
+      const options = list(req.options).filter((o) => typeof o === "string");
+      return [
+        {
+          type: "request",
+          request: __spreadValues(__spreadValues(__spreadValues(__spreadValues({
+            id: req.id,
+            kind: req.kind
+          }, typeof req.tool === "string" ? { tool: req.tool } : {}), req.input !== void 0 ? { input: req.input } : {}), typeof req.reason === "string" && req.reason ? { reason: req.reason } : {}), options.length ? { options } : {})
+        }
+      ];
+    }
+    return [];
   }
 
   // packages/core/src/runs.ts
@@ -17804,6 +17833,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
   }
 
   // packages/core/src/agentSession.ts
+  var APPROVAL_WAIT_MS = 5 * 60 * 1e3;
   var AgentSession = class {
     constructor(cfg) {
       __publicField(this, "cfg", cfg);
@@ -17824,6 +17854,10 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       __publicField(this, "offered", null);
       __publicField(this, "toolUses", /* @__PURE__ */ new Map());
       __publicField(this, "steps", 0);
+      /** requests waiting for an answer, by id */
+      __publicField(this, "asks", /* @__PURE__ */ new Map());
+      /** tools the person let run for the rest of this request */
+      __publicField(this, "allowedTools", /* @__PURE__ */ new Set());
       __publicField(this, "checkFailure");
       __publicField(this, "lastCheck", null);
       __publicField(this, "out", []);
@@ -17833,6 +17867,10 @@ ${verifyNote(cli, absProject)}${motionNote}`;
     /** Whether the person stopped the turn. */
     get isStopped() {
       return this.stopped;
+    }
+    /** Whether a request the agent made still waits for an answer. */
+    isPending(requestId) {
+      return this.asks.has(requestId);
     }
     /** What became of the message sent with the `ref`-th `interject` (0-based), once its input is handled. */
     interjectionState(ref) {
@@ -17882,6 +17920,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       this.publish({ interjection: { text: text2, state, at: now } });
     }
     handle(input) {
+      var _a2;
       switch (input.type) {
         case "start": {
           const { cfg } = this;
@@ -17907,12 +17946,18 @@ ${verifyNote(cli, absProject)}${motionNote}`;
           return this.interject(input.text, input.live, input.now);
         case "stop":
           this.stopped = true;
+          this.refuseAll("The person stopped the run.", input.now, true);
           if (this.live) this.emit({ type: "halt" });
           return;
+        case "respond": {
+          const req = this.asks.get(input.requestId);
+          if (req) this.decide(req, __spreadProps(__spreadValues({}, input.decision), { by: (_a2 = input.decision.by) != null ? _a2 : "person" }), input.now, true);
+          return;
+        }
         case "timer":
           return this.timer(input.name, input.now);
         case "line":
-          for (const event of decodeClaude(input.line)) this.event(event, input.now);
+          for (const event of decodeAgentLine(input.line)) this.event(event, input.now);
           return;
         case "event":
           return this.event(input.event, input.now);
@@ -17961,6 +18006,8 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       } else if (name === "close") {
         this.closing = true;
         this.emit({ type: "endInput" });
+      } else if (name === "approval") {
+        this.refuseAll("No one answered in time.", now, true);
       }
     }
     scheduleClose() {
@@ -17975,10 +18022,39 @@ ${verifyNote(cli, absProject)}${motionNote}`;
         this.publish({ stream: "" });
       }
     }
+    /** Answer a request: record it, tell the editor and, when the agent still runs, the agent. */
+    decide(req, d2, now, tell) {
+      this.asks.delete(req.id);
+      if (d2.allow && d2.scope === "run" && req.tool) this.allowedTools.add(req.tool);
+      const decision = __spreadValues({ id: req.id }, d2);
+      this.turn.steps.push({ decision, at: now });
+      this.touch();
+      this.publish({ decision });
+      if (tell) this.emit(__spreadValues({ type: "respond", requestId: req.id, decision: d2 }, req.input !== void 0 ? { input: req.input } : {}));
+      if (!this.asks.size) this.cancel("approval");
+    }
+    refuseAll(message, now, tell) {
+      for (const req of [...this.asks.values()]) this.decide(req, { allow: false, message, by: "auto" }, now, tell);
+    }
+    request(req, now) {
+      if (req.tool && this.allowedTools.has(req.tool)) return this.decide(req, { allow: true, scope: "run", by: "auto" }, now, true);
+      if (this.cfg.approvals !== "ask") {
+        this.turn.steps.push({ request: req, at: now });
+        return this.decide(req, { allow: false, message: "Not allowed in this run.", by: "auto" }, now, true);
+      }
+      this.asks.set(req.id, req);
+      this.turn.steps.push({ request: req, at: now });
+      this.touch();
+      this.publish({ request: req });
+      this.cancel("approval");
+      this.setTimer("approval", APPROVAL_WAIT_MS);
+    }
     event(e, now) {
       var _a2;
       const { turn } = this;
       switch (e.type) {
+        case "request":
+          return this.request(e.request, now);
         case "session":
           if (this.session) return;
           this.session = e.id;
@@ -18052,6 +18128,7 @@ ${e.text}` : e.text;
       const now = input.now;
       this.live = false;
       for (const t of ["close", "echo", "stream"]) this.cancel(t);
+      this.refuseAll("The run ended before an answer.", now, false);
       if (input.fatal) return this.finish(false, input.stderr, input.runs, now);
       const { cfg } = this;
       const runner = cfg.driver === "runner";
@@ -18098,7 +18175,7 @@ ${e.text}` : e.text;
     }
     finish(ok, text2, runs, now) {
       this.finished = true;
-      for (const t of ["close", "echo", "stream"]) this.cancel(t);
+      for (const t of ["close", "echo", "stream", "approval"]) this.cancel(t);
       const state = this.stopped ? "stopped" : ok ? "done" : "error";
       const verification = this.verification(ok, text2, runs);
       const fields = { outcome: state, ms: now - this.cfg.startedAt, steps: this.steps, verification: verification.state };
@@ -18113,6 +18190,43 @@ ${e.text}` : e.text;
       this.emit({ type: "ended" });
     }
   };
+
+  // packages/core/src/agentLease.ts
+  var LEASE_TTL_MS = 3e4;
+  var LEASE_MAX_MS = 5 * 6e4;
+  var LEASE_MIN_MS = 1e3;
+  function leaseTtl(ms2) {
+    if (typeof ms2 !== "number" || !Number.isFinite(ms2)) return LEASE_TTL_MS;
+    return Math.min(LEASE_MAX_MS, Math.max(LEASE_MIN_MS, Math.round(ms2)));
+  }
+  function liveLeases(state, now) {
+    var _a2;
+    return ((_a2 = state == null ? void 0 : state.leases) != null ? _a2 : []).filter((l3) => l3.expiresAt === 0 || l3.expiresAt > now);
+  }
+  function nextLeaseExpiry(state, now) {
+    const times = liveLeases(state, now).map((l3) => l3.expiresAt).filter((t) => t > 0);
+    return times.length ? Math.min(...times) : null;
+  }
+  function acquireLease(state, input) {
+    var _a2;
+    const leases = liveLeases(state, input.now);
+    if (input.busy || leases.length) return { state: { leases }, refused: "projectBusy" };
+    const p = (_a2 = input.participant) != null ? _a2 : {};
+    const participant = __spreadValues({ id: typeof p.id === "string" && p.id ? p.id.slice(0, 80) : "agent" }, typeof p.name === "string" && p.name ? { name: p.name.slice(0, 80) } : {});
+    const lease = { id: input.id, participant, expiresAt: input.ttlMs === 0 ? 0 : input.now + input.ttlMs };
+    return { state: { leases: [...leases, lease] }, lease };
+  }
+  function renewLease(state, id, ttlMs, now) {
+    const leases = liveLeases(state, now);
+    const held = leases.find((l3) => l3.id === id);
+    if (!held) return { state: { leases }, lease: null };
+    const lease = __spreadProps(__spreadValues({}, held), { expiresAt: held.expiresAt === 0 ? 0 : now + ttlMs });
+    return { state: { leases: leases.map((l3) => l3.id === id ? lease : l3) }, lease };
+  }
+  function releaseLease(state, id, now) {
+    const leases = liveLeases(state, now);
+    return { state: { leases: leases.filter((l3) => l3.id !== id) }, released: leases.some((l3) => l3.id === id) };
+  }
 
   // packages/core/src/transcript.ts
   var TRANSCRIPT_LIMITS = { turns: 200, steps: 300, text: 4e3 };
@@ -19097,8 +19211,25 @@ ${e.text}` : e.text;
         step: (input) => JSON.stringify(s.step(input)),
         record: () => JSON.stringify(trimTurn(s.turn)),
         count: () => s.interjectionCount,
-        state: (ref) => s.interjectionState(ref)
+        state: (ref) => s.interjectionState(ref),
+        pending: (id) => s.isPending(id)
       };
+    },
+    /** A host's agent holding a project (core agentLease.ts): each takes the project's state and gives back the next, with the answer. */
+    leaseAcquire(input) {
+      var _a2;
+      return acquireLease(input.state, { id: input.id, participant: input.participant, ttlMs: input.ttlMs === 0 ? 0 : leaseTtl((_a2 = input.ttlMs) != null ? _a2 : void 0), now: input.now, busy: input.busy });
+    },
+    leaseRenew(input) {
+      var _a2;
+      return renewLease(input.state, input.id, leaseTtl((_a2 = input.ttlMs) != null ? _a2 : void 0), input.now);
+    },
+    leaseRelease(input) {
+      return releaseLease(input.state, input.id, input.now);
+    },
+    /** The leases still held and when the next one runs out (null: none does). */
+    leaseLive(input) {
+      return { state: { leases: liveLeases(input.state, input.now) }, next: nextLeaseExpiry(input.state, input.now) };
     },
     /** What the transcript says of a turn the server lost with its process. */
     agentInterrupted(input) {

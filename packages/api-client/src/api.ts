@@ -310,6 +310,13 @@ export function createApi(transport: Transport, server: string) {
         body: JSON.stringify({ text }),
       }).then((r) => json<{ ok: true; state: 'sent' | 'queued' }>(r)),
 
+    respondDelegate: (p: string, id: string, requestId: string, decision: { allow: boolean; scope?: 'once' | 'run'; message?: string; answer?: string }) =>
+      call(projectRoute(p).delegateRespond(id), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ requestId, ...decision }),
+      }).then((r) => json<{ ok: true }>(r)),
+
     /** `init`: the project is in no repository, and the person agreed to give it one of its own */
     commit: (p: string, message: string, init = false) =>
       call(projectRoute(p).commit, {

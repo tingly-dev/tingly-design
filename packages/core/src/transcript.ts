@@ -6,6 +6,7 @@
  */
 import type { AgentStep } from './activity';
 import type { Verification } from './runs';
+import type { AgentDecision, AgentRequest } from './agentDecode';
 
 /**
  * A message the person sent into a turn after it started (a chat interjection):
@@ -21,6 +22,10 @@ export type TurnEntry =
   | { say: string; at: number }
   | { interject: string; state: InterjectionState; at: number }
   | { toolError: { tool: string; message: string }; at: number }
+  /** the agent stopped to ask the person (.design/agent-host-integration.md) */
+  | { request: AgentRequest; at: number }
+  /** what was answered, by id */
+  | { decision: AgentDecision & { id: string }; at: number }
   | { omitted: number };
 
 export interface Turn {

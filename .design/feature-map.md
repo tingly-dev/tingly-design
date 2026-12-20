@@ -233,6 +233,8 @@ For native creation, `components/launcher/CreateForm.tsx` and `KIND_NEW` serve b
 
 Before changing the SDK, backend capability contract or package exports, read `.design/design-sdk.md` (target and integration gates) and `.design/suite-architecture.md` (current seams). Keep workspace packages private; a proposed subpath is not a shipped API. The React SDK scopes its CSS at build time (`apps/editor/vite.sdk.config.ts`); use `portalContainer()` for editor body portals and `editorBody()` / `editorRoot()` for document styling, not host globals. See `.design/react-sdk.md` and `apps/editor/test/host_styles.py`.
 
+A host may run its own agent on a project (`.design/agent-host-integration.md`): `POST P/agent/brief` gives the built-in run's prompt, system prompt and tools, `P/agent/lease` holds the project while it works (Go: `Handler.Brief` / `Handler.Lease`, no `Options.Agent` needed; capabilities `agentBrief` / `agentLease`), and a runner whose turn implements `AgentTurnRequests` can ask the person, answered over `POST P/delegate/{id}/respond`. The rules (brief, a turn's session, leases) are core's, run by Node directly and by Go in Goja; never add agent logic to one backend only.
+
 For a host reading the current target, `DesignProvider.contextRef` exposes a mount-scoped `DesignContextReader` (see `.design/react-sdk.md`); it does not authorize agent execution.
 
 For a host-owned card, use `tingly-design/react/preview` (`apps/editor/src/sdk/preview.tsx`, `.design/sdk-package.md`): static, provider-free and network-free. The host controls lazy loading; `projectPreviewFromFiles` loads the launcher parsers on demand. Keep it separate from the live launcher's script-enabled frames and the console's `preview=1` mode.

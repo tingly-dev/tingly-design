@@ -1,9 +1,9 @@
 import type { Hono } from 'hono';
 import { claudeCliReady } from './shared';
-import { checkUploads, settingsProject } from '@dc/core';
+import { checkUploads, settingsProject, type AgentDecision } from '@dc/core';
 import { HttpError, kindOf, projectDir, readFolder } from '../store';
 import { readTranscript } from '../transcript';
-import { forgetConversation, delegateMessage, isDelegateRunning, readConversation, startDelegate, stopDelegate, type DelegateRequest } from '../delegate';
+import { delegateRespond, extendLease, forgetConversation, delegateMessage, giveBackLease, hostBrief, isDelegateRunning, leaseHeld, readConversation, startDelegate, stopDelegate, takeLease, type DelegateRequest } from '../delegate';
 import { logWarn } from '../log';
 import { imageState } from '../imagegen';
 import { langOf, trOf } from '../i18n';
@@ -19,6 +19,8 @@ export function registerDelegate(app: Hono): void {
     }
     const req = await c.req.json<DelegateRequest>();
     if (!req.prompt?.trim()) throw new HttpError(400, 'promptMissing');
+    // a host's agent holds the project (a lease): the built-in one waits for it
+    if (leaseHeld(p)) throw new HttpError(409, 'agentHeld');
     const bad = checkUploads(req.attachments);
     if (bad) throw new HttpError(400, 'badRequest', { detail: bad });
     const kind = (await kindOf(projectDir(p))) ?? 'design';
@@ -74,5 +76,64 @@ export function registerDelegate(app: Hono): void {
     const state = delegateMessage(p, c.req.param('id'), text);
     if (!state) throw new HttpError(404, 'taskFinished');
     return c.json({ ok: true, state });
+  });
+
+  /** Answer a request the agent made in a running turn: allow or refuse a tool it was not given (.design/agent-host-integration.md). */
+  app.post('/api/projects/:p/delegate/:id/respond', async (c) => {
+    const p = c.req.param('p');
+    projectDir(p);
+    const body = await c.req.json<{ requestId?: unknown; allow?: unknown; scope?: unknown; message?: unknown; answer?: unknown }>().catch(() => ({}) as Record<string, unknown>);
+    if (typeof body.requestId !== 'string' || typeof body.allow !== 'boolean') throw new HttpError(400, 'badRequest', { detail: 'requestId, allow' });
+    const decision: AgentDecision = {
+      allow: body.allow,
+      ...(body.scope === 'run' || body.scope === 'once' ? { scope: body.scope as 'run' | 'once' } : {}),
+      ...(typeof body.message === 'string' && body.message.trim() ? { message: body.message.trim().slice(0, 500) } : {}),
+      ...(typeof body.answer === 'string' ? { answer: body.answer.slice(0, 2000) } : {}),
+    };
+    if (!delegateRespond(p, c.req.param('id'), body.requestId, decision)) throw new HttpError(404, 'requestGone');
+    return c.json({ ok: true });
+  });
+
+  /**
+   * What a host's own agent starts with (.design/agent-host-integration.md §6.3): the same prompt, system
+   * prompt and tools as a built-in run, for an agent that has the project folder and the skills.
+   */
+  app.post('/api/projects/:p/agent/brief', async (c) => {
+    const p = c.req.param('p');
+    const dir = projectDir(p);
+    const ask = await c.req.json<DelegateRequest>().catch(() => ({}) as DelegateRequest);
+    if (typeof ask.prompt !== 'string' || !ask.prompt.trim()) throw new HttpError(400, 'promptMissing');
+    const bad = checkUploads(ask.attachments);
+    if (bad) throw new HttpError(400, 'badRequest', { detail: bad });
+    const kind = (await kindOf(dir)) ?? 'design';
+    const files = Object.fromEntries(Object.entries(await readFolder(dir)).map(([f, s]) => [f, s.content]));
+    const brief = hostBrief(p, { prompt: ask.prompt, file: ask.file, pointed: ask.pointed, journal: ask.journal, context: ask.context, attachments: ask.attachments, settings: settingsProject(kind, files) }, kind, langOf(c));
+    return c.json(brief);
+  });
+
+  /** A host's agent takes the project while it works: the editor's run and outside edits wait, its writes are credited to the agent. */
+  app.post('/api/projects/:p/agent/lease', async (c) => {
+    const p = c.req.param('p');
+    projectDir(p);
+    const body = await c.req.json<{ participant?: unknown; ttlMs?: unknown }>().catch(() => ({}) as Record<string, unknown>);
+    const lease = takeLease(p, body.participant, body.ttlMs);
+    if (!lease) throw new HttpError(409, 'agentHeld');
+    return c.json(lease);
+  });
+
+  app.post('/api/projects/:p/agent/lease/:id', async (c) => {
+    const p = c.req.param('p');
+    projectDir(p);
+    const body = await c.req.json<{ ttlMs?: unknown }>().catch(() => ({}) as Record<string, unknown>);
+    const lease = extendLease(p, c.req.param('id'), body.ttlMs);
+    if (!lease) throw new HttpError(404, 'leaseGone');
+    return c.json(lease);
+  });
+
+  app.delete('/api/projects/:p/agent/lease/:id', (c) => {
+    const p = c.req.param('p');
+    projectDir(p);
+    if (!giveBackLease(p, c.req.param('id'))) throw new HttpError(404, 'leaseGone');
+    return c.json({ ok: true });
   });
 }

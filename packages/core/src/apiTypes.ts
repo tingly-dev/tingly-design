@@ -1,4 +1,5 @@
 import type { AgentStep } from './activity';
+import type { AgentDecision, AgentRequest } from './agentDecode';
 import type { AiResolved, AiSaved, KeyFrom } from './aiConfig';
 import type { Actor, JournalEntry } from './canvas';
 import type { ClaudeFoundSource } from './claudeLocate';
@@ -89,6 +90,10 @@ export type ServerEvent =
       toolError?: { tool: string; message: string };
       /** at the end of a run: whether it checked what it drew, and what that found */
       verification?: Verification;
+      /** the agent waits for the person: may it run a tool it was not given (.design/agent-host-integration.md) */
+      request?: AgentRequest;
+      /** what was answered */
+      decision?: AgentDecision & { id: string };
     }
   /** images or fonts were added or removed (binary files carry no content in events) */
   | { type: 'assets'; path?: string }
@@ -120,6 +125,10 @@ export interface BackendCapabilities {
   assets?: boolean;
   events?: boolean;
   agent?: boolean;
+  /** `P/agent/brief`: the brief a built-in run would get, for a host's own agent (.design/agent-host-integration.md) */
+  agentBrief?: boolean;
+  /** `P/agent/lease`: a host's agent holds the project while it works */
+  agentLease?: boolean;
   git?: boolean;
   archive?: boolean;
   archiveFull?: boolean;

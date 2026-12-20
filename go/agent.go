@@ -54,6 +54,24 @@ type AgentTurn interface {
 	Wait() error
 }
 
+// AgentTurnRequests is what a turn implements when its agent can stop to ask the
+// person (a tool it was not given, a question). Its Messages then carry each
+// request as a neutral line, {"td":1,"type":"request","request":{"id","kind":
+// "approval"|"ask","tool","input","reason","options"}}, and the handler answers
+// with Respond. A turn without it never asks: what it would ask is refused.
+type AgentTurnRequests interface {
+	Respond(requestID string, d AgentDecision) error
+}
+
+// AgentDecision is the answer to a request (core's AgentDecision).
+type AgentDecision struct {
+	Allow   bool   `json:"allow"`
+	Scope   string `json:"scope,omitempty"`   // "once" or "run": the same tool runs again this request without asking
+	Answer  string `json:"answer,omitempty"`  // an ask's answer
+	Message string `json:"message,omitempty"` // a refusal's words, told to the agent
+	By      string `json:"by,omitempty"`      // "person", "host" or "auto"
+}
+
 const agentTimeout = 15 * time.Minute
 
 // agentRun is one request: core's AgentSession (packages/core/src/agentSession.ts, run in a Goja
@@ -77,13 +95,15 @@ type agents struct {
 	active   map[string]int // project -> runs, kept 1.5 s past their end so their writes are credited
 	appended map[string]int // transcript lines since the file was last compacted
 	skills   string
-	vms      chan *coreVM // Goja VMs kept for requests (sync.Pool drops its VMs at a GC)
+	leases   map[string]json.RawMessage // project -> core AgentLeases, a host's agent holding it
+	leaseAt  map[string]*time.Timer     // when the project's next lease runs out
+	vms      chan *coreVM               // Goja VMs kept for requests (sync.Pool drops its VMs at a GC)
 	ctx      context.Context
 	cancel   context.CancelFunc
 	absRoot  string
 }
 
-func newAgents(root string) (*agents, error) {
+func newAgents(root string, warm bool) (*agents, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -92,9 +112,11 @@ func newAgents(root string) (*agents, error) {
 		abs = real
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	a := &agents{runs: map[string]*agentRun{}, active: map[string]int{}, appended: map[string]int{}, vms: make(chan *coreVM, 2), ctx: ctx, cancel: cancel, absRoot: abs}
-	// a request's prompts and turn run in core (Goja): ready one VM now, so the first request does not wait for it
-	go a.putVM(corePool.New().(*coreVM))
+	a := &agents{runs: map[string]*agentRun{}, active: map[string]int{}, appended: map[string]int{}, leases: map[string]json.RawMessage{}, leaseAt: map[string]*time.Timer{}, vms: make(chan *coreVM, 2), ctx: ctx, cancel: cancel, absRoot: abs}
+	if warm {
+		// a request's prompts and turn run in core (Goja): ready one VM now, so the first request does not wait for it
+		go a.putVM(corePool.New().(*coreVM))
+	}
 	return a, nil
 }
 
@@ -133,11 +155,8 @@ func (a *agents) putVM(c *coreVM) {
 	}
 }
 
-// busy says whether a run on the project may still write (watcher credit, trash).
+// busy says whether a run on the project, or a host's agent holding it, may still write (watcher credit, trash).
 func (h *Handler) agentBusy(name string) bool {
-	if h.agent == nil {
-		return false
-	}
 	h.agents.mu.Lock()
 	defer h.agents.mu.Unlock()
 	return h.agents.active[name] > 0
@@ -147,6 +166,7 @@ func (h *Handler) registerAgent(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects/{p}/delegate", h.delegate)
 	mux.HandleFunc("DELETE /api/projects/{p}/delegate/{id}", h.stopDelegate)
 	mux.HandleFunc("POST /api/projects/{p}/delegate/{id}/message", h.delegateMessage)
+	mux.HandleFunc("POST /api/projects/{p}/delegate/{id}/respond", h.delegateRespond)
 	mux.HandleFunc("GET /api/projects/{p}/transcript", h.transcript)
 	mux.HandleFunc("GET /api/projects/{p}/conversation", h.conversation)
 	mux.HandleFunc("DELETE /api/projects/{p}/conversation", h.conversation)
@@ -210,6 +230,12 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "notFound")
 		return
 	}
+	// a host's agent holds the project (a lease): the built-in one waits for it
+	if h.leaseHeld(name) {
+		h.releaseProject(dir)
+		fail(w, 409, "agentHeld")
+		return
+	}
 	kind := projectKind(dir)
 	kept, _ := dir.ReadFile(conversationFile)
 	h.releaseProject(dir)
@@ -235,10 +261,10 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 	}
 	var resume string
 	start := now()
-	if run.json("agentBrief", object{"kind": kind, "project": name, "dir": abs, "lang": lang, "ask": req,
+	if run.json("agentBrief", object{"kind": kind, "project": name, "dir": abs, "lang": lang, "ask": req.AgentAsk,
 		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md")}, &brief) != nil ||
 		run.json("sessionFor", object{"req": req, "kept": string(kept)}, &resume) != nil ||
-		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner"}) != nil {
+		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner", "approvals": approvalsFor(source)}) != nil {
 		h.agents.putVM(run.core)
 		fail(w, 500, "writeFailed")
 		return
@@ -317,6 +343,8 @@ type agentEffect struct {
 	Conversation json.RawMessage `json:"conversation"`
 	Prompt       string          `json:"prompt"`
 	Source       string          `json:"source"`
+	RequestID    string          `json:"requestId"`
+	Decision     json.RawMessage `json:"decision"`
 }
 
 // json runs one of core's functions (TD[fn]) in the run's VM and decodes its answer into out.
@@ -395,6 +423,12 @@ func (r *agentRun) apply(e agentEffect) {
 		if t := r.turn; t != nil {
 			go t.Stop()
 		}
+	case "respond":
+		if t, ok := r.turn.(AgentTurnRequests); ok {
+			var d AgentDecision
+			json.Unmarshal(e.Decision, &d)
+			go t.Respond(e.RequestID, d)
+		}
 	case "endInput":
 		// a runner ends its turn itself after the final result
 	case "timer":
@@ -445,7 +479,7 @@ func (r *agentRun) apply(e agentEffect) {
 	case "forget":
 		h.withProject(r.project, func(dir *os.Root) { dir.Remove(conversationFile) })
 	case "next":
-		req := delegateRequest{Prompt: e.Prompt, Source: e.Source, Resume: e.Resume}
+		req := delegateRequest{AgentAsk: AgentAsk{Prompt: e.Prompt}, Source: e.Source, Resume: e.Resume}
 		go h.startQueued(r.project, req, r.lang)
 	case "ended":
 		r.ended = true
@@ -522,6 +556,30 @@ func (r *agentRun) stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.step(object{"type": "stop"}, now())
+}
+
+// respond answers a request the agent made; false when it no longer waits.
+func (r *agentRun) respond(requestID string, d object) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ended {
+		return false
+	}
+	pending, err := r.call(r.session, "pending", requestID)
+	if err != nil || !pending.ToBoolean() {
+		return false
+	}
+	r.step(object{"type": "respond", "requestId": requestID, "decision": d}, now())
+	return true
+}
+
+// approvalsFor says whether the person can answer the agent's requests: only a
+// request from the editor has someone watching (core AgentSessionConfig.approvals).
+func approvalsFor(source string) string {
+	if source == "editor" {
+		return "ask"
+	}
+	return "deny"
 }
 
 // send hands a message to the turn: sent into it, or queued for the next one.
@@ -621,6 +679,37 @@ func (h *Handler) findRun(w http.ResponseWriter, r *http.Request) *agentRun {
 		return nil
 	}
 	return run
+}
+
+func (h *Handler) delegateRespond(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		RequestID *string `json:"requestId"`
+		Allow     *bool   `json:"allow"`
+		Scope     string  `json:"scope"`
+		Message   string  `json:"message"`
+		Answer    string  `json:"answer"`
+	}
+	if json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body) != nil || body.RequestID == nil || body.Allow == nil {
+		fail(w, 400, "badRequest")
+		return
+	}
+	d := object{"allow": *body.Allow}
+	if body.Scope == "run" || body.Scope == "once" {
+		d["scope"] = body.Scope
+	}
+	if m := strings.TrimSpace(body.Message); m != "" {
+		d["message"] = m
+	}
+	if body.Answer != "" {
+		d["answer"] = body.Answer
+	}
+	if run := h.findRun(w, r); run != nil {
+		if !run.respond(*body.RequestID, d) {
+			fail(w, 404, "requestGone")
+			return
+		}
+		reply(w, 200, object{"ok": true})
+	}
 }
 
 func (h *Handler) stopDelegate(w http.ResponseWriter, r *http.Request) {

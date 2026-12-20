@@ -38,7 +38,7 @@ func (s *Handler) handler() http.Handler {
 				"assets": s.token == "",
 				"agent":  s.agent != nil, "git": false, "export": false, "history": true,
 				"query": sqliteReady(), "designSystems": true, "templates": true, "convertMotion": true, "claudeDesign": true, "audio": true, "content": true,
-				"linkedPages": s.pages != nil,
+				"linkedPages": s.pages != nil, "agentBrief": true, "agentLease": true,
 			},
 		})
 	})
@@ -60,6 +60,7 @@ func (s *Handler) handler() http.Handler {
 	s.registerDesignSystems(mux)
 	s.registerConvert(mux)
 	s.registerClaudeDesign(mux)
+	s.registerAgentHost(mux)
 	if s.agent != nil {
 		s.registerAgent(mux)
 	}

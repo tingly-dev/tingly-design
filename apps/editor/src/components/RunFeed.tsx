@@ -183,6 +183,8 @@ function CompactEntry({ e, current, onReuse, onOpenTurn }: { e: TurnEntry; curre
         )}
       </li>
     );
+  // a question to the person and its answer are drawn by the run card's request row, not as a record
+  if ('request' in e || 'decision' in e) return null;
   return (
     <li className="run-divider compact" {...row}>
       {t('prompt.chat.omitted', { count: e.omitted })}

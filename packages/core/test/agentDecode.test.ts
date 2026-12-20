@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentText, decodeClaude, isCheck, parseCheck } from '../src/agentDecode';
+import { claudeControlResponse, contentText, decodeAgentLine, decodeClaude, isCheck, parseCheck } from '../src/agentDecode';
 
 const S = '0f4c2b8e-1d2a-4c3b-9e8f-7a6b5c4d3e2f';
 const line = (o: unknown) => JSON.stringify(o);
@@ -66,5 +66,23 @@ describe('check evidence', () => {
     expect(parseCheck('Checking…\n{"problems":[],"errors":0}\n')).toEqual({ state: 'verified', errors: 0, warnings: 0, pictures: 0 });
     expect(parseCheck('no json')).toBeNull();
     expect(parseCheck('{"ok":true}')).toBeNull();
+  });
+});
+
+describe('requests', () => {
+  it('reads Claude Code asking to use a tool', () => {
+    const line = JSON.stringify({ type: 'control_request', request_id: 'q1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'touch x' }, description: 'make a file', tool_use_id: 'tu' } });
+    expect(decodeClaude(line)).toEqual([{ type: 'request', request: { id: 'q1', kind: 'approval', tool: 'Bash', input: { command: 'touch x' }, reason: 'make a file' } }]);
+    expect(decodeClaude(JSON.stringify({ type: 'control_request', request_id: 'q2', request: { subtype: 'interrupt' } }))).toEqual([]);
+  });
+  it('reads a runner\'s neutral request line, and Claude lines through it', () => {
+    expect(decodeAgentLine(JSON.stringify({ td: 1, type: 'request', request: { id: 'r', kind: 'ask', reason: 'which?', options: ['a', 2, 'b'] } }))).toEqual([{ type: 'request', request: { id: 'r', kind: 'ask', reason: 'which?', options: ['a', 'b'] } }]);
+    expect(decodeAgentLine(JSON.stringify({ td: 1, type: 'request', request: { kind: 'approval' } }))).toEqual([]);
+    expect(decodeAgentLine(JSON.stringify({ type: 'result', result: 'ok' }))).toEqual([{ type: 'result', text: 'ok', error: false }]);
+    expect(decodeAgentLine('nope')).toEqual([]);
+  });
+  it('answers Claude Code as agentboot does', () => {
+    expect(JSON.parse(claudeControlResponse('q1', { allow: true }, { command: 'ls' }))).toEqual({ type: 'control_response', request_id: 'q1', response: { subtype: 'success', request_id: 'q1', response: { behavior: 'allow', updatedInput: { command: 'ls' } } } });
+    expect(JSON.parse(claudeControlResponse('q1', { allow: false, message: 'no' }, {})).response.response).toEqual({ behavior: 'deny', message: 'no' });
   });
 });

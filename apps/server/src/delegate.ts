@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AgentSession, agentBrief, agentFolderName, agentMakesImages, agentSkillName, parseConversation, RUNS_FILE, sessionFor, type AgentAsk, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind } from '@dc/core';
+import { AgentSession, acquireLease, agentBrief, agentFolderName, agentMakesImages, agentSkillName, claudeControlResponse, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind } from '@dc/core';
 import type { Language } from '@dc/i18n';
 import { replyLanguage } from './i18n';
 import { PROJECTS_DIR, ROOT } from './layout';
@@ -39,6 +39,8 @@ interface Run {
   stop: () => void;
   /** write a message into this run; 'queued' while an attempt is between processes, or when its claude takes no stream input */
   send: (text: string) => SendResult;
+  /** answer a request the agent made; false when it no longer waits */
+  respond: (requestId: string, decision: AgentDecision) => boolean;
 }
 const children = new Map<string, Run>();
 export function stopDelegates(): void {
@@ -69,8 +71,87 @@ export function delegateMessage(project: string, id: string, text: string): Send
   return r === 'failed' ? null : r;
 }
 
-/** Which projects have a delegate running, so file changes can be credited to it. */
+/**
+ * Answer a request the agent made in a running turn (.design/agent-host-integration.md): the person
+ * allows or refuses a tool it was not given. False when the run or the request is gone.
+ */
+export function delegateRespond(project: string, id: string, requestId: string, decision: AgentDecision): boolean {
+  const c = children.get(id);
+  if (!c || c.project !== project) return false;
+  return c.respond(requestId, decision);
+}
+
+/** Which projects have a delegate running (or a host's agent holding a lease), so file changes can be credited to it. */
 export const activeDelegates = new Map<string, number>();
+
+/** Count a run in (or out, after the grace that lets the watcher credit its last writes). */
+function busyIn(project: string): void {
+  activeDelegates.set(project, (activeDelegates.get(project) ?? 0) + 1);
+}
+function busyOut(project: string): void {
+  // a new run may start during the grace period, so decrement the current count, not a captured one
+  setTimeout(() => {
+    const n = (activeDelegates.get(project) ?? 1) - 1;
+    if (n <= 0) activeDelegates.delete(project);
+    else activeDelegates.set(project, n);
+  }, 1500);
+}
+
+// ---------------------------------------------------------------- a host's agent: leases and briefs
+
+/** Leases held by hosts' agents, per project (core's agentLease rules). */
+const leases = new Map<string, AgentLeases>();
+const leaseTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Whether a host's agent holds the project now. */
+export function leaseHeld(project: string): boolean {
+  return liveLeases(leases.get(project), Date.now()).length > 0;
+}
+
+/** Set the project's state and its expiry timer; a lease that ran out frees the project. */
+function keepLeases(project: string, next: AgentLeases): void {
+  const before = leases.get(project)?.leases.length ?? 0;
+  leases.set(project, next);
+  clearTimeout(leaseTimers.get(project));
+  const at = nextLeaseExpiry(next, Date.now());
+  if (at !== null) leaseTimers.set(project, setTimeout(() => keepLeases(project, { leases: liveLeases(leases.get(project), Date.now()) }), at - Date.now() + 5));
+  const after = next.leases.length;
+  for (let i = after; i < before; i++) busyOut(project);
+}
+
+/** Take the project for a host's agent; null while anyone else works on it. */
+export function takeLease(project: string, participant: unknown, ttl: unknown): AgentLease | null {
+  const answer = acquireLease(leases.get(project), { id: randomUUID().slice(0, 8), participant: participant as { id?: unknown; name?: unknown } | null, ttlMs: leaseTtl(ttl), now: Date.now(), busy: [...children.values()].some((c) => c.project === project) });
+  if (!('lease' in answer)) return keepLeases(project, answer.state), null;
+  busyIn(project);
+  keepLeases(project, answer.state);
+  logInfo('agent.lease', { project, lease: answer.lease.id, holder: answer.lease.participant.id });
+  return answer.lease;
+}
+
+export function extendLease(project: string, id: string, ttl: unknown): AgentLease | null {
+  const { state, lease } = renewLease(leases.get(project), id, leaseTtl(ttl), Date.now());
+  keepLeases(project, state);
+  return lease;
+}
+
+export function giveBackLease(project: string, id: string): boolean {
+  const { state, released } = releaseLease(leases.get(project), id, Date.now());
+  keepLeases(project, state);
+  if (released) logInfo('agent.leaseReleased', { project, lease: id });
+  return released;
+}
+
+/**
+ * The brief a host's own agent starts with: the same words as a built-in run, for an agent that has
+ * the project and the skills but none of this server's scripts or command line.
+ */
+export function hostBrief(project: string, ask: AgentAsk, kind: ProjectKind, lang: Language): AgentBrief & { dir: string; addDirs: string[] } {
+  const dir = projectDir(project);
+  const skills = join(ROOT, '.claude', 'skills');
+  const brief = agentBrief({ kind, project, dir, absProject: dir, skillFile: join(skills, agentSkillName(kind), 'SKILL.md'), ask, replyLanguage: replyLanguage(lang), kindTools: false, newProject: false, images: false, cli: null });
+  return { ...brief, dir, addDirs: [skills] };
+}
 
 export interface DelegateRequest extends AgentAsk {
   /** a Claude Code session to continue (the `session` an earlier run reported) instead of the project's own conversation */
@@ -220,7 +301,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   // the turn's rules (attempts, messages sent into it, its record and events) are core's; this is only the I/O
   const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin' });
   const meta = { run: id, project, kind, model: launch.model ?? 'default', promptChars: req.prompt.length, attachments: req.attachments?.length ?? 0, continued: !!resume };
-  activeDelegates.set(project, (activeDelegates.get(project) ?? 0) + 1);
+  busyIn(project);
 
   let child: ReturnType<typeof spawnClaude> | null = null;
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -235,12 +316,12 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
       return null;
     }
   };
-  /** Write a message into the process in flight; false when its input is gone. */
-  const write = (text: string): boolean => {
+  /** Write a user message (or, `asUser` false, a raw stream-json line such as a control response) into the process. */
+  const write = (text: string, asUser = true): boolean => {
     const stdin = child?.stdin;
     if (!stdin || stdin.destroyed || !stdin.writable) return false;
     try {
-      stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
+      stdin.write((asUser ? JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) : text) + '\n');
       return true;
     } catch {
       return false;
@@ -257,6 +338,9 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
         return step({ type: 'delivery', ref: e.ref, ok: write(e.text), now: Date.now() });
       case 'halt':
         child?.kill('SIGTERM');
+        return;
+      case 'respond':
+        write(claudeControlResponse(e.requestId, e.decision, e.input), false);
         return;
       case 'endInput':
         try {
@@ -314,13 +398,8 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
             // a leftover file in the system temp folder is harmless
           }
         }
-        // Keep this run counted until the watcher has credited its last writes. A new run may
-        // start during the grace period, so decrement the current count, not a captured one.
-        setTimeout(() => {
-          const n = (activeDelegates.get(project) ?? 1) - 1;
-          if (n <= 0) activeDelegates.delete(project);
-          else activeDelegates.set(project, n);
-        }, 1500);
+        // keep this run counted until the watcher has credited its last writes
+        busyOut(project);
         // the run's own working folder is no longer needed once it has ended
         workspace.cleanup();
         return;
@@ -374,6 +453,11 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   children.set(id, {
     project,
     stop: () => step({ type: 'stop', now: Date.now() }),
+    respond: (requestId, decision) => {
+      if (!session.isPending(requestId)) return false;
+      step({ type: 'respond', requestId, decision, now: Date.now() });
+      return true;
+    },
     send: (text) => {
       const ref = session.interjectionCount;
       step({ type: 'interject', text, live: child !== null, now: Date.now() });
