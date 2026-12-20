@@ -105,9 +105,12 @@ async def main():
             check('palette: the command has the menu item\'s name and comes first', title == 'Copy all as Markdown' and first, (title, picked))
             await pg.locator('.search-input').press('Enter')
             await expect(pg.locator('.ldialog.searchdlg')).to_be_hidden()
-            await pg.wait_for_timeout(1500)
-            print('toasts:', [await x.inner_text() for x in await pg.locator('.toast').all()])
-            got = await pg.evaluate('navigator.clipboard.readText()')
+            # the command runs once the dialog has handed focus back; the earlier copies' toasts may still show
+            got = ''
+            for _ in range(50):
+                got = await pg.evaluate('navigator.clipboard.readText()')
+                if got: break
+                await pg.wait_for_timeout(100)
             check('palette: "Copy all as Markdown" copies the same text', got == whole, (len(got), len(whole), got[:80]))
 
             # ---------------------------------------------------------------- slides (the sample deck, then an adopted one)
