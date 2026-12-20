@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -425,5 +426,108 @@ func TestAgentQueuedMessageRunsNext(t *testing.T) {
 	steps := e.turn(slow)["steps"].([]any)
 	if i := steps[0].(map[string]any); i["interject"] != "then this" || i["state"] != "read" {
 		t.Fatalf("queued entry %v", steps)
+	}
+}
+
+// A turn that asks the person (design.AgentTurnRequests): the editor sees the request, answers it,
+// and the agent hears the answer; a request from the command line has no one to ask and is refused.
+func TestAgentRequests(t *testing.T) {
+	e := newAgentEnv(t, &agentfake.Runner{})
+	e.subscribe()
+	id := e.start(`{"prompt":"ASK Bash"}`)
+	var request map[string]any
+	e.until(func(ev map[string]any) bool {
+		request, _ = ev["request"].(map[string]any)
+		return ev["id"] == id && request != nil
+	})
+	if request["id"] != "ask-1" || request["kind"] != "approval" || request["tool"] != "Bash" || request["reason"] != "needs Bash" {
+		t.Fatalf("request %v", request)
+	}
+	e.want("POST", api+"delegate/"+id+"/respond", `{"requestId":"nope","allow":true}`, 404, "requestGone")
+	e.want("POST", api+"delegate/"+id+"/respond", `{"allow":true}`, 400, "badRequest")
+	e.want("POST", api+"delegate/"+id+"/respond", `{"requestId":"ask-1","allow":true,"scope":"run"}`, 200, `"ok":true`)
+	events := e.until(ended(id))
+	if last := events[len(events)-1]; last["state"] != "done" || last["text"] != "Allowed Bash" {
+		t.Fatalf("end %v", last)
+	}
+	turn := e.turn(id)
+	steps := turn["steps"].([]any)
+	req, _ := steps[0].(map[string]any)["request"].(map[string]any)
+	dec, _ := steps[1].(map[string]any)["decision"].(map[string]any)
+	if req["id"] != "ask-1" || dec["id"] != "ask-1" || dec["allow"] != true || dec["scope"] != "run" || dec["by"] != "person" {
+		t.Fatalf("steps %v", steps)
+	}
+	// from the command line no one is there to answer: refused at once
+	cli := e.start(`{"prompt":"ASK WebFetch","source":"cli"}`)
+	events = e.until(ended(cli))
+	if last := events[len(events)-1]; last["text"] != "Refused: Not allowed in this run." {
+		t.Fatalf("cli end %v", last)
+	}
+}
+
+// A host's own agent, with no runner here: the brief and the lease (.design/agent-host-integration.md §6.3).
+func TestAgentHostBriefAndLease(t *testing.T) {
+	e := newAgentEnv(t, nil)
+	e.want("GET", "/api/health", "", 200, `"agentBrief":true`)
+	e.want("GET", "/api/health", "", 200, `"agentLease":true`)
+	e.want("POST", api+"delegate", `{"prompt":"x"}`, 404, "notFound")
+	var brief design.AgentBrief
+	json.Unmarshal([]byte(e.want("POST", api+"agent/brief", `{"prompt":"Bigger title","file":"Main.dc.html"}`, 200, `"prompt"`)), &brief)
+	if !strings.HasPrefix(brief.Prompt, "Canvas folder: ") || !strings.HasSuffix(brief.Prompt, "Request: Bigger title") || !strings.Contains(brief.Prompt, "looking at the artboard") ||
+		!strings.Contains(brief.SystemPrompt, "dc-canvas") || len(brief.AllowedTools) != 5 || len(brief.AddDirs) != 1 || brief.Dir == "" {
+		t.Fatalf("brief %+v", brief)
+	}
+	e.want("POST", api+"agent/brief", `{"prompt":" "}`, 400, "promptMissing")
+	e.want("POST", "/api/projects/nope/agent/brief", `{"prompt":"x"}`, 404, "notFound")
+	var lease struct {
+		ID          string
+		ExpiresAt   int64
+		Participant map[string]any
+	}
+	json.Unmarshal([]byte(e.want("POST", api+"agent/lease", `{"participant":{"id":"tb","name":"Tingly Box"},"ttlMs":60000}`, 200, `"id"`)), &lease)
+	if lease.Participant["name"] != "Tingly Box" || lease.ExpiresAt == 0 {
+		t.Fatalf("lease %+v", lease)
+	}
+	e.want("POST", api+"agent/lease", `{}`, 409, "agentHeld")
+	// while it is held, outside edits that wait for an agent wait for it too
+	e.want("POST", api+"agent/lease/"+lease.ID, `{"ttlMs":120000}`, 200, `"expiresAt"`)
+	e.want("DELETE", api+"agent/lease/"+lease.ID, "", 200, `"ok":true`)
+	e.want("DELETE", api+"agent/lease/"+lease.ID, "", 404, "leaseGone")
+	e.want("POST", api+"agent/lease/"+lease.ID, `{}`, 404, "leaseGone")
+	// a short lease runs out on its own
+	json.Unmarshal([]byte(e.want("POST", api+"agent/lease", `{"ttlMs":1000}`, 200, `"id"`)), &lease)
+	time.Sleep(1100 * time.Millisecond)
+	e.want("POST", api+"agent/lease", `{}`, 200, `"id"`)
+}
+
+// The built-in agent waits while a host's agent holds the project, through the Go methods too.
+func TestAgentLeaseBlocksTheBuiltInRun(t *testing.T) {
+	root := t.TempDir()
+	if err := os.CopyFS(filepath.Join(root, "demo"), os.DirFS("../projects/tingly-box-console-canvas")); err != nil {
+		t.Fatal(err)
+	}
+	h, err := design.NewHandler(design.Options{ProjectsDir: root, Agent: &agentfake.Runner{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(func() { srv.Close(); h.Close() })
+	e := &agentEnv{t: t, srv: srv}
+	release, err := h.Lease("demo", design.AgentHolder{ID: "host"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Lease("demo", design.AgentHolder{ID: "other"}); !errors.Is(err, design.ErrAgentHeld) {
+		t.Fatalf("second lease: %v", err)
+	}
+	e.want("POST", api+"delegate", `{"prompt":"hello"}`, 409, "agentHeld")
+	release()
+	e.want("POST", api+"delegate", `{"prompt":"hello"}`, 200, `"id"`)
+	if _, err := h.Lease("demo", design.AgentHolder{ID: "host"}); !errors.Is(err, design.ErrAgentHeld) {
+		t.Fatalf("lease during a run: %v", err)
+	}
+	brief, err := h.Brief("demo", design.AgentAsk{Prompt: "hi"})
+	if err != nil || !strings.HasSuffix(brief.Prompt, "Request: hi") {
+		t.Fatal(brief, err)
 	}
 }

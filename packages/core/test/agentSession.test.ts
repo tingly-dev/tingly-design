@@ -236,3 +236,53 @@ describe('AgentSession', () => {
     expect(d.of('launch')).toHaveLength(1);
   });
 });
+
+describe('AgentSession requests', () => {
+  const ask = (id: string, tool = 'Bash') => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input: { command: 'ls' } } });
+  it('asks the person, answers the agent with the tool call, and lets "for this run" answer the next one', () => {
+    const d = drive(cfg({ approvals: 'ask' }));
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    const out = d.step({ type: 'line', line: ask('q1') });
+    expect(out).toMatchObject([{ type: 'record' }, { type: 'publish', event: { request: { id: 'q1', kind: 'approval', tool: 'Bash' } } }, { type: 'timer', name: 'approval' }]);
+    expect(d.s.isPending('q1')).toBe(true);
+    const r = d.step({ type: 'respond', requestId: 'q1', decision: { allow: true, scope: 'run' } });
+    expect(r).toContainEqual({ type: 'respond', requestId: 'q1', decision: { allow: true, scope: 'run', by: 'person' }, input: { command: 'ls' } });
+    expect(r).toContainEqual({ type: 'cancel', name: 'approval' });
+    expect(d.s.isPending('q1')).toBe(false);
+    // the same tool again: allowed without asking
+    const again = d.step({ type: 'line', line: ask('q2') });
+    expect(again).toContainEqual({ type: 'respond', requestId: 'q2', decision: { allow: true, scope: 'run', by: 'auto' }, input: { command: 'ls' } });
+    expect(d.s.turn.steps.map((e) => Object.keys(e)[0])).toEqual(['request', 'decision', 'decision']);
+    // an answer to what no longer waits does nothing
+    expect(d.step({ type: 'respond', requestId: 'q1', decision: { allow: false } })).toEqual([]);
+  });
+  it('refuses at once when no one can answer', () => {
+    const d = drive(cfg());
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    const out = d.step({ type: 'line', line: ask('q1') });
+    expect(out).toContainEqual({ type: 'respond', requestId: 'q1', decision: { allow: false, message: 'Not allowed in this run.', by: 'auto' }, input: { command: 'ls' } });
+    expect(d.s.isPending('q1')).toBe(false);
+  });
+  it('refuses what waits when no one answers in time, when stopped, and records it when the run ends', () => {
+    const late = drive(cfg({ approvals: 'ask', driver: 'runner' }));
+    late.step({ type: 'start' });
+    late.step({ type: 'launched' });
+    late.step({ type: 'line', line: j({ td: 1, type: 'request', request: { id: 'r1', kind: 'approval', tool: 'WebFetch' } }) });
+    expect(late.step({ type: 'timer', name: 'approval' })).toContainEqual({ type: 'respond', requestId: 'r1', decision: { allow: false, message: 'No one answered in time.', by: 'auto' } });
+    const stop = drive(cfg({ approvals: 'ask' }));
+    stop.step({ type: 'start' });
+    stop.step({ type: 'launched' });
+    stop.step({ type: 'line', line: ask('q1') });
+    const s = stop.step({ type: 'stop' });
+    expect(s.map((e) => e.type)).toEqual(['record', 'publish', 'respond', 'cancel', 'halt']);
+    const gone = drive(cfg({ approvals: 'ask' }));
+    gone.step({ type: 'start' });
+    gone.step({ type: 'launched' });
+    gone.step({ type: 'line', line: ask('q1') });
+    const end = gone.step({ type: 'exit', ok: false, stderr: 'killed', code: 1, runs: null });
+    expect(end.some((e) => e.type === 'respond')).toBe(false);
+    expect(gone.s.turn.steps.at(-1)).toMatchObject({ decision: { id: 'q1', allow: false, by: 'auto' } });
+  });
+});

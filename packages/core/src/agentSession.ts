@@ -8,7 +8,7 @@
  */
 import { describeTool, type AgentStep } from './activity';
 import { resumeLost, type Conversation } from './conversation';
-import { decodeClaude, isCheck, parseCheck, type AgentEvent } from './agentDecode';
+import { decodeAgentLine, isCheck, parseCheck, type AgentDecision, type AgentEvent, type AgentRequest } from './agentDecode';
 import { countRuns, runsSince, type Verification } from './runs';
 import type { InterjectionState, Turn, TurnEntry } from './transcript';
 import { interjectNote } from './agentBrief';
@@ -38,7 +38,16 @@ export interface AgentSessionConfig {
   root: string;
   dir: string;
   driver: AgentDriverKind;
+  /**
+   * What happens when the agent asks to run a tool it was not given: `ask` the person (someone can
+   * answer: the editor or a host's channel), or `deny` it at once (no one is there to answer, as for
+   * a request from the command line). Unset is `deny`.
+   */
+  approvals?: 'ask' | 'deny';
 }
+
+/** How long a question waits for the person before it is refused. */
+export const APPROVAL_WAIT_MS = 5 * 60 * 1000;
 
 export type DelegateServerEvent = {
   type: 'delegate';
@@ -54,9 +63,13 @@ export type DelegateServerEvent = {
   stream?: string;
   toolError?: { tool: string; message: string };
   verification?: Verification;
+  /** the agent waits for the person */
+  request?: AgentRequest;
+  /** what was answered */
+  decision?: AgentDecision & { id: string };
 };
 
-export type AgentTimer = 'stream' | 'echo' | 'close';
+export type AgentTimer = 'stream' | 'echo' | 'close' | 'approval';
 export type AgentLaunchMode = 'stream' | 'oneshot';
 
 /** What the shell does for the session, in order. */
@@ -67,6 +80,8 @@ export type AgentSessionEffect =
   | { type: 'send'; ref: number; text: string }
   /** end the attempt in flight */
   | { type: 'halt' }
+  /** answer the agent's request (`input` is the tool call it asked about, for Claude's reply) */
+  | { type: 'respond'; requestId: string; decision: AgentDecision; input?: unknown }
   /** close the attempt's input: the turn is over (`stdin` driver) */
   | { type: 'endInput' }
   | { type: 'timer'; name: AgentTimer; ms: number }
@@ -92,6 +107,8 @@ export type AgentSessionInput =
   | { type: 'interject'; text: string; live: boolean; now: number }
   | { type: 'delivery'; ref: number; ok: boolean; now: number }
   | { type: 'stop'; now: number }
+  /** the person (or a host) answers a request the agent made */
+  | { type: 'respond'; requestId: string; decision: AgentDecision; now: number }
   | { type: 'timer'; name: AgentTimer; now: number }
   /**
    * The attempt ended. `ok` it ended well; `stderr` what it printed (or why it could not run); `code`
@@ -124,6 +141,10 @@ export class AgentSession {
   private offered: { ref: number; text: string; now: number } | null = null;
   private toolUses = new Map<string, { name: string; command?: string }>();
   private steps = 0;
+  /** requests waiting for an answer, by id */
+  private asks = new Map<string, AgentRequest>();
+  /** tools the person let run for the rest of this request */
+  private allowedTools = new Set<string>();
   private checkFailure: string | undefined;
   private lastCheck: Verification | null = null;
   private out: AgentSessionEffect[] = [];
@@ -136,6 +157,11 @@ export class AgentSession {
   /** Whether the person stopped the turn. */
   get isStopped(): boolean {
     return this.stopped;
+  }
+
+  /** Whether a request the agent made still waits for an answer. */
+  isPending(requestId: string): boolean {
+    return this.asks.has(requestId);
   }
 
   /** What became of the message sent with the `ref`-th `interject` (0-based), once its input is handled. */
@@ -216,12 +242,18 @@ export class AgentSession {
         return this.interject(input.text, input.live, input.now);
       case 'stop':
         this.stopped = true;
+        this.refuseAll('The person stopped the run.', input.now, true);
         if (this.live) this.emit({ type: 'halt' });
         return;
+      case 'respond': {
+        const req = this.asks.get(input.requestId);
+        if (req) this.decide(req, { ...input.decision, by: input.decision.by ?? 'person' }, input.now, true);
+        return;
+      }
       case 'timer':
         return this.timer(input.name, input.now);
       case 'line':
-        for (const event of decodeClaude(input.line)) this.event(event, input.now);
+        for (const event of decodeAgentLine(input.line)) this.event(event, input.now);
         return;
       case 'event':
         return this.event(input.event, input.now);
@@ -278,6 +310,8 @@ export class AgentSession {
     } else if (name === 'close') {
       this.closing = true;
       this.emit({ type: 'endInput' });
+    } else if (name === 'approval') {
+      this.refuseAll('No one answered in time.', now, true);
     }
   }
 
@@ -295,9 +329,42 @@ export class AgentSession {
     }
   }
 
+  /** Answer a request: record it, tell the editor and, when the agent still runs, the agent. */
+  private decide(req: AgentRequest, d: AgentDecision, now: number, tell: boolean): void {
+    this.asks.delete(req.id);
+    if (d.allow && d.scope === 'run' && req.tool) this.allowedTools.add(req.tool);
+    const decision = { id: req.id, ...d };
+    this.turn.steps.push({ decision, at: now });
+    this.touch();
+    this.publish({ decision });
+    if (tell) this.emit({ type: 'respond', requestId: req.id, decision: d, ...(req.input !== undefined ? { input: req.input } : {}) });
+    if (!this.asks.size) this.cancel('approval');
+  }
+
+  private refuseAll(message: string, now: number, tell: boolean): void {
+    for (const req of [...this.asks.values()]) this.decide(req, { allow: false, message, by: 'auto' }, now, tell);
+  }
+
+  private request(req: AgentRequest, now: number): void {
+    if (req.tool && this.allowedTools.has(req.tool)) return this.decide(req, { allow: true, scope: 'run', by: 'auto' }, now, true);
+    // no one can answer here: refused at once, as the agent was refused before it could ask
+    if (this.cfg.approvals !== 'ask') {
+      this.turn.steps.push({ request: req, at: now });
+      return this.decide(req, { allow: false, message: 'Not allowed in this run.', by: 'auto' }, now, true);
+    }
+    this.asks.set(req.id, req);
+    this.turn.steps.push({ request: req, at: now });
+    this.touch();
+    this.publish({ request: req });
+    this.cancel('approval');
+    this.setTimer('approval', APPROVAL_WAIT_MS);
+  }
+
   private event(e: AgentEvent, now: number): void {
     const { turn } = this;
     switch (e.type) {
+      case 'request':
+        return this.request(e.request, now);
       case 'session':
         // kept as soon as it is known: even a stopped or failed run leaves a conversation the next request can continue
         if (this.session) return;
@@ -374,6 +441,8 @@ export class AgentSession {
     const now = input.now;
     this.live = false;
     for (const t of ['close', 'echo', 'stream'] as const) this.cancel(t);
+    // the attempt is gone: what it asked can no longer be answered
+    this.refuseAll('The run ended before an answer.', now, false);
     if (input.fatal) return this.finish(false, input.stderr, input.runs, now);
     const { cfg } = this;
     const runner = cfg.driver === 'runner';
@@ -425,7 +494,7 @@ export class AgentSession {
 
   private finish(ok: boolean, text: string, runs: unknown, now: number): void {
     this.finished = true;
-    for (const t of ['close', 'echo', 'stream'] as const) this.cancel(t);
+    for (const t of ['close', 'echo', 'stream', 'approval'] as const) this.cancel(t);
     const state = this.stopped ? 'stopped' : ok ? 'done' : 'error';
     const verification = this.verification(ok, text, runs);
     const fields = { outcome: state, ms: now - this.cfg.startedAt, steps: this.steps, verification: verification.state };

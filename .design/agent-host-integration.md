@@ -1,6 +1,6 @@
 # 可自定义的 Agent 交互层：会话与 Agent 接入分离，每层只实现一次
 
-状态：**方案，分期实施中**。第 0–2 期已实施（见 §9.1；会话引擎实际是 `AgentSession` 对象，不是 §6.2 草案里的 `sessionStep` 纯函数）；会话协议扩展、`useAgentSession` 等还不存在；§2 写的是实施前的现状。
+状态：**方案，分期实施中**。第 0–3 期已实施（见 §9.1；会话引擎实际是 `AgentSession` 对象，不是 §6.2 草案里的 `sessionStep` 纯函数）；会话协议扩展、`useAgentSession` 等还不存在；§2 写的是实施前的现状。
 
 相关：[go-agent.md](./go-agent.md)、[react-sdk.md](./react-sdk.md)、[chat-panel.md](./chat-panel.md)、[agent-panel.md](./agent-panel.md)、[chat-interject.md](./chat-interject.md)、[live-pointers.md](./live-pointers.md)、[design-sdk.md](./design-sdk.md)、[api-token.md](./api-token.md)。
 
@@ -276,6 +276,11 @@ TD 的默认请求栏、运行卡、对话页签、批阅一次发送、跟进�
 - **第 0 期（已实施）**：core `agentBrief.ts` 是提示词的唯一实现：`agentPromptText`（请求的文字）、`agentSystemText`（各类型的系统提示）、`agentTools`（按后端能力 `AgentAbilities` 列出的允许工具）、`agentBrief`（三者合一，宿主与后端共用的 brief），以及 `interjectNote`、`pageLinkNote`、`newProjectNote`、`imageNote`、`agentFolderName` 等；回复语言那一句由后端用 @dc/i18n 写好传入（core 不依赖别的包）。core `agentDecode.ts` 是 Claude stream-json 的唯一解码：`decodeClaude(line) → AgentEvent[]`（`session`、`echo`、`toolResult`、`streamStart`、`streamDelta`、`blockEnd`、`say`、`tool`、`result`），以及 `parseCheck` / `isCheck`。Node 的 `delegate.ts` 改为调用它们，编排暂时不动；`go/script/agent.mjs` 改从 core 生成 Go 的文本表，生成结果逐字不变（`--check` 通过）。
 - **第 1 期（已实施）**：core `agentSession.ts` 的 `AgentSession` 是一轮的唯一规则：输入（`start`、`launched`、`line` / `event`、`interject` + `delivery`、`stop`、`timer`、`exit`）进，副作用（`launch`、`send`、`halt`、`endInput`、`timer` / `cancel`、`publish`、`record`、`keep` / `forget`、`log`、`next`、`ended`）出，不做 I/O、不读时钟。状态留在对象里而不是每步传入传出（Go 在 Goja 里保留一个对象，免得每行都序列化整轮）。两种驱动只差几条规则（`driver`）：`stdin`（Node 自己的 `claude`：会话决定何时关输入、等回显 3 s、流式输入不受支持时退回一次性运行、写不进去的插话记为 `failed`）和 `runner`（宿主的 runner：最终结果即读到、收不下的插话排到下一轮）。Node 的 `delegate.ts` 只剩薄壳：起进程、写 stdin、按副作用发事件、写记录（至多每秒一次）、定时器。
 - **第 2 期（已实施）**：Go 不再有移植：`go/agent.go` 在每个请求自己的 Goja VM 里保留一个 core `AgentSession`（`driver: runner`），只做 runner、文件、SSE 和定时器；提示词、允许的工具、transcript 的解析 / 裁剪 / 压缩、会话文件的读法都经 `go/core.js` 调 core。删掉的是 `go/agent.json` 文本表、手写的 stream-json 解析、`describeTool` / `countRuns` / `trimTurn` / `parseTranscript` 的 Go 版；`go/script/agent.mjs` 只剩复制 skills 和记录 Node 的 brief 样例（`go/testdata/agent.json`）。回复语言那一句移进 core（`replyLanguageLine`），语言表移到 @dc/i18n 的 `languages.ts`，让 Goja 包不带整套译文。
+- **第 3 期（已实施）**：协议扩展。
+  - **请求与回答**：core `AgentRequest`（`approval` / `ask`，带 `tool`、`input`、`reason`、`options`）与 `AgentDecision`（`allow`、`scope: once | run`、`message`、`answer`、`by: person | host | auto`）；`decodeClaude` 读 Claude Code 的 `control_request` / `can_use_tool`，`decodeAgentLine` 另读宿主 runner 的中立行 `{"td":1,"type":"request",…}`，`claudeControlResponse` 写回答（与 agentboot 同形）。`AgentSession` 记 `request` / `decision` 两种条目、在 `delegate` 事件上发 `request` / `decision`、等 5 分钟（`APPROVAL_WAIT_MS`）无人回答就拒绝、停止和结束时拒绝或记下没回答的、`scope: run` 让同一工具本次请求内不再问；没人能回答时（`approvals: deny`，命令行和 MCP 来的请求）立即拒绝。路由 `POST P/delegate/{id}/respond`（Node 与 Go），客户端 `respondDelegate`。
+  - **Go 的执行接缝**：`AgentTurnRequests`（`Respond(requestID, AgentDecision)`），runner 的 turn 实现它就可以在 `Messages` 里发中立请求行；不实现的 turn 不会问。`agentfake` 有 `ASK <tool>`。
+  - **brief 与 lease**：`POST P/agent/brief`（宿主自己的 agent 拿到与内建运行相同的提示、系统提示和工具，不带本服务的脚本和命令行；`{dir, prompt, systemPrompt, allowedTools, addDirs}`），`POST|DELETE P/agent/lease[/{id}]`（core `agentLease.ts`：一次一个、内建运行时拒绝、HTTP 的 1 s–5 min 过期、进程内的不过期；持有期间内建运行与等 agent 的外部编辑都答 409 `agentHeld`，变化记为 agent 的）。Go 不需要 `Options.Agent` 就提供这两项（health `agentBrief` / `agentLease`），进程内宿主用 `Handler.Brief` / `Handler.Lease`。
+  - 独立版的 Node 在这一期还不向 Claude Code 要审批（不传 `--permission-prompt-tool`），行为不变；审批卡与打开它在第 4 期。
 - **Goja 的实测耗时**：一轮流式（965 个输入：40 段回答各 20 个流式片段、40 次工具调用与结果、结果与结束）在 Goja 里约 65–70 ms，平均每个输入约 70 µs，最慢约 1 ms（80 核主机、负载约 3）；同一轮在 Node 里约 4–5 ms。差十几倍，但比 agent 吐行的间隔（几十毫秒）小两个数量级，所以采用“每个请求一个常驻 VM、状态不出 VM”，不需要再优化。新建一个装好 core 的 VM 约 70 ms：Go 留着最多两个用过的 VM（`agents.vms`，不用 `sync.Pool`，因为它在 GC 时清空），并在 `NewHandler` 时预热一个，所以请求通常不等 VM。
 
 迁移说明：

@@ -152,6 +152,10 @@ export function projectRoute(p: string) {
     delegate: `${base}/delegate`,
     delegateStop: (id: string) => `${base}/delegate/${enc(id)}`,
     delegateMessage: (id: string) => `${base}/delegate/${enc(id)}/message`,
+    delegateRespond: (id: string) => `${base}/delegate/${enc(id)}/respond`,
+    agentBrief: `${base}/agent/brief`,
+    agentLease: `${base}/agent/lease`,
+    agentLeaseOf: (id: string) => `${base}/agent/lease/${enc(id)}`,
     transcript: `${base}/transcript`,
     conversation: `${base}/conversation`,
 
@@ -453,6 +457,8 @@ export interface ApiClient {
   forgetConversation(p: string): Promise<{ ok: boolean }>;
   stopDelegate(p: string, id: string): Promise<{ ok: boolean }>;
   delegateMessage(p: string, id: string, text: string): Promise<{ ok: true; state: 'sent' | 'queued' }>;
+  /** answer a request the agent made in a running turn (.design/agent-host-integration.md) */
+  respondDelegate(p: string, id: string, requestId: string, decision: { allow: boolean; scope?: 'once' | 'run'; message?: string; answer?: string }): Promise<{ ok: true }>;
 
   // ---- git and stages
   commit(p: string, message: string, init?: boolean): Promise<{ ok: boolean; output: string }>;

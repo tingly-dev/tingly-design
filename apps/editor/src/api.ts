@@ -115,7 +115,7 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'linkSources': case 'linkCheck': return supports('linkedPages');
     case 'linkPage': case 'linkPoster': case 'linkRefresh': case 'linkUndo': case 'linkUnlink': return supports('linkedPages') && supports('write');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
-    case 'delegate': case 'delegateMessage': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
+    case 'delegate': case 'delegateMessage': case 'respondDelegate': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
     default: return false;
   }
 }

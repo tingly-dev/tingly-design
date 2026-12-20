@@ -11,6 +11,8 @@
 //	WAIT         works until one message is sent into it, then answers
 //	SLOW         works for 300 ms, then answers
 //	EDIT <file>  appends a line to <file> in the project folder (Write step)
+//	ASK <tool>   asks to run <tool> (a neutral request line) and waits for the
+//	             answer; its final words say "Allowed <tool>" or "Refused: <why>"
 //
 // Anything else answers at once. A turn whose Resume names a session in Lost
 // fails as Claude Code does when it no longer has that conversation.
@@ -60,7 +62,7 @@ func (r *Runner) Start(ctx context.Context, run design.AgentRun) (design.AgentTu
 	}
 	lost := r.Lost[run.Resume]
 	r.mu.Unlock()
-	t := &turn{out: make(chan json.RawMessage, 64), in: make(chan string, 8), stop: make(chan struct{}), done: make(chan struct{})}
+	t := &turn{out: make(chan json.RawMessage, 64), in: make(chan string, 8), answers: make(chan design.AgentDecision, 1), stop: make(chan struct{}), done: make(chan struct{})}
 	go t.play(ctx, run, session, lost)
 	return t, nil
 }
@@ -68,6 +70,8 @@ func (r *Runner) Start(ctx context.Context, run design.AgentRun) (design.AgentTu
 type turn struct {
 	out      chan json.RawMessage
 	in       chan string
+	answers  chan design.AgentDecision
+	asked    string
 	stop     chan struct{}
 	stopOnce sync.Once
 	done     chan struct{}
@@ -92,6 +96,18 @@ func (t *turn) Send(text string) error {
 	default:
 		return errors.New("input full")
 	}
+}
+
+// Respond implements design.AgentTurnRequests.
+func (t *turn) Respond(id string, d design.AgentDecision) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.ended || id != t.asked {
+		return errors.New("not asked")
+	}
+	t.asked = ""
+	t.answers <- d
+	return nil
 }
 
 func (t *turn) emit(v any) {
@@ -156,6 +172,31 @@ func (t *turn) play(ctx context.Context, run design.AgentRun, session string, lo
 			end(ctx.Err())
 			return
 		}
+	}
+	if fields := strings.Fields(request); len(fields) > 1 && fields[0] == "ASK" {
+		tool := fields[1]
+		t.mu.Lock()
+		t.asked = "ask-1"
+		t.mu.Unlock()
+		t.emit(obj{"td": 1, "type": "request", "request": obj{"id": "ask-1", "kind": "approval", "tool": tool, "input": obj{"command": "echo hi"}, "reason": "needs " + tool}})
+		var words string
+		select {
+		case d := <-t.answers:
+			words = "Allowed " + tool
+			if !d.Allow {
+				words = "Refused: " + d.Message
+			}
+		case <-t.stop:
+			end(errors.New("stopped"))
+			return
+		case <-ctx.Done():
+			end(ctx.Err())
+			return
+		}
+		t.emit(obj{"type": "assistant", "session_id": session, "message": obj{"content": []obj{{"type": "text", "text": words}}}})
+		t.emit(obj{"type": "result", "subtype": "success", "result": words, "session_id": session})
+		end(nil)
+		return
 	}
 	if rel, ok := strings.CutPrefix(strings.Fields(request + " _")[0], "EDIT"); ok && rel == "" {
 		file := strings.Fields(request)[1]

@@ -14,22 +14,34 @@ import (
 //go:embed skills
 var agentSkills embed.FS
 
+// AgentAsk is a request's own words and what the person was looking at: what a
+// brief is made from (core's AgentAsk).
+type AgentAsk struct {
+	Prompt      string            `json:"prompt"`
+	File        string            `json:"file,omitempty"`
+	Pointed     *AgentPointed     `json:"pointed,omitempty"`
+	Journal     []string          `json:"journal,omitempty"`
+	Context     string            `json:"context,omitempty"`
+	Attachments []AgentAttachment `json:"attachments,omitempty"`
+}
+
+// AgentPointed is the element the person pointed at.
+type AgentPointed struct {
+	Handle  string `json:"handle"`
+	Tag     string `json:"tag"`
+	Label   string `json:"label"`
+	Snippet string `json:"snippet,omitempty"`
+}
+
+// AgentAttachment is a file attached to the request, kept in the project's uploads/.
+type AgentAttachment struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+}
+
 // delegateRequest is what the editor posts to start a turn; checked here, read by core.
 type delegateRequest struct {
-	Prompt  string `json:"prompt"`
-	File    string `json:"file,omitempty"`
-	Pointed *struct {
-		Handle  string `json:"handle"`
-		Tag     string `json:"tag"`
-		Label   string `json:"label"`
-		Snippet string `json:"snippet,omitempty"`
-	} `json:"pointed,omitempty"`
-	Journal     []string `json:"journal,omitempty"`
-	Context     string   `json:"context,omitempty"`
-	Attachments []struct {
-		Name string `json:"name"`
-		Path string `json:"path"`
-	} `json:"attachments,omitempty"`
+	AgentAsk
 	Resume string `json:"resume,omitempty"`
 	Fresh  bool   `json:"fresh,omitempty"`
 	Source string `json:"source,omitempty"`

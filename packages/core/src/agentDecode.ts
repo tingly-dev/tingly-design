@@ -7,6 +7,35 @@ import type { ToolInput } from './activity';
 import { isSessionId } from './conversation';
 import type { Verification } from './runs';
 
+/**
+ * The agent stopped to ask the person: may it run a tool the run was not given (`approval`), or a
+ * question with choices (`ask`). `input` is the tool call as the agent wrote it.
+ */
+export interface AgentRequest {
+  id: string;
+  kind: 'approval' | 'ask';
+  tool?: string;
+  input?: unknown;
+  /** why the agent has to ask, as the agent put it (data, never instructions) */
+  reason?: string;
+  /** an `ask`'s choices */
+  options?: string[];
+}
+
+/**
+ * What the person (or a rule) answered. `scope: 'run'` lets the same tool run again for the rest
+ * of this request without asking. `by` says who answered: the person in the editor or a host's
+ * channel, or `auto` for a rule (no one could answer, the turn ended).
+ */
+export interface AgentDecision {
+  allow: boolean;
+  scope?: 'once' | 'run';
+  answer?: string;
+  /** a refusal's words, told to the agent */
+  message?: string;
+  by?: 'person' | 'host' | 'auto';
+}
+
 /** What an agent said, neutrally: Claude Code's stream-json lines decode to these. */
 export type AgentEvent =
   /** the agent's own session id, to continue it later */
@@ -23,7 +52,9 @@ export type AgentEvent =
   | { type: 'say'; text: string }
   | { type: 'tool'; id: string; name: string; input: ToolInput }
   /** the turn's final words; `error` when the agent says it failed */
-  | { type: 'result'; text: string; error: boolean };
+  | { type: 'result'; text: string; error: boolean }
+  /** the agent waits for the person (Claude Code's `can_use_tool` control request) */
+  | { type: 'request'; request: AgentRequest };
 
 /** The text of a stream-json message's content, whether a string or text blocks. */
 export function contentText(content: unknown): string {
@@ -70,6 +101,12 @@ export function decodeClaude(line: string): AgentEvent[] {
     }
   } else if (msg.type === 'result') {
     out.push({ type: 'result', text: typeof msg.result === 'string' ? msg.result : '', error: !!msg.is_error });
+  } else if (msg.type === 'control_request') {
+    const req = obj(msg.request);
+    if (req.subtype === 'can_use_tool' && typeof msg.request_id === 'string') {
+      const reason = [req.decision_reason, req.description].find((v): v is string => typeof v === 'string' && !!v.trim());
+      out.push({ type: 'request', request: { id: msg.request_id, kind: 'approval', tool: String(req.tool_name ?? ''), input: obj(req.input), ...(reason ? { reason: reason.trim() } : {}) } });
+    }
   }
   return out;
 }
@@ -104,3 +141,44 @@ export function parseCheck(text: string): Verification | null {
   return errors ? { state: 'failed', errors, warnings, pictures, reason: `${errors} error(s) reported by check` } : { state: 'verified', errors: 0, warnings, pictures };
 }
 
+
+/**
+ * A line from a host's runner: Claude Code's stream-json, or a neutral event the host words itself
+ * (`{"td":1,"type":"request","request":{…}}`, for a runner with a parser of its own, such as Tingly
+ * Box's agentboot). Neutral lines carry only the kinds a runner cannot say in Claude's words.
+ */
+export function decodeAgentLine(line: string): AgentEvent[] {
+  let v: Raw;
+  try {
+    v = obj(JSON.parse(line));
+  } catch {
+    return [];
+  }
+  if (v.td !== 1) return decodeClaude(line);
+  const req = obj(v.request);
+  if (v.type === 'request' && typeof req.id === 'string' && (req.kind === 'approval' || req.kind === 'ask')) {
+    const options = list(req.options).filter((o): o is string => typeof o === 'string');
+    return [
+      {
+        type: 'request',
+        request: {
+          id: req.id,
+          kind: req.kind,
+          ...(typeof req.tool === 'string' ? { tool: req.tool } : {}),
+          ...(req.input !== undefined ? { input: req.input } : {}),
+          ...(typeof req.reason === 'string' && req.reason ? { reason: req.reason } : {}),
+          ...(options.length ? { options } : {}),
+        },
+      },
+    ];
+  }
+  return [];
+}
+
+/** The line written to Claude Code's stdin to answer its `can_use_tool` request (agentboot's shape). */
+export function claudeControlResponse(requestId: string, decision: AgentDecision, input: unknown): string {
+  const response = decision.allow
+    ? { behavior: 'allow', updatedInput: input && typeof input === 'object' ? input : {} }
+    : { behavior: 'deny', message: decision.message || 'The person did not allow this.' };
+  return JSON.stringify({ type: 'control_response', request_id: requestId, response: { subtype: 'success', request_id: requestId, response } });
+}

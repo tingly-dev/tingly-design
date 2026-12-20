@@ -55,13 +55,12 @@ func NewHandler(opts Options) (*Handler, error) {
 		return nil, err
 	}
 	h := &Handler{root: root, base: base, token: strings.TrimSpace(opts.APIToken), slots: make(chan struct{}, 2), archives: make(chan struct{}, 2), done: make(chan struct{})}
-	if opts.Agent != nil {
-		if h.agents, err = newAgents(opts.ProjectsDir); err != nil {
-			root.Close()
-			return nil, err
-		}
-		h.agent = opts.Agent
+	// a host's own agent may brief and lease without a runner here, so the agent state is always there
+	if h.agents, err = newAgents(opts.ProjectsDir, opts.Agent != nil); err != nil {
+		root.Close()
+		return nil, err
 	}
+	h.agent = opts.Agent
 	if opts.Pages != nil {
 		abs, err := filepath.Abs(opts.ProjectsDir)
 		if err != nil {

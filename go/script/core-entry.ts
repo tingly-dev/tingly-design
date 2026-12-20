@@ -29,6 +29,7 @@ import { DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss } from 
 import { dsGenerated, dsGeneratedReads, isDsSource, withConsumingGuide } from '../../packages/core/src/dsGenerated';
 import { agentBrief, agentSkillName, replyLanguageLine, type AgentAsk } from '../../packages/core/src/agentBrief';
 import { AgentSession, type AgentSessionConfig, type AgentSessionInput } from '../../packages/core/src/agentSession';
+import { acquireLease, leaseTtl, liveLeases, nextLeaseExpiry, releaseLease, renewLease, type AgentLeases } from '../../packages/core/src/agentLease';
 import { parseConversation, sessionFor } from '../../packages/core/src/conversation';
 import { compactTranscript, parseTranscript, trimTurn } from '../../packages/core/src/transcript';
 import { modelLanguageName, type Language } from '../../packages/i18n/src/languages';
@@ -460,7 +461,22 @@ const TD = {
       record: () => JSON.stringify(trimTurn(s.turn)),
       count: () => s.interjectionCount,
       state: (ref: number) => s.interjectionState(ref),
+      pending: (id: string) => s.isPending(id),
     };
+  },
+  /** A host's agent holding a project (core agentLease.ts): each takes the project's state and gives back the next, with the answer. */
+  leaseAcquire(input: { state: AgentLeases | null; id: string; participant: { id?: unknown; name?: unknown } | null; ttlMs: number | null; now: number; busy: boolean }) {
+    return acquireLease(input.state, { id: input.id, participant: input.participant, ttlMs: input.ttlMs === 0 ? 0 : leaseTtl(input.ttlMs ?? undefined), now: input.now, busy: input.busy });
+  },
+  leaseRenew(input: { state: AgentLeases | null; id: string; ttlMs: number | null; now: number }) {
+    return renewLease(input.state, input.id, leaseTtl(input.ttlMs ?? undefined), input.now);
+  },
+  leaseRelease(input: { state: AgentLeases | null; id: string; now: number }) {
+    return releaseLease(input.state, input.id, input.now);
+  },
+  /** The leases still held and when the next one runs out (null: none does). */
+  leaseLive(input: { state: AgentLeases | null; now: number }) {
+    return { state: { leases: liveLeases(input.state, input.now) }, next: nextLeaseExpiry(input.state, input.now) };
   },
   /** What the transcript says of a turn the server lost with its process. */
   agentInterrupted(input: { lang: string }) {
