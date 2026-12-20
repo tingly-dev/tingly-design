@@ -1,6 +1,6 @@
 # 可自定义的 Agent 交互层：会话与 Agent 接入分离，每层只实现一次
 
-状态：**方案**（未实施）。下文的 `agentBrief`、`decodeClaude`、`sessionStep`、会话协议路由、`useAgentSession` 等都还不存在；§2 写的是已实施的现状。
+状态：**方案，分期实施中**。第 0 期已实施（见 §9.1）；其余各节的 `decodeClaude` 以外的新接口（`sessionStep`、会话协议扩展、`useAgentSession` 等）还不存在；§2 写的是实施前的现状。
 
 相关：[go-agent.md](./go-agent.md)、[react-sdk.md](./react-sdk.md)、[chat-panel.md](./chat-panel.md)、[agent-panel.md](./agent-panel.md)、[chat-interject.md](./chat-interject.md)、[live-pointers.md](./live-pointers.md)、[design-sdk.md](./design-sdk.md)、[api-token.md](./api-token.md)。
 
@@ -270,6 +270,11 @@ TD 的默认请求栏、运行卡、对话页签、批阅一次发送、跟进�
 | 3 | 协议扩展：`respond`、`request` / `decision` 条目、`agent/brief`、`agent/lease`、health `agentSession` | 新增 | 路由测试（Node 与 Go 同一组样例） |
 | 4 | 浏览器：`useAgentSession`、插槽、默认审批卡；`agent.api` | 默认 UI 不变 | e2e：mock 协议实现 + 截图 |
 | 5 | TB：驱动透传审批；之后可选的线程适配与 IM | TB 侧 | TB 的 design 浏览器测试 |
+
+### 9.1 实施状态
+
+- **第 0 期（已实施）**：core `agentBrief.ts` 是提示词的唯一实现：`agentPromptText`（请求的文字）、`agentSystemText`（各类型的系统提示）、`agentTools`（按后端能力 `AgentAbilities` 列出的允许工具）、`agentBrief`（三者合一，宿主与后端共用的 brief），以及 `interjectNote`、`pageLinkNote`、`newProjectNote`、`imageNote`、`agentFolderName` 等；回复语言那一句由后端用 @dc/i18n 写好传入（core 不依赖别的包）。core `agentDecode.ts` 是 Claude stream-json 的唯一解码：`decodeClaude(line) → AgentEvent[]`（`session`、`echo`、`toolResult`、`streamStart`、`streamDelta`、`blockEnd`、`say`、`tool`、`result`），以及 `parseCheck` / `isCheck`。Node 的 `delegate.ts` 改为调用它们，编排暂时不动；`go/script/agent.mjs` 改从 core 生成 Go 的文本表，生成结果逐字不变（`--check` 通过）。
+- 第 1 期、第 2 期：见上表，未实施。
 
 迁移说明：
 
