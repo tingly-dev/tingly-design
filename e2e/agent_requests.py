@@ -52,7 +52,8 @@ async def main():
 
 async def run(b, lang):
     zh = lang == 'zh'
-    pg = await b.new_page(locale='zh-CN' if zh else 'en-US', viewport={'width': 1440, 'height': 900})
+    ctx = await b.new_context(locale='zh-CN' if zh else 'en-US', viewport={'width': 1440, 'height': 900})
+    pg = await ctx.new_page()
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.goto(f'{BASE}/?p={PROJECT}&lang={lang}')
@@ -99,7 +100,12 @@ async def run(b, lang):
     await expect(pg.locator('.turn-body .turn-request .agent-request-line.refused')).to_be_visible(timeout=15000)
     answered = [c for c in calls()[mark:] if c.get('ev') == 'answered']
     check(f'{lang}: a refusal reaches the CLI', bool(answered) and answered[-1]['res'].get('behavior') == 'deny')
-    t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == 'FAKE_ASK: WebFetch']
+    deadline = time.time() + 15
+    t = []
+    while time.time() < deadline:
+        t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == 'FAKE_ASK: WebFetch' and x['state'] != 'running']
+        if t: break
+        await asyncio.sleep(0.2)
     check(f'{lang}: the agent says it was refused', bool(t) and t[-1].get('answer', '').startswith('Refused:'))
 
     # 3. from the command line no one is there to ask: the CLI is not given the prompt tool
@@ -111,7 +117,7 @@ async def run(b, lang):
     started = [c for c in calls()[mark:] if c.get('ev') == 'start']
     check(f'{lang}: a request from the command line does not ask', bool(r.get('id')) and bool(started) and '--permission-prompt-tool' not in started[-1]['args'])
     check(f'{lang}: no page errors', not errs, '; '.join(errs[:3]))
-    await pg.close()
+    await ctx.close()
 
 
 asyncio.run(main())
