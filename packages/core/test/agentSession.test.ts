@@ -253,12 +253,12 @@ describe('AgentSession requests', () => {
     // the same tool again: allowed without asking
     const again = d.step({ type: 'line', line: ask('q2') });
     expect(again).toContainEqual({ type: 'respond', requestId: 'q2', decision: { allow: true, scope: 'run', by: 'auto' }, input: { command: 'ls' } });
-    expect(d.s.turn.steps.map((e) => Object.keys(e)[0])).toEqual(['request', 'decision', 'decision']);
+    expect(d.s.turn.steps.map((e) => Object.keys(e)[0])).toEqual(['request', 'decision', 'request', 'decision']);
     // an answer to what no longer waits does nothing
     expect(d.step({ type: 'respond', requestId: 'q1', decision: { allow: false } })).toEqual([]);
   });
-  it('refuses at once when no one can answer', () => {
-    const d = drive(cfg());
+  it('refuses at once when no one can answer (a request from the command line)', () => {
+    const d = drive(cfg({ source: 'cli' }));
     d.step({ type: 'start' });
     d.step({ type: 'launched' });
     const out = d.step({ type: 'line', line: ask('q1') });

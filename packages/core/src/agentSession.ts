@@ -41,10 +41,13 @@ export interface AgentSessionConfig {
   /**
    * What happens when the agent asks to run a tool it was not given: `ask` the person (someone can
    * answer: the editor or a host's channel), or `deny` it at once (no one is there to answer, as for
-   * a request from the command line). Unset is `deny`.
+   * a request from the command line). Unset follows the source (`approvalsFor`).
    */
   approvals?: 'ask' | 'deny';
 }
+
+/** Who can answer the agent's requests: a request from the editor has the person watching; one from the command line or MCP has no one. */
+export const approvalsFor = (source: AgentSessionConfig['source']): 'ask' | 'deny' => (source === 'editor' ? 'ask' : 'deny');
 
 /** How long a question waits for the person before it is refused. */
 export const APPROVAL_WAIT_MS = 5 * 60 * 1000;
@@ -346,9 +349,12 @@ export class AgentSession {
   }
 
   private request(req: AgentRequest, now: number): void {
-    if (req.tool && this.allowedTools.has(req.tool)) return this.decide(req, { allow: true, scope: 'run', by: 'auto' }, now, true);
+    if (req.tool && this.allowedTools.has(req.tool)) {
+      this.turn.steps.push({ request: req, at: now });
+      return this.decide(req, { allow: true, scope: 'run', by: 'auto' }, now, true);
+    }
     // no one can answer here: refused at once, as the agent was refused before it could ask
-    if (this.cfg.approvals !== 'ask') {
+    if ((this.cfg.approvals ?? approvalsFor(this.cfg.source)) !== 'ask') {
       this.turn.steps.push({ request: req, at: now });
       return this.decide(req, { allow: false, message: 'Not allowed in this run.', by: 'auto' }, now, true);
     }

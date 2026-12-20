@@ -12,7 +12,7 @@
 body{margin:0;background:#f7f7f4;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
 </style>
 </helmet>
-<div style="width:2100px;height:1920px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:20px;background:#f7f7f4">
+<div style="width:2100px;height:2240px;box-sizing:border-box;padding:32px;display:flex;flex-direction:column;gap:20px;background:#f7f7f4">
 
   <div style="display:flex;flex-direction:column;gap:6px">
     <h2 style="margin:0;font-size:22px;font-weight:600">Conversation transcript</h2>
@@ -252,6 +252,40 @@ body{margin:0;background:#f7f7f4;font-family:Inter,system-ui,-apple-system,"Sego
       </div>
       <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">The card above the bottom request box draws the person’s bubble, the live step, the streaming reply and the answer with the same components. Only its header is its own, because it folds to one line (state, took, steps, Stop, Undo, Reuse). The conversation column has no such header: the record itself is the history.</div>
     </div>
+
+  </div>
+
+  <!-- 6 · asking the person -->
+  <div style="display:flex;gap:20px;align-items:flex-start">
+
+    <div style="width:420px;flex:none;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#1e293b">
+      <div style="font-size:12px;font-weight:600;color:#6b7080">6 · Claude Code asks before a tool it was not given</div>
+      <div style="box-sizing:border-box;background:#fffbeb;border:1px solid #f5d98b;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#1e293b"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span>Claude Code asks to use Bash</span></div>
+        <div style="font-family:'Fira Code','Cascadia Code',ui-monospace,monospace;font-size:12px;line-height:1.5;color:#334155;background:#ffffff;border:1px solid #f1e4bf;border-radius:6px;padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">npm run build</div>
+        <div style="font-size:12px;line-height:1.5;color:#64748b">Check that the page still builds</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <span style="display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:6px;background:#2563eb;color:#ffffff;font-size:12.5px;font-weight:600">Allow</span>
+          <span style="display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#1e293b;font-size:12.5px">Allow for this request</span>
+          <span style="display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:6px;color:#475569;font-size:12.5px">Refuse</span>
+        </div>
+      </div>
+      <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">The run waits on this card, in the bottom card above the records and in the conversation turn. The card names the tool and shows what it would do; the agent’s reason is its own words, shown as data.</div>
+    </div>
+
+    <div style="width:420px;flex:none;box-sizing:border-box;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#1e293b">
+      <div style="font-size:12px;font-weight:600;color:#6b7080">Answered: one line in the record</div>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.55">
+        <div style="display:flex;align-items:center;gap:6px;color:#047857"><span>✓</span><span>Allowed Bash</span></div>
+        <div style="display:flex;align-items:center;gap:6px;color:#047857"><span>✓</span><span>Allowed Bash for this request</span></div>
+        <div style="display:flex;align-items:center;gap:6px;color:#b91c1c"><span>✕</span><span>Refused WebFetch</span></div>
+        <div style="display:flex;align-items:center;gap:6px;color:#64748b"><span>✕</span><span>WebFetch was refused automatically</span></div>
+        <div style="display:flex;align-items:center;gap:6px;color:#b45309"><span>…</span><span>Waiting for you: Bash</span></div>
+      </div>
+      <div style="font-size:12.5px;line-height:1.55;color:#4a4f5a">“For this request” lets the same tool run again until the request ends without asking.</div>
+    </div>
+
+    <div style="flex:1;min-width:0;padding:14px;border-radius:10px;background:#fff4d6;font-size:13px;line-height:1.6;color:#5c4a12;display:flex;flex-direction:column;gap:6px"><b>Who can answer</b><div>Only a request sent from the editor asks: someone is watching it. A request from the command line or MCP has no one to ask, so the tool is refused at once, as before. A question nobody answers in 5 minutes, Stop, or the run ending refuses it. A host that runs its own agent answers through the same route, from its own window or chat.</div></div>
 
   </div>
 

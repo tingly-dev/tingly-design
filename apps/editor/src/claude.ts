@@ -46,6 +46,23 @@ export async function interjectDelegate(id: string, text: string): Promise<boole
 }
 
 /**
+ * Answer a request the agent made in a running turn: allow the tool once, for the rest of the
+ * request, or refuse it (.design/agent-host-integration.md). The answer shows when the server
+ * reports it; a failure says why.
+ */
+export async function answerRequest(runId: string, requestId: string, decision: { allow: boolean; scope?: 'once' | 'run' }): Promise<boolean> {
+  const project = get().project;
+  if (!project) return false;
+  try {
+    await api.respondDelegate(project, runId, requestId, decision);
+    return true;
+  } catch (e) {
+    toast(t('prompt.request.failed', { reason: (e as Error).message }), 'error');
+    return false;
+  }
+}
+
+/**
  * A canvas: the page in view when there are several (a request that names no place is for it), and a
  * canvas item the person selected (a note, a section, a link card), by its id in canvas.json. Told to
  * Claude Code, not echoed as the request (.design/canvas-sections.md).

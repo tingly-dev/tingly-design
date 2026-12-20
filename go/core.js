@@ -17833,6 +17833,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
   }
 
   // packages/core/src/agentSession.ts
+  var approvalsFor = (source) => source === "editor" ? "ask" : "deny";
   var APPROVAL_WAIT_MS = 5 * 60 * 1e3;
   var AgentSession = class {
     constructor(cfg) {
@@ -18037,8 +18038,12 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       for (const req of [...this.asks.values()]) this.decide(req, { allow: false, message, by: "auto" }, now, tell);
     }
     request(req, now) {
-      if (req.tool && this.allowedTools.has(req.tool)) return this.decide(req, { allow: true, scope: "run", by: "auto" }, now, true);
-      if (this.cfg.approvals !== "ask") {
+      var _a2;
+      if (req.tool && this.allowedTools.has(req.tool)) {
+        this.turn.steps.push({ request: req, at: now });
+        return this.decide(req, { allow: true, scope: "run", by: "auto" }, now, true);
+      }
+      if (((_a2 = this.cfg.approvals) != null ? _a2 : approvalsFor(this.cfg.source)) !== "ask") {
         this.turn.steps.push({ request: req, at: now });
         return this.decide(req, { allow: false, message: "Not allowed in this run.", by: "auto" }, now, true);
       }
@@ -18429,6 +18434,20 @@ ${e.text}` : e.text;
       resizeName: "the conversation"
     },
     /** a message sent into a running Claude Code turn (.design/chat-interject.md) */
+    request: {
+      title: "Claude Code asks to use {{tool}}",
+      aTool: "a tool",
+      allow: "Allow",
+      allowRun: "Allow for this request",
+      refuse: "Refuse",
+      waiting: "Waiting for you: {{tool}}",
+      allowed: "Allowed {{tool}}",
+      allowedRun: "Allowed {{tool}} for this request",
+      refused: "Refused {{tool}}",
+      refusedAuto: "{{tool}} was refused automatically",
+      failed: "The answer did not reach Claude Code: {{reason}}",
+      label: "Claude Code is waiting for your answer"
+    },
     interject: {
       sent: "Inserted \u2014 read after the current step",
       queued: "Queued for after this turn",
@@ -18629,6 +18648,20 @@ ${e.text}` : e.text;
       resizeName: "\u5BF9\u8BDD"
     },
     /** 运行中插入的消息（.design/chat-interject.md） */
+    request: {
+      title: "Claude Code \u8BF7\u6C42\u4F7F\u7528 {{tool}}",
+      aTool: "\u4E00\u4E2A\u5DE5\u5177",
+      allow: "\u5141\u8BB8",
+      allowRun: "\u672C\u6B21\u8BF7\u6C42\u90FD\u5141\u8BB8",
+      refuse: "\u62D2\u7EDD",
+      waiting: "\u7B49\u4F60\u51B3\u5B9A\uFF1A{{tool}}",
+      allowed: "\u5DF2\u5141\u8BB8 {{tool}}",
+      allowedRun: "\u672C\u6B21\u8BF7\u6C42\u5DF2\u5141\u8BB8 {{tool}}",
+      refused: "\u5DF2\u62D2\u7EDD {{tool}}",
+      refusedAuto: "{{tool}} \u5DF2\u88AB\u81EA\u52A8\u62D2\u7EDD",
+      failed: "\u56DE\u7B54\u6CA1\u80FD\u9001\u5230 Claude Code\uFF1A{{reason}}",
+      label: "Claude Code \u5728\u7B49\u4F60\u56DE\u7B54"
+    },
     interject: {
       sent: "\u5DF2\u63D2\u5165\uFF0C\u5F53\u524D\u6B65\u9AA4\u7ED3\u675F\u540E\u8BFB\u5230",
       queued: "\u5DF2\u6392\u961F\uFF0C\u8FD9\u4E00\u8F6E\u7ED3\u675F\u540E\u53D1\u9001",

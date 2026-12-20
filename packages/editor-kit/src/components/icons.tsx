@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { IconBrandWechat, IconFolder, IconFolderOpen, IconLayoutList, IconSection, IconUnlink } from '@tabler/icons-react';
+import { IconBrandWechat, IconFolder, IconFolderOpen, IconLayoutList, IconSection, IconShieldQuestion, IconUnlink } from '@tabler/icons-react';
 import {
   IconAlignCenter,
   IconFileZip,
@@ -256,6 +256,8 @@ export const Spinner = ({ size = 14 }: { size?: number }) => (
 );
 export const Done = tabler(IconCircleCheck, 16);
 export const Failed = tabler(IconAlertCircle, 16);
+/** the agent asks the person before a tool it was not given */
+export const AskTool = tabler(IconShieldQuestion, 16);
 export const UndoAll = tabler(IconArrowBackUpDouble, 14);
 export const Reuse = tabler(IconCornerLeftUp, 14);
 

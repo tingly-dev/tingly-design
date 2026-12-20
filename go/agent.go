@@ -264,7 +264,7 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 	if run.json("agentBrief", object{"kind": kind, "project": name, "dir": abs, "lang": lang, "ask": req.AgentAsk,
 		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md")}, &brief) != nil ||
 		run.json("sessionFor", object{"req": req, "kept": string(kept)}, &resume) != nil ||
-		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner", "approvals": approvalsFor(source)}) != nil {
+		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner"}) != nil {
 		h.agents.putVM(run.core)
 		fail(w, 500, "writeFailed")
 		return
@@ -571,15 +571,6 @@ func (r *agentRun) respond(requestID string, d object) bool {
 	}
 	r.step(object{"type": "respond", "requestId": requestID, "decision": d}, now())
 	return true
-}
-
-// approvalsFor says whether the person can answer the agent's requests: only a
-// request from the editor has someone watching (core AgentSessionConfig.approvals).
-func approvalsFor(source string) string {
-	if source == "editor" {
-		return "ask"
-	}
-	return "deny"
 }
 
 // send hands a message to the turn: sent into it, or queued for the next one.
