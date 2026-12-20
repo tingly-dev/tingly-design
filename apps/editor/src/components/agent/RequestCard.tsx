@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { requestsOf, type AgentDecision, type AgentRequest, type TurnEntry } from '@dc/core';
 import { answerRequest } from '../../claude';
+import { agentSlot } from '../../sdk/runtime';
 import { AskTool } from '../icons';
 
 /**
@@ -19,8 +20,14 @@ export function requestDetail(input: unknown): string {
   return json === '{}' ? '' : json.slice(0, 200);
 }
 
-/** The card a waiting request shows: what the agent wants and the three answers. */
+/** The card a waiting request shows: what the agent wants and the three answers; a host may draw it instead. */
 export function RequestCard({ runId, request }: { runId: string; request: AgentRequest }) {
+  const Hosted = agentSlot('RequestCard');
+  if (Hosted) return <Hosted runId={runId} request={request} respond={(d) => answerRequest(runId, request.id, d)} />;
+  return <OwnRequestCard runId={runId} request={request} />;
+}
+
+function OwnRequestCard({ runId, request }: { runId: string; request: AgentRequest }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const tool = request.tool || t('prompt.request.aTool');

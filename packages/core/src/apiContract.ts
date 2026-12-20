@@ -469,3 +469,17 @@ export interface ApiClient {
   // ---- the project event stream
   events(p: string, on: (e: ServerEvent) => void, onStatus: (s: 'open' | 'closed') => void): () => void;
 }
+
+/** A run's event, in the shape of the server's `delegate` event (start, progress, end; requests and answers). */
+export type DelegateEvent = Extract<ServerEvent, { type: 'delegate' }>;
+
+/**
+ * The agent's conversation as the editor speaks to it (.design/agent-host-integration.md §6.5): the
+ * built-in server's routes, or a host's own session (its threads, its runner, its channels) behind the
+ * same calls. A host session gets the request as the editor writes it (the words, the pointed element,
+ * attachments) and answers with turns in the transcript's shape; it never needs the server's runner.
+ */
+export interface AgentSessionApi extends Pick<ApiClient, 'delegate' | 'delegateMessage' | 'respondDelegate' | 'stopDelegate' | 'transcript' | 'conversation' | 'forgetConversation'> {
+  /** The session's run events for the project; returns an unsubscribe. Without it the editor reads them from the project's event stream. */
+  subscribe?(p: string, on: (e: DelegateEvent) => void): () => void;
+}

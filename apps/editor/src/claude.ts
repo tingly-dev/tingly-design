@@ -1,5 +1,5 @@
 import { attr, describeChange, elementLabel, parseDc, withoutSent, type Attachment } from '@dc/core';
-import { api } from './api';
+import { agentApi } from './agentApi';
 import { t } from './i18n';
 import { canvasOf, display, toast, useStore } from './store';
 import type { LastRun } from './store/agent';
@@ -24,7 +24,7 @@ export function pointedInfo(file: string, tid: number | null) {
 /** Stop a run: the one named, or the one the feed shows. */
 export function stopRun(run: LastRun = get().lastRun): void {
   const s = get();
-  if (run?.kind === 'delegate' && s.project) void api.stopDelegate(s.project, run.id).catch((e) => toast((e as Error).message, 'error'));
+  if (run?.kind === 'delegate' && s.project) void agentApi().stopDelegate(s.project, run.id).catch((e) => toast((e as Error).message, 'error'));
 }
 
 /**
@@ -36,7 +36,7 @@ export async function interjectDelegate(id: string, text: string): Promise<boole
   const project = get().project;
   if (!project) return false;
   try {
-    const { state } = await api.delegateMessage(project, id, text);
+    const { state } = await agentApi().delegateMessage(project, id, text);
     if (state === 'queued') toast(t('prompt.interject.queuedHint'), 'info');
     return true;
   } catch (e) {
@@ -54,7 +54,7 @@ export async function answerRequest(runId: string, requestId: string, decision: 
   const project = get().project;
   if (!project) return false;
   try {
-    await api.respondDelegate(project, runId, requestId, decision);
+    await agentApi().respondDelegate(project, runId, requestId, decision);
     return true;
   } catch (e) {
     toast(t('prompt.request.failed', { reason: (e as Error).message }), 'error');
@@ -118,7 +118,7 @@ export async function delegateToClaude(
     const changes = changed.length ? `Settings the person changed since your last run:\n${changed.map((c) => `- ${describeChange(c)}`).join('\n')}` : '';
     const context = [where || canvasWhere(), changes, opts.context].filter(Boolean).join('\n\n');
     // the server continues the project's conversation unless its marker was cleared with "New conversation"
-    const { id } = await api.delegate(project, {
+    const { id } = await agentApi().delegate(project, {
       prompt,
       ...(context ? { context } : {}),
       file,

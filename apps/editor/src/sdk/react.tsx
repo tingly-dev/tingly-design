@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { ApiClient, PngWorker } from '@dc/core';
+import type { AgentSessionApi, ApiClient, PngWorker } from '@dc/core';
 import { Console, type ConsoleProps } from '../Console';
 import { bindClient } from '../api';
 import { bindAssets } from '../base';
@@ -16,7 +16,7 @@ import { useDocs } from '../components/docs/docs';
 import { useDash } from '../components/dash/dash';
 import { applySideWidths } from '../sideWidth';
 import { applyBandHeights } from '../bandHeight';
-import { attachHost, type EditorHost } from './runtime';
+import { attachHost, type AgentSlots, type EditorHost } from './runtime';
 import { installHeadless } from '../headless';
 
 /** Opens a host surface, never authorizes a write. */
@@ -64,6 +64,14 @@ export interface DesignProviderProps {
      */
     headless?: boolean;
   };
+  /**
+   * The host takes over the agent's conversation (.design/agent-host-integration.md §6.5). `session` answers
+   * every call the editor's request bar, run card, conversation column and request cards make (send, interject,
+   * stop, answer a request, the record), so the server runs no agent and writes no transcript for this editor;
+   * `subscribe` hands the editor the run's events in the server's `delegate` shape. `slots` draws parts of that UI
+   * with the host's own components; read `useAgentSession()` inside them. Changing `session` reopens the project.
+   */
+  agent?: { session?: AgentSessionApi; slots?: AgentSlots };
   /** The host's UI language as a BCP 47 tag (`zh-CN`, `en`); the editor follows it while mounted. Unknown tags keep the editor's own. */
   language?: string;
   children: ReactNode;
@@ -83,7 +91,7 @@ export function DesignEditor({ project }: DesignEditorProps) {
   return <Mount key={project} project={project} {...config} />;
 }
 
-function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, language, ...actions }: DesignEditorProps & Config) {
+function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, language, agent: agentHost, ...actions }: DesignEditorProps & Config) {
   useLayoutEffect(() => {
     if (language) setLanguage(language);
   }, [language]);
@@ -92,6 +100,9 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
   // not for each new inline handler, and never restart the project to change one.
   const callbacks = { navigate: onNavigate, ...actions };
   const current = useRef(callbacks);
+  const slots = useRef(agentHost?.slots);
+  useLayoutEffect(() => { slots.current = agentHost?.slots; });
+  const agentSession = agentHost?.session;
   const [, refresh] = useState(0);
   useLayoutEffect(() => {
     const previous = current.current;
@@ -131,6 +142,8 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
       get onOpenFolder() { return current.current.onOpenFolder; },
       get onOpenGit() { return current.current.onOpenGit; },
       get onOpenChat() { return current.current.onOpenChat; },
+      agentSession,
+      get agentSlots() { return slots.current; },
     };
     const detach = attachHost(session);
     let restoreAssets: () => void;
@@ -179,7 +192,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
       restoreAssets();
       detach();
     };
-  }, [client, assetBase, project, topBar, agent, git, builtinAgent, builtinGit, showExport, attempt]);
+  }, [client, assetBase, project, topBar, agent, git, builtinAgent, builtinGit, showExport, attempt, agentSession]);
   return (
     <div ref={root} data-design-editor="" tabIndex={-1} style={{ height: '100%', contain: 'layout paint', outline: 'none', ...(!topBar && { '--topbar-h': '0px' }) }}>
       <MuiProvider embedded>

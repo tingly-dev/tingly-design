@@ -1,4 +1,5 @@
-import { builtinEnabled, host, supports, editorQuery } from '../sdk/runtime';
+import { builtinEnabled, host, hostAgentSession, supports, editorQuery } from '../sdk/runtime';
+import { agentApi } from '../agentApi';
 import { projectKind, type ProjectKind, type Remark, type Turn } from '@dc/core';
 import { api, type ServerEvent } from '../api';
 import type { StoreApi } from 'zustand';
@@ -54,8 +55,8 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
   const [{ files }, journal, conversation, turns] = await Promise.all([
     api.files(name),
     supports('journal') ? api.journal(name) : [],
-    builtinEnabled('agent') ? api.conversation(name).catch(() => null) : null,
-    builtinEnabled('agent') ? api.transcript(name).catch(() => [] as Turn[]) : [],
+    builtinEnabled('agent') ? agentApi().conversation(name).catch(() => null) : null,
+    builtinEnabled('agent') ? agentApi().transcript(name).catch(() => [] as Turn[]) : [],
   ]);
   if (generation !== current) return;
   const entries: Record<string, FileEntry> = {};
@@ -74,11 +75,16 @@ export async function openProjectIn(name: string, ctx: ProjectCtx): Promise<void
     const layout = wantLayout && deck.layouts?.[wantLayout] && Object.keys(files).includes(`layouts/${wantLayout}.html`) ? wantLayout : null;
     ctx.set({ slide: want && ids.includes(want) ? want : ids[0] ?? null, layout });
   }
+  const stops: (() => void)[] = [];
   if (supports('events')) {
-    stopEvents = api.events(name,
+    stops.push(api.events(name,
       (event) => { if (current === generation) ctx.onEvent(event); },
-      (st) => { if (current === generation) ctx.set({ connected: st === 'open' }); });
+      (st) => { if (current === generation) ctx.set({ connected: st === 'open' }); }));
   } else ctx.set({ connected: true });
+  // a host's own agent session reports its runs itself, in the server's `delegate` shape
+  const hosted = builtinEnabled('agent') ? hostAgentSession() : undefined;
+  if (hosted?.subscribe) stops.push(hosted.subscribe(name, (event) => { if (current === generation) ctx.onEvent(event); }));
+  stopEvents = stops.length ? () => stops.forEach((stop) => stop()) : null;
   if (host) return;
   // a deck just converted into this piece leaves its summary for this first look (the page reloads on open)
   try {

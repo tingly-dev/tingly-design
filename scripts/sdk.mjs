@@ -84,6 +84,9 @@ export function emitSdkTypes(root, outdir) {
   const reactEntry = join(root, 'apps/editor/src/sdk/index.ts');
   const react = join(root, 'apps/editor/src/sdk/react.tsx');
   const create = join(root, 'apps/editor/src/sdk/create.tsx');
+  // the agent session's hook and types live beside the runtime (no import cycle): their declarations go to agent.d.ts
+  const joined = [join(root, 'apps/editor/src/sdk/runtime.ts'), join(root, 'apps/editor/src/agentSession.ts')];
+  const extra = [];
   // Emit only the HTTP contract's dependency tree, not the entire core barrel.
   const config = ts.readConfigFile(join(root, 'tsconfig.base.json'), ts.sys.readFile);
   const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
@@ -96,6 +99,14 @@ export function emitSdkTypes(root, outdir) {
   const result = program.emit(undefined, (file, contents, _bom, _error, sources) => {
     const source = sources[0].fileName;
     const inPortal = source === portal || source.startsWith(join(root, 'packages/portal/src/blocks/'));
+    if (joined.includes(source)) {
+      const declarations = ts.createSourceFile(file, contents, ts.ScriptTarget.Latest);
+      const checker = program.getTypeChecker();
+      const names = new Set(checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(reactEntry))).map(symbol => symbol.name));
+      const printer = ts.createPrinter();
+      for (const node of declarations.statements) if (!ts.isImportDeclaration(node) && names.has(node.name?.text)) extra.push(printer.printNode(ts.EmitHint.Unspecified, node, declarations));
+      return;
+    }
     if (!inPortal && source !== preview && source !== projectKinds && source !== react && source !== create && !source.startsWith(join(root, 'packages/core/src/')) && source !== join(root, entryPoints.client)) return;
     // NodeNext requires extensions. The client shares the contract's ApiClient.
     // The SPA-only wrapper shares the implementation file, not the public entry.
@@ -105,9 +116,13 @@ export function emitSdkTypes(root, outdir) {
       const surface = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(reactEntry)));
       const names = new Set(surface.map(symbol => symbol.name));
       const keep = declarations.statements.filter(node => ts.isImportDeclaration(node)
-        ? ['react', '@dc/core'].includes(node.moduleSpecifier.text) : names.has(node.name?.text));
+        ? ['react', '@dc/core', ...(source === react ? ['./runtime'] : [])].includes(node.moduleSpecifier.text) : names.has(node.name?.text));
       contents = ts.createPrinter().printFile(ts.factory.updateSourceFile(declarations, keep));
-      if (source === react) contents += "export { DesignCreateProjectDialog, type DesignCreateProjectDialogProps } from './create';\n";
+      if (source === react) {
+        contents += "export { DesignCreateProjectDialog, type DesignCreateProjectDialogProps } from './create';\n";
+        contents = contents.replace(/(['"])\.\/runtime\1/g, "'./agent'");
+        contents += "export { useAgentSession, type AgentSessionView, type AgentSlots } from './agent';\nexport type { AgentSessionApi, DelegateEvent } from '@dc/core';\n";
+      }
     }
     if (source === preview) contents = contents.replace("from '@dc/core'", "from './launcher'");
     const text = contents.replace(/(['"])@dc\/portal\/blocks\1/g, "'./portalIndex'").replace(/(['"])@dc\/core\/(kinds|launcher|contract)\1/g, "'./$2'").replace(/(['"])@dc\/core\1/g, "'./contract'")
@@ -116,6 +131,11 @@ export function emitSdkTypes(root, outdir) {
     writeFileSync(join(outdir, basename(file)), text);
     written.push(join(outdir, basename(file)));
   });
+  if (extra.length) {
+    const path = join(outdir, 'agent.d.ts');
+    writeFileSync(path, `import type { ComponentType } from 'react';\nimport type { AgentDecision, AgentRequest, AgentSessionApi, Turn } from './contract.js';\n${extra.join('\n')}\n`);
+    written.push(path);
+  }
   if (result.diagnostics.length) throw new Error(result.diagnostics.map(d => d.messageText).join('\n'));
   checkSdkTypes(written);
 }

@@ -2,7 +2,7 @@ import { outsideEditor } from '../sdk/runtime';
 import { useEffect, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Turn } from '@dc/core';
-import { api } from '../api';
+import { agentApi } from '../agentApi';
 import { setBarCollapsed, toast, useStore } from '../store';
 import { useTurns } from '../turns';
 import { useChat } from './ChatPane';
@@ -142,7 +142,7 @@ export function NewConversationButton() {
     if (!project || running || busy) return;
     setBusy(true);
     try {
-      await api.forgetConversation(project);
+      await agentApi().forgetConversation(project);
       // the record of what ran stays; only the context the next request would continue is let go
       useStore.setState({ conversation: null, runHidden: true, lastRun: null });
       toast(t('prompt.chat.newStarted'), 'info');

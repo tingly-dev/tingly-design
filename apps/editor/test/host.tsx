@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createApi, createDesignClient } from '@dc/api-client';
-import { DesignProvider, DesignEditor, type DesignProviderProps } from '../src/sdk';
+import { DesignProvider, DesignEditor, useAgentSession, type AgentSessionApi, type AgentSlots, type DelegateEvent, type DesignProviderProps } from '../src/sdk';
 import '../src/styles.css';
 
 const root = createRoot(document.querySelector('#mount')!);
@@ -43,6 +43,31 @@ Object.assign(window, {
   mountBackend(project: string, token?: string, prefix = '') {
     const client = createDesignClient({ baseUrl: location.origin + prefix, token });
     root.render(<DesignProvider client={client}><DesignEditor project={project} /></DesignProvider>);
+  },
+  // The host takes over the agent's conversation (agent_host.py): every call lands here, events come from `agentEmit`.
+  mountAgent(project: string, slots: (keyof AgentSlots)[] = []) {
+    const calls: unknown[][] = [];
+    let listen: ((e: DelegateEvent) => void) | null = null;
+    const session: AgentSessionApi = {
+      delegate: async (p, body) => { calls.push(['delegate', p, (body as { prompt: string }).prompt]); return { id: 'h1' }; },
+      delegateMessage: async (_p, id, text) => { calls.push(['message', id, text]); return { ok: true, state: 'queued' }; },
+      respondDelegate: async (_p, id, request, decision) => { calls.push(['respond', id, request, decision]); return { ok: true }; },
+      stopDelegate: async (_p, id) => { calls.push(['stop', id]); return { ok: true }; },
+      transcript: async (p) => { calls.push(['transcript', p]); return [{ id: 'old', agent: 'claude', source: 'editor', prompt: 'Earlier request', state: 'done', startedAt: 1, endedAt: 2, steps: [], files: [], answer: 'Earlier answer' }]; },
+      conversation: async (p) => { calls.push(['conversation', p]); return null; },
+      forgetConversation: async (p) => { calls.push(['forget', p]); return { ok: true }; },
+      subscribe: (p, on) => { calls.push(['subscribe', p]); listen = on; return () => { calls.push(['unsubscribe', p]); listen = null; }; },
+    };
+    const own: AgentSlots = {
+      RequestCard: ({ request, respond }) => <div className="host-request">{request.tool}<button onClick={() => void respond({ allow: true })}>host allow</button></div>,
+      RunCard: null,
+      Transcript: () => {
+        const view = useAgentSession();
+        return <div className="host-transcript">{view.turns.map((t) => <p key={t.id}>{t.prompt}</p>)}<span className="host-pending">{view.pending.length}</span><button onClick={() => void view.send('From the host chat')}>host send</button></div>;
+      },
+    };
+    Object.assign(window, { agentCalls: calls, agentEmit: (e: DelegateEvent) => listen?.(e) });
+    root.render(<DesignProvider client={client} assetBase="/static" agent={{ session, slots: slots.length ? Object.fromEntries(slots.map((k) => [k, own[k]])) : undefined }}><DesignEditor project={project} /></DesignProvider>);
   },
   startTracking: () => listeners.clear(),
   leaks: () => [...listeners].filter(([name, fns]) => fns.size && /:(keydown|keyup|paste|message|pointerdown|pointerup|pointermove|fullscreenchange)$/.test(name)).map(([name]) => name),

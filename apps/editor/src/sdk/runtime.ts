@@ -1,4 +1,41 @@
-import { backendSupports, type PngWorker, type BackendCapabilities } from '@dc/core';
+import type { ComponentType } from 'react';
+import { backendSupports, type AgentDecision, type AgentRequest, type AgentSessionApi, type PngWorker, type Turn, type BackendCapabilities } from '@dc/core';
+
+/** What a chat needs to draw and drive the open project's conversation. */
+export interface AgentSessionView {
+  /** every turn, oldest first: the stored ones with this window's live runs on top */
+  turns: Turn[];
+  /** the turn running now, if any */
+  running: Turn | null;
+  /** requests the agent waits on, in the running turn */
+  pending: AgentRequest[];
+  /** whether there is a conversation the next request continues */
+  continues: boolean;
+  /** the request box's text, shared with the editor's own bar */
+  draft: string;
+  setDraft(text: string): void;
+  /** send a request; the editor adds what the person is looking at (the same reading as `contextRef`) */
+  send(prompt: string): Promise<boolean>;
+  /** a message into the running turn */
+  interject(text: string): Promise<boolean>;
+  stop(): void;
+  respond(requestId: string, decision: { allow: boolean; scope?: 'once' | 'run' }): Promise<boolean>;
+  /** start the next request from a new conversation (the record stays) */
+  newSession(): Promise<void>;
+}
+
+/**
+ * Parts of the built-in agent's UI a host draws itself (.design/agent-host-integration.md §6.5). Each
+ * is optional; what is left out is the editor's own. `RunCard: null` draws no run card over the work.
+ */
+export interface AgentSlots {
+  /** the conversation column's record of turns (the request box stays the editor's, at its foot) */
+  Transcript?: ComponentType<{ view: AgentSessionView }>;
+  /** a request the agent waits on, wherever the editor would draw its card */
+  RequestCard?: ComponentType<{ request: AgentRequest; runId: string; respond: (d: Pick<AgentDecision, 'allow' | 'scope'>) => Promise<boolean> }>;
+  /** the run card above the request bar */
+  RunCard?: ComponentType<{ view: AgentSessionView }> | null;
+}
 
 // Keep the runtime independent of the React entry and its Console imports.
 type Open = (context: { project: string; readOnly: boolean }) => void | Promise<void>;
@@ -22,6 +59,10 @@ export interface EditorHost {
   export?: boolean;
   capabilities?: BackendCapabilities;
   legacyDuplicate?: boolean;
+  /** the host's own agent session: the editor's agent UI speaks to it instead of the server's routes */
+  agentSession?: AgentSessionApi;
+  /** parts of the agent UI the host draws */
+  readonly agentSlots?: AgentSlots;
 }
 export let host: EditorHost | null = null;
 
@@ -50,8 +91,17 @@ export function supports(key: keyof BackendCapabilities): boolean {
 
 /** A host callback and the built-in surface are independent. Neither grants HTTP access. */
 export function builtinEnabled(key: 'agent' | 'git'): boolean {
-  return (key === 'agent' ? host?.builtinAgent : host?.builtinGit) !== false && supports(key);
+  if ((key === 'agent' ? host?.builtinAgent : host?.builtinGit) === false) return false;
+  // a host that brings its own agent session needs no agent on the server; `features.agent: false` still vetoes it
+  if (key === 'agent' && host?.agentSession) return host.agent;
+  return supports(key);
 }
+
+/** The agent's conversation: the host's own session, when it brings one, else the server's routes. */
+export const hostAgentSession = (): AgentSessionApi | undefined => host?.agentSession;
+
+/** A part of the agent UI the host draws, if it draws it. */
+export const agentSlot = <K extends keyof AgentSlots>(key: K): AgentSlots[K] | undefined => host?.agentSlots?.[key];
 
 /** Browser downloads need no server renderer. The host may hide all export controls. */
 export function showExports(): boolean {

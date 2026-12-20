@@ -10,10 +10,12 @@ export const SDK_SURFACE = {
     'NewProjectMenuProps', 'ArchiveHelperOptions', 'ArchiveImportResult', 'PreviewCompleteness', 'PortalLook', 'PortalHostState', 'PortalTokens', 'PortalToken',
     'PortalError', 'PortalAction', 'PortalLabels', 'PortalLabelOverrides', 'PortalLocale'],
   'packages/editor-kit/src/components/ProjectKinds.tsx': ['PROJECT_KINDS', 'ProjectKind', 'getProjectKindInfo', 'ProjectKindIcon'],
-  'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps', 'DesignContextReader'],
+  'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps', 'DesignContextReader',
+    'useAgentSession', 'AgentSessionView', 'AgentSlots', 'AgentSessionApi', 'DelegateEvent'],
   'packages/api-client/src/client.ts': ['DesignClientOptions', 'DesignClient', 'createDesignClient'],
   'packages/core/src/contract.ts': ['API_ROUTES', 'projectRoute', 'ApiClient', 'ApiError', 'ApiAuth', 'Transport',
-    'projectActions', 'backendSupports', 'BackendCapabilities', 'FileState', 'Health', 'ServerEvent', 'PngTask', 'PngWorker'],
+    'projectActions', 'backendSupports', 'BackendCapabilities', 'FileState', 'Health', 'ServerEvent', 'PngTask', 'PngWorker',
+    'AgentSessionApi', 'DelegateEvent', 'AgentDecision', 'AgentRequest', 'Turn'],
 };
 
 export function sdkPublic(_, fail) {
