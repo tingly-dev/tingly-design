@@ -55,3 +55,20 @@ describe('compactTranscript', () => {
     expect(parseTranscript(text)[0].id).toBe('5');
   });
 });
+
+describe('requestsOf', () => {
+  it('pairs each request with its answer, leaving the open ones open', async () => {
+    const { requestsOf } = await import('../src/transcript');
+    const out = requestsOf([
+      { request: { id: 'a', kind: 'approval', tool: 'Bash' }, at: 1 },
+      { say: 'x', at: 2 },
+      { request: { id: 'b', kind: 'approval', tool: 'WebFetch' }, at: 3 },
+      { decision: { id: 'a', allow: true, by: 'person' }, at: 4 },
+      { decision: { id: 'zz', allow: false }, at: 5 },
+    ]);
+    expect(out).toEqual([
+      { request: { id: 'a', kind: 'approval', tool: 'Bash' }, decision: { id: 'a', allow: true, by: 'person' } },
+      { request: { id: 'b', kind: 'approval', tool: 'WebFetch' } },
+    ]);
+  });
+});

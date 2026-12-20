@@ -152,6 +152,20 @@ export default {
     resizeName: 'the conversation',
   },
   /** a message sent into a running Claude Code turn (.design/chat-interject.md) */
+  request: {
+    title: 'Claude Code asks to use {{tool}}',
+    aTool: 'a tool',
+    allow: 'Allow',
+    allowRun: 'Allow for this request',
+    refuse: 'Refuse',
+    waiting: 'Waiting for you: {{tool}}',
+    allowed: 'Allowed {{tool}}',
+    allowedRun: 'Allowed {{tool}} for this request',
+    refused: 'Refused {{tool}}',
+    refusedAuto: '{{tool}} was refused automatically',
+    failed: 'The answer did not reach Claude Code: {{reason}}',
+    label: 'Claude Code is waiting for your answer',
+  },
   interject: {
     sent: 'Inserted — read after the current step',
     queued: 'Queued for after this turn',

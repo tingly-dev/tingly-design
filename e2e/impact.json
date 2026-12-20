@@ -33,6 +33,7 @@
         "side_resize",
         "chat_panel",
         "chat_interject",
+        "agent_requests",
         "follow_up",
         "run_feed",
         "image_gen"
@@ -867,6 +868,7 @@
       "suites": [
         "conversation",
         "chat_interject",
+        "agent_requests",
         "run_feed",
         "follow_up",
         "agent_project",

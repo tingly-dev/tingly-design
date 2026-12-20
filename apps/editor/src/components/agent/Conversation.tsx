@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { alpha, type SxProps, type Theme } from '@mui/material/styles';
 import { Box, Button, CircularProgress, Collapse, IconButton, Stack, Tooltip, Typography } from '@mui/material';
-import { elapsed, type AgentStep, type InterjectionState, type TurnEntry } from '@dc/core';
+import { elapsed, type AgentDecision, type AgentRequest, type AgentStep, type InterjectionState, type TurnEntry } from '@dc/core';
+import { RequestCard, RequestLine } from './RequestCard';
 import { ChatMarkdown } from '../ChatMarkdown';
 import { Check, Chevron, CopyPicture, Failed, Info, Reuse, StepEdit, StepPlan, StepRead, StepRun, StepSearch, UndoAll } from '../icons';
 import { exactLabel, fullLabel, markLabel, nextMidnight, type TimeMark } from './timeMarks';
@@ -470,7 +471,9 @@ export type TurnSegment =
   | { type: 'run'; steps: AgentStep[]; at: number[] }
   | { type: 'say'; text: string; at?: number }
   | { type: 'interject'; text: string; state: InterjectionState; at: number }
-  | { type: 'omitted'; count: number };
+  | { type: 'omitted'; count: number }
+  /** the agent asked the person; `decision` once answered */
+  | { type: 'request'; request: AgentRequest; decision?: AgentDecision };
 
 export function turnSegments(entries: TurnEntry[]): TurnSegment[] {
   const out: TurnSegment[] = [];
@@ -484,6 +487,11 @@ export function turnSegments(entries: TurnEntry[]): TurnSegment[] {
     } else if ('say' in e) out.push({ type: 'say', text: e.say, at: e.at });
     else if ('interject' in e) out.push({ type: 'interject', text: e.interject, state: e.state, at: e.at });
     else if ('omitted' in e) out.push({ type: 'omitted', count: e.omitted });
+    else if ('request' in e) out.push({ type: 'request', request: e.request });
+    else if ('decision' in e) {
+      const asked = out.find((s): s is Extract<TurnSegment, { type: 'request' }> => s.type === 'request' && s.request.id === e.decision.id && !s.decision);
+      if (asked) asked.decision = e.decision;
+    }
   }
   return out;
 }
@@ -498,7 +506,7 @@ export function StreamingBlock({ text }: { text: string }) {
 }
 
 /** A renderer for a turn's segments, shared by the conversation column and the run card. */
-export function SegmentList({ segments, live = false, onReuse }: { segments: TurnSegment[]; live?: boolean; onReuse?: (prompt: string) => void }): ReactNode {
+export function SegmentList({ segments, live = false, runId, onReuse }: { segments: TurnSegment[]; live?: boolean; runId?: string; onReuse?: (prompt: string) => void }): ReactNode {
   const { t } = useTranslation();
   const lastRun = segments.reduce((found, s, i) => (s.type === 'run' ? i : found), -1);
   return (
@@ -507,6 +515,14 @@ export function SegmentList({ segments, live = false, onReuse }: { segments: Tur
         if (s.type === 'run') return <ActivityRun key={i} steps={s.steps} at={s.at} live={live && i === lastRun} />;
         if (s.type === 'say') return <AssistantBlock key={i} text={s.text} at={s.at} say />;
         if (s.type === 'interject') return <InterjectBubble key={i} text={s.text} state={s.state} onReuse={onReuse} />;
+        if (s.type === 'request')
+          return live && runId && !s.decision ? (
+            <RequestCard key={i} runId={runId} request={s.request} />
+          ) : (
+            <div key={i} className="turn-request">
+              <RequestLine request={s.request} decision={s.decision} />
+            </div>
+          );
         return (
           <Typography key={i} className="run-divider" variant="caption" sx={{ color: 'text.secondary' }}>
             {t('prompt.chat.omitted', { count: s.count })}

@@ -140,6 +140,20 @@ export default {
     resizeName: '对话',
   },
   /** 运行中插入的消息（.design/chat-interject.md） */
+  request: {
+    title: 'Claude Code 请求使用 {{tool}}',
+    aTool: '一个工具',
+    allow: '允许',
+    allowRun: '本次请求都允许',
+    refuse: '拒绝',
+    waiting: '等你决定：{{tool}}',
+    allowed: '已允许 {{tool}}',
+    allowedRun: '本次请求已允许 {{tool}}',
+    refused: '已拒绝 {{tool}}',
+    refusedAuto: '{{tool}} 已被自动拒绝',
+    failed: '回答没能送到 Claude Code：{{reason}}',
+    label: 'Claude Code 在等你回答',
+  },
   interject: {
     sent: '已插入，当前步骤结束后读到',
     queued: '已排队，这一轮结束后发送',

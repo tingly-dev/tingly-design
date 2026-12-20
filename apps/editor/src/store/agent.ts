@@ -146,6 +146,10 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
       d.log = i >= 0 ? d.log.map((x, j) => (j === i ? { ...x, state } : x)) : [...d.log, { interject: text, state, at }].slice(-80);
     } else if (e.toolError) {
       d.log = [...d.log, { toolError: e.toolError, at: now }].slice(-80);
+    } else if (e.request) {
+      d.log = [...d.log, { request: e.request, at: now }].slice(-80);
+    } else if (e.decision) {
+      d.log = [...d.log, { decision: e.decision, at: now }].slice(-80);
     } else if (e.step) {
       d.log = [...d.log, { step: e.step, at: now }].slice(-60);
       if (e.step.changed && !d.files.includes(e.step.changed)) d.files = [...d.files, e.step.changed];

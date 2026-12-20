@@ -50,6 +50,19 @@ export interface Turn {
   files: string[];
 }
 
+/** Each request the agent made in a turn, with its answer once there is one (in the order asked). */
+export function requestsOf(entries: TurnEntry[]): { request: AgentRequest; decision?: AgentDecision & { id: string } }[] {
+  const out: { request: AgentRequest; decision?: AgentDecision & { id: string } }[] = [];
+  for (const e of entries) {
+    if ('request' in e) out.push({ request: e.request });
+    else if ('decision' in e) {
+      const r = out.find((x) => x.request.id === e.decision.id && !x.decision);
+      if (r) r.decision = e.decision;
+    }
+  }
+  return out;
+}
+
 /** What is kept: the most recent turns, each with its steps and words cut to a size. */
 export const TRANSCRIPT_LIMITS = { turns: 200, steps: 300, text: 4000 } as const;
 

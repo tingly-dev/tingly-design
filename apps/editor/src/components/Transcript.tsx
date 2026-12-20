@@ -89,7 +89,7 @@ export function TurnBody({ turn, latest, onOpen, onReuse }: { turn: Turn } & Act
         '@media (hover: none)': { '& .turn-actions': { opacity: 1 }, '& .message-actions': { opacity: 1, pointerEvents: 'auto' } },
       }}
     >
-      <SegmentList segments={shown} live={running} onReuse={onReuse} />
+      <SegmentList segments={shown} live={running} runId={turn.id} onReuse={onReuse} />
       {running && streamText && <StreamingBlock text={streamText} />}
       {running && <WorkingLine verb={workingVerb(turn.steps)} since={turn.startedAt} />}
       {!running && answer && (

@@ -1210,3 +1210,92 @@ button.file-chip:hover {
   align-items: center;
   min-width: 0;
 }
+
+
+/* the agent asks the person before a tool it was not given (.design/agent-host-integration.md; UI canvas "Conversation transcript" §6) */
+.agent-requests {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.agent-request {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warn) 9%, var(--panel));
+  color: var(--ink);
+}
+
+.agent-request-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.agent-request-title svg {
+  flex: none;
+  color: var(--warn);
+}
+
+.agent-request-detail {
+  display: block;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--warn) 25%, var(--line));
+  border-radius: 6px;
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.agent-request-reason {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.agent-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agent-request-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.agent-request-line.allowed {
+  color: var(--ok);
+}
+
+.agent-request-line.refused {
+  color: var(--danger);
+}
+
+.agent-request-line.auto {
+  color: var(--muted);
+}
+
+.agent-request-line.waiting {
+  color: var(--warn);
+}
+
+.runfeed.compact .run-steps.records .run-asked .agent-request-line {
+  font-size: 12px;
+  line-height: 1.3;
+}

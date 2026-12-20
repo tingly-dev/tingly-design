@@ -27,6 +27,8 @@ const out = (o) => console.log(JSON.stringify(o));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let prompt = '';
+/** Answers to the control requests it made (`can_use_tool`), by request id. */
+const controlAnswers = new Map();
 /** Messages the person sent into the running turn, in order; each is echoed when the model takes it up. */
 const inserted = [];
 let firstMessage;
@@ -45,6 +47,11 @@ function readStdin() {
       try {
         m = JSON.parse(line);
       } catch {
+        continue;
+      }
+      if (m.type === 'control_response') {
+        const r = m.response ?? {};
+        controlAnswers.get(r.request_id)?.(r.response ?? {});
         continue;
       }
       if (m.type !== 'user') continue;
@@ -150,6 +157,25 @@ if (waitFor) {
   log({ ev: 'read', path: waitFor, text: fresh() ? fs.readFileSync(waitFor, 'utf8') : null });
 }
 
+// `FAKE_ASK: <tool>`: a tool the run was not given. With `--permission-prompt-tool stdio` it asks the host
+// (a can_use_tool control request) and waits for the answer, as Claude Code does; without it, refused.
+let askWords = '';
+const askTool = /FAKE_ASK: (\S+)/.exec(prompt)?.[1];
+if (askTool) {
+  if (argOf('--permission-prompt-tool') === 'stdio' && streaming) {
+    const request_id = `fakeq-${randomUUID().slice(0, 8)}`;
+    const answered = new Promise((r) => controlAnswers.set(request_id, r));
+    out({ type: 'control_request', request_id, request: { subtype: 'can_use_tool', tool_name: askTool, input: { command: `${askTool.toLowerCase()} --fake` }, description: `the fake wants ${askTool}`, tool_use_id: 'toolu_fake_ask' } });
+    log({ ev: 'asked', tool: askTool, request_id });
+    const res = await Promise.race([answered, sleep(120_000).then(() => ({ behavior: 'deny', message: 'fake timeout' }))]);
+    log({ ev: 'answered', tool: askTool, res });
+    askWords = res.behavior === 'allow' ? `Allowed ${askTool}` : `Refused: ${res.message}`;
+  } else {
+    log({ ev: 'denied', tool: askTool });
+    askWords = `Refused: no one to ask`;
+  }
+}
+
 // HOLD/SLOW: keep working long enough for the suite to send a message into the running turn
 if (/HOLD|SLOW/.test(prompt)) {
   const until = Date.now() + 8000;
@@ -198,7 +224,9 @@ const answer = markdown
       '<style>body { display: none }</style>',
       '<a href="javascript:window.__xss = 3">原始链接</a>',
     ].join('\n')
-  : seen.length
+  : askWords
+    ? askWords
+    : seen.length
     ? `收到 ${1 + seen.length} 条要求。with the inserted message: ${seen.join(' | ')}`
     : 'ok';
 const answerChunks = answer;

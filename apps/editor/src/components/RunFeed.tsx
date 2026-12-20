@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import type { TurnEntry, Verification } from '@dc/core';
+import { requestsOf, type AgentDecision, type TurnEntry, type Verification } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { CircularProgress, Typography } from '@mui/material';
 import { openChatAt, toast, useStore } from '../store';
@@ -8,6 +8,7 @@ import { undo, undoDelegate } from '../editEngine';
 import type { DelegateState, JqState } from '../store/agent';
 import { IconButton } from './ui/IconButton';
 import { Notice, ToolRow, elapsedLabel, summarizeSteps, summaryText } from './agent/Conversation';
+import { PendingRequests, RequestLine } from './agent/RequestCard';
 import { ArrowDown, Chevron, Close, Conversation, Done, Failed, Reuse, Spinner, StepSay, Undo, UndoAll } from './icons';
 
 /**
@@ -128,7 +129,7 @@ export function VerificationLine({ v }: { v?: Verification }) {
  * words and a message sent into the turn stay one plain line; an omitted count is one line too.
  * Every row opens the conversation at this turn.
  */
-function CompactEntry({ e, current, onReuse, onOpenTurn }: { e: TurnEntry; current: boolean; onReuse?: (p: string) => void; onOpenTurn: () => void }) {
+function CompactEntry({ e, current, decision, onReuse, onOpenTurn }: { e: TurnEntry; current: boolean; decision?: AgentDecision; onReuse?: (p: string) => void; onOpenTurn: () => void }) {
   const { t } = useTranslation();
   const row = {
     role: 'button' as const,
@@ -183,8 +184,14 @@ function CompactEntry({ e, current, onReuse, onOpenTurn }: { e: TurnEntry; curre
         )}
       </li>
     );
-  // a question to the person and its answer are drawn by the run card's request row, not as a record
-  if ('request' in e || 'decision' in e) return null;
+  // a question to the person leaves one line (the card above the records answers it); its answer is that line's state
+  if ('request' in e)
+    return (
+      <li className="run-step run-asked compact" {...row}>
+        <RequestLine request={e.request} decision={decision} />
+      </li>
+    );
+  if ('decision' in e) return null;
   return (
     <li className="run-divider compact" {...row}>
       {t('prompt.chat.omitted', { count: e.omitted })}
@@ -218,7 +225,9 @@ function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) =
         ? t('prompt.run.stopped')
         : t('prompt.run.claudeFailed');
   const note = !running && d.state !== 'done' ? (d.state === 'stopped' ? t('prompt.run.stoppedNote') : firstLine(d.result ?? '')) : '';
-  const waiting = running && (!last || 'say' in last || 'interject' in last || quiet >= 8);
+  const answers = new Map(requestsOf(d.log).map((r) => [r.request.id, r.decision]));
+  const asking = running && [...answers.values()].some((x) => !x);
+  const waiting = running && !asking && (!last || 'say' in last || 'interject' in last || quiet >= 8);
 
   return (
     <section className={`runfeed compact ${running ? 'running' : d.state}`} data-state={d.state} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
@@ -258,11 +267,12 @@ function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) =
         </span>
       </header>
       {!running && <VerificationLine v={d.verification} />}
+      {running && <PendingRequests runId={d.id} entries={d.log} />}
       {(d.log.length > 0 || running) && (
         <div className="run-records">
           <ol className="run-steps records" ref={list} onScroll={onScroll} onMouseDown={(e) => e.preventDefault()} aria-label={t('prompt.feed.records')}>
             {d.log.map((e, i) => (
-              <CompactEntry key={i} e={e} current={running && i === d.log.length - 1 && 'step' in e} onReuse={onReuse} onOpenTurn={() => openAt(d.id)} />
+              <CompactEntry key={i} e={e} current={running && i === d.log.length - 1 && 'step' in e} decision={'request' in e ? answers.get(e.request.id) : undefined} onReuse={onReuse} onOpenTurn={() => openAt(d.id)} />
             ))}
             {waiting && (
               <li className="run-wait">

@@ -106,6 +106,16 @@
       "conversation"
     ]
   },
+  "Agent 请求审批": {
+    "design": [
+      "agent_requests"
+    ],
+    "slides": "not yet: the card is drawn by the shared RunFeed and TurnBody every kind mounts; agent_requests checks it on a canvas",
+    "design-system": "not yet: the card is drawn by the shared RunFeed and TurnBody every kind mounts; agent_requests checks it on a canvas",
+    "dashboard": "not yet: the card is drawn by the shared RunFeed and TurnBody every kind mounts; agent_requests checks it on a canvas",
+    "docs": "not yet: the card is drawn by the shared RunFeed and TurnBody every kind mounts; agent_requests checks it on a canvas",
+    "motion": "not yet: the card is drawn by the shared RunFeed and TurnBody every kind mounts; agent_requests checks it on a canvas"
+  },
   "手写 jQuery": {
     "design": [
       "e2e"
