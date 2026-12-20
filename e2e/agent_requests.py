@@ -97,7 +97,7 @@ async def run(b, lang):
     if SHOTS:
         await pg.locator('.turn-body.running').screenshot(path=os.path.join(SHOTS, f'request-chat-{lang}-light.png'))
     await chat_card.get_by_role('button', name='拒绝' if zh else 'Refuse').click()
-    await expect(pg.locator('.turn-body .turn-request .agent-request-line.refused')).to_be_visible(timeout=15000)
+    await expect(pg.locator('.turn-body .turn-request .agent-request-line.refused').last).to_be_visible(timeout=15000)
     answered = [c for c in calls()[mark:] if c.get('ev') == 'answered']
     check(f'{lang}: a refusal reaches the CLI', bool(answered) and answered[-1]['res'].get('behavior') == 'deny')
     deadline = time.time() + 15
