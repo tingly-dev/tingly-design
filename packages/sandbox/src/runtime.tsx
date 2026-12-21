@@ -189,6 +189,9 @@ function boardHead() {
   injectFaces(current.faces);
 }
 
+/** Counts render() calls: each one lets the error boundary try the page again. */
+let renderRev = 0;
+
 function render() {
   const doc = docFor(current.source);
   post({ dc: 'error', message: doc.errors.length ? doc.errors.join('\n') : null });
@@ -202,7 +205,7 @@ function render() {
   // edits land element by element without the artboard — its pictures, embeds and text — flashing
   const body = <DcComponent source={current.source} file={current.file} props={props} ctx={current.ctx()} />;
   const tree = (
-    <Boundary key={renderKey} file={current.file}>
+    <Boundary key={renderKey} file={current.file} rev={++renderRev}>
       {doc.slide ? <div className="dc-slide-host">{body}</div> : body}
       <Committed source={current.source} />
     </Boundary>
