@@ -5,6 +5,9 @@
  *
  * - A page that threw (an agent's edit left the script half-written for a moment) must draw again
  *   once its file is whole: the error box may not outlive the source that caused it.
+ * - A message that only moves the selection draws nothing again: the runtime compares what it was
+ *   handed by value (postMessage copies every object), so a scene's timing is not rebuilt on a click,
+ *   while a real change to the boards, pictures or content.json values still draws.
  *
  * The browser as agreement.test.ts finds it (its headless shell first, which starts under a long
  * TMPDIR); without one the test is skipped and says so.
@@ -166,6 +169,52 @@ describe.skipIf(!chrome)('runtime render', () => {
     expect(await drawn(page)).toContain('failed');
     await render(page, c, src, { props: { n: 2 } });
     expect(await drawn(page)).toContain('n=2');
+    await page.close();
+  });
+
+  const renders = (page: Page) => page.evaluate(() => (window as unknown as { msgs: { dc?: string }[] }).msgs.filter((m) => m.dc === 'error').length);
+  const send = (page: Page, c: Case, source: string, more: Record<string, unknown>) =>
+    page.evaluate(
+      ([file, source, extra]) => (document.getElementById('f') as HTMLIFrameElement).contentWindow!.postMessage({ dc: 'render', file, source, files: { 'b.dc.html': '<x-dc><p>b</p></x-dc>' }, props: {}, mode: 'edit', selected: null, content: { greeting: 'hi' }, ...extra }, '*'),
+      [c.file, source, { ...c.extra, ...more }] as const,
+    );
+
+  for (const c of CASES.filter((x) => !x.name.includes('throws'))) {
+    it(`${c.name.split(',')[0]}: ten selection-only messages draw it once`, async () => {
+      const page = await open();
+      const src = c.good('selected');
+      await send(page, c, src, {});
+      await page.waitForTimeout(300);
+      const first = await renders(page);
+      expect(first).toBe(1);
+      // the scene's running animations, to see whether a click rebuilds them
+      await page.frames()[1].evaluate(() => ((window as unknown as { kept: Animation[] }).kept = document.getAnimations()));
+      for (let i = 0; i < 10; i++) {
+        await send(page, c, src, { selected: i % 2, selection: [i % 2] });
+        await page.waitForTimeout(40);
+      }
+      await page.waitForTimeout(300);
+      expect(await renders(page)).toBe(first);
+      expect(await page.frames()[1].evaluate(() => { const kept = (window as unknown as { kept: Animation[] }).kept; const now = document.getAnimations(); return kept.every((a) => now.includes(a)); })).toBe(true);
+      expect(await drawn(page)).toContain('selected');
+      await page.close();
+    });
+  }
+
+  it('canvas artboard: a real change to the boards, pictures or content values still draws', async () => {
+    const c = CASES[0];
+    const page = await open();
+    const src = c.good('values');
+    await send(page, c, src, {});
+    await page.waitForTimeout(300);
+    const first = await renders(page);
+    for (const more of [{ files: { 'b.dc.html': '<x-dc><p>b2</p></x-dc>' } }, { images: { 'uploads/a.png': 'data:,' } }, { content: { greeting: 'hello' } }]) {
+      const before = await renders(page);
+      await send(page, c, src, more);
+      await page.waitForTimeout(200);
+      expect(await renders(page), JSON.stringify(more)).toBe(before + 1);
+    }
+    expect(await renders(page)).toBe(first + 3);
     await page.close();
   });
 });

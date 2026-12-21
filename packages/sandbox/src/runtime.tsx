@@ -1581,6 +1581,14 @@ const exportCtx: ExportCtx = {
 
 // --------------------------------------------------------------- messages
 
+/** Two maps of strings (board sources, pictures as data URLs) hold the same entries. */
+function sameStrings(a: Record<string, string> | undefined, b: Record<string, string> | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
+}
+
 function onMessage(m: ToRuntime) {
   if (m.dc === 'render') {
     if (current.editing) {
@@ -1590,24 +1598,30 @@ function onMessage(m: ToRuntime) {
     const slide = m.slide ?? null;
     const motion = m.motion ?? null;
     const drawn = (x: MotionStageInfo | null) => (x ? JSON.stringify([x.format, x.formats, x.size]) : '');
+    // by value: postMessage hands every object over as a fresh copy, so a selection-only message
+    // would otherwise look like a new page and draw it all again (a scene's timing rebuilt included)
     const changed =
       m.source !== current.source ||
-      m.files !== current.files ||
+      !sameStrings(m.files, current.files) ||
       JSON.stringify(m.props) !== JSON.stringify(current.props) ||
       m.mode !== current.mode ||
       JSON.stringify(slide) !== JSON.stringify(current.slide) ||
       (m.faces ?? '') !== current.faces ||
       (m.base ?? '') !== current.base ||
-      m.images !== current.images ||
+      !sameStrings(m.images, current.images) ||
       drawn(motion) !== drawn(current.motion) ||
-      (m.content ?? null) !== contentRef.last;
+      JSON.stringify(m.content ?? null) !== JSON.stringify(contentRef.last);
     contentRef.last = m.content ?? null;
     setContentValues(m.content);
     if (m.mode !== current.mode || m.source !== current.source) current.step = 0;
     Object.assign(current, { file: m.file, source: m.source, files: m.files, props: m.props, mode: m.mode, selected: m.selected, selection: m.selection ?? (m.selected != null ? [m.selected] : []), slide, faces: m.faces ?? '', base: m.base ?? '', images: m.images, motion });
     document.documentElement.dataset.mode = m.mode;
     if (changed) render();
-    else showTime();
+    else {
+      // only the selection (or the stage's playhead) moved: show it, tell the panel at once
+      showTime();
+      inspect();
+    }
   } else if (m.dc === 'select') {
     current.selected = m.tid;
     current.selection = m.selection ?? (m.tid != null ? [m.tid] : []);

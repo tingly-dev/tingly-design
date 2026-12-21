@@ -1,7 +1,8 @@
 """End-to-end checks for the motion editor's layer-04 controls (`.design/motion-stack.md` §6): the
 curve / spring editor, trying presets on the stage before picking one, staggering a multi-selection,
 zooming the timeline to a scene, the magic-move marker on a transition, the motion path drawn on
-the stage and a scene's beats on the timeline (layer 08). Works on a scratch piece it writes itself (`projects/zz-motion-editor`) and removes after.
+the stage and a scene's beats on the timeline (layer 08), and that clicking elements on the stage only moves the selection:
+the scene is not drawn again and its running animations are the same ones (no flash). Works on a scratch piece it writes itself (`projects/zz-motion-editor`) and removes after.
 Run with `pnpm dev` up: python3 e2e/motion_editor.py  (or `pnpm e2e motion_editor`)."""
 import json, os, re, shutil, asyncio
 from playwright.async_api import async_playwright, expect
@@ -93,6 +94,23 @@ async def run_lang(pg, lang):
     stage = pg.frame_locator('.medit iframe')
     await expect(stage.locator('#title')).to_be_visible(timeout=20000)
     await pg.wait_for_timeout(800)
+
+    # --- a click on the stage only moves the selection ------------------------------------------------
+    # the runtime reports its error state once per full draw: count those, and keep the scene's animations
+    await pg.evaluate("""() => { window.__draws = 0; const fr = document.querySelector('.medit iframe');
+        addEventListener('message', (e) => { if (e.source === fr.contentWindow && e.data && e.data.dc === 'error') window.__draws++; }); }""")
+    await stage.locator('body').evaluate('() => { window.__kept = document.getAnimations(); }')
+    for sel in ('#c1', '#c2', '#title', '#c3'):
+        x, y = await stage_point(pg, sel)
+        await pg.mouse.click(x, y)
+        await pg.wait_for_timeout(250)
+    picked = await pg.evaluate("() => window.__dc.getState().selection")
+    check(f'[{lang}] clicking on the stage selects the element', bool(picked) and picked.get('kind') == 'el', str(picked))
+    draws = await pg.evaluate('() => window.__draws')
+    check(f'[{lang}] four clicks on the stage draw the scene again 0 times', draws == 0, str(draws))
+    kept = await stage.locator('body').evaluate('() => { const now = document.getAnimations(); return window.__kept.length > 0 && window.__kept.every((a) => now.includes(a)); }')
+    check(f'[{lang}] the scene keeps its running animations through the clicks', kept)
+    await pg.keyboard.press('Escape')
 
     # --- the curve / spring editor ------------------------------------------------------------------
     await select(pg, ['title'])
