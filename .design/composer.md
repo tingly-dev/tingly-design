@@ -96,19 +96,42 @@ TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行
 - **与旧模型的关系**：原来的 `freshNext`（只对下一条请求生效）删除，编辑器不再发送 `fresh: true`；服务端仍接受 `fresh`，供命令行 / MCP / 其他调用方使用。对话栏里的“新对话”分隔线仍由服务端记录的 `continued: false` 决定，语义不变。
 - **不提供**“清空记录 / 删除历史”按钮：记录是产物的一部分，真要删是删 `.transcript.jsonl`（[chat-panel.md](./chat-panel.md) §3.4）。
 
-## 5. 与 Tingly Box 的取舍
+## 5. 注册的控件，以及与 Tingly Box 的取舍
+
+**卡片里除输入框、回形针与发送 / 停止之外，每个控件都是注册上去的**（`components/composerFeatures.tsx`，契约在 `sdk/runtime.ts` 的 `ComposerFeature`）。请求栏只画注册了的；没人注册的，就没有。这样两边的 composer 能逐个控件地靠拢，都有的功能按注册加入，而不是 Design 内置。
+
+```ts
+interface ComposerFeature {
+  id: string;                              // 编辑器自己的叫 design.<name>
+  slot?: 'head' | 'tools' | 'options' | 'setup';   // 头左、头右工具、书写行下一行、那一行的末端
+  order?: number;                          // 编辑器的 0–90，宿主默认 100
+  when?(ctx): boolean;                     // 不成立就不画，也不收键
+  Component?: ComponentType<{ ctx }>;
+  onKeyDown?(e, ctx): boolean;             // 输入框里的键，先于栏自己的（Enter 发送、Esc 放开）；true 表示已处理
+}
+// ctx: kind、inPane、running、disabled、focused、text / setText、focus()
+```
+
+| id | 槽 | 说明 |
+|---|---|---|
+| `design.target` | head | 各类型的目标 chip（`PromptBar` / `AskClaude` 的 `head`） |
+| `design.enterHint` | tools | Enter 提示，仅浮动栏、有焦点、没在运行时 |
+| `design.dock` | tools | 停靠 / 移回 |
+| `design.newConversation` | tools | 新对话 |
+| `design.barTools` | tools | 历史与折叠（对话列底部没有） |
+| `design.references` | options | 引用 |
+| `design.imageGen` | options | ImageGen |
+| `design.setup` | setup | 没有 `claude` 命令时的“去设置” |
+
+**宿主**用 `DesignProvider` 的 `agent={{ composer: { features, omit } }}` 加自己的控件、按 id 去掉编辑器的。比如 TB 嵌入时加 profile / 模型 / effort 选择器（`options`）、Up/Down 历史（只有 `onKeyDown`），去掉 `design.dock`。斜杠命令、`/btw`、ghost suggestion 这些 TB 有、TD 没有的能力也按同一方式由宿主注册，独立版里就没有。`apps/editor/test/agent_host.py` 第 4 段检查。
+
+**收敛的路径**：契约先在 TD 这边；TB 的 `Composer` 之后改成同一套注册（它的 `context` / `leftSlot` / `modelSlot` 本来就是插槽），两边共有的控件再从 TB 同步、不再逐值移植。TB 侧还没动。
 
 **照搬**：Paper 的圆角 / 内边距 / 边框 / 焦点环 / 阴影、30px 圆形按钮、发送与停止配色、
 14px/1.65 输入、Inter 字体、附件 chip、拖入虚线、thread grid 的书写行与“长文字下沉”、
 工具行 chip 的 12px 文本按钮形态。
 
-**编辑器自有**：头部这一行（目标 chip 与停靠 / 历史 / 折叠）是编辑器产品的需要，TB 用
-`context` 行承载同类内容；对话 / 引用 / ImageGen 是编辑器的设置 chip，用 TB 工具栏按钮的样式，
-放在书写行下方（TB 把同类 picker 放在卡片下方）。
-**不采用**：斜杠命令 / `+` 技能菜单、发送方式下拉、ghost suggestion、Up/Down 历史、`/btw`、
-模型 / effort 选择器——与本产品请求模型或当前阶段不符（skills 不在本次范围）。
-
-**仍不同**：设备/模型列（TB 的 `modelSlot` / 行下 picker）不存在；运行卡片是编辑器自有的一层（它要浮在栏上、折叠成一行），但卡片里的记录行与合计复用 TB transcript 的 `ToolRow` / `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`）；
+**仍不同**：TB 的头部 `context` 行装选择器，TD 的头部装目标 chip 与工具；设置 chip 在书写行下方、卡片之内（TB 放在卡片下方）；运行卡片是编辑器自有的一层（它要浮在栏上、折叠成一行），但卡片里的记录行与合计复用 TB transcript 的 `ToolRow` / `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`）；
 头部工具按钮用编辑器自己的 `.ib`（24px），不是 TB 的 MUI 图标按钮。
 
 ## 6. 参考实现与取舍（调研）

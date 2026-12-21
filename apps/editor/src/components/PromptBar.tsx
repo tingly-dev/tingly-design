@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { elementLabel, attr, type Attachment } from '@dc/core';
 import { display, parsed, useCanvas, useStore } from '../store';
 import { delegateToClaude } from '../claude';
-import { KindRequestOptions, KindRequestSetup, useKindRequest } from './KindRequest';
+import { useKindRequest } from './KindRequest';
 import { RequestBar } from './RequestBar';
 import { promptBoard } from './canvas/boardRead';
 
@@ -79,8 +79,6 @@ export function PromptBar() {
           )}
         </span>
       }
-      options={<KindRequestOptions />}
-      picker={why && <KindRequestSetup />}
       placeholder={why ?? placeholder}
       disabled={disabled}
       busyRun={claude.busyRun}

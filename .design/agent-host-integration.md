@@ -219,7 +219,7 @@ export interface AgentSessionApi extends Pick<ApiClient, 'delegate' | 'delegateM
   subscribe?(p: string, on: (e: DelegateEvent) => void): () => void;   // 运行的事件，服务器 delegate 事件的形状
 }
 
-<DesignProvider client={client} agent={{ session?: AgentSessionApi; slots?: AgentSlots }} />
+<DesignProvider client={client} agent={{ session?: AgentSessionApi; slots?: AgentSlots; composer?: { features?: ComposerFeature[]; omit?: string[] } }} />
 
 export function useAgentSession(): AgentSessionView;   // turns, running, pending, continues, draft / setDraft,
                                                        // send(prompt)（TD 补上当前目标）, interject, stop, respond, newSession
@@ -236,6 +236,7 @@ export interface AgentSlots {
 - **记录归宿主**：宿主接管会话时，服务器不跑 agent，也不写 `.transcript.jsonl` / `.claude-session.json`——这一点不靠开关，而是构造上成立：编辑器根本不向服务器发这些请求。记录由宿主的 `transcript` 返回。
 - **门控**：有 `agent.session` 时，内建 agent 的 UI 不再看服务器的 `agent` 能力，只看 `features.agent` / `builtinAgent`；服务器的其它 agent 功能（图片生成、引用、AI 设置）仍按服务器能力门控。`session` 换了会重开项目，`slots` 随时可换。
 - **插槽**：缺省的部分是 TD 自己的；插槽组件里用 `useAgentSession()` 读同一状态。
+- **请求栏的控件是注册的**（[composer.md](./composer.md) §5）：宿主不替换 composer，只往里加自己的控件（模型 / profile 选择器、历史回填、命令），按 id 去掉 TD 的；没注册的就没有。两边的 composer 按这个契约逐步收敛，而不是一边内置另一边的功能。
 
 `features.agent` / `builtinAgent` / `onOpenChat` / `contextRef` 语义不变。
 
@@ -286,7 +287,7 @@ export interface AgentSlots {
   - **brief 与 lease**：`POST P/agent/brief`（宿主自己的 agent 拿到与内建运行相同的提示、系统提示和工具，不带本服务的脚本和命令行；`{dir, prompt, systemPrompt, allowedTools, addDirs}`），`POST|DELETE P/agent/lease[/{id}]`（core `agentLease.ts`：一次一个、内建运行时拒绝、HTTP 的 1 s–5 min 过期、进程内的不过期；持有期间内建运行与等 agent 的外部编辑都答 409 `agentHeld`，变化记为 agent 的）。Go 不需要 `Options.Agent` 就提供这两项（health `agentBrief` / `agentLease`），进程内宿主用 `Handler.Brief` / `Handler.Lease`。
 - **第 4 期（已实施）**：独立版的审批卡，和宿主接管会话。
   - **审批卡**：编辑器来的请求在流式运行时带 `--permission-prompt-tool stdio`（`approvalsFor(source)`；命令行、MCP 来的请求和退回一次性运行时不带，仍由 CLI 直接拒绝），Claude Code 的 `can_use_tool` 经会话层变成 `request`；运行卡在记录上方、对话里的这一轮各画同一张卡（`agent/RequestCard.tsx`：工具名、它要做的事、agent 的理由，三个按钮：允许 / 本次请求都允许 / 拒绝），回答走 `respondDelegate`，答过之后卡变成记录里的一行（已允许、本次请求已允许、已拒绝、已被自动拒绝、等你决定）。UI 画布 “Conversation transcript” 的第 6 节画了它；`e2e/agent_requests.py`。
-  - **宿主接管会话**：按 §6.5 实现：`DesignProvider` 的 `agent={{ session, slots }}`、编辑器的 `agentApi()`（`apps/editor/src/agentApi.ts`）、`useAgentSession`（`agentSession.ts`）、三个插槽（`RunFeed`、`ChatBody`、`RequestCard` 各查一次 `agentSlot`）；SDK 导出 `useAgentSession`、`AgentSessionView`、`AgentSlots`、`AgentSessionApi`、`DelegateEvent`。`apps/editor/test/agent_host.py` 用页面里的假会话检查：默认 UI 走宿主会话（发送、请求卡、回答、记录）、宿主的记录与请求卡插槽、`RunCard: null`、关项目退订、服务器从没被问到 agent 的路由。
+  - **宿主接管会话**：按 §6.5 实现：`DesignProvider` 的 `agent={{ session, slots }}`、编辑器的 `agentApi()`（`apps/editor/src/agentApi.ts`）、`useAgentSession`（`agentSession.ts`）、三个插槽（`RunFeed`、`ChatBody`、`RequestCard` 各查一次 `agentSlot`）；SDK 导出 `useAgentSession`、`AgentSessionView`、`AgentSlots`、`AgentSessionApi`、`DelegateEvent`，以及请求栏的注册契约 `ComposerFeature`、`ComposerContext`、`ComposerSlot`、`ComposerConfig`（`agent.composer`）。`apps/editor/test/agent_host.py` 用页面里的假会话检查：默认 UI 走宿主会话（发送、请求卡、回答、记录）、宿主的记录与请求卡插槽、`RunCard: null`、关项目退订、服务器从没被问到 agent 的路由。
 - **Goja 的实测耗时**：一轮流式（965 个输入：40 段回答各 20 个流式片段、40 次工具调用与结果、结果与结束）在 Goja 里约 65–70 ms，平均每个输入约 70 µs，最慢约 1 ms（80 核主机、负载约 3）；同一轮在 Node 里约 4–5 ms。差十几倍，但比 agent 吐行的间隔（几十毫秒）小两个数量级，所以采用“每个请求一个常驻 VM、状态不出 VM”，不需要再优化。新建一个装好 core 的 VM 约 70 ms：Go 留着最多两个用过的 VM（`agents.vms`，不用 `sync.Pool`，因为它在 GC 时清空），并在 `NewHandler` 时预热一个，所以请求通常不等 VM。
 
 迁移说明：

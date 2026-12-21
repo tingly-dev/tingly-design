@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createApi, createDesignClient } from '@dc/api-client';
-import { DesignProvider, DesignEditor, useAgentSession, type AgentSessionApi, type AgentSlots, type DelegateEvent, type DesignProviderProps } from '../src/sdk';
+import { DesignProvider, DesignEditor, useAgentSession, type AgentSessionApi, type AgentSlots, type ComposerConfig, type DelegateEvent, type DesignProviderProps } from '../src/sdk';
 import '../src/styles.css';
 
 const root = createRoot(document.querySelector('#mount')!);
@@ -45,7 +45,7 @@ Object.assign(window, {
     root.render(<DesignProvider client={client}><DesignEditor project={project} /></DesignProvider>);
   },
   // The host takes over the agent's conversation (agent_host.py): every call lands here, events come from `agentEmit`.
-  mountAgent(project: string, slots: (keyof AgentSlots)[] = []) {
+  mountAgent(project: string, slots: (keyof AgentSlots)[] = [], withComposer = false) {
     const calls: unknown[][] = [];
     let listen: ((e: DelegateEvent) => void) | null = null;
     const session: AgentSessionApi = {
@@ -67,7 +67,15 @@ Object.assign(window, {
       },
     };
     Object.assign(window, { agentCalls: calls, agentEmit: (e: DelegateEvent) => listen?.(e) });
-    root.render(<DesignProvider client={client} assetBase="/static" agent={{ session, slots: slots.length ? Object.fromEntries(slots.map((k) => [k, own[k]])) : undefined }}><DesignEditor project={project} /></DesignProvider>);
+    // the host's own controls in the request bar: a model chip, Up recalls the last request, no dock and no references
+    const composer: ComposerConfig = {
+      omit: ['design.dock', 'design.references'],
+      features: [
+        { id: 'host.model', slot: 'options', Component: ({ ctx }) => <button className="host-model" onClick={ctx.focus}>model · {ctx.kind}</button> },
+        { id: 'host.history', onKeyDown: (e, ctx) => { if (e.key !== 'ArrowUp' || ctx.text) return false; e.preventDefault(); ctx.setText('Recalled request'); return true; } },
+      ],
+    };
+    root.render(<DesignProvider client={client} assetBase="/static" agent={{ session, slots: slots.length ? Object.fromEntries(slots.map((k) => [k, own[k]])) : undefined, composer: withComposer ? composer : undefined }}><DesignEditor project={project} /></DesignProvider>);
   },
   startTracking: () => listeners.clear(),
   leaks: () => [...listeners].filter(([name, fns]) => fns.size && /:(keydown|keyup|paste|message|pointerdown|pointerup|pointermove|fullscreenchange)$/.test(name)).map(([name]) => name),

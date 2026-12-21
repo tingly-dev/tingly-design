@@ -121,7 +121,7 @@ export function emitSdkTypes(root, outdir) {
       if (source === react) {
         contents += "export { DesignCreateProjectDialog, type DesignCreateProjectDialogProps } from './create';\n";
         contents = contents.replace(/(['"])\.\/runtime\1/g, "'./agent'");
-        contents += "export { useAgentSession, type AgentSessionView, type AgentSlots } from './agent';\nexport type { AgentSessionApi, DelegateEvent } from '@dc/core';\n";
+        contents += "export { useAgentSession, type AgentSessionView, type AgentSlots, type ComposerConfig, type ComposerContext, type ComposerFeature, type ComposerSlot } from './agent';\nexport type { AgentSessionApi, DelegateEvent } from '@dc/core';\n";
       }
     }
     if (source === preview) contents = contents.replace("from '@dc/core'", "from './launcher'");
@@ -133,7 +133,7 @@ export function emitSdkTypes(root, outdir) {
   });
   if (extra.length) {
     const path = join(outdir, 'agent.d.ts');
-    writeFileSync(path, `import type { ComponentType } from 'react';\nimport type { AgentDecision, AgentRequest, AgentSessionApi, Turn } from './contract.js';\n${extra.join('\n')}\n`);
+    writeFileSync(path, `import type { ComponentType, KeyboardEvent } from 'react';\nimport type { AgentDecision, AgentRequest, AgentSessionApi, Turn } from './contract.js';\n${extra.join('\n')}\n`);
     written.push(path);
   }
   if (result.diagnostics.length) throw new Error(result.diagnostics.map(d => d.messageText).join('\n'));

@@ -106,6 +106,20 @@ with sync_playwright() as pw:
     page.wait_for_function("agentCalls.some(c => c[0] === 'respond')")
     assert ['respond', 'h1', 'r3', {'allow': True}] in calls(), calls()
 
+    # 4. the request bar draws only registered controls: the host adds a chip and a key, and leaves out the dock and references
+    page.evaluate("mountAgent('four', [], true)")
+    expect(text).to_have_text('four', timeout=15000)
+    page.wait_for_function("agentCalls.some(c => c[0] === 'subscribe')")
+    bar = page.locator('.prompt, .chat-composer').first
+    expect(bar.locator('.host-model')).to_have_text('model · design')
+    expect(bar.locator('.dock')).to_have_count(0)
+    box.fill('')
+    box.press('ArrowUp')
+    expect(box).to_have_value('Recalled request')
+    box.press('Enter')
+    page.wait_for_function("agentCalls.some(c => c[0] === 'delegate')")
+    assert ['delegate', 'four', 'Recalled request'] in calls(), calls()
+
     bad = [p for p in asked if any(a in p for a in AGENT_PATHS)]
     assert not bad, f'the server was asked about the agent: {bad}'
     assert not errors, errors
