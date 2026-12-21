@@ -29,12 +29,28 @@ type AgentRunner interface {
 
 // AgentRun is one Claude Code turn, as `claude -p` would take it.
 type AgentRun struct {
-	Dir          string   // absolute project folder: the working directory
-	Prompt       string   // the first user message
-	SystemPrompt string   // --append-system-prompt
-	Resume       string   // --resume <session> when set; a new session otherwise
-	AllowedTools []string // --allowedTools, edits accepted (--permission-mode acceptEdits)
-	AddDirs      []string // --add-dir: the format references the system prompt names
+	Dir          string // absolute project folder: the working directory
+	Prompt       string // the first user message
+	SystemPrompt string // --append-system-prompt
+	Resume       string // --resume <session> when set; a new session otherwise
+	// The file boundary (.design/agent-scope.md). A runner passes every field
+	// as given and never widens it: no acceptEdits or bypassPermissions, no
+	// bare Read/Edit/Write rule, no tool beyond Tools.
+	PermissionMode  string     // --permission-mode: "default", so an edit needs an AllowedTools rule
+	Tools           []string   // --tools: the built-in tools that exist in the run
+	AllowedTools    []string   // --allowedTools: edit rules for the project folder, exact commands
+	DisallowedTools []string   // --disallowedTools: folders that never change
+	AddDirs         []string   // --add-dir: the format references the system prompt names (read-only)
+	Scope           AgentScope // what the handler refuses before anyone is asked; a runner may check it too
+}
+
+// AgentScope is a run's file boundary (core's AgentScope): absolute folders it
+// may read, may change, and must never change.
+type AgentScope struct {
+	Read  []string `json:"read"`
+	Write []string `json:"write"`
+	Deny  []string `json:"deny,omitempty"`
+	Files []string `json:"files,omitempty"` // single files, matched exactly, never their folder
 }
 
 // AgentTurn is a running turn. The runner ends it after Claude's final
@@ -254,22 +270,19 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 	// one VM for the whole request: the brief, the session it continues and the turn's session
 	run := &agentRun{id: id, project: name, kind: kind, lang: lang, h: h, timers: map[string]*time.Timer{}, core: h.agents.vm()}
 	// the words and tools of the run: core's agentBrief, the copy the Node server uses
-	var brief struct {
-		Prompt       string   `json:"prompt"`
-		SystemPrompt string   `json:"systemPrompt"`
-		AllowedTools []string `json:"allowedTools"`
-	}
+	var brief AgentBrief
 	var resume string
 	start := now()
 	if run.json("agentBrief", object{"kind": kind, "project": name, "dir": abs, "lang": lang, "ask": req.AgentAsk,
-		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md")}, &brief) != nil ||
+		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md"), "real": realDirs(abs, filepath.Join(skills, ".claude", "skills"))}, &brief) != nil ||
 		run.json("sessionFor", object{"req": req, "kept": string(kept)}, &resume) != nil ||
-		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner"}) != nil {
+		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner", "scope": brief.Scope}) != nil {
 		h.agents.putVM(run.core)
 		fail(w, 500, "writeFailed")
 		return
 	}
-	run.spec = AgentRun{Dir: abs, Prompt: brief.Prompt, SystemPrompt: brief.SystemPrompt, AllowedTools: brief.AllowedTools, AddDirs: []string{filepath.Join(skills, ".claude", "skills")}}
+	run.spec = AgentRun{Dir: abs, Prompt: brief.Prompt, SystemPrompt: brief.SystemPrompt, PermissionMode: brief.PermissionMode, Tools: brief.Tools,
+		AllowedTools: brief.AllowedTools, DisallowedTools: brief.DisallowedTools, AddDirs: []string{filepath.Join(skills, ".claude", "skills")}, Scope: brief.Scope}
 	h.agents.mu.Lock()
 	h.agents.runs[id] = run
 	h.agents.active[name]++

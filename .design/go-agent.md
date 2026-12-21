@@ -23,7 +23,7 @@ type AgentRun struct {
 	Prompt       string   // 第一条用户消息
 	SystemPrompt string   // --append-system-prompt
 	Resume       string   // 非空：--resume <session>
-	AllowedTools []string // Read, Edit, Write, Glob, Grep；acceptEdits
+	AllowedTools []string // 项目目录的 Edit(//…/**)；另有 PermissionMode、Tools、DisallowedTools、Scope（agent-scope.md）
 	AddDirs      []string // 格式参考（skills）所在目录
 }
 type AgentTurn interface {

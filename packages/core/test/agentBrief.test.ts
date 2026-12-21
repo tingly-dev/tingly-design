@@ -4,16 +4,17 @@ import { agentBrief, agentPromptText, agentSystemText, agentTools, interjectNote
 const base = { kind: 'slides' as const, project: 'deck', dir: '/p/deck', absProject: '/p/deck', skillFile: '/skills/slides/SKILL.md', replyLanguage: 'Answer in English.', ask: { prompt: 'Bigger title' } };
 
 describe('agentTools', () => {
-  it('lists what a full Node run may use, in --allowedTools order', () => {
-    expect(agentTools('motion', { kindTools: true, newProject: true, images: true, cli: 'node tingly-design.mjs' })).toEqual([
-      'Read', 'Edit', 'Write', 'Glob', 'Grep',
+  const scope = { read: ['/skills'], write: ['/p/deck'] };
+  it('lists what a full Node run may use, in --allowedTools order: an edit rule for the project, never a bare file tool', () => {
+    expect(agentTools('motion', { kindTools: true, newProject: true, images: true, cli: 'node tingly-design.mjs' }, scope)).toEqual([
+      'Edit(//p/deck/**)',
       'Bash(node scripts/new-project.mjs:*)', 'Bash(node scripts/image-gen.mjs:*)',
       'Bash(node tingly-design.mjs check:*)', 'Bash(node tingly-design.mjs export:*)', 'Bash(node tingly-design.mjs motion:*)',
     ]);
-    expect(agentTools('dashboard', { kindTools: true, newProject: false, images: false, cli: null })).toEqual(['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(node scripts/dash-query.mjs:*)']);
+    expect(agentTools('dashboard', { kindTools: true, newProject: false, images: false, cli: null }, scope)).toEqual(['Edit(//p/deck/**)', 'Bash(node scripts/dash-query.mjs:*)']);
   });
-  it('gives a backend with nothing but files only reading and editing', () => {
-    expect(agentTools('dashboard', { kindTools: false, newProject: false, images: false, cli: null })).toEqual(['Read', 'Edit', 'Write', 'Glob', 'Grep']);
+  it('gives a backend with nothing but files only the edit rule', () => {
+    expect(agentTools('dashboard', { kindTools: false, newProject: false, images: false, cli: null }, scope)).toEqual(['Edit(//p/deck/**)']);
   });
 });
 
@@ -35,7 +36,10 @@ describe('agentBrief', () => {
     expect(b.systemPrompt).toBe(agentSystemText('slides', '/skills/slides/SKILL.md', '', null, '/p/deck'));
     expect(b.systemPrompt).toContain('/skills/slides/SKILL.md');
     expect(b.systemPrompt).toContain('This build has no command line to check with');
-    expect(b.allowedTools).toEqual(['Read', 'Edit', 'Write', 'Glob', 'Grep']);
+    expect(b.allowedTools).toEqual(['Edit(//p/deck/**)']);
+    expect(b.tools).toEqual(['Read', 'Edit', 'Write', 'Glob', 'Grep']);
+    expect(b.permissionMode).toBe('default');
+    expect(b.scope).toEqual({ read: [], write: ['/p/deck'], deny: [] });
   });
   it('adds the image note and the check command when the backend has them', () => {
     const b = agentBrief({ ...base, kind: 'motion', kindTools: true, newProject: true, images: true, cli: 'node tingly-design.mjs' });

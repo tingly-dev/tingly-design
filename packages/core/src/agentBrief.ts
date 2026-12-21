@@ -6,6 +6,7 @@
  */
 import type { ProjectKind } from './kinds';
 import type { ProjectSettings } from './project';
+import { AGENT_FILE_TOOLS, scopeRules, type AgentScope } from './agentScope';
 
 /** Added to the canvas, deck, doc and motion prompts: a page of another project linked in is a copy to leave alone (.design/cross-kind-embedding.md). */
 const LINKED_NOTE = `
@@ -229,14 +230,14 @@ export interface AgentAbilities {
   cli: string | null;
 }
 
-/** The tools a run may use, in the order `--allowedTools` lists them. */
-export function agentTools(kind: ProjectKind, can: AgentAbilities): string[] {
+/**
+ * The tools a run may use without asking, in the order `--allowedTools` lists them: an edit rule per
+ * folder the scope lets it change (never a bare `Read` / `Edit` / `Write`, which reach every file on
+ * the machine), then the exact commands. Reads need no rule: Claude Code reads the added folders.
+ */
+export function agentTools(kind: ProjectKind, can: AgentAbilities, scope: AgentScope): string[] {
   return [
-    'Read',
-    'Edit',
-    'Write',
-    'Glob',
-    'Grep',
+    ...scopeRules(scope).allow,
     ...(can.kindTools ? AGENT_KINDS[kind].tools : []),
     can.newProject ? 'Bash(node scripts/new-project.mjs:*)' : '',
     can.images ? 'Bash(node scripts/image-gen.mjs:*)' : '',
@@ -244,6 +245,11 @@ export function agentTools(kind: ProjectKind, can: AgentAbilities): string[] {
     can.cli ? 'Bash(node tingly-design.mjs export:*)' : '',
     can.cli && kind === 'motion' ? 'Bash(node tingly-design.mjs motion:*)' : '',
   ].filter(Boolean);
+}
+
+/** The built-in tools that exist in a run (`--tools`): the file tools, and the shell when an exact command is allowed. */
+export function agentToolSet(allowed: string[]): string[] {
+  return [...AGENT_FILE_TOOLS, ...(allowed.some((t) => t.startsWith('Bash(')) ? ['Bash'] : [])];
 }
 
 /** Everything a backend knows when it briefs a run. */
@@ -262,21 +268,45 @@ export interface AgentBriefInput extends AgentAbilities {
   replyLanguage: string;
   /** notes only this backend can write, said before the new-project and page-link notes (references, sub-projects) */
   notes?: string[];
+  /** folders the run may read besides the project (the format references, references), absolute */
+  readDirs?: string[];
+  /** folders besides `absProject` that are this project's own (a linked project's real folder) */
+  writeDirs?: string[];
+  /** folders that must never change even where they sit inside a readable one */
+  denyDirs?: string[];
+  /** single files the run may read and change, matched exactly (a file opened on its own), absolute */
+  files?: string[];
 }
 
 /** The words and tools of one run: the one brief every backend and host starts an agent with. */
 export interface AgentBrief {
   prompt: string;
   systemPrompt: string;
+  /** what runs without asking (`--allowedTools`) */
   allowedTools: string[];
+  /** the built-in tools that exist at all (`--tools`) */
+  tools: string[];
+  /** never, whatever is asked (`--disallowedTools`) */
+  disallowedTools: string[];
+  /** `--permission-mode`: always `default`, so an edit needs a rule above */
+  permissionMode: 'default';
+  /** the file boundary a host enforces on every request the agent makes (.design/agent-scope.md) */
+  scope: AgentScope;
 }
 
 export function agentBrief(input: AgentBriefInput): AgentBrief {
   const { kind, project } = input;
   const notes = [...(input.notes ?? []), input.newProject ? newProjectNote(project) : '', pageLinkNote(project, kind) ?? ''];
+  const scope: AgentScope = { read: [...(input.readDirs ?? [])], write: [input.absProject, ...(input.writeDirs ?? [])], deny: [...(input.denyDirs ?? [])], ...(input.files?.length ? { files: [...input.files] } : {}) };
+  const rules = scopeRules(scope);
+  const allowedTools = agentTools(kind, input, scope);
   return {
     prompt: agentPromptText(input.ask, kind, input.dir, input.replyLanguage, notes),
     systemPrompt: agentSystemText(kind, input.skillFile, input.images ? imageNote(project) : '', input.cli, input.absProject),
-    allowedTools: agentTools(kind, input),
+    allowedTools,
+    tools: agentToolSet(allowedTools),
+    disallowedTools: rules.deny,
+    permissionMode: rules.permissionMode,
+    scope,
   };
 }

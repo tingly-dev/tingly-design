@@ -261,7 +261,7 @@ export interface AgentSlots {
 
 - **鉴权**：所有路由沿用 `DC_API_TOKEN` / 宿主代理；`P/agent/brief` 只含项目内容与提示，不含凭据，仍是私有数据；进程内调用由宿主授权；TD 不建用户体系。
 - **只读**：只读项目的 `brief` 与 `lease` 拒绝；浏览器门控从不授予权限，服务端逐请求授权。
-- **审批（AI 干活、人掌控）**：默认工具集不变（`Read/Edit/Write/Glob/Grep` + 受限的 `Bash(tingly-design …)`，`acceptEdits`）；超出时有审批通道就出卡片，没有就拒绝——这条规则在会话引擎里只写一次；决定写进记录（谁、哪个渠道、once/session）。撤销整轮、停止、版本恢复不变。
+- **审批（AI 干活、人掌控）**：默认工具集按 [agent-scope.md](./agent-scope.md) 的文件边界（`default` 模式，只对项目目录的编辑规则 + 受限的 `Bash(tingly-design …)`）；边界外或无法判定影响范围的请求（shell、未知工具）一律自动拒绝，边界内超出时有审批通道就出卡片，没有就拒绝——这条规则在会话引擎里只写一次；决定写进记录（谁、哪个渠道、once/session）。撤销整轮、停止、版本恢复不变。
 - **锁**：`busy(state)` 是唯一规则。内建轮次、外部 lease 共用一把；第二个得到 409 `projectBusy`，宿主应排队。lease 有 TTL（建议 30 s，`tick` 输入判过期），宿主崩溃后自动释放；变化在持锁期间记在持有者名下，指针也用它。
 - **多端**：Web 与 IM 同时往同一会话说话时，由会话层串行（TD 引擎的插话 / 排队，或 TB 线程的 insert / next_turn）。
 

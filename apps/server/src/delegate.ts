@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -149,7 +149,8 @@ export function giveBackLease(project: string, id: string): boolean {
 export function hostBrief(project: string, ask: AgentAsk, kind: ProjectKind, lang: Language): AgentBrief & { dir: string; addDirs: string[] } {
   const dir = projectDir(project);
   const skills = join(ROOT, '.claude', 'skills');
-  const brief = agentBrief({ kind, project, dir, absProject: dir, skillFile: join(skills, agentSkillName(kind), 'SKILL.md'), ask, replyLanguage: replyLanguage(lang), kindTools: false, newProject: false, images: false, cli: null });
+  const brief = agentBrief({ kind, project, dir, absProject: dir, skillFile: join(skills, agentSkillName(kind), 'SKILL.md'), ask, replyLanguage: replyLanguage(lang), kindTools: false, newProject: false, images: false, cli: null, readDirs: bothForms([skills]), writeDirs: bothForms([dir]).filter((d) => d !== dir), denyDirs: bothForms([skills]) });
+  // the host starts its agent with these and keeps `scope` on every request (.design/agent-scope.md)
   return { ...brief, dir, addDirs: [skills] };
 }
 
@@ -196,7 +197,7 @@ export function forgetConversation(project: string): void {
  * them: each folder is added to the folders it may read, and every project in them but the open one
  * is closed to Edit and Write, so a reference is consulted and never changed (.design/folder-groups.md).
  */
-export function referenceArgs(own: string, refs: Reference[]): { note: string; dirs: string[]; deny: string[] } {
+export function referenceArgs(own: string, refs: Reference[]): { note: string; dirs: string[]; closed: string[] } {
   const live = refs.filter((r) => r.state !== 'missing');
   const lines = live.map((r) =>
     r.state === 'project'
@@ -207,7 +208,7 @@ export function referenceArgs(own: string, refs: Reference[]): { note: string; d
   return {
     note: lines.length ? `Reference folders. Read them when the request points at them or they hold something this work should match; they belong to other work, so never edit, create or delete anything in them. A project's own README or index file says how it is laid out.\n${lines.join('\n')}` : '',
     dirs: live.map((r) => r.abs).filter((d) => d !== own),
-    deny: closed.map((d) => `Edit(/${d}/**)`),
+    closed,
   };
 }
 
@@ -220,6 +221,56 @@ function subNote(abs: string): string {
 }
 
 
+/** Each folder or file as given and, when a link leads elsewhere, as it really is (one that cannot be read stays as given). */
+export function bothForms(dirs: string[]): string[] {
+  const out = new Set<string>();
+  for (const d of dirs) {
+    out.add(d);
+    try {
+      out.add(realpathSync(d));
+    } catch {
+      // not there (yet): nothing to resolve
+    }
+  }
+  return [...out];
+}
+
+/**
+ * The folders of a delegated run's boundary: it changes the project's folder (and a linked project's
+ * real one), reads the format references and the references, and never changes a referenced project,
+ * the format references or the product's own source.
+ */
+export function scopeFolders(absProject: string, skills: string, refs: { dirs: string[]; closed: string[] }, linked?: string): { readDirs: string[]; writeDirs: string[]; denyDirs: string[] } {
+  const deny = [...refs.closed, skills];
+  // the product's own source, should a project ever sit inside the repository
+  for (const d of ['apps', 'packages', 'scripts', 'e2e', 'evals', '.design', '.claude', 'docs', 'site']) {
+    const p = join(ROOT, d);
+    if (absProject !== p && !absProject.startsWith(p + sep)) deny.push(p);
+  }
+  // Claude Code matches a rule against the path with links resolved: each folder goes in as given and as it really is
+  return { readDirs: bothForms([skills, ...refs.dirs]), writeDirs: bothForms([absProject, ...(linked ? [linked] : [])]).filter((d) => d !== absProject), denyDirs: bothForms(deny) };
+}
+
+/**
+ * Claude Code's options for a brief's file boundary (.design/agent-scope.md): `default` permission mode,
+ * only the brief's tools, its edit rules and denials, and every folder it may read added. The folder
+ * Claude Code runs in is the run's own and is not part of it.
+ */
+export function claudeScopeArgs(brief: Pick<AgentBrief, 'permissionMode' | 'tools' | 'allowedTools' | 'disallowedTools' | 'scope'>, absProject: string): string[] {
+  const dirs = [...new Set([absProject, ...brief.scope.write, ...brief.scope.read])];
+  return [
+    '--permission-mode',
+    brief.permissionMode,
+    // only the file tools (and the shell for the exact commands) exist in the run
+    '--tools',
+    brief.tools.join(','),
+    // one comma-joined list: Claude Code splits it outside parentheses, so a folder's comma or space stays in its rule
+    ...(brief.allowedTools.length ? ['--allowedTools', brief.allowedTools.join(',')] : []),
+    ...(brief.disallowedTools.length ? ['--disallowedTools', brief.disallowedTools.join(',')] : []),
+    ...dirs.flatMap((d) => ['--add-dir', d]),
+  ];
+}
+
 export function startDelegate(project: string, req: DelegateRequest, kind: ProjectKind = 'design', lang: Language = 'en', imageOn = false): string {
   const id = randomUUID().slice(0, 8);
   const absProject = projectDir(project);
@@ -231,7 +282,9 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   // a dashboard reads files only from data/ and a design system keeps its pictures in its own assets/: neither gets the tool
   const images = imageOn && agentMakesImages(kind);
   const refs = referenceArgs(absProject, readRefs(project));
-  const brief = agentBrief({ kind, project, dir, absProject, skillFile, ask: req, replyLanguage: replyLanguage(lang), notes: [refs.note, subNote(absProject)], kindTools: true, newProject: true, images, cli });
+  // the run's file boundary (.design/agent-scope.md): it changes only this project's folder and reads only what it is given
+  const folders = scopeFolders(absProject, join(ROOT, '.claude', 'skills'), refs, linkedProjects().get(project));
+  const brief = agentBrief({ kind, project, dir, absProject, skillFile, ask: req, replyLanguage: replyLanguage(lang), notes: [refs.note, subNote(absProject)], kindTools: true, newProject: true, images, cli, ...folders });
   const promptText = brief.prompt;
 
   // On Windows cmd.exe cannot carry the multi-line prompt or system prompt in an argument: the prompt goes on
@@ -257,10 +310,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     '--output-format',
     'stream-json',
     '--verbose',
-    '--permission-mode',
-    'acceptEdits',
-    '--allowedTools',
-    brief.allowedTools.join(','),
+    ...claudeScopeArgs(brief, absProject),
     systemFile ? '--append-system-prompt-file' : '--append-system-prompt',
     systemFile ?? systemText,
   ];
@@ -268,23 +318,6 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   if (!aiResolved().claude.seeGlobalConfig) args.push('--safe-mode');
   const launch = claudeLaunch();
   if (launch.model) args.push('--model', launch.model);
-  // the project, the format reference and anything to consult; the folder Claude Code runs in is the run's own
-  args.push('--add-dir', absProject, '--add-dir', join(ROOT, '.claude', 'skills'));
-  for (const d of refs.dirs) args.push('--add-dir', d);
-  // a project linked from elsewhere on disk: its own folder
-  const linked = linkedProjects().get(project);
-  if (linked && linked !== absProject) args.push('--add-dir', linked);
-  // other work is read-only, and the product's own source is not this project's to edit
-  const deny = [...refs.deny];
-  for (const d of ['apps', 'packages', 'scripts', 'e2e', 'evals', '.design', '.claude', 'docs', 'site']) {
-    const p = join(ROOT, d);
-    if (absProject !== p && !absProject.startsWith(p + sep)) deny.push(`Edit(${p}/**)`);
-  }
-  for (const f of ['CLAUDE.md', 'package.json', 'pnpm-workspace.yaml']) {
-    const p = join(ROOT, f);
-    if (absProject !== p) deny.push(`Edit(${p})`);
-  }
-  if (deny.length) args.push('--disallowedTools', [...new Set(deny)].join(','));
   const argsFor = (mode: 'stream' | 'oneshot', resumeId: string | undefined) => {
     const a = [...args];
     // Windows one-shot reads the prompt from stdin; elsewhere it rides on the command line
@@ -303,7 +336,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   const source = req.source === 'cli' || req.source === 'mcp' ? req.source : 'editor';
   const started = Date.now();
   // the turn's rules (attempts, messages sent into it, its record and events) are core's; this is only the I/O
-  const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin' });
+  const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin', scope: brief.scope });
   const meta = { run: id, project, kind, model: launch.model ?? 'default', promptChars: req.prompt.length, attachments: req.attachments?.length ?? 0, continued: !!resume };
   busyIn(project);
 

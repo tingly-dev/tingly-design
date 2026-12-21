@@ -30,7 +30,7 @@ for (const [i, kind] of KINDS.entries()) {
   const dir = `/projects/${project}`;
   const lang = i % 3 === 0 ? 'zh' : 'en';
   const skillFile = '/skills/.claude/skills/@@SKILL@@/SKILL.md';
-  const brief = agentBrief({ kind, project, dir, absProject: dir, skillFile: skillFile.replace('@@SKILL@@', agentSkillName(kind)), ask, replyLanguage: replyLanguageLine(modelLanguageName(lang)), kindTools: false, newProject: false, images: false, cli: null });
+  const brief = agentBrief({ kind, project, dir, absProject: dir, skillFile: skillFile.replace('@@SKILL@@', agentSkillName(kind)), ask, replyLanguage: replyLanguageLine(modelLanguageName(lang)), kindTools: false, newProject: false, images: false, cli: null, readDirs: ['/skills/.claude/skills'], denyDirs: ['/skills/.claude/skills'] });
   samples.push({ kind, project, dir, lang, skillFile, ask, skill: agentSkillName(kind), brief });
 }
 const interrupted = {};
