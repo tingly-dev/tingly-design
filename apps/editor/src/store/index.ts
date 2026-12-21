@@ -4,7 +4,7 @@ import { turnOfDelegate } from '../turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './review';
 import { agentInitial, agentReset, endTurnPatch, type AgentState } from './agent';
 import { stopProject, openProjectIn, type ProjectCtx } from './project';
-import { cancelAssetRev, assetsInitial, bumpAssetRev, type AssetsCtx, type AssetsState } from './assets';
+import { cancelAssetRev, assetsInitial, bumpAssetRev, bumpedState, type AssetsCtx, type AssetsState } from './assets';
 import { handleEvent, type EventCtx } from './events';
 import { canvasInitial, type CanvasState } from './canvas';
 import { selectionInitial, watchSelection, type SelectionCtx, type SelectionState } from './selection';
@@ -76,7 +76,7 @@ export function closeProject(): void {
 }
 
 const assetsCtx: AssetsCtx = {
-  bump: () => set((s) => ({ assetRev: s.assetRev + 1 })),
+  bump: (paths) => set((s) => bumpedState(s, paths)),
 };
 
 const eventCtx: EventCtx = {
@@ -86,7 +86,7 @@ const eventCtx: EventCtx = {
     set((s) => endTurnPatch(s, turn));
   },
   pointChange, showPointer, emitAssetsChanged, emitDataChanged,
-  bumpAssetRev: () => bumpAssetRev(assetsCtx),
+  bumpAssetRev: (path) => bumpAssetRev(assetsCtx, path),
 };
 
 function onEvent(e: ServerEvent): void {

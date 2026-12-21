@@ -27,6 +27,7 @@ import { MotionIssues, MotionNotes } from './MotionSidePanes';
 import { useMotionExport } from './useMotionExport';
 import { ExportProgress } from './ExportProgress';
 import { useAudioPreview } from './audioPreview';
+import { useFrameRev } from '../../frameRev';
 import { readPref, writePref } from '../../local';
 
 
@@ -76,10 +77,12 @@ export function MotionApp() {
   const barInPane = pane === 'chat';
   const { t } = useTranslation();
   const project = useStore((s) => s.project);
-  const assetRev = useStore((s) => s.assetRev);
-  const base = project ? api.frameBase(project, assetRev) : '';
   const { motionText, scenes } = useSources();
   const boardFiles = useBoardFiles(Object.keys(scenes).map(sceneFile));
+  // the player asks for the piece's files again only when one it names changed (pictures, sounds in motion.json, fonts)
+  const texts = useMemo(() => [motionText, ...Object.values(scenes), ...Object.values(boardFiles)], [motionText, scenes, boardFiles]);
+  const assetRev = useFrameRev(texts);
+  const base = project ? api.frameBase(project, assetRev) : '';
   // an adopted piece's words ride with the files the player takes (.design/content-i18n.md §13)
   const contentText = useContentText();
   const playerFiles = useMemo(() => (contentText === undefined ? boardFiles : { ...boardFiles, [CONTENT_FILE]: contentText }), [boardFiles, contentText]);

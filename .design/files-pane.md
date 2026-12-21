@@ -29,7 +29,7 @@
 
 **什么算"内部文件"**：点开头的文件和 `node_modules` 一律不列——这和 `walk()`、归档（`projectArchive`）、git 提交（`git.ts` 的 `LOCAL`）是同一条线：`.git*`、`.runs.json`、`.claude-session.json`、`.transcript.jsonl`、`.image.json`、`.references.json`、`renders/`、`.history/`、`.journal.jsonl` 都不出现。`uploads/` 不藏：它是人真正引用着的内容（附件、导入、生图），按一个普通文件夹列出。
 
-**实时更新**：不新建数据通道，但补了一个空事件。服务端 chokidar 本来就对项目文件夹整体监听（跳过点文件），但它原来把"既不是 tracked 也不是 asset"的文件直接丢掉（`split` 返回 null），工具刚写进根目录的 `note.txt` 不会引起任何事件。现在这类文件（同样不含点段、不含 `node_modules`）发布一个新的空事件 `entries`——它不带内容，只说"文件夹变了"。编辑器里 `file`/`delete`/`assets`/`entries` 都汇成 `assetRev` 的自增（150 ms 合并），文件面板订阅 `assetRev`，变了就重新拉一次 `entries`。
+**实时更新**：不新建数据通道，但补了一个空事件。服务端 chokidar 本来就对项目文件夹整体监听（跳过点文件），但它原来把"既不是 tracked 也不是 asset"的文件直接丢掉（`split` 返回 null），工具刚写进根目录的 `note.txt` 不会引起任何事件。现在这类文件（同样不含点段、不含 `node_modules`）发布一个新的空事件 `entries`——它不带内容，只说"文件夹变了"。编辑器里 `assets`/`entries` 汇成 `assetRev` 的自增（150 ms 合并），文件面板订阅 `assetRev`，变了就重新拉一次 `entries`。沙箱帧不跟这个总计数：带路径的 `assets` 事件只给那个路径记一个修订号（`assetRevs`），帧只在自己引用的资源变了时才换地址重画（`frameRev`，见 [performance.md](./performance.md) §5）；`entries` 不影响任何帧。
 
 **插入画布**：图片（含 SVG）行上的"放到画布"——把相对路径（`uploads/…`、`assets/…`）直接当 `NoteEntry.src` 建一个图片便签（编辑器里 `Item.tsx` 用 `rawBase` 拼出 `/raw/` 地址来画，沙箱帧用 `frameBase` 的 rev 版本），尺寸从图片真实宽高按 `IMAGE_MAX` 收缩，放在视口中央并选中，一次 `editCanvas` 可撤销。不重新上传：文件已经在文件夹里，复制一份反而制造重复（对比 `ImportHere` 的拖入路径，那是文件还在编辑器外时的上传）。
 

@@ -18,7 +18,8 @@ export interface EventCtx {
   showPointer(participant: Participant, target: PointerTarget | null): void;
   emitAssetsChanged(): void;
   emitDataChanged(path?: string): void;
-  bumpAssetRev(): void;
+  /** `path`: the asset that changed; none for a change only the folder's lists show */
+  bumpAssetRev(path?: string): void;
 }
 
 export function handleEvent(e: ServerEvent, ctx: EventCtx): void {
@@ -42,7 +43,7 @@ export function handleEvent(e: ServerEvent, ctx: EventCtx): void {
     });
   } else if (e.type === 'assets') {
     ctx.emitAssetsChanged();
-    if (e.path && !isDataPath(e.path)) ctx.bumpAssetRev();
+    if (e.path && !isDataPath(e.path)) ctx.bumpAssetRev(e.path);
     if (ctx.get().kind === 'dashboard') ctx.emitDataChanged(e.path);
   } else if (e.type === 'entries') {
     // a file the editor does not track (a tool's data beside the project's files): the files pane re-lists

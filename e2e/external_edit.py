@@ -1,12 +1,13 @@
 """An edit made outside the page (an agent, a terminal, git) shows up in an open editor of every kind, with no reload.
 The suite writes straight into the file, the way Claude Code does, and waits for the new text on screen.
-It also replaces a picture an artboard or a slide shows (uploads/pic.svg) and waits for the new picture.
+It also replaces a picture an artboard or a slide shows (uploads/pic.svg) and waits for the new picture, drawn again in that
+artboard only.
 And it checks that a run of edits to the markup lands on the drawn page, not on a rebuilt one: every element on screen keeps its
 identity (a marker set on the DOM node survives) through a change deep in a part, a new sibling in front of it, and a quick burst of writes.
 And that a write left half-done (an artboard's script cut off mid-edit) shows its error only until the file is whole again: then the artboard
 draws again and its error badge goes, with no reload.
 Run with `pnpm dev` up: python3 e2e/external_edit.py (or pnpm e2e external_edit). Leaves the sample projects as committed."""
-import asyncio, os, subprocess, time
+import asyncio, json, os, subprocess, time
 from playwright.async_api import async_playwright
 from common import checker
 
@@ -172,6 +173,11 @@ async def main():
                 await pg.wait_for_timeout(3000)
                 first = await picture_bytes(pg)
                 check(f'{kind}: the picture is on screen', first is not None)
+                # count each frame's full draws (the runtime reports its error state once per draw)
+                await pg.evaluate("""() => { window.__draws = {}; addEventListener('message', (e) => {
+                    if (!e.data || e.data.dc !== 'error') return;
+                    const fr = [...document.querySelectorAll('iframe')].find((f) => f.contentWindow === e.source);
+                    const k = fr ? fr.title : '?'; window.__draws[k] = (window.__draws[k] || 0) + 1; }); }""")
                 open(pic, 'w').write(SVG('blue'))
                 changed = False
                 for _ in range(20):
@@ -179,6 +185,11 @@ async def main():
                     now = await picture_bytes(pg)
                     if now is not None and now != first: changed = True; break
                 check(f'{kind}: a picture replaced outside shows with no reload', changed)
+                if kind == 'design':
+                    # only the artboard showing the picture draws again; the canvas's other artboards keep theirs
+                    draws = await pg.evaluate('() => window.__draws')
+                    title = json.load(open(os.path.join(root, 'canvas.json'), encoding='utf-8'))['boards'][file].get('title', file)
+                    check(f'{kind}: only the artboard that shows the picture draws again', set(draws) == {title}, str(draws))
             finally:
                 restore(project)
                 if os.path.exists(pic): os.remove(pic)

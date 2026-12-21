@@ -140,6 +140,22 @@ and after, so the drop is the canvas work, not a throttled page.
   re-scans the same entries), and the tie-break sort compares strings directly instead of calling
   `localeCompare` on every hit.
 
+- Asset changes are scoped to the frames that name them (`apps/editor/src/store/assets.ts`,
+  `frameRev.ts`). Before, any picture, font or sound changed outside the editor bumped one project-wide
+  `assetRev`. That changed every frame's `frameBase` (`…/raw/?v=N`), so every artboard, slide or
+  scene drew again and asked for all its pictures; in a protected host (an SDK embed reading pictures
+  through `slideImages.ts`) every picture of every board was read again. With an 8-artboard canvas,
+  writing a picture no artboard used redrew 8/8 and refetched 9 pictures. Now each changed path gets
+  its own revision (`assetRevs`, still debounced 150 ms per burst), and a frame draws at the newest
+  revision among the paths its texts name (by path, or by file name for a path a script assembles;
+  `frameRev`). The canvas's design-system fonts use the revision of the font files only. In the same
+  case nothing redraws, and replacing one artboard's picture redraws that artboard alone. A protected
+  host keeps every picture it read by path and revision, reads only the ones whose revision moved or
+  that were never read, and shows the previous data while a changed picture is read again.
+  `assetRev` stays the project-wide count for the lists of the folder (files pane, search). Checked by
+  `apps/editor/test/assetRevs.test.ts` and `e2e/external_edit.py`'s "only the artboard that shows the
+  picture draws again".
+
 No prompt, format or write-back code was touched; the files a person gets are the same.
 
 ## 6. Product targets and what is still open

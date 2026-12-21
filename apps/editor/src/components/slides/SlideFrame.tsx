@@ -2,6 +2,7 @@ import { boundKey, retypeKey, useContentValues } from '../../contentValues';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DECK_CSS, deckSize, faceMarkup, isHtmlDeck, retypeKind, sandboxDoc, slideFile, slideHeadMarkup, type DeckJson, type FromRuntime, type MotionStageInfo } from '@dc/core';
 import { useSlideImages } from './slideImages';
+import { useAssetRevs, useFrameRev } from '../../frameRev';
 import { api } from '../../api';
 import { deckOf, display, parsed, toast, useStore } from '../../store';
 import { editElement } from '../../editEngine';
@@ -67,7 +68,6 @@ export const SlideFrame = memo(function SlideFrame({
   const boards = useBoardFiles([file]);
   const content = useContentValues();
   const project = useStore((s) => s.project);
-  const assetRev = useStore((s) => s.assetRev);
   // the deck's typefaces and, in an HTML deck, its shared deck.css (read again when it changes)
   const deckCss = useStore((s) => (scene ? undefined : display(s, DECK_CSS)));
   const deck = useStore((s) => (scene ? null : deckOf(s)));
@@ -97,7 +97,10 @@ export const SlideFrame = memo(function SlideFrame({
   const pointers = useRuntimePointers(file);
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
   const mode = use === 'present' ? 'play' : 'edit';
-  const images = useSlideImages(project, source, assetRev);
+  // the frame asks for its files again only when one it names changed (its pictures, an imported board's, the deck's fonts)
+  const texts = useMemo(() => [source, head, ...Object.values(boards)], [source, head, boards]);
+  const assetRev = useFrameRev(texts);
+  const images = useSlideImages(project, source, useAssetRevs());
   const slide = useMemo(() => ({ head, images: images ?? undefined, base: project ? api.frameBase(project, assetRev) : '', still: use === 'thumb', size: [W, H] as [number, number], html }), [head, images, project, use, assetRev, W, H, html]);
   const stepsCb = useRef(onSteps);
   stepsCb.current = onSteps;
