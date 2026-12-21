@@ -22,6 +22,7 @@ import { Download, Expand } from '../icons';
 import { Menu, MenuDivider, MenuItem } from '../Menu';
 import { SERVER } from '../../base';
 import { useBoardImages } from '../slides/slideImages';
+import { useAssetRevs, useFrameRev } from '../../frameRev';
 import { api } from '../../api';
 import { t as tr, htmlLang } from '../../i18n';
 import { installedFaces, useInstalled } from '../ds/ds';
@@ -50,11 +51,13 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const mode = useStore((s) => s.mode);
   const tool = useStore((s) => s.tool);
   const project = useStore((s) => s.project);
-  const assetRev = useStore((s) => s.assetRev);
-
   const installed = useInstalled();
-  // a design system's type reaches a canvas through its frames: the artboard files have no <head> of their own
-  const faces = useMemo(() => (project ? installedFaces(installed, api.frameBase(project, assetRev)) : ''), [installed, project, assetRev]);
+  // a design system's type reaches a canvas through its frames: the artboard files have no <head> of their own;
+  // its font files move their own revision only (`faceText` names them relative)
+  const faceText = useMemo(() => installedFaces(installed, ''), [installed]);
+  const faceTexts = useMemo(() => [faceText], [faceText]);
+  const faceRev = useFrameRev(faceTexts);
+  const faces = useMemo(() => (project ? installedFaces(installed, api.frameBase(project, faceRev)) : ''), [installed, project, faceRev]);
   const selected = useStore((s) => (s.selection?.kind === 'el' && s.selection.file === file ? s.selection.tid : null));
   // every selected element of this artboard, for the multi-select outlines
   const selectionArr = useStore(
@@ -67,9 +70,13 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const pins = usePins(file);
   const pointers = useRuntimePointers(file);
   const imports = useStore(useShallow((s) => boardImports(s, source)));
+  // the frame asks for its files again only when one it names changed
+  const texts = useMemo(() => [source, ...Object.values(imports)], [source, imports]);
+  const assetRev = useFrameRev(texts);
+  const revs = useAssetRevs();
   const content = useContentValues();
   // a protected host: the frame cannot send its cookie or Bearer, so pictures arrive as data (slideImages.ts)
-  const images = useBoardImages(project, [source, ...Object.values(imports)], assetRev);
+  const images = useBoardImages(project, texts, revs);
   const srcdoc = useMemo(() => sandboxDoc(SERVER, 'runtime', htmlLang()), []);
 
   // join the queue that mounts the page's iframes a few at a time; ask for it once the board is in
