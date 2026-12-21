@@ -166,6 +166,33 @@ change to one. Each rebuilt file is published as a `file` (or `delete`) event
 and not journaled. `testdata/regen.json` holds Node's files and events after
 each kind of change, which `regen_test.go` reproduces byte for byte.
 
+## Git
+
+`Options.Git` (a `GitRunner`; `design.CommandGit()` runs the git on PATH, or
+pass the host's own) turns on the `git` capability and the routes Node serves
+for the change log's Commit and Stages (`GET /api/projects/{p}/git`,
+`POST …/commit`, `GET …/git/stages`, `POST …/git/restore`), in Node's shapes
+(`.design/project-git.md`, `.design/project-stages.md`). Nil leaves them off
+(404, `git:false`); `td-server -git` uses the git on PATH.
+
+- A commit takes the project's folder only, without its sub-projects or the
+  local state (`.history/`, the journal, sessions, transcript, `renders/`, …).
+  With no repository the commit dialog's `init` gives the project one of its
+  own in its folder, with a `.gitignore` of that local state.
+- Only a repository whose work tree and git folder are inside the projects
+  folder or the project's own folder is used. A repository above them (a home
+  folder kept in git, a `.git` file pointing elsewhere) is never touched: the
+  project reads as having none.
+- A jump back writes, through the project's session as a normal change (file
+  events, one journal entry, Undo in the editor), only regular files the
+  backend itself keeps (no symbolic links, submodules, hidden paths, local
+  state or sub-projects); refused while the agent works on the project (409
+  `delegateRunning`); git history is untouched.
+- Hooks and fsmonitor never run (`-c core.hooksPath=<null>`), and nothing
+  reaches a remote, so no credential is asked for.
+- A project made with `createProject` still takes no `git: true`
+  (`unsupportedGit`); the first confirmed commit makes the repository.
+
 ## Boundaries
 
 Like Box's `internal/server/server_webui_api.go` and `internal/middleware/auth.go`,
@@ -179,9 +206,9 @@ backend verifier. Unsupported routes return 404, not fake successes.
   project discovery, managed blank creation, duplication, title changes, trash and restore,
   file writes, events, journal, entries, asset inventory, uploads and dashboard queries. Browser
   raw access (`assets`) is separate and off with a token. No purge, aliases,
-  linked folders, Git or general export. The agent is the host's
-  (`Options.Agent`), and so is drawing linked pages (`Options.Pages`); version
-  history is below.
+  linked folders or general export. The agent is the host's
+  (`Options.Agent`), and so are drawing linked pages (`Options.Pages`) and
+  running git (`Options.Git`, below); version history is below.
 - Project ZIP is separate: `archive:true`, `archiveFull:true`,
   `importArchive:true`, `claudeDesign:true`, `export:false`. Hosts must authorize the source for
   reads and require creation/write permission on import. Both use the normal
