@@ -3,6 +3,8 @@ The suite writes straight into the file, the way Claude Code does, and waits for
 It also replaces a picture an artboard or a slide shows (uploads/pic.svg) and waits for the new picture.
 And it checks that a run of edits to the markup lands on the drawn page, not on a rebuilt one: every element on screen keeps its
 identity (a marker set on the DOM node survives) through a change deep in a part, a new sibling in front of it, and a quick burst of writes.
+And that a write left half-done (an artboard's script cut off mid-edit) shows its error only until the file is whole again: then the artboard
+draws again and its error badge goes, with no reload.
 Run with `pnpm dev` up: python3 e2e/external_edit.py (or pnpm e2e external_edit). Leaves the sample projects as committed."""
 import asyncio, os, subprocess, time
 from playwright.async_api import async_playwright
@@ -119,6 +121,29 @@ async def main():
             finally:
                 restore(project)
                 await pg.close()
+        # a write left half-done: the script cut off mid-statement, then the whole file again
+        project, file, anchor = PROGRESSIVE['design']
+        path = os.path.join(REPO, 'projects', project, file)
+        pg = await b.new_page(viewport={'width': 1440, 'height': 900})
+        try:
+            await pg.goto(f'{BASE}/?p={project}')
+            await pg.wait_for_timeout(2500)
+            fr = await frame_with(pg, anchor)
+            check('design: half-written: the sample shows its artboard', fr is not None)
+            if fr is not None:
+                whole = open(path, encoding='utf-8').read()
+                cut = whole.index('renderVals() {') + len('renderVals() {')
+                open(path, 'w', encoding='utf-8').write(whole[:cut] + '\n    return {\n</script>\n</x-dc>\n')
+                check('design: half-written: the frame shows the error', await wait_in(fr, 'failed'))
+                badge = pg.locator('.board .badge.err')
+                check('design: half-written: the artboard carries an error badge', await badge.count() > 0)
+                open(path, 'w', encoding='utf-8').write(whole.replace(anchor, anchor + ' again', 1))
+                check('design: half-written: the whole file is drawn again', await wait_in(fr, anchor + ' again'))
+                check('design: half-written: the error box is gone', not await fr.locator('#dc-app').get_by_text('failed', exact=False).count())
+                check('design: half-written: the error badge is gone', await badge.count() == 0)
+        finally:
+            restore(project)
+            await pg.close()
         for kind, (project, file, old, new) in CASES.items():
             path = os.path.join(REPO, 'projects', project, file)
             pg = await b.new_page(viewport={'width': 1440, 'height': 900})

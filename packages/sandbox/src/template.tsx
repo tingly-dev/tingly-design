@@ -452,8 +452,16 @@ function HoleReport({ file, missing }: { file: string; missing: string }) {
   return null;
 }
 
-export class Boundary extends React.Component<{ children: React.ReactNode; file: string }, { error: Error | null }> {
-  state = { error: null as Error | null };
+/**
+ * Draws a page that threw as an error box. `rev` is the runtime's render count: a new render (a new
+ * source, props, content…) tries the page again, so a file an agent left half-written for a moment
+ * comes back once it is whole instead of keeping the box until a reload.
+ */
+export class Boundary extends React.Component<{ children: React.ReactNode; file: string; rev: number }, { error: Error | null; rev: number }> {
+  state = { error: null as Error | null, rev: this.props.rev };
+  static getDerivedStateFromProps(p: { rev: number }, s: { rev: number }) {
+    return p.rev !== s.rev ? { error: null, rev: p.rev } : null;
+  }
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
