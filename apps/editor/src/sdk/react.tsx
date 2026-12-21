@@ -16,7 +16,7 @@ import { useDocs } from '../components/docs/docs';
 import { useDash } from '../components/dash/dash';
 import { applySideWidths } from '../sideWidth';
 import { applyBandHeights } from '../bandHeight';
-import { attachHost, type AgentSlots, type EditorHost } from './runtime';
+import { attachHost, type AgentSlots, type ComposerConfig, type EditorHost } from './runtime';
 import { installHeadless } from '../headless';
 
 /** Opens a host surface, never authorizes a write. */
@@ -69,9 +69,10 @@ export interface DesignProviderProps {
    * every call the editor's request bar, run card, conversation column and request cards make (send, interject,
    * stop, answer a request, the record), so the server runs no agent and writes no transcript for this editor;
    * `subscribe` hands the editor the run's events in the server's `delegate` shape. `slots` draws parts of that UI
-   * with the host's own components; read `useAgentSession()` inside them. Changing `session` reopens the project.
+   * with the host's own components; read `useAgentSession()` inside them. `composer` adds the host's controls to the
+   * request bar and leaves out the editor's by id (.design/composer.md §5). Changing `session` reopens the project.
    */
-  agent?: { session?: AgentSessionApi; slots?: AgentSlots };
+  agent?: { session?: AgentSessionApi; slots?: AgentSlots; composer?: ComposerConfig };
   /** The host's UI language as a BCP 47 tag (`zh-CN`, `en`); the editor follows it while mounted. Unknown tags keep the editor's own. */
   language?: string;
   children: ReactNode;
@@ -101,7 +102,8 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
   const callbacks = { navigate: onNavigate, ...actions };
   const current = useRef(callbacks);
   const slots = useRef(agentHost?.slots);
-  useLayoutEffect(() => { slots.current = agentHost?.slots; });
+  const composer = useRef(agentHost?.composer);
+  useLayoutEffect(() => { slots.current = agentHost?.slots; composer.current = agentHost?.composer; });
   const agentSession = agentHost?.session;
   const [, refresh] = useState(0);
   useLayoutEffect(() => {
@@ -144,6 +146,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
       get onOpenChat() { return current.current.onOpenChat; },
       agentSession,
       get agentSlots() { return slots.current; },
+      get composer() { return composer.current; },
     };
     const detach = attachHost(session);
     let restoreAssets: () => void;

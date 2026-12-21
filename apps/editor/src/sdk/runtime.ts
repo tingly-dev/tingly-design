@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, KeyboardEvent } from 'react';
 import { backendSupports, type AgentDecision, type AgentRequest, type AgentSessionApi, type PngWorker, type Turn, type BackendCapabilities } from '@dc/core';
 
 /** What a chat needs to draw and drive the open project's conversation. */
@@ -37,6 +37,51 @@ export interface AgentSlots {
   RunCard?: ComponentType<{ view: AgentSessionView }> | null;
 }
 
+/** Where a request bar control draws (.design/composer.md §5): the head's left, the head's tools, the row under the text, its end. */
+export type ComposerSlot = 'head' | 'tools' | 'options' | 'setup';
+
+/** What a request bar control can read and do. */
+export interface ComposerContext {
+  /** the open project's kind */
+  kind: string | null;
+  /** the bar sits at the foot of the conversation column, not floating over the work */
+  inPane: boolean;
+  /** an agent run is going */
+  running: boolean;
+  /** sending is off (a read-only preview, no command, nothing to point at) */
+  disabled: boolean;
+  /** the writing box has the keyboard */
+  focused: boolean;
+  text: string;
+  setText(text: string): void;
+  /** give the writing box the keyboard */
+  focus(): void;
+}
+
+/**
+ * One control of the request bar. The bar draws only what is registered: the editor registers its own
+ * (`design.*`), a host adds its own and may omit the editor's by id. A feature without `Component` only
+ * handles keys.
+ */
+export interface ComposerFeature {
+  /** unique; the editor's are `design.<name>` */
+  id: string;
+  slot?: ComposerSlot;
+  /** lower first within a slot; the editor's are 0–90 in tens, a host's default 100 */
+  order?: number;
+  /** drawn (and its keys handled) only while this holds */
+  when?: (ctx: ComposerContext) => boolean;
+  Component?: ComponentType<{ ctx: ComposerContext }>;
+  /** a key in the writing box, before the bar's own (Enter sends, Esc lets go); true when it handled the key */
+  onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>, ctx: ComposerContext) => boolean;
+}
+
+/** A host's part in the request bar: controls it adds, and the ids of the editor's it leaves out. */
+export interface ComposerConfig {
+  features?: ComposerFeature[];
+  omit?: string[];
+}
+
 // Keep the runtime independent of the React entry and its Console imports.
 type Open = (context: { project: string; readOnly: boolean }) => void | Promise<void>;
 
@@ -63,6 +108,8 @@ export interface EditorHost {
   agentSession?: AgentSessionApi;
   /** parts of the agent UI the host draws */
   readonly agentSlots?: AgentSlots;
+  /** controls the host adds to the request bar, and the editor's it leaves out */
+  readonly composer?: ComposerConfig;
 }
 export let host: EditorHost | null = null;
 
@@ -102,6 +149,9 @@ export const hostAgentSession = (): AgentSessionApi | undefined => host?.agentSe
 
 /** A part of the agent UI the host draws, if it draws it. */
 export const agentSlot = <K extends keyof AgentSlots>(key: K): AgentSlots[K] | undefined => host?.agentSlots?.[key];
+
+/** The host's part in the request bar, read as each bar draws. */
+export const hostComposer = (): ComposerConfig | undefined => host?.composer;
 
 /** Browser downloads need no server renderer. The host may hide all export controls. */
 export function showExports(): boolean {

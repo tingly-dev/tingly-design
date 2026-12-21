@@ -2,13 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { interjectDelegate } from '../claude';
 import { useStore } from '../store';
 import type { LastRun } from '../store/agent';
-import { ImageToggle } from './ImageToggle';
-import { ReferencesChip } from './References';
 
 /**
  * The parts of the shared request bar that every kind handing work to Claude Code writes the same
  * way: the running turn a bar can stop or send a message into, the "set it up" button when this
- * machine has no command, and the options row (references and ImageGen).
+ * machine has no command (registered in the bar as `design.setup`).
  * Each kind keeps its own bar, target, placeholder and send; only this wiring is written once.
  */
 
@@ -25,16 +23,6 @@ export function useKindRequest() {
     interjectable: !!active,
     onInterject: active ? (text: string) => interjectDelegate(active.id, text) : undefined,
   };
-}
-
-/** The options row of a request bar: references and ImageGen for Claude Code. */
-export function KindRequestOptions() {
-  return (
-    <>
-      <ReferencesChip />
-      <ImageToggle />
-    </>
-  );
 }
 
 /** Shown in the picker when this machine has no claude command: the way to the model settings. */

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { locator } from '../locate';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Box, CircularProgress, IconButton, InputBase, Paper, Tooltip, useMediaQuery } from '@mui/material';
 import type { Attachment } from '@dc/core';
-import { toast, toggleChat, useStore } from '../store';
+import { toast, useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { stopRun } from '../claude';
 import { keepAttachments, useAttachments } from '../attachments';
@@ -12,14 +12,15 @@ import { previewReadOnly } from '../preview';
 import { AttachButton, AttachTray } from './Attachments';
 import { FollowUp } from './FollowUp';
 import { RunFeed, useAutoGrow } from './RunFeed';
-import { BarPill, BarTools, HistoryList, NewConversationButton, useBarKeys } from './AgentBar';
+import { BarPill, HistoryList, useBarKeys } from './AgentBar';
+import { ComposerSlotItems, composerFeatures, targetFeature } from './composerFeatures';
+import type { ComposerContext } from '../sdk/runtime';
 import { useChat } from './ChatPane';
 import { BandResizer } from './BandResizer';
 import { elevation } from '@dc/ui/theme/elevation';
 import { fontSizes } from '@dc/ui/theme/fonts';
 import { radius } from '@dc/ui/theme/radius';
 import { ArrowUpward, Stop } from '../ui/muiIcons';
-import { DockLeft, DockRight } from './icons';
 
 /**
  * The request bar every kind shares: the run feed (or the request history) above, a head row
@@ -36,13 +37,14 @@ import { DockLeft, DockRight } from './icons';
  * Tingly Box's non-inline one (`{input}` then the toolbar row of attach, settings and send);
  * the head row is Tingly Box's context row inside the card. The editor keeps its own store,
  * attachments, delegation, interject and wording; MUI and Tingly Box's own theme draw it.
+ *
+ * Every control in the card besides the box, the paperclip and send / stop is a registered feature
+ * (`composerFeatures.tsx`, .design/composer.md §5): the kind's target, the editor's own and a host's.
  */
 export function RequestBar({
   variant,
   label,
   head,
-  options,
-  picker,
   placeholder,
   disabled,
   busyRun,
@@ -55,12 +57,8 @@ export function RequestBar({
   variant: 'prompt' | 'dsask';
   /** the bar's name to assistive tech */
   label: string;
-  /** the head row before its tools: what the request is about, where it goes */
+  /** what the request is about (the kind's target chip), the head's first control (`design.target`) */
   head: ReactNode;
-  /** this request's settings (a conversation to continue, references, ImageGen): in the toolbar row, after the paperclip */
-  options?: ReactNode;
-  /** the way to set up a missing command, after this request's settings */
-  picker?: ReactNode;
   placeholder: string;
   /** sending is impossible (nothing to point at, no CLI) */
   disabled?: boolean;
@@ -183,7 +181,6 @@ export function RequestBar({
   // the Enter hint is quiet: it appears only while the box has the keyboard, in the head row where
   // it costs no height; the narrow conversation column omits it
   const [focused, setFocused] = useState(false);
-  const showEnterHint = !inPane && focused && !canInterject && !blocked && !off && !text.includes('\n');
   const submit = async () => {
     const req = text.trim();
     const project = useStore.getState().project;
@@ -240,6 +237,23 @@ export function RequestBar({
       bridge.current = {};
     };
   }, [bridge]);
+
+  const ctx: ComposerContext = {
+    kind,
+    inPane,
+    running: busy,
+    disabled: off,
+    focused,
+    text,
+    setText: (v: string) => setText(v),
+    focus: () => box.current?.focus(),
+  };
+  // one stable control for the kind's target: it draws whatever head this bar has now
+  const headNow = useRef(head);
+  headNow.current = head;
+  const own = useMemo(() => [targetFeature(headNow)], []);
+  const features = composerFeatures(own, ctx);
+  const setup = features.some((f) => f.slot === 'setup' && f.Component);
 
   if (collapsed && !inPane)
     return (
@@ -305,16 +319,9 @@ export function RequestBar({
             minWidth: 0,
           }}
         >
-          {head}
+          <ComposerSlotItems features={features} slot="head" ctx={ctx} />
           <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0, flexShrink: 0 }}>
-            {showEnterHint && (
-              <Box component="span" className="head-hint" title={t('prompt.bar.enterHint')}>
-                {t('prompt.bar.enterHint')}
-              </Box>
-            )}
-            <DockButton />
-            <NewConversationButton />
-            <BarTools />
+            <ComposerSlotItems features={features} slot="tools" ctx={ctx} />
           </Box>
         </Box>
         <AttachTray items={attach.items} onRemove={attach.remove} />
@@ -350,6 +357,8 @@ export function RequestBar({
                 onPaste={attach.handlers.onPaste}
                 onKeyDown={(e) => {
                   e.stopPropagation();
+                  // a registered control's keys come first (a host's history recall, its command menu)
+                  for (const f of features) if (f.onKeyDown?.(e as KeyboardEvent<HTMLTextAreaElement>, ctx)) return;
                   // Esc lets go of the box: the floating card folds its run row and the page keeps its keys
                   if (e.key === 'Escape') {
                     e.preventDefault();
@@ -427,10 +436,10 @@ export function RequestBar({
               '& > *': { flexShrink: 0 },
             }}
           >
-            {options}
-            {picker && (
+            <ComposerSlotItems features={features} slot="options" ctx={ctx} />
+            {setup && (
               <Box component="span" className="picker" sx={{ ml: 'auto' }}>
-                {picker}
+                <ComposerSlotItems features={features} slot="setup" ctx={ctx} />
               </Box>
             )}
           </Box>
@@ -447,32 +456,4 @@ export function RequestBar({
     </div>
   );
   return inPane ? createPortal(bar, chat.composer!) : bar;
-}
-
-/**
- * Moves the request bar between the bottom of the work and the foot of the right column's Agent
- * tab (#668). Whether that tab is showing is the position, and the pane is remembered per kind in
- * this browser, so the bar comes back where the person left it.
- */
-function DockButton() {
-  const { t } = useTranslation();
-  const inPane = !!useChat().composer;
-  const kind = useStore((s) => s.kind);
-  if (!kind) return null;
-  const label = inPane ? t('prompt.bar.float') : t('prompt.bar.dock');
-  return (
-    <Tooltip title={label}>
-      <span>
-        <IconButton
-          className="dock"
-          size="small"
-          aria-label={label}
-          onClick={toggleChat}
-          sx={{ p: 0, width: 26, height: 26 }}
-        >
-          {inPane ? <DockRight /> : <DockLeft />}
-        </IconButton>
-      </span>
-    </Tooltip>
-  );
 }

@@ -14,6 +14,7 @@
       "why": "Request bar and attachment controls: focus, height and click targets change with the column width",
       "paths": [
         "apps/editor/src/components/RequestBar.tsx",
+        "apps/editor/src/components/composerFeatures.tsx",
         "apps/editor/src/components/PromptBar.tsx",
         "apps/editor/src/components/AgentBar.tsx",
         "apps/editor/src/components/AskClaude.tsx",
