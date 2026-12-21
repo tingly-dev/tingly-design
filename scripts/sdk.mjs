@@ -67,6 +67,7 @@ export async function buildSdk(root, outdir) {
     ...entries,
     './kinds': { types: './sdk/ProjectKinds.d.ts', import: './sdk/ProjectKinds.js' },
     './react/create': { types: './sdk/create.d.ts', import: './sdk/create.js' },
+    './react/document': { types: './sdk/document.d.ts', import: './sdk/document.js' },
     './react/portal': { types: './sdk/portal.d.ts', import: './sdk/portal.js' },
     './react/preview': { types: './sdk/preview.d.ts', import: './sdk/preview.js' },
     './react': { types: './sdk/react.d.ts', import: './sdk/react.js' },
@@ -84,6 +85,7 @@ export function emitSdkTypes(root, outdir) {
   const reactEntry = join(root, 'apps/editor/src/sdk/index.ts');
   const react = join(root, 'apps/editor/src/sdk/react.tsx');
   const create = join(root, 'apps/editor/src/sdk/create.tsx');
+  const documentEntry = join(root, 'apps/editor/src/sdk/document.tsx');
   // the agent session's hook and types live beside the runtime (no import cycle): their declarations go to agent.d.ts
   const joined = [join(root, 'apps/editor/src/sdk/runtime.ts'), join(root, 'apps/editor/src/agentSession.ts')];
   const extra = [];
@@ -92,7 +94,7 @@ export function emitSdkTypes(root, outdir) {
   const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
   // files reached through the workspace link count as a library and are not emitted: name them
   const blockFiles = readdirSync(join(root, 'packages/portal/src/blocks')).map(f => join(root, 'packages/portal/src/blocks', f));
-  const program = ts.createProgram([...Object.values(entryPoints).map(file => join(root, file)), projectKinds, reactEntry, preview, portal, ...blockFiles], {
+  const program = ts.createProgram([...Object.values(entryPoints).map(file => join(root, file)), projectKinds, reactEntry, preview, portal, documentEntry, ...blockFiles], {
     ...options, noEmit: false, declaration: true, emitDeclarationOnly: true, outDir: outdir,
   });
   const written = [];
@@ -107,7 +109,7 @@ export function emitSdkTypes(root, outdir) {
       for (const node of declarations.statements) if (!ts.isImportDeclaration(node) && names.has(node.name?.text)) extra.push(printer.printNode(ts.EmitHint.Unspecified, node, declarations));
       return;
     }
-    if (!inPortal && source !== preview && source !== projectKinds && source !== react && source !== create && !source.startsWith(join(root, 'packages/core/src/')) && source !== join(root, entryPoints.client)) return;
+    if (!inPortal && source !== preview && source !== projectKinds && source !== react && source !== create && source !== documentEntry && !source.startsWith(join(root, 'packages/core/src/')) && source !== join(root, entryPoints.client)) return;
     // NodeNext requires extensions. The client shares the contract's ApiClient.
     // The SPA-only wrapper shares the implementation file, not the public entry.
     if (source === react || source === create) {

@@ -1,4 +1,6 @@
-import { attr, describeChange, elementLabel, parseDc, withoutSent, type Attachment } from '@dc/core';
+import { fileAgentGate } from './components/docs/fileDoc';
+import { askConfirm } from './components/ConfirmDialog';
+import { attr, describeChange, elementLabel, isFileDocProject, parseDc, withoutSent, type Attachment } from '@dc/core';
 import { agentApi } from './agentApi';
 import { t } from './i18n';
 import { canvasOf, display, toast, useStore } from './store';
@@ -106,6 +108,11 @@ export async function delegateToClaude(
 ): Promise<boolean> {
   const project = get().project;
   if (!project) return false;
+  // a Markdown file opened on its own: Claude Code gets the file only once the person allowed it (.design/standalone-markdown.md)
+  if (!(await fileAgentGate(project, isFileDocProject(project), (name) => askConfirm(t('docs.fileAgent.title', { name }), t('docs.fileAgent.allow'), t('docs.fileAgent.body'))))) {
+    toast(t('docs.fileAgent.notSent'));
+    return false;
+  }
   try {
     const journal = get()
       .journal.slice(-12)

@@ -1,54 +1,62 @@
-import { portalContainer } from '../../sdk/runtime';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { EditorContent, type Editor } from '@tiptap/react';
 import { NodeSelection, type Transaction } from '@tiptap/pm/state';
 import Image from '@tiptap/extension-image';
-import { isLinkedPicture } from '@dc/core';
-import { api } from '../../api';
-import { toast, useStore } from '../../store';
-import { LinkedPanel } from '../panel/panes/LinkedPanel';
-import { imageSrc } from './docEditing';
 
 /**
- * Pictures in a doc tab: the editor extension that draws each as a figure with its Markdown title as
+ * Pictures in Markdown: the editor extension that draws each as a figure with its Markdown title as
  * caption, the node view behind it, the form that edits its caption and alt text, and the picker that
- * uploads one. `DocEditor.tsx` registers `ProjectImage` and draws `EditorWithImageControls`; its paste
- * and drop handlers use `putPictures`.
+ * keeps one. Store-free: where a picture is drawn from (`resolve`) and where a new one is kept
+ * (`ImageUpload`) are the surface's (`markdownSurface.tsx`), so a doc tab, a file opened on its own and
+ * a host's value draw pictures the same way.
  */
 
-export function pickImage(e: Editor): void {
+/** Keep a picture the person brought and answer the address the Markdown writes for it. */
+export type ImageUpload = (file: File) => Promise<string>;
+
+export function pickImage(e: Editor, upload: ImageUpload, onError?: (message: string) => void): void {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
-  input.onchange = () => void putPictures(e, [...(input.files ?? [])].slice(0, 1));
+  input.onchange = () => void putPictures(e, [...(input.files ?? [])].slice(0, 1), upload, onError);
   input.click();
 }
 
-/** Pictures into the tab: each kept in uploads/ (a GIF as it is, so it stays animated) and written relative to the tab file; the first goes to `pos` when given, else to the cursor. */
-export async function putPictures(e: Editor, files: File[], pos?: number): Promise<void> {
-  const project = useStore.getState().project;
-  if (!project) return;
+/** Pictures into the text: each kept by `upload` (a GIF as it is, so it stays animated) and written at the address it answers; the first goes to `pos` when given, else to the cursor. */
+export async function putPictures(e: Editor, files: File[], upload: ImageUpload, onError?: (message: string) => void, pos?: number): Promise<void> {
   for (const [i, f] of files.entries()) {
     try {
-      const up = await api.upload(project, f, 'uploads');
-      // the tab file is tabs/<id>.md: images are written relative to it
-      const image = { type: 'image', attrs: { src: '../' + up.path, alt: f.name.replace(/\.[^.]*$/, '') } };
+      const src = await upload(f);
+      const image = { type: 'image', attrs: { src, alt: f.name.replace(/\.[^.]*$/, '') } };
       const chain = e.chain().focus();
       (i === 0 && pos !== undefined ? chain.insertContentAt(pos, image) : chain.insertContent(image)).run();
     } catch (err) {
-      toast((err as Error).message, 'error');
+      onError?.((err as Error).message);
     }
   }
 }
 
-export const ProjectImage = Image.extend({
+export interface DocImageOptions {
+  /** the address a picture written as `src` is drawn from */
+  resolve: (src: string) => string;
+  HTMLAttributes: Record<string, unknown>;
+  inline: boolean;
+  allowBase64: boolean;
+  resize: false;
+}
+
+export const DocImage = Image.extend<DocImageOptions>({
+  addOptions() {
+    return { ...(this.parent?.() as DocImageOptions), resolve: (src: string) => src };
+  },
   renderHTML({ HTMLAttributes }) {
-    return ['img', { ...HTMLAttributes, src: imageSrc(String(HTMLAttributes.src ?? '')), 'data-src': HTMLAttributes.src }];
+    return ['img', { ...HTMLAttributes, src: this.options.resolve(String(HTMLAttributes.src ?? '')), 'data-src': HTMLAttributes.src }];
   },
   addNodeView() {
-    return imageNodeView;
+    const resolve = this.options.resolve;
+    return (props) => imageNodeView(props, resolve);
   },
   renderMarkdown(node) {
     const src = String(node.attrs?.src ?? '');
@@ -69,7 +77,7 @@ export const ProjectImage = Image.extend({
  * Plain DOM rather than a React node view: a tab's content is set once it has loaded, inside an effect,
  * and TipTap draws a React node view with a `flushSync` from there, which React warns about.
  */
-function imageNodeView(initial: { node: { type: unknown; attrs: Record<string, unknown> } }) {
+function imageNodeView(initial: { node: unknown }, resolve: (src: string) => string) {
   let node = initial.node as unknown as { type: unknown; attrs: Record<string, unknown> };
   const figure = document.createElement('figure');
   figure.className = 'docfig';
@@ -79,7 +87,7 @@ function imageNodeView(initial: { node: { type: unknown; attrs: Record<string, u
   let caption: HTMLElement | null = null;
   const draw = () => {
     const src = String(node.attrs.src ?? '');
-    img.src = imageSrc(src);
+    img.src = resolve(src);
     img.alt = String(node.attrs.alt ?? '');
     img.dataset.src = src;
     const title = String(node.attrs.title ?? '');
@@ -161,7 +169,7 @@ function pictureAfterLoad(editor: Editor, anchor: ImageAnchor): number | null {
  * its alt text (what a screen reader and a picture that did not load say). No new block and no
  * layout change: the picture stays where it is and the caption is part of its own block.
  */
-export function EditorWithImageControls({ editor }: { editor: Editor }) {
+export function EditorWithImageControls({ editor, extra, container }: { editor: Editor; extra?: (src: string) => ReactNode; container: () => HTMLElement }) {
   const { t } = useTranslation();
   const [anchor, setAnchor] = useState<ImageAnchor | null>(null);
   const anchorRef = useRef<ImageAnchor | null>(null);
@@ -177,7 +185,8 @@ export function EditorWithImageControls({ editor }: { editor: Editor }) {
   };
   const click = (ev: ReactMouseEvent) => {
     const figure = figureOf(ev.target);
-    if (!figure) return;
+    // read-only text has nothing to edit about a picture
+    if (!figure || !editor.isEditable) return;
     const pos = editor.view.posAtDOM(figure, 0);
     if (editor.state.doc.nodeAt(pos)?.type.name !== 'image') return;
     if (imageSelection(editor) !== pos) editor.commands.setNodeSelection(pos);
@@ -185,7 +194,7 @@ export function EditorWithImageControls({ editor }: { editor: Editor }) {
     show(anchorAt(editor, pos));
   };
   const openWithKeyboard = (ev: ReactKeyboardEvent) => {
-    if (ev.key !== 'Enter' || ev.nativeEvent.isComposing || ev.defaultPrevented) return;
+    if (ev.key !== 'Enter' || ev.nativeEvent.isComposing || ev.defaultPrevented || !editor.isEditable) return;
     const pos = imageSelection(editor);
     if (pos === null) return;
     ev.preventDefault();
@@ -260,11 +269,11 @@ export function EditorWithImageControls({ editor }: { editor: Editor }) {
   const r = dom.getBoundingClientRect();
   if (r.bottom <= 0 || r.top >= innerHeight) return <>{content}</>;
   const below = r.bottom + 8;
-  const linkedPath = String(sel.node.attrs.src ?? '').replace(/^\.\.\//, '');
-  // the form is taller when the picture is a linked page: its source, whether it is current, the actions
-  const height = isLinkedPicture(linkedPath) ? 168 : 76;
+  const more = extra?.(String(sel.node.attrs.src ?? ''));
+  // the form is taller with more under it (a linked page: its source, whether it is current, the actions)
+  const height = more ? 168 : 76;
   const set = (attrs: { title?: string | null; alt?: string | null }) => editor.chain().updateAttributes('image', attrs).run();
-  // on portalContainer(): the column around the page puts a containing block on `fixed` (a transform), which
+  // on the surface's portal container: the column around the page puts a containing block on `fixed` (a transform), which
   // would draw the form beside the page's own corner instead of beside the picture on screen
   const panel = createPortal(
     <div
@@ -288,9 +297,9 @@ export function EditorWithImageControls({ editor }: { editor: Editor }) {
         {t('docs.image.alt')}
         <input value={String(sel.node.attrs.alt ?? '')} placeholder={t('docs.image.altPlaceholder')} onChange={(ev) => set({ alt: ev.currentTarget.value || null })} />
       </label>
-      {isLinkedPicture(linkedPath) && <LinkedPanel path={linkedPath} compact />}
+      {more}
     </div>,
-    portalContainer(),
+    container(),
   );
   return <>{content}{panel}</>;
 }

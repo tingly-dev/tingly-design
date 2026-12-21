@@ -40,7 +40,7 @@
 
 实测（`agentScopeClaude.test.ts` 第三组，真实 CLI + 模拟 API + 临时目录）：读、改这个文件成功，写状态目录成功；读同目录的文件、在旁边写新文件、对这个目录做 Glob / Grep、用 shell 读都被拒。
 
-**替换 `tp/standalone-markdown-doc` 的临时实现**：那条分支在 `delegate.ts` 里先调用 `agentBrief`，再用 `fileAgentTools(doc, skills)` 覆盖 `brief.allowedTools`（给 `doc.dir` 的 `Read/Edit/Write(//…/**)`、skills 的 `Read`、文件的 `Read/Edit`）。合并到本分支之后，改成 `agentBrief({ …, absProject: doc.dir, ...scopeFolders(doc.dir, skills, {dirs: [], closed: []}), files: bothForms([doc.file]) })`，并删掉覆盖那一行和 `fileAgentTools`。`claudeScopeArgs` 和 `AgentSession` 的 `scope` 会自动带上文件授权。两者的差别：临时实现仍然跑在 `acceptEdits` 下、没有 `--tools`、没有会话闸门（审批可以越界）、多了一条多余的 `Write` 规则；用户同意（`agent: 'allowed'`）这道门槛保留在路由里，本层不管。
+独立 Markdown 文件（`.design/standalone-markdown.md`）的运行就是这样起的：`agentBrief({ …, absProject: <状态目录>, ...scopeFolders(<状态目录>, skills, {dirs: [], closed: []}), files: bothForms([<文件>]) })`，`claudeScopeArgs` 和 `AgentSession` 的 `scope` 自动带上文件授权。用户同意（`agent: 'allowed'`）这道门槛在路由里（没有同意就不启动运行），本层不管。
 
 ## 宿主契约
 

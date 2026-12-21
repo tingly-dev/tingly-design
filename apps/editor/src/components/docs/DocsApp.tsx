@@ -9,38 +9,21 @@ import { SideResizer } from '../SideResizer';
 import { KindJournal } from '../KindOverlays';
 import { ChatColumn } from '../ChatPane';
 import { SidebarHeader, SidebarRow, SidebarSection } from '../../ui/sidebar';
-import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
-import {
-  IconArrowBackUp,
-  IconArrowForwardUp,
-  IconBold,
-  IconColumnInsertRight,
-  IconColumnRemove,
-  IconFileTypeCsv,
-  IconItalic,
-  IconList,
-  IconListCheck,
-  IconListNumbers,
-  IconPhoto,
-  IconQuote,
-  IconRowInsertBottom,
-  IconRowRemove,
-  IconSeparatorHorizontal,
-  IconStrikethrough,
-  IconTable,
-  type IconProps,
-} from '@tabler/icons-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { DOC_FULL_COLUMN, DOC_WIDTHS, docColumnOf, docDecorCss, docLookCss, docLookVars, docsViewContext, captionsAsFigures, lineOfText, lookFontCss, outlineOf, pageStems, tabFile, tabOrder, wordCount, type DocJson, type DocWidth } from '@dc/core';
+import { splitFrontMatter, DOC_FULL_COLUMN, DOC_WIDTHS, docColumnOf, docDecorCss, docLookCss, docLookVars, docsViewContext, captionsAsFigures, lineOfText, lookFontCss, outlineOf, pageStems, tabFile, tabOrder, wordCount, type DocJson, type DocWidth } from '@dc/core';
 import { api, type DeletedTabGroup } from '../../api';
-import { display, useStore } from '../../store';
+import { display, toast, useStore } from '../../store';
 import { isSaving } from '../../editEngine';
 import { addTab, deleteTab, duplicateTab, docsImport, editDoc, moveTab, openTab, renameTab, restoreDeletedTab, useComments, useCurrentTab, useDocIndex, useDocs } from './docs';
 import { htmlToPng, fileStem } from '../../imageExport';
 import { Versions } from './Versions';
 import { AskClaude } from '../AskClaude';
-import { DocEditor, docEditor, pickImage } from './DocEditor';
+import { DocEditor, docEditor, uploadToProject } from './DocEditor';
+import { isFileDoc, loadFileAgent, useFileAgent, withholdForFileDoc } from './fileDoc';
+import { FileDocBar } from './FileDocParts';
+import { MarkdownToolbar } from './markdownSurface';
 import { useDocTransaction } from './useDocTransaction';
 import { BlockBar, downloadTableCsv } from './BlockBar';
 import { CommentsRail } from './Comments';
@@ -60,7 +43,7 @@ import { VersionsIcon } from '../icons';
 import { useTranslation } from 'react-i18next';
 import { download } from '../../local';
 
-function TabRow({ id, title, sub, current, first, last }: { id: string; title: string; sub: boolean; current: boolean; first: boolean; last: boolean }) {
+function TabRow({ id, title, sub, current, first, last, locked }: { id: string; title: string; sub: boolean; current: boolean; first: boolean; last: boolean; locked?: boolean }) {
   const { t } = useTranslation();
   const [renaming, setRenaming] = useState(false);
   return (
@@ -72,9 +55,9 @@ function TabRow({ id, title, sub, current, first, last }: { id: string; title: s
           className="tabname"
           aria-current={current ? 'page' : undefined}
           onClick={() => openTab(id)}
-          onDoubleClick={() => setRenaming(true)}
+          onDoubleClick={() => !locked && setRenaming(true)}
           onKeyDown={(e) => {
-            if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+            if (locked || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
             e.preventDefault();
             e.stopPropagation();
             void deleteTab(id);
@@ -83,7 +66,7 @@ function TabRow({ id, title, sub, current, first, last }: { id: string; title: s
           {title}
         </button>
       )}
-      <RowMenu label={t('docs.tab.actions', { title })}>
+      {!locked && <RowMenu label={t('docs.tab.actions', { title })}>
         {(close) => (
           <ItemMenuItems
             close={close}
@@ -96,7 +79,7 @@ function TabRow({ id, title, sub, current, first, last }: { id: string; title: s
             onDelete={() => void deleteTab(id)}
           />
         )}
-      </RowMenu>
+      </RowMenu>}
     </li>
   );
 }
@@ -163,7 +146,8 @@ function RestoreDeleted() {
 function Outline({ tab }: { tab: string }) {
   const { t } = useTranslation();
   const source = useStore((s) => display(s, tabFile(tab))) ?? '';
-  const heads = useMemo(() => outlineOf(source), [source]);
+  // front matter is not the editor's: the outline counts the blocks the editor draws
+  const heads = useMemo(() => outlineOf(splitFrontMatter(source).body), [source]);
   if (heads.length < 2) return null;
   const go = (i: number) => {
     const e = docEditor.current;
@@ -193,81 +177,33 @@ function Toolbar() {
   const d = useDocIndex();
   const { look } = useDocLook();
   const [, force] = useState(0);
+  // the open tab's editor changes with the tab: follow it
   useDocTransaction(force);
   const e = docEditor.current;
-  if (!e) return <div className="doctools" />;
-  const block = e.isActive('heading', { level: 1 }) ? 'h1' : e.isActive('heading', { level: 2 }) ? 'h2' : e.isActive('heading', { level: 3 }) ? 'h3' : e.isActive('codeBlock') ? 'code' : 'p';
-  const b = (label: ReactNode, active: boolean, run: () => void, aria = String(label)) => (
-    <button className={active ? 'on' : ''} aria-pressed={active} aria-label={aria} title={aria} onMouseDown={(ev) => ev.preventDefault()} onClick={run}>
-      {label}
-    </button>
-  );
-  const i = (I: ComponentType<IconProps>) => <I size={16} stroke={1.7} aria-hidden="true" />;
   return (
-    <div className="doctools" role="toolbar" aria-label={t('docs.toolbar.label')}>
-      {b(i(IconArrowBackUp), false, () => e.chain().focus().undo().run(), t('common.undo'))}
-      {b(i(IconArrowForwardUp), false, () => e.chain().focus().redo().run(), t('common.redo'))}
-      <span className="sep" />
-      <select
-        aria-label={t('docs.toolbar.blockStyle')}
-        value={block}
-        onChange={(ev) => {
-          const v = ev.target.value;
-          const c = e.chain().focus();
-          if (v === 'p') c.setParagraph().run();
-          else if (v === 'code') c.setCodeBlock().run();
-          else c.setHeading({ level: Number(v[1]) as 1 | 2 | 3 }).run();
-        }}
-      >
-        <option value="p">{t('docs.block.p')}</option>
-        <option value="h1">{t('docs.block.h1')}</option>
-        <option value="h2">{t('docs.block.h2')}</option>
-        <option value="h3">{t('docs.block.h3')}</option>
-        <option value="code">{t('docs.block.code')}</option>
-      </select>
-      <span className="sep" />
-      {b(i(IconBold), e.isActive('bold'), () => e.chain().focus().toggleBold().run(), t('docs.format.bold'))}
-      {b(i(IconItalic), e.isActive('italic'), () => e.chain().focus().toggleItalic().run(), t('docs.format.italic'))}
-      {b(i(IconStrikethrough), e.isActive('strike'), () => e.chain().focus().toggleStrike().run(), t('docs.format.strike'))}
-      <span className="sep" />
-      {b(i(IconList), e.isActive('bulletList'), () => e.chain().focus().toggleBulletList().run(), t('docs.block.ul'))}
-      {b(i(IconListNumbers), e.isActive('orderedList'), () => e.chain().focus().toggleOrderedList().run(), t('docs.block.ol'))}
-      {b(i(IconListCheck), e.isActive('taskList'), () => e.chain().focus().toggleTaskList().run(), t('docs.block.todo'))}
-      {b(i(IconQuote), e.isActive('blockquote'), () => e.chain().focus().toggleBlockquote().run(), t('docs.block.quote'))}
-      <span className="sep" />
-      {b(i(IconTable), false, () => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), t('docs.block.table'))}
-      {e.isActive('table') && (
-        <>
-          {b(i(IconRowInsertBottom), false, () => e.chain().focus().addRowAfter().run(), t('docs.toolbar.rowBelow'))}
-          {b(i(IconColumnInsertRight), false, () => e.chain().focus().addColumnAfter().run(), t('docs.toolbar.colRight'))}
-          {b(i(IconRowRemove), false, () => e.chain().focus().deleteRow().run(), t('docs.toolbar.deleteRow'))}
-          {b(i(IconColumnRemove), false, () => e.chain().focus().deleteColumn().run(), t('docs.toolbar.deleteCol'))}
-          {showExports() && b(i(IconFileTypeCsv), false, () => downloadTableCsv(e), t('docs.toolbar.tableCsv'))}
-        </>
+    <MarkdownToolbar editor={e} host={{ uploadImage: isFileDoc(d) ? undefined : uploadToProject, onError: (m) => toast(m, 'error') }} tableCsv={showExports() ? downloadTableCsv : undefined}>
+      {e && (
+        <label className="pagewidth">
+          <span>{t('docs.page.width')}</span>
+          <select
+            data-page-width=""
+            aria-label={t('docs.page.width')}
+            value={d.settings.width}
+            onChange={(ev) => {
+              const w = ev.target.value as DocWidth;
+              editDoc((x) => (x.settings.width = w), `settings width = ${w}`);
+              e.chain().focus().run();
+            }}
+          >
+            {DOC_WIDTHS.map((w) => (
+              <option key={w} value={w}>
+                {w === 'standard' ? t('docs.page.standardPx', { px: docColumnOf('standard', look.column) ?? 677 }) : t(`docs.page.${w}`)}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
-      {b(i(IconPhoto), false, () => pickImage(e), t('docs.block.image'))}
-      {b(i(IconSeparatorHorizontal), false, () => e.chain().focus().setHorizontalRule().run(), t('docs.block.hr'))}
-      <span className="sep" />
-      <label className="pagewidth">
-        <span>{t('docs.page.width')}</span>
-        <select
-          data-page-width=""
-          aria-label={t('docs.page.width')}
-          value={d.settings.width}
-          onChange={(ev) => {
-            const w = ev.target.value as DocWidth;
-            editDoc((x) => (x.settings.width = w), `settings width = ${w}`);
-            e.chain().focus().run();
-          }}
-        >
-          {DOC_WIDTHS.map((w) => (
-            <option key={w} value={w}>
-              {w === 'standard' ? t('docs.page.standardPx', { px: docColumnOf('standard', look.column) ?? 677 }) : t(`docs.page.${w}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-    </div>
+    </MarkdownToolbar>
   );
 }
 
@@ -394,6 +330,22 @@ export function DocsApp() {
   const d = useDocIndex();
   const tab = useCurrentTab();
   const direct = useDirectPdf();
+  // a Markdown file opened on its own keeps to that file: no uploads, files pane, git, zips or linked pages
+  const fileDoc = isFileDoc(d);
+  const project = useStore((s) => s.project);
+  const [, redraw] = useState(0);
+  useLayoutEffect(() => {
+    if (!fileDoc || !project) return;
+    useFileAgent.setState({ name: String(d.file), agent: undefined });
+    void loadFileAgent(project).catch(() => {});
+    const undo = withholdForFileDoc();
+    // the bars read what is withheld as they draw: draw them again now
+    redraw((n) => n + 1);
+    return () => {
+      undo();
+      redraw((n) => n + 1);
+    };
+  }, [fileDoc, project]); // eslint-disable-line react-hooks/exhaustive-deps
   const connected = useStore((s) => s.connected);
   const saving = useStore(isSaving);
   const journalOpen = useStore((s) => s.journalOpen);
@@ -425,7 +377,7 @@ export function DocsApp() {
     return () => el.remove();
   }, [worn?.system, tokens]);
   const source = useStore((s) => (tab ? display(s, tabFile(tab)) : '')) ?? '';
-  const words = useMemo(() => wordCount(source), [source]);
+  const words = useMemo(() => wordCount(splitFrontMatter(source).body), [source]);
 
   useEffect(() => {
     const id = editorQuery().get('t');
@@ -454,6 +406,7 @@ export function DocsApp() {
   return (
     <div className={`app docs${rail || chat ? ' with-rail' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
       <KindTopBar title={{ value: d.title, label: t('docs.title.label'), hint: t('docs.title.renameHint'), onRename: (v) => editDoc((x) => (x.title = v), 'doc renamed') }}>
+        {fileDoc && <FileDocBar name={String(d.file)} />}
         <span className="hint">{t('docs.app.words', { count: words })}</span>
         <div className="popwrap">
           <BarButton icon={<Palette />} label={t('docs.theme.title')} title={t('docs.theme.hint')} on={pop === 'theme' || !!worn} data-theme-button="" onClick={() => setPop(pop === 'theme' ? null : 'theme')} />
@@ -476,14 +429,20 @@ export function DocsApp() {
             <ul>
               {order.map((x) => {
                 const siblings = order.filter((y) => (y.parent ?? null) === (x.parent ?? null));
-                return <TabRow key={x.id} id={x.id} title={x.title} sub={!!x.parent} current={x.id === tab} first={siblings[0] === x} last={siblings.at(-1) === x} />;
+                return <TabRow key={x.id} id={x.id} title={x.title} sub={!!x.parent} current={x.id === tab} first={siblings[0] === x} last={siblings.at(-1) === x} locked={fileDoc} />;
               })}
             </ul>
           </SidebarSection>
-          <button className="btn ghost addtab" onClick={() => addTab(t('docs.tab.newTitle'))}>
-            {t('docs.app.addTab')}
-          </button>
-          <RestoreDeleted />
+          {fileDoc ? (
+            <p className="docfile-note" data-file-doc="">{t('docs.file.onDisk', { name: d.file })}</p>
+          ) : (
+            <>
+            <button className="btn ghost addtab" onClick={() => addTab(t('docs.tab.newTitle'))}>
+              {t('docs.app.addTab')}
+            </button>
+            <RestoreDeleted />
+            </>
+          )}
           {tab && <Outline tab={tab} />}
         </Box>
       </aside>

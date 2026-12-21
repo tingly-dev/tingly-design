@@ -4,6 +4,7 @@
     ".research/**",
     "apps/editor/test/preview-host.tsx",
     "apps/editor/test/portal-host.tsx",
+    "apps/editor/test/document-host.tsx",
     "packages/core/test/fixtures/**",
     "projects/**",
     "packages/ui/src/components/**"
@@ -35,6 +36,7 @@
         "src/sdk/index.ts",
         "src/sdk/preview.tsx",
         "src/sdk/portal.ts",
+        "src/sdk/document.tsx",
         "test/host.tsx",
         "test/render-host.tsx",
         "test/preview.test.tsx",

@@ -1,6 +1,8 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import type { Editor } from '@tiptap/react';
 import { NodeSelection } from '@tiptap/pm/state';
+import { joinFrontMatter, splitFrontMatter } from '@dc/core';
+import { display, useStore } from '../../store';
 import { saveTab, takeDocReveal, threadsOf } from './docs';
 import { commentsKey, docText } from './docText';
 import { revealInEditor } from './docEditing';
@@ -28,9 +30,11 @@ export function useDocSave(tab: string, file: string): DocSave {
       clearTimeout(timer.current);
       timer.current = 0;
       if (!e || e.isDestroyed) return;
-      synced.current = saveTab(tab, e.getMarkdown());
+      // front matter at the top of the file is not the editor's: it goes back as it was (core's splitFrontMatter)
+      const front = splitFrontMatter(display(useStore.getState(), file) ?? '').front;
+      synced.current = saveTab(tab, joinFrontMatter(front, e.getMarkdown()), undefined, synced.current ?? undefined);
     },
-    [tab],
+    [tab, file],
   );
   return { synced, timer, flush };
 }
@@ -45,7 +49,7 @@ export function loadTab(e: Editor, source: string, opts: { synced: MutableRefObj
   e.chain()
     .setMeta('dc-load', true)
     .setMeta('addToHistory', synced.current !== null ? true : false)
-    .setContent(source, { contentType: 'markdown', emitUpdate: false })
+    .setContent(splitFrontMatter(source).body, { contentType: 'markdown', emitUpdate: false })
     .run();
   synced.current = source;
   // someone else wrote this: their pointer lands on the first top-level block that changed

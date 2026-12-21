@@ -60,6 +60,8 @@ export interface PortalDeps {
   ImportMaterialDialog: ComponentType<ImportMaterialDialogProps>;
   /** the PowerPoint result dialog `projectArchive` reports through */
   showPptxResult: ShowPptxResult;
+  /** open one Markdown file on its own, outside any project (`.design/standalone-markdown.md`); absent, the menu leaves it out */
+  onOpenMarkdownFile?: () => void;
 }
 
 function permissions(caps: BackendCapabilities | undefined) {

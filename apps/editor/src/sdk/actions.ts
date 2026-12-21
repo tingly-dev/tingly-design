@@ -1,6 +1,6 @@
 import type { ProjectKind } from '@dc/core';
 import type { Material } from '../components/ImportHere';
-import { builtinEnabled, host, legacyBackend, supports } from './runtime';
+import { builtinEnabled, host, isWithheld, legacyBackend, supports } from './runtime';
 
 type Action = 'home' | 'switchProject' | 'openFolder' | 'git' | 'chat';
 type Run = () => void | Promise<void>;
@@ -61,7 +61,8 @@ export function canReadEntries(): boolean {
 // The kind supplies its own list. Narrow it by the operations a pick (including
 // a folder and its supporting files) can actually perform on this backend.
 export function canImportMaterial(kind: ProjectKind | null, material: Material): boolean {
-  if (legacyBackend()) return true;
+  // what the open work withholds (a Markdown file opened on its own keeps no uploads) holds on a legacy backend too
+  if (legacyBackend() && !isWithheld('upload')) return true;
   if (!supports('write')) return false;
   if (material === 'pptx') return supports('keepUpload');
   if (!supports('upload')) return false;

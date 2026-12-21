@@ -85,6 +85,8 @@ export default {
     recent: 'Recently opened',
     symlink: 'projects/{{name}} is a link to {{path}}',
   },
+  openMarkdown: 'Open a Markdown file…',
+  openMarkdownHint: 'Edit one .md file where it is, without making a project',
   archive: {
     pptx: 'Import PowerPoint (.pptx)…',
     pptxHint: 'Create a Slides project from a PowerPoint file',

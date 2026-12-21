@@ -5,6 +5,7 @@
  * the server through `startServer`; neither does anything else on its own.
  */
 import { mkdir, readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { serve } from '@hono/node-server';
 import chokidar from 'chokidar';
@@ -17,6 +18,7 @@ import { lineDiffSummary, publish, record } from './hub';
 import { BASE_PATH, BUNDLED, CONFIG_FILE, PROJECTS_DIR, PROTOCOL, VERSION } from './layout';
 import { logError, logInfo, logWarn } from './log';
 import { announce, retire, serving } from './running';
+import { FILE_TAB, allFileDocs, onFileDocOpen, type FileDoc } from './store/fileDocs';
 import { assetRel, inNestedProject, isProjectName, isTracked, linkedProjects, onLinksChange, ownWrites, versionOf } from './store';
 import { noteProjectWrite } from './versions';
 
@@ -148,8 +150,31 @@ function watchProjects() {
   // a linked folder is watched beside the projects folder, from start-up and from when it is linked
   for (const dir of linkedProjects().values()) watcher.add(dir);
   onLinksChange((_, dir) => dir && watcher.add(dir));
+  // a Markdown file opened on its own: the doc's own folder, and the file itself as its one tab (store/fileDocs.ts)
+  const fileDocs = new Map<string, FileDoc>();
+  const followFileDoc = (doc: FileDoc) => {
+    if (fileDocs.has(doc.project)) return;
+    fileDocs.set(doc.project, doc);
+    // what is there now is not a change: the first sight of each file after start-up is only remembered
+    for (const [rel, abs] of [[FILE_TAB, doc.file], ['doc.json', join(doc.dir, 'doc.json')], ['comments.json', join(doc.dir, 'comments.json')]]) {
+      try {
+        seen.set(`${doc.project}/${rel}`, readFileSync(abs, 'utf8'));
+      } catch {
+        // not written yet
+      }
+    }
+    watcher.add(doc.dir);
+    watcher.add(doc.file);
+  };
+  allFileDocs().forEach(followFileDoc);
+  onFileDocOpen(followFileDoc);
 
   function split(abs: string): { project: string; rel: string } | null {
+    for (const doc of fileDocs.values()) {
+      if (abs === doc.file) return { project: doc.project, rel: FILE_TAB };
+      const rel = relative(doc.dir, abs);
+      if (rel && !rel.startsWith('..') && !isAbsolute(rel)) return { project: doc.project, rel: rel.split(sep).join('/') };
+    }
     // the deepest project folder holding the file: a sub-project's file is the sub-project's, not its parent's
     let best: { project: string; dir: string } | null = null;
     for (const [project, dir] of linkedProjects()) {

@@ -27,6 +27,7 @@ import palette from './palette';
 import versions from './versions';
 import prototype from './prototype';
 import crossKind from './crossKind';
+import mdfile from './mdfile';
 
 export default {
   common,
@@ -58,4 +59,5 @@ export default {
   versions,
   prototype,
   crossKind,
+  mdfile,
 };

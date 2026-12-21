@@ -1,4 +1,4 @@
-import { legacyBackend, supports } from './sdk/runtime';
+import { isWithheld, legacyBackend, supports } from './sdk/runtime';
 import { createApi } from '@dc/api-client';
 import type { ApiAuth, ApiClient, Transport } from '@dc/core';
 import { authHeaders, withTokenQuery } from '@dc/core';
@@ -85,6 +85,7 @@ export let api: ApiClient = gated(createApi(browserTransport({ tokenSource: () =
 
 /** An explicit backend capability set is an allowlist, including for commands invoked by key. */
 export function canCallApi(method: keyof ApiClient): boolean {
+  if (isWithheld(method)) return false;
   if (method === 'importArchive') return !previewReadOnly() && supports(method);
   if (method === 'duplicateProject') return supports(method);
   if (legacyBackend()) return true;

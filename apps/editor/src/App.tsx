@@ -1,8 +1,9 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import type { ProjectCard, ProjectKind } from '@dc/core';
 import { Launcher, type PortalDeps } from '@dc/portal';
 import { api } from './api';
 import { Toasts } from './components/Toasts';
+import { toast } from './toasts';
 import { LoadFailed } from './components/LoadFailed';
 import { AiSettings } from './components/AiSettings';
 import { ImportDialog } from './components/ImportDialog';
@@ -15,6 +16,26 @@ import { route, type PreviewRoute } from './surface';
 import { useLoadedComponent, type Chunk } from './useLoaded';
 import { useServerHealth, type HealthProbe, type HealthState } from './serverHealth';
 import type { ConsoleProps } from './Console';
+import { pickMarkdownFile, type MarkdownSource } from './markdownFile';
+
+/**
+ * A Markdown file picked in the browser (the launcher's Open a Markdown file…): the server never has it, so it is the
+ * light page over the same editor, not a doc (`tingly-design open <file.md>` makes a full doc). A chunk of its own.
+ */
+const MarkdownFileApp = lazy(() => import('./components/markdownFile/MarkdownFileApp').then((m) => ({ default: m.MarkdownFileApp })));
+
+function MarkdownFile({ source }: { source: MarkdownSource }) {
+  const readOnly = new URLSearchParams(location.search).get('readonly') === '1';
+  return (
+    <>
+      <Suspense fallback={<div className="project-loading" aria-busy="true" />}>
+        <MarkdownFileApp source={source} readOnly={readOnly} />
+      </Suspense>
+      <Toasts />
+    </>
+  );
+}
+
 
 /** The console chunk: the editor and everything that belongs to a project, fetched only when one opens. */
 const CONSOLE_CHUNK: Chunk<{ SpaEditor: ComponentType<ConsoleProps> }, ConsoleProps> = {
@@ -54,9 +75,11 @@ function Surface() {
 function Portal({ healthState }: { healthState: HealthProbe }) {
   const { settled, health, setHealth } = healthState;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [file, setFile] = useState<MarkdownSource | null>(null);
   useEffect(() => {
     if (settled) announceReady(health, 'portal');
   }, [settled, health]);
+  if (file) return <MarkdownFile source={file} />;
   // health is the portal's own fact: hand it down rather than let the launcher subscribe to the editor store.
   // The editor keeps the kind-specific pieces (previews, New, material import) and passes them in.
   const deps: PortalDeps = {
@@ -73,6 +96,7 @@ function Portal({ healthState }: { healthState: HealthProbe }) {
     OpenFolderDialog,
     ImportMaterialDialog: ImportDialog,
     showPptxResult,
+    onOpenMarkdownFile: () => void pickMarkdownFile().then((s) => s && setFile(s), (e) => toast((e as Error).message, 'error')),
   };
   return (
     <>

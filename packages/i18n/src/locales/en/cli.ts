@@ -6,6 +6,7 @@ Usage: tingly-design [command] [options]
 
   (no command)                     open the editor at the launcher
   open [project]                   open a project in the editor
+  open <file.md>                   edit one Markdown file where it is: saved in place, no project made
   serve                            run the server only (for a host or a service)
   new <kind> <name or folder>      create a project: canvas, slides, design-system, dashboard, doc, motion
   new -i                           ask for the kind, title, folder and size (also: new with nothing, in a terminal)
@@ -298,6 +299,8 @@ Options:
   rendering: 'Rendering {{format}} ({{done}}/{{total}} frames)',
   wrote: 'Wrote {{file}}',
   serving: 'Tingly Design {{version}} on {{url}} (projects: {{dir}}). Press Ctrl+C to stop.',
+  servingFile: 'Tingly Design {{version}} on {{url}}, editing {{file}}. Press Ctrl+C to stop.',
+  mdOldServer: 'The editor running here is too old to open a single file. Restart it, then open the file again.',
   portBusy: 'Port {{port}} is in use; using {{free}} instead.',
   postFolder: 'Post folder: {{dir}}',
   postStarter: 'A starter post.json was written; add narration audio and fill each cue’s duration.',

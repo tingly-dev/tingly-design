@@ -292,6 +292,13 @@
       "w": 1720,
       "h": 940,
       "title": "Content tab"
+    },
+    "MarkdownFile.dc.html": {
+      "x": 3700,
+      "y": 8040,
+      "w": 1560,
+      "h": 820,
+      "title": "Markdown file on its own"
     }
   },
   "order": [
@@ -335,7 +342,8 @@
     "LinkedItem.dc.html",
     "Search.dc.html",
     "CrossKind.dc.html",
-    "CanvasSections.dc.html"
+    "CanvasSections.dc.html",
+    "MarkdownFile.dc.html"
   ],
   "notes": {
     "t0": {

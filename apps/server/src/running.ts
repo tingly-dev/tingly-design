@@ -4,8 +4,10 @@
  * projects folder once it listens and removes it when it stops; a command reads it,
  * and trusts it only when that process is alive and answers on its address.
  */
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { translator } from '@dc/i18n';
 import { PROJECTS_DIR, PROTOCOL, VERSION } from './layout';
 
 const FILE = '.server.json';
@@ -21,9 +23,15 @@ export interface RunningEditor {
   startedAt: string;
   /** false when that server keeps every project in its own projects folder (`server.links: false`), from its health answer */
   links?: boolean;
+  /** the secret `POST /api/md/open` asks for (`markdownFiles.ts`): only a command that can read this file may hand the server a path */
+  openToken?: string;
 }
 
 let own: Pick<RunningEditor, 'url' | 'editor'> | null = null;
+
+/** This process's secret for `POST /api/md/open` (`markdownFiles.ts`): written into `.server.json` only, never sent to a browser. */
+const OPEN_TOKEN = randomBytes(24).toString('base64url');
+export const openToken = (): string => OPEN_TOKEN;
 
 /** Where this process's own server answers, announced or not; null when it serves nothing. Its `/mcp` draws pages with it. */
 export function ownEditor(): Pick<RunningEditor, 'url' | 'editor'> | null {
@@ -38,9 +46,11 @@ export function serving(url: string, editor: string): void {
 /** Says this process serves the projects folder. A second server on the same folder takes over the file; the last one started is the one commands use. */
 export function announce(url: string, editor: string): void {
   serving(url, editor);
-  const info: RunningEditor = { pid: process.pid, url, editor, version: VERSION, protocol: PROTOCOL, startedAt: new Date().toISOString() };
+  const info: RunningEditor = { pid: process.pid, url, editor, version: VERSION, protocol: PROTOCOL, startedAt: new Date().toISOString(), openToken: openToken() };
   try {
-    writeFileSync(join(PROJECTS_DIR, FILE), JSON.stringify(info, null, 2) + '\n', 'utf8');
+    // readable by this user only: it carries the open token
+    writeFileSync(join(PROJECTS_DIR, FILE), JSON.stringify(info, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+    chmodSync(join(PROJECTS_DIR, FILE), 0o600);
   } catch {
     // a read-only projects folder still serves; commands just will not find it
   }
@@ -96,6 +106,21 @@ export async function call<T>(editor: RunningEditor, path: string, lang: string,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const v = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) throw new EditorError(v.error ?? `${r.status} ${r.statusText}`);
+  return v;
+}
+
+/** Hand the running editor one Markdown file by path, with the secret its `.server.json` holds; the id it is kept under. */
+export async function openFileOn(editor: RunningEditor, path: string, lang: string): Promise<{ project: string; name: string }> {
+  const token = read()?.openToken;
+  if (!token) throw new EditorError(translator(lang as never)('cli.mdOldServer'));
+  const api = process.env.DC_API_TOKEN?.trim();
+  const r = await fetch(new URL('api/md/open', editor.url), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-dc-lang': lang, 'x-dc-open-token': token, ...(api ? { authorization: `Bearer ${api}` } : {}) },
+    body: JSON.stringify({ path }),
+  });
+  const v = (await r.json().catch(() => ({}))) as { project: string; name: string; error?: string };
   if (!r.ok) throw new EditorError(v.error ?? `${r.status} ${r.statusText}`);
   return v;
 }

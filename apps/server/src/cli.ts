@@ -12,6 +12,7 @@ import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_LANGUAGE, matchLanguage, translator, type Language } from '@dc/i18n';
 import type { PostIssue } from '@dc/core';
+import { isMarkdownPath } from '@dc/core/markdownFile';
 import type { Ctx } from './commands';
 
 /** Before the config is read (a bad argument): the locale, then English. */
@@ -166,7 +167,36 @@ function browse(url: string): void {
   child.unref();
 }
 
+/** `open ./README.md`: one Markdown file edited where it lives, no project made (markdownFiles.ts, .design/standalone-markdown.md). */
+async function openMarkdown(arg: string): Promise<void> {
+  const path = resolve(arg.replace(/^~(?=$|[\\/])/, homedir()));
+  const running = opts.port ? null : await editor();
+  if (running) {
+    const { openFileOn } = await import('./running');
+    const { project } = await openFileOn(running, path, lang);
+    const url = `${running.editor}?p=${encodeURIComponent(project)}`;
+    if (opts.json) return print({ url, running: true, pid: running.pid, file: path });
+    console.log(t('cli.attached', { url, pid: running.pid }));
+    return browse(url);
+  }
+  const { openMarkdownFile } = await import('./markdownFiles');
+  const { HttpError } = await import('./store');
+  const { project } = await openMarkdownFile(path).catch((e) => {
+    throw e instanceof HttpError ? new CliError(t(`errors.${e.key}`, e.params)) : e;
+  });
+  const s = await start(opts.port ? Number(opts.port) : (CONFIG.server.port ?? 8787), opts.host ?? CONFIG.server.host, !opts.port);
+  const url = `${s.url}?p=${encodeURIComponent(project)}`;
+  if (opts.json) print({ url, running: false, port: s.port, file: path });
+  else {
+    console.log(t('cli.servingFile', { version: layout.VERSION, url, file: path }));
+    browse(url);
+  }
+  const { stopOnSignal } = await import('./serve');
+  stopOnSignal(s);
+}
+
 async function open(arg: string | undefined): Promise<void> {
+  if (arg && isMarkdownPath(arg)) return openMarkdown(arg);
   // an editor already running on this projects folder takes the project; asking for a port means a server of its own
   const running = opts.port ? null : await editor();
   if (running) {

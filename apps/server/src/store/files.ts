@@ -4,6 +4,7 @@ import type { FileState } from '@dc/core';
 import { HttpError, assetRel, entryRel, kindOf, safeRel, showPath, walk } from './paths';
 import { isGone, linkedDir, notifyProjectWritten, ownWrites, projectDir } from './state';
 import { versionOf } from './write';
+import { FILE_TAB, fileDocAsset, fileDocAt, fileDocOf, mappedFile } from './fileDocs';
 
 /**
  * A project's files: the tracked files of a folder or a project read as text, its binary assets and
@@ -43,6 +44,12 @@ export async function readFolder(dir: string): Promise<Record<string, FileState>
   const contents = await mapLimit(files, 32, (f) => readFile(join(dir, f), 'utf8'));
   const out: Record<string, FileState> = {};
   for (const [i, f] of files.entries()) out[f] = { content: contents[i], version: versionOf(contents[i]) };
+  // a Markdown file opened on its own: its one tab is the file itself
+  const fileDoc = fileDocAt(dir);
+  if (fileDoc) {
+    const content = await readFile(fileDoc.file, 'utf8').catch(() => null);
+    if (content !== null) out[FILE_TAB] = { content, version: versionOf(content) };
+  }
   return out;
 }
 
@@ -53,6 +60,9 @@ export async function writeAsset(name: string, rel: string, bytes: Uint8Array): 
 }
 
 export async function readAsset(name: string, rel: string): Promise<Buffer | null> {
+  // a picture written relative to a file opened on its own comes from that file's folder, nowhere else
+  const fileDoc = fileDocOf(name);
+  if (fileDoc && rel.startsWith('tabs/')) return readFile(fileDocAsset(fileDoc, rel.slice('tabs/'.length)));
   try {
     return await readFile(join(projectDir(name), assetRel(rel)));
   } catch (e) {
@@ -105,6 +115,7 @@ export async function listProjectEntries(name: string): Promise<{ path: string; 
 }
 
 export async function removeFile(name: string, rel: string): Promise<void> {
+  if (mappedFile(name, rel)) throw new HttpError(403, 'fileDocNotHere');
   ownWrites.set(`${name}/${rel}`, 'deleted');
   await rm(join(projectDir(name), safeRel(rel)), { force: true });
   notifyProjectWritten(name);

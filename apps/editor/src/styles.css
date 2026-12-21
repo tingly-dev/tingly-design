@@ -18,6 +18,7 @@
 @import './styles/dashboard.css';
 @import './styles/topbar.css';
 @import './styles/docs.css';
+@import './styles/markdown-file.css';
 @import './styles/import.css';
 @import './styles/motion.css';
 @import './styles/dialogs.css';

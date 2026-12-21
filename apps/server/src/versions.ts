@@ -5,6 +5,7 @@ import { outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDeta
 import { CONFIG } from './config';
 import { publish, record } from './hub';
 import { logInfo } from './log';
+import { FILE_TAB, mappedFile } from './store/fileDocs';
 import { entryRel, isSubSkipped, isTracked, kindOfSync, projectDir, removeFile, withLock, writeAtomic } from './store';
 
 /**
@@ -81,6 +82,8 @@ async function scanPaths(project: string): Promise<string[]> {
     }
   };
   await visit(dir);
+  // a Markdown file opened on its own: its one tab is the file itself (store/fileDocs.ts)
+  if (mappedFile(project, FILE_TAB)) out.push(FILE_TAB);
   return out.sort();
 }
 
@@ -88,7 +91,7 @@ async function hashProject(project: string): Promise<VersionFiles> {
   const dir = projectDir(project);
   const files: VersionFiles = {};
   for (const rel of await scanPaths(project)) {
-    const buf = await readFile(join(dir, rel)).catch(() => null);
+    const buf = await readFile(mappedFile(project, rel) ?? join(dir, rel)).catch(() => null);
     if (buf) files[rel] = { h: hashOf(buf), s: buf.length };
   }
   return files;
@@ -151,7 +154,7 @@ async function snapshot(project: string, trigger: VersionTrigger, note: string |
   let added = 0;
   await mkdir(objectsDir(project), { recursive: true });
   for (const rel of await scanPaths(project)) {
-    const buf = await readFile(join(dir, rel)).catch(() => null);
+    const buf = await readFile(mappedFile(project, rel) ?? join(dir, rel)).catch(() => null);
     if (!buf) continue;
     const h = hashOf(buf);
     files[rel] = { h, s: buf.length };
@@ -315,7 +318,7 @@ async function restoreLocked(project: string, id: string, summary: string): Prom
     const buf = await readFile(join(objectsDir(project), ent.h));
     if (isTracked(rel)) {
       const after = buf.toString('utf8');
-      const before = await readFile(join(dir, rel), 'utf8').catch(() => null);
+      const before = await readFile(mappedFile(project, rel) ?? join(dir, rel), 'utf8').catch(() => null);
       const version = await writeAtomic(project, rel, after);
       publish(project, { type: 'file', path: rel, content: after, version, actor: 'human' });
       files.push({ path: rel, before, after });
@@ -328,7 +331,7 @@ async function restoreLocked(project: string, id: string, summary: string): Prom
   for (const rel of Object.keys(current)) {
     if (rel in manifest.files) continue;
     if (isTracked(rel)) {
-      const before = await readFile(join(dir, rel), 'utf8').catch(() => null);
+      const before = await readFile(mappedFile(project, rel) ?? join(dir, rel), 'utf8').catch(() => null);
       await removeFile(project, rel);
       publish(project, { type: 'delete', path: rel, actor: 'human' });
       files.push({ path: rel, before, after: null });

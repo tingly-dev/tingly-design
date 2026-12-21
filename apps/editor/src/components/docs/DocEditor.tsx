@@ -1,38 +1,50 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { IconBold, IconCode, IconHighlight, IconItalic, IconStrikethrough } from '@tabler/icons-react';
-import { useEditor, type Editor } from '@tiptap/react';
-import { BubbleMenu } from '@tiptap/react/menus';
+import { useEffect, useMemo, useState } from 'react';
+import type { Editor } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
-import StarterKit from '@tiptap/starter-kit';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
-import { TableKit } from '@tiptap/extension-table';
-import Highlight from '@tiptap/extension-highlight';
-import { Placeholder } from '@tiptap/extensions';
-import { Markdown } from '@tiptap/markdown';
-import { docLinkTarget, quoteAt, tabFile } from '@dc/core';
+import { isFileDocProject, isLinkedPicture, quoteAt, tabFile } from '@dc/core';
 import { display, openPane, toast, useStore } from '../../store';
-import { dateLocale, followDocLink, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
+import { api, canCallApi } from '../../api';
+import { portalContainer } from '../../sdk/runtime';
+import { followDocLink, takeDocReveal, useComments, useDocs, threadsOf, docFocus } from './docs';
 import { useTranslation } from 'react-i18next';
-import { t as tModule } from '../../i18n';
 import { CommentMarks, commentsKey, docText, KeptSelection } from './docText';
-import { fence, imageSrc, revealInEditor } from './docEditing';
-import { EditorWithImageControls, ProjectImage, pickImage, putPictures } from './imageNode';
-import { choose, linkPicker, matches, SlashMenu, type SlashAt } from './SlashMenu';
+import { revealInEditor } from './docEditing';
+import { useMarkdownEditor, type MarkdownHost } from './markdownSurface';
 import { loadTab, useDocSave } from './useDocTab';
-
-export { pickImage } from './imageNode';
-import { OpenLink, TextColorPicker } from './FormatControls';
-import { RichCodeBlock } from './richCode';
-import { TextColor } from './textColor';
 import { DocPointers } from './DocPointers';
 import { PagePicker } from '../PagePicker';
-import { isLinkedPicture } from '@dc/core';
+import { LinkedPanel } from '../panel/panes/LinkedPanel';
 import { linkPick } from '../../linkedPages';
+
+/**
+ * A doc project's tab: the shared Markdown surface (`markdownSurface.tsx`) with the project's own
+ * parts — the tab's saving and reloading, pictures kept in `uploads/` and drawn from the project,
+ * tab links, comments, live pointers and linked pages.
+ */
 
 /** The editor of the open tab, for the toolbar and the outline. */
 export const docEditor: { current: Editor | null } = { current: null };
 
-const imagesOf = (list?: FileList | null) => [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
+/** Show images written relative to the tab file from the project's raw files. */
+export function imageSrc(src: string): string {
+  const project = useStore.getState().project;
+  if (!project || /^(https?:|data:|blob:)/.test(src)) return src;
+  // a Markdown file opened on its own: a picture is written relative to the file, and served from its folder
+  if (isFileDocProject(project)) return api.rawBase(project) + 'tabs/' + src.replace(/^\.\//, '');
+  const rel = src.replace(/^\.\.\//, '').replace(/^\.\//, 'tabs/');
+  // a linked page's picture is drawn again when its copy is replaced: the address carries the revision
+  return api.rawBase(project) + rel + (isLinkedPicture(rel) ? `?v=${useStore.getState().assetRev}` : '');
+}
+
+/** A picture into the project's uploads/, written relative to the tab file (tabs/<id>.md). */
+export async function uploadToProject(f: File): Promise<string> {
+  const project = useStore.getState().project;
+  if (!project) throw new Error('no project');
+  const up = await api.upload(project, f, 'uploads');
+  return '../' + up.path;
+}
+
+const onError = (message: string) => toast(message, 'error');
 
 export function DocEditor({ tab }: { tab: string }) {
   const { t } = useTranslation();
@@ -43,106 +55,59 @@ export function DocEditor({ tab }: { tab: string }) {
   const showResolved = useDocs((s) => s.showResolved);
   const threads = useMemo(() => threadsOf(comments, tab, showResolved), [comments, tab, showResolved]);
   const { synced, timer, flush } = useDocSave(tab, file);
-  const [slash, setSlash] = useState<SlashAt | null>(null);
   const [linking, setLinking] = useState(false);
   const rev = useStore((st) => st.assetRev);
+  const fileDoc = isFileDocProject(useStore((st) => st.project) ?? '');
 
-  const editor = useEditor(
-    {
-      extensions: [
-        StarterKit.configure({ link: { openOnClick: false, autolink: true }, codeBlock: false }),
-        RichCodeBlock,
-        TaskList,
-        TaskItem.configure({ nested: true }),
-        TableKit.configure({ table: { resizable: false } }),
-        Highlight,
-        TextColor,
-        ProjectImage,
-        Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? tModule('docs.editor.headingPlaceholder') : tModule('docs.editor.placeholder')) }),
-        Markdown.configure({ markedOptions: { gfm: true } }),
-        CommentMarks,
-        KeptSelection,
-      ],
-      editorProps: {
-        attributes: { class: 'docbody', spellcheck: 'false' },
-        handleKeyDown: (_view, ev) => {
-          if (!slashRef.current) return false;
-          const list = matches(slashRef.current.query);
-          if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-            setSlash((s) => (s ? { ...s, index: (s.index + (ev.key === 'ArrowDown' ? 1 : list.length - 1)) % Math.max(1, list.length) } : s));
-            return true;
-          }
-          if (ev.key === 'Enter' && list.length) {
-            if (editor) choose(editor, list[slashRef.current.index % list.length], () => setSlash(null));
-            return true;
-          }
-          if (ev.key === 'Escape') {
-            setSlash(null);
-            return true;
-          }
-          return false;
-        },
-        // a picture pasted or dropped on the tab is kept and shown there; text on the clipboard with it stays text
-        handlePaste: (_view, ev) => {
-          const files = imagesOf(ev.clipboardData?.files);
-          const e = docEditor.current;
-          if (!files.length || !e || ev.clipboardData?.getData('text/plain').trim()) return false;
-          void putPictures(e, files);
-          return true;
-        },
-        handleDrop: (view, ev) => {
-          const files = imagesOf(ev.dataTransfer?.files);
-          const e = docEditor.current;
-          if (!files.length || !e) return false;
-          ev.preventDefault();
-          void putPictures(e, files, view.posAtCoords({ left: ev.clientX, top: ev.clientY })?.pos);
-          return true;
-        },
-        handleClick: (view, pos, ev) => {
-          const el = ev.target as HTMLElement;
-          // ⌘-click / Ctrl-click opens the link; a plain click keeps placing the cursor for editing
-          if ((ev.metaKey || ev.ctrlKey) && ev.button === 0) {
-            const a = el.closest?.('a');
-            const href = a?.getAttribute('href');
-            if (href && followDocLink(href, tab)) return true;
-            if (a?.href) {
-              window.open(a.href, '_blank', 'noopener,noreferrer');
-              return true;
-            }
-          }
-          const id = el.closest?.('[data-thread]')?.getAttribute('data-thread');
-          if (!id) return false;
-          // lighting the thread redraws its highlight; the cursor goes where the click was first, or it is lost with the old highlight
-          if (!ev.shiftKey) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos))));
-          useDocs.setState({ thread: id });
-          openPane('comments');
-          return !ev.shiftKey;
-        },
-      },
-      onUpdate: ({ editor: e, transaction }) => {
-        if (transaction.getMeta('dc-load')) return;
-        clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => flush(e), 450);
-        updateSlash(e);
-      },
-      onSelectionUpdate: ({ editor: e }) => updateSlash(e),
-      onBlur: ({ editor: e }) => {
-        if (timer.current) flush(e);
-      },
+  const comment = () => {
+    const e = docEditor.current;
+    if (!e) return;
+    const t = docText(e.state.doc);
+    const from = t.offsetAt(e.state.selection.from);
+    const to = t.offsetAt(e.state.selection.to);
+    if (to <= from) return;
+    useDocs.setState({ draft: quoteAt(t.text, from, to), thread: null });
+    openPane('comments');
+  };
+
+  const host: MarkdownHost = {
+    resolveImage: imageSrc,
+    // a file opened on its own keeps nothing beside it: no pictures are added to it here
+    uploadImage: fileDoc ? undefined : uploadToProject,
+    followLink: (href) => followDocLink(href, tab),
+    // the slash menu's "A page from another project" opens the picker; the page lands at the cursor
+    linkPage: !fileDoc && canCallApi('linkPage') ? () => setLinking(true) : undefined,
+    comment,
+    imageExtra: (src) => {
+      const path = src.replace(/^\.\.\//, '');
+      return isLinkedPicture(path) ? <LinkedPanel path={path} compact /> : null;
     },
-    [],
-  );
+    handleClick: (view, pos, ev) => {
+      const el = ev.target as HTMLElement;
+      const id = el.closest?.('[data-thread]')?.getAttribute('data-thread');
+      if (!id) return false;
+      // lighting the thread redraws its highlight; the cursor goes where the click was first, or it is lost with the old highlight
+      if (!ev.shiftKey) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos))));
+      useDocs.setState({ thread: id });
+      openPane('comments');
+      return !ev.shiftKey;
+    },
+    onError,
+    portal: portalContainer,
+  };
 
-  const slashRef = useRef(slash);
-  slashRef.current = slash;
+  const { editor, surface } = useMarkdownEditor({
+    host,
+    extensions: [CommentMarks, KeptSelection],
+    onChange: (e) => {
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => flush(e), 450);
+    },
+    onBlur: (e) => {
+      if (timer.current) flush(e);
+    },
+  });
 
-  // the slash menu's "A page from another project" opens the picker; the page lands at the cursor
-  useEffect(() => {
-    linkPicker.current = () => setLinking(true);
-    return () => {
-      linkPicker.current = () => {};
-    };
-  }, []);
   // a linked page's copy was replaced: its picture is asked for again
   useEffect(() => {
     editor?.view.dom.querySelectorAll<HTMLImageElement>('img[data-src]').forEach((img) => {
@@ -150,17 +115,6 @@ export function DocEditor({ tab }: { tab: string }) {
       if (isLinkedPicture(src.replace(/^\.\.\//, ''))) img.src = imageSrc(src);
     });
   }, [rev, editor]);
-
-  function updateSlash(e: Editor) {
-    const { $from, empty } = e.state.selection;
-    const text = $from.parent.textContent;
-    if (!empty || $from.parent.type.name !== 'paragraph' || !text.startsWith('/') || $from.parentOffset !== text.length || text.length > 20) {
-      if (slashRef.current) setSlash(null);
-      return;
-    }
-    const c = e.view.coordsAtPos($from.pos);
-    setSlash((s) => ({ query: text.slice(1), x: c.left, top: c.top, bottom: c.bottom, index: s?.index ?? 0 }));
-  }
 
   // load the tab, and take in what others wrote
   useEffect(() => {
@@ -170,6 +124,7 @@ export function DocEditor({ tab }: { tab: string }) {
     if (timer.current) {
       // my unsaved words go in first (replayed onto theirs), then the result loads
       flush(e);
+      if (synced.current !== null) loadTab(e, synced.current, { synced, threads, thread, tab, file });
       return;
     }
     loadTab(e, source, { synced, threads, thread, tab, file });
@@ -210,57 +165,10 @@ export function DocEditor({ tab }: { tab: string }) {
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [thread]);
 
-  const comment = () => {
-    const e = editor;
-    if (!e) return;
-    const t = docText(e.state.doc);
-    const from = t.offsetAt(e.state.selection.from);
-    const to = t.offsetAt(e.state.selection.to);
-    if (to <= from) return;
-    useDocs.setState({ draft: quoteAt(t.text, from, to), thread: null });
-    openPane('comments');
-  };
-
   if (!editor) return null;
-  const list = slash ? matches(slash.query) : [];
   return (
     <>
-      <BubbleMenu editor={editor} options={{ placement: 'top' }} shouldShow={({ editor: e, state }) => !state.selection.empty && e.isEditable && !e.isActive('codeBlock')}>
-        <div className="bubble" role="toolbar" aria-label={t('docs.format.label')}>
-          <button className={editor.isActive('bold') ? 'on' : ''} onClick={() => editor.chain().focus().toggleBold().run()} aria-label={t('docs.format.bold')}>
-            <IconBold size={16} stroke={1.7} aria-hidden="true" />
-          </button>
-          <button className={editor.isActive('italic') ? 'on' : ''} onClick={() => editor.chain().focus().toggleItalic().run()} aria-label={t('docs.format.italic')}>
-            <IconItalic size={16} stroke={1.7} aria-hidden="true" />
-          </button>
-          <button className={editor.isActive('strike') ? 'on' : ''} onClick={() => editor.chain().focus().toggleStrike().run()} aria-label={t('docs.format.strike')}>
-            <IconStrikethrough size={16} stroke={1.7} aria-hidden="true" />
-          </button>
-          <button className={editor.isActive('code') ? 'on' : ''} onClick={() => editor.chain().focus().toggleCode().run()} aria-label={t('docs.format.inlineCode')}>
-            <IconCode size={16} stroke={1.7} aria-hidden="true" />
-          </button>
-          <button className={editor.isActive('highlight') ? 'on' : ''} onClick={() => editor.chain().focus().toggleHighlight().run()} aria-label={t('docs.format.highlight')}>
-            <IconHighlight size={16} stroke={1.7} aria-hidden="true" />
-          </button>
-          <TextColorPicker editor={editor} />
-          <OpenLink editor={editor} tab={tab} />
-          <button
-            className={editor.isActive('link') ? 'on' : ''}
-            aria-label={t('docs.format.link')}
-            onClick={() => {
-              if (editor.isActive('link')) return void editor.chain().focus().unsetLink().run();
-              const href = prompt(t('docs.format.linkPrompt'), 'https://');
-              if (href && (/^(https?:|mailto:|\/|#|\.)/.test(href) || docLinkTarget(href))) editor.chain().focus().setLink({ href }).run();
-            }}
-          >
-            {t('docs.format.link')}
-          </button>
-          <span className="sep" />
-          <button onClick={comment} aria-label={t('docs.format.comment')}>
-            {t('docs.format.comment')}
-          </button>
-        </div>
-      </BubbleMenu>
+      {surface}
       <DocPointers editor={editor} file={file} />
       {linking && editor && (
         <PagePicker
@@ -277,24 +185,6 @@ export function DocEditor({ tab }: { tab: string }) {
             toast(t('linked.toast.placed.doc', { title: placed.title }));
           }}
         />
-      )}
-      <EditorWithImageControls editor={editor} />
-      {slash && list.length > 0 && (
-        <SlashMenu at={slash}>
-          {list.map((i, n) => (
-            <button
-              key={i.key}
-              role="option"
-              aria-selected={n === slash.index % list.length}
-              onMouseDown={(ev) => {
-                ev.preventDefault();
-                if (editor) choose(editor, i, () => setSlash(null));
-              }}
-            >
-              {t(`docs.block.${i.key}`)}
-            </button>
-          ))}
-        </SlashMenu>
       )}
     </>
   );

@@ -13,6 +13,7 @@ import { aiResolved, claudeLaunch } from './aiconfig';
 import { spawnClaude, claudeCommand } from './claudeBin';
 import { recordTurn } from './transcript';
 import { createAgentWorkspace } from './agentWorkspace';
+import { fileDocOf } from './store/fileDocs';
 
 /**
  * The slow agent: Claude Code, run headless in this repository (or the
@@ -26,6 +27,11 @@ import { createAgentWorkspace } from './agentWorkspace';
  * the editor: the file watcher notices each write and every open editor
  * re-renders, exactly as it would for an edit made in a terminal.
  */
+
+/** What a run on a file opened on its own is told: where the one tab really is, and that nothing beside it is its to read. */
+function fileDocNote(file: string): string {
+  return `This doc's only tab, tabs/file.md, is the Markdown file ${file}: read and edit that file directly (tabs/file.md does not exist in the doc's folder). You are allowed this one file only: do not read, list or write anything else in its folder, and add no files beside it.`;
+}
 
 export function claudeAvailable(): boolean {
   return claudeCommand().path !== null;
@@ -280,11 +286,14 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   const dir = absProject;
   const skillFile = join(ROOT, '.claude', 'skills', agentSkillName(kind), 'SKILL.md');
   // a dashboard reads files only from data/ and a design system keeps its pictures in its own assets/: neither gets the tool
-  const images = imageOn && agentMakesImages(kind);
-  const refs = referenceArgs(absProject, readRefs(project));
-  // the run's file boundary (.design/agent-scope.md): it changes only this project's folder and reads only what it is given
-  const folders = scopeFolders(absProject, join(ROOT, '.claude', 'skills'), refs, linkedProjects().get(project));
-  const brief = agentBrief({ kind, project, dir, absProject, skillFile, ask: req, replyLanguage: replyLanguage(lang), notes: [refs.note, subNote(absProject)], kindTools: true, newProject: true, images, cli, ...folders });
+  // a Markdown file opened on its own: the doc's own folder and that one file, never the file's folder (store/fileDocs.ts)
+  const fileDoc = fileDocOf(project);
+  const images = !fileDoc && imageOn && agentMakesImages(kind);
+  const refs = fileDoc ? { dirs: [], closed: [], note: '' } : referenceArgs(absProject, readRefs(project));
+  const notes = fileDoc ? [fileDocNote(fileDoc.file)] : [refs.note, subNote(absProject)];
+  // the run's file boundary (.design/agent-scope.md): it changes only this project's folder (and a file doc's one file) and reads only what it is given
+  const folders = scopeFolders(absProject, join(ROOT, '.claude', 'skills'), refs, fileDoc ? undefined : linkedProjects().get(project));
+  const brief = agentBrief({ kind, project, dir, absProject, skillFile, ask: req, replyLanguage: replyLanguage(lang), notes, kindTools: true, newProject: !fileDoc, images, cli, ...folders, ...(fileDoc ? { files: bothForms([fileDoc.file]) } : {}) });
   const promptText = brief.prompt;
 
   // On Windows cmd.exe cannot carry the multi-line prompt or system prompt in an argument: the prompt goes on

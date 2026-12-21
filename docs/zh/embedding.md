@@ -261,6 +261,33 @@ const rows = PROJECT_KINDS.map(kind => (
 ));
 ```
 
+## 不需要项目的 Markdown 文档（`tingly-design/react/document`）
+
+宿主自己持有一段 Markdown（README、笔记、自家数据库里的一个字段）时，用 `DesignDocument`：就是文档项目标签页用的那个编辑器，单独拿出来，不需要项目、后端、client、Provider 或 Portal。宿主把文本传进来、再拿回去；它不存储也不发请求。
+
+```tsx
+import { useState } from 'react';
+import { DesignDocument } from 'tingly-design/react/document';
+import 'tingly-design/styles.css';
+
+function Note({ initial, save }: { initial: string; save(text: string): void }) {
+  const [text, setText] = useState(initial);
+  return <DesignDocument value={text} onChange={setText} onSave={save}
+    readOnly={false} language="zh" theme="light" style={{ height: 600 }}
+    resolveAsset={(src) => `/files/notes/${src}`}
+    uploadImage={async (file) => (await myUpload(file)).path} />;
+}
+```
+
+- `value` / `onChange`：受控。与上次 `onChange` 报出的不同的 `value` 会原地载入；宿主回传自己的值不会重置光标。顶部的 front matter 不进编辑器，每次 `onChange` 都原样带回。
+- `onSave`：⌘S / Ctrl+S，带当前的 Markdown。保存、冲突、带着未保存修改离开，都由宿主处理。
+- `readOnly`：同一个组件当查看器用：不能输入，没有工具栏、菜单和图片表单。
+- `resolveAsset(src)`：相对文本写的图片（`img/a.png`）从哪个地址画；网页地址、`data:` 和 `blob:` 照原样画。不给时，相对图片照原样画。
+- `uploadImage(file)`：保存用户拖入、粘贴或选择的图片，返回要写进 Markdown 的地址。不给时不能添加图片。
+- `language`（`en` / `zh`）、`theme`（`light` / `dark`）、`toolbar`（默认开）、`className`、`style`、`onError`。
+
+给这个元素一个高度（它会填满并在内部滚动）。图表（`mermaid`）和公式（`latex`）第一次用到时才加载。评论、标签页、历史、关联页面和 Claude Code 属于文档项目，不在这个入口里。`apps/editor/test/document-host.tsx` 是一个完整的宿主；`scripts/check-sdk.mjs` 把打好的 SDK 装在它旁边，做类型检查、构建，并在 Chrome 里画出来。
+
 ## 静态项目卡片
 
 宿主自绘项目卡片时，从 `tingly-design/react/preview` 导入 `ProjectPreview` 和 `projectPreviewFromFiles`。卡片可见时在已定尺寸的容器内挂载 `<ProjectPreview kind={card.kind} preview={card.preview} fallback={icon} />`。摘要不全时可改传 `await projectPreviewFromFiles(card.kind, (await client.files(card.name)).files)` 的结果，失败则保留列表预览。无需 Provider、编辑器样式或沙箱文件；静态预览不执行脚本、不播放动画、不加载外部资源。
