@@ -57,6 +57,8 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 
 `pnpm eval` 是另一种检查：让无头的 Claude Code 把同一个设计任务各做一遍，一遍用 skill 加命令行，一遍用 MCP 服务，再给它留下的东西打分，出一张对照表（过不过、工具调用数、`check` 和 `look` 的轮数、费用、用时）。需要登录好的 `claude` 和 Chrome，花几美元、要几分钟，所以不在 `pnpm test`、`pnpm e2e` 和 CI 里。`pnpm eval -- --list` 列出任务，`--task`、`--route`、`--runs`、`--model`、`--judge`（再请一次评审看最终的图）和 `--cli "node dist/tingly-design/cli.mjs"`（评测 bundle 或 npm 包，而不是源码）选跑什么，结果在 `evals/out/`。它的纯函数部分（读 transcript、打分）由 `pnpm test` 做单元测试；设计见 `.design/agent-evals.md`。
 
+`pnpm e2e <套件…> --parallel 4` 让 `PARALLEL`（`e2e/run.py`：只用自己建的项目、不看全服务状态、不计时的套件）里的套件在同一个服务上四个一起跑，其余照旧逐个跑。本机网卡不停变化时（容器启停），设 `DC_E2E_SHIELD=1`，所有套件的本机请求改由 Playwright 代取，不再因 `net::ERR_NETWORK_CHANGED` 失败；它会变慢，所以默认关闭。
+
 单个套件仍然可以单独跑。端到端测试需要先 `pnpm dev`，以及 Python 版 Playwright（`pip install -r e2e/requirements.txt`）。用别的浏览器跑套件本身时设置 `DC_CHROME=/path/to/chrome`（装了 Playwright 的无头版时 `pnpm e2e` 会自动用它，并写进服务端配置的 `tools.chrome`）；在无界面环境里请用 Playwright 的 `chromium_headless_shell`，完整版 Chromium 无头运行时点击缩放后的画板会点偏。
 
 | 命令 | 覆盖 |

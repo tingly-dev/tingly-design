@@ -235,6 +235,7 @@ async def main():
         await item.dblclick()
         await pg.locator('.cropbar select').select_option('square')
         await pg.locator('.cropbar .btn', has_text='Apply').click()
+        await wait_for(lambda: 'crop' in read_canvas()['notes']['img1'])  # the save follows the click
         note = read_canvas()['notes']['img1']
         c = note.get('crop') or {}
         ratio = (c.get('w', 0) * 400) / (c.get('h', 1) * 300)

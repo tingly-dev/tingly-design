@@ -53,7 +53,7 @@ def digest_folder(root):
 
 def make_deck():
     shutil.rmtree(SRC, ignore_errors=True)
-    for p in (MOTION, MOTION2):
+    for p in (MOTION, MOTION2, MOTION2[:-1] + '3'):
         shutil.rmtree(p, ignore_errors=True)
         if os.path.lexists(p):
             os.unlink(p)
@@ -158,8 +158,8 @@ async def main():
         changed = {k: after.get(k) for k in set(after) | set(before_snap) if after.get(k) != before_snap.get(k)}
         check('the original deck is byte-for-byte unchanged', not changed, str(changed))
 
-        # --- a failed conversion leaves nothing half-made ---------------------
-        # a dangling symlink at the next name: existsSync false, so the server picks it, and mkdir fails
+        # --- a name a symbolic link holds is left alone ----------------------
+        # MOTION and MOTION2 are projects already or about to be a dangling link: the server takes the next name
         await pg.goto(BASE + '/?p=zz-deck-motion-src')
         await expect(pg.locator('.thumb')).to_have_count(4)
         os.symlink('/nonexistent-convert-target', MOTION2)
@@ -168,10 +168,9 @@ async def main():
         dlg = pg.locator('[role=dialog]')
         await expect(dlg).to_be_visible()
         await dlg.locator('button[type=submit]').click()
-        await expect(pg.locator('.toast.error')).to_be_visible(timeout=10000)
-        check('a failed conversion stays on the deck', 'zz-deck-motion-src-motion' not in pg.url or pg.url.rstrip('/').endswith('zz-deck-motion-src'), pg.url)
-        check('the half-made folder and the failed name are rolled back', not os.path.lexists(MOTION2))
-        check('the deck is still unchanged after the failed conversion', digest_folder(SRC) == before)
+        await pg.wait_for_url('**p=zz-deck-motion-src-motion-3*', timeout=10000)
+        check('a held name is skipped and the link left alone', os.readlink(MOTION2) == '/nonexistent-convert-target' and os.path.isdir(MOTION2[:-1] + '3'))
+        check('the deck is still unchanged after the second conversion', digest_folder(SRC) == before)
 
         check('no page errors', not errs, '; '.join(errs[:3]))
         await b.close()
