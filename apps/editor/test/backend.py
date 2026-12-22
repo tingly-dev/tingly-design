@@ -16,6 +16,9 @@ from urllib.request import Request, urlopen
 
 from playwright.sync_api import expect, sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script's folder out
+from stable import shield
+
 ROOT = Path(__file__).resolve().parents[3]
 SAMPLES = {
     'design': ('script/fixtures/backend-canvas', 'canvas.json'),
@@ -381,6 +384,7 @@ def run(browser, backend):
         stack.enter_context(service(['node_modules/.bin/vite', '--host', '127.0.0.1', '--strictPort'],
                                     ROOT / 'apps/editor', base, PORT=str(ui), DC_SERVER_PORT=str(api)))
         page = browser.new_page()
+        shield(page, base)
         stack.callback(page.close)
         page.set_default_timeout(15000)
         errors = []
@@ -468,7 +472,10 @@ def run(browser, backend):
             page.goto(base + '/?lang=en')
             page.locator('[data-new-menu]').click()
             if backend == 'go':
-                expect(page.locator('[data-new]')).to_have_count(6)
+                # the six kinds and the browser's own Markdown file picker; nothing that needs a Node server
+                expect(page.locator('[data-new]')).to_have_count(7)
+                offered = page.locator('[data-new]').evaluate_all('els => els.map(e => e.dataset.new)')
+                assert sorted(offered) == sorted([*SAMPLES, 'markdown-file']), offered
             page.locator(f'[data-new="{kind}"]').click()
             dialog = page.get_by_role('dialog')
             name = 'fresh-' + kind
@@ -556,7 +563,7 @@ def run(browser, backend):
             # A failed read must surface in the dialog, not silently drop the picture.
             page.keyboard.press('Escape')
             with page.expect_response(lambda r: '/fresh-slides/entry?' in r.url and r.status == 401):
-                page.route('**/fresh-slides/entry?*', lambda route: route.continue_(headers={
+                page.route('**/fresh-slides/entry?*', lambda route: route.fallback(headers={
                     key: value for key, value in route.request.headers.items() if key.lower() != 'authorization'}))
                 page.locator('[aria-label="Import / Export"]').click()
                 page.locator('.menu').get_by_text('PowerPoint (.pptx)', exact=True).click()
@@ -567,7 +574,7 @@ def run(browser, backend):
             # gateway while checking the direct anonymous addresses separately below.
             def gateway(route):
                 assert 'token=' not in route.request.url
-                route.continue_(headers={**route.request.headers, 'Authorization': 'Bearer isolated'})
+                route.fallback(headers={**route.request.headers, 'Authorization': 'Bearer isolated'})
             page.route(base + '/api/projects/design/raw/**', gateway)
             page.evaluate("mountBackend('design', 'isolated')")
             expect(title).to_have_text('External')

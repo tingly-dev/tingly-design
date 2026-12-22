@@ -3,10 +3,14 @@ import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script's folder out
+from stable import shield
+
 runtime = Path(__file__).resolve().parents[3] / 'packages/sandbox/dist/runtime.js'
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = browser.new_page()
+    shield(page, sys.argv[1])
     errors, requests = [], []
     page.on('pageerror', lambda e: (errors.append(e), print(e)))
     page.route('**/static/sandbox/runtime.js', lambda route: route.fulfill(path=runtime))
