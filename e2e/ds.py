@@ -347,7 +347,7 @@ async def main():
         async def slow(route):
             asked.set()
             await asyncio.sleep(1.5)
-            await route.continue_()
+            await route.fallback()
         await pg.route('**/api/projects/tingly-design-intro-slides/files', slow)
         await pg.reload()
         await asyncio.wait_for(asked.wait(), 10)

@@ -11,7 +11,7 @@
   "rules": [
     {
       "area": "sdk/editor-host",
-      "why": "The React SDK in a mock host: capability gates, design-system and data resources, the protected-host picture cache",
+      "why": "The React SDK in a mock host: capability gates, design-system and data resources, the protected-host picture cache, cancelled confirmations",
       "baseline": false,
       "paths": [
         "apps/editor/src/sdk/**",
@@ -21,6 +21,9 @@
         "apps/editor/test/host.html",
         "apps/editor/test/image_cache.py",
         "apps/editor/test/resources.py",
+        "apps/editor/test/confirm.py",
+        "apps/editor/src/components/ConfirmDialog.tsx",
+        "packages/editor-kit/src/components/ConfirmDialog.tsx",
         "apps/editor/test/stable.py"
       ],
       "suites": ["editor_host"]

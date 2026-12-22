@@ -24,6 +24,7 @@ Thresholds are regression guards with headroom, not the product targets: the pro
 """
 import asyncio, json, os, shutil, socket, subprocess, sys, statistics, tempfile, time, urllib.request
 from playwright.async_api import async_playwright
+os.environ['DC_E2E_SHIELD'] = '0'  # a route would turn the HTTP cache off and time Playwright's fetch, not the editor
 from common import write_config
 
 HERE = os.path.dirname(os.path.abspath(__file__))

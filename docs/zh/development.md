@@ -59,6 +59,8 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 
 单个套件仍然可以单独跑。端到端测试需要先 `pnpm dev`，以及 Python 版 Playwright（`pip install -r e2e/requirements.txt`）。用别的浏览器跑套件本身时设置 `DC_CHROME=/path/to/chrome`（装了 Playwright 的无头版时 `pnpm e2e` 会自动用它，并写进服务端配置的 `tools.chrome`）；在无界面环境里请用 Playwright 的 `chromium_headless_shell`，完整版 Chromium 无头运行时点击缩放后的画板会点偏。
 
+导入 `e2e/common.py` 后，套件打开的每个浏览器都不受本机网卡变化影响（容器启停会让 Chrome 以 `net::ERR_NETWORK_CHANGED` 中断请求，回环地址也不例外）：本机请求改由 Playwright 代取，控制台消息里只丢弃带这个错误码的。套件自己的路由用 `route.fallback()` 交回，不用 `continue_()`；驱动浏览器的套件要从 `common` 导入。`DC_E2E_SHIELD=0` 关闭它（`perf` 要测浏览器本身，所以关闭）。事件流不在保护范围内，它会自己重连。
+
 | 命令 | 覆盖 |
 |---|---|
 | `python3 e2e/e2e.py` | 画布：面板、图层、样式、改字、结构操作、剪贴板、拖动/拖出、画布工具、页面、导出、并发、撤销、播放（43 项） |
@@ -137,7 +139,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/check_snapshots.py` | `check --snapshots` 查版面，先 `pnpm build`；在自己的项目文件夹上跑命令行：示例幻灯片的副本里放一行超出页面边缘的字、一行被框裁掉的字、一行淡色说明和一页空白，每样都报警告，deck 级规则（留下的占位、拆开的单词、和单位分开的数字、过小的字、只占上半页的页、唯一偏了位置的标题）也都报，原样的示例幻灯片一条也不报，每页照样画出来；看板画错的规则也查（26 项） |
 | `python3 e2e/baseline.py` | 截图基线：要先 `pnpm dev`；启动页和每种类型的示例，以及在右栏打开对话页签后的同一批示例，明暗 × 中英，外加画布的 Theme 标签和快捷键对话框打开时的两种状态（60 张，1440×900），每张和 `e2e-baselines` 分支上的那张比；每个项目只加载一次，它的几个状态在同一页上截；项目页等文件读完、每个框架的字体和图片就绪再加一小段稳定，不再固定睡 2.5 秒（启动页保留自己的 `networkidle` + 2.5 秒，它的活预览卡片需要这一段）；`DC_BASELINE_WORKERS`（默认 4）把四个 look 并行录；超过 0.2% 的像素变了算警告（`WARN`，进报告但不让运行失败），截图、基线图和差异图留在 `e2e/out/baseline-diffs/`；对话框、对话列有没有打开的检查仍然算失败；`DC_RECORD=1` 把新截图写到 `e2e/out/baselines-new/`，`DC_BASELINES=<文件夹>` 改成和一个文件夹比。CI 里它单独一个作业、在干净的检出上只跑它，和录基线时一致 |
 | `python3 e2e/perf.py`（`pnpm perf`，或 `pnpm e2e perf`） | 大项目基准：生成 40 标签页的文档、80 页的幻灯片、300 个画板/便签的画布（约 13 MB，`scripts/make-perf-projects.mjs`），用自己的端口起一套服务端和编辑器（`DC_PROJECTS` 指向 `e2e/out/perf/projects`），记录打开到可交互、类型切换、翻页、画布平移/缩放的帧间隔、服务端读文件、内存和长任务，写出 `e2e/out/perf/report.{json,md}`，并按 `THRESHOLDS` 里的防回退阈值判定失败（产品目标与仍未覆盖的部分见 `.design/performance.md`） |
-| `python3 e2e/editor_host.py` | 模拟宿主里的 React SDK 编辑器（`apps/editor/test/host.py`、`image_cache.py`、`resources.py`）：能力开关、设计系统与数据资源、受保护宿主的图片只在单个会话内缓存。自己启动 Vite；约 2 分钟 |
+| `python3 e2e/editor_host.py` | 模拟宿主里的 React SDK 编辑器（`apps/editor/test/host.py`、`image_cache.py`、`resources.py`、`confirm.py`）：能力开关、设计系统与数据资源、受保护宿主的图片只在单个会话内缓存、项目关闭时取消待确认框。自己启动 Vite；约 2 分钟 |
 | `python3 e2e/backend_node.py` | Portal 与 SDK 对接真实 Node 服务端，覆盖所有类型（`apps/editor/test/backend.py node`）；自己启动服务，约 4 分钟 |
 | `python3 e2e/backend_go.py` | 同上，对接现场编译的 Go 服务端（需要 `go`），另含重启与仅 Bearer 访问（`backend.py go`）；约 6 分钟 |
 | `python3 e2e/ai_settings.py` | AI 模型设置：要先用没有 `ANTHROPIC_*` 变量、`DC_CONFIG` 指向一份 `ai` 分区为空的配置文件的环境跑 `pnpm dev`，再跑 `python3 e2e/mock_anthropic.py`；请求栏的提示、从启动页和项目里打开对话框、两张卡的顺序（Claude Code、ImageGen）和 Claude Code 的本地 / Tingly Box / 自定义标签、Box 配置档、endpoint 一行和它的来源、拒绝不合法地址、经模拟服务做一次连通性测试、恢复默认、把令牌交给 ImageGen 那张卡、保存后不回传任何密钥、改一张卡不动另外两张 |

@@ -20,6 +20,8 @@ import xml.etree.ElementTree as ET
 
 from playwright.async_api import async_playwright, expect
 
+import common  # noqa: F401  (shields the browser from network changes)
+
 REPO = Path(__file__).resolve().parents[1]
 BASE = os.environ.get('DC_URL', 'http://localhost:5173').rstrip('/')
 CLI_ROOT = Path(os.environ.get('DC_PPTX_CLI_ROOT', str(REPO))).resolve()
@@ -445,7 +447,7 @@ async def main():
             asset_started.set()
             await release_asset.wait()
             try:
-                await route.continue_()
+                await route.fallback()
             finally:
                 asset_finished.set()
         asset_pattern = f'**/api/projects/{name}/raw/uploads/native-fixture/image.png*'

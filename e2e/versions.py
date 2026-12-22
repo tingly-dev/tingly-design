@@ -302,7 +302,7 @@ async def ui_checks():
 async def slow(route):
     await asyncio.sleep(1.5)
     try:
-        await route.continue_()
+        await route.fallback()
     except Exception:
         pass
 

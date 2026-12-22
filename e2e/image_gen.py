@@ -4,6 +4,7 @@ edited, the gateway's refusal passed on, a path outside uploads/ refused, the ke
 python3 e2e/image_gen.py  (DC_CHROME=/path/to/chrome; SHOTS=<dir> to keep screenshots; DC_MOCK_LOG=<log> to check what the mock received)"""
 import os, asyncio, json, urllib.request, urllib.error, shutil
 from playwright.async_api import async_playwright, expect
+import common  # noqa: F401  (shields the browser from network changes)
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 API = os.environ.get('DC_API', 'http://localhost:8787')
 SHOTS = os.environ.get('SHOTS')
