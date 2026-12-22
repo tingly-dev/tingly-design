@@ -30,6 +30,38 @@ async def shielded_context(browser, **options):
 NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED'
 
 
+def _shield_browsers():
+    """`DC_E2E_SHIELD=1`, for a machine whose network interfaces keep changing: every suite's browser gets the
+    shield of `shielded_context`, and the console line that error leaves is not passed to the suite. Off by
+    default, so CI drives the browser's own networking."""
+    if os.environ.get('DC_E2E_SHIELD') != '1':
+        return
+    from playwright.async_api import Browser, Page
+    sys.path.append(os.path.join(REPO, 'apps', 'editor', 'test'))
+    from stable import shield_context
+    new_context, new_page, on = Browser.new_context, Browser.new_page, Page.on
+
+    async def shielded(self, **options):
+        context = await new_context(self, **options)
+        await shield_context(context)
+        return context
+
+    async def shielded_page(self, **options):
+        page = await new_page(self, **options)
+        await shield_context(page.context)
+        return page
+
+    def filtered_on(self, event, handler):
+        if event != 'console':
+            return on(self, event, handler)
+        return on(self, event, lambda message: None if NETWORK_CHANGED in message.text else handler(message))
+
+    Browser.new_context, Browser.new_page, Page.on = shielded, shielded_page, filtered_on
+
+
+_shield_browsers()
+
+
 async def wait_for(pred, timeout=5.0, sleep=0.1, swallow=True):
     """Wait until `pred()` is true (it may be a coroutine function), or the timeout passes.
 

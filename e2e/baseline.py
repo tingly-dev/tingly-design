@@ -16,6 +16,7 @@ keep the old networkidle + 2500 ms path, because both change what those four pic
 default) records the light/dark x en/zh looks side by side."""
 import os, re, sys, asyncio, base64, shutil, subprocess
 from playwright.async_api import async_playwright
+import common  # noqa: F401  (DC_E2E_SHIELD=1)
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')

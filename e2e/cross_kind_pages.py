@@ -16,7 +16,7 @@ SRC_SLIDES = os.path.join(PROJECTS, 'zz-cross-slides')
 SRC_MOTION = os.path.join(PROJECTS, 'zz-cross-motion')
 SRC_CANVAS = os.path.join(PROJECTS, 'zz-cross-canvas')
 MADE = [f'zz-cross-{n}' for n in (
-    'slides-motion', 'slides-canvas', 'motion-slides', 'motion-canvas', 'canvas-slides', 'canvas-motion', 'paste-target', 'rollback',
+    'slides-motion', 'slides-canvas', 'motion-slides', 'motion-canvas', 'canvas-slides', 'canvas-motion', 'paste-target', 'rollback', 'rollback-2',
 )]
 
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')
@@ -313,6 +313,8 @@ async def main():
         await expect(pg.locator('.board')).to_have_count(1)
         await pg.keyboard.press('ControlOrMeta+V')
         await expect(pg.locator('.board')).to_have_count(2, timeout=10000)
+        # the save follows the paint
+        await wait_until(lambda: 'Say hello slowly.' in read(os.path.join(SRC_CANVAS, 'canvas.json')))
         pastedCanvas = json.loads(read(os.path.join(SRC_CANVAS, 'canvas.json')))
         check('slides → canvas paste: a board at the slide size', any(b['w'] == 1920 and b['h'] == 1080 for b in pastedCanvas['boards'].values()), str(pastedCanvas['boards']))
         check('slides → canvas paste: the picture is copied', open(os.path.join(SRC_CANVAS, 'uploads', 'pic.png'), 'rb').read() == PNG)
@@ -330,7 +332,7 @@ async def main():
         check('motion → slides paste: timing comes off and the transition stays', 'data-duration' not in pasted and 'data-transition="push"' in pasted, pasted)
         check('motion → slides paste: the picture is copied', open(os.path.join(SRC_SLIDES, 'uploads', 'mpic.png'), 'rb').read() == PNG)
         check('paste follows the current slide without moving its section', await wait_until(lambda:
-              deck()['order'] == ['intro', 'one', 'plain'] and deck()['sections']['s1']['start'] == 'intro'))
+              deck()['order'] == ['intro', 'one', 'plain'] and deck()['sections']['s1']['start'] == 'intro'), str((deck()['order'], deck()['sections'])))
         await expect(pg.locator('.thumb.on')).to_have_attribute('data-slide', 'one')
         await pg.evaluate('document.activeElement && document.activeElement.blur()')
         await pg.keyboard.press('ControlOrMeta+Z')
@@ -357,17 +359,18 @@ async def main():
         report = read(os.path.join(PROJECTS, 'zz-cross-motion-slides', 'CONVERSION.md'))
         check('the report names the dropped timing', 'timing' in report.lower(), report[:300])
 
-        # --- a failed send leaves no half-made project -----------------------
+        # --- a name a symbolic link holds is left alone -----------------------
         await open_project(pg, 'zz-cross-slides', '.thumb')
         await expect(pg.locator('.thumb')).to_have_count(2)
         await pg.locator('.thumb').first.click(button='right')
         await pg.get_by_role('menuitem', name='Send to Motion…', exact=True).click()
         dlg = pg.locator('[role=dialog]')
         await dlg.locator('input.input').fill('zz-cross-rollback')
-        os.symlink('/nonexistent-cross-kind-target', os.path.join(PROJECTS, 'zz-cross-rollback'))
+        held = os.path.join(PROJECTS, 'zz-cross-rollback')
+        os.symlink('/nonexistent-cross-kind-target', held)
         await dlg.locator('button[type=submit]').click()
-        await expect(pg.locator('.toast.error')).to_be_visible(timeout=10000)
-        check('a failed send is rolled back', not os.path.lexists(os.path.join(PROJECTS, 'zz-cross-rollback')))
+        await pg.wait_for_url('**p=zz-cross-rollback-2*', timeout=10000)
+        check('a send to a held name takes the next one and leaves the link', os.readlink(held) == '/nonexistent-cross-kind-target' and os.path.isdir(held + '-2'))
 
         check('no page errors', not errs, '; '.join(errs[:3]))
         await b.close()

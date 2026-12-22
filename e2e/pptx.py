@@ -19,6 +19,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 from playwright.async_api import async_playwright, expect
+import common  # noqa: F401  (DC_E2E_SHIELD=1)
 
 REPO = Path(__file__).resolve().parents[1]
 BASE = os.environ.get('DC_URL', 'http://localhost:5173').rstrip('/')

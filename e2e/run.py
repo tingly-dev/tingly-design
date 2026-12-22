@@ -15,6 +15,8 @@ Actions, without failing the run; its `FAIL` lines, a crash or a timeout fail it
   --timeout N seconds per suite (default 600; also --timeout=N)
   --shard I/N run only the I-th of N balanced slices of the picked suites (CI runs one per job; I counts from 1)
   --skip S    leave these suites out (space-separated; CI runs `baseline` in its own job, on a clean checkout)
+  --parallel N run the suites of PARALLEL (each works only on projects it makes itself) N at a time against
+              their group's one server, then the rest one after another
   --jobs N    run N slices side by side on this machine, each in its own copy of the repository with its own
               ports (a suite edits the samples in place, so two cannot share a checkout); one report for all
 
@@ -22,6 +24,7 @@ The suites edit the sample projects in place and put them back with `git checkou
 start when projects/ has uncommitted changes. DC_CHROME defaults to Playwright's chromium_headless_shell
 when it is installed: full Chromium in headless mode misplaces clicks inside a zoomed artboard."""
 import glob, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from common import write_config_from_env
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +58,15 @@ SUITES = {
     # a self-contained large-project benchmark: its own fixtures, server and editor (scripts/make-perf-projects.mjs)
     'perf': 'perf',
 }
+# Suites that only touch projects they make themselves (their own names), no sample and nothing server-wide (the
+# launcher's list, the trash, AI settings, a mock's log) and time nothing, so --parallel can run them side by side on
+# one server.
+# Add a suite here only when that is true of it.
+PARALLEL = {
+    'motion_editor', 'motion_audio', 'multi_select', 'modifiers', 'expand', 'tweak_text', 'template_values',
+    'content_values', 'image_crop', 'canvas_sections', 'canvas_scale', 'search', 'pptx_edit',
+    'slide_to_motion', 'post', 'cross_kind_pages',
+}
 # The per-PR subset: open, edit and save in every kind, plus the cross-kind chrome every kind shares
 # (project search, the command palette, the request bar's run feed).
 SMOKE = ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']
@@ -83,7 +95,9 @@ def sweep_strays():
     root = os.path.join(REPO, 'projects')
     tracked = {f.split('/')[1] for f in subprocess.run(['git', 'ls-files', 'projects'], cwd=REPO, capture_output=True, text=True).stdout.split() if f.count('/') >= 2}
     for d in os.listdir(root):
-        if d.startswith('zz-') and d not in tracked and os.path.isdir(os.path.join(root, d)):
+        if d.startswith('zz-') and d not in tracked and os.path.islink(os.path.join(root, d)):
+            os.unlink(os.path.join(root, d))  # a suite that stopped early leaves its link holding the name
+        elif d.startswith('zz-') and d not in tracked and os.path.isdir(os.path.join(root, d)):
             for _ in range(3):  # a writer racing the removal can put a file back; try again
                 shutil.rmtree(os.path.join(root, d), ignore_errors=True)
                 if not os.path.exists(os.path.join(root, d)): break
@@ -255,7 +269,7 @@ def run_jobs(picked, n, argv):
     """n lanes at once, each a copy of this checkout (the suites edit projects/ in place and `git checkout` it back)."""
     n = max(1, min(n, len(picked)))
     base = tempfile.mkdtemp(prefix='dc-e2e-lanes-')
-    flags = [a for a in argv if a.startswith('--timeout') or a in ('--real',)]
+    flags = [a for a in argv if a.startswith(('--timeout', '--parallel')) or a in ('--real',)]
     lanes, t0 = [], time.time()
     for k in range(1, n + 1):
         names = shard_of(picked, k, n)
@@ -265,7 +279,7 @@ def run_jobs(picked, n, argv):
         say(f'lane {k}: {", ".join(names)}')
         log = open(os.path.join(base, f'lane{k}.log'), 'w')
         proc = subprocess.Popen([sys.executable, os.path.join(root, 'e2e', 'run.py'), '--force', *flags, *names],
-                                cwd=root, env={**os.environ, 'DC_E2E_OFFSET': str((k - 1) * 100)}, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                                cwd=root, env={**os.environ, 'DC_E2E_OFFSET': str(OFFSET + (k - 1) * 100)}, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         lanes.append((k, root, proc))
     results = []
     for k, root, proc in lanes:
@@ -300,15 +314,15 @@ def main(argv):
             try: timeout = int(a.split('=', 1)[1])
             except ValueError: say('--timeout takes a number of seconds'); return 2
     opts = {}
-    for o in ('--shard', '--jobs', '--skip'):  # also `--jobs 4`, `--skip baseline`
+    for o in ('--shard', '--jobs', '--skip', '--parallel'):  # also `--jobs 4`, `--skip baseline`
         if o in argv:
             i = argv.index(o)
             argv = argv[:i] + [f'{o}={argv[i + 1] if i + 1 < len(argv) else ""}'] + argv[i + 2:]
     for a in argv:
-        for o in ('--shard', '--jobs', '--skip'):
+        for o in ('--shard', '--jobs', '--skip', '--parallel'):
             if a.startswith(o + '='): opts[o] = a.split('=', 1)[1]
     args = [a for a in argv if not a.startswith('--')]
-    flags = {a for a in argv if a.startswith('--') and not a.startswith(('--timeout', '--shard', '--jobs', '--skip'))}
+    flags = {a for a in argv if a.startswith('--') and not a.startswith(('--timeout', '--shard', '--jobs', '--skip', '--parallel'))}
     if '--list' in flags:
         for s, g in SUITES.items(): say(f"{s:14} {g:9} {'smoke' if s in SMOKE else ''}")
         return 0
@@ -327,8 +341,9 @@ def main(argv):
             picked = shard_of(picked, i, n)
             say(f'slice {i}/{n}: {", ".join(picked) or "(nothing)"}')
         jobs = int(opts['--jobs']) if '--jobs' in opts else 0
+        parallel = int(opts['--parallel']) if '--parallel' in opts else 1
     except ValueError:
-        say('--shard takes I/N (I from 1 to N) and --jobs a number'); return 2
+        say('--shard takes I/N (I from 1 to N), --jobs and --parallel a number'); return 2
     dirty = subprocess.run(['git', 'status', '--porcelain', '--', 'projects'], cwd=REPO, capture_output=True, text=True).stdout
     # a folder holding only ignored files (a change log left by an earlier run) is not in git status, but takes a name
     tracked = {f.split('/')[1] for f in subprocess.run(['git', 'ls-files', 'projects'], cwd=REPO, capture_output=True, text=True).stdout.split() if f.count('/') >= 2}
@@ -351,11 +366,20 @@ def main(argv):
         say(f'[{g}] {", ".join(names)}')
         try:
             with Group(g, tmp, logs) as grp:
-                for n in names:
-                    sweep_strays()
+                def one(n):
                     r = run_suite(n, grp.env, timeout, logs)
                     results.append(r)
                     say(f"  {r['status']:7} {n:14} {r['passed']}/{r['passed'] + r['failed']}  {r['seconds']:.0f}s")
+                together = [n for n in names if n in PARALLEL] if parallel > 1 else []
+                if together:
+                    sweep_strays()  # only around the batch: in the middle of it, a zz- project is someone's
+                    # the longest first, so the batch does not end waiting for one of them
+                    with ThreadPoolExecutor(parallel) as pool:
+                        list(pool.map(one, sorted(together, key=lambda x: -WEIGHTS.get(x, WEIGHT_DEFAULT))))
+                for n in names:
+                    if n in together: continue
+                    sweep_strays()
+                    one(n)
             sweep_strays()  # the group's server is stopped now, so nothing writes behind the sweep
         except RuntimeError as e:
             say(f'  could not start: {e}')
