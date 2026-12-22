@@ -108,7 +108,7 @@
 | [export.md](./export.md) | 导出：独立的 `@dc/export` 包、动效视频与取帧路线、速度度量；其他格式的现行入口链接到专门契约 | 动效视频已实施；PNG/PDF/共用菜单见对应笔记，受限 PPTX 接入已实施，验证范围见 slides-pptx；未做项单列；调研在 `.research/export.md` |
 | [launcher.md](./launcher.md) | 启动页：默认列表、按需画的预览、克制的样子、项目卡片、受管项目复制、实时预览、新建、画布/幻灯片/动效共用分类尺寸选择、PowerPoint / Markdown / 项目包直接导入、分组与列表视图 | 已实施 |
 | [templates.md](./templates.md) | 新建项目的起始模板：空白 / 模板同一创建路径，docs、slides、画布各三套真实内容与真渲染预览，空注册表降级，失败回滚 | 已实施（三种类型） |
-| [project-git.md](./project-git.md) | 项目和 git：只提交项目自己的文件夹、提交前写出仓库和分支、没有仓库时第一次提交顺带新建（或新建项目时勾选） | 已实施 |
+| [project-git.md](./project-git.md) | 项目和 git：每个项目只用自己的仓库（core `projectRepo`，外层仓库从不使用），只提交项目自己的文件夹、提交前写出仓库和分支、没有仓库时第一次提交顺带新建（或新建项目时勾选） | 已实施 |
 | [project-stages.md](./project-stages.md) | 跳回早先的阶段：阶段是一次提交，改动记录弹层里列出并跳回；只进不退的前向恢复（旧内容作为一批新改动写回，toast 带 Undo），恢复不跑 git 写命令、Claude Code 运行时拒绝 | 已实施 |
 | [project-trash.md](./project-trash.md) | 删除：项目移进 `projects/.trash/`（启动页“最近删除”里恢复或彻底删除，toast 可撤销）、页面的 Delete 键与“最后一页留下” | 已实施 |
 | [version-history.md](./version-history.md) | 项目级版本历史：写后节流自动快照，`.history/` 下按哈希清单 + 内容寻址对象库只存变化；项目菜单与 `⇧⌘H` 的共用对话框，时间线、差异摘要、先存现在再只进不退地恢复；保留最近 N 个自动版本与天数，手动优先；六种类型同一入口，文档标签页的“早先版本”保留为更细的一层 | 已实施；逐文件文本对照、删除版本、命令行未做 |
@@ -174,6 +174,7 @@
 | [go-agent.md](./go-agent.md) | Go 后端的宿主 Agent：`Options.Agent` 只执行，提示词、会话文件、transcript、SSE delegate 事件在 Go 内与 Node 同格式；提示词由 Node 生成并逐字比对；与 Node 的有意差异 | 已实施 |
 | [agent-host-integration.md](./agent-host-integration.md) | 可自定义的 Agent 交互层：会话与 Agent 接入分离，每层只实现一次（core 纯函数 `agentBrief` / `decodeClaude` / `sessionStep`，Node 直调、Go 经 Goja，后端只做 I/O）；Node 与 Go 现有的重复清单；宿主按场景只换一层（驱动、会话协议适配、UI hook / 插槽、渠道）；两条思路在分层里的位置、安全与锁、分期迁移；浏览器宿主接管会话（`agent.session`、`useAgentSession`、插槽） | 方案，TD 部分已实施（TB 驱动未做） |
 | [go-linked-pages.md](./go-linked-pages.md) | Go 后端的关联页面：`Options.Pages` 由宿主把一页画成 PNG，七个 link 接口、记录与指纹在 Go 内与 Node 同格式；`linkedPages` 能力键；无标准库外依赖的参考 Chrome 渲染器；为何不用已授权编辑器绘制 | 已实施 |
+| [go-git.md](./go-git.md) | Go 后端的 Git：`Options.Git` 由宿主提供 git 运行器，提交、Stages、跳回与 Node 同形状；与 Node 同一条仓库规则（core `projectRepo`，只用项目自己的仓库），跳回只写普通文件，不跑 hook，不碰远端 | 已实施 |
 | [suite-architecture.md](./suite-architecture.md) | 套件架构：产品面定义、匹配和薄包装已实施；把门户、各控制台（产品面）、单 kind 预览与后端 API 契约分层；术语定义、现状硬假设与文件证据、目标边界、契约资源与不变量、分期可独立合入的实施计划、非目标、待用户拍板的问题，以及与 embedding-platform / tingly-box-integration 的延续关系 | 第 1、2、4 期、第 3 期第一版（kind 预览：对磁盘只读、内存内可编辑）、HTTP 契约测试与 `Transport`（P2）、P6（store-free 门户，#754，入口构建图不含 store）已实施；可替换后端整体（第二个实现）仍为方案 |
 | [sdk-package.md](./sdk-package.md) | SDK 的 HTTP 能力缺省、轻量 `/kinds`、新建弹窗、独立静态卡片预览与主包边界 | 能力契约、client、React、样式、sandbox 与离线安装验收已实施 |
 | [runtime-isolation.md](./runtime-isolation.md) | 运行时依赖归属与隔离成本：切项目、重挂、旧事件和确认框残留实测 | 研究 |

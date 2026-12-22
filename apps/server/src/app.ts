@@ -111,7 +111,6 @@ app.get('/api/health', async (c) => {
     claudeCli: claudeCliReady(),
     projectsDir: fromRoot(PROJECTS_DIR),
     projectsPath: showPath(PROJECTS_DIR),
-    projectsInRepo: !!(await repoOf(PROJECTS_DIR)),
     links: LINKS_ON,
     theme: DC_THEME,
     lang: DC_LANG,

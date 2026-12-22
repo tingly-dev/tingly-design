@@ -23,6 +23,10 @@ type Options struct {
 	// Pages, when set, draws a page of a project as a PNG (linked.go): it turns
 	// on linked pages ("A page from another project…"). Nil leaves them off.
 	Pages PageRenderer
+	// Git, when set, runs git for a project's commit, stages and jump back
+	// (git.go): it turns on the git capability. Only the project's own
+	// repository (its folder) is used, never one around it. Nil leaves Git off.
+	Git GitRunner
 }
 
 // Handler owns its project root and sessions. Construct with NewHandler; do not copy.
@@ -42,6 +46,8 @@ type Handler struct {
 	links       *links
 	absRoot     string
 	versions    versions
+	gitRun      GitRunner
+	gitRoot     string // the projects folder's real path, when Git is on
 }
 
 // NewHandler opens the projects directory. Mount without stripping BasePath.
@@ -71,6 +77,14 @@ func NewHandler(opts Options) (*Handler, error) {
 			abs = real
 		}
 		h.pages, h.links, h.absRoot = opts.Pages, newLinks(), abs
+	}
+	if opts.Git != nil {
+		abs, err := filepath.Abs(opts.ProjectsDir)
+		if err != nil {
+			root.Close()
+			return nil, err
+		}
+		h.gitRun, h.gitRoot = opts.Git, realPath(abs)
 	}
 	h.versions = versions{timers: map[string]*time.Timer{}, every: versionEvery, wait: versionDebounce}
 	h.routes = h.handler()

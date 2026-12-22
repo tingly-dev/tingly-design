@@ -168,7 +168,7 @@ export async function inspectFolder(input: string): Promise<{ path: string; stat
   if (!abs) throw new HttpError(400, 'badFolderPath', { path: input });
   const path = showPath(abs);
   const st = await stat(abs).catch((e: unknown) => e as NodeJS.ErrnoException);
-  // the repository a project here would commit to, if any
+  // the folder is already a repository of its own (one around it does not count: .design/project-git.md)
   const repo = await repoOf(abs);
   const inRepo = repo ? { repo: showPath(repo) } : {};
   if (st instanceof Error) {

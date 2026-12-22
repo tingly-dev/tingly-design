@@ -36,7 +36,7 @@ func (s *Handler) handler() http.Handler {
 				"entries": true, "assetList": true, "upload": true, "keepUpload": true,
 				"archive": true, "archiveFull": true, "importArchive": true,
 				"assets": s.token == "",
-				"agent":  s.agent != nil, "git": false, "export": false, "history": true,
+				"agent":  s.agent != nil, "git": s.gitRun != nil, "export": false, "history": true,
 				"query": sqliteReady(), "designSystems": true, "templates": true, "convertMotion": true, "claudeDesign": true, "audio": true, "content": true,
 				"linkedPages": s.pages != nil, "agentBrief": true, "agentLease": true,
 			},
@@ -63,6 +63,9 @@ func (s *Handler) handler() http.Handler {
 	s.registerAgentHost(mux)
 	if s.agent != nil {
 		s.registerAgent(mux)
+	}
+	if s.gitRun != nil {
+		s.registerGit(mux)
 	}
 	if s.pages != nil {
 		s.registerLinks(mux)

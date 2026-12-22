@@ -37,9 +37,12 @@ import enPrompt from '../../packages/i18n/src/locales/en/prompt';
 import zhPrompt from '../../packages/i18n/src/locales/zh/prompt';
 import enStarter from '../../packages/i18n/src/locales/en/starter';
 import zhStarter from '../../packages/i18n/src/locales/zh/starter';
+import { GIT_LOCAL, projectRepo, type GitFound } from '../../packages/core/src/projectRepo';
+import enErrors from '../../packages/i18n/src/locales/en/errors';
+import zhErrors from '../../packages/i18n/src/locales/zh/errors';
 
-// the two locale areas an install speaks (ds.look.<id> titles, starter.lookDescription.<id>), zh falling back to en as i18next does
-const LOCALE = { en: { ds: enDs, starter: enStarter }, zh: { ds: zhDs, starter: zhStarter } };
+// the locale areas the Go backend speaks (ds.look.<id> titles, starter.lookDescription.<id>, errors.<key> for a commit's answer), zh falling back to en as i18next does
+const LOCALE = { en: { ds: enDs, starter: enStarter, errors: enErrors }, zh: { ds: zhDs, starter: zhStarter, errors: zhErrors } };
 function tr(lang: string, pick: (l: typeof LOCALE.en) => Record<string, string>, key: string, vars: Record<string, string> = {}): string | undefined {
   const own = pick((LOCALE as Record<string, typeof LOCALE.en>)[lang] ?? LOCALE.en);
   const text = Object.hasOwn(own, key) ? own[key] : Object.hasOwn(pick(LOCALE.en), key) ? pick(LOCALE.en)[key] : undefined;
@@ -477,6 +480,18 @@ const TD = {
   /** The leases still held and when the next one runs out (null: none does). */
   leaseLive(input: { state: AgentLeases | null; now: number }) {
     return { state: { leases: liveLeases(input.state, input.now) }, next: nextLeaseExpiry(input.state, input.now) };
+  },
+  /** The project's own repository or none (projectRepo): the rule Node's git.ts runs too. */
+  projectRepo(input: { project: string; found: GitFound | null }) {
+    return projectRepo(input.project, input.found);
+  },
+  /** What is never committed nor touched by a jump back (GIT_LOCAL). */
+  gitLocal() {
+    return GIT_LOCAL;
+  },
+  /** An error's words in the person's language (errors area), for answers Node words with trOf: a commit's. */
+  errorText(input: { lang: string; key: string; vars?: Record<string, string> | null }) {
+    return tr(input.lang, (l) => l.errors as Record<string, string>, input.key, input.vars ?? {}) ?? input.key;
   },
   /** What the transcript says of a turn the server lost with its process. */
   agentInterrupted(input: { lang: string }) {

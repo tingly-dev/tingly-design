@@ -1,20 +1,21 @@
 import { execFile } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
-import { stat, writeFile } from 'node:fs/promises';
+import { realpath, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { INDEX_FILE } from '@dc/core';
+import { GIT_LOCAL, INDEX_FILE, gitLocalPath, projectRepo, type ProjectRepo } from '@dc/core';
 
 /**
- * A project's place in git (.design/project-git.md): the nearest repository that holds its folder,
- * whichever that is (this one, a host's, the code repository a linked folder sits in), or a new one
- * of its own made at its first commit. Every command runs in the project folder and touches only it.
+ * A project's place in git (.design/project-git.md): a repository of its own, in its folder, made at
+ * its first confirmed commit. A repository around the folder (the projects folder, a home folder kept
+ * in git, a code repository) is never used: core's `projectRepo` decides, the same rule Go runs.
+ * Every command runs in the project folder and touches only it.
  */
 
 const run = promisify(execFile);
 
-/** What the server keeps beside a project's files for this machine only: the change log, dashboard runs, rendered videos. Never committed. */
-const LOCAL = ['.journal.jsonl', '.runs.json', '.claude-session.json', '.transcript.jsonl', '.image.json', '.references.json', 'renders/', '.history/'];
+/** What the server keeps beside a project's files for this machine only (core's GIT_LOCAL). Never committed. */
+const LOCAL: readonly string[] = GIT_LOCAL;
 const PATHS = ['.', ...LOCAL.map((f) => `:(exclude)${f.replace(/\/$/, '')}`)];
 const INDEX_FILES = Object.values(INDEX_FILE);
 
@@ -35,7 +36,7 @@ function subFolders(dir: string): string[] {
 const here = (dir: string) => ['.', ...subFolders(dir).map((n) => `:(exclude)${n}`)];
 const git = (cwd: string, ...args: string[]) => run('git', args, { cwd }).then((r) => r.stdout.trim());
 const gitRaw = (cwd: string, ...args: string[]) => run('git', args, { cwd, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 }).then((r) => r.stdout as Buffer);
-const isLocalPath = (rel: string) => LOCAL.some((f) => (f.endsWith('/') ? rel.startsWith(f) : rel === f));
+const isLocalPath = gitLocalPath;
 
 /** One commit of this project's folder: a stage the editor can jump back to (.design/project-stages.md). */
 export interface Stage {
@@ -94,20 +95,36 @@ export async function stageSubject(dir: string, id: string): Promise<string> {
 }
 
 
-/** The top of the repository holding `path`, or null; `path` need not exist yet (its nearest existing parent is asked). */
-export async function repoOf(path: string): Promise<string | null> {
+/**
+ * The project's own repository, or none (core's `projectRepo`); `outer` names a repository around the
+ * folder that is left alone. `path` need not exist yet: its nearest existing parent is asked.
+ */
+export async function findRepo(path: string): Promise<ProjectRepo> {
   let dir = path;
   while (!(await stat(dir).then((s) => s.isDirectory(), () => false))) {
     const up = dirname(dir);
-    if (up === dir) return null;
+    if (up === dir) return { repo: null, outer: null };
     dir = up;
   }
-  return git(dir, 'rev-parse', '--show-toplevel').catch(() => null);
+  const out = await git(dir, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir').catch(() => null);
+  const real = (p: string) => realpath(p).catch(() => p);
+  const own = await real(path);
+  if (!out) return projectRepo(own, null);
+  const [top, gitDir] = out.split('\n');
+  if (!top || !gitDir) return projectRepo(own, null);
+  return projectRepo(own, { top: await real(top), gitDir: await real(gitDir) });
+}
+
+/** The project's own repository (its folder), or null. */
+export async function repoOf(path: string): Promise<string | null> {
+  return (await findRepo(path)).repo;
 }
 
 export interface GitState {
-  /** the repository's top folder, or null when the project is in none */
+  /** the project's own repository (its folder), or null when it has none yet */
   repo: string | null;
+  /** a repository around the folder that a commit leaves alone, or null */
+  outer: string | null;
   /** the branch a commit lands on; empty on a detached head */
   branch: string;
   /** files of this project that a commit would take */
@@ -115,16 +132,22 @@ export interface GitState {
 }
 
 export async function gitState(dir: string): Promise<GitState> {
-  const repo = await repoOf(dir);
-  if (!repo) return { repo: null, branch: '', changes: 0 };
+  const { repo, outer } = await findRepo(dir);
+  if (!repo) return { repo: null, outer, branch: '', changes: 0 };
   // symbolic-ref also names the branch of a repository with no commit yet
   const branch = await git(dir, 'symbolic-ref', '--short', '-q', 'HEAD').catch(() => '');
   const status = await git(dir, 'status', '--porcelain', '--untracked-files=all', '--', ...PATHS, ...subFolders(dir).map((n) => `:(exclude)${n}`)).catch(() => '');
-  return { repo, branch, changes: status ? status.split('\n').length : 0 };
+  return { repo, outer: null, branch, changes: status ? status.split('\n').length : 0 };
+}
+
+/** A `.git` in the folder that is not the project's own (a worktree, a moved git folder): `git init` would reinitialise that repository, so nothing is made. */
+export function foreignGit(dir: string): boolean {
+  return existsSync(join(dir, '.git'));
 }
 
 /** A repository of the project's own, in its folder. */
 export async function initRepo(dir: string): Promise<void> {
+  if (foreignGit(dir)) throw new Error('foreignGit');
   await git(dir, 'init', '-q');
   // so a commit made in a terminal leaves them out too
   await writeFile(join(dir, '.gitignore'), LOCAL.join('\n') + '\n', { flag: 'wx' }).catch(() => {});

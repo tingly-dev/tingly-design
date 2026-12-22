@@ -67,7 +67,7 @@ async def main():
     st, g = call('GET', f'/api/projects/{loose}/git')
     check('a folder in no repository says so, with the folder a new one would go in', g.get('repo') is None and g.get('folder', '').endswith('/notes'), str(g))
     st, g = call('GET', f'/api/projects/{inside}/git')
-    check('a folder inside a code repository names that repository and its branch', g.get('repo') == code and g.get('branch') == 'main' and g.get('changes', 0) > 0, str(g))
+    check('a folder inside a code repository has no repository of its own; the code repository is named as left alone', g.get('repo') is None and (g.get('outer') or '').endswith('/code') and g.get('changes') == 0, str(g))
     st, r = call('POST', f'/api/projects/{loose}/commit', {'message': 'x'})
     check('committing with no repository and no consent changes nothing', not r.get('ok') and not os.path.exists(os.path.join(TMP, 'notes', '.git')), str(r))
 
@@ -143,17 +143,24 @@ async def main():
                 await asyncio.sleep(0.25)
             check(f'[{tag}] the toast\'s Undo writes the pre-jump work back', open(tabfile).read() == before)
 
-            # --- inside someone's repository: say where, commit only the project -----------------
+            # --- inside someone's repository: the project gets its own, the code repository is left alone ---
             dlg = await open_commit(pg, inside)
-            await expect(dlg.locator('.commit-where')).to_contain_text('main')
-            await expect(dlg.locator('.commit-where')).to_contain_text(code)
-            check(f'[{tag}] the dialog names the repository and branch it commits to', True)
+            if lang == 'zh-CN':
+                await expect(dlg.locator('.commit-where[data-state="new"]')).to_have_count(1)
+                await expect(dlg.locator('[data-outer]')).to_contain_text('code')
+                check(f'[{tag}] the dialog says the project gets its own repository and names the one around it as left alone', True)
+            else:
+                # the first pass gave it its own: that one is named, the code repository is not
+                await expect(dlg.locator('.commit-where[data-state="repo"]')).to_contain_text('design')
+                check(f'[{tag}] once it has its own repository the dialog names that one', await dlg.locator('[data-outer]').count() == 0)
             await shot(pg, f'commit-repo-{tag}')
             if lang == 'zh-CN':
+                head = git(code, 'rev-parse', 'HEAD')
                 await dlg.locator('button[type=submit]').click()
                 await expect(dlg).to_have_count(0)
-                changed = git(code, 'show', '--name-only', '--format=', 'HEAD').split('\n')
-                check('only the project folder is committed; other work in the repository stays as it was', all(f.startswith('design/') for f in changed) and 'README.md' in git(code, 'status', '--porcelain'), str(changed))
+                own = os.path.join(code, 'design')
+                check('the commit lands in a repository of the project\'s own, in its folder', git(own, 'rev-list', '--count', 'HEAD') == '1' and git(own, 'rev-parse', '--show-toplevel') == os.path.realpath(own))
+                check('the code repository around it keeps its history and its index', git(code, 'rev-parse', 'HEAD') == head and git(code, 'diff', '--cached', '--name-only') == '' and 'README.md' in git(code, 'status', '--porcelain'))
             else:
                 await pg.keyboard.press('Escape')
 
@@ -173,10 +180,12 @@ async def main():
             await pg.locator('.lnewbtn').click()
             await pg.locator('.menu [data-new="docs"] [role=menuitem], .menu [data-new="docs"] button').first.click()
             nd = pg.locator('.ldialog')
-            check(f'[{tag}] in the projects folder (already a repository) the checkbox is not offered', await nd.locator('[data-git]').count() == 0)
+            await expect(nd.locator('[data-git]')).to_be_visible()
+            check(f'[{tag}] in the projects folder (itself in a repository) a repository of its own is offered', True)
             await nd.locator('.folder .input').fill(os.path.join(code, 'more'))
             await expect(nd.locator('.where-hint')).to_contain_text('more')
-            check(f'[{tag}] inside another repository it is not offered either', await nd.locator('[data-git]').count() == 0)
+            await expect(nd.locator('[data-git]')).to_be_visible()
+            check(f'[{tag}] inside another repository it is offered too', True)
             fresh = os.path.join(TMP, f'fresh-{lang[:2]}')
             await nd.locator('.folder .input').fill(fresh)
             await expect(nd.locator('[data-git]')).to_be_visible()

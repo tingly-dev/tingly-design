@@ -983,6 +983,14 @@
 }
 
 
+.ldialog .commit-outer {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+
 .ldialog .folder-state {
   display: flex;
   align-items: center;

@@ -18824,8 +18824,252 @@ ${e.text}` : e.text;
     }
   };
 
+  // packages/core/src/projectRepo.ts
+  var GIT_LOCAL = [".journal.jsonl", ".runs.json", ".claude-session.json", ".transcript.jsonl", ".image.json", ".references.json", "renders/", ".history/"];
+  var drive = /^[A-Za-z]:[\\/]/;
+  function norm(p) {
+    const s = p.replace(/\\/g, "/").replace(/\/+$/, "") || "/";
+    return drive.test(p) ? s.toLowerCase() : s;
+  }
+  function within(dir, p) {
+    const d2 = norm(dir);
+    const q2 = norm(p);
+    return q2 === d2 || q2.startsWith(d2 === "/" ? "/" : d2 + "/");
+  }
+  function projectRepo(project, found) {
+    if (!found) return { repo: null, outer: null };
+    if (norm(found.top) === norm(project) && within(project, found.gitDir)) return { repo: project, outer: null };
+    return { repo: null, outer: found.top };
+  }
+
+  // packages/i18n/src/locales/en/errors.ts
+  var errors_default = {
+    badProjectName: "A project name can only use letters, digits, - and _",
+    lookOnlyDs: "Only a design system starts from a look",
+    badLook: "No look called {{look}}",
+    badTemplate: "No template called {{template}}",
+    templateKind: "The template {{template}} is not for this kind of project",
+    sizeNotForKind: "A {{kind}} project has no fixed size, so it takes none",
+    badSize: "A size is a width and a height in pixels, each from {{min}} to {{max}}",
+    notProjectFile: "Not a project file: {{path}}",
+    notFound: "That file is not in the project: {{path}}",
+    notAssetPath: "Not an asset path: {{path}}",
+    noProject: "No project named {{name}}",
+    badFolderPath: "Write the folder as a full path, such as ~/work/site or /Users/me/site: {{path}}",
+    noFolder: "There is no folder at {{path}}",
+    noProjectInFolder: "There is no Tingly Design project in {{path}}",
+    folderHasProject: "{{path}} already holds a project; open it instead",
+    folderLost: "The folder this linked project lives in is gone: {{path}}",
+    folderUnreadable: "Could not read {{path}}; check that it exists and you can open it",
+    folderNotEmpty: "{{path}} already has other files in it; pick an empty or new folder",
+    folderIsProject: "{{path}} is a project itself; open it as a project",
+    badKind: "A project kind is one of design, slides, design-system, dashboard, docs or motion, not {{kind}}",
+    subReserved: "{{name}} is a folder a project keeps its own files in; give the sub-project another name",
+    folderIsProjectsFolder: "{{path}} is the projects folder, which is already listed",
+    noProjectsInFolder: "There are no Tingly Design projects in {{path}}",
+    notFolderGroup: "{{name}} is not an opened folder",
+    inFolderGroup: "{{name}} is listed because its folder is open as a group; close the group instead",
+    refSelf: "A project cannot refer to itself",
+    notLinked: "{{name}} is kept in the projects folder, not linked from elsewhere",
+    notInProjects: "{{name}} lives outside the projects folder; unlink it instead and its files stay where they are",
+    noTrashed: "That project is no longer in the trash",
+    projectBusy: "Claude Code is still running on this project. Wait for it to finish before deleting it.",
+    linksOff: "This server only keeps projects in its own projects folder",
+    emptyTitle: "A title cannot be empty",
+    badIndex: "{{file}} is not valid JSON",
+    writeFailed: "Could not write the project.",
+    projectExists: "A project named {{name}} already exists",
+    badParticipant: "A pointer needs a participant with an id of letters, digits and : . @ _ -",
+    contentMissing: "The request has no content",
+    versionMissing: "That version is no longer kept",
+    versionFormat: "This version was written by a newer version of the app, so it cannot be restored here.",
+    invalidJson: "{{path}} is not valid JSON",
+    badDesignSystemName: "Not a design system name",
+    installOnlyInto: "A design system can only be installed into a canvas, a slide deck or a doc",
+    notDesignSystem: "{{name}} is not a design system",
+    noTokens: "{{name}} has no tokens.json",
+    noDesignSystem: "The design system {{name}} is not installed here",
+    dsSourceUnavailable: "The source of {{name}} is gone or cannot be read; the installed copy is kept",
+    badNamespace: "Not a valid namespace",
+    notCanvasOrDeck: "Not a canvas, a slide deck or a doc",
+    pptxIntoSlides: "A PowerPoint appends only to a slide deck",
+    motionFromSlides: "A motion piece can be made only from a slide deck",
+    motionNoSlides: "This deck has no slides to convert",
+    linkSelf: "A project cannot link a page of itself",
+    linkNotTaken: "A {{into}} cannot take a page from a {{from}}",
+    linkNoPage: "{{name}} has no page {{page}}",
+    linkNoChrome: "Drawing a picture of a page needs Chrome or Edge on this machine, and there is neither. Install one, or set tools.chrome in the configuration file (DC_CONFIG).",
+    linkRenderFailed: "Could not draw a picture of {{page}}: {{detail}}",
+    linkNoPoster: "The picture of this page could not be drawn now, so it cannot be shown as a picture yet.",
+    linkNoRecord: "This is not a linked page",
+    linkGone: "The original is not here to copy from ({{name}})",
+    linkNothingToUndo: "There is nothing to undo",
+    unsupportedFileType: "This file type is not supported: {{type}}",
+    emptyFile: "The file is empty",
+    archiveUnreadable: "This file is not a .zip that can be read",
+    archiveNoProject: "There is no Tingly Design project or Claude Design package in this .zip",
+    noClaudeDesign: "This kind of project has no Claude Design format. Docs go through Markdown; motion has no original type.",
+    archiveTooBig: "This .zip unpacks to more than 1 GB or 20,000 files",
+    archiveInputTooBig: "This import is larger than 1 GB. Split it into smaller projects and try again.",
+    pptxLimit: "This presentation exceeds the safe import limits. Reduce its slide count or image sizes, then try again. No project was created.",
+    pptxUnsupported: "This presentation uses content that cannot yet be imported as editable slides. Simplify the listed content in PowerPoint and try again. No project was created.",
+    pptxUnsafe: "This presentation contains macros, controls or an unsafe package structure. Save it from PowerPoint as a plain .pptx without macros, then try again. No project was created.",
+    pptxInvalid: "This presentation could not be read. Open it in PowerPoint and save a fresh .pptx, then try again. No project was created.",
+    fileTooLarge: "The file is larger than {{size}}",
+    cannotKeep: "This file cannot be saved: {{path}}",
+    notDashboard: "Not a dashboard",
+    argsMissing: "The query has no arguments",
+    runsTooLarge: "The run history is larger than {{size}}",
+    slidePictureTooLarge: "The picture of the slide is larger than {{size}}",
+    slidePictureName: "A picture of a slide is a PNG named after the slide",
+    badRequest: "The request is malformed: {{detail}}",
+    promptMissing: "Write what you want first",
+    taskFinished: "This task has already finished.",
+    agentHeld: "Another agent is working on this project. Wait for it to finish.",
+    leaseGone: "This hold on the project has ended.",
+    requestGone: "The agent is no longer waiting for this answer.",
+    noImageModel: "ImageGen is not set up. Add an image address in AI settings.",
+    imageFailed: "The image could not be made: {{detail}}",
+    imageOff: "ImageGen is switched off. Turn it on in AI settings, or in the request bar for this project.",
+    imageEditSource: "This picture cannot be edited: {{path}}",
+    badBaseUrl: "The address must start with http:// or https://.",
+    noPdf: "This machine has no Chrome or Edge, so it cannot save a PDF directly. Install one, or set tools.chrome in the configuration file.",
+    pdfFailed: "The PDF could not be made: {{detail}}",
+    noRenderer: "This machine has no Chrome or Edge together with ffmpeg, so it cannot draw this video exactly. Install them, or set tools.chrome in the configuration file.",
+    renderFailed: "The video could not be rendered: {{detail}}",
+    noClaudeCli: "There is no claude CLI on this machine, so the work cannot be handed to Claude Code. Open AI model settings to set its path.",
+    nothingToCommit: "There are no changes to commit.",
+    notGitRepo: "The project at {{dir}} has no git repository of its own yet, so there is nowhere to commit.",
+    foreignGit: "The .git in {{dir}} belongs to another repository (a worktree or a moved git folder), so this project cannot get a repository of its own there. Move it aside to commit here.",
+    badStage: "That stage is not a commit of this project.",
+    motionOnly: "Motion edits work on motion pieces only.",
+    motionRunning: "Claude Code is working on this project. Wait for its run to finish before editing the timing with motion edit.",
+    contentRunning: "Claude Code is working on this project. Wait for its run to finish before setting values with content set.",
+    delegateRunning: "Claude Code is still running on this project. Wait for it to finish before jumping back to a stage.",
+    rebaseConflict: "This part was changed again afterwards, so it cannot be undone automatically.",
+    serverUnreachable: "Cannot reach the server. Check that pnpm dev is running.",
+    unauthorized: "This server needs its API token. Send it as the Authorization: Bearer header.",
+    convertPageNoKind: "Only a canvas, slides or motion page can be sent to another kind.",
+    convertPageNoPage: "There is no page named {{page}} in this project.",
+    convertPageBadTarget: "A page can be sent to slides, motion or a canvas.",
+    convertPageSameKind: "A page sent to its own kind would be a duplicate; use Duplicate instead."
+  };
+
+  // packages/i18n/src/locales/zh/errors.ts
+  var errors_default2 = {
+    badProjectName: "\u9879\u76EE\u540D\u53EA\u80FD\u7528\u5B57\u6BCD\u3001\u6570\u5B57\u3001- \u548C _",
+    lookOnlyDs: "\u53EA\u6709\u8BBE\u8BA1\u7CFB\u7EDF\u53EF\u4EE5\u4ECE\u4E00\u4E2A\u98CE\u683C\u5F00\u59CB",
+    badLook: "\u6CA1\u6709\u53EB {{look}} \u7684\u98CE\u683C",
+    badTemplate: "\u6CA1\u6709\u53EB {{template}} \u7684\u6A21\u677F",
+    templateKind: "\u6A21\u677F {{template}} \u4E0D\u9002\u7528\u4E8E\u8FD9\u4E2A\u9879\u76EE\u7C7B\u578B",
+    sizeNotForKind: "{{kind}} \u9879\u76EE\u6CA1\u6709\u56FA\u5B9A\u5C3A\u5BF8\uFF0C\u4E0D\u63A5\u53D7\u5C3A\u5BF8\u53C2\u6570",
+    badSize: "\u5C3A\u5BF8\u662F\u5BBD\u548C\u9AD8\u4E24\u4E2A\u50CF\u7D20\u503C\uFF0C\u5404\u5728 {{min}} \u5230 {{max}} \u4E4B\u95F4",
+    notProjectFile: "\u4E0D\u662F\u9879\u76EE\u91CC\u7684\u6587\u4EF6\uFF1A{{path}}",
+    notFound: "\u8FD9\u4E2A\u6587\u4EF6\u4E0D\u5728\u9879\u76EE\u91CC\uFF1A{{path}}",
+    notAssetPath: "\u4E0D\u662F\u7D20\u6750\u8DEF\u5F84\uFF1A{{path}}",
+    noProject: "\u6CA1\u6709\u53EB {{name}} \u7684\u9879\u76EE",
+    badFolderPath: "\u8BF7\u5199\u5B8C\u6574\u8DEF\u5F84\uFF0C\u6BD4\u5982 ~/work/site \u6216 /Users/me/site\uFF1A{{path}}",
+    noFolder: "{{path}} \u8FD9\u4E2A\u6587\u4EF6\u5939\u4E0D\u5B58\u5728",
+    noProjectInFolder: "{{path}} \u91CC\u6CA1\u6709 Tingly Design \u9879\u76EE",
+    folderHasProject: "{{path}} \u91CC\u5DF2\u7ECF\u6709\u9879\u76EE\u4E86\uFF0C\u76F4\u63A5\u6253\u5F00\u5B83\u5C31\u597D",
+    folderLost: "\u8FD9\u4E2A\u94FE\u63A5\u9879\u76EE\u6240\u5728\u7684\u6587\u4EF6\u5939\u5DF2\u7ECF\u4E0D\u5728\u4E86\uFF1A{{path}}",
+    folderUnreadable: "\u65E0\u6CD5\u8BFB\u53D6 {{path}}\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u5939\u662F\u5426\u5B58\u5728\u3001\u80FD\u5426\u6253\u5F00",
+    folderNotEmpty: "{{path}} \u91CC\u5DF2\u7ECF\u6709\u522B\u7684\u6587\u4EF6\uFF0C\u8BF7\u9009\u4E00\u4E2A\u7A7A\u7684\u6216\u65B0\u7684\u6587\u4EF6\u5939",
+    folderIsProject: "{{path}} \u672C\u8EAB\u5C31\u662F\u4E00\u4E2A\u9879\u76EE\uFF0C\u8BF7\u4F5C\u4E3A\u9879\u76EE\u6253\u5F00",
+    badKind: "\u9879\u76EE\u7C7B\u578B\u662F design\u3001slides\u3001design-system\u3001dashboard\u3001docs\u3001motion \u4E4B\u4E00\uFF0C\u4E0D\u662F {{kind}}",
+    subReserved: "{{name}} \u662F\u9879\u76EE\u653E\u81EA\u5DF1\u6587\u4EF6\u7684\u6587\u4EF6\u5939\uFF0C\u5B50\u9879\u76EE\u8BF7\u6362\u4E2A\u540D\u5B57",
+    folderIsProjectsFolder: "{{path}} \u662F\u9879\u76EE\u6587\u4EF6\u5939\uFF0C\u5DF2\u7ECF\u5728\u5217\u8868\u91CC\u4E86",
+    noProjectsInFolder: "{{path}} \u91CC\u6CA1\u6709 Tingly Design \u9879\u76EE",
+    notFolderGroup: "{{name}} \u4E0D\u662F\u6253\u5F00\u7684\u76EE\u5F55",
+    inFolderGroup: "{{name}} \u5728\u5217\u8868\u91CC\u662F\u56E0\u4E3A\u5B83\u6240\u5728\u7684\u76EE\u5F55\u4F5C\u4E3A\u5206\u7EC4\u6253\u5F00\u4E86\uFF0C\u8BF7\u5173\u95ED\u6574\u4E2A\u76EE\u5F55",
+    refSelf: "\u9879\u76EE\u4E0D\u80FD\u5F15\u7528\u81EA\u5DF1",
+    notLinked: "{{name}} \u653E\u5728\u9879\u76EE\u6587\u4EF6\u5939\u91CC\uFF0C\u4E0D\u662F\u4ECE\u522B\u5904\u6DFB\u52A0\u7684",
+    notInProjects: "{{name}} \u4E0D\u5728\u9879\u76EE\u6587\u4EF6\u5939\u91CC\uFF1B\u8BF7\u6539\u7528\u201C\u79FB\u9664\u94FE\u63A5\u201D\uFF0C\u5B83\u7684\u6587\u4EF6\u539F\u6837\u4FDD\u7559",
+    noTrashed: "\u8FD9\u4E2A\u9879\u76EE\u5DF2\u7ECF\u4E0D\u5728\u56DE\u6536\u7AD9\u91CC\u4E86",
+    projectBusy: "Claude Code \u8FD8\u5728\u8FD9\u4E2A\u9879\u76EE\u4E0A\u8FD0\u884C\uFF0C\u7B49\u5B83\u7ED3\u675F\u518D\u5220\u9664\u3002",
+    linksOff: "\u8FD9\u4E2A\u670D\u52A1\u53EA\u4F7F\u7528\u5B83\u81EA\u5DF1\u7684\u9879\u76EE\u6587\u4EF6\u5939",
+    emptyTitle: "\u6807\u9898\u4E0D\u80FD\u4E3A\u7A7A",
+    badIndex: "{{file}} \u4E0D\u662F\u6709\u6548\u7684 JSON",
+    writeFailed: "\u65E0\u6CD5\u5199\u5165\u9879\u76EE\u3002",
+    projectExists: "\u5DF2\u7ECF\u6709\u53EB {{name}} \u7684\u9879\u76EE\u4E86",
+    badParticipant: "\u6307\u9488\u9700\u8981\u4E00\u4E2A\u53C2\u4E0E\u8005\uFF0Cid \u53EA\u80FD\u7528\u5B57\u6BCD\u3001\u6570\u5B57\u548C : . @ _ -",
+    contentMissing: "\u8BF7\u6C42\u91CC\u6CA1\u6709\u5185\u5BB9",
+    versionMissing: "\u8FD9\u4E2A\u7248\u672C\u5DF2\u7ECF\u4E0D\u518D\u4FDD\u7559",
+    versionFormat: "\u8FD9\u4E2A\u7248\u672C\u6765\u81EA\u66F4\u65B0\u7248\u672C\u7684\u5E94\u7528\uFF0C\u8FD9\u91CC\u4E0D\u80FD\u6062\u590D\u5B83\u3002",
+    invalidJson: "{{path}} \u4E0D\u662F\u6709\u6548\u7684 JSON",
+    badDesignSystemName: "\u4E0D\u662F\u6709\u6548\u7684\u8BBE\u8BA1\u7CFB\u7EDF\u540D",
+    installOnlyInto: "\u53EA\u80FD\u628A\u8BBE\u8BA1\u7CFB\u7EDF\u88C5\u8FDB\u753B\u5E03\u3001\u5E7B\u706F\u7247\u6216\u6587\u6863",
+    notDesignSystem: "{{name}} \u4E0D\u662F\u8BBE\u8BA1\u7CFB\u7EDF",
+    noTokens: "{{name}} \u6CA1\u6709 tokens.json",
+    noDesignSystem: "\u8FD9\u91CC\u6CA1\u6709\u88C5\u5165\u8BBE\u8BA1\u7CFB\u7EDF {{name}}",
+    dsSourceUnavailable: "{{name}} \u7684\u6765\u6E90\u4E0D\u5728\u4E86\u6216\u8BFB\u4E0D\u4E86\uFF1B\u5DF2\u88C5\u5165\u7684\u526F\u672C\u4FDD\u6301\u539F\u6837",
+    badNamespace: "\u4E0D\u662F\u6709\u6548\u7684\u547D\u540D\u7A7A\u95F4",
+    notCanvasOrDeck: "\u4E0D\u662F\u753B\u5E03\u3001\u5E7B\u706F\u7247\u6216\u6587\u6863",
+    pptxIntoSlides: "PowerPoint \u53EA\u80FD\u8FFD\u52A0\u5230\u5E7B\u706F\u7247",
+    motionFromSlides: "\u53EA\u80FD\u628A\u5E7B\u706F\u7247\u8F6C\u6362\u6210\u52A8\u6548",
+    motionNoSlides: "\u8FD9\u4EFD\u5E7B\u706F\u7247\u6CA1\u6709\u53EF\u8F6C\u6362\u7684\u9875\u9762",
+    linkSelf: "\u9879\u76EE\u4E0D\u80FD\u94FE\u63A5\u81EA\u5DF1\u7684\u9875\u9762",
+    linkNotTaken: "{{into}}\u4E0D\u80FD\u653E\u8FDB{{from}}\u7684\u9875\u9762",
+    linkNoPage: "{{name}} \u91CC\u6CA1\u6709\u9875\u9762 {{page}}",
+    linkNoChrome: "\u753B\u9875\u9762\u7684\u56FE\u9700\u8981\u672C\u673A\u6709 Chrome \u6216 Edge\uFF0C\u73B0\u5728\u4E24\u4E2A\u90FD\u6CA1\u6709\u3002\u88C5\u4E00\u4E2A\uFF0C\u6216\u5728\u914D\u7F6E\u6587\u4EF6\uFF08DC_CONFIG\uFF09\u91CC\u8BBE\u7F6E tools.chrome\u3002",
+    linkRenderFailed: "\u6CA1\u80FD\u753B\u51FA {{page}} \u7684\u56FE\uFF1A{{detail}}",
+    linkNoPoster: "\u8FD9\u4E00\u9875\u73B0\u5728\u753B\u4E0D\u51FA\u56FE\uFF0C\u6682\u65F6\u4E0D\u80FD\u663E\u793A\u6210\u56FE\u7247\u3002",
+    linkNoRecord: "\u8FD9\u4E0D\u662F\u4E00\u4E2A\u94FE\u63A5\u7684\u9875\u9762",
+    linkGone: "\u539F\u4F5C\u54C1\u4E0D\u5728\u8FD9\u91CC\uFF0C\u6CA1\u6CD5\u91CD\u65B0\u590D\u5236\uFF08{{name}}\uFF09",
+    linkNothingToUndo: "\u6CA1\u6709\u53EF\u4EE5\u64A4\u9500\u7684",
+    unsupportedFileType: "\u4E0D\u652F\u6301\u7684\u6587\u4EF6\u7C7B\u578B\uFF1A{{type}}",
+    emptyFile: "\u6587\u4EF6\u662F\u7A7A\u7684",
+    archiveUnreadable: "\u8FD9\u4E2A\u6587\u4EF6\u4E0D\u662F\u80FD\u8BFB\u53D6\u7684 .zip",
+    archiveNoProject: "\u8FD9\u4E2A .zip \u91CC\u6CA1\u6709 Tingly Design \u9879\u76EE\u6216 Claude Design \u5305",
+    noClaudeDesign: "\u8FD9\u79CD\u9879\u76EE\u6CA1\u6709 Claude Design \u683C\u5F0F\uFF1A\u6587\u6863\u8D70 Markdown\uFF0C\u52A8\u6548\u5728\u539F\u7248\u91CC\u6CA1\u6709\u5BF9\u5E94\u7C7B\u578B\u3002",
+    archiveTooBig: "\u8FD9\u4E2A .zip \u89E3\u5F00\u540E\u8D85\u8FC7 1 GB \u6216 20000 \u4E2A\u6587\u4EF6",
+    archiveInputTooBig: "\u5BFC\u5165\u6587\u4EF6\u8D85\u8FC7 1 GB\u3002\u8BF7\u62C6\u6210\u66F4\u5C0F\u7684\u9879\u76EE\u540E\u91CD\u8BD5\u3002",
+    pptxLimit: "\u6F14\u793A\u6587\u7A3F\u8D85\u51FA\u4E86\u5B89\u5168\u5BFC\u5165\u9650\u5236\u3002\u8BF7\u51CF\u5C11\u5E7B\u706F\u7247\u6570\u91CF\u6216\u56FE\u7247\u5C3A\u5BF8\u540E\u91CD\u8BD5\u3002\u672A\u521B\u5EFA\u4EFB\u4F55\u9879\u76EE\u3002",
+    pptxUnsupported: "\u6F14\u793A\u6587\u7A3F\u5305\u542B\u6682\u65F6\u65E0\u6CD5\u5BFC\u5165\u4E3A\u53EF\u7F16\u8F91\u5E7B\u706F\u7247\u7684\u5185\u5BB9\u3002\u8BF7\u5728 PowerPoint \u4E2D\u7B80\u5316\u6240\u5217\u5185\u5BB9\u540E\u91CD\u8BD5\u3002\u672A\u521B\u5EFA\u4EFB\u4F55\u9879\u76EE\u3002",
+    pptxUnsafe: "\u6F14\u793A\u6587\u7A3F\u5305\u542B\u5B8F\u3001\u63A7\u4EF6\u6216\u4E0D\u5B89\u5168\u7684\u6587\u4EF6\u5305\u7ED3\u6784\u3002\u8BF7\u5728 PowerPoint \u4E2D\u53E6\u5B58\u4E3A\u4E0D\u542B\u5B8F\u7684\u666E\u901A .pptx \u540E\u91CD\u8BD5\u3002\u672A\u521B\u5EFA\u4EFB\u4F55\u9879\u76EE\u3002",
+    pptxInvalid: "\u65E0\u6CD5\u8BFB\u53D6\u8FD9\u4E2A\u6F14\u793A\u6587\u7A3F\u3002\u8BF7\u5728 PowerPoint \u4E2D\u6253\u5F00\u5E76\u53E6\u5B58\u4E3A\u65B0\u7684 .pptx \u540E\u91CD\u8BD5\u3002\u672A\u521B\u5EFA\u4EFB\u4F55\u9879\u76EE\u3002",
+    fileTooLarge: "\u6587\u4EF6\u8D85\u8FC7 {{size}}",
+    cannotKeep: "\u4E0D\u80FD\u4FDD\u5B58\u8FD9\u4E2A\u6587\u4EF6\uFF1A{{path}}",
+    notDashboard: "\u4E0D\u662F\u770B\u677F",
+    argsMissing: "\u67E5\u8BE2\u6CA1\u6709\u53C2\u6570",
+    runsTooLarge: "\u8FD0\u884C\u8BB0\u5F55\u8D85\u8FC7 {{size}}",
+    slidePictureTooLarge: "\u5E7B\u706F\u7247\u7684\u56FE\u7247\u8D85\u8FC7\u4E86 {{size}}",
+    slidePictureName: "\u5E7B\u706F\u7247\u7684\u56FE\u7247\u5E94\u662F\u4EE5\u5E7B\u706F\u7247\u547D\u540D\u7684 PNG",
+    badRequest: "\u8BF7\u6C42\u683C\u5F0F\u4E0D\u5BF9\uFF1A{{detail}}",
+    promptMissing: "\u5148\u5199\u4E0B\u8981\u505A\u4EC0\u4E48",
+    taskFinished: "\u8FD9\u4E2A\u4EFB\u52A1\u5DF2\u7ECF\u7ED3\u675F\u4E86\u3002",
+    agentHeld: "\u53E6\u4E00\u4E2A agent \u6B63\u5728\u5904\u7406\u8FD9\u4E2A\u9879\u76EE\uFF0C\u7B49\u5B83\u7ED3\u675F\u518D\u8BD5\u3002",
+    leaseGone: "\u8FD9\u6B21\u5BF9\u9879\u76EE\u7684\u5360\u7528\u5DF2\u7ECF\u7ED3\u675F\u4E86\u3002",
+    requestGone: "agent \u5DF2\u7ECF\u4E0D\u5728\u7B49\u8FD9\u4E2A\u56DE\u7B54\u4E86\u3002",
+    noImageModel: "\u8FD8\u6CA1\u6709\u8BBE\u7F6E ImageGen\u3002\u8BF7\u5728 AI \u8BBE\u7F6E\u91CC\u586B\u4E0A\u56FE\u7247\u5730\u5740\u3002",
+    imageFailed: "\u56FE\u7247\u6CA1\u6709\u751F\u6210\uFF1A{{detail}}",
+    imageOff: "ImageGen \u5DF2\u5173\u95ED\u3002\u53EF\u5728 AI \u8BBE\u7F6E\u91CC\u6253\u5F00\uFF0C\u6216\u5728\u8BF7\u6C42\u680F\u91CC\u4E3A\u5F53\u524D\u9879\u76EE\u6253\u5F00\u3002",
+    imageEditSource: "\u8FD9\u5F20\u56FE\u7247\u4E0D\u80FD\u4FEE\u6539\uFF1A{{path}}",
+    badBaseUrl: "\u5730\u5740\u8981\u4EE5 http:// \u6216 https:// \u5F00\u5934\u3002",
+    noPdf: "\u8FD9\u53F0\u673A\u5668\u6CA1\u6709 Chrome \u6216 Edge\uFF0C\u4E0D\u80FD\u76F4\u63A5\u4FDD\u5B58 PDF\u3002\u88C5\u4E00\u4E2A\uFF0C\u6216\u5728\u914D\u7F6E\u6587\u4EF6\u7684 tools.chrome \u91CC\u6307\u5B9A\u3002",
+    pdfFailed: "PDF \u6CA1\u80FD\u751F\u6210\uFF1A{{detail}}",
+    noRenderer: "\u672C\u673A\u6CA1\u6709 Chrome \u6216 Edge \u52A0 ffmpeg\uFF0C\u6CA1\u6CD5\u7CBE\u786E\u5730\u6E32\u67D3\u8FD9\u6761\u89C6\u9891\u3002\u88C5\u597D\u5B83\u4EEC\uFF0C\u6216\u5728\u914D\u7F6E\u6587\u4EF6\u7684 tools.chrome \u91CC\u6307\u5B9A\u3002",
+    renderFailed: "\u89C6\u9891\u6CA1\u80FD\u6E32\u67D3\uFF1A{{detail}}",
+    noClaudeCli: "\u672C\u673A\u6CA1\u6709\u53EF\u7528\u7684 claude CLI\uFF0C\u65E0\u6CD5\u4EA4\u7ED9 Claude Code\u3002\u8BF7\u5728 AI \u6A21\u578B\u8BBE\u7F6E\u91CC\u586B\u5199\u5B83\u7684\u8DEF\u5F84\u3002",
+    nothingToCommit: "\u6CA1\u6709\u9700\u8981\u63D0\u4EA4\u7684\u6539\u52A8\u3002",
+    notGitRepo: "{{dir}} \u7684\u9879\u76EE\u8FD8\u6CA1\u6709\u81EA\u5DF1\u7684 git \u4ED3\u5E93\uFF0C\u6CA1\u6709\u53EF\u63D0\u4EA4\u7684\u5730\u65B9\u3002",
+    foreignGit: "{{dir}} \u91CC\u7684 .git \u5C5E\u4E8E\u53E6\u4E00\u4E2A\u4ED3\u5E93\uFF08\u5DE5\u4F5C\u6811\u6216\u79FB\u8D70\u7684 git \u76EE\u5F55\uFF09\uFF0C\u6240\u4EE5\u4E0D\u80FD\u5728\u8FD9\u91CC\u7ED9\u9879\u76EE\u5EFA\u81EA\u5DF1\u7684\u4ED3\u5E93\u3002\u628A\u5B83\u79FB\u5F00\u540E\u518D\u63D0\u4EA4\u3002",
+    badStage: "\u90A3\u4E2A\u9636\u6BB5\u4E0D\u662F\u8FD9\u4E2A\u9879\u76EE\u7684\u63D0\u4EA4\u3002",
+    motionOnly: "motion \u6539\u52A8\u53EA\u7528\u4E8E\u52A8\u6548\u3002",
+    motionRunning: "Claude Code \u6B63\u5728\u8FD9\u4E2A\u9879\u76EE\u4E0A\u5DE5\u4F5C\uFF0C\u7B49\u5B83\u8FD9\u4E00\u8F6E\u7ED3\u675F\u518D\u7528 motion edit \u6539\u65F6\u95F4\u3002",
+    contentRunning: "Claude Code \u6B63\u5728\u8FD9\u4E2A\u9879\u76EE\u4E0A\u5DE5\u4F5C\uFF0C\u7B49\u5B83\u8FD9\u4E00\u8F6E\u7ED3\u675F\u518D\u7528 content set \u6539\u503C\u3002",
+    delegateRunning: "Claude Code \u8FD8\u5728\u8FD9\u4E2A\u9879\u76EE\u4E0A\u8FD0\u884C\uFF0C\u7B49\u5B83\u7ED3\u675F\u518D\u8DF3\u56DE\u9636\u6BB5\u3002",
+    rebaseConflict: "\u8FD9\u6BB5\u5185\u5BB9\u4E4B\u540E\u53C8\u88AB\u6539\u8FC7\uFF0C\u6CA1\u6CD5\u81EA\u52A8\u64A4\u9500\u3002",
+    serverUnreachable: "\u8FDE\u4E0D\u4E0A\u670D\u52A1\u7AEF\uFF0C\u786E\u8BA4 pnpm dev \u5728\u8FD0\u884C\u3002",
+    unauthorized: "\u8FD9\u4E2A\u670D\u52A1\u7AEF\u9700\u8981 API token\u3002\u8BF7\u5728 Authorization: Bearer \u8BF7\u6C42\u5934\u91CC\u5E26\u4E0A\u5B83\u3002",
+    convertPageNoKind: "\u53EA\u6709\u753B\u5E03\u3001\u5E7B\u706F\u7247\u6216\u52A8\u6548\u7684\u9875\u9762\u624D\u80FD\u53D1\u9001\u5230\u53E6\u4E00\u79CD\u7C7B\u578B\u3002",
+    convertPageNoPage: "\u8FD9\u4E2A\u9879\u76EE\u91CC\u6CA1\u6709\u540D\u4E3A {{page}} \u7684\u9875\u9762\u3002",
+    convertPageBadTarget: "\u9875\u9762\u53EF\u4EE5\u53D1\u9001\u5230\u5E7B\u706F\u7247\u3001\u52A8\u6548\u6216\u753B\u5E03\u3002",
+    convertPageSameKind: "\u53D1\u9001\u5230\u540C\u4E00\u79CD\u7C7B\u578B\u53EA\u662F\u590D\u5236\uFF0C\u8BF7\u7528\u201C\u590D\u5236\u201D\u3002"
+  };
+
   // go/script/core-entry.ts
-  var LOCALE = { en: { ds: ds_default, starter: starter_default }, zh: { ds: ds_default2, starter: starter_default2 } };
+  var LOCALE = { en: { ds: ds_default, starter: starter_default, errors: errors_default }, zh: { ds: ds_default2, starter: starter_default2, errors: errors_default2 } };
   function tr(lang, pick, key, vars = {}) {
     var _a2;
     const own = pick((_a2 = LOCALE[lang]) != null ? _a2 : LOCALE.en);
@@ -19263,6 +19507,19 @@ ${e.text}` : e.text;
     /** The leases still held and when the next one runs out (null: none does). */
     leaseLive(input) {
       return { state: { leases: liveLeases(input.state, input.now) }, next: nextLeaseExpiry(input.state, input.now) };
+    },
+    /** The project's own repository or none (projectRepo): the rule Node's git.ts runs too. */
+    projectRepo(input) {
+      return projectRepo(input.project, input.found);
+    },
+    /** What is never committed nor touched by a jump back (GIT_LOCAL). */
+    gitLocal() {
+      return GIT_LOCAL;
+    },
+    /** An error's words in the person's language (errors area), for answers Node words with trOf: a commit's. */
+    errorText(input) {
+      var _a2, _b;
+      return (_b = tr(input.lang, (l3) => l3.errors, input.key, (_a2 = input.vars) != null ? _a2 : {})) != null ? _b : input.key;
     },
     /** What the transcript says of a turn the server lost with its process. */
     agentInterrupted(input) {
