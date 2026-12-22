@@ -17469,6 +17469,80 @@ We will use [option] for [scope], starting [when].
     }
   };
 
+  // packages/core/src/agentScope.ts
+  var AGENT_FILE_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep"];
+  var READERS = { Read: ["file_path"], Glob: ["path"], Grep: ["path"], LS: ["path"], NotebookRead: ["notebook_path"] };
+  var WRITERS = { Edit: ["file_path"], Write: ["file_path"], MultiEdit: ["file_path"], NotebookEdit: ["notebook_path"] };
+  var NO_FILES = /* @__PURE__ */ new Set(["WebFetch", "WebSearch", "TodoWrite", "AskUserQuestion"]);
+  function scopePath(p) {
+    if (typeof p !== "string" || !p || p.includes("\0")) return null;
+    let s = p.replace(/\\/g, "/");
+    let drive2 = "";
+    const m2 = /^([A-Za-z]):\//.exec(s);
+    if (m2) {
+      drive2 = m2[1].toLowerCase() + ":";
+      s = s.slice(2);
+    } else if (s.startsWith("//")) return null;
+    else if (!s.startsWith("/")) return null;
+    const out = [];
+    for (const part of s.split("/")) {
+      if (!part || part === ".") continue;
+      if (part === "..") {
+        if (!out.length) return null;
+        out.pop();
+      } else out.push(part);
+    }
+    const abs = `${drive2}/${out.join("/")}`;
+    return drive2 ? abs.toLowerCase() : abs;
+  }
+  var within = (p, root) => p === root || p.startsWith(root.endsWith("/") ? root : root + "/");
+  var roots = (dirs) => (dirs != null ? dirs : []).map(scopePath).filter((d2) => !!d2 && d2 !== "/");
+  var UNSAFE = /[()*?[\]{}\n\r]/;
+  function ruleOf(tool, path, file = false) {
+    const p = scopePath(path);
+    if (!p || p === "/" || UNSAFE.test(p)) return null;
+    const posix = /^[a-z]:\//.test(p) ? `/${p[0]}${p.slice(2)}` : p;
+    return `${tool}(/${posix}${file ? "" : "/**"})`;
+  }
+  function scopeRules(scope) {
+    var _a2, _b;
+    const rules = [...scope.write.map((d2) => ruleOf("Edit", d2)), ...((_a2 = scope.files) != null ? _a2 : []).flatMap((f) => [ruleOf("Read", f, true), ruleOf("Edit", f, true)])];
+    const allow = [...new Set(rules.filter((r) => !!r))];
+    const deny = [...new Set(((_b = scope.deny) != null ? _b : []).map((d2) => ruleOf("Edit", d2)).filter((r) => !!r))];
+    return { tools: AGENT_FILE_TOOLS, allow, deny, permissionMode: "default" };
+  }
+  function scopeVerdict(scope, tool, input) {
+    var _a2;
+    const name = tool != null ? tool : "";
+    if (NO_FILES.has(name)) return { inside: true };
+    const fields = (_a2 = READERS[name]) != null ? _a2 : WRITERS[name];
+    if (!fields || !scope) return { inside: false, why: "unbounded" };
+    const args = input && typeof input === "object" ? input : {};
+    const named = fields.map((f) => args[f]).filter((v2) => v2 !== void 0);
+    for (const f of name === "Glob" ? ["pattern"] : name === "Grep" ? ["glob"] : []) if (typeof args[f] === "string" && /(^|[\\/])\.\.([\\/]|$)/.test(args[f])) return { inside: false, why: "unbounded" };
+    if (name === "Glob" && typeof args.pattern === "string" && /^([A-Za-z]:)?[\\/]|^~/.test(args.pattern)) named.push(globBase(args.pattern));
+    if (!named.length) return { inside: false, why: "unbounded" };
+    const write = roots(scope.write);
+    const allowed = WRITERS[name] ? write : [...write, ...roots(scope.read)];
+    const deny = WRITERS[name] ? roots(scope.deny) : [];
+    const files = name === "Glob" || name === "LS" ? [] : roots(scope.files);
+    for (const v2 of named) {
+      const p = scopePath(v2);
+      if (!p) return { inside: false, why: "unbounded" };
+      if (!allowed.some((r) => within(p, r)) && !files.includes(p) || deny.some((r) => within(p, r))) return { inside: false, why: "outside" };
+    }
+    return { inside: true };
+  }
+  function globBase(pattern) {
+    const parts = pattern.replace(/\\/g, "/").split("/");
+    const i = parts.findIndex((s) => /[*?[\]{}]/.test(s));
+    return (i < 0 ? parts : parts.slice(0, i)).join("/") || "/";
+  }
+  var SCOPE_REFUSAL = {
+    outside: "Outside this project: this run may change only the project folder and read only its added folders.",
+    unbounded: "Not allowed in this run: its reach on files cannot be bounded to the project."
+  };
+
   // packages/core/src/agentBrief.ts
   var LINKED_NOTE = `
 A file under uploads/linked/ (a .png, or a .dash.json that is a dashboard frozen with its data) belongs to a page of another project that the person linked in, shown live or as the picture kept beside it; its imports record (in the index file) says where it came from. Treat it as a copy: you may keep, move or resize the element that shows it, but never edit or replace the file or its record, and write no path under uploads/linked/ yourself. To change what it shows, the original in its own project has to change; the person then updates the copy.`;
@@ -17600,13 +17674,9 @@ ${PUNCTUATION}
 ${STEPWISE}${runsNote}
 ${verifyNote(cli, absProject)}${motionNote}`;
   }
-  function agentTools(kind, can) {
+  function agentTools(kind, can, scope) {
     return [
-      "Read",
-      "Edit",
-      "Write",
-      "Glob",
-      "Grep",
+      ...scopeRules(scope).allow,
       ...can.kindTools ? AGENT_KINDS[kind].tools : [],
       can.newProject ? "Bash(node scripts/new-project.mjs:*)" : "",
       can.images ? "Bash(node scripts/image-gen.mjs:*)" : "",
@@ -17615,14 +17685,24 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       can.cli && kind === "motion" ? "Bash(node tingly-design.mjs motion:*)" : ""
     ].filter(Boolean);
   }
+  function agentToolSet(allowed) {
+    return [...AGENT_FILE_TOOLS, ...allowed.some((t) => t.startsWith("Bash(")) ? ["Bash"] : []];
+  }
   function agentBrief(input) {
-    var _a2, _b;
+    var _a2, _b, _c, _d, _e2, _f;
     const { kind, project } = input;
     const notes = [...(_a2 = input.notes) != null ? _a2 : [], input.newProject ? newProjectNote(project) : "", (_b = pageLinkNote(project, kind)) != null ? _b : ""];
+    const scope = __spreadValues({ read: [...(_c = input.readDirs) != null ? _c : []], write: [input.absProject, ...(_d = input.writeDirs) != null ? _d : []], deny: [...(_e2 = input.denyDirs) != null ? _e2 : []] }, ((_f = input.files) == null ? void 0 : _f.length) ? { files: [...input.files] } : {});
+    const rules = scopeRules(scope);
+    const allowedTools = agentTools(kind, input, scope);
     return {
       prompt: agentPromptText(input.ask, kind, input.dir, input.replyLanguage, notes),
       systemPrompt: agentSystemText(kind, input.skillFile, input.images ? imageNote(project) : "", input.cli, input.absProject),
-      allowedTools: agentTools(kind, input)
+      allowedTools,
+      tools: agentToolSet(allowedTools),
+      disallowedTools: rules.deny,
+      permissionMode: rules.permissionMode,
+      scope
     };
   }
 
@@ -18039,6 +18119,13 @@ ${verifyNote(cli, absProject)}${motionNote}`;
     }
     request(req, now) {
       var _a2;
+      if (req.kind === "approval") {
+        const v2 = scopeVerdict(this.cfg.scope, req.tool, req.input);
+        if (!v2.inside) {
+          this.turn.steps.push({ request: req, at: now });
+          return this.decide(req, { allow: false, message: SCOPE_REFUSAL[v2.why], by: "auto" }, now, true);
+        }
+      }
       if (req.tool && this.allowedTools.has(req.tool)) {
         this.turn.steps.push({ request: req, at: now });
         return this.decide(req, { allow: true, scope: "run", by: "auto" }, now, true);
@@ -18831,14 +18918,14 @@ ${e.text}` : e.text;
     const s = p.replace(/\\/g, "/").replace(/\/+$/, "") || "/";
     return drive.test(p) ? s.toLowerCase() : s;
   }
-  function within(dir, p) {
+  function within2(dir, p) {
     const d2 = norm(dir);
     const q2 = norm(p);
     return q2 === d2 || q2.startsWith(d2 === "/" ? "/" : d2 + "/");
   }
   function projectRepo(project, found) {
     if (!found) return { repo: null, outer: null };
-    if (norm(found.top) === norm(project) && within(project, found.gitDir)) return { repo: project, outer: null };
+    if (norm(found.top) === norm(project) && within2(project, found.gitDir)) return { repo: project, outer: null };
     return { repo: null, outer: found.top };
   }
 
@@ -19069,6 +19156,11 @@ ${e.text}` : e.text;
   };
 
   // go/script/core-entry.ts
+  function goScope(dir, skills, real) {
+    const [rdir, rskills] = real;
+    const also = (a, b2) => b2 && b2 !== a ? [a, b2] : [a];
+    return { writeDirs: also(dir, rdir).slice(1), readDirs: also(skills, rskills), denyDirs: also(skills, rskills) };
+  }
   var LOCALE = { en: { ds: ds_default, starter: starter_default, errors: errors_default }, zh: { ds: ds_default2, starter: starter_default2, errors: errors_default2 } };
   function tr(lang, pick, key, vars = {}) {
     var _a2;
@@ -19478,8 +19570,10 @@ ${e.text}` : e.text;
     // --- the built-in agent (.design/agent-host-integration.md): core's brief and session, so a Go run is a Node run ---
     /** The words and tools of a Go run: no command line, image generation or scripts. `skillFile` names the kind's skill as @@SKILL@@. */
     agentBrief(input) {
+      var _a2;
       const { kind } = input;
-      return agentBrief({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace("@@SKILL@@", agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null });
+      const skills = input.skillFile.replace(/[\\/]@@SKILL@@[\\/]SKILL\.md$/, "");
+      return agentBrief(__spreadValues({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace("@@SKILL@@", agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null }, goScope(input.dir, skills, (_a2 = input.real) != null ? _a2 : [])));
     },
     /** A turn's session, kept in the VM for the whole turn; each step returns its effects as JSON. */
     agentSession(cfg) {

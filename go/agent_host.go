@@ -17,12 +17,19 @@ import (
 
 // AgentBrief is what a host's agent starts with: the built-in run's prompt,
 // system prompt and tools, the project folder and the skills folder to add.
+// A host's agent must keep the boundary the brief gives (.design/agent-scope.md):
+// start it with exactly PermissionMode, Tools, AllowedTools, DisallowedTools and
+// AddDirs, and refuse, before asking anyone, every tool request Scope does not cover.
 type AgentBrief struct {
-	Dir          string   `json:"dir"`
-	Prompt       string   `json:"prompt"`
-	SystemPrompt string   `json:"systemPrompt"`
-	AllowedTools []string `json:"allowedTools"`
-	AddDirs      []string `json:"addDirs"`
+	Dir             string     `json:"dir"`
+	Prompt          string     `json:"prompt"`
+	SystemPrompt    string     `json:"systemPrompt"`
+	PermissionMode  string     `json:"permissionMode"`
+	Tools           []string   `json:"tools"`
+	AllowedTools    []string   `json:"allowedTools"`
+	DisallowedTools []string   `json:"disallowedTools"`
+	AddDirs         []string   `json:"addDirs"`
+	Scope           AgentScope `json:"scope"`
 }
 
 // AgentHolder names who holds a lease.
@@ -57,7 +64,7 @@ func (h *Handler) brief(project string, ask AgentAsk, lang string) (AgentBrief, 
 	abs := h.projectPath(h.agents.absRoot, project)
 	brief := AgentBrief{Dir: abs, AddDirs: []string{filepath.Join(skills, ".claude", "skills")}}
 	err = runCore("agentBrief", object{"kind": kind, "project": project, "dir": abs, "lang": lang, "ask": ask,
-		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md")}, &brief, coreBudget)
+		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md"), "real": realDirs(abs, filepath.Join(skills, ".claude", "skills"))}, &brief, coreBudget)
 	return brief, err
 }
 
@@ -292,4 +299,18 @@ func (h *Handler) registerAgentHost(mux *http.ServeMux) {
 		}
 		reply(w, 200, object{"ok": true})
 	})
+}
+
+// realDirs is each folder with links resolved (as given when it cannot be):
+// Claude Code matches its rules against resolved paths, so the brief names
+// both forms (.design/agent-scope.md).
+func realDirs(dirs ...string) []string {
+	out := make([]string, len(dirs))
+	for i, d := range dirs {
+		out[i] = d
+		if r, err := filepath.EvalSymlinks(d); err == nil {
+			out[i] = r
+		}
+	}
+	return out
 }

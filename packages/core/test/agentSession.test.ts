@@ -238,13 +238,13 @@ describe('AgentSession', () => {
 });
 
 describe('AgentSession requests', () => {
-  const ask = (id: string, tool = 'Bash') => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input: { command: 'ls' } } });
+  const ask = (id: string, tool = 'WebFetch') => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input: { command: 'ls' } } });
   it('asks the person, answers the agent with the tool call, and lets "for this run" answer the next one', () => {
     const d = drive(cfg({ approvals: 'ask' }));
     d.step({ type: 'start' });
     d.step({ type: 'launched' });
     const out = d.step({ type: 'line', line: ask('q1') });
-    expect(out).toMatchObject([{ type: 'record' }, { type: 'publish', event: { request: { id: 'q1', kind: 'approval', tool: 'Bash' } } }, { type: 'timer', name: 'approval' }]);
+    expect(out).toMatchObject([{ type: 'record' }, { type: 'publish', event: { request: { id: 'q1', kind: 'approval', tool: 'WebFetch' } } }, { type: 'timer', name: 'approval' }]);
     expect(d.s.isPending('q1')).toBe(true);
     const r = d.step({ type: 'respond', requestId: 'q1', decision: { allow: true, scope: 'run' } });
     expect(r).toContainEqual({ type: 'respond', requestId: 'q1', decision: { allow: true, scope: 'run', by: 'person' }, input: { command: 'ls' } });
@@ -284,5 +284,70 @@ describe('AgentSession requests', () => {
     const end = gone.step({ type: 'exit', ok: false, stderr: 'killed', code: 1, runs: null });
     expect(end.some((e) => e.type === 'respond')).toBe(false);
     expect(gone.s.turn.steps.at(-1)).toMatchObject({ decision: { id: 'q1', allow: false, by: 'auto' } });
+  });
+});
+
+describe('AgentSession file boundary (.design/agent-scope.md)', () => {
+  const scope = { read: ['/skills'], write: ['/p/deck'], deny: ['/p/deck/ref'] };
+  const want = (id: string, tool: string, input: unknown) => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input } });
+  const started = (over: Partial<AgentSessionConfig> = {}) => {
+    const d = drive(cfg({ approvals: 'ask', scope, ...over }));
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    return d;
+  };
+  const refused = (out: AgentSessionEffect[], id: string) => out.find((e) => e.type === 'respond' && e.requestId === id) as Extract<AgentSessionEffect, { type: 'respond' }> | undefined;
+  it('asks the person about a file inside the project', () => {
+    const d = started();
+    const out = d.step({ type: 'line', line: want('w1', 'Write', { file_path: '/p/deck/slides/a.html', content: 'x' }) });
+    expect(out).toContainEqual(expect.objectContaining({ type: 'publish' }));
+    expect(d.s.isPending('w1')).toBe(true);
+  });
+  it('refuses a file outside the project before anyone is asked, even after "allow for this request"', () => {
+    const d = started();
+    d.step({ type: 'line', line: want('w1', 'Edit', { file_path: '/p/deck/a.html' }) });
+    d.step({ type: 'respond', requestId: 'w1', decision: { allow: true, scope: 'run' } });
+    for (const [id, tool, input] of [
+      ['o1', 'Edit', { file_path: '/home/me/.bashrc' }],
+      ['o2', 'Write', { file_path: '/p/deck/../other/x.html' }],
+      ['o3', 'Write', { file_path: '/p/deck-2/x.html' }],
+      ['o4', 'Edit', { file_path: '/p/deck/ref/r.html' }],
+      ['o5', 'Write', { file_path: '/skills/slides/SKILL.md' }],
+      ['o6', 'Read', { file_path: '/home/me/.ssh/id_rsa' }],
+      ['o7', 'Grep', { pattern: 'k', path: '/etc' }],
+      ['o8', 'Glob', { pattern: '/home/me/**/*.pem' }],
+    ] as const) {
+      const out = d.step({ type: 'line', line: want(id, tool, input) });
+      const r = refused(out, id);
+      expect(r?.decision, `${tool} ${JSON.stringify(input)}`).toMatchObject({ allow: false, by: 'auto', message: expect.stringContaining('Outside this project') });
+      expect(out.some((e) => e.type === 'publish' && 'request' in e.event && e.event.request)).toBe(false);
+      expect(d.s.isPending(id)).toBe(false);
+    }
+  });
+  it('refuses what cannot be bounded: a shell command, an unknown tool, a relative or home path, a call with no path', () => {
+    const d = started();
+    for (const [id, tool, input] of [
+      ['u1', 'Bash', { command: 'cat ~/.ssh/id_rsa' }],
+      ['u2', 'mcp__x__write', { path: '/p/deck/a' }],
+      ['u3', 'Write', { file_path: 'a.html' }],
+      ['u4', 'Read', { file_path: '~/.netrc' }],
+      ['u5', 'Glob', { pattern: '**/*' }],
+      ['u6', 'Write', {}],
+    ] as const) {
+      const r = refused(d.step({ type: 'line', line: want(id, tool, input) }), id);
+      expect(r?.decision, tool).toMatchObject({ allow: false, by: 'auto', message: expect.stringContaining('cannot be bounded') });
+    }
+  });
+  it('reads, but never writes, a read-only folder', () => {
+    const d = started();
+    d.step({ type: 'line', line: want('r1', 'Read', { file_path: '/skills/slides/SKILL.md' }) });
+    expect(d.s.isPending('r1')).toBe(true);
+    expect(refused(d.step({ type: 'line', line: want('r2', 'Edit', { file_path: '/skills/slides/SKILL.md' }) }), 'r2')?.decision.allow).toBe(false);
+  });
+  it('without a scope only a tool that touches no file is asked about', () => {
+    const d = started({ scope: undefined });
+    expect(refused(d.step({ type: 'line', line: want('n1', 'Write', { file_path: '/p/deck/a.html' }) }), 'n1')?.decision.allow).toBe(false);
+    d.step({ type: 'line', line: want('n2', 'WebFetch', { url: 'https://example.com' }) });
+    expect(d.s.isPending('n2')).toBe(true);
   });
 });

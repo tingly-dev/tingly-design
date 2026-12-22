@@ -12,6 +12,7 @@ import { decodeAgentLine, isCheck, parseCheck, type AgentDecision, type AgentEve
 import { countRuns, runsSince, type Verification } from './runs';
 import type { InterjectionState, Turn, TurnEntry } from './transcript';
 import { interjectNote } from './agentBrief';
+import { SCOPE_REFUSAL, scopeVerdict, type AgentScope } from './agentScope';
 
 // ---------------------------------------------------------------- the session
 
@@ -44,6 +45,12 @@ export interface AgentSessionConfig {
    * a request from the command line). Unset follows the source (`approvalsFor`).
    */
   approvals?: 'ask' | 'deny';
+  /**
+   * The run's file boundary (the brief's `scope`): a request to read or change a file outside it, or
+   * to use a tool whose reach on files cannot be told (a shell command, an unknown tool), is refused
+   * before anyone is asked, so no answer can widen it. Unset, only a tool that touches no file is asked about.
+   */
+  scope?: AgentScope;
 }
 
 /** Who can answer the agent's requests: a request from the editor has the person watching; one from the command line or MCP has no one. */
@@ -349,6 +356,14 @@ export class AgentSession {
   }
 
   private request(req: AgentRequest, now: number): void {
+    // the boundary first: neither "allow for this request" nor the person can let a call past it
+    if (req.kind === 'approval') {
+      const v = scopeVerdict(this.cfg.scope, req.tool, req.input);
+      if (!v.inside) {
+        this.turn.steps.push({ request: req, at: now });
+        return this.decide(req, { allow: false, message: SCOPE_REFUSAL[v.why], by: 'auto' }, now, true);
+      }
+    }
     if (req.tool && this.allowedTools.has(req.tool)) {
       this.turn.steps.push({ request: req, at: now });
       return this.decide(req, { allow: true, scope: 'run', by: 'auto' }, now, true);

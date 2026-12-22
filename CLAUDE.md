@@ -61,6 +61,7 @@ These come from the feature map's sections; they apply to every change, whatever
 - A design system's generated files (`tokens.css`, `manifest.json`, `api/`, the README's appendix) are written by `regenDs`, never by hand.
 - A theme switch writes plain values into files, never `var()`; a doc keeps only `designSystems` and `theme`, never colours.
 - Claude Code reads referenced projects and linked-page copies and never edits them; a delegated motion run may outline and sample, never edit through the typed tools.
+- An agent run's file access is core's `AgentScope` (`.design/agent-scope.md`): `default` permission mode, edit rules only for the project folder, never a bare `Read` / `Edit` / `Write` / `Glob` / `Grep` or `acceptEdits`; `AgentSession` refuses a request outside the scope, or one whose reach on files cannot be told (a shell, an unknown tool), before anyone is asked. A new agent path or host goes through `agentBrief`'s scope, not its own options.
 - Motion timing has one planner and one sampler (`.design/motion-stack.md`); read it before touching motion timing, and keep the sandbox's `sceneAnim.ts` the only player copy.
 - Modules of `@dc/core`, `@dc/i18n`, `@dc/import` and `@dc/api-client` must not act on being imported (`"sideEffects": false`).
 - `editEngine.ts` imports the store, never the reverse; `@dc/portal` and `@dc/editor-kit` never import the editor or its store.

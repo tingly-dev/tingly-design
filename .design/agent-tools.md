@@ -4,7 +4,7 @@
 
 ## 0. 现在是什么样
 
-- **运行环境**：委托在 `os.tmpdir()` 下的一次性文件夹里跑（`apps/server/src/agentWorkspace.ts`），带一份 `scripts/` 和 `tingly-design.mjs` 启动器；默认加 `--safe-mode`，不加载用户的 CLAUDE.md、skill、hooks、插件和 MCP。项目、格式说明和引用用 `--add-dir` 加入；产品源码目录和根文件加 Edit 拒绝。设置里的“让 Claude Code 看到我的全局配置”（`AiSettings` 的 Claude Code 卡，默认关）会去掉 `--safe-mode`。实测 `--add-dir` 不会带出被加入目录或其祖先的 CLAUDE.md（`--safe-mode` 下更不会）。
+- **运行环境**：委托在 `os.tmpdir()` 下的一次性文件夹里跑（`apps/server/src/agentWorkspace.ts`），带一份 `scripts/` 和 `tingly-design.mjs` 启动器；默认加 `--safe-mode`，不加载用户的 CLAUDE.md、skill、hooks、插件和 MCP。项目、格式说明和引用用 `--add-dir` 加入；能改哪些文件由 [agent-scope.md](./agent-scope.md) 的边界决定（`default` 模式、只对项目目录的 `Edit(//…/**)`、引用与格式说明的拒绝）。设置里的“让 Claude Code 看到我的全局配置”（`AiSettings` 的 Claude Code 卡，默认关）会去掉 `--safe-mode`。实测 `--add-dir` 不会带出被加入目录或其祖先的 CLAUDE.md（`--safe-mode` 下更不会）。
 - **验证通道**：`--allowedTools` 增加 `Bash(node tingly-design.mjs check:*)` 和 `export:*`，启动器只接受这两个子命令并转发给本 build 的命令行；系统提示给出唯一命令（`check "<project>" --json`，可加 `--snapshots`），并说明 skill 里的 `tingly-design …` 就是它。旧的 “Do not run builds, servers or browsers” 换成“不要起 dev server；check 可以打开编辑器页”。
 - **`.runs.json`**：幻灯片、看板原有；画布（`components/canvas/selfCheck.ts`）、文档（`docs/selfCheck.ts`）、动效（`motion/selfCheck.ts`）在编辑器打开且 Claude Code 正在跑时，陆续写入 `{at, kind, problems, looks:[{pick,file,picture,problems}]}`；画布和文档还画 `renders/look/<name>.png` 并跑版面探针。动效先只写文字问题，图由 agent 自己的 `check --snapshots` 出。
 - **运行卡**：服务端在运行结束时读新于本次开始的 `.runs.json`，或解析成功 `check --json` 的结果；也算上一次失败的工具调用。行内显示“已检查 · N 错误 M 警告 K 张图 / 未检查 / 检查失败 + 原因”，工具失败单独一行；失败和原因也写进 `.transcript.jsonl`（`Turn.verification`、`TurnEntry.toolError`）。

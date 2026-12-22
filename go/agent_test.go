@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -255,6 +256,12 @@ func TestAgentTurn(t *testing.T) {
 	if _, err := os.Stat(skill); err != nil {
 		t.Fatal(err)
 	}
+	// the file boundary reaches the runner (.design/agent-scope.md): edits only in the project, no acceptEdits, nothing bare
+	if run.PermissionMode != "default" || len(run.Tools) != 5 || slices.Contains(run.AllowedTools, "Edit") || slices.Contains(run.AllowedTools, "Read") ||
+		!slices.Contains(run.AllowedTools, "Edit(/"+filepath.ToSlash(run.Dir)+"/**)") || run.Scope.Write[0] != run.Dir || !slices.Contains(run.Scope.Read, run.AddDirs[0]) ||
+		!slices.Contains(run.Scope.Deny, run.AddDirs[0]) {
+		t.Fatalf("boundary %+v %+v %v %v", run.Scope, run.AllowedTools, run.Tools, run.PermissionMode)
+	}
 
 	// the next request continues the conversation; fresh starts a new one
 	id = e.start(`{"prompt":"again"}`)
@@ -434,20 +441,20 @@ func TestAgentQueuedMessageRunsNext(t *testing.T) {
 func TestAgentRequests(t *testing.T) {
 	e := newAgentEnv(t, &agentfake.Runner{})
 	e.subscribe()
-	id := e.start(`{"prompt":"ASK Bash"}`)
+	id := e.start(`{"prompt":"ASK WebFetch"}`)
 	var request map[string]any
 	e.until(func(ev map[string]any) bool {
 		request, _ = ev["request"].(map[string]any)
 		return ev["id"] == id && request != nil
 	})
-	if request["id"] != "ask-1" || request["kind"] != "approval" || request["tool"] != "Bash" || request["reason"] != "needs Bash" {
+	if request["id"] != "ask-1" || request["kind"] != "approval" || request["tool"] != "WebFetch" || request["reason"] != "needs WebFetch" {
 		t.Fatalf("request %v", request)
 	}
 	e.want("POST", api+"delegate/"+id+"/respond", `{"requestId":"nope","allow":true}`, 404, "requestGone")
 	e.want("POST", api+"delegate/"+id+"/respond", `{"allow":true}`, 400, "badRequest")
 	e.want("POST", api+"delegate/"+id+"/respond", `{"requestId":"ask-1","allow":true,"scope":"run"}`, 200, `"ok":true`)
 	events := e.until(ended(id))
-	if last := events[len(events)-1]; last["state"] != "done" || last["text"] != "Allowed Bash" {
+	if last := events[len(events)-1]; last["state"] != "done" || last["text"] != "Allowed WebFetch" {
 		t.Fatalf("end %v", last)
 	}
 	turn := e.turn(id)
@@ -456,6 +463,17 @@ func TestAgentRequests(t *testing.T) {
 	dec, _ := steps[1].(map[string]any)["decision"].(map[string]any)
 	if req["id"] != "ask-1" || dec["id"] != "ask-1" || dec["allow"] != true || dec["scope"] != "run" || dec["by"] != "person" {
 		t.Fatalf("steps %v", steps)
+	}
+	// a shell command could reach any file: refused before anyone is asked, whoever would answer (.design/agent-scope.md)
+	sh := e.start(`{"prompt":"ASK Bash"}`)
+	events = e.until(ended(sh))
+	if last := events[len(events)-1]; !strings.HasPrefix(fmt.Sprint(last["text"]), "Refused: Not allowed in this run: its reach on files cannot be bounded") {
+		t.Fatalf("bash end %v", last)
+	}
+	for _, step := range e.turn(sh)["steps"].([]any) {
+		if d, ok := step.(map[string]any)["decision"].(map[string]any); ok && d["by"] != "auto" {
+			t.Fatalf("bash decided by %v", d["by"])
+		}
 	}
 	// from the command line no one is there to answer: refused at once
 	cli := e.start(`{"prompt":"ASK WebFetch","source":"cli"}`)
@@ -474,7 +492,8 @@ func TestAgentHostBriefAndLease(t *testing.T) {
 	var brief design.AgentBrief
 	json.Unmarshal([]byte(e.want("POST", api+"agent/brief", `{"prompt":"Bigger title","file":"Main.dc.html"}`, 200, `"prompt"`)), &brief)
 	if !strings.HasPrefix(brief.Prompt, "Canvas folder: ") || !strings.HasSuffix(brief.Prompt, "Request: Bigger title") || !strings.Contains(brief.Prompt, "looking at the artboard") ||
-		!strings.Contains(brief.SystemPrompt, "dc-canvas") || len(brief.AllowedTools) != 5 || len(brief.AddDirs) != 1 || brief.Dir == "" {
+		!strings.Contains(brief.SystemPrompt, "dc-canvas") || len(brief.AllowedTools) != 1 || !strings.HasPrefix(brief.AllowedTools[0], "Edit(//") || len(brief.Tools) != 5 || brief.PermissionMode != "default" ||
+		len(brief.Scope.Write) != 1 || brief.Scope.Write[0] != brief.Dir || len(brief.AddDirs) != 1 || brief.Scope.Read[0] != brief.AddDirs[0] || brief.Dir == "" {
 		t.Fatalf("brief %+v", brief)
 	}
 	e.want("POST", api+"agent/brief", `{"prompt":" "}`, 400, "promptMissing")

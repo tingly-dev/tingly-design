@@ -41,6 +41,17 @@ import { GIT_LOCAL, projectRepo, type GitFound } from '../../packages/core/src/p
 import enErrors from '../../packages/i18n/src/locales/en/errors';
 import zhErrors from '../../packages/i18n/src/locales/zh/errors';
 
+/**
+ * A Go run's boundary folders: the project to change, the skills to read and never change. `real` holds
+ * the two folders with links resolved (project, skills; Go's EvalSymlinks), since Claude Code matches
+ * rules against resolved paths.
+ */
+function goScope(dir: string, skills: string, real: string[]) {
+  const [rdir, rskills] = real;
+  const also = (a: string, b?: string) => (b && b !== a ? [a, b] : [a]);
+  return { writeDirs: also(dir, rdir).slice(1), readDirs: also(skills, rskills), denyDirs: also(skills, rskills) };
+}
+
 // the locale areas the Go backend speaks (ds.look.<id> titles, starter.lookDescription.<id>, errors.<key> for a commit's answer), zh falling back to en as i18next does
 const LOCALE = { en: { ds: enDs, starter: enStarter, errors: enErrors }, zh: { ds: zhDs, starter: zhStarter, errors: zhErrors } };
 function tr(lang: string, pick: (l: typeof LOCALE.en) => Record<string, string>, key: string, vars: Record<string, string> = {}): string | undefined {
@@ -452,9 +463,11 @@ const TD = {
   // --- the built-in agent (.design/agent-host-integration.md): core's brief and session, so a Go run is a Node run ---
 
   /** The words and tools of a Go run: no command line, image generation or scripts. `skillFile` names the kind's skill as @@SKILL@@. */
-  agentBrief(input: { kind: ProjectKind; project: string; dir: string; lang: Language; ask: AgentAsk; skillFile: string }) {
+  agentBrief(input: { kind: ProjectKind; project: string; dir: string; lang: Language; ask: AgentAsk; skillFile: string; real?: string[] }) {
     const { kind } = input;
-    return agentBrief({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace('@@SKILL@@', agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null });
+    // the skills folder is read-only: the run changes only the project folder (.design/agent-scope.md)
+    const skills = input.skillFile.replace(/[\\/]@@SKILL@@[\\/]SKILL\.md$/, '');
+    return agentBrief({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace('@@SKILL@@', agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null, ...goScope(input.dir, skills, input.real ?? []) });
   },
   /** A turn's session, kept in the VM for the whole turn; each step returns its effects as JSON. */
   agentSession(cfg: AgentSessionConfig) {
