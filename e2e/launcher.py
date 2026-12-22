@@ -261,11 +261,14 @@ async def main():
         # --- optional first choices in the dialog ---------------------------------------------------
         await pg.locator('.lnewbtn').click()
         await pg.locator('.menu [data-new="design"] .mi').click()
-        opts = {}
+        opts, gits = {}, {}
         for k in ('design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'):
             await dlg.locator(f'[role=radio][data-kind="{k}"]').click()
-            opts[k] = await dlg.locator('.nopts').count()
-        check('options show for canvas, slides and dashboard only; the rest has nothing to ask', opts == {'design': 1, 'slides': 1, 'design-system': 0, 'dashboard': 1, 'docs': 0, 'motion': 0}, str(opts))
+            opts[k] = await dlg.locator('.nopts .nopt:not([data-git])').count()
+            gits[k] = await dlg.locator('.nopts [data-git]').count()
+        check('a kind\'s own options show for canvas, slides and dashboard only; the rest has nothing of its own to ask', opts == {'design': 1, 'slides': 1, 'design-system': 0, 'dashboard': 1, 'docs': 0, 'motion': 0}, str(opts))
+        # every project keeps its own repository (.design/project-git.md), so a repository from the start is offered for every kind, even in a projects folder kept in git
+        check('every kind offers a git repository of its own from the start, unticked', gits == {k: 1 for k in opts} and not await dlg.locator('.nopts [data-git] input').is_checked(), str(gits))
         for k in ('design', 'slides', 'motion'):
             await dlg.locator(f'[role=radio][data-kind="{k}"]').click()
             cats = await dlg.locator('.szcat').evaluate_all('els => els.map(e => e.dataset.group)')
@@ -412,7 +415,7 @@ async def main():
         await pg.locator('.menu [data-new="dashboard"] .mi').click()
         await dlg.locator('input[aria-label="标题"]').fill('ZZ Sales')
         await dlg.locator('.nopts input[type=file]').set_input_files(csv)
-        await expect(dlg.locator('.nopts .hint')).to_contain_text('2 行')
+        await expect(dlg.locator('.nopts .nopt:not([data-git]) .hint')).to_contain_text('2 行')
         await dlg.locator('button[type=submit]').click()
         await pg.wait_for_url('**/?p=zz-sales')
         ds = os.path.join(REPO, 'projects/zz-sales/datasets/zz-sales.json')
