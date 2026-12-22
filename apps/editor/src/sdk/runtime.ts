@@ -131,7 +131,24 @@ export function legacyBackend() {
   return (host ? host.capabilities : spaCapabilities) === undefined;
 }
 
+/**
+ * What the open work turns off on top of the backend's own answer: a Markdown file opened on its own keeps
+ * to that file (`components/docs/fileDoc.ts`), so uploads, the files pane, git, zips and linked pages go.
+ * Capabilities gate the editor's controls; method names gate `canCallApi` (a legacy backend has no list).
+ */
+const withheld = { caps: new Set<keyof BackendCapabilities>(), methods: new Set<string>() };
+export function withhold(caps: (keyof BackendCapabilities)[], methods: string[]): () => void {
+  caps.forEach((c) => withheld.caps.add(c));
+  methods.forEach((m) => withheld.methods.add(m));
+  return () => {
+    caps.forEach((c) => withheld.caps.delete(c));
+    methods.forEach((m) => withheld.methods.delete(m));
+  };
+}
+export const isWithheld = (method: string): boolean => withheld.methods.has(method);
+
 export function supports(key: keyof BackendCapabilities): boolean {
+  if (withheld.caps.has(key)) return false;
   if (host && (key === 'agent' || key === 'git') && !host[key]) return false;
   return backendSupports(host ? host.capabilities : spaCapabilities, key, host ? host.legacyDuplicate : spaLegacyDuplicate);
 }

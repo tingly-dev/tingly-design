@@ -4,6 +4,7 @@ import ts from 'typescript';
 // before packing: a successfully installed tarball can still expose private helpers.
 export const SDK_SURFACE = {
   'apps/editor/src/sdk/create.tsx': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps'],
+  'apps/editor/src/sdk/document.tsx': ['DesignDocument', 'DesignDocumentProps'],
   'apps/editor/src/sdk/preview.tsx': ['ProjectPreview', 'ProjectPreviewProps', 'ProjectPreviewData', 'projectPreviewFromFiles', 'loadProjectPreview'],
   'apps/editor/src/sdk/portal.ts': ['ProjectList', 'ProjectTrash', 'NewProjectMenu', 'canCreateProject', 'createArchiveHelper', 'ArchiveError', 'ARCHIVE_NOTE_KEYS', 'ARCHIVE_ERROR_KEYS', 'ArchiveErrorKey',
     'previewCompleteness', 'isPreviewComplete', 'PORTAL_TOKENS', 'ProjectListProps', 'PortalChange', 'PortalExtraAction', 'PortalConfirmRequest', 'PortalProjectActions', 'ProjectTrashProps',

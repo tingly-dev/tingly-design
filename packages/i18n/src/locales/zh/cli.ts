@@ -8,6 +8,7 @@ export default {
 
   （不带命令）                     打开编辑器的启动页
   open [项目]                      在编辑器里打开一个项目
+  open <文件.md>                   原地编辑一个 Markdown 文件：就地保存，不建项目
   serve                            只运行服务（给宿主或常驻服务用）
   new <类型> <名字或文件夹>        新建项目：canvas、slides、design-system、dashboard、doc、motion
   new -i                           依次询问类型、标题、文件夹和尺寸（在终端里单打 new 也一样）
@@ -297,6 +298,8 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
   rendering: '正在渲染 {{format}}（{{done}}/{{total}} 帧）',
   wrote: '已写入 {{file}}',
   serving: 'Tingly Design {{version}} 运行在 {{url}}（项目：{{dir}}）。按 Ctrl+C 停止。',
+  servingFile: 'Tingly Design {{version}} 运行在 {{url}}，正在编辑 {{file}}。按 Ctrl+C 停止。',
+  mdOldServer: '这里运行的编辑器版本太旧，不能单独打开文件。重启它后再打开这个文件。',
   portBusy: '端口 {{port}} 已被占用，改用 {{free}}。',
   postFolder: '后期文件夹：{{dir}}',
   postStarter: '已写出起始 post.json；把解说音频放进去，并给每条 cue 填上时长。',

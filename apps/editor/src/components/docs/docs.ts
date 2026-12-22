@@ -305,10 +305,13 @@ export function moveTab(id: string, dir: -1 | 1): void {
  * already says keep their own text; a save that meets someone else's newer
  * version is replayed onto it block by block.
  */
-export function saveTab(id: string, markdown: string, summary?: string): string {
+export function saveTab(id: string, markdown: string, summary?: string, from?: string): string {
   const file = tabFile(id);
   const cur = display(useStore.getState(), file) ?? '';
-  const next = mergeBlocks(cur, markdown);
+  // `from`: the text the editor's words were loaded from. When someone else's newer text arrived since, my change
+  // (from → mine) is replayed onto theirs block by block, so their blocks I did not touch are not written over
+  const mine = mergeBlocks(from ?? cur, markdown);
+  const next = from !== undefined && from !== cur ? rebaseBlocks(from, mine, cur) : mine;
   if (next === cur) return cur;
   enqueueResult(file, cur, next, (base) => rebaseBlocks(cur, next, base), { actor: 'human', summary: summary ?? `${file} edited`, undoable: false });
   return next;

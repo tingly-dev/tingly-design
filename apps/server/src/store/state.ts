@@ -7,6 +7,7 @@ import type { FolderGroup, ProjectKind } from '@dc/core';
 import { CONFIG } from '../config';
 import { PROJECTS_DIR } from '../layout';
 import { repoOf } from '../git';
+import { fileDocOf } from './fileDocs';
 import { HttpError, folderPath, isProjectName, isSubSkipped, kindOf, kindOfSync, showPath } from './paths';
 
 /**
@@ -66,6 +67,9 @@ export function symlinkTarget(name: string): string | null {
 
 export function projectDir(name: string): string {
   if (!isProjectName(name)) throw new HttpError(400, 'badProjectName');
+  // a Markdown file opened on its own: the doc's state is a folder of the server's own (fileDocs.ts)
+  const fileDoc = fileDocOf(name);
+  if (fileDoc) return fileDoc.dir;
   const known = links.get(name);
   if (known) return known;
   const target = symlinkTarget(name);

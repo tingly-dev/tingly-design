@@ -261,6 +261,33 @@ const rows = PROJECT_KINDS.map(kind => (
 ));
 ```
 
+## A Markdown document without a project (`tingly-design/react/document`)
+
+For a host that owns one Markdown value (a README, a note, a field in its own database), `DesignDocument` is the doc editor on its own: the same editor a doc project's tab uses, with no project, backend, client, provider or Portal. The host passes the text in and takes it back; nothing is stored or requested.
+
+```tsx
+import { useState } from 'react';
+import { DesignDocument } from 'tingly-design/react/document';
+import 'tingly-design/styles.css';
+
+function Note({ initial, save }: { initial: string; save(text: string): void }) {
+  const [text, setText] = useState(initial);
+  return <DesignDocument value={text} onChange={setText} onSave={save}
+    readOnly={false} language="en" theme="light" style={{ height: 600 }}
+    resolveAsset={(src) => `/files/notes/${src}`}
+    uploadImage={async (file) => (await myUpload(file)).path} />;
+}
+```
+
+- `value` / `onChange`: controlled. A `value` other than the last one `onChange` reported loads in place; your own echo does not reset the cursor. Front matter at the top stays out of the editor and comes back unchanged in every `onChange`.
+- `onSave`: ⌘S / Ctrl+S, with the Markdown as it is now. Saving, conflicts and leaving with unsaved edits are the host's.
+- `readOnly`: the same component as a viewer: no typing, toolbar, menus or picture form.
+- `resolveAsset(src)`: the address a picture written relative to the text (`img/a.png`) is drawn from; web, `data:` and `blob:` addresses are drawn as written. Without it, relative pictures are drawn as written.
+- `uploadImage(file)`: keeps a picture the person drops, pastes or picks and answers the address to write. Without it, pictures cannot be added.
+- `language` (`en` / `zh`), `theme` (`light` / `dark`), `toolbar` (default on), `className`, `style`, `onError`.
+
+Give the element a height (it fills it and scrolls inside). Diagrams (`mermaid`) and formulas (`latex`) load on first use. Comments, tabs, history, linked pages and Claude Code belong to a doc project and are not part of this entry. `apps/editor/test/document-host.tsx` is a complete host; `scripts/check-sdk.mjs` installs the packed SDK beside it, type-checks and builds it, and draws it in Chrome.
+
 ## Static project cards
 
 For host-owned project cards, import `ProjectPreview` and `projectPreviewFromFiles` from `tingly-design/react/preview`. Mount `<ProjectPreview kind={card.kind} preview={card.preview} fallback={icon} />` in a sized container when visible. For incomplete summaries, pass the result of `await projectPreviewFromFiles(card.kind, (await client.files(card.name)).files)` instead, keeping the list preview on failure. No provider, editor stylesheet or sandbox files are needed. Static previews omit scripts, animation and external resources.

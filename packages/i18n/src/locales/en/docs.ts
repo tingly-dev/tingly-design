@@ -29,6 +29,19 @@ export default {
     restored: 'Restored',
     failed: 'Cannot read that version',
   },
+  file: {
+    onDisk: 'This doc is the file {{name}} on disk: edits are written to it in place. Comments, history and the conversation are kept by Tingly Design, not beside the file.',
+    badge: 'File',
+  },
+  fileAgent: {
+    title: 'Let Claude Code work on {{name}}?',
+    body: 'Claude Code will be able to read and edit this one file, and nothing else in its folder. Nothing of the file is sent until you allow it; your answer is remembered for this file.',
+    allow: 'Allow for this file',
+    deny: 'Not now',
+    notSent: 'Not sent: Claude Code has not been allowed to work on this file.',
+    allowed: 'Claude Code may edit this file',
+    revoke: 'Stop allowing',
+  },
   deleted: {
     button: 'Deleted tabs',
     hint: 'Deleted {{at}}. Restoring puts it back with its text.',

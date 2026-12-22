@@ -24,3 +24,4 @@ scripts/pptx-fidelity/out/
 *.pyc
 .venv/
 venv/
+projects/.files/

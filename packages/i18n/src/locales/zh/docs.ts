@@ -31,6 +31,19 @@ export default {
     restored: '已恢复',
     failed: '读不到这个版本',
   },
+  file: {
+    onDisk: '这篇文档就是磁盘上的文件 {{name}}：修改会原地写回它。评论、历史和对话由 Tingly Design 自己保存，不放在文件旁边。',
+    badge: '文件',
+  },
+  fileAgent: {
+    title: '允许 Claude Code 处理 {{name}} 吗？',
+    body: 'Claude Code 将能读取和编辑这一个文件，不能访问它所在文件夹里的其他东西。在你允许之前，文件的任何内容都不会发出；你的选择会为这个文件记住。',
+    allow: '允许处理这个文件',
+    deny: '暂不',
+    notSent: '没有发送：Claude Code 还没有获准处理这个文件。',
+    allowed: 'Claude Code 可以编辑这个文件',
+    revoke: '取消允许',
+  },
   deleted: {
     button: '已删除的标签页',
     hint: '删除于 {{at}}。恢复时会连同文本一起放回。',

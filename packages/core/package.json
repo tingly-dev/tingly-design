@@ -12,6 +12,7 @@
     "./launcher": "./src/launcher.ts",
     "./claudeDesign": "./src/claudeDesign.ts",
     "./contract": "./src/contract.ts",
+    "./markdownFile": "./src/markdownFile.ts",
     ".": "./src/index.ts"
   },
   "scripts": {

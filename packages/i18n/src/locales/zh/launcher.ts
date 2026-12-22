@@ -79,6 +79,8 @@ export default {
     recent: '最近打开',
     symlink: 'projects/{{name}} 是指向 {{path}} 的链接',
   },
+  openMarkdown: '打开 Markdown 文件…',
+  openMarkdownHint: '原地编辑一个 .md 文件，不新建项目',
   archive: {
     pptx: '导入 PowerPoint（.pptx）…',
     pptxHint: '将 PowerPoint 文件创建为新的幻灯片项目',

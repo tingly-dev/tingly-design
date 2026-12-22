@@ -49,7 +49,7 @@ export default defineConfig({
   build: {
     outDir: '../../dist/tingly-design/sdk',
     emptyOutDir: false,
-    lib: { entry: { react: 'src/sdk/index.ts', create: 'src/sdk/create.tsx' }, formats: ['es'], fileName: (_, entry) => `${entry}.js`, cssFileName: 'styles' },
+    lib: { entry: { react: 'src/sdk/index.ts', create: 'src/sdk/create.tsx', document: 'src/sdk/document.tsx' }, formats: ['es'], fileName: (_, entry) => `${entry}.js`, cssFileName: 'styles' },
     rolldownOptions: {
       onwarn(warning, warn) { if (warning.code !== 'MODULE_LEVEL_DIRECTIVE') warn(warning); },
       external: /^react(?:-dom)?(?:\/|$)/,
@@ -72,6 +72,18 @@ export default defineConfig({
           if (id.endsWith('/src/sdk/index.ts')) return `import '@fontsource-variable/inter/wght.css'; import '../styles.css';\n${code}`;
         },
         generateBundle(_, bundle) {
+          // The document entry is a Markdown value and nothing else: no editor store, request client, Portal or MUI in its static graph.
+          const seen = new Set<string>();
+          const walk = (name: string) => {
+            const chunk = bundle[name];
+            if (!chunk || chunk.type !== 'chunk' || seen.has(name)) return;
+            seen.add(name);
+            for (const id of chunk.moduleIds) {
+              if (/\/apps\/editor\/src\/(store\/|api\.ts|editEngine|Console|components\/(?!docs\/|Toasts))|\/packages\/portal\/|\/node_modules\/(@mui|@emotion)\//.test(id)) this.error(`Unexpected document SDK module ${id}`);
+            }
+            chunk.imports.forEach(walk);
+          };
+          walk('document.js');
           for (const chunk of Object.values(bundle)) {
             if (chunk.type !== 'chunk') continue;
             if (/\(["']react(?:-dom)?(?:\/[\w-]+)?["']\)/.test(chunk.code)) {

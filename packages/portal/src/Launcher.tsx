@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconFileImport, IconPlus, IconSearch } from '@tabler/icons-react';
+import { IconFileImport, IconFileText, IconPlus, IconSearch } from '@tabler/icons-react';
 import { type ProjectCard, type ProjectKind, type TrashedProject } from '@dc/core';
 import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '@dc/editor-kit/components/icons';
 import { Menu, MenuDivider, MenuItem } from '@dc/editor-kit/components/Menu';
@@ -66,7 +66,7 @@ export function Launcher({ deps }: { deps: PortalDeps }) {
 function LauncherBody() {
   const { t } = useTranslation();
   const {
-    can, api, actions, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open, renderPreview,
+    can, api, actions, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, onOpenMarkdownFile, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open, renderPreview,
   } = usePortal();
   const host = useMemo<ProjectHost>(() => ({
     open, renderPreview,
@@ -472,6 +472,16 @@ function LauncherBody() {
                   </span>
                 }
                 onSelect={() => (setNewMenu(null), setOpening(true))} />
+            </div>
+          )}
+          {onOpenMarkdownFile && (
+            <div data-new="markdown-file" className="mwrap">
+              <MenuItem label={t('launcher.openMarkdown')} hint={t('launcher.openMarkdownHint')} icon={
+                  <span className="kic t-blue">
+                    <IconFileText size={14} stroke={1.7} aria-hidden="true" />
+                  </span>
+                }
+                onSelect={() => (setNewMenu(null), onOpenMarkdownFile())} />
             </div>
           )}
         </Menu>

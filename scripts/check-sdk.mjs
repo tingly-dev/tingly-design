@@ -271,6 +271,41 @@ try {
   const loaded = Object.keys(creation.metafile.inputs).filter(file => file.includes('/tingly-design/sdk/'));
   assert(!loaded.some(file => /\/(react|\w+App-[^/]+)\.js$/.test(file)), loaded.join(', '));
   console.log('creation consumer', creation.metafile.outputs['dist/create.js'].bytes, loaded);
+  // A host that owns one Markdown value (tingly-design/react/document): no editor, Portal, client or backend.
+  cpSync(join(root, 'apps/editor/test/document-host.tsx'), join(cwd, 'document-host.tsx'));
+  run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'document-host.tsx']);
+  const documentBuild = await build({ absWorkingDir: cwd, entryPoints: ['document-host.tsx'], platform: 'browser', format: 'esm',
+    jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, bundle: true, splitting: true, outdir: 'docdist', minify: true, metafile: true, write: false });
+  const documentLoaded = Object.keys(documentBuild.metafile.inputs).filter(file => file.includes('/tingly-design/sdk/'));
+  assert(documentLoaded.some(file => /\/document\.js$/.test(file)), documentLoaded.join(', '));
+  assert(!documentLoaded.some(file => /\/(react|create|portal|client|\w+App-[^/]+)\.js$/.test(file)), documentLoaded.join(', '));
+  console.log('document consumer', documentBuild.metafile.outputs['docdist/document-host.js'].bytes, 'bytes at start,', documentBuild.outputFiles.filter(f => f.path.endsWith('.js')).reduce((n, f) => n + f.contents.length, 0), 'with every lazy part (diagrams, formulas)');
+  if (env.SDK_CHROME) {
+    writeFileSync(join(cwd, 'document.html'), `<script>window.onerror = msg => document.title = msg</script>
+      <div id="root"></div><script type="module" src="/document-host.tsx"></script>`);
+    const vite = await import(pathToFileURL(editor.resolve('vite')));
+    await vite.build({ root: cwd, configFile: false, logLevel: 'error', build: { outDir: 'docpreview', rollupOptions: { input: join(cwd, 'document.html') } } });
+    const preview = await vite.preview({ root: cwd, configFile: false, build: { outDir: 'docpreview' }, preview: { port: 0, host: '127.0.0.1' } });
+    try {
+      for (const [query, editable] of [['', 'true'], ['?readonly', 'false']]) {
+        const chrome = spawn(env.SDK_CHROME, ['--headless', '--disable-gpu', '--dump-dom', '--virtual-time-budget=4000',
+          new URL('document.html' + query, preview.resolvedUrls.local[0]).href], { cwd, timeout: 30000 });
+        let html = '';
+        chrome.stdout.on('data', chunk => { html += chunk; });
+        chrome.stderr.pipe(process.stderr);
+        const [code] = await once(chrome, 'close');
+        assert.equal(code, 0);
+        assert(/<h1[^>]*>Hello from the host<\/h1>/.test(html), html.slice(0, 600));
+        assert(html.includes(`contenteditable="${editable}"`), `contenteditable ${editable}`);
+        assert(html.includes('src="data:image/svg+xml'), 'the host resolved the relative picture');
+        // the host's own <output> echoes the whole value before the page; the page itself has no front matter
+        assert(!html.slice(html.indexOf('docbody')).includes('title: Host'), 'front matter stays out of the page');
+      }
+      console.log('document host drawn in Chrome, editable and read-only');
+    } finally {
+      await preview.close();
+    }
+  }
   // one server or several (a td-server and the bundle's server.mjs), separated like PATH
   for (const server of (env.SDK_CREATE_SERVER ?? '').split(delimiter).filter(Boolean)) {
     console.log(run('python3', ['-I', join(root, 'apps/editor/test/create_dialog.py'), server === 'node' ? join(installed, 'server.mjs') : resolve(server)]));

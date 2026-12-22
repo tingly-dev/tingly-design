@@ -531,9 +531,29 @@
         "export",
         "export_image",
         "copy_png",
-        "versions"
+        "versions",
+        "markdown_file"
       ],
       "baseline": true
+    },
+    {
+      "area": "markdown-file",
+      "why": "A Markdown file opened on its own: the CLI, the server's file and picture routes, the page and the launcher entry",
+      "paths": [
+        "apps/editor/src/components/markdownFile/**",
+        "apps/editor/src/markdownFile.ts",
+        "apps/editor/src/styles/markdown-file.css",
+        "apps/server/src/markdownFiles.ts",
+        "apps/server/src/routes/markdownFile.ts",
+        "apps/server/src/store/fileDocs.ts",
+        "apps/server/src/running.ts",
+        "packages/core/src/markdownFile.ts",
+        "e2e/markdown_file.py"
+      ],
+      "suites": [
+        "markdown_file"
+      ],
+      "baseline": false
     },
     {
       "area": "dashboard",

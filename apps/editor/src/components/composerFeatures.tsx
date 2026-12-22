@@ -1,3 +1,4 @@
+import { canCallApi } from '../api';
 import type { ReactNode, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconButton, Tooltip } from '@mui/material';
@@ -20,7 +21,8 @@ export const DESIGN_COMPOSER: ComposerFeature[] = [
   { id: 'design.dock', slot: 'tools', order: 10, Component: DockButton },
   { id: 'design.newConversation', slot: 'tools', order: 20, Component: NewConversationButton },
   { id: 'design.barTools', slot: 'tools', order: 30, when: (c) => !c.inPane, Component: BarTools },
-  { id: 'design.references', slot: 'options', order: 10, Component: ReferencesChip },
+  // references are other work a run may read: a file opened on its own is given that file only
+  { id: 'design.references', slot: 'options', order: 10, when: () => canCallApi('setReferences'), Component: ReferencesChip },
   { id: 'design.imageGen', slot: 'options', order: 20, Component: ImageToggle },
   { id: 'design.setup', slot: 'setup', order: 0, when: () => useStore.getState().health?.claudeCli === false, Component: KindRequestSetup },
 ];

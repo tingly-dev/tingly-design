@@ -1,12 +1,8 @@
 import type { Editor } from '@tiptap/react';
-import { isLinkedPicture } from '@dc/core';
-import { api } from '../../api';
-import { useStore } from '../../store';
 
 /**
  * Small operations on the open doc's ProseMirror editor: a code block with a starting text, revealing
- * a searched phrase, and the address a picture written relative to the tab is drawn from. Pure helpers
- * with no component state; `DocEditor.tsx` imports them.
+ * a searched phrase. Pure helpers with no component state or store, shared by every Markdown surface.
  */
 
 /** A code block with a language and a starting text, selected so typing replaces it. */
@@ -57,13 +53,4 @@ export function revealInEditor(e: Editor, needle: string): void {
       // the text moved between the search and the jump: the selection is enough
     }
   });
-}
-
-/** Show images written relative to the tab file from the project's raw files. */
-export function imageSrc(src: string): string {
-  const project = useStore.getState().project;
-  if (!project || /^(https?:|data:|blob:)/.test(src)) return src;
-  const rel = src.replace(/^\.\.\//, '').replace(/^\.\//, 'tabs/');
-  // a linked page's picture is drawn again when its copy is replaced: the address carries the revision
-  return api.rawBase(project) + rel + (isLinkedPicture(rel) ? `?v=${useStore.getState().assetRev}` : '');
 }

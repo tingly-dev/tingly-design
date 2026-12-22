@@ -27,6 +27,7 @@ import palette from './palette';
 import versions from './versions';
 import prototype from './prototype';
 import crossKind from './crossKind';
+import mdfile from './mdfile';
 import type en from '../en';
 import type { Locale } from '../../types';
 
@@ -60,4 +61,5 @@ export default {
   versions,
   prototype,
   crossKind,
+  mdfile,
 } satisfies Locale<typeof en>;

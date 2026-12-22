@@ -38,7 +38,7 @@ SUITES = {
     'prototype': 'dev',
     'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'menus': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev', 'palette': 'dev', 'page_links': 'dev', 'versions': 'dev', 'preview': 'dev',
     'export_menu': 'dev', 'wechat': 'dev', 'doc_theme': 'dev', 'export_image': 'dev', 'export': 'dev', 'pptx': 'dev', 'pptx_edit': 'dev', 'archive': 'dev', 'claude_design': 'dev', 'copy_png': 'dev', 'copy_markdown': 'dev', 'block_bar': 'dev',
-    'project_open': 'dev',
+    'project_open': 'dev', 'markdown_file': 'dev',
     'slide_to_motion': 'dev',
     'post': 'dev',
     'cross_kind_pages': 'dev',

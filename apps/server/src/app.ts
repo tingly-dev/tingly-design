@@ -37,6 +37,7 @@ import { registerGit } from './routes/git';
 import { registerVersions } from './routes/versions';
 import { registerMotion } from './routes/motion';
 import { registerContent } from './routes/content';
+import { fileDocGuard, registerMarkdownFiles } from './routes/markdownFile';
 import { afterDsChange, claudeCliReady } from './routes/shared';
 
 const ACTORS: Actor[] = ['human', 'jquery', 'claude', 'external', 'undo'];
@@ -101,6 +102,9 @@ app.use('*', async (c, next) => {
   if (!given || !tokenMatches(expected, given)) throw new HttpError(401, 'unauthorized');
   return next();
 });
+
+// a Markdown file opened on its own answers only what stays inside the file (routes/markdownFile.ts)
+app.use('/api/projects/:p/*', fileDocGuard);
 
 app.get('/api/health', async (c) => {
   return c.json({
@@ -423,6 +427,7 @@ registerGit(app);
 registerVersions(app);
 registerMotion(app);
 registerContent(app);
+registerMarkdownFiles(app);
 
 // ---------------------------------------------------------------- MCP
 

@@ -19039,7 +19039,17 @@ ${e.text}` : e.text;
     convertPageNoKind: "Only a canvas, slides or motion page can be sent to another kind.",
     convertPageNoPage: "There is no page named {{page}} in this project.",
     convertPageBadTarget: "A page can be sent to slides, motion or a canvas.",
-    convertPageSameKind: "A page sent to its own kind would be a duplicate; use Duplicate instead."
+    convertPageSameKind: "A page sent to its own kind would be a duplicate; use Duplicate instead.",
+    fileDocNotHere: "A Markdown file opened on its own keeps to that file: this is not available for it.",
+    fileAgentNeedsConsent: "Claude Code has not been allowed to read and edit this file yet.",
+    markdownPathNotAbsolute: "A Markdown file is opened by its full path.",
+    markdownFileMissing: "{{name}} is not there any more.",
+    markdownNotMarkdown: "{{name}} is not a Markdown file (.md).",
+    markdownTooLarge: "The Markdown file is larger than {{size}}.",
+    markdownReadOnly: "{{name}} cannot be written: it is read-only for this editor.",
+    markdownWriteFailed: "{{name}} could not be saved: {{reason}}",
+    markdownAssetRefused: "Only pictures inside the Markdown file's own folder are shown.",
+    markdownOpenRefused: "Only the tingly-design command on this machine can open a file by its path."
   };
 
   // packages/i18n/src/locales/zh/errors.ts
@@ -19152,7 +19162,17 @@ ${e.text}` : e.text;
     convertPageNoKind: "\u53EA\u6709\u753B\u5E03\u3001\u5E7B\u706F\u7247\u6216\u52A8\u6548\u7684\u9875\u9762\u624D\u80FD\u53D1\u9001\u5230\u53E6\u4E00\u79CD\u7C7B\u578B\u3002",
     convertPageNoPage: "\u8FD9\u4E2A\u9879\u76EE\u91CC\u6CA1\u6709\u540D\u4E3A {{page}} \u7684\u9875\u9762\u3002",
     convertPageBadTarget: "\u9875\u9762\u53EF\u4EE5\u53D1\u9001\u5230\u5E7B\u706F\u7247\u3001\u52A8\u6548\u6216\u753B\u5E03\u3002",
-    convertPageSameKind: "\u53D1\u9001\u5230\u540C\u4E00\u79CD\u7C7B\u578B\u53EA\u662F\u590D\u5236\uFF0C\u8BF7\u7528\u201C\u590D\u5236\u201D\u3002"
+    convertPageSameKind: "\u53D1\u9001\u5230\u540C\u4E00\u79CD\u7C7B\u578B\u53EA\u662F\u590D\u5236\uFF0C\u8BF7\u7528\u201C\u590D\u5236\u201D\u3002",
+    fileDocNotHere: "\u5355\u72EC\u6253\u5F00\u7684 Markdown \u6587\u4EF6\u53EA\u5904\u7406\u8FD9\u4E2A\u6587\u4EF6\u672C\u8EAB\uFF0C\u8FD9\u9879\u64CD\u4F5C\u4E0D\u53EF\u7528\u3002",
+    fileAgentNeedsConsent: "Claude Code \u8FD8\u6CA1\u6709\u83B7\u51C6\u8BFB\u53D6\u548C\u7F16\u8F91\u8FD9\u4E2A\u6587\u4EF6\u3002",
+    markdownPathNotAbsolute: "Markdown \u6587\u4EF6\u9700\u8981\u7528\u5B8C\u6574\u8DEF\u5F84\u6253\u5F00\u3002",
+    markdownFileMissing: "{{name}} \u5DF2\u7ECF\u4E0D\u5728\u4E86\u3002",
+    markdownNotMarkdown: "{{name}} \u4E0D\u662F Markdown \u6587\u4EF6\uFF08.md\uFF09\u3002",
+    markdownTooLarge: "Markdown \u6587\u4EF6\u8D85\u8FC7 {{size}}\u3002",
+    markdownReadOnly: "{{name}} \u65E0\u6CD5\u5199\u5165\uFF1A\u5B83\u5BF9\u672C\u7F16\u8F91\u5668\u662F\u53EA\u8BFB\u7684\u3002",
+    markdownWriteFailed: "{{name}} \u6CA1\u80FD\u4FDD\u5B58\uFF1A{{reason}}",
+    markdownAssetRefused: "\u53EA\u663E\u793A Markdown \u6587\u4EF6\u6240\u5728\u6587\u4EF6\u5939\u91CC\u7684\u56FE\u7247\u3002",
+    markdownOpenRefused: "\u53EA\u6709\u672C\u673A\u4E0A\u7684 tingly-design \u547D\u4EE4\u80FD\u6309\u8DEF\u5F84\u6253\u5F00\u6587\u4EF6\u3002"
   };
 
   // go/script/core-entry.ts
