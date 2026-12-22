@@ -18824,6 +18824,24 @@ ${e.text}` : e.text;
     }
   };
 
+  // packages/core/src/projectRepo.ts
+  var GIT_LOCAL = [".journal.jsonl", ".runs.json", ".claude-session.json", ".transcript.jsonl", ".image.json", ".references.json", "renders/", ".history/"];
+  var drive = /^[A-Za-z]:[\\/]/;
+  function norm(p) {
+    const s = p.replace(/\\/g, "/").replace(/\/+$/, "") || "/";
+    return drive.test(p) ? s.toLowerCase() : s;
+  }
+  function within(dir, p) {
+    const d2 = norm(dir);
+    const q2 = norm(p);
+    return q2 === d2 || q2.startsWith(d2 === "/" ? "/" : d2 + "/");
+  }
+  function projectRepo(project, found) {
+    if (!found) return { repo: null, outer: null };
+    if (norm(found.top) === norm(project) && within(project, found.gitDir)) return { repo: project, outer: null };
+    return { repo: null, outer: found.top };
+  }
+
   // packages/i18n/src/locales/en/errors.ts
   var errors_default = {
     badProjectName: "A project name can only use letters, digits, - and _",
@@ -18921,7 +18939,8 @@ ${e.text}` : e.text;
     renderFailed: "The video could not be rendered: {{detail}}",
     noClaudeCli: "There is no claude CLI on this machine, so the work cannot be handed to Claude Code. Open AI model settings to set its path.",
     nothingToCommit: "There are no changes to commit.",
-    notGitRepo: "The folder {{dir}} is not in a git repository, so there is nowhere to commit.",
+    notGitRepo: "The project at {{dir}} has no git repository of its own yet, so there is nowhere to commit.",
+    foreignGit: "The .git in {{dir}} belongs to another repository (a worktree or a moved git folder), so this project cannot get a repository of its own there. Move it aside to commit here.",
     badStage: "That stage is not a commit of this project.",
     motionOnly: "Motion edits work on motion pieces only.",
     motionRunning: "Claude Code is working on this project. Wait for its run to finish before editing the timing with motion edit.",
@@ -19033,7 +19052,8 @@ ${e.text}` : e.text;
     renderFailed: "\u89C6\u9891\u6CA1\u80FD\u6E32\u67D3\uFF1A{{detail}}",
     noClaudeCli: "\u672C\u673A\u6CA1\u6709\u53EF\u7528\u7684 claude CLI\uFF0C\u65E0\u6CD5\u4EA4\u7ED9 Claude Code\u3002\u8BF7\u5728 AI \u6A21\u578B\u8BBE\u7F6E\u91CC\u586B\u5199\u5B83\u7684\u8DEF\u5F84\u3002",
     nothingToCommit: "\u6CA1\u6709\u9700\u8981\u63D0\u4EA4\u7684\u6539\u52A8\u3002",
-    notGitRepo: "\u6587\u4EF6\u5939 {{dir}} \u4E0D\u5728 git \u4ED3\u5E93\u91CC\uFF0C\u6CA1\u6709\u53EF\u63D0\u4EA4\u7684\u5730\u65B9\u3002",
+    notGitRepo: "{{dir}} \u7684\u9879\u76EE\u8FD8\u6CA1\u6709\u81EA\u5DF1\u7684 git \u4ED3\u5E93\uFF0C\u6CA1\u6709\u53EF\u63D0\u4EA4\u7684\u5730\u65B9\u3002",
+    foreignGit: "{{dir}} \u91CC\u7684 .git \u5C5E\u4E8E\u53E6\u4E00\u4E2A\u4ED3\u5E93\uFF08\u5DE5\u4F5C\u6811\u6216\u79FB\u8D70\u7684 git \u76EE\u5F55\uFF09\uFF0C\u6240\u4EE5\u4E0D\u80FD\u5728\u8FD9\u91CC\u7ED9\u9879\u76EE\u5EFA\u81EA\u5DF1\u7684\u4ED3\u5E93\u3002\u628A\u5B83\u79FB\u5F00\u540E\u518D\u63D0\u4EA4\u3002",
     badStage: "\u90A3\u4E2A\u9636\u6BB5\u4E0D\u662F\u8FD9\u4E2A\u9879\u76EE\u7684\u63D0\u4EA4\u3002",
     motionOnly: "motion \u6539\u52A8\u53EA\u7528\u4E8E\u52A8\u6548\u3002",
     motionRunning: "Claude Code \u6B63\u5728\u8FD9\u4E2A\u9879\u76EE\u4E0A\u5DE5\u4F5C\uFF0C\u7B49\u5B83\u8FD9\u4E00\u8F6E\u7ED3\u675F\u518D\u7528 motion edit \u6539\u65F6\u95F4\u3002",
@@ -19487,6 +19507,14 @@ ${e.text}` : e.text;
     /** The leases still held and when the next one runs out (null: none does). */
     leaseLive(input) {
       return { state: { leases: liveLeases(input.state, input.now) }, next: nextLeaseExpiry(input.state, input.now) };
+    },
+    /** The project's own repository or none (projectRepo): the rule Node's git.ts runs too. */
+    projectRepo(input) {
+      return projectRepo(input.project, input.found);
+    },
+    /** What is never committed nor touched by a jump back (GIT_LOCAL). */
+    gitLocal() {
+      return GIT_LOCAL;
     },
     /** An error's words in the person's language (errors area), for answers Node words with trOf: a commit's. */
     errorText(input) {

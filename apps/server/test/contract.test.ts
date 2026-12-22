@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1064,6 +1066,43 @@ describe('git and stages', () => {
     const nothing = await json<{ ok: boolean; output: string }>(await http('POST', `/api/projects/${p}/commit`, {}), 'commit nothing');
     expect(nothing.ok).toBe(false);
     expect(typeof nothing.output).toBe('string');
+  });
+
+  it('a repository around the projects folder is never used: the project keeps its own', async () => {
+    const outer = (...args: string[]) => execFileSync('git', args, { cwd: projectsDir, encoding: 'utf8' }).trim();
+    const p = await newProject('contract-git-outer');
+    outer('init', '-q');
+    try {
+      // the folder had once been committed into the outer repository (before projects kept their own)
+      outer('add', '-A', '--', p);
+      outer('commit', '-q', '-m', 'outer: holds the project');
+      const before = outer('log', '--format=%H');
+
+      const state = await json<GitState>(await http('GET', `/api/projects/${p}/git`), 'git state inside an outer repository');
+      expect(state).toMatchObject({ repo: null, branch: '', changes: 0 });
+      expect(state.outer).toEqual(expect.any(String));
+      expect((await json<{ repo: boolean; stages: Stage[] }>(await http('GET', `/api/projects/${p}/git/stages`), 'stages'))).toMatchObject({ repo: false, stages: [] });
+
+      // without consent nothing lands anywhere, the outer repository included
+      const refused = await json<{ ok: boolean }>(await http('POST', `/api/projects/${p}/commit`, { message: 'x' }), 'commit without init');
+      expect(refused.ok).toBe(false);
+      const restore = await http('POST', `/api/projects/${p}/git/restore`, { stage: before.slice(0, 7) });
+      expect(restore.status).toBe(400);
+
+      const made = await json<{ ok: boolean; output: string }>(await http('POST', `/api/projects/${p}/commit`, { message: 'own: first', init: true }), 'commit with init');
+      expect(made.ok).toBe(true);
+      expect(existsSync(join(projectsDir, p, '.git'))).toBe(true);
+      expect(existsSync(join(projectsDir, p, '.gitignore'))).toBe(true);
+      expect(outer('log', '--format=%H')).toBe(before);
+      expect(outer('diff', '--cached', '--name-only')).toBe('');
+      const own = await json<GitState>(await http('GET', `/api/projects/${p}/git`), 'git state with its own repository');
+      expect(own.repo).toContain(p);
+      expect(own.outer ?? null).toBeNull();
+      const stages = await json<{ repo: boolean; stages: Stage[] }>(await http('GET', `/api/projects/${p}/git/stages`), 'own stages');
+      expect(stages.stages.map((s) => s.message)).toEqual(['own: first']);
+    } finally {
+      await rm(join(projectsDir, '.git'), { recursive: true, force: true });
+    }
   });
 });
 

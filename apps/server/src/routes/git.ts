@@ -2,7 +2,7 @@ import type { Hono } from 'hono';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HttpError, assetRel, projectDir, removeAsset, removeFile, showPath, withLock, writeAtomic, writeAsset } from '../store';
-import { commitFolder, gitState, initRepo, listStages, repoOf, stageFile, stagePaths, stageSubject, verifyStage } from '../git';
+import { commitFolder, foreignGit, gitState, initRepo, listStages, repoOf, stageFile, stagePaths, stageSubject, verifyStage } from '../git';
 import { activeDelegates } from '../delegate';
 import { publish, record } from '../hub';
 import { logInfo } from '../log';
@@ -14,7 +14,7 @@ export function registerGit(app: Hono): void {
   app.get('/api/projects/:p/git', async (c) => {
     const dir = projectDir(c.req.param('p'));
     const st = await gitState(dir);
-    return c.json({ ...st, repo: st.repo && showPath(st.repo), folder: showPath(dir) });
+    return c.json({ ...st, repo: st.repo && showPath(st.repo), outer: st.outer && showPath(st.outer), folder: showPath(dir) });
   });
 
   /**
@@ -28,6 +28,8 @@ export function registerGit(app: Hono): void {
     try {
       if (!(await repoOf(dir))) {
         if (!init) return c.json({ ok: false, output: trOf(c)('errors.notGitRepo', { dir: showPath(dir) }) });
+        // a .git here that is not the project's own (a worktree, a moved git folder): git init would reinitialise that repository
+        if (foreignGit(dir)) return c.json({ ok: false, output: trOf(c)('errors.foreignGit', { dir: showPath(dir) }) });
         await initRepo(dir);
         logInfo('git.init', { project: p, dir });
       }

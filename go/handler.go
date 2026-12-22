@@ -24,8 +24,8 @@ type Options struct {
 	// on linked pages ("A page from another project…"). Nil leaves them off.
 	Pages PageRenderer
 	// Git, when set, runs git for a project's commit, stages and jump back
-	// (git.go): it turns on the git capability. Only a repository inside the
-	// projects folder or the project's own folder is used. Nil leaves Git off.
+	// (git.go): it turns on the git capability. Only the project's own
+	// repository (its folder) is used, never one around it. Nil leaves Git off.
 	Git GitRunner
 }
 

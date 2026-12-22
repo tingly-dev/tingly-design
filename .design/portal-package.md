@@ -47,7 +47,7 @@ packages/portal/
 `packages/portal/src/deps.tsx` 的 `PortalDeps` 是门户完成工作所需的最小接口，不是编辑器的服务容器：
 
 - `api` 只声明项目发现、文件夹、分组、链接、回收站操作，以及 `createProjectArchive` 用于项目包和表格导入的客户端子集。调用方可传同一个客户端；这是编译期边界，不是权限隔离。`PortalProvider` 自己构造 `archive`，并把记住最近项目和 `openProject` 合成 `open`。
-- `capabilities`、`linksOn`、`projectsPath`、`projectsInRepo` 是新建与打开所需的事实，不传完整 health。`onOpenAiSettings` 仅打开设置，不传设置状态。
+- `capabilities`、`linksOn`、`projectsPath` 是新建与打开所需的事实（`projectsInRepo` 已不再使用：每个项目都有自己的仓库，新建对话框总是提供“同时创建 git 仓库”，只在所选文件夹本身已是仓库时不提供），不传完整 health。`onOpenAiSettings` 仅打开设置，不传设置状态。
 - `renderPreview`、`NewProjectDialog`、`OpenFolderDialog`、`ImportMaterialDialog` 和 `showPptxResult` 是缩略图、对话框和导入结果的插槽；门户定义最小参数，编辑器实现 kind 细节。
 
 **增长规则**：先指出具体门户动作，能在门户内用已有依赖合成就不新增。跨界只加最窄的事实、回调或插槽，补上消费点和相应 launcher 测试；不得透传 store、选择、撤销、会话、kind loader 或通用命令分发器。品牌、身份、外层导航、宿主能力探测属于产品面的 Frame，不能借 `PortalDeps` 下沉。改接口同步本节并验证门户入口仍不加载编辑器。

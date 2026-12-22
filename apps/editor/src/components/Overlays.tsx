@@ -383,7 +383,7 @@ function CommitDialog({ project, onClose }: { project: string; onClose: () => vo
         {!state
           ? t('canvas.journal.commitChecking')
           : fresh
-            ? t('canvas.journal.commitNew', { folder: state.folder })
+            ? <>{t('canvas.journal.commitNew', { folder: state.folder })}{state.outer && state.outer !== state.folder && <span className="commit-outer" data-outer="">{t('canvas.journal.commitOuter', { outer: state.outer })}</span>}</>
             : state.branch
               ? t('canvas.journal.commitTo', { repo: state.repo, branch: state.branch })
               : t('canvas.journal.commitToDetached', { repo: state.repo })}

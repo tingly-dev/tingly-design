@@ -282,6 +282,7 @@ export default {
     commitTo: '提交到 {{repo}}，分支 {{branch}}。',
     commitToDetached: '提交到 {{repo}}（当前没有检出分支）。',
     commitNew: '还没有 git 仓库。会在 {{folder}} 新建一个，只给这个项目用。',
+    commitOuter: '它位于 {{outer}} 之内，那个仓库保持不动。',
     commitChanges_other: '上次提交以来改了 {{count}} 个文件。',
     commitNothing: '上次提交以来没有改动。',
     commitChecking: '正在找仓库…',

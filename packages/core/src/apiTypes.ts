@@ -179,7 +179,10 @@ export interface Health {
   projectsDir: string;
   /** the projects folder as a full path (`~/…` under the home folder) */
   projectsPath?: string;
-  /** whether the projects folder is inside a git repository */
+  /**
+   * No longer sent: every project keeps a repository of its own (.design/project-git.md), so where the
+   * projects folder sits says nothing about a new project. Kept for older servers' answers.
+   */
   projectsInRepo?: boolean;
   /** false when the host keeps every project in its own projects folder (`server.links: false`) */
   links?: boolean;
@@ -236,8 +239,10 @@ export type DashQueryResult =
 
 /** `GET /api/projects/:p/git`: where a commit of this project would land. */
 export interface GitState {
-  /** the repository holding the project's folder (`~/…`), or null when it is in none */
+  /** the project's own repository, its folder (`~/…`), or null when it has none yet (.design/project-git.md) */
   repo: string | null;
+  /** a repository around the folder (`~/…`) that a commit leaves alone, or null; older servers leave it out */
+  outer?: string | null;
   /** the branch a commit lands on; empty on a detached head */
   branch: string;
   /** files of this project a commit would take */

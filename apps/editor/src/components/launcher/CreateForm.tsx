@@ -66,8 +66,8 @@ export interface NewDialogProps {
   linksOn: boolean;
   /** the projects folder, for the location field and for telling a path kept inside it */
   projectsPath: string;
-  /** the projects folder is itself inside a git repository */
-  projectsInRepo: boolean;
+  /** unused: a new project always gets a repository of its own (.design/project-git.md); kept so hosts passing it still compile */
+  projectsInRepo?: boolean;
 }
 
 interface FormProps extends NewDialogProps {
@@ -83,7 +83,7 @@ interface FormProps extends NewDialogProps {
 
 /** Both entry points share the fields, validation and submission. Only the standalone
  * adapter supplies the native extensions, including its sandbox-backed previews. */
-export function CreateForm({ initial, taken, onClose, at, under, linksOn, projectsPath, projectsInRepo,
+export function CreateForm({ initial, taken, onClose, at, under, linksOn, projectsPath,
   client, projectName, allowData, templates: Templates, native, onCreated }: FormProps) {
   const fullOptions = native ?? !!Templates;
   const [partial, setPartial] = useState<{ name: string; errors: string[] }>();
@@ -184,8 +184,8 @@ export function CreateForm({ initial, taken, onClose, at, under, linksOn, projec
   const shown = path && info && info !== 'checking' && !('error' in info) ? info.path : value;
   const whereRef = useShowEnd(base);
   const waiting = !!path && (info === null || info === 'checking');
-  // a repository from the start is offered only where the project would not already be in one
-  const inRepo = path ? !!info && info !== 'checking' && !('error' in info) && !!info.repo : projectsInRepo;
+  // a repository of its own from the start is offered unless the chosen folder already is one (a repository around it does not count)
+  const inRepo = !!path && !!info && info !== 'checking' && !('error' in info) && !!info.repo;
   const offerGit = fullOptions && !inRepo && !waiting;
   const showOptions = fullOptions || (kind === 'dashboard' && allowData);
   const finish = async (made: string, warnings: string[]) => {

@@ -37,6 +37,7 @@ import enPrompt from '../../packages/i18n/src/locales/en/prompt';
 import zhPrompt from '../../packages/i18n/src/locales/zh/prompt';
 import enStarter from '../../packages/i18n/src/locales/en/starter';
 import zhStarter from '../../packages/i18n/src/locales/zh/starter';
+import { GIT_LOCAL, projectRepo, type GitFound } from '../../packages/core/src/projectRepo';
 import enErrors from '../../packages/i18n/src/locales/en/errors';
 import zhErrors from '../../packages/i18n/src/locales/zh/errors';
 
@@ -479,6 +480,14 @@ const TD = {
   /** The leases still held and when the next one runs out (null: none does). */
   leaseLive(input: { state: AgentLeases | null; now: number }) {
     return { state: { leases: liveLeases(input.state, input.now) }, next: nextLeaseExpiry(input.state, input.now) };
+  },
+  /** The project's own repository or none (projectRepo): the rule Node's git.ts runs too. */
+  projectRepo(input: { project: string; found: GitFound | null }) {
+    return projectRepo(input.project, input.found);
+  },
+  /** What is never committed nor touched by a jump back (GIT_LOCAL). */
+  gitLocal() {
+    return GIT_LOCAL;
   },
   /** An error's words in the person's language (errors area), for answers Node words with trOf: a commit's. */
   errorText(input: { lang: string; key: string; vars?: Record<string, string> | null }) {

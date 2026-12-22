@@ -179,10 +179,12 @@ for the change log's Commit and Stages (`GET /api/projects/{p}/git`,
   local state (`.history/`, the journal, sessions, transcript, `renders/`, …).
   With no repository the commit dialog's `init` gives the project one of its
   own in its folder, with a `.gitignore` of that local state.
-- Only a repository whose work tree and git folder are inside the projects
-  folder or the project's own folder is used. A repository above them (a home
-  folder kept in git, a `.git` file pointing elsewhere) is never touched: the
-  project reads as having none.
+- Only the project's own repository is used: its work tree's top is the
+  project's real folder and its git folder lies inside it (core's
+  `projectRepo`, the rule Node runs, called through Goja). A repository around
+  it (the projects folder, a home folder kept in git, the code repository a
+  linked folder sits in) or a `.git` file pointing elsewhere is never touched:
+  the project reads as having none and `GET …/git` names it as `outer`.
 - A jump back writes, through the project's session as a normal change (file
   events, one journal entry, Undo in the editor), only regular files the
   backend itself keeps (no symbolic links, submodules, hidden paths, local

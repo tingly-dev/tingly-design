@@ -281,6 +281,7 @@ export default {
     commitTo: 'Commits this project to {{repo}}, branch {{branch}}.',
     commitToDetached: 'Commits this project to {{repo}} (no branch is checked out).',
     commitNew: 'No git repository yet. One will be created in {{folder}}, for this project only.',
+    commitOuter: 'It sits inside {{outer}}, which is left as it is.',
     commitChanges_one: '{{count}} file changed since the last commit.',
     commitChanges_other: '{{count}} files changed since the last commit.',
     commitNothing: 'Nothing has changed since the last commit.',

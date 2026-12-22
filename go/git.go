@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -77,9 +79,16 @@ func slicesHasPrefix(prefixes []string, s string) bool {
 	return false
 }
 
-// What the server keeps beside a project's files for this machine only (Node's
-// git.ts LOCAL): never committed, never touched by a jump back.
-var gitLocal = []string{".journal.jsonl", ".runs.json", ".claude-session.json", ".transcript.jsonl", ".image.json", ".references.json", "renders/", ".history/"}
+// What the server keeps beside a project's files for this machine only (core's
+// GIT_LOCAL, the list Node's git.ts uses): never committed, never touched by a
+// jump back.
+var gitLocal = sync.OnceValue(func() []string {
+	var list []string
+	if err := runCore("gitLocal", nil, &list, 2*time.Second); err != nil || len(list) == 0 {
+		panic("core gitLocal: " + fmt.Sprint(err))
+	}
+	return list
+})
 
 var stageID = regexp.MustCompile(`^[0-9a-f]{4,40}$`)
 
@@ -97,12 +106,6 @@ func (h *Handler) gitText(ctx context.Context, dir string, args ...string) (stri
 	return strings.TrimSpace(string(b)), err
 }
 
-// inside says whether p is base or below it.
-func inside(base, p string) bool {
-	rel, err := filepath.Rel(base, p)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
-}
-
 func realPath(p string) string {
 	if real, err := filepath.EvalSymlinks(p); err == nil {
 		return real
@@ -110,30 +113,38 @@ func realPath(p string) string {
 	return filepath.Clean(p)
 }
 
-// repoOf is the top of the repository holding the project's folder, or "" when
-// there is none this project may use: a repository counts only when its work
-// tree and its git folder are both inside the projects folder or inside the
-// project's own folder. One above them (a home folder kept in git, the code
-// repository a linked folder sits in) is never used; the project then gets a
-// repository of its own at its first confirmed commit.
-func (h *Handler) repoOf(ctx context.Context, abs string) string {
-	out, err := h.gitText(ctx, abs, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
-	if err != nil {
-		return ""
-	}
-	lines := strings.Split(out, "\n")
-	if len(lines) != 2 {
-		return ""
-	}
+type projectRepo struct {
+	Repo  *string `json:"repo"`
+	Outer *string `json:"outer"`
+}
+
+// findRepo is the project's own repository or none, by core's projectRepo
+// (the rule Node runs): only a repository whose top is the project's folder
+// and whose git folder lies inside it. One around it (the projects folder, a
+// home folder kept in git, a code repository) or a .git file pointing
+// elsewhere is never used; Outer names it so the commit dialog can say it is
+// left alone.
+func (h *Handler) findRepo(ctx context.Context, abs string) projectRepo {
 	own := realPath(abs)
-	allowed := func(p string) bool {
-		p = realPath(p)
-		return inside(h.gitRoot, p) || inside(own, p)
+	var found any
+	if out, err := h.gitText(ctx, abs, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"); err == nil {
+		if lines := strings.Split(out, "\n"); len(lines) == 2 {
+			found = object{"top": realPath(lines[0]), "gitDir": realPath(lines[1])}
+		}
 	}
-	if !allowed(lines[0]) || !allowed(lines[1]) {
-		return ""
+	var r projectRepo
+	if runCore("projectRepo", object{"project": own, "found": found}, &r, 2*time.Second) != nil {
+		return projectRepo{}
 	}
-	return realPath(lines[0])
+	return r
+}
+
+// repoOf is the project's own repository, or "" (findRepo).
+func (h *Handler) repoOf(ctx context.Context, abs string) string {
+	if r := h.findRepo(ctx, abs); r.Repo != nil {
+		return *r.Repo
+	}
+	return ""
 }
 
 // subProjects are the folders directly in the project that are projects of
@@ -170,14 +181,14 @@ func here(abs string) []string {
 
 func localSpecs() []string {
 	out := []string{}
-	for _, f := range gitLocal {
+	for _, f := range gitLocal() {
 		out = append(out, ":(exclude)"+strings.TrimSuffix(f, "/"))
 	}
 	return out
 }
 
 func isLocal(rel string) bool {
-	for _, f := range gitLocal {
+	for _, f := range gitLocal() {
 		if strings.HasSuffix(f, "/") && strings.HasPrefix(rel, f) || rel == f {
 			return true
 		}
@@ -203,6 +214,7 @@ func (h *Handler) serveGit(w http.ResponseWriter, r *http.Request) {
 	}
 	defer h.releaseProject(dir)
 	abs := h.projectPath(h.gitRoot, name)
+	lang := requestLanguage(r)
 	ctx := r.Context()
 	switch r.Pattern {
 	case "GET /api/projects/{p}/git":
@@ -220,10 +232,14 @@ func (h *Handler) serveGit(w http.ResponseWriter, r *http.Request) {
 			Init    bool   `json:"init"`
 		}
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body)
-		lang := requestLanguage(r)
 		if h.repoOf(ctx, abs) == "" {
 			if !body.Init {
 				reply(w, 200, object{"ok": false, "output": errorText(lang, "notGitRepo", object{"dir": showPath(abs)})})
+				return
+			}
+			// a .git here that is not the project's own (a worktree, a moved git folder): git init would reinitialise that repository
+			if _, err := dir.Lstat(".git"); err == nil {
+				reply(w, 200, object{"ok": false, "output": errorText(lang, "foreignGit", object{"dir": showPath(abs)})})
 				return
 			}
 			if err := h.initRepo(ctx, dir, abs); err != nil {
@@ -280,12 +296,15 @@ func (h *Handler) serveGit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) gitState(ctx context.Context, abs string) object {
-	state := object{"repo": nil, "branch": "", "changes": 0, "folder": showPath(abs)}
-	repo := h.repoOf(ctx, abs)
-	if repo == "" {
+	state := object{"repo": nil, "outer": nil, "branch": "", "changes": 0, "folder": showPath(abs)}
+	found := h.findRepo(ctx, abs)
+	if found.Repo == nil {
+		if found.Outer != nil {
+			state["outer"] = showPath(*found.Outer)
+		}
 		return state
 	}
-	state["repo"] = showPath(repo)
+	state["repo"] = showPath(*found.Repo)
 	// symbolic-ref also names the branch of a repository with no commit yet
 	state["branch"], _ = h.gitText(ctx, abs, "symbolic-ref", "--short", "-q", "HEAD")
 	args := append([]string{"status", "--porcelain", "-z", "--untracked-files=all", "--"}, here(abs)...)
@@ -325,7 +344,7 @@ func (h *Handler) initRepo(ctx context.Context, dir *os.Root, abs string) error 
 	}
 	// so a commit made in a terminal leaves them out too
 	if f, err := dir.OpenFile(".gitignore", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644); err == nil {
-		io.WriteString(f, strings.Join(gitLocal, "\n")+"\n")
+		io.WriteString(f, strings.Join(gitLocal(), "\n")+"\n")
 		f.Close()
 	}
 	if h.repoOf(ctx, abs) == "" {
@@ -343,7 +362,7 @@ func (h *Handler) commitFolder(ctx context.Context, abs, message string) (string
 		return "", err
 	}
 	locals := []string{}
-	for _, f := range gitLocal {
+	for _, f := range gitLocal() {
 		locals = append(locals, strings.TrimSuffix(f, "/"))
 	}
 	if staged, _ := h.git(ctx, abs, append([]string{"diff", "--cached", "--name-only", "-z", "--relative", "--no-ext-diff", "--diff-filter=A", "--"}, locals...)...); len(staged) > 0 {

@@ -95,7 +95,7 @@ func TestGitCommitStagesRestore(t *testing.T) {
 	}
 	check(t, request(h, "GET", gitAt+"git/stages", "", ""), 200, `"repo":false`)
 	// without init nothing happens, the outer repository included
-	check(t, request(h, "POST", gitAt+"commit", `{"message":"x"}`, ""), 200, "is not in a git repository")
+	check(t, request(h, "POST", gitAt+"commit", `{"message":"x"}`, ""), 200, "no git repository of its own")
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
 		t.Fatal("commit without init made a repository")
 	}
@@ -219,28 +219,42 @@ func TestGitRestoreSkipsLinksAndHiddenPaths(t *testing.T) {
 	}
 }
 
-// The projects folder may itself be a repository: a commit takes this
-// project's folder only, nothing else that is staged or changed beside it.
-func TestGitRepositoryAtTheRoot(t *testing.T) {
+// The projects folder may itself be a repository, one that may already hold
+// the project (committed before projects kept their own): it is never used.
+// The project reads as having none, names the repository around it, and its
+// first confirmed commit makes its own; the outer history and index stay.
+func TestGitRepositoryAtTheRootIsLeftAlone(t *testing.T) {
 	h, root, dir := gitFixture(t, CommandGit())
 	gitIn(t, root, "init", "-q")
 	os.WriteFile(filepath.Join(root, "beside.txt"), []byte("b"), 0644)
+	gitIn(t, root, "add", "-A")
+	gitIn(t, root, "commit", "-q", "-m", "outer holds the project")
+	os.WriteFile(filepath.Join(root, "beside.txt"), []byte("b2"), 0644)
 	gitIn(t, root, "add", "beside.txt")
-	st := decode[gitStateReply](t, request(h, "GET", gitAt+"git", "", "").Body.Bytes())
-	if st.Repo == nil || st.Changes == 0 {
-		t.Fatalf("root repository not used: %+v", st)
+	before := gitIn(t, root, "log", "--format=%H")
+	st := decode[struct {
+		gitStateReply
+		Outer *string
+	}](t, request(h, "GET", gitAt+"git", "", "").Body.Bytes())
+	if st.Repo != nil || st.Outer == nil || st.Changes != 0 {
+		t.Fatalf("root repository used: %+v outer %v", st.gitStateReply, st.Outer)
 	}
-	check(t, request(h, "POST", gitAt+"commit", `{"message":"doc only"}`, ""), 200, `"ok":true`)
-	if files := gitIn(t, root, "ls-tree", "-r", "--name-only", "HEAD"); strings.Contains(files, "beside.txt") || !strings.Contains(files, "doc/doc.json") {
-		t.Fatalf("commit took more than the project:\n%s", files)
+	check(t, request(h, "GET", gitAt+"git/stages", "", ""), 200, `"repo":false`)
+	check(t, request(h, "POST", gitAt+"commit", `{"message":"doc only"}`, ""), 200, "no git repository of its own")
+	check(t, request(h, "POST", gitAt+"commit", `{"message":"own","init":true}`, ""), 200, `"ok":true`)
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal("the project got no repository of its own")
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-		t.Fatal("a second repository was made")
+	if gitIn(t, root, "log", "--format=%H") != before || gitIn(t, root, "diff", "--cached", "--name-only") != "beside.txt" {
+		t.Fatal("the outer repository changed")
+	}
+	if log := gitIn(t, dir, "log", "--format=%s"); log != "own" {
+		t.Fatalf("own history: %q", log)
 	}
 }
 
-// A .git file pointing at another repository's git folder outside the
-// authorized area is not used either.
+// A .git file pointing at another repository (a worktree, a moved git folder)
+// is not the project's own; init refuses rather than reinitialise that one.
 func TestGitRefusesGitdirOutside(t *testing.T) {
 	h, root, dir := gitFixture(t, CommandGit())
 	other := filepath.Join(filepath.Dir(root), "other")
@@ -250,6 +264,39 @@ func TestGitRefusesGitdirOutside(t *testing.T) {
 	st := decode[gitStateReply](t, request(h, "GET", gitAt+"git", "", "").Body.Bytes())
 	if st.Repo != nil {
 		t.Fatalf("outside git folder used: %+v", st)
+	}
+	check(t, request(h, "POST", gitAt+"commit", `{"init":true}`, ""), 200, "belongs to another repository")
+	if n := gitIn(t, other, "rev-list", "--all", "--count"); n != "0" {
+		t.Fatalf("other repository got commits: %s", n)
+	}
+}
+
+// A project that is a symbolic link in the projects folder uses the repository
+// of its real folder when that folder is one, never one around it.
+func TestGitSymlinkedProject(t *testing.T) {
+	h, root, _ := gitFixture(t, CommandGit())
+	code := filepath.Join(filepath.Dir(root), "code")
+	target := filepath.Join(code, "design")
+	if err := os.CopyFS(target, os.DirFS("../projects/tingly-design-guide-doc")); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, code, "init", "-q")
+	if err := os.Symlink(target, filepath.Join(root, "linked")); err != nil {
+		t.Skip(err)
+	}
+	at := "/td/api/projects/linked/"
+	if st := decode[gitStateReply](t, request(h, "GET", at+"git", "", "").Body.Bytes()); st.Repo != nil {
+		t.Fatalf("code repository used: %+v", st)
+	}
+	check(t, request(h, "POST", at+"commit", `{"message":"linked own","init":true}`, ""), 200, `"ok":true`)
+	if gitIn(t, target, "log", "--format=%s") != "linked own" {
+		t.Fatal("no repository in the real folder")
+	}
+	if n, _ := exec.Command("git", "-C", code, "rev-list", "--all", "--count").Output(); strings.TrimSpace(string(n)) != "0" {
+		t.Fatalf("code repository got commits: %s", n)
+	}
+	if st := decode[gitStateReply](t, request(h, "GET", at+"git", "", "").Body.Bytes()); st.Repo == nil {
+		t.Fatalf("own repository of the real folder not used: %+v", st)
 	}
 }
 
