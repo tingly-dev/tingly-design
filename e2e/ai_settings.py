@@ -5,7 +5,6 @@ Run with `pnpm dev` up, NO ANTHROPIC_* in its environment, and `DC_CONFIG` point
 python3 e2e/ai_settings.py  (DC_CHROME=/path/to/chrome to use another Chromium; SHOTS=<dir> to keep screenshots)"""
 import os, asyncio, json, urllib.request
 from playwright.async_api import async_playwright, expect
-import common  # noqa: F401  (shields the browser from network changes)
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 MOCK = f"http://127.0.0.1:{8790 + int(os.environ.get('DC_E2E_OFFSET', 0))}"  # the mock run.py started for this lane
 SHOTS = os.environ.get('SHOTS')
@@ -28,7 +27,7 @@ async def main():
         # This case exercises the unavailable messages, not a person's live Box on port 12580 or a real `claude`.
         async def box_unavailable(route):
             if route.request.method != 'GET':
-                await route.fallback()
+                await route.continue_()
                 return
             response = await route.fetch()
             cfg = await response.json()

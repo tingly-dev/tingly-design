@@ -3,7 +3,7 @@ postMessage, server errors in the request's language, and every kind's editor sh
 Run with `pnpm dev` up: python3 e2e/i18n.py"""
 import os, asyncio, json, re
 from playwright.async_api import async_playwright, expect
-from common import checker
+from common import NETWORK_CHANGED, checker, shielded_context
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -39,7 +39,7 @@ async def main():
 
         # --- the browser's language picks one we ship -----------------------------------------
         for locale, want, label in (('en-US', 'en', 'Appearance'), ('zh-CN', 'zh-CN', '外观'), ('zh-TW', 'zh-CN', '外观'), ('ru-RU', 'en', 'Appearance')):
-            ctx = await b.new_context(locale=locale, viewport={'width': 1280, 'height': 800})
+            ctx = await shielded_context(b, locale=locale, viewport={'width': 1280, 'height': 800})
             pg = await ctx.new_page()
             await pg.goto(BASE + '/')
             await pg.locator('.lmain [data-project]').first.wait_for()
@@ -48,10 +48,10 @@ async def main():
             check(f'a {locale} browser opens in {want}', got == want and has == 1, got)
             await ctx.close()
 
-        ctx = await b.new_context(locale='en-US', viewport={'width': 1440, 'height': 900})
+        ctx = await shielded_context(b, locale='en-US', viewport={'width': 1440, 'height': 900})
         pg = await ctx.new_page()
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.on('console', lambda m: m.type == 'error' and 'ERR_TUNNEL' not in m.text and '409 (Conflict)' not in m.text and '400 (Bad Request)' not in m.text and errs.append(m.text))
+        pg.on('console', lambda m: m.type == 'error' and 'ERR_TUNNEL' not in m.text and '409 (Conflict)' not in m.text and '400 (Bad Request)' not in m.text and NETWORK_CHANGED not in m.text and errs.append(m.text))
         await pg.goto(BASE + '/')
         await pg.locator('.lmain [data-project]').first.wait_for()
         han = await pg.evaluate(HAN)
@@ -103,7 +103,7 @@ async def main():
 
         # --- a host page embedding the editor -----------------------------------------------------
         await ctx.close()
-        ctx = await b.new_context(locale='en-US', viewport={'width': 1280, 'height': 800})
+        ctx = await shielded_context(b, locale='en-US', viewport={'width': 1280, 'height': 800})
         host = await ctx.new_page()
         host.on('pageerror', lambda e: errs.append(str(e)))
         await host.goto(BASE + '/api/health')

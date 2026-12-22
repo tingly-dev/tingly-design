@@ -28,7 +28,7 @@ async def block_once(pg, pattern):
         if len(asked) == 1:
             await r.abort()
         else:
-            await r.fallback()
+            await r.continue_()
 
     await pg.route(pattern, route)
     return asked

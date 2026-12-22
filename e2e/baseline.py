@@ -16,7 +16,6 @@ keep the old networkidle + 2500 ms path, because both change what those four pic
 default) records the light/dark x en/zh looks side by side."""
 import os, re, sys, asyncio, base64, shutil, subprocess
 from playwright.async_api import async_playwright
-import common  # noqa: F401  (shields the browser from network changes)
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 CHROME = os.environ.get('DC_CHROME')
@@ -186,7 +185,7 @@ async def main():
             # the launcher draws its own live preview cards; keep its path exactly as it was (networkidle
             # right after the load event, then 2500 ms), because both decide what those four pictures show
             pg = await ctx.new_page()
-            await pg.route(NO_TURNS, lambda route: route.fulfill(json=[]) if route.request.method == 'GET' else route.fallback())
+            await pg.route(NO_TURNS, lambda route: route.fulfill(json=[]) if route.request.method == 'GET' else route.continue_())
             await pg.add_init_script("try { localStorage.removeItem('dc.chat') } catch (e) {}")
             await pg.goto(f'{BASE}/?lang={lang}')
             try: await pg.wait_for_load_state('networkidle', timeout=3000)
@@ -202,7 +201,7 @@ async def main():
                 if not project: continue
                 kind = KIND[screen]
                 pg = await ctx.new_page()
-                await pg.route(NO_TURNS, lambda route: route.fulfill(json=[]) if route.request.method == 'GET' else route.fallback())
+                await pg.route(NO_TURNS, lambda route: route.fulfill(json=[]) if route.request.method == 'GET' else route.continue_())
                 # a page's own frames are sandboxed and have no storage, so the write is guarded
                 await pg.add_init_script(f"try {{ localStorage.removeItem('dc.barMode'); localStorage.removeItem('dc.pane.{kind}'); localStorage.removeItem('dc.chat') }} catch (e) {{}}")
                 await pg.goto(f'{BASE}/?lang={lang}&p={project}')

@@ -59,8 +59,6 @@ The other suites select elements by their Chinese labels, so they run the browse
 
 Each suite can still be run on its own. The end-to-end tests need `pnpm dev` running and Python Playwright (`pip install -r e2e/requirements.txt`). Set `DC_CHROME=/path/to/chrome` to use another browser for the suite itself (`pnpm e2e` picks Playwright's headless shell when it is installed, and writes it into the server config's `tools.chrome`); in a headless environment use Playwright's `chromium_headless_shell`, because full Chromium in headless mode misplaces clicks inside a zoomed artboard.
 
-Importing `e2e/common.py` shields every browser a suite opens from the machine's own network changes (containers starting and stopping make Chrome abort requests with `net::ERR_NETWORK_CHANGED`, loopback included): local requests are fetched through Playwright, and only console messages with that error are dropped. A suite's own route hands over with `route.fallback()`, not `continue_()`, and a suite that drives a browser imports something from `common`. `DC_E2E_SHIELD=0` turns it off (`perf` does, since it measures the browser). The event stream is not covered: it reconnects by itself.
-
 | Command | Covers |
 |---|---|
 | `python3 e2e/e2e.py` | Canvas: panel, layers, styles, retyping, structure operations, clipboard, drag and drag-out, canvas tools, pages, export, concurrent editors, undo, play mode (43 checks) |

@@ -5,15 +5,13 @@ or goes, loopback requests included; a machine that starts and removes container
 check then fails wherever it happens to be ("Failed to fetch dynamically imported module", a mount function that
 never appears). No Chrome switch turns this off, so the requests to the server under test are made by Playwright's
 own process instead, which is not affected. `shield` is for these scripts (sync API), `shield_context` for the
-suites of e2e/ (async API; e2e/common.py puts it on every browser context).
+suites of e2e/ (async API; e2e/common.py shielded_context).
 """
 import re
 
 from playwright.async_api import Error as AsyncError
 from playwright.sync_api import Error
 
-# The one error that says the machine's network changed, never that the page is wrong
-NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED'
 LOOPBACK = re.compile(r'^(https?|wss?)://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/')
 
 

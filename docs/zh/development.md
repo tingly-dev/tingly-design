@@ -59,8 +59,6 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 
 单个套件仍然可以单独跑。端到端测试需要先 `pnpm dev`，以及 Python 版 Playwright（`pip install -r e2e/requirements.txt`）。用别的浏览器跑套件本身时设置 `DC_CHROME=/path/to/chrome`（装了 Playwright 的无头版时 `pnpm e2e` 会自动用它，并写进服务端配置的 `tools.chrome`）；在无界面环境里请用 Playwright 的 `chromium_headless_shell`，完整版 Chromium 无头运行时点击缩放后的画板会点偏。
 
-导入 `e2e/common.py` 后，套件打开的每个浏览器都不受本机网卡变化影响（容器启停会让 Chrome 以 `net::ERR_NETWORK_CHANGED` 中断请求，回环地址也不例外）：本机请求改由 Playwright 代取，控制台消息里只丢弃带这个错误码的。套件自己的路由用 `route.fallback()` 交回，不用 `continue_()`；驱动浏览器的套件要从 `common` 导入。`DC_E2E_SHIELD=0` 关闭它（`perf` 要测浏览器本身，所以关闭）。事件流不在保护范围内，它会自己重连。
-
 | 命令 | 覆盖 |
 |---|---|
 | `python3 e2e/e2e.py` | 画布：面板、图层、样式、改字、结构操作、剪贴板、拖动/拖出、画布工具、页面、导出、并发、撤销、播放（43 项） |

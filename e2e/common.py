@@ -1,9 +1,6 @@
 """Helpers every end-to-end suite had copied: waiting on the page, restoring a sample project, reading a
 file, and recording one check. A suite imports what it needs; its own constants (paths, project names)
-stay in the suite. The suites run as scripts (`python3 e2e/<name>.py`), so `e2e/` is on `sys.path`.
-
-Importing this also shields every browser a suite opens from the machine's network changes (`_shield_browsers`),
-so a suite that drives a browser imports something from here."""
+stay in the suite. The suites run as scripts (`python3 e2e/<name>.py`), so `e2e/` is on `sys.path`."""
 
 import asyncio
 import json
@@ -18,40 +15,19 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(REPO, 'projects')
 
 
-def _shield_browsers():
-    """Chrome aborts requests with net::ERR_NETWORK_CHANGED when this machine's network interfaces change, loopback
-    included (apps/editor/test/stable.py). Every context a suite makes fetches local requests through Playwright
-    instead, and the console message that error leaves (the event stream, which reconnects) is not passed to the
-    suite. Nothing else is filtered. `DC_E2E_SHIELD=0` leaves the browser alone, for a suite that measures it."""
-    try:
-        from playwright.async_api import Browser, Page
-    except ImportError:  # run.py and the mock servers import this file and drive no browser
-        return
-    if os.environ.get('DC_E2E_SHIELD') == '0':
-        return
+async def shielded_context(browser, **options):
+    """`browser.new_context` for a suite that the machine's network changes break: Chrome fails requests with
+    net::ERR_NETWORK_CHANGED when an interface comes or goes, so local requests are fetched by Playwright instead
+    (apps/editor/test/stable.py). A route of the suite hands over with route.fallback(). The event stream stays
+    with the browser and reconnects by itself; leave only its `NETWORK_CHANGED` console line out of the errors."""
     sys.path.append(os.path.join(REPO, 'apps', 'editor', 'test'))
-    from stable import NETWORK_CHANGED, shield_context
-    new_context, new_page, on = Browser.new_context, Browser.new_page, Page.on
-
-    async def shielded_context(self, *args, **kwargs):
-        context = await new_context(self, *args, **kwargs)
-        await shield_context(context)
-        return context
-
-    async def shielded_page(self, *args, **kwargs):
-        page = await new_page(self, *args, **kwargs)
-        await shield_context(page.context)
-        return page
-
-    def filtered_on(self, event, handler):
-        if event != 'console':
-            return on(self, event, handler)
-        return on(self, event, lambda message: None if NETWORK_CHANGED in message.text else handler(message))
-
-    Browser.new_context, Browser.new_page, Page.on = shielded_context, shielded_page, filtered_on
+    from stable import shield_context
+    context = await browser.new_context(**options)
+    await shield_context(context)
+    return context
 
 
-_shield_browsers()
+NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED'
 
 
 async def wait_for(pred, timeout=5.0, sleep=0.1, swallow=True):
