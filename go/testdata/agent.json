@@ -45,6 +45,7 @@
      "Edit(//skills/.claude/skills/**)"
     ],
     "permissionMode": "default",
+    "settingSources": "",
     "scope": {
      "read": [
       "/skills/.claude/skills"
@@ -85,6 +86,7 @@
      "Edit(//skills/.claude/skills/**)"
     ],
     "permissionMode": "default",
+    "settingSources": "",
     "scope": {
      "read": [
       "/skills/.claude/skills"
@@ -143,6 +145,7 @@
      "Edit(//skills/.claude/skills/**)"
     ],
     "permissionMode": "default",
+    "settingSources": "",
     "scope": {
      "read": [
       "/skills/.claude/skills"
@@ -183,6 +186,7 @@
      "Edit(//skills/.claude/skills/**)"
     ],
     "permissionMode": "default",
+    "settingSources": "",
     "scope": {
      "read": [
       "/skills/.claude/skills"
@@ -239,6 +243,7 @@
      "Edit(//skills/.claude/skills/**)"
     ],
     "permissionMode": "default",
+    "settingSources": "",
     "scope": {
      "read": [
       "/skills/.claude/skills"
@@ -279,6 +284,7 @@
      "Edit(//skills/.claude/skills/**)"
     ],
     "permissionMode": "default",
+    "settingSources": "",
     "scope": {
      "read": [
       "/skills/.claude/skills"

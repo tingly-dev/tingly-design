@@ -290,6 +290,11 @@ export interface AgentBrief {
   disallowedTools: string[];
   /** `--permission-mode`: always `default`, so an edit needs a rule above */
   permissionMode: 'default';
+  /**
+   * `--setting-sources`: always empty, so no user, project or local settings file adds a permission rule
+   * or a hook to the run. Passed even though it is empty; the connection goes in explicitly.
+   */
+  settingSources: '';
   /** the file boundary a host enforces on every request the agent makes (.design/agent-scope.md) */
   scope: AgentScope;
 }
@@ -307,6 +312,7 @@ export function agentBrief(input: AgentBriefInput): AgentBrief {
     tools: agentToolSet(allowedTools),
     disallowedTools: rules.deny,
     permissionMode: rules.permissionMode,
+    settingSources: '',
     scope,
   };
 }

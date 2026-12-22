@@ -25,7 +25,7 @@ The product is the core; **UX always comes first**. When UX conflicts with imple
 
 ## AI model settings
 
-Which model answers is set in one dialog (`AiSettings.tsx`); a new model-using feature joins this dialog, not a new place. See [AI model settings](.design/feature-map.md#ai-model-settings), `.design/ai-settings.md` and `.design/image-generation.md`.
+Which model answers is set in one dialog (`AiSettings.tsx`); a new model-using feature joins this dialog, not a new place. See [AI model settings](.design/feature-map.md#ai-model-settings), `.design/ai-settings.md` and `.design/image-generation.md`. A delegated run loads no Claude Code settings file (`--setting-sources ""`, so nobody's allow rules or hooks widen its file boundary); what the person set there to connect (`env`, `model`, the credential helpers) is handed back explicitly by core's `userClaudeCarry` (`.design/agent-scope.md`).
 
 ## Frontend changes come back with screenshots
 
