@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -16,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const REPO = resolve(__dirname, '../../..');
 const SAMPLE = join(REPO, 'projects', 'tingly-design-harness-motion');
 const run = promisify(execFile);
+const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
 
 let root: string;
 let projects: string;
@@ -156,7 +159,8 @@ describe('the editor route', () => {
 describe('the command line', () => {
   const cli = async (...args: string[]) => {
     try {
-      const r = await run(join(REPO, 'node_modules', '.bin', 'tsx'), [join(REPO, 'apps/server/src/cli.ts'), '--projects', projects, ...args], { cwd: root, env: { ...process.env, LANG: 'en_US.UTF-8' } });
+      // `--import`, not the `tsx` command: that one listens on a socket under TMPDIR, whose path has a hard limit
+      const r = await run(process.execPath, ['--import', TSX, join(REPO, 'apps/server/src/cli.ts'), '--projects', projects, ...args], { cwd: root, env: { ...process.env, LANG: 'en_US.UTF-8' } });
       return { code: 0, out: r.stdout, err: r.stderr };
     } catch (e) {
       const x = e as { code: number; stdout: string; stderr: string };

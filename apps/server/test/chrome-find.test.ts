@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findOnPath, probeChrome as probeOn, type ChromeEnv, type ChromeMachine } from '../src/chromeFind';
 import type { ToolsConfig } from '../src/config';
@@ -98,7 +98,8 @@ describe('finding Chrome', () => {
     const machine: ChromeMachine = { playwrightRoots: [shared], installs: () => [installed] };
     const probe = probeOn(env({ PLAYWRIGHT_BROWSERS_PATH: join(ROOT, 'no-cache') }), noTools, machine);
     expect(probe).toMatchObject({ path: shell, source: 'playwright' });
-    expect(probe.searched.join('\n')).toContain(`${shared}/chromium*-*/…`);
+    // the report writes `~` for the person's own home, and TMPDIR may lie inside it
+    expect(probe.searched.join('\n')).toContain(`${basename(shared)}/chromium*-*/…`);
     rmSync(join(shared, 'chromium_headless_shell-1300'), { recursive: true });
     expect(probeOn(env(), noTools, machine)).toMatchObject({ path: installed, source: 'system' });
   });

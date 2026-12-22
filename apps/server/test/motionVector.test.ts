@@ -1,7 +1,7 @@
 /**
  * `export --as lottie | dotlottie | svg` end to end: a motion piece measured in this
  * machine's Chrome by the built runtime, the files written by core's writers and read
- * back here. Skipped where there is no Chrome or the sandbox is not built (`pnpm build`).
+ * back here. Skipped where there is no Chrome, its sandbox cannot start or the runtimes are not built (`pnpm build`).
  */
 import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -10,10 +10,27 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 import { FORMATS, exportProject } from '../src/commands';
-import { findChrome } from '../src/chrome';
+import { findChrome, launchBrowser } from '../src/chrome';
 import { SANDBOX_DIST } from '../src/layout';
 
-const ready = !!findChrome() && existsSync(join(SANDBOX_DIST, 'motion.js')) && existsSync(join(SANDBOX_DIST, 'export.js'));
+/** Whether this machine refuses Chrome its own sandbox. Any other failure to start is left to fail the tests. */
+async function sandboxBlocked(chrome: string): Promise<boolean> {
+  const run = launchBrowser({ chrome, tmp: await mkdtemp(join(tmpdir(), 'td-probe-')), timeoutMs: 30_000 });
+  try {
+    await run.page();
+    return false;
+  } catch {
+    return run.cdp.sandboxBlocked;
+  } finally {
+    await run.close();
+  }
+}
+
+const chrome = findChrome();
+const built = existsSync(join(SANDBOX_DIST, 'motion.js')) && existsSync(join(SANDBOX_DIST, 'export.js'));
+const blocked = !!chrome && built && (await sandboxBlocked(chrome));
+if (blocked) console.warn(`motion vector export skipped: ${chrome} has no usable sandbox here (DC_CHROME names another; DC_CHROME_SANDBOX=0 opts out)`);
+const ready = !!chrome && built && !blocked;
 const ctx = { lang: 'en' as const };
 
 describe('motion vector export from the command line', () => {

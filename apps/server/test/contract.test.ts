@@ -264,7 +264,8 @@ afterAll(async () => {
     (server as { closeAllConnections?: () => void }).closeAllConnections?.();
     await new Promise<void>((ok) => server.close(() => ok()));
   }
-  await rm(root, { recursive: true, force: true });
+  // the automatic version snapshot may still be writing under `.history/` as the folder goes
+  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   delete process.env.DC_PROJECTS;
   delete process.env.DC_CONFIG;
   delete process.env.DC_BASE_PATH;

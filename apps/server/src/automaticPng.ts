@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { canvasBoardStems, isBoardFile, parseCanvas, pngRevision, projectRoute, type PngTask } from '@dc/core';
 import { translator } from '@dc/i18n';
-import type { Ctx, Project } from './commands';
+import type { Ctx, Project } from './commandContext';
 import { PageExportError, type PageJob, type PageResult } from './pageExport';
 import { MAX_PNG, verifyPng } from './pngQueue';
 import { dispatchPng } from './routes/png';
