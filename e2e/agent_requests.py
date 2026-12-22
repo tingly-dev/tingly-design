@@ -89,6 +89,7 @@ async def run(b, lang):
     # whose reach on files cannot be told, is refused before anyone is asked
     args = started[-1]['args'] if started else []
     allowed = args[args.index('--allowedTools') + 1].split(',') if '--allowedTools' in args else []
+    check(f'{lang}: the run loads no settings file', '--setting-sources=' in args, args)
     check(f'{lang}: the run gets no bare file tool and no acceptEdits', args[args.index('--permission-mode') + 1] == 'default' and allowed and not any(t in ('Read', 'Edit', 'Write', 'Glob', 'Grep') for t in allowed) and any(t.startswith('Edit(//') for t in allowed), str(allowed))
     await box.fill('FAKE_ASK: Bash')
     await box.press('Enter')

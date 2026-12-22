@@ -87,12 +87,13 @@ export function imageEndpoint(draft?: AiSaved): { baseUrl: string; key: string; 
 const claudeEnvKey = (): string => (process.env.DC_CLAUDE_API_KEY || '').trim();
 
 /** What `claude` is started with, by the tab chosen: its own sign-in leaves the environment alone, the others point it at an address with a key. */
-export function claudeLaunch(): { env: Record<string, string>; unset: string[]; model: string } {
+/** `own`: the run brings its own address and key; false when it is left to the claude command's sign-in. */
+export function claudeLaunch(): { env: Record<string, string>; unset: string[]; model: string; own: boolean } {
   const c = aiResolved().claude;
   // a model the config names is passed on even to the sign-in; a tab's own model only makes sense through its connection
   const model = c.model.value;
   // the sign-in is the claude command's own: a key or address in this server's environment must not take its place
-  if (c.mode.value === 'local') return { env: {}, unset: ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'], model };
+  if (c.mode.value === 'local') return { env: {}, unset: ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'], model, own: false };
   const out: Record<string, string> = {};
   if (c.launchUrl) out.ANTHROPIC_BASE_URL = c.launchUrl;
   const key =
@@ -107,7 +108,7 @@ export function claudeLaunch(): { env: Record<string, string>; unset: string[]; 
   // what the tab does not set is not left to the environment either: its own token, not a host's key meant for another address
   const own = c.mode.value === 'box' || (c.mode.source !== 'env' && c.custom.key.source !== 'env');
   const unset = own ? ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'].filter((k) => !(k in out)) : [];
-  return { env: out, unset, model };
+  return { env: out, unset, model, own: true };
 }
 
 export async function boxReachable(): Promise<boolean> {

@@ -17702,6 +17702,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       tools: agentToolSet(allowedTools),
       disallowedTools: rules.deny,
       permissionMode: rules.permissionMode,
+      settingSources: "",
       scope
     };
   }

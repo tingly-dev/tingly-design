@@ -18,12 +18,15 @@ import (
 // AgentBrief is what a host's agent starts with: the built-in run's prompt,
 // system prompt and tools, the project folder and the skills folder to add.
 // A host's agent must keep the boundary the brief gives (.design/agent-scope.md):
-// start it with exactly PermissionMode, Tools, AllowedTools, DisallowedTools and
-// AddDirs, and refuse, before asking anyone, every tool request Scope does not cover.
+// start it with exactly SettingSources, PermissionMode, Tools, AllowedTools,
+// DisallowedTools and AddDirs, and refuse, before asking anyone, every tool request Scope does not cover.
 type AgentBrief struct {
 	Dir             string     `json:"dir"`
 	Prompt          string     `json:"prompt"`
 	SystemPrompt    string     `json:"systemPrompt"`
+	// SettingSources is --setting-sources: always "", and always passed, so no
+	// settings file adds a permission rule or a hook (see AgentRun).
+	SettingSources  string     `json:"settingSources"`
 	PermissionMode  string     `json:"permissionMode"`
 	Tools           []string   `json:"tools"`
 	AllowedTools    []string   `json:"allowedTools"`

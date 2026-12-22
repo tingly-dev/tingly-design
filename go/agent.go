@@ -36,6 +36,12 @@ type AgentRun struct {
 	// The file boundary (.design/agent-scope.md). A runner passes every field
 	// as given and never widens it: no acceptEdits or bypassPermissions, no
 	// bare Read/Edit/Write rule, no tool beyond Tools.
+	// SettingSources is --setting-sources and is always "". Pass the flag with
+	// the empty value; leaving it out loads the user's, the project's and the
+	// local settings files, whose allow rules and hooks widen the boundary.
+	// With none loaded the runner passes what it needs from them itself (env,
+	// --model, an apiKeyHelper through --settings), never permissions or hooks.
+	SettingSources  string
 	PermissionMode  string     // --permission-mode: "default", so an edit needs an AllowedTools rule
 	Tools           []string   // --tools: the built-in tools that exist in the run
 	AllowedTools    []string   // --allowedTools: edit rules for the project folder, exact commands
@@ -281,7 +287,7 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "writeFailed")
 		return
 	}
-	run.spec = AgentRun{Dir: abs, Prompt: brief.Prompt, SystemPrompt: brief.SystemPrompt, PermissionMode: brief.PermissionMode, Tools: brief.Tools,
+	run.spec = AgentRun{Dir: abs, Prompt: brief.Prompt, SystemPrompt: brief.SystemPrompt, SettingSources: brief.SettingSources, PermissionMode: brief.PermissionMode, Tools: brief.Tools,
 		AllowedTools: brief.AllowedTools, DisallowedTools: brief.DisallowedTools, AddDirs: []string{filepath.Join(skills, ".claude", "skills")}, Scope: brief.Scope}
 	h.agents.mu.Lock()
 	h.agents.runs[id] = run

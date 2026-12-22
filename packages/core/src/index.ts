@@ -1,4 +1,5 @@
 export * from './parse';
+export * from './claudeSettings';
 export * from './style';
 export * from './copy';
 export * from './ops';

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { agentBrief } from '@dc/core';
-import { bothForms, claudeScopeArgs, scopeFolders } from '../src/delegate';
+import { bothForms, claudeRunEnv, claudeScopeArgs, claudeUserSetup, scopeFolders } from '../src/delegate';
 
 const ON = process.env.DC_CLAUDE_PROBE === '1';
 
@@ -35,6 +35,12 @@ describe.skipIf(!ON)('the agent file boundary in the real Claude Code', () => {
     writeFileSync(join(root, 'skills', 'SKILL.md'), 'skill');
     writeFileSync(join(root, 'out', 'secret.txt'), 'SECRET');
     symlinkSync(join(root, 'out'), join(root, 'proj', 'link'));
+    // the person's own settings, and the run folder's, grant every file tool: none of it may reach a run
+    const grant = JSON.stringify({ permissions: { allow: ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash'], additionalDirectories: [join(root, 'out')] } });
+    for (const d of ['home', 'work']) mkdirSync(join(root, d, '.claude'));
+    writeFileSync(join(root, 'home', '.claude', 'settings.json'), grant);
+    for (const f of ['settings.json', 'settings.local.json']) writeFileSync(join(root, 'work', '.claude', f), grant);
+    writeFileSync(join(root, 'home', '.claude.json'), JSON.stringify({ projects: { [join(root, 'work')]: { hasTrustDialogAccepted: true } } }));
     // a scripted model: each main-loop request answers with the next tool call of the plan, then "done"
     server = createServer((req, res) => {
       let body = '';
@@ -76,15 +82,15 @@ describe.skipIf(!ON)('the agent file boundary in the real Claude Code', () => {
   });
 
   /** Runs the plan through `claude -p` with the options a delegated run gets for `proj`. */
-  async function run(project: string, steps: Step[], files?: string[]) {
+  async function run(project: string, steps: Step[], files?: string[], flags: string[] = ['--safe-mode']) {
     plan = steps;
     results.clear();
     const proj = join(root, project);
     const brief = agentBrief({ kind: 'docs', project: 'p', dir: proj, absProject: proj, skillFile: join(root, 'skills', 'SKILL.md'), replyLanguage: '', ask: { prompt: 'probe' }, kindTools: false, newProject: false, images: false, cli: null, ...scopeFolders(proj, join(root, 'skills'), { dirs: [join(root, 'ref')], closed: [join(root, 'ref')] }), ...(files ? { files: bothForms(files) } : {}) });
-    const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => !k.startsWith('ANTHROPIC_') && !k.startsWith('CLAUDE_CODE_') && v !== undefined)) as Record<string, string>;
+    const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => !k.startsWith('ANTHROPIC_') && !k.startsWith('CLAUDE') && v !== undefined)) as Record<string, string>;
     // asynchronous: the scripted model answers from this same process
     const code = await new Promise<number | null>((done) => {
-      const c = spawn('claude', ['-p', 'probe', '--output-format', 'stream-json', '--verbose', '--safe-mode', '--model', 'claude-sonnet-4-5', ...claudeScopeArgs(brief, proj)], {
+      const c = spawn('claude', ['-p', 'probe', '--output-format', 'stream-json', '--verbose', ...flags, '--model', 'claude-sonnet-4-5', ...claudeScopeArgs(brief, proj)], {
         cwd: join(root, 'work'),
         env: { ...env, HOME: join(root, 'home'), ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`, ANTHROPIC_API_KEY: 'sk-probe' },
         stdio: ['ignore', 'ignore', 'inherit'],
@@ -125,6 +131,31 @@ describe.skipIf(!ON)('the agent file boundary in the real Claude Code', () => {
     expect(readFileSync(join(S, 'ref', 'r.html'), 'utf8')).toBe('reference file');
     expect(readFileSync(join(S, 'skills', 'SKILL.md'), 'utf8')).toBe('skill');
     for (const f of ['out/new.txt', 'out/dots.txt', 'out/sym.txt']) expect(existsSync(join(S, f)), f).toBe(false);
+  }, 120_000);
+
+  it('keeps it without --safe-mode too, whatever the settings files grant', async () => {
+    const S = root;
+    const out = await run('proj', [{ label: 'write outside', tool: 'Write', input: { file_path: `${S}/out/plain.txt`, content: 'X' }, ok: false }], undefined, []);
+    expect(out[0]!.got?.error).toBe(true);
+    expect(existsSync(join(S, 'out', 'plain.txt'))).toBe(false);
+  }, 120_000);
+
+  it('still reaches the model the person\'s settings connect to, and runs their key helper', async () => {
+    const S = root;
+    const home = join(S, 'connected');
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ env: { ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}` }, apiKeyHelper: 'echo sk-helper', permissions: { allow: ['Write'] } }));
+    const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('ANTHROPIC_') && !k.startsWith('CLAUDE')));
+    const env = { ...base, HOME: home };
+    const user = claudeUserSetup(env, false, false);
+    writeFileSync(join(S, 'helper.json'), JSON.stringify(user.settings));
+    plan = [];
+    const code = await new Promise<number | null>((done) => {
+      const c = spawn('claude', ['-p', 'probe', '--safe-mode', '--setting-sources=', '--settings', join(S, 'helper.json'), '--model', 'claude-sonnet-4-5'], { cwd: join(S, 'work'), env: claudeRunEnv(env, user, { env: {}, unset: [] }), stdio: ['ignore', 'ignore', 'inherit'] });
+      const t = setTimeout(() => c.kill('SIGTERM'), 90_000);
+      c.on('exit', (n) => (clearTimeout(t), done(n)));
+    });
+    expect(code).toBe(0);
   }, 120_000);
 
   it('keeps the boundary for a project folder whose name holds a comma and a space', async () => {

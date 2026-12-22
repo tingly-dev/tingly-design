@@ -1,8 +1,8 @@
 import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AgentSession, acquireLease, approvalsFor, agentBrief, agentFolderName, agentMakesImages, agentSkillName, claudeControlResponse, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind } from '@dc/core';
+import { AgentSession, acquireLease, approvalsFor, agentBrief, agentFolderName, agentMakesImages, agentSkillName, claudeControlResponse, userClaudeCarry, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind, type UserClaudeCarry } from '@dc/core';
 import type { Language } from '@dc/i18n';
 import { replyLanguage } from './i18n';
 import { PROJECTS_DIR, ROOT } from './layout';
@@ -257,14 +257,42 @@ export function scopeFolders(absProject: string, skills: string, refs: { dirs: s
   return { readDirs: bothForms([skills, ...refs.dirs]), writeDirs: bothForms([absProject, ...(linked ? [linked] : [])]).filter((d) => d !== absProject), denyDirs: bothForms(deny) };
 }
 
+/** The person's Claude Code folder, where their settings and global CLAUDE.md are. */
+const claudeHome = (env: NodeJS.ProcessEnv): string => env.CLAUDE_CONFIG_DIR || join(env.HOME || env.USERPROFILE || homedir(), '.claude');
+
+const readText = (file: string): string => {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * What a run takes from the person's own Claude Code setup, which it no longer loads itself
+ * (core's `userClaudeCarry`), and their global CLAUDE.md when they asked for it to apply.
+ */
+export function claudeUserSetup(env: NodeJS.ProcessEnv, ownConnection: boolean, seeGlobal: boolean): UserClaudeCarry & { memory: string } {
+  const dir = claudeHome(env);
+  return { ...userClaudeCarry(readText(join(dir, 'settings.json')), ownConnection), memory: seeGlobal ? readText(join(dir, 'CLAUDE.md')).trim() : '' };
+}
+
+/** The environment of a run: this server's, the person's settings' over it, the chosen connection over both. */
+export function claudeRunEnv(env: NodeJS.ProcessEnv, user: { env: Record<string, string> }, launch: { env: Record<string, string>; unset: string[] }): NodeJS.ProcessEnv {
+  const drop = new Set(['DC_PNG_WORKER_KEY', 'DC_PNG_CALLER_KEY', ...launch.unset]);
+  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => !drop.has(k))), ...user.env, ...launch.env };
+}
+
 /**
  * Claude Code's options for a brief's file boundary (.design/agent-scope.md): `default` permission mode,
  * only the brief's tools, its edit rules and denials, and every folder it may read added. The folder
  * Claude Code runs in is the run's own and is not part of it.
  */
-export function claudeScopeArgs(brief: Pick<AgentBrief, 'permissionMode' | 'tools' | 'allowedTools' | 'disallowedTools' | 'scope'>, absProject: string): string[] {
+export function claudeScopeArgs(brief: Pick<AgentBrief, 'settingSources' | 'permissionMode' | 'tools' | 'allowedTools' | 'disallowedTools' | 'scope'>, absProject: string): string[] {
   const dirs = [...new Set([absProject, ...brief.scope.write, ...brief.scope.read])];
   return [
+    // no settings file of anyone's: its permission rules and hooks would widen the boundary
+    `--setting-sources=${brief.settingSources}`,
     '--permission-mode',
     brief.permissionMode,
     // only the file tools (and the shell for the exact commands) exist in the run
@@ -300,9 +328,14 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   // stdin and the system prompt in a file (.design/claude-locate.md §3.1). Elsewhere the one-shot argv form is
   // unchanged; streaming input always takes the prompt on stdin.
   const winText = process.platform === 'win32';
-  const systemText = brief.systemPrompt;
+  const seeGlobal = aiResolved().claude.seeGlobalConfig;
+  const launch = claudeLaunch();
+  const user = claudeUserSetup(process.env, launch.own, seeGlobal);
+  // the person's global instructions, when they asked for them: with no setting source loaded they go in by hand
+  const systemText = user.memory ? `${brief.systemPrompt}\n\nThe person's own global instructions (their CLAUDE.md):\n${user.memory}` : brief.systemPrompt;
   let systemFile: string | null = null;
-  if (winText) {
+  // a CLAUDE.md can be longer than one argument may be, so it rides in the file too
+  if (winText || user.memory) {
     try {
       systemFile = join(tmpdir(), `dc-claude-system-${randomUUID()}.txt`);
       writeFileSync(systemFile, systemText, 'utf8');
@@ -323,10 +356,21 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     systemFile ? '--append-system-prompt-file' : '--append-system-prompt',
     systemFile ?? systemText,
   ];
-  // a clean run by default: no user CLAUDE.md, skills, hooks, plugins or MCP servers. The settings dialog can hand them back.
-  if (!aiResolved().claude.seeGlobalConfig) args.push('--safe-mode');
-  const launch = claudeLaunch();
-  if (launch.model) args.push('--model', launch.model);
+  // a clean run by default: no CLAUDE.md, skills, plugins or MCP servers. The settings dialog can hand them back.
+  if (!seeGlobal) args.push('--safe-mode');
+  const model = launch.model || user.model;
+  if (model) args.push('--model', model);
+  // only the commands that produce credentials, in a file outside the run's folder: a command line is readable by others
+  let settingsFile: string | null = null;
+  if (user.settings) {
+    try {
+      settingsFile = join(tmpdir(), `dc-claude-settings-${randomUUID()}.json`);
+      writeFileSync(settingsFile, JSON.stringify(user.settings), { encoding: 'utf8', mode: 0o600 });
+      args.push('--settings', settingsFile);
+    } catch {
+      settingsFile = null;
+    }
+  }
   const argsFor = (mode: 'stream' | 'oneshot', resumeId: string | undefined) => {
     const a = [...args];
     // Windows one-shot reads the prompt from stdin; elsewhere it rides on the command line
@@ -346,7 +390,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   const started = Date.now();
   // the turn's rules (attempts, messages sent into it, its record and events) are core's; this is only the I/O
   const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin', scope: brief.scope });
-  const meta = { run: id, project, kind, model: launch.model ?? 'default', promptChars: req.prompt.length, attachments: req.attachments?.length ?? 0, continued: !!resume };
+  const meta = { run: id, project, kind, model: model || 'default', promptChars: req.prompt.length, attachments: req.attachments?.length ?? 0, continued: !!resume };
   busyIn(project);
 
   let child: ReturnType<typeof spawnClaude> | null = null;
@@ -437,9 +481,10 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
       case 'ended':
         clearTimeout(timeout);
         children.delete(id);
-        if (systemFile) {
+        for (const file of [systemFile, settingsFile]) {
+          if (!file) continue;
           try {
-            rmSync(systemFile, { force: true });
+            rmSync(file, { force: true });
           } catch {
             // a leftover file in the system temp folder is harmless
           }
@@ -458,7 +503,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     try {
       c = spawnClaude(claudeCommand().path ?? 'claude', argsFor(mode, resumeId), {
         cwd: workspace.dir,
-        env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'DC_PNG_WORKER_KEY' && k !== 'DC_PNG_CALLER_KEY' && !launch.unset.includes(k))), ...launch.env, DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' },
+        env: { ...claudeRunEnv(process.env, user, launch), DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' },
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (e) {

@@ -14,6 +14,7 @@
 一处定义边界，三处执行：
 
 1. **边界是数据**：core `agentScope.ts` 的 `AgentScope {read, write, deny}`，纯函数、无 I/O，Node 直调、Go 经 Goja。`agentBrief` 从 `absProject`、`readDirs`、`writeDirs`、`denyDirs` 组出 `scope`，并给出 Claude Code 的启动项：
+   - `settingSources: ''`（`--setting-sources ""`）：不加载任何用户、项目、本机的设置文件。规则引擎会把设置里的允许规则和启动参数里的规则合在一起，`--safe-mode` 不忽略它们；只要加载设置，这里给出的范围就不是全部权限。见下文“设置文件”。
    - `permissionMode: 'default'`，从不用 `acceptEdits` / `bypassPermissions`；
    - `tools`：运行里只存在 `Read, Edit, Write, Glob, Grep`，有确切命令时加 `Bash`（不再有 Task、Web、MCP 等默认工具）；
    - `allowedTools`：每个可写目录一条 `Edit(//abs/**)`（`//` 是 Claude Code 的绝对路径写法，Windows 盘符写成 `//c/…`），然后是原来的确切命令；没有任何不带路径的文件工具。读取不需要规则：Claude Code 默认可读工作目录和 `--add-dir`。
@@ -28,6 +29,25 @@
    - 没有 `scope` 时只有这些不碰文件的工具能问人。
 
 所以审批只能在边界之内做决定，不能扩大边界；无法保证时拒绝。
+
+## 设置文件
+
+不加载设置文件，同时丢掉了用户在里面配置的连接方式。后端把需要的部分显式传回去，其余一概不读（core `userClaudeCarry`，只看用户的 `settings.json`，尊重 `CLAUDE_CONFIG_DIR`）：
+
+| 内容 | 传法 |
+| --- | --- |
+| `env`（网关地址、令牌、模型映射、代理、证书） | 子进程环境变量 |
+| `model` | `--model`（对话框里指定的模型优先） |
+| `apiKeyHelper`、`awsAuthRefresh`、`awsCredentialExport`、`gcpAuthRefresh` | `--settings` 指向运行目录之外、仅本人可读的临时文件，运行结束删除 |
+| `permissions`、`hooks`、插件及其他 | 不传 |
+
+连接由本产品决定时（对话框里选了 Tingly Box 或自定义地址，或由启动环境变量推出），设置里的地址、凭据、云厂商开关和取凭据命令都不传，以对话框为准。登录凭据（OAuth）不在设置文件里，不受影响。企业托管设置仍由 Claude Code 强制加载。
+
+“让 Claude Code 看到我的全局配置”打开时不加 `--safe-mode`；由于用户级记忆随设置来源一起不再加载，Node 把用户的全局 `CLAUDE.md` 原文接在系统提示后面（其中的 `@` 引用不展开）。权限规则和 hooks 仍然不生效：这个开关管的是指示，不是权限。
+
+考虑过的另一种做法是保留用户设置、只靠会话层闸门拦截：不成立，允许规则命中的工具调用根本不会发出审批请求。
+
+Go 端和自带 agent 的宿主不经过上面的传回逻辑，由宿主自己提供连接与模型。
 
 ## 单个文件的授权
 
@@ -46,14 +66,14 @@
 
 宿主自己的 agent（`POST P/agent/brief`、Go `Handler.Brief`）和 Go 的 `AgentRunner` 拿到同一份边界，必须：
 
-- 原样使用 `permissionMode`、`tools`、`allowedTools`、`disallowedTools`、`addDirs` 启动；不得改成 `acceptEdits` / `bypassPermissions`，不得加不带路径的 `Read` / `Edit` / `Write` / `Glob` / `Grep` 规则或别的工具，不得加载会放宽权限的用户设置。
+- 原样使用 `settingSources`（空字符串也要传：`--setting-sources ""`）、`permissionMode`、`tools`、`allowedTools`、`disallowedTools`、`addDirs` 启动；不得改成 `acceptEdits` / `bypassPermissions`，不得加不带路径的 `Read` / `Edit` / `Write` / `Glob` / `Grep` 规则或别的工具，不得用别的途径（`--settings`、`--setting-sources user` 等）把权限规则或 hooks 带回来。
 - 若有审批渠道：先用 `scope` 判定每个请求（同 `scopeVerdict` 的规则；Go 的 runner 把请求交回 handler 时，handler 已经替它做了），边界外和无法判定的请求直接拒绝，不出卡片；“本次都允许”只对边界内的请求生效。
 - 做不到以上任何一条时，不应启动 agent。
 
 ## 适用范围与剩余限制
 
 - 只覆盖文件边界。允许的确切命令（`node scripts/new-project.mjs`、`image-gen`、`dash-query`、`tingly-design.mjs check|export|motion`）本身在项目内读写，靠脚本自己的参数校验；Claude Code 会拆开复合命令并拒绝重定向到外面（实测），但脚本内部行为不在本层。
-- 设置里“让 Claude Code 看到我的全局配置”打开时不加 `--safe-mode`，用户自己的 `settings.json` 里的允许规则、hooks、MCP 仍会生效，可能放宽边界；这是用户的显式选择。
+- “让 Claude Code 看到我的全局配置”打开时，用户自己配置的 MCP 服务器会启动（它们是用户的进程，不受本层约束）；agent 对 MCP 工具的调用仍按“无法判定”拒绝。
 - 子项目在项目目录里，按规则可写；只靠提示词约束“与本次请求无关时不碰”。
 - Windows 的盘符规则写法与大小写处理没有在真机上验证。
 - 闸门基于请求里的路径做字面判定（解析 `..`，不解析链接）；链接由 Claude Code 自己的规则引擎处理。宿主若用别的 agent，需自行保证同等的链接处理。
