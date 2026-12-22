@@ -8,6 +8,9 @@ import sys
 from pathlib import Path
 from playwright.sync_api import Error, sync_playwright, expect
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script's folder out
+from stable import shield
+
 runtime = Path(__file__).resolve().parents[3] / 'packages/sandbox/dist/runtime.js'
 PATH = 'uploads/pic.svg'
 
@@ -31,6 +34,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch()
     for kind, files in [(k, f) for k, f in KINDS.items() if k in (sys.argv[2:] or KINDS)]:
         page = browser.new_page()
+        shield(page, sys.argv[1])
         errors, reads, held = [], [], []
         page.on('pageerror', lambda e: errors.append(e))
         page.route('**/static/sandbox/runtime.js', lambda route: route.fulfill(path=runtime))

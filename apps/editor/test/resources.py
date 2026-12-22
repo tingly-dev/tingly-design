@@ -7,6 +7,8 @@ from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[3]
 sandbox = root / 'packages/sandbox/dist'
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script's folder out
+from stable import shield
 shots = os.getenv('RESOURCE_SHOTS')
 files = {
     'poster': {
@@ -32,6 +34,7 @@ with sync_playwright() as pw:
         legacy = caps is None
         raw = legacy or caps.get('assets') is True
         page = browser.new_page(locale='en-US')
+        shield(page, sys.argv[1])
         errors, calls = [], []
         page.on('pageerror', lambda e: errors.append(e))
         page.route('**/static/sandbox/runtime.js', lambda route: route.fulfill(path=sandbox / 'runtime.js'))
@@ -63,7 +66,7 @@ with sync_playwright() as pw:
 
         page.route('**/service/api/**', service)
         page.goto(sys.argv[1] + '/test/host.html')
-        page.wait_for_function('!!window.mount')
+        page.wait_for_function('typeof window.mount === "function"')
         def mount(name):
             page.evaluate('([p,hide]) => mount(p, {features:{agent:false,git:false,...(hide ? {export:false} : {})}})', [name, hide])
         if caps and caps.get('assets') is False:
@@ -72,7 +75,7 @@ with sync_playwright() as pw:
             assert image.evaluate('async i => { await i.decode(); return i.naturalWidth === 1 }')
             assert 'projects/poster/raw/assets/pixel.png' in calls
         mount('system')
-        page.locator('.dsnav .navi').nth(6).click(timeout=15000)
+        page.locator('.dsnav [data-view=assets]').click(timeout=15000)
         expect(page.locator('.dsview input[type=file]')).to_have_count(int(legacy))
         if not legacy:
             expect(page.locator('.dsview')).to_contain_text('You can’t list or upload assets here.')
@@ -81,7 +84,7 @@ with sync_playwright() as pw:
             assert 'projects/system/assets' in calls
         if shots and caps == {}:
             page.locator('.app.ds').screenshot(path=Path(shots) / '817-assets.png')
-        page.locator('.dsnav .navi').nth(2).click()
+        page.locator('.dsnav [data-view=type]').click()
         expect(page.locator('.dsview input[type=file]')).to_have_count(int(legacy))
         mount('report')
         state = page.frame_locator('.dashframe').locator('#state')
@@ -104,8 +107,13 @@ with sync_playwright() as pw:
             assert '42' in download.value.path().read_text()
         if not raw:
             expect(page.locator('.sview')).to_contain_text('Data files can’t be read here.')
-        # Outlast the debounced report; omission must still write it on legacy Node.
-        page.wait_for_timeout(1900)
+        # The report is debounced: legacy Node must get it, the others must still not have it once that has passed.
+        for _ in range(100 if legacy else 0):
+            if 'projects/report/runs' in calls:
+                break
+            page.wait_for_timeout(100)
+        if not legacy:
+            page.wait_for_timeout(1900)
         assert ('projects/report/runs' in calls) == legacy, calls
         assert not errors, errors
         print('PASS', caps, 'hide exports:', hide)
@@ -114,6 +122,7 @@ with sync_playwright() as pw:
     # A partially upgraded server must not take down neighboring cards. No
     # optional management requests even when writes and raw reads are enabled.
     page = browser.new_page()
+    shield(page, sys.argv[1])
     calls, errors = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
     legacy_copy = False
@@ -139,6 +148,7 @@ with sync_playwright() as pw:
         return route.abort()
     page.route('**/api/**', portal)
     page.goto(sys.argv[1])
+    page.locator('button[data-view=grid]').click()  # the list view, the default, draws no previews
     expect(page.locator('.specimen')).to_have_count(2)
     expect(page.locator('[data-new-menu], [data-more]')).to_have_count(0)
     page.locator('[data-tab=design]').click()

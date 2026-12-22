@@ -49,6 +49,8 @@ SUITES = {
     'attach': 'build', 'run_feed': 'build', 'ds_ask': 'build', 'chat_panel': 'build', 'chat_copy': 'build', 'side_resize': 'build', 'import_here': 'build', 'import_board': 'build', 'linked_page': 'build',
     'check_snapshots': 'build',
     'embed': 'bundle',
+    # the browser checks kept in apps/editor/test; each starts what it needs, after the groups above have stopped theirs
+    'editor_host': 'own', 'backend_node': 'own', 'backend_go': 'own',
     'delegate': 'real',
     # a self-contained large-project benchmark: its own fixtures, server and editor (scripts/make-perf-projects.mjs)
     'perf': 'perf',
@@ -65,9 +67,10 @@ WEIGHTS = {'baseline': 60, 'pptx': 82, 'export_menu': 81, 'copy_png': 69, 'proto
            'export_image': 37, 'folders': 36, 'chat_copy': 35, 'side_resize': 33, 'folder_groups': 32,
            'i18n': 31, 'ds': 30, 'element_move': 30, 'e2e': 27, 'dialogs': 27, 'docs': 26, 'perf': 26,
            'import_here': 24, 'design_system_theme': 22, 'multi_select': 22, 'search': 21, 'palette': 20,
-           'cross_kind_pages': 20, 'post': 30, 'preview': 25}
+           'cross_kind_pages': 20, 'post': 30, 'preview': 25,
+           'editor_host': 105, 'backend_node': 250, 'backend_go': 330}
 WEIGHT_DEFAULT = 15
-GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'real', 'perf']
+GROUP_ORDER = ['dev', 'dev-bare', 'fake-claude', 'build', 'bundle', 'own', 'real', 'perf']
 
 
 def say(msg): print(msg, flush=True)
