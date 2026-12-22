@@ -3,7 +3,7 @@ import { attr } from '@dc/core';
 import { api, canCallApi } from '../../api';
 import { imageData, projectPicture } from '../../projectPicture';
 import { parsed } from '../../parseDoc';
-import { host, supports } from '../../sdk/runtime';
+import { host, supports, type EditorHost } from '../../sdk/runtime';
 
 /** Capture the project and client together: a later host must never service this read. */
 export function slideImageReader(project: string | null) {
@@ -42,30 +42,40 @@ export function useBoardImages(project: string | null, sources: (string | undefi
   return useImageMap(project, paths, revs);
 }
 
-/** Pictures already read, by project, path and that path's revision; the newest per path is kept
- * apart, so a frame shows the picture it has while a changed one is read again. */
-const readCache = new Map<string, string>();
-const newest = new Map<string, string>();
+/** Pictures one mounted session has read, by project, path and that path's revision; the newest per
+ * path is kept apart, so a frame shows the picture it has while a changed one is read again. */
+interface PictureCache { read: Map<string, string>; newest: Map<string, string> }
+/** One cache per mounted editor (its client and project), never shared by name: another host, or the
+ * same one mounted again, has other bytes behind the same path. It goes when the session does. */
+const caches = new WeakMap<EditorHost, PictureCache>();
 const CACHE_LIMIT = 400;
 const at = (project: string, path: string) => `${project}\0${path}`;
 const keyOf = (project: string, path: string, rev: number) => `${at(project, path)}\0${rev}`;
 
-function remember(project: string, path: string, rev: number, data: string) {
-  readCache.set(keyOf(project, path, rev), data);
-  newest.set(at(project, path), data);
-  for (const cache of [readCache, newest]) while (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value as string);
+function cacheOf(session: EditorHost): PictureCache {
+  let cache = caches.get(session);
+  if (!cache) caches.set(session, (cache = { read: new Map(), newest: new Map() }));
+  return cache;
+}
+
+function remember(cache: PictureCache, project: string, path: string, rev: number, data: string) {
+  cache.read.set(keyOf(project, path, rev), data);
+  cache.newest.set(at(project, path), data);
+  for (const map of [cache.read, cache.newest]) while (map.size > CACHE_LIMIT) map.delete(map.keys().next().value as string);
 }
 
 /** undefined: nothing to read (unprotected or no pictures); null: reading a picture never read; else data URLs by
  * path (a picture being read again shows its previous data meanwhile). */
 function useImageMap(project: string | null, paths: string, revs: Record<string, number>) {
-  const read = useMemo(() => slideImageReader(project), [project]);
+  const session = host;
+  const cache = session && cacheOf(session);
+  const read = useMemo(() => slideImageReader(project), [project, session]);
   // each path at its own revision: what is read and what is drawn
   const want = paths ? paths.split('\n').map((p) => `${p}\0${revs[p.replace(/^\.\//, '')] ?? 0}`).join('\n') : '';
   const [done, setDone] = useState(0);
   useEffect(() => {
-    if (!read || !project || !want) return;
-    const todo = wanted(want).filter(({ path, rev }) => !readCache.has(keyOf(project, path, rev)));
+    if (!read || !cache || !project || !want) return;
+    const todo = wanted(want).filter(({ path, rev }) => !cache.read.has(keyOf(project, path, rev)));
     if (!todo.length) return;
     const ctl = new AbortController();
     void Promise.all(todo.map(async ({ path }) => {
@@ -73,21 +83,21 @@ function useImageMap(project: string | null, paths: string, revs: Record<string,
       catch { return 'data:,'; } // never retry an unauthorized read in the frame
     })).then((data) => {
       if (ctl.signal.aborted) return;
-      todo.forEach(({ path, rev }, i) => remember(project, path, rev, data[i]));
+      todo.forEach(({ path, rev }, i) => remember(cache, project, path, rev, data[i]));
       setDone((n) => n + 1);
     });
     return () => ctl.abort();
-  }, [read, project, want]);
+  }, [read, cache, project, want]);
   const images = useMemo(() => {
-    if (!project || !want) return null;
+    if (!cache || !project || !want) return null;
     const out: Record<string, string> = {};
     for (const { path, rev } of wanted(want)) {
-      const data = readCache.get(keyOf(project, path, rev)) ?? newest.get(at(project, path));
+      const data = cache.read.get(keyOf(project, path, rev)) ?? cache.newest.get(at(project, path));
       if (data === undefined) return null;
       out[path] = data;
     }
     return out;
-  }, [project, want, done]);
+  }, [cache, project, want, done]);
   return !read || !want ? undefined : images;
 }
 

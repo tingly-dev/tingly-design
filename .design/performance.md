@@ -151,7 +151,8 @@ and after, so the drop is the canvas work, not a throttled page.
   `frameRev`). The canvas's design-system fonts use the revision of the font files only. In the same
   case nothing redraws, and replacing one artboard's picture redraws that artboard alone. A protected
   host keeps every picture it read by path and revision, reads only the ones whose revision moved or
-  that were never read, and shows the previous data while a changed picture is read again.
+  that were never read, and shows the previous data while a changed picture is read again. That
+  memory belongs to one mounted session and goes with it (`apps/editor/test/image_cache.py`).
   `assetRev` stays the project-wide count for the lists of the folder (files pane, search). Checked by
   `apps/editor/test/assetRevs.test.ts` and `e2e/external_edit.py`'s "only the artboard that shows the
   picture draws again".
