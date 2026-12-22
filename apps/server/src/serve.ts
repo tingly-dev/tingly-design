@@ -207,6 +207,9 @@ function watchProjects() {
     }
   };
 
+  // a system out of watches (EMFILE, ENOSPC) costs live updates for what could not be watched, not the server:
+  // without a listener the watcher's error is an unhandled rejection, which ends the process
+  watcher.on('error', (error) => logWarn('watch.failed', { error: (error as Error).message }));
   let ready = false;
   watcher.on('ready', () => {
     ready = true;

@@ -12,10 +12,12 @@ import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, 
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
+import type { Ctx, Project } from './commandContext';
 import { call, EditorError, findEditor, ownEditor } from './running';
 import { createProject, HttpError, isProjectName, isSymlinkEntry, isUnusableSymlink, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
 
 export type Kind = ProjectKind;
+export type { Ctx, Project };
 /** Keep the accepted docs alias next to doc in the MCP enum, never in the wizard. */
 export const KINDS: Record<string, Kind> = {};
 for (const kind of PROJECT_KINDS) {
@@ -160,25 +162,6 @@ export class CommandError extends Error {
   ) {
     super(message);
   }
-}
-
-export interface Ctx {
-  lang: Language;
-  /** Called inside this editor's own server (its `/mcp`): pages are drawn by this editor, never by one started beside it. */
-  inServer?: boolean;
-  signal?: AbortSignal;
-  pngKey?: string;
-  /**
-   * Starts a server for a command that runs outside one (the command line). Set by `cli.ts`, so
-   * this module never imports `serve.ts`; the MCP path never needs it.
-   */
-  startEditor?: () => Promise<{ url: string; close(): Promise<void> }>;
-}
-
-export interface Project {
-  name: string;
-  dir: string;
-  kind: Kind;
 }
 
 export function expandHome(p: string): string {
