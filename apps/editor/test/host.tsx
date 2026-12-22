@@ -19,6 +19,23 @@ for (const target of [window, document] as EventTarget[]) {
   target.removeEventListener = (type, fn, options) => { if (fn) track(type).delete(fn); remove(type, fn, options); };
 }
 const streams = new Set<string>();
+/** A protected host per backend (image_cache.py): no raw reads, pictures come as bytes through this client only. */
+const protectedClients = new Map<string, ReturnType<typeof createApi>>();
+function protectedClient(backend: string) {
+  let found = protectedClients.get(backend);
+  if (!found) {
+    found = createApi({
+      call: (path, init) => fetch(`/${backend}/${path}`, init),
+      events(_path, data, status) {
+        Object.assign(window, { emitAsset: (path: string) => data(JSON.stringify({ type: 'assets', path })) });
+        status('open');
+        return () => {};
+      },
+    }, `${location.origin}/${backend}`);
+    protectedClients.set(backend, found);
+  }
+  return found;
+}
 const client = createApi({
   call: (path, init) => fetch('/service/' + path, init),
   events(path, data, status) {
@@ -40,6 +57,10 @@ Object.assign(window, {
     return [name, ...useToastStore.getState().toasts.map(t => t.text)];
   },
   streams,
+  /** null unmounts; the same project under another backend swaps the client in place */
+  mountProtected(backend: string | null, project = 'same') {
+    root.render(backend && <DesignProvider client={protectedClient(backend)} assetBase="/static"><DesignEditor project={project} /></DesignProvider>);
+  },
   mountBackend(project: string, token?: string, prefix = '') {
     const client = createDesignClient({ baseUrl: location.origin + prefix, token });
     root.render(<DesignProvider client={client}><DesignEditor project={project} /></DesignProvider>);
