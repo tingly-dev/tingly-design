@@ -6,12 +6,28 @@ import asyncio
 import json
 import os
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(REPO, 'projects')
+
+
+async def shielded_context(browser, **options):
+    """`browser.new_context` for a suite that the machine's network changes break: Chrome fails requests with
+    net::ERR_NETWORK_CHANGED when an interface comes or goes, so local requests are fetched by Playwright instead
+    (apps/editor/test/stable.py). A route of the suite hands over with route.fallback(). The event stream stays
+    with the browser and reconnects by itself; leave only its `NETWORK_CHANGED` console line out of the errors."""
+    sys.path.append(os.path.join(REPO, 'apps', 'editor', 'test'))
+    from stable import shield_context
+    context = await browser.new_context(**options)
+    await shield_context(context)
+    return context
+
+
+NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED'
 
 
 async def wait_for(pred, timeout=5.0, sleep=0.1, swallow=True):

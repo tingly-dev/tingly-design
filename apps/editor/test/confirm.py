@@ -4,9 +4,15 @@ import sys
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script's folder out
+from stable import shield
+
 root = Path(__file__).resolve().parents[3]
 with sync_playwright() as pw:
     page = pw.chromium.launch().new_page()
+    shield(page, sys.argv[1])
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
     page.route('**/static/sandbox/runtime.js', lambda r: r.fulfill(path=root / 'packages/sandbox/dist/runtime.js'))
 
     def service(route):
@@ -24,10 +30,11 @@ with sync_playwright() as pw:
     page.wait_for_function('!!window.mount')
     page.evaluate('''async () => {
         const editor = await import('/src/components/ConfirmDialog.tsx');
-        // Use the same module URL (including Vite's HMR timestamp) as the editor.
-        const kit = performance.getEntriesByType('resource').find(r =>
-            r.name.includes('/editor-kit/src/components/ConfirmDialog.tsx'));
-        const portal = await import(kit.name);
+        // Use the same module URL (including Vite's HMR timestamp) as the editor: read it from the editor's own import.
+        // (Not from performance entries: the editor loads more modules than that buffer keeps.)
+        const source = await (await fetch('/src/components/ConfirmDialog.tsx')).text();
+        const [, kit] = source.match(/["']([^"']*editor-kit\/src\/components\/ConfirmDialog\.tsx[^"']*)["']/);
+        const portal = await import(kit);
         window.answers = [];
         window.ask = (label, shared = false) => {
             (shared ? portal : editor).askConfirm(label).then(ok => answers.push([label, ok]));
@@ -69,3 +76,4 @@ with sync_playwright() as pw:
     expect(dialog).to_have_count(0)
     assert page.evaluate('answers') == [['A pending', False], ['B pending', False], ['Keep', True],
                                         ['Cancel', False], ['Replaced', False], ['Portal', False]]
+    assert not errors, errors
