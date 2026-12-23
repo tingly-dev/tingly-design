@@ -142,7 +142,7 @@ async def main():
         await dlg.locator('.wp-frame').screenshot(path=OUT + 'wechat-all-green.png')
         await pg.reload()
         await expect(pg.locator('.docbody h1')).to_have_text('一级标题 Heading 1', timeout=15000)
-        check('the editor shows the same look, from the same values', await pg.locator('.app.docs[data-wears]').count() == 1 and await pg.locator('.docbody a').first.evaluate('e => getComputedStyle(e).color') == 'rgb(7, 193, 96)')
+        check('the editor shows the same look, from the same values', await pg.locator('.app.docs[data-wears]').count() == 1 and await pg.locator('.docbody a').first.evaluate('e => getComputedStyle(e).color') == 'rgb(87, 107, 149)')
         await open_menu(pg)
         await pg.locator('[role=menuitem]:has-text("微信公众号…")').first.click()
         await expect(dlg.locator('iframe')).to_have_count(1, timeout=60000)

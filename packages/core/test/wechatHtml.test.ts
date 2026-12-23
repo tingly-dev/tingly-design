@@ -175,7 +175,7 @@ describe('looks: what you see is what you get', () => {
 
   it('a design system the doc wears is what the article follows: the WeChat look is green only because the doc wears it', () => {
     const html = markdownToWechat('## H\n\n> q\n\n[x](https://mp.weixin.qq.com/s/a)', { look: worn('wechat') }).html;
-    expect(html).toContain('color:#07c160');
+    expect(html).toContain('color:#576b95');
     expect(html).toContain('border-left:3px solid #07c160');
     // its page is carried with the article, so it reads the same wherever it lands
     expect(wechatStyles(worn('wechat')).root).toContain('background-color:#ffffff');

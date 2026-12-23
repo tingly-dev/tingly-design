@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { docLookFromSystem, docRoleReport, type DocRoleKind, type DsTokens } from '@dc/core';
 import { DocFrame } from './ReadmeDesigned';
+import { PlatformNote } from './PlatformNote';
 
 const KINDS: DocRoleKind[] = ['color', 'text', 'space', 'style'];
 
@@ -18,6 +19,7 @@ export function DocView({ t, theme }: { t: DsTokens; theme: string }) {
   return (
     <section className="dsview" aria-label={tr('ds.nav.doc')} data-testid="ds-doc">
       <p className="hint docintro">{tr('ds.doc.intro')}</p>
+      <PlatformNote t={t} theme={theme} />
       <div className="dssection" data-designed="">
         <div className="readme-designed">
           <DocFrame markdown={sample} tokens={t} theme={theme} title={tr('ds.doc.frameTitle')} />

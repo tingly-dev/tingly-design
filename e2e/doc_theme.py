@@ -78,7 +78,7 @@ async def main():
         text = open(readme, encoding='utf-8').read() if os.path.exists(readme) else ''
         check('a platform look keeps its own description beside the copy of its tokens, without html-ppt\'s credits', '07c160' in text and 'MIT License' not in text)
         look = await pg.evaluate("() => { const l = document.querySelector('.docbody a'); const p = document.querySelector('.docpage'); return { link: getComputedStyle(l).color, page: getComputedStyle(p).backgroundColor, h1: getComputedStyle(document.querySelector('.docbody h1')).fontSize, column: getComputedStyle(p).maxWidth, body: getComputedStyle(document.querySelector('.docbody p')).fontSize + '/' + getComputedStyle(document.querySelector('.docbody p')).lineHeight }; }")
-        check('the editor\'s page is the system\'s: its page colour, brand-coloured links, its heading and body sizes, line height and column', look['link'] == 'rgb(7, 193, 96)' and look['page'] == 'rgb(255, 255, 255)' and look['h1'] == '24px' and look['column'] == '805px' and look['body'] == '16px/28.8px', json.dumps(look))
+        check('the editor\'s page is the system\'s: its page colour, brand-coloured links, its heading and body sizes, line height and column', look['link'] == 'rgb(87, 107, 149)' and look['page'] == 'rgb(255, 255, 255)' and look['h1'] == '24px' and look['column'] == '805px' and look['body'] == '16px/28.8px', json.dumps(look))
         await expect(theme.locator('[data-theme-card="look-wechat/light"][aria-pressed=true]')).to_have_count(1)
         await open_theme()
         check('a worn theme shows its own faces read-only, with the way back', await theme.locator('[data-font-readonly=heading]').count() == 1 and await theme.locator('[data-font-readonly=body]').count() == 1 and await theme.locator('[data-font-body=serif]').count() == 0 and await theme.locator('[data-font-hint]').count() == 1)
@@ -116,7 +116,7 @@ async def main():
         # --- the HTML export reads the same values --------------------------------------------------
         await pg.keyboard.press('Escape')
         green_html = await html_export()
-        check('the HTML export is drawn from the same look', 'a{color:#07c160}' in green_html and 'html,body{background:#ffffff;}' in green_html and 'border-left:3px solid #07c160' in green_html)
+        check('the HTML export is drawn from the same look', 'a{color:#576b95}' in green_html and 'html,body{background:#ffffff;}' in green_html and 'border-left:3px solid #07c160' in green_html)
 
         # --- a dark system, with the text colours made for it ---------------------------------------
         await open_theme(systems=True)

@@ -132,6 +132,23 @@ export default {
     editLabel: 'Edit {{path}}',
     empty: 'Write the brand book here: content principles, visual foundations, iconography, with real examples; usage rules should name tokens.',
   },
+  platform: {
+    title: 'For {{name}}',
+    intro: 'This system is narrowed for the platform: the article is the doc as this system draws it, with what the platform keeps. The platform reads a column of {{column}}px.',
+    none: 'Nothing here the platform will change or draw badly.',
+    role: { text: 'text', link: 'links', muted: 'secondary text' },
+    name: { wechat: 'WeChat Official Account' },
+    code: {
+      fonts: 'The platform draws its own typeface: this system’s fonts are not carried into the article.',
+      dark: 'The page is dark: the platform inverts colours on its own, so check the article in its dark mode too.',
+      column: 'The text column is {{value}}px; the platform’s is {{expect}}px.',
+      body: 'Body text is {{value}}px; on a phone it reads best between {{min}} and {{max}}px.',
+      line: 'Line height {{value}} is under {{min}}: lines crowd on a phone.',
+      contrast: 'Contrast of {{role}} on the page is {{ratio}}:1, under {{min}}:1.',
+      refused: '{{element}} uses a gradient ({{value}}): the platform’s dark mode turns it unreadable. Use a plain colour.',
+      wide: '{{element}} is {{px}}px wide, wider than the {{column}}px column.',
+    },
+  },
   issues: {
     title: 'Parts of tokens.json that could not be read',
     none: 'No issues: every token can be read.',

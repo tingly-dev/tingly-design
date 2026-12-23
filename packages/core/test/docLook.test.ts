@@ -17,7 +17,7 @@ describe('the doc’s own look', () => {
 describe('the look a design system gives a doc', () => {
   it('fills the roles from the theme: page, text, line, card, brand, faces and corners', () => {
     const l = docLookFromSystem(system('wechat').tokens, 'light');
-    expect(l).toMatchObject({ page: '#ffffff', dark: false, ink: '#333333', muted: '#666666', faint: '#888888', rule: '#dddddd', ground: '#f6f8fa', link: '#07c160', radius: 6 });
+    expect(l).toMatchObject({ page: '#ffffff', dark: false, ink: '#333333', muted: '#666666', faint: '#888888', rule: '#dddddd', ground: '#f6f8fa', link: '#576b95', radius: 6 });
     expect(l.quote.bar).toBe('#07c160');
     expect(l.headingFont).toContain('PingFang');
     expect(l.headingFont).not.toContain('"');
@@ -109,7 +109,7 @@ describe('docLookOf', () => {
   it('wears the system and theme doc.json chose, when that system is installed', () => {
     const r = docLookOf(doc({ theme: { system: 'look-wechat', theme: 'light' } }), systems);
     expect(r.worn).toEqual({ system: 'look-wechat', theme: 'light', title: 'wechat' });
-    expect(r.look.link).toBe('#07c160');
+    expect(r.look.link).toBe('#576b95');
     expect(r.tokens).toBe(systems[0].tokens);
   });
 
@@ -125,7 +125,7 @@ describe('what the look becomes', () => {
   it('is the editor’s custom properties, with the text colour names for the page', () => {
     const v = docLookVars(l);
     expect(v['--look-page']).toBe('#ffffff');
-    expect(v['--look-link']).toBe('#07c160');
+    expect(v['--look-link']).toBe('#576b95');
     expect(v['--look-h1']).toBe('24px');
     expect(v['--look-size']).toBe('16px');
     expect(v['--look-line']).toBe('1.8');
@@ -138,7 +138,7 @@ describe('what the look becomes', () => {
   it('is the export’s stylesheet: the page, text, headings, table, code and quote of the look', () => {
     const css = docLookCss(l);
     expect(css).toContain('html,body{background:#ffffff;}');
-    expect(css).toContain('a{color:#07c160}');
+    expect(css).toContain('a{color:#576b95}');
     expect(css).toContain('th{background:#f6f8fa');
     expect(docLookCss(docOwnLook())).toContain('html,body{}');
     expect(docLookCss(docOwnLook())).toContain('a{color:#1d4ed8}');
