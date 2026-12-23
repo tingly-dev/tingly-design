@@ -96,6 +96,24 @@ Planes turned in perspective, with nothing 3D to build (a card flip, a tilted ti
 - `motion_edit` has `setDepth {target, depth|null}` and `setPersp {target, persp|null}`; `setKeys` takes the three new props.
 - Reference piece: `projects/tingly-design-flat3d-motion`.
 
+### Recipes and styles: one word for a whole piece
+
+Write the markup, then name the motion; don't hand-write the timing of common patterns. `motion_edit` (or `tingly-design motion edit`) takes
+
+- `{"op":"applyRecipe","scene":"s","recipe":"stagger-rise","targets":{"items":["a","b","c"]},"params":{"each":120}}` — expanded when written into the same attributes you would have typed (`data-in`, `data-stagger`, `data-keys`, `data-camera`, `data-depth` …), so the file stays plain and everything downstream (stage, player, exports, outline) sees only attributes. `data-recipe` on one element records what was applied; apply again with other `params` to change it (or edit the attributes by hand and drop the note).
+- `{"op":"setStyle","scene":"s","style":"calm"}` — a mood for the whole scene: `calm` (700 ms gentle, wide gaps, slow fades), `punchy` (320 ms snappy, tight gaps, push transition), `playful` (520 ms bouncy), `cinematic` (1 s, big gaps, long dissolves). Every entrance and exit (typing, counting and `slam` excepted) gets the style's duration and easing, `data-stagger` its gap, the scene its transition. Apply it last; applying twice changes nothing.
+
+| Recipe | Roles | Parameters (defaults) |
+|---|---|---|
+| **card-flip** | front, back | start 1000, duration 900, axis y|x, persp 1400 |
+| **stagger-rise** | items[] | each 80, start 300, preset rise, duration 500, easing snappy |
+| **pop-bounce** | items[] | each 90, start 300, duration 550 |
+| **title-split** | title | by words|chars|lines, each 80, start 300, duration 600, preset rise |
+| **parallax-layers** | layers[] (far → near) | far 0.2, near 1.5, push 1.2, start 0, duration 4000 |
+| **push-in** | focus | zoom 1.5, start 600, duration 1600, hold 1200, back 1 |
+
+A recipe that does not fit (a title that holds more than text, a role missing) comes back as an error that names the fix; nothing is written. Anything the recipes do not cover is written by hand as before, and a new scene that no recipe fits is still the job: recipes are shortcuts, not the vocabulary.
+
 ### Choreography, text, states and paths
 
 Say the rhythm once instead of writing a time on every element:

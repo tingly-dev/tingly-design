@@ -27,7 +27,8 @@ Usage: tingly-design [command] [options]
   motion sample [project] --at <t> what is on screen at those times (opacity, move, scale…), no browser needed
   motion edit [project] --ops <f>  typed timing edits (setEntrance, setExit, setKeys, retime, stagger, setStagger,
                                    setSplit, setStates, setPath, setEasing, setTransition, setSceneDuration,
-                                   setBeats, setCamera, setOrigin)
+                                   setBeats, setCamera, setOrigin, setScreen, setDepth, setPersp,
+                                   applyRecipe, setStyle)
                                    from a JSON list; --dry-run shows them only
   content list [project]          the work's values: every template value and embed value, with
                                    where each is used and its problems (--problems for those only)
@@ -380,6 +381,8 @@ Options:
     badOrigin: 'Origin “{{origin}}” is not one of {{origins}}.',
     badScreen: 'The screen layer does not work: {{detail}}',
     bad3d: 'The flat 3D does not work: {{detail}}',
+    badRecipe: 'The recipe does not work: {{detail}}',
+    badStyle: 'There is no style “{{style}}”; styles: {{styles}}',
   },
   post: {
     noPost: 'there is no post.json in this folder',

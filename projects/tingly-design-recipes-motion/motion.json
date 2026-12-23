@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "title": "Recipes",
+  "note": "Development demo. The two scenes were written as plain markup with no timing; every attribute that moves was then written by one applyRecipe or setStyle op each (ops.json in this folder), the way an agent would.",
+  "formats": { "wide": { "size": [1920, 1080] } },
+  "fps": 30,
+  "order": ["intro", "flip"],
+  "audio": [],
+  "faces": { "inter": { "family": "Inter", "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;800&display=swap" } }
+}

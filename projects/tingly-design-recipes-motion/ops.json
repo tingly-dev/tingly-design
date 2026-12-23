@@ -1,0 +1,10 @@
+[
+  {"op":"applyRecipe","scene":"intro","recipe":"parallax-layers","targets":{"layers":["l-far","l-mid","l-near"]},"params":{"far":0.25,"near":1.4,"push":1.12,"duration":5000}},
+  {"op":"applyRecipe","scene":"intro","recipe":"title-split","targets":{"title":"title"},"params":{"each":90}},
+  {"op":"applyRecipe","scene":"intro","recipe":"stagger-rise","targets":{"items":["c1","c2","c3"]},"params":{"start":1300,"each":140}},
+  {"op":"setStyle","scene":"intro","style":"calm"},
+  {"op":"applyRecipe","scene":"flip","recipe":"parallax-layers","targets":{"layers":["f-far","f-near"]},"params":{"far":0.25,"near":1.5,"push":1.15,"duration":5000}},
+  {"op":"applyRecipe","scene":"flip","recipe":"card-flip","targets":{"front":"before","back":"after"},"params":{"start":900,"duration":900}},
+  {"op":"applyRecipe","scene":"flip","recipe":"title-split","targets":{"title":"cap"},"params":{"start":2200}},
+  {"op":"setStyle","scene":"flip","style":"punchy"}
+]
