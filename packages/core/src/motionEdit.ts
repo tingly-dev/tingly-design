@@ -38,6 +38,7 @@ import {
   perspectiveOf,
 } from './motion';
 import { easingOf } from './motionEase';
+import { STYLES, STYLE_KEEPS, expandRecipe, styleOf } from './motionRecipe';
 import { parseTime } from './motionTime';
 import {
   formatPath,
@@ -205,9 +206,21 @@ export type MotionEditOp =
   | { op: 'setOrigin'; scene: string; target: MotionTarget; /** `null` = the top-left (sizes) and the left (clips). */ origin: string | null; format?: string }
   | { op: 'setScreen'; scene: string; /** A child of the section. */ target: MotionTarget; /** `true` keeps it on screen while the camera moves the world (`data-screen`); `false` puts it back in the world. */ screen: boolean }
   | { op: 'setDepth'; scene: string; /** A child of the section. */ target: MotionTarget; /** 0 (stays on screen) to 4 (moves faster than the world); 1 moves with it; `null` takes it away (`data-depth`). */ depth: number | null }
-  | { op: 'setPersp'; scene: string; /** The element whose children turn in 3D (often the section). */ target: MotionTarget; /** The viewing distance in px, 100 to 10000; `null` takes it away (`data-persp`). */ persp: number | null };
+  | { op: 'setPersp'; scene: string; /** The element whose children turn in 3D (often the section). */ target: MotionTarget; /** The viewing distance in px, 100 to 10000; `null` takes it away (`data-persp`). */ persp: number | null }
+  | {
+      op: 'applyRecipe';
+      scene: string;
+      /** `card-flip`, `stagger-rise`, `pop-bounce`, `title-split`, `parallax-layers`, `push-in` (see `RECIPES`). */
+      recipe: string;
+      /** Each role of the recipe to the element id (or the ordered list of ids, for a role that takes several). */
+      targets: Record<string, string | string[]>;
+      /** Values for the recipe's parameters; left out = its defaults. Times in ms or as `"600ms"` / `"0.6s"`. */
+      params?: Record<string, number | string>;
+    }
+  | { op: 'markRecipe'; scene: string; target: MotionTarget; /** What `data-recipe` says; filled in by `applyRecipe`. */ value?: string }
+  | { op: 'setStyle'; scene: string; /** `calm`, `punchy`, `playful` or `cinematic` (see `STYLES`): durations, easings, stagger and the way into the next scene, for the whole scene. */ style: string };
 
-export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setDepth', 'setPersp'] as const;
+export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setDepth', 'setPersp', 'applyRecipe', 'setStyle'] as const;
 
 /** What `setEasing` reaches: entrance, exit, key tracks, state changes, path moves; `all` is every one of them. */
 const EASE_ON = ['in', 'out', 'keys', 'to', 'path', 'all'] as const;
@@ -985,6 +998,23 @@ function setScreen(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setScreen' }>, 
   write(writes, el, index, 'data-screen', op.screen ? '' : null);
 }
 
+/** A scene's mood (`STYLES`): every entrance and exit but the typing ones takes the style's duration and easing, staggers its gap, the scene its way into the next. */
+function setStyle(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setStyle' }>, writes: Writes): void {
+  const style = styleOf(op.style);
+  if (!style) fail('badStyle', { style: String(op.style), styles: STYLES.map((x) => x.id).join(', ') });
+  const st = style!;
+  shownIn(s, undefined).forEach(({ el }, index) => {
+    for (const dir of ['in', 'out'] as const) {
+      const spec = parseSpec(attr(el, `data-${dir}`), dir, `data-${dir}`);
+      if (!spec || STYLE_KEEPS.has(spec.preset)) continue;
+      write(writes, el, index, `data-${dir}`, formatAnim({ ...spec, duration: dir === 'in' ? st.inMs : st.outMs, easing: easingFor(dir === 'in' ? st.inEase : st.outEase) }, dir));
+    }
+    const grp = attr(el, 'data-stagger');
+    if (grp?.trim()) write(writes, el, index, 'data-stagger', grp.replace(/^\s*\d+(?:\.\d+)?\s*(?:ms|s)?/, `${st.stagger}ms`));
+  });
+  setTransition(s, { op: 'setTransition', scene: s.id, kind: st.transition.kind, duration: st.transition.ms }, writes);
+}
+
 function setDepth(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setDepth' }>, writes: Writes): void {
   const { el, index } = resolveTarget(s, op.target, undefined);
   if (op.depth != null && !(typeof op.depth === 'number' && op.depth >= 0 && op.depth <= 4)) fail('bad3d', { detail: '“depth” is a number from 0 to 4, or null' });
@@ -1043,9 +1073,22 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
   let at = 0;
   try {
     if (!Array.isArray(ops) || !ops.length) fail('badOps');
-    for (; at < (ops as unknown[]).length; at++) {
-      const op = (ops as unknown[])[at] as MotionEditOp;
-      if (!op || typeof op !== 'object' || !(MOTION_EDIT_OPS as readonly string[]).includes(op.op)) fail('unknownOp', { name: String((op as { op?: unknown })?.op), ops: MOTION_EDIT_OPS.join(', ') });
+    // a recipe is expanded into the ordinary ops it stands for, each reported under the op that asked for it
+    const queue: { op: MotionEditOp; at: number; expanded?: boolean }[] = [];
+    (ops as unknown[]).forEach((raw, i) => {
+      const op = raw as MotionEditOp;
+      if (op && typeof op === 'object' && op.op === 'applyRecipe') {
+        const x = expandRecipe(op.recipe, op.targets, op.params);
+        at = i;
+        if (!x.ok) fail('badRecipe', { detail: x.detail });
+        const mark = (x as Extract<typeof x, { ok: true }>).mark;
+        for (const e of (x as Extract<typeof x, { ok: true }>).ops) queue.push({ op: { ...(e as object), scene: op.scene, ...((e as { op: string }).op === 'markRecipe' ? { value: mark } : {}) } as MotionEditOp, at: i, expanded: true });
+      } else queue.push({ op, at: i });
+    });
+    for (const item of queue) {
+      at = item.at;
+      const op = item.op;
+      if (!op || typeof op !== 'object' || !((MOTION_EDIT_OPS as readonly string[]).includes(op.op) || (item.expanded && op.op === 'markRecipe'))) fail('unknownOp', { name: String((op as { op?: unknown })?.op), ops: MOTION_EDIT_OPS.join(', ') });
       if (typeof op.scene !== 'string' || !op.scene) fail('needScene');
       const file = sceneFile(op.scene);
       const source = texts[file] ?? files[file];
@@ -1104,6 +1147,16 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
           break;
         case 'setPersp':
           setPersp(s, op, writes);
+          break;
+        case 'markRecipe': {
+          const { el, index } = resolveTarget(s, op.target, undefined);
+          write(writes, el, index, 'data-recipe', op.value ?? null);
+          break;
+        }
+        case 'setStyle':
+          setStyle(s, op, writes);
+          break;
+        case 'applyRecipe':
           break;
       }
       const edits: { start: number; end: number; text: string }[] = [];
