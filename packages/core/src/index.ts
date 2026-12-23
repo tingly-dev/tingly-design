@@ -21,6 +21,7 @@ export * from './layers';
 export * from './elementMove';
 export * from './noteMove';
 export * from './deck';
+export * from './deckPlayer';
 export * from './crossKind';
 export * from './slideLayouts';
 export * from './slides';

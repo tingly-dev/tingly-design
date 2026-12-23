@@ -1,5 +1,5 @@
 import { outsideEditor, supports } from './sdk/runtime';
-import { nudgeStep } from '@dc/core';
+import { nudgeStep, playKeyAction } from '@dc/core';
 import {
   copySelection,
   cutSelection,
@@ -190,10 +190,10 @@ function slideKey(key: string, meta: boolean, shift: boolean): boolean {
     } else if (/^[0-9]$/.test(key)) presentDigit(key);
     else if (key === 'Enter') presentJump();
     else if (key === 'Backspace') presentErase();
-    else if (key === 'Home') presentFirst();
-    else if (key === 'End') presentLast();
-    else if (/^(ArrowRight|ArrowDown|PageDown| )$/.test(key)) presentStep(1);
-    else if (/^(ArrowLeft|ArrowUp|PageUp)$/.test(key)) presentStep(-1);
+    else if (playKeyAction(key) === 'first') presentFirst();
+    else if (playKeyAction(key) === 'last') presentLast();
+    else if (playKeyAction(key) === 'next') presentStep(1);
+    else if (playKeyAction(key) === 'prev') presentStep(-1);
     else if (lower === 'b') toggleBlank();
     else if (lower === 'n' || lower === 's') toggleNotes();
     else if (lower === 'f') toggleFullscreen();

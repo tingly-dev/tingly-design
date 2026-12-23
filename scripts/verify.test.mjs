@@ -13,8 +13,8 @@ const map = readMap(ROOT);
 const planFor = (files, extra = {}) => resolvePlan({ root: ROOT, map, manifest, files, ...extra });
 const suiteSet = (plan) => new Set(plan.suites);
 
-test('the manifest reads the 89 suites and the smoke subset', () => {
-  assert.equal(manifest.suites.size, 89);
+test('the manifest reads the 91 suites and the smoke subset', () => {
+  assert.equal(manifest.suites.size, 91);
   assert.deepEqual(manifest.smoke, ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']);
   assert.equal(manifest.weights.get('baseline'), 60);
 });
