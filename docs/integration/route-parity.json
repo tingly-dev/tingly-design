@@ -1,0 +1,129 @@
+{
+  "must": [
+    "DELETE /api/projects/{p}",
+    "DELETE /api/projects/{p}/agent/lease/{id}",
+    "DELETE /api/projects/{p}/design-systems",
+    "DELETE /api/projects/{p}/file",
+    "DELETE /api/projects/{p}/history/deleted",
+    "GET /api/connectors",
+    "GET /api/health",
+    "GET /api/projects",
+    "GET /api/projects/{p}/archive",
+    "GET /api/projects/{p}/assets",
+    "GET /api/projects/{p}/claude-design",
+    "GET /api/projects/{p}/design-systems/source",
+    "GET /api/projects/{p}/entries",
+    "GET /api/projects/{p}/entry",
+    "GET /api/projects/{p}/events",
+    "GET /api/projects/{p}/files",
+    "GET /api/projects/{p}/history",
+    "GET /api/projects/{p}/history/deleted",
+    "GET /api/projects/{p}/history/item",
+    "GET /api/projects/{p}/journal",
+    "GET /api/projects/{p}/raw/*",
+    "GET /api/projects/{p}/versions",
+    "GET /api/projects/{p}/versions/{id}",
+    "GET /api/resolve/{p}",
+    "GET /api/trash",
+    "PATCH /api/projects/{p}",
+    "POST /api/archive",
+    "POST /api/projects",
+    "POST /api/projects/{p}/agent/brief",
+    "POST /api/projects/{p}/agent/lease",
+    "POST /api/projects/{p}/agent/lease/{id}",
+    "POST /api/projects/{p}/assets",
+    "POST /api/projects/{p}/convert-motion",
+    "POST /api/projects/{p}/design-systems",
+    "POST /api/projects/{p}/design-systems/check",
+    "POST /api/projects/{p}/duplicate",
+    "POST /api/projects/{p}/history",
+    "POST /api/projects/{p}/history/deleted",
+    "POST /api/projects/{p}/query",
+    "POST /api/projects/{p}/versions",
+    "POST /api/projects/{p}/versions/{id}/restore",
+    "POST /api/trash/{id}/restore",
+    "PUT /api/projects/{p}/file",
+    "PUT /api/projects/{p}/uploads"
+  ],
+  "hostOptional": {
+    "agent": [
+      "DELETE /api/projects/{p}/conversation",
+      "DELETE /api/projects/{p}/delegate/{id}",
+      "GET /api/projects/{p}/conversation",
+      "GET /api/projects/{p}/image-gen",
+      "GET /api/projects/{p}/references",
+      "GET /api/projects/{p}/transcript",
+      "POST /api/projects/{p}/delegate",
+      "POST /api/projects/{p}/delegate/{id}/message",
+      "POST /api/projects/{p}/delegate/{id}/respond"
+    ],
+    "git": [
+      "GET /api/projects/{p}/git",
+      "GET /api/projects/{p}/git/stages",
+      "POST /api/projects/{p}/commit",
+      "POST /api/projects/{p}/git/restore"
+    ],
+    "links": [
+      "GET /api/projects/{p}/link-sources",
+      "POST /api/projects/{p}/link-check",
+      "POST /api/projects/{p}/link-page",
+      "POST /api/projects/{p}/link-poster",
+      "POST /api/projects/{p}/link-refresh",
+      "POST /api/projects/{p}/link-undo",
+      "POST /api/projects/{p}/link-unlink"
+    ]
+  },
+  "nodeOnly": {
+    "ai-and-image-settings": [
+      "DELETE /api/ai-config/claude",
+      "GET /api/ai-config",
+      "POST /api/ai-config/claude-command",
+      "POST /api/ai-config/test-claude",
+      "POST /api/projects/{p}/images",
+      "PUT /api/ai-config",
+      "PUT /api/projects/{p}/image-gen"
+    ],
+    "local-machine (folders, links, trash purge, references write)": [
+      "DELETE /api/folders/{id}",
+      "DELETE /api/links/{p}",
+      "DELETE /api/projects/{p}/assets",
+      "DELETE /api/trash",
+      "DELETE /api/trash/{id}",
+      "GET /api/browse",
+      "GET /api/folder",
+      "GET /api/folders",
+      "POST /api/folders",
+      "POST /api/links",
+      "POST /api/projects/{p}/new-project",
+      "PUT /api/projects/{p}/references"
+    ],
+    "node-agent-and-editor-reports": [
+      "GET /api/projects/{p}/file-agent",
+      "POST /api/md/open",
+      "POST /api/projects/{p}/file-agent",
+      "POST /api/projects/{p}/pointer",
+      "POST /mcp",
+      "PUT /api/projects/{p}/look/{name}",
+      "PUT /api/projects/{p}/runs"
+    ],
+    "chrome-or-ffmpeg": [
+      "GET /api/projects/{p}/render/{file}",
+      "GET /api/render",
+      "POST /api/pdf",
+      "POST /api/projects/{p}/export-report",
+      "POST /api/projects/{p}/png-worker/v1/draw",
+      "POST /api/projects/{p}/png-worker/v1/next",
+      "POST /api/projects/{p}/png-worker/v1/reply",
+      "POST /api/projects/{p}/render"
+    ],
+    "pure-core-write (R10 candidates)": [
+      "POST /api/projects/{p}/content/adopt",
+      "POST /api/projects/{p}/content/rename",
+      "POST /api/projects/{p}/content/set",
+      "POST /api/projects/{p}/convert-page",
+      "POST /api/projects/{p}/copy-assets",
+      "POST /api/projects/{p}/motion/edit",
+      "POST /api/projects/{p}/pptx-slides"
+    ]
+  }
+}

@@ -131,6 +131,18 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 
 Node also has routes outside this browser interface, e.g. connector discovery (`GET /api/connectors`), project creation by an agent (`POST P/new-project`), image generation (`POST P/images`) and pointer announcements (`POST P/pointer`). None is a Go requirement or a new capability.
 
+### Route parity
+
+[`route-parity.json`](route-parity.json) is the checked list of every HTTP route either backend registers (105 on Node, 64 on Go; every Go route also exists on Node). `apps/server/test/routeParity.test.ts` reads the Hono and `net/http` registrations from the source, the addresses of `API_ROUTES` / `projectRoute`, and fails when a route is missing from the list, listed in the wrong class, or when a contract address has no Node route. A new route is a decision: add it to the class it belongs to.
+
+| Class | Routes | Meaning |
+| --- | ---: | --- |
+| `must` | 44 | Both sides, Go always registers it. |
+| `hostOptional` | 20 | Both sides; Go registers it only when the host supplies `agent` (9), `git` (4) or `links` (7, `Options.Pages`). |
+| `nodeOnly` | 41 | Node only, by reason: `chrome-or-ffmpeg` (8, rendering, PDF, PNG worker), `pure-core-write` (7: `content/*`, `motion/edit`, `convert-page`, `copy-assets`, `pptx-slides`; logic already in core, the candidates if Go ever grows them), `ai-and-image-settings` (7), `local-machine` (12: folder groups, links, browsing, trash purge, references write, asset removal, new sub-project) and `node-agent-and-editor-reports` (7: MCP, file agent, pointer, runs and look reports). |
+
+The list records the gap; it does not decide to close it.
+
 ### Compatibility and host control
 
 - **Legacy Node** omits the object. The SDK proxy then permits extras, and the [project loader](../../apps/editor/src/store/project.ts) awaits journal alongside files (`[]` suffices), attempts agent reads if enabled and opens SSE. The SPA waits for successful health before opening the Portal or editor. Both surfaces use the same allowlist. A successful explicit `{}` instead lets the mounted SDK open a snapshot without journal, conversation, transcript or SSE. Do not advertise history just to expose the journal: Go grants `history` because it keeps versions and tab history in Node's `.history/` layout.
