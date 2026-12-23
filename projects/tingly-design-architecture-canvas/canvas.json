@@ -1,0 +1,41 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-23T09:00:00Z"
+  },
+  "title": "Tingly Design Architecture Canvas",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Layers.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1596,
+      "h": 830,
+      "title": "Layers and dependency direction"
+    },
+    "Runtime.dc.html": {
+      "x": 1676,
+      "y": 0,
+      "w": 1596,
+      "h": 690,
+      "title": "Runtime topology and one write"
+    },
+    "Hotspots.dc.html": {
+      "x": 3352,
+      "y": 0,
+      "w": 1596,
+      "h": 780,
+      "title": "Hotspots and candidate refactors"
+    }
+  },
+  "order": [
+    "Layers.dc.html",
+    "Runtime.dc.html",
+    "Hotspots.dc.html"
+  ],
+  "notes": {}
+}
