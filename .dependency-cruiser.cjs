@@ -29,8 +29,47 @@ const allowed = {
   'packages/portal': ['packages/core', 'packages/editor-kit', 'packages/i18n'],
 };
 
+/**
+ * Families inside packages/core (.design/architecture-review-2026-12.md R7). Files are grouped by name; everything
+ * that matches no family is "base" (parse, project, kinds, copy, theme, index … the shared hubs) and may be imported
+ * by anyone. A family may import itself, base and the families listed for it: the current graph, so a new edge between
+ * families fails. To allow one, add it here and say why in the review note.
+ */
+const coreDir = 'packages/core/src/';
+const families = {
+  motion: '(motion[A-Za-z]*|deckToMotion|post)',
+  pptx: 'pptx[A-Za-z.]*',
+  agent: '(agent[A-Za-z]*|conversation|transcript|claudeLocate|claudeSettings)',
+  doc: '(doc[A-Za-z]*|wechatHtml|markdownFile)',
+  ds: '(ds[A-Za-z]*|designSystem|looks[A-Za-z.]*)',
+  slide: '(slide[A-Za-z]*|deck|deckCheck)',
+  canvas: '(canvas[A-Za-z]*|board[A-Za-z]*|noteMove|pictureSlot)',
+  dash: '(dash[A-Za-z]*|drawnCheck|sql|tables)',
+};
+const familyMayImport = {
+  motion: ['canvas', 'slide'],
+  pptx: ['slide'],
+  agent: [],
+  doc: ['dash', 'ds'],
+  ds: ['doc'],
+  slide: ['canvas', 'dash', 'motion'],
+  canvas: ['dash', 'motion', 'slide'],
+  dash: [],
+};
+const inFamily = (names) => `^${coreDir}(${names.map((n) => families[n]).join('|')})\\.tsx?$`;
+
 module.exports = {
   forbidden: [
+    ...Object.keys(families).map((f) => {
+      const others = Object.keys(families).filter((o) => o !== f && !familyMayImport[f].includes(o));
+      return {
+        name: `core-family-${f}`,
+        severity: 'error',
+        comment: `core's ${f} files may import only base files, themselves and: ${familyMayImport[f].join(', ') || 'no other family'} (review R7)`,
+        from: { path: inFamily([f]) },
+        to: { path: inFamily(others) },
+      };
+    }),
     ...sources.map((from) => ({
       name: `${from.replace('/', '-')}-imports`,
       severity: 'error',

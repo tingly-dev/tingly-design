@@ -1,0 +1,14 @@
+{
+  "_": "Growth budget (review R8): warn-only line limits for the big, cohesive files the review names. Each limit is about the size on 2026-12-23 plus 10%. A warning appears only when a change crosses the limit (the merge base was under it, the working tree is over); raise a limit here in the PR that has a reason to.",
+  "files": {
+    "packages/sandbox/src/runtime.tsx": 1900,
+    "packages/core/src/motion.ts": 1850,
+    "packages/import/src/sources/svg/convert.ts": 1600,
+    "packages/core/src/pptxChart.ts": 1450,
+    "packages/core/src/pptx.ts": 1350,
+    "go/linked.go": 1300,
+    "apps/server/src/commands.ts": 1300,
+    "packages/core/src/motionEdit.ts": 1250,
+    "packages/export/src/pptxDom.ts": 1100
+  }
+}
