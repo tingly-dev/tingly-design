@@ -1,6 +1,7 @@
 import { DS_COVER } from './designSystem';
 import { LOOK_BASE_CSS, LOOK_DATA } from './looks.data';
 import { DOC_ROLES } from './docRoles';
+import { wechatVariants } from './looks.wechat';
 import type { LookData } from './looks.types';
 
 export { LOOK_GROUPS, type LookData, type LookGroup } from './looks.types';
@@ -81,7 +82,7 @@ const PLATFORM_LOOKS: readonly LookData[] = [
   },
 ];
 
-export const LOOKS: readonly LookData[] = [...LOOK_DATA, ...PLATFORM_LOOKS];
+export const LOOKS: readonly LookData[] = [...LOOK_DATA, ...PLATFORM_LOOKS, ...wechatVariants(PLATFORM_LOOKS[0])];
 
 export function lookOf(id: string): LookData | undefined {
   return LOOKS.find((l) => l.id === id);

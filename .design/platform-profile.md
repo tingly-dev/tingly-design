@@ -1,6 +1,6 @@
 # 平台档案：把设计系统收窄到一个发布平台
 
-状态：**已实施第一步**（微信公众号一个档案：核心的数据与检查、设计系统页与公众号预览的提示、给 Agent 的说明；其余见 §6）。起因是 issue #999：微信的支持长成了三块互不相识的东西，效果不好。现行的公众号导出见 [wechat-export.md](./wechat-export.md)，文档穿设计系统见 [doc-design-system.md](./doc-design-system.md)。
+状态：**已实施**（微信公众号一个档案：核心的数据与检查、设计系统页与公众号预览的提示、给 Agent 的说明；八套公众号风格；`::: tip` 容器；校验器的结论；未做的见 §9）。起因是 issue #999：微信的支持长成了三块互不相识的东西，效果不好。现行的公众号导出见 [wechat-export.md](./wechat-export.md)，文档穿设计系统见 [doc-design-system.md](./doc-design-system.md)。
 
 ## 1. 问题（试用得到的根因）
 
@@ -49,9 +49,47 @@
 
 加一个平台是：在 `PLATFORMS` 里加一行（栏宽、字号区间、对比度、是否自带字体、拒绝的值）、`ds.platform.name.<id>` 与 `ds.platform.code` 里用得到的词、一个把该平台的风格装进来的内置风格。小红书图文（定宽图片版面，不是流式文章）与邮件 HTML（要表格布局、客户端各异）约束的形状不同，字段会不够用；先不为它们预留字段，等第二个平台真来了再扩。
 
-## 6. 还开着
+## 6. 更多公众号风格
 
-- **更多公众号风格**（作者的 vscode-wechat-md 有 8 套主题与容器：卡片、提示、居中等）：风格是普通系统，加它们是数据工作，不需要新机制；容器要先想清 Markdown 里怎么写。
-- **后台实测**（`data:` 图片、`overflow-x`、嵌套列表、深色模式的真实表现）仍没有账号可测，档案里的数值是官方规范与第三方一致说法，不是测量；官方校验器 [wechatjs/verify-article-structure-spec](https://github.com/wechatjs/verify-article-structure-spec) 是校准的现成工具。
+作者的 vscode-wechat-md 有 8 套主题（其实只是一组变量：强调色、文字色、代码底、引用底、标题字号与标题底）。它们成了 7 套带 `"platform": "wechat"` 的普通设计系统，加上默认的 WeChat 共 8 套（`wechat`、`wechat-elegant` / `-modern` / `-minimal` / `-tech` / `-claude` / `-pikachu` / `-blue`），都在“平台”组里，和别的风格一样装入、一样选；没有新机制，只是 `looks.wechat.ts` 里的数据，由默认的 WeChat 风格改出（`wechatVariants`）。
+
+**每套都过 `checkPlatform`**（`platformProfile.test.ts` 逐套断言没有 `warn`），不合规的值改了，改动写在该风格自己的说明里（README，中英文）：
+
+| 风格 | 原值的问题 | 调整 |
+|---|---|---|
+| elegant | 强调色 #8b7355 作文字 4.4:1 | 链接与标题用 #7a6347（5.6:1），原色留作引用竖线 |
+| modern | 深色代码块（#1e293b）下文字是深色；标题底是半透明 | 代码块改浅色（文档的代码文字只有一个颜色）；标题底改实色 |
+| minimal | 无 | 灰色强调色只作竖线，链接用 #4b5563 |
+| tech | 强调色 #8b5cf6 对深页面 4.1:1 | 文字提亮为 #a78bfa（6.5:1）；页面是不带渐变的纯深色，另带一条“深色”提示 |
+| claude | 陶土橙 #d97757 作文字 2.9:1；标题底半透明 | 文字用 #a84e2e（5.2:1），原色留作竖线；底改实色 |
+| pikachu | 红 #ee1c25 作文字 4.2:1、橙色三级标题 2.2:1；标题底半透明 | 文字用 #cf0f18（5.5:1）与 #a85800（5:1）；底改实色 |
+| blue | 无 | 无 |
+
+半透明底统一改实色：平台的深色模式对半透明底的反色不可预期。检查只读文字对**页面**的对比度，标题自带底色上的文字是手工核过的（modern 的标题底因此从 #e7eefc 浅到 #eef3fe）。
+
+## 7. 容器：`::: tip` … `:::`
+
+公众号文章常用的提示框、卡片、居中块，沿用作者插件已有的写法：
+
+```
+::: tip
+内容仍是普通 Markdown：**加粗**、[链接](https://example.com)、列表。
+:::
+```
+
+名字是封闭目录：`card`、`center`、`tip`、`info`、`warning`（`splitContainers`、`WECHAT_CONTAINERS`，`wechatHtml.ts`）。选它而不是 GitHub 的 `> [!TIP]`，原因：仓库的文档 Markdown 里**没有**任何这类扩展（没有指令也没有提示框），两者都是新增，那就取作者已经在用的、已有测试夹具的一种；`> [!TIP]` 在别的 Markdown 工具里会退化成一个怪引用，`:::` 退化成两行字，同样可读。
+
+输出满足公众号约束：一个带内联样式的 `<section>`，没有 class、没有阴影（插件的卡片带 `box-shadow`，没有平台保留它的依据，去掉）；颜色来自文档穿的系统（引用的底与竖线、代码的底、链接色、页面色），`warning` 是固定的琥珀色（深色页面用深琥珀底）。标签文字（💡 提示 / ℹ️ 说明 / ⚠️ 注意）由编辑器通过 `labels` 传入，核心不带文案。围栏代码块里的 `:::`、未知的名字、没有结尾的一组都当普通文字，不嵌套。
+
+**已知的折衷：** 容器只有公众号导出画它。编辑器里和 HTML / PDF / Word 导出里它显示成两行 `::: tip` 文字，所见即所得在这里不成立；让文档编辑器认识容器（一个 ProseMirror 节点）是下一步，等这种写法真的有人用再做。
+
+## 8. 官方校验器
+
+[wechatjs/verify-article-structure-spec](https://github.com/wechatjs/verify-article-structure-spec)：许可证是 **MIT**（Tencent，LICENSE 文件），与本项目的 Apache-2.0 兼容，可以用。但它的检测引擎依赖 puppeteer 的真实浏览器测量（宽度差异、`height:0`、行高叠字），要装一棵含 puppeteer / esbuild / mp-darkmode 的依赖树，并且 README 自己写明还没覆盖规范的字体检测与 `span[leaf]` / `section[nodeleaf]` 结构检测。本次没有接入：这个环境里不允许运行它的依赖安装，没做过的事不写成做过；也不把一棵 puppeteer 依赖树加进仓库依赖。要核对时在仓库外自己跑：克隆它，`cd cli && PUPPETEER_SKIP_DOWNLOAD=true npm install`，`PUPPETEER_EXECUTABLE_PATH=<chrome> npm run check <我们导出的 .html>`（页面用 `tingly-design export <doc> --as wechat` 存）。把结果写回本笔记，再决定是否做成可选的检查脚本。
+
+## 9. 还开着
+
+- **后台实测**（`data:` 图片、`overflow-x`、嵌套列表、深色模式的真实表现）仍没有账号可测，档案里的数值是官方规范与第三方一致说法，不是测量；上面的官方校验器是校准的现成工具。
+- 文档编辑器认识容器（§7 的折衷）；`labels` 现在只有三个，`card` 与 `center` 没有标签。
 - 画布 / 幻灯片的公众号尺寸（`boardSizes.ts`）与这个档案互不相识；要不要让声明了平台的系统在这些类型里也检查，等有人要。
-- 深色模式的真实对比度没有检查，只给一条提示。
+- 深色模式的真实对比度没有检查，只给一条提示（平台自己的算法在 `mp-darkmode`，要对真实结果做检查得用它）。

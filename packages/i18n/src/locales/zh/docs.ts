@@ -173,6 +173,7 @@ export default {
     missing_other: '有 {{count}} 张图片读不到，没有放进 .zip。',
   },
   wechat: {
+    box: { tip: '💡 提示', info: 'ℹ️ 说明', warning: '⚠️ 注意' },
     title: '微信公众号',
     scopeDoc: '整篇文档',
     scopeTab: '当前标签页：{{name}}',

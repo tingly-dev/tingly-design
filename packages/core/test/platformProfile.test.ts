@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPlatform, docLookFromSystem, lookOf, lookTokens, platformOf, resolveTokens, settingsProject, PLATFORMS } from '../src';
+import { LOOKS, checkPlatform, docLookFromSystem, lookOf, lookTokens, platformOf, resolveTokens, settingsProject, PLATFORMS } from '../src';
 
 const tokensOf = (patch: (j: any) => void = () => {}) => {
   const j = JSON.parse(lookTokens(lookOf('wechat')!, 'WeChat'));
@@ -39,4 +39,20 @@ describe('platform profile', () => {
     const files = { 'design-system.json': JSON.stringify({ v: 1, title: 'x', namespace: 'X' }), 'tokens.json': lookTokens(lookOf('wechat')!, 'W') };
     expect(settingsProject('design-system', files).platform).toBe('wechat');
   });
+});
+
+describe('the WeChat looks', () => {
+  const ids = LOOKS.filter((l) => l.platform === 'wechat').map((l) => l.id);
+  it('has the default and the seven styles of the maintainer’s plugin', () => {
+    expect(ids.sort()).toEqual(['wechat', 'wechat-blue', 'wechat-claude', 'wechat-elegant', 'wechat-minimal', 'wechat-modern', 'wechat-pikachu', 'wechat-tech']);
+  });
+  for (const id of ids) {
+    it(`${id} passes the WeChat profile (a dark one only carries the dark note)`, () => {
+      const l = lookOf(id)!;
+      const t = resolveTokens(lookTokens(l, id));
+      expect(t.issues).toEqual([]);
+      const theme = l.dark ? 'dark' : 'light';
+      expect(checkPlatform(PLATFORMS.wechat, docLookFromSystem(t, theme), t).filter((f) => f.severity === 'warn')).toEqual([]);
+    });
+  }
 });

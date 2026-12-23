@@ -25,6 +25,57 @@ export interface WechatOptions {
   images?: Map<string, WechatPicture>;
   /** the picture of each drawn fence (`wechatFigures` lists them), by `figureKey` */
   figures?: Map<string, WechatPicture>;
+  /** the label line of a container (`::: tip`), by id; core carries no wording, so without one the box has none */
+  labels?: Partial<Record<WechatContainer, string>>;
+}
+
+/**
+ * Block containers, the maintainer's vscode-wechat-md syntax (`::: tip` … `:::`): a closed catalogue, so every effect is known to
+ * paste safely (inline styles only, no class). The inside is ordinary Markdown. Not nested. Drawn only by this export; the editor
+ * shows the two fence lines as written (`.design/platform-profile.md`).
+ */
+export const WECHAT_CONTAINERS = ['card', 'center', 'tip', 'info', 'warning'] as const;
+export type WechatContainer = (typeof WECHAT_CONTAINERS)[number];
+const OPEN = /^:::[ \t]*([a-z]+)[ \t]*$/;
+const CLOSE = /^:::[ \t]*$/;
+
+/** The Markdown cut at its containers: plain text between them, and each container's id with its inner Markdown. */
+export function splitContainers(markdown: string): ({ box?: undefined; text: string } | { box: WechatContainer; text: string })[] {
+  const out: ({ box?: undefined; text: string } | { box: WechatContainer; text: string })[] = [];
+  const lines = markdown.split('\n');
+  let plain: string[] = [];
+  let fence = '';
+  const flush = () => {
+    if (plain.length) out.push({ text: plain.join('\n') });
+    plain = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (f) fence = !fence ? f : f[0] === fence[0] && f.length >= fence.length ? '' : fence;
+    const m = !fence && !f ? OPEN.exec(line) : null;
+    if (m && (WECHAT_CONTAINERS as readonly string[]).includes(m[1])) {
+      let end = -1;
+      let inner = '';
+      for (let j = i + 1; j < lines.length; j++) {
+        const g = /^ {0,3}(`{3,}|~{3,})/.exec(lines[j])?.[1];
+        if (g) inner = !inner ? g : g[0] === inner[0] && g.length >= inner.length ? '' : inner;
+        if (!inner && !g && CLOSE.test(lines[j])) {
+          end = j;
+          break;
+        }
+      }
+      if (end > 0) {
+        flush();
+        out.push({ box: m[1] as WechatContainer, text: lines.slice(i + 1, end).join('\n') });
+        i = end;
+        continue;
+      }
+    }
+    plain.push(line);
+  }
+  flush();
+  return out;
 }
 
 export type WechatIssue =
@@ -125,6 +176,13 @@ export function wechatStyles(l: DocLook = docOwnLook()): Record<string, string> 
     table: `width:100%;border-collapse:collapse;margin:${p + 6}px 0;font-size:15px;display:table;`,
     th: `background-color:${l.tableHead};border:1px solid ${l.rule};padding:6px 10px;font-weight:600;text-align:left;color:${l.ink};`,
     td: `border:1px solid ${l.rule};padding:6px 10px;color:${l.ink};`,
+    box: `margin:${p + 6}px 0;padding:12px 16px;border-radius:${Math.min(l.radius, 8)}px;`,
+    boxCard: `background-color:${l.page || '#ffffff'};border:1px solid ${l.rule};`,
+    boxCenter: 'text-align:center;',
+    boxTip: `background-color:${l.quote.bg};border-left:4px solid ${l.quote.bar};`,
+    boxInfo: `background-color:${l.ground};border-left:4px solid ${l.link};`,
+    boxWarning: l.dark ? 'background-color:#3a2a0a;border-left:4px solid #f59e0b;' : 'background-color:#fff8ec;border-left:4px solid #f59e0b;',
+    boxLabel: 'font-weight:bold;margin:0 0 6px;padding:0;',
     refs: `margin:32px 0 0;padding-top:12px;border-top:1px solid ${l.rule};`,
     refsTitle: `font-size:14px;font-weight:bold;color:${l.muted};margin:0 0 6px;`,
     ref: `font-size:12px;line-height:1.7;color:${l.faint};margin:0 0 2px;word-break:break-all;`,
@@ -275,6 +333,22 @@ class Writer {
 
   // ---------------------------------------------------------------- blocks
 
+  /** a Markdown text as blocks, containers included */
+  markdown(text: string): string {
+    return splitContainers(text)
+      .map((seg) => (seg.box ? this.container(seg.box, seg.text) : this.blocks(marked.lexer(seg.text, { gfm: true }))))
+      .join('');
+  }
+
+  private container(id: WechatContainer, text: string): string {
+    const label = this.o.labels?.[id];
+    const tone = id === 'card' ? this.st.boxCard : id === 'center' ? this.st.boxCenter : id === 'tip' ? this.st.boxTip : id === 'info' ? this.st.boxInfo : this.st.boxWarning;
+    const l = this.o.look ?? docOwnLook();
+    const color = id === 'warning' ? (l.dark ? '#fbbf24' : '#b45309') : id === 'info' ? l.link : l.heading;
+    const head = label ? `<p style="${this.st.boxLabel}color:${color};">${esc(label)}</p>` : '';
+    return `<section style="${this.st.box}${tone}">${head}${this.blocks(marked.lexer(text, { gfm: true }))}</section>`;
+  }
+
   blocks(tokens: Token[]): string {
     let x = '';
     for (const t of tokens) {
@@ -396,7 +470,7 @@ function plainOf(html: string): string {
  */
 export function markdownToWechat(markdown: string, o: WechatOptions = {}, referencesTitle = 'References'): WechatResult {
   const w = new Writer(o);
-  const body = w.blocks(marked.lexer(markdown, { gfm: true }));
+  const body = w.markdown(markdown);
   const refs = w.references(referencesTitle);
   const html = `<section style="${w.st.root}">${body}${refs}</section>`;
   const issues = [...w.issues];

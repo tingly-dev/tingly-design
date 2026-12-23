@@ -39,6 +39,13 @@ export default {
     'solarized-light': 'Solarized Light',
     'tokyo-night': 'Tokyo Night',
     wechat: 'WeChat',
+    'wechat-elegant': 'WeChat · Elegant',
+    'wechat-modern': 'WeChat · Modern',
+    'wechat-minimal': 'WeChat · Minimal',
+    'wechat-tech': 'WeChat · Tech (dark)',
+    'wechat-claude': 'WeChat · Claude',
+    'wechat-pikachu': 'WeChat · Pikachu',
+    'wechat-blue': 'WeChat · Corporate blue',
   },
   lookGroup: {
     clean: 'Clean and light',
