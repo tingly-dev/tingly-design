@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "title": "Flat 3D",
+  "note": "Development demo of the flat-3D words (rotateX / rotateY / z key tracks, data-persp, data-depth) on one continuous shot: a card flips Before → After while three parallax layers drift behind it under a slow camera push. Read .design/motion-enhancement-2026-12.md §4.",
+  "formats": {
+    "wide": {
+      "size": [1920, 1080]
+    }
+  },
+  "fps": 30,
+  "order": ["flip"],
+  "audio": [],
+  "faces": {
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;800&display=swap"
+    }
+  }
+}

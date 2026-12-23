@@ -1,0 +1,13 @@
+<section id="flip" data-duration="6s" data-persp="1400px" data-beats="flip 1s, land 2.2s" data-camera="all, #card 1.18 2.6s @0.4s gentle, all 1 1.6s @3.8s ease-in-out" style="background:linear-gradient(180deg,#eef1f7,#dfe5f1);color:#16181d;font-family:'Inter', Arial, sans-serif">
+<div id="far" data-depth="0.25" style="position:absolute;left:140px;top:90px;width:520px;height:520px;border-radius:260px;background:#c7d7fb;filter:blur(6px)"></div>
+<div id="far2" data-depth="0.25" style="position:absolute;left:1340px;top:560px;width:420px;height:420px;border-radius:210px;background:#d6e3ff;filter:blur(6px)"></div>
+<div id="mid" data-depth="0.6" style="position:absolute;left:1260px;top:130px;width:300px;height:300px;border-radius:150px;background:#a6c0f7"></div>
+<div id="mid2" data-depth="0.6" style="position:absolute;left:250px;top:700px;width:220px;height:220px;border-radius:110px;background:#98b6f4"></div>
+<div id="card" style="position:absolute;left:660px;top:230px;width:600px;height:580px" data-in="fade 400ms @0.2s" data-keys="rotateX: 0@0.9s -8@1.5s ease-in-out 0@2.1s ease-in-out">
+<div id="front" style="position:absolute;left:0;top:0;width:600px;height:580px;border-radius:48px;background:#2f6fed;box-shadow:0 40px 90px rgba(22,24,29,.28);display:flex;align-items:center;justify-content:center;color:#fff;font-size:88px;font-weight:800" data-keys="rotateY: 0@1s 180@2s ease-in-out; opacity: 1@1.49s 0@1.5s"><p style="margin:0">Before</p></div>
+<div id="back" style="position:absolute;left:0;top:0;width:600px;height:580px;border-radius:48px;background:#16a34a;box-shadow:0 40px 90px rgba(22,24,29,.28);display:flex;align-items:center;justify-content:center;color:#fff;font-size:88px;font-weight:800" data-keys="rotateY: 180@1s 360@2s ease-in-out; opacity: 0@1.49s 1@1.5s"><p style="margin:0">After</p></div>
+</div>
+<div id="near" data-depth="1.7" style="position:absolute;left:1500px;top:760px;width:180px;height:180px;border-radius:90px;background:#7fa4f2;opacity:.85"></div>
+<h1 id="cap" data-screen data-in="rise 600ms @2.4s snappy" data-split="words 80ms" style="position:absolute;left:0;top:900px;width:1920px;text-align:center;margin:0;font-size:56px;font-weight:800;letter-spacing:-1px">One word to turn it, one to give it depth</h1>
+<aside>Demo of the flat-3D words. The card is two faces; the back starts turned 180° and shows from the half-way turn.</aside>
+</section>

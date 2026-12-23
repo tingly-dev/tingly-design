@@ -14,6 +14,7 @@ import {
   graphemes,
   morphPlans,
   pathPlans,
+  perspectiveOf,
   pieceDelays,
   planScene,
   sampleScene,
@@ -132,6 +133,12 @@ export function animateScene(els: Element[], start: number, duration: number): S
     for (const i of need) if (i != null && !boxes.has(i) && els[i]) boxes.set(i, layoutBox(els[i], els[0]));
   }
   const boxOf = (i: number) => boxes.get(i) ?? null;
+  // flat 3D: `data-persp` is CSS `perspective` on that element, so what its children turn in 3D has a viewing distance
+  const persp = els.flatMap((el) => {
+    const d = perspectiveOf(el.getAttribute('data-persp') ?? undefined);
+    return d == null ? [] : [{ el: el as HTMLElement, before: (el as HTMLElement).style.perspective }];
+  });
+  for (const x of persp) x.el.style.perspective = `${perspectiveOf(x.el.getAttribute('data-persp') ?? undefined)}px`;
   for (const p of plan.plans) {
     const el = els[p.index];
     if (p.kind === 'count') {
@@ -166,6 +173,7 @@ export function animateScene(els: Element[], start: number, duration: number): S
   // the screen layer (motion-stack.md §11.7): one additive animation per screen element, created last so it
   // composes on top of everything else it does, its keyframe the counter of the section's transform at each moment
   const screenIdx = plan.plans.filter((p) => p.kind === 'screen').map((p) => p.index);
+  const depthOf = new Map(plan.plans.filter((p) => p.kind === 'screen').map((p) => [p.index, p.depth ?? 0]));
   const screens = screenIdx.map((index) => {
     const still = { translate: '0px 0px', scale: '1', rotate: '0deg' };
     const anim = els[index].animate([still, still], { duration: 1, fill: 'both', composite: 'add' });
@@ -183,7 +191,7 @@ export function animateScene(els: Element[], start: number, duration: number): S
     const frame = boxOf(0);
     for (const { index, anim } of screens) {
       const b = boxOf(index);
-      const c = frame && b ? screenCounter(v[0], v[index], frame, b) : { x: 0, y: 0, scale: 1, rotate: 0 };
+      const c = frame && b ? screenCounter(v[0], v[index], frame, b, depthOf.get(index) ?? 0) : { x: 0, y: 0, scale: 1, rotate: 0 };
       const kf = { translate: `${c.x}px ${c.y}px`, scale: c.scaleY != null ? `${c.scale} ${c.scaleY}` : String(c.scale), rotate: `${c.rotate}deg` };
       (anim.effect as KeyframeEffect).setKeyframes([kf, kf]);
       anim.currentTime = 0;
@@ -241,6 +249,7 @@ export function animateScene(els: Element[], start: number, duration: number): S
       for (const [el, text] of written) setText(el, text);
       for (const split of splits.values()) split.undo();
       if (host) host.style.backgroundColor = hostBg;
+      for (const x of persp) x.el.style.perspective = x.before;
     },
   };
 }

@@ -378,6 +378,7 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     badCamera: '镜头写得不对：{{detail}}',
     badOrigin: '原点“{{origin}}”不在 {{origins}} 之中。',
     badScreen: '屏幕层写得不对：{{detail}}',
+    bad3d: '平面 3D 写得不对：{{detail}}',
   },
   post: {
     noPost: '这个文件夹里没有 post.json',

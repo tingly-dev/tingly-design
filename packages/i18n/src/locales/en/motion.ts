@@ -31,6 +31,7 @@ export default {
     background: 'the background is not a plain colour and is left out',
     camera: 'where the camera shows past the scene’s edge, the piece’s background shows instead of the scene’s colour',
     clip: 'a clip that reveals from the top, bottom or a corner is drawn from the left',
+    flat3d: 'flat 3D (rotateX, rotateY, z, a perspective or depth) plays flat here: Lottie and SVG have no perspective; MP4, GIF and the player draw it',
   },
   /** the player frame could not start or stopped answering: say why and offer a retry */
   player: {

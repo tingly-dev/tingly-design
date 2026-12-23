@@ -33,6 +33,7 @@ export default {
     background: '背景不是纯色，已略去',
     camera: '镜头拍到场景边缘之外的地方显示作品背景色，而不是场景的颜色',
     clip: '从上、下或角上展开的裁切按从左展开画出',
+    flat3d: '平面 3D（rotateX、rotateY、z、透视或深度）在这里只会平着画：Lottie 与 SVG 没有透视；MP4、GIF 和播放器照样绘制',
   },
   /** 播放器框架没能启动，或者不再响应：说明原因并提供重试 */
   player: {
