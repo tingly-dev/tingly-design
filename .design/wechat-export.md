@@ -40,6 +40,7 @@
 | 本地图片 | 取回字节，宽度超过 1080 缩到 1080，大于 1MB 的存成 JPEG（0.85），SVG 画成 2 倍 PNG，GIF 原样；内联为 `data:`；读不到的留成文字说明并列进问题清单。远程图原样保留并提示（编辑器可能不加载）。**不写固定宽度**（官方规范不建议，窄屏会溢出/宽屏不居中），只有 `max-width:100%`，另按官方建议带 `data-w`（图片原始像素宽），平台校验器用它兜底 |
 | Mermaid、LaTeX 围栏 | 编辑器按浅色画成图片（Mermaid 的 SVG（13 起文字默认就是 SVG 文本，不用 foreignObject）再画成 PNG，公式用 KaTeX 画在屏外节点再取图），2 倍，白底；画不出来的列进问题清单 |
 | CSV / TSV 围栏 | 真表格 |
+| `::: tip` … `:::`（card / center / tip / info / warning） | 带内联样式的 `<section>`，里面仍是 Markdown，颜色取自文档穿的系统；只有这个导出画它，见 [platform-profile.md](./platform-profile.md) §7 |
 
 画 SVG 成图时一律走 `data:` 地址，不走 `blob:`：Mermaid 的标签里有 `foreignObject`，从 `blob:` 地址载入再画到画布会让画布“被污染”、取不出 PNG（做的时候真遇到了，那一块被当成画不出来而略去）。
 | 代码块 | 公众号编辑器自己代码块的结构：`section.code-snippet__js > pre.code-snippet(data-lang) >` 每行一个 `code > span[leaf]`（空行是 `br.ProseMirror-trailingBreak`），内联样式照样写全；这是作者自己的插件 vscode-wechat-md 的做法，据作者实际使用，它复制出来的结果几乎能直接贴进官方编辑器，所以照搬；这是输出里唯一的 class（不变量测试只放行 `code-snippet*` 和空行里的 `ProseMirror-trailingBreak`）。**没有语法高亮** |

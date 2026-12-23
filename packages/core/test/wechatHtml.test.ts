@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DOC_COLORS, docLookFromSystem, docOwnLook, figureKey, lookOf, lookTokens, markdownToWechat, resolveTokens, wechatFigures, wechatStyles } from '../src';
+import { DOC_COLORS, docLookFromSystem, docOwnLook, figureKey, lookOf, lookTokens, markdownToWechat, resolveTokens, wechatFigures, wechatStyles, splitContainers } from '../src';
 
 // a built-in look as the look a doc wears when it has installed it and chosen its theme
 const worn = (id: string) => {
@@ -237,5 +237,25 @@ describe('a picture’s caption', () => {
     const r = markdownToWechat('![shot](data:image/png;base64,AAAA)', {}, 'Links');
     expect(r.html.match(/<section /g)!.length).toBe(1);
     expect(r.html).toContain('alt="shot"');
+  });
+});
+
+describe('containers (::: tip … :::)', () => {
+  const md = ['Before.', '', '::: tip', 'Remember **this**.', '', '- a', '- b', ':::', '', '::: card', 'Plain card.', ':::', '', '```md', '::: tip', 'not a box', ':::', '```', '', '::: nope', 'x', ':::', '', '::: warning', 'never closed'].join('\n');
+  const r = markdownToWechat(md, { labels: { tip: 'Tip' } });
+  it('wraps the inside, still Markdown, in an inline-styled section with its label', () => {
+    expect(r.html).toMatch(/<section style="[^"]*border-left:4px solid[^"]*"><p style="[^"]*font-weight:bold[^"]*">Tip<\/p><p [^>]*>Remember <strong/);
+    expect(r.html).toContain('<li ');
+    expect(r.html).toMatch(/<section style="[^"]*border:1px solid[^"]*"><p [^>]*>Plain card\./);
+  });
+  it('leaves a fence inside a code block, an unknown name and an unclosed one alone', () => {
+    expect(r.html).toContain('not a box');
+    expect(r.html).toContain('::: nope');
+    expect(r.html).toContain('::: warning');
+    expect(splitContainers(md).filter((s) => s.box).map((s) => s.box)).toEqual(['tip', 'card']);
+  });
+  it('keeps the invariants: no class, no style block, no shadow', () => {
+    expect(r.html).not.toMatch(/<style|box-shadow|var\(/);
+    expect(r.html.match(/class="/g)?.length ?? 0).toBe(2); // the code block's own two
   });
 });

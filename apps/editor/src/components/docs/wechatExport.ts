@@ -138,7 +138,7 @@ export async function prepareWechat(only?: string): Promise<WechatPrepared> {
 
 /** The article in the look the doc wears: what the editor shows is what is pasted. */
 export function renderWechat(prepared: WechatPrepared, look: DocLook): WechatResult {
-  return markdownToWechat(prepared.markdown, { ...prepared.options, look }, t('docs.wechat.references'));
+  return markdownToWechat(prepared.markdown, { ...prepared.options, look, labels: { tip: t('docs.wechat.box.tip'), info: t('docs.wechat.box.info'), warning: t('docs.wechat.box.warning') } }, t('docs.wechat.references'));
 }
 
 /** The page that holds the article: open it in a browser, select all, copy, paste. It is also what the preview shows.

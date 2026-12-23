@@ -173,6 +173,7 @@ export default {
     missing_other: '{{count}} pictures could not be read and were left out of the .zip.',
   },
   wechat: {
+    box: { tip: '💡 Tip', info: 'ℹ️ Note', warning: '⚠️ Caution' },
     title: 'WeChat Official Account',
     scopeDoc: 'The whole doc',
     scopeTab: 'This tab: {{name}}',
