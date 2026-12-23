@@ -1,4 +1,4 @@
-import { DOC_COLORS, DOC_INDEX, headingSlug, parseDoc } from '@dc/core';
+import { containersAsText, DOC_COLORS, DOC_INDEX, headingSlug, parseDoc } from '@dc/core';
 import { markdownToDocx, type DocxOptions } from '@dc/export/docx';
 import { download } from '../../local';
 import { t } from '../../i18n';
@@ -40,7 +40,9 @@ async function svgToPng(svg: Uint8Array): Promise<{ bytes: Uint8Array; width: nu
  * writes (.design/docs-docx.md). Pictures go in; one that cannot be read stays as its description, said in a toast.
  */
 export async function saveDocWord(name: string): Promise<void> {
-  const { markdown, images } = docMarkdown();
+  const { markdown: raw, images } = docMarkdown();
+  // Word has no boxes: a container is its label line and its text
+  const markdown = containersAsText(raw, { tip: t('docs.wechat.box.tip'), info: t('docs.wechat.box.info'), warning: t('docs.wechat.box.warning') });
   const settings = parseDoc(display(useStore.getState(), DOC_INDEX)).settings;
   const got = await fetchPictures(images);
   const pictures: NonNullable<DocxOptions['images']> = new Map();

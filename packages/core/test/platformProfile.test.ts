@@ -101,3 +101,17 @@ describe('WeChat sizes', () => {
     expect(mk({ platform: 'wechat' }, 1920, 1080)).toHaveLength(1);
   });
 });
+
+describe('containers in every output', () => {
+  it('become classed boxes for a page, and text for Word, and leave plain text and fences alone', async () => {
+    const { containersToHtml, containersAsText, docContainerCss } = await import('../src/docContainers');
+    const md = 'before\n\n::: tip\nhello **you**\n:::\n\n```\n::: tip\n```\n';
+    const html = containersToHtml(md, { tip: 'Tip' });
+    expect(html).toContain('<div class="dc-box dc-box-tip" data-label="Tip">\n\nhello **you**\n\n</div>');
+    expect(html.match(/dc-box-tip/g)).toHaveLength(1);
+    expect(containersToHtml('no boxes', {})).toBe('no boxes');
+    expect(containersAsText(md, { tip: 'Tip' })).toContain('**Tip**\n\nhello **you**');
+    const css = docContainerCss();
+    for (const id of ['card', 'center', 'tip', 'info', 'warning']) expect(css).toContain(`.dc-box-${id}`);
+  });
+});
