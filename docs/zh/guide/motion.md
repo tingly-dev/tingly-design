@@ -40,6 +40,8 @@ projects/<name>/
 
 **一个连贯的镜头。** 作品最好是一个一直往下走的场景，而不是一个想法一个场景、中间切来切去。在 `<section>` 上给场景的时刻起名（`data-beats="type 0.9s, build 3.7s, land 6.4s"`；时间轴上每个节拍是一个可以拖动的标记，以它为准的动效会跟着走），元素的时间从节拍或彼此算起：`@build+200ms`、`@#title`（和标题一起）、`@#title.end-100ms`（标题落定前一点）、`@#title.out`（标题离开时）。section 上的 `data-camera` 让镜头在比画面更大的版面上移动：`#prompt 1.3, all 1.8s @build gentle` 先贴近输入框，再拉回整个画面；`fit` 让元素刚好装进画面。`data-to="@build 1.2s; morph:#poster"` 让一个元素变成另一个元素的位置、大小、圆角和颜色（按钮变成海报）；`data-origin="center"` 让尺寸从中心长出，`clip` 关键帧也从那一边展开；`type caret@#words.end+700ms` 让光标在那时熄灭。属于画面而不属于场景的东西（胶片颗粒、暗角、光晕、字幕）在 section 的直接子元素上写 `data-screen`：镜头移动、缩放其余的一切，它留在画面上原地不动，自己的入场和关键帧照常播放（元素面板的“固定在画面上”勾选框就是它）。换场太多又没有元素延续，或者一个场景里所有东西一起离开、新的一起进来时，检查会提醒。`projects/tingly-design-one-sentence` 是示例：一个 21 秒、不切镜头的长镜头，打出的一句话变成一张海报，海报展开成一整套宣传物料，第二句话再把它们都换成夜晚。
 
+**配方、风格与平面 3D。** 常见的动效不必让 Agent 手写时间：`applyRecipe`（`card-flip` 翻牌、`stagger-rise` 依次升起、`pop-bounce` 弹出、`title-split` 逐词标题、`parallax-layers` 视差分层、`push-in` 镜头推近）在写入时展开成你自己也会写的那些普通属性；`setStyle`（`calm` 平静、`punchy` 利落、`playful` 活泼、`cinematic` 电影感）给整个场景一种情绪。平面在透视里翻转用 `rotateX` / `rotateY` / `z` 关键帧和 `data-persp`，`data-depth` 让一层在镜头下按自己的速度漂移。它们在编辑器、播放器、MP4、GIF、WebM 里都能画；Lottie 与 SVG 里 3D 只会画平，导出检查会说明。这些都不覆盖的场景，由 Agent 写一个可寻址的 `$time` 画板（见 [`reference/effects.md`](../../../.claude/skills/motion/reference/effects.md) 的十二个例子）；`check` 会拒绝其中的时钟、定时器、`Math.random` 和 CSS 动画，所以导出的视频就是舞台上看到的那一帧。
+
 格式说明：[`.claude/skills/motion/SKILL.md`](../../../.claude/skills/motion/SKILL.md) · 设计方案：[`.design/motion.md`](../../../.design/motion.md)
 
 ---
