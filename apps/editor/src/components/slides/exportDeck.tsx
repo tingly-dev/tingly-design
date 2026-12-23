@@ -1,7 +1,8 @@
-import { deckToMarkdown, slideToMarkdown, SLIDE_BASE_CSS, SLIDE_HTML_BASE_CSS, SLIDE_REDUCED_CSS, SLIDE_STILL_CSS, DECK_CSS, isHtmlDeck, showFragments, slideHeadMarkup, deckSize, sceneBaseCss, applyHumanOps, boardFilesFor, boardFrameDoc, boardSize, isBoardEmbedPath, isDashBundlePath, timeSpec, drawSlideArt, paintLayer, parseDc, textBoxIndent, slideFile, EMBED_CSP, fxMarkup, FX_STILL_MS, type HumanOp } from '@dc/core';
+import { deckPlayerCss, deckPlayerScript, deckToMarkdown, slideToMarkdown, SLIDE_BASE_CSS, SLIDE_HTML_BASE_CSS, SLIDE_REDUCED_CSS, SLIDE_STILL_CSS, DECK_CSS, isHtmlDeck, showFragments, slideHeadMarkup, deckSize, sceneBaseCss, applyHumanOps, boardFilesFor, boardFrameDoc, boardSize, isBoardEmbedPath, isDashBundlePath, timeSpec, drawSlideArt, paintLayer, parseDc, textBoxIndent, slideFile, EMBED_CSP, fxMarkup, FX_STILL_MS, type HumanOp } from '@dc/core';
 import { inertDocument } from '../../editEngine';
 import { imageData } from '../../projectPicture';
 import { slideImageReader } from './slideImages';
+import { inlineFaceMarkup } from './deckFonts';
 import { api } from '../../api';
 import { deckOf, display, slideIds, toast, useStore } from '../../store';
 import { goToSlide, isHidden, notesOf, slideTitle } from './slides';
@@ -65,46 +66,6 @@ async function standalone(source: string, base: string, read: ReturnType<typeof 
   return drawSlideArt(out);
 }
 
-const player = (W: number, H: number) => `
-(function(){
-  var slides=[].slice.call(document.querySelectorAll('.deck>.dc-slide-host'));
-  var i=Math.max(0,Math.min(slides.length-1,(parseInt(location.hash.slice(1),10)||1)-1));
-  var back=[],step=0;
-  function fit(){var k=Math.min(innerWidth/${W},innerHeight/${H});document.documentElement.style.setProperty('--k',k)}
-  // an HTML deck's click steps: .fragment by data-fragment-index (lowest first), then document order; one index shares a click
-  function steps(s){var idx={},keys=[],rest=[];[].forEach.call(s.querySelectorAll('section .fragment'),function(el){var v=el.getAttribute('data-fragment-index');if(v!==null&&/^\\s*-?\\d+\\s*$/.test(v)){var k=+v;if(!idx[k]){idx[k]=[];keys.push(k)}idx[k].push(el)}else rest.push([el])});keys.sort(function(a,b){return a-b});return keys.map(function(k){return idx[k]}).concat(rest)}
-  function mark(n){var g=steps(slides[i]);step=Math.max(0,Math.min(g.length,n));g.forEach(function(grp,j){grp.forEach(function(el){el.classList.toggle('visible',j<step);el.classList.toggle('current-fragment',j===step-1)})})}
-  function show(n,all){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,j){s.style.display=j===i?'':'none'});mark(all?1e9:0);history.replaceState(null,'','#'+(i+1))}
-  function next(){if(step<steps(slides[i]).length)mark(step+1);else show(i+1)}
-  function prev(){if(step>0)mark(step-1);else if(i>0)show(i-1,true)}
-  // a hotspot target written as a slide id (or slides/<id>.html, or /<id>) finds its slide
-  function idOf(raw){return (raw||'').trim().split('#')[0].replace(/^\\.?\\//,'').replace(/^slides\\//,'').replace(/\\.html$/,'')}
-  function indexOfSlide(raw){var id=idOf(raw);for(var j=0;j<slides.length;j++)if(slides[j].getAttribute('data-slide')===id)return j;return -1}
-  function go(raw){
-    var id=raw.trim();
-    if(!id||id.charAt(0)==='#')return false;
-    if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(id)){
-      try{var u=new URL(id);if(/^(https?|mailto):$/.test(u.protocol)){window.open(id,'_blank','noopener');return true}}catch(e){}
-      return true;
-    }
-    var j=indexOfSlide(id);
-    if(j>=0&&j!==i){back.push(i);show(j);return true}
-    return true;
-  }
-  function target(e){return e.target.closest&&e.target.closest('[data-goto],a[href]')}
-  addEventListener('resize',fit);fit();show(i);
-  // presenting, a link is reachable with Tab and opens with Enter or Space
-  [].forEach.call(document.querySelectorAll('[data-goto],a[href]'),function(el){if(!el.hasAttribute('tabindex'))el.setAttribute('tabindex','0');el.style.cursor='pointer'});
-  addEventListener('keydown',function(e){
-    if(e.key==='Enter'||e.key===' '){var a=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('[data-goto],a[href]');if(a){var r=a.getAttribute('data-goto')||a.getAttribute('href')||'';if(go(r)){e.preventDefault();return}}}
-    if(e.key==='Backspace'){e.preventDefault();if(back.length)show(back.pop());else prev();return}
-    if(/^(ArrowRight|ArrowDown|PageDown| )$/.test(e.key)){e.preventDefault();next()}else if(/^(ArrowLeft|ArrowUp|PageUp)$/.test(e.key)){e.preventDefault();prev()}else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);else if(e.key==='f')document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()
-  });
-  addEventListener('click',function(e){var a=target(e);if(a){var r=a.getAttribute('data-goto')||a.getAttribute('href')||'';if(go(r)){e.preventDefault();return}}if(e.clientX<innerWidth/4)prev();else next()});
-})();`;
-
-
-
 /**
  * Artboards imported from a canvas, run in the exported page: the artboard
  * runtime is written into the page once (#dc-boards), and each embed gets a
@@ -163,8 +124,18 @@ function deckHead(deck: ReturnType<typeof deckOf>): string {
   return slideHeadMarkup(deck, (p) => (p === DECK_CSS ? display(s, DECK_CSS) : undefined));
 }
 
+const playerLabels = () => ({
+  view: t('slides.export.playerView'),
+  overview: t('slides.export.playerOverview'),
+  auto: t('slides.export.playerAuto'),
+  notes: t('slides.export.playerNotes'),
+  fullscreen: t('slides.export.playerFullscreen'),
+  page: t('slides.export.playerPage'),
+  long: t('slides.export.playerLong'),
+});
+
 /** `player` plays the deck; `print` lays it out one slide per page and prints itself; `pdf` is the same layout without the script, for the server's Chrome. */
-async function buildHtml(mode: 'player' | 'print' | 'pdf'): Promise<string> {
+async function buildHtml(mode: 'player' | 'print' | 'pdf', notes = false): Promise<string> {
   const print = mode !== 'player';
   const s = useStore.getState();
   const deck = deckOf(s);
@@ -178,14 +149,23 @@ async function buildHtml(mode: 'player' | 'print' | 'pdf'): Promise<string> {
   for (const id of ids) {
     const src = display(s, slideFile(id));
     if (src) {
-      sources.push(src);
-      parts.push(`<div class="dc-slide-host" data-slide="${esc(id)}">${await standalone(src, base, read, !print, html)}</div>`);
+      // speaker notes stay in the project unless the person asked for them in the file
+      const body = notes ? src : src.replace(/<aside\b[\s\S]*?<\/aside>/gi, '');
+      sources.push(body);
+      parts.push(`<div class="dc-slide-host" data-slide="${esc(id)}">${await standalone(body, base, read, !print, html)}</div>`);
     }
   }
   const boards = await boardData(sources);
+  // the file stands alone: fonts written in, so it opens offline; those that cannot be are named
+  let head = deckHead(deck);
+  if (!print) {
+    const faces = await inlineFaceMarkup(deck, base);
+    head = [faces.markup, deckHead({ ...deck, faces: {} })].filter(Boolean).join('\n');
+    if (faces.online.length) toast(t('slides.export.fontsOnline', { families: faces.online.join(', ') }));
+  }
   const page = print
     ? `@page{size:${W}px ${H}px;margin:0}html,body{margin:0;background:#fff}.deck>.dc-slide-host{break-after:page}`
-    : `html,body{margin:0;height:100%;background:#111;overflow:hidden}.deck{position:absolute;left:50%;top:50%;width:${W}px;height:${H}px;transform:translate(-50%,-50%) scale(var(--k,1))}`;
+    : deckPlayerCss(W, H);
   return `<!doctype html>
 <html${print ? ' data-print' : ' data-mode="play"'}>
 <head>
@@ -193,14 +173,14 @@ async function buildHtml(mode: 'player' | 'print' | 'pdf'): Promise<string> {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(deck.title)}</title>
 <style>${slideBaseOf(deck, W, H)}${html ? (print ? SLIDE_STILL_CSS : SLIDE_REDUCED_CSS) : ''}${page}</style>
-${deckHead(deck)}
+${head}
 </head>
 <body>
 <div class="deck">
 ${parts.join('\n')}
 </div>
 ${boards ? `${boards}\n<script>${BOARDS}</script>` : ''}
-${mode === 'print' ? '<script>addEventListener("load",function(){setTimeout(function(){print()},800)})</script>' : mode === 'player' ? `<script>${player(W, H)}</script>` : ''}
+${mode === 'print' ? '<script>addEventListener("load",function(){setTimeout(function(){print()},800)})</script>' : mode === 'player' ? `<script>${deckPlayerScript(W, H, { notes, labels: playerLabels() })}</script>` : ''}
 </body>
 </html>
 `;
@@ -227,7 +207,7 @@ function copyDeckMarkdown(which: string | null | true): Promise<boolean> {
   return copyMarkdown(source ? slideToMarkdown(withContentWords()(source), { notesLabel: t('slides.export.mdNotes') }) : '', `${stem}-${id ?? 'slide'}`);
 }
 
-export async function exportDeck(kind: 'pdf' | 'html' | 'md' | 'notes'): Promise<void> {
+export async function exportDeck(kind: 'pdf' | 'html' | 'htmlNotes' | 'md' | 'notes'): Promise<void> {
   const s = useStore.getState();
   const deck = deckOf(s);
   const name = (deck.title || 'deck').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'deck';
@@ -242,7 +222,7 @@ export async function exportDeck(kind: 'pdf' | 'html' | 'md' | 'notes'): Promise
       return download(t('slides.export.notesFile', { name }), new Blob([text], { type: 'text/plain;charset=utf-8' }));
     }
     if (kind === 'md') return download(`${name}.md`, new Blob([deckMarkdown()], { type: 'text/markdown;charset=utf-8' }));
-    if (kind === 'html') return download(`${name}.html`, new Blob([await buildHtml('player')], { type: 'text/html' }));
+    if (kind === 'html' || kind === 'htmlNotes') return download(`${name}.html`, new Blob([await buildHtml('player', kind === 'htmlNotes')], { type: 'text/html' }));
     // Chrome on the machine prints it and the file is saved; with none, the browser's print window opens and the person picks Save as PDF
     await savePdf(`${name}.pdf`, {
       html: await buildHtml('pdf'),
@@ -312,6 +292,7 @@ export function slidesExportItems(direct: boolean | null, onConvertMotion?: () =
     { id: 'copy-png', label: t('common.transfer.label.copyPng'), hint: t('common.transfer.hint.slideOne'), icon: <CopyPicture />, run: async () => void (await copySlideImage(useStore.getState().slide)) },
     { id: 'pngs', label: t('common.transfer.label.pngs'), hint: t('common.transfer.hint.slidesEvery'), icon: <Picture />, run: () => exportSlideImages(true) },
     { id: 'html', label: t('common.transfer.label.html'), hint: t('common.transfer.hint.slidesHtml'), icon: <FileText />, rule: true, run: () => exportDeck('html') },
+    { id: 'html-notes', label: t('common.transfer.label.htmlNotes'), hint: t('common.transfer.hint.slidesHtmlNotes'), icon: <FileText />, run: () => exportDeck('htmlNotes') },
     { id: 'md', label: t('common.transfer.label.markdown'), hint: t('common.transfer.hint.slidesMarkdown'), icon: <FileText />, run: () => exportDeck('md') },
     { id: 'copy-md', label: t('common.transfer.label.copyMarkdownSlide'), hint: t('common.transfer.hint.slideCopyMd'), icon: <CopyPicture />, run: async () => void (await copyDeckMarkdown(useStore.getState().slide)) },
     { id: 'copy-md-all', label: t('common.transfer.label.copyMarkdownAll'), hint: t('common.transfer.hint.slidesCopyMdAll'), icon: <CopyPicture />, run: async () => void (await copyDeckMarkdown(true)) },

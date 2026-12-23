@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TouchEvent as RTouchEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { slideFile } from '@dc/core';
+import { slideFile, swipeAction } from '@dc/core';
 import { display, slideIds, toast, useStore } from '../../store';
 import { isHidden, notesOf } from './slides';
 import { SlideFrame } from './SlideFrame';
@@ -93,9 +93,10 @@ export function Present() {
     const end = e.changedTouches[0];
     const dx = end.clientX - start.x;
     const dy = end.clientY - start.y;
-    if (Date.now() - start.at < 800 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    const step = swipeAction(dx, dy, Date.now() - start.at);
+    if (step) {
       swipedAt.current = Date.now();
-      presentStep(dx > 0 ? -1 : 1);
+      presentStep(step);
     }
   };
 

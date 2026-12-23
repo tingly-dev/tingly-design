@@ -36,7 +36,7 @@ async def hint(pg, name):
 # kind → (project, the exports it offers, by the name a person reads)
 KINDS = {
     'canvas': ('tingly-box-console-canvas', ['PDF', 'PNG image', 'PNG image @2x', 'Copy as PNG', 'PNG images', 'Source file']),
-    'slides': ('tingly-design-intro-slides', ['PDF', 'PNG image', 'Copy as PNG', 'PNG images', 'HTML page', 'Markdown', 'Speaker notes']),
+    'slides': ('tingly-design-intro-slides', ['PDF', 'PNG image', 'Copy as PNG', 'PNG images', 'HTML page', 'HTML with speaker notes', 'Markdown', 'Speaker notes']),
     'design system': ('tingly-design-system', ['PNG image', 'Copy as PNG']),
     'dashboard': ('tingly-box-usage-dashboard', ['PDF', 'PNG image', 'Copy as PNG']),
     'docs': ('tingly-design-guide-doc', ['PDF', 'Markdown', 'Markdown (this tab)', 'HTML page', 'PNG image', 'Copy as PNG']),
