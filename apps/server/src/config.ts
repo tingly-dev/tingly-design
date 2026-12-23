@@ -60,6 +60,8 @@ export interface Config {
     days?: number;
   };
   ai: ConfigAi;
+  /** Features in trial, off unless named here (`experimental.score`) or in `DC_EXPERIMENTAL` (`.design/music-score.md` §12). */
+  experimental: { score: boolean };
 }
 
 const LEVELS: readonly LogLevel[] = ['error', 'warn', 'info', 'debug', 'silent'];
@@ -78,6 +80,7 @@ const DEFAULT_CONFIG: Config = {
   tools: { chromeSandbox: true },
   versions: {},
   ai: {},
+  experimental: { score: false },
 };
 
 export interface LoadedConfig {
@@ -90,7 +93,7 @@ export interface LoadedConfig {
 }
 
 /** The config a first start writes: small enough to read, with one section to discover the rest. */
-const newFile = (): Config => ({ ...DEFAULT_CONFIG, server: { ...DEFAULT_CONFIG.server }, tools: { ...DEFAULT_CONFIG.tools }, ai: {} });
+const newFile = (): Config => ({ ...DEFAULT_CONFIG, server: { ...DEFAULT_CONFIG.server }, tools: { ...DEFAULT_CONFIG.tools }, ai: {}, experimental: { ...DEFAULT_CONFIG.experimental } });
 
 function basePathOf(value: unknown): string {
   const raw = process.env.DC_BASE_PATH !== undefined ? process.env.DC_BASE_PATH : typeof value === 'string' ? value : '';
@@ -145,9 +148,15 @@ function serverOf(file: Record<string, unknown>): Config['server'] {
   };
 }
 
+/** Trial features: the file's `experimental` section, or `DC_EXPERIMENTAL=score,…` in the environment (either turns one on). */
+function experimentalOf(file: Record<string, unknown>): Config['experimental'] {
+  const named = (process.env.DC_EXPERIMENTAL ?? '').split(',').map((x) => x.trim().toLowerCase());
+  return { score: bool(file.score) === true || named.includes('score') };
+}
+
 /** No file to read: the defaults, with the launch-contract environment applied. */
 function envDefaults(): Config {
-  return { ...newFile(), server: serverOf({}) };
+  return { ...newFile(), server: serverOf({}), experimental: experimentalOf({}) };
 }
 
 /** Read any shape into the typed config; the environment wins for the launch-contract fields. */
@@ -186,6 +195,7 @@ export function normalizeConfig(raw: unknown, warnings: string[] = []): { config
       days: num(versions.days),
     },
     ai: aiOf(aiRaw, warnings, legacy),
+    experimental: experimentalOf(isObject(o.experimental) ? o.experimental : {}),
   };
   return { config, legacy };
 }

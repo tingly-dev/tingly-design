@@ -21,13 +21,21 @@ export interface ScoreRenderInput {
 
 export interface RenderedScore {
   sampleRate: number;
-  left: Float32Array;
-  right: Float32Array;
+  left: Float32Array<ArrayBuffer>;
+  right: Float32Array<ArrayBuffer>;
 }
 
 /** The channel a drum kit plays on (General MIDI's tenth). */
 const DRUM_CHANNEL = 9;
 const BLOCK = 128;
+
+/** Below 0.9 the sample is left alone; above it the peak is bent toward 1 instead of cut flat. */
+function limit(x: number): number {
+  const a = Math.abs(x);
+  if (a <= 0.9) return x;
+  const y = 0.9 + 0.1 * Math.tanh((a - 0.9) / 0.1);
+  return x < 0 ? -y : y;
+}
 
 /** Channel for part `i`: drums on 9, the others in order on the remaining channels. */
 function channelsOf(parts: ScoreRenderInput['parts']): number[] {
@@ -91,13 +99,13 @@ export async function renderScore(x: ScoreRenderInput, bank: ArrayBuffer, opts: 
     i = end;
   }
 
-  // master volume, the fade at the end (a short one always, so a held note never clicks) and a hard ceiling
+  // master volume, the fade at the end (a short one always, so a held note never clicks) and a soft ceiling
   const volume = Math.min(1, Math.max(0, x.master.volume));
   const fade = Math.min(total, Math.max(Math.round(0.02 * sampleRate), Math.round(x.master.fadeOut * sampleRate)));
   for (let i = 0; i < total; i++) {
     const g = volume * (i >= total - fade ? (total - i) / fade : 1);
-    left[i] = Math.max(-1, Math.min(1, left[i] * g));
-    right[i] = Math.max(-1, Math.min(1, right[i] * g));
+    left[i] = limit(left[i] * g);
+    right[i] = limit(right[i] * g);
   }
   return { sampleRate, left, right };
 }

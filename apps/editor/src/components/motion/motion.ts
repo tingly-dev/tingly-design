@@ -294,6 +294,23 @@ export function setAudio(index: number, patch: Partial<MotionAudio>): boolean {
   return editMotion((raw) => void (raw.audio = withAudioField(clipsOf(raw), index, patch)), t('motion.journal.soundEdited'));
 }
 
+/** Change a score file (`scores/<id>.score.json`) as one undo step; the editor changes only what the panel offers, the notes are the agent's. */
+export function editScore(file: string, mutate: (raw: Record<string, unknown>) => void): boolean {
+  return editParsed(
+    file,
+    (src) => {
+      try {
+        return JSON.parse(src || '{}') as Record<string, unknown>;
+      } catch {
+        throw new Error(t('motion.toast.badJson'));
+      }
+    },
+    (raw) => JSON.stringify(raw, null, 2) + '\n',
+    mutate,
+    { actor: 'human', summary: t('motion.journal.scoreEdited'), undoable: true },
+  );
+}
+
 /** Remove the clip at `index`; the file stays in the project, and the toast offers Undo. */
 export function removeAudio(index: number): void {
   if (!editMotion((raw) => void (raw.audio = withoutAudioClip(clipsOf(raw), index)), t('motion.journal.soundRemoved'))) return;

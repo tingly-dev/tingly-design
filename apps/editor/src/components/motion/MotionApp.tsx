@@ -1,7 +1,7 @@
 import { editorQuery } from '../../sdk/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CONTENT_FILE, MOTION_FILE, audioIssues, formatTime, motionTimeline, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
+import { CONTENT_FILE, MOTION_FILE, audioIssues, formatTime, isScorePath, motionTimeline, parseScore, scoreIssues, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
 import { api } from '../../api';
 import { editMotion, motionImport, motionLocator, movePathKey, setSpeed } from './motion';
 import { watchMotion } from './selfCheck';
@@ -10,6 +10,7 @@ import { FileMenu } from '../FileMenu';
 import { VideoExportDialog, type ScenePick } from './VideoExportDialog';
 import { KindTopBar, BarButton } from '../TopBar';
 import { display, toast, useStore } from '../../store';
+import { scoreEnabled } from '../../experimental';
 import { isSaving } from '../../editEngine';
 import { ExpandPanel } from '../ContentForm';
 import { KindContext, KindJournal, KindPanel } from '../KindOverlays';
@@ -154,17 +155,32 @@ export function MotionApp() {
   const [issuesOpen, setIssuesOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [soundMuted, setSoundMuted] = useState(() => readPref('dc.motionSound') === 'muted');
-  const sound = useAudioPreview({ clips: motion.audio, base, muted: soundMuted });
+  // soundtrack scores (`.design/music-score.md`): only while the feature is on, the text of each score the piece may name
+  const scoreOn = scoreEnabled();
+  const projectFiles = useStore((s) => s.files);
+  const scoreTexts = useMemo(
+    () => (scoreOn ? Object.fromEntries(Object.keys(projectFiles).filter(isScorePath).map((f) => [f, display(useStore.getState(), f) ?? ''])) : {}),
+    [scoreOn, projectFiles],
+  );
+  const sound = useAudioPreview({ clips: motion.audio, base, muted: soundMuted, scores: scoreTexts });
   const soundProblems = useMemo(
     () => [
-      ...audioIssues(motion).map((i) => ({
+      ...audioIssues(motion, { scores: scoreOn }).map((i) => ({
         level: i.level,
         // the exact key is one of the audioIssues table; the cast keeps i18next's literal-key typing
         message: t(`motion.audioIssues.${i.code}` as 'motion.audioIssues.audio-bad-src', { ...(i.params ?? {}), n: i.index + 1 }),
       })),
       ...[...sound.missing].map((src) => ({ level: 'error' as const, message: t('motion.audioIssues.audio-missing', { n: motion.audio.findIndex((a) => a.src === src) + 1, src }) })),
+      // the score files the piece names: what is wrong in each, with the field (worded in the `cli` area, as `check` words it)
+      ...motion.audio.flatMap((a, n) => {
+        const text = scoreOn && isScorePath(a.src) ? scoreTexts[a.src] : undefined;
+        if (text === undefined) return [];
+        const score = parseScore(text);
+        const list = score ? scoreIssues(score) : [{ level: 'error' as const, code: 'score-bad-json', path: '', params: undefined }];
+        return list.map((i) => ({ level: i.level, message: `${a.src}: ` + t(`cli.audioRules.${i.code}` as 'cli.audioRules.score-bad-bpm', { ...(i.params ?? {}), path: i.path, index: n }) }));
+      }),
     ],
-    [motion, sound.missing, t],
+    [motion, sound.missing, scoreOn, scoreTexts, t],
   );
   const toggleSound = () => {
     setSoundMuted((m) => {
@@ -299,7 +315,7 @@ export function MotionApp() {
 
   // the file name of a stretch: the scene it starts in
   const sceneName = (from: number) => timeline.scenes.findLast((w) => w.start / rate <= from + 1)?.id ?? 'scene';
-  const { exportVector, exportAlpha, exporting, cancel, where, exportDialog, setExportDialog, openExportDialog, exportVideo, saveFrame, copyFrame, saveCover } = useMotionExport({ motion, fmt, info, playScenes, base, project, control, at: tRef, pause, sceneName, cover: coverSpec });
+  const { exportVector, exportAlpha, exporting, cancel, where, exportDialog, setExportDialog, openExportDialog, exportVideo, saveFrame, copyFrame, saveCover } = useMotionExport({ motion, fmt, info, playScenes, base, project, control, at: tRef, pause, sceneName, cover: coverSpec, scores: scoreTexts });
 
   // a see-through WebM is drawn by the server's Chrome and ffmpeg: offered when this machine has them
   const [alphaOk, setAlphaOk] = useState(false);

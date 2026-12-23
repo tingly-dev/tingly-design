@@ -65,6 +65,9 @@ copy('packages/sandbox/dist', 'sandbox');
 // issue-resolve is a maintainer workflow, not a format reference a host's Claude Code needs
 copy('.claude/skills', '.claude/skills', (src) => !/[/\\]issue-resolve([/\\]|$)/.test(src));
 copy('scripts/dash-query.mjs', 'scripts/dash-query.mjs');
+// the sound bank soundtrack scores are drawn with (MIT; its licence travels with it)
+copy('packages/export/assets/score-bank.sf3', 'assets/score-bank.sf3');
+copy('packages/export/assets/score-bank.LICENSE.md', 'assets/score-bank.LICENSE.md');
 copy('scripts/image-gen.mjs', 'scripts/image-gen.mjs');
 copy('scripts/new-project.mjs', 'scripts/new-project.mjs');
 
@@ -125,7 +128,7 @@ function thirdPartyNotices() {
 
 // The bundle is only what a host runs. Sample projects are a separate download and the repository's
 // development projects never ship, so a stray copy or a new dot-folder fails here rather than in a release.
-const ALLOWED = new Set(['cli.mjs', 'server.mjs', 'tingly-design.json', 'package.json', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_LICENSES.txt', 'editor', 'sandbox', 'sdk', 'scripts', '.claude']);
+const ALLOWED = new Set(['cli.mjs', 'server.mjs', 'tingly-design.json', 'package.json', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_LICENSES.txt', 'editor', 'sandbox', 'sdk', 'scripts', 'assets', '.claude']);
 const stray = readdirSync(out).filter((n) => !ALLOWED.has(n));
 if (stray.length) throw new Error(`the bundle carries files it should not: ${stray.join(', ')}`);
 

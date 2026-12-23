@@ -220,3 +220,20 @@ describe('saving AI settings', () => {
     expect(written.ai.claudeCommand).toBe('claude');
   });
 });
+
+describe('trial features', () => {
+  it('are off unless the file or DC_EXPERIMENTAL names them', () => {
+    const saved = process.env.DC_EXPERIMENTAL;
+    try {
+      delete process.env.DC_EXPERIMENTAL;
+      expect(normalizeConfig({ version: 1 }).config.experimental).toEqual({ score: false });
+      expect(normalizeConfig({ version: 1, experimental: { score: true } }).config.experimental).toEqual({ score: true });
+      expect(normalizeConfig({ version: 1, experimental: { score: 'yes' } }).config.experimental).toEqual({ score: false });
+      process.env.DC_EXPERIMENTAL = 'other, Score';
+      expect(normalizeConfig({ version: 1 }).config.experimental).toEqual({ score: true });
+    } finally {
+      if (saved === undefined) delete process.env.DC_EXPERIMENTAL;
+      else process.env.DC_EXPERIMENTAL = saved;
+    }
+  });
+});

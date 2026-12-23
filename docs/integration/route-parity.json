@@ -124,6 +124,9 @@
       "POST /api/projects/{p}/copy-assets",
       "POST /api/projects/{p}/motion/edit",
       "POST /api/projects/{p}/pptx-slides"
+    ],
+    "trial features (soundtrack score bank, .design/music-score.md §12)": [
+      "GET /api/score-bank"
     ]
   }
 }

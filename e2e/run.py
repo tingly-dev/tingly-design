@@ -37,7 +37,7 @@ IMAGES_PORT = MOCK_PORT + 1  # the OpenAI-style images mock (image_gen)
 
 # suite -> group. A group is what has to be running before the suite starts.
 SUITES = {
-    'e2e': 'dev', 'slides': 'dev', 'slide_layouts': 'dev', 'present': 'dev', 'ds': 'dev', 'dash': 'dev', 'docs': 'dev', 'motion': 'dev', 'motion_editor': 'dev', 'motion_flow': 'dev', 'motion_audio': 'dev', 'layers': 'dev', 'multi_select': 'dev', 'modifiers': 'dev', 'expand': 'dev', 'tweak_text': 'dev', 'template_values': 'dev', 'content_values': 'dev', 'theme_switch': 'dev', 'design_system_theme': 'dev', 'files': 'dev', 'image_crop': 'dev', 'canvas_sections': 'dev', 'gif': 'dev', 'canvas_scale': 'dev',
+    'e2e': 'dev', 'slides': 'dev', 'slide_layouts': 'dev', 'present': 'dev', 'ds': 'dev', 'dash': 'dev', 'docs': 'dev', 'motion': 'dev', 'motion_editor': 'dev', 'motion_flow': 'dev', 'motion_audio': 'dev', 'motion_score': 'dev', 'layers': 'dev', 'multi_select': 'dev', 'modifiers': 'dev', 'expand': 'dev', 'tweak_text': 'dev', 'template_values': 'dev', 'content_values': 'dev', 'theme_switch': 'dev', 'design_system_theme': 'dev', 'files': 'dev', 'image_crop': 'dev', 'canvas_sections': 'dev', 'gif': 'dev', 'canvas_scale': 'dev',
     'prototype': 'dev',
     'launcher': 'dev', 'delete': 'dev', 'dialogs': 'dev', 'menus': 'dev', 'templates': 'dev', 'folders': 'dev', 'nested': 'dev', 'git': 'dev', 'theme': 'dev', 'i18n': 'dev', 'search': 'dev', 'palette': 'dev', 'page_links': 'dev', 'versions': 'dev', 'preview': 'dev',
     'export_menu': 'dev', 'wechat': 'dev', 'doc_theme': 'dev', 'export_image': 'dev', 'export': 'dev', 'pptx': 'dev', 'pptx_edit': 'dev', 'archive': 'dev', 'claude_design': 'dev', 'copy_png': 'dev', 'copy_markdown': 'dev', 'block_bar': 'dev',
@@ -63,7 +63,7 @@ SUITES = {
 # one server.
 # Add a suite here only when that is true of it.
 PARALLEL = {
-    'motion_editor', 'motion_audio', 'multi_select', 'modifiers', 'expand', 'tweak_text', 'template_values',
+    'motion_editor', 'motion_audio', 'motion_score', 'multi_select', 'modifiers', 'expand', 'tweak_text', 'template_values',
     'content_values', 'image_crop', 'canvas_sections', 'canvas_scale', 'search', 'pptx_edit',
     'slide_to_motion', 'post', 'cross_kind_pages',
 }
@@ -148,6 +148,8 @@ def base_env(tmp):
         if shell: env['DC_CHROME'] = shell[-1]
     # `DC_CHROME` / `DC_CHROME_SANDBOX` are the runner's own knobs; they become `tools` in the config.
     # The moved `DC_*` values are still in os.environ: they are translated into the file, then stripped from the child.
+    # trial features the suites exercise (a feature off by default has to be on for its own suite; each is also checked off)
+    env['DC_EXPERIMENTAL'] = 'score'
     env['DC_CONFIG'] = write_config_from_env(os.path.join(tmp, 'config.json'), {**os.environ, **env})
     env.update(DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}', DC_EDITOR_URL=f'http://localhost:{EDITOR_PORT}/', DC_E2E_OFFSET=str(OFFSET))
     return env

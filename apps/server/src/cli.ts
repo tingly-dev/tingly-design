@@ -528,6 +528,16 @@ async function readOps(arg: string | undefined): Promise<unknown> {
   }
 }
 
+/** `score <render|beats> <project> <score file>`: a soundtrack score as a WAV or its beat table (`.design/music-score.md`; only while scores are on). */
+async function scoreCommand(sub: string | undefined, arg: string | undefined, file: string | undefined): Promise<number> {
+  if ((sub !== 'render' && sub !== 'beats') || !file) throw new CliError(t('cli.scoreUsage'));
+  const p = await project(arg, 'motion');
+  const r = await cmd.scoreCommand(ctx, p, sub, file, opts.out);
+  if (opts.json || 'beats' in r) return print(r), 0;
+  console.log(t('cli.scoreDone', { file: r.file, seconds: seconds(r.seconds * 1000) }));
+  return 0;
+}
+
 /** `motion <outline|sample|edit> [project]` (the project may also come first): the motion model and typed timing edits (.design/motion-stack.md §7). */
 async function motionCommand(a: string | undefined, b: string | undefined): Promise<number> {
   const [sub, arg] = a && MOTION_SUBS.includes(a) ? [a, b] : b && MOTION_SUBS.includes(b) ? [b, a] : [undefined, undefined];
@@ -737,6 +747,8 @@ async function main(): Promise<number> {
       return promptCommand(rest[0], rest.slice(1).join(' ') || undefined);
     case 'motion':
       return motionCommand(rest[0], rest[1]);
+    case 'score':
+      return scoreCommand(rest[0], rest[1], rest[2]);
     case 'content':
       return contentCommand(rest[0], rest[1]);
     case 'sizes': {

@@ -6,8 +6,9 @@
  */
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AUDIO_ACCEPT, type MotionAudio, type MotionJson } from '@dc/core';
+import { AUDIO_ACCEPT, isScorePath, type MotionAudio, type MotionJson } from '@dc/core';
 import { useStore } from '../../store';
+import { scoreEnabled } from '../../experimental';
 import { canImportMaterial } from '../../sdk/actions';
 import { listenDrag } from './drag';
 import { addAudioFile, removeAudio, setAudio } from './motion';
@@ -22,7 +23,7 @@ interface Draft {
 
 /** The file's name without its folder, extension and content hash. */
 function nameOf(src: string): string {
-  return (src.split('/').pop() ?? src).replace(/\.[^.]+$/, '').replace(/[-_][a-f0-9]{8}$/i, '').replace(/[-_]+/g, ' ');
+  return (src.split('/').pop() ?? src).replace(/\.score\.json$/, '').replace(/\.[^.]+$/, '').replace(/[-_][a-f0-9]{8}$/i, '').replace(/[-_]+/g, ' ');
 }
 
 export function SoundLane(p: {
@@ -177,7 +178,7 @@ export function SoundLane(p: {
                   }
                 }}
               >
-                <span className="msoundname">{nameOf(c.src)}</span>
+                <span className="msoundname">{isScorePath(c.src) && scoreEnabled() && <span className="msoundtag">{t('motion.sound.scoreTag')}</span>}{nameOf(c.src)}</span>
                 <span className="msoundlen">{len.toFixed(1)}s</span>
                 <span className="msoundedge left" onPointerDown={(e) => startDrag(e, i, 'left')} aria-hidden="true" />
                 <span className="msoundedge right" onPointerDown={(e) => startDrag(e, i, 'right')} aria-hidden="true" />

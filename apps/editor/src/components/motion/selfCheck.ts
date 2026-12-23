@@ -5,6 +5,7 @@
  * the run may run itself; the editor does not render frames behind the person's back.
  * See .design/agent-tools.md.
  */
+import { scoreEnabled } from '../../experimental';
 import { checkProject, type ProjectProblem } from '@dc/core';
 import { api } from '../../api';
 import { display, useStore } from '../../store';
@@ -43,7 +44,7 @@ async function check(): Promise<void> {
     const project = s.project;
     if (!project || s.kind !== 'motion') return;
     const files = filesOf(s);
-    const problems = checkProject('motion', files);
+    const problems = checkProject('motion', files, { scores: scoreEnabled() });
     // a new "at" on every change, even when the problems are the same: the run waits for a report newer than its edit
     const signature = JSON.stringify(files);
     if (signature === last) return;
