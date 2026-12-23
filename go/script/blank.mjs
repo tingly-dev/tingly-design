@@ -32,6 +32,12 @@ try {
   if (process.argv.includes('--check')) {
     if (await readFile(sizesFile, 'utf8') !== sizesText) throw new Error('Regenerate Go sizes: node --import tsx go/script/blank.mjs');
   } else await writeFile(sizesFile, sizesText);
+  // the names of "which files are the project's" (core projectFiles.ts), which Go's walks read
+  const rulesFile = new URL('../project_rules.json', import.meta.url);
+  const rulesText = JSON.stringify((await import('../../packages/core/src/projectFiles.ts')).projectFileRules(), null, 2) + '\n';
+  if (process.argv.includes('--check')) {
+    if (await readFile(rulesFile, 'utf8') !== rulesText) throw new Error('Regenerate Go project rules: node --import tsx go/script/blank.mjs');
+  } else await writeFile(rulesFile, rulesText);
   const seeds = {};
   for (const kind of ['design', 'slides', 'motion', 'docs', 'dashboard', 'design-system']) {
     const files = seeds[kind] = {};

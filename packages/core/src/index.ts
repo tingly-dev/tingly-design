@@ -68,6 +68,7 @@ export * from './boardExport';
 export * from './textRetype';
 export * from './expand';
 export * from './projectArchive';
+export * from './projectFiles';
 export * from './conversation';
 export * from './project';
 export * from './runs';

@@ -28,6 +28,9 @@ import {
   isUploadPath,
   isAudioPath,
   type ProjectKind,
+  NODE_MODULES_DIR,
+  isHiddenName,
+  isSubSkipped,
 } from '@dc/core';
 
 /**
@@ -155,12 +158,7 @@ export function kindOfSync(dir: string): ProjectKind | null {
  * its files, its file watching and its commits. These are the folders a project keeps its own things
  * in, and dot folders, which are never a sub-project's.
  */
-const SUB_RESERVED = new Set(['uploads', 'ds', 'data', 'assets', 'fonts', 'slides', 'scenes', 'tabs', 'datasets', 'files', 'renders', 'node_modules']);
-
-/** A folder name a sub-project cannot have: hidden, or one of a project's own folders. */
-export function isSubSkipped(folder: string): boolean {
-  return folder.startsWith('.') || SUB_RESERVED.has(folder);
-}
+export { isSubSkipped };
 
 /** Whether the folder `dir`, named `name` inside a project, is a project of its own. */
 function isNestedProject(dir: string, name: string): boolean {
@@ -191,7 +189,7 @@ export async function walk(dir: string, base: string, out: string[]): Promise<vo
     return;
   }
   for (const e of entries) {
-    if (e.name.startsWith('.') || e.name === 'node_modules') continue;
+    if (isHiddenName(e.name) || e.name === NODE_MODULES_DIR) continue;
     const p = join(dir, e.name);
     // a project of its own inside this one is not this project's file
     if (e.isDirectory()) {
@@ -213,7 +211,7 @@ export async function walk(dir: string, base: string, out: string[]): Promise<vo
  */
 export function entryRel(rel: string): string {
   const parts = rel.replace(/\\/g, '/').split('/').filter(Boolean);
-  if (parts.length && (rel.includes('..') || parts.some((p) => p.startsWith('.') || p === 'node_modules'))) throw new HttpError(400, 'notProjectFile', { path: rel });
+  if (parts.length && (rel.includes('..') || parts.some((p) => isHiddenName(p) || p === NODE_MODULES_DIR))) throw new HttpError(400, 'notProjectFile', { path: rel });
   return parts.join('/');
 }
 

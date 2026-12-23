@@ -294,7 +294,7 @@ func fingerprint(dir *os.Root, kind, page string, text map[string]string) string
 				return nil
 			}
 			if d.IsDir() {
-				if rel != "." && (rel == "renders" || checkDirs(dir, rel) != nil) {
+				if rel != "." && (rel == rendersDir || checkDirs(dir, rel) != nil) {
 					return fs.SkipDir
 				}
 				return nil

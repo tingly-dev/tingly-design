@@ -1,0 +1,34 @@
+{
+  "nodeModules": "node_modules",
+  "renders": "renders",
+  "subReserved": [
+    "uploads",
+    "ds",
+    "data",
+    "assets",
+    "fonts",
+    "slides",
+    "scenes",
+    "tabs",
+    "datasets",
+    "files",
+    "renders",
+    "node_modules"
+  ],
+  "indexPriority": [
+    "slides",
+    "dashboard",
+    "docs",
+    "motion",
+    "design",
+    "design-system"
+  ],
+  "indexFiles": {
+    "design": "canvas.json",
+    "slides": "deck.json",
+    "design-system": "design-system.json",
+    "dashboard": "dash.json",
+    "docs": "doc.json",
+    "motion": "motion.json"
+  }
+}

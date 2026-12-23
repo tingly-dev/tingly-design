@@ -102,7 +102,7 @@ func archiveAllowed(kind, name string) bool {
 		return false
 	}
 	for part := range strings.SplitSeq(name, "/") {
-		if strings.EqualFold(part, "renders") {
+		if strings.EqualFold(part, rendersDir) {
 			return false
 		}
 	}
@@ -245,7 +245,7 @@ func addArchiveFolder(ctx context.Context, z *zip.Writer, dir *os.Root, name, ki
 			return ctx.Err()
 		}
 		if d.IsDir() {
-			if rel != "." && (!validEntry(rel) || strings.EqualFold(path.Base(rel), "renders") || checkDirs(dir, rel) != nil) {
+			if rel != "." && (!validEntry(rel) || strings.EqualFold(path.Base(rel), rendersDir) || checkDirs(dir, rel) != nil) {
 				return fs.SkipDir
 			}
 			return nil

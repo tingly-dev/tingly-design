@@ -1,18 +1,49 @@
 package design
 
 import (
+	_ "embed"
+	"encoding/json"
 	"os"
 	"regexp"
 	"strings"
 )
 
-// Keep in sync with core's INDEX_PRIORITY and INDEX_FILE. A symlink or a
-// directory named like an index is not a project marker.
-var indexPriority = []string{"slides", "dashboard", "docs", "motion", "design", "design-system"}
-var indexByKind = map[string]string{
-	"design": "canvas.json", "slides": "deck.json", "docs": "doc.json",
-	"motion": "motion.json", "dashboard": "dash.json", "design-system": "design-system.json",
-}
+// The names behind "which files are the project's", read from the one list in
+// core (projectFiles.ts, generated into project_rules.json): the index file of
+// each kind, the order they are checked in, the folders a sub-project cannot
+// have, and the two folders no walk takes. A symlink or a directory named like
+// an index is not a project marker.
+//
+//go:embed project_rules.json
+var projectRulesJSON []byte
+
+var projectRules = func() (r struct {
+	NodeModules   string            `json:"nodeModules"`
+	Renders       string            `json:"renders"`
+	SubReserved   []string          `json:"subReserved"`
+	IndexPriority []string          `json:"indexPriority"`
+	IndexFiles    map[string]string `json:"indexFiles"`
+}) {
+	if err := json.Unmarshal(projectRulesJSON, &r); err != nil {
+		panic("project_rules.json: " + err.Error())
+	}
+	return r
+}()
+
+var (
+	nodeModulesDir = projectRules.NodeModules
+	rendersDir     = projectRules.Renders
+	indexPriority  = projectRules.IndexPriority
+	indexByKind    = projectRules.IndexFiles
+	// a folder name a sub-project cannot have (core isSubSkipped)
+	subReserved = func() map[string]bool {
+		m := map[string]bool{}
+		for _, n := range projectRules.SubReserved {
+			m[n] = true
+		}
+		return m
+	}()
+)
 
 func projectKind(dir *os.Root) string {
 	for _, kind := range indexPriority {

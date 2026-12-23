@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import { outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDetail, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
+import { NODE_MODULES_DIR, RENDERS_DIR, isHiddenName, outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDetail, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
 import { CONFIG } from './config';
 import { publish, record } from './hub';
 import { logInfo } from './log';
@@ -59,7 +59,7 @@ const exists = (path: string) => stat(path).then(() => true, () => false);
  * dot files (the journal, `.history` itself, renders), `node_modules`, `renders/` or a nested sub-project
  * (that project keeps its own history). The same line the archive and the files pane draw.
  */
-async function scanPaths(project: string): Promise<string[]> {
+export async function scanPaths(project: string): Promise<string[]> {
   const dir = projectDir(project);
   const out: string[] = [];
   const visit = async (d: string): Promise<void> => {
@@ -70,7 +70,7 @@ async function scanPaths(project: string): Promise<string[]> {
       return;
     }
     for (const e of entries) {
-      if (e.name.startsWith('.') || e.name === 'node_modules' || e.name === 'renders') continue;
+      if (isHiddenName(e.name) || e.name === NODE_MODULES_DIR || e.name === RENDERS_DIR) continue;
       const p = join(d, e.name);
       if (e.isDirectory()) {
         // a project of its own inside this one is not this project's file

@@ -38,9 +38,6 @@ const (
 var objectHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
 var versionID = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z(?:-[a-z0-9]{4})?$`)
 
-// a folder name a sub-project cannot have (store/paths.ts SUB_RESERVED)
-var subReserved = map[string]bool{"uploads": true, "ds": true, "data": true, "assets": true, "fonts": true, "slides": true, "scenes": true, "tabs": true, "datasets": true, "files": true, "renders": true, "node_modules": true}
-
 type versionFile struct {
 	H string `json:"h"`
 	S int64  `json:"s"`
@@ -207,7 +204,7 @@ func scanPaths(dir *os.Root) []string {
 			return nil
 		}
 		base := path.Base(name)
-		if strings.HasPrefix(base, ".") || base == "node_modules" || base == "renders" {
+		if strings.HasPrefix(base, ".") || base == nodeModulesDir || base == rendersDir {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
