@@ -117,13 +117,34 @@ Go 行数更多有语言本身的原因（错误处理、`os.Root`），不能�
 | R1 | **路由对账测试**（已实施：`apps/server/test/routeParity.test.ts` + `docs/integration/route-parity.json`，表在 `backend-contract.md`「Route parity」；实测 Node 105、Go 64、仅 Node 41）：用 `API_ROUTES`/`projectRoute` 列出契约路由，一个测试枚举 Hono 与 Go 各自实际注册的路由，和一张"必须 / 宿主可选 / 仅 Node"的清单对账，差异报错；清单写进 `backend-contract.md` | P-1、P-8：没人决定过的缺口显形，以后加路由漏一边会红 | 低：只加测试和一张表 | S（约 1–2 天） | 仅测试 | **P1** |
 | R2 | **项目文件规则单一来源**：把"忽略名、嵌套子项目判定"做成 core 的一份数据（类似 `go/sizes.json` 的生成数据），Node 六处、Go 四处改读它；加一个跨两边的一致性测试（同一目录树，两边列出同一份文件） | P-2：改一次规则不再改十处；快照 / zip / 文件面板不会各说各话 | 低到中：Node 六处改动分散；Go 的遍历在 `os.Root`，不能每个文件都过 Goja（所以共享的是数据，不是函数） | M（约 3–4 天） | 是 | **P1** |
 | R3 | **"可编辑性"一个类型**：在 SDK / 编辑器里定一个 `Editability`（`full` / `memory`（预览：改了不落盘）/ `off`）和一个解析函数，`previewReadOnly`、`supports('write')`、`?readonly=1`、`viewing||!writable`、`canEditDs` 都向它取值；组件只读这个值 | P-4：Viewer=Editor 原则有了落点；新组件不再自选拼写 | 中：触面广（26 个文件提到），需逐个对语义；预览的"内存编辑"别和只读混了 | M（约 1 周，可按 kind 分批） | 是 | **P1**（先做设计，按批实施） |
-| R4 | **版本历史的"计划"进 core**：自动快照时机、恢复要写/删的文件列表、保留策略落到 core 纯函数（`versions.ts` 现 80 行），Node/Go 只执行；先逐块比对两边是否已等价 | P-3：消除版本这一块最大的"决策"重复；符合 Go via Goja | 中：恢复路径是破坏性的；现有 `versions` e2e 与 Go 测试是安全网 | M（约 1 周） | 是 | **P2**（R2 之后；比对结果决定做不做） |
+| R4 | **版本历史的"计划"进 core**：自动快照时机、恢复要写/删的文件列表、保留策略落到 core 纯函数（`versions.ts` 现 80 行），Node/Go 只执行；先逐块比对两边是否已等价 | P-3：消除版本这一块最大的"决策"重复；符合 Go via Goja | 中：恢复路径是破坏性的；现有 `versions` e2e 与 Go 测试是安全网 | M（约 1 周） | 是 | **已比对，结论：不做实现，降为观察**（见 §4.1） |
 | R5 | **git 的 pathspec 与阶段回退计划进 core**：`localSpecs`/`subProjects`/`here`、`stagePaths`、`restoreStage` 的"写什么删什么"移入 `projectRepo.ts`，后端只跑 git 命令 | P-3：git 是刚进来的，趁形状没固化收 | 中：两边的 git 调用方式不同（Node `execFile`，Go `GitRunner`） | M | 是 | **P2** |
 | R6 | **链接页的"依赖复制计划"进 core**：`linked.go` 1192 行是单个最大的重复；`linkedPage.ts`（235）已有 `pageDeps`，缺的是"复制/冻结哪些文件"的计划 | P-3 最大的一块 | 中到高：有 poster 渲染与 dashboard 冻结，Go 侧缺 Chrome，只能拿到一部分 | L（约 2 周） | 是 | **P2**（先看 R4 的效果再定） |
 | R7 | **core 内部家族围栏**：给 `.dependency-cruiser.cjs` 加一组规则，规定 `motion* / pptx* / doc* / ds* / agent* / slide* / canvas*` 之间谁可以依赖谁（当前依赖图先量出来，规则以"现状 + 不加新边"为准） | P-5：防止 core 变成一团，不动代码 | 低：只加规则；初始规则按现状设，不会红 | S | 仅测试 | **P2** |
 | R8 | **增长预算**：`script/check/architecture` 加一个只警告的检查：手写源码文件相对上次基线涨超 X%（或超过 Y 行）时在 PR 里提示，不挡合入 | P-7：把"涨得快"变成可见信号，而不是去拆文件 | 低 | S | 仅测试 | **P3**（先问是否有人想要这个噪声） |
 | R9 | **量 Goja**：加一个基准（冷启动、一次 `runCore` 的耗时、内存），决定要不要把 `core.js` 按用途分包（agent / ds / linked / versions） | P-6：用数据决定，不凭感觉 | 无（只测量） | S | 仅测量 | **P3**，R4–R6 动手前先跑一次 |
 | R10 | **Go 补齐"纯 core + 写文件"的路由**：`content/*`、`motion/edit`、`convert-page`、`copy-assets`，让宿主少一类"Node 才有"的功能 | P-1 的缺口里最便宜的一类（逻辑已在 core） | 低到中：是新增功能，不是整理；要产品决定 Tingly Box 是否需要 | M | 否（新增能力） | **P3**，等 R1 的清单出来、宿主提需求再定 |
+
+### 4.1 R4 试点结论（已逐行比对 `apps/server/src/versions.ts` 与 `go/versions.go`）
+
+**两边的"决策"其实已经在 core**：`sameFiles`（跳过相同快照）、`pruneVersions`（保留策略）、`versionDiff`（恢复差异）、页数（`outlineProject`）都是 core 的纯函数，Go 经 Goja 调同一份。剩下两边各写的只是"顺序与 I/O 胶水"，各约 25 行：自动节流（`everyMs` 比较）、快照时先写对象再判相同、恢复时"先写变更文件、再删多出的文件、最后记 journal"。若把它们收成 `planRestore` / `planSnapshot`，计划函数（含类型和 Goja 入口）会和被消除的重复一样大，且 Go 每次恢复多一次 Goja 往返；按停止条件**不实现**。
+
+比对发现的**行为差异**（未改，留作观察 / 另议）：
+
+| 项 | Node | Go |
+|---|---|---|
+| 保留与节流阈值 | 读 `CONFIG.versions.{keep,days,everyMs,debounceMs}` | 写死 30 / 30 天 / 5 分钟 / 1.5 秒，不读配置 |
+| 恢复时磁盘上多出的文件是索引文件 | 删除 | 跳过（`rel == indexByKind[kind]`） |
+| 恢复前校验清单里的路径与哈希 | 只靠 `entryRel`（隐藏名、`..`）；哈希只用于拼路径 | `validEntry` + `checkPath` + 哈希格式，失败回 `versionFormat` |
+| 单独打开的 Markdown 文件（`FILE_TAB` 映射） | 计入快照 | 无此概念 |
+| 备注截断 | UTF-16 单元 200 | rune 200 |
+| 哈希大文件 | 无上限 | 单文件 64 MB 上限 |
+
+其中第 1、2 项是真实的不一致（Go 的版本设置不可调；索引文件在两边恢复结果不同），建议各开小 issue，而不是靠"计划进 core"来顺带解决。
+
+**Goja 开销（R9，`go/core_bench_test.go`，`go test -run TestCoreCost -v`，本机 go1.27 / linux）**：`core.js` 861 KB；首次编译约 230 ms（进程内一次，`sync.OnceValue`）；每个新 VM 的初始化加首次调用约 70–77 ms（池里每个 VM 各付一次），堆约 +8 MB（含编译产物），之后每多一个 VM 约 +0.3 MB；热调用：`sameFiles`(300 文件) 3.7–6.5 ms，`versionDiff`(300) 10–12.5 ms，`pruneVersions`(40) 0.85–1.2 ms。结论：冷启动约 0.3 s，只在宿主第一次用到 core 时一次付清；每次调用毫秒级，对"一次恢复 / 一次快照"可接受，但**不适合逐文件调用**（R2 只共享数据的判断成立）。现阶段没有证据支持把 `core.js` 分包；若以后要分，先看冷启动是否出现在用户可感知路径上。
+
+**对 R5、R6 的建议**：降为观察。版本这一块的结果说明，凡是"纯决策"已经靠 core 共享了，Node/Go 剩下的重复多是顺序和 I/O；R5（git）两边调用方式不同，R6（链接页）有 Chrome 渲染只在 Node，计划进 core 的收益预计同样小。仍值得做的是把上表第 1、2 项的不一致修掉。
 
 **明确不做**：拆 `runtime.tsx`、`motion.ts`、`pptx*`、`convert.ts`、`commands.ts`（原则：大不是理由）；拆 core 成多个包（SDK 导出检查要重做，且无收益）；把 Node 的渲染搬进 Go（要 Chrome/ffmpeg，是有意的 Node 独占）；把 `cli.ts`/`mcp.ts` 合并（`commands.ts` 已经是共享的一份）；给 `Record<ProjectKind, …>` 的 32 张表再加一层抽象（它们是编译期穷尽检查，正是想要的）。
 
