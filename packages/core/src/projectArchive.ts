@@ -1,6 +1,6 @@
 import type { ProjectKind } from './kinds';
 import { INDEX_FILE } from './launcher';
-import { INDEX_PRIORITY, NODE_MODULES_DIR, RENDERS_DIR, isHiddenName } from './projectFiles';
+import { INDEX_PRIORITY, isProjectFilePath } from './projectFiles';
 
 /**
  * A whole project as one .zip, to hand to someone, move to another machine or
@@ -48,10 +48,9 @@ export function kindOfFiles(files: Iterable<string>): ProjectKind | null {
  */
 export function archiveKeeps(rel: string, opts: Pick<ArchiveOptions, 'journal'>): boolean {
   const parts = rel.split('/');
-  if (parts.some((p) => p === '' || p === '..' || p === NODE_MODULES_DIR)) return false;
-  if (parts[0] === RENDERS_DIR) return false;
+  if (parts.some((p) => p === '' || p === '..')) return false;
   if (rel === '.journal.jsonl') return opts.journal;
-  return !parts.some(isHiddenName);
+  return isProjectFilePath(parts, 'share');
 }
 
 /** The design system projects a canvas or deck installed, by name (`artifact: "projects/<name>"` in its index). */

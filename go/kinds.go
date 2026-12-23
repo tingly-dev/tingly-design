@@ -45,6 +45,31 @@ var (
 	}()
 )
 
+// isNodeModules matches the dependency folder without regard to case (core isNodeModulesName):
+// on macOS and Windows Node_Modules is the same folder.
+func isNodeModules(name string) bool { return strings.EqualFold(name, nodeModulesDir) }
+
+// isRootRenders is the one place renders/ is the project's local output: at the project root, by
+// that exact name (core isProjectFilePath, purpose "share"). uploads/renders/x.png is a picture.
+func isRootRenders(rel string) bool {
+	first, _, _ := strings.Cut(rel, "/")
+	return first == rendersDir
+}
+
+// isNestedFolder is core isNestedProjectFolder: name holds an index file and is not one of the
+// project's own folders (data/doc.json is a dashboard's data). has tells whether a file exists in it.
+func isNestedFolder(name string, has func(index string) bool) bool {
+	if strings.HasPrefix(name, ".") || subReserved[name] {
+		return false
+	}
+	for _, index := range indexByKind {
+		if has(index) {
+			return true
+		}
+	}
+	return false
+}
+
 func projectKind(dir *os.Root) string {
 	for _, kind := range indexPriority {
 		if info, err := dir.Lstat(indexByKind[kind]); err == nil && info.Mode().IsRegular() {

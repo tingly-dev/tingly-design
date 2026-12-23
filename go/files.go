@@ -134,7 +134,7 @@ func checkPath(dir *os.Root, name string) error {
 
 func checkDirs(dir *os.Root, d string) error {
 	for ; d != "."; d = path.Dir(d) {
-		if path.Base(d) == nodeModulesDir || strings.HasPrefix(path.Base(d), ".") {
+		if isNodeModules(path.Base(d)) || strings.HasPrefix(path.Base(d), ".") {
 			return fs.ErrInvalid
 		}
 		info, err := dir.Lstat(d)
@@ -144,10 +144,8 @@ func checkDirs(dir *os.Root, d string) error {
 		if err != nil || !info.IsDir() {
 			return fs.ErrInvalid
 		}
-		for _, index := range indexByKind {
-			if _, err := dir.Lstat(d + "/" + index); !os.IsNotExist(err) {
-				return fs.ErrInvalid
-			}
+		if isNestedFolder(path.Base(d), func(index string) bool { _, err := dir.Lstat(d + "/" + index); return !os.IsNotExist(err) }) {
+			return fs.ErrInvalid
 		}
 	}
 	return nil

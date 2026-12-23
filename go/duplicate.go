@@ -151,7 +151,7 @@ func copyContents(ctx context.Context, src, dst *os.Root, kind, index string) er
 			return nil
 		}
 		if d.IsDir() {
-			if !validEntry(name) || strings.EqualFold(path.Base(name), rendersDir) || checkDirs(src, name) != nil {
+			if !validEntry(name) || isRootRenders(name) || checkDirs(src, name) != nil {
 				return fs.SkipDir
 			}
 			return nil

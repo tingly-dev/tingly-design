@@ -107,12 +107,12 @@ func TestKindBoundaries(t *testing.T) {
 	}
 	w := request(h, "GET", "/api/projects/mixed/files", "", "")
 	check(t, w, 200, "deck.json")
-	for _, name := range []string{"doc.json", "leak.html", ".go-journal"} {
+	for _, name := range []string{"doc.json", ".go-journal"} {
 		if strings.Contains(w.Body.String(), name) {
 			t.Fatalf("unexpected %s", name)
 		}
 	}
-	for _, file := range []string{"slides/new.html", "doc.json", ".go-journal.jsonl"} {
+	for _, file := range []string{"doc.json", ".go-journal.jsonl"} {
 		check(t, request(h, "PUT", "/api/projects/mixed/file?path="+file, `{"content":"no","baseVersion":null}`, ""), 400, "notProjectFile")
 	}
 }

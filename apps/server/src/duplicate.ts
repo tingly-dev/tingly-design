@@ -1,9 +1,9 @@
 import { constants, createWriteStream } from 'node:fs';
 import { lstat, mkdir, mkdtemp, open, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import {
-  archiveKeeps, INDEX_FILE, kindOfFiles, isBoardFile, isDashBundlePath, isDashFile, isDocFile, isDsTextFile,
+  archiveKeeps, isNestedProjectFolder, INDEX_FILE, kindOfFiles, isBoardFile, isDashBundlePath, isDashFile, isDocFile, isDsTextFile,
   isLayoutFile, isMotionFile, isSlideFile, isDeckCss, type ProjectKind,
 } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
@@ -78,10 +78,10 @@ async function copyFiles(src: string, stage: string, kind: ProjectKind, base = '
   if (await realpath(dir) !== dir) throw new HttpError(500, 'writeFailed');
   const entries = await readdir(dir, { withFileTypes: true });
   // Unlike an archive, never include a sub-project, even inside an asset folder.
-  if (base && kindOfFiles(entries.map(e => e.name))) return;
+  if (base && isNestedProjectFolder(basename(base), entries.map(e => e.name))) return;
   for (const e of entries) {
-    if (!archiveKeeps(e.name, { journal: false }) || e.name.includes('\\')) continue;
     const rel = base ? `${base}/${e.name}` : e.name;
+    if (!archiveKeeps(rel, { journal: false }) || e.name.includes('\\')) continue;
     if (rel === INDEX_FILE[kind]) continue;
     if (e.isDirectory()) {
       await copyFiles(src, stage, kind, rel);

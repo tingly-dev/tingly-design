@@ -78,7 +78,7 @@ func (h *Handler) packClaudeDesign(r *http.Request, name string, out io.Writer) 
 		}
 		base := path.Base(rel)
 		if d.IsDir() {
-			if rel != "." && (strings.HasPrefix(base, ".") || base == nodeModulesDir || rel == rendersDir || checkDirs(dir, rel) != nil) {
+			if rel != "." && (strings.HasPrefix(base, ".") || isNodeModules(base) || rel == rendersDir || checkDirs(dir, rel) != nil) {
 				return fs.SkipDir
 			}
 			return nil

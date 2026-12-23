@@ -233,19 +233,18 @@ func scanPaths(dir *os.Root) []string {
 			return nil
 		}
 		base := path.Base(name)
-		if strings.HasPrefix(base, ".") || base == nodeModulesDir || base == rendersDir {
+		if strings.HasPrefix(base, ".") || isNodeModules(base) || isRootRenders(name) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
 			return nil
 		}
 		if d.IsDir() {
-			if !subReserved[base] {
-				for _, index := range indexByKind {
-					if info, err := dir.Lstat(name + "/" + index); err == nil && info.Mode().IsRegular() {
-						return fs.SkipDir
-					}
-				}
+			if isNestedFolder(base, func(index string) bool {
+				info, err := dir.Lstat(name + "/" + index)
+				return err == nil && info.Mode().IsRegular()
+			}) {
+				return fs.SkipDir
 			}
 			return nil
 		}

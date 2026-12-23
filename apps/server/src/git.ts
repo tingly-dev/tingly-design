@@ -3,7 +3,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { realpath, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { GIT_LOCAL, INDEX_FILE, gitLocalPath, projectRepo, type ProjectRepo } from '@dc/core';
+import { GIT_LOCAL, INDEX_FILE, gitLocalPath, isHiddenName, isSubSkipped, projectRepo, type ProjectRepo } from '@dc/core';
 
 /**
  * A project's place in git (.design/project-git.md): a repository of its own, in its folder, made at
@@ -26,7 +26,7 @@ const INDEX_FILES = Object.values(INDEX_FILE);
 function subFolders(dir: string): string[] {
   try {
     return readdirSync(dir, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && !e.name.startsWith('.') && INDEX_FILES.some((f) => existsSync(join(dir, e.name, f))))
+      .filter((e) => e.isDirectory() && !isHiddenName(e.name) && !isSubSkipped(e.name) && INDEX_FILES.some((f) => existsSync(join(dir, e.name, f))))
       .map((e) => e.name);
   } catch {
     return [];

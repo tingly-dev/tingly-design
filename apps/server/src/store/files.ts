@@ -1,6 +1,6 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import { NODE_MODULES_DIR, isHiddenName, type FileState } from '@dc/core';
+import { isNestedProjectFolder, isProjectFilePath, type FileState } from '@dc/core';
 import { HttpError, assetRel, entryRel, kindOf, safeRel, showPath, walk } from './paths';
 import { isGone, linkedDir, notifyProjectWritten, ownWrites, projectDir } from './state';
 import { versionOf } from './write';
@@ -97,10 +97,13 @@ export async function listProjectEntries(name: string): Promise<{ path: string; 
       return;
     }
     for (const e of entries) {
-      if (isHiddenName(e.name) || e.name === NODE_MODULES_DIR) continue;
+      if (!isProjectFilePath([e.name], 'view')) continue;
       const p = join(d, e.name);
-      if (e.isDirectory()) await visit(p);
-      else {
+      if (e.isDirectory()) {
+        // a project of its own is listed in its own panel, not its parent's
+        const inner = await readdir(p).catch(() => [] as string[]);
+        if (!isNestedProjectFolder(e.name, inner)) await visit(p);
+      } else {
         try {
           const st = await stat(p);
           out.push({ path: relative(dir, p).split(sep).join('/'), size: st.size, mtime: st.mtimeMs });

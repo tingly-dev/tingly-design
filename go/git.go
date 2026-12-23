@@ -159,11 +159,11 @@ func subProjects(abs string) []string {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		for _, index := range indexByKind {
-			if info, err := os.Lstat(filepath.Join(abs, e.Name(), index)); err == nil && info.Mode().IsRegular() {
-				out = append(out, e.Name())
-				break
-			}
+		if isNestedFolder(e.Name(), func(index string) bool {
+			info, err := os.Lstat(filepath.Join(abs, e.Name(), index))
+			return err == nil && info.Mode().IsRegular()
+		}) {
+			out = append(out, e.Name())
 		}
 	}
 	sort.Strings(out)

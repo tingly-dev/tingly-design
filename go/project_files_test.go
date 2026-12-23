@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"testing"
 )
@@ -12,10 +13,18 @@ type projectFilesFixture struct {
 	Files  []string `json:"files"`
 	Expect struct {
 		Versions  []string `json:"versions"`
-		FilesPane struct {
-			Go []string `json:"go"`
-		} `json:"filesPane"`
+		FilesPane []string `json:"filesPane"`
 	} `json:"expect"`
+	Paths []struct {
+		Path  string `json:"path"`
+		View  bool   `json:"view"`
+		Share bool   `json:"share"`
+	} `json:"paths"`
+	Folders []struct {
+		Name    string   `json:"name"`
+		Entries []string `json:"entries"`
+		Nested  bool     `json:"nested"`
+	} `json:"folders"`
 }
 
 // The same tree and listings as apps/server/test/projectFiles.test.ts: the names both walks
@@ -58,5 +67,18 @@ func TestProjectFilesListing(t *testing.T) {
 	for _, it := range resourceList(root, false) {
 		pane = append(pane, it["path"].(string))
 	}
-	same("files pane resourceList", pane, fx.Expect.FilesPane.Go)
+	same("files pane resourceList", pane, fx.Expect.FilesPane)
+	for _, p := range fx.Paths {
+		if got := validEntry(p.Path); got != p.View {
+			t.Errorf("view %s: got %v want %v", p.Path, got, p.View)
+		}
+		if got := validEntry(p.Path) && !isRootRenders(p.Path); got != p.Share {
+			t.Errorf("share %s: got %v want %v", p.Path, got, p.Share)
+		}
+	}
+	for _, f := range fx.Folders {
+		if got := isNestedFolder(f.Name, func(i string) bool { return slices.Contains(f.Entries, i) }); got != f.Nested {
+			t.Errorf("nested %s: got %v want %v", f.Name, got, f.Nested)
+		}
+	}
 }

@@ -28,7 +28,7 @@ import {
   isUploadPath,
   isAudioPath,
   type ProjectKind,
-  NODE_MODULES_DIR,
+  isNodeModulesName,
   isHiddenName,
   isSubSkipped,
 } from '@dc/core';
@@ -189,7 +189,7 @@ export async function walk(dir: string, base: string, out: string[]): Promise<vo
     return;
   }
   for (const e of entries) {
-    if (isHiddenName(e.name) || e.name === NODE_MODULES_DIR) continue;
+    if (isHiddenName(e.name) || isNodeModulesName(e.name)) continue;
     const p = join(dir, e.name);
     // a project of its own inside this one is not this project's file
     if (e.isDirectory()) {
@@ -211,7 +211,7 @@ export async function walk(dir: string, base: string, out: string[]): Promise<vo
  */
 export function entryRel(rel: string): string {
   const parts = rel.replace(/\\/g, '/').split('/').filter(Boolean);
-  if (parts.length && (rel.includes('..') || parts.some((p) => isHiddenName(p) || p === NODE_MODULES_DIR))) throw new HttpError(400, 'notProjectFile', { path: rel });
+  if (parts.length && (rel.includes('..') || parts.some((p) => isHiddenName(p) || isNodeModulesName(p)))) throw new HttpError(400, 'notProjectFile', { path: rel });
   return parts.join('/');
 }
 
