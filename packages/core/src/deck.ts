@@ -49,6 +49,8 @@ export interface DeckJson {
   defaultLayout?: string;
   /** Present in an HTML deck: its slides are ordinary HTML and CSS sharing `deck.css` (`slideFormat.ts`). Absent: the inline subset. */
   format?: { v?: number; shared?: string[] };
+  /** How the exported HTML's long view is dressed: clean (default), story or cinematic (`deckPlayer.ts`, `.design/single-page-html.md` §10). */
+  longStyle?: 'clean' | 'story' | 'cinematic';
   [k: string]: unknown;
 }
 

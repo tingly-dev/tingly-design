@@ -165,6 +165,16 @@ Elements:
 
 At most 200 elements on a slide.
 
+## The long picture (the downloaded HTML)
+
+The downloaded HTML opens as pages, or as one long page that people scroll or play (the `V` key, `#long`, a narrow window). `deck.json` `"longStyle"` dresses the long page; it changes nothing else (PDF, PPTX, PNG, presenting):
+
+- `"clean"` (default): pages stacked, each plays when it comes into view.
+- `"story"`: adds the section name (from `sections`) as a small label at the top and makes every page rise in as it is scrolled to.
+- `"cinematic"`: the label, a zoom-in entrance, and depth: an element with `data-depth="0..1"` drifts against the scroll (0 hangs back, 1 moves with the page; put it on decorative shapes, not on text).
+
+When the person asks for a long picture in a style ("make it story / cinematic"), set that key and keep the rest of `deck.json`. A page may override its entrance with `<section data-long="none|fade|rise|zoom">`. Write `sections` for story and cinematic, they are the label. A landscape deck read on a phone has small text; for a phone long picture, a 1080×1920 deck is the right shape.
+
 ## Embeds and effects (both formats)
 
 ### Built-in effects

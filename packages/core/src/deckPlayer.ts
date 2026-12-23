@@ -42,6 +42,33 @@ export interface PlayerOptions {
   /** the deck has `<aside>` speaker notes in its pages and `N` shows them */
   notes: boolean;
   labels: PlayerLabels;
+  /** how the long view is dressed (`deck.json` `longStyle`); absent is clean */
+  style?: LongStyle;
+}
+
+/** The long view's looks (`.design/single-page-html.md` §10): clean is plain stacked pages; story adds a section label and a scroll-driven rise; cinematic adds a zoom-in and depth drift. */
+export const LONG_STYLES = ['clean', 'story', 'cinematic'] as const;
+export type LongStyle = (typeof LONG_STYLES)[number];
+
+/** A page's entrance in the long view (a section's `data-long`): the style gives each page a default. */
+export const LONG_ENTRANCES = ['none', 'fade', 'rise', 'zoom'] as const;
+
+/** The style a deck asks for, clean when absent or unknown. */
+export function longStyleOf(deck: { longStyle?: unknown }): LongStyle {
+  return (LONG_STYLES as readonly unknown[]).includes(deck.longStyle) ? (deck.longStyle as LongStyle) : 'clean';
+}
+
+/** Each page's section name (`deck.json` sections: a section runs from its `start` page to the next start), by page id. */
+export function sectionLabels(deck: { order: string[]; sections?: Record<string, { description: string; start: string }> }, ids: string[]): Record<string, string> {
+  const starts = new Map<string, string>();
+  for (const sec of Object.values(deck.sections ?? {})) if (sec?.start) starts.set(sec.start, sec.description ?? '');
+  const out: Record<string, string> = {};
+  let label = '';
+  for (const id of deck.order) {
+    if (starts.has(id)) label = starts.get(id) ?? '';
+    if (ids.includes(id)) out[id] = label;
+  }
+  return out;
 }
 
 /** Width below which a page opens in the long view (as reveal.js's scroll view does). */
@@ -53,7 +80,8 @@ const fn = (name: string, f: unknown) => `var ${name}=${String(f)};`;
 export function deckPlayerCss(W: number, H: number): string {
   return `html,body{margin:0;height:100%;background:#111;overflow:hidden}
 .deck{position:absolute;left:50%;top:50%;width:${W}px;height:${H}px;transform:translate(-50%,-50%) scale(var(--k,1))}
-html[data-view=long],html[data-view=long] body,html[data-view=grid],html[data-view=grid] body{height:auto;overflow:auto}
+html[data-view=long],html[data-view=grid]{height:auto;overflow:auto}
+html[data-view=long] body,html[data-view=grid] body{height:auto;overflow:visible}
 html[data-view=long]{scroll-snap-type:y proximity}
 html[data-view=long] .deck,html[data-view=grid] .deck{position:static;width:auto;height:auto;transform:none}
 html[data-view=long] .dc-slide-host{display:block!important;width:calc(${W}px*var(--kw,1));height:calc(${H}px*var(--kw,1));margin:0 auto;scroll-snap-align:start}
@@ -73,7 +101,24 @@ html[data-view=long] .dp-bar{display:block}
 .dp-ui.show,.dp-count.show{opacity:1}
 .dp-notes{position:fixed;left:0;right:0;bottom:0;max-height:34vh;overflow:auto;padding:14px 18px 16px;background:rgba(0,0,0,.82);color:#fff;font:16px/1.5 system-ui,sans-serif;z-index:8;display:none;white-space:pre-wrap}
 .dp-notes.show{display:block}
-@media (prefers-reduced-motion:reduce){html[data-view=long]{scroll-snap-type:none}}`;
+html[data-view=long] .dc-slide-host[data-lo=fade].pre{opacity:0}
+html[data-view=long] .dc-slide-host[data-lo=rise].pre{opacity:0;translate:0 48px}
+html[data-view=long] .dc-slide-host[data-lo=zoom].pre{opacity:0;scale:.94}
+html[data-view=long] .dc-slide-host[data-lo=fade],html[data-view=long] .dc-slide-host[data-lo=rise],html[data-view=long] .dc-slide-host[data-lo=zoom]{transition:opacity .7s ease,translate .7s ease,scale .7s ease}
+@keyframes dp-fade{from{opacity:0}to{opacity:1}}
+@keyframes dp-rise{from{opacity:0;translate:0 48px}to{opacity:1;translate:0 0}}
+@keyframes dp-zoom{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
+@supports (animation-timeline:view()){
+html[data-view=long] .dc-slide-host[data-lo=fade].pre,html[data-view=long] .dc-slide-host[data-lo=rise].pre,html[data-view=long] .dc-slide-host[data-lo=zoom].pre{opacity:1;translate:none;scale:none}
+html[data-view=long] .dc-slide-host[data-lo=fade],html[data-view=long] .dc-slide-host[data-lo=rise],html[data-view=long] .dc-slide-host[data-lo=zoom]{transition:none;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:view()}
+html[data-view=long] .dc-slide-host[data-lo=fade]{animation-name:dp-fade;animation-range:entry 0% entry 55%}
+html[data-view=long] .dc-slide-host[data-lo=rise]{animation-name:dp-rise;animation-range:entry 0% entry 55%}
+html[data-view=long] .dc-slide-host[data-lo=zoom]{animation-name:dp-zoom;animation-range:entry 0% entry 60%}
+}
+html[data-view=long][data-ls=cinematic] [data-depth]{translate:0 calc(var(--py,0)*(1 - var(--d,1))*.35)}
+.dp-tag{position:fixed;left:12px;top:12px;max-width:70vw;padding:6px 12px;border-radius:14px;background:rgba(0,0,0,.5);color:#fff;font:600 13px/1.2 system-ui,sans-serif;letter-spacing:.02em;z-index:9;display:none;opacity:0;transition:opacity .3s;pointer-events:none;backdrop-filter:blur(8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-view=long] .dp-tag.show{display:block;opacity:1}
+@media (prefers-reduced-motion:reduce){html[data-view=long]{scroll-snap-type:none}html[data-view=long] .dc-slide-host{animation:none!important;transition:none!important;opacity:1!important;translate:none!important;scale:none!important}html[data-view=long] [data-depth]{translate:none!important}}`;
 }
 
 /** The player's script for a deck of `W`×`H`. Runs on `.deck>.dc-slide-host` pages. */
@@ -81,10 +126,10 @@ export function deckPlayerScript(W: number, H: number, opts: PlayerOptions): str
   const labels = JSON.stringify(opts.labels).replace(/</g, '\\u003c');
   return `(function(){
 ${fn('playKeyAction', playKeyAction)}${fn('swipeAction', swipeAction)}${fn('fragmentGroups', fragmentGroups)}${fn('fragmentIndex', fragmentIndex)}
-var W=${W},H=${H},NOTES=${opts.notes ? 'true' : 'false'},L=${labels},LONG_BELOW=${LONG_BELOW};
+var W=${W},H=${H},NOTES=${opts.notes ? 'true' : 'false'},L=${labels},LONG_BELOW=${LONG_BELOW},STYLE=${JSON.stringify(opts.style ?? 'clean')},VIS=[];
 var root=document.documentElement,slides=[].slice.call(document.querySelectorAll('.deck>.dc-slide-host'));
 var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-var i=0,step=0,back=[],view='page',before='page',autoOn=false,autoTimer=0,lastSwipe=0,touch=null,hideTimer=0,seen=[];
+var i=0,step=0,vio=null,back=[],view='page',before='page',autoOn=false,autoTimer=0,lastSwipe=0,touch=null,hideTimer=0,seen=[];
 function $(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 // ---- click steps
 function steps(s){var items=[].map.call(s.querySelectorAll('section .fragment'),function(el){return{el:el,index:fragmentIndex(el.getAttribute('data-fragment-index'))}});return fragmentGroups(items)}
@@ -92,18 +137,32 @@ function mark(n){var g=steps(slides[i]);step=Math.max(0,Math.min(g.length,n));g.
 function reveal(s,all){var g=steps(s);if(all||reduce){g.forEach(function(grp){grp.forEach(function(el){el.classList.add('visible')})});return 0}g.forEach(function(grp,j){setTimeout(function(){grp.forEach(function(el){el.classList.add('visible')})},350*(j+1))});return g.length}
 // ---- sizes
 function fit(){var k=Math.min(innerWidth/W,innerHeight/H),kw=Math.min(innerWidth,W)/W;root.style.setProperty('--k',k);root.style.setProperty('--kw',kw);root.style.setProperty('--kg',Math.min(.2,(innerWidth-60)/W))}
+// ---- which pages are on screen: a moving embed plays only on those (page: the open one; long: those in the window; overview: none)
+function setVis(j,on){VIS[j]=on;slides[j].toggleAttribute('data-vis',on)}
+function stopVis(){if(vio){vio.disconnect();vio=null}}
+function pageVis(all){stopVis();slides.forEach(function(s,j){setVis(j,!all&&j===i)})}
+function trackVis(){stopVis();if(!('IntersectionObserver' in window)){slides.forEach(function(s,j){setVis(j,true)});return}
+  vio=new IntersectionObserver(function(es){es.forEach(function(e){setVis(slides.indexOf(e.target),e.isIntersecting)});drift()},{threshold:0});slides.forEach(function(s){vio.observe(s)})}
+// ---- depth: an element with data-depth drifts against the scroll (0 hangs back, 1 moves with the page), cinematic only
+var deep=[];slides.forEach(function(s,j){[].forEach.call(s.querySelectorAll('[data-depth]'),function(el){var d=parseFloat(el.getAttribute('data-depth'));el.style.setProperty('--d',isNaN(d)?1:Math.max(0,Math.min(1,d)));deep[j]=true})});
+function drift(){if(STYLE!=='cinematic'||view!=='long')return;var kw=Math.min(innerWidth,W)/W,vc=innerHeight/2;slides.forEach(function(s,j){if(!deep[j]||!VIS[j])return;var r=s.getBoundingClientRect();s.style.setProperty('--py',Math.round((vc-(r.top+r.height/2))/kw)+'px')})}
+// ---- how each page enters the long view
+var LO_DEFAULT={clean:'none',story:'rise',cinematic:'zoom'}[STYLE]||'none';
+slides.forEach(function(s){var sec=s.querySelector('section'),v=sec&&sec.getAttribute('data-long');s.setAttribute('data-lo',/^(none|fade|rise|zoom)$/.test(v||'')?v:LO_DEFAULT)});
+root.setAttribute('data-ls',STYLE);
 // ---- the three views
 function setView(v){
   if(v==='grid'&&view!=='grid')before=view;
   view=v;root.setAttribute('data-view',v);
   slides.forEach(function(s,j){s.style.display=v==='page'&&j!==i?'none':'';s.classList.toggle('on',j===i)});
+  if(v==='long')trackVis();else pageVis(v==='grid');
   if(v==='page'){mark(0);if(!reduce)slides[i].classList.remove('pre')}
   if(v==='long'){observe();requestAnimationFrame(function(){slides[i].scrollIntoView({block:'start',behavior:'instant'})})}
   if(v==='grid'){slides.forEach(function(s){s.classList.remove('pre');reveal(s,true)});requestAnimationFrame(function(){slides[i].scrollIntoView({block:'center'})})}
   buttons();place()
 }
 function place(){var h=view==='long'?'#long'+(i?'-'+(i+1):''):'#'+(i+1);try{history.replaceState(null,'',h)}catch(e){}count()}
-function show(n,all){i=Math.max(0,Math.min(slides.length-1,n));if(view==='page'){slides.forEach(function(s,j){s.style.display=j===i?'':'none'});mark(all?1e9:0)}else{slides[i].scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})}slides.forEach(function(s,j){s.classList.toggle('on',j===i)});place();notes()}
+function show(n,all){i=Math.max(0,Math.min(slides.length-1,n));if(view==='page'){slides.forEach(function(s,j){s.style.display=j===i?'':'none'});mark(all?1e9:0);pageVis(false)}else{slides[i].scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})}slides.forEach(function(s,j){s.classList.toggle('on',j===i)});place();notes()}
 function next(){if(view==='page'&&step<steps(slides[i]).length)mark(step+1);else show(i+1)}
 function prev(){if(view==='page'&&step>0)mark(step-1);else if(i>0)show(i-1,true)}
 // ---- long view: a page plays when it comes into view
@@ -118,7 +177,7 @@ function observe(){
 function onScroll(){if(view!=='long')return;var y=scrollY,hh=innerHeight,m=document.documentElement.scrollHeight-hh;
   bar.style.width=(m>0?Math.min(100,y/m*100):100)+'%';
   var best=0,d=1e9;slides.forEach(function(s,j){var t=Math.abs(s.getBoundingClientRect().top);if(t<d){d=t;best=j}});
-  if(best!==i){i=best;place();notes()}}
+  if(best!==i){i=best;place();notes()}drift()}
 // ---- autoplay: scroll on (or turn the page) by itself, stopping at the end or at any touch of the person
 function dwell(){return view==='long'?1800+steps(slides[i]).length*350:1800}
 function autoStop(){autoOn=false;clearTimeout(autoTimer);buttons()}
@@ -129,7 +188,7 @@ function autoStart(){if(view==='grid')setView(before);autoOn=true;buttons();auto
 var notesBox=NOTES?$('div','dp-notes'):null;
 function notes(){if(!notesBox)return;var a=slides[i].querySelector('aside');notesBox.textContent=a?a.textContent.trim():''}
 // ---- controls
-var bar=$('div','dp-bar'),cnt=$('div','dp-count'),ui=$('div','dp-ui');
+var bar=$('div','dp-bar'),tag=$('div','dp-tag'),cnt=$('div','dp-count'),ui=$('div','dp-ui');
 function btn(txt,label,fn){var b=$('button',null,txt);b.type='button';b.setAttribute('aria-label',label);b.title=label;b.addEventListener('click',function(e){e.stopPropagation();fn()});ui.appendChild(b);return b}
 var bView=btn('\\u21c5',L.view,function(){setView(view==='long'?'page':'long')});
 var bGrid=btn('\\u25a6',L.overview,function(){setView(view==='grid'?before:'grid')});
@@ -137,9 +196,9 @@ var bAuto=btn('\\u25b6',L.auto,function(){autoOn?autoStop():autoStart()});
 if(notesBox)btn('N',L.notes,function(){notesBox.classList.toggle('show')});
 btn('\\u25a1',L.fullscreen,function(){document.fullscreenElement?document.exitFullscreen():root.requestFullscreen&&root.requestFullscreen()});
 function buttons(){bView.setAttribute('aria-pressed',view==='long');var vt=view==='long'?L.page:L.long;bView.title=vt;bView.setAttribute('aria-label',vt);bGrid.setAttribute('aria-pressed',view==='grid');bAuto.setAttribute('aria-pressed',autoOn);root.toggleAttribute('data-auto',autoOn);bAuto.textContent=autoOn?'\\u275a\\u275a':'\\u25b6'}
-function count(){cnt.textContent=(i+1)+' / '+slides.length;poke()}
+function count(){cnt.textContent=(i+1)+' / '+slides.length;var sec=slides[i].getAttribute('data-sec')||'';tag.textContent=sec;tag.classList.toggle('show',!!sec&&STYLE!=='clean');poke()}
 function poke(){cnt.classList.add('show');ui.classList.add('show');clearTimeout(hideTimer);hideTimer=setTimeout(function(){cnt.classList.remove('show');ui.classList.remove('show')},2500)}
-document.body.appendChild(bar);document.body.appendChild(cnt);document.body.appendChild(ui);if(notesBox)document.body.appendChild(notesBox);
+document.body.appendChild(bar);document.body.appendChild(tag);document.body.appendChild(cnt);document.body.appendChild(ui);if(notesBox)document.body.appendChild(notesBox);
 // ---- links: a hotspot target written as a slide id (or slides/<id>.html, or /<id>) finds its slide
 function idOf(raw){return (raw||'').trim().split('#')[0].replace(/^\\.?\\//,'').replace(/^slides\\//,'').replace(/\\.html$/,'')}
 function indexOfSlide(raw){var id=idOf(raw);for(var j=0;j<slides.length;j++)if(slides[j].getAttribute('data-slide')===id)return j;return -1}
