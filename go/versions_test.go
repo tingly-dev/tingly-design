@@ -175,3 +175,44 @@ func TestDeletedTabs(t *testing.T) {
 	check(t, request(h, "GET", "/td/api/projects/doc/history?path=doc.json", "", ""), 200, `[]`)
 	check(t, request(h, "GET", "/td/api/projects/doc/history/item?path=../x.md&id=1", "", ""), 404, "versionMissing")
 }
+
+func TestVersionOptionsReachLimits(t *testing.T) {
+	root := t.TempDir()
+	if err := os.CopyFS(filepath.Join(root, "doc"), os.DirFS("../projects/tingly-design-guide-doc")); err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHandler(Options{ProjectsDir: root, BasePath: "/td", Versions: VersionOptions{Keep: 2, Days: 7, Every: time.Minute, Debounce: time.Second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { h.Close() })
+	if h.versions.wait != time.Second {
+		t.Fatalf("debounce: %v", h.versions.wait)
+	}
+	list := decode[versionList](t, request(h, "GET", "/td/api/projects/doc/versions", "", "").Body.Bytes())
+	if list.Limits.Keep != 2 || list.Limits.EveryMs != 60000 {
+		t.Fatalf("limits: %+v", list.Limits)
+	}
+	if d := newVersions(VersionOptions{}); d.keep != 30 || d.days != 30 || d.every != 5*time.Minute || d.wait != 1500*time.Millisecond {
+		t.Fatalf("defaults: %+v", d)
+	}
+}
+
+// A restore leaves the project's index file alone even when the version has none:
+// the index is the project's identity, and without it the restore could not be undone.
+func TestRestoreKeepsIndexFile(t *testing.T) {
+	h, dir := docFixture(t)
+	made := decode[struct{ Version *struct{ ID string } }](t, request(h, "POST", "/td/api/projects/doc/versions", `{}`, "").Body.Bytes())
+	id := made.Version.ID
+	mf := filepath.Join(dir, ".history/versions", id+".json")
+	var m map[string]any
+	b, _ := os.ReadFile(mf)
+	json.Unmarshal(b, &m)
+	delete(m["files"].(map[string]any), "doc.json")
+	b, _ = json.Marshal(m)
+	os.WriteFile(mf, b, 0644)
+	check(t, request(h, "POST", "/td/api/projects/doc/versions/"+id+"/restore", "", ""), 200, `"same":false`)
+	if _, err := os.Stat(filepath.Join(dir, "doc.json")); err != nil {
+		t.Fatal("restore removed the index file")
+	}
+}
