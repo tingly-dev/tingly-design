@@ -21,6 +21,7 @@ import { parseDc } from './parse';
 import { checkSlide, type IssueLevel } from './slides';
 import { checkDeckCss, deckFormat } from './slideFormat';
 import { slidePlaceholders } from './deckCheck';
+import { lintTimeSource, TIME_RULE_TEXT } from './timeLint';
 
 /** The project's text files, path → content, as the server reads them. */
 export type ProjectFiles = Record<string, string>;
@@ -335,7 +336,14 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
     for (const id of m.order) {
       const f = sceneFile(id);
       if (files[f] === undefined) missing(MOTION_FILE, f);
-      else issues(f, checkScene(parseDc(files[f]), id));
+      else {
+        issues(f, checkScene(parseDc(files[f]), id));
+        // a hand-written seekable embed is drawn at any moment by export: it may not run on a clock of its own
+        for (const m of files[f].matchAll(/<x-embed\b[^>]*\bdata-seek\b[^>]*>[\s\S]*?<\/x-embed>/g)) {
+          const before = files[f].slice(0, m.index).split('\n').length - 1;
+          for (const i of lintTimeSource(m[0])) out.push({ level: 'error', file: f, code: 'issue', message: `line ${before + i.line}: ${TIME_RULE_TEXT[i.rule]}` });
+        }
+      }
     }
     if (m.cover && 'scene' in m.cover && files[sceneFile(m.cover.scene)] === undefined) out.push({ level: 'error', file: MOTION_FILE, code: 'badCover', ref: m.cover.scene });
     // sound: entries parseMotion cannot keep are still in the file, so they are read from the raw JSON
