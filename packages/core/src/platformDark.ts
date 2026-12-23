@@ -7,7 +7,6 @@ import { contrastRatio, normColour } from './theme';
  * text would read at N:1". It is a model, not the platform's filter: the numbers are ours, tuned to the platform's own dark page
  * (#191919) and text (about #cccccc), and a colour already as dark (ground) or as light (text) as the platform would make it is left as written.
  */
-export const WECHAT_DARK_PAGE = '#191919';
 
 type Rgb = [number, number, number];
 
