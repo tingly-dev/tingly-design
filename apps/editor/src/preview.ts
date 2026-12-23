@@ -1,5 +1,4 @@
-import { host, supports } from './sdk/runtime';
-import { route } from './surface';
+import { editability } from './editability';
 
 /**
  * A kind preview: one kind's editor mounted without the portal (`?kind=<kind>&preview=1`).
@@ -13,7 +12,7 @@ import { route } from './surface';
 
 /** This window previews one kind, so it never saves. */
 export function previewReadOnly(): boolean {
-  return !supports('write') || (!host && route.active);
+  return editability().mode === 'preview';
 }
 
 /** The same address with the preview parameters taken off: the project, opened for editing. */

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { MarkdownDocument } from '../docs/MarkdownDocument';
 import { MarkdownConflict, type MarkdownSource } from '../../markdownFile';
 import { toast } from '../../toasts';
+import { canChange } from '@dc/core';
+import { editability } from '../../editability';
 
 /**
  * A Markdown file opened on its own (`.design/standalone-markdown.md`): no project, no tabs, no
@@ -156,7 +158,7 @@ export function MarkdownFileApp({ source, readOnly: askedReadOnly = false }: { s
   };
   const takeTheirs = () => conflict && take(conflict.text, conflict.version);
 
-  const readOnly = viewing || !writable;
+  const readOnly = !canChange(editability({ viewer: viewing, fileWritable: writable }));
   const statusText = {
     loading: t('mdfile.status.loading'),
     saved: source.kind === 'download' ? t('mdfile.status.opened') : t('mdfile.status.saved'),

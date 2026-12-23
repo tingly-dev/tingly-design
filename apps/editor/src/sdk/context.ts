@@ -1,4 +1,4 @@
-import { DASH_PAGE, DOC_INDEX, DS_TOKENS, parseDoc, tabFile, tabOrder, type ProjectKind } from '@dc/core';
+import { resolveEditability, keepsChanges, DASH_PAGE, DOC_INDEX, DS_TOKENS, parseDoc, tabFile, tabOrder, type ProjectKind } from '@dc/core';
 import { pointedInfo } from '../claude';
 import { promptBoard } from '../components/canvas/boardRead';
 import { useDocs } from '../components/docs/docs';
@@ -28,7 +28,7 @@ export function readContext(project: string) {
   const file = path && Object.hasOwn(s.files, path) ? path : undefined;
   const server = file && s.files[file].server;
   return {
-    project, kind: s.kind, readOnly: !supports('write'), file,
+    project, kind: s.kind, readOnly: !keepsChanges(resolveEditability({ canWrite: supports('write') })), file,
     version: file && server && server.content === display(s, file) ? server.version : null,
     pointed: file && sel?.kind === 'el' ? pointedInfo(file, sel.tid) : null,
   };

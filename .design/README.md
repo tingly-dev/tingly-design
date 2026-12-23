@@ -165,6 +165,7 @@
 | [issue-resolve.md](./issue-resolve.md) | Issue 自动跟进：每 5 小时拉取，团队的直接推进到 draft PR，外部的先评估回复、等维护者放行；阶段记在 issue 评论里 | 已实施；skill 在 `.claude/skills/issue-resolve/` |
 | [refactor-2026-12.md](./refactor-2026-12.md) | 2026-12 重构月的盘点与分批计划：重复类型 / 工具 / 同构组件 / e2e helper、大文件与目录、66 条循环依赖；按低风险高收益排的前 10 项、四批 commit 计划、明确不做和保持现状的理由 | 方案；第 1 批实施中，分批合入 |
 | [architecture-review-2026-12.md](./architecture-review-2026-12.md) | 第二轮架构梳理：分层与依赖方向、一次写入的数据流、扩展点、上一轮之后的变化；还剩的问题（路由表手工三份、项目文件规则十处手写、Node/Go 的决策重复、可编辑性五种拼写、core 家族无围栏）带代码证据；10 个候选（P1–P3，收益/风险/工作量/是否行为保持）、建议顺序与开放问题。图在 `projects/tingly-design-architecture-canvas` | 研究 + 讨论稿；候选未登记 issue |
+| [editability.md](./editability.md) | 可编辑性一个类型：`edit` / `preview`（改了不落盘）/ `read`，原因，最严者胜的解析函数，旧五种写法的映射；为何保留预览为一等语义 | 已实施第一批（#990） |
 | [motion-enhancement-2026-12.md](./motion-enhancement-2026-12.md) | 动效能力增强思路：现状盘点（引擎不薄、词汇与上层薄）、对标、场景无限下的生成式路线（原语 → 配方 → `$time` 代码 → 库适配，一条确定性契约）、平面模拟 3D、效果目录与沉淀、与配乐的节拍接口、候选 P0–P3 与分期。图在 `projects/tingly-design-motion-proposal-canvas`（#981） | 研究 + 讨论稿；不实现 |
 | [core-refactor.md](./core-refactor.md) | `packages/core` 的盘点与分批计划：76 文件 / 22,523 行 / 599 个运行时导出；0 环、0 死导出、无 Node 泄漏；目标 API（单入口、不拆大文件、不预抽象）与公共 API 冻结约定；契约测试、`kinds` 词汇归位、`dash` 的 tables/SQL 拆分；明确不做清单与验证套件 | 方案；待确认后实施 |
 | [performance.md](./performance.md) | 大项目的打开与编辑流畅度：可重复生成的大项目（40 标签页 / 80 页 / 300 画板便签）、`e2e/perf.py` 量什么、基线数字与改动（画板 iframe 分批+按视口挂载、幻灯片缩略图虚拟化、平移走命令式 transform、服务端并行读文件）、防回退阈值，以及缩放、生产构建测量等仍未做的部分 | 已实施；缩放 LOD 是开放问题 |

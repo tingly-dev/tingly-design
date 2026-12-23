@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { VersionMeta } from '@dc/core';
+import { keepsChanges, type VersionMeta } from '@dc/core';
 import { api, type VersionDetail } from '../api';
-import { previewReadOnly } from '../preview';
+import { editability } from '../editability';
 import { supports } from '../sdk/runtime';
 import { fmtDateTime, fmtSize } from '../format';
 import { isSaving, waitForSaves } from '../editEngine';
@@ -121,7 +121,7 @@ function VersionHistory({ project, onClose }: { project: string; onClose: () => 
   const changed = detail?.changes.filter((f) => f.status !== 'same') ?? [];
   const shown = changed.slice(0, SHOWN);
 
-  const write = supports('write') && !previewReadOnly();
+  const write = keepsChanges(editability());
   return (
     <Dialog label={t('versions.title')} className="versionsdlg" onClose={onClose}>
       {write && <form
