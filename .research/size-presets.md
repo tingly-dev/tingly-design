@@ -1,6 +1,6 @@
 # Platform size presets
 
-Status: researched 2026-10-25; the sourced sizes are in `BOARD_SIZES`, the open items below are not.
+Status: researched 2026-10-25, extended 2026-12-23; the sourced sizes are in `BOARD_SIZES`, the open items below are not.
 
 ## Question
 
@@ -48,7 +48,40 @@ Most platforms do not publish pixel sizes on a page that a crawler can read (WeC
 - **Ids stay.** `wechat`, `tall`, `story`, … keep their ids and legacy motion format keys; only their group and wording change.
 - **Landscape and portrait.** Each platform that publishes both gets both: Channels (1080×608 and 1080×1260), Douyin (1080×608 and 1242×1660), Instagram (1080×566, 1080×1350, 1080×1080), Xiaohongshu (4:3 `classic`, 3:4 `tall`, 1:1 `square`).
 
-## Left out, and why (open)
+## Second round (2026-12-23): web check
+
+Source levels: **官方 / official** = the platform's own help page (opened, or quoted by the search engine from it); **参考 / reference** = at least two independent guides agree and none cites the platform. A reference size says "reference size" in its note.
+
+Added:
+
+| id | Size | Level | Source |
+|---|---|---|---|
+| `fscover` Feishu doc cover | 2000×400 | Official | [Feishu help: 文档封面的图片要求](https://www.feishu.cn/hc/zh-CN/articles/990851076781) ("最佳尺寸 2000×400", keep text in the centre 580×240; the page body would not load for our fetcher, the figure is the search engine's quote of that page) |
+| `dingnotice` DingTalk announcement cover | 640×320 | Official | [DingTalk: 公告封面设计](https://www.dingtalk.com/qidian/page-TQNVOoMd.html) ("建议 640×320"; a document cover has no published size) |
+| `ecmain` Taobao / Tmall / JD main image | 800×800 | Reference | [Canva CN](https://www.canva.cn/learn/e-commerce-design-details-page-size/), [focalflow](https://focalflow.app/blog/taobao-main-image-size-guide/), [secaiyun](https://www.secaiyun.com/docs/ecommerce-main-image-size-spec-guide-2026-06-25.html), [framelab](https://framelab.cn/guides/ecommerce-main-image-size): 1:1, 800 is the zoom minimum, 1200 recommended |
+| `shortsthumb` YouTube Shorts thumbnail | 2160×3840 | Official | [YouTube Help 72431](https://support.google.com/youtube/answer/72431): "3840×2160 for videos and 2160×3840 for Shorts" (the 3840×2160 one is the 4K `uhd` size) |
+
+Corrected:
+
+- `licompany` LinkedIn company banner 1128×191 → **1512×256** (official: [LinkedIn Help a563309](https://www.linkedin.com/help/linkedin/answer/a563309), "1512 (w) x 256 (h)" as both minimum and recommended; 1128×191 is the width the old page drew it at).
+- `wxsub` WeChat secondary cover stays **200×200**. Guides split: 200×200 (most, "platform-quoted") and 500×500 (135editor, pictech, a Baidu Wenku table: "clearer"); 1:1 is the only point all share, and WeChat's editor now shows only the crop ratio. So it is a 1:1 reference size; its note says larger squares work.
+
+Checked and already covered (no new preset, the note names the use):
+
+- WeChat Moments cover: 1080×1080 (Canva CN, Baidu Wenku, 36kr agree; other pages say 1080×1920 expanded, 1280×1184, 1242×1242) → `square` (reference size).
+- Kuaishou cover 1080×1920 / 1920×1080 (secaiyun, framelab, deertools agree) → `story`, `wide`.
+- Xiaohongshu 1080×1440 / 1080×1080 / 1440×1080 (every guide, none official) → `tall`, `square`, `classic`.
+- LinkedIn article cover 1920×1080 ([LinkedIn Help a521719](https://www.linkedin.com/help/linkedin/answer/a521719), official) → `wide`; Pinterest profile cover min 800×450, 16:9 ([Pinterest Help](https://help.pinterest.com/en/business/article/personalize-your-profile), official) → `wide`; Pinterest pin 2:3 → `pin`; Threads posts 1080×1350 / 1080×1080 (Sprout, Hootsuite) → `portrait`, `square`; TikTok 1080×1920 → `story`; Instagram grid 3:4 1080×1440 (Sprout) → `tall`.
+
+Still left out:
+
+- **Zhihu article cover**: older answers say 690×280, newer guides 1200×675 or 1200×677, one 800×600 — no two agree on one size and Zhihu publishes none.
+- **Bilibili column header / dynamic images**: 640×360 and 640×188 appear in one tutorial and one old answer, a Baidu answer says 1200×628; no agreement. Video cover 1146×717 stays (several guides).
+- **Taobao detail page** (750 wide) and JD detail page (750 / 790 / 990 by source): the width is stated, the height is free, so no board size. Taobao 3:4 main image (900×1200 in one older source): one source.
+- **Facebook post 1440×1800, Threads 1440×1920, Instagram Reels cover 420×654, Pinterest 1000×2100 long pin**: each appears in one guide only.
+- **Facebook Help pages** (cover, event) returned only a title to our fetcher, so Facebook and Instagram figures remain reference level.
+
+## Left out in the first round, and why
 
 - **Body images in a WeChat article.** The editor sets no fixed size (the reading column is about 677 px wide and uploads are shown at full width); guides say 1080 px wide. There is nothing to promise, so the 16:9 and 3:4 sizes already serve.
 - **Channels video itself.** 9:16 (1080×1920, `story`) and 16:9 (`wide`); 3:4 (`tall`) is reported by creators but no source states it.

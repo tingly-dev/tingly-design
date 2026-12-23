@@ -9514,22 +9514,36 @@ if (typeof TextEncoder === 'undefined') {
     { id: "wbcover", group: "cn", size: [980, 300] },
     { id: "wbheadline", group: "cn", size: [980, 560] },
     { id: "wblong", group: "cn", size: [800, 2e3] },
+    { id: "fscover", group: "cn", size: [2e3, 400] },
+    { id: "dingnotice", group: "cn", size: [640, 320] },
+    { id: "ecmain", group: "cn", size: [800, 800] },
     { id: "xpost", group: "global", size: [1600, 900] },
     { id: "xheader", group: "global", size: [1500, 500] },
     { id: "igland", group: "global", size: [1080, 566] },
     { id: "lishare", group: "global", size: [1200, 627] },
     { id: "linkedin", group: "global", size: [1584, 396] },
-    { id: "licompany", group: "global", size: [1128, 191] },
+    { id: "licompany", group: "global", size: [1512, 256] },
     { id: "fbcover", group: "global", size: [851, 315] },
     { id: "fbevent", group: "global", size: [1920, 1005] },
     { id: "pin", group: "global", size: [1e3, 1500] },
+    { id: "shortsthumb", group: "global", size: [2160, 3840] },
     { id: "channelart", group: "global", size: [2560, 1440] },
     { id: "mpu", group: "ads", size: [300, 250] },
     { id: "leaderboard", group: "ads", size: [728, 90] },
     { id: "billboard", group: "ads", size: [970, 250] },
     { id: "halfpage", group: "ads", size: [300, 600] },
     { id: "skyscraper", group: "ads", size: [160, 600] },
+    { id: "uhd", group: "screen", size: [3840, 2160] },
+    // Play Console and App Store Connect publish these in px; the others are print sizes at 96 CSS px per inch (ISO 216, 25.4 mm = 1 in)
+    { id: "playicon", group: "app", size: [512, 512] },
+    { id: "playfeature", group: "app", size: [1024, 500] },
+    { id: "iosshot", group: "app", size: [1320, 2868] },
+    { id: "ipadshot", group: "app", size: [2064, 2752] },
+    { id: "a3", group: "print", size: [1123, 1587] },
     { id: "a4", group: "print", size: [794, 1123] },
+    { id: "a5", group: "print", size: [559, 794] },
+    { id: "businesscard", group: "print", size: [336, 192] },
+    { id: "poster", group: "print", size: [2304, 3456] },
     { id: "letter", group: "print", size: [816, 1056] },
     { id: "classic", group: "ratio", size: [1440, 1080], format: "classic" },
     { id: "landscape32", group: "ratio", size: [1620, 1080] },
@@ -16822,13 +16836,20 @@ We will use [option] for [scope], starting [when].
     return readme2.replace(/\s*$/, "") + "\n\n" + guide + "\n";
   }
 
+  // packages/core/src/projectFiles.ts
+  var NODE_MODULES_DIR = "node_modules";
+  var RENDERS_DIR = "renders";
+  var SUB_RESERVED = ["uploads", "ds", "data", "assets", "fonts", "slides", "scenes", "tabs", "datasets", "files", RENDERS_DIR, NODE_MODULES_DIR];
+  var SUB_RESERVED_SET = new Set(SUB_RESERVED);
+  var isHiddenName = (name) => name.startsWith(".");
+
   // packages/core/src/projectArchive.ts
   function archiveKeeps(rel, opts) {
     const parts = rel.split("/");
-    if (parts.some((p) => p === "" || p === ".." || p === "node_modules")) return false;
-    if (parts[0] === "renders") return false;
+    if (parts.some((p) => p === "" || p === ".." || p === NODE_MODULES_DIR)) return false;
+    if (parts[0] === RENDERS_DIR) return false;
     if (rel === ".journal.jsonl") return opts.journal;
-    return !parts.some((p) => p.startsWith("."));
+    return !parts.some(isHiddenName);
   }
 
   // packages/core/src/claudeDesign.ts
