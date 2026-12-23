@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Flip3D</title><script src="./support.js"></script></head><body>
+<x-dc><helmet><style>body{margin:0}</style></helmet>
+<div style="position:relative;width:1920px;height:1080px;overflow:hidden;background:linear-gradient(180deg,#eef1f7,#dfe5f1);perspective:1600px">
+  <sc-for list="{{layers}}" as="l" hint-placeholder-count="3"><div style="position:absolute;left:{{l.x}}px;top:{{l.y}}px;width:{{l.r}}px;height:{{l.r}}px;border-radius:50%;background:{{l.c}};opacity:.8;filter:blur({{l.b}}px)"></div></sc-for>
+  <div style="position:absolute;left:660px;top:250px;width:600px;height:580px;transform:rotateY({{ang}}deg) rotateX({{tilt}}deg);transform-style:preserve-3d">
+    <div style="position:absolute;left:0;top:0;width:600px;height:580px;box-sizing:border-box;border-radius:48px;background:{{face}};box-shadow:0 {{lift}}px {{blur}}px rgba(22,24,29,.25);display:flex;align-items:center;justify-content:center;color:#fff;font:700 88px Inter,sans-serif;transform:{{flipFix}}">{{label}}</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"front":{"editor":"color","default":"#2f6fed"},"back":{"editor":"color","default":"#16a34a"},"sway":{"editor":"number","default":240},"$time":{"loop":"4s","still":"2s"},"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  // a pure function of this.props.time (ms)
+  renderVals() {
+    const t = ((this.props.time ?? 2000) % 4000) / 4000;
+    const f = Math.min(1, Math.max(0, (t - 0.15) / 0.6));
+    const e = f < 0.5 ? 4 * f ** 3 : 1 - (-2 * f + 2) ** 3 / 2;
+    const ang = e * 180, lift = Math.sin(f * Math.PI), back = ang > 90;
+    const sway = this.props.sway;
+    const layers = [[0.2, '#c7d7fb', 300, 120, 480], [0.5, '#a6c0f7', 1000, 480, 320], [0.8, '#7fa4f2', 260, 640, 200]].map(([d, c, x, y, r]) => ({ x: Math.round(x + (t - 0.5) * -sway * d * 2), y, r, c, b: Math.round((1 - d) * 8) }));
+    return { layers, ang: ang.toFixed(1), tilt: (-6 * lift).toFixed(1), face: back ? this.props.back : this.props.front, lift: Math.round(40 + 80 * lift), blur: Math.round(60 + 80 * lift), flipFix: back ? 'rotateY(180deg)' : 'none', label: back ? 'After' : 'Before' };
+  }
+}
+</script></body></html>

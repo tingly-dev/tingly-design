@@ -1,0 +1,49 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-23T09:00:00Z"
+  },
+  "title": "Motion proposal canvas",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Today.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1596,
+      "h": 680,
+      "title": "Motion today: strong engine, thin vocabulary"
+    },
+    "Generative.dc.html": {
+      "x": 0,
+      "y": 760,
+      "w": 1596,
+      "h": 560,
+      "title": "Open scenes: generate, gate, tune, keep"
+    },
+    "Flat3D.dc.html": {
+      "x": 0,
+      "y": 1400,
+      "w": 1860,
+      "h": 620,
+      "title": "Flat-plane 3D: one frame sequence, three words"
+    },
+    "Flip3D.dc.html": {
+      "x": 0,
+      "y": 2100,
+      "w": 1920,
+      "h": 1080,
+      "title": "Flip3D (effect, $time)"
+    }
+  },
+  "order": [
+    "Today.dc.html",
+    "Generative.dc.html",
+    "Flat3D.dc.html",
+    "Flip3D.dc.html"
+  ],
+  "notes": {}
+}
