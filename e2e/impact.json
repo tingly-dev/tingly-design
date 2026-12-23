@@ -419,6 +419,19 @@
       "baseline": true
     },
     {
+      "area": "slides/player",
+      "why": "The single-file HTML player of a deck: paged and long views, long styles",
+      "paths": [
+        "apps/editor/src/components/slides/exportDeck.tsx",
+        "packages/core/src/deckPlayer.ts"
+      ],
+      "suites": [
+        "slide_player",
+        "export_menu"
+      ],
+      "baseline": false
+    },
+    {
       "area": "slides/present",
       "why": "Present mode, the two-screen presenter and the presenter bus",
       "paths": [
