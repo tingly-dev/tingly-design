@@ -84,6 +84,35 @@ type versions struct {
 	timers map[string]*time.Timer
 	every  time.Duration
 	wait   time.Duration
+	keep   int
+	days   int
+}
+
+// VersionOptions tunes version history like Node's `versions` config section
+// (keep, days, everyMs, debounceMs). A zero field keeps its default: 30 versions,
+// 30 days, 5 minutes between automatic snapshots, 1.5 s after the last write.
+type VersionOptions struct {
+	Keep     int           // automatic versions kept
+	Days     int           // days an automatic version is kept
+	Every    time.Duration // least time between automatic snapshots
+	Debounce time.Duration // quiet time after a write before a snapshot
+}
+
+func newVersions(o VersionOptions) *versions {
+	v := &versions{timers: map[string]*time.Timer{}, every: versionEvery, wait: versionDebounce, keep: versionKeep, days: versionDays}
+	if o.Keep > 0 {
+		v.keep = o.Keep
+	}
+	if o.Days > 0 {
+		v.days = o.Days
+	}
+	if o.Every > 0 {
+		v.every = o.Every
+	}
+	if o.Debounce > 0 {
+		v.wait = o.Debounce
+	}
+	return v
 }
 
 func (h *Handler) registerVersions(mux *http.ServeMux) {
@@ -109,7 +138,7 @@ func (h *Handler) serveVersions(w http.ResponseWriter, r *http.Request) {
 	switch r.Pattern {
 	case "GET /api/projects/{p}/versions":
 		state.mu.Lock()
-		list := listVersions(dir, h.versions.every)
+		list := listVersions(dir, h.versions)
 		state.mu.Unlock()
 		reply(w, 200, list)
 	case "POST /api/projects/{p}/versions":
@@ -164,7 +193,7 @@ func versionReply(w http.ResponseWriter, data any, err error) {
 
 // noteWrite is told after a write or delete settles: snapshot once the burst is quiet.
 func (h *Handler) noteWrite(name string) {
-	v := &h.versions
+	v := h.versions
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if t := v.timers[name]; t != nil {
@@ -388,20 +417,20 @@ func (h *Handler) snapshot(dir *os.Root, trigger, note string, force bool) (*ver
 	if err := replace(store, versionListAt+"/"+id+".json", string(b)); err != nil {
 		return nil, err
 	}
-	pruneVersions(dir, store)
+	pruneVersions(dir, store, h.versions.keep, h.versions.days)
 	meta := m.meta()
 	return &meta, nil
 }
 
 // pruneVersions drops the automatic versions the retention rule names, then unused objects.
-func pruneVersions(dir *os.Root, store *os.Root) {
+func pruneVersions(dir *os.Root, store *os.Root, keep, days int) {
 	manifests := readManifests(dir)
 	metas := make([]versionMeta, len(manifests))
 	for i, m := range manifests {
 		metas[i] = m.meta()
 	}
 	var doomed []string
-	if runCore("pruneVersions", object{"versions": metas, "now": time.Now().UnixMilli(), "keep": versionKeep, "days": versionDays}, &doomed, 2*time.Second) != nil || len(doomed) == 0 {
+	if runCore("pruneVersions", object{"versions": metas, "now": time.Now().UnixMilli(), "keep": keep, "days": days}, &doomed, 2*time.Second) != nil || len(doomed) == 0 {
 		return
 	}
 	for _, id := range doomed {
@@ -423,7 +452,7 @@ func pruneVersions(dir *os.Root, store *os.Root) {
 	}
 }
 
-func listVersions(dir *os.Root, every time.Duration) object {
+func listVersions(dir *os.Root, cfg *versions) object {
 	manifests := readManifests(dir)
 	seen := map[string]bool{}
 	var bytes int64
@@ -440,7 +469,7 @@ func listVersions(dir *os.Root, every time.Duration) object {
 	return object{
 		"versions": metas,
 		"usage":    object{"bytes": bytes, "objects": len(seen)},
-		"limits":   object{"keep": versionKeep, "days": versionDays, "everyMs": every.Milliseconds()},
+		"limits":   object{"keep": cfg.keep, "days": cfg.days, "everyMs": cfg.every.Milliseconds()},
 	}
 }
 

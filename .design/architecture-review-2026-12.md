@@ -1,6 +1,6 @@
 # 架构梳理与重构讨论（2026-12 第二轮）
 
-状态：**研究 + 讨论稿**（2026-12-23，基线 `origin/main@5ead6374`）。只盘点和提候选，不改产品代码；候选项还没登记成 issue，等讨论定下来再按 issue-first 登记。图：画布 [`projects/tingly-design-architecture-canvas`](../projects/tingly-design-architecture-canvas)（三块板：分层与依赖方向、运行形态与一次写入的数据流、问题热点与候选）。
+状态：**研究 + 讨论稿，部分已实施**（2026-12-23，基线 `origin/main@5ead6374`）。盘点与候选；各项进度见 §4.2。图：画布 [`projects/tingly-design-architecture-canvas`](../projects/tingly-design-architecture-canvas)（三块板：分层与依赖方向、运行形态与一次写入的数据流、问题热点与候选）。
 
 相关：上一轮是 [refactor-2026-12.md](./refactor-2026-12.md)（仓库内整理，已完成）和 [core-refactor.md](./core-refactor.md)；契约层与产品面是 [suite-architecture.md](./suite-architecture.md)；Agent 分层是 [agent-host-integration.md](./agent-host-integration.md)、[go-agent.md](./go-agent.md)；Go 后端是 `go/README.md`。`docs/*/architecture.md` 讲"怎么工作"，这份讲"哪里不顺、要不要动"。
 
@@ -140,11 +140,41 @@ Go 行数更多有语言本身的原因（错误处理、`os.Root`），不能�
 | 备注截断 | UTF-16 单元 200 | rune 200 |
 | 哈希大文件 | 无上限 | 单文件 64 MB 上限 |
 
-其中第 1、2 项是真实的不一致（Go 的版本设置不可调；索引文件在两边恢复结果不同），建议各开小 issue，而不是靠"计划进 core"来顺带解决。
+其中第 1、2 项是真实的不一致（已修：#988 Go 经 `Options.Versions` 读同样四项；#989 两端恢复都保留索引文件）（Go 的版本设置不可调；索引文件在两边恢复结果不同），建议各开小 issue，而不是靠"计划进 core"来顺带解决。
 
 **Goja 开销（R9，`go/core_bench_test.go`，`go test -run TestCoreCost -v`，本机 go1.27 / linux）**：`core.js` 861 KB；首次编译约 230 ms（进程内一次，`sync.OnceValue`）；每个新 VM 的初始化加首次调用约 70–77 ms（池里每个 VM 各付一次），堆约 +8 MB（含编译产物），之后每多一个 VM 约 +0.3 MB；热调用：`sameFiles`(300 文件) 3.7–6.5 ms，`versionDiff`(300) 10–12.5 ms，`pruneVersions`(40) 0.85–1.2 ms。结论：冷启动约 0.3 s，只在宿主第一次用到 core 时一次付清；每次调用毫秒级，对"一次恢复 / 一次快照"可接受，但**不适合逐文件调用**（R2 只共享数据的判断成立）。现阶段没有证据支持把 `core.js` 分包；若以后要分，先看冷启动是否出现在用户可感知路径上。
 
 **对 R5、R6 的建议**：降为观察。版本这一块的结果说明，凡是"纯决策"已经靠 core 共享了，Node/Go 剩下的重复多是顺序和 I/O；R5（git）两边调用方式不同，R6（链接页）有 Chrome 渲染只在 Node，计划进 core 的收益预计同样小。仍值得做的是把上表第 1、2 项的不一致修掉。
+
+### 4.2 各项进度（2026-12-23）
+
+| # | 状态 | 说明 |
+|---|---|---|
+| R1 | 已完成 | 路由对账测试（#977，PR #982） |
+| R2 | 进行中 | 项目文件规则单一来源；§4.1 的行为差异（版本设置可调、恢复时索引文件）由另一线程统一 |
+| R3 | 进行中 | 可编辑性类型，另有线程 |
+| R4 | 已结论：不实现 | 决策已在 core 共享，计划函数不会比被消除的重复小（§4.1，PR #987） |
+| R5、R6 | 观察 | 随 R4 结论降级，不主动做 |
+| R7 | 已完成 | core 家族围栏：`.dependency-cruiser.cjs` 的 `core-family-<家族>` 规则，见下 |
+| R8 | 已完成（仅警告） | 增长预算：`script/check/arch/budget.json`，见下 |
+| R9 | 已测 | Goja 开销见 §4.1（PR #987）；没有证据支持分包 |
+| R10 | 滞后 | 等宿主提出需求；`route-parity.json` 的 `nodeOnly` 7 条保持"仅 Node"，登记为 P3 issue #992 |
+
+**R7 围栏（现状）。** 家族按文件名分：motion（`motion*`、`deckToMotion`、`post`）、pptx、agent（`agent*`、`conversation`、`transcript`、`claude*`）、doc（`doc*`、`wechatHtml`、`markdownFile`）、ds（`ds*`、`designSystem`、`looks*`）、slide（`slide*`、`deck*`）、canvas（`canvas*`、`board*`、`noteMove`、`pictureSlot`）、dash（`dash*`、`drawnCheck`、`sql`、`tables`）。其余文件是 base（`parse`、`project`、`kinds`、`theme`、`index` 等共享枢纽），谁都可以引用，base 自己不受限。一个家族只可引用自己、base 和下表列出的家族——量出来的现状，零违规：
+
+| 家族 | 可引用 |
+|---|---|
+| motion | canvas（`boardSizes`）、slide |
+| pptx | slide |
+| agent、dash | 无 |
+| doc | dash、ds |
+| ds | doc（与 doc 互相引用，文件层面无环） |
+| slide | canvas、dash、motion |
+| canvas | dash、motion、slide |
+
+新增一条家族间的边会让 `pnpm depcheck` 失败；确有理由时在 `.dependency-cruiser.cjs` 的 `familyMayImport` 加一项并在此表说明。
+
+**R8 预算（警告，不失败）。** `script/check/arch/budget.json` 给评审点名的 9 个大文件设行数上限（现状 +10%，`runtime.tsx` 1900、`motion.ts` 1850、`convert.ts` 1600、`pptxChart.ts` 1450、`pptx.ts` 1350、`linked.go` 与 `commands.ts` 1300、`motionEdit.ts` 1250、`pptxDom.ts` 1100）。`script/check/architecture` 只在**这次改动把文件从上限内带过上限**时输出一行 `[budget] …` 警告（与 merge-base 比较；已经超限的不再提示；没有 main 可比时静默）。
 
 **明确不做**：拆 `runtime.tsx`、`motion.ts`、`pptx*`、`convert.ts`、`commands.ts`（原则：大不是理由）；拆 core 成多个包（SDK 导出检查要重做，且无收益）；把 Node 的渲染搬进 Go（要 Chrome/ffmpeg，是有意的 Node 独占）；把 `cli.ts`/`mcp.ts` 合并（`commands.ts` 已经是共享的一份）；给 `Record<ProjectKind, …>` 的 32 张表再加一层抽象（它们是编译期穷尽检查，正是想要的）。
 

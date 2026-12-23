@@ -21,6 +21,7 @@ Usage: tingly-design [command] [options]
                                    Design package (the .zip, or the folder Claude Code saved) or a Claude Docs .md export
   prompt <project> <request>       hand a request to Claude Code, as the request bar does: it edits the
                                    files, the open editor shows it live; prints what it changed
+  sizes [group]                    the named page sizes (id, pixels, what for), grouped; --json for data
   history <project>                the change history: who changed which file, newest last
   motion outline [project]         a motion piece's scenes and elements with their timing, the indexes edits take
   motion sample [project] --at <t> what is on screen at those times (opacity, move, scale…), no browser needed
@@ -103,6 +104,7 @@ Options:
   badPage: '{{page}} is not a reference page of this kind. Pages: {{pages}}',
   badLook: '--look {{look}} is not one of the looks: {{looks}}.',
   lookOnlyDs: '--look only applies to a design system.',
+  badSizeGroup: 'No size group {{group}}. Groups: {{groups}}.',
   badBoardSize: '--size {{size}} is neither a width and height each from {{min}} to {{max}} px (1080x1440) nor one of the named sizes: {{sizes}}.',
   needName: 'Name the project or give a folder: tingly-design new {{kind}} <name or folder>',
   globalPath: '--global keeps a project in the projects folder, so it takes a name, not a path: {{target}}',
@@ -229,6 +231,11 @@ Options:
     'link-text': 'the link card {{id}} has text, which turns it into a sticky note and loses the link',
     'link-href': 'the link card {{id}} opens nothing: “{{href}}” is neither ?p=<project> nor an http(s) address',
     'slot-in-loop': 'line {{line}}: a picture slot inside <sc-for> is drawn once per row, so a dropped picture cannot fill it',
+    'time-raf': 'line {{line}}: requestAnimationFrame runs on its own clock; a $time board is drawn from props.time alone',
+    'time-timer': 'line {{line}}: setInterval / setTimeout run on their own clock; a $time board is drawn from props.time alone',
+    'time-clock': 'line {{line}}: Date.now / new Date() / performance.now read the clock; use props.time (ms)',
+    'time-random': 'line {{line}}: Math.random is different on every draw; seed it from the index (a small hash) so every frame is the same',
+    'time-css-animation': 'line {{line}}: a CSS animation, transition or @keyframes plays on its own clock; compute the value from props.time instead',
   },
   noProblems: 'No problems in {{name}}.',
   problemCount_one: '{{count}} problem',

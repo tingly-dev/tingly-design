@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve, sep } from 'node:path';
-import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
+import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, BOARD_GROUPS, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -233,6 +233,17 @@ export async function outline(p: Project) {
 }
 
 // ---------------------------------------------------------------- new
+
+/** The named sizes of `BOARD_SIZES` for an agent, grouped, with the editor's own names and notes (one list, no copy). `group` narrows to one group id. */
+export function sizesList(ctx: Ctx, group?: string) {
+  const t = translator(ctx.lang);
+  if (group && !(BOARD_GROUPS as readonly string[]).includes(group)) throw new CommandError(t('cli.badSizeGroup', { group, groups: BOARD_GROUPS.join(', ') }));
+  return BOARD_GROUPS.filter((g) => !group || g === group).map((g) => ({
+    group: g,
+    title: t(`canvas.boardGroup.${g}`),
+    sizes: BOARD_SIZES.filter((p) => p.group === g).map((p) => ({ id: p.id, name: t(`canvas.boardSize.${p.id}`), width: p.size[0], height: p.size[1], for: t(`canvas.boardFor.${p.id}`) })),
+  }));
+}
 
 /** A size typed for a kind: a name from the New dialog's list (`wechat`) or a width and height, the same for every kind that has a size. */
 function sizeFor(ctx: Ctx, text: string): [number, number] {

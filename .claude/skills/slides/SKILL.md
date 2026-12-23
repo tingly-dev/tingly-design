@@ -47,6 +47,10 @@ The editor (`pnpm dev`, http://localhost:5173/?p=<name>) watches these files: an
 - `theme` (`{system, theme, base}`) is kept by the editor's Theme tab: the design system's theme the deck was last switched to, and `base` the page, text and accent colours and typefaces it had before (so the Original look can come back). The Theme tab rewrites plain values in the slides' inline styles, never `var()`; when you restyle, use the values of the installed system's tokens (`ds/<name>/tokens.json`). In an HTML deck put those values in `deck.css` (as `--variables` declared there, or in the rules); a switch of the whole deck rewrites the plain colour values there too, so keep them as plain values, not `var()` chains to other files. Keep the key, don't edit `base`.
 - Keep every key you are not changing. To add a slide: write its file and put its id in `order`. To remove one: take its id out of `order` (and out of `cover` / a section `start`) and ask the person to delete the slide in the editor.
 
+## Page sizes
+
+When a request names a platform or use ("a Xiaohongshu cover", "A4", "an Instagram story"), do not guess pixels: list the named sizes with `tingly-design sizes [group]` (`--json` for data; the MCP tool `sizes` returns the same). Groups: screen, device, slides, social, wechat, cn, global, ads, app, print, ratio. Each row has an id, width x height in CSS px and what it is for; a size not listed is a plain `WxH`. Use it for `deck.json`'s `size` (`new --size <id>`); changing it rescales every slide, so keep the deck's ratio unless asked.
+
 ## An HTML deck
 
 A slide is one `<section id="…">` on the deck's fixed canvas (1920×1080 unless `size` says otherwise); no script runs outside `<x-embed>`. Write ordinary HTML and CSS, with `padding:128px` on the section as the margins (1664×824 inside). Children flow; `position:absolute` pins a child to the slide, or to a `position:relative` `<div>` (give that `<div>` `position:relative` yourself, and give pinned text a `width`). Later children paint over earlier ones, so a full-bleed backdrop comes first.

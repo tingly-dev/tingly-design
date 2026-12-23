@@ -55,7 +55,7 @@ export function sizeName(size: readonly number[]): string {
  * A size motion.json already named (`wide`, `tall`, …) keeps that key in `format`; every other size is `s<w>x<h>` there. Platform sizes are the ones the platforms publish for posts and covers; they drift, so a size is one line to change.
  * Sizes are CSS pixels, the unit a canvas draws in.
  */
-export const BOARD_GROUPS = ['screen', 'device', 'slides', 'social', 'wechat', 'cn', 'global', 'ads', 'print', 'ratio'] as const;
+export const BOARD_GROUPS = ['screen', 'device', 'slides', 'social', 'wechat', 'cn', 'global', 'ads', 'app', 'print', 'ratio'] as const;
 export type BoardGroup = (typeof BOARD_GROUPS)[number];
 
 export const BOARD_SIZES = [
@@ -110,7 +110,17 @@ export const BOARD_SIZES = [
   { id: 'billboard', group: 'ads', size: [970, 250] },
   { id: 'halfpage', group: 'ads', size: [300, 600] },
   { id: 'skyscraper', group: 'ads', size: [160, 600] },
+  { id: 'uhd', group: 'screen', size: [3840, 2160] },
+  // Play Console and App Store Connect publish these in px; the others are print sizes at 96 CSS px per inch (ISO 216, 25.4 mm = 1 in)
+  { id: 'playicon', group: 'app', size: [512, 512] },
+  { id: 'playfeature', group: 'app', size: [1024, 500] },
+  { id: 'iosshot', group: 'app', size: [1320, 2868] },
+  { id: 'ipadshot', group: 'app', size: [2064, 2752] },
+  { id: 'a3', group: 'print', size: [1123, 1587] },
   { id: 'a4', group: 'print', size: [794, 1123] },
+  { id: 'a5', group: 'print', size: [559, 794] },
+  { id: 'businesscard', group: 'print', size: [336, 192] },
+  { id: 'poster', group: 'print', size: [2304, 3456] },
   { id: 'letter', group: 'print', size: [816, 1056] },
   { id: 'classic', group: 'ratio', size: [1440, 1080], format: 'classic' },
   { id: 'landscape32', group: 'ratio', size: [1620, 1080] },

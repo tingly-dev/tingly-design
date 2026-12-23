@@ -7,6 +7,7 @@
 import { CANVAS_FILE, isBoardFile, type NoteEntry } from './canvas';
 import { SECTION_MAX, SECTION_MIN, linkTarget } from './canvasSections';
 import { PICTURE_SLOT } from './pictureSlot';
+import { declaresTime, lintTimeSource, type TimeRule } from './timeLint';
 
 export type CanvasRule =
   | 'canvas-json'
@@ -30,7 +31,8 @@ export type CanvasRule =
   | 'section-size'
   | 'link-text'
   | 'link-href'
-  | 'slot-in-loop';
+  | 'slot-in-loop'
+  | TimeRule;
 
 export interface CanvasIssue {
   /** path in the canvas folder: `canvas.json` or a board file */
@@ -178,7 +180,11 @@ export function checkCanvas(files: CanvasFiles): CanvasIssue[] {
     }
   }
 
-  for (const [file, src] of Object.entries(files.boards)) checkBoard(file, src, boards[file], add);
+  for (const [file, src] of Object.entries(files.boards)) {
+    checkBoard(file, src, boards[file], add);
+    // an effect (`$time`) is drawn at any moment by export: it may not run on a clock of its own
+    if (declaresTime(src)) for (const i of lintTimeSource(src)) add(file, i.line, i.rule, 'error');
+  }
   return out;
 }
 

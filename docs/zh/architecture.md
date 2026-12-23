@@ -79,7 +79,7 @@ docs/               使用指南与工作原理：docs/en/ 英文，docs/zh/ 中
 e2e/                Playwright 端到端测试和给 AI 设置测试用的模拟 endpoint
 ```
 
-包之间的依赖只有一个方向：`core`、`export`、`i18n`、`ui` 不引用其他包；`api-client` 用 `core` 和 `export`；`editor-kit` 用 `core`、`i18n`、`import` 和 `ui`；`portal` 用 `core`、`editor-kit` 和 `i18n`；`import` 用 `core` 和 `i18n`；`sandbox` 用 `core` 和 `export`；服务端用 `core`、`export`、`i18n`；编辑器用这些再加 `import`、`ui`、`api-client`、`editor-kit` 和 `portal`。`pnpm depcheck`（`.dependency-cruiser.cjs`）在 CI 里拦住源码里任何其他方向（测试不检查；`sandbox` 只以构建出的 IIFE 被使用，不被引用）。服务端里，`app.ts` 放核心路由并挂载 `routes/` 下每个区域一个文件，`chrome.ts` 是启动本机 Chrome（渲染、PDF、页面导出）的唯一地方。
+包之间的依赖只有一个方向：`core`、`export`、`i18n`、`ui` 不引用其他包；`api-client` 用 `core` 和 `export`；`editor-kit` 用 `core`、`i18n`、`import` 和 `ui`；`portal` 用 `core`、`editor-kit` 和 `i18n`；`import` 用 `core` 和 `i18n`；`sandbox` 用 `core` 和 `export`；服务端用 `core`、`export`、`i18n`；编辑器用这些再加 `import`、`ui`、`api-client`、`editor-kit` 和 `portal`。`pnpm depcheck`（`.dependency-cruiser.cjs`）在 CI 里拦住源码里任何其他方向，`core` 内部各家族（motion、pptx、agent、doc、ds、slide、canvas、dash，见 `.design/architecture-review-2026-12.md` §4.2）之间也一样（测试不检查；`sandbox` 只以构建出的 IIFE 被使用，不被引用）。服务端里，`app.ts` 放核心路由并挂载 `routes/` 下每个区域一个文件，`chrome.ts` 是启动本机 Chrome（渲染、PDF、页面导出）的唯一地方。
 
 ---
 
