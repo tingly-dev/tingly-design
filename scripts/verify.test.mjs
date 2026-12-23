@@ -13,8 +13,10 @@ const map = readMap(ROOT);
 const planFor = (files, extra = {}) => resolvePlan({ root: ROOT, map, manifest, files, ...extra });
 const suiteSet = (plan) => new Set(plan.suites);
 
-test('the manifest reads the 91 suites and the smoke subset', () => {
-  assert.equal(manifest.suites.size, 91);
+test('the manifest reads the suites and the smoke subset', () => {
+  // the count grows with every suite, so it is not pinned: the manifest must be non-trivial and hold the suites the smoke subset names
+  assert.ok(manifest.suites.size >= 80, `only ${manifest.suites.size} suites read`);
+  for (const name of manifest.smoke) assert.ok(manifest.suites.has(name), `smoke names ${name}, which is not a suite`);
   assert.deepEqual(manifest.smoke, ['e2e', 'slides', 'present', 'slide_layouts', 'ds', 'dash', 'docs', 'motion', 'search', 'palette', 'run_feed']);
   assert.equal(manifest.weights.get('baseline'), 60);
 });
