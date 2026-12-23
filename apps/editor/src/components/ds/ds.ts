@@ -20,6 +20,7 @@ import {
   type DsIndex,
   type DsTokens,
   canChange,
+  type Editability,
 } from '@dc/core';
 import { api, canCallApi } from '../../api';
 import { display, recordChange, toast, useStore } from '../../store';
@@ -71,6 +72,12 @@ export function dsLock(s: ReturnType<typeof get> = get()): DsEditing | undefined
 
 export function useDsLock(): DsEditing | undefined {
   return useStore((s) => dsLock(s));
+}
+
+/** The open system's editability: `read` while it is locked, else the window's own. */
+export function useDsEditability(): Editability {
+  const lock = useDsLock();
+  return editability({ lock });
 }
 
 /** False, with a toast that says why, when the open system is locked. */

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '../ConfirmDialog';
-import { componentNames, parseCardMarker, readProps, type DsIndex, type DsProp, type DsTokens } from '@dc/core';
+import { canChange, componentNames, parseCardMarker, readProps, type DsIndex, type DsProp, type DsTokens } from '@dc/core';
 import { api, canCallApi } from '../../api';
-import { FONT_RE, IMAGE_RE, markdown, previewDoc, rawUrl, uploadTo, useAssets, useDsLock, canEditDs, assetsChanged, type AssetFile } from './ds';
+import { FONT_RE, IMAGE_RE, markdown, previewDoc, rawUrl, uploadTo, useAssets, useDsEditability, canEditDs, assetsChanged, type AssetFile } from './ds';
 import { display, toast, useStore } from '../../store';
 import { edit } from '../../editEngine';
 import { useTranslation } from 'react-i18next';
@@ -100,7 +100,7 @@ function SourceEditor({ path, label }: { path: string; label: string }) {
   const source = useStore((s) => display(s, path)) ?? '';
   const [text, setText] = useState(source);
   const dirty = text !== source;
-  const locked = !!useDsLock();
+  const locked = !canChange(useDsEditability());
   useEffect(() => setText(source), [source]);
   return (
     <div className="srcedit">

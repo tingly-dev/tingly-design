@@ -1,6 +1,6 @@
 # 可编辑性（Editability）
 
-状态：已实施第一批（类型、解析、编辑器入口、已接入的调用点）；其余调用点见"待接入"。来源：架构评审 R3。
+状态：已实施（类型、解析、编辑器入口、全部调用点）。来源：架构评审 R3。
 
 ## 问题
 
@@ -32,7 +32,10 @@ core 的纯模块 `editability.ts`：
 | SDK 上下文的 `readOnly` | `!keepsChanges(resolveEditability({canWrite}))` |
 | `?readonly=1` | 作为 `viewer` 输入 |
 
-## 待接入 / 刻意不动
+## 已接入的组件属性与刻意不动
 
-- `supports('write')` 作为某个具体操作的能力条件（`api.ts` 的 `canCallApi`、调色板的 `new.*`、`ProjectMenu` 的新建）仍是"后端能不能做这件事"，不是"这里能不能改"，不改。
-- 组件自带的 `readOnly` 属性（`MarkdownDocument`、`ContentForm`、`TokenViews`）是同一值的向下传递，调用方改为传 `!canChange(...)` 即可，按 kind 分批。
+- 设计系统页的输入框（`TokenViews`、`ComponentViews`）的 `readOnly` 取自 `useDsEditability()`；请求栏的 `readOnly` 取自 `keepsChanges(editability())`。
+- `supports('write')` 作为某个具体操作的能力条件（`api.ts` 的 `canCallApi`、调色板的 `new.*`、`ProjectMenu` 的新建、`contentValues`）是"后端能不能做这件事"，不是"这里能不能改"，不动。
+- `MarkdownDocument` / SDK 文档组件的 `readOnly` 是公开属性，调用方（`MarkdownFileApp`）已传 `!canChange(...)`，属性本身保留为组件的"参数"，不改 API。
+- `ContentForm` 的 `readonly` 来自字段绑定（脚本数据、列表行等，单个字段为什么不能改），是内容属性，不是这个窗口的可编辑性。
+- 动效的 `EaseCurve` 以"有无 `onChange`"决定可调，是组件接口，不涉及窗口状态。
