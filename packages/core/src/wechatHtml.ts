@@ -31,8 +31,8 @@ export interface WechatOptions {
 
 /**
  * Block containers, the maintainer's vscode-wechat-md syntax (`::: tip` … `:::`): a closed catalogue, so every effect is known to
- * paste safely (inline styles only, no class). The inside is ordinary Markdown. Not nested. Drawn only by this export; the editor
- * shows the two fence lines as written (`.design/platform-profile.md`).
+ * paste safely (inline styles only, no class). The inside is ordinary Markdown. Not nested. The WeChat export draws it with inline styles; the editor and
+ * the HTML / PDF / PNG / Word exports draw it too, from the same table (`docContainers.ts`, `.design/platform-profile.md`).
  */
 export const WECHAT_CONTAINERS = ['card', 'center', 'tip', 'info', 'warning'] as const;
 export type WechatContainer = (typeof WECHAT_CONTAINERS)[number];
@@ -40,8 +40,8 @@ const OPEN = /^:::[ \t]*([a-z]+)[ \t]*$/;
 const CLOSE = /^:::[ \t]*$/;
 
 /** The Markdown cut at its containers: plain text between them, and each container's id with its inner Markdown. */
-export function splitContainers(markdown: string): ({ box?: undefined; text: string } | { box: WechatContainer; text: string })[] {
-  const out: ({ box?: undefined; text: string } | { box: WechatContainer; text: string })[] = [];
+export function splitContainers(markdown: string): ({ box?: undefined; text: string } | { box: WechatContainer; text: string; raw: string })[] {
+  const out: ({ box?: undefined; text: string } | { box: WechatContainer; text: string; raw: string })[] = [];
   const lines = markdown.split('\n');
   let plain: string[] = [];
   let fence = '';
@@ -67,7 +67,7 @@ export function splitContainers(markdown: string): ({ box?: undefined; text: str
       }
       if (end > 0) {
         flush();
-        out.push({ box: m[1] as WechatContainer, text: lines.slice(i + 1, end).join('\n') });
+        out.push({ box: m[1] as WechatContainer, text: lines.slice(i + 1, end).join('\n'), raw: lines.slice(i, end + 1).join('\n') });
         i = end;
         continue;
       }

@@ -54,6 +54,12 @@ async def main():
         # --- the doc's own look -----------------------------------------------------------------------
         own_html = await html_export()
         check('without a system the doc is drawn by its own look', await pg.locator('.app.docs[data-wears]').count() == 0 and 'a{color:#1d4ed8}' in own_html)
+        boxes = await pg.evaluate("() => [...document.querySelectorAll('.docbody .dc-box')].map((b) => ({ kind: b.dataset.box, label: getComputedStyle(b, '::before').content, bar: getComputedStyle(b).borderLeftWidth, text: b.textContent.slice(0, 6) }))")
+        if os.environ.get('DC_SHOT'):
+            await pg.evaluate("() => { const h = [...document.querySelectorAll('.docbody h2')].find((x) => x.textContent === '容器'); h && h.scrollIntoView(); }")
+            await pg.screenshot(path=os.environ['DC_SHOT'])
+        check('a ::: container is a box on the page, with its label, not two lines of text', [b['kind'] for b in boxes] == ['tip', 'warning'] and all(b['bar'] == '4px' for b in boxes) and '提示' in boxes[0]['label'], json.dumps(boxes, ensure_ascii=False))
+        check('...and the HTML export draws the same box from classed rules', re.search(r'<div class="dc-box dc-box-tip"', own_html) is not None and '.dc-box-tip{' in own_html and '::: tip' not in own_html)
         check('the top bar has no Layout button', await pg.locator('.dashbar button[aria-label="版式"]').count() == 0)
         await open_theme()
         check('the Theme popover offers the doc\'s own look, selected, and the systems to install', await theme.locator('[data-theme-card=original][aria-pressed=true]').count() == 1 and await theme.locator('.dsbuiltins').count() == 1)
@@ -72,8 +78,9 @@ async def main():
         await builtins.locator('[data-look="wechat"]').click()
         await theme.locator('.faceadd > button', has_text='装入').click()
         await expect(pg.locator('.app.docs[data-wears]')).to_have_count(1, timeout=15000)
-        ix = index()
-        check('the files keep the choice and the copy of the tokens, never colours', ix.get('theme') == {'system': 'look-wechat', 'theme': 'light'} and any(r.get('artifact') == 'builtin:wechat' for r in ix.get('designSystems', [])) and os.path.exists(os.path.join(DOC, 'ds/look-wechat/tokens.json')) and '07c160' not in open(os.path.join(DOC, 'tabs/all-elements.md'), encoding='utf-8').read())
+        tab = os.path.join(DOC, 'tabs/all-elements.md')
+        kept = lambda: (lambda ix: ix.get('theme') == {'system': 'look-wechat', 'theme': 'light'} and any(r.get('artifact') == 'builtin:wechat' for r in ix.get('designSystems', [])) and os.path.exists(os.path.join(DOC, 'ds/look-wechat/tokens.json')))(index())
+        check('the files keep the choice and the copy of the tokens, never colours', await wait_for(kept) and '07c160' not in open(tab, encoding='utf-8').read())
         readme = os.path.join(DOC, 'ds/look-wechat/README.md')
         text = open(readme, encoding='utf-8').read() if os.path.exists(readme) else ''
         check('a platform look keeps its own description beside the copy of its tokens, without html-ppt\'s credits', '07c160' in text and 'MIT License' not in text)
