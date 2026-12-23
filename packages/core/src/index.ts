@@ -102,3 +102,4 @@ export * from './exportName';
 export { projectActions } from './projectActions';
 export * from './projectRepo';
 export * from './markdownFile';
+export * from './editability';

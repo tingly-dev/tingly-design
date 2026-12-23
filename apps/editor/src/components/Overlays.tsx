@@ -1,11 +1,11 @@
 import { actionSource } from '../sdk/actions';
-import { previewReadOnly } from '../preview';
+import { editability } from '../editability';
 import { portalContainer, showExports, supports } from '../sdk/runtime';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { fmtShortDateTime } from '../format';
-import { NOTE_SIZES, attr, isShape, sandboxDoc, isPageKind, pageIdOf, type FromRuntime, type ToRuntime } from '@dc/core';
+import { keepsChanges, NOTE_SIZES, attr, isShape, sandboxDoc, isPageKind, pageIdOf, type FromRuntime, type ToRuntime } from '@dc/core';
 import {
   copySelection,
   cutSelection,
@@ -468,7 +468,7 @@ export function JournalPopover() {
   const project = useStore((s) => s.project);
   const git = actionSource('git') === 'builtin';
   const history = supports('history');
-  const write = supports('write') && !previewReadOnly();
+  const write = keepsChanges(editability());
   const tab = git && (!history || open === 'stages') ? 'stages' : 'changes';
   const title = t(history ? 'canvas.journal.title' : 'canvas.journal.stageTab');
   const [stages, setStages] = useState<{ repo: boolean; list: Stage[] } | null>(null);

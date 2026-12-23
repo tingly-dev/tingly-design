@@ -1,4 +1,4 @@
-import type { ProjectKind } from '@dc/core';
+import { keepsChanges, resolveEditability, type ProjectKind } from '@dc/core';
 import type { Material } from '../components/ImportHere';
 import { builtinEnabled, host, isWithheld, legacyBackend, supports } from './runtime';
 
@@ -9,7 +9,7 @@ type Run = () => void | Promise<void>;
 // (including the SPA's routing, preview rules and layout constraints).
 function resolve(action: Action): Run | 'builtin' | null {
   const session = host;
-  const context = () => ({ project: session!.project, readOnly: !supports('write') });
+  const context = () => ({ project: session!.project, readOnly: !keepsChanges(resolveEditability({ canWrite: supports('write') })) });
   switch (action) {
     case 'switchProject': {
       const open = session?.onOpenProject;

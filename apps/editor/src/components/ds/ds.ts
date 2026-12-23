@@ -1,4 +1,5 @@
 import { editorQuery } from '../../sdk/runtime';
+import { editability } from '../../editability';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import DOMPurify from 'dompurify';
@@ -18,6 +19,7 @@ import {
   type DsEditing,
   type DsIndex,
   type DsTokens,
+  canChange,
 } from '@dc/core';
 import { api, canCallApi } from '../../api';
 import { display, recordChange, toast, useStore } from '../../store';
@@ -74,8 +76,9 @@ export function useDsLock(): DsEditing | undefined {
 /** False, with a toast that says why, when the open system is locked. */
 export function canEditDs(): boolean {
   const lock = dsLock();
-  if (lock) toast(t(`ds.locked.refused.${lock}`), 'info');
-  return !lock;
+  const ok = canChange(editability({ lock }));
+  if (!ok && lock) toast(t(`ds.locked.refused.${lock}`), 'info');
+  return ok;
 }
 
 /** Take the lock off: the index loses `editing`, every other key kept; one ordinary edit, so ⌘Z puts it back. */
