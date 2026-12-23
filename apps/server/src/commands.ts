@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, isScorePath, parseScore, scoreBeatTable, scoreIssues, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, BOARD_GROUPS, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
+import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, isScorePath, parseScore, scoreBeatTable, scoreIssues, fitScoreGrid, type FitCut, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, BOARD_GROUPS, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -1006,6 +1006,35 @@ export async function scoreCommand(ctx: Ctx, p: Project, what: 'render' | 'beats
   await mkdir(dirname(target), { recursive: true });
   await copyFile(join(p.dir, r.rel), target);
   return { file: target, seconds: r.seconds };
+}
+
+/**
+ * `score fit`: which tempo, meter and clip start put a score's section boundaries on the piece's own turning
+ * points (scene starts and named beats unless `at` lists them; `.design/music-score.md` §7).
+ */
+export async function scoreFit(ctx: Ctx, p: Project, o: { at?: unknown[]; bpm?: string; format?: string } = {}) {
+  const t = translator(ctx.lang);
+  needMotion(ctx, p);
+  if (!experimentalOn.score()) throw new CommandError(t('cli.scoreOff'), 1);
+  const outline = outlineMotion(await motionFiles(ctx, p, o.format), o.format);
+  let cuts: FitCut[] = [];
+  if (o.at?.length) cuts = o.at.map((v) => ({ at: sampleTime(ctx, v) }));
+  else {
+    for (const s of outline.scenes) {
+      if (s.start > 0) cuts.push({ at: s.start, name: s.id });
+      for (const b of s.beats ?? []) cuts.push({ at: b.at, name: b.name });
+    }
+    // two cuts within 100 ms are one turning point; the named beat wins over a scene start
+    cuts.sort((a, b) => a.at - b.at);
+    cuts = cuts.filter((c, i) => !(i > 0 && c.at - cuts[i - 1].at < 100));
+  }
+  let bpm: [number, number] | undefined;
+  if (o.bpm) {
+    const m = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(o.bpm.trim());
+    if (!m || +m[1] > +m[2]) throw new CommandError(t('cli.scoreBadBpm', { value: o.bpm }));
+    bpm = [+m[1], +m[2]];
+  }
+  return { name: p.name, duration: outline.duration, cuts, candidates: fitScoreGrid(cuts, { bpm, duration: outline.duration }) };
 }
 
 /** A time typed for `motion sample`: a number is milliseconds, a string takes the attributes' units. */
