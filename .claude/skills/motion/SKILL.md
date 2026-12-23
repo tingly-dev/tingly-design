@@ -29,6 +29,10 @@ A piece that is a scene per idea, each starting from nothing and cut or faded to
 
 The check warns when a piece has more than two scene changes that carry nothing over, and when, inside a scene, three or more elements leave and as many arrive together (a slide change inside the scene).
 
+## Page sizes
+
+When a request names a platform or use ("a Xiaohongshu cover", "A4", "an Instagram story"), do not guess pixels: list the named sizes with `tingly-design sizes [group]` (`--json` for data; the MCP tool `sizes` returns the same). Groups: screen, device, slides, social, wechat, cn, global, ads, app, print, ratio. Each row has an id, width x height in CSS px and what it is for; a size not listed is a plain `WxH`. Use it for a format's size (`new --size <id>`); an added format takes its override layout from the primary one.
+
 ## motion.json
 
 ```json

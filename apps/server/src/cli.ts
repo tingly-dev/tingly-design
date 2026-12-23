@@ -739,6 +739,18 @@ async function main(): Promise<number> {
       return motionCommand(rest[0], rest[1]);
     case 'content':
       return contentCommand(rest[0], rest[1]);
+    case 'sizes': {
+      const groups = cmd.sizesList(ctx, rest[0]);
+      if (opts.json) {
+        print(groups);
+        return 0;
+      }
+      for (const g of groups) {
+        console.log(`${g.title} (${g.group})`);
+        table(g.sizes.map((s) => [s.id, `${s.width}x${s.height}`, s.name, s.for]), '  ');
+      }
+      return 0;
+    }
     case 'skills':
       await skillsCommand(rest[0], rest[1]);
       return 0;
