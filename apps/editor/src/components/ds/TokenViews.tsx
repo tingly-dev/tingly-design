@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { shadowIn, styleDeclarations, type DsColor, type DsTokens, type DsTypeGroup, type DsTypeStyle } from '@dc/core';
+import { canChange, shadowIn, styleDeclarations, type DsColor, type DsTokens, type DsTypeGroup, type DsTypeStyle } from '@dc/core';
 import { canCallApi } from '../../api';
-import { addFonts, editTokens, familyList, typeOf, useDsLock } from './ds';
+import { addFonts, editTokens, familyList, typeOf, useDsEditability } from './ds';
 import { contrastRatio, toHex } from '../panel/fields';
 import { useTranslation } from 'react-i18next';
 
@@ -45,7 +45,7 @@ function contrasts(t: DsTokens, c: DsColor, theme: string): { on: string; ratio:
 function TextInput({ value, onCommit, label, mono, area, placeholder }: { value: string; onCommit: (v: string) => void; label: string; mono?: boolean; area?: boolean; placeholder?: string }) {
   const [text, setText] = useState(value);
   // a locked system is read here, not edited (its banner says why)
-  const locked = !!useDsLock();
+  const locked = !canChange(useDsEditability());
   const last = useRef(value);
   if (last.current !== value) {
     last.current = value;

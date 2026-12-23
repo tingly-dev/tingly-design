@@ -3,12 +3,12 @@ import { locator } from '../locate';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Box, CircularProgress, IconButton, InputBase, Paper, Tooltip, useMediaQuery } from '@mui/material';
-import type { Attachment } from '@dc/core';
+import { keepsChanges, type Attachment } from '@dc/core';
 import { toast, useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { stopRun } from '../claude';
 import { keepAttachments, useAttachments } from '../attachments';
-import { previewReadOnly } from '../preview';
+import { editability } from '../editability';
 import { AttachButton, AttachTray } from './Attachments';
 import { FollowUp } from './FollowUp';
 import { RunFeed, useAutoGrow } from './RunFeed';
@@ -102,7 +102,7 @@ export function RequestBar({
 
   const busy = !!busyRun;
   // a kind preview never runs a request: it would write the project through the server
-  const readOnly = previewReadOnly();
+  const readOnly = !keepsChanges(editability());
   const off = disabled || readOnly;
   const canInterject = busy && busyRun?.kind === 'delegate' && !!onInterject && interjectable !== false;
   const [blocked, setBlocked] = useState(false);
