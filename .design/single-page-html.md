@@ -1,6 +1,6 @@
 # 单页 HTML 演示兼容：Slides 与“一个 .html 当 PPT”
 
-状态：**方案**（讨论阶段，什么都没实现）。需求在 issue #1000。已实施的部分（HTML 播放器、HTML deck 格式）是下面“现状”一节的事实；其余全是提案，不要读成已存在。
+状态：**已定方向，P1 实施中**。需求在 issue #1000。用户的决定：只做 P1（出口强化 + 单页长图），**不做**嵌入源码再导回（原 P2）和导入（原 P3）；真正要解决的是“把 HTML 当一个动态长图来播放”（§9）。§1–§8 是最初的盘点与比较，保留作背景；§9 是现行设计。
 
 ## 1. 问题
 
@@ -86,3 +86,43 @@ Agent 路径：模型写一个 `talk.html` → `tingly-design import talk.html`�
 - 带源码块的体积上限与版本字段；
 - 导入的评测语料与差异指标；
 - 与 `dashboard-visual-short.md` 的关系：它已是“单页、章节、可播放”，若走滚动叙事，应先看能否借它。
+
+## 9. 决定：动态长图是核心形态（现行设计）
+
+用户的观察：很多人并不是在做“一页一页的 slides”，而是把 HTML 当**一个动态长图**来播放：一条连续的页面，内容随滚动（或自动播放、按键推进）逐段出现，有进场动效、进度条、粘性标题，有时有视差。reveal.js 5.0 的 [Scroll View](https://revealjs.com/scroll-view/) 正是这个方向：把 deck 压成一条线性长页，动画和 fragment 照常，窄屏（<435px）自动切入，`scrollLayout`（full/compact）和 `scrollSnap` 可配，页内 fragment 随滚动出现。
+
+### 9.1 调研所得
+
+- 滚动叙事的两件基本工具：`position: sticky` 钉住画面，`IntersectionObserver` 在段落进入视口时触发；连续的“随滚动擦洗”效果用 CSS 滚动驱动动画（`animation-timeline: view()` / `scroll()` + `animation-range`），但 Firefox 尚未支持，必须有 IntersectionObserver 的降级，并用 `@supports` 包住、让不支持的浏览器直接显示最终状态而不是停在 `opacity:0`。
+- 无障碍与降级：`prefers-reduced-motion` 时去掉动画；脚本关闭时内容仍可读（最终状态是默认状态）。
+- 版式上有两派：**固定画布整体缩放**（reveal.js 的 scroll view：每页仍是 deck 的尺寸，按宽度缩放）和**随视口重排的文档流**（典型 scrollytelling 文章）。后者要求内容是为流动写的。
+- 来源：reveal.js Scroll View 文档；scrollytelling 的 sticky + IntersectionObserver 与 CSS scroll-driven animations 的几篇实践文章（rebeccamdeprey.com、scrollytelling.ai、handoff.design、uiuxatlas.com）。
+
+### 9.2 我们怎么从 Slides 产出它
+
+同一份 deck 数据，播放器里多一个**视图**（同一个单文件两种形态：分页放映 / 单页长图，按键 `V`、角落的小按钮或地址 `#long` 切换；默认仍是分页）。
+
+| 决定 | 做法 | 为什么 / 取舍 |
+|---|---|---|
+| 版式 | 每页仍是 deck 的尺寸（W×H），**按视口宽度等比缩放**，页与页首尾相接成一条长页（无间隔，背景相接就是“长图”） | 幻灯片是绝对排版，没有可靠的重排办法；这与 reveal.js 的 scroll view 一致。代价：横版 deck 在手机上字小。**竖版 deck（海报、9:16，已有尺寸预设）在手机上正是理想长图**；横版窄屏时提示旋转或接受缩放 |
+| 进场 | 一页**进入视口**（约 35% 可见）时才“放映”：重启该页的 CSS 动画；页内 `fragment` / `data-build-in` 依次出现（间隔约 350ms），不需要点击 | 点击步骤在连续滚动里没有意义；按进入触发与 reveal.js scroll view 同类。更细的“随滚动位置擦洗”留作以后 |
+| 进度 | 顶部细进度条 + 页码（滚动位置） | 长页最需要知道还有多少 |
+| 吸附 | `scroll-snap-type: y proximity`：接近一页边界时吸附，自由滚动不被强制 | `mandatory` 会让长页像翻页，违背“连续” |
+| 自动播放 | 键 `A` / 按钮：像视频一样自动滚动，每页停留（基础 + 该页步骤数 × 间隔），停在最后一页；任何滚轮、触摸、按键即暂停 | “动态长图”常被当视频放；也适合展台循环（循环可选） |
+| 键盘/触摸 | 长图里 Space / PageDown / ↓ 滚到下一页顶，↑ 回上一页；Home/End；滚动本身是触摸 | 与分页视图同一套键 |
+| 减少动效 | `prefers-reduced-motion`：不动画，每页直接最终状态，自动播放不平滑滚动 | 与 Present 一致 |
+| 粘性标题、视差 | **不在 MVP**。粘性标题需要每页声明“标题”（可用页内第一个 `h1/h2`）并放在 section 外层；视差需要元素级的深度声明，借 motion 的 `data-in` / `data-path` 配方是可行方向但要先让 motion 的采样器进入单文件播放器 | 先把“连续、进场、自动播放”做对；这两项等有真实 deck 验证后再加，不预先造语法 |
+| 随视口重排 | **不做**（同 §7 问题 1 的结论：滚动叙事若要真正重排，是另一种版式，不是 Slides 的扩展） | 避免做出一半；长图的价值在于“排版者说了算” |
+| Doc 的长页排版 | 借不上：doc 是文字流，不是画面；以后若要“文章式 scrollytelling”，看板的 visual short 是更近的起点 | 保持 Slides 的画面语义 |
+
+### 9.3 P1 其余部分（与长图同一个播放器）
+
+- **播放器进 core 一份**：纯函数 `deckPlayerScript` / `deckPlayerCss`（`packages/core/src/deckPlayer.ts`）生成单文件里的脚本和样式；导出用它。编辑器里的 Present（React、有 store、有双屏）仍是自己的壳，但**共用的规则**（按键 → 动作、滑动判定、fragment 分组）收进 core 一份，Present 与播放器都读它，不再各写各的。
+- **触摸滑动、总览（`O`：缩略图网格，点页即跳）、自适应窗口**（缩放随窗口、`resize`）。
+- **字体内联**：核实结果——导出前，本地字体是相对路径 `url(...)`，Google 字体是在线 `<link>`，单文件离线打开会丢字体。现在导出时把本地字体读入、转成 `data:` URL 写进 `@font-face`；Google 字体在导出时取回样式表和字体文件内联，取不到就保留在线链接并在提示里说明。
+- **讲者备注默认不带**：导出的页里去掉 `<aside>`（备注）；选项里勾选才带，带上时按 `N` 在播放器里显示。
+- 命令行 `export --as html` 走同一个菜单项，所以同样生效。
+
+### 9.4 不做的
+
+嵌入源码再导回、导入单页 HTML 演示（原 P2、P3）；原地打开 `.html`；随视口重排的长页。以后重新要，先看 §5–§8 的比较。
