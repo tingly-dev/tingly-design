@@ -13,6 +13,8 @@ export type LookGroup = (typeof LOOK_GROUPS)[number];
 export interface LookData {
   id: string;
   group: LookGroup;
+  /** the platform profile this look is narrowed for (`platformProfile.ts`), written into its tokens.json */
+  platform?: string;
   dark: boolean;
   colors: Record<string, string>;
   families: { sans: string; display: string; serif: string; mono: string };

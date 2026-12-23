@@ -152,6 +152,17 @@ async def main():
         deco = await doc.locator('h1').first.evaluate("e => { const s = getComputedStyle(e); return [s.borderLeftWidth, s.borderLeftColor, s.paddingLeft].join(' '); }")
         check('a doc family in tokens.json dresses the sample and is listed under Decoration', deco.startswith('6px rgb(') and deco.endswith(' 12px') and await pg.locator('[data-testid=ds-doc] tr[data-role=img]').count() == 1, deco)
 
+        # a system narrowed for a platform: the Doc page names what the platform changes or draws badly
+        check('a system with no platform shows no platform note', await pg.locator('[data-testid=ds-platform]').count() == 0)
+        t = tokens()
+        t['platform'] = 'wechat'
+        t['doc']['tokens'].append({'name': 'h2', 'value': 'background: linear-gradient(#ffffff, #eeeeee); width: 900px'})
+        open(os.path.join(DS, 'tokens.json'), 'w', encoding='utf-8').write(json.dumps(t, indent=2, ensure_ascii=False) + '\n')
+        await expect(pg.locator('[data-testid=ds-platform]')).to_have_count(1, timeout=10000)
+        await expect(pg.locator('[data-testid=ds-platform] [data-code=refused]')).to_have_count(1)
+        check('the Doc page lists the gradient and the over-wide heading for the WeChat profile', await pg.locator('[data-testid=ds-platform] [data-code=wide]').count() == 1)
+        await pg.screenshot(path=os.path.join(OUT, 'ds-platform.png'))
+
         # --- components ----------------------------------------------------------------
         await pg.locator('.navi', has_text='组件').click()
         await expect(pg.locator('.comp')).to_have_count(4)

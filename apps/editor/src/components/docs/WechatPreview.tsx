@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { docOwnLook, type WechatIssue } from '@dc/core';
+import { PLATFORMS, checkPlatform, docOwnLook, type WechatIssue } from '@dc/core';
+import { PlatformFindings } from '../ds/PlatformNote';
 import { headlessActive } from '../../headlessSink';
 import { toast } from '../../store';
 import { Dialog } from '../Dialog';
@@ -61,6 +62,9 @@ export function WechatPreview() {
   const { look, worn } = useDocLook();
   const d = useDocIndex();
   const installed = useInstalled();
+  const wornTokens = worn ? installed.find((x) => x.record.namespace === worn.system)?.tokens : undefined;
+  // the platform's own profile read against the system the doc wears (what this paste will change)
+  const findings = useMemo(() => (look && wornTokens ? checkPlatform(PLATFORMS.wechat, look, wornTokens) : []), [look, wornTokens]);
   if (!value) return null;
   const close = () => set(null);
   const doc = value.prepared ? renderWechat(value.prepared, look ?? docOwnLook()) : null;
@@ -105,6 +109,7 @@ export function WechatPreview() {
                 <li className="ok">{t('docs.wechat.noIssues')}</li>
               )}
             </ul>
+            {findings.length > 0 && <PlatformFindings findings={findings} className="wp-issues wp-platform" />}
             <div className="wp-frame">
               <iframe title={t('docs.wechat.previewLabel')} sandbox="" srcDoc={wechatPage(doc.html, value.name)} />
             </div>

@@ -187,6 +187,8 @@ export interface ProjectSettings {
   fonts?: Record<string, string>;
   /** Design system: set when the index says it is not edited here (`code`: synced from a codebase by `/design-sync`; `off`). */
   editing?: 'code' | 'off';
+  /** a design system narrowed for a platform (`platformProfile.ts`): the profile's id */
+  platform?: string;
 }
 
 const namespacesOf = (list: unknown): string[] => (Array.isArray(list) ? list : []).flatMap((r) => (isObject(r) && typeof r.namespace === 'string' ? [r.namespace] : []));
@@ -249,6 +251,7 @@ const SETTINGS: Record<ProjectKind, (index: string | undefined, files: ProjectFi
     return {
       namespace: ds.namespace,
       ...(editing ? { editing } : {}),
+      ...(tokens.platform ? { platform: tokens.platform } : {}),
       themes: tokens.themes.map((t) => t.id),
       colors: tokens.colors.slice(0, NAMES_MAX).map((c) => c.name),
       colorCount: tokens.colors.length,

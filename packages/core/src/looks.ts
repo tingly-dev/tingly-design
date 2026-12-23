@@ -20,6 +20,7 @@ const PLATFORM_LOOKS: readonly LookData[] = [
   {
     id: 'wechat',
     group: 'platform',
+    platform: 'wechat',
     dark: false,
     colors: {
       surface: '#ffffff',
@@ -55,7 +56,7 @@ const PLATFORM_LOOKS: readonly LookData[] = [
     doc: {
       colors: {
         'doc-heading': '#1a1a1a',
-        'doc-link': '#07c160',
+        'doc-link': '#576b95',
         'doc-quote-bar': '#07c160',
         'doc-quote-bg': '#f9f9f9',
         'doc-code-bg': '#f6f8fa',
@@ -118,6 +119,7 @@ export function lookTokens(look: LookData, name: string): string {
       {
         name,
         version: 1,
+        ...(look.platform ? { platform: look.platform } : {}),
         color: {
           themes: [look.dark ? { id: 'dark', name: 'Dark' } : { id: 'light', name: 'Light' }],
           tokens: [

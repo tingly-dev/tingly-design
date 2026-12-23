@@ -224,6 +224,7 @@ export interface DsFamily {
   tokens: DsPlainToken[];
 }
 
+import { PLATFORMS, platformOf } from './platformProfile';
 import { docDeclAliases, isDocElement, parseDocDecls, type DocDecor } from './docDecor';
 
 export interface DsTokens {
@@ -238,6 +239,8 @@ export interface DsTokens {
   others: DsFamily[];
   /** the `doc` family: how a document's elements are dressed (`docDecor.ts`); not a token anyone reads as a value, so it is not in `others` */
   docStyles: DocDecor[];
+  /** the platform this system is narrowed for (`platform` in tokens.json; `platformProfile.ts`), when it names a known one */
+  platform?: string;
   issues: DsIssue[];
 }
 
@@ -579,7 +582,12 @@ export function resolveTokens(input: unknown): DsTokens {
       }
     }
   }
-  return { name: typeof json.name === 'string' ? json.name : undefined, themes, colors, families, fonts, hosted, groups, others, docStyles, issues };
+  let platform: string | undefined;
+  if (json.platform !== undefined) {
+    if (platformOf(json.platform)) platform = json.platform as string;
+    else drop('platform', `"${String(json.platform).slice(0, 30)}" is not a platform profile (${Object.keys(PLATFORMS).join(', ')}).`);
+  }
+  return { name: typeof json.name === 'string' ? json.name : undefined, themes, colors, families, fonts, hosted, groups, others, docStyles, ...(platform ? { platform } : {}), issues };
 }
 
 /** What tells one design system from another at a glance: its roles, faces and shape. */

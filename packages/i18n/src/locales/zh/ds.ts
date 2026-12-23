@@ -94,6 +94,23 @@ export default {
     editLabel: '编辑 {{path}}',
     empty: '在这里写品牌手册：内容原则、视觉基础、图标，配上真实的例子；用法规则要点名 token。',
   },
+  platform: {
+    title: '面向{{name}}',
+    intro: '这套系统收窄到了该平台：文章就是文档穿上这套系统的样子，只保留平台认的部分。平台的正文栏宽是 {{column}}px。',
+    none: '没有平台会改动或画不好的地方。',
+    role: { text: '正文', link: '链接', muted: '次要文字' },
+    name: { wechat: '微信公众号' },
+    code: {
+      fonts: '平台用它自己的字体：这套系统的字体不会带进文章。',
+      dark: '页面是深色：平台会自己反色，请也看一下文章的深色模式。',
+      column: '正文栏宽是 {{value}}px，平台的是 {{expect}}px。',
+      body: '正文 {{value}}px；手机上 {{min}} 到 {{max}}px 读起来最舒服。',
+      line: '行高 {{value}} 低于 {{min}}：手机上行会挤在一起。',
+      contrast: '页面上{{role}}的对比度是 {{ratio}}:1，低于 {{min}}:1。',
+      refused: '{{element}} 用了渐变（{{value}}）：平台的深色模式会让它看不清。请用纯色。',
+      wide: '{{element}} 宽 {{px}}px，超出 {{column}}px 的栏宽。',
+    },
+  },
   issues: {
     title: 'tokens.json 里读不懂的部分',
     none: '没有问题：每个 token 都能读。',

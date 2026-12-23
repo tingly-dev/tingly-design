@@ -22,6 +22,7 @@ import { Segmented } from '../Segmented';
 import { readPref, writePref } from '../../local';
 import { ReadmeDesigned } from './ReadmeDesigned';
 import { DocView } from './DocView';
+import { PlatformNote } from './PlatformNote';
 import { replaceUrl } from '../../host';
 import { useTranslation } from 'react-i18next';
 import { CountBadge, SidebarRow } from '../../ui/sidebar';
@@ -240,7 +241,7 @@ function LockNote() {
   );
 }
 
-function Issues() {
+function Issues({ theme }: { theme: string }) {
   const { t: tr } = useTranslation();
   const t = useTokens();
   return (
@@ -259,6 +260,7 @@ function Issues() {
       ) : (
         <p className="hint">{tr('ds.issues.none')}</p>
       )}
+      <PlatformNote t={t} theme={theme} />
     </section>
   );
 }
@@ -349,7 +351,7 @@ export function DsApp() {
         {view === 'components' && <ComponentsView t={t} index={index} theme={theme} />}
         {view === 'assets' && <AssetsView index={index} />}
         {view === 'files' && <FilesView />}
-        {view === 'issues' && <Issues />}
+        {view === 'issues' && <Issues theme={theme} />}
         <AskClaude
           context={() => {
             const current = t.themes.find((x) => x.id === theme);

@@ -32,6 +32,8 @@ export * from './docColors';
 export * from './docLook';
 export * from './docRoles';
 export * from './docDecor';
+export * from './platformProfile';
+export * from './platformCheck';
 export * from './wechatHtml';
 export * from './slideArt';
 export * from './designSystem';
