@@ -57,3 +57,18 @@ Most platforms do not publish pixel sizes on a page that a crawler can read (WeC
 - Avatars and logos: not design boards.
 
 Re-check the unreachable official pages (WeChat Official Accounts help, Channels assistant, Douyin creator centre, Xiaohongshu creator centre, YouTube and Meta help) when someone can open them signed in.
+
+## Added 2026-12-23: app stores, print, 4K
+
+| Group | Preset | px | Source |
+|---|---|---|---|
+| app | `playicon` | 512×512 | Google Play Console help, "Add preview assets" (icon 512×512 PNG) |
+| app | `playfeature` | 1024×500 | Same (feature graphic) |
+| app | `iosshot` | 1320×2868 | Apple, App Store Connect "Screenshot specifications" (6.9-inch iPhone, portrait) |
+| app | `ipadshot` | 2064×2752 | Same (13-inch iPad, portrait) |
+| print | `a3`, `a5` | 1123×1587, 559×794 | ISO 216 (297×420, 148×210 mm) at CSS's 96 px per inch, as `a4` |
+| print | `businesscard` | 336×192 | US 3.5×2 in at 96 px per inch |
+| print | `poster` | 2304×3456 | 24×36 in at 96 px per inch |
+| screen | `uhd` | 3840×2160 | ITU-R BT.2020 UHD-1 |
+
+Print presets are CSS pixels; multiply by 3.125 for 300 dpi (the notes say so). The 1024×1024 App Store icon equals `square`, and the 3:4 Xiaohongshu cover equals `dycover`, so neither gets a second preset. Audit of the existing list: all device sizes match Chrome DevTools' device list, the ad sizes the IAB standard units, A4/Letter the 96 dpi paper sizes; no wrong or duplicate entry was found (the test enforces unique ids and sizes). The WeChat small cover stays 200×200 (the quoted figure); a 500×500 figure was not found in any source. Moments, Kuaishou and Zhihu are still unsourced.

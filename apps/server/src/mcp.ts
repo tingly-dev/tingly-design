@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { hasClaudeDesign, KEY_PROPS, KIND_WORD, MOTION_EDIT_OPS, MOTION_PRESETS, TRANSITION_KINDS, WIZARD_KINDS } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
-import { check, CommandError, contentAdopt, contentList, contentRename, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
+import { sizesList, check, CommandError, contentAdopt, contentList, contentRename, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
 import { VERSION } from './layout';
 import { log } from './log';
 import { HttpError } from './store';
@@ -203,6 +203,12 @@ With "format", the format's own override (data-in-<format> …) is written inste
     inputSchema: { type: 'object', properties: { project, from: { type: 'string' }, to: { type: 'string' }, dryRun: { type: 'boolean' } }, required: ['project', 'from', 'to'] },
   },
   {
+    name: 'sizes',
+    description: 'The named page sizes (px) a canvas artboard, slide or motion format can take, grouped by platform or use (screens, devices, WeChat, Chinese and global platforms, ads, app stores, print, ratios): id, name, width, height and what it is for. Use it to pick a size for a request like "a Xiaohongshu cover"; set it with the project\'s size controls or `new --size <id>`.',
+    inputSchema: { type: 'object', properties: { group: { type: 'string', description: 'Only this group id (e.g. wechat, cn, global, print, app).' } } },
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: 'history',
     description: "A project's change log, newest last: who changed which file (person, jQuery, Claude Code, outside edit) and how.",
     inputSchema: {
@@ -307,6 +313,8 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
       const p = await resolveProject(ctx, str(a.project), 'history', 'name');
       return json(await history(ctx, p, { since: str(a.since), limit: typeof a.limit === 'number' ? a.limit : undefined }));
     }
+    case 'sizes':
+      return json(sizesList(ctx, str(a.group)));
     default:
       throw new RpcError(-32602, `Unknown tool ${name}`);
   }

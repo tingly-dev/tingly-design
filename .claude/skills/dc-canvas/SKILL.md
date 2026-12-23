@@ -44,6 +44,10 @@ The editor (`pnpm dev`, http://localhost:5173/?p=<name>) watches these files. An
 
 Files people brought in (attachments, imported pages and pictures) live under `uploads/`. An artboard shows one by its path from the folder, `<img src="uploads/…">` or `url(uploads/…)`; don't move or rename them.
 
+## Page sizes
+
+When a request names a platform or use ("a Xiaohongshu cover", "A4", "an Instagram story"), do not guess pixels: list the named sizes with `tingly-design sizes [group]` (`--json` for data; the MCP tool `sizes` returns the same). Groups: screen, device, slides, social, wechat, cn, global, ads, app, print, ratio. Each row has an id, width x height in CSS px and what it is for; a size not listed is a plain `WxH`. Give the artboard that size in `canvas.json` (`boards.<file>.w` and `.h`), or make a new canvas with `new --size <id>`; the sizes it has now are in the open result's `settings`.
+
 ## Sections
 
 A section is a named area drawn behind the artboards it holds, one `notes` entry: `"checkout": { "kind": "section", "x": -80, "y": -80, "w": 4000, "h": 2400, "name": "Checkout" }`. Give `x`, `y`, `w`, `h` (`w`, `h` 40–200000) and `name`; `color` (gray, red, orange, green, teal, blue, purple, pink) and `page` are optional. **No `text`**: with it the entry is a sticky note. The name shows above the top edge, so leave 120 px clear there; a section of your own leaves 80 px round what it holds.

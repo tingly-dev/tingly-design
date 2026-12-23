@@ -23,6 +23,7 @@ export default {
                                    Claude Code 存下来的文件夹）、Claude Docs 导出的 .md 导入项目
   prompt <项目> <请求>             把请求交给 Claude Code，和请求栏一样：它改文件，打开着的编辑器
                                    实时显示；最后列出改了什么
+  sizes [分组]                     命名的页面尺寸（编号、像素、用途），按分组；--json 输出数据
   history <项目>                   改动记录：谁改了哪个文件，最新的在最后
   motion outline [项目]            动效的场景和元素及其时间，改动要用的序号
   motion sample [项目] --at <t>    这些时刻画面上是什么（透明度、位移、缩放…），不需要浏览器
@@ -102,6 +103,7 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
   badPage: '{{page}} 不是这种类型的参考页。参考页有：{{pages}}',
   badLook: '--look {{look}} 不是已有的风格：{{looks}}。',
   lookOnlyDs: '--look 只用于设计系统。',
+  badSizeGroup: '没有尺寸分组 {{group}}。分组：{{groups}}。',
   badBoardSize: '--size {{size}} 既不是宽x高（各在 {{min}} 到 {{max}} 像素之间，如 1080x1440），也不是已命名的尺寸：{{sizes}}。',
   needName: '请给项目起名或指定文件夹：tingly-design new {{kind}} <名字或文件夹>',
   globalPath: '--global 把项目放在项目目录里，所以只收名字，不收路径：{{target}}',

@@ -21,6 +21,7 @@ Usage: tingly-design [command] [options]
                                    Design package (the .zip, or the folder Claude Code saved) or a Claude Docs .md export
   prompt <project> <request>       hand a request to Claude Code, as the request bar does: it edits the
                                    files, the open editor shows it live; prints what it changed
+  sizes [group]                    the named page sizes (id, pixels, what for), grouped; --json for data
   history <project>                the change history: who changed which file, newest last
   motion outline [project]         a motion piece's scenes and elements with their timing, the indexes edits take
   motion sample [project] --at <t> what is on screen at those times (opacity, move, scale…), no browser needed
@@ -103,6 +104,7 @@ Options:
   badPage: '{{page}} is not a reference page of this kind. Pages: {{pages}}',
   badLook: '--look {{look}} is not one of the looks: {{looks}}.',
   lookOnlyDs: '--look only applies to a design system.',
+  badSizeGroup: 'No size group {{group}}. Groups: {{groups}}.',
   badBoardSize: '--size {{size}} is neither a width and height each from {{min}} to {{max}} px (1080x1440) nor one of the named sizes: {{sizes}}.',
   needName: 'Name the project or give a folder: tingly-design new {{kind}} <name or folder>',
   globalPath: '--global keeps a project in the projects folder, so it takes a name, not a path: {{target}}',
