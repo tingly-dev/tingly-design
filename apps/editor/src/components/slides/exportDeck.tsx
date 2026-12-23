@@ -1,4 +1,4 @@
-import { deckPlayerCss, deckPlayerScript, deckToMarkdown, slideToMarkdown, SLIDE_BASE_CSS, SLIDE_HTML_BASE_CSS, SLIDE_REDUCED_CSS, SLIDE_STILL_CSS, DECK_CSS, isHtmlDeck, showFragments, slideHeadMarkup, deckSize, sceneBaseCss, applyHumanOps, boardFilesFor, boardFrameDoc, boardSize, isBoardEmbedPath, isDashBundlePath, timeSpec, drawSlideArt, paintLayer, parseDc, textBoxIndent, slideFile, EMBED_CSP, fxMarkup, FX_STILL_MS, type HumanOp } from '@dc/core';
+import { deckPlayerCss, deckPlayerScript, longStyleOf, sectionLabels, deckToMarkdown, slideToMarkdown, SLIDE_BASE_CSS, SLIDE_HTML_BASE_CSS, SLIDE_REDUCED_CSS, SLIDE_STILL_CSS, DECK_CSS, isHtmlDeck, showFragments, slideHeadMarkup, deckSize, sceneBaseCss, applyHumanOps, boardFilesFor, boardFrameDoc, boardSize, isBoardEmbedPath, isDashBundlePath, timeSpec, drawSlideArt, paintLayer, parseDc, textBoxIndent, slideFile, EMBED_CSP, fxMarkup, FX_STILL_MS, type HumanOp } from '@dc/core';
 import { inertDocument } from '../../editEngine';
 import { imageData } from '../../projectPicture';
 import { slideImageReader } from './slideImages';
@@ -89,7 +89,7 @@ const BOARDS = `
       f.contentWindow.postMessage({dc:'render',file:src,source:d.files[src],files:d.files,props:props,mode:'play',selected:null},'*');
       if(!live||!b.moving)return;
       var host=x.closest('.dc-slide-host'),t0=null;
-      (function tick(now){var on=!host||host.style.display!=='none';if(on&&t0===null)t0=now;if(!on)t0=null;if(on)f.contentWindow.postMessage({dcMotion:'seek',t:now-t0,n:-1},'*');requestAnimationFrame(tick)})(performance.now());
+      (function tick(now){var on=!host||host.hasAttribute('data-vis');if(on&&t0===null)t0=now;if(!on)t0=null;if(on)f.contentWindow.postMessage({dcMotion:'seek',t:now-t0,n:-1},'*');requestAnimationFrame(tick)})(performance.now());
     });
     f.srcdoc=d.doc;x.appendChild(f);
   });
@@ -146,13 +146,14 @@ async function buildHtml(mode: 'player' | 'print' | 'pdf', notes = false): Promi
   const ids = slideIds(s).filter((id) => !isHidden(id));
   const parts: string[] = [];
   const sources: string[] = [];
+  const sec = sectionLabels(deck, ids);
   for (const id of ids) {
     const src = display(s, slideFile(id));
     if (src) {
       // speaker notes stay in the project unless the person asked for them in the file
       const body = notes ? src : src.replace(/<aside\b[\s\S]*?<\/aside>/gi, '');
       sources.push(body);
-      parts.push(`<div class="dc-slide-host" data-slide="${esc(id)}">${await standalone(body, base, read, !print, html)}</div>`);
+      parts.push(`<div class="dc-slide-host" data-slide="${esc(id)}"${sec[id] ? ` data-sec="${esc(sec[id])}"` : ''}>${await standalone(body, base, read, !print, html)}</div>`);
     }
   }
   const boards = await boardData(sources);
@@ -180,7 +181,7 @@ ${head}
 ${parts.join('\n')}
 </div>
 ${boards ? `${boards}\n<script>${BOARDS}</script>` : ''}
-${mode === 'print' ? '<script>addEventListener("load",function(){setTimeout(function(){print()},800)})</script>' : mode === 'player' ? `<script>${deckPlayerScript(W, H, { notes, labels: playerLabels() })}</script>` : ''}
+${mode === 'print' ? '<script>addEventListener("load",function(){setTimeout(function(){print()},800)})</script>' : mode === 'player' ? `<script>${deckPlayerScript(W, H, { notes, labels: playerLabels(), style: longStyleOf(deck) })}</script>` : ''}
 </body>
 </html>
 `;

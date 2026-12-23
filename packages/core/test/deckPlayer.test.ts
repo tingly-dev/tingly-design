@@ -35,3 +35,28 @@ describe('deck player', () => {
     expect(css).toContain('animation-play-state:paused');
   });
 });
+
+describe('long styles', () => {
+  it('reads the deck style and falls back to clean', async () => {
+    const { longStyleOf } = await import('../src');
+    expect(longStyleOf({ longStyle: 'story' })).toBe('story');
+    expect(longStyleOf({ longStyle: 'cinematic' })).toBe('cinematic');
+    expect(longStyleOf({ longStyle: 'loud' })).toBe('clean');
+    expect(longStyleOf({})).toBe('clean');
+  });
+
+  it('names each page by the section it falls in', async () => {
+    const { sectionLabels } = await import('../src');
+    const deck = { order: ['a', 'b', 'c', 'd'], sections: { s1: { description: 'Open', start: 'a' }, s2: { description: 'Close', start: 'c' } } };
+    expect(sectionLabels(deck, ['a', 'b', 'c', 'd'])).toEqual({ a: 'Open', b: 'Open', c: 'Close', d: 'Close' });
+    expect(sectionLabels(deck, ['b', 'd'])).toEqual({ b: 'Open', d: 'Close' });
+    expect(sectionLabels({ order: ['a'] }, ['a'])).toEqual({ a: '' });
+  });
+
+  it('writes the style into the script and keeps it parseable', () => {
+    const src = deckPlayerScript(1080, 1920, { notes: false, labels, style: 'cinematic' });
+    expect(() => new Function(src)).not.toThrow();
+    expect(src).toContain('STYLE="cinematic"');
+    expect(deckPlayerCss(1080, 1920)).toContain('animation-timeline:view()');
+  });
+});

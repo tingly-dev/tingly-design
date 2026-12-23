@@ -87,6 +87,30 @@ async def main():
         await v.screenshot(path=os.path.join(tmp, 'long.png'))
         await c.close()
 
+        # --- long styles: section label, entrances, which pages are on screen ---------
+        check('every page carries its section for the label', html.count('data-sec="') == 8 and 'data-sec="Opening: two projects' in html)
+        story = os.path.join(tmp, 'story.html')
+        open(story, 'w', encoding='utf-8').write(html.replace('STYLE="clean"', 'STYLE="story"'))
+        c = await b.new_context(viewport={'width': 1280, 'height': 720})
+        v = await c.new_page()
+        await v.goto('file://' + story + '#long')
+        await v.wait_for_timeout(400)
+        info = await v.evaluate("""() => ({ ls: document.documentElement.dataset.ls, lo: [...document.querySelectorAll('.dc-slide-host')].map(h => h.dataset.lo),
+          tag: document.querySelector('.dp-tag').textContent, tagShown: getComputedStyle(document.querySelector('.dp-tag')).display,
+          vis: [...document.querySelectorAll('.dc-slide-host')].map(h => h.hasAttribute('data-vis')) })""")
+        check('story: pages rise in and the section is named', info['ls'] == 'story' and set(info['lo']) == {'rise'} and info['tag'].startswith('Opening') and info['tagShown'] != 'none', str(info))
+        check('only the pages in the window are on screen', info['vis'][0] and not any(info['vis'][2:]), str(info['vis']))
+        await v.keyboard.press('v')
+        vis = await v.evaluate("[...document.querySelectorAll('.dc-slide-host')].map(h => h.hasAttribute('data-vis'))")
+        check('paged: only the open page is on screen', vis.count(True) == 1, str(vis))
+        await c.close()
+        c = await b.new_context(viewport={'width': 1280, 'height': 720})
+        v = await c.new_page()
+        await v.goto('file://' + file + '#long')
+        await v.wait_for_timeout(300)
+        check('clean: no section label and no entrance', await v.evaluate("document.querySelector('.dp-tag').textContent") == 'Opening: two projects for working with AI agents' and await v.evaluate("getComputedStyle(document.querySelector('.dp-tag')).display") == 'none' and await v.evaluate("document.querySelector('.dc-slide-host').dataset.lo") == 'none')
+        await c.close()
+
         # --- touch and narrow windows --------------------------------------------
         c, v = await open_deck(1280, 720, has_touch=True)
         await v.evaluate("""() => { const t = (x) => new Touch({identifier: 1, target: document.body, clientX: x, clientY: 300});

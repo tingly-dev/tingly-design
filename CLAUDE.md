@@ -99,6 +99,8 @@ Rules of thumb:
 - Anything a feature tells Claude Code about a kind (paths, what a file may reference) also goes into that kind's skill under `.claude/skills/<kind>/SKILL.md` and its system prompt in `packages/core/src/agentBrief.ts` (the one copy Node and Go both use).
 - Test it in each kind it claims to support, or say in the PR which kinds were not tested.
 
+A deck's downloaded HTML has a paged and a long view (`packages/core/src/deckPlayer.ts`, `.design/single-page-html.md` §9–§10): `deck.json` `longStyle` (`clean` | `story` | `cinematic`) dresses the long view — section label from `sections`, scroll-driven entrances (`data-long` per page; Firefox falls back to a trigger), `data-depth` drift in cinematic — and the player marks the pages on screen (`data-vis`) so imported moving artboards play only there. `pnpm e2e slide_player`.
+
 # Layout
 
 ```
