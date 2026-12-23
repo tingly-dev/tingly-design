@@ -104,7 +104,9 @@
 | 伪 3D 文字挤出/投影 | N 层 `text-shadow` 叠出厚度，随角度偏移 | L2 配方 `extrude-text`；或 L3 | 中低 | 视频 ✓；Lottie ✗ | |
 | 真 3D（模型、物理） | Three.js | **L4**，不内置 | 长尾 | 视频 ✓ | 体积、许可（MIT）、确定性要靠 `time` 驱动 |
 
-**实施状态（P0 第二步）**：`rotateX` / `rotateY` / `z` 关键帧属性、`data-persp`（元素的 CSS `perspective`，由 `sceneAnim.ts` 设置）、`data-depth`（视差，`screenCounter` 的 `depth` 参数；0 即 `data-screen`）、`setDepth` / `setPersp` 两个 op、outline 里的 `depth` / `persp`、矢量检查的 `flat3d` 警告都已实现；`packages/sandbox/test/flat3dAgreement.test.ts` 把采样器对到 Chrome，参考作品是 `projects/tingly-design-flat3d-motion`（翻牌 + 三层视差，MP4/GIF 实测导出）。翻牌用两个面（背面起始转 180°，在半程用 opacity 切换），不引入 `backface-visibility`（不在子集内）。配方（`card-flip` 等）与风格预设尚未实现。
+**实施状态（P0）**：确定性 lint（`timeLint.ts`）、配方（`applyRecipe`：`card-flip` / `stagger-rise` / `pop-bounce` / `title-split` / `parallax-layers` / `push-in`）与风格（`setStyle`）、skill 的 `reference/effects.md` 十二个 `$time` 范例（由单测逐个运行）已实施；配方目前是 core 里的表，项目级 JSON 配方文件、`effects/` 目录与 `effects_list`、画板级 seek 检查仍是 P1。
+
+**实施状态（平面 3D）**：`rotateX` / `rotateY` / `z` 关键帧属性、`data-persp`（元素的 CSS `perspective`，由 `sceneAnim.ts` 设置）、`data-depth`（视差，`screenCounter` 的 `depth` 参数；0 即 `data-screen`）、`setDepth` / `setPersp` 两个 op、outline 里的 `depth` / `persp`、矢量检查的 `flat3d` 警告都已实现；`packages/sandbox/test/flat3dAgreement.test.ts` 把采样器对到 Chrome，参考作品是 `projects/tingly-design-flat3d-motion`（翻牌 + 三层视差，MP4/GIF 实测导出）。翻牌用两个面（背面起始转 180°，在半程用 opacity 切换），不引入 `backface-visibility`（不在子集内）。配方（`card-flip` 等）与风格预设尚未实现。
 
 实现要点（设计时的约束，已按此实现）：`rotateX / rotateY / z / skewX / skewY` 加入 `KEY_PROPS` 且属于 `ADDITIVE_KEY_PROPS`；`perspective` 是元素属性（`data-persp`），写在父元素；采样器要写出 3×3 之外的 4×4 或直接按 CSS 复合顺序输出，由 `agreement.test.ts` 对 Chrome 验证；矢量导出里 3D 属性默认**拒绝并列在检查里**（"Lottie-safe 清单"已有同类机制）。`preserve-3d` 嵌套与 `overflow` / `filter` 会把 3D 拍平（CSS 规范行为），写进 skill 的坑。
 
