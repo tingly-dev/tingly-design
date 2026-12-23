@@ -152,6 +152,7 @@ export default {
       body: 'Body text is {{value}}px; on a phone it reads best between {{min}} and {{max}}px.',
       line: 'Line height {{value}} is under {{min}}: lines crowd on a phone.',
       contrast: 'Contrast of {{role}} on the page is {{ratio}}:1, under {{min}}:1.',
+      darkContrast: 'In the platform’s dark mode {{role}} would read {{ratio}}:1 on the page (modelled), under {{min}}:1. Pick a colour that stays clear when inverted.',
       refused: '{{element}} uses a gradient ({{value}}): the platform’s dark mode turns it unreadable. Use a plain colour.',
       wide: '{{element}} is {{px}}px wide, wider than the {{column}}px column.',
     },

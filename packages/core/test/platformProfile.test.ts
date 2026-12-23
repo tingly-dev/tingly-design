@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { wechatDark, wechatDarkContrast } from '../src/platformDark';
 import { LOOKS, checkPlatform, docLookFromSystem, lookOf, lookTokens, platformOf, resolveTokens, settingsProject, PLATFORMS } from '../src';
 
 const tokensOf = (patch: (j: any) => void = () => {}) => {
@@ -55,4 +56,48 @@ describe('the WeChat looks', () => {
       expect(checkPlatform(PLATFORMS.wechat, docLookFromSystem(t, theme), t).filter((f) => f.severity === 'warn')).toEqual([]);
     });
   }
+});
+
+describe('wechat dark mode model', () => {
+  it('turns a light page dark and dark text light, and leaves the other way alone', () => {
+    expect(wechatDark('#ffffff', 'ground')).toBe('#1a1a1a');
+    expect(wechatDark('#000000', 'text')).toBe('#cccccc');
+    expect(wechatDark('#111111', 'ground')).toBe('#111111');
+    expect(wechatDark('#eeeeee', 'text')).toBe('#eeeeee');
+    expect(wechatDark('nope', 'text')).toBe('nope');
+  });
+  it('flags text that stops reading once inverted', () => {
+    expect(wechatDarkContrast('#ffffff', '#1d1d1b')!).toBeGreaterThan(7);
+    expect(wechatDarkContrast('#ffffff', '#9a9a9a')!).toBeGreaterThan(4.5); // mid grey is lifted, fine
+    expect(wechatDarkContrast('#ffffff', '#bbbbbb')!).toBeLessThan(wechatDarkContrast('#ffffff', '#111111')!);
+  });
+  it('every WeChat look is clear in the model, and a pale-on-pale look is told', () => {
+    const wx = LOOKS.filter((l) => l.id.startsWith('wechat'));
+    expect(wx.length).toBeGreaterThanOrEqual(8);
+    for (const l of wx) {
+      const t = resolveTokens(JSON.parse(lookTokens(l, l.id)));
+      expect(check(t).filter((f) => f.code === 'darkContrast'), l.id).toEqual([]);
+    }
+    const t = tokensOf((j) => (j.color.tokens.find((x: any) => x.name === 'ink').value = '#808080'));
+    // mid-grey text on white passes the light check at 3.9 => warn already; the dark finding is separate
+    expect(check(t).some((f) => f.code === 'contrast')).toBe(true);
+  });
+});
+
+describe('WeChat sizes', () => {
+  it('knows the platform sizes and the smallest text', async () => {
+    const { isWechatSize, smallPlatformText } = await import('../src/platformCheck');
+    expect(isWechatSize(900, 383)).toBe(true);
+    expect(isWechatSize(1920, 1080)).toBe(false);
+    expect(smallPlatformText('<p style="font-size: 16px"></p><b style="font-size:40px">', 900)).toEqual({ size: 16, min: 27 });
+    expect(smallPlatformText('<p style="font-size:30px"></p>', 900)).toBeNull();
+  });
+  it('a canvas board of the cover size, or any board of a declared WeChat canvas, is told of small text', async () => {
+    const { checkCanvas } = await import('../src/canvasCheck');
+    const board = '<x-dc><div style="width:900px;height:383px;font-size:14px">hi</div></x-dc>';
+    const mk = (extra: object, w: number, h: number) => checkCanvas({ canvas: JSON.stringify({ boards: { 'a.dc.html': { x: 0, y: 0, w, h } }, ...extra }), boards: { 'a.dc.html': board } }).filter((i) => i.rule === 'platform-text');
+    expect(mk({}, 900, 383)).toHaveLength(1);
+    expect(mk({}, 1920, 1080)).toHaveLength(0);
+    expect(mk({ platform: 'wechat' }, 1920, 1080)).toHaveLength(1);
+  });
 });

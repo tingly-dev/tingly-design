@@ -10,6 +10,7 @@ import { CANVAS_FILE, isBoardFile, parseCanvas } from './canvas';
 import { checkCanvas } from './canvasCheck';
 import { DASH_INDEX, DASH_PAGE, dashLang, datasetIdOf, parseDash, parseDataset } from './dash';
 import { DECK_FILE, deckOrder, deckSize, parseDeck, slideFile } from './deck';
+import { isWechatSize, smallPlatformText } from './platformCheck';
 import type { ProjectKind } from './kinds';
 import { DS_INDEX, DS_TOKENS, componentNames, dsEditing, parseDsIndex, resolveTokens } from './designSystem';
 import { themeRecordOf } from './theme';
@@ -332,6 +333,8 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
     }
     for (const id of deckOrder(d, Object.keys(files))) {
       issues(slideFile(id), checkSlide(parseDc(files[slideFile(id)]), id, { html: !!format }));
+      const small = isWechatSize(...deckSize(d)) || (json(files[DECK_FILE]) as { platform?: unknown } | undefined)?.platform === 'wechat' ? smallPlatformText(files[slideFile(id)] ?? '', deckSize(d)[0]) : null;
+      if (small) out.push({ level: 'warning', file: slideFile(id), code: 'slides', rule: 'platformText', params: { size: small.size, min: small.min, width: deckSize(d)[0] } });
       for (const f of slidePlaceholders(slideFile(id), files[slideFile(id)])) out.push({ level: 'warning', file: f.file, code: 'slides', rule: f.rule, params: { text: f.text } });
     }
   },

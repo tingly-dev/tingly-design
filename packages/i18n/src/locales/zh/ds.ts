@@ -107,6 +107,7 @@ export default {
       body: '正文 {{value}}px；手机上 {{min}} 到 {{max}}px 读起来最舒服。',
       line: '行高 {{value}} 低于 {{min}}：手机上行会挤在一起。',
       contrast: '页面上{{role}}的对比度是 {{ratio}}:1，低于 {{min}}:1。',
+      darkContrast: '平台深色模式下{{role}}在页面上约为 {{ratio}}:1（模拟值），低于 {{min}}:1。请选反色后仍清楚的颜色。',
       refused: '{{element}} 用了渐变（{{value}}）：平台的深色模式会让它看不清。请用纯色。',
       wide: '{{element}} 宽 {{px}}px，超出 {{column}}px 的栏宽。',
     },
