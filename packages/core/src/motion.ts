@@ -24,6 +24,7 @@ import { easeAt, EASING_CSS, easingOf, springBounceOf, springEasingOf, springTok
 import { checkSlide, type SlideIssue } from './slides';
 import { parseStyle } from './style';
 import { parseTime } from './motionTime';
+import { isScorePath } from './score';
 import {
   CAMERA_FIT,
   COLOR_PROPS,
@@ -121,9 +122,9 @@ export function parseCover(v: unknown): MotionCover | undefined {
 
 export const FORMAT_NAME_RE = /^[a-z][a-z0-9]{0,15}$/;
 
-/** motion.json and scenes/<id>.html: the files a motion project is made of. */
+/** motion.json, scenes/<id>.html and scores/<id>.score.json: the files a motion project is made of. */
 export function isMotionFile(path: string): boolean {
-  return path === MOTION_FILE || /^scenes\/[a-z0-9][a-z0-9-]{0,63}\.html$/.test(path);
+  return path === MOTION_FILE || isScorePath(path) || /^scenes\/[a-z0-9][a-z0-9-]{0,63}\.html$/.test(path);
 }
 
 /** The page a new scene starts on: light and plain, so neither a person nor an agent reads it as a chosen style. */
