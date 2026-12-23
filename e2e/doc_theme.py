@@ -54,6 +54,9 @@ async def main():
         # --- the doc's own look -----------------------------------------------------------------------
         own_html = await html_export()
         check('without a system the doc is drawn by its own look', await pg.locator('.app.docs[data-wears]').count() == 0 and 'a{color:#1d4ed8}' in own_html)
+        boxes = await pg.evaluate("() => [...document.querySelectorAll('.docbody .dc-box')].map((b) => ({ kind: b.dataset.box, label: getComputedStyle(b, '::before').content, bar: getComputedStyle(b).borderLeftWidth, text: b.textContent.slice(0, 6) }))")
+        check('a ::: container is a box on the page, with its label, not two lines of text', [b['kind'] for b in boxes] == ['tip', 'warning'] and all(b['bar'] == '4px' for b in boxes) and '提示' in boxes[0]['label'], json.dumps(boxes, ensure_ascii=False))
+        check('...and the HTML export draws the same box from classed rules', re.search(r'<div class="dc-box dc-box-tip"', own_html) is not None and '.dc-box-tip{' in own_html and '::: tip' not in own_html)
         check('the top bar has no Layout button', await pg.locator('.dashbar button[aria-label="版式"]').count() == 0)
         await open_theme()
         check('the Theme popover offers the doc\'s own look, selected, and the systems to install', await theme.locator('[data-theme-card=original][aria-pressed=true]').count() == 1 and await theme.locator('.dsbuiltins').count() == 1)

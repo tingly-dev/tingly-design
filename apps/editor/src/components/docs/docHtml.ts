@@ -6,9 +6,10 @@
  */
 import { marked, type Token } from 'marked';
 import DOMPurify from 'dompurify';
-import { captionsAsFigures, docAnchors, docColumnOf, DOC_INDEX, relinkDoc, docLookCss, lookFontCss, tabFile, tabOrder, type DocJson } from '@dc/core';
+import { containersToHtml, docContainerCss, captionsAsFigures, docAnchors, docColumnOf, DOC_INDEX, relinkDoc, docLookCss, lookFontCss, tabFile, tabOrder, type DocJson } from '@dc/core';
 import { api } from '../../api';
 import { display, useStore } from '../../store';
+import { t } from '../../i18n';
 import { currentDocLook, systemFontBase } from './docLookState';
 
 /** The doc as one page of HTML: every tab in order, images from the project. */
@@ -24,7 +25,7 @@ export function docHtml(d: DocJson, only?: string): string {
       // a tab with no `# Title` of its own has no heading to land on: its section takes the tab's anchor
       const ids = anchors.ids[t.id] ?? [];
       const own = anchors.tabs[t.id] && ids[0] !== anchors.tabs[t.id] ? ` id="${attr(anchors.tabs[t.id])}"` : '';
-      return `<section class="tab"${own}>${captionsAsFigures(anchored(DOMPurify.sanitize(withAnchors(md, ids))))}</section>`;
+      return `<section class="tab"${own}>${captionsAsFigures(anchored(DOMPurify.sanitize(withAnchors(containersToHtml(md, boxLabels()), ids))))}</section>`;
     });
   // what the doc wears is what the page draws: the doc's own look, or the design system and theme it chose (.design/doc-design-system.md)
   const { look, worn, tokens } = currentDocLook();
@@ -39,10 +40,13 @@ export function docHtml(d: DocJson, only?: string): string {
   return `<!doctype html><html lang="${d.settings.lang}"><head><meta charset="utf-8"><title>${d.title.replace(/[<&]/g, '')}</title>${fonts}<style>
 ${faces}
 body{${measure}margin:40px auto;padding:0 24px}
-${docLookCss(look)}
+${docLookCss(look)}${docContainerCss(look)}
 img{max-width:100%}.tab+.tab{border-top:1px solid ${look.rule};margin-top:48px;padding-top:24px}@media print{.tab+.tab{break-before:page;border:0}}
 </style></head><body>${parts.join('\n')}</body></html>`;
 }
+
+/** the label line of each container, in the editor's language */
+const boxLabels = () => ({ tip: t('docs.wechat.box.tip'), info: t('docs.wechat.box.info'), warning: t('docs.wechat.box.warning') });
 
 const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 

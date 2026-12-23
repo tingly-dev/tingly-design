@@ -1052,6 +1052,29 @@
 .wechat-preview .wp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wechat-preview .wp-head .seg { flex: none; width: auto; }
 
+/* ::: containers (.design/platform-profile.md §7): the same boxes the exports draw, from the editor's tokens, or the worn system's look */
+.docbody .dc-box {
+  margin: 14px 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+}
+.docbody .dc-box > :first-child { margin-top: 0; }
+.docbody .dc-box > :last-child { margin-bottom: 0; }
+.docbody .dc-box::before {
+  content: attr(data-label);
+  display: block;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--look-heading, var(--ink));
+}
+.docbody .dc-box[data-label='']::before { display: none; }
+.docbody .dc-box-card { border: 1px solid var(--look-rule, var(--line-2)); background: var(--look-page, transparent); }
+.docbody .dc-box-center { text-align: center; }
+.docbody .dc-box-tip { background: var(--look-quote-bg, var(--accent-soft)); border-left: 4px solid var(--look-quote, var(--accent)); }
+.docbody .dc-box-info { background: var(--look-ground, var(--panel-2)); border-left: 4px solid var(--look-link, var(--ink-2)); }
+.docbody .dc-box-info::before { color: var(--look-link, var(--ink)); }
+.docbody .dc-box-warning { background: var(--warn-soft); border-left: 4px solid var(--warn); }
+
 /* A doc that wears a design system (.design/doc-design-system.md): the values docLookVars resolves from its tokens dress the
    page; the editor's chrome, menus and the comment rail keep the editor's own theme. Without it these rules do not apply. */
 .app.docs[data-wears] .docpage {

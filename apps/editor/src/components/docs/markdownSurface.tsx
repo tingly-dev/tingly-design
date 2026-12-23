@@ -37,6 +37,7 @@ import { DocImage, EditorWithImageControls, pickImage, putPictures, type ImageUp
 import { choose, matches, SlashMenu, type SlashAt, type SlashContext } from './SlashMenu';
 import { OpenLink, TextColorPicker } from './FormatControls';
 import { RichCodeBlock } from './richCode';
+import { DocContainerNode } from './containerNode';
 import { TextColor } from './textColor';
 
 /**
@@ -112,6 +113,7 @@ export function useMarkdownEditor(o: MarkdownEditorOptions): { editor: Editor | 
       extensions: [
         StarterKit.configure({ link: { openOnClick: false, autolink: true }, codeBlock: false }),
         RichCodeBlock,
+        DocContainerNode,
         TaskList,
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: false } }),
