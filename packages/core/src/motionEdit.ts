@@ -35,6 +35,7 @@ import {
   type KeyProp,
   type KeyTrack,
   type MotionIssue,
+  perspectiveOf,
 } from './motion';
 import { easingOf } from './motionEase';
 import { parseTime } from './motionTime';
@@ -202,9 +203,11 @@ export type MotionEditOp =
       format?: string;
     }
   | { op: 'setOrigin'; scene: string; target: MotionTarget; /** `null` = the top-left (sizes) and the left (clips). */ origin: string | null; format?: string }
-  | { op: 'setScreen'; scene: string; /** A child of the section. */ target: MotionTarget; /** `true` keeps it on screen while the camera moves the world (`data-screen`); `false` puts it back in the world. */ screen: boolean };
+  | { op: 'setScreen'; scene: string; /** A child of the section. */ target: MotionTarget; /** `true` keeps it on screen while the camera moves the world (`data-screen`); `false` puts it back in the world. */ screen: boolean }
+  | { op: 'setDepth'; scene: string; /** A child of the section. */ target: MotionTarget; /** 0 (stays on screen) to 4 (moves faster than the world); 1 moves with it; `null` takes it away (`data-depth`). */ depth: number | null }
+  | { op: 'setPersp'; scene: string; /** The element whose children turn in 3D (often the section). */ target: MotionTarget; /** The viewing distance in px, 100 to 10000; `null` takes it away (`data-persp`). */ persp: number | null };
 
-export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen'] as const;
+export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setDepth', 'setPersp'] as const;
 
 /** What `setEasing` reaches: entrance, exit, key tracks, state changes, path moves; `all` is every one of them. */
 const EASE_ON = ['in', 'out', 'keys', 'to', 'path', 'all'] as const;
@@ -982,6 +985,19 @@ function setScreen(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setScreen' }>, 
   write(writes, el, index, 'data-screen', op.screen ? '' : null);
 }
 
+function setDepth(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setDepth' }>, writes: Writes): void {
+  const { el, index } = resolveTarget(s, op.target, undefined);
+  if (op.depth != null && !(typeof op.depth === 'number' && op.depth >= 0 && op.depth <= 4)) fail('bad3d', { detail: '“depth” is a number from 0 to 4, or null' });
+  if (op.depth != null && (index === 0 || shownIn(s, undefined)[index]?.element.parent !== 0)) fail('bad3d', { detail: 'data-depth goes on a child of the section' });
+  write(writes, el, index, 'data-depth', op.depth == null ? null : String(op.depth));
+}
+
+function setPersp(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setPersp' }>, writes: Writes): void {
+  const { el, index } = resolveTarget(s, op.target, undefined);
+  if (op.persp != null && perspectiveOf(String(op.persp)) == null) fail('bad3d', { detail: '“persp” is a length from 100 to 10000 (px), or null' });
+  write(writes, el, index, 'data-persp', op.persp == null ? null : `${op.persp}px`);
+}
+
 // ------------------------------------------------------------------ the run
 
 /** Whether two values of a timing attribute say the same (`@0.4s` and `@400ms`), so a no-op rewrites nothing. */
@@ -1082,6 +1098,12 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
           break;
         case 'setScreen':
           setScreen(s, op, writes);
+          break;
+        case 'setDepth':
+          setDepth(s, op, writes);
+          break;
+        case 'setPersp':
+          setPersp(s, op, writes);
           break;
       }
       const edits: { start: number; end: number; text: string }[] = [];

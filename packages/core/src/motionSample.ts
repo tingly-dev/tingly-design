@@ -57,6 +57,10 @@ export interface MotionValues extends PieceValues {
   parts?: PieceValues[];
   /** Where a caret stands (after `at` pieces) and whether it is lit; absent when it is not on screen. */
   caret?: { at: number; on: boolean };
+  /** Flat-3D channels (`rotateX` / `rotateY` in degrees, `z` in px), present only when a track or a depth sets them; drawn through the parent's `data-persp`. */
+  rotateX?: number;
+  rotateY?: number;
+  z?: number;
 }
 
 export const NEUTRAL: Readonly<MotionValues> = Object.freeze({ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0, blur: 0, clip: 0 });
@@ -75,7 +79,7 @@ export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'> & { text?: str
   return plan.kind === 'out' || plan.kind === 'to' || plan.kind === 'path' || (plan.kind === 'keys' && plan.composite === 'replace' && !plan.hold) ? 'forwards' : 'both';
 }
 
-type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'scaleY' | 'rotate' | 'blur' | 'clip' | 'clipTop' | 'clipBottom' | 'clipLeft' | 'radius' | 'radiusY' | 'width' | 'height';
+type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'scaleY' | 'rotate' | 'rotateX' | 'rotateY' | 'z' | 'blur' | 'clip' | 'clipTop' | 'clipBottom' | 'clipLeft' | 'radius' | 'radiusY' | 'width' | 'height';
 type Channels = Partial<Record<NumKey, number>> & { color?: string; background?: string };
 const COLOR_KEYS = new Set(['color', 'background']);
 /** Channels a plan sets outright even when it composites by adding (CSS adds only lengths, angles and factors here). */
@@ -96,6 +100,11 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
       out.scale = parseFloat(sx);
       if (sy != null) out.scaleY = parseFloat(sy);
     } else if (prop === 'rotate') out.rotate = parseFloat(v);
+    else if (prop === 'transform') {
+      // one flat-3D function per keyframe (`keyValue`): rotateX(a), rotateY(a), translateZ(z)
+      const m = /(rotateX|rotateY|translateZ)\(\s*(-?[\d.]+)(?:deg|px)?\s*\)/.exec(v);
+      if (m) out[m[1] === 'translateZ' ? 'z' : (m[1] as 'rotateX' | 'rotateY')] = parseFloat(m[2]);
+    }
     else if (prop === 'filter') {
       const m = /blur\((-?[\d.]+)px\)/.exec(v);
       if (m) out.blur = Number(m[1]);
@@ -157,6 +166,7 @@ const NEUTRAL_OF: Record<string, Channels> = {
   translate: { x: 0, y: 0 },
   scale: { scale: 1 },
   rotate: { rotate: 0 },
+  transform: { rotateX: 0, rotateY: 0, z: 0 },
   opacity: { opacity: 1 },
   filter: { blur: 0 },
   clipPath: { clip: 0, clipTop: 0, clipBottom: 0, clipLeft: 0 },
@@ -259,7 +269,7 @@ function apply(v: PieceValues & Channels, p: AnimPlan, t: number, landed: boolea
       if (ny !== v.scale) v.scaleY = ny;
       else delete v.scaleY;
     } else if (p.composite === 'replace' || REPLACED.has(k)) bag[k] = val;
-    else bag[k] = (bag[k] as number) + (val as number);
+    else bag[k] = ((bag[k] as number | undefined) ?? 0) + (val as number);
   }
 }
 
@@ -350,7 +360,7 @@ export function cameraPlans(plan: AnimPlan, box: (index: number) => Box | null):
  * the move that puts its own centre back. Exact for a uniform scale (the camera's); a section
  * scaled unevenly and turned at once is left approximate.
  */
-export function screenCounter(section: MotionValues, own: MotionValues, frame: Box, box: Box): { x: number; y: number; scale: number; scaleY?: number; rotate: number } {
+export function screenCounter(section: MotionValues, own: MotionValues, frame: Box, box: Box, depth = 0): { x: number; y: number; scale: number; scaleY?: number; rotate: number } {
   const sx = section.scale;
   const sy = section.scaleY ?? section.scale;
   if (!sx || !sy) return { x: 0, y: 0, scale: 1, rotate: 0 };
@@ -359,8 +369,14 @@ export function screenCounter(section: MotionValues, own: MotionValues, frame: B
   const ox = box.x + box.w / 2;
   const oy = box.y + box.h / 2;
   // where the element's centre must stand in the section, so the section puts it back on screen where it was
-  const px = ox + own.x - fx - section.x;
-  const py = oy + own.y - fy - section.y;
+  // a parallax layer (`depth` d) takes the section's move scaled by d: translation d·T, scale s^d, rotation d·r; depth 0 is the screen
+  const dsx = depth === 0 ? 1 : sx ** depth;
+  const dsy = depth === 0 ? 1 : sy ** depth;
+  const dr = (depth * section.rotate * Math.PI) / 180;
+  const cx = ox + own.x - fx;
+  const cy = oy + own.y - fy;
+  const px = depth * section.x - section.x + dsx * (cx * Math.cos(dr) - cy * Math.sin(dr));
+  const py = depth * section.y - section.y + dsy * (cx * Math.sin(dr) + cy * Math.cos(dr));
   const r = (-section.rotate * Math.PI) / 180;
   const qx = (px * Math.cos(r) - py * Math.sin(r)) / sx;
   const qy = (px * Math.sin(r) + py * Math.cos(r)) / sy;
@@ -368,9 +384,9 @@ export function screenCounter(section: MotionValues, own: MotionValues, frame: B
   return {
     x: zero(qx + fx - ox - own.x),
     y: zero(qy + fy - oy - own.y),
-    scale: 1 / sx,
-    ...(sy !== sx ? { scaleY: 1 / sy } : {}),
-    rotate: zero(-section.rotate),
+    scale: dsx / sx,
+    ...(dsy / sy !== dsx / sx ? { scaleY: dsy / sy } : {}),
+    rotate: zero(depth * section.rotate - section.rotate),
   };
 }
 
@@ -531,7 +547,7 @@ export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: nu
   if (box && frame) {
     for (const p of screens) {
       const b = box(p.index);
-      if (b) withScreen(out[p.index], screenCounter(out[0], out[p.index], frame, b));
+      if (b) withScreen(out[p.index], screenCounter(out[0], out[p.index], frame, b, p.depth ?? 0));
     }
   }
   // what CSS clamps when it computes the value: a spring may overshoot opacity, never the screen

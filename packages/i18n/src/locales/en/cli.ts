@@ -379,6 +379,7 @@ Options:
     badCamera: 'The camera does not work: {{detail}}',
     badOrigin: 'Origin “{{origin}}” is not one of {{origins}}.',
     badScreen: 'The screen layer does not work: {{detail}}',
+    bad3d: 'The flat 3D does not work: {{detail}}',
   },
   post: {
     noPost: 'there is no post.json in this folder',

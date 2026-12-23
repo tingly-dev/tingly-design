@@ -377,12 +377,14 @@ export function formatAnim(spec: AnimSpec, dir: 'in' | 'out'): string {
 
 // ------------------------------------------------------------------ keyframes
 
-export const KEY_PROPS = ['x', 'y', 'scale', 'rotate', 'opacity', 'blur', 'color', 'background', 'radius', 'width', 'height', 'clip'] as const;
+export const KEY_PROPS = ['x', 'y', 'scale', 'rotate', 'rotateX', 'rotateY', 'z', 'opacity', 'blur', 'color', 'background', 'radius', 'width', 'height', 'clip'] as const;
 export type KeyProp = (typeof KEY_PROPS)[number];
 /** Tracks whose keys are colours (`Key.c`), not numbers. */
 export const COLOR_KEY_PROPS: readonly KeyProp[] = COLOR_PROPS;
 /** Tracks that add to what the element already does (an entrance, a state change); the rest replace it. */
-export const ADDITIVE_KEY_PROPS: readonly KeyProp[] = ['x', 'y', 'scale', 'rotate'];
+export const ADDITIVE_KEY_PROPS: readonly KeyProp[] = ['x', 'y', 'scale', 'rotate', 'rotateX', 'rotateY', 'z'];
+/** The flat-3D tracks (`.design/motion-enhancement-2026-12.md` §4): drawn with perspective (`data-persp`) in the stage, the player and the video, left flat by Lottie and SVG. */
+export const FLAT3D_KEY_PROPS: readonly KeyProp[] = ['rotateX', 'rotateY', 'z'];
 
 export interface Key {
   t: number;
@@ -409,7 +411,7 @@ export function parseKeys(v: string | undefined): KeyTrack[] | { error: string }
   const text = v.replace(/\(([^)]*)\)/g, (_, inner: string) => `(${inner.replace(/\s+/g, '')})`);
   for (const part of text.split(';')) {
     if (!part.trim()) continue;
-    const m = /^\s*([a-z]+)\s*:(.*)$/.exec(part);
+    const m = /^\s*([a-zA-Z]+)\s*:(.*)$/.exec(part);
     if (!m) return { error: `bad track "${part.trim()}"` };
     const prop = m[1] as KeyProp;
     if (!(KEY_PROPS as readonly string[]).includes(prop)) return { error: `unknown property "${m[1]}"` };
@@ -486,6 +488,12 @@ export function keyValue(prop: KeyProp, v: number, c?: string, origin?: OriginNa
       return { translate: `0px ${v}px` };
     case 'rotate':
       return { rotate: `${v}deg` };
+    case 'rotateX':
+      return { transform: `rotateX(${v}deg)` };
+    case 'rotateY':
+      return { transform: `rotateY(${v}deg)` };
+    case 'z':
+      return { transform: `translateZ(${v}px)` };
     case 'scale':
       return { scale: String(v) };
     case 'blur':
@@ -683,6 +691,8 @@ export interface AnimPlan {
   morph?: MorphPlan;
   /** A replacing key track that shows its first key before it starts (nothing else of the element animates that property). */
   hold?: boolean;
+  /** A `screen` plan's depth (`data-depth`): 0 stays on screen, 1 moves with the world, in between a parallax layer. */
+  depth?: number;
 }
 
 /** Shots of the camera with their times resolved; `target` null frames the whole frame. */
@@ -1074,6 +1084,15 @@ export function planScene(written: SceneElement[], sceneDuration: number): Scene
       if (index === 0 || el.parent !== 0) issues.push({ index, level: 'error', message: 'data-screen goes on a child of the section' });
       else plans.push({ index, kind: 'screen', keyframes: [], delay: 0, duration: sceneDuration, easing: 'linear', composite: 'add' });
     }
+    // parallax (`.design/motion-enhancement-2026-12.md` §4): data-depth generalises data-screen, 0 = stays on screen, 1 = moves with the world
+    if (a['data-depth'] != null) {
+      const depth = Number(a['data-depth'].trim());
+      if (index === 0 || el.parent !== 0) issues.push({ index, level: 'error', message: 'data-depth goes on a child of the section' });
+      else if (a['data-screen'] != null) issues.push({ index, level: 'error', message: 'data-depth and data-screen say the same thing; keep one (data-screen is depth 0)' });
+      else if (!Number.isFinite(depth) || depth < 0 || depth > 4) issues.push({ index, level: 'error', message: `data-depth "${a['data-depth']}" is not a number from 0 to 4` });
+      else plans.push({ index, kind: 'screen', keyframes: [], delay: 0, duration: sceneDuration, easing: 'linear', composite: 'add', depth });
+    }
+    if (a['data-persp'] != null && perspectiveOf(a['data-persp']) == null) issues.push({ index, level: 'error', message: `data-persp "${a['data-persp']}" is not a length such as 900px (100px to 10000px)` });
     const origin = parseOrigin(a['data-origin']);
     if (origin && 'error' in origin) issues.push({ index, level: 'error', message: `data-origin: ${origin.error}` });
     const originOk = origin && !('error' in origin) ? origin : null;
@@ -1680,4 +1699,11 @@ export function sceneVisibility(
   }
   const settled = Math.max(0, Math.min(arrived, leaving - 1, duration - 1));
   return { duration, windows, settled };
+}
+
+/** `data-persp="900px"`: the viewing distance for what an element's children turn in 3D (CSS `perspective`); null when it is not a length from 100px to 10000px. */
+export function perspectiveOf(v: string | undefined): number | null {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec(v ?? '');
+  const n = m ? Number(m[1]) : NaN;
+  return n >= 100 && n <= 10000 ? n : null;
 }

@@ -27,6 +27,7 @@ import {
   type SceneWindow,
   motionTimeline,
   speedOf,
+  perspectiveOf,
 } from './motion';
 import { NEUTRAL, sampleScene, type MotionValues, type SampleOptions } from './motionSample';
 import {
@@ -79,6 +80,9 @@ export interface ModelElement {
   origin?: string;
   /** `data-screen`: a child of the section the camera does not move. */
   screen?: boolean;
+  /** `data-depth`: a parallax layer (0 on screen … 1 with the world); `data-persp`: the viewing distance its children turn in 3D, px. */
+  depth?: number;
+  persp?: number;
 }
 
 export interface ModelScene {
@@ -180,6 +184,8 @@ export function motionModelOf(
           ...(camera && !('error' in camera) ? { camera } : {}),
           ...(el.attrs['data-origin']?.trim() ? { origin: el.attrs['data-origin'].trim() } : {}),
           ...(el.attrs['data-screen'] != null ? { screen: true } : {}),
+          ...(Number.isFinite(Number(el.attrs['data-depth'])) && el.attrs['data-depth']?.trim() ? { depth: Number(el.attrs['data-depth']) } : {}),
+          ...(perspectiveOf(el.attrs['data-persp']) != null ? { persp: perspectiveOf(el.attrs['data-persp'])! } : {}),
         };
       }),
     };
@@ -285,6 +291,9 @@ export interface OutlineElement {
   origin?: string;
   /** `data-screen`: stays on screen while the camera moves the world. */
   screen?: boolean;
+  /** `data-depth`: a parallax layer (0 on screen … 1 with the world); `data-persp`: the viewing distance its children turn in 3D, px. */
+  depth?: number;
+  persp?: number;
 }
 
 /** A magic move's pair as the outline lists it: the element index in the leaving and the arriving scene. */
@@ -341,7 +350,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
         const el = s.elements[i];
         return el?.id ? `#${el.id}` : `<${el?.tag ?? '?'}> ${i}`;
       };
-      const said = (el: ModelElement) => el.index === 0 || !!(el.id || el.text || el.in || el.out || el.keys.length || el.stagger || el.split || el.states || el.path || el.origin || el.screen);
+      const said = (el: ModelElement) => el.index === 0 || !!(el.id || el.text || el.in || el.out || el.keys.length || el.stagger || el.split || el.states || el.path || el.origin || el.screen || el.depth != null || el.persp != null);
       const listed = new Set(s.elements.filter(said).map((el) => el.index));
       // a staggered parent stays listed: its children's start comes from it
       for (const el of s.elements) if (el.stagger) listed.add(el.index);
@@ -372,6 +381,8 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
             ...(el.camera ? { camera: formatCamera(el.camera, easingTokenOf) } : {}),
             ...(el.origin ? { origin: el.origin } : {}),
             ...(el.screen ? { screen: true } : {}),
+            ...(el.depth != null ? { depth: el.depth } : {}),
+            ...(el.persp != null ? { persp: el.persp } : {}),
           })),
         issues: s.issues.map((i) => ({ ...i, element: name(i.index) })),
       };
