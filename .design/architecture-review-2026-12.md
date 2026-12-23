@@ -114,7 +114,7 @@ Go 行数更多有语言本身的原因（错误处理、`os.Root`），不能�
 
 | # | 项 | 收益 | 风险 | 工作量 | 行为保持 | 建议 |
 |---|---|---|---|---|---|---|
-| R1 | **路由对账测试**：用 `API_ROUTES`/`projectRoute` 列出契约路由，一个测试枚举 Hono 与 Go 各自实际注册的路由，和一张"必须 / 宿主可选 / 仅 Node"的清单对账，差异报错；清单写进 `backend-contract.md` | P-1、P-8：没人决定过的缺口显形，以后加路由漏一边会红 | 低：只加测试和一张表 | S（约 1–2 天） | 仅测试 | **P1** |
+| R1 | **路由对账测试**（已实施：`apps/server/test/routeParity.test.ts` + `docs/integration/route-parity.json`，表在 `backend-contract.md`「Route parity」；实测 Node 105、Go 64、仅 Node 41）：用 `API_ROUTES`/`projectRoute` 列出契约路由，一个测试枚举 Hono 与 Go 各自实际注册的路由，和一张"必须 / 宿主可选 / 仅 Node"的清单对账，差异报错；清单写进 `backend-contract.md` | P-1、P-8：没人决定过的缺口显形，以后加路由漏一边会红 | 低：只加测试和一张表 | S（约 1–2 天） | 仅测试 | **P1** |
 | R2 | **项目文件规则单一来源**：把"忽略名、嵌套子项目判定"做成 core 的一份数据（类似 `go/sizes.json` 的生成数据），Node 六处、Go 四处改读它；加一个跨两边的一致性测试（同一目录树，两边列出同一份文件） | P-2：改一次规则不再改十处；快照 / zip / 文件面板不会各说各话 | 低到中：Node 六处改动分散；Go 的遍历在 `os.Root`，不能每个文件都过 Goja（所以共享的是数据，不是函数） | M（约 3–4 天） | 是 | **P1** |
 | R3 | **"可编辑性"一个类型**：在 SDK / 编辑器里定一个 `Editability`（`full` / `memory`（预览：改了不落盘）/ `off`）和一个解析函数，`previewReadOnly`、`supports('write')`、`?readonly=1`、`viewing||!writable`、`canEditDs` 都向它取值；组件只读这个值 | P-4：Viewer=Editor 原则有了落点；新组件不再自选拼写 | 中：触面广（26 个文件提到），需逐个对语义；预览的"内存编辑"别和只读混了 | M（约 1 周，可按 kind 分批） | 是 | **P1**（先做设计，按批实施） |
 | R4 | **版本历史的"计划"进 core**：自动快照时机、恢复要写/删的文件列表、保留策略落到 core 纯函数（`versions.ts` 现 80 行），Node/Go 只执行；先逐块比对两边是否已等价 | P-3：消除版本这一块最大的"决策"重复；符合 Go via Goja | 中：恢复路径是破坏性的；现有 `versions` e2e 与 Go 测试是安全网 | M（约 1 周） | 是 | **P2**（R2 之后；比对结果决定做不做） |
