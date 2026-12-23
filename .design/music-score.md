@@ -169,6 +169,7 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 2. **两个方向的对齐**：
    - **画面服从音乐**：Agent 用现有 `setSceneDuration` / `retime` / `setBeats`，把转场落在小节线上（motion-music.md §5.2 的做法，数据来源换成乐谱）。
    - **音乐服从画面**（乐谱独有）：片子已定，乐谱 `fit` 到它。`score_edit` 的 `fitTo { seconds }` 在两种策略里选：**调 BPM**（整体拉伸，限制在 ±12% 内以免走样），或**调段落小节数**（保持 BPM，让 `drop` 从第 8 小节挪到第二场景的揭示处）。后者保留音乐感，是默认策略；前者是兜底。画面场景边界与 `sections` 的对应由 Agent 写进乐谱的 `sections[].at`（可选，缺省顺序累加）。
+   - **今天的做法（`score fit`）**：段落是整数小节，所以转场只能落在小节线上；凭感觉选 BPM（120 → 每小节 2 s）时，15 s 的转折只能落在 14 s 或 16 s，这就是第一版 one-sentence 配乐「title 段晚了 1 s」的原因，不是合成器的问题。`tingly-design score fit <p> --at 6s,12.5s,15s [--bpm 80-110]` 在 BPM、拍号（4/4、3/4、6/4）与片段 `start` 上搜索，让这几个转折离小节线最近，打印候选（bpm、meter、`start`、每段小节数与残差毫秒）；Agent 抄用其中一个，并把 `start` 写到音轨片段上。纯函数是 core 的 `fitScoreGrid`（`scoreFit.ts`）。它不改乐谱，所以与上面 `fitTo` 的「调段落小节数」不冲突：`fitTo` 以后可以直接调用它。
 3. **`speed ≠ 1`**：motion-audio.md 约定声音不随 `speed` 变速；对乐谱同样适用，卡点在 `speed` 定好之后做，检查器已有提示。
 4. **段落驱动画面**：反过来 `sections[].energy` 给 Agent 一个客观信号——「高潮在这儿，最强的动作放这儿」。这是外部音频要靠信号分析才能得到的信息。
 5. **不新增 motion 的编辑原语**（先让 Agent 用现有的）；`snapToBeats` 仍按 motion-music.md 的结论等 eval 再定。

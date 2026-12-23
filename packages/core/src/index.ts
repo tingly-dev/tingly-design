@@ -109,3 +109,4 @@ export * from './markdownFile';
 export * from './editability';
 export * from './motionRecipe';
 export * from './docContainers';
+export * from './scoreFit';

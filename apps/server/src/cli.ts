@@ -71,6 +71,7 @@ const { values: opts, positionals } = (() => {
         'chrome-arg': { type: 'string', multiple: true },
         'keep-temp': { type: 'boolean' },
         at: { type: 'string' },
+        bpm: { type: 'string' },
         only: { type: 'string' },
         ops: { type: 'string' },
         'dry-run': { type: 'boolean' },
@@ -528,8 +529,21 @@ async function readOps(arg: string | undefined): Promise<unknown> {
   }
 }
 
-/** `score <render|beats> <project> <score file>`: a soundtrack score as a WAV or its beat table (`.design/music-score.md`; only while scores are on). */
+/** `score <render|beats|fit> <project> <score file>`: a soundtrack score as a WAV or its beat table (`.design/music-score.md`; only while scores are on). */
 async function scoreCommand(sub: string | undefined, arg: string | undefined, file: string | undefined): Promise<number> {
+  if (sub === 'fit') {
+    const p = await project(arg, 'motion');
+    const r = await cmd.scoreFit(ctx, p, { at: list_(opts.at), bpm: opts.bpm, format: opts.format });
+    if (opts.json) return print(r), 0;
+    console.log(t('cli.scoreFitCuts', { cuts: r.cuts.map((c) => `${c.name ? `${c.name} ` : ''}${seconds(c.at)}`).join(', ') || '-' }));
+    for (const [i, c] of r.candidates.entries()) {
+      console.log(t('cli.scoreFitHead', { bpm: c.bpm, meter: `${c.meter[0]}/4`, start: c.start, worst: c.worst, duration: c.clipDuration ?? '-' }));
+      for (const s of c.sections) console.log(t('cli.scoreFitSection', { name: s.name, bars: s.bars, lands: seconds(s.lands), error: s.error == null ? '' : ` (${s.error >= 0 ? '+' : ''}${s.error} ms)` }));
+      if (c.shared.length) console.log(t('cli.scoreFitShared', { cuts: c.shared.map((x) => seconds(x)).join(', ') }));
+    }
+    if (!r.candidates.length) console.log(t('cli.scoreFitNone'));
+    return 0;
+  }
   if ((sub !== 'render' && sub !== 'beats') || !file) throw new CliError(t('cli.scoreUsage'));
   const p = await project(arg, 'motion');
   const r = await cmd.scoreCommand(ctx, p, sub, file, opts.out);
