@@ -1,0 +1,108 @@
+/**
+ * Turns a score's notes into sound, offline and the same on every run (`.design/music-score.md`).
+ *
+ * The notes come from core's `expandScore` (plain data, so this file needs no core); the sound comes
+ * from SpessaSynth (Apache-2.0), a SoundFont synthesizer in plain JavaScript that needs no Web Audio,
+ * so the editor's preview, the browser export and the server's ffmpeg export render the same
+ * samples. The bank is `assets/score-bank.sf3`, a cut of MuseScore General (MIT), handed in as bytes
+ * so each host fetches or reads it its own way. A new synthesizer or bank is a new `synth` version
+ * of the score format, never a silent change to the old one.
+ */
+import { AudioFiles, SoundBankLoader, SpessaSynthProcessor } from 'spessasynth_core';
+
+/** The part of core's `ScoreExpanded` the renderer reads. */
+export interface ScoreRenderInput {
+  duration: number;
+  parts: { program: number; drums: boolean; vol: number; pan: number }[];
+  /** Seconds; `note` is a MIDI note (a General MIDI percussion key for a drum part); `vel` 0–1. */
+  events: { at: number; dur: number; part: number; note: number; vel: number }[];
+  master: { volume: number; fadeOut: number; reverb: number };
+}
+
+export interface RenderedScore {
+  sampleRate: number;
+  left: Float32Array;
+  right: Float32Array;
+}
+
+/** The channel a drum kit plays on (General MIDI's tenth). */
+const DRUM_CHANNEL = 9;
+const BLOCK = 128;
+
+/** Channel for part `i`: drums on 9, the others in order on the remaining channels. */
+function channelsOf(parts: ScoreRenderInput['parts']): number[] {
+  let next = 0;
+  return parts.map((p) => {
+    if (p.drums) return DRUM_CHANNEL;
+    const ch = next === DRUM_CHANNEL ? ++next : next;
+    next = ch + 1;
+    return ch;
+  });
+}
+
+/**
+ * The score as stereo samples, exactly `duration` seconds long. A new synthesizer is made for every
+ * render, because one that has played keeps its reverb and voices and would sound a little different.
+ */
+export async function renderScore(x: ScoreRenderInput, bank: ArrayBuffer, opts: { sampleRate?: number } = {}): Promise<RenderedScore> {
+  const sampleRate = opts.sampleRate ?? 44100;
+  const total = Math.max(1, Math.round(x.duration * sampleRate));
+  const left = new Float32Array(total);
+  const right = new Float32Array(total);
+  const synth = new SpessaSynthProcessor(sampleRate);
+  synth.setSystemParameter('eventsEnabled', false);
+  synth.setSystemParameter('autoAllocateVoices', true);
+  synth.setSystemParameter('reverbGain', Math.max(0, x.master.reverb) * 5);
+  synth.soundBankManager.addSoundBank(SoundBankLoader.fromArrayBuffer(bank), 'score');
+  await synth.ready;
+
+  const channel = channelsOf(x.parts);
+  x.parts.forEach((p, i) => {
+    const ch = channel[i];
+    if (p.drums) synth.programChange(ch, p.program);
+    else synth.programChange(ch, p.program);
+    // a drum channel is shared by every drum part, so a part's volume goes into its velocities instead
+    synth.controllerChange(ch, 7, p.drums ? 127 : Math.round(Math.min(1, Math.max(0, p.vol)) * 127));
+    synth.controllerChange(ch, 10, Math.round(64 + Math.min(1, Math.max(-1, p.pan)) * 63));
+  });
+
+  // notes as (sample, off first, channel, note, velocity): a note that ends where the next starts is released first
+  const queue: { at: number; on: boolean; ch: number; note: number; vel: number }[] = [];
+  for (const e of x.events) {
+    const part = x.parts[e.part];
+    if (!part) continue;
+    const at = Math.round(e.at * sampleRate);
+    const end = Math.min(total, Math.max(at + 1, Math.round((e.at + e.dur) * sampleRate)));
+    if (at >= total) continue;
+    const vel = Math.min(127, Math.max(1, Math.round(e.vel * (part.drums ? part.vol : 1) * 127)));
+    queue.push({ at, on: true, ch: channel[e.part], note: e.note, vel }, { at: end, on: false, ch: channel[e.part], note: e.note, vel: 0 });
+  }
+  queue.sort((a, b) => a.at - b.at || Number(a.on) - Number(b.on));
+
+  let k = 0;
+  for (let i = 0; i < total; ) {
+    const end = Math.min(total, i + BLOCK);
+    while (k < queue.length && queue[k].at < end) {
+      const q = queue[k++];
+      if (q.on) synth.noteOn(q.ch, q.note, q.vel);
+      else synth.noteOff(q.ch, q.note);
+    }
+    synth.process(left, right, i, end - i);
+    i = end;
+  }
+
+  // master volume, the fade at the end (a short one always, so a held note never clicks) and a hard ceiling
+  const volume = Math.min(1, Math.max(0, x.master.volume));
+  const fade = Math.min(total, Math.max(Math.round(0.02 * sampleRate), Math.round(x.master.fadeOut * sampleRate)));
+  for (let i = 0; i < total; i++) {
+    const g = volume * (i >= total - fade ? (total - i) / fade : 1);
+    left[i] = Math.max(-1, Math.min(1, left[i] * g));
+    right[i] = Math.max(-1, Math.min(1, right[i] * g));
+  }
+  return { sampleRate, left, right };
+}
+
+/** A 16-bit stereo WAV file of rendered samples. */
+export function scoreToWav(r: RenderedScore): ArrayBuffer {
+  return AudioFiles.writeWAV([r.left, r.right], r.sampleRate);
+}

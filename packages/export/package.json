@@ -15,7 +15,8 @@
     "./pptx": "./src/pptx.ts",
     "./pptx-dom": "./src/pptxDom.ts",
     "./docx": "./src/docx.ts",
-    "./audio": "./src/audio.ts"
+    "./audio": "./src/audio.ts",
+    "./score": "./src/score.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -27,7 +28,8 @@
     "html-to-image": "^1.11.13",
     "marked": "16.4.2",
     "mediabunny": "^1.66.8",
-    "pptxgenjs": "4.0.1"
+    "pptxgenjs": "4.0.1",
+    "spessasynth_core": "4.4.16"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

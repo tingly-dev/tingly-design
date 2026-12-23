@@ -6,6 +6,7 @@
  */
 import type { MotionAudio, MotionJson } from './motion';
 import { speedOf } from './motion';
+import { isScorePath } from './score';
 
 /** The audio formats a project may keep, and how they are served. */
 export const AUDIO_TYPES: Record<string, string> = {
@@ -62,13 +63,15 @@ export interface AudioIssue {
  * What is wrong with the piece's sound: paths, numbers, fades and the two
  * warnings about a clip that cannot be heard. `present` answers whether a
  * project-relative path exists; without it the missing-file rule is skipped.
- * `pieceDuration` is the finished video's length in seconds, for the past-end rule.
+ * `pieceDuration` is the finished video's length in seconds, for the past-end rule. `scores` lets a
+ * clip's `src` be a score file (`.design/music-score.md`; off by default, the feature is in trial).
  */
-export function audioIssues(m: MotionJson, o: { present?: (rel: string) => boolean; pieceDuration?: number } = {}): AudioIssue[] {
+export function audioIssues(m: MotionJson, o: { present?: (rel: string) => boolean; pieceDuration?: number; scores?: boolean } = {}): AudioIssue[] {
   const out: AudioIssue[] = [];
   m.audio.forEach((a, index) => {
     const src = typeof a?.src === 'string' ? a.src : '';
-    if (!isAudioPath(src)) {
+    // a score (`scores/<id>.score.json`) is a clip's source only while soundtrack scores are switched on
+    if (!isAudioPath(src) && !(o.scores && isScorePath(src))) {
       out.push({ level: 'error', code: 'audio-bad-src', index, params: { src: src || '?' } });
       return;
     }

@@ -1,6 +1,6 @@
 # 配乐：Agent 自己写的乐谱，由内置合成器出声
 
-状态：**研究 + 讨论稿**（2026-12-23，基线 `origin/main@88984e76`）。只调研和提方案，不改产品代码、不写原型。需求：[#980](https://github.com/tingly-dev/tingly-design/issues/980)。
+状态：**第 1 期实施中**（2026-12-23）。定位与格式已定，实现按 [#980](https://github.com/tingly-dev/tingly-design/issues/980) 分阶段合入，**默认关闭**（§12）；§1–§3 的比较保留为决策记录；§4 起写现行设计。已实施的与未实施的在 §10 分开列。
 
 相关：这份说明**接着** [motion-music.md](./motion-music.md)（#917）往下写，不重复它。那份回答了「一首现成的曲子怎么进来、许可怎么记、怎么卡点、外部生成 API 和开源模型怎么接」，它的前提是**音乐是一段不透明的音频**。本说明回答它没回答的另一半：**音乐是 Agent 能读能改的源文件**（乐谱），由我们自己的合成器出声。现行音轨契约是 [motion-audio.md](./motion-audio.md)（已实施）；视频化与后期是 [motion-video-model.md](./motion-video-model.md)、[motion-postproduction.md](./motion-postproduction.md)；连续镜头与 `data-beats` 是 [motion-stack.md](./motion-stack.md) §11；新增 kind 的清单是 [project-kinds.md](./project-kinds.md)、[kind-registry.md](./kind-registry.md)。
 
@@ -10,10 +10,10 @@
 |---|---|
 | 是新 kind 吗？ | **现在不是。** 做成 motion 的**资源 + 一种新的音轨片段**：乐谱文件 `scores/<id>.score.json`，由 `motion.json.audio[]` 的片段引用。理由 §1。留一个缝：乐谱格式与合成器是纯函数，将来要独立的 `music` kind，只是再加一圈壳 |
 | 叫什么？ | 用户看到的叫**配乐 / Soundtrack**（它是给片子配的，附属）；文件格式叫 **score（乐谱）**；`music` 这个名字留给将来的独立 kind，展示名「音乐」。三个词各管一件事，不混用 |
-| 怎么生成？ | **主路线：符号化乐谱 + 纯 JS 合成器**（§3 路线 A）。Agent 写的是一份几十行的 JSON：速度、调、段落、声部、鼓型、和弦，不是逐音符。外部生成模型（motion-music.md 的 MusicGen 卡片）作为**另一个来源**并存，不互相取代 |
-| 为什么赢 | 文本源可 diff、可撤销；节拍网格是**精确的**（不用检测）；合成确定性，三条导出路径出同一份声音；无外部依赖、无费用、离线可用、无 Content ID 风险；人能直接静音某个声部、换音色、改速度 |
-| 代价 | 音色是合成器的音色（芯片 / 合成垫音 / 电子鼓 / 钢琴音色勉强），**不是真人演奏或人声**；Agent 凭空写旋律的水平有限，必须给它高层词汇。这决定它适合做「产品片 / 演示 / 数据片的背景」，不适合做主打歌 |
-| 先做什么 | 一周的 spike 验证「Agent 写得出能听的谱」，再做 MVP（§7），约 4–5 周 |
+| 怎么生成？ | **主路线：符号化乐谱 + 开源 SoundFont 合成器（SpessaSynth + 裁剪的 MuseScore General，均开源兼容，§4.1.1）**（§3 路线 A）。Agent 写的是一份几十行的 JSON：速度、调、段落、声部、鼓型、和弦，不是逐音符。外部生成模型（motion-music.md 的 MusicGen 卡片）作为**另一个来源**并存，不互相取代 |
+| 为什么赢 | 文本源可 diff、可撤销；节拍网格是**精确的**（不用检测）；合成确定性，三条导出路径出同一份声音；只依赖许可兼容的开源件、无费用、离线可用、无 Content ID 风险；人能直接静音某个声部、换音色、改速度 |
+| 代价 | 音色是 General MIDI 采样（够做背景，**不是真人演奏或人声**）；Agent 凭空写旋律的水平有限，必须给它高层词汇。这决定它适合做「产品片 / 演示 / 数据片的背景」，不适合做主打歌 |
+| 先做什么 | 用户已选直接做 MVP，默认关闭内测（§12）；分期见 §7 |
 
 ## 1. 定位：附属轨道，还是新 kind？
 
@@ -57,9 +57,9 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
   "title": "Launch theme",
   "bpm": 112, "meter": [4, 4], "key": "A minor", "swing": 0,
   "sections": [                       // 段落 = 结构 + 能量，是 Agent 与画面对话的主词汇
-    { "id": "intro", "bars": 4, "energy": 0.3 },
-    { "id": "build", "bars": 4, "energy": 0.7 },
-    { "id": "drop",  "bars": 8, "energy": 1.0 }
+    { "name": "intro", "bars": 4, "energy": 0.3 },
+    { "name": "build", "bars": 4, "energy": 0.7 },
+    { "name": "drop",  "bars": 8, "energy": 1.0 }
   ],
   "parts": [                          // 声部
     { "id": "drums", "inst": "drums.808", "in": ["build", "drop"],
@@ -67,7 +67,7 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
     { "id": "pad",   "inst": "pad.warm", "in": "*",
       "chords": "i VI III VII", "per": "1bar", "voicing": "open" },        // 罗马数字和弦，随 key 转调
     { "id": "bass",  "inst": "bass.sub", "in": ["build", "drop"], "follow": "pad", "rhythm": "x..x..x." },
-    { "id": "lead",  "inst": "pluck",    "in": ["drop"],
+    { "id": "lead",  "inst": "lead.square", "in": ["drop"],
       "notes": "A4/8 C5/8 E5/4 D5/8 C5/8 A4/4" }                           // 逃生口：note/时值
   ],
   "master": { "volume": 0.8, "fadeOut": 2 }
@@ -76,15 +76,16 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 
 要点：
 
+- **段落叫 `name`**，与动效增强提案的节拍表（[motion-enhancement-2026-12.md](./motion-enhancement-2026-12.md) P1：`{bpm, beats, downbeats, sections:[{name, at}]}`，毫秒）同名；乐谱的 `scoreBeatTable` 直接给出这个形状（`sections` 多 `end`、`energy`），所以乐谱不需要 `audio/*.beats.json` 的检测结果，`@beat:N` / `@bar:N` / `@section:name` 对乐谱片段按同一张表解析。
 - **段落带 `energy`**：「build 处要起势、drop 在第二场景的揭示」直接是 `sections` 的一行，对应 motion 的场景边界；声部用 `in` 声明在哪些段落出现，简单的「铺陈 → 加鼓 → 爆发」不需要写一个音符。
 - **鼓型是字符串网格**（`x` 响、`.` 休止，每格 16 分音符；`X` 重音），大模型写得稳、人也读得懂。
 - **和弦用罗马数字**，不用具体音高：换调只改 `key`。`follow` 让低音跟和弦根音。
-- **音色是名字**（`pad.warm`、`pluck`、`bass.sub`、`drums.808`），从一个小而固定的预设表里选（§4.1）；Agent 不写合成参数，人也只换名字。
+- **音色是名字**（`pad.warm`、`pluck`、`bass.sub`、`drums.808`…），从 `SCORE_INSTRUMENTS` 这张小表里选，每个对应音色库里的一个 General MIDI 音色或一套鼓（§4.1）；Agent 不写合成参数，人也只换名字。
 - **逐音符逃生口**：`notes` 用紧凑的文本（音名 + 时值，借 ABC 的写法，不是 ABC 全集）。
 - **可校验**：`checkScore`（core，纯）报告到 `parts[i].字段`：未知音色、网格长度不是 16 的约数、`in` 引用了不存在的段落、总小节数与时长不符等，错误码走 `cli.*` 的 i18n，和 `motionEdit` 同一套风格。
 - **导出节拍表**：`scoreGrid(score)` 返回 `{beats, downbeats, sections:[{id,at,end,energy}]}`（秒）；这是**精确的**，所以 motion-music.md §5 里的「节拍检测」对乐谱来说是白送的，而且不会有「低置信度」。
 
-> 以上字段名是示意，真正定稿要等 spike（§7 第 0 阶段）看 Agent 实际会怎么写。
+> 字段以 `packages/core/src/score.ts` 为准（`scoreIssues` 报的错码和路径是它的契约）；`seed` 与 `swing` 之外没有随机性，音色库是采样，不再有噪声种子。
 
 ## 3. 生成路线比较
 
@@ -116,12 +117,33 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 
 ## 4. 合成与渲染：放哪里，怎么保证三处一致
 
-### 4.1 合成器
+### 4.1 合成器：用开源引擎，不自研 DSP
 
-- **纯 JS、不依赖 Web Audio**：输入（乐谱 + 采样率）→ 输出立体声 `Float32Array`。振荡器（正弦 / 锯齿 / 方波 / 三角 / 噪声）、包络（ADSR）、一个双二阶滤波器、一个反馈延迟、一个简单混响（Schroeder）、鼓的合成（kick = 下扫正弦，snare = 噪声 + 音调，hat = 高通噪声）。无随机性依赖：噪声用带种子的伪随机，所以**同一份乐谱 + 种子得到逐字节相同的 PCM**。
-- **为什么不直接用 Web Audio**：服务端导出路径是 Chrome 截图 + ffmpeg，没有 `OfflineAudioContext`；Go 不渲染。纯 JS 一个实现，Node、浏览器、Goja 都能跑，符合「核心逻辑一份，后端只做 I/O」（[architecture-review-2026-12.md](./architecture-review-2026-12.md) §1）。Web Audio 只用于**试听时的播放**（把 PCM 放进 `AudioBufferSourceNode`），不参与合成。
-- **性能**：一首 30 s、44.1 kHz 立体声、约 8 个同时发声的复音，每秒几十万次振荡器步进，Node 里亚秒到数秒；编辑器里放进 Web Worker，试听用「渲染到 N 秒处」的惰性分块。这是**估算，未实测**。
-- **位置**：乐谱格式、校验、展开、节拍网格是 core 的纯逻辑（和 `motionAudio.ts` 同层）；合成器是 `packages/export` 里的纯模块（它已有 `audio.ts` 的混音计划，且不依赖 core / 编辑器 / 服务端）。两者之间只传 plain 数据。是否要把合成器放进 core 是 §9 的开放问题（放 core 则 Goja 也能渲染，`go/core.js` 约 882 KB 还会再胖）。
+最初的设想是自己写一个纯 JS 合成器（振荡器 + 包络 + 滤波器）。**改为复用 [SpessaSynth](https://github.com/spessasus/spessasynth_core)（`spessasynth_core`，Apache-2.0）**：纯 JavaScript 的 SoundFont 合成器，**不依赖 Web Audio**，Node 与浏览器同一份代码，支持离线渲染到 `Float32Array`。理由：真实乐器采样的音色比手写合成器好得多（直接缓解 §0 说的"音色天花板"），省掉一个要长期维护的 DSP 模块，同时仍然满足"一份实现、三处一致"。
+
+- 乐谱 → 事件仍是我们自己的纯逻辑（core 的 `expandScore`，没有开源等价物：段落、能量、罗马数字和弦、鼓网格是本产品的格式）；事件已经是 MIDI 音符（音高、力度、起止），渲染器把它们喂给 SpessaSynth（`programChange` / `controllerChange` / `noteOn` / `noteOff`，每 128 采样一块），**不经过 MIDI 文件**。
+- **每次渲染用一个新的合成器实例**：用旧实例连渲两次，混响与声音的残余状态会让第二次不同；新实例两次渲染逐字节一致（`packages/export/test/score.test.ts` 检查）。同一引擎（V8）下跨进程相同；跨引擎的最后一位浮点可能不同，量化到 16 位后极少显现，**不承诺跨引擎逐字节**。
+- **音色库**：[MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)（MIT）裁成只含 `SCORE_INSTRUMENTS` 用到的 14 个预设（11 个 GM 音色 + 3 套鼓），`packages/export/assets/score-bank.sf3`，4.25 MB（原件 38 MB）；由 `scripts/build-score-bank.mjs` 从原件按固定 SHA-256 重新生成（输出逐字节可复现）。许可原文在 `packages/export/assets/score-bank.LICENSE.md`。
+- 乐谱的 `synth` 字段锁引擎与音色库版本（现在只有 1）；升级是新版本号，老乐谱继续用老版本渲染（§9 第 6 条的"默认锁版本"），旧版本的库留在包里直到决定淘汰。
+- 位置：`packages/export/src/score.ts`（只经子路径 `@dc/export/score` 引入，**不进 `@dc/export` 的主入口**，免得所有导出路径都背上这个依赖），音色库作为静态文件交给宿主取（编辑器随自己的静态资源提供，服务端从磁盘读），渲染函数收字节，不碰网络和文件系统。
+
+### 4.1.1 开源选型与许可核对（2026-12-23）
+
+| 候选 | 许可（证据） | 结论 |
+|---|---|---|
+| **SpessaSynth `spessasynth_core` 4.4.16** | Apache-2.0（[LICENSE](https://github.com/spessasus/spessasynth_core/blob/master/LICENSE)，npm `license` 字段）；依赖 `fflate`（MIT）、`stb-vorbis`（Apache-2.0，解 SF3 的 Vorbis） | **采用**：合成与（以后的）MIDI 读写；包 1.7 MB（压缩前），只在渲染时懒加载 |
+| **MuseScore General SoundFont**（裁剪） | MIT，原文见 [MuseScore_General_License.md](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General_License.md)：FluidR3（Frank Wen，MIT）+ 单声道转换（M. Cowgill）+ S. C. Collins 的改编，另有少数声明版权的乐器；**须保留版权声明**（已随文件放在 assets 里） | **采用**。它的样本来源表（`MuseScore_General_Sample_Sources.csv`）里有少量非 FluidR3 的乐器；我们的 14 个预设里的来源没有逐个核对，是**待核事项**（§11） |
+| GeneralUser GS（S. C. Collins） | 自有许可（[LICENSE](https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt)）：可自由用于音乐制作与软件，可改包装，但**样本来源作者自己说无法 100% 确认**，商用软件会有顾虑 | **不用**（许可更模糊，且 32 MB） |
+| Tone.js | MIT（npm） | **不用**：依赖 Web Audio；Node 没有 `OfflineAudioContext`，服务端渲染就得再起一次 Chrome，且各引擎的合成结果不同，违背"三处一致" |
+| abcjs | MIT | **不用于合成**：它是 ABC 记谱的解析与排版；我们的格式高于 ABC（段落、能量、和弦）。以后若要**导入 ABC**，可作为导入器 |
+| @tonejs/midi、midi-writer-js | MIT | **不引入**：SpessaSynth 自带 MIDI 读写（`BasicMIDI`、`MIDIBuilder`），以后的 MIDI 导出 / 导入用它，不多一个依赖 |
+| webaudio-tinysynth | Apache-2.0 | 不用：依赖 Web Audio |
+| node-web-audio-api | BSD-3-Clause | 不用：原生二进制，包体积 47 MB |
+| Strudel | AGPL-3.0 | **排除**：不能随 npm 包分发 |
+| FluidSynth / js-synthesizer | LGPL-2.1 | **排除**（动态库与 wasm 的链接义务不适合我们的分发方式） |
+| TimGM6mb、Arachno 等 | GPL / 非商用 | **排除** |
+
+**包体积**：新增 `assets/score-bank.sf3` 4.25 MB（提交进仓库一次；`scripts/bundle.mjs` 只拷它点名的东西，随服务端打包时要点名），`spessasynth_core` 约 1.7 MB 源码（服务端打包进 `server.mjs` / `cli.mjs`；浏览器端是懒加载的独立块，打开配乐才下载）。**默认关闭时对编辑器首屏没有影响**（懒加载，且入口不引用）。
 
 ### 4.2 片段怎么引用乐谱，渲染结果放哪
 
@@ -191,24 +213,37 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 - 依赖：不用 AGPL / GPL / NC 的库；采样音色（阶段 3）只收 CC0 / MIT 等能随 Apache-2.0 产品再分发的，逐个记来源；SoundFont 同理。
 - 风格上避免「模仿某首歌」的提示：skill 里写一条（让 Agent 不照着某首名曲的旋律写）。这是一条行为准则，不是技术保证。
 
-## 9. 需要用户决定（开放问题）
+## 9. 已定与仍开放
 
-1. **定位**：同意「现在不做 kind，作为 motion 的附属，乐谱格式保持独立」吗？**升格为 `music` kind 的触发条件**建议是：出现不带画面、只要一首曲子的使用场景（用户反馈或 issue），并且乐谱在 motion 里已跑通一轮。
-2. **命名**：「配乐」（用户词）+ `score`（文件）+ `music`（保留给将来的 kind），同意吗？
-3. **先 spike**：同意先做一周的丢弃式 spike，让 Agent 真写一份谱、你亲耳听过再决定做不做 MVP 吗？（本说明没有听过任何合成结果；所有「够用」的判断都是推测。）
-4. **与外部生成的关系**：A（乐谱）与 D（motion-music.md 的 MusicGen 卡片，暂缓）并存，还是 A 做成之后 D 就不再需要？
-5. **合成器的位置**：放 `packages/export`（浏览器 + Node，Go 不渲染，推荐）还是放 core（Goja 也能渲染，`go/core.js` 变胖）？
-6. **声音可重复性**：升级合成器是否允许老片子的声音改变？推荐**默认锁版本**（`synth` 字段，片子重开声音不变），代价是旧音色留在包里。
-7. **音色边界**：能接受「电子 / 极简 / 氛围」风格、不做写实钢琴 / 弦乐 / 人声吗？要写实则必须上 D 或采样包（体积、许可）。
-8. **范围**：slides 的背景音乐是否仍「暂不做」（motion-music.md §8）？
+用户已定：**定位**（附属 motion，乐谱格式独立）、**直接做 MVP（不做 spike）**、**用开源兼容方案**、**默认关闭，先内测**（§12）。其余按本说明的推荐默认推进，**都可以调**：
 
-## 10. 未验证
+| 问题 | 现在的取法 |
+|---|---|
+| 合成器放哪 | `packages/export`，经子路径引入；Go 不渲染，只在路径白名单接受 `scores/` |
+| 升级后老片子的声音 | 乐谱的 `synth` 字段锁版本；升级给新版本号 |
+| 音色边界 | 14 个 GM 音色 / 鼓（电子、极简、氛围、基础乐队）；写实弦乐、人声不做 |
+| 与外部生成（motion-music.md 阶段 3） | 并存，生成仍暂缓 |
+| slides / canvas 的声音 | 暂不做 |
+| 升格为 `music` kind 的触发 | 出现不带画面、只要一首曲子的使用场景，且乐谱在 motion 里已跑通 |
 
-- Agent 写乐谱的水平（尤其旋律）没有测过；spike 的第一件事。
-- 纯 JS 合成器的音质与速度没有原型，估算值。
-- 第三方库的许可（Strudel 的 AGPL、abcjs、各 SoundFont）只凭记忆，没有逐字核对；写进依赖前必须核。
-- 未实现、未改产品代码；本说明的字段名与命令名都是示意。
+## 10. 实施状态与未验证
+
+实施：见 #980 的阶段清单（格式与校验、渲染器与音色库、motion 引用与导出、Sound 轨与试听、skill 与示例）；本说明只写设计，不写进度。
+
+未验证：
+- Agent 写乐谱的水平（尤其旋律）要靠真实示例看（#980 阶段 5 会用 `tingly-design-one-sentence` 试）。
+- 音色库里 14 个预设的样本来源没有逐个核对（MuseScore General 的来源表里有非 FluidR3 的乐器），商用分发前要核。
+- 跨引擎（Node / Chrome / Safari）渲染的最后一位浮点是否一致没有测，只测了同一引擎下两次渲染逐字节一致。
+- 渲染速度：24 秒、四声部在 Node 里约 0.6 s（一次实测），浏览器没测。
 
 ## 11. 图
 
-没有单独画布：本说明的比较表和 §4 的数据流足够，且 [motion-music.md](./motion-music.md) 没有图。实施时按 [self-design.md](./self-design.md) 在 `projects/tingly-design-ui-canvas` 的 motion 板上画「Sound 轨的乐谱片段」和「配乐面板」。
+没有单独画布：本说明的比较表和 §4 的数据流足够。实施时按 [self-design.md](./self-design.md) 在 `projects/tingly-design-ui-canvas` 的 motion 板上画「Sound 轨的乐谱片段」和「配乐面板」。
+
+## 12. 默认关闭的功能开关（内测）
+
+配乐在内测期**默认不展示、不起用**；开关打开后才完整可用。
+
+- 开关：配置文件（`DC_CONFIG`）里的 `experimental.score: true`；环境变量 `DC_EXPERIMENTAL=score` 同效（可逗号分隔多个）。编辑器另有 URL 参数 `?score=1`（写入浏览器本地，`?score=0` 关掉），给连着没有这个配置的后端（例如嵌入 Tingly Box 的 Go 后端）的人内测；URL 参数只管界面、预览与浏览器导出，服务端的精确渲染看配置。
+- 关闭时：编辑器不画乐谱片段、配乐面板和试听入口；`audioIssues` 把 `scores/…` 的 `src` 仍当作不合法的音频路径（原有的普通音频行为不变）；服务端渲染与浏览器导出不混入乐谱；委托给 Claude Code 的提示和 skill 不提配乐（说明放在 `.claude/skills/motion/reference/score.md`，只在开关打开时由提示指给 Agent，SKILL.md 本身不链接它）；命令行 `score` 命令拒绝并说明如何打开。
+- 打开：见上；`pnpm e2e motion_score` 同时跑开与关两种状态。

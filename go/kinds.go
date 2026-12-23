@@ -59,6 +59,7 @@ func projectKind(dir *os.Root) string {
 var (
 	slideText     = regexp.MustCompile(`^(slides|layouts)/[A-Za-z0-9_-]{1,64}\.html$`)
 	sceneText     = regexp.MustCompile(`^scenes/[a-z0-9][a-z0-9-]{0,63}\.html$`)
+	scoreText     = regexp.MustCompile(`^scores/[A-Za-z0-9_-][A-Za-z0-9_-]{0,63}\.score\.json$`)
 	docTab        = regexp.MustCompile(`^tabs/[A-Za-z0-9_-]{1,64}\.md$`)
 	datasetText   = regexp.MustCompile(`^datasets/[A-Za-z0-9_-]{1,64}\.json$`)
 	dashPage      = regexp.MustCompile(`^files/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(html|css|js|json|md|txt)$`)
@@ -89,7 +90,7 @@ func tracked(kind, name string) bool {
 	case "slides":
 		return name == "deck.css" || slideText.MatchString(name) || installedText.MatchString(name) || linkedDash.MatchString(name) || embeddedBoard(name)
 	case "motion":
-		return sceneText.MatchString(name) || embeddedBoard(name)
+		return sceneText.MatchString(name) || scoreText.MatchString(name) || embeddedBoard(name)
 	case "docs":
 		return name == "comments.json" || docTab.MatchString(name) || installedText.MatchString(name)
 	case "dashboard":
