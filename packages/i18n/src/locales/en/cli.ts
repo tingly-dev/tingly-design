@@ -251,6 +251,7 @@ Options:
     labelClippedMore: 'a label in {{where}} is cut off by the edge of its chart: “{{text}}” (and {{more}} more); widen the margin',
   },
   slidesRules: {
+    platformText: 'text of {{size}}px on a {{width}}px WeChat page; a phone shows it too small, keep it at {{min}}px or more',
     placeholder: 'a placeholder is still on the slide: “{{text}}”',
     headingMoved: 'the heading “{{text}}” sits {{dy}} px down and {{dx}} px right of where {{others}} other slides of its kind put it',
   },
@@ -269,6 +270,7 @@ Options:
     'unclosed-tag': 'line {{line}}: <{{tag}}> is never closed',
     'stray-close': 'line {{line}}: </{{tag}}> closes nothing',
     'board-overlap': '{{file}} covers {{other}}; move one to a free spot',
+    'platform-text': 'text of {{size}}px on a {{width}}px WeChat page; a phone shows it too small, keep it at {{min}}px or more',
     'section-text': 'the section {{id}} has text, which turns it into a sticky note; give it a name instead',
     'section-size': 'the section {{id}} needs a width and height between {{min}} and {{max}}',
     'link-text': 'the link card {{id}} has text, which turns it into a sticky note and loses the link',

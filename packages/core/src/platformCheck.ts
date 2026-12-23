@@ -1,8 +1,10 @@
 import { contrastRatio } from './theme';
+import { wechatDarkContrast } from './platformDark';
 import { DOC_ELEMENTS, type DocElement } from './docDecor';
 import type { DocLook } from './docLook';
 import type { DsTokens } from './designSystem';
 import type { PlatformProfile } from './platformProfile';
+import { BOARD_SIZES } from './boardSizes';
 
 export type PlatformFinding =
   | { code: 'fonts'; severity: 'note' }
@@ -11,6 +13,7 @@ export type PlatformFinding =
   | { code: 'body'; severity: 'warn'; value: number; min: number; max: number }
   | { code: 'line'; severity: 'warn'; value: number; min: number }
   | { code: 'contrast'; severity: 'warn'; role: 'text' | 'link' | 'muted'; ratio: number; min: number }
+  | { code: 'darkContrast'; severity: 'warn'; role: 'text' | 'link' | 'muted'; ratio: number; min: number }
   | { code: 'refused'; severity: 'warn'; element: DocElement; value: string }
   | { code: 'wide'; severity: 'warn'; element: DocElement; px: number; column: number };
 
@@ -28,6 +31,13 @@ export function checkPlatform(profile: PlatformProfile, look: DocLook, tokens: P
       if (r !== null && r < profile.minContrast) out.push({ code: 'contrast', severity: 'warn', role, ratio: Math.floor(r * 10) / 10, min: profile.minContrast });
     }
   }
+  if (profile.id === 'wechat') {
+    // the platform's own dark mode turns a light page dark and dark text light; check what is left of the contrast (a model: platformDark.ts)
+    for (const [role, colour] of [['text', look.ink], ['link', look.link], ['muted', look.muted]] as const) {
+      const r = wechatDarkContrast(look.page || '#ffffff', colour);
+      if (r !== null && r < profile.minContrast) out.push({ code: 'darkContrast', severity: 'warn', role, ratio: Math.floor(r * 10) / 10, min: profile.minContrast });
+    }
+  }
   for (const el of DOC_ELEMENTS) {
     const css = look.decor[el];
     if (!css) continue;
@@ -39,4 +49,29 @@ export function checkPlatform(profile: PlatformProfile, look: DocLook, tokens: P
     }
   }
   return out;
+}
+
+/**
+ * Whether a page of this size is made for WeChat: one of the platform's own sizes (the cover 900×383, the sub image, the Channels
+ * covers …, the `wechat` group of `BOARD_SIZES`). A work may also declare it with `"platform": "wechat"` in canvas.json / deck.json.
+ */
+export function isWechatSize(w: number, h: number): boolean {
+  return BOARD_SIZES.some((p) => p.group === 'wechat' && p.size[0] === w && p.size[1] === h);
+}
+
+/** The smallest text on a WeChat page, as a share of its width: the phone shows a 900px cover at about 0.42×, and under 3% the lines are under 12pt. */
+export const WECHAT_MIN_TEXT = 0.03;
+
+/**
+ * The smallest `font-size: Npx` written in a page's markup that is under the platform's floor for a page this wide, with the floor; null
+ * when every size passes or none is written. A pure text scan (no layout), so the CLI check and the editor read the same.
+ */
+export function smallPlatformText(source: string, width: number): { size: number; min: number } | null {
+  const min = Math.round(width * WECHAT_MIN_TEXT);
+  let low: number | null = null;
+  for (const m of source.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/gi)) {
+    const v = Number(m[1]);
+    if (v < min && (low === null || v < low)) low = v;
+  }
+  return low === null ? null : { size: low, min };
 }

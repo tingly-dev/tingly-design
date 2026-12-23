@@ -7,6 +7,7 @@
 import { CANVAS_FILE, isBoardFile, type NoteEntry } from './canvas';
 import { SECTION_MAX, SECTION_MIN, linkTarget } from './canvasSections';
 import { PICTURE_SLOT } from './pictureSlot';
+import { isWechatSize, smallPlatformText } from './platformCheck';
 import { declaresTime, lintTimeSource, type TimeRule } from './timeLint';
 
 export type CanvasRule =
@@ -31,6 +32,7 @@ export type CanvasRule =
   | 'section-size'
   | 'link-text'
   | 'link-href'
+  | 'platform-text'
   | 'slot-in-loop'
   | TimeRule;
 
@@ -120,6 +122,7 @@ export function checkCanvas(files: CanvasFiles): CanvasIssue[] {
     order?: unknown;
     notes?: Record<string, NoteEntry>;
     pages?: { id: string }[];
+    platform?: unknown;
   } = {};
   if (files.canvas !== undefined) {
     try {
@@ -149,6 +152,15 @@ export function checkCanvas(files: CanvasFiles): CanvasIssue[] {
       seen.add(f);
     }
     for (const f of Object.keys(boards)) if (!seen.has(f)) add(CANVAS_FILE, lineOfKey('order'), 'order-missing', 'warning', { file: f });
+  }
+
+  // a board made for WeChat (one of its sizes, or the canvas says "platform": "wechat") is read on a phone: small text is lost
+  for (const [f, b] of Object.entries(boards)) {
+    const src = files.boards[f];
+    if (src === undefined || typeof b.w !== 'number' || typeof b.h !== 'number') continue;
+    if (index.platform !== 'wechat' && !isWechatSize(b.w, b.h)) continue;
+    const small = smallPlatformText(src, b.w);
+    if (small) add(f, 1, 'platform-text', 'warning', { size: small.size, min: small.min, width: b.w });
   }
 
   // a frame that covers another hides it and its name strip; a person or Claude moving one never should

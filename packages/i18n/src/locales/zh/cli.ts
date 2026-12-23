@@ -249,6 +249,7 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     labelClippedMore: '{{where}} 里有个标签被图的边缘裁掉了：“{{text}}”（还有 {{more}} 个）；把边距留宽一些',
   },
   slidesRules: {
+    platformText: '微信页面宽 {{width}}px，却有 {{size}}px 的文字；手机上会看不清，请至少 {{min}}px',
     placeholder: '页面上还留着占位文字：“{{text}}”',
     headingMoved: '标题“{{text}}”比同类的另外 {{others}} 页往下偏了 {{dy}} px、往右偏了 {{dx}} px',
   },
@@ -267,6 +268,7 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     'unclosed-tag': '第 {{line}} 行：<{{tag}}> 没有闭合',
     'stray-close': '第 {{line}} 行：</{{tag}}> 没有对应的开始标签',
     'board-overlap': '{{file}} 压住了 {{other}}；把其中一个挪到空处',
+    'platform-text': '微信页面宽 {{width}}px，却有 {{size}}px 的文字；手机上会看不清，请至少 {{min}}px',
     'section-text': '分区 {{id}} 带了 text，会变成便签；请改用 name 给它起名',
     'section-size': '分区 {{id}} 的宽高要在 {{min}} 到 {{max}} 之间',
     'link-text': '链接卡片 {{id}} 带了 text，会变成便签，链接也就没了',

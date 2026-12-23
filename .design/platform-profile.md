@@ -85,11 +85,21 @@
 
 ## 8. 官方校验器
 
-[wechatjs/verify-article-structure-spec](https://github.com/wechatjs/verify-article-structure-spec)：许可证是 **MIT**（Tencent，LICENSE 文件），与本项目的 Apache-2.0 兼容，可以用。但它的检测引擎依赖 puppeteer 的真实浏览器测量（宽度差异、`height:0`、行高叠字），要装一棵含 puppeteer / esbuild / mp-darkmode 的依赖树，并且 README 自己写明还没覆盖规范的字体检测与 `span[leaf]` / `section[nodeleaf]` 结构检测。本次没有接入：这个环境里不允许运行它的依赖安装，没做过的事不写成做过；也不把一棵 puppeteer 依赖树加进仓库依赖。要核对时在仓库外自己跑：克隆它，`cd cli && PUPPETEER_SKIP_DOWNLOAD=true npm install`，`PUPPETEER_EXECUTABLE_PATH=<chrome> npm run check <我们导出的 .html>`（页面用 `tingly-design export <doc> --as wechat` 存）。把结果写回本笔记，再决定是否做成可选的检查脚本。
+[wechatjs/verify-article-structure-spec](https://github.com/wechatjs/verify-article-structure-spec)：许可证 **MIT**（Tencent），与本项目 Apache-2.0 兼容。它的检测引擎依赖 puppeteer 的真实浏览器测量（宽度差异、`height:0`、行高叠字、负外边距），README 自己写明还没覆盖字体检测与 `span[leaf]` / `section[nodeleaf]` 结构检测。所以不放进仓库依赖，在仓库外按需跑：克隆它，`cd cli && PUPPETEER_SKIP_DOWNLOAD=true npm install`，`PUPPETEER_EXECUTABLE_PATH=<chrome-headless-shell> npm run check <导出的 .html>`（页面用 `tingly-design export <doc> --as wechat` 存，或 core 的 `markdownToWechat` 直接生成）。
+
+**实测（0.2.41）：** 对 `projects/tingly-design-wechat-doc` 的 `all-elements` 标签页（标题、列表、表格、代码、引用、图片占位、链接脚注）的公众号导出，用 Playwright 的 `chrome-headless-shell` 跑，结果 `isValid: true`，无违规。注意：普通完整 Chrome 在这个沙箱里启动即崩溃，要用 headless shell；它没有覆盖 `:::` 容器（样例页里没有）。这只说明我们的内联结构没有触到它已实现的规则，不等于通过后台实测。
 
 ## 9. 还开着
 
 - **后台实测**（`data:` 图片、`overflow-x`、嵌套列表、深色模式的真实表现）仍没有账号可测，档案里的数值是官方规范与第三方一致说法，不是测量；上面的官方校验器是校准的现成工具。
 - 文档编辑器认识容器（§7 的折衷）；`labels` 现在只有三个，`card` 与 `center` 没有标签。
-- 画布 / 幻灯片的公众号尺寸（`boardSizes.ts`）与这个档案互不相识；要不要让声明了平台的系统在这些类型里也检查，等有人要。
-- 深色模式的真实对比度没有检查，只给一条提示（平台自己的算法在 `mp-darkmode`，要对真实结果做检查得用它）。
+- 封面的安全区（头图在信息流里被裁成 1:1 的中间部分）还没检查；画布 / 幻灯片只查小字（§10）。
+- 深色模式的反色是模型（§11），用 `mp-darkmode` 的真实算法校准是下一步。
+
+## 10. 画布与幻灯片的公众号尺寸
+
+`boardSizes.ts` 的 `wechat` 组（封面 900×383、次图、引导图、视频号封面…）现在与档案相识：`isWechatSize(w, h)`，或 canvas.json / deck.json 顶层写 `"platform": "wechat"`，该作品的画板 / 页面就会被检查（`checkCanvas` 的 `platform-text`，幻灯片在 `check` 的 `platformText`，同一个纯函数 `smallPlatformText`）。规则只有一条：页内写明的 `font-size` 小于页宽的 3% 就警告——手机上 900px 的封面约缩到 0.42 倍，再小的字读不出来。只扫文本，不做布局；不是错误，是警告。系统声明了 platform 并不会改动画布的尺寸，也不挡人选别的尺寸。
+
+## 11. 深色模式模型
+
+平台没有公开它的反色算法，公开的只有定性的说法：浅底变深、深字变浅、色相不变，作者可用属性自己指定。`platformDark.ts` 把它做成 HSL 明度映射：底（`ground`）明度 L 映为不超过 `0.1 + 0.2(1-L)`，字（`text`）映为不低于 `0.55 + 0.25(1-L)`，饱和度略收；已经够深的底、够亮的字保持原样。纯白页得 #1a1a1a，近黑字得 #cccccc，贴近平台自己的深色页（#191919）与文字。`checkPlatform` 用它给出 `darkContrast`：正文、链接、次要文字在转换后对页面的对比度低于档案的 `minContrast` 就警告。这是**我们的模型，不是平台的滤镜**，数值是调出来的；它帮人发现"浅蓝链接反色后只有 3.3:1"这类问题，不替代在后台的深色模式里看一眼。
