@@ -1,6 +1,6 @@
 # 项目级版本历史
 
-状态：**已实施**。测试在 `e2e/versions.py`，纯规则在 `packages/core/test/versions.test.ts`。Go 后端（`go/versions.go`、`go/tabhistory.go`）按同一磁盘格式实现并声明 `history`：清单、对象库与文档页签快照与 Node 互通，差异、相同判断、保留规则和页数由 core 代码经 Goja 执行（`go/core.js`）；Go 没有配置文件，节流与保留取 Node 默认值。
+状态：**已实施**。测试在 `e2e/versions.py`，纯规则在 `packages/core/test/versions.test.ts`。Go 后端（`go/versions.go`、`go/tabhistory.go`）按同一磁盘格式实现并声明 `history`：清单、对象库与文档页签快照与 Node 互通，差异、相同判断、保留规则和页数由 core 代码经 Goja 执行（`go/core.js`）；Go 没有配置文件，节流与保留由宿主经 `Options.Versions`（`keep`、`days`、`every`、`debounce`，零值取默认 30 / 30 天 / 5 分钟 / 1.5 秒）给出，对应 Node 的 `CONFIG.versions`。恢复时磁盘上多出的文件若是项目的索引文件（`doc.json` 等）则两端都保留：索引是项目的身份，删掉后项目打不开，也就无法再撤销这次恢复。
 
 ## 1. 要解决的问题
 

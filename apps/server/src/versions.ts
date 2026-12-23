@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import { NODE_MODULES_DIR, RENDERS_DIR, isHiddenName, outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDetail, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
+import { INDEX_FILE, NODE_MODULES_DIR, RENDERS_DIR, isHiddenName, outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDetail, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
 import { CONFIG } from './config';
 import { publish, record } from './hub';
 import { logInfo } from './log';
@@ -328,8 +328,11 @@ async function restoreLocked(project: string, id: string, summary: string): Prom
       binary++;
     }
   }
+  const index = kindOfSync(dir);
   for (const rel of Object.keys(current)) {
     if (rel in manifest.files) continue;
+    // the index file is the project's identity: without it the project cannot be opened to undo this restore (same as Go)
+    if (index && rel === INDEX_FILE[index]) continue;
     if (isTracked(rel)) {
       const before = await readFile(mappedFile(project, rel) ?? join(dir, rel), 'utf8').catch(() => null);
       await removeFile(project, rel);

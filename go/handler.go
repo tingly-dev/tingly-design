@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"time"
 )
 
 // Options configures one independent mount. No environment variables are read.
@@ -27,6 +26,8 @@ type Options struct {
 	// (git.go): it turns on the git capability. Only the project's own
 	// repository (its folder) is used, never one around it. Nil leaves Git off.
 	Git GitRunner
+	// Versions tunes version history (Node's `versions` config); zero fields keep the defaults.
+	Versions VersionOptions
 }
 
 // Handler owns its project root and sessions. Construct with NewHandler; do not copy.
@@ -45,7 +46,7 @@ type Handler struct {
 	pages       PageRenderer
 	links       *links
 	absRoot     string
-	versions    versions
+	versions    *versions
 	gitRun      GitRunner
 	gitRoot     string // the projects folder's real path, when Git is on
 }
@@ -86,7 +87,7 @@ func NewHandler(opts Options) (*Handler, error) {
 		}
 		h.gitRun, h.gitRoot = opts.Git, realPath(abs)
 	}
-	h.versions = versions{timers: map[string]*time.Timer{}, every: versionEvery, wait: versionDebounce}
+	h.versions = newVersions(opts.Versions)
 	h.routes = h.handler()
 	h.closeRoot = sync.OnceValue(func() error {
 		close(h.done)
