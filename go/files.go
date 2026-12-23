@@ -134,7 +134,7 @@ func checkPath(dir *os.Root, name string) error {
 
 func checkDirs(dir *os.Root, d string) error {
 	for ; d != "."; d = path.Dir(d) {
-		if path.Base(d) == "node_modules" || strings.HasPrefix(path.Base(d), ".") {
+		if path.Base(d) == nodeModulesDir || strings.HasPrefix(path.Base(d), ".") {
 			return fs.ErrInvalid
 		}
 		info, err := dir.Lstat(d)

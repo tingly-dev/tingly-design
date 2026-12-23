@@ -34,6 +34,7 @@ import {
   type DatasetJson,
   type QuerySource,
   type Table,
+  NODE_MODULES_DIR,
 } from '@dc/core';
 import { HttpError, PROJECTS_DIR, isProjectName, isUnusableSymlink, kindOf, linkedProjects, projectDir, resolveKey } from './store';
 import { callTool } from './connectors';
@@ -58,7 +59,7 @@ const MAX_BYTES = 1024 ** 3;
 /** Every file under a folder, `/`-separated, dot files included (the archive rules decide). */
 async function walkAll(dir: string, base = dir, out: string[] = []): Promise<string[]> {
   for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-    if (e.name === '.git' || e.name === 'node_modules') continue;
+    if (e.name === '.git' || e.name === NODE_MODULES_DIR) continue;
     const p = join(dir, e.name);
     if (e.isDirectory()) await walkAll(p, base, out);
     else if (e.isFile()) out.push(relative(base, p).split(sep).join('/'));

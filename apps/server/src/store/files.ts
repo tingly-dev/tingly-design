@@ -1,6 +1,6 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import type { FileState } from '@dc/core';
+import { NODE_MODULES_DIR, isHiddenName, type FileState } from '@dc/core';
 import { HttpError, assetRel, entryRel, kindOf, safeRel, showPath, walk } from './paths';
 import { isGone, linkedDir, notifyProjectWritten, ownWrites, projectDir } from './state';
 import { versionOf } from './write';
@@ -97,7 +97,7 @@ export async function listProjectEntries(name: string): Promise<{ path: string; 
       return;
     }
     for (const e of entries) {
-      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
+      if (isHiddenName(e.name) || e.name === NODE_MODULES_DIR) continue;
       const p = join(d, e.name);
       if (e.isDirectory()) await visit(p);
       else {

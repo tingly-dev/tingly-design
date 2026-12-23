@@ -1,5 +1,6 @@
 import type { ProjectKind } from './kinds';
 import { INDEX_FILE } from './launcher';
+import { INDEX_PRIORITY, NODE_MODULES_DIR, RENDERS_DIR, isHiddenName } from './projectFiles';
 
 /**
  * A whole project as one .zip, to hand to someone, move to another machine or
@@ -34,8 +35,6 @@ export interface ArchiveOptions {
 }
 
 /** Which kind a folder is, from the files at its top, in the order the server checks them. */
-export const INDEX_PRIORITY = ['slides', 'dashboard', 'docs', 'motion', 'design', 'design-system'] as const satisfies readonly ProjectKind[];
-
 export function kindOfFiles(files: Iterable<string>): ProjectKind | null {
   const top = new Set(files);
   for (const kind of INDEX_PRIORITY) if (top.has(INDEX_FILE[kind])) return kind;
@@ -49,10 +48,10 @@ export function kindOfFiles(files: Iterable<string>): ProjectKind | null {
  */
 export function archiveKeeps(rel: string, opts: Pick<ArchiveOptions, 'journal'>): boolean {
   const parts = rel.split('/');
-  if (parts.some((p) => p === '' || p === '..' || p === 'node_modules')) return false;
-  if (parts[0] === 'renders') return false;
+  if (parts.some((p) => p === '' || p === '..' || p === NODE_MODULES_DIR)) return false;
+  if (parts[0] === RENDERS_DIR) return false;
   if (rel === '.journal.jsonl') return opts.journal;
-  return !parts.some((p) => p.startsWith('.'));
+  return !parts.some(isHiddenName);
 }
 
 /** The design system projects a canvas or deck installed, by name (`artifact: "projects/<name>"` in its index). */

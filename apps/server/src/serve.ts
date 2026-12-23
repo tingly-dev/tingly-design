@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { serve } from '@hono/node-server';
 import chokidar from 'chokidar';
-import { type Actor } from '@dc/core';
+import { NODE_MODULES_DIR, isHiddenName, type Actor } from '@dc/core';
 import { app } from './app';
 import { afterDsChange } from './routes/shared';
 import { CONFIG, CONFIG_WARNINGS, ensureConfigFile } from './config';
@@ -195,7 +195,7 @@ function watchProjects() {
   /** A file of a project the editor does not track (a tool's data beside the project's own files): still not internal. */
   const isPlainEntry = (rel: string) => {
     const parts = rel.split('/');
-    return !!rel && !rel.includes('..') && !parts.some((p) => p.startsWith('.') || p === 'node_modules');
+    return !!rel && !rel.includes('..') && !parts.some((p) => isHiddenName(p) || p === NODE_MODULES_DIR);
   };
 
   const isAsset = (rel: string) => {

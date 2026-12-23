@@ -55,7 +55,7 @@ func validEntry(name string) bool {
 		return false
 	}
 	for part := range strings.SplitSeq(name, "/") {
-		if strings.HasPrefix(part, ".") || strings.EqualFold(part, "node_modules") {
+		if strings.HasPrefix(part, ".") || strings.EqualFold(part, nodeModulesDir) {
 			return false
 		}
 	}

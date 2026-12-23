@@ -1,7 +1,7 @@
 import { rm, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { hasLookDescription, type TFunction } from '@dc/i18n';
-import { DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss, dsGenerated, dsGeneratedReads, lookOf, parseDsIndex, resolveTokens, withConsumingGuide } from '@dc/core';
+import { NODE_MODULES_DIR, isHiddenName, DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss, dsGenerated, dsGeneratedReads, lookOf, parseDsIndex, resolveTokens, withConsumingGuide } from '@dc/core';
 import { listProjectEntries, removeFile } from './files';
 import { assetRel } from './paths';
 import { projectDir } from './state';
@@ -103,7 +103,7 @@ export async function listAssets(name: string): Promise<{ path: string; size: nu
     }
     const pending: Promise<{ path: string; size: number } | null>[] = [];
     for (const e of entries) {
-      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
+      if (isHiddenName(e.name) || e.name === NODE_MODULES_DIR) continue;
       const p = join(d, e.name);
       if (e.isDirectory()) await visit(p);
       else {
