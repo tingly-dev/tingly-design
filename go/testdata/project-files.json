@@ -1,5 +1,5 @@
 {
-  "about": "One project tree both backends list; go/project_files_test.go and apps/server/test/projectFiles.test.ts build it and compare each site with the listing below. Where the two backends differ today, the difference is written out per backend (.design/project-files.md).",
+  "about": "One project tree both backends list; go/project_files_test.go and apps/server/test/projectFiles.test.ts build it and compare each site with the listing below. The backends agree on every site (.design/project-files.md).",
   "files": [
     "doc.json",
     "tabs/a.md",
@@ -23,45 +23,97 @@
   ],
   "expect": {
     "versions": [
-      "NODE_MODULES/up.js",
       "Renders/Upper.png",
       "data/doc.json",
       "doc.json",
       "notes/readme.txt",
       "tabs/a.md",
-      "uploads/pic.png"
+      "uploads/pic.png",
+      "uploads/renders/x.png"
     ],
-    "filesPane": {
-      "node": [
-        "NODE_MODULES/up.js",
-        "Renders/Upper.png",
-        "data/doc.json",
-        "data/inner/deck.json",
-        "data/inner/x.csv",
-        "doc.json",
-        "notes/readme.txt",
-        "renders/out.mp4",
-        "sub/deck.json",
-        "sub/slides/s.html",
-        "tabs/a.md",
-        "uploads/pic.png",
-        "uploads/renders/x.png"
-      ],
-      "go": [
-        "Renders/Upper.png",
-        "doc.json",
-        "notes/readme.txt",
-        "renders/out.mp4",
-        "tabs/a.md",
-        "uploads/pic.png",
-        "uploads/renders/x.png"
-      ]
-    }
+    "filesPane": [
+      "Renders/Upper.png",
+      "data/doc.json",
+      "doc.json",
+      "notes/readme.txt",
+      "renders/out.mp4",
+      "tabs/a.md",
+      "uploads/pic.png",
+      "uploads/renders/x.png"
+    ]
   },
-  "differences": [
-    "files pane: Node lists a nested sub-project (sub/, data/inner/) and any folder holding an index file inside a reserved folder (data/doc.json); Go skips both (checkDirs)",
-    "files pane: Go matches node_modules case-insensitively (NODE_MODULES/), Node does not",
-    "files pane: neither leaves renders/ out (versions, zip and copies do)",
-    "versions: Node and Go agree"
+  "paths": [
+    {
+      "path": "notes/a.txt",
+      "view": true,
+      "share": true
+    },
+    {
+      "path": "renders/out.mp4",
+      "view": true,
+      "share": false
+    },
+    {
+      "path": "uploads/renders/x.png",
+      "view": true,
+      "share": true
+    },
+    {
+      "path": "Renders/Upper.png",
+      "view": true,
+      "share": true
+    },
+    {
+      "path": "node_modules/p/i.js",
+      "view": false,
+      "share": false
+    },
+    {
+      "path": "uploads/Node_Modules/i.js",
+      "view": false,
+      "share": false
+    },
+    {
+      "path": ".git/config",
+      "view": false,
+      "share": false
+    }
+  ],
+  "folders": [
+    {
+      "name": "sub",
+      "entries": [
+        "deck.json"
+      ],
+      "nested": true
+    },
+    {
+      "name": "inner",
+      "entries": [
+        "doc.json"
+      ],
+      "nested": true
+    },
+    {
+      "name": "data",
+      "entries": [
+        "doc.json"
+      ],
+      "nested": false
+    },
+    {
+      "name": "uploads",
+      "entries": [
+        "deck.json"
+      ],
+      "nested": false
+    },
+    {
+      "name": "notes",
+      "entries": [
+        "a.md"
+      ],
+      "nested": false
+    }
   ]
 }

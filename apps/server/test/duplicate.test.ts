@@ -82,7 +82,9 @@ it('excludes other kinds, nested projects, credentials, local state and links', 
   await symlink(join(root, 'original/doc.json'), join(dir, 'uploads/leak.json'));
   await link(join(dir, '.image.json'), join(dir, 'uploads/hard.json'));
   expect((await copy('filtered')).status).toBe(200);
-  expect(await readdir(join(root, 'filtered-copy'))).toEqual(['canvas.json']);
+  // renders/ is local output only at the project root: a picture kept in uploads/renders/ is the person's, so it is copied
+  expect((await readdir(join(root, 'filtered-copy'))).sort()).toEqual(['canvas.json', 'uploads']);
+  expect(await readdir(join(root, 'filtered-copy/uploads'))).toEqual(['renders']);
 });
 
 it('rejects unauthorized, malformed, unmanaged and invalid sources without leaving a copy', async () => {

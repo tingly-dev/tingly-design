@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -101,12 +100,7 @@ func archiveAllowed(kind, name string) bool {
 	if !allowed || privateCopyPath(kind, name) {
 		return false
 	}
-	for part := range strings.SplitSeq(name, "/") {
-		if strings.EqualFold(part, rendersDir) {
-			return false
-		}
-	}
-	return true
+	return !isRootRenders(name)
 }
 
 func validContent(kind, name string, b []byte) bool {
@@ -245,7 +239,7 @@ func addArchiveFolder(ctx context.Context, z *zip.Writer, dir *os.Root, name, ki
 			return ctx.Err()
 		}
 		if d.IsDir() {
-			if rel != "." && (!validEntry(rel) || strings.EqualFold(path.Base(rel), rendersDir) || checkDirs(dir, rel) != nil) {
+			if rel != "." && (!validEntry(rel) || isRootRenders(rel) || checkDirs(dir, rel) != nil) {
 				return fs.SkipDir
 			}
 			return nil

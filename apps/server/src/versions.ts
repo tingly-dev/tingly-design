@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import { INDEX_FILE, NODE_MODULES_DIR, RENDERS_DIR, isHiddenName, outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDetail, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
+import { INDEX_FILE, isNestedProjectFolder, isProjectFilePath, outlineProject, pruneVersions, sameFiles, versionDiff, type VersionDetail, type VersionFileDiff, type VersionFiles, type VersionMeta, type VersionTrigger } from '@dc/core';
 import { CONFIG } from './config';
 import { publish, record } from './hub';
 import { logInfo } from './log';
 import { FILE_TAB, mappedFile } from './store/fileDocs';
-import { entryRel, isSubSkipped, isTracked, kindOfSync, projectDir, removeFile, withLock, writeAtomic } from './store';
+import { entryRel, isTracked, kindOfSync, projectDir, removeFile, withLock, writeAtomic } from './store';
 
 /**
  * Project-level versions (.design/version-history.md): every snapshot is a manifest of the project's
@@ -70,11 +70,12 @@ export async function scanPaths(project: string): Promise<string[]> {
       return;
     }
     for (const e of entries) {
-      if (isHiddenName(e.name) || e.name === NODE_MODULES_DIR || e.name === RENDERS_DIR) continue;
+      const rel = relative(dir, join(d, e.name)).split(sep);
+      if (!isProjectFilePath(rel, 'share')) continue;
       const p = join(d, e.name);
       if (e.isDirectory()) {
         // a project of its own inside this one is not this project's file
-        if (!isSubSkipped(e.name) && kindOfSync(p)) continue;
+        if (isNestedProjectFolder(e.name, await readdir(p).catch(() => []))) continue;
         await visit(p);
       } else {
         out.push(relative(dir, p).split(sep).join('/'));

@@ -30,6 +30,35 @@ export const isHiddenName = (name: string): boolean => name.startsWith('.');
 /** A folder name a sub-project cannot have: hidden, or one of a project's own folders. */
 export const isSubSkipped = (folder: string): boolean => isHiddenName(folder) || SUB_RESERVED_SET.has(folder);
 
+/** A dependency folder name, matched without regard to case: on macOS and Windows `Node_Modules` is the same folder, so a case-sensitive test would let it through. */
+export const isNodeModulesName = (name: string): boolean => name.toLowerCase() === NODE_MODULES_DIR;
+
+/**
+ * Whether a path inside a project (its `/`-separated segments) is the project's own file. This is
+ * the one verdict every walk agrees on; `purpose` is the only thing that changes it:
+ * - `view`: the files pane, which lists what is in the folder (a render may be fetched from there);
+ * - `share`: snapshots, zips and copies, which leave out what belongs to this machine.
+ * Hidden segments and `node_modules` (any case) are out at any depth for both. `renders/` is only
+ * the folder the project's own renders go in, so it is out of `share` at the project root and
+ * nowhere else (`uploads/renders/x.png` is the person's picture) and only as that exact name.
+ * Nested sub-projects are a property of the folder tree, not the path: see `isNestedProjectFolder`.
+ */
+export function isProjectFilePath(segments: readonly string[], purpose: 'view' | 'share'): boolean {
+  if (segments.some((s) => isHiddenName(s) || isNodeModulesName(s))) return false;
+  return !(purpose === 'share' && segments[0] === RENDERS_DIR);
+}
+
+/**
+ * Whether a folder named `name` that holds `entries` is a project of its own, so not its parent's
+ * files: it holds an index file and is not one of the project's own folders (`data/doc.json` is a
+ * dashboard's data). Every walk and path check uses this, so no place sees a different set.
+ */
+export function isNestedProjectFolder(name: string, entries: Iterable<string>): boolean {
+  if (isSubSkipped(name)) return false;
+  const have = new Set(entries);
+  return Object.values(INDEX_FILE).some((f) => have.has(f));
+}
+
 /** What the Go backend reads (`go/project_rules.json`); the generator writes this value and `--check` compares it. */
 export function projectFileRules() {
   return {
