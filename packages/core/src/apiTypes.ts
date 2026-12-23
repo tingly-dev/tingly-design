@@ -175,6 +175,8 @@ export interface Health {
   ok: boolean;
   /** image generation is set up (the server's /images route works) */
   imageGen?: boolean;
+  /** features in trial the server has switched on (`.design/music-score.md` §12); absent = none */
+  experimental?: { score?: boolean };
   claudeCli: boolean;
   projectsDir: string;
   /** the projects folder as a full path (`~/…` under the home folder) */

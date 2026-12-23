@@ -33,6 +33,8 @@ export function useMotionExport(p: {
   sceneName: (from: number) => string;
   /** the piece's cover, when it has one */
   cover?: MotionCoverSpec;
+  /** the text of each score file, by path (empty while scores are off) */
+  scores?: Record<string, string>;
 }) {
   const { t } = useTranslation();
   const { motion, fmt, info, playScenes, base, project, control, cover } = p;
@@ -102,7 +104,7 @@ export function useMotionExport(p: {
         download(name(ext), await api.renderedBlob(project, file, ctl.signal));
         toast(doneMessage(name(ext), report as ExportReport));
       } else {
-        const inputs = await exportInputs(motion, fontScenes, base);
+        const inputs = await exportInputs(motion, fontScenes, base, p.scores);
         // the cover is embedded as the file's cover picture; the box in the dialog adds it as frame 0 too
         const r = await control.current!.exportVideo({ format: o.format, width: o.width === W0 ? undefined : o.width, height: o.height === H0 ? undefined : o.height, fps: o.fps === info.fps ? undefined : o.fps, quality: o.quality, from: o.from, to: o.to, ...inputs, cover, coverFirst: o.coverFirst === true }, progress, ctl.signal);
         download(name(r.ext), r.blob);

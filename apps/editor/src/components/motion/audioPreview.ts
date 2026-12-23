@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioPlan } from '@dc/export';
 import type { MotionAudio } from '@dc/core';
+import { drawScore, isScorePath } from './scoreAudio';
 
 export interface AudioPreview {
   /** Play the piece's sound from `fromMs` (finished-video milliseconds), in step with the stage. */
@@ -20,7 +21,8 @@ export interface AudioPreview {
   durations: Map<string, number>;
 }
 
-export function useAudioPreview(o: { clips: MotionAudio[]; base: string; muted: boolean }): AudioPreview {
+/** `scores`: the text of each score file the piece may name, by path (empty while scores are off). */
+export function useAudioPreview(o: { clips: MotionAudio[]; base: string; muted: boolean; scores?: Record<string, string> }): AudioPreview {
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [durations, setDurations] = useState<Map<string, number>>(new Map());
   const ctx = useRef<AudioContext | null>(null);
@@ -34,6 +36,8 @@ export function useAudioPreview(o: { clips: MotionAudio[]; base: string; muted: 
   const clips = useRef(o.clips);
   const base = useRef(o.base);
   const muted = useRef(o.muted);
+  const scores = useRef(o.scores ?? {});
+  scores.current = o.scores ?? {};
   clips.current = o.clips;
   base.current = o.base;
   muted.current = o.muted;
@@ -65,19 +69,31 @@ export function useAudioPreview(o: { clips: MotionAudio[]; base: string; muted: 
     clock.current = null;
   };
 
+  /** a score's buffer is kept under its text, so an edit to the score is heard at once */
+  const keyOf = (src: string) => (isScorePath(src) && scores.current[src] !== undefined ? `${src}\n${scores.current[src]}` : src);
   const load = (src: string): Promise<AudioBuffer | null> => {
-    const have = buffers.current.get(src);
+    const k = keyOf(src);
+    const have = buffers.current.get(k);
     if (have) return Promise.resolve(have);
-    const pending = loading.current.get(src);
+    const pending = loading.current.get(k);
     if (pending) return pending;
     const p = (async () => {
       const c = ensure();
       if (!c) return null;
       try {
-        const r = await fetch(new URL(src, base.current).href);
-        if (!r.ok) throw new Error(String(r.status));
-        const buffer = await c.decodeAudioData(await r.arrayBuffer());
-        buffers.current.set(src, buffer);
+        let buffer: AudioBuffer;
+        if (isScorePath(src)) {
+          const sound = scores.current[src] !== undefined ? await drawScore(scores.current[src]) : null;
+          if (!sound) throw new Error('score');
+          buffer = c.createBuffer(2, sound.left.length, sound.sampleRate);
+          buffer.copyToChannel(sound.left, 0);
+          buffer.copyToChannel(sound.right, 1);
+        } else {
+          const r = await fetch(new URL(src, base.current).href);
+          if (!r.ok) throw new Error(String(r.status));
+          buffer = await c.decodeAudioData(await r.arrayBuffer());
+        }
+        buffers.current.set(k, buffer);
         setDurations((d) => new Map(d).set(src, buffer.duration));
         setMissing((m) => (m.has(src) ? new Set([...m].filter((x) => x !== src)) : m));
         return buffer;
@@ -85,15 +101,15 @@ export function useAudioPreview(o: { clips: MotionAudio[]; base: string; muted: 
         setMissing((m) => new Set(m).add(src));
         return null;
       } finally {
-        loading.current.delete(src);
+        loading.current.delete(k);
       }
     })();
-    loading.current.set(src, p);
+    loading.current.set(k, p);
     return p;
   };
 
   // read every file the piece names as soon as it opens (after the first render, so the page is not blocked)
-  const key = JSON.stringify(o.clips.map((c) => [c.src, c.muted ?? false]));
+  const key = JSON.stringify(o.clips.map((c) => [c.src, c.muted ?? false, isScorePath(c.src) ? o.scores?.[c.src] : 0]));
   useEffect(() => {
     for (const c of clips.current) if (c.src && c.muted !== true) void load(c.src);
     // a clip removed while it plays stops with the edit
@@ -126,7 +142,7 @@ export function useAudioPreview(o: { clips: MotionAudio[]; base: string; muted: 
     const lead = 0.03;
     const at = c.currentTime + lead;
     for (const p of plan) {
-      const buffer = buffers.current.get(p.src);
+      const buffer = buffers.current.get(keyOf(p.src));
       if (!buffer) {
         void load(p.src);
         continue;

@@ -1,3 +1,4 @@
+import { experimentalOn } from './experimental';
 import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
@@ -318,7 +319,9 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   const fileDoc = fileDocOf(project);
   const images = !fileDoc && imageOn && agentMakesImages(kind);
   const refs = fileDoc ? { dirs: [], closed: [], note: '' } : referenceArgs(absProject, readRefs(project));
-  const notes = fileDoc ? [fileDocNote(fileDoc.file)] : [refs.note, subNote(absProject)];
+  // soundtrack scores are in trial: only while they are on does the run hear of them (`.design/music-score.md` §12)
+  const scoreNote = !fileDoc && kind === 'motion' && experimentalOn.score() ? `Soundtrack: this deployment can play music you write as a score. For background music under the piece, read ${join(ROOT, '.claude', 'skills', 'motion', 'reference', 'score.md')} first, then write scores/<id>.score.json and add it to motion.json's audio as a clip whose src is that file. Without a request for music, do not add any.` : '';
+  const notes = fileDoc ? [fileDocNote(fileDoc.file)] : [refs.note, subNote(absProject), scoreNote];
   // the run's file boundary (.design/agent-scope.md): it changes only this project's folder (and a file doc's one file) and reads only what it is given
   const folders = scopeFolders(absProject, join(ROOT, '.claude', 'skills'), refs, fileDoc ? undefined : linkedProjects().get(project));
   const brief = agentBrief({ kind, project, dir, absProject, skillFile, ask: req, replyLanguage: replyLanguage(lang), notes, kindTools: true, newProject: !fileDoc, images, cli, ...folders, ...(fileDoc ? { files: bothForms([fileDoc.file]) } : {}) });

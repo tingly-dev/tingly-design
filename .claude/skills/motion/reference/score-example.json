@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "synth": 1,
+  "title": "One sentence",
+  "bpm": 120,
+  "meter": [4, 4],
+  "key": "A minor",
+  "swing": 0,
+  "sections": [
+    { "name": "type", "bars": 3, "energy": 0.35 },
+    { "name": "spread", "bars": 3, "energy": 0.7 },
+    { "name": "night", "bars": 2, "energy": 1 },
+    { "name": "title", "bars": 3, "energy": 0.5 }
+  ],
+  "parts": [
+    { "id": "pad", "inst": "pad.warm", "chords": "i VI III VII", "per": "1bar", "voicing": "open", "vol": 0.6 },
+    { "id": "bell", "inst": "bell", "in": ["type"], "vol": 0.4, "notes": "E5/4 r/4 A5/4 r/4 C6/2 r/2" },
+    { "id": "bass", "inst": "bass.sub", "follow": "pad", "rhythm": "x...x...x.f.x...", "in": ["spread", "night"], "vol": 0.7 },
+    { "id": "drums", "inst": "drums.electronic", "in": ["spread", "night"], "vol": 0.7,
+      "pattern": { "kick": "x...x...x...x...", "hat": "..x...x...x...x.", "snare": "....x.......x..." } },
+    { "id": "hats", "inst": "drums.electronic", "in": ["night"], "vol": 0.5,
+      "pattern": { "hat": "x.x.x.x.x.x.x.x." } },
+    { "id": "arp", "inst": "pluck", "chords": "i VI III VII", "per": "1bar", "style": "arp", "in": ["spread", "night"], "vol": 0.5 },
+    { "id": "lead", "inst": "lead.saw", "in": ["night"], "vol": 0.6, "notes": "A4/8 C5/8 E5/4 D5/8 C5/8 A4/4" },
+    { "id": "end", "inst": "keys.ep", "in": ["title"], "vol": 0.5, "notes": "A4/2 E5/2 A5/1" }
+  ],
+  "master": { "volume": 0.8, "fadeOut": 2, "reverb": 0.25 }
+}

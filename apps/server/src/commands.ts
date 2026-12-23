@@ -5,15 +5,17 @@
  * never drift (.design/cli.md §4). Imported after the environment is settled (`DC_PROJECTS`).
  */
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, resolve, sep } from 'node:path';
-import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, BOARD_GROUPS, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, isScorePath, parseScore, scoreBeatTable, scoreIssues, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, BOARD_GROUPS, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
 import type { Ctx, Project } from './commandContext';
 import { call, EditorError, findEditor, ownEditor } from './running';
+import { experimentalOn } from './experimental';
+import { renderScoreFile } from './scoreRender';
 import { createProject, HttpError, isProjectName, isSymlinkEntry, isUnusableSymlink, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
 
 export type Kind = ProjectKind;
@@ -349,7 +351,7 @@ export async function history(ctx: Ctx, p: Project, o: { since?: string; limit?:
 
 /** The problems the editor would show; with `snapshots`, also a picture of everything, each one that fails added as a problem. */
 export async function check(ctx: Ctx, p: Project, o: { snapshots?: boolean; out?: string; pick?: Pick<ExportOptions, 'board' | 'slide' | 'tab' | 'view'>; format?: string[] } = {}) {
-  const problems = checkProject(p.kind, await texts(p.dir), { present: (rel) => existsSync(resolve(p.dir, rel)) });
+  const problems = checkProject(p.kind, await texts(p.dir), { present: (rel) => existsSync(resolve(p.dir, rel)), scores: experimentalOn.score() });
   const pictures = o.snapshots ? await snapshots(ctx, p, problems, o.out, o.pick, o.format) : undefined;
   return { name: p.name, kind: p.kind, problems, errors: problems.filter((x) => x.level === 'error').length, ...(pictures ? { snapshots: pictures } : {}) };
 }
@@ -984,6 +986,26 @@ async function motionFiles(ctx: Ctx, p: Project, format?: string): Promise<Recor
 /** `motion outline`: the piece as an agent reads it (`.design/motion-stack.md` §7): scenes, windows, elements with their timing and the indexes edits take. */
 export async function motionOutline(ctx: Ctx, p: Project, o: { format?: string } = {}) {
   return { name: p.name, ...outlineMotion(await motionFiles(ctx, p, o.format), o.format) };
+}
+
+/** `score render|beats`: a soundtrack score as a WAV or as its beat table (`.design/music-score.md`); refused while scores are off. */
+export async function scoreCommand(ctx: Ctx, p: Project, what: 'render' | 'beats', file: string, out?: string) {
+  const t = translator(ctx.lang);
+  needMotion(ctx, p);
+  if (!experimentalOn.score()) throw new CommandError(t('cli.scoreOff'), 1);
+  const rel = file.replace(/\\/g, '/');
+  if (!isScorePath(rel)) throw new CommandError(t('cli.scoreBadPath', { file }), 1);
+  const text = (await texts(p.dir))[rel];
+  const score = text === undefined ? null : parseScore(text);
+  if (!score) throw new CommandError(t(text === undefined ? 'cli.scoreMissing' : 'cli.scoreNotJson', { file: rel }), 1);
+  const errors = scoreIssues(score).filter((i) => i.level === 'error');
+  if (errors.length) throw new CommandError(errors.map((i) => `${rel}: ${t(`cli.audioRules.${i.code}` as 'cli.audioRules.score-bad-bpm', { ...(i.params ?? {}), path: i.path })}`).join('\n'), 1);
+  if (what === 'beats') return { beats: scoreBeatTable(score) };
+  const r = await renderScoreFile(p.dir, rel);
+  const target = resolve(out ?? `${p.dir}/renders/${basename(rel).replace(/\.score\.json$/, '')}.wav`);
+  await mkdir(dirname(target), { recursive: true });
+  await copyFile(join(p.dir, r.rel), target);
+  return { file: target, seconds: r.seconds };
 }
 
 /** A time typed for `motion sample`: a number is milliseconds, a string takes the attributes' units. */

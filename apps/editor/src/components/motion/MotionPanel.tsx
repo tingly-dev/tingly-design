@@ -5,6 +5,7 @@ import { SidebarSection } from '../../ui/sidebar';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
+  isScorePath,
   AUTO_START_MS,
   AUTO_STAGGER_MS,
   KEY_PROPS,
@@ -52,6 +53,8 @@ import { rememberSize, sameSize, type Size } from './motionSizes';
 import { ElementLayers } from '../panel/layers/LayerTree';
 import { EaseCurve } from './EaseCurve';
 import { PresetPicker } from './Presets';
+import { ScorePanel } from './ScorePanel';
+import { scoreEnabled } from '../../experimental';
 
 
 function useMotion() {
@@ -378,6 +381,7 @@ export function AudioProps({ index }: { index: number }) {
       <p className="hint" style={{ marginTop: 0 }}>
         {name} · {clip.src}
       </p>
+      {isScorePath(clip.src) && scoreEnabled() && <ScorePanel file={clip.src} />}
       <Row label={t('motion.sound.start')} title={t('motion.sound.startHint')}>
         <Field value={clip.start == null ? '' : String(+clip.start.toFixed(3))} placeholder="0" unit="s" label={t('motion.sound.start')} onCommit={commit('start')} />
       </Row>

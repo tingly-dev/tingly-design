@@ -487,13 +487,18 @@
         "packages/sandbox/src/runtime/motionPath.ts",
         "packages/core/src/motionAudio.ts",
         "packages/export/src/audio.ts",
-        "apps/server/src/renderAudio.ts"
+        "apps/server/src/renderAudio.ts",
+        "packages/core/src/score.ts",
+        "packages/export/src/score.ts",
+        "apps/server/src/scoreRender.ts",
+        "apps/editor/src/experimental.ts"
       ],
       "suites": [
         "motion",
         "motion_editor",
         "motion_flow",
         "motion_audio",
+        "motion_score",
         "export",
         "export_menu",
         "gif",

@@ -5,10 +5,17 @@
 import type { AudioFileClip } from '@dc/export';
 import type { MotionJson } from '@dc/core';
 import { frameFonts } from './motionImage';
+import { isScorePath, scoreWav } from './scoreAudio';
 
-export async function exportInputs(motion: MotionJson, scenes: Record<string, string>, base: string): Promise<{ fontCss: string; audio: AudioFileClip[] }> {
+export async function exportInputs(motion: MotionJson, scenes: Record<string, string>, base: string, scores: Record<string, string> = {}): Promise<{ fontCss: string; audio: AudioFileClip[] }> {
   const audio: AudioFileClip[] = [];
   for (const a of motion.audio) {
+    if (isScorePath(a.src)) {
+      // a score is not a file the server serves: its notes are drawn here into a sound the exporter decodes like any other
+      const wav = scores[a.src] !== undefined ? await scoreWav(scores[a.src]).catch(() => null) : null;
+      if (wav) audio.push({ ...a, src: a.src, data: wav });
+      continue;
+    }
     if (!/^[A-Za-z0-9_./-]+$/.test(a.src) || a.src.includes('..')) continue;
     try {
       // base carries the asset revision as a query; resolving keeps `?v=…` in front of the path

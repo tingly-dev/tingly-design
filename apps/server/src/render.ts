@@ -16,6 +16,8 @@ import { makeTempDir } from './chromeTemp';
 import { CONFIG } from './config';
 import { logInfo } from './log';
 import { audioFilters } from './renderAudio';
+import { experimentalOn } from './experimental';
+import { isScoreRender, withRenderedScores } from './scoreRender';
 
 export interface RenderCapabilities {
   chrome: boolean;
@@ -136,7 +138,7 @@ function encodeArgs(motion: ReturnType<typeof parseMotion>, dir: string, e: Enco
     return a;
   }
   const specs = e.sound
-    ? motion.audio.filter((x) => isAudioPath(x.src) && existsSync(join(dir, x.src)))
+    ? motion.audio.filter((x) => (isAudioPath(x.src) || isScoreRender(x.src)) && existsSync(join(dir, x.src)))
     : [];
   const fromS = (e.from ?? 0) / 1000;
   const plan = audioPlan(specs, { from: fromS, to: fromS + e.seconds });
@@ -199,6 +201,8 @@ export async function renderMotion(o: RenderOptions): Promise<RenderResult> {
   // a cover PNG is one screenshot: Chrome alone draws it
   if (!chrome || (o.container !== 'png' && !(await hasFfmpeg()))) throw new RenderError('no-renderer');
   const piece = loadPiece(o.dir, o.runtime, !!(o.cover || o.container === 'png'));
+  // a soundtrack score is drawn into a WAV first (only while scores are switched on; otherwise its clip is not sound)
+  if (experimentalOn.score() && o.container !== 'png' && o.container !== 'gif') piece.motion = await withRenderedScores(piece.motion, o.dir);
   const { motion, scenes, files, boardRuntime, cover, coverScene, coverHtml, runtime } = piece;
   const format = o.format && motion.formats[o.format] ? o.format : Object.keys(motion.formats)[0];
   if (!format) throw new RenderError('no-format');

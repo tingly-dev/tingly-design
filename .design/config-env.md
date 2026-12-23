@@ -43,6 +43,7 @@
   "log": { "level": "info", "format": "text" },
   "tools": { "chrome": "/usr/bin/chromium", "chromeSandbox": true, "ffmpeg": "ffmpeg" },
   "versions": { "everyMs": 300000, "debounceMs": 1500, "keep": 30, "days": 30 },
+  "experimental": { "score": false },
   "ai": {
     "claudeMode": "box",
     "claudeBoxKey": "…",
@@ -63,6 +64,7 @@
 - **`log.level`**：`error|warn|info|debug|silent`；**`log.format: "json"`**：stderr 每行一个对象。
 - **`tools`**：Chrome/Edge、是否用它的沙箱、ffmpeg；没设时按常见目录和 PATH 找。
 - **`versions`**：版本历史的保留（默认 5 分钟、1.5 秒、30 个版本、30 天）。
+- **`experimental`**：内测中的功能，默认全关。`score`（动效的配乐乐谱，[music-score.md](./music-score.md) §12）为 true 时才打开；环境变量 `DC_EXPERIMENTAL=score`（可逗号分隔多个）同效，两者任一即开。它决定服务端渲染是否混入乐谱、`/api/score-bank`、`score` 命令、`check` 对乐谱的检查和给 Claude Code 的提示，并经 `health.experimental` 告诉编辑器。
 - **`ai`**：AI 模型设置（对话框写的就是这一区），加 `delegateModel`——所有 Claude Code 标签都没有自己的模型时用它。
 
 ## 3. 读与写

@@ -5,6 +5,7 @@ import type { Health } from './api';
 import { api } from './api';
 import { serverDefault } from './theme';
 import { serverLanguage } from './i18n';
+import { setExperimental } from './experimental';
 
 /**
  * The health probe every surface makes: theme and language defaults, and the health a ready reports.
@@ -26,6 +27,7 @@ export function useServerHealth({ theme, language }: SurfaceDefinition): HealthP
     api.health().then(
       (health) => {
         setSpaCapabilities(health.backendCapabilities, health.duplicateProject);
+        setExperimental(health);
         serverDefault(theme ?? health.theme);
         serverLanguage(language ?? health.lang);
         setResult({ settled: true, health });
@@ -36,5 +38,5 @@ export function useServerHealth({ theme, language }: SurfaceDefinition): HealthP
       },
     );
   }, [theme, language]);
-  return { ...result, setHealth: (health) => { setSpaCapabilities(health.backendCapabilities, health.duplicateProject); setResult((r) => ({ ...r, health })); } };
+  return { ...result, setHealth: (health) => { setSpaCapabilities(health.backendCapabilities, health.duplicateProject); setExperimental(health); setResult((r) => ({ ...r, health })); } };
 }

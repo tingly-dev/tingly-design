@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   audioIssues,
+  checkProject,
   expandScore,
   isMotionFile,
   isScorePath,
@@ -124,5 +125,26 @@ describe('score format', () => {
     const m = { ...newMotion('x').motion, audio: [{ src: 'scores/theme.score.json' }] };
     expect(audioIssues(m).map((i) => i.code)).toEqual(['audio-bad-src']);
     expect(audioIssues(m, { scores: true })).toEqual([]);
+  });
+});
+
+describe('the switch: scores off leave a piece as it was', () => {
+  const files = (clipSrc: string, score: string) => ({
+    'motion.json': JSON.stringify({ v: 1, title: 'x', formats: { wide: { size: [1280, 720] } }, fps: 30, order: ['a'], audio: [{ src: clipSrc }], faces: {} }),
+    'scenes/a.html': '<section id="a" data-duration="8s" style="background:#fff"><h1>x</h1></section>',
+    'scores/theme.score.json': score,
+  });
+  const rules = (list: { code: string; rule?: string }[]) => list.filter((p) => p.code === 'audio').map((p) => p.rule);
+
+  it('off: a score clip is an ordinary bad path and the score file is not read', () => {
+    const p = checkProject('motion', files('scores/theme.score.json', '{"bpm":1}'), { present: () => true });
+    expect(rules(p)).toEqual(['audio-bad-src']);
+  });
+
+  it('on: the clip is accepted and the score is checked, field by field', () => {
+    expect(rules(checkProject('motion', files('scores/theme.score.json', JSON.stringify(SCORE)), { present: () => true, scores: true }))).toEqual([]);
+    const bad = checkProject('motion', files('scores/theme.score.json', JSON.stringify({ ...SCORE, bpm: 1 })), { present: () => true, scores: true });
+    expect(bad.filter((p) => p.rule === 'score-bad-bpm').map((p) => [p.file, p.params?.path])).toEqual([['scores/theme.score.json', 'bpm']]);
+    expect(rules(checkProject('motion', files('scores/theme.score.json', 'nope'), { present: () => true, scores: true }))).toEqual(['score-bad-json']);
   });
 });

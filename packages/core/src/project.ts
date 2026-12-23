@@ -17,6 +17,7 @@ import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';
 import { INDEX_FILE } from './launcher';
 import { MOTION_FILE, hardCuts, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene, speedOf } from './motion';
 import { audioIssues } from './motionAudio';
+import { isScorePath, parseScore, scoreIssues } from './score';
 import { parseDc } from './parse';
 import { checkSlide, type IssueLevel } from './slides';
 import { checkDeckCss, deckFormat } from './slideFormat';
@@ -286,6 +287,8 @@ interface CheckCtx {
   issues: (file: string, list: { level: IssueLevel; message: string }[]) => void;
   /** Whether a project-relative file exists; checked only when the caller has the folder (the CLI does, unit tests may not). */
   present?: (rel: string) => boolean;
+  /** soundtrack scores are on: a clip may name one and the score files are checked */
+  scores?: boolean;
 }
 
 /**
@@ -329,7 +332,7 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
       for (const f of slidePlaceholders(slideFile(id), files[slideFile(id)])) out.push({ level: 'warning', file: f.file, code: 'slides', rule: f.rule, params: { text: f.text } });
     }
   },
-  motion({ files, out, missing, issues, present }) {
+  motion({ files, out, missing, issues, present, scores }) {
     const m = parseMotion(files[MOTION_FILE]);
     const formats = (json(files[MOTION_FILE]) as { formats?: unknown } | undefined)?.formats;
     if (formats && typeof formats === 'object') for (const [name, f] of Object.entries(formats)) badSize(out, MOTION_FILE, `formats.${name}`, (f as { size?: unknown } | null)?.size ?? null);
@@ -353,10 +356,18 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
       if (!isObject(a) || typeof a.src !== 'string' || !a.src) out.push({ level: 'error', file: MOTION_FILE, code: 'audio', rule: 'audio-bad-item', params: { index } });
     });
     const line = motionTimeline(m.order.filter((id) => files[sceneFile(id)] !== undefined).map((id) => ({ id, ...sceneTiming(files[sceneFile(id)]) })));
-    for (const a of audioIssues(m, { present, pieceDuration: line.duration / speedOf(m.speed) })) {
+    for (const a of audioIssues(m, { present, pieceDuration: line.duration / speedOf(m.speed), scores })) {
       out.push({ level: a.level, file: MOTION_FILE, code: 'audio', rule: a.code, params: { ...(a.params ?? {}), index: a.index } });
     }
     // continuity (`.design/motion-stack.md` §11.4): a piece of scenes that share nothing reads as slides
+    // the scores themselves, while soundtrack scores are on (`.design/music-score.md`)
+    if (scores) {
+      for (const f of Object.keys(files).filter(isScorePath)) {
+        const score = parseScore(files[f]);
+        if (!score) out.push({ level: 'error', file: f, code: 'audio', rule: 'score-bad-json', params: { path: '' } });
+        else for (const i of scoreIssues(score)) out.push({ level: i.level, file: f, code: 'audio', rule: i.code, params: { ...(i.params ?? {}), path: i.path } });
+      }
+    }
     const cuts = hardCuts(line.scenes);
     if (cuts) out.push({ level: 'warning', file: MOTION_FILE, code: 'cuts', params: { count: cuts.count } });
   },
@@ -388,7 +399,7 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
  * own checker, datasets and tokens parse. Drawing problems (a picture that does not
  * load, an embed that throws) need a page and are not found here.
  */
-export function checkProject(kind: ProjectKind, files: ProjectFiles, opts: { present?: (rel: string) => boolean } = {}): ProjectProblem[] {
+export function checkProject(kind: ProjectKind, files: ProjectFiles, opts: { present?: (rel: string) => boolean; scores?: boolean } = {}): ProjectProblem[] {
   const out: ProjectProblem[] = [];
   const indexFile = INDEX_FILE[kind];
   if (!isObject(json(files[indexFile]))) {
@@ -399,7 +410,7 @@ export function checkProject(kind: ProjectKind, files: ProjectFiles, opts: { pre
   const issues = (file: string, list: { level: IssueLevel; message: string }[]) => {
     for (const i of list) if (i.level !== 'note') out.push({ level: i.level, file, code: 'issue', message: i.message });
   };
-  CHECK[kind]({ files, out, missing, issues, present: opts.present });
+  CHECK[kind]({ files, out, missing, issues, present: opts.present, scores: opts.scores === true });
   return out;
 }
 
