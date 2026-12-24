@@ -429,6 +429,7 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     badOrigin: '原点“{{origin}}”不在 {{origins}} 之中。',
     badScreen: '屏幕层写得不对：{{detail}}',
     bad3d: '平面 3D 写得不对：{{detail}}',
+    badScroll: '滚动写得不对：{{detail}}',
     badRecipe: '配方写得不对：{{detail}}',
     badStyle: '没有“{{style}}”这个风格；风格有：{{styles}}',
   },

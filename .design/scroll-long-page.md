@@ -1,6 +1,6 @@
 # 滚动叙事长页：一张没有分页的连续长画面
 
-状态：**方案 + 原型**（需求 [#1027](https://github.com/tingly-dev/tingly-design/issues/1027)；基线 `origin/main`，2026-12-24）。方向待用户确认，**不改产品代码**。原型是开发专用项目 `projects/tingly-design-scroll-proto-motion/`，它**不是**产品能力，只用来验证推荐路线的可行性与踩坑。
+状态：**P1 已实施，P2–P4 实施中**（用户选了“复用 motion”并一口气做到 P4；§10 是现行实现，§1–§9 是方案与比较，保留）。（需求 [#1027](https://github.com/tingly-dev/tingly-design/issues/1027)；基线 `origin/main`，2026-12-24）。方向待用户确认，**不改产品代码**。原型是开发专用项目 `projects/tingly-design-scroll-proto-motion/`，它**不是**产品能力，只用来验证推荐路线的可行性与踩坑。
 
 相关：[single-page-html.md](./single-page-html.md)（Slides 的“长图视图”，#1000，与本文的区别见 §1）、[motion-stack.md](./motion-stack.md)（§11 连续镜头、`data-camera`、`data-screen`）、[motion-enhancement-2026-12.md](./motion-enhancement-2026-12.md)（`data-depth`、平面 3D、配方）。
 
@@ -211,3 +211,19 @@
 3. 移动端：做“窄格式一份新排版”（Agent 与人都要多写一份），还是先只做等比缩放 + 提示？
 4. 触发式默认：擦洗为默认还是“到了就播”为默认？
 5. 优先级：现在进入 P1，还是先放着看原型？
+
+## 10. 现行实现（P1：核心词汇）
+
+与 §5.1 的差别：**滚动规格写在场景里，不在 `motion.json`**。`<section data-scroll="7200px 900px 200">` = 版面总高、画框高、每秒滚多少 px。理由：采样器、运行时、检查器、矢量导出、编辑器的每一个 `planScene` 调用点都只拿到场景元素，不拿格式；写在场景里它们自动看到，不必给八个调用点加参数。画框（视口）仍是格式的尺寸（如 1440×900），版面在画框之外伸出去，和 `data-camera` 一样由宿主裁切并用 section 的底色铺满。窄屏用已有的每格式覆盖（`data-narrow-scroll`、各元素的 `data-narrow-*`），不另造机制。
+
+- `packages/core/src/motionScroll.ts`（纯函数）：`parseScroll`、`scrollAt`（时间 → 滚动位置，两端保持）、`scrollDurationMs`、`parsePin`、`anchorMs`、`viewSection`。
+- `planScene`：有 `data-scroll` 时在 section 上放**一个**线性的 translate 计划（相机即滚动）；`data-camera` 与它互斥（报错）；`data-duration` 与滚动长度不符时给警告并说出该写的值。结果里带 `plan.scroll`。
+- `data-pin="@features @numbers-lead"`：子元素在这段滚动内钉在屏幕上，前后随页面走；值里可写 `@节拍`，由 `resolveRefs` 先换成毫秒。它是一个 `screen` 计划加 `pin`。
+- `data-depth` 在滚动场景里自带**锚点**（`anchor`）：层在滚动把它的顶部带到画框中央时与页面对齐（原型踩到的坑：从 0 起算会让远层早就离开屏幕）。锚点由元素 `style` 里的 `top` 算出。
+- 复用，不另写运行时：`sampleScene` 与 `sandbox/src/sceneAnim.ts` 在算屏幕元素的反变换前，先用 `viewSection` 把 section 换成“钉住/锚定后的 section”，其余全是现成的 `screenCounter`。`packages/sandbox/test/scrollAgreement.test.ts` 在 Chrome 里把它和采样器逐值对齐（世界随滚动走、钉住的元素在区间内不动、固定元素不动、视差半速）。
+- 章节就是 `data-beats`；`motion_outline` 的场景里带 `scroll`（世界高、画框高、pps、滚动长度）与每个元素的 `pin`。
+- 编辑：`motion_edit` 的 `setScroll {world|null, view?, pps?}`（同时把场景时长设成滚动长度）、`setPin {target, from, to}`。
+- 检查：Lottie/SVG 导出的 `camera` 警告同样对 `data-scroll` 生效（矢量导出不适用）。
+- 参考项目 `projects/tingly-design-scroll-motion`：同一张五章长页（Hero / Features / Numbers / Depth / Start），`build.mjs` 写出 `scenes/page.html`，`tingly-design check` 无问题。
+
+未做（见后续期）：单文件 HTML 播放器、滚动视频与静态长图（P2）；编辑器舞台（P3）；skill 与配方（P4）。首屏“到达即播”（§6 的坑）目前的处理是：首屏元素不写入场，只写淡出；播放器里的 `data-play` 另议。

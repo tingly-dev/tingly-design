@@ -23,6 +23,7 @@ import { fxIssues } from './motionFx';
 import { easeAt, EASING_CSS, easingOf, springBounceOf, springEasingOf, springTokenOf } from './motionEase';
 import { checkSlide, type SlideIssue } from './slides';
 import { parseStyle } from './style';
+import { anchorMs, parsePin, parseScroll, scrollDurationMs, scrollSpan, type Pin, type ScrollSpec } from './motionScroll';
 import { parseTime } from './motionTime';
 import { isScorePath } from './score';
 import {
@@ -694,6 +695,10 @@ export interface AnimPlan {
   hold?: boolean;
   /** A `screen` plan's depth (`data-depth`): 0 stays on screen, 1 moves with the world, in between a parallax layer. */
   depth?: number;
+  /** A `screen` plan's pin (`data-pin`): the span of scene time it holds still on screen, whatever the scroll does. */
+  pin?: Pin;
+  /** A parallax layer's anchor in a scrolling scene: the scene time at which it sits in its own place. */
+  anchor?: number;
 }
 
 /** Shots of the camera with their times resolved; `target` null frames the whole frame. */
@@ -733,6 +738,8 @@ export interface ScenePlan {
   issues: MotionIssue[];
   /** The scene's named beats (`data-beats`), when it has any. */
   beats?: Beat[];
+  /** The scene is scrolled (`data-scroll`): its time is the scroll position. */
+  scroll?: ScrollSpec;
   /** When each element is on screen, relative to the scene. */
   visible: { index: number; from: number; to: number }[];
 }
@@ -817,7 +824,7 @@ const TO_NEUTRAL: Record<string, number> = { opacity: 1, x: 0, y: 0, scale: 1, r
 // ------------------------------------------------------------------ relative times (motion-stack.md §11.3)
 
 /** The attributes that may hold `@` times, each read by `resolveRefs`. */
-const TIMED_ATTRS = ['data-in', 'data-out', 'data-stagger', 'data-to', 'data-path', 'data-keys', 'data-camera'] as const;
+const TIMED_ATTRS = ['data-in', 'data-out', 'data-stagger', 'data-to', 'data-path', 'data-keys', 'data-camera', 'data-pin'] as const;
 const REF_TOKEN = /(\s?)@([#A-Za-z][^\s,;|]*)/g;
 
 /** Replace each `@<reference>` in a timing attribute by what `value` says (ms), or drop it (null). `data-to` only in its step heads. */
@@ -1001,6 +1008,16 @@ export function planScene(written: SceneElement[], sceneDuration: number): Scene
   elements.forEach((e, i) => {
     if (e.attrs.id && !idIndex.has(e.attrs.id)) idIndex.set(e.attrs.id, i);
   });
+  // a scene that is scrolled (`.design/scroll-long-page.md`): the camera is one move of the section, the time is the scroll
+  const scrollRaw = parseScroll(elements[0]?.attrs['data-scroll']);
+  const scroll = scrollRaw && !('error' in scrollRaw) ? scrollRaw : null;
+  if (scrollRaw && 'error' in scrollRaw) issues.push({ index: 0, level: 'error', message: `data-scroll ${scrollRaw.error}` });
+  if (scroll) {
+    if (elements[0].attrs['data-camera'] != null) issues.push({ index: 0, level: 'error', message: 'data-scroll is the camera: a scene has data-scroll or data-camera, not both' });
+    const want = scrollDurationMs(scroll);
+    if (Math.abs(want - sceneDuration) > 50) issues.push({ index: 0, level: 'warning', message: `data-duration is ${formatTime(sceneDuration)} but the scroll takes ${formatTime(want)} (set data-duration="${formatTime(want)}")` });
+    plans.push({ index: 0, kind: 'keys', keyframes: [{ translate: '0px 0px' }, { translate: `0px ${-scrollSpan(scroll)}px` }], delay: 0, duration: want, easing: 'linear', composite: 'add' });
+  }
   elements.forEach((el, index) => {
     const a = el.attrs;
     const inSpec = inSpecs[index];
@@ -1091,7 +1108,16 @@ export function planScene(written: SceneElement[], sceneDuration: number): Scene
       if (index === 0 || el.parent !== 0) issues.push({ index, level: 'error', message: 'data-depth goes on a child of the section' });
       else if (a['data-screen'] != null) issues.push({ index, level: 'error', message: 'data-depth and data-screen say the same thing; keep one (data-screen is depth 0)' });
       else if (!Number.isFinite(depth) || depth < 0 || depth > 4) issues.push({ index, level: 'error', message: `data-depth "${a['data-depth']}" is not a number from 0 to 4` });
-      else plans.push({ index, kind: 'screen', keyframes: [], delay: 0, duration: sceneDuration, easing: 'linear', composite: 'add', depth });
+      else plans.push({ index, kind: 'screen', keyframes: [], delay: 0, duration: sceneDuration, easing: 'linear', composite: 'add', depth, ...(scroll && depth > 0 && depth !== 1 ? { anchor: anchorMs(scroll, Number(parseStyle(a.style ?? '').find((d) => d.prop === 'top')?.value.replace('px', '')) || 0) } : {}) });
+    }
+    // a pin holds an element on screen over a span of the scroll (`data-pin`), the world carries it before and after
+    if (a['data-pin'] != null) {
+      const pin = parsePin(a['data-pin']);
+      if (!scroll) issues.push({ index, level: 'error', message: 'data-pin goes in a scene with data-scroll' });
+      else if (index === 0 || el.parent !== 0) issues.push({ index, level: 'error', message: 'data-pin goes on a child of the section' });
+      else if (a['data-screen'] != null || a['data-depth'] != null) issues.push({ index, level: 'error', message: 'data-pin goes with neither data-screen nor data-depth' });
+      else if (pin && 'error' in pin) issues.push({ index, level: 'error', message: `data-pin ${pin.error}` });
+      else if (pin) plans.push({ index, kind: 'screen', keyframes: [], delay: 0, duration: sceneDuration, easing: 'linear', composite: 'add', depth: 0, pin });
     }
     if (a['data-persp'] != null && perspectiveOf(a['data-persp']) == null) issues.push({ index, level: 'error', message: `data-persp "${a['data-persp']}" is not a length such as 900px (100px to 10000px)` });
     const origin = parseOrigin(a['data-origin']);
@@ -1200,7 +1226,7 @@ export function planScene(written: SceneElement[], sceneDuration: number): Scene
       level: 'warning',
       message: `${relay.out} elements leave and ${relay.in} enter around ${formatTime(relay.at)}: this may read as a slide change inside the scene; let one element carry across with data-to, or move the camera`,
     });
-  return { plans, issues, visible, ...(resolved.beats.length ? { beats: resolved.beats } : {}) };
+  return { plans, issues, visible, ...(resolved.beats.length ? { beats: resolved.beats } : {}), ...(scroll ? { scroll } : {}) };
 }
 
 /**

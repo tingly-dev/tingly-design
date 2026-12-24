@@ -19,6 +19,7 @@ import {
   planScene,
   sampleScene,
   screenCounter,
+  viewSection,
   splitWords,
   textAt,
   type AnimPlan,
@@ -173,7 +174,8 @@ export function animateScene(els: Element[], start: number, duration: number): S
   // the screen layer (motion-stack.md §11.7): one additive animation per screen element, created last so it
   // composes on top of everything else it does, its keyframe the counter of the section's transform at each moment
   const screenIdx = plan.plans.filter((p) => p.kind === 'screen').map((p) => p.index);
-  const depthOf = new Map(plan.plans.filter((p) => p.kind === 'screen').map((p) => [p.index, p.depth ?? 0]));
+  const screenPlans = new Map(plan.plans.filter((p) => p.kind === 'screen').map((p) => [p.index, p]));
+  const sectionPlans = { plans: plan.plans.filter((p) => p.index === 0 && p.kind !== 'screen') };
   const screens = screenIdx.map((index) => {
     const still = { translate: '0px 0px', scale: '1', rotate: '0deg' };
     const anim = els[index].animate([still, still], { duration: 1, fill: 'both', composite: 'add' });
@@ -191,14 +193,16 @@ export function animateScene(els: Element[], start: number, duration: number): S
     const frame = boxOf(0);
     for (const { index, anim } of screens) {
       const b = boxOf(index);
-      const c = frame && b ? screenCounter(v[0], v[index], frame, b, depthOf.get(index) ?? 0) : { x: 0, y: 0, scale: 1, rotate: 0 };
+      const sp = screenPlans.get(index);
+      const sec = sp && (sp.pin || sp.anchor != null) ? viewSection(v[0], (at) => sampleScene(sectionPlans, 1, at, undefined, screenOpts)[0], sp, t - start) : v[0];
+      const c = frame && b ? screenCounter(sec, v[index], frame, b, sp?.depth ?? 0) : { x: 0, y: 0, scale: 1, rotate: 0 };
       const kf = { translate: `${c.x}px ${c.y}px`, scale: c.scaleY != null ? `${c.scale} ${c.scaleY}` : String(c.scale), rotate: `${c.rotate}deg` };
       (anim.effect as KeyframeEffect).setKeyframes([kf, kf]);
       anim.currentTime = 0;
     }
   };
   // a camera travels over a surface larger than the frame: the host paints the section's colour round it (motion-stack.md §11.3)
-  const host = plan.plans.some((p) => p.kind === 'camera') ? (els[0] as HTMLElement).parentElement : null;
+  const host = plan.plans.some((p) => p.kind === 'camera') || plan.scroll ? (els[0] as HTMLElement).parentElement : null;
   const hostBg = host?.style.backgroundColor ?? '';
   if (host) host.style.backgroundColor = getComputedStyle(els[0]).backgroundColor;
   const visible = plan.visible.map((v) => ({ el: els[v.index], from: v.from, to: v.to }));

@@ -50,6 +50,12 @@ import {
 } from './motionVocab';
 import { planMagic, type MagicPair, type MagicSnapshot } from './motionMagic';
 import { parseDc } from './parse';
+import { parsePin, scrollSpan, type ScrollSpec } from './motionScroll';
+
+function pinOf(v: string | undefined): { pin?: { from: number; to: number } } {
+  const pin = parsePin(v);
+  return pin && !('error' in pin) ? { pin } : {};
+}
 
 export interface ModelElement {
   /** Index into the scene's plan (0 is the section: its keys are the camera). */
@@ -83,6 +89,8 @@ export interface ModelElement {
   /** `data-depth`: a parallax layer (0 on screen … 1 with the world); `data-persp`: the viewing distance its children turn in 3D, px. */
   depth?: number;
   persp?: number;
+  /** `data-pin` (a scrolled scene): the span of scene time it holds still on screen, ms. */
+  pin?: { from: number; to: number };
 }
 
 export interface ModelScene {
@@ -98,6 +106,8 @@ export interface ModelScene {
   magic?: MagicPair[];
   /** The scene's named beats (`data-beats`), resolved. */
   beats?: Beat[];
+  /** `data-scroll`: the scene is read by scrolling; its time is the scroll position. */
+  scroll?: ScrollSpec;
 }
 
 export interface MotionModel {
@@ -156,6 +166,7 @@ export function motionModelOf(
       plan,
       issues: plan.issues,
       ...(plan.beats ? { beats: plan.beats } : {}),
+      ...(plan.scroll ? { scroll: plan.scroll } : {}),
       elements: s.elements.map((el, index) => {
         const vis = plan.visible[index];
         const inSpec = parseAnim(el.attrs['data-in'], 'in');
@@ -184,6 +195,7 @@ export function motionModelOf(
           ...(camera && !('error' in camera) ? { camera } : {}),
           ...(el.attrs['data-origin']?.trim() ? { origin: el.attrs['data-origin'].trim() } : {}),
           ...(el.attrs['data-screen'] != null ? { screen: true } : {}),
+          ...pinOf(el.attrs['data-pin']),
           ...(Number.isFinite(Number(el.attrs['data-depth'])) && el.attrs['data-depth']?.trim() ? { depth: Number(el.attrs['data-depth']) } : {}),
           ...(perspectiveOf(el.attrs['data-persp']) != null ? { persp: perspectiveOf(el.attrs['data-persp'])! } : {}),
         };
@@ -294,6 +306,8 @@ export interface OutlineElement {
   /** `data-depth`: a parallax layer (0 on screen … 1 with the world); `data-persp`: the viewing distance its children turn in 3D, px. */
   depth?: number;
   persp?: number;
+  /** `data-pin` as a span of scene time, ms. */
+  pin?: { from: number; to: number };
 }
 
 /** A magic move's pair as the outline lists it: the element index in the leaving and the arriving scene. */
@@ -321,6 +335,8 @@ export interface MotionOutline {
     magic?: OutlineMagicPair[];
     /** `data-beats` as written back (`hook 0s, turn 2.4s`), and each beat's time. */
     beats?: { name: string; at: number }[];
+    /** `data-scroll` (scrolled scenes): the layout and frame heights, px, scroll px per second, and the scroll length, px. */
+    scroll?: { world: number; view: number; pps: number; span: number };
     issues: (MotionIssue & { element: string })[];
   }[];
   /** The piece reads as a slideshow: how many scene changes carry nothing over, and what to do. */
@@ -361,6 +377,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
         transition: s.transition,
         ...(s.magic ? { magic: s.magic.map((p) => ({ key: p.key, by: p.by, from: p.from, to: p.to })) } : {}),
         ...(s.beats ? { beats: s.beats.map((b) => ({ name: b.name, at: b.at })) } : {}),
+        ...(s.scroll ? { scroll: { ...s.scroll, span: scrollSpan(s.scroll) } } : {}),
         elements: s.elements
           .filter((el) => listed.has(el.index))
           .map((el) => ({
@@ -383,6 +400,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
             ...(el.screen ? { screen: true } : {}),
             ...(el.depth != null ? { depth: el.depth } : {}),
             ...(el.persp != null ? { persp: el.persp } : {}),
+            ...(el.pin ? { pin: el.pin } : {}),
           })),
         issues: s.issues.map((i) => ({ ...i, element: name(i.index) })),
       };
