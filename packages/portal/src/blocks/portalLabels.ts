@@ -21,6 +21,20 @@ export interface PortalLabels {
   trashDeleted: string;
   restore: string;
   newProject: string;
+  /** the toolbar: the tab strip's accessible name, the "all" tab, search, sort (one word per order), view switch and the trash button */
+  tabsLabel: string;
+  tabAll: string;
+  searchPlaceholder: string;
+  searchLabel: string;
+  sortLabel: string;
+  sortRecent: string;
+  sortModified: string;
+  sortKind: string;
+  sortName: string;
+  viewLabel: string;
+  viewList: string;
+  viewGrid: string;
+  trashButton: string;
   /** per kind: the singular name, the menu entry, one line and the count forms (`{count}`) */
   kinds: Record<ProjectKind, { name: string; new: string; blurb: string; count: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string } }>;
 }
@@ -45,6 +59,19 @@ const en: PortalLabels = {
   trashDeleted: 'Deleted {when}',
   restore: 'Restore',
   newProject: 'New project',
+  tabsLabel: 'Filter by type',
+  tabAll: 'All',
+  searchPlaceholder: 'Search titles, folders or kinds',
+  searchLabel: 'Search projects',
+  sortLabel: 'Sort',
+  sortRecent: 'Recent',
+  sortModified: 'Modified',
+  sortKind: 'Kind',
+  sortName: 'Name',
+  viewLabel: 'View',
+  viewList: 'List',
+  viewGrid: 'Cards',
+  trashButton: 'Recently deleted',
   kinds: kinds(enKinds as unknown as Source, {
     design: { one: '{count} artboard', other: '{count} artboards' },
     slides: { one: '{count} slide', other: '{count} slides' },
@@ -69,6 +96,19 @@ const zh: PortalLabels = {
   trashDeleted: '{when}删除',
   restore: '恢复',
   newProject: '新建项目',
+  tabsLabel: '按类型筛选',
+  tabAll: '全部',
+  searchPlaceholder: '搜索标题、文件夹或类型',
+  searchLabel: '搜索项目',
+  sortLabel: '排序',
+  sortRecent: '最近',
+  sortModified: '修改时间',
+  sortKind: '类型',
+  sortName: '名称',
+  viewLabel: '视图',
+  viewList: '列表',
+  viewGrid: '卡片',
+  trashButton: '最近删除',
   kinds: kinds(zhKinds as unknown as Source, {
     design: { other: '{count} 个画板' },
     slides: { other: '{count} 张幻灯片' },
@@ -93,6 +133,19 @@ const ru: PortalLabels = {
   trashDeleted: 'Удалено {when}',
   restore: 'Восстановить',
   newProject: 'Новый проект',
+  tabsLabel: 'Фильтр по типу',
+  tabAll: 'Все',
+  searchPlaceholder: 'Поиск по названиям, папкам и типам',
+  searchLabel: 'Поиск проектов',
+  sortLabel: 'Сортировка',
+  sortRecent: 'Недавние',
+  sortModified: 'Изменённые',
+  sortKind: 'Тип',
+  sortName: 'Название',
+  viewLabel: 'Вид',
+  viewList: 'Список',
+  viewGrid: 'Карточки',
+  trashButton: 'Недавно удалённые',
   kinds: kinds(ruKinds as unknown as Source, {
     design: { one: '{count} артборд', few: '{count} артборда', many: '{count} артбордов', other: '{count} артборда' },
     slides: { one: '{count} слайд', few: '{count} слайда', many: '{count} слайдов', other: '{count} слайда' },

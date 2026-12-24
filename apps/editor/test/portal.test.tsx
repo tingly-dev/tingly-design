@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { projectActions } from '@dc/core';
 import {
-  ARCHIVE_NOTE_KEYS, NewProjectMenu, ProjectList, ProjectTrash, canCreateProject, createArchiveHelper, previewCompleteness,
+  ARCHIVE_NOTE_KEYS, NewProjectMenu, ProjectList, ProjectToolbar, ProjectTrash, canCreateProject, createArchiveHelper, previewCompleteness,
 } from '../src/sdk/portal';
 import { getProjectKindInfo } from '@dc/editor-kit/components/ProjectKinds';
 
@@ -102,4 +102,33 @@ test('a Claude Design package needs the server to say it takes one; saved files 
   assert.equal((await helper.exportZip('3f2a', { title: 'Q3', full: true })).filename, 'Q3.zip');
   assert.equal((await helper.exportZip('3f2a', { filename: 'mine.ZIP' })).filename, 'mine.ZIP');
   assert.equal((await helper.exportZip('3f2a')).filename, '3f2a-files.zip');
+});
+
+const toolbar = (over: object = {}) => (
+  <ProjectToolbar tab="slides" onTab={() => {}} counts={{ all: 5, slides: 2 }} query="" onQuery={() => {}} sort="recent" onSort={() => {}} view="list" onView={() => {}} {...over} />
+);
+
+test('the toolbar draws the tabs with counts, the sort orders and the view switch, and keeps the hooks e2e and hosts select by', () => {
+  const html = renderToStaticMarkup(toolbar());
+  assert.equal(html.match(/role="tab"/g)?.length, 7);
+  assert.match(html, /aria-selected="true" data-tab="slides">Slides<span class="n">2<\/span>/);
+  assert.match(html, /data-tab="motion">Motion<span class="n">0<\/span>/);
+  assert.equal(html.match(/<option /g)?.length, 4);
+  assert.equal(html.match(/data-view=/g)?.length, 2);
+  assert.match(html, /data-view="list" aria-pressed="true"/);
+  assert.ok(html.includes('<kbd>/</kbd>'));
+  // optional parts are absent unless the host gives them
+  assert.ok(!html.includes('data-trash-open') && !html.includes('data-toolbar-new'));
+});
+
+test('the toolbar shows the trash button only with a count and a handler, the new button only with a handler, and speaks the host language', () => {
+  assert.ok(!renderToStaticMarkup(toolbar({ trashCount: 0, onOpenTrash: () => {} })).includes('data-trash-open'));
+  assert.ok(!renderToStaticMarkup(toolbar({ trashCount: 3 })).includes('data-trash-open'));
+  const html = renderToStaticMarkup(toolbar({ trashCount: 3, onOpenTrash: () => {}, onNew: () => {}, locale: 'zh-CN', kinds: ['slides', 'docs'] }));
+  assert.match(html, /data-trash-open[^>]*>.*最近删除<span class="n">3<\/span>/);
+  assert.ok(html.includes('data-toolbar-new'));
+  assert.equal(html.match(/role="tab"/g)?.length, 3);
+  assert.match(html, /按类型筛选/);
+  assert.match(renderToStaticMarkup(toolbar({ labels: { sortLabel: 'Order by' } })), /aria-label="Order by"/);
+  assert.match(renderToStaticMarkup(toolbar({ tokens: { text: '#111' }, className: 'host' })), /class="tdp tdp-toolbar host" style="--tdp-text:#111"/);
 });

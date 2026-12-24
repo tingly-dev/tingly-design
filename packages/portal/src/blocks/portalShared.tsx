@@ -9,7 +9,7 @@ import { resolvePortalLabels, type PortalLabelOverrides, type PortalLabels } fro
  * on any ancestor (they follow a light/dark switch live) or hands the same keys to `tokens`.
  * Nothing is drawn outside the component's own `.tdp` root.
  */
-export const PORTAL_TOKENS = ['bg', 'paper', 'hover', 'text', 'text-2', 'line', 'primary', 'danger', 'focus', 'radius', 'font', 'font-size', 'z'] as const;
+export const PORTAL_TOKENS = ['bg', 'paper', 'hover', 'text', 'text-2', 'text-3', 'line', 'primary', 'danger', 'focus', 'radius', 'font', 'mono', 'font-size', 'z'] as const;
 export type PortalToken = (typeof PORTAL_TOKENS)[number];
 export type PortalTokens = Partial<Record<PortalToken, string>>;
 
@@ -44,6 +44,7 @@ export function KindMark({ kind, size, look }: { kind: ProjectKind; size: number
 }
 
 const V = (name: string, fallback: string) => `var(--tdp-${name},${fallback})`;
+const EASE = 'cubic-bezier(.2,0,0,1)';
 const FONT = V('font', 'system-ui,-apple-system,"Segoe UI",sans-serif');
 
 /** Every rule starts at `.tdp`: no element selector, `:root` or `body` is ever touched. */
@@ -86,8 +87,34 @@ export const PORTAL_CSS = `
 .tdp-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
 .tdp-chip{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid ${V('line', '#e3e6ea')};border-radius:${V('radius', '8px')};background:${V('paper', 'transparent')}}
 .tdp-chip .tdp-name{font-weight:500}
+/* the toolbar: the editor launcher's own look, from tokens */
+.tdp-toolbar{display:flex;flex-direction:column;gap:18px;line-height:1.45}
+.tdp-tabrow{display:flex;align-items:center;justify-content:center;gap:6px}
+.tdp .ltabs{flex:1;display:flex;justify-content:center;gap:2px;flex-wrap:wrap;min-width:0}
+.tdp .ltabs button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:${V('text-2', '#59636e')};font:inherit;font-size:13px;transition:background-color .12s ${EASE},color .12s ${EASE}}
+.tdp .ltabs button .n{font-size:11px;color:${V('text-3', '#8b949e')};font-variant-numeric:tabular-nums}
+.tdp .ltabs button[aria-selected='true']{background:color-mix(in srgb,${V('text', '#1f2328')} 7%,transparent);color:${V('text', '#1f2328')};font-weight:500}
+.tdp-tbnew{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:${V('text-2', '#59636e')}}
+.tdp .lfilters{display:flex;align-items:center;gap:12px}
+.tdp .lsearch{display:flex;align-items:center;gap:10px;height:40px;flex:1;min-width:0;padding:0 12px 0 14px;background:${V('paper', '#fff')};border:1px solid ${V('line', '#d0d7de')};border-radius:12px;color:${V('text-3', '#8b949e')};transition:border-color .12s ${EASE},box-shadow .12s ${EASE}}
+.tdp .lsearch:focus-within{border-color:color-mix(in srgb,${V('text', '#1f2328')} 35%,${V('line', '#d0d7de')});box-shadow:0 0 0 3px color-mix(in srgb,${V('text', '#1f2328')} 6%,transparent)}
+.tdp .lsearch input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:${V('text', '#1f2328')}}
+.tdp .lsearch kbd{font:11px ${V('mono', 'ui-monospace,Menlo,Consolas,monospace')};border:1px solid ${V('line', '#d0d7de')};border-radius:4px;padding:0 5px;color:${V('text-3', '#8b949e')}}
+.tdp .ltools{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-left:auto}
+.tdp .ltrash{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;padding:4px 6px;border-radius:${V('radius', '6px')};white-space:nowrap;font-size:12px;font-weight:500;color:${V('primary', '#2f6fed')}}
+.tdp .ltrash .n{color:${V('text-2', '#59636e')}}
+.tdp .lsort{appearance:none;height:30px;border:1px solid ${V('line', '#d0d7de')};border-radius:8px;background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%238b8f98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;background-size:12px;padding:0 24px 0 8px;font:inherit;font-size:13px;color:${V('text-2', '#59636e')};cursor:pointer}
+.tdp .lsort:hover{background-color:color-mix(in srgb,${V('text', '#1f2328')} 5%,transparent);color:${V('text', '#1f2328')}}
+.tdp .lsort:focus-visible{outline:none;border-color:${V('focus', '#2f6fed')};box-shadow:0 0 0 2px color-mix(in srgb,${V('focus', '#2f6fed')} 30%,transparent)}
+.tdp .lview{display:inline-flex;height:30px;gap:2px}
+.tdp .lview button{display:grid;place-items:center;width:30px;border-radius:8px;color:${V('text-3', '#8b949e')}}
+.tdp .lview button[aria-pressed='true']{background:color-mix(in srgb,${V('text', '#1f2328')} 7%,transparent);color:${V('text', '#1f2328')}}
+@media (max-width:640px){.tdp .lfilters{flex-wrap:wrap}.tdp .lfilters .lsearch{flex-basis:100%}}
 /* a tap leaves :hover behind on touch screens, so a lit button would stay lit: hover is for a real pointer only */
 @media (hover:hover) and (pointer:fine){
+.tdp .ltabs button:hover:not([aria-selected='true']),.tdp-tbnew:hover{color:${V('text', '#1f2328')};background:color-mix(in srgb,${V('text', '#1f2328')} 4%,transparent)}
+.tdp .lview button:hover{color:${V('text', '#1f2328')}}
+.tdp .ltrash:hover{color:${V('primary', '#2f6fed')};background:${V('hover', 'rgba(0,0,0,.05)')}}
 .tdp-open:hover,.tdp-mi:hover,.tdp-more:hover,.tdp-btn:hover,.tdp-kcard:hover,.tdp-chip:hover{background:${V('hover', 'rgba(0,0,0,.05)')}}
 }
 @media (pointer:coarse){.tdp-btn,.tdp-mi{min-height:44px}}

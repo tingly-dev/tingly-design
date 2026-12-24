@@ -143,31 +143,13 @@
 }
 
 
-.lfilters {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.lfilters .lsearch {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-}
-
 
 .lhead .tools {
   gap: 2px !important;
 }
 
 
-.lfilters .ltools {
-  margin-left: auto;
-  gap: 4px;
-}
 
-
-.ltools,
 .lhead .tools {
   display: flex;
   gap: 8px;
@@ -176,65 +158,10 @@
 }
 
 
-.lsearch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 40px;
-  width: 100%;
-  padding: 0 12px 0 14px;
-  background: var(--panel);
-  border: 1px solid var(--line-2);
-  border-radius: 12px;
-  color: var(--faint);
-  transition: border-color 0.12s var(--ease), box-shadow 0.12s var(--ease);
-}
 
 
-.lsearch:focus-within {
-  border-color: color-mix(in srgb, var(--ink) 35%, var(--line-2));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 6%, transparent);
-}
 
 
-.lsearch input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  font: inherit;
-  font-size: 15px;
-  color: var(--ink);
-}
-
-
-.lsearch kbd {
-  font: 11px var(--mono);
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  padding: 0 5px;
-  color: var(--faint);
-}
-
-
-.lsort:hover {
-  background-color: color-mix(in srgb, var(--ink) 5%, transparent);
-  color: var(--ink);
-}
-
-
-.lsort {
-  height: 30px;
-  border: 1px solid var(--line-2);
-  border-radius: 8px;
-  background-color: transparent;
-  padding: 0 24px 0 8px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--muted);
-  cursor: pointer;
-}
 
 
 .launcher .lnewbtn {
@@ -282,50 +209,9 @@
 }
 
 
-.ltabs {
-  display: flex;
-  justify-content: center;
-  gap: 2px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
 
 
-.ltabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
-}
 
-
-.ltabs button:hover {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-}
-
-
-.ltabs button .n {
-  font-size: 11px;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
-
-
-.ltabs button[aria-selected='true'] {
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink);
-  font-weight: 500;
-}
 
 
 .lmain {
@@ -1051,34 +937,8 @@
 /* launcher: groups, list view, row menu */
 
 
-.lview {
-  display: inline-flex;
-  height: 30px;
-  gap: 2px;
-}
 
 
-.lview button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--faint);
-  cursor: pointer;
-}
-
-
-.lview button:hover {
-  color: var(--ink);
-}
-
-
-.lview button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink);
-}
 
 
 .lcell {
@@ -1360,15 +1220,6 @@
   }
   .lmain .lbar h2 {
     font-size: 24px;
-  }
-  .lfilters {
-    flex-wrap: wrap;
-  }
-  .lfilters .lsearch {
-    flex-basis: 100%;
-  }
-  .lfilters .ltools {
-    margin-left: auto;
   }
 }
 
@@ -1690,16 +1541,6 @@
 .lsection .gclose {
   margin-left: auto;
   font-weight: 400;
-  color: var(--muted);
-}
-
-.ltrash {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ltrash .n {
   color: var(--muted);
 }
 

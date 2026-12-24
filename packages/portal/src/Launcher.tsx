@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconFileImport, IconFileText, IconPlus, IconSearch } from '@tabler/icons-react';
-import { filterProjects, parseProjectSort, PROJECT_SORTS, type ProjectCard, type ProjectKind, type ProjectSort, type TrashedProject } from '@dc/core';
-import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '@dc/editor-kit/components/icons';
+import { IconFileImport, IconFileText, IconPlus } from '@tabler/icons-react';
+import { filterProjects, parseProjectSort, type ProjectCard, type ProjectKind, type ProjectSort, type TrashedProject } from '@dc/core';
+import { Chevron, FileZip, FolderOpen, Sliders, Unlink } from '@dc/editor-kit/components/icons';
 import { Menu, MenuDivider, MenuItem } from '@dc/editor-kit/components/Menu';
 import type { MenuKit, ProjectHost } from './blocksTypes';
 import { Appearance, LanguageMenu } from '@dc/editor-kit/components/Appearance';
@@ -12,6 +12,8 @@ import { toast } from '@dc/editor-kit/toasts';
 import { PortalProvider, usePortal, type PortalDeps } from './deps';
 import { Card, NewRow, NewTile, ProjectActions, Row } from './ProjectCards';
 import { TrashDialog } from './TrashDialog';
+import { ProjectToolbar } from './blocks/portalToolbar';
+import type { PortalTokens } from './blocks/portalShared';
 import { KINDS, KindIcon } from './kinds';
 import { readRecent } from './recent';
 import { droppedFiles, pickedFromText, readPicked, type Picked } from '@dc/editor-kit/importer';
@@ -30,6 +32,11 @@ function readView(): { tab: ProjectKind | 'all'; q: string; sort: ProjectSort } 
     sort: u.has('sort') ? parseProjectSort(u.get('sort')) : parseProjectSort(readPref(SORT_KEY)),
   };
 }
+/** The editor's own theme variables handed to the shared toolbar block, so it looks as the launcher always did. */
+const TOOLBAR_TOKENS: PortalTokens = {
+  text: 'var(--ink)', 'text-2': 'var(--muted)', 'text-3': 'var(--faint)', paper: 'var(--panel)', line: 'var(--line-2)', hover: 'var(--hover)',
+  primary: 'var(--accent-ink)', focus: 'var(--accent)', radius: 'var(--r)', font: 'var(--ui)', mono: 'var(--mono)', 'font-size': '13px',
+};
 const FOLDED_KEY = 'dc:launcher-folded-groups';
 
 function Mark() {
@@ -76,7 +83,14 @@ export function Launcher({ deps }: { deps: PortalDeps }) {
 }
 
 function LauncherBody() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const toolbarLabels = useMemo(() => ({
+    tabsLabel: t('launcher.tabs.label'), tabAll: t('launcher.tabs.all'),
+    searchPlaceholder: t('launcher.search.placeholder'), searchLabel: t('launcher.search.label'),
+    sortLabel: t('launcher.sort.label'), sortRecent: t('launcher.sort.recent'), sortModified: t('launcher.sort.modified'), sortKind: t('launcher.sort.kind'), sortName: t('launcher.sort.name'),
+    viewLabel: t('launcher.view.label'), viewList: t('launcher.view.list'), viewGrid: t('launcher.view.grid'), trashButton: t('launcher.trash.title'),
+    kinds: Object.fromEntries(KINDS.map((k) => [k.kind, { name: t(`launcher.kind.${k.kind}.name`) }])),
+  }), [t]);
   const {
     can, api, actions, linksOn, projectsPath, projectsInRepo, onOpenAiSettings, onOpenMarkdownFile, NewProjectDialog, OpenFolderDialog, ImportMaterialDialog, archive, open, renderPreview,
   } = usePortal();
@@ -138,13 +152,6 @@ function LauncherBody() {
     );
   };
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const a = document.activeElement;
-      if (e.key === '/' && !(a instanceof HTMLInputElement) && !creating && !importing && !opening) {
-        e.preventDefault();
-        search.current?.focus();
-      }
-    };
     // SVG on the clipboard (Figma: Copy as SVG) pasted onto the launcher opens the import with it
     const paste = (e: ClipboardEvent) => {
       if (!can.legacy || creating || importing || document.activeElement instanceof HTMLInputElement) return;
@@ -153,10 +160,8 @@ function LauncherBody() {
       e.preventDefault();
       setImporting({ picked });
     };
-    window.addEventListener('keydown', key);
     window.addEventListener('paste', paste);
     return () => {
-      window.removeEventListener('keydown', key);
       window.removeEventListener('paste', paste);
     };
   }, [creating, importing, can.legacy]);
@@ -346,50 +351,25 @@ function LauncherBody() {
             <h2>{tab === 'all' ? t('launcher.allProjects') : t(`launcher.kind.${tab}.name`)}</h2>
             <div className="sub">{list ? t('launcher.subtitle', { count: list.length }) : t('launcher.subtitleLoading')}</div>
           </div>
-          <nav className="ltabs" role="tablist" aria-label={t('launcher.tabs.label')}>
-            {(['all', ...KINDS.map((k) => k.kind)] as const).map((k) => (
-              <button key={k} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => setTab(k)}>
-                {k === 'all' ? t('launcher.tabs.all') : t(`launcher.kind.${k}.name`)}
-                <span className="n">{counts[k]}</span>
-              </button>
-            ))}
-          </nav>
-          <div className="lfilters">
-            <label className="lsearch">
-              <IconSearch size={17} stroke={1.6} aria-hidden="true" />
-              <input
-                ref={search}
-                placeholder={t('launcher.search.placeholder')}
-                aria-label={t('launcher.search.label')}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && shown[0]) open(shown[0].name);
-                  if (e.key === 'Escape') setQ('');
-                }}
-              />
-              <kbd>/</kbd>
-            </label>
-            <div className="ltools">
-              {actions.trash && trashed.length > 0 && (
-                <button className="btn ghost sm ltrash" data-trash-open onClick={() => setTrashOpen(true)}>
-                  <Trash />
-                  {t('launcher.trash.title')}
-                  <span className="n">{trashed.length}</span>
-                </button>
-              )}
-              <select className="lsort" aria-label={t('launcher.sort.label')} value={sort} onChange={(e) => setSort(parseProjectSort(e.target.value))}>
-                {PROJECT_SORTS.map((s) => <option key={s} value={s}>{t(`launcher.sort.${s}`)}</option>)}
-              </select>
-              <div className="lview" role="group" aria-label={t('launcher.view.label')}>
-                {(['list', 'grid'] as const).map((v) => (
-                  <button key={v} data-view={v} aria-pressed={view === v} title={t(`launcher.view.${v}`)} aria-label={t(`launcher.view.${v}`)} onClick={() => setViewTo(v)}>
-                    {v === 'grid' ? <GridLayout /> : <ListLayout />}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          <ProjectToolbar
+            tokens={TOOLBAR_TOKENS}
+            labels={toolbarLabels}
+            locale={i18n.language}
+            tab={tab}
+            onTab={setTab}
+            counts={counts}
+            query={q}
+            onQuery={setQ}
+            onSubmitQuery={() => { if (shown[0]) open(shown[0].name); }}
+            sort={sort}
+            onSort={setSort}
+            view={view}
+            onView={setViewTo}
+            trashCount={actions.trash ? trashed.length : 0}
+            onOpenTrash={() => setTrashOpen(true)}
+            shortcut={!creating && !importing && !opening}
+            searchRef={search}
+          />
         </div>
         {list === null && <div className="lhint">{t('launcher.loading')}</div>}
         {list !== null && (
