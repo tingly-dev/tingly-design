@@ -30,7 +30,10 @@ export async function buildSdk(root, outdir) {
     absWorkingDir: root, entryPoints: [portal], outdir, entryNames: 'portal', chunkNames: 'portal-[hash]', splitting: true, bundle: true, platform: 'browser', format: 'esm',
     target: 'es2022', minify: true, metafile: true, external: ['react', 'react-dom', 'react/jsx-runtime'],
     // the barrel would pull the whole domain; the blocks need only the capability check
-    plugins: [{ name: 'portal-core', setup(b) { b.onResolve({ filter: /^@dc\/core$/ }, () => ({ path: join(root, 'packages/core/src/apiTypes.ts') })); } }], jsx: 'automatic',
+    plugins: [{ name: 'portal-core', setup(b) { b.onResolve({ filter: /^@dc\/core$/ }, ({ importer }) => ({
+      // apiTypes has no runtime values: the list helpers portal re-exports (declared in portal.d.ts) come from their own module
+      path: join(root, importer.endsWith('portalIndex.ts') ? 'packages/core/src/launcherList.ts' : 'packages/core/src/apiTypes.ts'),
+    })); } }], jsx: 'automatic',
   });
   for (const file of Object.keys(portalBuild.metafile.inputs)) {
     if (/^(apps\/editor\/src\/(?!sdk\/portal)|apps\/server|packages\/(sandbox|export|import|api-client|ui)\/)|node_modules\/@mui|node_modules\/@emotion/.test(file)) throw new Error(`Unexpected portal dependency: ${file}`);

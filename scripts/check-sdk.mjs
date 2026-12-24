@@ -30,6 +30,27 @@ try {
   const installed = join(cwd, 'node_modules', pack.name);
   const manifest = readFileSync(join(installed, 'package.json'), 'utf8');
   assert.doesNotMatch(manifest, /@dc\/|workspace:/);
+  // Every value a .d.ts declares must exist in its .js: a bundler resolving a re-export to a module
+  // without it drops the export silently (portal.js once lacked filterProjects).
+  const { default: ts } = await import('typescript');
+  const exportsMap = JSON.parse(manifest).exports;
+  const entries = Object.entries(exportsMap).filter(([, v]) => v && typeof v === 'object' && v.types && v.import);
+  assert(entries.length >= 8, 'SDK export map shrank');
+  const program = ts.createProgram(entries.map(([, v]) => join(installed, v.types)), { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true, noEmit: true, types: [] });
+  const checker = program.getTypeChecker();
+  for (const [name, v] of entries) {
+    const source = program.getSourceFile(join(installed, v.types));
+    const module = checker.getSymbolAtLocation(source);
+    const declared = checker.getExportsOfModule(module).filter(sym => {
+      const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
+      return target.flags & ts.SymbolFlags.Value;
+    }).map(sym => sym.name);
+    const built = await build({ entryPoints: [join(installed, v.import)], bundle: true, write: false, metafile: true, format: 'esm', packages: 'external', outdir: join(cwd, 'exports-check') });
+    const present = new Set(Object.values(built.metafile.outputs).flatMap(o => o.exports));
+    const missing = declared.filter(n => !present.has(n));
+    assert.deepEqual(missing, [], `${name}: ${v.types} declares values ${v.import} does not export`);
+  }
+  console.log('declared values exported by', entries.length, 'SDK entries');
   const cli = join(cwd, 'node_modules/.bin/tingly-design');
   assert.match(run(cli, ['--help']), /tingly-design/);
   run(cli, ['new', 'slides', 'deck', '--global']);
