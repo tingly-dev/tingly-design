@@ -173,7 +173,7 @@ The downloaded HTML opens as pages, or as one long page that people scroll or pl
 - `"story"`: adds the section name (from `sections`) as a small label at the top and makes every page rise in as it is scrolled to.
 - `"cinematic"`: the label, a zoom-in entrance, and depth: an element with `data-depth="0..1"` drifts against the scroll (0 hangs back, 1 moves with the page; put it on decorative shapes, not on text).
 
-When the person asks for a long picture in a style ("make it story / cinematic"), set that key and keep the rest of `deck.json`. A page may override its entrance with `<section data-long="none|fade|rise|zoom">`. Write `sections` for story and cinematic, they are the label. A landscape deck read on a phone has small text; for a phone long picture, a 1080×1920 deck is the right shape.
+When the person asks for a long picture in a style ("make it story / cinematic"), set that key and keep the rest of `deck.json`. A page may override its entrance with `<section data-long="none|fade|rise|zoom">`. Write `sections` for story and cinematic, they are the label. A landscape deck read on a phone has small text (the file says so to the viewer once). When the person asks for a phone or vertical version of a landscape deck, do not rescale or rewrite the original: make a new sibling deck at 1080×1920 (`size: [1080, 1920]`) from the same content, laid out for one column (one idea per page, type at least 44px, margins 96px), and set its `longStyle` if they want one. If they ask to change the deck's own size instead, the size panel offers the re-layout and you do what that request says.
 
 ## Embeds and effects (both formats)
 

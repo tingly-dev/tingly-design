@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { attr, classifyLink, fragmentGroups, fragmentIndex, isFragmentClass, slideFile } from '@dc/core';
+import { attr, classifyLink, fragmentGroups, fragmentIndex, isFragmentClass, pageStep, slideFile } from '@dc/core';
 import { display, parsed, slideIds, toast, useStore, type Selection } from '../../store';
 import { isHidden } from './slides';
 import type { PresentCmd } from './presenterBus';
@@ -160,11 +160,12 @@ export function presentStep(dir: 1 | -1): void {
   if (p.blank) return useStore.setState({ present: { ...p, blank: false } });
   const ids = visibleIds();
   if (!ids.length) return stopPresent();
-  if (dir > 0 && p.step < buildCount(ids[p.index])) return useStore.setState({ present: { ...p, step: p.step + 1, typed: '' } });
-  const next = p.index + dir;
-  if (next < 0) return;
-  if (next >= ids.length) return stopPresent();
-  useStore.setState({ present: { ...p, index: next, step: 0, total: 0, typed: '', history: dir > 0 ? [] : p.history, leaving: reducedMotion() ? null : { index: p.index, dir } } });
+  // the same rule as the exported player (core's pageStep): a step first, a page back arrives finished
+  const to = pageStep({ index: p.index, step: p.step }, dir, ids.length, (j) => buildCount(ids[j]));
+  if (to === 'end') return stopPresent();
+  if (!to) return;
+  if (to.index === p.index) return useStore.setState({ present: { ...p, step: to.step, typed: '' } });
+  useStore.setState({ present: { ...p, index: to.index, step: to.step, total: 0, typed: '', history: dir > 0 ? [] : p.history, leaving: reducedMotion() ? null : { index: p.index, dir } } });
 }
 
 /**

@@ -117,6 +117,26 @@ async def main():
         await expect(pg.locator('.pcount')).to_have_text('8 / 8')
         check('End goes to the last slide, and builds step before the next slide', True)
 
+        # going back: a step comes off first, then the previous slide arrives finished (core's pageStep, as the exported player)
+        await pg.keyboard.press('Home')
+        for _ in range(3):  # cover -> box, box's build, box -> team
+            await pg.keyboard.press('ArrowRight')
+        await expect(pg.locator('.pcount')).to_have_text('3 / 8')
+        await pg.keyboard.press('ArrowLeft')
+        await expect(pg.locator('.pcount')).to_have_text('2 / 8')
+        built = pg.frame_locator('.pslide.in iframe').locator('section#box [data-build-in]').first
+        await pg.wait_for_timeout(600)
+        shown = await built.evaluate('e => Number(getComputedStyle(e).opacity)')
+        check('back to a slide with a build shows it finished', shown > 0.9, str(shown))
+        await pg.keyboard.press('ArrowLeft')
+        await expect(pg.locator('.pcount')).to_have_text('2 / 8')
+        await pg.wait_for_timeout(600)
+        hidden = await built.evaluate('e => Number(getComputedStyle(e).opacity)')
+        check('back once more takes the build off, still on that slide', hidden < 0.1, str(hidden))
+        await pg.keyboard.press('ArrowLeft')
+        await expect(pg.locator('.pcount')).to_have_text('1 / 8')
+        check('and then goes to the previous slide', True)
+
         # --- jump by number -----------------------------------------------------------
         await pg.keyboard.press('4')
         await expect(pg.locator('.pgoto')).to_contain_text('4')

@@ -21,6 +21,29 @@ export function playKeyAction(key: string): PlayAction | null {
   return null;
 }
 
+/** Where a paged deck is: a page and how many of its click steps (builds) are shown. */
+export interface PagePos {
+  index: number;
+  step: number;
+}
+
+/**
+ * One press forward (`1`) or back (`-1`) in paged view, shared by Present and the exported player so the two page alike
+ * (`.design/single-page-html.md` §10.3). Forward shows the next step, then the next page. Back takes a step off first,
+ * then goes to the previous page *finished* (every step shown), as PowerPoint and Keynote do. `null`: nothing to do (the
+ * first page, no step left); `'end'`: forward past the last page. `builds(i)` is page `i`'s step count. Self-contained:
+ * the player gets its source through `toString()`.
+ */
+export function pageStep(pos: PagePos, dir: 1 | -1, pages: number, builds: (index: number) => number): PagePos | 'end' | null {
+  if (dir > 0) {
+    if (pos.step < builds(pos.index)) return { index: pos.index, step: pos.step + 1 };
+    return pos.index + 1 >= pages ? 'end' : { index: pos.index + 1, step: 0 };
+  }
+  if (pos.step > 0) return { index: pos.index, step: pos.step - 1 };
+  if (pos.index <= 0) return null;
+  return { index: pos.index - 1, step: builds(pos.index - 1) };
+}
+
 /** A finished touch (distance and time) as a page step: 1 next, -1 back, 0 not a swipe. */
 export function swipeAction(dx: number, dy: number, ms: number): -1 | 0 | 1 {
   if (ms < 800 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) return dx > 0 ? -1 : 1;
@@ -36,6 +59,9 @@ export interface PlayerLabels {
   fullscreen: string;
   page: string;
   long: string;
+  /** shown once on a phone-width window when the deck is landscape and the long view is open */
+  landscape: string;
+  dismiss: string;
 }
 
 export interface PlayerOptions {
@@ -73,6 +99,11 @@ export function sectionLabels(deck: { order: string[]; sections?: Record<string,
 
 /** Width below which a page opens in the long view (as reveal.js's scroll view does). */
 export const LONG_BELOW = 435;
+
+/** Does a landscape deck's long view need the "text is small" hint in a window this wide (under 600px; `.design/single-page-html.md` §10.4)? Self-contained: the player carries its source. */
+export function wantsLandscapeHint(W: number, H: number, width: number): boolean {
+  return W >= H * 1.2 && width < 600;
+}
 
 const fn = (name: string, f: unknown) => `var ${name}=${String(f)};`;
 
@@ -116,6 +147,9 @@ html[data-view=long] .dc-slide-host[data-lo=rise]{animation-name:dp-rise;animati
 html[data-view=long] .dc-slide-host[data-lo=zoom]{animation-name:dp-zoom;animation-range:entry 0% entry 60%}
 }
 html[data-view=long][data-ls=cinematic] [data-depth]{translate:0 calc(var(--py,0)*(1 - var(--d,1))*.35)}
+.dp-hint{position:fixed;left:12px;right:12px;bottom:52px;display:none;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.72);color:#fff;font:13px/1.4 system-ui,sans-serif;z-index:9;backdrop-filter:blur(8px)}
+html[data-view=long] .dp-hint.show{display:flex}
+.dp-hint button{flex:none;border:0;border-radius:12px;padding:6px 10px;background:rgba(255,255,255,.18);color:#fff;font:12px/1 system-ui,sans-serif;cursor:pointer}
 .dp-tag{position:fixed;left:12px;top:12px;max-width:70vw;padding:6px 12px;border-radius:14px;background:rgba(0,0,0,.5);color:#fff;font:600 13px/1.2 system-ui,sans-serif;letter-spacing:.02em;z-index:9;display:none;opacity:0;transition:opacity .3s;pointer-events:none;backdrop-filter:blur(8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-view=long] .dp-tag.show{display:block;opacity:1}
 @media (prefers-reduced-motion:reduce){html[data-view=long]{scroll-snap-type:none}html[data-view=long] .dc-slide-host{animation:none!important;transition:none!important;opacity:1!important;translate:none!important;scale:none!important}html[data-view=long] [data-depth]{translate:none!important}}`;
@@ -125,7 +159,7 @@ html[data-view=long] .dp-tag.show{display:block;opacity:1}
 export function deckPlayerScript(W: number, H: number, opts: PlayerOptions): string {
   const labels = JSON.stringify(opts.labels).replace(/</g, '\\u003c');
   return `(function(){
-${fn('playKeyAction', playKeyAction)}${fn('swipeAction', swipeAction)}${fn('fragmentGroups', fragmentGroups)}${fn('fragmentIndex', fragmentIndex)}
+${fn('playKeyAction', playKeyAction)}${fn('swipeAction', swipeAction)}${fn('pageStep', pageStep)}${fn('wantsLandscapeHint', wantsLandscapeHint)}${fn('fragmentGroups', fragmentGroups)}${fn('fragmentIndex', fragmentIndex)}
 var W=${W},H=${H},NOTES=${opts.notes ? 'true' : 'false'},L=${labels},LONG_BELOW=${LONG_BELOW},STYLE=${JSON.stringify(opts.style ?? 'clean')},VIS=[];
 var root=document.documentElement,slides=[].slice.call(document.querySelectorAll('.deck>.dc-slide-host'));
 var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -159,12 +193,14 @@ function setView(v){
   if(v==='page'){mark(0);if(!reduce)slides[i].classList.remove('pre')}
   if(v==='long'){observe();requestAnimationFrame(function(){slides[i].scrollIntoView({block:'start',behavior:'instant'})})}
   if(v==='grid'){slides.forEach(function(s){s.classList.remove('pre');reveal(s,true)});requestAnimationFrame(function(){slides[i].scrollIntoView({block:'center'})})}
-  buttons();place()
+  buttons();place();hintCheck()
 }
 function place(){var h=view==='long'?'#long'+(i?'-'+(i+1):''):'#'+(i+1);try{history.replaceState(null,'',h)}catch(e){}count()}
 function show(n,all){i=Math.max(0,Math.min(slides.length-1,n));if(view==='page'){slides.forEach(function(s,j){s.style.display=j===i?'':'none'});mark(all?1e9:0);pageVis(false)}else{slides[i].scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})}slides.forEach(function(s,j){s.classList.toggle('on',j===i)});place();notes()}
-function next(){if(view==='page'&&step<steps(slides[i]).length)mark(step+1);else show(i+1)}
-function prev(){if(view==='page'&&step>0)mark(step-1);else if(i>0)show(i-1,true)}
+function builds(j){return steps(slides[j]).length}
+function move(dir){var r=pageStep({index:i,step:step},dir,slides.length,builds);if(!r||r==='end')return false;if(r.index!==i)show(r.index);mark(r.step);return true}
+function next(){if(view==='page')move(1);else show(i+1)}
+function prev(){if(view==='page')move(-1);else if(i>0)show(i-1)}
 // ---- long view: a page plays when it comes into view
 var io=null;
 function observe(){
@@ -182,7 +218,7 @@ function onScroll(){if(view!=='long')return;var y=scrollY,hh=innerHeight,m=docum
 function dwell(){return view==='long'?1800+steps(slides[i]).length*350:1800}
 function autoStop(){autoOn=false;clearTimeout(autoTimer);buttons()}
 function autoTick(){if(!autoOn)return;if(i>=slides.length-1&&(view==='long'||step>=steps(slides[i]).length)){autoStop();return}
-  if(view==='page'&&step<steps(slides[i]).length)mark(step+1);else show(i+1);autoTimer=setTimeout(autoTick,dwell()+(view==='long'?700:0))}
+  if(view==='page')move(1);else show(i+1);autoTimer=setTimeout(autoTick,dwell()+(view==='long'?700:0))}
 function autoStart(){if(view==='grid')setView(before);autoOn=true;buttons();autoTimer=setTimeout(autoTick,dwell())}
 // ---- speaker notes (only when the file carries them)
 var notesBox=NOTES?$('div','dp-notes'):null;
@@ -198,6 +234,13 @@ btn('\\u25a1',L.fullscreen,function(){document.fullscreenElement?document.exitFu
 function buttons(){bView.setAttribute('aria-pressed',view==='long');var vt=view==='long'?L.page:L.long;bView.title=vt;bView.setAttribute('aria-label',vt);bGrid.setAttribute('aria-pressed',view==='grid');bAuto.setAttribute('aria-pressed',autoOn);root.toggleAttribute('data-auto',autoOn);bAuto.textContent=autoOn?'\\u275a\\u275a':'\\u25b6'}
 function count(){cnt.textContent=(i+1)+' / '+slides.length;var sec=slides[i].getAttribute('data-sec')||'';tag.textContent=sec;tag.classList.toggle('show',!!sec&&STYLE!=='clean');poke()}
 function poke(){cnt.classList.add('show');ui.classList.add('show');clearTimeout(hideTimer);hideTimer=setTimeout(function(){cnt.classList.remove('show');ui.classList.remove('show')},2500)}
+// ---- a landscape deck on a phone: say once that the text is small (the person can close it; the choice is kept)
+var hint=$('div','dp-hint'),hintText=$('span',null,L.landscape),hintX=$('button',null,L.dismiss);hintX.type='button';
+hint.appendChild(hintText);hint.appendChild(hintX);
+function hintGone(){try{return localStorage.getItem('dp.landscape-hint')==='off'}catch(e){return false}}
+function hintCheck(){hint.classList.toggle('show',view==='long'&&wantsLandscapeHint(W,H,innerWidth)&&!hintGone())}
+hintX.addEventListener('click',function(e){e.stopPropagation();try{localStorage.setItem('dp.landscape-hint','off')}catch(x){}hintCheck()});
+document.body.appendChild(hint);
 document.body.appendChild(bar);document.body.appendChild(tag);document.body.appendChild(cnt);document.body.appendChild(ui);if(notesBox)document.body.appendChild(notesBox);
 // ---- links: a hotspot target written as a slide id (or slides/<id>.html, or /<id>) finds its slide
 function idOf(raw){return (raw||'').trim().split('#')[0].replace(/^\\.?\\//,'').replace(/^slides\\//,'').replace(/\\.html$/,'')}
@@ -216,7 +259,7 @@ function go(raw){
 function target(e){return e.target.closest&&e.target.closest('[data-goto],a[href]')}
 [].forEach.call(document.querySelectorAll('[data-goto],a[href]'),function(el){if(!el.hasAttribute('tabindex'))el.setAttribute('tabindex','0');el.style.cursor='pointer'});
 // ---- input
-addEventListener('resize',fit);addEventListener('scroll',onScroll,{passive:true});
+addEventListener('resize',function(){fit();hintCheck()});addEventListener('scroll',onScroll,{passive:true});
 ['wheel','touchstart','mousedown'].forEach(function(n){addEventListener(n,function(){if(autoOn)autoStop()},{passive:true})});
 addEventListener('mousemove',poke);
 addEventListener('keydown',function(e){

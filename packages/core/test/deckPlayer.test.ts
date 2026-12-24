@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deckPlayerCss, deckPlayerScript, fragmentGroups, playKeyAction, swipeAction } from '../src';
 
-const labels = { view: 'v', overview: 'o', auto: 'a', notes: 'n', fullscreen: 'f', page: 'p', long: 'l' };
+const labels = { view: 'v', overview: 'o', auto: 'a', notes: 'n', fullscreen: 'f', page: 'p', long: 'l', landscape: 'ls', dismiss: 'x' };
 
 describe('deck player', () => {
   it('maps keys and swipes', () => {
@@ -58,5 +58,39 @@ describe('long styles', () => {
     expect(() => new Function(src)).not.toThrow();
     expect(src).toContain('STYLE="cinematic"');
     expect(deckPlayerCss(1080, 1920)).toContain('animation-timeline:view()');
+  });
+});
+
+describe('pageStep', () => {
+  const builds = (i: number) => [0, 2, 0][i];
+  it('steps forward through builds, then pages, then ends', async () => {
+    const { pageStep } = await import('../src');
+    expect(pageStep({ index: 1, step: 0 }, 1, 3, builds)).toEqual({ index: 1, step: 1 });
+    expect(pageStep({ index: 1, step: 2 }, 1, 3, builds)).toEqual({ index: 2, step: 0 });
+    expect(pageStep({ index: 2, step: 0 }, 1, 3, builds)).toBe('end');
+  });
+  it('goes back a step first, then to the previous page finished', async () => {
+    const { pageStep } = await import('../src');
+    expect(pageStep({ index: 1, step: 2 }, -1, 3, builds)).toEqual({ index: 1, step: 1 });
+    expect(pageStep({ index: 2, step: 0 }, -1, 3, builds)).toEqual({ index: 1, step: 2 });
+    expect(pageStep({ index: 1, step: 0 }, -1, 3, builds)).toEqual({ index: 0, step: 0 });
+    expect(pageStep({ index: 0, step: 0 }, -1, 3, builds)).toBeNull();
+  });
+  it('is carried into the player script and behaves the same there', () => {
+    const src = deckPlayerScript(1920, 1080, { notes: false, labels });
+    expect(src).toContain('var pageStep=');
+    const run = new Function(`${src.slice(src.indexOf('var pageStep'), src.indexOf('var W='))};return pageStep`)();
+    expect(run({ index: 2, step: 0 }, -1, 3, builds)).toEqual({ index: 1, step: 2 });
+  });
+});
+
+describe('landscape hint', () => {
+  it('asks for it only for a landscape deck in a phone-width window', async () => {
+    const { wantsLandscapeHint } = await import('../src');
+    expect(wantsLandscapeHint(1920, 1080, 390)).toBe(true);
+    expect(wantsLandscapeHint(1920, 1080, 800)).toBe(false);
+    expect(wantsLandscapeHint(1080, 1920, 390)).toBe(false);
+    expect(wantsLandscapeHint(1440, 1080, 390)).toBe(true);
+    expect(wantsLandscapeHint(1000, 1000, 390)).toBe(false);
   });
 });
