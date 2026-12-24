@@ -1,7 +1,7 @@
 """End-to-end checks for the launcher (the project picker). Run with `pnpm dev` up: python3 e2e/launcher.py"""
 import os, asyncio, subprocess, json
 from playwright.async_api import async_playwright, expect, TimeoutError as PlaywrightTimeout
-from common import checker
+from common import checker, board_groups
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out') + '/'
@@ -272,13 +272,13 @@ async def main():
         for k in ('design', 'slides', 'motion'):
             await dlg.locator(f'[role=radio][data-kind="{k}"]').click()
             cats = await dlg.locator('.szcat').evaluate_all('els => els.map(e => e.dataset.group)')
-            check(f'{k}: the same grouped size menu', cats == ['screen', 'device', 'slides', 'social', 'wechat', 'cn', 'global', 'ads', 'app', 'print', 'ratio', 'custom'], str(cats))
+            check(f'{k}: the same grouped size menu', cats == board_groups(), str(cats))
         await dlg.locator('[role=radio][data-kind="design"]').click()
         await dlg.locator('input[aria-label="标题"]').fill('ZZ Phone')
         await dlg.locator('.nopts select').first.select_option('tingly-design-system')
         # the sizes are a picker of named, concrete sizes with where each is used under it
         cats = await dlg.locator('.szcat').evaluate_all('els => els.map(e => e.dataset.group)')
-        check('the categories are listed on the left, Custom last', cats == ['screen', 'device', 'slides', 'social', 'wechat', 'cn', 'global', 'ads', 'app', 'print', 'ratio', 'custom'], str(cats))
+        check('the categories are listed on the left, Custom last', cats == board_groups(), str(cats))
         names = []
         for g in cats[:-1]:
             await dlg.locator(f'.szcat[data-group="{g}"]').click()
