@@ -1379,6 +1379,33 @@
   }
   .lhead {
     position: static;
+    gap: 8px;
+  }
+  /* one row at phone width: logo and name give way, the tools never wrap */
+  .lhead .brand {
+    min-width: 0;
+    gap: 8px;
+  }
+  .lhead h1 {
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .lhead .tools {
+    gap: 0 !important;
+  }
+  .lhead .tools {
+    flex-wrap: nowrap;
+    flex: none;
+  }
+  .lhead .lbtn[data-language] {
+    width: 32px;
+    padding: 0;
+  }
+  .lhead .lbtn[data-language] span {
+    display: none;
+  }
+  .launcher .lnewbtn {
+    margin-left: 4px;
   }
   .lstrip {
     grid-template-columns: repeat(2, 1fr);
