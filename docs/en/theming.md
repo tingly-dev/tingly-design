@@ -65,7 +65,7 @@ Tingly Box keeps its themes as MUI palettes. Pass one as `palette` and it maps l
 |---|---|
 | `mode` | the base: `light` or `dark` |
 | `primary.main` / `primary.dark` / `primary.contrastText` | `accent` / `accent-ink` (light mode) / `on-accent` |
-| `background.default` / `background.paper` | `canvas` / `panel` (`transparent` is skipped) |
+| `background.paper` | `canvas` and `panel`: the page sits on the card surface, as in Tingly Box (`background.default`, usually tinted, is not the page; `transparent` is skipped). Set `canvas` in `tokens` for a tinted page |
 | `text.primary` / `text.secondary` / `text.disabled` | `ink` / `muted` / `faint` |
 | `divider`, `action.hover` | `line`, `hover` |
 | `error.main` / `success.main` / `warning.main` | `danger` / `ok` / `warn` |

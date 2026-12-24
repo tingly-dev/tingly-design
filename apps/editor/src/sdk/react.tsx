@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { AgentSessionApi, ApiClient, PngWorker } from '@dc/core';
 import { Console, type ConsoleProps } from '../Console';
 import { bindClient } from '../api';
@@ -38,6 +38,11 @@ export interface DesignContextReader {
 
 export interface DesignProviderProps {
   contextRef?: { current: DesignContextReader | null };
+  /**
+   * Theme tokens for this editor, by name without the leading dashes (`{ canvas: '#fafafa', accent: '#e11d48' }`),
+   * written on the editor's own element so a host outside it can still set them. The default page is plain white.
+   */
+  tokens?: Record<string, string>;
   client: ApiClient & { readonly clientId?: string; readonly pngWorker?: PngWorker };
   /** Deployment root containing sandbox/, independent of the client's HTTP base. */
   assetBase?: string;
@@ -81,6 +86,13 @@ export interface DesignEditorProps { project: string }
 type Config = Omit<DesignProviderProps, 'children'>;
 const Context = createContext<Config | { spa: ConsoleProps } | null>(null);
 
+/** A host's theme tokens as custom properties; a value that could load something or end the declaration is skipped. */
+function hostTokens(tokens?: Record<string, string>): CSSProperties {
+  const o: Record<string, string> = {};
+  for (const [k, v] of Object.entries(tokens ?? {})) if (/^[a-z][a-z0-9-]*$/.test(k) && v.length < 400 && !/url\(|image\(|[;{}<>]|\/\*|\\/i.test(v)) o[`--${k}`] = v;
+  return o as CSSProperties;
+}
+
 export function DesignProvider({ children, ...config }: DesignProviderProps) {
   return <Context.Provider value={config}>{children}</Context.Provider>;
 }
@@ -92,7 +104,7 @@ export function DesignEditor({ project }: DesignEditorProps) {
   return <Mount key={project} project={project} {...config} />;
 }
 
-function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, language, agent: agentHost, ...actions }: DesignEditorProps & Config) {
+function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, language, tokens, agent: agentHost, ...actions }: DesignEditorProps & Config) {
   useLayoutEffect(() => {
     if (language) setLanguage(language);
   }, [language]);
@@ -197,7 +209,7 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
     };
   }, [client, assetBase, project, topBar, agent, git, builtinAgent, builtinGit, showExport, attempt, agentSession]);
   return (
-    <div ref={root} data-design-editor="" tabIndex={-1} style={{ height: '100%', contain: 'layout paint', outline: 'none', ...(!topBar && { '--topbar-h': '0px' }) }}>
+    <div ref={root} data-design-editor="" tabIndex={-1} style={{ height: '100%', contain: 'layout paint', outline: 'none', ...hostTokens(tokens), ...(!topBar && { '--topbar-h': '0px' }) }}>
       <MuiProvider embedded>
         {error && <div role="alert">{t('app.open.failed', { error })} <button className="btn outline" onClick={() => retry(attempt + 1)}>{t('common.retry')}</button></div>}
         {state && <Console project={project} healthState={state} />}

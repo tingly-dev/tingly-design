@@ -152,8 +152,11 @@ function fromTinglyBox(spec: (typeof THEMES)[number]): Preset {
   const canvasOverride = 'canvas' in spec ? spec.canvas : undefined;
   const scheme: Scheme = p.mode === 'dark' ? 'dark' : 'light';
   const bg = p.background?.default;
-  const canvas = canvasOverride ?? (bg && bg !== 'transparent' ? bg.toLowerCase() : scheme === 'dark' ? '#000000' : '#ffffff');
-  const panel = flatten(p.background?.paper, canvas) ?? canvas;
+  const inset = canvasOverride ?? (bg && bg !== 'transparent' ? bg.toLowerCase() : scheme === 'dark' ? '#000000' : '#ffffff');
+  const panel = flatten(p.background?.paper, inset) ?? inset;
+  // Tingly Box paints pages on the card surface, not on a tinted canvas; only a preset that names
+  // its own canvas (ds, its misty wash) keeps one. Inset fills (the canvas stage, code blocks) use `panel-2`.
+  const canvas = canvasOverride ?? panel;
   const on = (c: string | undefined) => flatten(c, panel);
   const named: Partial<Tokens> = {
     canvas,
@@ -264,7 +267,8 @@ export function fromPalette(p: PaletteInput): Partial<Tokens> {
   put('accent', p.primary?.main);
   if (p.mode !== 'dark') put('accent-ink', p.primary?.dark);
   put('on-accent', p.primary?.contrastText);
-  put('canvas', p.background?.default);
+  // pages sit on the card surface (as in Tingly Box), so a host's tinted `default` is not the page
+  put('canvas', p.background?.paper);
   put('panel', p.background?.paper);
   put('ink', p.text?.primary);
   put('muted', p.text?.secondary);

@@ -65,7 +65,7 @@ Tingly Box 的主题是 MUI palette。作为 `palette` 传入时，映射如下�
 |---|---|
 | `mode` | 起点：`light` 或 `dark` |
 | `primary.main` / `primary.dark` / `primary.contrastText` | `accent` / `accent-ink`（仅浅色）/ `on-accent` |
-| `background.default` / `background.paper` | `canvas` / `panel`（`transparent` 会被跳过） |
+| `background.paper` | `canvas` 和 `panel`：页面与卡片同为一个表面（与 Tingly Box 一致；常带色调的 `background.default` 不再作页面底色；`transparent` 会被跳过）。要带色调的页面，用 `tokens` 设置 `canvas` |
 | `text.primary` / `text.secondary` / `text.disabled` | `ink` / `muted` / `faint` |
 | `divider`、`action.hover` | `line`、`hover` |
 | `error.main` / `success.main` / `warning.main` | `danger` / `ok` / `warn` |
