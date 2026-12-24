@@ -137,7 +137,8 @@ describe('scrolled-page recipes', () => {
     const at = (t: number, id: string) => sampleScene(plan, els.length, t)[els.findIndex((e) => e.attrs.id === id)];
     expect(at(6000, 's1').opacity).toBe(1);
     expect(at(6000, 's2').opacity).toBe(0);
-    expect(at(9000, 's2').opacity).toBe(1);
+    expect(at(8000, 's2').opacity).toBe(1);
+    expect(at(9500, 's2').opacity).toBe(0);
   });
   it('hero, stat-row, parallax-stack and cta write plain attributes that check clean', () => {
     const hero = apply('hero', { title: 'title', lines: ['sub'] });

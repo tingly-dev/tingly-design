@@ -21,17 +21,17 @@ text('hero-h', `left:0px;top:350px;width:${W}px;text-align:center;font-size:120p
 text('hero-p', `left:0px;top:640px;width:${W}px;text-align:center;font-size:30px;color:${C.mute}`, '', 'Scroll — the story moves, you decide how fast.');
 
 // features: a pinned title, three cards that trade places
-text('feat-title', 'left:120px;top:1160px;width:520px;font-size:68px;line-height:1.05;font-weight:800;letter-spacing:-2px', `data-pin="@features @numbers-lead" data-in="rise 700ms @${s(1000)}"`, 'Three things<br/>that matter.', 'h2');
+text('feat-title', 'left:120px;top:1160px;width:520px;font-size:68px;line-height:1.05;font-weight:800;letter-spacing:-2px', `data-pin="@features 15s" data-in="rise 700ms @${s(1000)}"`, 'Three things<br/>that matter.', 'h2');
 const feats = [['Say it', 'One sentence is the brief. The agent builds the page; you stay in control of every layer.', C.acc], ['Shape it', 'Drag, retime, restyle by hand. Your edits and the agent’s write to the same files.', '#16a34a'], ['Ship it', 'One HTML file, a scroll video, a long picture. Same source, three exits.', '#e0731a']];
 feats.forEach(([h, p, col], i) => {
   const a = 1250 + i * 560, b = a + 560;
-  const op = i === 0 ? `0@${s(a - 200)} 1@${s(a)} 1@${s(b - 160)} 0@${s(b)}` : i === 2 ? `0@${s(a - 160)} 1@${s(a)}` : `0@${s(a - 160)} 1@${s(a)} 1@${s(b - 160)} 0@${s(b)}`;
-  const y = `60@${s(a - 160)} 0@${s(a)}` + (i < 2 ? ` 0@${s(b - 160)} -60@${s(b)}` : '');
-  box(`feat${i}`, 'left:720px;top:1340px;width:600px;height:480px;border-radius:40px;background:#fff;box-shadow:0 30px 80px rgba(22,24,29,.14);padding:56px;box-sizing:border-box', `data-pin="@features @numbers-lead" data-keys="opacity: ${op}; y: ${y}"`,
+  const op = i === 0 ? `0@${s(a - 200)} 1@${s(a)} 1@${s(b - 160)} 0@${s(b)}` : `0@${s(a - 160)} 1@${s(a)} 1@${s(b - 160)} 0@${s(b)}`;
+  const y = `60@${s(a - 160)} 0@${s(a)} 0@${s(b - 160)} -60@${s(b)}`;
+  box(`feat${i}`, 'left:720px;top:1340px;width:600px;height:480px;border-radius:40px;background:#fff;box-shadow:0 30px 80px rgba(22,24,29,.14);padding:56px;box-sizing:border-box', `data-pin="@features 15s" data-keys="opacity: ${op}; y: ${y}"`,
     `<p id="f${i}-n" style="margin:0px;width:64px;height:64px;border-radius:20px;background:${col};color:#fff;font-size:30px;font-weight:800;text-align:center;line-height:64px">${i + 1}</p><h3 id="f${i}-h" style="margin:0px;padding:36px 0px 0px;font-size:52px;letter-spacing:-1px">${h}</h3><p id="f${i}-p" style="margin:0px;padding:18px 0px 0px;font-size:26px;line-height:1.4;color:${C.mute}">${p}</p>`);
 });
-box('feat-bar', `left:120px;top:1880px;width:480px;height:6px;border-radius:3px;background:#dfe5f1`, `data-pin="@features @numbers-lead"`, '');
-box('feat-fill', `left:120px;top:1880px;width:0px;height:6px;border-radius:3px;background:${C.acc}`, `data-pin="@features @numbers-lead" data-keys="width: 0@${s(1250)} 480@${s(2930)}"`, '');
+box('feat-bar', `left:120px;top:1880px;width:480px;height:6px;border-radius:3px;background:#dfe5f1`, `data-pin="@features 15s"`, '');
+box('feat-fill', `left:120px;top:1880px;width:0px;height:6px;border-radius:3px;background:${C.acc}`, `data-pin="@features 15s" data-keys="width: 0@${s(1250)} 480@${s(2930)}"`, '');
 
 // numbers: a dark chapter, counted when it arrives
 box('num-bg', `left:0px;top:${ch.numbers}px;width:${W}px;height:1100px;background:#16181d`, '', '');
@@ -57,7 +57,7 @@ text('cta-h', `left:0px;top:6420px;width:${W}px;text-align:center;font-size:96px
 box('cta-b', `left:570px;top:6700px;width:300px;height:92px;border-radius:46px;background:${C.acc};color:#fff;box-shadow:0 20px 50px rgba(47,111,237,.4)`, `data-in="pop 600ms @${s(6150)}"`,
   `<p style="margin:0px;padding:24px 0px 0px;font-size:34px;font-weight:700;text-align:center">Try it</p>`);
 
-const beats = `hero 0s, features ${s(ch.features)}, numbers-lead ${s(ch.numbers - 400)}, numbers ${s(ch.numbers)}, depth ${s(ch.depth)}, start ${s(ch.start)}`;
+const beats = `hero 0s, features ${s(ch.features)}, numbers ${s(ch.numbers)}, depth ${s(ch.depth)}, start ${s(ch.start)}`;
 // the phone's layout (390 wide): the vertical rhythm, and so every time, stays; only the horizontal layout and the type change
 const NARROW = {
   orb1: 'left:-80px;top:200px;width:360px;height:360px;border-radius:180px', orb2: 'left:200px;top:520px;width:260px;height:260px;border-radius:130px', orb3: 'left:290px;top:90px;width:100px;height:100px;border-radius:50px',

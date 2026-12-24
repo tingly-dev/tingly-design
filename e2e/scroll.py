@@ -56,7 +56,7 @@ def page_checks(html):
         page.wait_for_function('document.querySelectorAll("#nav a").length > 0', timeout=15000)
         max_y = page.evaluate('document.documentElement.scrollHeight - innerHeight')
         check('the page is as tall as the scroll takes (span 6300 px at 1440 wide)', abs(max_y - 6300) <= 2, str(max_y))
-        check('every chapter is a dot in the navigation', page.evaluate('document.querySelectorAll("#nav a").length') == 6, '')
+        check('every chapter is a dot in the navigation', page.evaluate('document.querySelectorAll("#nav a").length') == 5, '')
         top = lambda sel: page.evaluate(f'document.querySelector("{sel}").getBoundingClientRect().top')
         def at(t):
             y = t / 31.5 * max_y
@@ -106,7 +106,14 @@ def page_checks(html):
 def checks():
     p = run(['check', PROJECT])
     check('the reference page has no problems', p.returncode == 0 and 'No problems' in p.stdout, p.stdout[-200:] + p.stderr[-200:])
-    p = run(['list', '--json'])
+    # a page whose phone layout was left as the desktop one, and whose pinned heading meets a card
+    bad = os.path.join(TMP, 'zz-scroll-bad')
+    os.makedirs(os.path.join(bad, 'scenes'))
+    json.dump({'v': 1, 'title': 'bad', 'formats': {'wide': {'size': [1000, 1000]}, 'narrow': {'size': [400, 1000]}}, 'fps': 30, 'order': ['page'], 'audio': [], 'faces': {}}, open(os.path.join(bad, 'motion.json'), 'w'))
+    open(os.path.join(bad, 'scenes', 'page.html'), 'w').write('<section id="page" data-scroll="3000px 1000px 200" data-duration="10s" style="background:#fff"><div id="title" data-pin="2s 6s" style="position:absolute;left:100px;top:1100px;width:300px;height:100px"><p>Title</p></div><div id="card" style="position:absolute;left:100px;top:1900px;width:600px;height:200px"><p>Card</p></div></section>')
+    p = run(['check', bad])
+    check('check names a pinned heading that meets a card as the page scrolls', 'cover each other' in p.stdout and 'pinned' in p.stdout, p.stdout[-300:])
+    check('and a desktop position left in the phone layout', 'runs past the edge of the 400px frame in the narrow layout' in p.stdout, p.stdout[-300:])
     p = run(['export', PROJECT, '--as', 'html', '--out', TMP])
     html = os.path.join(TMP, 'tingly-design-scroll-motion.html')
     check('the HTML export is one file', p.returncode == 0 and os.path.isfile(html) and os.path.getsize(html) > 100000, p.stderr[-200:])

@@ -85,6 +85,7 @@ export * from './motionSample';
 export * from './motionModel';
 export * from './motionVocab';
 export * from './motionScroll';
+export * from './motionScrollCheck';
 export * from './scrollPlayer';
 export * from './scrollPoster';
 export * from './motionMagic';

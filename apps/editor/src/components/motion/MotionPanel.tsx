@@ -18,6 +18,7 @@ import {
   attrsForFormat,
   audioVolume,
   checkScene,
+  checkScrollScene,
   easingOf,
   easingTokenOf,
   formatNameOf,
@@ -148,7 +149,8 @@ export function SceneProps({ file }: { file: string }) {
   const source = useStore((s) => display(s, file));
   const doc = source ? parsed(source) : null;
   const root = doc ? rootElement(doc) : undefined;
-  const issues = useMemo(() => (doc ? checkScene(doc, id).filter((i) => i.level !== 'note') : []), [doc, id]);
+  const motionFormats = useMotion().formats;
+  const issues = useMemo(() => (doc ? [...checkScene(doc, id), ...checkScrollScene(doc, motionFormats)].filter((i) => i.level !== 'note') : []), [doc, id, motionFormats]);
   const { t } = useTranslation();
   if (!root) return <div className="empty">{t('motion.sceneProps.empty')}</div>;
   const style = attr(root, 'style') ?? '';

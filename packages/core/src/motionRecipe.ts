@@ -177,7 +177,7 @@ export const RECIPES: RecipeDef[] = [
   },
   {
     id: 'pinned-steps',
-    summary: 'A pinned stage: one heading stays on screen while a set of cards take turns at the same place, one for each stretch of the scroll. Needs data-scroll on the scene.',
+    summary: 'A pinned stage: one heading stays on screen while a set of cards take turns at the same place, one for each stretch of the scroll; the last card leaves at the end of the stretch too, so the next chapter arrives on a clear page. Needs data-scroll on the scene.',
     roles: [
       { name: 'stage', note: 'what stays on screen (a heading), a child of the section' },
       { name: 'steps', many: true, note: 'the cards, in the order they take their turn; all written at the same place' },
@@ -196,9 +196,9 @@ export const RECIPES: RecipeDef[] = [
         const a = s + i * each;
         const b = a + each;
         out.push({ op: 'setPin', target: id, from: s, to: end });
-        const op = [...(i ? [{ t: a - fade, v: 0 }] : []), { t: a, v: 1 }, ...(i < n - 1 ? [{ t: b - fade, v: 1 }, { t: b, v: 0 }] : [])];
+        const op = [...(i ? [{ t: a - fade, v: 0 }] : []), { t: a, v: 1 }, { t: b - fade, v: 1 }, { t: b, v: 0 }];
         out.push({ op: 'setKeys', target: id, prop: 'opacity', keys: i ? op : [{ t: Math.max(0, a - fade), v: 0 }, ...op] });
-        out.push({ op: 'setKeys', target: id, prop: 'y', keys: [...(i ? [{ t: a - fade, v: 60 }] : []), { t: a, v: 0 }, ...(i < n - 1 ? [{ t: b - fade, v: 0 }, { t: b, v: -60 }] : [])] });
+        out.push({ op: 'setKeys', target: id, prop: 'y', keys: [...(i ? [{ t: a - fade, v: 60 }] : []), { t: a, v: 0 }, { t: b - fade, v: 0 }, { t: b, v: -60 }] });
       });
       out.push({ op: 'markRecipe', target: t.stage[0] });
       return out;
