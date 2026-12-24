@@ -472,7 +472,7 @@ export function scrollFormatsOf(motion: ReturnType<typeof parseMotion>, scenes: 
     const beats = parseBeats(section.attrs['data-beats']);
     const dur = parseTime(section.attrs['data-duration']) ?? scrollDurationMs(spec);
     const play = planScene(sceneElements(doc, f, names).map((x) => x.element), dur).play;
-    out[f] = { size: motion.formats[f].size, span: scrollSpan(spec), chapters: 'error' in beats ? [] : beats.map((b) => ({ name: b.name, at: b.at })), ...(play ? { play } : {}) };
+    out[f] = { size: motion.formats[f].size, span: scrollSpan(spec), pps: spec.pps, chapters: 'error' in beats ? [] : beats.map((b) => ({ name: b.name, at: b.at })), ...(play ? { play } : {}) };
   }
   return out;
 }

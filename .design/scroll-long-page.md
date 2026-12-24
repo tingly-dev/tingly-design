@@ -255,3 +255,8 @@
 - **skill 的“A scrolled long page”一节**（`.claude/skills/motion/SKILL.md`，Go 的副本由 `go/script/agent.mjs` 生成）：格式（视口尺寸的 `wide` + `narrow`）、`data-scroll` 的三个值与 `data-duration` 的关系、章节写成节拍、时间即滚动、首屏不写 `@0s`、钉住、视差的锚点与淡出、手机版只改横向与字号、节奏（每章 1–1.5 屏，章间留白）、导出；`MOTION_SYSTEM` 里有一句指向它。MCP 的 `applyRecipe` 描述列出新配方。
 - **一句话生成**：在一个空的 motion 项目里，只给 Claude Code 一句话（“做一个长网页形式的产品介绍……五个章节……手机版排版”），它读了 skill，写出 `motion.json`（`wide` 1440×900 与 `narrow` 390×844）和一个 `page` 场景（五章、钉住、视差、数字、`hero` 配方、手机版覆盖），`tingly-design check` 无问题；随后导出的 HTML、滚动 MP4、长图都是这一份文件。这次它用了 `hero` 配方，其余手写；窄屏排版它自己说没有验证，实际有钉住标题盖住卡片的问题——手机版的检查（`narrow` 里元素互相覆盖）是下一步该补的检查，不在本期。
 - 开放：长页专用检查（章节间距、钉住区间盖住内容、窄格式缺排版）；手写 `data-pin` 时的预览；首屏“到达即播”（`data-play`）；采样器进 HTML 的体积（现在整份运行时随文件走，一个页面约 320 KB）；Firefox 实机测试。
+
+## 14. 现行实现（后续：检查与 `data-play`）
+
+- **长页检查**（`motionScrollCheck.ts`，`tingly-design check` 与场景面板的“检查”）：不开浏览器，从元素自己的 `left/top/width/height`（无高度的文字按字号与字数估高）排出版面，再用 `sampleScene` 每隔一小段取一帧，所以钉住的标题、视差层在每个滚动位置上的真实位置都算进去。按格式报告：文字盖住文字（写出时间与滚动位置，一方被钉住时说明）、元素超出画框边缘（桌面位置留在窄屏格式里，并给出要写的覆盖）、一段没有任何内容的滚动、章节过长（>3 屏）或过短（<0.5 屏）。都是警告。它在 `checkScene` 旁边而不是里面（避免 `motion.ts` 与采样器互相引用）。skill 要求生成后跑检查，再用 `export --as long --format narrow` 看手机版的长图。
+- **`data-play="once"`**（子元素，需要 `data-in` 或 `data-keys`）：只在 HTML 播放器里生效：元素从“到达”那一刻起按自己的时钟播放一次，而不是被滚动擦洗。到达 = 元素的 `top` 进入画框下部 85%（首屏元素在页面打开时就到达）；它的时间是 `min(写下的开始, 到达时的场景时间) + 经过的真实时间`，所以写下的相对间隔（`@0.4s`、`@1.1s`）原样保留。视频、长图和编辑器仍按时间轴（同一份文件，没有第二种语义）。实现：`MotionStage.seek(ms, { at })` 给元素单独的时间（`SceneAnim.setTime(t, rest, at)`），`planScene` 给出 `play` 列表，播放器每帧用它；`motion_edit` 的 `setPlay`；检查器对“没有可播放内容”、非 `once` 的值、非滚动场景给出错误或警告。减少动效时不使用。
