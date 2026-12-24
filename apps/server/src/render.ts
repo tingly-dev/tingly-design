@@ -8,7 +8,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { CONTENT_FILE, boardFilesFor, faceMarkup, isAudioPath, parseBeats, parseDc, parseMotion, parseScroll, parseTime, posterHtml, posterTimes, sceneElements, sceneFile, scrollPlayerPage, scrollSpan, type ScrollFormat, type VectorCapture } from '@dc/core';
+import { CONTENT_FILE, boardFilesFor, faceMarkup, isAudioPath, parseBeats, parseDc, parseMotion, parseScroll, parseTime, planScene, posterHtml, posterTimes, sceneElements, sceneFile, scrollDurationMs, scrollPlayerPage, scrollSpan, type ScrollFormat, type VectorCapture } from '@dc/core';
 import { audioPlan } from '@dc/export/audio';
 import { Clock, type ExportReport } from '@dc/export/timing';
 import { findChrome, launchBrowser } from './chrome';
@@ -470,7 +470,9 @@ export function scrollFormatsOf(motion: ReturnType<typeof parseMotion>, scenes: 
     const spec = parseScroll(section?.attrs['data-scroll']);
     if (!spec || 'error' in spec) return null;
     const beats = parseBeats(section.attrs['data-beats']);
-    out[f] = { size: motion.formats[f].size, span: scrollSpan(spec), chapters: 'error' in beats ? [] : beats.map((b) => ({ name: b.name, at: b.at })) };
+    const dur = parseTime(section.attrs['data-duration']) ?? scrollDurationMs(spec);
+    const play = planScene(sceneElements(doc, f, names).map((x) => x.element), dur).play;
+    out[f] = { size: motion.formats[f].size, span: scrollSpan(spec), chapters: 'error' in beats ? [] : beats.map((b) => ({ name: b.name, at: b.at })), ...(play ? { play } : {}) };
   }
   return out;
 }

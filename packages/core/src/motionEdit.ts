@@ -208,6 +208,7 @@ export type MotionEditOp =
   | { op: 'setScreen'; scene: string; /** A child of the section. */ target: MotionTarget; /** `true` keeps it on screen while the camera moves the world (`data-screen`); `false` puts it back in the world. */ screen: boolean }
   | { op: 'setScroll'; scene: string; /** The layout's height and the frame's, px, and scroll px per second (`data-scroll`); `null` makes it an ordinary scene. The scene's length is set to match. */ world: number | null; view?: number; pps?: number }
   | { op: 'setPin'; scene: string; /** A child of the section. */ target: MotionTarget; /** The span of the scroll it holds still on screen, times or `@beat` references (`data-pin`); `null` takes it away. */ from: MotionTime | null; to?: MotionTime }
+  | { op: 'setPlay'; scene: string; /** A child of the section with an entrance or keys. */ target: MotionTarget; /** `"once"`: it plays on a clock of its own from the moment the reader reaches it (`data-play`), the way the first screen can come in; `null` scrubs it with the scroll again. */ play: 'once' | null }
   | { op: 'setDepth'; scene: string; /** A child of the section. */ target: MotionTarget; /** 0 (stays on screen) to 4 (moves faster than the world); 1 moves with it; `null` takes it away (`data-depth`). */ depth: number | null }
   | { op: 'setPersp'; scene: string; /** The element whose children turn in 3D (often the section). */ target: MotionTarget; /** The viewing distance in px, 100 to 10000; `null` takes it away (`data-persp`). */ persp: number | null }
   | {
@@ -223,7 +224,7 @@ export type MotionEditOp =
   | { op: 'markRecipe'; scene: string; target: MotionTarget; /** What `data-recipe` says; filled in by `applyRecipe`. */ value?: string }
   | { op: 'setStyle'; scene: string; /** `calm`, `punchy`, `playful` or `cinematic` (see `STYLES`): durations, easings, stagger and the way into the next scene, for the whole scene. */ style: string };
 
-export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setScroll', 'setPin', 'setDepth', 'setPersp', 'applyRecipe', 'setStyle'] as const;
+export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setScroll', 'setPin', 'setPlay', 'setDepth', 'setPersp', 'applyRecipe', 'setStyle'] as const;
 
 /** What `setEasing` reaches: entrance, exit, key tracks, state changes, path moves; `all` is every one of them. */
 const EASE_ON = ['in', 'out', 'keys', 'to', 'path', 'all'] as const;
@@ -1041,6 +1042,14 @@ function setPin(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setPin' }>, writes
   write(writes, el, index, 'data-pin', value);
 }
 
+function setPlay(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setPlay' }>, writes: Writes): void {
+  const { el, index } = resolveTarget(s, op.target, undefined);
+  if (op.play == null) return write(writes, el, index, 'data-play', null);
+  if (op.play !== 'once') fail('badScroll', { detail: '“play” is "once", or null' });
+  if (index === 0 || shownIn(s, undefined)[index]?.element.parent !== 0) fail('badScroll', { detail: 'data-play goes on a child of the section' });
+  write(writes, el, index, 'data-play', 'once');
+}
+
 function setDepth(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setDepth' }>, writes: Writes): void {
   const { el, index } = resolveTarget(s, op.target, undefined);
   if (op.depth != null && !(typeof op.depth === 'number' && op.depth >= 0 && op.depth <= 4)) fail('bad3d', { detail: '“depth” is a number from 0 to 4, or null' });
@@ -1173,6 +1182,9 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
           break;
         case 'setPin':
           setPin(s, op, writes);
+          break;
+        case 'setPlay':
+          setPlay(s, op, writes);
           break;
         case 'setDepth':
           setDepth(s, op, writes);

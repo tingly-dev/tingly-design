@@ -1,6 +1,6 @@
 /** Scroll as the clock (`.design/scroll-long-page.md`): `data-scroll`, `data-pin`, anchored parallax. */
 import { describe, expect, it } from 'vitest';
-import { anchorMs, checkScrollScene, editMotion, parseDc, parsePin, parseScroll, planScene, sampleScene, scrollAt, scrollDurationMs, type Box, type SceneElement } from '../src';
+import { anchorMs, checkScrollScene, editMotion, parseDc, parsePin, parseScroll, planScene, sampleScene, sceneElements, scrollAt, scrollDurationMs, type Box, type SceneElement } from '../src';
 
 const el = (attrs: Record<string, string>): SceneElement => ({ tag: 'div', attrs, parent: 0 });
 const section = (attrs: Record<string, string> = {}): SceneElement => ({ tag: 'section', attrs: { 'data-scroll': '3000px 1000px 200', 'data-duration': '10s', ...attrs } });
@@ -113,7 +113,7 @@ describe('the long picture and the player', () => {
     const html = scrollPlayerPage({ title: 'T <1>', motion: { v: 1 }, scenes: { a: '<section></section>' }, files: {}, runtime: '/*runtime*/', formats: { wide: { size: [1440, 900], span: 6300, chapters: [{ name: 'hero', at: 0 }] } }, faceHtml: '', labels: { chapters: 'Chapters', progress: 'Progress', noscript: 'Needs JS' } });
     expect(html).toContain('<title>T &lt;1&gt;</title>');
     expect(html).toContain('dcMotion.mount');
-    expect(html).toContain('stage.seek(timeAt())');
+    expect(html).toContain('stage.seek(t,');
     expect(html).toContain('<noscript>Needs JS</noscript>');
   });
 });
@@ -142,5 +142,27 @@ describe('what a scrolled page checks', () => {
     expect(m.some((x) => /chapter “a” is only/.test(x))).toBe(true);
     const long = msgs(page(box('top', 100, 100, 300, 100), 'data-scroll="9000px 1000px 200" data-duration="40s" data-beats="a 0s"'), { wide: fmts.wide });
     expect(long.some((x) => /chapter “a” is 8\.0 screens/.test(x))).toBe(true);
+  });
+});
+
+describe('data-play', () => {
+  const html = (attrs: string) => `<section id="a" data-scroll="3000px 1000px 200" data-duration="10s"><div id="h" ${attrs} style="position:absolute;left:0px;top:0px;width:100px;height:50px"><p>Hi</p></div></section>`;
+  const plan = (attrs: string) => planScene(sceneElements(parseDc(html(attrs)), 'wide', ['wide']).map((x) => x.element), 10000);
+  it('lists an element that plays once, with its start', () => {
+    const p = plan('data-in="rise 800ms @1s" data-play="once"');
+    expect(p.issues).toEqual([]);
+    expect(p.play).toEqual([{ index: 1, delay: 1000 }]);
+  });
+  it('refuses another value, a scene that is not scrolled, and warns when there is nothing to play', () => {
+    expect(plan('data-in="rise" data-play="always"').issues.some((i) => /not "once"/.test(i.message))).toBe(true);
+    expect(planScene([{ tag: 'section', attrs: {} }, { tag: 'div', attrs: { 'data-in': 'fade', 'data-play': 'once' }, parent: 0 }], 4000).issues.some((i) => /needs?|goes in a scene with data-scroll/.test(i.message))).toBe(true);
+    expect(plan('data-play="once"').issues.some((i) => i.level === 'warning' && /nothing to play/.test(i.message))).toBe(true);
+  });
+  it('setPlay writes and removes it', () => {
+    const files = { 'motion.json': JSON.stringify({ v: 1, title: 't', formats: { wide: { size: [1000, 1000] } }, fps: 30, order: ['a'], audio: [] }), 'scenes/a.html': html('data-in="rise @1s"') };
+    const on = editMotion(files, [{ op: 'setPlay', scene: 'a', target: 'h', play: 'once' }]);
+    expect(on.ok && on.files['scenes/a.html']).toContain('data-play="once"');
+    const off = editMotion({ ...files, 'scenes/a.html': html('data-in="rise @1s" data-play="once"') }, [{ op: 'setPlay', scene: 'a', target: 'h', play: null }]);
+    expect(off.ok && off.files['scenes/a.html']).not.toContain('data-play');
   });
 });
