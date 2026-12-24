@@ -232,7 +232,8 @@ Options:
     'score-drum-kits': 'the drum parts use more than one kit ({{kits}}); one kit plays at a time',
     'score-too-many-parts': 'a score has at most {{max}} pitched parts',
   },
-  player: { play: 'Play', time: 'Time', format: 'Format', speed: 'Speed' },
+  notScrolled: 'This piece is not a scrolled page: the long picture needs data-scroll on its scene.',
+  player: { play: 'Play', time: 'Time', format: 'Format', speed: 'Speed', chapters: 'Chapters', progress: 'Scroll progress', noscript: 'This page needs JavaScript to play its scrolling story.' },
   layoutRules: {
     clipped: 'text is cut off by its box: “{{text}}”',
     outside: 'text runs past the edge: “{{text}}”',

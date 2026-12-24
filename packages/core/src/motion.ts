@@ -1481,7 +1481,7 @@ export function easeProgress(easing: string, p: number): number {
 // ------------------------------------------------------------------ formats
 
 /** The timing attributes a `data-<name>-<format>` attribute replaces in one format. */
-export const FORMAT_TIMING = ['in', 'out', 'keys', 'duration', 'transition', 'fx', 'stagger', 'split', 'to', 'path', 'beats', 'camera'] as const;
+export const FORMAT_TIMING = ['in', 'out', 'keys', 'duration', 'transition', 'fx', 'stagger', 'split', 'to', 'path', 'beats', 'camera', 'scroll', 'pin'] as const;
 
 /**
  * The attributes an element has in one format: `style` with that format's
@@ -1493,7 +1493,7 @@ export function attrsForFormat(attrs: Record<string, string>, format: string, fo
   if (only != null && only.trim() && !only.trim().split(/\s+/).includes(format)) return null;
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(attrs)) {
-    const m = /^data-(in|out|keys|duration|transition|fx|stagger|split|to|path)-([a-z][a-z0-9]*)$/.exec(k);
+    const m = /^data-(in|out|keys|duration|transition|fx|stagger|split|to|path|beats|camera|scroll|pin)-([a-z][a-z0-9]*)$/.exec(k);
     if (m && formats.includes(m[2])) continue;
     if (k.startsWith('data-') && formats.includes(k.slice(5))) continue;
     out[k] = v;

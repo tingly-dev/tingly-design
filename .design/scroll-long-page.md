@@ -226,4 +226,14 @@
 - 检查：Lottie/SVG 导出的 `camera` 警告同样对 `data-scroll` 生效（矢量导出不适用）。
 - 参考项目 `projects/tingly-design-scroll-motion`：同一张五章长页（Hero / Features / Numbers / Depth / Start），`build.mjs` 写出 `scenes/page.html`，`tingly-design check` 无问题。
 
-未做（见后续期）：单文件 HTML 播放器、滚动视频与静态长图（P2）；编辑器舞台（P3）；skill 与配方（P4）。首屏“到达即播”（§6 的坑）目前的处理是：首屏元素不写入场，只写淡出；播放器里的 `data-play` 另议。
+首屏“到达即播”（§6 的坑）目前的处理是：首屏元素不写入场，只写淡出；播放器里的 `data-play` 另议。
+
+## 11. 现行实现（P2：导出）
+
+- **单文件 HTML**：`export --as html` 对滚动长页走 `scrollPlayer`（`apps/server/src/render.ts`），页面由 core 的纯函数 `scrollPlayerPage`（`packages/core/src/scrollPlayer.ts`）生成。运行时就是现成的 `dcMotion.mount`：页面高度 = 画框高 + 滚动长度（按窗口宽度的缩放），每次滚动 `stage.seek(滚动比例 × 时长)`，所以采样器、字体、嵌入、视频与编辑器是同一份画面，没有第二份运行时。窗口宽度选最接近的格式（手机 = `narrow`），章节（`data-beats`）是右侧的点导航和 `#章节` 锚点，顶部进度条，减少动效时章节跳转不平滑；不依赖 CSS 滚动驱动动画，所以 Firefox 与 Safari 同一路径（降级问题不存在，代价是主线程每帧 seek 一次）。本地字体文件、Google 字体（能联网时取回样式表与字体文件）都内联进文件，取不到才保留在线链接。无脚本时显示一句说明。
+- **窄屏格式**：同一个场景里每格式的覆盖（`data-narrow` 样式、`data-scroll-narrow`、`data-duration-narrow`；`FORMAT_TIMING` 新增 `scroll`、`pin`）。设计上纵向节奏与所有时间保持不变，只重排横向与字号，因此入场、关键帧、钉住都不用改；参考页 `tingly-design-scroll-motion` 的 `narrow`（390×844）就是这样写的。
+- **滚动视频**：不需要新代码。画框是格式的尺寸，场景的时间就是滚动，现成的逐帧渲染（`renderMotion`）按 `pps` 的速度向下摇；`--speed` 改节奏。
+- **静态长图**：`export --as long`（新的格式名，不占用 `png` 的“封面”含义）→ `renderLongPicture`：把格式尺寸换成整张版面的高度，去掉 `data-scroll` / `data-pin` / `data-depth`（`posterHtml`），每个元素用 core 的 `posterTimes` 选的时刻画出（所有入场已落地；该元素完全可见的最晚时刻，在它离开之前），由 `MotionStage.poster` 一次摆好后整张截图。规则的后果：轮流出现的钉住内容会叠在同一位置（源码里排最后的在最上面）；视差层在自己的版面位置。上限 16000 px。
+- Lottie / SVG：检查器的 `camera` 警告覆盖 `data-scroll`（P1）。
+- 验证：`e2e/scroll.py`（钉住不动、前后随页面走、`#章节` 落点、手机宽度无横向滚动、长图 1440×7200、视频时长）；Chrome 与采样器的逐值一致性是 `scrollAgreement.test.ts`。
+- 限制：在没有 Firefox 的机器上没有实际跑过 Firefox；播放器只用 `scroll` 事件、`requestAnimationFrame` 与 Web Animations，没有 Firefox 缺的 API，但这是推断。

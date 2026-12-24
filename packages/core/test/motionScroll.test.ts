@@ -98,3 +98,22 @@ describe('editing a scrolled scene', () => {
     expect(bad.ok ? null : bad.error.code).toBe('badScroll');
   });
 });
+
+describe('the long picture and the player', () => {
+  it('draws each element at its best moment, with no scroll words left', async () => {
+    const { posterHtml, posterTimes } = await import('../src');
+    expect(posterHtml('<section data-scroll="3000px 1000px 200" data-scroll-narrow="1px" data-duration="10s"><div data-pin="1s 2s" data-depth="0.5" id="a"></div></section>')).toBe('<section data-duration="10s"><div id="a"></div></section>');
+    const els = [section(), el({ id: 'a', 'data-keys': 'opacity: 0@1s 1@2s 1@4s 0@5s' }), el({ id: 'b' })];
+    const at = posterTimes(els, 10000);
+    expect(at[1]).toBe(4000); // fully shown until 4 s: the latest such moment
+    expect(at[2]).toBe(10000); // never changes: the end
+  });
+  it('writes one page that mounts the piece in a fixed frame and follows the scroll', async () => {
+    const { scrollPlayerPage } = await import('../src');
+    const html = scrollPlayerPage({ title: 'T <1>', motion: { v: 1 }, scenes: { a: '<section></section>' }, files: {}, runtime: '/*runtime*/', formats: { wide: { size: [1440, 900], span: 6300, chapters: [{ name: 'hero', at: 0 }] } }, faceHtml: '', labels: { chapters: 'Chapters', progress: 'Progress', noscript: 'Needs JS' } });
+    expect(html).toContain('<title>T &lt;1&gt;</title>');
+    expect(html).toContain('dcMotion.mount');
+    expect(html).toContain('stage.seek(timeAt())');
+    expect(html).toContain('<noscript>Needs JS</noscript>');
+  });
+});

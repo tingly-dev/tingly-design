@@ -26,7 +26,9 @@
         "packages/editor-kit/src/components/ConfirmDialog.tsx",
         "apps/editor/test/stable.py"
       ],
-      "suites": ["editor_host"]
+      "suites": [
+        "editor_host"
+      ]
     },
     {
       "area": "sdk/backends",
@@ -39,7 +41,10 @@
         "apps/editor/src/api.ts",
         "apps/editor/test/backend.py"
       ],
-      "suites": ["backend_node", "backend_go"]
+      "suites": [
+        "backend_node",
+        "backend_go"
+      ]
     },
     {
       "area": "editor/composer",
@@ -539,6 +544,25 @@
         "post",
         "motion",
         "export"
+      ],
+      "baseline": false
+    },
+    {
+      "area": "motion/scroll-long-page",
+      "why": "A scrolled page (data-scroll, data-pin, anchored parallax): scroll as the clock, its HTML player, the long picture and the scroll video",
+      "paths": [
+        "packages/core/src/motionScroll.ts",
+        "packages/core/src/scrollPlayer.ts",
+        "packages/core/src/scrollPoster.ts",
+        "packages/core/test/motionScroll.test.ts",
+        "packages/sandbox/test/scrollAgreement.test.ts",
+        "apps/server/src/render.ts",
+        "projects/tingly-design-scroll-motion/**",
+        "e2e/scroll.py"
+      ],
+      "suites": [
+        "scroll",
+        "motion"
       ],
       "baseline": false
     },

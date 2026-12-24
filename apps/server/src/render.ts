@@ -8,7 +8,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { CONTENT_FILE, boardFilesFor, isAudioPath, parseMotion, sceneFile, type VectorCapture } from '@dc/core';
+import { CONTENT_FILE, boardFilesFor, faceMarkup, isAudioPath, parseBeats, parseDc, parseMotion, parseScroll, parseTime, posterHtml, posterTimes, sceneElements, sceneFile, scrollPlayerPage, scrollSpan, type ScrollFormat, type VectorCapture } from '@dc/core';
 import { audioPlan } from '@dc/export/audio';
 import { Clock, type ExportReport } from '@dc/export/timing';
 import { findChrome, launchBrowser } from './chrome';
@@ -456,6 +456,125 @@ fmt.onchange=spd.onchange=()=>{playing=false;play.textContent='▶';load(fmt.val
 play.onclick=()=>{uncover();playing=!playing;play.textContent=playing?'❚❚':'▶';if(playing){const from=+scrub.value>=stage.duration?0:+scrub.value;stage.play(from,t=>{show(t);if(t>=stage.duration&&!motion.loop){playing=false;play.textContent='▶'}})}else stage.pause()};
 scrub.oninput=()=>{uncover();playing=false;play.textContent='▶';stage.pause();stage.seek(+scrub.value);show(+scrub.value)};load(fmt.value);`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${css}</style></head><body><div id="wrap"><div id="root"></div><div id="dc-cover"></div></div><div id="bar"><button id="play" aria-label="${l.play}">▶</button><input id="scrub" type="range" min="0" step="1" value="0" aria-label="${l.time}"><span id="time">0.00 s</span><select id="fmt" aria-label="${l.format}"></select><select id="spd" aria-label="${l.speed}"></select></div><div id="issues"></div><script>${runtime}</script><script>${boot.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
+}
+
+/** The scroll a piece's first scene says in each format (`data-scroll`, `data-beats`), or null when the piece is not a scrolled page. */
+export function scrollFormatsOf(motion: ReturnType<typeof parseMotion>, scenes: Record<string, string>): Record<string, ScrollFormat> | null {
+  const id = motion.order.find((s) => scenes[s] != null);
+  if (!id) return null;
+  const names = Object.keys(motion.formats);
+  const doc = parseDc(scenes[id]);
+  const out: Record<string, ScrollFormat> = {};
+  for (const f of names) {
+    const section = sceneElements(doc, f, names)[0]?.element;
+    const spec = parseScroll(section?.attrs['data-scroll']);
+    if (!spec || 'error' in spec) return null;
+    const beats = parseBeats(section.attrs['data-beats']);
+    out[f] = { size: motion.formats[f].size, span: scrollSpan(spec), chapters: 'error' in beats ? [] : beats.map((b) => ({ name: b.name, at: b.at })) };
+  }
+  return out;
+}
+
+/** True when the piece's first scene is a scrolled page: its HTML is the scroll player, not the timeline player. */
+export function isScrollPiece(dir: string): boolean {
+  const motion = parseMotion(readFileSync(join(dir, 'motion.json'), 'utf8'));
+  const id = motion.order.find((s) => existsSync(join(dir, sceneFile(s))));
+  return !!id && scrollFormatsOf(motion, { [id]: readFileSync(join(dir, sceneFile(id)), 'utf8') }) != null;
+}
+
+/** The faces of a piece as markup that stands alone: local font files go in as data URLs, Google's stylesheets are fetched and inlined when the network answers (else the link stays). */
+async function inlineFaces(motion: ReturnType<typeof parseMotion>, dir: string): Promise<string> {
+  const out: string[] = [];
+  for (const f of Object.values(motion.faces)) {
+    if (f.src && /^[A-Za-z0-9_./-]+$/.test(f.src) && !f.src.includes('..')) {
+      const p = resolve(dir, f.src);
+      const type = MIME[p.split('.').pop()!.toLowerCase()];
+      if (type && p.startsWith(resolve(dir) + '/') && existsSync(p)) {
+        out.push(`<style>@font-face{font-family:"${f.family.replace(/["\\]/g, '')}";src:url(data:${type};base64,${readFileSync(p).toString('base64')})}</style>`);
+        continue;
+      }
+    }
+    if (f.href && /^https:\/\/fonts\.googleapis\.com\/css2\?/.test(f.href)) {
+      try {
+        const signal = AbortSignal.timeout(4000);
+        let css = await (await fetch(f.href, { signal, headers: { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' } })).text();
+        const urls = [...new Set([...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)].map((m) => m[1]))];
+        for (const u of urls) {
+          const buf = Buffer.from(await (await fetch(u, { signal })).arrayBuffer());
+          css = css.split(u).join(`data:font/woff2;base64,${buf.toString('base64')}`);
+        }
+        out.push(`<style>${css}</style>`);
+        continue;
+      } catch {
+        // offline: the link stays
+      }
+    }
+    out.push(faceMarkup({ faces: { x: f } } as never));
+  }
+  return out.join('\n');
+}
+
+/** A scrolled page as one HTML file: scroll position is time, fonts and pictures inside (`.design/scroll-long-page.md` §5.4). */
+export async function scrollPlayer(o: { dir: string; runtime: string; labels: { chapters: string; progress: string; noscript: string } }): Promise<string> {
+  const { motion, scenes, files, boardRuntime, runtime } = loadPiece(o.dir, o.runtime, false);
+  const formats = scrollFormatsOf(motion, scenes);
+  if (!formats) throw new RenderError('failed', 'this piece is not a scrolled page (data-scroll)');
+  const { note: _, faces: __, ...shared } = motion;
+  return scrollPlayerPage({ title: motion.title || basename(o.dir), motion: { ...shared, faces: {}, speed: 1 }, scenes, files, boardRuntime, runtime, formats, faceHtml: await inlineFaces(motion, o.dir), labels: o.labels });
+}
+
+/**
+ * A scrolled page as one tall PNG, the layout with no scroll (`.design/scroll-long-page.md` §5.4):
+ * the piece mounted in this machine's Chrome at the layout's full height, every element landed and
+ * drawn at the moment core's `posterTimes` picks for it. Written to `<out>/<project>-<format>-long.png`.
+ */
+export async function renderLongPicture(o: { dir: string; runtime: string; format?: string; out?: string; scale?: number; signal?: AbortSignal }): Promise<{ file: string }> {
+  const chrome = findChrome();
+  if (!chrome) throw new RenderError('no-renderer');
+  const piece = loadPiece(o.dir, o.runtime, false);
+  const { motion, files, boardRuntime, runtime } = piece;
+  const formats = scrollFormatsOf(motion, piece.scenes);
+  if (!formats) throw new RenderError('failed', 'this piece is not a scrolled page (data-scroll)');
+  const format = o.format && formats[o.format] ? o.format : Object.keys(formats)[0];
+  const [w, view] = formats[format].size;
+  const world = view + formats[format].span;
+  if (world > 16000) throw new RenderError('failed', `the page is ${world} px tall; a picture cannot be taller than 16000 px`);
+  const scenes = Object.fromEntries(Object.entries(piece.scenes).map(([id, html]) => [id, posterHtml(html)]));
+  // the scene's elements as the page reads them in this format, and the time each is drawn at
+  const id = motion.order.find((s) => scenes[s] != null)!;
+  const names = Object.keys(motion.formats);
+  const list = sceneElements(parseDc(piece.scenes[id]), format, names).map((x) => x.element);
+  const duration = parseTime(list[0]?.attrs['data-duration']) ?? 0;
+  const times = posterTimes(list, duration);
+  const tall = { ...motion, speed: 1, formats: { ...motion.formats, [format]: { ...motion.formats[format], size: [w, world] as [number, number] } } };
+  const scale = Math.max(1, Math.min(2, Math.round(o.scale ?? 1)));
+  const tmp = makeTempDir('long');
+  const page = join(tmp, 'page.html');
+  writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style></head><body><div id="root"></div><script>${runtime}</script></body></html>`);
+  const out = o.out ? resolve(o.out) : join(o.dir, 'renders');
+  mkdirSync(out, { recursive: true });
+  const file = join(out, `${basename(o.dir)}-${format}-long.png`);
+  const run = launchBrowser({ chrome, tmp, signal: o.signal });
+  try {
+    const { send: s } = await run.page();
+    await s('Page.enable');
+    await s('Emulation.setDeviceMetricsOverride', { width: w, height: world, deviceScaleFactor: scale, mobile: false });
+    await s('Page.navigate', { url: `file://${page}` });
+    const evalIn = async (expression: string) => {
+      const r = await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    };
+    await evalIn('new Promise(r => document.readyState === "complete" ? r() : addEventListener("load", r))');
+    await evalIn(
+      `(async()=>{const st=await window.dcMotion.mount({motion:${json(tall)},scenes:${json(scenes)},files:${json(files)},boardRuntime:${json(boardRuntime ?? null)}||undefined,format:${json(format)},root:document.getElementById('root')});const els=st.parts[0].els,at=${json(times)};await st.poster(el=>at[els.indexOf(el)]);window.__stage=st})()`,
+    );
+    const shot = await s<{ data: string }>('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: w, height: world, scale: 1 }, captureBeyondViewport: true });
+    writeFileSync(file, Buffer.from(shot.data, 'base64'));
+    return { file };
+  } finally {
+    await run.close();
+  }
 }
 
 /**
