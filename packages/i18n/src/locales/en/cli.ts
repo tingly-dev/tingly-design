@@ -431,6 +431,7 @@ Options:
     badOrigin: 'Origin “{{origin}}” is not one of {{origins}}.',
     badScreen: 'The screen layer does not work: {{detail}}',
     bad3d: 'The flat 3D does not work: {{detail}}',
+    badScroll: 'The scroll does not work: {{detail}}',
     badRecipe: 'The recipe does not work: {{detail}}',
     badStyle: 'There is no style “{{style}}”; styles: {{styles}}',
   },

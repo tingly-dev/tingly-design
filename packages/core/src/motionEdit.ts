@@ -40,6 +40,7 @@ import {
 import { easingOf } from './motionEase';
 import { STYLES, STYLE_KEEPS, expandRecipe, styleOf } from './motionRecipe';
 import { parseTime } from './motionTime';
+import { formatScroll, parsePin, parseScroll, scrollDurationMs } from './motionScroll';
 import {
   formatPath,
   formatSplit,
@@ -205,6 +206,8 @@ export type MotionEditOp =
     }
   | { op: 'setOrigin'; scene: string; target: MotionTarget; /** `null` = the top-left (sizes) and the left (clips). */ origin: string | null; format?: string }
   | { op: 'setScreen'; scene: string; /** A child of the section. */ target: MotionTarget; /** `true` keeps it on screen while the camera moves the world (`data-screen`); `false` puts it back in the world. */ screen: boolean }
+  | { op: 'setScroll'; scene: string; /** The layout's height and the frame's, px, and scroll px per second (`data-scroll`); `null` makes it an ordinary scene. The scene's length is set to match. */ world: number | null; view?: number; pps?: number }
+  | { op: 'setPin'; scene: string; /** A child of the section. */ target: MotionTarget; /** The span of the scroll it holds still on screen, times or `@beat` references (`data-pin`); `null` takes it away. */ from: MotionTime | null; to?: MotionTime }
   | { op: 'setDepth'; scene: string; /** A child of the section. */ target: MotionTarget; /** 0 (stays on screen) to 4 (moves faster than the world); 1 moves with it; `null` takes it away (`data-depth`). */ depth: number | null }
   | { op: 'setPersp'; scene: string; /** The element whose children turn in 3D (often the section). */ target: MotionTarget; /** The viewing distance in px, 100 to 10000; `null` takes it away (`data-persp`). */ persp: number | null }
   | {
@@ -220,7 +223,7 @@ export type MotionEditOp =
   | { op: 'markRecipe'; scene: string; target: MotionTarget; /** What `data-recipe` says; filled in by `applyRecipe`. */ value?: string }
   | { op: 'setStyle'; scene: string; /** `calm`, `punchy`, `playful` or `cinematic` (see `STYLES`): durations, easings, stagger and the way into the next scene, for the whole scene. */ style: string };
 
-export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setDepth', 'setPersp', 'applyRecipe', 'setStyle'] as const;
+export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setScroll', 'setPin', 'setDepth', 'setPersp', 'applyRecipe', 'setStyle'] as const;
 
 /** What `setEasing` reaches: entrance, exit, key tracks, state changes, path moves; `all` is every one of them. */
 const EASE_ON = ['in', 'out', 'keys', 'to', 'path', 'all'] as const;
@@ -1015,6 +1018,29 @@ function setStyle(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setStyle' }>, wr
   setTransition(s, { op: 'setTransition', scene: s.id, kind: st.transition.kind, duration: st.transition.ms }, writes);
 }
 
+function setScroll(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setScroll' }>, writes: Writes): void {
+  const { el } = resolveTarget(s, 0, undefined);
+  if (op.world == null) return write(writes, el, 0, 'data-scroll', null);
+  const spec = parseScroll(`${op.world}px ${op.view ?? 900}px ${op.pps ?? 200}`);
+  if (!spec || 'error' in spec) return fail('badScroll', { detail: spec ? `data-scroll ${spec.error}` : 'give “world”' });
+  write(writes, el, 0, 'data-scroll', formatScroll(spec));
+  write(writes, el, 0, 'data-duration', formatTime(scrollDurationMs(spec)));
+}
+
+function setPin(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setPin' }>, writes: Writes): void {
+  const { el, index } = resolveTarget(s, op.target, undefined);
+  if (op.from == null) return write(writes, el, index, 'data-pin', null);
+  if (index === 0 || shownIn(s, undefined)[index]?.element.parent !== 0) fail('badScroll', { detail: 'data-pin goes on a child of the section' });
+  const ref = (v: MotionTime | undefined) => (typeof v === 'string' && v.trim().startsWith('@') ? v.trim() : formatTime(timeOf(v as MotionTime, 'pin')));
+  if (op.to == null) fail('badScroll', { detail: 'give “from” and “to”' });
+  const value = `${ref(op.from)} ${ref(op.to)}`;
+  if (!/@/.test(value)) {
+    const pin = parsePin(value);
+    if (!pin || 'error' in pin) fail('badScroll', { detail: `data-pin ${pin ? pin.error : 'needs a span'}` });
+  }
+  write(writes, el, index, 'data-pin', value);
+}
+
 function setDepth(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setDepth' }>, writes: Writes): void {
   const { el, index } = resolveTarget(s, op.target, undefined);
   if (op.depth != null && !(typeof op.depth === 'number' && op.depth >= 0 && op.depth <= 4)) fail('bad3d', { detail: '“depth” is a number from 0 to 4, or null' });
@@ -1141,6 +1167,12 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
           break;
         case 'setScreen':
           setScreen(s, op, writes);
+          break;
+        case 'setScroll':
+          setScroll(s, op, writes);
+          break;
+        case 'setPin':
+          setPin(s, op, writes);
           break;
         case 'setDepth':
           setDepth(s, op, writes);

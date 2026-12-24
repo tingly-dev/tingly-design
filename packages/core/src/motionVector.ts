@@ -183,7 +183,7 @@ export function vectorCheck(motion: MotionJson, sources: Record<string, string |
       const looks = [...('error' in keys ? [] : keys.map((k) => k.prop)), ...('error' in steps ? [] : steps.flatMap((st) => [...Object.keys(st.set), ...(st.morph ? ['width'] : [])]))];
       // flat 3D (rotateX / rotateY / z, data-persp, data-depth) has no Lottie or SVG form: it plays flat there
       if (a['data-persp'] != null || (!('error' in keys) && keys.some((k) => FLAT3D_KEY_PROPS.includes(k.prop)))) add({ level: 'warning', code: 'flat3d', ...who });
-      if (a['data-camera']?.trim() && tag === 'section') add({ level: 'warning', code: 'camera', ...who });
+      if ((a['data-camera']?.trim() || a['data-scroll']?.trim()) && tag === 'section') add({ level: 'warning', code: 'camera', ...who });
       if (!('error' in keys) && keys.some((k) => k.prop === 'clip') && a['data-origin'] && !/^left$/.test(a['data-origin'].trim())) add({ level: 'warning', code: 'clip', ...who });
       if (looks.some((p) => LOOK_PROPS.has(p))) add({ level: 'warning', code: 'look', ...who });
     }

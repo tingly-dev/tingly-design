@@ -1,0 +1,100 @@
+/** Scroll as the clock (`.design/scroll-long-page.md`): `data-scroll`, `data-pin`, anchored parallax. */
+import { describe, expect, it } from 'vitest';
+import { anchorMs, editMotion, parsePin, parseScroll, planScene, sampleScene, scrollAt, scrollDurationMs, type Box, type SceneElement } from '../src';
+
+const el = (attrs: Record<string, string>): SceneElement => ({ tag: 'div', attrs, parent: 0 });
+const section = (attrs: Record<string, string> = {}): SceneElement => ({ tag: 'section', attrs: { 'data-scroll': '3000px 1000px 200', 'data-duration': '10s', ...attrs } });
+const FRAME: Box = { x: 0, y: 0, w: 1000, h: 1000 };
+const boxes = (els: SceneElement[], top: Record<number, number> = {}) => (i: number): Box | null => (i === 0 ? FRAME : { x: 0, y: top[i] ?? 0, w: 100, h: 100 });
+
+describe('data-scroll', () => {
+  it('parses the three values and refuses nonsense', () => {
+    expect(parseScroll('7200px 900px 200')).toEqual({ world: 7200, view: 900, pps: 200 });
+    expect(parseScroll(undefined)).toBeNull();
+    expect(parseScroll('900px 900px 200')).toHaveProperty('error');
+    expect(parseScroll('7200px 900px 1')).toHaveProperty('error');
+    expect(parseScroll('7200px')).toHaveProperty('error');
+  });
+  it('makes time the scroll position, held at both ends', () => {
+    const s = parseScroll('3000px 1000px 200') as ReturnType<typeof parseScroll> & object;
+    expect(scrollDurationMs(s as never)).toBe(10000);
+    expect(scrollAt(s as never, 5000)).toBe(1000);
+    expect(scrollAt(s as never, 99999)).toBe(2000);
+    expect(scrollAt(s as never, -5)).toBe(0);
+  });
+  it('plans the camera as one section move and warns when the duration disagrees', () => {
+    const ok = planScene([section(), el({})], 10000);
+    expect(ok.scroll).toEqual({ world: 3000, view: 1000, pps: 200 });
+    expect(ok.plans.find((p) => p.index === 0)?.keyframes[1]).toEqual({ translate: '0px -2000px' });
+    expect(ok.issues).toEqual([]);
+    expect(planScene([section(), el({})], 6000).issues.some((i) => i.level === 'warning' && /scroll takes 10s/.test(i.message))).toBe(true);
+    expect(planScene([section({ 'data-camera': 'all' }), el({})], 10000).issues.some((i) => /not both/.test(i.message))).toBe(true);
+  });
+  it('samples the section at the scroll position', () => {
+    const els = [section(), el({})];
+    const v = sampleScene(planScene(els, 10000), 2, 5000);
+    expect(v[0].y).toBeCloseTo(-1000);
+    expect(sampleScene(planScene(els, 10000), 2, 12000)[0].y).toBeCloseTo(-2000);
+  });
+});
+
+describe('data-pin', () => {
+  it('parses a span and resolves beats', () => {
+    expect(parsePin('2s 6s')).toEqual({ from: 2000, to: 6000 });
+    expect(parsePin('6s 2s')).toHaveProperty('error');
+    const els = [section({ 'data-beats': 'a 2s, b 6s' }), el({ id: 'x', 'data-pin': '@a @b' })];
+    const plan = planScene(els, 10000);
+    expect(plan.issues).toEqual([]);
+    expect(plan.plans.find((p) => p.index === 1)?.pin).toEqual({ from: 2000, to: 6000 });
+  });
+  it('rides the world, holds still on screen over its span, then rides on', () => {
+    const els = [section(), el({ 'data-pin': '2s 6s' })];
+    const plan = planScene(els, 10000);
+    const net = (t: number) => {
+      const v = sampleScene(plan, 2, t, undefined, { box: boxes(els) });
+      return v[0].y + v[1].y; // where the element lands, relative to its layout place
+    };
+    expect(net(1000)).toBeCloseTo(-200); // with the world
+    expect(net(2000)).toBeCloseTo(-400);
+    expect(net(4000)).toBeCloseTo(-400); // held
+    expect(net(6000)).toBeCloseTo(-400);
+    expect(net(8000)).toBeCloseTo(-800); // carried on by the world again
+  });
+  it('refuses a pin without data-scroll or with data-depth', () => {
+    const plain = planScene([{ tag: 'section', attrs: {} }, el({ 'data-pin': '1s 2s' })], 4000);
+    expect(plain.issues.some((i) => /data-scroll/.test(i.message))).toBe(true);
+    const both = planScene([section(), el({ 'data-pin': '1s 2s', 'data-depth': '0.5' })], 10000);
+    expect(both.issues.some((i) => /neither/.test(i.message))).toBe(true);
+  });
+});
+
+describe('anchored parallax', () => {
+  it('puts a layer in its own place when the scroll arrives there, drifting by (1 - depth) around it', () => {
+    const s = parseScroll('3000px 1000px 200')!;
+    const top = 1500; // reaches the frame's middle at scroll 1000
+    expect(anchorMs(s as never, top)).toBe(5000);
+    const els = [section(), el({ 'data-depth': '0.5', style: `top:${top}px` })];
+    const plan = planScene(els, 10000);
+    const net = (t: number) => {
+      const v = sampleScene(plan, 2, t, undefined, { box: boxes(els, { 1: top }) });
+      return v[0].y + v[1].y;
+    };
+    expect(net(5000)).toBeCloseTo(-1000); // anchored: the world has moved 1000 and the layer with it, at its anchor
+    expect(net(7000)).toBeCloseTo(-1000 - 0.5 * 400); // 400 px further: half as far
+  });
+});
+
+describe('editing a scrolled scene', () => {
+  const page = '<section id="page" data-duration="4s" style="width:1000px;height:1000px"><div id="a" style="top:100px"></div></section>';
+  const files = { 'motion.json': JSON.stringify({ v: 1, title: 't', formats: { wide: { size: [1000, 1000] } }, fps: 30, order: ['page'], audio: [], faces: {} }), 'scenes/page.html': page };
+  it('setScroll writes data-scroll and the matching length, setPin a span', () => {
+    const r = editMotion(files, [{ op: 'setScroll', scene: 'page', world: 3000, view: 1000, pps: 200 }, { op: 'setPin', scene: 'page', target: 'a', from: '2s', to: '6s' }]);
+    expect(r.ok).toBe(true);
+    const html = r.ok ? r.files['scenes/page.html'] : '';
+    expect(html).toContain('data-scroll="3000px 1000px 200"');
+    expect(html).toContain('data-duration="10s"');
+    expect(html).toContain('data-pin="2s 6s"');
+    const bad = editMotion(files, [{ op: 'setScroll', scene: 'page', world: 900, view: 1000 }]);
+    expect(bad.ok ? null : bad.error.code).toBe('badScroll');
+  });
+});

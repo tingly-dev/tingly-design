@@ -17,6 +17,7 @@ import type { AnimPlan, ScenePlan } from './motion';
 import { countText, keyValue, pieceDelays } from './motion';
 import { easeAt } from './motionEase';
 import { CAMERA_FIT, formatColor, mixColor, parseColor } from './motionVocab';
+import { viewSection } from './motionScroll';
 
 /** What one piece of a split text (`data-split`, `type caret`) shows. */
 export interface PieceValues {
@@ -545,9 +546,11 @@ export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: nu
   const box = opts.box;
   const frame = box?.(0);
   if (box && frame) {
+    const sectionPlans = screens.some((p) => p.pin || p.anchor != null) ? { plans: plan.plans.filter((p) => p.index === 0) } : null;
+    const secAt = (at: number) => sampleScene(sectionPlans!, 1, at, undefined, opts)[0];
     for (const p of screens) {
       const b = box(p.index);
-      if (b) withScreen(out[p.index], screenCounter(out[0], out[p.index], frame, b, p.depth ?? 0));
+      if (b) withScreen(out[p.index], screenCounter(sectionPlans ? viewSection(out[0], secAt, p, t) : out[0], out[p.index], frame, b, p.depth ?? 0));
     }
   }
   // what CSS clamps when it computes the value: a spring may overshoot opacity, never the screen

@@ -84,6 +84,7 @@ export * from './motionEase';
 export * from './motionSample';
 export * from './motionModel';
 export * from './motionVocab';
+export * from './motionScroll';
 export * from './motionMagic';
 export * from './motionEditor';
 export * from './motionEdit';
