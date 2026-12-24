@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "title": "Scroll long page (prototype)",
+  "note": "Development prototype for .design/scroll-long-page.md: ONE tall scene whose time axis is read as scroll position (1 s = 200 px of scroll). The scene is written in motion's own words (data-in, data-keys, data-depth) plus a few scroll words (data-pin, data-count, data-chapter); proto/build.mjs turns it into one self-contained HTML file. Not a product feature.",
+  "formats": { "wide": { "size": [1440, 7200] } },
+  "fps": 30,
+  "order": ["page"],
+  "audio": [],
+  "faces": {}
+}
