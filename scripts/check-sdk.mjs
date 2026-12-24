@@ -196,7 +196,7 @@ try {
     function check(ok: unknown, what: string) { if (!ok) throw new Error(what); }
     import { renderToStaticMarkup } from 'react-dom/server';
     import { getProjectKindInfo, PROJECT_KINDS } from 'tingly-design/kinds';
-    import { ProjectList, ProjectTrash, NewProjectMenu, createArchiveHelper, isPreviewComplete, previewCompleteness, ARCHIVE_NOTE_KEYS, canCreateProject } from 'tingly-design/react/portal';
+    import { ProjectList, ProjectTrash, ProjectToolbar, NewProjectMenu, createArchiveHelper, isPreviewComplete, previewCompleteness, ARCHIVE_NOTE_KEYS, canCreateProject } from 'tingly-design/react/portal';
 
     const card = { name: '3f2a', title: '', kind: 'slides', updatedAt: null, count: 2, preview: { kind: 'slides' } } as never;
     const html = renderToStaticMarkup(<ProjectList projects={[card]} onOpen={() => {}} locale="ru" />);
@@ -204,6 +204,7 @@ try {
     check(!renderToStaticMarkup(<NewProjectMenu capabilities={undefined} onSelect={() => {}} />), 'no grants, no menu');
     check(renderToStaticMarkup(<NewProjectMenu capabilities={{ write: true, createProject: true }} locale="ru" onSelect={() => {}} />).includes('Новый холст'), 'ru menu');
     check(renderToStaticMarkup(<ProjectTrash items={[]} />).includes('The trash is empty.'), 'empty trash');
+    check(renderToStaticMarkup(<ProjectToolbar tab="all" onTab={() => {}} counts={{ all: 1 }} query="" onQuery={() => {}} sort="recent" onSort={() => {}} view="list" onView={() => {}} />).includes('data-tab="slides"'), 'toolbar');
     check(!canCreateProject({ createProject: true }) && !isPreviewComplete(card) && previewCompleteness(card).missing[0] === 'cover', 'gates');
     check(ARCHIVE_NOTE_KEYS.includes('archiveFilesSkipped'), 'note keys');
     const noop = createArchiveHelper({} as never, { capabilities: { archive: true, importArchive: true, write: true, createProject: true } });

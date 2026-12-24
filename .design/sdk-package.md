@@ -25,7 +25,7 @@ After bundling, `SDK_CARDS_OUT="$TMPDIR/cards" node scripts/check-sdk.mjs` expor
 
 状态：已实施（`tingly-design/react/portal`，用户文档见 `docs/*/embedding.md`）。
 
-TB 想复用门户的项目列表、回收站、新建菜单和项目包导入导出，但不要整个启动页外壳。公开的是**部件**，不是 `Launcher`：`packages/portal/src/blocks/` 里的 `ProjectList`、`ProjectTrash`、`NewProjectMenu`、`createArchiveHelper`、`previewCompleteness`，入口 `apps/editor/src/sdk/portal.ts`（esbuild 单独打包，React 与 react-dom 外置，不含编辑器、store、MUI 或 editor-kit 的菜单）。
+TB 想复用门户的项目列表、回收站、新建菜单和项目包导入导出，但不要整个启动页外壳。公开的是**部件**，不是 `Launcher`：`packages/portal/src/blocks/` 里的 `ProjectList`、`ProjectToolbar`、`ProjectTrash`、`NewProjectMenu`、`createArchiveHelper`、`previewCompleteness`，其中 `ProjectToolbar` 是启动页自己的工具栏（类型页签带数量、`/` 聚焦的搜索、排序、列表/卡片、回收站按钮）：受控、不碰地址和存储，启动页用的就是它，类名（`ltabs`、`lsearch`、`lsort`、`lview`、`ltrash`）沿用，样式随块注入并由 `--tdp-*`（含 `text-3`、`mono`）驱动；入口 `apps/editor/src/sdk/portal.ts`（esbuild 单独打包，React 与 react-dom 外置，不含编辑器、store、MUI 或 editor-kit 的菜单）。
 
 - **权限只看宿主传入的 `actions` / `capabilities`。** 启动页用 `can.legacy`（没有能力表即全放行）；部件不继承这一点：⋯ 菜单只由 `actions.forProject(card)` 生成，新建要 `write` 与 `createProject` 都明示，归档三个门（`exportZip` / `exportFull` / `import`）分开，`exportClaudeDesign` 看 `claudeDesign`（与编辑器 FileMenu 的 `supports('claudeDesign')` 一致：包是一次读取，与渲染 `export` 无关，Go 声明 `claudeDesign: true, export: false`）；能力表里没有 `claudeDesign` 这一位（早于它写成的 Node 宿主表）时沿用旧规则 `archive` 加 `export`，明示 `false` 则关闭。
 - **和独立版共用什么。** 独立启动页的 `Row`、`Card`、`ProjectActions` 现在只收 props（`ProjectHost`、`MenuKit`），不再读 `PortalProvider`；`projectActions` 是两边同一个。SDK 的部件另有一份自带的样式与轻量菜单：独立版的 `launcher.css` 依赖 `.launcher` 祖先和编辑器令牌，无法安全地搬进宿主页面。取舍：行为和动作契约共用，样式各一份；以后再合并，需要先让 `launcher.css` 的行/卡片规则脱离 `.launcher`。

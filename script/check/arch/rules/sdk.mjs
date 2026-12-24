@@ -9,7 +9,8 @@ export const SDK_SURFACE = {
   'apps/editor/src/sdk/portal.ts': ['ProjectList', 'ProjectTrash', 'NewProjectMenu', 'canCreateProject', 'createArchiveHelper', 'ArchiveError', 'ARCHIVE_NOTE_KEYS', 'ARCHIVE_ERROR_KEYS', 'ArchiveErrorKey',
     'previewCompleteness', 'isPreviewComplete', 'PORTAL_TOKENS', 'ProjectListProps', 'PortalChange', 'PortalExtraAction', 'PortalConfirmRequest', 'PortalProjectActions', 'ProjectTrashProps',
     'NewProjectMenuProps', 'ArchiveHelperOptions', 'ArchiveImportResult', 'PreviewCompleteness', 'PortalLook', 'PortalHostState', 'PortalTokens', 'PortalToken',
-    'PortalError', 'PortalAction', 'PortalLabels', 'PortalLabelOverrides', 'PortalLocale'],
+    'PortalError', 'PortalAction', 'PortalLabels', 'PortalLabelOverrides', 'PortalLocale',
+    'ProjectToolbar', 'ProjectToolbarProps', 'ProjectToolbarView', 'ProjectToolbarTab', 'filterProjects', 'parseProjectSort', 'PROJECT_SORTS', 'ProjectQuery', 'ProjectSort'],
   'packages/editor-kit/src/components/ProjectKinds.tsx': ['PROJECT_KINDS', 'ProjectKind', 'getProjectKindInfo', 'ProjectKindIcon'],
   'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps', 'DesignContextReader',
     'useAgentSession', 'AgentSessionView', 'AgentSlots', 'AgentSessionApi', 'DelegateEvent',
@@ -17,7 +18,8 @@ export const SDK_SURFACE = {
   'packages/api-client/src/client.ts': ['DesignClientOptions', 'DesignClient', 'createDesignClient'],
   'packages/core/src/contract.ts': ['API_ROUTES', 'projectRoute', 'ApiClient', 'ApiError', 'ApiAuth', 'Transport',
     'projectActions', 'backendSupports', 'BackendCapabilities', 'FileState', 'Health', 'ServerEvent', 'PngTask', 'PngWorker',
-    'AgentSessionApi', 'DelegateEvent', 'AgentDecision', 'AgentRequest', 'Turn'],
+    'AgentSessionApi', 'DelegateEvent', 'AgentDecision', 'AgentRequest', 'Turn',
+    'filterProjects', 'parseProjectSort', 'PROJECT_SORTS', 'ProjectQuery', 'ProjectSort'],
 };
 
 export function sdkPublic(_, fail) {
