@@ -252,7 +252,7 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     effectErrors,
     async seek(ms, o) {
       const t = Math.max(0, Math.min(ms * speed, timeline.duration));
-      setTime(t);
+      setTime(t, undefined, o?.at);
       redraw();
       await Promise.all([...liveAt(t).map((e) => seekEmbed(e.frame, t - e.sceneStart)), ...anims.map((a) => a.settled())]);
       // the frame after next is the first one painted with the new time on every layer

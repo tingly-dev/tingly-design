@@ -91,6 +91,8 @@ export interface ModelElement {
   persp?: number;
   /** `data-pin` (a scrolled scene): the span of scene time it holds still on screen, ms. */
   pin?: { from: number; to: number };
+  /** `data-play="once"`: plays on its own clock once reached. */
+  play?: 'once';
 }
 
 export interface ModelScene {
@@ -196,6 +198,7 @@ export function motionModelOf(
           ...(el.attrs['data-origin']?.trim() ? { origin: el.attrs['data-origin'].trim() } : {}),
           ...(el.attrs['data-screen'] != null ? { screen: true } : {}),
           ...pinOf(el.attrs['data-pin']),
+          ...(el.attrs['data-play']?.trim() === 'once' ? { play: 'once' as const } : {}),
           ...(Number.isFinite(Number(el.attrs['data-depth'])) && el.attrs['data-depth']?.trim() ? { depth: Number(el.attrs['data-depth']) } : {}),
           ...(perspectiveOf(el.attrs['data-persp']) != null ? { persp: perspectiveOf(el.attrs['data-persp'])! } : {}),
         };
@@ -308,6 +311,7 @@ export interface OutlineElement {
   persp?: number;
   /** `data-pin` as a span of scene time, ms. */
   pin?: { from: number; to: number };
+  play?: 'once';
 }
 
 /** A magic move's pair as the outline lists it: the element index in the leaving and the arriving scene. */
@@ -401,6 +405,7 @@ export function outlineMotion(files: Record<string, string | undefined>, format?
             ...(el.depth != null ? { depth: el.depth } : {}),
             ...(el.persp != null ? { persp: el.persp } : {}),
             ...(el.pin ? { pin: el.pin } : {}),
+            ...(el.play ? { play: el.play } : {}),
           })),
         issues: s.issues.map((i) => ({ ...i, element: name(i.index) })),
       };

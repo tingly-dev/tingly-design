@@ -20,8 +20,9 @@ export interface MotionStage {
   /**
    * `ms` is video time; the authored time shown is `ms × speed`. Resolves once the new time is painted,
    * or, with `painted: false`, once the styles hold it (enough for a copy of the DOM, a vsync or two sooner).
+   * `at` gives an element a time of its own (authored ms, as `ms × speed`): what a scrolled page's `data-play` elements run on.
    */
-  seek(ms: number, o?: { painted?: boolean }): Promise<void>;
+  seek(ms: number, o?: { painted?: boolean; at?: (el: Element) => number | undefined }): Promise<void>;
   /** The long picture of a scrolled page: every element drawn landed, at the scene time `at` gives it (core `posterTimes`), all of them at once. */
   poster(at: (el: Element) => number | undefined): Promise<void>;
   play(from?: number, onTime?: (ms: number) => void): void;

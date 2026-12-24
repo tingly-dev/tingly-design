@@ -16,9 +16,9 @@ const ch = { hero: 0, features: 1100, numbers: 3400, depth: 4600, start: 6200 };
 box('orb1', 'left:120px;top:140px;width:520px;height:520px;border-radius:260px;background:#c7d7fb', `data-depth="0.35" data-keys="opacity: 1@3.5s 0@5.5s"`);
 box('orb2', 'left:960px;top:420px;width:360px;height:360px;border-radius:180px;background:#d6e3ff', `data-depth="0.55" data-keys="opacity: 1@3.5s 0@5.5s"`);
 box('orb3', 'left:1180px;top:90px;width:180px;height:180px;border-radius:90px;background:#a6c0f7', `data-depth="1.4" data-keys="opacity: 1@3s 0@4.5s"`);
-text('hero-k', `left:0px;top:300px;width:${W}px;text-align:center;font-size:22px;letter-spacing:6px;color:${C.acc};font-weight:700`, '', 'TINGLY DESIGN');
-text('hero-h', `left:0px;top:350px;width:${W}px;text-align:center;font-size:120px;line-height:1.02;font-weight:800;letter-spacing:-4px`, '', 'One long page.<br/>No pages.', 'h1');
-text('hero-p', `left:0px;top:640px;width:${W}px;text-align:center;font-size:30px;color:${C.mute}`, '', 'Scroll — the story moves, you decide how fast.');
+text('hero-k', `left:0px;top:300px;width:${W}px;text-align:center;font-size:22px;letter-spacing:6px;color:${C.acc};font-weight:700`, `data-in="fade 600ms @0.2s" data-play="once"`, 'TINGLY DESIGN');
+text('hero-h', `left:0px;top:350px;width:${W}px;text-align:center;font-size:120px;line-height:1.02;font-weight:800;letter-spacing:-4px`, `data-in="rise 900ms @0.4s snappy" data-play="once"`, 'One long page.<br/>No pages.', 'h1');
+text('hero-p', `left:0px;top:640px;width:${W}px;text-align:center;font-size:30px;color:${C.mute}`, `data-in="fade 700ms @1.1s" data-play="once"`, 'Scroll — the story moves, you decide how fast.');
 
 // features: a pinned title, three cards that trade places
 text('feat-title', 'left:120px;top:1160px;width:520px;font-size:68px;line-height:1.05;font-weight:800;letter-spacing:-2px', `data-pin="@features 15s" data-in="rise 700ms @${s(1000)}"`, 'Three things<br/>that matter.', 'h2');

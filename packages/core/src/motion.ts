@@ -740,6 +740,8 @@ export interface ScenePlan {
   beats?: Beat[];
   /** The scene is scrolled (`data-scroll`): its time is the scroll position. */
   scroll?: ScrollSpec;
+  /** Elements that play on a clock of their own once reached (`data-play="once"`), and the scene time at which each starts. */
+  play?: { index: number; delay: number }[];
   /** When each element is on screen, relative to the scene. */
   visible: { index: number; from: number; to: number }[];
 }
@@ -1226,7 +1228,19 @@ export function planScene(written: SceneElement[], sceneDuration: number): Scene
       level: 'warning',
       message: `${relay.out} elements leave and ${relay.in} enter around ${formatTime(relay.at)}: this may read as a slide change inside the scene; let one element carry across with data-to, or move the camera`,
     });
-  return { plans, issues, visible, ...(resolved.beats.length ? { beats: resolved.beats } : {}), ...(scroll ? { scroll } : {}) };
+  // `data-play="once"`: the element plays on a clock of its own from the moment the reader reaches it (`.design/scroll-long-page.md`)
+  const play: { index: number; delay: number }[] = [];
+  elements.forEach((el, index) => {
+    const v = el.attrs['data-play'];
+    if (v == null) return;
+    const mine = plans.filter((p) => p.index === index && p.kind !== 'screen');
+    if (v.trim() !== 'once') issues.push({ index, level: 'error', message: `data-play "${v}" is not "once"` });
+    else if (!scroll) issues.push({ index, level: 'error', message: 'data-play goes in a scene with data-scroll' });
+    else if (index === 0) issues.push({ index, level: 'error', message: 'data-play goes on a child of the section' });
+    else if (!mine.length) issues.push({ index, level: 'warning', message: 'data-play has nothing to play: give the element a data-in or data-keys' });
+    else play.push({ index, delay: Math.min(...mine.map((p) => p.delay)) });
+  });
+  return { plans, issues, visible, ...(resolved.beats.length ? { beats: resolved.beats } : {}), ...(scroll ? { scroll } : {}), ...(play.length ? { play } : {}) };
 }
 
 /**
