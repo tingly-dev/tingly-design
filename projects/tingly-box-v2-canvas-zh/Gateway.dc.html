@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>智能网关</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&amp;family=Noto+Serif+SC:wght@500&amp;display=swap">
+<style>
+body{margin:0;font-family:Inter,'Noto Sans SC',system-ui,-apple-system,"Segoe UI",sans-serif;color:#16181d;-webkit-font-smoothing:antialiased}
+</style>
+</helmet>
+<div style="width:1200px;height:1560px;box-sizing:border-box;display:flex;flex-direction:column;background:linear-gradient(180deg,#e8eefc 0px,#f7f7f4 520px);overflow:hidden">
+<div style="display:flex;flex-direction:column;gap:32px;padding:56px 64px;box-sizing:border-box;flex:1">
+  <div style="display:flex;flex-direction:row;align-items:center;gap:14px"><svg role="img" aria-label="Tingly Box logo" width="44" height="44" viewBox="0 0 88 88" style="flex:none"><rect width="88" height="88" rx="24" fill="#16181d"/><rect x="25" y="25" width="38" height="9" rx="2" fill="#ffffff"/><rect x="39.5" y="25" width="9" height="39" rx="2" fill="#ffffff"/></svg><div style="font-size:22px;font-weight:800">Tingly Box</div><div style="flex:1"></div><div style="padding:6px 14px;border-radius:999px;font-size:16px;font-weight:700;color:#2563eb;background:#e9effd;white-space:nowrap;flex:none">v2.0.0</div></div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-size:15px;font-weight:800;letter-spacing:3px;color:#2563eb">01 · 智能网关</div>
+    <div style="font-family:'Instrument Serif','Noto Serif SC',Georgia,serif;font-size:84px;line-height:1.05;letter-spacing:0px">任意 Agent ⇄ 任意模型。</div>
+    <div style="font-size:22px;line-height:1.5;color:#4a4f5a;max-width:980px">Tingly Box 为你和整个团队连接任意 Agent 与任意模型。vLLM、SGLang、Ollama、LM Studio 等自托管服务，也能像其他服务商一样接入。</div>
+  </div>
+  <div style="display:flex;flex-direction:column;background:#ffffff;border:1px solid #e5e5e0;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(22,24,29,0.14);"><div style="height:40px;flex:none;display:flex;flex-direction:row;align-items:center;gap:7px;padding:0 14px;background:#fbfbf9;border-bottom:1px solid #e5e5e0"><div style="width:10px;height:10px;border-radius:5px;background:#e5e5e0"></div><div style="width:10px;height:10px;border-radius:5px;background:#e5e5e0"></div><div style="width:10px;height:10px;border-radius:5px;background:#e5e5e0"></div><div style="padding-left:8px;font-size:15px;font-weight:700;color:#4a4f5a;white-space:nowrap">智能网关 → Agent → Claude Code：配置档与模型规则</div></div><img src="uploads/tb-claude-code.png" alt="智能网关 → Agent → Claude Code：配置档与模型规则" style="display:block;width:100%;height:auto"></div>
+  <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px"><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">任意 Agent ⇄ 任意模型</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">统一端点连接各家服务商，Anthropic 与 OpenAI 协议双向转换。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">一键接入 Agent</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">Claude Code、OpenCode 等一键配置；Xcode 等其余客户端有应用内指引。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">Key 与 OAuth</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">用 API Key，或通过 OAuth 沿用你已有的额度。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">模型规则</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">按请求本身路由：子 Agent 调用、提示词、请求大小；分层兜底。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">团队</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">共享一个端点，每位成员一把专属 Key，用量分人统计。</div></div><div style="display:flex;flex-direction:column;gap:8px;padding:22px;background:#ffffff;border:1px solid #e5e5e0;border-radius:18px"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:20px;font-weight:800">安全护栏</div><div style="padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;color:#15803d;background:#e7f5ec;white-space:nowrap;flex:none">新</div></div><div style="font-size:16px;line-height:1.5;color:#4a4f5a">本地检测个人信息和密钥，发给服务商前打码，回复里再还原。</div></div></div>
+  <div style="flex:1"></div>
+  <div style="display:flex;flex-direction:row;align-items:center;gap:16px"><div style="font-family:'JetBrains Mono',ui-monospace,monospace;font-size:18px;font-weight:700;color:#ffffff;padding:12px 20px;background:#16181d;border-radius:12px;align-self:flex-start;flex:none">npx tingly-box@latest</div><div style="flex:1"></div><div style="font-size:16px;color:#696e79">额外开销通常 &lt; 1 ms · 截图为演示数据</div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

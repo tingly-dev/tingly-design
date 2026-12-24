@@ -1,0 +1,59 @@
+{
+  "v": 1,
+  "title": "Tingly Box v2.0.0（中文）",
+  "formats": {
+    "wide": {
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "tall": {
+      "size": [
+        1080,
+        1920
+      ]
+    }
+  },
+  "fps": 30,
+  "order": [
+    "intro",
+    "gateway",
+    "design",
+    "projects",
+    "outro"
+  ],
+  "audio": [
+    {
+      "src": "audio/tingly-v2-theme.m4a",
+      "start": 0,
+      "duration": 40.4,
+      "volume": 0.8,
+      "fadeIn": 0.5,
+      "fadeOut": 1.5
+    }
+  ],
+  "faces": {
+    "instrument-serif": {
+      "family": "Instrument Serif",
+      "href": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap"
+    },
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap"
+    },
+    "jetbrains-mono": {
+      "family": "JetBrains Mono",
+      "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap"
+    },
+    "noto-sans-sc": {
+      "family": "Noto Sans SC",
+      "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;700;800&display=swap"
+    },
+    "noto-serif-sc": {
+      "family": "Noto Serif SC",
+      "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500&display=swap"
+    }
+  },
+  "cover": "cover"
+}

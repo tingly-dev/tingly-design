@@ -1,0 +1,45 @@
+{
+  "v": 1,
+  "title": "Tingly Box v2.0.0 · 竖屏",
+  "formats": {
+    "story": {
+      "size": [
+        1080,
+        1920
+      ]
+    }
+  },
+  "fps": 30,
+  "order": [
+    "intro",
+    "gateway",
+    "design",
+    "projects",
+    "outro"
+  ],
+  "audio": [
+    {
+      "src": "audio/tingly-v2-p5-theme.m4a",
+      "start": 0,
+      "duration": 38.0,
+      "volume": 0.85,
+      "fadeIn": 0.2,
+      "fadeOut": 1.2
+    }
+  ],
+  "faces": {
+    "anton": {
+      "family": "Anton",
+      "href": "https://fonts.googleapis.com/css2?family=Anton&display=swap"
+    },
+    "noto-sans-sc": {
+      "family": "Noto Sans SC",
+      "href": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@700;900&display=swap"
+    },
+    "noto-serif-sc": {
+      "family": "Noto Serif SC",
+      "href": "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@900&display=swap"
+    }
+  },
+  "cover": "cover"
+}
