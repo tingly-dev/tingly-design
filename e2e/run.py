@@ -136,6 +136,15 @@ def stop(proc):
         except subprocess.TimeoutExpired: os.killpg(proc.pid, signal.SIGKILL)
 
 
+def short_tmp(prefix):
+    """A scratch folder with a short path. A Unix socket path holds ~107 bytes and a longer one is cut, so with a long TMPDIR
+    (an agent thread's is ~130) every tsx the suites start (the CLI, `tsx watch`) binds the same cut `tsx-<uid>/<pid>.pipe` and the
+    second one fails with EADDRINUSE; Chrome's singleton socket breaks the same way."""
+    base = tempfile.gettempdir()
+    if len(base) > 40 and os.path.isdir('/tmp') and os.access('/tmp', os.W_OK): base = '/tmp'
+    return tempfile.mkdtemp(prefix=prefix, dir=base)
+
+
 def base_env(tmp):
     # the server's own settings are the config file; only the launch contract and the model keys stay in the environment
     moved = ('DC_THEME', 'DC_LANG', 'DC_LINKS', 'DC_FRAME_ANCESTORS', 'DC_LOG_LEVEL', 'DC_LOG_FORMAT', 'DC_FFMPEG', 'DC_DELEGATE_MODEL')
@@ -151,6 +160,7 @@ def base_env(tmp):
     # The moved `DC_*` values are still in os.environ: they are translated into the file, then stripped from the child.
     # trial features the suites exercise (a feature off by default has to be on for its own suite; each is also checked off)
     env['DC_EXPERIMENTAL'] = 'score'
+    env['TMPDIR'] = tmp  # short (see short_tmp): every child, the CLI the suites call included, binds its sockets under it
     env['DC_CONFIG'] = write_config_from_env(os.path.join(tmp, 'config.json'), {**os.environ, **env})
     env.update(DC_URL=f'http://localhost:{EDITOR_PORT}', DC_API=f'http://localhost:{API_PORT}', DC_EDITOR_URL=f'http://localhost:{EDITOR_PORT}/', DC_E2E_OFFSET=str(OFFSET))
     return env
@@ -271,7 +281,7 @@ def shard_of(names, i, n):
 def run_jobs(picked, n, argv):
     """n lanes at once, each a copy of this checkout (the suites edit projects/ in place and `git checkout` it back)."""
     n = max(1, min(n, len(picked)))
-    base = tempfile.mkdtemp(prefix='dc-e2e-lanes-')
+    base = short_tmp('dc-e2e-lanes-')
     flags = [a for a in argv if a.startswith(('--timeout', '--parallel')) or a in ('--real',)]
     lanes, t0 = [], time.time()
     for k in range(1, n + 1):
@@ -361,7 +371,7 @@ def main(argv):
     if not picked: return 0
     logs = os.path.join(OUT, 'logs')
     shutil.rmtree(logs, ignore_errors=True); os.makedirs(logs)
-    tmp = tempfile.mkdtemp(prefix='dc-e2e-')
+    tmp = short_tmp('dc-e2e-')
     results, t0 = [], time.time()
     for g in GROUP_ORDER:
         names = [s for s in picked if SUITES[s] == g]
