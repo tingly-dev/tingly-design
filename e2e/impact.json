@@ -558,10 +558,15 @@
         "packages/sandbox/test/scrollAgreement.test.ts",
         "apps/server/src/render.ts",
         "projects/tingly-design-scroll-motion/**",
-        "e2e/scroll.py"
+        "e2e/scroll.py",
+        "apps/editor/src/components/motion/ScrollMap.tsx",
+        "apps/editor/src/components/motion/BeatMarkers.tsx",
+        "apps/editor/src/components/motion/MotionPanel.tsx",
+        "e2e/scroll_editor.py"
       ],
       "suites": [
         "scroll",
+        "scroll_editor",
         "motion"
       ],
       "baseline": false

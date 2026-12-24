@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { parseBeats, parseDc, rootElement, attr } from '@dc/core';
+import { parseBeats, parseDc, parseScroll, rootElement, attr } from '@dc/core';
 import { moveBeat } from './motion';
 import { listenDrag } from './drag';
 
@@ -26,6 +26,8 @@ export function BeatMarkers(p: {
   const root = p.source ? rootElement(parseDc(p.source)) : null;
   const parsed = parseBeats(root ? attr(root, 'data-beats') : undefined);
   if ('error' in parsed || !parsed.length) return null;
+  const scroll = root ? parseScroll(attr(root, 'data-scroll')) : null;
+  const pps = scroll && !('error' in scroll) ? scroll.pps : null;
   const drag = (e: React.PointerEvent, name: string, at0: number) => {
     e.preventDefault();
     e.stopPropagation();
@@ -50,6 +52,7 @@ export function BeatMarkers(p: {
       {parsed.map((b) => {
         const at = draft?.name === b.name ? draft.at : b.at;
         const secs = (at / p.rate / 1000).toFixed(1);
+        const where = pps ? ` · ${Math.round((at / 1000) * pps).toLocaleString('en-US')} px` : '';
         return (
           <span
             key={b.name}
@@ -57,9 +60,9 @@ export function BeatMarkers(p: {
             style={{ left: p.at(p.start + at) }}
             role="slider"
             tabIndex={0}
-            aria-label={t('motion.stage.beat', { name: b.name, time: secs })}
+            aria-label={t('motion.stage.beat', { name: b.name, time: secs }) + where}
             aria-valuenow={at}
-            title={t('motion.stage.beatHint', { name: b.name, time: secs })}
+            title={t('motion.stage.beatHint', { name: b.name, time: secs }) + where}
             onPointerDown={(e) => drag(e, b.name, b.at)}
             onKeyDown={(e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
