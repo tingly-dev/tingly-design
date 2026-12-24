@@ -213,7 +213,7 @@ export type MotionEditOp =
   | {
       op: 'applyRecipe';
       scene: string;
-      /** `card-flip`, `stagger-rise`, `pop-bounce`, `title-split`, `parallax-layers`, `push-in` (see `RECIPES`). */
+      /** `card-flip`, `stagger-rise`, `pop-bounce`, `title-split`, `parallax-layers`, `push-in`, and for a scrolled page `hero`, `pinned-steps`, `stat-row`, `parallax-stack`, `cta` (see `RECIPES`). */
       recipe: string;
       /** Each role of the recipe to the element id (or the ordered list of ids, for a role that takes several). */
       targets: Record<string, string | string[]>;

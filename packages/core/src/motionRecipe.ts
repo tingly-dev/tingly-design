@@ -151,6 +151,106 @@ export const RECIPES: RecipeDef[] = [
       return [{ op: 'setCamera', shots }, { op: 'markRecipe', target: focus }];
     },
   },
+  // ---- the scrolled long page (`.design/scroll-long-page.md` §5.3): times are scene time, which a scrolled scene reads as scroll (1 s = pps px)
+  {
+    id: 'hero',
+    summary: 'The first screen of a scrolled page: it is there when the page opens and eases away as the reader scrolls on (the title lifts a little less than its lines, so the screen leaves in layers).',
+    roles: [
+      { name: 'title', note: 'the headline, a child of the section' },
+      { name: 'lines', many: true, note: 'the other things on the first screen (kicker, sub-line, hint), top to bottom' },
+    ],
+    params: {
+      leave: { type: 'ms', default: 3000, min: 500, max: 20000, note: 'scene time by which the first screen has gone (1 s is pps px of scroll)' },
+      lift: { type: 'number', default: 90, min: 0, max: 600, note: 'how far the title rises while it leaves, px' },
+    },
+    expand(p, t) {
+      const leave = Number(p.leave);
+      const lift = Number(p.lift);
+      const out: Op[] = [];
+      [[t.title[0], lift], ...t.lines.map((id, i) => [id, lift * (1.25 + 0.25 * i)] as const)].forEach(([id, dy]) => {
+        out.push({ op: 'setKeys', target: id, prop: 'y', keys: [{ t: 0, v: 0 }, { t: leave, v: -Number(dy), easing: 'ease-in' }] });
+        out.push({ op: 'setKeys', target: id, prop: 'opacity', keys: [{ t: leave * 0.35, v: 1 }, { t: leave, v: 0 }] });
+      });
+      out.push({ op: 'markRecipe', target: t.title[0] });
+      return out;
+    },
+  },
+  {
+    id: 'pinned-steps',
+    summary: 'A pinned stage: one heading stays on screen while a set of cards take turns at the same place, one for each stretch of the scroll. Needs data-scroll on the scene.',
+    roles: [
+      { name: 'stage', note: 'what stays on screen (a heading), a child of the section' },
+      { name: 'steps', many: true, note: 'the cards, in the order they take their turn; all written at the same place' },
+    ],
+    params: {
+      start: { type: 'ms', default: 0, min: 0, max: 120000, note: 'scene time at which the pin begins (when the stage reaches its place on screen)' },
+      each: { type: 'ms', default: 2800, min: 800, max: 20000, note: 'how long each card holds the stage (2.8 s is 560 px at 200 px/s)' },
+      fade: { type: 'ms', default: 800, min: 100, max: 5000, note: 'how long a card takes to arrive and to leave' },
+    },
+    expand(p, t) {
+      const [s, each, fade] = [Number(p.start), Number(p.each), Number(p.fade)];
+      const n = t.steps.length;
+      const end = s + n * each;
+      const out: Op[] = [{ op: 'setPin', target: t.stage[0], from: s, to: end }];
+      t.steps.forEach((id, i) => {
+        const a = s + i * each;
+        const b = a + each;
+        out.push({ op: 'setPin', target: id, from: s, to: end });
+        const op = [...(i ? [{ t: a - fade, v: 0 }] : []), { t: a, v: 1 }, ...(i < n - 1 ? [{ t: b - fade, v: 1 }, { t: b, v: 0 }] : [])];
+        out.push({ op: 'setKeys', target: id, prop: 'opacity', keys: i ? op : [{ t: Math.max(0, a - fade), v: 0 }, ...op] });
+        out.push({ op: 'setKeys', target: id, prop: 'y', keys: [...(i ? [{ t: a - fade, v: 60 }] : []), { t: a, v: 0 }, ...(i < n - 1 ? [{ t: b - fade, v: 0 }, { t: b, v: -60 }] : [])] });
+      });
+      out.push({ op: 'markRecipe', target: t.stage[0] });
+      return out;
+    },
+  },
+  {
+    id: 'stat-row',
+    summary: 'Numbers that count up one after another as the reader arrives (each element holds only a number).',
+    roles: [{ name: 'values', many: true, note: 'elements holding only a number, in the order they count' }],
+    params: {
+      each: { type: 'ms', default: 350, min: 20, max: 5000, note: 'the gap between two numbers' },
+      start: { type: 'ms', default: 0, min: 0, max: 120000, note: 'scene time at which the first number starts counting' },
+      duration: { type: 'ms', default: 1400, min: 300, max: 6000, note: 'how long each count takes' },
+    },
+    expand: (p, t) => staggerOps({ ...p, preset: 'count', easing: 'ease-out' }, t.values),
+  },
+  {
+    id: 'parallax-stack',
+    summary: 'Layers that drift at their own pace as the page scrolls: list them from the farthest to the nearest. Needs data-scroll on the scene (parallax-layers is the one for a camera).',
+    roles: [{ name: 'layers', many: true, note: 'children of the section, farthest first' }],
+    params: {
+      far: { type: 'number', default: 0.3, min: 0, max: 4, note: 'depth of the farthest layer: 0 stays on screen, 1 moves with the page' },
+      near: { type: 'number', default: 1.5, min: 0, max: 4, note: 'depth of the nearest layer: above 1 moves faster than the page' },
+      until: { type: 'ms', default: 0, min: 0, max: 120000, note: 'scene time at which the layers start to fade out (0 keeps them), so they do not drift into the next chapter' },
+    },
+    expand(p, t) {
+      const ids = t.layers;
+      const out: Op[] = ids.map((id, i) => ({ op: 'setDepth', target: id, depth: Math.round((Number(p.far) + ((Number(p.near) - Number(p.far)) * i) / Math.max(1, ids.length - 1)) * 100) / 100 }));
+      if (Number(p.until) > 0) for (const id of ids) out.push({ op: 'setKeys', target: id, prop: 'opacity', keys: [{ t: Number(p.until), v: 1 }, { t: Number(p.until) + 2000, v: 0 }] });
+      out.push({ op: 'markRecipe', target: ids[0] });
+      return out;
+    },
+  },
+  {
+    id: 'cta',
+    summary: 'The closing call to action: the headline rises, then the button pops in.',
+    roles: [
+      { name: 'headline', note: 'an element holding only text' },
+      { name: 'button', note: 'the button (any element)' },
+    ],
+    params: {
+      start: { type: 'ms', default: 0, min: 0, max: 120000, note: 'scene time at which the headline starts' },
+      gap: { type: 'ms', default: 400, min: 0, max: 5000, note: 'how long after the headline the button comes' },
+    },
+    expand(p, t) {
+      return [
+        { op: 'setEntrance', target: t.headline[0], preset: 'rise', duration: 800, start: p.start, easing: 'snappy' },
+        { op: 'setEntrance', target: t.button[0], preset: 'pop', duration: 600, start: Number(p.start) + Number(p.gap), easing: 'bouncy' },
+        { op: 'markRecipe', target: t.headline[0] },
+      ];
+    },
+  },
 ];
 
 function staggerOps(p: Record<string, number | string>, items: string[]): Op[] {

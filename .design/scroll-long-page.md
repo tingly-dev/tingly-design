@@ -1,6 +1,6 @@
 # 滚动叙事长页：一张没有分页的连续长画面
 
-状态：**P1 已实施，P2–P4 实施中**（用户选了“复用 motion”并一口气做到 P4；§10 是现行实现，§1–§9 是方案与比较，保留）。（需求 [#1027](https://github.com/tingly-dev/tingly-design/issues/1027)；基线 `origin/main`，2026-12-24）。方向待用户确认，**不改产品代码**。原型是开发专用项目 `projects/tingly-design-scroll-proto-motion/`，它**不是**产品能力，只用来验证推荐路线的可行性与踩坑。
+状态：**P1–P4 已实施**（用户选了“复用 motion”并一口气做到 P4；§10 是现行实现，§1–§9 是方案与比较，保留）。（需求 [#1027](https://github.com/tingly-dev/tingly-design/issues/1027)；基线 `origin/main`，2026-12-24）。方向待用户确认，**不改产品代码**。原型是开发专用项目 `projects/tingly-design-scroll-proto-motion/`，它**不是**产品能力，只用来验证推荐路线的可行性与踩坑。
 
 相关：[single-page-html.md](./single-page-html.md)（Slides 的“长图视图”，#1000，与本文的区别见 §1）、[motion-stack.md](./motion-stack.md)（§11 连续镜头、`data-camera`、`data-screen`）、[motion-enhancement-2026-12.md](./motion-enhancement-2026-12.md)（`data-depth`、平面 3D、配方）。
 
@@ -248,3 +248,10 @@
 - **面板**：场景面板多一行“滚动”（`data-scroll`，写“7200px 900px 200”；同一步里写入对应的 `data-duration`；不合法则提示并不写入）；元素面板在滚动场景的 section 子元素上多一行“钉住”（`data-pin`，时间或 `@节拍`）。视差用现有的 `data-depth`。
 - 验证：`e2e/scroll_editor.py`（地图、色带、按压滚动、窗口框、舞台画滚动后的版面、章节标记、滚动行与场景时长、普通作品无地图；中英文）。元素面板的“钉住”行没有被 e2e 覆盖。
 - 开放：地图上画元素的缩略图（现在只有章节色带）、在地图上拖拽 pin 区间、触屏拖动。
+
+## 13. 现行实现（P4：Agent）
+
+- **五个配方**（`motionRecipe.ts`，沿用 `applyRecipe`，展开成普通属性）：`hero`（首屏随滚动分层淡出，首屏不写入场）、`pinned-steps`（`stage` 钉住，`steps` 在同一位置按每步一段滚动交替；展开成每个元素的 `data-pin` 加透明度/位移关键帧）、`stat-row`（数字依次计数，即 `staggerOps` 用 `count`）、`parallax-stack`（`data-depth` 从远到近，`until` 让它们在进入下一章前淡出）、`cta`（标题升起，按钮弹出）。时间是场景时间，即滚动像素 ÷ pps。`parallax-layers`（带镜头推进）仍是视频用的，与 `data-scroll` 互斥。
+- **skill 的“A scrolled long page”一节**（`.claude/skills/motion/SKILL.md`，Go 的副本由 `go/script/agent.mjs` 生成）：格式（视口尺寸的 `wide` + `narrow`）、`data-scroll` 的三个值与 `data-duration` 的关系、章节写成节拍、时间即滚动、首屏不写 `@0s`、钉住、视差的锚点与淡出、手机版只改横向与字号、节奏（每章 1–1.5 屏，章间留白）、导出；`MOTION_SYSTEM` 里有一句指向它。MCP 的 `applyRecipe` 描述列出新配方。
+- **一句话生成**：在一个空的 motion 项目里，只给 Claude Code 一句话（“做一个长网页形式的产品介绍……五个章节……手机版排版”），它读了 skill，写出 `motion.json`（`wide` 1440×900 与 `narrow` 390×844）和一个 `page` 场景（五章、钉住、视差、数字、`hero` 配方、手机版覆盖），`tingly-design check` 无问题；随后导出的 HTML、滚动 MP4、长图都是这一份文件。这次它用了 `hero` 配方，其余手写；窄屏排版它自己说没有验证，实际有钉住标题盖住卡片的问题——手机版的检查（`narrow` 里元素互相覆盖）是下一步该补的检查，不在本期。
+- 开放：长页专用检查（章节间距、钉住区间盖住内容、窄格式缺排版）；手写 `data-pin` 时的预览；首屏“到达即播”（`data-play`）；采样器进 HTML 的体积（现在整份运行时随文件走，一个页面约 320 KB）；Firefox 实机测试。

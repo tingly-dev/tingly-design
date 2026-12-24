@@ -42,6 +42,8 @@ projects/<name>/
 
 **配方、风格与平面 3D。** 常见的动效不必让 Agent 手写时间：`applyRecipe`（`card-flip` 翻牌、`stagger-rise` 依次升起、`pop-bounce` 弹出、`title-split` 逐词标题、`parallax-layers` 视差分层、`push-in` 镜头推近）在写入时展开成你自己也会写的那些普通属性；`setStyle`（`calm` 平静、`punchy` 利落、`playful` 活泼、`cinematic` 电影感）给整个场景一种情绪。平面在透视里翻转用 `rotateX` / `rotateY` / `z` 关键帧和 `data-persp`，`data-depth` 让一层在镜头下按自己的速度漂移。它们在编辑器、播放器、MP4、GIF、WebM 里都能画；Lottie 与 SVG 里 3D 只会画平，导出检查会说明。这些都不覆盖的场景，由 Agent 写一个可寻址的 `$time` 画板（见 [`reference/effects.md`](../../../.claude/skills/motion/reference/effects.md) 的十二个例子）；`check` 会拒绝其中的时钟、定时器、`Math.random` 和 CSS 动画，所以导出的视频就是舞台上看到的那一帧。
 
+**滚动长页。** 说一句“做一个长的产品介绍页，五个章节”，Agent 会做一个按滚动而不是按时间来读的场景：版面按故事需要那么高（`data-scroll="7200px 900px 200"`：版面高、画框高、每秒滚多少 px），章节就是场景的节拍（成为圆点导航和 `#章节` 链接），标题可以钉住、卡片轮流出现（`pinned-steps`），各层按自己的速度漂移（`parallax-stack`），读者到达时数字滚动（`stat-row`），首屏随滚动淡出（`hero`），最后是 `cta`。手机有自己的 `narrow` 排版。编辑器里舞台显示播放头所在的那一段，旁边的地图显示它在整页的位置；场景面板的“滚动”行和元素的“钉住”行就是同样的属性，手动改也行。导出 `html` 得到随滚动播放的页面（一个文件，字体在里面），`mp4` / `gif` 得到按自己节奏滚动的视频，`long` 得到整张版面的一张长图。
+
 格式说明：[`.claude/skills/motion/SKILL.md`](../../../.claude/skills/motion/SKILL.md) · 设计方案：[`.design/motion.md`](../../../.design/motion.md)
 
 ---

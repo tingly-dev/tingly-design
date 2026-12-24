@@ -77,13 +77,47 @@ On any element:
 - `data-in="<preset> [duration] [@start] [easing]"` — how it enters, e.g. `rise 600ms @0.4s ease-out`. Without `@start`, entrances are staggered in source order from 0.2 s, 0.15 s apart.
 - `data-out="<preset> [duration] [@start]"` — how it leaves; without `@start`, at the end of the scene.
 - Presets: `fade rise drop left right scale pop zoom slam spin blur wipe type erase count`. `type` reveals text left to right in steps, `erase` (an exit) takes it away from the end; `count` counts a number up (keeps grouping, decimals and units).
-- `data-keys="x: 0@0 120@2s ease-in-out; scale: 1@2s 1.2@3s"` — keyframe tracks on `x`, `y` (px), `scale`, `rotate` (deg), `opacity`, `blur` (px), `radius` (border radius, px), `width`, `height` (px), `color` and `background` (hex or `rgb()`, e.g. `background: #ffffff@0 #16a34a@1s`); the easing after a key eases the segment arriving at it; `steps(1)` makes a jump. `x`, `y`, `scale`, `rotate` add to the entrance; the others replace what the style draws while the track plays.
+- `data-keys="x: 0@0 120@2s ease-in-out; scale: 1@2s 1.2@3s"` — keyframe tracks on `x`, `y` (px), `scale`, `rotate` (deg), `rotateX`, `rotateY` (deg, flat 3D, see below), `z` (px, flat 3D), `opacity`, `blur` (px), `radius` (border radius, px), `width`, `height` (px), `color` and `background` (hex or `rgb()`, e.g. `background: #ffffff@0 #16a34a@1s`); the easing after a key eases the segment arriving at it; `steps(1)` makes a jump. `x`, `y`, `scale`, `rotate`, `rotateX`, `rotateY`, `z` add to the entrance; the others replace what the style draws while the track plays.
 - Times are `500ms`, `0.5s` or `2` (seconds), measured from the start of the scene — or a reference wherever a start or key time goes: a beat (`@turn+200ms`), another element's entrance (`@#title`), its landing (`@#title.end`) or its exit (`@#title.out`). A key time is written the same way: `x: 0@turn 120@#card.end`.
 - A replacing key track (`opacity`, `blur`, `radius`, `width`, `height`, `color`, `background`, `clip`) shows its first key from the start of the scene, so a track needs no extra key at 0 (unless the element's own entrance or exit animates that property, then the track starts at its first key).
 - `clip` keys hide a percentage of the element (100 hidden, 0 all shown), revealed from `data-origin` (from the left without one): `data-keys="clip: 100@turn 0@turn+600ms" data-origin="bottom"` reveals upwards.
 - `data-screen` on a child of the section — the screen layer: it stays where it stands on screen while `data-camera` (and the section's keys) move and zoom the world. Use it for what belongs to the lens, not the set: full-frame grain or vignette embeds (`position:absolute;left:0;top:0;width:100%;height:100%`, no oversizing; `inset` is not in the subset), an ambient glow, a caption or HUD text. Its own `data-in`, `data-out` and keys still play, turning round its own centre. Only a direct child of the section takes it.
 - `data-origin="center"` (or `top`, `bottom`, `left`, `right`, a corner such as `top-right`; default `top-left`) — the point `width` / `height` keys and `data-to` sizes grow from, and where a `clip` reveals from.
 - Easings (one word, no spaces): `linear ease ease-in ease-out ease-in-out smooth snap spring`, `cubic-bezier(a,b,c,d)`, `steps(n)`, and real springs: `gentle` (no bounce), `snappy` (a little), `bouncy` (visible overshoot), `spring(0.3)` (bounce −1…1) or `spring(170,26)` (stiffness, damping[, mass]). A spring keeps the written duration and only shapes the motion: entrances `snappy`, playful pops `bouncy`, camera moves `gentle`; keep bounce off text that must be read.
+
+### Flat 3D: turning, depth and parallax
+
+Planes turned in perspective, with nothing 3D to build (a card flip, a tilted tile, layers drifting at different speeds):
+
+- `data-persp="1400px"` on the section or a wrapper — the viewing distance (100px to 10000px; 900–1600 reads natural) for what its children turn. Without it a turn has no perspective and reads as a squeeze.
+- `data-keys="rotateY: 0@1s 180@2s ease-in-out"` — `rotateX` / `rotateY` in degrees, `z` in px (towards the viewer; it needs `data-persp` to show as a size change). They add to the entrance like `rotate`. A turned element is drawn flat, so a **card flip is two faces**: the front `rotateY: 0@1s 180@2s` with `opacity: 1@1.49s 0@1.5s`, the back `rotateY: 180@1s 360@2s` with `opacity: 0@1.49s 1@1.5s`, both in one parent. (No `backface-visibility` in the subset.) A small `rotateX` lean (−8°) and a deeper shadow in the middle of the turn sells the lift.
+- `data-depth="0.3"` on a child of the section — a parallax layer that follows the camera and the section's own keys by that fraction: 0 stays on screen (the same as `data-screen`), 1 moves with the world, 0.2–0.4 is a far layer that drifts little, above 1 (to 4) a near one that moves more. Give 2–4 layers different depths under a `data-camera` push; blur the far ones a little.
+- MP4, GIF, WebM, PNG and the player draw all of this; **Lottie and SVG draw `rotateX`, `rotateY`, `z` and `data-persp` flat** (a warning in the export check says so). `data-depth` alone is plain 2D and exports everywhere.
+- `motion_edit` has `setDepth {target, depth|null}` and `setPersp {target, persp|null}`; `setKeys` takes the three new props.
+- Reference piece: `projects/tingly-design-flat3d-motion`.
+
+### Recipes and styles: one word for a whole piece
+
+Write the markup, then name the motion; don't hand-write the timing of common patterns. `motion_edit` (or `tingly-design motion edit`) takes
+
+- `{"op":"applyRecipe","scene":"s","recipe":"stagger-rise","targets":{"items":["a","b","c"]},"params":{"each":120}}` — expanded when written into the same attributes you would have typed (`data-in`, `data-stagger`, `data-keys`, `data-camera`, `data-depth` …), so the file stays plain and everything downstream (stage, player, exports, outline) sees only attributes. `data-recipe` on one element records what was applied; apply again with other `params` to change it (or edit the attributes by hand and drop the note).
+- `{"op":"setStyle","scene":"s","style":"calm"}` — a mood for the whole scene: `calm` (700 ms gentle, wide gaps, slow fades), `punchy` (320 ms snappy, tight gaps, push transition), `playful` (520 ms bouncy), `cinematic` (1 s, big gaps, long dissolves). Every entrance and exit (typing, counting and `slam` excepted) gets the style's duration and easing, `data-stagger` its gap, the scene its transition. Apply it last; applying twice changes nothing.
+
+| Recipe | Roles | Parameters (defaults) |
+|---|---|---|
+| **card-flip** | front, back | start 1000, duration 900, axis y|x, persp 1400 |
+| **stagger-rise** | items[] | each 80, start 300, preset rise, duration 500, easing snappy |
+| **pop-bounce** | items[] | each 90, start 300, duration 550 |
+| **title-split** | title | by words|chars|lines, each 80, start 300, duration 600, preset rise |
+| **parallax-layers** | layers[] (far → near) | far 0.2, near 1.5, push 1.2, start 0, duration 4000 |
+| **push-in** | focus | zoom 1.5, start 600, duration 1600, hold 1200, back 1 |
+| **hero** | title, lines[] | leave 3000, lift 90 |
+| **pinned-steps** | stage, steps[] | start 0, each 2800, fade 800 |
+| **stat-row** | values[] | each 350, start 0, duration 1400 |
+| **parallax-stack** | layers[] (far → near) | far 0.3, near 1.5, until 0 |
+| **cta** | headline, button | start 0, gap 400 |
+
+A recipe that does not fit (a title that holds more than text, a role missing) comes back as an error that names the fix; nothing is written. Anything the recipes do not cover is written by hand as before, and a new scene that no recipe fits is still the job: recipes are shortcuts, not the vocabulary.
 
 ### Choreography, text, states and paths
 
@@ -101,6 +135,23 @@ A scene's note is one `<aside>`, the section's last child, plain text up to 4000
 `data-hide` hides an element for the whole scene (in every format, the player and the render too) and `data-lock` stops it being picked or moved on the stage; they are the layers panel's eye and lock, set by hand or by the editor. Keep them.
 
 The editor lists problems it finds: an exit before the entry, text on screen under 0.8 s, an `<x-embed>` without `data-seek` (it cannot be exported), a `data-stagger` with nothing to stagger, a `data-split` or a `text:` change on an element that holds more than text, a `data-path` stop naming an element that is not in the scene (in that format), moves that overlap, any word these attributes do not know, and three motion-taste warnings (worded "may", never blocking): an entrance under 100 ms or over 2 s (`slam`, `type`, `count` and an instant `1ms` cut excepted), more than four entrances starting within 100 ms of each other, text on a spring with bounce over 0.5, and a slide change inside a scene; an unknown beat or element in a reference, or references that wait on each other, are errors.
+
+## A scrolled long page
+
+When the person wants **one long page, not pages** (a landing page, a product page, "an Apple-style scroll", "a long picture with motion"), make a motion piece whose single scene is read by scrolling. Time is the scroll position, so every word below plays by scrolling, forwards and backwards.
+
+1. **motion.json**: one format `wide` at the *viewport* size, `[1440, 900]`, plus `narrow` `[390, 844]` for phones. One scene (`"order": ["page"]`), no scene changes.
+2. **The section**: `<section id="page" data-scroll="7200px 900px 200" data-duration="31.5s" data-beats="hero 0s, features 5.5s, ...">`. The three values are the layout's total height, the frame's height (= the format's) and how many px of scroll are one second (200 is a good pace: a screen is 4.5 s). `data-duration` must be (height − frame) ÷ pps, or ask `motion_edit` `setScroll {world, view, pps}` which writes both. Everything below the first 900 px is laid out with ordinary `position:absolute; top:…px`, children of the section; a section is clipped to the frame by the host, so lay out freely beyond it. Give the scene a background colour; large chapters get a full-width child with their own background.
+3. **Chapters are beats.** Name each chapter at the scroll time it begins (`top ÷ pps`): `data-beats="hero 0s, features 5.5s, numbers 17s, start 31s"`. They become the page's dot navigation and `#features` anchors.
+4. **Times are scroll**. `data-in="rise 700ms @5s"` plays when the reader has scrolled 5 × pps px; `data-keys="opacity: 0@5s 1@6s"` is scrubbed by the scroll. Start an entrance a little *before* the element reaches the middle of the screen (its `top` − 600 px, ÷ pps). Never write an entrance at `@0s` for the first screen: at scroll 0 time is 0 and it would be hidden when the page opens; leave the first screen static (the `hero` recipe makes it leave as the reader scrolls on).
+5. **Pin** (`data-pin="5.5s 15s"` or `"@features @numbers"`, only on children of the section, not with `data-screen`/`data-depth`): the element holds still on screen over that span, rides with the page before and after. A pinned heading with cards taking turns is `pinned-steps`.
+6. **Depth** (`data-depth`, 0 on screen … 1 with the page … >1 faster): a layer sits in its own place when the scroll brings its `top` to the middle of the frame, so position layers where you want them *in the layout*. A layer with depth ≠ 1 drifts into the next chapter: fade it out (`parallax-stack` `until`).
+7. **Phone layout** (`narrow`): keep every top and every time; change only the horizontal layout and the type with `data-narrow="left:24px;width:342px;font-size:40px"` on the elements (and `data-scroll-narrow="7200px 844px 200"`, `data-duration-narrow="31.78s"` on the section). No `calc()`; 390 px wide is a third of the desktop, so type usually needs to shrink by a third to a half.
+8. **Rhythm**: one idea per chapter, about 1–1.5 screens of scroll each (900–1350 px); give every chapter a rest (no motion for half a screen); a pinned stage takes about 560 px per card.
+
+Recipes for a scrolled page (times are scene time, scroll px ÷ pps): `hero`, `pinned-steps`, `stat-row`, `parallax-stack`, `cta` (table below). One sentence ("a product page for X, five chapters") is: write `motion.json` and the section with the chapters' markup, `setScroll`, then one `applyRecipe` per chapter.
+
+Exports: `tingly-design export <p> --as html` (the page itself, plays by scrolling, one file), `--as mp4|gif` (scrolls the page at its own pace, `--speed` changes it), `--as long` (one tall PNG: every element at its best moment, pins and parallax flattened). `tingly-design check` reports a `data-duration` that disagrees with the scroll and a pin outside a scrolled scene. Lottie and SVG cannot express a scroll.
 
 ## Rhythm and taste
 
@@ -130,6 +181,7 @@ A person can import an artboard of a canvas project into a piece (import menu �
 
 - An artboard that declares `"$time"` is an effect: the player hands it the scene's time on every frame (`data-seek`), so it is drawn frame by frame and renders exactly. Keep `data-seek` on every such embed. A moving one usually fills the frame as the scene's first child, so the scene paints over it; it takes `data-in`/`data-out`/`data-keys` like any element.
 - `data-props` sets the artboard's tweaks; leave a key out for its default. Change the look through `data-props`, never by editing the copy under `uploads/` (importing again overwrites it). Reuse it in another scene with the same `src`; don't point `src` anywhere else.
+- **A scene no attribute or recipe covers** (an isometric floor, a ring of cards, particles, a progress ring, a field of waves): write a new `$time` board and import it as above. Start from the closest of the twelve examples in `reference/effects.md` (copy it, change its drawing and its few `data-props` knobs) instead of writing from nothing; `check` rejects clocks, timers, `Math.random` and CSS animation in it.
 - `tingly-design content list <folder>` (MCP `content_list`) lists what every artboard embed sets (`embed:<file>#<n>/<name>`, `overridden` when set here rather than left at the artboard's default) and flags a key the artboard does not declare (`embed-unknown`); `content check` lists only the problems. The person sees the same table in the right panel's Content tab.
 - A deck or piece that was adopted for more languages has a `content.json` (a single-language one never does; never create it or run `content adopt` unless the person asks for another language): a bound element is written empty with `data-t="<key>"` (attributes `data-t-alt` …), and its words are `content.json`'s `keys[<key>]` in the source language's field; an embed's adopted value is `{"key": "<key>"}`. Change words there (or `content set --id key:<key>`), add new copy as a key `<page>.<role>` and bind it with `data-t`, rename only with `content rename`. See the canvas skill's content.json section.
 
