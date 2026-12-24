@@ -44,6 +44,7 @@ export * from './drawnCheck';
 export * from './docs';
 export * from './pageLink';
 export * from './launcher';
+export * from './launcherList';
 export * from './templates';
 export * from './attachments';
 export * from './motion';

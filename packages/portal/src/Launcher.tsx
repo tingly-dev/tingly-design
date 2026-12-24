@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconFileImport, IconFileText, IconPlus, IconSearch } from '@tabler/icons-react';
-import { type ProjectCard, type ProjectKind, type TrashedProject } from '@dc/core';
+import { filterProjects, parseProjectSort, PROJECT_SORTS, type ProjectCard, type ProjectKind, type ProjectSort, type TrashedProject } from '@dc/core';
 import { Chevron, FileZip, FolderOpen, GridLayout, ListLayout, Sliders, Trash, Unlink } from '@dc/editor-kit/components/icons';
 import { Menu, MenuDivider, MenuItem } from '@dc/editor-kit/components/Menu';
 import type { MenuKit, ProjectHost } from './blocksTypes';
@@ -18,6 +18,18 @@ import { droppedFiles, pickedFromText, readPicked, type Picked } from '@dc/edito
 
 const MENU_KIT: MenuKit = { Menu, MenuItem, MenuDivider };
 const VIEW_KEY = 'dc:launcher-view';
+const SORT_KEY = 'dc:launcher-sort';
+
+/** The list's filter lives in the address (`?tab=slides&q=…&sort=name`) so a view can be linked and survives a reload; only what differs from the default is written. */
+function readView(): { tab: ProjectKind | 'all'; q: string; sort: ProjectSort } {
+  const u = new URLSearchParams(window.location.search);
+  const tab = u.get('tab');
+  return {
+    tab: KINDS.some((k) => k.kind === tab) ? (tab as ProjectKind) : 'all',
+    q: u.get('q') ?? '',
+    sort: u.has('sort') ? parseProjectSort(u.get('sort')) : parseProjectSort(readPref(SORT_KEY)),
+  };
+}
 const FOLDED_KEY = 'dc:launcher-folded-groups';
 
 function Mark() {
@@ -76,9 +88,19 @@ function LauncherBody() {
     },
   }), [open, renderPreview, actions, can.legacy]);
   const [list, setList] = useState<ProjectCard[] | null>(null);
-  const [tab, setTab] = useState<ProjectKind | 'all'>('all');
-  const [q, setQ] = useState('');
-  const [sort, setSort] = useState<'recent' | 'name'>('recent');
+  const initial = useMemo(readView, []);
+  const [tab, setTab] = useState<ProjectKind | 'all'>(initial.tab);
+  const [q, setQ] = useState(initial.q);
+  const [sort, setSortState] = useState<ProjectSort>(initial.sort);
+  const setSort = (v: ProjectSort) => (writePref(SORT_KEY, v), setSortState(v));
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const set = (k: string, v: string, def: string) => (v === def ? u.searchParams.delete(k) : u.searchParams.set(k, v));
+    set('tab', tab, 'all');
+    set('q', q.trim(), '');
+    set('sort', sort, 'recent');
+    if (u.href !== window.location.href) window.history.replaceState(window.history.state, '', u);
+  }, [tab, q, sort]);
   const [view, setView] = useState<'grid' | 'list'>(() => (readPref(VIEW_KEY) === 'grid' ? 'grid' : 'list'));
   const [folded, setFolded] = useState<Set<string>>(() => new Set(readPref(FOLDED_KEY).split('\n').filter(Boolean)));
   const [subOf, setSubOf] = useState<ProjectCard | null>(null);
@@ -145,18 +167,7 @@ function LauncherBody() {
     return c;
   }, [list]);
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const rank = (p: ProjectCard) => {
-      const i = recent.indexOf(p.name);
-      return i < 0 ? Infinity : i;
-    };
-    return (list ?? [])
-      .filter((p) => (tab === 'all' || p.kind === tab) && (!needle || p.title.toLowerCase().includes(needle) || p.name.toLowerCase().includes(needle) || (p.group ?? '').toLowerCase().includes(needle) || t(`launcher.kind.${p.kind}.name`).toLowerCase().includes(needle)))
-      .sort((a, b) =>
-        sort === 'name'
-          ? (a.title || a.name).localeCompare(b.title || b.name)
-          : rank(a) - rank(b) || (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.name.localeCompare(b.name),
-      );
+    return filterProjects(list ?? [], { kind: tab, query: q, sort, recent, kindName: (k) => t(`launcher.kind.${k}.name`) });
   }, [list, tab, q, sort, recent, t]);
   const taken = useMemo(() => new Set((list ?? []).map((p) => p.name)), [list]);
   const lastOpened = recent.find((n) => taken.has(n));
@@ -367,9 +378,8 @@ function LauncherBody() {
                   <span className="n">{trashed.length}</span>
                 </button>
               )}
-              <select className="lsort" aria-label={t('launcher.sort.label')} value={sort} onChange={(e) => setSort(e.target.value as 'recent' | 'name')}>
-                <option value="recent">{t('launcher.sort.recent')}</option>
-                <option value="name">{t('launcher.sort.name')}</option>
+              <select className="lsort" aria-label={t('launcher.sort.label')} value={sort} onChange={(e) => setSort(parseProjectSort(e.target.value))}>
+                {PROJECT_SORTS.map((s) => <option key={s} value={s}>{t(`launcher.sort.${s}`)}</option>)}
               </select>
               <div className="lview" role="group" aria-label={t('launcher.view.label')}>
                 {(['list', 'grid'] as const).map((v) => (

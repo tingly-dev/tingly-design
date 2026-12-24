@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INDEX_FILE, cleanGroup, parseCanvas, parseDash, parseDeck, parseDoc, parseDsIndex, parseMotion, projectCard, projectKind, retitle } from '../src';
+import { INDEX_FILE, filterProjects, parseProjectSort, cleanGroup, parseCanvas, parseDash, parseDeck, parseDoc, parseDsIndex, parseMotion, projectCard, projectKind, retitle } from '../src';
 
 const reader = (files: Record<string, string>) => async (rel: string) => files[rel];
 
@@ -116,5 +116,21 @@ describe('retitle and cleanGroup', () => {
     expect(cleanGroup('x'.repeat(60))).toHaveLength(40);
     expect(cleanGroup(undefined)).toBe('');
     expect(cleanGroup(3)).toBe('');
+  });
+});
+
+describe('filterProjects', () => {
+  const card = (name: string, kind: string, updatedAt: string | null, extra = {}) => ({ name, title: name.toUpperCase(), kind, updatedAt, count: 1, preview: {}, ...extra }) as never;
+  const list = [card('b', 'slides', '2026-01-02'), card('a', 'docs', '2026-01-03'), card('c', 'slides', '2026-01-01', { group: 'Work' })];
+  const names = (q: Parameters<typeof filterProjects>[1]) => filterProjects(list, q).map((p) => p.name);
+  it('filters by kind and search, and sorts', () => {
+    expect(names({ kind: 'slides' })).toEqual(['b', 'c']);
+    expect(names({ query: 'work' })).toEqual(['c']);
+    expect(names({ query: 'DOC' })).toEqual(['a']);
+    expect(names({ sort: 'name' })).toEqual(['a', 'b', 'c']);
+    expect(names({ sort: 'modified' })).toEqual(['a', 'b', 'c']);
+    expect(names({ sort: 'kind' })).toEqual(['a', 'b', 'c']);
+    expect(names({ sort: 'recent', recent: ['c'] })).toEqual(['c', 'a', 'b']);
+    expect(parseProjectSort('nope')).toBe('recent');
   });
 });
