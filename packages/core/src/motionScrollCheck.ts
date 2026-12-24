@@ -18,7 +18,7 @@ const px = (v: string | undefined): number | null => (v != null && /^-?\d+(?:\.\
 
 /** The words an element shows, a line break as a newline. */
 function textOf(el: DcElement): string {
-  return el.children.map((c) => (c.kind === 'text' ? c.text : c.tag === 'br' ? '\n' : textOf(c))).join('');
+  return el.children.map((c) => (c.kind === 'text' ? c.text : c.kind === 'el' ? (c.tag === 'br' ? '\n' : textOf(c)) : '')).join('');
 }
 
 function holdsText(el: DcElement): boolean {

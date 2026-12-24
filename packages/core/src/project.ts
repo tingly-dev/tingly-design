@@ -17,6 +17,7 @@ import { themeRecordOf } from './theme';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';
 import { INDEX_FILE } from './launcher';
 import { MOTION_FILE, hardCuts, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene, speedOf } from './motion';
+import { checkScrollScene } from './motionScrollCheck';
 import { audioIssues } from './motionAudio';
 import { isScorePath, parseScore, scoreIssues } from './score';
 import { parseDc } from './parse';
@@ -346,7 +347,11 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
       const f = sceneFile(id);
       if (files[f] === undefined) missing(MOTION_FILE, f);
       else {
-        issues(f, checkScene(parseDc(files[f]), id, undefined, m.formats));
+        {
+          const doc = parseDc(files[f]);
+          // a scrolled page also has its layout read: what covers what, what runs past the edge, empty stretches
+          issues(f, [...checkScene(doc, id), ...checkScrollScene(doc, m.formats)]);
+        }
         // a hand-written seekable embed is drawn at any moment by export: it may not run on a clock of its own
         for (const m of files[f].matchAll(/<x-embed\b[^>]*\bdata-seek\b[^>]*>[\s\S]*?<\/x-embed>/g)) {
           const before = files[f].slice(0, m.index).split('\n').length - 1;

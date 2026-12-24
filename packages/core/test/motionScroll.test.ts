@@ -1,6 +1,6 @@
 /** Scroll as the clock (`.design/scroll-long-page.md`): `data-scroll`, `data-pin`, anchored parallax. */
 import { describe, expect, it } from 'vitest';
-import { anchorMs, checkScene, editMotion, parseDc, parsePin, parseScroll, planScene, sampleScene, scrollAt, scrollDurationMs, type Box, type SceneElement } from '../src';
+import { anchorMs, checkScrollScene, editMotion, parseDc, parsePin, parseScroll, planScene, sampleScene, scrollAt, scrollDurationMs, type Box, type SceneElement } from '../src';
 
 const el = (attrs: Record<string, string>): SceneElement => ({ tag: 'div', attrs, parent: 0 });
 const section = (attrs: Record<string, string> = {}): SceneElement => ({ tag: 'section', attrs: { 'data-scroll': '3000px 1000px 200', 'data-duration': '10s', ...attrs } });
@@ -122,7 +122,7 @@ describe('what a scrolled page checks', () => {
   const fmts = { wide: { size: [1000, 1000] as [number, number] }, narrow: { size: [400, 1000] as [number, number] } };
   const box = (id: string, l: number, t: number, w: number, h: number, extra = '', text = 'Words') => `<div id="${id}" ${extra} style="position:absolute;left:${l}px;top:${t}px;width:${w}px;height:${h}px"><p>${text}</p></div>`;
   const page = (body: string, section = 'data-scroll="3000px 1000px 200" data-duration="10s"') => `<section id="a" ${section} style="background:#fff">${body}</section>`;
-  const msgs = (src: string, formats = fmts) => checkScene(parseDc(src), 'a', undefined, formats).filter((i) => i.level === 'warning').map((i) => i.message);
+  const msgs = (src: string, formats: Record<string, { size: [number, number] }> = fmts) => checkScrollScene(parseDc(src), formats).filter((i) => i.level === 'warning').map((i) => i.message);
   it('says what covers what, including a pinned heading meeting a card as the page scrolls', () => {
     const src = page(box('title', 100, 1100, 300, 100, 'data-pin="2s 6s"') + box('card', 100, 1900, 300, 200));
     const m = msgs(src, { wide: fmts.wide });
