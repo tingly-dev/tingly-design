@@ -346,7 +346,7 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
       const f = sceneFile(id);
       if (files[f] === undefined) missing(MOTION_FILE, f);
       else {
-        issues(f, checkScene(parseDc(files[f]), id));
+        issues(f, checkScene(parseDc(files[f]), id, undefined, m.formats));
         // a hand-written seekable embed is drawn at any moment by export: it may not run on a clock of its own
         for (const m of files[f].matchAll(/<x-embed\b[^>]*\bdata-seek\b[^>]*>[\s\S]*?<\/x-embed>/g)) {
           const before = files[f].slice(0, m.index).split('\n').length - 1;

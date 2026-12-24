@@ -23,6 +23,7 @@ import { fxIssues } from './motionFx';
 import { easeAt, EASING_CSS, easingOf, springBounceOf, springEasingOf, springTokenOf } from './motionEase';
 import { checkSlide, type SlideIssue } from './slides';
 import { parseStyle } from './style';
+import { checkScrollScene } from './motionScrollCheck';
 import { anchorMs, parsePin, parseScroll, scrollDurationMs, scrollSpan, type Pin, type ScrollSpec } from './motionScroll';
 import { parseTime } from './motionTime';
 import { isScorePath } from './score';
@@ -1644,7 +1645,7 @@ export function sceneBaseCss(w: number, h: number, css: string): string {
  * (motion transitions take a duration, so the slide rule for them is left
  * out) and the timing rules, each tied to the element it is about.
  */
-export function checkScene(doc: DcDoc, id: string, duration?: number): SlideIssue[] {
+export function checkScene(doc: DcDoc, id: string, duration?: number, formats?: Record<string, { size: [number, number] }>): SlideIssue[] {
   const out = checkSlide(doc, id).filter((i) => !i.message.startsWith('data-transition is'));
   const section = doc.elements.find((e) => e.tag === 'section' && !e.parent);
   if (!section) return out;
@@ -1660,6 +1661,8 @@ export function checkScene(doc: DcDoc, id: string, duration?: number): SlideIssu
     duration ?? parseTime(attr(section, 'data-duration')) ?? DEFAULT_SCENE_MS,
   );
   for (const i of plan.issues) out.push({ tid: els[i.index].tid, level: i.level, message: `<${els[i.index].tag}> ${i.message}` });
+  // a scrolled page's layout: what covers what, what runs past the edge, empty stretches (motionScrollCheck.ts)
+  if (formats && plan.scroll) out.push(...checkScrollScene(doc, formats));
   return out;
 }
 
