@@ -132,6 +132,8 @@ const playerLabels = () => ({
   fullscreen: t('slides.export.playerFullscreen'),
   page: t('slides.export.playerPage'),
   long: t('slides.export.playerLong'),
+  landscape: t('slides.export.playerLandscape'),
+  dismiss: t('slides.export.playerDismiss'),
 });
 
 /** `player` plays the deck; `print` lays it out one slide per page and prints itself; `pdf` is the same layout without the script, for the server's Chrome. */

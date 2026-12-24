@@ -296,6 +296,8 @@ export default {
     playerFullscreen: '全屏（F）',
     playerPage: '一次看一页（V）',
     playerLong: '连成一条长页（V）',
+    playerLandscape: '这份演示是横版，在手机上字会很小。可以把手机横过来看，或让 Claude 做一个竖版。',
+    playerDismiss: '关闭',
     fontsOnline: '有些字体没能存进文件，仍是在线加载：{{families}}',
     noNotes: '（无备注）',
     mdNotes: '备注：',

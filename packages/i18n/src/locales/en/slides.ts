@@ -299,6 +299,8 @@ export default {
     playerFullscreen: 'Full screen (F)',
     playerPage: 'Show one page at a time (V)',
     playerLong: 'Show as one long page (V)',
+    playerLandscape: 'This deck is landscape, so its text is small on a phone. Turn the phone sideways, or ask for a vertical version.',
+    playerDismiss: 'Dismiss',
     fontsOnline: 'Some fonts could not be saved into the file and stay online: {{families}}',
     noNotes: '(No notes)',
     mdNotes: 'Notes:',
