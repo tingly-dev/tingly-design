@@ -97,10 +97,15 @@ async def main():
     check("the parent's card still counts only its own boards", cards()[PARENT]['count'] == count)
 
     # --- git: the parent's changes leave the sub-project's out ------------------------------------
+    # every project has its own repository, made by its first confirmed commit: give the parent and the sub-project theirs,
+    # then change one file in each; each counts only its own
+    for name in (PARENT, logo): call('POST', f'/api/projects/{name}/commit', {'message': 'start', 'init': True})
+    open(os.path.join(parent_dir, 'logo', 'Fresh1.dc.html'), 'w').write('<dc-board title="Fresh1" width="400" height="300"></dc-board>\n')
+    open(os.path.join(parent_dir, 'logo', 'Fresh2.dc.html'), 'w').write('<dc-board title="Fresh2" width="400" height="300"></dc-board>\n')
     st, g1 = call('GET', f'/api/projects/{PARENT}/git')
     st, gl = call('GET', f'/api/projects/{logo}/git')
-    check("the parent's git changes do not count the sub-project's files", g1.get('changes') == g0.get('changes'), f'{g0} -> {g1}')
-    check("the sub-project's own changes are counted for it", gl.get('changes', 0) >= 2, str(gl))
+    check("the parent's git changes do not count the sub-project's files", g1.get('repo') and g1.get('changes') == 0, f'{g0} -> {g1}')
+    check("the sub-project's own changes are counted for it", gl.get('repo') and gl.get('changes', 0) == 2, str(gl))
 
     # --- zip: a sub-project's zip is its own, the parent's carries it ------------------------------
     st, z = call('GET', f'/api/projects/{logo}/archive', raw=True)

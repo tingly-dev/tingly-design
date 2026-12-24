@@ -205,7 +205,11 @@ async def main():
         await box.fill('ZZ Renamed')
         await box.press('Enter')
         await expect(pg.locator('.lrow[data-project="zz-grp-a"] .name')).to_have_text('ZZ Renamed')
-        doc = json.load(open(os.path.join(REPO, 'projects/zz-grp-a/doc.json'), encoding='utf-8'))
+        # the list shows the new name at once; the file follows the request, so wait for it
+        for _ in range(50):
+            doc = json.load(open(os.path.join(REPO, 'projects/zz-grp-a/doc.json'), encoding='utf-8'))
+            if doc['title'] == 'ZZ Renamed': break
+            await asyncio.sleep(0.2)
         check('rename changes the title in the project\'s own file and keeps the folder', doc['title'] == 'ZZ Renamed' and os.path.isdir(os.path.join(REPO, 'projects/zz-grp-a')))
         await pg.reload()
         await expect(pg.locator('.lrow[data-project="zz-grp-a"] .name')).to_have_text('ZZ Renamed')
@@ -266,7 +270,7 @@ async def main():
         async with pg.expect_download() as dl:
             await pg.get_by_role('menuitem', name='HTML 网页').click()
         html = open(await (await dl.value).path(), encoding='utf-8').read()
-        check('portrait HTML export sizes the page and its player', 'width:1080px;height:1920px' in html and 'innerWidth/1080,innerHeight/1920' in html)
+        check('portrait HTML export sizes the page and its player', 'width:1080px;height:1920px' in html and 'var W=1080,H=1920,' in html and 'innerWidth/W,innerHeight/H' in html)
         await pg.locator('.topbar [aria-label="导入 / 导出"]').click()
         async with pg.expect_download() as dl:
             await pg.get_by_role('menuitem', name='PNG 图片', exact=True).click()
