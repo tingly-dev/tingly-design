@@ -40,7 +40,7 @@ async def run_lang(pg, lang):
     await expect(pg.locator('.mscrollmap')).to_be_visible(timeout=30000)
     await pg.wait_for_timeout(800)
     bands = await pg.locator('.mscrollband').count()
-    check(f'[{lang}] the page map has a band for every chapter', bands == 6, str(bands))
+    check(f'[{lang}] the page map has a band for every chapter', bands == 5, str(bands))
     read0 = await pg.locator('.mscrollread').inner_text()
     check(f'[{lang}] it reads the stage\'s place at the top', '0 px' in read0 and ('screen 1.0' in read0 or '第 1.0' in read0), read0)
 

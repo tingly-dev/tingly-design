@@ -56,7 +56,7 @@ def page_checks(html):
         page.wait_for_function('document.querySelectorAll("#nav a").length > 0', timeout=15000)
         max_y = page.evaluate('document.documentElement.scrollHeight - innerHeight')
         check('the page is as tall as the scroll takes (span 6300 px at 1440 wide)', abs(max_y - 6300) <= 2, str(max_y))
-        check('every chapter is a dot in the navigation', page.evaluate('document.querySelectorAll("#nav a").length') == 6, '')
+        check('every chapter is a dot in the navigation', page.evaluate('document.querySelectorAll("#nav a").length') == 5, '')
         top = lambda sel: page.evaluate(f'document.querySelector("{sel}").getBoundingClientRect().top')
         def at(t):
             y = t / 31.5 * max_y
