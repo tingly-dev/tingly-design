@@ -61,7 +61,7 @@ export interface SceneAnim {
    * Elements in `rest` are drawn landed: entrance done, exit not begun,
    * the final number of a count; keyframe tracks still follow `t`.
    */
-  setTime(t: number, rest?: ReadonlySet<Element>): void;
+  setTime(t: number, rest?: ReadonlySet<Element>, at?: (el: Element) => number | undefined): void;
   /** Cancel every animation and put split and counted text back, so the page is as written. */
   clear(): void;
   /** Cancel the animations and put counted text back, GIFs left as they are: the next `setTime` brings them back. */
@@ -216,7 +216,7 @@ export function animateScene(els: Element[], start: number, duration: number): S
     ready: gifs.ready,
     late: gifs.issues,
     settled: () => gifs.pending(),
-    setTime(t, rest) {
+    setTime(t, rest, at) {
       gifs.setTime(t);
       for (const { el, anim, kind } of placed) {
         const landed = rest?.has(el) || restOf(el, rest);
@@ -224,7 +224,7 @@ export function animateScene(els: Element[], start: number, duration: number): S
           const timing = anim.effect?.getComputedTiming();
           // landed: after the entrance's end, before the exit's delay
           anim.currentTime = kind === 'in' ? Number(timing?.endTime ?? 0) : 0;
-        } else anim.currentTime = t;
+        } else anim.currentTime = at?.(el) ?? t;
       }
       placeScreens(t, rest);
       for (const c of counters) setText(c.el, rest?.has(c.el) ? c.text : countText(c.text, easeProgress(c.easing, (t - c.start) / c.duration)));

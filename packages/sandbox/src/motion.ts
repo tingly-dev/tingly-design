@@ -258,6 +258,13 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
       // the frame after next is the first one painted with the new time on every layer
       if (o?.painted !== false) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
     },
+    async poster(at) {
+      const all = new Set(parts.flatMap((p) => p.els));
+      setTime(0, all, (el) => at(el));
+      redraw();
+      await Promise.all(anims.map((a) => a.settled()));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
+    },
     play(from, onTime) {
       cancelAnimationFrame(raf);
       const t0 = performance.now() - (from ?? 0);
@@ -320,8 +327,8 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     shown.forEach((h, i) => (h.section.style.display = display[i]));
   }
 
-  function setTime(t: number) {
-    for (const a of anims) a.setTime(t);
+  function setTime(t: number, rest?: ReadonlySet<Element>, at?: (el: Element) => number | undefined) {
+    for (const a of anims) a.setTime(t, rest, at);
     // scene transitions are on the hosts
     for (const a of transitions) a.currentTime = t;
     for (const a of magicAnims) a.currentTime = t;

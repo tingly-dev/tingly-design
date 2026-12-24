@@ -2,7 +2,7 @@
   "v": 1,
   "title": "Scroll long page",
   "note": "Development reference for .design/scroll-long-page.md: ONE continuous long page, no pages. The scene is read by scrolling (data-scroll: the layout is 7200 px tall, the frame 900 px, 200 px of scroll are one second), so every motion word plays by scroll position: entrances, key tracks, parallax (data-depth), pins (data-pin) and chapters (data-beats). build.mjs writes scenes/page.html.",
-  "formats": { "wide": { "size": [1440, 900] } },
+  "formats": { "wide": { "size": [1440, 900] }, "narrow": { "size": [390, 844] } },
   "fps": 30,
   "order": ["page"],
   "audio": [],

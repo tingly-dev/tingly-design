@@ -22,6 +22,8 @@ export interface MotionStage {
    * or, with `painted: false`, once the styles hold it (enough for a copy of the DOM, a vsync or two sooner).
    */
   seek(ms: number, o?: { painted?: boolean }): Promise<void>;
+  /** The long picture of a scrolled page: every element drawn landed, at the scene time `at` gives it (core `posterTimes`), all of them at once. */
+  poster(at: (el: Element) => number | undefined): Promise<void>;
   play(from?: number, onTime?: (ms: number) => void): void;
   pause(): void;
   destroy(): void;

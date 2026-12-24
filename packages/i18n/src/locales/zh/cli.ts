@@ -230,7 +230,8 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     'score-drum-kits': '鼓的声部用了不止一套鼓（{{kits}}）；同一时间只能用一套',
     'score-too-many-parts': '乐谱最多 {{max}} 个有音高的声部',
   },
-  player: { play: '播放', time: '时间', format: '尺寸', speed: '速度' },
+  notScrolled: '这个作品不是滚动长页：长图需要场景上有 data-scroll。',
+  player: { play: '播放', time: '时间', format: '尺寸', speed: '速度', chapters: '章节', progress: '滚动进度', noscript: '这个滚动长页需要 JavaScript 才能播放。' },
   layoutRules: {
     clipped: '文字被框裁掉了：“{{text}}”',
     outside: '文字超出了边缘：“{{text}}”',

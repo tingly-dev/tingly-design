@@ -150,7 +150,7 @@ const KIND_CLI: Record<Kind, KindCli> = {
     // the one page as drawn: nothing is shown first
     jobs: async (_p, as) => [{ item: as === 'pdf' ? 'pdf' : 'png' }],
   },
-  motion: { formats: ['mp4', 'gif', 'png', 'html', 'webm', 'lottie', 'dotlottie', 'svg'], fixed: false, page: false, deck: false, frameFiles: noFrameFiles, jobs: pngOnly },
+  motion: { formats: ['mp4', 'gif', 'png', 'html', 'webm', 'lottie', 'dotlottie', 'svg', 'long'], fixed: false, page: false, deck: false, frameFiles: noFrameFiles, jobs: pngOnly },
 };
 
 /** What `export --as` takes for each kind besides `zip`: the Import / Export menu's formats, by their names. */
@@ -529,9 +529,31 @@ export async function exportProject(ctx: Ctx, p: Project, o: ExportOptions): Pro
     return exportPostFolder(ctx, p, o);
   }
   if (p.kind === 'motion' && (as === 'lottie' || as === 'dotlottie' || as === 'svg')) return exportVector(ctx, p, as, o);
+  if (p.kind === 'motion' && as === 'long') return exportLong(ctx, p, o);
   if (p.kind === 'motion') return as === 'html' ? exportPlayer(ctx, p, o) : exportMotion(ctx, p, as as 'mp4' | 'gif' | 'webm' | 'png', o);
   const dir = o.out ? resolve(expandHome(o.out)) : resolve(p.dir, 'renders');
   return runPage(ctx, p, await pageJobs(p, as, o), dir, o.onOpening);
+}
+
+/** A scrolled page as one tall picture (`--as long`, `.design/scroll-long-page.md`). */
+async function exportLong(ctx: Ctx, p: Project, o: ExportOptions): Promise<ExportResult> {
+  const t = translator(ctx.lang);
+  const { RenderError, isScrollPiece, renderLongPicture } = await import('./render');
+  if (!isScrollPiece(p.dir)) throw new CommandError(t('cli.notScrolled'));
+  const motion = parseMotion(await readFile(resolve(p.dir, 'motion.json'), 'utf8'));
+  const all = Object.keys(motion.formats);
+  const formats = o.format?.length ? o.format : all;
+  for (const f of formats) if (!all.includes(f)) throw new CommandError(t('cli.noFormat', { format: f, formats: all.join(', ') }));
+  const files: string[] = [];
+  for (const format of formats) {
+    try {
+      files.push((await renderLongPicture({ dir: p.dir, runtime: resolve(SANDBOX_DIST, 'motion.js'), format, out: o.out ? resolve(expandHome(o.out)) : undefined, scale: o.scale })).file);
+    } catch (e) {
+      if (e instanceof RenderError && e.code === 'no-renderer') throw await noRenderer(t);
+      throw new CommandError(t('errors.renderFailed', { detail: (e as Error).message }), 1);
+    }
+  }
+  return { files, failed: [] };
 }
 
 async function exportMotion(ctx: Ctx, p: Project, as: 'mp4' | 'gif' | 'webm' | 'png', o: ExportOptions): Promise<ExportResult> {
@@ -659,10 +681,14 @@ async function exportVector(ctx: Ctx, p: Project, as: 'lottie' | 'dotlottie' | '
 /** The piece as one HTML player anyone can open: every format, a scrubber, the speeds, its pictures and fonts inside. */
 async function exportPlayer(ctx: Ctx, p: Project, o: ExportOptions): Promise<ExportResult> {
   const t = translator(ctx.lang);
-  const { motionPlayer } = await import('./render');
+  const { motionPlayer, isScrollPiece, scrollPlayer } = await import('./render');
   const dir = o.out ? resolve(expandHome(o.out)) : resolve(p.dir, 'renders');
   await mkdir(dir, { recursive: true });
   const file = resolve(dir, `${basename(p.dir)}.html`);
+  if (isScrollPiece(p.dir)) {
+    await writeFile(file, await scrollPlayer({ dir: p.dir, runtime: resolve(SANDBOX_DIST, 'motion.js'), labels: { chapters: t('cli.player.chapters'), progress: t('cli.player.progress'), noscript: t('cli.player.noscript') } }));
+    return { files: [file], failed: [] };
+  }
   await writeFile(file, motionPlayer({ dir: p.dir, runtime: resolve(SANDBOX_DIST, 'motion.js'), labels: { play: t('cli.player.play'), time: t('cli.player.time'), format: t('cli.player.format'), speed: t('cli.player.speed') } }));
   return { files: [file], failed: [] };
 }
