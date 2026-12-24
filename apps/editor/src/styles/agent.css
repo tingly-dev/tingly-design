@@ -810,7 +810,7 @@
   margin: 0;
   padding: 8px 10px;
   overflow-x: auto;
-  background: var(--canvas);
+  background: var(--panel-2);
 }
 
 

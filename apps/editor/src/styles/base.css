@@ -3,7 +3,7 @@
 :root {
   /* The themeable tokens. These are the light preset (Tingly Box's light theme), for the first
      paint; theme.ts writes the active theme over them on <html> (presets, ?theme=, DC_THEME, a host's postMessage). */
-  --canvas: #f8fafc;
+  --canvas: #ffffff;
   --panel: #ffffff;
   --panel-2: #f6f6f7;
   --hover: #f1f5f9;
