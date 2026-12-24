@@ -141,6 +141,7 @@ async def main():
         await pg.screenshot(path=OUT + 'launcher-filter-docs.png')
         check('a kind tab and a search are written to the address', 'tab=docs' in pg.url)
         await pg.locator('input[aria-label="搜索项目"]').fill('guide')
+        await pg.wait_for_function("location.search.includes('q=guide')", timeout=3000)
         check('…with the search words', 'q=guide' in pg.url, pg.url)
         await pg.screenshot(path=OUT + 'launcher-search.png')
         await pg.goto(pg.url)

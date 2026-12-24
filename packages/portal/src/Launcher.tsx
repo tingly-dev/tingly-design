@@ -346,30 +346,30 @@ function LauncherBody() {
             <h2>{tab === 'all' ? t('launcher.allProjects') : t(`launcher.kind.${tab}.name`)}</h2>
             <div className="sub">{list ? t('launcher.subtitle', { count: list.length }) : t('launcher.subtitleLoading')}</div>
           </div>
-          <label className="lsearch">
-            <IconSearch size={17} stroke={1.6} aria-hidden="true" />
-            <input
-              ref={search}
-              placeholder={t('launcher.search.placeholder')}
-              aria-label={t('launcher.search.label')}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && shown[0]) open(shown[0].name);
-                if (e.key === 'Escape') setQ('');
-              }}
-            />
-            <kbd>/</kbd>
-          </label>
+          <nav className="ltabs" role="tablist" aria-label={t('launcher.tabs.label')}>
+            {(['all', ...KINDS.map((k) => k.kind)] as const).map((k) => (
+              <button key={k} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => setTab(k)}>
+                {k === 'all' ? t('launcher.tabs.all') : t(`launcher.kind.${k}.name`)}
+                <span className="n">{counts[k]}</span>
+              </button>
+            ))}
+          </nav>
           <div className="lfilters">
-            <nav className="ltabs" role="tablist" aria-label={t('launcher.tabs.label')}>
-              {(['all', ...KINDS.map((k) => k.kind)] as const).map((k) => (
-                <button key={k} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => setTab(k)}>
-                  {k === 'all' ? t('launcher.tabs.all') : t(`launcher.kind.${k}.name`)}
-                  <span className="n">{counts[k]}</span>
-                </button>
-              ))}
-            </nav>
+            <label className="lsearch">
+              <IconSearch size={17} stroke={1.6} aria-hidden="true" />
+              <input
+                ref={search}
+                placeholder={t('launcher.search.placeholder')}
+                aria-label={t('launcher.search.label')}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && shown[0]) open(shown[0].name);
+                  if (e.key === 'Escape') setQ('');
+                }}
+              />
+              <kbd>/</kbd>
+            </label>
             <div className="ltools">
               {actions.trash && trashed.length > 0 && (
                 <button className="btn ghost sm ltrash" data-trash-open onClick={() => setTrashOpen(true)}>
