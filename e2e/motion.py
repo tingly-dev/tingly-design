@@ -3,7 +3,7 @@
 Run with `pnpm dev` up: python3 e2e/motion.py  (DC_CHROME=/path/to/chrome to use another Chromium)"""
 import os, re, asyncio, subprocess
 from playwright.async_api import async_playwright, expect
-from common import checker, drag_listeners
+from common import checker, drag_listeners, board_groups
 from common import wait_for as _wait_for
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
@@ -54,7 +54,7 @@ async def main():
         await pg.locator('.menu [data-new="motion"] .mi').click()
         dlg = pg.locator('[role=dialog]')
         check('the new-motion dialog asks for a size, 16:9 the first time', await dlg.locator('.szopt[aria-checked=true]').get_attribute('data-size') == 'wide')
-        check('motion uses the canvas categories and custom sizes', await dlg.locator('.szcat').count() == 11)
+        check('motion uses the canvas categories and custom sizes', await dlg.locator('.szcat').evaluate_all('els => els.map(e => e.dataset.group)') == board_groups())
         await dlg.locator('.szcat[data-group=social]').click()
         await dlg.locator('.szopt[data-size=story]').click()
         await expect(dlg.locator('.szfor')).to_contain_text('抖音')

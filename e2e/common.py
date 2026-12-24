@@ -196,3 +196,11 @@ async def drag_listeners(page):
         return result['result']['value']
     finally:
         await session.detach()
+
+
+def board_groups():
+    """The size categories the pickers list, read from core's BOARD_GROUPS (not a hand-kept copy), plus Custom, which every picker adds last."""
+    import os, re
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'packages/core/src/boardSizes.ts')).read()
+    m = re.search(r"BOARD_GROUPS\s*=\s*\[([^\]]*)\]", src)
+    return re.findall(r"'([^']+)'", m.group(1)) + ['custom']
