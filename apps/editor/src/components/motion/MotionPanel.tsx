@@ -21,7 +21,11 @@ import {
   easingOf,
   easingTokenOf,
   formatNameOf,
+  formatScroll,
   formatTime,
+  parsePin,
+  parseScroll,
+  scrollDurationMs,
   getStyle,
   halfFrameMs,
   newTrack,
@@ -220,6 +224,25 @@ export function SceneProps({ file }: { file: string }) {
           numeric={false}
           label={t('motion.sceneProps.camera')}
           onCommit={(v) => setAttr('data-camera', v.trim() || null)}
+        />
+      </Row>
+      <Row label={t('motion.sceneProps.scroll')} title={t('motion.sceneProps.scrollHint')}>
+        <Field
+          value={attr(root, 'data-scroll') ?? ''}
+          placeholder="7200px 900px 200"
+          numeric={false}
+          label={t('motion.sceneProps.scroll')}
+          onCommit={(v) => {
+            const s = v.trim();
+            if (!s) return setAttr('data-scroll', null);
+            const spec = parseScroll(s);
+            if (!spec || 'error' in spec) return toast(t('motion.sceneProps.scrollBad', { detail: spec ? spec.error : '' }));
+            // the scene's length is the scroll's: written with it, as one step
+            editElement(file, [
+              { kind: 'attr', tid: root.tid, name: 'data-scroll', value: formatScroll(spec) },
+              { kind: 'attr', tid: root.tid, name: 'data-duration', value: formatTime(scrollDurationMs(spec)) },
+            ]);
+          }}
         />
       </Row>
       <Row label={t('motion.sceneProps.background')}>
@@ -622,6 +645,24 @@ export function AnimRow({ file, el }: { file: string; el: DcElement }) {
               </button>
             ))}
           </div>
+        </Row>
+      )}
+      {el.parent?.tag === 'section' && attr(el.parent, 'data-scroll') != null && (
+        <Row label={t('motion.anim.pin')} title={t('motion.anim.pinHint')}>
+          <Field
+            value={raw['data-pin'] ?? ''}
+            placeholder="5.5s 15s"
+            numeric={false}
+            label={t('motion.anim.pin')}
+            onCommit={(v) => {
+              const s = v.trim();
+              if (s && !s.includes('@')) {
+                const pin = parsePin(s);
+                if (!pin || 'error' in pin) return toast(t('motion.anim.pinBad', { detail: pin ? pin.error : '' }));
+              }
+              editElement(file, [{ kind: 'attr', tid: el.tid, name: 'data-pin', value: s || null }]);
+            }}
+          />
         </Row>
       )}
       {el.parent?.tag === 'section' && (

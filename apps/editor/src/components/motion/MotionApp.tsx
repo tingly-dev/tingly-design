@@ -1,7 +1,7 @@
 import { editorQuery } from '../../sdk/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CONTENT_FILE, MOTION_FILE, audioIssues, formatTime, isScorePath, motionTimeline, parseScore, scoreIssues, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
+import { CONTENT_FILE, MOTION_FILE, attrsForFormat, parseBeats, parseDc, parseScroll, rootElement, audioIssues, formatTime, isScorePath, motionTimeline, parseScore, scoreIssues, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
 import { api } from '../../api';
 import { editMotion, motionImport, motionLocator, movePathKey, setSpeed } from './motion';
 import { watchMotion } from './selfCheck';
@@ -24,6 +24,7 @@ import { useBoardFiles } from '../../boards';
 import { useContentText } from '../../contentValues';
 import { useElementSize } from '../../hooks';
 import { Timeline } from './Timeline';
+import { ScrollMap } from './ScrollMap';
 import { MotionIssues, MotionNotes } from './MotionSidePanes';
 import { useMotionExport } from './useMotionExport';
 import { ExportProgress } from './ExportProgress';
@@ -208,6 +209,18 @@ export function MotionApp() {
   const held = useRef({ id: stageId, at: stageAt, landed: stageLanded });
   if (!playing) held.current = { id: stageId, at: stageAt, landed: stageLanded };
   const stage = held.current;
+  // a scrolled scene (`data-scroll`): the map of the whole layout beside the stage
+  const stageSource = stage.id ? scenes[stage.id] : undefined;
+  const scrollInfo = useMemo(() => {
+    const root = stageSource ? rootElement(parseDc(stageSource)) : null;
+    if (!root) return null;
+    const raw = Object.fromEntries(root.attrs.map((a) => [a.name, a.value]));
+    const merged = attrsForFormat(raw, fmt, Object.keys(motion.formats)) ?? raw;
+    const spec = parseScroll(merged['data-scroll']);
+    if (!spec || 'error' in spec) return null;
+    const beats = parseBeats(merged['data-beats']);
+    return { spec, beats: 'error' in beats ? [] : beats };
+  }, [stageSource, fmt, motion.formats]);
 
   useEffect(() => {
     document.title = t('motion.docTitle', { title: motion.title });
@@ -467,6 +480,9 @@ export function MotionApp() {
                 </div>
               )}
             </div>
+          )}
+          {scrollInfo && !cover && current && (
+            <ScrollMap spec={scrollInfo.spec} beats={scrollInfo.beats} at={stage.at} onSeek={(ms) => seek((current.start + ms) / rate)} />
           )}
           {failure && (
             <div className="mplayererror" role="alert" data-player-error={failure.code}>

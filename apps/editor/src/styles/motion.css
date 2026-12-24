@@ -46,6 +46,16 @@
 }
 
 
+/* a scrolled page: the whole layout as a rail beside the stage, the shown window on it */
+.mscrollmap { position: absolute; right: 10px; top: 12px; bottom: 12px; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 3; }
+.mscrollrail { position: relative; flex: 1; width: 22px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; cursor: ns-resize; touch-action: none; }
+.mscrollrail:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mscrollband { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--accent) 10%, transparent); border-top: 1px solid var(--line); overflow: hidden; }
+.mscrollband.alt { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.mscrollband span { position: absolute; left: 2px; top: 1px; font-size: 8px; line-height: 1; color: var(--muted); writing-mode: vertical-rl; white-space: nowrap; pointer-events: none; }
+.mscrollwin { position: absolute; left: 0; right: 0; border: 2px solid var(--accent); border-radius: 3px; background: color-mix(in srgb, var(--accent) 18%, transparent); pointer-events: none; min-height: 4px; }
+.mscrollread { font-size: 10px; color: var(--muted); text-align: center; line-height: 1.2; white-space: pre-line; }
+
 /* the player is not running: what failed and how to start it again */
 .mplayererror {
   position: absolute;

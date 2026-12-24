@@ -92,6 +92,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/slide_to_motion.py` | 把一份幻灯片转换成新的动效项目：导入 / 导出菜单的“转换为动效”对话框、新项目带着摘要 toast 打开、场景数与顺序、场景时长（3 秒，每个 build 加 1 秒）、build 变成 `data-in` 入场、备注、文字/颜色/图片、字体、主尺寸、被跳过的隐藏页、复制过来的图片、`CONVERSION.md`、原幻灯片逐字节未变，以及失败时不留半成品项目（.design/deck-to-motion.md） |
 | `python3 e2e/post.py` | 解说与字幕作为独立的后期步骤（.design/motion-postproduction.md）：`export --post` 写出视频、时序清单和起始 post，`assemble --check` 按下标指出 cue 的问题，`--print-plan` 算出时间，`assemble` 混入正弦音解说、烧入字幕并写出 SRT/VTT；成片有两条流、时长与视频一致，cue 处烧了字幕而间隙没有，第二次运行得到同样的帧；需要 ffmpeg，导出检查还需要渲染器（18 项检查） |
 | `python3 e2e/scroll.py` | 滚动长页（.design/scroll-long-page.md）：参考项目无问题；HTML 导出随滚动播放（钉住的元素在区间内不动、之前之后随页面走，`#章节` 地址落在对应章节，手机宽度的窗口用窄版排版且没有横向滚动）；`export --as long` 写出一张 1440 × 7200 的长图；视频按自己的速度滚动（Chrome 起不来时跳过）（17 项） |
+| `python3 e2e/scroll_editor.py` | 动效编辑器里的滚动长页（.design/scroll-long-page.md）：舞台旁的页面地图（每章一个色带，一个跟着播放头走的窗口框），按住地图会把舞台滚到那里（舞台画的是滚动后的版面），章节标记写出它的滚动像素，场景的“滚动”行写入 `data-scroll` 和对应的场景时长并拒绝不高于画框的版面，普通作品没有地图；中英文（20 项） |
 | `python3 e2e/cross_kind_pages.py` | 跨类型页面（.design/cross-kind-pages.md）：六个方向的 Send to…（幻灯片 ↔ 动效 ↔ 画布）、目标页数/顺序/尺寸、文字和图片、备注（到画布成为便签）、过渡 / build / 时间的映射、资源复制、源项目不变、报告；同类型和跨类型的复制粘贴（id、备注、资源）；一步撤销；发送失败回滚 |
 | `python3 e2e/layers.py` | 图层树：画布、幻灯片、动效同样的行和隐藏/锁定；隐藏写 `data-hide` 且元素离开舞台，锁定写 `data-lock` 且点击落到外一层；画板通过 `canvas.json` 隐藏和锁定（25 项） |
 | `python3 e2e/multi_select.py` | 多选与批量编辑：Shift/⌘ 点选增减、框选只取碰到的元素并排除锁定块、⌘A 选中全部未锁定元素、Esc 清空；面板显示“已选 N 个”，取值不同显示“混合”，一次改填充把选中的框一起改写且一次撤销退回；对齐与分布、方向键微调 1px（Shift 10px）、整组拖动并可一次撤销、Alt 拖动复制；200 个元素的画板量出 Select all 加一次批量填充的耗时（26 项） |

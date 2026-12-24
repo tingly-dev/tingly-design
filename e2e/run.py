@@ -44,7 +44,7 @@ SUITES = {
     'project_open': 'dev', 'markdown_file': 'dev',
     'slide_to_motion': 'dev',
     'post': 'dev',
-    'scroll': 'dev',
+    'scroll': 'dev', 'scroll_editor': 'dev',
     'cross_kind_pages': 'dev',
     'element_move': 'dev',
     'baseline': 'dev', 'external_edit': 'dev', 'pointer': 'dev',
@@ -66,7 +66,7 @@ SUITES = {
 PARALLEL = {
     'motion_editor', 'motion_audio', 'motion_score', 'multi_select', 'modifiers', 'expand', 'tweak_text', 'template_values',
     'content_values', 'image_crop', 'canvas_sections', 'canvas_scale', 'search', 'pptx_edit',
-    'slide_to_motion', 'post', 'scroll', 'cross_kind_pages',
+    'slide_to_motion', 'post', 'scroll', 'scroll_editor', 'cross_kind_pages',
 }
 # The per-PR subset: open, edit and save in every kind, plus the cross-kind chrome every kind shares
 # (project search, the command palette, the request bar's run feed).
