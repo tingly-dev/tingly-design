@@ -9,3 +9,6 @@ export type { PngTask, PngWorker } from './pngWorker';
 // A host's own agent session (`DesignProvider`'s `agent`) names these.
 export type { AgentDecision, AgentRequest } from './agentDecode';
 export type { Turn } from './transcript';
+// A host's project list filters and sorts with the launcher's own rules.
+export { filterProjects, parseProjectSort, PROJECT_SORTS } from './launcherList';
+export type { ProjectQuery, ProjectSort } from './launcherList';

@@ -216,12 +216,14 @@ export default {
   subtitleLoading: 'Local design workspace · Loading…',
   loading: 'Loading…',
   search: {
-    placeholder: 'Search titles or folders',
+    placeholder: 'Search titles, folders or kinds',
     label: 'Search projects',
   },
   sort: {
     label: 'Sort',
     recent: 'Recent',
+    modified: 'Modified',
+    kind: 'Kind',
     name: 'Name',
   },
   view: {

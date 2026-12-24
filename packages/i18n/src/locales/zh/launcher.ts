@@ -208,12 +208,14 @@ export default {
   subtitleLoading: '本地设计工作区 · 读取中…',
   loading: '读取中…',
   search: {
-    placeholder: '搜索标题或文件夹',
+    placeholder: '搜索标题、文件夹或类型',
     label: '搜索项目',
   },
   sort: {
     label: '排序',
     recent: '最近',
+    modified: '最近修改',
+    kind: '类型',
     name: '名称',
   },
   view: {

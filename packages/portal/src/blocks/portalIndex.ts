@@ -5,3 +5,4 @@ export { createArchiveHelper, ArchiveError, ARCHIVE_NOTE_KEYS, ARCHIVE_ERROR_KEY
 export { previewCompleteness, isPreviewComplete, type PreviewCompleteness } from './portalPreview';
 export { PORTAL_TOKENS, type PortalLook, type PortalHostState, type PortalTokens, type PortalToken, type PortalError, type PortalAction } from './portalShared';
 export { type PortalLabels, type PortalLabelOverrides, type PortalLocale } from './portalLabels';
+export { filterProjects, parseProjectSort, PROJECT_SORTS, type ProjectQuery, type ProjectSort } from '@dc/core';
