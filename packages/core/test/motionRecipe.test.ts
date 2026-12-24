@@ -103,3 +103,53 @@ describe('styles', () => {
     expect(r.ok ? '' : r.error.code).toBe('badStyle');
   });
 });
+
+describe('scrolled-page recipes', () => {
+  const PAGE = `<section id="a" data-scroll="3000px 1000px 200" data-duration="10s" style="background:#fff">
+<h1 id="title" style="position:absolute;left:0px;top:100px;width:500px;height:80px;margin:0px">Hi</h1>
+<p id="sub" style="position:absolute;left:0px;top:200px;width:500px;height:40px;margin:0px">There</p>
+<h2 id="stage" style="position:absolute;left:0px;top:1100px;width:400px;height:80px;margin:0px">Three</h2>
+<div id="s1" style="position:absolute;left:500px;top:1100px;width:300px;height:200px"></div>
+<div id="s2" style="position:absolute;left:500px;top:1100px;width:300px;height:200px"></div>
+<p id="n1" style="position:absolute;left:0px;top:2000px;width:200px;height:50px;margin:0px">1200</p>
+<p id="n2" style="position:absolute;left:300px;top:2000px;width:200px;height:50px;margin:0px">36</p>
+<div id="l1" style="position:absolute;left:0px;top:1500px;width:100px;height:100px"></div>
+<div id="l2" style="position:absolute;left:300px;top:1500px;width:100px;height:100px"></div>
+<h2 id="go" style="position:absolute;left:0px;top:2500px;width:400px;height:80px;margin:0px">Go</h2>
+<div id="btn" style="position:absolute;left:0px;top:2600px;width:200px;height:60px"></div>
+<aside>n</aside></section>
+`;
+  const pf = { 'motion.json': JSON.stringify({ v: 1, title: 'T', formats: { wide: { size: [1000, 1000] } }, fps: 30, order: ['a'], audio: [] }), 'scenes/a.html': PAGE };
+  const apply = (recipe: string, targets: Record<string, unknown>, params: Record<string, unknown> = {}) => {
+    const r = editMotion(pf, [{ op: 'applyRecipe', scene: 'a', recipe, targets, params }]);
+    if (!r.ok) throw new Error(`${r.error.code}: ${JSON.stringify(r.error.params)}`);
+    return r.files['scenes/a.html'];
+  };
+  const clean = (src: string) => checkScene(parseDc(src), 'a').filter((i) => i.level === 'error');
+  it('pinned-steps pins the stage and the cards for the whole stretch and trades the cards by opacity', () => {
+    const out = apply('pinned-steps', { stage: 'stage', steps: ['s1', 's2'] }, { start: 5500, each: 2000 });
+    expect(out).toMatch(/id="stage"[^>]*data-pin="5\.5s 9\.5s"/);
+    expect(out).toMatch(/id="s2"[^>]*data-pin="5\.5s 9\.5s"/);
+    expect(clean(out)).toEqual([]);
+    const els = sceneElements(parseDc(out), 'wide', ['wide']).map((x) => x.element);
+    const plan = planScene(els, 10000);
+    expect(plan.issues.filter((i) => i.level === 'error')).toEqual([]);
+    const at = (t: number, id: string) => sampleScene(plan, els.length, t)[els.findIndex((e) => e.attrs.id === id)];
+    expect(at(6000, 's1').opacity).toBe(1);
+    expect(at(6000, 's2').opacity).toBe(0);
+    expect(at(9000, 's2').opacity).toBe(1);
+  });
+  it('hero, stat-row, parallax-stack and cta write plain attributes that check clean', () => {
+    const hero = apply('hero', { title: 'title', lines: ['sub'] });
+    expect(hero).toMatch(/id="title"[^>]*data-keys="[^"]*y: 0@0s -90@3s/);
+    const stats = apply('stat-row', { values: ['n1', 'n2'] }, { start: 8000 });
+    expect(stats).toMatch(/id="n1"[^>]*data-in="count/);
+    expect(stats).toContain('data-stagger');
+    const par = apply('parallax-stack', { layers: ['l1', 'l2'] }, { until: 6000 });
+    expect(par).toMatch(/id="l1"[^>]*data-depth="0.3"/);
+    expect(par).toMatch(/id="l2"[^>]*data-depth="1.5"/);
+    const cta = apply('cta', { headline: 'go', button: 'btn' }, { start: 9000 });
+    expect(cta).toMatch(/id="btn"[^>]*data-in="pop/);
+    for (const out of [hero, stats, par, cta]) expect(clean(out)).toEqual([]);
+  });
+});

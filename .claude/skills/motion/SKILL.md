@@ -111,6 +111,11 @@ Write the markup, then name the motion; don't hand-write the timing of common pa
 | **title-split** | title | by words|chars|lines, each 80, start 300, duration 600, preset rise |
 | **parallax-layers** | layers[] (far → near) | far 0.2, near 1.5, push 1.2, start 0, duration 4000 |
 | **push-in** | focus | zoom 1.5, start 600, duration 1600, hold 1200, back 1 |
+| **hero** | title, lines[] | leave 3000, lift 90 |
+| **pinned-steps** | stage, steps[] | start 0, each 2800, fade 800 |
+| **stat-row** | values[] | each 350, start 0, duration 1400 |
+| **parallax-stack** | layers[] (far → near) | far 0.3, near 1.5, until 0 |
+| **cta** | headline, button | start 0, gap 400 |
 
 A recipe that does not fit (a title that holds more than text, a role missing) comes back as an error that names the fix; nothing is written. Anything the recipes do not cover is written by hand as before, and a new scene that no recipe fits is still the job: recipes are shortcuts, not the vocabulary.
 
@@ -130,6 +135,23 @@ A scene's note is one `<aside>`, the section's last child, plain text up to 4000
 `data-hide` hides an element for the whole scene (in every format, the player and the render too) and `data-lock` stops it being picked or moved on the stage; they are the layers panel's eye and lock, set by hand or by the editor. Keep them.
 
 The editor lists problems it finds: an exit before the entry, text on screen under 0.8 s, an `<x-embed>` without `data-seek` (it cannot be exported), a `data-stagger` with nothing to stagger, a `data-split` or a `text:` change on an element that holds more than text, a `data-path` stop naming an element that is not in the scene (in that format), moves that overlap, any word these attributes do not know, and three motion-taste warnings (worded "may", never blocking): an entrance under 100 ms or over 2 s (`slam`, `type`, `count` and an instant `1ms` cut excepted), more than four entrances starting within 100 ms of each other, text on a spring with bounce over 0.5, and a slide change inside a scene; an unknown beat or element in a reference, or references that wait on each other, are errors.
+
+## A scrolled long page
+
+When the person wants **one long page, not pages** (a landing page, a product page, "an Apple-style scroll", "a long picture with motion"), make a motion piece whose single scene is read by scrolling. Time is the scroll position, so every word below plays by scrolling, forwards and backwards.
+
+1. **motion.json**: one format `wide` at the *viewport* size, `[1440, 900]`, plus `narrow` `[390, 844]` for phones. One scene (`"order": ["page"]`), no scene changes.
+2. **The section**: `<section id="page" data-scroll="7200px 900px 200" data-duration="31.5s" data-beats="hero 0s, features 5.5s, ...">`. The three values are the layout's total height, the frame's height (= the format's) and how many px of scroll are one second (200 is a good pace: a screen is 4.5 s). `data-duration` must be (height − frame) ÷ pps, or ask `motion_edit` `setScroll {world, view, pps}` which writes both. Everything below the first 900 px is laid out with ordinary `position:absolute; top:…px`, children of the section; a section is clipped to the frame by the host, so lay out freely beyond it. Give the scene a background colour; large chapters get a full-width child with their own background.
+3. **Chapters are beats.** Name each chapter at the scroll time it begins (`top ÷ pps`): `data-beats="hero 0s, features 5.5s, numbers 17s, start 31s"`. They become the page's dot navigation and `#features` anchors.
+4. **Times are scroll**. `data-in="rise 700ms @5s"` plays when the reader has scrolled 5 × pps px; `data-keys="opacity: 0@5s 1@6s"` is scrubbed by the scroll. Start an entrance a little *before* the element reaches the middle of the screen (its `top` − 600 px, ÷ pps). Never write an entrance at `@0s` for the first screen: at scroll 0 time is 0 and it would be hidden when the page opens; leave the first screen static (the `hero` recipe makes it leave as the reader scrolls on).
+5. **Pin** (`data-pin="5.5s 15s"` or `"@features @numbers"`, only on children of the section, not with `data-screen`/`data-depth`): the element holds still on screen over that span, rides with the page before and after. A pinned heading with cards taking turns is `pinned-steps`.
+6. **Depth** (`data-depth`, 0 on screen … 1 with the page … >1 faster): a layer sits in its own place when the scroll brings its `top` to the middle of the frame, so position layers where you want them *in the layout*. A layer with depth ≠ 1 drifts into the next chapter: fade it out (`parallax-stack` `until`).
+7. **Phone layout** (`narrow`): keep every top and every time; change only the horizontal layout and the type with `data-narrow="left:24px;width:342px;font-size:40px"` on the elements (and `data-scroll-narrow="7200px 844px 200"`, `data-duration-narrow="31.78s"` on the section). No `calc()`; 390 px wide is a third of the desktop, so type usually needs to shrink by a third to a half.
+8. **Rhythm**: one idea per chapter, about 1–1.5 screens of scroll each (900–1350 px); give every chapter a rest (no motion for half a screen); a pinned stage takes about 560 px per card.
+
+Recipes for a scrolled page (times are scene time, scroll px ÷ pps): `hero`, `pinned-steps`, `stat-row`, `parallax-stack`, `cta` (table below). One sentence ("a product page for X, five chapters") is: write `motion.json` and the section with the chapters' markup, `setScroll`, then one `applyRecipe` per chapter.
+
+Exports: `tingly-design export <p> --as html` (the page itself, plays by scrolling, one file), `--as mp4|gif` (scrolls the page at its own pace, `--speed` changes it), `--as long` (one tall PNG: every element at its best moment, pins and parallax flattened). `tingly-design check` reports a `data-duration` that disagrees with the scroll and a pin outside a scrolled scene. Lottie and SVG cannot express a scroll.
 
 ## Rhythm and taste
 

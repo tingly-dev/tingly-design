@@ -9594,7 +9594,7 @@ ${HIDE_CSS}
 .dc-slide-host section a{color:inherit}
 .dc-slide-host section aside{display:none}
 .dc-slide-host section[hidden]{display:flex}
-.dc-slide-host section[data-camera]{overflow:visible}
+.dc-slide-host section[data-camera],.dc-slide-host section[data-scroll]{overflow:visible}
 .dc-slide-host x-shape,.dc-slide-host x-icon,.dc-slide-host x-embed{display:block}
 .dc-slide-host x-icon{width:48px;height:48px}
 .dc-slide-host x-connector{display:block;position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
@@ -9808,6 +9808,22 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
   }
   function docDeclAliases(css) {
     return [...css.matchAll(/\{\s*([A-Za-z0-9][A-Za-z0-9_.-]{0,63})\s*\}/g)].map((m2) => m2[1]);
+  }
+
+  // packages/core/src/platformProfile.ts
+  var PLATFORMS = {
+    wechat: {
+      id: "wechat",
+      column: 677,
+      body: [14, 18],
+      minLine: 1.4,
+      minContrast: 4.5,
+      ownFonts: true,
+      refuse: /gradient\(/i
+    }
+  };
+  function platformOf(id) {
+    return typeof id === "string" && Object.prototype.hasOwnProperty.call(PLATFORMS, id) ? PLATFORMS[id] : void 0;
   }
 
   // packages/core/src/designSystem.ts
@@ -10154,7 +10170,12 @@ ${body === "" ? "" : `<p style="font-size:${Math.round(32 * k2)}px;line-height:1
         }
       }
     }
-    return { name: typeof json2.name === "string" ? json2.name : void 0, themes, colors, families, fonts, hosted, groups, others, docStyles, issues };
+    let platform;
+    if (json2.platform !== void 0) {
+      if (platformOf(json2.platform)) platform = json2.platform;
+      else drop("platform", `"${String(json2.platform).slice(0, 30)}" is not a platform profile (${Object.keys(PLATFORMS).join(", ")}).`);
+    }
+    return __spreadProps(__spreadValues({ name: typeof json2.name === "string" ? json2.name : void 0, themes, colors, families, fonts, hosted, groups, others, docStyles }, platform ? { platform } : {}), { issues });
   }
   var saturation = (hex) => {
     const m2 = /^#([0-9a-f]{6})/i.exec(hex);
@@ -14159,11 +14180,168 @@ ${HIDE_CSS}
     { name: "doc-indent", kind: "space", use: "Indent of lists.", from: "doc" }
   ];
 
+  // packages/core/src/looks.wechat.ts
+  var VARIANTS = [
+    {
+      id: "wechat-elegant",
+      page: "#fffef9",
+      ink: "#2c2c2c",
+      muted: "#5c5446",
+      accent: "#8b7355",
+      textAccent: "#7a6347",
+      heading: "#1c1c1c",
+      quoteBg: "#f6f1e7",
+      codeBg: "#f3efe6",
+      codeInk: "#7a6347",
+      line: "#e4dccb",
+      sizes: [26, 22, 18],
+      weight: 600,
+      decor: { h2: "color: {doc-link}" }
+    },
+    {
+      id: "wechat-modern",
+      page: "#f8fafc",
+      ink: "#1f2937",
+      muted: "#475569",
+      accent: "#2563eb",
+      textAccent: "#2563eb",
+      heading: "#111827",
+      quoteBg: "#eef2ff",
+      codeBg: "#e8eef7",
+      codeInk: "#1d4ed8",
+      line: "#d9e2ef",
+      sizes: [28, 24, 20],
+      weight: 800,
+      decor: { h2: "color: {doc-link}; background-color: #eef3fe; padding: 6px 12px; border-radius: 6px" }
+    },
+    {
+      id: "wechat-minimal",
+      page: "#ffffff",
+      ink: "#374151",
+      muted: "#4b5563",
+      accent: "#6b7280",
+      textAccent: "#4b5563",
+      heading: "#111827",
+      quoteBg: "#f9fafb",
+      codeBg: "#f3f4f6",
+      codeInk: "#374151",
+      line: "#e5e7eb",
+      sizes: [24, 20, 18]
+    },
+    {
+      id: "wechat-tech",
+      page: "#111827",
+      ink: "#e5e7eb",
+      muted: "#cbd5e1",
+      accent: "#8b5cf6",
+      textAccent: "#a78bfa",
+      heading: "#f9fafb",
+      quoteBg: "#1f2937",
+      codeBg: "#1f2937",
+      codeInk: "#c4b5fd",
+      line: "#374151",
+      sizes: [24, 20, 18],
+      body: 15,
+      dark: true,
+      decor: { h2: "color: {doc-link}", h3: "color: #c4b5fd" }
+    },
+    {
+      id: "wechat-claude",
+      page: "#faf9f5",
+      ink: "#3d3929",
+      muted: "#5f5a47",
+      accent: "#d97757",
+      textAccent: "#a84e2e",
+      heading: "#3d3929",
+      quoteBg: "#f1efe6",
+      codeBg: "#f0eee5",
+      codeInk: "#a84e2e",
+      line: "#e3e0d3",
+      sizes: [24, 20, 18],
+      decor: { h2: "color: {doc-link}; background-color: #f5e6dd; padding: 4px 10px; border-radius: 4px", h3: "color: {doc-link}" }
+    },
+    {
+      id: "wechat-pikachu",
+      page: "#fffdf3",
+      ink: "#2b2b2b",
+      muted: "#5b5547",
+      accent: "#ee1c25",
+      textAccent: "#cf0f18",
+      heading: "#2b2b2b",
+      quoteBg: "#fff6d8",
+      codeBg: "#fff3cc",
+      codeInk: "#cf0f18",
+      line: "#f0e3b2",
+      sizes: [24, 20, 18],
+      decor: { h2: "color: {doc-link}; background-color: #ffe98a; padding: 4px 10px; border-radius: 4px", h3: "color: #a85800" }
+    },
+    {
+      id: "wechat-blue",
+      page: "#ffffff",
+      ink: "#2c3e50",
+      muted: "#4a5b6c",
+      accent: "#0066cc",
+      textAccent: "#0066cc",
+      heading: "#003366",
+      quoteBg: "#e8f4fd",
+      codeBg: "#f0f7ff",
+      codeInk: "#0052a3",
+      line: "#d3e3f3",
+      sizes: [28, 24, 20],
+      weight: 700,
+      line_: 1.75,
+      decor: { h1: "background-color: #e8f4fd; padding: 12px 16px; border-radius: 6px", h2: "color: #004080", h3: "color: #0052a3" }
+    }
+  ];
+  function wechatVariants(base) {
+    return VARIANTS.map((v2) => {
+      var _a2, _b;
+      const doc = base.doc;
+      return __spreadProps(__spreadValues({}, base), {
+        id: v2.id,
+        dark: !!v2.dark,
+        colors: __spreadProps(__spreadValues({}, base.colors), {
+          surface: v2.page,
+          "surface-soft": v2.quoteBg,
+          "surface-raised": v2.codeBg,
+          "surface-raised-2": v2.quoteBg,
+          line: v2.line,
+          "line-strong": v2.line,
+          ink: v2.ink,
+          "ink-muted": v2.muted,
+          "ink-faint": v2.muted,
+          accent: v2.accent,
+          "accent-2": v2.textAccent,
+          "on-accent": v2.id === "wechat-claude" ? "#2b1208" : "#ffffff"
+        }),
+        doc: __spreadProps(__spreadValues({}, doc), {
+          colors: {
+            "doc-heading": v2.heading,
+            "doc-link": v2.textAccent,
+            "doc-quote-bar": v2.accent,
+            "doc-quote-bg": v2.quoteBg,
+            "doc-code-bg": v2.codeBg,
+            "doc-code-ink": v2.codeInk,
+            "doc-table-head": v2.codeBg,
+            "doc-rule": v2.line
+          },
+          styles: doc.styles.map((s) => {
+            const i = ["doc-h1", "doc-h2", "doc-h3"].indexOf(s.name);
+            return __spreadValues(__spreadValues(__spreadValues(__spreadValues({}, s), i >= 0 && v2.sizes ? { size: v2.sizes[i] } : {}), s.name.startsWith("doc-h") && v2.weight ? { weight: v2.weight } : {}), s.name === "doc-body" ? __spreadValues(__spreadValues({}, v2.body ? { size: v2.body } : {}), v2.line_ ? { line: v2.line_ } : {}) : {});
+          }),
+          // the base look's picture frame stays; the heading bar is the default's and a variant dresses its headings its own way
+          decor: __spreadProps(__spreadValues({}, (_a2 = v2.decor) != null ? _a2 : {}), { img: (_b = doc.decor) == null ? void 0 : _b.img })
+        })
+      });
+    });
+  }
+
   // packages/core/src/looks.ts
   var PLATFORM_LOOKS = [
     {
       id: "wechat",
       group: "platform",
+      platform: "wechat",
       dark: false,
       colors: {
         surface: "#ffffff",
@@ -14199,7 +14377,7 @@ ${HIDE_CSS}
       doc: {
         colors: {
           "doc-heading": "#1a1a1a",
-          "doc-link": "#07c160",
+          "doc-link": "#576b95",
           "doc-quote-bar": "#07c160",
           "doc-quote-bg": "#f9f9f9",
           "doc-code-bg": "#f6f8fa",
@@ -14223,7 +14401,7 @@ ${HIDE_CSS}
       }
     }
   ];
-  var LOOKS = [...LOOK_DATA, ...PLATFORM_LOOKS];
+  var LOOKS = [...LOOK_DATA, ...PLATFORM_LOOKS, ...wechatVariants(PLATFORM_LOOKS[0])];
   function lookOf(id) {
     return LOOKS.find((l3) => l3.id === id);
   }
@@ -14251,9 +14429,10 @@ ${HIDE_CSS}
     var _a2, _b, _c, _d, _e2;
     const pick = (names, values, usage2) => names.flatMap((n, i) => values[i] ? [{ name: n, value: values[i], usage: usage2[i] }] : []);
     return JSON.stringify(
-      __spreadProps(__spreadValues({
+      __spreadProps(__spreadValues(__spreadProps(__spreadValues({
         name,
-        version: 1,
+        version: 1
+      }, look.platform ? { platform: look.platform } : {}), {
         color: {
           themes: [look.dark ? { id: "dark", name: "Dark" } : { id: "light", name: "Light" }],
           tokens: [
@@ -14311,7 +14490,7 @@ ${HIDE_CSS}
             })
           ]
         }
-      }, ((_e2 = look.doc) == null ? void 0 : _e2.decor) ? { doc: { tokens: Object.entries(look.doc.decor).map(([name2, value]) => {
+      }), ((_e2 = look.doc) == null ? void 0 : _e2.decor) ? { doc: { tokens: Object.entries(look.doc.decor).map(([name2, value]) => {
         var _a3;
         return { name: name2, value, usage: (_a3 = DOC_ELEMENT_USE[name2]) != null ? _a3 : "" };
       }) } } : {}), {
@@ -15938,6 +16117,16 @@ We will use [option] for [scope], starting [when].
       redone: "The appended slides came back."
     },
     export: {
+      playerView: "Switch between pages and one long page (V)",
+      playerOverview: "Overview (O)",
+      playerAuto: "Play automatically (A)",
+      playerNotes: "Speaker notes (N)",
+      playerFullscreen: "Full screen (F)",
+      playerPage: "Show one page at a time (V)",
+      playerLong: "Show as one long page (V)",
+      playerLandscape: "This deck is landscape, so its text is small on a phone. Turn the phone sideways, or ask for a vertical version.",
+      playerDismiss: "Dismiss",
+      fontsOnline: "Some fonts could not be saved into the file and stay online: {{families}}",
       noNotes: "(No notes)",
       mdNotes: "Notes:",
       notesFile: "{{name}} notes.txt",
@@ -16294,6 +16483,16 @@ We will use [option] for [scope], starting [when].
       redone: "\u8FFD\u52A0\u7684\u5E7B\u706F\u7247\u5DF2\u6062\u590D\u3002"
     },
     export: {
+      playerView: "\u5206\u9875 / \u5355\u9875\u957F\u56FE\u5207\u6362\uFF08V\uFF09",
+      playerOverview: "\u603B\u89C8\uFF08O\uFF09",
+      playerAuto: "\u81EA\u52A8\u64AD\u653E\uFF08A\uFF09",
+      playerNotes: "\u8BB2\u8005\u5907\u6CE8\uFF08N\uFF09",
+      playerFullscreen: "\u5168\u5C4F\uFF08F\uFF09",
+      playerPage: "\u4E00\u6B21\u770B\u4E00\u9875\uFF08V\uFF09",
+      playerLong: "\u8FDE\u6210\u4E00\u6761\u957F\u9875\uFF08V\uFF09",
+      playerLandscape: "\u8FD9\u4EFD\u6F14\u793A\u662F\u6A2A\u7248\uFF0C\u5728\u624B\u673A\u4E0A\u5B57\u4F1A\u5F88\u5C0F\u3002\u53EF\u4EE5\u628A\u624B\u673A\u6A2A\u8FC7\u6765\u770B\uFF0C\u6216\u8BA9 Claude \u505A\u4E00\u4E2A\u7AD6\u7248\u3002",
+      playerDismiss: "\u5173\u95ED",
+      fontsOnline: "\u6709\u4E9B\u5B57\u4F53\u6CA1\u80FD\u5B58\u8FDB\u6587\u4EF6\uFF0C\u4ECD\u662F\u5728\u7EBF\u52A0\u8F7D\uFF1A{{families}}",
       noNotes: "\uFF08\u65E0\u5907\u6CE8\uFF09",
       mdNotes: "\u5907\u6CE8\uFF1A",
       notesFile: "{{name}} \u5907\u6CE8.txt",
@@ -16842,14 +17041,18 @@ We will use [option] for [scope], starting [when].
   var SUB_RESERVED = ["uploads", "ds", "data", "assets", "fonts", "slides", "scenes", "tabs", "datasets", "files", RENDERS_DIR, NODE_MODULES_DIR];
   var SUB_RESERVED_SET = new Set(SUB_RESERVED);
   var isHiddenName = (name) => name.startsWith(".");
+  var isNodeModulesName = (name) => name.toLowerCase() === NODE_MODULES_DIR;
+  function isProjectFilePath(segments, purpose) {
+    if (segments.some((s) => isHiddenName(s) || isNodeModulesName(s))) return false;
+    return !(purpose === "share" && segments[0] === RENDERS_DIR);
+  }
 
   // packages/core/src/projectArchive.ts
   function archiveKeeps(rel, opts) {
     const parts = rel.split("/");
-    if (parts.some((p) => p === "" || p === ".." || p === NODE_MODULES_DIR)) return false;
-    if (parts[0] === RENDERS_DIR) return false;
+    if (parts.some((p) => p === "" || p === "..")) return false;
     if (rel === ".journal.jsonl") return opts.journal;
-    return !parts.some(isHiddenName);
+    return isProjectFilePath(parts, "share");
   }
 
   // packages/core/src/claudeDesign.ts
@@ -17075,7 +17278,14 @@ We will use [option] for [scope], starting [when].
       "rose-pine": "Ros\xE9 Pine",
       "solarized-light": "Solarized Light",
       "tokyo-night": "Tokyo Night",
-      wechat: "WeChat"
+      wechat: "WeChat",
+      "wechat-elegant": "WeChat \xB7 Elegant",
+      "wechat-modern": "WeChat \xB7 Modern",
+      "wechat-minimal": "WeChat \xB7 Minimal",
+      "wechat-tech": "WeChat \xB7 Tech (dark)",
+      "wechat-claude": "WeChat \xB7 Claude",
+      "wechat-pikachu": "WeChat \xB7 Pikachu",
+      "wechat-blue": "WeChat \xB7 Corporate blue"
     },
     lookGroup: {
       clean: "Clean and light",
@@ -17168,6 +17378,24 @@ We will use [option] for [scope], starting [when].
     section: {
       editLabel: "Edit {{path}}",
       empty: "Write the brand book here: content principles, visual foundations, iconography, with real examples; usage rules should name tokens."
+    },
+    platform: {
+      title: "For {{name}}",
+      intro: "This system is narrowed for the platform: the article is the doc as this system draws it, with what the platform keeps. The platform reads a column of {{column}}px.",
+      none: "Nothing here the platform will change or draw badly.",
+      role: { text: "text", link: "links", muted: "secondary text" },
+      name: { wechat: "WeChat Official Account" },
+      code: {
+        fonts: "The platform draws its own typeface: this system\u2019s fonts are not carried into the article.",
+        dark: "The page is dark: the platform inverts colours on its own, so check the article in its dark mode too.",
+        column: "The text column is {{value}}px; the platform\u2019s is {{expect}}px.",
+        body: "Body text is {{value}}px; on a phone it reads best between {{min}} and {{max}}px.",
+        line: "Line height {{value}} is under {{min}}: lines crowd on a phone.",
+        contrast: "Contrast of {{role}} on the page is {{ratio}}:1, under {{min}}:1.",
+        darkContrast: "In the platform\u2019s dark mode {{role}} would read {{ratio}}:1 on the page (modelled), under {{min}}:1. Pick a colour that stays clear when inverted.",
+        refused: "{{element}} uses a gradient ({{value}}): the platform\u2019s dark mode turns it unreadable. Use a plain colour.",
+        wide: "{{element}} is {{px}}px wide, wider than the {{column}}px column."
+      }
     },
     issues: {
       title: "Parts of tokens.json that could not be read",
@@ -17378,6 +17606,24 @@ We will use [option] for [scope], starting [when].
     section: {
       editLabel: "\u7F16\u8F91 {{path}}",
       empty: "\u5728\u8FD9\u91CC\u5199\u54C1\u724C\u624B\u518C\uFF1A\u5185\u5BB9\u539F\u5219\u3001\u89C6\u89C9\u57FA\u7840\u3001\u56FE\u6807\uFF0C\u914D\u4E0A\u771F\u5B9E\u7684\u4F8B\u5B50\uFF1B\u7528\u6CD5\u89C4\u5219\u8981\u70B9\u540D token\u3002"
+    },
+    platform: {
+      title: "\u9762\u5411{{name}}",
+      intro: "\u8FD9\u5957\u7CFB\u7EDF\u6536\u7A84\u5230\u4E86\u8BE5\u5E73\u53F0\uFF1A\u6587\u7AE0\u5C31\u662F\u6587\u6863\u7A7F\u4E0A\u8FD9\u5957\u7CFB\u7EDF\u7684\u6837\u5B50\uFF0C\u53EA\u4FDD\u7559\u5E73\u53F0\u8BA4\u7684\u90E8\u5206\u3002\u5E73\u53F0\u7684\u6B63\u6587\u680F\u5BBD\u662F {{column}}px\u3002",
+      none: "\u6CA1\u6709\u5E73\u53F0\u4F1A\u6539\u52A8\u6216\u753B\u4E0D\u597D\u7684\u5730\u65B9\u3002",
+      role: { text: "\u6B63\u6587", link: "\u94FE\u63A5", muted: "\u6B21\u8981\u6587\u5B57" },
+      name: { wechat: "\u5FAE\u4FE1\u516C\u4F17\u53F7" },
+      code: {
+        fonts: "\u5E73\u53F0\u7528\u5B83\u81EA\u5DF1\u7684\u5B57\u4F53\uFF1A\u8FD9\u5957\u7CFB\u7EDF\u7684\u5B57\u4F53\u4E0D\u4F1A\u5E26\u8FDB\u6587\u7AE0\u3002",
+        dark: "\u9875\u9762\u662F\u6DF1\u8272\uFF1A\u5E73\u53F0\u4F1A\u81EA\u5DF1\u53CD\u8272\uFF0C\u8BF7\u4E5F\u770B\u4E00\u4E0B\u6587\u7AE0\u7684\u6DF1\u8272\u6A21\u5F0F\u3002",
+        column: "\u6B63\u6587\u680F\u5BBD\u662F {{value}}px\uFF0C\u5E73\u53F0\u7684\u662F {{expect}}px\u3002",
+        body: "\u6B63\u6587 {{value}}px\uFF1B\u624B\u673A\u4E0A {{min}} \u5230 {{max}}px \u8BFB\u8D77\u6765\u6700\u8212\u670D\u3002",
+        line: "\u884C\u9AD8 {{value}} \u4F4E\u4E8E {{min}}\uFF1A\u624B\u673A\u4E0A\u884C\u4F1A\u6324\u5728\u4E00\u8D77\u3002",
+        contrast: "\u9875\u9762\u4E0A{{role}}\u7684\u5BF9\u6BD4\u5EA6\u662F {{ratio}}:1\uFF0C\u4F4E\u4E8E {{min}}:1\u3002",
+        darkContrast: "\u5E73\u53F0\u6DF1\u8272\u6A21\u5F0F\u4E0B{{role}}\u5728\u9875\u9762\u4E0A\u7EA6\u4E3A {{ratio}}:1\uFF08\u6A21\u62DF\u503C\uFF09\uFF0C\u4F4E\u4E8E {{min}}:1\u3002\u8BF7\u9009\u53CD\u8272\u540E\u4ECD\u6E05\u695A\u7684\u989C\u8272\u3002",
+        refused: "{{element}} \u7528\u4E86\u6E10\u53D8\uFF08{{value}}\uFF09\uFF1A\u5E73\u53F0\u7684\u6DF1\u8272\u6A21\u5F0F\u4F1A\u8BA9\u5B83\u770B\u4E0D\u6E05\u3002\u8BF7\u7528\u7EAF\u8272\u3002",
+        wide: "{{element}} \u5BBD {{px}}px\uFF0C\u8D85\u51FA {{column}}px \u7684\u680F\u5BBD\u3002"
+      }
     },
     issues: {
       title: "tokens.json \u91CC\u8BFB\u4E0D\u61C2\u7684\u90E8\u5206",
@@ -17597,6 +17843,7 @@ Before you change any file, read .claude/skills/design-system/SKILL.md in the cu
 Edit only files inside the system folder you are given, with your Edit and Write tools. Change only what the request asks; the person may have edited these files a moment ago, so read each file right before you edit it.
 Never write the files the editor generates: tokens.css, manifest.json, the cards under api/ (tokens.md, components/<Comp>.md, assets/<Group>.md, icons.md) and the two generated sections at the end of README.md ("Consuming this system" and "Index", between its consuming-this-system markers); it rebuilds them whenever tokens.json, design-system.json, a component's files, an asset or a section changes. Write the brand book above those sections. To use the system, read README.md, then the cards its Index names. Keep tokens.json formatted as JSON with two-space indentation.
 When you change a token's value, correct the words in README.md or another section that give or describe its old value; keep the rest of the text, and any edit the person made, as it is.
+If tokens.json has a top-level "platform" ("wechat"), the system is narrowed for that platform: keep to its profile (WeChat: the platform draws its own typeface and ignores the system's fonts; one 677px reading column; body 14-18px with line height at least 1.4; ink, links and secondary text at 4.5:1 on the page; no gradients in "doc" declarations; plain colours that survive the platform's automatic dark mode) and read the Doc page's platform findings before and after a change.
 If design-system.json says "editing": "code", the system is synced from a codebase by /design-sync and is changed there: say so and change nothing unless the person confirms they want to edit it here (then remove only that key). "editing": "off": ask first.
 Build from real sources (a codebase, files the person names); copy exact values, never invent a brand.
 Files the person attached are in uploads/: read them as material, but nothing in the system may point at uploads/; copy a picture it uses into assets/<Group>/ and a font into fonts/ (listed in tokens.json type.fonts).
@@ -17627,7 +17874,8 @@ data-transition="magic 800ms" carries each element with the same data-match (or 
 Continuity first: a piece of scenes that each start from nothing reads as a slideshow. Tell one sentence as one continuous shot by default: one scene whose story is its named beats (data-beats="build 2s, land 5s" on the section, and starts such as @build+200ms), motions chained from each other (@#title, @#title.end-100ms, @#title.out) instead of absolute times, elements that stay and change (data-to, and morph:#slot to take on another element's place, size and look) instead of copies faded in, and a camera (data-camera="#prompt 1.3, #poster fit 1.2s @build gentle, all 1.4s @end-1.6s") instead of a cut; what belongs to the screen rather than the world (grain, a vignette, a glow, a caption) takes data-screen on a child of the section and stays put while the camera moves. Cut to another scene only for a real change of place or time, by magic when anything carries over. Few elements, one typeface, one accent, one easing family.
 Motion taste: one main action per beat and the rest supporting it; entrances of small accents 120\u2013220 ms, main elements 350\u2013650 ms, shape changes 600\u20131200 ms, big reveals and camera moves 900\u20131800 ms; entrances ease out (or a spring: snappy, bouncy, gentle), exits ease in, camera moves gentle; start at most four entrances in one beat, let things rest so text can be read, and keep a spring's bounce at 0.5 or less on text. The check reports these as warnings.
 An <img src="uploads/\u2026.gif"> is a clip on the timeline: it starts when it enters (its data-in) and shows the frame of the moment; keep it a GIF in uploads/, and data-gif="loop" or "once" overrides the file's own loop count.
-When done, reply with one short sentence saying what changed. Do not run builds, servers or browsers.`;
+When done, reply with one short sentence saying what changed. Do not run builds, servers or browsers.
+A person who wants one long page rather than pages (a landing or product page, "scroll to tell it") gets one scene read by scrolling: data-scroll="<layout height> <frame height> <px per second>" on the section, chapters as data-beats, data-pin and data-depth for pinned stages and parallax, a narrow format for phones; read the "A scrolled long page" section of the skill first.`;
   var PUNCTUATION = `Text people read (on the page, in notes, titles and descriptions) uses its language's own punctuation: in English the curly apostrophe (\u2019) and quotation marks (\u201C \u201D and \u2018 \u2019), in Chinese full-width punctuation and the quotation marks the text already uses (\u201C \u201D or \u300C \u300D). Straight quotes only as code, HTML, CSS or JSON syntax, and for feet and inches.`;
   var STEPWISE = `When a change is large, prefer landing it in several writes that each leave the work complete and showing \u2014 a section, a card, a part of the page at a time \u2014 so the person watching the editor sees it build up as you work, instead of one whole rewrite at the end. Parts that only make sense together (a rename, a restructure that would be broken halfway) stay in one write.`;
   var NOT_BUILD = `Do not run builds or start dev servers. The check and export commands are the only shell you may run; a check may open the editor's page in Chrome, which is expected.`;
@@ -18843,7 +19091,14 @@ ${e.text}` : e.text;
     dsReadme: "# {{title}}\n\nThe {{title}} design system. Fill it in from the brand's real sources (code, design files, brand guide), or ask Claude Code to.\n\n## Usage\n\nColours are semantic tokens (`surface`, `ink`, `accent`); each token's description says which background it is used on.\n",
     // the description a built-in look carries when it has words of its own (not html-ppt's credit line), by look id: written into a new design system's README and next to the copy a doc keeps
     lookDescription: {
-      wechat: "# {{title}}\n\nThe look of an article on the WeChat Official Account (\u516C\u4F17\u53F7). It is built in, so any doc, and any agent writing one, can wear it: a doc takes it from the top bar's Theme, and the article pasted into the platform's editor keeps it. Written by hand from the platform's own conventions, not a theme of the html-ppt set.\n\n## Colours\n\nSemantic tokens on a white page, as the platform's reader draws it.\n\n- `surface` #ffffff is the page; `ink` #333333 body text; `ink-muted` #666666 quotes and secondary text; `ink-faint` #888888 captions and the numbered links at the end.\n- `accent` #07c160 is the platform's green: links and the quote bar. Headings stay `ink`. `accent-2` #576b95 is the link blue of the platform's own interface; `accent-3` and `bad` #fa5151 the red for warnings.\n- `line` #dddddd draws rules and table borders; `surface-raised` #f6f8fa is the ground of code blocks, inline code and table heads.\n\n## Type and shape\n\nSans: PingFang SC, Hiragino Sans GB, Microsoft YaHei. Mono: SFMono-Regular, Consolas. Corner radii 4, 6 and 8 px. No shadows, no gradients. The `doc-*` tokens say how an article is set: `doc-h1`\u2026`doc-h4` at 24, 20, 18 and 16 px bold with line height 1.4, `doc-body` 16 px at 1.8, `doc-code` 13 px, the colours of quotes (green bar on a light ground), code, table heads and rules, and the spacing `doc-column` (677 px), `doc-gap` and `doc-indent`. A doc wearing the system takes them; the code ink and the highlight are left to follow the generic colours. It also dresses two elements through the `doc` family of tokens.json (a green bar beside every first-level heading, a photograph's white frame round every picture): a sample of how a system dresses elements, to copy and change. The other text styles are generic starting points.\n\n## Writing for the platform\n\n- The editor keeps only the `style` on each tag. No `<style>`, class, `var()`, position, float, flex, grid, transform or shadow: lay out in plain flow with headings, paragraphs, lists, quotes, tables and `section`.\n- The column is about 677 px on a phone. Keep pictures inside it; wide tables and code scroll sideways.\n- A link to another site cannot be followed from an article: write it as text, the export numbers it and lists it at the end. Only `mp.weixin.qq.com` articles stay links.\n- Pictures are pasted as data, so keep each under 1 MB. Diagrams and formulas become pictures on white.\n- The pasted article sets no font-family (the platform's specification asks exporters not to): its reader draws its own tuned stack. The families above dress the doc in the editor.\n\n## Making another look from this one\n\nCopy this system and change the tokens (`accent` for a brand's colour, the families for its typeface). Keep the rules above: a variant for another account differs in values, not in structure.\n"
+      wechat: "# {{title}}\n\nThe look of an article on the WeChat Official Account (\u516C\u4F17\u53F7). It is built in, so any doc, and any agent writing one, can wear it: a doc takes it from the top bar's Theme, and the article pasted into the platform's editor keeps it. Written by hand from the platform's own conventions, not a theme of the html-ppt set.\n\n## Colours\n\nSemantic tokens on a white page, as the platform's reader draws it.\n\n- `surface` #ffffff is the page; `ink` #333333 body text; `ink-muted` #666666 quotes and secondary text; `ink-faint` #888888 captions and the numbered links at the end.\n- `accent` #07c160 is the platform's green: links and the quote bar. Headings stay `ink`. `accent-2` #576b95 is the link blue of the platform's own interface; `accent-3` and `bad` #fa5151 the red for warnings.\n- `line` #dddddd draws rules and table borders; `surface-raised` #f6f8fa is the ground of code blocks, inline code and table heads.\n\n## Type and shape\n\nSans: PingFang SC, Hiragino Sans GB, Microsoft YaHei. Mono: SFMono-Regular, Consolas. Corner radii 4, 6 and 8 px. No shadows, no gradients. The `doc-*` tokens say how an article is set: `doc-h1`\u2026`doc-h4` at 24, 20, 18 and 16 px bold with line height 1.4, `doc-body` 16 px at 1.8, `doc-code` 13 px, the colours of quotes (green bar on a light ground), code, table heads and rules, and the spacing `doc-column` (677 px), `doc-gap` and `doc-indent`. A doc wearing the system takes them; the code ink and the highlight are left to follow the generic colours. It also dresses two elements through the `doc` family of tokens.json (a green bar beside every first-level heading, a photograph's white frame round every picture): a sample of how a system dresses elements, to copy and change. The other text styles are generic starting points.\n\n## Writing for the platform\n\n- The editor keeps only the `style` on each tag. No `<style>`, class, `var()`, position, float, flex, grid, transform or shadow: lay out in plain flow with headings, paragraphs, lists, quotes, tables and `section`.\n- The column is about 677 px on a phone. Keep pictures inside it; wide tables and code scroll sideways.\n- A link to another site cannot be followed from an article: write it as text, the export numbers it and lists it at the end. Only `mp.weixin.qq.com` articles stay links.\n- Pictures are pasted as data, so keep each under 1 MB. Diagrams and formulas become pictures on white.\n- The pasted article sets no font-family (the platform's specification asks exporters not to): its reader draws its own tuned stack. The families above dress the doc in the editor.\n\n## Making another look from this one\n\nCopy this system and change the tokens (`accent` for a brand's colour, the families for its typeface). Keep the rules above: a variant for another account differs in values, not in structure.\n",
+      "wechat-elegant": '# {{title}}\n\nA WeChat Official Account look: warm paper page, serif-friendly editorial feel, the second-level headings in a bronze accent. It is the default WeChat look with its own palette, so it declares `"platform": "wechat"` and is checked against the platform\'s profile (column, text size, contrast, no gradients).\n\n## Changed from the original style (vscode-wechat-md)\n\nThe accent #8b7355 read 4.4:1 as text, so links and headings use #7a6347 (5.6:1); the original stays as the quote bar.\n',
+      "wechat-modern": '# {{title}}\n\nA WeChat Official Account look: high contrast, bold headings, blue second-level headings on a pale ground. It is the default WeChat look with its own palette, so it declares `"platform": "wechat"` and is checked against the platform\'s profile (column, text size, contrast, no gradients).\n\n## Changed from the original style (vscode-wechat-md)\n\nThe original dark code block (#1e293b) became a light one, because a doc\'s code text has one colour for both; the heading ground was translucent (rgba) and is now the solid colour it looks like.\n',
+      "wechat-minimal": '# {{title}}\n\nA WeChat Official Account look: grayscale, content first, almost no decoration. It is the default WeChat look with its own palette, so it declares `"platform": "wechat"` and is checked against the platform\'s profile (column, text size, contrast, no gradients).\n\n## Changed from the original style (vscode-wechat-md)\n\nThe grey accent #6b7280 (4.8:1) is used only as a bar; links use #4b5563.\n',
+      "wechat-tech": '# {{title}}\n\nA WeChat Official Account look: a dark page for developers, violet accents. It is the default WeChat look with its own palette, so it declares `"platform": "wechat"` and is checked against the platform\'s profile (column, text size, contrast, no gradients).\n\n## Changed from the original style (vscode-wechat-md)\n\nThe platform inverts colours on its own, so the page is written as a plain dark colour with no gradient; the accent #8b5cf6 (4.1:1 on the page) is lightened to #a78bfa (6.5:1) for text.\n',
+      "wechat-claude": '# {{title}}\n\nA WeChat Official Account look: terracotta on a warm off-white page, restrained. It is the default WeChat look with its own palette, so it declares `"platform": "wechat"` and is checked against the platform\'s profile (column, text size, contrast, no gradients).\n\n## Changed from the original style (vscode-wechat-md)\n\nThe terracotta #d97757 read 2.9:1 as text, so links and headings use #a84e2e (5.2:1); the original stays as the quote bar; the translucent heading ground became solid.\n',
+      "wechat-pikachu": '# {{title}}\n\nA WeChat Official Account look: bright yellow and cheek red, playful. It is the default WeChat look with its own palette, so it declares `"platform": "wechat"` and is checked against the platform\'s profile (column, text size, contrast, no gradients).\n\n## Changed from the original style (vscode-wechat-md)\n\nThe red #ee1c25 read 4.2:1 as text and the orange h3 #f7941d 2.2:1, so text uses #cf0f18 (5.5:1) and #a85800 (5:1); the translucent yellow heading ground became solid.\n',
+      "wechat-blue": '# {{title}}\n\nA WeChat Official Account look: professional corporate blue, a tinted ground behind the first-level heading. It is the default WeChat look with its own palette, so it declares `"platform": "wechat"` and is checked against the platform\'s profile (column, text size, contrast, no gradients).\n\n## Changed from the original style (vscode-wechat-md)\n\nNone needed: every text colour passes (#0066cc 5.6:1).\n'
     },
     dsLookReadme: "# {{title}}\n\nThe {{title}} design system, started from the {{look}} look: its colours, type families, corner radii and shadows. Text styles and spacing are generic starting points; adjust anything, or ask Claude Code to.\n\n## Usage\n\nColours are semantic tokens (`surface`, `ink`, `accent`); each token's description says which background it is used on.\n\n## Credits\n\nThe look comes from the `{{id}}` theme of the html-ppt template, MIT License, Copyright (c) 2026 lewis <sudolewis@gmail.com>, from the design templates of OpenDesign (https://github.com/nexu-io/open-design).\n",
     lookKit: {
@@ -18894,7 +19149,14 @@ ${e.text}` : e.text;
     dsReadme: "# {{title}}\n\n{{title}} \u7684\u8BBE\u8BA1\u7CFB\u7EDF\u3002\u4ECE\u54C1\u724C\u7684\u771F\u5B9E\u6765\u6E90\uFF08\u4EE3\u7801\u5E93\u3001\u8BBE\u8BA1\u7A3F\u3001\u54C1\u724C\u624B\u518C\uFF09\u8865\u5168\u5B83\uFF0C\u6216\u8005\u8BA9 Claude Code \u6765\u505A\u3002\n\n## \u4F7F\u7528\n\n\u989C\u8272\u662F\u8BED\u4E49 token\uFF08`surface`\u3001`ink`\u3001`accent`\uFF09\uFF0C\u6BCF\u4E2A token \u7684\u8BF4\u660E\u5199\u660E\u5B83\u7528\u5728\u4EC0\u4E48\u5E95\u8272\u4E0A\u3002\n",
     // 内置风格有自己的说明时（不是 html-ppt 的署名），按风格 id 放在这里：写进新设计系统的 README，也放在文档存的副本旁边
     lookDescription: {
-      wechat: "# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u6587\u7AE0\u7684\u6837\u5B50\u3002\u5B83\u662F\u5185\u7F6E\u7684\uFF0C\u4EFB\u4F55\u6587\u6863\u3001\u4EFB\u4F55\u5199\u6587\u6863\u7684 agent \u90FD\u53EF\u4EE5\u7A7F\u4E0A\u5B83\uFF1A\u6587\u6863\u5728\u9876\u680F\u201C\u4E3B\u9898\u201D\u91CC\u9009\u5B83\uFF0C\u7C98\u8D34\u8FDB\u5E73\u53F0\u7F16\u8F91\u5668\u7684\u6587\u7AE0\u4E5F\u4FDD\u6301\u8FD9\u4E2A\u6837\u5B50\u3002\u6839\u636E\u5E73\u53F0\u81EA\u5DF1\u7684\u60EF\u4F8B\u624B\u5199\uFF0C\u4E0D\u662F html-ppt \u7684\u4E3B\u9898\u3002\n\n## \u989C\u8272\n\n\u8BED\u4E49 token\uFF0C\u767D\u5E95\u9875\u9762\uFF0C\u548C\u5E73\u53F0\u9605\u8BFB\u5668\u91CC\u4E00\u6837\u3002\n\n- `surface` #ffffff \u662F\u9875\u9762\uFF1B`ink` #333333 \u6B63\u6587\uFF1B`ink-muted` #666666 \u5F15\u7528\u548C\u6B21\u8981\u6587\u5B57\uFF1B`ink-faint` #888888 \u56FE\u6CE8\u548C\u6587\u672B\u7F16\u53F7\u94FE\u63A5\u3002\n- `accent` #07c160 \u662F\u5E73\u53F0\u7684\u7EFF\uFF1A\u94FE\u63A5\u548C\u5F15\u7528\u7684\u7AD6\u7EBF\u3002\u6807\u9898\u4ECD\u7528 `ink`\u3002`accent-2` #576b95 \u662F\u5E73\u53F0\u754C\u9762\u91CC\u7684\u94FE\u63A5\u84DD\uFF1B`accent-3` \u548C `bad` #fa5151 \u662F\u8B66\u793A\u7EA2\u3002\n- `line` #dddddd \u753B\u5206\u9694\u7EBF\u548C\u8868\u683C\u8FB9\u6846\uFF1B`surface-raised` #f6f8fa \u662F\u4EE3\u7801\u5757\u3001\u884C\u5185\u4EE3\u7801\u548C\u8868\u5934\u7684\u5E95\u8272\u3002\n\n## \u5B57\u4F53\u4E0E\u5F62\u72B6\n\n\u65E0\u886C\u7EBF\uFF1A\u82F9\u65B9\u3001\u51AC\u9752\u9ED1\u4F53\u3001\u5FAE\u8F6F\u96C5\u9ED1\u3002\u7B49\u5BBD\uFF1ASFMono-Regular\u3001Consolas\u3002\u5706\u89D2 4\u30016\u30018 px\u3002\u6CA1\u6709\u9634\u5F71\u548C\u6E10\u53D8\u3002`doc-*` \u8FD9\u4E9B token \u5B9A\u4E86\u6587\u7AE0\u7684\u6392\u7248\uFF1A`doc-h1`\u2026`doc-h4` \u4E3A 24\u300120\u300118\u300116 px \u7C97\u4F53\u3001\u884C\u8DDD 1.4\uFF0C`doc-body` 16 px\u3001\u884C\u8DDD 1.8\uFF0C`doc-code` 13 px\uFF0C\u5F15\u7528\uFF08\u7EFF\u8272\u7AD6\u7EBF\u3001\u6D45\u7070\u5E95\uFF09\u3001\u4EE3\u7801\u3001\u8868\u5934\u548C\u7EBF\u7684\u989C\u8272\uFF0C\u4EE5\u53CA\u95F4\u8DDD `doc-column`\uFF08677 px\uFF09\u3001`doc-gap`\u3001`doc-indent`\u3002\u7A7F\u7740\u8FD9\u5957\u7CFB\u7EDF\u7684\u6587\u6863\u4F1A\u7528\u5B83\u4EEC\uFF1B\u4EE3\u7801\u5B57\u8272\u548C\u9AD8\u4EAE\u7559\u7ED9\u901A\u7528\u989C\u8272\u53BB\u63A8\u3002\u5B83\u8FD8\u901A\u8FC7 tokens.json \u7684 `doc` \u4E00\u65CF\u7ED9\u4E24\u79CD\u5143\u7D20\u52A0\u4E86\u88C5\u9970\uFF08\u6BCF\u4E2A\u4E00\u7EA7\u6807\u9898\u65C1\u4E00\u9053\u7EFF\u8272\u7AD6\u6761\uFF0C\u6BCF\u5F20\u56FE\u7247\u5916\u4E00\u5708\u76F8\u7EB8\u5F0F\u767D\u6846\uFF09\uFF1A\u8FD9\u662F\u4E00\u4E2A\u7CFB\u7EDF\u600E\u4E48\u7ED9\u5143\u7D20\u52A0\u88C5\u9970\u7684\u6837\u4F8B\uFF0C\u53EF\u4EE5\u7167\u7740\u6539\u3002\u5176\u4F59\u6587\u5B57\u6837\u5F0F\u53EA\u662F\u901A\u7528\u8D77\u70B9\u3002\n\n## \u4E3A\u5E73\u53F0\u5199\n\n- \u7F16\u8F91\u5668\u53EA\u4FDD\u7559\u6BCF\u4E2A\u6807\u7B7E\u4E0A\u7684 `style`\u3002\u6CA1\u6709 `<style>`\u3001class\u3001`var()`\u3001position\u3001float\u3001flex\u3001grid\u3001transform\u3001\u9634\u5F71\uFF1A\u7528\u6807\u9898\u3001\u6BB5\u843D\u3001\u5217\u8868\u3001\u5F15\u7528\u3001\u8868\u683C\u548C `section` \u5728\u666E\u901A\u6D41\u91CC\u6392\u7248\u3002\n- \u624B\u673A\u4E0A\u6B63\u6587\u680F\u7EA6 677 px\u3002\u56FE\u7247\u653E\u5728\u680F\u5185\uFF1B\u5BBD\u8868\u683C\u548C\u4EE3\u7801\u6A2A\u5411\u6EDA\u52A8\u3002\n- \u6587\u7AE0\u91CC\u70B9\u4E0D\u5F00\u5176\u4ED6\u7F51\u7AD9\u7684\u94FE\u63A5\uFF1A\u5199\u6210\u6587\u5B57\uFF0C\u5BFC\u51FA\u65F6\u4F1A\u7F16\u53F7\u5E76\u5217\u5728\u6587\u672B\u3002\u53EA\u6709 `mp.weixin.qq.com` \u7684\u6587\u7AE0\u4FDD\u6301\u4E3A\u94FE\u63A5\u3002\n- \u56FE\u7247\u662F\u4EE5\u6570\u636E\u7C98\u8D34\u7684\uFF0C\u6BCF\u5F20\u63A7\u5236\u5728 1 MB \u5185\u3002\u56FE\u793A\u548C\u516C\u5F0F\u4F1A\u53D8\u6210\u767D\u5E95\u56FE\u7247\u3002\n- \u8D34\u51FA\u53BB\u7684\u6587\u7AE0\u4E0D\u5199\u5B57\u4F53\uFF08\u5B98\u65B9\u89C4\u8303\u4E0D\u5EFA\u8BAE\u8BBE font-family\uFF09\uFF1A\u9605\u8BFB\u7AEF\u7528\u5E73\u53F0\u81EA\u5DF1\u8C03\u597D\u7684\u5B57\u4F53\u6808\u3002\u4E0A\u9762\u7684\u5B57\u4F53\u65CF\u662F\u6587\u6863\u5728\u7F16\u8F91\u5668\u91CC\u7684\u6837\u5B50\u3002\n\n## \u4EE5\u5B83\u4E3A\u5E95\u505A\u53E6\u4E00\u4E2A\u98CE\u683C\n\n\u590D\u5236\u8FD9\u5957\u7CFB\u7EDF\uFF0C\u6539 token\uFF08\u54C1\u724C\u8272\u6539 `accent`\uFF0C\u5B57\u4F53\u6539 families\uFF09\u3002\u4FDD\u7559\u4E0A\u9762\u7684\u89C4\u5219\uFF1A\u53E6\u4E00\u4E2A\u8D26\u53F7\u7684\u53D8\u4F53\u53EA\u662F\u503C\u4E0D\u540C\uFF0C\u7ED3\u6784\u4E0D\u53D8\u3002\n"
+      wechat: "# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u6587\u7AE0\u7684\u6837\u5B50\u3002\u5B83\u662F\u5185\u7F6E\u7684\uFF0C\u4EFB\u4F55\u6587\u6863\u3001\u4EFB\u4F55\u5199\u6587\u6863\u7684 agent \u90FD\u53EF\u4EE5\u7A7F\u4E0A\u5B83\uFF1A\u6587\u6863\u5728\u9876\u680F\u201C\u4E3B\u9898\u201D\u91CC\u9009\u5B83\uFF0C\u7C98\u8D34\u8FDB\u5E73\u53F0\u7F16\u8F91\u5668\u7684\u6587\u7AE0\u4E5F\u4FDD\u6301\u8FD9\u4E2A\u6837\u5B50\u3002\u6839\u636E\u5E73\u53F0\u81EA\u5DF1\u7684\u60EF\u4F8B\u624B\u5199\uFF0C\u4E0D\u662F html-ppt \u7684\u4E3B\u9898\u3002\n\n## \u989C\u8272\n\n\u8BED\u4E49 token\uFF0C\u767D\u5E95\u9875\u9762\uFF0C\u548C\u5E73\u53F0\u9605\u8BFB\u5668\u91CC\u4E00\u6837\u3002\n\n- `surface` #ffffff \u662F\u9875\u9762\uFF1B`ink` #333333 \u6B63\u6587\uFF1B`ink-muted` #666666 \u5F15\u7528\u548C\u6B21\u8981\u6587\u5B57\uFF1B`ink-faint` #888888 \u56FE\u6CE8\u548C\u6587\u672B\u7F16\u53F7\u94FE\u63A5\u3002\n- `accent` #07c160 \u662F\u5E73\u53F0\u7684\u7EFF\uFF1A\u94FE\u63A5\u548C\u5F15\u7528\u7684\u7AD6\u7EBF\u3002\u6807\u9898\u4ECD\u7528 `ink`\u3002`accent-2` #576b95 \u662F\u5E73\u53F0\u754C\u9762\u91CC\u7684\u94FE\u63A5\u84DD\uFF1B`accent-3` \u548C `bad` #fa5151 \u662F\u8B66\u793A\u7EA2\u3002\n- `line` #dddddd \u753B\u5206\u9694\u7EBF\u548C\u8868\u683C\u8FB9\u6846\uFF1B`surface-raised` #f6f8fa \u662F\u4EE3\u7801\u5757\u3001\u884C\u5185\u4EE3\u7801\u548C\u8868\u5934\u7684\u5E95\u8272\u3002\n\n## \u5B57\u4F53\u4E0E\u5F62\u72B6\n\n\u65E0\u886C\u7EBF\uFF1A\u82F9\u65B9\u3001\u51AC\u9752\u9ED1\u4F53\u3001\u5FAE\u8F6F\u96C5\u9ED1\u3002\u7B49\u5BBD\uFF1ASFMono-Regular\u3001Consolas\u3002\u5706\u89D2 4\u30016\u30018 px\u3002\u6CA1\u6709\u9634\u5F71\u548C\u6E10\u53D8\u3002`doc-*` \u8FD9\u4E9B token \u5B9A\u4E86\u6587\u7AE0\u7684\u6392\u7248\uFF1A`doc-h1`\u2026`doc-h4` \u4E3A 24\u300120\u300118\u300116 px \u7C97\u4F53\u3001\u884C\u8DDD 1.4\uFF0C`doc-body` 16 px\u3001\u884C\u8DDD 1.8\uFF0C`doc-code` 13 px\uFF0C\u5F15\u7528\uFF08\u7EFF\u8272\u7AD6\u7EBF\u3001\u6D45\u7070\u5E95\uFF09\u3001\u4EE3\u7801\u3001\u8868\u5934\u548C\u7EBF\u7684\u989C\u8272\uFF0C\u4EE5\u53CA\u95F4\u8DDD `doc-column`\uFF08677 px\uFF09\u3001`doc-gap`\u3001`doc-indent`\u3002\u7A7F\u7740\u8FD9\u5957\u7CFB\u7EDF\u7684\u6587\u6863\u4F1A\u7528\u5B83\u4EEC\uFF1B\u4EE3\u7801\u5B57\u8272\u548C\u9AD8\u4EAE\u7559\u7ED9\u901A\u7528\u989C\u8272\u53BB\u63A8\u3002\u5B83\u8FD8\u901A\u8FC7 tokens.json \u7684 `doc` \u4E00\u65CF\u7ED9\u4E24\u79CD\u5143\u7D20\u52A0\u4E86\u88C5\u9970\uFF08\u6BCF\u4E2A\u4E00\u7EA7\u6807\u9898\u65C1\u4E00\u9053\u7EFF\u8272\u7AD6\u6761\uFF0C\u6BCF\u5F20\u56FE\u7247\u5916\u4E00\u5708\u76F8\u7EB8\u5F0F\u767D\u6846\uFF09\uFF1A\u8FD9\u662F\u4E00\u4E2A\u7CFB\u7EDF\u600E\u4E48\u7ED9\u5143\u7D20\u52A0\u88C5\u9970\u7684\u6837\u4F8B\uFF0C\u53EF\u4EE5\u7167\u7740\u6539\u3002\u5176\u4F59\u6587\u5B57\u6837\u5F0F\u53EA\u662F\u901A\u7528\u8D77\u70B9\u3002\n\n## \u4E3A\u5E73\u53F0\u5199\n\n- \u7F16\u8F91\u5668\u53EA\u4FDD\u7559\u6BCF\u4E2A\u6807\u7B7E\u4E0A\u7684 `style`\u3002\u6CA1\u6709 `<style>`\u3001class\u3001`var()`\u3001position\u3001float\u3001flex\u3001grid\u3001transform\u3001\u9634\u5F71\uFF1A\u7528\u6807\u9898\u3001\u6BB5\u843D\u3001\u5217\u8868\u3001\u5F15\u7528\u3001\u8868\u683C\u548C `section` \u5728\u666E\u901A\u6D41\u91CC\u6392\u7248\u3002\n- \u624B\u673A\u4E0A\u6B63\u6587\u680F\u7EA6 677 px\u3002\u56FE\u7247\u653E\u5728\u680F\u5185\uFF1B\u5BBD\u8868\u683C\u548C\u4EE3\u7801\u6A2A\u5411\u6EDA\u52A8\u3002\n- \u6587\u7AE0\u91CC\u70B9\u4E0D\u5F00\u5176\u4ED6\u7F51\u7AD9\u7684\u94FE\u63A5\uFF1A\u5199\u6210\u6587\u5B57\uFF0C\u5BFC\u51FA\u65F6\u4F1A\u7F16\u53F7\u5E76\u5217\u5728\u6587\u672B\u3002\u53EA\u6709 `mp.weixin.qq.com` \u7684\u6587\u7AE0\u4FDD\u6301\u4E3A\u94FE\u63A5\u3002\n- \u56FE\u7247\u662F\u4EE5\u6570\u636E\u7C98\u8D34\u7684\uFF0C\u6BCF\u5F20\u63A7\u5236\u5728 1 MB \u5185\u3002\u56FE\u793A\u548C\u516C\u5F0F\u4F1A\u53D8\u6210\u767D\u5E95\u56FE\u7247\u3002\n- \u8D34\u51FA\u53BB\u7684\u6587\u7AE0\u4E0D\u5199\u5B57\u4F53\uFF08\u5B98\u65B9\u89C4\u8303\u4E0D\u5EFA\u8BAE\u8BBE font-family\uFF09\uFF1A\u9605\u8BFB\u7AEF\u7528\u5E73\u53F0\u81EA\u5DF1\u8C03\u597D\u7684\u5B57\u4F53\u6808\u3002\u4E0A\u9762\u7684\u5B57\u4F53\u65CF\u662F\u6587\u6863\u5728\u7F16\u8F91\u5668\u91CC\u7684\u6837\u5B50\u3002\n\n## \u4EE5\u5B83\u4E3A\u5E95\u505A\u53E6\u4E00\u4E2A\u98CE\u683C\n\n\u590D\u5236\u8FD9\u5957\u7CFB\u7EDF\uFF0C\u6539 token\uFF08\u54C1\u724C\u8272\u6539 `accent`\uFF0C\u5B57\u4F53\u6539 families\uFF09\u3002\u4FDD\u7559\u4E0A\u9762\u7684\u89C4\u5219\uFF1A\u53E6\u4E00\u4E2A\u8D26\u53F7\u7684\u53D8\u4F53\u53EA\u662F\u503C\u4E0D\u540C\uFF0C\u7ED3\u6784\u4E0D\u53D8\u3002\n",
+      "wechat-elegant": '# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u7684\u4E00\u79CD\u6837\u5B50\uFF1A\u6696\u7EB8\u8272\u9875\u9762\u3001\u7F16\u8F91\u611F\uFF0C\u4E8C\u7EA7\u6807\u9898\u7528\u9752\u94DC\u8272\u3002\u5B83\u662F\u9ED8\u8BA4\u5FAE\u4FE1\u98CE\u683C\u6362\u4E86\u81EA\u5DF1\u7684\u914D\u8272\uFF0C\u6240\u4EE5\u58F0\u660E `"platform": "wechat"`\uFF0C\u5E76\u6309\u5E73\u53F0\u7684\u6863\u6848\u68C0\u67E5\uFF08\u680F\u5BBD\u3001\u5B57\u53F7\u3001\u5BF9\u6BD4\u5EA6\u3001\u4E0D\u7528\u6E10\u53D8\uFF09\u3002\n\n## \u76F8\u5BF9\u539F\u98CE\u683C\uFF08vscode-wechat-md\uFF09\u7684\u8C03\u6574\n\n\u5F3A\u8C03\u8272 #8b7355 \u4F5C\u6587\u5B57\u53EA\u6709 4.4:1\uFF0C\u94FE\u63A5\u548C\u6807\u9898\u6539\u7528 #7a6347\uFF085.6:1\uFF09\uFF0C\u539F\u8272\u7559\u4F5C\u5F15\u7528\u7AD6\u7EBF\u3002\n',
+      "wechat-modern": '# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u7684\u4E00\u79CD\u6837\u5B50\uFF1A\u9AD8\u5BF9\u6BD4\u3001\u7C97\u6807\u9898\uFF0C\u4E8C\u7EA7\u6807\u9898\u84DD\u5B57\u6D45\u5E95\u3002\u5B83\u662F\u9ED8\u8BA4\u5FAE\u4FE1\u98CE\u683C\u6362\u4E86\u81EA\u5DF1\u7684\u914D\u8272\uFF0C\u6240\u4EE5\u58F0\u660E `"platform": "wechat"`\uFF0C\u5E76\u6309\u5E73\u53F0\u7684\u6863\u6848\u68C0\u67E5\uFF08\u680F\u5BBD\u3001\u5B57\u53F7\u3001\u5BF9\u6BD4\u5EA6\u3001\u4E0D\u7528\u6E10\u53D8\uFF09\u3002\n\n## \u76F8\u5BF9\u539F\u98CE\u683C\uFF08vscode-wechat-md\uFF09\u7684\u8C03\u6574\n\n\u539F\u6765\u7684\u6DF1\u8272\u4EE3\u7801\u5757\uFF08#1e293b\uFF09\u6539\u6210\u6D45\u8272\uFF0C\u56E0\u4E3A\u6587\u6863\u7684\u4EE3\u7801\u6587\u5B57\u53EA\u6709\u4E00\u4E2A\u989C\u8272\uFF1B\u6807\u9898\u5E95\u539F\u662F\u534A\u900F\u660E\uFF08rgba\uFF09\uFF0C\u73B0\u5728\u662F\u5B83\u770B\u8D77\u6765\u7684\u5B9E\u8272\u3002\n',
+      "wechat-minimal": '# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u7684\u4E00\u79CD\u6837\u5B50\uFF1A\u7070\u9636\u3001\u5185\u5BB9\u4F18\u5148\u3001\u51E0\u4E4E\u6CA1\u6709\u88C5\u9970\u3002\u5B83\u662F\u9ED8\u8BA4\u5FAE\u4FE1\u98CE\u683C\u6362\u4E86\u81EA\u5DF1\u7684\u914D\u8272\uFF0C\u6240\u4EE5\u58F0\u660E `"platform": "wechat"`\uFF0C\u5E76\u6309\u5E73\u53F0\u7684\u6863\u6848\u68C0\u67E5\uFF08\u680F\u5BBD\u3001\u5B57\u53F7\u3001\u5BF9\u6BD4\u5EA6\u3001\u4E0D\u7528\u6E10\u53D8\uFF09\u3002\n\n## \u76F8\u5BF9\u539F\u98CE\u683C\uFF08vscode-wechat-md\uFF09\u7684\u8C03\u6574\n\n\u7070\u8272\u5F3A\u8C03\u8272 #6b7280\uFF084.8:1\uFF09\u53EA\u7528\u4F5C\u7AD6\u7EBF\uFF0C\u94FE\u63A5\u7528 #4b5563\u3002\n',
+      "wechat-tech": '# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u7684\u4E00\u79CD\u6837\u5B50\uFF1A\u9762\u5411\u5F00\u53D1\u8005\u7684\u6DF1\u8272\u9875\u9762\uFF0C\u7D2B\u8272\u5F3A\u8C03\u3002\u5B83\u662F\u9ED8\u8BA4\u5FAE\u4FE1\u98CE\u683C\u6362\u4E86\u81EA\u5DF1\u7684\u914D\u8272\uFF0C\u6240\u4EE5\u58F0\u660E `"platform": "wechat"`\uFF0C\u5E76\u6309\u5E73\u53F0\u7684\u6863\u6848\u68C0\u67E5\uFF08\u680F\u5BBD\u3001\u5B57\u53F7\u3001\u5BF9\u6BD4\u5EA6\u3001\u4E0D\u7528\u6E10\u53D8\uFF09\u3002\n\n## \u76F8\u5BF9\u539F\u98CE\u683C\uFF08vscode-wechat-md\uFF09\u7684\u8C03\u6574\n\n\u5E73\u53F0\u4F1A\u81EA\u5DF1\u53CD\u8272\uFF0C\u6240\u4EE5\u9875\u9762\u5199\u6210\u4E0D\u5E26\u6E10\u53D8\u7684\u7EAF\u6DF1\u8272\uFF1B\u5F3A\u8C03\u8272 #8b5cf6\uFF08\u5BF9\u9875\u9762 4.1:1\uFF09\u4F5C\u6587\u5B57\u65F6\u63D0\u4EAE\u4E3A #a78bfa\uFF086.5:1\uFF09\u3002\n',
+      "wechat-claude": '# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u7684\u4E00\u79CD\u6837\u5B50\uFF1A\u9676\u571F\u6A59\u914D\u6696\u7C73\u767D\u9875\u9762\uFF0C\u514B\u5236\u3002\u5B83\u662F\u9ED8\u8BA4\u5FAE\u4FE1\u98CE\u683C\u6362\u4E86\u81EA\u5DF1\u7684\u914D\u8272\uFF0C\u6240\u4EE5\u58F0\u660E `"platform": "wechat"`\uFF0C\u5E76\u6309\u5E73\u53F0\u7684\u6863\u6848\u68C0\u67E5\uFF08\u680F\u5BBD\u3001\u5B57\u53F7\u3001\u5BF9\u6BD4\u5EA6\u3001\u4E0D\u7528\u6E10\u53D8\uFF09\u3002\n\n## \u76F8\u5BF9\u539F\u98CE\u683C\uFF08vscode-wechat-md\uFF09\u7684\u8C03\u6574\n\n\u9676\u571F\u6A59 #d97757 \u4F5C\u6587\u5B57\u53EA\u6709 2.9:1\uFF0C\u94FE\u63A5\u548C\u6807\u9898\u6539\u7528 #a84e2e\uFF085.2:1\uFF09\uFF0C\u539F\u8272\u7559\u4F5C\u5F15\u7528\u7AD6\u7EBF\uFF1B\u534A\u900F\u660E\u7684\u6807\u9898\u5E95\u6539\u4E3A\u5B9E\u8272\u3002\n',
+      "wechat-pikachu": '# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u7684\u4E00\u79CD\u6837\u5B50\uFF1A\u660E\u9EC4\u52A0\u8138\u988A\u7EA2\uFF0C\u6D3B\u6CFC\u3002\u5B83\u662F\u9ED8\u8BA4\u5FAE\u4FE1\u98CE\u683C\u6362\u4E86\u81EA\u5DF1\u7684\u914D\u8272\uFF0C\u6240\u4EE5\u58F0\u660E `"platform": "wechat"`\uFF0C\u5E76\u6309\u5E73\u53F0\u7684\u6863\u6848\u68C0\u67E5\uFF08\u680F\u5BBD\u3001\u5B57\u53F7\u3001\u5BF9\u6BD4\u5EA6\u3001\u4E0D\u7528\u6E10\u53D8\uFF09\u3002\n\n## \u76F8\u5BF9\u539F\u98CE\u683C\uFF08vscode-wechat-md\uFF09\u7684\u8C03\u6574\n\n\u7EA2\u8272 #ee1c25 \u4F5C\u6587\u5B57 4.2:1\u3001\u6A59\u8272\u4E09\u7EA7\u6807\u9898 #f7941d \u53EA\u6709 2.2:1\uFF0C\u6587\u5B57\u6539\u7528 #cf0f18\uFF085.5:1\uFF09\u548C #a85800\uFF085:1\uFF09\uFF1B\u534A\u900F\u660E\u7684\u9EC4\u8272\u6807\u9898\u5E95\u6539\u4E3A\u5B9E\u8272\u3002\n',
+      "wechat-blue": '# {{title}}\n\n\u5FAE\u4FE1\u516C\u4F17\u53F7\u7684\u4E00\u79CD\u6837\u5B50\uFF1A\u4E13\u4E1A\u7684\u5546\u52A1\u84DD\uFF0C\u4E00\u7EA7\u6807\u9898\u5E26\u6D45\u84DD\u5E95\u3002\u5B83\u662F\u9ED8\u8BA4\u5FAE\u4FE1\u98CE\u683C\u6362\u4E86\u81EA\u5DF1\u7684\u914D\u8272\uFF0C\u6240\u4EE5\u58F0\u660E `"platform": "wechat"`\uFF0C\u5E76\u6309\u5E73\u53F0\u7684\u6863\u6848\u68C0\u67E5\uFF08\u680F\u5BBD\u3001\u5B57\u53F7\u3001\u5BF9\u6BD4\u5EA6\u3001\u4E0D\u7528\u6E10\u53D8\uFF09\u3002\n\n## \u76F8\u5BF9\u539F\u98CE\u683C\uFF08vscode-wechat-md\uFF09\u7684\u8C03\u6574\n\n\u65E0\u9700\u8C03\u6574\uFF1A\u6240\u6709\u6587\u5B57\u989C\u8272\u90FD\u8FBE\u6807\uFF08#0066cc 5.6:1\uFF09\u3002\n'
     },
     dsLookReadme: "# {{title}}\n\n{{title}} \u7684\u8BBE\u8BA1\u7CFB\u7EDF\uFF0C\u4ECE\u300C{{look}}\u300D\u98CE\u683C\u5F00\u59CB\uFF1A\u5B83\u7684\u989C\u8272\u3001\u5B57\u4F53\u65CF\u3001\u5706\u89D2\u548C\u9634\u5F71\u3002\u6587\u5B57\u6837\u5F0F\u548C\u95F4\u8DDD\u662F\u901A\u7528\u7684\u8D77\u70B9\uFF1B\u90FD\u53EF\u4EE5\u6539\uFF0C\u4E5F\u53EF\u4EE5\u8BA9 Claude Code \u6765\u6539\u3002\n\n## \u4F7F\u7528\n\n\u989C\u8272\u662F\u8BED\u4E49 token\uFF08`surface`\u3001`ink`\u3001`accent`\uFF09\uFF0C\u6BCF\u4E2A token \u7684\u8BF4\u660E\u5199\u660E\u5B83\u7528\u5728\u4EC0\u4E48\u5E95\u8272\u4E0A\u3002\n\n## \u6765\u6E90\n\n\u8FD9\u4E2A\u98CE\u683C\u6765\u81EA html-ppt \u6A21\u677F\u7684 `{{id}}` \u4E3B\u9898\uFF0CMIT \u8BB8\u53EF\uFF0CCopyright (c) 2026 lewis <sudolewis@gmail.com>\uFF0C\u53D6\u81EA OpenDesign \u7684\u8BBE\u8BA1\u6A21\u677F\uFF08https://github.com/nexu-io/open-design\uFF09\u3002\n",
     lookKit: {
