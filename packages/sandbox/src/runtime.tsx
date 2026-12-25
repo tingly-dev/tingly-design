@@ -239,7 +239,7 @@ function animate() {
   const duration = parseTime(section.getAttribute('data-duration') ?? undefined) ?? DEFAULT_SCENE_MS;
   sceneEls = els;
   sceneDuration = duration;
-  sceneAnim = animateScene(els, 0, duration);
+  sceneAnim = animateScene(els, 0, duration, current.motion?.grid);
   sceneVisible = sceneAnim.visible;
   showTime();
 }
@@ -1597,7 +1597,7 @@ function onMessage(m: ToRuntime) {
     }
     const slide = m.slide ?? null;
     const motion = m.motion ?? null;
-    const drawn = (x: MotionStageInfo | null) => (x ? JSON.stringify([x.format, x.formats, x.size]) : '');
+    const drawn = (x: MotionStageInfo | null) => (x ? JSON.stringify([x.format, x.formats, x.size, x.grid]) : '');
     // by value: postMessage hands every object over as a fresh copy, so a selection-only message
     // would otherwise look like a new page and draw it all again (a scene's timing rebuilt included)
     const changed =

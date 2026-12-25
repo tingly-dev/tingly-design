@@ -115,5 +115,6 @@ export * from './editability';
 export * from './motionRecipe';
 export * from './recipeFile';
 export * from './effects';
+export * from './beatGrid';
 export * from './docContainers';
 export * from './scoreFit';

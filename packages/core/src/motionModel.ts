@@ -7,6 +7,7 @@
  *
  * Times are authored time (before `speed`), like every time in the files.
  */
+import { sceneGridOf } from './beatGrid';
 import {
   hardCuts,
   easingTokenOf,
@@ -150,7 +151,7 @@ export type MagicMeasure = (scene: string, side: 'out' | 'in', index: number) =>
  * move starts from where a path left its element.
  */
 export function motionModelOf(
-  motion: Pick<MotionJson, 'formats' | 'fps' | 'speed'>,
+  motion: Pick<MotionJson, 'formats' | 'fps' | 'speed'> & { grid?: MotionJson['grid'] },
   format: string,
   input: { id: string; elements: SceneElement[] }[],
   measure?: MagicMeasure,
@@ -159,7 +160,7 @@ export function motionModelOf(
   const timeline = motionTimeline(input.map((s) => ({ id: s.id, duration: s.elements[0]?.attrs['data-duration'], transition: s.elements[0]?.attrs['data-transition'] })));
   const scenes: ModelScene[] = input.map((s, i) => {
     const win = timeline.scenes[i];
-    const plan = planScene(s.elements, win.duration);
+    const plan = planScene(s.elements, win.duration, sceneGridOf(motion.grid, win.start, speedOf(motion.speed)));
     return {
       id: s.id,
       start: win.start,

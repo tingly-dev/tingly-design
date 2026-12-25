@@ -1,7 +1,7 @@
 import { editorQuery } from '../../sdk/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CONTENT_FILE, MOTION_FILE, attrsForFormat, parseBeats, parseDc, parseScroll, rootElement, audioIssues, formatTime, isScorePath, motionTimeline, parseScore, scoreIssues, parseMotion, parseTime, primaryFormat, sceneFile, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
+import { CONTENT_FILE, MOTION_FILE, attrsForFormat, parseBeats, parseDc, parseScroll, rootElement, audioIssues, formatTime, isScorePath, motionTimeline, parseScore, scoreIssues, parseMotion, parseTime, primaryFormat, sceneFile, sceneGridOf, sceneTiming, speedOf, DEFAULT_SCENE_MS } from '@dc/core';
 import { api } from '../../api';
 import { editMotion, motionImport, motionLocator, movePathKey, setSpeed } from './motion';
 import { watchMotion } from './selfCheck';
@@ -197,6 +197,9 @@ export function MotionApp() {
   // the scene under the playhead; in a transition, the one coming in
   const authored = time * rate;
   const current = timeline.scenes.findLast((w) => authored >= w.start) ?? timeline.scenes[0];
+  // the beat grid (`@beat:N`) in the scene on the stage's own time
+  const stageWin = timeline.scenes.find((w) => w.id === stage.id);
+  const stageGrid = useMemo(() => (stageWin ? sceneGridOf(motion.grid, stageWin.start, rate) : undefined), [motion.grid, stageWin?.start, rate]);
   const stageId = cover ? coverScene! : current?.id;
   const stageAt = cover
     ? (parseTime(sceneTiming(scenes[coverScene!] ?? '').duration) ?? DEFAULT_SCENE_MS)
@@ -473,7 +476,7 @@ export function MotionApp() {
                     scene={{
                       file: sceneFile(stage.id),
                       faces: motion.faces,
-                      info: { format: fmt, formats, size: [W, H], t: stage.at, landed: stage.landed, pathEditable: true },
+                      info: { format: fmt, formats, size: [W, H], t: stage.at, landed: stage.landed, pathEditable: true, grid: stageGrid },
                       onPathKey: (m) => movePathKey(sceneFile(stage.id!), m.tid, m.t, m.dx, m.dy),
                     }}
                   />

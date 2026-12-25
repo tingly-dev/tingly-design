@@ -1,3 +1,4 @@
+import type { SceneGrid } from './beatGrid';
 import type { StatementResult } from './exec';
 import type { DashReport, DataState } from './dash';
 import type { Params } from './sql';
@@ -137,6 +138,8 @@ export interface MotionStageInfo {
   landed?: boolean;
   /** the selected element's motion path takes drags (its key dots write `x` / `y` keys); false draws it only */
   pathEditable?: boolean;
+  /** the piece's beat grid in this scene's own time, for `@beat:N` references (`beatGrid.ts`) */
+  grid?: SceneGrid;
 }
 
 export type FromRuntime =

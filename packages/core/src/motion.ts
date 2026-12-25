@@ -25,6 +25,7 @@ import { checkSlide, type SlideIssue } from './slides';
 import { parseStyle } from './style';
 import { anchorMs, parsePin, parseScroll, scrollDurationMs, scrollSpan, type Pin, type ScrollSpec } from './motionScroll';
 import { parseTime } from './motionTime';
+import { gridAt, parseGrid, type MotionGrid, type SceneGrid } from './beatGrid';
 import { isScorePath } from './score';
 import {
   CAMERA_FIT,
@@ -98,6 +99,8 @@ export interface MotionJson {
   note?: string;
   /** Put the cover in the video's first frame too, for players and chat apps that thumbnail frame 0 and ignore the embedded cover picture. Off unless true; the export dialog's checkbox starts from it. */
   coverFirstFrame?: boolean;
+  /** The music's beat table placed on the piece (`setGrid`), what `@beat:N` / `@bar:N` / `@section:name` count on (`.design/motion-beats.md`). */
+  grid?: MotionGrid;
 }
 
 export const MIN_SPEED = 0.25;
@@ -221,6 +224,7 @@ export function parseMotion(text: string | undefined): MotionJson {
     cover: parseCover(raw.cover),
     note: typeof raw.note === 'string' && raw.note.trim() ? raw.note : undefined,
     coverFirstFrame: raw.coverFirstFrame === true ? true : undefined,
+    grid: parseGrid((raw as { grid?: unknown }).grid),
   };
 }
 
@@ -873,7 +877,7 @@ function animSpan(spec: AnimSpec, el: SceneElement): number {
  * solved by iterating until nothing moves (automatic slots and staggers placed as `planScene`
  * places them); a reference that never settles waits on itself and is dropped.
  */
-export function resolveRefs(elements: SceneElement[], sceneDuration: number): { elements: SceneElement[]; beats: Beat[]; issues: MotionIssue[] } {
+export function resolveRefs(elements: SceneElement[], sceneDuration: number, grid?: SceneGrid): { elements: SceneElement[]; beats: Beat[]; issues: MotionIssue[] } {
   const issues: MotionIssue[] = [];
   const parsedBeats = parseBeats(elements[0]?.attrs['data-beats']);
   if ('error' in parsedBeats) issues.push({ index: 0, level: 'error', message: `data-beats: ${parsedBeats.error}` });
@@ -891,7 +895,16 @@ export function resolveRefs(elements: SceneElement[], sceneDuration: number): { 
   refs.forEach((list, index) => {
     for (const raw of list) {
       const r = parseRef(raw)!;
-      if (r.beat != null && r.beat !== 'end' && !beatAt.has(r.beat)) {
+      if (r.grid) {
+        const hit = gridAt(grid, r.grid);
+        if ('error' in hit) {
+          if (!bad.has(raw)) issues.push({ index, level: 'error', message: `@${raw}: ${hit.error}` });
+          bad.add(raw);
+        } else if (hit.at + r.offset < 0) {
+          if (!bad.has(raw)) issues.push({ index, level: 'error', message: `@${raw}: that is before the scene starts (${formatTime(hit.at + r.offset)})` });
+          bad.add(raw);
+        }
+      } else if (r.beat != null && r.beat !== 'end' && !beatAt.has(r.beat)) {
         if (!bad.has(raw)) issues.push({ index, level: 'error', message: `@${raw}: no beat "${r.beat}" in data-beats` });
         bad.add(raw);
       } else if (r.id != null && !ids.has(r.id)) {
@@ -904,6 +917,7 @@ export function resolveRefs(elements: SceneElement[], sceneDuration: number): { 
   const valueIn = (est: Est | null) => (raw: string): number | null => {
     if (bad.has(raw)) return null;
     const r: TimeRef = parseRef(raw)!;
+    if (r.grid) return (gridAt(grid, r.grid) as { at: number }).at + r.offset;
     if (r.beat != null) return (r.beat === 'end' ? sceneDuration : beatAt.get(r.beat)!) + r.offset;
     if (!est) return null;
     const j = ids.get(r.id!)!;
@@ -997,9 +1011,9 @@ function planCamera(el: SceneElement, ids: Map<string, number>, issues: MotionIs
  * Plan a scene's animations. `elements[0]` is the `<section>` (its
  * `data-keys` is the camera); the rest are its descendants in source order.
  */
-export function planScene(written: SceneElement[], sceneDuration: number): ScenePlan {
+export function planScene(written: SceneElement[], sceneDuration: number, grid?: SceneGrid): ScenePlan {
   const plans: AnimPlan[] = [];
-  const resolved = resolveRefs(written, sceneDuration);
+  const resolved = resolveRefs(written, sceneDuration, grid);
   const elements = resolved.elements;
   const issues: MotionIssue[] = [...resolved.issues];
   const visible: ScenePlan['visible'] = [];
