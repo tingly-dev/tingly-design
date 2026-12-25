@@ -81,6 +81,7 @@ pnpm --filter @dc/core exec vitest run test/pptxSmoke.test.ts
 | `python3 e2e/wechat.py` | 文档导出到微信公众号：菜单项和它的“当前标签页”一项、上下排的预览（问题清单在上、文章按公众号正文栏的宽度在下，默认是文档自己的样子）、复制把带内联样式的富文本（图片在里面，Mermaid 块画成图片）放进剪贴板、保存为 HTML、标签页范围，以及一份含所有要素的文档在两种样式下的样子（24 项检查） |
 | `python3 e2e/claude_design.py` | Claude Design 包：画布、幻灯片、设计系统、看板的菜单里“Claude Design 包”排在“整个项目”前面，文档和动效没有；各类型包的布局和 README；保存；打开按 Claude Code 存下原版画布的方式做出的包（按标题起名，`/_blob` 图片进 `uploads/`）；Claude Docs 的 `.md` 变成文档；没有项目的 zip 会说明原因；英文浅色和中文深色（23 项检查） |
 | `python3 e2e/export_image.py` | 每种类型保存图片（PNG）：文档（当前标签页）、幻灯片（当前页、每一页）、看板、设计系统、动效（播放头所在的帧）；每个文件都是真的 PNG，尺寸不小于页面（9 项检查） |
+| `python3 e2e/export_fonts.py` | 命令行导出的图片和 PDF 会等作品的网页字体，先 `pnpm build`：`deck.css` 用相对路径声明字体的幻灯片，导出的 PNG 和 PDF 都用这个字体（PDF 里能看到嵌入的字体名，PNG 与字体缺失的同一份幻灯片不同），加载不了的字体会输出 `warning:` 行而不是悄悄略过（5 项） |
 | `python3 e2e/copy_png.py` | 复制为 PNG：画布右键菜单把一个元素或整块画板放进剪贴板，保存为 PNG 把元素图片下载成文件，图片元素的原始文件按原字节复制和保存，每种类型的导入 / 导出菜单里也有这一项并把图片放进去，浏览器没有图片剪贴板时改为下载（21 项检查） |
 | `python3 e2e/copy_markdown.py` | 复制为 Markdown：文档复制当前标签页和整篇，幻灯片复制当前页和整套，画布复制选中画板和全部画板（也能存成 .md），设计系统复制 README；看板和动效不提供；命令面板里的同名命令、只读预览、已启用 content.json 的作品复制显示的文字、没有异步剪贴板时的降级和中文提示 |
 | `python3 e2e/markdown_file.py` | 单独打开的 Markdown 文件：在临时文件夹上用 `tingly-design open ./README.md` 和绝对路径打开同一个完整文档（DocsApp，唯一标签页就是文件），原地编辑保存，保留 front matter、相对图片和没动的块，旁边和启动页都不多出东西；外部修改载入并与未保存的字合并；评论和历史存在服务端自己的目录、重开恢复；图片路由拒绝文件夹外的路径；Claude Code 先问（拒绝不发送，允许会记住且可取消）；导出保留、没有项目 zip 和导入；不可写的文件；启动页浏览器入口的可写文件和下载降级；中文 |

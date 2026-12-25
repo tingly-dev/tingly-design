@@ -7,6 +7,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findChrome, launchBrowser } from './chrome';
 import { makeTempDir } from './chromeTemp';
+import { log } from './log';
+
+/** How long printing waits for the page's web fonts and pictures before it prints with what it has. */
+const FONT_WAIT_MS = 15_000;
 
 export type Paper = 'page' | 'a4';
 
@@ -33,11 +37,18 @@ export async function printPdf(o: { html: string; origin: string; paper: Paper; 
     await s('Page.navigate', { url: `file://${file}` });
     await loaded;
     // web fonts and pictures that load late would print as their fallbacks
-    await s('Runtime.evaluate', {
+    const waited = await s<{ result: { value?: string[] } }>('Runtime.evaluate', {
       // a page that holds its parts in frames (a canvas: one frame per artboard) has fonts and pictures in them too
-      expression: `(() => { const docs = [document, ...[...document.querySelectorAll('iframe')].map(f => { try { return f.contentDocument } catch { return null } }).filter(Boolean)]; return Promise.all(docs.flatMap(d => [d.fonts ? d.fonts.ready : 0, ...[...d.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r }))])).then(() => new Promise(r => setTimeout(r, 200))) })()`,
+      expression: `(() => { const docs = [document, ...[...document.querySelectorAll('iframe')].map(f => { try { return f.contentDocument } catch { return null } }).filter(Boolean)];
+        const loaded = Promise.all(docs.flatMap(d => [d.fonts ? d.fonts.ready : 0, ...[...d.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r }))])).then(() => new Promise(r => setTimeout(r, 200)));
+        const late = new Promise(r => setTimeout(r, ${FONT_WAIT_MS}));
+        return Promise.race([loaded, late]).then(() => [...new Set(docs.flatMap(d => d.fonts ? [...d.fonts].filter(f => f.status === 'error' || f.status === 'loading').map(f => f.family.replace(/^["']|["']$/g, '')) : []))]) })()`,
       awaitPromise: true,
+      returnByValue: true,
     });
+    // the page is printed all the same, in the fallback face for these; the log says which
+    const missing = waited.result?.value ?? [];
+    if (missing.length) log('warn', 'pdf.fonts', { families: missing.join(', ') });
     const paper = o.paper === 'a4' ? { paperWidth: 8.27, paperHeight: 11.69, marginTop: 0.6, marginBottom: 0.6, marginLeft: 0.6, marginRight: 0.6 } : { preferCSSPageSize: true };
     const { data } = await s<{ data: string }>('Page.printToPDF', { printBackground: true, ...paper });
     return Buffer.from(data, 'base64');

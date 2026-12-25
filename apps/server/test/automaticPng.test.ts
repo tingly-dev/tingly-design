@@ -46,7 +46,7 @@ it.skipIf(process.platform === 'win32')('automatically falls back once and commi
     const { automaticPng } = await import('../src/automaticPng');
     const input = { name: 'example', dir: project, kind: 'design' as const };
     const page = { pick: file, item: 'png' };
-    const local = vi.fn(async () => [{ ...page, errors: [], files: [{ name: 'untrusted', type: 'image/png', data: PNG.sync.write(new PNG({ width: 4, height: 3 })) }] }]);
+    const local = vi.fn(async () => [{ ...page, errors: [], warnings: [], files: [{ name: 'untrusted', type: 'image/png', data: PNG.sync.write(new PNG({ width: 4, height: 3 })) }] }]);
     const direct = await automaticPng({ lang: 'en' }, input, page, local);
     expect(direct[0].files[0].name).toBe('Sample-Main.png');
     const abort = new AbortController();

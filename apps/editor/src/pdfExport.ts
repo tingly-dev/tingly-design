@@ -4,12 +4,12 @@
  * print window, where the person picks Save as PDF; the menu says which of the two will happen.
  */
 import { useEffect, useState } from 'react';
-import { inlineFontLinks } from '@dc/export';
+import { fontCss, inlineFontLinks } from '@dc/export';
 import { download } from './local';
 import { showExports, supports } from './sdk/runtime';
 import { api } from './api';
 import { t } from './i18n';
-import { toast } from './store';
+import { toast, useStore } from './store';
 
 const chrome = new WeakMap<typeof api, Promise<boolean>>();
 /** Does the machine behind the server have a Chrome or Edge to print with? Asked once. */
@@ -44,11 +44,27 @@ export const pdfHint = (what: string, direct: boolean | null) => (direct === fal
  * machine with no network (often the one the server runs on) cannot fetch them, so they are fetched
  * here, by the browser that is showing the work (online, or with them in its cache), and sent along.
  */
-export function withWebFonts(html: string): Promise<string> {
+export async function withWebFonts(html: string, base?: string): Promise<string> {
   const body = new DOMParser().parseFromString(html, 'text/html').body;
   body.querySelectorAll('style, script').forEach((n) => n.remove());
   // every character the page sets, once each: that is what `fontCss` cuts the faces to
-  return inlineFontLinks(html, body.textContent ?? '');
+  const text = body.textContent ?? '';
+  const linked = await inlineFontLinks(html, text);
+  // the faces the page declares itself (a deck's deck.css, a board's <style>) name files of the project: the
+  // server's Chrome prints the page from its own address, where `fonts/x.woff2` is nowhere, so they go in as data
+  const at = /<base\b[^>]*\bhref\s*=\s*["']([^"']+)["']/i.exec(linked)?.[1] ?? base ?? projectBase();
+  const faces = [...linked.matchAll(/@font-face\s*\{[^}]*\}/gi)].map((m) => m[0]).filter((rule) => [...rule.matchAll(/url\(\s*["']?([^"')]+)/g)].some((u) => !u[1].startsWith('data:')));
+  if (!faces.length || !at) return linked;
+  const inlined = await fontCss([{ css: faces.join('\n'), base: at }], text).catch(() => '');
+  if (!inlined) return linked;
+  const style = `<style>${inlined.replace(/<\/(style)/gi, '<\\/$1')}</style>`;
+  return /<\/head>/i.test(linked) ? linked.replace(/<\/head>/i, () => `${style}</head>`) : style + linked;
+}
+
+/** The open project's file address as an absolute URL, where a page's relative fonts and pictures live. */
+function projectBase(): string | undefined {
+  const project = useStore.getState().project;
+  return project ? new URL(api.rawBase(project), location.href).href : undefined;
 }
 
 /**

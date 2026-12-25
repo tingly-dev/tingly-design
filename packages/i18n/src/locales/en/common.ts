@@ -216,6 +216,8 @@ export default {
     failed: 'The picture could not be made: {{message}}',
     copied: 'Copied as PNG',
     copiedOriginal: 'Image copied',
+    fontsMissing: 'Some web fonts did not load, so this picture uses a fallback face for: {{families}}',
+    fontsNotFetched: 'The web fonts could not be fetched in time, so this picture may use fallback faces',
     copyFallback: "Your browser can't copy pictures, so the PNG was downloaded instead",
     fileSlide: '{{name}}-slide-{{n}}.png',
   },

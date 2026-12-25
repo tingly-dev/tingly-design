@@ -33,6 +33,8 @@ export interface PageResult extends PageJob {
   files: PageFile[];
   /** what the editor would have shown as an error; `no-pick:<x>`, `no-item:<id>` and `disabled:<id>` when there was nothing to run */
   errors: string[];
+  /** what came out worse than asked (a web font that did not load) */
+  warnings: string[];
 }
 
 /**
@@ -91,12 +93,12 @@ export async function exportFromPage(o: PageOptions & { jobs: PageJob[]; layout?
     const looked = new Map<string, PageLayout>();
     for (const job of o.jobs) {
       if (job.pick !== undefined && !(await call<boolean>(`window.tinglyDesign.pick(${JSON.stringify(job.pick)})`, 30_000))) {
-        out.push({ ...job, files: [], errors: [`no-pick:${job.pick}`] });
+        out.push({ ...job, files: [], errors: [`no-pick:${job.pick}`], warnings: [] });
         continue;
       }
       await quiet();
-      const r = await call<{ files: { name: string; type: string; data: string }[]; errors: string[] }>(`window.tinglyDesign.run(${JSON.stringify(job.item)}${job.arg !== undefined ? `, ${JSON.stringify(job.arg)}` : ''})`, job.item === 'pptx' ? PPTX_DEADLINE : 120_000);
-      out.push({ ...job, errors: r.errors, files: r.files.map((f) => ({ name: f.name, type: f.type, data: Buffer.from(f.data, 'base64') })) });
+      const r = await call<{ files: { name: string; type: string; data: string }[]; errors: string[]; warnings?: string[] }>(`window.tinglyDesign.run(${JSON.stringify(job.item)}${job.arg !== undefined ? `, ${JSON.stringify(job.arg)}` : ''})`, job.item === 'pptx' ? PPTX_DEADLINE : 120_000);
+      out.push({ ...job, errors: r.errors, warnings: r.warnings ?? [], files: r.files.map((f) => ({ name: f.name, type: f.type, data: Buffer.from(f.data, 'base64') })) });
       // each job shows its own board, slide or view: look at what is on screen now, each finding once
       if (o.layout) for (const f of await layout(o.layout.fixed, o.layout.page, o.layout.slide)) looked.set(JSON.stringify(f), f);
     }

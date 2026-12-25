@@ -250,7 +250,7 @@ export async function slidePng(id: string, scale: number, inspect?: (win: Window
   const read = slideImageReader(s.project);
   const htmlDeck = isHtmlDeck(deck);
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${slideBaseOf(deck, W, H)}${htmlDeck ? SLIDE_STILL_CSS : ''}html,body{margin:0;background:#fff}</style>${deckHead(deck)}</head><body><div class="dc-slide-host">${await standalone(src, base, read, false, htmlDeck)}</div></body></html>`;
-  return htmlToPng(html, { width: W, height: H, scale, inspect });
+  return htmlToPng(html, { width: W, height: H, scale, inspect, base });
 }
 
 /** The slide at `id` (null: the first; true: every shown slide) as PNG files. */

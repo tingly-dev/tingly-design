@@ -401,13 +401,14 @@ async function exportProject(arg: string | undefined): Promise<number> {
       onOpening: opening,
     })
     .finally(() => { process.off('SIGINT', cancel); process.off('SIGTERM', cancel); clearLine(); });
-  if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.post ? { files: r.files, post: r.post } : r.vector ? { formats: r.formats, vector: r.vector } : r.formats ? r.formats : { files: r.files, failed: r.failed });
+  if (opts.json) print(r.zip ? { file: r.files[0], ...r.zip, ...(r.notes ? { notes: r.notes } : {}) } : r.post ? { files: r.files, post: r.post } : r.vector ? { formats: r.formats, vector: r.vector } : r.formats ? r.formats : { files: r.files, failed: r.failed, ...(r.warnings ? { warnings: r.warnings } : {}) });
   else {
     for (const f of r.files) console.log(t('cli.wrote', { file: show(f) }));
     if (r.post) {
       console.log(t('cli.postFolder', { dir: show(r.post.dir) }));
       if (r.post.starter) console.log(t('cli.postStarter'));
     }
+    for (const w of r.warnings ?? []) console.error(`warning: ${w}`);
     for (const f of r.failed) console.error(t('cli.exportFailed', f));
     for (const n of r.notes ?? []) console.log(`  ${t(`claudeDesign.note.${n.key}`, n.params)}`);
     for (const v of r.vector ?? []) console.error(`  ${t(v.level === 'error' ? 'cli.postError' : 'cli.postWarning')} ${v.scene ? `${v.scene}${v.tag ? ` <${v.tag}${v.id ? `#${v.id}` : ''}>` : ''} ` : ''}${t(`motion.vector.${v.code}`)}`);

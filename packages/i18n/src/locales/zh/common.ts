@@ -219,6 +219,8 @@ export default {
     failed: '没能生成图片：{{message}}',
     copied: '已复制为 PNG',
     copiedOriginal: '已复制原图片',
+    fontsMissing: '部分网页字体没有加载成功，图片里这些字体改用了备用字体：{{families}}',
+    fontsNotFetched: '网页字体没能及时取到，图片里的字体可能是备用字体',
     copyFallback: '浏览器不支持复制图片，已改为下载 PNG',
     fileSlide: '{{name}}-第{{n}}页.png',
   },

@@ -86,7 +86,7 @@ export async function automaticPng(ctx: Ctx, p: Project, job: PageJob, local: (s
     if (!verifyPng(task, data)) throw new Error('invalid');
     if (revision !== await pngRevision(await readFolder(p.dir))) throw new Error('changed');
     signal.throwIfAborted();
-    return [{ ...job, files: [{ name, type: 'image/png', data }], errors: [] }];
+    return [{ ...job, files: [{ name, type: 'image/png', data }], errors: [], warnings: [] }];
   } catch (e) {
     if (signal.aborted) throw new Error(t(ctx.signal?.aborted ? 'cli.pngCancelled' : 'cli.pngTimeout'));
     const code = (e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message;
