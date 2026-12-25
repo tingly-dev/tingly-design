@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { ReadWhat } from '@dc/core';
 import { usePointers, pointerLabel, type LivePointer } from '../pointers';
 
 /** A page's name for a person: its file name without folder and extension (`slides/cover.html` → `cover`). */
@@ -17,7 +18,8 @@ export function ActivityPill() {
   if (!top) return null;
   const who = pointerLabel(top.participant);
   const file = top.target.file ? fileLabel(top.target.file) : '';
-  let key: string;
+  // every value is a key under `app.activity`, so the typed `t` accepts the template key
+  let key: ReadWhat | 'lookAt' | 'edit';
   if (top.mode === 'read') key = top.what === 'look' && file ? 'lookAt' : (top.what ?? 'file');
   else key = 'edit';
   // a write or a file read with no file to name falls back to the project-level words
