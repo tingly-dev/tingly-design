@@ -9,7 +9,7 @@ describe('agentTools', () => {
     expect(agentTools('motion', { kindTools: true, newProject: true, images: true, cli: 'node tingly-design.mjs' }, scope)).toEqual([
       'Edit(//p/deck/**)',
       'Bash(node scripts/new-project.mjs:*)', 'Bash(node scripts/image-gen.mjs:*)',
-      'Bash(node tingly-design.mjs check:*)', 'Bash(node tingly-design.mjs export:*)', 'Bash(node tingly-design.mjs motion:*)',
+      'Bash(node tingly-design.mjs check:*)', 'Bash(node tingly-design.mjs export:*)', 'Bash(node tingly-design.mjs motion:*)', 'Bash(node tingly-design.mjs effects:*)',
     ]);
     expect(agentTools('dashboard', { kindTools: true, newProject: false, images: false, cli: null }, scope)).toEqual(['Edit(//p/deck/**)', 'Bash(node scripts/dash-query.mjs:*)']);
   });
@@ -46,6 +46,8 @@ describe('agentBrief', () => {
     expect(b.systemPrompt).toContain('node scripts/image-gen.mjs deck');
     expect(b.systemPrompt).toContain('node tingly-design.mjs check "/p/deck" --json');
     expect(b.systemPrompt).toContain('node tingly-design.mjs motion outline "/p/deck"');
+    expect(b.systemPrompt).toContain('node tingly-design.mjs motion look "/p/deck"');
+    expect(b.systemPrompt).toContain('node tingly-design.mjs effects list "/p/deck"');
   });
   it('wraps a message sent into a running turn', () => {
     expect(interjectNote('also blue')).toMatch(/while you were still working[\s\S]*\n\nalso blue$/);

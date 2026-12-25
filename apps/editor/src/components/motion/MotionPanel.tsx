@@ -51,7 +51,7 @@ import {
 import { display, parsed, recordChange, toast, useStore } from '../../store';
 import { editElement } from '../../editEngine';
 import { addFormat, editMotion, setSpeed, motionOf, removeAudio, removeFormat, setAudio, setFormatSize, setKeys, setTiming, staggerSelection, timingOf } from './motion';
-import { useLanes } from './ElementLanes';
+import { useLanes, useSceneGrid } from './ElementLanes';
 import { ColorField, Field, Row, Select } from '../panel/fields';
 import { SizePicker } from './SizePicker';
 import { rememberSize, sameSize, type Size } from './motionSizes';
@@ -149,8 +149,10 @@ export function SceneProps({ file }: { file: string }) {
   const source = useStore((s) => display(s, file));
   const doc = source ? parsed(source) : null;
   const root = doc ? rootElement(doc) : undefined;
-  const motionFormats = useMotion().formats;
-  const issues = useMemo(() => (doc ? [...checkScene(doc, id), ...checkScrollScene(doc, motionFormats)].filter((i) => i.level !== 'note') : []), [doc, id, motionFormats]);
+  const motion = useMotion();
+  const motionFormats = motion.formats;
+  const grid = useSceneGrid(motion, id);
+  const issues = useMemo(() => (doc ? [...checkScene(doc, id, undefined, grid), ...checkScrollScene(doc, motionFormats)].filter((i) => i.level !== 'note') : []), [doc, id, motionFormats, grid]);
   const { t } = useTranslation();
   if (!root) return <div className="empty">{t('motion.sceneProps.empty')}</div>;
   const style = attr(root, 'style') ?? '';

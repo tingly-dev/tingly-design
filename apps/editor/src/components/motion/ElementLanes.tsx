@@ -44,18 +44,22 @@ export interface Lane {
   autoOut: boolean;
 }
 
+/** The piece's beat grid (`@beat:N`) in one scene's own time: it needs where the scene starts, so the scenes' timing is read (by value, so a keystroke elsewhere does not redraw). */
+export function useSceneGrid(motion: MotionJson, sceneId: string | null) {
+  const timing = useStore((s) => (motion.grid ? JSON.stringify(motion.order.map((id) => ({ id, ...sceneTiming(display(s, sceneFile(id)) ?? '') }))) : ''));
+  return useMemo(() => {
+    if (!timing || !sceneId) return undefined;
+    const w = motionTimeline(JSON.parse(timing) as { id: string }[]).scenes.find((x) => x.id === sceneId);
+    return w ? sceneGridOf(motion.grid, w.start, speedOf(motion.speed)) : undefined;
+  }, [timing, sceneId, motion.grid, motion.speed]);
+}
+
 /** The animated elements of one scene, in source order, with their bars on the scene's clock. */
 export function useLanes(motion: MotionJson, fmt: string, sceneId: string | null): Lane[] {
   const fid = sceneId ? sceneFile(sceneId) : '';
   const source = useStore((s) => (fid ? display(s, fid) : undefined));
   const formats = Object.keys(motion.formats);
-  // the beat grid (`@beat:N`) in this scene's own time: it needs where the scene starts, so the scenes' timing is read (by value, so a keystroke elsewhere does not redraw)
-  const timing = useStore((s) => (motion.grid ? JSON.stringify(motion.order.map((id) => ({ id, ...sceneTiming(display(s, sceneFile(id)) ?? '') }))) : ''));
-  const grid = useMemo(() => {
-    if (!timing || !sceneId) return undefined;
-    const w = motionTimeline(JSON.parse(timing) as { id: string }[]).scenes.find((x) => x.id === sceneId);
-    return w ? sceneGridOf(motion.grid, w.start, speedOf(motion.speed)) : undefined;
-  }, [timing, sceneId, motion.grid, motion.speed]);
+  const grid = useSceneGrid(motion, sceneId);
   return useMemo(() => {
     if (!source || !fid) return [];
     const doc = parsed(source);

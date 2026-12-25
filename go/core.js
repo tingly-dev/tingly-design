@@ -90,14 +90,14 @@ if (typeof TextEncoder === 'undefined') {
     return !!x2 && typeof x2 === "object" && !Array.isArray(x2);
   }
   function toTable(answer) {
-    let list2 = answer;
+    let list3 = answer;
     let columns;
     let meta;
     let cut2;
     if (isPlainRow(answer)) {
       const key = ["rows", "data", "results"].find((k2) => Array.isArray(answer[k2]));
       if (!key) return null;
-      list2 = answer[key];
+      list3 = answer[key];
       const c = answer.columns;
       if (Array.isArray(c) && c.every((x2) => typeof x2 === "string")) columns = c;
       else if (Array.isArray(c) && c.every((x2) => isPlainRow(x2) && typeof x2.name === "string")) columns = c.map((x2) => x2.name);
@@ -105,13 +105,13 @@ if (typeof TextEncoder === 'undefined') {
       if (Array.isArray(m2)) meta = m2.filter((x2) => isPlainRow(x2) && typeof x2.label === "string" && typeof x2.value === "string");
       if (answer.cut === true) cut2 = true;
     }
-    if (!Array.isArray(list2) || !list2.every(isPlainRow)) return null;
+    if (!Array.isArray(list3) || !list3.every(isPlainRow)) return null;
     if (!columns) {
       const seen = /* @__PURE__ */ new Set();
-      for (const r of list2) for (const k2 of Object.keys(r)) seen.add(k2);
+      for (const r of list3) for (const k2 of Object.keys(r)) seen.add(k2);
       columns = [...seen];
     }
-    const t = { columns, rows: list2 };
+    const t = { columns, rows: list3 };
     if (meta == null ? void 0 : meta.length) t.meta = meta;
     if (cut2) t.cut = cut2;
     return t;
@@ -304,8 +304,8 @@ if (typeof TextEncoder === 'undefined') {
     for (const [k2, v2] of Object.entries(p)) {
       if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k2)) continue;
       if (Array.isArray(v2)) {
-        const list2 = v2.map(cleanValue);
-        if (list2.length <= 1e3 && list2.every((x2) => x2 !== void 0 && !Array.isArray(x2))) out[k2] = list2;
+        const list3 = v2.map(cleanValue);
+        if (list3.length <= 1e3 && list3.every((x2) => x2 !== void 0 && !Array.isArray(x2))) out[k2] = list3;
         continue;
       }
       const c = cleanValue(v2);
@@ -11728,6 +11728,41 @@ ${HIDE_CSS}
   var MAX_EMBED = 16 * 1024;
   var MAX_SVG = 52 * 1024;
 
+  // packages/core/src/beatGrid.ts
+  var num = (v2) => typeof v2 === "number" && Number.isFinite(v2) && v2 >= 0;
+  var list = (v2) => Array.isArray(v2) && v2.every(num) ? [...v2].sort((a, b2) => a - b2) : null;
+  function parseBeatTable(text2) {
+    let j2;
+    try {
+      j2 = JSON.parse(text2 != null ? text2 : "");
+    } catch (e) {
+      return { error: "not valid JSON" };
+    }
+    if (j2 && typeof j2 === "object" && "beats" in j2 && !Array.isArray(j2.beats) && typeof j2.beats === "object") j2 = j2.beats;
+    if (!j2 || typeof j2 !== "object") return { error: 'expected an object with "beats"' };
+    const o = j2;
+    const beats = list(o.beats);
+    if (!(beats == null ? void 0 : beats.length)) return { error: '"beats" is a list of times in ms' };
+    const downbeats = o.downbeats === void 0 ? [beats[0]] : list(o.downbeats);
+    if (!downbeats) return { error: '"downbeats" is a list of times in ms' };
+    const sections = [];
+    if (o.sections !== void 0) {
+      if (!Array.isArray(o.sections)) return { error: '"sections" is a list of {name, at}' };
+      for (const s of o.sections) {
+        if (!s || typeof s.name !== "string" || !num(s.at)) return { error: 'each section has a "name" and an "at" in ms' };
+        sections.push(__spreadValues(__spreadValues({ name: s.name, at: s.at }, num(s.end) ? { end: s.end } : {}), typeof s.energy === "number" ? { energy: s.energy } : {}));
+      }
+    }
+    return __spreadProps(__spreadValues({}, num(o.bpm) ? { bpm: o.bpm } : {}), { beats, downbeats, sections });
+  }
+  function parseGrid(raw) {
+    if (!raw || typeof raw !== "object") return void 0;
+    const o = raw;
+    const t = parseBeatTable(JSON.stringify(o));
+    if ("error" in t) return void 0;
+    return __spreadValues(__spreadValues(__spreadValues(__spreadValues({}, t), typeof o.src === "string" ? { src: o.src } : {}), num(o.start) && o.start ? { start: o.start } : {}), num(o.offset) && o.offset ? { offset: o.offset } : {});
+  }
+
   // packages/core/src/motion.ts
   var MOTION_FILE = "motion.json";
   var MIN_SPEED = 0.25;
@@ -11777,13 +11812,14 @@ ${HIDE_CSS}
       speed: raw.speed == null || speedOf(raw.speed) === 1 ? void 0 : speedOf(raw.speed),
       cover: parseCover(raw.cover),
       note: typeof raw.note === "string" && raw.note.trim() ? raw.note : void 0,
-      coverFirstFrame: raw.coverFirstFrame === true ? true : void 0
+      coverFirstFrame: raw.coverFirstFrame === true ? true : void 0,
+      grid: parseGrid(raw.grid)
     };
   }
   function formatTime(ms2) {
     return ms2 % 1e3 === 0 ? `${ms2 / 1e3}s` : ms2 < 1e3 ? `${ms2}ms` : `${+(ms2 / 1e3).toFixed(3)}s`;
   }
-  var TRANSITION_KINDS = ["cut", "fade", "push", "magic"];
+  var TRANSITION_KINDS = ["cut", "fade", "push", "magic", "wipe", "iris"];
   var DEFAULT_SCENE_MS = 4e3;
   var DEFAULT_TRANSITION_MS = 500;
   function parseTransition(v2) {
@@ -12010,12 +12046,12 @@ ${HIDE_CSS}
     return out;
   }
   function putLinked(imports, rec) {
-    const list2 = Array.isArray(imports) ? [...imports] : [];
-    const at = list2.findIndex((r) => r && r.path === rec.path);
+    const list3 = Array.isArray(imports) ? [...imports] : [];
+    const at = list3.findIndex((r) => r && r.path === rec.path);
     const next = rec.kind === "design" && rec.mode === "live" ? __spreadProps(__spreadValues({}, rec), { board: rec.page }) : rec;
-    if (at >= 0) list2[at] = __spreadValues(__spreadValues({}, list2[at]), next);
-    else list2.push(next);
-    return list2;
+    if (at >= 0) list3[at] = __spreadValues(__spreadValues({}, list3[at]), next);
+    else list3.push(next);
+    return list3;
   }
   function dropLinked(imports, path) {
     return (Array.isArray(imports) ? imports : []).filter((r) => !(r && r.path === path));
@@ -16720,10 +16756,10 @@ We will use [option] for [scope], starting [when].
       }
       by.set(g, [...(_a2 = by.get(g)) != null ? _a2 : [], f]);
     }
-    return [...by.entries()].map(([name, list2]) => {
+    return [...by.entries()].map(([name, list3]) => {
       var _a3, _b;
       const order = ((_b = (_a3 = index.assetGroups[name]) == null ? void 0 : _a3.order) != null ? _b : []).map((n) => `assets/${name}/${n}`);
-      const sorted = [...order.filter((p) => list2.includes(p)), ...list2.filter((p) => !order.includes(p))];
+      const sorted = [...order.filter((p) => list3.includes(p)), ...list3.filter((p) => !order.includes(p))];
       const readme2 = files.includes(`assets/${name}/README.md`) ? `assets/${name}/README.md` : void 0;
       return __spreadValues({ name, files: sorted }, readme2 ? { readme: readme2 } : {});
     });
@@ -16982,7 +17018,7 @@ We will use [option] for [scope], starting [when].
       out.push(`**Components** (${code("api/components/<Comp>.md")}, ${comps.length}${pages ? `; ${pages} of them showcase pages` : ""})`, "");
       const groups = /* @__PURE__ */ new Map();
       for (const c of comps) groups.set((_c = c.group) != null ? _c : "", [...(_e2 = groups.get((_d = c.group) != null ? _d : "")) != null ? _e2 : [], c]);
-      for (const [g, list2] of groups) out.push("- " + (g ? `**${g}**: ` : "") + list2.map((c) => `${code(c.name)}${c.page ? " (showcase page)" : ""}: ${(c.summary || c.name).replace(/\.+$/, "")}`).join(" \xB7 "));
+      for (const [g, list3] of groups) out.push("- " + (g ? `**${g}**: ` : "") + list3.map((c) => `${code(c.name)}${c.page ? " (showcase page)" : ""}: ${(c.summary || c.name).replace(/\.+$/, "")}`).join(" \xB7 "));
       out.push("");
     }
     if (!cards.tokens && !cards.assets.length && !comps.length) out.push("No cards: this system has no tokens, components or assets yet.", "");
@@ -17146,8 +17182,8 @@ We will use [option] for [scope], starting [when].
   }
   function localSystems(index) {
     try {
-      const list2 = JSON.parse(text(index != null ? index : new Uint8Array())).designSystems;
-      return Array.isArray(list2) ? list2.filter((r) => {
+      const list3 = JSON.parse(text(index != null ? index : new Uint8Array())).designSystems;
+      return Array.isArray(list3) ? list3.filter((r) => {
         var _a2;
         return /^projects\//.test(String((_a2 = r == null ? void 0 : r.artifact) != null ? _a2 : ""));
       }).length : 0;
@@ -17883,7 +17919,7 @@ A person who wants one long page rather than pages (a landing or product page, "
   var verifyNote = (cli, project) => cli ? `To check what you made, run exactly this command from the current folder:
   ${cli} check "${project}" --json
 Add --snapshots to draw it and see the pictures (that opens the editor's page in Chrome); if drawing fails, run it again without --snapshots and say in your reply that you could not see it. The JSON has "problems" (and its "errors" count) and, with snapshots, the picture files. Fix every error and run it again, at most three times; read the pictures when they help. The skill's \`tingly-design \u2026\` examples mean this exact command: this folder has no other command line. Do not pass --out: a check draws and an export writes inside the project's renders/ folder. If the check fails, say why in your reply; never say you checked when you did not.` : `This build has no command line to check with; an open editor's .runs.json is the only look at what you drew. If neither is there, say in your reply that you could not check.`;
-  var motionToolsNote = (cli, project) => `To read the piece's timing as the player runs it, without a browser: ${cli} motion outline "${project}" --json lists each scene and element with when it is on screen and its data-in / data-out / data-keys / data-stagger / data-split / data-to / data-path, and the pairs a magic move carries, plus the problems and motion-taste warnings; ${cli} motion sample "${project}" --at 1200,2.5s --json says each element's opacity, move, scale, rotation, blur and clip at those times, and its colours, size, state text, split pieces shown and caret when set (numbers are milliseconds from the start of the piece; path moves need layout and are left out). Use them to confirm a timing change does what was asked; write the attributes with Edit as usual.`;
+  var motionToolsNote = (cli, project) => `To read the piece's timing as the player runs it, without a browser: ${cli} motion outline "${project}" --json lists each scene and element with when it is on screen and its data-in / data-out / data-keys / data-stagger / data-split / data-to / data-path, and the pairs a magic move carries, plus the problems and motion-taste warnings; ${cli} motion sample "${project}" --at 1200,2.5s --json says each element's opacity, move, scale, rotation, blur and clip at those times, and its colours, size, state text, split pieces shown and caret when set (numbers are milliseconds from the start of the piece; path moves need layout and are left out). Use them to confirm a timing change does what was asked; write the attributes with Edit as usual. ${cli} motion look "${project}" --by beats draws ONE contact sheet PNG of chosen frames (--at 1.2s,3s, --every 1s, or --by beats|scenes|even; --max 12) into renders/look/ and prints its path and the frame list: read the PNG to see the picture and fix what is overlapping, cut off or empty. Before writing a new seekable effect or recipe, search what exists: ${cli} effects list "${project}" --query "words" --json lists the project's effects/ and the person's own (scope mine); ${cli} effects use "${project}" --effect <name> copies one of theirs into this project's effects/ to import or apply. Never save to the person's effects yourself. Beats: a start may say @beat:N, @bar:N or @section:name (plus +200ms) when motion.json has a "grid": copy the music's beat table into it as {"src":"audio/<name>.beats.json","start":<clip start s>,"offset":<clip offset s>,"bpm","beats","downbeats","sections"}; a circle key track (circle: 0@1s 100@2s) is a mask reveal, draw (0\u2192100) draws an SVG stroke, and data-transition may be wipe or iris.`;
   var interjectNote = (text2) => `The person sent this while you were still working on the request. Finish the step in flight first, then take this into account; say in your final reply that you saw it.
 
 ${text2}`;
@@ -17951,7 +17987,8 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       can.images ? "Bash(node scripts/image-gen.mjs:*)" : "",
       can.cli ? "Bash(node tingly-design.mjs check:*)" : "",
       can.cli ? "Bash(node tingly-design.mjs export:*)" : "",
-      can.cli && kind === "motion" ? "Bash(node tingly-design.mjs motion:*)" : ""
+      can.cli && kind === "motion" ? "Bash(node tingly-design.mjs motion:*)" : "",
+      can.cli && kind === "motion" ? "Bash(node tingly-design.mjs effects:*)" : ""
     ].filter(Boolean);
   }
   function agentToolSet(allowed) {
@@ -18049,7 +18086,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
     return "";
   }
   var obj = (v2) => v2 && typeof v2 === "object" ? v2 : {};
-  var list = (v2) => Array.isArray(v2) ? v2 : [];
+  var list2 = (v2) => Array.isArray(v2) ? v2 : [];
   function decodeClaude(line) {
     var _a2, _b, _c, _d;
     let msg;
@@ -18064,7 +18101,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
     if (msg.type === "user" && msg.isReplay) {
       out.push({ type: "echo", text: contentText(message.content) });
     } else if (msg.type === "user") {
-      for (const part of list(message.content)) {
+      for (const part of list2(message.content)) {
         const p = obj(part);
         if (p.type !== "tool_result") continue;
         out.push({ type: "toolResult", id: String((_a2 = p.tool_use_id) != null ? _a2 : ""), error: !!p.is_error, text: contentText(p.content).trim() });
@@ -18077,7 +18114,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       else if (ev.type === "content_block_delta" && delta.type === "text_delta") out.push({ type: "streamDelta", text: String((_b = delta.text) != null ? _b : "") });
     } else if (msg.type === "assistant") {
       out.push({ type: "blockEnd" });
-      for (const part of list(message.content)) {
+      for (const part of list2(message.content)) {
         const p = obj(part);
         if (p.type === "text" && typeof p.text === "string" && p.text.trim()) out.push({ type: "say", text: p.text.trim() });
         else if (p.type === "tool_use") out.push({ type: "tool", id: p.id ? String(p.id) : "", name: String((_c = p.name) != null ? _c : ""), input: obj(p.input) });
@@ -18128,7 +18165,7 @@ ${verifyNote(cli, absProject)}${motionNote}`;
     if (v2.td !== 1) return decodeClaude(line);
     const req = obj(v2.request);
     if (v2.type === "request" && typeof req.id === "string" && (req.kind === "approval" || req.kind === "ask")) {
-      const options = list(req.options).filter((o) => typeof o === "string");
+      const options = list2(req.options).filter((o) => typeof o === "string");
       return [
         {
           type: "request",
@@ -19313,6 +19350,9 @@ ${e.text}` : e.text;
     notGitRepo: "The project at {{dir}} has no git repository of its own yet, so there is nowhere to commit.",
     foreignGit: "The .git in {{dir}} belongs to another repository (a worktree or a moved git folder), so this project cannot get a repository of its own there. Move it aside to commit here.",
     badStage: "That stage is not a commit of this project.",
+    effectsNeedName: "Name the effect to save or use.",
+    effectsMissing: "There is no effect \u201C{{name}}\u201D there.",
+    effectsProblems: "The effect \u201C{{name}}\u201D is not saved: {{detail}}",
     motionOnly: "Motion edits work on motion pieces only.",
     motionRunning: "Claude Code is working on this project. Wait for its run to finish before editing the timing with motion edit.",
     contentRunning: "Claude Code is working on this project. Wait for its run to finish before setting values with content set.",
@@ -19436,6 +19476,9 @@ ${e.text}` : e.text;
     notGitRepo: "{{dir}} \u7684\u9879\u76EE\u8FD8\u6CA1\u6709\u81EA\u5DF1\u7684 git \u4ED3\u5E93\uFF0C\u6CA1\u6709\u53EF\u63D0\u4EA4\u7684\u5730\u65B9\u3002",
     foreignGit: "{{dir}} \u91CC\u7684 .git \u5C5E\u4E8E\u53E6\u4E00\u4E2A\u4ED3\u5E93\uFF08\u5DE5\u4F5C\u6811\u6216\u79FB\u8D70\u7684 git \u76EE\u5F55\uFF09\uFF0C\u6240\u4EE5\u4E0D\u80FD\u5728\u8FD9\u91CC\u7ED9\u9879\u76EE\u5EFA\u81EA\u5DF1\u7684\u4ED3\u5E93\u3002\u628A\u5B83\u79FB\u5F00\u540E\u518D\u63D0\u4EA4\u3002",
     badStage: "\u90A3\u4E2A\u9636\u6BB5\u4E0D\u662F\u8FD9\u4E2A\u9879\u76EE\u7684\u63D0\u4EA4\u3002",
+    effectsNeedName: "\u8BF7\u7ED9\u51FA\u8981\u4FDD\u5B58\u6216\u4F7F\u7528\u7684\u6548\u679C\u540D\u3002",
+    effectsMissing: "\u90A3\u91CC\u6CA1\u6709\u6548\u679C\u201C{{name}}\u201D\u3002",
+    effectsProblems: "\u6548\u679C\u201C{{name}}\u201D\u6CA1\u6709\u4FDD\u5B58\uFF1A{{detail}}",
     motionOnly: "motion \u6539\u52A8\u53EA\u7528\u4E8E\u52A8\u6548\u3002",
     motionRunning: "Claude Code \u6B63\u5728\u8FD9\u4E2A\u9879\u76EE\u4E0A\u5DE5\u4F5C\uFF0C\u7B49\u5B83\u8FD9\u4E00\u8F6E\u7ED3\u675F\u518D\u7528 motion edit \u6539\u65F6\u95F4\u3002",
     contentRunning: "Claude Code \u6B63\u5728\u8FD9\u4E2A\u9879\u76EE\u4E0A\u5DE5\u4F5C\uFF0C\u7B49\u5B83\u8FD9\u4E00\u8F6E\u7ED3\u675F\u518D\u7528 content set \u6539\u503C\u3002",
@@ -19708,11 +19751,11 @@ ${e.text}` : e.text;
       const resolved = resolveTokens(input.tokens);
       const folder = input.record.namespace;
       const index = editIndex(input.index, (json2) => {
-        const list2 = Array.isArray(json2.designSystems) ? json2.designSystems : [];
-        const at = list2.findIndex((r) => r && r.namespace === folder);
-        if (at >= 0) list2[at] = input.record;
-        else list2.push(input.record);
-        json2.designSystems = list2;
+        const list3 = Array.isArray(json2.designSystems) ? json2.designSystems : [];
+        const at = list3.findIndex((r) => r && r.namespace === folder);
+        if (at >= 0) list3[at] = input.record;
+        else list3.push(input.record);
+        json2.designSystems = list3;
         if (input.kind === "slides") syncFaces(json2, folder, resolved.fonts, resolved.hosted, input.copied);
       });
       if (index === null) return { error: "invalidJson" };
@@ -19739,8 +19782,8 @@ ${e.text}` : e.text;
     dsRecords(input) {
       var _a2, _b;
       try {
-        const list2 = (_b = JSON.parse((_a2 = input.index) != null ? _a2 : "{}").designSystems) != null ? _b : [];
-        return (Array.isArray(list2) ? list2 : []).filter(
+        const list3 = (_b = JSON.parse((_a2 = input.index) != null ? _a2 : "{}").designSystems) != null ? _b : [];
+        return (Array.isArray(list3) ? list3 : []).filter(
           (r) => !!r && typeof r === "object" && typeof r.namespace === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(r.namespace)
         );
       } catch (e) {

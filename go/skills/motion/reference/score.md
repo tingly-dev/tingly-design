@@ -42,12 +42,41 @@ A motion piece can have music you write yourself: a **score**, a small JSON file
 - **Time**: `bpm` 30–300; `meter` is `[beats, 4]`; the score lasts `bars × beats × 60 / bpm` seconds, summed over sections. `swing` 0–1 delays every second 16th note.
 - **Sections** run one after another. `name` is how parts refer to them (and how the beat table names them). `energy` 0–1 is how loud and busy the music is there (default 0.7). It changes loudness only; make a section busier by choosing which parts play in it.
 - **Parts**: `id`, `inst`, and one of `pattern` (drums), `chords`, `follow` (bass) or `notes`. Common fields: `in` (`"*"` for all sections, the default, or a list of section names), `vol` 0–1, `pan` −1..1, `mute`, `oct` (−2..2 octaves).
-- **Drums** (`drums.808`, `drums.electronic`, `drums.standard`; one kit per score): `pattern` maps a voice (`kick`, `snare`, `clap`, `hat`, `ohat`, `tom`, `rim`) to a row of 16th notes: `x` hit, `X` accent, `.` rest. A row loops; 16 characters is one bar in 4/4.
+- **Drums** (`drums.808`, `drums.electronic`, `drums.standard`, `drums.orchestra`; one kit per score): `pattern` maps a voice (`kick`, `snare`, `clap`, `hat`, `ohat`, `tom`, `rim`, and the small percussion `shaker`, `tamb`, `cowbell`, `crash`, `ride`, `tri`, `wood`, `woodlo`, `claves`, `conga`, `bongo`, `cabasa`, `maracas`) to a row of 16th notes: `x` hit, `X` accent, `.` rest. A row loops; 16 characters is one bar in 4/4.
 - **Chords**: roman numerals in the score's key, space separated: `i`, `VI`, `III`, `bVII`, `V7`, `ii°`, `Imaj7`, `Isus4`. Upper case is major, lower case minor. `per` is how long each chord lasts (`1bar` default, `2bar`, `1/2bar`, `2beat`). Chord changes follow the score's bars, so a part that enters later joins in the middle of the progression. `style`: `sustain` (default), `arp` (8th notes up the chord), `rhythm` (hits on the `rhythm` row). `voicing`: `close` (default) or `open`.
 - **Bass**: `follow` is the id of a part with `chords`; it plays their roots. `rhythm` is a 16th-note row: `x` root, `f` fifth, `o` octave up, `.` rest (default four quarter notes a bar).
 - **Notes**: a line of `pitch/length`, e.g. `A4/8 C5 r/4`: pitch is a note name with octave (`C4` is middle C, `Bb3`, `F#5`); `r` is a rest; `/8` is an eighth note (`1 2 4 8 16 32`, a trailing `.` dots it); a length stays until changed (4 to start). The line restarts at the start of each stretch of sections the part plays in and loops to fill it.
-- **Instruments** (`synth` 1): `pad.warm`, `pad.halo`, `pad.crystal`, `keys.ep`, `pluck`, `strings.pizz`, `bell`, `bass.sub`, `bass.synth`, `lead.square`, `lead.saw`, `drums.808`, `drums.electronic`, `drums.standard`. At most 15 pitched parts.
+- **Instruments** (`synth` 1; a score that uses none of the newer ones sounds exactly as it did before they existed):
+  - synth and keys: `pad.warm`, `pad.halo`, `pad.crystal`, `pad.soundtrack`, `keys.ep`, `pluck`, `bass.sub`, `bass.synth`, `lead.square`, `lead.saw`, `voice.synth`;
+  - plucked and struck: `strings.pizz`, `harp`, `bell` (tubular bells), `glock`, `vibes`, `marimba`, `celesta`, `musicbox`, `kalimba`, `woodblock`, `synth.drum`;
+  - orchestra: `strings.ens` (sustained, the cinematic bed), `strings.fast`, `strings.trem`, `strings.cello`, `brass.horn`, `brass.trumpet`, `brass.trombone`, `brass.synth`, `choir.aahs`, `choir.oohs`, `timpani`, `taiko`, `hit.orch` (the orchestra stab);
+  - FX: `fx.reverse` (a reversed cymbal: a note that swells into its end), `fx.sea` (a swelling noise wash; with `sweep` and `ramp` it is the riser), `fx.breath` (a soft breathy noise);
+  - kits: see Drums. No acoustic piano (its samples would triple the bank).
+  At most 15 pitched parts.
 - **master**: `volume` 0–1 (0.8), `fadeOut` seconds, `reverb` 0–1 (0.15).
+
+## Rises, hits and moving sound (all optional)
+
+- **`ramp`** on a section or a part: `"up"` (a crescendo from a fifth of the level to full), `"down"`, or `[from, to]` (0–1 multipliers). It runs across the section; a section's ramp moves every part that plays there, a part's ramp only that part (and multiplies the section's). On drums it sets the hits' strength. `energy` stays the section's overall loudness; `ramp` is the swell inside it.
+- **`sweep`** on a pitched part: the low-pass filter moves across each section the part plays in: `"open"` (dark to bright, about four octaves), `"close"`, or `[from, to]` (0 closed … 1 open). A riser is `fx.sea` (or a pad) with `sweep: "open"` and `ramp: "up"` in the build section.
+- **`duck`** on a pitched part (0–1): the part dips on every `kick` of the score's drums and returns over half a beat; side-chain pumping. 0.3–0.5 under strings, 0.6–0.8 for the pumping dance feel. Ignored on drums (a warning says so).
+- **`cue`** on a `notes` part: `"start"` plays the line once at the start of the stretch of sections, `"end"` plays it once so that it ends exactly at the stretch's end (a reversed cymbal into the drop); without it the line loops. An impact is `timpani` (`D2/2`) plus `hit.orch` with `cue: "start"` in the drop section, with a `crash` hit on the drum row's first step.
+- Use them sparingly: one riser and one hit per piece read as a design; a ramp on every section is mud. A part that is muted or not in the section adds nothing.
+
+## Recipes
+
+`reference/score-recipes/` (next to this file) has four complete scores to start from; copy one to `scores/<id>.score.json`, then change the `sections` bars, `bpm` and names to the piece's own turns (`score fit`, below), and the key and chords to the mood. Keep the structure, change the content.
+
+| Recipe | Use for | Shape |
+|---|---|---|
+| `cinematic-rise.score.json` | a launch, a reveal, a trailer | a hush of pad and bell, a four-bar rise (strings, timpani roll, noise sweep, reversed cymbal), one big hit (timpani, orchestra stab, horns, choir, crash), a quiet tail |
+| `lofi.score.json` | calm explainers, a data story, ambient | swung electric piano loop, sub bass, soft kit with shaker, vibes and kalimba, a pad that opens |
+| `corporate-uplift.score.json` | company films, product tours | a plucked arpeggio and glock, a build with a reverse swell, a confident lift with marimba and ducked strings |
+| `playful-pizz.score.json` | short, friendly pieces, UI motion | pizzicato arpeggio, wood and shaker, marimba tune, glock wink |
+
+## Handing the grid to the motion timeline
+
+`tingly-design score beats` prints `{bpm, beats, downbeats, sections}`: milliseconds from the score's own start, a section as `{name, at, end, energy}`. That is the same shape as a beat table (`audio/<name>.beats.json`) the motion timing reads, so a scene start can say a beat or a section of the score instead of a number: add the clip's `start` to every time. Do not hand-write a beat table for a score; read it from the score.
 
 ## Writing one that fits the piece
 

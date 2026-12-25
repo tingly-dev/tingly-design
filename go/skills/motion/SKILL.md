@@ -172,6 +172,27 @@ Without a browser, the command line (and the MCP tools of the same names) reads 
 
 Example: `[{"op":"setEntrance","scene":"intro","target":"title","preset":"pop","easing":"bouncy"},{"op":"stagger","scene":"cards","targets":["a","b","c"],"each":120}]`.
 
+## Look at what you made
+
+`motion_outline` and `motion_sample` give numbers; `tingly-design motion look <project>` (MCP `motion_look`) gives the picture: one contact sheet PNG of chosen frames, drawn by the same renderer as the export, written to `renders/look/`. Read the PNG after you build or change a scene: is anything overlapping, cut off, empty or off the beat? Choose the moments with `--at 1.2s,3s`, `--every 1s`, or `--by beats` (the scene's named beats and the music's bars; the default when there are any), `scenes` (each scene's middle) or `even`; `--max` caps the frames (12; 24 at most). Fix, look again.
+
+## Masks, stroke drawing and the new transitions
+
+- `circle` key track: a circle mask from the centre (`data-keys="circle: 0@0.5s 100@1.8s ease-in-out"`; 0 hides, 100 shows the whole element; `data-origin` moves the centre to an edge or corner). It reveals an element like an iris; give it its own element, not one that already has a `clip` track (both write `clip-path`).
+- `draw` key track on an `<svg>` or one of its shapes: the stroke draws itself (`draw: 0@0.2s 100@1.6s`). Give the shapes a `stroke` and `fill: none`; the runtime treats each shape as 100 long, so any path works.
+- Scene transitions `wipe` (uncovers the next scene from the left) and `iris` (opens a circle from the centre) join `fade`, `push` and `magic`: `data-transition="iris 700ms"`.
+- Lottie and SVG exports cannot draw masks or dashes: the vector check says so (`mask`), they show the element unmasked and fully stroked; the player, MP4 and GIF draw all of it.
+
+## Cutting to the music: beat references
+
+A piece with music keeps the music's beat table in motion.json (`grid`): `motion_edit setGrid {src: "audio/song.beats.json"}` (or a score file) copies it and places it by the clip's `start` / `offset`. Then any start may say `@beat:16` (the 16th beat, counting from 1), `@bar:5` (the 5th bar's first beat) or `@section:chorus`, with an optional `+200ms`: `data-in="rise 500ms @beat:9"`. They are always the scene's own time, so a scene can be moved or reordered and the cue stays on the music's beat. `snapToBeats {scene, grid: "beat"|"half"|"bar", tolerance}` moves hand-timed starts onto the nearest line and writes them as references; `setSceneDuration {snap: "bar"}` ends a scene on a bar line. Without a grid these references are an error; they never mean a number you have to compute.
+
+## Search the effects before you write one
+
+Before generating a new seekable effect (a `$time` artboard) or a recipe, search what exists: `tingly-design effects list <project> --query "glow ring"` (MCP `effects_list`). It lists the project's `effects/` and the person's own effects (`mine`), each with its knobs (`props`), loop, and `problems`. A fit is adapted, not rewritten: `effects use --effect <n>` (MCP `effects_use`) copies one of theirs into the project's `effects/`, then import the artboard into a scene or apply the recipe. Only when nothing fits, write a new one into `effects/<name>.dc.html` (or `effects/<name>.recipe.json`, see below), with every meaningful knob in `data-props` (they become the Tweaks panel). Saving to "my effects" is the person's choice: never run `effects save` unprompted.
+
+A project recipe is JSON: `{"summary", "roles":[{"name","many"?,"note"}], "params":{"each":{"type":"ms|number|enum","default","min","max","options","note"}}, "ops":[…]}` where each op is a `motion_edit` op and `"$name"` is a role or parameter, `{"$each":"items","do":{op with "$item"}}` repeats, `{"$first":"items"}`, and `{"$add":["$each",200]}` (`$sub $mul $div $mid`). `applyRecipe` with its file name expands it into plain attributes; it cannot reuse a built-in recipe's name.
+
 ## Artboards imported from a canvas (effects)
 
 A person can import an artboard of a canvas project into a piece (import menu → A page from another project). The server copies it, with its sibling artboards and pictures, to `uploads/<canvas>-<board>/` and records it in `motion.json` `imports` (`{path, from, kind, page, board, mode, at, copiedAt}`); the editor puts it on the scene under the playhead:

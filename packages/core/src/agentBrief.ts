@@ -110,7 +110,7 @@ const verifyNote = (cli: string | null, project: string) =>
 
 /** A motion run reads its timing as the player runs it, without a browser (.design/motion-stack.md §7); it still edits the attributes itself. */
 const motionToolsNote = (cli: string, project: string) =>
-  `To read the piece's timing as the player runs it, without a browser: ${cli} motion outline "${project}" --json lists each scene and element with when it is on screen and its data-in / data-out / data-keys / data-stagger / data-split / data-to / data-path, and the pairs a magic move carries, plus the problems and motion-taste warnings; ${cli} motion sample "${project}" --at 1200,2.5s --json says each element's opacity, move, scale, rotation, blur and clip at those times, and its colours, size, state text, split pieces shown and caret when set (numbers are milliseconds from the start of the piece; path moves need layout and are left out). Use them to confirm a timing change does what was asked; write the attributes with Edit as usual.`;
+  `To read the piece's timing as the player runs it, without a browser: ${cli} motion outline "${project}" --json lists each scene and element with when it is on screen and its data-in / data-out / data-keys / data-stagger / data-split / data-to / data-path, and the pairs a magic move carries, plus the problems and motion-taste warnings; ${cli} motion sample "${project}" --at 1200,2.5s --json says each element's opacity, move, scale, rotation, blur and clip at those times, and its colours, size, state text, split pieces shown and caret when set (numbers are milliseconds from the start of the piece; path moves need layout and are left out). Use them to confirm a timing change does what was asked; write the attributes with Edit as usual. ${cli} motion look "${project}" --by beats draws ONE contact sheet PNG of chosen frames (--at 1.2s,3s, --every 1s, or --by beats|scenes|even; --max 12) into renders/look/ and prints its path and the frame list: read the PNG to see the picture and fix what is overlapping, cut off or empty. Before writing a new seekable effect or recipe, search what exists: ${cli} effects list "${project}" --query "words" --json lists the project's effects/ and the person's own (scope mine); ${cli} effects use "${project}" --effect <name> copies one of theirs into this project's effects/ to import or apply. Never save to the person's effects yourself. Beats: a start may say @beat:N, @bar:N or @section:name (plus +200ms) when motion.json has a "grid": copy the music's beat table into it as {"src":"audio/<name>.beats.json","start":<clip start s>,"offset":<clip offset s>,"bpm","beats","downbeats","sections"}; a circle key track (circle: 0@1s 100@2s) is a mask reveal, draw (0→100) draws an SVG stroke, and data-transition may be wipe or iris.`;
 
 /**
  * Said with a message the person sends into a running turn (model-facing, English). The CLI
@@ -246,6 +246,7 @@ export function agentTools(kind: ProjectKind, can: AgentAbilities, scope: AgentS
     can.cli ? 'Bash(node tingly-design.mjs check:*)' : '',
     can.cli ? 'Bash(node tingly-design.mjs export:*)' : '',
     can.cli && kind === 'motion' ? 'Bash(node tingly-design.mjs motion:*)' : '',
+    can.cli && kind === 'motion' ? 'Bash(node tingly-design.mjs effects:*)' : '',
   ].filter(Boolean);
 }
 
