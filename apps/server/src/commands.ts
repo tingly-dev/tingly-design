@@ -356,6 +356,23 @@ export async function check(ctx: Ctx, p: Project, o: { snapshots?: boolean; out?
   return { name: p.name, kind: p.kind, problems, errors: problems.filter((x) => x.level === 'error').length, ...(pictures ? { snapshots: pictures } : {}) };
 }
 
+/** Every `$time` artboard (matching `pick`) shown at a moment and reached by playing: a board that comes out differently is a `seek` warning against its file. */
+async function boardSeeks(p: Project, problems: ProjectProblem[], pick: (file: string) => boolean, runtime: string, t: ReturnType<typeof translator>): Promise<void> {
+  const { checkBoardSeeks, timeBoards } = await import('./boardSeek');
+  const all = Object.fromEntries(Object.entries(await texts(p.dir)).filter(([f]) => f.endsWith('.dc.html')));
+  const boards = timeBoards(all).filter(pick);
+  if (!boards.length) return;
+  try {
+    for (const r of await checkBoardSeeks({ dir: p.dir, runtime, files: Object.fromEntries(boards.map((f) => [f, all[f]])) })) {
+      if (!r.ok) problems.push({ level: 'warning', file: r.file, code: 'seek', params: { count: r.total - r.same, total: r.total, at: r.at } });
+    }
+  } catch (e) {
+    const { RenderError } = await import('./render');
+    if (e instanceof RenderError && e.code === 'no-renderer') throw await noRenderer(t);
+    problems.push({ level: 'error', file: p.name, code: 'snapshot', message: (e as Error).message });
+  }
+}
+
 /**
  * The half of `check` that looks: every board, slide, tab, design-system view or motion cover drawn
  * as the Export menu draws it, and the pictures kept for whoever checks (an agent reads them back).
@@ -384,11 +401,13 @@ async function snapshots(ctx: Ctx, p: Project, problems: ProjectProblem[], out?:
         fail(`motion.json#${format}`, (e as Error).message);
       }
     }
+    await boardSeeks(p, problems, (f) => f.startsWith('effects/'), runtime, t);
     return { dir, files };
   }
   // boards and slides are their own size, so text past the edge is lost; a dashboard or a view scrolls
   const { files, failed, issues = [], layout = [] } = await runPage(ctx, p, await pageJobs(p, 'png', pick, !Object.values(pick).some((v) => v?.trim())), dir, undefined, { fixed: KIND_CLI[p.kind].fixed, page: KIND_CLI[p.kind].page, slide: KIND_CLI[p.kind].deck });
   for (const f of failed) fail(f.what, f.error);
+  if (p.kind === 'design') await boardSeeks(p, problems, () => true, resolve(SANDBOX_DIST, 'motion.js'), t);
   // a board that threw or a picture that never came still draws something; the picture alone would not say why
   const where = await frameFiles(p);
   const before = problems.length;

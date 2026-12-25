@@ -167,7 +167,7 @@ Options:
     snapshot: 'could not be drawn: {{message}}',
     pageError: 'threw while the editor showed it: {{message}}',
     notLoaded: 'asked for something that did not load: {{message}}',
-    seek: '{{count}} of {{total}} frames come out different when shown again (most at {{at}} ms): something in a scene reads the clock, draws at random or animates on its own, so the video will not match the preview',
+    seek: '{{count}} of {{total}} frames come out different when shown again (most at {{at}} ms): something in a scene or an artboard reads the clock, draws at random or animates on its own, so the video will not match the preview',
   },
   scoreOff: 'Soundtrack scores are not switched on; set experimental.score in the config file, or DC_EXPERIMENTAL=score.',
   scoreUsage: 'Usage: score <render|beats> <project> <scores/name.score.json> [--out file.wav], or score fit <project> [--at 6s,12.5s] [--bpm 80-140]',

@@ -1,5 +1,5 @@
 import type { Context, Hono } from 'hono';
-import { editMotion, isMotionFile, isRecipePath, type MotionEditError, type MotionEditResult } from '@dc/core';
+import { editMotion, isBeatsPath, isMotionFile, isRecipePath, type MotionEditError, type MotionEditResult } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
 import { activeDelegates } from '../delegate';
 import { publish, record } from '../hub';
@@ -25,7 +25,7 @@ export async function applyMotionEdit(name: string, ops: unknown, o: { dry?: boo
   return withLock(name, async () => {
     const all = await readFolder(projectDir(name));
     const files: Record<string, string> = {};
-    for (const [path, f] of Object.entries(all)) if (isMotionFile(path) || isRecipePath(path)) files[path] = f.content;
+    for (const [path, f] of Object.entries(all)) if (isMotionFile(path) || isRecipePath(path) || isBeatsPath(path)) files[path] = f.content;
     const r = editMotion(files, ops);
     if (!r.ok || o.dry) return r;
     for (const [path, content] of Object.entries(r.files)) {

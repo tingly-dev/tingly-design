@@ -22,6 +22,8 @@ import {
   isLayoutFile,
   isDeckCss,
   isMotionFile,
+  isEffectFile,
+  isBeatsPath,
   CONTENT_FILE,
   isPptxImportPath,
   isSlideFile,
@@ -76,7 +78,7 @@ export function showPath(abs: string): string {
 export function safeRel(rel: string): string {
   const r = rel.replace(/\\/g, '/').replace(/^\.\//, '');
   if (r === CANVAS_FILE || isBoardFile(r) || r === DECK_FILE || isDeckCss(r) || isSlideFile(r) || isLayoutFile(r)) return r;
-  if (isDashFile(r) || isDocFile(r) || isMotionFile(r)) return r;
+  if (isDashFile(r) || isDocFile(r) || isMotionFile(r) || isEffectFile(r) || isBeatsPath(r)) return r;
   // an adopted work's copy and values by key, any kind (.design/content-i18n.md §13)
   if (r === CONTENT_FILE) return r;
   // a dashboard frozen into a slide's folder: the one text file of a linked page that is not an artboard

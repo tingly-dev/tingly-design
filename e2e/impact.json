@@ -1099,6 +1099,32 @@
         "preview",
         "launcher"
       ]
+    },
+    {
+      "area": "motion/p1-enhancements",
+      "why": "Project recipes, the effects catalog, beat references and snapping, circle masks, stroke draw, iris and wipe, and the seek gate for $time boards, through the agent's tools and the command line",
+      "baseline": false,
+      "paths": [
+        "packages/core/src/recipeFile.ts",
+        "packages/core/src/effects.ts",
+        "packages/core/src/beatGrid.ts",
+        "packages/core/src/motionRecipe.ts",
+        "packages/core/test/beatGrid.test.ts",
+        "packages/core/test/motionPrimitives.test.ts",
+        "packages/core/test/effects.test.ts",
+        "packages/sandbox/test/beatsAgreement.test.ts",
+        "packages/sandbox/test/masksAgreement.test.ts",
+        "apps/server/src/effects.ts",
+        "apps/server/src/boardSeek.ts",
+        "apps/server/test/boardSeek.test.ts",
+        "apps/server/test/effects.test.ts",
+        "e2e/motion_p1.py"
+      ],
+      "suites": [
+        "motion_p1",
+        "motion_flow",
+        "check_snapshots"
+      ]
     }
   ],
   "nightlyOnly": {

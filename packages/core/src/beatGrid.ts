@@ -19,6 +19,9 @@ export interface BeatTable {
   sections: { name: string; at: number; end?: number; energy?: number }[];
 }
 
+/** A beat table a project keeps: `audio/<name>.beats.json`. */
+export const isBeatsPath = (p: string): boolean => /^audio\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,120}\.beats\.json$/.test(p);
+
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const list = (v: unknown): number[] | null => (Array.isArray(v) && v.every(num) ? [...(v as number[])].sort((a, b) => a - b) : null);
 
