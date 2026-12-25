@@ -39,6 +39,21 @@ describe('score renderer', () => {
     expect(sha(c.left)).not.toBe(sha(a.left));
   }, 60_000);
 
+  it('sounds exactly as the first bank did for the instruments it had (old pieces keep their sound)', async () => {
+    const a = await renderScore(INPUT, bank);
+    // the left channel's SHA-1 when rendered with the 14-preset bank this one grew from
+    expect(sha(a.left)).toBe('bab3b731885c644a9b0623f97ee99c13114087ca');
+  }, 60_000);
+
+  it('has every instrument the format names, and a level or filter move is heard', async () => {
+    const mk = (controls?: ScoreRenderInput['controls']): ScoreRenderInput => ({ duration: 2, parts: [{ program: 122, drums: false, vol: 1, pan: 0 }], events: [{ at: 0, dur: 2, part: 0, note: 57, vel: 0.9 }], controls, master: { volume: 0.8, fadeOut: 0, reverb: 0 } });
+    const plain = await renderScore(mk(), bank);
+    const swelled = await renderScore(mk([{ at: 0, part: 0, cc: 11, value: 20 }, { at: 1, part: 0, cc: 11, value: 127 }, { at: 0, part: 0, cc: 74, value: 10 }]), bank);
+    expect(sha(swelled.left)).not.toBe(sha(plain.left));
+    const rms = (r: Float32Array, a: number, b: number) => Math.sqrt(r.slice(a, b).reduce((n, v) => n + v * v, 0) / (b - a));
+    expect(rms(swelled.left, 44100, 88200)).toBeGreaterThan(rms(swelled.left, 0, 44100));
+  }, 60_000);
+
   it('writes a 16-bit stereo WAV of the right length', async () => {
     const wav = new Uint8Array(scoreToWav(await renderScore({ ...INPUT, duration: 1 }, bank)));
     expect(String.fromCharCode(...wav.slice(0, 4))).toBe('RIFF');
@@ -80,4 +95,29 @@ describe('a score file on disk', () => {
     expect(mixed.audio[1]).toMatchObject({ volume: 0.5 });
     await expect(renderScoreFile(dir, 'scores/bad.score.json')).rejects.toBeInstanceOf(ScoreError);
   }, 60_000);
+});
+
+describe('the bank holds every instrument of the format', () => {
+  it('has a preset for each program and kit SCORE_INSTRUMENTS names', async () => {
+    const { SCORE_INSTRUMENTS } = await import('@dc/core');
+    const { SoundBankLoader } = await import('spessasynth_core');
+    const loaded = SoundBankLoader.fromArrayBuffer(bank);
+    for (const [name, i] of Object.entries(SCORE_INSTRUMENTS) as [string, { program: number; drums?: true }][]) {
+      const has = loaded.presets.some((p) => (i.drums ? p.isGMGSDrum && p.program === i.program : !p.isGMGSDrum && p.bankMSB === 0 && p.program === i.program));
+      expect(has, name).toBe(true);
+    }
+  });
+});
+
+describe('the skill recipes render', () => {
+  it('each recipe makes sound', async () => {
+    const { readdirSync } = await import('node:fs');
+    const { expandScore, parseScore } = await import('@dc/core');
+    const dir = new URL('../../../.claude/skills/motion/reference/score-recipes/', import.meta.url);
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.score.json'))) {
+      const r = await renderScore(expandScore(parseScore(readFileSync(new URL(f, dir), 'utf8'))!), bank);
+      const peak = r.left.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      expect(peak, f).toBeGreaterThan(0.1);
+    }
+  }, 120_000);
 });

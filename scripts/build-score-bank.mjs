@@ -18,8 +18,8 @@ const SHA256 = '5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3
 const OUT = new URL('../packages/export/assets/score-bank.sf3', import.meta.url);
 
 // General MIDI programs and drum kits; keep in step with SCORE_INSTRUMENTS
-const MELODIC = [4, 14, 24, 38, 39, 45, 80, 81, 89, 94, 98];
-const DRUMS = [0, 24, 25];
+const MELODIC = [4, 14, 24, 38, 39, 45, 80, 81, 89, 94, 98, 49, 48, 44, 42, 46, 56, 57, 60, 62, 52, 53, 54, 47, 116, 55, 9, 11, 12, 8, 10, 108, 115, 118, 97, 119, 122, 121];
+const DRUMS = [0, 24, 25, 48];
 
 const arg = process.argv[2];
 const bytes = arg ? readFileSync(arg) : Buffer.from(await (await fetch(URL_ORIGINAL)).arrayBuffer());
