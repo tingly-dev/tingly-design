@@ -120,3 +120,35 @@ export function gridLines(g: SceneGrid, density: 'beat' | 'half' | 'bar', durati
     });
   return out.sort((a, b) => a.at - b.at);
 }
+
+export interface GridTick {
+  /** Ms on the axis the grid was placed on. */
+  at: number;
+  kind: 'beat' | 'bar' | 'section';
+  /** The bar's number (counting from 1) for `bar`. */
+  n?: number;
+  name?: string;
+}
+
+/**
+ * What the timeline draws for a beat grid inside `from … to`: every beat, every bar line (a beat that
+ * starts a bar is the bar, not a second tick) and the sections. Sorted by time.
+ */
+export function gridTicks(g: SceneGrid | undefined, from: number, to: number): GridTick[] {
+  if (!g) return [];
+  const inside = (t: number) => t >= from && t <= to;
+  const out: GridTick[] = [];
+  const bars = new Set<number>();
+  g.downbeats.forEach((at, i) => {
+    bars.add(Math.round(at));
+    if (inside(at)) out.push({ at, kind: 'bar', n: i + 1 });
+  });
+  for (const at of g.beats) if (inside(at) && !bars.has(Math.round(at))) out.push({ at, kind: 'beat' });
+  for (const s of g.sections) if (inside(s.at)) out.push({ at: s.at, kind: 'section', name: s.name });
+  return out.sort((a, b) => a.at - b.at || (a.kind === 'section' ? -1 : 1));
+}
+
+/** Every time a drag may snap to: the beats, bar lines and section starts inside `from … to`, in ms, sorted and without repeats. */
+export function gridSnapPoints(g: SceneGrid | undefined, from: number, to: number): number[] {
+  return [...new Set(gridTicks(g, from, to).map((t) => t.at))].sort((a, b) => a - b);
+}
