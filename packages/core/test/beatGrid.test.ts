@@ -120,3 +120,13 @@ describe('motion_look picks the frames', () => {
     expect(lookFrames(gridded(), { by: 'scenes', max: 1 }).frames).toHaveLength(1);
   });
 });
+
+describe('the check reads the grid too', () => {
+  it('a start on a beat is no problem when motion.json has the grid, and an error when it has not', async () => {
+    const { checkProject } = await import('../src');
+    const bare = { 'motion.json': MOTION, 'scenes/a.html': A, 'scenes/b.html': B };
+    expect(checkProject('motion', bare).map((p) => `${p.file}: ${p.message ?? p.code}`).join('\n')).toContain('no beat grid');
+    const gridded = { ...bare, ...ok(editMotion({ ...bare, 'audio/song.beats.json': JSON.stringify(table) }, [{ op: 'setGrid', src: 'audio/song.beats.json' }])).files };
+    expect(checkProject('motion', gridded).filter((p) => p.level === 'error')).toEqual([]);
+  });
+});

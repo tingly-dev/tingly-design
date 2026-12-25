@@ -1684,7 +1684,7 @@ export function sceneBaseCss(w: number, h: number, css: string): string {
  * (motion transitions take a duration, so the slide rule for them is left
  * out) and the timing rules, each tied to the element it is about.
  */
-export function checkScene(doc: DcDoc, id: string, duration?: number): SlideIssue[] {
+export function checkScene(doc: DcDoc, id: string, duration?: number, grid?: SceneGrid): SlideIssue[] {
   const out = checkSlide(doc, id).filter((i) => !i.message.startsWith('data-transition is'));
   const section = doc.elements.find((e) => e.tag === 'section' && !e.parent);
   if (!section) return out;
@@ -1698,6 +1698,7 @@ export function checkScene(doc: DcDoc, id: string, duration?: number): SlideIssu
   const plan = planScene(
     els.map((e) => ({ tag: e.tag, attrs: Object.fromEntries(e.attrs.map((a) => [a.name, a.value])), text: leafText(e), ...(e.parent && at.has(e.parent) ? { parent: at.get(e.parent)! } : {}) })),
     duration ?? parseTime(attr(section, 'data-duration')) ?? DEFAULT_SCENE_MS,
+    grid,
   );
   for (const i of plan.issues) out.push({ tid: els[i.index].tid, level: i.level, message: `<${els[i.index].tag}> ${i.message}` });
   return out;

@@ -16,6 +16,7 @@ import { DS_INDEX, DS_TOKENS, componentNames, dsEditing, parseDsIndex, resolveTo
 import { themeRecordOf } from './theme';
 import { DOC_INDEX, parseDoc, tabFile, tabOrder, wordCount } from './docs';
 import { INDEX_FILE } from './launcher';
+import { sceneGridOf } from './beatGrid';
 import { MOTION_FILE, hardCuts, motionTimeline, parseMotion, sceneFile, sceneTiming, checkScene, speedOf } from './motion';
 import { checkScrollScene } from './motionScrollCheck';
 import { audioIssues } from './motionAudio';
@@ -343,6 +344,8 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
     const m = parseMotion(files[MOTION_FILE]);
     const formats = (json(files[MOTION_FILE]) as { formats?: unknown } | undefined)?.formats;
     if (formats && typeof formats === 'object') for (const [name, f] of Object.entries(formats)) badSize(out, MOTION_FILE, `formats.${name}`, (f as { size?: unknown } | null)?.size ?? null);
+    // the beat grid in each scene's own time, for `@beat:N` starts
+    const gridLine = m.grid ? motionTimeline(m.order.filter((x) => files[sceneFile(x)] !== undefined).map((x) => ({ id: x, ...sceneTiming(files[sceneFile(x)]) }))) : null;
     for (const id of m.order) {
       const f = sceneFile(id);
       if (files[f] === undefined) missing(MOTION_FILE, f);
@@ -350,7 +353,7 @@ const CHECK: Record<ProjectKind, (c: CheckCtx) => void> = {
         {
           const doc = parseDc(files[f]);
           // a scrolled page also has its layout read: what covers what, what runs past the edge, empty stretches
-          issues(f, [...checkScene(doc, id), ...checkScrollScene(doc, m.formats)]);
+          issues(f, [...checkScene(doc, id, undefined, gridLine ? sceneGridOf(m.grid, gridLine.scenes.find((w) => w.id === id)?.start ?? 0, speedOf(m.speed)) : undefined), ...checkScrollScene(doc, m.formats)]);
         }
         // a hand-written seekable embed is drawn at any moment by export: it may not run on a clock of its own
         for (const m of files[f].matchAll(/<x-embed\b[^>]*\bdata-seek\b[^>]*>[\s\S]*?<\/x-embed>/g)) {

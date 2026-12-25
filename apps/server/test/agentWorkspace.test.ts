@@ -60,6 +60,16 @@ describe('the agent workspace', () => {
       const edit = run(['motion', 'edit', piece, '--ops', '[]']);
       expect(edit.status).toBe(2);
       expect(edit.stderr).toContain('usage');
+      // the effects catalog may be searched and used, never saved to "my effects" (the person's choice); look takes its own options only
+      const list = run(['effects', 'list', piece, '--json']);
+      expect(list.status, list.stderr).toBe(0);
+      expect(JSON.parse(list.stdout)).toHaveProperty('effects');
+      const save = run(['effects', 'save', piece, '--effect', 'x']);
+      expect(save.status).toBe(2);
+      expect(save.stderr).toContain('usage');
+      const out = run(['motion', 'look', piece, '--out', '/tmp/x.png']);
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('option not allowed');
     } finally {
       workspace.cleanup();
       rmSync(tmp, { recursive: true, force: true });
