@@ -176,6 +176,8 @@ Go 行数更多有语言本身的原因（错误处理、`os.Root`），不能�
 
 **R8 预算（警告，不失败）。** `script/check/arch/budget.json` 给评审点名的 9 个大文件设行数上限（现状 +10%，`runtime.tsx` 1900、`motion.ts` 1850、`convert.ts` 1600、`pptxChart.ts` 1450、`pptx.ts` 1350、`linked.go` 与 `commands.ts` 1300、`motionEdit.ts` 1250、`pptxDom.ts` 1100）。`script/check/architecture` 只在**这次改动把文件从上限内带过上限**时输出一行 `[budget] …` 警告（与 merge-base 比较；已经超限的不再提示；没有 main 可比时静默）。
 
+**前端的第三轮**（R11 起）在 [frontend-refactor-2026-12.md](./frontend-refactor-2026-12.md)。
+
 **明确不做**：拆 `runtime.tsx`、`motion.ts`、`pptx*`、`convert.ts`、`commands.ts`（原则：大不是理由）；拆 core 成多个包（SDK 导出检查要重做，且无收益）；把 Node 的渲染搬进 Go（要 Chrome/ffmpeg，是有意的 Node 独占）；把 `cli.ts`/`mcp.ts` 合并（`commands.ts` 已经是共享的一份）；给 `Record<ProjectKind, …>` 的 32 张表再加一层抽象（它们是编译期穷尽检查，正是想要的）。
 
 ## 5. 建议顺序
