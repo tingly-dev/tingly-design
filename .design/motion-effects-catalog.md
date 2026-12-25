@@ -1,6 +1,6 @@
 # 效果目录
 
-状态：已实施（核心、服务端、CLI / MCP / HTTP）；编辑器里"保存到我的效果"的入口未做。上位设计：`motion-enhancement-2026-12.md` §3.5、§9。
+状态：已实施（核心、服务端、CLI / MCP / HTTP、编辑器的“效果”页签）；画板效果在列表里直接放进场景、缩略图未做。上位设计：`motion-enhancement-2026-12.md` §3.5、§9。
 
 ## 问题
 
@@ -20,8 +20,17 @@ Agent 能为一个场景写任意 `$time` 画板，但每次从零写既慢又�
 
 CLI `tingly-design effects <list|save|use> [project] [--query q] [--scope project|mine|all] [--effect n]`；MCP `effects_list`（只读）、`effects_use`；HTTP `GET /api/projects/:p/effects`、`POST …/effects/save|use`。
 
+## 编辑器里的“效果”页签
+
+动效右侧面板的一个页签（`PanelTab: 'effects'`，只有动效有；设计稿在 UI 画布的 `MotionEffects` 板）。一份列表合并三处：编辑器自带的配方（core `RECIPES`，本地、永远有）、项目的 `effects/`、用户的“我的效果”（后两者走 `GET /api/projects/:p/effects`，能力键 `motionEffects`，没有就只剩内置）。搜索与来源筛选在客户端按 core 的 `searchEffects` 做，一份逻辑。
+
+- **应用**：配方的参数由它自己的 `params` 表生成字段（数字带单位、枚举是菜单，即它的 Tweaks）；选中的元素按顺序填角色（最后一个多选角色吃掉其余），元素需要有 `id`；调用的是 core 的 `editMotion`（和命令行、agent 同一段代码），变化的文件作为一个撤销组写入。项目自己的配方文件从编辑器已有的文件里读，不另开路由。
+- **保存**：行菜单的“保存到我的效果”“用到本项目”“用我的效果更新”调 `POST …/effects/save|use`，永远由人点，不自动；有问题的效果不能保存。
+- **Viewer / Editor 同一份实现**：写入按钮看 `editability()`，查看模式下只可浏览与搜索。
+- 画板效果（`$time` 画板）在列表里可找、可保存、可使用；放进场景仍由 agent 通过 embed 做。
+
 ## 未决
 
-- 编辑器里的"保存到我的效果"菜单项与效果面板（缩略图 poster 由 Chrome 生成）。
+- 画板效果在列表里直接放进场景（embed 目前只能指向 `uploads/`）；缩略图 poster 由 Chrome 生成。
 - Go 后端的目录路由（只读写文件，应与 Node 同形）。
 - 效果包（整目录 zip）分发。

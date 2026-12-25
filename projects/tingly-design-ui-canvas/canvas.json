@@ -306,6 +306,13 @@
       "w": 1720,
       "h": 560,
       "title": "Motion beat ticks"
+    },
+    "MotionEffects.dc.html": {
+      "x": 3600,
+      "y": 8080,
+      "w": 1720,
+      "h": 880,
+      "title": "Motion effects"
     }
   },
   "order": [
@@ -351,7 +358,8 @@
     "CrossKind.dc.html",
     "CanvasSections.dc.html",
     "MarkdownFile.dc.html",
-    "MotionBeatTicks.dc.html"
+    "MotionBeatTicks.dc.html",
+    "MotionEffects.dc.html"
   ],
   "notes": {
     "t0": {
