@@ -178,7 +178,7 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
 function creditedRun(list: DelegateState[]): number {
   for (let i = list.length - 1; i >= 0; i--) {
     const d = list[i];
-    if (d.state === 'start' || d.state === 'progress' || (d.endedAt && Date.now() - d.endedAt < 2000)) return i;
+    if (isRunning(d) || (d.endedAt && Date.now() - d.endedAt < 2000)) return i;
   }
   return -1;
 }

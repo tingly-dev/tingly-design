@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { bindWindowDrag } from '../windowDrag';
 import { roleOf, rootElement, sandboxDoc, retypeKind, setPropDefault, tweakTextBinding, lockAxis, readModifiers, type BoardEntry, type FromRuntime, type RootMeasure, type ToRuntime, MAX_SCALE, MIN_SCALE } from '@dc/core';
 import { canvasOf, display, parsed, toast, useStore } from '../../store';
+import { isRunning } from '../../store/agent';
 import { edit, editElement, retypeText } from '../../editEngine';
 import { currentView, flushView, gotoBoard } from './view';
 import { insertHtml } from '../../insert';
@@ -47,7 +48,7 @@ export const BoardView = memo(function BoardView({ file, entry }: { file: string
   const pendingEdit = useRef<number | null>(null);
   const source = useStore((s) => display(s, file));
   const drafting = useStore((s) => s.drafts[file] !== undefined);
-  const claudeOn = useStore((s) => s.delegates.some((d) => (d.state === 'start' || d.state === 'progress') && d.files.includes(file)));
+  const claudeOn = useStore((s) => s.delegates.some((d) => isRunning(d) && d.files.includes(file)));
   const mode = useStore((s) => s.mode);
   const tool = useStore((s) => s.tool);
   const project = useStore((s) => s.project);

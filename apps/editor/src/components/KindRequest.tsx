@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { interjectDelegate } from '../claude';
 import { useStore } from '../store';
-import type { LastRun } from '../store/agent';
+import { isRunning, type LastRun } from '../store/agent';
 
 /**
  * The parts of the shared request bar that every kind handing work to Claude Code writes the same
@@ -14,7 +14,7 @@ import type { LastRun } from '../store/agent';
 export function useKindRequest() {
   const { t } = useTranslation();
   const health = useStore((s) => s.health);
-  const active = useStore((s) => [...s.delegates].reverse().find((d) => d.state === 'start' || d.state === 'progress'));
+  const active = useStore((s) => [...s.delegates].reverse().find(isRunning));
   const noCli = health?.claudeCli === false;
   return {
     noCli,
