@@ -1585,6 +1585,109 @@ body.resizing-band iframe {
   font-variant-numeric: tabular-nums;
 }
 
+/* the Effects tab of the motion inspector: recipes and the person's effects in one searchable list (.design/motion-effects-catalog.md) */
+.fxpane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 16px;
+}
+
+.fxlist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fxrow {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+}
+
+.fxrow.open {
+  border-color: var(--accent);
+}
+
+.fxhead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fxname {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fxbadge {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.fxbadge.mine,
+.fxbadge.update {
+  background: var(--accent-soft, #e0e7ff);
+  color: var(--accent);
+}
+
+.fxdesc {
+  margin: 4px 0 0;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.fxproblem {
+  margin: 4px 0 0;
+  color: var(--danger, #b91c1c);
+  font-size: 11px;
+}
+
+.fxbody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.fxfield {
+  display: grid;
+  grid-template-columns: 1fr 96px 22px;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.fxfield i {
+  color: var(--faint);
+  font-style: normal;
+  font-size: 11px;
+}
+
+.fxapply {
+  align-self: flex-start;
+}
+
 /* the music's beat grid on the ruler: a beat is a short line, a bar line taller and numbered, a section the accent with its name */
 .mruler b.mgt {
   position: absolute;

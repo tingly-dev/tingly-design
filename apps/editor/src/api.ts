@@ -108,6 +108,8 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'archive': return supports('archive') || supports('archiveFull');
     case 'logExport': return supports('export');
     case 'query': return supports('query');
+    case 'effects': return supports('motionEffects');
+    case 'effectSave': case 'effectUse': return supports('motionEffects') && supports('write');
     case 'convertMotion': return supports('convertMotion') && supports('write');
     case 'dsCheck': case 'dsSource': return supports('designSystems');
     case 'installDs': case 'uninstallDs': return supports('designSystems') && supports('write');

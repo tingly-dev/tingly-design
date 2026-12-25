@@ -10,6 +10,7 @@ export default {
     tweaks: '微调',
     theme: '主题',
     files: '文件',
+    effects: '效果',
     content: '内容',
   },
   source: {

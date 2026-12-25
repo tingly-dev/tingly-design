@@ -7,6 +7,7 @@ export default {
     tweaks: 'Tweaks',
     theme: 'Theme',
     files: 'Files',
+    effects: 'Effects',
     content: 'Content',
   },
   source: {
