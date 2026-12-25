@@ -7,12 +7,11 @@
  */
 import { checkProject, layoutProbe, type LayoutFinding, type ProjectProblem } from '@dc/core';
 import { api } from '../../api';
-import { display, useStore, canvasOf } from '../../store';
+import { display, useStore, canvasOf, type State } from '../../store';
+import { selfCheckWatcher } from '../selfCheckWatch';
 import { htmlToPng } from '../../imageExport';
 import { snapshotBoard } from './boardExport';
 
-/** How long the files must stay still before the canvas is looked at: Claude writes an artboard in a few edits. */
-const SETTLE = 1500;
 /** Pictures are for reading, not printing: half the artboard's size. */
 const SCALE = 0.5;
 
@@ -30,14 +29,8 @@ interface CanvasRuns {
   looks: CanvasLook[];
 }
 
-type State = ReturnType<typeof useStore.getState>;
-
 const looked = new Map<string, { source: string; look: CanvasLook }>();
 let taken = new Set<string>();
-let timer = 0;
-let busy = false;
-let again = false;
-let run: string | null = null;
 let last = '';
 
 /** The text of every file the project holds, as `checkProject` reads it. */
@@ -85,68 +78,33 @@ async function lookAt(project: string, file: string): Promise<CanvasLook | null>
 }
 
 /** Look at every artboard that changed since it was last looked at, then write the report. */
-async function check(): Promise<void> {
-  if (busy) return void (again = true);
-  busy = true;
-  try {
-    const s = useStore.getState();
-    const project = s.project;
-    if (!project || s.kind !== 'design') return;
-    const files = Object.keys(s.files).filter((f) => /\.dc\.html$/i.test(f) && !f.includes('/'));
-    for (const f of [...looked.keys()]) if (!files.includes(f)) looked.delete(f);
-    let changed = false;
-    for (const file of files) {
-      const source = display(s, file);
-      if (source === undefined || looked.get(file)?.source === source) continue;
-      const look = await lookAt(project, file).catch(() => null);
-      if (look) looked.set(file, { source, look });
-      else looked.delete(file);
-      changed = true;
-    }
-    const problems = checkProject('design', filesOf(s));
-    const looks = files.map((f) => looked.get(f)?.look).filter((x): x is CanvasLook => !!x);
-    const signature = JSON.stringify({ problems, looks });
-    if (!changed && signature === last) return;
-    last = signature;
-    const report: CanvasRuns = { at: new Date().toISOString(), kind: 'design', problems, looks };
-    await api.writeRuns(project, report).catch(() => {});
-  } finally {
-    busy = false;
-    if (again) {
-      again = false;
-      schedule();
-    }
+async function check(s: State, project: string): Promise<void> {
+  const files = Object.keys(s.files).filter((f) => /\.dc\.html$/i.test(f) && !f.includes('/'));
+  for (const f of [...looked.keys()]) if (!files.includes(f)) looked.delete(f);
+  let changed = false;
+  for (const file of files) {
+    const source = display(s, file);
+    if (source === undefined || looked.get(file)?.source === source) continue;
+    const look = await lookAt(project, file).catch(() => null);
+    if (look) looked.set(file, { source, look });
+    else looked.delete(file);
+    changed = true;
   }
+  const problems = checkProject('design', filesOf(s));
+  const looks = files.map((f) => looked.get(f)?.look).filter((x): x is CanvasLook => !!x);
+  const signature = JSON.stringify({ problems, looks });
+  if (!changed && signature === last) return;
+  last = signature;
+  const report: CanvasRuns = { at: new Date().toISOString(), kind: 'design', problems, looks };
+  await api.writeRuns(project, report).catch(() => {});
 }
 
-function schedule(): void {
-  clearTimeout(timer);
-  timer = window.setTimeout(() => void check(), SETTLE);
+/** Forget what was looked at: a new run, or the canvas closes. */
+function reset(): void {
+  looked.clear();
+  taken = new Set();
+  last = '';
 }
-
-/** A Claude Code run on this project is under way. */
-const working = () => useStore.getState().delegates.some((d) => d.state === 'start' || d.state === 'progress');
 
 /** Watch the open canvas while Claude Code works on it (and once more as a run ends). */
-export function watchCanvas(): () => void {
-  const stop = useStore.subscribe((s, prev) => {
-    if (s.kind !== 'design') return;
-    const now = s.delegates.find((d) => d.state === 'start' || d.state === 'progress')?.id ?? null;
-    if (now && now !== run) {
-      run = now;
-      looked.clear();
-      taken = new Set();
-      last = '';
-    }
-    const ended = !now && prev.delegates.some((d) => d.state === 'start' || d.state === 'progress');
-    if ((working() && s.files !== prev.files) || (now && !prev.delegates.some((d) => d.id === now)) || ended) schedule();
-  });
-  return () => {
-    stop();
-    clearTimeout(timer);
-    looked.clear();
-    taken = new Set();
-    last = '';
-    run = null;
-  };
-}
+export const watchCanvas = selfCheckWatcher(useStore, { kind: 'design', check, reset });

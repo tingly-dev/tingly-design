@@ -8,10 +8,9 @@
 import { scoreEnabled } from '../../experimental';
 import { checkProject, type ProjectProblem } from '@dc/core';
 import { api } from '../../api';
-import { display, useStore } from '../../store';
+import { display, useStore, type State } from '../../store';
+import { selfCheckWatcher } from '../selfCheckWatch';
 
-/** How long the files must stay still before the piece is checked. */
-const SETTLE = 1500;
 
 interface MotionRuns {
   at: string;
@@ -19,12 +18,6 @@ interface MotionRuns {
   problems: ProjectProblem[];
 }
 
-type State = ReturnType<typeof useStore.getState>;
-
-let timer = 0;
-let busy = false;
-let again = false;
-let run: string | null = null;
 let last = '';
 
 function filesOf(s: State): Record<string, string> {
@@ -36,53 +29,21 @@ function filesOf(s: State): Record<string, string> {
   return files;
 }
 
-async function check(): Promise<void> {
-  if (busy) return void (again = true);
-  busy = true;
-  try {
-    const s = useStore.getState();
-    const project = s.project;
-    if (!project || s.kind !== 'motion') return;
-    const files = filesOf(s);
-    const problems = checkProject('motion', files, { scores: scoreEnabled() });
-    // a new "at" on every change, even when the problems are the same: the run waits for a report newer than its edit
-    const signature = JSON.stringify(files);
-    if (signature === last) return;
-    last = signature;
-    const report: MotionRuns = { at: new Date().toISOString(), kind: 'motion', problems };
-    await api.writeRuns(project, report).catch(() => {});
-  } finally {
-    busy = false;
-    if (again) {
-      again = false;
-      schedule();
-    }
-  }
+async function check(s: State, project: string): Promise<void> {
+  const files = filesOf(s);
+  const problems = checkProject('motion', files, { scores: scoreEnabled() });
+  // a new "at" on every change, even when the problems are the same: the run waits for a report newer than its edit
+  const signature = JSON.stringify(files);
+  if (signature === last) return;
+  last = signature;
+  const report: MotionRuns = { at: new Date().toISOString(), kind: 'motion', problems };
+  await api.writeRuns(project, report).catch(() => {});
 }
 
-function schedule(): void {
-  clearTimeout(timer);
-  timer = window.setTimeout(() => void check(), SETTLE);
+/** Forget the last report: a new run, or the piece closes. */
+function reset(): void {
+  last = '';
 }
-
-const working = () => useStore.getState().delegates.some((d) => d.state === 'start' || d.state === 'progress');
 
 /** Watch the open motion piece while Claude Code works on it (and once more as a run ends). */
-export function watchMotion(): () => void {
-  const stop = useStore.subscribe((s, prev) => {
-    if (s.kind !== 'motion') return;
-    const now = s.delegates.find((d) => d.state === 'start' || d.state === 'progress')?.id ?? null;
-    if (now && now !== run) {
-      run = now;
-      last = '';
-    }
-    const ended = !now && prev.delegates.some((d) => d.state === 'start' || d.state === 'progress');
-    if ((working() && s.files !== prev.files) || (now && !prev.delegates.some((d) => d.id === now)) || ended) schedule();
-  });
-  return () => {
-    stop();
-    clearTimeout(timer);
-    last = '';
-    run = null;
-  };
-}
+export const watchMotion = selfCheckWatcher(useStore, { kind: 'motion', check, reset });
