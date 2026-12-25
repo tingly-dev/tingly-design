@@ -164,6 +164,18 @@ def main():
     else:
         print('SKIP motion look: ' + (err or out)[:200])
 
+    # 4c. loops and text effects, written out as plain attributes
+    ok, r = edit([
+        {'op': 'applyRecipe', 'scene': 'intro', 'recipe': 'breathe', 'targets': {'items': ['i1']}, 'params': {'amount': 0.1, 'period': 800}},
+        {'op': 'applyRecipe', 'scene': 'intro', 'recipe': 'scramble', 'targets': {'title': 'title'}, 'params': {'start': 200, 'duration': 600, 'step': 100}},
+    ])
+    src = read(DIR, 'scenes/intro.html')
+    check('breathe repeats its cycle as plain keys and scramble writes data-to steps', ok and 'scale: 1@' in src and 'data-to="@200ms' in src.replace('&quot;', '"'), r)
+    ok, s = rpc('motion_sample', {'project': NAME, 'at': [800, 1600]})
+    frames = s.get('frames', []) if ok else []
+    sc = [next((e for e in f['scenes'][0]['elements'] if e.get('id') == 'i1'), {}).get('scale', 1) for f in frames]
+    check('motion_sample reads the loop at its peak and back at rest', len(sc) == 2 and abs(sc[0] - 1.1) < 0.01 and abs(sc[1] - 1) < 0.01, sc)
+
     # 5. the exact renderer's seek check over the piece and over the effect board
     code, out, err = cli('check', DIR, '--snapshots', '--json')
     if code == 0 or out.strip().startswith('{'):

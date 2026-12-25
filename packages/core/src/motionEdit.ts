@@ -41,6 +41,7 @@ import {
   perspectiveOf,
 } from './motion';
 import { easingOf } from './motionEase';
+import { LOOP_MODES, loopKeys, scrambleSteps, type LoopMode } from './motionLoop';
 import { STYLES, STYLE_KEEPS, expandRecipe, styleOf } from './motionRecipe';
 import { parseTime } from './motionTime';
 import { formatScroll, parsePin, parseScroll, scrollDurationMs } from './motionScroll';
@@ -216,6 +217,38 @@ export type MotionEditOp =
   | { op: 'setPin'; scene: string; /** A child of the section. */ target: MotionTarget; /** The span of the scroll it holds still on screen, times or `@beat` references (`data-pin`); `null` takes it away. */ from: MotionTime | null; to?: MotionTime }
   | { op: 'setPlay'; scene: string; /** A child of the section with an entrance or keys. */ target: MotionTarget; /** `"once"`: it plays on a clock of its own from the moment the reader reaches it (`data-play`), the way the first screen can come in; `null` scrubs it with the scroll again. */ play: 'once' | null }
   | { op: 'setDepth'; scene: string; /** A child of the section. */ target: MotionTarget; /** 0 (stays on screen) to 4 (moves faster than the world); 1 moves with it; `null` takes it away (`data-depth`). */ depth: number | null }
+  | {
+      op: 'setLoop';
+      scene: string;
+      target: MotionTarget;
+      /** The track whose keys are one cycle (they stay as the first pass). */
+      prop: KeyProp;
+      /** `loop` runs the cycle again from its start, `pingpong` back and forth. */
+      mode: LoopMode;
+      /** Run whole cycles until this time (ms or `"4s"`); default the scene's end. */
+      until?: MotionTime;
+      /** Or this many cycles in all (the first pass counts). */
+      cycles?: number;
+      format?: string;
+    }
+  | {
+      op: 'setScramble';
+      scene: string;
+      /** An element holding only text. */
+      target: MotionTarget;
+      /** The text it settles on; default what the element holds. */
+      text?: string;
+      start?: MotionTime;
+      duration?: MotionTime;
+      /** Ms between two frames of glyphs (default 60). */
+      step?: number;
+      /** Another seed gives another (still fixed) scramble. */
+      seed?: number;
+      /** The glyphs it draws from; default capitals, digits and a few symbols. */
+      chars?: string;
+      /** `null` takes the scramble away (the element's `data-to` steps inside its span). */
+      remove?: boolean;
+    }
   | { op: 'setPersp'; scene: string; /** The element whose children turn in 3D (often the section). */ target: MotionTarget; /** The viewing distance in px, 100 to 10000; `null` takes it away (`data-persp`). */ persp: number | null }
   | {
       op: 'applyRecipe';
@@ -247,7 +280,7 @@ export type MotionEditOp =
   | { op: 'markRecipe'; scene: string; target: MotionTarget; /** What `data-recipe` says; filled in by `applyRecipe`. */ value?: string }
   | { op: 'setStyle'; scene: string; /** `calm`, `punchy`, `playful` or `cinematic` (see `STYLES`): durations, easings, stagger and the way into the next scene, for the whole scene. */ style: string };
 
-export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setScroll', 'setPin', 'setPlay', 'setDepth', 'setPersp', 'applyRecipe', 'setStyle', 'setGrid', 'snapToBeats'] as const;
+export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setScroll', 'setPin', 'setPlay', 'setDepth', 'setPersp', 'setLoop', 'setScramble', 'applyRecipe', 'setStyle', 'setGrid', 'snapToBeats'] as const;
 
 /** What `setEasing` reaches: entrance, exit, key tracks, state changes, path moves; `all` is every one of them. */
 const EASE_ON = ['in', 'out', 'keys', 'to', 'path', 'all'] as const;
@@ -1153,6 +1186,40 @@ function setPersp(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setPersp' }>, wr
   write(writes, el, index, 'data-persp', op.persp == null ? null : `${op.persp}px`);
 }
 
+function setLoop(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setLoop' }>, writes: Writes): void {
+  const format = checkFormat(s, op.format);
+  const { el, index } = resolveTarget(s, op.target, format);
+  const name = attrName('data-keys', format);
+  if (!(LOOP_MODES as readonly string[]).includes(op.mode)) fail('badLoop', { detail: `“mode” is ${LOOP_MODES.join(' or ')}` });
+  const all = parseTracks(readIn(el, 'data-keys', s, format), name);
+  const at = all.findIndex((t) => t.prop === op.prop);
+  if (at < 0) fail('badLoop', { detail: `${label(el, index)} has no “${String(op.prop)}” track to repeat; write one cycle with setKeys first` });
+  const until = op.until === undefined ? (parseTime(shownIn(s, format)[0]?.element.attrs['data-duration']) ?? 4000) : timeOf(op.until, 'until');
+  const r = loopKeys(all[at].keys, op.mode, op.cycles != null ? { cycles: op.cycles } : { until });
+  if (!r.ok) return fail('badLoop', { detail: r.detail });
+  all[at] = { prop: op.prop, keys: r.keys };
+  write(writes, el, index, name, formatKeys(all));
+}
+
+function setScramble(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setScramble' }>, writes: Writes): void {
+  const { el, index } = resolveTarget(s, op.target, undefined);
+  const shown = shownIn(s, undefined)[index];
+  const start = op.start === undefined ? 0 : timeOf(op.start, 'start');
+  const duration = op.duration === undefined ? 900 : timeOf(op.duration, 'duration');
+  const prior = readTo(attr(el, 'data-to'), 'data-to');
+  const window = (st: ToStep) => st.text != null && !st.atRef && st.at >= start && st.at <= start + duration;
+  if (op.remove) {
+    const keep = prior.filter((st) => !window(st));
+    return write(writes, el, index, 'data-to', keep.length ? formatTo(keep) : null);
+  }
+  const text = op.text ?? shown?.element.text;
+  if (!text) fail('notLeaf', { element: label(el, index), attr: 'data-to text' });
+  const r = scrambleSteps(text!, { start, duration, step: op.step ?? 60, seed: op.seed ?? 1, ...(op.chars ? { chars: op.chars } : {}) });
+  if (!r.ok) return fail('badScramble', { detail: r.detail });
+  const merged = [...prior.filter((st) => !window(st)), ...r.steps].sort((a, b) => a.at - b.at);
+  write(writes, el, index, 'data-to', formatTo(merged));
+}
+
 // ------------------------------------------------------------------ the run
 
 /** Whether two values of a timing attribute say the same (`@0.4s` and `@400ms`), so a no-op rewrites nothing. */
@@ -1304,6 +1371,12 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
           break;
         case 'setPersp':
           setPersp(s, op, writes);
+          break;
+        case 'setLoop':
+          setLoop(s, op, writes);
+          break;
+        case 'setScramble':
+          setScramble(s, op, writes);
           break;
         case 'markRecipe': {
           const { el, index } = resolveTarget(s, op.target, undefined);

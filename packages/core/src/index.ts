@@ -112,6 +112,7 @@ export { projectActions } from './projectActions';
 export * from './projectRepo';
 export * from './markdownFile';
 export * from './editability';
+export * from './motionLoop';
 export * from './motionRecipe';
 export * from './recipeFile';
 export * from './effects';
