@@ -1,4 +1,4 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { editMotion, isMotionFile, isRecipePath, type MotionEditError, type MotionEditResult } from '@dc/core';
 import type { TFunction } from '@dc/i18n';
 import { activeDelegates } from '../delegate';
@@ -40,6 +40,31 @@ export async function applyMotionEdit(name: string, ops: unknown, o: { dry?: boo
 }
 
 export function registerMotion(app: Hono): void {
+  /** The effects the project and the person's own folder keep (`?q=` words, `?scope=`), and the project's copies that are behind. */
+  app.get('/api/projects/:p/effects', async (c) => {
+    const p = c.req.param('p');
+    if ((await kindOf(projectDir(p))) !== 'motion') throw new HttpError(400, 'motionOnly');
+    const fx = await import('../effects');
+    const scope = c.req.query('scope');
+    return c.json({
+      effects: await fx.listEffects(projectDir(p), { query: c.req.query('q'), scope: scope === 'project' || scope === 'mine' ? scope : 'all' }),
+      updates: await fx.effectUpdates(projectDir(p)),
+    });
+  });
+  /** `{ name }`: "Save to my effects" (the person's choice, never automatic) or "use" (copy one of theirs into the project). */
+  const effectsWrite = async (c: Context, what: 'save' | 'use') => {
+    const p = c.req.param('p') ?? '';
+    if ((await kindOf(projectDir(p))) !== 'motion') throw new HttpError(400, 'motionOnly');
+    const body = await c.req.json<{ name?: string }>().catch(() => ({}) as { name?: string });
+    if (!body.name) throw new HttpError(400, 'effectsNeedName');
+    const fx = await import('../effects');
+    const r = what === 'save' ? await fx.saveEffect(projectDir(p), body.name, p) : await fx.useEffect(projectDir(p), body.name);
+    if (!r.ok) throw new HttpError(r.reason === 'missing' ? 404 : 400, r.reason === 'missing' ? 'effectsMissing' : 'effectsProblems', { name: body.name, detail: r.detail ?? '' });
+    return c.json(r);
+  };
+  app.post('/api/projects/:p/effects/save', (c) => effectsWrite(c, 'save'));
+  app.post('/api/projects/:p/effects/use', (c) => effectsWrite(c, 'use'));
+
   /** `{ ops, dry? }` → the changes made (or that would be made), and what the planner now says about each changed scene. */
   app.post('/api/projects/:p/motion/edit', async (c) => {
     const p = c.req.param('p');

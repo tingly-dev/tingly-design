@@ -120,8 +120,11 @@
       "POST /api/projects/{p}/content/adopt",
       "POST /api/projects/{p}/content/rename",
       "POST /api/projects/{p}/content/set",
+      "GET /api/projects/{p}/effects",
       "POST /api/projects/{p}/convert-page",
       "POST /api/projects/{p}/copy-assets",
+      "POST /api/projects/{p}/effects/save",
+      "POST /api/projects/{p}/effects/use",
       "POST /api/projects/{p}/motion/edit",
       "POST /api/projects/{p}/pptx-slides"
     ],

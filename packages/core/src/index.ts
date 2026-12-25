@@ -114,5 +114,6 @@ export * from './markdownFile';
 export * from './editability';
 export * from './motionRecipe';
 export * from './recipeFile';
+export * from './effects';
 export * from './docContainers';
 export * from './scoreFit';

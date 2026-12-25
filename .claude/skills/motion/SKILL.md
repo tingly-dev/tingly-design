@@ -172,6 +172,12 @@ Without a browser, the command line (and the MCP tools of the same names) reads 
 
 Example: `[{"op":"setEntrance","scene":"intro","target":"title","preset":"pop","easing":"bouncy"},{"op":"stagger","scene":"cards","targets":["a","b","c"],"each":120}]`.
 
+## Search the effects before you write one
+
+Before generating a new seekable effect (a `$time` artboard) or a recipe, search what exists: `tingly-design effects list <project> --query "glow ring"` (MCP `effects_list`). It lists the project's `effects/` and the person's own effects (`mine`), each with its knobs (`props`), loop, and `problems`. A fit is adapted, not rewritten: `effects use --effect <n>` (MCP `effects_use`) copies one of theirs into the project's `effects/`, then import the artboard into a scene or apply the recipe. Only when nothing fits, write a new one into `effects/<name>.dc.html` (or `effects/<name>.recipe.json`, see below), with every meaningful knob in `data-props` (they become the Tweaks panel). Saving to "my effects" is the person's choice: never run `effects save` unprompted.
+
+A project recipe is JSON: `{"summary", "roles":[{"name","many"?,"note"}], "params":{"each":{"type":"ms|number|enum","default","min","max","options","note"}}, "ops":[…]}` where each op is a `motion_edit` op and `"$name"` is a role or parameter, `{"$each":"items","do":{op with "$item"}}` repeats, `{"$first":"items"}`, and `{"$add":["$each",200]}` (`$sub $mul $div $mid`). `applyRecipe` with its file name expands it into plain attributes; it cannot reuse a built-in recipe's name.
+
 ## Artboards imported from a canvas (effects)
 
 A person can import an artboard of a canvas project into a piece (import menu → A page from another project). The server copies it, with its sibling artboards and pictures, to `uploads/<canvas>-<board>/` and records it in `motion.json` `imports` (`{path, from, kind, page, board, mode, at, copiedAt}`); the editor puts it on the scene under the playhead:

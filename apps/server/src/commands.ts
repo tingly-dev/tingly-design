@@ -1117,6 +1117,20 @@ export async function motionEdit(ctx: Ctx, p: Project, o: { ops: unknown; dry?: 
   return { name: p.name, dry: !!o.dry, files: Object.keys(r.files), changes: r.changes, issues: r.issues };
 }
 
+// ---------------------------------------------------------------- effects
+
+/** `effects list|save|use` (`.design/motion-effects-catalog.md`): search the project's and the person's effects before writing a new one; save a project effect to "my effects"; copy one back. */
+export async function effectsCommand(ctx: Ctx, p: Project, o: { sub: 'list' | 'save' | 'use'; query?: string; scope?: 'project' | 'mine' | 'all'; name?: string }) {
+  const t = translator(ctx.lang);
+  needMotion(ctx, p);
+  const fx = await import('./effects');
+  if (o.sub === 'list') return { effects: await fx.listEffects(p.dir, { query: o.query, scope: o.scope }), updates: await fx.effectUpdates(p.dir) };
+  if (!o.name) throw new CommandError(t('cli.effectsNeedName'), 1);
+  const r = o.sub === 'save' ? await fx.saveEffect(p.dir, o.name, p.name) : await fx.useEffect(p.dir, o.name);
+  if (!r.ok) throw new CommandError(t(r.reason === 'missing' ? (o.sub === 'save' ? 'cli.effectsMissingHere' : 'cli.effectsMissingMine') : 'cli.effectsProblems', { name: o.name, detail: r.detail ?? '' }), 1);
+  return { name: o.name, files: r.files, version: r.version };
+}
+
 // ---------------------------------------------------------------- content
 
 /** A row as an agent reads it: the table's row without the editor-only parts, with its problems said. */
