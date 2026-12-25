@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { hasClaudeDesign, KEY_PROPS, KIND_WORD, MOTION_EDIT_OPS, MOTION_PRESETS, TRANSITION_KINDS, WIZARD_KINDS } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
-import { sizesList, check, CommandError, contentAdopt, contentList, contentRename, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, effectsCommand, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
+import { sizesList, check, CommandError, contentAdopt, contentList, contentRename, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionLook, motionOutline, effectsCommand, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
 import { VERSION } from './layout';
 import { log } from './log';
 import { HttpError } from './store';
@@ -37,7 +37,7 @@ export interface JsonRpc {
 const INSTRUCTIONS = `Tingly Design keeps canvases, slides, design systems, dashboards, docs and motion pieces as plain files in project folders; the editor shows every change live.
 Work in this order, one tool per step: \`projects\` (what exists) → \`open\` (enter a project, or make one with kind; returns its folder, outline and the uri of its format reference) → read that reference (a resource) → edit the files in the folder with your own file tools → \`check\` after each edit → \`look\` to see what was drawn → \`export\` for the finished file.
 The values of a work (a canvas's template values, what artboard embeds set in slides and motion) are read with \`content_list\` / \`content_check\` and set with \`content_set\`, instead of hand-editing data-props JSON; a work that gets a second language first moves its copy and values into content.json with \`content_adopt\` (only then: a single-language work does not need it), and \`content_rename\` renames a key everywhere.
-For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing without a browser and \`motion_edit\` changes it with typed ops instead of hand-written attributes. Before writing a new seekable effect or recipe, search \`effects_list\`: an effect that fits is copied (\`effects_use\`) and adapted rather than generated again.
+For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing without a browser, \`motion_look\` draws a contact sheet of chosen frames for you to see, and \`motion_edit\` changes it with typed ops instead of hand-written attributes. Before writing a new seekable effect or recipe, search \`effects_list\`: an effect that fits is copied (\`effects_use\`) and adapted rather than generated again.
 The prompts \`make\` and \`edit\` start this order with the format reference already included.`;
 
 const project = { type: 'string', description: 'A project name from `projects`, or the path to a project folder.' };
@@ -114,6 +114,24 @@ const TOOLS = [
     description:
       'A motion piece resolved without a browser: format, size, fps, speed and length, then each scene (start, duration, transition) with its elements: index, tag, id, text, when it is on screen (ms from the scene start) and its timing as the attributes write it (in, out, keys, stagger, split, states (data-to), path, the parent index of a staggered child, the section\'s camera, an element\'s origin and screen: true for the screen layer), the scene\'s beats, for a scene leaving by magic move the pairs of element indexes it carries into the next scene, plus the problems and motion-taste warnings the editor would show, and "cuts" when the piece has more scene changes that carry nothing over than reads as one continuous piece. The index (0 is the section, whose keys are the camera) and the id are how `motion_edit` and `motion_sample` name an element.',
     inputSchema: { type: 'object', properties: { project, format: { type: 'string', description: 'A format of the piece (default: the primary one).' } }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'motion_look',
+    description:
+      "Look at a motion piece: draws chosen frames with the machine's Chrome (the exact renderer's own picture, so what you see is what exports) as ONE contact sheet PNG, each frame numbered with its time and why it was chosen, and returns the file's path and the frame list; read the PNG to judge the picture (layout, overlap, what is on screen at a beat) after motion_outline / motion_sample told you the numbers. Pick moments with `at` (ms or \"1.2s\") or `every` (ms), or `by`: beats (named beats and the music's bars; the default when there are any), scenes (each one's middle) or even. At most `max` frames (default 12, 24 the most). Needs Chrome and the built sandbox; without them it says so.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project,
+        at: { type: 'array', items: { type: ['number', 'string'] }, description: 'Moments from the start of the finished video.' },
+        every: { type: ['number', 'string'], description: 'One frame every this many ms.' },
+        by: { type: 'string', enum: ['beats', 'scenes', 'even'] },
+        max: { type: 'number' },
+        format: { type: 'string', description: 'A format of the piece (default: the primary one).' },
+      },
+      required: ['project'],
+    },
     annotations: { readOnlyHint: true },
   },
   {
@@ -310,6 +328,11 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
       const p = await resolveProject(ctx, str(a.project), 'motion', 'name');
       const list = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? undefined : [v]);
       return json(await motionSample(ctx, p, { at: list(a.at), format: str(a.format), only: list(a.only)?.map(String) }));
+    }
+    case 'motion_look': {
+      const p = await resolveProject(ctx, str(a.project), 'motion', 'name');
+      const list = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? undefined : [v]);
+      return json(await motionLook(ctx, p, { at: list(a.at), every: a.every, by: str(a.by), max: typeof a.max === 'number' ? a.max : undefined, format: str(a.format) }));
     }
     case 'effects_list':
       return json(await effectsCommand(ctx, await resolveProject(ctx, str(a.project), 'motion', 'name'), { sub: 'list', query: str(a.query), scope: str(a.scope) as 'project' | 'mine' | 'all' | undefined }));

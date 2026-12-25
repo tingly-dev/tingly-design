@@ -173,6 +173,7 @@
 | [motion-effects-catalog.md](./motion-effects-catalog.md) | 效果目录：项目 `effects/`（`$time` 画板 + 项目配方）、用户级 `~/.tingly-design/effects/`、`effects_list`/`effects_use`/保存到我的效果、版本与来源、props 即 Tweaks | 已实施（核心索引与检索、服务端 I/O、CLI/MCP/HTTP）；编辑器里的保存入口未做 |
 | [motion-beats.md](./motion-beats.md) | 节拍引用 `@beat:N` / `@bar:N` / `@section:name`、`setGrid`、`snapToBeats`、与 `score beats` 对齐的节拍表 | 已实施（引用、网格、吸附 op）；时间轴刻度与音频分析未做 |
 | [motion-primitives.md](./motion-primitives.md) | 遮罩 `circle`、描边绘制 `draw`、转场 `wipe` / `iris`；与 Chrome 的一致性 | 已实施；循环、文字特效、程序化未做 |
+| [motion-look.md](./motion-look.md) | `motion look` / `motion_look`：选帧（核心纯函数）+ 精确渲染画一张拼图给 Agent 看 | 已实施 |
 | [core-refactor.md](./core-refactor.md) | `packages/core` 的盘点与分批计划：76 文件 / 22,523 行 / 599 个运行时导出；0 环、0 死导出、无 Node 泄漏；目标 API（单入口、不拆大文件、不预抽象）与公共 API 冻结约定；契约测试、`kinds` 词汇归位、`dash` 的 tables/SQL 拆分；明确不做清单与验证套件 | 方案；待确认后实施 |
 | [performance.md](./performance.md) | 大项目的打开与编辑流畅度：可重复生成的大项目（40 标签页 / 80 页 / 300 画板便签）、`e2e/perf.py` 量什么、基线数字与改动（画板 iframe 分批+按视口挂载、幻灯片缩略图虚拟化、平移走命令式 transform、服务端并行读文件）、防回退阈值，以及缩放、生产构建测量等仍未做的部分 | 已实施；缩放 LOD 是开放问题 |
 | [import-cycles.md](./import-cycles.md) | 导入环的盘点、分类与分批治理：用 `no-circular` 从 66 条 warning / 9 个 SCC 降到 0；并行重构已做的叶子（`looks.types.ts`、`pptxShared.ts`、`sandbox/motionTypes.ts`、服务端 `store/*`）与本线程补的叶子（`motionTime`、`Ctx.startEditor`、`headlessSink`、`parseDoc`、`turnsCore`、`fileEvents`、`insert`、`frameBridge`、`presentState`），最后把 `editDeck`/`undoDelegate` 收进 `editEngine` 并去掉 store 再导出；`no-circular` 已定为 error | 已实施（0 环） |

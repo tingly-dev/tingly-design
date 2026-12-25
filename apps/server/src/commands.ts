@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, isScorePath, parseScore, scoreBeatTable, scoreIssues, fitScoreGrid, type FitCut, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, BOARD_GROUPS, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
+import { DASH_PAGE, contentTable, type ContentRow, checkProject, outlineMotion, lookFrames, sampleMotion, parseTime, type MotionEditResult, hasClaudeDesign, journalSince, type ClaudeDesignNote, PROJECT_KINDS, KIND_WORD, isScorePath, parseScore, scoreBeatTable, scoreIssues, fitScoreGrid, type FitCut, type ProjectKind, type WizardGiven, type AgentStep, outlineProject, settingsProject, safeFileStem, slideHeadingDrift, type SlideHeading, parseBoardSize, BOARD_SIZES, BOARD_GROUPS, LOOKS, lookOf, parseCanvas, parseDoc, parseMotion, parseSince, tabOrder, timingOf, validSize, takesSize, SIZE_RANGE, type ProjectProblem, attr, deckOrder, parseDc, parseDeck, rootElement, slideFile, sceneFile, vectorCheck, vectorModel, motionLottie, motionDotLottie, motionSvg, type VectorIssue } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
@@ -1100,6 +1100,32 @@ export async function motionSample(ctx: Ctx, p: Project, o: { at: unknown[] | un
   if (o.at.length > MAX_SAMPLE_TIMES) throw new CommandError(t('cli.tooManyAt', { max: MAX_SAMPLE_TIMES }));
   const times = o.at.map((v) => sampleTime(ctx, v));
   return { name: p.name, frames: sampleMotion(files, times, { format: o.format, only: o.only }) };
+}
+
+/**
+ * `motion look`: a contact sheet of chosen frames of the piece, written to `renders/look/` for an agent to
+ * read (`.design/motion-look.md`). `at` / `every` (ms, or `1.2s`) pick the moments; otherwise the beats, scenes or an
+ * even spread. Needs the machine's Chrome and the built sandbox; without them it says so.
+ */
+export async function motionLook(ctx: Ctx, p: Project, o: { at?: unknown[]; every?: unknown; by?: string; max?: number; format?: string; out?: string }) {
+  const t = translator(ctx.lang);
+  const files = await motionFiles(ctx, p, o.format);
+  const by = o.by === 'beats' || o.by === 'scenes' || o.by === 'even' ? o.by : undefined;
+  if (o.by && !by) throw new CommandError(t('cli.badLookBy', { by: o.by }));
+  const { frames, duration } = lookFrames(files, { at: o.at?.map((v) => sampleTime(ctx, v)), every: o.every === undefined ? undefined : sampleTime(ctx, o.every), by, max: o.max, format: o.format });
+  if (!frames.length) throw new CommandError(t('cli.lookNothing'), 1);
+  const { RenderError, lookMotion } = await import('./render');
+  const format = o.format ?? Object.keys(parseMotion(files['motion.json']).formats)[0];
+  try {
+    const r = await lookMotion({ dir: p.dir, runtime: resolve(SANDBOX_DIST, 'motion.js'), format, frames });
+    const file = resolve(expandHome(o.out ?? join(p.dir, 'renders', 'look', `${basename(p.dir)}-${format}.png`)));
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, r.png);
+    return { name: p.name, format, file, size: r.size, duration: Math.round(duration), frames: frames.map((f, i) => ({ n: i + 1, t: f.t, label: f.label })) };
+  } catch (e) {
+    if (e instanceof RenderError && e.code === 'no-renderer') throw await noRenderer(t);
+    throw e;
+  }
 }
 
 /**

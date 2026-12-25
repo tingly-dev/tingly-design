@@ -172,6 +172,10 @@ Without a browser, the command line (and the MCP tools of the same names) reads 
 
 Example: `[{"op":"setEntrance","scene":"intro","target":"title","preset":"pop","easing":"bouncy"},{"op":"stagger","scene":"cards","targets":["a","b","c"],"each":120}]`.
 
+## Look at what you made
+
+`motion_outline` and `motion_sample` give numbers; `tingly-design motion look <project>` (MCP `motion_look`) gives the picture: one contact sheet PNG of chosen frames, drawn by the same renderer as the export, written to `renders/look/`. Read the PNG after you build or change a scene: is anything overlapping, cut off, empty or off the beat? Choose the moments with `--at 1.2s,3s`, `--every 1s`, or `--by beats` (the scene's named beats and the music's bars; the default when there are any), `scenes` (each scene's middle) or `even`; `--max` caps the frames (12; 24 at most). Fix, look again.
+
 ## Masks, stroke drawing and the new transitions
 
 - `circle` key track: a circle mask from the centre (`data-keys="circle: 0@0.5s 100@1.8s ease-in-out"`; 0 hides, 100 shows the whole element; `data-origin` moves the centre to an edge or corner). It reveals an element like an iris; give it its own element, not one that already has a `clip` track (both write `clip-path`).
