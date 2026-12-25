@@ -165,7 +165,7 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     snapshot: '画不出来：{{message}}',
     pageError: '编辑器显示它时出错：{{message}}',
     notLoaded: '要用的东西没加载出来：{{message}}',
-    seek: '{{total}} 帧里有 {{count}} 帧再次显示时画面不同（差得最多的在 {{at}} 毫秒）：某个场景读了时钟、随机绘制或自己在动，导出的视频会和预览对不上',
+    seek: '{{total}} 帧里有 {{count}} 帧再次显示时画面不同（差得最多的在 {{at}} 毫秒）：某个场景或画板读了时钟、随机绘制或自己在动，导出的视频会和预览对不上',
   },
   scoreOff: '配乐乐谱没有打开；在配置文件里设 experimental.score，或设环境变量 DC_EXPERIMENTAL=score。',
   scoreUsage: '用法：score <render|beats> <项目> <scores/名字.score.json> [--out 文件.wav]，或 score fit <项目> [--at 6s,12.5s] [--bpm 80-140]',
