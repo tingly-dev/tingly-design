@@ -49,6 +49,10 @@ describe('the soundtrack switch', () => {
       const bank = await req('/api/score-bank');
       expect(bank.status).toBe(200);
       expect((await bank.arrayBuffer()).byteLength).toBeGreaterThan(1_000_000);
+      const piano = await req('/api/score-bank?pack=piano');
+      expect(piano.status).toBe(200);
+      expect((await piano.arrayBuffer()).byteLength).toBeGreaterThan(500_000);
+      expect((await req('/api/score-bank?pack=nope')).status).toBe(404);
 
       // a motion piece takes the score file like any of its text files
       const made = await req('/api/projects', { method: 'POST', headers: json, body: JSON.stringify({ name: 'zz-score', kind: 'motion' }) });

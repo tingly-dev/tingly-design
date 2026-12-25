@@ -9,19 +9,25 @@ import { apiAuth, browserTransport } from '../../api';
 
 export { isScorePath };
 
-let bank: Promise<ArrayBuffer> | undefined;
-function loadBank(): Promise<ArrayBuffer> {
-  bank ??= browserTransport({ tokenSource: () => apiAuth.token })
-    .call('api/score-bank')
-    .then((r) => {
-      if (!r.ok) throw new Error(String(r.status));
-      return r.arrayBuffer();
-    })
-    .catch((e) => {
-      bank = undefined;
-      throw e;
-    });
-  return bank;
+const banks = new Map<string, Promise<ArrayBuffer>>();
+/** The main bank, or a pack (`piano`) that only a score playing it asks for. */
+function loadBank(pack?: string): Promise<ArrayBuffer> {
+  const key = pack ?? '';
+  let p = banks.get(key);
+  if (!p) {
+    p = browserTransport({ tokenSource: () => apiAuth.token })
+      .call(pack ? `api/score-bank?pack=${pack}` : 'api/score-bank')
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.arrayBuffer();
+      })
+      .catch((e) => {
+        banks.delete(key);
+        throw e;
+      });
+    banks.set(key, p);
+  }
+  return p;
 }
 
 export interface ScoreSound {
@@ -39,8 +45,11 @@ export function drawScore(text: string): Promise<ScoreSound | null> {
     p = (async () => {
       const score = parseScore(text);
       if (!score || scoreIssues(score).some((i) => i.level === 'error')) return null;
-      const { renderScore } = await import('@dc/export/score');
-      return renderScore(expandScore(score), await loadBank());
+      const { renderScore, scorePacksOf } = await import('@dc/export/score');
+      const x = expandScore(score);
+      const wanted = scorePacksOf(x);
+      const packs = Object.fromEntries(await Promise.all(wanted.map(async (k) => [k, await loadBank(k)] as const)));
+      return renderScore(x, await loadBank(), { packs });
     })();
     // a failure (the bank unreachable) is not remembered, so the next try asks again
     p.catch(() => drawn.delete(text));

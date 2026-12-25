@@ -29,6 +29,8 @@ export const SCORE_INSTRUMENTS = {
   'pad.halo': { program: 94 },
   'pad.crystal': { program: 98 },
   'keys.ep': { program: 4 },
+  // the acoustic piano is its own pack (`score-piano.sf3`), loaded only for a score that plays it
+  piano: { program: 0 },
   pluck: { program: 24 },
   'strings.pizz': { program: 45 },
   bell: { program: 14 },
@@ -129,6 +131,13 @@ export interface ScorePart {
   sweep?: ScoreSweep;
   /** 0–1: how far the part dips on every kick of the score's drums and comes back over half a beat (side-chain pumping). Pitched parts only. */
   duck?: number;
+  /**
+   * The sustain pedal of a pitched part: `"1bar"` / `"2beat"` / `"1/2bar"` lifts and presses it at
+   * the start of every such stretch, `"0:3.9 4:7.9"` presses it from beat 0 to 3.9 and from 4 to 7.9
+   * (beats from the score's start), `true` uses the score's own `pedal` row. Held notes ring on
+   * after their key is let go; a new press lets the old sound go.
+   */
+  pedal?: true | string;
   /** Notes: play the line once per stretch of sections, at its `"start"`, or ending exactly at its `"end"` (a riser into the drop, an impact on the downbeat), instead of looping it. */
   cue?: 'start' | 'end';
 }
@@ -145,6 +154,8 @@ export interface Score {
   key?: string;
   /** 0–1: how late the odd 16th notes fall. Default 0. */
   swing?: number;
+  /** Pedal presses in beats from the start, `"0:3.9 4:7.9"`, for the parts that say `pedal: true`. */
+  pedal?: string;
   sections: ScoreSection[];
   parts: ScorePart[];
   master?: { volume?: number; fadeOut?: number; reverb?: number };
@@ -215,31 +226,77 @@ export function parsePitch(name: string): number | null {
 }
 
 interface Tok {
-  /** MIDI note, or null for a rest. */
+  /** MIDI note, or null for a rest. For a chord, its lowest-written first note. */
   note: number | null;
+  /** The other notes of a chord (`[C4 E4 G4]/2`). */
+  more?: number[];
   /** Length in beats (a quarter note is 1). */
   beats: number;
+  /** 1–127 when a `@72` before the note set one. */
+  vel?: number;
 }
 
-/** `"A4/8 C5/8 E5/4. r/4"`: a note is `pitch/length`; a length stays until changed (4 to start); `.` dots it. */
+/**
+ * `"A4/8 C5/8 E5/4. r/4"`: a note is `pitch/length`; a length stays until changed (4 to start); `.` dots it.
+ * `[C4 E4 G4]/2` is a chord, `@72` sets how hard the notes after it are struck (1–127, until the next
+ * `@`), and `|` is only a bar line for the reader.
+ */
 export function parseNotes(text: string): Tok[] | null {
   const out: Tok[] = [];
   let len = 4;
   let dot = false;
-  for (const raw of text.trim().split(/\s+/)) {
-    if (!raw) continue;
-    const [name, l] = raw.split('/');
+  let vel: number | undefined;
+  for (const raw of text.match(/\[[^\]]*\](?:\/[0-9.]+)?|\S+/g) ?? []) {
+    if (raw === '|') continue;
+    if (raw[0] === '@') {
+      const v = Number(raw.slice(1));
+      if (!/^@\d{1,3}$/.test(raw) || v < 1 || v > 127) return null;
+      vel = v;
+      continue;
+    }
+    const chord = raw[0] === '[';
+    const slash = raw.lastIndexOf('/');
+    const name = chord ? raw.slice(1, raw.indexOf(']')) : slash < 0 ? raw : raw.slice(0, slash);
+    const l = chord ? (raw.indexOf(']') + 1 < raw.length ? raw.slice(raw.indexOf(']') + 2) : undefined) : slash < 0 ? undefined : raw.slice(slash + 1);
     if (l !== undefined) {
       const m = /^(1|2|4|8|16|32)(\.?)$/.exec(l);
       if (!m) return null;
       len = Number(m[1]);
       dot = m[2] === '.';
     }
+    const beats = (4 / len) * (dot ? 1.5 : 1);
+    if (chord) {
+      const pitches = name.split(/[\s,]+/).filter(Boolean).map(parsePitch);
+      if (!pitches.length || pitches.some((x) => x == null)) return null;
+      const [first, ...rest] = pitches as number[];
+      out.push({ note: first, ...(rest.length ? { more: rest } : {}), beats, ...(vel != null ? { vel } : {}) });
+      continue;
+    }
     const note = name === 'r' || name === 'R' ? null : parsePitch(name);
     if (name !== 'r' && name !== 'R' && note == null) return null;
-    out.push({ note, beats: (4 / len) * (dot ? 1.5 : 1) });
+    out.push({ note, beats, ...(vel != null && note != null ? { vel } : {}) });
   }
   return out.length ? out : null;
+}
+
+/**
+ * A pedal as the beats it is down: `{ per }` (pressed afresh every `per` beats) or `{ spans }`
+ * (`[down, up]` pairs of beats from the score's start); null when it cannot be read.
+ */
+export function parsePedal(text: unknown, beatsPerBar: number): { per: number } | { spans: [number, number][] } | null {
+  if (typeof text !== 'string') return null;
+  const per = parsePer(text, beatsPerBar);
+  if (per != null) return { per };
+  const spans: [number, number][] = [];
+  for (const tok of text.trim().split(/\s+/)) {
+    const m = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(tok);
+    if (!m) return null;
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (!(b > a) || (spans.length && a < spans[spans.length - 1][1])) return null;
+    spans.push([a, b]);
+  }
+  return spans.length ? { spans } : null;
 }
 
 /** `"1bar"`, `"2bar"`, `"1/2bar"`, `"2beat"` → beats, given beats per bar; null when it cannot be read. */
@@ -298,6 +355,7 @@ export function scoreIssues(s: Score): ScoreIssue[] {
   if (!key) err('score-bad-key', 'key', { key: String(s.key) });
   if (s.swing != null && !(fin(s.swing) && s.swing >= 0 && s.swing <= 1)) err('score-bad-swing', 'swing');
   const beatsPerBar = Array.isArray(s.meter) && Number.isInteger(s.meter[0]) ? s.meter[0] : 4;
+  if (s.pedal != null && !parsePedal(s.pedal, beatsPerBar)) err('score-bad-pedal', 'pedal');
 
   const names = new Set<string>();
   if (!s.sections.length) err('score-no-sections', 'sections');
@@ -336,6 +394,9 @@ export function scoreIssues(s: Score): ScoreIssue[] {
     if (p.ramp != null && !rampOf(p.ramp)) err('score-bad-ramp', `${at}.ramp`);
     if (p.sweep != null && !sweepOf(p.sweep)) err('score-bad-sweep', `${at}.sweep`);
     if (p.duck != null && !(fin(p.duck) && p.duck >= 0 && p.duck <= 1)) err('score-bad-duck', `${at}.duck`);
+    if (p.pedal != null && !drums && p.pedal !== true && !parsePedal(p.pedal, beatsPerBar)) err('score-bad-pedal', `${at}.pedal`);
+    if (p.pedal === true && s.pedal == null) err('score-bad-pedal', `${at}.pedal`);
+    if (p.pedal != null && drums) warn('score-drums-control', at, { id: p.id });
     if (p.cue != null && (p.cue !== 'start' && p.cue !== 'end' || p.notes == null)) err('score-bad-cue', `${at}.cue`);
     if (drums && (p.sweep != null || p.duck != null)) warn('score-drums-control', at, { id: p.id });
     const kinds = (['pattern', 'chords', 'notes', 'follow'] as const).filter((k) => p[k] != null);
@@ -394,11 +455,11 @@ export interface ScoreEvent {
   vel: number;
 }
 
-/** A MIDI controller change on a pitched part's channel: 11 is expression (level), 74 the filter's brightness (64 = open). Times are seconds. */
+/** A MIDI controller change on a pitched part's channel: 11 is expression (level), 64 the sustain pedal (127 down, 0 up), 74 the filter's brightness (64 = open). Times are seconds. */
 export interface ScoreControl {
   at: number;
   part: number;
-  cc: 11 | 74;
+  cc: 11 | 64 | 74;
   value: number;
 }
 
@@ -554,7 +615,8 @@ export function expandScore(s: Score): ScoreExpanded {
             if (t >= run.end - 1e-9) break;
             if (tok.note != null) {
               const sec = secs.find((x) => t >= x.at - 1e-9 && t < x.end - 1e-9) ?? { energy: run.energy };
-              emit(pi, t + swung(t), Math.min(tok.beats, run.end - t) * 0.95, 0.8 * energyGain(sec.energy), Math.min(127, Math.max(0, tok.note + octShift)));
+              const vel = (tok.vel != null ? tok.vel / 127 : 0.8) * energyGain(sec.energy);
+              for (const n of [tok.note, ...(tok.more ?? [])]) emit(pi, t + swung(t), Math.min(tok.beats, run.end - t) * 0.95, vel, Math.min(127, Math.max(0, n + octShift)));
             }
             t += tok.beats;
           }
@@ -592,6 +654,16 @@ export function expandScore(s: Score): ScoreExpanded {
       if (lv !== level) controls.push({ at: t * spb, part: pi, cc: 11, value: (level = lv) });
       if (br !== bright) controls.push({ at: t * spb, part: pi, cc: 74, value: (bright = br) });
     }
+  });
+  // the sustain pedal: a press and a lift, the lift a hair before the next press so the old sound lets go
+  s.parts.forEach((p, pi) => {
+    if (p.mute || parts[pi].drums || p.pedal == null) return;
+    const pedal = parsePedal(p.pedal === true ? s.pedal : p.pedal, beatsPerBar);
+    if (!pedal) return;
+    const spans: [number, number][] = [];
+    if ('per' in pedal) for (let b = 0; b < totalBeats - 1e-9; b += pedal.per) spans.push([b, Math.min(totalBeats, b + pedal.per) - (b + pedal.per < totalBeats ? 0.06 : 0)]);
+    else for (const [a, b] of pedal.spans) if (a < totalBeats) spans.push([a, Math.min(b, totalBeats)]);
+    for (const [a, b] of spans) controls.push({ at: a * spb, part: pi, cc: 64, value: 127 }, { at: b * spb, part: pi, cc: 64, value: 0 });
   });
   controls.sort((x, y) => x.at - y.at);
   return {

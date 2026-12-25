@@ -67,6 +67,7 @@ copy('.claude/skills', '.claude/skills', (src) => !/[/\\]issue-resolve([/\\]|$)/
 copy('scripts/dash-query.mjs', 'scripts/dash-query.mjs');
 // the sound bank soundtrack scores are drawn with (MIT; its licence travels with it)
 copy('packages/export/assets/score-bank.sf3', 'assets/score-bank.sf3');
+copy('packages/export/assets/score-piano.sf3', 'assets/score-piano.sf3');
 copy('packages/export/assets/score-bank.LICENSE.md', 'assets/score-bank.LICENSE.md');
 copy('scripts/image-gen.mjs', 'scripts/image-gen.mjs');
 copy('scripts/new-project.mjs', 'scripts/new-project.mjs');

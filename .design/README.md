@@ -44,7 +44,7 @@
 | [motion-audio.md](./motion-audio.md) | 动效的简单音轨：agent 一次编辑就能加的 `audio` 片段 schema、人只做拖动 / 裁剪 / 音量 / 静音 / 试听、两条导出路线的混音与降级、检查规则；单轨 MVP，多轨 / 波形 / 字幕明确留到以后 | 已实施（MVP，单轨；`e2e/motion_audio`）；需求 #574；实现 #702 |
 | [motion-postproduction.md](./motion-postproduction.md) | 动效成片的解说与字幕：为什么放在导出后的独立后期；`timing.json` 时序契约 + `post.json` cue 清单 + `assemble`；三种架构对比、对齐模型、素材来源、agent 接口、人类边界、存储与验证 | 已实施（MVP：`export --post` + `assemble`，含 cue 校验、混音、烧字幕、SRT/VTT、`e2e/post`；只读后期面板、SRT 导入、TTS/ASR 未做） |
 | [motion-music.md](./motion-music.md) | 动效配乐：导入之上的来源与许可记录、服务端节拍分析让 agent 卡点、照 ImageGen 形状接入音乐生成（商用 API / 自定义本地地址，多候选）；商用 API、开源模型、曲库、节拍库的许可对比；旁白 / 音效与 slides / canvas 的边界；分期路线 | 研究 / 方案；导入 MVP 已实施（见 motion-audio.md）；来源与节拍未实施，生成暂缓 |
-| [music-score.md](./music-score.md) | 配乐（Agent 自己作曲）：定位（motion 的附属资源 + 片段来源，不新增 kind；配乐 / score / music 三词分工）、乐谱 JSON 格式（段落 `name` 与节拍表同名）、五条生成路线对比、渲染（SpessaSynth + 裁剪的 MuseScore General，开源选型与许可核对）、与 motion 时间轴同步、最小编辑器、默认关闭的内测开关 | 第 1 期实施中（#980）；默认关闭 |
+| [music-score.md](./music-score.md) | 配乐（Agent 自己作曲）：定位（motion 的附属资源 + 片段来源，不新增 kind；配乐 / score / music 三词分工）、乐谱 JSON 格式（段落 `name` 与节拍表同名）、五条生成路线对比、渲染（SpessaSynth + 裁剪的 MuseScore General，开源选型与许可核对）、与 motion 时间轴同步、最小编辑器、默认关闭的内测开关、原声钢琴包与踏板（§14） | 第 1 期实施中（#980）；默认关闭 |
 | [cross-kind-pages.md](./cross-kind-pages.md) | 跨类型页面互转：一页 / 一个场景 / 一块画板发送到 Slides / Motion / Canvas 或跨类型复制粘贴；六向矩阵、尺寸适配、元数据带什么丢什么、资源复制、报告、粘贴定位、重放与回滚 | 第 1 期已实施（页级六向 + Send to… + 跨类型复制粘贴 + `e2e/cross_kind_pages`）；整份 Motion → Slides 是第 2 期；需求 #572 |
 
 ## 编辑器功能
