@@ -151,6 +151,97 @@ export const RECIPES: RecipeDef[] = [
       return [{ op: 'setCamera', shots }, { op: 'markRecipe', target: focus }];
     },
   },
+  // ---- loops and text effects (`.design/motion-loops-text.md`): expanded into plain data-keys / data-to
+  {
+    id: 'loop',
+    summary: 'Elements that keep moving: one property goes from a value to another and round again (loop) or back and forth (pingpong), for the whole scene. Rotating a logo, a pulsing dot, a bobbing badge.',
+    roles: [{ name: 'items', many: true, note: 'the elements that loop, each may start a little after the one before' }],
+    params: {
+      prop: { type: 'enum', default: 'scale', options: ['scale', 'rotate', 'x', 'y', 'opacity', 'blur'], note: 'what moves (rotate in degrees, x / y / blur in px)' },
+      from: { type: 'number', default: 1, min: -10000, max: 10000, note: 'the value at the start of a cycle' },
+      to: { type: 'number', default: 1.08, min: -10000, max: 10000, note: 'the value at the other end' },
+      period: { type: 'ms', default: 1200, min: 100, max: 20000, note: 'how long one pass from → to takes' },
+      mode: { type: 'enum', default: 'pingpong', options: ['pingpong', 'loop'], note: 'pingpong goes there and back; loop starts again from → (a full turn: rotate 0 → 360)' },
+      start: { type: 'ms', default: 0, min: 0, max: 60000, note: 'when the first item starts' },
+      each: { type: 'ms', default: 0, min: 0, max: 5000, note: 'how much later each next item starts' },
+      easing: { type: 'enum', default: 'ease-in-out', options: ['linear', 'ease-in', 'ease-out', 'ease-in-out'], note: 'the easing of a pass (linear for a constant turn)' },
+    },
+    expand: (p, t) => loopOps(p, t.items),
+  },
+  {
+    id: 'breathe',
+    summary: 'A slow swell that never stops: the element grows a little and settles, again and again.',
+    roles: [{ name: 'items', many: true, note: 'the elements that breathe' }],
+    params: {
+      amount: { type: 'number', default: 0.06, min: 0.01, max: 1, note: 'how much it grows (0.06 = 6 %)' },
+      period: { type: 'ms', default: 1600, min: 300, max: 20000, note: 'how long one swell takes' },
+      start: { type: 'ms', default: 0, min: 0, max: 60000, note: 'when it starts' },
+    },
+    expand: (p, t) => loopOps({ prop: 'scale', from: 1, to: 1 + Number(p.amount), period: p.period, mode: 'pingpong', start: p.start, each: 0, easing: 'ease-in-out' }, t.items),
+  },
+  {
+    id: 'wave',
+    summary: 'A wave runs along a row of elements (letters written as one span each, dots, bars): each bobs up and down a little after the one before.',
+    roles: [{ name: 'items', many: true, note: 'the elements in the order the wave passes' }],
+    params: {
+      amplitude: { type: 'number', default: 14, min: 1, max: 400, note: 'how far each rises, px' },
+      period: { type: 'ms', default: 1000, min: 200, max: 20000, note: 'how long one bob takes' },
+      each: { type: 'ms', default: 80, min: 10, max: 2000, note: 'the delay between two neighbours' },
+      start: { type: 'ms', default: 0, min: 0, max: 60000, note: 'when the first one starts' },
+    },
+    expand: (p, t) => loopOps({ prop: 'y', from: 0, to: -Number(p.amplitude), period: p.period, mode: 'pingpong', start: p.start, each: p.each, easing: 'ease-in-out' }, t.items),
+  },
+  {
+    id: 'scramble',
+    summary: 'Text decodes: random glyphs settle into the real text from left to right. The same text and seed always scramble the same way.',
+    roles: [{ name: 'title', note: 'an element holding only text' }],
+    params: {
+      start: { type: 'ms', default: 300, min: 0, max: 120000, note: 'when the decoding starts' },
+      duration: { type: 'ms', default: 1000, min: 200, max: 10000, note: 'how long until the text is settled' },
+      step: { type: 'ms', default: 50, min: 20, max: 500, note: 'how often the glyphs change' },
+      seed: { type: 'number', default: 1, min: 0, max: 99999, note: 'another number, another (still fixed) scramble' },
+    },
+    expand(p, t) {
+      return [
+        { op: 'setScramble', target: t.title[0], start: p.start, duration: p.duration, step: p.step, seed: p.seed },
+        { op: 'markRecipe', target: t.title[0] },
+      ];
+    },
+  },
+  {
+    id: 'typewriter',
+    summary: 'Text is typed out one character after another, with a caret.',
+    roles: [{ name: 'title', note: 'an element holding only text' }],
+    params: {
+      start: { type: 'ms', default: 300, min: 0, max: 120000, note: 'when typing starts' },
+      duration: { type: 'ms', default: 1400, min: 200, max: 20000, note: 'how long the whole text takes to type' },
+      caret: { type: 'enum', default: 'on', options: ['on', 'off'], note: 'a blinking caret that follows the last character' },
+    },
+    expand(p, t) {
+      return [
+        { op: 'setEntrance', target: t.title[0], preset: 'type', duration: p.duration, start: p.start, easing: 'linear', caret: p.caret === 'on' },
+        { op: 'markRecipe', target: t.title[0] },
+      ];
+    },
+  },
+  {
+    id: 'highlight-sweep',
+    summary: 'A marker sweeps behind (or an underline draws under) a phrase: a coloured bar written in the same place as the text is revealed along its length.',
+    roles: [{ name: 'bar', note: 'the bar: an element with a background colour behind the text (a wide one for a highlight, a thin one for an underline)' }],
+    params: {
+      start: { type: 'ms', default: 600, min: 0, max: 120000, note: 'when the sweep starts' },
+      duration: { type: 'ms', default: 600, min: 100, max: 5000, note: 'how long the sweep takes' },
+      from: { type: 'enum', default: 'left', options: ['left', 'right', 'top', 'bottom'], note: 'the side it is drawn from' },
+    },
+    expand(p, t) {
+      const s = Number(p.start);
+      return [
+        { op: 'setOrigin', target: t.bar[0], origin: p.from },
+        { op: 'setKeys', target: t.bar[0], prop: 'clip', keys: [{ t: s, v: 100 }, { t: s + Number(p.duration), v: 0, easing: 'ease-out' }] },
+        { op: 'markRecipe', target: t.bar[0] },
+      ];
+    },
+  },
   // ---- the scrolled long page (`.design/scroll-long-page.md` §5.3): times are scene time, which a scrolled scene reads as scroll (1 s = pps px)
   {
     id: 'hero',
@@ -252,6 +343,20 @@ export const RECIPES: RecipeDef[] = [
     },
   },
 ];
+
+/** One cycle of `prop` per item (from → to; `setLoop` repeats it), then `setLoop`. */
+function loopOps(p: Record<string, number | string>, items: string[]): Op[] {
+  const out: Op[] = [];
+  const period = Number(p.period);
+  items.forEach((target, i) => {
+    const at = Number(p.start) + i * Number(p.each);
+    const keys = [{ t: at, v: p.from }, { t: at + period, v: p.to, easing: p.easing }];
+    out.push({ op: 'setKeys', target, prop: p.prop, keys });
+    out.push({ op: 'setLoop', target, prop: p.prop, mode: p.mode });
+  });
+  out.push({ op: 'markRecipe', target: items[0] });
+  return out;
+}
 
 function staggerOps(p: Record<string, number | string>, items: string[]): Op[] {
   const out: Op[] = items.map((target) => ({ op: 'setEntrance', target, preset: p.preset, duration: p.duration, easing: p.easing }));

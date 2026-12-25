@@ -1,6 +1,6 @@
 # 遮罩、描边绘制与更多转场
 
-状态：已实施（`circle` / `draw` 两个关键帧属性、`wipe` / `iris` 转场）；循环、文字特效（scramble、高亮扫过）、`inset` 之外的形状遮罩（polygon、文字填充）未做。上位设计：`motion-enhancement-2026-12.md` §3.4、§5 E 行。
+状态：已实施（`circle` / `draw` 两个关键帧属性、`wipe` / `iris` 转场）；循环与文字特效见 `motion-loops-text.md`；`inset` 之外的形状遮罩（polygon、文字填充）未做。上位设计：`motion-enhancement-2026-12.md` §3.4、§5 E 行。
 
 ## 决定
 
@@ -15,6 +15,5 @@
 
 ## 未决
 
-- 循环 / pingpong 与 `duration` 的关系；`wiggle` / `noise` 带种子的程序化。
-- 文字特效：scramble、高亮扫过、下划线绘制、数字翻滚（`count` 已有）。
+- `wiggle` / `noise` 带种子的程序化。
 - `circle` 与 `clip` 同元素冲突的检查。
