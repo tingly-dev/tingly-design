@@ -255,10 +255,36 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 
 **原则：同一 synth 版本内只加不改。** 新增的乐器名、鼓声部、`ramp` / `sweep` / `duck` / `cue` 都是可选字段；没用它们的乐谱展开结果逐位不变（展开里没有 `controls` 键，缓存键也不变），渲染结果与旧音色库逐字节一致（`apps/server/test/score.test.ts` 固定了旧库下的哈希，另有四份试点谱的新旧库对比）。所以**不升 `synth` 版本**；只有要改变一个已有预设的声音，才是 synth 2。
 
-**音色库**（`score-bank.sf3`，还是 MuseScore General 的裁剪）：14 → 42 个预设，4.25 MB → 8.03 MB（+3.78 MB，浏览器仍只在打开配乐时懒加载）。其中弦乐一组（49/48/44 共用样本）约 1.26 MB、合唱 aahs 约 1.09 MB 是大头；钢琴（15 MB）、铜管组 Brass Section、倍大提琴、长笛、木琴因体积舍去。新增：弦乐（`strings.ens/fast/trem/cello`）、竖琴、铜管（`brass.horn/trumpet/trombone/synth`）、合唱（`choir.aahs/oohs`、`voice.synth`）、定音鼓/太鼓/管弦乐重击（`timpani/taiko/hit.orch`）、钟琴/颤音琴/马林巴/钢片琴/八音盒/卡林巴/木鱼/合成鼓、`pad.soundtrack`、FX 小组（`fx.reverse` 反向镲、`fx.sea` 噪声浪、`fx.breath`）、管弦乐鼓组 `drums.orchestra`。鼓声部增加 shaker、tamb、cowbell、crash、ride、tri、wood/woodlo、claves、conga、bongo、cabasa、maracas（四套鼓组本来就都有这些键）。
+**音色库**（`score-bank.sf3`，还是 MuseScore General 的裁剪）：14 → 42 个预设，4.25 MB → 8.03 MB（+3.78 MB，浏览器仍只在打开配乐时懒加载）。其中弦乐一组（49/48/44 共用样本）约 1.26 MB、合唱 aahs 约 1.09 MB 是大头；铜管组 Brass Section、倍大提琴、长笛、木琴因体积舍去；钢琴（原版约 15 MB）不放进主库，见 §14 的独立钢琴包。新增：弦乐（`strings.ens/fast/trem/cello`）、竖琴、铜管（`brass.horn/trumpet/trombone/synth`）、合唱（`choir.aahs/oohs`、`voice.synth`）、定音鼓/太鼓/管弦乐重击（`timpani/taiko/hit.orch`）、钟琴/颤音琴/马林巴/钢片琴/八音盒/卡林巴/木鱼/合成鼓、`pad.soundtrack`、FX 小组（`fx.reverse` 反向镲、`fx.sea` 噪声浪、`fx.breath`）、管弦乐鼓组 `drums.orchestra`。鼓声部增加 shaker、tamb、cowbell、crash、ride、tri、wood/woodlo、claves、conga、bongo、cabasa、maracas（四套鼓组本来就都有这些键）。
 
 **许可**：全部来自同一份 MuseScore General（MIT，原文与版权声明在 `packages/export/assets/score-bank.LICENSE.md`），没有引入新来源或 CC0 采样。该库来源表（`MuseScore_General_Sample_Sources.csv`）里"未标注者均为 FluidR3Mono（MIT）"；新增预设里是否有来源表另行标注的样本，**仍未逐个核对**（§10 待核事项不变，范围变大）。
 
 **格式**：`ramp`（段或声部：`"up"`/`"down"`/`[from,to]`）、`sweep`（声部：滤波开合）、`duck`（声部：随底鼓压低）、`cue`（`notes` 声部：只在段首或恰好在段尾结束）。实现：核心 `expandScore` 把它们展开成 `controls`（每 16 分音符一步、只在取值变化时写，CC11 表情与 CC74 亮度），渲染器按块转给合成器；鼓是共用通道，所以鼓的 `ramp` 乘进力度，`sweep` / `duck` 对鼓给警告。**未做**：超级锯齿（detune 叠层）、可调共振、旁链到非底鼓、逐音符编辑。
 
 **配方**：`.claude/skills/motion/reference/score-recipes/` 四份完整乐谱（cinematic-rise、lofi、corporate-uplift、playful-pizz），测试保证它们无错误且能出声。**与动效节拍接口**：`scoreBeatTable` 的 `{bpm, beats, downbeats, sections}`（毫秒）就是动效侧 `audio/*.beats.json` 的形状，不另起字段。
+
+## 14. 原声钢琴与钢琴谱（synth 1 内的增量）
+
+状态：**已实施**（开关不变；同一 synth 版本内只加不改）。
+
+**问题**：钢琴是配乐里绕不开的音色（抒情、极简、片尾），而 MuseScore General 的钢琴约 15 MB（两套力度的立体声样本，每个样本循环到 9–12 秒），放进主库会让每个人的首次试听都多下载一倍。
+
+**方案（选了 a）**：把钢琴做成**独立的可选音色包** `packages/export/assets/score-piano.sf3`（1.41 MB），由同一份 MuseScore General（MIT，许可原文不变）裁剪而来，脚本 `scripts/build-score-piano.mjs`（固定原文件的 SHA-256，需要带 libvorbis 的 ffmpeg）：
+
+- 只留中力度（mf）一套样本，丢掉 ff 一套；力度和亮度由 SoundFont 默认的力度调制给出，所以软与硬仍然不同（单测：硬触键响度 ≥ 1.5 倍）。
+- 只留左声道（单声道）；每个键区一个样本（41 个），不再合并相邻键区（合并两区是 0.55 MB，但音高移位过大）。
+- 每个样本按音区截断（低音 6 s、中音 5 s、高音 3.2 s、最高 2 s），末尾淡出 0.5 s，**去掉循环**：钢琴本来就是衰减音，没有 sustain 段；延音靠踏板（见下）。
+- 重新编码为 Ogg Vorbis（q3）；整体抬高 3 dB 衰减，使峰值与库里其他预设同量级（标定数值：钢琴 ≈ 0.10，keys.ep ≈ 0.10，pad ≈ 0.09）。
+
+没选的路线：(a′) 合并相邻键区到 0.55 MB（低音还好，中高音移位过大）；(b) 其他轻量钢琴 SF2：CC0 / CC-BY 的小钢琴不少，但每一个都要单独核对采样来源和署名，且音色风格与库里其余乐器不统一，而 MuseScore General 的许可已经核过；只要这个包的体积可接受就没有理由引入第二个来源。
+
+**加载**：`ScoreRenderInput` 里只要有音色 program 0 的非鼓声部（`scorePacksOf`），宿主才取包：服务端渲染读 `assets/score-piano.sf3`，编辑器取 `GET /api/score-bank?pack=piano`（与主库一样只在配乐开关打开时提供，`?pack=` 只认 `piano`），浏览器导出走同一条。主库里没有 program 0，所以旧乐谱的渲染逐字节不变（单测）。缺包时渲染报错而不是静默出无声。打包：`scripts/bundle.mjs` 把它和许可文件一起带上。
+
+**格式增量**（都是可选字段；没用它们的乐谱展开结果不变）：
+- 乐器 `piano`。
+- `notes` 行：`[C4 E4 G4]/2` 和弦、`@72` 力度（1–127，沿用到下一个 `@`）、`|` 小节线（只给人看）。
+- `pedal`（声部 `"1bar"`/`"2beat"`/`"0:3.9 4:7.9"` 拍区间/`true`，乐谱顶层 `pedal` 为共享行）→ 展开成 CC64 控制事件（`ScoreControl.cc` 加 64）；每个 `1bar` 周期的松踏板在下一次踩下前 0.06 拍，让旧音收掉。
+
+**试奏与发现的缺口**：用 Mutopia 的巴赫《C 大调前奏曲》BWV 846（排版者 Tobias Erbsland 声明公有领域；作品本身公有领域）经 `scripts/midi-to-score.mjs` 转成乐谱。MIDI 导入是一个脚本，不是命令：纯数据转换、没有新依赖（自带一个 40 行的 SMF 读取器）。转换器把每个声部放进一个 `notes` 部（贪心分配，同刻同长的音成和弦）、把力度写成 `@`、把踏板（若 MIDI 有 CC64，否则 `--pedal 1bar`）写成 `pedal`。试奏暴露的缺口：一行只能单音，所以多声部要拆成多个部；没有踏板和力度就弹不像钢琴；没有逐音符力度，所以乐句强弱靠段落的 `energy` / `ramp`（试奏里是 6 段）。**没做**：变速（rit.、rubato：一个乐谱只有一个 `bpm`）、三连音、装饰音、半踏板、连音线（过长或不规则的时值被缩短到可写的最长时值，踏板和自然衰减补上）。
+
+**未验证**：音质只用频谱与响度分析核对过（谐波结构、衰减、力度越大越亮、段落的强弱起伏），**没有真人听感评测**；音符是否被缩短得太多没有逐谱对照。

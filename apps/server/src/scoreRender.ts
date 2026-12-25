@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expandScore, parseScore, scoreIssues, SYNTH_VERSION, isScorePath } from '@dc/core';
-import { renderScore, scoreToWav } from '@dc/export/score';
+import { renderScore, scorePacksOf, scoreToWav, type ScorePack } from '@dc/export/score';
 import { BUNDLED, ROOT } from './paths';
 import { logInfo, logWarn } from './log';
 
@@ -20,6 +20,18 @@ export function scoreBank(): ArrayBuffer {
     bank = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   }
   return bank;
+}
+
+const packs = new Map<ScorePack, ArrayBuffer>();
+/** A sound pack's bytes (`assets/score-<pack>.sf3`, the piano: a cut of the same MuseScore General), read once. */
+export function scorePack(pack: ScorePack): ArrayBuffer {
+  let b = packs.get(pack);
+  if (!b) {
+    const f = readFileSync(join(ROOT, BUNDLED ? 'assets' : 'packages/export/assets', `score-${pack}.sf3`));
+    b = f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer;
+    packs.set(pack, b);
+  }
+  return b;
 }
 
 export class ScoreError extends Error {
@@ -44,7 +56,7 @@ export async function renderScoreFile(dir: string, rel: string): Promise<{ rel: 
   const out = `${SCORE_CACHE}${key}.wav`;
   if (!existsSync(join(dir, out))) {
     const t0 = Date.now();
-    const wav = scoreToWav(await renderScore(x, scoreBank()));
+    const wav = scoreToWav(await renderScore(x, scoreBank(), { packs: Object.fromEntries(scorePacksOf(x).map((k) => [k, scorePack(k)])) }));
     mkdirSync(join(dir, SCORE_CACHE), { recursive: true });
     writeFileSync(join(dir, out), new Uint8Array(wav));
     logInfo('score.render', { file: rel, seconds: +x.duration.toFixed(2), ms: Date.now() - t0 });

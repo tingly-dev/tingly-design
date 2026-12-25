@@ -21,7 +21,7 @@ import { handleMcp } from './mcp';
 import { BASE_PATH, BUNDLED, EDITOR_DIST, FRAME_ANCESTORS, PROJECTS_DIR, PROTOCOL, SANDBOX_DIST, VERSION, fromRoot } from './layout';
 import { CONFIG } from './config';
 import { experimentalOn } from './experimental';
-import { scoreBank } from './scoreRender';
+import { scoreBank, scorePack } from './scoreRender';
 import { registerDesignSystems } from './routes/designSystems';
 import { registerLinkPage } from './routes/linkPage';
 import { registerPptxSlides } from './routes/pptxSlides';
@@ -108,10 +108,13 @@ app.use('*', async (c, next) => {
 // a Markdown file opened on its own answers only what stays inside the file (routes/markdownFile.ts)
 app.use('/api/projects/:p/*', fileDocGuard);
 
-/** The sound bank for soundtrack scores, while scores are switched on (the editor renders them in the browser). */
+/** The sound bank (and its optional packs) for soundtrack scores, while scores are switched on (the editor renders them in the browser). */
 app.get('/api/score-bank', async (c) => {
   if (!experimentalOn.score()) return c.notFound();
-  return new Response(new Uint8Array(scoreBank()), { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=86400' } });
+  // `?pack=piano`: a smaller extra bank, fetched only for a score that plays it
+  const pack = c.req.query('pack');
+  if (pack != null && pack !== 'piano') return c.notFound();
+  return new Response(new Uint8Array(pack ? scorePack('piano') : scoreBank()), { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=86400' } });
 });
 
 app.get('/api/health', async (c) => {
