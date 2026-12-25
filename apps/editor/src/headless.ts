@@ -82,11 +82,11 @@ const api = {
     return ok;
   },
   /** Run one item and return the files it saved and the errors it would have shown. */
-  async run(id: string, arg?: string): Promise<{ files: HeadlessFile[]; errors: string[] }> {
+  async run(id: string, arg?: string): Promise<{ files: HeadlessFile[]; errors: string[]; warnings: string[] }> {
     const item = (await current()).items.find((x) => x.id === id);
-    if (!item) return { files: [], errors: [`no-item:${id}`] };
-    if (item.disabled) return { files: [], errors: [`disabled:${id}`] };
-    const mine = { files: [] as Promise<HeadlessFile>[], errors: [] as string[] };
+    if (!item) return { files: [], errors: [`no-item:${id}`], warnings: [] };
+    if (item.disabled) return { files: [], errors: [`disabled:${id}`], warnings: [] };
+    const mine = { files: [] as Promise<HeadlessFile>[], errors: [] as string[], warnings: [] as string[] };
     beginCatch(mine);
     try {
       await item.run(arg);
@@ -95,7 +95,7 @@ const api = {
     } finally {
       endCatch();
     }
-    return { files: await Promise.all(mine.files), errors: mine.errors };
+    return { files: await Promise.all(mine.files), errors: mine.errors, warnings: mine.warnings };
   },
 };
 

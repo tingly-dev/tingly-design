@@ -498,6 +498,8 @@ export interface ExportResult {
   formats?: { format: string; file: string; cover?: string }[];
   /** `check --snapshots`: what went wrong in the work while the editor showed it */
   issues?: PageIssue[];
+  /** pictures and files that were made but came out worse than asked (a web font that did not load), in words */
+  warnings?: string[];
   /** a zip: what went in */
   zip?: { files: number; systems: string[] };
   /** `export --post`: the folder handed to the post step, and whether its post.json is a fresh starter */
@@ -794,6 +796,7 @@ async function runPage(ctx: Ctx, p: Project, jobs: PageJob[], dir: string, onOpe
   await mkdir(dir, { recursive: true });
   const files: string[] = [];
   const failed: { what: string; error: string }[] = [];
+  const warnings = [...new Set(results.flatMap((r) => r.warnings))];
   // Names written by this run, so two items that would save the same file keep both (compared without case:
   // Windows and macOS would let one replace the other). A name already on disk is this project's own when it
   // is inside the project (`renders/`) or already carries this project's prefix; outside the project it is
@@ -837,7 +840,7 @@ async function runPage(ctx: Ctx, p: Project, jobs: PageJob[], dir: string, onOpe
     }
     if (!r.files.length && !r.errors.length) failed.push({ what: r.pick ?? r.item, error: t('cli.nothingSaved') });
   }
-  return { files, failed, issues, ...(look ? { layout } : {}) };
+  return { files, failed, issues, ...(warnings.length ? { warnings } : {}), ...(look ? { layout } : {}) };
 }
 
 // ---------------------------------------------------------------- prompt

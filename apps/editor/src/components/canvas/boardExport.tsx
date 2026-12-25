@@ -1,6 +1,7 @@
 import { fontCss, fontSources } from '@dc/export';
 import { boardFileStem, boardPictureWaitMs, canvasBoardStems, canvasExportStem, canvasToMarkdown, exportStem } from '@dc/core';
 import { canvasOf, display, toast, useStore } from '../../store';
+import { warn } from '../../toasts';
 import { t as tr } from '../../i18n';
 import { download, downloadUrl } from '../../local';
 import { copyMarkdown, withContentWords } from '../../copyMarkdown';
@@ -92,7 +93,10 @@ export function fontsForBoards(boards: string, faces?: string, base?: string): P
     css = Promise.race([fontCss(sources, text).catch(() => ''), new Promise<string>((resolve) => (timer = setTimeout(() => resolve(''), FONT_WAIT_MS)))]).then((built) => {
       clearTimeout(timer);
       // a build that gave nothing (offline, timed out) is tried again by the next picture
-      if (!built) builtFonts.delete(key);
+      if (!built) {
+        builtFonts.delete(key);
+        warn(tr('common.image.fontsNotFetched'));
+      }
       return built;
     });
     builtFonts.set(key, css);

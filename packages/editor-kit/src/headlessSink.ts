@@ -15,6 +15,8 @@ export interface HeadlessFile {
 export interface CatchSink {
   files: Promise<HeadlessFile>[];
   errors: string[];
+  /** something the picture or file came out worse for (a web font that did not load); the run still succeeds */
+  warnings?: string[];
 }
 
 let catching: CatchSink | null = null;
@@ -47,6 +49,13 @@ export function catchFile(name: string, file: Blob | string): boolean {
 export function headlessRun(text: string, kind: string): boolean {
   if (!catching) return false;
   if (kind === 'error') catching.errors.push(text);
+  return true;
+}
+
+/** True while an item runs headless: the warning goes to the run's list, nowhere else. */
+export function headlessWarn(text: string): boolean {
+  if (!catching) return false;
+  (catching.warnings ??= []).push(text);
   return true;
 }
 

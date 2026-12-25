@@ -10,6 +10,7 @@ import { safeFileStem } from '@dc/core';
 import { download } from './local';
 import { t } from './i18n';
 import { toast } from './store';
+import { warn } from './toasts';
 
 /** A work's or page's name as a file stem: unsafe characters removed, Chinese kept (core's `safeFileStem`, the one naming rule every export follows). */
 export const fileStem = (title: string, fallback: string) => safeFileStem(title, fallback);
@@ -33,8 +34,38 @@ const clear = (c: string) => !c || c === 'transparent' || /^rgba\(.*,\s*0\)$/.te
 /** The first of these colours that paints, else white: a page with no background still needs one in a picture. */
 export const opaque = (...colors: string[]) => colors.find((c) => !clear(c)) ?? '#fff';
 
-/** A page given as HTML, drawn in an off-screen frame of this width (the height is the page's own unless given); `inspect` sees the laid-out page first. */
-export async function htmlToPng(html: string, o: { width: number; height?: number; scale?: number; backgroundColor?: string; inspect?: (win: Window) => void }): Promise<Blob> {
+/** How long a picture waits for the page's web fonts and pictures; slower leaves the fallback face and says so. */
+export const ASSET_WAIT_MS = 15000;
+
+/**
+ * Wait until the document's web fonts and pictures are in, or `ms` is up. Reports what did not arrive:
+ * a face that failed to load or was still loading at the deadline would be drawn in the fallback face.
+ */
+export async function settleAssets(doc: Document, ms = ASSET_WAIT_MS): Promise<string[]> {
+  const deadline = new Promise<'late'>((r) => setTimeout(() => r('late'), ms));
+  const loaded = async () => {
+    // a face is fetched once layout first uses it, and `ready` does not know of one that layout has not reached
+    void doc.body?.offsetHeight;
+    await new Promise((r) => setTimeout(r, 30));
+    await doc.fonts?.ready;
+    await Promise.all([...doc.images].map((i) => (i.complete ? null : new Promise((r) => ((i.onload = i.onerror = r), undefined)))));
+    return 'ok' as const;
+  };
+  const verdict = await Promise.race([loaded(), deadline]);
+  const bad = [...(doc.fonts ?? [])].filter((f) => f.status === 'error' || (verdict === 'late' && f.status === 'loading'));
+  return [...new Set(bad.map((f) => f.family.replace(/^["']|["']$/g, '')))];
+}
+
+/** Say, once, which fonts a picture could not use (`common.image.fontsMissing`). */
+export function warnFonts(families: string[]): void {
+  if (families.length) warn(t('common.image.fontsMissing', { families: families.join(', ') }));
+}
+
+/**
+ * A page given as HTML, drawn in an off-screen frame of this width (the height is the page's own unless given); `inspect` sees the laid-out page first.
+ * `base` is where the page's relative files (its fonts and pictures) live: a frame made from markup has no address of its own.
+ */
+export async function htmlToPng(html: string, o: { width: number; height?: number; scale?: number; backgroundColor?: string; inspect?: (win: Window) => void; base?: string }): Promise<Blob> {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   Object.assign(frame.style, { position: 'fixed', left: '-100000px', top: '0', width: `${o.width}px`, height: `${o.height ?? 800}px`, border: '0', visibility: 'hidden' });
@@ -43,14 +74,14 @@ export async function htmlToPng(html: string, o: { width: number; height?: numbe
     await new Promise<void>((resolve, reject) => {
       frame.onload = () => resolve();
       frame.onerror = () => reject(new Error('frame'));
-      frame.srcdoc = html;
+      frame.srcdoc = o.base ? html.replace(/<head[^>]*>/i, (m) => `${m}<base href="${new URL(o.base!, location.href).href.replace(/"/g, '&quot;')}">`) : html;
     });
     const doc = frame.contentDocument!;
-    await doc.fonts?.ready;
-    await Promise.all([...doc.images].map((i) => (i.complete ? null : new Promise((r) => ((i.onload = i.onerror = r), undefined)))));
+    const missing = await settleAssets(doc);
     o.inspect?.(frame.contentWindow!);
     const height = o.height ?? Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
     const fontEmbedCSS = await fontEmbedCss(doc, (doc.body.textContent ?? '').slice(0, 4000));
+    warnFonts(missing);
     return await nodeToPng(doc.body, { scale: o.scale, width: o.width, height, backgroundColor: o.backgroundColor ?? opaque(getComputedStyle(doc.body).backgroundColor, getComputedStyle(doc.documentElement).backgroundColor), fontEmbedCSS });
   } finally {
     frame.remove();
