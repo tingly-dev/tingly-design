@@ -396,6 +396,64 @@ export async function checkSeek(o: { dir: string; runtime: string; format: strin
   }
 }
 
+export interface LookResult {
+  format: string;
+  size: [number, number];
+  /** The contact sheet: one PNG, each frame labelled with its time and why it was chosen */
+  png: Buffer;
+}
+
+/**
+ * Frames of a piece in one picture (`motion_look`): the piece is mounted as the exact render mounts it,
+ * moved to each time with `seek`, photographed, and the photographs laid out with their labels in the
+ * page (which can draw and encode PNGs). A model reads one sheet far more cheaply than a dozen pictures.
+ */
+export async function lookMotion(o: { dir: string; runtime: string; format: string; frames: { t: number; label: string }[]; maxWidth?: number; signal?: AbortSignal }): Promise<LookResult> {
+  const chrome = findChrome();
+  if (!chrome) throw new RenderError('no-renderer');
+  const { motion, scenes, files, boardRuntime, runtime } = loadPiece(o.dir, o.runtime, false);
+  if (!motion.formats[o.format]) throw new RenderError('no-format');
+  const [w, h] = motion.formats[o.format].size;
+  const tmp = makeTempDir('look');
+  const page = join(tmp, 'page.html');
+  writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style></head><body><div id="root"></div><script>${runtime}</script></body></html>`);
+  const run = launchBrowser({ chrome, tmp, signal: o.signal });
+  try {
+    const { send: s } = await run.page();
+    await s('Page.enable');
+    await s('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await s('Page.navigate', { url: `file://${page}` });
+    const evalIn = async <T = any>(expression: string): Promise<T> => {
+      const r = await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    };
+    await evalIn('new Promise(r => document.readyState === "complete" ? r() : addEventListener("load", r))');
+    await evalIn(`(async()=>{window.__stage=await window.dcMotion.mount({motion:${json(motion)},scenes:${json(scenes)},files:${json(files)},boardRuntime:${json(boardRuntime ?? null)}||undefined,format:${json(o.format)},root:document.getElementById('root')});return window.__stage.duration})()`);
+    const shots: string[] = [];
+    for (const f of o.frames) {
+      await evalIn(`window.__stage.seek(${f.t})`);
+      shots.push((await s<{ data: string }>('Page.captureScreenshot', { format: 'png' })).data);
+    }
+    const n = shots.length;
+    const maxW = o.maxWidth ?? 1800;
+    const cols = Math.min(n, w >= h ? (n > 4 ? 4 : n > 1 ? 2 : 1) : Math.min(n, 6));
+    const cw = Math.floor(maxW / cols);
+    const ch = Math.round((cw * h) / w);
+    const band = 28;
+    const rows = Math.ceil(n / cols);
+    const sheet = await evalIn<string>(
+      `(async()=>{const frames=${json(o.frames.map((f) => f.label))};const shots=${json(shots)};const cols=${cols},cw=${cw},ch=${ch},band=${band};const c=new OffscreenCanvas(cols*cw,${rows}*(ch+band));const g=c.getContext('2d');g.fillStyle='#ffffff';g.fillRect(0,0,c.width,c.height);g.font='600 16px sans-serif';g.textBaseline='middle';for(let i=0;i<shots.length;i++){const img=await createImageBitmap(await (await fetch('data:image/png;base64,'+shots[i])).blob());const x=(i%cols)*cw,y=Math.floor(i/cols)*(ch+band);g.drawImage(img,x+2,y+band,cw-4,ch);g.strokeStyle='#d0d0d0';g.strokeRect(x+2.5,y+band+.5,cw-5,ch-1);g.fillStyle='#16181d';g.fillText((i+1)+'  '+frames[i],x+8,y+band/2)}const b=await c.convertToBlob({type:'image/png'});const buf=new Uint8Array(await b.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));return btoa(bin)})()`,
+    );
+    return { format: o.format, size: [cols * cw, rows * (ch + band)], png: Buffer.from(sheet, 'base64') };
+  } catch (e) {
+    if (o.signal?.aborted) throw new RenderError('aborted');
+    throw e instanceof RenderError ? e : new RenderError('failed', (e as Error).message);
+  } finally {
+    await run.close();
+  }
+}
+
 /**
  * PNGs brought down to at most `max` pixels on their longer side, for a model to look at: a
  * board at full size costs far more than it shows. Done in Chrome, which decodes and scales

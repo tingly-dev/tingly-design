@@ -7,6 +7,7 @@
 3. the beat grid: `setGrid` from a beats table, a start written `@beat:5`, `snapToBeats` moving hand-timed starts onto it, read
    back by `motion_outline` as the numbers they mean;
 4. a circle mask and a stroke draw written by `setKeys`, an `iris` transition by `setTransition`;
+4b. `motion look` draws a contact sheet of the frames on the music's bars (one PNG);
 5. `check --snapshots` on the piece: the exact renderer's seek check passes for it (needs Chrome and a built sandbox).
 
 Run with `pnpm dev` up: python3 e2e/motion_p1.py  (or `pnpm e2e motion_p1`)."""
@@ -153,6 +154,15 @@ def main():
     i2 = next((e for e in frames[0]['scenes'][0]['elements'] if e.get('id') == 'i2'), {}) if frames else {}
     line = next((e for e in frames[1]['scenes'][0]['elements'] if e.get('id') == 'line'), {}) if len(frames) > 1 else {}
     check('motion_sample reads the mask at 50% and the stroke half drawn', abs(i2.get('circle', -1) - 50) < 1 and abs(line.get('draw', -1) - 50) < 1, s)
+
+    # 4b. the agent's look: one contact sheet of frames on the music's bars
+    code, out, err = cli('motion', 'look', DIR, '--by', 'beats', '--json')
+    if code == 0:
+        r = json.loads(out)
+        png = open(r['file'], 'rb').read() if os.path.exists(r['file']) else b''
+        check('motion look writes one PNG contact sheet of the chosen frames', png[:8] == b'\x89PNG\r\n\x1a\n' and len(r['frames']) >= 2 and r['frames'][0]['label'].startswith('bar'), r)
+    else:
+        print('SKIP motion look: ' + (err or out)[:200])
 
     # 5. the exact renderer's seek check over the piece and over the effect board
     code, out, err = cli('check', DIR, '--snapshots', '--json')

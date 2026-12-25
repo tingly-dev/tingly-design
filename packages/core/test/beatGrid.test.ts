@@ -104,3 +104,19 @@ describe('score beats drive the grid', () => {
     expect(out).toMatch(/id="t"[^>]*@beat:3/);
   });
 });
+
+describe('motion_look picks the frames', () => {
+  const gridded = () => ({ ...files, ...ok(editMotion(files, [{ op: 'setGrid', src: 'audio/song.beats.json' }])).files });
+  it('uses what was asked, else the beats, else the scenes', async () => {
+    const { lookFrames } = await import('../src');
+    expect(lookFrames(files, { at: [0, 1500, 99999] }).frames.map((f) => f.t)).toEqual([0, 1500, 7999]);
+    expect(lookFrames(files, { every: 2000 }).frames.map((f) => f.t)).toEqual([0, 2000, 4000, 6000]);
+    // no beats and no grid: the middle of each scene
+    expect(lookFrames(files).frames.map((f) => f.label.split(' ')[0])).toEqual(['a', 'b']);
+    // with a grid: the bars of the music, at most one every 1.5 s
+    const g = lookFrames(gridded()).frames;
+    expect(g.length).toBeGreaterThan(1);
+    expect(g.every((f) => f.label.startsWith('bar'))).toBe(true);
+    expect(lookFrames(gridded(), { by: 'scenes', max: 1 }).frames).toHaveLength(1);
+  });
+});

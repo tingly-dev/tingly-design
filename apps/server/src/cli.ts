@@ -83,6 +83,9 @@ const { values: opts, positionals } = (() => {
         to: { type: 'string' },
         source: { type: 'string' },
         query: { type: 'string' },
+        every: { type: 'string' },
+        by: { type: 'string' },
+        max: { type: 'string' },
         scope: { type: 'string' },
         effect: { type: 'string' },
         version: { type: 'boolean', short: 'v' },
@@ -507,7 +510,7 @@ async function promptCommand(arg: string | undefined, text: string | undefined):
 
 // ---------------------------------------------------------------- motion
 
-const MOTION_SUBS = ['outline', 'sample', 'edit'];
+const MOTION_SUBS = ['outline', 'sample', 'edit', 'look'];
 const list_ = (v: string | undefined) => v?.split(',').map((x) => x.trim()).filter(Boolean);
 
 /** The edits `--ops` names: a file, `-` for standard input, or the JSON itself. */
@@ -586,6 +589,13 @@ async function motionCommand(a: string | undefined, b: string | undefined): Prom
         table(s.elements.map(({ index, id, visible, ...v }) => [String(index), id ? `#${id}` : '', visible ? '' : t('cli.motionHidden'), Object.entries(v).map(([k, x]) => `${k} ${typeof x === 'object' ? JSON.stringify(x) : x}`).join(' ')]), '    ');
       }
     }
+    return 0;
+  }
+  if (sub === 'look') {
+    const r = await cmd.motionLook(ctx, p, { at: list_(opts.at), every: opts.every, by: opts.by, max: opts.max ? Number(opts.max) : undefined, format: opts.format, out: opts.out });
+    if (opts.json) return print(r), 0;
+    console.log(t('cli.motionLook', { file: r.file, count: r.frames.length }));
+    table(r.frames.map((f) => [String(f.n), time(f.t), f.label]), '  ');
     return 0;
   }
   const r = await cmd.motionEdit(ctx, p, { ops: await readOps(opts.ops), dry: opts['dry-run'] });
