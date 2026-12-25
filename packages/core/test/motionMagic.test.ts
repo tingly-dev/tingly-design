@@ -186,7 +186,7 @@ describe('transition tokens', () => {
     const check = (tr: string) => checkScene(parseDc(`<section id="s" style="background:#fff" data-transition="${tr}"><h1>x</h1></section>`), 's').map((i) => i.message);
     expect(check('magic 600ms snappy')).toEqual([]);
     expect(check('magic 600ms wobbly')[0]).toMatch(/"wobbly" is neither a duration nor an easing/);
-    expect(check('swirl')[0]).toMatch(/cut, fade, push or magic/);
+    expect(check('swirl')[0]).toMatch(/cut, fade, push, wipe, iris or magic/);
   });
 });
 

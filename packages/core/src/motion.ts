@@ -383,7 +383,7 @@ export function formatAnim(spec: AnimSpec, dir: 'in' | 'out'): string {
 
 // ------------------------------------------------------------------ keyframes
 
-export const KEY_PROPS = ['x', 'y', 'scale', 'rotate', 'rotateX', 'rotateY', 'z', 'opacity', 'blur', 'color', 'background', 'radius', 'width', 'height', 'clip'] as const;
+export const KEY_PROPS = ['x', 'y', 'scale', 'rotate', 'rotateX', 'rotateY', 'z', 'opacity', 'blur', 'color', 'background', 'radius', 'width', 'height', 'clip', 'circle', 'draw'] as const;
 export type KeyProp = (typeof KEY_PROPS)[number];
 /** Tracks whose keys are colours (`Key.c`), not numbers. */
 export const COLOR_KEY_PROPS: readonly KeyProp[] = COLOR_PROPS;
@@ -483,11 +483,23 @@ export function clipInset(v: number, origin: OriginName = 'left'): string {
   return `inset(${t} ${r} ${b} ${l})`;
 }
 
+/** A circle mask's radius for key value 100 (percent of the box's diagonal / √2: √2/2 reaches the corners from the centre). */
+export const CIRCLE_K = 0.7072;
+const ORIGIN_POINT: Record<string, string> = { center: '50% 50%', top: '50% 0%', bottom: '50% 100%', left: '0% 50%', right: '100% 50%', 'top-left': '0% 0%', 'top-right': '100% 0%', 'bottom-left': '0% 100%', 'bottom-right': '100% 100%' };
+/** The key tracks drawn as a mask or a stroke: Lottie and SVG exports leave them out and say so. */
+export const MASK_KEY_PROPS: readonly KeyProp[] = ['circle', 'draw'];
+
 /** The Web Animations keyframe properties for one key (`origin` places a clip). */
 export function keyValue(prop: KeyProp, v: number, c?: string, origin?: OriginName): Record<string, string> {
   switch (prop) {
     case 'clip':
       return { clipPath: clipInset(v, origin) };
+    case 'circle':
+      // 0 hides, 100 shows it all: the radius is a share of the box's diagonal / √2, so 100 reaches the corners from the centre
+      return { clipPath: `circle(${Math.round(v * CIRCLE_K * 1000) / 1000}% at ${ORIGIN_POINT[origin ?? 'center'] ?? '50% 50%'})` };
+    case 'draw':
+      // a stroke drawn: the runtime gives the shape pathLength 100 and a dash of 100, this moves the gap
+      return { strokeDashoffset: String(Math.round((100 - v) * 1000) / 1000) };
     case 'x':
       return { translate: `${v}px 0px` };
     case 'y':
@@ -1598,7 +1610,7 @@ export function mergeStyle(base: string, over: string): string {
 
 // ------------------------------------------------------------------ timeline
 
-export const TRANSITION_KINDS = ['cut', 'fade', 'push', 'magic'] as const;
+export const TRANSITION_KINDS = ['cut', 'fade', 'push', 'magic', 'wipe', 'iris'] as const;
 export const DEFAULT_SCENE_MS = 4000;
 export const DEFAULT_TRANSITION_MS = 500;
 
@@ -1628,7 +1640,7 @@ export function parseTransition(v: string | undefined): SceneWindow['transition'
 /** What in a `data-transition` value is not understood: an unknown kind or a word that is neither a duration nor an easing. */
 export function transitionError(v: string): string | null {
   const [kind, ...rest] = v.trim().split(/\s+/);
-  if (!(TRANSITION_KINDS as readonly string[]).includes(kind)) return `data-transition is cut, fade, push or magic, not "${v}".`;
+  if (!(TRANSITION_KINDS as readonly string[]).includes(kind)) return `data-transition is cut, fade, push, wipe, iris or magic, not "${v}".`;
   let times = 0;
   let eases = 0;
   for (const tok of rest) {

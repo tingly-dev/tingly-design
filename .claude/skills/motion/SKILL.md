@@ -172,6 +172,13 @@ Without a browser, the command line (and the MCP tools of the same names) reads 
 
 Example: `[{"op":"setEntrance","scene":"intro","target":"title","preset":"pop","easing":"bouncy"},{"op":"stagger","scene":"cards","targets":["a","b","c"],"each":120}]`.
 
+## Masks, stroke drawing and the new transitions
+
+- `circle` key track: a circle mask from the centre (`data-keys="circle: 0@0.5s 100@1.8s ease-in-out"`; 0 hides, 100 shows the whole element; `data-origin` moves the centre to an edge or corner). It reveals an element like an iris; give it its own element, not one that already has a `clip` track (both write `clip-path`).
+- `draw` key track on an `<svg>` or one of its shapes: the stroke draws itself (`draw: 0@0.2s 100@1.6s`). Give the shapes a `stroke` and `fill: none`; the runtime treats each shape as 100 long, so any path works.
+- Scene transitions `wipe` (uncovers the next scene from the left) and `iris` (opens a circle from the centre) join `fade`, `push` and `magic`: `data-transition="iris 700ms"`.
+- Lottie and SVG exports cannot draw masks or dashes: the vector check says so (`mask`), they show the element unmasked and fully stroked; the player, MP4 and GIF draw all of it.
+
 ## Cutting to the music: beat references
 
 A piece with music keeps the music's beat table in motion.json (`grid`): `motion_edit setGrid {src: "audio/song.beats.json"}` (or a score file) copies it and places it by the clip's `start` / `offset`. Then any start may say `@beat:16` (the 16th beat, counting from 1), `@bar:5` (the 5th bar's first beat) or `@section:chorus`, with an optional `+200ms`: `data-in="rise 500ms @beat:9"`. They are always the scene's own time, so a scene can be moved or reordered and the cue stays on the music's beat. `snapToBeats {scene, grid: "beat"|"half"|"bar", tolerance}` moves hand-timed starts onto the nearest line and writes them as references; `setSceneDuration {snap: "bar"}` ends a scene on a bar line. Without a grid these references are an error; they never mean a number you have to compute.

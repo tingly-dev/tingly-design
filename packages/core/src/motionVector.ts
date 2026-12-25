@@ -16,7 +16,7 @@
  * Everything here is pure: tests parse the output, the CLI and the editor share it.
  */
 import { strToU8, zipSync } from 'fflate';
-import { FLAT3D_KEY_PROPS, parseAnim, parseKeys, sceneElements, primaryFormat, type MotionJson, type SceneElement, type ScenePlan } from './motion';
+import { FLAT3D_KEY_PROPS, MASK_KEY_PROPS, parseAnim, parseKeys, sceneElements, primaryFormat, type MotionJson, type SceneElement, type ScenePlan } from './motion';
 import { easeAt } from './motionEase';
 import { snapshotOf, TRANSITION_EASING, type MagicSnapshot } from './motionMagic';
 import { motionModelOf, type MotionModel, type ModelScene } from './motionModel';
@@ -130,7 +130,7 @@ export function vectorSampleOptions(scene: Pick<VectorScene, 'paths' | 'lines' |
 
 // ------------------------------------------------------------------ the check
 
-export type VectorIssueCode = 'embed' | 'video' | 'blend' | 'count' | 'blur' | 'caret' | 'look' | 'gif' | 'audio' | 'background' | 'camera' | 'clip' | 'flat3d';
+export type VectorIssueCode = 'embed' | 'video' | 'blend' | 'count' | 'blur' | 'caret' | 'look' | 'gif' | 'audio' | 'background' | 'camera' | 'clip' | 'flat3d' | 'mask';
 
 /** Properties a picture cannot change: a plain box follows them as a vector shape, anything else keeps its look. */
 const LOOK_PROPS = new Set(['color', 'background', 'radius', 'width', 'height']);
@@ -184,6 +184,7 @@ export function vectorCheck(motion: MotionJson, sources: Record<string, string |
       // flat 3D (rotateX / rotateY / z, data-persp, data-depth) has no Lottie or SVG form: it plays flat there
       if (a['data-persp'] != null || (!('error' in keys) && keys.some((k) => FLAT3D_KEY_PROPS.includes(k.prop)))) add({ level: 'warning', code: 'flat3d', ...who });
       if ((a['data-camera']?.trim() || a['data-scroll']?.trim()) && tag === 'section') add({ level: 'warning', code: 'camera', ...who });
+      if (!('error' in keys) && keys.some((k) => MASK_KEY_PROPS.includes(k.prop))) add({ level: 'warning', code: 'mask', ...who });
       if (!('error' in keys) && keys.some((k) => k.prop === 'clip') && a['data-origin'] && !/^left$/.test(a['data-origin'].trim())) add({ level: 'warning', code: 'clip', ...who });
       if (looks.some((p) => LOOK_PROPS.has(p))) add({ level: 'warning', code: 'look', ...who });
     }

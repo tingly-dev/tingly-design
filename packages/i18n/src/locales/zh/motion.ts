@@ -7,6 +7,8 @@ export default {
     cut: '直接切',
     fade: '淡入淡出',
     push: '推入',
+    wipe: '擦除',
+    iris: '圆形展开',
     magic: '神奇移动',
   },
   bar: {
@@ -34,6 +36,7 @@ export default {
     camera: '镜头拍到场景边缘之外的地方显示作品背景色，而不是场景的颜色',
     clip: '从上、下或角上展开的裁切按从左展开画出',
     flat3d: '平面 3D（rotateX、rotateY、z、透视或深度）在这里只会平着画：Lottie 与 SVG 没有透视；MP4、GIF 和播放器照样绘制',
+    mask: '圆形遮罩与描边绘制（circle、draw）不进 Lottie 和 SVG：这两种导出里元素不被遮罩、描边是完整的；MP4、GIF 和播放器照样绘制',
   },
   /** 播放器框架没能启动，或者不再响应：说明原因并提供重试 */
   player: {

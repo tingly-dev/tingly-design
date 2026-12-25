@@ -14,7 +14,7 @@
  * replaced by a `replace` animation and added to by an `add` one, as in the browser.
  */
 import type { AnimPlan, ScenePlan } from './motion';
-import { countText, keyValue, pieceDelays } from './motion';
+import { CIRCLE_K, countText, keyValue, pieceDelays } from './motion';
 import { easeAt } from './motionEase';
 import { CAMERA_FIT, formatColor, mixColor, parseColor } from './motionVocab';
 import { viewSection } from './motionScroll';
@@ -46,6 +46,10 @@ export interface MotionValues extends PieceValues {
   height?: number;
   /** Vertical scale when it differs from `scale` (then the horizontal one): a magic move between boxes of another shape. */
   scaleY?: number;
+  /** A circle mask's reveal, 0…100 (`circle` key track); absent = no mask. */
+  circle?: number;
+  /** How much of a stroke is drawn, 0…100 (`draw` key track); absent = the stroke as styled. */
+  draw?: number;
   /** The other insets of a clip (%), when a `clip` key track reveals from somewhere other than the left; absent = 0. */
   clipTop?: number;
   clipBottom?: number;
@@ -80,11 +84,11 @@ export function fillOf(plan: Pick<AnimPlan, 'kind' | 'composite'> & { text?: str
   return plan.kind === 'out' || plan.kind === 'to' || plan.kind === 'path' || (plan.kind === 'keys' && plan.composite === 'replace' && !plan.hold) ? 'forwards' : 'both';
 }
 
-type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'scaleY' | 'rotate' | 'rotateX' | 'rotateY' | 'z' | 'blur' | 'clip' | 'clipTop' | 'clipBottom' | 'clipLeft' | 'radius' | 'radiusY' | 'width' | 'height';
+type NumKey = 'opacity' | 'x' | 'y' | 'scale' | 'scaleY' | 'rotate' | 'rotateX' | 'rotateY' | 'z' | 'blur' | 'clip' | 'circle' | 'draw' | 'clipTop' | 'clipBottom' | 'clipLeft' | 'radius' | 'radiusY' | 'width' | 'height';
 type Channels = Partial<Record<NumKey, number>> & { color?: string; background?: string };
 const COLOR_KEYS = new Set(['color', 'background']);
 /** Channels a plan sets outright even when it composites by adding (CSS adds only lengths, angles and factors here). */
-const REPLACED = new Set(['opacity', 'blur', 'clip', 'clipTop', 'clipBottom', 'clipLeft', 'radius', 'radiusY', 'width', 'height', 'color', 'background']);
+const REPLACED = new Set(['opacity', 'blur', 'clip', 'circle', 'draw', 'clipTop', 'clipBottom', 'clipLeft', 'radius', 'radiusY', 'width', 'height', 'color', 'background']);
 
 /** One keyframe's properties as numbers (and colours). */
 export function keyframeChannels(kf: Record<string, string | number>): Channels {
@@ -111,6 +115,8 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
       if (m) out.blur = Number(m[1]);
     } else if (prop === 'clipPath') {
       // inset(top right bottom left): `wipe` writes 0px for the sides it leaves, a clip track percentages
+      const c = /circle\(\s*(-?[\d.]+)%/.exec(v);
+      if (c) out.circle = Math.round((Number(c[1]) / CIRCLE_K) * 1000) / 1000;
       const m = /inset\(\s*(-?[\d.]+)(?:px|%)?\s+(-?[\d.]+)%\s+(-?[\d.]+)(?:px|%)?\s+(-?[\d.]+)(?:px|%)?\s*\)/.exec(v);
       if (m) {
         out.clip = Number(m[2]);
@@ -118,7 +124,8 @@ export function keyframeChannels(kf: Record<string, string | number>): Channels 
         out.clipBottom = Number(m[3]);
         out.clipLeft = Number(m[4]);
       }
-    } else if (prop === 'color' || prop === 'backgroundColor') {
+    } else if (prop === 'strokeDashoffset') out.draw = 100 - parseFloat(v);
+    else if (prop === 'color' || prop === 'backgroundColor') {
       const c = parseColor(v);
       if (c) out[prop === 'color' ? 'color' : 'background'] = formatColor(c);
     } else if (prop === 'borderRadius') {
@@ -558,10 +565,12 @@ export function sampleScene(plan: Pick<ScenePlan, 'plans'>, count: number, t: nu
   return out;
 }
 
-function clamp(v: PieceValues & Pick<MotionValues, 'clipTop' | 'clipBottom' | 'clipLeft'>) {
+function clamp(v: PieceValues & Pick<MotionValues, 'clipTop' | 'clipBottom' | 'clipLeft' | 'circle' | 'draw'>) {
   v.opacity = Math.min(1, Math.max(0, v.opacity));
   v.blur = Math.max(0, v.blur);
   v.clip = Math.min(100, Math.max(0, v.clip));
+  if (v.circle != null) v.circle = Math.min(100, Math.max(0, v.circle));
+  if (v.draw != null) v.draw = Math.min(100, Math.max(0, v.draw));
   // the other insets are said only when they hide something
   for (const k of ['clipTop', 'clipBottom', 'clipLeft'] as const) {
     if (v[k] == null) continue;

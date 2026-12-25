@@ -7,7 +7,7 @@
  * window.dcMotion.mount({ motion, scenes, format, root }) → Promise<MotionStage>
  */
 import { resolveSrc, urlsAgainst } from './urls';
-import { CONTENT_FILE, contentValues, fillContent, parseContent, TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDcProps, faceMarkup, motionTimeline, sceneBaseCss, sceneGridOf, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
+import { CONTENT_FILE, contentValues, fillContent, parseContent, TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDcProps, faceMarkup, motionTimeline, sceneBaseCss, sceneGridOf, CIRCLE_K, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
 import { animateScene, magicElementsOf, sceneElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
 import { planMagicMoves, playMagicMoves, type MagicHost } from './magicSnapshot';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
@@ -222,6 +222,11 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     if (win.transition.kind === 'push') {
       transitions.push(next.host.animate([{ transform: `translateX(${W}px)` }, { transform: 'translateX(0px)' }], opts2));
       transitions.push(hosts[i].host.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${-W}px)` }], { ...opts2, fill: 'forwards' }));
+    } else if (win.transition.kind === 'wipe') {
+      // a mask moves, nothing is shifted: the next scene is uncovered from the left
+      transitions.push(next.host.animate([{ clipPath: 'inset(0px 100% 0px 0px)' }, { clipPath: 'inset(0px 0% 0px 0px)' }], opts2));
+    } else if (win.transition.kind === 'iris') {
+      transitions.push(next.host.animate([{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: `circle(${Math.round(100 * CIRCLE_K * 1000) / 1000}% at 50% 50%)` }], opts2));
     } else {
       // fade, and a magic move's crossfade under the elements it carries (added once the layout is final)
       transitions.push(next.host.animate([{ opacity: 0 }, { opacity: 1 }], opts2));
