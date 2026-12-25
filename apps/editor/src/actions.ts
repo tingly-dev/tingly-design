@@ -29,7 +29,7 @@ import { getClip, setClip } from './clipboard';
 import { copyPage, pastePage } from './pageClipboard';
 import { insertHtml } from './insert';
 import { deleteSlide, duplicateSlide, moveSlide } from './components/slides/slides';
-import { deleteScene, duplicateScene } from './components/motion/motion';
+import { deleteScene, duplicateScene, moveSceneTo } from './components/motion/motion';
 import { isPageKind, sceneIdOf, slideIdOf } from '@dc/core';
 import { currentLanguage, t } from './i18n';
 import { locked, lockOf } from './layerFlags';
@@ -303,7 +303,9 @@ export function orderSelection(to: 'first' | 'last'): void {
   if (sel?.kind === 'note') {
     moveCanvasRowTo({ kind: 'note', id: sel.id }, to === 'last' ? 'last' : 'first');
   } else if (sel?.kind === 'board' && s.kind === 'motion') {
-    return;
+    // a scene goes to either end of the piece, as the timeline's own menu takes it
+    const scene = sceneIdOf(sel.file);
+    if (scene) moveSceneTo(scene, to);
   } else if (sel?.kind === 'board' && s.kind === 'slides') {
     const slide = slideIdOf(sel.file);
     if (slide) moveSlide(slide, to === 'first' ? (slideIds(s)[0] ?? null) : null);
