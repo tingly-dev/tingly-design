@@ -172,6 +172,10 @@ Without a browser, the command line (and the MCP tools of the same names) reads 
 
 Example: `[{"op":"setEntrance","scene":"intro","target":"title","preset":"pop","easing":"bouncy"},{"op":"stagger","scene":"cards","targets":["a","b","c"],"each":120}]`.
 
+## Cutting to the music: beat references
+
+A piece with music keeps the music's beat table in motion.json (`grid`): `motion_edit setGrid {src: "audio/song.beats.json"}` (or a score file) copies it and places it by the clip's `start` / `offset`. Then any start may say `@beat:16` (the 16th beat, counting from 1), `@bar:5` (the 5th bar's first beat) or `@section:chorus`, with an optional `+200ms`: `data-in="rise 500ms @beat:9"`. They are always the scene's own time, so a scene can be moved or reordered and the cue stays on the music's beat. `snapToBeats {scene, grid: "beat"|"half"|"bar", tolerance}` moves hand-timed starts onto the nearest line and writes them as references; `setSceneDuration {snap: "bar"}` ends a scene on a bar line. Without a grid these references are an error; they never mean a number you have to compute.
+
 ## Search the effects before you write one
 
 Before generating a new seekable effect (a `$time` artboard) or a recipe, search what exists: `tingly-design effects list <project> --query "glow ring"` (MCP `effects_list`). It lists the project's `effects/` and the person's own effects (`mine`), each with its knobs (`props`), loop, and `problems`. A fit is adapted, not rewritten: `effects use --effect <n>` (MCP `effects_use`) copies one of theirs into the project's `effects/`, then import the artboard into a scene or apply the recipe. Only when nothing fits, write a new one into `effects/<name>.dc.html` (or `effects/<name>.recipe.json`, see below), with every meaningful knob in `data-props` (they become the Tweaks panel). Saving to "my effects" is the person's choice: never run `effects save` unprompted.

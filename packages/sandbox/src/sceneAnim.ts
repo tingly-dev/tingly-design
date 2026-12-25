@@ -26,6 +26,7 @@ import {
   type MagicElement,
   type SceneElement,
   type SplitBy,
+  type SceneGrid,
 } from '@dc/core';
 import { syncGifs } from './gifSync';
 
@@ -107,9 +108,9 @@ export function magicElementsOf(els: Element[]): MagicElement[] {
   return sceneElementsOf(els);
 }
 
-export function animateScene(els: Element[], start: number, duration: number): SceneAnim {
+export function animateScene(els: Element[], start: number, duration: number, grid?: SceneGrid): SceneAnim {
   const elements = sceneElementsOf(els);
-  const plan = planScene(elements, duration);
+  const plan = planScene(elements, duration, grid);
   const placed: Placed[] = [];
   const counters: Counter[] = [];
   const splits = new Map<number, Split>();

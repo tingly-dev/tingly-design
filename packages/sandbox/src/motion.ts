@@ -7,7 +7,7 @@
  * window.dcMotion.mount({ motion, scenes, format, root }) → Promise<MotionStage>
  */
 import { resolveSrc, urlsAgainst } from './urls';
-import { CONTENT_FILE, contentValues, fillContent, parseContent, TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDcProps, faceMarkup, motionTimeline, sceneBaseCss, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
+import { CONTENT_FILE, contentValues, fillContent, parseContent, TRANSITION_EASING, attrsForFormat, boardFrameDoc, fxMarkup, isFxEmbed, boardSize, coverFit, drawSlideArt, embedProps, isBoardEmbedPath, parseDcProps, faceMarkup, motionTimeline, sceneBaseCss, sceneGridOf, speedOf, SLIDE_BASE_CSS, type DeckJson, type MotionJson, type SceneWindow, type VectorCapture } from '@dc/core';
 import { animateScene, magicElementsOf, sceneElementsOf, SEEK_BRIDGE, type SceneAnim } from './sceneAnim';
 import { planMagicMoves, playMagicMoves, type MagicHost } from './magicSnapshot';
 import type { CoverSource, ExportOutcome, ExportRequest, MotionStage } from './motionTypes';
@@ -157,7 +157,7 @@ export async function mount(opts: MountOptions): Promise<MotionStage> {
     const els = [section, ...Array.from(section.querySelectorAll('*'))];
     // read before the runtime splits text into pieces: the list the planner reads from the source
     const elements = sceneElementsOf(els);
-    const anim = animateScene(els, win.start, win.duration);
+    const anim = animateScene(els, win.start, win.duration, sceneGridOf(motion.grid, win.start, speedOf(motion.speed)));
     parts.push({ id, host, els, elements, duration: win.duration });
     for (const is of anim.issues) issues.push({ scene: id, level: is.level, message: `<${els[is.index].tagName.toLowerCase()}> ${is.message}` });
     anims.push(anim);

@@ -7,9 +7,13 @@ import {
   halfFrameMs,
   layerTree,
   parseTime,
+  motionTimeline,
   planScene,
   sceneElements,
   sceneFile,
+  sceneGridOf,
+  sceneTiming,
+  speedOf,
   withKeyTime,
   within,
   type AnimSpec,
@@ -45,6 +49,13 @@ export function useLanes(motion: MotionJson, fmt: string, sceneId: string | null
   const fid = sceneId ? sceneFile(sceneId) : '';
   const source = useStore((s) => (fid ? display(s, fid) : undefined));
   const formats = Object.keys(motion.formats);
+  // the beat grid (`@beat:N`) in this scene's own time: it needs where the scene starts, so the scenes' timing is read (by value, so a keystroke elsewhere does not redraw)
+  const timing = useStore((s) => (motion.grid ? JSON.stringify(motion.order.map((id) => ({ id, ...sceneTiming(display(s, sceneFile(id)) ?? '') }))) : ''));
+  const grid = useMemo(() => {
+    if (!timing || !sceneId) return undefined;
+    const w = motionTimeline(JSON.parse(timing) as { id: string }[]).scenes.find((x) => x.id === sceneId);
+    return w ? sceneGridOf(motion.grid, w.start, speedOf(motion.speed)) : undefined;
+  }, [timing, sceneId, motion.grid, motion.speed]);
   return useMemo(() => {
     if (!source || !fid) return [];
     const doc = parsed(source);
@@ -67,6 +78,7 @@ export function useLanes(motion: MotionJson, fmt: string, sceneId: string | null
     for (const p of planScene(
       shownEls.map((x) => x.element),
       duration,
+      grid,
     ).plans)
       if (p.kind === 'in' && !planned.has(shownEls[p.index].el.tid)) planned.set(shownEls[p.index].el.tid, p.delay);
     for (const el of doc.elements) {
@@ -110,7 +122,7 @@ export function useLanes(motion: MotionJson, fmt: string, sceneId: string | null
       });
     }
     return lanes;
-  }, [source, fid, fmt, formats, motion.formats]);
+  }, [source, fid, fmt, formats, motion.formats, grid]);
 }
 
 /** A dragged time, snapped to the nearest candidate (the 0.1 s grid when none is near); Alt drags free. */
