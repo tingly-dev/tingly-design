@@ -201,6 +201,7 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     'score-bad-swing': '乐谱的 swing 必须在 0 到 1 之间',
     'score-bad-ramp': '{{path}} 必须是 "up"、"down" 或 [起, 止]，两个数都在 0 到 1 之间',
     'score-bad-sweep': '{{path}} 必须是 "open"、"close" 或 [起, 止]，两个数都在 0 到 1 之间',
+    'score-bad-pedal': '{{path}} 必须是 "1bar" 这样的周期、"0:3.9 4:7.9" 这样的拍区间，或 true（并且乐谱本身有 pedal）',
     'score-bad-duck': '{{path}} 必须在 0 到 1 之间',
     'score-bad-cue': '{{path}} 必须是 "start" 或 "end"，且只有写了 notes 的声部才能有 cue',
     'score-drums-control': '声部“{{id}}”是鼓；sweep 与 duck 对它无效（ramp 仍会改变击打力度）',

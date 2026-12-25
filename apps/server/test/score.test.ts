@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { renderScore, scoreToWav, type ScoreRenderInput } from '@dc/export/score';
+import { renderScore, scorePacksOf, scoreToWav, type ScoreRenderInput } from '@dc/export/score';
 
 const bytes = readFileSync(new URL('../../../packages/export/assets/score-bank.sf3', import.meta.url));
 const bank = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+
+const pianoBytes = readFileSync(new URL('../../../packages/export/assets/score-piano.sf3', import.meta.url));
+const packs = { piano: pianoBytes.buffer.slice(pianoBytes.byteOffset, pianoBytes.byteOffset + pianoBytes.byteLength) as ArrayBuffer };
 
 const INPUT: ScoreRenderInput = {
   duration: 4,
@@ -103,9 +106,47 @@ describe('the bank holds every instrument of the format', () => {
     const { SoundBankLoader } = await import('spessasynth_core');
     const loaded = SoundBankLoader.fromArrayBuffer(bank);
     for (const [name, i] of Object.entries(SCORE_INSTRUMENTS) as [string, { program: number; drums?: true }][]) {
+      if (name === 'piano') continue; // its own pack, checked below
       const has = loaded.presets.some((p) => (i.drums ? p.isGMGSDrum && p.program === i.program : !p.isGMGSDrum && p.bankMSB === 0 && p.program === i.program));
       expect(has, name).toBe(true);
     }
+  });
+});
+
+describe('the piano pack', () => {
+  const PIANO: ScoreRenderInput = {
+    duration: 3,
+    parts: [{ program: 0, drums: false, vol: 1, pan: 0 }],
+    events: [{ at: 0, dur: 1, part: 0, note: 60, vel: 0.3 }, { at: 1.5, dur: 1, part: 0, note: 60, vel: 0.95 }],
+    controls: [{ at: 0, part: 0, cc: 64, value: 127 }],
+    master: { volume: 0.8, fadeOut: 0.3, reverb: 0.15 },
+  };
+
+  it('has the one grand piano preset, and the main bank has none (so old scores cannot change)', async () => {
+    const { SoundBankLoader } = await import('spessasynth_core');
+    const loaded = SoundBankLoader.fromArrayBuffer(packs.piano);
+    expect(loaded.presets.filter((p) => !p.isGMGSDrum).map((p) => [p.bankMSB, p.program])).toEqual([[0, 0]]);
+    expect(SoundBankLoader.fromArrayBuffer(bank).presets.some((p) => !p.isGMGSDrum && p.bankMSB === 0 && p.program === 0)).toBe(false);
+    expect(packs.piano.byteLength).toBeLessThan(3_000_000);
+  });
+
+  it('is asked for only by a score that plays it, renders the same every time, and a harder touch is louder', async () => {
+    expect(scorePacksOf(PIANO)).toEqual(['piano']);
+    expect(scorePacksOf(INPUT)).toEqual([]);
+    await expect(renderScore(PIANO, bank)).rejects.toThrow(/piano/);
+    const a = await renderScore(PIANO, bank, { packs });
+    const b = await renderScore(PIANO, bank, { packs });
+    expect(sha(a.left)).toBe(sha(b.left));
+    const peak = (from: number, to: number) => a.left.subarray(Math.round(from * 44100), Math.round(to * 44100)).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(peak(0, 1.2)).toBeGreaterThan(0.01);
+    expect(peak(1.5, 2.5)).toBeGreaterThan(peak(0, 1.2) * 1.5);
+  });
+
+  it('the pedal keeps a note sounding after its key is let go', async () => {
+    const held = await renderScore(PIANO, bank, { packs });
+    const loose = await renderScore({ ...PIANO, controls: [] }, bank, { packs });
+    const tail = (r: { left: Float32Array }) => r.left.subarray(Math.round(1.1 * 44100), Math.round(1.4 * 44100)).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(tail(held)).toBeGreaterThan(tail(loose) * 3);
   });
 });
 
@@ -115,7 +156,8 @@ describe('the skill recipes render', () => {
     const { expandScore, parseScore } = await import('@dc/core');
     const dir = new URL('../../../.claude/skills/motion/reference/score-recipes/', import.meta.url);
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.score.json'))) {
-      const r = await renderScore(expandScore(parseScore(readFileSync(new URL(f, dir), 'utf8'))!), bank);
+      const x = expandScore(parseScore(readFileSync(new URL(f, dir), 'utf8'))!);
+      const r = await renderScore(x, bank, { packs: scorePacksOf(x).length ? packs : {} });
       const peak = r.left.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
       expect(peak, f).toBeGreaterThan(0.1);
     }

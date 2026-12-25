@@ -6,8 +6,8 @@ const DIR = new URL('../../../.claude/skills/motion/reference/score-recipes/', i
 const files = readdirSync(DIR).filter((f) => f.endsWith('.score.json'));
 
 describe('the skill\'s score recipes', () => {
-  it('has the four named in score.md', () => {
-    expect(files.sort()).toEqual(['cinematic-rise.score.json', 'corporate-uplift.score.json', 'lofi.score.json', 'playful-pizz.score.json']);
+  it('has the five named in score.md', () => {
+    expect(files.sort()).toEqual(['cinematic-rise.score.json', 'corporate-uplift.score.json', 'lofi.score.json', 'piano-ballad.score.json', 'playful-pizz.score.json']);
   });
   for (const f of files) {
     it(`${f} is clean, plays, and gives a beat table`, () => {

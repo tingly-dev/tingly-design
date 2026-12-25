@@ -5,7 +5,7 @@
  * from SpessaSynth (Apache-2.0), a SoundFont synthesizer in plain JavaScript that needs no Web Audio,
  * so the editor's preview, the browser export and the server's ffmpeg export render the same
  * samples. The bank is `assets/score-bank.sf3`, a cut of MuseScore General (MIT), handed in as bytes
- * so each host fetches or reads it its own way. A new synthesizer or bank is a new `synth` version
+ * so each host fetches or reads it its own way. The piano is a second, smaller bank (`assets/score-piano.sf3`) that a host hands in only for a score that plays it. A new synthesizer or bank is a new `synth` version
  * of the score format, never a silent change to the old one.
  */
 import { AudioFiles, SoundBankLoader, SpessaSynthProcessor } from 'spessasynth_core';
@@ -19,6 +19,15 @@ export interface ScoreRenderInput {
   /** Seconds; a controller change on a pitched part (11 expression, 74 filter brightness). */
   controls?: { at: number; part: number; cc: number; value: number }[];
   master: { volume: number; fadeOut: number; reverb: number };
+}
+
+/** Sound packs beyond the main bank, loaded only for a score that plays them (`score-<pack>.sf3`). */
+export const SCORE_PACKS = ['piano'] as const;
+export type ScorePack = (typeof SCORE_PACKS)[number];
+
+/** The packs a score needs: the piano pack for any pitched part on General MIDI program 0. */
+export function scorePacksOf(x: Pick<ScoreRenderInput, 'parts'>): ScorePack[] {
+  return x.parts.some((p) => !p.drums && p.program === 0) ? ['piano'] : [];
 }
 
 export interface RenderedScore {
@@ -54,7 +63,7 @@ function channelsOf(parts: ScoreRenderInput['parts']): number[] {
  * The score as stereo samples, exactly `duration` seconds long. A new synthesizer is made for every
  * render, because one that has played keeps its reverb and voices and would sound a little different.
  */
-export async function renderScore(x: ScoreRenderInput, bank: ArrayBuffer, opts: { sampleRate?: number } = {}): Promise<RenderedScore> {
+export async function renderScore(x: ScoreRenderInput, bank: ArrayBuffer, opts: { sampleRate?: number; packs?: Partial<Record<ScorePack, ArrayBuffer>> } = {}): Promise<RenderedScore> {
   const sampleRate = opts.sampleRate ?? 44100;
   const total = Math.max(1, Math.round(x.duration * sampleRate));
   const left = new Float32Array(total);
@@ -64,6 +73,11 @@ export async function renderScore(x: ScoreRenderInput, bank: ArrayBuffer, opts: 
   synth.setSystemParameter('autoAllocateVoices', true);
   synth.setSystemParameter('reverbGain', Math.max(0, x.master.reverb) * 5);
   synth.soundBankManager.addSoundBank(SoundBankLoader.fromArrayBuffer(bank), 'score');
+  for (const pack of scorePacksOf(x)) {
+    const bytes = opts.packs?.[pack];
+    if (!bytes) throw new Error(`the ${pack} sound pack is needed and was not given`);
+    synth.soundBankManager.addSoundBank(SoundBankLoader.fromArrayBuffer(bytes), pack);
+  }
   await synth.ready;
 
   const channel = channelsOf(x.parts);

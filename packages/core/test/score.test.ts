@@ -9,6 +9,7 @@ import {
   parseChord,
   parseKey,
   parseNotes,
+  parsePedal,
   parsePer,
   parseScore,
   scoreBeatTable,
@@ -198,5 +199,50 @@ describe('the switch: scores off leave a piece as it was', () => {
     const bad = checkProject('motion', files('scores/theme.score.json', JSON.stringify({ ...SCORE, bpm: 1 })), { present: () => true, scores: true });
     expect(bad.filter((p) => p.rule === 'score-bad-bpm').map((p) => [p.file, p.params?.path])).toEqual([['scores/theme.score.json', 'bpm']]);
     expect(rules(checkProject('motion', files('scores/theme.score.json', 'nope'), { present: () => true, scores: true }))).toEqual(['score-bad-json']);
+  });
+});
+
+describe('a piano line: chords, touch and the sustain pedal', () => {
+  const base: Score = { v: 1, bpm: 120, key: 'C major', sections: [{ name: 'a', bars: 4, energy: 1 }], parts: [] };
+  const codes = (parts: Score['parts'], extra: Partial<Score> = {}) => scoreIssues({ ...base, ...extra, parts }).map((i) => `${i.level}:${i.code}`);
+
+  it('reads [chords], @touch marks and | bar lines in a line, and an old line the same as before', () => {
+    const t = parseNotes('@50 [C4 E4 G4]/2 | r/4 @100 A4 ')!;
+    expect(t.map((x) => [x.note, x.more ?? [], x.beats, x.vel])).toEqual([[60, [64, 67], 2, 50], [null, [], 1, undefined], [69, [], 1, 100]]);
+    expect(parseNotes('A4/8 C5')!.every((x) => x.vel === undefined && x.more === undefined)).toBe(true);
+    expect(parseNotes('[C4 H4]/2')).toBeNull();
+    expect(parseNotes('@0 C4')).toBeNull();
+  });
+
+  it('a chord sounds every note at once and a touch mark sets the velocity', () => {
+    const x = expandScore({ ...base, parts: [{ id: 'p', inst: 'piano', notes: '@127 [C4 E4]/1 @32 G4/1', cue: 'start' }] });
+    expect(x.events.map((e) => [e.note, e.at, +e.vel.toFixed(2)])).toEqual([[60, 0, 1], [64, 0, 1], [67, 2, 0.25]]);
+    expect(x.parts[0].program).toBe(0);
+  });
+
+  it('reads a pedal as a period or as spans of beats', () => {
+    expect(parsePedal('1bar', 4)).toEqual({ per: 4 });
+    expect(parsePedal('0:3.5 4:7.5', 4)).toEqual({ spans: [[0, 3.5], [4, 7.5]] });
+    expect(parsePedal('3:2', 4)).toBeNull();
+    expect(parsePedal('0:4 3:6', 4)).toBeNull();
+  });
+
+  it('turns a pedal into CC 64 presses and lifts on the part, and a score without one has no controls', () => {
+    const per = expandScore({ ...base, sections: [{ name: 'a', bars: 2 }], parts: [{ id: 'p', inst: 'piano', notes: 'C4/1', pedal: '1bar' }] });
+    const c = per.controls!.filter((k) => k.cc === 64);
+    expect(c.map((k) => k.value)).toEqual([127, 0, 127, 0]);
+    expect(c[0].at).toBe(0);
+    expect(c[1].at).toBeLessThan(2);
+    expect(c[2].at).toBe(2);
+    const shared = expandScore({ ...base, pedal: '0:2 2:4', parts: [{ id: 'p', inst: 'piano', notes: 'C4/1', pedal: true }, { id: 'q', inst: 'pad.warm', chords: 'i' }] });
+    expect(shared.controls!.filter((k) => k.cc === 64).map((k) => [k.part, k.at, k.value])).toEqual([[0, 0, 127], [0, 1, 0], [0, 1, 127], [0, 2, 0]]);
+    expect(expandScore({ ...base, parts: [{ id: 'p', inst: 'piano', notes: 'C4/1' }] }).controls).toBeUndefined();
+  });
+
+  it('says what is wrong with a pedal', () => {
+    expect(codes([{ id: 'p', inst: 'piano', notes: 'C4/1', pedal: 'often' }])).toContain('error:score-bad-pedal');
+    expect(codes([{ id: 'p', inst: 'piano', notes: 'C4/1', pedal: true }])).toContain('error:score-bad-pedal');
+    expect(codes([{ id: 'p', inst: 'piano', notes: 'C4/1', pedal: true }], { pedal: '0:3' })).toEqual([]);
+    expect(codes([{ id: 'p', inst: 'piano', notes: 'C4/1' }], { pedal: 'x' })).toContain('error:score-bad-pedal');
   });
 });
