@@ -1,7 +1,7 @@
 """Live edit pointers: whoever changes a page, a pointer in their colour marks the element or block they changed, then fades.
 Writes straight into the files the way Claude Code or a terminal does (an `external` pointer), saves as another editor window would
 (`x-dc-client`, a "Someone else" pointer) and announces two participants through
-`POST /api/projects/:p/pointer` (two pointers at once, each its own colour and name, one taken away). Covers canvas, slides, motion and docs; checks the pointer never takes a click and is gone a few
+`POST /api/projects/:p/pointer` (two pointers at once, each its own colour and name, one taken away). Covers canvas, slides, motion and docs; checks reads (a dashed, unfilled pointer and the top bar's activity line, `mode: 'read'` on the same route) and that the pointer never takes a click and is gone a few
 seconds after its participant stops. Run with `pnpm dev` up: python3 e2e/pointer.py (or pnpm e2e pointer). Leaves the samples as committed."""
 import asyncio, json, os, subprocess, time, urllib.request
 from playwright.async_api import async_playwright
@@ -176,6 +176,56 @@ async def main():
             if o: check('another window\'s pointer frames what it changed and is called someone else', o['holds'] and o['label'] == 'Someone else', o)
         finally:
             restore(project)
+            await pg.close()
+
+        # reads: an agent that is only looking gets a lighter pointer (dashed, no fill) and a line in the top bar, never a write's
+        project, file = 'tingly-box-console-canvas', 'Flow.dc.html'
+        pg = await b.new_page(viewport={'width': 1440, 'height': 900})
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        try:
+            await pg.goto(f'{BASE}/?p={project}&lang=en')
+            await pg.wait_for_timeout(2500)
+            api('POST', f'/api/projects/{project}/pointer', {'participant': {'id': 'mcp', 'actor': 'external'}, 'file': file, 'mode': 'read', 'what': 'look'})
+            fr, rd = await find_pointer(pg, 'mcp')
+            check('reads: an announced read puts a pointer on the artboard', rd is not None)
+            if rd:
+                check('reads: it is called the tool agent, not a writer', rd['label'] == 'Agent (MCP)', rd['label'])
+                style = await fr.evaluate("() => { const f = document.querySelector('[data-dc-pointer=\"mcp\"]').firstElementChild; const c = getComputedStyle(f); return [c.borderTopStyle, c.backgroundColor]; }")
+                check('reads: the frame is dashed and unfilled', style[0] == 'dashed' and style[1] in ('rgba(0, 0, 0, 0)', 'transparent'), style)
+            pill = pg.locator('.activity-pill')
+            try: await pill.wait_for(timeout=4000); txt = await pill.inner_text()
+            except Exception: txt = ''
+            check('reads: the top bar says who is looking at what', 'Agent (MCP) is looking at Flow' in txt, txt)
+            await pg.screenshot(path=os.path.join(REPO, 'e2e', 'out', 'pointer-read.png'))
+            # a burst of reads of the same place adds nothing; the project as a whole is a line with no frame
+            for _ in range(8): api('POST', f'/api/projects/{project}/pointer', {'participant': {'id': 'mcp', 'actor': 'external'}, 'file': file, 'mode': 'read'})
+            await pg.wait_for_timeout(600)
+            check('reads: a burst of one place is one pointer', await fr.locator('[data-dc-pointer="mcp"]').count() == 1)
+            await pg.wait_for_timeout(2600)
+            api('POST', f'/api/projects/{project}/pointer', {'participant': {'id': 'mcp', 'actor': 'external'}, 'file': '', 'mode': 'read', 'what': 'check'})
+            await pg.wait_for_timeout(500)
+            check('reads: looking at the whole project is a line with no frame', 'Agent (MCP) is checking the project' in await pill.inner_text() and not await fr.locator('[data-dc-pointer="mcp"]').count())
+            check('reads: a read\'s pointer fades like a write\'s', await gone(pg, '.activity-pill', 9))
+            try:
+                api('POST', f'/api/projects/{project}/pointer', {'participant': {'id': 'mcp'}, 'file': '', 'mode': 'write'})
+                refused = False
+            except urllib.error.HTTPError as e: refused = e.code == 400
+            check('reads: only a read may name no file', refused)
+        finally:
+            await pg.close()
+        project, file = DOC[0], DOC[1]
+        pg = await b.new_page(viewport={'width': 1440, 'height': 900})
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        try:
+            await pg.goto(f'{BASE}/?p={project}&lang=en')
+            await pg.wait_for_selector('.docbody')
+            await pg.wait_for_timeout(1500)
+            api('POST', f'/api/projects/{project}/pointer', {'participant': {'id': 'claude', 'actor': 'claude'}, 'file': file, 'mode': 'read', 'what': 'file'})
+            ptr = pg.locator('.docpointer[data-dc-pointer="claude"][data-mode="read"]')
+            try: await ptr.wait_for(timeout=6000); ok = True
+            except Exception: ok = False
+            check('reads: a doc tab that is read is framed whole, as a read', ok)
+        finally:
             await pg.close()
 
         check('no page errors', not errs, errs[:3])

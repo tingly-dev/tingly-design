@@ -13,6 +13,7 @@ import { translator, type Language } from '@dc/i18n';
 import { EDITOR_DIST, PROJECTS_DIR, ROOT, SANDBOX_DIST, CONFIG_FILE } from './layout';
 import type { PageIssue, PageJob, PageLayout } from './pageExport';
 import type { Ctx, Project } from './commandContext';
+import { announceRead, fileOfPick } from './activity';
 import { call, EditorError, findEditor, ownEditor } from './running';
 import { experimentalOn } from './experimental';
 import { renderScoreFile } from './scoreRender';
@@ -336,6 +337,7 @@ async function readJournal(dir: string): Promise<JournalLine[]> {
 
 /** The change log, as the editor's History shows it. `since` is an entry id, a time or how long ago; `limit` the last n (20 by default, all with `since`). */
 export async function history(ctx: Ctx, p: Project, o: { since?: string; limit?: number } = {}) {
+  void announceRead(ctx, p, 'history');
   const t = translator(ctx.lang);
   const all = await readJournal(p.dir);
   const since = o.since === undefined ? null : parseSince(o.since);
@@ -351,6 +353,7 @@ export async function history(ctx: Ctx, p: Project, o: { since?: string; limit?:
 
 /** The problems the editor would show; with `snapshots`, also a picture of everything, each one that fails added as a problem. */
 export async function check(ctx: Ctx, p: Project, o: { snapshots?: boolean; out?: string; pick?: Pick<ExportOptions, 'board' | 'slide' | 'tab' | 'view'>; format?: string[] } = {}) {
+  void announceRead(ctx, p, o.snapshots ? 'look' : 'check', o.snapshots ? fileOfPick(p, o.pick && Object.values(o.pick).find((v) => typeof v === 'string')) : '');
   const problems = checkProject(p.kind, await texts(p.dir), { present: (rel) => existsSync(resolve(p.dir, rel)), scores: experimentalOn.score() });
   const pictures = o.snapshots ? await snapshots(ctx, p, problems, o.out, o.pick, o.format) : undefined;
   return { name: p.name, kind: p.kind, problems, errors: problems.filter((x) => x.level === 'error').length, ...(pictures ? { snapshots: pictures } : {}) };
@@ -1033,6 +1036,7 @@ async function motionFiles(ctx: Ctx, p: Project, format?: string): Promise<Recor
 
 /** `motion outline`: the piece as an agent reads it (`.design/motion-stack.md` §7): scenes, windows, elements with their timing and the indexes edits take. */
 export async function motionOutline(ctx: Ctx, p: Project, o: { format?: string } = {}) {
+  void announceRead(ctx, p, 'outline');
   return { name: p.name, ...outlineMotion(await motionFiles(ctx, p, o.format), o.format) };
 }
 
@@ -1094,6 +1098,7 @@ function sampleTime(ctx: Ctx, v: unknown): number {
 
 /** `motion sample`: what is on screen at each time, from the pure sampler (no browser). */
 export async function motionSample(ctx: Ctx, p: Project, o: { at: unknown[] | undefined; format?: string; only?: string[] }) {
+  void announceRead(ctx, p, 'sample', fileOfPick(p, o.only?.[0]));
   const t = translator(ctx.lang);
   const files = await motionFiles(ctx, p, o.format);
   if (!o.at?.length) throw new CommandError(t('cli.needAt'));
@@ -1108,6 +1113,7 @@ export async function motionSample(ctx: Ctx, p: Project, o: { at: unknown[] | un
  * even spread. Needs the machine's Chrome and the built sandbox; without them it says so.
  */
 export async function motionLook(ctx: Ctx, p: Project, o: { at?: unknown[]; every?: unknown; by?: string; max?: number; format?: string; out?: string }) {
+  void announceRead(ctx, p, 'look');
   const t = translator(ctx.lang);
   const files = await motionFiles(ctx, p, o.format);
   const by = o.by === 'beats' || o.by === 'scenes' || o.by === 'even' ? o.by : undefined;
@@ -1172,6 +1178,7 @@ export async function effectsCommand(ctx: Ctx, p: Project, o: { sub: 'list' | 's
   const t = translator(ctx.lang);
   needMotion(ctx, p);
   const fx = await import('./effects');
+  if (o.sub === 'list') void announceRead(ctx, p, 'effects');
   if (o.sub === 'list') return { effects: await fx.listEffects(p.dir, { query: o.query, scope: o.scope }), updates: await fx.effectUpdates(p.dir) };
   if (!o.name) throw new CommandError(t('cli.effectsNeedName'), 1);
   const r = o.sub === 'save' ? await fx.saveEffect(p.dir, o.name, p.name) : await fx.useEffect(p.dir, o.name);
@@ -1208,6 +1215,7 @@ function contentRowOut(ctx: Ctx, r: ContentRow) {
  * pass a value on) shows in the editor.
  */
 export async function contentList(ctx: Ctx, p: Project, o: { problems?: boolean } = {}) {
+  void announceRead(ctx, p, 'content');
   const table = contentTable(p.kind, await texts(p.dir));
   const rows = o.problems ? table.rows.filter((r) => r.problems.length) : table.rows;
   return { name: p.name, kind: p.kind, problems: table.problems, rows: rows.map((r) => contentRowOut(ctx, r)) };

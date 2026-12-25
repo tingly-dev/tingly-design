@@ -136,3 +136,81 @@ export function cleanParticipant(x: unknown): Participant | null {
   const color = typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : undefined;
   return { id: o.id, actor, ...(name ? { name } : {}), ...(color ? { color } : {}) };
 }
+
+// ---------------------------------------------------------------- reads
+// A read is a pointer too (`.design/live-pointers.md` §8): the participant is *looking* at a page, not changing it.
+
+/** What a participant is doing at its spot. */
+export type PointerMode = 'write' | 'read';
+
+/** What a read looked at, as the activity line words it (`app.activity.<what>`). */
+export type ReadWhat = 'file' | 'search' | 'look' | 'check' | 'outline' | 'sample' | 'effects' | 'content' | 'history';
+export const READ_WHATS: ReadWhat[] = ['file', 'search', 'look', 'check', 'outline', 'sample', 'effects', 'content', 'history'];
+export const isReadWhat = (x: unknown): x is ReadWhat => READ_WHATS.includes(x as ReadWhat);
+
+/** A read of the same place again within this long adds nothing; a move to another place waits at least `READ_MIN_GAP_MS`. */
+export const READ_COALESCE_MS = 2500;
+export const READ_MIN_GAP_MS = 350;
+
+/**
+ * Reads come in bursts (an agent reads twenty files in a second): this says which ones are worth a pointer.
+ * One participant at a time, the same place within `READ_COALESCE_MS` is the same look, and the pointer moves
+ * no faster than `READ_MIN_GAP_MS`, so a burst shows its first place and then keeps up at a readable pace.
+ * Writes are never throttled.
+ */
+export class ReadThrottle {
+  private last = new Map<string, { key: string; at: number }>();
+
+  accept(participant: string, file: string, now: number): boolean {
+    const prev = this.last.get(participant);
+    if (prev) {
+      if (prev.key === file && now - prev.at < READ_COALESCE_MS) return false;
+      if (prev.key !== file && now - prev.at < READ_MIN_GAP_MS) return false;
+    }
+    this.last.set(participant, { key: file, at: now });
+    return true;
+  }
+
+  /** forget a participant (a project closed) */
+  clear(): void {
+    this.last.clear();
+  }
+}
+
+/** The read an agent's step stands for: a project-relative file or folder, or null (a search over the whole project, a command, a file outside it). */
+export function readOfStep(step: { kind: string; read?: string }): { file: string; what: ReadWhat } | null {
+  if (!step.read) return null;
+  return { file: step.read, what: step.kind === 'search' ? 'search' : 'file' };
+}
+
+/** A body of `POST …/pointer`, checked: who, where (null = taken away), and whether it is looking. Null when the participant is not valid. */
+export interface PointerRequest {
+  participant: Participant;
+  target: PointerTarget | null;
+  mode: PointerMode;
+  what?: ReadWhat;
+}
+
+/**
+ * The one reading of the announce route's body, for every backend. A path is only checked for shape (relative, no
+ * `..`); the backend still resolves it against its own project folder. A read may name no file (`file: ''`): it looks
+ * at the project as a whole.
+ */
+export function cleanPointerRequest(body: unknown): PointerRequest | null {
+  if (!body || typeof body !== 'object') return null;
+  const o = body as Record<string, unknown>;
+  const participant = cleanParticipant(o.participant);
+  if (!participant) return null;
+  const mode: PointerMode = o.mode === 'read' ? 'read' : 'write';
+  const index = (x: unknown) => (Number.isInteger(x) && (x as number) >= 0 ? (x as number) : undefined);
+  let target: PointerTarget | null = null;
+  if (typeof o.file === 'string') {
+    const file = o.file;
+    const whole = mode === 'read' && file === '';
+    if (!whole && (!file || file.length > 300 || file.startsWith('/') || file.includes('\\') || file.includes('\0') || file.split('/').some((s) => s === '..'))) return null;
+    const tid = index(o.tid);
+    const block = index(o.block);
+    target = { file, ...(tid !== undefined ? { tid } : {}), ...(block !== undefined ? { block } : {}) };
+  }
+  return { participant, target, mode, ...(mode === 'read' && isReadWhat(o.what) ? { what: o.what } : {}) };
+}

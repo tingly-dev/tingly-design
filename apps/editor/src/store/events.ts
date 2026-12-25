@@ -1,4 +1,4 @@
-import { isDataPath, participantOf, type Participant, type PointerTarget } from '@dc/core';
+import { isDataPath, participantOf, readOfStep, type Participant, type PointerMode, type PointerTarget, type ReadWhat } from '@dc/core';
 import type { StoreApi } from 'zustand';
 import type { ProjectState } from './files';
 import type { AgentState } from './agent';
@@ -15,7 +15,8 @@ export interface EventCtx {
   toast(text: string, kind: 'info' | 'error'): void;
   endTurn(d: DelegateState): void;
   pointChange(who: Participant, file: string, before: string | undefined, after: string): void;
-  showPointer(participant: Participant, target: PointerTarget | null): void;
+  showPointer(participant: Participant, target: PointerTarget | null, landing?: string, how?: { mode?: PointerMode; what?: ReadWhat }): void;
+  showRead(participant: Participant, file: string, what: ReadWhat | undefined, text: string | undefined): void;
   emitAssetsChanged(): void;
   emitDataChanged(path?: string): void;
   /** `path`: the asset that changed; none for a change only the folder's lists show */
@@ -49,12 +50,16 @@ export function handleEvent(e: ServerEvent, ctx: EventCtx): void {
     // a file the editor does not track (a tool's data beside the project's files): the files pane re-lists
     ctx.bumpAssetRev();
   } else if (e.type === 'pointer') {
-    ctx.showPointer(e.participant, e.target);
+    if (e.mode === 'read' && e.target) ctx.showRead(e.participant, e.target.file, e.what, ctx.get().files[e.target.file]?.server?.content);
+    else ctx.showPointer(e.participant, e.target);
   } else if (e.type === 'journal') {
     ctx.set((s) => (s.journal.some((j) => j.id === e.entry.id) ? {} : { journal: [...s.journal, e.entry].slice(-500) }));
   } else if (e.type === 'delegate') {
     const now = Date.now();
     ctx.set((s) => delegateEventPatch(s, e, now));
+    // Claude Code's own reads: the page it is looking at gets a read pointer (writes show by the file events)
+    const read = e.step && readOfStep(e.step);
+    if (read) ctx.showRead({ id: 'claude', actor: 'claude' }, read.file, read.what, ctx.get().files[read.file]?.server?.content);
     if (e.state === 'done' || e.state === 'error' || e.state === 'stopped') {
       const d = ctx.get().delegates.find((x) => x.id === e.id);
       if (d) ctx.endTurn(d);

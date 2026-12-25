@@ -7,7 +7,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { PROJECT_KINDS, bearerToken, cleanParticipant, type Actor, type ProjectKind, validSize, SIZE_RANGE, takesSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
+import { PROJECT_KINDS, bearerToken, cleanPointerRequest, type Actor, type ProjectKind, validSize, SIZE_RANGE, takesSize, INDEX_FILE, cleanGroup, retitle, lookOf, templateOf } from '@dc/core';
 import { HttpError, LINKS_ON, folderGroups, openFolderGroup, closeFolderGroup, readRefs, writeRefs, createProject, createProjectIn, inspectFolder, browseFolder, showPath, linkFolder, unlinkProject, isProjectName, kindOf, listProjects, readGroups, resolveKey, setGroup, projectDir, readOne, readProject, removeFile, safeRel, withLock, writeAtomic } from './store';
 import { duplicateProject } from './duplicate';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash';
@@ -396,13 +396,11 @@ app.put('/api/projects/:p/file', async (c) => {
  */
 app.post('/api/projects/:p/pointer', async (c) => {
   const p = c.req.param('p');
-  const body = await c.req.json<{ participant?: unknown; file?: unknown; tid?: unknown; block?: unknown }>();
-  const participant = cleanParticipant(body.participant);
-  if (!participant) throw new HttpError(400, 'badParticipant');
+  const req = cleanPointerRequest(await c.req.json().catch(() => null));
+  if (!req) throw new HttpError(400, 'badParticipant');
   if (!(await kindOf(projectDir(p)))) throw new HttpError(404, 'noProject', { name: p });
-  const index = (x: unknown) => (Number.isInteger(x) && (x as number) >= 0 ? (x as number) : undefined);
-  const target = typeof body.file === 'string' ? { file: safeRel(body.file), ...(index(body.tid) !== undefined ? { tid: index(body.tid) } : {}), ...(index(body.block) !== undefined ? { block: index(body.block) } : {}) } : null;
-  publish(p, { type: 'pointer', participant, target });
+  const target = req.target && req.target.file ? { ...req.target, file: safeRel(req.target.file) } : req.target;
+  publish(p, { type: 'pointer', participant: req.participant, target, ...(req.mode === 'read' ? { mode: 'read' as const, ...(req.what ? { what: req.what } : {}) } : {}) });
   return c.json({ ok: true });
 });
 

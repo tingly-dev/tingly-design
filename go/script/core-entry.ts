@@ -37,6 +37,7 @@ import enPrompt from '../../packages/i18n/src/locales/en/prompt';
 import zhPrompt from '../../packages/i18n/src/locales/zh/prompt';
 import enStarter from '../../packages/i18n/src/locales/en/starter';
 import zhStarter from '../../packages/i18n/src/locales/zh/starter';
+import { cleanPointerRequest } from '../../packages/core/src/pointer';
 import { GIT_LOCAL, projectRepo, type GitFound } from '../../packages/core/src/projectRepo';
 import enErrors from '../../packages/i18n/src/locales/en/errors';
 import zhErrors from '../../packages/i18n/src/locales/zh/errors';
@@ -493,6 +494,10 @@ const TD = {
   /** The leases still held and when the next one runs out (null: none does). */
   leaseLive(input: { state: AgentLeases | null; now: number }) {
     return { state: { leases: liveLeases(input.state, input.now) }, next: nextLeaseExpiry(input.state, input.now) };
+  },
+  /** The announce route's body, checked (core pointer.ts): the pointer event to publish, or null. */
+  cleanPointer(input: { body: unknown }) {
+    return cleanPointerRequest(input.body);
   },
   /** The project's own repository or none (projectRepo): the rule Node's git.ts runs too. */
   projectRepo(input: { project: string; found: GitFound | null }) {

@@ -16,6 +16,21 @@ export default {
     claude: 'Claude Code',
     external: '编辑器外',
     undo: '撤销',
+    mcp: '外部 Agent（MCP）',
+  },
+  /** 顶栏的活动提示：谁在对哪一页做什么 */
+  activity: {
+    file: '{{who}}正在读取 {{file}}',
+    search: '{{who}}正在搜索 {{file}}',
+    look: '{{who}}正在查看成品',
+    lookAt: '{{who}}正在查看 {{file}}',
+    check: '{{who}}正在检查项目',
+    outline: '{{who}}正在读取大纲',
+    sample: '{{who}}正在采样时间轴',
+    effects: '{{who}}正在浏览效果',
+    content: '{{who}}正在读取文字',
+    history: '{{who}}正在读取历史',
+    edit: '{{who}}正在编辑 {{file}}',
   },
   open: {
     excluded: '此工作区无法打开{{kind}}项目。',

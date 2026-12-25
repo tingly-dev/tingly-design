@@ -81,11 +81,11 @@ func TestAgentSessionSteps(t *testing.T) {
 		want        object
 	}{
 		{"Read", `{"file_path":"/tmp/a/.claude/skills/slides/SKILL.md"}`, object{"kind": "read", "op": "readSkill"}},
-		{"Read", `{"file_path":"slides/a.html"}`, object{"kind": "read", "op": "read", "target": "slides/a.html"}},
+		{"Read", `{"file_path":"slides/a.html"}`, object{"kind": "read", "op": "read", "target": "slides/a.html", "read": "slides/a.html"}},
 		{"Read", `{"file_path":"/elsewhere/b.md"}`, object{"kind": "read", "op": "read", "target": "b.md"}},
 		{"Edit", `{"file_path":"/p/demo/deck.json"}`, object{"kind": "edit", "op": "edit", "target": "deck.json", "changed": "deck.json"}},
 		{"Write", `{"file_path":"/other/x.html"}`, object{"kind": "edit", "op": "write", "target": "x.html"}},
-		{"Grep", `{"pattern":"t","path":"/p/demo/slides"}`, object{"kind": "search", "op": "grepIn", "target": "t", "within": "slides"}},
+		{"Grep", `{"pattern":"t","path":"/p/demo/slides"}`, object{"kind": "search", "op": "grepIn", "target": "t", "within": "slides", "read": "slides"}},
 		{"Grep", `{"pattern":"t"}`, object{"kind": "search", "op": "grep", "target": "t"}},
 		{"Glob", `{"pattern":"*.html"}`, object{"kind": "search", "op": "glob", "target": "*.html"}},
 		{"Bash", `{"command":"node scripts/dash-query.mjs x"}`, object{"kind": "run", "op": "query"}},

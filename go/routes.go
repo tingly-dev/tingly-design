@@ -55,6 +55,7 @@ func (s *Handler) handler() http.Handler {
 		mux.HandleFunc(route, s.serveProject)
 	}
 	s.registerAssets(mux)
+	s.registerPointer(mux)
 	s.registerQuery(mux)
 	s.registerVersions(mux)
 	s.registerDesignSystems(mux)

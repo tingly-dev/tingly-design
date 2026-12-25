@@ -1257,6 +1257,19 @@
 }
 
 
+/* a read: a dashed frame with no fill and an eye, lighter than a write */
+.docpointer[data-mode='read'] {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pc) 40%, transparent);
+  background: none;
+}
+
+
+.docpointer[data-mode='read'] .docpointer-tag {
+  background: color-mix(in srgb, var(--pc) 80%, transparent);
+}
+
+
 @keyframes docpointer-in {
   from {
     opacity: 0;

@@ -18034,13 +18034,14 @@ ${verifyNote(cli, absProject)}${motionNote}`;
     switch (tool) {
       case "Read": {
         if (/\.claude\/skills\/[^/]+\/SKILL\.md$/.test(file)) return { kind: "read", op: "readSkill" };
-        return { kind: "read", op: "read", target: where };
+        const rel = inside(file, project);
+        return rel ? { kind: "read", op: "read", target: where, read: rel } : { kind: "read", op: "read", target: where };
       }
       case "Glob":
         return { kind: "search", op: "glob", target: str(input.pattern) };
       case "Grep": {
         const rel = inside(file, project);
-        return rel ? { kind: "search", op: "grepIn", target: str(input.pattern), within: rel } : { kind: "search", op: "grep", target: str(input.pattern) };
+        return rel ? { kind: "search", op: "grepIn", target: str(input.pattern), within: rel, read: rel } : { kind: "search", op: "grep", target: str(input.pattern) };
       }
       case "Edit":
       case "MultiEdit":
@@ -19232,6 +19233,38 @@ ${e.text}` : e.text;
     }
   };
 
+  // packages/core/src/pointer.ts
+  function cleanParticipant(x2) {
+    if (!x2 || typeof x2 !== "object") return null;
+    const o = x2;
+    if (typeof o.id !== "string" || !/^[\w:.@-]{1,64}$/.test(o.id)) return null;
+    const actors = ["human", "jquery", "claude", "external", "undo"];
+    const actor = actors.includes(o.actor) ? o.actor : "external";
+    const name = typeof o.name === "string" ? o.name.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+    const color = typeof o.color === "string" && /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : void 0;
+    return __spreadValues(__spreadValues({ id: o.id, actor }, name ? { name } : {}), color ? { color } : {});
+  }
+  var READ_WHATS = ["file", "search", "look", "check", "outline", "sample", "effects", "content", "history"];
+  var isReadWhat = (x2) => READ_WHATS.includes(x2);
+  function cleanPointerRequest(body) {
+    if (!body || typeof body !== "object") return null;
+    const o = body;
+    const participant = cleanParticipant(o.participant);
+    if (!participant) return null;
+    const mode = o.mode === "read" ? "read" : "write";
+    const index = (x2) => Number.isInteger(x2) && x2 >= 0 ? x2 : void 0;
+    let target = null;
+    if (typeof o.file === "string") {
+      const file = o.file;
+      const whole = mode === "read" && file === "";
+      if (!whole && (!file || file.length > 300 || file.startsWith("/") || file.includes("\\") || file.includes("\0") || file.split("/").some((s) => s === ".."))) return null;
+      const tid = index(o.tid);
+      const block = index(o.block);
+      target = __spreadValues(__spreadValues({ file }, tid !== void 0 ? { tid } : {}), block !== void 0 ? { block } : {});
+    }
+    return __spreadValues({ participant, target, mode }, mode === "read" && isReadWhat(o.what) ? { what: o.what } : {});
+  }
+
   // packages/core/src/projectRepo.ts
   var GIT_LOCAL = [".journal.jsonl", ".runs.json", ".claude-session.json", ".transcript.jsonl", ".image.json", ".references.json", "renders/", ".history/"];
   var drive = /^[A-Za-z]:[\\/]/;
@@ -19948,6 +19981,10 @@ ${e.text}` : e.text;
     /** The leases still held and when the next one runs out (null: none does). */
     leaseLive(input) {
       return { state: { leases: liveLeases(input.state, input.now) }, next: nextLeaseExpiry(input.state, input.now) };
+    },
+    /** The announce route's body, checked (core pointer.ts): the pointer event to publish, or null. */
+    cleanPointer(input) {
+      return cleanPointerRequest(input.body);
     },
     /** The project's own repository or none (projectRepo): the rule Node's git.ts runs too. */
     projectRepo(input) {

@@ -129,7 +129,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Deck to motion | `convertMotion` | `convertMotion+write` | Yes, Node's files byte for byte | No Convert to Motion. |
 | Import and conversion | `pptxSlides` `convertPage` `copyAssets` | extra | No | No server conversion or copying across projects. |
 
-Node also has routes outside this browser interface, e.g. connector discovery (`GET /api/connectors`), project creation by an agent (`POST P/new-project`), image generation (`POST P/images`) and pointer announcements (`POST P/pointer`). None is a Go requirement or a new capability.
+Node also has routes outside this browser interface, e.g. connector discovery (`GET /api/connectors`), project creation by an agent (`POST P/new-project`), image generation (`POST P/images`). Pointer announcements (`POST P/pointer`, reads and writes) are a Go route too. None is a new capability.
 
 ### Route parity
 
@@ -137,9 +137,9 @@ Node also has routes outside this browser interface, e.g. connector discovery (`
 
 | Class | Routes | Meaning |
 | --- | ---: | --- |
-| `must` | 44 | Both sides, Go always registers it. |
+| `must` | 45 | Both sides, Go always registers it. |
 | `hostOptional` | 20 | Both sides; Go registers it only when the host supplies `agent` (9), `git` (4) or `links` (7, `Options.Pages`). |
-| `nodeOnly` | 44 | Node only, by reason: `chrome-or-ffmpeg` (8, rendering, PDF, PNG worker), `pure-core-write` (10: `content/*`, `motion/edit`, `effects/*`, `convert-page`, `copy-assets`, `pptx-slides`; logic already in core, the candidates if Go ever grows them), `ai-and-image-settings` (7), `local-machine` (12: folder groups, links, browsing, trash purge, references write, asset removal, new sub-project) and `node-agent-and-editor-reports` (7: MCP, file agent, pointer, runs and look reports). |
+| `nodeOnly` | 43 | Node only, by reason: `chrome-or-ffmpeg` (8, rendering, PDF, PNG worker), `pure-core-write` (10: `content/*`, `motion/edit`, `effects/*`, `convert-page`, `copy-assets`, `pptx-slides`; logic already in core, the candidates if Go ever grows them), `ai-and-image-settings` (7), `local-machine` (12: folder groups, links, browsing, trash purge, references write, asset removal, new sub-project) and `node-agent-and-editor-reports` (6: MCP, file agent, runs and look reports). |
 
 The list records the gap; it does not decide to close it.
 
