@@ -15,6 +15,21 @@ export default {
     claude: 'Claude Code',
     external: 'Outside the editor',
     undo: 'Undo',
+    mcp: 'Agent (MCP)',
+  },
+  /** the activity pill in the top bar: who is doing what to which page (`.design/live-pointers.md` §8) */
+  activity: {
+    file: '{{who}} is reading {{file}}',
+    search: '{{who}} is searching {{file}}',
+    look: '{{who}} is looking at the work',
+    lookAt: '{{who}} is looking at {{file}}',
+    check: '{{who}} is checking the project',
+    outline: '{{who}} is reading the outline',
+    sample: '{{who}} is sampling the timing',
+    effects: '{{who}} is browsing effects',
+    content: '{{who}} is reading the text',
+    history: '{{who}} is reading the history',
+    edit: '{{who}} is editing {{file}}',
   },
   open: {
     excluded: 'This workspace cannot open {{kind}} projects.',

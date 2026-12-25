@@ -9,6 +9,10 @@ import {
   pointerTid,
   POINTER_FADE_MS,
   POINTER_IDLE_MS,
+  ReadThrottle,
+  rootElement,
+  type PointerMode,
+  type ReadWhat,
   tabIdOf,
   type Participant,
   type PointerTarget,
@@ -27,6 +31,10 @@ export interface LivePointer {
   fading: boolean;
   /** a doc tab's change not placed yet: the text it wrote, which the open tab finds the block of as it takes it in */
   landing?: string;
+  /** 'read': looking, not changing */
+  mode: PointerMode;
+  /** what a read looked at (the activity line's words) */
+  what?: ReadWhat;
 }
 
 export const usePointers = create<{ pointers: Record<string, LivePointer> }>(() => ({ pointers: {} }));
@@ -49,14 +57,33 @@ function drop(id: string): void {
 }
 
 /** Move a participant's pointer to `target` (null takes it away); it fades after `POINTER_IDLE_MS` without moving. */
-export function showPointer(participant: Participant, target: PointerTarget | null, landing?: string): void {
+export function showPointer(participant: Participant, target: PointerTarget | null, landing?: string, how: { mode?: PointerMode; what?: ReadWhat } = {}): void {
   const id = participant.id;
   if (!target) return drop(id);
   stopTimers(id);
   const at = Date.now();
-  usePointers.setState((s) => ({ pointers: { ...s.pointers, [id]: { participant, target, color: pointerColor(participant), at, fading: false, ...(landing !== undefined ? { landing } : {}) } } }));
+  usePointers.setState((s) => ({ pointers: { ...s.pointers, [id]: { participant, target, color: pointerColor(participant), at, fading: false, mode: how.mode ?? 'write', ...(how.what ? { what: how.what } : {}), ...(landing !== undefined ? { landing } : {}) } } }));
   const fade = () => usePointers.setState((s) => (s.pointers[id]?.at === at ? { pointers: { ...s.pointers, [id]: { ...s.pointers[id], fading: true } } } : {}));
   timers.set(id, [setTimeout(fade, POINTER_IDLE_MS), setTimeout(() => drop(id), POINTER_IDLE_MS + POINTER_FADE_MS)]);
+}
+
+const reads = new ReadThrottle();
+
+/**
+ * `participant` is looking at `file` ('' = the project as a whole): a read pointer, throttled so a burst of reads
+ * does not flicker (`ReadThrottle`). `text` is the file's content when the editor holds it, which gives an
+ * element file its root element to frame.
+ */
+export function showRead(participant: Participant, file: string, what: ReadWhat | undefined, text: string | undefined): void {
+  if (!reads.accept(participant.id, file, Date.now())) return;
+  const how = { mode: 'read' as const, ...(what ? { what } : {}) };
+  if (!file) return showPointer(participant, { file }, undefined, how);
+  if (isElementFile(file)) {
+    const tid = text === undefined ? null : (rootElement(parsed(text))?.tid ?? null);
+    // an element file the editor does not hold (or a folder): nothing on screen to frame
+    return showPointer(participant, tid === null ? { file } : { file, tid }, undefined, how);
+  }
+  showPointer(participant, { file }, undefined, how);
 }
 
 /** A write by `participant` turned `file` from `before` into `after`: its pointer goes to what changed. */
@@ -86,12 +113,13 @@ export function placeLanding(file: string, text: string, block: number | null): 
 export const hasLanding = (file: string, text: string): boolean => Object.values(usePointers.getState().pointers).some((p) => p.target.file === file && p.landing === text);
 
 export function clearPointers(): void {
+  reads.clear();
   for (const id of [...timers.keys()]) stopTimers(id);
   usePointers.setState({ pointers: {} });
 }
 
 /** What a pointer is called: its own name, else the word for its actor. */
-export const pointerLabel = (p: Participant): string => p.name ?? t(`app.pointer.${p.actor}`);
+export const pointerLabel = (p: Participant): string => p.name ?? (p.id === 'mcp' ? t('app.pointer.mcp') : t(`app.pointer.${p.actor}`));
 
 /** The pointers on one artboard, slide or scene, as its runtime draws them. */
 export function useRuntimePointers(file: string): RuntimePointer[] {
@@ -99,7 +127,7 @@ export function useRuntimePointers(file: string): RuntimePointer[] {
   return useMemo(
     () =>
       Object.values(pointers).flatMap((p) =>
-        p.target.file === file && p.target.tid !== undefined ? [{ id: p.participant.id, tid: p.target.tid, color: p.color, label: pointerLabel(p.participant), fading: p.fading }] : [],
+        p.target.file === file && p.target.tid !== undefined ? [{ id: p.participant.id, tid: p.target.tid, color: p.color, label: pointerLabel(p.participant), fading: p.fading, ...(p.mode === 'read' ? { mode: 'read' as const } : {}) }] : [],
       ),
     [pointers, file],
   );

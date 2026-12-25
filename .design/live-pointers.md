@@ -1,6 +1,6 @@
 # 实时编辑指针：谁在改，改到哪里
 
-状态：**已实施**（画布、幻灯片、动效、文档）；设计系统和看板有意不做（见 §5）；§7 是还开着的问题。画板见自身设计稿 `projects/tingly-design-ui-canvas` 的 `Live pointers` 板（`LivePointers.dc.html`）。
+状态：**已实施**（画布、幻灯片、动效、文档；§8 读取指针与活动条）；设计系统和看板有意不做（见 §5）；§7 是还开着的问题。画板见自身设计稿 `projects/tingly-design-ui-canvas` 的 `Live pointers` 板（`LivePointers.dc.html`）。
 
 ## 1. 问题
 
@@ -88,5 +88,28 @@ core 的 `Participant { id, actor, name?, color? }`。一个参与者同时只�
 - **视野外的改动**：不在舞台上的页、视野外的画板、没打开的标签页现在什么都不提示。可以在幻灯片条、画板边缘、标签页列表上放一个参与者颜色的小点，点一下跳过去（"跟随"由人发起）。
 - **身份**：现在人只有"其他人"和一个按窗口的颜色；有了名字（调研里的第 1 阶段：身份写进 journal）之后，`Participant.name` 直接用上。
 - **选中也是指针**：别的窗口里的人选中了什么，可以用同一个 `POST …/pointer` 发出来，就是共享的选中；要不要做、发得多频繁，等多人编辑真的有了再定。
-- **命令行和 MCP**：还没有声明指针的命令（`commands.ts` 里加一条就能同时有 CLI 和 MCP 工具）；Claude Code 的指针现在只来自它写下的改动。
+- **命令行和 MCP**：还没有"自己声明指针"的命令（`commands.ts` 里加一条就能同时有 CLI 和 MCP 工具）；读类工具会自动声明读取（§8），写入的指针来自写下的改动。
 - **一次写改了很多处**：只指一处（共同祖先或第一个块）；可以按改动的几个片段各画一个淡框。
+
+## 8. 读取：同一个指针，轻一点的手
+
+### 8.1 问题
+
+指针只标"写"。Claude Code 读了 `slides/s3.html`、一个 agent 调了 `look` / `check` / `motion_look` / `effects_list`，页面上什么都没有，人看不出 agent 在"看哪里"，也看不出它为什么停着不写。写和读合起来才是"它在做什么"。
+
+### 8.2 决定
+
+- **一个模型，两种手**：不另起一套 presence。`pointer` 事件加 `mode: 'read'`（默认 write）和 `what`（读了什么：`file` / `search` / `look` / `check` / `outline` / `sample` / `effects` / `content` / `history`）；参与者仍是"一个人同时在一个地方"，读到另一页就替换原来的指针（写之后读，指针从写的位置移到读的位置）。
+- **看起来**：虚线框、不填色、箭头换成眼睛，名签半透明；文档里没有具体块时框住整个标签页。比写轻，不抢注意力；同样 `pointer-events: none`、不进导出、4 秒后淡出。
+- **活动条**：顶栏一行安静的文字（`ActivityPill`，参与者的颜色点，读是空心点），"Claude Code 正在读取 cover""外部 Agent（MCP）正在查看成品""… 正在编辑 cover"，多人同时时末尾 "+N"。它读的就是 `usePointers`，所以和指针同生同灭，没有第二份状态。词句在 `app.activity.*`（中英），核心不带措辞。
+- **读从哪来（一处核心，后端只做 I/O）**：
+  - 委托运行（Node 和 Go 共用 core 的 `agentSession`）：`describeTool` 给 Read / Grep 步骤加 `read`（项目内相对路径）；编辑器在 `delegate` 事件里用 `readOfStep` 取出，走 `showRead`。Node 和 Go 不需要各写一遍。
+  - MCP / 命令行的读类工具（`check`、`look`、`motion_outline|sample|look`、`effects_list`、`content_list|check`、`history`）：`commands.ts` 里调 `announceRead`（`apps/server/src/activity.ts`）：服务器内直接 `publish`，命令行/stdio 则发 `POST …/pointer` 给在跑的编辑器；没有编辑器或项目不在列表里就静默放弃，从不让工具失败。`look`/`motion_sample` 的 `pick` 能对到一页时标到那一页，否则只出活动条。
+  - 路由：`POST …/pointer` 收 `mode` / `what`，读可以 `file: ''`（看整个项目）；请求体由 core 的 `cleanPointerRequest` 一处校验，Node 和 Go（`go/pointer.go`，经 Goja）共用。
+- **噪声与隐私**：core 的 `ReadThrottle`：同一参与者对同一处 2.5 秒内只算一次，换处至少隔 0.35 秒；写不节流。读事件只带项目内相对路径和 `what`，不带内容、不带命令行；项目外的文件（`Read /etc/…`）不标。区分多个 agent：委托运行是 `claude`，工具调用方是 `mcp`，宣告的 agent 用自己的 id。
+
+### 8.3 还开着的
+
+- MCP 调用方不分会话：所有工具调用方共用一个 `mcp` 指针；以后可以按 MCP `clientInfo` / 会话 id 分开。
+- 设计系统和看板仍不画元素指针；读它们只有活动条。
+- `open` / `outline`（无 `ctx`）的读不报；视野外的页只有活动条没有边缘点（§7）。

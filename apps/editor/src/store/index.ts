@@ -16,7 +16,7 @@ import type { CanvasJson, DeckJson } from '@dc/core';
 import type { ServerEvent } from '../api';
 import { canvasOf, deckOf, projectInitial, slideIds, type ProjectState } from './files';
 export { canvasOf, deckOf, display, slideIds, type Pending, type FileEntry } from './files';
-import { clearPointers, pointChange, showPointer } from '../pointers';
+import { clearPointers, pointChange, showPointer, showRead } from '../pointers';
 import { emitAssetsChanged, emitDataChanged } from '../fileEvents';
 export { parsed } from '../parseDoc';
 import { toast as showToast, useToastStore } from '../toasts';
@@ -85,7 +85,7 @@ const eventCtx: EventCtx = {
     const turn = turnOfDelegate(d);
     set((s) => endTurnPatch(s, turn));
   },
-  pointChange, showPointer, emitAssetsChanged, emitDataChanged,
+  pointChange, showPointer, showRead, emitAssetsChanged, emitDataChanged,
   bumpAssetRev: (path) => bumpAssetRev(assetsCtx, path),
 };
 

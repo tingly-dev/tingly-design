@@ -23,6 +23,8 @@ export interface AgentStep {
   within?: string;
   /** a project file this step changed (edit and write only), relative to the project folder */
   changed?: string;
+  /** a project file (or folder) this step read or searched, relative to the project folder: where the editor marks it as being looked at */
+  read?: string;
 }
 
 export interface ToolInput {
@@ -61,13 +63,14 @@ export function describeTool(tool: string, input: ToolInput, root: string, proje
   switch (tool) {
     case 'Read': {
       if (/\.claude\/skills\/[^/]+\/SKILL\.md$/.test(file)) return { kind: 'read', op: 'readSkill' };
-      return { kind: 'read', op: 'read', target: where };
+      const rel = inside(file, project);
+      return rel ? { kind: 'read', op: 'read', target: where, read: rel } : { kind: 'read', op: 'read', target: where };
     }
     case 'Glob':
       return { kind: 'search', op: 'glob', target: str(input.pattern) };
     case 'Grep': {
       const rel = inside(file, project);
-      return rel ? { kind: 'search', op: 'grepIn', target: str(input.pattern), within: rel } : { kind: 'search', op: 'grep', target: str(input.pattern) };
+      return rel ? { kind: 'search', op: 'grepIn', target: str(input.pattern), within: rel, read: rel } : { kind: 'search', op: 'grep', target: str(input.pattern) };
     }
     case 'Edit':
     case 'MultiEdit':

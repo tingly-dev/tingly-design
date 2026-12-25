@@ -15,6 +15,7 @@ import { InlineRename } from './InlineRename';
 import { PaneToggles } from './panes';
 import { ProjectMenu } from './ProjectMenu';
 import { SyncStatus } from './SyncStatus';
+import { ActivityPill } from './ActivityPill';
 import { BarButton } from './BarButton';
 import { editorUrl, previewReadOnly } from '../preview';
 
@@ -140,6 +141,7 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
       )}
       {kind && <BarButton icon={<SearchIcon />} label={t('common.search')} title={t('search.title')} onClick={openSearch} data-search="" />}
       {kind && <PaneToggles kind={kind} />}
+      <ActivityPill />
       {supports('history') && <SyncStatus />}
       {(git === 'host' || (git && !supports('history'))) && (
         <BarButton icon={<IconGitBranch size={16} />} label={t('canvas.journal.git')} data-git="" onClick={() => runCommand('project.git', t)} />

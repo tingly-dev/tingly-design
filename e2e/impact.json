@@ -863,7 +863,11 @@
       "why": "Live edit pointers and where a write changed the file",
       "paths": [
         "apps/editor/src/pointers.ts",
-        "packages/core/src/pointer.ts"
+        "apps/editor/src/components/ActivityPill.tsx",
+        "apps/editor/src/components/docs/DocPointers.tsx",
+        "apps/server/src/activity.ts",
+        "packages/core/src/pointer.ts",
+        "packages/sandbox/src/runtime/overlay.ts"
       ],
       "suites": [
         "pointer",

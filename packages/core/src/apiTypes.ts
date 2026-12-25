@@ -5,7 +5,7 @@ import type { Actor, JournalEntry } from './canvas';
 import type { ClaudeFoundSource } from './claudeLocate';
 import type { DocTab } from './docs';
 import type { ProjectKind } from './kinds';
-import type { Participant, PointerTarget } from './pointer';
+import type { Participant, PointerMode, PointerTarget, ReadWhat } from './pointer';
 import type { PptxDiagnostic, PptxReport } from './pptx';
 import type { Verification } from './runs';
 import type { Params } from './sql';
@@ -99,8 +99,8 @@ export type ServerEvent =
   | { type: 'assets'; path?: string }
   /** a file the editor does not track changed (a tool's data beside the project's own files): the files pane re-lists */
   | { type: 'entries' }
-  /** a participant says where it is working (`POST …/pointer`), or that it stopped (`target` null) */
-  | { type: 'pointer'; participant: Participant; target: PointerTarget | null };
+  /** a participant says where it is working (`POST …/pointer`), or that it stopped (`target` null); `mode` 'read' = it is looking, not changing (default 'write'); a read with `file: ''` looks at the project as a whole */
+  | { type: 'pointer'; participant: Participant; target: PointerTarget | null; mode?: PointerMode; what?: ReadWhat };
 
 // ---------------------------------------------------------------- editor-side wire types
 //

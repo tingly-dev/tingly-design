@@ -37,6 +37,8 @@ export interface RuntimePointer {
   label: string;
   /** idle: fades out */
   fading: boolean;
+  /** 'read': the participant is looking, not changing: a dashed frame and an eye, no fill */
+  mode?: 'read';
 }
 
 /** One element's share of a batch move: the declarations to set and its parent's (a flow child becomes absolute). */

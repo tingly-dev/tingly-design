@@ -38,6 +38,7 @@
     "POST /api/projects/{p}/duplicate",
     "POST /api/projects/{p}/history",
     "POST /api/projects/{p}/history/deleted",
+    "POST /api/projects/{p}/pointer",
     "POST /api/projects/{p}/query",
     "POST /api/projects/{p}/versions",
     "POST /api/projects/{p}/versions/{id}/restore",
@@ -101,7 +102,6 @@
       "GET /api/projects/{p}/file-agent",
       "POST /api/md/open",
       "POST /api/projects/{p}/file-agent",
-      "POST /api/projects/{p}/pointer",
       "POST /mcp",
       "PUT /api/projects/{p}/look/{name}",
       "PUT /api/projects/{p}/runs"

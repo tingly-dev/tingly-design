@@ -19,7 +19,7 @@ describe('describeTool', () => {
   });
   it('tells searches and commands apart', () => {
     expect(describeTool('Grep', { pattern: 'title' }, root, project)).toEqual({ kind: 'search', op: 'grep', target: 'title' });
-    expect(describeTool('Grep', { pattern: 'title', path: '/repo/projects/deck/slides' }, root, project)).toEqual({ kind: 'search', op: 'grepIn', target: 'title', within: 'slides' });
+    expect(describeTool('Grep', { pattern: 'title', path: '/repo/projects/deck/slides' }, root, project)).toEqual({ kind: 'search', op: 'grepIn', target: 'title', within: 'slides', read: 'slides' });
     expect(describeTool('Glob', { pattern: '**/*.html' }, root, project)).toEqual({ kind: 'search', op: 'glob', target: '**/*.html' });
     expect(describeTool('Bash', { command: 'node scripts/dash-query.mjs projects/x/data/a.db "select 1"' }, root, project)).toEqual({ kind: 'run', op: 'query' });
     expect(describeTool('Mystery', {}, root, project)).toEqual({ kind: 'other', op: 'tool', target: 'Mystery' });

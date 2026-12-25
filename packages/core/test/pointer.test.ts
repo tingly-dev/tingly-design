@@ -83,3 +83,30 @@ describe('live pointers: participants', () => {
     expect(isElementFile('tabs/a.md')).toBe(false);
   });
 });
+
+describe('live pointers: reads', () => {
+  it('a step that read a project file says which', async () => {
+    const { describeTool } = await import('../src/activity');
+    const { readOfStep } = await import('../src');
+    const read = describeTool('Read', { file_path: '/p/demo/slides/s3.html' }, '/p', '/p/demo');
+    expect(read.read).toBe('slides/s3.html');
+    expect(readOfStep(read)).toEqual({ file: 'slides/s3.html', what: 'file' });
+    const grep = describeTool('Grep', { pattern: 'x', path: '/p/demo/tabs' }, '/p', '/p/demo');
+    expect(readOfStep(grep)).toEqual({ file: 'tabs', what: 'search' });
+    // a file outside the project, a command and a project-wide glob mark nothing
+    expect(readOfStep(describeTool('Read', { file_path: '/elsewhere/a.txt' }, '/p', '/p/demo'))).toBeNull();
+    expect(readOfStep(describeTool('Glob', { pattern: '*.html' }, '/p', '/p/demo'))).toBeNull();
+  });
+
+  it('a burst of reads is thinned: the same place coalesces, moves keep a minimum gap, participants are apart', async () => {
+    const { ReadThrottle, READ_COALESCE_MS, READ_MIN_GAP_MS } = await import('../src');
+    const t = new ReadThrottle();
+    expect(t.accept('claude', 'a.html', 0)).toBe(true);
+    expect(t.accept('claude', 'a.html', 100)).toBe(false);
+    expect(t.accept('claude', 'b.html', READ_MIN_GAP_MS - 1)).toBe(false);
+    expect(t.accept('claude', 'b.html', READ_MIN_GAP_MS)).toBe(true);
+    expect(t.accept('claude', 'b.html', READ_MIN_GAP_MS + READ_COALESCE_MS - 1)).toBe(false);
+    expect(t.accept('claude', 'b.html', READ_MIN_GAP_MS + READ_COALESCE_MS)).toBe(true);
+    expect(t.accept('mcp', 'b.html', READ_MIN_GAP_MS + 1)).toBe(true);
+  });
+});
