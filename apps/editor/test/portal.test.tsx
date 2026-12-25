@@ -1,4 +1,4 @@
-// TSX_TSCONFIG_PATH=../../tsconfig.base.json node --import tsx --test test/portal.test.tsx  (from apps/editor: the blocks live in packages/)
+// pnpm --filter @dc/editor test  (runs every test/*.test.ts(x) with tsconfig.base.json, so JSX compiles)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
