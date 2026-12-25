@@ -1101,6 +1101,22 @@
       ]
     },
     {
+      "area": "motion/beat-ticks",
+      "why": "The beat grid drawn on the motion timeline's ruler, and bars and keys snapping to it",
+      "baseline": false,
+      "paths": [
+        "packages/core/src/beatGrid.ts",
+        "packages/core/test/gridTicks.test.ts",
+        "apps/editor/src/components/motion/Timeline.tsx",
+        "apps/editor/src/components/motion/ElementLanes.tsx",
+        "e2e/motion_grid.py"
+      ],
+      "suites": [
+        "motion_grid",
+        "motion_editor"
+      ]
+    },
+    {
       "area": "motion/p1-enhancements",
       "why": "Project recipes, the effects catalog, beat references and snapping, circle masks, stroke draw, iris and wipe, and the seek gate for $time boards, through the agent's tools and the command line",
       "baseline": false,

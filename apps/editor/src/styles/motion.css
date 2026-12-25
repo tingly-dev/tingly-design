@@ -1585,6 +1585,48 @@ body.resizing-band iframe {
   font-variant-numeric: tabular-nums;
 }
 
+/* the music's beat grid on the ruler: a beat is a short line, a bar line taller and numbered, a section the accent with its name */
+.mruler b.mgt {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--accent);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.mruler b.mgt.bar {
+  height: 11px;
+  opacity: 0.8;
+}
+
+.mruler b.mgt.section {
+  top: 0;
+  height: auto;
+  opacity: 1;
+}
+
+.mruler b.mgt span {
+  position: absolute;
+  top: 0;
+  left: 3px;
+  font-size: 9px;
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.mruler b.mgt.section span {
+  top: 1px;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
 /* a scene's named beat (data-beats): a thin line over its clip with the name above, dragged along the axis */
 .mbeat {
   position: absolute;

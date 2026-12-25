@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bindWindowDrag } from '../windowDrag';
-import { sceneFile, snapSceneMs, type MotionJson, type motionTimeline } from '@dc/core';
+import { gridTicks, sceneFile, sceneGridOf, snapSceneMs, type MotionJson, type motionTimeline } from '@dc/core';
 import { addCover, addScene, deleteScene, duplicateScene, moveScene, moveSceneBefore, moveSceneTo, removeCover, setCoverAt, setSceneDuration } from './motion';
-import { LaneLabels, LaneRows, useLanes, type BarDraft } from './ElementLanes';
+import { LaneLabels, LaneRows, useLanes, useSceneGrid, type BarDraft } from './ElementLanes';
 import { TransitionMarker } from './TransitionMarker';
 import { BeatMarkers } from './BeatMarkers';
 import { listenDrag } from './drag';
@@ -154,6 +154,20 @@ export function Timeline(p: {
     const last = Math.floor((pFrom + pSpan) / tickStep + 1e-6);
     return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => Math.round((first + i) * tickStep));
   }, [pFrom, pSpan, tickStep, lanes.w]);
+
+  // the music's beat grid on the ruler: beats, bar lines (numbered when there is room) and sections; thinned when they crowd
+  const pieceGrid = useMemo(() => sceneGridOf(motion.grid, 0, rate), [motion.grid, rate]);
+  const sceneGrid = useSceneGrid(motion, !cover && current ? current.id : null);
+  const gridMarks = useMemo(() => {
+    const all = gridTicks(pieceGrid, viewFrom, viewFrom + viewSpan);
+    if (!all.length || lanes.w <= 0) return [];
+    const px = lanes.w / viewSpan;
+    const beats = pieceGrid!.beats;
+    const bars = pieceGrid!.downbeats;
+    const beatPx = beats.length > 1 ? ((beats[beats.length - 1] - beats[0]) / (beats.length - 1)) * px : 0;
+    const barPx = bars.length > 1 ? ((bars[bars.length - 1] - bars[0]) / (bars.length - 1)) * px : 0;
+    return all.filter((x) => x.kind === 'section' || (x.kind === 'bar' ? barPx >= 4 : beatPx >= 5)).map((x) => ({ ...x, label: x.kind === 'bar' && barPx >= 28 }));
+  }, [pieceGrid, viewFrom, viewSpan, lanes.w]);
 
   // a clip's right edge: drag to set the scene's length in 0.1 s steps, written once on release; Esc cancels, arrows nudge
   const dragEdge = (e: React.PointerEvent, id: string, d0: number) => {
@@ -375,6 +389,17 @@ export function Timeline(p: {
                 {ms % labelStep === 0 && <span>{+(ms / 1000).toFixed(1)}s</span>}
               </i>
             ))}
+            {gridMarks.map((x) => (
+              <b
+                key={`${x.kind}${x.at}`}
+                className={`mgt ${x.kind}`}
+                style={{ left: at(x.at) }}
+                title={x.kind === 'bar' ? t('motion.stage.gridBar', { n: x.n }) : x.kind === 'section' ? t('motion.stage.gridSection', { name: x.name }) : t('motion.stage.gridBeat')}
+              >
+                {x.kind === 'bar' && x.label && <span>{x.n}</span>}
+                {x.kind === 'section' && <span>{x.name}</span>}
+              </b>
+            ))}
             <input className="mscrub" type="range" min={Math.round(pFrom)} max={Math.max(Math.round(pFrom) + 1, Math.round(zoomed ? pFrom + pSpan : duration))} step={1} value={Math.round(time)} onChange={(e) => seek(Number(e.target.value))} aria-label={t('motion.stage.time')} />
           </div>
           <div className="mscenes" aria-label={t('motion.stage.scenes')}>
@@ -490,6 +515,7 @@ export function Timeline(p: {
                   onDrag={setBarDraft}
                   onKeyDrag={setKeyDraft}
                   axisRect={() => lanesRef.current?.getBoundingClientRect() ?? null}
+                  grid={sceneGrid}
                   seekScene={seekScene}
                 />
               ) : (

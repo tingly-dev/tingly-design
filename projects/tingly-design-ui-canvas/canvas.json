@@ -299,6 +299,13 @@
       "w": 1560,
       "h": 820,
       "title": "Markdown file on its own"
+    },
+    "MotionBeatTicks.dc.html": {
+      "x": 3600,
+      "y": 7400,
+      "w": 1720,
+      "h": 560,
+      "title": "Motion beat ticks"
     }
   },
   "order": [
@@ -343,7 +350,8 @@
     "Search.dc.html",
     "CrossKind.dc.html",
     "CanvasSections.dc.html",
-    "MarkdownFile.dc.html"
+    "MarkdownFile.dc.html",
+    "MotionBeatTicks.dc.html"
   ],
   "notes": {
     "t0": {

@@ -13,6 +13,7 @@ import {
   sceneFile,
   sceneGridOf,
   sceneTiming,
+  gridSnapPoints,
   speedOf,
   withKeyTime,
   within,
@@ -21,6 +22,7 @@ import {
   type KeyTrack,
   type Layer,
   type MotionJson,
+  type SceneGrid,
 } from '@dc/core';
 import { display, parsed, useStore } from '../../store';
 import { motionOf, setKeys, setTiming, timingOf, type ElementTiming } from './motion';
@@ -177,6 +179,8 @@ export function LaneRows(p: {
   onDrag: (d: BarDraft | null) => void;
   onKeyDrag: (d: { tid: number; prop: string; index: number; t: number } | null) => void;
   axisRect: () => DOMRect | null;
+  /** The piece's beat grid in this scene's time: dragged bars and keys snap to its beats, bar lines and sections (Alt drags free). */
+  grid?: SceneGrid;
   seekScene: (ms: number) => void;
 }) {
   const { t } = useTranslation();
@@ -219,29 +223,29 @@ export function LaneRows(p: {
     if (dIn && dIn.start == null && (kind === 'shift' || kind === 'in-start')) (dIn.start = l.inStart), (autoIn = false);
     if (dOut && dOut.start == null && (kind === 'shift' || kind === 'out-start')) (dOut.start = l.outStart), (autoOut = false);
     const anchor = kind === 'shift' ? (l.timing.inSpec ? l.inStart : l.outStart) : 0;
-    const cands = () => [0, sceneDur, playAt, ...lanes.filter((x) => x !== l).flatMap((x) => [x.inStart, x.inEnd, x.outStart])];
+    const cands = () => [0, sceneDur, playAt, ...gridSnapPoints(p.grid, 0, sceneDur), ...lanes.filter((x) => x !== l).flatMap((x) => [x.inStart, x.inEnd, x.outStart])];
     const move = (ev: PointerEvent) => {
       free = free || ev.altKey;
       const t = at(ev.clientX);
       if (kind === 'shift') {
-        const to = snapMs(anchor + (t - t0), cands(), perMs * 7, free);
+        const to = snapMs(anchor + (t - t0), cands(), 7 / perMs, free);
         const dt = to - anchor;
         if (dIn) dIn.start = Math.max(0, Math.round(l.inStart + dt));
         if (dOut) dOut.start = Math.max(0, Math.round(l.outStart + dt));
         setSnapAt(to);
       } else if (kind === 'in-start' && dIn) {
-        const to = snapMs(t, cands(), perMs * 7, free);
+        const to = snapMs(t, cands(), 7 / perMs, free);
         dIn.start = Math.min(Math.max(0, to), Math.max(0, sceneDur - dIn.duration));
         setSnapAt(dIn.start);
       } else if (kind === 'in-dur' && dIn) {
-        dIn.duration = Math.min(Math.max(50, snapMs(t, cands(), perMs * 7, free) - (dIn.start ?? l.inStart)), sceneDur - (dIn.start ?? 0));
+        dIn.duration = Math.min(Math.max(50, snapMs(t, cands(), 7 / perMs, free) - (dIn.start ?? l.inStart)), sceneDur - (dIn.start ?? 0));
         setSnapAt((dIn.start ?? l.inStart) + dIn.duration);
       } else if (kind === 'out-start' && dOut) {
-        const to = snapMs(t, cands(), perMs * 7, free);
+        const to = snapMs(t, cands(), 7 / perMs, free);
         dOut.start = Math.min(Math.max(dIn ? l.inEnd : 0, to), Math.max(0, sceneDur - 50));
         setSnapAt(dOut.start);
       } else if (kind === 'out-dur' && dOut) {
-        dOut.duration = Math.min(Math.max(50, snapMs(t, cands(), perMs * 7, free) - (dOut.start ?? l.outStart)), 600_000);
+        dOut.duration = Math.min(Math.max(50, snapMs(t, cands(), 7 / perMs, free) - (dOut.start ?? l.outStart)), 600_000);
         setSnapAt((dOut.start ?? l.outStart) + dOut.duration);
       }
       onDrag({ tid: l.tid, inSpec: dIn, outSpec: dOut, autoIn, autoOut });
@@ -271,11 +275,18 @@ export function LaneRows(p: {
     if (!track) return;
     const at = (x: number) => (x - rect.left) / perMs + viewFrom - sceneStart;
     const latest = { current: at(e.clientX) };
+    const points = gridSnapPoints(p.grid, 0, sceneDur);
     const move = (ev: PointerEvent) => {
       latest.current = at(ev.clientX);
+      // a key lands on the nearest beat, bar line or section start when it is close (Alt drags free)
+      let hit: number | null = null;
+      if (!ev.altKey) for (const g of points) if (Math.abs(g - latest.current) <= 7 / perMs && (hit === null || Math.abs(g - latest.current) < Math.abs(hit - latest.current))) hit = g;
+      if (hit !== null) latest.current = hit;
+      setSnapAt(hit);
       onKeyDrag({ tid: l.tid, prop, index, t: latest.current });
     };
     const end = (commit: boolean) => {
+      setSnapAt(null);
       onKeyDrag(null);
       if (commit) setKeys(file, l.tid, withKeyTime(l.timing.tracks, prop as KeyTrack['prop'], index, latest.current));
     };
