@@ -1,6 +1,6 @@
 # 节拍引用与吸附
 
-状态：已实施（核心、编辑 op、播放器/舞台/时间线读法、skill、MCP）；时间轴上画拍点刻度与拖动吸附、音频分析（PCM → 节拍表）未做。上位设计：`motion-enhancement-2026-12.md` §6。
+状态：已实施（核心、编辑 op、播放器/舞台/时间线读法、skill、MCP）；音频分析（PCM → 节拍表）未做。上位设计：`motion-enhancement-2026-12.md` §6。
 
 ## 约定（与配乐 `score beats` / `score fit` 对齐）
 
@@ -15,8 +15,12 @@
 `planScene(elements, duration, grid)` 是唯一解引用处。传入网格的地方：`buildMotionModel` / `motionModelOf`（agent 工具、矢量导出）、`editMotion`（每个 op 看到的场景）、沙箱播放器（`animateScene`，也就是预览与所有导出）、编辑器舞台（`MotionStageInfo.grid`）、时间线的元素条（`useLanes`）。
 `packages/core/test/beatGrid.test.ts` 覆盖换算、引用、吸附；预览 = 导出由同一份 `planScene` 与既有的 agreement 测试保证。
 
+## 时间轴
+
+标尺画网格（`Timeline.tsx`）：每拍一条短线，每小节一条更高的线并标小节号，段落是带名字的旗；太密时抽稀（拍距小于约 5 px 不画，小节距不足 28 px 不标号）。点的来源是 core 的 `gridTicks` / `gridSnapPoints`（`beatGrid.ts`，按整个作品的时间摆放，含片段 `start` / `offset` 与速度）。元素条与关键帧菱形拖动时吸附到最近的拍、小节线或段落起点（约 7 px 内，按住 Alt 自由拖动），吸附线显示落点；写入的是毫秒数，`@beat:N` 写法的起点仍随拍走。没有网格的作品什么也不画。`e2e/motion_grid.py`。
+
 ## 未决
 
-- 时间轴画拍点刻度、拖动吸附（`BeatMarkers` 的同类）。
+- 编辑器里设置网格（现在由 agent 或命令行 `setGrid`）；项目里有 beats 文件但未应用时标尺上的提示。
 - `@beat` 用在 `data-beats` 里。
 - 音频分析（浏览器 WebAudio / ffmpeg 解码 + core 的纯算法）。

@@ -228,24 +228,24 @@ export function LaneRows(p: {
       free = free || ev.altKey;
       const t = at(ev.clientX);
       if (kind === 'shift') {
-        const to = snapMs(anchor + (t - t0), cands(), perMs * 7, free);
+        const to = snapMs(anchor + (t - t0), cands(), 7 / perMs, free);
         const dt = to - anchor;
         if (dIn) dIn.start = Math.max(0, Math.round(l.inStart + dt));
         if (dOut) dOut.start = Math.max(0, Math.round(l.outStart + dt));
         setSnapAt(to);
       } else if (kind === 'in-start' && dIn) {
-        const to = snapMs(t, cands(), perMs * 7, free);
+        const to = snapMs(t, cands(), 7 / perMs, free);
         dIn.start = Math.min(Math.max(0, to), Math.max(0, sceneDur - dIn.duration));
         setSnapAt(dIn.start);
       } else if (kind === 'in-dur' && dIn) {
-        dIn.duration = Math.min(Math.max(50, snapMs(t, cands(), perMs * 7, free) - (dIn.start ?? l.inStart)), sceneDur - (dIn.start ?? 0));
+        dIn.duration = Math.min(Math.max(50, snapMs(t, cands(), 7 / perMs, free) - (dIn.start ?? l.inStart)), sceneDur - (dIn.start ?? 0));
         setSnapAt((dIn.start ?? l.inStart) + dIn.duration);
       } else if (kind === 'out-start' && dOut) {
-        const to = snapMs(t, cands(), perMs * 7, free);
+        const to = snapMs(t, cands(), 7 / perMs, free);
         dOut.start = Math.min(Math.max(dIn ? l.inEnd : 0, to), Math.max(0, sceneDur - 50));
         setSnapAt(dOut.start);
       } else if (kind === 'out-dur' && dOut) {
-        dOut.duration = Math.min(Math.max(50, snapMs(t, cands(), perMs * 7, free) - (dOut.start ?? l.outStart)), 600_000);
+        dOut.duration = Math.min(Math.max(50, snapMs(t, cands(), 7 / perMs, free) - (dOut.start ?? l.outStart)), 600_000);
         setSnapAt((dOut.start ?? l.outStart) + dOut.duration);
       }
       onDrag({ tid: l.tid, inSpec: dIn, outSpec: dOut, autoIn, autoOut });
@@ -280,7 +280,7 @@ export function LaneRows(p: {
       latest.current = at(ev.clientX);
       // a key lands on the nearest beat, bar line or section start when it is close (Alt drags free)
       let hit: number | null = null;
-      if (!ev.altKey) for (const g of points) if (Math.abs(g - latest.current) <= perMs * 7 && (hit === null || Math.abs(g - latest.current) < Math.abs(hit - latest.current))) hit = g;
+      if (!ev.altKey) for (const g of points) if (Math.abs(g - latest.current) <= 7 / perMs && (hit === null || Math.abs(g - latest.current) < Math.abs(hit - latest.current))) hit = g;
       if (hit !== null) latest.current = hit;
       setSnapAt(hit);
       onKeyDrag({ tid: l.tid, prop, index, t: latest.current });
