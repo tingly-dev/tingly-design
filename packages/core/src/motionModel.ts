@@ -453,7 +453,7 @@ export function sampleMotion(files: Record<string, string | undefined>, times: n
           const out: SampledElement = { index: i, ...(el.id ? { id: el.id } : {}), visible: sc.local >= el.from && sc.local <= el.to && v.opacity > 0.001 && v.clip < 99.999 };
           for (const k of ['opacity', 'x', 'y', 'scale', 'rotate', 'blur', 'clip'] as const) if (Math.abs(v[k] - NEUTRAL[k]) > 1e-4) out[k] = r3(v[k]);
           if (v.count !== undefined) out.count = r3(v.count);
-          for (const k of ['scaleY', 'radius', 'radiusY', 'width', 'height', 'clipTop', 'clipBottom', 'clipLeft'] as const) if (v[k] !== undefined) out[k] = r3(v[k]!);
+          for (const k of ['scaleY', 'radius', 'radiusY', 'width', 'height', 'circle', 'draw', 'clipTop', 'clipBottom', 'clipLeft'] as const) if (v[k] !== undefined) out[k] = r3(v[k]!);
           for (const k of ['color', 'background', 'text'] as const) if (v[k] !== undefined) out[k] = v[k];
           if (v.parts) out.pieces = { shown: v.parts.filter((q) => q.opacity > 0.001 && q.clip < 99.999).length, of: v.parts.length };
           if (v.caret) out.caret = v.caret;

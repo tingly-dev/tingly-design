@@ -115,8 +115,21 @@ export function animateScene(els: Element[], start: number, duration: number, gr
   const counters: Counter[] = [];
   const splits = new Map<number, Split>();
   const states = new Map<number, AnimPlan[]>();
+  // a `draw` track moves the gap of a dash as long as the shape: every SVG shape in the element is told its length is 100
+  const stroked: { el: Element; length: string | null; dash: string }[] = [];
+  const prepStroke = (el: Element) => {
+    if (stroked.some((x) => x.el === el)) return;
+    const shapes = [el, ...Array.from(el.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect'))].filter((x) => x instanceof SVGGeometryElement);
+    for (const sh of shapes) {
+      stroked.push({ el: sh, length: sh.getAttribute('pathLength'), dash: (sh as SVGElement).style.strokeDasharray });
+      sh.setAttribute('pathLength', '100');
+      (sh as SVGElement).style.strokeDasharray = '100';
+    }
+    if (!shapes.length) stroked.push({ el, length: null, dash: '' });
+  };
   const place = (el: Element, p: AnimPlan) => {
     if (!p.keyframes.length) return;
+    if (p.keyframes.some((k) => 'strokeDashoffset' in k)) prepStroke(el);
     const anim = el.animate(p.keyframes as Keyframe[], {
       delay: start + p.delay,
       duration: p.duration,
@@ -255,6 +268,11 @@ export function animateScene(els: Element[], start: number, duration: number, gr
       for (const split of splits.values()) split.undo();
       if (host) host.style.backgroundColor = hostBg;
       for (const x of persp) x.el.style.perspective = x.before;
+      for (const x of stroked) {
+        if (x.length == null) x.el.removeAttribute('pathLength');
+        else x.el.setAttribute('pathLength', x.length);
+        (x.el as SVGElement).style.strokeDasharray = x.dash;
+      }
     },
   };
 }
