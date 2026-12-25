@@ -179,3 +179,5 @@ $time: {loop, still}               # L3 必须
 5. **沉淀**：用户级效果目录放在 `~/.tingly-design/effects/`，只由人点"保存"入库（推荐）；Agent 可否自动建议入库？
 6. **配乐表字段**：与 #917 线程确认节拍表字段与 `@beat` 语法（§6）。
 7. **优先级**：同意 P0 = 配方/风格、平面 3D、L3 的门吗？
+
+**实施状态（P1 · 项目级配方）**：`effects/<name>.recipe.json`（core `recipeFile.ts`：`parseRecipeFile`、`projectRecipes`）——`summary`、`roles`、`params` 与内置配方同形，`ops` 是 `motion_edit` 的模板：`"$name"` 取参数或角色，`{"$each": role, "do": op}` 逐个展开（`$item`/`$index`），`{"$first": role}`，`$add/$sub/$mul/$div/$mid`。`applyRecipe` 先查内置表再查项目文件（项目配方不能与内置同名）；写入时展开成普通属性，`data-recipe` 记来源。`editMotion` 从 `files` 里读到这些文件，服务端的 `applyMotionEdit` 把它们一并读入；Go 经 Goja 继承同一份。

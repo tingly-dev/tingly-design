@@ -73,6 +73,7 @@ import {
 } from './motionVocab';
 import { withTransition } from './motionEditor';
 import { attr, parseDc, type DcElement } from './parse';
+import { projectRecipes } from './recipeFile';
 import { applyTagEdits, editTag } from './tagEdit';
 
 export type MotionTarget = string | number;
@@ -1108,12 +1109,13 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
   let at = 0;
   try {
     if (!Array.isArray(ops) || !ops.length) fail('badOps');
+    const mine = projectRecipes(files).defs;
     // a recipe is expanded into the ordinary ops it stands for, each reported under the op that asked for it
     const queue: { op: MotionEditOp; at: number; expanded?: boolean }[] = [];
     (ops as unknown[]).forEach((raw, i) => {
       const op = raw as MotionEditOp;
       if (op && typeof op === 'object' && op.op === 'applyRecipe') {
-        const x = expandRecipe(op.recipe, op.targets, op.params);
+        const x = expandRecipe(op.recipe, op.targets, op.params, mine);
         at = i;
         if (!x.ok) fail('badRecipe', { detail: x.detail });
         const mark = (x as Extract<typeof x, { ok: true }>).mark;

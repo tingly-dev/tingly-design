@@ -1,6 +1,6 @@
 /** Recipes and styles: one op expands into plain attributes, the result is a clean scene and plays as said. */
 import { describe, expect, it } from 'vitest';
-import { RECIPES, STYLES, checkScene, editMotion, expandRecipe, parseDc, planScene, sampleScene, sceneElements } from '../src';
+import { RECIPES, STYLES, parseRecipeFile, projectRecipes, checkScene, editMotion, expandRecipe, parseDc, planScene, sampleScene, sceneElements } from '../src';
 
 const MOTION = JSON.stringify({ v: 1, title: 'T', formats: { wide: { size: [1920, 1080] } }, fps: 30, order: ['a'], audio: [] });
 const SRC = `<section id="a" data-duration="6s" style="background:#fff">
@@ -152,5 +152,37 @@ describe('scrolled-page recipes', () => {
     const cta = apply('cta', { headline: 'go', button: 'btn' }, { start: 9000 });
     expect(cta).toMatch(/id="btn"[^>]*data-in="pop/);
     for (const out of [hero, stats, par, cta]) expect(clean(out)).toEqual([]);
+  });
+});
+
+describe('project recipes (effects/<name>.recipe.json)', () => {
+  const recipe = {
+    summary: 'items lift in, then the first one pulses',
+    roles: [{ name: 'items', many: true, note: 'the items' }, { name: 'hero', note: 'one element' }],
+    params: { each: { type: 'ms', default: 100, min: 20, max: 1000, note: 'gap' }, shape: { type: 'enum', default: 'rise', options: ['rise', 'pop'], note: 'how' } },
+    ops: [
+      { $each: 'items', do: { op: 'setEntrance', target: '$item', preset: '$shape', duration: 500 } },
+      { op: 'stagger', targets: '$items', each: '$each', start: { $add: ['$each', 200] } },
+      { op: 'setEntrance', target: '$hero', preset: 'pop', duration: 400, start: { $mul: ['$each', 10] } },
+      { op: 'markRecipe', target: { $first: 'items' } },
+    ],
+  };
+  const withFile = { ...files, 'effects/lift-in.recipe.json': JSON.stringify(recipe) };
+  it('is applied like a built-in one, expanded into plain attributes', () => {
+    const r = editMotion(withFile, [{ op: 'applyRecipe', scene: 'a', recipe: 'lift-in', targets: { items: ['l1', 'l2'], hero: 'title' }, params: { each: 150, shape: 'pop' } }]);
+    expect(r.ok).toBe(true);
+    const out = (r as { files: Record<string, string> }).files['scenes/a.html'];
+    expect(out).toMatch(/id="l1"[^>]*data-in="pop"/);
+    expect(out).toMatch(/<ul id="list"[^>]*data-stagger="150ms @350ms/);
+    expect(out).toMatch(/id="title"[^>]*data-in="pop 400ms @1\.5s/);
+    expect(out).toMatch(/id="l1"[^>]*data-recipe="lift-in; each:150; shape:pop"/);
+  });
+  it('says what is wrong with a file and does not shadow a built-in', () => {
+    expect(parseRecipeFile('effects/x.recipe.json', '{').ok).toBe(false);
+    expect(parseRecipeFile('effects/x.recipe.json', JSON.stringify({ ...recipe, ops: [{ op: 'setEntrance', target: '$nope' }] }))).toMatchObject({ ok: false, detail: expect.stringContaining('$nope') });
+    const shadow = { ...files, 'effects/card-flip.recipe.json': JSON.stringify(recipe) };
+    const r = editMotion(shadow, [{ op: 'applyRecipe', scene: 'a', recipe: 'card-flip', targets: { front: 'front', back: 'back' } }]);
+    expect(r.ok).toBe(true);
+    expect(projectRecipes(withFile).defs.map((d) => d.id)).toEqual(['lift-in']);
   });
 });

@@ -260,8 +260,9 @@ function staggerOps(p: Record<string, number | string>, items: string[]): Op[] {
   return out;
 }
 
-export function recipeOf(id: unknown): RecipeDef | undefined {
-  return RECIPES.find((r) => r.id === id);
+export function recipeOf(id: unknown, extra: readonly RecipeDef[] = []): RecipeDef | undefined {
+  // a project's own recipe may not shadow a built-in one: the name would mean two things
+  return RECIPES.find((r) => r.id === id) ?? extra.find((r) => r.id === id);
 }
 
 export type RecipeExpansion = { ok: true; ops: Op[]; mark: string } | { ok: false; detail: string };
@@ -270,9 +271,9 @@ export type RecipeExpansion = { ok: true; ops: Op[]; mark: string } | { ok: fals
  * `applyRecipe`'s parameters and targets checked and expanded. `targets` maps each role to an id (or a
  * list of ids for a `many` role); `params` overrides defaults. `mark` is what `data-recipe` records.
  */
-export function expandRecipe(id: unknown, targets: unknown, params: unknown): RecipeExpansion {
-  const def = recipeOf(id);
-  if (!def) return { ok: false, detail: `unknown recipe “${String(id)}”; recipes: ${RECIPES.map((r) => r.id).join(', ')}` };
+export function expandRecipe(id: unknown, targets: unknown, params: unknown, extra: readonly RecipeDef[] = []): RecipeExpansion {
+  const def = recipeOf(id, extra);
+  if (!def) return { ok: false, detail: `unknown recipe “${String(id)}”; recipes: ${[...RECIPES, ...extra].map((r) => r.id).join(', ')}` };
   const given = targets && typeof targets === 'object' ? (targets as Record<string, unknown>) : {};
   const t: Record<string, string[]> = {};
   for (const role of def.roles) {
