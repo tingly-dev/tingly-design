@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { hasClaudeDesign, KEY_PROPS, KIND_WORD, MOTION_EDIT_OPS, MOTION_PRESETS, TRANSITION_KINDS, WIZARD_KINDS } from '@dc/core';
 import { translator, type Language } from '@dc/i18n';
-import { sizesList, check, CommandError, contentAdopt, contentList, contentRename, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
+import { sizesList, check, CommandError, contentAdopt, contentList, contentRename, contentSet, create, looksLikePath, exportProject, FORMATS, history, KINDS, motionEdit, motionOutline, effectsCommand, motionSample, outline, pickFor, projects, prompt, resolveProject, skillPages, skills, type Ctx, type Kind, type Project } from './commands';
 import { VERSION } from './layout';
 import { log } from './log';
 import { HttpError } from './store';
@@ -37,7 +37,7 @@ export interface JsonRpc {
 const INSTRUCTIONS = `Tingly Design keeps canvases, slides, design systems, dashboards, docs and motion pieces as plain files in project folders; the editor shows every change live.
 Work in this order, one tool per step: \`projects\` (what exists) → \`open\` (enter a project, or make one with kind; returns its folder, outline and the uri of its format reference) → read that reference (a resource) → edit the files in the folder with your own file tools → \`check\` after each edit → \`look\` to see what was drawn → \`export\` for the finished file.
 The values of a work (a canvas's template values, what artboard embeds set in slides and motion) are read with \`content_list\` / \`content_check\` and set with \`content_set\`, instead of hand-editing data-props JSON; a work that gets a second language first moves its copy and values into content.json with \`content_adopt\` (only then: a single-language work does not need it), and \`content_rename\` renames a key everywhere.
-For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing without a browser and \`motion_edit\` changes it with typed ops instead of hand-written attributes.
+For a motion piece, \`motion_outline\` and \`motion_sample\` read its timing without a browser and \`motion_edit\` changes it with typed ops instead of hand-written attributes. Before writing a new seekable effect or recipe, search \`effects_list\`: an effect that fits is copied (\`effects_use\`) and adapted rather than generated again.
 The prompts \`make\` and \`edit\` start this order with the format reference already included.`;
 
 const project = { type: 'string', description: 'A project name from `projects`, or the path to a project folder.' };
@@ -115,6 +115,26 @@ const TOOLS = [
       'A motion piece resolved without a browser: format, size, fps, speed and length, then each scene (start, duration, transition) with its elements: index, tag, id, text, when it is on screen (ms from the scene start) and its timing as the attributes write it (in, out, keys, stagger, split, states (data-to), path, the parent index of a staggered child, the section\'s camera, an element\'s origin and screen: true for the screen layer), the scene\'s beats, for a scene leaving by magic move the pairs of element indexes it carries into the next scene, plus the problems and motion-taste warnings the editor would show, and "cuts" when the piece has more scene changes that carry nothing over than reads as one continuous piece. The index (0 is the section, whose keys are the camera) and the id are how `motion_edit` and `motion_sample` name an element.',
     inputSchema: { type: 'object', properties: { project, format: { type: 'string', description: 'A format of the piece (default: the primary one).' } }, required: ['project'] },
     annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'effects_list',
+    description:
+      "Search the effects a motion project and the person's own folder keep BEFORE writing a new effect or recipe: seekable `$time` artboards (effects/<name>.dc.html) and project recipes (effects/<name>.recipe.json, used by applyRecipe). Each entry: scope (project | mine), name, kind (artboard | recipe), description, tags, props (the knobs: a board's data-props, a recipe's parameters with defaults), time (loop / still), and problems (a board that reads the clock or declares no $time). Also lists copies in the project that are behind the person's version. Nothing is saved for you: saving to \"my effects\" is the person's choice (tingly-design effects save).",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project,
+        query: { type: 'string', description: 'Words to find (every word must match the name, a tag, the description or a prop name); empty lists everything.' },
+        scope: { type: 'string', enum: ['project', 'mine', 'all'], description: 'Where to look (default: all).' },
+      },
+      required: ['project'],
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'effects_use',
+    description: "Copy one of the person's own effects (by name) into the motion project's effects/ folder, with its source and version recorded; then import the artboard into a scene or apply the recipe. Never edits the person's copy.",
+    inputSchema: { type: 'object', properties: { project, name: { type: 'string', description: 'The effect name from effects_list (scope mine).' } }, required: ['project', 'name'] },
   },
   {
     name: 'motion_sample',
@@ -289,6 +309,10 @@ async function callTool(ctx: Ctx, name: string, a: Args): Promise<Content[]> {
       const list = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? undefined : [v]);
       return json(await motionSample(ctx, p, { at: list(a.at), format: str(a.format), only: list(a.only)?.map(String) }));
     }
+    case 'effects_list':
+      return json(await effectsCommand(ctx, await resolveProject(ctx, str(a.project), 'motion', 'name'), { sub: 'list', query: str(a.query), scope: str(a.scope) as 'project' | 'mine' | 'all' | undefined }));
+    case 'effects_use':
+      return json(await effectsCommand(ctx, await resolveProject(ctx, str(a.project), 'motion', 'name'), { sub: 'use', name: str(a.name) }));
     case 'motion_edit': {
       const p = await resolveProject(ctx, str(a.project), 'motion', 'name');
       return json(await motionEdit(ctx, p, { ops: a.ops, dry: a.dryRun === true }));

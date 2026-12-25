@@ -82,6 +82,9 @@ const { values: opts, positionals } = (() => {
         from: { type: 'string' },
         to: { type: 'string' },
         source: { type: 'string' },
+        query: { type: 'string' },
+        scope: { type: 'string' },
+        effect: { type: 'string' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -598,6 +601,27 @@ async function motionCommand(a: string | undefined, b: string | undefined): Prom
 
 // ---------------------------------------------------------------- content
 
+const EFFECTS_SUBS = ['list', 'save', 'use'] as const;
+
+/** `effects <list|save|use> [project]`: the effects catalog (`.design/motion-effects-catalog.md`). */
+async function effectsCommand(a: string | undefined, b: string | undefined): Promise<number> {
+  const sub = EFFECTS_SUBS.find((x) => x === a);
+  if (!sub) throw new CliError(t('cli.effectsUsage'));
+  const p = await project(b, 'motion');
+  const scope = opts.scope === 'project' || opts.scope === 'mine' ? opts.scope : 'all';
+  const r = await cmd.effectsCommand(ctx, p, { sub, query: opts.query, scope, name: opts.effect });
+  if (opts.json) return print(r), 0;
+  if ('effects' in r && r.effects) {
+    if (!r.effects.length) console.log(t('cli.effectsNone'));
+    table(r.effects.map((e) => [e.scope, e.name, e.kind, e.props.map((x) => x.name).join(','), e.description]), '  ');
+    for (const e of r.effects) for (const x of e.problems) console.log(`  ${e.name}: ${x}`);
+    for (const u of r.updates) console.log(t('cli.effectsUpdate', { name: u.name, have: u.have, latest: u.latest }));
+    return 0;
+  }
+  console.log(t(sub === 'save' ? 'cli.effectsSaved' : 'cli.effectsUsed', { name: r.name, version: r.version }));
+  return 0;
+}
+
 const CONTENT_SUBS = ['list', 'set', 'check', 'adopt', 'rename'];
 
 /** A value typed for `content set --value`: JSON when it reads as JSON, else the text itself. */
@@ -764,6 +788,8 @@ async function main(): Promise<number> {
       return motionCommand(rest[0], rest[1]);
     case 'score':
       return scoreCommand(rest[0], rest[1], rest[2]);
+    case 'effects':
+      return effectsCommand(rest[0], rest[1]);
     case 'content':
       return contentCommand(rest[0], rest[1]);
     case 'sizes': {
