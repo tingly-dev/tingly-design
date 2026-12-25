@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "TSX_TSCONFIG_PATH=../../tsconfig.base.json node --import tsx --test test/*.test.ts test/*.test.tsx"
   },
   "dependencies": {
     "@ant-design/x-markdown": "2.10.0",
