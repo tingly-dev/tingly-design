@@ -197,9 +197,6 @@ export function MotionApp() {
   // the scene under the playhead; in a transition, the one coming in
   const authored = time * rate;
   const current = timeline.scenes.findLast((w) => authored >= w.start) ?? timeline.scenes[0];
-  // the beat grid (`@beat:N`) in the scene on the stage's own time
-  const stageWin = timeline.scenes.find((w) => w.id === stage.id);
-  const stageGrid = useMemo(() => (stageWin ? sceneGridOf(motion.grid, stageWin.start, rate) : undefined), [motion.grid, stageWin?.start, rate]);
   const stageId = cover ? coverScene! : current?.id;
   const stageAt = cover
     ? (parseTime(sceneTiming(scenes[coverScene!] ?? '').duration) ?? DEFAULT_SCENE_MS)
@@ -212,6 +209,9 @@ export function MotionApp() {
   const held = useRef({ id: stageId, at: stageAt, landed: stageLanded });
   if (!playing) held.current = { id: stageId, at: stageAt, landed: stageLanded };
   const stage = held.current;
+  // the beat grid (`@beat:N`) in the scene on the stage's own time
+  const stageWin = timeline.scenes.find((w) => w.id === stage.id);
+  const stageGrid = useMemo(() => (stageWin ? sceneGridOf(motion.grid, stageWin.start, rate) : undefined), [motion.grid, stageWin?.start, rate]);
   // a scrolled scene (`data-scroll`): the map of the whole layout beside the stage
   const stageSource = stage.id ? scenes[stage.id] : undefined;
   const scrollInfo = useMemo(() => {
