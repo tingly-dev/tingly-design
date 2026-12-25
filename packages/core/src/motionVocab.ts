@@ -10,6 +10,7 @@
  */
 import { easeAt, easingOf } from './motionEase';
 import { parseTime } from './motionTime';
+import { formatGridRef, parseGridRef, type GridRef } from './beatGrid';
 
 // ------------------------------------------------------------------ relative times (§11.3)
 
@@ -21,6 +22,8 @@ import { parseTime } from './motionTime';
  */
 export interface TimeRef {
   beat?: string;
+  /** `@beat:16`, `@bar:5`, `@section:chorus` against the piece's beat grid (`beatGrid.ts`). */
+  grid?: GridRef;
   id?: string;
   /** For an element: its entrance start, its landing, or its exit start. */
   edge: 'start' | 'end' | 'out';
@@ -36,6 +39,8 @@ export function parseRef(s: string): TimeRef | null {
   const m = /^(.+?)(?:([+-])(\d+(?:\.\d+)?|\.\d+)(ms|s))?$/.exec(s.trim());
   if (!m) return null;
   const offset = m[2] ? (m[2] === '-' ? -1 : 1) * Math.round(Number(m[3]) * (m[4] === 's' ? 1000 : 1)) : 0;
+  const grid = parseGridRef(m[1]);
+  if (grid) return { grid, edge: 'start', offset };
   const id = REF_ID.exec(m[1]);
   if (id) return { id: id[1], edge: (id[2] as 'end' | 'out' | undefined) ?? 'start', offset };
   if (BEAT_NAME.test(m[1])) return { beat: m[1], edge: 'start', offset };
@@ -44,7 +49,7 @@ export function parseRef(s: string): TimeRef | null {
 
 /** A reference back to text, without the `@`. */
 export function formatRef(r: TimeRef): string {
-  const head = r.beat ?? `#${r.id}${r.edge === 'start' ? '' : `.${r.edge}`}`;
+  const head = r.grid ? formatGridRef(r.grid) : (r.beat ?? `#${r.id}${r.edge === 'start' ? '' : `.${r.edge}`}`);
   return r.offset ? `${head}${r.offset > 0 ? '+' : '-'}${fmtMs(Math.abs(r.offset))}` : head;
 }
 

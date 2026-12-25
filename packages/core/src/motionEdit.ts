@@ -21,6 +21,9 @@ import {
   MAX_SCENE_MS,
   MIN_SCENE_MS,
   MOTION_FILE,
+  motionTimeline,
+  sceneTiming,
+  speedOf,
   MOTION_PRESETS,
   ORIGINS,
   parseAnim,
@@ -74,6 +77,8 @@ import {
 import { withTransition } from './motionEditor';
 import { attr, parseDc, type DcElement } from './parse';
 import { projectRecipes } from './recipeFile';
+import { formatGridRef, gridLines, parseBeatTable, sceneGridOf, type MotionGrid, type SceneGrid } from './beatGrid';
+import { isScorePath, parseScore, scoreBeatTable } from './score';
 import { applyTagEdits, editTag } from './tagEdit';
 
 export type MotionTarget = string | number;
@@ -186,7 +191,7 @@ export type MotionEditOp =
     }
   | { op: 'setEasing'; scene: string; target?: MotionTarget; targets?: MotionTarget[]; easing: string; on?: EaseOn }
   | { op: 'setTransition'; scene: string; kind: string; duration?: MotionTime; easing?: string | null; format?: string }
-  | { op: 'setSceneDuration'; scene: string; duration: MotionTime; format?: string }
+  | { op: 'setSceneDuration'; scene: string; duration?: MotionTime; /** With a beat grid: `bar` or `beat` puts the end on the nearest grid line to `duration` (or to the present length). */ snap?: 'bar' | 'beat'; format?: string }
   | {
       op: 'setBeats';
       scene: string;
@@ -222,10 +227,27 @@ export type MotionEditOp =
       /** Values for the recipe's parameters; left out = its defaults. Times in ms or as `"600ms"` / `"0.6s"`. */
       params?: Record<string, number | string>;
     }
+  | {
+      op: 'setGrid';
+      /** The music's beat table: `audio/<name>.beats.json`, or a score file (`scores/<id>.score.json`, read through `scoreBeatTable`). `null` removes the grid. */
+      src: string | null;
+      /** The audio clip (index in `motion.json`'s `audio`) the music plays from, for its `start` and `offset`; default: the clip of the same name. */
+      clip?: number;
+    }
+  | {
+      op: 'snapToBeats';
+      scene: string;
+      /** Elements whose entrance start is moved onto the grid (ids or indexes); default: every element with a start of its own. */
+      targets?: MotionTarget[];
+      /** `beat` (default), `half` (also between beats) or `bar`. */
+      grid?: 'beat' | 'half' | 'bar';
+      /** The most an entrance may move, ms (default 120). One further away stays where it is. */
+      tolerance?: number;
+    }
   | { op: 'markRecipe'; scene: string; target: MotionTarget; /** What `data-recipe` says; filled in by `applyRecipe`. */ value?: string }
   | { op: 'setStyle'; scene: string; /** `calm`, `punchy`, `playful` or `cinematic` (see `STYLES`): durations, easings, stagger and the way into the next scene, for the whole scene. */ style: string };
 
-export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setScroll', 'setPin', 'setPlay', 'setDepth', 'setPersp', 'applyRecipe', 'setStyle'] as const;
+export const MOTION_EDIT_OPS = ['setEntrance', 'setExit', 'setKeys', 'retime', 'stagger', 'setStagger', 'setSplit', 'setStates', 'setPath', 'setEasing', 'setTransition', 'setSceneDuration', 'setBeats', 'setCamera', 'setOrigin', 'setScreen', 'setScroll', 'setPin', 'setPlay', 'setDepth', 'setPersp', 'applyRecipe', 'setStyle', 'setGrid', 'snapToBeats'] as const;
 
 /** What `setEasing` reaches: entrance, exit, key tracks, state changes, path moves; `all` is every one of them. */
 const EASE_ON = ['in', 'out', 'keys', 'to', 'path', 'all'] as const;
@@ -314,6 +336,8 @@ interface SceneCtx {
   source: string;
   formats: string[];
   primary: string;
+  /** The piece's beat grid in this scene's own time (`setGrid`), for `@beat:N` and `snapToBeats`. */
+  grid?: SceneGrid;
 }
 
 function label(el: DcElement, index: number): string {
@@ -410,6 +434,7 @@ function entranceStarts(s: SceneCtx, format?: string): Map<number, { start: numb
   for (const p of planScene(
     shown.map((x) => x.element),
     dur,
+    s.grid,
   ).plans)
     if (p.kind === 'in' || p.kind === 'count') out.set(p.index, { start: p.delay, duration: p.duration });
   return out;
@@ -557,6 +582,7 @@ function retime(s: SceneCtx, op: Extract<MotionEditOp, { op: 'retime' }>, writes
   const resolved = resolveRefs(
     shown.map((x) => x.element),
     parseTime(shown[0]?.element.attrs['data-duration']) ?? 4000,
+    s.grid,
   ).elements;
   const moveRef = (ref: string, at: number, field: string, who: string): string => {
     const r = parseRef(ref)!;
@@ -919,10 +945,73 @@ function setTransition(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setTransiti
 
 function setSceneDuration(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setSceneDuration' }>, writes: Writes): void {
   const format = checkFormat(s, op.format);
-  const d = timeOf(op.duration, 'duration');
+  let d = op.duration === undefined && op.snap ? parseTime(shownIn(s, format)[0]?.element.attrs['data-duration']) ?? 4000 : timeOf(op.duration, 'duration');
+  if (op.snap) {
+    // "to the bar": the nearest grid line, counted from the scene's start
+    if (op.snap !== 'bar' && op.snap !== 'beat') fail('badValue', { attr: 'snap', detail: 'bar or beat' });
+    if (!s.grid) fail('noGrid');
+    const lines = gridLines(s.grid!, op.snap, MAX_SCENE_MS).filter((l) => l.at >= MIN_SCENE_MS);
+    if (!lines.length) fail('nothingToSnap');
+    d = lines.reduce((best, l) => (Math.abs(l.at - d) < Math.abs(best.at - d) ? l : best)).at;
+  }
   if (d < MIN_SCENE_MS || d > MAX_SCENE_MS) fail('badSceneDuration', { value: formatTime(Math.max(0, d)), min: formatTime(MIN_SCENE_MS), max: formatTime(MAX_SCENE_MS) });
   const { el } = resolveTarget(s, 0, format);
   write(writes, el, 0, attrName('data-duration', format), formatTime(d));
+}
+
+/** The grid a `setGrid` op writes: the table in `src` (a beats file or a score) with the start and offset of the clip it plays from. */
+function gridFromSource(motion: ReturnType<typeof parseMotion>, files: Record<string, string | undefined>, src: unknown, clip: unknown): MotionGrid {
+  if (typeof src !== 'string' || !src) fail('badGridSrc', { src: String(src) });
+  const text = files[src as string];
+  if (text === undefined) fail('badGridSrc', { src: src as string });
+  let table;
+  if (isScorePath(src as string)) {
+    const score = parseScore(text);
+    if (!score) fail('badGridSrc', { src: src as string });
+    table = scoreBeatTable(score!);
+  } else {
+    table = parseBeatTable(text);
+    if ('error' in table) fail('badGrid', { src: src as string, detail: table.error });
+  }
+  const stem = (src as string).replace(/\.beats\.json$/, '.');
+  const at = clip === undefined ? motion.audio.findIndex((a) => a.src === src || (/\.beats\.json$/.test(src as string) && a.src.startsWith(stem))) : Number(clip);
+  if (clip !== undefined && !motion.audio[at]) fail('badValue', { attr: 'clip', detail: `an index below ${motion.audio.length}` });
+  const c = motion.audio[at];
+  return { ...(table as object), src: src as string, ...(c?.start ? { start: c.start } : {}), ...(c?.offset ? { offset: c.offset } : {}) } as MotionGrid;
+}
+
+/** `snapToBeats`: entrance starts moved onto the beat grid and kept as references (`@beat:N`, `@bar:N`, with an offset for a half beat). */
+function snapToBeats(s: SceneCtx, op: Extract<MotionEditOp, { op: 'snapToBeats' }>, writes: Writes): void {
+  if (!s.grid) fail('noGrid');
+  const density = op.grid ?? 'beat';
+  if (density !== 'beat' && density !== 'half' && density !== 'bar') fail('badValue', { attr: 'grid', detail: 'beat, half or bar' });
+  const tolerance = op.tolerance === undefined ? 120 : Number(op.tolerance);
+  if (!Number.isFinite(tolerance) || tolerance < 0) fail('badValue', { attr: 'tolerance', detail: 'a number of ms' });
+  const shown = shownIn(s);
+  const dur = parseTime(shown[0]?.element.attrs['data-duration']) ?? 4000;
+  const lines = gridLines(s.grid!, density, dur);
+  if (!lines.length) fail('nothingToSnap');
+  const starts = entranceStarts(s);
+  const whole = op.targets === undefined;
+  if (!whole && (!Array.isArray(op.targets) || !op.targets!.length)) fail('needTargets', { op: 'snapToBeats' });
+  const picked = whole ? shown.map((x, index) => ({ el: x.el, index })) : op.targets!.map((t) => resolveTarget(s, t));
+  let moved = 0;
+  for (const { el, index } of picked) {
+    const spec = parseSpec(attr(el, 'data-in'), 'in', 'data-in');
+    if (!spec) continue;
+    // an entrance the parent's stagger places, or one that follows the grid already, is left alone
+    if (spec.start == null && !spec.at && el.parent && parseStagger(attr(el.parent, 'data-stagger'))) continue;
+    if (spec.at && parseRef(spec.at)?.grid) continue;
+    const now = starts.get(index)?.start;
+    if (now == null) continue;
+    const near = lines.reduce((best, l) => (Math.abs(l.at - now) < Math.abs(best.at - now) ? l : best));
+    if (Math.abs(near.at - now) > tolerance) continue;
+    const g = parseRef(near.ref)!;
+    g.offset = near.off;
+    write(writes, el, index, 'data-in', formatAnim({ ...spec, start: null, at: formatRef(g) }, 'in'));
+    moved++;
+  }
+  if (!moved) fail('nothingToSnap');
 }
 
 function setBeats(s: SceneCtx, op: Extract<MotionEditOp, { op: 'setBeats' }>, writes: Writes): void {
@@ -1101,12 +1190,19 @@ function sameValue(name: string, a: string | null, b: string | null): boolean {
  * Each op sees what the ones before it wrote. One failing op fails the whole list, and nothing changes.
  */
 export function editMotion(files: Record<string, string | undefined>, ops: unknown): MotionEditResult {
-  const motion = parseMotion(files[MOTION_FILE]);
+  let motion = parseMotion(files[MOTION_FILE]);
   const formats = Object.keys(motion.formats);
   const texts: Record<string, string> = {};
   const changes: MotionEditChange[] = [];
   const touched = new Set<string>();
   let at = 0;
+  // the beat grid in a scene's own time: where the scene starts is read from the files as the ops before have left them
+  const gridOf = (id: string): SceneGrid | undefined => {
+    if (!motion.grid) return undefined;
+    const line = motionTimeline(motion.order.filter((x) => (texts[sceneFile(x)] ?? files[sceneFile(x)]) != null).map((x) => ({ id: x, ...sceneTiming((texts[sceneFile(x)] ?? files[sceneFile(x)])!) })));
+    const w = line.scenes.find((x) => x.id === id);
+    return w ? sceneGridOf(motion.grid, w.start, speedOf(motion.speed)) : undefined;
+  };
   try {
     if (!Array.isArray(ops) || !ops.length) fail('badOps');
     const mine = projectRecipes(files).defs;
@@ -1125,12 +1221,24 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
     for (const item of queue) {
       at = item.at;
       const op = item.op;
+      if (op && typeof op === 'object' && op.op === 'setGrid') {
+        const before = JSON.stringify(motion.grid ? { src: motion.grid.src, beats: motion.grid.beats.length } : null);
+        const grid = op.src === null ? undefined : gridFromSource(motion, files, op.src, op.clip);
+        motion = { ...motion, grid };
+        const raw = JSON.parse(texts[MOTION_FILE] ?? files[MOTION_FILE] ?? '{}') as Record<string, unknown>;
+        if (grid) raw.grid = grid;
+        else delete raw.grid;
+        texts[MOTION_FILE] = JSON.stringify(raw, null, 2) + '\n';
+        touched.add(MOTION_FILE);
+        changes.push({ op: at, scene: '', file: MOTION_FILE, tid: 0, element: 'motion.json', attr: 'grid', before: before === 'null' ? null : before, after: grid ? `${grid.src ?? 'table'}: ${grid.beats.length} beats, ${grid.downbeats.length} bars` : null });
+        continue;
+      }
       if (!op || typeof op !== 'object' || !((MOTION_EDIT_OPS as readonly string[]).includes(op.op) || (item.expanded && op.op === 'markRecipe'))) fail('unknownOp', { name: String((op as { op?: unknown })?.op), ops: MOTION_EDIT_OPS.join(', ') });
       if (typeof op.scene !== 'string' || !op.scene) fail('needScene');
       const file = sceneFile(op.scene);
       const source = texts[file] ?? files[file];
       if (source == null) fail('noScene', { scene: op.scene, scenes: motion.order.join(', ') });
-      const s: SceneCtx = { id: op.scene, file, source: source!, formats, primary: formats[0] };
+      const s: SceneCtx = { id: op.scene, file, source: source!, formats, primary: formats[0], grid: gridOf(op.scene) };
       const writes: Writes = new Map();
       switch (op.op) {
         case 'setEntrance':
@@ -1169,6 +1277,9 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
           break;
         case 'setBeats':
           setBeats(s, op, writes);
+          break;
+        case 'snapToBeats':
+          snapToBeats(s, op, writes);
           break;
         case 'setCamera':
           setCamera(s, op, writes);
@@ -1235,6 +1346,7 @@ export function editMotion(files: Record<string, string | undefined>, ops: unkno
     const plan = planScene(
       shown.map((x) => x.element),
       parseTime(shown[0]?.element.attrs['data-duration']) ?? 4000,
+      gridOf(id),
     );
     for (const i of plan.issues) issues.push({ ...i, scene: id, element: label(shown[i.index].el, i.index) });
   }
