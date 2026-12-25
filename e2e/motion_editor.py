@@ -240,6 +240,26 @@ async def run_lang(pg, lang):
     check(f'[{lang}] the arrow key moves the beat and writes data-beats', ok, tag(read('scenes/intro.html'), 'intro'))
     await shot(pg, f'motion-editor-beats-{lang}.png')
 
+    # --- a scene selected on the stage moves to either end, as the timeline's menu does (#1080) ------
+    order = lambda: json.load(open(os.path.join(DIR, 'motion.json')))['order']
+    board = "() => window.__dc.setState({ selection: { kind: 'board', file: 'scenes/intro.html' }, selected: [{ kind: 'board', file: 'scenes/intro.html' }], menu: null })"
+    await pg.evaluate(board)
+    await pg.evaluate('() => document.activeElement && document.activeElement.blur()')
+    await pg.keyboard.press(']')
+    ok = await _wait_for(lambda: order() == ['pick', 'intro'])
+    check(f'[{lang}] ] moves the selected scene to the end', ok, str(order()))
+    await pg.keyboard.press('[')
+    ok = await _wait_for(lambda: order() == ['intro', 'pick'])
+    check(f'[{lang}] [ moves the selected scene to the start', ok, str(order()))
+    await pg.evaluate(board)
+    await pg.evaluate("() => window.__dc.setState({ menu: { x: 500, y: 400 } })")
+    await pg.get_by_role('menuitem', name=L('Move to back', '移到最后')).click()
+    ok = await _wait_for(lambda: order() == ['pick', 'intro'])
+    check(f'[{lang}] the context menu\'s Move to back moves the scene to the end', ok, str(order()))
+    await pg.keyboard.press('ControlOrMeta+z')
+    ok = await _wait_for(lambda: order() == ['intro', 'pick'])
+    check(f'[{lang}] one undo puts the scene back', ok, str(order()))
+
 
 async def main():
     os.makedirs(OUT, exist_ok=True)
