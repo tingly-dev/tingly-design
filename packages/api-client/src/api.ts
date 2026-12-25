@@ -204,6 +204,11 @@ export function createApi(transport: Transport, server: string) {
         body: bytes as Uint8Array<ArrayBuffer>,
       }).then((r) => json<PptxAppendPlan>(r)),
 
+    effects: (p: string, q?: string, scope?: 'project' | 'mine' | 'all') =>
+      call(projectRoute(p).effects(q, scope === 'all' ? undefined : scope)).then((r) => json<Awaited<ReturnType<ApiClient['effects']>>>(r)),
+    effectSave: (p: string, name: string) => post(projectRoute(p).effectsSave, { name }).then((r) => json<{ ok: true; name: string; version?: number }>(r)),
+    effectUse: (p: string, name: string) => post(projectRoute(p).effectsUse, { name }).then((r) => json<{ ok: true; name: string; version?: number }>(r)),
+
     /** Turn the open deck into a new motion project (the deck is only read); the new name, counts and Markdown report come back. */
     convertMotion: (p: string, name?: string) =>
       post(projectRoute(p).convertMotion, name ? { name } : {}).then((r) => json<{ name: string; scenes: number; skipped: number; report: string }>(r)),

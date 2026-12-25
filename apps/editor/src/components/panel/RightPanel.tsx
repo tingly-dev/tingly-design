@@ -31,6 +31,7 @@ import { ReviewPane } from './panes/ReviewPane';
 import { ContentPane } from './panes/ContentPane';
 import { JQueryBox } from './panes/JQueryBox';
 import { TemplateValues, TweaksTab } from './props/TemplateValues';
+import { EffectsPane } from '../motion/EffectsPane';
 import { AnimRow, AudioProps, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
 import { SidebarSection } from '../../ui/sidebar';
 
@@ -75,6 +76,7 @@ function useInspectorTabs(): { tab: PanelTab; tabs: { id: PanelTab; label: strin
     ...(filesAvailable ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
     // every template value and embed value of the work in one list (.design/content-i18n.md §12)
     { id: 'content' as const, label: t('panel.tabs.content') },
+    ...(motion ? [{ id: 'effects' as const, label: t('panel.tabs.effects') }] : []),
   ];
   return { tab, tabs };
 }
@@ -240,9 +242,13 @@ function Inspector() {
     <aside className="panel" data-compact={compact || undefined} aria-label={t('common.pane.inspector')}>
       {!compact && <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />}
       <InspectorTabs chat={false} />
-      {tab === 'content' ? null : motion ? <MotionLayers /> : tab === 'theme' || tab === 'files' ? null : <LayerTree />}
+      {tab === 'content' || tab === 'effects' ? null : motion ? <MotionLayers /> : tab === 'theme' || tab === 'files' ? null : <LayerTree />}
       {tab === 'files' ? (
         <FilesPane />
+      ) : tab === 'effects' && motion ? (
+        <div className="pbody">
+          <EffectsPane />
+        </div>
       ) : tab === 'content' ? (
         <div className="pbody">
           <ContentPane />

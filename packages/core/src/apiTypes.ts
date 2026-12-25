@@ -147,6 +147,8 @@ export interface BackendCapabilities {
   audio?: boolean;
   /** a deck converts into a new motion project (`P/convert-motion`) */
   convertMotion?: boolean;
+  /** a motion piece's effects catalog: `P/effects` lists the project's and the person's own, `P/effects/save` and `P/effects/use` copy between them (`.design/motion-effects-catalog.md`); Node only for now */
+  motionEffects?: boolean;
   /** the project as a Claude Design package (`P/claude-design`), apart from render `export` jobs */
   claudeDesign?: boolean;
   /** pages of other projects linked in (`P/link-sources`, `P/link-page`, `P/link-check`, `P/link-refresh`, `P/link-poster`, `P/link-undo`, `P/link-unlink`); a Go backend has it with a host page renderer */

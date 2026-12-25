@@ -3,6 +3,7 @@ import type { ClaudeDesignKind, ClaudeDesignNote } from './claudeDesign';
 import type { Conversation } from './conversation';
 import type { DsUpdate } from './designSystem';
 import type { DocTab } from './docs';
+import type { EffectEntry } from './effects';
 import type { ProjectKind } from './kinds';
 import type { ProjectCard, TrashedProject } from './launcher';
 import type { LinkCheck, LinkMode, LinkSource, LinkedPage } from './linkedPage';
@@ -135,6 +136,9 @@ export function projectRoute(p: string) {
 
     pptxSlides: (name: string) => `${base}/pptx-slides?name=${enc(name)}`,
     convertMotion: `${base}/convert-motion`,
+    effects: (q?: string, scope?: string) => `${base}/effects${q || scope ? `?${[q ? `q=${enc(q)}` : '', scope ? `scope=${enc(scope)}` : ''].filter(Boolean).join('&')}` : ''}`,
+    effectsSave: `${base}/effects/save`,
+    effectsUse: `${base}/effects/use`,
     convertPage: `${base}/convert-page`,
     copyAssets: `${base}/copy-assets`,
 
@@ -420,6 +424,12 @@ export interface ApiClient {
 
   // ---- conversions
   pptxSlides(p: string, bytes: Uint8Array, name: string): Promise<PptxAppendPlan>;
+  /** A motion piece's effects: the project's own and the person's (`scope` project | mine | all), searched by `q`, and the project's copies that are behind. */
+  effects(p: string, q?: string, scope?: 'project' | 'mine' | 'all'): Promise<{ effects: (EffectEntry & { scope: 'project' | 'mine' })[]; updates: { name: string; have: number; latest: number }[] }>;
+  /** "Save to my effects": copy one of the project's effects into the person's folder. */
+  effectSave(p: string, name: string): Promise<{ ok: true; name: string; version?: number }>;
+  /** Copy one of the person's effects into the project. */
+  effectUse(p: string, name: string): Promise<{ ok: true; name: string; version?: number }>;
   convertMotion(p: string, name?: string): Promise<{ name: string; scenes: number; skipped: number; report: string }>;
   convertPage(
     p: string,

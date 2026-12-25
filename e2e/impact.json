@@ -1101,6 +1101,21 @@
       ]
     },
     {
+      "area": "motion/effects-tab",
+      "why": "The motion inspector's Effects tab: the catalog list, search, recipe parameters, Apply and Save to my effects",
+      "baseline": false,
+      "paths": [
+        "apps/editor/src/components/motion/EffectsPane.tsx",
+        "apps/editor/src/components/motion/effectsApply.ts",
+        "apps/editor/src/components/panel/RightPanel.tsx",
+        "e2e/motion_effects.py"
+      ],
+      "suites": [
+        "motion_effects",
+        "motion_editor"
+      ]
+    },
+    {
       "area": "motion/beat-ticks",
       "why": "The beat grid drawn on the motion timeline's ruler, and bars and keys snapping to it",
       "baseline": false,
