@@ -446,6 +446,8 @@ tools.chrome 指定。沙箱不可用时停止启动，请换用沙箱可用的�
     badCamera: '镜头写得不对：{{detail}}',
     badOrigin: '原点“{{origin}}”不在 {{origins}} 之中。',
     badScreen: '屏幕层写得不对：{{detail}}',
+    badLoop: '循环写得不对：{{detail}}',
+    badScramble: '乱码解码写得不对：{{detail}}',
     bad3d: '平面 3D 写得不对：{{detail}}',
     badScroll: '滚动写得不对：{{detail}}',
     noGrid: '这个作品还没有节拍网格：先用 setGrid 从 audio/<name>.beats.json 或配乐设一个。',

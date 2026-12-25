@@ -448,6 +448,8 @@ Options:
     badCamera: 'The camera does not work: {{detail}}',
     badOrigin: 'Origin “{{origin}}” is not one of {{origins}}.',
     badScreen: 'The screen layer does not work: {{detail}}',
+    badLoop: 'The loop does not work: {{detail}}',
+    badScramble: 'The scramble does not work: {{detail}}',
     bad3d: 'The flat 3D does not work: {{detail}}',
     badScroll: 'The scroll does not work: {{detail}}',
     noGrid: 'This piece has no beat grid: set one first (setGrid, from an audio/<name>.beats.json or a score).',
