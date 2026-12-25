@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { editMotion, formatRef, gridLines, parseBeatTable, parseDc, parseGridRef, parseMotion, parseRef, planScene, sceneElements, sceneGridOf } from '../src';
+import { readFileSync } from 'node:fs';
+import { editMotion, parseScore, scoreBeatTable, formatRef, gridLines, parseBeatTable, parseDc, parseGridRef, parseMotion, parseRef, planScene, sceneElements, sceneGridOf } from '../src';
 
 const table = { bpm: 120, beats: Array.from({ length: 16 }, (_, i) => i * 500), downbeats: [0, 2000, 4000, 6000], sections: [{ name: 'intro', at: 0 }, { name: 'chorus', at: 4000 }] };
 const MOTION = JSON.stringify({ v: 1, title: 'T', formats: { wide: { size: [1920, 1080] } }, fps: 30, order: ['a', 'b'], audio: [{ src: 'audio/song.mp3', start: 1, offset: 0.5 }] });
@@ -75,5 +76,31 @@ describe('setGrid and snapToBeats', () => {
   it('lists grid lines inside a scene', () => {
     const g = sceneGridOf({ ...table }, 0)!;
     expect(gridLines(g, 'half', 1000).map((l) => l.at)).toEqual([0, 250, 500, 750, 1000]);
+  });
+});
+
+describe('score beats drive the grid', () => {
+  const score = parseScore(readFileSync(new URL('../../../.claude/skills/motion/reference/score-example.json', import.meta.url), 'utf8'))!;
+  const table = scoreBeatTable(score);
+  const piece = (extra: Record<string, string>) => ({ 'motion.json': MOTION, 'scenes/a.html': A, 'scenes/b.html': B, ...extra });
+  it('the table a score writes is read as it is, bare, in `score beats --json`\'s wrapper, or straight from the score', () => {
+    const bare = ok(editMotion(piece({ 'audio/s.beats.json': JSON.stringify(table) }), [{ op: 'setGrid', src: 'audio/s.beats.json' }]));
+    const wrapped = ok(editMotion(piece({ 'audio/s.beats.json': JSON.stringify({ beats: table }) }), [{ op: 'setGrid', src: 'audio/s.beats.json' }]));
+    const direct = ok(editMotion(piece({ 'scores/s.score.json': JSON.stringify(score) }), [{ op: 'setGrid', src: 'scores/s.score.json' }]));
+    const grids = [bare, wrapped, direct].map((r) => parseMotion(r.files['motion.json']).grid!);
+    for (const g of grids) {
+      expect(g.beats).toEqual(table.beats);
+      expect(g.downbeats).toEqual(table.downbeats);
+      expect(g.sections.map((x) => x.name)).toEqual(table.sections.map((x) => x.name));
+    }
+  });
+  it('snapToBeats lands on the score\'s own beats', () => {
+    const files = piece({ 'scores/s.score.json': JSON.stringify(score) });
+    const gridded = { ...files, ...ok(editMotion(files, [{ op: 'setGrid', src: 'scores/s.score.json' }])).files };
+    // hand-time an entrance 30 ms after the score's third beat, then snap it back
+    const third = Math.round(table.beats[2]);
+    const hand = { ...gridded, 'scenes/a.html': A.replace('@480ms', `@${third + 30}ms`) };
+    const out = ok(editMotion(hand, [{ op: 'snapToBeats', scene: 'a', targets: ['t'], grid: 'beat', tolerance: 60 }])).files['scenes/a.html'];
+    expect(out).toMatch(/id="t"[^>]*@beat:3/);
   });
 });
