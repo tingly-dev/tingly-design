@@ -39,7 +39,8 @@
         "packages/api-client/**",
         "packages/core/src/apiContract.ts",
         "apps/editor/src/api.ts",
-        "apps/editor/test/backend.py"
+        "apps/editor/test/backend.py",
+        "apps/editor/src/serverHealth.ts"
       ],
       "suites": [
         "backend_node",
@@ -64,7 +65,8 @@
         "apps/editor/src/components/RunFiles.tsx",
         "apps/editor/src/attachments.ts",
         "apps/editor/src/store/request.ts",
-        "apps/editor/src/styles/agent.css"
+        "apps/editor/src/styles/agent.css",
+        "apps/editor/src/claude.ts"
       ],
       "suites": [
         "attach",
@@ -90,7 +92,9 @@
         "apps/editor/src/turns.ts",
         "apps/editor/src/turnsCore.ts",
         "apps/editor/src/chatMarkdown.ts",
-        "apps/editor/src/styles/agent-dock.css"
+        "apps/editor/src/styles/agent-dock.css",
+        "apps/editor/src/agentApi.ts",
+        "apps/editor/src/agentSession.ts"
       ],
       "suites": [
         "conversation",
@@ -114,7 +118,8 @@
         "apps/server/src/routes/ai.ts",
         "packages/core/src/aiConfig.ts",
         "packages/core/src/claudeLocate.ts",
-        "packages/core/src/winCmd.ts"
+        "packages/core/src/winCmd.ts",
+        "apps/editor/src/components/AiSettingsHost.tsx"
       ],
       "suites": [
         "ai_settings",
@@ -236,7 +241,10 @@
         "apps/editor/src/components/BandResizer.tsx",
         "apps/editor/src/sideWidth.ts",
         "apps/editor/src/bandHeight.ts",
-        "apps/editor/src/styles/panel.css"
+        "apps/editor/src/styles/panel.css",
+        "apps/editor/src/panes.ts",
+        "apps/editor/src/components/panes.tsx",
+        "apps/editor/src/components/panel/SideTabs.tsx"
       ],
       "suites": [
         "side_resize",
@@ -350,7 +358,8 @@
         "apps/editor/src/components/panel/theme/**",
         "apps/editor/src/components/panel/panes/ContentPane.tsx",
         "packages/core/src/content.ts",
-        "apps/server/src/routes/content.ts"
+        "apps/server/src/routes/content.ts",
+        "apps/editor/src/contentValues.ts"
       ],
       "suites": [
         "template_values",
@@ -371,7 +380,8 @@
         "apps/editor/src/components/ContentForm.tsx",
         "apps/editor/src/expand.ts",
         "packages/core/src/expand.ts",
-        "apps/editor/src/styles/expand.css"
+        "apps/editor/src/styles/expand.css",
+        "apps/editor/src/projectPicture.ts"
       ],
       "suites": [
         "expand",
@@ -666,7 +676,8 @@
         "packages/core/src/looks*.ts",
         "packages/core/src/dsGenerated.ts",
         "packages/core/src/docRoles.ts",
-        "packages/core/src/theme.ts"
+        "packages/core/src/theme.ts",
+        "apps/editor/src/components/DesignSystemPicker.tsx"
       ],
       "suites": [
         "ds",
@@ -690,7 +701,8 @@
         "apps/editor/src/projectName.ts",
         "packages/core/src/launcher.ts",
         "packages/core/src/templates.ts",
-        "packages/core/src/newWizard.ts"
+        "packages/core/src/newWizard.ts",
+        "apps/editor/src/components/ProjectNameField.tsx"
       ],
       "suites": [
         "launcher",
@@ -726,7 +738,8 @@
         "apps/server/src/paths.ts",
         "apps/server/src/running.ts",
         "apps/editor/src/components/launcher/FolderPicker.tsx",
-        "packages/portal/src/kinds.tsx"
+        "packages/portal/src/kinds.tsx",
+        "apps/editor/src/styles/references.css"
       ],
       "suites": [
         "folders",
@@ -790,7 +803,8 @@
         "apps/server/src/routes/export.ts",
         "apps/server/src/routes/pptxSlides.ts",
         "apps/server/src/pageExport.ts",
-        "apps/server/src/pdf.ts"
+        "apps/server/src/pdf.ts",
+        "apps/editor/src/views.ts"
       ],
       "suites": [
         "export",
@@ -815,7 +829,9 @@
         "apps/server/src/linkedCopy.ts",
         "apps/server/src/routes/linkPage.ts",
         "packages/core/src/linkedPage.ts",
-        "packages/core/src/boardEmbed.ts"
+        "packages/core/src/boardEmbed.ts",
+        "apps/editor/src/components/panel/props/BoardEmbedProps.tsx",
+        "apps/editor/src/boards.ts"
       ],
       "suites": [
         "linked_page",
@@ -849,7 +865,9 @@
         "apps/editor/src/components/canvas/FilesPane.tsx",
         "apps/editor/src/fileEvents.ts",
         "apps/server/src/store/files.ts",
-        "apps/server/src/store/write.ts"
+        "apps/server/src/store/write.ts",
+        "apps/editor/src/store/assets.ts",
+        "apps/editor/src/frameRev.ts"
       ],
       "suites": [
         "files",
@@ -934,6 +952,149 @@
         "layers"
       ],
       "baseline": true
+    },
+    {
+      "area": "editor/edit-engine",
+      "why": "The edit engine every kind writes through: the saving queue, undo groups, file events and the toast's Undo for a removed page",
+      "baseline": false,
+      "paths": [
+        "apps/editor/src/editEngine.ts",
+        "apps/editor/src/store/files.ts",
+        "apps/editor/src/store/events.ts",
+        "apps/editor/src/undoRemove.ts"
+      ],
+      "suites": [
+        "external_edit",
+        "pointer",
+        "delete",
+        "versions",
+        "element_move",
+        "multi_select"
+      ]
+    },
+    {
+      "area": "editor/selection-actions",
+      "why": "Selection commands and canvas page actions shared by the stage, the context menu and the keys: copy/paste, duplicate, delete, order, group, pages and artboards, and the frame messages an artboard and a slide handle alike",
+      "baseline": false,
+      "paths": [
+        "apps/editor/src/actions.ts",
+        "apps/editor/src/insert.ts",
+        "apps/editor/src/store/selection.ts",
+        "apps/editor/src/store/canvas.ts",
+        "apps/editor/src/components/frameMessage.ts"
+      ],
+      "suites": [
+        "e2e",
+        "multi_select",
+        "element_move",
+        "delete",
+        "layers",
+        "canvas_scale",
+        "canvas_sections",
+        "modifiers"
+      ]
+    },
+    {
+      "area": "editor/overlays",
+      "why": "The stage's fixed overlays: context menu, move-to-artboard, the note format bar, focus view, commit and stage dialogs, the change log popover, toasts and the shortcuts dialog",
+      "baseline": true,
+      "paths": [
+        "apps/editor/src/components/Overlays.tsx",
+        "apps/editor/src/components/KindOverlays.tsx",
+        "apps/editor/src/styles/overlays.css",
+        "apps/editor/src/components/Shortcuts.tsx",
+        "apps/editor/src/components/Toasts.tsx",
+        "apps/editor/src/toasts.ts",
+        "apps/editor/src/components/NoteBox.tsx",
+        "apps/editor/src/components/IssueList.tsx",
+        "apps/editor/src/components/CornerBar.tsx",
+        "apps/editor/src/components/BarButton.tsx",
+        "apps/editor/src/components/windowDrag.ts"
+      ],
+      "suites": [
+        "menus",
+        "dialogs",
+        "git",
+        "delete",
+        "element_move",
+        "palette"
+      ]
+    },
+    {
+      "area": "editor-kit",
+      "why": "Store-free primitives every surface draws (menus, dialogs, row and item menus, inline rename, segmented buttons, toasts, icons, appearance, storage) and the importer and archive helpers",
+      "baseline": true,
+      "paths": [
+        "packages/editor-kit/src/**",
+        "apps/editor/src/components/icons.tsx",
+        "apps/editor/src/hooks.ts",
+        "apps/editor/src/local.ts",
+        "apps/editor/src/links.ts",
+        "apps/editor/src/i18n.ts"
+      ],
+      "suites": [
+        "menus",
+        "dialogs",
+        "launcher",
+        "delete",
+        "i18n",
+        "theme",
+        "import_here",
+        "archive"
+      ]
+    },
+    {
+      "area": "portal",
+      "why": "The launcher page and the Portal blocks the SDK publishes: cards and rows, toolbar, trash, New menu and the archive helper",
+      "baseline": true,
+      "paths": [
+        "packages/portal/src/**"
+      ],
+      "suites": [
+        "launcher",
+        "templates",
+        "folders",
+        "nested",
+        "delete",
+        "archive",
+        "editor_host"
+      ]
+    },
+    {
+      "area": "ui/mui",
+      "why": "The Tingly Box UI layer (theme, palettes, icons, primitives) and the editor's MUI provider, which the request bar, conversation, menus and AI settings draw with",
+      "baseline": true,
+      "paths": [
+        "packages/ui/src/**",
+        "apps/editor/src/ui/**",
+        "apps/editor/src/components/ui/**"
+      ],
+      "suites": [
+        "theme",
+        "theme_switch",
+        "i18n",
+        "menus",
+        "dialogs",
+        "chat_panel",
+        "ai_settings",
+        "side_resize"
+      ]
+    },
+    {
+      "area": "editor/foundation",
+      "why": "Entry, store composition and small shared helpers every kind loads; any suite reaches them, so the smoke subset is their check",
+      "baseline": true,
+      "paths": [
+        "apps/editor/src/main.tsx",
+        "apps/editor/src/base.ts",
+        "apps/editor/src/store/index.ts",
+        "apps/editor/src/store/ui.ts",
+        "apps/editor/src/styles.css",
+        "apps/editor/src/format.ts",
+        "apps/editor/src/executor.ts",
+        "apps/editor/src/jquery.ts"
+      ],
+      "suites": []
     },
     {
       "area": "sandbox",
@@ -1029,7 +1190,8 @@
       "paths": [
         "apps/editor/src/host.ts",
         "apps/server/src/serve.ts",
-        "scripts/bundle.mjs"
+        "scripts/bundle.mjs",
+        "apps/editor/src/surface.ts"
       ],
       "suites": [
         "embed",
@@ -1096,7 +1258,9 @@
         "apps/editor/src/useLoaded.ts",
         "apps/editor/src/components/LoadFailed.tsx",
         "apps/editor/src/sdk/react.tsx",
-        "packages/i18n/src/locales/*/app.ts"
+        "packages/i18n/src/locales/*/app.ts",
+        "apps/editor/src/store/project.ts",
+        "apps/editor/src/editability.ts"
       ],
       "suites": [
         "project_open",
