@@ -169,7 +169,7 @@
 | [refactor-2026-12.md](./refactor-2026-12.md) | 2026-12 重构月的盘点与分批计划：重复类型 / 工具 / 同构组件 / e2e helper、大文件与目录、66 条循环依赖；按低风险高收益排的前 10 项、四批 commit 计划、明确不做和保持现状的理由 | 方案；第 1 批实施中，分批合入 |
 | [editability.md](./editability.md) | 可编辑性一个类型：`edit` / `preview`（改了不落盘）/ `read`，原因，最严者胜的解析函数，旧五种写法的映射；为何保留预览为一等语义 | 已实施（#990） |
 | [architecture-review-2026-12.md](./architecture-review-2026-12.md) | 第二轮架构梳理：分层与依赖方向、一次写入的数据流、扩展点、上一轮之后的变化；还剩的问题（路由表手工三份、项目文件规则十处手写、Node/Go 的决策重复、可编辑性五种拼写、core 家族无围栏）带代码证据；10 个候选（P1–P3，收益/风险/工作量/是否行为保持）、建议顺序与开放问题。图在 `projects/tingly-design-architecture-canvas` | 研究 + 讨论稿，R1/R2/R7/R8/R9 已落地或进行中（§4.2） |
-| [frontend-refactor-2026-12.md](./frontend-refactor-2026-12.md) | 第三轮（前端）梳理：`apps/editor`、`editor-kit`、`portal`、`ui` 的规模与卫生实测；验证面缺口（3 个编辑器单测没人跑、128 个前端文件没有影响规则）与剩余重复（四份自检调度骨架、页面操作的 kind 链）；R11–R16 候选、不做清单与推荐顺序 | 研究 + 方案，未实施 |
+| [frontend-refactor-2026-12.md](./frontend-refactor-2026-12.md) | 第三轮（前端）梳理：`apps/editor`、`editor-kit`、`portal`、`ui` 的规模与卫生实测；验证面缺口（3 个编辑器单测没人跑、128 个前端文件没有影响规则）与剩余重复（四份自检调度骨架、页面操作的 kind 链）；R11–R16 候选、不做清单与推荐顺序 | 研究 + 方案，R11–R13 已实施（§6） |
 | [motion-enhancement-2026-12.md](./motion-enhancement-2026-12.md) | 动效能力增强思路：现状盘点（引擎不薄、词汇与上层薄）、对标、场景无限下的生成式路线（原语 → 配方 → `$time` 代码 → 库适配，一条确定性契约）、平面模拟 3D、效果目录与沉淀、与配乐的节拍接口、候选 P0–P3 与分期。图在 `projects/tingly-design-motion-proposal-canvas`（#981） | 研究 + 讨论稿；不实现 |
 | [motion-effects-catalog.md](./motion-effects-catalog.md) | 效果目录：项目 `effects/`（`$time` 画板 + 项目配方）、用户级 `~/.tingly-design/effects/`、`effects_list`/`effects_use`/保存到我的效果、版本与来源、props 即 Tweaks | 已实施（核心索引与检索、服务端 I/O、CLI/MCP/HTTP）；编辑器的“效果”页签（浏览、搜索、应用配方、保存到我的效果）已做 |
 | [motion-beats.md](./motion-beats.md) | 节拍引用 `@beat:N` / `@bar:N` / `@section:name`、`setGrid`、`snapToBeats`、与 `score beats` 对齐的节拍表 | 已实施（引用、网格、吸附 op）；时间轴刻度与音频分析未做 |

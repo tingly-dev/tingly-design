@@ -1,6 +1,6 @@
 # 前端梳理与重构候选（2026-12 第三轮）
 
-状态：**研究 + 方案，未实施**（2026-12-25，基线 `origin/main@c2124a81`）。范围：`apps/editor`、`packages/editor-kit`、`packages/portal`、`packages/ui`，以及前端用到的 core。不改产品代码；各项的实施走 issue-first，一项一个 PR。
+状态：**研究 + 方案，R11–R13 已实施**（2026-12-25，基线 `origin/main@c2124a81`）。范围：`apps/editor`、`packages/editor-kit`、`packages/portal`、`packages/ui`，以及前端用到的 core。不改产品代码；各项的实施走 issue-first，一项一个 PR。
 
 相关：上一轮的仓库整理 [refactor-2026-12.md](./refactor-2026-12.md)（已完成：Board / LayerTree / DocEditor / runtime 的拆分、六种外壳第 1–3 步、共享小工具），第二轮架构评审 [architecture-review-2026-12.md](./architecture-review-2026-12.md)（R1–R10，编号在这里接着用 R11 起），store 的切片 [store-slices.md](./store-slices.md)（已实施），可编辑性 [editability.md](./editability.md)（R3，已实施）。
 
@@ -97,3 +97,12 @@
 4. R16 顺手；R15 观察。
 
 已登记：R11 #1074、R12 #1075、R13 #1076。每项单独 PR，PR 里写"行为不变"与所跑的检查。
+
+## 6. 进度
+
+| # | 状态 | 说明 |
+|---|---|---|
+| R11 | 已实施 | `@dc/editor` 有自己的 `test`（`test/*.test.ts(x)`，带 `tsconfig.base.json`），根 `pnpm test` 经 `--filter @dc/editor` 调它；编辑器单测从 26 个用例变为 51 个 |
+| R12 | 已实施 | 新增 `editor/edit-engine`、`editor/selection-actions`、`editor/overlays`、`editor-kit`、`portal`、`ui/mui`、`editor/foundation`（无套件，冒烟即其检查）七条规则，另 14 条既有规则补路径；编辑器、editor-kit、portal、ui 的源码文件全部有规则 |
+| R13 | 已实施 | `components/selfCheckWatch.ts` 的 `selfCheckWatcher(store, {kind, check, reset})` 持有计时、忙时补查、运行切换与订阅（每个 kind 在模块加载时建一个，状态寿命与原来的模块级变量相同）；四个 `selfCheck.ts` 只留看什么、报告和忘掉什么；`store/agent.ts` 的 `isRunning` 替换 7 处手写判断（`turnsCore.ts` 保留手写，因为那里要靠它收窄状态类型）；`test/selfCheckWatch.test.ts` 用 vanilla store 和假计时器驱动调度；规则 `editor/self-check` 映射到 `canvas_look`、`slides_look`、`run_feed` |
+| R14 附带的 motion 问题 | 用户已决定接到 `moveSceneTo` | 另有 bug issue，不属于重构 |
