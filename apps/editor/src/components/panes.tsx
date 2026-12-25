@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next';
 import type { ProjectKind } from '@dc/core';
 import { paneIds, type PaneId } from '../panes';
 import { togglePane, useStore } from '../store';
+import { isRunning } from '../store/agent';
 import { useDash } from './dash/dash';
 import { useComments, useCurrentTab } from './docs/docs';
 import { CodeI, Conversation, Database, Message, Panel, ReviewI, Spinner } from './icons';
@@ -44,7 +45,7 @@ function ReviewBadge() {
 /** What the conversation is doing while its tab is not showing: working, a new result or a failure. Showing it reads it. */
 export function ChatBadge() {
   const { t } = useTranslation();
-  const running = useStore((s) => s.jq.status === 'running' || s.delegates.some((d) => d.state === 'start' || d.state === 'progress'));
+  const running = useStore((s) => s.jq.status === 'running' || s.delegates.some(isRunning));
   const note = useStore((s) => s.chatNote);
   if (!running && !note) return null;
   const label = running ? t('prompt.chat.stateRunning') : note === 'failed' ? t('prompt.chat.stateFailed') : t('prompt.chat.stateDone');

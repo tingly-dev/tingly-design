@@ -4,12 +4,11 @@
 // See .design/slides-self-check.md.
 import { LOOK_DIR, layoutProbe, slideFile, slideHeadingDrift, slidePlaceholders, type DeckFinding, type LayoutFinding, type SlideHeading } from '@dc/core';
 import { api } from '../../api';
-import { display, slideIds, useStore } from '../../store';
+import { display, slideIds, useStore, type State } from '../../store';
+import { selfCheckWatcher } from '../selfCheckWatch';
 import { isHidden } from './slides';
 import { slidePng } from './exportDeck';
 
-/** How long the files must stay still before the deck is looked at: Claude writes a slide in a few edits. */
-const SETTLE = 1500;
 /** The pictures are for reading, not printing: half the slide's size. */
 const SCALE = 0.5;
 
@@ -30,13 +29,6 @@ export interface SlidesRuns {
 }
 
 const looked = new Map<string, { source: string; look: SlideLook; heading?: SlideHeading }>();
-let timer = 0;
-let busy = false;
-let again = false;
-let run: string | null = null;
-
-/** A Claude Code run on this project is under way. */
-const working = () => useStore.getState().delegates.some((d) => d.state === 'start' || d.state === 'progress');
 
 /** Draw one slide, run the probe in its page and keep its picture. */
 async function lookAt(project: string, id: string, source: string): Promise<void> {
@@ -62,42 +54,29 @@ async function lookAt(project: string, id: string, source: string): Promise<void
 }
 
 /** Look at every slide that changed since it was last looked at, then write the report. */
-async function check(): Promise<void> {
-  if (busy) return void (again = true);
-  busy = true;
-  try {
-    const s = useStore.getState();
-    const project = s.project;
-    if (!project || s.kind !== 'slides') return;
-    const ids = slideIds(s).filter((id) => !isHidden(id));
-    for (const id of [...looked.keys()]) if (!ids.includes(id)) looked.delete(id);
-    let changed = false;
-    for (const id of ids) {
-      const source = display(useStore.getState(), slideFile(id));
-      if (source === undefined || looked.get(id)?.source === source) continue;
-      await lookAt(project, id, source).catch(() => looked.delete(id));
-      changed = true;
-    }
-    if (!changed) return;
-    const entries = ids.flatMap((id) => looked.get(id) ?? []);
-    const deck = [
-      ...ids.flatMap((id) => slidePlaceholders(slideFile(id), looked.get(id)?.source)),
-      ...slideHeadingDrift(entries.flatMap((e) => e.heading ?? [])),
-    ];
-    const report: SlidesRuns = { at: new Date().toISOString(), kind: 'slides', slides: entries.map((e) => e.look), deck };
-    await api.writeRuns(project, report).catch(() => {});
-  } finally {
-    busy = false;
-    if (again) {
-      again = false;
-      schedule();
-    }
+async function check(s: State, project: string): Promise<void> {
+  const ids = slideIds(s).filter((id) => !isHidden(id));
+  for (const id of [...looked.keys()]) if (!ids.includes(id)) looked.delete(id);
+  let changed = false;
+  for (const id of ids) {
+    const source = display(useStore.getState(), slideFile(id));
+    if (source === undefined || looked.get(id)?.source === source) continue;
+    await lookAt(project, id, source).catch(() => looked.delete(id));
+    changed = true;
   }
+  if (!changed) return;
+  const entries = ids.flatMap((id) => looked.get(id) ?? []);
+  const deck = [
+    ...ids.flatMap((id) => slidePlaceholders(slideFile(id), looked.get(id)?.source)),
+    ...slideHeadingDrift(entries.flatMap((e) => e.heading ?? [])),
+  ];
+  const report: SlidesRuns = { at: new Date().toISOString(), kind: 'slides', slides: entries.map((e) => e.look), deck };
+  await api.writeRuns(project, report).catch(() => {});
 }
 
-function schedule(): void {
-  clearTimeout(timer);
-  timer = window.setTimeout(() => void check(), SETTLE);
+/** Forget what was looked at: a new run looks at every slide again, or the deck closes. */
+function reset(): void {
+  looked.clear();
 }
 
 /**
@@ -105,21 +84,4 @@ function schedule(): void {
  * slide first, so the deck-level comparison has all the headings; after that only the slides that change.
  * Returns the stop function for the deck's app to call when it closes.
  */
-export function watchSlides(): () => void {
-  const stop = useStore.subscribe((s, prev) => {
-    if (s.kind !== 'slides') return;
-    const now = s.delegates.find((d) => d.state === 'start' || d.state === 'progress')?.id ?? null;
-    if (now && now !== run) {
-      run = now;
-      looked.clear();
-    }
-    const ended = !now && prev.delegates.some((d) => d.state === 'start' || d.state === 'progress');
-    if ((working() && s.files !== prev.files) || (now && !prev.delegates.some((d) => d.id === now)) || ended) schedule();
-  });
-  return () => {
-    stop();
-    clearTimeout(timer);
-    looked.clear();
-    run = null;
-  };
-}
+export const watchSlides = selfCheckWatcher(useStore, { kind: 'slides', check, reset });

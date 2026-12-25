@@ -995,6 +995,21 @@
       ]
     },
     {
+      "area": "editor/self-check",
+      "why": "The Claude Code self-check every kind runs while a run works on the open project: the shared scheduler and each kind's look and .runs.json report (docs and motion have no suite of their own; the scheduler's unit test covers their timing)",
+      "baseline": false,
+      "paths": [
+        "apps/editor/src/components/selfCheckWatch.ts",
+        "apps/editor/src/components/*/selfCheck.ts",
+        "apps/editor/test/selfCheckWatch.test.ts"
+      ],
+      "suites": [
+        "canvas_look",
+        "slides_look",
+        "run_feed"
+      ]
+    },
+    {
       "area": "editor/overlays",
       "why": "The stage's fixed overlays: context menu, move-to-artboard, the note format bar, focus view, commit and stage dialogs, the change log popover, toasts and the shortcuts dialog",
       "baseline": true,

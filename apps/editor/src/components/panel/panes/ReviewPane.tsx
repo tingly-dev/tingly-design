@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Remark, resolveRemark } from '@dc/core';
 import { display, parsed, togglePane, useStore } from '../../../store';
+import { isRunning } from '../../../store/agent';
 import { clearRemarks, focusRemark, placeOf, removeRemark, sendable, sendRemarks, setRemarkText } from '../../../review';
 import { Button } from '@mui/material';
 import { LOCATE } from '../../../locate';
@@ -82,7 +83,7 @@ export function ReviewPane() {
   const { t } = useTranslation();
   const remarks = useStore((s) => s.remarks);
   const noCli = useStore((s) => s.health?.claudeCli === false);
-  const busy = useStore((s) => s.delegates.some((d) => d.state === 'start' || d.state === 'progress'));
+  const busy = useStore((s) => s.delegates.some(isRunning));
   const count = sendable(remarks).length;
   const bare = remarks.length - count;
   const why = noCli ? t('prompt.bar.noClaudeCli') : busy ? t('review.busy') : undefined;

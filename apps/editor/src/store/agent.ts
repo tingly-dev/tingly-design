@@ -52,7 +52,10 @@ export interface DelegateState {
 }
 
 /** Which run the prompt bar's feed shows: jQuery typed by hand, or a Claude Code run by id. */
-export type LastRun = { kind: 'jq' } | { kind: 'delegate'; id: string } | null;
+/** A Claude Code run that has not ended yet. */
+export const isRunning = (d: Pick<DelegateState, 'state'>): boolean => d.state === 'start' || d.state === 'progress';
+
+export type LastRun ={ kind: 'jq' } | { kind: 'delegate'; id: string } | null;
 
 export interface AgentState {
   /** jQuery typed by hand in the Code tab (also filled from the run feed) */
@@ -175,7 +178,7 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
 function creditedRun(list: DelegateState[]): number {
   for (let i = list.length - 1; i >= 0; i--) {
     const d = list[i];
-    if (d.state === 'start' || d.state === 'progress' || (d.endedAt && Date.now() - d.endedAt < 2000)) return i;
+    if (isRunning(d) || (d.endedAt && Date.now() - d.endedAt < 2000)) return i;
   }
   return -1;
 }

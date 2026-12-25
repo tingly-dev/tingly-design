@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Turn } from '@dc/core';
 import { agentApi } from '../agentApi';
 import { setBarCollapsed, toast, useStore } from '../store';
+import { isRunning } from '../store/agent';
 import { useTurns } from '../turns';
 import { useChat } from './ChatPane';
 import { useOpenInChat } from './RunFeed';
@@ -95,7 +96,7 @@ export function useRunState(): { state: 'idle' | 'running' | 'done' | 'failed'; 
     : claude
       ? !delegate
         ? 'idle'
-        : delegate.state === 'start' || delegate.state === 'progress'
+        : isRunning(delegate)
           ? 'running'
           : delegate.state === 'done'
             ? 'done'
@@ -133,7 +134,7 @@ export function BarPill() {
 export function NewConversationButton() {
   const { t } = useTranslation();
   const conversation = useStore((s) => s.conversation);
-  const running = useStore((s) => s.delegates.some((d) => d.state === 'start' || d.state === 'progress'));
+  const running = useStore((s) => s.delegates.some(isRunning));
   const [busy, setBusy] = useState(false);
   // nothing to clear before the first run reported a session
   if (!conversation) return null;

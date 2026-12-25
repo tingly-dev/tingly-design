@@ -5,7 +5,7 @@ import { CircularProgress, Typography } from '@mui/material';
 import { openChatAt, toast, useStore } from '../store';
 import { stopRun } from '../claude';
 import { undo, undoDelegate } from '../editEngine';
-import type { DelegateState, JqState } from '../store/agent';
+import { isRunning, type DelegateState, type JqState } from '../store/agent';
 import { IconButton } from './ui/IconButton';
 import { Notice, ToolRow, elapsedLabel, summarizeSteps, summaryText } from './agent/Conversation';
 import { PendingRequests, RequestLine } from './agent/RequestCard';
@@ -216,7 +216,7 @@ function CompactEntry({ e, current, decision, onReuse, onOpenTurn }: { e: TurnEn
 function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) => void }) {
   const { t } = useTranslation();
   const openAt = useOpenInChat();
-  const running = d.state === 'start' || d.state === 'progress';
+  const running = isRunning(d);
   const now = useNow(running);
   const list = useRef<HTMLOListElement>(null);
   const { away, onScroll, jump } = useFollowBar(list, d.log.length);
