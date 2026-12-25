@@ -39,14 +39,43 @@ export const SCORE_INSTRUMENTS = {
   'drums.808': { program: 25, drums: true },
   'drums.electronic': { program: 24, drums: true },
   'drums.standard': { program: 0, drums: true },
+  // added within synth 1: a score that does not name them sounds exactly as before
+  'strings.ens': { program: 49 },
+  'strings.fast': { program: 48 },
+  'strings.trem': { program: 44 },
+  'strings.cello': { program: 42 },
+  harp: { program: 46 },
+  'brass.trumpet': { program: 56 },
+  'brass.trombone': { program: 57 },
+  'brass.horn': { program: 60 },
+  'brass.synth': { program: 62 },
+  'choir.aahs': { program: 52 },
+  'choir.oohs': { program: 53 },
+  'voice.synth': { program: 54 },
+  timpani: { program: 47 },
+  taiko: { program: 116 },
+  'hit.orch': { program: 55 },
+  glock: { program: 9 },
+  vibes: { program: 11 },
+  marimba: { program: 12 },
+  celesta: { program: 8 },
+  musicbox: { program: 10 },
+  kalimba: { program: 108 },
+  woodblock: { program: 115 },
+  'synth.drum': { program: 118 },
+  'pad.soundtrack': { program: 97 },
+  'fx.reverse': { program: 119 },
+  'fx.sea': { program: 122 },
+  'fx.breath': { program: 121 },
+  'drums.orchestra': { program: 48, drums: true },
 } as const satisfies Record<string, { program: number; drums?: true }>;
 export type ScoreInstrument = keyof typeof SCORE_INSTRUMENTS;
 const instOf = (name: unknown): { program: number; drums?: true } | undefined => (typeof name === 'string' && Object.prototype.hasOwnProperty.call(SCORE_INSTRUMENTS, name) ? SCORE_INSTRUMENTS[name as ScoreInstrument] : undefined);
 
 /** The voices of a drum kit, as a `pattern` writes them. */
-export const DRUM_VOICES = ['kick', 'snare', 'clap', 'hat', 'ohat', 'tom', 'rim'] as const;
+export const DRUM_VOICES = ['kick', 'snare', 'clap', 'hat', 'ohat', 'tom', 'rim', 'shaker', 'tamb', 'cowbell', 'crash', 'ride', 'tri', 'wood', 'woodlo', 'claves', 'conga', 'bongo', 'cabasa', 'maracas'] as const;
 /** The General MIDI percussion key each voice sits on. */
-const DRUM_KEY: Record<(typeof DRUM_VOICES)[number], number> = { kick: 36, snare: 38, clap: 39, hat: 42, ohat: 46, tom: 45, rim: 37 };
+const DRUM_KEY: Record<(typeof DRUM_VOICES)[number], number> = { kick: 36, snare: 38, clap: 39, hat: 42, ohat: 46, tom: 45, rim: 37, shaker: 82, tamb: 54, cowbell: 56, crash: 49, ride: 51, tri: 81, wood: 76, woodlo: 77, claves: 75, conga: 63, bongo: 60, cabasa: 69, maracas: 70 };
 
 export interface ScoreSection {
   /** The section's name, as the beat table and `in` lists call it. */
@@ -54,7 +83,17 @@ export interface ScoreSection {
   bars: number;
   /** 0–1: how loud and busy the music is here. Default 0.7. */
   energy?: number;
+  /**
+   * A swell across the section: `"up"` (a crescendo, from 0.2 to full), `"down"`, or `[from, to]`
+   * (0–1, a multiplier of the loudness). Every part that plays here follows it; absent means level.
+   */
+  ramp?: ScoreRamp;
 }
+
+/** A change of level across a section: see {@link ScoreSection.ramp}. */
+export type ScoreRamp = 'up' | 'down' | [number, number];
+/** A sweep of a low-pass filter across a section: `"open"` (dark to bright), `"close"`, or `[from, to]` (0 closed to 1 open). */
+export type ScoreSweep = 'open' | 'close' | [number, number];
 
 export interface ScorePart {
   id: string;
@@ -84,6 +123,14 @@ export interface ScorePart {
   notes?: string;
   /** Octaves up or down, −2 to 2. */
   oct?: number;
+  /** Like a section's `ramp`, for this part only, in every section it plays in (it multiplies the section's). Not for drums, which take it as hit strength. */
+  ramp?: ScoreRamp;
+  /** The part's low-pass filter moves across each section it plays in (a riser's open filter). Pitched parts only. */
+  sweep?: ScoreSweep;
+  /** 0–1: how far the part dips on every kick of the score's drums and comes back over half a beat (side-chain pumping). Pitched parts only. */
+  duck?: number;
+  /** Notes: play the line once per stretch of sections, at its `"start"`, or ending exactly at its `"end"` (a riser into the drop, an impact on the downbeat), instead of looping it. */
+  cue?: 'start' | 'end';
 }
 
 export interface Score {
@@ -205,6 +252,19 @@ export function parsePer(per: string | undefined, beatsPerBar: number): number |
   return beats > 0 && Number.isFinite(beats) ? beats : null;
 }
 
+/** A ramp as `[from, to]` multipliers, or null when it cannot be read. */
+export function rampOf(r: unknown): [number, number] | null {
+  if (r === 'up') return [0.2, 1];
+  if (r === 'down') return [1, 0.2];
+  return Array.isArray(r) && r.length === 2 && r.every((v) => fin(v) && v >= 0 && v <= 1) ? [r[0], r[1]] : null;
+}
+/** A filter sweep as `[from, to]` openness, or null when it cannot be read. */
+export function sweepOf(r: unknown): [number, number] | null {
+  if (r === 'open') return [0.12, 1];
+  if (r === 'close') return [1, 0.12];
+  return Array.isArray(r) && r.length === 2 && r.every((v) => fin(v) && v >= 0 && v <= 1) ? [r[0], r[1]] : null;
+}
+
 const ROW_RE = /^[xX.]+$/;
 const BASS_ROW_RE = /^[xXfo.]+$/;
 
@@ -248,6 +308,7 @@ export function scoreIssues(s: Score): ScoreIssue[] {
     names.add(sec.name);
     if (!Number.isInteger(sec.bars) || sec.bars < 1 || sec.bars > 512) err('score-bad-section-bars', `${at}.bars`);
     if (sec.energy != null && !(fin(sec.energy) && sec.energy >= 0 && sec.energy <= 1)) err('score-bad-energy', `${at}.energy`);
+    if (sec.ramp != null && !rampOf(sec.ramp)) err('score-bad-ramp', `${at}.ramp`);
   });
   if (fin(s.bpm) && s.bpm > 0) {
     const seconds = (s.sections.reduce((n, x) => n + (Number.isInteger(x?.bars) ? x.bars : 0), 0) * beatsPerBar * 60) / s.bpm;
@@ -272,6 +333,11 @@ export function scoreIssues(s: Score): ScoreIssue[] {
     if (p.vol != null && !(fin(p.vol) && p.vol >= 0 && p.vol <= 1)) err('score-bad-vol', `${at}.vol`);
     if (p.pan != null && !(fin(p.pan) && p.pan >= -1 && p.pan <= 1)) err('score-bad-pan', `${at}.pan`);
     if (p.oct != null && !(Number.isInteger(p.oct) && p.oct >= -2 && p.oct <= 2)) err('score-bad-oct', `${at}.oct`);
+    if (p.ramp != null && !rampOf(p.ramp)) err('score-bad-ramp', `${at}.ramp`);
+    if (p.sweep != null && !sweepOf(p.sweep)) err('score-bad-sweep', `${at}.sweep`);
+    if (p.duck != null && !(fin(p.duck) && p.duck >= 0 && p.duck <= 1)) err('score-bad-duck', `${at}.duck`);
+    if (p.cue != null && (p.cue !== 'start' && p.cue !== 'end' || p.notes == null)) err('score-bad-cue', `${at}.cue`);
+    if (drums && (p.sweep != null || p.duck != null)) warn('score-drums-control', at, { id: p.id });
     const kinds = (['pattern', 'chords', 'notes', 'follow'] as const).filter((k) => p[k] != null);
     if (kinds.length === 0) warn('score-no-content', at, { id: p.id });
     if (kinds.length > 1) err('score-part-mixed', at, { id: p.id, fields: kinds.join(', ') });
@@ -328,6 +394,14 @@ export interface ScoreEvent {
   vel: number;
 }
 
+/** A MIDI controller change on a pitched part's channel: 11 is expression (level), 74 the filter's brightness (64 = open). Times are seconds. */
+export interface ScoreControl {
+  at: number;
+  part: number;
+  cc: 11 | 74;
+  value: number;
+}
+
 export interface ScoreExpanded {
   synth: number;
   bpm: number;
@@ -336,6 +410,8 @@ export interface ScoreExpanded {
   parts: { id: string; inst: string; /** General MIDI program (the kit's, for drums) */ program: number; drums: boolean; vol: number; pan: number }[];
   /** Sorted by `at`, then part. */
   events: ScoreEvent[];
+  /** Level and filter moves of the pitched parts, sorted by `at`; absent when the score has none. */
+  controls?: ScoreControl[];
   master: { volume: number; fadeOut: number; reverb: number };
 }
 
@@ -364,11 +440,18 @@ export function expandScore(s: Score): ScoreExpanded {
   const secs = s.sections.map((x) => {
     const at = cursor;
     cursor += x.bars * beatsPerBar;
-    return { name: x.name, at, end: cursor, energy: energyOf(x) };
+    return { name: x.name, at, end: cursor, energy: energyOf(x), ramp: rampOf(x.ramp) };
   });
   const totalBeats = cursor;
   const parts = s.parts.map((p) => ({ id: p.id, inst: p.inst, program: instOf(p.inst)?.program ?? 0, drums: instOf(p.inst)?.drums === true, vol: p.vol ?? 1, pan: p.pan ?? 0 }));
   const events: ScoreEvent[] = [];
+  const kicks: number[] = [];
+  /** the multiplier a section's and a part's ramps give at `beat` */
+  const lerp = (r: [number, number] | null, from: number, to: number, beat: number) => (r ? r[0] + (r[1] - r[0]) * Math.min(1, Math.max(0, (beat - from) / Math.max(1e-9, to - from))) : 1);
+  const rampAt = (p: ScorePart, beat: number) => {
+    const sec = secs.find((x) => beat >= x.at - 1e-9 && beat < x.end - 1e-9);
+    return sec ? lerp(sec.ramp, sec.at, sec.end, beat) * lerp(rampOf(p.ramp), sec.at, sec.end, beat) : 1;
+  };
   const emit = (part: number, atBeat: number, durBeats: number, vel: number, note: number) => {
     if (atBeat >= totalBeats - 1e-9) return;
     const end = Math.min(totalBeats, atBeat + durBeats);
@@ -396,7 +479,9 @@ export function expandScore(s: Score): ScoreExpanded {
           for (let t = sec.at; t < sec.end - 1e-9; t += sixteenth) {
             const ch = row[Math.round(t / sixteenth) % row.length];
             if (ch === '.') continue;
-            emit(pi, t + swung(t), sixteenth * 2, (ch === 'X' ? 1 : 0.8) * energyGain(sec.energy), DRUM_KEY[voice as (typeof DRUM_VOICES)[number]] ?? 36);
+            const at = t + swung(t);
+            if (voice === 'kick') kicks.push(at);
+            emit(pi, at, sixteenth * 2, (ch === 'X' ? 1 : 0.8) * energyGain(sec.energy) * rampAt(p, t), DRUM_KEY[voice as (typeof DRUM_VOICES)[number]] ?? 36);
           }
         }
       }
@@ -461,8 +546,10 @@ export function expandScore(s: Score): ScoreExpanded {
         if (last && Math.abs(last.end - sec.at) < 1e-9) last.end = sec.end;
         else runs.push({ at: sec.at, end: sec.end, energy: sec.energy });
       }
+      const lineBeats = line.reduce((n, x) => n + x.beats, 0);
       for (const run of runs) {
-        for (let t = run.at; t < run.end - 1e-9; ) {
+        const once = p.cue != null;
+        for (let t = p.cue === 'end' ? Math.max(run.at, run.end - lineBeats) : run.at, first = true; t < run.end - 1e-9 && (first || !once); first = false) {
           for (const tok of line) {
             if (t >= run.end - 1e-9) break;
             if (tok.note != null) {
@@ -476,12 +563,44 @@ export function expandScore(s: Score): ScoreExpanded {
     }
   });
   events.sort((a, b) => a.at - b.at || 0);
+
+  // level and filter moves of the pitched parts, one step every 16th and only when the value changes
+  kicks.sort((x, y) => x - y);
+  const controls: ScoreControl[] = [];
+  s.parts.forEach((p, pi) => {
+    if (p.mute || parts[pi].drums) return;
+    const names = p.in == null || p.in === '*' ? null : new Set(p.in);
+    const mine = secs.filter((x) => !names || names.has(x.name));
+    const partRamp = rampOf(p.ramp);
+    const sweep = sweepOf(p.sweep);
+    const duck = fin(p.duck) ? p.duck : 0;
+    if (!sweep && !duck && !partRamp && !mine.some((x) => x.ramp)) return;
+    let level = 127;
+    let bright = 64;
+    let k = 0;
+    for (let t = 0; t < totalBeats - 1e-9; t += sixteenth) {
+      const sec = mine.find((x) => t >= x.at - 1e-9 && t < x.end - 1e-9);
+      let g = sec ? lerp(sec.ramp, sec.at, sec.end, t) * lerp(partRamp, sec.at, sec.end, t) : 1;
+      if (duck) {
+        while (k + 1 < kicks.length && kicks[k + 1] <= t + 1e-9) k++;
+        const since = kicks.length && kicks[k] <= t + 1e-9 ? t - kicks[k] : Infinity;
+        g *= 1 - duck * Math.max(0, 1 - since / 0.5);
+      }
+      const b = sec && sweep ? lerp(sweep, sec.at, sec.end, t) : 1;
+      const lv = Math.round(127 * Math.min(1, Math.max(0, g)));
+      const br = Math.round(64 * Math.min(1, Math.max(0, b)));
+      if (lv !== level) controls.push({ at: t * spb, part: pi, cc: 11, value: (level = lv) });
+      if (br !== bright) controls.push({ at: t * spb, part: pi, cc: 74, value: (bright = br) });
+    }
+  });
+  controls.sort((x, y) => x.at - y.at);
   return {
     synth: s.synth ?? SYNTH_VERSION,
     bpm: s.bpm,
     duration: totalBeats * spb,
     parts,
     events,
+    ...(controls.length ? { controls } : {}),
     master: { volume: s.master?.volume ?? 0.8, fadeOut: s.master?.fadeOut ?? 0, reverb: s.master?.reverb ?? 0.15 },
   };
 }

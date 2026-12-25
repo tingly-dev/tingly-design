@@ -1,0 +1,19 @@
+{
+  "v": 1, "synth": 1, "title": "Recipe: lofi (a loose, swung loop for a calm piece)",
+  "bpm": 78, "meter": [4, 4], "key": "A minor", "swing": 0.35,
+  "sections": [
+    { "name": "open", "bars": 4, "energy": 0.4 },
+    { "name": "groove", "bars": 8, "energy": 0.7 },
+    { "name": "settle", "bars": 4, "energy": 0.45, "ramp": "down" }
+  ],
+  "parts": [
+    { "id": "keys", "inst": "keys.ep", "chords": "i iv VII III", "per": "1bar", "style": "rhythm", "rhythm": "x.....x...x.....", "voicing": "open", "vol": 0.55 },
+    { "id": "bass", "inst": "bass.sub", "follow": "keys", "rhythm": "x.....f...x.....", "in": ["groove", "settle"], "vol": 0.6 },
+    { "id": "drums", "inst": "drums.standard", "in": ["groove", "settle"], "vol": 0.55,
+      "pattern": { "kick": "x.....x...x.....", "snare": "....x.......x...", "hat": "x.x.x.x.x.x.x.x.", "shaker": "..x...x...x...x." } },
+    { "id": "vibes", "inst": "vibes", "in": ["groove"], "notes": "E5/8 r/8 G5/8 A5/4 r/8 C6/4 r/2 D6/8 C6/8 A5/4 r/2", "vol": 0.4 },
+    { "id": "kalimba", "inst": "kalimba", "in": ["open", "settle"], "notes": "A4/8 C5/8 E5/8 C5/8 A4/4 r/4", "vol": 0.4 },
+    { "id": "pad", "inst": "pad.warm", "chords": "i iv VII III", "per": "1bar", "sweep": "open", "vol": 0.3 }
+  ],
+  "master": { "volume": 0.8, "fadeOut": 2, "reverb": 0.3 }
+}

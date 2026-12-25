@@ -248,3 +248,17 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 - 开关：配置文件（`DC_CONFIG`）里的 `experimental.score: true`；环境变量 `DC_EXPERIMENTAL=score` 同效（可逗号分隔多个）。编辑器另有 URL 参数 `?score=1`（写入浏览器本地，`?score=0` 关掉），给连着没有这个配置的后端（例如嵌入 Tingly Box 的 Go 后端）的人内测；URL 参数只管界面、预览与浏览器导出，服务端的精确渲染看配置。
 - 关闭时：编辑器不画乐谱片段、配乐面板和试听入口；`audioIssues` 把 `scores/…` 的 `src` 仍当作不合法的音频路径（原有的普通音频行为不变）；服务端渲染与浏览器导出不混入乐谱；委托给 Claude Code 的提示和 skill 不提配乐（说明放在 `.claude/skills/motion/reference/score.md`，只在开关打开时由提示指给 Agent，SKILL.md 本身不链接它）；命令行 `score` 命令拒绝并说明如何打开。
 - 打开：见上；`pnpm e2e motion_score` 同时跑开与关两种状态。
+
+## 13. 音色扩充与段内表现（synth 1 内的增量）
+
+状态：**已实施**（默认关闭的开关不变）。
+
+**原则：同一 synth 版本内只加不改。** 新增的乐器名、鼓声部、`ramp` / `sweep` / `duck` / `cue` 都是可选字段；没用它们的乐谱展开结果逐位不变（展开里没有 `controls` 键，缓存键也不变），渲染结果与旧音色库逐字节一致（`apps/server/test/score.test.ts` 固定了旧库下的哈希，另有四份试点谱的新旧库对比）。所以**不升 `synth` 版本**；只有要改变一个已有预设的声音，才是 synth 2。
+
+**音色库**（`score-bank.sf3`，还是 MuseScore General 的裁剪）：14 → 42 个预设，4.25 MB → 8.03 MB（+3.78 MB，浏览器仍只在打开配乐时懒加载）。其中弦乐一组（49/48/44 共用样本）约 1.26 MB、合唱 aahs 约 1.09 MB 是大头；钢琴（15 MB）、铜管组 Brass Section、倍大提琴、长笛、木琴因体积舍去。新增：弦乐（`strings.ens/fast/trem/cello`）、竖琴、铜管（`brass.horn/trumpet/trombone/synth`）、合唱（`choir.aahs/oohs`、`voice.synth`）、定音鼓/太鼓/管弦乐重击（`timpani/taiko/hit.orch`）、钟琴/颤音琴/马林巴/钢片琴/八音盒/卡林巴/木鱼/合成鼓、`pad.soundtrack`、FX 小组（`fx.reverse` 反向镲、`fx.sea` 噪声浪、`fx.breath`）、管弦乐鼓组 `drums.orchestra`。鼓声部增加 shaker、tamb、cowbell、crash、ride、tri、wood/woodlo、claves、conga、bongo、cabasa、maracas（四套鼓组本来就都有这些键）。
+
+**许可**：全部来自同一份 MuseScore General（MIT，原文与版权声明在 `packages/export/assets/score-bank.LICENSE.md`），没有引入新来源或 CC0 采样。该库来源表（`MuseScore_General_Sample_Sources.csv`）里"未标注者均为 FluidR3Mono（MIT）"；新增预设里是否有来源表另行标注的样本，**仍未逐个核对**（§10 待核事项不变，范围变大）。
+
+**格式**：`ramp`（段或声部：`"up"`/`"down"`/`[from,to]`）、`sweep`（声部：滤波开合）、`duck`（声部：随底鼓压低）、`cue`（`notes` 声部：只在段首或恰好在段尾结束）。实现：核心 `expandScore` 把它们展开成 `controls`（每 16 分音符一步、只在取值变化时写，CC11 表情与 CC74 亮度），渲染器按块转给合成器；鼓是共用通道，所以鼓的 `ramp` 乘进力度，`sweep` / `duck` 对鼓给警告。**未做**：超级锯齿（detune 叠层）、可调共振、旁链到非底鼓、逐音符编辑。
+
+**配方**：`.claude/skills/motion/reference/score-recipes/` 四份完整乐谱（cinematic-rise、lofi、corporate-uplift、playful-pizz），测试保证它们无错误且能出声。**与动效节拍接口**：`scoreBeatTable` 的 `{bpm, beats, downbeats, sections}`（毫秒）就是动效侧 `audio/*.beats.json` 的形状，不另起字段。

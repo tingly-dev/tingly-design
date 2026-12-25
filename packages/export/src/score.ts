@@ -16,6 +16,8 @@ export interface ScoreRenderInput {
   parts: { program: number; drums: boolean; vol: number; pan: number }[];
   /** Seconds; `note` is a MIDI note (a General MIDI percussion key for a drum part); `vel` 0–1. */
   events: { at: number; dur: number; part: number; note: number; vel: number }[];
+  /** Seconds; a controller change on a pitched part (11 expression, 74 filter brightness). */
+  controls?: { at: number; part: number; cc: number; value: number }[];
   master: { volume: number; fadeOut: number; reverb: number };
 }
 
@@ -75,7 +77,13 @@ export async function renderScore(x: ScoreRenderInput, bank: ArrayBuffer, opts: 
   });
 
   // notes as (sample, off first, channel, note, velocity): a note that ends where the next starts is released first
-  const queue: { at: number; on: boolean; ch: number; note: number; vel: number }[] = [];
+  const queue: { at: number; on: boolean; ch: number; note: number; vel: number; cc?: number }[] = [];
+  for (const c of x.controls ?? []) {
+    const part = x.parts[c.part];
+    if (!part || part.drums) continue;
+    const at = Math.round(c.at * sampleRate);
+    if (at < total) queue.push({ at, on: false, ch: channel[c.part], note: 0, vel: Math.min(127, Math.max(0, Math.round(c.value))), cc: c.cc });
+  }
   for (const e of x.events) {
     const part = x.parts[e.part];
     if (!part) continue;
@@ -85,14 +93,15 @@ export async function renderScore(x: ScoreRenderInput, bank: ArrayBuffer, opts: 
     const vel = Math.min(127, Math.max(1, Math.round(e.vel * (part.drums ? part.vol : 1) * 127)));
     queue.push({ at, on: true, ch: channel[e.part], note: e.note, vel }, { at: end, on: false, ch: channel[e.part], note: e.note, vel: 0 });
   }
-  queue.sort((a, b) => a.at - b.at || Number(a.on) - Number(b.on));
+  queue.sort((a, b) => a.at - b.at || Number(b.cc != null) - Number(a.cc != null) || Number(a.on) - Number(b.on));
 
   let k = 0;
   for (let i = 0; i < total; ) {
     const end = Math.min(total, i + BLOCK);
     while (k < queue.length && queue[k].at < end) {
       const q = queue[k++];
-      if (q.on) synth.noteOn(q.ch, q.note, q.vel);
+      if (q.cc != null) synth.controllerChange(q.ch, q.cc as Parameters<typeof synth.controllerChange>[1], q.vel);
+      else if (q.on) synth.noteOn(q.ch, q.note, q.vel);
       else synth.noteOff(q.ch, q.note);
     }
     synth.process(left, right, i, end - i);

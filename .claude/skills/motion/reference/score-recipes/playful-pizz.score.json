@@ -1,0 +1,18 @@
+{
+  "v": 1, "synth": 1, "title": "Recipe: playful-pizz (plucked, bouncy, small percussion)",
+  "bpm": 120, "meter": [4, 4], "key": "G major", "swing": 0.2,
+  "sections": [
+    { "name": "peek", "bars": 2, "energy": 0.4 },
+    { "name": "play", "bars": 6, "energy": 0.8 },
+    { "name": "wink", "bars": 2, "energy": 0.5 }
+  ],
+  "parts": [
+    { "id": "pizz", "inst": "strings.pizz", "chords": "I vi IV V", "per": "1bar", "style": "arp", "vol": 0.55 },
+    { "id": "bass", "inst": "pluck", "follow": "pizz", "rhythm": "x...o...x...f...", "oct": -1, "in": ["play"], "vol": 0.55 },
+    { "id": "perc", "inst": "drums.standard", "in": ["play"], "vol": 0.55,
+      "pattern": { "shaker": "x.x.x.x.x.x.x.x.", "claves": "x..x..x...x.....", "tamb": "....x.......x...", "wood": "..x...x...x...x." } },
+    { "id": "marimba", "inst": "marimba", "in": ["play"], "notes": "G5/8 B5/8 D6/8 B5/8 A5/4 G5/4 E5/8 G5/8 B5/4 r/4", "vol": 0.5 },
+    { "id": "glock", "inst": "glock", "in": ["peek", "wink"], "notes": "D6/8 B5/8 G5/4 r/2", "vol": 0.4 }
+  ],
+  "master": { "volume": 0.85, "fadeOut": 1, "reverb": 0.15 }
+}
