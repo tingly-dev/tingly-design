@@ -41,6 +41,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `journal` | Read the change log. If omitted, inherits the old `history:true` grant for compatibility. Explicit false wins. |
 | `events` | `GET P/events`, `text/event-stream`. Close on switch/unmount. Without it refresh explicitly; save and conflict handling still work. |
 | `agent` | Agent requests, conversation, transcript and associated controls, including `POST P/delegate/{id}/respond` (`{requestId, allow, scope?, message?, answer?}`), which answers a request the agent made in a running turn (`request` / `decision` on the `delegate` event and in the transcript). No agent is needed to save by hand. |
+| `references` | With `agent` and `write`, `PUT P/references` (`{paths: string[]}`) replaces the other work a run may read and never change, kept in the project's local `.references.json` as absolute folders. An entry is a folder (absolute or `~/…`) or a listed project's name; a backend that keeps its folder to itself (Go) takes names and answers each reference with `path` = the name, no `abs`. Errors: 400 `badRequest`, `badProjectName`, `badFolderPath` or `refSelf`; 404 `noProject` (`params.name`) or `noProjectInFolder` (`params.path`). Without it the request bar has no References chip. Go grants it with `Options.Agent`; legacy Node always has it. |
 | `agentBrief` | `POST P/agent/brief` (an ask: `prompt`, `file`, `pointed`, `journal`, `context`, `attachments`) answers the brief a built-in run would get, for a host's own agent: `{dir, prompt, systemPrompt, settingSources, permissionMode, tools, allowedTools, disallowedTools, addDirs, scope}`; nothing runs (`.design/agent-host-integration.md`). The host starts its agent with exactly those options, `--setting-sources` with its empty value included (no settings file is loaded, so the host passes connection, key and model itself, without permissions or hooks), and refuses, before asking anyone, every tool request outside `scope` or whose reach on files it cannot tell (`.design/agent-scope.md`). Go grants it without `Options.Agent`; Go hosts can call `Handler.Brief` in process. |
 | `agentLease` | A host's agent holds the project while it works: `POST P/agent/lease` (`{participant?: {id, name}, ttlMs?}`, 1 s–5 min, default 30 s) → `{id, participant, expiresAt}` or 409 `agentHeld` while anyone else works on it; `POST P/agent/lease/{id}` renews, `DELETE` releases (404 `leaseGone`). While held, the built-in agent answers 409 `agentHeld` and outside edits that wait for an agent wait for it. Go hosts can call `Handler.Lease` in process (no expiry). |
 | `git` | Repository status, commits and stages (`P/git`, `P/commit`, `P/git/stages`, `P/git/restore`). With `write` for commit and restore. Go grants it only with a host Git runner (`Options.Git`) Both backends use only the project's own repository (core `projectRepo`): a repository around the folder is never used, and `P/git` names it as `outer`. |
@@ -103,9 +104,8 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Files | `put` `remove` | `write` | Yes, cannot delete index | No persistence. A successful PUT probe does not test DELETE. |
 | Resource addresses | `rawBase` `rawUrl` `frameBase` | url | Public or Bearer | `assets` describes browser reachability, not URL construction. Loads may still be attempted and fail. |
 | Asset inventory | `assets` | `assetList` | Yes | No inventory. |
-| Asset upload | `upload` | `upload+write` | Yes | No new attachments. |
+| Asset upload | `upload` | `upload+write` / `audio+upload+write` | Yes | No new attachments. Without `audio` (`dir=audio`), no add in the Sound lane and no sound offered by import; clips already in `motion.json` still play and export when raw reads serve them. |
 | Keep original | `keepUpload` | `keepUpload+write` | Yes | No named originals. |
-| Motion sound | `upload` with `dir=audio` | `audio+upload+write` | Yes | No add in the Sound lane and no sound offered by import; clips already in `motion.json` still play and export when raw reads serve them. |
 | Asset deletion | `removeAsset` | extra | No | Never inferred from upload. |
 | File tools | `entries` `entryBytes` | `entries` | Yes | No project folder inventory or byte copy through entry. |
 | File address | `entryUrl` | url | Yes | Preview needs the separate entry route. |
@@ -115,8 +115,9 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | History changes | `createVersion` `restoreVersion` `keepVersion` `markTabDeleted` `forgetDeletedTab` | `history+write` | Yes; restore refused while the agent runs | No save/restore or deleted-tab tracking. |
 | Git reads | `git` `stages` | `git` | With `Options.Git` ([go-git](../../.design/go-git.md)) | No built-in repository status or stages. |
 | Git changes | `commit` `restoreStage` | `git+write` | With `Options.Git`; restore refused while the agent runs | No commit or stage restore (including planning through this method). |
-| Agent reads | `conversation` `transcript` `imageState` `references` `aiConfig` | `agent` | With `Options.Agent`: `conversation` `transcript`; `imageState` and `references` answer off/empty; no `aiConfig` | No built-in context; failed conversation/transcript reads at open fall back to null/empty. |
-| Agent controls | `delegate` `delegateMessage` `respondDelegate` `stopDelegate` `forgetConversation` `setImageState` `setReferences` | `agent+write` | With `Options.Agent`: all but `setImageState` `setReferences` ([go-agent](../../.design/go-agent.md)) | No built-in run or context changes. Check CLI/image configuration separately; live progress needs events. |
+| Agent reads | `conversation` `transcript` `imageState` `references` `aiConfig` | `agent` | With `Options.Agent`: `conversation` `transcript` `references` (projects in its own folder, by name); `imageState` answers off; no `aiConfig` | No built-in context; failed conversation/transcript reads at open fall back to null/empty. |
+| Agent controls | `delegate` `delegateMessage` `respondDelegate` `stopDelegate` `forgetConversation` `setImageState` | `agent+write` | With `Options.Agent`: all but `setImageState` ([go-agent](../../.design/go-agent.md)) | No built-in run or context changes. Check CLI/image configuration separately; live progress needs events. |
+| References | `setReferences` | `agent+write+references` | With `Options.Agent`: projects in its own folder, named by project name; what it cannot open is kept, not listed | No References chip in the request bar; a run reads only its own project. |
 | AI administration | `saveAiConfig` `checkClaudeCommand` `testClaudeEndpoint` `resetClaudeEndpoint` | extra | No | No built-in connection management through these methods. |
 | Claude Design package | `claudeDesign` | `claudeDesign` | Yes, Node's entries byte for byte; Go leaves credential-like files out as its project ZIP does | No package download. |
 | Export | `renderCapabilities` `renderPdf` `renderMotion` `renderedBlob` `logExport` | `export` | No | No server render; logging becomes a no-op. Check Chrome/ffmpeg availability separately. |
@@ -127,7 +128,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | System installation | `installDs` `uninstallDs` | `designSystems+write` | Yes, Node's files byte for byte | No install, removal or Theme tab. |
 | Linked page reads | `linkSources` `linkCheck` | `linkedPages` | With `Options.Pages` (the host draws a page as a PNG; [go-linked-pages](../../.design/go-linked-pages.md)); no folder groups or `rel` | Existing copies may display; nothing says whether the original changed. |
 | Linked page changes | `linkPage` `linkPoster` `linkRefresh` `linkUndo` `linkUnlink` | `linkedPages+write` | With `Options.Pages`, Node's records and files | No new links, update, undo or unlink. |
-| Effects catalog | `effects` `effectSave` `effectUse` | `motionEffects` (+`write` for save and use) | No | Effects tab lists only the built-in recipes. |
+| Effects catalog | `effects` `effectSave` `effectUse` | `motionEffects` / `motionEffects+write` | No | Effects tab lists only the built-in recipes. |
 | Deck to motion | `convertMotion` | `convertMotion+write` | Yes, Node's files byte for byte | No Convert to Motion. |
 | Import and conversion | `pptxSlides` `convertPage` `copyAssets` | extra | No | No server conversion or copying across projects. |
 
@@ -135,13 +136,13 @@ Node also has routes outside this browser interface, e.g. connector discovery (`
 
 ### Route parity
 
-[`route-parity.json`](route-parity.json) is the checked list of every HTTP route either backend registers (105 on Node, 64 on Go; every Go route also exists on Node). `apps/server/test/routeParity.test.ts` reads the Hono and `net/http` registrations from the source, the addresses of `API_ROUTES` / `projectRoute`, and fails when a route is missing from the list, listed in the wrong class, or when a contract address has no Node route. A new route is a decision: add it to the class it belongs to.
+[`route-parity.json`](route-parity.json) is the checked list of every HTTP route either backend registers (105 on Node, 65 on Go; every Go route also exists on Node). `apps/server/test/routeParity.test.ts` reads the Hono and `net/http` registrations from the source, the addresses of `API_ROUTES` / `projectRoute`, and fails when a route is missing from the list, listed in the wrong class, or when a contract address has no Node route. A new route is a decision: add it to the class it belongs to.
 
 | Class | Routes | Meaning |
 | --- | ---: | --- |
 | `must` | 45 | Both sides, Go always registers it. |
-| `hostOptional` | 20 | Both sides; Go registers it only when the host supplies `agent` (9), `git` (4) or `links` (7, `Options.Pages`). |
-| `nodeOnly` | 43 | Node only, by reason: `chrome-or-ffmpeg` (8, rendering, PDF, PNG worker), `pure-core-write` (10: `content/*`, `motion/edit`, `effects/*`, `convert-page`, `copy-assets`, `pptx-slides`; logic already in core, the candidates if Go ever grows them), `ai-and-image-settings` (7), `local-machine` (12: folder groups, links, browsing, trash purge, references write, asset removal, new sub-project) and `node-agent-and-editor-reports` (6: MCP, file agent, runs and look reports). |
+| `hostOptional` | 21 | Both sides; Go registers it only when the host supplies `agent` (10), `git` (4) or `links` (7, `Options.Pages`). |
+| `nodeOnly` | 42 | Node only, by reason: `chrome-or-ffmpeg` (8, rendering, PDF, PNG worker), `pure-core-write` (10: `content/*`, `motion/edit`, `effects/*`, `convert-page`, `copy-assets`, `pptx-slides`; logic already in core, the candidates if Go ever grows them), `ai-and-image-settings` (7), `local-machine` (11: folder groups, links, browsing, trash purge, asset removal, new sub-project) and `node-agent-and-editor-reports` (6: MCP, file agent, runs and look reports). |
 
 The list records the gap; it does not decide to close it.
 

@@ -3,7 +3,7 @@ import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AgentSession, acquireLease, approvalsFor, agentBrief, agentFolderName, agentMakesImages, agentSkillName, claudeControlResponse, userClaudeCarry, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind, type UserClaudeCarry } from '@dc/core';
+import { AgentSession, acquireLease, approvalsFor, agentBrief, agentFolderName, agentMakesImages, referenceBrief, agentSkillName, claudeControlResponse, userClaudeCarry, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind, type UserClaudeCarry } from '@dc/core';
 import type { Language } from '@dc/i18n';
 import { replyLanguage } from './i18n';
 import { PROJECTS_DIR, ROOT } from './layout';
@@ -199,24 +199,14 @@ export function forgetConversation(project: string): void {
 }
 
 
-/**
- * What a request tells Claude Code about the project's references, and what it is allowed to do with
- * them: each folder is added to the folders it may read, and every project in them but the open one
- * is closed to Edit and Write, so a reference is consulted and never changed (.design/folder-groups.md).
- */
+/** What a request tells Claude Code about the project's references (core's `referenceBrief`), each folder of projects read from the disk. */
 export function referenceArgs(own: string, refs: Reference[]): { note: string; dirs: string[]; closed: string[] } {
-  const live = refs.filter((r) => r.state !== 'missing');
-  const lines = live.map((r) =>
-    r.state === 'project'
-      ? `- ${r.abs}/ (${agentFolderName(r.kind!).toLowerCase()} project)`
-      : `- ${r.abs}/ (a folder of projects: ${(r.members ?? []).map((m) => `${m.name} (${agentFolderName(m.kind).toLowerCase()})`).join(', ')})`,
+  return referenceBrief(
+    own,
+    refs.flatMap((r) =>
+      r.state === 'missing' || !r.abs ? [] : [r.state === 'project' ? { abs: r.abs, kind: r.kind } : { abs: r.abs, members: projectsIn(r.abs).map((m) => ({ name: m.folder, kind: m.kind, dir: m.dir })) }],
+    ),
   );
-  const closed = live.flatMap((r) => (r.state === 'project' ? [r.abs] : projectsIn(r.abs).map((m) => m.dir))).filter((d) => d !== own);
-  return {
-    note: lines.length ? `Reference folders. Read them when the request points at them or they hold something this work should match; they belong to other work, so never edit, create or delete anything in them. A project's own README or index file says how it is laid out.\n${lines.join('\n')}` : '',
-    dirs: live.map((r) => r.abs).filter((d) => d !== own),
-    closed,
-  };
 }
 
 /** The projects of their own inside this project's folder: Claude is told they are not this project's files. */

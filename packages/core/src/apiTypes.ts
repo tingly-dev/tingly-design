@@ -34,9 +34,13 @@ export interface FolderGroup {
 
 /** Another project, or an opened folder of projects, that one project may consult (`.design/folder-groups.md`). */
 export interface Reference {
-  /** the folder, `~/…` under the home folder */
+  /**
+   * what the request names it by and the dialog shows: the folder, `~/…` under the home folder (Node), or the
+   * project's name on a backend that keeps its folder to itself (Go)
+   */
   path: string;
-  abs: string;
+  /** the absolute folder; only a backend that shows its folders sends it */
+  abs?: string;
   /** a project, a folder of projects, or a folder that is gone */
   state: 'project' | 'group' | 'missing';
   kind?: ProjectKind;
@@ -125,6 +129,8 @@ export interface BackendCapabilities {
   assets?: boolean;
   events?: boolean;
   agent?: boolean;
+  /** with `agent`, `PUT P/references` saves the other work a run may read (.design/folder-groups.md) */
+  references?: boolean;
   /** `P/agent/brief`: the brief a built-in run would get, for a host's own agent (.design/agent-host-integration.md) */
   agentBrief?: boolean;
   /** `P/agent/lease`: a host's agent holds the project while it works */

@@ -59,6 +59,8 @@ paths:
                       linkedPages: {type: boolean}
                       agentBrief: {type: boolean}
                       agentLease: {type: boolean}
+                      references: {type: boolean}
+                      content: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/projects/{p}/duplicate:
     parameters: [{$ref: '#/components/parameters/Project'}]

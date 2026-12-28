@@ -50,13 +50,14 @@ type AgentTurn interface {
 - 宿主自己的 agent：`Handler.Brief` / `Handler.Lease` 与 `P/agent/brief`、`P/agent/lease` 不需要 `Options.Agent`（[agent-host-integration.md](./agent-host-integration.md) §9.1 第 3 期）。
 - 工作目录固定为项目目录（`ProjectsDir` 的真实路径 + 已校验名），与“在目录里用 Claude Code”一致；Node 另用一个临时工作区是为了避开产品仓库的 CLAUDE.md，Go 没有这个问题。
 - 鉴权、项目名与路径校验沿用现有路由；无 Runner 时这些路由都不注册（404）。health 的 `agent` 与 `claudeCli` 随 Runner 为真。
-- 编辑器打开项目时还会读 `image-gen` 与 `references`：Go 回答“未配置 / 空列表”，而不是 404。
+- 编辑器打开项目时还会读 `image-gen`：Go 回答“未配置”，而不是 404。
+- 引用（`go/references.go`，[folder-groups.md](./folder-groups.md)）：`GET`/`PUT P/references` 与 Node 同一个本机文件 `.references.json`、同一格式（绝对路径），所以独立版与共享项目目录的宿主读到同一份。Go 不对外暴露项目目录，请求里一个引用写**项目名**（也收项目目录里的绝对路径），回答里 `path` 就是名字、没有 `abs`；Go 打不开的条目（Node 的文件夹组、目录外的项目）原样保留、不列出。每次运行把仍存在的被引用项目给成只读目录（`AddDirs`、Edit/Write 拒绝），提示词里那段 “Reference folders” 与 Node 是同一份 core 代码（`referenceBrief`）。health 的 `references` 随 Runner 为真，编辑器据此才显示请求栏的“引用”入口。
 
 ## 与 Node 的差异（有意）
 
-- 没有 `tingly-design check/export/motion` 命令行、图片生成、新建子项目脚本、引用目录、`settingsProject`：对应提示段落不出现，系统提示走 Node 在“无命令行”时的同一分支。仪表盘的 `dash-query` 不可用。
+- 没有 `tingly-design check/export/motion` 命令行、图片生成、新建子项目脚本、`settingsProject`；引用只有项目目录里的项目（没有文件夹组与外部目录）：对应提示段落不出现，系统提示走 Node 在“无命令行”时的同一分支。仪表盘的 `dash-query` 不可用。
 - `aiConfig` 等 AI 设置接口不提供：模型与连接是宿主的事。
-- `setReferences` / `setImageState` 不提供，编辑器里对应操作会报错。
+- `setImageState` 不提供，编辑器不显示对应开关。Go 的拒绝只回错误码（`{error, code, params?}`），措辞由编辑器按 `errors.<code>` 补上（`apps/editor/src/serverError.ts`），缺参数或不认识的码说成通用的一句带码。
 
 ## 验证
 

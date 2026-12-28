@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import type { Reference } from '@dc/core';
-import { HttpError, folderPath, kindOf, kindOfSync, showPath } from './paths';
+import { HttpError, folderPath, isProjectName, kindOf, kindOfSync, showPath } from './paths';
 import { nameOfFolder, projectDir, projectsIn, withLock } from './state';
 
 /**
@@ -41,13 +41,17 @@ function describeRef(abs: string): Reference {
   return inside.length ? { path, abs, state: 'group', members: inside.map((m) => ({ name: m.folder, kind: m.kind })) } : { path, abs, state: 'missing' };
 }
 
-/** Replaces a project's references. Each path must be a project or a folder of projects, and not the project itself. */
+/**
+ * Replaces a project's references. Each entry is a folder (absolute or `~/…`) or the name of a listed project
+ * (what a backend that keeps its folders to itself takes, `docs/integration/backend-contract.md`), and must be
+ * a project or a folder of projects, not the project itself.
+ */
 export async function writeRefs(project: string, input: unknown[]): Promise<Reference[]> {
   const own = projectDir(project);
   if (!(await kindOf(own))) throw new HttpError(404, 'noProject', { name: project });
   const abss: string[] = [];
   for (const v of input) {
-    const abs = typeof v === 'string' ? folderPath(v) : null;
+    const abs = typeof v === 'string' ? (folderPath(v) ?? (isProjectName(v.trim()) ? projectDir(v.trim()) : null)) : null;
     if (!abs) throw new HttpError(400, 'badFolderPath', { path: String(v) });
     if (abs === own) throw new HttpError(400, 'refSelf');
     const r = describeRef(abs);

@@ -27,7 +27,7 @@ import enDs from '../../packages/i18n/src/locales/en/ds';
 import zhDs from '../../packages/i18n/src/locales/zh/ds';
 import { DS_INDEX, DS_README, DS_TOKENS, DS_TOKENS_CSS, compileTokensCss } from '../../packages/core/src/designSystem';
 import { dsGenerated, dsGeneratedReads, isDsSource, withConsumingGuide } from '../../packages/core/src/dsGenerated';
-import { agentBrief, agentSkillName, replyLanguageLine, type AgentAsk } from '../../packages/core/src/agentBrief';
+import { agentBrief, agentSkillName, referenceBrief, replyLanguageLine, type AgentAsk, type BriefReference } from '../../packages/core/src/agentBrief';
 import { AgentSession, type AgentSessionConfig, type AgentSessionInput } from '../../packages/core/src/agentSession';
 import { acquireLease, leaseTtl, liveLeases, nextLeaseExpiry, releaseLease, renewLease, type AgentLeases } from '../../packages/core/src/agentLease';
 import { parseConversation, sessionFor } from '../../packages/core/src/conversation';
@@ -464,11 +464,14 @@ const TD = {
   // --- the built-in agent (.design/agent-host-integration.md): core's brief and session, so a Go run is a Node run ---
 
   /** The words and tools of a Go run: no command line, image generation or scripts. `skillFile` names the kind's skill as @@SKILL@@. */
-  agentBrief(input: { kind: ProjectKind; project: string; dir: string; lang: Language; ask: AgentAsk; skillFile: string; real?: string[] }) {
+  agentBrief(input: { kind: ProjectKind; project: string; dir: string; lang: Language; ask: AgentAsk; skillFile: string; real?: string[]; refs?: BriefReference[] }) {
     const { kind } = input;
     // the skills folder is read-only: the run changes only the project folder (.design/agent-scope.md)
     const skills = input.skillFile.replace(/[\\/]@@SKILL@@[\\/]SKILL\.md$/, '');
-    return agentBrief({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace('@@SKILL@@', agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null, ...goScope(input.dir, skills, input.real ?? []) });
+    const scope = goScope(input.dir, skills, input.real ?? []);
+    // the projects it may consult, read and never changed (folders already real: Go resolves them)
+    const refs = referenceBrief(input.dir, input.refs ?? []);
+    return agentBrief({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace('@@SKILL@@', agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null, notes: [refs.note], writeDirs: scope.writeDirs, readDirs: [...scope.readDirs, ...refs.dirs], denyDirs: [...scope.denyDirs, ...refs.closed] });
   },
   /** A turn's session, kept in the VM for the whole turn; each step returns its effects as JSON. */
   agentSession(cfg: AgentSessionConfig) {

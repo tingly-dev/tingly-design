@@ -10,6 +10,7 @@ export default {
   sizeNotForKind: '{{kind}} 项目没有固定尺寸，不接受尺寸参数',
   badSize: '尺寸是宽和高两个像素值，各在 {{min}} 到 {{max}} 之间',
   notProjectFile: '不是项目里的文件：{{path}}',
+  serverCode: '服务器没能完成这项操作（{{code}}）',
   notFound: '这个文件不在项目里：{{path}}',
   notAssetPath: '不是素材路径：{{path}}',
   noProject: '没有叫 {{name}} 的项目',

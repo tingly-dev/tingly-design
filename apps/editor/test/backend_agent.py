@@ -34,6 +34,7 @@ def main(shots=None):
         work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         projects = work / 'projects'
         shutil.copytree(ROOT / 'projects/tingly-design-guide-doc', projects / PROJECT, ignore=shutil.ignore_patterns('.*', 'renders'))
+        shutil.copytree(ROOT / 'projects/tingly-design-intro-slides', projects / 'deck', ignore=shutil.ignore_patterns('.*', 'renders'))
         api, ui = port(), port()
         base = f'http://127.0.0.1:{ui}'
         subprocess.run(['go', 'build', '-C', 'go', '-o', work / 'server', './cmd/td-server'], cwd=ROOT, check=True)
@@ -100,9 +101,23 @@ def main(shots=None):
         assert get(base, 'conversation')['session'] == session
         if shots:
             page.screenshot(path=Path(shots) / 'go-agent-continued.png', animations='disabled')
+
+        # references (.design/folder-groups.md): the request bar's chip saves another project by name, and a run reads it
+        assert health['backendCapabilities'].get('references') is True, health
+        page.locator('.refchip').first.click()
+        dialog = page.locator('.refsdlg')
+        dialog.get_by_label('Add Tingly Design Intro Slides').click()
+        expect(dialog.get_by_label('Stop consulting Tingly Design Intro Slides')).to_be_checked()
+        refs = get(base, 'references')['references']
+        assert [(r['name'], r['state'], r['kind']) for r in refs] == [('deck', 'project', 'slides')] and 'abs' not in refs[0], refs
+        saved = json.loads((projects / PROJECT / '.references.json').read_text())
+        assert saved['paths'] == [str((projects / 'deck').resolve())], saved
+        dialog.get_by_role('button', name='Done').click()
+        expect(page.locator('.refchip').first).to_contain_text('References 1')
+        expect(page.locator('.toast.error')).to_have_count(0)
         assert not errors, errors
         browser.close()
-        print('ok: stream, agent write, conversation column, reload and continue', flush=True)
+        print('ok: stream, agent write, conversation column, reload and continue, references', flush=True)
 
 
 if __name__ == '__main__':

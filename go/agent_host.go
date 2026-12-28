@@ -21,9 +21,9 @@ import (
 // start it with exactly SettingSources, PermissionMode, Tools, AllowedTools,
 // DisallowedTools and AddDirs, and refuse, before asking anyone, every tool request Scope does not cover.
 type AgentBrief struct {
-	Dir             string     `json:"dir"`
-	Prompt          string     `json:"prompt"`
-	SystemPrompt    string     `json:"systemPrompt"`
+	Dir          string `json:"dir"`
+	Prompt       string `json:"prompt"`
+	SystemPrompt string `json:"systemPrompt"`
 	// SettingSources is --setting-sources: always "", and always passed, so no
 	// settings file adds a permission rule or a hook (see AgentRun).
 	SettingSources  string     `json:"settingSources"`
@@ -65,10 +65,25 @@ func (h *Handler) brief(project string, ask AgentAsk, lang string) (AgentBrief, 
 		return AgentBrief{}, err
 	}
 	abs := h.projectPath(h.agents.absRoot, project)
-	brief := AgentBrief{Dir: abs, AddDirs: []string{filepath.Join(skills, ".claude", "skills")}}
-	err = runCore("agentBrief", object{"kind": kind, "project": project, "dir": abs, "lang": lang, "ask": ask,
-		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md"), "real": realDirs(abs, filepath.Join(skills, ".claude", "skills"))}, &brief, coreBudget)
+	refs := h.refDirs(project)
+	brief := AgentBrief{Dir: abs, AddDirs: addDirs(skills, refs)}
+	err = runCore("agentBrief", h.briefInput(kind, project, abs, lang, ask, skills, refs), &brief, coreBudget)
 	return brief, err
+}
+
+// briefInput is what core's agentBrief (go/script/core-entry.ts) is given for a run on the project.
+func (h *Handler) briefInput(kind, project, abs, lang string, ask AgentAsk, skills string, refs []object) object {
+	return object{"kind": kind, "project": project, "dir": abs, "lang": lang, "ask": ask, "refs": refs,
+		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md"), "real": realDirs(abs, filepath.Join(skills, ".claude", "skills"))}
+}
+
+// addDirs are the folders a run reads besides its own: the format references, then each reference.
+func addDirs(skills string, refs []object) []string {
+	dirs := []string{filepath.Join(skills, ".claude", "skills")}
+	for _, r := range refs {
+		dirs = append(dirs, r["abs"].(string))
+	}
+	return dirs
 }
 
 // Lease holds the project for a host's agent in this process until release is

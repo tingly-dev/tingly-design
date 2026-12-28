@@ -125,6 +125,9 @@ async def main():
     check('a folder with no project cannot be referenced', st == 404, str(r))
     st, r = call('GET', f'/api/projects/{console}/references')
     check('a refused change keeps the references', len(r['references']) == 2)
+    brand_name = next(n for n, c in members.items() if c['path'].endswith('/brand'))
+    st, r = call('PUT', f'/api/projects/{console}/references', {'paths': [ds_path, STUDIO, brand_name]})
+    check('a listed project can also be named by its name, as a backend without folders takes it', st == 200 and len(r['references']) == 2, str(r))
     check('references are kept in the project, local to this machine', os.path.exists(os.path.join(STUDIO, 'console', '.references.json')))
 
     s = run_claude(console, 'match the brand')

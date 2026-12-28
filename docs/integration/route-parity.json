@@ -56,7 +56,8 @@
       "GET /api/projects/{p}/transcript",
       "POST /api/projects/{p}/delegate",
       "POST /api/projects/{p}/delegate/{id}/message",
-      "POST /api/projects/{p}/delegate/{id}/respond"
+      "POST /api/projects/{p}/delegate/{id}/respond",
+      "PUT /api/projects/{p}/references"
     ],
     "git": [
       "GET /api/projects/{p}/git",
@@ -84,7 +85,7 @@
       "PUT /api/ai-config",
       "PUT /api/projects/{p}/image-gen"
     ],
-    "local-machine (folders, links, trash purge, references write)": [
+    "local-machine (folders, links, trash purge)": [
       "DELETE /api/folders/{id}",
       "DELETE /api/links/{p}",
       "DELETE /api/projects/{p}/assets",
@@ -95,8 +96,7 @@
       "GET /api/folders",
       "POST /api/folders",
       "POST /api/links",
-      "POST /api/projects/{p}/new-project",
-      "PUT /api/projects/{p}/references"
+      "POST /api/projects/{p}/new-project"
     ],
     "node-agent-and-editor-reports": [
       "GET /api/projects/{p}/file-agent",
