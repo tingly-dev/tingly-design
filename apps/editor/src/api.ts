@@ -5,6 +5,7 @@ import { authHeaders, withTokenQuery } from '@dc/core';
 import { at, SERVER } from './base';
 import { currentLanguage, t } from './i18n';
 import { previewReadOnly } from './preview';
+import { wordError } from './serverError';
 
 /** This window, as the server stamps the files it saves: the other windows show where it worked (`.design/live-pointers.md`). */
 export let CLIENT_ID = Math.random().toString(36).slice(2, 10);
@@ -118,7 +119,9 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'linkSources': case 'linkCheck': return supports('linkedPages');
     case 'linkPage': case 'linkPoster': case 'linkRefresh': case 'linkUndo': case 'linkUnlink': return supports('linkedPages') && supports('write');
     case 'conversation': case 'transcript': case 'imageState': case 'references': case 'aiConfig': return supports('agent');
-    case 'delegate': case 'delegateMessage': case 'respondDelegate': case 'stopDelegate': case 'forgetConversation': case 'setImageState': case 'setReferences': return supports('agent') && supports('write');
+    case 'delegate': case 'delegateMessage': case 'respondDelegate': case 'stopDelegate': case 'forgetConversation': case 'setImageState': return supports('agent') && supports('write');
+    // a backend saves references only when it says so (Go with an agent, Node always): no entry that must fail
+    case 'setReferences': return supports('agent') && supports('write') && supports('references');
     default: return false;
   }
 }
@@ -149,7 +152,13 @@ function gated(client: ApiClient): ApiClient {
           return Promise.reject(new Error(t('app.preview.readOnly')));
         return target.createProject(...args);
       };
-      return Reflect.get(target, key);
+      const value = Reflect.get(target, key);
+      // a refusal sent as a bare code (Go) is said in the editor's words (serverError.ts)
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        const out = (value as (...a: unknown[]) => unknown).apply(target, args);
+        return out instanceof Promise ? out.catch((e: unknown) => Promise.reject(wordError(e, (key, params) => String(t(key as never, params as never))))) : out;
+      };
     },
   });
 }

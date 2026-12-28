@@ -17931,6 +17931,7 @@ ${text2}`;
     docs: { folder: "Doc", viewing: "tab", system: DOCS_SYSTEM + LINKED_NOTE, tools: [], images: true, skill: "docs", runs: true },
     motion: { folder: "Motion", viewing: "scene", system: MOTION_SYSTEM + LINKED_NOTE, tools: [], images: true, skill: "motion", runs: true }
   };
+  var agentFolderName = (kind) => AGENT_KINDS[kind].folder;
   var agentSkillName = (kind) => AGENT_KINDS[kind].skill;
   var PAGE_LINK_EXAMPLE = {
     design: "&at=<board>.dc.html for an artboard",
@@ -18010,6 +18011,23 @@ ${verifyNote(cli, absProject)}${motionNote}`;
       permissionMode: rules.permissionMode,
       settingSources: "",
       scope
+    };
+  }
+  function referenceBrief(own, refs2) {
+    const lines = refs2.map(
+      (r) => {
+        var _a2;
+        return r.kind ? `- ${r.abs}/ (${agentFolderName(r.kind).toLowerCase()} project)` : `- ${r.abs}/ (a folder of projects: ${((_a2 = r.members) != null ? _a2 : []).map((m2) => `${m2.name} (${agentFolderName(m2.kind).toLowerCase()})`).join(", ")})`;
+      }
+    );
+    return {
+      note: lines.length ? `Reference folders. Read them when the request points at them or they hold something this work should match; they belong to other work, so never edit, create or delete anything in them. A project's own README or index file says how it is laid out.
+${lines.join("\n")}` : "",
+      dirs: refs2.map((r) => r.abs).filter((d2) => d2 !== own),
+      closed: refs2.flatMap((r) => {
+        var _a2;
+        return r.kind ? [r.abs] : ((_a2 = r.members) != null ? _a2 : []).map((m2) => m2.dir);
+      }).filter((d2) => d2 !== own)
     };
   }
 
@@ -19293,6 +19311,7 @@ ${e.text}` : e.text;
     sizeNotForKind: "A {{kind}} project has no fixed size, so it takes none",
     badSize: "A size is a width and a height in pixels, each from {{min}} to {{max}}",
     notProjectFile: "Not a project file: {{path}}",
+    serverCode: "The server could not do that ({{code}})",
     notFound: "That file is not in the project: {{path}}",
     notAssetPath: "Not an asset path: {{path}}",
     noProject: "No project named {{name}}",
@@ -19419,6 +19438,7 @@ ${e.text}` : e.text;
     sizeNotForKind: "{{kind}} \u9879\u76EE\u6CA1\u6709\u56FA\u5B9A\u5C3A\u5BF8\uFF0C\u4E0D\u63A5\u53D7\u5C3A\u5BF8\u53C2\u6570",
     badSize: "\u5C3A\u5BF8\u662F\u5BBD\u548C\u9AD8\u4E24\u4E2A\u50CF\u7D20\u503C\uFF0C\u5404\u5728 {{min}} \u5230 {{max}} \u4E4B\u95F4",
     notProjectFile: "\u4E0D\u662F\u9879\u76EE\u91CC\u7684\u6587\u4EF6\uFF1A{{path}}",
+    serverCode: "\u670D\u52A1\u5668\u6CA1\u80FD\u5B8C\u6210\u8FD9\u9879\u64CD\u4F5C\uFF08{{code}}\uFF09",
     notFound: "\u8FD9\u4E2A\u6587\u4EF6\u4E0D\u5728\u9879\u76EE\u91CC\uFF1A{{path}}",
     notAssetPath: "\u4E0D\u662F\u7D20\u6750\u8DEF\u5F84\uFF1A{{path}}",
     noProject: "\u6CA1\u6709\u53EB {{name}} \u7684\u9879\u76EE",
@@ -19950,10 +19970,12 @@ ${e.text}` : e.text;
     // --- the built-in agent (.design/agent-host-integration.md): core's brief and session, so a Go run is a Node run ---
     /** The words and tools of a Go run: no command line, image generation or scripts. `skillFile` names the kind's skill as @@SKILL@@. */
     agentBrief(input) {
-      var _a2;
+      var _a2, _b;
       const { kind } = input;
       const skills = input.skillFile.replace(/[\\/]@@SKILL@@[\\/]SKILL\.md$/, "");
-      return agentBrief(__spreadValues({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace("@@SKILL@@", agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null }, goScope(input.dir, skills, (_a2 = input.real) != null ? _a2 : [])));
+      const scope = goScope(input.dir, skills, (_a2 = input.real) != null ? _a2 : []);
+      const refs2 = referenceBrief(input.dir, (_b = input.refs) != null ? _b : []);
+      return agentBrief({ kind, project: input.project, dir: input.dir, absProject: input.dir, skillFile: input.skillFile.replace("@@SKILL@@", agentSkillName(kind)), ask: input.ask, replyLanguage: replyLanguageLine(modelLanguageName(input.lang)), kindTools: false, newProject: false, images: false, cli: null, notes: [refs2.note], writeDirs: scope.writeDirs, readDirs: [...scope.readDirs, ...refs2.dirs], denyDirs: [...scope.denyDirs, ...refs2.closed] });
     },
     /** A turn's session, kept in the VM for the whole turn; each step returns its effects as JSON. */
     agentSession(cfg) {

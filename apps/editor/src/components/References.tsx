@@ -37,7 +37,8 @@ export function ReferencesDialog({ project, onClose, onCount }: { project: strin
   const folderChoices: Choice[] = folders.map((f) => ({ path: f.path, title: f.path.split('/').filter(Boolean).pop() ?? f.path, members: f.members.length }));
   const projectChoices: Choice[] = projects
     .filter((p) => p.name !== project)
-    .map((p) => ({ path: p.path ?? `${projectsPath ?? ''}/${p.name}`, title: p.title || p.name, kind: p.kind }));
+    // what a reference is named by: its folder where the backend shows folders (Node), else the project's name (Go)
+    .map((p) => ({ path: p.path ?? (projectsPath ? `${projectsPath}/${p.name}` : p.name), title: p.title || p.name, kind: p.kind }));
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();
   const match = (c: Choice) => !needle || `${c.title} ${c.path}`.toLowerCase().includes(needle);

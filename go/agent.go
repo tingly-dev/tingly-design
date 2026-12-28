@@ -192,10 +192,12 @@ func (h *Handler) registerAgent(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/projects/{p}/transcript", h.transcript)
 	mux.HandleFunc("GET /api/projects/{p}/conversation", h.conversation)
 	mux.HandleFunc("DELETE /api/projects/{p}/conversation", h.conversation)
-	// The agent reads the editor makes beside a request. Go has neither image
-	// generation nor reference folders: it says so instead of failing.
+	// The agent reads the editor makes beside a request. Go has no image
+	// generation: it says so instead of failing.
 	mux.HandleFunc("GET /api/projects/{p}/image-gen", h.agentRead(object{"configured": false, "global": false, "project": false, "on": false}))
-	mux.HandleFunc("GET /api/projects/{p}/references", h.agentRead(object{"references": []any{}}))
+	// the other work a run may read (references.go)
+	mux.HandleFunc("GET /api/projects/{p}/references", h.getReferences)
+	mux.HandleFunc("PUT /api/projects/{p}/references", h.putReferences)
 }
 
 func (h *Handler) agentRead(v any) http.HandlerFunc {
@@ -279,8 +281,8 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 	var brief AgentBrief
 	var resume string
 	start := now()
-	if run.json("agentBrief", object{"kind": kind, "project": name, "dir": abs, "lang": lang, "ask": req.AgentAsk,
-		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md"), "real": realDirs(abs, filepath.Join(skills, ".claude", "skills"))}, &brief) != nil ||
+	refs := h.refDirs(name)
+	if run.json("agentBrief", h.briefInput(kind, name, abs, lang, req.AgentAsk, skills, refs), &brief) != nil ||
 		run.json("sessionFor", object{"req": req, "kept": string(kept)}, &resume) != nil ||
 		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner", "scope": brief.Scope}) != nil {
 		h.agents.putVM(run.core)
@@ -288,7 +290,7 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	run.spec = AgentRun{Dir: abs, Prompt: brief.Prompt, SystemPrompt: brief.SystemPrompt, SettingSources: brief.SettingSources, PermissionMode: brief.PermissionMode, Tools: brief.Tools,
-		AllowedTools: brief.AllowedTools, DisallowedTools: brief.DisallowedTools, AddDirs: []string{filepath.Join(skills, ".claude", "skills")}, Scope: brief.Scope}
+		AllowedTools: brief.AllowedTools, DisallowedTools: brief.DisallowedTools, AddDirs: addDirs(skills, refs), Scope: brief.Scope}
 	h.agents.mu.Lock()
 	h.agents.runs[id] = run
 	h.agents.active[name]++

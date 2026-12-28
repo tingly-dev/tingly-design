@@ -319,3 +319,30 @@ export function agentBrief(input: AgentBriefInput): AgentBrief {
     scope,
   };
 }
+
+/** A reference as a run is given it: a project, or a folder of projects with each member's own folder; absolute. */
+export interface BriefReference {
+  abs: string;
+  /** a project's kind; absent for a folder of projects */
+  kind?: ProjectKind;
+  members?: { name: string; kind: ProjectKind; dir: string }[];
+}
+
+/**
+ * What a request tells Claude Code about the project's references, and what it may do with them
+ * (.design/folder-groups.md): each folder is added to the folders it may read, and every project in them
+ * but the open one is closed to changes, so a reference is consulted and never changed. Node and Go both
+ * brief their runs with it.
+ */
+export function referenceBrief(own: string, refs: BriefReference[]): { note: string; dirs: string[]; closed: string[] } {
+  const lines = refs.map((r) =>
+    r.kind
+      ? `- ${r.abs}/ (${agentFolderName(r.kind).toLowerCase()} project)`
+      : `- ${r.abs}/ (a folder of projects: ${(r.members ?? []).map((m) => `${m.name} (${agentFolderName(m.kind).toLowerCase()})`).join(', ')})`,
+  );
+  return {
+    note: lines.length ? `Reference folders. Read them when the request points at them or they hold something this work should match; they belong to other work, so never edit, create or delete anything in them. A project's own README or index file says how it is laid out.\n${lines.join('\n')}` : '',
+    dirs: refs.map((r) => r.abs).filter((d) => d !== own),
+    closed: refs.flatMap((r) => (r.kind ? [r.abs] : (r.members ?? []).map((m) => m.dir))).filter((d) => d !== own),
+  };
+}

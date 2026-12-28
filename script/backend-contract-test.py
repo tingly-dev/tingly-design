@@ -72,8 +72,9 @@ class ContractTest(unittest.TestCase):
             methods.extend(names.split())
             if gate not in ('base', 'extra', 'url'):
                 used.update(re.split(r'\+| / ', gate))
-        # assets is a browser-delivery fact, importClaudeDesign a Portal import gate and templates a create option, never SDK method gates.
-        self.assertEqual(used, set(flags) - {'assets', 'importClaudeDesign', 'templates'})
+        # assets is a browser-delivery fact, importClaudeDesign a Portal import gate, templates a create option, agentBrief and
+        # agentLease a host's own agent's routes and content a file the project lists: never SDK method gates.
+        self.assertEqual(used, set(flags) - {'assets', 'importClaudeDesign', 'templates', 'agentBrief', 'agentLease', 'content'})
         self.assertCountEqual(methods, self.core['methods'])
         self.assertCountEqual(methods, self.core['client'])
 

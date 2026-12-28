@@ -8,6 +8,7 @@ export default {
   sizeNotForKind: 'A {{kind}} project has no fixed size, so it takes none',
   badSize: 'A size is a width and a height in pixels, each from {{min}} to {{max}}',
   notProjectFile: 'Not a project file: {{path}}',
+  serverCode: 'The server could not do that ({{code}})',
   notFound: 'That file is not in the project: {{path}}',
   notAssetPath: 'Not an asset path: {{path}}',
   noProject: 'No project named {{name}}',
