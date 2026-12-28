@@ -54,6 +54,7 @@
 | [self-design.md](./self-design.md) | 自身设计稿：用一个画布项目（`projects/tingly-design-ui-canvas`）画 Tingly Design 自己的界面——整体结构、外壳、启动页、六种类型、顶栏和菜单、请求栏、主题 token；画到什么程度，先画再改代码，代码变了同一个 PR 里重画 | 已实施；§5 是没定的 |
 | [workspace-boundary.md](./workspace-boundary.md) | 宿主导航、Console、工作台服务与各编辑器布局的职责和生命周期 | 已实施 |
 | [top-bar.md](./top-bar.md) | 顶栏：宿主动作与能力过滤、六种类型共用的一条栏——项目名、同步状态、导入 / 导出放哪，反馈、点星、语言、外观为什么在最右；浮栏只留工具 | 已实施 |
+| [theme-button.md](./theme-button.md) | 主题入口的决定：作品的主题不放侧栏页签，每种类型都在共用顶栏同一位置放一个"主题"按钮，弹层内容按类型不同（画布 / 幻灯片的主题卡片、文档的 `DocTheme`、设计系统和看板的预览）；现状清单、迁移位置、对 `TopBar` 的要求、受影响的 e2e | 已决定，待实施（#1088） |
 | [right-panel.md](./right-panel.md) | 右侧栏：只把画布的文件列表收进右栏作为一个 Files 页签（MUI scrollable Tabs）；顶栏少一个 14px 的 Files 图标，右栏这一组保持 16px / 1.6、选中态不变；Comments、Review、Git 提交与时钟 / Changes / Stages、导入导出、看板 Sources/Code、文档 Earlier versions 都不动；状态迁移、宽度合并与 e2e ；对话页签共用同一条页签条（见 chat-panel.md） | 已实施（2026-12-10） |
 | [editor-themes.md](./editor-themes.md) | 编辑器外壳的主题：一份注册表（`THEMES`）推出预设、外观菜单和脚本 API，名字只在 i18n；调色板一份预设一份文件、同步脚本按文件夹拷贝；首屏由 `base.css` 兜底 | 已实施 |
 | [dialog.md](./dialog.md) | 对话框：所有模态框共用一个 MUI `Dialog`——遮罩、标题和关闭、焦点进出、Tab 留在框内、Esc 和菜单的先后 | 已实施 |
@@ -97,7 +98,7 @@
 | [text-editing.md](./text-editing.md) | 画布文字就地编辑：回车 / Shift+Enter 插入真实换行（写回 `<br>`）、⌘/Ctrl+Enter 提交、Esc 取消、IME 守卫；带模板洞的文字为什么不能加换行 | 已实施（画布、幻灯片、动效共用 runtime） |
 | [template-text-editing.md](./template-text-editing.md) | 画板里模板文字和颜色的编辑：带洞的文字怎么拆段、改动落在哪一段，循环里的列表项、数据洞为什么不能改并怎么说，属性面板里由洞设置的颜色显示真实颜色并改 tweak | 已实施；整段重打、嵌套循环未定 |
 | [expand-to-edit.md](./expand-to-edit.md) | 展开非文字元素去编辑：图片、链接、输入框、卡片原来改不了自己的内容；core 把元素读成一串字段（来源、写回方式、只读的原因），双击 / Enter 开一个表单，属性面板“内容”区是同一个表单；图片选择器用项目自己的图片，混排文字的每段可改，tweak 绑定的值改 tweak，脚本给的值只读并说明 | 第一期已实施（画布、幻灯片、动效）；列表和表格结构、图标、列表行的值、进入组模式未做 |
-| [project-theme.md](./project-theme.md) | 画布和幻灯片的主题：右侧面板的“主题”页签，点一张卡把整个作品换成设计系统的某个主题；按角色换颜色（幻灯片连字体），“原样”和 Undo 回去，范围（所有页 / 这一页），对比度，为什么不是 `var()` | 已实施（画布、幻灯片）；§7 位置、画布字体、命令行未定 |
+| [project-theme.md](./project-theme.md) | 画布和幻灯片的主题：右侧面板的“主题”页签，点一张卡把整个作品换成设计系统的某个主题；按角色换颜色（幻灯片连字体），“原样”和 Undo 回去，范围（所有页 / 这一页），对比度，为什么不是 `var()` | 已实施（画布、幻灯片）；入口将搬到顶栏（[theme-button.md](./theme-button.md)）；§7 画布字体、命令行未定 |
 | [canvas-template-values.md](./canvas-template-values.md) | 画布的模板值：什么都没选时，右侧面板按画板列出整个画布的 `data-props` 值，集中看、集中改；为什么不加页签、不放进图层树 | 已实施；同名值联动和脚本里未声明的值未定；全项目总览（引用、缺失、未使用、定位）在内容页签，见 content-i18n.md §12 |
 | [content-i18n.md](./content-i18n.md) | 作品内容的多语言：源语言为真 + 按语言的翻译层（`locales/<lang>.json`），与字符串表、关联副本的比较；文字变长、字体、素材、AI 翻译与过期、导出、Node / Go / SDK；以及与模板值总览共用的「内容表」模型与页签 | 模板值总览（内容页签、`content` 命令）已实施；语言版本是方案；§13 规范化存储（一个 `content.json` + 显式键）已确认 |
 | [canvas-artboards.md](./canvas-artboards.md) | 画布里新建和调整画板：工具条的画板按钮开菜单（画一块 / 按具体尺寸添加 / 与选中同尺寸 / 我的尺寸），新画板放在右边并选中移入视野；画板四角四边都能拖，Shift 保持比例，拖动时显示尺寸；拖是调框、面板才换格式 | 已实施；仅画布 |
