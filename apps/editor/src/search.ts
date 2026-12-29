@@ -237,7 +237,7 @@ export function jumpTo(hit: SearchHit, query = ''): void {
       if (e.page) {
         useDash.setState({ open: e.page });
         openPane('sources');
-      } else openPane('code');
+      } else openPane('files');
       return;
     }
     default:

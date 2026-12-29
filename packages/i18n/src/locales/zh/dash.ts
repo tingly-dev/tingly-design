@@ -21,7 +21,6 @@ export default {
     dataModeHint: '数据模式：点一个数字、图表或表格，看它的来源。Esc 退出。',
     light: '亮色',
     dark: '暗色',
-    code: '代码',
   },
   title: {
     nameLabel: '看板名称',
@@ -46,13 +45,6 @@ export default {
     row: '，第 {{row}} 行',
     at: '（在 #{{at}} 里）',
     open: '数据来源里打开的是 {{id}}。',
-  },
-  code: {
-    label: '代码',
-    file: '文件',
-    unsaved: '未保存。⌘S 保存。',
-    edit: '编辑 {{path}}',
-    badJson: '{{path}} 不是合法的 JSON：{{message}}',
   },
   status: {
     ok: '已加载',

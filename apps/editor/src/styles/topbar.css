@@ -273,23 +273,11 @@ input.dashtitle {
 }
 
 
-.dashside.code {
+.dashside.files {
   display: flex;
   flex-direction: column;
   padding-bottom: 0;
-}
-
-
-.dashside.code .input {
-  flex: 1;
-  min-width: 0;
-}
-
-
-.dashcode {
-  flex: 1;
-  resize: none !important;
-  white-space: pre;
+  overflow: hidden;
 }
 
 

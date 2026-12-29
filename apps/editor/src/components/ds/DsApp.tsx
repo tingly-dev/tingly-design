@@ -3,7 +3,7 @@ import { KindJournal } from '../KindOverlays';
 import { ChatColumn } from '../ChatPane';
 import { useEffect, useMemo, useState } from 'react';
 import { DS_COVER, DS_README, compileTokensCss, componentNames, dsGlance, dsViewContext, isDsGenerated, sectionFiles, type DsTokens } from '@dc/core';
-import { FilesPane } from '../canvas/FilesPane';
+import { FilesTab } from '../panel/panes/FilesTab';
 import { AskClaude } from '../AskClaude';
 import { display, toast, useStore } from '../../store';
 import { edit } from '../../editEngine';
@@ -74,7 +74,7 @@ function FilesView() {
         <h2>{tr('ds.filesView.title')}</h2>
       </header>
       <p className="hint">{tr('ds.filesView.hint')}</p>
-      <FilesPane place={false} generated={(p) => isDsGenerated(p)} />
+      <FilesTab place={false} generated={(p) => isDsGenerated(p)} />
     </section>
   );
 }

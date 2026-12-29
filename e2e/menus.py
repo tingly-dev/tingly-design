@@ -271,6 +271,8 @@ async def main():
 
         # --- a menu hung from its right edge (a list row's ⋯) keeps that edge, and re-clamps too --------
         await pg.locator('[data-tab="files"]').click()
+        # the tab opens on the artboard in view: back to the tree for the list's rows
+        await pg.locator('.filestab .fback').click()
         pane = pg.locator('.filespane')
         row = pane.locator('.frow').first
         await row.wait_for()
@@ -296,6 +298,7 @@ async def main():
         await one(pg, 'en-light: Switch project', lambda: pg.locator('button[aria-label="Switch project"]').click())
         await one(pg, 'en-light: More', lambda: pg.locator('header.topbar button[aria-label="More"]').click())
         await pg.locator('[data-tab="files"]').click()
+        await pg.locator('.filestab .fback').click()
         await pg.locator('.filespane .frow').first.wait_for()
         await one(pg, 'en-light: files row ⋯', lambda: pg.locator('.filespane .frow .more').first.click())
 

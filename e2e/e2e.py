@@ -254,24 +254,26 @@ async def main():
         await pg.keyboard.press('ControlOrMeta+Enter')
         check('text tool inserts and edits a paragraph', await wait_for(lambda: '>用文字工具加的</p>' in src()))
 
-        # --- artboard: rename, tweaks, code tab --------------------------------
+        # --- artboard: rename, its values in Content, style declarations in Properties ----
         await pg.keyboard.press('Escape')
         strip = pg.locator('[data-board="Main.dc.html"] .strip .t')
         await strip.dblclick()
         await pg.locator('[data-board="Main.dc.html"] .strip input').fill('Team settings v2')
         await pg.keyboard.press('Enter')
         check('rename artboard from its name strip', await wait_for(lambda: canvas()['boards']['Main.dc.html'].get('title') == 'Team settings v2'))
-        await pg.locator('.panel [role="tab"]', has_text='微调').click()
-        await pg.locator('.swatches button[aria-label="#15803d"]').click()
+        # the Tweaks tab is folded into Content, which lists the selected artboard's values first
+        await pg.locator('.panel [role="tab"]', has_text='内容').click()
+        await pg.locator('.content-pane .swatches button[aria-label="#15803d"]').first.click()
         check('tweak swatch rewrites data-props', await wait_for(lambda: '"accent":{"editor":"color","default":"#15803d"' in src()))
         await main.locator('h1').click()
-        await pg.locator('.panel [role="tab"]', has_text='代码').click()
+        # the element's style declarations are a section of Properties (the Code tab is now Files)
+        await pg.locator('.panel [role="tab"]', has_text='属性').click()
         await expect(pg.locator('.decl .p', has_text='font-size').first).to_be_visible()
         await expect(pg.locator('.from', has_text='body')).to_be_visible()
-        check('code tab lists declarations and inherited values', True)
+        check('properties list declarations and inherited values', True)
         await pg.locator('input[aria-label="添加样式声明"]').fill('letter-spacing: 1px;')
         await pg.locator('input[aria-label="添加样式声明"]').press('Enter')
-        check('code tab adds a declaration', await wait_for(lambda: re.search(r'<h1 style="[^"]*letter-spacing:1px', src()) is not None))
+        check('properties add a declaration', await wait_for(lambda: re.search(r'<h1 style="[^"]*letter-spacing:1px', src()) is not None))
         await pg.locator('.panel [role="tab"]', has_text='属性').click()
 
         # --- pages ------------------------------------------------------------

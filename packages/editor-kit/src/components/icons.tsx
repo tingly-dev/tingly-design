@@ -178,6 +178,7 @@ export const Moon = tabler(IconMoon);
 export const Palette = tabler(IconPalette);
 export const Sun = tabler(IconSun);
 export const CodeI = tabler(IconCode);
+export const FilesI = tabler(IconFolder);
 export const Database = tabler(IconDatabase);
 export const Target = tabler(IconTarget);
 export const Message = tabler(IconMessage);

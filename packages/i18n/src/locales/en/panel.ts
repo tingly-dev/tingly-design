@@ -3,21 +3,11 @@ export default {
   closeTitle: 'Close (⌘\\)',
   tabs: {
     props: 'Properties',
-    code: 'Code',
     files: 'Files',
     effects: 'Effects',
     content: 'Content',
   },
-  source: {
-    sceneLabel: 'Scene source',
-    sceneHint: 'This is the scene\'s source file. It updates live when the file changes (by hand, Claude Code, git).',
-    slideLabel: 'Slide source',
-    slideHint: 'This is the slide\'s source file. It updates live when the file changes (by hand, Claude Code, git).',
-    boardLabel: 'Artboard source',
-    boardHint: 'This is the artboard\'s source file. The canvas updates live when the file changes (by hand, Claude Code, git).',
-  },
   empty: {
-    selectForCode: 'Select an artboard or element to view its code.',
     goneFromScene: 'This element is no longer in the scene.',
     goneFromDesign: 'This element is no longer in the design.',
     nothingSelected: 'Nothing selected',
@@ -117,6 +107,7 @@ export default {
     fromScript: 'Set by {{name}} in the artboard’s script. Changing it here puts a fixed color on top.',
   },
   code: {
+    title: 'Style declarations',
     quoted: '“{{text}}”',
     deleteDecl: 'Delete {{prop}}',
     addPlaceholder: 'Add: color: red;',

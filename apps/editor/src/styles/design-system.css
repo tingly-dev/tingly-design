@@ -1233,8 +1233,8 @@ textarea.dsin {
 }
 
 
-/* the Files page: the files pane's list at the page's width */
-.dsfiles .filespane {
+/* the Files page: the Files tab's tree or file at the page's width */
+.dsfiles .filestab {
   border: 1px solid var(--line);
   border-radius: 8px;
 }

@@ -123,7 +123,7 @@ async def main():
             check('nothing opens on the left', await pg.locator('.stage').evaluate('e => e.getBoundingClientRect().left') < 2)
             check('the work ends where the conversation starts', await pg.locator('.stage').evaluate('e => e.getBoundingClientRect().right') <= await panel_left() + 1)
             tabs = await pane.locator('[role=tab]').evaluate_all('els => els.map(e => e.dataset.tab)')
-            check('the Agent tab comes first, then the inspector\'s own tabs', tabs[0] == 'chat' and tabs[1:3] == ['props', 'code'], tabs)
+            check('the Agent tab comes first, then the inspector\'s own tabs', tabs[0] == 'chat' and tabs[1:3] == ['props', 'files'], tabs)
             check('and it is the one selected', await pane.locator('[data-tab=chat]').get_attribute('aria-selected') == 'true')
             check('the bar moved to the tab foot', await pg.locator('.prompt:not(.chat-composer)').count() == 0 and await pg.locator('.chat-composer').count() == 1)
             check('the tab is remembered for the kind', await pane_pref() == 'chat')
@@ -277,7 +277,7 @@ async def main():
                 ('tingly-design-intro-slides', 'slides', '.strip', '.stage', None),
                 ('tingly-design-system', 'design-system', '.dsnav', '.dsmain', []),
                 ('tingly-design-guide-doc', 'docs', '.doctabs', '.docmain', ['comments']),
-                ('tingly-box-usage-dashboard', 'dashboard', None, '.dashmain', ['sources', 'code']),
+                ('tingly-box-usage-dashboard', 'dashboard', None, '.dashmain', ['sources', 'files']),
                 ('tingly-design-motion', 'motion', None, '.mmain', None),
             ]:
                 await pg.goto(f'{base}/?p={proj}')

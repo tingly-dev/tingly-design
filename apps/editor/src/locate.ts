@@ -30,7 +30,7 @@ export const LOCATE: Record<ProjectKind, ((file: string) => boolean) | null> = {
   dashboard: (file) => {
     const id = /^datasets\/(.+)\.json$/.exec(file)?.[1];
     if (id) (useDash.setState({ open: id }), openPane('sources'));
-    else if (file === DASH_PAGE) openPane('code');
+    else if (file === DASH_PAGE) openPane('files');
     else return false;
     return true;
   },

@@ -6,21 +6,11 @@ export default {
   closeTitle: '关闭（⌘\\）',
   tabs: {
     props: '属性',
-    code: '代码',
     files: '文件',
     effects: '效果',
     content: '内容',
   },
-  source: {
-    sceneLabel: '场景源文件',
-    sceneHint: '这是这个场景的源文件。改文件（手改、Claude Code、git）后会实时更新。',
-    slideLabel: '幻灯片源文件',
-    slideHint: '这是这一页的源文件。改文件（手改、Claude Code、git）后会实时更新。',
-    boardLabel: '画板源文件',
-    boardHint: '这是画板的源文件。改文件（手改、Claude Code、git）后画布会实时更新。',
-  },
   empty: {
-    selectForCode: '请选择画板或元素以查看代码。',
     goneFromScene: '这个元素已经不在场景里了。',
     goneFromDesign: '这个元素已经不在设计里了。',
     nothingSelected: '未选中任何内容',
@@ -118,6 +108,7 @@ export default {
     dsColorsLabel: '{{label}}：设计系统的颜色',
   },
   code: {
+    title: '样式声明',
     quoted: '“{{text}}”',
     deleteDecl: '删除 {{prop}}',
     addPlaceholder: '添加：color: red;',

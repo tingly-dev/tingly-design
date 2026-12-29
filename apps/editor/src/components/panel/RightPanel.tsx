@@ -1,4 +1,3 @@
-import { canReadEntries } from '../../sdk/actions';
 import { canCallApi } from '../../api';
 import { SideResizer } from '../SideResizer';
 import { ShortcutLine } from '../Shortcuts';
@@ -9,7 +8,7 @@ import { display, openPane, parsed, useCanvas, useStore } from '../../store';
 import { paneIds, type PanelTab } from '../../panes';
 import { ChatBody } from '../ChatPane';
 import { chatTab, SideTabs } from './SideTabs';
-import { FilesPane } from '../canvas/FilesPane';
+import { FilesTab, useSourceTarget } from './panes/FilesTab';
 import { CodeTab } from './panes/CodeTab';
 import { ElementProps } from './props/ElementProps';
 import { MultiProps } from './props/MultiProps';
@@ -19,7 +18,6 @@ import { LinkedPanel } from './panes/LinkedPanel';
 import { LayerTree } from './layers/LayerTree';
 import { LockNotice } from './LockNotice';
 import { lockOf } from '../../layerFlags';
-import { stageFile } from '../../selection';
 import { BoardProps, ItemProps } from './props/OtherProps';
 import { Field, Row } from './fields';
 import { editCanvas } from '../../editEngine';
@@ -35,7 +33,7 @@ import { SidebarSection } from '../../ui/sidebar';
 /**
  * The tabs of the canvas, deck and motion column: while the built-in agent is there the
  * conversation's Agent tab first (the strip scrolls when narrow, and it must stay in sight), then
- * the inspector's own (Properties, Code, Files, Content, as the kind and the backend allow; the theme is the work's, in the top bar). Picking an inspector tab shows the inspector on it; picking
+ * the inspector's own (Properties, Files, Content, Effects, as the kind allows; the theme is the work's, in the top bar; Files took over Code, .design/side-tabs.md). Picking an inspector tab shows the inspector on it; picking
  * Agent shows the conversation in the same column.
  */
 function InspectorTabs({ chat }: { chat: boolean }) {
@@ -54,19 +52,15 @@ function InspectorTabs({ chat }: { chat: boolean }) {
   );
 }
 
-/** Which inspector tabs the open kind and backend offer, and the one showing. */
+/** Which inspector tabs the open kind offers, and the one showing. */
 function useInspectorTabs(): { tab: PanelTab; tabs: { id: PanelTab; label: string }[] } {
   const { t } = useTranslation();
-  const rawTab = useStore((s) => s.panelTab);
-  const slides = useStore((s) => s.kind === 'slides');
+  const tab = useStore((s) => s.panelTab);
   const motion = useStore((s) => s.kind === 'motion');
-  const isCanvas = useStore((s) => s.kind === 'design');
-  const filesAvailable = isCanvas && canReadEntries();
-  const tab: PanelTab = rawTab === 'files' && !filesAvailable ? 'props' : rawTab;
   const tabs: { id: PanelTab; label: string }[] = [
     { id: 'props', label: t('panel.tabs.props') },
-    { id: 'code', label: t('panel.tabs.code') },
-    ...(filesAvailable ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
+    // the file tree, opening on the selection's file (or the page on stage): Code and Files in one (.design/side-tabs.md)
+    { id: 'files', label: t('panel.tabs.files') },
     // every template value and embed value of the work in one list, a canvas's selected artboard's first (.design/content-i18n.md §12)
     { id: 'content' as const, label: t('panel.tabs.content') },
     ...(motion ? [{ id: 'effects' as const, label: t('panel.tabs.effects') }] : []),
@@ -74,7 +68,7 @@ function useInspectorTabs(): { tab: PanelTab; tabs: { id: PanelTab; label: strin
   return { tab, tabs };
 }
 
-/** Layers on top; Properties / Code for whatever is selected below; Files and Content for the whole work. */
+/** Layers on top; Properties for whatever is selected below; Files and Content for the whole work. */
 function Inspector() {
   const { t } = useTranslation();
   const compact = useStore((s) => s.compactInspector);
@@ -86,9 +80,7 @@ function Inspector() {
   const motion = useStore((s) => s.kind === 'motion');
   const audioIndex = useStore((s) => (s.kind === 'motion' ? s.motionView?.audio ?? null : null));
   const isCanvas = useStore((s) => s.kind === 'design');
-  // with nothing selected, the Code tab of a deck or a motion piece shows the slide or scene on stage
-  const onStage = useStore(stageFile);
-  const file = sel?.kind === 'el' || sel?.kind === 'board' ? sel.file : !sel && tab === 'code' ? onStage : null;
+  const file = sel?.kind === 'el' || sel?.kind === 'board' ? sel.file : null;
   const source = useStore((s) => (file ? display(s, file) : undefined));
   const inspect = useStore((s) => s.inspect);
   const locked = useStore((s) => !!lockOf(s));
@@ -100,26 +92,11 @@ function Inspector() {
 
   let body: React.ReactElement;
   const multi = useStore((s) => s.selected.length > 1 && s.selected.some((x) => x.kind === 'el'));
-  if (tab === 'files' && isCanvas) {
-    body = <FilesPane />;
-  } else if (isCanvas && !file && tab === 'code') {
-    body = <div className="empty">{t('panel.empty.selectForCode')}</div>;
-  } else if (multi && tab === 'props') {
+  if (multi && tab === 'props') {
     body = <MultiProps />;
   } else if (motion) {
     if (audioIndex != null && !sel) body = <AudioProps index={audioIndex} />;
-    else if (file && tab === 'code') {
-      body = (
-        <>
-          <div className="sec">
-            <span className="hint">{file}</span>
-            <textarea className="code" readOnly value={source ?? ''} style={{ minHeight: 360 }} aria-label={t('panel.source.sceneLabel')} />
-            <span className="hint">{t('panel.source.sceneHint')}</span>
-          </div>
-          <JQueryBox file={file} handle={handle} />
-        </>
-      );
-    } else if (sel?.kind === 'board' && file) body = <SceneProps file={file} />;
+    else if (sel?.kind === 'board' && file) body = <SceneProps file={file} />;
     else if (sel?.kind === 'el' && file && doc && el && !el.parent) body = <SceneProps file={file} />;
     else if (sel?.kind === 'el' && file && doc && el)
       body = (
@@ -133,7 +110,7 @@ function Inspector() {
       );
     else if (sel?.kind === 'el') body = <div className="empty">{t('panel.empty.goneFromScene')}</div>;
     else body = <MotionProps />;
-  } else if (slides && sel?.kind === 'el' && file && doc && el && tab !== 'code') {
+  } else if (slides && sel?.kind === 'el' && file && doc && el) {
     body = (
       <>
           {isBoardEmbedEl(el) && <BoardEmbedProps key={`b${file}#${el.tid}`} file={file} el={el} />}
@@ -141,53 +118,25 @@ function Inspector() {
           <ElementProps key={`${file}#${el.tid}`} file={file} el={el} info={info} />
           <PrototypeLinkRow key={`p${file}#${el.tid}`} file={file} el={el} />
           <BuildRow file={file} tid={el.tid} />
+          <StyleDecls file={file} doc={doc} el={el} info={info} />
       </>
     );
   } else if (slides && file && (sel?.kind === 'board' || !sel)) {
-    body =
-      tab === 'code' ? (
-        <>
-          <div className="sec">
-            <span className="hint">{file}</span>
-            <textarea className="code" readOnly value={source ?? ''} style={{ minHeight: 360 }} aria-label={t('panel.source.slideLabel')} />
-            <span className="hint">{t('panel.source.slideHint')}</span>
-          </div>
-          <JQueryBox file={file} />
-        </>
-      ) : (
-        <SlideProps file={file} />
-      );
+    body = <SlideProps file={file} />;
   } else if (slides && !sel) {
     body = layoutOpen ? <SlideProps file={layoutFile(layoutOpen)} /> : <DeckProps />;
   } else if (sel?.kind === 'el' && file && doc) {
     if (!el) body = <div className="empty">{t('panel.empty.goneFromDesign')}</div>;
-    else if (tab === 'code')
-      body = (
-        <>
-          <CodeTab file={file} doc={doc} el={el} info={info} />
-          <JQueryBox file={file} handle={handle} />
-        </>
-      );
     else
       body = (
         <>
           <ElementProps key={`${file}#${el.tid}`} file={file} el={el} info={info} />
           {isCanvas && <PrototypeLinkRow key={`p${file}#${el.tid}`} file={file} el={el} />}
+          <StyleDecls file={file} doc={doc} el={el} info={info} />
         </>
       );
   } else if (sel?.kind === 'board' && file && canvas.boards[file]) {
-    if (tab === 'code')
-      body = (
-        <>
-          <div className="sec">
-            <span className="hint">{file}</span>
-            <textarea className="code" readOnly value={source ?? ''} style={{ minHeight: 360 }} aria-label={t('panel.source.boardLabel')} />
-            <span className="hint">{t('panel.source.boardHint')}</span>
-          </div>
-          <JQueryBox file={file} />
-        </>
-      );
-    else body = <BoardProps file={file} entry={canvas.boards[file]} />;
+    body = <BoardProps file={file} entry={canvas.boards[file]} />;
   } else if (sel?.kind === 'note' && canvas.notes[sel.id]) {
     const note = canvas.notes[sel.id];
     body = (
@@ -229,7 +178,7 @@ function Inspector() {
       <InspectorTabs chat={false} />
       {tab === 'content' || tab === 'effects' ? null : motion ? <MotionLayers /> : tab === 'files' ? null : <LayerTree />}
       {tab === 'files' ? (
-        <FilesPane />
+        <InspectorFiles handle={handle} />
       ) : tab === 'effects' && motion ? (
         <div className="pbody">
           <EffectsPane />
@@ -248,6 +197,28 @@ function Inspector() {
       )}
     </aside>
   );
+}
+
+/** An element's own style declarations and what it inherits, at the end of Properties (it was the Code tab's). */
+function StyleDecls(p: Parameters<typeof CodeTab>[0]) {
+  const { t } = useTranslation();
+  return (
+    <div className="sec">
+      <SidebarSection dense title={t('panel.code.title')} sx={{ gap: 1 }}>
+        <CodeTab {...p} />
+      </SidebarSection>
+    </div>
+  );
+}
+
+/**
+ * The inspector's Files tab: the tree, opening on the selection's file (or the page on stage) with
+ * the element marked, and the jQuery box under the source of that page (.design/side-tabs.md §3.1).
+ */
+function InspectorFiles({ handle }: { handle?: string }) {
+  const target = useSourceTarget();
+  const isPage = (path: string) => path === target?.path && path.endsWith('.html');
+  return <FilesTab target={target} place={useStore.getState().kind === 'design'} below={(path) => (isPage(path) ? <JQueryBox file={path} handle={handle} /> : null)} />;
 }
 
 /**

@@ -110,7 +110,7 @@ async def main():
             await pg.wait_for_timeout(2500)
             chips = pg.locator('.prompt .attach-chip')
 
-            # the paperclip is on every request to Claude Code; jQuery typed by hand lives in the Code tab, not here
+            # the paperclip is on every request to Claude Code; jQuery typed by hand lives in the Files tab, not here
             check('paperclip on the request bar', await pg.locator('.prompt .attach').is_visible())
             check('no who-answers choice in the prompt bar', await pg.locator('.prompt .seg').count() == 0)
 
@@ -219,7 +219,7 @@ async def main():
             up = json.loads(urllib.request.urlopen(req).read())['path']
             await pg.goto(base + '/?p=tingly-design-intro-slides')
             await pg.wait_for_timeout(2000)
-            await pg.locator('.panel [role="tab"]', has_text='代码').click()
+            await pg.locator('.panel [role="tab"]', has_text='文件').click()
             await pg.locator('.jqbox textarea').fill(f"$('section').append(`<img src=\"{up}\" alt=\"logo\" style=\"position:absolute;left:128px;top:128px;width:400px;height:200px;object-fit:cover\">`)")
             await pg.locator('.jqbox button', has_text='执行').click()
             img = pg.frame_locator('.sframe.f-stage iframe').locator('img[alt="logo"]')

@@ -1,5 +1,5 @@
 """End-to-end checks for a canvas's template values: the right panel's Content tab (there is no Tweaks tab, and Properties does not repeat them) lists every artboard's data-props values grouped by artboard, or only the selected artboard's with a link to the rest; edits write back to that artboard's default and undo, the group name selects the artboard, the groups fold, a name shared by artboards is listed once and set for all in one undo step, and a canvas with no values says how to declare one. Run with `pnpm dev` up: python3 e2e/template_values.py"""
-import os, asyncio, json, shutil, time
+import os, re, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for, capture
 from common import checker
@@ -69,12 +69,13 @@ async def main():
             # The tab indicator alone used to change; check the body after real clicks too.
             canvas_name = pg.get_by_label('Canvas name', exact=True)
             sec = pg.locator('.panel .content-pane')
-            for tab in ('code', 'content', 'props'):
+            for tab in ('files', 'content', 'props'):
                 button = pg.locator(f'.panel [data-tab="{tab}"]')
                 await button.click()
                 await expect(button).to_have_attribute('aria-selected', 'true')
-                if tab == 'code':
-                    await expect(pg.locator('.panel .pset')).to_have_text('Select an artboard or element to view its code.')
+                if tab == 'files':
+                    # nothing selected: the Files tab opens on the source of the artboard in view
+                    await expect(pg.locator('.panel .filestab .fview')).to_have_attribute('data-path', re.compile(r'\.dc\.html$'))
                 await expect(sec).to_have_count(1 if tab == 'content' else 0)
                 await expect(canvas_name).to_have_count(1 if tab == 'props' else 0)
             check('without selection each inspector tab shows its own content', True)

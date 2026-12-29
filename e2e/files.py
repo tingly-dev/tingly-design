@@ -1,4 +1,4 @@
-"""End-to-end checks for the canvas's files pane: the folder listed live, previews, copy path, put on canvas. Run with `pnpm dev` up: python3 e2e/files.py"""
+"""End-to-end checks for the Files tab: the folder listed live, a file's source opened in the tab and located at the selection (canvas, slides, motion), the dashboard's editable view, copy path, put on canvas. Run with `pnpm dev` up: python3 e2e/files.py"""
 import os, base64, inspect, asyncio, subprocess, time
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
@@ -32,11 +32,21 @@ async def main():
         await ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
         pg = await ctx.new_page()
 
-        # --- the listing ----------------------------------------------------------------
+        # --- one Files tab: with nothing selected it opens on the artboard in view -------------
         await pg.goto(BASE + '/?p=tingly-box-console-canvas')
         await pg.wait_for_timeout(2500)
+        tabs = await pg.locator('.panel [role="tab"]').all_inner_texts()
+        check('canvas: Files replaces Code in the inspector', 'Files' in tabs and 'Code' not in tabs, str(tabs))
         await pg.locator('[data-tab="files"]').click()
-        pane = pg.locator('.filespane')
+        view = pg.locator('.filestab .fview')
+        await expect(view).to_be_visible()
+        opened = await view.get_attribute('data-path') or ''
+        check('canvas: nothing selected opens the source of an artboard in view', opened.endswith('.dc.html'), opened)
+        check('canvas: …read only, with the jQuery box under it', await view.locator('pre.fsource').count() == 1 and await pg.locator('.filestab .jqbox').count() == 1)
+
+        # --- back to the tree --------------------------------------------------------------
+        await view.locator('.fback').click()
+        pane = pg.locator('.filestab .filespane')
         await expect(pane).to_be_visible()
         await expect(pane.locator('.frow', has_text='canvas.json')).to_be_visible()
         check('canvas: the pane lists the project folder', await pane.locator('.frow', has_text='Main.dc.html').count() >= 1)
@@ -50,18 +60,27 @@ async def main():
         ok = await wait_for(lambda: pane_has('notes.txt'))
         check('canvas: a file written beside the editor shows up live', ok)
 
-        # --- preview: text, read only ------------------------------------------------------
+        # --- a file opens in the tab, read only --------------------------------------------
         await pane.locator('.frow', has_text='notes.txt').locator('.fname').click()
-        dialog = pg.locator('.ldialog.files-preview')
-        await expect(dialog).to_be_visible()
+        await expect(view).to_have_attribute('data-path', 'notes.txt')
         try:
-            await expect(dialog.locator('pre')).to_contain_text('hello from the terminal', timeout=8000)
+            await expect(view.locator('pre.fsource')).to_contain_text('hello from the terminal', timeout=8000)
             ok = True
         except AssertionError:
             ok = False
-        check('canvas: a text file previews read only', ok)
+        check('canvas: a text file opens in the tab, read only', ok and await view.locator('textarea').count() == 0)
+
+        # --- a selected element: its file, its source marked ---------------------------------
+        main = pg.frame_locator('[data-board="Main.dc.html"] iframe')
+        await main.locator('h1').first.click()
+        await expect(view).to_have_attribute('data-path', 'Main.dc.html')
+        await expect(view.locator('mark.fmark')).to_contain_text('<h1')
+        check('canvas: selecting an element opens its file at the element', True)
+        # clearing the selection is a new target (the artboard in view); back to the tree from there
         await pg.keyboard.press('Escape')
-        await expect(dialog).to_have_count(0)
+        await expect(view.locator('mark.fmark')).to_have_count(0)
+        await view.locator('.fback').click()
+        await expect(pane).to_be_visible()
 
         # --- an image in uploads/: thumbnail, menu, put on canvas ---------------------------
         r = await ctx.request.post(f'{BASE}/api/projects/tingly-box-console-canvas/assets?name=poster.png&dir=uploads', data=PNG)
@@ -95,6 +114,37 @@ async def main():
         r = await ctx.request.get(f'{BASE}/api/projects/tingly-box-console-canvas/entries')
         listed = [e['path'] for e in (await r.json())['entries']] if r.ok else []
         check('server: /entries lists files with size and mtime and no dot files', r.ok and 'notes.txt' in listed and not any(p.startswith('.') for p in listed) and all('size' in e and 'mtime' in e for e in (await r.json())['entries']), str(listed))
+
+        # --- slides and motion: the page / scene on stage ------------------------------------
+        await pg.goto(BASE + '/?p=tingly-design-intro-slides')
+        await pg.wait_for_timeout(2500)
+        await pg.locator('.thumb[data-slide="powerups"]').click()
+        await pg.locator('[data-tab="files"]').click()
+        await expect(view).to_have_attribute('data-path', 'slides/powerups.html')
+        check('slides: the Files tab opens the slide on stage', await view.locator('pre.fsource').inner_text() != '')
+        await pg.locator('.thumb[data-slide="cover"]').click()
+        await expect(view).to_have_attribute('data-path', 'slides/cover.html')
+        check('slides: …and follows the stage', True)
+
+        await pg.goto(BASE + '/?p=tingly-design-motion')
+        await pg.wait_for_timeout(3000)
+        await pg.locator('[data-tab="files"]').click()
+        await expect(view).to_be_visible()
+        opened = await view.get_attribute('data-path') or ''
+        check('motion: the Files tab opens the scene on stage', opened.startswith('scenes/') and opened.endswith('.html'), opened)
+        tabs = await pg.locator('.panel [role="tab"]').all_inner_texts()
+        check('motion: no Code tab', 'Code' not in tabs, str(tabs))
+
+        # --- the dashboard: the same tab, editable -------------------------------------------
+        await pg.goto(BASE + '/?p=tingly-box-usage-dashboard')
+        await pg.wait_for_timeout(2500)
+        await pg.locator('button[data-pane=files]').click()
+        await expect(view).to_have_attribute('data-path', 'files/index.html')
+        check('dashboard: the Files pane opens the page, editable', await view.locator('textarea.fsource').count() == 1)
+        check('dashboard: no Code pane button', await pg.locator('button[data-pane=code]').count() == 0)
+        await view.locator('.fback').click()
+        await expect(pg.locator('.filestab .filespane .frow', has_text='dash.json')).to_be_visible()
+        check('dashboard: back shows the tree', True)
 
         restore()
         await b.close()
