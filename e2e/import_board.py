@@ -1,7 +1,7 @@
 """End-to-end checks for importing from a project: an artboard of a canvas (the sample effect, Glow) comes
 into a slide deck and a motion piece through the import menu's 来自另一个项目的页面…, is copied under uploads/,
 recorded in the index, drawn on the stage by the artboard runtime, set from the panel (data-props) and
-updated from its canvas; a canvas looks at a moving artboard at any moment from its Tweaks.
+updated from its canvas; a canvas looks at a moving artboard at any moment from its Content tab.
 Run after `pnpm build`: python3 e2e/import_board.py  (DC_CHROME=/path/to/chrome to use another Chromium)
 Starts its own server (production mode, PORT=0) on a fresh copy of the sample projects."""
 import os, re, sys, asyncio, json, shutil, subprocess, tempfile, threading, time
@@ -156,10 +156,10 @@ async def main():
             await pg.goto(base + '/?p=tingly-box-console-canvas')
             await pg.wait_for_timeout(2500)
             await pg.locator('[data-board="Glow.dc.html"] .strip').first.click()
-            await pg.locator('[role=tab]', has_text='微调').click()
+            await pg.locator('[role=tab]', has_text='内容').click()
             row = pg.locator('input[type=range][aria-label="时间"]')
             await expect(row).to_be_visible()
-            check('canvas: a moving artboard has a time slider in Tweaks', await row.count() == 1)
+            check('canvas: a moving artboard has a time slider in Content', await row.count() == 1)
             await row.fill('6000')
             await pg.wait_for_timeout(500)
             await pg.screenshot(path=OUT + 'import-board-canvas.png')

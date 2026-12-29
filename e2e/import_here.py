@@ -145,7 +145,7 @@ async def main():
             # the real ⌘V: the system clipboard's SVG reaches the import, not the in-app clipboard
             boards = set(json.loads(read('tingly-box-console-canvas', 'canvas.json'))['boards'])
             await pg.evaluate("(t) => navigator.clipboard.writeText(t)", SVG.replace('Badge', 'Stamp'))
-            # click an empty spot of the stage: a fixed point landed in the right panel's Tweaks
+            # click an empty spot of the stage: a fixed point landed in a field of the right panel
             # (the imported board is selected here), where ⌘V belongs to the field, not the import
             x, y = await empty_spot(pg)
             await pg.mouse.click(x, y)

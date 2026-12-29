@@ -116,6 +116,16 @@ export interface NamedValues {
 }
 
 /**
+ * Which values of one name may be set together: the same name edited the same way (the same
+ * editor, the same options for a choice, the same range for a number), so a Set all never writes a
+ * colour into another artboard's text or a choice another artboard does not offer.
+ */
+export function sharedValueKey(name: string, spec: PropSpec): string {
+  const numeric = spec.editor === 'int' || spec.editor === 'float' || spec.editor === 'range';
+  return JSON.stringify([name, spec.editor, spec.editor === 'enum' ? spec.options : null, numeric ? [spec.min, spec.max, spec.step, spec.unit] : null]);
+}
+
+/**
  * The same values regrouped by name, for setting one across artboards: a name
  * joins only artboards that edit it the same way (same editor; for a pick the same options;
  * for a number the same range, step and unit), so a write never lands on a value of another kind. Names
@@ -125,8 +135,7 @@ export function valuesByName(groups: BoardValues[]): NamedValues[] {
   const out = new Map<string, NamedValues>();
   for (const g of groups)
     for (const [name, spec] of g.values) {
-      const numeric = spec.editor === 'int' || spec.editor === 'float' || spec.editor === 'range';
-      const key = JSON.stringify([name, spec.editor, spec.editor === 'enum' ? spec.options : null, numeric ? [spec.min, spec.max, spec.step, spec.unit] : null]);
+      const key = sharedValueKey(name, spec);
       const hit = out.get(key) ?? { name, entries: [] };
       hit.entries.push({ file: g.file, title: g.title, spec });
       out.set(key, hit);

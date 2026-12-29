@@ -802,7 +802,7 @@ textarea.code:focus {
 }
 
 
-/* template values: every artboard's data-props in the nothing-selected panel */
+/* template values: the Content tab's groups, fold heads and a shared name's Set all (.design/canvas-template-values.md) */
 .tvgroup {
   display: flex;
   flex-direction: column;

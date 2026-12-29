@@ -351,7 +351,6 @@
       "paths": [
         "apps/editor/src/components/panel/props/ElementProps.tsx",
         "apps/editor/src/components/panel/props/OtherProps.tsx",
-        "apps/editor/src/components/panel/props/TemplateValues.tsx",
         "apps/editor/src/components/panel/props/PrototypeLinkRow.tsx",
         "apps/editor/src/components/panel/SizeRows.tsx",
         "apps/editor/src/components/panel/fields.tsx",

@@ -1,12 +1,14 @@
-"""End-to-end checks for a canvas's template values: with nothing selected the right panel lists every artboard's data-props values grouped by artboard, edits write back to that artboard's default and undo, the group name selects the artboard, the groups fold, an artboard's Tweaks links to them, a name shared by artboards is listed once and set for all in one undo step, and a canvas with no values says how to declare one. Run with `pnpm dev` up: python3 e2e/template_values.py"""
+"""End-to-end checks for a canvas's template values: the right panel's Content tab (there is no Tweaks tab, and Properties does not repeat them) lists every artboard's data-props values grouped by artboard, or only the selected artboard's with a link to the rest; edits write back to that artboard's default and undo, the group name selects the artboard, the groups fold, a name shared by artboards is listed once and set for all in one undo step, and a canvas with no values says how to declare one. Run with `pnpm dev` up: python3 e2e/template_values.py"""
 import os, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
-from common import wait_for as _wait_for
+from common import wait_for as _wait_for, capture
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CHROME = os.environ.get('DC_CHROME')  # a Chromium to use instead of Playwright's own
+CHROME = os.environ.get('DC_CHROME')
+OUT = os.path.join(REPO, 'e2e', 'out')
+SHOTS = os.environ.get('DC_SHOTS')  # a Chromium to use instead of Playwright's own
 NAME = 'e2e-template-values'
 DIR = os.path.join(REPO, 'projects', NAME)
 MAIN = os.path.join(DIR, 'Main.dc.html')
@@ -58,28 +60,39 @@ async def main():
             pg = await ctx.new_page()
             errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
-            await pg.goto(BASE + f'/?p={NAME}')
+            await pg.goto(BASE + f'/?p={NAME}&theme=light')
             await pg.wait_for_timeout(2500)
-            sec = pg.locator('.panel .tvals')
-            await expect(sec.locator('h3')).to_have_text('Template values')
-            check('nothing selected lists a section of template values', True)
+            content = pg.locator('.panel [data-tab="content"]')
+            await expect(content).to_have_count(1, timeout=15000)
+            check('the canvas has no Tweaks tab: its values are in Content', await pg.locator('.panel [data-tab="tweaks"]').count() == 0)
+            check('nothing selected, Properties no longer repeats the template values', await pg.locator('.panel .tvals').count() == 0 and await pg.get_by_label('Canvas name', exact=True).count() == 1)
             # The tab indicator alone used to change; check the body after real clicks too.
             canvas_name = pg.get_by_label('Canvas name', exact=True)
-            for tab in ('code', 'tweaks', 'props'):
+            sec = pg.locator('.panel .content-pane')
+            for tab in ('code', 'content', 'props'):
                 button = pg.locator(f'.panel [data-tab="{tab}"]')
                 await button.click()
                 await expect(button).to_have_attribute('aria-selected', 'true')
                 if tab == 'code':
                     await expect(pg.locator('.panel .pset')).to_have_text('Select an artboard or element to view its code.')
-                else:
-                    await expect(sec).to_be_visible()
+                await expect(sec).to_have_count(1 if tab == 'content' else 0)
                 await expect(canvas_name).to_have_count(1 if tab == 'props' else 0)
             check('without selection each inspector tab shows its own content', True)
-            groups = sec.locator('.tvgroup')
-            check('one group per artboard that declares values, none for the plain one', await groups.count() == 2 and await sec.locator('[role=group][aria-label="Plain"]').count() == 0, await groups.count())
+            await content.click()
+            groups = sec.locator('.cgroup')
+            check('nothing selected, Content lists every artboard that declares values, none for the plain one', await groups.count() == 2 and await sec.locator('[role=group][aria-label="Plain"]').count() == 0, await groups.count())
             check('groups follow the canvas order', await groups.nth(0).get_attribute('aria-label') == 'Cover' and await groups.nth(1).get_attribute('aria-label') == 'Poster')
-            check('the count is in the header', 'values' in (await groups.nth(0).inner_text()) and '3' in (await groups.nth(0).inner_text()))
-            check('a filter is left out for a few values', await sec.locator('input[type=search]').count() == 0)
+            check('the count is in the header', '3 values' in (await groups.nth(0).locator('.tvhead').inner_text()))
+            os.makedirs(OUT, exist_ok=True)
+            await capture(pg, os.path.join(OUT, 'template-values-all-en-light.png'), SHOTS)
+            zh = await ctx.new_page()
+            await zh.goto(BASE + f'/?p={NAME}&theme=light&lang=zh')
+            await zh.locator('.panel [data-tab="content"]').click()
+            await expect(zh.locator('.panel .content-pane .cgroup')).to_have_count(2, timeout=15000)
+            check('the tab is 内容 in Chinese, with no 微调 beside it', await zh.locator('.panel [data-tab="content"]').inner_text() == '内容' and await zh.get_by_role('tab', name='微调').count() == 0)
+            await zh.wait_for_timeout(600)
+            await capture(zh, os.path.join(OUT, 'template-values-all-zh-light.png'), SHOTS)
+            await zh.close()
 
             cover = sec.locator('[role=group][aria-label="Cover"]')
             await cover.locator('input[aria-label="heading"]').fill('Autumn sale')
@@ -102,52 +115,59 @@ async def main():
 
             await cover.get_by_role('button', name='Cover', exact=True).first.click()
             await pg.wait_for_timeout(500)
-            check('the group name selects the artboard and shows its Tweaks', await pg.get_by_role('tab', name='Tweaks').get_attribute('aria-selected') == 'true' and await pg.locator('.panel .tvals').count() == 0)
-            check('whose fields are the same', await pg.locator('.panel input[aria-label="heading"]').count() == 1)
+            sel = await pg.evaluate('(() => { const s = window.__dc.getState().selection; return s && s.kind + ":" + s.file })()')
+            check('the group name selects the artboard and Content stays open', sel == 'board:Cover.dc.html' and await content.get_attribute('aria-selected') == 'true', sel)
+            await capture(pg, os.path.join(OUT, 'template-values-artboard-en-light.png'), SHOTS)
+            check('with an artboard selected Content shows only its values', await groups.count() == 1 and await groups.nth(0).get_attribute('aria-label') == 'Cover' and await sec.locator('input[aria-label="heading"]').count() == 1)
 
-            # from an artboard's Tweaks the rest are one click away, and a shared name is set once for all
-            link = pg.locator('.panel .tvall')
-            check('an artboard\'s Tweaks points at the other artboards\' values', await link.count() == 1 and 'See the values of all artboards' in await link.inner_text())
+            # the rest are one click away, and a shared name is set once for all
+            link = sec.locator('.tvall')
+            check('it points at the other artboards\' values', await link.count() == 1 and 'See the values of all artboards' in await link.inner_text())
             await link.click()
-            await expect(pg.locator('.panel .tvals')).to_have_count(1)
-            check('the link goes to the whole canvas\'s values', True)
-            sec = pg.locator('.panel .tvals')
-            await sec.locator('.seg button').nth(1).click()
+            await expect(groups).to_have_count(2)
+            check('the link shows every artboard\'s values, the selection kept', await pg.evaluate('window.__dc.getState().selection?.file') == 'Cover.dc.html')
+            await sec.locator('.tvonly').click()
+            await expect(groups).to_have_count(1)
+            check('and back to the selected artboard', True)
+            await pg.keyboard.press('Escape')
+            await expect(groups).to_have_count(2)
+            check('clearing the selection shows every value again', True)
+
+            view = sec.get_by_role('group', name='Group values by')
+            await view.get_by_role('button', name='By name').click()
             heading = sec.locator('[role=group][aria-label="heading"]')
             check('by name lists a name once with every artboard that has it', await heading.count() == 1 and await heading.locator('input[aria-label^="heading"]').count() == 3)
-            check('a shared name whose values differ says so', await heading.locator('.hint').count() == 1)
+            check('a shared name whose values differ says so', await heading.locator('.tvall-row .hint').count() == 1)
+            await capture(pg, os.path.join(OUT, 'template-values-by-name-en-light.png'), SHOTS)
             await heading.locator('.tvall-row input').fill('Everywhere')
             await heading.locator('.tvall-row input').press('Enter')
             check('Set all writes every artboard', await wait_for(lambda: '"heading":{"default":"Everywhere"}' in src('Cover.dc.html') and '"default":"Everywhere"' in src('Poster.dc.html')))
             await pg.evaluate('document.activeElement && document.activeElement.blur()')
             await pg.locator('body').press('Control+z')
             check('and is one undo step', await wait_for(lambda: 'Everywhere' not in src('Cover.dc.html') and 'Everywhere' not in src('Poster.dc.html')))
-            await sec.locator('.seg button').nth(0).click()
+            await view.get_by_role('button', name='By artboard').click()
 
-            # past 30 values a filter appears and groups start folded
-            await pg.keyboard.press('Escape')
+            # past a dozen values the groups start folded, and a search opens the matching ones
             many = ','.join(f'"v{i}":{{"default":"x"}}' for i in range(30))
             open(os.path.join(DIR, 'Poster.dc.html'), 'w', encoding='utf-8').write(board('Poster', '{' + many + ',"heading":{"default":"Open studio"}}', 'Open studio'))
-            await pg.locator('body').click(position={'x': 600, 'y': 180})
             try:
-                await expect(pg.locator('.panel .tvals input[type=search]')).to_have_count(1, timeout=8000)
-                check('a filter appears past 30 values', True)
+                await expect(sec.locator('[role=group][aria-label="Poster"] .tvhead')).to_contain_text('31 values', timeout=8000)
+                check('the list follows the file', True)
             except AssertionError:
-                check('a filter appears past 30 values', False)
-            check('and the groups start folded', await pg.locator('.panel .tvals input[aria-label="heading"]').count() == 0)
-            await pg.locator('.panel .tvals input[type=search]').fill('v1')
-            check('filtering by name opens the matching groups', await pg.locator('.panel .tvals input[aria-label="v10"]').count() == 1 and await pg.locator('.panel .tvals input[aria-label="v2"]').count() == 0)
+                check('the list follows the file', False)
+            check('and a group the person has not opened starts folded', await sec.locator('[role=group][aria-label="Poster"] input').count() == 0)
+            check('while one they unfolded stays open', await sec.locator('[role=group][aria-label="Cover"] input[aria-label="heading"]').count() == 1)
+            await sec.locator('input[type=search]').fill('v1')
+            check('searching by name opens the matching groups', await sec.locator('input[aria-label="v10"]').count() == 1 and await sec.locator('input[aria-label="v2"]').count() == 0)
+            await sec.locator('input[type=search]').fill('')
 
             # a canvas that declares nothing says how to
             for f in ('Cover.dc.html', 'Poster.dc.html'): open(os.path.join(DIR, f), 'w', encoding='utf-8').write(PLAIN)
-            await pg.keyboard.press('Escape')
-            await pg.wait_for_timeout(300)
-            await pg.locator('body').click(position={'x': 600, 'y': 180})
             try:
-                await expect(pg.locator('.panel .tvals .hint').filter(has_text='data-props')).to_have_count(1, timeout=8000)
-                check('with no values declared the section says how to declare one', True)
+                await expect(sec.locator('.hint').filter(has_text='data-props')).to_have_count(1, timeout=8000)
+                check('with no values declared Content says how to declare one', True)
             except AssertionError:
-                check('with no values declared the section says how to declare one', False)
+                check('with no values declared Content says how to declare one', False)
             await b.close()
         bad = [n for n, ok in results if not ok]
         print(f'\n{len(results) - len(bad)}/{len(results)} passed' + (f'; errors: {errs[:3]}' if errs else ''))
