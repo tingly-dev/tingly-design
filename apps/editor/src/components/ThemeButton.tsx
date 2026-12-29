@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BarButton } from './BarButton';
 import { Palette } from './icons';
 import { Menu, MenuHeading, MenuHint, MenuItem } from './Menu';
 
@@ -58,20 +59,7 @@ function PanelTheme({ hint, worn, panel, open: controlled, onOpenChange }: Theme
   const name = t('common.theme.button');
   return (
     <div className="popwrap" ref={wrap}>
-      <button
-        ref={btn}
-        type="button"
-        className="tb"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={name}
-        title={hint ?? name}
-        data-theme-button=""
-        data-worn={worn ? '' : undefined}
-        onClick={() => setOpen(!open)}
-      >
-        <Palette />
-      </button>
+      <BarButton btnRef={btn} icon={<Palette />} label={name} title={hint ?? name} menu="dialog" on={open} data-theme-button="" data-worn={worn ? '' : undefined} onClick={() => setOpen(!open)} />
       {open && (
         <div className="popmenu themepop" role="dialog" aria-label={name}>
           {panel}
@@ -91,14 +79,13 @@ function PreviewTheme({ hint, worn, preview }: ThemeSlot & { preview: NonNullabl
   const current = preview.options.find((o) => o.id === preview.value)?.label ?? preview.value;
   return (
     <>
-      <button
-        ref={btn}
-        type="button"
-        className="tb"
-        aria-haspopup="menu"
-        aria-expanded={!!pos}
-        aria-label={name}
+      <BarButton
+        btnRef={btn}
+        icon={<Palette />}
+        label={name}
         title={`${hint ?? name} · ${t('common.preview.current', { name: current })}`}
+        menu
+        on={!!pos}
         data-theme-button=""
         data-worn={worn ? '' : undefined}
         onPointerDown={() => (wasOpen.current = !!pos)}
@@ -107,9 +94,7 @@ function PreviewTheme({ hint, worn, preview }: ThemeSlot & { preview: NonNullabl
           const r = btn.current!.getBoundingClientRect();
           setPos(pos ? null : { x: r.right, y: r.bottom + 8 });
         }}
-      >
-        <Palette />
-      </button>
+      />
       {pos && (
         <Menu x={pos.x} y={pos.y} align="right" label={name} onClose={() => setPos(null)}>
           <MenuHeading>{t('common.preview.as')}</MenuHeading>
