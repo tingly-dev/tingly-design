@@ -1,10 +1,10 @@
 # 主题入口：顶栏一个"主题"按钮，不放侧栏页签
 
-状态：**已决定，待实施**（[#1088](https://github.com/tingly-dev/tingly-design/issues/1088)）。本文是决策记录：背景、决定、后果；实施时把它改写成现行契约。
+状态：**已实现**（[#1088](https://github.com/tingly-dev/tingly-design/issues/1088)）。§2 是现行契约，§1 是做这个决定时的样子，§3–4 是理由和没选的，§6 是还开着的。
 
 ## 1. 背景
 
-"作品穿哪个主题"现在有三种入口、两种名字：
+决定之前，"作品穿哪个主题"有三种入口、两种名字：
 
 | 类型 | 入口 | 位置 | 代码 |
 |---|---|---|---|
@@ -19,19 +19,17 @@
 
 编辑器自己的外观（亮 / 暗外壳）在顶栏最右的"更多"菜单里，是编辑器的设置，不是作品的主题，不在本决定之内（[top-bar.md](./top-bar.md)、[editor-themes.md](./editor-themes.md)）。
 
-## 2. 决定
+## 2. 决定（现行契约）
 
-**主题不放侧栏页签。每种类型都在共用顶栏的同一个位置放一个"主题"按钮，同一个图标、同一个名字；各类型只是点开后的弹层内容不同。**
+**主题不放侧栏页签。每种有主题的类型都在共用顶栏的同一个位置放一个"主题"按钮，同一个图标、同一个名字；各类型只是点开后的内容不同。**
 
-- `TopBar` 有一个主题位（`ThemeButton`：`BarButton`、`Palette` 图标、一个 i18n 名字、作品穿着主题时点亮、`data-theme-button`），位置固定在类型动作里、Import / Export 之前。类型把弹层内容交给它，就像把导出项交给 `FileMenu`；类型不自己画按钮。
-- 弹层内容：
-  - 画布 / 幻灯片：现在 `ThemeTab` 的全部内容（主题卡片、原样、范围、装入、有更新与同步、对比度提示），原样搬进弹层。
-  - 文档：`DocTheme`，不变。
-  - 设计系统：选这个系统的哪个主题来看（今天 `PreviewAs` 的选项）。
-  - 看板：页面亮 / 暗（今天 `PreviewAs` 的选项）。
-  - 只改预览的弹层要写明"只改显示，不改作品"，保住 P5 区分的那条轴。
-- 动效现在没有主题，就不画按钮（不放空控件）；动效有了主题时进同一个位置。
-- `PanelTab` 去掉 `'theme'`；检查器的页签只剩属性 / 代码 / Tweaks / 文件（以及有的类型的内容 / 效果）。
+- `TopBar` / `KindTopBar` 有一个 `theme` 槽（`ThemeSlot`，`components/ThemeButton.tsx`）和一个 `file` 槽（类型的 `FileMenu`）。顶栏按 `children`（类型自己的动作）→ 主题按钮 → Import / Export 的顺序画，所以主题按钮在每种类型里都紧挨 Import / Export 左边。类型只交内容，不自己画按钮。
+- 按钮是 `BarButton`：`Palette` 图标，名字恒为 `common.theme.button`（Theme / 主题），悬停提示是类型自己的一句（`panel.theme.hintDesign` / `hintSlides`、`docs.theme.hint`、`ds.app.themeHint`、`dash.bar.themeHint`），`data-theme-button`；作品穿着主题时 `data-worn` 点亮（强调色），打开时 `aria-expanded`。
+- 两种内容：
+  - **`panel`**：弹层（`.popmenu.themepop`，`role="dialog"`，340px 宽，高度到窗口为止、超出滚动），点外面或按 Esc 关上（焦点回到按钮）。画布 / 幻灯片放 `ThemeTab`（主题卡片、原样、所有页 / 这一页、装入、有更新与同步、色板与对比度、字体），由 `useThemeSlot()` 给出：索引里有 `theme` 记录时点亮；宿主关掉设计系统（`supports('designSystems')` 为假）时没有这个按钮。文档放 `DocTheme`（自己的样子或系统主题、字体、装入与同步），开合由文档自己控制（`open` / `onOpenChange`），因为微信预览的"更改…"要能把它打开。
+  - **`preview`**：共用 `Menu`，标题"预览为"，每个选项一个单选，最后一行 `common.preview.only`（"只改显示，不改作品"），悬停提示带着现在预览的是哪个。设计系统给它的主题（只有一个主题时不画按钮），看板给亮 / 暗。这守住 P5 区分的那条轴：同一个按钮，弹层自己说明它不改作品。
+- 动效没有主题，就不画按钮（不放空控件）；动效有了主题时进同一个槽。
+- `PanelTab` 没有 `'theme'`；检查器的页签是属性 / 代码 / Tweaks / 文件（画布）/ 内容 / 效果（动效），图层树不再因为主题收起。`PreviewAs` 组件已删除。
 
 ## 3. 为什么
 
@@ -49,13 +47,11 @@
 
 ## 5. 后果
 
-- **要迁的位置**：`RightPanel.tsx` 的主题页签和 `themeAvailable`；`ThemeTab` 换成弹层内容（组件可留，宿主从页签变成弹层）；`DocsApp.tsx` 的自画按钮改用 `TopBar` 的主题位；`DsApp.tsx`、`DashApp.tsx` 的 `PreviewAs` 改成主题位的弹层（`PreviewAs` 合进 `ThemeButton` 或被它包住，只留一份措辞）；`panes.ts` 的 `PanelTab`；i18n 的 `panel.tabs.theme`、`common.preview.*` 和顶栏按钮的名字，英中一起改。
-- **对共用顶栏的要求**：`TopBar` 接一个可选的 `theme` 槽（弹层内容 + 是否点亮），没有就不画；弹层用共用的弹出层，宽度要放得下画布的主题卡片，窄窗口时可滚动；宿主关掉设计系统能力（`supports('designSystems')` 为假）时画布、幻灯片不画这个按钮，和今天不画页签一致。
-- **功能不丢**：主题卡片、原样、所有页 / 这一页、装入系统、有更新与同步、对比度提示、文档字体、设计系统主题预览、看板亮暗、一步撤销与 toast 的 Undo。
-- **跟着改**：[project-kinds.md](./project-kinds.md) 矩阵的"主题"行、[top-bar.md](./top-bar.md) 的区域表、[project-theme.md](./project-theme.md)、[right-panel.md](./right-panel.md) 的页签清单、自身设计稿的 "Top bar in six kinds" 板，以及截图。
-- **受影响的 e2e**：`theme_switch`、`design_system_theme`、`doc_theme`、`export_menu`、`theme`（看板预览）、`ds`（预览为）、`baseline`（`canvas-theme-tab` 状态），以及检查器页签条的 `side_resize` / `chat_panel`。
+- **功能不丢**：主题卡片、原样、所有页 / 这一页、装入系统、有更新与同步、对比度提示、文档字体、设计系统主题预览、看板亮暗、一步撤销与 toast 的 Undo 都在原来的组件里，只是宿主从页签变成弹层；`theme_switch`、`design_system_theme`、`doc_theme` 照旧检查它们。
+- **跟着改了的**：[project-kinds.md](./project-kinds.md) 矩阵的"主题"行、[top-bar.md](./top-bar.md) 的区域表、[project-theme.md](./project-theme.md) 的位置、[right-panel.md](./right-panel.md) 的页签清单、用户指南和两份 skill 的措辞。
+- **e2e**：`theme_switch` / `design_system_theme` 从顶栏的 `[data-theme-button]` 打开 `.themepop`，并检查检查器里没有主题页签、Esc 关上弹层；`ds`、`ds_ask`、`export_menu`、`theme` 用同一个按钮打开预览菜单；`baseline` 的状态改名为 `canvas-theme`（打开弹层截图），旧的 `canvas-theme-tab` 基线作废，新状态在下次手动重录前报"还没有基线"。
 
 ## 6. 还没定的
 
-- 按钮在类型动作中的确切顺序（模式视图之后、播放 / 放映之前，还是紧挨 Import / Export），实施时在自身设计稿上定。
+- 按钮的位置定为紧挨 Import / Export 左边（`file` 槽）；如果以后类型动作变多，是否把主题和导入导出视作一组、中间加分隔，还没定。
 - 画布的主题卡片在弹层里的宽度和高度上限；卡片多时是否分组折叠。
