@@ -603,3 +603,23 @@ input.dashtitle {
   flex: none;
   font-weight: 600;
 }
+
+
+/* the Theme button (`.design/theme-button.md`): lit while the work wears a theme, its popover under it */
+.topbar .tb[data-worn] {
+  color: var(--accent);
+}
+
+.popmenu.themepop {
+  width: 340px;
+  padding: 12px;
+  gap: 8px;
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+}
+
+.popmenu.themepop h3 { margin: 0; font-size: 13px; }
+.popmenu.themepop .hint { margin: 0; }
+.popmenu.themepop .th-systems > summary { cursor: pointer; font-size: 12px; color: var(--muted); margin: 4px 0; }
+.popmenu.themepop > .sec { padding: 0; border: 0; }
+.popmenu.themepop > .doctheme { display: flex; flex-direction: column; gap: 8px; }

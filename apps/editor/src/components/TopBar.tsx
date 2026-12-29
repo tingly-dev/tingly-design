@@ -17,6 +17,7 @@ import { ProjectMenu } from './ProjectMenu';
 import { SyncStatus } from './SyncStatus';
 import { ActivityPill } from './ActivityPill';
 import { BarButton } from './BarButton';
+import { ThemeButton, type ThemeSlot } from './ThemeButton';
 import { editorUrl, previewReadOnly } from '../preview';
 
 export { BarButton };
@@ -114,8 +115,12 @@ function MoreMenu({ embedded = false }: { embedded?: boolean }) {
   );
 }
 
-/** The kind's own actions go in `children`; the toggles of its side panes follow them, the same buttons in the same place in every kind that has a column. */
-export function TopBar({ title, children }: { title: ReactNode; children?: ReactNode }) {
+/**
+ * The kind's own actions go in `children`; then the work's Theme button when the kind has one (`theme`, the same
+ * button in every kind, only its popover differs: `.design/theme-button.md`) and its Import / Export menu (`file`);
+ * the toggles of its side panes follow them, the same buttons in the same place in every kind that has a column.
+ */
+export function TopBar({ title, theme, file, children }: { title: ReactNode; theme?: ThemeSlot; file?: ReactNode; children?: ReactNode }) {
   const { t } = useTranslation();
   const kind = useStore((s) => s.kind);
   const project = useStore((s) => s.project);
@@ -134,6 +139,8 @@ export function TopBar({ title, children }: { title: ReactNode; children?: React
       {title}
       <div className="grow" />
       {children}
+      {theme && <ThemeButton {...theme} />}
+      {file}
       {!host && preview && supports('write') && project && (
         <a className="tb previewopen" href={editorUrl(project)} title={t('app.preview.readOnly')} data-preview-open="">
           {t('app.preview.open')}
@@ -164,9 +171,9 @@ interface KindTitleProps {
  * actions as `children`; the bar draws the title in the same place and keeps the shared ends (search,
  * side panes, sync status, the "more" menu) as `TopBar` has them.
  */
-export function KindTopBar({ title, children }: { title: KindTitleProps; children?: ReactNode }) {
+export function KindTopBar({ title, theme, file, children }: { title: KindTitleProps; theme?: ThemeSlot; file?: ReactNode; children?: ReactNode }) {
   return (
-    <TopBar title={<ProjectTitle {...title} />}>
+    <TopBar title={<ProjectTitle {...title} />} theme={theme} file={file}>
       {children}
     </TopBar>
   );

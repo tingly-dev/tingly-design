@@ -82,9 +82,13 @@ export default {
     dsRevert: '恢复原来的值',
     versions: '打开版本历史',
   },
+  theme: {
+    button: '主题',
+  },
   preview: {
     as: '预览为',
     current: '预览为：{{name}}',
+    only: '只改显示，不改作品',
   },
   pane: {
     chat: '对话',
