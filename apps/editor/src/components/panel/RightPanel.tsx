@@ -28,7 +28,6 @@ import { DsInstall } from './theme/DsInstall';
 import { ReviewPane } from './panes/ReviewPane';
 import { ContentPane } from './panes/ContentPane';
 import { JQueryBox } from './panes/JQueryBox';
-import { TemplateValues, TweaksTab } from './props/TemplateValues';
 import { EffectsPane } from '../motion/EffectsPane';
 import { AnimRow, AudioProps, FormatNote, MotionLayers, MotionProps, SceneProps } from '../motion/MotionPanel';
 import { SidebarSection } from '../../ui/sidebar';
@@ -36,7 +35,7 @@ import { SidebarSection } from '../../ui/sidebar';
 /**
  * The tabs of the canvas, deck and motion column: while the built-in agent is there the
  * conversation's Agent tab first (the strip scrolls when narrow, and it must stay in sight), then
- * the inspector's own (Properties, Code, Tweaks, Files, as the kind and the backend allow; the theme is the work's, in the top bar). Picking an inspector tab shows the inspector on it; picking
+ * the inspector's own (Properties, Code, Files, Content, as the kind and the backend allow; the theme is the work's, in the top bar). Picking an inspector tab shows the inspector on it; picking
  * Agent shows the conversation in the same column.
  */
 function InspectorTabs({ chat }: { chat: boolean }) {
@@ -67,16 +66,15 @@ function useInspectorTabs(): { tab: PanelTab; tabs: { id: PanelTab; label: strin
   const tabs: { id: PanelTab; label: string }[] = [
     { id: 'props', label: t('panel.tabs.props') },
     { id: 'code', label: t('panel.tabs.code') },
-    ...(slides || motion ? [] : [{ id: 'tweaks' as const, label: t('panel.tabs.tweaks') }]),
     ...(filesAvailable ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
-    // every template value and embed value of the work in one list (.design/content-i18n.md §12)
+    // every template value and embed value of the work in one list, a canvas's selected artboard's first (.design/content-i18n.md §12)
     { id: 'content' as const, label: t('panel.tabs.content') },
     ...(motion ? [{ id: 'effects' as const, label: t('panel.tabs.effects') }] : []),
   ];
   return { tab, tabs };
 }
 
-/** Layers on top; Properties / Code / Tweaks for whatever is selected below. */
+/** Layers on top; Properties / Code for whatever is selected below; Files and Content for the whole work. */
 function Inspector() {
   const { t } = useTranslation();
   const compact = useStore((s) => s.compactInspector);
@@ -106,8 +104,6 @@ function Inspector() {
     body = <FilesPane />;
   } else if (isCanvas && !file && tab === 'code') {
     body = <div className="empty">{t('panel.empty.selectForCode')}</div>;
-  } else if (isCanvas && !file && tab === 'tweaks') {
-    body = sel ? <div className="empty">{t('panel.empty.selectForTweaks')}</div> : <TemplateValues />;
   } else if (multi && tab === 'props') {
     body = <MultiProps />;
   } else if (motion) {
@@ -172,7 +168,6 @@ function Inspector() {
           <JQueryBox file={file} handle={handle} />
         </>
       );
-    else if (tab === 'tweaks') body = <TweaksTab file={file} doc={doc} />;
     else
       body = (
         <>
@@ -181,8 +176,7 @@ function Inspector() {
         </>
       );
   } else if (sel?.kind === 'board' && file && canvas.boards[file]) {
-    if (tab === 'tweaks' && doc) body = <TweaksTab file={file} doc={doc} />;
-    else if (tab === 'code')
+    if (tab === 'code')
       body = (
         <>
           <div className="sec">
@@ -216,7 +210,6 @@ function Inspector() {
             </Row>
           </SidebarSection>
         </div>
-        {isCanvas && <TemplateValues />}
         <div className="sec">
           {canCallApi('installDs') && <DsInstall />}
           <SidebarSection dense title={t('panel.canvas.shortcuts')} sx={{ gap: 1 }}>

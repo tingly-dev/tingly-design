@@ -1,13 +1,13 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LINK_KINDS, NOTE_SIZES, boardTweaks, linkTarget, sectionMembers, formatTime, setPropDefault, timeSpec, type TimeSpec, type BoardEntry, type DcDoc, type NoteEntry, type NoteFill, type PropSpec } from '@dc/core';
+import { LINK_KINDS, NOTE_SIZES, linkTarget, sectionMembers, formatTime, type TimeSpec, type BoardEntry, type NoteEntry, type NoteFill, type PropSpec } from '@dc/core';
 import { duplicateBoard, resetCrop, resizeBoard, scaleBoard, startCrop, updateBoard, updateNote } from '../../../actions';
 import { SendToButtons } from '../../SendTo';
 import { SizeRows } from '../SizeRows';
 import { canvasOf, display, useStore } from '../../../store';
 import { openLink } from '../../canvas/LinkCard';
-import { deleteBoard, edit } from '../../../editEngine';
+import { deleteBoard } from '../../../editEngine';
 import { TEXT_COLORS, sizeOf } from '../../canvas/Item';
 import { frames } from '../../canvas/frameBridge';
 import { PauseFilled, PlayFilled } from '../../icons';
@@ -77,16 +77,6 @@ export function BoardProps({ file, entry }: { file: string; entry: BoardEntry })
 
 // ---------------------------------------------------------------- tweaks
 
-/** Write one artboard's default for a prop, as the person's own change (`group` makes several one undo step). */
-export function setBoardTweak(file: string, name: string, value: unknown, group?: number) {
-  edit(file, (src) => setPropDefault(src, name, value).source, { actor: 'human', summary: `tweak ${name} → ${JSON.stringify(value)}`, ...(group ? { group } : {}) });
-}
-
-export function TweakField({ file, name, spec }: { file: string; name: string; spec: PropSpec }) {
-  const setV = (value: unknown) => setBoardTweak(file, name, value);
-  return <TweakControl name={name} spec={spec} value={spec.default} onSet={setV} />;
-}
-
 /** One tweak's control, by its editor: an artboard's own default, or what an embed of it sets. */
 export function TweakControl({ name, label, spec, value: v, onSet: setV }: { name: string; label?: string; spec: PropSpec; value: unknown; onSet: (value: unknown) => void }) {
   const { t } = useTranslation();
@@ -148,27 +138,11 @@ export function TweakControl({ name, label, spec, value: v, onSet: setV }: { nam
   return <Row label={label ?? name}>{control}</Row>;
 }
 
-export function Tweaks({ file, doc }: { file: string; doc: DcDoc }) {
-  const { t } = useTranslation();
-  const tweaks = boardTweaks(doc.props);
-  const time = timeSpec(doc.props);
-  return (
-    <div className="sec">
-      {time && <TimeScrub key={file} file={file} spec={time} />}
-      {tweaks.length ? (
-        tweaks.map(([k, s]) => <TweakField key={k} file={file} name={k} spec={s} />)
-      ) : (
-        <span className="hint">{t('panel.tweaks.empty')}</span>
-      )}
-    </div>
-  );
-}
-
 /**
  * An artboard that moves with time (`$time`): look at it at any moment, or
  * play it. Only the frame on the canvas changes; the file keeps its still.
  */
-function TimeScrub({ file, spec }: { file: string; spec: TimeSpec }) {
+export function TimeScrub({ file, spec }: { file: string; spec: TimeSpec }) {
   const { t } = useTranslation();
   const span = spec.loop ?? Math.max(6000, spec.still * 2);
   const [at, setAt] = useState(spec.still);

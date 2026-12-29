@@ -1,4 +1,4 @@
-"""End-to-end checks for what an artboard's template manages: text that shows a text tweak ({{heading}}), copy that mixes literal text and holes (Hello {{name}}!), and a row of a list tweak inside <sc-for> are retyped in place and the holes stay; text fed by the script says why it cannot be; the Properties panel shows a colour set by a hole as the colour it is; the Tweaks tab lists every prop in data-props. A canvas note's textarea finishes like text edited in place: Enter writes a line break, ⌘/Ctrl+Enter finishes, Escape cancels, and an IME's confirming Enter stays with the composition. Run with `pnpm dev` up: python3 e2e/tweak_text.py"""
+"""End-to-end checks for what an artboard's template manages: text that shows a text tweak ({{heading}}), copy that mixes literal text and holes (Hello {{name}}!), and a row of a list tweak inside <sc-for> are retyped in place and the holes stay; text fed by the script says why it cannot be; the Properties panel shows a colour set by a hole as the colour it is; the Content tab lists every prop in data-props. A canvas note's textarea finishes like text edited in place: Enter writes a line break, ⌘/Ctrl+Enter finishes, Escape cancels, and an IME's confirming Enter stays with the composition. Run with `pnpm dev` up: python3 e2e/tweak_text.py"""
 import os, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
 from common import wait_for as _wait_for
@@ -137,10 +137,10 @@ async def main():
 
             await pg.keyboard.press('Escape')
             await pg.locator('.lr', has_text='Main.dc.html').click()
-            await pg.get_by_role('tab', name='Tweaks').click()
+            await pg.get_by_role('tab', name='Content').click()
             await pg.wait_for_timeout(500)
-            rows = await pg.locator('.panel .sec .r').count()
-            check('the Tweaks tab lists every prop, with or without an editor, and a list as rows', rows == 5, rows)
+            rows = await pg.locator('.panel .content-pane .crow .r').count()
+            check('the Content tab lists the artboard\'s every prop, with or without an editor, and a list as rows', rows == 5, rows)
             check('a list is not an input', await pg.get_by_text('2 rows').count() == 1)
             await pg.locator('.panel input[aria-label="heading"]').fill('Again')
             await pg.locator('.panel input[aria-label="heading"]').press('Enter')
