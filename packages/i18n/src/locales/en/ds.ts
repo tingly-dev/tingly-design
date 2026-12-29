@@ -66,7 +66,7 @@ export default {
     components: 'Components',
     assets: 'Assets',
     files: 'Files',
-    issues: 'Issues',
+    issues: 'Problems',
   },
   glance: {
     specimen: "{{title}}: a sample card in this system's colors, fonts and corner radius",
@@ -160,7 +160,7 @@ export default {
   },
   issues: {
     title: 'Parts of tokens.json that could not be read',
-    none: 'No issues: every token can be read.',
+    none: 'No problems: every token can be read.',
   },
   components: {
     propsLabel: '{{name}} props',

@@ -155,7 +155,7 @@ export default {
     transition: '切换',
     transitionLabel: '离开这一页时的切换效果',
     skip: '放映时跳过',
-    check: '格式检查',
+    check: '问题',
     valid: '这一页符合幻灯片格式。',
   },
   deckProps: {
