@@ -11,6 +11,7 @@ import { KindTopBar, BarButton } from '../TopBar';
 import { Caret, Picture, Presentation, Shapes, TextT } from '../icons';
 import { slidesExportItems } from './exportDeck';
 import { FileMenu } from '../FileMenu';
+import { useThemeSlot } from '../panel/theme/ThemeTab';
 import { useDirectPdf } from '../../pdfExport';
 import { startPresent, startPresenter } from './presentState';
 import { PptxExportDialog } from './PptxExportDialog';
@@ -23,6 +24,7 @@ export function TopLeft() {
   const shapesBtn = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const { t } = useTranslation();
+  const theme = useThemeSlot();
   const at = (b: HTMLElement | null) => {
     const r = b?.getBoundingClientRect();
     return { x: r?.left ?? 0, y: (r?.bottom ?? 0) + 8 };
@@ -87,6 +89,7 @@ export function SlidesTopBar() {
   const [menu, setMenu] = useState<null | 'play'>(null);
   const [converting, setConverting] = useState(false);
   const playBtn = useRef<HTMLButtonElement>(null);
+  const theme = useThemeSlot();
   const { t } = useTranslation();
   const at = (b: HTMLElement | null) => {
     const r = b?.getBoundingClientRect();
@@ -100,9 +103,10 @@ export function SlidesTopBar() {
         hint: t('slides.toolbar.renameHint'),
         onRename: (v) => editDeck((d) => (d.title = v), t('slides.journal.title', { title: v })),
       }}
+      theme={theme}
+      file={<FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={() => slidesExportItems(direct, canCallApi('convertMotion') ? () => setConverting(true) : undefined)} />}
     >
       <BarButton btnRef={playBtn} icon={<Presentation />} label={t('slides.toolbar.present')} menu on={menu === 'play'} onClick={() => setMenu('play')} />
-      <FileMenu claudeDesign target={slidesImport} label={t('slides.toolbar.importLabel')} items={() => slidesExportItems(direct, canCallApi('convertMotion') ? () => setConverting(true) : undefined)} />
       <PptxExportDialog />
       {menu === 'play' && (
         <Menu {...at(playBtn.current)} onClose={() => setMenu(null)} label={t('slides.toolbar.present')}>

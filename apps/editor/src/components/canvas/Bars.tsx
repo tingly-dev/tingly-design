@@ -28,6 +28,7 @@ import {
 } from '../icons';
 import { InlineRename } from '../InlineRename';
 import { FileMenu } from '../FileMenu';
+import { useThemeSlot } from '../panel/theme/ThemeTab';
 import { canvasExportItems } from './Board';
 import { useDirectPdf } from '../../pdfExport';
 import { canvasImport } from './canvasImport';
@@ -202,9 +203,12 @@ export function CanvasTopBar() {
   const canvas = useCanvas();
   const mode = useStore((s) => s.mode);
   const direct = useDirectPdf();
+  const theme = useThemeSlot();
   return (
     <KindTopBar
       title={{ value: canvas.title, label: t('panel.canvas.nameLabel'), hint: t('common.topbar.rename'), onRename: (v) => editCanvas((c) => (c.title = v), `title → ${v}`) }}
+      theme={theme}
+      file={<FileMenu claudeDesign target={canvasImport} label={t('app.importTarget')} items={() => canvasExportItems(direct)} />}
     >
       <BarButton
         icon={<Play />}
@@ -216,7 +220,6 @@ export function CanvasTopBar() {
           useStore.setState({ mode: mode === 'play' ? 'edit' : 'play', tool: 'select', menu: null });
         }}
       />
-      <FileMenu claudeDesign target={canvasImport} label={t('app.importTarget')} items={() => canvasExportItems(direct)} />
     </KindTopBar>
   );
 }

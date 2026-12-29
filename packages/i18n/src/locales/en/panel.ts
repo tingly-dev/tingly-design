@@ -5,7 +5,6 @@ export default {
     props: 'Properties',
     code: 'Code',
     tweaks: 'Tweaks',
-    theme: 'Theme',
     files: 'Files',
     effects: 'Effects',
     content: 'Content',
@@ -157,6 +156,8 @@ export default {
   },
   theme: {
     title: 'Theme',
+    hintDesign: 'Dress the whole canvas in a design system theme',
+    hintSlides: 'Dress the whole deck in a design system theme',
     introDesign: 'Show every artboard in a theme of a design system installed here, in one click. Colours and typefaces that are the system’s follow it; Undo or Original look brings the old ones back.',
     introSlides: 'Show the deck in a theme of a design system installed here, in one click. Colours that are the system’s follow it, and so do its typefaces; Undo or Original look brings the old ones back.',
     scope: 'Apply to',
