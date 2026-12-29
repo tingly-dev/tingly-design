@@ -76,9 +76,11 @@ async def main():
         await expect(view).to_have_attribute('data-path', 'Main.dc.html')
         await expect(view.locator('mark.fmark')).to_contain_text('<h1')
         check('canvas: selecting an element opens its file at the element', True)
+        # clearing the selection is a new target (the artboard in view); back to the tree from there
+        await pg.keyboard.press('Escape')
+        await expect(view.locator('mark.fmark')).to_have_count(0)
         await view.locator('.fback').click()
         await expect(pane).to_be_visible()
-        await pg.keyboard.press('Escape')
 
         # --- an image in uploads/: thumbnail, menu, put on canvas ---------------------------
         r = await ctx.request.post(f'{BASE}/api/projects/tingly-box-console-canvas/assets?name=poster.png&dir=uploads', data=PNG)

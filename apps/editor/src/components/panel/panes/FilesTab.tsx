@@ -9,6 +9,8 @@ import { download } from '../../../local';
 import { FilesPane, IMAGE_EXTS, TEXT_EXTS, TEXT_LIMIT, ext } from '../../canvas/FilesPane';
 import { onPage, toCanvas } from '../../canvas/view';
 import { Chevron } from '../../icons';
+import { RowMenu } from '../../RowMenu';
+import { MenuItem } from '../../Menu';
 
 /** Where the Files tab opens: a file, and the part of it the selection stands for. */
 export interface SourceTarget {
@@ -97,6 +99,10 @@ export function FileView({ path, range, editable, onBack, below }: { path: strin
 
   const name = path.split('/').pop()!;
   const save = async () => download(name, new Blob([await api.entryBytes(project, path)]));
+  const copyPath = async () => {
+    await navigator.clipboard.writeText(path);
+    toast(t('files.copied', { path }));
+  };
   return (
     <div className="fview" data-path={path}>
       <div className="fvhead">
@@ -109,13 +115,15 @@ export function FileView({ path, range, editable, onBack, below }: { path: strin
         <span className="fvpath" title={path}>
           {path}
         </span>
-        <span style={{ flex: 1 }} />
-        <button className="btn ghost sm" onClick={() => void save()}>
-          {t('files.menu.download')}
-        </button>
-        <a className="btn ghost sm" href={api.entryUrl(project, path)} target="_blank" rel="noopener">
-          {t('files.preview.openNew')}
-        </a>
+        <RowMenu label={path}>
+          {(close) => (
+            <>
+              <MenuItem label={t('files.preview.openNew')} onSelect={() => (close(), window.open(api.entryUrl(project, path), '_blank', 'noopener'))} />
+              <MenuItem label={t('files.menu.download')} onSelect={() => (close(), void save())} />
+              <MenuItem label={t('files.menu.copyPath')} onSelect={() => (close(), void copyPath())} />
+            </>
+          )}
+        </RowMenu>
       </div>
       <div className="fvbody">
         {kind === 'held' && editable ? (
