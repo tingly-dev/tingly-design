@@ -1,12 +1,14 @@
 """End-to-end checks for a canvas's template values: the right panel's Content tab (there is no Tweaks tab, and Properties does not repeat them) lists every artboard's data-props values grouped by artboard, or only the selected artboard's with a link to the rest; edits write back to that artboard's default and undo, the group name selects the artboard, the groups fold, a name shared by artboards is listed once and set for all in one undo step, and a canvas with no values says how to declare one. Run with `pnpm dev` up: python3 e2e/template_values.py"""
 import os, asyncio, json, shutil, time
 from playwright.async_api import async_playwright, expect
-from common import wait_for as _wait_for
+from common import wait_for as _wait_for, capture
 from common import checker
 
 BASE = os.environ.get('DC_URL', 'http://localhost:5173')
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CHROME = os.environ.get('DC_CHROME')  # a Chromium to use instead of Playwright's own
+CHROME = os.environ.get('DC_CHROME')
+OUT = os.path.join(REPO, 'e2e', 'out')
+SHOTS = os.environ.get('DC_SHOTS')  # a Chromium to use instead of Playwright's own
 NAME = 'e2e-template-values'
 DIR = os.path.join(REPO, 'projects', NAME)
 MAIN = os.path.join(DIR, 'Main.dc.html')
@@ -81,6 +83,16 @@ async def main():
             check('nothing selected, Content lists every artboard that declares values, none for the plain one', await groups.count() == 2 and await sec.locator('[role=group][aria-label="Plain"]').count() == 0, await groups.count())
             check('groups follow the canvas order', await groups.nth(0).get_attribute('aria-label') == 'Cover' and await groups.nth(1).get_attribute('aria-label') == 'Poster')
             check('the count is in the header', '3 values' in (await groups.nth(0).locator('.tvhead').inner_text()))
+            os.makedirs(OUT, exist_ok=True)
+            await capture(pg, os.path.join(OUT, 'template-values-all-en-light.png'), SHOTS)
+            zh = await ctx.new_page()
+            await zh.goto(BASE + f'/?p={NAME}&theme=light&lang=zh')
+            await zh.locator('.panel [data-tab="content"]').click()
+            await expect(zh.locator('.panel .content-pane .cgroup')).to_have_count(2, timeout=15000)
+            check('the tab is 内容 in Chinese, with no 微调 beside it', await zh.locator('.panel [data-tab="content"]').inner_text() == '内容' and await zh.get_by_role('tab', name='微调').count() == 0)
+            await zh.wait_for_timeout(600)
+            await capture(zh, os.path.join(OUT, 'template-values-all-zh-light.png'), SHOTS)
+            await zh.close()
 
             cover = sec.locator('[role=group][aria-label="Cover"]')
             await cover.locator('input[aria-label="heading"]').fill('Autumn sale')
@@ -105,6 +117,7 @@ async def main():
             await pg.wait_for_timeout(500)
             sel = await pg.evaluate('(() => { const s = window.__dc.getState().selection; return s && s.kind + ":" + s.file })()')
             check('the group name selects the artboard and Content stays open', sel == 'board:Cover.dc.html' and await content.get_attribute('aria-selected') == 'true', sel)
+            await capture(pg, os.path.join(OUT, 'template-values-artboard-en-light.png'), SHOTS)
             check('with an artboard selected Content shows only its values', await groups.count() == 1 and await groups.nth(0).get_attribute('aria-label') == 'Cover' and await sec.locator('input[aria-label="heading"]').count() == 1)
 
             # the rest are one click away, and a shared name is set once for all
@@ -125,6 +138,7 @@ async def main():
             heading = sec.locator('[role=group][aria-label="heading"]')
             check('by name lists a name once with every artboard that has it', await heading.count() == 1 and await heading.locator('input[aria-label^="heading"]').count() == 3)
             check('a shared name whose values differ says so', await heading.locator('.tvall-row .hint').count() == 1)
+            await capture(pg, os.path.join(OUT, 'template-values-by-name-en-light.png'), SHOTS)
             await heading.locator('.tvall-row input').fill('Everywhere')
             await heading.locator('.tvall-row input').press('Enter')
             check('Set all writes every artboard', await wait_for(lambda: '"heading":{"default":"Everywhere"}' in src('Cover.dc.html') and '"default":"Everywhere"' in src('Poster.dc.html')))
