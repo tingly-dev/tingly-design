@@ -1,5 +1,4 @@
 import { canReadEntries } from '../../sdk/actions';
-import { supports } from '../../sdk/runtime';
 import { canCallApi } from '../../api';
 import { SideResizer } from '../SideResizer';
 import { ShortcutLine } from '../Shortcuts';
@@ -26,7 +25,6 @@ import { Field, Row } from './fields';
 import { editCanvas } from '../../editEngine';
 import { BuildRow, DeckProps, SlideProps } from '../slides/SlidePanel';
 import { DsInstall } from './theme/DsInstall';
-import { ThemeTab } from './theme/ThemeTab';
 import { ReviewPane } from './panes/ReviewPane';
 import { ContentPane } from './panes/ContentPane';
 import { JQueryBox } from './panes/JQueryBox';
@@ -38,7 +36,7 @@ import { SidebarSection } from '../../ui/sidebar';
 /**
  * The tabs of the canvas, deck and motion column: while the built-in agent is there the
  * conversation's Agent tab first (the strip scrolls when narrow, and it must stay in sight), then
- * the inspector's own (Properties, Code, Tweaks, Theme, Files, as the kind and the backend allow). Picking an inspector tab shows the inspector on it; picking
+ * the inspector's own (Properties, Code, Tweaks, Files, as the kind and the backend allow; the theme is the work's, in the top bar). Picking an inspector tab shows the inspector on it; picking
  * Agent shows the conversation in the same column.
  */
 function InspectorTabs({ chat }: { chat: boolean }) {
@@ -64,15 +62,12 @@ function useInspectorTabs(): { tab: PanelTab; tabs: { id: PanelTab; label: strin
   const slides = useStore((s) => s.kind === 'slides');
   const motion = useStore((s) => s.kind === 'motion');
   const isCanvas = useStore((s) => s.kind === 'design');
-  // the Theme tab is the canvas's and the deck's; a motion piece opened after one falls back to Properties
-  const themeAvailable = (slides || isCanvas) && supports('designSystems');
   const filesAvailable = isCanvas && canReadEntries();
-  const tab: PanelTab = rawTab === 'theme' && !themeAvailable ? 'props' : rawTab === 'files' && !filesAvailable ? 'props' : rawTab;
+  const tab: PanelTab = rawTab === 'files' && !filesAvailable ? 'props' : rawTab;
   const tabs: { id: PanelTab; label: string }[] = [
     { id: 'props', label: t('panel.tabs.props') },
     { id: 'code', label: t('panel.tabs.code') },
     ...(slides || motion ? [] : [{ id: 'tweaks' as const, label: t('panel.tabs.tweaks') }]),
-    ...(themeAvailable ? [{ id: 'theme' as const, label: t('panel.tabs.theme') }] : []),
     ...(filesAvailable ? [{ id: 'files' as const, label: t('panel.tabs.files') }] : []),
     // every template value and embed value of the work in one list (.design/content-i18n.md §12)
     { id: 'content' as const, label: t('panel.tabs.content') },
@@ -107,7 +102,6 @@ function Inspector() {
 
   let body: React.ReactElement;
   const multi = useStore((s) => s.selected.length > 1 && s.selected.some((x) => x.kind === 'el'));
-  // the theme is the whole work's, not the selection's: it shows whatever is selected
   if (tab === 'files' && isCanvas) {
     body = <FilesPane />;
   } else if (isCanvas && !file && tab === 'code') {
@@ -116,8 +110,6 @@ function Inspector() {
     body = sel ? <div className="empty">{t('panel.empty.selectForTweaks')}</div> : <TemplateValues />;
   } else if (multi && tab === 'props') {
     body = <MultiProps />;
-  } else if (tab === 'theme' && (slides || isCanvas)) {
-    body = <ThemeTab />;
   } else if (motion) {
     if (audioIndex != null && !sel) body = <AudioProps index={audioIndex} />;
     else if (file && tab === 'code') {
@@ -242,7 +234,7 @@ function Inspector() {
     <aside className="panel" data-compact={compact || undefined} aria-label={t('common.pane.inspector')}>
       {!compact && <SideResizer id="inspector" edge="start" name={t('common.pane.inspector')} />}
       <InspectorTabs chat={false} />
-      {tab === 'content' || tab === 'effects' ? null : motion ? <MotionLayers /> : tab === 'theme' || tab === 'files' ? null : <LayerTree />}
+      {tab === 'content' || tab === 'effects' ? null : motion ? <MotionLayers /> : tab === 'files' ? null : <LayerTree />}
       {tab === 'files' ? (
         <FilesPane />
       ) : tab === 'effects' && motion ? (

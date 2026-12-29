@@ -8,7 +8,6 @@ export default {
     props: '属性',
     code: '代码',
     tweaks: '微调',
-    theme: '主题',
     files: '文件',
     effects: '效果',
     content: '内容',
@@ -156,6 +155,8 @@ export default {
   },
   theme: {
     title: '主题',
+    hintDesign: '给整块画布穿上设计系统的主题',
+    hintSlides: '给整套幻灯片穿上设计系统的主题',
     introDesign: '一键让每块画板换成这里已装入的设计系统的某个主题。属于这套系统的颜色和字体会跟着变；撤销或“原样”能换回旧的。',
     introSlides: '一键让整套幻灯片换成这里已装入的设计系统的某个主题。属于这套系统的颜色和字体会跟着变；撤销或“原样”能换回旧的。',
     scope: '应用到',

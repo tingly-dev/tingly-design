@@ -1,6 +1,6 @@
 """End-to-end checks for themes: the appearance menu, ?theme=, the script API and a host's postMessage.
 Run with `pnpm dev` up: python3 e2e/theme.py"""
-import os, asyncio, json
+import os, re, asyncio, json
 from playwright.async_api import async_playwright, expect
 from common import checker
 
@@ -69,7 +69,7 @@ async def main():
         title = await pg.locator('.item.title1').first.evaluate('e => getComputedStyle(e).color')
         check('a canvas title in the default colour stays readable on a dark canvas', title == 'rgb(243, 245, 249)', title)
         await pg.goto(BASE + '/?p=tingly-box-usage-dashboard')
-        await expect(pg.locator('.dashbar button[data-preview]')).to_have_attribute('aria-label', '预览为：暗色')
+        await expect(pg.locator('.dashbar button[data-theme-button]')).to_have_attribute('title', re.compile('暗色'))
         check('a dashboard opens dark when the editor is dark', True)
 
         # --- ?theme= ------------------------------------------------------------------------------

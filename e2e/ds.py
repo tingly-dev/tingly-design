@@ -307,12 +307,12 @@ async def main():
 
         # --- preview as ---------------------------------------------------------------------------
         await pg.goto(BASE + '/?p=tingly-design-system')
-        await pg.locator('button[data-preview]').wait_for()
+        await pg.locator('button[data-theme-button]').wait_for()
         before = await pg.locator('.app.ds').get_attribute('data-theme')
-        await pg.locator('button[data-preview]').click()
+        await pg.locator('button[data-theme-button]').click()
         await pg.locator('[role=menu] [role=menuitemcheckbox][aria-checked=false]').first.click()
         after = await pg.locator('.app.ds').get_attribute('data-theme')
-        check('the top bar\'s Preview as menu switches the system\'s theme', before != after, f'{before} {after}')
+        check('the top bar\'s Theme button previews another of the system\'s themes the system\'s theme', before != after, f'{before} {after}')
 
         # --- installing into the deck -----------------------------------------------------
         restore()

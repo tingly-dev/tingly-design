@@ -21,7 +21,7 @@
 
 ### 3.1 Files 成为画布右栏的一个页签
 
-- 右栏页签从 Properties / Code / Tweaks / Theme 变为 **Properties / Code / Tweaks / Theme / Files**；默认仍是 Properties。
+- 右栏页签从 Properties / Code / Tweaks / Theme 变为 **Properties / Code / Tweaks / Theme / Files**；默认仍是 Properties。（后来主题搬到顶栏的"主题"按钮，页签现在是 Properties / Code / Tweaks / Files / Content，见 [theme-button.md](./theme-button.md)。）
 - 页签条用 MUI `Tabs`（`variant="scrollable"`、`scrollButtons={false}`、`textColor` / `indicatorColor` 用主题的 primary）；默认 312px 宽、英文 5 个页签刚好放得下，没有翻页按钮；再窄时横向滚动（触控板 / 键盘），当前页签滚进视野。关闭按钮用 MUI `IconButton` + `Tooltip`。
 - 顶栏的 **Files 开关消失**（连同 14px 的 `FilesI`），右栏不再有第二块 `.filespane`。
 - `FilesPane` 的侧栏壳（`<aside>`、`SideResizer`、标题行、关闭按钮）去掉，只留列表 / 预览 / 行菜单作为页签内容；预览 `Dialog` 不变。Files 页签下不画图层树。

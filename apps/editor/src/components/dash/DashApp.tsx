@@ -28,8 +28,7 @@ import {
 } from './dash';
 import { FileMenu, imageExportItems } from '../FileMenu';
 import { KindTopBar, BarButton } from '../TopBar';
-import { PreviewAs } from '../PreviewAs';
-import { FilePdf, Moon, Refresh, Sun, Target } from '../icons';
+import { FilePdf, Refresh, Target } from '../icons';
 import { fileStem } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, useDirectPdf } from '../../pdfExport';
 import { AskClaude } from '../AskClaude';
@@ -377,20 +376,24 @@ export function DashApp() {
 
   return (
     <div className={`app dash${side === 'sources' || side === 'code' || side === 'chat' ? ' with-side' : ''}`} data-mode={mode}>
-      <KindTopBar title={{ value: index.title, label: t('dash.title.nameLabel'), hint: t('dash.title.renameHint'), onRename: (v) => editDash((d) => (d.title = v), 'dashboard renamed') }}>
+      <KindTopBar
+        title={{ value: index.title, label: t('dash.title.nameLabel'), hint: t('dash.title.renameHint'), onRename: (v) => editDash((d) => (d.title = v), 'dashboard renamed') }}
+        theme={{ hint: t('dash.bar.themeHint'), preview: { options: [{ id: 'light', label: t('dash.bar.light') }, { id: 'dark', label: t('dash.bar.dark') }], value: theme, onChange: (v) => setTheme(v as 'light' | 'dark') } }}
+        file={
+          <FileMenu
+            claudeDesign
+            target={dashImport}
+            label={t('dash.kind')}
+            items={[
+              { id: 'pdf', label: t('common.transfer.label.pdf'), hint: pdfHint(t('common.transfer.hint.dashPdf'), direct), icon: <FilePdf />, run: () => exportDashPdf(fileStem(index.title, 'dashboard')) },
+              ...imageExportItems({ hint: t('common.transfer.hint.dashPage'), name: `${fileStem(index.title, 'dashboard')}.png`, make: () => pageImage(), rule: true }),
+            ]}
+          />
+        }
+      >
         <Filters />
         {refreshable && <BarButton icon={<Refresh />} label={t('dash.bar.refresh')} title={t('dash.bar.refreshAllTitle')} onClick={refreshAll} />}
         <BarButton icon={<Target />} label={t('dash.bar.dataMode')} title={t('dash.bar.dataModeTitle')} on={mode === 'data'} onClick={() => setMode(mode === 'data' ? 'page' : 'data')} />
-        <PreviewAs icon={theme === 'dark' ? <Moon /> : <Sun />} options={[{ id: 'light', label: t('dash.bar.light') }, { id: 'dark', label: t('dash.bar.dark') }]} value={theme} onChange={(v) => setTheme(v as 'light' | 'dark')} />
-        <FileMenu
-          claudeDesign
-          target={dashImport}
-          label={t('dash.kind')}
-          items={[
-            { id: 'pdf', label: t('common.transfer.label.pdf'), hint: pdfHint(t('common.transfer.hint.dashPdf'), direct), icon: <FilePdf />, run: () => exportDashPdf(fileStem(index.title, 'dashboard')) },
-            ...imageExportItems({ hint: t('common.transfer.hint.dashPage'), name: `${fileStem(index.title, 'dashboard')}.png`, make: () => pageImage(), rule: true }),
-          ]}
-        />
       </KindTopBar>
       <main className="dashmain">
         {mode === 'data' && <div className="dashhint">{t('dash.bar.dataModeHint')}</div>}

@@ -70,7 +70,7 @@ async def main():
             # the bar at the bottom of the colors page, previewing the dark theme
             await pg.goto(f'{base}/?p=tingly-design-system&v=colors')
             await pg.wait_for_selector('.dsask textarea')
-            await pg.locator('button[data-preview]').click()
+            await pg.locator('button[data-theme-button]').click()
             await pg.get_by_role('menuitemcheckbox', name='Dark').click()
             before = len(requests(log))
             await pg.locator('.dsask textarea').fill('让主色更暖一点')

@@ -47,6 +47,7 @@ export default {
     componentsN_other: '{{count}} 个组件',
   },
   app: {
+    themeHint: '用这套系统的另一个主题预览页面',
     docTitle: '{{title}} · 设计系统',
     label: '设计系统',
     nameLabel: '设计系统名称',

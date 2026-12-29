@@ -156,7 +156,7 @@
         "apps/editor/src/components/Segmented.tsx",
         "apps/editor/src/components/InlineRename.tsx",
         "packages/editor-kit/src/components/Appearance.tsx",
-        "apps/editor/src/components/PreviewAs.tsx",
+        "apps/editor/src/components/ThemeButton.tsx",
         "apps/editor/src/components/SyncStatus.tsx",
         "apps/editor/src/shortcutHelp.ts",
         "apps/editor/src/shortcuts.ts",

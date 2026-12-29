@@ -92,6 +92,7 @@ export default {
     componentsN_other: '{{count}} components',
   },
   app: {
+    themeHint: 'Preview the pages in another of the system\'s themes',
     docTitle: '{{title}} · Design system',
     label: 'Design system',
     nameLabel: 'Design system name',

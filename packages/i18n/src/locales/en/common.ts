@@ -79,9 +79,13 @@ export default {
     dsRevert: 'Put the old value back',
     versions: 'Open the version history',
   },
+  theme: {
+    button: 'Theme',
+  },
   preview: {
     as: 'Preview as',
     current: 'Preview as: {{name}}',
+    only: 'Changes only what is shown, not the work',
   },
   pane: {
     chat: 'Conversation',

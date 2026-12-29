@@ -80,7 +80,7 @@ export function DocTheme() {
   // a role the system does not give is derived from its generic ones; say which, so a missing token is visible
   const missing = wornSys && worn ? missingColourRoles(wornSys.tokens, worn.theme) : [];
   return (
-    <div className="popmenu doctheme" data-testid="doc-theme">
+    <div className="doctheme" data-testid="doc-theme">
       <h3>{t('docs.theme.title')}</h3>
       <p className="hint">{t('docs.theme.intro')}</p>
       <div className="th-grid" role="group" aria-label={t('docs.theme.title')}>

@@ -33,8 +33,9 @@ export function CanvasApp() {
         {mode === 'edit' && <ExpandPanel />}
         {mode === 'edit' && <NoteFormatBar />}
         <FocusView />
-        <Toasts />
       </div>
+      {/* beside the stage, not in it: `.app` is fixed, so inside it the toasts would sit under the top bar and its Theme popover */}
+      <Toasts />
     </>
   );
 }

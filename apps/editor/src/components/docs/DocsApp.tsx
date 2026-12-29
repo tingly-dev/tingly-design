@@ -28,7 +28,7 @@ import { useDocTransaction } from './useDocTransaction';
 import { BlockBar, downloadTableCsv } from './BlockBar';
 import { CommentsRail } from './Comments';
 import { FileMenu, imageExportItems, type ExportItem } from '../FileMenu';
-import { Close, CopyPicture, FilePdf, FileText, FileWord, Palette, Wechat } from '../icons';
+import { Close, CopyPicture, FilePdf, FileText, FileWord, Wechat } from '../icons';
 import { DocTheme } from './DocTheme';
 import { currentDocLook, systemFontBase, useDocLook } from './docLookState';
 import { exportWechat, WechatPreview } from './WechatPreview';
@@ -405,20 +405,19 @@ export function DocsApp() {
   const litThread = rail ? comments.threads.find((x) => x.id === litId && !x.resolved) : undefined;
   return (
     <div className={`app docs${rail || chat ? ' with-rail' : ''}`} data-width={d.settings.width} data-hfont={d.settings.headingFont} data-bfont={d.settings.bodyFont} data-wears={worn ? '' : undefined}>
-      <KindTopBar title={{ value: d.title, label: t('docs.title.label'), hint: t('docs.title.renameHint'), onRename: (v) => editDoc((x) => (x.title = v), 'doc renamed') }}>
+      <KindTopBar
+        title={{ value: d.title, label: t('docs.title.label'), hint: t('docs.title.renameHint'), onRename: (v) => editDoc((x) => (x.title = v), 'doc renamed') }}
+        theme={{ hint: t('docs.theme.hint'), worn: !!worn, panel: <DocTheme />, open: pop === 'theme', onOpenChange: (o) => setPop(o ? 'theme' : null) }}
+        file={<FileMenu target={docsImport} label={t('docs.app.importLabel')} items={docsExportItems(d, tab, direct)} />}
+      >
         {fileDoc && <FileDocBar name={String(d.file)} />}
         <span className="hint">{t('docs.app.words', { count: words })}</span>
-        <div className="popwrap">
-          <BarButton icon={<Palette />} label={t('docs.theme.title')} title={t('docs.theme.hint')} on={pop === 'theme' || !!worn} data-theme-button="" onClick={() => setPop(pop === 'theme' ? null : 'theme')} />
-          {pop === 'theme' && <DocTheme />}
-        </div>
         {tab && (
           <div className="popwrap">
             <BarButton icon={<VersionsIcon />} label={t('docs.versions.button')} on={pop === 'versions'} data-versions="" onClick={() => setPop(pop === 'versions' ? null : 'versions')} />
             {pop === 'versions' && <Versions key={tab} tab={tab} onClose={() => setPop(null)} />}
           </div>
         )}
-        <FileMenu target={docsImport} label={t('docs.app.importLabel')} items={docsExportItems(d, tab, direct)} />
       </KindTopBar>
       <WechatPreview />
       <aside className="doctabs" aria-label={t('docs.app.tabs')}>

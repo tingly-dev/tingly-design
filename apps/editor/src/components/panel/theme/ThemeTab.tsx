@@ -6,11 +6,25 @@ import { Segmented } from '../../Segmented';
 import { DsInstall } from './DsInstall';
 import { DsUpdateBadge } from './DsUpdateBadge';
 import { useDsUpdates } from './dsSync';
-import { applyTheme, themeName, useThemeInputs, type ThemeScope } from './themeApply';
+import { applyTheme, themeName, themeRecord, useThemeInputs, type ThemeScope } from './themeApply';
 import { SidebarSubheading } from '../../../ui/sidebar';
+import { supports } from '../../../sdk/runtime';
+import type { ThemeSlot } from '../../ThemeButton';
 
 /**
- * The Theme tab of a canvas or deck (`.design/project-theme.md`): every theme of every installed design system as a
+ * The top bar's Theme for a canvas or deck: this popover, lit while the index records a worn theme; none when the
+ * host turns design systems off (`.design/theme-button.md`).
+ */
+export function useThemeSlot(): ThemeSlot | undefined {
+  const { t } = useTranslation();
+  const slides = useStore((s) => s.kind === 'slides');
+  const worn = useStore((s) => !!themeRecord(s));
+  if (!supports('designSystems')) return undefined;
+  return { hint: t(slides ? 'panel.theme.hintSlides' : 'panel.theme.hintDesign'), worn, panel: <ThemeTab /> };
+}
+
+/**
+ * The Theme popover of a canvas or deck (`.design/project-theme.md`): every theme of every installed design system as a
  * card, one click to show the whole work in it, an Original look card to go back, and below, the theme it now
  * wears with its colours by role and the contrast of the text on what it is drawn on. A deck says whether the
  * switch is for every slide or this one; there is no preview mode, the toast's Undo is the way back.

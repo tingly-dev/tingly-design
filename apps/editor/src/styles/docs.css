@@ -1136,20 +1136,6 @@
 .app.docs[data-wears] .docbody mark { background: var(--look-mark); }
 .app.docs[data-wears] .docbody ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--look-faint); }
 
-/* the Theme popover: the same cards as the canvas's and deck's Theme tab */
-.popmenu.doctheme {
-  width: 320px;
-  padding: 12px;
-  gap: 8px;
-  max-height: calc(100vh - 120px);
-  overflow: auto;
-}
-
-.popmenu.doctheme h3 { margin: 0; font-size: 13px; }
-.popmenu.doctheme .hint { margin: 0; }
-.popmenu.doctheme .th-systems > summary { cursor: pointer; font-size: 12px; color: var(--muted); margin: 4px 0; }
-
-
 .th-fonts {
   display: flex;
   flex-direction: column;
