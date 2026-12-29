@@ -65,7 +65,9 @@ check, results = checker()
 async def open_theme(pg, name):
     await pg.goto(BASE + f'/?p={name}')
     await pg.wait_for_timeout(2000)
-    await pg.get_by_role('tab', name='Theme').click()
+    # the theme is the whole work's: one Theme button in the top bar, not a tab of the inspector (.design/theme-button.md)
+    await pg.locator('.topbar [data-theme-button]').click()
+    await pg.locator('.themepop .themetab').wait_for()
 
 
 async def main():
@@ -93,6 +95,12 @@ async def main():
 
             # ---- a canvas that already uses the system's colours
             await open_theme(pg, CANVAS)
+            check('the inspector has no Theme tab', await pg.locator('.panel [role=tab][data-tab=theme]').count() == 0)
+            check('the top bar\'s Theme button says its popover is open', await pg.locator('.topbar [data-theme-button]').get_attribute('aria-expanded') == 'true')
+            await pg.keyboard.press('Escape')
+            await pg.locator('.themepop').wait_for(state='detached')
+            check('Escape closes the Theme popover', True)
+            await pg.locator('.topbar [data-theme-button]').click()
             cards = pg.locator('.themetab [data-theme-card]')
             check('a card for the original look and one per theme', await cards.count() == 3, await cards.count())
             light = pg.locator('[data-theme-card="tingly/light"]')

@@ -92,7 +92,7 @@ async def main():
         # --- the dashboard's PDF: the page as drawn now, in the theme showing, cut into pages as wide as it is ----
         await pg.goto(f'{BASE}/?p=tingly-box-usage-dashboard')
         await pg.wait_for_timeout(3500)
-        await pg.locator('button[data-preview]').click()
+        await pg.locator('button[data-theme-button]').click()
         await pg.get_by_role('menuitemcheckbox', name='Dark').click()
         await pg.wait_for_timeout(800)
         await pg.locator('button[aria-label="Import / Export"]').first.click()

@@ -133,7 +133,8 @@ async def wait_for(pred, timeout=10.0):
 async def open_theme(pg, name):
     await pg.goto(BASE + f'/?p={name}')
     await pg.wait_for_timeout(1500)
-    await pg.get_by_role('tab', name='Theme').click()
+    await pg.locator('.topbar [data-theme-button]').click()
+    await pg.locator('.themepop .themetab').wait_for()
 
 async def sync_in_theme(pg):
     """Open the Design systems fold of the Theme tab and press Sync; waits for the state to say changed first."""

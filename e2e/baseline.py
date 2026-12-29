@@ -34,7 +34,7 @@ CHAT = {f'{k}-chat': v for k, v in SCREENS.items() if v}
 KIND = {'canvas': 'design', 'slides': 'slides', 'design-system': 'design-system', 'dashboard': 'dashboard', 'docs': 'docs', 'motion': 'motion'}
 LOOKS = [('light', 'en'), ('dark', 'en'), ('light', 'zh'), ('dark', 'zh')]
 # open states of the editor's chrome, not only the first screen: project, then how to reach the state
-STATES = {'canvas-theme-tab': ('tingly-box-console-canvas', 'theme'), 'canvas-shortcuts': ('tingly-box-console-canvas', 'shortcuts')}
+STATES = {'canvas-theme': ('tingly-box-console-canvas', 'theme'), 'canvas-shortcuts': ('tingly-box-console-canvas', 'shortcuts')}
 # a pixel differs when a channel moves by more than this; a picture differs when more than this share of pixels do
 PIXEL, SHARE = 24, 0.002
 
@@ -225,7 +225,8 @@ async def main():
                         await pg.evaluate('document.activeElement && document.activeElement.blur()')
                         check(f'{name}: the conversation is open as the right column\'s Agent tab', await pg.locator('.chat-pane').count() == 1 and await pg.locator('.chat-pane').evaluate('e => Math.abs(e.getBoundingClientRect().right - innerWidth) < 2'))
                     elif setup == 'theme':
-                        await pg.get_by_role('tab', name=re.compile('^(Theme|主题)$')).click()
+                        await pg.locator('.topbar [data-theme-button]').click()
+                        await pg.locator('.themepop').wait_for()
                         await pg.wait_for_timeout(500)
                     elif setup == 'shortcuts':
                         await pg.evaluate('document.activeElement && document.activeElement.blur()')
@@ -241,8 +242,8 @@ async def main():
                             await pg.keyboard.press('Shift+1')
                             await pg.wait_for_timeout(150)
                     elif setup == 'theme':
-                        await pg.get_by_role('tab', name=re.compile('^(Properties|属性)$')).click()
-                        await pg.wait_for_timeout(150)
+                        await pg.keyboard.press('Escape')
+                        await pg.wait_for_selector('.themepop', state='detached')
                     elif setup == 'shortcuts':
                         await pg.keyboard.press('Escape')
                         await pg.wait_for_selector('.shortcutsdlg', state='detached')
