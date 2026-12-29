@@ -15,6 +15,7 @@ export default {
     days_other: '{{count}} days ago',
   },
   bar: {
+    themeHint: 'Preview the page light or dark',
     docTitle: '{{title}} · Dashboard',
     refreshAllTitle: 'Reload all data',
     refresh: 'Refresh',

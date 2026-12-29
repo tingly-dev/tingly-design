@@ -12,6 +12,7 @@ export default {
     days_other: '{{count}} 天前',
   },
   bar: {
+    themeHint: '以亮色或暗色预览页面',
     docTitle: '{{title}} · 看板',
     refreshAllTitle: '重新读取所有数据',
     refresh: '刷新',

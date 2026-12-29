@@ -10,8 +10,7 @@ import { edit } from '../../editEngine';
 import { canEditDs, dsViewFromUrl, useDsView, type DsViewId, dsImport, editDsIndex, unlockDs, useDsIndex, useDsLock, useTokens } from './ds';
 import { FileMenu, imageExportItems } from '../FileMenu';
 import { KindTopBar } from '../TopBar';
-import { PreviewAs } from '../PreviewAs';
-import { CopyPicture, Lock, Palette } from '../icons';
+import { CopyPicture, Lock } from '../icons';
 import { copyMarkdown } from '../../copyMarkdown';
 import { fileStem, nodeToPng } from '../../imageExport';
 import { ColorsView, FamiliesView, TypeView } from './TokenViews';
@@ -292,9 +291,10 @@ export function DsApp() {
   const pageCss = useMemo(() => compileTokensCss({ ...t, colors: [], others: [], docStyles: [], groups: [] }), [t]);
   return (
     <>
-    <KindTopBar title={{ value: index.title, label: tr('ds.app.nameLabel'), hint: tr('ds.app.renameHint'), onRename: (v) => editDsIndex((d) => (d.title = v), `title → ${v}`) }}>
-      {t.themes.length > 1 && <PreviewAs icon={<Palette />} options={t.themes.map((x) => ({ id: x.id, label: x.name }))} value={theme} onChange={setTheme} />}
-  <FileMenu
+    <KindTopBar
+      title={{ value: index.title, label: tr('ds.app.nameLabel'), hint: tr('ds.app.renameHint'), onRename: (v) => editDsIndex((d) => (d.title = v), `title → ${v}`) }}
+      theme={t.themes.length > 1 ? { hint: tr('ds.app.themeHint'), preview: { options: t.themes.map((x) => ({ id: x.id, label: x.name })), value: theme, onChange: setTheme } } : undefined}
+      file={<FileMenu
         claudeDesign
         target={dsImport}
         label={tr('ds.app.label')}
@@ -317,8 +317,8 @@ export function DsApp() {
           // the README is Markdown already: it goes as written (.design/copy-markdown.md)
           run: async () => void (await copyMarkdown(display(useStore.getState(), DS_README) ?? '', `${fileStem(index.title, 'design-system')}-README`)),
         }]}
-      />
-    </KindTopBar>
+      />}
+    />
     <div className={`app ds${chat ? ' with-side' : ''}`} data-theme={theme} data-locked={lock}>
       <style>{pageCss}</style>
       <nav className="dsnav" aria-label={tr('ds.app.label')}>
