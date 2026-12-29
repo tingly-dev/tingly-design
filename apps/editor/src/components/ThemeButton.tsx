@@ -38,11 +38,13 @@ function PanelTheme({ hint, worn, panel, open: controlled, onOpenChange }: Theme
   const setOpen = (v: boolean) => (onOpenChange ? onOpenChange(v) : setOwn(v));
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  // a press outside the button and the popover closes it, and Escape does (focus back on the button)
+  // a press outside the button and the popover closes it, and Escape does (focus back on the button); the toast's
+  // Undo is part of what the popover just did, so pressing it leaves the popover open for the next try
   useEffect(() => {
     if (!open) return;
     const down = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+      const at = e.target as Element;
+      if (!wrap.current?.contains(at) && !at.closest?.('.toasts')) setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
