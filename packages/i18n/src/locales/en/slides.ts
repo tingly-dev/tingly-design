@@ -154,7 +154,7 @@ export default {
     transition: 'Transition',
     transitionLabel: 'Transition when leaving this slide',
     skip: 'Skip when presenting',
-    check: 'Format check',
+    check: 'Problems',
     valid: 'This slide fits the slide format.',
   },
   deckProps: {

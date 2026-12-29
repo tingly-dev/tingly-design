@@ -163,7 +163,7 @@ A dashboard can also **play** (`.design/dashboard-visual-short.md`): a "visual s
 
 ### Animated GIFs
 
-An animated GIF is a picture everywhere and a clip in motion: a scene's `<img src="uploads/x.gif">` starts when it enters and shows the frame of the moment (`animateScene` → `sandbox/src/gifSync.ts` over core's `gif.ts`: `parseGif`, `composeGif`, `gifFrameAt`; the file's own loop count, `data-gif="loop|once"` overrides, the `src` and the file never touched, a file it cannot read plays on its own and is listed under Check), so seeking, the exact renderer, the HTML player and every export draw the same frame; in slides and docs it is an ordinary picture (a still in PNG exports), and a doc takes images dropped, pasted or imported (`docsImport` accepts `image`, `putPictures` in `DocEditor.tsx`). `.design/gif-images.md`, `pnpm e2e gif`.
+An animated GIF is a picture everywhere and a clip in motion: a scene's `<img src="uploads/x.gif">` starts when it enters and shows the frame of the moment (`animateScene` → `sandbox/src/gifSync.ts` over core's `gif.ts`: `parseGif`, `composeGif`, `gifFrameAt`; the file's own loop count, `data-gif="loop|once"` overrides, the `src` and the file never touched, a file it cannot read plays on its own and is listed under Problems), so seeking, the exact renderer, the HTML player and every export draw the same frame; in slides and docs it is an ordinary picture (a still in PNG exports), and a doc takes images dropped, pasted or imported (`docsImport` accepts `image`, `putPictures` in `DocEditor.tsx`). `.design/gif-images.md`, `pnpm e2e gif`.
 
 ### Deck to motion
 

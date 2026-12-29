@@ -15,7 +15,7 @@ export default {
     speed: 'Speed',
     importLabel: 'motion',
     issuesHint: 'Timing problems',
-    issues: 'Check',
+    issues: 'Problems',
   },
   vector: {
     done: 'Saved {{name}}',
@@ -310,7 +310,7 @@ export default {
     scroll: 'Scroll',
     scrollHint: 'The page is read by scrolling (data-scroll): the layout’s height, the frame’s height and how many px of scroll are one second, as “7200px 900px 200”. The scene’s length follows it.',
     scrollBad: 'Not a scroll: {{detail}}',
-    check: 'Check',
+    check: 'Problems',
     valid: 'This scene fits the format, and its timing has no problems.',
   },
   motionProps: {

@@ -72,7 +72,7 @@ async def main():
         await pg.locator('.msoundclip').click()
         await expect(pg.locator('input[aria-label="Start"]')).to_be_visible()
         check('off: the inspector shows no score panel', await pg.locator('.scorepanel').count() == 0)
-        await pg.locator('button[aria-label="Check"]').click()
+        await pg.locator('button[aria-label="Problems"]').click()
         await expect(pg.locator('.missues')).to_contain_text('is not a path like audio/music.mp3', timeout=8000)
         check('off: the score is named as a path that is not a sound', True)
 
@@ -103,7 +103,7 @@ async def main():
         bad = dict(SCORE, parts=[dict(SCORE['parts'][0], chords='i ZZ')] + SCORE['parts'][1:])
         json.dump(bad, open(PROJ + '/scores/theme.score.json', 'w'))
         await pg.wait_for_timeout(1500)
-        await pg.locator('button[aria-label="Check"]').click()
+        await pg.locator('button[aria-label="Problems"]').click()
         await expect(pg.locator('.missues')).to_contain_text('parts[0].chords', timeout=8000)
         check('on: a wrong chord is named with its field', True)
         json.dump(SCORE, open(PROJ + '/scores/theme.score.json', 'w'))

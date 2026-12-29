@@ -171,7 +171,7 @@ export interface MotionAudio {
 
 已经有：
 
-- **Claude Code**：读 `.claude/skills/motion/SKILL.md`，写整个场景 / 项目；能读批注、时间表、尺寸、封面、速度等设置。
+- **Claude Code**：读 `.claude/skills/motion/SKILL.md`，写整个场景 / 项目；能读备注、时间表、尺寸、封面、速度等设置。
 - **deck → motion**：`packages/core/src/deckToMotion.ts` 把幻灯片转成新动效项目：页→场景、`data-build-in`→定时 `data-in`、转场 / 备注 / 隐藏页 / 图片的映射，写 `CONVERSION.md`（`.design/deck-to-motion.md`）。
 - **检查**：`checkScene` 报退出早于入场、文字在屏不足 0.8 秒、embed 缺 `data-seek` 等（`packages/core/src/motion.ts:548-626`）。
 - **工程**：纯文件、git、改动记录、阶段、实时指针、Review 批注；还没有实时多人协作。

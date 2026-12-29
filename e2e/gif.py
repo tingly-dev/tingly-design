@@ -161,7 +161,7 @@ async def main():
             write(f'{MOTION}/uploads/bad.gif', 'not a gif at all')
             write(f'{MOTION}/scenes/s1.html', SCENE.format(extra='').replace('<h1', '<img id="bad" src="uploads/bad.gif" style="position:absolute;left:600px;top:100px;width:100px;height:100px"><h1'))
             await expect(stage.locator('#bad')).to_have_count(1)
-            await pg.get_by_role('button', name=re.compile('^Check')).click()
+            await pg.get_by_role('button', name=re.compile('^Problems')).click()
             await expect(pg.locator('.missues')).to_contain_text('GIF is damaged or not a picture the browser can draw')
             check('motion: a .gif that is damaged or not a picture is reported among the piece\'s issues', True)
             # one cut short but still drawable by the browser is said to play on its own, out of step
@@ -170,7 +170,7 @@ async def main():
             await expect(stage.locator('#cut')).to_have_count(1)
             await expect(pg.locator('.missues')).to_contain_text('cannot be read to follow the timeline')
             check('motion: a GIF cut short but still drawable is said to play on its own, out of step', True)
-            await pg.get_by_role('button', name=re.compile('^Check')).click()
+            await pg.get_by_role('button', name=re.compile('^Problems')).click()
             write(f'{MOTION}/scenes/s1.html', SCENE.format(extra=''))
             os.remove(path(MOTION, 'uploads', 'bad.gif'))
             os.remove(path(MOTION, 'uploads', 'cut.gif'))

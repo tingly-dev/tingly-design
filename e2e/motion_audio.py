@@ -165,7 +165,7 @@ async def main():
         os.remove(os.path.join(PROJ, motion()['audio'][0]['src']))
         await pg.reload()
         await expect(pg.locator('.dashtitle')).to_have_text('zz-motion-audio')
-        await pg.locator('button[aria-label="Check"]').click()
+        await pg.locator('button[aria-label="Problems"]').click()
         await expect(pg.locator('.missues')).to_contain_text('is not in the project', timeout=8000)
 
         check('no page errors', not errs, '\n'.join(errs[:5]))
