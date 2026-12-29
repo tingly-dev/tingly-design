@@ -254,15 +254,16 @@ async def main():
         await pg.keyboard.press('ControlOrMeta+Enter')
         check('text tool inserts and edits a paragraph', await wait_for(lambda: '>用文字工具加的</p>' in src()))
 
-        # --- artboard: rename, tweaks, code tab --------------------------------
+        # --- artboard: rename, its values in Content, style declarations in Properties ----
         await pg.keyboard.press('Escape')
         strip = pg.locator('[data-board="Main.dc.html"] .strip .t')
         await strip.dblclick()
         await pg.locator('[data-board="Main.dc.html"] .strip input').fill('Team settings v2')
         await pg.keyboard.press('Enter')
         check('rename artboard from its name strip', await wait_for(lambda: canvas()['boards']['Main.dc.html'].get('title') == 'Team settings v2'))
-        await pg.locator('.panel [role="tab"]', has_text='微调').click()
-        await pg.locator('.swatches button[aria-label="#15803d"]').click()
+        # the Tweaks tab is folded into Content, which lists the selected artboard's values first
+        await pg.locator('.panel [role="tab"]', has_text='内容').click()
+        await pg.locator('.content-pane .swatches button[aria-label="#15803d"]').first.click()
         check('tweak swatch rewrites data-props', await wait_for(lambda: '"accent":{"editor":"color","default":"#15803d"' in src()))
         await main.locator('h1').click()
         # the element's style declarations are a section of Properties (the Code tab is now Files)
