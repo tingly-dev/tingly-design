@@ -134,14 +134,15 @@ async def main():
         check('a failed source shows as failed on the page, and its calc too', 'no file data/nope.json' in await pg.locator('.sproblems').inner_text())
         check('…stamped on its marks', await fr.locator('#takeaway b[data-source=goal]').first.get_attribute('data-dash-source-state') == 'error')
 
-        # --- code panel ------------------------------------------------------------------------------
-        await pg.locator('.dashbar button[aria-label="代码"]').click()
-        check('the code pane replaces the sources pane (one side pane at a time)', await pg.locator('.dashbar button[data-pane=code]').get_attribute('aria-pressed') == 'true' and await pg.locator('.dashbar button[data-pane=sources]').get_attribute('aria-pressed') == 'false')
-        ed = pg.locator('textarea.dashcode')
+        # --- files pane (the page's source, editable) ------------------------------------------------------------------------------
+        await pg.locator('.dashbar button[aria-label="文件"]').click()
+        check('the files pane replaces the sources pane (one side pane at a time)', await pg.locator('.dashbar button[data-pane=files]').get_attribute('aria-pressed') == 'true' and await pg.locator('.dashbar button[data-pane=sources]').get_attribute('aria-pressed') == 'false')
+        await expect(pg.locator('.filestab .fview')).to_have_attribute('data-path', 'files/index.html')
+        ed = pg.locator('.filestab .fview textarea.fsource')
         await ed.fill(read(page).replace('<h1>Gateway usage</h1>', '<h1>Gateway usage overview</h1>'))
         await ed.press('Control+s')
         ok = await wait_for(lambda: '<h1>Gateway usage overview</h1>' in read(page))
-        check('the code panel saves the page', ok)
+        check('the files pane saves the page', ok)
         await expect(fr.locator('h1')).to_have_text('Gateway usage overview')
 
         # --- the page frame's hand-over: a burst of writes, a language change, the old page retired ------------

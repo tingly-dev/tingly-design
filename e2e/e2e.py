@@ -265,13 +265,14 @@ async def main():
         await pg.locator('.swatches button[aria-label="#15803d"]').click()
         check('tweak swatch rewrites data-props', await wait_for(lambda: '"accent":{"editor":"color","default":"#15803d"' in src()))
         await main.locator('h1').click()
-        await pg.locator('.panel [role="tab"]', has_text='代码').click()
+        # the element's style declarations are a section of Properties (the Code tab is now Files)
+        await pg.locator('.panel [role="tab"]', has_text='属性').click()
         await expect(pg.locator('.decl .p', has_text='font-size').first).to_be_visible()
         await expect(pg.locator('.from', has_text='body')).to_be_visible()
-        check('code tab lists declarations and inherited values', True)
+        check('properties list declarations and inherited values', True)
         await pg.locator('input[aria-label="添加样式声明"]').fill('letter-spacing: 1px;')
         await pg.locator('input[aria-label="添加样式声明"]').press('Enter')
-        check('code tab adds a declaration', await wait_for(lambda: re.search(r'<h1 style="[^"]*letter-spacing:1px', src()) is not None))
+        check('properties add a declaration', await wait_for(lambda: re.search(r'<h1 style="[^"]*letter-spacing:1px', src()) is not None))
         await pg.locator('.panel [role="tab"]', has_text='属性').click()
 
         # --- pages ------------------------------------------------------------

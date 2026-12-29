@@ -219,13 +219,14 @@ async def main():
         subprocess.run(['git', 'checkout', '--', 'projects/tingly-design-intro-slides/slides/powerups.html'], cwd=REPO)
         await expect(pg.locator('.issues')).to_have_count(0)
 
-        # --- jQuery runs on a slide too, from the Code tab ---------------------------------
+        # --- jQuery runs on a slide too, from the Files tab ---------------------------------
         await pg.keyboard.press('Escape')
-        # the reverted file reloads the deck: pick the slide again so the Code tab shows it, not the cover
+        # the reverted file reloads the deck: pick the slide again so the Files tab shows it, not the cover
         await pg.locator('.thumb[data-slide="powerups"]').click()
         await expect(pg.locator('.thumb.on')).to_have_attribute('data-slide', 'powerups')
-        await pg.locator('.panel [role="tab"]', has_text='代码').click()
-        await expect(pg.locator('.panel textarea[aria-label="幻灯片源文件"]')).to_have_value(re.compile('<h2'))
+        await pg.locator('.panel [role="tab"]', has_text='文件').click()
+        await expect(pg.locator('.filestab .fview')).to_have_attribute('data-path', 'slides/powerups.html')
+        await expect(pg.locator('.filestab .fview pre.fsource')).to_contain_text('<h2')
         await pg.locator('.jqbox textarea').fill("$('h2').css('color', '#ff5c8a')")
         await pg.locator('.jqbox button', has_text='执行').click()
         ok = await wait_for(lambda: '#ff5c8a' in src('slides/powerups.html'))

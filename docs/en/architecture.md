@@ -5,7 +5,7 @@
 ```
             ┌──────── single source of truth: the files under projects/<name>/ (each with a version) ────────┐
             │                                                                                                │
-  Direct edits (seconds)     jQuery in the Code tab (seconds)     Claude Code (minutes)      Terminal / git
+  Direct edits (seconds)     jQuery in the Files tab (seconds)    Claude Code (minutes)      Terminal / git
   DOM ops → write-back       jQuery on a sandboxed copy → write-back  edits files                edits files
             │                                                           │                          │
             └──────────── shared journal: who changed what, when ←── file watcher ─────────────────────┘
@@ -26,7 +26,7 @@ When an edit finishes, the copy is compared with the original syntax tree to pro
 - children were added, removed or reordered: rewrite the parent's inside, copying untouched children from the original text instead of re-serializing them;
 - styles are edited as text rather than through the CSSOM, so a declaration with a hole such as `background:{{r.bg}}` is never lost.
 
-Human operations (`applyHumanOps`), jQuery typed in the Code tab (`JQuerySession`) and replays after a conflict all go through this one engine.
+Human operations (`applyHumanOps`), jQuery typed in the Files tab (`JQuerySession`) and replays after a conflict all go through this one engine.
 
 ## 3. Claude Code writes the files, and one dialog says through which connection
 

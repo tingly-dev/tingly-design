@@ -7,10 +7,10 @@ import { sideWidth, type SideId } from './sideWidth';
  * The panes a kind's editor can open in its right column: at most one at a time. `chat` is the
  * conversation, the Agent tab of that column (.design/chat-panel.md).
  */
-export type PaneId = 'inspector' | 'review' | 'sources' | 'code' | 'comments' | 'chat';
+export type PaneId = 'inspector' | 'review' | 'sources' | 'files' | 'comments' | 'chat';
 
 /** The views inside the right column's inspector: one tab each (.design/right-panel.md). */
-export type PanelTab = 'props' | 'code' | 'files' | 'content' | 'effects';
+export type PanelTab = 'props' | 'files' | 'content' | 'effects';
 
 /**
  * Which of its own panes a kind has. The state is one value in the store (`pane`), remembered per
@@ -24,7 +24,7 @@ export const KIND_PANE_IDS: Record<ProjectKind, Exclude<PaneId, 'chat'>[]> = {
   slides: ['inspector', 'review'],
   motion: ['inspector', 'review'],
   'design-system': [],
-  dashboard: ['sources', 'code'],
+  dashboard: ['sources', 'files'],
   docs: ['comments'],
 };
 
@@ -42,7 +42,7 @@ export function paneIds(kind: ProjectKind): PaneId[] {
 
 /**
  * The tabs of a kind's right column when the inspector is not the one drawing them: a doc's
- * Comments, a dashboard's Sources and Code, and the Agent tab in every kind. Agent comes first in every
+ * Comments, a dashboard's Sources and Files, and the Agent tab in every kind. Agent comes first in every
  * strip (canvas, slides and motion put it before the inspector's own tabs); a review replaces the
  * column and has no tab.
  */
@@ -123,7 +123,8 @@ function takeOldChat(): boolean {
 export function initialPane(kind: ProjectKind): PaneId | null {
   const ids = paneIds(kind);
   if (takeOldChat() && ids.includes('chat')) return 'chat';
-  const saved = readPref(paneKey(kind));
+  // a dashboard's Code pane is its Files tab now (.design/side-tabs.md)
+  const saved = kind === 'dashboard' && readPref(paneKey(kind)) === 'code' ? 'files' : readPref(paneKey(kind));
   if (saved === 'none') return null;
   if (saved && (ids as string[]).includes(saved)) return saved as PaneId;
   // the inspector used to remember its own on / off

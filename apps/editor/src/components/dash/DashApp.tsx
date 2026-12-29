@@ -33,7 +33,7 @@ import { fileStem } from '../../imageExport';
 import { pdfHint, printWindow, savePdf, useDirectPdf } from '../../pdfExport';
 import { AskClaude } from '../AskClaude';
 import { SourcesPanel } from './Sources';
-import { CodePanel } from './CodePanel';
+import { FilesPanel } from './FilesPanel';
 import { KindJournal } from '../KindOverlays';
 import { ChatColumn } from '../ChatPane';
 import { replaceUrl } from '../../host';
@@ -192,7 +192,7 @@ function PageFrame() {
         // a frame on stage that loaded again by itself (a language change) is handed its page again; what the old one reported is gone
         else if (st.pending === null) useDash.setState({ report: null, derived: {} });
         const pane = useStore.getState().pane;
-        w.postMessage({ dc: 'dash-page', files: pageFiles(), datasets: ids.current, params: d.params, theme: d.theme, link: decodeURIComponent(location.hash.slice(1)), mode: d.mode, lang: dashLang(parseDash(display(useStore.getState(), DASH_INDEX))), hold: pane === 'sources' || pane === 'code', foot: footNow() }, '*');
+        w.postMessage({ dc: 'dash-page', files: pageFiles(), datasets: ids.current, params: d.params, theme: d.theme, link: decodeURIComponent(location.hash.slice(1)), mode: d.mode, lang: dashLang(parseDash(display(useStore.getState(), DASH_INDEX))), hold: pane === 'sources' || pane === 'files', foot: footNow() }, '*');
         return;
       }
       if (m.dc === 'dash-declared') {
@@ -356,8 +356,8 @@ export function DashApp() {
     resetDash();
   }, [project]);
   useFoot();
-  // a page that plays (a visual short) holds still while its sources or code are open beside it
-  const looking = side === 'sources' || side === 'code';
+  // a page that plays (a visual short) holds still while its sources or files are open beside it
+  const looking = side === 'sources' || side === 'files';
   useEffect(() => {
     postFrame({ dc: 'dash-hold', on: looking });
   }, [looking]);
@@ -375,7 +375,7 @@ export function DashApp() {
   }, []);
 
   return (
-    <div className={`app dash${side === 'sources' || side === 'code' || side === 'chat' ? ' with-side' : ''}`} data-mode={mode}>
+    <div className={`app dash${side === 'sources' || side === 'files' || side === 'chat' ? ' with-side' : ''}`} data-mode={mode}>
       <KindTopBar
         title={{ value: index.title, label: t('dash.title.nameLabel'), hint: t('dash.title.renameHint'), onRename: (v) => editDash((d) => (d.title = v), 'dashboard renamed') }}
         theme={{ hint: t('dash.bar.themeHint'), preview: { options: [{ id: 'light', label: t('dash.bar.light') }, { id: 'dark', label: t('dash.bar.dark') }], value: theme, onChange: (v) => setTheme(v as 'light' | 'dark') } }}
@@ -416,7 +416,7 @@ export function DashApp() {
         />
       </main>
       {side === 'sources' && <SourcesPanel />}
-      {side === 'code' && <CodePanel />}
+      {side === 'files' && <FilesPanel />}
       {side === 'chat' && <ChatColumn kind="dashboard" />}
       <Watch />
       <KindJournal />

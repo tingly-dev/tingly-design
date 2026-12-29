@@ -24,7 +24,6 @@ export default {
     dataModeHint: 'Data mode: click a number, chart or table to see where it comes from. Esc to exit.',
     light: 'Light',
     dark: 'Dark',
-    code: 'Code',
   },
   title: {
     nameLabel: 'Dashboard name',
@@ -49,13 +48,6 @@ export default {
     row: ', row {{row}}',
     at: ' (inside #{{at}})',
     open: 'Open in Sources: {{id}}.',
-  },
-  code: {
-    label: 'Code',
-    file: 'File',
-    unsaved: 'Unsaved. ⌘S to save.',
-    edit: 'Edit {{path}}',
-    badJson: '{{path}} is not valid JSON: {{message}}',
   },
   status: {
     ok: 'Loaded',

@@ -69,7 +69,7 @@ export const COMMANDS = [
     id: 'view.pane',
     group: 'view',
     kinds: ['design', 'slides', 'motion', 'dashboard', 'docs'],
-    keywords: ['panel', 'sidebar', 'inspector', 'properties', 'comments', 'sources', 'code', 'show', 'hide', 'toggle'],
+    keywords: ['panel', 'sidebar', 'inspector', 'properties', 'comments', 'sources', 'files', 'code', 'show', 'hide', 'toggle'],
   },
   { id: 'present.start', group: 'view', kinds: ['slides'], keywords: ['present', 'presentation', 'slideshow', 'play', 'fullscreen'] },
   { id: 'export.pdf', group: 'export', kinds: ['design', 'slides', 'docs', 'dashboard'], keywords: ['export', 'save', 'pdf', 'download'] },

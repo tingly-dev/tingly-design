@@ -37,7 +37,7 @@ const PANE_KEY = {
   inspector: 'common.pane.inspector',
   review: 'review.pane.label',
   sources: 'dash.sources.label',
-  code: 'dash.bar.code',
+  files: 'panel.tabs.files',
   comments: 'docs.comments.title',
   chat: 'common.pane.chat',
 } as const satisfies Record<PaneId, string>;

@@ -9,7 +9,7 @@ import { togglePane, useStore } from '../store';
 import { isRunning } from '../store/agent';
 import { useDash } from './dash/dash';
 import { useComments, useCurrentTab } from './docs/docs';
-import { CodeI, Conversation, Database, Message, Panel, ReviewI, Spinner } from './icons';
+import { Conversation, FilesI, Database, Message, Panel, ReviewI, Spinner } from './icons';
 import { BarButton } from './BarButton';
 
 /** How a pane is offered in the top bar: its icon, its names and the count it wears. */
@@ -60,7 +60,7 @@ const PANE_DEF: Record<Exclude<PaneId, 'chat'>, PaneDef> = {
   inspector: { icon: <Panel />, label: (t) => t('common.pane.inspector'), hint: (t) => t('common.pane.inspectorHint') },
   review: { icon: <ReviewI />, label: (t) => t('review.pane.label'), hint: (t) => t('review.pane.hint'), Badge: ReviewBadge },
   sources: { icon: <Database />, label: (t) => t('dash.sources.label'), Badge: SourcesBadge },
-  code: { icon: <CodeI />, label: (t) => t('dash.bar.code') },
+  files: { icon: <FilesI />, label: (t) => t('panel.tabs.files') },
   comments: { icon: <Message />, label: (t) => t('docs.comments.title'), Badge: CommentsBadge },
 };
 

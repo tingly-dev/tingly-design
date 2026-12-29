@@ -503,6 +503,99 @@
   color: var(--muted);
 }
 
+/* the Files tab: the tree, or one file opened in place (.design/side-tabs.md) */
+
+.filestab {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.filestab .fview {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.filestab .fvhead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.filestab .fback {
+  gap: 2px;
+  padding-left: 4px;
+}
+
+.filestab .fbackch {
+  display: inline-flex;
+  transform: rotate(180deg);
+}
+
+.filestab .fvpath {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.filestab .fvbody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+
+.filestab pre.fsource {
+  flex: 1 0 auto;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-2);
+  font: 12px/1.6 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink);
+}
+
+.filestab .fmark {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.filestab textarea.fsource {
+  flex: 1;
+  min-height: 240px;
+  resize: none;
+  white-space: pre;
+}
+
+.filestab .fvsave {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.filestab .fvimg {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
 /* the preview dialog opened from the list */
 
 .ldialog.files-preview {

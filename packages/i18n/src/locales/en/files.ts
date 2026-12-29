@@ -12,6 +12,15 @@ export default {
     noPreview: 'No preview for this kind of file.',
     truncated: 'Only the first {{limit}} are shown.',
   },
+  view: {
+    back: 'Files',
+    backLabel: 'Back to the file list',
+    source: 'Source of {{path}}',
+    edit: 'Edit {{path}}',
+    unsaved: 'Unsaved. ⌘S to save.',
+    badJson: '{{path}} is not valid JSON: {{message}}',
+    loadFailed: 'Could not read {{path}}.',
+  },
   copied: 'Copied {{path}}.',
   placed: 'Placed {{name}}.',
 };

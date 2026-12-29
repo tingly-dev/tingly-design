@@ -859,8 +859,21 @@
     "design-system": "core 单测覆盖 tokens 的提议与合并；e2e 暂未走设计系统里改 token",
     "motion": "core 单测覆盖新格式的提议规则；e2e 暂未走动效的“添加尺寸”"
   },
-  "文件面板": {
+  "文件页签": {
     "design": [
+      "files"
+    ],
+    "slides": [
+      "files"
+    ],
+    "design-system": [
+      "ds"
+    ],
+    "dashboard": [
+      "files",
+      "dash"
+    ],
+    "motion": [
       "files"
     ]
   },

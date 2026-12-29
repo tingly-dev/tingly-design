@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uniqueNoteId } from '@dc/core';
 import { api, canCallApi } from '../../api';
-import { toast, useStore } from '../../store';
+import { canReadEntries } from '../../sdk/actions';
+import { display, toast, useStore } from '../../store';
 import { editCanvas } from '../../editEngine';
 import { RowMenu } from '../RowMenu';
 import { MenuItem } from '../Menu';
-import { Dialog } from '../Dialog';
 import { EmptyState, SidebarSection } from '../../ui/sidebar';
 import { FilePdf, FileText, FileZip } from '../icons';
 import { download } from '../../local';
@@ -20,14 +20,14 @@ interface Entry {
   mtime: number;
 }
 
-const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'];
-const TEXT_EXTS = ['md', 'txt', 'json', 'csv', 'tsv', 'css', 'js', 'mjs', 'html', 'svg', 'xml', 'yml', 'yaml'];
+export const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'];
+export const TEXT_EXTS = ['md', 'txt', 'json', 'csv', 'tsv', 'css', 'js', 'mjs', 'html', 'svg', 'xml', 'yml', 'yaml'];
 const direct = (path: string) => /^(uploads|assets|data|fonts|ds)\//.test(path);
 const canPutOnCanvas = (path: string) => canCallApi('put') && (direct(path) || canCallApi('upload'));
 const IMAGE_MAX = 800;
-const TEXT_LIMIT = 200_000;
+export const TEXT_LIMIT = 200_000;
 
-const ext = (path: string) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+export const ext = (path: string) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
 
 /** An image's real size; an unreadable one draws at the default note size. */
 function sizeOfUrl(url: string): Promise<{ w: number; h: number }> {
@@ -40,23 +40,26 @@ function sizeOfUrl(url: string): Promise<{ w: number; h: number }> {
 }
 
 /**
- * The canvas's files list: the project folder as it is on disk — what the person
- * brought in, what a tool just wrote, beside the editor's own files. It is a tab of
- * the right panel (.design/files-pane.md): list, preview and copy path are
- * kind-neutral, "put on canvas" is the canvas step. A design system shows the same list as its
- * Files page (`place` off), with the files its page writes marked as generated.
+ * The project folder as it is on disk — what the person brought in, what a tool just wrote,
+ * beside the editor's own files: the tree of the Files tab (`FilesTab`, .design/side-tabs.md), which
+ * opens a file in place through `onOpen`. List, download and copy path are kind-neutral, "put on
+ * canvas" is the canvas step (`place`). A design system marks the files its page writes as generated.
+ * A backend that cannot list the folder shows the files the editor holds.
  */
-export function FilesPane({ place = true, generated }: { place?: boolean; generated?: (path: string) => boolean } = {}) {
+export function FilesPane({ place = true, generated, onOpen }: { place?: boolean; generated?: (path: string) => boolean; onOpen: (path: string) => void }) {
   const { t } = useTranslation();
   const canPlace = (path: string) => place && canPutOnCanvas(path);
   const project = useStore((s) => s.project);
   // the editor already merges every folder event (an edit, an upload, an outside write) into this number
   const assetRev = useStore((s) => s.assetRev);
-  const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [listed, setEntries] = useState<Entry[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [preview, setPreview] = useState<Entry | null>(null);
+  const listable = canReadEntries();
+  const held = useStore((s) => (listable ? '' : Object.keys(s.files).sort().join('\n')));
+  const entries: Entry[] | null = listable ? listed : held.split('\n').filter(Boolean).map((path) => ({ path, size: display(useStore.getState(), path)?.length ?? 0, mtime: 0 }));
 
   useEffect(() => {
+    if (!listable) return;
     let alive = true;
     api.entries(project!)
       .then((r) => {
@@ -70,7 +73,7 @@ export function FilesPane({ place = true, generated }: { place?: boolean; genera
     return () => {
       alive = false;
     };
-  }, [project, assetRev]);
+  }, [project, assetRev, listable]);
 
   const putOnCanvas = async (e: Entry) => {
     const s = useStore.getState();
@@ -118,7 +121,7 @@ export function FilesPane({ place = true, generated }: { place?: boolean; genera
     const name = e.path.split('/').pop()!;
     rows.push(
       <div className="frow" key={e.path}>
-        <button className="fname" onClick={() => setPreview(e)} title={e.path}>
+        <button className="fname" onClick={() => onOpen(e.path)} title={e.path}>
           {IMAGE_EXTS.includes(ext(e.path)) ? (
             <img className="fthumb" src={api.entryUrl(project!, e.path)} alt="" loading="lazy" />
           ) : ext(e.path) === 'pdf' ? (
@@ -187,60 +190,6 @@ export function FilesPane({ place = true, generated }: { place?: boolean; genera
           ))
         )}
       </div>
-      {preview && <FilePreview project={project!} entry={preview} onPlace={canPlace(preview.path) ? () => void putOnCanvas(preview) : undefined} onDownload={() => void downloadEntry(preview)} onClose={() => setPreview(null)} />}
     </div>
-  );
-}
-
-/** A file opened from the list: pictures drawn, text read only, the rest pointed at a new window. */
-function FilePreview({ project, entry, onPlace, onDownload, onClose }: { project: string; entry: Entry; onPlace?: () => void; onDownload: () => void; onClose: () => void }) {
-  const { t } = useTranslation();
-  const name = entry.path.split('/').pop()!;
-  const kind = IMAGE_EXTS.includes(ext(entry.path)) ? 'image' : TEXT_EXTS.includes(ext(entry.path)) ? 'text' : 'other';
-  const [text, setText] = useState<string | null>(null);
-  const [truncated, setTruncated] = useState(false);
-  useEffect(() => {
-    if (kind !== 'text') return;
-    let alive = true;
-    api.entryBytes(project, entry.path)
-      .then((buf) => {
-        if (!alive) return;
-        const s = new TextDecoder().decode(new Uint8Array(buf));
-        setTruncated(s.length > TEXT_LIMIT);
-        setText(s.length > TEXT_LIMIT ? s.slice(0, TEXT_LIMIT) : s);
-      })
-      .catch(() => {
-        if (alive) setText('');
-      });
-    return () => {
-      alive = false;
-    };
-  }, [project, entry.path, kind]);
-  return (
-    <Dialog label={name} className="files-preview" onClose={onClose}>
-      {kind === 'image' ? (
-        <img src={api.entryUrl(project, entry.path)} alt={name} />
-      ) : kind === 'text' ? (
-        <pre>{text ?? ''}</pre>
-      ) : (
-        <div className="fp-none">{t('files.preview.noPreview')}</div>
-      )}
-      {truncated && <div className="fp-trunc">{t('files.preview.truncated', { limit: TEXT_LIMIT.toLocaleString() })}</div>}
-      <div className="fp-foot">
-        <span>{fmtSize(entry.size)}</span>
-        <span style={{ flex: 1 }} />
-        {kind === 'image' && onPlace && (
-          <button className="btn sm" onClick={onPlace}>
-            {t('files.menu.putOnCanvas')}
-          </button>
-        )}
-        <button className="btn sm outline" onClick={onDownload}>
-          {t('files.menu.download')}
-        </button>
-        <a className="btn sm outline" href={api.entryUrl(project, entry.path)} target="_blank" rel="noopener">
-          {t('files.preview.openNew')}
-        </a>
-      </div>
-    </Dialog>
   );
 }

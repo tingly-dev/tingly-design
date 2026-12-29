@@ -25,7 +25,7 @@ test('the conversation is an Agent tab of every kind’s right column when the b
   }
   // first in every strip, so a narrow column that scrolls its tabs still shows it
   assert.deepEqual(columnPanes('docs'), ['chat', 'comments']);
-  assert.deepEqual(columnPanes('dashboard'), ['chat', 'sources', 'code']);
+  assert.deepEqual(columnPanes('dashboard'), ['chat', 'sources', 'files']);
   assert.deepEqual(columnPanes('design-system'), ['chat']);
 });
 
