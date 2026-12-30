@@ -96,7 +96,7 @@
   gap: 2px;
   height: 28px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-md);
   user-select: none;
   white-space: nowrap;
 }
@@ -125,7 +125,7 @@
   border: 1px solid var(--accent);
   border-radius: 4px;
   padding: 0 4px;
-  font-size: 13px;
+  font-size: var(--font-size-md);
   background: var(--panel);
   color: var(--ink);
 }
@@ -149,7 +149,7 @@
   height: 18px;
   padding: 0 6px;
   border-radius: 9px;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   background: var(--panel);
   color: var(--muted);
   border: 1px solid var(--line);
@@ -217,8 +217,8 @@
   border-radius: 4px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
   line-height: 18px;
   white-space: nowrap;
   pointer-events: none;
@@ -306,7 +306,7 @@
   height: 26px;
   border: 0;
   background-color: var(--panel-2);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 0 22px 0 6px;
 }
 
@@ -365,7 +365,7 @@
   box-sizing: border-box;
   background: #fff;
   border: 1.5px solid var(--accent);
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 
@@ -383,7 +383,7 @@
   border-radius: 10px;
   box-shadow: var(--float-shadow);
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -399,7 +399,7 @@
   height: 26px;
   border: 0;
   background: var(--panel-2);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 0 22px 0 6px;
 }
 
@@ -412,7 +412,7 @@
 
 .cropbar-info {
   color: var(--muted);
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
   padding: 0 3px;
 }
 
@@ -492,7 +492,7 @@
   flex: none;
   font-size: 10px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--line);
   color: var(--muted);
 }
@@ -525,7 +525,7 @@
   gap: 4px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 .filestab .fback {
@@ -565,7 +565,7 @@
   border: 1px solid var(--line);
   border-radius: var(--r);
   background: var(--panel-2);
-  font: 12px/1.6 var(--mono);
+  font: var(--font-size-sm)/1.6 var(--mono);
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--ink);
@@ -574,7 +574,7 @@
 .filestab .fmark {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: inherit;
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
 }
 
 .filestab textarea.fsource {
@@ -614,7 +614,7 @@
   margin: 0;
   max-height: 60vh;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -622,7 +622,7 @@
 
 .files-preview .fp-none {
   padding: 24px 0;
-  font-size: 13px;
+  font-size: var(--font-size-md);
   color: var(--muted);
   text-align: center;
 }
@@ -651,7 +651,7 @@
   position: absolute;
   pointer-events: none;
   border: 2px solid var(--accent);
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 

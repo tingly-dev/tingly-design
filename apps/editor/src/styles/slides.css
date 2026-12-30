@@ -99,7 +99,7 @@
   width: 14px;
   flex: none;
   text-align: right;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   color: var(--faint);
   padding-top: 2px;
 }
@@ -107,7 +107,7 @@
 
 .thumb.on .num {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 
@@ -222,10 +222,10 @@
   height: 56px;
   resize: vertical;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   padding: 6px 10px;
   background: var(--panel);
-  font-size: 13px;
+  font-size: var(--font-size-md);
   color: var(--ink-2);
 }
 
@@ -243,11 +243,11 @@
 
 .issues .ibtn {
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 2px 8px;
   background: var(--warn-soft);
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
@@ -263,7 +263,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -285,7 +285,7 @@
 .issues li,
 .issue-list li {
   padding: 4px 6px 4px 18px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   cursor: pointer;
   position: relative;
 }
@@ -331,7 +331,7 @@
 
 
 .iconpick .tb {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   justify-content: flex-start;
 }
 
@@ -480,8 +480,8 @@
 
 .phelp h2 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-semibold);
 }
 
 
@@ -528,10 +528,10 @@
   transform: translateX(-50%);
   z-index: 6;
   padding: 6px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   background: rgba(20, 20, 22, 0.9);
   color: #fff;
-  font-size: 14px;
+  font-size: var(--font-size-base);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -593,14 +593,14 @@
   color: #e9e7e1;
   padding: 20px;
   overflow: auto;
-  font-size: 18px;
+  font-size: var(--font-size-lead);
   line-height: 1.6;
   white-space: pre-wrap;
 }
 
 
 .pn-h {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: #9a9892;
   margin-bottom: 12px;
 }
@@ -619,7 +619,7 @@
   border-radius: 10px;
   background: rgba(30, 30, 32, 0.85);
   color: #ddd;
-  font-size: 13px;
+  font-size: var(--font-size-md);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -694,7 +694,7 @@
   grid-template-rows: auto 1fr auto;
   background: #111114;
   color: #e9e7e1;
-  font-size: 14px;
+  font-size: var(--font-size-base);
   overflow: hidden;
 }
 
@@ -709,8 +709,8 @@
 
 
 .pc-title {
-  font-weight: 600;
-  font-size: 16px;
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-title);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -734,7 +734,7 @@
 .pc-clock {
   font-variant-numeric: tabular-nums;
   font-size: 22px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   min-width: 76px;
   text-align: right;
 }
@@ -773,7 +773,7 @@
   top: 0;
   left: 0;
   z-index: 1;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #8f8d87;
@@ -809,7 +809,7 @@
 
 .pc-noteshead {
   flex: none;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #8f8d87;
@@ -818,7 +818,7 @@
 
 
 .pc-notesbody {
-  font-size: 18px;
+  font-size: var(--font-size-lead);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow: auto;
@@ -851,7 +851,7 @@
 
 
 .pc-hint {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: #b9b7b0;
   max-width: 60%;
   text-align: right;
@@ -887,13 +887,13 @@
   gap: 8px;
   padding: 6px 10px;
   border: 1px solid var(--accent);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   background: var(--hover);
   font-size: 12.5px;
 }
 
 .layoutbar .lt {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--ink);
 }
 
@@ -977,7 +977,7 @@
   gap: 2px;
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   background: var(--panel);
   padding: 8px 10px;
   cursor: pointer;
@@ -998,8 +998,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
 }
 
 .lp-meta {
@@ -1010,9 +1010,9 @@
 .lp-badge {
   padding: 0 5px;
   border: 1px solid currentColor;
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--accent);
 }
 
@@ -1033,7 +1033,7 @@
 }
 
 .lp-preview .sframe {
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   box-shadow: 0 0 0 1px var(--line);
 }
 
@@ -1041,7 +1041,7 @@
   pointer-events: none;
   padding: 40px 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-md);
   text-align: center;
 }
 
@@ -1070,7 +1070,7 @@
 
 .lp-plan li b {
   min-width: 88px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--ink-2);
 }
 

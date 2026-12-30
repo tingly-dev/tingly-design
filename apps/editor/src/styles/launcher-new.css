@@ -59,7 +59,7 @@
 
 .szopt .dim {
   color: var(--faint);
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
 }
 
 
@@ -101,7 +101,7 @@
   padding: 0;
   border: 1px solid var(--line-2);
   border-left: 0;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-row) var(--radius-row) 0;
   background: var(--panel);
   color: var(--faint);
   cursor: pointer;

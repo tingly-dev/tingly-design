@@ -52,7 +52,7 @@
 .dsview > header h2 {
   margin: 0;
   font-size: 22px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 
@@ -70,8 +70,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
   color: var(--muted);
   margin: 0 0 8px;
   text-transform: none;
@@ -119,20 +119,20 @@
 .dshead .sw {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 
 .dshead .nm {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-family: var(--mono);
   font-size: 12.5px;
 }
 
 
 .dshead .val {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--muted);
 }
 
@@ -153,9 +153,9 @@
 
 
 .ratio {
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 
@@ -193,7 +193,7 @@
 
 
 .dshead .meta {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--muted);
   text-align: right;
 }
@@ -213,7 +213,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
@@ -230,7 +230,7 @@
   height: 30px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: none;
 }
 
@@ -251,11 +251,11 @@
 .dsin {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 5px 8px;
   background: var(--panel);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -301,7 +301,7 @@ textarea.dsin {
   padding: 6px 10px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   margin-bottom: 4px;
 }
 
@@ -316,7 +316,7 @@ textarea.dsin {
 .famrow .sbar {
   height: 10px;
   background: var(--accent);
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   max-width: 140px;
 }
 
@@ -333,7 +333,7 @@ textarea.dsin {
   width: 48px;
   height: 28px;
   background: var(--panel);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
 }
 
 
@@ -345,7 +345,7 @@ textarea.dsin {
 .dssection {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 8px 28px 24px;
   margin-bottom: 16px;
 }
@@ -444,7 +444,7 @@ textarea.dsin {
 
 .cover {
   margin-bottom: 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   overflow: hidden;
   border: 1px solid var(--line);
 }
@@ -474,7 +474,7 @@ textarea.dsin {
 .comp {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   margin-bottom: 14px;
   overflow: hidden;
 }
@@ -568,7 +568,7 @@ textarea.dsin {
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -625,7 +625,7 @@ textarea.dsin {
 
 .colorfield .tokname {
   flex: none;
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
   color: var(--accent-ink);
   background: var(--accent-soft);
   border-radius: 4px;
@@ -644,7 +644,7 @@ textarea.dsin {
   background: none;
   color: var(--accent);
   cursor: pointer;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   padding: 0 4px;
 }
 
@@ -677,7 +677,7 @@ textarea.dsin {
   gap: 6px;
   border: 0;
   background: none;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 4px;
   cursor: pointer;
   text-align: left;
@@ -710,7 +710,7 @@ textarea.dsin {
 
 .dsinst {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -1004,7 +1004,7 @@ textarea.dsin {
   grid-template-columns: max-content 1fr;
   gap: 6px 14px;
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -1026,9 +1026,9 @@ textarea.dsin {
 
 
 .gcount span {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--line);
   background: var(--panel);
 }
@@ -1052,14 +1052,14 @@ textarea.dsin {
 
 .gsw i {
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
 
 .gsw b {
   font: 10px var(--mono);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1112,8 +1112,8 @@ textarea.dsin {
 
 .rolegroup h4 {
   margin: 14px 0 4px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   color: var(--muted);
   text-transform: none;
 }
@@ -1121,7 +1121,7 @@ textarea.dsin {
 .roletable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 .roletable td {
@@ -1136,7 +1136,7 @@ textarea.dsin {
 
 .roletable code {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 .rolesw {
@@ -1164,7 +1164,7 @@ textarea.dsin {
   max-width: 960px;
   margin: -12px auto 20px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   line-height: 1.45;
 }
 
@@ -1190,7 +1190,7 @@ textarea.dsin {
 .dsmain .dslast {
   max-width: 960px;
   margin: -12px auto 16px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -1198,7 +1198,7 @@ textarea.dsin {
   max-width: 960px;
   margin: -12px auto 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   line-height: 1.45;
 }
 
@@ -1208,7 +1208,7 @@ textarea.dsin {
   width: 100%;
   margin-top: 10px;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -1222,7 +1222,7 @@ textarea.dsin {
 
 
 .comp .dsprops th {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--muted);
 }
 
@@ -1236,7 +1236,7 @@ textarea.dsin {
 /* the Files page: the Files tab's tree or file at the page's width */
 .dsfiles .filestab {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
 }
 
 

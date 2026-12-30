@@ -276,7 +276,7 @@
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   background: var(--panel);
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
   color: var(--ink-2);
   cursor: pointer;
 }
@@ -660,7 +660,7 @@ textarea.code,
   border: 1px solid var(--line);
   border-radius: var(--r);
   padding: 8px;
-  font: 12px/1.6 var(--mono);
+  font: var(--font-size-sm)/1.6 var(--mono);
   resize: vertical;
 }
 
@@ -675,7 +675,7 @@ textarea.code:focus {
 
 
 .decls {
-  font: 12px/1.6 var(--mono);
+  font: var(--font-size-sm)/1.6 var(--mono);
 }
 
 
@@ -733,7 +733,7 @@ textarea.code:focus {
 .from {
   margin-top: 6px;
   color: var(--muted);
-  font: 12px var(--ui);
+  font: var(--font-size-sm) var(--ui);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -741,7 +741,7 @@ textarea.code:focus {
 
 
 .from code {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--ink);
 }
 
@@ -749,7 +749,7 @@ textarea.code:focus {
 .code-new {
   width: 100%;
   border: 0;
-  font: 12px/1.6 var(--mono);
+  font: var(--font-size-sm)/1.6 var(--mono);
   padding: 2px 0;
   color: var(--ink);
   outline: none;

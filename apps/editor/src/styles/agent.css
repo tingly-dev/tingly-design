@@ -64,7 +64,7 @@
 
 
 .target code {
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
   color: var(--accent-ink);
 }
 
@@ -120,7 +120,7 @@
 
 
 .prompt textarea.code {
-  font: 13px/1.5 var(--mono);
+  font: var(--font-size-md)/1.5 var(--mono);
   border: 0;
 }
 
@@ -599,7 +599,7 @@
   grid-template-columns: 16px 1fr;
   gap: 6px;
   align-items: start;
-  font: 12px/1.45 var(--mono);
+  font: var(--font-size-sm)/1.45 var(--mono);
   white-space: pre-wrap;
   word-break: break-all;
   color: var(--ink-2);
@@ -877,7 +877,7 @@
 
 
 .file-chip {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--ink-2);
   background: var(--hover);
   border: 0;

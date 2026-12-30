@@ -102,7 +102,7 @@
 
 
 .aiset .addr {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
@@ -300,7 +300,7 @@
   justify-content: center;
   width: 196px;
   height: 122.5px;
-  border-radius: calc(var(--r) - 2px);
+  border-radius: calc(var(--r) - var(--radius-mark));
   background: var(--panel-2);
   color: var(--ink-2);
 }
@@ -341,7 +341,7 @@
   width: 196px;
   max-height: 196px;
   overflow: hidden;
-  border-radius: calc(var(--r) - 2px);
+  border-radius: calc(var(--r) - var(--radius-mark));
   background: var(--panel-2);
 }
 
@@ -366,7 +366,7 @@
 
 
 .bpick-item .faint {
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
   color: var(--faint);
 }
 

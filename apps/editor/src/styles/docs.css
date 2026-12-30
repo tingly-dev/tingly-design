@@ -47,7 +47,7 @@
   background: none;
   text-align: left;
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -66,7 +66,7 @@
 
 
 .popmenu.versions label {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
@@ -74,7 +74,7 @@
 .popmenu.versions .empty {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -91,7 +91,7 @@
   background: none;
   text-align: left;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   cursor: pointer;
 }
 
@@ -107,9 +107,9 @@
   max-height: 160px;
   overflow: auto;
   white-space: pre-wrap;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   background: var(--hover);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 8px;
 }
 
@@ -117,9 +117,9 @@
 .popmenu.versions .vdiff {
   max-height: 160px;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   background: var(--hover);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -200,7 +200,7 @@
 
 .tabrow.on .tabname {
   color: var(--accent-ink);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 
@@ -209,7 +209,7 @@
   min-width: 0;
   margin: 3px;
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 3px 6px;
 }
 
@@ -275,7 +275,7 @@
   height: 28px;
   padding: 0 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: none;
   cursor: pointer;
   color: var(--ink-2);
@@ -299,7 +299,7 @@
 .doctools select {
   height: 28px;
   border: 1px solid var(--line-2);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background-color: var(--panel);
   padding: 0 24px 0 8px;
 }
@@ -311,7 +311,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
@@ -327,7 +327,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
+  transition: background-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
 }
 
 
@@ -657,7 +657,7 @@
   flex-direction: column;
   gap: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   white-space: nowrap;
 }
 
@@ -666,11 +666,11 @@
   width: 168px;
   padding: 4px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: var(--panel-2);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -850,7 +850,7 @@
   background: none;
   text-align: left;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   cursor: pointer;
 }
 
@@ -914,7 +914,7 @@
 /* the state under a thread: its words are gone, or it waits on Claude */
 .cstate {
   margin: 4px 0 2px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -985,10 +985,10 @@
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 1px 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 20px;
   cursor: pointer;
 }
@@ -1022,7 +1022,7 @@
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--line-2);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   padding: 6px 8px;
   font: inherit;
   resize: vertical;
@@ -1042,13 +1042,13 @@
 /* WeChat Official Account preview: the issues above, the article at the platform's column width, Copy below (.design/wechat-export.md) */
 .wechat-preview { width: min(780px, 96vw); }
 .wechat-preview .wp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
-.wechat-preview .wp-scope { color: var(--muted); font-size: 13px; }
-.wechat-preview .wp-issues { margin: 0 0 12px; padding: 10px 14px 10px 30px; font-size: 14px; line-height: 1.6; background: var(--warn-soft); border-radius: 8px; max-height: 20vh; overflow: auto; }
+.wechat-preview .wp-scope { color: var(--muted); font-size: var(--font-size-md); }
+.wechat-preview .wp-issues { margin: 0 0 12px; padding: 10px 14px 10px 30px; font-size: var(--font-size-base); line-height: 1.6; background: var(--warn-soft); border-radius: var(--radius-row); max-height: 20vh; overflow: auto; }
 .wechat-preview .wp-issues li { margin: 2px 0; }
 .wechat-preview .wp-issues .ok { list-style: none; margin-left: -16px; color: var(--ok); }
 .wechat-preview .wp-frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
 .wechat-preview .wp-frame iframe { display: block; width: 100%; height: min(58vh, 620px); border: 0; background: #fff; }
-.wechat-preview .wp-hint { margin: 12px 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.wechat-preview .wp-hint { margin: 12px 0; color: var(--muted); font-size: var(--font-size-md); line-height: 1.6; }
 .wechat-preview .wp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wechat-preview .wp-head .seg { flex: none; width: auto; }
 
@@ -1146,8 +1146,8 @@
 
 
 .th-fonts-h {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   color: var(--ink-2);
 }
 
@@ -1156,7 +1156,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -1177,7 +1177,7 @@
 }
 
 /* the WeChat preview says which look the article follows */
-.wechat-preview .wp-style { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.wechat-preview .wp-style { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-md); color: var(--ink-2); }
 
 
 /* live edit pointers (.design/live-pointers.md): a mouse cursor and its name at the lower right corner of the block that changed, a faint frame round the block */
@@ -1193,7 +1193,7 @@
   position: absolute;
   box-sizing: border-box;
   border: 1.5px solid color-mix(in srgb, var(--pc) 53%, transparent);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: color-mix(in srgb, var(--pc) 6%, transparent);
   transition: left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.15s ease;
   animation: docpointer-in 0.15s ease;
@@ -1234,7 +1234,7 @@
   right: 8px;
   top: 15px;
   padding: 0 6px;
-  border-radius: 9px 9px 2px 9px;
+  border-radius: 9px 9px var(--radius-mark) 9px;
   background: var(--pc);
   color: #fff;
   font: 600 11px/1.5 system-ui, sans-serif;

@@ -44,8 +44,8 @@
   margin: 0;
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -53,7 +53,7 @@
 
 .mdfile-status {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   white-space: nowrap;
 }
 
@@ -73,7 +73,7 @@
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -102,11 +102,11 @@
 /* A doc that is a Markdown file on disk (`tingly-design open <file.md>`): a word in the top bar, a line under the tabs. */
 .docfile-badge {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--accent-ink);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
   cursor: default;
 }
 
@@ -114,6 +114,6 @@
 .docfile-note {
   margin: 12px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
 }

@@ -577,7 +577,7 @@
 
 .lpath {
   display: flex;
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
   color: var(--faint);
   white-space: nowrap;
 }
@@ -821,7 +821,7 @@
 
 .ldialog .folder .pre {
   padding: 0 4px 0 8px;
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--faint);
 }
 

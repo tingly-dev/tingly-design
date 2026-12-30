@@ -69,7 +69,7 @@
 
 
 .limport .source code {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
