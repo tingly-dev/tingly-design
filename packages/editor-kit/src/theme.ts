@@ -387,6 +387,40 @@ export function onTheme(f: () => void): () => void {
   return () => void listeners.delete(f);
 }
 
+/**
+ * An embedding host's theme for an editor mounted in its page (the React SDK's `DesignProvider theme`):
+ * the editor's own elements carry the tokens, never the host's `<html>`, and nothing is remembered or
+ * posted. Readers of `currentTheme()` (the MUI theme, a dashboard's light/dark default) follow it, and
+ * `system` follows the device. The returned function puts back what was current before.
+ */
+export function hostTheme(input: ThemeInput, onChange: (theme: ResolvedTheme) => void): () => void {
+  const before = current;
+  const apply = () => {
+    const theme = resolve(input);
+    current = { input, theme, source: 'host' };
+    onChange(theme);
+    listeners.forEach((f) => f());
+  };
+  apply();
+  const follows = input === 'system' || (typeof input === 'object' && input.base === 'system');
+  let media: MediaQueryList | null = null;
+  try {
+    media = follows ? matchMedia('(prefers-color-scheme: dark)') : null;
+  } catch {
+    // no matchMedia: system stays light
+  }
+  media?.addEventListener('change', apply);
+  return () => {
+    media?.removeEventListener('change', apply);
+    current = before;
+    listeners.forEach((f) => f());
+  };
+}
+
+/** A resolved theme's tokens as custom properties, for an element that carries the theme itself. */
+export const themeVars = (theme: ResolvedTheme): Record<string, string> =>
+  Object.fromEntries(TOKENS.map((k) => [`--${k}`, theme.tokens[k]]));
+
 /** Start-up: the URL wins over what the person picked, which wins over the server's default. */
 export function initTheme(): void {
   const fromUrl = parseInput(new URLSearchParams(location.search).get('theme'));

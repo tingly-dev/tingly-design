@@ -369,6 +369,20 @@ with sync_playwright() as pw:
         else:
             assert all(a != b for a, b in zip(english, [history, systems, files]))
     stop()
+    # The host's theme lands on the editor's root and portals, never on the host's <html>; a named token wins.
+    look = '''() => { const r = document.querySelector('[data-design-editor]'), p = document.querySelector('[data-design-portals]');
+        return { scheme: r.dataset.scheme ?? null, panel: getComputedStyle(r).getPropertyValue('--panel').trim(), accent: r.style.getPropertyValue('--accent'),
+          portal: p?.dataset.scheme ?? null, html: document.documentElement.dataset.scheme ?? null, htmlStyle: document.documentElement.style.cssText }; }'''
+    start("{theme:'dark',tokens:{accent:'#e11d48'}}")
+    dark = page.evaluate(look)
+    assert dark['scheme'] == 'dark' and dark['portal'] == 'dark' and dark['panel'] not in ('#ffffff', '') and dark['accent'] == '#e11d48', dark
+    assert dark['html'] is None and '--panel' not in dark['htmlStyle'], dark
+    page.evaluate("mount('two', {theme:'light'})")
+    expect(page.locator('[data-design-editor]')).to_have_attribute('data-scheme', 'light')
+    stop()
+    start()
+    assert page.evaluate(look)['scheme'] is None
+    stop()
     assert not errors, errors
     browser.close()
     print('React host OK')
