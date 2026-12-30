@@ -32,7 +32,8 @@
   --r-float: 12px;
 
   /* Tingly Box's size scales (@dc/ui/css-tokens, named <group>-<key> after its TypeScript
-     constants: fontSizes, fontWeights, radiusPx, space, motion, iconSize, elevation). Not themed;
+     constants: fontSizes, fontWeights, radiusPx, space, motion, iconSize, elevation, the text roles'
+     line heights and the Z_INDEX ladder). Not themed;
      apps/editor/test/cssTokens.test.ts keeps them equal to the copied source. */
   --font-size-micro: 11px;
   --font-size-sm: 12px;
@@ -77,6 +78,32 @@
   --elevation-popover: 0 4px 12px rgba(0, 0, 0, 0.3);
   --elevation-lifted: 0 8px 24px rgba(15, 23, 42, 0.10);
   --elevation-faint: 0 2px 12px rgba(0, 0, 0, 0.04);
+  --line-height-page-title: 1.4;
+  --line-height-section-title: 1.5;
+  --line-height-card-title: 1.45;
+  --line-height-body: 1.6;
+  --line-height-secondary: 1.55;
+  --line-height-caption: 1.5;
+  --line-height-label: 1.5;
+  --line-height-badge: 1.4;
+  --line-height-eyebrow: 1.5;
+  --line-height-figure: 1.2;
+  --line-height-figure-large: 1.2;
+  --z-main: 10;
+  --z-rail: 100;
+  --z-coach: 103;
+  --z-fab: 1050;
+  --z-app-bar: 1100;
+  --z-drawer: 1200;
+  --z-pane: 1250;
+  --z-pane-scrim: 1260;
+  --z-modal: 1300;
+  --z-popover: 1300;
+  --z-above-modal: 1301;
+  --z-below-modal: 1299;
+  --z-snackbar: 1400;
+  --z-toast: 1401;
+  --z-tooltip: 1500;
 
   /* follow the tokens above, so a theme that sets only a few still holds together */
   --hairline: color-mix(in srgb, var(--ink) 12%, transparent);

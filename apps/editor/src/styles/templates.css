@@ -38,7 +38,7 @@
 .tplcard {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   padding: 8px;
   border: 1px solid var(--line-2);
@@ -100,9 +100,9 @@
 
 
 .tplname {
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 
@@ -112,13 +112,13 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: var(--font-size-micro);
-  line-height: 1.35;
+  line-height: var(--line-height-badge);
   color: var(--muted);
 }
 
 
 .tplcount {
-  font-size: 10.5px;
+  font-size: var(--font-size-micro);
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
@@ -211,7 +211,7 @@
 .tpl-skel.fail {
   display: grid;
   place-items: center;
-  font-size: 10.5px;
+  font-size: var(--font-size-micro);
   color: var(--faint);
   background: var(--panel-2);
   animation: none;

@@ -7,7 +7,7 @@
   position: absolute;
   top: 60px;
   right: 12px;
-  z-index: 40;
+  z-index: var(--z-popover);
   width: 380px;
   max-height: calc(100% - 140px);
   display: flex;
@@ -40,7 +40,7 @@
   border-bottom: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--font-size-sm);
-  line-height: 1.5;
+  line-height: var(--line-height-caption);
 }
 
 
@@ -60,7 +60,7 @@
   display: grid;
   grid-template-columns: 3px 1fr;
   gap: 10px;
-  padding: 7px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -91,7 +91,7 @@
 
 
 .jline .asked {
-  margin-top: 3px;
+  margin-top: 4px;
   color: var(--muted);
   font-size: var(--font-size-sm);
 }
@@ -103,7 +103,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -144,7 +144,7 @@
 .focus {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--z-modal);
   background: #1f1f1d;
   display: flex;
   flex-direction: column;
@@ -204,7 +204,7 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  z-index: 70;
+  z-index: var(--z-toast);
   max-width: 520px;
   pointer-events: none;
 }
@@ -213,9 +213,9 @@
 .toast {
   background: var(--ink);
   color: var(--panel);
-  animation: pop-in 0.16s var(--ease);
-  padding: 9px 12px;
-  border-radius: 10px;
+  animation: pop-in var(--motion-base) var(--ease);
+  padding: 8px 12px;
+  border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   line-height: 1.45;
 }
@@ -235,7 +235,7 @@
   display: inline-flex;
   width: 30px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   overflow: hidden;
   flex: none;
   box-shadow: inset 0 0 0 1px var(--hairline);

@@ -18,6 +18,7 @@ import { applySideWidths } from '../sideWidth';
 import { applyBandHeights } from '../bandHeight';
 import { attachHost, type AgentSlots, type ComposerConfig, type EditorHost } from './runtime';
 import { installHeadless } from '../headless';
+import { TOKENS, hostTheme, type ResolvedTheme, type ThemeInput, type ThemeMode } from '../theme';
 
 /** Opens a host surface, never authorizes a write. */
 export type DesignHostAction = (context: { project: string; readOnly: boolean }) => void | Promise<void>;
@@ -36,6 +37,31 @@ export interface DesignContextReader {
   } | null;
 }
 
+/** A theme preset, or `system` to follow the device. */
+export type DesignThemeMode = 'light' | 'dark' | 'claude' | 'ds' | 'system';
+/**
+ * The host's theme for `DesignProvider`: a preset or the object `setTheme` and the postMessage protocol take
+ * (start from `base`, override tokens by name, or hand over a MUI palette as it is).
+ */
+export type DesignTheme = DesignThemeMode | {
+  base?: DesignThemeMode;
+  name?: string;
+  tokens?: Record<string, string>;
+  palette?: {
+    mode?: 'light' | 'dark';
+    primary?: { main?: string; dark?: string; contrastText?: string };
+    background?: { default?: string; paper?: string };
+    text?: { primary?: string; secondary?: string; disabled?: string };
+    divider?: string;
+    action?: { hover?: string; selected?: string };
+    error?: { main?: string };
+    success?: { main?: string };
+    warning?: { main?: string };
+  };
+};
+// the public shape is written out (the SDK's declarations carry no editor-kit type); it must stay what the editor reads
+true satisfies (DesignTheme extends ThemeInput ? (ThemeMode extends DesignThemeMode ? true : never) : never);
+
 export interface DesignProviderProps {
   contextRef?: { current: DesignContextReader | null };
   /**
@@ -43,6 +69,12 @@ export interface DesignProviderProps {
    * written on the editor's own element so a host outside it can still set them. The default page is plain white.
    */
   tokens?: Record<string, string>;
+  /**
+   * The host's theme: a preset id (`light`, `dark`, `claude`, `ds`), `system`, or the same object `setTheme` and
+   * the postMessage protocol take. Written on the editor's own element and its portals (never the host's
+   * `<html>`), followed by the MUI parts; `tokens` still win over it. Unset, the editor is light.
+   */
+  theme?: DesignTheme;
   client: ApiClient & { readonly clientId?: string; readonly pngWorker?: PngWorker };
   /** Deployment root containing sandbox/, independent of the client's HTTP base. */
   assetBase?: string;
@@ -104,11 +136,37 @@ export function DesignEditor({ project }: DesignEditorProps) {
   return <Mount key={project} project={project} {...config} />;
 }
 
-function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, language, tokens, agent: agentHost, ...actions }: DesignEditorProps & Config) {
+function Mount({ project, client, assetBase = '/', onNavigate, features, contextRef, language, tokens, theme, agent: agentHost, ...actions }: DesignEditorProps & Config) {
   useLayoutEffect(() => {
     if (language) setLanguage(language);
   }, [language]);
   const root = useRef<HTMLDivElement>(null);
+  const portalsRef = useRef<HTMLElement | null>(null);
+  const look = useRef<ResolvedTheme | null>(null);
+  const hostVars = hostTokens(tokens);
+  const hostVarsRef = useRef(hostVars);
+  hostVarsRef.current = hostVars;
+  // the host's theme on the editor's own elements; a token the host set by name stays the host's
+  const paint = (el: HTMLElement | null) => {
+    if (!el) return;
+    const th = look.current;
+    for (const k of TOKENS) {
+      const name = `--${k}`;
+      if (name in hostVarsRef.current) continue;
+      if (th) el.style.setProperty(name, th.tokens[k]);
+      else el.style.removeProperty(name);
+    }
+    if (th) el.dataset.scheme = th.scheme;
+    else delete el.dataset.scheme;
+    el.style.colorScheme = th?.scheme ?? '';
+  };
+  const themeKey = theme === undefined ? undefined : JSON.stringify(theme);
+  useLayoutEffect(() => {
+    if (themeKey === undefined) return;
+    const repaint = () => { paint(root.current); paint(portalsRef.current); };
+    const stop = hostTheme(JSON.parse(themeKey) as ThemeInput, (th) => { look.current = th; repaint(); });
+    return () => { stop(); look.current = null; repaint(); };
+  }, [themeKey]);
   // Publish only committed callbacks. Refresh consumers when availability changes,
   // not for each new inline handler, and never restart the project to change one.
   const callbacks = { navigate: onNavigate, ...actions };
@@ -166,6 +224,8 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
     catch (e) { detach(); throw e; }
     const restoreClient = bindClient(client);
     document.body.append(portals);
+    portalsRef.current = portals;
+    paint(portals);
     // The editor's keys answer only to events inside it (`outsideEditor`). A click on its chrome or
     // canvas lands on nothing focusable, which leaves the focus on the host's <body>: hold it in
     // the editor instead, so ⌘K, ? and the kind's keys work after any click in it, as standalone.
@@ -203,13 +263,14 @@ function Mount({ project, client, assetBase = '/', onNavigate, features, context
       useDocs.setState(useDocs.getInitialState(), true);
       useDash.setState(useDash.getInitialState(), true);
       portals.remove();
+      if (portalsRef.current === portals) portalsRef.current = null;
       restoreClient();
       restoreAssets();
       detach();
     };
   }, [client, assetBase, project, topBar, agent, git, builtinAgent, builtinGit, showExport, attempt, agentSession]);
   return (
-    <div ref={root} data-design-editor="" tabIndex={-1} style={{ height: '100%', contain: 'layout paint', outline: 'none', ...hostTokens(tokens), ...(!topBar && { '--topbar-h': '0px' }) }}>
+    <div ref={root} data-design-editor="" tabIndex={-1} style={{ height: '100%', contain: 'layout paint', outline: 'none', ...hostVars, ...(!topBar && { '--topbar-h': '0px' }) }}>
       <MuiProvider embedded>
         {error && <div role="alert">{t('app.open.failed', { error })} <button className="btn outline" onClick={() => retry(attempt + 1)}>{t('common.retry')}</button></div>}
         {state && <Console project={project} healthState={state} />}

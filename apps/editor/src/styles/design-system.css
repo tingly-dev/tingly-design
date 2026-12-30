@@ -22,8 +22,8 @@
 
 
 .dsnav .ns {
-  margin: 2px 6px 14px;
-  font: 11.5px var(--mono);
+  margin: 2px 6px 12px;
+  font: var(--font-size-sm) var(--mono);
 }
 
 
@@ -51,8 +51,8 @@
 
 .dsview > header h2 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 600;
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-semibold);
 }
 
 
@@ -70,8 +70,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
   color: var(--muted);
   margin: 0 0 8px;
   text-transform: none;
@@ -86,7 +86,7 @@
 .dsrow {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   margin-bottom: 6px;
   overflow: hidden;
 }
@@ -119,27 +119,27 @@
 .dshead .sw {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 
 .dshead .nm {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 
 .dshead .val {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--muted);
 }
 
 
 .dshead .us {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -153,9 +153,9 @@
 
 
 .ratio {
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 
@@ -180,7 +180,7 @@
 
 .dshead.tstyle {
   grid-template-columns: 1fr 220px;
-  padding: 12px 14px;
+  padding: 12px 12px;
 }
 
 
@@ -193,7 +193,7 @@
 
 
 .dshead .meta {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--muted);
   text-align: right;
 }
@@ -203,7 +203,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px 14px;
+  padding: 12px 12px 12px;
   border-top: 1px solid var(--line);
   background: var(--panel-2);
 }
@@ -213,7 +213,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
@@ -230,7 +230,7 @@
   height: 30px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: none;
 }
 
@@ -251,17 +251,17 @@
 .dsin {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 8px;
+  border-radius: var(--radius-chip);
+  padding: 4px 8px;
   background: var(--panel);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 
 .dsin.mono {
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -301,7 +301,7 @@ textarea.dsin {
   padding: 6px 10px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   margin-bottom: 4px;
 }
 
@@ -316,7 +316,7 @@ textarea.dsin {
 .famrow .sbar {
   height: 10px;
   background: var(--accent);
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   max-width: 140px;
 }
 
@@ -333,19 +333,19 @@ textarea.dsin {
   width: 48px;
   height: 28px;
   background: var(--panel);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
 }
 
 
 .famrow .nm {
-  font: 12.5px var(--mono);
+  font: var(--font-size-md) var(--mono);
 }
 
 
 .dssection {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 8px 28px 24px;
   margin-bottom: 16px;
 }
@@ -356,7 +356,7 @@ textarea.dsin {
   align-items: center;
   gap: 6px;
   justify-content: flex-end;
-  margin: 0 -14px 4px;
+  margin: 0 -12px 4px;
 }
 
 
@@ -444,7 +444,7 @@ textarea.dsin {
 
 .cover {
   margin-bottom: 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   overflow: hidden;
   border: 1px solid var(--line);
 }
@@ -474,8 +474,8 @@ textarea.dsin {
 .comp {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  margin-bottom: 14px;
+  border-radius: var(--radius-card);
+  margin-bottom: 12px;
   overflow: hidden;
 }
 
@@ -484,7 +484,7 @@ textarea.dsin {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -503,13 +503,13 @@ textarea.dsin {
 .comp .guide {
   padding: 4px 16px 10px;
   border-top: 1px solid var(--line);
-  font-size: 13.5px;
+  font-size: var(--font-size-base);
 }
 
 
 .srcedit {
   border-top: 1px solid var(--line);
-  padding: 10px 14px;
+  padding: 10px 12px;
 }
 
 
@@ -538,7 +538,7 @@ textarea.dsin {
   margin: 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 
@@ -568,7 +568,7 @@ textarea.dsin {
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -599,7 +599,7 @@ textarea.dsin {
   width: min(720px, calc(100% - 260px));
   display: flex;
   flex-direction: column;
-  z-index: 25;
+  z-index: var(--z-app-bar);
 }
 
 
@@ -625,11 +625,11 @@ textarea.dsin {
 
 .colorfield .tokname {
   flex: none;
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
   color: var(--accent-ink);
   background: var(--accent-soft);
-  border-radius: 4px;
-  padding: 0 5px;
+  border-radius: var(--radius-chip);
+  padding: 0 4px;
   margin-right: 2px;
   max-width: 96px;
   overflow: hidden;
@@ -644,21 +644,21 @@ textarea.dsin {
   background: none;
   color: var(--accent);
   cursor: pointer;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   padding: 0 4px;
 }
 
 
 .tokpick {
   position: absolute;
-  z-index: 50;
+  z-index: var(--z-popover);
   right: 0;
   top: calc(100% + 4px);
   width: 270px;
   max-height: 300px;
   overflow: auto;
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   padding: 8px;
 }
@@ -677,7 +677,7 @@ textarea.dsin {
   gap: 6px;
   border: 0;
   background: none;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 4px;
   cursor: pointer;
   text-align: left;
@@ -695,13 +695,13 @@ textarea.dsin {
   flex: none;
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 
 .tokgrid .nm {
-  font: 11.5px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -710,7 +710,7 @@ textarea.dsin {
 
 .dsinst {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -726,7 +726,7 @@ textarea.dsin {
 
 .dsi-sw {
   display: flex;
-  gap: 3px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
@@ -734,7 +734,7 @@ textarea.dsin {
 .dsi-sw span {
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
@@ -994,17 +994,17 @@ textarea.dsin {
 .gfacts p {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-body);
 }
 
 
 .gfacts dl {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 14px;
+  gap: 6px 12px;
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -1026,9 +1026,9 @@ textarea.dsin {
 
 
 .gcount span {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--line);
   background: var(--panel);
 }
@@ -1045,21 +1045,21 @@ textarea.dsin {
 .gsw {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   width: 64px;
 }
 
 
 .gsw i {
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
 
 .gsw b {
   font: 10px var(--mono);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1083,7 +1083,7 @@ textarea.dsin {
 
 .dssection[data-designed] .secbar {
   margin: 0;
-  padding: 8px 14px 6px;
+  padding: 8px 12px 6px;
 }
 
 .readme-designed iframe {
@@ -1095,7 +1095,7 @@ textarea.dsin {
 
 .readme-designed .hint {
   margin: 0;
-  padding: 8px 14px 10px;
+  padding: 8px 12px 10px;
   border-top: 1px solid var(--line);
 }
 
@@ -1106,14 +1106,14 @@ textarea.dsin {
 }
 
 .docroles h3 {
-  margin: 14px 0 2px;
-  font-size: 15px;
+  margin: 12px 0 2px;
+  font-size: var(--font-size-base);
 }
 
 .rolegroup h4 {
-  margin: 14px 0 4px;
-  font-size: 12px;
-  font-weight: 600;
+  margin: 12px 0 4px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   color: var(--muted);
   text-transform: none;
 }
@@ -1121,7 +1121,7 @@ textarea.dsin {
 .roletable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 .roletable td {
@@ -1136,7 +1136,7 @@ textarea.dsin {
 
 .roletable code {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 .rolesw {
@@ -1146,7 +1146,7 @@ textarea.dsin {
   margin-right: 6px;
   vertical-align: -2px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
 }
 
 .rolesrc.system {
@@ -1164,7 +1164,7 @@ textarea.dsin {
   max-width: 960px;
   margin: -12px auto 20px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   line-height: 1.45;
 }
 
@@ -1190,7 +1190,7 @@ textarea.dsin {
 .dsmain .dslast {
   max-width: 960px;
   margin: -12px auto 16px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -1198,7 +1198,7 @@ textarea.dsin {
   max-width: 960px;
   margin: -12px auto 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   line-height: 1.45;
 }
 
@@ -1208,13 +1208,13 @@ textarea.dsin {
   width: 100%;
   margin-top: 10px;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
 .comp .dsprops th,
 .comp .dsprops td {
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
@@ -1222,7 +1222,7 @@ textarea.dsin {
 
 
 .comp .dsprops th {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--muted);
 }
 
@@ -1236,7 +1236,7 @@ textarea.dsin {
 /* the Files page: the Files tab's tree or file at the page's width */
 .dsfiles .filestab {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
 }
 
 

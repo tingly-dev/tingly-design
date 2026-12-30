@@ -169,7 +169,7 @@ async def run_lang(pg, lang):
     check(f'[{lang}] and drops the children’s own starts', all('data-in="rise"' in tag(src, c) for c in ('c1', 'c2', 'c3')), ' '.join(tag(src, c) for c in ('c1', 'c2', 'c3')))
     await shot(pg, f'motion-editor-stagger-{lang}.png')
     await pg.keyboard.press('Escape')
-    await pg.locator('.mtimeline').click(position={'x': 2, 'y': 2})
+    await pg.locator('.mtimeline').click(position={'x': 24, 'y': 3})  # its own top margin, clear of the 12px rounded corner
     await pg.keyboard.press('ControlOrMeta+z')
     ok = await _wait_for(lambda: 'data-stagger' not in read('scenes/intro.html') and 'rise @0.9s' in read('scenes/intro.html'))
     check(f'[{lang}] one undo takes the whole stagger back', ok, tag(read('scenes/intro.html'), 'row'))

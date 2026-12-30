@@ -3,6 +3,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { parseDataFile } from '@dc/core';
 import { t } from '../../i18n';
+import { onTheme } from '../../theme';
 
 /**
  * Code blocks that draw themselves: a fence tagged latex, csv / tsv or mermaid shows its result
@@ -63,7 +64,8 @@ export async function drawDiagram(into: HTMLElement, source: string, light = fal
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
-      theme: !light && document.documentElement.dataset.scheme === 'dark' ? 'dark' : 'default',
+      // the nearest element carrying a scheme: <html> standalone, the SDK's own root when embedded
+      theme: !light && (into.closest('[data-scheme]') ?? document.documentElement).getAttribute('data-scheme') === 'dark' ? 'dark' : 'default',
     });
     const id = `rc-${++counter}`;
     try {
@@ -176,7 +178,6 @@ export const RichCodeBlock = CodeBlock.extend({
   },
 });
 
-// a theme change redraws the diagrams in the new colours
-if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
-  new MutationObserver(() => views.forEach((f) => f())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
-}
+// a theme change redraws the diagrams in the new colours (a host's theme for an embedded editor included):
+// every theme change paints its scheme before it tells its listeners
+onTheme(() => views.forEach((f) => f()));

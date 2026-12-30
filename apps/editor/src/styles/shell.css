@@ -31,12 +31,12 @@
 .bar {
   position: absolute;
   top: 12px;
-  z-index: 20;
+  z-index: var(--z-rail);
   display: flex;
   align-items: center;
   gap: 2px;
   height: 40px;
-  padding: 0 5px;
+  padding: 0 4px;
   background: var(--panel);
   border-radius: var(--r-float);
   box-shadow: var(--float-shadow);
@@ -64,7 +64,7 @@
 .tb {
   height: 30px;
   min-width: 30px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--radius-row);
   background: transparent;
@@ -223,7 +223,7 @@
 
 .pmenu-end {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-mark);
 }
 
 .pmenu-end.drop-end {
@@ -290,7 +290,7 @@
 
 /* a quick load shows nothing; only one that takes a while says what it is doing */
 .project-loading .slow {
-  animation: project-loading-in 0.2s ease-out 0.6s both;
+  animation: project-loading-in var(--motion-base) ease-out 0.6s both;
 }
 
 
@@ -305,11 +305,11 @@
    the buttons are `ib sm`, the bar only says what the group looks like */
 .cbar {
   position: fixed;
-  z-index: 40;
+  z-index: var(--z-popover);
   display: flex;
   gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
+  padding: 4px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   border: 1px solid var(--line-2);
   box-shadow: var(--float-shadow);

@@ -8,7 +8,7 @@
   content: attr(data-drop-hint);
   position: fixed;
   inset: 12px;
-  z-index: 19;
+  z-index: var(--z-rail);
   display: grid;
   place-items: center;
   border: 2px dashed var(--accent);
@@ -48,7 +48,7 @@
 .ldrop .why {
   font-size: var(--font-size-sm);
   max-width: 420px;
-  line-height: 1.5;
+  line-height: var(--line-height-caption);
 }
 
 
@@ -69,7 +69,7 @@
 
 
 .limport .source code {
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -117,7 +117,7 @@
 .importdrop {
   position: fixed;
   inset: 12px;
-  z-index: 70;
+  z-index: var(--z-modal);
   display: grid;
   place-items: center;
   border: 2px dashed var(--accent);
@@ -132,8 +132,8 @@
   flex-direction: column;
   gap: 4px;
   max-width: 360px;
-  padding: 14px 18px;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   box-shadow: var(--lift-shadow);
   color: var(--ink);
@@ -151,9 +151,9 @@
   position: fixed;
   left: 50%;
   top: 64px;
-  z-index: 70;
+  z-index: var(--z-modal);
   transform: translateX(-50%);
-  padding: 8px 14px;
+  padding: 8px 12px;
   border-radius: var(--radius-pill);
   background: var(--panel);
   box-shadow: var(--lift-shadow);

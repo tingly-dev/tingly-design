@@ -132,3 +132,14 @@ test('the toolbar shows the trash button only with a count and a handler, the ne
   assert.match(renderToStaticMarkup(toolbar({ labels: { sortLabel: 'Order by' } })), /aria-label="Order by"/);
   assert.match(renderToStaticMarkup(toolbar({ tokens: { text: '#111' }, className: 'host' })), /class="tdp tdp-toolbar host" style="--tdp-text:#111"/);
 });
+
+test("the size roles are Tingly Box's names, with its values as defaults and the old radius for rows", async () => {
+  const { PORTAL_CSS } = await import('../../../packages/portal/src/blocks/portalShared');
+  assert.match(renderToStaticMarkup(<ProjectList projects={[card()]} onOpen={() => {}} tokens={{ 'radius-card': '12px', 'font-size-sm': '0.75rem', 'motion-fast': '120ms' }} />),
+    /--tdp-radius-card:12px;--tdp-font-size-sm:0.75rem;--tdp-motion-fast:120ms/);
+  assert.ok(PORTAL_CSS.includes('var(--tdp-radius-row,var(--tdp-radius,8px))'));
+  assert.ok(PORTAL_CSS.includes('.tdp-grid .tdp-item{flex-direction:column;border:1px solid var(--tdp-line,#e3e6ea);border-radius:var(--tdp-radius-card,12px)'));
+  assert.ok(PORTAL_CSS.includes('var(--tdp-motion-fast,120ms) var(--tdp-ease,cubic-bezier(.2,0,0,1))'));
+  // nothing off Tingly Box's scale is written as a literal any more
+  assert.ok(!/font-size:1[0-9]px|border-radius:[0-9]+px|\.[0-9]+s /.test(PORTAL_CSS));
+});

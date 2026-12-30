@@ -82,7 +82,7 @@
 
 .lhead h1 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -121,7 +121,7 @@
 .lbar {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 
@@ -168,7 +168,7 @@
   height: 32px;
   margin-left: 8px;
   padding: 0 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-row);
   background: var(--ink);
   border-color: var(--ink);
   color: var(--panel);
@@ -203,7 +203,7 @@
 
 .lbtn[data-language] {
   width: auto;
-  gap: 5px;
+  gap: 4px;
   padding: 0 10px;
   font-size: var(--font-size-md);
 }
@@ -285,7 +285,7 @@
   color: inherit;
   cursor: pointer;
   overflow: hidden;
-  transition: border-color 0.14s var(--ease), box-shadow 0.14s var(--ease);
+  transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease);
 }
 
 
@@ -515,7 +515,7 @@
 
 
 .lbody {
-  padding: 12px 14px 14px;
+  padding: 12px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -577,7 +577,7 @@
 
 .lpath {
   display: flex;
-  font: 11px var(--mono);
+  font: var(--font-size-micro) var(--mono);
   color: var(--faint);
   white-space: nowrap;
 }
@@ -628,7 +628,7 @@
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 12px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 7%, var(--panel)), var(--panel) 60%);
   box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px var(--tint);
   color: var(--ink);
@@ -687,7 +687,7 @@
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 11px;
+  border-radius: var(--radius-card);
   background: var(--tone-soft);
   color: var(--tone);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent);
@@ -703,7 +703,7 @@
 .kopt .blurb {
   font-size: var(--font-size-sm);
   color: var(--muted);
-  line-height: 1.4;
+  line-height: var(--line-height-caption);
 }
 
 
@@ -718,7 +718,7 @@
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 
@@ -732,7 +732,7 @@
 .ldialog .kblurb {
   margin: -4px 0 0;
   min-height: 2.8em;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   line-height: 1.4;
   color: var(--muted);
 }
@@ -752,7 +752,7 @@
   align-items: center;
   gap: 6px;
   height: 32px;
-  padding: 0 11px;
+  padding: 0 12px;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-pill);
   background: var(--panel);
@@ -821,7 +821,7 @@
 
 .ldialog .folder .pre {
   padding: 0 4px 0 8px;
-  font: 12px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--faint);
 }
 
@@ -843,13 +843,13 @@
 .ldialog .where-hint {
   margin-top: -10px;
   font-size: var(--font-size-sm);
-  line-height: 1.4;
+  line-height: var(--line-height-caption);
   color: var(--muted);
 }
 
 
 .ldialog .input.mono {
-  font: 12.5px var(--mono);
+  font: var(--font-size-md) var(--mono);
 }
 
 
@@ -859,7 +859,7 @@
   gap: 4px;
   margin-top: -4px;
   font-size: var(--font-size-md);
-  line-height: 1.45;
+  line-height: var(--line-height-secondary);
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
@@ -890,7 +890,7 @@
   gap: 6px;
   min-height: 20px;
   margin-top: -6px;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   line-height: 1.4;
   color: var(--muted);
 }
@@ -984,7 +984,7 @@
 
 
 .lsection + .lsection {
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 
@@ -1042,7 +1042,7 @@
   padding: 10px 0 10px 10px;
   margin: 0 -10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: none;
   text-align: left;
   font: inherit;
@@ -1077,13 +1077,13 @@
 .lrow .c-title {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 
 
 .lrow .name {
-  font-size: 15px;
+  font-size: var(--font-size-base);
   font-weight: var(--font-weight-medium);
   color: var(--ink);
   overflow: hidden;
@@ -1098,7 +1098,7 @@
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: var(--radius-row);
   background: var(--panel-2);
   box-shadow: inset 0 0 0 1px var(--hairline);
   color: var(--tone, var(--ink-2));
@@ -1135,7 +1135,7 @@
 
 .lrow .c-path {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   color: var(--faint);
   min-width: 0;
 }
@@ -1283,7 +1283,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px;
+  padding: 8px 8px;
   border-radius: var(--r);
   border: 0;
   background: none;
@@ -1322,7 +1322,7 @@
 
 .lhead .brand .mark {
   display: inline-flex;
-  border-radius: 9px;
+  border-radius: var(--radius-row);
 }
 
 
@@ -1343,8 +1343,8 @@
 .lfoot {
   display: flex;
   justify-content: center;
-  gap: 18px;
-  padding: 0 24px 22px;
+  gap: 16px;
+  padding: 0 24px 20px;
   margin-top: auto;
   font-size: var(--font-size-sm);
 }
@@ -1435,7 +1435,7 @@
 
 .lpicker .picker-row .tag {
   flex: none;
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
@@ -1443,7 +1443,7 @@
 .lpicker .picker-note {
   margin: 0;
   padding: 6px 8px;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--muted);
 }
 
@@ -1464,7 +1464,7 @@
 
 
 .ldialog .loc-label {
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--muted);
 }
 
@@ -1546,7 +1546,7 @@
 
 .trashdlg .trashhint {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--muted);
 }
 
@@ -1597,14 +1597,14 @@
 
 .lpeek {
   position: fixed;
-  z-index: 20;
+  z-index: var(--z-below-modal);
   pointer-events: none;
   overflow: hidden;
   border-radius: var(--radius-card);
   background: var(--panel);
   border: 1px solid var(--line-2);
   box-shadow: var(--float-shadow, 0 8px 28px var(--tint));
-  animation: lpeek-in 0.14s var(--ease);
+  animation: lpeek-in var(--motion-base) var(--ease);
 }
 
 
@@ -1619,7 +1619,7 @@
 .lrow .c-text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1637,13 +1637,13 @@
   align-items: baseline;
   gap: 10px;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 
 .lrow .c-sub .c-size {
   flex: none;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -1660,7 +1660,7 @@
 
 
 .lrow .c-when {
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--faint);
   text-align: right;
 }

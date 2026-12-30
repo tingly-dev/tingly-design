@@ -5,13 +5,13 @@
 
 
 .refsdlg ul + ul {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 
 .refsdlg h3 {
   margin: 0 0 6px;
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   color: var(--muted);
 }
@@ -62,7 +62,7 @@
 .refsdlg .rpath {
   min-width: 0;
   overflow: hidden;
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -76,7 +76,7 @@
 
 .refsdlg .refnote {
   margin: 8px 0;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--muted);
 }
 

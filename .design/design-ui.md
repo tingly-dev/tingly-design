@@ -29,9 +29,41 @@
   `--radius-row`、`--motion-fast`、`--space-inline`…），`styles/base.css` 在 `:root` 上声明，
   `apps/editor/test/cssTokens.test.ts` 保证两边数值相等——同步 TB 后某一级变了，测试会指出
   要改的那行。它们不随主题变，所以不进 `TOKENS`（宿主可覆盖的颜色表）。`--r` / `--r-float`
-  就是 `radiusPx.row` / `radiusPx.card`（8px / 12px）。CSS 里落在刻度上的字面量写变量；不在
-  刻度上的（12.5px 字号、10px 圆角等）暂留原值，内容渲染层（画布、幻灯片等各 kind 的 CSS）
-  尚未迁移，见 issue 记录。
+  就是 `radiusPx.row` / `radiusPx.card`（8px / 12px）。文字角色的行高（`textRole.*.lineHeight` →
+  `--line-height-<角色>`）和层级阶梯（`Z_INDEX` → `--z-<键>`）也在这张表里。
+
+### 1.1 CSS 刻度规则（编辑器外壳与各 kind 的编辑器外壳）
+
+外壳 = 编辑器自己画的东西：栏、面板、检查器、条带、标尺、页签、对话框、菜单、提示。它的
+CSS 只用 TB 的档位，`apps/editor/test/styleLiterals.test.ts` 逐条检查（相当于 TB 的
+`check-style-literals.mjs`），新字面量进不来：
+
+| 属性 | 规则 | 档外值的去向 |
+|---|---|---|
+| 字号 | `var(--font-size-*)`（11/12/13/14/16/18/20/24） | 就近：10.5→11，11.5→12，12.5→13，13.5–15→14，17→16，页面标题 22→20，大数字 22→24 |
+| 字重 | `var(--font-weight-*)`（400/500/600） | 700→600 |
+| 圆角 | `var(--radius-*)`（mark 2 / chip 6 / row 8 / card 12 / pill） | 按角色：1–3→mark，4–5→chip，7–9→row，10–14→card，高度一半的圆角（徽标、胶囊）→pill；`50%` 照写 |
+| 过渡 | `var(--motion-*)`（120/180/300/600ms） | 颜色、透明度 0.14–0.16s→fast；成块淡入淡出 0.25–0.35s→slow；一次性入场动画 ≤0.2s→base |
+| 层级 | ≤10 是卡片/面板内的局部叠放，照写；其余 `var(--z-*)` | 按角色并保持原有先后：顶栏、请求栏→app-bar，工具栏→rail，压缩面板→drawer，菜单与浮动表单→popover，整窗、演示、导入遮罩→modal，提示条→toast，拖动标签→tooltip |
+| 行高 | 规则自己设了某角色的字号且行高与该角色相差 ≤0.1 时写 `var(--line-height-<角色>)`；其余无单位行高只能是角色的值（1.2/1.4/1.45/1.5/1.55/1.6）或 1、0 | 1.25→1.2，1.3/1.35→1.4；px 行高是盒子几何，照写 |
+| 间距 | padding / margin / gap ≤24px 时落在 TB 的 4px 阶梯（0/2/4/6/8/10/12/16/20/24）上，1px 发丝线除外；TB 允许调用处直接写阶梯上的数，所以不换成变量 | 3/5→4，7/9→8，11→12，14→12，15→16，18→16，22→20，负值随之；>24 的是布局偏移，照写 |
+| 图标 | `@dc/editor-kit` 的图标集用 `iconSize`（xs 14 / sm 16），调用处的尺寸也落在档上 | 12/13→14，15/17→16，22→24，28→32；转圈的 spinner 不算图标 |
+
+**保持不动的**，以及原因：
+
+- **作品内容**：渲染出来的文档正文（`.docbody`、对话里的 Markdown `.conv-md`、设计系统 README
+  的 `.md`）、设计系统的样张（`.specimen`、`.sp-*`、`.tile .spec`）、画布上的项目（`.item.*`、
+  链接卡）、演示中的幻灯片和它的转场、启动页与模板的缩略预览（`.lp-*`、`.lpreview`、
+  `.tpl-docpage`）。它们画的是作品，字号和间距是作品的版式，不能随编辑器主题或档位变化。
+- **≤10px 的标签**：动效时间轴的标尺刻度、片段名、缩略图角标等，是挤在 14–22px 轨道里的数据
+  标注，低于 TB 的 11px 文本下限是有意的（与 TB 用 `radius.mark` 画数据标记同理）。
+- **28px**：启动页大标题，等于 TB `typeVariants.h1`（1.75rem），TB 没给它刻度名。
+- **循环动画与长淡出**：spinner、闪烁、骨架屏、1.2s 的指针淡出，不是 UI 过渡（TB 同样不管）。
+- **字段与按钮高度**：`.btn` 30px / 13px 与 TB `buttonSize.small` 一致；`.input` 30px 比 TB
+  `form.height.dense`（32）矮 2px，是检查器的密度，刻意保留。
+
+嵌入时宿主的主题（`DesignProvider theme`）和门户部件的尺寸角色（`--tdp-radius-card` 等）见
+`react-sdk.md`、`sdk-package.md`。
 
 ### `@dc/ui` 包
 

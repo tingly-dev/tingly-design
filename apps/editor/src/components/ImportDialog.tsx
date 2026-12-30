@@ -111,15 +111,15 @@ export function ImportDialog({
             void droppedFiles(e.dataTransfer).then(take);
           }}
         >
-          <IconFileImport size={28} stroke={1.5} aria-hidden="true" />
+          <IconFileImport size={32} stroke={1.5} aria-hidden="true" />
           <div className="what">{t('importer.dialog.dropWhat')}</div>
           <div className="why">{t('importer.dialog.dropWhy')}</div>
           <div className="pick">
             <button type="button" className="btn" onClick={() => dirRef.current?.click()}>
-              <IconFolder size={15} stroke={1.7} aria-hidden="true" /> {t('importer.dialog.chooseFolder')}
+              <IconFolder size={16} stroke={1.7} aria-hidden="true" /> {t('importer.dialog.chooseFolder')}
             </button>
             <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
-              <IconFile size={15} stroke={1.7} aria-hidden="true" /> {t('importer.dialog.chooseFiles')}
+              <IconFile size={16} stroke={1.7} aria-hidden="true" /> {t('importer.dialog.chooseFiles')}
             </button>
           </div>
           <input ref={fileRef} type="file" multiple accept=".html,.htm,.svg,.css,image/*,font/*,.woff,.woff2,.ttf,.otf" hidden onChange={(e) => fromInput(e.currentTarget)} />
