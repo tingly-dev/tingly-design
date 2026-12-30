@@ -103,7 +103,7 @@ async def run_lang(pg, lang):
     ok = await _wait_for(lambda: 'data-stagger="150ms' in scene() or 'data-recipe="stagger-rise' in scene())
     src = scene()
     check(f'[{lang}] Apply writes the recipe as plain attributes with its note', ok and 'data-recipe="stagger-rise; each:150' in src, src[:900])
-    await pg.locator('.mtimeline').click(position={'x': 2, 'y': 2})
+    await pg.locator('.mtimeline').click(position={'x': 24, 'y': 3})  # its own top margin, clear of the 12px rounded corner
     await pg.keyboard.press('ControlOrMeta+z')
     ok = await _wait_for(lambda: 'data-recipe' not in scene())
     check(f'[{lang}] one undo takes it all back', ok, scene()[:600])
