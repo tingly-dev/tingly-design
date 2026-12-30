@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Assemble the GitHub Pages site into $1 (default _site): the static page in
-# site/, the README screenshots (docs/images/readme), and the tingly-design-motion promo rendered
-# from the project (needs the sandbox build, Chromium and ffmpeg).
+# Assemble the GitHub Pages site into $1 (default _site): the homepage built from
+# site/ (Vite; its screenshots are read from docs/images/readme on GitHub), and the
+# tingly-design-motion promo rendered from the project into media/ (needs the sandbox
+# build, Chromium and ffmpeg).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,9 +10,8 @@ out="${1:-_site}"
 mkdir -p "$out/media"
 out="$(cd "$out" && pwd)"
 
-cp -r "$root/site/." "$out/"
-mkdir -p "$out/media/readme"
-cp -r "$root"/docs/images/readme/en "$root"/docs/images/readme/zh "$root"/docs/images/readme/cover.png "$root"/docs/images/readme/hero.gif "$root"/docs/images/readme/kinds.gif "$out/media/readme/"
+(cd "$root" && pnpm --filter @dc/site build)
+cp -r "$root/site/dist/." "$out/"
 
 # Chromium and ffmpeg come from PLAYWRIGHT_BROWSERS_PATH / PATH (CI) or DC_CHROME / DC_FFMPEG (local).
 # The CLI reads them from the config file; this script turns its own knobs into one for the export below.

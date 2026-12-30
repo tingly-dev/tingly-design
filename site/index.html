@@ -1,207 +1,357 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tingly Design</title>
-<meta name="description" content="AI drafts. You decide. The open-source AI design studio: people and AI edit the same files, and each side sees the other's changes at once.">
-<meta property="og:title" content="Tingly Design">
-<meta property="og:description" content="AI drafts. You decide. The open-source AI design studio where people and AI edit the same files.">
-<meta property="og:image" content="media/readme/cover.png">
-<style>
-  :root { --bg:#fbfaf7; --fg:#1d1b18; --muted:#6b665e; --line:#e4e0d8; --card:#fff; --accent:#0f6fff; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#12110f; --fg:#f2efe9; --muted:#a29c92; --line:#2a2824; --card:#1a1917; --accent:#6ea8ff; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 Inter, system-ui, sans-serif; }
-  main { max-width:1040px; margin:0 auto; padding:0 24px 64px; }
-  nav { display:flex; justify-content:space-between; align-items:center; padding:20px 0; }
-  nav a, nav button { color:var(--muted); text-decoration:none; font:inherit; margin-left:16px; background:none; border:0; cursor:pointer; }
-  nav b { color:var(--fg); font-size:18px; white-space:nowrap; }
-  h1 { font-size:clamp(34px,6vw,60px); line-height:1.1; margin:48px 0 16px; letter-spacing:-.02em; }
-  h2 { font-size:26px; margin:64px 0 16px; }
-  .kicker { margin:48px 0 0; color:var(--accent); font-weight:600; letter-spacing:.04em; }
-  .kicker + h1 { margin-top:8px; }
-  p.lead { font-size:20px; color:var(--muted); max-width:720px; }
-  .cta { display:flex; gap:12px; flex-wrap:wrap; margin:28px 0; }
-  .btn { padding:10px 18px; border-radius:8px; border:1px solid var(--line); color:var(--fg); text-decoration:none; }
-  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  video, img { width:100%; height:auto; border-radius:12px; border:1px solid var(--line); background:var(--card); display:block; }
-  .videos { --h:400px; display:flex; justify-content:center; align-items:flex-end; gap:16px; }
-  .videos figure { margin:0; }
-  .videos video { height:var(--h); width:auto; max-width:100%; }
-  .screen-wide video { aspect-ratio:16/9; }
-  .screen-tall video { aspect-ratio:9/16; }
-  .videos figcaption { padding:8px 2px 0; color:var(--muted); font-size:14px; text-align:center; }
-  @media (max-width:1000px) {
-    .screen-wide { display:none; }
-    .screen-tall { width:min(100%, 420px); }
-    .screen-tall video { width:100%; height:auto; }
-  }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
-  .card h3 { margin:0 0 6px; font-size:17px; }
-  .card p { margin:0; color:var(--muted); font-size:15px; }
-  .loop { margin:0 0 20px; }
-  .more { margin-top:16px; grid-template-columns:repeat(3,1fr); }
-  .more pre { margin:12px 0 0; padding:10px 12px; font-size:13px; }
-  @media (max-width:900px) { .more { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); } }
-  .more .card { padding:14px 16px; }
-  .more .card p + pre { margin-bottom:12px; }
-  .loop figcaption { padding:8px 2px 0; color:var(--muted); font-size:14px; }
-  .kinds figure { margin:0; }
-  .kinds figcaption { padding:8px 2px; color:var(--muted); font-size:14px; }
-  p.sub { color:var(--muted); max-width:720px; }
-  pre { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; overflow:auto; }
-  footer { color:var(--muted); font-size:14px; border-top:1px solid var(--line); padding-top:20px; margin-top:64px; }
-  footer a { color:inherit; }
-  body [lang=zh] { display:none; }
-  html.zh body [lang=en] { display:none; }
-  html.zh body [lang=zh] { display:revert; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>/* lang-redirect */</script>
+  <title>Tingly Design — AI drafts. You decide.</title>
+  <meta name="description" content="The open-source AI design studio. Canvases, slides, design systems, dashboards, docs and motion pieces as plain files: Claude Code drafts them, you click and retype on screen, and each side sees the other's changes at once.">
+  <meta property="og:title" content="Tingly Design — AI drafts. You decide.">
+  <meta property="og:description" content="The open-source AI design studio where people and Claude Code edit the same files.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/cover.png">
+  <link rel="alternate" hreflang="zh-CN" href="zh/" vite-ignore>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
-<body>
-<main>
-  <nav>
-    <b>Tingly Design</b>
-    <span>
-      <a href="https://github.com/tingly-dev/tingly-design/blob/main/docs/en/cli.md"><span lang="en">Command line</span><span lang="zh">命令行</span></a>
-      <a href="https://github.com/tingly-dev/tingly-design#documentation"><span lang="en">Docs</span><span lang="zh">文档</span></a>
-      <a href="https://github.com/tingly-dev/tingly-design">GitHub</a>
-      <button id="lang" type="button" aria-label="Language">中文 / EN</button>
-    </span>
-  </nav>
+<body data-product="design">
+  <a class="skip" href="#main">Skip to content</a>
 
-  <p class="kicker" lang="en">The open-source AI design studio</p>
-  <p class="kicker" lang="zh">开源的 AI 设计工作室</p>
-  <h1 lang="en">AI drafts.<br>You decide.</h1>
-  <h1 lang="zh">AI 起稿，<br>你来定稿。</h1>
-  <p class="lead" lang="en">Drag on the canvas, or let a model and Claude Code change the file: whichever side you edit, the other updates at once. Canvases, slides, design systems, dashboards, docs and motion are all plain files, and every edit writes back only the characters that changed.</p>
-  <p class="lead" lang="zh">在画布上点选拖拽，或者让 AI 和 Claude Code 直接改文件：改哪一边，另一边立刻同步。画布、幻灯片、设计系统、仪表盘、文档、动效，都是普通文件，每次编辑只写回真正变了的那几个字符。</p>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/tingly-dev/tingly-design#quick-start"><span lang="en">Get started</span><span lang="zh">开始使用</span></a>
-    <a class="btn" href="https://github.com/tingly-dev/tingly-design">GitHub</a>
-  </div>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="Tingly Design, top of the page">
+        <span class="brand-mark" aria-hidden="true">T</span>
+      </a>
+      <div data-product-switch></div>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#watch">Watch</a>
+        <a href="#start">Quick start</a>
+        <a href="https://github.com/tingly-dev/tingly-design#documentation">Docs</a>
+      </nav>
+      <div data-lang-switch></div>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/tingly-dev/tingly-design" aria-label="Tingly Design on GitHub">
+        <i data-icon="brand-github" aria-hidden="true"></i>
+        <span class="btn-label">GitHub</span>
+      </a>
+    </div>
+  </header>
 
-  <div class="videos">
-    <figure class="screen-wide">
-      <video controls muted loop playsinline preload="none" poster="media/tingly-design-motion-wide-cover.png" aria-label="16:9">
-        <source src="media/tingly-design-motion-wide.mp4" type="video/mp4">
-      </video>
-      <figcaption><span lang="en">Large screen · 16:9</span><span lang="zh">大屏 · 16:9</span></figcaption>
-    </figure>
-    <figure class="screen-tall">
-      <video controls muted loop playsinline preload="none" poster="media/tingly-design-motion-tall-cover.png" aria-label="9:16">
-        <source src="media/tingly-design-motion-tall.mp4" type="video/mp4">
-      </video>
-      <figcaption><span lang="en">Small screen · 9:16</span><span lang="zh">小屏 · 9:16</span></figcaption>
-    </figure>
-  </div>
-  <p style="color:var(--muted);font-size:14px">
-    <span lang="en">One motion project, two formats from the same scenes, rendered by CI from <a href="https://github.com/tingly-dev/tingly-design/tree/main/projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a>. On a narrow window only the small-screen version is shown.</span>
-    <span lang="zh">同一个动效项目、同一组场景输出两种画幅，由 CI 从 <a href="https://github.com/tingly-dev/tingly-design/tree/main/projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a> 渲染。窗口较窄时只显示小屏版本。</span>
-  </p>
+  <main id="main">
+    <!-- ================= HERO ================= -->
+    <section class="hero hero-split" id="top" aria-labelledby="hero-title">
+      <div class="container hero-split-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Tingly Design · The open-source AI design studio</p>
+          <h1 id="hero-title">AI drafts.<br><em>You decide.</em></h1>
+          <p class="lede">Ask for a canvas, a deck, a dashboard or a promo video, and Claude Code writes it as plain files on your machine. Then click and retype on screen, or ask for the next change: whichever side edits, the other sees it at once.</p>
+          <div class="cta">
+            <div class="cmd-stack" role="group" aria-label="Run it">
+              <div class="cmd-row" data-copy="npx tingly-design">
+                <span class="cmd-step" aria-hidden="true">1</span>
+                <code>npx tingly-design</code>
+                <span class="cmd-hint">run</span>
+                <button class="copy" type="button" aria-label="Copy the run command">Copy</button>
+              </div>
+            </div>
+            <a class="btn btn-ghost" href="#watch"><i data-icon="player-play" aria-hidden="true"></i>Watch the promo</a>
+          </div>
+        </div>
 
-  <h2 lang="en">Two-way editing, one file in the middle</h2>
-  <h2 lang="zh">双向编辑，中间只有一份文件</h2>
-  <figure class="loop">
-    <img loading="lazy" src="media/readme/hero.gif" alt="">
-    <figcaption><span lang="en">An idea, a hand edit, then an AI edit, in one loop.</span><span lang="zh">一个想法、一次手改、一次 AI 改动，循环播放。</span></figcaption>
-  </figure>
-  <div class="flow">
-    <div class="card"><h3 lang="en">In the editor</h3><h3 lang="zh">在编辑器里</h3>
-      <p lang="en">Click, drag and retype. The change is written into the file as a minimal patch.</p><p lang="zh">点选、拖动、改字。改动以最小补丁写进文件。</p></div>
-    <div class="arrow" aria-hidden="true">⇄</div>
-    <div class="card file"><h3 lang="en">The plain file</h3><h3 lang="zh">普通文件</h3>
-      <p lang="en">HTML and JSON under <code>projects/</code>. Readable, diffable, yours to keep in git.</p><p lang="zh"><code>projects/</code> 下的 HTML 和 JSON。能读、能 diff、能放进 git。</p></div>
-    <div class="arrow" aria-hidden="true">⇄</div>
-    <div class="card"><h3 lang="en">Claude Code, or you</h3><h3 lang="zh">Claude Code，或者你自己</h3>
-      <p lang="en">Hand a change to Claude Code, or edit by hand. The editor follows live.</p><p lang="zh">把改动交给 Claude Code，或者自己手改。编辑器实时跟上。</p></div>
-  </div>
-  <p style="color:var(--muted)">
-    <span lang="en">Every change, from any side, lands in one journal: who changed what and when, with undo.</span>
-    <span lang="zh">无论谁改的，每次改动都记进同一份记录：谁、改了什么、什么时候，都能撤销。</span>
-  </p>
+        <!-- Ask, and a design comes back: drawn and played by src/hero/design.ts. -->
+        <div class="pg-wrap">
+          <svg id="td-graph" class="pg" viewBox="0 0 560 590" role="group" aria-label="How Tingly Design works: you ask in a sentence, and a canvas, slides, a design system, a dashboard, a doc or a motion piece comes back; a moving sample of each pops up in turn. Choose a kind to see its sample."></svg>
+        </div>
+      </div>
+    </section>
 
-  <h2 lang="en">Beyond the editor: CLI, skill, MCP</h2>
-  <h2 lang="zh">编辑器之外：CLI、skill、MCP</h2>
-  <p lang="en" class="sub">Needs Node 20 or newer. Edits made this way show up live in the editor you have open, credited to whoever made them.</p>
-  <p lang="zh" class="sub">需要 Node 20 或更新版本。这样做出的改动，会实时出现在你已打开的编辑器里，并记在改动者名下。</p>
-  <div class="grid more">
-    <div class="card"><h3>CLI</h3>
-      <p lang="en">Create a project, open it in the editor, ask Claude Code to change it.</p><p lang="zh">新建项目，在编辑器里打开，让 Claude Code 来改。</p>
-      <pre>npx tingly-design new slides pitch
-npx tingly-design open pitch
-npx tingly-design prompt pitch \
-  "Tighten the title slide"</pre>
-      <p lang="en"><code>open</code> starts the editor and stays up; run <code>prompt</code> in a second terminal. After <code>npm i -g tingly-design</code> write <code>td</code> for <code>npx tingly-design</code>.</p><p lang="zh"><code>open</code> 启动编辑器并保持运行，在另一个终端里运行 <code>prompt</code>。<code>npm i -g tingly-design</code> 之后，<code>td</code> 就是 <code>npx tingly-design</code>。</p></div>
-    <div class="card"><h3>Skill</h3>
-      <p lang="en">Teach Claude Code the file formats, then talk to it in your folder.</p><p lang="zh">让 Claude Code 认得文件格式，然后在你的文件夹里直接对话。</p>
-      <pre>cd my-work
+    <!-- ================= STATS ================= -->
+    <section class="strip" aria-label="At a glance">
+      <div class="container strip-inner">
+        <div><strong>6</strong><span>kinds of project in one workspace</span></div>
+        <div><strong>2</strong><span>ways to edit the same file: by hand or with Claude Code</span></div>
+        <div><strong>1 line</strong><span>in git for a one-word change: edits write back only what changed</span></div>
+        <div><strong>CLI · MCP</strong><span>the same commands for you, a skill or any agent</span></div>
+      </div>
+    </section>
+
+    <!-- ================= HOW IT WORKS ================= -->
+    <section id="how" class="section" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2 id="how-title">The AI does the work. You stay in control.</h2>
+          <p class="section-lede">A project is a folder of plain files. The editor and Claude Code both work on them, through one write-back engine, so neither side ever overwrites the other.</p>
+        </div>
+        <ol class="steps">
+          <li class="feature">
+            <span class="num">1</span>
+            <h3>Pick a kind</h3>
+            <p>Canvas, slides, design system, dashboard, doc or motion piece. Start blank or from a template.</p>
+          </li>
+          <li class="feature">
+            <span class="num">2</span>
+            <h3>Ask for a draft</h3>
+            <p>Describe it in the request bar. Claude Code writes it in the project’s folder while you watch.</p>
+          </li>
+          <li class="feature">
+            <span class="num">3</span>
+            <h3>Edit on screen</h3>
+            <p>Click any text and retype, drag to move, resize, recolour. Or pin remarks and send them back in one go.</p>
+          </li>
+          <li class="feature">
+            <span class="num">4</span>
+            <h3>Hand it back</h3>
+            <p>Ask for the next change. The agent carries on the project’s conversation and knows what you changed by hand.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ================= FEATURES ================= -->
+    <section id="features" class="section section-alt" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">What you get</p>
+          <h2 id="features-title">One workspace, six kinds of design.</h2>
+          <p class="section-lede">Five follow Claude’s Design artifact types and open-source their two-way editing; the sixth, Motion, is our own.</p>
+        </div>
+        <div class="features features-flush">
+          <article class="feature">
+            <i class="feature-icon" data-icon="artboard" aria-hidden="true"></i>
+            <h3>Canvases</h3>
+            <p>Screens, flows and components side by side, with sections, sticky notes and template values.</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="presentation" aria-hidden="true"></i>
+            <h3>Slides</h3>
+            <p>Decks you edit on screen, present full screen with a presenter view, and take to PowerPoint and back.</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="components" aria-hidden="true"></i>
+            <h3>Design systems</h3>
+            <p>Tokens, type and components that canvases, decks and docs install and keep in sync.</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="chart-histogram" aria-hidden="true"></i>
+            <h3>Dashboards</h3>
+            <p>Live charts where every number names the cell it comes from, and anything that disagrees is reported.</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="file-text" aria-hidden="true"></i>
+            <h3>Docs</h3>
+            <p>Plain Markdown with tabs and comments, worn in a design system, out to Word or a WeChat article.</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="movie" aria-hidden="true"></i>
+            <h3>Motion</h3>
+            <p>Timed scenes, one continuous shot, rendered to MP4 or GIF in the tab, in every size from the same scenes.</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="adjustments-horizontal" aria-hidden="true"></i>
+            <h3>Small diffs</h3>
+            <p>An edit writes back only the characters that changed, so your formatting and template holes survive.</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="history" aria-hidden="true"></i>
+            <h3>Nothing is final</h3>
+            <p>Every change, from any side, lands in one journal with undo; versions and git stages take you back.</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="file-zip" aria-hidden="true"></i>
+            <h3>In and out</h3>
+            <p>PowerPoint, Claude Design packages, Markdown, CSV and project ZIPs in; PNG, PDF, PPTX, MP4 and more out.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PROMO ================= -->
+    <section id="watch" class="section" aria-labelledby="watch-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Made with Tingly Design</p>
+          <h2 id="watch-title">One motion project, every screen.</h2>
+          <p class="section-lede">The promo below is <a href="https://github.com/tingly-dev/tingly-design/tree/main/projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a>, rendered in CI by the app’s own exporter: the 16:9 and 9:16 cuts come from the same scenes.</p>
+        </div>
+        <div class="promo">
+          <figure class="promo-wide">
+            <video controls muted loop playsinline preload="none" poster="media/tingly-design-motion-wide-cover.png" aria-label="Tingly Design promo, 16:9" vite-ignore>
+              <source src="media/tingly-design-motion-wide.mp4" type="video/mp4" vite-ignore>
+            </video>
+            <figcaption>Large screen · 16:9</figcaption>
+          </figure>
+          <figure class="promo-tall">
+            <video controls muted loop playsinline preload="none" poster="media/tingly-design-motion-tall-cover.png" aria-label="Tingly Design promo, 9:16" vite-ignore>
+              <source src="media/tingly-design-motion-tall.mp4" type="video/mp4" vite-ignore>
+            </video>
+            <figcaption>Small screen · 9:16</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SCREENSHOTS ================= -->
+    <section id="inside" class="section section-alt" aria-labelledby="inside-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Inside</p>
+          <h2 id="inside-title">Every kind, the same editor.</h2>
+          <p class="section-lede">One top bar, one request bar and one conversation, whatever you are making.</p>
+        </div>
+        <div class="tabs" data-tabs>
+          <div class="tab-list" role="tablist" aria-label="Product screenshots">
+            <button role="tab" aria-selected="true" aria-controls="k-canvas" id="kt-canvas">Canvas</button>
+            <button role="tab" aria-selected="false" aria-controls="k-slides" id="kt-slides" tabindex="-1">Slides</button>
+            <button role="tab" aria-selected="false" aria-controls="k-system" id="kt-system" tabindex="-1">Design system</button>
+            <button role="tab" aria-selected="false" aria-controls="k-dashboard" id="kt-dashboard" tabindex="-1">Dashboard</button>
+            <button role="tab" aria-selected="false" aria-controls="k-docs" id="kt-docs" tabindex="-1">Docs</button>
+            <button role="tab" aria-selected="false" aria-controls="k-motion" id="kt-motion" tabindex="-1">Motion</button>
+          </div>
+          <figure class="frame" role="tabpanel" id="k-canvas" aria-labelledby="kt-canvas">
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-box-console-canvas</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/en/canvas.webp" alt="A canvas of artboards for the Tingly Box console, with the layer tree and the properties panel" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-slides" aria-labelledby="kt-slides" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-design-intro-slides</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/en/slides.webp" alt="A slide deck with its slide strip and the request bar for Claude Code" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-system" aria-labelledby="kt-system" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-design-system</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/en/design-system.webp" alt="A design system's page: colours, type, components and assets" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-dashboard" aria-labelledby="kt-dashboard" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-box-usage-dashboard</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/en/dashboard.webp" alt="A usage dashboard with live charts, each number traced to its source" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-docs" aria-labelledby="kt-docs" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-design-guide-doc</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/en/docs.webp" alt="A doc with tabs and comments" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-motion" aria-labelledby="kt-motion" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-design-motion</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/en/motion.webp" alt="A motion piece with its scenes on the timeline" loading="lazy" width="1440" height="900">
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= QUICK START ================= -->
+    <section id="start" class="section" aria-labelledby="start-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Quick start</p>
+          <h2 id="start-title">Your first design in a minute.</h2>
+          <p class="section-lede">Needs Node 20 or newer. Editing by hand needs no model; for the AI parts, install <a href="https://code.claude.com/docs/en/overview">Claude Code</a>. Tingly Design also ships inside <a href="https://tingly-dev.github.io/tingly-box/">Tingly Box</a>.</p>
+        </div>
+        <div class="start-grid">
+          <div class="term" data-tabs>
+            <div class="term-bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <div class="term-tabs" role="tablist" aria-label="How to start">
+                <button role="tab" aria-selected="true" aria-controls="i-npx" id="it-npx">npx</button>
+                <button role="tab" aria-selected="false" aria-controls="i-cli" id="it-cli" tabindex="-1">CLI</button>
+                <button role="tab" aria-selected="false" aria-controls="i-skill" id="it-skill" tabindex="-1">Skill</button>
+                <button role="tab" aria-selected="false" aria-controls="i-mcp" id="it-mcp" tabindex="-1">MCP</button>
+              </div>
+              <button class="copy" type="button" aria-label="Copy commands">Copy</button>
+            </div>
+<pre role="tabpanel" id="i-npx" aria-labelledby="it-npx"><code><span class="c"># the launcher, in your browser</span>
+npx tingly-design
+
+<span class="c"># or install once: tingly-design, and the short td</span>
+npm install -g tingly-design
+td</code></pre>
+<pre role="tabpanel" id="i-cli" aria-labelledby="it-cli" hidden><code><span class="c"># create a deck, open it, ask Claude Code to change it</span>
+npx tingly-design new slides pitch --title "Q3 pitch"
+npx tingly-design open pitch   <span class="c"># stays up until Ctrl+C</span>
+
+<span class="c"># in a second terminal: the open editor changes live</span>
+npx tingly-design prompt pitch "Tighten the title slide"</code></pre>
+<pre role="tabpanel" id="i-skill" aria-labelledby="it-skill" hidden><code><span class="c"># teach Claude Code the file formats, then talk to it</span>
+cd my-work
 npx tingly-design skills add
 npx tingly-design new slides ./pitch
-claude</pre>
-      <p lang="en">Ask “Make a Q3 pitch deck in ./pitch”; watch it with <code>npx tingly-design open ./pitch</code>.</p><p lang="zh">对它说“做一份 Q3 汇报幻灯片，放在 ./pitch”；用 <code>npx tingly-design open ./pitch</code> 看过程。</p></div>
-    <div class="card"><h3>MCP</h3>
-      <p lang="en">Give any MCP-capable agent the same commands as tools.</p><p lang="zh">让任何支持 MCP 的 agent 以工具的方式用同样的命令。</p>
-      <pre>claude mcp add tingly-design \
-  -- npx -y tingly-design mcp</pre>
-      <p lang="en">Keep <code>npx tingly-design</code> running to watch its edits live.</p><p lang="zh">保持运行 <code>npx tingly-design</code>，就能实时看到它的改动。</p></div>
-  </div>
+claude   <span class="c"># "Make a Q3 pitch deck in ./pitch"</span></code></pre>
+<pre role="tabpanel" id="i-mcp" aria-labelledby="it-mcp" hidden><code><span class="c"># give any MCP-capable agent the same commands as tools</span>
+claude mcp add tingly-design -- npx -y tingly-design mcp
 
-  <h2 lang="en">Six project kinds</h2>
-  <h2 lang="zh">六种项目类型</h2>
-  <figure class="loop">
-    <img loading="lazy" src="media/readme/kinds.gif" alt="">
-    <figcaption><span lang="en">A quick tour of the six kinds.</span><span lang="zh">六种类型快速看一遍。</span></figcaption>
-  </figure>
-  <div class="grid kinds">
-    <figure><img lang="en" loading="lazy" src="media/readme/en/canvas.webp" alt="Canvas"><img lang="zh" loading="lazy" src="media/readme/zh/canvas.webp" alt="画布">
-      <figcaption><span lang="en"><b>Canvas</b> · screens, flows and components side by side</span><span lang="zh"><b>画布</b> · 界面、流程和组件并排放在一块画板上</span></figcaption></figure>
-    <figure><img lang="en" loading="lazy" src="media/readme/en/slides.webp" alt="Slides"><img lang="zh" loading="lazy" src="media/readme/zh/slides.webp" alt="幻灯片">
-      <figcaption><span lang="en"><b>Slides</b> · decks that present full screen and export to PDF</span><span lang="zh"><b>幻灯片</b> · 全屏演示，可导出 PDF</span></figcaption></figure>
-    <figure><img lang="en" loading="lazy" src="media/readme/en/design-system.webp" alt="Design systems"><img lang="zh" loading="lazy" src="media/readme/zh/design-system.webp" alt="设计系统">
-      <figcaption><span lang="en"><b>Design systems</b> · tokens and components every project can install</span><span lang="zh"><b>设计系统</b> · 每个项目都能装入的 token 和组件</span></figcaption></figure>
-    <figure><img lang="en" loading="lazy" src="media/readme/en/dashboard.webp" alt="Dashboards"><img lang="zh" loading="lazy" src="media/readme/zh/dashboard.webp" alt="看板">
-      <figcaption><span lang="en"><b>Dashboards</b> · live charts, every number traced to its cell</span><span lang="zh"><b>看板</b> · 实时图表，每个数字都能追到来源</span></figcaption></figure>
-    <figure><img lang="en" loading="lazy" src="media/readme/en/docs.webp" alt="Docs"><img lang="zh" loading="lazy" src="media/readme/zh/docs.webp" alt="文档">
-      <figcaption><span lang="en"><b>Docs</b> · written together, with comments, in plain Markdown</span><span lang="zh"><b>文档</b> · 多人协作、带评论的纯 Markdown</span></figcaption></figure>
-    <figure><img lang="en" loading="lazy" src="media/readme/en/motion.webp" alt="Motion"><img lang="zh" loading="lazy" src="media/readme/zh/motion.webp" alt="动效">
-      <figcaption><span lang="en"><b>Motion</b> · promo videos and animated graphics, MP4 or GIF</span><span lang="zh"><b>动效</b> · 宣传片和动画，导出 MP4 或 GIF</span></figcaption></figure>
-  </div>
+<span class="c"># keep the editor running to watch its edits live</span>
+npx tingly-design</code></pre>
+          </div>
+          <ol class="next-steps">
+            <li><span class="num">1</span><div><b>New project</b><p>Pick a kind, start blank or from a template, or open a folder you already have.</p></div></li>
+            <li><span class="num">2</span><div><b>Ask for a draft</b><p>Type in the request bar; the conversation stays in the right column.</p></div></li>
+            <li><span class="num">3</span><div><b>Refine by hand</b><p>Retype, drag, recolour; leave remarks for the next request.</p></div></li>
+            <li><span class="num">4</span><div><b>Take it with you</b><p>Export PNG, PDF, PPTX or MP4, commit to git, or download a ZIP.</p></div></li>
+          </ol>
+        </div>
+      </div>
+    </section>
 
-  <h2 lang="en">Try it</h2>
-  <h2 lang="zh">试一试</h2>
-  <pre>npx tingly-design              # the launcher, in your browser
-# or from source:
-pnpm install
-pnpm dev                        # editor at http://localhost:5173</pre>
+    <!-- ================= DOCS ================= -->
+    <section class="section section-alt" aria-labelledby="docs-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Learn more</p>
+          <h2 id="docs-title">Docs and community</h2>
+        </div>
+        <div class="doc-links">
+          <a href="https://github.com/tingly-dev/tingly-design#documentation"><i data-icon="book" aria-hidden="true"></i><b>Guides</b><span>One per kind, plus Claude Design import and export</span></a>
+          <a href="https://github.com/tingly-dev/tingly-design/blob/main/docs/en/cli.md"><i data-icon="terminal-2" aria-hidden="true"></i><b>Command line</b><span>open, new, check, export, prompt, and the MCP tools</span></a>
+          <a href="https://github.com/tingly-dev/tingly-design/blob/main/docs/en/embedding.md"><i data-icon="plug-connected" aria-hidden="true"></i><b>Embedding</b><span>Ship the editor inside your own app</span></a>
+          <a href="https://github.com/tingly-dev/tingly-design/issues"><i data-icon="bug" aria-hidden="true"></i><b>Issues</b><span>Report a bug or ask for a feature</span></a>
+          <a href="https://github.com/tingly-dev/tingly-design/blob/main/docs/en/architecture.md"><i data-icon="route" aria-hidden="true"></i><b>Architecture</b><span>How the write-back engine and the kinds fit together</span></a>
+          <a href="https://tingly-dev.github.io/tingly-box/"><i data-icon="arrow-up-right" aria-hidden="true"></i><b>Tingly Box</b><span>The AI gateway Tingly Design is built into</span></a>
+        </div>
+      </div>
+    </section>
 
-  <footer>
-    Apache-2.0 ·
-    <a href="https://github.com/tingly-dev/tingly-design">tingly-dev/tingly-design</a> ·
-    <a href="https://github.com/tingly-dev/tingly-box">Tingly Box</a>
+    <!-- ================= CLOSING CTA ================= -->
+    <section class="closing" aria-labelledby="closing-title">
+      <div class="container closing-inner">
+        <div>
+          <h2 id="closing-title">Start your next design.</h2>
+          <p>Open source, runs on your machine, with the models you choose.</p>
+        </div>
+        <div class="closing-actions">
+          <div class="cmd-stack cmd-dark" role="group" aria-label="Install, then run">
+            <div class="cmd-row" data-copy="npm install -g tingly-design">
+              <span class="cmd-step" aria-hidden="true">1</span>
+              <code>npm i -g tingly-design</code>
+              <span class="cmd-hint">install</span>
+              <button class="copy" type="button" aria-label="Copy the install command">Copy</button>
+            </div>
+            <div class="cmd-row" data-copy="td">
+              <span class="cmd-step" aria-hidden="true">2</span>
+              <code>td</code>
+              <span class="cmd-hint">run</span>
+              <button class="copy" type="button" aria-label="Copy the run command">Copy</button>
+            </div>
+          </div>
+          <a class="btn btn-light" href="https://github.com/tingly-dev/tingly-design"><i data-icon="brand-github" aria-hidden="true"></i>Star on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>Tingly Design</span>
+      </div>
+      <p class="tagline">AI drafts. You decide.</p>
+      <p class="fine">
+        Open source under <a href="https://github.com/tingly-dev/tingly-design/blob/main/LICENSE">Apache-2.0</a> ·
+        <a href="https://github.com/tingly-dev/tingly-design">tingly-dev/tingly-design</a> ·
+        <a href="https://github.com/tingly-dev/tingly-box">Tingly Box</a>
+      </p>
+    </div>
   </footer>
-</main>
-<script>
-  (function () {
-    var root = document.documentElement, key = 'td-lang', saved = null;
-    try { saved = localStorage.getItem(key); } catch (e) {}
-    var zh = saved ? saved === 'zh' : /^zh/i.test(navigator.language || '');
-    function apply() { root.classList.toggle('zh', zh); root.lang = zh ? 'zh' : 'en'; }
-    apply();
-    document.getElementById('lang').onclick = function () {
-      zh = !zh; apply();
-      try { localStorage.setItem(key, zh ? 'zh' : 'en'); } catch (e) {}
-    };
-  })();
-</script>
-<script>
-// Autoplay the promo muted, but only the video that is visible at this width.
-document.querySelectorAll('.videos video').forEach(v => {
-  if (v.offsetParent && !matchMedia('(prefers-reduced-motion: reduce)').matches) v.play().catch(() => {});
-});
-</script>
+
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

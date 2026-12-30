@@ -457,6 +457,21 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
 
+  site:
+    devDependencies:
+      '@tabler/icons':
+        specifier: 3.59.0
+        version: 3.59.0
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.2
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+
 packages:
 
   '@ant-design/x-markdown@2.10.0':
@@ -1324,7 +1339,7 @@ packages:
       react: '>= 16'
 
   '@tabler/icons@3.59.0':
-    resolution: {integrity: sha512-NKtHK6GgS2Q6ZwG7PuWyW4omrB57EgxfU202OM6SH6HYff176egrf9k990Q9Ccz7FODPfEMMaA+iPqN6jNiM+w==}
+    resolution: {integrity: sha512-NKtHK6GgS2Q6ZwG7PuWyW4omrB57EgxfU202OM6SH6HYff176egrf9k990Q9Ccz7FODPfEMMaA+iPqN6jNiM+w==, tarball: https://registry.npmjs.org/@tabler/icons/-/icons-3.59.0.tgz}
 
   '@tiptap/core@3.35.2':
     resolution: {integrity: sha512-6Fndv0Pz1pEMneVUzwtf+RpwrU+6YzjR9Ic7JOdSJzHsI+Q6LJwT7Q/hTvkmYdYQLr9FnG4F4VSUO7Gznqalqw==}
@@ -2651,9 +2666,9 @@ packages:
   spessasynth_core@4.4.16:
     resolution: {integrity: sha512-2/wq9pcn5ER2/wQxVThX6ARBjL3saMR5SSSD5pGyf5huU/ywbqTRpMWTpNgAtnLtR81OebBQRmInHQZWU2dsSg==, tarball: https://registry.npmjs.org/spessasynth_core/-/spessasynth_core-4.4.16.tgz}
 
-  stb-vorbis@0.0.8:
-    resolution: {integrity: sha512-Ie2aMUt/su9FkfDefNy0Zmbx1U3/UO8MQU0vpdPfrymgGL4DaWXt17aT6KX7ZjrpLHicij4x+e3pTtGQEP3duw==, tarball: https://registry.npmjs.org/stb-vorbis/-/stb-vorbis-0.0.8.tgz}
-    engines: {node: '>=18'}
+  stb-vorbis@0.0.9:
+    resolution: {integrity: sha512-yCA/KSil2gg+acFDn+n+5q8GzNGM2eItdvDfpcmhy9Wa7qsm5w6Mpe/k1zI5FSYRucYMHFuCNvqwmqXQcAzMVQ==, tarball: https://registry.npmjs.org/stb-vorbis/-/stb-vorbis-0.0.9.tgz}
+    engines: {node: '>=20'}
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
@@ -5052,9 +5067,9 @@ snapshots:
   spessasynth_core@4.4.16:
     dependencies:
       fflate: 0.8.3
-      stb-vorbis: 0.0.8
+      stb-vorbis: 0.0.9
 
-  stb-vorbis@0.0.8: {}
+  stb-vorbis@0.0.9: {}
 
   std-env@4.3.0: {}
 

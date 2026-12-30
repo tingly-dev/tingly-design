@@ -1,8 +1,8 @@
 name: Pages
 
-# The homepage (site/) with the tingly-design-motion promo rendered here from
-# projects/tingly-design-motion, so the video is always the one the sample project
-# produces and is never committed. Pushes to main deploy it; pull requests only
+# The homepage (site/, Vite + TypeScript, laid out like Tingly Box's homepage) with
+# the tingly-design-motion promo rendered here from projects/tingly-design-motion,
+# so the video is always the one the sample project produces and is never committed. Pushes to main deploy it; pull requests only
 # build it, so a broken render shows up before merge.
 
 on:
@@ -15,7 +15,6 @@ on:
       - apps/server/src/render.ts
       - apps/server/src/cli.ts
       - scripts/build-site.sh
-      - docs/images/**
       - .github/workflows/pages.yml
   pull_request:
     paths:
@@ -25,7 +24,6 @@ on:
       - apps/server/src/render.ts
       - apps/server/src/cli.ts
       - scripts/build-site.sh
-      - docs/images/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
