@@ -22,6 +22,16 @@
   `packages/ui/scripts/sync-tingly-box.mjs` 从 TB 复制，文件头记录来源与 commit；
   `apps/editor/src/ui/muiTheme.ts` 只做“预设选择 + createTheme 调用”，不再自己发明字号、
   圆角、间距或阴影。换主题时 MUI 组件和 CSS 面板一起变。
+- **尺寸刻度也沿用 TB**：TB 的字号、字重、圆角、间距别名、动效时长、图标尺寸与阴影阶梯是
+  `@tingly/ui/theme/*` 里的 TS 常量（`fontSizes`、`fontWeights`、`radiusPx`、`space`、`motion`、
+  `iconSize`、`elevation`），只进 `sx`。编辑器的纯 CSS 读不到它们，所以 `@dc/ui/css-tokens`
+  （`packages/ui/src/session/cssTokens.ts`）按 `--<组>-<键>` 改名（`--font-size-sm`、
+  `--radius-row`、`--motion-fast`、`--space-inline`…），`styles/base.css` 在 `:root` 上声明，
+  `apps/editor/test/cssTokens.test.ts` 保证两边数值相等——同步 TB 后某一级变了，测试会指出
+  要改的那行。它们不随主题变，所以不进 `TOKENS`（宿主可覆盖的颜色表）。`--r` / `--r-float`
+  就是 `radiusPx.row` / `radiusPx.card`（8px / 12px）。CSS 里落在刻度上的字面量写变量；不在
+  刻度上的（12.5px 字号、10px 圆角等）暂留原值，内容渲染层（画布、幻灯片等各 kind 的 CSS）
+  尚未迁移，见 issue 记录。
 
 ### `@dc/ui` 包
 
