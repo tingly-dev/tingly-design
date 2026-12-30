@@ -18,7 +18,7 @@ import { applySideWidths } from '../sideWidth';
 import { applyBandHeights } from '../bandHeight';
 import { attachHost, type AgentSlots, type ComposerConfig, type EditorHost } from './runtime';
 import { installHeadless } from '../headless';
-import { TOKENS, hostTheme, type ResolvedTheme, type ThemeInput } from '../theme';
+import { TOKENS, hostTheme, type ResolvedTheme, type ThemeInput, type ThemeMode } from '../theme';
 
 /** Opens a host surface, never authorizes a write. */
 export type DesignHostAction = (context: { project: string; readOnly: boolean }) => void | Promise<void>;
@@ -37,6 +37,31 @@ export interface DesignContextReader {
   } | null;
 }
 
+/** A theme preset, or `system` to follow the device. */
+export type DesignThemeMode = 'light' | 'dark' | 'claude' | 'ds' | 'system';
+/**
+ * The host's theme for `DesignProvider`: a preset or the object `setTheme` and the postMessage protocol take
+ * (start from `base`, override tokens by name, or hand over a MUI palette as it is).
+ */
+export type DesignTheme = DesignThemeMode | {
+  base?: DesignThemeMode;
+  name?: string;
+  tokens?: Record<string, string>;
+  palette?: {
+    mode?: 'light' | 'dark';
+    primary?: { main?: string; dark?: string; contrastText?: string };
+    background?: { default?: string; paper?: string };
+    text?: { primary?: string; secondary?: string; disabled?: string };
+    divider?: string;
+    action?: { hover?: string; selected?: string };
+    error?: { main?: string };
+    success?: { main?: string };
+    warning?: { main?: string };
+  };
+};
+// the public shape is written out (the SDK's declarations carry no editor-kit type); it must stay what the editor reads
+true satisfies (DesignTheme extends ThemeInput ? (ThemeMode extends DesignThemeMode ? true : never) : never);
+
 export interface DesignProviderProps {
   contextRef?: { current: DesignContextReader | null };
   /**
@@ -49,7 +74,7 @@ export interface DesignProviderProps {
    * the postMessage protocol take. Written on the editor's own element and its portals (never the host's
    * `<html>`), followed by the MUI parts; `tokens` still win over it. Unset, the editor is light.
    */
-  theme?: ThemeInput;
+  theme?: DesignTheme;
   client: ApiClient & { readonly clientId?: string; readonly pngWorker?: PngWorker };
   /** Deployment root containing sandbox/, independent of the client's HTTP base. */
   assetBase?: string;

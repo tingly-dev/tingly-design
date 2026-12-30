@@ -119,7 +119,13 @@ import {
   IconVolumeOff,
   type IconProps,
 } from '@tabler/icons-react';
-import { iconSize } from '@dc/ui/theme/iconSize';
+
+/**
+ * Tingly Box's icon steps (`iconSize` in `@dc/ui/theme/iconSize`), written out rather than imported so the
+ * portal SDK bundle, which draws these icons, stays free of `@dc/ui`; `apps/editor/test/cssTokens.test.ts`
+ * keeps the two equal.
+ */
+export const iconSize = { xs: 14, sm: 16 } as const;
 
 /**
  * The editor's icons: Tabler, the set Tingly Box uses, at one stroke weight.
