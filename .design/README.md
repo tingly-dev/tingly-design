@@ -209,6 +209,7 @@
 | [release.md](./release.md) | 发版：tag 触发测试、打包，发 GitHub release 和 npm 包 `@tingly-dev/tingly-design` 和 `tingly-design`；同一份 bundle、许可证、npm 鉴权、GitHub Pages 主页（视频由 CI 渲染） | 已实施；还没发过第一个版本 |
 | [packaging-examples.md](./packaging-examples.md) | 示例项目不随发布包走：bundle 白名单、独立示例下载、启动不播种、包体前后、开发项目排除与检查；内置帮助文档另见 #664 | 已实施（2026-12-10）；需求 #662 |
 | [bundle-size.md](./bundle-size.md) | 发布包体积：四块产物各自的来源，纯模块包声明 `sideEffects: false`、字体只留 woff2、CLI 与 SDK 压缩、同大版本依赖去重；依赖版本取舍（marked / DOMPurify 跟随 x-markdown，mermaid 停在 11.4），前后数字和还开着的（文案按语言懒加载、SDK 的 KaTeX 样式） | 已实施；后两项是方案 |
+| [package-split.md](./package-split.md) | 拆包发布要不要拆、怎么拆：发布物与消费方现状、拆包动因逐条评估、A 不拆（子路径分级 + 插件单元 + 补 Go 接口）/ B 拆成 2 包 / C 3 包以上，推荐 A，以及值得再拆的条件和待定问题 | 讨论中，未决定；现行仍只发主包 |
 
 Tingly Box 那边相关的说明：[theme.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/theme.md)（TB 主题调色板的取舍；本仓库的主题与 UI 原语由 `packages/ui/scripts/sync-tingly-box.mjs` 从 TB 的 `@tingly/ui` 同步）、[gui-host-bridge.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/gui-host-bridge.md)（宿主桥接）。
 
