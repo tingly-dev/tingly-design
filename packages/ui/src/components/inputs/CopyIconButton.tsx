@@ -1,8 +1,8 @@
-// Ported from tingly-box frontend/packages/ui/src/components/CopyIconButton.tsx @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/components/inputs/CopyIconButton.tsx @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { IconButton, Tooltip, type IconButtonProps, type TooltipProps } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { Check, ContentCopy } from '../icons';
-import { useCopyFeedback } from '../hooks/useCopyFeedback';
+import { Check, ContentCopy } from '../../icons';
+import { useCopyFeedback } from '../../hooks/useCopyFeedback';
 
 export interface CopyIconButtonProps {
     /** Text copied to the clipboard on click. */
@@ -25,14 +25,7 @@ export interface CopyIconButtonProps {
     onCopied?: () => void;
 }
 
-/**
- * The Tooltip + IconButton + ContentCopy⇄Check swap chrome that showed up
- * around `useCopyFeedback` in a dozen places — byte-identical in three of
- * them. Owns its own copy state, so it's for a standalone copy button only:
- * when the "copied" flag must be shared with a sibling element elsewhere on
- * the page (e.g. AccessControl's token row + its own reset-success banner),
- * wire `useCopyFeedback` directly instead.
- */
+/** Standalone copy button. Use useCopyFeedback when siblings share the feedback state. */
 export const CopyIconButton = ({
     value,
     label = 'Copy',

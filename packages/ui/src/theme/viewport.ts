@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/viewport.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/viewport.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { CSSObject } from '@mui/material/styles';
 
 /**

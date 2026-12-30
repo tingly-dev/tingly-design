@@ -4,7 +4,7 @@
  * layout and carry a header naming the file they came from; `scripts/sync-tingly-box.mjs`
  * refreshes them. See README.md.
  */
-export { CopyIconButton, type CopyIconButtonProps } from './components/CopyIconButton';
+export { CopyIconButton, type CopyIconButtonProps } from './components/inputs/CopyIconButton';
 export { DisclosureRow, DisclosureChevron } from './components/Disclosure';
 export { useCopyFeedback } from './hooks/useCopyFeedback';
 export { writeToClipboard } from './utils/clipboard';

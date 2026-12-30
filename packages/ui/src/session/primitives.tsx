@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { CopyIconButton, type CopyIconButtonProps } from '../components/CopyIconButton';
+import { CopyIconButton, type CopyIconButtonProps } from '../components/inputs/CopyIconButton';
 import { DisclosureRow } from '../components/Disclosure';
 
 /**
