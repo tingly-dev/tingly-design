@@ -57,7 +57,7 @@
 
 .cblock h4 {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.02em;
   color: var(--muted);

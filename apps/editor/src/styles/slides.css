@@ -56,9 +56,9 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   border: 1px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   padding: 1px 4px;
 }
 
@@ -113,7 +113,7 @@
 
 .thumb .tframe {
   position: relative;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   box-shadow: 0 0 0 1px var(--line);
   overflow: hidden;
 }
@@ -135,7 +135,7 @@
   bottom: 4px;
   font-size: 10px;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   background: var(--scrim-ink);
   color: var(--panel);
 }
@@ -276,7 +276,7 @@
   max-height: 260px;
   overflow: auto;
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   padding: 6px;
 }
@@ -491,7 +491,7 @@
   gap: 12px 24px;
   margin: 0;
   max-width: 720px;
-  font-size: 15px;
+  font-size: var(--font-size-base);
   line-height: 1.4;
 }
 
@@ -616,14 +616,14 @@
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: rgba(30, 30, 32, 0.85);
   color: #ddd;
   font-size: var(--font-size-md);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.25s, visibility 0.25s;
+  transition: opacity var(--motion-slow), visibility var(--motion-slow);
 }
 
 
@@ -661,7 +661,7 @@
 
 
 .panel .face .fname {
-  font-size: 15px;
+  font-size: var(--font-size-base);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -733,7 +733,7 @@
 
 .pc-clock {
   font-variant-numeric: tabular-nums;
-  font-size: 22px;
+  font-size: var(--font-size-display);
   font-weight: var(--font-weight-semibold);
   min-width: 76px;
   text-align: right;
@@ -889,7 +889,7 @@
   border: 1px solid var(--accent);
   border-radius: var(--radius-row);
   background: var(--hover);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 .layoutbar .lt {
@@ -1003,7 +1003,7 @@
 }
 
 .lp-meta {
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
@@ -1011,7 +1011,7 @@
   padding: 0 5px;
   border: 1px solid currentColor;
   border-radius: var(--radius-row);
-  font-size: 10.5px;
+  font-size: var(--font-size-micro);
   font-weight: var(--font-weight-medium);
   color: var(--accent);
 }
@@ -1020,7 +1020,7 @@
   display: block;
   height: 44px;
   border: 1px dashed var(--line);
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   background: var(--panel-2, var(--panel));
 }
 
@@ -1059,7 +1059,7 @@
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 .lp-plan li {

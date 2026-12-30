@@ -117,7 +117,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   background: none;
   padding: 0;
   color: var(--faint);
@@ -199,7 +199,7 @@
 
 .r > .lab {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -304,7 +304,7 @@
 .inp .unit {
   padding-right: 8px;
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -344,7 +344,7 @@
   height: 26px;
   white-space: nowrap;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   background: none;
   color: var(--muted);
   display: inline-flex;
@@ -422,7 +422,7 @@
   width: 22px;
   height: 18px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   background: none;
   display: inline-flex;
   align-items: center;
@@ -464,7 +464,7 @@
 .swatch {
   width: 20px;
   height: 20px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   margin-left: 5px;
   flex: none;
   border: 1px solid var(--hairline);
@@ -505,7 +505,7 @@
   justify-content: center;
   height: 18px;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   background: var(--ok-soft);
   font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-micro);
@@ -540,7 +540,7 @@
   border-radius: var(--radius-row);
   background: var(--panel-2);
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   line-height: 1.45;
 }
 
@@ -708,7 +708,7 @@ textarea.code:focus {
 .decl .v i {
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: var(--radius-mark);
   flex: none;
   border: 1px solid var(--hairline);
 }
@@ -825,7 +825,7 @@ textarea.code:focus {
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   text-align: left;
   white-space: nowrap;
@@ -1018,7 +1018,7 @@ body.resizing-side iframe {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--muted);
 }
 
@@ -1069,9 +1069,9 @@ body.resizing-side iframe {
   align-items: center;
   justify-content: center;
   height: 48px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   font-size: var(--font-size-lead);
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
@@ -1110,7 +1110,7 @@ body.resizing-side iframe {
 
 
 .th-now {
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   line-height: 1.4;
 }
 
@@ -1121,7 +1121,7 @@ body.resizing-side iframe {
 
 
 .th-gt {
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
   margin-bottom: 4px;
 }
@@ -1139,7 +1139,7 @@ body.resizing-side iframe {
   align-items: center;
   gap: 5px;
   min-width: 0;
-  font: 11.5px var(--mono);
+  font: var(--font-size-sm) var(--mono);
 }
 
 
@@ -1147,7 +1147,7 @@ body.resizing-side iframe {
   flex: none;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
@@ -1175,7 +1175,7 @@ body.resizing-side iframe {
   justify-content: space-between;
   gap: 8px;
   padding: 2px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
 }
 
 
@@ -1199,12 +1199,12 @@ body.resizing-side iframe {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 15px;
+  font-size: var(--font-size-base);
 }
 
 
 .th-font small {
-  font: 11.5px var(--mono);
+  font: var(--font-size-sm) var(--mono);
   color: var(--muted);
 }
 
@@ -1233,7 +1233,7 @@ body.resizing-side iframe {
   z-index: 1000;
   pointer-events: none;
   padding: 2px 8px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   background: var(--ink);
   color: var(--panel);
   font: 600 12px/1.5 system-ui, -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
@@ -1267,7 +1267,7 @@ body.resizing-side iframe {
 }
 
 .crow-name {
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   color: var(--ink);
 }

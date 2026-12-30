@@ -213,9 +213,9 @@
 .toast {
   background: var(--ink);
   color: var(--panel);
-  animation: pop-in 0.16s var(--ease);
+  animation: pop-in var(--motion-base) var(--ease);
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   line-height: 1.45;
 }
@@ -235,7 +235,7 @@
   display: inline-flex;
   width: 30px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   overflow: hidden;
   flex: none;
   box-shadow: inset 0 0 0 1px var(--hairline);

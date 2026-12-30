@@ -27,7 +27,7 @@
   gap: 8px;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: var(--r-float, 10px);
+  border-radius: var(--r-float, var(--radius-card));
   background: var(--panel-2, var(--panel));
 }
 
@@ -42,15 +42,15 @@
 
 .aiset h3 {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--font-size-base);
 }
 
 
 .aiset .state {
   flex: none;
   padding: 1px 8px;
-  border-radius: 10px;
-  font-size: 11.5px;
+  border-radius: var(--radius-card);
+  font-size: var(--font-size-sm);
   white-space: nowrap;
   background: var(--hover);
   color: var(--muted);
@@ -69,7 +69,7 @@
 
 .aiset .note {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   line-height: 1.45;
   color: var(--muted);
 }
@@ -96,7 +96,7 @@
 
 
 .aiset .field .lock {
-  font-size: 11.5px;
+  font-size: var(--font-size-sm);
   color: var(--faint);
 }
 
@@ -116,7 +116,7 @@
 
 .aiset .status {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--muted);
 }
 
@@ -144,7 +144,7 @@
   background: none;
   padding: 0;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--accent);
   cursor: pointer;
 }
@@ -161,7 +161,7 @@
   align-items: center;
   gap: 10px;
   min-height: 32px;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   color: var(--ink-2);
 }
 
@@ -195,7 +195,7 @@
 
 .aiset .status.endpoint .tag {
   padding: 0 7px;
-  border-radius: 9px;
+  border-radius: var(--radius-pill);
   background: var(--wash, #eef0f3);
   color: var(--ink-2);
   font-size: var(--font-size-micro);
@@ -255,7 +255,7 @@
 .bpick-busy,
 .bpick-error {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -360,7 +360,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
 }
 
@@ -415,7 +415,7 @@
 
 .vexport .note {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   line-height: 1.5;
   color: var(--muted);
 }
@@ -448,7 +448,7 @@
 
 .vexport .vopts label > span {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -530,7 +530,7 @@
   font: inherit;
   font-size: var(--font-size-sm);
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   background: var(--surface-2, rgba(127, 127, 127, 0.12));
   white-space: nowrap;
 }
@@ -678,9 +678,9 @@
   flex: none;
   padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-pill);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--font-size-micro);
   white-space: nowrap;
 }
 
@@ -713,13 +713,13 @@
 
 .versionsdlg .vdetail-title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--font-size-base);
 }
 
 .versionsdlg .vsummary {
   margin: 0;
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 .versionsdlg .vfiles {

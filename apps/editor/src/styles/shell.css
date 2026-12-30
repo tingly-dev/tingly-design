@@ -223,7 +223,7 @@
 
 .pmenu-end {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-mark);
 }
 
 .pmenu-end.drop-end {
@@ -290,7 +290,7 @@
 
 /* a quick load shows nothing; only one that takes a while says what it is doing */
 .project-loading .slow {
-  animation: project-loading-in 0.2s ease-out 0.6s both;
+  animation: project-loading-in var(--motion-base) ease-out 0.6s both;
 }
 
 
@@ -309,7 +309,7 @@
   display: flex;
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   border: 1px solid var(--line-2);
   box-shadow: var(--float-shadow);

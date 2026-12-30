@@ -34,7 +34,7 @@
   z-index: 40;
   min-width: 200px;
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   padding: 6px;
   display: flex;
@@ -129,7 +129,7 @@
 
 .popmenu.versions .vdiff .vblock {
   white-space: pre-wrap;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   padding: 2px 4px;
 }
 
@@ -164,7 +164,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 7px;
+  border-radius: var(--radius-row);
 }
 
 
@@ -352,7 +352,7 @@
   max-width: var(--doc-page-max, 805px);
   margin: 0 auto;
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: 0 0 0 1px var(--line);
   padding: 48px 64px 80px;
   min-height: calc(100% - 40px);
@@ -635,7 +635,7 @@
   gap: 8px;
   padding: 8px 10px;
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
 }
 
@@ -755,7 +755,7 @@
   right: 6px;
   bottom: 3px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--radius-mark);
   background: var(--c, transparent);
 }
 
@@ -824,7 +824,7 @@
   align-items: center;
   gap: 1px;
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   padding: 4px;
 }
@@ -834,7 +834,7 @@
   position: fixed;
   z-index: 50;
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   padding: 4px;
   display: flex;
@@ -874,7 +874,7 @@
 
 .cthread {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   padding: 10px 12px;
   margin-bottom: 10px;
   cursor: pointer;
@@ -898,7 +898,7 @@
   padding-left: 8px;
   border-left: 3px solid var(--comment-line);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
   max-height: 3.2em;
   overflow: hidden;
 }
@@ -956,7 +956,7 @@
 
 
 .cmeta b {
-  font-size: 12.5px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -967,7 +967,7 @@
 
 .ctext {
   white-space: pre-wrap;
-  font-size: 13.5px;
+  font-size: var(--font-size-base);
   line-height: 1.55;
 }
 
@@ -1009,7 +1009,7 @@
 .creact.pick {
   border-color: transparent;
   padding: 1px 4px;
-  font-size: 15px;
+  font-size: var(--font-size-base);
 }
 
 
@@ -1046,7 +1046,7 @@
 .wechat-preview .wp-issues { margin: 0 0 12px; padding: 10px 14px 10px 30px; font-size: var(--font-size-base); line-height: 1.6; background: var(--warn-soft); border-radius: var(--radius-row); max-height: 20vh; overflow: auto; }
 .wechat-preview .wp-issues li { margin: 2px 0; }
 .wechat-preview .wp-issues .ok { list-style: none; margin-left: -16px; color: var(--ok); }
-.wechat-preview .wp-frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.wechat-preview .wp-frame { border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; background: #fff; }
 .wechat-preview .wp-frame iframe { display: block; width: 100%; height: min(58vh, 620px); border: 0; background: #fff; }
 .wechat-preview .wp-hint { margin: 12px 0; color: var(--muted); font-size: var(--font-size-md); line-height: 1.6; }
 .wechat-preview .wp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1195,8 +1195,8 @@
   border: 1.5px solid color-mix(in srgb, var(--pc) 53%, transparent);
   border-radius: var(--radius-chip);
   background: color-mix(in srgb, var(--pc) 6%, transparent);
-  transition: left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.15s ease;
-  animation: docpointer-in 0.15s ease;
+  transition: left var(--motion-slow) cubic-bezier(0.2, 0.8, 0.2, 1), top var(--motion-slow) cubic-bezier(0.2, 0.8, 0.2, 1), width var(--motion-slow) cubic-bezier(0.2, 0.8, 0.2, 1), height var(--motion-slow) cubic-bezier(0.2, 0.8, 0.2, 1), opacity var(--motion-fast) ease;
+  animation: docpointer-in var(--motion-base) ease;
 }
 
 
@@ -1234,7 +1234,7 @@
   right: 8px;
   top: 15px;
   padding: 0 6px;
-  border-radius: 9px 9px var(--radius-mark) 9px;
+  border-radius: var(--radius-row) var(--radius-row) var(--radius-mark) var(--radius-row);
   background: var(--pc);
   color: #fff;
   font: 600 11px/1.5 system-ui, sans-serif;
@@ -1263,7 +1263,7 @@
 }
 
 /* a platform profile's findings (design system Doc / Issues pages, the WeChat preview) */
-.platform-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13.5px; line-height: 1.6; }
+.platform-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: var(--font-size-base); line-height: 1.6; }
 .platform-list li { margin: 3px 0; padding-left: 14px; position: relative; color: var(--muted); }
 .platform-list li::before { content: ''; position: absolute; left: 0; top: 0.7em; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .platform-list li.error { color: var(--ink); }

@@ -133,7 +133,7 @@
   gap: 4px;
   max-width: 360px;
   padding: 14px 18px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   box-shadow: var(--lift-shadow);
   color: var(--ink);
