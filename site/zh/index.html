@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tingly Design — AI 起稿，你来定稿</title>
+  <meta name="description" content="开源的 AI 设计工作室。画布、幻灯片、设计系统、看板、文档和动效都是普通文件：Claude Code 起稿，你在界面上点选改字，两边的改动彼此立刻看到。">
+  <meta property="og:title" content="Tingly Design — AI 起稿，你来定稿">
+  <meta property="og:description" content="开源的 AI 设计工作室：人和 Claude Code 改的是同一份文件。">
+  <meta property="og:image" content="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/cover.png">
+  <link rel="alternate" hreflang="en" href="../" vite-ignore>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600&display=swap" rel="stylesheet">
+</head>
+<body data-product="design">
+  <a class="skip" href="#main">跳到正文</a>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="Tingly Design，回到页首">
+        <span class="brand-mark" aria-hidden="true">T</span>
+      </a>
+      <div data-product-switch></div>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#how">工作方式</a>
+        <a href="#features">功能</a>
+        <a href="#watch">宣传片</a>
+        <a href="#start">快速开始</a>
+        <a href="https://github.com/tingly-dev/tingly-design/blob/main/README.zh-CN.md#文档">文档</a>
+      </nav>
+      <div data-lang-switch></div>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/tingly-dev/tingly-design" aria-label="Tingly Design 的 GitHub">
+        <i data-icon="brand-github" aria-hidden="true"></i>
+        <span class="btn-label">GitHub</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================= HERO ================= -->
+    <section class="hero hero-split" id="top" aria-labelledby="hero-title">
+      <div class="container hero-split-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Tingly Design · 开源的 AI 设计工作室</p>
+          <h1 id="hero-title">AI 起稿，<br><em>你来定稿。</em></h1>
+          <p class="lede">要一块画布、一份幻灯片、一张看板或一支宣传片，Claude Code 就在你的电脑上把它写成普通文件。然后在界面上点选改字，或者接着提下一个要求：哪一边改，另一边都立刻看到。</p>
+          <div class="cta">
+            <div class="cmd-stack" role="group" aria-label="运行">
+              <div class="cmd-row" data-copy="npx tingly-design">
+                <span class="cmd-step" aria-hidden="true">1</span>
+                <code>npx tingly-design</code>
+                <span class="cmd-hint">运行</span>
+                <button class="copy" type="button" aria-label="复制运行命令">复制</button>
+              </div>
+            </div>
+            <a class="btn btn-ghost" href="#watch"><i data-icon="player-play" aria-hidden="true"></i>看宣传片</a>
+          </div>
+        </div>
+
+        <!-- Ask, and a design comes back: drawn and played by src/hero/design.ts. -->
+        <div class="pg-wrap">
+          <svg id="td-graph" class="pg" viewBox="0 0 560 590" role="group" aria-label="Tingly Design 的工作方式：你用一句话提要求，回来的是画布、幻灯片、设计系统、看板、文档或动效；每种类型的动态样例依次弹出。选一种类型可以看它的样例。"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= STATS ================= -->
+    <section class="strip" aria-label="一览">
+      <div class="container strip-inner">
+        <div><strong>6</strong><span>种项目，同在一个工作区</span></div>
+        <div><strong>2</strong><span>种方式改同一份文件：手改，或交给 Claude Code</span></div>
+        <div><strong>1 行</strong><span>改一个词，git 里只多一行：只回写真正变了的部分</span></div>
+        <div><strong>CLI · MCP</strong><span>同一套命令，给你、给 skill、给任何智能体</span></div>
+      </div>
+    </section>
+
+    <!-- ================= HOW IT WORKS ================= -->
+    <section id="how" class="section" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">工作方式</p>
+          <h2 id="how-title">AI 来做，你来把控。</h2>
+          <p class="section-lede">一个项目就是一个装着普通文件的文件夹。编辑器和 Claude Code 都通过同一个回写引擎改它们，谁也不会覆盖谁。</p>
+        </div>
+        <ol class="steps">
+          <li class="feature">
+            <span class="num">1</span>
+            <h3>选一种类型</h3>
+            <p>画布、幻灯片、设计系统、看板、文档或动效。从空白开始，或者从模板开始。</p>
+          </li>
+          <li class="feature">
+            <span class="num">2</span>
+            <h3>让 AI 起稿</h3>
+            <p>在请求栏里描述你要什么。Claude Code 在项目文件夹里写，你看着它写。</p>
+          </li>
+          <li class="feature">
+            <span class="num">3</span>
+            <h3>在界面上改</h3>
+            <p>点任意文字直接改，拖动、缩放、换颜色。也可以钉上批注，一次全部交回去。</p>
+          </li>
+          <li class="feature">
+            <span class="num">4</span>
+            <h3>再交给 AI</h3>
+            <p>提下一个要求。智能体接着这个项目的对话往下做，也知道你手改了什么。</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ================= FEATURES ================= -->
+    <section id="features" class="section section-alt" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">你能得到什么</p>
+          <h2 id="features-title">一个工作区，六种设计。</h2>
+          <p class="section-lede">其中五种沿用 Claude Design 的产物类型，并把它们的双向编辑开源重做；第六种动效是我们自己的。</p>
+        </div>
+        <div class="features features-flush">
+          <article class="feature">
+            <i class="feature-icon" data-icon="artboard" aria-hidden="true"></i>
+            <h3>画布</h3>
+            <p>界面、流程和组件并排摆开，还有分区、便签和模板值。</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="presentation" aria-hidden="true"></i>
+            <h3>幻灯片</h3>
+            <p>在界面上编辑，全屏放映带演讲者视图，能导出到 PowerPoint 再导回来。</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="components" aria-hidden="true"></i>
+            <h3>设计系统</h3>
+            <p>token、字体和组件，画布、幻灯片和文档都能装入并保持同步。</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="chart-histogram" aria-hidden="true"></i>
+            <h3>看板</h3>
+            <p>实时图表，每个数字都能追到来源单元格，对不上的地方会被指出来。</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="file-text" aria-hidden="true"></i>
+            <h3>文档</h3>
+            <p>带标签页和评论的纯 Markdown，可以套设计系统，导出 Word 或公众号文章。</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="movie" aria-hidden="true"></i>
+            <h3>动效</h3>
+            <p>按时间编排的场景，一镜到底，在浏览器里就能导出 MP4 或 GIF，同一组场景输出各种画幅。</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="adjustments-horizontal" aria-hidden="true"></i>
+            <h3>最小改动</h3>
+            <p>每次只回写真正变了的字符，你的格式和模板占位都原样保留。</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="history" aria-hidden="true"></i>
+            <h3>随时可以回头</h3>
+            <p>无论谁改的，每次改动都记进同一份记录、都能撤销；版本历史和 git 阶段能带你回到过去。</p>
+          </article>
+          <article class="feature">
+            <i class="feature-icon" data-icon="file-zip" aria-hidden="true"></i>
+            <h3>导入导出</h3>
+            <p>导入 PowerPoint、Claude Design 包、Markdown、CSV 和项目 ZIP；导出 PNG、PDF、PPTX、MP4 等。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PROMO ================= -->
+    <section id="watch" class="section" aria-labelledby="watch-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">用 Tingly Design 做的</p>
+          <h2 id="watch-title">一个动效项目，适配每块屏幕。</h2>
+          <p class="section-lede">下面的宣传片就是 <a href="https://github.com/tingly-dev/tingly-design/tree/main/projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a>，由 CI 用应用自带的导出渲染：16:9 和 9:16 两个版本来自同一组场景。</p>
+        </div>
+        <div class="promo">
+          <figure class="promo-wide">
+            <video controls muted loop playsinline preload="none" poster="../media/tingly-design-motion-wide-cover.png" aria-label="Tingly Design 宣传片，16:9" vite-ignore>
+              <source src="../media/tingly-design-motion-wide.mp4" type="video/mp4" vite-ignore>
+            </video>
+            <figcaption>大屏 · 16:9</figcaption>
+          </figure>
+          <figure class="promo-tall">
+            <video controls muted loop playsinline preload="none" poster="../media/tingly-design-motion-tall-cover.png" aria-label="Tingly Design 宣传片，9:16" vite-ignore>
+              <source src="../media/tingly-design-motion-tall.mp4" type="video/mp4" vite-ignore>
+            </video>
+            <figcaption>小屏 · 9:16</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SCREENSHOTS ================= -->
+    <section id="inside" class="section section-alt" aria-labelledby="inside-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">界面</p>
+          <h2 id="inside-title">每种类型，同一个编辑器。</h2>
+          <p class="section-lede">无论做什么，都是同一条顶栏、同一个请求栏、同一段对话。</p>
+        </div>
+        <div class="tabs" data-tabs>
+          <div class="tab-list" role="tablist" aria-label="产品截图">
+            <button role="tab" aria-selected="true" aria-controls="k-canvas" id="kt-canvas">画布</button>
+            <button role="tab" aria-selected="false" aria-controls="k-slides" id="kt-slides" tabindex="-1">幻灯片</button>
+            <button role="tab" aria-selected="false" aria-controls="k-system" id="kt-system" tabindex="-1">设计系统</button>
+            <button role="tab" aria-selected="false" aria-controls="k-dashboard" id="kt-dashboard" tabindex="-1">看板</button>
+            <button role="tab" aria-selected="false" aria-controls="k-docs" id="kt-docs" tabindex="-1">文档</button>
+            <button role="tab" aria-selected="false" aria-controls="k-motion" id="kt-motion" tabindex="-1">动效</button>
+          </div>
+          <figure class="frame" role="tabpanel" id="k-canvas" aria-labelledby="kt-canvas">
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-box-console-canvas</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/zh/canvas.webp" alt="Tingly Box 控制台的画布：多个画板、图层树和属性面板" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-slides" aria-labelledby="kt-slides" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-design-intro-slides</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/zh/slides.webp" alt="一份幻灯片：缩略图列表和给 Claude Code 的请求栏" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-system" aria-labelledby="kt-system" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-design-system</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/zh/design-system.webp" alt="设计系统页面：颜色、字体、组件和素材" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-dashboard" aria-labelledby="kt-dashboard" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-box-usage-dashboard</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/zh/dashboard.webp" alt="用量看板：实时图表，每个数字都能追到来源" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-docs" aria-labelledby="kt-docs" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-design-guide-doc</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/zh/docs.webp" alt="带标签页和评论的文档" loading="lazy" width="1440" height="900">
+          </figure>
+          <figure class="frame" role="tabpanel" id="k-motion" aria-labelledby="kt-motion" hidden>
+            <div class="frame-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="frame-url">localhost:8787/?p=tingly-design-motion</span></div>
+            <img src="https://raw.githubusercontent.com/tingly-dev/tingly-design/main/docs/images/readme/zh/motion.webp" alt="动效项目：时间轴上的各个场景" loading="lazy" width="1440" height="900">
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= QUICK START ================= -->
+    <section id="start" class="section" aria-labelledby="start-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">快速开始</p>
+          <h2 id="start-title">一分钟做出第一份设计。</h2>
+          <p class="section-lede">需要 Node 20 或更新版本。手改不需要模型；要用 AI，请安装 <a href="https://code.claude.com/docs/en/overview">Claude Code</a>。Tingly Design 也内置在 <a href="https://tingly-dev.github.io/tingly-box/zh/">Tingly Box</a> 里。</p>
+        </div>
+        <div class="start-grid">
+          <div class="term" data-tabs>
+            <div class="term-bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <div class="term-tabs" role="tablist" aria-label="开始方式">
+                <button role="tab" aria-selected="true" aria-controls="i-npx" id="it-npx">npx</button>
+                <button role="tab" aria-selected="false" aria-controls="i-cli" id="it-cli" tabindex="-1">CLI</button>
+                <button role="tab" aria-selected="false" aria-controls="i-skill" id="it-skill" tabindex="-1">Skill</button>
+                <button role="tab" aria-selected="false" aria-controls="i-mcp" id="it-mcp" tabindex="-1">MCP</button>
+              </div>
+              <button class="copy" type="button" aria-label="复制命令">复制</button>
+            </div>
+<pre role="tabpanel" id="i-npx" aria-labelledby="it-npx"><code><span class="c"># 在浏览器里打开启动页</span>
+npx tingly-design
+
+<span class="c"># 或者装一次：tingly-design，以及简写 td</span>
+npm install -g tingly-design
+td</code></pre>
+<pre role="tabpanel" id="i-cli" aria-labelledby="it-cli" hidden><code><span class="c"># 新建一份幻灯片、打开它、让 Claude Code 来改</span>
+npx tingly-design new slides pitch --title "Q3 pitch"
+npx tingly-design open pitch   <span class="c"># 一直运行到 Ctrl+C</span>
+
+<span class="c"># 在另一个终端里：打开着的编辑器实时变化</span>
+npx tingly-design prompt pitch "Tighten the title slide"</code></pre>
+<pre role="tabpanel" id="i-skill" aria-labelledby="it-skill" hidden><code><span class="c"># 让 Claude Code 认得文件格式，然后直接对话</span>
+cd my-work
+npx tingly-design skills add
+npx tingly-design new slides ./pitch
+claude   <span class="c"># “做一份 Q3 汇报幻灯片，放在 ./pitch”</span></code></pre>
+<pre role="tabpanel" id="i-mcp" aria-labelledby="it-mcp" hidden><code><span class="c"># 让任何支持 MCP 的智能体以工具的方式用同样的命令</span>
+claude mcp add tingly-design -- npx -y tingly-design mcp
+
+<span class="c"># 保持编辑器运行，实时看它的改动</span>
+npx tingly-design</code></pre>
+          </div>
+          <ol class="next-steps">
+            <li><span class="num">1</span><div><b>新建项目</b><p>选一种类型，从空白或模板开始，也可以打开已有的文件夹。</p></div></li>
+            <li><span class="num">2</span><div><b>让 AI 起稿</b><p>在请求栏里输入；对话留在右侧栏里。</p></div></li>
+            <li><span class="num">3</span><div><b>动手细调</b><p>改字、拖动、换颜色；留下批注给下一次请求。</p></div></li>
+            <li><span class="num">4</span><div><b>带走成果</b><p>导出 PNG、PDF、PPTX 或 MP4，提交到 git，或者下载 ZIP。</p></div></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= DOCS ================= -->
+    <section class="section section-alt" aria-labelledby="docs-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">了解更多</p>
+          <h2 id="docs-title">文档与社区</h2>
+        </div>
+        <div class="doc-links">
+          <a href="https://github.com/tingly-dev/tingly-design/blob/main/README.zh-CN.md#文档"><i data-icon="book" aria-hidden="true"></i><b>使用指南</b><span>每种类型一份，另有 Claude Design 导入导出</span></a>
+          <a href="https://github.com/tingly-dev/tingly-design/blob/main/docs/zh/cli.md"><i data-icon="terminal-2" aria-hidden="true"></i><b>命令行</b><span>open、new、check、export、prompt，以及 MCP 工具</span></a>
+          <a href="https://github.com/tingly-dev/tingly-design/blob/main/docs/zh/embedding.md"><i data-icon="plug-connected" aria-hidden="true"></i><b>嵌入</b><span>把编辑器放进你自己的应用</span></a>
+          <a href="https://github.com/tingly-dev/tingly-design/issues"><i data-icon="bug" aria-hidden="true"></i><b>Issues</b><span>报告问题或提出需求</span></a>
+          <a href="https://github.com/tingly-dev/tingly-design/blob/main/docs/zh/architecture.md"><i data-icon="route" aria-hidden="true"></i><b>架构</b><span>回写引擎和各种类型如何协作</span></a>
+          <a href="https://tingly-dev.github.io/tingly-box/zh/"><i data-icon="arrow-up-right" aria-hidden="true"></i><b>Tingly Box</b><span>内置 Tingly Design 的 AI 网关</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CLOSING CTA ================= -->
+    <section class="closing" aria-labelledby="closing-title">
+      <div class="container closing-inner">
+        <div>
+          <h2 id="closing-title">开始你的下一份设计。</h2>
+          <p>开源，运行在你自己的电脑上，用你选的模型。</p>
+        </div>
+        <div class="closing-actions">
+          <div class="cmd-stack cmd-dark" role="group" aria-label="先安装，再运行">
+            <div class="cmd-row" data-copy="npm install -g tingly-design">
+              <span class="cmd-step" aria-hidden="true">1</span>
+              <code>npm i -g tingly-design</code>
+              <span class="cmd-hint">安装</span>
+              <button class="copy" type="button" aria-label="复制安装命令">复制</button>
+            </div>
+            <div class="cmd-row" data-copy="td">
+              <span class="cmd-step" aria-hidden="true">2</span>
+              <code>td</code>
+              <span class="cmd-hint">运行</span>
+              <button class="copy" type="button" aria-label="复制运行命令">复制</button>
+            </div>
+          </div>
+          <a class="btn btn-light" href="https://github.com/tingly-dev/tingly-design"><i data-icon="brand-github" aria-hidden="true"></i>在 GitHub 上加星</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>Tingly Design</span>
+      </div>
+      <p class="tagline">AI 起稿，你来定稿。</p>
+      <p class="fine">
+        开源协议 <a href="https://github.com/tingly-dev/tingly-design/blob/main/LICENSE">Apache-2.0</a> ·
+        <a href="https://github.com/tingly-dev/tingly-design">tingly-dev/tingly-design</a> ·
+        <a href="https://github.com/tingly-dev/tingly-box">Tingly Box</a>
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
