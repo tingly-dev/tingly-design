@@ -19,3 +19,8 @@ test('the scale names follow <group>-<key>', () => {
   assert.equal(CSS_SCALE['--motion-fast'], '120ms');
   assert.equal(CSS_SCALE['--space-inline-tight'], '4px');
 });
+
+test("the editor's corner tokens are Tingly Box's row and card steps", () => {
+  assert.equal(declared.get('--r'), CSS_SCALE['--radius-row']);
+  assert.equal(declared.get('--r-float'), CSS_SCALE['--radius-card']);
+});
