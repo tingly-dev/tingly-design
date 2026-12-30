@@ -9,6 +9,7 @@
 <p align="center"><sub>The open-source AI design studio.</sub></p>
 
 <p align="center">
+  <a href="https://tingly-dev.github.io/tingly-design/">Homepage</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#six-kinds-one-workspace">Six kinds</a> ·
   <a href="#documentation">Documentation</a> ·
@@ -16,10 +17,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/readme/hero.gif" alt="Describe a landing page, retype a headline by hand, then ask the AI for more: all in the same design" width="800">
+  <a href="https://tingly-dev.github.io/tingly-design/"><img src="docs/images/readme/hero-en.gif" alt="Ask in one sentence, and a canvas, slides, a design system, a dashboard, a doc or a motion piece comes back: a moving sample of each of the six kinds in turn" width="560"></a>
 </p>
 
-<p align="center"><sub>Made with Tingly Design itself: <a href="projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a>, a motion project, rendered by the app's own exporter.</sub></p>
+<p align="center"><sub>Ask in one sentence; one of six kinds of design comes back. From <a href="https://tingly-dev.github.io/tingly-design/">the homepage</a>, which also plays the promo video made in Tingly Design itself (<a href="projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a>).</sub></p>
 
 ## One design, two ways to edit it
 
@@ -73,10 +74,6 @@ Keep `npx tingly-design` running in a terminal to watch the agent's edits in the
 - **Video that renders in the tab.** MP4 and GIF without installing anything; the command line renders frame by frame with Chrome and ffmpeg, and writes a single-file player anyone can open.
 
 ## Six kinds, one workspace
-
-<p align="center">
-  <img src="docs/images/readme/kinds.gif" alt="A tour of the six project kinds: canvas, slides, design systems, dashboards, docs and motion" width="800">
-</p>
 
 Five file formats follow Claude's Design, Slides, Design System, Dashboard and Docs artifact types; Tingly Design is an open-source re-creation of their two-way editing. The sixth, Motion, is our own: timed scenes that export to video. Click a picture for its guide.
 
