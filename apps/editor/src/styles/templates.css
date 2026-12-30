@@ -15,8 +15,8 @@
 
 
 .tplhead {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   color: var(--muted);
 }
 
@@ -42,7 +42,7 @@
   min-width: 0;
   padding: 8px;
   border: 1px solid var(--line-2);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   color: var(--ink);
   font: inherit;
@@ -74,7 +74,7 @@
   position: relative;
   display: block;
   aspect-ratio: 16 / 10;
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   overflow: hidden;
   background: var(--panel-2);
   box-shadow: inset 0 0 0 1px var(--line-2);
@@ -101,7 +101,7 @@
 
 .tplname {
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   line-height: 1.25;
 }
 
@@ -111,7 +111,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   line-height: 1.35;
   color: var(--muted);
 }
@@ -139,7 +139,7 @@
 
 .tpl-docpage h1 {
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.2;
 }
 

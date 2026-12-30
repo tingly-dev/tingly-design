@@ -24,7 +24,7 @@
   gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -39,14 +39,14 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
 }
 
 
 .journal-pop .jhelp b {
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 
@@ -66,7 +66,7 @@
 
 
 .jline .bar2 {
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
 }
 
 
@@ -74,13 +74,13 @@
   display: flex;
   gap: 6px;
   align-items: baseline;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
 
 .jline .who b {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 
@@ -93,7 +93,7 @@
 .jline .asked {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -114,7 +114,7 @@
 
 .sline .who b {
   display: block;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   word-break: break-word;
 }
 
@@ -122,14 +122,14 @@
   display: flex;
   gap: 8px;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
 .sline .hash,
 .commit-where .hash {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--faint);
 }
 
@@ -172,7 +172,7 @@
 
 
 .focus header .t {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 
