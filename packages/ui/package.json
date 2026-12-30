@@ -12,7 +12,8 @@
     "./icons": "./src/icons/index.tsx",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
-    "./utils/*": "./src/utils/*.ts"
+    "./utils/*": "./src/utils/*.ts",
+    "./css-tokens": "./src/session/cssTokens.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

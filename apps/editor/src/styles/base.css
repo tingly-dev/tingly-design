@@ -31,6 +31,53 @@
   --r: 6px;
   --r-float: 12px;
 
+  /* Tingly Box's size scales (@dc/ui/css-tokens, named <group>-<key> after its TypeScript
+     constants: fontSizes, fontWeights, radiusPx, space, motion, iconSize, elevation). Not themed;
+     apps/editor/test/cssTokens.test.ts keeps them equal to the copied source. */
+  --font-size-micro: 11px;
+  --font-size-sm: 12px;
+  --font-size-md: 13px;
+  --font-size-base: 14px;
+  --font-size-title: 16px;
+  --font-size-lead: 18px;
+  --font-size-heading: 20px;
+  --font-size-display: 24px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --radius-card: 12px;
+  --radius-row: 8px;
+  --radius-chip: 6px;
+  --radius-mark: 2px;
+  --radius-pill: 999px;
+  --space-header: 16px;
+  --space-stack: 16px;
+  --space-section: 24px;
+  --space-card-compact: 12px;
+  --space-field: 16px;
+  --space-inline: 8px;
+  --space-inline-tight: 4px;
+  --space-inline-loose: 12px;
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 300ms;
+  --motion-highlight: 600ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 18px;
+  --icon-lg: 20px;
+  --icon-xl: 24px;
+  --icon-display: 32px;
+  --icon-hero: 48px;
+  --elevation-flat: none;
+  --elevation-raised: 0 2px 4px rgba(0,0,0,0.2);
+  --elevation-overlay: 0 8px 32px rgba(0,0,0,0.1);
+  --elevation-floating: 0 4px 12px rgba(15, 23, 42, 0.14);
+  --elevation-popover: 0 4px 12px rgba(0, 0, 0, 0.3);
+  --elevation-lifted: 0 8px 24px rgba(15, 23, 42, 0.10);
+  --elevation-faint: 0 2px 12px rgba(0, 0, 0, 0.04);
+
   /* follow the tokens above, so a theme that sets only a few still holds together */
   --hairline: color-mix(in srgb, var(--ink) 12%, transparent);
   --tint: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -48,7 +95,7 @@
   --comment-line: rgba(230, 160, 0, 0.7);
   --check-a: #e4e4e0;
   --check-b: #ffffff;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease: var(--ease-standard);
 
   /* who made a change: shared by the journal and the prompt bar */
   --actor-human: var(--ink);
