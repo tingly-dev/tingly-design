@@ -181,7 +181,9 @@ with sync_playwright() as pw:
     caps = {'write': True, 'assets': True}
     requests.clear()
     start('{onNavigate: undefined}')
-    assert not page.locator('.pmenu, [data-tab=files], [data-git], [data-pane=chat], .syncchip').count()
+    assert not page.locator('.pmenu, [data-git], [data-pane=chat], .syncchip').count()
+    # the one Files tab (tree, then the file's source) is part of every canvas's right column, hosted or not
+    expect(page.locator('[data-tab=files]')).to_have_count(1)
     search.press('?')
     expect(page.locator('.shortcutsdlg')).to_be_visible()
     expect(page.locator('.shortcutsdlg')).not_to_contain_text('⇧⌘H')
