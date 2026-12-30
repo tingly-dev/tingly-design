@@ -104,7 +104,7 @@
   text-align: center;
   color: var(--muted);
   font-size: var(--font-size-md);
-  line-height: 1.6;
+  line-height: var(--line-height-secondary);
 }
 
 

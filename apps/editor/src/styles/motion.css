@@ -74,7 +74,7 @@
   color: var(--ink);
   box-shadow: var(--lift-shadow);
   font-size: var(--font-size-md);
-  line-height: 1.45;
+  line-height: var(--line-height-secondary);
 }
 
 
@@ -1654,7 +1654,7 @@ body.resizing-band iframe {
   margin: 4px 0 0;
   color: var(--faint);
   font-size: var(--font-size-sm);
-  line-height: 1.45;
+  line-height: var(--line-height-caption);
 }
 
 .fxproblem {

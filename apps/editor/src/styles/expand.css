@@ -2,7 +2,7 @@
 
 .cpop {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-popover);
   width: 320px;
   max-height: min(70vh, 560px);
   display: flex;

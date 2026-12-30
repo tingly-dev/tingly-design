@@ -171,7 +171,7 @@
 
 .ssnip {
   font-size: var(--font-size-md);
-  line-height: 1.45;
+  line-height: var(--line-height-secondary);
   color: var(--ink-2);
   overflow: hidden;
   display: -webkit-box;

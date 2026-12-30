@@ -31,7 +31,7 @@
   position: absolute;
   right: 0;
   top: 34px;
-  z-index: 40;
+  z-index: var(--z-popover);
   min-width: 200px;
   background: var(--panel);
   border-radius: var(--radius-card);
@@ -630,7 +630,7 @@
 /* the form on a selected picture, beside it: caption and alt text (DocEditor's ImageForm) */
 .docimgform {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-popover);
   display: flex;
   gap: 8px;
   padding: 8px 10px;
@@ -832,7 +832,7 @@
 
 .slashmenu {
   position: fixed;
-  z-index: 50;
+  z-index: var(--z-popover);
   background: var(--panel);
   border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
@@ -968,7 +968,7 @@
 .ctext {
   white-space: pre-wrap;
   font-size: var(--font-size-base);
-  line-height: 1.55;
+  line-height: var(--line-height-body);
 }
 
 
@@ -1043,12 +1043,12 @@
 .wechat-preview { width: min(780px, 96vw); }
 .wechat-preview .wp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
 .wechat-preview .wp-scope { color: var(--muted); font-size: var(--font-size-md); }
-.wechat-preview .wp-issues { margin: 0 0 12px; padding: 10px 14px 10px 30px; font-size: var(--font-size-base); line-height: 1.6; background: var(--warn-soft); border-radius: var(--radius-row); max-height: 20vh; overflow: auto; }
+.wechat-preview .wp-issues { margin: 0 0 12px; padding: 10px 14px 10px 30px; font-size: var(--font-size-base); line-height: var(--line-height-body); background: var(--warn-soft); border-radius: var(--radius-row); max-height: 20vh; overflow: auto; }
 .wechat-preview .wp-issues li { margin: 2px 0; }
 .wechat-preview .wp-issues .ok { list-style: none; margin-left: -16px; color: var(--ok); }
 .wechat-preview .wp-frame { border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; background: #fff; }
 .wechat-preview .wp-frame iframe { display: block; width: 100%; height: min(58vh, 620px); border: 0; background: #fff; }
-.wechat-preview .wp-hint { margin: 12px 0; color: var(--muted); font-size: var(--font-size-md); line-height: 1.6; }
+.wechat-preview .wp-hint { margin: 12px 0; color: var(--muted); font-size: var(--font-size-md); line-height: var(--line-height-secondary); }
 .wechat-preview .wp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wechat-preview .wp-head .seg { flex: none; width: auto; }
 
@@ -1263,7 +1263,7 @@
 }
 
 /* a platform profile's findings (design system Doc / Issues pages, the WeChat preview) */
-.platform-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: var(--font-size-base); line-height: 1.6; }
+.platform-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: var(--font-size-base); line-height: var(--line-height-body); }
 .platform-list li { margin: 3px 0; padding-left: 14px; position: relative; color: var(--muted); }
 .platform-list li::before { content: ''; position: absolute; left: 0; top: 0.7em; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .platform-list li.error { color: var(--ink); }

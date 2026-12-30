@@ -10,6 +10,10 @@
  * `apps/editor/test/cssTokens.test.ts` fails when the two disagree, so a sync from Tingly Box that
  * moves a step shows up as a test to update rather than a silent drift.
  *
+ * Text roles give their line height (`textRole.caption.lineHeight` → `--line-height-caption`), so a rule
+ * that sets a role's size can take the role's leading too; the z-index ladder (`Z_INDEX`) gives
+ * `--z-<key>` for the editor's floating layers, the same numbers Tingly Box hands MUI.
+ *
  * Only steps that are one value everywhere are here: responsive spacing (`space.page`, `space.card`)
  * and the MUI-only ladders stay in TypeScript. Colours are the theme tokens in
  * `@dc/editor-kit/theme`, not this table.
@@ -20,7 +24,8 @@ import { iconSize } from '../theme/iconSize';
 import { motion } from '../theme/motion';
 import { radiusPx } from '../theme/radius';
 import { space } from '../theme/space';
-import { fontWeights } from '../theme/text';
+import { fontWeights, textRole } from '../theme/text';
+import { Z_INDEX } from '../theme/zIndex';
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
 /** Tingly Box writes text sizes in rem against a 16px root; the editor's CSS is in px. */
@@ -42,4 +47,6 @@ export const CSS_SCALE: Readonly<Record<string, string>> = Object.fromEntries([
   ['--ease-standard', motion.easing.standard],
   ...group('icon', iconSize, (v) => `${v}px`),
   ...group('elevation', elevation, (v) => v),
+  ...group('line-height', textRole, (v) => ('lineHeight' in v ? String(v.lineHeight) : null)),
+  ...group('z', Z_INDEX, (v) => String(v)),
 ]);

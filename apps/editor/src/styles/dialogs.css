@@ -70,7 +70,7 @@
 .aiset .note {
   margin: 0;
   font-size: var(--font-size-md);
-  line-height: 1.45;
+  line-height: var(--line-height-secondary);
   color: var(--muted);
 }
 
@@ -416,7 +416,7 @@
 .vexport .note {
   margin: 0;
   font-size: var(--font-size-md);
-  line-height: 1.5;
+  line-height: var(--line-height-secondary);
   color: var(--muted);
 }
 

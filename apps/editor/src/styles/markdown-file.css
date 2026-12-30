@@ -115,5 +115,5 @@
   margin: 12px 0 0;
   color: var(--muted);
   font-size: var(--font-size-sm);
-  line-height: 1.5;
+  line-height: var(--line-height-caption);
 }

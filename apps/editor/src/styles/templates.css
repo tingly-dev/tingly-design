@@ -102,7 +102,7 @@
 .tplname {
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 
@@ -112,7 +112,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: var(--font-size-micro);
-  line-height: 1.35;
+  line-height: var(--line-height-badge);
   color: var(--muted);
 }
 

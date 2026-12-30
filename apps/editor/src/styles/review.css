@@ -92,7 +92,7 @@
   background: var(--warn-soft);
   color: var(--warn);
   font-size: var(--font-size-sm);
-  line-height: 1.4;
+  line-height: var(--line-height-caption);
 }
 
 .rvtext {
@@ -105,7 +105,7 @@
   padding: 2px 2px 0;
   font: inherit;
   font-size: var(--font-size-md);
-  line-height: 1.45;
+  line-height: var(--line-height-secondary);
   color: var(--ink);
   field-sizing: content;
   min-height: 2.9em;

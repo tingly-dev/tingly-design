@@ -18,6 +18,8 @@ test('the scale names follow <group>-<key>', () => {
   assert.equal(CSS_SCALE['--radius-row'], '8px');
   assert.equal(CSS_SCALE['--motion-fast'], '120ms');
   assert.equal(CSS_SCALE['--space-inline-tight'], '4px');
+  assert.equal(CSS_SCALE['--line-height-caption'], '1.5');
+  assert.equal(CSS_SCALE['--z-popover'], '1300');
 });
 
 test("the editor's corner tokens are Tingly Box's row and card steps", () => {

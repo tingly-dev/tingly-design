@@ -269,7 +269,7 @@
 
 .issues ul {
   position: absolute;
-  z-index: 30;
+  z-index: var(--z-popover);
   top: 26px;
   left: 0;
   width: 420px;
@@ -349,7 +349,7 @@
 .present {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: var(--z-modal);
   background: #000;
   display: grid;
   grid-template-columns: 1fr;

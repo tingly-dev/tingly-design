@@ -18,7 +18,7 @@
   position: absolute;
   inset: 0 0 0 auto;
   width: min(100%, var(--panel-w));
-  z-index: 40;
+  z-index: var(--z-drawer);
 }
 
 .layers {
@@ -541,14 +541,14 @@
   background: var(--panel-2);
   color: var(--ink-2);
   font-size: var(--font-size-md);
-  line-height: 1.45;
+  line-height: var(--line-height-secondary);
 }
 
 
 .hint {
   color: var(--muted);
   font-size: var(--font-size-sm);
-  line-height: 1.5;
+  line-height: var(--line-height-caption);
 }
 
 
@@ -660,7 +660,7 @@ textarea.code,
   border: 1px solid var(--line);
   border-radius: var(--r);
   padding: 8px;
-  font: var(--font-size-sm)/1.6 var(--mono);
+  font: var(--font-size-sm)/var(--line-height-caption) var(--mono);
   resize: vertical;
 }
 
@@ -675,7 +675,7 @@ textarea.code:focus {
 
 
 .decls {
-  font: var(--font-size-sm)/1.6 var(--mono);
+  font: var(--font-size-sm)/var(--line-height-caption) var(--mono);
 }
 
 
@@ -749,7 +749,7 @@ textarea.code:focus {
 .code-new {
   width: 100%;
   border: 0;
-  font: var(--font-size-sm)/1.6 var(--mono);
+  font: var(--font-size-sm)/var(--line-height-caption) var(--mono);
   padding: 2px 0;
   color: var(--ink);
   outline: none;
@@ -1095,7 +1095,7 @@ body.resizing-side iframe {
 .th-name,
 .th-sub {
   font-size: var(--font-size-sm);
-  line-height: 1.25;
+  line-height: 1.2;
   padding: 0 2px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1230,7 +1230,7 @@ body.resizing-side iframe {
 
 .drag-tag {
   position: fixed;
-  z-index: 1000;
+  z-index: var(--z-tooltip);
   pointer-events: none;
   padding: 2px 8px;
   border-radius: var(--radius-chip);

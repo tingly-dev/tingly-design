@@ -290,7 +290,7 @@
 
 .fmt {
   position: fixed;
-  z-index: 30;
+  z-index: var(--z-popover);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -565,7 +565,7 @@
   border: 1px solid var(--line);
   border-radius: var(--r);
   background: var(--panel-2);
-  font: var(--font-size-sm)/1.6 var(--mono);
+  font: var(--font-size-sm)/var(--line-height-caption) var(--mono);
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--ink);
@@ -615,7 +615,7 @@
   max-height: 60vh;
   overflow: auto;
   font-size: var(--font-size-sm);
-  line-height: 1.5;
+  line-height: var(--line-height-caption);
   white-space: pre-wrap;
   word-break: break-word;
 }

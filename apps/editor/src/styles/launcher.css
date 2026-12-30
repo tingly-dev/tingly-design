@@ -703,7 +703,7 @@
 .kopt .blurb {
   font-size: var(--font-size-sm);
   color: var(--muted);
-  line-height: 1.4;
+  line-height: var(--line-height-caption);
 }
 
 
@@ -843,7 +843,7 @@
 .ldialog .where-hint {
   margin-top: -10px;
   font-size: var(--font-size-sm);
-  line-height: 1.4;
+  line-height: var(--line-height-caption);
   color: var(--muted);
 }
 
@@ -859,7 +859,7 @@
   gap: 4px;
   margin-top: -4px;
   font-size: var(--font-size-md);
-  line-height: 1.45;
+  line-height: var(--line-height-secondary);
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
@@ -1597,7 +1597,7 @@
 
 .lpeek {
   position: fixed;
-  z-index: 20;
+  z-index: var(--z-below-modal);
   pointer-events: none;
   overflow: hidden;
   border-radius: var(--radius-card);
