@@ -9,6 +9,7 @@
 <p align="center"><sub>开源的 AI 设计工作室。</sub></p>
 
 <p align="center">
+  <a href="https://tingly-dev.github.io/tingly-design/zh/">主页</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#六种项目一个工作区">六种项目</a> ·
   <a href="#文档">文档</a> ·
@@ -16,10 +17,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/readme/hero.gif" alt="描述一个落地页，手动改一行标题，再让 AI 继续改：全在同一份设计里" width="800">
+  <a href="https://tingly-dev.github.io/tingly-design/zh/"><img src="docs/images/readme/hero-zh.gif" alt="一句话提要求，回来的是画布、幻灯片、设计系统、看板、文档或动效：六种类型的动态样例依次出现" width="560"></a>
 </p>
 
-<p align="center"><sub>这段动画就是用 Tingly Design 做的：<a href="projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a> 是一个动效项目，由应用自带的导出渲染。</sub></p>
+<p align="center"><sub>一句话提要求，回来的是六种设计之一。动画来自<a href="https://tingly-dev.github.io/tingly-design/zh/">主页</a>，那里还有用 Tingly Design 自己做的宣传片（<a href="projects/tingly-design-motion"><code>projects/tingly-design-motion</code></a>）。</sub></p>
 
 ## 一份设计，两种改法
 
@@ -73,10 +74,6 @@ claude mcp add tingly-design -- npx -y tingly-design mcp  # 然后对它说：�
 - **在浏览器标签里渲染视频。** 不用装任何东西就能导出 MP4 和 GIF；命令行用 Chrome 和 ffmpeg 逐帧渲染，还能生成任何人都能打开的单文件播放器。
 
 ## 六种项目，一个工作区
-
-<p align="center">
-  <img src="docs/images/readme/kinds.gif" alt="六种项目巡礼：画布、幻灯片、设计系统、看板、文档和动效" width="800">
-</p>
 
 其中五种文件格式沿用 Claude 的 Design / Slides / Design System / Dashboard / Docs 类型，Tingly Design 是其双向编辑机制的开源复刻；第六种“动效”是我们自己加的：按时间播放的场景，可导出视频。点图片看对应的使用指南。
 
