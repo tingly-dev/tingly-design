@@ -45,7 +45,7 @@ export function Card({ p, recent, flat, onMore, host }: { p: ProjectCard; recent
           </div>
           <div className="lmeta">
             <span className="kbadge">
-              <KindIcon kind={p.kind} size={13} />
+              <KindIcon kind={p.kind} size={14} />
               {kindName}
             </span>
             <span>{t(`launcher.kind.${p.kind}.count`, { count: p.count })}</span>
@@ -297,7 +297,7 @@ export function NewTile({ kind, onClick }: { kind: ProjectKind; onClick: () => v
   return (
     <button className={`lcard lnew t-${k.tone}`} onClick={onClick} data-new={kind}>
       <span className="ic">
-        <KindIcon kind={kind} size={22} />
+        <KindIcon kind={kind} size={24} />
       </span>
       <span className="txt">
         <span className="name">{t(`launcher.kind.${kind}.new`)}</span>

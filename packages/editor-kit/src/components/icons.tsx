@@ -119,13 +119,15 @@ import {
   IconVolumeOff,
   type IconProps,
 } from '@tabler/icons-react';
+import { iconSize } from '@dc/ui/theme/iconSize';
 
 /**
  * The editor's icons: Tabler, the set Tingly Box uses, at one stroke weight.
- * Call sites use these names, never Tabler directly, so the set can change in one place.
+ * Call sites use these names, never Tabler directly, so the set can change in one place. Sizes are
+ * Tingly Box's `iconSize` steps (xs 14 for a caret or a row's switch, sm 16 for an action).
  */
 const tabler =
-  (I: ComponentType<IconProps>, size = 16) =>
+  (I: ComponentType<IconProps>, size: number = iconSize.sm) =>
   ({ size: s = size }: { size?: number } = {}) => <I size={s} stroke={1.6} aria-hidden="true" />;
 
 export const Cursor = tabler(IconPointer);
@@ -145,32 +147,32 @@ export const Oval = tabler(IconOval);
 export const LineI = tabler(IconLine);
 export const ArrowI = tabler(IconArrowUpRight);
 export const Play = tabler(IconPlayerPlay);
-export const PlayFilled = tabler(IconPlayerPlayFilled, 14);
-export const PauseFilled = tabler(IconPlayerPauseFilled, 14);
+export const PlayFilled = tabler(IconPlayerPlayFilled, iconSize.xs);
+export const PauseFilled = tabler(IconPlayerPauseFilled, iconSize.xs);
 export const Panel = tabler(IconLayoutSidebarRight);
 /** the request bar's switch into the conversation column, and back to the bottom of the work (#668) */
-export const DockLeft = tabler(IconLayoutSidebarLeftExpand, 15);
-export const DockRight = tabler(IconLayoutSidebarLeftCollapse, 15);
-export const Chevron = ({ open = true }: { open?: boolean }) => (open ? <IconChevronDown size={12} stroke={2} aria-hidden="true" /> : <IconChevronRight size={12} stroke={2} aria-hidden="true" />);
+export const DockLeft = tabler(IconLayoutSidebarLeftExpand, iconSize.sm);
+export const DockRight = tabler(IconLayoutSidebarLeftCollapse, iconSize.sm);
+export const Chevron = ({ open = true }: { open?: boolean }) => (open ? <IconChevronDown size={iconSize.xs} stroke={2} aria-hidden="true" /> : <IconChevronRight size={iconSize.xs} stroke={2} aria-hidden="true" />);
 // layer switches (hide, lock)
-export const Eye = tabler(IconEye, 14);
-export const EyeOff = tabler(IconEyeOff, 14);
-export const Lock = tabler(IconLock, 14);
-export const Unlock = tabler(IconLockOpen, 14);
-export const Caret = () => <IconChevronDown size={12} stroke={2} aria-hidden="true" />;
-export const History = tabler(IconHistory, 14);
+export const Eye = tabler(IconEye, iconSize.xs);
+export const EyeOff = tabler(IconEyeOff, iconSize.xs);
+export const Lock = tabler(IconLock, iconSize.xs);
+export const Unlock = tabler(IconLockOpen, iconSize.xs);
+export const Caret = () => <IconChevronDown size={iconSize.xs} stroke={2} aria-hidden="true" />;
+export const History = tabler(IconHistory, iconSize.xs);
 /** A doc tab's saved versions; History is the change log of the whole project, so the two never share an icon. */
-export const VersionsIcon = tabler(IconVersions, 14);
-export const Expand = tabler(IconArrowsMaximize, 14);
-export const Download = tabler(IconDownload, 14);
-export const Plus = tabler(IconPlus, 14);
-export const AddReaction = tabler(IconMoodPlus, 15);
-export const Minus = tabler(IconMinus, 14);
-export const Close = tabler(IconX, 14);
+export const VersionsIcon = tabler(IconVersions, iconSize.xs);
+export const Expand = tabler(IconArrowsMaximize, iconSize.xs);
+export const Download = tabler(IconDownload, iconSize.xs);
+export const Plus = tabler(IconPlus, iconSize.xs);
+export const AddReaction = tabler(IconMoodPlus, iconSize.sm);
+export const Minus = tabler(IconMinus, iconSize.xs);
+export const Close = tabler(IconX, iconSize.xs);
 /** The conversation pane (a doc's comments keep `Message`). */
-export const Conversation = tabler(IconMessageCircle, 14);
+export const Conversation = tabler(IconMessageCircle, iconSize.xs);
 export const Home = tabler(IconHome);
-export const Star = tabler(IconStar, 14);
+export const Star = tabler(IconStar, iconSize.xs);
 export const More = tabler(IconDots);
 export const Refresh = tabler(IconRefresh);
 export const Keyboard = tabler(IconKeyboard);
@@ -185,82 +187,82 @@ export const Message = tabler(IconMessage);
 export const ReviewI = tabler(IconMessage2Check);
 export const Checklist = tabler(IconChecklist);
 export const Presentation = tabler(IconPresentation);
-export const Bug = tabler(IconBug, 14);
-export const Language = tabler(IconLanguage, 15);
-export const Sliders = tabler(IconAdjustmentsHorizontal, 15);
-export const External = tabler(IconExternalLink, 12);
-export const Check = tabler(IconCheck, 14);
-export const Rename = tabler(IconPencil, 14);
-export const GroupFolder = tabler(IconFolder, 14);
-export const FolderOpen = tabler(IconFolderOpen, 14);
-export const Unlink = tabler(IconUnlink, 14);
-export const ListLayout = tabler(IconLayoutList, 16);
-export const GridLayout = tabler(IconLayoutGrid, 16);
-export const Trash = tabler(IconTrash, 14);
+export const Bug = tabler(IconBug, iconSize.xs);
+export const Language = tabler(IconLanguage, iconSize.sm);
+export const Sliders = tabler(IconAdjustmentsHorizontal, iconSize.sm);
+export const External = tabler(IconExternalLink, iconSize.xs);
+export const Check = tabler(IconCheck, iconSize.xs);
+export const Rename = tabler(IconPencil, iconSize.xs);
+export const GroupFolder = tabler(IconFolder, iconSize.xs);
+export const FolderOpen = tabler(IconFolderOpen, iconSize.xs);
+export const Unlink = tabler(IconUnlink, iconSize.xs);
+export const ListLayout = tabler(IconLayoutList, iconSize.sm);
+export const GridLayout = tabler(IconLayoutGrid, iconSize.sm);
+export const Trash = tabler(IconTrash, iconSize.xs);
 export const Undo = tabler(IconArrowBackUp);
 export const Redo = tabler(IconArrowForwardUp);
 export const Send = tabler(IconArrowUp);
 export const Stop = tabler(IconPlayerStopFilled);
 export const Sparkle = tabler(IconSparkles);
-export const Corners = tabler(IconBorderCorners, 14);
-export const Sides = tabler(IconBorderOuter, 14);
-export const Wrap = tabler(IconTextWrap, 14);
-export const ArrowRight = tabler(IconArrowRight, 14);
-export const ArrowDown = tabler(IconArrowDown, 14);
+export const Corners = tabler(IconBorderCorners, iconSize.xs);
+export const Sides = tabler(IconBorderOuter, iconSize.xs);
+export const Wrap = tabler(IconTextWrap, iconSize.xs);
+export const ArrowRight = tabler(IconArrowRight, iconSize.xs);
+export const ArrowDown = tabler(IconArrowDown, iconSize.xs);
 
 // alignment of an element inside its parent
-export const AlignLeft = tabler(IconLayoutAlignLeft, 14);
-export const AlignCenterH = tabler(IconLayoutAlignCenter, 14);
-export const AlignRight = tabler(IconLayoutAlignRight, 14);
-export const AlignTop = tabler(IconLayoutAlignTop, 14);
-export const AlignMiddle = tabler(IconLayoutAlignMiddle, 14);
-export const AlignBottom = tabler(IconLayoutAlignBottom, 14);
-export const DistributeH = tabler(IconLayoutDistributeHorizontal, 14);
-export const DistributeV = tabler(IconLayoutDistributeVertical, 14);
-export const TextLeft = tabler(IconAlignLeft, 14);
-export const TextCenter = tabler(IconAlignCenter, 14);
-export const TextRight = tabler(IconAlignRight, 14);
-export const TextJustify = tabler(IconAlignJustified, 14);
-export const NoneI = tabler(IconBan, 14);
+export const AlignLeft = tabler(IconLayoutAlignLeft, iconSize.xs);
+export const AlignCenterH = tabler(IconLayoutAlignCenter, iconSize.xs);
+export const AlignRight = tabler(IconLayoutAlignRight, iconSize.xs);
+export const AlignTop = tabler(IconLayoutAlignTop, iconSize.xs);
+export const AlignMiddle = tabler(IconLayoutAlignMiddle, iconSize.xs);
+export const AlignBottom = tabler(IconLayoutAlignBottom, iconSize.xs);
+export const DistributeH = tabler(IconLayoutDistributeHorizontal, iconSize.xs);
+export const DistributeV = tabler(IconLayoutDistributeVertical, iconSize.xs);
+export const TextLeft = tabler(IconAlignLeft, iconSize.xs);
+export const TextCenter = tabler(IconAlignCenter, iconSize.xs);
+export const TextRight = tabler(IconAlignRight, iconSize.xs);
+export const TextJustify = tabler(IconAlignJustified, iconSize.xs);
+export const NoneI = tabler(IconBan, iconSize.xs);
 export const Picture = tabler(IconPhoto);
 export const CopyPicture = tabler(IconCopy);
 export const ZoomIn = tabler(IconZoomIn);
 export const ZoomOut = tabler(IconZoomOut);
 export const MagicMove = tabler(IconArrowsRightLeft);
 export const Clip = tabler(IconPaperclip);
-export const FileText = tabler(IconFileText, 14);
-export const Search = tabler(IconSearch, 16);
+export const FileText = tabler(IconFileText, iconSize.xs);
+export const Search = tabler(IconSearch, iconSize.sm);
 export const ImportI = tabler(IconFileImport);
 export const Transfer = tabler(IconArrowsExchange);
-export const Film = tabler(IconMovie, 14);
-export const Gif = tabler(IconGif, 14);
-export const VectorI = tabler(IconVector, 14);
-export const FileSvg = tabler(IconFileTypeSvg, 14);
-export const Alpha = tabler(IconBackground, 14);
-export const Info = tabler(IconInfoCircle, 14);
-export const FilePdf = tabler(IconFileTypePdf, 14);
-export const FileWord = tabler(IconFileTypeDocx, 14);
-export const Wechat = tabler(IconBrandWechat, 14);
-export const FileZip = tabler(IconFileZip, 14);
+export const Film = tabler(IconMovie, iconSize.xs);
+export const Gif = tabler(IconGif, iconSize.xs);
+export const VectorI = tabler(IconVector, iconSize.xs);
+export const FileSvg = tabler(IconFileTypeSvg, iconSize.xs);
+export const Alpha = tabler(IconBackground, iconSize.xs);
+export const Info = tabler(IconInfoCircle, iconSize.xs);
+export const FilePdf = tabler(IconFileTypePdf, iconSize.xs);
+export const FileWord = tabler(IconFileTypeDocx, iconSize.xs);
+export const Wechat = tabler(IconBrandWechat, iconSize.xs);
+export const FileZip = tabler(IconFileZip, iconSize.xs);
 
 // what an agent is doing (RunFeed)
-export const StepRead = tabler(IconBook, 14);
-export const StepSearch = tabler(IconSearch, 14);
-export const StepEdit = tabler(IconEdit, 14);
-export const StepRun = tabler(IconTerminal2, 14);
-export const StepPlan = tabler(IconListCheck, 14);
-export const StepSay = tabler(IconMessageCircle, 14);
+export const StepRead = tabler(IconBook, iconSize.xs);
+export const StepSearch = tabler(IconSearch, iconSize.xs);
+export const StepEdit = tabler(IconEdit, iconSize.xs);
+export const StepRun = tabler(IconTerminal2, iconSize.xs);
+export const StepPlan = tabler(IconListCheck, iconSize.xs);
+export const StepSay = tabler(IconMessageCircle, iconSize.xs);
 export const Spinner = ({ size = 14 }: { size?: number }) => (
   <span className="spin" aria-hidden="true">
     <IconLoader2 size={size} stroke={1.8} />
   </span>
 );
-export const Done = tabler(IconCircleCheck, 16);
-export const Failed = tabler(IconAlertCircle, 16);
+export const Done = tabler(IconCircleCheck, iconSize.sm);
+export const Failed = tabler(IconAlertCircle, iconSize.sm);
 /** the agent asks the person before a tool it was not given */
-export const AskTool = tabler(IconShieldQuestion, 16);
-export const UndoAll = tabler(IconArrowBackUpDouble, 14);
-export const Reuse = tabler(IconCornerLeftUp, 14);
+export const AskTool = tabler(IconShieldQuestion, iconSize.sm);
+export const UndoAll = tabler(IconArrowBackUpDouble, iconSize.xs);
+export const Reuse = tabler(IconCornerLeftUp, iconSize.xs);
 
 // layer roles
 const ROLES: Record<string, ComponentType<IconProps>> = {

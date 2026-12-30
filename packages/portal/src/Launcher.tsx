@@ -340,7 +340,7 @@ function LauncherBody() {
           </button>}
           <Appearance className="btn lbtn" />
           {can.create && <button className="btn primary lnewbtn" aria-haspopup="menu" data-new-menu onClick={(e) => setNewMenu(e.currentTarget.getBoundingClientRect())}>
-            <IconPlus size={15} stroke={2} aria-hidden="true" /> {t('launcher.new.title')}
+            <IconPlus size={16} stroke={2} aria-hidden="true" /> {t('launcher.new.title')}
           </button>}
         </div>
       </header>

@@ -111,7 +111,7 @@ export function TemplatePicker({ kind, value, onChange, Art }: TemplatesProps & 
       <div className="tplgrid" role="radiogroup" aria-label={t('templates.heading')} onKeyDown={move}>
         <button type="button" role="radio" aria-checked={value === ''} data-template="blank" className="tplcard tplblankcard" tabIndex={at === 0 ? 0 : -1} onClick={() => onChange('')}>
           <span className="tplblankart">
-            <KindIcon kind={kind} size={22} />
+            <KindIcon kind={kind} size={24} />
           </span>
           <span className="tplname">{t('templates.blank')}</span>
           <span className="tpldesc">{blankBlurb}</span>

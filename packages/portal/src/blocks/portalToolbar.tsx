@@ -83,13 +83,13 @@ export function ProjectToolbar(props: ProjectToolbarProps) {
         </nav>
         {props.onNew && (
           <button type="button" className="tdp-tbnew" data-toolbar-new disabled={props.disabled} title={labels.newProject} aria-label={labels.newProject} onClick={() => props.onNew?.(tab === 'all' ? undefined : tab)}>
-            <IconPlus size={15} stroke={2} aria-hidden="true" />
+            <IconPlus size={16} stroke={2} aria-hidden="true" />
           </button>
         )}
       </div>
       <div className="lfilters">
         <label className="lsearch">
-          <IconSearch size={17} stroke={1.6} aria-hidden="true" />
+          <IconSearch size={16} stroke={1.6} aria-hidden="true" />
           <input
             ref={setRef}
             placeholder={labels.searchPlaceholder}

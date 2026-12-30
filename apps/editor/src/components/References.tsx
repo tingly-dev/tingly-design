@@ -122,7 +122,7 @@ export function ReferencesChip() {
   return (
     <>
       <Chip className="refchip" on={!!count} title={t('launcher.refs.title')} onClick={() => setOpen(true)}>
-        <FolderOpen size={12} /> {count ? t('launcher.refs.chipCount', { count }) : t('launcher.refs.chip')}
+        <FolderOpen /> {count ? t('launcher.refs.chipCount', { count }) : t('launcher.refs.chip')}
       </Chip>
       {open && <ReferencesDialog project={project} onClose={() => setOpen(false)} onCount={setCount} />}
     </>

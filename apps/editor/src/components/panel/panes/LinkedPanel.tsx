@@ -38,7 +38,7 @@ export function LinkedPanel({ path, compact = false, show }: { path: string; com
     <div className={compact ? 'linkedp compact' : 'sec linkedp'} data-state={state ?? 'unknown'}>
       {!compact && (
         <SidebarSubheading>
-          <Linked size={13} /> {t('linked.panel.title')}
+          <Linked size={14} /> {t('linked.panel.title')}
         </SidebarSubheading>
       )}
       <div className="linkedp-src">

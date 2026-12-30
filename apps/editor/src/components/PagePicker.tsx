@@ -118,7 +118,7 @@ export function PagePicker({
             {g.list.map((s) => (
               <div key={s.name} className="bpick-project">
                 <div className="bpick-ptitle">
-                  <KindIcon kind={s.kind} size={13} />
+                  <KindIcon kind={s.kind} size={14} />
                   <span>{s.title || s.name}</span>
                 </div>
                 <div className="bpick-grid">

@@ -33,7 +33,7 @@ export function ImageToggle() {
       title={hint}
       onClick={() => api.setImageState(project, !state.project).then(setState, () => {})}
     >
-      <Picture size={12} /> {t('prompt.image.label')}
+      <Picture size={14} /> {t('prompt.image.label')}
     </Chip>
   );
 }
