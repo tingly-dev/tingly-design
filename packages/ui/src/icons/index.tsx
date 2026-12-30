@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/icons/index.tsx @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/icons/index.tsx @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 /**
  * Tabler icons adapted to MUI conventions.
  *
@@ -176,7 +176,7 @@ import { tablerMui, tablerMuiFilled } from './tablerMui';
 
 export { tablerMui, tablerMuiFilled };
 export { OpenAIStyleMark, AnthropicStyleMark, GoogleStyleMark } from './ApiStyleMarks';
-export type { SvgIconComponent } from '@mui/icons-material';
+export type { SvgIconComponent } from './tablerMui';
 
 // --- Navigation / chevrons ---------------------------------------------------
 export const ChevronRight = tablerMui(IconChevronRight);

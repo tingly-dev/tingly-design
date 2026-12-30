@@ -16,6 +16,7 @@
 
 import { t } from './i18n';
 import { fontMono, fontSans } from '@dc/ui/theme/fonts';
+import { radiusPx } from '@dc/ui/theme/radius';
 import { claudePalette } from '@dc/ui/theme/palettes/claude';
 import { darkPalette } from '@dc/ui/theme/palettes/dark';
 import { dsPalette } from '@dc/ui/theme/palettes/ds';
@@ -179,9 +180,9 @@ function fromTinglyBox(spec: (typeof THEMES)[number]): Preset {
     ...named,
     ui: fontSans,
     mono: fontMono,
-    // buttons, inputs and menu items are 6px in Tingly Box, cards and dialogs 12px
-    r: '6px',
-    'r-float': '12px',
+    // Tingly Box's corner steps: rows, buttons, inputs and menu items; cards, menus and dialogs
+    r: `${radiusPx.row}px`,
+    'r-float': `${radiusPx.card}px`,
   } as Tokens;
   // the rest derived the way a host's palette is, then worked out to plain colours
   for (const [k, d] of Object.entries(DERIVED) as [Token, NonNullable<(typeof DERIVED)[Token]>][]) if (!tokens[k]) tokens[k] = mixed(d.make(tokens, scheme));

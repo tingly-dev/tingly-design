@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/phone.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/phone.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // The phone shell's layer over the app theme (`.design/mobile-ui.md`,
 // "Configuration pages on a phone"). `MobileShell` marks the body with
 // `data-shell="phone"` and installs these as global styles, so every page and
@@ -6,7 +6,7 @@
 // copy of itself — and nothing changes outside the phone shell.
 
 import type { CSSObject } from '@mui/material/styles';
-import { mobile, safeAreaBottom } from './mobile';
+import { mobile, PHONE_QUERY, safeAreaBottom } from './mobile';
 
 /** The body attribute the phone shell sets; the styles below are scoped to it. */
 export const PHONE_SHELL_ATTR = 'data-shell';
@@ -31,16 +31,30 @@ const inputText = '16px';
 const sheetGap = '32px';
 const sheetCorner = '24px';
 
+// Touch targets: 44px at least, whatever a page asked for.
+const tapTargets: CSSObject = {
+  '& .MuiButton-root, & .MuiToggleButton-root, & .MuiTab-root, & .MuiMenuItem-root, & .MuiListItemButton-root': {
+    minHeight: tap,
+  },
+  [`& .MuiIconButton-root:not(.${PHONE_COMPACT_CLASS})`]: {
+    minWidth: tap,
+    minHeight: tap,
+  },
+};
+
+/**
+ * The same 44px minimum outside the phone shell: a phone browser that shows the
+ * narrow layout (below `sm`, touch pointer) gets finger-sized targets too, and a
+ * narrow desktop window with a mouse keeps its compact controls. Nothing else of
+ * the shell's layer (sheets, 16px fields) applies here.
+ */
+export const narrowTouchStyles: CSSObject = {
+  [`@media ${PHONE_QUERY}`]: { body: tapTargets },
+};
+
 export const phoneShellStyles: CSSObject = {
   [`body[${PHONE_SHELL_ATTR}="${PHONE_SHELL_VALUE}"]`]: {
-    // Touch targets: 44px at least, whatever a page asked for.
-    '& .MuiButton-root, & .MuiToggleButton-root, & .MuiTab-root, & .MuiMenuItem-root, & .MuiListItemButton-root': {
-      minHeight: tap,
-    },
-    [`& .MuiIconButton-root:not(.${PHONE_COMPACT_CLASS})`]: {
-      minWidth: tap,
-      minHeight: tap,
-    },
+    ...tapTargets,
     // Fields: a 44px row and text that doesn't make iOS zoom.
     '& .MuiInputBase-root': {
       minHeight: tap,

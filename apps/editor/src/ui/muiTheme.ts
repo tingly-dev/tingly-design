@@ -2,10 +2,12 @@
  * The editor's MUI theme: Tingly Box's, copied rather than imitated.
  *
  * The composer is a port of Tingly Box's `Composer.tsx`, and it is drawn by the same
- * MUI theme it is drawn by there (tingly-box@3489a4dd9, frontend/packages/ui/src/theme):
+ * MUI theme it is drawn by there (tingly-box frontend/packages/ui/src/theme, at the commit in
+ * packages/ui/SOURCE.json):
  * `base.ts` (one type scale, `shape.borderRadius` 8), `components/factory.ts` (every
  * component override, written once per theme), and the per-preset palette + `ThemeTokens`
- * tables `scripts/sync-tingly-box-theme.mjs` copies into `@dc/ui/theme/`. Nothing here
+ * tables `packages/ui/scripts/sync-tingly-box.mjs` copies into `@dc/ui/theme/`, plus its z-index
+ * ladder and the ds preset's extra component styles. Nothing here
  * re-invents a size, radius or shadow: if Tingly Box changes one, re-running the sync
  * script and this file's three imports is the whole update.
  *
@@ -21,11 +23,13 @@
  * MUI's emotion styles before the editor's stylesheets, so a `styles/<area>.css` rule still
  * wins — the composer therefore carries no competing rules in those files.
  */
-import { createTheme, type PaletteOptions, type Theme } from '@mui/material/styles';
+import { createTheme, type PaletteOptions, type Theme, type ThemeOptions } from '@mui/material/styles';
 import { enUS, zhCN } from '@mui/material/locale';
 import type { ResolvedTheme, Tokens } from '../theme';
 import { baseComponents, baseShape, baseTypography } from '@dc/ui/theme/base';
 import { createComponents } from '@dc/ui/theme/components/factory';
+import { dsExtraComponents } from '@dc/ui/theme/components/ds';
+import { muiZIndex } from '@dc/ui/theme/zIndex';
 import type { ThemePalette } from '@dc/ui/theme/types';
 import type { ThemeTokens } from '@dc/ui/theme/tokens';
 import { claudePalette, claudeTokens } from '@dc/ui/theme/palettes/claude';
@@ -46,11 +50,11 @@ declare module '@mui/material/styles' {
 type PresetId = Exclude<ResolvedTheme['id'], 'custom'>;
 
 /** Tingly Box's own palette + token table per preset: the same pair its theme registry holds. */
-const PRESETS: Record<PresetId, { palette: ThemePalette; tokens: ThemeTokens }> = {
+const PRESETS: Record<PresetId, { palette: ThemePalette; tokens: ThemeTokens; extras?: ThemeOptions['components'] }> = {
   light: { palette: lightPalette, tokens: lightTokens },
   dark: { palette: darkPalette, tokens: darkTokens },
   claude: { palette: claudePalette, tokens: claudeTokens },
-  ds: { palette: dsPalette, tokens: dsTokens },
+  ds: { palette: dsPalette, tokens: dsTokens, extras: dsExtraComponents },
 };
 
 /**
@@ -153,9 +157,11 @@ export function buildMuiTheme(resolved: ResolvedTheme, language: 'en' | 'zh' = '
         fontFamilyMono: resolved.tokens.mono,
       },
       shape: baseShape,
+      zIndex: muiZIndex,
       components: baseComponents,
     },
     { components: createComponents(tokens) },
+    { components: preset?.extras ?? {} },
     language === 'zh' ? zhCN : enUS,
   );
 }

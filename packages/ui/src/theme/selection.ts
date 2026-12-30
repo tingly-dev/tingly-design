@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/selection.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/selection.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { alpha, type Theme } from '@mui/material/styles';
 
 // The selected look for choices inside a page — a filter chip, a slot, a
@@ -35,4 +35,12 @@ export const softSelectedSx = (theme: Theme) => {
 export const quietDangerIconSx = {
     color: 'text.secondary',
     '&:hover': { color: 'error.main' },
+} as const;
+
+/** A small icon button on a data row (reveal, copy): quiet grey, dark on
+ *  hover. Pair with `iconSize.xs`; the 2px padding keeps the hit area 18px+. */
+export const iconActionSx = {
+    p: 0.25,
+    color: 'text.disabled',
+    '&:hover': { color: 'text.primary' },
 } as const;

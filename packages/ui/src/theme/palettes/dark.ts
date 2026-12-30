@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/palettes/dark.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/palettes/dark.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { ThemePalette } from '../types';
 import type { ThemeTokens } from '../tokens';
 
@@ -85,7 +85,7 @@ export const darkPalette: ThemePalette = {
       cache: { main: '#94a3b8', gradient: 'rgba(148, 163, 184, 0.7)' },
     },
     chart: {
-      grid: 'rgba(255, 255, 255, 0.06)',
+      grid: 'rgba(255, 255, 255, 0.12)',
       axis: 'rgba(255, 255, 255, 0.18)',
       tooltipBg: '#181c26',
       tooltipBorder: 'rgba(255, 255, 255, 0.12)',

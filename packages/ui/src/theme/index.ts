@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/index.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/index.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { createTheme, type ThemeOptions } from '@mui/material/styles';
 import { enUS, ruRU, zhCN } from '@mui/material/locale';
 import type { ResolvedThemeMode } from './types';
@@ -8,6 +8,7 @@ import { lightPalette, lightTokens } from './palettes/light';
 import { darkPalette, darkTokens } from './palettes/dark';
 import { claudePalette, claudeTokens } from './palettes/claude';
 import { dsPalette, dsTokens } from './palettes/ds';
+import { muiZIndex } from './zIndex';
 import { createComponents } from './components/factory';
 import { dsExtraComponents } from './components/ds';
 
@@ -39,6 +40,7 @@ const createAppTheme = (mode: ResolvedThemeMode, language = 'en') => {
       palette,
       typography: baseTypography(textColors.primary, textColors.secondary, textColors.disabled),
       shape: baseShape,
+      zIndex: muiZIndex,
       components: baseComponents,
     },
     { components: createComponents(tokens) },

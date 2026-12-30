@@ -14,6 +14,10 @@ TypeScript source from this workspace package.
 - `src/hooks/useCopyFeedback.ts`, `src/utils/clipboard.ts`.
 - `src/session/primitives.tsx` — our extensions (`RunFold`, `MessageCopy`) that keep the TB
   primitives' signatures while giving the editor's named hosts.
+- `src/session/cssTokens.ts` (`@dc/ui/css-tokens`) — TB's size scales (text sizes and weights,
+  radii, spacing aliases, motion, icon sizes, elevation) as CSS variable names and values,
+  `--<group>-<key>` after TB's constants. `apps/editor/src/styles/base.css` declares them and a test
+  keeps the two equal; the editor's plain CSS uses `var(--font-size-sm)`, `var(--radius-row)`, ….
 
 Every copied file starts with a header naming its Tingly Box path and commit; edit it in Tingly Box,
 never here. `SOURCE.json` records the commit and the file list.

@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/fonts.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/fonts.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Single source of truth for font stacks.
 // Import these instead of writing font strings inline.
 
@@ -21,8 +21,8 @@ export const fontMono =
 // lint rejects rem/px font sizes outside the theme. Icon sizes are plain px
 // numbers (`fontSize: 16`), not text sizes.
 export const fontSizes = {
-  micro: '0.6875rem', //  11px — badges, kbd hints, counts, rail labels
-  sm: '0.75rem', //       12px — captions, helper text, meta, table heads
+  micro: '0.6875rem', //  11px — badges, kbd hints, counts
+  sm: '0.75rem', //       12px — captions, helper text, meta, table heads, rail labels
   md: '0.8125rem', //     13px — compact body (theme body2)
   base: '0.875rem', //    14px — body, card and row titles
   title: '1rem', //       16px — section and dialog titles (theme h4)

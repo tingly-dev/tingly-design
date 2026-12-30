@@ -32,9 +32,9 @@
   min-height: 24px;
   padding: 2px 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
   overflow: hidden;
   white-space: nowrap;
@@ -95,7 +95,7 @@
   border-radius: 10px;
   background: var(--panel-2);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 .follow-up .why {
@@ -165,7 +165,7 @@
 .drop-hint {
   padding: 0 12px 10px;
   color: var(--accent-ink);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -194,7 +194,7 @@
   background: transparent;
   color: var(--ink-2);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-md);
   cursor: pointer;
 }
 
@@ -291,7 +291,7 @@
   overflow: auto;
   background: var(--panel);
   box-shadow: var(--lift-shadow);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 
 
@@ -307,7 +307,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: var(--font-size-md);
 }
 
 
@@ -371,7 +371,7 @@
   margin: -2px -4px;
   padding: 2px 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: none;
   color: inherit;
   font: inherit;
@@ -392,7 +392,7 @@
 
 
 .hist-prompt {
-  font-size: 13px;
+  font-size: var(--font-size-md);
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -436,13 +436,13 @@
   align-items: center;
   gap: 8px;
   min-height: 26px;
-  font-size: 13px;
+  font-size: var(--font-size-md);
   min-width: 0;
 }
 
 
 .run-head b {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--ink);
   white-space: nowrap;
 }
@@ -473,7 +473,7 @@
 
 .run-time {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -497,7 +497,7 @@
   margin-right: 6px;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-size-micro);
 }
 
 
@@ -507,12 +507,12 @@
   gap: 6px;
   align-items: baseline;
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
   line-height: 1.4;
 }
 .run-verify b {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 .run-verify span {
@@ -536,7 +536,7 @@
   height: 22px;
   border-radius: 5px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -563,7 +563,7 @@
 .btn.sm {
   height: 26px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   gap: 4px;
 }
 
@@ -627,7 +627,7 @@
 
 .run-result {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-md);
   line-height: 1.5;
   color: var(--ink);
   white-space: pre-wrap;
@@ -670,7 +670,7 @@
 
 .conv-md p {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: var(--font-size-base);
   line-height: 1.65;
 }
 
@@ -681,24 +681,24 @@
 .conv-md h4 {
   margin: 16px 0 8px;
   line-height: 1.35;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--ink);
 }
 
 
 .conv-md h1 {
-  font-size: 20px;
+  font-size: var(--font-size-heading);
 }
 
 
 .conv-md h2 {
-  font-size: 18px;
+  font-size: var(--font-size-lead);
 }
 
 
 .conv-md h3,
 .conv-md h4 {
-  font-size: 16px;
+  font-size: var(--font-size-title);
 }
 
 
@@ -711,7 +711,7 @@
 
 .conv-md li {
   margin: 2px 0;
-  font-size: 14px;
+  font-size: var(--font-size-base);
   line-height: 1.65;
 }
 
@@ -746,7 +746,7 @@
   font: 12px var(--mono);
   color: var(--ink);
   background: var(--hover);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 1px 5px;
 }
 
@@ -757,7 +757,7 @@
   overflow-x: auto;
   border-collapse: collapse;
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: var(--font-size-base);
 }
 
 
@@ -774,7 +774,7 @@
 
 .conv-md th {
   background: var(--hover);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -782,7 +782,7 @@
 .conv-md .md-code {
   margin: 0 0 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-row);
   overflow: hidden;
 }
 
@@ -861,7 +861,7 @@
   max-width: 100%;
   height: auto;
   margin: 4px 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
 }
 
 
@@ -871,7 +871,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   color: var(--muted);
 }
 
@@ -881,7 +881,7 @@
   color: var(--ink-2);
   background: var(--hover);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 2px 7px;
 }
 
@@ -976,7 +976,7 @@ button.file-chip:hover {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: none;
   color: inherit;
   font: inherit;
@@ -1023,7 +1023,7 @@ button.file-chip:hover {
 
 .runfeed.compact .run-time {
   flex: none;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
 }
 
 
@@ -1056,7 +1056,7 @@ button.file-chip:hover {
   min-height: 20px;
   padding: 0 4px;
   border-radius: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -1093,13 +1093,13 @@ button.file-chip:hover {
 
 
 .runfeed.compact .run-record .MuiTypography-root {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.3;
 }
 
 
 .runfeed.compact .run-wait .MuiTypography-root {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.3;
 }
 
@@ -1133,7 +1133,7 @@ button.file-chip:hover {
   border-left: 2px solid var(--accent);
   border-radius: 3px;
   background: none;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.3;
 }
 
@@ -1168,11 +1168,11 @@ button.file-chip:hover {
   height: 20px;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--panel);
   color: var(--ink-2);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--font-size-micro);
   cursor: pointer;
 }
 
@@ -1235,8 +1235,8 @@ button.file-chip:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
 }
 
 .agent-request-title svg {
@@ -1249,10 +1249,10 @@ button.file-chip:hover {
   overflow: hidden;
   padding: 4px 8px;
   border: 1px solid color-mix(in srgb, var(--warn) 25%, var(--line));
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: var(--panel);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1260,7 +1260,7 @@ button.file-chip:hover {
 
 .agent-request-reason {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.5;
 }
 
@@ -1296,6 +1296,6 @@ button.file-chip:hover {
 }
 
 .runfeed.compact .run-steps.records .run-asked .agent-request-line {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.3;
 }

@@ -1,9 +1,10 @@
-// Ported from tingly-box frontend/packages/ui/src/icons/tablerMui.tsx @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/icons/tablerMui.tsx @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { forwardRef } from 'react';
 import { SvgIcon } from '@mui/material';
 import type { SvgIconProps } from '@mui/material';
-import type { SvgIconComponent } from '@mui/icons-material';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
+
+export type SvgIconComponent = typeof SvgIcon;
 
 /**
  * Wraps a `@tabler/icons-react` icon so it behaves like an `@mui/icons-material`

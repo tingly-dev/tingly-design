@@ -1,4 +1,9 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/mobile.ts @ 3489a4dd9. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/mobile.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+import { fontSizes } from './fonts';
+import { navFocusSx } from './nav';
+
+import { media } from './responsive';
+
 // Sizing for the phone shell (`.design/mobile-ui.md`). Numbers here, not in
 // components, so the phone's touch targets and bars stay one decision.
 
@@ -15,8 +20,22 @@ export const mobile = {
   sheetRadius: 3,
 } as const;
 
+/** The bottom tab bar's look, here instead of in the component so the bar's geometry,
+ *  label and states are one decision (not per-component): label is the `micro` size, the
+ *  selected tab is the primary colour (MUI's default) with a semibold label, and keyboard
+ *  focus is the shared nav state layer (`navFocusSx`). */
+export const tabBarActionSx = {
+  minWidth: 0,
+  minHeight: mobile.bottomNavHeight,
+  ...navFocusSx,
+  '& .MuiBottomNavigationAction-label': {
+    fontSize: fontSizes.micro,
+    '&.Mui-selected': { fontSize: fontSizes.micro, fontWeight: 600 },
+  },
+} as const;
+
 /** The home-indicator inset, for anything docked to the bottom edge. */
 export const safeAreaBottom = 'env(safe-area-inset-bottom, 0px)';
 
 /** Below MUI's `sm` and a touch pointer: a phone, not a narrow desktop window. */
-export const PHONE_QUERY = '(max-width: 599.95px) and (pointer: coarse)';
+export const PHONE_QUERY = `${media.down('sm')} and (pointer: coarse)`;

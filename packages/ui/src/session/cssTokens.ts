@@ -1,0 +1,45 @@
+/**
+ * Tingly Box's size scales as CSS custom properties, for the editor's plain-CSS chrome.
+ *
+ * Tingly Box keeps its scales as TypeScript constants that its components spread into `sx`
+ * (`fontSizes`, `fontWeights`, `radiusPx`, `motion`, `iconSize`, `space`, `elevation`). The editor
+ * styles most of its chrome in `apps/editor/src/styles/*.css`, which cannot import them, so this
+ * table renames each step to a variable: `<group>-<key>` in kebab case (`fontSizes.sm` →
+ * `--font-size-sm`, `radiusPx.row` → `--radius-row`, `motion.duration.fast` → `--motion-fast`).
+ * `apps/editor/src/styles/base.css` declares exactly these values on `:root`, and
+ * `apps/editor/test/cssTokens.test.ts` fails when the two disagree, so a sync from Tingly Box that
+ * moves a step shows up as a test to update rather than a silent drift.
+ *
+ * Only steps that are one value everywhere are here: responsive spacing (`space.page`, `space.card`)
+ * and the MUI-only ladders stay in TypeScript. Colours are the theme tokens in
+ * `@dc/editor-kit/theme`, not this table.
+ */
+import { elevation } from '../theme/elevation';
+import { fontSizes } from '../theme/fonts';
+import { iconSize } from '../theme/iconSize';
+import { motion } from '../theme/motion';
+import { radiusPx } from '../theme/radius';
+import { space } from '../theme/space';
+import { fontWeights } from '../theme/text';
+
+const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+/** Tingly Box writes text sizes in rem against a 16px root; the editor's CSS is in px. */
+const px = (rem: string) => `${Number(rem.replace('rem', '')) * 16}px`;
+
+const group = <T extends Record<string, unknown>>(prefix: string, table: T, value: (v: T[keyof T]) => string | null) =>
+  Object.entries(table).flatMap(([k, v]) => {
+    const out = value(v as T[keyof T]);
+    return out === null ? [] : [[`--${prefix}-${kebab(k)}`, out] as const];
+  });
+
+/** Every scale variable and its value, in the order `base.css` declares them. */
+export const CSS_SCALE: Readonly<Record<string, string>> = Object.fromEntries([
+  ...group('font-size', fontSizes, (v) => (v.endsWith('rem') ? px(v) : null)),
+  ...group('font-weight', fontWeights, (v) => String(v)),
+  ...group('radius', radiusPx, (v) => `${v}px`),
+  ...group('space', space, (v) => (typeof v === 'number' ? `${v * 8}px` : null)),
+  ...group('motion', motion.duration, (v) => `${v}ms`),
+  ['--ease-standard', motion.easing.standard],
+  ...group('icon', iconSize, (v) => `${v}px`),
+  ...group('elevation', elevation, (v) => v),
+]);

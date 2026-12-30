@@ -58,8 +58,8 @@
   align-items: center;
   gap: 6px;
   margin: 10px 10px 2px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
@@ -71,7 +71,7 @@
 
 .scount {
   margin-left: auto;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   letter-spacing: 0;
   color: var(--faint);
 }
@@ -130,7 +130,7 @@
   border-radius: 4px;
   color: var(--muted);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -158,7 +158,7 @@
 
 .stitle {
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
