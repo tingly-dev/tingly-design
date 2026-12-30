@@ -25,7 +25,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--r-float, var(--radius-card));
   background: var(--panel-2, var(--panel));
@@ -135,7 +135,7 @@
   color: var(--accent);
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
 }
 
 
@@ -194,7 +194,7 @@
 
 
 .aiset .status.endpoint .tag {
-  padding: 0 7px;
+  padding: 0 8px;
   border-radius: var(--radius-pill);
   background: var(--wash, #eef0f3);
   color: var(--ink-2);
@@ -270,7 +270,7 @@
 
 
 .bpick-project {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
 }
 
 
@@ -318,7 +318,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 7px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--r);
   background: var(--panel);
@@ -515,7 +515,7 @@
   grid-template-columns: 150px 1fr;
   gap: 12px;
   align-items: baseline;
-  padding: 5px 0;
+  padding: 4px 0;
   border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.18));
 }
 
@@ -736,7 +736,7 @@
 .versionsdlg .vfile {
   display: flex;
   gap: 8px;
-  padding: 3px 0;
+  padding: 4px 0;
   border-bottom: 1px solid var(--line);
   font-size: var(--font-size-sm);
 }

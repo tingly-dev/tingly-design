@@ -134,7 +134,7 @@
   right: 4px;
   bottom: 4px;
   font-size: 10px;
-  padding: 0 5px;
+  padding: 0 4px;
   border-radius: var(--radius-chip);
   background: var(--scrim-ink);
   color: var(--panel);
@@ -284,7 +284,7 @@
 
 .issues li,
 .issue-list li {
-  padding: 4px 6px 4px 18px;
+  padding: 4px 6px 4px 16px;
   border-radius: var(--radius-chip);
   cursor: pointer;
   position: relative;
@@ -470,7 +470,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: 20px;
   padding: 32px;
   background: rgba(12, 12, 14, 0.94);
   color: #e9e7e1;
@@ -527,7 +527,7 @@
   bottom: 64px;
   transform: translateX(-50%);
   z-index: 6;
-  padding: 6px 14px;
+  padding: 6px 12px;
   border-radius: var(--radius-row);
   background: rgba(20, 20, 22, 0.9);
   color: #fff;
@@ -1008,7 +1008,7 @@
 }
 
 .lp-badge {
-  padding: 0 5px;
+  padding: 0 4px;
   border: 1px solid currentColor;
   border-radius: var(--radius-row);
   font-size: var(--font-size-micro);

@@ -121,7 +121,7 @@
 .lbar {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 
@@ -203,7 +203,7 @@
 
 .lbtn[data-language] {
   width: auto;
-  gap: 5px;
+  gap: 4px;
   padding: 0 10px;
   font-size: var(--font-size-md);
 }
@@ -515,7 +515,7 @@
 
 
 .lbody {
-  padding: 12px 14px 14px;
+  padding: 12px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -628,7 +628,7 @@
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 12px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 7%, var(--panel)), var(--panel) 60%);
   box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px var(--tint);
   color: var(--ink);
@@ -718,7 +718,7 @@
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 
@@ -752,7 +752,7 @@
   align-items: center;
   gap: 6px;
   height: 32px;
-  padding: 0 11px;
+  padding: 0 12px;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-pill);
   background: var(--panel);
@@ -984,7 +984,7 @@
 
 
 .lsection + .lsection {
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 
@@ -1077,7 +1077,7 @@
 .lrow .c-title {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -1283,7 +1283,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px;
+  padding: 8px 8px;
   border-radius: var(--r);
   border: 0;
   background: none;
@@ -1343,8 +1343,8 @@
 .lfoot {
   display: flex;
   justify-content: center;
-  gap: 18px;
-  padding: 0 24px 22px;
+  gap: 16px;
+  padding: 0 24px 20px;
   margin-top: auto;
   font-size: var(--font-size-sm);
 }
@@ -1619,7 +1619,7 @@
 .lrow .c-text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 

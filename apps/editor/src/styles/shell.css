@@ -36,7 +36,7 @@
   align-items: center;
   gap: 2px;
   height: 40px;
-  padding: 0 5px;
+  padding: 0 4px;
   background: var(--panel);
   border-radius: var(--r-float);
   box-shadow: var(--float-shadow);
@@ -64,7 +64,7 @@
 .tb {
   height: 30px;
   min-width: 30px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--radius-row);
   background: transparent;
@@ -308,7 +308,7 @@
   z-index: var(--z-popover);
   display: flex;
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   border-radius: var(--radius-card);
   background: var(--panel);
   border: 1px solid var(--line-2);

@@ -188,7 +188,7 @@
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -882,7 +882,7 @@
   background: var(--hover);
   border: 0;
   border-radius: var(--radius-chip);
-  padding: 2px 7px;
+  padding: 2px 8px;
 }
 
 
@@ -918,7 +918,7 @@ button.file-chip:hover {
 
 
 .prompt-hint {
-  padding: 0 14px 10px;
+  padding: 0 12px 10px;
   color: var(--faint);
   font-size: var(--font-size-sm);
 }
@@ -1035,7 +1035,7 @@ button.file-chip:hover {
 .runfeed.compact .run-records {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1052,7 +1052,7 @@ button.file-chip:hover {
 .runfeed.compact .run-steps.records li {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-height: 20px;
   padding: 0 4px;
   border-radius: var(--radius-chip);
@@ -1164,7 +1164,7 @@ button.file-chip:hover {
   align-self: flex-end;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   height: 20px;
   padding: 0 8px;
   border: 1px solid var(--line);

@@ -38,7 +38,7 @@
 .tplcard {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   padding: 8px;
   border: 1px solid var(--line-2);

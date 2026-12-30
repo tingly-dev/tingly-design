@@ -46,7 +46,7 @@
   border: 0;
   background: none;
   text-align: left;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: var(--radius-chip);
   cursor: pointer;
   white-space: nowrap;
@@ -90,7 +90,7 @@
   border: 0;
   background: none;
   text-align: left;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-radius: var(--radius-chip);
   cursor: pointer;
 }
@@ -179,7 +179,7 @@
 
 
 .tabrow.sub {
-  padding-left: 14px;
+  padding-left: 12px;
 }
 
 
@@ -189,7 +189,7 @@
   border: 0;
   background: none;
   text-align: left;
-  padding: 7px 8px;
+  padding: 8px 8px;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -207,10 +207,10 @@
 .tabrow input {
   flex: 1;
   min-width: 0;
-  margin: 3px;
+  margin: 4px;
   border: 1px solid var(--accent);
   border-radius: var(--radius-chip);
-  padding: 3px 6px;
+  padding: 4px 6px;
 }
 
 
@@ -228,13 +228,13 @@
 
 
 .addtab {
-  margin: 6px 4px 14px;
+  margin: 6px 4px 12px;
 }
 
 
 /* the “Deleted tabs” menu button under the tab rows (only there while tabs are missing) */
 .restoretab {
-  margin: -8px 4px 14px;
+  margin: -8px 4px 12px;
   align-self: flex-start;
 }
 
@@ -273,7 +273,7 @@
 .bubble button {
   min-width: 28px;
   height: 28px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--radius-chip);
   background: none;
@@ -655,7 +655,7 @@
 .docimgform label {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   color: var(--muted);
   font-size: var(--font-size-micro);
   white-space: nowrap;
@@ -1043,7 +1043,7 @@
 .wechat-preview { width: min(780px, 96vw); }
 .wechat-preview .wp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
 .wechat-preview .wp-scope { color: var(--muted); font-size: var(--font-size-md); }
-.wechat-preview .wp-issues { margin: 0 0 12px; padding: 10px 14px 10px 30px; font-size: var(--font-size-base); line-height: var(--line-height-body); background: var(--warn-soft); border-radius: var(--radius-row); max-height: 20vh; overflow: auto; }
+.wechat-preview .wp-issues { margin: 0 0 12px; padding: 10px 12px 10px 30px; font-size: var(--font-size-base); line-height: var(--line-height-body); background: var(--warn-soft); border-radius: var(--radius-row); max-height: 20vh; overflow: auto; }
 .wechat-preview .wp-issues li { margin: 2px 0; }
 .wechat-preview .wp-issues .ok { list-style: none; margin-left: -16px; color: var(--ok); }
 .wechat-preview .wp-frame { border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; background: #fff; }
@@ -1264,9 +1264,9 @@
 
 /* a platform profile's findings (design system Doc / Issues pages, the WeChat preview) */
 .platform-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: var(--font-size-base); line-height: var(--line-height-body); }
-.platform-list li { margin: 3px 0; padding-left: 14px; position: relative; color: var(--muted); }
+.platform-list li { margin: 4px 0; padding-left: 12px; position: relative; color: var(--muted); }
 .platform-list li::before { content: ''; position: absolute; left: 0; top: 0.7em; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .platform-list li.error { color: var(--ink); }
 .platform-list li.error::before { background: var(--warn); }
-.platform-note { margin-bottom: 18px; }
-.wechat-preview .wp-issues.wp-platform { list-style: none; padding-left: 14px; }
+.platform-note { margin-bottom: 16px; }
+.wechat-preview .wp-issues.wp-platform { list-style: none; padding-left: 12px; }

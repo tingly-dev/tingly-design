@@ -34,7 +34,7 @@
 .lr {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 26px;
   padding-right: 8px;
   border-radius: var(--radius-chip);
@@ -180,7 +180,7 @@
 
 
 .sec {
-  padding: 12px 12px 14px;
+  padding: 12px 12px 12px;
   border-bottom: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -411,7 +411,7 @@
   display: grid;
   grid-template-columns: repeat(3, 22px);
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   background: var(--panel-2);
   border-radius: var(--r);
   flex: none;
@@ -465,7 +465,7 @@
   width: 20px;
   height: 20px;
   border-radius: var(--radius-chip);
-  margin-left: 5px;
+  margin-left: 4px;
   flex: none;
   border: 1px solid var(--hairline);
   position: relative;
@@ -504,7 +504,7 @@
   align-items: center;
   justify-content: center;
   height: 18px;
-  padding: 0 5px;
+  padding: 0 4px;
   border-radius: var(--radius-chip);
   background: var(--ok-soft);
   font-weight: var(--font-weight-semibold);
@@ -534,7 +534,7 @@
 
 .notice {
   margin: 10px 12px 0;
-  padding: 9px 10px;
+  padding: 8px 10px;
   display: flex;
   gap: 8px;
   border-radius: var(--radius-row);
@@ -553,7 +553,7 @@
 
 
 .empty {
-  padding: 18px 14px;
+  padding: 16px 12px;
   color: var(--muted);
   line-height: 1.6;
 }
@@ -1033,8 +1033,8 @@ body.resizing-side iframe {
 .th-card {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 5px;
+  gap: 4px;
+  padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--radius-row);
   background: var(--panel);
@@ -1105,7 +1105,7 @@ body.resizing-side iframe {
 
 .th-sub {
   color: var(--muted);
-  margin-top: -3px;
+  margin-top: -4px;
 }
 
 
@@ -1137,7 +1137,7 @@ body.resizing-side iframe {
 .th-sw {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   font: var(--font-size-sm) var(--mono);
 }
@@ -1165,7 +1165,7 @@ body.resizing-side iframe {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   font-size: var(--font-size-sm);
 }
 
