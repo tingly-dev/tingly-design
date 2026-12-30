@@ -35,7 +35,10 @@ function readView(): { tab: ProjectKind | 'all'; q: string; sort: ProjectSort } 
 /** The editor's own theme variables handed to the shared toolbar block, so it looks as the launcher always did. */
 const TOOLBAR_TOKENS: PortalTokens = {
   text: 'var(--ink)', 'text-2': 'var(--muted)', 'text-3': 'var(--faint)', paper: 'var(--panel)', line: 'var(--line-2)', hover: 'var(--hover)',
-  primary: 'var(--accent-ink)', focus: 'var(--accent)', radius: 'var(--r)', font: 'var(--ui)', mono: 'var(--mono)', 'font-size': '13px',
+  primary: 'var(--accent-ink)', focus: 'var(--accent)', radius: 'var(--r)', font: 'var(--ui)', mono: 'var(--mono)', 'font-size': 'var(--font-size-md)',
+  'radius-card': 'var(--radius-card)', 'radius-row': 'var(--radius-row)', 'radius-chip': 'var(--radius-chip)',
+  'font-size-micro': 'var(--font-size-micro)', 'font-size-sm': 'var(--font-size-sm)', 'font-size-md': 'var(--font-size-md)', 'font-size-base': 'var(--font-size-base)',
+  'motion-fast': 'var(--motion-fast)', ease: 'var(--ease-standard)',
 };
 const FOLDED_KEY = 'dc:launcher-folded-groups';
 
