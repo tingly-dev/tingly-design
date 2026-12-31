@@ -270,8 +270,9 @@ def versions(page, projects, sdk, save, title):
 def design_systems(page, projects, sdk):
     """Install a design system into a deck on the Go backend and switch the deck to one of its themes."""
     sdk('slides')
-    page.locator('[data-tab=theme]').click()
-    tab = page.locator('.themetab')
+    # the theme lives in the top bar's Theme button's popover (.design/theme-button.md), not a side tab
+    page.locator('.topbar [data-theme-button]').click()
+    tab = page.locator('.themepop .themetab')
     tab.locator('.faceadd select').select_option('design-system')
     with page.expect_response(lambda r: r.url.endswith('/design-systems') and r.request.method == 'POST') as installed:
         tab.locator('.faceadd button.btn').click()
@@ -528,6 +529,8 @@ def run(browser, backend):
             assert saved.value.ok
             sdk('design')
             page.locator('[data-tab=files]').click()
+            # the Files tab opens at the artboard in view (.design/side-tabs.md); ‹ Files goes back to the tree
+            page.locator('.fview .fback').click()
             expect(page.locator('.fname[title^="uploads/"]').first).to_be_visible()
             lifecycle(page, base, projects)
             watch(page, projects, sdk, save)
