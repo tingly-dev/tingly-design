@@ -146,8 +146,9 @@ function feedRows(entries: TranscriptEntry[]): TranscriptEntry[] {
     if (e.kind === 'approval_request' || e.kind === 'ask_request') return !!e.request;
     if (e.kind === OMITTED_KIND) return true;
     if (e.kind) return false;
-    // the person's own words head the card already; a message sent into the run has its state
-    return e.role === 'assistant' || !!e.delivery;
+    // the person's own words head the card already, and the answer is the result (`turn:<id>:answer`), not a row;
+    // a message sent into the run has its state
+    return (e.role === 'assistant' && !e.id?.endsWith(':answer')) || !!e.delivery;
   });
 }
 

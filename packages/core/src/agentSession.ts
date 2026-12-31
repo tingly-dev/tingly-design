@@ -10,7 +10,7 @@ import { describeTool } from './activity';
 import { resumeLost, type Conversation } from './conversation';
 import { decodeAgentLine, isCheck, parseCheck, type AgentDecision, type AgentEvent, type AgentRequest } from './agentDecode';
 import { countRuns, runsSince, type Verification } from './runs';
-import { decisionEntry, interjectionEntry, newConversationEntry, promptEntry, repeatsLastSay, requestEntry, sayEntry, thinkingEntry, toolResultEntry, toolUseEntry, type InterjectionState, type TranscriptEntry, type Turn } from './transcript';
+import { answerEntry, decisionEntry, interjectionEntry, newConversationEntry, promptEntry, repeatsLastSay, requestEntry, sayEntry, thinkingEntry, toolResultEntry, toolUseEntry, type InterjectionState, type TranscriptEntry, type Turn } from './transcript';
 import { interjectNote } from './agentBrief';
 import { SCOPE_REFUSAL, scopeVerdict, type AgentScope } from './agentScope';
 
@@ -532,7 +532,11 @@ export class AgentSession {
     turn.endedAt = now;
     if (!this.stopped && text) turn.answer = text;
     // the answer closes the record, unless it is the reply the agent just wrote
-    if (state === 'done' && text && !repeatsLastSay(turn.entries, text)) turn.entries.push(sayEntry(text, now));
+    if (state === 'done' && text && !repeatsLastSay(turn.entries, text)) {
+      const answer = answerEntry(this.cfg.id, text, now);
+      turn.entries.push(answer);
+      this.publish({ entry: { ...answer } });
+    }
     this.emit({ type: 'record', now: true });
     this.emit({ type: 'publish', event: { type: 'delegate', id: this.cfg.id, state, ...(this.stopped ? {} : { text }), stream: '', verification } });
     this.emit({ type: 'ended' });

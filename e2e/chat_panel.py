@@ -220,7 +220,7 @@ async def main():
             check('the jump button is not shown over a feed already at its end', await pg.locator('.chat-jump').count() == 0)
             await pg.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
             first = pg.locator('.turn').first
-            ask = first.locator('[data-message-id^="turn:"]')  # the person's words: Tingly Box's user row
+            ask = first.locator('[data-message-id^="turn:"]').first  # the person's words: Tingly Box's user row, first in the turn
             await ask.hover()
             await ask.locator('.message-actions [data-copy-state]').click()
             check('a request copies its own words', await pg.evaluate('navigator.clipboard.readText()') == '把标题改短', await pg.evaluate('navigator.clipboard.readText()'))

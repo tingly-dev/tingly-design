@@ -18281,6 +18281,7 @@ ${lines.join("\n")}` : "",
   var promptEntry = (turnId, prompt, at) => ({ role: "user", content: cut(prompt, TRANSCRIPT_LIMITS.text)[0], id: `turn:${turnId}`, timestamp: iso(at) });
   var newConversationEntry = (at) => ({ kind: "command", content: "clear", payload: { name: "clear", state: "ok" }, timestamp: iso(at) });
   var sayEntry = (text2, at) => ({ role: "assistant", content: cut(text2, TRANSCRIPT_LIMITS.text)[0], timestamp: iso(at) });
+  var answerEntry = (turnId, text2, at) => __spreadProps(__spreadValues({}, sayEntry(text2, at)), { id: `turn:${turnId}:answer` });
   function thinkingEntry(text2, at) {
     const [content, clipped] = cut(text2, TRANSCRIPT_LIMITS.thinking);
     return __spreadProps(__spreadValues({ kind: "thinking", content }, clipped ? { clipped } : {}), { timestamp: iso(at) });
@@ -18397,7 +18398,7 @@ ${lines.join("\n")}` : "",
         if (r) entries.push(decisionEntry(r, e.decision, at));
       } else if ("omitted" in e) entries.push({ kind: OMITTED_KIND, content: "", payload: { count: e.omitted }, timestamp: iso(at) });
     });
-    if (old.state === "done" && old.answer && !repeatsLastSay(entries, old.answer)) entries.push(sayEntry(old.answer, (_b = old.endedAt) != null ? _b : old.startedAt));
+    if (old.state === "done" && old.answer && !repeatsLastSay(entries, old.answer)) entries.push(answerEntry(old.id, old.answer, (_b = old.endedAt) != null ? _b : old.startedAt));
     return __spreadProps(__spreadValues({}, rest), { entries });
   }
   var isOldTurn = (v2) => !!v2 && typeof v2 === "object" && Array.isArray(v2.steps) && !("entries" in v2);
@@ -18798,7 +18799,11 @@ ${e.text}` : e.text;
       turn.state = state;
       turn.endedAt = now;
       if (!this.stopped && text2) turn.answer = text2;
-      if (state === "done" && text2 && !repeatsLastSay(turn.entries, text2)) turn.entries.push(sayEntry(text2, now));
+      if (state === "done" && text2 && !repeatsLastSay(turn.entries, text2)) {
+        const answer = answerEntry(this.cfg.id, text2, now);
+        turn.entries.push(answer);
+        this.publish({ entry: __spreadValues({}, answer) });
+      }
       this.emit({ type: "record", now: true });
       this.emit({ type: "publish", event: __spreadProps(__spreadValues({ type: "delegate", id: this.cfg.id, state }, this.stopped ? {} : { text: text2 }), { stream: "", verification }) });
       this.emit({ type: "ended" });

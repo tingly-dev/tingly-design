@@ -61,6 +61,8 @@ describe('AgentSession', () => {
     // the reply, then the answer (which says more)
     expect(d.s.turn.entries.map(kindOf)).toEqual(['command', 'user', 'tool_use', 'assistant', 'assistant']);
     expect(d.s.turn.entries.slice(3).map((e) => e.content)).toEqual(['Done.', 'Blue now.']);
+    // the editor hears the answer as a row too, before the end
+    expect(d.events().at(-2)?.entry).toMatchObject({ role: 'assistant', content: 'Blue now.', id: 'turn:r1:answer' });
     expect(d.s.turn.entries[2]).toMatchObject({ content: 'Edit', request_id: 't1', payload: { file_path: 'slides/a.html' }, step: { op: 'edit', changed: 'slides/a.html' } });
     expect(d.s.turn.verification).toEqual({ state: 'unverified' });
     const last = d.events().at(-1)!;

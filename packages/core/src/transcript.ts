@@ -102,6 +102,9 @@ export const newConversationEntry = (at: number): TranscriptEntry => ({ kind: 'c
 
 export const sayEntry = (text: string, at: number): TranscriptEntry => ({ role: 'assistant', content: cut(text, TRANSCRIPT_LIMITS.text)[0], timestamp: iso(at) });
 
+/** The turn's final answer, when it says more than the last reply (the run card shows it only as the result). */
+export const answerEntry = (turnId: string, text: string, at: number): TranscriptEntry => ({ ...sayEntry(text, at), id: `turn:${turnId}:answer` });
+
 export function thinkingEntry(text: string, at: number): TranscriptEntry {
   const [content, clipped] = cut(text, TRANSCRIPT_LIMITS.thinking);
   return { kind: 'thinking', content, ...(clipped ? { clipped } : {}), timestamp: iso(at) };
@@ -275,7 +278,7 @@ export function upgradeTurn(old: Omit<Turn, 'entries'> & { steps: unknown[] }): 
       if (r) entries.push(decisionEntry(r, e.decision, at));
     } else if ('omitted' in e) entries.push({ kind: OMITTED_KIND, content: '', payload: { count: e.omitted }, timestamp: iso(at) });
   });
-  if (old.state === 'done' && old.answer && !repeatsLastSay(entries, old.answer)) entries.push(sayEntry(old.answer, old.endedAt ?? old.startedAt));
+  if (old.state === 'done' && old.answer && !repeatsLastSay(entries, old.answer)) entries.push(answerEntry(old.id, old.answer, old.endedAt ?? old.startedAt));
   return { ...rest, entries };
 }
 
