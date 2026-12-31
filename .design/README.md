@@ -188,7 +188,7 @@
 |---|---|---|
 | [react-sdk.md](./react-sdk.md) | React 只读文件与主选区快照、项目 ZIP 能力、受保护幻灯片图片与浏览器导入导出的能力边界、独立新建弹窗与项目入口、窄容器属性栏、同页样式与浮层隔离、宿主全局重置下与独立版一致（字体、浏览器默认间距、按键焦点、对话框计数、宿主语言）、单活动实例、导航、资源与查询权限及清理 | 已实施 |
 | [design-sdk.md](./design-sdk.md) | 当前套件架构与 SDK 总体契约：项目复制授权、React 宿主、SSE 外部同步与本地变更日志、可嵌入的 Go + Goja 后端与独立 CLI、主包与联合验收 | Go 六类受管工程、资源与同步能力已实施；下行分期为 SDK 前的历史基线 |
-| [agent-scope.md](./agent-scope.md) | Agent 运行的边界：只限路径，工具按普通 Claude Code 全部放开（`--tools default`，Bash 无白名单、Web 放行）；core `AgentScope` 一处定义，按目录的 `Edit(//…/**)`、无不带参数的 `Bash` 规则（它会跳过 shell 路径检查）、会话闸门（路径在外的文件与 shell 请求自动拒绝，看不出范围的命令放行）、链接两种写法、宿主契约、剩下的缝与已废止的旧契约 | 方案已定（#1124），实施中 |
+| [agent-scope.md](./agent-scope.md) | Agent 运行的边界：只限路径，工具按普通 Claude Code 全部放开（`--tools default`，Bash 无白名单、Web 放行）；core `AgentScope` 一处定义，按目录的 `Edit(//…/**)`、无不带参数的 `Bash` 规则（它会跳过 shell 路径检查）、会话闸门（路径在外的文件与 shell 请求自动拒绝，看不出范围的命令放行）、链接两种写法、宿主契约、剩下的缝与已废止的旧契约 | 已实施（TB 驱动未交回 shell 的询问原因） |
 | [go-agent.md](./go-agent.md) | Go 后端的宿主 Agent：`Options.Agent` 只执行，提示词、会话文件、transcript、SSE delegate 事件在 Go 内与 Node 同格式；提示词由 Node 生成并逐字比对；与 Node 的有意差异 | 已实施 |
 | [agent-host-integration.md](./agent-host-integration.md) | 可自定义的 Agent 交互层：会话与 Agent 接入分离，每层只实现一次（core 纯函数 `agentBrief` / `decodeClaude` / `sessionStep`，Node 直调、Go 经 Goja，后端只做 I/O）；Node 与 Go 现有的重复清单；宿主按场景只换一层（驱动、会话协议适配、UI hook / 插槽、渠道）；两条思路在分层里的位置、安全与锁、分期迁移；浏览器宿主接管会话（`agent.session`、`useAgentSession`、插槽） | 方案，TD 部分已实施（TB 驱动未做） |
 | [go-linked-pages.md](./go-linked-pages.md) | Go 后端的关联页面：`Options.Pages` 由宿主把一页画成 PNG，七个 link 接口、记录与指纹在 Go 内与 Node 同格式；`linkedPages` 能力键；无标准库外依赖的参考 Chrome 渲染器；为何不用已授权编辑器绘制 | 已实施 |

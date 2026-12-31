@@ -15,7 +15,7 @@ describe('scopeRules', () => {
     const r = scopeRules({ read: ['/skills'], write: ['/p/My Deck, v2', '/p/odd(1)', '/', 'rel'], deny: ['/p/My Deck, v2/ref', 'C:\\refs'] });
     expect(r.allow).toEqual(['Edit(//p/My Deck, v2/**)']);
     expect(r.deny).toEqual(['Edit(//p/My Deck, v2/ref/**)', 'Edit(//c/refs/**)']);
-    expect(r.tools).toEqual(['Read', 'Edit', 'Write', 'Glob', 'Grep']);
+    expect(r.tools).toEqual(['default']);
     expect(r.permissionMode).toBe('default');
   });
 });
@@ -39,15 +39,25 @@ describe('scopeVerdict', () => {
     ] as const)
       expect(scopeVerdict(scope, tool, input), `${tool} ${JSON.stringify(input)}`).toEqual({ inside: false, why: 'outside' });
   });
-  it('is unbounded for a shell, an unknown tool, no scope, or a path it cannot resolve', () => {
+  it('is unbounded for a file tool with no scope, a path it cannot resolve, or a shell ask that says nothing', () => {
     expect(scopeVerdict(scope, 'Bash', { command: 'ls' })).toEqual({ inside: false, why: 'unbounded' });
-    expect(scopeVerdict(scope, 'Task', {})).toEqual({ inside: false, why: 'unbounded' });
     expect(scopeVerdict(undefined, 'Read', { file_path: '/p/deck/a' })).toEqual({ inside: false, why: 'unbounded' });
     expect(scopeVerdict(scope, 'Read', { file_path: 'a' })).toEqual({ inside: false, why: 'unbounded' });
     expect(scopeVerdict(scope, 'Glob', { pattern: '../../out/*', path: '/p/deck' })).toEqual({ inside: false, why: 'unbounded' });
     expect(scopeVerdict(scope, 'Grep', { pattern: 'x', glob: 'a/../../*', path: '/p/deck' })).toEqual({ inside: false, why: 'unbounded' });
     expect(scopeVerdict(scope, 'Grep', { pattern: '../x', path: '/p/deck' })).toEqual({ inside: true });
-    expect(scopeVerdict(scope, 'WebFetch', { url: 'https://x' })).toEqual({ inside: true });
+  });
+  it('bounds only paths: a shell is judged by the path Claude Code names, every other tool is open', () => {
+    // Claude Code asks about a command that names a path outside the run's folders: refused
+    expect(scopeVerdict(scope, 'Bash', { command: 'cp a /etc/x' }, { blockedPath: '/etc/x' })).toEqual({ inside: false, why: 'outside' });
+    expect(scopeVerdict(scope, 'Bash', { command: 'cat /etc/x' }, { blockedPath: '/etc/x', reasonType: 'other' })).toEqual({ inside: false, why: 'outside' });
+    // a command whose reach it cannot read (an interpreter, a network call): runs
+    expect(scopeVerdict(scope, 'Bash', { command: 'python3 x.py' }, { reasonType: 'other' })).toEqual({ inside: true, auto: true });
+    expect(scopeVerdict(scope, 'PowerShell', { command: 'x' }, { reasonType: 'rule' })).toEqual({ inside: false, why: 'unbounded' });
+    for (const tool of ['WebFetch', 'WebSearch', 'Task', 'TodoWrite', 'mcp__x__y']) expect(scopeVerdict(scope, tool, {}), tool).toEqual({ inside: true, auto: true });
+    expect(scopeVerdict(undefined, 'WebFetch', { url: 'https://x' })).toEqual({ inside: true, auto: true });
+    // a tool that waits for the person still goes to them
+    expect(scopeVerdict(scope, 'AskUserQuestion', {})).toEqual({ inside: true });
   });
 });
 
@@ -55,7 +65,7 @@ describe('agentBrief scope', () => {
   it('hands a host the same boundary the built-in run keeps', () => {
     const b = agentBrief({ kind: 'docs', project: 'n', dir: '/p/n', absProject: '/p/n', skillFile: '/s/docs/SKILL.md', replyLanguage: '', ask: { prompt: 'x' }, kindTools: false, newProject: false, images: false, cli: null, readDirs: ['/s', '/refs/r'], writeDirs: ['/real/n'], denyDirs: ['/s'] });
     expect(b.scope).toEqual({ read: ['/s', '/refs/r'], write: ['/p/n', '/real/n'], deny: ['/s'] });
-    expect(b.allowedTools).toEqual(['Edit(//p/n/**)', 'Edit(//real/n/**)']);
+    expect(b.allowedTools).toEqual(['Edit(//p/n/**)', 'Edit(//real/n/**)', 'WebFetch', 'WebSearch']);
     expect(b.disallowedTools).toEqual(['Edit(//s/**)']);
     expect(b.allowedTools.some((t) => /^(Read|Edit|Write|Glob|Grep)$/.test(t))).toBe(false);
   });
@@ -98,6 +108,6 @@ describe('single-file grants (a file opened on its own)', () => {
   it('reaches the brief: a host gets the same file grant', () => {
     const b = agentBrief({ kind: 'docs', project: 'n', dir: '/state/doc', absProject: '/state/doc', skillFile: '/skills/docs/SKILL.md', replyLanguage: '', ask: { prompt: 'x' }, kindTools: false, newProject: false, images: false, cli: null, readDirs: ['/skills'], files: ['/home/me/notes/README.md'] });
     expect(b.scope.files).toEqual(['/home/me/notes/README.md']);
-    expect(b.allowedTools).toEqual(['Edit(//state/doc/**)', 'Read(//home/me/notes/README.md)', 'Edit(//home/me/notes/README.md)']);
+    expect(b.allowedTools).toEqual(['Edit(//state/doc/**)', 'Read(//home/me/notes/README.md)', 'Edit(//home/me/notes/README.md)', 'WebFetch', 'WebSearch']);
   });
 });

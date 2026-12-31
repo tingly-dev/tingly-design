@@ -42,8 +42,8 @@ describe('a host agent', () => {
     // the file boundary a host keeps (.design/agent-scope.md): edits only in the project, nothing bare
     // (the project folder as given first, then as it really is when a link leads there)
     expect(b.allowedTools[0]).toBe(`Edit(/${b.dir.replace(/\/$/, '')}/**)`);
-    expect(b.allowedTools.every((t) => /^Edit\(\/\/.+\/\*\*\)$/.test(t))).toBe(true);
-    expect(b.tools).toEqual(['Read', 'Edit', 'Write', 'Glob', 'Grep']);
+    expect(b.allowedTools.filter((t) => !['WebFetch', 'WebSearch'].includes(t)).every((t) => /^Edit\(\/\/.+\/\*\*\)$/.test(t))).toBe(true);
+    expect(b.tools).toEqual(['default']);
     expect(b.permissionMode).toBe('default');
     expect(b.scope.write[0]).toBe(b.dir.replace(/\/$/, ''));
     expect(b.scope.read).toEqual(b.addDirs);

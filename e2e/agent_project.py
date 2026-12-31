@@ -68,7 +68,7 @@ def main():
         ran, start, denied = run(PARENT, f'{SCRIPT} {PARENT} {word} {folder} "{folder.title()}"{extra}')
         args = start['args'] if start else []
         allowed = args[args.index('--allowedTools') + 1].split(',') if '--allowedTools' in args else []
-        check(f'{kind}: the request is allowed that one script and no other Bash', 'Bash(node scripts/new-project.mjs:*)' in allowed and not any(t == 'Bash' for t in allowed), str(allowed))
+        check(f'{kind}: the request has the shell, with no command list and no bare rule for it', args[args.index('--tools') + 1] == 'default' and not any(t.startswith('Bash') for t in allowed), str(allowed))
         check(f'{kind}: the script ran and printed the new folder', ran is not None and ran['code'] == 0 and ran['out'].endswith(f'/{PARENT}/{folder}/'), str(ran))
         c = next((c for c in cards().values() if c.get('path', '').endswith(f'/{PARENT}/{folder}')), None)
         made[folder] = c
@@ -99,8 +99,9 @@ def main():
     check('an unknown kind is refused with the usage', ran is not None and ran['code'] == 2 and 'usage' in ran['err'], str(ran))
     ran, _, _ = run(PARENT, f'{SCRIPT} no-such-project canvas x')
     check('a project that does not exist is refused', ran is not None and ran['code'] == 1, str(ran))
-    ran, _, denied = run(PARENT, 'rm -rf projects')
-    check('any other command is not allowed', ran is None and len(denied) == 1 and os.path.isdir(parent_dir), str(denied))
+    outside = os.path.join(PROJECTS, 'outside.txt')
+    ran, _, denied = run(PARENT, f'touch {outside}')
+    check('a command that names a path outside the run\'s folders is not allowed', ran is None and len(denied) == 1 and not os.path.exists(outside), str(denied))
     st, r = call('POST', f'/api/projects/{PARENT}/new-project', {'name': 'x', 'kind': 'poster'})
     check('the route needs one of the six kinds', st == 400 and r.get('code') == 'badKind', str(r))
     # the refused ones made no folder; `.history` is the editor's own version store (versions.ts), not one of theirs

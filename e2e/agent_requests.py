@@ -1,4 +1,4 @@
-"""End-to-end checks for the agent asking the person (.design/agent-host-integration.md): a tool the run was not given
+"""End-to-end checks for the agent asking the person (.design/agent-host-integration.md): a tool that waits for the person (a question, a plan)
 raises a card in the run card and the conversation, Allow / Allow for this request / Refuse reach the CLI, and the
 answer stays as one line. Needs `pnpm dev` started with `e2e/fake-claude` first on PATH (the fake asks with a
 `can_use_tool` control request when the server passes `--permission-prompt-tool stdio`).
@@ -61,15 +61,15 @@ async def run(b, lang):
     bar = pg.locator('.prompt')
     box = bar.locator('textarea:not([aria-hidden])')
 
-    # 1. a tool the run was not given: the CLI asks, the run card shows the card with three answers
+    # 1. a tool that waits for the person (a question): the CLI asks, the run card shows the card with three answers
     mark = len(calls())
-    await box.fill('FAKE_ASK: WebFetch')
+    await box.fill('FAKE_ASK: AskUserQuestion')
     await box.press('Enter')
     card = pg.locator('.runfeed .agent-request')
     await expect(card).to_be_visible(timeout=15000)
-    check(f'{lang}: the card names the tool', await card.locator('.agent-request-title').inner_text() == ('Claude Code 请求使用 WebFetch' if zh else 'Claude Code asks to use WebFetch'))
-    check(f'{lang}: the card shows what it would run', await card.locator('.agent-request-detail').inner_text() == 'webfetch --fake')
-    check(f'{lang}: the card gives the agent\'s reason', await card.locator('.agent-request-reason').inner_text() == 'the fake wants WebFetch')
+    check(f'{lang}: the card names the tool', await card.locator('.agent-request-title').inner_text() == ('Claude Code 请求使用 AskUserQuestion' if zh else 'Claude Code asks to use AskUserQuestion'))
+    check(f'{lang}: the card shows what it would run', await card.locator('.agent-request-detail').inner_text() == 'askuserquestion --fake')
+    check(f'{lang}: the card gives the agent\'s reason', await card.locator('.agent-request-reason').inner_text() == 'the fake wants AskUserQuestion')
     started = [c for c in calls()[mark:] if c.get('ev') == 'start']
     check(f'{lang}: a request from the editor lets the CLI ask', bool(started) and '--permission-prompt-tool' in started[-1]['args'] and started[-1]['args'][started[-1]['args'].index('--permission-prompt-tool') + 1] == 'stdio')
     if SHOTS:
@@ -78,35 +78,44 @@ async def run(b, lang):
     await card.get_by_role('button', name='本次请求都允许' if zh else 'Allow for this request').click()
     await expect(bar.locator('.runfeed')).to_have_attribute('data-state', 'done', timeout=15000)
     answered = [c for c in calls()[mark:] if c.get('ev') == 'answered']
-    check(f'{lang}: the answer reaches the CLI with the tool call', bool(answered) and answered[-1]['res'] == {'behavior': 'allow', 'updatedInput': {'command': 'webfetch --fake'}})
+    check(f'{lang}: the answer reaches the CLI with the tool call', bool(answered) and answered[-1]['res'] == {'behavior': 'allow', 'updatedInput': {'command': 'askuserquestion --fake'}})
     line = bar.locator('.run-asked .agent-request-line')
-    check(f'{lang}: the record keeps one line for it', (await line.inner_text()).endswith('本次请求已允许 WebFetch' if zh else 'Allowed WebFetch for this request'))
-    t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == 'FAKE_ASK: WebFetch'][-1]
+    check(f'{lang}: the record keeps one line for it', (await line.inner_text()).endswith('本次请求已允许 AskUserQuestion' if zh else 'Allowed AskUserQuestion for this request'))
+    t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == 'FAKE_ASK: AskUserQuestion'][-1]
     kinds = [list(e.keys())[0] for e in t['steps']]
-    check(f'{lang}: the transcript keeps the request and its answer', 'request' in kinds and 'decision' in kinds and t['answer'] == 'Allowed WebFetch', str(kinds))
+    check(f'{lang}: the transcript keeps the request and its answer', 'request' in kinds and 'decision' in kinds and t['answer'] == 'Allowed AskUserQuestion', str(kinds))
 
-    # 1b. the file boundary (.design/agent-scope.md): the run edits only its project, and a shell command,
-    # whose reach on files cannot be told, is refused before anyone is asked
+    # 1b. only paths are bounded (.design/agent-scope.md): every built-in tool exists, the web needs no answer, the
+    # run edits only its project, and a shell command is refused only when it names a path outside
     args = started[-1]['args'] if started else []
     allowed = args[args.index('--allowedTools') + 1].split(',') if '--allowedTools' in args else []
     check(f'{lang}: the run loads no settings file', '--setting-sources=' in args, args)
-    check(f'{lang}: the run gets no bare file tool and no acceptEdits', args[args.index('--permission-mode') + 1] == 'default' and allowed and not any(t in ('Read', 'Edit', 'Write', 'Glob', 'Grep') for t in allowed) and any(t.startswith('Edit(//') for t in allowed), str(allowed))
-    await box.fill('FAKE_ASK: Bash')
-    await box.press('Enter')
-    deadline = time.time() + 15
-    t = []
-    while time.time() < deadline:
-        t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == 'FAKE_ASK: Bash' and x['state'] != 'running']
-        if t: break
-        await asyncio.sleep(0.2)
-    # the editor has the turn's end too before the next request goes in (else it would join this turn)
-    await expect(bar.locator('.runfeed', has_text='FAKE_ASK: Bash')).to_have_attribute('data-state', re.compile('done|error'), timeout=15000)
-    decisions = [e['decision'] for e in (t[-1]['steps'] if t else []) if 'decision' in e]
-    check(f'{lang}: a shell request is refused by the boundary, never put to the person', bool(decisions) and all(d['by'] == 'auto' and not d['allow'] for d in decisions) and t[-1].get('answer', '').startswith('Refused: Not allowed in this run: its reach on files cannot be bounded'), str(t[-1] if t else None))
+    check(f'{lang}: the run has Claude Code\'s whole tool set', '--tools' in args and args[args.index('--tools') + 1] == 'default', args)
+    check(f'{lang}: the run gets no bare file tool and no acceptEdits', args[args.index('--permission-mode') + 1] == 'default' and allowed and not any(t in ('Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash') for t in allowed) and any(t.startswith('Edit(//') for t in allowed), str(allowed))
+    check(f'{lang}: the web is allowed, the shell left to Claude Code\'s path check', 'WebFetch' in allowed and 'WebSearch' in allowed and not any(t.startswith('Bash') for t in allowed), str(allowed))
+
+    async def shell(prompt):
+        await box.fill(prompt)
+        await box.press('Enter')
+        deadline = time.time() + 15
+        t = []
+        while time.time() < deadline:
+            t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == prompt and x['state'] != 'running']
+            if t: break
+            await asyncio.sleep(0.2)
+        # the editor has the turn's end too before the next request goes in (else it would join this turn)
+        await expect(bar.locator('.runfeed', has_text=prompt)).to_have_attribute('data-state', re.compile('done|error'), timeout=15000)
+        return t[-1] if t else None
+
+    t = await shell('FAKE_ASK: Bash FAKE_BLOCKED: /etc/fake.txt')
+    decisions = [e['decision'] for e in (t['steps'] if t else []) if 'decision' in e]
+    check(f'{lang}: a shell command naming a path outside is refused by the boundary, never put to the person', bool(decisions) and all(d['by'] == 'auto' and not d['allow'] for d in decisions) and (t or {}).get('answer', '').startswith('Refused: Outside this project'), str(t))
+    t = await shell('FAKE_ASK: Bash FAKE_REASON: other')
+    check(f'{lang}: a shell command naming no outside path runs without asking anyone', bool(t) and t.get('answer') == 'Allowed Bash' and not any('request' in e for e in t['steps']), str(t))
 
     # 2. refused from the conversation column: the agent hears the refusal
     mark = len(calls())
-    await box.fill('FAKE_ASK: WebSearch')
+    await box.fill('FAKE_ASK: ExitPlanMode')
     await box.press('Enter')
     await expect(pg.locator('.runfeed .agent-request')).to_be_visible(timeout=15000)
     # open the conversation at this turn: the same card is there
@@ -122,19 +131,19 @@ async def run(b, lang):
     deadline = time.time() + 15
     t = []
     while time.time() < deadline:
-        t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == 'FAKE_ASK: WebSearch' and x['state'] != 'running']
+        t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == 'FAKE_ASK: ExitPlanMode' and x['state'] != 'running']
         if t: break
         await asyncio.sleep(0.2)
     check(f'{lang}: the agent says it was refused', bool(t) and t[-1].get('answer', '').startswith('Refused:'))
 
-    # 3. from the command line no one is there to ask: the CLI is not given the prompt tool
+    # 3. from the command line no one is there to ask: what needs the person is refused at once
     mark = len(calls())
-    r = api(f'/api/projects/{PROJECT}/delegate', method='POST', body={'prompt': 'FAKE_ASK: Grep', 'source': 'cli'})
+    r = api(f'/api/projects/{PROJECT}/delegate', method='POST', body={'prompt': 'FAKE_ASK: AskUserQuestion', 'source': 'cli'})
     deadline = time.time() + 15
     while time.time() < deadline and not any(c.get('ev') == 'end' for c in calls()[mark:]):
         await asyncio.sleep(0.2)
-    started = [c for c in calls()[mark:] if c.get('ev') == 'start']
-    check(f'{lang}: a request from the command line does not ask', bool(r.get('id')) and bool(started) and '--permission-prompt-tool' not in started[-1]['args'])
+    answered = [c for c in calls()[mark:] if c.get('ev') == 'answered']
+    check(f'{lang}: a request from the command line is refused what needs the person', bool(r.get('id')) and bool(answered) and answered[-1]['res'] == {'behavior': 'deny', 'message': 'Not allowed in this run.'}, str(answered))
     check(f'{lang}: no page errors', not errs, '; '.join(errs[:3]))
     await ctx.close()
 

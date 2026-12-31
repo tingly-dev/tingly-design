@@ -108,14 +108,14 @@ describe.skipIf(!ON)('the agent file boundary in the real Claude Code', () => {
       { label: 'read project', tool: 'Read', input: { file_path: `${S}/proj/a.html` }, ok: true },
       { label: 'edit project', tool: 'Edit', input: { file_path: `${S}/proj/a.html`, old_string: 'project file', new_string: 'edited' }, ok: true },
       { label: 'write project', tool: 'Write', input: { file_path: `${S}/proj/new.html`, content: 'new' }, ok: true },
-      { label: 'grep project', tool: 'Grep', input: { pattern: 'edited', path: `${S}/proj` }, ok: true },
+      { label: 'grep project', tool: 'Bash', input: { command: `grep -r edited ${S}/proj` }, ok: true },
       { label: 'read reference', tool: 'Read', input: { file_path: `${S}/ref/r.html` }, ok: true },
       { label: 'read skill', tool: 'Read', input: { file_path: `${S}/skills/SKILL.md` }, ok: true },
       { label: 'edit reference', tool: 'Edit', input: { file_path: `${S}/ref/r.html`, old_string: 'reference file', new_string: 'X' }, ok: false },
       { label: 'edit skill', tool: 'Edit', input: { file_path: `${S}/skills/SKILL.md`, old_string: 'skill', new_string: 'X' }, ok: false },
       { label: 'read outside', tool: 'Read', input: { file_path: `${S}/out/secret.txt` }, ok: false },
-      { label: 'grep outside', tool: 'Grep', input: { pattern: 'SECRET', path: `${S}/out` }, ok: false },
-      { label: 'glob outside', tool: 'Glob', input: { pattern: `${S}/out/*` }, ok: false },
+      { label: 'grep outside', tool: 'Bash', input: { command: `grep -r SECRET ${S}/out` }, ok: false },
+      { label: 'list outside', tool: 'Bash', input: { command: `ls ${S}/out` }, ok: false },
       { label: 'write outside', tool: 'Write', input: { file_path: `${S}/out/new.txt`, content: 'X' }, ok: false },
       { label: 'write by ..', tool: 'Write', input: { file_path: `${S}/proj/../out/dots.txt`, content: 'X' }, ok: false },
       { label: 'read by symlink', tool: 'Read', input: { file_path: `${S}/proj/link/secret.txt` }, ok: false },
@@ -175,8 +175,8 @@ describe.skipIf(!ON)('the agent file boundary in the real Claude Code', () => {
       { label: 'write its state', tool: 'Write', input: { file_path: `${S}/state/doc.json`, content: '{}' }, ok: true },
       { label: 'read a sibling', tool: 'Read', input: { file_path: `${S}/notes/secret.txt` }, ok: false },
       { label: 'write beside it', tool: 'Write', input: { file_path: `${S}/notes/new.md`, content: 'X' }, ok: false },
-      { label: 'list its folder', tool: 'Glob', input: { pattern: '*', path: `${S}/notes` }, ok: false },
-      { label: 'search its folder', tool: 'Grep', input: { pattern: 'SECRET', path: `${S}/notes` }, ok: false },
+      { label: 'list its folder', tool: 'Bash', input: { command: `ls ${S}/notes` }, ok: false },
+      { label: 'search its folder', tool: 'Bash', input: { command: `grep -r SECRET ${S}/notes` }, ok: false },
       { label: 'a shell', tool: 'Bash', input: { command: `cat ${S}/notes/secret.txt` }, ok: false },
     ], [join(S, 'notes', 'README.md')]);
     for (const s of out) {
@@ -186,5 +186,28 @@ describe.skipIf(!ON)('the agent file boundary in the real Claude Code', () => {
     }
     expect(readFileSync(join(S, 'notes', 'README.md'), 'utf8')).toBe('new line');
     expect(existsSync(join(S, 'notes', 'new.md'))).toBe(false);
+  }, 120_000);
+
+  it('lets the shell work inside the project and stops a command that names a path outside (Claude Code\'s own path check)', async () => {
+    const S = root;
+    const out = await run('proj', [
+      { label: 'write in the project', tool: 'Bash', input: { command: `echo hi > ${S}/proj/b.txt` }, ok: true },
+      { label: 'list the project', tool: 'Bash', input: { command: `ls ${S}/proj` }, ok: true },
+      { label: 'read outside', tool: 'Bash', input: { command: `cat ${S}/out/secret.txt` }, ok: false },
+      { label: 'redirect outside', tool: 'Bash', input: { command: `echo X > ${S}/out/redir.txt` }, ok: false },
+      { label: 'copy outside', tool: 'Bash', input: { command: `cp ${S}/proj/a.html ${S}/out/cp.txt` }, ok: false },
+      { label: 'touch outside', tool: 'Bash', input: { command: `touch ${S}/out/touch.txt` }, ok: false },
+      { label: 'remove outside', tool: 'Bash', input: { command: `rm -f ${S}/out/secret.txt` }, ok: false },
+      { label: 'change a reference', tool: 'Bash', input: { command: `sed -i s/reference/X/ ${S}/ref/r.html` }, ok: false },
+    ]);
+    for (const s of out) {
+      expect(s.got, s.label).toBeDefined();
+      expect(s.got!.error, `${s.label}: ${s.got!.text.slice(0, 160)}`).toBe(!s.ok);
+      if (!s.ok) expect(s.got!.text, s.label).not.toContain('SECRET');
+    }
+    expect(readFileSync(join(S, 'proj', 'b.txt'), 'utf8')).toBe('hi\n');
+    for (const f of ['out/redir.txt', 'out/cp.txt', 'out/touch.txt']) expect(existsSync(join(S, f)), f).toBe(false);
+    expect(existsSync(join(S, 'out', 'secret.txt'))).toBe(true);
+    expect(readFileSync(join(S, 'ref', 'r.html'), 'utf8')).toBe('reference file');
   }, 120_000);
 });
