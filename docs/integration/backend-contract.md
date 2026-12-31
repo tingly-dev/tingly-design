@@ -37,6 +37,7 @@ A host that knows a project key can skip the Portal. For a text-only Canvas it n
 | `assetList` | Asset inventory, not attachments under `uploads/`. Use `entries` for those. |
 | `upload` | With `write`, POST file bytes to assets. No deletion. |
 | `keepUpload` | With `write`, PUT bytes to a specified upload path. Independent of `upload`. |
+| `discardUpload` | With `write`, `DELETE P/uploads?path=` takes back an attachment the request bar uploaded and never sent: `{removed: true}` only while it is still pending, `{removed: false}` for one sent or there before; 400 `notAssetPath` for a path that is not an attachment under `uploads/`. Without it a removed chip leaves its file. |
 | `audio` | With `upload`, a motion piece's sound: `POST P/assets?dir=audio` keeps an mp3/m4a/wav/ogg/opus/flac file as `audio/<name>-<hash8>.<ext>` (up to 50 MB) and raw reads serve it (`.design/motion-audio.md`). Without it the Sound lane offers no add, and an empty lane is not shown. |
 | `journal` | Read the change log. If omitted, inherits the old `history:true` grant for compatibility. Explicit false wins. |
 | `events` | `GET P/events`, `text/event-stream`. Close on switch/unmount. Without it refresh explicitly; save and conflict handling still work. |
@@ -106,6 +107,7 @@ Each [ApiClient](../../packages/core/src/apiContract.ts) member appears once, in
 | Asset inventory | `assets` | `assetList` | Yes | No inventory. |
 | Asset upload | `upload` | `upload+write` / `audio+upload+write` | Yes | No new attachments. Without `audio` (`dir=audio`), no add in the Sound lane and no sound offered by import; clips already in `motion.json` still play and export when raw reads serve them. |
 | Keep original | `keepUpload` | `keepUpload+write` | Yes | No named originals. |
+| Unsent attachment | `discardUpload` | `discardUpload+write` | Yes, pending only | Unsent uploads stay until removed by hand. |
 | Asset deletion | `removeAsset` | extra | No | Never inferred from upload. |
 | File tools | `entries` `entryBytes` | `entries` | Yes | No project folder inventory or byte copy through entry. |
 | File address | `entryUrl` | url | Yes | Preview needs the separate entry route. |

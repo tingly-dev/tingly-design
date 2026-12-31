@@ -171,6 +171,12 @@ class Group:
     def __init__(self, name, tmp, logs):
         self.name, self.tmp, self.logs, self.procs = name, tmp, logs, []
         self.env = base_env(tmp)
+        if name != 'real':
+            # A run on the person's own sign-in carries their Claude Code settings' env (core `userClaudeCarry`), and a
+            # developer's ~/.claude/settings.json may name a gateway and token: give the server an empty Claude Code folder.
+            # The `real` group keeps the developer's, since it calls the real model.
+            self.env['CLAUDE_CONFIG_DIR'] = os.path.join(tmp, 'claude-config')
+            os.makedirs(self.env['CLAUDE_CONFIG_DIR'], exist_ok=True)
 
     def log(self, what): return open(os.path.join(self.logs, f'_{self.name}-{what}.log'), 'w')
 
