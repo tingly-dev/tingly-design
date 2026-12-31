@@ -21,7 +21,7 @@
 
 ### 2.1 TD
 
-- **会话 HTTP**：`POST P/delegate`（`DelegateRequest`：prompt、file、pointed、journal、context、attachments、resume、fresh、source；`settings` 由服务端从文件重算）、`DELETE P/delegate/:id`、`POST P/delegate/:id/message`（插话 `sent | queued`）、`GET P/transcript`、`GET|DELETE P/conversation`；事件是项目 SSE 的 `{type:'delegate', id, state, text, step, session, continued, source, interjection, stream, toolError, verification}`；记录 `Turn` / `TurnEntry`（`core/transcript.ts`），一个项目一段对话（`.claude-session.json`）。
+- **会话 HTTP**：`POST P/delegate`（`DelegateRequest`：prompt、file、pointed、journal、context、attachments、resume、fresh、source；`settings` 由服务端从文件重算）、`DELETE P/delegate/:id`、`POST P/delegate/:id/message`（插话 `sent | queued`）、`GET P/transcript`、`GET|DELETE P/conversation`；事件是项目 SSE 的 `{type:'delegate', id, state, text, session, continued, source, entry, prepend, stream, verification}`，记录每多一条或改一条就带一个 `entry`；记录是 `Turn` / `TranscriptEntry`（`core/transcript.ts`，Tingly Box 的格式），一个项目一段对话（`.claude-session.json`）。
 - **Go 执行接口**：`AgentRunner.Start(ctx, AgentRun) (AgentTurn, error)`，`AgentTurn{Messages() <-chan json.RawMessage, Send, Stop, Wait}`，行是 Claude stream-json。
 - **SDK**：`features.agent`（总否决）、`builtinAgent`（只关内建 UI）、`onOpenChat`（宿主打开自己的对话）、`contextRef`（拉取式只读目标，不授权执行）。
 - **锁**：Node `activeDelegates` / Go `agentBusy` 只认内建 Agent：运行中拒绝 content set/adopt/rename（`contentRunning`）、`motion edit`、版本恢复与 git 提交（`delegateRunning`）、回收（`projectBusy`），这期间的变化记为 `claude`。宿主自己的 agent 写同一目录记为 `external`，没有锁。

@@ -145,7 +145,7 @@ async def main():
             # the record kept the request made at the bottom
             await expect(pg.locator('.turn')).to_have_count(1)
             check('the earlier turn is in the record with its answer', '把标题改短' in await pg.locator('.turn').inner_text() and '改好了标题。' in await pg.locator('.turn').inner_text())
-            check('and its steps are folded to a count', await pg.locator('.turn .run-link').count() == 1)
+            check('and its steps are folded to a count', await pg.locator('.turn [data-call-ids]').count() == 1)
             check('the history button is not in the pane', await pg.get_by_role('button', name='之前的请求').count() == 0)
 
             # a run in the pane: what it is doing, the stop button, then the answer, files and undo
@@ -172,7 +172,7 @@ async def main():
             await box.press('Enter')
             await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=20000)
             check('a finished turn has its answer', '改好了标题。' in await pg.locator('.turn').last.inner_text())
-            check('the answer in the record is read as Markdown', await pg.locator('.turn').last.locator('.run-result.md p', has_text='改好了标题。').count() == 1)
+            check('the answer in the record is read as Markdown', await pg.locator('.turn').last.locator('.x-markdown p', has_text='改好了标题。').count() == 1)
             check('and a chip for the file it changed', await pg.locator('.turn').last.locator('.file-chip').count() >= 1)
             await expect(pg.locator('.turn').last.get_by_role('button', name='撤销这次改动')).to_have_count(1)  # it appears a moment after the chip
             check('undo is offered on the newest turn only', await pg.get_by_role('button', name='撤销这次改动').count() == 1 and await pg.locator('.turn').last.get_by_role('button', name='撤销这次改动').count() == 1)
@@ -203,7 +203,7 @@ async def main():
             await expect(pg.locator('[data-pane=chat] .badge')).to_have_count(0)
             check('opening the pane clears the button', True)
             check('a request from the command line shows up with its source', '来自命令行' in await pg.locator('.turn').last.inner_text())
-            check('a new conversation is a divider in the record, not a clear', await pg.locator('.turn-divider').count() == 1 and await pg.locator('.turn').count() == 4, f'{await pg.locator(".turn-divider").count()} dividers, {await pg.locator(".turn").count()} turns')
+            check('a new conversation is a divider in the record, not a clear', await pg.locator('[data-session-divider]').count() == 1 and await pg.locator('.turn').count() == 4, f'{await pg.locator("[data-session-divider]").count()} dividers, {await pg.locator(".turn").count()} turns')
             await expect(pg.locator('.turn').last).to_have_attribute('data-state', 'done', timeout=20000)
 
             # reload: the record is the server's, not the page's, and the pane is remembered
@@ -220,8 +220,9 @@ async def main():
             check('the jump button is not shown over a feed already at its end', await pg.locator('.chat-jump').count() == 0)
             await pg.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
             first = pg.locator('.turn').first
-            await first.locator('.turn-ask').hover()
-            await first.locator('.turn-ask .message-actions [data-copy-state]').click()
+            ask = first.locator('[data-message-id^="turn:"]').first  # the person's words: Tingly Box's user row, first in the turn
+            await ask.hover()
+            await ask.locator('.message-actions [data-copy-state]').click()
             check('a request copies its own words', await pg.evaluate('navigator.clipboard.readText()') == '把标题改短', await pg.evaluate('navigator.clipboard.readText()'))
             await first.locator('.turn-body').hover()
             await first.locator('.turn-body .message-actions [data-copy-state]').last.click()
@@ -316,6 +317,7 @@ async def main():
                 check(f'{kind}: reading the pane clears the button', True)
 
             # a long record and a narrow column: still quick, pinned to the newest turn, nothing overflows sideways
+            # (written as records were kept before entries, `steps`: read through the upgrade, beside today's lines)
             await pg.evaluate("localStorage.setItem('dc.pane.design', 'chat'); localStorage.setItem('dc.w.inspector', '280')")
             canvas_dir = os.path.join(projects, 'tingly-box-console-canvas')
             now = int(time.time() * 1000)
@@ -337,7 +339,7 @@ async def main():
             check('a long record opens at its newest turn', await pg.locator('.chat-jump').count() == 0)
             widths = await pg.locator('.chat-feed').evaluate('e => [e.clientWidth, e.scrollWidth]')
             check('nothing in a narrow conversation scrolls sideways', widths[1] <= widths[0] + 1, widths)
-            wide = await pg.locator('.turn').last.locator('.turn-bubble').evaluate('e => e.getBoundingClientRect().width')
+            wide = await pg.locator('.turn').last.locator('[data-message-id^="turn:"] p').first.evaluate('e => e.parentElement.getBoundingClientRect().width')
             column = await pg.locator('.chat-feed').evaluate('e => e.getBoundingClientRect().width - 32')
             check('a request stays at 80% of the conversation', wide <= column * 0.81, (wide, column))
             await pg.locator('.chat-feed').evaluate('e => { e.scrollTop = 0; e.dispatchEvent(new Event("scroll")); }')

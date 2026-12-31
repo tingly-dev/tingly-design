@@ -43,7 +43,8 @@ function inside(p: string, base: string): string | null {
   return p.startsWith(b) ? p.slice(b.length) : null;
 }
 
-function shown(p: string, root: string, project: string): string {
+/** A path as the person knows it: relative to the project, else to where the agent runs, else its name. */
+export function shownPath(p: string, root: string, project: string): string {
   if (!p) return '';
   const rel = inside(p, project);
   if (rel !== null) return rel;
@@ -59,7 +60,7 @@ function shown(p: string, root: string, project: string): string {
 export function describeTool(tool: string, input: ToolInput, root: string, project: string): AgentStep {
   const abs = (p: string) => (p && !p.startsWith('/') ? `${root.replace(/\/+$/, '')}/${p}` : p);
   const file = abs(str(input.file_path) || str(input.path));
-  const where = shown(file, root, project);
+  const where = shownPath(file, root, project);
   switch (tool) {
     case 'Read': {
       if (/\.claude\/skills\/[^/]+\/SKILL\.md$/.test(file)) return { kind: 'read', op: 'readSkill' };

@@ -3,6 +3,7 @@ import { AgentSession, type AgentSessionConfig, type AgentSessionEffect, type Ag
 
 const S1 = '11111111-1111-4111-8111-111111111111';
 const S2 = '22222222-2222-4222-8222-222222222222';
+const kindOf = (e: { kind?: string; role?: string }) => e.kind ?? e.role;
 const cfg = (over: Partial<AgentSessionConfig> = {}): AgentSessionConfig => ({ id: 'r1', prompt: 'Make it blue', source: 'editor', startedAt: 1000, root: '/root', dir: '/p/deck', driver: 'stdin', ...over });
 const j = (o: unknown) => JSON.stringify(o);
 const init = j({ type: 'system', subtype: 'init', session_id: S1 });
@@ -32,10 +33,13 @@ describe('AgentSession', () => {
   it('starts: publishes, records, launches the stream attempt', () => {
     const d = drive(cfg({ resume: S1 }));
     const out = d.step({ type: 'start', now: 1000 });
-    expect(out.map((e) => e.type)).toEqual(['publish', 'record', 'log', 'launch']);
+    expect(out.map((e) => e.type)).toEqual(['publish', 'publish', 'record', 'log', 'launch']);
     expect(d.events()[0]).toEqual({ type: 'delegate', id: 'r1', state: 'start', text: 'Make it blue', at: 1000, source: 'editor', continued: true });
-    expect(out[3]).toEqual({ type: 'launch', resume: S1, mode: 'stream' });
-    expect(d.s.turn).toMatchObject({ id: 'r1', agent: 'claude', state: 'running', continued: true, steps: [], files: [] });
+    expect(d.events()[1].entry).toEqual({ role: 'user', content: 'Make it blue', id: 'turn:r1', timestamp: new Date(1000).toISOString() });
+    expect(out[4]).toEqual({ type: 'launch', resume: S1, mode: 'stream' });
+    expect(d.s.turn).toMatchObject({ id: 'r1', agent: 'claude', state: 'running', continued: true, entries: [{ role: 'user', id: 'turn:r1' }], files: [] });
+    // a turn that begins a new conversation opens with the divider
+    expect(drive(cfg()).s.turn.entries.map(kindOf)).toEqual(['command', 'user']);
   });
 
   it('runs a turn: session kept at once, steps, the answer, then done with the conversation kept', () => {
@@ -54,7 +58,12 @@ describe('AgentSession', () => {
     expect(d.s.turn.state).toBe('done');
     expect(d.s.turn.answer).toBe('Blue now.');
     expect(d.s.turn.files).toEqual(['slides/a.html']);
-    expect(d.s.turn.steps.map((x) => Object.keys(x)[0])).toEqual(['step', 'say']);
+    // the reply, then the answer (which says more)
+    expect(d.s.turn.entries.map(kindOf)).toEqual(['command', 'user', 'tool_use', 'assistant', 'assistant']);
+    expect(d.s.turn.entries.slice(3).map((e) => e.content)).toEqual(['Done.', 'Blue now.']);
+    // the editor hears the answer as a row too, before the end
+    expect(d.events().at(-2)?.entry).toMatchObject({ role: 'assistant', content: 'Blue now.', id: 'turn:r1:answer' });
+    expect(d.s.turn.entries[2]).toMatchObject({ content: 'Edit', request_id: 't1', payload: { file_path: 'slides/a.html' }, step: { op: 'edit', changed: 'slides/a.html' } });
     expect(d.s.turn.verification).toEqual({ state: 'unverified' });
     const last = d.events().at(-1)!;
     expect(last).toMatchObject({ state: 'done', text: 'Blue now.', stream: '' });
@@ -91,7 +100,8 @@ describe('AgentSession', () => {
     expect(d.step({ type: 'line', line: result('first') })).toEqual([{ type: 'timer', name: 'echo', ms: 3000 }]);
     d.step({ type: 'line', line: j({ type: 'user', isReplay: true, message: { content: 'also bold' } }) });
     expect(d.s.interjectionState(ref)).toBe('read');
-    expect(d.events().filter((e) => e.interjection).map((e) => e.interjection!.state)).toEqual(['sent', 'read']);
+    expect(d.events().filter((e) => e.entry?.delivery).map((e) => e.entry!.delivery)).toEqual(['sent', 'read']);
+    expect(new Set(d.events().filter((e) => e.entry?.delivery).map((e) => e.entry!.id)).size).toBe(1);
   });
 
   it('a message the stdin process cannot take fails; one a runner cannot take waits for the next turn', () => {
@@ -102,7 +112,7 @@ describe('AgentSession', () => {
     a.step({ type: 'interject', text: 'x', live: true });
     a.step({ type: 'delivery', ref: r, ok: false });
     expect(a.s.interjectionState(r)).toBeNull();
-    expect(a.s.turn.steps).toMatchObject([{ interject: 'x', state: 'failed' }]);
+    expect(a.s.turn.entries.slice(2)).toMatchObject([{ role: 'user', content: 'x', delivery: 'failed' }]);
 
     const b = drive(cfg({ driver: 'runner' }));
     b.step({ type: 'start' });
@@ -144,9 +154,12 @@ describe('AgentSession', () => {
     d.step({ type: 'start' });
     d.step({ type: 'launched' });
     const out = d.step({ type: 'exit', ok: false, stderr: 'No conversation found with session ID: x', code: 1, runs: null });
-    expect(out.map((e) => e.type)).toEqual(['log', 'forget', 'publish', 'launch']);
-    expect(out[3]).toEqual({ type: 'launch', mode: 'stream' });
+    expect(out.map((e) => e.type)).toEqual(['log', 'forget', 'record', 'publish', 'launch']);
+    expect(out[4]).toEqual({ type: 'launch', mode: 'stream' });
     expect(d.s.turn.continued).toBe(false);
+    // the record opens with the divider after all
+    expect(d.events().at(-1)).toMatchObject({ continued: false, prepend: true, entry: { kind: 'command', content: 'clear' } });
+    expect(d.s.turn.entries.map(kindOf)).toEqual(['command', 'user']);
     d.step({ type: 'launched' });
     d.step({ type: 'line', line: j({ type: 'system', session_id: S2 }) });
     d.step({ type: 'exit', ok: true, stderr: '', code: 0, runs: null });
@@ -188,6 +201,17 @@ describe('AgentSession', () => {
     expect(e.step({ type: 'launched' })).toEqual([{ type: 'halt' }]);
   });
 
+  it('keeps what the agent thought and what each call gave back', () => {
+    const d = drive(cfg());
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    d.step({ type: 'line', line: j({ type: 'assistant', message: { content: [{ type: 'thinking', thinking: 'Read it first.' }] } }) });
+    d.step({ type: 'line', line: tool('t1', 'Read', { file_path: '/p/deck/a.html' }) });
+    d.step({ type: 'line', line: j({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: '<p>hi</p>' }] } }) });
+    expect(d.s.turn.entries.slice(2)).toMatchObject([{ kind: 'thinking', content: 'Read it first.' }, { kind: 'tool_use', request_id: 't1', payload: { file_path: 'a.html' } }, { kind: 'tool_result', request_id: 't1', content: '<p>hi</p>' }]);
+    expect(d.events().filter((e) => e.entry).map((e) => e.entry!.kind ?? e.entry!.role)).toEqual(['command', 'user', 'thinking', 'tool_use', 'tool_result']);
+  });
+
   it('fails with why: stderr and the error result, cut to 800, and a tool error line', () => {
     const d = drive(cfg());
     d.step({ type: 'start' });
@@ -198,7 +222,7 @@ describe('AgentSession', () => {
     d.step({ type: 'exit', ok: false, stderr: 'warn: ', code: 2, runs: null });
     expect(d.s.turn.state).toBe('error');
     expect(d.s.turn.answer).toBe('warn: boom');
-    expect(d.s.turn.steps[1]).toMatchObject({ toolError: { tool: 'Write', message: 'Permission denied' } });
+    expect(d.s.turn.entries[3]).toMatchObject({ kind: 'tool_result', request_id: 't9', content: 'Permission denied', payload: { is_error: true } });
     const r = drive(cfg({ driver: 'runner' }));
     r.step({ type: 'start' });
     r.step({ type: 'launched' });
@@ -244,7 +268,7 @@ describe('AgentSession requests', () => {
     d.step({ type: 'start' });
     d.step({ type: 'launched' });
     const out = d.step({ type: 'line', line: ask('q1') });
-    expect(out).toMatchObject([{ type: 'record' }, { type: 'publish', event: { request: { id: 'q1', kind: 'approval', tool: 'AskUserQuestion' } } }, { type: 'timer', name: 'approval' }]);
+    expect(out).toMatchObject([{ type: 'record' }, { type: 'publish', event: { entry: { kind: 'approval_request', content: 'AskUserQuestion', request_id: 'q1', request: { id: 'q1', kind: 'approval', tool: 'AskUserQuestion' } } } }, { type: 'timer', name: 'approval' }]);
     expect(d.s.isPending('q1')).toBe(true);
     const r = d.step({ type: 'respond', requestId: 'q1', decision: { allow: true, scope: 'run' } });
     expect(r).toContainEqual({ type: 'respond', requestId: 'q1', decision: { allow: true, scope: 'run', by: 'person' }, input: { command: 'ls' } });
@@ -253,7 +277,8 @@ describe('AgentSession requests', () => {
     // the same tool again: allowed without asking
     const again = d.step({ type: 'line', line: ask('q2') });
     expect(again).toContainEqual({ type: 'respond', requestId: 'q2', decision: { allow: true, scope: 'run', by: 'auto' }, input: { command: 'ls' } });
-    expect(d.s.turn.steps.map((e) => Object.keys(e)[0])).toEqual(['request', 'decision', 'request', 'decision']);
+    expect(d.s.turn.entries.slice(2).map(kindOf)).toEqual(['approval_request', 'approval_response', 'approval_request', 'approval_response']);
+    expect(d.s.turn.entries.at(-1)).toMatchObject({ content: 'approved', auto: true, decision: { id: 'q2', allow: true, by: 'auto' } });
     // an answer to what no longer waits does nothing
     expect(d.step({ type: 'respond', requestId: 'q1', decision: { allow: false } })).toEqual([]);
   });
@@ -283,7 +308,7 @@ describe('AgentSession requests', () => {
     gone.step({ type: 'line', line: ask('q1') });
     const end = gone.step({ type: 'exit', ok: false, stderr: 'killed', code: 1, runs: null });
     expect(end.some((e) => e.type === 'respond')).toBe(false);
-    expect(gone.s.turn.steps.at(-1)).toMatchObject({ decision: { id: 'q1', allow: false, by: 'auto' } });
+    expect(gone.s.turn.entries.at(-1)).toMatchObject({ kind: 'approval_response', content: 'denied', decision: { id: 'q1', allow: false, by: 'auto' } });
   });
 });
 
@@ -359,7 +384,7 @@ describe('AgentSession file boundary (.design/agent-scope.md)', () => {
       for (const [id, tool] of [['m1', 'mcp__x__write'], ['w1', 'WebFetch'], ['t1', 'Task']] as const)
         expect(refused(d.step({ type: 'line', line: want(id, tool, { path: '/p/deck/a' }) }), id)?.decision, `${source} ${tool}`).toEqual({ allow: true, scope: 'once', by: 'auto' });
       // nothing of it is put to the person or kept in the record
-      expect(d.s.turn.steps.filter((e) => 'request' in e).map((e) => ('request' in e ? e.request.id : ''))).toEqual(['b1']);
+      expect(d.s.turn.entries.filter((e) => e.request).map((e) => e.request!.id)).toEqual(['b1']);
     }
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { requestsOf, type AgentDecision, type TurnEntry, type Verification } from '@dc/core';
+import { OMITTED_KIND, requestsOf, type AgentDecision, type TranscriptEntry, type Verification } from '@dc/core';
 import { useTranslation } from 'react-i18next';
 import { CircularProgress, Typography } from '@mui/material';
 import { openChatAt, toast, useStore } from '../store';
@@ -138,12 +138,26 @@ export function VerificationLine({ v }: { v?: Verification }) {
   );
 }
 
+/** The rows of a run's record the compact feed shows: calls, replies, failures, messages sent in, questions, gaps. */
+function feedRows(entries: TranscriptEntry[]): TranscriptEntry[] {
+  return entries.filter((e) => {
+    if (e.kind === 'tool_use') return !!e.step;
+    if (e.kind === 'tool_result') return !!(e.payload as { is_error?: boolean } | undefined)?.is_error;
+    if (e.kind === 'approval_request' || e.kind === 'ask_request') return !!e.request;
+    if (e.kind === OMITTED_KIND) return true;
+    if (e.kind) return false;
+    // the person's own words head the card already, and the answer is the result (`turn:<id>:answer`), not a row;
+    // a message sent into the run has its state
+    return (e.role === 'assistant' && !e.id?.endsWith(':answer')) || !!e.delivery;
+  });
+}
+
 /**
  * One line of the compact feed: a tool call is Tingly Box's own row (`ToolRow`); the agent's
  * words and a message sent into the turn stay one plain line; an omitted count is one line too.
  * Every row opens the conversation at this turn.
  */
-function CompactEntry({ e, current, decision, onReuse, onOpenTurn }: { e: TurnEntry; current: boolean; decision?: AgentDecision; onReuse?: (p: string) => void; onOpenTurn: () => void }) {
+function CompactEntry({ e, tool, current, decision, onReuse, onOpenTurn }: { e: TranscriptEntry; tool?: string; current: boolean; decision?: AgentDecision; onReuse?: (p: string) => void; onOpenTurn: () => void }) {
   const { t } = useTranslation();
   const row = {
     role: 'button' as const,
@@ -155,42 +169,46 @@ function CompactEntry({ e, current, decision, onReuse, onOpenTurn }: { e: TurnEn
       onOpenTurn();
     },
   };
-  if ('step' in e)
+  if (e.kind === 'tool_use' && e.step)
     return (
       <li className="run-record" {...row}>
         <ToolRow step={e.step} live={current} />
       </li>
     );
-  if ('say' in e)
-    return (
-      <li className="run-say compact" {...row}>
-        <i>
-          <StepSay />
-        </i>
-        <span>{e.say}</span>
-      </li>
-    );
-  if ('toolError' in e)
+  if (e.kind === 'tool_result')
     return (
       <li className="run-step error">
         <i>
           <Failed />
         </i>
-        <span>{t('prompt.run.toolFailed', { tool: e.toolError.tool, message: e.toolError.message })}</span>
+        <span>{t('prompt.run.toolFailed', { tool: tool ?? 'tool', message: e.content.slice(0, 300) || 'failed' })}</span>
       </li>
     );
-  if ('interject' in e)
+  // a question to the person leaves one line (the card above the records answers it); its answer is that line's state
+  if (e.request)
     return (
-      <li className={`run-interject ${e.state} compact`} data-state={e.state} {...row}>
+      <li className="run-step run-asked compact" {...row}>
+        <RequestLine request={e.request} decision={decision} />
+      </li>
+    );
+  if (e.kind === OMITTED_KIND)
+    return (
+      <li className="run-divider compact" {...row}>
+        {t('prompt.chat.omitted', { count: (e.payload as { count?: number } | undefined)?.count ?? 0 })}
+      </li>
+    );
+  if (e.delivery)
+    return (
+      <li className={`run-interject ${e.delivery} compact`} data-state={e.delivery} {...row}>
         <span className="run-interject-label">{t('prompt.interject.label')}</span>
-        <span className="run-interject-text">{e.interject}</span>
-        <span className="run-interject-state">{t(`prompt.interject.${e.state}`)}</span>
-        {e.state === 'failed' && onReuse && (
+        <span className="run-interject-text">{e.content}</span>
+        <span className="run-interject-state">{t(`prompt.interject.${e.delivery}`)}</span>
+        {e.delivery === 'failed' && onReuse && (
           <button
             className="run-link"
             onClick={(ev) => {
               ev.stopPropagation();
-              onReuse(e.interject);
+              onReuse(e.content);
             }}
           >
             {t('prompt.interject.resend')}
@@ -198,17 +216,12 @@ function CompactEntry({ e, current, decision, onReuse, onOpenTurn }: { e: TurnEn
         )}
       </li>
     );
-  // a question to the person leaves one line (the card above the records answers it); its answer is that line's state
-  if ('request' in e)
-    return (
-      <li className="run-step run-asked compact" {...row}>
-        <RequestLine request={e.request} decision={decision} />
-      </li>
-    );
-  if ('decision' in e) return null;
   return (
-    <li className="run-divider compact" {...row}>
-      {t('prompt.chat.omitted', { count: e.omitted })}
+    <li className="run-say compact" {...row}>
+      <i>
+        <StepSay />
+      </i>
+      <span>{e.content}</span>
     </li>
   );
 }
@@ -219,16 +232,18 @@ function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) =
   const running = isRunning(d);
   const now = useNow(running);
   const list = useRef<HTMLOListElement>(null);
-  const { away, onScroll, jump } = useFollowBar(list, d.log.length);
-  const last = d.log.at(-1);
-  const quiet = running ? Math.floor((now - (last?.at ?? d.startedAt)) / 1000) : 0;
+  const rows = feedRows(d.entries);
+  const tools = new Map(d.entries.flatMap((e) => (e.kind === 'tool_use' && e.request_id ? [[e.request_id, e.content] as const] : [])));
+  const { away, onScroll, jump } = useFollowBar(list, rows.length);
+  const last = rows.at(-1);
+  const quiet = running ? Math.floor((now - (last ? Date.parse(last.timestamp) : d.startedAt)) / 1000) : 0;
   const took = elapsedLabel(t, (d.endedAt ?? now) - d.startedAt);
-  const steps = d.log.flatMap((e) => ('step' in e ? [e.step] : []));
+  const steps = d.entries.flatMap((e) => (e.step ? [e.step] : []));
   const totals = summaryText(t, summarizeSteps(steps));
   const summary = running && !totals ? t('prompt.run.preparing') : totals;
 
   const title = running
-    ? d.log.length
+    ? rows.length
       ? t('prompt.run.claudeWorking')
       : t('prompt.run.claudeStarting')
     : d.state === 'done'
@@ -239,9 +254,9 @@ function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) =
         ? t('prompt.run.stopped')
         : t('prompt.run.claudeFailed');
   const note = !running && d.state !== 'done' ? (d.state === 'stopped' ? t('prompt.run.stoppedNote') : firstLine(d.result ?? '')) : '';
-  const answers = new Map(requestsOf(d.log).map((r) => [r.request.id, r.decision]));
+  const answers = new Map(requestsOf(d.entries).map((r) => [r.request.id, r.decision]));
   const asking = running && [...answers.values()].some((x) => !x);
-  const waiting = running && !asking && (!last || 'say' in last || 'interject' in last || quiet >= 8);
+  const waiting = running && !asking && (!last || (!last.kind && (last.role === 'assistant' || !!last.delivery)) || quiet >= 8);
 
   return (
     <section className={`runfeed compact ${running ? 'running' : d.state}`} data-state={d.state} aria-label={t('prompt.run.claudeProgress')} aria-live="polite">
@@ -281,12 +296,12 @@ function DelegateRun({ d, onReuse }: { d: DelegateState; onReuse?: (p: string) =
         </span>
       </header>
       {!running && <VerificationLine v={d.verification} />}
-      {running && <PendingRequests runId={d.id} entries={d.log} />}
-      {(d.log.length > 0 || running) && (
+      {running && <PendingRequests runId={d.id} entries={d.entries} />}
+      {(rows.length > 0 || running) && (
         <div className="run-records">
           <ol className="run-steps records" ref={list} onScroll={onScroll} onMouseDown={(e) => e.preventDefault()} aria-label={t('prompt.feed.records')}>
-            {d.log.map((e, i) => (
-              <CompactEntry key={i} e={e} current={running && i === d.log.length - 1 && 'step' in e} decision={'request' in e ? answers.get(e.request.id) : undefined} onReuse={onReuse} onOpenTurn={() => openAt(d.id)} />
+            {rows.map((e, i) => (
+              <CompactEntry key={e.id ?? i} e={e} tool={e.request_id ? tools.get(e.request_id) : undefined} current={running && i === rows.length - 1 && !!e.step} decision={e.request ? answers.get(e.request.id) : undefined} onReuse={onReuse} onOpenTurn={() => openAt(d.id)} />
             ))}
             {waiting && (
               <li className="run-wait">

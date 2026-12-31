@@ -54,6 +54,8 @@ export type AgentEvent =
   /** a complete message follows its partial chunks: the block being streamed is done */
   | { type: 'blockEnd' }
   | { type: 'say'; text: string }
+  /** what the agent thought before it acted (Claude's thinking block) */
+  | { type: 'thinking'; text: string }
   | { type: 'tool'; id: string; name: string; input: ToolInput }
   /** the turn's final words; `error` when the agent says it failed */
   | { type: 'result'; text: string; error: boolean }
@@ -101,6 +103,7 @@ export function decodeClaude(line: string): AgentEvent[] {
     for (const part of list(message.content)) {
       const p = obj(part);
       if (p.type === 'text' && typeof p.text === 'string' && p.text.trim()) out.push({ type: 'say', text: p.text.trim() });
+      else if (p.type === 'thinking' && typeof p.thinking === 'string' && p.thinking.trim()) out.push({ type: 'thinking', text: p.thinking.trim() });
       else if (p.type === 'tool_use') out.push({ type: 'tool', id: p.id ? String(p.id) : '', name: String(p.name ?? ''), input: obj(p.input) as ToolInput });
     }
   } else if (msg.type === 'result') {

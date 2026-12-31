@@ -18,7 +18,7 @@ export function useAgentSession(): AgentSessionView {
   const continues = useStore((s) => !!s.conversation);
   return useMemo(() => {
     const running = [...turns].reverse().find((t) => t.state === 'running') ?? null;
-    const pending = running ? requestsOf(running.steps).filter((r) => !r.decision).map((r) => r.request) : [];
+    const pending = running ? requestsOf(running.entries).filter((r) => !r.decision).map((r) => r.request) : [];
     return {
       turns,
       running,

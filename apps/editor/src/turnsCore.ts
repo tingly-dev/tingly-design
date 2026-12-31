@@ -19,7 +19,7 @@ export function turnOfDelegate(d: DelegateState): Turn {
     continued: !!d.continued,
     startedAt: d.startedAt,
     ...(d.endedAt ? { endedAt: d.endedAt } : {}),
-    steps: d.log,
+    entries: d.entries,
     ...(d.result ? { answer: d.result } : {}),
     ...(d.verification ? { verification: d.verification } : {}),
     files: d.files,
@@ -33,8 +33,9 @@ export function mergeTurns(stored: Turn[], delegates: DelegateState[]): Turn[] {
   for (const t of live) {
     if (!t) continue;
     const kept = byId.get(t.id);
-    // a page opened mid-run hears the rest of the run, not what came before it
-    byId.set(t.id, kept && kept.steps.length > t.steps.length ? { ...t, steps: kept.steps, files: kept.files.length > t.files.length ? kept.files : t.files } : t);
+    // a page opened mid-run hears the rest of the run, not what came before it (the record it read has that)
+    const whole = t.entries.some((e) => e.id === `turn:${t.id}`);
+    byId.set(t.id, kept && !whole ? { ...t, entries: [...kept.entries, ...t.entries], files: [...new Set([...kept.files, ...t.files])] } : t);
   }
   return [...byId.values()].sort((a, b) => a.startedAt - b.startedAt);
 }

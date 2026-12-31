@@ -86,8 +86,8 @@
       "why": "Chat transcript, answer rendering, copy and review remarks",
       "paths": [
         "apps/editor/src/components/ChatPane.tsx",
-        "apps/editor/src/components/ChatMarkdown.tsx",
         "apps/editor/src/components/Transcript.tsx",
+        "packages/ui/src/transcript/**",
         "apps/editor/src/components/agent/**",
         "apps/editor/src/store/agent.ts",
         "apps/editor/src/turns.ts",

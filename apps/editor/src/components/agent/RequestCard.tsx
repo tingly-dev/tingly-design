@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { requestsOf, type AgentDecision, type AgentRequest, type TurnEntry } from '@dc/core';
+import { requestsOf, type AgentDecision, type AgentRequest, type TranscriptEntry } from '@dc/core';
 import { answerRequest } from '../../claude';
 import { agentSlot } from '../../sdk/runtime';
 import { AskTool } from '../icons';
@@ -82,7 +82,7 @@ export function RequestLine({ request, decision }: { request: AgentRequest; deci
 }
 
 /** The cards of a running turn's requests that still wait. */
-export function PendingRequests({ runId, entries }: { runId: string; entries: TurnEntry[] }) {
+export function PendingRequests({ runId, entries }: { runId: string; entries: TranscriptEntry[] }) {
   const open = requestsOf(entries).filter((r) => !r.decision);
   if (!open.length) return null;
   return (

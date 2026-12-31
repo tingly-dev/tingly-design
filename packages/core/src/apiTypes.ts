@@ -1,5 +1,4 @@
-import type { AgentStep } from './activity';
-import type { AgentDecision, AgentRequest } from './agentDecode';
+import type { DelegateServerEvent } from './agentSession';
 import type { AiResolved, AiSaved, KeyFrom } from './aiConfig';
 import type { Actor, JournalEntry } from './canvas';
 import type { ClaudeFoundSource } from './claudeLocate';
@@ -76,29 +75,8 @@ export type ServerEvent =
   | { type: 'file'; path: string; content: string; version: string; actor: Actor; by?: string }
   | { type: 'delete'; path: string; actor: Actor }
   | { type: 'journal'; entry: JournalEntry }
-  | {
-      type: 'delegate';
-      id: string;
-      state: 'start' | 'progress' | 'done' | 'error' | 'stopped';
-      text?: string;
-      step?: AgentStep;
-      at?: number;
-      session?: string;
-      continued?: boolean;
-      source?: 'editor' | 'cli' | 'mcp';
-      /** a message the person sent into the running turn, and what became of it (`.design/chat-interject.md`) */
-      interjection?: { text: string; state: 'queued' | 'sent' | 'read' | 'failed'; at: number };
-      /** the answer being written now (partial stream-json output), full text so far; '' when the block ended */
-      stream?: string;
-      /** a tool call that failed, with the one-line reason the agent saw (a permission denial, a missing Chrome) */
-      toolError?: { tool: string; message: string };
-      /** at the end of a run: whether it checked what it drew, and what that found */
-      verification?: Verification;
-      /** the agent waits for the person: may it run a tool it was not given (.design/agent-host-integration.md) */
-      request?: AgentRequest;
-      /** what was answered */
-      decision?: AgentDecision & { id: string };
-    }
+  /** a Claude Code run's progress (core agentSession.ts): its record grows by `entry` */
+  | DelegateServerEvent
   /** images or fonts were added or removed (binary files carry no content in events) */
   | { type: 'assets'; path?: string }
   /** a file the editor does not track changed (a tool's data beside the project's own files): the files pane re-lists */

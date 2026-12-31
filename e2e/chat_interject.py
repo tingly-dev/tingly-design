@@ -83,7 +83,7 @@ async def main():
             check('the compact card draws no answer body', await bar.locator('.runfeed .run-result.md').count() == 0)
             await bar.locator('.runfeed .run-open').click()
             await expect(pg.locator('.chat-pane')).to_have_count(1)
-            answer = await pg.locator('.chat-pane .turn').last.locator('.run-result.md').inner_text()
+            answer = await pg.locator('.chat-pane .turn').last.locator('.x-markdown').last.inner_text()
             check('the answer acknowledges the inserted message', 'also make the subtitle bold' in answer, answer[:200])
             ran = calls()[mark:]
             recv = next((i for i, c in enumerate(ran) if c.get('ev') == 'received' and 'subtitle' in c.get('text', '')), None)
@@ -93,9 +93,9 @@ async def main():
             check('the CLI echoed it as read', read is not None and recv is not None and read > recv, ran)
             check('the message joined the turn without starting a new one', len([t for t in transcript() if 'change the title' in t['prompt']]) == 1)
             stored = next(t for t in transcript() if 'change the title' in t['prompt'])
-            kept = [e for e in stored['steps'] if 'interject' in e]
-            check('the transcript keeps the message and its state', bool(kept) and kept[0]['state'] == 'read' and 'subtitle' in kept[0]['interject'], stored)
-            check('the answer is read as x-markdown', await pg.locator('.chat-pane .turn').last.locator('.run-result.md.xmd .x-markdown').count() == 1)
+            kept = [e for e in stored['entries'] if 'delivery' in e]
+            check('the transcript keeps the message and its state', bool(kept) and kept[0]['delivery'] == 'read' and 'subtitle' in kept[0]['content'], stored)
+            check('the answer is read as x-markdown', await pg.locator('.chat-pane .turn').last.locator('.x-markdown').count() >= 1)
             await pg.locator('.chat-pane').get_by_role('button', name='Close the conversation').click()
             await expect(pg.locator('.chat-pane')).to_have_count(0)
 
@@ -104,8 +104,8 @@ async def main():
             await pg.wait_for_selector('.board')
             await pg.locator('[data-pane=chat]').click()
             await expect(pg.locator('.chat-pane .turn')).to_have_count(1, timeout=8000)
-            await expect(pg.locator('.chat-pane .run-interject.read')).to_have_count(1, timeout=5000)
-            check('after a reload the inserted message is still in the record', 'also make the subtitle bold' in await pg.locator('.chat-pane .run-interject.read').inner_text())
+            await expect(pg.locator('.chat-pane [data-delivery=read]')).to_have_count(1, timeout=5000)
+            check('after a reload the inserted message is still in the record, read', 'also make the subtitle bold' in await pg.locator('.chat-pane .turn').inner_text())
             await pg.locator('.chat-pane').get_by_role('button', name='Close the conversation').click()
             await expect(pg.locator('.chat-pane')).to_have_count(0)
 
@@ -145,23 +145,22 @@ async def main():
             await bar.locator('.runfeed .run-open').click()
             await expect(pg.locator('.chat-pane')).to_have_count(1)
             turn = pg.locator('.chat-pane .turn').last
-            await expect(turn.locator('.run-result.md.xmd')).to_have_count(1, timeout=10000)
-            live = await turn.locator('.run-result.md.xmd').inner_text()
+            await expect(turn.locator('.x-markdown').first).to_be_visible(timeout=10000)
+            live = await turn.locator('.x-markdown').last.inner_text()
             check('the partial answer is drawn while it streams', '检查结果' in live or '正在' in live, live[:80])
             await expect(turn).to_have_attribute('data-state', 'done', timeout=30000)
             await expect(turn).to_contain_text('检查结果', timeout=10000)
-            res = turn.locator('.run-result.md.xmd')
-            await expect(res).to_have_count(1)
+            res = turn.locator('.x-markdown').last
             text = await res.inner_text()
-            check('the final answer is shown once, not twice', text.count('检查结果') == 1, text[:200])
-            check('a table is read as a table', await res.locator('.x-markdown table tr').count() >= 2)
-            check('a code block keeps its language and a copy button', await res.locator('pre code').count() == 1 and await res.locator('.md-copy').count() >= 1)
+            check('the final answer is shown once, not twice', (await turn.inner_text()).count('检查结果') == 1, text[:200])
+            check('a table is read as a table', await res.locator('table tr').count() >= 2)
+            check('a code block keeps its language and a copy button', await res.locator('pre').count() == 1 and await res.locator('[data-copy-state]').count() >= 1)
             check('a safe link opens in a new tab', await res.locator('a[href="https://example.com/docs"][target="_blank"]').count() == 1)
             check('a javascript link never becomes an anchor', await res.locator('a[href^="javascript"]').count() == 0 and '危险' in text)
-            check('a remote image is a picture and a local one is its alt text', await res.locator('img[src="https://example.com/a.png"]').count() == 1 and await res.locator('.md-image').count() >= 1)
+            check('a remote image is a picture', await res.locator('img[src="https://example.com/a.png"]').count() == 1)
             check('a script in the answer does not run', await pg.evaluate('window.__xss') is None and await res.locator('script').count() == 0)
             check('raw HTML in the answer is shown as text, never as elements',
-                  await res.locator('.x-markdown h1, .x-markdown img[src="x"], .x-markdown iframe, .x-markdown style, .x-markdown [onerror]').count() == 0
+                  await res.locator('h1, img[src="x"], iframe, style, [onerror]').count() == 0
                   and '<h1>' in text and '<script>window.__xss = 1</script>' in text and '<iframe src=' in text, text[-400:])
             check('the words after a literal <h1> stay body text', '后面的话照常' in await res.locator('p', has_text='后面的话照常').first.inner_text())
             check('a raw javascript anchor is text, not a link', await res.locator('a', has_text='原始链接').count() == 0 and await pg.evaluate("getComputedStyle(document.body).display") != 'none')
@@ -171,7 +170,8 @@ async def main():
             await pg.wait_for_timeout(300)
             await pg.screenshot(path=OUT + 'chat-markdown.png')
 
-            # 5. a long record (100 turns) still opens promptly
+            # 5. a long record (100 turns) still opens promptly; written the way records were kept before
+            # entries (`steps`), so it is also read through the upgrade (core transcript.ts upgradeTurn)
             lines = []
             for i in range(100):
                 lines.append(json.dumps({

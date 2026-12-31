@@ -1,6 +1,6 @@
 // The request bar and the conversation: jQuery typed by hand, Claude Code's runs, the stored turns and where the prompt lives.
 // Pure: it holds the types, the initial values and the patches; `store/index.ts` composes them into the one `useStore`.
-import type { ConfigChange, Conversation, Turn, TurnEntry, Verification } from '@dc/core';
+import { TRANSCRIPT_LIMITS, type ConfigChange, type Conversation, type TranscriptEntry, type Turn, type Verification } from '@dc/core';
 import type { ServerEvent } from '../api';
 import { readPref } from '../local';
 
@@ -22,14 +22,12 @@ export interface JqState {
   changed?: boolean;
 }
 
-/** One line of a Claude Code run: a step it took, something it said, or a message the person sent into it. */
-type DelegateEntry = Extract<TurnEntry, { at: number }>;
-
 export interface DelegateState {
   id: string;
   prompt: string;
   state: 'start' | 'progress' | 'done' | 'error' | 'stopped';
-  log: DelegateEntry[];
+  /** the run's record as it grows (core's `Turn.entries`): the person's words, the agent's calls and replies, the messages sent into it */
+  entries: TranscriptEntry[];
   startedAt: number;
   endedAt?: number;
   result?: string;
@@ -130,7 +128,7 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
   const d: DelegateState =
     i >= 0
       ? { ...list[i] }
-      : { id: e.id, prompt: e.text ?? '', state: 'start', log: [], startedAt: e.at ?? now, files: [], before: {}, after: {} };
+      : { id: e.id, prompt: e.text ?? '', state: 'start', entries: [], startedAt: e.at ?? now, files: [], before: {}, after: {} };
   if (i >= 0) list[i] = d;
   else list.push(d);
   if (e.state === 'start') {
@@ -142,21 +140,15 @@ export function delegateEventPatch(s: AgentState, e: DelegateEvent, now: number)
   if (e.session) d.session = e.session;
   if (e.continued === false) d.continued = false;
   if (e.state === 'progress') {
-    if (e.interjection) {
-      const { text, state, at } = e.interjection;
-      const i = d.log.findIndex((x) => 'interject' in x && x.interject === text && (x.state === 'sent' || x.state === 'queued'));
-      // a later state replaces the open entry; an unknown one is a new message
-      d.log = i >= 0 ? d.log.map((x, j) => (j === i ? { ...x, state } : x)) : [...d.log, { interject: text, state, at }].slice(-80);
-    } else if (e.toolError) {
-      d.log = [...d.log, { toolError: e.toolError, at: now }].slice(-80);
-    } else if (e.request) {
-      d.log = [...d.log, { request: e.request, at: now }].slice(-80);
-    } else if (e.decision) {
-      d.log = [...d.log, { decision: e.decision, at: now }].slice(-80);
-    } else if (e.step) {
-      d.log = [...d.log, { step: e.step, at: now }].slice(-60);
-      if (e.step.changed && !d.files.includes(e.step.changed)) d.files = [...d.files, e.step.changed];
-    } else if (e.text) d.log = [...d.log, { say: e.text, at: now }].slice(-60);
+    const entry = e.entry;
+    if (entry) {
+      // a row with the id of one already there is its later state (a message sent into the run); else it is new
+      const at = entry.id ? d.entries.findIndex((x) => x.id === entry.id) : -1;
+      if (at >= 0) d.entries = d.entries.map((x, j) => (j === at ? entry : x));
+      else d.entries = (e.prepend ? [entry, ...d.entries] : [...d.entries, entry]).slice(-TRANSCRIPT_LIMITS.entries);
+      const changed = entry.step?.changed;
+      if (changed && !d.files.includes(changed)) d.files = [...d.files, changed];
+    }
     if (e.stream !== undefined) d.stream = e.stream || undefined;
   }
   if (e.verification) d.verification = e.verification;

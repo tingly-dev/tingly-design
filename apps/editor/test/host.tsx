@@ -74,7 +74,7 @@ Object.assign(window, {
       delegateMessage: async (_p, id, text) => { calls.push(['message', id, text]); return { ok: true, state: 'queued' }; },
       respondDelegate: async (_p, id, request, decision) => { calls.push(['respond', id, request, decision]); return { ok: true }; },
       stopDelegate: async (_p, id) => { calls.push(['stop', id]); return { ok: true }; },
-      transcript: async (p) => { calls.push(['transcript', p]); return [{ id: 'old', agent: 'claude', source: 'editor', prompt: 'Earlier request', state: 'done', startedAt: 1, endedAt: 2, steps: [], files: [], answer: 'Earlier answer' }]; },
+      transcript: async (p) => { calls.push(['transcript', p]); return [{ id: 'old', agent: 'claude', source: 'editor', prompt: 'Earlier request', state: 'done', startedAt: 1, endedAt: 2, entries: [{ role: 'user', content: 'Earlier request', id: 'turn:old', timestamp: new Date(1).toISOString() }, { role: 'assistant', content: 'Earlier answer', timestamp: new Date(2).toISOString() }], files: [], answer: 'Earlier answer' }]; },
       conversation: async (p) => { calls.push(['conversation', p]); return null; },
       forgetConversation: async (p) => { calls.push(['forget', p]); return { ok: true }; },
       subscribe: (p, on) => { calls.push(['subscribe', p]); listen = on; return () => { calls.push(['unsubscribe', p]); listen = null; }; },

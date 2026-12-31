@@ -1,6 +1,23 @@
 # 对话记录：一轮怎么读
 
-状态：**已实施**（对话栏用整组块；底部运行卡片只复用其中的工具行与运行合计，做成紧凑 feed；呈现移植自 Tingly Box 的 transcript，`tingly-box@3489a4dd9`）。画板是 UI 画布里的 “Conversation transcript”。规则放在 `apps/editor/src/components/agent/Conversation.tsx`（块）与 `apps/editor/src/components/agent/timeMarks.ts`（时间标记），对话栏的列表在 `apps/editor/src/components/Transcript.tsx`，底部卡片在 `apps/editor/src/components/RunFeed.tsx`。
+状态：**已实施**（对话栏用整组块；底部运行卡片只复用其中的工具行与运行合计，做成紧凑 feed；呈现移植自 Tingly Box 的 transcript，`tingly-box@3489a4dd9`）。画板是 UI 画布里的 “Conversation transcript”。画法来自 `@dc/ui/transcript`（同步自 Tingly Box，见下方更新），Design 余下的规则在 `apps/editor/src/components/agent/Conversation.tsx`，对话栏的列表在 `apps/editor/src/components/Transcript.tsx`，底部卡片在 `apps/editor/src/components/RunFeed.tsx`。
+
+> **2026-12-31 更新：对话栏直接用 Tingly Box 的组件，不再移植；记录本身也换成了 Tingly Box 的格式。** Tingly Box 把会话记录提成了私有包 `@tingly/transcript`（tingly-box#3512/#3513/#3518/#3519，见它的 `.design/transcript-package.md`），这里由 `packages/ui/scripts/sync-tingly-box.mjs` 原样拷进 `@dc/ui/transcript`（#1125）。下面 §2–§7 记的是手工移植时的取舍。数值和行为现在以 Tingly Box 为准，冲突时以代码为准。
+>
+> - **记录就是 `TranscriptEntry`**：core（`core/transcript.ts`、`agentSession.ts`，Node 和 Go 共用这一份）直接把每轮写成 Tingly Box 的条目，存在 `Turn.entries` 里，前端不再做转换。各类内容对应如下：
+>   - 请求：用户消息，`id` 是 `turn:<id>`；
+>   - 开新对话：一条 `command` 条目（`clear`，就是那条横线）；开新对话时它排在请求前面，resume 失效时补到最前；
+>   - 思考：`thinking`；
+>   - 工具调用：`tool_use`，带截断后的输入，路径改成相对项目的写法；
+>   - 工具结果：`tool_result`，截断后的输出，失败时 `payload.is_error`；
+>   - 回复：助手消息。最终回答和最后一句回复相同时只记一次；
+>   - 插话：带 `delivery` 的用户消息，状态变化时按 `id` 原地更新；
+>   - 审批和提问：`approval_*` / `ask_*`。
+> - **Design 自己的字段和类型**：`tool_use` 上多带一个 `step`（`AgentStep`），供运行卡片和画布指针使用；请求和应答上多带 `request` / `decision`，供请求卡使用；折掉的中间段是 `design.omitted`，用 `renderCustom` 画。Tingly Box 的组件会忽略这些字段。
+> - **事件**：`delegate` 事件里，记录每新增或更新一条就带一个 `entry`，开新对话的横线另带 `prepend`。原来的 `step`、`interjection`、`toolError`、`request`、`decision` 字段都去掉了，命令行的进度也改读 `entry`。
+> - **旧记录**：采用**读取时升级**，不做一次性迁移。`parseTranscript` 遇到旧格式（有 `steps`、没有 `entries`）的行，就用 `upgradeTurn` 转成条目。旧格式里本来就没存的东西（工具的完整输入、结果、思考）不补；工具名和最小输入由 `op` 还原。文件压缩重写时统一写成新格式。
+> - **画法**：`Transcript.tsx` 每轮一个 `<article class="turn">`，里面直接放包的 `Transcript`（`timeMarked={false}`）。轮与轮之间的时间标记用包导出的 `timeMarks` / `TimeDivider` 画。Design 自己的部分放在记录下面的 `TurnFooter` 里：停止或失败的说明、自检结果（`.run-verify`）、改动的文件（`.file-chip`）、撤销和放回输入框。请求来源（命令行、MCP）通过 `messageSource` 插槽显示。回答里指向本项目页面的链接走 `ReferenceProvider` 的 `linkTarget`，就地打开。宿主自带的请求卡（`agentSlots.RequestCard`）仍然优先。
+> - 底部运行卡片（`RunFeed`）仍是 Design 自己的紧凑 feed，直接读同一份 `entries`。
 
 ## 1. 问题
 

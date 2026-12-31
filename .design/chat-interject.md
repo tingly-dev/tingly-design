@@ -41,11 +41,11 @@
 
 ### 2.4 记录与历史
 
-插入的消息是 `Turn.steps` 里的一种条目：
+插入的消息是 `Turn.entries` 里的一条用户消息，带 `delivery`（Tingly Box `TranscriptEntry` 的字段）：
 
-    { interject: string, state: 'queued'|'sent'|'read'|'failed', at: number }
+    { role: 'user', content, id: 'turn:<轮>:say:<n>', delivery: 'queued'|'sent'|'read'|'failed', timestamp }
 
-和步骤、`say` 在同一个时间线里，按真实顺序写进 `.transcript.jsonl`；刷新后仍在，状态取最后一行。`.design/chat-panel.md` 的 Turn 契约只多这一种条目，旧的记录照常解析。折叠的一轮把插入消息和失败的消息单独列在步骤之外，展开时回到时间线原位。
+它和工具调用、回复在同一条时间线里，按真实顺序写进 `.transcript.jsonl`。状态变了就改同一条（`id` 不变），刷新后仍在，以最后一行为准。旧记录里的 `{ interject, state }` 在读取时升级成这条消息。折叠的一轮把插入消息和失败的消息单独列在步骤之外，展开时回到时间线原位。
 
 ### 2.5 流式显示
 
@@ -91,7 +91,7 @@
 
 - `delegateMessage(project, id, text)` → `POST /api/projects/:p/delegate/:id/message`，返回 `sent | queued`；运行不存在（402/404 的 `taskFinished`）时输入框把文字放回去并提示。
 - 运行句柄 `children` 在整轮开始时登记一次，重试只换里面的进程；`currentSend` 为空时消息进 `queue()`。
-- 回显匹配用的是写入 stdin 的整段内容（说明 + 人的话）是否被回显包含；`interjections` 数组保存每条的文字和它在 `Turn.steps` 里的条目，状态变化既改记录也推 `delegate` 事件（`interjection` 字段）。
+- 回显匹配用的是写入 stdin 的整段内容（说明 + 人的话）是否被回显包含；`interjections` 数组保存每条的文字和它在 `Turn.entries` 里的条目。状态一变，记录跟着改，同时推一条 `delegate` 事件，`entry` 字段带上同 `id` 的新状态，页面按 `id` 替换。
 - 部分流只推 `stream`，不写进 hash 化的 `running` 回放缓存（那是给中途打开页面的人的），所以回放不会被成千上万个增量挤掉。
 - 一轮最多 15 分钟（原有超时），停止/超时后未读消息一律 failed。
 

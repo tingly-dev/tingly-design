@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { initialPane, initialPanelTab } from '../panes';
-import { turnOfDelegate } from '../turnsCore';
+import { mergeTurns, turnOfDelegate } from '../turnsCore';
 import { readRemarks, reviewInitial, type ReviewState } from './review';
 import { agentInitial, agentReset, endTurnPatch, type AgentState } from './agent';
 import { stopProject, openProjectIn, type ProjectCtx } from './project';
@@ -82,8 +82,8 @@ const assetsCtx: AssetsCtx = {
 const eventCtx: EventCtx = {
   get, set, toast: showToast,
   endTurn: (d) => {
-    const turn = turnOfDelegate(d);
-    set((s) => endTurnPatch(s, turn));
+    // joined with what the stored record has of it, for a page that opened mid-run
+    set((s) => endTurnPatch(s, mergeTurns(s.turns.filter((t) => t.id === d.id), [d])[0] ?? turnOfDelegate(d)));
   },
   pointChange, showPointer, showRead, emitAssetsChanged, emitDataChanged,
   bumpAssetRev: (path) => bumpAssetRev(assetsCtx, path),
