@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -257,11 +256,9 @@ func TestAgentTurn(t *testing.T) {
 	if _, err := os.Stat(skill); err != nil {
 		t.Fatal(err)
 	}
-	// the file boundary reaches the runner (.design/agent-scope.md): edits only in the project, no acceptEdits, nothing bare
-	if run.PermissionMode != "default" || !slices.Equal(run.Tools, []string{"default"}) || slices.Contains(run.AllowedTools, "Bash") || slices.Contains(run.AllowedTools, "Edit") || slices.Contains(run.AllowedTools, "Read") ||
-		!slices.Contains(run.AllowedTools, "Edit(/"+filepath.ToSlash(run.Dir)+"/**)") || run.Scope.Write[0] != run.Dir || !slices.Contains(run.Scope.Read, run.AddDirs[0]) ||
-		!slices.Contains(run.Scope.Deny, run.AddDirs[0]) {
-		t.Fatalf("boundary %+v %+v %v %v", run.Scope, run.AllowedTools, run.Tools, run.PermissionMode)
+	// as in a Tingly Box thread (.design/agent-scope.md): the permission mode, auto unless asked, and the folders it works with
+	if run.PermissionMode != "auto" || len(run.AddDirs) != 1 {
+		t.Fatalf("launch %v %v", run.PermissionMode, run.AddDirs)
 	}
 
 	// the next request continues the conversation; fresh starts a new one
@@ -463,17 +460,6 @@ func TestAgentRequests(t *testing.T) {
 	if req["id"] != "ask-1" || dec["id"] != "ask-1" || dec["allow"] != true || dec["scope"] != "run" || dec["by"] != "person" {
 		t.Fatalf("entries %v", turn["entries"])
 	}
-	// a shell command could reach any file: refused before anyone is asked, whoever would answer (.design/agent-scope.md)
-	sh := e.start(`{"prompt":"ASK Bash"}`)
-	events = e.until(ended(sh))
-	if last := events[len(events)-1]; !strings.HasPrefix(fmt.Sprint(last["text"]), "Refused: Not allowed in this run: it reaches files outside the folders") {
-		t.Fatalf("bash end %v", last)
-	}
-	for _, entry := range e.turn(sh)["entries"].([]any) {
-		if d, ok := entry.(map[string]any)["decision"].(map[string]any); ok && d["by"] != "auto" {
-			t.Fatalf("bash decided by %v", d["by"])
-		}
-	}
 	// from the command line no one is there to answer: refused at once
 	cli := e.start(`{"prompt":"ASK AskUserQuestion","source":"cli"}`)
 	events = e.until(ended(cli))
@@ -491,8 +477,7 @@ func TestAgentHostBriefAndLease(t *testing.T) {
 	var brief design.AgentBrief
 	json.Unmarshal([]byte(e.want("POST", api+"agent/brief", `{"prompt":"Bigger title","file":"Main.dc.html"}`, 200, `"prompt"`)), &brief)
 	if !strings.HasPrefix(brief.Prompt, "Canvas folder: ") || !strings.HasSuffix(brief.Prompt, "Request: Bigger title") || !strings.Contains(brief.Prompt, "looking at the artboard") ||
-		!strings.Contains(brief.SystemPrompt, "dc-canvas") || !slices.Equal(brief.AllowedTools[1:], []string{"WebFetch", "WebSearch"}) || !strings.HasPrefix(brief.AllowedTools[0], "Edit(//") || !slices.Equal(brief.Tools, []string{"default"}) || brief.PermissionMode != "default" ||
-		len(brief.Scope.Write) != 1 || brief.Scope.Write[0] != brief.Dir || len(brief.AddDirs) != 1 || brief.Scope.Read[0] != brief.AddDirs[0] || brief.Dir == "" {
+		!strings.Contains(brief.SystemPrompt, "dc-canvas") || brief.PermissionMode != "auto" || len(brief.AddDirs) != 1 || brief.Dir == "" {
 		t.Fatalf("brief %+v", brief)
 	}
 	e.want("POST", api+"agent/brief", `{"prompt":" "}`, 400, "promptMissing")

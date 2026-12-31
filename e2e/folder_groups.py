@@ -132,12 +132,9 @@ async def main():
 
     s = run_claude(console, 'match the brand')
     args = s[0]['args'] if s else []
-    deny = args[args.index('--disallowedTools') + 1].split(',') if '--disallowedTools' in args else []
     added = [args[i + 1] for i, a in enumerate(args) if a == '--add-dir']
     prompt = s[0]['prompt'] if s else ''
     check('Claude Code may read the referenced folders', ds_path in added and STUDIO in added, str(added))
-    check('and cannot edit the referenced projects', f'Edit(/{ds_path}/**)' in deny and f'Edit(/{STUDIO}/guide/**)' in deny, str(deny))
-    check('but can still edit the open project, which sits in a referenced folder', not any('/console/' in d for d in deny), str(deny))
     check('the request names the references and says they are read-only', 'Reference folders' in prompt and ds_path in prompt and 'never edit' in prompt, prompt[:300])
     # every kind hands its references over the same way
     for n, c in members.items():
@@ -146,13 +143,12 @@ async def main():
         call('PUT', f'/api/projects/{n}/references', {'paths': [others]})
         sent = run_claude(n, 'look at the other')
         a = sent[0]['args'] if sent else []
-        check(f"a {c['kind']} project's request gets its reference folder, read-only", sent and others in [a[i + 1] for i, x in enumerate(a) if x == '--add-dir'] and f'Edit(/{others}/**)' in a[a.index('--disallowedTools') + 1].split(','), str(a[-8:]))
+        check(f"a {c['kind']} project's request gets its reference folder", sent and others in [a[i + 1] for i, x in enumerate(a) if x == '--add-dir'], str(a[-8:]))
         call('PUT', f'/api/projects/{n}/references', {'paths': []})
     plain = run_claude(brand, 'tidy')
     plain_args = plain[0]['args'] if plain else []
-    plain_deny = plain_args[plain_args.index('--disallowedTools') + 1].split(',') if '--disallowedTools' in plain_args else []
-    # the product's own source is always closed to edits; only reference paths tell a plain request apart
-    check('a project with no references gets no reference folders', plain and not any(STUDIO in d or ds_path in d for d in plain_deny), str(plain_deny))
+    plain_added = [plain_args[i + 1] for i, a in enumerate(plain_args) if a == '--add-dir']
+    check('a project with no references gets no reference folders', plain and STUDIO not in plain_added and len(plain_added) == 2, str(plain_added))
 
     st, _ = call('PUT', f'/api/projects/{console}/references', {'paths': []})
     gone = os.path.join(TMP, 'elsewhere')
@@ -163,8 +159,7 @@ async def main():
     check('a reference whose folder is gone is kept and marked', r['references'][0]['state'] == 'missing', str(r))
     s = run_claude(console, 'again')
     s_args = s[0]['args'] if s else []
-    s_deny = s_args[s_args.index('--disallowedTools') + 1].split(',') if '--disallowedTools' in s_args else []
-    check('and left out of the request', s and gone not in s_args and not any(gone in d for d in s_deny), str(s_deny))
+    check('and left out of the request', s and gone not in s_args, str(s_args))
     call('PUT', f'/api/projects/{console}/references', {'paths': [ds_path, STUDIO]})
 
     # --- the launcher and the project menu ------------------------------------------------------

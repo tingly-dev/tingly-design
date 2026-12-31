@@ -16,23 +16,16 @@ import (
 // agentLease.ts), run in Goja; this keeps the state and the timers.
 
 // AgentBrief is what a host's agent starts with: the built-in run's prompt,
-// system prompt and tools, the project folder and the skills folder to add.
-// A host's agent must keep the boundary the brief gives (.design/agent-scope.md):
-// start it with exactly SettingSources, PermissionMode, Tools, AllowedTools,
-// DisallowedTools and AddDirs, and refuse, before asking anyone, every tool request Scope does not cover.
+// system prompt and permission mode, the project folder and the folders to add.
+// A host's agent starts Claude Code in Dir with PermissionMode and AddDirs and
+// the person's own Claude Code configuration loaded, as a Tingly Box Projects
+// thread does; it adds no rules of its own (.design/agent-scope.md).
 type AgentBrief struct {
-	Dir          string `json:"dir"`
-	Prompt       string `json:"prompt"`
-	SystemPrompt string `json:"systemPrompt"`
-	// SettingSources is --setting-sources: always "", and always passed, so no
-	// settings file adds a permission rule or a hook (see AgentRun).
-	SettingSources  string     `json:"settingSources"`
-	PermissionMode  string     `json:"permissionMode"`
-	Tools           []string   `json:"tools"`
-	AllowedTools    []string   `json:"allowedTools"`
-	DisallowedTools []string   `json:"disallowedTools"`
-	AddDirs         []string   `json:"addDirs"`
-	Scope           AgentScope `json:"scope"`
+	Dir            string   `json:"dir"`
+	Prompt         string   `json:"prompt"`
+	SystemPrompt   string   `json:"systemPrompt"`
+	PermissionMode string   `json:"permissionMode"` // --permission-mode
+	AddDirs        []string `json:"addDirs"`        // --add-dir
 }
 
 // AgentHolder names who holds a lease.
@@ -74,7 +67,7 @@ func (h *Handler) brief(project string, ask AgentAsk, lang string) (AgentBrief, 
 // briefInput is what core's agentBrief (go/script/core-entry.ts) is given for a run on the project.
 func (h *Handler) briefInput(kind, project, abs, lang string, ask AgentAsk, skills string, refs []object) object {
 	return object{"kind": kind, "project": project, "dir": abs, "lang": lang, "ask": ask, "refs": refs,
-		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md"), "real": realDirs(abs, filepath.Join(skills, ".claude", "skills"))}
+		"skillFile": filepath.Join(skills, ".claude", "skills", "@@SKILL@@", "SKILL.md")}
 }
 
 // addDirs are the folders a run reads besides its own: the format references, then each reference.
@@ -318,18 +311,4 @@ func (h *Handler) registerAgentHost(mux *http.ServeMux) {
 		}
 		reply(w, 200, object{"ok": true})
 	})
-}
-
-// realDirs is each folder with links resolved (as given when it cannot be):
-// Claude Code matches its rules against resolved paths, so the brief names
-// both forms (.design/agent-scope.md).
-func realDirs(dirs ...string) []string {
-	out := make([]string, len(dirs))
-	for i, d := range dirs {
-		out[i] = d
-		if r, err := filepath.EvalSymlinks(d); err == nil {
-			out[i] = r
-		}
-	}
-	return out
 }

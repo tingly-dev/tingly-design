@@ -113,7 +113,7 @@ export interface AgentDecision { allow: boolean; scope?: 'once' | 'session'; ans
 /** 起一个 agent 所需的一切，与 agent 种类无关。 */
 export interface LaunchSpec {
   dir: string; prompt: string; systemPrompt: string;
-  allowedTools: string[]; addDirs: string[];
+  permissionMode: string; addDirs: string[];
   resume?: string; profile?: string;                        // profile：宿主的不透明名字，TD 只透传
 }
 
@@ -284,7 +284,7 @@ export interface AgentSlots {
 - **第 3 期（已实施）**：协议扩展。
   - **请求与回答**：core `AgentRequest`（`approval` / `ask`，带 `tool`、`input`、`reason`、`options`）与 `AgentDecision`（`allow`、`scope: once | run`、`message`、`answer`、`by: person | host | auto`）；`decodeClaude` 读 Claude Code 的 `control_request` / `can_use_tool`，`decodeAgentLine` 另读宿主 runner 的中立行 `{"td":1,"type":"request",…}`，`claudeControlResponse` 写回答（与 agentboot 同形）。`AgentSession` 记 `request` / `decision` 两种条目、在 `delegate` 事件上发 `request` / `decision`、等 5 分钟（`APPROVAL_WAIT_MS`）无人回答就拒绝、停止和结束时拒绝或记下没回答的、`scope: run` 让同一工具本次请求内不再问；没人能回答时（`approvals: deny`，命令行和 MCP 来的请求）立即拒绝。路由 `POST P/delegate/{id}/respond`（Node 与 Go），客户端 `respondDelegate`。
   - **Go 的执行接缝**：`AgentTurnRequests`（`Respond(requestID, AgentDecision)`），runner 的 turn 实现它就可以在 `Messages` 里发中立请求行；不实现的 turn 不会问。`agentfake` 有 `ASK <tool>`。
-  - **brief 与 lease**：`POST P/agent/brief`（宿主自己的 agent 拿到与内建运行相同的提示、系统提示和工具，不带本服务的脚本和命令行；`{dir, prompt, systemPrompt, allowedTools, addDirs}`），`POST|DELETE P/agent/lease[/{id}]`（core `agentLease.ts`：一次一个、内建运行时拒绝、HTTP 的 1 s–5 min 过期、进程内的不过期；持有期间内建运行与等 agent 的外部编辑都答 409 `agentHeld`，变化记为 agent 的）。Go 不需要 `Options.Agent` 就提供这两项（health `agentBrief` / `agentLease`），进程内宿主用 `Handler.Brief` / `Handler.Lease`。
+  - **brief 与 lease**：`POST P/agent/brief`（宿主自己的 agent 拿到与内建运行相同的提示、系统提示和工具，不带本服务的脚本和命令行；`{dir, prompt, systemPrompt, permissionMode, addDirs}`），`POST|DELETE P/agent/lease[/{id}]`（core `agentLease.ts`：一次一个、内建运行时拒绝、HTTP 的 1 s–5 min 过期、进程内的不过期；持有期间内建运行与等 agent 的外部编辑都答 409 `agentHeld`，变化记为 agent 的）。Go 不需要 `Options.Agent` 就提供这两项（health `agentBrief` / `agentLease`），进程内宿主用 `Handler.Brief` / `Handler.Lease`。
 - **第 4 期（已实施）**：独立版的审批卡，和宿主接管会话。
   - **审批卡**：编辑器来的请求在流式运行时带 `--permission-prompt-tool stdio`（`approvalsFor(source)`；命令行、MCP 来的请求和退回一次性运行时不带，仍由 CLI 直接拒绝），Claude Code 的 `can_use_tool` 经会话层变成 `request`；运行卡在记录上方、对话里的这一轮各画同一张卡（`agent/RequestCard.tsx`：工具名、它要做的事、agent 的理由，三个按钮：允许 / 本次请求都允许 / 拒绝），回答走 `respondDelegate`，答过之后卡变成记录里的一行（已允许、本次请求已允许、已拒绝、已被自动拒绝、等你决定）。UI 画布 “Conversation transcript” 的第 6 节画了它；`e2e/agent_requests.py`。
   - **宿主接管会话**：按 §6.5 实现：`DesignProvider` 的 `agent={{ session, slots }}`、编辑器的 `agentApi()`（`apps/editor/src/agentApi.ts`）、`useAgentSession`（`agentSession.ts`）、三个插槽（`RunFeed`、`ChatBody`、`RequestCard` 各查一次 `agentSlot`）；SDK 导出 `useAgentSession`、`AgentSessionView`、`AgentSlots`、`AgentSessionApi`、`DelegateEvent`，以及请求栏的注册契约 `ComposerFeature`、`ComposerContext`、`ComposerSlot`、`ComposerConfig`（`agent.composer`）。`apps/editor/test/agent_host.py` 用页面里的假会话检查：默认 UI 走宿主会话（发送、请求卡、回答、记录）、宿主的记录与请求卡插槽、`RunCard: null`、关项目退订、服务器从没被问到 agent 的路由。

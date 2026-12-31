@@ -33,30 +33,12 @@ type AgentRun struct {
 	Prompt       string // the first user message
 	SystemPrompt string // --append-system-prompt
 	Resume       string // --resume <session> when set; a new session otherwise
-	// The file boundary (.design/agent-scope.md). A runner passes every field
-	// as given and never widens it: no acceptEdits or bypassPermissions, no
-	// bare Read/Edit/Write rule, no tool beyond Tools.
-	// SettingSources is --setting-sources and is always "". Pass the flag with
-	// the empty value; leaving it out loads the user's, the project's and the
-	// local settings files, whose allow rules and hooks widen the boundary.
-	// With none loaded the runner passes what it needs from them itself (env,
-	// --model, an apiKeyHelper through --settings), never permissions or hooks.
-	SettingSources  string
-	PermissionMode  string     // --permission-mode: "default", so an edit needs an AllowedTools rule
-	Tools           []string   // --tools: the built-in tools that exist in the run
-	AllowedTools    []string   // --allowedTools: edit rules for the project folder, exact commands
-	DisallowedTools []string   // --disallowedTools: folders that never change
-	AddDirs         []string   // --add-dir: the format references the system prompt names (read-only)
-	Scope           AgentScope // what the handler refuses before anyone is asked; a runner may check it too
-}
-
-// AgentScope is a run's file boundary (core's AgentScope): absolute folders it
-// may read, may change, and must never change.
-type AgentScope struct {
-	Read  []string `json:"read"`
-	Write []string `json:"write"`
-	Deny  []string `json:"deny,omitempty"`
-	Files []string `json:"files,omitempty"` // single files, matched exactly, never their folder
+	// As in a Tingly Box Projects thread (.design/agent-scope.md): the runner
+	// starts Claude Code with these and the person's own Claude Code
+	// configuration (settings, CLAUDE.md, plugins, hooks, MCP) loaded, and adds
+	// no --setting-sources, --safe-mode, --tools or permission rules of its own.
+	PermissionMode string   // --permission-mode, as the request asks ("auto" unless it names another)
+	AddDirs        []string // --add-dir: the format references and references the system prompt names
 }
 
 // AgentTurn is a running turn. The runner ends it after Claude's final
@@ -79,10 +61,8 @@ type AgentTurn interface {
 // AgentTurnRequests is what a turn implements when its agent can stop to ask the
 // person (a tool it was not given, a question). Its Messages then carry each
 // request as a neutral line, {"td":1,"type":"request","request":{"id","kind":
-// "approval"|"ask","tool","input","reason","options","blockedPath","reasonType"}}
-// (blockedPath and reasonType: Claude Code's blocked_path and decision_reason_type,
-// which let a shell command that names no outside path run; without them a shell
-// ask is refused), and the handler answers with Respond. A turn without it never
+// "approval"|"ask","tool","input","reason","options"}} (what the permission
+// mode asks about), and the handler answers with Respond. A turn without it never
 // asks: what it would ask is refused.
 type AgentTurnRequests interface {
 	Respond(requestID string, d AgentDecision) error
@@ -288,13 +268,12 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 	refs := h.refDirs(name)
 	if run.json("agentBrief", h.briefInput(kind, name, abs, lang, req.AgentAsk, skills, refs), &brief) != nil ||
 		run.json("sessionFor", object{"req": req, "kept": string(kept)}, &resume) != nil ||
-		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner", "scope": brief.Scope}) != nil {
+		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner"}) != nil {
 		h.agents.putVM(run.core)
 		fail(w, 500, "writeFailed")
 		return
 	}
-	run.spec = AgentRun{Dir: abs, Prompt: brief.Prompt, SystemPrompt: brief.SystemPrompt, SettingSources: brief.SettingSources, PermissionMode: brief.PermissionMode, Tools: brief.Tools,
-		AllowedTools: brief.AllowedTools, DisallowedTools: brief.DisallowedTools, AddDirs: addDirs(skills, refs), Scope: brief.Scope}
+	run.spec = AgentRun{Dir: abs, Prompt: brief.Prompt, SystemPrompt: brief.SystemPrompt, PermissionMode: brief.PermissionMode, AddDirs: addDirs(skills, refs)}
 	h.agents.mu.Lock()
 	h.agents.runs[id] = run
 	h.agents.active[name]++

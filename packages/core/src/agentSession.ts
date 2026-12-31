@@ -12,7 +12,6 @@ import { decodeAgentLine, isCheck, parseCheck, type AgentDecision, type AgentEve
 import { countRuns, runsSince, type Verification } from './runs';
 import { answerEntry, decisionEntry, interjectionEntry, newConversationEntry, promptEntry, repeatsLastSay, requestEntry, sayEntry, thinkingEntry, toolResultEntry, toolUseEntry, type InterjectionState, type TranscriptEntry, type Turn } from './transcript';
 import { interjectNote } from './agentBrief';
-import { SCOPE_REFUSAL, scopeVerdict, type AgentScope } from './agentScope';
 
 // ---------------------------------------------------------------- the session
 
@@ -45,12 +44,6 @@ export interface AgentSessionConfig {
    * a request from the command line). Unset follows the source (`approvalsFor`).
    */
   approvals?: 'ask' | 'deny';
-  /**
-   * The run's file boundary (the brief's `scope`): a request to read or change a file outside it, or
-   * to use a tool whose reach on files cannot be told (a shell command, an unknown tool), is refused
-   * before anyone is asked, so no answer can widen it. Unset, only a tool that touches no file is asked about.
-   */
-  scope?: AgentScope;
 }
 
 /** Who can answer the agent's requests: a request from the editor has the person watching; one from the command line or MCP has no one. */
@@ -362,16 +355,7 @@ export class AgentSession {
   }
 
   private request(req: AgentRequest, now: number): void {
-    // the boundary first: neither "allow for this request" nor the person can let a call past it
-    if (req.kind === 'approval') {
-      const v = scopeVerdict(this.cfg.scope, req.tool, req.input, req);
-      if (!v.inside) {
-        this.append(requestEntry(req, now));
-        return this.decide(req, { allow: false, message: SCOPE_REFUSAL[v.why], by: 'auto' }, now, true);
-      }
-      // open to every run (the shell inside its folders, the web, MCP): answered at once, nothing to show the person
-      if (v.auto) return this.emit({ type: 'respond', requestId: req.id, decision: { allow: true, scope: 'once', by: 'auto' }, ...(req.input !== undefined ? { input: req.input } : {}) });
-    }
+    // what Claude Code asks about follows the run's permission mode (.design/agent-scope.md): no rule of ours comes first
     if (req.tool && this.allowedTools.has(req.tool)) {
       this.append(requestEntry(req, now));
       return this.decide(req, { allow: true, scope: 'run', by: 'auto' }, now, true);

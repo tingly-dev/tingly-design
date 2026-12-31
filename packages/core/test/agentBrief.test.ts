@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { agentBrief, agentPromptText, agentSystemText, agentTools, interjectNote, pageLinkNote } from '../src/agentBrief';
+import { agentBrief, agentPromptText, agentSystemText, interjectNote, pageLinkNote } from '../src/agentBrief';
 
 const base = { kind: 'slides' as const, project: 'deck', dir: '/p/deck', absProject: '/p/deck', skillFile: '/skills/slides/SKILL.md', replyLanguage: 'Answer in English.', ask: { prompt: 'Bigger title' } };
-
-describe('agentTools', () => {
-  const scope = { read: ['/skills'], write: ['/p/deck'] };
-  it('allows the edit rule for the project, never a bare file tool, then the web; the shell is left to Claude Code\'s path check', () => {
-    expect(agentTools(scope)).toEqual(['Edit(//p/deck/**)', 'WebFetch', 'WebSearch']);
-    expect(agentTools(scope)).not.toContain('Bash');
-    expect(agentTools(scope).some((t) => t.startsWith('Bash('))).toBe(false);
-  });
-});
 
 describe('agentBrief', () => {
   it('puts the backend notes before the new-project and page-link notes, and the request last', () => {
@@ -31,10 +22,8 @@ describe('agentBrief', () => {
     expect(b.systemPrompt).toContain('/skills/slides/SKILL.md');
     expect(b.systemPrompt).toContain('This build has no tingly-design command line');
     expect(b.systemPrompt).toContain('not available in this run: node scripts/new-project.mjs');
-    expect(b.allowedTools).toEqual(['Edit(//p/deck/**)', 'WebFetch', 'WebSearch']);
-    expect(b.tools).toEqual(['default']);
-    expect(b.permissionMode).toBe('default');
-    expect(b.scope).toEqual({ read: [], write: ['/p/deck'], deny: [] });
+    // as in a Tingly Box thread: the permission mode is the limit, auto unless the request names another
+    expect(b).toEqual({ prompt: b.prompt, systemPrompt: b.systemPrompt, permissionMode: 'auto' });
   });
   it('adds the image note and the check command when the backend has them', () => {
     const b = agentBrief({ ...base, kind: 'motion', kindTools: true, newProject: true, images: true, cli: 'node tingly-design.mjs' });

@@ -66,7 +66,7 @@ def main(shots=None):
         bar.fill('EDIT tabs/overview.md')
         bar.press('Enter')
         page.wait_for_function("observed.some(e => e.type === 'delegate' && e.state === 'done')")
-        events = page.evaluate("observed.filter(e => e.type === 'delegate').map(e => e.state + (e.step ? ':step' : '') + (e.stream ? ':stream' : '') + (e.session ? ':session' : ''))")
+        events = page.evaluate("observed.filter(e => e.type === 'delegate').map(e => e.state + (e.step || e.entry?.step ? ':step' : '') + (e.stream ? ':stream' : '') + (e.session ? ':session' : ''))")
         print(events, flush=True)
         assert events[0] == 'start' and events[-1] == 'done', events
         assert 'progress:session' in events and 'progress:step' in events and 'progress:stream' in events, events

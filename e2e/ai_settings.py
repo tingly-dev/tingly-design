@@ -67,8 +67,8 @@ async def main():
         await expect(claude.locator('input:not([type=checkbox])')).to_have_count(1)  # only the claude command's own field
         await expect(claude.locator('[data-claude-command] input')).to_have_count(1)
         await expect(claude.locator('[data-mode=box]')).to_contain_text('suggested')
-        # a delegated run starts clean unless this is ticked
-        await expect(claude.locator('[data-global-config] input')).not_to_be_checked()
+        # a delegated run loads the person's own Claude Code configuration, as in Tingly Box: no switch for it
+        await expect(claude.locator('[data-global-config]')).to_have_count(0)
         # with nothing saved and no host gateway, the endpoint is the local sign-in, and there is nothing to restore
         await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('Local sign-in')
         await expect(claude.locator('[data-claude-reset]')).to_have_count(0)
@@ -93,13 +93,12 @@ async def main():
         # ImageGen can take that token instead of asking for it again (a copy made when saved)
         await image.locator('[data-reuse]').click()
         await expect(image.locator('[data-reused]')).to_contain_text('Claude Code')
-        await claude.locator('[data-global-config] input').check()
         await shot(pg, '1b-tingly-box-profile.png')
         await dlg.get_by_role('button', name='Save').click()
         await expect(dlg).to_have_count(0)
         cfg = json.load(urllib.request.urlopen(BASE + '/api/ai-config'))
         check(cfg['claude']['mode'] == {'value': 'box', 'source': 'saved'} and cfg['claude']['launchUrl'].endswith('/tingly/claude_code:p1'), 'Claude Code is pointed at the Box profile')
-        check(cfg['claude']['seeGlobalConfig'] is True, 'the clean-run switch is saved')
+        check('seeGlobalConfig' not in cfg['claude'], 'there is no clean-run switch: the user\'s own Claude Code configuration always loads')
         check(cfg['image']['key'] == {'set': True, 'source': 'saved'}, 'the token was handed to ImageGen')
         check('box-token' not in json.dumps(cfg), 'no key in the response')
         await pg.locator('button[aria-label="AI model settings"]').click()
@@ -109,7 +108,6 @@ async def main():
         await expect(claude.locator('[data-claude-endpoint]')).to_contain_text('claude_code:p1')
         await expect(claude.locator('[data-endpoint-source-label]')).to_have_text('Saved here')
         await expect(claude.locator('[data-claude-reset]')).to_be_visible()
-        await expect(claude.locator('[data-global-config] input')).to_be_checked()
         # a custom Claude Code address: a bad one is refused, a live one is reachable through one GET, and no completion is spent
         await claude.locator('[data-mode=custom]').click()
         await claude.get_by_label('Claude Code Address').fill('ftp://nope')

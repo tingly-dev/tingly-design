@@ -60,7 +60,7 @@ export * from './looks';
 export * from './newWizard';
 export * from './activity';
 export * from './agentBrief';
-export * from './agentScope';
+export * from './agentPermission';
 export * from './agentDecode';
 export * from './agentLease';
 export * from './agentSession';

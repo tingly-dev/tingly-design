@@ -1,16 +1,16 @@
 import { experimentalOn } from './experimental';
-import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir, homedir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AgentSession, acquireLease, agentBrief, agentFolderName, agentMakesImages, referenceBrief, agentSkillName, claudeControlResponse, userClaudeCarry, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind, type UserClaudeCarry } from '@dc/core';
+import { AgentSession, acquireLease, agentBrief, agentFolderName, agentMakesImages, referenceBrief, agentSkillName, claudeControlResponse, connectionSettings, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind } from '@dc/core';
 import type { Language } from '@dc/i18n';
 import { replyLanguage } from './i18n';
 import { PROJECTS_DIR, ROOT } from './layout';
 import { linkedProjects, projectDir, readRefs, projectsIn, subsIn, type Reference } from './store';
 import { publish } from './hub';
 import { logDebug, logInfo, logWarn } from './log';
-import { aiResolved, claudeLaunch } from './aiconfig';
+import { claudeLaunch } from './aiconfig';
 import { spawnClaude, claudeCommand } from './claudeBin';
 import { recordTurn } from './transcript';
 import { createAgentWorkspace } from './agentWorkspace';
@@ -156,8 +156,8 @@ export function giveBackLease(project: string, id: string): boolean {
 export function hostBrief(project: string, ask: AgentAsk, kind: ProjectKind, lang: Language): AgentBrief & { dir: string; addDirs: string[] } {
   const dir = projectDir(project);
   const skills = join(ROOT, '.claude', 'skills');
-  const brief = agentBrief({ kind, project, dir, absProject: dir, skillFile: join(skills, agentSkillName(kind), 'SKILL.md'), ask, replyLanguage: replyLanguage(lang), kindTools: false, newProject: false, images: false, cli: null, readDirs: bothForms([skills]), writeDirs: bothForms([dir]).filter((d) => d !== dir), denyDirs: bothForms([skills]) });
-  // the host starts its agent with these and keeps `scope` on every request (.design/agent-scope.md)
+  const brief = agentBrief({ kind, project, dir, absProject: dir, skillFile: join(skills, agentSkillName(kind), 'SKILL.md'), ask, replyLanguage: replyLanguage(lang), kindTools: false, newProject: false, images: false, cli: null });
+  // the host starts its agent in the project folder with these, its own Claude Code configuration loaded (.design/agent-scope.md)
   return { ...brief, dir, addDirs: [skills] };
 }
 
@@ -200,7 +200,7 @@ export function forgetConversation(project: string): void {
 
 
 /** What a request tells Claude Code about the project's references (core's `referenceBrief`), each folder of projects read from the disk. */
-export function referenceArgs(own: string, refs: Reference[]): { note: string; dirs: string[]; closed: string[] } {
+export function referenceArgs(own: string, refs: Reference[]): { note: string; dirs: string[] } {
   return referenceBrief(
     own,
     refs.flatMap((r) =>
@@ -218,82 +218,24 @@ function subNote(abs: string): string {
 }
 
 
-/** Each folder or file as given and, when a link leads elsewhere, as it really is (one that cannot be read stays as given). */
-export function bothForms(dirs: string[]): string[] {
-  const out = new Set<string>();
-  for (const d of dirs) {
-    out.add(d);
-    try {
-      out.add(realpathSync(d));
-    } catch {
-      // not there (yet): nothing to resolve
-    }
-  }
-  return [...out];
+/** The folders a run works with (`--add-dir`): the project (and a linked project's real folder), the format references, the references. */
+export function runDirs(absProject: string, skills: string, refDirs: string[], linked?: string): string[] {
+  return [...new Set([absProject, ...(linked ? [linked] : []), skills, ...refDirs])];
 }
 
-/**
- * The folders of a delegated run's boundary: it changes the project's folder (and a linked project's
- * real one), reads the format references and the references, and never changes a referenced project,
- * the format references or the product's own source.
- */
-export function scopeFolders(absProject: string, skills: string, refs: { dirs: string[]; closed: string[] }, linked?: string): { readDirs: string[]; writeDirs: string[]; denyDirs: string[] } {
-  const deny = [...refs.closed, skills];
-  // the product's own source, should a project ever sit inside the repository
-  for (const d of ['apps', 'packages', 'scripts', 'e2e', 'evals', '.design', '.claude', 'docs', 'site']) {
-    const p = join(ROOT, d);
-    if (absProject !== p && !absProject.startsWith(p + sep)) deny.push(p);
-  }
-  // Claude Code matches a rule against the path with links resolved: each folder goes in as given and as it really is
-  return { readDirs: bothForms([skills, ...refs.dirs]), writeDirs: bothForms([absProject, ...(linked ? [linked] : [])]).filter((d) => d !== absProject), denyDirs: bothForms(deny) };
-}
-
-/** The person's Claude Code folder, where their settings and global CLAUDE.md are. */
-const claudeHome = (env: NodeJS.ProcessEnv): string => env.CLAUDE_CONFIG_DIR || join(env.HOME || env.USERPROFILE || homedir(), '.claude');
-
-const readText = (file: string): string => {
-  try {
-    return readFileSync(file, 'utf8');
-  } catch {
-    return '';
-  }
-};
-
-/**
- * What a run takes from the person's own Claude Code setup, which it no longer loads itself
- * (core's `userClaudeCarry`), and their global CLAUDE.md when they asked for it to apply.
- */
-export function claudeUserSetup(env: NodeJS.ProcessEnv, ownConnection: boolean, seeGlobal: boolean): UserClaudeCarry & { memory: string } {
-  const dir = claudeHome(env);
-  return { ...userClaudeCarry(readText(join(dir, 'settings.json')), ownConnection), memory: seeGlobal ? readText(join(dir, 'CLAUDE.md')).trim() : '' };
-}
-
-/** The environment of a run: this server's, the person's settings' over it, the chosen connection over both. */
-export function claudeRunEnv(env: NodeJS.ProcessEnv, user: { env: Record<string, string> }, launch: { env: Record<string, string>; unset: string[] }): NodeJS.ProcessEnv {
+/** The environment of a run: this server's, without what the chosen connection replaces, with that connection over it. */
+export function claudeRunEnv(env: NodeJS.ProcessEnv, launch: { env: Record<string, string>; unset: string[] }): NodeJS.ProcessEnv {
   const drop = new Set(['DC_PNG_WORKER_KEY', 'DC_PNG_CALLER_KEY', ...launch.unset]);
-  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => !drop.has(k))), ...user.env, ...launch.env };
+  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => !drop.has(k))), ...launch.env };
 }
 
 /**
- * Claude Code's options for a brief's file boundary (.design/agent-scope.md): `default` permission mode,
- * only the brief's tools, its edit rules and denials, and every folder it may read added. The folder
- * Claude Code runs in is the run's own and is not part of it.
+ * Claude Code's options for a brief (.design/agent-scope.md): its permission mode and every folder it
+ * works with added. Nothing else: as in a Tingly Box Projects thread, the person's own settings,
+ * CLAUDE.md, plugins, hooks and MCP load, and the mode is what asks before acting.
  */
-export function claudeScopeArgs(brief: Pick<AgentBrief, 'settingSources' | 'permissionMode' | 'tools' | 'allowedTools' | 'disallowedTools' | 'scope'>, absProject: string): string[] {
-  const dirs = [...new Set([absProject, ...brief.scope.write, ...brief.scope.read])];
-  return [
-    // no settings file of anyone's: its permission rules and hooks would widen the boundary
-    `--setting-sources=${brief.settingSources}`,
-    '--permission-mode',
-    brief.permissionMode,
-    // only the file tools (and the shell for the exact commands) exist in the run
-    '--tools',
-    brief.tools.join(','),
-    // one comma-joined list: Claude Code splits it outside parentheses, so a folder's comma or space stays in its rule
-    ...(brief.allowedTools.length ? ['--allowedTools', brief.allowedTools.join(',')] : []),
-    ...(brief.disallowedTools.length ? ['--disallowedTools', brief.disallowedTools.join(',')] : []),
-    ...dirs.flatMap((d) => ['--add-dir', d]),
-  ];
+export function claudeLaunchArgs(brief: Pick<AgentBrief, 'permissionMode'>, dirs: string[]): string[] {
+  return ['--permission-mode', brief.permissionMode, ...dirs.flatMap((d) => ['--add-dir', d])];
 }
 
 export function startDelegate(project: string, req: DelegateRequest, kind: ProjectKind = 'design', lang: Language = 'en', imageOn = false): string {
@@ -308,27 +250,23 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   // a Markdown file opened on its own: the doc's own folder and that one file, never the file's folder (store/fileDocs.ts)
   const fileDoc = fileDocOf(project);
   const images = !fileDoc && imageOn && agentMakesImages(kind);
-  const refs = fileDoc ? { dirs: [], closed: [], note: '' } : referenceArgs(absProject, readRefs(project));
+  const refs = fileDoc ? { dirs: [], note: '' } : referenceArgs(absProject, readRefs(project));
   // soundtrack scores are in trial: only while they are on does the run hear of them (`.design/music-score.md` §12)
   const scoreNote = !fileDoc && kind === 'motion' && experimentalOn.score() ? `Soundtrack: this deployment can play music you write as a score. For background music under the piece, read ${join(ROOT, '.claude', 'skills', 'motion', 'reference', 'score.md')} first, then write scores/<id>.score.json and add it to motion.json's audio as a clip whose src is that file. Without a request for music, do not add any.` : '';
   const notes = fileDoc ? [fileDocNote(fileDoc.file)] : [refs.note, subNote(absProject), scoreNote];
-  // the run's file boundary (.design/agent-scope.md): it changes only this project's folder (and a file doc's one file) and reads only what it is given
-  const folders = scopeFolders(absProject, join(ROOT, '.claude', 'skills'), refs, fileDoc ? undefined : linkedProjects().get(project));
-  const brief = agentBrief({ kind, project, dir, absProject, skillFile, ask: req, replyLanguage: replyLanguage(lang), notes, kindTools: true, newProject: !fileDoc, images, cli, ...folders, ...(fileDoc ? { files: bothForms([fileDoc.file]) } : {}) });
+  // the folders it works with; what it may do there is the permission mode's (.design/agent-scope.md)
+  const dirs = runDirs(absProject, join(ROOT, '.claude', 'skills'), refs.dirs, fileDoc ? undefined : linkedProjects().get(project));
+  const brief = agentBrief({ kind, project, dir, absProject, skillFile, ask: req, replyLanguage: replyLanguage(lang), notes, kindTools: true, newProject: !fileDoc, images, cli });
   const promptText = brief.prompt;
 
   // On Windows cmd.exe cannot carry the multi-line prompt or system prompt in an argument: the prompt goes on
   // stdin and the system prompt in a file (.design/claude-locate.md §3.1). Elsewhere the one-shot argv form is
   // unchanged; streaming input always takes the prompt on stdin.
   const winText = process.platform === 'win32';
-  const seeGlobal = aiResolved().claude.seeGlobalConfig;
   const launch = claudeLaunch();
-  const user = claudeUserSetup(process.env, launch.own, seeGlobal);
-  // the person's global instructions, when they asked for them: with no setting source loaded they go in by hand
-  const systemText = user.memory ? `${brief.systemPrompt}\n\nThe person's own global instructions (their CLAUDE.md):\n${user.memory}` : brief.systemPrompt;
+  const systemText = brief.systemPrompt;
   let systemFile: string | null = null;
-  // a CLAUDE.md can be longer than one argument may be, so it rides in the file too
-  if (winText || user.memory) {
+  if (winText) {
     try {
       systemFile = join(tmpdir(), `dc-claude-system-${randomUUID()}.txt`);
       writeFileSync(systemFile, systemText, 'utf8');
@@ -345,20 +283,20 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     '--output-format',
     'stream-json',
     '--verbose',
-    ...claudeScopeArgs(brief, absProject),
+    ...claudeLaunchArgs(brief, dirs),
     systemFile ? '--append-system-prompt-file' : '--append-system-prompt',
     systemFile ?? systemText,
   ];
-  // a clean run by default: no CLAUDE.md, skills, plugins or MCP servers. The settings dialog can hand them back.
-  if (!seeGlobal) args.push('--safe-mode');
-  const model = launch.model || user.model;
+  const model = launch.model;
   if (model) args.push('--model', model);
-  // only the commands that produce credentials, in a file outside the run's folder: a command line is readable by others
+  // a connection chosen here must win over the person's settings.json env, which beats the process environment:
+  // `--settings` beats both. A file outside the run's folder, readable by them only: a command line is readable by others
+  const connection = connectionSettings(launch);
   let settingsFile: string | null = null;
-  if (user.settings) {
+  if (connection) {
     try {
       settingsFile = join(tmpdir(), `dc-claude-settings-${randomUUID()}.json`);
-      writeFileSync(settingsFile, JSON.stringify(user.settings), { encoding: 'utf8', mode: 0o600 });
+      writeFileSync(settingsFile, JSON.stringify(connection), { encoding: 'utf8', mode: 0o600 });
       args.push('--settings', settingsFile);
     } catch {
       settingsFile = null;
@@ -370,8 +308,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     if (mode === 'oneshot' && !winText) a.splice(1, 0, promptText);
     else if (mode === 'stream') {
       a.push('--input-format', 'stream-json', '--replay-user-messages', '--include-partial-messages');
-      // every ask comes to the session: it answers what is open to every run (a shell command inside the
-      // folders), refuses what is outside, and puts the rest to the person when one watches (.design/agent-scope.md)
+      // what the permission mode asks about comes to the session, which puts it to the person when one watches (.design/agent-scope.md)
       a.push('--permission-prompt-tool', 'stdio');
     }
     if (resumeId) a.push('--resume', resumeId);
@@ -383,7 +320,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   const source = req.source === 'cli' || req.source === 'mcp' ? req.source : 'editor';
   const started = Date.now();
   // the turn's rules (attempts, messages sent into it, its record and events) are core's; this is only the I/O
-  const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin', scope: brief.scope });
+  const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin' });
   const meta = { run: id, project, kind, model: model || 'default', promptChars: req.prompt.length, attachments: req.attachments?.length ?? 0, continued: !!resume };
   busyIn(project);
 
@@ -497,7 +434,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     try {
       c = spawnClaude(claudeCommand().path ?? 'claude', argsFor(mode, resumeId), {
         cwd: workspace.dir,
-        env: { ...claudeRunEnv(process.env, user, launch), DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' },
+        env: { ...claudeRunEnv(process.env, launch), DC_PROJECTS: PROJECTS_DIR, DC_PROJECT_ARG: 'name' },
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (e) {

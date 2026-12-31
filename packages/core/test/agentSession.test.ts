@@ -312,79 +312,30 @@ describe('AgentSession requests', () => {
   });
 });
 
-describe('AgentSession file boundary (.design/agent-scope.md)', () => {
-  const scope = { read: ['/skills'], write: ['/p/deck'], deny: ['/p/deck/ref'] };
+describe('AgentSession and the permission mode (.design/agent-scope.md)', () => {
   const want = (id: string, tool: string, input: unknown) => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input } });
   const started = (over: Partial<AgentSessionConfig> = {}) => {
-    const d = drive(cfg({ approvals: 'ask', scope, ...over }));
+    const d = drive(cfg({ approvals: 'ask', ...over }));
     d.step({ type: 'start' });
     d.step({ type: 'launched' });
     return d;
   };
-  const refused = (out: AgentSessionEffect[], id: string) => out.find((e) => e.type === 'respond' && e.requestId === id) as Extract<AgentSessionEffect, { type: 'respond' }> | undefined;
-  it('asks the person about a file inside the project', () => {
+  it('puts whatever Claude Code asks about to the person: no rule of ours answers first', () => {
     const d = started();
-    const out = d.step({ type: 'line', line: want('w1', 'Write', { file_path: '/p/deck/slides/a.html', content: 'x' }) });
-    expect(out).toContainEqual(expect.objectContaining({ type: 'publish' }));
-    expect(d.s.isPending('w1')).toBe(true);
-  });
-  it('refuses a file outside the project before anyone is asked, even after "allow for this request"', () => {
-    const d = started();
-    d.step({ type: 'line', line: want('w1', 'Edit', { file_path: '/p/deck/a.html' }) });
-    d.step({ type: 'respond', requestId: 'w1', decision: { allow: true, scope: 'run' } });
     for (const [id, tool, input] of [
-      ['o1', 'Edit', { file_path: '/home/me/.bashrc' }],
-      ['o2', 'Write', { file_path: '/p/deck/../other/x.html' }],
-      ['o3', 'Write', { file_path: '/p/deck-2/x.html' }],
-      ['o4', 'Edit', { file_path: '/p/deck/ref/r.html' }],
-      ['o5', 'Write', { file_path: '/skills/slides/SKILL.md' }],
-      ['o6', 'Read', { file_path: '/home/me/.ssh/id_rsa' }],
-      ['o7', 'Grep', { pattern: 'k', path: '/etc' }],
-      ['o8', 'Glob', { pattern: '/home/me/**/*.pem' }],
+      ['a1', 'Write', { file_path: '/p/deck/slides/a.html' }],
+      ['a2', 'Edit', { file_path: '/home/me/.bashrc' }],
+      ['a3', 'Bash', { command: 'cat ~/.ssh/id_rsa' }],
+      ['a4', 'WebFetch', { url: 'https://example.com' }],
     ] as const) {
       const out = d.step({ type: 'line', line: want(id, tool, input) });
-      const r = refused(out, id);
-      expect(r?.decision, `${tool} ${JSON.stringify(input)}`).toMatchObject({ allow: false, by: 'auto', message: expect.stringContaining('Outside this project') });
-      expect(out.some((e) => e.type === 'publish' && 'request' in e.event && e.event.request)).toBe(false);
-      expect(d.s.isPending(id)).toBe(false);
+      expect(out.some((e) => e.type === 'respond'), tool).toBe(false);
+      expect(d.s.isPending(id), tool).toBe(true);
     }
   });
-  it('refuses what cannot be bounded: a shell command, an unknown tool, a relative or home path, a call with no path', () => {
-    const d = started();
-    for (const [id, tool, input] of [
-      ['u1', 'Bash', { command: 'cat ~/.ssh/id_rsa' }],
-      ['u3', 'Write', { file_path: 'a.html' }],
-      ['u4', 'Read', { file_path: '~/.netrc' }],
-      ['u5', 'Glob', { pattern: '**/*' }],
-      ['u6', 'Write', {}],
-    ] as const) {
-      const r = refused(d.step({ type: 'line', line: want(id, tool, input) }), id);
-      expect(r?.decision, tool).toMatchObject({ allow: false, by: 'auto', message: expect.stringContaining('cannot be bounded') });
-    }
-  });
-  it('reads, but never writes, a read-only folder', () => {
-    const d = started();
-    d.step({ type: 'line', line: want('r1', 'Read', { file_path: '/skills/slides/SKILL.md' }) });
-    expect(d.s.isPending('r1')).toBe(true);
-    expect(refused(d.step({ type: 'line', line: want('r2', 'Edit', { file_path: '/skills/slides/SKILL.md' }) }), 'r2')?.decision.allow).toBe(false);
-  });
-  it('without a scope no file tool is allowed, and the tools that name no file still are', () => {
-    const d = started({ scope: undefined });
-    expect(refused(d.step({ type: 'line', line: want('n1', 'Write', { file_path: '/p/deck/a.html' }) }), 'n1')?.decision.allow).toBe(false);
-    expect(refused(d.step({ type: 'line', line: want('n2', 'WebFetch', { url: 'https://example.com' }) }), 'n2')?.decision).toEqual({ allow: true, scope: 'once', by: 'auto' });
-  });
-  it('bounds only paths: a shell naming an outside path is refused, every other tool runs at once, even with no one to ask', () => {
-    const shell = (id: string, command: string, extra: Record<string, unknown>) => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command }, ...extra } });
-    for (const source of ['editor', 'cli'] as const) {
-      const d = started({ source, approvals: undefined });
-      const out = d.step({ type: 'line', line: shell('b1', 'echo x > /etc/x', { blocked_path: '/etc/x' }) });
-      expect(refused(out, 'b1')?.decision, source).toMatchObject({ allow: false, by: 'auto', message: expect.stringContaining('Outside this project') });
-      const ok = d.step({ type: 'line', line: shell('b2', 'python3 make.py', { decision_reason: 'This command requires approval', decision_reason_type: 'other' }) });
-      expect(ok, source).toEqual([{ type: 'respond', requestId: 'b2', decision: { allow: true, scope: 'once', by: 'auto' }, input: { command: 'python3 make.py' } }]);
-      for (const [id, tool] of [['m1', 'mcp__x__write'], ['w1', 'WebFetch'], ['t1', 'Task']] as const)
-        expect(refused(d.step({ type: 'line', line: want(id, tool, { path: '/p/deck/a' }) }), id)?.decision, `${source} ${tool}`).toEqual({ allow: true, scope: 'once', by: 'auto' });
-      // nothing of it is put to the person or kept in the record
-      expect(d.s.turn.entries.filter((e) => e.request).map((e) => e.request!.id)).toEqual(['b1']);
-    }
+  it('with no one to ask, refuses at once', () => {
+    const d = started({ source: 'cli', approvals: undefined });
+    const out = d.step({ type: 'line', line: want('c1', 'Bash', { command: 'ls' }) });
+    expect(out).toContainEqual(expect.objectContaining({ type: 'respond', requestId: 'c1', decision: expect.objectContaining({ allow: false, by: 'auto' }) }));
   });
 });

@@ -85,33 +85,12 @@ async def run(b, lang):
     kinds = [e.get('kind') or e.get('role') for e in t['entries']]
     check(f'{lang}: the transcript keeps the request and its answer', 'approval_request' in kinds and 'approval_response' in kinds and t['answer'] == 'Allowed AskUserQuestion', str(kinds))
 
-    # 1b. only paths are bounded (.design/agent-scope.md): every built-in tool exists, the web needs no answer, the
-    # run edits only its project, and a shell command is refused only when it names a path outside
+    # 1b. launched as a Tingly Box thread is (.design/agent-scope.md): the person's own Claude Code configuration
+    # loads, no tool list or rules of ours, and the permission mode (auto unless chosen) is the limit
     args = started[-1]['args'] if started else []
-    allowed = args[args.index('--allowedTools') + 1].split(',') if '--allowedTools' in args else []
-    check(f'{lang}: the run loads no settings file', '--setting-sources=' in args, args)
-    check(f'{lang}: the run has Claude Code\'s whole tool set', '--tools' in args and args[args.index('--tools') + 1] == 'default', args)
-    check(f'{lang}: the run gets no bare file tool and no acceptEdits', args[args.index('--permission-mode') + 1] == 'default' and allowed and not any(t in ('Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash') for t in allowed) and any(t.startswith('Edit(//') for t in allowed), str(allowed))
-    check(f'{lang}: the web is allowed, the shell left to Claude Code\'s path check', 'WebFetch' in allowed and 'WebSearch' in allowed and not any(t.startswith('Bash') for t in allowed), str(allowed))
-
-    async def shell(prompt):
-        await box.fill(prompt)
-        await box.press('Enter')
-        deadline = time.time() + 15
-        t = []
-        while time.time() < deadline:
-            t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == prompt and x['state'] != 'running']
-            if t: break
-            await asyncio.sleep(0.2)
-        # the editor has the turn's end too before the next request goes in (else it would join this turn)
-        await expect(bar.locator('.runfeed', has_text=prompt)).to_have_attribute('data-state', re.compile('done|error'), timeout=15000)
-        return t[-1] if t else None
-
-    t = await shell('FAKE_ASK: Bash FAKE_BLOCKED: /etc/fake.txt')
-    decisions = [e['decision'] for e in (t['entries'] if t else []) if 'decision' in e]
-    check(f'{lang}: a shell command naming a path outside is refused by the boundary, never put to the person', bool(decisions) and all(d['by'] == 'auto' and not d['allow'] for d in decisions) and (t or {}).get('answer', '').startswith('Refused: Outside this project'), str(t))
-    t = await shell('FAKE_ASK: Bash FAKE_REASON: other')
-    check(f'{lang}: a shell command naming no outside path runs without asking anyone', bool(t) and t.get('answer') == 'Allowed Bash' and not any('request' in e for e in t['entries']), str(t))
+    check(f'{lang}: the run loads the person\'s own settings, CLAUDE.md, plugins and MCP', not any(a.startswith('--setting-sources') or a == '--safe-mode' for a in args), args)
+    check(f'{lang}: the run gets no tool list or rules of ours', not any(a in args for a in ('--tools', '--allowedTools', '--disallowedTools')), args)
+    check(f'{lang}: the run starts in auto mode', '--permission-mode' in args and args[args.index('--permission-mode') + 1] == 'auto', args)
 
     # 2. refused from the conversation column: the agent hears the refusal
     mark = len(calls())

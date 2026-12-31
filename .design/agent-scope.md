@@ -1,6 +1,6 @@
 # Agent 运行的权限：照 Tingly Box，用权限模式来管
 
-已决定，实施中（#1132）：设计 agent 启动 Claude Code 的方式和 Tingly Box（TB）Projects 的线程一致，基本全部放开；权限上的限制由请求栏里的**权限模式切换**来体现，TD 不再额外加规则。core 一处实现，Node 内建运行、Go `Options.Agent`、`agent/brief` 宿主契约共用。上一版“工具全部放开、只保留路径边界”（#1124）被本版取代，见文末“已取代”。
+已实施（#1132；请求栏的模式切换实施中）：设计 agent 启动 Claude Code 的方式和 Tingly Box（TB）Projects 的线程一致，基本全部放开；权限上的限制由请求栏里的**权限模式切换**来体现，TD 不再额外加规则。core 一处实现，Node 内建运行、Go `Options.Agent`、`agent/brief` 宿主契约共用。上一版“工具全部放开、只保留路径边界”（#1124）被本版取代，见文末“已取代”。
 
 ## 问题
 

@@ -31,7 +31,7 @@ describe('a host agent', () => {
   it('gets the brief a built-in run would get, without this server\'s scripts or command line', async () => {
     const r = await call('POST', `${P}/agent/brief`, { prompt: 'Make the title bigger', file: 'Main.dc.html' });
     expect(r.status).toBe(200);
-    const b = r.body as { prompt: string; systemPrompt: string; allowedTools: string[]; tools: string[]; permissionMode: string; scope: { read: string[]; write: string[] }; addDirs: string[]; dir: string };
+    const b = r.body as { prompt: string; systemPrompt: string; permissionMode: string; addDirs: string[]; dir: string };
     expect(b.prompt).toMatch(/^Canvas folder: .*demo\//);
     expect(b.prompt).toContain('The person is looking at the artboard');
     expect(b.prompt).toContain('Project settings now');
@@ -39,14 +39,9 @@ describe('a host agent', () => {
     expect(b.prompt).not.toContain('New projects.');
     expect(b.systemPrompt).toContain(join(REPO, '.claude/skills/dc-canvas/SKILL.md'));
     expect(b.systemPrompt).toContain('This build has no tingly-design command line');
-    // the file boundary a host keeps (.design/agent-scope.md): edits only in the project, nothing bare
-    // (the project folder as given first, then as it really is when a link leads there)
-    expect(b.allowedTools[0]).toBe(`Edit(/${b.dir.replace(/\/$/, '')}/**)`);
-    expect(b.allowedTools.filter((t) => !['WebFetch', 'WebSearch'].includes(t)).every((t) => /^Edit\(\/\/.+\/\*\*\)$/.test(t))).toBe(true);
-    expect(b.tools).toEqual(['default']);
-    expect(b.permissionMode).toBe('default');
-    expect(b.scope.write[0]).toBe(b.dir.replace(/\/$/, ''));
-    expect(b.scope.read).toEqual(b.addDirs);
+    // as a Tingly Box thread starts (.design/agent-scope.md): the permission mode and the folders, no rules of ours
+    expect(Object.keys(b).sort()).toEqual(['addDirs', 'dir', 'permissionMode', 'prompt', 'systemPrompt']);
+    expect(b.permissionMode).toBe('auto');
     expect(b.addDirs).toEqual([join(REPO, '.claude/skills')]);
     expect((await call('POST', `${P}/agent/brief`, { prompt: ' ' })).status).toBe(400);
   });

@@ -23,8 +23,8 @@ type AgentRun struct {
 	Prompt       string   // 第一条用户消息
 	SystemPrompt string   // --append-system-prompt
 	Resume       string   // 非空：--resume <session>
-	AllowedTools []string // 项目目录的 Edit(//…/**)；另有 PermissionMode、Tools、DisallowedTools、Scope（agent-scope.md）
-	AddDirs      []string // 格式参考（skills）所在目录
+	PermissionMode string   // --permission-mode：请求选的模式，缺省 auto（agent-scope.md）
+	AddDirs        []string // 格式参考（skills）所在目录和引用
 }
 type AgentTurn interface {
 	Messages() <-chan json.RawMessage // Claude Code stream-json 的每一行输出，轮次结束时关闭
@@ -46,7 +46,7 @@ type AgentTurn interface {
   - 插话：`Send` 成功 → `sent`，回显（`isReplay`）或本轮 `result` → `read`；收不下 → `queued`，本轮正常结束后作为同一会话的下一轮运行；停止或失败的轮次不代发。
   - 运行中的项目：监视器把文件变化记为 `claude`（结束后 1.5 s 宽限），回收项目返回 409 `projectBusy`。并发再发起与 Node 一样各自独立运行。
 - 每个请求从 `agents.vms`（最多留两个、启动时预热一个）取一个 Goja VM，同一个 VM 先算 brief 和要续接的会话，再放这一轮的会话，轮次结束后放回。
-- 审批：runner 的 turn 实现 `AgentTurnRequests` 时，`Messages` 里可以有中立请求行 `{"td":1,"type":"request","request":{…}}`，编辑器回答经 `POST P/delegate/{id}/respond` 到 `Respond`；先经路径闸门（`.design/agent-scope.md`）：Web、MCP、Task 等直接放行，路径在外的拒绝，等人回答的（提问、计划）编辑器来的问人、命令行和 MCP 来的立即拒绝。shell 的请求要带 `blockedPath`、`reasonType`（Claude Code 的 `blocked_path`、`decision_reason_type`），否则看不出范围的命令被拒。没实现它的 runner 不会问。
+- 审批：runner 的 turn 实现 `AgentTurnRequests` 时，`Messages` 里可以有中立请求行 `{"td":1,"type":"request","request":{…}}`，编辑器回答经 `POST P/delegate/{id}/respond` 到 `Respond`；问什么由权限模式决定（`.design/agent-scope.md`），TD 不先拦：编辑器来的问人，命令行和 MCP 来的立即拒绝。没实现它的 runner 不会问。
 - 宿主自己的 agent：`Handler.Brief` / `Handler.Lease` 与 `P/agent/brief`、`P/agent/lease` 不需要 `Options.Agent`（[agent-host-integration.md](./agent-host-integration.md) §9.1 第 3 期）。
 - 工作目录固定为项目目录（`ProjectsDir` 的真实路径 + 已校验名），与“在目录里用 Claude Code”一致；Node 另用一个临时工作区是为了避开产品仓库的 CLAUDE.md，Go 没有这个问题。
 - 鉴权、项目名与路径校验沿用现有路由；无 Runner 时这些路由都不注册（404）。health 的 `agent` 与 `claudeCli` 随 Runner 为真。
