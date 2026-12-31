@@ -252,6 +252,7 @@ func (h *Handler) registerAgentHost(mux *http.ServeMux) {
 				return
 			}
 		}
+		h.pending.sent(r.PathValue("p"), attachmentPaths(ask.Attachments))
 		project := r.PathValue("p")
 		dir, _, err := h.openProject(project)
 		if err != nil {

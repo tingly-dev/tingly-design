@@ -5,6 +5,9 @@ import { ASSET_TYPES, HttpError, assetType, entryRel, entryType, listAssets, lis
 import { isPptxImportPath } from '@dc/core';
 import { publish } from '../hub';
 import { afterDsChange } from './shared';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { discardPendingUpload, notePendingUpload } from '../pendingUploads';
 
 const MAX_ASSET = 20 * 1024 * 1024;
 
@@ -66,10 +69,22 @@ export function registerAssets(app: Hono): void {
       const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
       rel = `${dir ?? 'assets'}/${stem}-${hash}.${ext}`;
     }
+    // a request's attachment: remembered until a request sends it, so one never sent is cleaned up
+    const created = dir === 'uploads' && !existsSync(join(projectDir(p), rel));
     await writeAsset(p, rel, bytes);
+    if (created) notePendingUpload(p, rel);
     publish(p, { type: 'assets', path: rel });
     await afterDsChange(p, 'human', rel);
-    return c.json({ path: rel, size: bytes.length, type: assetType(rel) });
+    return c.json({ path: rel, size: bytes.length, type: assetType(rel), ...(dir === 'uploads' && { created }) });
+  });
+
+  /** Take back an attachment the request bar uploaded and never sent; anything else (sent, or there before) stays. */
+  app.delete('/api/projects/:p/uploads', async (c) => {
+    const p = c.req.param('p');
+    projectDir(p);
+    const rel = c.req.query('path') ?? '';
+    if (!isUploadPath(rel)) throw new HttpError(400, 'notAssetPath', { path: rel });
+    return c.json({ removed: await discardPendingUpload(p, rel) });
   });
 
   /**

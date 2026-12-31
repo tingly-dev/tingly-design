@@ -665,6 +665,17 @@ describe('assets, uploads and the files pane', () => {
     expect(attached.type).toContain('text/plain');
     expect(attached.size).toBe(5);
 
+    // an attachment the request bar uploaded and never sent can be taken back, once; one there before cannot
+    const again = await json<{ created?: boolean }>(await httpBytes('POST', `/api/projects/${p}/assets?dir=uploads&name=note.txt`, new TextEncoder().encode('hello')), 'attach it again');
+    expect(again.created).toBe(false);
+    const fresh = await json<{ path: string; created?: boolean }>(await httpBytes('POST', `/api/projects/${p}/assets?dir=uploads&name=draft.txt`, new TextEncoder().encode('draft only')), 'attach a draft file');
+    expect(fresh.created).toBe(true);
+    const discard = (path: string) => http('DELETE', `/api/projects/${p}/uploads?path=${encodeURIComponent(path)}`);
+    expect(await json<{ removed: boolean }>(await discard(fresh.path), 'discard the draft file')).toEqual({ removed: true });
+    expect((await http('GET', `/api/projects/${p}/raw/${fresh.path}`)).status).toBe(404);
+    expect(await json<{ removed: boolean }>(await discard(fresh.path), 'discard it twice')).toEqual({ removed: false });
+    expect((await discard('canvas.json')).status).toBe(400);
+
     const cannot = await httpBytes('PUT', `/api/projects/${p}/uploads?path=${encodeURIComponent('assets/evil.png')}`, PNG);
     expect(cannot.status).toBe(400);
     expect(await cannot.json()).toMatchObject({ code: 'cannotKeep' });

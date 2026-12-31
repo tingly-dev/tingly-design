@@ -392,7 +392,10 @@ export interface ApiClient {
   restoreVersion(p: string, id: string): Promise<VersionRestore>;
 
   // ---- assets, uploads and the files pane
-  upload(p: string, file: File, dir?: string): Promise<{ path: string; size: number; type: string }>;
+  /** `created` (uploads/ only): this upload wrote the file, rather than finding the same bytes there */
+  upload(p: string, file: File, dir?: string): Promise<{ path: string; size: number; type: string; created?: boolean }>;
+  /** take back an attachment uploaded for a request and never sent; `removed` is false for anything else (sent, or there before) */
+  discardUpload(p: string, path: string): Promise<{ removed: boolean }>;
   keepUpload(p: string, path: string, bytes: Uint8Array): Promise<{ path: string; size: number }>;
   assets(p: string): Promise<{ path: string; size: number }[]>;
   entries(p: string): Promise<{ entries: { path: string; size: number; mtime: number }[] }>;

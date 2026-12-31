@@ -14,11 +14,11 @@ export const isFileDoc = (d: DocJson): boolean => typeof d.file === 'string';
 
 /** What reaches past the file: the editor leaves these out, and the server refuses them anyway (`routes/markdownFile.ts`). */
 const CAPS: (keyof BackendCapabilities)[] = [
-  'createProject', 'duplicateProject', 'renameProject', 'trashProject', 'entries', 'assetList', 'upload', 'keepUpload', 'git',
+  'createProject', 'duplicateProject', 'renameProject', 'trashProject', 'entries', 'assetList', 'upload', 'keepUpload', 'discardUpload', 'git',
   'archive', 'archiveFull', 'importArchive', 'importClaudeDesign', 'claudeDesign', 'linkedPages', 'query', 'templates', 'content', 'convertMotion',
 ];
 const METHODS = [
-  'createProject', 'duplicateProject', 'trashProject', 'patchProject', 'upload', 'keepUpload', 'entries', 'entryBytes', 'assets', 'git', 'stages',
+  'createProject', 'duplicateProject', 'trashProject', 'patchProject', 'upload', 'keepUpload', 'discardUpload', 'entries', 'entryBytes', 'assets', 'git', 'stages',
   'commit', 'restoreStage', 'archive', 'importArchive', 'claudeDesign', 'linkSources', 'linkCheck', 'linkPage', 'linkPoster', 'linkRefresh',
   'linkUndo', 'linkUnlink', 'convertMotion', 'query', 'references', 'setReferences', 'imageState', 'setImageState',
 ];

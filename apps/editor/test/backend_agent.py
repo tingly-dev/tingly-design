@@ -91,7 +91,7 @@ def main(shots=None):
             page.locator('[data-pane=chat]').click()
         expect(page.locator('.chat-pane .turn')).to_have_count(1)
         expect(page.locator('.chat-pane .turn').last).to_contain_text('Fake answer')
-        box = page.locator('.chat-composer textarea')
+        box = page.locator('.chat-composer textarea:not([aria-hidden])')
         box.fill('Thanks, shorter please')
         box.press('Enter')
         expect(page.locator('.chat-pane .turn')).to_have_count(2)

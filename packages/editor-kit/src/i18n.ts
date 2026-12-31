@@ -11,6 +11,7 @@
 
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { COMPOSER_NS, composerLocales } from '@dc/ui/composer/i18n';
 import { DEFAULT_LANGUAGE, I18N_OPTIONS, SUPPORTED_LANGUAGES, isLanguage, matchLanguage, pickLanguage, type Language } from '@dc/i18n';
 
 export { SUPPORTED_LANGUAGES, type Language };
@@ -51,6 +52,8 @@ const start = startLanguage();
 let source: LanguageSource = start.source;
 
 void i18next.use(initReactI18next).init({ ...I18N_OPTIONS, lng: start.lang });
+// the request bar's core (Tingly Box's composer, @dc/ui/composer) reads its own namespace
+for (const { code } of SUPPORTED_LANGUAGES) i18next.addResourceBundle(code, COMPOSER_NS, composerLocales[code], true, false);
 
 /** For code outside components (store actions, toasts, files the editor writes). Components use `useTranslation()`. */
 export const t = i18next.t.bind(i18next);

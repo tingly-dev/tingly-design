@@ -134,8 +134,12 @@ export function createApi(transport: Transport, server: string) {
 
     upload: (p: string, file: File, dir?: string) =>
       call(projectRoute(p).upload(file.name, dir), { method: 'POST', body: file }).then((r) =>
-        json<{ path: string; size: number; type: string }>(r),
+        json<{ path: string; size: number; type: string; created?: boolean }>(r),
       ),
+
+    /** take back an attachment uploaded for a request and never sent (the server keeps anything else) */
+    discardUpload: (p: string, path: string) =>
+      call(projectRoute(p).uploads(path), { method: 'DELETE' }).then((r) => json<{ removed: boolean }>(r)),
 
     /** keep a file of an imported folder at its own path under uploads/ (uploads/<folder>-<hash>/…) */
     keepUpload: (p: string, path: string, bytes: Uint8Array) =>

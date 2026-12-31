@@ -13,6 +13,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const maxUpload = 20 << 20
@@ -121,7 +122,7 @@ func (h *Handler) uploadAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer h.releaseProject(dir)
-	err = s.storeResource(dir, rel, data)
+	created, err := s.storeResource(dir, rel, data)
 	if errors.Is(err, fs.ErrInvalid) {
 		fail(w, 400, refusal)
 		return
@@ -139,14 +140,24 @@ func (h *Handler) uploadAsset(w http.ResponseWriter, r *http.Request) {
 	if !keep {
 		result["type"] = assetType(rel)
 	}
+	if !keep && folder == "uploads" {
+		// a request's attachment: remembered until a request sends it, so one never sent is cleaned up
+		result["created"] = created
+		if created {
+			h.pending.note(r.PathValue("p"), rel, time.Now())
+			go h.sweepPendingUploads(time.Now())
+		}
+	}
 	reply(w, 200, result)
 }
 
-func (s *session) storeResource(dir *os.Root, rel string, data []byte) error {
+// storeResource writes a new resource and reports whether this call created it (false when the
+// same bytes were already there).
+func (s *session) storeResource(dir *os.Root, rel string, data []byte) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if checkPath(dir, rel) != nil {
-		return fs.ErrInvalid
+		return false, fs.ErrInvalid
 	}
 	created, err := createResource(dir, rel, data)
 	if created {
@@ -155,7 +166,7 @@ func (s *session) storeResource(dir *os.Root, rel string, data []byte) error {
 	if err == nil && dsSourceChanged(dir, rel) {
 		s.regenDs(dir, "human")
 	}
-	return err
+	return created, err
 }
 
 // Link publishes complete bytes without rename's implicit overwrite. A retry

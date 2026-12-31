@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/radius.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/radius.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Corner radii as MUI `borderRadius` multipliers (theme.shape.borderRadius = 8).
 // Three steps, so the same kind of surface has the same corners everywhere:
 // cards, panels and dialogs 12px; rows, buttons and inputs 8px; small pills

@@ -1,45 +1,45 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { locator } from '../locate';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Box, CircularProgress, IconButton, InputBase, Paper, Tooltip, useMediaQuery } from '@mui/material';
-import { keepsChanges, type Attachment } from '@dc/core';
-import { toast, useStore } from '../store';
+import { Box, useMediaQuery } from '@mui/material';
+import { ATTACH_ACCEPT, ATTACH_LIMITS, keepsChanges, type Attachment } from '@dc/core';
+import { Composer } from '@dc/ui/composer';
+import { useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { stopRun } from '../claude';
-import { keepAttachments, useAttachments } from '../attachments';
+import { attachFiles, discardAttachments, discardLeftovers, settleAttachments, type KeptAttachment } from '../attachments';
 import { editability } from '../editability';
-import { AttachButton, AttachTray } from './Attachments';
+import { useTurns } from '../turns';
 import { FollowUp } from './FollowUp';
-import { RunFeed, useAutoGrow } from './RunFeed';
+import { RunFeed } from './RunFeed';
 import { BarPill, HistoryList, useBarKeys } from './AgentBar';
 import { ComposerSlotItems, composerFeatures, targetFeature } from './composerFeatures';
 import type { ComposerContext } from '../sdk/runtime';
 import { useChat } from './ChatPane';
 import { BandResizer } from './BandResizer';
-import { elevation } from '@dc/ui/theme/elevation';
-import { fontSizes } from '@dc/ui/theme/fonts';
-import { radius } from '@dc/ui/theme/radius';
-import { ArrowUpward, Stop } from '../ui/muiIcons';
+
+// The files in the box, per project, outside the component: docking the bar into the conversation
+// column (or folding it to a pill) mounts it anew, and the files come back with it.
+const boxFiles = new Map<string, KeptAttachment[]>();
+// at most one sweep of a closed page's leftovers per project and page
+const swept = new Set<string>();
 
 /**
- * The request bar every kind shares: the run feed (or the request history) above, a head row
- * (what the request is about and the bar's tools), attachments, the writing row and the hints
- * under it. Floating at the bottom of the work and folding to a pill, or, while the conversation
- * tab is showing, only the input part at the tab's foot (the tab itself is `ChatBody`). What the
- * head says and where a request goes are the kind's: the canvas, deck and motion bar
- * (`PromptBar`) names what is pointed at; every kind hands the request to Claude Code.
+ * The request bar every kind shares: the run feed (or the request history) above, then Tingly
+ * Box's composer (`@dc/ui/composer`, copied unchanged from `@tingly/composer`) with Design's
+ * extensions. Floating at the bottom of the work and folding to a pill, or, while the conversation
+ * tab is showing, only the composer at the tab's foot (the tab itself is `ChatBody`). What the
+ * head says and where a request goes are the kind's: the canvas, deck and motion bar (`PromptBar`)
+ * names what is pointed at; every kind hands the request to Claude Code.
  *
- * The card is a port of Tingly Box's Composer
- * (`frontend/packages/projects/src/components/Composer.tsx` @ tingly-box@3489a4dd9): the same
- * Paper (12px radius, 10/14/6 padding, faint lift, the 3px focus ring), the same 30px circular
- * icon buttons, the same 14px/1.65 text, attachment chips and drag state. Its slot layout is
- * Tingly Box's non-inline one (`{input}` then the toolbar row of attach, settings and send);
- * the head row is Tingly Box's context row inside the card. The editor keeps its own store,
- * attachments, delegation, interject and wording; MUI and Tingly Box's own theme draw it.
- *
- * Every control in the card besides the box, the paperclip and send / stop is a registered feature
- * (`composerFeatures.tsx`, .design/composer.md §5): the kind's target, the editor's own and a host's.
+ * The composer is the same code as Projects' message box: the card, the writing row (attach,
+ * text, send / stop), attachments uploaded the moment they are chosen, Up/Down through earlier
+ * requests. What is Design's comes in through its slots: the head row (`context`: the kind's
+ * target and the bar's tools), the settings row under the card (`modelSlot`: references, ImageGen,
+ * "go to setup"), the keys a registered control takes first (`onKeyDown`), and the store's draft.
+ * Every control besides the box, `+` and send / stop is a registered feature (`composerFeatures.tsx`,
+ * .design/composer.md §5): the kind's target, the editor's own and a host's.
  */
 export function RequestBar({
   variant,
@@ -77,28 +77,14 @@ export function RequestBar({
   // the box's text lives in the store: opening or closing the conversation pane moves the bar to another
   // container without rebuilding what was typed (the same draft follows it back to the bottom)
   const text = useStore((s) => s.draft);
-  const setText = (v: string | ((cur: string) => string)) => useStore.setState((s) => ({ draft: typeof v === 'function' ? v(s.draft) : v }));
+  const setText = useCallback((v: string) => useStore.setState({ draft: v }), []);
   const box = useRef<HTMLTextAreaElement>(null);
-  const attach = useAttachments();
+  const project = useStore((s) => s.project);
   const collapsed = useStore((s) => s.barCollapsed);
   const historyOpen = useStore((s) => s.historyOpen);
   const chat = useChat();
   const inPane = !!chat.composer;
   useBarKeys(box);
-  // a height the person gave the box holds the text in a fixed box; giving it back measures the text again
-  const [regrow, setRegrow] = useState(0);
-  useAutoGrow(box, text, regrow + (inPane ? 1 : 0));
-  // the bar is re-parented into the conversation column, whose width is known only after that frame:
-  // measuring during the move can read a box that is still unlaid-out (three lines for an empty draft)
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const raf = requestAnimationFrame(() => {
-      el.style.height = 'auto';
-      el.style.height = `${el.scrollHeight}px`;
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [inPane]);
 
   const busy = !!busyRun;
   // a kind preview never runs a request: it would write the project through the server
@@ -115,112 +101,65 @@ export function RequestBar({
     if (!busy) setBlocked(false);
   }, [busy]);
 
-  // the writing row is Tingly Box's thread layout: attach, text and send share one line while the
-  // text fits; when it needs more (measured against the width the box has on a single line, so
-  // widening the box in the two-row layout does not flip back), attach and send drop below it.
-  const rowRef = useRef<HTMLDivElement>(null);
-  const attachRef = useRef<HTMLDivElement>(null);
-  const actionsRef = useRef<HTMLDivElement>(null);
-  const oneLine = useRef({ width: 0, font: '' });
-  const canvasCtx = useRef<CanvasRenderingContext2D | null>(null);
-  const [multi, setMulti] = useState(false);
+  // the files this box holds; a page closed before sending left some behind: take those back once
+  const [seed] = useState(() => (project ? boxFiles.get(project) : undefined));
+  useEffect(() => {
+    if (!project || swept.has(project) || readOnly) return;
+    swept.add(project);
+    discardLeftovers(project, (boxFiles.get(project) ?? []).map((a) => a.path));
+  }, [project, readOnly]);
+  const sending = useRef<Set<string>>(new Set());
+  const onReadyChange = useCallback(
+    (ready: KeptAttachment[]) => {
+      if (!project) return;
+      const now = new Set(ready.map((a) => a.path));
+      // one taken off before it was sent goes back to the server
+      const gone = (boxFiles.get(project) ?? []).map((a) => a.path).filter((p) => !now.has(p) && !sending.current.has(p));
+      boxFiles.set(project, ready);
+      discardAttachments(project, gone);
+    },
+    [project],
+  );
+  const attach = useCallback((files: File[]) => attachFiles(project!, files), [project]);
+
+  // the narrow conversation column keeps one short placeholder instead of a sentence cut in the middle
   const [narrow, setNarrow] = useState(false);
   const mobile = useMediaQuery('(max-width: 560px)');
-  const stacked = narrow || mobile;
-  const measureLayout = useCallback(() => {
-    const row = rowRef.current;
-    const el = box.current;
-    if (!row || !el) return;
-    const cs = getComputedStyle(el);
-    const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-    oneLine.current = {
-      width: row.clientWidth - (attachRef.current?.offsetWidth ?? 0) - (actionsRef.current?.offsetWidth ?? 0) - 2 * gap,
-      font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
-    };
-    // the 340px conversation column keeps one short placeholder instead of a sentence cut in the middle
-    setNarrow(row.clientWidth < 420);
-  }, []);
-  const decideMulti = useCallback((value: string) => {
-    if (value.includes('\n')) return true;
-    const { width, font } = oneLine.current;
-    if (width <= 0 || value === '') return false;
-    canvasCtx.current ??= (() => {
-      try {
-        return document.createElement('canvas').getContext('2d');
-      } catch {
-        return null;
-      }
-    })();
-    const ctx = canvasCtx.current;
-    if (!ctx) return false;
-    ctx.font = font;
-    return ctx.measureText(value).width > width;
-  }, []);
-  useLayoutEffect(() => {
-    // the bar moves between the bottom of the work and the conversation column: measure again in its new width
-    measureLayout();
-    setMulti(decideMulti(text));
-  }, [text, inPane, measureLayout, decideMulti]);
+  const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const row = rowRef.current;
-    if (!row || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => {
-      measureLayout();
-      setMulti(decideMulti(box.current?.value ?? ''));
-    });
-    ro.observe(row);
-    if (attachRef.current) ro.observe(attachRef.current);
-    if (actionsRef.current) ro.observe(actionsRef.current);
-    measureLayout();
+    const el = rowRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 420));
+    ro.observe(el);
     return () => ro.disconnect();
-  }, [inPane, measureLayout, decideMulti]);
+  }, [inPane, collapsed]);
+  const stacked = narrow || mobile;
 
-  const [keeping, setKeeping] = useState(false);
-  const [sending, setSending] = useState(false);
-  const sendingRef = useRef(false);
-  // the Enter hint is quiet: it appears only while the box has the keyboard, in the head row where
-  // it costs no height; the narrow conversation column omits it
+  // the Enter hint is quiet: it appears only while the box has the keyboard, in the head row
   const [focused, setFocused] = useState(false);
-  const submit = async () => {
-    const req = text.trim();
-    const project = useStore.getState().project;
-    if (!req || !project || off || keeping || sendingRef.current) return;
-    sendingRef.current = true;
-    setSending(true);
+
+  const send = async (req: string, files: KeptAttachment[]): Promise<boolean> => {
+    if (!project || off) return false;
+    // a message into the running Claude Code turn: the run keeps going, the message shows up at once
+    if (busy) {
+      // attachments are kept for a fresh request: a mid-run message carries the words only
+      if (!canInterject || files.length) {
+        setBlocked(true);
+        return false;
+      }
+      return onInterject!(req);
+    }
+    for (const f of files) sending.current.add(f.path);
     try {
-      // a message into the running Claude Code turn: the run keeps going, the message shows up at once
-      if (busy) {
-        // attachments are kept for a fresh request: a mid-run message carries the words only
-        if (!canInterject || attach.items.length) {
-          setBlocked(true);
-          return;
-        }
-        setText('');
-        if (!(await onInterject!(req))) setText((cur) => cur || req);
-        return;
-      }
-      let files: Attachment[] = [];
-      if (attach.items.length) {
-        setKeeping(true);
-        try {
-          files = await keepAttachments(project, attach.items);
-        } catch (e) {
-          toast(t('prompt.attach.keepFailed', { error: (e as Error).message }), 'error');
-          return;
-        } finally {
-          setKeeping(false);
-        }
-      }
-      // the request moves into the feed at once; it comes back if the run could not start
-      setText('');
-      if (await onSend(req, files)) attach.clear();
-      else setText((cur) => cur || req);
+      const ok = await onSend(req, files);
+      if (ok) settleAttachments(project, files);
+      return ok;
     } finally {
-      sendingRef.current = false;
-      setSending(false);
-      requestAnimationFrame(() => box.current?.focus());
+      // the composer has cleared what was sent by now; a refused request keeps its files in the box
+      requestAnimationFrame(() => sending.current.clear());
     }
   };
+
   const reuse = (p: string) => {
     setText(p);
     requestAnimationFrame(() => box.current?.focus());
@@ -238,6 +177,10 @@ export function RequestBar({
     };
   }, [bridge]);
 
+  // Up/Down go through this project's earlier requests, newest first (the record the history list shows)
+  const turns = useTurns();
+  const history = useMemo(() => [...turns].reverse().map((r) => ({ text: r.prompt, at: r.startedAt })), [turns]);
+
   const ctx: ComposerContext = {
     kind,
     inPane,
@@ -245,7 +188,7 @@ export function RequestBar({
     disabled: off,
     focused,
     text,
-    setText: (v: string) => setText(v),
+    setText,
     focus: () => box.current?.focus(),
   };
   // one stable control for the kind's target: it draws whatever head this bar has now
@@ -253,7 +196,24 @@ export function RequestBar({
   headNow.current = head;
   const own = useMemo(() => [targetFeature(headNow)], []);
   const features = composerFeatures(own, ctx);
+  const ctxNow = useRef(ctx);
+  ctxNow.current = ctx;
+  const featuresNow = useRef(features);
+  featuresNow.current = features;
+  const onKeyDown = useCallback((e: KeyboardEvent<HTMLTextAreaElement>) => {
+    e.stopPropagation();
+    // a registered control's keys come first (a host's command menu)
+    for (const f of featuresNow.current) if (f.onKeyDown?.(e, ctxNow.current)) return true;
+    // Esc lets go of the box: the floating card folds its run row and the page keeps its keys
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.currentTarget.blur();
+      return true;
+    }
+    return false;
+  }, []);
   const setup = features.some((f) => f.slot === 'setup' && f.Component);
+  const options = features.some((f) => (f.slot === 'options' || f.slot === 'setup') && f.Component);
 
   if (collapsed && !inPane)
     return (
@@ -262,17 +222,11 @@ export function RequestBar({
       </div>
     );
 
-  const spin = sending || keeping;
-  const canSubmit = !!text.trim() && !off && !spin;
-
   const bar = (
     <div
-      className={`${variant}${inPane ? ' chat-composer' : ''}${attach.over ? ' dropping' : ''}${off ? ' bar-disabled' : ''}`}
+      className={`${variant}${inPane ? ' chat-composer' : ''}${off ? ' bar-disabled' : ''}`}
       role="region"
       aria-label={label}
-      onDragOver={attach.handlers.onDragOver}
-      onDragLeave={attach.handlers.onDragLeave}
-      onDrop={attach.handlers.onDrop}
       // a control of the card never takes the keyboard from the writing box: it would drop the Enter hint, the
       // card would get shorter between mousedown and mouseup, and the click would land beside the button
       onMouseDown={(e) => {
@@ -281,171 +235,60 @@ export function RequestBar({
     >
       {!inPane && (historyOpen ? <HistoryList onReuse={reuse} /> : <RunFeed onReuse={reuse} />)}
       <FollowUp onEdit={reuse} />
-      <Paper
-        variant="outlined"
-        className="composer-card"
-        sx={{
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          minWidth: 0,
-          borderRadius: radius.card,
-          px: 1.75,
-          pt: 1.25,
-          pb: 0.75,
-          bgcolor: 'background.paper',
-          boxShadow: elevation.faint,
-          transition: 'border-color .15s, box-shadow .15s',
-          '&:focus-within': {
-            borderColor: 'primary.main',
-            boxShadow: (theme) => `0 0 0 3px ${theme.palette.action.selected}`,
-          },
-          ...(attach.over && { borderColor: 'primary.main', borderStyle: 'dashed' }),
-        }}
-      >
-        {/* the head is Tingly Box's context row: the thing this request is about on the left, its tools at the end */}
-        <Box
-          className="head"
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            flexWrap: stacked ? 'nowrap' : 'wrap',
-            rowGap: 0.5,
-            mb: 1.25,
-            pb: 1,
-            borderBottom: 1,
-            borderColor: 'divider',
-            minWidth: 0,
-          }}
-        >
-          <ComposerSlotItems features={features} slot="head" ctx={ctx} />
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0, flexShrink: 0 }}>
-            <ComposerSlotItems features={features} slot="tools" ctx={ctx} />
-          </Box>
-        </Box>
-        <AttachTray items={attach.items} onRemove={attach.remove} />
-        <Box className="body" sx={{ position: 'relative', minWidth: 0 }}>
-          <BandResizer id="request" name={t('prompt.bar.request')} edge="top" onReset={() => setRegrow((n) => n + 1)} measure={() => box.current?.offsetHeight ?? 44} />
-          <Box
-            ref={rowRef}
-            className="compose"
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: 'auto minmax(0, 1fr) auto',
-              gridTemplateAreas: multi ? '"input input input" "attach . actions"' : '"attach input actions"',
-              columnGap: 1,
-              rowGap: multi ? 0.75 : 0,
-              alignItems: 'center',
-              minWidth: 0,
-            }}
-          >
-            <Box ref={attachRef} sx={{ gridArea: 'attach', display: 'inline-flex', justifySelf: 'start', minWidth: 0 }}>
-              <AttachButton onFiles={(f) => void attach.add(f)} disabled={off} />
-            </Box>
-            <Box sx={{ gridArea: 'input', minWidth: 0 }}>
-              <InputBase
-                inputRef={box}
-                inputComponent="textarea"
-                fullWidth
-                value={text}
-                placeholder={readOnly ? t('app.preview.readOnly') : stacked && !disabled ? t('prompt.bar.request') : placeholder}
-                inputProps={{ rows: 1, 'aria-label': t('prompt.bar.request'), readOnly }}
-                onChange={(e) => setText(e.target.value)}
-                onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
-                onPaste={attach.handlers.onPaste}
-                onKeyDown={(e) => {
-                  e.stopPropagation();
-                  // a registered control's keys come first (a host's history recall, its command menu)
-                  for (const f of features) if (f.onKeyDown?.(e as KeyboardEvent<HTMLTextAreaElement>, ctx)) return;
-                  // Esc lets go of the box: the floating card folds its run row and the page keeps its keys
-                  if (e.key === 'Escape') {
-                    e.preventDefault();
-                    e.currentTarget.blur();
-                    return;
-                  }
-                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void submit();
-                  }
-                }}
-                sx={{
-                  fontSize: fontSizes.base,
-                  lineHeight: 1.65,
-                  color: 'text.primary',
-                  // the card's own border + 3px ring is the focus cue, as in Tingly Box (not the editor's
-                  // global `:focus-visible` outline on the inner textarea)
-                  '& textarea:focus-visible': { outline: 'none' },
-                  '& textarea': { padding: 0, maxHeight: '180px', overflowY: 'auto', resize: 'none' },
-                }}
-              />
-            </Box>
-            <Box ref={actionsRef} sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.5, justifySelf: 'end', minWidth: 0 }}>
-              {(!busy || canInterject) && (
-                <Tooltip title={canInterject ? t('prompt.interject.send') : t('common.send')}>
-                  <span>
-                    <IconButton
-                      className={`send${canInterject ? ' interject' : ''}${canSubmit ? ' ready' : ''}`}
-                      size="small"
-                      aria-label={canInterject ? t('prompt.interject.send') : t('common.send')}
-                      onClick={() => void submit()}
-                      disabled={!canSubmit}
-                      sx={{
-                        bgcolor: 'primary.main',
-                        color: 'primary.contrastText',
-                        '&:hover': { bgcolor: 'primary.dark' },
-                        '&.Mui-disabled': { bgcolor: 'action.selected', color: 'text.disabled' },
-                      }}
-                    >
-                      {spin ? <CircularProgress size={18} color="inherit" /> : <ArrowUpward fontSize="small" />}
-                    </IconButton>
-                  </span>
-                </Tooltip>
-              )}
-              {busy && (
-                <Tooltip title={t('common.stop')}>
-                  <span>
-                    <IconButton
-                      className="send stop"
-                      size="small"
-                      aria-label={t('common.stop')}
-                      onClick={() => stopRun(busyRun)}
-                      sx={{ bgcolor: 'text.primary', color: 'background.paper', '&:hover': { bgcolor: 'text.secondary' } }}
-                    >
-                      <Stop fontSize="small" />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-              )}
-            </Box>
-          </Box>
-          {/* this request's settings sit under the writing row, as Tingly Box puts its pickers under the composer;
-              a narrow column scrolls them sideways instead of stacking rows */}
-          <Box
-            className="opts"
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              mt: 0.75,
-              minWidth: 0,
-              overflowX: 'auto',
-              scrollbarWidth: 'none',
-              '&::-webkit-scrollbar': { display: 'none' },
-              '& > *': { flexShrink: 0 },
-            }}
-          >
-            <ComposerSlotItems features={features} slot="options" ctx={ctx} />
-            {setup && (
-              <Box component="span" className="picker" sx={{ ml: 'auto' }}>
-                <ComposerSlotItems features={features} slot="setup" ctx={ctx} />
+      <Box ref={rowRef} className="body" sx={{ position: 'relative', minWidth: 0 }}>
+        <BandResizer id="request" name={t('prompt.bar.request')} edge="top" measure={() => box.current?.offsetHeight ?? 44} />
+        <Composer<KeptAttachment>
+          key={project ?? ''}
+          text={text}
+          onTextChange={setText}
+          onSend={send}
+          attach={project && !readOnly ? attach : undefined}
+          accept={ATTACH_ACCEPT}
+          maxFiles={ATTACH_LIMITS.count}
+          attachSeed={seed}
+          onReadyChange={onReadyChange}
+          streaming={busy}
+          onStop={busyRun ? () => stopRun(busyRun) : undefined}
+          sendWhileStreaming={canInterject}
+          // nothing to point at or no CLI: the box still takes words, Send waits; a preview takes none
+          disabled={readOnly}
+          canSubmit={!off}
+          placeholder={readOnly ? t('app.preview.readOnly') : stacked && !disabled ? t('prompt.bar.request') : placeholder}
+          ariaLabel={t('prompt.bar.request')}
+          history={history}
+          inputRef={box}
+          onKeyDown={onKeyDown}
+          onFocusChange={setFocused}
+          // the head is the composer's context row: the thing this request is about on the left, its tools at the end
+          context={
+            <Box className="head" sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, flexWrap: stacked ? 'nowrap' : 'wrap', rowGap: 0.5 }}>
+              <ComposerSlotItems features={features} slot="head" ctx={ctx} />
+              <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.25, minWidth: 0, flexShrink: 0 }}>
+                <ComposerSlotItems features={features} slot="tools" ctx={ctx} />
               </Box>
-            )}
-          </Box>
-        </Box>
-      </Paper>
-      {attach.over && <div className="drop-hint">{t('prompt.attach.dropHint')}</div>}
+            </Box>
+          }
+          // this request's settings sit under the card, as Tingly Box puts its pickers under the composer;
+          // a narrow column scrolls them sideways instead of stacking rows
+          modelSlot={
+            options ? (
+              <Box
+                className="opts"
+                sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, '& > *': { flexShrink: 0 } }}
+              >
+                <ComposerSlotItems features={features} slot="options" ctx={ctx} />
+                {setup && (
+                  <Box component="span" className="picker" sx={{ ml: 'auto' }}>
+                    <ComposerSlotItems features={features} slot="setup" ctx={ctx} />
+                  </Box>
+                )}
+              </Box>
+            ) : (
+              <span />
+            )
+          }
+        />
+      </Box>
       {blocked ? (
         <div className="prompt-hint warn" role="status">
           {busyText}

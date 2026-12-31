@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/composer/src/icons.tsx @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/icons.tsx @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { IconArrowUp, IconPaperclip, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
 import { tablerMui, tablerMuiFilled } from '../icons';
 

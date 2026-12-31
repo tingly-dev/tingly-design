@@ -57,7 +57,7 @@ async def main():
             pg = await ctx.new_page()
             errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
-            box = pg.locator('.chat-composer textarea')
+            box = pg.locator('.chat-composer textarea:not([aria-hidden])')
 
             sel = lambda: pg.evaluate('window.getSelection().toString()')
             clip = lambda: pg.evaluate('navigator.clipboard.readText()')
@@ -153,8 +153,8 @@ async def main():
             await pg.wait_for_selector('.board')
             await pg.wait_for_timeout(800)
             bar = pg.locator('.prompt')
-            await bar.locator('textarea').fill('再改一次')
-            await bar.locator('textarea').press('Enter')
+            await bar.locator('textarea:not([aria-hidden])').fill('再改一次')
+            await bar.locator('textarea:not([aria-hidden])').press('Enter')
             await expect(pg.locator('.runfeed')).to_contain_text('Claude Code 完成', timeout=20000)
             check('the bottom card keeps the answer out of it', await pg.locator('.runfeed .run-result').count() == 0)
             # the card hands the answer to the conversation column, where it stays selectable and copyable

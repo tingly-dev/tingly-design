@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/composer/src/Composer.tsx @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/Composer.tsx @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Box, Button, CircularProgress, IconButton, InputBase, ListItemText, Menu, MenuItem, Paper, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -83,6 +83,12 @@ export interface ComposerProps<A extends ComposerAttachment = ComposerAttachment
     attachBlocked?: string;
     /** Reports whether the draft contains pending or uploaded files. */
     onAttachmentsChange?: (hasAttachments: boolean) => void;
+    /**
+     * Told the stored files in the box whenever they change: one added,
+     * taken off, or all sent. A host that remounts the composer (moving it
+     * to another place) keeps them and gives them back with `attachSeed`.
+     */
+    onReadyChange?: (ready: A[]) => void;
     /** A turn runs: Stop shows when onStop is set, and Send waits unless sendWhileStreaming. */
     streaming?: boolean;
     onStop?: () => void | Promise<void>;
@@ -258,7 +264,7 @@ const SendButton = memo(function SendButton({ title, label, disabled, sending, o
  * Enter (confirming a candidate) never sends, and a send never runs twice.
  */
 export function Composer<A extends ComposerAttachment = ComposerAttachment>({
-    onSend, attach, accept, maxUploadBytes, maxFiles, attachBlocked, onAttachmentsChange, streaming, onStop, sendWhileStreaming, sendModes, insertable = true, disabled, canSubmit = true, placeholder, autoFocus, toolbarEnd,
+    onSend, attach, accept, maxUploadBytes, maxFiles, attachBlocked, onAttachmentsChange, onReadyChange, streaming, onStop, sendWhileStreaming, sendModes, insertable = true, disabled, canSubmit = true, placeholder, autoFocus, toolbarEnd,
     context, contextCollapsible = false, contextLabel, leftSlot, modelSlot, inlineRow = false, compactToolbar = false, minRows = 1, maxRows, rows, ariaLabel, seed, attachSeed, keepUntilSent, text: controlled, onTextChange, onAccepted, keysHint, slashCommands, commands, manageCommands, onBtw, btwAction, suggestion, history: historyEntries, historyKey,
     onKeyDown: hostKeyDown, onFocusChange, inputRef: hostInputRef, className,
 }: ComposerProps<A>) {
@@ -290,6 +296,17 @@ export function Composer<A extends ComposerAttachment = ComposerAttachment>({
     const nextKey = useRef(0);
     const uploading = files.some((f) => !f.done);
     const ready = files.flatMap((f) => (f.done ? [f.done] : []));
+    const readyNow = useRef(ready);
+    readyNow.current = ready;
+    const readyKey = ready.map((a) => a.path).join('\n');
+    const tellReady = useEvent(() => onReadyChange?.(readyNow.current));
+    const readyTold = useRef(false);
+    useEffect(() => {
+        // nothing to tell before the first file
+        if (!readyTold.current && readyKey === '') return;
+        readyTold.current = true;
+        tellReady();
+    }, [readyKey, tellReady]);
     const filesRef = useRef(files);
     filesRef.current = files;
     useEffect(() => () => filesRef.current.forEach((f) => f.preview && URL.revokeObjectURL(f.preview)), []);
@@ -667,7 +684,7 @@ export function Composer<A extends ComposerAttachment = ComposerAttachment>({
                                 ? <Box component="img" src={f.preview} alt="" sx={{ width: composerTokens.thumb, height: composerTokens.thumb, borderRadius: radius.chip, objectFit: 'cover' }} />
                                 : <Description fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />}
                             <Typography variant="caption" noWrap className="name" sx={{ minWidth: 0 }}>
-                                {f.lines !== undefined ? t('pastedText', { count: f.lines }) : f.name}
+                                {f.lines !== undefined ? t('pastedText', { count: f.lines }) : f.done?.name ?? f.name}
                             </Typography>
                             {f.done
                                 ? <IconButton size="small" className="x" onClick={() => removeFile(f.key)} aria-label={t('removeAttachment', { name: f.name })} sx={{ p: iconButtonPadding.inline }}><Close sx={{ fontSize: iconSize.xs }} /></IconButton>

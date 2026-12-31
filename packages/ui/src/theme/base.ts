@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/base.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/base.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { ThemeOptions } from '@mui/material/styles';
 import { fontSans } from './fonts';
 import { iconSize } from './iconSize';

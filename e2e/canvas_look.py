@@ -53,7 +53,7 @@ async def main():
 
             # the run works in a folder of its own, so the files it writes are named absolutely
             request = f'Add a band of space.\nFAKE_WRITE: {os.path.join(DIR, "Main.dc.html")}\n{BOARD}\nFAKE_END\nFAKE_WAIT: {RUNS}'
-            await pg.locator('.prompt textarea').fill(request)
+            await pg.locator('.prompt textarea:not([aria-hidden])').fill(request)
             await pg.locator('.prompt .send').click()
             t = time.time()
             while time.time() - t < 45 and not any(c['ev'] == 'end' for c in calls()): await asyncio.sleep(0.3)
@@ -80,7 +80,7 @@ async def main():
                 os.makedirs(SHOTS, exist_ok=True)
                 await pg.screenshot(path=os.path.join(SHOTS, 'canvas-verified.png'))
             # a check that failed (no Chrome) is a recorded failure, not silence
-            await pg.locator('.prompt textarea').fill('Check it.\nFAKE_CHECK_ERROR: no Chrome on this machine')
+            await pg.locator('.prompt textarea:not([aria-hidden])').fill('Check it.\nFAKE_CHECK_ERROR: no Chrome on this machine')
             await pg.locator('.prompt .send').click()
             await pg.locator('.run-verify[data-verify=failed]').wait_for(timeout=30000)
             check('a failed check is marked failed', await pg.locator('.run-verify[data-verify=failed]').count() > 0)

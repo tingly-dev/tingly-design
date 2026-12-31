@@ -22,7 +22,7 @@ async def main():
         flow = pg.frame_locator('[data-board="Flow.dc.html"] iframe')
         await flow.locator('text=Translated').click()
         await expect(pg.locator('.prompt .target')).to_contain_text('Translated')
-        await pg.locator('.prompt textarea').fill('Change this label to “Live translation” and make it bold')
+        await pg.locator('.prompt textarea:not([aria-hidden])').fill('Change this label to “Live translation” and make it bold')
         await pg.locator('.prompt .send').click()
         t = time.time()
         while time.time() - t < 240 and 'Live translation' not in open(FLOW, encoding='utf-8').read():

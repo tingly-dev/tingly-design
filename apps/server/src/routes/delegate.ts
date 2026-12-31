@@ -7,6 +7,7 @@ import { delegateRespond, extendLease, forgetConversation, delegateMessage, give
 import { logWarn } from '../log';
 import { imageState } from '../imagegen';
 import { langOf, trOf } from '../i18n';
+import { markUploadsSent } from '../pendingUploads';
 
 /** Claude Code delegation. */
 export function registerDelegate(app: Hono): void {
@@ -23,6 +24,7 @@ export function registerDelegate(app: Hono): void {
     if (leaseHeld(p)) throw new HttpError(409, 'agentHeld');
     const bad = checkUploads(req.attachments);
     if (bad) throw new HttpError(400, 'badRequest', { detail: bad });
+    markUploadsSent(p, req.attachments);
     const kind = (await kindOf(projectDir(p))) ?? 'design';
     // the settings are read here, not trusted from the caller: they are what the project has now
     const files = Object.fromEntries(Object.entries(await readFolder(projectDir(p))).map(([f, s]) => [f, s.content]));
@@ -105,6 +107,7 @@ export function registerDelegate(app: Hono): void {
     if (typeof ask.prompt !== 'string' || !ask.prompt.trim()) throw new HttpError(400, 'promptMissing');
     const bad = checkUploads(ask.attachments);
     if (bad) throw new HttpError(400, 'badRequest', { detail: bad });
+    markUploadsSent(p, ask.attachments);
     const kind = (await kindOf(dir)) ?? 'design';
     const files = Object.fromEntries(Object.entries(await readFolder(dir)).map(([f, s]) => [f, s.content]));
     const brief = hostBrief(p, { prompt: ask.prompt, file: ask.file, pointed: ask.pointed, journal: ask.journal, context: ask.context, attachments: ask.attachments, settings: settingsProject(kind, files) }, kind, langOf(c));

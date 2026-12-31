@@ -124,6 +124,8 @@ export interface BackendCapabilities {
   assetList?: boolean;
   upload?: boolean;
   keepUpload?: boolean;
+  /** DELETE /uploads: an unsent attachment upload can be taken back */
+  discardUpload?: boolean;
   journal?: boolean;
   write?: boolean;
   assets?: boolean;

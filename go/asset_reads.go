@@ -16,6 +16,7 @@ func (h *Handler) registerAssets(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/projects/{p}/assets", h.readResource)
 	mux.HandleFunc("POST /api/projects/{p}/assets", h.uploadAsset)
 	mux.HandleFunc("PUT /api/projects/{p}/uploads", h.uploadAsset)
+	mux.HandleFunc("DELETE /api/projects/{p}/uploads", h.discardUpload)
 }
 
 func (h *Handler) readResource(w http.ResponseWriter, r *http.Request) {

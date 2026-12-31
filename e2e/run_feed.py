@@ -114,7 +114,7 @@ async def main():
             errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
             feed = pg.locator('.runfeed')
-            box = pg.locator('textarea[aria-label="请求"]')
+            box = pg.locator('textarea[aria-label="请求"]:not([aria-hidden])')
             await pg.goto(f'{base}/?p=tingly-box-console-canvas')
             await pg.wait_for_selector('.board')
             await pg.wait_for_timeout(800)
@@ -154,8 +154,9 @@ async def main():
             check('a record arriving while the person reads up does not pull the list down', await feed.locator('.run-steps.records').evaluate('el => el.scrollTop') < 4, await feed.locator('.run-steps.records').evaluate('el => el.scrollTop'))
             await feed.locator('.run-jump').click()
             await expect(feed.locator('.run-jump')).to_have_count(0, timeout=3000)
-            check('while it runs the bar offers both stop and send into the turn', await pg.locator('.prompt .send.stop').count() == 1 and await pg.locator('.prompt .send.interject').count() == 1)
+            # as in Tingly Box, send into the turn shows beside stop once there is something to send
             await box.fill('再改一下副标题')
+            check('while it runs the bar offers both stop and send into the turn', await pg.locator('.prompt .send.stop').count() == 1 and await pg.locator('.prompt .send:not(.stop)').count() == 1)
             await box.press('Enter')
             await expect(feed.locator('.run-interject')).to_contain_text('再改一下副标题')
             check('a message sent while busy goes into the running turn', await box.input_value() == '')

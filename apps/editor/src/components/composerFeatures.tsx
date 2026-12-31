@@ -1,10 +1,9 @@
 import { canCallApi } from '../api';
 import type { ReactNode, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconButton, Tooltip } from '@mui/material';
 import { toggleChat, useStore } from '../store';
 import { hostComposer, type ComposerContext, type ComposerFeature, type ComposerSlot } from '../sdk/runtime';
-import { BarTools, NewConversationButton } from './AgentBar';
+import { BarTools, HeadButton, NewConversationButton } from './AgentBar';
 import { useChat } from './ChatPane';
 import { ImageToggle } from './ImageToggle';
 import { KindRequestSetup } from './KindRequest';
@@ -71,12 +70,8 @@ function DockButton() {
   if (!kind) return null;
   const label = inPane ? t('prompt.bar.float') : t('prompt.bar.dock');
   return (
-    <Tooltip title={label}>
-      <span>
-        <IconButton className="dock" size="small" aria-label={label} onClick={toggleChat} sx={{ p: 0, width: 26, height: 26 }}>
-          {inPane ? <DockRight /> : <DockLeft />}
-        </IconButton>
-      </span>
-    </Tooltip>
+    <HeadButton className="dock" label={label} onClick={toggleChat}>
+      {inPane ? <DockRight /> : <DockLeft />}
+    </HeadButton>
   );
 }

@@ -68,7 +68,7 @@ async def main():
             errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
             pane = pg.locator('.chat-pane')
-            box = pg.locator('.chat-composer textarea')
+            box = pg.locator('.chat-composer textarea:not([aria-hidden])')
             async def open_chat():
                 if not await pane.count(): await pg.locator('[data-pane=chat]').click()
             panel_w = lambda: pane.evaluate('e => e.getBoundingClientRect().width')
@@ -86,8 +86,8 @@ async def main():
             check('the prompt starts as the bar at the bottom of the stage', await pg.locator('.prompt:not(.chat-composer)').count() == 1 and await pane.count() == 0)
             check('the conversation button is one of the top bar panes', await pg.locator('[data-pane=chat]').count() == 1)
             bar = pg.locator('.prompt')
-            await bar.locator('textarea').fill('把标题改短')
-            await bar.locator('textarea').press('Enter')
+            await bar.locator('textarea:not([aria-hidden])').fill('把标题改短')
+            await bar.locator('textarea:not([aria-hidden])').press('Enter')
             await expect(pg.locator('.runfeed')).to_contain_text('Claude Code 完成', timeout=15000)
             card = pg.locator('.runfeed')
             check('the bottom card shows totals, not the answer body', '读了' in await card.locator('.run-summary').inner_text() and '改好了标题。' not in await card.inner_text())
@@ -115,7 +115,7 @@ async def main():
             await expect(pane).to_have_count(0)
 
             # a draft typed at the bottom follows the bar into the pane and back
-            await pg.locator('.prompt:not(.chat-composer) textarea').fill('写到一半的话')
+            await pg.locator('.prompt:not(.chat-composer) textarea:not([aria-hidden])').fill('写到一半的话')
             await open_chat()
             await expect(pane).to_have_count(1)
             check('the conversation opens at the right edge', abs(await panel_right() - await view_w()) < 2, (await panel_right(), await view_w()))
@@ -131,14 +131,14 @@ async def main():
             await pane.locator('[data-tab=props]').click()
             await expect(pane).to_have_count(0)
             check('another tab shows the inspector in the same column', await pg.locator('.panel [data-tab=props][aria-selected=true]').count() == 1)
-            check('and brings the bottom bar back with the same draft', await pg.locator('.prompt textarea').input_value() == '写到一半的话')
+            check('and brings the bottom bar back with the same draft', await pg.locator('.prompt textarea:not([aria-hidden])').input_value() == '写到一半的话')
             await pg.locator('.panel [data-tab=chat]').click()
             await expect(pane).to_have_count(1)
             await pane.get_by_role('button', name='关闭对话').click()
             await expect(pane).to_have_count(0)
             check('closing closes the right column', await pg.locator('.panel').count() == 0)
-            check('closing brings the bottom bar back with the same draft', await pg.locator('.prompt textarea').input_value() == '写到一半的话')
-            await pg.locator('.prompt textarea').fill('')
+            check('closing brings the bottom bar back with the same draft', await pg.locator('.prompt textarea:not([aria-hidden])').input_value() == '写到一半的话')
+            await pg.locator('.prompt textarea:not([aria-hidden])').fill('')
             await open_chat()
             await expect(pane).to_have_count(1)
 

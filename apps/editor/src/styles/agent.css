@@ -111,7 +111,7 @@
 
 
 /* a height the person dragged (BandResizer on the box's top edge) replaces growing with the text; the box scrolls inside */
-:root[data-h-request] :is(.prompt, .dsask) textarea:not(.code) {
+:root[data-h-request] :is(.prompt, .dsask) textarea:not(.code):not([aria-hidden]) {
   field-sizing: fixed;
   height: min(var(--h-request), 50vh) !important;
   min-height: 0;

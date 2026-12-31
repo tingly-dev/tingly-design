@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     expect(text).to_have_text('one', timeout=15000)
     page.wait_for_function("agentCalls.some(c => c[0] === 'subscribe')")
     assert {'conversation', 'transcript', 'subscribe'} <= {c[0] for c in calls()}, calls()
-    box = page.locator('.prompt textarea')
+    box = page.locator('.prompt textarea:not([aria-hidden])')
     box.fill('Make it blue')
     box.press('Enter')
     page.wait_for_function("agentCalls.some(c => c[0] === 'delegate')")

@@ -49,6 +49,7 @@ type Handler struct {
 	versions    *versions
 	gitRun      GitRunner
 	gitRoot     string // the projects folder's real path, when Git is on
+	pending     pendingUploads
 }
 
 // NewHandler opens the projects directory. Mount without stripping BasePath.

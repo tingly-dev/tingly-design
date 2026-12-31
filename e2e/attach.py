@@ -60,13 +60,13 @@ async def paste_image(pg, selector, w, h):
     }""", [selector, MAKE_PNG, w, h])
 
 async def drop_file(pg, selector, name, text, mime):
-    """Drag a file over the bar (the hint shows), then drop it."""
+    """Drag a file over the card (its border turns dashed), then drop it; returns whether it showed."""
     await pg.evaluate("""([sel, name, text, mime]) => {
       const dt = new DataTransfer(); dt.items.add(new File([text], name, { type: mime }));
       window.__drop = dt;
       document.querySelector(sel).dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
     }""", [selector, name, text, mime])
-    hint = await pg.locator('.drop-hint').count()
+    hint = await pg.evaluate("(sel) => getComputedStyle(document.querySelector(sel)).borderTopStyle === 'dashed'", selector)
     await pg.evaluate("""(sel) => document.querySelector(sel).dispatchEvent(new DragEvent('drop', { dataTransfer: window.__drop, bubbles: true, cancelable: true }))""", selector)
     return hint
 
@@ -110,34 +110,40 @@ async def main():
             await pg.wait_for_timeout(2500)
             chips = pg.locator('.prompt .attach-chip')
 
-            # the paperclip is on every request to Claude Code; jQuery typed by hand lives in the Files tab, not here
-            check('paperclip on the request bar', await pg.locator('.prompt .attach').is_visible())
+            # the composer's + (files) is on every request to Claude Code; jQuery typed by hand lives in the Files tab, not here
+            check('the + is on the request bar', await pg.locator('.prompt .composer-plus').is_visible())
             check('no who-answers choice in the prompt bar', await pg.locator('.prompt .seg').count() == 0)
 
             # paste a screenshot: a chip with a thumbnail, scaled down for the model
-            await pg.locator('.prompt textarea').focus()
-            await paste_image(pg, '.prompt textarea', 2000, 1000)
+            await pg.locator('.prompt textarea:not([aria-hidden])').focus()
+            await paste_image(pg, '.prompt textarea:not([aria-hidden])', 2000, 1000)
             await expect(chips).to_have_count(1)
+            # the chip shows the name the upload was kept under once it lands
+            try:
+                await expect(chips.first.locator('.name')).to_have_text('粘贴的图片.png', timeout=5000)
+            except AssertionError:
+                pass
             name = await chips.first.locator('.name').inner_text()
             check('pasted image becomes a chip with a thumbnail', await chips.first.locator('img').count() == 1 and name == '粘贴的图片.png', name)
-            check('the paste did not type anything', await pg.locator('.prompt textarea').input_value() == '')
+            check('the paste did not type anything', await pg.locator('.prompt textarea:not([aria-hidden])').input_value() == '')
 
             # plain text still pastes as text
-            await pg.evaluate("""() => { const dt = new DataTransfer(); dt.setData('text/plain', 'x'); document.querySelector('.prompt textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""")
+            await pg.evaluate("""() => { const dt = new DataTransfer(); dt.setData('text/plain', 'x'); document.querySelector('.prompt textarea:not([aria-hidden])').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""")
             check('pasting text adds no chip', await chips.count() == 1)
 
             # the picker: a PDF and a CSV; a zip is refused with a reason
             await pg.locator('.prompt input[type=file]').set_input_files([os.path.join(files, 'brief.pdf'), os.path.join(files, 'q3.csv')])
             await expect(chips).to_have_count(3)
-            check('picked PDF and CSV show as file chips', await pg.locator('.prompt .attach-chip.pdf').count() == 1 and await pg.locator('.prompt .attach-chip.text').count() == 1)
+            names = await chips.locator('.name').all_inner_texts()
+            check('picked PDF and CSV show as file chips', 'brief.pdf' in names and 'q3.csv' in names and await chips.locator('img').count() == 1, names)
             await pg.locator('.prompt input[type=file]').set_input_files(os.path.join(files, 'archive.zip'))
-            await expect(pg.locator('.toast.error')).to_contain_text('不支持这种文件')
+            await expect(pg.locator('.prompt [role=alert]')).to_contain_text('不支持这种文件')
             check('an unsupported file is refused with a reason', await chips.count() == 3)
 
             # drop a file on the bar: the hint shows while it is over, then it is attached
-            hint = await drop_file(pg, '.prompt', 'notes.md', '# Notes\nUse the purple from the screenshot.', 'text/markdown')
+            hint = await drop_file(pg, '.prompt .composer-card', 'notes.md', '# Notes\nUse the purple from the screenshot.', 'text/markdown')
             await expect(chips).to_have_count(4)
-            check('dropping a file shows the hint and attaches it', hint == 1 and 'notes.md' in await chips.nth(3).inner_text())
+            check('dropping a file shows the dashed card and attaches it', hint and 'notes.md' in await chips.nth(3).inner_text())
             await pg.screenshot(path=OUT + 'attach-chips.png')
             await pg.locator('.prompt').screenshot(path=OUT + 'attach-bar.png')
 
@@ -146,8 +152,8 @@ async def main():
             check('× removes a chip', await chips.count() == 3)
 
             # never more than six
-            for _ in range(4): await paste_image(pg, '.prompt textarea', 40, 40)
-            await expect(pg.locator('.toast.error').last).to_contain_text('最多附 6 个')
+            for _ in range(4): await paste_image(pg, '.prompt textarea:not([aria-hidden])', 40, 40)
+            await expect(pg.locator('.prompt [role=alert]')).to_contain_text('最多 6 个')
             check('at most six attachments', await chips.count() == 6)
             for _ in range(3): await chips.last.locator('.x').click()
             await expect(chips).to_have_count(3)
@@ -155,7 +161,7 @@ async def main():
             # send them to Claude Code: the files are kept in uploads/ and handed over by path
             main = pg.frame_locator('[data-board="Main.dc.html"] iframe')
             await main.locator('h1').click()
-            await pg.locator('.prompt textarea').fill('标题换成截图里的紫色')
+            await pg.locator('.prompt textarea:not([aria-hidden])').fill('标题换成截图里的紫色')
             await pg.locator('.prompt .send').click()
             ok = await wait_for(lambda: len(lines(claude_log)) >= 1, 10)
             check('the first prompt bar request reaches Claude Code with its attachments', ok, lines(claude_log)[:1])
@@ -184,7 +190,7 @@ async def main():
             for _ in range(await chips.count()): await chips.first.locator('.x').click()
             await pg.locator('.prompt input[type=file]').set_input_files([os.path.join(files, 'q3.csv'), os.path.join(files, 'brief.pdf')])
             await expect(chips).to_have_count(2)
-            await pg.locator('.prompt textarea').fill('Put the Q3 numbers from the CSV into the usage card')
+            await pg.locator('.prompt textarea:not([aria-hidden])').fill('Put the Q3 numbers from the CSV into the usage card')
             await pg.locator('.prompt .send').click()
             ok = await wait_for(lambda: len(lines(claude_log)) >= 2, 10)
             run = lines(claude_log)[1] if ok else {}
@@ -200,12 +206,12 @@ async def main():
             await pg.goto(base + '/?p=tingly-design-guide-doc')
             await pg.wait_for_timeout(2000)
             ask = pg.locator('.dsask')
-            await ask.locator('textarea').focus()
-            await paste_image(pg, '.dsask textarea', 300, 200)
+            await ask.locator('textarea:not([aria-hidden])').focus()
+            await paste_image(pg, '.dsask textarea:not([aria-hidden])', 300, 200)
             await ask.locator('input[type=file]').set_input_files(os.path.join(files, 'q3.csv'))
             await expect(ask.locator('.attach-chip')).to_have_count(2)
             await ask.screenshot(path=OUT + 'attach-docs.png')
-            await ask.locator('textarea').fill('Add a short section on the Q3 numbers')
+            await ask.locator('textarea:not([aria-hidden])').fill('Add a short section on the Q3 numbers')
             # the click must land: a mousedown on the button keeps the box focused, so the hint line under it
             # (which wraps in this narrow bar) does not disappear and move the button before mouseup
             await ask.locator('button.send').click()
