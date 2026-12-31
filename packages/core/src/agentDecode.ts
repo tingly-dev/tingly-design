@@ -20,6 +20,10 @@ export interface AgentRequest {
   reason?: string;
   /** an `ask`'s choices */
   options?: string[];
+  /** the path that made the agent ask (Claude Code's `blocked_path`): the boundary judges it */
+  blockedPath?: string;
+  /** why it asks, as a kind (Claude Code's `decision_reason_type`: `other` for a command whose reach it cannot read) */
+  reasonType?: string;
 }
 
 /**
@@ -105,7 +109,9 @@ export function decodeClaude(line: string): AgentEvent[] {
     const req = obj(msg.request);
     if (req.subtype === 'can_use_tool' && typeof msg.request_id === 'string') {
       const reason = [req.decision_reason, req.description].find((v): v is string => typeof v === 'string' && !!v.trim());
-      out.push({ type: 'request', request: { id: msg.request_id, kind: 'approval', tool: String(req.tool_name ?? ''), input: obj(req.input), ...(reason ? { reason: reason.trim() } : {}) } });
+      const blocked = typeof req.blocked_path === 'string' && req.blocked_path ? { blockedPath: req.blocked_path } : {};
+      const reasonType = typeof req.decision_reason_type === 'string' && req.decision_reason_type ? { reasonType: req.decision_reason_type } : {};
+      out.push({ type: 'request', request: { id: msg.request_id, kind: 'approval', tool: String(req.tool_name ?? ''), input: obj(req.input), ...(reason ? { reason: reason.trim() } : {}), ...blocked, ...reasonType } });
     }
   }
   return out;
@@ -168,6 +174,8 @@ export function decodeAgentLine(line: string): AgentEvent[] {
           ...(req.input !== undefined ? { input: req.input } : {}),
           ...(typeof req.reason === 'string' && req.reason ? { reason: req.reason } : {}),
           ...(options.length ? { options } : {}),
+          ...(typeof req.blockedPath === 'string' && req.blockedPath ? { blockedPath: req.blockedPath } : {}),
+          ...(typeof req.reasonType === 'string' && req.reasonType ? { reasonType: req.reasonType } : {}),
         },
       },
     ];

@@ -358,11 +358,13 @@ export class AgentSession {
   private request(req: AgentRequest, now: number): void {
     // the boundary first: neither "allow for this request" nor the person can let a call past it
     if (req.kind === 'approval') {
-      const v = scopeVerdict(this.cfg.scope, req.tool, req.input);
+      const v = scopeVerdict(this.cfg.scope, req.tool, req.input, req);
       if (!v.inside) {
         this.turn.steps.push({ request: req, at: now });
         return this.decide(req, { allow: false, message: SCOPE_REFUSAL[v.why], by: 'auto' }, now, true);
       }
+      // open to every run (the shell inside its folders, the web, MCP): answered at once, nothing to show the person
+      if (v.auto) return this.emit({ type: 'respond', requestId: req.id, decision: { allow: true, scope: 'once', by: 'auto' }, ...(req.input !== undefined ? { input: req.input } : {}) });
     }
     if (req.tool && this.allowedTools.has(req.tool)) {
       this.turn.steps.push({ request: req, at: now });

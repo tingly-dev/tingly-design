@@ -1,6 +1,6 @@
 # Agent 运行的文件边界
 
-方案已定（2026-12-31，#1124）：工具按普通 Claude Code 全部放开，只保留路径边界；本文写的是目标契约，core / Node 与 Go 的实施随后续 PR 落地。此前“只给文件工具和确切命令”的契约已废止，见文末“已废止”。
+已实施（core 一处，Node 内建运行、Go `Options.Agent`、`agent/brief` 宿主契约共用）：工具按普通 Claude Code 全部放开，只保留路径边界（#1124）。Tingly Box 的 agentboot 驱动还没有把 `blocked_path` / `decision_reason_type` 交回来，在那里看不出范围的 shell 命令仍被拒（见“宿主契约”）。此前“只给文件工具和确切命令”的契约已废止，见文末“已废止”。
 
 ## 问题
 

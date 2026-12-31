@@ -8,6 +8,7 @@
 import fs from 'fs';
 import { randomUUID } from 'crypto';
 import { execSync } from 'child_process';
+import path from 'path';
 import readline from 'readline';
 
 const args = process.argv.slice(2);
@@ -113,14 +114,20 @@ if (resume === LOST) {
 const session = resume || randomUUID();
 out({ type: 'system', subtype: 'init', session_id: session });
 
-// `FAKE_RUN: <command>` in the request: what a model would do, a command of its own, but only one its --allowedTools allows
+// `FAKE_RUN: <command>` in the request: what a model would do, a command of its own. Like Claude Code it runs
+// one when the run has the shell (`--tools default`, or a `Bash(<prefix>:*)` rule it matches) and every
+// absolute path it names is inside the run's folder or an --add-dir; otherwise it is denied
 const asked = /FAKE_RUN: (.+)/.exec(prompt);
 if (asked) {
   const cmd = asked[1].trim();
-  const allowed = (argOf('--allowedTools') ?? '').split(',').some((t) => {
+  const addDirs = process.argv.flatMap((a, i) => (a === '--add-dir' && process.argv[i + 1] ? [path.resolve(process.argv[i + 1])] : []));
+  const inside = (p) => [process.cwd(), ...addDirs].some((d) => p === d || p.startsWith(d + path.sep));
+  const paths = cmd.split(/\s+/).map((w) => w.replace(/^["']|["']$/g, '')).filter((w) => path.isAbsolute(w));
+  const shell = argOf('--tools') === 'default' || (argOf('--allowedTools') ?? '').split(',').some((t) => {
     const m = /^Bash\((.*):\*\)$/.exec(t);
     return !!m && cmd.startsWith(m[1]);
   });
+  const allowed = shell && paths.every((p) => inside(path.resolve(p)));
   if (!allowed) log({ ev: 'denied', cmd });
   else {
     try {
@@ -165,7 +172,10 @@ if (askTool) {
   if (argOf('--permission-prompt-tool') === 'stdio' && streaming) {
     const request_id = `fakeq-${randomUUID().slice(0, 8)}`;
     const answered = new Promise((r) => controlAnswers.set(request_id, r));
-    out({ type: 'control_request', request_id, request: { subtype: 'can_use_tool', tool_name: askTool, input: { command: `${askTool.toLowerCase()} --fake` }, description: `the fake wants ${askTool}`, tool_use_id: 'toolu_fake_ask' } });
+    // `FAKE_BLOCKED: <path>` and `FAKE_REASON: <type>`: what Claude Code says about why it asks (blocked_path, decision_reason_type)
+    const blocked = /FAKE_BLOCKED: (\S+)/.exec(prompt)?.[1];
+    const reasonType = /FAKE_REASON: (\S+)/.exec(prompt)?.[1];
+    out({ type: 'control_request', request_id, request: { subtype: 'can_use_tool', tool_name: askTool, input: { command: `${askTool.toLowerCase()} --fake` }, description: `the fake wants ${askTool}`, tool_use_id: 'toolu_fake_ask', ...(blocked ? { blocked_path: blocked } : {}), ...(reasonType ? { decision_reason_type: reasonType } : {}) } });
     log({ ev: 'asked', tool: askTool, request_id });
     const res = await Promise.race([answered, sleep(120_000).then(() => ({ behavior: 'deny', message: 'fake timeout' }))]);
     log({ ev: 'answered', tool: askTool, res });

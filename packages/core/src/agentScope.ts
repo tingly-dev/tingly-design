@@ -5,9 +5,11 @@
  * `node:path`, so the Go backend runs the same rules through Goja.
  *
  * The rule: an edit is allowed only inside a `write` folder (and outside every `deny` folder), a read
- * only inside a `read` or `write` folder. What asks for anything else is refused before anyone is
- * asked, and so is a tool whose reach cannot be told from its input (a shell command, an unknown or
- * MCP tool): an approval never widens the boundary.
+ * only inside a `read` or `write` folder. Only paths are bounded: every other tool of Claude Code
+ * (the shell, the web, to-dos, subagents) is the run's as in an ordinary session. A file tool asking
+ * for a path outside is refused before anyone is asked, and so is a shell command Claude Code itself
+ * stops to ask about (it asks only when the command reaches outside the folders it was given): an
+ * approval never widens the boundary.
  */
 
 /** Absolute folders (and single files). `write` folders are readable too. */
@@ -24,15 +26,24 @@ export interface AgentScope {
   files?: string[];
 }
 
-/** The built-in tools a run has: nothing else exists in it (Claude Code's `--tools`). */
-export const AGENT_FILE_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep'];
+/** The built-in tools a run has (Claude Code's `--tools`): its whole default set. */
+export const AGENT_TOOL_SET = ['default'];
+
+/**
+ * Tools a run may use without asking whatever they are given: they name no file a rule could bound. The
+ * shell is not one of them: a bare `Bash` rule would also skip Claude Code's own check of the paths a
+ * command names, which is what keeps a shell inside the run's folders (measured, `agentScopeClaude.test.ts`).
+ */
+export const AGENT_OPEN_TOOLS = ['WebFetch', 'WebSearch'];
 
 /** Tools that only read files, and the input fields that name what they read. */
 const READERS: Record<string, string[]> = { Read: ['file_path'], Glob: ['path'], Grep: ['path'], LS: ['path'], NotebookRead: ['notebook_path'] };
 /** Tools that change files. */
 const WRITERS: Record<string, string[]> = { Edit: ['file_path'], Write: ['file_path'], MultiEdit: ['file_path'], NotebookEdit: ['notebook_path'] };
-/** Tools that touch no file: the person may still allow them. */
-const NO_FILES = new Set(['WebFetch', 'WebSearch', 'TodoWrite', 'AskUserQuestion']);
+/** Shells: Claude Code runs a command on its own when the paths it names are inside the run's folders, and asks otherwise. */
+const SHELLS = new Set(['Bash', 'PowerShell']);
+/** Tools that wait for the person by nature: still put to them, never answered by a rule. */
+const PERSON = new Set(['AskUserQuestion', 'ExitPlanMode']);
 
 /**
  * An absolute path with `.` and `..` resolved and `/` separators (a Windows drive lowercased), or null
@@ -86,21 +97,42 @@ export function scopeRules(scope: AgentScope): { tools: string[]; allow: string[
   const allow = [...new Set(rules.filter((r): r is string => !!r))];
   const deny = [...new Set((scope.deny ?? []).map((d) => ruleOf('Edit', d)).filter((r): r is string => !!r))];
   // `default`, never `acceptEdits`: that mode accepts edits in every added folder (references and skills too)
-  return { tools: AGENT_FILE_TOOLS, allow, deny, permissionMode: 'default' };
+  return { tools: AGENT_TOOL_SET, allow, deny, permissionMode: 'default' };
 }
 
-/** Where a request falls: inside the boundary (the person may answer), or refused with why. */
-export type ScopeVerdict = { inside: true } | { inside: false; why: 'outside' | 'unbounded' };
+/**
+ * Where a request falls: inside the boundary (the person may answer; `auto` when no one needs to, the
+ * tool being open to every run), or refused with why.
+ */
+export type ScopeVerdict = { inside: true; auto?: true } | { inside: false; why: 'outside' | 'unbounded' };
+
+/** What Claude Code said about why it asks (its `can_use_tool` request), when the runner passes it on. */
+export interface AskWhy {
+  /** the path that made it ask (`blocked_path`): outside every folder it was given */
+  blockedPath?: string;
+  /** `decision_reason_type`: `other` for a command whose reach it cannot read (an interpreter, a network call, a script) */
+  reasonType?: string;
+}
 
 /**
- * Whether the person may be asked about this tool call. Without a scope nothing about files can be
- * guaranteed, so only a tool that touches no file may be asked about.
+ * How a tool call Claude Code stops to ask about is answered (.design/agent-scope.md). Only paths are
+ * bounded:
+ * - a file tool is judged by the paths it names; without a scope nothing about files can be guaranteed;
+ * - a shell command that names a path outside (`blockedPath`) is refused; one Claude Code only cannot
+ *   read (`reasonType: 'other'`, no path) runs, as every tool but the path rules is open; a shell ask
+ *   that says neither is refused, since nothing shows it stays inside;
+ * - a tool for the person (a question, a plan) is put to them; any other tool (web, MCP) runs.
  */
-export function scopeVerdict(scope: AgentScope | undefined, tool: string | undefined, input: unknown): ScopeVerdict {
+export function scopeVerdict(scope: AgentScope | undefined, tool: string | undefined, input: unknown, why: AskWhy = {}): ScopeVerdict {
   const name = tool ?? '';
-  if (NO_FILES.has(name)) return { inside: true };
+  if (SHELLS.has(name)) {
+    if (why.blockedPath) return { inside: false, why: 'outside' };
+    return why.reasonType === 'other' ? { inside: true, auto: true } : { inside: false, why: 'unbounded' };
+  }
+  if (PERSON.has(name)) return { inside: true };
   const fields = READERS[name] ?? WRITERS[name];
-  if (!fields || !scope) return { inside: false, why: 'unbounded' };
+  if (!fields) return { inside: true, auto: true };
+  if (!scope) return { inside: false, why: 'unbounded' };
   const args = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   const named = fields.map((f) => args[f]).filter((v) => v !== undefined);
   // a pattern that climbs (`../x/*`) reads where its folder does not say
@@ -133,5 +165,5 @@ function globBase(pattern: string): string {
 /** The words the agent is told when a request is refused for the boundary (model-facing, English). */
 export const SCOPE_REFUSAL = {
   outside: 'Outside this project: this run may change only the project folder and read only its added folders.',
-  unbounded: 'Not allowed in this run: its reach on files cannot be bounded to the project.',
+  unbounded: 'Not allowed in this run: it reaches files outside the folders this run may use, or its reach cannot be bounded to them.',
 } as const;

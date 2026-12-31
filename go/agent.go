@@ -79,8 +79,11 @@ type AgentTurn interface {
 // AgentTurnRequests is what a turn implements when its agent can stop to ask the
 // person (a tool it was not given, a question). Its Messages then carry each
 // request as a neutral line, {"td":1,"type":"request","request":{"id","kind":
-// "approval"|"ask","tool","input","reason","options"}}, and the handler answers
-// with Respond. A turn without it never asks: what it would ask is refused.
+// "approval"|"ask","tool","input","reason","options","blockedPath","reasonType"}}
+// (blockedPath and reasonType: Claude Code's blocked_path and decision_reason_type,
+// which let a shell command that names no outside path run; without them a shell
+// ask is refused), and the handler answers with Respond. A turn without it never
+// asks: what it would ask is refused.
 type AgentTurnRequests interface {
 	Respond(requestID string, d AgentDecision) error
 }

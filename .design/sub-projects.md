@@ -68,7 +68,7 @@
 
 | 问题 | 决定 | 为什么 |
 |---|---|---|
-| 给 agent 什么能力 | 一个小脚本 `scripts/new-project.mjs <项目> <类型> <文件夹名> ["标题"] [--size WxH] [--look id]`，经服务端的 `POST /api/projects/:p/new-project` 建（`createProjectIn`）：文件夹是当前项目文件夹里的 `<文件夹名>`；委托的 `--allowedTools` 只加 `Bash(node scripts/new-project.mjs:*)` | 和 `image-gen.mjs` 同一个办法：能力是一个命令，不是整个 Bash；服务端用和新建对话框同一套起步文件 |
+| 给 agent 什么能力 | 一个小脚本 `scripts/new-project.mjs <项目> <类型> <文件夹名> ["标题"] [--size WxH] [--look id]`，经服务端的 `POST /api/projects/:p/new-project` 建（`createProjectIn`）：文件夹是当前项目文件夹里的 `<文件夹名>`；运行本来就有 shell（`.design/agent-scope.md`），提示里给出这条命令 | 和 `image-gen.mjs` 同一个办法：能力是一个脚本，经服务端建，服务端用和新建对话框同一套起步文件 |
 | 建出来是什么 | 和人在新建对话框里按路径建的一样：登记过的平项目（`createProjectIn` 经 `linkFolder`），所以立刻出现在列表里；需要链接开着，`server.links: false` 的宿主拒绝 | 不另开一条登记路径；发现和嵌套显示是 #488 的事 |
 | 为什么不让它手写索引文件 | 提示和技能都写"别手写别的项目的索引文件" | 手写会漏起步内容，绕过名字检查，而且不会被登记，列表里看不到 |
 | 怎么告诉它 | 每个请求里一段 "New projects"：什么时候该建（请求要一个单独的成果，或不建就做不成；普通修改不建）、怎么建、建完读那种类型的技能再用 Edit/Write 写它的文件；六个技能各有同样的 "New projects" 一段 | 提示词给每个请求带着，技能是它要写别种类型时读的参考 |

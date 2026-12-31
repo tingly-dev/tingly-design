@@ -3,7 +3,7 @@ import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AgentSession, acquireLease, approvalsFor, agentBrief, agentFolderName, agentMakesImages, referenceBrief, agentSkillName, claudeControlResponse, userClaudeCarry, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind, type UserClaudeCarry } from '@dc/core';
+import { AgentSession, acquireLease, agentBrief, agentFolderName, agentMakesImages, referenceBrief, agentSkillName, claudeControlResponse, userClaudeCarry, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind, type UserClaudeCarry } from '@dc/core';
 import type { Language } from '@dc/i18n';
 import { replyLanguage } from './i18n';
 import { PROJECTS_DIR, ROOT } from './layout';
@@ -370,8 +370,9 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
     if (mode === 'oneshot' && !winText) a.splice(1, 0, promptText);
     else if (mode === 'stream') {
       a.push('--input-format', 'stream-json', '--replay-user-messages', '--include-partial-messages');
-      // someone watches a request from the editor: a tool the run was not given asks them instead of failing (.design/agent-host-integration.md)
-      if (approvalsFor(source) === 'ask') a.push('--permission-prompt-tool', 'stdio');
+      // every ask comes to the session: it answers what is open to every run (a shell command inside the
+      // folders), refuses what is outside, and puts the rest to the person when one watches (.design/agent-scope.md)
+      a.push('--permission-prompt-tool', 'stdio');
     }
     if (resumeId) a.push('--resume', resumeId);
     return a;

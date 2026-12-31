@@ -238,13 +238,13 @@ describe('AgentSession', () => {
 });
 
 describe('AgentSession requests', () => {
-  const ask = (id: string, tool = 'WebFetch') => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input: { command: 'ls' } } });
+  const ask = (id: string, tool = 'AskUserQuestion') => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input: { command: 'ls' } } });
   it('asks the person, answers the agent with the tool call, and lets "for this run" answer the next one', () => {
     const d = drive(cfg({ approvals: 'ask' }));
     d.step({ type: 'start' });
     d.step({ type: 'launched' });
     const out = d.step({ type: 'line', line: ask('q1') });
-    expect(out).toMatchObject([{ type: 'record' }, { type: 'publish', event: { request: { id: 'q1', kind: 'approval', tool: 'WebFetch' } } }, { type: 'timer', name: 'approval' }]);
+    expect(out).toMatchObject([{ type: 'record' }, { type: 'publish', event: { request: { id: 'q1', kind: 'approval', tool: 'AskUserQuestion' } } }, { type: 'timer', name: 'approval' }]);
     expect(d.s.isPending('q1')).toBe(true);
     const r = d.step({ type: 'respond', requestId: 'q1', decision: { allow: true, scope: 'run' } });
     expect(r).toContainEqual({ type: 'respond', requestId: 'q1', decision: { allow: true, scope: 'run', by: 'person' }, input: { command: 'ls' } });
@@ -269,7 +269,7 @@ describe('AgentSession requests', () => {
     const late = drive(cfg({ approvals: 'ask', driver: 'runner' }));
     late.step({ type: 'start' });
     late.step({ type: 'launched' });
-    late.step({ type: 'line', line: j({ td: 1, type: 'request', request: { id: 'r1', kind: 'approval', tool: 'WebFetch' } }) });
+    late.step({ type: 'line', line: j({ td: 1, type: 'request', request: { id: 'r1', kind: 'approval', tool: 'AskUserQuestion' } }) });
     expect(late.step({ type: 'timer', name: 'approval' })).toContainEqual({ type: 'respond', requestId: 'r1', decision: { allow: false, message: 'No one answered in time.', by: 'auto' } });
     const stop = drive(cfg({ approvals: 'ask' }));
     stop.step({ type: 'start' });
@@ -328,7 +328,6 @@ describe('AgentSession file boundary (.design/agent-scope.md)', () => {
     const d = started();
     for (const [id, tool, input] of [
       ['u1', 'Bash', { command: 'cat ~/.ssh/id_rsa' }],
-      ['u2', 'mcp__x__write', { path: '/p/deck/a' }],
       ['u3', 'Write', { file_path: 'a.html' }],
       ['u4', 'Read', { file_path: '~/.netrc' }],
       ['u5', 'Glob', { pattern: '**/*' }],
@@ -344,10 +343,23 @@ describe('AgentSession file boundary (.design/agent-scope.md)', () => {
     expect(d.s.isPending('r1')).toBe(true);
     expect(refused(d.step({ type: 'line', line: want('r2', 'Edit', { file_path: '/skills/slides/SKILL.md' }) }), 'r2')?.decision.allow).toBe(false);
   });
-  it('without a scope only a tool that touches no file is asked about', () => {
+  it('without a scope no file tool is allowed, and the tools that name no file still are', () => {
     const d = started({ scope: undefined });
     expect(refused(d.step({ type: 'line', line: want('n1', 'Write', { file_path: '/p/deck/a.html' }) }), 'n1')?.decision.allow).toBe(false);
-    d.step({ type: 'line', line: want('n2', 'WebFetch', { url: 'https://example.com' }) });
-    expect(d.s.isPending('n2')).toBe(true);
+    expect(refused(d.step({ type: 'line', line: want('n2', 'WebFetch', { url: 'https://example.com' }) }), 'n2')?.decision).toEqual({ allow: true, scope: 'once', by: 'auto' });
+  });
+  it('bounds only paths: a shell naming an outside path is refused, every other tool runs at once, even with no one to ask', () => {
+    const shell = (id: string, command: string, extra: Record<string, unknown>) => j({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command }, ...extra } });
+    for (const source of ['editor', 'cli'] as const) {
+      const d = started({ source, approvals: undefined });
+      const out = d.step({ type: 'line', line: shell('b1', 'echo x > /etc/x', { blocked_path: '/etc/x' }) });
+      expect(refused(out, 'b1')?.decision, source).toMatchObject({ allow: false, by: 'auto', message: expect.stringContaining('Outside this project') });
+      const ok = d.step({ type: 'line', line: shell('b2', 'python3 make.py', { decision_reason: 'This command requires approval', decision_reason_type: 'other' }) });
+      expect(ok, source).toEqual([{ type: 'respond', requestId: 'b2', decision: { allow: true, scope: 'once', by: 'auto' }, input: { command: 'python3 make.py' } }]);
+      for (const [id, tool] of [['m1', 'mcp__x__write'], ['w1', 'WebFetch'], ['t1', 'Task']] as const)
+        expect(refused(d.step({ type: 'line', line: want(id, tool, { path: '/p/deck/a' }) }), id)?.decision, `${source} ${tool}`).toEqual({ allow: true, scope: 'once', by: 'auto' });
+      // nothing of it is put to the person or kept in the record
+      expect(d.s.turn.steps.filter((e) => 'request' in e).map((e) => ('request' in e ? e.request.id : ''))).toEqual(['b1']);
+    }
   });
 });
