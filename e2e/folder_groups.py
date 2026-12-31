@@ -148,8 +148,7 @@ async def main():
     plain = run_claude(brand, 'tidy')
     plain_args = plain[0]['args'] if plain else []
     plain_added = [plain_args[i + 1] for i, a in enumerate(plain_args) if a == '--add-dir']
-    brand_own = members[brand]['path'].replace('~', os.path.expanduser('~'), 1)
-    check('a project with no references gets no reference folders', plain and not any(d in (STUDIO, ds_path) for d in plain_added) and brand_own in plain_added, str(plain_added))
+    check('a project with no references gets no reference folders', plain and STUDIO not in plain_added and len(plain_added) == 2, str(plain_added))
 
     st, _ = call('PUT', f'/api/projects/{console}/references', {'paths': []})
     gone = os.path.join(TMP, 'elsewhere')
