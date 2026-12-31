@@ -78,7 +78,7 @@ pnpm bundle        # builds, then writes dist/tingly-design/
 | `cli.mjs` | The `tingly-design` command with every dependency bundled in (the npm package's `bin`; see [command line](./cli.md)). Needs only Node (see `node` in the manifest). |
 | `server.mjs` | `tingly-design serve`: the server alone, for a host. |
 | `tingly-design.json` | `{ name, version, protocol, entry, node }`: check `protocol` before launching. |
-| `editor/`, `sandbox/` | The built editor and the artboard runtime. |
+| `editor/`, `sdk/`, `sandbox/` | The standalone editor page (a shell that runs `sdk/spa.js`), the editor's one build (also the React SDK) and the artboard runtime. |
 | `scripts/`, `.claude/skills/` | What Claude Code reads and runs when work is handed to it. |
 
 The bundle carries no sample projects, and the server never adds projects of its own: the projects folder holds exactly what the host or the person put there.

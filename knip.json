@@ -37,6 +37,7 @@
         "src/sdk/preview.tsx",
         "src/sdk/portal.ts",
         "src/sdk/document.tsx",
+        "src/shell.ts",
         "test/host.tsx",
         "test/render-host.tsx",
         "test/preview.test.tsx",

@@ -4,7 +4,8 @@
 //   cli.mjs              the `tingly-design` command with every dependency bundled in (the package's bin)
 //   server.mjs           what a host runs, `node server.mjs`: the same as `tingly-design serve`
 //   tingly-design.json   name, version, protocol, entry and the Node it needs
-//   editor/  sandbox/    the built editor and the artboard runtime
+//   editor/  sandbox/    the standalone page (a shell over sdk/spa.js) and the artboard runtime
+//   sdk/                 the one editor build: the React SDK and the standalone page's script
 //   scripts/  .claude/   what Claude Code reads and runs when work is handed to it
 //   package.json         the npm package @tingly-dev/tingly-design; README, LICENSE and NOTICE (when the repo has them),
 //                        THIRD_PARTY_LICENSES (the notices of every dependency bundled in) beside it
@@ -26,7 +27,7 @@ const protocol = Number(/export const PROTOCOL = (\d+);/.exec(readFileSync(join(
 if (!protocol) throw new Error('PROTOCOL not found in apps/server/src/layout.ts');
 
 if (!process.argv.includes('--no-build')) execFileSync('pnpm', ['build'], { cwd: root, stdio: 'inherit' });
-for (const need of ['apps/editor/dist/index.html', 'packages/sandbox/dist/runtime.js']) {
+for (const need of ['apps/editor/dist/index.html', 'apps/editor/dist/sdk/spa.js', 'packages/sandbox/dist/runtime.js']) {
   if (!existsSync(join(root, need))) throw new Error(`${need} is missing: run pnpm build first`);
 }
 
@@ -60,7 +61,8 @@ writeFileSync(
 chmodSync(join(out, 'cli.mjs'), 0o755);
 
 const copy = (from, to, filter) => cpSync(join(root, from), join(out, to), { recursive: true, filter });
-copy('apps/editor/dist', 'editor');
+// apps/editor/dist/sdk/ is the editor's one build; it becomes sdk/ (buildSdk below), never a second copy in editor/
+copy('apps/editor/dist', 'editor', (src) => !/[/\\]apps[/\\]editor[/\\]dist[/\\]sdk([/\\]|$)/.test(src));
 copy('packages/sandbox/dist', 'sandbox');
 // issue-resolve is a maintainer workflow, not a format reference a host's Claude Code needs
 copy('.claude/skills', '.claude/skills', (src) => !/[/\\]issue-resolve([/\\]|$)/.test(src));

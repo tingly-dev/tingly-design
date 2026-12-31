@@ -18,7 +18,7 @@ import { logError, logInfo, logWarn } from './log';
 import { aiResolved } from './aiconfig';
 import { DC_LANG, langOf, trOf } from './i18n';
 import { handleMcp } from './mcp';
-import { BASE_PATH, BUNDLED, EDITOR_DIST, FRAME_ANCESTORS, PROJECTS_DIR, PROTOCOL, SANDBOX_DIST, VERSION, fromRoot } from './layout';
+import { BASE_PATH, BUNDLED, EDITOR_DIST, FRAME_ANCESTORS, PROJECTS_DIR, PROTOCOL, SANDBOX_DIST, SDK_DIST, VERSION, fromRoot } from './layout';
 import { CONFIG } from './config';
 import { experimentalOn } from './experimental';
 import { scoreBank, scorePack } from './scoreRender';
@@ -485,6 +485,8 @@ app.use(
 );
 
 if (process.env.NODE_ENV === 'production' || BUNDLED) {
+  // the page's script is the SDK build (`sdk/spa.js`); a missing file there is a 404, never the page
+  app.use('/sdk/*', serveStatic({ root: relative(process.cwd(), SDK_DIST), rewriteRequestPath: (path) => path.replace(/^\/sdk/, '') }), async (c) => c.notFound());
   app.use('/*', serveStatic({ root: relative(process.cwd(), EDITOR_DIST) }));
   app.get('*', async (c) => c.html(await readFile(join(EDITOR_DIST, 'index.html'), 'utf8')));
 }
