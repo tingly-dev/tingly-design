@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/utils/clipboard.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/utils/clipboard.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // writeToClipboard copies text to the clipboard, falling back to a hidden
 // textarea + execCommand when the async Clipboard API is unavailable
 // (non-secure contexts, e.g. plain-HTTP LAN access). The fallback writes the

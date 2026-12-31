@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/chip.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/chip.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { alpha, type Theme } from '@mui/material/styles';
 import { content } from './content';
 import { iconSize } from './iconSize';

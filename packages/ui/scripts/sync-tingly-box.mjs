@@ -34,7 +34,7 @@ const walk = (dir) =>
 /**
  * The Tingly Box packages this one copies. `dir` is the package's src/ in Tingly Box, `to` its
  * place under our src/ ('' keeps the layout at the root), `files` the paths under `dir` to take
- * (every .ts/.tsx but tests when left out). Add a package (say the transcript) as one more entry.
+ * (every .ts/.tsx but tests when left out). Add a package as one more entry.
  */
 const PACKAGES = [
   {
@@ -51,11 +51,15 @@ const PACKAGES = [
       'utils/clipboard.ts',
       'components/inputs/CopyIconButton.tsx',
       'components/feedback/ControlTooltip.tsx',
+      'components/feedback/Tag.tsx',
       'components/navigation/Disclosure.tsx',
+      'hooks/usePhoneShell.ts',
     ],
   },
   // @tingly/composer: the message box Projects writes in; Design's request bar is a shell around it
   { dir: 'frontend/packages/composer/src', to: 'composer' },
+  // @tingly/transcript: the session record Projects draws; Design's chat column renders it
+  { dir: 'frontend/packages/transcript/src', to: 'transcript' },
 ];
 
 /** The package a Tingly Box path belongs to, and where it lands here. */

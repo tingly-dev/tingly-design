@@ -15,21 +15,26 @@
     "./utils/*": "./src/utils/*.ts",
     "./css-tokens": "./src/session/cssTokens.ts",
     "./composer": "./src/composer/index.ts",
-    "./composer/*": "./src/composer/*.ts"
+    "./composer/*": "./src/composer/*.ts",
+    "./transcript": "./src/transcript/index.ts",
+    "./transcript/*": "./src/transcript/*.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@ant-design/x-markdown": "2.10.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
     "@mui/material": "^9.5.0",
-    "@tabler/icons-react": "^3.59.0"
+    "@tabler/icons-react": "^3.59.0",
+    "prism-react-renderer": "^2.4.1"
   },
   "peerDependencies": {
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "react-i18next": "^17.0.16"
+    "react-i18next": "^17.0.16",
+    "i18next": "^26.4.4"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

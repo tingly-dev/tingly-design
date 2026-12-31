@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/hooks/useCopyFeedback.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/hooks/useCopyFeedback.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { writeToClipboard } from '../utils/clipboard';
 

@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/composer/src/locales/zh.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/locales/zh.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { ComposerStrings } from './en';
 
 export const zh: ComposerStrings = {

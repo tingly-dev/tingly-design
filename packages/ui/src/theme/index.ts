@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/index.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/index.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { createTheme, type ThemeOptions } from '@mui/material/styles';
 import { enUS, ruRU, zhCN } from '@mui/material/locale';
 import type { ResolvedThemeMode } from './types';

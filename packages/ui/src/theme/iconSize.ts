@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/iconSize.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/iconSize.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Icon sizes in px, as `sx={{ fontSize: iconSize.sm }}`. Seven steps, so the
 // same kind of icon is the same size on every page (the content area used
 // 13 / 14 / 15 / 16 / 18 / 20 / 22 before, the display icons 24 / 26 / 28 /

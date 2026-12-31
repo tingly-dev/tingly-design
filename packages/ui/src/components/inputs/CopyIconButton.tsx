@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/components/inputs/CopyIconButton.tsx @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/components/inputs/CopyIconButton.tsx @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { IconButton, Tooltip, type IconButtonProps, type TooltipProps } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { Check, ContentCopy } from '../../icons';

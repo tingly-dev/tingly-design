@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/content.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/content.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Sizes shared by the content area of the Agent and Team pages (and any page
 // built like them). Colours, radii and text sizes are not here — they live in
 // the theme, `radius.ts` and `fonts.ts`; icon sizes in `iconSize.ts`; durations

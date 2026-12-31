@@ -13,6 +13,8 @@ import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { COMPOSER_NS, composerLocales } from '@dc/ui/composer/i18n';
 import { DEFAULT_LANGUAGE, I18N_OPTIONS, SUPPORTED_LANGUAGES, isLanguage, matchLanguage, pickLanguage, type Language } from '@dc/i18n';
+import transcriptEn from '@dc/ui/transcript/locales/en';
+import transcriptZh from '@dc/ui/transcript/locales/zh';
 
 export { SUPPORTED_LANGUAGES, type Language };
 
@@ -54,6 +56,10 @@ let source: LanguageSource = start.source;
 void i18next.use(initReactI18next).init({ ...I18N_OPTIONS, lng: start.lang });
 // the request bar's core (Tingly Box's composer, @dc/ui/composer) reads its own namespace
 for (const { code } of SUPPORTED_LANGUAGES) i18next.addResourceBundle(code, COMPOSER_NS, composerLocales[code], true, false);
+// The session record (Tingly Box's @tingly/transcript, synced into @dc/ui) ships its own strings
+// (projects.transcript.*); they join the editor's default namespace, where it reads them.
+i18next.addResourceBundle('en', 'translation', transcriptEn, true, false);
+i18next.addResourceBundle('zh', 'translation', transcriptZh, true, false);
 
 /** For code outside components (store actions, toasts, files the editor writes). Components use `useTranslation()`. */
 export const t = i18next.t.bind(i18next);
