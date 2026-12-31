@@ -1,6 +1,6 @@
 # Agent 运行的权限：照 Tingly Box，用权限模式来管
 
-已实施（#1132；请求栏的模式切换实施中）：设计 agent 启动 Claude Code 的方式和 Tingly Box（TB）Projects 的线程一致，基本全部放开；权限上的限制由请求栏里的**权限模式切换**来体现，TD 不再额外加规则。core 一处实现，Node 内建运行、Go `Options.Agent`、`agent/brief` 宿主契约共用。上一版“工具全部放开、只保留路径边界”（#1124）被本版取代，见文末“已取代”。
+已实施（#1132）：设计 agent 启动 Claude Code 的方式和 Tingly Box（TB）Projects 的线程一致，基本全部放开；权限上的限制由请求栏里的**权限模式切换**来体现，TD 不再额外加规则。core 一处实现，Node 内建运行、Go `Options.Agent`、`agent/brief` 宿主契约共用。上一版“工具全部放开、只保留路径边界”（#1124）被本版取代，见文末“已取代”。
 
 ## 问题
 
@@ -41,7 +41,8 @@
 
 - 模式表和缺省值在 core（`agentPermission.ts`）：`AGENT_PERMISSION_MODES` 是 Claude Code 接受、TB 后端列出的那组（`default`、`acceptEdits`、`auto`、`plan`、`dontAsk`、`bypassPermissions`），请求带来的值不在表里就当缺省；`AGENT_PERMISSION_DEFAULT = 'auto'`，和 TB 一致。本机 2.1.358 的 `--help` 还列出 `manual`，TB 不用，这里也不给。
 - 请求栏给 TB 界面上的那三种：`default`（全部询问）、`auto`（自动）、`bypassPermissions`（从不询问），文案照 TB。选择按项目记在浏览器里（`local.ts`），随每个请求发出（`DelegateRequest.permissionMode`）；正在跑的一轮不变，下一轮生效，和 TB 的“启动设置在下一次开启轮次时应用”一致。命令行和 MCP 的请求不带模式，用缺省。
-- auto 退路：Claude Code 对不支持 auto 的模型不报错，而是以 `default` 启动（init 消息里 `permissionMode: "default"`，实测 haiku 如此）。`AgentSession` 看到请求的是 `auto`、启动成了 `default`，就像 TB 的引擎那样发 `set_permission_mode` 退到 `acceptEdits`，并在记录里写一句说明。Node 写进 stdin；Go 的 runner 实现了可选接口 `AgentTurnModes` 才能退，否则只写说明。
+- auto 退路：Claude Code 对不支持 auto 的模型不报错，而是以 `default` 启动（init 消息里 `permissionMode: "default"`，实测 haiku 如此）。`AgentSession` 看到请求的是 `auto`、启动成了 `default`，就像 TB 的引擎那样发 `set_permission_mode` 退到 `acceptEdits`（core `AGENT_PERMISSION_FALLBACK`，效果 `setMode`），并在记录里留一条 `design.modeFallback`，对话列用 TB 的话说明。Node 写进 stdin（`claudeSetModeRequest`）；Go 的 runner 实现了可选接口 `AgentTurnModes` 才能退，否则只有说明。
+- 界面：请求栏选项行里的 `PermissionMode`（`composerFeatures` 的 `design.permission`），外观是 TB 的 `PermissionModeSelect` 按值移植（`@dc/ui/permission-mode`，菜单行用同步来的 `MenuChoiceItem`）；TB 那行“继承项目默认”不要，TD 一个项目只有一个模式。选择记在 `dc.agent.mode.<project>`（`apps/editor/src/agentMode.ts`），`delegateToClaude` 发送时带上。
 - 各模式的含义就是 Claude Code 自己的：`default` 每个需要授权的操作都出卡片；`auto` 由 Claude Code 的分类器判断，只在它认为有风险时问；`bypassPermissions` 什么都不问，只适合可以随时丢弃的环境。
 
 ## 宿主契约

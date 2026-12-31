@@ -23,6 +23,9 @@ type AgentAsk struct {
 	Journal     []string          `json:"journal,omitempty"`
 	Context     string            `json:"context,omitempty"`
 	Attachments []AgentAttachment `json:"attachments,omitempty"`
+	// PermissionMode is the mode the person chose for the request ("default",
+	// "auto", "bypassPermissions", …); empty or unknown means "auto".
+	PermissionMode string `json:"permissionMode,omitempty"`
 }
 
 // AgentPointed is the element the person pointed at.

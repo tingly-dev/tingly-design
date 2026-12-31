@@ -10,7 +10,9 @@ describe('decodeClaude', () => {
     expect(decodeClaude('')).toEqual([]);
   });
   it('reports the session id first, on any message that carries one', () => {
-    expect(decodeClaude(line({ type: 'system', subtype: 'init', session_id: S }))).toEqual([{ type: 'session', id: S }]);
+    expect(decodeClaude(line({ type: 'system', subtype: 'init', session_id: S }))).toEqual([{ type: 'session', id: S }, { type: 'init' }]);
+    // the mode the process started in, which an auto the model cannot have reports as default
+    expect(decodeClaude(line({ type: 'system', subtype: 'init', session_id: S, permissionMode: 'default' }))).toEqual([{ type: 'session', id: S }, { type: 'init', permissionMode: 'default' }]);
     expect(decodeClaude(line({ type: 'system', session_id: 'not-a-uuid' }))).toEqual([]);
   });
   it('reads an echoed message, as a string or text blocks', () => {

@@ -40,6 +40,8 @@ export interface AgentDecision {
 export type AgentEvent =
   /** the agent's own session id, to continue it later */
   | { type: 'session'; id: string }
+  /** the process started, in this permission mode (Claude Code's init message) */
+  | { type: 'init'; permissionMode?: string }
   /** the agent took up a message sent into the turn and echoed it */
   | { type: 'echo'; text: string }
   /** a tool call came back */
@@ -80,6 +82,7 @@ export function decodeClaude(line: string): AgentEvent[] {
   const out: AgentEvent[] = [];
   if (isSessionId(msg.session_id)) out.push({ type: 'session', id: msg.session_id });
   const message = obj(msg.message);
+  if (msg.type === 'system' && msg.subtype === 'init') out.push({ type: 'init', ...(typeof msg.permissionMode === 'string' ? { permissionMode: msg.permissionMode } : {}) });
   if (msg.type === 'user' && msg.isReplay) {
     out.push({ type: 'echo', text: contentText(message.content) });
   } else if (msg.type === 'user') {
@@ -176,6 +179,11 @@ export function decodeAgentLine(line: string): AgentEvent[] {
     ];
   }
   return [];
+}
+
+/** The line written to Claude Code's stdin to change the running process's permission mode (agentboot's `SetPermissionMode`). */
+export function claudeSetModeRequest(requestId: string, mode: string): string {
+  return JSON.stringify({ type: 'control_request', request_id: requestId, request: { subtype: 'set_permission_mode', mode } });
 }
 
 /** The line written to Claude Code's stdin to answer its `can_use_tool` request (agentboot's shape). */

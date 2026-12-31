@@ -6,7 +6,7 @@
  */
 import type { ProjectKind } from './kinds';
 import type { ProjectSettings } from './project';
-import { AGENT_PERMISSION_DEFAULT, type AgentPermissionMode } from './agentPermission';
+import { agentPermissionMode, type AgentPermissionMode } from './agentPermission';
 
 /** Added to the canvas, deck, doc and motion prompts: a page of another project linked in is a copy to leave alone (.design/cross-kind-embedding.md). */
 const LINKED_NOTE = `
@@ -194,6 +194,8 @@ export interface AgentAsk {
   context?: string;
   /** files attached to the request, kept in the project's uploads/ */
   attachments?: { name: string; path: string }[];
+  /** the permission mode the person chose for this request (`agentPermissionMode` reads it); none means the default */
+  permissionMode?: string;
 }
 
 /**
@@ -290,7 +292,7 @@ export function agentBrief(input: AgentBriefInput): AgentBrief {
   return {
     prompt: agentPromptText(input.ask, kind, input.dir, input.replyLanguage, notes),
     systemPrompt: agentSystemText(kind, input.skillFile, input.images ? imageNote(project) : '', input, input.absProject),
-    permissionMode: AGENT_PERMISSION_DEFAULT,
+    permissionMode: agentPermissionMode(input.ask.permissionMode),
   };
 }
 

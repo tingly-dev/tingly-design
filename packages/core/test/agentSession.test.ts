@@ -339,3 +339,23 @@ describe('AgentSession and the permission mode (.design/agent-scope.md)', () => 
     expect(out).toContainEqual(expect.objectContaining({ type: 'respond', requestId: 'c1', decision: expect.objectContaining({ allow: false, by: 'auto' }) }));
   });
 });
+
+describe('AgentSession and an auto mode Claude Code cannot have (.design/agent-scope.md)', () => {
+  const init = (mode: string) => j({ type: 'system', subtype: 'init', session_id: '11111111-1111-4111-8111-111111111111', permissionMode: mode });
+  const run = (asked: string | undefined, reported: string) => {
+    const d = drive(cfg(asked ? { permissionMode: asked } : {}));
+    d.step({ type: 'start' });
+    d.step({ type: 'launched' });
+    return { d, out: d.step({ type: 'line', line: init(reported) }) };
+  };
+  it('moves an auto that started as default to acceptEdits, once per process, and says so in the record once', () => {
+    const { d, out } = run('auto', 'default');
+    expect(out).toContainEqual({ type: 'setMode', mode: 'acceptEdits' });
+    expect(d.s.turn.entries.filter((e) => e.kind === 'design.modeFallback').map((e) => e.payload)).toEqual([{ asked: 'auto', mode: 'acceptEdits' }]);
+    expect(d.step({ type: 'line', line: init('default') }).some((e) => e.type === 'setMode')).toBe(false);
+  });
+  it('leaves a mode that was had, or asked for, alone', () => {
+    for (const [asked, reported] of [['auto', 'auto'], ['default', 'default'], ['bypassPermissions', 'bypassPermissions'], [undefined, 'default']] as const)
+      expect(run(asked, reported).out.some((e) => e.type === 'setMode'), `${asked} ${reported}`).toBe(false);
+  });
+});

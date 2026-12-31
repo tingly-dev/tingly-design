@@ -92,6 +92,33 @@ async def run(b, lang):
     check(f'{lang}: the run gets no tool list or rules of ours', not any(a in args for a in ('--tools', '--allowedTools', '--disallowedTools')), args)
     check(f'{lang}: the run starts in auto mode', '--permission-mode' in args and args[args.index('--permission-mode') + 1] == 'auto', args)
 
+    # 1c. the request bar's permission mode (Tingly Box's picker): the next request starts in the chosen mode
+    picker = bar.locator('.permission-mode')
+    await expect(picker).to_contain_text('自动' if zh else 'Auto')
+    await picker.click()
+    menu = pg.get_by_role('listbox')
+    check(f'{lang}: the picker offers Tingly Box\'s three modes', await menu.get_by_role('option').all_inner_texts() == (['全部询问', '自动', '从不询问'] if zh else ['Ask for everything', 'Auto', 'Never ask']))
+    if SHOTS:
+        # the menu fades in: shoot it settled, with the bar it opens from
+        await pg.wait_for_timeout(500)
+        box_ = await bar.bounding_box()
+        await pg.screenshot(path=os.path.join(SHOTS, f'permission-menu-{lang}-light.png'), clip={'x': box_['x'] - 20, 'y': box_['y'] - 120, 'width': box_['width'] + 40, 'height': box_['height'] + 140})
+    await menu.get_by_role('option', name='从不询问' if zh else 'Never ask').click()
+    await expect(picker).to_contain_text('从不询问' if zh else 'Never ask')
+    mark = len(calls())
+    await box.fill('hello in another mode')
+    await box.press('Enter')
+    await expect(bar.locator('.runfeed', has_text='hello in another mode')).to_have_attribute('data-state', re.compile('done|error'), timeout=15000)
+    started = [c for c in calls()[mark:] if c.get('ev') == 'start']
+    a2 = started[-1]['args'] if started else []
+    check(f'{lang}: the chosen mode reaches Claude Code', '--permission-mode' in a2 and a2[a2.index('--permission-mode') + 1] == 'bypassPermissions', a2)
+    await pg.reload()
+    await pg.wait_for_selector('.board')
+    await expect(bar.locator('.permission-mode')).to_contain_text('从不询问' if zh else 'Never ask')
+    check(f'{lang}: the project keeps its mode in this browser', True)
+    await bar.locator('.permission-mode').click()
+    await pg.get_by_role('listbox').get_by_role('option', name='自动' if zh else 'Auto').click()
+
     # 2. refused from the conversation column: the agent hears the refusal
     mark = len(calls())
     await box.fill('FAKE_ASK: ExitPlanMode')

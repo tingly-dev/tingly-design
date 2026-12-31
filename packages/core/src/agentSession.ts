@@ -10,8 +10,9 @@ import { describeTool } from './activity';
 import { resumeLost, type Conversation } from './conversation';
 import { decodeAgentLine, isCheck, parseCheck, type AgentDecision, type AgentEvent, type AgentRequest } from './agentDecode';
 import { countRuns, runsSince, type Verification } from './runs';
-import { answerEntry, decisionEntry, interjectionEntry, newConversationEntry, promptEntry, repeatsLastSay, requestEntry, sayEntry, thinkingEntry, toolResultEntry, toolUseEntry, type InterjectionState, type TranscriptEntry, type Turn } from './transcript';
+import { answerEntry, decisionEntry, interjectionEntry, newConversationEntry, promptEntry, repeatsLastSay, requestEntry, sayEntry, thinkingEntry, toolResultEntry, toolUseEntry, type InterjectionState, type TranscriptEntry, type Turn, MODE_FALLBACK_KIND, iso } from './transcript';
 import { interjectNote } from './agentBrief';
+import { AGENT_PERMISSION_FALLBACK, type AgentPermissionMode } from './agentPermission';
 
 // ---------------------------------------------------------------- the session
 
@@ -44,6 +45,11 @@ export interface AgentSessionConfig {
    * a request from the command line). Unset follows the source (`approvalsFor`).
    */
   approvals?: 'ask' | 'deny';
+  /**
+   * The permission mode the run was started in (the brief's): when Claude Code reports it started an
+   * `auto` it cannot have as `default`, the session moves it to the fallback (.design/agent-scope.md).
+   */
+  permissionMode?: string;
 }
 
 /** Who can answer the agent's requests: a request from the editor has the person watching; one from the command line or MCP has no one. */
@@ -96,7 +102,9 @@ export type AgentSessionEffect =
   | { type: 'forget' }
   | { type: 'log'; level: 'debug' | 'info' | 'warn'; event: string; fields: Record<string, unknown> }
   /** run the messages this turn could not take as the next turn of the same conversation */
-  | { type: 'next'; prompt: string; source: 'editor' | 'cli' | 'mcp'; resume?: string }
+  | { type: 'next'; prompt: string; source: 'editor' | 'cli' | 'mcp'; resume?: string; permissionMode?: string }
+  /** change the running process's permission mode (Claude Code's `set_permission_mode` control request) */
+  | { type: 'setMode'; mode: string }
   /** the turn is over: release what it held */
   | { type: 'ended' };
 
@@ -135,6 +143,10 @@ export class AgentSession {
   private live = false;
   private closing = false;
   private session = '';
+  /** this attempt's process was already moved off a mode it could not have */
+  private modeSet = false;
+  /** the record already says so */
+  private fellBack = false;
   private final = '';
   private failure = '';
   private stream = '';
@@ -239,6 +251,7 @@ export class AgentSession {
       }
       case 'launched': {
         this.live = true;
+        this.modeSet = false;
         // a message that came in while the previous attempt was ending goes into this one too
         if (this.mode === 'stream' || this.cfg.driver === 'runner') {
           this.interjections.forEach((it, ref) => {
@@ -376,6 +389,19 @@ export class AgentSession {
     switch (e.type) {
       case 'request':
         return this.request(e.request, now);
+      case 'init': {
+        // Claude Code starts an auto mode the model cannot have in default, without a word: move it on as Tingly Box does
+        const asked = this.cfg.permissionMode;
+        const fallback = asked ? AGENT_PERMISSION_FALLBACK[asked as AgentPermissionMode] : undefined;
+        if (!fallback || e.permissionMode !== 'default' || this.modeSet) return;
+        this.modeSet = true;
+        this.emit({ type: 'setMode', mode: fallback });
+        if (this.fellBack) return;
+        this.fellBack = true;
+        this.append({ kind: MODE_FALLBACK_KIND, content: '', payload: { asked, mode: fallback }, timestamp: iso(now) });
+        this.emit({ type: 'log', level: 'info', event: 'delegate.modeFallback', fields: { asked, mode: fallback } });
+        return;
+      }
       case 'session':
         // kept as soon as it is known: even a stopped or failed run leaves a conversation the next request can continue
         if (this.session) return;
@@ -482,7 +508,7 @@ export class AgentSession {
       // a turn that could not take a message mid-run: the queued ones are the next turn
       if (queued.length && !this.stopped) for (const it of queued) this.mark(it, 'read');
       this.finish(true, this.final || 'Done.', input.runs, now);
-      if (queued.length && !this.stopped) this.emit({ type: 'next', prompt: queued.map((it) => it.text).join('\n\n'), source: cfg.source, ...(session ? { resume: session } : {}) });
+      if (queued.length && !this.stopped) this.emit({ type: 'next', prompt: queued.map((it) => it.text).join('\n\n'), source: cfg.source, ...(session ? { resume: session } : {}), ...(cfg.permissionMode ? { permissionMode: cfg.permissionMode } : {}) });
       return;
     }
     this.finish(false, why.slice(0, 800), input.runs, now);

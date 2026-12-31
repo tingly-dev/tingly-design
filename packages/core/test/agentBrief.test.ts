@@ -52,3 +52,15 @@ describe('agentBrief', () => {
     expect(interjectNote('also blue')).toMatch(/while you were still working[\s\S]*\n\nalso blue$/);
   });
 });
+
+describe('the permission mode a request asks for', () => {
+  const brief = (permissionMode?: string) => agentBrief({ ...base, ask: { ...base.ask, ...(permissionMode !== undefined ? { permissionMode } : {}) }, kindTools: false, newProject: false, images: false, cli: null });
+  it('is passed on when Claude Code takes it, and is auto otherwise, as in Tingly Box', () => {
+    expect(brief('bypassPermissions').permissionMode).toBe('bypassPermissions');
+    expect(brief('default').permissionMode).toBe('default');
+    for (const m of [undefined, '', 'manual-ish', 'BYPASS']) expect(brief(m).permissionMode).toBe('auto');
+  });
+  it('does not reach the words of the request', () => {
+    expect(brief('bypassPermissions').prompt).not.toContain('bypassPermissions');
+  });
+});

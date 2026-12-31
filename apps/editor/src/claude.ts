@@ -1,4 +1,5 @@
 import { fileAgentGate } from './components/docs/fileDoc';
+import { permissionModeOf } from './agentMode';
 import { askConfirm } from './components/ConfirmDialog';
 import { attr, describeChange, elementLabel, isFileDocProject, parseDc, withoutSent, type Attachment } from '@dc/core';
 import { agentApi } from './agentApi';
@@ -131,6 +132,7 @@ export async function delegateToClaude(
       file,
       pointed: file ? pointedInfo(file, tid) : null,
       journal,
+      permissionMode: permissionModeOf(project),
       ...(attachments.length ? { attachments: attachments.filter((a) => a.path).map((a) => ({ name: a.name, path: a.path })) } : {}),
     });
     // only what this request told Claude Code: a change made while it was being sent waits for the next one

@@ -14,6 +14,7 @@
     "./hooks/*": "./src/hooks/*.ts",
     "./utils/*": "./src/utils/*.ts",
     "./css-tokens": "./src/session/cssTokens.ts",
+    "./permission-mode": "./src/session/PermissionModeSelect.tsx",
     "./composer": "./src/composer/index.ts",
     "./composer/*": "./src/composer/*.ts",
     "./transcript": "./src/transcript/index.ts",

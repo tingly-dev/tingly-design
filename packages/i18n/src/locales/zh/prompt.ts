@@ -137,6 +137,7 @@ export default {
     stateFailed: '没能完成',
     copyFailed: '复制失败',
     omitted_other: '省略了 {{count}} 步',
+    modeFallback: '这里用不了“{{asked}}”（模型不支持，或设置关闭了它）：改用“{{mode}}”运行。',
     resizeName: '对话',
   },
   /** 运行中插入的消息（.design/chat-interject.md） */
@@ -198,6 +199,18 @@ export default {
     on: '本项目允许 Claude Code 生成图片，点一下关闭 ImageGen。',
     off: '本项目已关闭 ImageGen，点一下允许 Claude Code 生成图片。',
     globalOff: '已在 AI 设置里对所有项目关闭 ImageGen。',
+  },
+  permission: {
+    label: '权限',
+    hint: '从下一次请求开始生效；正在运行的请求保持原来的模式。',
+    mode: {
+      default: '全部询问',
+      acceptEdits: '自动接受编辑',
+      auto: '自动',
+      plan: '仅规划',
+      dontAsk: '不再询问',
+      bypassPermissions: '从不询问',
+    },
   },
   attach: {
     keepFailed: '附件没能存进项目：{{error}}',
