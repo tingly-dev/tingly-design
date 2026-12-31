@@ -38,7 +38,7 @@ describe('a host agent', () => {
     expect(b.prompt.endsWith('Request: Make the title bigger')).toBe(true);
     expect(b.prompt).not.toContain('New projects.');
     expect(b.systemPrompt).toContain(join(REPO, '.claude/skills/dc-canvas/SKILL.md'));
-    expect(b.systemPrompt).toContain('This build has no command line to check with');
+    expect(b.systemPrompt).toContain('This build has no tingly-design command line');
     // the file boundary a host keeps (.design/agent-scope.md): edits only in the project, nothing bare
     // (the project folder as given first, then as it really is when a link leads there)
     expect(b.allowedTools[0]).toBe(`Edit(/${b.dir.replace(/\/$/, '')}/**)`);
