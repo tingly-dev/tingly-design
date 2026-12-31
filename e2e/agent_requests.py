@@ -99,7 +99,10 @@ async def run(b, lang):
     menu = pg.get_by_role('listbox')
     check(f'{lang}: the picker offers Tingly Box\'s three modes', await menu.get_by_role('option').all_inner_texts() == (['全部询问', '自动', '从不询问'] if zh else ['Ask for everything', 'Auto', 'Never ask']))
     if SHOTS:
-        await pg.screenshot(path=os.path.join(SHOTS, f'permission-menu-{lang}-light.png'))
+        # the menu fades in: shoot it settled, with the bar it opens from
+        await pg.wait_for_timeout(500)
+        box_ = await bar.bounding_box()
+        await pg.screenshot(path=os.path.join(SHOTS, f'permission-menu-{lang}-light.png'), clip={'x': box_['x'] - 20, 'y': box_['y'] - 120, 'width': box_['width'] + 40, 'height': box_['height'] + 140})
     await menu.get_by_role('option', name='从不询问' if zh else 'Never ask').click()
     await expect(picker).to_contain_text('从不询问' if zh else 'Never ask')
     mark = len(calls())
