@@ -52,10 +52,9 @@
 每次请求（编辑器、`prompt` 命令、MCP 都经 `startDelegate`）：
 
 - 引用的文件夹各加一个 `--add-dir`，Claude 才被允许读；
-- **只读靠权限规则，不靠提示词**：引用里的每个项目文件夹（文件夹引用则是其中每个项目）加 `--disallowedTools Edit(//绝对路径/**)`，Edit 规则同样管 Write；当前项目本身即使在被引用的文件夹里也不在其中，所以"引用整批、而自己就在这一批里"可行；
-- 用户消息里加一段"Reference folders"，说是别的作品、只读，每个项目是哪一种（引用文件夹则列出里面的项目和种类）。提示词是给 Claude 看的说明，不是防线。这段和要加的目录、拒绝的目录由 core 的 `referenceBrief` 算出，Node 与 Go 共用。
+- 用户消息里加一段"Reference folders"，说是别的作品、只读，每个项目是哪一种（引用文件夹则列出里面的项目和种类）。这段和要加的目录由 core 的 `referenceBrief` 算出，Node 与 Go 共用。
 
-没有选"以只读方式 --add-dir"：Claude Code 没有这样的开关。现在运行不用 `acceptEdits`，编辑只对项目目录放行（[agent-scope.md](./agent-scope.md)），引用里的项目另加拒绝规则兜底。文件夹引用的拒绝规则是启动时数出来的项目：之后新建的项目这一次请求里没有被拒绝，但提示词仍说只读；下一次请求就覆盖了。
+只读靠提示词和权限模式：照 Tingly Box 的线程，TD 不再给引用加 `--disallowedTools` 拒绝规则（[agent-scope.md](./agent-scope.md)）；“全部询问”模式下改引用会出审批卡，`auto` 由 Claude Code 判断，“从不询问”不拦。Claude Code 也没有“以只读方式 --add-dir”的开关。
 
 ## 4. 六种类型
 

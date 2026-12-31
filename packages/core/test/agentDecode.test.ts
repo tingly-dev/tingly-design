@@ -79,11 +79,6 @@ describe('requests', () => {
     expect(decodeClaude(line)).toEqual([{ type: 'request', request: { id: 'q1', kind: 'approval', tool: 'Bash', input: { command: 'touch x' }, reason: 'make a file' } }]);
     expect(decodeClaude(JSON.stringify({ type: 'control_request', request_id: 'q2', request: { subtype: 'interrupt' } }))).toEqual([]);
   });
-  it('keeps the path that made it ask and the kind of reason, for the boundary', () => {
-    const line = JSON.stringify({ type: 'control_request', request_id: 'q3', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'cat /etc/x' }, blocked_path: '/etc/x', decision_reason_type: 'other' } });
-    expect(decodeClaude(line)).toEqual([{ type: 'request', request: { id: 'q3', kind: 'approval', tool: 'Bash', input: { command: 'cat /etc/x' }, blockedPath: '/etc/x', reasonType: 'other' } }]);
-    expect(decodeAgentLine(JSON.stringify({ td: 1, type: 'request', request: { id: 'r', kind: 'approval', tool: 'Bash', blockedPath: '/etc/x', reasonType: 'other' } }))).toEqual([{ type: 'request', request: { id: 'r', kind: 'approval', tool: 'Bash', blockedPath: '/etc/x', reasonType: 'other' } }]);
-  });
   it('reads a runner\'s neutral request line, and Claude lines through it', () => {
     expect(decodeAgentLine(JSON.stringify({ td: 1, type: 'request', request: { id: 'r', kind: 'ask', reason: 'which?', options: ['a', 2, 'b'] } }))).toEqual([{ type: 'request', request: { id: 'r', kind: 'ask', reason: 'which?', options: ['a', 'b'] } }]);
     expect(decodeAgentLine(JSON.stringify({ td: 1, type: 'request', request: { kind: 'approval' } }))).toEqual([]);

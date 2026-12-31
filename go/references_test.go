@@ -84,13 +84,4 @@ func TestReferences(t *testing.T) {
 	if !strings.Contains(run.Prompt, "Reference folders.") || !strings.Contains(run.Prompt, deck+"/ (deck project)") {
 		t.Fatalf("prompt %s", run.Prompt)
 	}
-	denied := false
-	for _, d := range run.DisallowedTools {
-		if strings.HasPrefix(d, "Edit(") && strings.Contains(d, deck) {
-			denied = true
-		}
-	}
-	if !denied || !slices.Contains(run.Scope.Read, deck) || !slices.Contains(run.Scope.Deny, deck) {
-		t.Fatalf("deny %v scope %+v", run.DisallowedTools, run.Scope)
-	}
 }

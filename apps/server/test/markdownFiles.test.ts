@@ -229,16 +229,11 @@ describe('Claude Code on a file', () => {
     expect(await state()).toBe('allowed');
   });
 
-  it('gives an allowed run this one file and the doc’s own folder, never the file’s folder', async () => {
+  it('adds the doc’s own folder to an allowed run, never the file’s folder', async () => {
     const { project } = await files.openMarkdownFile(join(folder, 'README.md'));
     const doc = files.fileDocOf(project)!;
-    const { agentBrief } = await import('@dc/core');
-    const brief = agentBrief({ kind: 'docs', project, dir: doc.dir, absProject: doc.dir, skillFile: '/skills/docs/SKILL.md', ask: { prompt: 'x' }, replyLanguage: '', kindTools: true, newProject: false, images: false, cli: null, readDirs: ['/skills'], files: [doc.file] });
-    expect(brief.permissionMode).toBe('default');
-    expect(brief.allowedTools).toContain(`Read(/${doc.file})`);
-    expect(brief.allowedTools).toContain(`Edit(/${doc.file})`);
-    for (const bare of ['Read', 'Edit', 'Write', 'Glob', 'Grep']) expect(brief.allowedTools).not.toContain(bare);
-    expect(brief.allowedTools.some((t) => t.includes(`${folder}/**`) || t === `Edit(/${folder})`)).toBe(false);
-    expect([...brief.scope.read, ...brief.scope.write]).not.toContain(folder);
+    const { runDirs } = await import('../src/delegate');
+    expect(runDirs(doc.dir, '/skills', [])).toEqual([doc.dir, '/skills']);
+    expect(runDirs(doc.dir, '/skills', [])).not.toContain(folder);
   });
 });

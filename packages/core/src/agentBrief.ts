@@ -6,7 +6,7 @@
  */
 import type { ProjectKind } from './kinds';
 import type { ProjectSettings } from './project';
-import { AGENT_OPEN_TOOLS, AGENT_TOOL_SET, scopeRules, type AgentScope } from './agentScope';
+import { AGENT_PERMISSION_DEFAULT, type AgentPermissionMode } from './agentPermission';
 
 /** Added to the canvas, deck, doc and motion prompts: a page of another project linked in is a copy to leave alone (.design/cross-kind-embedding.md). */
 const LINKED_NOTE = `
@@ -254,16 +254,6 @@ export interface AgentAbilities {
   cli: string | null;
 }
 
-/**
- * The tools a run may use without asking, in the order `--allowedTools` lists them: an edit rule per
- * folder the scope lets it change (never a bare `Read` / `Edit` / `Write`, which reach every file on
- * the machine), then Claude Code's own shell and web tools, whole (.design/agent-scope.md: only paths
- * are bounded). Reads need no rule: Claude Code reads the added folders.
- */
-export function agentTools(scope: AgentScope): string[] {
-  return [...scopeRules(scope).allow, ...AGENT_OPEN_TOOLS];
-}
-
 /** Everything a backend knows when it briefs a run. */
 export interface AgentBriefInput extends AgentAbilities {
   kind: ProjectKind;
@@ -280,52 +270,27 @@ export interface AgentBriefInput extends AgentAbilities {
   replyLanguage: string;
   /** notes only this backend can write, said before the new-project and page-link notes (references, sub-projects) */
   notes?: string[];
-  /** folders the run may read besides the project (the format references, references), absolute */
-  readDirs?: string[];
-  /** folders besides `absProject` that are this project's own (a linked project's real folder) */
-  writeDirs?: string[];
-  /** folders that must never change even where they sit inside a readable one */
-  denyDirs?: string[];
-  /** single files the run may read and change, matched exactly (a file opened on its own), absolute */
-  files?: string[];
 }
 
-/** The words and tools of one run: the one brief every backend and host starts an agent with. */
+/**
+ * The words and the permission mode of one run: the one brief every backend and host starts an agent with
+ * (.design/agent-scope.md). Nothing else limits the run: as in a Tingly Box Projects thread, Claude Code
+ * loads the person's own settings, CLAUDE.md, plugins and MCP, and the mode is what asks before acting.
+ */
 export interface AgentBrief {
   prompt: string;
   systemPrompt: string;
-  /** what runs without asking (`--allowedTools`) */
-  allowedTools: string[];
-  /** the built-in tools that exist at all (`--tools`) */
-  tools: string[];
-  /** never, whatever is asked (`--disallowedTools`) */
-  disallowedTools: string[];
-  /** `--permission-mode`: always `default`, so an edit needs a rule above */
-  permissionMode: 'default';
-  /**
-   * `--setting-sources`: always empty, so no user, project or local settings file adds a permission rule
-   * or a hook to the run. Passed even though it is empty; the connection goes in explicitly.
-   */
-  settingSources: '';
-  /** the file boundary a host enforces on every request the agent makes (.design/agent-scope.md) */
-  scope: AgentScope;
+  /** `--permission-mode` */
+  permissionMode: AgentPermissionMode;
 }
 
 export function agentBrief(input: AgentBriefInput): AgentBrief {
   const { kind, project } = input;
   const notes = [...(input.notes ?? []), input.newProject ? newProjectNote(project) : '', pageLinkNote(project, kind) ?? ''];
-  const scope: AgentScope = { read: [...(input.readDirs ?? [])], write: [input.absProject, ...(input.writeDirs ?? [])], deny: [...(input.denyDirs ?? [])], ...(input.files?.length ? { files: [...input.files] } : {}) };
-  const rules = scopeRules(scope);
-  const allowedTools = agentTools(scope);
   return {
     prompt: agentPromptText(input.ask, kind, input.dir, input.replyLanguage, notes),
     systemPrompt: agentSystemText(kind, input.skillFile, input.images ? imageNote(project) : '', input, input.absProject),
-    allowedTools,
-    tools: AGENT_TOOL_SET,
-    disallowedTools: rules.deny,
-    permissionMode: rules.permissionMode,
-    settingSources: '',
-    scope,
+    permissionMode: AGENT_PERMISSION_DEFAULT,
   };
 }
 
@@ -338,12 +303,11 @@ export interface BriefReference {
 }
 
 /**
- * What a request tells Claude Code about the project's references, and what it may do with them
- * (.design/folder-groups.md): each folder is added to the folders it may read, and every project in them
- * but the open one is closed to changes, so a reference is consulted and never changed. Node and Go both
- * brief their runs with it.
+ * What a request tells Claude Code about the project's references (.design/folder-groups.md): each folder
+ * is added to the folders it works with (`--add-dir`), and the note says they belong to other work and
+ * are only read. Node and Go both brief their runs with it.
  */
-export function referenceBrief(own: string, refs: BriefReference[]): { note: string; dirs: string[]; closed: string[] } {
+export function referenceBrief(own: string, refs: BriefReference[]): { note: string; dirs: string[] } {
   const lines = refs.map((r) =>
     r.kind
       ? `- ${r.abs}/ (${agentFolderName(r.kind).toLowerCase()} project)`
@@ -352,6 +316,5 @@ export function referenceBrief(own: string, refs: BriefReference[]): { note: str
   return {
     note: lines.length ? `Reference folders. Read them when the request points at them or they hold something this work should match; they belong to other work, so never edit, create or delete anything in them. A project's own README or index file says how it is laid out.\n${lines.join('\n')}` : '',
     dirs: refs.map((r) => r.abs).filter((d) => d !== own),
-    closed: refs.flatMap((r) => (r.kind ? [r.abs] : (r.members ?? []).map((m) => m.dir))).filter((d) => d !== own),
   };
 }

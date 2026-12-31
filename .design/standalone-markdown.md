@@ -40,8 +40,7 @@
 ## Claude Code：先问，只给这一个文件
 
 - **先问**：第一次在这篇 doc 里发请求时，编辑器弹出确认（“Claude Code 将能读取和编辑这一个文件，不能访问它所在文件夹里的其他东西；在你允许之前，文件的任何内容都不会发出”）。选“取消”则什么都不发，请求留在输入框；选“允许处理这个文件”后才发。答案记在 `.file.json`，顶栏有“取消允许”。服务端也拦：没有允许时 `POST …/delegate` 一律 403 `fileAgentNeedsConsent`，命令行和 MCP 也一样。
-- **只给这一个文件**：复用 Agent 的文件边界（`.design/agent-scope.md`）：这次运行的 `AgentScope` 是 `write = [状态目录]`、`read = [格式说明]`、`deny = [格式说明, 产品源码]`、`files = [这个文件]`（原路径和解析链接后的路径各一份），从不把文件所在文件夹放进 `read` / `write` / `--add-dir`。于是：`--permission-mode default`；`--allowedTools` 只有 `Edit(//<状态目录>/**)`、`Read(//<文件>)`、`Edit(//<文件>)` 和 `WebFetch` / `WebSearch`，没有任何不带路径的文件规则，也没有不带参数的 `Bash`；审批闸门（`scopeVerdict`）对边界外的请求和命名了外面路径的 shell 命令直接拒绝（`by: 'auto'`），不出卡片，人不能把边界放宽；`files` 对 Glob / LS 不算数（它们列的是文件夹）。提示里告诉它标签页就是那个文件、只许动它；不给新建项目、生成图片的命令。
-- **实测**（真实 claude 2.1.337，走服务端真实的 delegate 路由，脚本化的 Messages API mock，临时文件夹）：未允许时 `delegate` 返回 403，claude 根本没启动；允许后读、改、Grep 这个文件成功，改动作为 `claude` 的改动进入记录；同文件夹其他文件的读、新建文件、`Glob` / `Grep` 该文件夹、绝对路径的 glob、`Bash cat` / `ls` 都被自动拒绝，往格式说明目录写被拒；写状态目录、读格式说明成功。
+- **只给这一个文件**：`--add-dir` 只有状态目录和格式说明，从不把文件所在文件夹加进去；提示里告诉它标签页就是那个文件、只许动它；不给新建项目、生成图片的命令。读写这个文件本身照 Tingly Box 的线程由权限模式决定（`.design/agent-scope.md`）：“全部询问”出审批卡，`auto` 由 Claude Code 判断。此前逐文件的 `Read(//…)` / `Edit(//…)` 规则和审批闸门（#1132 前）已取消。
 
 ## SDK：`tingly-design/react/document`
 

@@ -115,19 +115,15 @@ const session = resume || randomUUID();
 out({ type: 'system', subtype: 'init', session_id: session });
 
 // `FAKE_RUN: <command>` in the request: what a model would do, a command of its own. Like Claude Code it runs
-// one when the run has the shell (`--tools default`, or a `Bash(<prefix>:*)` rule it matches) and every
-// absolute path it names is inside the run's folder or an --add-dir; otherwise it is denied
+// one when every absolute path it names is inside the run's folder or an --add-dir, or the run never asks
+// (`--permission-mode bypassPermissions`); otherwise it is denied
 const asked = /FAKE_RUN: (.+)/.exec(prompt);
 if (asked) {
   const cmd = asked[1].trim();
   const addDirs = process.argv.flatMap((a, i) => (a === '--add-dir' && process.argv[i + 1] ? [path.resolve(process.argv[i + 1])] : []));
   const inside = (p) => [process.cwd(), ...addDirs].some((d) => p === d || p.startsWith(d + path.sep));
   const paths = cmd.split(/\s+/).map((w) => w.replace(/^["']|["']$/g, '')).filter((w) => path.isAbsolute(w));
-  const shell = argOf('--tools') === 'default' || (argOf('--allowedTools') ?? '').split(',').some((t) => {
-    const m = /^Bash\((.*):\*\)$/.exec(t);
-    return !!m && cmd.startsWith(m[1]);
-  });
-  const allowed = shell && paths.every((p) => inside(path.resolve(p)));
+  const allowed = argOf('--permission-mode') === 'bypassPermissions' || paths.every((p) => inside(path.resolve(p)));
   if (!allowed) log({ ev: 'denied', cmd });
   else {
     try {

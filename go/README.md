@@ -79,14 +79,13 @@ and the handler serves `delegate`, `delegate/{id}` (stop), `delegate/{id}/messag
 The `AgentRunner` only executes one Claude Code turn: run it in `AgentRun.Dir`
 (the project folder) like `claude -p --output-format stream-json --verbose
 --input-format stream-json --replay-user-messages --include-partial-messages
---setting-sources "<SettingSources>" --permission-mode <PermissionMode> --tools <Tools> --allowedTools <AllowedTools>
---disallowedTools <DisallowedTools> --append-system-prompt … [--resume …]
---add-dir <AddDirs>`, exactly as given: never `acceptEdits`, a bare file tool or
-anything that widens `AgentRun.Scope` (see
-[.design/agent-scope.md](../.design/agent-scope.md)). `SettingSources` is always
-empty and the flag is always passed, so Claude Code reads no settings file:
-the runner supplies the address, key and model itself (environment, `--model`,
-`apiKeyHelper` through `--settings`), never permissions or hooks. It should yield every stdout line from `Messages()`, take
+--permission-mode <PermissionMode> --append-system-prompt … [--resume …]
+--add-dir <AddDirs>`, as a Tingly Box Projects thread runs: the person's own
+Claude Code settings, CLAUDE.md, plugins, hooks and MCP load, and the runner adds
+no `--setting-sources`, `--safe-mode`, `--tools` or permission rules (see
+[.design/agent-scope.md](../.design/agent-scope.md)). The runner supplies the
+address, key and model itself; when its gateway must win over the person's own
+`settings.json` `env`, it passes that env with `--settings`. It should yield every stdout line from `Messages()`, take
 `Send` as a stream-json user message while the turn runs, end the turn after
 the final `result` (or on `Stop` / ctx), and report how it ended from `Wait()`.
 The handler writes the prompts, `.claude-session.json`, `.transcript.jsonl`
