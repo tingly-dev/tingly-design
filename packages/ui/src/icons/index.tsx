@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/icons/index.tsx @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/icons/index.tsx @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 /**
  * Tabler icons adapted to MUI conventions.
  *

@@ -11,7 +11,11 @@ TypeScript source from this workspace package.
 - `src/icons/` — Tabler icons in MUI form (`tablerMui`).
 - `src/components/` — ported primitives: `CopyIconButton`, and the Projects transcript's
   `DisclosureRow` / `DisclosureChevron`.
-- `src/hooks/useCopyFeedback.ts`, `src/utils/clipboard.ts`.
+- `src/hooks/useCopyFeedback.ts`, `src/hooks/useInputHistory.ts`, `src/utils/clipboard.ts`.
+- `src/composer/` (`@dc/ui/composer`) — Tingly Box's whole composer core (`@tingly/composer`):
+  the message box Projects writes in. The editor's request bar is a shell around it with Design's
+  extensions (`.design/composer.md`). Its strings are the `composer` i18n namespace
+  (`src/composer/locales/`), which the editor registers next to its own.
 - `src/session/primitives.tsx` — our extensions (`RunFold`, `MessageCopy`) that keep the TB
   primitives' signatures while giving the editor's named hosts.
 - `src/session/cssTokens.ts` (`@dc/ui/css-tokens`) — TB's size scales (text sizes and weights,
@@ -28,8 +32,9 @@ never here. `SOURCE.json` records the commit and the file list.
 node packages/ui/scripts/sync-tingly-box.mjs ../tingly-box
 ```
 
-The script copies the theme and the listed primitives, keeps TB's directory layout, adds the
-source header, and rewrites `SOURCE.json`. It never touches `src/session/` or `src/index.ts`.
+The script copies the theme, the listed primitives and everything under
+`frontend/packages/composer/src` (tests left out), keeps TB's directory layout (the composer under
+`src/composer/`), adds the source header, and rewrites `SOURCE.json`; a file TB removed is removed here. It never touches `src/session/` or `src/index.ts`.
 Add a component by naming it in `PACKAGE_FILES` in the script, then run it.
 
 ## Using it

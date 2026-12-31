@@ -13,7 +13,8 @@
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
     "./utils/*": "./src/utils/*.ts",
-    "./css-tokens": "./src/session/cssTokens.ts"
+    "./css-tokens": "./src/session/cssTokens.ts",
+    "./composer": "./src/composer/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
@@ -26,12 +27,15 @@
   },
   "peerDependencies": {
     "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "react-dom": "^19.3.0",
+    "react-i18next": "^17.0.16"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-i18next": "^17.0.16",
+    "i18next": "^26.4.4"
   }
 }

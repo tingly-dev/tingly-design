@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/options.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/options.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import React from 'react';
 import { Computer, DarkMode, LightMode } from '../icons';
 import { SvgIcon } from '@mui/material';
