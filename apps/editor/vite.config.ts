@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react';
 /**
  * Keep only the woff2 source of every @font-face that offers one. KaTeX lists woff2, woff and ttf
  * for each of its 20 faces; every browser the editor runs in reads woff2, so the other two are
- * never fetched by the SPA and, in the SDK's library build (which inlines every asset), would
- * otherwise sit in styles.css as base64 for every host to download.
+ * never fetched by the SPA and, in the SDK's library build (which inlines every asset not marked
+ * `?no-inline`, see `fontFiles` in vite.sdk.config.ts), would sit in styles.css as base64.
  */
 export const woff2Only = {
   postcssPlugin: 'woff2-only',

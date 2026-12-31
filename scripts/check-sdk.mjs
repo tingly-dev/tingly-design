@@ -264,8 +264,17 @@ try {
   `);
   run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'editor.tsx', 'kinds.tsx', 'cards.tsx']);
   const { metafile } = await build({ absWorkingDir: cwd, entryPoints: ['editor.tsx'], platform: 'browser', format: 'esm',
-    bundle: true, splitting: true, outdir: 'dist', minify: true, metafile: true, write: false });
+    bundle: true, splitting: true, outdir: 'dist', minify: true, metafile: true, write: false, loader: { '.woff2': 'file' } });
   assert(metafile.outputs['dist/editor.css'].bytes);
+  // styles.css names its fonts as files beside it (sdk/fonts/), not base64: the host's bundler copies them.
+  const css = readFileSync(join(installed, 'sdk/styles.css'), 'utf8');
+  assert(!css.includes('data:font/'), 'styles.css inlines a font');
+  const faces = [...css.matchAll(/url\(\.\/(fonts\/[^)]+\.woff2)\)/g)].map(m => m[1]);
+  assert(faces.length >= 20, `styles.css names ${faces.length} font files`);
+  for (const face of faces) assert(existsSync(join(installed, 'sdk', face)), `missing ${face}`);
+  const copied = Object.keys(metafile.outputs).filter(file => file.endsWith('.woff2'));
+  assert.equal(copied.length, new Set(faces).size, `the host build copied ${copied.length} of ${faces.length} fonts`);
+  console.log('styles.css', css.length, 'bytes,', faces.length, 'font files');
   const imports = Object.values(metafile.inputs).flatMap(input => input.imports);
   for (const kind of ['Canvas', 'Slides', 'Ds', 'Dash', 'Docs', 'Motion']) {
     const edges = imports.filter(edge => edge.path.startsWith(`node_modules/tingly-design/sdk/${kind}App-`));
@@ -289,7 +298,7 @@ try {
   `);
   run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'create.tsx']);
   const creation = await build({ absWorkingDir: cwd, entryPoints: ['create.tsx'], platform: 'browser', format: 'esm',
-    jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, bundle: true, outdir: 'dist', minify: true, metafile: true });
+    jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, bundle: true, outdir: 'dist', minify: true, metafile: true, loader: { '.woff2': 'file' } });
   const loaded = Object.keys(creation.metafile.inputs).filter(file => file.includes('/tingly-design/sdk/'));
   assert(!loaded.some(file => /\/(react|\w+App-[^/]+)\.js$/.test(file)), loaded.join(', '));
   console.log('creation consumer', creation.metafile.outputs['dist/create.js'].bytes, loaded);
@@ -297,7 +306,7 @@ try {
   cpSync(join(root, 'apps/editor/test/document-host.tsx'), join(cwd, 'document-host.tsx'));
   run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--noEmit', '--jsx', 'react-jsx', 'document-host.tsx']);
   const documentBuild = await build({ absWorkingDir: cwd, entryPoints: ['document-host.tsx'], platform: 'browser', format: 'esm',
-    jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, bundle: true, splitting: true, outdir: 'docdist', minify: true, metafile: true, write: false });
+    jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, bundle: true, splitting: true, outdir: 'docdist', minify: true, metafile: true, write: false, loader: { '.woff2': 'file' } });
   const documentLoaded = Object.keys(documentBuild.metafile.inputs).filter(file => file.includes('/tingly-design/sdk/'));
   assert(documentLoaded.some(file => /\/document\.js$/.test(file)), documentLoaded.join(', '));
   assert(!documentLoaded.some(file => /\/(react|create|portal|client|\w+App-[^/]+)\.js$/.test(file)), documentLoaded.join(', '));
