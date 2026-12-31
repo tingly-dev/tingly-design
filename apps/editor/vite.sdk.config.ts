@@ -1,11 +1,28 @@
 import { defineConfig } from 'vite';
 import { woff2Only } from './vite.config';
 
+/**
+ * Ship the fonts as files beside styles.css. Library mode inlines every asset as base64, which put ~640 KB of
+ * woff2 (Inter's subsets, KaTeX's 20 faces) into the stylesheet every host loads up front, used or not. `?no-inline`
+ * is Vite's opt-out: the face is emitted under assets/ and styles.css names it by a relative URL, so a browser
+ * fetches only the faces a page draws (unicode-range, KaTeX only with a formula) and a host's bundler copies them.
+ */
+const fontFiles = {
+  postcssPlugin: 'design-sdk-font-files',
+  AtRule: {
+    'font-face'(rule: { walkDecls(prop: string, each: (decl: { value: string }) => void): void }) {
+      rule.walkDecls('src', (decl) => {
+        decl.value = decl.value.replace(/url\((['"]?)(?!data:)([^'")?#]+\.woff2)\1\)/g, (_, q, path) => `url(${q}${path}?no-inline${q})`);
+      });
+    },
+  },
+};
+
 // Separate from the SPA: the host owns React, routing and stylesheet loading.
 export default defineConfig({
   base: './',
   // Prefix at build time rather than requiring @scope support from the host WebView.
-  css: { postcss: { plugins: [woff2Only, {
+  css: { postcss: { plugins: [woff2Only, fontFiles, {
     postcssPlugin: 'design-sdk-scope',
     Once(root) {
       const scope = ':where([data-design-editor], [data-design-portals])';
@@ -55,7 +72,9 @@ export default defineConfig({
       external: /^react(?:-dom)?(?:\/|$)/,
       // ES library mode mangles but keeps whitespace; drop it too, as the SDK's esbuild entries (client, portal,
       // preview) already do. Comments still keep the pure annotations a host's bundler tree-shakes by.
-      output: { minify: { codegen: true } },
+      // Name assets explicitly: with library mode's implicit `[name].[ext]`, Vite writes the CSS's font URLs as if
+      // styles.css sat in assetsDir (`../x.woff2`). Fonts go to sdk/fonts/ with a content hash; styles.css stays put.
+      output: { minify: { codegen: true }, assetFileNames: ({ names }) => names.some(n => n.endsWith('.woff2')) ? 'fonts/[name]-[hash][extname]' : '[name][extname]' },
       plugins: [{
         name: 'sdk-browser-entry',
         transform(code, id) {

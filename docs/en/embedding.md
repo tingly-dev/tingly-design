@@ -36,7 +36,7 @@ Point the renderer at that route (the reference `ChromeRenderer`'s `Editor`); it
 
 ## React editor language and page styles
 
-Pass the console's language as `language` (a BCP 47 tag such as `zh-CN`) on `DesignProvider`; the editor follows it while mounted, and an unknown tag keeps its own. Pass your light/dark mode as `theme` (a preset id such as `light`, `dark`, `claude` or `ds`, or `system`): the editor draws in it on its own element and portals, without touching your page. Import `styles.css` after your global reset (a lazily loaded editor chunk does this by itself): the editor gives its controls back the browser's own margins and padding inside its box, uses its own copy of Inter, and keeps its keys and dialogs to itself, so it looks and answers as the standalone editor beside your navigation.
+Pass the console's language as `language` (a BCP 47 tag such as `zh-CN`) on `DesignProvider`; the editor follows it while mounted, and an unknown tag keeps its own. Pass your light/dark mode as `theme` (a preset id such as `light`, `dark`, `claude` or `ds`, or `system`): the editor draws in it on its own element and portals, without touching your page. Import `styles.css` after your global reset (a lazily loaded editor chunk does this by itself): the editor gives its controls back the browser's own margins and padding inside its box, uses its own copy of Inter (woff2 files in `sdk/fonts/` that `styles.css` names by relative URL: Vite copies them as it builds, esbuild needs `loader: { '.woff2': 'file' }`), and keeps its keys and dialogs to itself, so it looks and answers as the standalone editor beside your navigation.
 
 ## React creation dialog
 

@@ -161,6 +161,8 @@ def check_host_reset(browser, url, dist):
     expect(bar).to_be_visible()
     # the editor's own type, not the host's or the system's
     assert bar.evaluate("el => getComputedStyle(el).fontFamily.startsWith('\"TD-Inter Variable\"')"), bar.evaluate('el => getComputedStyle(el).fontFamily')
+    # and that face is a file beside the stylesheet the host's bundler copied, which the browser loaded (not base64)
+    page.wait_for_function("[...document.fonts].some(f => f.family.replace(/\"/g, '') === 'TD-Inter Variable' && f.status === 'loaded')")
     # the browser's margins and padding the editor relies on are back inside it, and only there
     inside = page.evaluate('''() => {
       const box = document.createElement('div'); document.querySelector('[data-design-editor] .app').append(box);
@@ -280,7 +282,7 @@ esbuild = Path(__file__).resolve().parents[3] / 'node_modules/.bin/esbuild'
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     dist = Path(tmp) / 'dist'
     subprocess.run([esbuild, '--log-level=warning', '--loader=jsx', '--jsx=automatic', '--bundle', '--format=esm',
-                    '--splitting', '--outbase=.', '--entry-names=editor', f'--outdir={dist}'],
+                    '--splitting', '--loader:.woff2=file', '--outbase=.', '--entry-names=editor', f'--outdir={dist}'],
                    cwd=consumer, input=ENTRY, text=True, check=True)
     env = dict(os.environ, DC_PROJECTS=tmp + '/projects', DC_CONFIG=tmp + '/config.json',
                PORT='0', DC_BASE_PATH='/design', DC_API_TOKEN='')
