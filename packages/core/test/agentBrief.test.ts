@@ -27,9 +27,10 @@ describe('agentBrief', () => {
   it('says what a backend without a command line, scripts or pictures has', () => {
     const b = agentBrief({ ...base, kindTools: false, newProject: false, images: false, cli: null });
     expect(b.prompt).not.toContain('New projects.');
-    expect(b.systemPrompt).toBe(agentSystemText('slides', '/skills/slides/SKILL.md', '', null, '/p/deck'));
+    expect(b.systemPrompt).toBe(agentSystemText('slides', '/skills/slides/SKILL.md', '', { kindTools: false, newProject: false, images: false, cli: null }, '/p/deck'));
     expect(b.systemPrompt).toContain('/skills/slides/SKILL.md');
-    expect(b.systemPrompt).toContain('This build has no command line to check with');
+    expect(b.systemPrompt).toContain('This build has no tingly-design command line');
+    expect(b.systemPrompt).toContain('not available in this run: node scripts/new-project.mjs');
     expect(b.allowedTools).toEqual(['Edit(//p/deck/**)', 'WebFetch', 'WebSearch']);
     expect(b.tools).toEqual(['default']);
     expect(b.permissionMode).toBe('default');
@@ -42,6 +43,14 @@ describe('agentBrief', () => {
     expect(b.systemPrompt).toContain('node tingly-design.mjs motion outline "/p/deck"');
     expect(b.systemPrompt).toContain('node tingly-design.mjs motion look "/p/deck"');
     expect(b.systemPrompt).toContain('node tingly-design.mjs effects list "/p/deck"');
+  });
+  it('never tells a dashboard run about a query script it lacks', () => {
+    const go = agentBrief({ ...base, kind: 'dashboard', kindTools: false, newProject: false, images: false, cli: null }).systemPrompt;
+    expect(go).not.toContain('To query a SQLite database: node scripts/dash-query.mjs');
+    expect(go).toMatch(/not available in this run: .*node scripts\/dash-query\.mjs \(query a SQLite file read only with another tool/);
+    const node = agentBrief({ ...base, kind: 'dashboard', kindTools: true, newProject: true, images: false, cli: 'node tingly-design.mjs' }).systemPrompt;
+    expect(node).toContain('To query a SQLite database: node scripts/dash-query.mjs <dashboard folder>/data/<db> "<SQL>" (read only).');
+    expect(node).not.toContain('not available in this run');
   });
   it('advises on tools instead of forbidding them', () => {
     for (const kind of ['design', 'slides', 'design-system', 'dashboard', 'docs', 'motion'] as const) {

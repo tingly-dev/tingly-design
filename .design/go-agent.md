@@ -46,7 +46,7 @@ type AgentTurn interface {
   - 插话：`Send` 成功 → `sent`，回显（`isReplay`）或本轮 `result` → `read`；收不下 → `queued`，本轮正常结束后作为同一会话的下一轮运行；停止或失败的轮次不代发。
   - 运行中的项目：监视器把文件变化记为 `claude`（结束后 1.5 s 宽限），回收项目返回 409 `projectBusy`。并发再发起与 Node 一样各自独立运行。
 - 每个请求从 `agents.vms`（最多留两个、启动时预热一个）取一个 Goja VM，同一个 VM 先算 brief 和要续接的会话，再放这一轮的会话，轮次结束后放回。
-- 审批：runner 的 turn 实现 `AgentTurnRequests` 时，`Messages` 里可以有中立请求行 `{"td":1,"type":"request","request":{…}}`，编辑器回答经 `POST P/delegate/{id}/respond` 到 `Respond`；编辑器来的请求问人，命令行和 MCP 来的立即拒绝。没实现它的 runner 不会问。
+- 审批：runner 的 turn 实现 `AgentTurnRequests` 时，`Messages` 里可以有中立请求行 `{"td":1,"type":"request","request":{…}}`，编辑器回答经 `POST P/delegate/{id}/respond` 到 `Respond`；先经路径闸门（`.design/agent-scope.md`）：Web、MCP、Task 等直接放行，路径在外的拒绝，等人回答的（提问、计划）编辑器来的问人、命令行和 MCP 来的立即拒绝。shell 的请求要带 `blockedPath`、`reasonType`（Claude Code 的 `blocked_path`、`decision_reason_type`），否则看不出范围的命令被拒。没实现它的 runner 不会问。
 - 宿主自己的 agent：`Handler.Brief` / `Handler.Lease` 与 `P/agent/brief`、`P/agent/lease` 不需要 `Options.Agent`（[agent-host-integration.md](./agent-host-integration.md) §9.1 第 3 期）。
 - 工作目录固定为项目目录（`ProjectsDir` 的真实路径 + 已校验名），与“在目录里用 Claude Code”一致；Node 另用一个临时工作区是为了避开产品仓库的 CLAUDE.md，Go 没有这个问题。
 - 鉴权、项目名与路径校验沿用现有路由；无 Runner 时这些路由都不注册（404）。health 的 `agent` 与 `claudeCli` 随 Runner 为真。
@@ -55,7 +55,7 @@ type AgentTurn interface {
 
 ## 与 Node 的差异（有意）
 
-- 没有 `tingly-design check/export/motion` 命令行、图片生成、新建子项目脚本、`settingsProject`；引用只有项目目录里的项目（没有文件夹组与外部目录）：对应提示段落不出现，系统提示走 Node 在“无命令行”时的同一分支。仪表盘的 `dash-query` 不可用。
+- 没有 `tingly-design check/export/motion` 命令行、图片生成、新建子项目脚本、`settingsProject`；引用只有项目目录里的项目（没有文件夹组与外部目录）：对应提示段落不出现，系统提示走 Node 在“无命令行”时的同一分支，并如实说明 skill 里的 `tingly-design …` 命令、`node scripts/new-project.mjs` 和（看板）`node scripts/dash-query.mjs` 在这里不存在、不要去跑；看板改用手头的工具只读查询 SQLite（例如机器上有的 `sqlite3`）。工具本身和 Node 一样是 Claude Code 的整套默认工具（`--tools default`）。这些能力要在 Go 里可用，需要 Go 各自实现对应的路由或命令（check 可在 Goja 里跑 core 的检查），不在本次范围。
 - `aiConfig` 等 AI 设置接口不提供：模型与连接是宿主的事。
 - `setImageState` 不提供，编辑器不显示对应开关。Go 的拒绝只回错误码（`{error, code, params?}`），措辞由编辑器按 `errors.<code>` 补上（`apps/editor/src/serverError.ts`），缺参数或不认识的码说成通用的一句带码。
 
