@@ -44,6 +44,7 @@ paths:
                       assetList: {type: boolean}
                       upload: {type: boolean}
                       keepUpload: {type: boolean}
+                      discardUpload: {type: boolean}
                       journal: {type: boolean}
                       archive: {type: boolean}
                       archiveFull: {type: boolean}

@@ -398,7 +398,7 @@ def run(browser, backend):
         if backend == 'go':
             caps = page.request.get(base + '/api/health').json()['backendCapabilities']
             expected = {'write', 'projects', 'events', 'journal', 'assets', 'createProject', 'duplicateProject', 'renameProject',
-                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'archive', 'importArchive', 'query', 'history', 'designSystems', 'templates', 'convertMotion', 'claudeDesign', 'archiveFull', 'audio', 'content', 'agentBrief', 'agentLease'}
+                        'trash', 'trashProject', 'restoreTrashed', 'entries', 'assetList', 'upload', 'keepUpload', 'discardUpload', 'archive', 'importArchive', 'query', 'history', 'designSystems', 'templates', 'convertMotion', 'claudeDesign', 'archiveFull', 'audio', 'content', 'agentBrief', 'agentLease'}
             enabled = {k for k, v in caps.items() if v is True}
             assert enabled == expected, (expected - enabled, enabled - expected)
         else:
