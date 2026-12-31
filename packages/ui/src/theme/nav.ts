@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/nav.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/nav.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // A sidebar's nav rows: one geometry and one selected look for every list a
 // sidebar shows (Tingly Box's own, the Projects sidebar), so rows are the same
 // height and weight wherever they come from.

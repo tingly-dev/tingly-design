@@ -1,10 +1,10 @@
-// Ported from tingly-box frontend/packages/projects/src/components/common/Disclosure.tsx @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/components/navigation/Disclosure.tsx @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { ChevronRight } from '../icons';
-import { radius } from '../theme/radius';
-import { transition } from '../theme/motion';
+import { ChevronRight } from '../../icons';
+import { radius } from '../../theme/radius';
+import { transition } from '../../theme/motion';
 
 /** The one disclosure mark: points right when folded and turns down when open. */
 export function DisclosureChevron({ open, fontSize = 16, sx }: { open: boolean; fontSize?: number; sx?: SxProps<Theme> }) {

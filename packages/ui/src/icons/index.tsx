@@ -1,15 +1,15 @@
-// Ported from tingly-box frontend/packages/ui/src/icons/index.tsx @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/icons/index.tsx @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 /**
  * Tabler icons adapted to MUI conventions.
  *
  * Two ways to use:
  *
  * 1. Predefined, MUI-named icons (drop-in for `@mui/icons-material`):
- *      import { Close, Delete, ContentCopy } from '@tingly/ui/icons';
+ *      import { Close, Delete, ContentCopy } from './index';
  *      <Delete fontSize="small" color="error" />
  *
  * 2. Generic factory for anything not predefined here:
- *      import { tablerMui } from '@tingly/ui/icons';
+ *      import { tablerMui } from './index';
  *      import { IconRocket } from '@tabler/icons-react';
  *      const Rocket = tablerMui(IconRocket);
  *

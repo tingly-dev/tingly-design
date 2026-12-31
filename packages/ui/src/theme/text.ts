@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/text.ts @ bcb324e70. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/text.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { fontMono, fontSizes } from './fonts';
 
 // Text roles (`.design/text-roles.md`). One role = one size, weight, line

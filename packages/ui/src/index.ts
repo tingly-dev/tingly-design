@@ -5,7 +5,7 @@
  * refreshes them. See README.md.
  */
 export { CopyIconButton, type CopyIconButtonProps } from './components/inputs/CopyIconButton';
-export { DisclosureRow, DisclosureChevron } from './components/Disclosure';
+export { DisclosureRow, DisclosureChevron } from './components/navigation/Disclosure';
 export { useCopyFeedback } from './hooks/useCopyFeedback';
 export { writeToClipboard } from './utils/clipboard';
 export { default as createAppTheme } from './theme';
