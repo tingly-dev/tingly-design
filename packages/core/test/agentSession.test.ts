@@ -384,7 +384,7 @@ describe('AgentSession file boundary (.design/agent-scope.md)', () => {
       for (const [id, tool] of [['m1', 'mcp__x__write'], ['w1', 'WebFetch'], ['t1', 'Task']] as const)
         expect(refused(d.step({ type: 'line', line: want(id, tool, { path: '/p/deck/a' }) }), id)?.decision, `${source} ${tool}`).toEqual({ allow: true, scope: 'once', by: 'auto' });
       // nothing of it is put to the person or kept in the record
-      expect(d.s.turn.steps.filter((e) => 'request' in e).map((e) => ('request' in e ? e.request.id : ''))).toEqual(['b1']);
+      expect(d.s.turn.entries.filter((e) => e.request).map((e) => e.request!.id)).toEqual(['b1']);
     }
   });
 });
