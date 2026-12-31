@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/composer/src/locales/en.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/locales/en.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // The composer's own strings, in the `composer` namespace. `en` is the key
 // source of truth; zh and ru mirror it (ComposerStrings).
 

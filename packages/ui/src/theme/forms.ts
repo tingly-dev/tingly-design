@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/forms.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/forms.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Form controls: one set of heights, paddings and glyph sizes for every input,
 // select, menu item, switch, checkbox and radio. Colours (border, focus, error)
 // stay in `ThemeTokens` / `factory.ts`; type sizes in `fonts.ts`; hover and

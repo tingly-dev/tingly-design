@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/motion.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/motion.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Durations and easing for UI transitions, so a hover and a fold do not each
 // pick their own number (the app had eight spellings of "about 150ms").
 //

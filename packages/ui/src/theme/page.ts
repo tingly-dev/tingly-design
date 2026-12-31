@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/page.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/page.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Page structure tokens (`.design/page-structure.md`): the frame every page is
 // built in. Container width and inset, the header (title, subtitle, actions),
 // a section's heading, the filter row, and the loading / empty / error blocks.

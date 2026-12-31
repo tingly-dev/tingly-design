@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/phone.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/phone.ts @ ccda4bc0b. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // The phone shell's layer over the app theme (`.design/mobile-ui.md`,
 // "Configuration pages on a phone"). `MobileShell` marks the body with
 // `data-shell="phone"` and installs these as global styles, so every page and
