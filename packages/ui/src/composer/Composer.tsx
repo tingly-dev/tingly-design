@@ -1,18 +1,19 @@
-// Ported from tingly-box frontend/packages/composer/src/Composer.tsx @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/Composer.tsx @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Box, Button, CircularProgress, IconButton, InputBase, ListItemText, Menu, MenuItem, Paper, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { formatBytes, isLongText, lineCount, pastedTextFile, splitBySize } from './files';
-import { ArrowUpward, ChevronRight, Close, Description, ExpandMore, Stop } from './icons';
+import { ArrowUpward, Close, Description, ExpandMore, Stop } from './icons';
 import { ComposerPlusButton, ComposerPlusMenu, KIND_COL, SOURCE_COL, commandTip, type SlashCommand } from './ComposerPlusMenu';
-import { ControlTooltip } from './ControlTooltip';
+import { ControlTooltip } from '../components/feedback/ControlTooltip';
+import { DisclosureChevron } from '../components/navigation/Disclosure';
 import { composerTokens } from './tokens';
 import { radius } from '../theme/radius';
 import { fontMono, fontSizes } from '../theme/fonts';
 import { elevation } from '../theme/elevation';
 import { useInputHistory, type HistoryItem } from '../hooks/useInputHistory';
 import { iconSize } from '../theme/iconSize';
-import { transition, transitions } from '../theme/motion';
+import { transitions } from '../theme/motion';
 import { iconButtonPadding } from '../theme/buttons';
 import { fontWeights } from '../theme/text';
 
@@ -857,7 +858,7 @@ export function Composer<A extends ComposerAttachment = ComposerAttachment>({
         >
             {context && contextCollapsible && (
                 <Button size="small" color="inherit" onClick={() => setContextOpen((open) => !open)} aria-expanded={contextOpen}
-                    endIcon={<ChevronRight aria-hidden sx={{ fontSize: iconSize.sm, flexShrink: 0, transform: contextOpen ? 'rotate(90deg)' : 'none', transition: transition('transform', 'base') }} />} sx={{ color: 'text.secondary', textTransform: 'none', mb: 0.5, px: 0.5 }}>
+                    endIcon={<DisclosureChevron open={contextOpen} />} sx={{ color: 'text.secondary', textTransform: 'none', mb: 0.5, px: 0.5 }}>
                     {contextLabel ?? t('settings', { defaultValue: 'Session settings' })}
                 </Button>
             )}

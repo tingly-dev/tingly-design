@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/section.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/section.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { fontSizes } from './fonts';
 import { radius } from './radius';
 

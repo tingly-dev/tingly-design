@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { CopyIconButton, type CopyIconButtonProps } from '../components/inputs/CopyIconButton';
-import { DisclosureRow } from '../components/Disclosure';
+import { DisclosureRow } from '../components/navigation/Disclosure';
 
 /**
  * @dc/ui extensions: the ported primitives with the optional `className` the editor's contracts

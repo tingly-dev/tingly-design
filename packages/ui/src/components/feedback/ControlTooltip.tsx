@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/composer/src/ControlTooltip.tsx @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/components/feedback/ControlTooltip.tsx @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { cloneElement, useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { Tooltip, type TooltipProps } from '@mui/material';
 

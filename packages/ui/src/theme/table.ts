@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/table.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/table.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { radius } from './radius';
 import { sectionCardSx, sectionFooterSx, sectionHeaderBarSx, sectionTitleSx, sectionToolbarSx } from './section';
 

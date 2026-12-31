@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Copy the Tingly Box UI pieces @dc/ui uses, unchanged, into this package: @tingly/ui's theme
-// and primitives, one Projects fold row, and the whole composer core (@tingly/composer).
+// Copy the Tingly Box UI packages @dc/ui uses, unchanged, into this package. Each entry of
+// PACKAGES is one Tingly Box workspace package: where its source is, where it lands under src/,
+// and which of its files to take (a package taken whole brings a file Tingly Box adds by itself).
 //
 //   node packages/ui/scripts/sync-tingly-box.mjs ../tingly-box
 //
@@ -12,7 +13,6 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { dirname, join, relative, resolve } from 'node:path';
 
 const box = resolve(process.argv[2] ?? process.env.TINGLY_BOX_DIR ?? '../tingly-box');
-const src = join(box, 'frontend/packages/ui/src');
 const here = resolve(import.meta.dirname, '..');
 const out = join(here, 'src');
 
@@ -31,38 +31,70 @@ const walk = (dir) =>
     return e.name.endsWith('.ts') || e.name.endsWith('.tsx') ? (e.name.includes('.test.') ? [] : [path]) : [];
   });
 
-// Where each Tingly Box source lands under src/. @tingly/ui keeps its own layout; the composer
-// core goes under composer/ as a whole, so a file Tingly Box adds there comes along by itself.
-const UI = 'frontend/packages/ui/src/';
-const COMPOSER = 'frontend/packages/composer/src/';
-const SINGLES = { 'frontend/packages/projects/src/components/common/Disclosure.tsx': 'components/Disclosure.tsx' };
-const destOf = (source) =>
-  source.startsWith(UI) ? source.slice(UI.length) : source.startsWith(COMPOSER) ? `composer/${source.slice(COMPOSER.length)}` : SINGLES[source];
+/**
+ * The Tingly Box packages this one copies. `dir` is the package's src/ in Tingly Box, `to` its
+ * place under our src/ ('' keeps the layout at the root), `files` the paths under `dir` to take
+ * (every .ts/.tsx but tests when left out). Add a package (say the transcript) as one more entry.
+ */
+const PACKAGES = [
+  {
+    // @tingly/ui: the theme (palettes, tokens, component overrides) and the primitives we use
+    dir: 'frontend/packages/ui/src',
+    to: '',
+    files: [
+      'theme/',
+      'icons/index.tsx',
+      'icons/tablerMui.tsx',
+      'icons/ApiStyleMarks.tsx',
+      'hooks/useCopyFeedback.ts',
+      'hooks/useInputHistory.ts',
+      'utils/clipboard.ts',
+      'components/inputs/CopyIconButton.tsx',
+      'components/feedback/ControlTooltip.tsx',
+      'components/navigation/Disclosure.tsx',
+    ],
+  },
+  // @tingly/composer: the message box Projects writes in; Design's request bar is a shell around it
+  { dir: 'frontend/packages/composer/src', to: 'composer' },
+];
 
-// The theme (palettes, tokens, component overrides), the primitives the session view uses,
-// and the composer with the input history it reads.
-const sources = [
-  ...walk(join(src, 'theme')),
-  join(src, 'icons/index.tsx'),
-  join(src, 'icons/tablerMui.tsx'),
-  join(src, 'icons/ApiStyleMarks.tsx'),
-  join(src, 'hooks/useCopyFeedback.ts'),
-  join(src, 'hooks/useInputHistory.ts'),
-  join(src, 'utils/clipboard.ts'),
-  join(src, 'components/inputs/CopyIconButton.tsx'),
-  // a fold row shared by every Projects surface, so the conversation's outline is the same
-  ...Object.keys(SINGLES).map((s) => join(box, s)),
-  // the message box Projects writes in; Design's request bar is a shell around it
-  ...walk(join(box, COMPOSER)),
-].map((file) => relative(box, file).replaceAll('\\', '/'));
+/** The package a Tingly Box path belongs to, and where it lands here. */
+const placeOf = (source) => {
+  const pkg = PACKAGES.find((p) => source.startsWith(p.dir + '/'));
+  return pkg && join(out, pkg.to, source.slice(pkg.dir.length + 1));
+};
+
+const sources = PACKAGES.flatMap((pkg) => {
+  const root = join(box, pkg.dir);
+  const picked = pkg.files ? pkg.files.flatMap((f) => (f.endsWith('/') ? walk(join(root, f)) : [join(root, f)])) : walk(root);
+  return picked.map((file) => relative(box, file).replaceAll('\\', '/'));
+});
 
 const header = (path) =>
   `// Ported from tingly-box ${path} @ ${commit}. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.\n`;
 
-/** A file from outside @tingly/ui names it by package (`@tingly/ui/theme/radius`); here that is a relative path. */
+/** Where `@tingly/<name>/<sub>` points, by that package's own `exports` map (`./x/*` patterns too). */
+const exportsOf = (name) => JSON.parse(readFileSync(join(box, `frontend/packages/${name}/package.json`), 'utf8')).exports ?? {};
+const resolveExport = (name, sub) => {
+  const map = exportsOf(name);
+  const key = sub ? `./${sub}` : '.';
+  if (typeof map[key] === 'string') return map[key];
+  for (const [pattern, target] of Object.entries(map)) {
+    const star = pattern.indexOf('*');
+    if (star < 0 || typeof target !== 'string') continue;
+    const [pre, post] = [pattern.slice(0, star), pattern.slice(star + 1)];
+    if (key.startsWith(pre) && key.endsWith(post) && key.length >= pre.length + post.length) return target.replace('*', key.slice(pre.length, key.length - post.length));
+  }
+  throw new Error(`@tingly/${name}${sub ? '/' + sub : ''} is not in that package's exports`);
+};
+
+/** A package names another by its name (`@tingly/ui/theme/radius`); here that is a relative path to our copy. */
 const localImports = (code, dest) =>
-  code.replace(/(['"])@tingly\/ui\/([^'"]+)\1/g, (_, q, path) => {
-    let rel = relative(dirname(dest), join(out, path)).replaceAll('\\', '/');
+  code.replace(/(['"])@tingly\/([a-z-]+)(?:\/([^'"]*))?\1/g, (whole, q, name, sub = '') => {
+    const pkg = PACKAGES.find((p) => p.dir === `frontend/packages/${name}/src`);
+    if (!pkg) throw new Error(`${whole} names a package this script does not copy; add it to PACKAGES`);
+    const target = resolveExport(name, sub).replace(/^\.\/src\//, '');
+    let rel = relative(dirname(dest), join(out, pkg.to, target)).replaceAll('\\', '/').replace(/\.tsx?$/, '').replace(/\/index$/, '');
     if (!rel.startsWith('.')) rel = './' + rel;
     return q + rel + q;
   });
@@ -73,18 +105,16 @@ const before = (() => {
 })();
 
 for (const source of sources) {
-  const dest = join(out, destOf(source));
+  const dest = placeOf(source);
   mkdirSync(dirname(dest), { recursive: true });
-  const code = readFileSync(join(box, source), 'utf8');
-  writeFileSync(dest, header(source) + (source.startsWith(UI) ? code : localImports(code, dest)));
+  writeFileSync(dest, header(source) + localImports(readFileSync(join(box, source), 'utf8'), dest));
 }
-// A file that is no longer copied (moved or deleted in Tingly Box) is removed here too.
 const now = new Set(sources);
 for (const old of before) {
-  const rel = destOf(old);
-  if (now.has(old) || !rel || !existsSync(join(out, rel))) continue;
-  rmSync(join(out, rel));
-  console.log(`removed ${rel} (no longer in tingly-box)`);
+  const dest = placeOf(old);
+  if (now.has(old) || !dest || !existsSync(dest)) continue;
+  rmSync(dest);
+  console.log(`removed ${relative(out, dest)} (no longer in tingly-box)`);
 }
 writeFileSync(join(here, 'SOURCE.json'), JSON.stringify({ repo: 'tingly-dev/tingly-box', commit, files: sources.sort() }, null, 2) + '\n');
 console.log(`copied ${sources.length} files from tingly-box ${commit} into packages/ui/src`);

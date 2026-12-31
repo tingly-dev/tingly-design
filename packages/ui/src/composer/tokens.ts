@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/composer/src/tokens.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/tokens.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Sizes the composer owns. Spacing, text roles, radii, icon sizes, motion and
 // shadows come from `@tingly/ui/theme`; colours from the palette. Projects'
 // chat tokens (`transcript/chatTokens.ts`) read the composer's entries from here.

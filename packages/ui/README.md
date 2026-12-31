@@ -9,8 +9,8 @@ TypeScript source from this workspace package.
   radii) and `createAppTheme(mode, language)`. The editor's CSS tokens are derived from the same
   palettes (`apps/editor/src/theme.ts`), so the MUI look and the editor chrome cannot drift.
 - `src/icons/` — Tabler icons in MUI form (`tablerMui`).
-- `src/components/` — ported primitives: `CopyIconButton`, and the Projects transcript's
-  `DisclosureRow` / `DisclosureChevron`.
+- `src/components/` — ported primitives: `CopyIconButton`, `ControlTooltip`, and
+  `DisclosureRow` / `DisclosureChevron` (`navigation/Disclosure.tsx`).
 - `src/hooks/useCopyFeedback.ts`, `src/hooks/useInputHistory.ts`, `src/utils/clipboard.ts`.
 - `src/composer/` (`@dc/ui/composer`) — Tingly Box's whole composer core (`@tingly/composer`):
   the message box Projects writes in. The editor's request bar is a shell around it with Design's
@@ -32,10 +32,13 @@ never here. `SOURCE.json` records the commit and the file list.
 node packages/ui/scripts/sync-tingly-box.mjs ../tingly-box
 ```
 
-The script copies the theme, the listed primitives and everything under
-`frontend/packages/composer/src` (tests left out), keeps TB's directory layout (the composer under
-`src/composer/`), adds the source header, and rewrites `SOURCE.json`; a file TB removed is removed here. It never touches `src/session/` or `src/index.ts`.
-Add a component by naming it in `PACKAGE_FILES` in the script, then run it.
+`PACKAGES` in the script lists the Tingly Box packages copied: where each one's `src/` is, where it
+lands here (`@tingly/ui` at the root, `@tingly/composer` under `src/composer/`) and which files to
+take (all but tests when no list is given). Every copy keeps TB's layout and gets the source
+header. An import of another package (`@tingly/ui/components/ControlTooltip`) is resolved through
+that package's own `exports` map into a relative path to our copy. `SOURCE.json` is rewritten, and a
+file TB removed is removed here. To copy another package (the transcript), add one entry. It never touches `src/session/` or `src/index.ts`.
+Add a `@tingly/ui` file by naming it in its `PACKAGES` entry, then run the script.
 
 ## Using it
 

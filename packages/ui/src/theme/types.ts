@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/types.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/types.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { PaletteOptions, ThemeOptions } from '@mui/material/styles';
 
 export type ResolvedThemeMode = 'light' | 'dark' | 'claude' | 'ds';

@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/hooks/useInputHistory.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/hooks/useInputHistory.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 /** One earlier input. `at` (ms since the epoch) orders entries from different sources. */

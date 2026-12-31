@@ -1,9 +1,9 @@
-// Ported from tingly-box frontend/packages/composer/src/ComposerPlusMenu.tsx @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/ComposerPlusMenu.tsx @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { memo, type ReactNode } from 'react';
 import { Box, Divider, IconButton, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Add, Attach, Settings } from './icons';
-import { ControlTooltip } from './ControlTooltip';
+import { ControlTooltip } from '../components/feedback/ControlTooltip';
 import { fontMono, fontSizes } from '../theme/fonts';
 import { fontWeights } from '../theme/text';
 import { composerTokens } from './tokens';

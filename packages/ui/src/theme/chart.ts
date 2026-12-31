@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/chart.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/chart.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { Theme } from '@mui/material/styles';
 import { elevation } from './elevation';
 import { radiusPx } from './radius';

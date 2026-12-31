@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/composer/src/locales/ru.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/locales/ru.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { ComposerStrings } from './en';
 
 export const ru: ComposerStrings = {

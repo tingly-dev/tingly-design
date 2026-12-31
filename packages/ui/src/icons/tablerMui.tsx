@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/icons/tablerMui.tsx @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/icons/tablerMui.tsx @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import { forwardRef } from 'react';
 import { SvgIcon } from '@mui/material';
 import type { SvgIconProps } from '@mui/material';

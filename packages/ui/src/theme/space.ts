@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/space.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/space.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Spacing scale and its semantic aliases. Design: `.design/spacing-tokens.md`.
 //
 // MUI's spacing unit is 8px, so a number in `sx` (`p: 2`) is a multiplier:

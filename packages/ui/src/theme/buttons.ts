@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/buttons.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/buttons.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Button geometry, one place. Colour, hover and disabled are not here: they come
 // from the palette (MUI's variants) and `states.ts`. The values keep what the app
 // already looked like (almost every button was `size="small"`); the theme applies

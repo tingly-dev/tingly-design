@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/states.ts @ 73a3adc7e. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/states.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Hover and disabled for interactive elements inside a page. One rule each, so a
 // button reads the same on every page (decisions: .design/layout-tokens.md §7).
 //
