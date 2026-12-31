@@ -1,6 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
-import { readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { build } from 'esbuild';
 
@@ -18,7 +17,8 @@ export async function buildSdk(root, outdir) {
     if (!file.startsWith('packages/')) throw new Error(`Unexpected SDK input: ${file}`);
   }
 
-  execFileSync('pnpm', ['--filter', '@dc/editor', 'exec', 'vite', 'build', '--config', 'vite.sdk.config.ts'], { cwd: root, stdio: 'inherit' });
+  // the editor's library build, made by `pnpm build` (apps/editor's vite.sdk.config.ts) and served to the standalone page from there
+  cpSync(join(root, 'apps/editor/dist/sdk'), outdir, { recursive: true });
   // Sidebar entry: no editor chunks, React belongs to the host. Core's kinds.d.ts is
   // already part of the HTTP contract tree; don't shadow it with the UI declaration.
   const projectKinds = join(root, 'packages/editor-kit/src/components/ProjectKinds.tsx');

@@ -1,5 +1,7 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { woff2Only } from './vite.config';
+import { renameFonts, woff2Only } from './vite.config';
 
 /**
  * Ship the fonts as files beside styles.css. Library mode inlines every asset as base64, which put ~640 KB of
@@ -18,7 +20,8 @@ const fontFiles = {
   },
 };
 
-// Separate from the SPA: the host owns React, routing and stylesheet loading.
+// The one editor build: the SDK's entries, where the host owns React, routing and stylesheet loading, and the
+// standalone page's `spa` entry (not exported; `vite.config.ts` builds the shell that runs it), sharing every chunk.
 export default defineConfig({
   base: './',
   // Prefix at build time rather than requiring @scope support from the host WebView.
@@ -35,7 +38,7 @@ export default defineConfig({
       ] });
       // Custom properties (`--ui`) carry font stacks too.
       root.walkDecls(/^(font(-family)?|--[\w-]+)$/, decl => {
-        decl.value = decl.value.replace(/Inter Variable|KaTeX_\w+/g, name => `TD-${name}`);
+        decl.value = renameFonts(decl.value);
       });
       const animations = new Set<string>();
       root.walkAtRules('keyframes', rule => {
@@ -64,9 +67,10 @@ export default defineConfig({
   }] } },
   define: { 'process.env.NODE_ENV': '"production"' },
   build: {
-    outDir: '../../dist/tingly-design/sdk',
-    emptyOutDir: false,
-    lib: { entry: { react: 'src/sdk/index.ts', create: 'src/sdk/create.tsx', document: 'src/sdk/document.tsx' }, formats: ['es'], fileName: (_, entry) => `${entry}.js`, cssFileName: 'styles' },
+    // inside the standalone build, which serves it as <base>/sdk/; scripts/sdk.mjs copies it into the bundle's sdk/
+    outDir: 'dist/sdk',
+    emptyOutDir: true,
+    lib: { entry: { react: 'src/sdk/index.ts', create: 'src/sdk/create.tsx', document: 'src/sdk/document.tsx', spa: 'src/spa.tsx' }, formats: ['es'], fileName: (_, entry) => `${entry}.js`, cssFileName: 'styles' },
     rolldownOptions: {
       onwarn(warning, warn) { if (warning.code !== 'MODULE_LEVEL_DIRECTIVE') warn(warning); },
       external: /^react(?:-dom)?(?:\/|$)/,
@@ -89,6 +93,15 @@ export default defineConfig({
             if (imports.size) return [...imports].map(([name, local]) => `import * as ${local} from '${name}';`).join('\n') + '\n' + transformed;
           }
           if (id.endsWith('/src/sdk/index.ts')) return `import '@fontsource-variable/inter/wght.css'; import '../styles.css';\n${code}`;
+        },
+        writeBundle() {
+          // The standalone page's stylesheet (vite.config.ts, built first) names its faces in sdk/fonts/; each must be one this build wrote.
+          const assets = resolve(import.meta.dirname, 'dist/assets');
+          for (const css of existsSync(assets) ? readdirSync(assets).filter(f => f.endsWith('.css')) : []) {
+            for (const [, font] of readFileSync(join(assets, css), 'utf8').matchAll(/url\(["']?\.\.\/sdk\/fonts\/([^"')]+)["']?\)/g)) {
+              if (!existsSync(resolve(import.meta.dirname, 'dist/sdk/fonts', font))) this.error(`dist/assets/${css} names sdk/fonts/${font}, which the SDK build did not write`);
+            }
+          }
         },
         generateBundle(_, bundle) {
           // The document entry is a Markdown value and nothing else: no editor store, request client, Portal or MUI in its static graph.

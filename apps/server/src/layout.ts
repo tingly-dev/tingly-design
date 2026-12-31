@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { CONFIG } from './config';
-import { BUNDLED, CONFIG_FILE, DATA_HOME, EDITOR_DIST, MANIFEST, PROJECTS_DIR, ROOT, SANDBOX_DIST } from './paths';
+import { BUNDLED, CONFIG_FILE, DATA_HOME, EDITOR_DIST, MANIFEST, PROJECTS_DIR, ROOT, SANDBOX_DIST, SDK_DIST } from './paths';
 
 /**
  * Where everything the server needs lives, re-exported from paths.ts (which config.ts can
  * import without a cycle), plus the values that come from the configuration file.
  */
 
-export { BUNDLED, CONFIG_FILE, DATA_HOME, EDITOR_DIST, MANIFEST, PROJECTS_DIR, ROOT, SANDBOX_DIST };
+export { BUNDLED, CONFIG_FILE, DATA_HOME, EDITOR_DIST, MANIFEST, PROJECTS_DIR, ROOT, SANDBOX_DIST, SDK_DIST };
 
 /** A path to show or hand to Claude Code: relative to ROOT when inside it, absolute otherwise. */
 export function fromRoot(abs: string): string {

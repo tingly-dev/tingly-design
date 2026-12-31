@@ -9,6 +9,10 @@ Keep the two existing npm names for the same CLI bundle. No workspace package is
 
 `tingly-design/client` exports `createDesignClient({baseUrl, token?})`. Use an absolute deployment root such as `https://example.org/design/` (or `/design` in a browser), before `api/`. Each client has its own ID. Fetch sends Bearer to this backend, EventSource uses `?token=` (protect access logs), raw and entry URLs carry no credentials. `tingly-design/contract` provides the route builders, capability helper and wire types.
 
+## One editor build
+
+The standalone page runs the SDK's own build: `apps/editor/vite.sdk.config.ts` has a private `spa` entry beside `react`, `create` and `document`, so the page and the SDK share every chunk, and `editor/` is only a shell (`index.html`, an unscoped stylesheet, React as ES modules named by an import map) that loads `<base>/sdk/spa.js`. `spa.js` is not in the exports map. The public entries, `styles.css` and the declarations are unchanged by it; a change to the library build now reaches the standalone page as well. See `.design/bundle-size.md` (“一份编辑器构建”).
+
 ## Project kinds without a session
 
 `tingly-design/kinds` is for sidebars and project lists. It reuses core’s `PROJECT_KINDS` and `ProjectKind`, the launcher’s English and Chinese kind strings and editor-kit’s `ProjectKindIcon` and `getProjectKindInfo`. The portal consumes the same module rather than defining another icon table. Keep it separate from `/contract` (no React there) and `/react` (no editor here). The host supplies React, labels the surrounding control and chooses its own styles. No provider, CSS, browser globals or locale initialization. `scripts/check-sdk.mjs` compiles and renders all six from the installed tarball without a DOM and checks the import graph.

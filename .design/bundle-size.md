@@ -7,9 +7,9 @@
 | 部分 | 是什么 | 谁加载 |
 |---|---|---|
 | `cli.mjs` | 命令行和服务端，esbuild 打成一个文件 | Node，启动时一次读完 |
-| `editor/` | 独立 SPA（Vite），按类型懒加载 | 浏览器，首屏只拿入口和共享块 |
+| `editor/` | 独立页面的壳：`index.html`、样式与字体、React 的 ES 模块；脚本是 `sdk/spa.js` | 浏览器，首屏只拿入口和共享块 |
 | `sandbox/` | 画板、看板、动效等运行时，各是一个 IIFE | 每个 iframe 各拿一个 |
-| `sdk/` | React SDK（Vite 库模式）加 esbuild 打的 client / portal / preview | 宿主的打包器 |
+| `sdk/` | 编辑器唯一的一份构建（Vite 库模式：SDK 入口加独立页面的 `spa` 入口）加 esbuild 打的 client / portal / preview | 宿主的打包器；独立页面经服务端的 `<base>/sdk/` |
 
 ## 规则
 
@@ -37,14 +37,23 @@
 
 测法：`npm pack --dry-run` 看包；首屏是 `editor/index.html` 引用的文件加上它们静态 import 的块（动态 import 不算）。
 
+## 一份编辑器构建
+
+独立页面和 React SDK 曾由同一套源码各打一遍，core、i18n、mermaid、tiptap、pptxgenjs、katex 都各占一份（`editor/` 与 `sdk/` 的 JS 各约 7 MB）。现在只有 `apps/editor/vite.sdk.config.ts` 这一份库构建：入口是 SDK 的 `react`、`create`、`document`，再加一个不导出的 `spa`（`src/spa.tsx`：路由、启动页、`?kind=…&preview=1`、协议 2 适配、`window.tinglyDesign`），rolldown 让它们共享全部块。`apps/editor/vite.config.ts` 的生产构建只做壳：`index.html`、独立页面自己的样式（`src/shell.ts`）和 React 的四个 ES 模块（`react`、`react/jsx-runtime`、`react-dom`、`react-dom/client`，各自原样导出 React 的全部名字），页面用 import map 把这四个裸名指过去，再运行 `./sdk/spa.js`。
+
+- **产物位置**：库构建写进 `apps/editor/dist/sdk/`，从源码跑的服务端就地伺服；`pnpm bundle` 把它复制成 `sdk/`（`editor/` 里不留第二份），服务端用 `SDK_DIST` 在 `<base>/sdk/` 伺服，缺文件回 404，不回页面。`base.ts` 的 `BASE` 仍是块所在目录的上一级，块在 `<base>/sdk/`，所以前缀（包括多段的 `DC_BASE_PATH`）照旧。
+- **样式不共用**：SDK 的 `styles.css` 把选择器限定在 `[data-design-editor]` 下、把 `body` 的规则搬到编辑器元素上，独立页面的主题、拖拽状态等写在 `<html>`/`<body>` 上，套不进这个作用域；所以独立页面另有一份不加作用域的样式（约 210 KB）。两边共用字体：SDK 的 `styles.css` 把字体写成 `sdk/fonts/` 下按内容取哈希的文件，独立页面的构建把同样的字体按同样的名字指向 `../sdk/fonts/`（`assetFileNames`，字体不内联），自己不留副本；SDK 构建（在壳之后跑）检查壳引用的每个字体文件都由它写出。字体名也一致：SDK 的脚本把 `@dc/ui` 的字体栈写成 `TD-Inter Variable`，独立页面的样式也用 `renameFonts` 改名（只在构建时；开发时脚本和样式都还是原名）。KaTeX 的样式在库构建里本就并进全部样式，独立页面也就在壳里一并加载（字体仍按需取）。
+- **开发不变**：`pnpm dev` 仍从 `index.html` 加载 `src/main.tsx`（样式加 `spa.tsx`），没有 import map 和库构建。
+- **数字**（同一提交，`pnpm bundle` 后 `npm pack`，基线是字体已改为文件的 main）：压缩 15.32 → 12.96 MB，解开 32.33 → 24.60 MB；`editor/` 8.23 → 0.43 MB（字体与 SDK 共用 `sdk/fonts/`），`sdk/` 9.32 → 9.39 MB（多了 `spa` 入口和它独有的块）。SDK 三个入口的静态依赖几乎不变（`react.js` 首屏多约 4 KB），`styles.css` 不变。
+
 ## 依赖版本
 
 - **marked 与 DOMPurify 跟随 x-markdown**：core、export 与编辑器用 marked 16、DOMPurify 3.5.1，和 x-markdown 2.10 同一份；剩下的 marked 17 是 tiptap 的，不在我们手里。DOMPurify 3.3 起经 `Node.prototype` 的 `nodeName` 读节点名以防覆盖，happy-dom 只在子类上给出名字，所以 `chatMarkdown.test.ts` 让 happy-dom 的 Node 照浏览器那样回答；真 Chromium 里结果本来就对。
 - **mermaid 13**：13 把每种图拆成单独的包（`@mermaid-js/diagram-*`），`mermaid` 的默认入口按需加载，文档里出现哪种图才取那一块；cytoscape、langium、chevrotain、lodash-es 和 marked 13 都不再进来。代价是图种比 11 多（zenuml、wardley、json 等），包体（不是首屏）比 11.4 多约 0.4 MB。只装用得到的图（`mermaid/slim` 加 `registerPlugins`）可以再小，但会少支持图种，没做。
-- **SDK 不内联字体**：Vite 库模式强制内联，改成文件需要宿主额外伺服字体文件，是 SDK 契约的变化（[sdk-package.md](./sdk-package.md)）。
+- **SDK 的字体是文件**：库模式本会把字体内联成 base64；现在 `?no-inline` 让它们成为 `sdk/fonts/` 下的文件，宿主的打包器要复制它们（[sdk-package.md](./sdk-package.md)）。
 
 ## 还开着的
 
 - **界面文案按语言懒加载**：`@dc/i18n` 把中英两套文案都打进首屏（未压缩约 300 KB）。只加载当前语言、切换时再取另一套，首屏还能少一截；要动 i18next 的同步初始化和服务端的 `trOf`。
-- **SDK 的 KaTeX 样式随公式懒加载**：SPA 里 KaTeX 的 CSS 跟着公式块一起懒加载；SDK 的库模式把所有 CSS 并进 `styles.css`，KaTeX 的 woff2 仍以 base64 占约 340 KB。
+- **KaTeX 样式随公式懒加载**：库构建把所有 CSS 并进 `styles.css`，独立页面的壳也一并加载 KaTeX 的样式（约 23 KB）；字体已是文件，只在有公式时取。
 - **mermaid 的图种**：要不要只注册文档里常用的几种图，换更小的包体。

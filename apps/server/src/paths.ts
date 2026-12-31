@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
  *   apps/server/src/paths.ts and the editor, sandbox and projects sit in
  *   their workspace folders;
  * - from the bundle a host ships (`pnpm bundle`, see docs/en/embedding.md):
- *   server.mjs sits next to tingly-design.json, editor/, sandbox/, scripts/
+ *   server.mjs sits next to tingly-design.json, editor/, sdk/, sandbox/, scripts/
  *   and .claude/skills/. The bundle carries no sample projects.
  *
  * Kept apart from layout.ts so `config.ts` can read the config file without a
@@ -27,6 +27,8 @@ export const BUNDLED = existsSync(join(here, MANIFEST));
 export const ROOT = resolve(process.env.DC_ROOT ?? (BUNDLED ? here : join(here, '../../..')));
 export const EDITOR_DIST = join(ROOT, BUNDLED ? 'editor' : 'apps/editor/dist');
 export const SANDBOX_DIST = join(ROOT, BUNDLED ? 'sandbox' : 'packages/sandbox/dist');
+/** The editor's script: the SDK build, which the standalone page (`editor/index.html`) runs as `<base>/sdk/spa.js`. */
+export const SDK_DIST = BUNDLED ? join(ROOT, 'sdk') : join(EDITOR_DIST, 'sdk');
 
 /**
  * Where people's own data lives when nobody said: the repository's projects/ when run from

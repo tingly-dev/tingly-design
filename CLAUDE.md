@@ -131,6 +131,8 @@ Each package's details, and what to know about it on day one, are in [Repository
 
 Before changing the SDK, the backend capability contract, package exports or the host messages, read [Embedding, the SDK and capability gates](.design/feature-map.md#embedding-the-sdk-and-capability-gates) and the notes it names (`.design/design-sdk.md`, `.design/suite-architecture.md`, `.design/react-sdk.md`, `.design/sdk-package.md`). Keep workspace packages private; a proposed subpath is not a shipped API.
 
+The standalone page and the React SDK are one Vite build: `apps/editor/vite.sdk.config.ts` also builds the private `spa` entry (`src/spa.tsx`), and the production `editor/` is a shell (`vite.config.ts`: `index.html`, its own unscoped CSS, React through an import map) that runs `<base>/sdk/spa.js`. A change to the library build reaches both; read `.design/bundle-size.md` ("一份编辑器构建") first.
+
 # Build and test
 
 ```bash

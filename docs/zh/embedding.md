@@ -78,7 +78,7 @@ pnpm bundle        # 先构建，再写出 dist/tingly-design/
 | `cli.mjs` | 打进了全部依赖的 `tingly-design` 命令（npm 包的 `bin`，见[命令行](./cli.md)），只需要 Node（版本见清单里的 `node`）。 |
 | `server.mjs` | 就是 `tingly-design serve`：只起服务端，给宿主用。 |
 | `tingly-design.json` | `{ name, version, protocol, entry, node }`：启动前先核对 `protocol`。 |
-| `editor/`、`sandbox/` | 构建好的编辑器和画板运行时。 |
+| `editor/`、`sdk/`、`sandbox/` | 独立编辑器页面（运行 `sdk/spa.js` 的外壳）、编辑器唯一的一份构建（也是 React SDK）和画板运行时。 |
 | `scripts/`、`.claude/skills/` | 交给 Claude Code 时它要读的格式说明和要跑的脚本。 |
 
 包里不带示例项目，服务端也不会自己往里放任何项目：项目文件夹里就是宿主或用户放进去的东西。
