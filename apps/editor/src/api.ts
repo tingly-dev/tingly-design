@@ -96,7 +96,7 @@ export function canCallApi(method: keyof ApiClient): boolean {
     case 'events': return supports('events');
     case 'projects': case 'resolve': return supports('projects');
     case 'journal': return supports('journal');
-    case 'createProject': case 'trashProject': case 'restoreTrashed': case 'upload': case 'keepUpload':
+    case 'createProject': case 'trashProject': case 'restoreTrashed': case 'upload': case 'keepUpload': case 'discardUpload':
       return supports(method) && supports('write');
     case 'patchProject': return supports('renameProject') && supports('write');
     case 'trash': return supports('trash');

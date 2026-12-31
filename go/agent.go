@@ -249,6 +249,7 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	h.pending.sent(name, attachmentPaths(req.Attachments))
 	dir, _, err := h.openProject(name)
 	if err != nil {
 		fail(w, 404, "notFound")

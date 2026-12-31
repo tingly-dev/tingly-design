@@ -58,7 +58,7 @@ async def main():
             await pg.goto(f'{BASE}/?p={PROJECT}')
             await pg.wait_for_selector('.board')
             bar = pg.locator('.prompt')
-            box = bar.locator('textarea')
+            box = bar.locator('textarea:not([aria-hidden])')
 
             async def start(text):
                 await box.fill(text)

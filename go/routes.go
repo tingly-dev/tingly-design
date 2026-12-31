@@ -33,7 +33,7 @@ func (s *Handler) handler() http.Handler {
 				"projects": true, "write": true, "events": true, "journal": true,
 				"createProject": true, "duplicateProject": true, "renameProject": true,
 				"trashProject": true, "trash": true, "restoreTrashed": true,
-				"entries": true, "assetList": true, "upload": true, "keepUpload": true,
+				"entries": true, "assetList": true, "upload": true, "keepUpload": true, "discardUpload": true,
 				"archive": true, "archiveFull": true, "importArchive": true,
 				"assets": s.token == "",
 				"agent":  s.agent != nil, "references": s.agent != nil, "git": s.gitRun != nil, "export": false, "history": true,

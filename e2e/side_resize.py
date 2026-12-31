@@ -101,7 +101,7 @@ async def main():
                 await pg.goto(f'{base}/?p={proj}')
                 await pg.wait_for_selector('.topbar', timeout=10000)
                 await pg.wait_for_timeout(700)
-                ta = pg.locator('.prompt textarea, .dsask textarea').first
+                ta = pg.locator('.prompt textarea:not([aria-hidden]), .dsask textarea:not([aria-hidden])').first
                 await ta.wait_for(state='visible', timeout=8000)
                 sep = pg.locator('.prompt .body [role=separator], .dsask .body [role=separator]').first
                 height = lambda: ta.evaluate('e => e.getBoundingClientRect().height')

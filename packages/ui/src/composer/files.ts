@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/composer/src/files.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/composer/src/files.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // What the composer does with files before they go to the host: sizes, the
 // per-file limit check and turning a long paste into a text file.
 

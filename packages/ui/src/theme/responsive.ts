@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/responsive.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/responsive.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Responsive tokens (`.design/responsive-tokens.md`): the viewport breakpoints,
 // the container-query tiers, and the helpers that spell both as a query. Page
 // layout follows the viewport (`media`); a component that sits in a card or a

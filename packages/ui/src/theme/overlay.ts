@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/overlay.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/overlay.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Colours for what is drawn over pictures and over dark surfaces: scrims that
 // dim a region, translucent action buttons and plates on an image, and the
 // light tints on the dark lightbox. They sit on content, not on the page

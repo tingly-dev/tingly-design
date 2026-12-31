@@ -1,6 +1,6 @@
 {
   "repo": "tingly-dev/tingly-box",
-  "commit": "18e138c87",
+  "commit": "2d1ac9d94",
   "files": [
     "frontend/packages/composer/src/Composer.tsx",
     "frontend/packages/composer/src/ComposerPlusMenu.tsx",

@@ -51,7 +51,7 @@ async def main():
             deck = json.dumps({'v': 4, 'title': 'Look back', 'cover': 'cover', 'order': ['cover', 'draft'], 'faces': {}, 'designSystems': []})
             request = (f'Add a slide.\nFAKE_WRITE: {rel}/slides/draft.html\n{DRAFT}\nFAKE_END\n'
                        f'FAKE_WRITE: {rel}/deck.json\n{deck}\nFAKE_END\nFAKE_WAIT: {rel}/.runs.json')
-            await pg.locator('.prompt textarea').fill(request)
+            await pg.locator('.prompt textarea:not([aria-hidden])').fill(request)
             await pg.locator('.prompt .send').click()
             t = time.time()
             while time.time() - t < 45 and not any(c['ev'] == 'end' for c in calls()): await asyncio.sleep(0.3)

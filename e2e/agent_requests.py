@@ -59,7 +59,7 @@ async def run(b, lang):
     await pg.goto(f'{BASE}/?p={PROJECT}&lang={lang}')
     await pg.wait_for_selector('.board')
     bar = pg.locator('.prompt')
-    box = bar.locator('textarea')
+    box = bar.locator('textarea:not([aria-hidden])')
 
     # 1. a tool the run was not given: the CLI asks, the run card shows the card with three answers
     mark = len(calls())

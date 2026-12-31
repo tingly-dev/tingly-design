@@ -44,7 +44,8 @@
     "POST /api/projects/{p}/versions/{id}/restore",
     "POST /api/trash/{id}/restore",
     "PUT /api/projects/{p}/file",
-    "PUT /api/projects/{p}/uploads"
+    "PUT /api/projects/{p}/uploads",
+    "DELETE /api/projects/{p}/uploads"
   ],
   "hostOptional": {
     "agent": [

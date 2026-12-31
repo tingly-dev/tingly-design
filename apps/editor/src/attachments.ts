@@ -1,15 +1,14 @@
-import { useCallback, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { ATTACH_LIMITS, attachmentKind, type Attachment } from '@dc/core';
-import { api } from './api';
-import { toast } from './store';
+import { api, canCallApi } from './api';
+import { readPref, writePref } from './local';
 import { t } from './i18n';
 
 /**
  * Files and images attached to a request. In the browser they are read for
  * the model (images scaled down to what it looks at, text files as text,
- * PDFs as they are); when the request is sent, each one is kept in the
- * project's uploads/ folder as the person gave it, so later requests and
- * Claude Code can use it again.
+ * PDFs as they are) and kept in the project's uploads/ folder as the person
+ * gave it the moment they are chosen, so later requests and Claude Code can
+ * use them again. The request bar's composer draws the chips.
  */
 
 /** An attachment on its way, with a preview for the chip. */
@@ -91,107 +90,83 @@ export async function readAttachment(file: File): Promise<Attached> {
   return { key, name, kind: 'text', mediaType: k.mediaType, data: text, size: file.size, keep: new File([file], keepName, { type: file.type || 'text/plain' }) };
 }
 
+/** What a request carries: the attachment as the model reads it, kept in the project at `path`. */
+export type KeptAttachment = Attachment & { path: string };
+
 /**
- * Keeps each attachment in the project's uploads/ (named by content, so a
- * file sent twice is kept once) and returns what travels with the request,
- * each with the path it is kept at. Throws when one cannot be kept.
+ * Reads one picked, pasted or dropped file for the model and keeps it in the project's uploads/
+ * at once (named by content, so a file attached twice is kept once), the way Tingly Box's
+ * composer uploads a file when it is chosen. Throws with the reason in words.
  */
-export async function keepAttachments(project: string, list: Attached[]): Promise<Attachment[]> {
-  const out: Attachment[] = [];
-  for (const { name, kind, mediaType, data, keep } of list) {
-    const { path } = await api.upload(project, keep, 'uploads');
-    out.push({ name, kind, mediaType, data, path });
+async function keepOne(project: string, file: File): Promise<{ attachment: KeptAttachment; created: boolean }> {
+  const a = await readAttachment(file);
+  // the composer draws its own thumbnail from the file
+  if (a.preview) URL.revokeObjectURL(a.preview);
+  const { path, created } = await api.upload(project, a.keep, 'uploads');
+  return { attachment: { name: a.name, kind: a.kind, mediaType: a.mediaType, data: a.data, path }, created: !!created };
+}
+
+// --- uploads nobody sent ---------------------------------------------------------------------
+// A file is kept when it is chosen, so one taken off the request, or left in a box that was never
+// sent (the page closed), must not stay in uploads/. The server remembers the uploads it created
+// and takes one back on request (`discardUpload`, refusing a file that was there before or was
+// sent); the bar asks it for each one it took off, and, at the next start, for the ones a closed
+// page left behind (listed in this browser per project). The server also sweeps what is left
+// unsent for a day. See .design/composer.md §5.
+
+const PENDING = (project: string) => `dc.attach.pending.${project}`;
+
+function pendingOf(project: string): string[] {
+  try {
+    const v = JSON.parse(readPref(PENDING(project)) || '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
   }
-  return out;
 }
 
-function hasFiles(e: DragEvent): boolean {
-  return Array.from(e.dataTransfer.types).includes('Files');
+function setPending(project: string, paths: string[]): void {
+  writePref(PENDING(project), paths.length ? JSON.stringify([...new Set(paths)]) : '');
+}
+
+/** The request was handed over with these: they are the project's now. */
+export function settleAttachments(project: string, sent: { path?: string }[]): void {
+  const done = new Set(sent.map((a) => a.path));
+  setPending(project, pendingOf(project).filter((p) => !done.has(p)));
+}
+
+/** Take back uploads that were never sent (each only if this browser uploaded it and it was new). */
+export function discardAttachments(project: string, paths: string[]): void {
+  const mine = new Set(pendingOf(project));
+  const gone = paths.filter((p) => mine.has(p));
+  if (!gone.length) return;
+  setPending(project, [...mine].filter((p) => !gone.includes(p)));
+  if (!canCallApi('discardUpload')) return;
+  for (const p of gone) void api.discardUpload(project, p).catch(() => {});
+}
+
+/** Uploads a page closed before sending left behind, except those still in a box. */
+export function discardLeftovers(project: string, inBox: string[]): void {
+  const keep = new Set(inBox);
+  discardAttachments(project, pendingOf(project).filter((p) => !keep.has(p)));
 }
 
 /**
- * A request's attachments, and the handlers that add them: pasting an image
- * or a file, dropping files, or the file picker.
+ * The composer's `attach`: reads and keeps each file in order. One that cannot be attached
+ * refuses the whole pick with its reason (the composer shows it under the chips), and takes back
+ * what this pick had already kept.
  */
-export function useAttachments() {
-  const [items, setItems] = useState<Attached[]>([]);
-  const [over, setOver] = useState(false);
-
-  // the list as it is now, for adds that finish one after another before a render
-  const live = useRef<Attached[]>([]);
-  const put = useCallback((next: Attached[]) => {
-    live.current = next;
-    setItems(next);
-  }, []);
-
-  const add = useCallback(
-    async (files: Iterable<File>) => {
-      for (const f of files) {
-        if (live.current.length >= ATTACH_LIMITS.count) {
-          toast(t('app.attach.tooMany', { count: ATTACH_LIMITS.count }), 'error');
-          return;
-        }
-        try {
-          const a = await readAttachment(f);
-          if (live.current.length >= ATTACH_LIMITS.count) {
-            if (a.preview) URL.revokeObjectURL(a.preview);
-            toast(t('app.attach.tooMany', { count: ATTACH_LIMITS.count }), 'error');
-            return;
-          }
-          put([...live.current, a]);
-        } catch (e) {
-          toast((e as Error).message, 'error');
-        }
-      }
-    },
-    [put],
-  );
-
-  const remove = useCallback(
-    (key: string) => {
-      const gone = live.current.find((a) => a.key === key);
-      if (gone?.preview) URL.revokeObjectURL(gone.preview);
-      put(live.current.filter((a) => a.key !== key));
-    },
-    [put],
-  );
-
-  /** After sending: the chips go, their previews are released. */
-  const clear = useCallback(() => {
-    for (const a of live.current) if (a.preview) URL.revokeObjectURL(a.preview);
-    put([]);
-  }, [put]);
-
-  const handlers = {
-    onPaste: (e: ClipboardEvent) => {
-      const files = Array.from(e.clipboardData.files);
-      if (!files.length) return;
-      // cells or a paragraph copied from an office app come with a picture of themselves: the text wins
-      const d = e.clipboardData;
-      if (d.getData('text/plain').trim() && d.types.includes('text/html') && files.every((f) => f.type.startsWith('image/'))) return;
-      e.preventDefault();
-      e.stopPropagation();
-      void add(files);
-    },
-    onDragOver: (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.dataTransfer.dropEffect = 'copy';
-      setOver(true);
-    },
-    onDragLeave: (e: DragEvent) => {
-      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-      setOver(false);
-    },
-    onDrop: (e: DragEvent) => {
-      setOver(false);
-      if (!e.dataTransfer.files.length) return;
-      e.preventDefault();
-      e.stopPropagation();
-      void add(Array.from(e.dataTransfer.files));
-    },
-  };
-
-  return { items, over, add, remove, clear, handlers };
+export async function attachFiles(project: string, files: File[]): Promise<KeptAttachment[]> {
+  const out: { attachment: KeptAttachment; created: boolean }[] = [];
+  try {
+    for (const f of files) {
+      const kept = await keepOne(project, f);
+      out.push(kept);
+      if (kept.created) setPending(project, [...pendingOf(project), kept.attachment.path]);
+    }
+  } catch (e) {
+    discardAttachments(project, out.filter((k) => k.created).map((k) => k.attachment.path));
+    throw e;
+  }
+  return out.map((k) => k.attachment);
 }

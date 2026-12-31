@@ -270,12 +270,12 @@ with sync_playwright() as pw:
     page.locator('.panel [data-tab=chat]').click()
     expect(page.locator('.panel.chat-pane .chat-composer')).to_be_visible()
     assert page.locator('.panel.chat-pane [aria-selected=true]').get_attribute('data-tab') == 'chat'
-    page.locator('.chat-composer textarea').fill('half a request')
+    page.locator('.chat-composer textarea:not([aria-hidden])').fill('half a request')
     page.locator('.panel [data-tab=props]').click()
     expect(page.locator('.chat-pane')).to_have_count(0)
-    expect(page.locator('.prompt:not(.chat-composer) textarea')).to_have_value('half a request')
+    expect(page.locator('.prompt:not(.chat-composer) textarea:not([aria-hidden])')).to_have_value('half a request')
     page.locator('[data-pane=chat]').click()
-    expect(page.locator('.chat-composer textarea')).to_have_value('half a request')
+    expect(page.locator('.chat-composer textarea:not([aria-hidden])')).to_have_value('half a request')
     stop()
     # Host-only actions, even on a full backend with a remembered open conversation.
     caps = {'agent': True, 'git': True, 'export': True}

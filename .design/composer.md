@@ -1,21 +1,44 @@
-# 请求栏（composer）：Tingly Box composer 的逐值移植
+# 请求栏（composer）：Tingly Box composer 核心 + Design 扩展
 
-状态：**已实施**。请求栏的外观、尺寸与交互按 `tingly-box@3489a4dd9` 的
-`frontend/packages/projects/src/components/Composer.tsx` 逐值移植；主题不再从编辑器 token
-“映射”而来，而是直接使用 Tingly Box 的 `@tingly/ui` 主题文件（见
-[design-ui.md](./design-ui.md)）。位置与对话列见 [agent-panel.md](./agent-panel.md)、
-[chat-panel.md](./chat-panel.md)；运行中插入见 [chat-interject.md](./chat-interject.md)。
+状态：**已实施**（#1120）。请求栏不再逐值移植，而是直接跑 Tingly Box 的 composer 核心：
+Tingly Box 把 Projects 的输入框抽成私有包 `@tingly/composer`（tingly-box `.design/composer-package.md`），
+`packages/ui/scripts/sync-tingly-box.mjs` 原样复制到 `@dc/ui/composer`（勿手改，改了在 TB 改再同步）。
+`RequestBar` 是外壳：核心 + Design 的扩展。两边的输入框是同一份代码，只差扩展。
+主题直接使用 Tingly Box 的 `@tingly/ui` 主题文件（见 [design-ui.md](./design-ui.md)）。位置与对话列见
+[agent-panel.md](./agent-panel.md)、[chat-panel.md](./chat-panel.md)；运行中插入见 [chat-interject.md](./chat-interject.md)。
 
 ## 1. 来源与文件
 
 | 编辑器 | 来源 | 说明 |
 |---|---|---|
-| `components/RequestBar.tsx` | `projects/src/components/Composer.tsx` | Paper、输入、按钮、工具栏、拖入态；替换 store / 附件 / delegate / interject |
-| `components/Attachments.tsx` | 同上（`chips` 与 `AttachButton`） | 附件 chip 与回形针 |
-| `components/ui/Chip.tsx` | 同上（`ModelPicker` 的工具栏按钮形态） | 对话 / 引用 / ImageGen 的工具栏 chip |
-| `ui/muiIcons.tsx` | `ui/src/icons/tablerMui.tsx` | MUI 尺寸的 Tabler 图标（20px、stroke 1.75） |
-| `ui/muiTheme.ts` | `ui/src/theme/index.ts` 的组合方式 | 用同步来的 palette / tokens / base / components 建 MUI theme |
-| `@dc/ui/theme/*` | `ui/src/theme/*` | `packages/ui/scripts/sync-tingly-box.mjs` 复制，勿手改 |
+| `@dc/ui/composer/*` | `frontend/packages/composer/src/*`（`@tingly/composer`） | 卡片、输入、`+` 菜单、附件 chip、发送 / 停止、上下键历史；同步脚本复制 |
+| `components/RequestBar.tsx` | — | 外壳：运行卡片 / 历史、跟进、拖高、折叠、停靠（portal）、草稿（store）、插入运行中的一轮，把 Design 的控件放进核心的插槽 |
+| `components/composerFeatures.tsx` | — | 注册的控件（§5） |
+| `attachments.ts` | — | 读文件、缩图，选中即上传；未发送的上传收回（§4） |
+| `@dc/ui/theme/*` | `ui/src/theme/*` | 同步脚本复制，勿手改 |
+
+核心读自己的 i18n 命名空间 `composer`（同步来的 `locales/en.ts`、`zh.ts`），`@dc/editor-kit/i18n` 启动时登记。
+
+### Design 的扩展落在核心的哪里
+
+| Design | 核心的插槽 / 参数 |
+|---|---|
+| 目标 chip、Enter 提示、停靠、新对话、历史与折叠 | `context`（卡片内的头一行：左 head，右 tools） |
+| 引用、ImageGen、去设置 | `modelSlot`（**卡片下方**一行，与 TB 把选择器放在卡片下一致） |
+| 宿主控件的按键（`ComposerFeature.onKeyDown`）、Esc 放开输入框 | `onKeyDown`（先于核心自己的键） |
+| 草稿跟着停靠移动 | 受控 `text` / `onTextChange`（store 的 `draft`） |
+| 停靠后附件还在 | `onReadyChange` 记下，重新挂载时 `attachSeed` 放回 |
+| 运行中插入一句 | `streaming` + `sendWhileStreaming`（可插入时发送与停止并排）；带附件时不插入，提示 `busyText` |
+| 没有 CLI / 没有可指的东西 | `canSubmit={false}`：仍可输入，发送等待；只读预览 `disabled` |
+| 拖高输入框（`BANDS.request`） | 外壳的 `BandResizer`；CSS 对可见的 textarea（`:not([aria-hidden])`）定高 |
+| 头部工具按钮 | `HeadButton`：MUI small 30px 圆钮，与 TB 一致 |
+
+### TB 的能力在 Design 里
+
+- **开**：上下键翻历史（`history` = 本项目的请求记录，新的在前）；`+` 菜单（附加文件）；长文本粘贴转文件；最多 `ATTACH_LIMITS.count` 个附件（`maxFiles`）。
+- **不显示**：斜杠命令、`/btw`、下一句建议、"插入 / 下一轮"菜单。它们在核心里都由参数打开（`slashCommands` / `commands`、`onBtw`、`suggestion`、`sendModes`），
+  而 Design 的后端还没有对应能力（没有项目级命令、没有旁路问答、没有建议、运行中只能插入不能排到下一轮），
+  显示了也点不出结果，所以不传；后端有了再接，接法是传一个参数，不是改外壳。
 
 ## 2. 卡片的数值（与 TB 一致）
 
@@ -38,20 +61,19 @@
 
 ## 3. 结构
 
-从上到下，全部在卡片内：
+从上到下（前三行在卡片内，设置行在卡片下方）：
 
 | 行 | 内容 | 对应 TB |
 |---|---|---|
 | 头 | 左：这次请求针对什么（`.target` chip）；右：Enter 提示、停靠 / 移回、新对话、历史、折叠 | TB 的 `context` 行（`mb 1.25 / pb 1 / border-bottom divider`） |
 | 附件 | 图片缩略图 / 文件 chip，× 移除 | TB 的 `chips`（`gap 6、mb 8、圆角 8、图片 28/圆角 6`） |
-| 书写行 | 回形针 · 输入 · 发送 / 停止 | TB 的 thread 布局（grid `attach input actions`） |
-| 设置行 | 引用 / ImageGen · 去设置 | TB 放在卡片下方的 picker 行；编辑器为浮动栏把同一行留在卡片内 |
+| 书写行 | `+` · 输入 · 发送 / 停止 | TB 的 thread 布局（grid `attach input actions`），核心本身 |
+| 设置行 | 引用 / ImageGen · 去设置 | TB 的 `modelSlot`：卡片下方一行 |
 
 TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行；文字超过单行宽度
 （用“文字对单行宽度”测量，不用渲染后的 textarea，避免宽化后按键来回跳）或有换行时，
 输入占一整行、回形针与发送落到下一行（`"input input input" "attach . actions"`）。
-编辑器的书写行逐值照搬这一行为；设置 chip 放在书写行下方（TB 把 model / effort 放在卡片下方，
-编辑器因为请求栏浮在画布上，把这行留在卡片内，避免文字落在任意画面上）。
+这是核心本身的行为；设置行放在卡片下方，与 TB 一致（以 TB 的 UI/UX 为统一目标，有问题再逐步改）。
 
 **头里的 chip 说的就是发给 Claude Code 的东西**：头左边的 chip 和这次请求实际带上的上下文出自同一份值，看得见的就是会发的，不会发的不画。
 画布、幻灯片、动效（`PromptBar`）是指着的元素或整个画板 / 页 / 场景；文档（`AskClaude` 的 `head`，`DocsApp` 的 `AskHead`）
@@ -60,17 +82,19 @@ TB 的 composer 在 thread 页面用 grid：`attach | input | actions` 同一行
 文档的选区在输入框拿走键盘后仍然画着（`docText.ts` 的 `KeptSelection`，`.kept-sel`）：浏览器在编辑器失焦时不再画选区，
 以前选中的字一点输入框就“不见了”，看起来像没带上。
 
-**窄列**：书写行保持 `回形针 · 输入 · 发送`；设置行放不下时水平滚动，不换行堆高。
+**窄列**：书写行保持 `+ · 输入 · 发送`；设置行放不下时水平滚动，不换行堆高。
 输入框宽度小于 420px 或窗口 ≤ 560px 时，占位符换成短词 `prompt.bar.request`。
 
 ## 4. 交互
 
 - 发送三态：空（淡色圆钮、禁用）→ 有内容（强调色圆钮）→ 运行中（深色停止圆钮；可插入时停止与发送并排）。
-- `Enter` 发送；`Shift + Enter` 换行；输入法候选回车不发送（`isComposing`）。
+- `Enter` 发送；`Shift + Enter` 换行；输入法候选回车不发送（`isComposing`）；手机上 `Enter` 换行、`Ctrl / ⌘ + Enter` 发送（核心）。
+- `↑ / ↓` 在本项目的请求记录里翻（核心的 `useInputHistory`；浏览时框只长不缩）。
 - `Esc`：输入框有焦点时只 blur；菜单打开时 Esc 先归菜单。
 - `Ctrl / ⌘ + J` 把光标放进输入框并展开折叠的栏。
 - 运行中插入四态、停止、被拒绝提示、失败把文字放回框里，均保持原样。
-- 附件：选择、粘贴、拖入三种入口；拖到卡片任意位置显示虚线边框与提示，松开即附加。
+- 附件：`+` 菜单里的“添加附件”、粘贴、拖入三种入口；**选中即上传**，chip 转圈直到存好；拖到卡片上显示虚线边框，松开即附加；不能附的文件在 chip 下方说明原因；超过 6 个同样说明。
+- 取下一个还没发送的附件，或关掉页面时框里留着的附件，都由服务端收回（`DELETE /uploads`，只收回本次上传新写、且没有被任何请求带走的文件；一天仍未发送的由服务端清掉）。
 - 停靠 / 移回（#668）、新对话、折叠药丸、运行卡片、历史列表、底部条拖高（`BandResizer`）保持原样。
 - 没有 `claude` 命令时发送禁用，占位符说明原因，工具行给出“去设置”。
 
@@ -125,14 +149,13 @@ interface ComposerFeature {
 
 **宿主**用 `DesignProvider` 的 `agent={{ composer: { features, omit } }}` 加自己的控件、按 id 去掉编辑器的。比如 TB 嵌入时加 profile / 模型 / effort 选择器（`options`）、Up/Down 历史（只有 `onKeyDown`），去掉 `design.dock`。斜杠命令、`/btw`、ghost suggestion 这些 TB 有、TD 没有的能力也按同一方式由宿主注册，独立版里就没有。`apps/editor/test/agent_host.py` 第 4 段检查。
 
-**收敛的路径**：契约先在 TD 这边；TB 的 `Composer` 之后改成同一套注册（它的 `context` / `leftSlot` / `modelSlot` 本来就是插槽），两边共有的控件再从 TB 同步、不再逐值移植。TB 侧还没动。
+**收敛**：已完成第一步。卡片、书写行、附件与按键是 TB 的核心本身（`@dc/ui/composer`）；注册的控件仍是 TD 的契约，渲染进核心的插槽。
 
 **照搬**：Paper 的圆角 / 内边距 / 边框 / 焦点环 / 阴影、30px 圆形按钮、发送与停止配色、
 14px/1.65 输入、Inter 字体、附件 chip、拖入虚线、thread grid 的书写行与“长文字下沉”、
 工具行 chip 的 12px 文本按钮形态。
 
-**仍不同**：TB 的头部 `context` 行装选择器，TD 的头部装目标 chip 与工具；设置 chip 在书写行下方、卡片之内（TB 放在卡片下方）；运行卡片是编辑器自有的一层（它要浮在栏上、折叠成一行），但卡片里的记录行与合计复用 TB transcript 的 `ToolRow` / `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`）；
-头部工具按钮用编辑器自己的 `.ib`（24px），不是 TB 的 MUI 图标按钮。
+**仍不同**：TB 的头部 `context` 行装选择器，TD 的头部装目标 chip 与工具；运行卡片是编辑器自有的一层（它要浮在栏上、折叠成一行），但卡片里的记录行与合计复用 TB transcript 的 `ToolRow` / `summarizeSteps` / `summaryText`（`components/agent/Conversation.tsx`）。
 
 ## 6. 参考实现与取舍（调研）
 
@@ -167,7 +190,7 @@ interface ComposerFeature {
 - e2e（本分支最终构建）：`chat_panel`、`chat_interject`、`attach`、`follow_up`、`side_resize`、`run_feed`、`folder_groups`、`chat_copy` 全过。
   `run_feed` 覆盖请求一行回显（单行、省略、`title` 全文）、摘要合计、单行记录、上滚暂停 / 回到最新、点记录 / 摘要打开对话栏并定位、新对话按钮清上下文但保留历史、以及下一请求确实开新 session；
   `chat_panel` 的历史行同样定位；`chat_copy` 的复制改在对话栏里做。
-  class 与角色名（`.prompt`、`.dsask`、`.chat-composer`、`.send`、`.send.stop`、`.attach`、
+  class 与角色名（`.prompt`、`.dsask`、`.chat-composer`、`.send`、`.send.stop`、`.composer-plus`、
   `.attach-chip`、`.body [role=separator]`、`.runfeed`、`.run-request`、`.new-conversation`、`.run-open`、`.run-jump`）仍是契约，选择器不依赖层级。
 - 截图（PR 与线程回复，只 light）：无输入（新项目，无新对话按钮）、有输入回显（长请求，尾部省略）、运行中、
   窄列（右栏宽度的对话页签）、新对话按钮（可点 / 运行中禁用）、点开后历史仍在。English 另出一张核对新增文案。

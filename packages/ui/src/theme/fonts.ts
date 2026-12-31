@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/fonts.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/fonts.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 // Single source of truth for font stacks.
 // Import these instead of writing font strings inline.
 

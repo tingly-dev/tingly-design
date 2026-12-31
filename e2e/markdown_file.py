@@ -169,7 +169,7 @@ async def main():
             check('menu: exports stay, project zips and imports are not offered', 'Markdown' in names and 'PDF' in names and not any('Whole project' in n or 'Project files only' in n or 'another project' in n for n in names), names)
 
             # ---------------------------------------------------------------- Claude Code asks first
-            prompt = pg.locator('.dsask textarea').first
+            prompt = pg.locator('.dsask textarea:not([aria-hidden])').first
             await prompt.fill('Make the first paragraph shorter')
             await prompt.press('Enter')
             ask = pg.get_by_role('dialog', name=re.compile('Let Claude Code work on README.md'))

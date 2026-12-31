@@ -88,7 +88,7 @@ async def main():
             await pg.wait_for_timeout(800)
             check('canvas: typing shows in the artboard', True)
             check('canvas: …and the file on disk is untouched', content(CANVAS, 'Main.dc.html') == before)
-            box = pg.locator('.prompt textarea')
+            box = pg.locator('.prompt textarea:not([aria-hidden])')
             check(
                 'canvas: the request bar is read-only and says so',
                 await box.get_attribute('readonly') is not None and 'Read-only preview' in (await box.get_attribute('placeholder')),

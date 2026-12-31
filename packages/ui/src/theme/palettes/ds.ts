@@ -1,4 +1,4 @@
-// Ported from tingly-box frontend/packages/ui/src/theme/palettes/ds.ts @ 18e138c87. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+// Ported from tingly-box frontend/packages/ui/src/theme/palettes/ds.ts @ 2d1ac9d94. Synced by packages/ui/scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
 import type { ThemePalette } from '../types';
 import type { ThemeTokens } from '../tokens';
 

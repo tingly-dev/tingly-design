@@ -51,10 +51,10 @@ async def main():
         # edit: the request goes into the box, nothing is sent
         await offer.get_by_role('button', name='改写请求').click()
         await expect(offer).to_have_count(0)
-        text = await pg.locator('.prompt textarea').input_value()
+        text = await pg.locator('.prompt textarea:not([aria-hidden])').input_value()
         check('editing puts the prepared request in the box', 'Re-lay out every slide' in text and '1080×1920' in text, text)
         check('and still starts no run', len(started()) == 0)
-        await pg.locator('.prompt textarea').fill('')
+        await pg.locator('.prompt textarea:not([aria-hidden])').fill('')
 
         # dismiss: changes to the same thing are one change, from where it started
         await w.fill('1080'); await w.press('Enter')

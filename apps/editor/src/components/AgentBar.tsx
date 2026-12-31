@@ -9,6 +9,8 @@ import { useTurns } from '../turns';
 import { useChat } from './ChatPane';
 import { useOpenInChat } from './RunFeed';
 import { IconButton } from './ui/IconButton';
+import { IconButton as MuiIconButton, Tooltip } from '@mui/material';
+import type { ReactNode } from 'react';
 import { Chevron, Done, Failed, History as HistoryIcon, Plus, Reuse, Sparkle, Spinner } from './icons';
 
 /** Ctrl/⌘ J puts the cursor in the request box, opening the folded bar on the way; a click on the work lets go of the box, which folds the run card of the floating bar. */
@@ -58,6 +60,40 @@ export function useBarKeys(box: RefObject<HTMLTextAreaElement | null>): void {
  * See .design/agent-panel.md.
  */
 
+/**
+ * A tool in the request bar's head row: Tingly Box's composer icon button (MUI small, 30px round,
+ * `text.secondary`), with its tooltip. The class names stay (`.on` when pressed), e2e selects by them.
+ */
+export function HeadButton({ label, title, className, pressed, disabled, onClick, children }: {
+  label: string;
+  /** a tooltip that differs from the name; null shows none */
+  title?: string | null;
+  className?: string;
+  pressed?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  const button = (
+    <MuiIconButton
+      size="small"
+      className={[className, pressed && 'on'].filter(Boolean).join(' ') || undefined}
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      sx={{ color: pressed ? 'primary.main' : 'text.secondary' }}
+    >
+      {children}
+    </MuiIconButton>
+  );
+  return title === null ? button : (
+    <Tooltip title={title ?? label}>
+      <span>{button}</span>
+    </Tooltip>
+  );
+}
+
 /** The history and fold buttons, at the right end of the bar's header; the conversation pane's foot has neither (the record is the history, and folding is the bottom card's). */
 export function BarTools() {
   const { t } = useTranslation();
@@ -67,19 +103,12 @@ export function BarTools() {
   if (inPane) return null;
   return (
     <span className="bar-tools">
-      <IconButton
-        size="sm"
-        className={open ? 'on' : undefined}
-        aria-pressed={open}
-        label={t('prompt.history.title')}
-        disabled={!count}
-        onClick={() => useStore.setState({ historyOpen: !open })}
-      >
+      <HeadButton pressed={open} label={t('prompt.history.title')} disabled={!count} onClick={() => useStore.setState({ historyOpen: !open })}>
         <HistoryIcon />
-      </IconButton>
-      <IconButton size="sm" label={t('prompt.bar.fold')} onClick={() => setBarCollapsed(true)}>
+      </HeadButton>
+      <HeadButton label={t('prompt.bar.fold')} onClick={() => setBarCollapsed(true)}>
         <Chevron />
-      </IconButton>
+      </HeadButton>
     </span>
   );
 }
@@ -156,9 +185,9 @@ export function NewConversationButton() {
   const hint = running ? t('prompt.chat.newWhileRunning') : t('prompt.chat.newHint');
   return (
     <span className="new-conversation" title={hint}>
-      <IconButton size="sm" label={t('prompt.chat.newConversation')} title={null} disabled={running || busy} onClick={() => void start()}>
+      <HeadButton label={t('prompt.chat.newConversation')} title={null} disabled={running || busy} onClick={() => void start()}>
         <Plus />
-      </IconButton>
+      </HeadButton>
     </span>
   );
 }
