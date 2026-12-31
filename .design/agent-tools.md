@@ -1,11 +1,17 @@
 # Agent 工具：MCP 与 skill 的效果为什么不好，怎么改
 
-状态：**诊断 + 第一部分已落地**（验证通道、干净运行目录、运行卡的已检查/未检查/检查失败、画布/文档/动效的 `.runs.json`、`delegate` 评测路线）。skill 瘦身等 held 的选择器落地后再做；其余仍是建议。
+状态：**诊断 + 第一部分已落地**（验证通道、干净运行目录、运行卡的已检查/未检查/检查失败、画布/文档/动效的 `.runs.json`、`delegate` 评测路线）。skill 瘦身等 held 的选择器落地后再做；其余仍是建议。工具面的决定已改（2026-12-31，#1124）：工具按普通 Claude Code 全部放开，只保留路径边界（[agent-scope.md](./agent-scope.md)）；下文“只放开确切命令”的做法和理由已废止，保留作历史。
+
+## 工具面：现在的决定
+
+agent 有 Claude Code 自己的整套默认工具（`--tools default`：Bash、WebFetch、WebSearch、Task、Skill、NotebookEdit…），Bash 不设命令白名单，Web 不逐个域名问。只保留路径：写入限在作品目录和明确给出的目录，引用和格式说明只读，其他作品和产品源码不改；shell 的路径由 Claude Code 自己检查，路径在外的命令被会话闸门拒绝，看不出范围的命令放行（细节和剩下的缝见 [agent-scope.md](./agent-scope.md)）。系统提示不再禁止构建、服务器、浏览器，改成建议：需要什么工具就用，编辑器已在运行所以不需要 dev server，结束时不留常驻进程，用请求里给的 `check` 命令检查成果。没有命令行的后端（Go）如实说明 skill 里哪些命令和脚本在这里不存在，不叫 agent 去跑。
+
+为什么改：只给确切命令时，agent 缺工具干不了活（批量处理文件、处理图片、看网页素材、用子代理规划长任务都不行），Go 后端连 check 都没有；而路径边界并不靠“没有 shell”来保证，Claude Code 本身就检查命令里的路径。
 
 ## 0. 现在是什么样
 
 - **运行环境**：委托在 `os.tmpdir()` 下的一次性文件夹里跑（`apps/server/src/agentWorkspace.ts`），带一份 `scripts/` 和 `tingly-design.mjs` 启动器；默认加 `--safe-mode`，不加载用户的 CLAUDE.md、skill、hooks、插件和 MCP。项目、格式说明和引用用 `--add-dir` 加入；能改哪些文件由 [agent-scope.md](./agent-scope.md) 的边界决定（`default` 模式、只对项目目录的 `Edit(//…/**)`、引用与格式说明的拒绝）。设置里的“让 Claude Code 看到我的全局配置”（`AiSettings` 的 Claude Code 卡，默认关）会去掉 `--safe-mode`。实测 `--add-dir` 不会带出被加入目录或其祖先的 CLAUDE.md（`--safe-mode` 下更不会）。
-- **验证通道**：`--allowedTools` 增加 `Bash(node tingly-design.mjs check:*)` 和 `export:*`，启动器只接受这两个子命令并转发给本 build 的命令行；系统提示给出唯一命令（`check "<project>" --json`，可加 `--snapshots`），并说明 skill 里的 `tingly-design …` 就是它。旧的 “Do not run builds, servers or browsers” 换成“不要起 dev server；check 可以打开编辑器页”。
+- **验证通道**：（已废止的做法：`--allowedTools` 增加 `Bash(node tingly-design.mjs check:*)` 和 `export:*`；现在 shell 整体可用，见上。）启动器只接受 check / export / motion / effects 子命令并转发给本 build 的命令行；系统提示给出唯一命令（`check "<project>" --json`，可加 `--snapshots`），并说明 skill 里的 `tingly-design …` 就是它。旧的 “Do not run builds, servers or browsers” 换成“不要起 dev server；check 可以打开编辑器页”。
 - **`.runs.json`**：幻灯片、看板原有；画布（`components/canvas/selfCheck.ts`）、文档（`docs/selfCheck.ts`）、动效（`motion/selfCheck.ts`）在编辑器打开且 Claude Code 正在跑时，陆续写入 `{at, kind, problems, looks:[{pick,file,picture,problems}]}`；画布和文档还画 `renders/look/<name>.png` 并跑版面探针。动效先只写文字问题，图由 agent 自己的 `check --snapshots` 出。
 - **运行卡**：服务端在运行结束时读新于本次开始的 `.runs.json`，或解析成功 `check --json` 的结果；也算上一次失败的工具调用。行内显示“已检查 · N 错误 M 警告 K 张图 / 未检查 / 检查失败 + 原因”，工具失败单独一行；失败和原因也写进 `.transcript.jsonl`（`Turn.verification`、`TurnEntry.toolError`）。
 - **评测**：`evals/` 增加 `delegate` 路线（`tingly-design prompt`）和六个闭环题（改已有、修 check、附件、批注、只回答、无 Chrome），判据含 `onlyFiles`、`noChanges`、`verification`、`toolErrors`；`e2e/canvas_look.py` 和 `slides_look.py` 证明改完 → 打开的画布/deck 写 `.runs.json` → 运行卡显示已检查。
@@ -45,7 +51,7 @@
 - **MCP 的健壮性**：`Cdp.send` 没有逐消息超时，`launchBrowser` 的超时在 `pageExport.ts` 里没有传；Chrome 起来但不应答时会一直等到客户端自己的超时。`look` 在没 Chrome 的机器上返回一句本地化错误，没有"先用 `check`"的替代路径。
 - **MCP 的安装**：`apps/server/src/cli.ts` 有 `mcp` 子命令，但没有生成 `.mcp.json` 或 `claude mcp add` 的入口；仓库没有 `.mcp.json`；本机 `~/.claude.json` 里这个项目的 `enabledMcpjsonServers` 为空。
 
-### 2.2 改之前 A 路线里 skill 与工具策略的直接冲突
+### 2.2 改之前 A 路线里 skill 与工具策略的直接冲突（历史）
 
 | skill 说 | 实际允许 | 结果 |
 |---|---|---|
@@ -136,7 +142,7 @@ agent 改完文件，没有任何低成本、确定性的方式知道"画出来�
 
 **6.1 A 路线给 agent 一条验证通道（已实施）**
 
-- **6.1a 放开确切的 CLI 命令**：按当前运行方式给 `--allowedTools` 加上对应的 `check` / `export` 规则（源码、bundle、宿主各一条，由服务端选），并在 append 提示里给出**唯一**的那条命令，删掉"Do not run builds, servers or browsers"里关于浏览器的那半句（保留"不要起 dev server"）。
+- **6.1a 放开确切的 CLI 命令**（已废止，被“工具全部放开”取代）：按当前运行方式给 `--allowedTools` 加上对应的 `check` / `export` 规则（源码、bundle、宿主各一条，由服务端选），并在 append 提示里给出**唯一**的那条命令，删掉"Do not run builds, servers or browsers"里关于浏览器的那半句（保留"不要起 dev server"）。
   - 验收：E1 不再被拒；同一请求的 `check --snapshots` 调用次数 ≥ 1；运行卡显示"已检查 / N 条警告"。
   - 风险：`check --snapshots` 需要 Chrome 和编辑器，慢（数秒到数十秒）；宿主没有 Chrome 时会失败。所以需要 6.1b。
 - **6.1b 所有类型都写 `.runs.json`**：沿用幻灯片 `selfCheck.ts` 的形状（`at`、`problems`、`looks[{pick,file,picture}]`、`summary`），在编辑器打开时对画布、文档、动效也生成；没有编辑器时由 `check` 返回同一形状。agent 只需读一个文件。
