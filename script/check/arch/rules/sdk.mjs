@@ -12,7 +12,7 @@ export const SDK_SURFACE = {
     'PortalError', 'PortalAction', 'PortalLabels', 'PortalLabelOverrides', 'PortalLocale',
     'ProjectToolbar', 'ProjectToolbarProps', 'ProjectToolbarView', 'ProjectToolbarTab', 'filterProjects', 'parseProjectSort', 'PROJECT_SORTS', 'ProjectQuery', 'ProjectSort'],
   'packages/editor-kit/src/components/ProjectKinds.tsx': ['PROJECT_KINDS', 'ProjectKind', 'getProjectKindInfo', 'ProjectKindIcon'],
-  'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps', 'DesignContextReader',
+  'apps/editor/src/sdk/index.ts': ['DesignCreateProjectDialog', 'DesignCreateProjectDialogProps', 'DesignProvider', 'DesignEditor', 'DesignHostAction', 'DesignProviderProps', 'DesignEditorProps', 'DesignContextReader', 'DesignTheme', 'DesignThemeMode',
     'useAgentSession', 'AgentSessionView', 'AgentSlots', 'AgentSessionApi', 'DelegateEvent',
     'ComposerConfig', 'ComposerContext', 'ComposerFeature', 'ComposerSlot'],
   'packages/api-client/src/client.ts': ['DesignClientOptions', 'DesignClient', 'createDesignClient'],
