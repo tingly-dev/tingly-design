@@ -910,7 +910,7 @@ async function delegateStream(ctx: Ctx, base: URL, o: Pick<PromptOptions, 'onSte
   const listening = new AbortController();
   const events = await fetch(new URL('events', base), { signal: listening.signal });
   if (!events.ok || !events.body) throw new CommandError(t('cli.noEditorPage', { detail: `${events.status}` }), 1);
-  type Ev = { id: string; state: string; text?: string; step?: AgentStep; session?: string };
+  type Ev = { id: string; state: string; text?: string; entry?: { role?: string; kind?: string; content: string; step?: AgentStep }; session?: string };
   const seen: Ev[] = [];
   let wake: () => void = () => {};
   let failed: Error | null = null;
@@ -955,8 +955,8 @@ async function delegateStream(ctx: Ctx, base: URL, o: Pick<PromptOptions, 'onSte
             const e = seen[at];
             if (e.id !== id) continue;
             if (e.session) session = e.session;
-            if (e.step) o.onStep?.(e.step);
-            else if (e.text && e.state === 'progress') o.onText?.(e.text);
+            if (e.entry?.step) o.onStep?.(e.entry.step);
+            else if (e.entry?.role === 'assistant' && !e.entry.kind) o.onText?.(e.entry.content);
             if (e.state === 'done' || e.state === 'error' || e.state === 'stopped') return done({ outcome: e.state, text: e.text ?? '', session });
           }
         };

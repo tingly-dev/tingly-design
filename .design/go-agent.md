@@ -40,7 +40,7 @@ type AgentTurn interface {
   - 一轮的规则：每个请求在自己的 Goja VM 里保留一个 core `AgentSession`（`driver: runner`），runner 的每一行、插话、停止、定时器都作为输入喂给它，Go 执行它给的副作用（`launch` 起一次 attempt、`send` 交给 `AgentTurn.Send` 再回报 `delivery`、`publish`、`record`、`keep` / `forget`、`timer`、`next`、`ended`）。
   - 格式参考：`.claude/skills/<kind>/` 复制到 `go/skills/`（同一脚本生成、嵌入），首个请求时解到一个临时目录的 `.claude/skills/` 下（保留 `readSkill` 步骤识别），`Close` 时删除。
   - `.claude-session.json`（`{session, prompt, at}`）、`.transcript.jsonl`（每次更新一行，最后一行为准，超限压缩），格式与 Node 相同，两端可续接同一会话、读同一记录。
-  - 事件：`start`（`text/at/source/continued`）、`progress`（`session`、`step`、`text`、`stream`（90 ms 合并）、`toolError`、`interjection`、`continued:false`）、`done|error|stopped`（`text`（停止时省略）、`stream:''`、`verification`）。
+  - 事件：`start`（`text/at/source/continued`）、`progress`（`session`、`entry`（记录新增或按 `id` 更新的一条；开新对话的分隔线带 `prepend`）、`stream`（90 ms 合并）、`continued:false`）、`done|error|stopped`（`text`（停止时省略）、`stream:''`、`verification`）。
   - 步骤解析、stream-json 的读法、校验都是 core 的（`describeTool`，根目录 = 项目目录；`decodeClaude`；`countRuns` 读已打开编辑器写的 `.runs.json`），Go 没有 check 命令。transcript 的解析、裁剪、压缩与会话文件的读法同样走 core。
   - 续接：显式 `resume` 优先，`fresh` 新开，否则续项目会话；Runner 报“会话不存在”时删掉会话文件、发 `continued:false`、以新会话重试一次。
   - 插话：`Send` 成功 → `sent`，回显（`isReplay`）或本轮 `result` → `read`；收不下 → `queued`，本轮正常结束后作为同一会话的下一轮运行；停止或失败的轮次不代发。

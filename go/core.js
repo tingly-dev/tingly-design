@@ -23,6 +23,18 @@ if (typeof TextEncoder === 'undefined') {
     return a;
   };
   var __spreadProps = (a, b2) => __defProps(a, __getOwnPropDescs(b2));
+  var __objRest = (source, exclude) => {
+    var target = {};
+    for (var prop in source)
+      if (__hasOwnProp.call(source, prop) && exclude.indexOf(prop) < 0)
+        target[prop] = source[prop];
+    if (source != null && __getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(source)) {
+        if (exclude.indexOf(prop) < 0 && __propIsEnum.call(source, prop))
+          target[prop] = source[prop];
+      }
+    return target;
+  };
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
@@ -18046,7 +18058,7 @@ ${lines.join("\n")}` : "",
     const b2 = base.replace(/\/+$/, "") + "/";
     return p.startsWith(b2) ? p.slice(b2.length) : null;
   }
-  function shown(p, root, project) {
+  function shownPath(p, root, project) {
     var _a2;
     if (!p) return "";
     const rel = inside(p, project);
@@ -18057,7 +18069,7 @@ ${lines.join("\n")}` : "",
   function describeTool(tool, input, root, project) {
     const abs = (p) => p && !p.startsWith("/") ? `${root.replace(/\/+$/, "")}/${p}` : p;
     const file = abs(str(input.file_path) || str(input.path));
-    const where = shown(file, root, project);
+    const where = shownPath(file, root, project);
     switch (tool) {
       case "Read": {
         if (/\.claude\/skills\/[^/]+\/SKILL\.md$/.test(file)) return { kind: "read", op: "readSkill" };
@@ -18145,6 +18157,7 @@ ${lines.join("\n")}` : "",
       for (const part of list2(message.content)) {
         const p = obj(part);
         if (p.type === "text" && typeof p.text === "string" && p.text.trim()) out.push({ type: "say", text: p.text.trim() });
+        else if (p.type === "thinking" && typeof p.thinking === "string" && p.thinking.trim()) out.push({ type: "thinking", text: p.thinking.trim() });
         else if (p.type === "tool_use") out.push({ type: "tool", id: p.id ? String(p.id) : "", name: String((_c = p.name) != null ? _c : ""), input: obj(p.input) });
       }
     } else if (msg.type === "result") {
@@ -18249,6 +18262,173 @@ ${lines.join("\n")}` : "",
     return Number.isFinite(at) && at >= since - 1e3;
   }
 
+  // packages/core/src/transcript.ts
+  var OMITTED_KIND = "design.omitted";
+  var TRANSCRIPT_LIMITS = {
+    turns: 200,
+    entries: 600,
+    /** the person's words, a reply, the answer */
+    text: 4e3,
+    /** a call's input, per field */
+    input: 1e3,
+    /** what a call gave back */
+    result: 2e3,
+    /** a thought */
+    thinking: 2e3
+  };
+  var iso = (ms2) => new Date(ms2).toISOString();
+  var cut = (s, n) => s.length > n ? [s.slice(0, n), true] : [s, false];
+  var promptEntry = (turnId, prompt, at) => ({ role: "user", content: cut(prompt, TRANSCRIPT_LIMITS.text)[0], id: `turn:${turnId}`, timestamp: iso(at) });
+  var newConversationEntry = (at) => ({ kind: "command", content: "clear", payload: { name: "clear", state: "ok" }, timestamp: iso(at) });
+  var sayEntry = (text2, at) => ({ role: "assistant", content: cut(text2, TRANSCRIPT_LIMITS.text)[0], timestamp: iso(at) });
+  function thinkingEntry(text2, at) {
+    const [content, clipped] = cut(text2, TRANSCRIPT_LIMITS.thinking);
+    return __spreadProps(__spreadValues({ kind: "thinking", content }, clipped ? { clipped } : {}), { timestamp: iso(at) });
+  }
+  function toolUseEntry(callId, name, input, step, at, root, dir) {
+    var _a2;
+    let clipped = false;
+    const payload = {};
+    for (const [k2, v2] of Object.entries(input)) {
+      if (typeof v2 === "string") {
+        const [s, c] = cut(v2, TRANSCRIPT_LIMITS.input);
+        payload[k2] = s;
+        clipped || (clipped = c);
+      } else {
+        const json2 = (_a2 = JSON.stringify(v2)) != null ? _a2 : "";
+        if (json2.length > TRANSCRIPT_LIMITS.input) {
+          payload[k2] = cut(json2, TRANSCRIPT_LIMITS.input)[0];
+          clipped = true;
+        } else payload[k2] = v2;
+      }
+    }
+    for (const k2 of ["file_path", "path"]) {
+      const p = payload[k2];
+      if (typeof p === "string" && p) payload[k2] = shownPath(p.startsWith("/") ? p : `${root.replace(/\/+$/, "")}/${p}`, root, dir);
+    }
+    return __spreadProps(__spreadValues({ kind: "tool_use", content: name, request_id: callId, payload, step }, clipped ? { clipped } : {}), { timestamp: iso(at) });
+  }
+  function toolResultEntry(callId, text2, error, at) {
+    const [content, clipped] = cut(text2, TRANSCRIPT_LIMITS.result);
+    return __spreadProps(__spreadValues(__spreadValues({ kind: "tool_result", content, request_id: callId }, error ? { payload: { is_error: true } } : {}), clipped ? { clipped } : {}), { timestamp: iso(at) });
+  }
+  var interjectionEntry = (turnId, n, text2, state, at) => ({ role: "user", content: text2, id: `turn:${turnId}:say:${n}`, delivery: state, timestamp: iso(at) });
+  function askInput(r) {
+    var _a2, _b, _c;
+    const q2 = (_a2 = r.input) == null ? void 0 : _a2.questions;
+    if (Array.isArray(q2)) return r.input;
+    return { questions: [{ question: (_b = r.reason) != null ? _b : "", options: ((_c = r.options) != null ? _c : []).map((label) => ({ label })) }] };
+  }
+  function requestEntry(r, at) {
+    var _a2, _b;
+    return r.kind === "ask" ? { kind: "ask_request", content: (_a2 = r.reason) != null ? _a2 : "", request_id: r.id, payload: askInput(r), request: r, timestamp: iso(at) } : { kind: "approval_request", content: (_b = r.tool) != null ? _b : "", request_id: r.id, payload: r.input, request: r, timestamp: iso(at) };
+  }
+  function decisionEntry(r, d2, at) {
+    var _a2;
+    const ask = r.kind === "ask";
+    return __spreadProps(__spreadValues({ kind: ask ? "ask_response" : "approval_response", content: ask ? d2.allow ? (_a2 = d2.answer) != null ? _a2 : "" : "" : d2.allow ? "approved" : "denied", request_id: d2.id }, d2.by === "auto" ? { auto: true } : {}), { decision: d2, timestamp: iso(at) });
+  }
+  function repeatsLastSay(entries, answer) {
+    const last = entries.at(-1);
+    if (!last || last.role !== "assistant" || last.kind) return false;
+    const s = last.content.trim();
+    const a = answer.trim();
+    return !!s && !!a && (s.startsWith(a) || s.length >= 300 && a.startsWith(s));
+  }
+  var STATES = ["running", "done", "error", "stopped"];
+  var SOURCES = ["editor", "cli", "mcp"];
+  function isTurn(v2) {
+    const t = v2;
+    return !!t && typeof t === "object" && typeof t.id === "string" && t.agent === "claude" && typeof t.prompt === "string" && typeof t.startedAt === "number" && STATES.includes(t.state) && SOURCES.includes(t.source) && Array.isArray(t.entries) && Array.isArray(t.files);
+  }
+  function callOf(step) {
+    var _a2;
+    const t = (_a2 = step.target) != null ? _a2 : "";
+    switch (step.op) {
+      case "readSkill":
+        return { name: "Read", input: { file_path: "SKILL.md" } };
+      case "read":
+        return { name: "Read", input: { file_path: t } };
+      case "glob":
+        return { name: "Glob", input: { pattern: t } };
+      case "grep":
+        return { name: "Grep", input: { pattern: t } };
+      case "grepIn":
+        return { name: "Grep", input: step.within ? { pattern: t, path: step.within } : { pattern: t } };
+      case "write":
+        return { name: "Write", input: { file_path: t } };
+      case "edit":
+        return { name: "Edit", input: { file_path: t } };
+      case "run":
+        return { name: "Bash", input: { command: t } };
+      case "query":
+        return { name: "Bash", input: { command: "dash-query" } };
+      case "plan":
+        return { name: "TodoWrite", input: {} };
+      default:
+        return { name: t || "Tool", input: {} };
+    }
+  }
+  function upgradeTurn(old) {
+    var _b;
+    const _a2 = old, { steps } = _a2, rest = __objRest(_a2, ["steps"]);
+    const entries = [];
+    if (old.continued === false) entries.push(newConversationEntry(old.startedAt));
+    entries.push(promptEntry(old.id, old.prompt, old.startedAt));
+    const requests = /* @__PURE__ */ new Map();
+    let lastCall;
+    let says = 0;
+    steps.forEach((e, i) => {
+      if (!e || typeof e !== "object") return;
+      const at = "at" in e && typeof e.at === "number" ? e.at : old.startedAt;
+      if ("step" in e) {
+        const call = callOf(e.step);
+        lastCall = { id: `${old.id}:${i}`, name: call.name };
+        entries.push({ kind: "tool_use", content: call.name, request_id: lastCall.id, payload: call.input, step: e.step, timestamp: iso(at) });
+      } else if ("say" in e) entries.push(sayEntry(e.say, at));
+      else if ("interject" in e) entries.push(interjectionEntry(old.id, says++, e.interject, e.state, at));
+      else if ("toolError" in e) {
+        if (lastCall && lastCall.name === e.toolError.tool) entries.push(toolResultEntry(lastCall.id, e.toolError.message, true, at));
+      } else if ("request" in e) {
+        requests.set(e.request.id, e.request);
+        entries.push(requestEntry(e.request, at));
+      } else if ("decision" in e) {
+        const r = requests.get(e.decision.id);
+        if (r) entries.push(decisionEntry(r, e.decision, at));
+      } else if ("omitted" in e) entries.push({ kind: OMITTED_KIND, content: "", payload: { count: e.omitted }, timestamp: iso(at) });
+    });
+    if (old.state === "done" && old.answer && !repeatsLastSay(entries, old.answer)) entries.push(sayEntry(old.answer, (_b = old.endedAt) != null ? _b : old.startedAt));
+    return __spreadProps(__spreadValues({}, rest), { entries });
+  }
+  var isOldTurn = (v2) => !!v2 && typeof v2 === "object" && Array.isArray(v2.steps) && !("entries" in v2);
+  function trimTurn(t) {
+    const { entries: max, text: text2 } = TRANSCRIPT_LIMITS;
+    let entries = t.entries;
+    if (entries.length > max) {
+      const head = Math.floor(max / 2);
+      const tail = max - head - 1;
+      const gap = entries[head];
+      entries = [...entries.slice(0, head), { kind: OMITTED_KIND, content: "", payload: { count: entries.length - head - tail }, timestamp: gap.timestamp }, ...entries.slice(entries.length - tail)];
+    }
+    return __spreadProps(__spreadValues(__spreadProps(__spreadValues({}, t), { prompt: cut(t.prompt, text2)[0] }), t.answer !== void 0 ? { answer: cut(t.answer, text2)[0] } : {}), { entries });
+  }
+  function parseTranscript(text2, limit = TRANSCRIPT_LIMITS.turns) {
+    const byId = /* @__PURE__ */ new Map();
+    for (const line of text2.split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        let v2 = JSON.parse(line);
+        if (isOldTurn(v2)) v2 = upgradeTurn(v2);
+        if (isTurn(v2)) byId.set(v2.id, v2);
+      } catch (e) {
+      }
+    }
+    return [...byId.values()].slice(-limit);
+  }
+  function compactTranscript(turns) {
+    return turns.slice(-TRANSCRIPT_LIMITS.turns).map((t) => JSON.stringify(trimTurn(t))).join("\n") + "\n";
+  }
+
   // packages/core/src/agentSession.ts
   var approvalsFor = (source) => source === "editor" ? "ask" : "deny";
   var APPROVAL_WAIT_MS = 5 * 60 * 1e3;
@@ -18271,6 +18451,8 @@ ${lines.join("\n")}` : "",
       /** a message offered to the attempt and not yet answered by its `delivery` */
       __publicField(this, "offered", null);
       __publicField(this, "toolUses", /* @__PURE__ */ new Map());
+      /** messages sent into the turn so far, failed ones too (numbers their rows) */
+      __publicField(this, "said", 0);
       __publicField(this, "steps", 0);
       /** requests waiting for an answer, by id */
       __publicField(this, "asks", /* @__PURE__ */ new Map());
@@ -18280,7 +18462,9 @@ ${lines.join("\n")}` : "",
       __publicField(this, "lastCheck", null);
       __publicField(this, "out", []);
       this.resumeId = cfg.resume;
-      this.turn = { id: cfg.id, agent: "claude", prompt: cfg.prompt, source: cfg.source, state: "running", continued: !!cfg.resume, startedAt: cfg.startedAt, steps: [], files: [] };
+      const entries = [promptEntry(cfg.id, cfg.prompt, cfg.startedAt)];
+      if (!cfg.resume) entries.unshift(newConversationEntry(cfg.startedAt));
+      this.turn = { id: cfg.id, agent: "claude", prompt: cfg.prompt, source: cfg.source, state: "running", continued: !!cfg.resume, startedAt: cfg.startedAt, entries, files: [] };
     }
     /** Whether the person stopped the turn. */
     get isStopped() {
@@ -18293,7 +18477,7 @@ ${lines.join("\n")}` : "",
     /** What became of the message sent with the `ref`-th `interject` (0-based), once its input is handled. */
     interjectionState(ref) {
       var _a2, _b;
-      return (_b = (_a2 = this.interjections[ref]) == null ? void 0 : _a2.entry.state) != null ? _b : null;
+      return (_b = (_a2 = this.interjections[ref]) == null ? void 0 : _a2.entry.delivery) != null ? _b : null;
     }
     /** How many messages were sent into the turn so far (the `ref` the next one gets). */
     get interjectionCount() {
@@ -18311,6 +18495,12 @@ ${lines.join("\n")}` : "",
     publish(fields) {
       this.emit({ type: "publish", event: __spreadValues({ type: "delegate", id: this.cfg.id, state: "progress" }, fields) });
     }
+    /** Add a row to the record and tell the editor. */
+    append(entry) {
+      this.turn.entries.push(entry);
+      this.touch();
+      this.publish({ entry: __spreadValues({}, entry) });
+    }
     touch() {
       this.emit({ type: "record", now: false });
     }
@@ -18323,19 +18513,17 @@ ${lines.join("\n")}` : "",
       this.emit({ type: "cancel", name });
     }
     open() {
-      return this.interjections.filter((it) => it.entry.state === "sent" || it.entry.state === "queued");
+      return this.interjections.filter((it) => it.entry.delivery === "sent" || it.entry.delivery === "queued");
     }
-    mark(it, state, now) {
-      it.entry.state = state;
+    mark(it, state) {
+      it.entry.delivery = state;
       this.touch();
-      this.publish({ interjection: { text: it.text, state, at: now } });
+      this.publish({ entry: __spreadValues({}, it.entry) });
     }
     add(text2, state, now, keep) {
-      const entry = { interject: text2, state, at: now };
-      this.turn.steps.push(entry);
+      const entry = interjectionEntry(this.cfg.id, this.said++, text2, state, now);
       if (keep) this.interjections.push({ text: text2, entry });
-      this.touch();
-      this.publish({ interjection: { text: text2, state, at: now } });
+      this.append(entry);
     }
     handle(input) {
       var _a2;
@@ -18343,6 +18531,7 @@ ${lines.join("\n")}` : "",
         case "start": {
           const { cfg } = this;
           this.emit({ type: "publish", event: __spreadValues({ type: "delegate", id: cfg.id, state: "start", text: cfg.prompt, at: input.now, source: cfg.source }, cfg.resume ? { continued: true } : {}) });
+          for (const entry of this.turn.entries) this.publish({ entry: __spreadValues({}, entry) });
           this.emit({ type: "record", now: true });
           this.emit({ type: "log", level: "info", event: "delegate.start", fields: { continued: !!cfg.resume } });
           this.launch(cfg.resume, "stream");
@@ -18352,7 +18541,7 @@ ${lines.join("\n")}` : "",
           this.live = true;
           if (this.mode === "stream" || this.cfg.driver === "runner") {
             this.interjections.forEach((it, ref) => {
-              if (it.entry.state === "queued") this.emit({ type: "send", ref, text: interjectNote(it.text) });
+              if (it.entry.delivery === "queued") this.emit({ type: "send", ref, text: interjectNote(it.text) });
             });
           }
           if (this.stopped) this.emit({ type: "halt" });
@@ -18412,14 +18601,14 @@ ${lines.join("\n")}` : "",
         return;
       }
       const it = this.interjections[ref];
-      if (ok && it && it.entry.state === "queued") this.mark(it, "sent", now);
+      if (ok && it && it.entry.delivery === "queued") this.mark(it, "sent");
     }
     timer(name, now) {
       this.pending.delete(name);
       if (name === "stream") {
         if (this.stream) this.publish({ stream: this.stream });
       } else if (name === "echo") {
-        for (const it of this.interjections) if (it.entry.state === "sent") this.mark(it, "read", now);
+        for (const it of this.interjections) if (it.entry.delivery === "sent") this.mark(it, "read");
         this.scheduleClose();
       } else if (name === "close") {
         this.closing = true;
@@ -18444,10 +18633,7 @@ ${lines.join("\n")}` : "",
     decide(req, d2, now, tell) {
       this.asks.delete(req.id);
       if (d2.allow && d2.scope === "run" && req.tool) this.allowedTools.add(req.tool);
-      const decision = __spreadValues({ id: req.id }, d2);
-      this.turn.steps.push({ decision, at: now });
-      this.touch();
-      this.publish({ decision });
+      this.append(decisionEntry(req, __spreadValues({ id: req.id }, d2), now));
       if (tell) this.emit(__spreadValues({ type: "respond", requestId: req.id, decision: d2 }, req.input !== void 0 ? { input: req.input } : {}));
       if (!this.asks.size) this.cancel("approval");
     }
@@ -18459,28 +18645,25 @@ ${lines.join("\n")}` : "",
       if (req.kind === "approval") {
         const v2 = scopeVerdict(this.cfg.scope, req.tool, req.input, req);
         if (!v2.inside) {
-          this.turn.steps.push({ request: req, at: now });
+          this.append(requestEntry(req, now));
           return this.decide(req, { allow: false, message: SCOPE_REFUSAL[v2.why], by: "auto" }, now, true);
         }
         if (v2.auto) return this.emit(__spreadValues({ type: "respond", requestId: req.id, decision: { allow: true, scope: "once", by: "auto" } }, req.input !== void 0 ? { input: req.input } : {}));
       }
       if (req.tool && this.allowedTools.has(req.tool)) {
-        this.turn.steps.push({ request: req, at: now });
+        this.append(requestEntry(req, now));
         return this.decide(req, { allow: true, scope: "run", by: "auto" }, now, true);
       }
       if (((_a2 = this.cfg.approvals) != null ? _a2 : approvalsFor(this.cfg.source)) !== "ask") {
-        this.turn.steps.push({ request: req, at: now });
+        this.append(requestEntry(req, now));
         return this.decide(req, { allow: false, message: "Not allowed in this run.", by: "auto" }, now, true);
       }
       this.asks.set(req.id, req);
-      this.turn.steps.push({ request: req, at: now });
-      this.touch();
-      this.publish({ request: req });
+      this.append(requestEntry(req, now));
       this.cancel("approval");
       this.setTimer("approval", APPROVAL_WAIT_MS);
     }
     event(e, now) {
-      var _a2;
       const { turn } = this;
       switch (e.type) {
         case "request":
@@ -18492,17 +18675,13 @@ ${lines.join("\n")}` : "",
           this.publish({ session: e.id });
           return;
         case "echo":
-          for (const it of this.interjections) if (it.entry.state === "sent" && e.text.includes(it.text)) this.mark(it, "read", now);
+          for (const it of this.interjections) if (it.entry.delivery === "sent" && e.text.includes(it.text)) this.mark(it, "read");
           return;
         case "toolResult": {
           const use = this.toolUses.get(e.id);
+          if (use) this.append(toolResultEntry(e.id, e.text || (e.error ? "failed" : ""), e.error, now));
           if (e.error) {
-            const tool = (_a2 = use == null ? void 0 : use.name) != null ? _a2 : "tool";
-            const message = e.text.slice(0, 300) || "failed";
-            turn.steps.push({ toolError: { tool, message }, at: now });
-            this.touch();
-            this.publish({ toolError: { tool, message } });
-            if (isCheck(use == null ? void 0 : use.command)) this.checkFailure = message;
+            if (isCheck(use == null ? void 0 : use.command)) this.checkFailure = e.text.slice(0, 300) || "failed";
           } else if ((use == null ? void 0 : use.name) === "Bash" && isCheck(use.command)) {
             const found = parseCheck(e.text);
             if (found) this.lastCheck = found;
@@ -18519,22 +18698,20 @@ ${lines.join("\n")}` : "",
         case "blockEnd":
           this.endStream();
           return;
-        case "say": {
-          const text2 = e.text.slice(0, 300);
-          turn.steps.push({ say: text2, at: now });
-          this.touch();
-          this.publish({ text: text2 });
+        case "say":
+          this.append(sayEntry(e.text, now));
           return;
-        }
+        case "thinking":
+          this.append(thinkingEntry(e.text, now));
+          return;
         case "tool": {
           this.steps++;
-          if (e.id) this.toolUses.set(e.id, { name: e.name, command: typeof e.input.command === "string" ? e.input.command : void 0 });
+          const id = e.id || `${this.cfg.id}:call:${this.steps}`;
+          this.toolUses.set(id, { name: e.name, command: typeof e.input.command === "string" ? e.input.command : void 0 });
           this.emit({ type: "log", level: "debug", event: "delegate.step", fields: { tool: e.name, n: this.steps } });
           const step = describeTool(e.name, e.input, this.cfg.root, this.cfg.dir);
-          turn.steps.push({ step, at: now });
           if (step.changed && !turn.files.includes(step.changed)) turn.files.push(step.changed);
-          this.touch();
-          this.publish({ step });
+          this.append(toolUseEntry(id, e.name, e.input, step, now, this.cfg.root, this.cfg.dir));
           return;
         }
         case "result":
@@ -18543,7 +18720,7 @@ ${lines.join("\n")}` : "",
 ${e.text}` : e.text;
           if (e.error) this.failure += e.text;
           if (this.cfg.driver === "runner") {
-            for (const it of this.interjections) if (it.entry.state === "sent") this.mark(it, "read", now);
+            for (const it of this.interjections) if (it.entry.delivery === "sent") this.mark(it, "read");
           } else if (this.mode === "stream") {
             if (!this.open().length) this.scheduleClose();
             else {
@@ -18555,6 +18732,7 @@ ${e.text}` : e.text;
       }
     }
     exit(input) {
+      var _a2;
       const now = input.now;
       this.live = false;
       for (const t of ["close", "echo", "stream"]) this.cancel(t);
@@ -18566,23 +18744,28 @@ ${e.text}` : e.text;
       const resuming = !!this.resumeId && !this.session && !this.stopped && (!runner || !input.ok) && resumeLost(why);
       const fallback = !runner && this.mode === "stream" && !this.session && !this.stopped && /--input-format|input format|stream-json/i.test(why);
       if (resuming || fallback) {
-        for (const it of this.open().filter((x2) => x2.entry.state === "sent")) this.mark(it, "queued", now);
+        for (const it of this.open().filter((x2) => x2.entry.delivery === "sent")) this.mark(it, "queued");
         if (resuming) {
           this.emit({ type: "log", level: "warn", event: "delegate.resumeLost", fields: {} });
           this.emit({ type: "forget" });
           this.turn.continued = false;
-          this.publish({ continued: false });
+          if (((_a2 = this.turn.entries[0]) == null ? void 0 : _a2.kind) !== "command") {
+            const divider = newConversationEntry(now);
+            this.turn.entries.unshift(divider);
+            this.touch();
+            this.publish({ continued: false, entry: divider, prepend: true });
+          } else this.publish({ continued: false });
           return this.launch(void 0, this.mode);
         }
         this.emit({ type: "log", level: "warn", event: "delegate.streamUnsupported", fields: {} });
         return this.launch(this.resumeId, "oneshot");
       }
-      for (const it of this.open().filter((x2) => x2.entry.state === "sent")) this.mark(it, "failed", now);
-      const queued = this.open().filter((x2) => x2.entry.state === "queued");
+      for (const it of this.open().filter((x2) => x2.entry.delivery === "sent")) this.mark(it, "failed");
+      const queued = this.open().filter((x2) => x2.entry.delivery === "queued");
       if (input.ok) {
         const session = this.session;
         if (session) this.emit({ type: "keep", conversation: { session, prompt: cfg.prompt, at: now } });
-        if (queued.length && !this.stopped) for (const it of queued) this.mark(it, "read", now);
+        if (queued.length && !this.stopped) for (const it of queued) this.mark(it, "read");
         this.finish(true, this.final || "Done.", input.runs, now);
         if (queued.length && !this.stopped) this.emit(__spreadValues({ type: "next", prompt: queued.map((it) => it.text).join("\n\n"), source: cfg.source }, session ? { resume: session } : {}));
         return;
@@ -18615,6 +18798,7 @@ ${e.text}` : e.text;
       turn.state = state;
       turn.endedAt = now;
       if (!this.stopped && text2) turn.answer = text2;
+      if (state === "done" && text2 && !repeatsLastSay(turn.entries, text2)) turn.entries.push(sayEntry(text2, now));
       this.emit({ type: "record", now: true });
       this.emit({ type: "publish", event: __spreadProps(__spreadValues({ type: "delegate", id: this.cfg.id, state }, this.stopped ? {} : { text: text2 }), { stream: "", verification }) });
       this.emit({ type: "ended" });
@@ -18656,41 +18840,6 @@ ${e.text}` : e.text;
   function releaseLease(state, id, now) {
     const leases = liveLeases(state, now);
     return { state: { leases: leases.filter((l3) => l3.id !== id) }, released: leases.some((l3) => l3.id === id) };
-  }
-
-  // packages/core/src/transcript.ts
-  var TRANSCRIPT_LIMITS = { turns: 200, steps: 300, text: 4e3 };
-  var STATES = ["running", "done", "error", "stopped"];
-  var SOURCES = ["editor", "cli", "mcp"];
-  function isTurn(v2) {
-    const t = v2;
-    return !!t && typeof t === "object" && typeof t.id === "string" && t.agent === "claude" && typeof t.prompt === "string" && typeof t.startedAt === "number" && STATES.includes(t.state) && SOURCES.includes(t.source) && Array.isArray(t.steps) && Array.isArray(t.files);
-  }
-  var cut = (s, n) => s && s.length > n ? s.slice(0, n) : s;
-  function trimTurn(t) {
-    const { steps: max, text: text2 } = TRANSCRIPT_LIMITS;
-    let steps = t.steps;
-    if (steps.length > max) {
-      const head = Math.floor(max / 2);
-      const tail = max - head - 1;
-      steps = [...steps.slice(0, head), { omitted: steps.length - head - tail }, ...steps.slice(steps.length - tail)];
-    }
-    return __spreadProps(__spreadValues(__spreadProps(__spreadValues({}, t), { prompt: cut(t.prompt, text2) }), t.answer !== void 0 ? { answer: cut(t.answer, text2) } : {}), { steps });
-  }
-  function parseTranscript(text2, limit = TRANSCRIPT_LIMITS.turns) {
-    const byId = /* @__PURE__ */ new Map();
-    for (const line of text2.split("\n")) {
-      if (!line.trim()) continue;
-      try {
-        const v2 = JSON.parse(line);
-        if (isTurn(v2)) byId.set(v2.id, v2);
-      } catch (e) {
-      }
-    }
-    return [...byId.values()].slice(-limit);
-  }
-  function compactTranscript(turns) {
-    return turns.slice(-TRANSCRIPT_LIMITS.turns).map((t) => JSON.stringify(trimTurn(t))).join("\n") + "\n";
   }
 
   // packages/i18n/src/languages.ts

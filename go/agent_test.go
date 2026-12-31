@@ -195,9 +195,10 @@ func TestAgentTurn(t *testing.T) {
 		if ev["id"] != id {
 			continue
 		}
-		if ev["step"] != nil {
+		entry, _ := ev["entry"].(map[string]any)
+		if entry != nil && entry["step"] != nil {
 			steps++
-			step := ev["step"].(map[string]any)
+			step := entry["step"].(map[string]any)
 			if step["op"] != "write" || step["changed"] != "Main.dc.html" {
 				t.Fatalf("step %v", step)
 			}
@@ -205,7 +206,7 @@ func TestAgentTurn(t *testing.T) {
 		if s, ok := ev["stream"].(string); ok && s != "" {
 			streams++
 		}
-		if ev["text"] == agentfake.Answer && ev["state"] == "progress" {
+		if entry != nil && entry["role"] == "assistant" && entry["content"] == agentfake.Answer {
 			says++
 		}
 		if ev["session"] != nil {
@@ -302,8 +303,8 @@ func TestAgentFailStopAndMessages(t *testing.T) {
 	// a message goes into the running turn and is read when the CLI echoes it
 	e.want("POST", api+"delegate/"+hang+"/message", `{"text":"  also this  "}`, 200, `"state":"sent"`)
 	e.until(func(ev map[string]any) bool {
-		i, _ := ev["interjection"].(map[string]any)
-		return ev["id"] == hang && i != nil && i["text"] == "also this" && i["state"] == "read"
+		i, _ := ev["entry"].(map[string]any)
+		return ev["id"] == hang && i != nil && i["content"] == "also this" && i["delivery"] == "read"
 	})
 	e.want("POST", api+"delegate/"+hang+"/message", `{"text":"  "}`, 400, "promptMissing")
 	e.want("DELETE", api+"delegate/nope1234", "", 404, "taskFinished")
@@ -318,9 +319,8 @@ func TestAgentFailStopAndMessages(t *testing.T) {
 	if turn["state"] != "stopped" || turn["answer"] != nil {
 		t.Fatalf("stopped turn %v", turn)
 	}
-	steps := turn["steps"].([]any)
-	if i := steps[0].(map[string]any); i["interject"] != "also this" || i["state"] != "read" {
-		t.Fatalf("interjection %v", steps)
+	if i := entryWhere(turn, "delivery"); i == nil || i["content"] != "also this" || i["delivery"] != "read" {
+		t.Fatalf("interjection %v", turn["entries"])
 	}
 	e.want("DELETE", api+"delegate/"+hang, "", 404, "taskFinished")
 	e.want("POST", api+"delegate/"+hang+"/message", `{"text":"late"}`, 404, "taskFinished")
@@ -381,7 +381,7 @@ func TestAgentResumeLost(t *testing.T) {
 
 func TestAgentInterruptedTurn(t *testing.T) {
 	e := newAgentEnv(t, &agentfake.Runner{})
-	line := `{"id":"dead0001","agent":"claude","prompt":"p","source":"editor","state":"running","startedAt":1000,"steps":[],"files":[]}`
+	line := `{"id":"dead0001","agent":"claude","prompt":"p","source":"editor","state":"running","startedAt":1000,"entries":[],"files":[]}`
 	other := `{"id":"x","agent":"bot"}`
 	os.WriteFile(filepath.Join(e.dir, ".transcript.jsonl"), []byte(line+"\n"+other+"\nnot json\n"), 0o600)
 	var turns []map[string]any
@@ -430,9 +430,8 @@ func TestAgentQueuedMessageRunsNext(t *testing.T) {
 	if len(runs) != 3 || runs[2].Resume != "00000000-0000-4000-8000-000000000002" || !strings.HasSuffix(runs[2].Prompt, "Request: then this") {
 		t.Fatalf("runs %+v", runs[len(runs)-1])
 	}
-	steps := e.turn(slow)["steps"].([]any)
-	if i := steps[0].(map[string]any); i["interject"] != "then this" || i["state"] != "read" {
-		t.Fatalf("queued entry %v", steps)
+	if i := entryWhere(e.turn(slow), "delivery"); i == nil || i["content"] != "then this" || i["delivery"] != "read" {
+		t.Fatalf("queued entry %v", e.turn(slow)["entries"])
 	}
 }
 
@@ -444,7 +443,8 @@ func TestAgentRequests(t *testing.T) {
 	id := e.start(`{"prompt":"ASK AskUserQuestion"}`)
 	var request map[string]any
 	e.until(func(ev map[string]any) bool {
-		request, _ = ev["request"].(map[string]any)
+		entry, _ := ev["entry"].(map[string]any)
+		request, _ = entry["request"].(map[string]any)
 		return ev["id"] == id && request != nil
 	})
 	if request["id"] != "ask-1" || request["kind"] != "approval" || request["tool"] != "AskUserQuestion" || request["reason"] != "needs AskUserQuestion" {
@@ -458,11 +458,10 @@ func TestAgentRequests(t *testing.T) {
 		t.Fatalf("end %v", last)
 	}
 	turn := e.turn(id)
-	steps := turn["steps"].([]any)
-	req, _ := steps[0].(map[string]any)["request"].(map[string]any)
-	dec, _ := steps[1].(map[string]any)["decision"].(map[string]any)
+	req, _ := entryWhere(turn, "request")["request"].(map[string]any)
+	dec, _ := entryWhere(turn, "decision")["decision"].(map[string]any)
 	if req["id"] != "ask-1" || dec["id"] != "ask-1" || dec["allow"] != true || dec["scope"] != "run" || dec["by"] != "person" {
-		t.Fatalf("steps %v", steps)
+		t.Fatalf("entries %v", turn["entries"])
 	}
 	// a shell command could reach any file: refused before anyone is asked, whoever would answer (.design/agent-scope.md)
 	sh := e.start(`{"prompt":"ASK Bash"}`)
@@ -470,8 +469,8 @@ func TestAgentRequests(t *testing.T) {
 	if last := events[len(events)-1]; !strings.HasPrefix(fmt.Sprint(last["text"]), "Refused: Not allowed in this run: it reaches files outside the folders") {
 		t.Fatalf("bash end %v", last)
 	}
-	for _, step := range e.turn(sh)["steps"].([]any) {
-		if d, ok := step.(map[string]any)["decision"].(map[string]any); ok && d["by"] != "auto" {
+	for _, entry := range e.turn(sh)["entries"].([]any) {
+		if d, ok := entry.(map[string]any)["decision"].(map[string]any); ok && d["by"] != "auto" {
 			t.Fatalf("bash decided by %v", d["by"])
 		}
 	}
@@ -549,4 +548,15 @@ func TestAgentLeaseBlocksTheBuiltInRun(t *testing.T) {
 	if err != nil || !strings.HasSuffix(brief.Prompt, "Request: hi") {
 		t.Fatal(brief, err)
 	}
+}
+
+// entryWhere is the first row of a turn's record that has the field.
+func entryWhere(turn map[string]any, field string) map[string]any {
+	list, _ := turn["entries"].([]any)
+	for _, v := range list {
+		if m, ok := v.(map[string]any); ok && m[field] != nil {
+			return m
+		}
+	}
+	return nil
 }

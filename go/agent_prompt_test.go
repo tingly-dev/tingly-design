@@ -96,8 +96,10 @@ func TestAgentSessionSteps(t *testing.T) {
 		var step any
 		for _, e := range r.effects(t, object{"type": "line", "line": line, "now": 3}) {
 			var event object
-			if e.Type == "publish" && json.Unmarshal(e.Event, &event) == nil && event["step"] != nil {
-				step = event["step"]
+			if e.Type == "publish" && json.Unmarshal(e.Event, &event) == nil {
+				if entry, ok := event["entry"].(map[string]any); ok && entry["step"] != nil {
+					step = entry["step"]
+				}
 			}
 		}
 		got, _ := json.Marshal(step)

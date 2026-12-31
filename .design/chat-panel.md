@@ -75,10 +75,10 @@
 
 决定：每个项目一份对话记录 `.transcript.jsonl`，在项目文件夹里，和 `.claude-session.json`、`.runs.json`、`.journal.jsonl` 一样属于这台机器：不提交、不进 .zip、写回引擎不当作作品文件。
 
-- 每行是一轮：`{ id, agent, prompt, at, source, state, continued, steps, answer, files, startedAt, endedAt }`。`source` 是 `editor | cli | mcp`。运行中同一轮追加更新，结束时定稿；读取时同一个 `id` 取最后一条。
+- 每行是一轮：`{ id, agent, prompt, source, state, continued, entries, answer, verification, files, startedAt, endedAt }`。`source` 是 `editor | cli | mcp`。`entries` 是这一轮的记录，用 Tingly Box 的 `TranscriptEntry` 格式（见 [chat-transcript.md](./chat-transcript.md) 开头）。运行中同一轮追加更新，结束时定稿；读取时同一个 `id` 取最后一条。旧格式（`steps`）的行在读取时升级。
 - Claude Code 的轮次由服务端在 `delegate.ts` 里写（它已经在处理 `start / progress / done / stopped / error` 事件），所以命令行和 MCP 的请求也在里面，编辑器不必在场。
 - 编辑器打开项目时读最近一段（一百轮），之后由已有的 SSE 事件更新；不新增第二条推送通道。
-- **有上限**：保留最近 200 轮；每轮最多 300 步，更长的把中间折成一条"省略了 N 步"；回答和请求各截到几千字。上限在服务端，超过就从最旧的开始丢，整份重写。
+- **有上限**：保留最近 200 轮；每轮最多 600 条记录，更长的把中间折成一条"省略了 N 条"（`design.omitted`）；回答和请求各截到 4000 字，工具输入每个字段截到 1000 字，工具输出和思考各截到 2000 字（`TRANSCRIPT_LIMITS`）。上限在服务端，超过就从最旧的开始丢，整份重写。
 - 删除：不提供"清空记录"按钮。人想重新开始，就用输入框头部的 `+` 清掉上下文（历史与分隔线留下）；真要删记录，是删项目里的 `.transcript.jsonl`。（"完成 ≠ 锁死"，记录也不该一个手滑就没，ux-principles 第 10 条。）
 - 隐私：记录里有请求原文和 Claude 的回答，和 Claude Code 自己机器上存的会话同级；因为属于本机状态，不进 .zip，分享项目时不会带出去。实施时把它加进 `project-archive.md` 的"不进 zip"清单。
 

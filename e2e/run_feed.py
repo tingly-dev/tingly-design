@@ -179,7 +179,7 @@ async def main():
             await expect(pg.locator('.chat-pane')).to_have_count(0)
             await feed.locator('.run-open').click()
             await expect(pg.locator('.chat-pane')).to_have_count(1)
-            check('the summary opens the conversation too', await pg.locator('.chat-pane .turn').last.locator('.run-result').count() == 1)
+            check('the summary opens the conversation too', await pg.locator('.chat-pane .turn').last.locator('.x-markdown').count() >= 1)
             await pg.locator('.chat-pane').get_by_role('button', name='关闭对话').click()
             await expect(pg.locator('.chat-pane')).to_have_count(0)
             await feed.get_by_role('button', name='撤销这次改动').click()
@@ -207,18 +207,19 @@ async def main():
             await expect(pg.locator('.chat-pane')).to_have_count(1)
             turn = pg.locator('.chat-pane .turn').last
             await expect(turn).to_contain_text('检查结果', timeout=5000)
-            res = turn.locator('.run-result.md')
-            await expect(res).to_have_count(1)
+            res = turn.locator('.x-markdown').last  # the answer: Tingly Box's transcript Markdown
+            await expect(res).to_be_visible()
             check('an answer is read as Markdown: a heading, bold and a list',
                   await res.locator('h2', has_text='检查结果').count() == 1 and await res.locator('strong', has_text='粗体').count() == 1
                   and await res.locator('li').count() == 2, await res.inner_text())
             check('a table in an answer is a table', await res.locator('table th', has_text='文件').count() == 1
                   and await res.locator('table td', has_text='Main.dc.html').count() == 1)
-            mdcode = res.locator('.md-code')
-            check('a fenced block keeps its language and its code', await mdcode.locator('.md-code-head span').inner_text() == 'bash'
-                  and (await mdcode.locator('pre code').inner_text()).strip() == 'npm run build')
-            await mdcode.locator('.md-copy').click()
-            await expect(mdcode.locator('.md-copy')).to_have_text('已复制')
+            mdcode = res.locator('pre').locator('xpath=..')  # the code block: a header (language, copy) over the highlighted code
+            await expect(mdcode.locator('[data-copy-state]')).to_have_count(1)  # the highlighter is its own chunk: wait for it, not the plain fallback
+            check('a fenced block keeps its language and its code', 'bash' in await mdcode.inner_text()
+                  and (await mdcode.locator('pre').inner_text()).strip() == 'npm run build')
+            await mdcode.locator('[data-copy-state]').click()
+            await expect(mdcode.locator('[data-copy-state]')).to_have_attribute('data-copy-state', 'copied')
             clip = await pg.evaluate('navigator.clipboard.readText()')
             check('the code frame copies its code', clip.strip() == 'npm run build', clip)
             safe = res.locator('a', has_text='说明')
@@ -271,7 +272,7 @@ async def main():
                 check(f'{kind}: the conversation lists the file it changed', any(c.startswith(unit) for c in chips), chips)
                 if kind == 'motion':
                     sent = lines(claude_log)[n]['prompt']
-                    check('motion: where the playhead stopped is told to Claude Code but not echoed as the request', 'into scene' in sent and await pane_turn.locator('.turn-bubble').inner_text() == '改一下标题', sent[:300])
+                    check('motion: where the playhead stopped is told to Claude Code but not echoed as the request', 'into scene' in sent and await pane_turn.locator('[data-message-id^="turn:"] p').first.inner_text() == '改一下标题', sent[:300])
                 await pg.locator('.chat-pane').get_by_role('button', name='关闭对话').click()
                 await expect(pg.locator('.chat-pane')).to_have_count(0)
             # the agent panel (motion is still open): history, new conversation, fold, and no shifting

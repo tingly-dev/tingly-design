@@ -58,7 +58,8 @@ export function handleEvent(e: ServerEvent, ctx: EventCtx): void {
     const now = Date.now();
     ctx.set((s) => delegateEventPatch(s, e, now));
     // Claude Code's own reads: the page it is looking at gets a read pointer (writes show by the file events)
-    const read = e.step && readOfStep(e.step);
+    const step = e.entry?.step;
+    const read = step && readOfStep(step);
     if (read) ctx.showRead({ id: 'claude', actor: 'claude' }, read.file, read.what, ctx.get().files[read.file]?.server?.content);
     if (e.state === 'done' || e.state === 'error' || e.state === 'stopped') {
       const d = ctx.get().delegates.find((x) => x.id === e.id);

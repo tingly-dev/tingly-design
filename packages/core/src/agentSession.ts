@@ -6,11 +6,11 @@
  * the backend's thin shell carries out (start or end the agent, write a file, publish, set a timer).
  * The only copy: the Node server runs it directly, the Go backend through Goja.
  */
-import { describeTool, type AgentStep } from './activity';
+import { describeTool } from './activity';
 import { resumeLost, type Conversation } from './conversation';
 import { decodeAgentLine, isCheck, parseCheck, type AgentDecision, type AgentEvent, type AgentRequest } from './agentDecode';
 import { countRuns, runsSince, type Verification } from './runs';
-import type { InterjectionState, Turn, TurnEntry } from './transcript';
+import { decisionEntry, interjectionEntry, newConversationEntry, promptEntry, repeatsLastSay, requestEntry, sayEntry, thinkingEntry, toolResultEntry, toolUseEntry, type InterjectionState, type TranscriptEntry, type Turn } from './transcript';
 import { interjectNote } from './agentBrief';
 import { SCOPE_REFUSAL, scopeVerdict, type AgentScope } from './agentScope';
 
@@ -63,20 +63,20 @@ export type DelegateServerEvent = {
   type: 'delegate';
   id: string;
   state: 'start' | 'progress' | 'done' | 'error' | 'stopped';
+  /** the person's words (start), the answer or what went wrong (the end) */
   text?: string;
-  step?: AgentStep;
   at?: number;
   session?: string;
   continued?: boolean;
   source?: 'editor' | 'cli' | 'mcp';
-  interjection?: { text: string; state: InterjectionState; at: number };
+  /**
+   * A row of the turn's record (`Turn.entries`), as written there: a new one is added at the end
+   * (`prepend`: at the start), one with the `id` of a row already there replaces it.
+   */
+  entry?: TranscriptEntry;
+  prepend?: boolean;
   stream?: string;
-  toolError?: { tool: string; message: string };
   verification?: Verification;
-  /** the agent waits for the person */
-  request?: AgentRequest;
-  /** what was answered */
-  decision?: AgentDecision & { id: string };
 };
 
 export type AgentTimer = 'stream' | 'echo' | 'close' | 'approval';
@@ -129,7 +129,7 @@ export type AgentSessionInput =
 
 interface Interjection {
   text: string;
-  entry: Extract<TurnEntry, { interject: string }>;
+  entry: TranscriptEntry & { delivery: InterjectionState };
 }
 
 /** A running turn's state machine. Feed it inputs; carry out the effects it returns, in order. */
@@ -150,6 +150,8 @@ export class AgentSession {
   /** a message offered to the attempt and not yet answered by its `delivery` */
   private offered: { ref: number; text: string; now: number } | null = null;
   private toolUses = new Map<string, { name: string; command?: string }>();
+  /** messages sent into the turn so far, failed ones too (numbers their rows) */
+  private said = 0;
   private steps = 0;
   /** requests waiting for an answer, by id */
   private asks = new Map<string, AgentRequest>();
@@ -161,7 +163,9 @@ export class AgentSession {
 
   constructor(private cfg: AgentSessionConfig) {
     this.resumeId = cfg.resume;
-    this.turn = { id: cfg.id, agent: 'claude', prompt: cfg.prompt, source: cfg.source, state: 'running', continued: !!cfg.resume, startedAt: cfg.startedAt, steps: [], files: [] };
+    const entries = [promptEntry(cfg.id, cfg.prompt, cfg.startedAt)];
+    if (!cfg.resume) entries.unshift(newConversationEntry(cfg.startedAt));
+    this.turn = { id: cfg.id, agent: 'claude', prompt: cfg.prompt, source: cfg.source, state: 'running', continued: !!cfg.resume, startedAt: cfg.startedAt, entries, files: [] };
   }
 
   /** Whether the person stopped the turn. */
@@ -176,7 +180,7 @@ export class AgentSession {
 
   /** What became of the message sent with the `ref`-th `interject` (0-based), once its input is handled. */
   interjectionState(ref: number): InterjectionState | null {
-    return this.interjections[ref]?.entry.state ?? null;
+    return this.interjections[ref]?.entry.delivery ?? null;
   }
 
   /** How many messages were sent into the turn so far (the `ref` the next one gets). */
@@ -198,6 +202,12 @@ export class AgentSession {
   private publish(fields: Omit<DelegateServerEvent, 'type' | 'id' | 'state'> & { state?: DelegateServerEvent['state'] }): void {
     this.emit({ type: 'publish', event: { type: 'delegate', id: this.cfg.id, state: 'progress', ...fields } });
   }
+  /** Add a row to the record and tell the editor. */
+  private append(entry: TranscriptEntry): void {
+    this.turn.entries.push(entry);
+    this.touch();
+    this.publish({ entry: { ...entry } });
+  }
   private touch(): void {
     this.emit({ type: 'record', now: false });
   }
@@ -210,19 +220,17 @@ export class AgentSession {
     this.emit({ type: 'cancel', name });
   }
   private open(): Interjection[] {
-    return this.interjections.filter((it) => it.entry.state === 'sent' || it.entry.state === 'queued');
+    return this.interjections.filter((it) => it.entry.delivery === 'sent' || it.entry.delivery === 'queued');
   }
-  private mark(it: Interjection, state: InterjectionState, now: number): void {
-    it.entry.state = state;
+  private mark(it: Interjection, state: InterjectionState): void {
+    it.entry.delivery = state;
     this.touch();
-    this.publish({ interjection: { text: it.text, state, at: now } });
+    this.publish({ entry: { ...it.entry } });
   }
   private add(text: string, state: InterjectionState, now: number, keep: boolean): void {
-    const entry = { interject: text, state, at: now };
-    this.turn.steps.push(entry);
+    const entry = interjectionEntry(this.cfg.id, this.said++, text, state, now) as Interjection['entry'];
     if (keep) this.interjections.push({ text, entry });
-    this.touch();
-    this.publish({ interjection: { text, state, at: now } });
+    this.append(entry);
   }
 
   private handle(input: AgentSessionInput): void {
@@ -230,6 +238,7 @@ export class AgentSession {
       case 'start': {
         const { cfg } = this;
         this.emit({ type: 'publish', event: { type: 'delegate', id: cfg.id, state: 'start', text: cfg.prompt, at: input.now, source: cfg.source, ...(cfg.resume ? { continued: true } : {}) } });
+        for (const entry of this.turn.entries) this.publish({ entry: { ...entry } });
         this.emit({ type: 'record', now: true });
         this.emit({ type: 'log', level: 'info', event: 'delegate.start', fields: { continued: !!cfg.resume } });
         this.launch(cfg.resume, 'stream');
@@ -240,7 +249,7 @@ export class AgentSession {
         // a message that came in while the previous attempt was ending goes into this one too
         if (this.mode === 'stream' || this.cfg.driver === 'runner') {
           this.interjections.forEach((it, ref) => {
-            if (it.entry.state === 'queued') this.emit({ type: 'send', ref, text: interjectNote(it.text) });
+            if (it.entry.delivery === 'queued') this.emit({ type: 'send', ref, text: interjectNote(it.text) });
           });
         }
         if (this.stopped) this.emit({ type: 'halt' });
@@ -306,7 +315,7 @@ export class AgentSession {
       return;
     }
     const it = this.interjections[ref];
-    if (ok && it && it.entry.state === 'queued') this.mark(it, 'sent', now);
+    if (ok && it && it.entry.delivery === 'queued') this.mark(it, 'sent');
   }
 
   private timer(name: AgentTimer, now: number): void {
@@ -315,7 +324,7 @@ export class AgentSession {
       if (this.stream) this.publish({ stream: this.stream });
     } else if (name === 'echo') {
       // a CLI that does not echo still took the message (it would not finish while holding it)
-      for (const it of this.interjections) if (it.entry.state === 'sent') this.mark(it, 'read', now);
+      for (const it of this.interjections) if (it.entry.delivery === 'sent') this.mark(it, 'read');
       this.scheduleClose();
     } else if (name === 'close') {
       this.closing = true;
@@ -343,10 +352,7 @@ export class AgentSession {
   private decide(req: AgentRequest, d: AgentDecision, now: number, tell: boolean): void {
     this.asks.delete(req.id);
     if (d.allow && d.scope === 'run' && req.tool) this.allowedTools.add(req.tool);
-    const decision = { id: req.id, ...d };
-    this.turn.steps.push({ decision, at: now });
-    this.touch();
-    this.publish({ decision });
+    this.append(decisionEntry(req, { id: req.id, ...d }, now));
     if (tell) this.emit({ type: 'respond', requestId: req.id, decision: d, ...(req.input !== undefined ? { input: req.input } : {}) });
     if (!this.asks.size) this.cancel('approval');
   }
@@ -360,25 +366,23 @@ export class AgentSession {
     if (req.kind === 'approval') {
       const v = scopeVerdict(this.cfg.scope, req.tool, req.input, req);
       if (!v.inside) {
-        this.turn.steps.push({ request: req, at: now });
+        this.append(requestEntry(req, now));
         return this.decide(req, { allow: false, message: SCOPE_REFUSAL[v.why], by: 'auto' }, now, true);
       }
       // open to every run (the shell inside its folders, the web, MCP): answered at once, nothing to show the person
       if (v.auto) return this.emit({ type: 'respond', requestId: req.id, decision: { allow: true, scope: 'once', by: 'auto' }, ...(req.input !== undefined ? { input: req.input } : {}) });
     }
     if (req.tool && this.allowedTools.has(req.tool)) {
-      this.turn.steps.push({ request: req, at: now });
+      this.append(requestEntry(req, now));
       return this.decide(req, { allow: true, scope: 'run', by: 'auto' }, now, true);
     }
     // no one can answer here: refused at once, as the agent was refused before it could ask
     if ((this.cfg.approvals ?? approvalsFor(this.cfg.source)) !== 'ask') {
-      this.turn.steps.push({ request: req, at: now });
+      this.append(requestEntry(req, now));
       return this.decide(req, { allow: false, message: 'Not allowed in this run.', by: 'auto' }, now, true);
     }
     this.asks.set(req.id, req);
-    this.turn.steps.push({ request: req, at: now });
-    this.touch();
-    this.publish({ request: req });
+    this.append(requestEntry(req, now));
     this.cancel('approval');
     this.setTimer('approval', APPROVAL_WAIT_MS);
   }
@@ -397,18 +401,14 @@ export class AgentSession {
         return;
       case 'echo':
         // the CLI echoes a message once it has taken it up: the person's message was read
-        for (const it of this.interjections) if (it.entry.state === 'sent' && e.text.includes(it.text)) this.mark(it, 'read', now);
+        for (const it of this.interjections) if (it.entry.delivery === 'sent' && e.text.includes(it.text)) this.mark(it, 'read');
         return;
       case 'toolResult': {
-        // a failure is shown as its own line, and a check's answer is the run's evidence
+        // what came back joins the call in the record, and a check's answer is the run's evidence
         const use = this.toolUses.get(e.id);
+        if (use) this.append(toolResultEntry(e.id, e.text || (e.error ? 'failed' : ''), e.error, now));
         if (e.error) {
-          const tool = use?.name ?? 'tool';
-          const message = e.text.slice(0, 300) || 'failed';
-          turn.steps.push({ toolError: { tool, message }, at: now });
-          this.touch();
-          this.publish({ toolError: { tool, message } });
-          if (isCheck(use?.command)) this.checkFailure = message;
+          if (isCheck(use?.command)) this.checkFailure = e.text.slice(0, 300) || 'failed';
         } else if (use?.name === 'Bash' && isCheck(use.command)) {
           const found = parseCheck(e.text);
           if (found) this.lastCheck = found;
@@ -425,22 +425,20 @@ export class AgentSession {
       case 'blockEnd':
         this.endStream();
         return;
-      case 'say': {
-        const text = e.text.slice(0, 300);
-        turn.steps.push({ say: text, at: now });
-        this.touch();
-        this.publish({ text });
+      case 'say':
+        this.append(sayEntry(e.text, now));
         return;
-      }
+      case 'thinking':
+        this.append(thinkingEntry(e.text, now));
+        return;
       case 'tool': {
         this.steps++;
-        if (e.id) this.toolUses.set(e.id, { name: e.name, command: typeof e.input.command === 'string' ? e.input.command : undefined });
+        const id = e.id || `${this.cfg.id}:call:${this.steps}`;
+        this.toolUses.set(id, { name: e.name, command: typeof e.input.command === 'string' ? e.input.command : undefined });
         this.emit({ type: 'log', level: 'debug', event: 'delegate.step', fields: { tool: e.name, n: this.steps } });
         const step = describeTool(e.name, e.input, this.cfg.root, this.cfg.dir);
-        turn.steps.push({ step, at: now });
         if (step.changed && !turn.files.includes(step.changed)) turn.files.push(step.changed);
-        this.touch();
-        this.publish({ step });
+        this.append(toolUseEntry(id, e.name, e.input, step, now, this.cfg.root, this.cfg.dir));
         return;
       }
       case 'result':
@@ -448,7 +446,7 @@ export class AgentSession {
         if (e.error) this.failure += e.text;
         if (this.cfg.driver === 'runner') {
           // the turn is over: a message it holds was taken up, echoed or not
-          for (const it of this.interjections) if (it.entry.state === 'sent') this.mark(it, 'read', now);
+          for (const it of this.interjections) if (it.entry.delivery === 'sent') this.mark(it, 'read');
         } else if (this.mode === 'stream') {
           if (!this.open().length) this.scheduleClose();
           else {
@@ -474,25 +472,31 @@ export class AgentSession {
     const fallback = !runner && this.mode === 'stream' && !this.session && !this.stopped && /--input-format|input format|stream-json/i.test(why);
     if (resuming || fallback) {
       // this attempt is replaced: what came in meanwhile waits for the next one instead of failing
-      for (const it of this.open().filter((x) => x.entry.state === 'sent')) this.mark(it, 'queued', now);
+      for (const it of this.open().filter((x) => x.entry.delivery === 'sent')) this.mark(it, 'queued');
       if (resuming) {
         this.emit({ type: 'log', level: 'warn', event: 'delegate.resumeLost', fields: {} });
         this.emit({ type: 'forget' });
         this.turn.continued = false;
-        this.publish({ continued: false });
+        // the turn begins a new conversation after all: its record opens with the divider
+        if (this.turn.entries[0]?.kind !== 'command') {
+          const divider = newConversationEntry(now);
+          this.turn.entries.unshift(divider);
+          this.touch();
+          this.publish({ continued: false, entry: divider, prepend: true });
+        } else this.publish({ continued: false });
         return this.launch(undefined, this.mode);
       }
       this.emit({ type: 'log', level: 'warn', event: 'delegate.streamUnsupported', fields: {} });
       return this.launch(this.resumeId, 'oneshot');
     }
     // messages written but never echoed did not reach the agent
-    for (const it of this.open().filter((x) => x.entry.state === 'sent')) this.mark(it, 'failed', now);
-    const queued = this.open().filter((x) => x.entry.state === 'queued');
+    for (const it of this.open().filter((x) => x.entry.delivery === 'sent')) this.mark(it, 'failed');
+    const queued = this.open().filter((x) => x.entry.delivery === 'queued');
     if (input.ok) {
       const session = this.session;
       if (session) this.emit({ type: 'keep', conversation: { session, prompt: cfg.prompt, at: now } });
       // a turn that could not take a message mid-run: the queued ones are the next turn
-      if (queued.length && !this.stopped) for (const it of queued) this.mark(it, 'read', now);
+      if (queued.length && !this.stopped) for (const it of queued) this.mark(it, 'read');
       this.finish(true, this.final || 'Done.', input.runs, now);
       if (queued.length && !this.stopped) this.emit({ type: 'next', prompt: queued.map((it) => it.text).join('\n\n'), source: cfg.source, ...(session ? { resume: session } : {}) });
       return;
@@ -527,6 +531,8 @@ export class AgentSession {
     turn.state = state;
     turn.endedAt = now;
     if (!this.stopped && text) turn.answer = text;
+    // the answer closes the record, unless it is the reply the agent just wrote
+    if (state === 'done' && text && !repeatsLastSay(turn.entries, text)) turn.entries.push(sayEntry(text, now));
     this.emit({ type: 'record', now: true });
     this.emit({ type: 'publish', event: { type: 'delegate', id: this.cfg.id, state, ...(this.stopped ? {} : { text }), stream: '', verification } });
     this.emit({ type: 'ended' });

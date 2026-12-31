@@ -41,6 +41,10 @@ describe('decodeClaude', () => {
       { type: 'tool', id: '', name: 'Bash', input: {} },
     ]);
   });
+  it('reads what the agent thought', () => {
+    const msg = { type: 'assistant', message: { content: [{ type: 'thinking', thinking: ' The title first. ', signature: 'x' }, { type: 'thinking', thinking: '' }] } };
+    expect(decodeClaude(line(msg))).toEqual([{ type: 'blockEnd' }, { type: 'thinking', text: 'The title first.' }]);
+  });
   it('reads the final result and whether it failed', () => {
     expect(decodeClaude(line({ type: 'result', result: 'All set.' }))).toEqual([{ type: 'result', text: 'All set.', error: false }]);
     expect(decodeClaude(line({ type: 'result', is_error: true }))).toEqual([{ type: 'result', text: '', error: true }]);

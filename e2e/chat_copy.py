@@ -73,7 +73,7 @@ async def main():
 
             async def copy_checks(label, scope, answer, prompt=None):
                 """select in `scope` (a locator of one turn or run card) by triple click, drag and double click, then copy"""
-                ans = scope.locator('.run-result').first
+                ans = scope.locator('.x-markdown').last  # the answer, drawn by Tingly Box's transcript
                 await ans.scroll_into_view_if_needed()
                 await ans.click(click_count=3)
                 got = plain(await sel())
@@ -100,7 +100,7 @@ async def main():
                 check(f'{label}: a double click selects a word', got != '' and got in answer, got)
 
                 if prompt is not None:
-                    bubble = scope.locator('.turn-bubble').first
+                    bubble = scope.locator('[data-message-id^="turn:"] p').first
                     await bubble.click(click_count=3)
                     got = plain(await sel())
                     check(f'{label}: the request is selectable too', prompt in got, got)
@@ -121,8 +121,8 @@ async def main():
             await copy_checks('conversation pane', turn, ANSWER, '把标题改短')
 
             # steps unfolded: the tool lines are text too
-            await turn.locator('.run-link').click()
-            step = turn.locator('.run-step').first
+            await turn.locator('[data-call-ids]').first.click()
+            step = turn.locator('[data-call-ids]').first
             await step.click(click_count=3)
             check('conversation pane: an unfolded step line can be selected', len(plain(await sel())) > 3, await sel())
 
@@ -140,7 +140,7 @@ async def main():
             check('canvas: and undo takes it back', await wait_for(lambda: count() == before), (before, count()))
 
             # text selected in the conversation while an element is selected: ⌘C is the text's, and ⌘V does not paste the element on its own
-            await turn.locator('.run-result').click(click_count=3)
+            await turn.locator('.x-markdown').last.click(click_count=3)
             await pg.keyboard.press('ControlOrMeta+C')
             await pg.wait_for_timeout(150)
             got = plain(await clip())
@@ -180,7 +180,7 @@ async def main():
                     await box.press('Enter')
                 t_ = pg.locator('.turn').last
                 await expect(t_).to_have_attribute('data-state', 'done', timeout=25000)
-                ans = t_.locator('.run-result').first
+                ans = t_.locator('.x-markdown').last
                 await ans.click(click_count=3)
                 await pg.keyboard.press('ControlOrMeta+C')
                 await pg.wait_for_timeout(150)

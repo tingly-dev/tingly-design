@@ -486,7 +486,7 @@ describe('Claude Code delegation', () => {
     const turn = await waitForTurn(p, id);
     expect(turn).toMatchObject({ id, agent: 'claude', prompt: 'Say hello.', source: 'editor', state: 'done' });
     expect(turn.answer).toBe('Contract test done');
-    expect(turn.steps.some((s) => 'say' in s && s.say === 'Contract test answer')).toBe(true);
+    expect(turn.entries.some((e) => e.role === 'assistant' && e.content === 'Contract test answer')).toBe(true);
     expect(turn.files).toContain('tabs/main.md');
 
     // the turn's session is the project's conversation, which the next request continues

@@ -52,7 +52,7 @@ export async function interjectDelegate(id: string, text: string): Promise<boole
  * request, or refuse it (.design/agent-host-integration.md). The answer shows when the server
  * reports it; a failure says why.
  */
-export async function answerRequest(runId: string, requestId: string, decision: { allow: boolean; scope?: 'once' | 'run' }): Promise<boolean> {
+export async function answerRequest(runId: string, requestId: string, decision: { allow: boolean; scope?: 'once' | 'run'; answer?: string }): Promise<boolean> {
   const project = get().project;
   if (!project) return false;
   try {

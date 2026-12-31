@@ -82,8 +82,8 @@ async def run(b, lang):
     line = bar.locator('.run-asked .agent-request-line')
     check(f'{lang}: the record keeps one line for it', (await line.inner_text()).endswith('本次请求已允许 AskUserQuestion' if zh else 'Allowed AskUserQuestion for this request'))
     t = [x for x in api(f'/api/projects/{PROJECT}/transcript') if x['prompt'] == 'FAKE_ASK: AskUserQuestion'][-1]
-    kinds = [list(e.keys())[0] for e in t['steps']]
-    check(f'{lang}: the transcript keeps the request and its answer', 'request' in kinds and 'decision' in kinds and t['answer'] == 'Allowed AskUserQuestion', str(kinds))
+    kinds = [e.get('kind') or e.get('role') for e in t['entries']]
+    check(f'{lang}: the transcript keeps the request and its answer', 'approval_request' in kinds and 'approval_response' in kinds and t['answer'] == 'Allowed AskUserQuestion', str(kinds))
 
     # 1b. only paths are bounded (.design/agent-scope.md): every built-in tool exists, the web needs no answer, the
     # run edits only its project, and a shell command is refused only when it names a path outside
@@ -108,10 +108,10 @@ async def run(b, lang):
         return t[-1] if t else None
 
     t = await shell('FAKE_ASK: Bash FAKE_BLOCKED: /etc/fake.txt')
-    decisions = [e['decision'] for e in (t['steps'] if t else []) if 'decision' in e]
+    decisions = [e['decision'] for e in (t['entries'] if t else []) if 'decision' in e]
     check(f'{lang}: a shell command naming a path outside is refused by the boundary, never put to the person', bool(decisions) and all(d['by'] == 'auto' and not d['allow'] for d in decisions) and (t or {}).get('answer', '').startswith('Refused: Outside this project'), str(t))
     t = await shell('FAKE_ASK: Bash FAKE_REASON: other')
-    check(f'{lang}: a shell command naming no outside path runs without asking anyone', bool(t) and t.get('answer') == 'Allowed Bash' and not any('request' in e for e in t['steps']), str(t))
+    check(f'{lang}: a shell command naming no outside path runs without asking anyone', bool(t) and t.get('answer') == 'Allowed Bash' and not any('request' in e for e in t['entries']), str(t))
 
     # 2. refused from the conversation column: the agent hears the refusal
     mark = len(calls())
@@ -120,12 +120,13 @@ async def run(b, lang):
     await expect(pg.locator('.runfeed .agent-request')).to_be_visible(timeout=15000)
     # open the conversation at this turn: the same card is there
     await pg.locator('.runfeed .run-open').click()
-    chat_card = pg.locator('.turn-body .agent-request')
+    # the column draws Tingly Box's approval card (@dc/ui/transcript)
+    chat_card = pg.locator('.turn-body [data-request-id]').filter(has=pg.get_by_role('button', name='不允许' if zh else 'Deny'))
     await expect(chat_card).to_be_visible(timeout=10000)
     if SHOTS:
         await pg.locator('.turn-body.running').screenshot(path=os.path.join(SHOTS, f'request-chat-{lang}-light.png'))
-    await chat_card.get_by_role('button', name='拒绝' if zh else 'Refuse').click()
-    await expect(pg.locator('.turn-body .turn-request .agent-request-line.refused').last).to_be_visible(timeout=15000)
+    await chat_card.get_by_role('button', name='不允许' if zh else 'Deny').click()
+    await expect(pg.locator('.turn-body [data-outcome=denied]').last).to_be_visible(timeout=15000)
     answered = [c for c in calls()[mark:] if c.get('ev') == 'answered']
     check(f'{lang}: a refusal reaches the CLI', bool(answered) and answered[-1]['res'].get('behavior') == 'deny')
     deadline = time.time() + 15
