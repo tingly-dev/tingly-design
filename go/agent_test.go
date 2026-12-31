@@ -285,6 +285,34 @@ func TestAgentTurn(t *testing.T) {
 	}
 }
 
+// The request bar's permission mode reaches the runner, and an auto the model cannot have moves on to acceptEdits (.design/agent-scope.md).
+func TestAgentPermissionMode(t *testing.T) {
+	runner := &agentfake.Runner{}
+	e := newAgentEnv(t, runner)
+	e.subscribe()
+	e.until(ended(e.start(`{"prompt":"hello","fresh":true,"permissionMode":"bypassPermissions"}`)))
+	e.until(ended(e.start(`{"prompt":"hello","fresh":true,"permissionMode":"nonsense"}`)))
+	runs := runner.Runs()
+	if runs[0].PermissionMode != "bypassPermissions" || runs[1].PermissionMode != "auto" || len(runner.Modes()) != 0 {
+		t.Fatalf("modes %v %v %v", runs[0].PermissionMode, runs[1].PermissionMode, runner.Modes())
+	}
+	id := e.start(`{"prompt":"NOAUTO","fresh":true}`)
+	e.until(ended(id))
+	if m := runner.Modes(); len(m) != 1 || m[0] != "acceptEdits" {
+		t.Fatalf("fallback %v", m)
+	}
+	note := false
+	for _, v := range e.turn(id)["entries"].([]any) {
+		if m, _ := v.(map[string]any); m["kind"] == "design.modeFallback" {
+			p, _ := m["payload"].(map[string]any)
+			note = p["asked"] == "auto" && p["mode"] == "acceptEdits"
+		}
+	}
+	if !note {
+		t.Fatalf("entries %v", e.turn(id)["entries"])
+	}
+}
+
 func TestAgentFailStopAndMessages(t *testing.T) {
 	e := newAgentEnv(t, &agentfake.Runner{})
 	e.subscribe()

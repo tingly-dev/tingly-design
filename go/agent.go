@@ -68,6 +68,16 @@ type AgentTurnRequests interface {
 	Respond(requestID string, d AgentDecision) error
 }
 
+// AgentTurnModes is what a turn implements when it can change the running
+// process's permission mode (Claude Code's set_permission_mode control request).
+// The handler calls it when Claude Code starts an "auto" the model cannot have
+// as "default" (its init message says so), to move the turn to "acceptEdits"
+// as Tingly Box's engine does; without it the turn stays in default mode and
+// asks before every edit. The record notes the fallback either way.
+type AgentTurnModes interface {
+	SetPermissionMode(mode string) error
+}
+
 // AgentDecision is the answer to a request (core's AgentDecision).
 type AgentDecision struct {
 	Allow   bool   `json:"allow"`
@@ -268,7 +278,7 @@ func (h *Handler) delegate(w http.ResponseWriter, r *http.Request) {
 	refs := h.refDirs(name)
 	if run.json("agentBrief", h.briefInput(kind, name, abs, lang, req.AgentAsk, skills, refs), &brief) != nil ||
 		run.json("sessionFor", object{"req": req, "kept": string(kept)}, &resume) != nil ||
-		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner"}) != nil {
+		run.open(object{"id": id, "prompt": req.Prompt, "source": source, "resume": resume, "startedAt": start, "root": abs, "dir": abs, "driver": "runner", "permissionMode": brief.PermissionMode}) != nil {
 		h.agents.putVM(run.core)
 		fail(w, 500, "writeFailed")
 		return
@@ -349,6 +359,8 @@ type agentEffect struct {
 	Source       string          `json:"source"`
 	RequestID    string          `json:"requestId"`
 	Decision     json.RawMessage `json:"decision"`
+	Mode         string          `json:"mode"`           // setMode
+	Permission   string          `json:"permissionMode"` // next
 }
 
 // json runs one of core's functions (TD[fn]) in the run's VM and decodes its answer into out.
@@ -433,6 +445,11 @@ func (r *agentRun) apply(e agentEffect) {
 			json.Unmarshal(e.Decision, &d)
 			go t.Respond(e.RequestID, d)
 		}
+	case "setMode":
+		// auto the model cannot have started as default: move it on, as Tingly Box's engine does (.design/agent-scope.md)
+		if t, ok := r.turn.(AgentTurnModes); ok {
+			go t.SetPermissionMode(e.Mode)
+		}
 	case "endInput":
 		// a runner ends its turn itself after the final result
 	case "timer":
@@ -483,7 +500,7 @@ func (r *agentRun) apply(e agentEffect) {
 	case "forget":
 		h.withProject(r.project, func(dir *os.Root) { dir.Remove(conversationFile) })
 	case "next":
-		req := delegateRequest{AgentAsk: AgentAsk{Prompt: e.Prompt}, Source: e.Source, Resume: e.Resume}
+		req := delegateRequest{AgentAsk: AgentAsk{Prompt: e.Prompt, PermissionMode: e.Permission}, Source: e.Source, Resume: e.Resume}
 		go h.startQueued(r.project, req, r.lang)
 	case "ended":
 		r.ended = true

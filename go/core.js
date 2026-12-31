@@ -17787,7 +17787,12 @@ We will use [option] for [scope], starting [when].
   };
 
   // packages/core/src/agentPermission.ts
+  var AGENT_PERMISSION_MODES = ["default", "acceptEdits", "auto", "plan", "dontAsk", "bypassPermissions"];
   var AGENT_PERMISSION_DEFAULT = "auto";
+  var AGENT_PERMISSION_FALLBACK = { auto: "acceptEdits" };
+  function agentPermissionMode(asked) {
+    return AGENT_PERMISSION_MODES.includes(asked) ? asked : AGENT_PERMISSION_DEFAULT;
+  }
 
   // packages/core/src/agentBrief.ts
   var LINKED_NOTE = `
@@ -17942,7 +17947,7 @@ ${verifyNote(cli, absProject)}${motionNote}${missing ? "\n" + missing : ""}`;
     return {
       prompt: agentPromptText(input.ask, kind, input.dir, input.replyLanguage, notes),
       systemPrompt: agentSystemText(kind, input.skillFile, input.images ? imageNote(project) : "", input, input.absProject),
-      permissionMode: AGENT_PERMISSION_DEFAULT
+      permissionMode: agentPermissionMode(input.ask.permissionMode)
     };
   }
   function referenceBrief(own, refs2) {
@@ -18045,6 +18050,7 @@ ${lines.join("\n")}` : "",
     const out = [];
     if (isSessionId(msg.session_id)) out.push({ type: "session", id: msg.session_id });
     const message = obj(msg.message);
+    if (msg.type === "system" && msg.subtype === "init") out.push(__spreadValues({ type: "init" }, typeof msg.permissionMode === "string" ? { permissionMode: msg.permissionMode } : {}));
     if (msg.type === "user" && msg.isReplay) {
       out.push({ type: "echo", text: contentText(message.content) });
     } else if (msg.type === "user") {
@@ -18169,6 +18175,7 @@ ${lines.join("\n")}` : "",
 
   // packages/core/src/transcript.ts
   var OMITTED_KIND = "design.omitted";
+  var MODE_FALLBACK_KIND = "design.modeFallback";
   var TRANSCRIPT_LIMITS = {
     turns: 200,
     entries: 600,
@@ -18349,6 +18356,10 @@ ${lines.join("\n")}` : "",
       __publicField(this, "live", false);
       __publicField(this, "closing", false);
       __publicField(this, "session", "");
+      /** this attempt's process was already moved off a mode it could not have */
+      __publicField(this, "modeSet", false);
+      /** the record already says so */
+      __publicField(this, "fellBack", false);
       __publicField(this, "final", "");
       __publicField(this, "failure", "");
       __publicField(this, "stream", "");
@@ -18445,6 +18456,7 @@ ${lines.join("\n")}` : "",
         }
         case "launched": {
           this.live = true;
+          this.modeSet = false;
           if (this.mode === "stream" || this.cfg.driver === "runner") {
             this.interjections.forEach((it, ref) => {
               if (it.entry.delivery === "queued") this.emit({ type: "send", ref, text: interjectNote(it.text) });
@@ -18566,6 +18578,18 @@ ${lines.join("\n")}` : "",
       switch (e.type) {
         case "request":
           return this.request(e.request, now);
+        case "init": {
+          const asked = this.cfg.permissionMode;
+          const fallback = asked ? AGENT_PERMISSION_FALLBACK[asked] : void 0;
+          if (!fallback || e.permissionMode !== "default" || this.modeSet) return;
+          this.modeSet = true;
+          this.emit({ type: "setMode", mode: fallback });
+          if (this.fellBack) return;
+          this.fellBack = true;
+          this.append({ kind: MODE_FALLBACK_KIND, content: "", payload: { asked, mode: fallback }, timestamp: iso(now) });
+          this.emit({ type: "log", level: "info", event: "delegate.modeFallback", fields: { asked, mode: fallback } });
+          return;
+        }
         case "session":
           if (this.session) return;
           this.session = e.id;
@@ -18665,7 +18689,7 @@ ${e.text}` : e.text;
         if (session) this.emit({ type: "keep", conversation: { session, prompt: cfg.prompt, at: now } });
         if (queued.length && !this.stopped) for (const it of queued) this.mark(it, "read");
         this.finish(true, this.final || "Done.", input.runs, now);
-        if (queued.length && !this.stopped) this.emit(__spreadValues({ type: "next", prompt: queued.map((it) => it.text).join("\n\n"), source: cfg.source }, session ? { resume: session } : {}));
+        if (queued.length && !this.stopped) this.emit(__spreadValues(__spreadValues({ type: "next", prompt: queued.map((it) => it.text).join("\n\n"), source: cfg.source }, session ? { resume: session } : {}), cfg.permissionMode ? { permissionMode: cfg.permissionMode } : {}));
         return;
       }
       this.finish(false, why.slice(0, 800), input.runs, now);

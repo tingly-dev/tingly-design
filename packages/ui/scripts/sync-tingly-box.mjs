@@ -50,6 +50,7 @@ const PACKAGES = [
       'hooks/useInputHistory.ts',
       'utils/clipboard.ts',
       'components/inputs/CopyIconButton.tsx',
+      'components/inputs/MenuChoiceItem.tsx',
       'components/feedback/ControlTooltip.tsx',
       'components/feedback/Tag.tsx',
       'components/navigation/Disclosure.tsx',

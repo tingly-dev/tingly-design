@@ -149,6 +149,7 @@ export default {
     copyFailed: 'Could not copy',
     omitted_one: '{{count}} step left out',
     omitted_other: '{{count}} steps left out',
+    modeFallback: '“{{asked}}” is not available here (the model does not support it, or settings turn it off): running in “{{mode}}” instead.',
     resizeName: 'the conversation',
   },
   /** a message sent into a running Claude Code turn (.design/chat-interject.md) */
@@ -210,6 +211,19 @@ export default {
     on: 'Claude Code may make pictures in this project. Click to turn off.',
     off: 'ImageGen is off in this project. Click to let Claude Code make pictures.',
     globalOff: 'ImageGen is switched off for every project in AI settings.',
+  },
+  // the permission mode picker, worded as Tingly Box's (session.mode.*, threadSettings.nextTurn)
+  permission: {
+    label: 'Permissions',
+    hint: 'Applies from the next request; a run already working keeps its mode.',
+    mode: {
+      default: 'Ask for everything',
+      acceptEdits: 'Accept edits',
+      auto: 'Auto',
+      plan: 'Plan only',
+      dontAsk: 'Don’t ask',
+      bypassPermissions: 'Never ask',
+    },
   },
   attach: {
     keepFailed: 'Couldn\'t save the attachments to the project: {{error}}',

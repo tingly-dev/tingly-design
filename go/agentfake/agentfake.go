@@ -13,6 +13,8 @@
 //	EDIT <file>  appends a line to <file> in the project folder (Write step)
 //	ASK <tool>   asks to run <tool> (a neutral request line) and waits for the
 //	             answer; its final words say "Allowed <tool>" or "Refused: <why>"
+//	NOAUTO       starts an "auto" run in "default", as Claude Code does for a
+//	             model without auto mode (its init message says so)
 //
 // Anything else answers at once. A turn whose Resume names a session in Lost
 // fails as Claude Code does when it no longer has that conversation.
@@ -41,7 +43,15 @@ type Runner struct {
 	runs []design.AgentRun
 	n    int
 	// Lost sessions fail to resume.
-	Lost map[string]bool
+	Lost  map[string]bool
+	modes []string
+}
+
+// Modes returns the permission modes turns were moved to (SetPermissionMode), in order.
+func (r *Runner) Modes() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.modes...)
 }
 
 // Runs returns the runs started so far.
@@ -62,12 +72,13 @@ func (r *Runner) Start(ctx context.Context, run design.AgentRun) (design.AgentTu
 	}
 	lost := r.Lost[run.Resume]
 	r.mu.Unlock()
-	t := &turn{out: make(chan json.RawMessage, 64), in: make(chan string, 8), answers: make(chan design.AgentDecision, 1), stop: make(chan struct{}), done: make(chan struct{})}
+	t := &turn{runner: r, out: make(chan json.RawMessage, 64), in: make(chan string, 8), answers: make(chan design.AgentDecision, 1), stop: make(chan struct{}), done: make(chan struct{})}
 	go t.play(ctx, run, session, lost)
 	return t, nil
 }
 
 type turn struct {
+	runner   *Runner
 	out      chan json.RawMessage
 	in       chan string
 	answers  chan design.AgentDecision
@@ -96,6 +107,14 @@ func (t *turn) Send(text string) error {
 	default:
 		return errors.New("input full")
 	}
+}
+
+// SetPermissionMode implements design.AgentTurnModes.
+func (t *turn) SetPermissionMode(mode string) error {
+	t.runner.mu.Lock()
+	defer t.runner.mu.Unlock()
+	t.runner.modes = append(t.runner.modes, mode)
+	return nil
 }
 
 // Respond implements design.AgentTurnRequests.
@@ -131,7 +150,11 @@ func (t *turn) play(ctx context.Context, run design.AgentRun, session string, lo
 		return
 	}
 	request := run.Prompt[strings.LastIndex(run.Prompt, "Request: ")+len("Request: "):]
-	t.emit(obj{"type": "system", "subtype": "init", "session_id": session})
+	mode := run.PermissionMode
+	if strings.Contains(request, "NOAUTO") && mode == "auto" {
+		mode = "default"
+	}
+	t.emit(obj{"type": "system", "subtype": "init", "session_id": session, "permissionMode": mode})
 	t.emit(obj{"type": "user", "isReplay": true, "session_id": session, "message": obj{"role": "user", "content": run.Prompt}})
 	echo := func(text string) {
 		t.emit(obj{"type": "user", "isReplay": true, "session_id": session, "message": obj{"role": "user", "content": text}})

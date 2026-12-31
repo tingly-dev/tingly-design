@@ -6,6 +6,7 @@ import { hostComposer, type ComposerContext, type ComposerFeature, type Composer
 import { BarTools, HeadButton, NewConversationButton } from './AgentBar';
 import { useChat } from './ChatPane';
 import { ImageToggle } from './ImageToggle';
+import { PermissionMode } from './PermissionMode';
 import { KindRequestSetup } from './KindRequest';
 import { ReferencesChip } from './References';
 import { DockLeft, DockRight } from './icons';
@@ -23,6 +24,8 @@ export const DESIGN_COMPOSER: ComposerFeature[] = [
   // references are other work a run may read: a file opened on its own is given that file only
   { id: 'design.references', slot: 'options', order: 10, when: () => canCallApi('setReferences'), Component: ReferencesChip },
   { id: 'design.imageGen', slot: 'options', order: 20, Component: ImageToggle },
+  // the run's permission mode, Tingly Box's picker; the request carries it
+  { id: 'design.permission', slot: 'options', order: 30, Component: PermissionMode },
   { id: 'design.setup', slot: 'setup', order: 0, when: () => useStore.getState().health?.claudeCli === false, Component: KindRequestSetup },
 ];
 

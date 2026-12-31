@@ -1,10 +1,11 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Stack } from '@mui/material';
-import { OMITTED_KIND, readPageHref, requestsOf, type Turn } from '@dc/core';
+import { MODE_FALLBACK_KIND, OMITTED_KIND, readPageHref, requestsOf, type Turn } from '@dc/core';
 import { CodeBlock, ReferenceProvider, preloadCodeBlock, preloadMarkdown, TimeDivider, Transcript as Record, buildTranscript, timeMarks, useDayRollover, type ReferenceHost, type Respond, type TranscriptEntry } from '@dc/ui/transcript';
 import { emptyIndex } from '@dc/ui/transcript/references';
 import { useStore } from '../store';
+import { permissionModeLabel } from '../agentMode';
 import { undoDelegate } from '../editEngine';
 import { answerRequest } from '../claude';
 import { followPageLink } from '../pageLink';
@@ -107,7 +108,14 @@ const TurnView = memo(function TurnView({ turn, latest, first, onOpen, onReuse }
   const messageSource = useCallback((e: TranscriptEntry) => (source && e.id === `turn:${turn.id}` ? source : null), [source, turn.id]);
   // Design's own kinds of entry
   const renderCustom = useCallback(
-    (e: TranscriptEntry) => (e.kind === OMITTED_KIND ? <Notice text={t('prompt.chat.omitted', { count: (e.payload as { count?: number } | undefined)?.count ?? 0 })} tone="muted" /> : null),
+    (e: TranscriptEntry) => {
+      if (e.kind === OMITTED_KIND) return <Notice text={t('prompt.chat.omitted', { count: (e.payload as { count?: number } | undefined)?.count ?? 0 })} tone="muted" />;
+      if (e.kind === MODE_FALLBACK_KIND) {
+        const { asked = '', mode = '' } = (e.payload ?? {}) as { asked?: string; mode?: string };
+        return <Notice text={t('prompt.chat.modeFallback', { asked: permissionModeLabel(asked), mode: permissionModeLabel(mode) })} tone="muted" className="mode-fallback" />;
+      }
+      return null;
+    },
     [t],
   );
   return (

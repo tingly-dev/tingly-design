@@ -3,7 +3,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AgentSession, acquireLease, agentBrief, agentFolderName, agentMakesImages, referenceBrief, agentSkillName, claudeControlResponse, connectionSettings, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind } from '@dc/core';
+import { AgentSession, acquireLease, agentBrief, agentFolderName, agentMakesImages, referenceBrief, agentSkillName, claudeControlResponse, claudeSetModeRequest, connectionSettings, leaseTtl, liveLeases, nextLeaseExpiry, parseConversation, releaseLease, renewLease, RUNS_FILE, sessionFor, type AgentAsk, type AgentBrief, type AgentDecision, type AgentLease, type AgentLeases, type AgentLaunchMode, type AgentSessionEffect, type AgentSessionInput, type AgentTimer, type Conversation, type InterjectionState, type ProjectKind } from '@dc/core';
 import type { Language } from '@dc/i18n';
 import { replyLanguage } from './i18n';
 import { PROJECTS_DIR, ROOT } from './layout';
@@ -320,8 +320,8 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
   const source = req.source === 'cli' || req.source === 'mcp' ? req.source : 'editor';
   const started = Date.now();
   // the turn's rules (attempts, messages sent into it, its record and events) are core's; this is only the I/O
-  const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin' });
-  const meta = { run: id, project, kind, model: model || 'default', promptChars: req.prompt.length, attachments: req.attachments?.length ?? 0, continued: !!resume };
+  const session = new AgentSession({ id, prompt: req.prompt, source, resume, startedAt: started, root: ROOT, dir: resolve(ROOT, dir), driver: 'stdin', permissionMode: brief.permissionMode });
+  const meta = { run: id, project, kind, model: model || 'default', promptChars: req.prompt.length, attachments: req.attachments?.length ?? 0, continued: !!resume, permissionMode: brief.permissionMode };
   busyIn(project);
 
   let child: ReturnType<typeof spawnClaude> | null = null;
@@ -362,6 +362,9 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
         return;
       case 'respond':
         write(claudeControlResponse(e.requestId, e.decision, e.input), false);
+        return;
+      case 'setMode':
+        write(claudeSetModeRequest(`mode-${randomUUID().slice(0, 8)}`, e.mode), false);
         return;
       case 'endInput':
         try {
@@ -405,7 +408,7 @@ export function startDelegate(project: string, req: DelegateRequest, kind: Proje
         return;
       }
       case 'next': {
-        const next: DelegateRequest = { prompt: e.prompt, source: e.source, ...(e.resume ? { resume: e.resume } : {}) };
+        const next: DelegateRequest = { prompt: e.prompt, source: e.source, ...(e.resume ? { resume: e.resume } : {}), ...(e.permissionMode ? { permissionMode: e.permissionMode } : {}) };
         setTimeout(() => startDelegate(project, next, kind, lang, imageOn), 50);
         return;
       }

@@ -54,6 +54,9 @@ export interface TranscriptEntry {
 /** Design's own entry kind: a run cut short in the record (`payload.count` entries left out). */
 export const OMITTED_KIND = 'design.omitted';
 
+/** Design's own entry kind: the permission mode asked for could not be had (`payload.asked`), so the run went on in `payload.mode`. */
+export const MODE_FALLBACK_KIND = 'design.modeFallback';
+
 export interface Turn {
   id: string;
   /** who ran it: Claude Code */
