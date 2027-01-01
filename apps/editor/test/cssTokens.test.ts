@@ -6,7 +6,7 @@ import { iconSize as tbIconSize } from '@tingly/ui/theme/iconSize';
 import { iconSize } from '@dc/editor-kit/components/icons';
 
 // base.css declares Tingly Box's size scales as literals (CSS cannot import them); they must stay
-// the values @dc/ui copied from Tingly Box. After a sync that moves a step, update base.css.
+// the values @tingly/ui copied from Tingly Box. After a sync that moves a step, update base.css.
 const css = readFileSync(new URL('../src/styles/base.css', import.meta.url), 'utf8');
 const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
 const declared = new Map([...root.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map((m) => [m[1], m[2].trim()]));

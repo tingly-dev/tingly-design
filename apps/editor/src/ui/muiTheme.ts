@@ -3,10 +3,10 @@
  *
  * The composer is a port of Tingly Box's `Composer.tsx`, and it is drawn by the same
  * MUI theme it is drawn by there (tingly-box frontend/packages/ui/src/theme, at the commit in
- * packages/ui/SOURCE.json):
+ * packages/tingly-ui/SOURCE.json):
  * `base.ts` (one type scale, `shape.borderRadius` 8), `components/factory.ts` (every
  * component override, written once per theme), and the per-preset palette + `ThemeTokens`
- * tables `packages/ui/scripts/sync-tingly-box.mjs` copies into `@dc/ui/theme/`, plus its z-index
+ * tables `scripts/sync-tingly-box.mjs` copies into `@tingly/ui/theme/`, plus its z-index
  * ladder and the ds preset's extra component styles. Nothing here
  * re-invents a size, radius or shadow: if Tingly Box changes one, re-running the sync
  * script and this file's three imports is the whole update.

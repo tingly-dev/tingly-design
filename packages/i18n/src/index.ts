@@ -30,7 +30,7 @@ export const resources = {
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'translation';
-    // `composer`: the request bar's core reads its own namespace (@dc/ui/composer, synced from Tingly
+    // `composer`: the request bar's core reads its own namespace (@tingly/composer, synced from Tingly
     // Box with its own locale files); the editor registers it next to this bundle
     resources: { translation: typeof en; composer: Record<string, string> };
   }

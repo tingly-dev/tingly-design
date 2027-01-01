@@ -16,16 +16,16 @@
 - **CSS token 仍是编辑器面板的运行时真相**：`apps/editor/src/theme.ts` 把预设
   （light / dark / claude / ds）或宿主给的 palette 解析成 `--*` 变量写到 `<html>`，
   既有 `styles/*.css` 继续读它们。
-- **MUI 主题就是 Tingly Box 的主题**：workspace 包 `packages/ui`（`@dc/ui`）里是它的
+- **MUI 主题就是 Tingly Box 的主题**：workspace 包 `packages/tingly-ui`（`@tingly/ui`，与 TB 同名）里是它的
   `theme/`（`fonts.ts`、`tokens.ts`、`base.ts`、`radius.ts`、`elevation.ts`、`selection.ts`、
   `components/factory.ts` 与四套 palette + token 表），由
-  `packages/ui/scripts/sync-tingly-box.mjs` 从 TB 复制，文件头记录来源与 commit；
+  `scripts/sync-tingly-box.mjs` 从 TB 复制，文件头记录来源与 commit；
   `apps/editor/src/ui/muiTheme.ts` 只做“预设选择 + createTheme 调用”，不再自己发明字号、
   圆角、间距或阴影。换主题时 MUI 组件和 CSS 面板一起变。
 - **尺寸刻度也沿用 TB**：TB 的字号、字重、圆角、间距别名、动效时长、图标尺寸与阴影阶梯是
   `@tingly/ui/theme/*` 里的 TS 常量（`fontSizes`、`fontWeights`、`radiusPx`、`space`、`motion`、
   `iconSize`、`elevation`），只进 `sx`。编辑器的纯 CSS 读不到它们，所以 `@dc/ui/css-tokens`
-  （`packages/ui/src/session/cssTokens.ts`）按 `--<组>-<键>` 改名（`--font-size-sm`、
+  （`@dc/ui` 的 `packages/ui/src/session/cssTokens.ts`）按 `--<组>-<键>` 改名（`--font-size-sm`、
   `--radius-row`、`--motion-fast`、`--space-inline`…），`styles/base.css` 在 `:root` 上声明，
   `apps/editor/test/cssTokens.test.ts` 保证两边数值相等——同步 TB 后某一级变了，测试会指出
   要改的那行。它们不随主题变，所以不进 `TOKENS`（宿主可覆盖的颜色表）。`--r` / `--r-float`
@@ -65,12 +65,30 @@ CSS 只用 TB 的档位，`apps/editor/test/styleLiterals.test.ts` 逐条检查�
 嵌入时宿主的主题（`DesignProvider theme`）和门户部件的尺寸角色（`--tdp-radius-card` 等）见
 `react-sdk.md`、`sdk-package.md`。
 
-### `@dc/ui` 包
+### 同步来的包与 `@dc/ui`
 
-- `packages/ui`（private，导出 `src`，与 `@dc/core` 相同）只依赖 MUI、emotion、Tabler 和 React，不依赖 editor / server / core；编辑器依赖它（`.dependency-cruiser.cjs`）。
-- 复制来的每个文件保留 TB 的目录结构与布局，文件头写 `Ported from tingly-box <path> @ <sha>`；`SOURCE.json` 记录 commit 与清单，`packages/ui/scripts/sync-tingly-box.mjs` 负责刷新，不手改。
-- 复制来的文件是 MPL-2.0（`packages/ui/LICENSE` 是 TB 的 `LICENSE.txt`）；我们自己的扩展放 `packages/ui/src/session/` 或新文件，不改 TB 的导出语义。
-- 按需复制：当前是主题全部 + `icons/`、`useCopyFeedback`、`copyToClipboard`、`CopyIconButton` 与 Projects 的 `DisclosureRow`；会话区用 `src/session/` 的 `RunFold` / `MessageCopy`。composer 线程要新组件时往同一包的同步清单里加。
+Tingly Box 的三个前端包以**原包名**复制进本工作区，代码与 import 和 TB 逐字一致：
+
+| 包 | 目录 | TB 来源 |
+|---|---|---|
+| `@tingly/ui` | `packages/tingly-ui` | `frontend/packages/ui`：主题、图标、页面原语 |
+| `@tingly/composer` | `packages/tingly-composer` | `frontend/packages/composer`：请求栏核心（[composer.md](./composer.md)） |
+| `@tingly/transcript` | `packages/tingly-transcript` | `frontend/packages/transcript`：对话记录（[chat-transcript.md](./chat-transcript.md)） |
+
+- `scripts/sync-tingly-box.mjs ../tingly-box [ref]` 按包同步：整份 `src/`（不含测试）原样复制，只在每个文件头加一行
+  `Ported from tingly-box <path> @ <sha>`，TB 的 `@tingly/*` import 不改写；给了 `ref` 就从那个提交读（`git show`），不动 TB 的检出。
+  各包的 `SOURCE.json` 记 commit 与清单，TB 删掉的文件这里也删。不手改，改了在 TB 改再同步。
+- `package.json` 的 `name`、`description`、`exports`、`types`、`sideEffects` 由脚本从 TB 取；依赖是我们自己的版本
+  （与本工作区的 MUI、React、i18next 一致，避免装出第二份 react-i18next）。包都是 private、不发布（package-split-policy）；
+  SDK 把它们打进自己的产物，`.d.ts` 也不引用它们，所以嵌进 Tingly Box 时不会和宿主自己的同名包互相解析。
+- 为什么用原名：早先合进一个 `@dc/ui`，同步时要把 `@tingly/<name>/…` 改写成相对路径，副本和 TB 不再逐字一致，
+  TD 的 import 也和 TB 叫法不同；整包复制后只按 TB 的 `exports` 用，不再有改写。整包复制会带来 TD 不用的 `@tingly/ui`
+  组件，它们摇树后不进产物，knip 对 `packages/tingly-ui/src` 不报未用。
+- `@dc/ui`（`packages/ui`）只留 TD 自己写、TB 不导出的东西，建在 `@tingly/ui` 之上：`@dc/ui/css-tokens`（上文的 CSS 刻度）、
+  `@dc/ui/permission-mode`（TB Projects 权限模式选择器的按值移植）和 `src/session/primitives.tsx`。
+- 依赖方向（`.dependency-cruiser.cjs`）：`tingly-ui` 不依赖任何包；`tingly-composer`、`tingly-transcript`、`ui` 只依赖 `tingly-ui`；
+  editor-kit 与编辑器可以依赖这几个，反过来不行。
+- 复制来的文件是 MPL-2.0（每个包的 `LICENSE` 是 TB 的 `LICENSE.txt`）。
 - 只有明确选用 MUI 的组件才进入这套主题；没有全局重置，没有第二套颜色定义。
 
 ## 2. 主题组成
@@ -80,10 +98,10 @@ CSS 只用 TB 的档位，`apps/editor/test/styleLiterals.test.ts` 逐条检查�
 | 部分 | 来源 |
 |---|---|
 | palette | 预设（light/dark/claude/ds）直接用 TB 的 palette；自定义宿主主题由 `ResolvedTheme.tokens` 合成 |
-| 字号 / 字重 / 字体 | `@dc/ui/theme/base.ts` 的 `baseTypography`（14px 基准，Inter Variable 字体栈） |
-| 圆角 | `@dc/ui/theme/base.ts` 的 `baseShape.borderRadius = 8` |
+| 字号 / 字重 / 字体 | `@tingly/ui/theme/base.ts` 的 `baseTypography`（14px 基准，Inter Variable 字体栈） |
+| 圆角 | `@tingly/ui/theme/base.ts` 的 `baseShape.borderRadius = 8` |
 | 间距 | MUI 默认 `spacing: 8`（TB 的 `sx` 数值按此写） |
-| 组件覆盖 | `@dc/ui/theme/components/factory.ts` 的 `createComponents(tokens)` + `baseComponents` |
+| 组件覆盖 | `@tingly/ui/theme/components/factory.ts` 的 `createComponents(tokens)` + `baseComponents` |
 | 宿主自定义主题 | `tokensOf()` / `paletteOf()` 用编辑器 token 合成同形状的 palette 与 `ThemeTokens` |
 
 preset 自带 `ThemeTokens`（surface / border / shadow / input / button / menuItem），所以亮暗的

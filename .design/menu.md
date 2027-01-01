@@ -23,7 +23,7 @@
 
 ## 3. 实现
 
-外壳由 MUI 画（`@dc/ui` 的主题），`Menu.tsx` 保留自己的键盘契约，并加一个显式标记：`.nav` 类只在方向键或 Tab 时加上，`pointermove` 时清掉，挂在 `role="menu"` 的列表上。
+外壳由 MUI 画（`@tingly/ui` 的主题），`Menu.tsx` 保留自己的键盘契约，并加一个显式标记：`.nav` 类只在方向键或 Tab 时加上，`pointermove` 时清掉，挂在 `role="menu"` 的列表上。
 
 `apps/editor/src/styles/shell.css` 里把 MUI 的焦点底色按这个标记门控：
 

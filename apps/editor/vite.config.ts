@@ -23,7 +23,7 @@ export const woff2Only = {
 
 /**
  * The editor's own faces under names a host's page cannot already use (`TD-Inter Variable`, `TD-KaTeX_Main`, …).
- * The SDK build renames them in its stylesheet and in `@dc/ui`'s font stack; the standalone page runs that same
+ * The SDK build renames them in its stylesheet and in `@tingly/ui`'s font stack; the standalone page runs that same
  * build's script, so its stylesheet takes the same names.
  */
 export const renameFonts = (value: string): string => value.replace(/(?<!TD-)(?:Inter Variable|KaTeX_\w+)/g, (name) => `TD-${name}`);

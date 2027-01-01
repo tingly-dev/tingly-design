@@ -121,8 +121,8 @@ import {
 } from '@tabler/icons-react';
 
 /**
- * Tingly Box's icon steps (`iconSize` in `@dc/ui/theme/iconSize`), written out rather than imported so the
- * portal SDK bundle, which draws these icons, stays free of `@dc/ui`; `apps/editor/test/cssTokens.test.ts`
+ * Tingly Box's icon steps (`iconSize` in `@tingly/ui/theme/iconSize`), written out rather than imported so the
+ * portal SDK bundle, which draws these icons, stays free of `@tingly/ui`; `apps/editor/test/cssTokens.test.ts`
  * keeps the two equal.
  */
 export const iconSize = { xs: 14, sm: 16 } as const;

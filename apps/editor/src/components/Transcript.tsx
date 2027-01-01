@@ -21,7 +21,7 @@ import { PendingRequests } from './agent/RequestCard';
  * The conversation of a project: every request, what the agent did about it, what it answered
  * and which files it changed, oldest first. Each turn's record is already Tingly Box's transcript
  * entries (core writes them, `Turn.entries`), drawn by its own transcript (`@tingly/transcript`,
- * synced into `@dc/ui/transcript`); what only Design has (changed files, the check, undo, back to
+ * synced into `@tingly/transcript`); what only Design has (changed files, the check, undo, back to
  * prompt) is the turn's footer under it, and Design's own kinds of entry are drawn through
  * `renderCustom`. Time marks sit between turns. See .design/chat-panel.md and .design/chat-transcript.md.
  */

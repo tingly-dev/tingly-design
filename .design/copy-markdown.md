@@ -30,7 +30,7 @@
 编辑器 `copyMarkdown.ts` 的 `copyMarkdown(text, name)` 是唯一入口：
 
 1. 安全上下文里有 `navigator.clipboard`：`writeText`。
-2. 否则（纯 HTTP 的局域网地址、宿主框架没给 `clipboard-write`）：`@dc/ui` 从 Tingly Box 搬来的 `writeToClipboard`，隐藏文本框加 `execCommand('copy')`，并在 copy 事件里直接写 `clipboardData`（对话框抢焦点时也能写进去）。
+2. 否则（纯 HTTP 的局域网地址、宿主框架没给 `clipboard-write`）：`@tingly/ui` 从 Tingly Box 搬来的 `writeToClipboard`，隐藏文本框加 `execCommand('copy')`，并在 copy 事件里直接写 `clipboardData`（对话框抢焦点时也能写进去）。
 3. 两者都失败：把同一份文字下载成 `<名字>.md`，提示说明改为下载。
 
 成功提示"已复制为 Markdown"；没有文字时报"这里没有可复制的文字"而不是放一个空剪贴板。

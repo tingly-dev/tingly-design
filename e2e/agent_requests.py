@@ -126,7 +126,7 @@ async def run(b, lang):
     await expect(pg.locator('.runfeed .agent-request')).to_be_visible(timeout=15000)
     # open the conversation at this turn: the same card is there
     await pg.locator('.runfeed .run-open').click()
-    # the column draws Tingly Box's approval card (@dc/ui/transcript)
+    # the column draws Tingly Box's approval card (@tingly/transcript)
     chat_card = pg.locator('.turn-body [data-request-id]').filter(has=pg.get_by_role('button', name='不允许' if zh else 'Deny'))
     await expect(chat_card).to_be_visible(timeout=10000)
     if SHOTS:
