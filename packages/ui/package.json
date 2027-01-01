@@ -7,43 +7,26 @@
   "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./theme": "./src/theme/index.ts",
-    "./theme/*": "./src/theme/*.ts",
-    "./icons": "./src/icons/index.tsx",
-    "./components/*": "./src/components/*.tsx",
-    "./hooks/*": "./src/hooks/*.ts",
-    "./utils/*": "./src/utils/*.ts",
     "./css-tokens": "./src/session/cssTokens.ts",
-    "./permission-mode": "./src/session/PermissionModeSelect.tsx",
-    "./composer": "./src/composer/index.ts",
-    "./composer/*": "./src/composer/*.ts",
-    "./transcript": "./src/transcript/index.ts",
-    "./transcript/*": "./src/transcript/*.ts"
+    "./permission-mode": "./src/session/PermissionModeSelect.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@tingly/ui": "workspace:*",
-    "@ant-design/x-markdown": "2.10.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
-    "@mui/material": "^9.5.0",
-    "@tabler/icons-react": "^3.59.0",
-    "prism-react-renderer": "^2.4.1"
+    "@mui/material": "^9.5.0"
   },
   "peerDependencies": {
     "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "react-i18next": "^17.0.16",
-    "i18next": "^26.4.4"
+    "react-dom": "^19.3.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-i18next": "^17.0.16",
-    "i18next": "^26.4.4"
+    "react-dom": "^19.3.1"
   }
 }

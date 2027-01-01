@@ -7,7 +7,7 @@
     "apps/editor/test/document-host.tsx",
     "packages/core/test/fixtures/**",
     "projects/**",
-    "packages/ui/src/components/**"
+    "packages/tingly-ui/src/**"
   ],
   "ignoreExportsUsedInFile": true,
   "ignoreBinaries": [
