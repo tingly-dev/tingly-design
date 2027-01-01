@@ -2,8 +2,8 @@ import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useTranslation } from 'react-i18next';
 import { Box, Stack } from '@mui/material';
 import { MODE_FALLBACK_KIND, OMITTED_KIND, readPageHref, requestsOf, type Turn } from '@dc/core';
-import { CodeBlock, ReferenceProvider, preloadCodeBlock, preloadMarkdown, TimeDivider, Transcript as Record, buildTranscript, timeMarks, useDayRollover, type ReferenceHost, type Respond, type TranscriptEntry } from '@dc/ui/transcript';
-import { emptyIndex } from '@dc/ui/transcript/references';
+import { CodeBlock, ReferenceProvider, preloadCodeBlock, preloadMarkdown, TimeDivider, Transcript as Record, buildTranscript, timeMarks, useDayRollover, type ReferenceHost, type Respond, type TranscriptEntry } from '@tingly/transcript';
+import { emptyIndex } from '@tingly/transcript/references';
 import { useStore } from '../store';
 import { permissionModeLabel } from '../agentMode';
 import { undoDelegate } from '../editEngine';
@@ -21,7 +21,7 @@ import { PendingRequests } from './agent/RequestCard';
  * The conversation of a project: every request, what the agent did about it, what it answered
  * and which files it changed, oldest first. Each turn's record is already Tingly Box's transcript
  * entries (core writes them, `Turn.entries`), drawn by its own transcript (`@tingly/transcript`,
- * synced into `@dc/ui/transcript`); what only Design has (changed files, the check, undo, back to
+ * synced into `@tingly/transcript`); what only Design has (changed files, the check, undo, back to
  * prompt) is the turn's footer under it, and Design's own kinds of entry are drawn through
  * `renderCustom`. Time marks sit between turns. See .design/chat-panel.md and .design/chat-transcript.md.
  */

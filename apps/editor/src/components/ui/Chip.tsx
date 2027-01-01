@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { Button, type ButtonProps } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useTheme } from '@mui/material/styles';
-import { fontSizes } from '@dc/ui/theme/fonts';
-import { radius } from '@dc/ui/theme/radius';
-import { softSelectedColors } from '@dc/ui/theme/selection';
+import { fontSizes } from '@tingly/ui/theme/fonts';
+import { radius } from '@tingly/ui/theme/radius';
+import { softSelectedColors } from '@tingly/ui/theme/selection';
 
 /**
  * A quiet pill in the request bar's toolbar: the references, ImageGen. Area classes (`refchip`,

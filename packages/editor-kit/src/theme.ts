@@ -7,7 +7,7 @@
  * docs/en/theming.md has the formats.
  *
  * The presets are Tingly Box's theme modes (light, dark, claude, ds, system), built
- * from its own palettes and font stacks (copied into @dc/ui), so the editor looks like
+ * from its own palettes and font stacks (copied into @tingly/ui), so the editor looks like
  * Tingly Box on its own and inside it, and a host can pass its mode name through unchanged.
  * `THEMES` below is the one list of presets: the picker, `PRESET_IDS`, `PRESETS` and the
  * script API all come from it, and what a preset is called lives only in the `appearance.mode.*`
@@ -15,13 +15,13 @@
  */
 
 import { t } from './i18n';
-import { fontMono, fontSans } from '@dc/ui/theme/fonts';
-import { radiusPx } from '@dc/ui/theme/radius';
-import { claudePalette } from '@dc/ui/theme/palettes/claude';
-import { darkPalette } from '@dc/ui/theme/palettes/dark';
-import { dsPalette } from '@dc/ui/theme/palettes/ds';
-import { lightPalette } from '@dc/ui/theme/palettes/light';
-import type { ThemePalette } from '@dc/ui/theme/types';
+import { fontMono, fontSans } from '@tingly/ui/theme/fonts';
+import { radiusPx } from '@tingly/ui/theme/radius';
+import { claudePalette } from '@tingly/ui/theme/palettes/claude';
+import { darkPalette } from '@tingly/ui/theme/palettes/dark';
+import { dsPalette } from '@tingly/ui/theme/palettes/ds';
+import { lightPalette } from '@tingly/ui/theme/palettes/light';
+import type { ThemePalette } from '@tingly/ui/theme/types';
 
 export const TOKENS = [
   'canvas',
@@ -58,7 +58,7 @@ export type Scheme = 'light' | 'dark';
 
 /**
  * The presets, in the order the appearance menu shows them: each one's palette (copied into
- * @dc/ui by packages/ui/scripts/sync-tingly-box.mjs) and the few things the palette does not
+ * @tingly/ui by scripts/sync-tingly-box.mjs) and the few things the palette does not
  * carry, taken from Tingly Box's component overrides (frontend/packages/ui/src/theme/
  * components/*): the menu and dialog shadows, and where a gradient page background needs one
  * solid colour for the canvas. Names are not here: they are `appearance.mode.<id>` in both

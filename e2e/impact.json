@@ -57,8 +57,7 @@
         "apps/editor/src/components/AgentBar.tsx",
         "apps/editor/src/components/AskClaude.tsx",
         "apps/editor/src/components/KindRequest.tsx",
-        "packages/ui/src/composer/Composer.tsx",
-        "packages/ui/src/composer/ComposerPlusMenu.tsx",
+        "packages/tingly-composer/src/**",
         "apps/editor/src/components/FollowUp.tsx",
         "apps/editor/src/components/ImageToggle.tsx",
         "apps/editor/src/components/References.tsx",
@@ -87,7 +86,7 @@
       "paths": [
         "apps/editor/src/components/ChatPane.tsx",
         "apps/editor/src/components/Transcript.tsx",
-        "packages/ui/src/transcript/**",
+        "packages/tingly-transcript/src/**",
         "apps/editor/src/components/agent/**",
         "apps/editor/src/store/agent.ts",
         "apps/editor/src/turns.ts",
@@ -1081,6 +1080,7 @@
       "baseline": true,
       "paths": [
         "packages/ui/src/**",
+        "packages/tingly-ui/src/**",
         "apps/editor/src/ui/**",
         "apps/editor/src/components/ui/**"
       ],

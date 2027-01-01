@@ -25,7 +25,7 @@
 |---|---|
 | `packages/core/src/attachments.ts` | 类型、上限、`ATTACH_ACCEPT`、content block、`uploads/` 路径检查 |
 | `apps/editor/src/attachments.ts` | `attachFiles`：读文件、缩图，**选中即上传**（与 Tingly Box 一致）；未发送的上传登记在本浏览器，取下时或下次打开时让服务端收回（`discardUpload`） |
-| `@dc/ui/composer`（Tingly Box 的 composer 核心） | `+` 菜单、附件 chip（上传中转圈）、粘贴与拖入 |
+| `@tingly/composer`（Tingly Box 的 composer 核心） | `+` 菜单、附件 chip（上传中转圈）、粘贴与拖入 |
 | `RequestBar.tsx` | 唯一的接入点：`PromptBar` 和 `AskClaude` 都是它，所以六种类型一次接好 |
 | `apps/server/src/routes/assets.ts` `POST /assets?dir=uploads`、`PUT /uploads`、`DELETE /uploads` | 按哈希存（附件的回应带 `created`）；raw 路由把文本按纯文本返回；`DELETE /uploads` 收回一个从未发送的附件上传 |
 | `apps/server/src/pendingUploads.ts`、`go/upload_pending.go` | 未发送的附件上传登记：只登记本次上传新写的文件；请求带上即注销；取下时收回；一天仍未发送的由服务端清掉 |

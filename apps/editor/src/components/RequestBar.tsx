@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Box, useMediaQuery } from '@mui/material';
 import { ATTACH_ACCEPT, ATTACH_LIMITS, keepsChanges, type Attachment } from '@dc/core';
-import { Composer } from '@dc/ui/composer';
+import { Composer } from '@tingly/composer';
 import { useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { stopRun } from '../claude';
@@ -27,7 +27,7 @@ const swept = new Set<string>();
 
 /**
  * The request bar every kind shares: the run feed (or the request history) above, then Tingly
- * Box's composer (`@dc/ui/composer`, copied unchanged from `@tingly/composer`) with Design's
+ * Box's composer (`@tingly/composer`, copied unchanged from `@tingly/composer`) with Design's
  * extensions. Floating at the bottom of the work and folding to a pill, or, while the conversation
  * tab is showing, only the composer at the tab's foot (the tab itself is `ChatBody`). What the
  * head says and where a request goes are the kind's: the canvas, deck and motion bar (`PromptBar`)

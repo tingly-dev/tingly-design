@@ -66,12 +66,13 @@ packages/api-client 契约客户端（`createApi`），套在一个 `Transport` 
 packages/editor-kit 各产品面共用的、不依赖 store 的编辑器原语：菜单、对话框、图标、toast、外观、浏览器存储、HTML/SVG 导入与项目压缩包辅助；契约客户端与结果对话框由调用方传入，因此它从不引用编辑器或它的 store
 packages/portal   各产品面都能挂载的启动页：项目发现、卡片、分组、回收站与导入，外加 `blocks/`（不依赖 store 的项目列表、回收站、新建菜单和归档 helper，由 `tingly-design/react/portal` 公开）；API 客户端、kind 预览、新建对话框与素材导入对话框由调用方传入，因此它从不引用编辑器或它的 store
 packages/sandbox    画板运行时（模板 → React、选中、就地改字）、看板运行时（dash API + d3）和 jQuery 执行器，esbuild 打成 IIFE
-packages/ui         Tingly Box 自己的 MUI 主题，以及从它的 `@tingly/ui` 与 Projects transcript 按需复制的原语（`@dc/ui`）；用 `packages/ui/scripts/sync-tingly-box.mjs` 刷新（这些文件是 MPL-2.0，见 .design/design-ui.md）
+packages/tingly-*  Tingly Box 的 `@tingly/ui`（MUI 主题、图标、原语）、`@tingly/composer`（请求栏核心）和 `@tingly/transcript`（对话记录），以原包名原样复制，用 `scripts/sync-tingly-box.mjs` 刷新（这些文件是 MPL-2.0，见 .design/design-ui.md）
+packages/ui         `@dc/ui`：Tingly Design 自己在 `@tingly/ui` 之上的扩展（CSS 尺寸刻度、权限模式选择器）
 go                  六类已有工程的 HTTP 处理器（Go + Goja）；cmd/td-server 独立启动，examples/go-host 以外部模块导入。
 apps/server         Hono：文件读写与版本、SSE、journal、文件监听、委托 claude CLI（一个项目一份对话）、用本机的 Chrome 和 ffmpeg 精确渲染动效、一键 PDF、git 提交、项目 .zip 导入导出、图像生成、看板的数据连接器；`tingly-design` 命令（cli.ts、commands.ts）和同一份命令作为 MCP 工具（mcp.ts）
 apps/editor         React + Vite + zustand 的编辑器：各类型共用的部件在 components/ 根下；每种类型的编辑器和它的状态在 components/<kind>/（canvas、slides、ds、dash、docs、motion）
 projects/           示例项目：tingly-box-console-canvas（画布）、tingly-design-intro-slides（幻灯片）、tingly-design-system（设计系统）、tingly-box-usage-dashboard（看板）、tingly-design-guide-doc（文档，含一个“架构”页签）、tingly-design-wechat-doc（含所有要素的文档，用来核对微信公众号导出）、tingly-design-motion（动效）；tingly-design-ui-canvas 是编辑器自己的设计画布
-scripts/            dash-query.mjs：只读地查看板的 SQLite 数据库（给 Claude Code 用）；bundle.mjs：宿主随自己发布的文件夹（docs/zh/embedding.md）；sync-tingly-box-theme.mjs：把 Tingly Box 的 UI 层拷进 packages/ui（@dc/ui，.design/design-ui.md）
+scripts/            dash-query.mjs：只读地查看板的 SQLite 数据库（给 Claude Code 用）；bundle.mjs：宿主随自己发布的文件夹（docs/zh/embedding.md）；sync-tingly-box.mjs：把 Tingly Box 的 UI 包拷进 packages/tingly-*（.design/design-ui.md）
 .claude/skills/     给 Claude Code 看的格式说明：dc-canvas、slides、design-system、dashboard、docs、motion（委托时会让它先读）；issue-resolve 是维护者的 issue 跟进
 artifact/           原版五种类型（Design、Slides、Dashboard、Docs、Design System）的参考材料，私有
 docs/               使用指南与工作原理：docs/en/ 英文，docs/zh/ 中文；docs/images/ 是截图

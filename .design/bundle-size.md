@@ -15,6 +15,7 @@
 
 1. **纯模块的工作区包声明 `"sideEffects": false`**：`@dc/core`、`@dc/i18n`、`@dc/import`、`@dc/api-client`。这些包的入口是 `export *` 的大桶，模块顶层只有声明。不声明时，打包器只要看到一个模块顶层有调用（`looks.ts` 由 `looks.data.ts` 算出的表、`wechatHtml.ts` 引入的 `marked` 顶层的 `new Marked()`、`pptx.ts` 引入的 `saxes`），就得把整个模块和它的依赖留下，哪怕入口一个导出都没用。sandbox 的 executor 只用 core 的解析和执行，却带着 36 套外观数据、marked 和 saxes。声明后，没用到导出的模块整个被略过。
    - 新加的 core / i18n / import / api-client 模块不能靠“被 import 就生效”做事（注册表、改全局）；需要副作用的放进入口显式调用的函数里。
+   - 从 Tingly Box 同步的 `@tingly/ui`、`@tingly/composer`、`@tingly/transcript` 沿用 TB 的 `package.json`，也声明了无副作用。
    - `@dc/editor-kit`、`@dc/ui`、`@dc/portal` 没有声明：editor-kit 的 `i18n.ts` 在模块顶层初始化 i18next，`Dialog.tsx` 在顶层挂 focusin 监听，别处依赖这些已经发生。
 2. **字体只留 woff2**：`apps/editor/vite.config.ts` 的 `woff2Only` 在 `@font-face` 给了 woff2 时删掉其余格式。KaTeX 的 20 个字形各带 woff2、woff、ttf；编辑器支持的浏览器都读 woff2，另两种在 SPA 里从不被请求，却占包体；在 SDK 的库模式里（Vite 库模式把所有资源内联成 base64），它们原样进了 `styles.css`，每个宿主都得下载。SPA 与 SDK 用同一个插件。
 3. **都压缩**：`cli.mjs` 用 esbuild `minify` 加 `keepNames`（服务端的错误栈还能读出函数和类名）；SDK 的 Vite 库模式默认只改名不去空白，用 `rolldownOptions.output.minify: { codegen: true }` 补上，和 SDK 其余 esbuild 入口一致，`/*#__PURE__*/` 注释仍保留给宿主打包器摇树。sandbox 和 SPA 本来就压缩。

@@ -2,7 +2,7 @@
 
 状态：**已实施**（#1120）。请求栏不再逐值移植，而是直接跑 Tingly Box 的 composer 核心：
 Tingly Box 把 Projects 的输入框抽成私有包 `@tingly/composer`（tingly-box `.design/composer-package.md`），
-`packages/ui/scripts/sync-tingly-box.mjs` 原样复制到 `@dc/ui/composer`（勿手改，改了在 TB 改再同步）。
+`scripts/sync-tingly-box.mjs` 以原包名原样复制到 `packages/tingly-composer`（勿手改，改了在 TB 改再同步）。
 `RequestBar` 是外壳：核心 + Design 的扩展。两边的输入框是同一份代码，只差扩展。
 主题直接使用 Tingly Box 的 `@tingly/ui` 主题文件（见 [design-ui.md](./design-ui.md)）。位置与对话列见
 [agent-panel.md](./agent-panel.md)、[chat-panel.md](./chat-panel.md)；运行中插入见 [chat-interject.md](./chat-interject.md)。
@@ -11,11 +11,11 @@ Tingly Box 把 Projects 的输入框抽成私有包 `@tingly/composer`（tingly-
 
 | 编辑器 | 来源 | 说明 |
 |---|---|---|
-| `@dc/ui/composer/*` | `frontend/packages/composer/src/*`（`@tingly/composer`） | 卡片、输入、`+` 菜单、附件 chip、发送 / 停止、上下键历史；同步脚本复制 |
+| `@tingly/composer/*` | `frontend/packages/composer/src/*`（`@tingly/composer`） | 卡片、输入、`+` 菜单、附件 chip、发送 / 停止、上下键历史；同步脚本复制 |
 | `components/RequestBar.tsx` | — | 外壳：运行卡片 / 历史、跟进、拖高、折叠、停靠（portal）、草稿（store）、插入运行中的一轮，把 Design 的控件放进核心的插槽 |
 | `components/composerFeatures.tsx` | — | 注册的控件（§5） |
 | `attachments.ts` | — | 读文件、缩图，选中即上传；未发送的上传收回（§4） |
-| `@dc/ui/theme/*` | `ui/src/theme/*` | 同步脚本复制，勿手改 |
+| `@tingly/ui/theme/*` | `ui/src/theme/*` | 同步脚本复制，勿手改 |
 
 核心读自己的 i18n 命名空间 `composer`（同步来的 `locales/en.ts`、`zh.ts`），`@dc/editor-kit/i18n` 启动时登记。
 
@@ -149,7 +149,7 @@ interface ComposerFeature {
 
 **宿主**用 `DesignProvider` 的 `agent={{ composer: { features, omit } }}` 加自己的控件、按 id 去掉编辑器的。比如 TB 嵌入时加 profile / 模型 / effort 选择器（`options`）、Up/Down 历史（只有 `onKeyDown`），去掉 `design.dock`。斜杠命令、`/btw`、ghost suggestion 这些 TB 有、TD 没有的能力也按同一方式由宿主注册，独立版里就没有。`apps/editor/test/agent_host.py` 第 4 段检查。
 
-**收敛**：已完成第一步。卡片、书写行、附件与按键是 TB 的核心本身（`@dc/ui/composer`）；注册的控件仍是 TD 的契约，渲染进核心的插槽。
+**收敛**：已完成第一步。卡片、书写行、附件与按键是 TB 的核心本身（`@tingly/composer`）；注册的控件仍是 TD 的契约，渲染进核心的插槽。
 
 **照搬**：Paper 的圆角 / 内边距 / 边框 / 焦点环 / 阴影、30px 圆形按钮、发送与停止配色、
 14px/1.65 输入、Inter 字体、附件 chip、拖入虚线、thread grid 的书写行与“长文字下沉”、

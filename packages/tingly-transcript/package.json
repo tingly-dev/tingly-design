@@ -1,0 +1,54 @@
+{
+  "name": "@tingly/transcript",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An agent session's record: the model that folds Claude Code-shaped entries (messages, thinking, tool calls and results, approvals and questions, subagents, tasks) and the components that render it, with Markdown and code blocks. Props only: the host loads entries and answers requests, and plugs its own parts in through slots. Tingly Design copies it with its sync script.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./chatTokens": "./src/chatTokens.ts",
+    "./CodeBlock": "./src/CodeBlock.tsx",
+    "./context": "./src/context.tsx",
+    "./conversationStyles": "./src/conversationStyles.ts",
+    "./format": "./src/format.ts",
+    "./HoverPreview": "./src/HoverPreview.tsx",
+    "./lazyView": "./src/lazyView.tsx",
+    "./Markdown": "./src/Markdown.tsx",
+    "./MarkdownView": "./src/MarkdownView.tsx",
+    "./messageDetail": "./src/messageDetail.ts",
+    "./model": "./src/model.ts",
+    "./ReferenceLink": "./src/ReferenceLink.tsx",
+    "./references": "./src/references.ts",
+    "./serverClock": "./src/serverClock.ts",
+    "./tableToMarkdown": "./src/tableToMarkdown.ts",
+    "./Transcript": "./src/Transcript.tsx",
+    "./locales/*": "./src/locales/*.ts"
+  },
+  "types": "./src/index.ts",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tingly/ui": "workspace:*",
+    "@ant-design/x-markdown": "2.10.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.0",
+    "@mui/material": "^9.5.0",
+    "prism-react-renderer": "^2.4.1"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-i18next": "^17.0.16",
+    "i18next": "^26.4.4"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^17.0.16",
+    "i18next": "^26.4.4"
+  }
+}

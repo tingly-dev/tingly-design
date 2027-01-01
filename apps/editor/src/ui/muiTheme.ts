@@ -3,10 +3,10 @@
  *
  * The composer is a port of Tingly Box's `Composer.tsx`, and it is drawn by the same
  * MUI theme it is drawn by there (tingly-box frontend/packages/ui/src/theme, at the commit in
- * packages/ui/SOURCE.json):
+ * packages/tingly-ui/SOURCE.json):
  * `base.ts` (one type scale, `shape.borderRadius` 8), `components/factory.ts` (every
  * component override, written once per theme), and the per-preset palette + `ThemeTokens`
- * tables `packages/ui/scripts/sync-tingly-box.mjs` copies into `@dc/ui/theme/`, plus its z-index
+ * tables `scripts/sync-tingly-box.mjs` copies into `@tingly/ui/theme/`, plus its z-index
  * ladder and the ds preset's extra component styles. Nothing here
  * re-invents a size, radius or shadow: if Tingly Box changes one, re-running the sync
  * script and this file's three imports is the whole update.
@@ -26,16 +26,16 @@
 import { createTheme, type PaletteOptions, type Theme, type ThemeOptions } from '@mui/material/styles';
 import { enUS, zhCN } from '@mui/material/locale';
 import type { ResolvedTheme, Tokens } from '../theme';
-import { baseComponents, baseShape, baseTypography } from '@dc/ui/theme/base';
-import { createComponents } from '@dc/ui/theme/components/factory';
-import { dsExtraComponents } from '@dc/ui/theme/components/ds';
-import { muiZIndex } from '@dc/ui/theme/zIndex';
-import type { ThemePalette } from '@dc/ui/theme/types';
-import type { ThemeTokens } from '@dc/ui/theme/tokens';
-import { claudePalette, claudeTokens } from '@dc/ui/theme/palettes/claude';
-import { darkPalette, darkTokens } from '@dc/ui/theme/palettes/dark';
-import { dsPalette, dsTokens } from '@dc/ui/theme/palettes/ds';
-import { lightPalette, lightTokens } from '@dc/ui/theme/palettes/light';
+import { baseComponents, baseShape, baseTypography } from '@tingly/ui/theme/base';
+import { createComponents } from '@tingly/ui/theme/components/factory';
+import { dsExtraComponents } from '@tingly/ui/theme/components/ds';
+import { muiZIndex } from '@tingly/ui/theme/zIndex';
+import type { ThemePalette } from '@tingly/ui/theme/types';
+import type { ThemeTokens } from '@tingly/ui/theme/tokens';
+import { claudePalette, claudeTokens } from '@tingly/ui/theme/palettes/claude';
+import { darkPalette, darkTokens } from '@tingly/ui/theme/palettes/dark';
+import { dsPalette, dsTokens } from '@tingly/ui/theme/palettes/ds';
+import { lightPalette, lightTokens } from '@tingly/ui/theme/palettes/light';
 
 declare module '@mui/material/styles' {
   interface TypographyVariants {

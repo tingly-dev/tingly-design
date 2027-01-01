@@ -211,6 +211,6 @@
 | [bundle-size.md](./bundle-size.md) | 发布包体积：四块产物各自的来源，独立页面复用 SDK 的那一份编辑器构建，纯模块包声明 `sideEffects: false`、字体只留 woff2、CLI 与 SDK 压缩、同大版本依赖去重；依赖版本取舍（marked / DOMPurify 跟随 x-markdown，mermaid 停在 11.4），前后数字和还开着的（文案按语言懒加载、SDK 的 KaTeX 样式） | 已实施；后两项是方案 |
 | [package-split.md](./package-split.md) | 拆包发布要不要拆、怎么拆：发布物与消费方现状、拆包动因逐条评估、A 不拆（子路径分级 + 插件单元 + 补 Go 接口）/ B 拆成 2 包 / C 3 包以上，推荐 A，以及值得再拆的条件和待定问题 | 讨论中，未决定；现行仍只发主包 |
 
-Tingly Box 那边相关的说明：[theme.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/theme.md)（TB 主题调色板的取舍；本仓库的主题与 UI 原语由 `packages/ui/scripts/sync-tingly-box.mjs` 从 TB 的 `@tingly/ui` 同步）、[gui-host-bridge.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/gui-host-bridge.md)（宿主桥接）。
+Tingly Box 那边相关的说明：[theme.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/theme.md)（TB 主题调色板的取舍；本仓库的主题与 UI 原语由 `scripts/sync-tingly-box.mjs` 从 TB 的 `@tingly/ui` 同步）、[gui-host-bridge.md](https://github.com/tingly-dev/tingly-box/blob/main/.design/gui-host-bridge.md)（宿主桥接）。
 
 `docs/` 里也有设计性质的内容，不在这里重复：[architecture](../docs/zh/architecture.md)（格式、回写引擎、Claude Code、协作、沙箱）、[theming](../docs/zh/theming.md)（主题 token 和预设）、[embedding](../docs/zh/embedding.md)（嵌入约定 protocol 2）。

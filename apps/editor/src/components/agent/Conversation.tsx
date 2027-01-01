@@ -8,7 +8,7 @@ import { Failed, Info, Reuse, StepEdit, StepPlan, StepRead, StepRun, StepSearch,
 /**
  * The parts of a run the editor still draws itself: the run card's one-line calls and counts
  * (`RunFeed`), and a turn's own notices and actions under Tingly Box's transcript (`Transcript`,
- * which renders the record itself from `@dc/ui/transcript`). The row look is Tingly Box's
+ * which renders the record itself from `@tingly/transcript`). The row look is Tingly Box's
  * (DisclosureRow `inline`), kept by value.
  */
 

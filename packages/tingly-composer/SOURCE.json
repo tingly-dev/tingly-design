@@ -1,0 +1,17 @@
+{
+  "repo": "tingly-dev/tingly-box",
+  "commit": "7b537badd",
+  "package": "frontend/packages/composer",
+  "files": [
+    "frontend/packages/composer/src/Composer.tsx",
+    "frontend/packages/composer/src/ComposerPlusMenu.tsx",
+    "frontend/packages/composer/src/files.ts",
+    "frontend/packages/composer/src/i18n.ts",
+    "frontend/packages/composer/src/icons.tsx",
+    "frontend/packages/composer/src/index.ts",
+    "frontend/packages/composer/src/locales/en.ts",
+    "frontend/packages/composer/src/locales/ru.ts",
+    "frontend/packages/composer/src/locales/zh.ts",
+    "frontend/packages/composer/src/tokens.ts"
+  ]
+}

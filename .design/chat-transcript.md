@@ -1,8 +1,8 @@
 # 对话记录：一轮怎么读
 
-状态：**已实施**（对话栏用整组块；底部运行卡片只复用其中的工具行与运行合计，做成紧凑 feed；呈现移植自 Tingly Box 的 transcript，`tingly-box@3489a4dd9`）。画板是 UI 画布里的 “Conversation transcript”。画法来自 `@dc/ui/transcript`（同步自 Tingly Box，见下方更新），Design 余下的规则在 `apps/editor/src/components/agent/Conversation.tsx`，对话栏的列表在 `apps/editor/src/components/Transcript.tsx`，底部卡片在 `apps/editor/src/components/RunFeed.tsx`。
+状态：**已实施**（对话栏用整组块；底部运行卡片只复用其中的工具行与运行合计，做成紧凑 feed；呈现移植自 Tingly Box 的 transcript，`tingly-box@3489a4dd9`）。画板是 UI 画布里的 “Conversation transcript”。画法来自 `@tingly/transcript`（同步自 Tingly Box，见下方更新），Design 余下的规则在 `apps/editor/src/components/agent/Conversation.tsx`，对话栏的列表在 `apps/editor/src/components/Transcript.tsx`，底部卡片在 `apps/editor/src/components/RunFeed.tsx`。
 
-> **2026-12-31 更新：对话栏直接用 Tingly Box 的组件，不再移植；记录本身也换成了 Tingly Box 的格式。** Tingly Box 把会话记录提成了私有包 `@tingly/transcript`（tingly-box#3512/#3513/#3518/#3519，见它的 `.design/transcript-package.md`），这里由 `packages/ui/scripts/sync-tingly-box.mjs` 原样拷进 `@dc/ui/transcript`（#1125）。下面 §2–§7 记的是手工移植时的取舍。数值和行为现在以 Tingly Box 为准，冲突时以代码为准。
+> **2026-12-31 更新：对话栏直接用 Tingly Box 的组件，不再移植；记录本身也换成了 Tingly Box 的格式。** Tingly Box 把会话记录提成了私有包 `@tingly/transcript`（tingly-box#3512/#3513/#3518/#3519，见它的 `.design/transcript-package.md`），这里由 `scripts/sync-tingly-box.mjs` 原样拷进 `packages/tingly-transcript`，包名仍是 `@tingly/transcript`（#1125）。下面 §2–§7 记的是手工移植时的取舍。数值和行为现在以 Tingly Box 为准，冲突时以代码为准。
 >
 > - **记录就是 `TranscriptEntry`**：core（`core/transcript.ts`、`agentSession.ts`，Node 和 Go 共用这一份）直接把每轮写成 Tingly Box 的条目，存在 `Turn.entries` 里，前端不再做转换。各类内容对应如下：
 >   - 请求：用户消息，`id` 是 `turn:<id>`；
