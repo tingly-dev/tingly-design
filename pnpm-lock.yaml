@@ -426,6 +426,111 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.5)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
+  packages/tingly-composer:
+    dependencies:
+      '@emotion/react':
+        specifier: ^11.14.0
+        version: 11.14.0(@types/react@19.3.4)(react@19.3.1)
+      '@emotion/styled':
+        specifier: ^11.14.0
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1)
+      '@mui/material':
+        specifier: ^9.5.0
+        version: 9.6.0(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tabler/icons-react':
+        specifier: ^3.59.0
+        version: 3.59.0(react@19.3.1)
+      '@tingly/ui':
+        specifier: workspace:*
+        version: link:../tingly-ui
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.3.0(@types/react@19.3.4)
+      i18next:
+        specifier: ^26.4.4
+        version: 26.4.4(typescript@5.9.3)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      react-i18next:
+        specifier: ^17.0.16
+        version: 17.0.16(i18next@26.4.4(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+
+  packages/tingly-transcript:
+    dependencies:
+      '@ant-design/x-markdown':
+        specifier: 2.10.0
+        version: 2.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@emotion/react':
+        specifier: ^11.14.0
+        version: 11.14.0(@types/react@19.3.4)(react@19.3.1)
+      '@emotion/styled':
+        specifier: ^11.14.0
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1)
+      '@mui/material':
+        specifier: ^9.5.0
+        version: 9.6.0(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tingly/ui':
+        specifier: workspace:*
+        version: link:../tingly-ui
+      prism-react-renderer:
+        specifier: ^2.4.1
+        version: 2.4.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.3.0(@types/react@19.3.4)
+      i18next:
+        specifier: ^26.4.4
+        version: 26.4.4(typescript@5.9.3)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      react-i18next:
+        specifier: ^17.0.16
+        version: 17.0.16(i18next@26.4.4(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+
+  packages/tingly-ui:
+    dependencies:
+      '@emotion/react':
+        specifier: ^11.14.0
+        version: 11.14.0(@types/react@19.3.4)(react@19.3.1)
+      '@emotion/styled':
+        specifier: ^11.14.0
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1)
+      '@mui/material':
+        specifier: ^9.5.0
+        version: 9.6.0(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tabler/icons-react':
+        specifier: ^3.59.0
+        version: 3.59.0(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.3.0(@types/react@19.3.4)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+
   packages/ui:
     dependencies:
       '@ant-design/x-markdown':

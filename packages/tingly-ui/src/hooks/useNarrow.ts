@@ -1,0 +1,16 @@
+// Ported from tingly-box frontend/packages/ui/src/hooks/useNarrow.ts @ 7b537badd. Synced by scripts/sync-tingly-box.mjs; edit it in Tingly Box and run that again.
+import { useMediaQuery } from '@mui/material';
+import { media } from '../theme/responsive';
+import { usePhoneShell } from './usePhoneShell';
+
+/**
+ * Narrow layout: the phone shell, or any window below MUI's `sm` (600px) — a
+ * phone browser that never entered the shell, or a narrow desktop window.
+ * For choosing a different *structure* (a list instead of a wide table); where
+ * a few CSS declarations differ, use a breakpoint in `sx` instead.
+ */
+export function useNarrow(): boolean {
+    const phone = usePhoneShell();
+    const narrow = useMediaQuery(media.down('sm'), { noSsr: true });
+    return phone || narrow;
+}
