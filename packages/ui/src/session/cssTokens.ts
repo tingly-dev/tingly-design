@@ -18,14 +18,14 @@
  * and the MUI-only ladders stay in TypeScript. Colours are the theme tokens in
  * `@dc/editor-kit/theme`, not this table.
  */
-import { elevation } from '../theme/elevation';
-import { fontSizes } from '../theme/fonts';
-import { iconSize } from '../theme/iconSize';
-import { motion } from '../theme/motion';
-import { radiusPx } from '../theme/radius';
-import { space } from '../theme/space';
-import { fontWeights, textRole } from '../theme/text';
-import { Z_INDEX } from '../theme/zIndex';
+import { elevation } from '@tingly/ui/theme/elevation';
+import { fontSizes } from '@tingly/ui/theme/fonts';
+import { iconSize } from '@tingly/ui/theme/iconSize';
+import { motion } from '@tingly/ui/theme/motion';
+import { radiusPx } from '@tingly/ui/theme/radius';
+import { space } from '@tingly/ui/theme/space';
+import { fontWeights, textRole } from '@tingly/ui/theme/text';
+import { Z_INDEX } from '@tingly/ui/theme/zIndex';
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
 /** Tingly Box writes text sizes in rem against a 16px root; the editor's CSS is in px. */

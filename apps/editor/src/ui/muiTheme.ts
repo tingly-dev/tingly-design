@@ -26,16 +26,16 @@
 import { createTheme, type PaletteOptions, type Theme, type ThemeOptions } from '@mui/material/styles';
 import { enUS, zhCN } from '@mui/material/locale';
 import type { ResolvedTheme, Tokens } from '../theme';
-import { baseComponents, baseShape, baseTypography } from '@dc/ui/theme/base';
-import { createComponents } from '@dc/ui/theme/components/factory';
-import { dsExtraComponents } from '@dc/ui/theme/components/ds';
-import { muiZIndex } from '@dc/ui/theme/zIndex';
-import type { ThemePalette } from '@dc/ui/theme/types';
-import type { ThemeTokens } from '@dc/ui/theme/tokens';
-import { claudePalette, claudeTokens } from '@dc/ui/theme/palettes/claude';
-import { darkPalette, darkTokens } from '@dc/ui/theme/palettes/dark';
-import { dsPalette, dsTokens } from '@dc/ui/theme/palettes/ds';
-import { lightPalette, lightTokens } from '@dc/ui/theme/palettes/light';
+import { baseComponents, baseShape, baseTypography } from '@tingly/ui/theme/base';
+import { createComponents } from '@tingly/ui/theme/components/factory';
+import { dsExtraComponents } from '@tingly/ui/theme/components/ds';
+import { muiZIndex } from '@tingly/ui/theme/zIndex';
+import type { ThemePalette } from '@tingly/ui/theme/types';
+import type { ThemeTokens } from '@tingly/ui/theme/tokens';
+import { claudePalette, claudeTokens } from '@tingly/ui/theme/palettes/claude';
+import { darkPalette, darkTokens } from '@tingly/ui/theme/palettes/dark';
+import { dsPalette, dsTokens } from '@tingly/ui/theme/palettes/ds';
+import { lightPalette, lightTokens } from '@tingly/ui/theme/palettes/light';
 
 declare module '@mui/material/styles' {
   interface TypographyVariants {

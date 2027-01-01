@@ -74,6 +74,15 @@ importers:
       '@tabler/icons-react':
         specifier: 3.59.0
         version: 3.59.0(react@19.3.1)
+      '@tingly/composer':
+        specifier: workspace:*
+        version: link:../../packages/tingly-composer
+      '@tingly/transcript':
+        specifier: workspace:*
+        version: link:../../packages/tingly-transcript
+      '@tingly/ui':
+        specifier: workspace:*
+        version: link:../../packages/tingly-ui
       '@tiptap/core':
         specifier: 3.35.2
         version: 3.35.2(@tiptap/pm@3.35.2)
@@ -239,15 +248,21 @@ importers:
       '@dc/import':
         specifier: workspace:*
         version: link:../import
-      '@dc/ui':
-        specifier: workspace:*
-        version: link:../ui
       '@mui/material':
         specifier: ^9.5.0
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: 3.59.0
         version: 3.59.0(react@19.3.1)
+      '@tingly/composer':
+        specifier: workspace:*
+        version: link:../tingly-composer
+      '@tingly/transcript':
+        specifier: workspace:*
+        version: link:../tingly-transcript
+      '@tingly/ui':
+        specifier: workspace:*
+        version: link:../tingly-ui
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
@@ -548,6 +563,9 @@ importers:
       '@tabler/icons-react':
         specifier: ^3.59.0
         version: 3.59.0(react@19.3.1)
+      '@tingly/ui':
+        specifier: workspace:*
+        version: link:../tingly-ui
       prism-react-renderer:
         specifier: ^2.4.1
         version: 2.4.1(react@19.3.1)

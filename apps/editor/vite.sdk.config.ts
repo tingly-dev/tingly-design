@@ -82,7 +82,7 @@ export default defineConfig({
       plugins: [{
         name: 'sdk-browser-entry',
         transform(code, id) {
-          if (id.endsWith('/packages/ui/src/theme/fonts.ts')) return code.replaceAll('Inter Variable', 'TD-Inter Variable');
+          if (id.endsWith('/packages/tingly-ui/src/theme/fonts.ts')) return code.replaceAll('Inter Variable', 'TD-Inter Variable');
           // CommonJS dependencies otherwise emit a browser-time require of external peers.
           if (id.includes('/node_modules/') && /\.[cm]?js$/.test(id)) {
             const imports = new Map<string, string>();

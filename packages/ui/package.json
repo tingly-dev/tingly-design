@@ -24,6 +24,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@tingly/ui": "workspace:*",
     "@ant-design/x-markdown": "2.10.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",

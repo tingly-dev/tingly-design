@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CSS_SCALE } from '@dc/ui/css-tokens';
-import { iconSize as tbIconSize } from '@dc/ui/theme/iconSize';
+import { iconSize as tbIconSize } from '@tingly/ui/theme/iconSize';
 import { iconSize } from '@dc/editor-kit/components/icons';
 
 // base.css declares Tingly Box's size scales as literals (CSS cannot import them); they must stay

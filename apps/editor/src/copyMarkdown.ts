@@ -1,4 +1,4 @@
-import { writeToClipboard } from '@dc/ui/utils/clipboard';
+import { writeToClipboard } from '@tingly/ui/utils/clipboard';
 import { fillContent } from '@dc/core';
 import { contentValuesOf } from './contentValues';
 import { download } from './local';

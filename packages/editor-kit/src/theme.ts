@@ -15,13 +15,13 @@
  */
 
 import { t } from './i18n';
-import { fontMono, fontSans } from '@dc/ui/theme/fonts';
-import { radiusPx } from '@dc/ui/theme/radius';
-import { claudePalette } from '@dc/ui/theme/palettes/claude';
-import { darkPalette } from '@dc/ui/theme/palettes/dark';
-import { dsPalette } from '@dc/ui/theme/palettes/ds';
-import { lightPalette } from '@dc/ui/theme/palettes/light';
-import type { ThemePalette } from '@dc/ui/theme/types';
+import { fontMono, fontSans } from '@tingly/ui/theme/fonts';
+import { radiusPx } from '@tingly/ui/theme/radius';
+import { claudePalette } from '@tingly/ui/theme/palettes/claude';
+import { darkPalette } from '@tingly/ui/theme/palettes/dark';
+import { dsPalette } from '@tingly/ui/theme/palettes/ds';
+import { lightPalette } from '@tingly/ui/theme/palettes/light';
+import type { ThemePalette } from '@tingly/ui/theme/types';
 
 export const TOKENS = [
   'canvas',

@@ -11,10 +11,10 @@
 
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { COMPOSER_NS, composerLocales } from '@dc/ui/composer/i18n';
+import { COMPOSER_NS, composerLocales } from '@tingly/composer';
 import { DEFAULT_LANGUAGE, I18N_OPTIONS, SUPPORTED_LANGUAGES, isLanguage, matchLanguage, pickLanguage, type Language } from '@dc/i18n';
-import transcriptEn from '@dc/ui/transcript/locales/en';
-import transcriptZh from '@dc/ui/transcript/locales/zh';
+import transcriptEn from '@tingly/transcript/locales/en';
+import transcriptZh from '@tingly/transcript/locales/zh';
 
 export { SUPPORTED_LANGUAGES, type Language };
 

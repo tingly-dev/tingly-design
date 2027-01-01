@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Box, useMediaQuery } from '@mui/material';
 import { ATTACH_ACCEPT, ATTACH_LIMITS, keepsChanges, type Attachment } from '@dc/core';
-import { Composer } from '@dc/ui/composer';
+import { Composer } from '@tingly/composer';
 import { useStore } from '../store';
 import type { LastRun } from '../store/agent';
 import { stopRun } from '../claude';

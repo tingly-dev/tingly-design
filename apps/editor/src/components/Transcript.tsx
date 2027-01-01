@@ -2,8 +2,8 @@ import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useTranslation } from 'react-i18next';
 import { Box, Stack } from '@mui/material';
 import { MODE_FALLBACK_KIND, OMITTED_KIND, readPageHref, requestsOf, type Turn } from '@dc/core';
-import { CodeBlock, ReferenceProvider, preloadCodeBlock, preloadMarkdown, TimeDivider, Transcript as Record, buildTranscript, timeMarks, useDayRollover, type ReferenceHost, type Respond, type TranscriptEntry } from '@dc/ui/transcript';
-import { emptyIndex } from '@dc/ui/transcript/references';
+import { CodeBlock, ReferenceProvider, preloadCodeBlock, preloadMarkdown, TimeDivider, Transcript as Record, buildTranscript, timeMarks, useDayRollover, type ReferenceHost, type Respond, type TranscriptEntry } from '@tingly/transcript';
+import { emptyIndex } from '@tingly/transcript/references';
 import { useStore } from '../store';
 import { permissionModeLabel } from '../agentMode';
 import { undoDelegate } from '../editEngine';

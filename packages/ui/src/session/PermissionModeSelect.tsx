@@ -1,9 +1,9 @@
 import { MenuItem, Select, Stack, Typography } from '@mui/material';
-import { MenuChoiceContent } from '../components/inputs/MenuChoiceItem';
-import { ExpandMore, Lock } from '../icons';
-import { fontSizes } from '../theme/fonts';
-import { iconSize } from '../theme/iconSize';
-import { radius } from '../theme/radius';
+import { MenuChoiceContent } from '@tingly/ui/components/MenuChoiceItem';
+import { ExpandMore, Lock } from '@tingly/ui/icons';
+import { fontSizes } from '@tingly/ui/theme/fonts';
+import { iconSize } from '@tingly/ui/theme/iconSize';
+import { radius } from '@tingly/ui/theme/radius';
 
 /**
  * @dc/ui extension: Tingly Box Projects' permission mode picker
