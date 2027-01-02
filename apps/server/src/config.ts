@@ -52,6 +52,8 @@ export interface Config {
     /** flags added to every Chrome launch (`--chrome-arg` is the command line's way, this the file's) */
     chromeArgs?: string[];
     ffmpeg?: string;
+    /** a folder holding the score sound bank (`score-bank.sf3`, and `score-piano.sf3` for the piano); when set, the only place looked in (`scoreBank.ts`) */
+    scoreBank?: string;
   };
   versions: {
     everyMs?: number;
@@ -187,6 +189,7 @@ export function normalizeConfig(raw: unknown, warnings: string[] = []): { config
         ? { chromeArgs: tools.chromeArgs.filter((a): a is string => typeof a === 'string').map((a) => a.trim()).filter((a) => a && !/[\r\n\0]/.test(a)).slice(0, 64) }
         : {}),
       ffmpeg: text(tools.ffmpeg),
+      scoreBank: text(tools.scoreBank),
     },
     versions: {
       everyMs: num(versions.everyMs),

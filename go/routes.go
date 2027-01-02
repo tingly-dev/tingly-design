@@ -26,7 +26,7 @@ const eventRoute = "GET /api/projects/{p}/events"
 func (s *Handler) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, 200, object{
+		health := object{
 			"ok": true, "protocol": 2, "basePath": s.base, "version": "go-dev",
 			"projectsDir": "", "links": false, "imageGen": false, "claudeCli": s.agent != nil,
 			"backendCapabilities": object{
@@ -40,7 +40,12 @@ func (s *Handler) handler() http.Handler {
 				"query": sqliteReady(), "designSystems": true, "templates": true, "convertMotion": true, "claudeDesign": true, "audio": true, "content": true,
 				"linkedPages": s.pages != nil, "agentBrief": true, "agentLease": true,
 			},
-		})
+		}
+		// the score sound bank is the host's to supply (score_bank.go); said only when it did
+		if s.scoreBank != nil {
+			health["addons"] = object{"scoreBank": "ready"}
+		}
+		reply(w, 200, health)
 	})
 	mux.HandleFunc("GET /api/projects", s.list)
 	s.registerLifecycle(mux)
@@ -70,6 +75,9 @@ func (s *Handler) handler() http.Handler {
 	}
 	if s.pages != nil {
 		s.registerLinks(mux)
+	}
+	if s.scoreBank != nil {
+		s.registerScoreBank(mux)
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "notFound") })
 	return http.StripPrefix(s.base, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

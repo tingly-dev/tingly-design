@@ -9,6 +9,8 @@ import { copyImage, fileStem, saveImage } from '../../imageExport';
 import { slowestStage } from '../../exportReport';
 import { frameFonts } from './motionImage';
 import { exactScenes, exportInputs } from './motionExport';
+import { isScorePath } from './scoreAudio';
+import { scoreBankMissing, scoreEnabled } from '../../experimental';
 import { MotionExportError, type MotionControl, type MotionCoverSpec, type MotionInfo } from './MotionFrame';
 import type { VideoExportOptions } from './VideoExportDialog';
 
@@ -114,6 +116,8 @@ export function useMotionExport(p: {
         if (motion.audio.some((a) => a.muted !== true) && r.audioCodec === null) toast(t('motion.export.noSound'), 'info');
         if (r.embeds.length) toast(t('motion.export.embeds', { scenes: r.embeds.join(', ') }), 'info');
       }
+      // a score could not sound: the bank is its own package and this server has none; the video went out without it
+      if (scoreEnabled() && scoreBankMissing() && motion.audio.some((a) => a.muted !== true && isScorePath(a.src))) toast(t('motion.export.noScoreBank'), 'info');
     } catch (e) {
       const code = e instanceof MotionExportError ? e.code : (e as { name?: string }).name === 'AbortError' ? 'aborted' : (e as { code?: string }).code === 'aborted' ? 'aborted' : 'failed';
       toast(code === 'aborted' ? t('motion.export.cancelled') : code === 'no-encoder' ? t('motion.export.noEncoder') : t('motion.export.failed', { message: (e as Error).message }), code === 'aborted' ? 'info' : 'error');

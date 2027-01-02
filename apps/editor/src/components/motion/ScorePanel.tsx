@@ -9,6 +9,7 @@ import { parseScore, scoreDuration, scoreIssues } from '@dc/core';
 import { display, useStore } from '../../store';
 import { Field, Row } from '../panel/fields';
 import { editScore } from './motion';
+import { scoreBankMissing } from '../../experimental';
 
 export function ScorePanel({ file }: { file: string }) {
   const { t } = useTranslation();
@@ -20,6 +21,11 @@ export function ScorePanel({ file }: { file: string }) {
   return (
     <div className="scorepanel">
       <h4>{t('motion.score.heading')}</h4>
+      {scoreBankMissing() && (
+        <p className="hint scorebank" role="note">
+          {t('motion.score.needsBank')}
+        </p>
+      )}
       <p className="hint" style={{ marginTop: 0 }}>
         {errors ? t('motion.score.invalid') : t('motion.score.summary', { bpm: score.bpm, key: score.key ?? 'C major', bars, seconds: scoreDuration(score).toFixed(1) })}
       </p>

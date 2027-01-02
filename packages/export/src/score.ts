@@ -4,8 +4,8 @@
  * The notes come from core's `expandScore` (plain data, so this file needs no core); the sound comes
  * from SpessaSynth (Apache-2.0), a SoundFont synthesizer in plain JavaScript that needs no Web Audio,
  * so the editor's preview, the browser export and the server's ffmpeg export render the same
- * samples. The bank is `assets/score-bank.sf3`, a cut of MuseScore General (MIT), handed in as bytes
- * so each host fetches or reads it its own way. The piano is a second, smaller bank (`assets/score-piano.sf3`) that a host hands in only for a score that plays it. A new synthesizer or bank is a new `synth` version
+ * samples. The bank is `score-bank.sf3` in `packages/score-bank` (left out of the bundle unless built with `--with-score-bank`), a cut of MuseScore General (MIT), handed in as bytes
+ * so each host fetches or reads it its own way. The piano is a second, smaller bank (`score-piano.sf3` in the same package) that a host hands in only for a score that plays it. A new synthesizer or bank is a new `synth` version
  * of the score format, never a silent change to the old one.
  */
 import { AudioFiles, SoundBankLoader, SpessaSynthProcessor } from 'spessasynth_core';

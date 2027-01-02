@@ -11,6 +11,7 @@ export default {
   serverCode: 'The server could not do that ({{code}})',
   notFound: 'That file is not in the project: {{path}}',
   notAssetPath: 'Not an asset path: {{path}}',
+  scoreBankMissing: 'This server has no sound bank for soundtrack scores. Build the bundle with pnpm bundle --with-score-bank, or point tools.scoreBank in the config file at a folder holding score-bank.sf3.',
   noProject: 'No project named {{name}}',
   badFolderPath: 'Write the folder as a full path, such as ~/work/site or /Users/me/site: {{path}}',
   noFolder: 'There is no folder at {{path}}',

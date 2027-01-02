@@ -13,7 +13,8 @@
 // No sample projects: they are a separate download (`scripts/examples.mjs` builds the release asset);
 // a host or person copies them into a projects folder. See .design/packaging-examples.md.
 //
-// Usage: pnpm bundle   (builds the editor and sandbox first). See docs/en/embedding.md.
+// Usage: pnpm bundle [--with-score-bank]   (builds the editor and sandbox first). See docs/en/embedding.md.
+// The score sound bank is left out unless --with-score-bank (or DC_BUNDLE_SCORE_BANK=1) is given (.design/optional-features.md).
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -67,10 +68,15 @@ copy('packages/sandbox/dist', 'sandbox');
 // issue-resolve is a maintainer workflow, not a format reference a host's Claude Code needs
 copy('.claude/skills', '.claude/skills', (src) => !/[/\\]issue-resolve([/\\]|$)/.test(src));
 copy('scripts/dash-query.mjs', 'scripts/dash-query.mjs');
-// the sound bank soundtrack scores are drawn with (MIT; its licence travels with it)
-copy('packages/export/assets/score-bank.sf3', 'assets/score-bank.sf3');
-copy('packages/export/assets/score-piano.sf3', 'assets/score-piano.sf3');
-copy('packages/export/assets/score-bank.LICENSE.md', 'assets/score-bank.LICENSE.md');
+// The sound bank soundtrack scores are drawn with (packages/score-bank, a private workspace package) is most of the
+// package's size and serves a feature in trial, so it stays out by default; --with-score-bank puts it in assets/,
+// where the server finds it (apps/server/src/scoreBank.ts). MIT; its licence travels with it.
+const withScoreBank = process.argv.includes('--with-score-bank') || process.env.DC_BUNDLE_SCORE_BANK === '1';
+if (withScoreBank) {
+  copy('packages/score-bank/score-bank.sf3', 'assets/score-bank.sf3');
+  copy('packages/score-bank/score-piano.sf3', 'assets/score-piano.sf3');
+  copy('packages/score-bank/LICENSE.md', 'assets/score-bank.LICENSE.md');
+}
 copy('scripts/image-gen.mjs', 'scripts/image-gen.mjs');
 copy('scripts/new-project.mjs', 'scripts/new-project.mjs');
 
@@ -135,4 +141,4 @@ const ALLOWED = new Set(['cli.mjs', 'server.mjs', 'tingly-design.json', 'package
 const stray = readdirSync(out).filter((n) => !ALLOWED.has(n));
 if (stray.length) throw new Error(`the bundle carries files it should not: ${stray.join(', ')}`);
 
-console.log(`bundled tingly-design ${pkg.version} (protocol ${protocol}) into ${out}`);
+console.log(`bundled tingly-design ${pkg.version} (protocol ${protocol}) into ${out}${withScoreBank ? ', with the score sound bank' : ''}`);

@@ -21,7 +21,8 @@ import { handleMcp } from './mcp';
 import { BASE_PATH, BUNDLED, EDITOR_DIST, FRAME_ANCESTORS, PROJECTS_DIR, PROTOCOL, SANDBOX_DIST, SDK_DIST, VERSION, fromRoot } from './layout';
 import { CONFIG } from './config';
 import { experimentalOn } from './experimental';
-import { scoreBank, scorePack } from './scoreRender';
+import { scoreBank, scorePack, ScoreBankMissing } from './scoreRender';
+import { findScoreBank } from './scoreBank';
 import { registerDesignSystems } from './routes/designSystems';
 import { registerLinkPage } from './routes/linkPage';
 import { registerPptxSlides } from './routes/pptxSlides';
@@ -114,7 +115,15 @@ app.get('/api/score-bank', async (c) => {
   // `?pack=piano`: a smaller extra bank, fetched only for a score that plays it
   const pack = c.req.query('pack');
   if (pack != null && pack !== 'piano') return c.notFound();
-  return new Response(new Uint8Array(pack ? scorePack('piano') : scoreBank()), { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=86400' } });
+  // the bundle carries the bank only when built with --with-score-bank (scoreBank.ts): say where it comes from instead of failing
+  let bytes: ArrayBuffer;
+  try {
+    bytes = pack ? scorePack('piano') : scoreBank();
+  } catch (e) {
+    if (e instanceof ScoreBankMissing) throw new HttpError(404, 'scoreBankMissing');
+    throw e;
+  }
+  return new Response(new Uint8Array(bytes), { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=86400' } });
 });
 
 app.get('/api/health', async (c) => {
@@ -124,6 +133,8 @@ app.get('/api/health', async (c) => {
     duplicateProject: true,
     imageGen: aiResolved().image.active,
     experimental: { score: experimentalOn.score() },
+    // add-ons that ship apart from this package (.design/optional-features.md); reported while their feature is on
+    ...(experimentalOn.score() ? { addons: { scoreBank: findScoreBank() ? 'ready' : 'missing' } } : {}),
     claudeCli: claudeCliReady(),
     projectsDir: fromRoot(PROJECTS_DIR),
     projectsPath: showPath(PROJECTS_DIR),

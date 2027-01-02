@@ -111,12 +111,15 @@ def write_config(path, *, ai=None, editor=None, server=None, log=None, tools=Non
 
 
 def write_config_from_env(path, env):
-    """The suite runner's environment knobs (Chrome, theme, language, log, links, version retention) as a config."""
+    """The suite runner's environment knobs (Chrome, score sound bank, theme, language, log, links, version retention) as a config."""
     tools = {}
     if env.get('DC_CHROME'):
         tools['chrome'] = env['DC_CHROME']
     if env.get('DC_CHROME_SANDBOX') == '0':
         tools['chromeSandbox'] = False
+    if env.get('DC_SCORE_BANK') is not None:
+        # a folder for the score sound bank: an empty one runs the suites as a server without it (.design/optional-features.md)
+        tools['scoreBank'] = env['DC_SCORE_BANK']
     editor = {}
     if env.get('DC_THEME'):
         editor['theme'] = env['DC_THEME']

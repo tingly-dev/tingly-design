@@ -74,6 +74,9 @@
       "POST /api/projects/{p}/link-refresh",
       "POST /api/projects/{p}/link-undo",
       "POST /api/projects/{p}/link-unlink"
+    ],
+    "scoreBank": [
+      "GET /api/score-bank"
     ]
   },
   "nodeOnly": {
@@ -128,9 +131,6 @@
       "POST /api/projects/{p}/effects/use",
       "POST /api/projects/{p}/motion/edit",
       "POST /api/projects/{p}/pptx-slides"
-    ],
-    "trial features (soundtrack score bank, .design/music-score.md §12)": [
-      "GET /api/score-bank"
     ]
   }
 }

@@ -13,6 +13,7 @@ export default {
   serverCode: '服务器没能完成这项操作（{{code}}）',
   notFound: '这个文件不在项目里：{{path}}',
   notAssetPath: '不是素材路径：{{path}}',
+  scoreBankMissing: '这个服务端没有配乐用的音色库。用 pnpm bundle --with-score-bank 构建，或把配置文件里的 tools.scoreBank 指向放有 score-bank.sf3 的文件夹。',
   noProject: '没有叫 {{name}} 的项目',
   badFolderPath: '请写完整路径，比如 ~/work/site 或 /Users/me/site：{{path}}',
   noFolder: '{{path}} 这个文件夹不存在',

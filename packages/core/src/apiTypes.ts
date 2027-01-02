@@ -165,6 +165,12 @@ export interface Health {
   imageGen?: boolean;
   /** features in trial the server has switched on (`.design/music-score.md` §12); absent = none */
   experimental?: { score?: boolean };
+  /**
+   * Add-ons that ship apart from the main package, while their feature is on (`.design/optional-features.md`):
+   * `scoreBank` is the score sound bank, `missing` when scores are on but this server has no bank. Absent = not said
+   * (an older server, or a Go host that supplies no bank), so a client tries `api/score-bank` as before.
+   */
+  addons?: { scoreBank?: 'ready' | 'missing' };
   claudeCli: boolean;
   projectsDir: string;
   /** the projects folder as a full path (`~/…` under the home folder) */

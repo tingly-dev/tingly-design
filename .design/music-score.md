@@ -123,7 +123,7 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 
 - 乐谱 → 事件仍是我们自己的纯逻辑（core 的 `expandScore`，没有开源等价物：段落、能量、罗马数字和弦、鼓网格是本产品的格式）；事件已经是 MIDI 音符（音高、力度、起止），渲染器把它们喂给 SpessaSynth（`programChange` / `controllerChange` / `noteOn` / `noteOff`，每 128 采样一块），**不经过 MIDI 文件**。
 - **每次渲染用一个新的合成器实例**：用旧实例连渲两次，混响与声音的残余状态会让第二次不同；新实例两次渲染逐字节一致（`packages/export/test/score.test.ts` 检查）。同一引擎（V8）下跨进程相同；跨引擎的最后一位浮点可能不同，量化到 16 位后极少显现，**不承诺跨引擎逐字节**。
-- **音色库**：[MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)（MIT）裁成只含 `SCORE_INSTRUMENTS` 用到的 14 个预设（11 个 GM 音色 + 3 套鼓），`packages/export/assets/score-bank.sf3`，4.25 MB（原件 38 MB）；由 `scripts/build-score-bank.mjs` 从原件按固定 SHA-256 重新生成（输出逐字节可复现）。许可原文在 `packages/export/assets/score-bank.LICENSE.md`。
+- **音色库**：[MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)（MIT）裁成只含 `SCORE_INSTRUMENTS` 用到的 14 个预设（11 个 GM 音色 + 3 套鼓），`score-bank.sf3`（现在是独立包 `packages/score-bank`，见 §4 的“包体积”），4.25 MB（原件 38 MB）；由 `scripts/build-score-bank.mjs` 从原件按固定 SHA-256 重新生成（输出逐字节可复现）。许可原文在 `packages/score-bank/LICENSE.md`。
 - 乐谱的 `synth` 字段锁引擎与音色库版本（现在只有 1）；升级是新版本号，老乐谱继续用老版本渲染（§9 第 6 条的"默认锁版本"），旧版本的库留在包里直到决定淘汰。
 - 位置：`packages/export/src/score.ts`（只经子路径 `@dc/export/score` 引入，**不进 `@dc/export` 的主入口**，免得所有导出路径都背上这个依赖），音色库作为静态文件交给宿主取（编辑器随自己的静态资源提供，服务端从磁盘读），渲染函数收字节，不碰网络和文件系统。
 
@@ -143,7 +143,7 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 | FluidSynth / js-synthesizer | LGPL-2.1 | **排除**（动态库与 wasm 的链接义务不适合我们的分发方式） |
 | TimGM6mb、Arachno 等 | GPL / 非商用 | **排除** |
 
-**包体积**：新增 `assets/score-bank.sf3` 4.25 MB（提交进仓库一次；`scripts/bundle.mjs` 只拷它点名的东西，随服务端打包时要点名），`spessasynth_core` 约 1.7 MB 源码（服务端打包进 `server.mjs` / `cli.mjs`；浏览器端是懒加载的独立块，打开配乐才下载）。**默认关闭时对编辑器首屏没有影响**（懒加载，且入口不引用）。
+**包体积**：音色库（现 8.03 MB 主库 + 1.41 MB 钢琴包）放在私有 workspace 包 `packages/score-bank`，发布的主包默认不带，`pnpm bundle --with-score-bank` 才打进 `assets/`。服务端按 `tools.scoreBank`、打包自带的 `assets/`、源码树的顺序找；都找不到时，编辑器、导出和命令行都说明音色库从哪里来（[optional-features.md](./optional-features.md)）。`spessasynth_core` 约 1.7 MB 源码（服务端打包进 `server.mjs` / `cli.mjs`；浏览器端是懒加载的独立块，打开配乐才下载）。**默认关闭时对编辑器首屏没有影响**（懒加载，且入口不引用）。
 
 ### 4.2 片段怎么引用乐谱，渲染结果放哪
 
@@ -205,7 +205,7 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 - **core**：新增 `score.ts`（纯）；`motionAudio.ts` 的片段校验接受乐谱路径；`project.ts` 的 `checkProject` 报 `score-*`。Go 经 Goja 跑同一份校验，**不新增 Go 代码**，只在路径白名单 / MIME 表里接受 `scores/`（`go/asset_paths.go`）。
 - **export**：新增合成器；`audio.ts` 的计划不变。
 - **Node 服务端**：`render.ts` 渲染前先物化乐谱缓存（调同一个合成器）；`routes/` 不需要新的路由（乐谱是项目文件，走既有读写）。**没有新的后端分叉**，所以也不需要 `backendCapabilities` 新开关；渲染发生在客户端或 Node 导出里。
-- **Go**：`export: false` 不变，不渲染；编辑器预览在浏览器里渲染，所以 Go 宿主（Tingly Box）里**配乐照样能听**，只是没有服务端精确渲染——和现在的导入音频一样。
+- **Go**：`export: false` 不变，不渲染。编辑器在浏览器里渲染，但音色库要由后端的 `GET /api/score-bank` 提供：Go 模块不带音色库，宿主给了 `Options.ScoreBank` 才有这条路由。所以 Go 宿主（Tingly Box）要给出音色库，配乐才放得出声；不给时 health 不提 `addons`，乐谱片段显示为缺失的声音。
 
 ## 8. 版权与许可
 
@@ -257,7 +257,7 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 
 **音色库**（`score-bank.sf3`，还是 MuseScore General 的裁剪）：14 → 42 个预设，4.25 MB → 8.03 MB（+3.78 MB，浏览器仍只在打开配乐时懒加载）。其中弦乐一组（49/48/44 共用样本）约 1.26 MB、合唱 aahs 约 1.09 MB 是大头；铜管组 Brass Section、倍大提琴、长笛、木琴因体积舍去；钢琴（原版约 15 MB）不放进主库，见 §14 的独立钢琴包。新增：弦乐（`strings.ens/fast/trem/cello`）、竖琴、铜管（`brass.horn/trumpet/trombone/synth`）、合唱（`choir.aahs/oohs`、`voice.synth`）、定音鼓/太鼓/管弦乐重击（`timpani/taiko/hit.orch`）、钟琴/颤音琴/马林巴/钢片琴/八音盒/卡林巴/木鱼/合成鼓、`pad.soundtrack`、FX 小组（`fx.reverse` 反向镲、`fx.sea` 噪声浪、`fx.breath`）、管弦乐鼓组 `drums.orchestra`。鼓声部增加 shaker、tamb、cowbell、crash、ride、tri、wood/woodlo、claves、conga、bongo、cabasa、maracas（四套鼓组本来就都有这些键）。
 
-**许可**：全部来自同一份 MuseScore General（MIT，原文与版权声明在 `packages/export/assets/score-bank.LICENSE.md`），没有引入新来源或 CC0 采样。该库来源表（`MuseScore_General_Sample_Sources.csv`）里"未标注者均为 FluidR3Mono（MIT）"；新增预设里是否有来源表另行标注的样本，**仍未逐个核对**（§10 待核事项不变，范围变大）。
+**许可**：全部来自同一份 MuseScore General（MIT，原文与版权声明在 `packages/score-bank/LICENSE.md`），没有引入新来源或 CC0 采样。该库来源表（`MuseScore_General_Sample_Sources.csv`）里"未标注者均为 FluidR3Mono（MIT）"；新增预设里是否有来源表另行标注的样本，**仍未逐个核对**（§10 待核事项不变，范围变大）。
 
 **格式**：`ramp`（段或声部：`"up"`/`"down"`/`[from,to]`）、`sweep`（声部：滤波开合）、`duck`（声部：随底鼓压低）、`cue`（`notes` 声部：只在段首或恰好在段尾结束）。实现：核心 `expandScore` 把它们展开成 `controls`（每 16 分音符一步、只在取值变化时写，CC11 表情与 CC74 亮度），渲染器按块转给合成器；鼓是共用通道，所以鼓的 `ramp` 乘进力度，`sweep` / `duck` 对鼓给警告。**未做**：超级锯齿（detune 叠层）、可调共振、旁链到非底鼓、逐音符编辑。
 
@@ -269,7 +269,7 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 
 **问题**：钢琴是配乐里绕不开的音色（抒情、极简、片尾），而 MuseScore General 的钢琴约 15 MB（两套力度的立体声样本，每个样本循环到 9–12 秒），放进主库会让每个人的首次试听都多下载一倍。
 
-**方案（选了 a）**：把钢琴做成**独立的可选音色包** `packages/export/assets/score-piano.sf3`（1.41 MB），由同一份 MuseScore General（MIT，许可原文不变）裁剪而来，脚本 `scripts/build-score-piano.mjs`（固定原文件的 SHA-256，需要带 libvorbis 的 ffmpeg）：
+**方案（选了 a）**：把钢琴做成**独立的可选音色包** `score-piano.sf3`（1.41 MB，和主库同在 `packages/score-bank`），由同一份 MuseScore General（MIT，许可原文不变）裁剪而来，脚本 `scripts/build-score-piano.mjs`（固定原文件的 SHA-256，需要带 libvorbis 的 ffmpeg）：
 
 - 只留中力度（mf）一套样本，丢掉 ff 一套；力度和亮度由 SoundFont 默认的力度调制给出，所以软与硬仍然不同（单测：硬触键响度 ≥ 1.5 倍）。
 - 只留左声道（单声道）；每个键区一个样本（41 个），不再合并相邻键区（合并两区是 0.55 MB，但音高移位过大）。
@@ -278,7 +278,7 @@ Agent 的短板要先承认：大模型能写出调性清楚的和弦进行和�
 
 没选的路线：(a′) 合并相邻键区到 0.55 MB（低音还好，中高音移位过大）；(b) 其他轻量钢琴 SF2：CC0 / CC-BY 的小钢琴不少，但每一个都要单独核对采样来源和署名，且音色风格与库里其余乐器不统一，而 MuseScore General 的许可已经核过；只要这个包的体积可接受就没有理由引入第二个来源。
 
-**加载**：`ScoreRenderInput` 里只要有音色 program 0 的非鼓声部（`scorePacksOf`），宿主才取包：服务端渲染读 `assets/score-piano.sf3`，编辑器取 `GET /api/score-bank?pack=piano`（与主库一样只在配乐开关打开时提供，`?pack=` 只认 `piano`），浏览器导出走同一条。主库里没有 program 0，所以旧乐谱的渲染逐字节不变（单测）。缺包时渲染报错而不是静默出无声。打包：`scripts/bundle.mjs` 把它和许可文件一起带上。
+**加载**：`ScoreRenderInput` 里只要有音色 program 0 的非鼓声部（`scorePacksOf`），宿主才取包：服务端渲染读音色库文件夹里的 `score-piano.sf3`，编辑器取 `GET /api/score-bank?pack=piano`（与主库一样只在配乐开关打开时提供，`?pack=` 只认 `piano`），浏览器导出走同一条。主库里没有 program 0，所以旧乐谱的渲染逐字节不变（单测）。缺包时渲染报错而不是静默出无声。打包：和主库同在独立包里；`--with-score-bank` 时 `scripts/bundle.mjs` 把它和许可文件一起带上。
 
 **格式增量**（都是可选字段；没用它们的乐谱展开结果不变）：
 - 乐器 `piano`。

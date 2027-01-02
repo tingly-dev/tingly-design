@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { renderScore, scorePacksOf, scoreToWav, type ScoreRenderInput } from '@dc/export/score';
 
-const bytes = readFileSync(new URL('../../../packages/export/assets/score-bank.sf3', import.meta.url));
+const bytes = readFileSync(new URL('../../../packages/score-bank/score-bank.sf3', import.meta.url));
 const bank = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
-const pianoBytes = readFileSync(new URL('../../../packages/export/assets/score-piano.sf3', import.meta.url));
+const pianoBytes = readFileSync(new URL('../../../packages/score-bank/score-piano.sf3', import.meta.url));
 const packs = { piano: pianoBytes.buffer.slice(pianoBytes.byteOffset, pianoBytes.byteOffset + pianoBytes.byteLength) as ArrayBuffer };
 
 const INPUT: ScoreRenderInput = {
