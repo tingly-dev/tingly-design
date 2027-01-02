@@ -85,7 +85,8 @@ Tingly Box 的三个前端包以**原包名**复制进本工作区，代码与 i
   TD 的 import 也和 TB 叫法不同；整包复制后只按 TB 的 `exports` 用，不再有改写。整包复制会带来 TD 不用的 `@tingly/ui`
   组件，它们摇树后不进产物，knip 对 `packages/tingly-ui/src` 不报未用。
 - `@dc/ui`（`packages/ui`）只留 TD 自己写、TB 不导出的东西，建在 `@tingly/ui` 之上：`@dc/ui/css-tokens`（上文的 CSS 刻度）、
-  `@dc/ui/permission-mode`（TB Projects 权限模式选择器的按值移植）和 `src/session/primitives.tsx`。
+  `@dc/ui/permission-mode`（TB Projects 权限模式选择器的按值移植）。没有根入口，只有这两个子路径；knip 按 `exports` 把它们当入口，
+  并对这个包开了 `includeEntryExports`，入口里没人用的导出也会被报出来。
 - 依赖方向（`.dependency-cruiser.cjs`）：`tingly-ui` 不依赖任何包；`tingly-composer`、`tingly-transcript`、`ui` 只依赖 `tingly-ui`；
   editor-kit 与编辑器可以依赖这几个，反过来不行。
 - 复制来的文件是 MPL-2.0（每个包的 `LICENSE` 是 TB 的 `LICENSE.txt`）。

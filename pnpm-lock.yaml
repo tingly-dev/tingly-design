@@ -32,9 +32,6 @@ importers:
 
   apps/editor:
     dependencies:
-      '@ant-design/x-markdown':
-        specifier: 2.10.0
-        version: 2.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@dc/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client

@@ -49,22 +49,15 @@
 
 ### 2.5 流式显示
 
-`--include-partial-messages` 的 `stream_event/content_block_delta` 被节流到 90ms 推给页面；`DelegateState.stream` 是当前回答块的全文，`ChatMarkdown streaming` 用 x-markdown 的流式模式就地重画（不做淡入），完整 assistant 消息到达时清空 live 块，最终回答只出现一次。这样既能看到回答在长，又不会同一句话出现两遍。
+`--include-partial-messages` 的 `stream_event/content_block_delta` 被节流到 90ms 推给页面；`DelegateState.stream` 是当前回答块的全文，`Transcript.tsx` 的 `withStream` 把它作为最后一条 assistant 消息交给 `@tingly/transcript`，由它的 `Markdown` 就地重画；完整 assistant 消息到达时（内容以 live 块开头或反之）不再追加 live 块，最终回答只出现一次。这样既能看到回答在长，又不会同一句话出现两遍。
 
 ### 2.6 六种类型一份
 
 `RequestBar` 是唯一的输入区：`interjectable` / `onInterject` 两个可选参数，Claude Code 的委托运行时发送按钮和 Stop 并排（发到运行中的一轮）。`PromptBar`（画布、幻灯片、动效）和 `AskClaude`（设计系统、看板、文档）都接同一个 `interjectDelegate`。`RunFeed` 与对话记录 `TurnBody` 共用插入消息的渲染。
 
-### 2.7 x-markdown
+### 2.7 回答的渲染
 
-回答的渲染器从“自写 marked + DOMPurify”换成 Tingly Box 用的 `@ant-design/x-markdown`（MIT，依赖 clsx/dompurify/html-react-parser/katex/marked，不进 editor 的其它依赖）。接法：
-
-- 动态 `import('@ant-design/x-markdown')`，页面加载时就开始；chunk 没到或加载失败时用原来的 `chatMarkdown()` 渲染，所以“没有 x-markdown 时降级”是真的。
-- `config: { gfm: true, breaks: true }`；`openLinksInNewTab`；DOMPurify 禁止 `style/form/input/svg/math/iframe/object/embed/video/audio/track/link/meta/base/script` 和行内 style。
-- `components` 替换 `pre` / `a` / `img`：代码块有语言和“复制”，链接只认 http/https/mailto，图片只加载 http(s) 且 `loading=lazy`、`referrerpolicy=no-referrer`，本地或奇怪协议只显示 alt。控件不是答案自己的 HTML，答案造不出可点的东西。
-- `streaming` 只在运行中的 live 块上打开（`hasNextChunk: true`、关闭淡入），最终回答按完成态渲染。长对话：`ChatMarkdown` 用 `memo`，只有文本变了才重新解析。
-
-细节和取舍见 `.design/conversation-markdown.md`。
+回答由 `@tingly/transcript`（从 Tingly Box 原样同步）的 `Markdown` / `MarkdownView` 画，渲染器是它的 x-markdown：单独一个 chunk，没到之前原样显示纯文本；原始 HTML 当文字，链接只认 http/https/mailto 并开新标签，代码块走它的 `CodeBlock`（语言、复制）。页面链接经 `ReferenceHost.linkTarget` 交给编辑器的 `followPageLink`。规则和 TB 一致，不在 TD 另写一份；见 [conversation-markdown.md](./conversation-markdown.md)。
 
 ## 3. 对照 ux-principles
 
@@ -85,7 +78,7 @@
 
 ## 4. 跨类型
 
-六种类型的 Claude Code 委托共用 `delegate.ts`、`RequestBar`、`RunFeed`、`ChatMarkdown`，没有按类型的分支。e2e 在画布上走一遍；其它类型的接线由 `PromptBar` / `AskClaude` 共用同一份代码和类型检查保证。
+六种类型的 Claude Code 委托共用 `delegate.ts`、`RequestBar`、`RunFeed`、`Transcript`，没有按类型的分支。e2e 在画布上走一遍；其它类型的接线由 `PromptBar` / `AskClaude` 共用同一份代码和类型检查保证。
 
 ## 5. 实现里的事实
 

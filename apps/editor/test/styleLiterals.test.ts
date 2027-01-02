@@ -7,7 +7,7 @@ import { test } from 'node:test';
 // variables of base.css; leading is a text role's; spacing sits on the 4px ladder. What a work draws keeps its
 // own literals: the selectors in CONTENT (rendered prose, specimens, canvas items, previews of a work).
 const dir = new URL('../src/styles/', import.meta.url);
-const CONTENT = /\.docbody\b|\.conv-md\b|(?<![\w-])\.md\b(?!-)|\.specimen\b|\.sp-|\.tile \.spec\b|\.lp-(?:ds|doc|dash|mini|motion|empty|mmeta)\b|\.lpreview\b|\.tpl-docpage\b|\.tplprev\b|\.item\.|\.linkcard-face\b|\.pslide\b|\.lframe\b/;
+const CONTENT = /\.docbody\b|(?<![\w-])\.md\b(?!-)|\.specimen\b|\.sp-|\.tile \.spec\b|\.lp-(?:ds|doc|dash|mini|motion|empty|mmeta)\b|\.lpreview\b|\.tpl-docpage\b|\.tplprev\b|\.item\.|\.linkcard-face\b|\.pslide\b|\.lframe\b/;
 /** Leading of a text role (`textRole`), plus 1 and 0 for boxes that are exactly their glyphs. */
 const LEADING = new Set(['0', '1', '1.2', '1.4', '1.45', '1.5', '1.55', '1.6']);
 /** Tingly Box's spacing ladder in px (`SPACE_STEPS` × 8), and 1px for hairline offsets. */
