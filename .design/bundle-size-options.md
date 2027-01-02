@@ -46,6 +46,7 @@ npm 包：**压缩 13.05 MB，解开 24.9 MB，438 个文件**。独立页面改
 ## 2. 候选（按 收益 ÷ 风险 排序）
 
 ### ① 音色库按需下载
+- **机制**：作为第一个“资源包”做，见 [optional-features.md](./optional-features.md)。
 - **收益（实测）**：去掉 `assets/` 后 `npm pack` 为 **5.1 MB / 15.5 MB**，即 tgz −7.9 MB（−61%），解开 −9.4 MB。
 - **做法**：bundle 不带 `*.sf3`；release 把它们作为附件发布，`cli.mjs` 记下地址和 sha256；服务端第一次要用（`/api/score-bank`、渲染配乐）时下载到 `~/.tingly-design/cache/`，校验后使用；给一个预装命令（或指向本地文件的参数）供离线机器使用。从源码运行仍读 `packages/export/assets/`。
 - **风险**：中。需要长期有效的下载地址；离线机器打开配乐后第一次会失败，要有明确的报错（中英文案）和预装命令。Go 后端本来就没有配乐，Tingly Box 不受影响。
