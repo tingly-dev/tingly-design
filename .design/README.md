@@ -138,7 +138,7 @@
 | [chat-panel.md](./chat-panel.md) | 对话面板：对话是右侧栏页签条里的一个页签（排在每条页签条的第一个：画布 / 幻灯片 / 动效在检查器页签之前，文档在批注前，看板在数据来源、代码前，设计系统独占右栏），内建 Agent 可用时才有、不可用时不留空位；左列不动；页签里是一份能回头读的对话记录（每轮的请求、步骤、回答、改动），存在服务端，命令行和 MCP 的请求也在里面；草稿和运行跨页签 | 已实施；§7 是没做的 |
 | [chat-transcript.md](./chat-transcript.md) | 对话记录的呈现：一轮怎么读（右对齐气泡、全宽 Markdown、折叠的运行摘要、工具行、时间分隔与悬停的时间 / 复制）、运行中与失败 / 停止 / 撤销状态、空态与回到最新；尺寸颜色取自 MUI 主题的明暗两套；对话栏完整铺开，底部运行卡片只复用工具行与运行合计，做成紧凑 feed；从 Tingly Box 的 transcript 移植 | 已实施（对话栏完整；底部卡片紧凑；没做的见 §8） |
 | [chat-pane.md](./chat-pane.md) | 对话放在右侧一栏（独立面板、顶掉右栏）：位置菜单、外壳和 `ListColumn` 的删除，各类型的数值与取舍 | 部分采纳：对话回到右侧，但作为右栏页签，见 chat-panel.md |
-| [conversation-markdown.md](./conversation-markdown.md) | 对话里的回答按 Markdown 读：共用的 `ChatMarkdown` 用 x-markdown（GFM + 消毒；加载不到退回首写的 marked + DOMPurify）、带语言和复制的代码框、只认 http/https/mailto 的链接、只加载 http(s) 的图片 | 已实施；§5 是没做的 |
+| [conversation-markdown.md](./conversation-markdown.md) | 对话里的回答按 Markdown 读：由 `@tingly/transcript` 的 `Markdown`（x-markdown，与 Tingly Box 同一份）画，原始 HTML 当文字、带语言和复制的代码框、只认 http/https/mailto 的链接，页面链接原地打开 | 已实施；§5 是没做的 |
 | [chat-interject.md](./chat-interject.md) | 运行中插入消息：stream-json stdin 把人的话在工具调用之间送进正在跑的一轮，`已插入 / 已读到 / 未送达 / 已排队` 四种状态来自 CLI 的回显；停止时未读的留在记录里可放回输入框；不支持流式输入的 claude 排队成为下一轮；`--include-partial-messages` 的增量回答流式渲染 | 已实施；§7 是没做的 |
 | [side-columns.md](./side-columns.md) | 边栏的宽度：检查器（对话页签同宽）、缩略图列、标签页、批注、导航、数据来源，每一列都能拖动边来调整宽度、方向键微调、双击恢复，各列分别记在本机 | 已实施；§5 是没做的；§6 底部条的固定高度与拖动（动效元素行） |
 | [agent-panel.md](./agent-panel.md) | 请求栏的位置：底部（默认，卡片平时一行）或右栏的对话页签、请求历史、明确的"新对话"按钮（清上下文、留历史）、项目的 Claude Code 对话由服务端保存 | 已实施；§5 是没做的 |

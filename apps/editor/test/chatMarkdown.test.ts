@@ -1,12 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { Window } from 'happy-dom';
 
-// x-markdown's CommonJS build requires its own stylesheets; there is nothing to style here
-(createRequire(import.meta.url).extensions as Record<string, unknown>)['.css'] = () => {};
-
-// DOMPurify and x-markdown's renderer need a DOM; node has none
+// DOMPurify needs a DOM; node has none
 const win = new Window();
 // DOMPurify (3.3 and later) reads a node's name through Node.prototype's own `nodeName` getter, where a browser
 // defines it, so a clobbered property cannot lie. happy-dom's Node getter answers '' and each subclass (Element,
@@ -24,16 +20,10 @@ Object.defineProperty(win.Node.prototype, 'nodeName', {
 });
 Object.assign(globalThis, { window: win, document: win.document, DOMParser: win.DOMParser, Node: win.Node, Element: win.Element, HTMLElement: win.HTMLElement });
 
-const { createElement } = await import('react');
-const { renderToStaticMarkup } = await import('react-dom/server');
-const { default: XMarkdown } = await import('@ant-design/x-markdown');
-const { chatMarkdown, CHAT_MARKDOWN, chatLink } = await import('../src/chatMarkdown');
+const { chatMarkdown } = await import('../src/chatMarkdown');
 
-/** Both renderers the conversation uses: x-markdown (the normal one) and the marked + DOMPurify fallback. */
-const RENDERERS: [string, (text: string) => string][] = [
-  ['x-markdown', (text) => renderToStaticMarkup(createElement(XMarkdown, { content: text, ...CHAT_MARKDOWN }))],
-  ['fallback', chatMarkdown],
-];
+/** The launcher's doc template previews render through this (the conversation uses `@tingly/transcript`). */
+const RENDERERS: [string, (text: string) => string][] = [['chatMarkdown', chatMarkdown]];
 
 /** What a reader sees: the rendered HTML's text. */
 function textOf(html: string): string {
@@ -94,12 +84,3 @@ for (const [name, render] of RENDERERS) {
     assert.doesNotMatch(html, /href="(javascript|data):/i, html);
   });
 }
-
-test('only http, https, mailto and page links are followed', () => {
-  assert.equal(chatLink('https://example.com'), 'external');
-  assert.equal(chatLink('http://example.com'), 'external');
-  assert.equal(chatLink('mailto:a@b.c'), 'external');
-  assert.equal(chatLink('?p=demo&at=slides/a.html'), 'page');
-  for (const bad of ['javascript:alert(1)', ' javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,x', 'vbscript:x', 'file:///etc/passwd', '/relative', '#anchor', ''])
-    assert.equal(chatLink(bad), null, bad);
-});

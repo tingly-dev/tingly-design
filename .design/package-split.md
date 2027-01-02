@@ -136,4 +136,4 @@ npm 包数是 1（Go 模块另算，插件目录作为非 npm 的交付单元）
 - `@tingly/*` 与 `@dc/ui` 的分界是“原样同步的”与“TD 自己的”，这条规则本身有用处（同步脚本只碰前者），即使 `@dc/ui` 只有 200 行也值得留着；并进 editor-kit 会让同步来的文件与自己的文件混在一个包里。
 - editor-kit 依赖 composer 和 transcript 只为注册它们的文案，方向没问题。
 - core 体量大，但内部的“家族”边界已经由 depcheck 守着，拆成多个包没有新的收益。
-- 两处小清理，不影响体积：`@dc/ui` 根入口导出的 `RunFold`、`MessageCopy` 已经没人用（`knip.json` 把 `primitives.tsx` 列为入口，所以 knip 看不出来）；编辑器 `chatMarkdown.ts` 的 `CHAT_MARKDOWN`、`chatLink` 只剩测试在用。
+- 两处小清理已做，不影响体积：`@dc/ui` 没有根入口了（没人用的 `RunFold`、`MessageCopy` 删掉，`knip.json` 不再把那个文件列为入口，并对 `packages/ui` 开了 `includeEntryExports`，入口里没人用的导出也会报）；编辑器 `chatMarkdown.ts` 只剩模板预览用的 `chatMarkdown()`，`CHAT_MARKDOWN`、`chatLink` 和没人用的 `.conv-md` 样式删掉。

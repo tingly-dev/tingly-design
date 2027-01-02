@@ -156,4 +156,4 @@
 - **按钮上的点**：`store.chatNote`（`new` / `failed`），在结束的一轮且对话页签没在显示时设置，显示时清掉；运行中一直显示转圈。顶栏按钮和页签上是同一个 `ChatBadge`。
 - **草稿**：`store.draft`，`RequestBar` 的输入框读它、写它，所以底部 ↔ 对话页签换容器不重建文字；打开另一个项目时清空（`agentReset`）。
 - **回答可选中、可复制**：记录是普通的页面文字，拖选、双击、三击都不拦。拦的是键：编辑器窗口把每个 ⌘C / ⌘X 当作"复制 / 剪切选中的元素"并 `preventDefault`，浏览器的复制就没了。现在页面里有选中的文字时（`shortcuts.ts` 的 `textSelected`）这两个键留给浏览器；没有选中文字时仍是选中元素的。画板的 iframe 里点一下选中东西时（`leaveField`）会清掉页面上的文字选区，这样刚点中的元素的 ⌘C 立刻生效，而不是还复制旧的那段话。`e2e/chat_copy.py`。
-- **回答按 Markdown 读**：Claude Code 完成后的回答由 `ChatMarkdown` 画（GFM + `breaks`、消毒后的 DOM、代码块的语言头和复制按钮、只认 http/https/mailto 的链接、不加载图片）；失败和停止的说明仍是纯文本。`conversation-markdown.md`；`e2e/run_feed.py`（Markdown 与复制断言）。
+- **回答按 Markdown 读**：Claude Code 完成后的回答由 `@tingly/transcript` 的 `Markdown` 画（x-markdown：GFM + 换行、原始 HTML 当文字、代码块的语言头和复制按钮、只认 http/https/mailto 的链接）；失败和停止的说明仍是纯文本。`conversation-markdown.md`；`e2e/run_feed.py`（Markdown 与复制断言）。

@@ -11,7 +11,6 @@
     "test": "TSX_TSCONFIG_PATH=../../tsconfig.base.json node --import tsx --test test/*.test.ts test/*.test.tsx"
   },
   "dependencies": {
-    "@ant-design/x-markdown": "2.10.0",
     "@dc/api-client": "workspace:*",
     "@dc/core": "workspace:*",
     "@dc/editor-kit": "workspace:*",

@@ -157,7 +157,7 @@ Tingly Box 的参照（`tingly-box@3489a4dd9`，`frontend/packages/projects/src/
 
 - **外观是 MUI 主题**，不是复制它的 `@tingly/ui`：气泡浓度、圆角、正文行高、间距数字照搬，颜色从编辑器的 token 映射来；亮暗是同一套组件的两个 palette。
 - **底部卡片本身**（摘要行、单行记录、打开对话栏、撤销整轮、来源标记、插入状态）是编辑器自己的：Tingly Box 的宿主没有这张浮在请求栏上的卡；卡片里的行和合计仍来自移植的 transcript。
-- **Markdown 引擎**是编辑器的 `ChatMarkdown`（x-markdown，加载不到退回首写的 marked + DOMPurify），不是 Tingly Box 的 `Markdown`；链接和图片的安全规则见 [conversation-markdown.md](./conversation-markdown.md)。
+- **Markdown 引擎**就是 Tingly Box 的 `Markdown` / `MarkdownView`（x-markdown，随 `@tingly/transcript` 同步）；TD 只经 `ReferenceHost.linkTarget` 接上页面链接。安全规则见 [conversation-markdown.md](./conversation-markdown.md)。
 - **时间**用本机时钟；Tingly Box 有服务端时钟。记录本身的时间仍由写它的服务端给出。
 - **没有**审批卡、提问卡、子代理、checklist、发出的文件、后台任务、简洁 / 手机模式；这些在 `Turn` 里没有对应，硬画会造出并不存在的状态。
 - **画板与实现的呈现差异**：画板为了看清结构，把动作行和消息的时间 / 复制画成常显；实现里它们在桌面只在悬停或键盘焦点时出现（触屏的 Copy 常显），底部卡片的动作在头里常显。块的顺序、计数、状态和颜色与实现一致。

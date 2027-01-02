@@ -23,8 +23,8 @@ What TD draws the Tingly Box way but Tingly Box does not export, built on `@ting
   keeps the two equal; the editor's plain CSS uses `var(--font-size-sm)`, `var(--radius-row)`, ….
 - `src/session/PermissionModeSelect.tsx` (`@dc/ui/permission-mode`) — Tingly Box Projects'
   permission mode picker, ported by value.
-- `src/session/primitives.tsx` (`@dc/ui`) — `RunFold`, `MessageCopy`: the TB primitives'
-  signatures with the editor's named hosts.
+
+There is no root entry: import one of the two subpaths.
 
 ## Rules
 
