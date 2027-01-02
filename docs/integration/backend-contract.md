@@ -138,12 +138,12 @@ Node also has routes outside this browser interface, e.g. connector discovery (`
 
 ### Route parity
 
-[`route-parity.json`](route-parity.json) is the checked list of every HTTP route either backend registers (105 on Node, 65 on Go; every Go route also exists on Node). `apps/server/test/routeParity.test.ts` reads the Hono and `net/http` registrations from the source, the addresses of `API_ROUTES` / `projectRoute`, and fails when a route is missing from the list, listed in the wrong class, or when a contract address has no Node route. A new route is a decision: add it to the class it belongs to.
+[`route-parity.json`](route-parity.json) is the checked list of every HTTP route either backend registers (105 on Node, 66 on Go; every Go route also exists on Node). `apps/server/test/routeParity.test.ts` reads the Hono and `net/http` registrations from the source, the addresses of `API_ROUTES` / `projectRoute`, and fails when a route is missing from the list, listed in the wrong class, or when a contract address has no Node route. A new route is a decision: add it to the class it belongs to.
 
 | Class | Routes | Meaning |
 | --- | ---: | --- |
-| `must` | 45 | Both sides, Go always registers it. |
-| `hostOptional` | 21 | Both sides; Go registers it only when the host supplies `agent` (10), `git` (4) or `links` (7, `Options.Pages`). |
+| `must` | 46 | Both sides, Go always registers it. |
+| `hostOptional` | 22 | Both sides; Go registers it only when the host supplies `agent` (10), `git` (4), `links` (7, `Options.Pages`) or `scoreBank` (1, `Options.ScoreBank`: the score sound bank, which the module never carries). |
 | `nodeOnly` | 42 | Node only, by reason: `chrome-or-ffmpeg` (8, rendering, PDF, PNG worker), `pure-core-write` (10: `content/*`, `motion/edit`, `effects/*`, `convert-page`, `copy-assets`, `pptx-slides`; logic already in core, the candidates if Go ever grows them), `ai-and-image-settings` (7), `local-machine` (11: folder groups, links, browsing, trash purge, asset removal, new sub-project) and `node-agent-and-editor-reports` (6: MCP, file agent, runs and look reports). |
 
 The list records the gap; it does not decide to close it.

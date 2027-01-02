@@ -3,7 +3,10 @@ score clip only while the feature is on (`?score=1`, or the server's experimenta
 the clip is as long as the score, the sound plays, and the exported video carries it.
 With `?score=0` the same piece looks as it did before: the clip is an invalid sound.
 Run with the server started with DC_EXPERIMENTAL=score (the suite runner passes it on):
-DC_EXPERIMENTAL=score python3 e2e/motion_score.py (DC_CHROME=/path to use another browser)."""
+DC_EXPERIMENTAL=score python3 e2e/motion_score.py (DC_CHROME=/path to use another browser).
+A server without the sound bank (the runner's DC_SCORE_BANK=<empty folder>, so health says
+addons.scoreBank missing; .design/optional-features.md) runs the same piece the other way: the clip
+and the score panel say what to install, and the exported video goes out without the score, saying so."""
 import asyncio, json, os, re, shutil, subprocess
 from playwright.async_api import async_playwright, expect
 from common import checker
@@ -53,6 +56,37 @@ def level(path, a, b):
     return -99.0 if not m or m.group(1) == '-inf' else float(m.group(1))
 
 
+async def without_bank(pg, errs):
+    """Scores on, no sound bank on this server: nothing breaks, and each place says what to install."""
+    await pg.goto(BASE + '/?p=zz-motion-score&score=1')
+    await expect(pg.locator('.dashtitle')).to_have_text('zz-motion-score')
+    await expect(pg.locator('.msoundtag')).to_have_text('score', timeout=8000)
+    check('no bank: the lane still tags the score', await pg.locator('.msoundtag').count() == 1)
+    await expect(pg.locator('.msoundclip.missing')).to_have_count(1, timeout=30000)
+    title = await pg.locator('.msoundclip').get_attribute('title') or ''
+    check('no bank: the clip says there is no sound bank and where one comes from', 'no sound bank' in title and '--with-score-bank' in title and 'tools.scoreBank' in title, title)
+    await pg.locator('.msoundclip').click()
+    await expect(pg.locator('.scorepanel .scorebank')).to_be_visible()
+    check('no bank: the score panel says so too', '--with-score-bank' in await pg.locator('.scorepanel .scorebank').inner_text())
+    check('no bank: the score is still summed up (the notes are not the bank\'s)', '120 bpm' in await pg.locator('.scorepanel .hint').nth(1).inner_text())
+    await pg.screenshot(path=OUT + 'motion-score-no-bank.png')
+    await pg.locator('button[aria-label="Import / Export"]').click()
+    await pg.get_by_role('menuitem', name='Video…').click()
+    dlg = pg.get_by_role('dialog', name='Export video')
+    async with pg.expect_download(timeout=180000) as dls:
+        await dlg.get_by_role('button', name='Export', exact=True).click()
+    ds = await dls.value
+    path = OUT + 'no-bank-' + ds.suggested_filename
+    await ds.save_as(path)
+    check('no bank: the video is still made', os.path.getsize(path) > 1000)
+    await expect(pg.get_by_text('The soundtrack score was left out')).to_be_visible(timeout=10000)
+    check('no bank: the export says the score was left out', True)
+    if any(s.get('codec_type') == 'audio' for s in probe(path).get('streams', [])):
+        check('no bank: …and nothing of it is in the mix', level(path, 4, 7) < -60, level(path, 4, 7))
+    # the bank route answers 404 with what to install; the editor asked for it, which is not a page error
+    check('no page errors', not [e for e in errs if 'score-bank' not in e], '\n'.join(errs[:5]))
+
+
 async def main():
     os.makedirs(OUT, exist_ok=True)
     make_project()
@@ -75,6 +109,13 @@ async def main():
         await pg.locator('button[aria-label="Problems"]').click()
         await expect(pg.locator('.missues')).to_contain_text('is not a path like audio/music.mp3', timeout=8000)
         check('off: the score is named as a path that is not a sound', True)
+
+        health = await (await pg.request.get(BASE + '/api/health')).json()
+        no_bank = (health.get('addons') or {}).get('scoreBank') == 'missing'
+        if no_bank:
+            await without_bank(pg, errs)
+            await b.close()
+            return
 
         # --- on: the clip is a score, as long as the score ------------------------------------------------
         await pg.goto(BASE + '/?p=zz-motion-score&score=1')

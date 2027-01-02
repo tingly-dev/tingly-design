@@ -21,7 +21,7 @@ export const SCORE_MAX_PITCHED_PARTS = 15;
 
 /**
  * The instruments of synth version 1, by the name a score uses, and what plays them: a General MIDI
- * program of the sound bank the renderer ships (`packages/export/assets/score-bank.sf3`, a cut of
+ * program of the sound bank the renderer ships (`packages/score-bank/score-bank.sf3`, a cut of
  * MuseScore General, MIT; `.design/music-score.md`), or, for `drums.*`, a drum kit of the same bank.
  */
 export const SCORE_INSTRUMENTS = {

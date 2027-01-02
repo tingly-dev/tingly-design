@@ -1,6 +1,6 @@
 # 发布包体积：还能再省什么
 
-状态：讨论中，未决定。已实施的规则和数字在 [bundle-size.md](./bundle-size.md)；这里只放还没做的候选、实测收益和待定问题。单包的前提不变（[package-split.md](./package-split.md)）。
+状态：讨论中；①（音色库）已决定并实施，其余候选仍在讨论。已实施的规则和数字在 [bundle-size.md](./bundle-size.md)；这里只放还没做的候选、实测收益和待定问题。单包的前提不变（[package-split.md](./package-split.md)）。
 
 ## 1. 现状（2027-01-02 实测）
 
@@ -45,12 +45,10 @@ npm 包：**压缩 13.05 MB，解开 24.9 MB，438 个文件**。独立页面改
 
 ## 2. 候选（按 收益 ÷ 风险 排序）
 
-### ① 音色库按需下载
-- **机制**：作为第一个“资源包”做，见 [optional-features.md](./optional-features.md)。
-- **收益（实测）**：去掉 `assets/` 后 `npm pack` 为 **5.1 MB / 15.5 MB**，即 tgz −7.9 MB（−61%），解开 −9.4 MB。
-- **做法**：bundle 不带 `*.sf3`；release 把它们作为附件发布，`cli.mjs` 记下地址和 sha256；服务端第一次要用（`/api/score-bank`、渲染配乐）时下载到 `~/.tingly-design/cache/`，校验后使用；给一个预装命令（或指向本地文件的参数）供离线机器使用。从源码运行仍读 `packages/export/assets/`。
-- **风险**：中。需要长期有效的下载地址；离线机器打开配乐后第一次会失败，要有明确的报错（中英文案）和预装命令。Go 后端本来就没有配乐，Tingly Box 不受影响。
-- **行为变化**：有，只影响实验性、默认关闭的配乐（`experimental.score`）。
+### ① 音色库默认不打进包（已决定，已实施）
+- **决定**：npm 上仍然只有一个主包。音色库放进私有 workspace 包 `packages/score-bank`，`pnpm bundle` 默认不带，`--with-score-bank`（或 `DC_BUNDLE_SCORE_BANK=1`）才打进 `assets/`。要用配乐时，用带开关构建的包，或者在配置文件里用 `tools.scoreBank` 指定音色库所在的文件夹。按需下载先不做。机制、降级和对 TB 的影响见 [optional-features.md](./optional-features.md)。
+- **收益（实测）**：默认构建 `npm pack` 为 **5.1 MB / 15.5 MB**，即 tgz −7.9 MB（−61%），解开 −9.4 MB；带开关的构建为 13.0 MB / 24.9 MB，和原来相同。
+- **行为变化**：只影响实验性、默认关闭的配乐（`experimental.score`）。打开配乐但没有音色库时，编辑器、导出和命令行都会说明音色库从哪来，不会让导出失败。
 
 ### ② 界面文案按语言懒加载（首屏，不是包体）
 - **收益**：包体 0；每个宿主和独立页面首屏少约 145 KB（`@dc/i18n` 的两套文案共 295 KB，在所有入口共用的首块里）。
@@ -91,9 +89,8 @@ npm 包：**压缩 13.05 MB，解开 24.9 MB，438 个文件**。独立页面改
 
 ## 4. 待定问题
 
-1. ① 音色库按需下载：接受“开启配乐的离线机器要先预装”吗？下载源用 GitHub release 附件可以吗？
-2. ③ mermaid：同意保留 flowchart、sequence、class、state、er、gantt、pie、mindmap、timeline、gitgraph、journey、quadrant、xychart、sankey、kanban 这 15 种，其余显示源码吗？
-3. ② 文案按语言懒加载要不要排进来？它不省包体，省的是 Tingly Box 等宿主每次打开 Design 的首屏。
+1. ③ mermaid：同意保留 flowchart、sequence、class、state、er、gantt、pie、mindmap、timeline、gitgraph、journey、quadrant、xychart、sankey、kanban 这 15 种，其余显示源码吗？
+2. ② 文案按语言懒加载要不要排进来？它不省包体，省的是 Tingly Box 等宿主每次打开 Design 的首屏。
 
 ## 5. 未验证
 

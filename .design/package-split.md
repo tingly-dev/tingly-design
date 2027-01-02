@@ -41,7 +41,7 @@ TD 的设计 agent 现在和 TB 的 Projects 线程一样启动（[agent-scope.m
 
 | 动因 | 是否真实存在 | 不拆包能否解决 |
 |---|---|---|
-| 安装体积 | 部分存在：TB 前端多装约 13 MB 用不到的东西（9.4 MB 是音色库）；`npx` 现在要 `sdk/`（它就是独立页面的脚本），多下的只有 esbuild 小入口和 `.d.ts`，约 1.3 MB | 只是磁盘和下载字节，不进 TB 的构建产物，不影响正确性；大头靠音色库按需下载就能去掉（[bundle-size-options.md](./bundle-size-options.md) ①，tgz 13.05 → 5.1 MB 实测） |
+| 安装体积 | 部分存在：TB 前端多装约 13 MB 用不到的东西（9.4 MB 是音色库）；`npx` 现在要 `sdk/`（它就是独立页面的脚本），多下的只有 esbuild 小入口和 `.d.ts`，约 1.3 MB | 只是磁盘和下载字节，不进 TB 的构建产物，不影响正确性；大头是音色库，现在默认构建已经不带它（[optional-features.md](./optional-features.md)，tgz 13.05 → 5.1 MB 实测） |
 | 依赖隔离（只要预览组件的人不该装服务端依赖） | 不存在：包本身零依赖，服务端只是一个不会被 import 的 `cli.mjs` | 已经由"预打包 + 子路径 + 可选 peer"解决，`scripts/sdk.mjs` 还限制了预览入口能引用的模块 |
 | 版本独立 | 弱：SDK、sandbox、服务端协议、Go 后端一起变化，真正的兼容轴是 `protocol` 和 `backendCapabilities`，由 `Health` 协商 | 拆开反而会多出"哪个 SDK 配哪个服务端"的对齐问题 |
 | 类型导出 | 存在，但已由 `check-sdk.mjs` 和 d.ts 映射覆盖 | 子路径就能解决，和拆不拆无关 |
@@ -101,7 +101,7 @@ npm 包数是 1（Go 模块另算，插件目录作为非 npm 的交付单元）
    - 建议：仓库里不放现成的插件目录，只放内容（skills、MCP 工具描述），插件由宿主装配：Go 提供 `design.Plugin(dir, opts)`，`.mcp.json` 指向宿主给的 MCP 地址（`${VAR}` 展开）；Node 提供 `tingly-design plugin <dir>`，MCP 指向 `npx -y tingly-design mcp`（它经 `.server.json` 连到正在跑的服务端）。git marketplace 先不做。
    - hooks：第一版不放。权限已经交给权限模式，锁（`Lease`）和指针（`POST …/pointer`）由宿主根据线程生命周期和工具事件做，比 hook 可靠；离开 TB 时要不要一个转发指针的 `PostToolUse` hook，等有这种用法再定。
    - 待冒烟：插件的 skills 和 TD 用 `--add-dir` 给的 skills 同时存在时，模型会不会读错版本；要不要在 TD 的设计运行里跳过同名插件。
-2. **Go 补接口的顺序。** 建议 check（纯 core，经 Goja；skills 里写着 `tingly-design check`，Go 宿主里的运行现在只能被告知“没有命令行”）→ MCP（工具描述加 Go handler 的 HTTP MCP 端点，TB 的插件需要它）→ look（可以走 TB 已经实现的 `Options.Pages`，比原来估计的便宜）→ export（仍以宿主提供 Chrome 为前提）。音色库不给 Go：配乐仍是实验功能、默认关闭；等它转正时，由 Go 宿主经 `Options` 提供文件（[optional-features.md](./optional-features.md) 3.3）。
+2. **Go 补接口的顺序。** 建议 check（纯 core，经 Goja；skills 里写着 `tingly-design check`，Go 宿主里的运行现在只能被告知“没有命令行”）→ MCP（工具描述加 Go handler 的 HTTP MCP 端点，TB 的插件需要它）→ look（可以走 TB 已经实现的 `Options.Pages`，比原来估计的便宜）→ export（仍以宿主提供 Chrome 为前提）。音色库不给 Go：配乐仍是实验功能、默认关闭；Go 宿主想要时，经 `Options.ScoreBank` 提供文件（[optional-features.md](./optional-features.md) 3.1）。
 3. **子路径分级。** 建议改为：`react/portal` 标稳定（TB 已经在用两处，且 exact 锁版本、同步升级），只有 `react/document` 标实验（没有宿主在用）。
 4. **Go 版本兼容校验。** 建议做，成本小：`tingly-design.json` 已有 `protocol`，release 再写入配套的 Go 模块版本；TB 的 `design:update` 比对 `go.mod` 里的版本和它，不一致就失败，并顺手把现在只打印的 `sandbox/runtime.js` sha 改成比对。TD 与 TB 各改一处。
 

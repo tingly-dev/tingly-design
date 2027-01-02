@@ -26,6 +26,9 @@ type Options struct {
 	// (git.go): it turns on the git capability. Only the project's own
 	// repository (its folder) is used, never one around it. Nil leaves Git off.
 	Git GitRunner
+	// ScoreBank, when set, serves the soundtrack score's sound bank (score_bank.go) from files the
+	// host keeps; the module never carries them. Nil leaves the route out.
+	ScoreBank *ScoreBank
 	// Versions tunes version history (Node's `versions` config); zero fields keep the defaults.
 	Versions VersionOptions
 }
@@ -50,6 +53,7 @@ type Handler struct {
 	gitRun      GitRunner
 	gitRoot     string // the projects folder's real path, when Git is on
 	pending     pendingUploads
+	scoreBank   *ScoreBank
 }
 
 // NewHandler opens the projects directory. Mount without stripping BasePath.
@@ -87,6 +91,10 @@ func NewHandler(opts Options) (*Handler, error) {
 			return nil, err
 		}
 		h.gitRun, h.gitRoot = opts.Git, realPath(abs)
+	}
+	if opts.ScoreBank != nil && opts.ScoreBank.Bank != "" {
+		sb := *opts.ScoreBank
+		h.scoreBank = &sb
 	}
 	h.versions = newVersions(opts.Versions)
 	h.routes = h.handler()

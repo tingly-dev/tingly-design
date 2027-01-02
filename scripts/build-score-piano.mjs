@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Cuts the piano pack the soundtrack renderer loads on demand (`packages/export/assets/score-piano.sf3`)
- * out of MuseScore General (MIT; licence in `packages/export/assets/score-bank.LICENSE.md`): the one
+ * Cuts the piano pack the soundtrack renderer loads on demand (`packages/score-bank/score-piano.sf3`)
+ * out of MuseScore General (MIT; licence in `packages/score-bank/LICENSE.md`): the one
  * "Grand Piano" preset (General MIDI program 0) made small enough to ship —
  *   - the mezzo-forte sample set only (the forte set is dropped; loudness comes from velocity),
  *   - the left channel only (mono), every sample kept once per `STEP` neighbouring zones,
@@ -12,7 +12,8 @@
  *   node scripts/build-score-piano.mjs [path/to/MuseScore_General.sf3]
  *
  * With no argument the original is downloaded and checked against the pinned SHA-256. The output is
- * committed; run this only to change the cut (and then update the size in `.design/music-score.md`).
+ * committed; run this only to change the cut (and then update the size in `.design/music-score.md` and the size and
+ * SHA-256 in packages/score-bank/index.js, which its test checks).
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -23,7 +24,7 @@ import { AudioFiles, BasicSoundBank, GeneratorTypes, SoundBankLoader } from 'spe
 
 const URL_ORIGINAL = 'https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf3';
 const SHA256 = '5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3';
-const OUT = new URL('../packages/export/assets/score-piano.sf3', import.meta.url);
+const OUT = new URL('../packages/score-bank/score-piano.sf3', import.meta.url);
 
 const QUALITY = Number(process.env.PIANO_Q ?? 3);
 const STEP = Number(process.env.PIANO_STEP ?? 1);

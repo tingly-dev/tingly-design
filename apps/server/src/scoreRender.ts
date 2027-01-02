@@ -3,35 +3,47 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expandScore, parseScore, scoreIssues, SYNTH_VERSION, isScorePath } from '@dc/core';
 import { renderScore, scorePacksOf, scoreToWav, type ScorePack } from '@dc/export/score';
-import { BUNDLED, ROOT } from './paths';
+import { findScoreBank } from './scoreBank';
 import { logInfo, logWarn } from './log';
 
 /** Where a rendered score is kept: derived, so a dot folder the file list, the zip and git leave out. */
 export const SCORE_CACHE = 'scores/.cache/';
 
-/** The sound bank (`packages/export/assets/score-bank.sf3`, a cut of MuseScore General, MIT); the bundle carries it in `assets/`. */
-export const SCORE_BANK_FILE = join(ROOT, BUNDLED ? 'assets' : 'packages/export/assets', 'score-bank.sf3');
-
-let bank: ArrayBuffer | undefined;
-/** The bank's bytes, read once. */
-export function scoreBank(): ArrayBuffer {
-  if (!bank) {
-    const b = readFileSync(SCORE_BANK_FILE);
-    bank = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+/** Thrown when a score has to sound and this machine has no sound bank (`scoreBank.ts`). */
+export class ScoreBankMissing extends Error {
+  readonly code = 'score-bank-missing';
+  constructor(readonly file = 'score-bank.sf3') {
+    super(`no score sound bank (${file}) on this server: build with --with-score-bank, or set tools.scoreBank (.design/optional-features.md)`);
   }
-  return bank;
 }
 
-const packs = new Map<ScorePack, ArrayBuffer>();
-/** A sound pack's bytes (`assets/score-<pack>.sf3`, the piano: a cut of the same MuseScore General), read once. */
+let bank: { dir: string; bytes: ArrayBuffer } | undefined;
+/** The bank's bytes, read once from where {@link findScoreBank} finds it; throws {@link ScoreBankMissing} when there is none. */
+export function scoreBank(): ArrayBuffer {
+  const place = findScoreBank();
+  if (!place) throw new ScoreBankMissing();
+  if (bank?.dir !== place.dir) bank = { dir: place.dir, bytes: readBytes(join(place.dir, 'score-bank.sf3')) };
+  return bank.bytes;
+}
+
+const packs = new Map<string, ArrayBuffer>();
+/** A sound pack's bytes (`score-<pack>.sf3` beside the bank; the piano: a cut of the same MuseScore General), read once. */
 export function scorePack(pack: ScorePack): ArrayBuffer {
-  let b = packs.get(pack);
+  const place = findScoreBank();
+  if (!place) throw new ScoreBankMissing();
+  const file = join(place.dir, `score-${pack}.sf3`);
+  let b = packs.get(file);
   if (!b) {
-    const f = readFileSync(join(ROOT, BUNDLED ? 'assets' : 'packages/export/assets', `score-${pack}.sf3`));
-    b = f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer;
-    packs.set(pack, b);
+    if (!existsSync(file)) throw new ScoreBankMissing(`score-${pack}.sf3`);
+    b = readBytes(file);
+    packs.set(file, b);
   }
   return b;
+}
+
+function readBytes(file: string): ArrayBuffer {
+  const b = readFileSync(file);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 }
 
 export class ScoreError extends Error {

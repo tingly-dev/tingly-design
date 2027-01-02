@@ -68,6 +68,7 @@ packages/portal   各产品面都能挂载的启动页：项目发现、卡片�
 packages/sandbox    画板运行时（模板 → React、选中、就地改字）、看板运行时（dash API + d3）和 jQuery 执行器，esbuild 打成 IIFE
 packages/tingly-*  Tingly Box 的 `@tingly/ui`（MUI 主题、图标、原语）、`@tingly/composer`（请求栏核心）和 `@tingly/transcript`（对话记录），以原包名原样复制，用 `scripts/sync-tingly-box.mjs` 刷新（这些文件是 MPL-2.0，见 .design/design-ui.md）
 packages/ui         `@dc/ui`：Tingly Design 自己在 `@tingly/ui` 之上的扩展（CSS 尺寸刻度、权限模式选择器）
+packages/score-bank `@dc/score-bank`：配乐的音色库（两个 SoundFont 文件，MIT），私有包；只有用 `pnpm bundle --with-score-bank` 构建时才打进产物，否则服务端读配置里的 `tools.scoreBank`（.design/optional-features.md）
 go                  六类已有工程的 HTTP 处理器（Go + Goja）；cmd/td-server 独立启动，examples/go-host 以外部模块导入。
 apps/server         Hono：文件读写与版本、SSE、journal、文件监听、委托 claude CLI（一个项目一份对话）、用本机的 Chrome 和 ffmpeg 精确渲染动效、一键 PDF、git 提交、项目 .zip 导入导出、图像生成、看板的数据连接器；`tingly-design` 命令（cli.ts、commands.ts）和同一份命令作为 MCP 工具（mcp.ts）
 apps/editor         React + Vite + zustand 的编辑器：各类型共用的部件在 components/ 根下；每种类型的编辑器和它的状态在 components/<kind>/（canvas、slides、ds、dash、docs、motion）

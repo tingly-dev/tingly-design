@@ -23,7 +23,7 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const MANIFEST = join(ROOT, 'docs/integration/route-parity.json');
 
 /** the Go file whose `register…` runs only when the host supplied the option */
-const OPTION_FILE: Record<string, string> = { agent: 'agent.go', git: 'git.go', links: 'linked.go' };
+const OPTION_FILE: Record<string, string> = { agent: 'agent.go', git: 'git.go', links: 'linked.go', scoreBank: 'score_bank.go' };
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));

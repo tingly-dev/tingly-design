@@ -7,10 +7,12 @@ import type { Health } from './api';
  */
 const KEY = 'dc.experimental.score';
 let fromServer = false;
+let bankMissing = false;
 
 /** The server's answer to a health probe. */
-export function setExperimental(health: Pick<Health, 'experimental'> | null | undefined): void {
+export function setExperimental(health: Pick<Health, 'experimental' | 'addons'> | null | undefined): void {
   fromServer = health?.experimental?.score === true;
+  bankMissing = health?.addons?.scoreBank === 'missing';
 }
 
 function fromBrowser(): boolean | null {
@@ -26,3 +28,10 @@ function fromBrowser(): boolean | null {
 
 /** Soundtrack scores are on: a score clip is drawn on the Sound lane, can be heard and is mixed into exports. */
 export const scoreEnabled = (): boolean => fromBrowser() ?? fromServer;
+
+/**
+ * The server said it has no score sound bank: the bundle carries it only when built with `--with-score-bank`
+ * (`.design/optional-features.md`), so a score clip says where the bank comes from instead of looking like a lost file. False when the server did not say
+ * (an older one, or a Go host without a bank), and the bank is asked for as before.
+ */
+export const scoreBankMissing = (): boolean => bankMissing;

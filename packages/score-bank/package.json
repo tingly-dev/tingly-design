@@ -1,0 +1,17 @@
+{
+  "name": "@dc/score-bank",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The sound bank soundtrack scores are drawn with: a cut of MuseScore General (MIT), plus its piano pack. Built into the bundle only with pnpm bundle --with-score-bank.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

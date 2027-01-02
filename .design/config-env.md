@@ -41,7 +41,7 @@
     "exitWithStdin": true
   },
   "log": { "level": "info", "format": "text" },
-  "tools": { "chrome": "/usr/bin/chromium", "chromeSandbox": true, "ffmpeg": "ffmpeg" },
+  "tools": { "chrome": "/usr/bin/chromium", "chromeSandbox": true, "ffmpeg": "ffmpeg", "scoreBank": "/opt/td/score-bank" },
   "versions": { "everyMs": 300000, "debounceMs": 1500, "keep": 30, "days": 30 },
   "experimental": { "score": false },
   "ai": {
@@ -62,7 +62,7 @@
 - **`editor.theme`**：预设名、内联 JSON 或 `.json` 文件路径；**`editor.lang`**：`en`、`zh` 或 `zh-CN` 这类标签。
 - **`server.links`**：`false` 让所有项目都只在 `DC_PROJECTS` 里；**`server.frameAncestors`**：CSP 列表；其余四项是启动默认值。
 - **`log.level`**：`error|warn|info|debug|silent`；**`log.format: "json"`**：stderr 每行一个对象。
-- **`tools`**：Chrome/Edge、是否用它的沙箱、ffmpeg；没设时按常见目录和 PATH 找。
+- **`tools`**：Chrome/Edge、是否用它的沙箱、ffmpeg；没设时按常见目录和 PATH 找。`scoreBank` 是放配乐音色库（`score-bank.sf3`，可带 `score-piano.sf3`）的文件夹：设了就只在那里找，找不到即视为没有音色库；没设时找打包自带的 `assets/`（只有 `pnpm bundle --with-score-bank` 打的包才有），从源码运行时找 `packages/score-bank/`（[optional-features.md](./optional-features.md)）。
 - **`versions`**：版本历史的保留（默认 5 分钟、1.5 秒、30 个版本、30 天）。
 - **`experimental`**：内测中的功能，默认全关。`score`（动效的配乐乐谱，[music-score.md](./music-score.md) §12）为 true 时才打开；环境变量 `DC_EXPERIMENTAL=score`（可逗号分隔多个）同效，两者任一即开。它决定服务端渲染是否混入乐谱、`/api/score-bank`、`score` 命令、`check` 对乐谱的检查和给 Claude Code 的提示，并经 `health.experimental` 告诉编辑器。
 - **`ai`**：AI 模型设置（对话框写的就是这一区），加 `delegateModel`——所有 Claude Code 标签都没有自己的模型时用它。
@@ -98,7 +98,7 @@
 
 **内部/派生变量保留**（不是用户配置）：`DC_SERVER_URL`（服务端写进环境给 `scripts/image-gen.mjs` / `new-project.mjs`）、`DC_EDITOR_URL`（`pnpm dev` 下 Vite 地址）、`DC_SERVER_PORT`（Vite 代理）、`DC_PROJECT_ARG`（委托的 Claude Code 按名字读项目）、`NODE_ENV`。
 
-**测试/开发变量**（不进入产品配置）：`DC_E2E_OFFSET`、`DC_URL`、`DC_API`、`DC_MOCK_URL` / `DC_MOCK_IMAGES_URL` / `DC_MOCK_LOG`、`DC_SHOTS`、`DC_BASELINES`、`DC_RECORD`、`DC_ONLY`、`DC_PROJECT`、`DC_PERF_PROJECTS`、`DC_PPTX_CLI_ROOT`。`DC_CHROME` / `DC_CHROME_SANDBOX` 也留在测试和开发脚本里：runner 把它们写进配置的 `tools`，服务端也仍接受它们作为显式提示（查找顺序见 [chrome-launch.md](./chrome-launch.md)）。
+**测试/开发变量**（不进入产品配置）：`DC_E2E_OFFSET`、`DC_URL`、`DC_API`、`DC_MOCK_URL` / `DC_MOCK_IMAGES_URL` / `DC_MOCK_LOG`、`DC_SHOTS`、`DC_BASELINES`、`DC_RECORD`、`DC_ONLY`、`DC_PROJECT`、`DC_PERF_PROJECTS`、`DC_PPTX_CLI_ROOT`。`DC_SCORE_BANK`（runner 把它写成 `tools.scoreBank`；给一个空文件夹，就能在没有音色库的情况下跑配乐用例）。`DC_CHROME` / `DC_CHROME_SANDBOX` 也留在测试和开发脚本里：runner 把它们写进配置的 `tools`，服务端也仍接受它们作为显式提示（查找顺序见 [chrome-launch.md](./chrome-launch.md)）。
 
 ## 5. e2e 与脚本
 

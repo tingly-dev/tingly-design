@@ -118,6 +118,18 @@ The handler checks the bytes are a PNG, draws one page at a time, and holds no
 lock while you draw (the editor calls this API back). `examples/go-host`'s
 `ChromeRenderer` is a standard-library reference over
 `--remote-debugging-pipe`; see [.design/go-linked-pages.md](../.design/go-linked-pages.md).
+
+## Score sound bank
+
+The module never carries the soundtrack score's sound bank (about 9 MB): it is
+the private workspace package `packages/score-bank`, which the npm bundle also
+leaves out unless built with `--with-score-bank`
+([.design/optional-features.md](../.design/optional-features.md)). A host that
+wants scores to sound sets `Options.ScoreBank` to the paths of its
+`score-bank.sf3` and, optionally, `score-piano.sf3`. The handler then serves
+`GET /api/score-bank` (`?pack=piano`), and health says
+`addons: {scoreBank: "ready"}`. Nil leaves the route out. The editor still
+shows scores only where they are switched on (`?score=1` for a Go host).
 A host that embeds the React SDK rather than the standalone editor serves the
 renderer a route that mounts `DesignEditor` with `features.headless` (see
 "React editor as a page renderer" in `docs/en/embedding.md`); there is no need
@@ -215,7 +227,7 @@ backend verifier. Unsupported routes return 404, not fake successes.
   raw access (`assets`) is separate and off with a token. No purge, aliases,
   linked folders or general export. The agent is the host's
   (`Options.Agent`), and so are drawing linked pages (`Options.Pages`) and
-  running git (`Options.Git`, below); version history is below.
+  running git (`Options.Git`, below) and the score sound bank (`Options.ScoreBank`); version history is below.
 - Project ZIP is separate: `archive:true`, `archiveFull:true`,
   `importArchive:true`, `claudeDesign:true`, `export:false`. Hosts must authorize the source for
   reads and require creation/write permission on import. Both use the normal

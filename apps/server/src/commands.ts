@@ -16,7 +16,7 @@ import type { Ctx, Project } from './commandContext';
 import { announceRead, fileOfPick } from './activity';
 import { call, EditorError, findEditor, ownEditor } from './running';
 import { experimentalOn } from './experimental';
-import { renderScoreFile } from './scoreRender';
+import { renderScoreFile, ScoreBankMissing } from './scoreRender';
 import { createProject, HttpError, isProjectName, isSymlinkEntry, isUnusableSymlink, kindOf, linkFolder, linkedProjects, resolveKey, LINKS_ON, listProjects, nameOfFolder, projectDir, readFolder, unlinkProject, visitFolder } from './store';
 
 export type Kind = ProjectKind;
@@ -1053,7 +1053,10 @@ export async function scoreCommand(ctx: Ctx, p: Project, what: 'render' | 'beats
   const errors = scoreIssues(score).filter((i) => i.level === 'error');
   if (errors.length) throw new CommandError(errors.map((i) => `${rel}: ${t(`cli.audioRules.${i.code}` as 'cli.audioRules.score-bad-bpm', { ...(i.params ?? {}), path: i.path })}`).join('\n'), 1);
   if (what === 'beats') return { beats: scoreBeatTable(score) };
-  const r = await renderScoreFile(p.dir, rel);
+  const r = await renderScoreFile(p.dir, rel).catch((e) => {
+    if (e instanceof ScoreBankMissing) throw new CommandError(t('errors.scoreBankMissing'), 1);
+    throw e;
+  });
   const target = resolve(out ?? `${p.dir}/renders/${basename(rel).replace(/\.score\.json$/, '')}.wav`);
   await mkdir(dirname(target), { recursive: true });
   await copyFile(join(p.dir, r.rel), target);

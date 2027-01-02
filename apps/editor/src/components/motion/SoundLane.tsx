@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AUDIO_ACCEPT, isScorePath, type MotionAudio, type MotionJson } from '@dc/core';
 import { useStore } from '../../store';
-import { scoreEnabled } from '../../experimental';
+import { scoreBankMissing, scoreEnabled } from '../../experimental';
 import { canImportMaterial } from '../../sdk/actions';
 import { listenDrag } from './drag';
 import { addAudioFile, removeAudio, setAudio } from './motion';
@@ -165,7 +165,7 @@ export function SoundLane(p: {
                 style={{ left: `${(start / axisSec) * 100}%`, width: `${(len / axisSec) * 100}%` }}
                 aria-label={t('motion.sound.clip', { name: nameOf(c.src), start: start.toFixed(1), length: len.toFixed(1) })}
                 aria-pressed={p.selected === i}
-                title={missing ? t('motion.sound.missing', { src: c.src }) : t('motion.sound.clipHint', { name: nameOf(c.src), length: len.toFixed(1) })}
+                title={missing ? (isScorePath(c.src) && scoreBankMissing() ? t('motion.score.needsBank') : t('motion.sound.missing', { src: c.src })) : t('motion.sound.clipHint', { name: nameOf(c.src), length: len.toFixed(1) })}
                 onPointerDown={(e) => startDrag(e, i, 'move')}
                 onKeyDown={(e) => {
                   if (e.key === 'Delete' || e.key === 'Backspace') {
